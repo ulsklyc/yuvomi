@@ -107,6 +107,8 @@ export async function render(container: HTMLElement, ctx: { user?: HealthUser | 
   nutrition.root = null;
   nutrition.loaded = false;
   await Promise.all([loadHealthPrefs(), loadCareGrants(), loadVisibilityDefaults()]);
+  // Left while it waited: `location` and the history entry already belong to the next page.
+  if (ctx.signal?.aborted) return;
 
   // ALTE ADRESSEN LEBEN WEITER. `/health?tab=<bereich>` (Lesezeichen aus der
   // Tab-Zeit) und ein Bereich, den es für dieses Konto nicht gibt (Zyklus aus,

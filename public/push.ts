@@ -7,7 +7,7 @@ import { api } from '/api.js';
 
 let _subscribedCache = false;
 
-function urlBase64ToUint8Array(base64String) {
+function urlBase64ToUint8Array(base64String: string) {
   const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
   const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
   const raw = atob(base64);
@@ -33,8 +33,8 @@ const SW_READY_TIMEOUT_MS = 3000;
 
 /** `serviceWorker.ready` mit Frist; lehnt nach SW_READY_TIMEOUT_MS ab. */
 function serviceWorkerReady() {
-  let timer;
-  const timeout = new Promise((_, reject) => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
     timer = setTimeout(() => reject(new Error('service-worker-unavailable')), SW_READY_TIMEOUT_MS);
   });
   return Promise.race([navigator.serviceWorker.ready, timeout]).finally(() => clearTimeout(timer));
@@ -100,7 +100,7 @@ async function disablePush() {
 }
 
 /** true, wenn das Abo mit genau diesem applicationServerKey erstellt wurde. */
-function matchesServerKey(sub, serverKey) {
+function matchesServerKey(sub: PushSubscription, serverKey: Uint8Array) {
   const local = sub.options?.applicationServerKey;
   if (!local) return true; // Kein Vergleich möglich - Abo nicht wegwerfen.
   const bytes = new Uint8Array(local);
@@ -173,7 +173,7 @@ function stopPush() {
  * initPush(), der visibilitychange-Listener und die stuendliche Erneuerung.
  * Fire-and-forget: ein Fehler darf die Wand nicht stoeren.
  */
-async function reportWallPauseState(active) {
+async function reportWallPauseState(active: boolean) {
   if (!pushSupported() || Notification.permission !== 'granted') return;
   try {
     const reg = await serviceWorkerReady();

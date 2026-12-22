@@ -29,6 +29,22 @@ const WEEKDAYS = () => [
 
 const WEEKDAY_CODES = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
 
+/** Zone (`tzid`) und gespeicherter Start der Serie, fuer ein UNTIL mit Uhrzeit (`untilDayOf`). */
+interface RRuleSeries {
+  seriesZone?: string | null;
+  seriesStart?: string | null;
+}
+
+/** Eine Regel, so weit dieses Formular sie kennt. */
+interface RRuleParts {
+  freq: string;
+  interval: number;
+  byday: string[];
+  until: string;
+  count?: number | null;
+  lastDay?: boolean;
+}
+
 /**
  * Wochentag eines Kalendertags als RRULE-Kuerzel, '' ohne gueltiges Datum.
  *
@@ -37,13 +53,13 @@ const WEEKDAY_CODES = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
  * Nachbartag landen. Die Bestandteile werden zurueckgelesen, damit ein
  * 31. Februar keinen Wochentag bekommt.
  */
-function weekdayCodeOf(startDate) {
+function weekdayCodeOf(startDate: string | null | undefined): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(parseDateInput(startDate) || '');
   if (!match) return '';
   const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
   const date = new Date(Date.UTC(year, month - 1, day));
   if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return '';
-  return WEEKDAY_CODES[date.getUTCDay()];
+  return WEEKDAY_CODES[date.getUTCDay()]!;
 }
 
 /**
@@ -69,11 +85,10 @@ function weekdayCodeOf(startDate) {
  *     das letzte Vorkommen das am Vortag - so schneidet Open-Xchange eine Serie
  *     (eine Sekunde vor dem Start am Schnitttag, #1269).
  *
- * @param {string} value  UNTIL-Wert
- * @param {{ seriesZone?: string|null, seriesStart?: string|null }} [series]
- * @returns {string} YYYY-MM-DD
+ * @param value  UNTIL-Wert
+ * @returns YYYY-MM-DD
  */
-function untilDayOf(value, { seriesZone = null, seriesStart = null } = {}) {
+function untilDayOf(value: string, { seriesZone = null, seriesStart = null }: RRuleSeries = {}): string {
   const m = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?$/i.exec(String(value).trim());
   if (!m) {
     const c = String(value).replace(/[TZ]/g, '');
@@ -108,13 +123,11 @@ function untilDayOf(value, { seriesZone = null, seriesStart = null } = {}) {
  * der Sync trug den Verlust zurück in den Fremdkalender (#756). Der Server
  * macht dasselbe seit jeher (`server/services/recurrence.js`).
  *
- * @param {string|null|undefined} rule - z.B. "FREQ=WEEKLY;BYDAY=MO,TH;INTERVAL=2;COUNT=10"
- * @param {{ seriesZone?: string|null, seriesStart?: string|null }} [series]
- *        Zone und Start der Serie, fuer ein UNTIL mit Uhrzeit (`untilDayOf`).
- * @returns {{ freq: string, interval: number, byday: string[], until: string, count: number|null }}
+ * @param rule   z.B. "FREQ=WEEKLY;BYDAY=MO,TH;INTERVAL=2;COUNT=10"
+ * @param series Zone und Start der Serie, fuer ein UNTIL mit Uhrzeit (`untilDayOf`).
  */
-export function parseRRule(rule, series = {}) {
-  const result = { freq: '', interval: 1, byday: [], until: '', count: null, lastDay: false };
+export function parseRRule(rule: string | null | undefined, series: RRuleSeries = {}): Required<RRuleParts> {
+  const result: Required<RRuleParts> = { freq: '', interval: 1, byday: [], until: '', count: null, lastDay: false };
   if (!rule) return result;
 
   for (const segment of String(rule).replace(/^RRULE:/i, '').split(';')) {
@@ -153,10 +166,9 @@ export function parseRRule(rule, series = {}) {
  * Empfaenger neben einem getimten DTSTART verlangt, rechnet es der Server erst
  * beim Hinausgehen um, in der Zone, in der dieser Empfaenger die Vorkommen
  * rechnet (`server/utils/rrule-until.js`).
- * @param {{ freq: string, interval: number, byday: string[], until: string, count?: number|null }} opts
- * @returns {string|null} - RRULE-String oder null (keine Wiederholung)
+ * @returns RRULE-String oder null (keine Wiederholung)
  */
-export function buildRRule({ freq, interval, byday, until, count = null, lastDay = false }) {
+export function buildRRule({ freq, interval, byday, until, count = null, lastDay = false }: RRuleParts): string | null {
   if (!freq) return null;
 
   const parts = [`FREQ=${freq}`];
@@ -197,7 +209,7 @@ export function buildRRule({ freq, interval, byday, until, count = null, lastDay
  *        Datumsteil (`untilDayOf`).
  * @returns {string} HTML-String
  */
-function canShowConcreteMonthEnd(rule, firstDate) {
+function canShowConcreteMonthEnd(rule: string | null, firstDate: string): boolean {
   if (!rule) return true;
 
   // Eingelesene Regeln koennen mehr ausdruecken als dieses Formular. Ein
@@ -222,11 +234,10 @@ function canShowConcreteMonthEnd(rule, firstDate) {
   return !until || until >= firstDate;
 }
 
-/**
- * @param {string|null|undefined} startDate
- * @param {{ expandsFromStart?: boolean, rule?: string|null }} [opts]
- */
-export function monthEndHintText(startDate, { expandsFromStart = false, rule = null } = {}) {
+export function monthEndHintText(
+  startDate: string | null | undefined,
+  { expandsFromStart = false, rule = null }: { expandsFromStart?: boolean; rule?: string | null } = {},
+): string {
   if (!expandsFromStart) return t('rrule.lastDayOfMonthHintNext');
 
   // Der Aufrufer liefert einen kanonischen Datums-Key. parseDateInput erlaubt
@@ -268,29 +279,26 @@ export function monthEndHintText(startDate, { expandsFromStart = false, rule = n
   });
 }
 
-/**
- * @typedef {object} RRuleFieldOptions
- * @property {boolean} expandsFromStart Pflicht, nie weggelassen (#960): rechnet
- *   das Modul die Regel vom Startdatum aus (Kalender, true) oder schreibt es ein
- *   einzelnes Datum fort (Aufgaben, false)? Davon haengt der Hinweis zum
- *   Monatsletzten ab, und ein neues Modul soll die Frage beantworten, statt den
- *   falschen Hinweis still zu erben. Der Typ haelt das: ein Aufrufer ohne
- *   Antwort ist ein Fehler in `npm run typecheck`.
- * @property {boolean} [allowCount] "endet nach N Malen" anbieten
- * @property {boolean} [allowFromCompletion] "ab Erledigung" anbieten
- * @property {boolean} [fromCompletion] "ab Erledigung" ist gewaehlt
- * @property {string|null} [startDate] Tagesschluessel des Starts, vom Aufrufer
- *   geliefert; das Widget kennt keine Feld-IDs des Moduls
- * @property {string|null} [seriesZone] Zone der Serie (#1974)
- * @property {string|null} [seriesStart] Start der Serie (#1974)
- */
+export interface RRuleFieldOptions extends RRuleSeries {
+  /**
+   * Pflicht, nie weggelassen (#960): rechnet das Modul die Regel vom Startdatum
+   * aus (Kalender, true) oder schreibt es ein einzelnes Datum fort (Aufgaben,
+   * false)? Davon haengt der Hinweis zum Monatsletzten ab, und ein neues Modul
+   * soll die Frage beantworten, statt den falschen Hinweis still zu erben. Der
+   * Typ haelt das: ein Aufrufer ohne Antwort ist ein Fehler in `npm run typecheck`.
+   */
+  expandsFromStart: boolean;
+  /** "endet nach N Malen" anbieten */
+  allowCount?: boolean;
+  /** "ab Erledigung" anbieten */
+  allowFromCompletion?: boolean;
+  /** "ab Erledigung" ist gewaehlt */
+  fromCompletion?: boolean;
+  /** Tagesschluessel des Starts, vom Aufrufer geliefert; das Widget kennt keine Feld-IDs des Moduls */
+  startDate?: string | null;
+}
 
-/**
- * @param {string} prefix ID-Prefix
- * @param {string|null|undefined} existingRule
- * @param {RRuleFieldOptions} opts
- */
-export function renderRRuleFields(prefix, existingRule, opts) {
+export function renderRRuleFields(prefix: string, existingRule: string | null | undefined, opts: RRuleFieldOptions): string {
   const allowCount = !!opts.allowCount;
   // NICHT AN `allowCount` GEHAENGT, obwohl beide heute denselben Wert haben.
   // Sie beantworten verschiedene Fragen: `allowCount` fragt, ob "endet nach N
@@ -453,10 +461,10 @@ export function renderRRuleFields(prefix, existingRule, opts) {
  * Budget-Einheit (`weekly`, #636). Die Zuordnung Einheit → Wort lag sonst ein
  * zweites Mal im Budget-Modal, sobald auch dort „alle N Monate" wählbar wurde.
  *
- * @param {string} unit   DAILY|WEEKLY|MONTHLY|YEARLY oder weekly|monthly|yearly
- * @param {number} count  Anzahl, entscheidet über Ein-/Mehrzahl
+ * @param unit   DAILY|WEEKLY|MONTHLY|YEARLY oder weekly|monthly|yearly
+ * @param count  Anzahl, entscheidet über Ein-/Mehrzahl
  */
-export function intervalUnitLabel(unit, count = 1) {
+export function intervalUnitLabel(unit: string | null | undefined, count = 1): string {
   const n = count > 1;
   switch (String(unit || '').toUpperCase()) {
     case 'DAILY':   return n ? t('rrule.unitDays')   : t('rrule.unitDay');
@@ -475,16 +483,14 @@ export function intervalUnitLabel(unit, count = 1) {
  * im Bearbeitungsformular zu sehen - man musste den Termin öffnen, um eine
  * Leseinformation zu bekommen.
  *
- * @param {string|null|undefined} rule
- * @param {{ fromCompletion?: boolean, seriesZone?: string|null, seriesStart?: string|null }} [opts]
- *        Der Anker steht nicht in der
+ * @param opts Der Anker steht nicht in der
  *        RRULE (RFC 5545 kennt ihn nicht) und muss deshalb hier hereingereicht
  *        werden. Ohne ihn läse sich „Jede Woche" für zwei verschiedene Serien
  *        gleich, obwohl sie an verschiedenen Tagen wiederkommen (#658).
  *        seriesZone/seriesStart wie bei renderRRuleFields.
- * @returns {string} leerer String, wenn keine Wiederholung
+ * @returns leerer String, wenn keine Wiederholung
  */
-export function describeRRule(rule, opts = {}) {
+export function describeRRule(rule: string | null | undefined, opts: RRuleSeries & { fromCompletion?: boolean } = {}): string {
   const p = parseRRule(rule, opts);
   if (!p.freq) return '';
 
@@ -528,41 +534,41 @@ export function describeRRule(rule, opts = {}) {
  * „Wiederholungsregel" besitzt - Kalender und Aufgaben bauten die Zeile sonst
  * beide selbst, wortgleich bis auf die Entität.
  *
- * @param {string|null|undefined} rule
- * @param {Parameters<typeof describeRRule>[1]} [opts] siehe describeRRule
- * @returns {{icon: string, label: string, value: string}}
+ * @param opts siehe describeRRule
  */
-export function recurrenceRow(rule, opts = {}) {
+export function recurrenceRow(rule: string | null | undefined, opts: Parameters<typeof describeRRule>[1] = {}) {
   return { icon: 'repeat', label: t('rrule.labelRepeat'), value: describeRRule(rule, opts) };
 }
 
 /**
  * Bindet Events an die RRULE-Felder (Freq-Change, Day-Toggle, etc.)
- * @param {HTMLElement} root - Container-Element
- * @param {string} prefix - ID-Prefix
- * @param {{ expandsFromStart?: boolean, getStartDate?: () => string }} [opts]
- *        Das aufrufende Modul liefert bei Bedarf sein aktuelles Startdatum;
+ * @param root   Container-Element
+ * @param prefix ID-Prefix
+ * @param opts   Das aufrufende Modul liefert bei Bedarf sein aktuelles Startdatum;
  *        der RRULE-Baustein kennt keine fremden Feldselektoren.
- * @returns {{ refreshMonthdayHint: () => void, refreshStartDate: () => void }}
- *          `refreshStartDate` ruft der Aufrufer bei JEDER Aenderung seines
+ * @returns `refreshStartDate` ruft der Aufrufer bei JEDER Aenderung seines
  *          Startdatums: Monatsletzten-Vorschau und Wochentags-Vorauswahl
  *          haengen beide daran.
  */
-export function bindRRuleEvents(root, prefix, opts = {}) {
-  const freqSelect  = root.querySelector(`#${prefix}-rrule-freq`);
-  const details     = root.querySelector(`#${prefix}-rrule-details`);
-  const weekdays    = root.querySelector(`#${prefix}-rrule-weekdays`);
-  const monthday    = root.querySelector(`#${prefix}-rrule-monthday`);
-  const unitEl      = root.querySelector(`#${prefix}-rrule-unit`);
-  const intervalEl  = root.querySelector(`#${prefix}-rrule-interval`);
-  const endSelect   = root.querySelector(`#${prefix}-rrule-end`);
-  const untilWrap   = root.querySelector(`#${prefix}-rrule-until-wrap`);
-  const countWrap   = root.querySelector(`#${prefix}-rrule-count-wrap`);
-  const untilInput  = root.querySelector(`#${prefix}-rrule-until`);
-  const countInput  = root.querySelector(`#${prefix}-rrule-count`);
-  const hint        = root.querySelector(`#${prefix}-rrule-hint`);
-  const monthdayHint = root.querySelector(`#${prefix}-rrule-monthday-hint`);
-  const lastDayInput = root.querySelector(`#${prefix}-rrule-last-day`);
+export function bindRRuleEvents(
+  root: ParentNode,
+  prefix: string,
+  opts: { expandsFromStart?: boolean; getStartDate?: () => string | null | undefined } = {},
+) {
+  const freqSelect  = root.querySelector<HTMLSelectElement>(`#${prefix}-rrule-freq`);
+  const details     = root.querySelector<HTMLElement>(`#${prefix}-rrule-details`);
+  const weekdays    = root.querySelector<HTMLElement>(`#${prefix}-rrule-weekdays`);
+  const monthday    = root.querySelector<HTMLElement>(`#${prefix}-rrule-monthday`);
+  const unitEl      = root.querySelector<HTMLElement>(`#${prefix}-rrule-unit`);
+  const intervalEl  = root.querySelector<HTMLInputElement>(`#${prefix}-rrule-interval`);
+  const endSelect   = root.querySelector<HTMLSelectElement>(`#${prefix}-rrule-end`);
+  const untilWrap   = root.querySelector<HTMLElement>(`#${prefix}-rrule-until-wrap`);
+  const countWrap   = root.querySelector<HTMLElement>(`#${prefix}-rrule-count-wrap`);
+  const untilInput  = root.querySelector<HTMLInputElement>(`#${prefix}-rrule-until`);
+  const countInput  = root.querySelector<HTMLInputElement>(`#${prefix}-rrule-count`);
+  const hint        = root.querySelector<HTMLElement>(`#${prefix}-rrule-hint`);
+  const monthdayHint = root.querySelector<HTMLElement>(`#${prefix}-rrule-monthday-hint`);
+  const lastDayInput = root.querySelector<HTMLInputElement>(`#${prefix}-rrule-last-day`);
 
   const refreshMonthdayHint = () => {
     if (!monthdayHint || typeof opts.getStartDate !== 'function') return;
@@ -590,13 +596,13 @@ export function bindRRuleEvents(root, prefix, opts = {}) {
   // Die Wochentags-Vorauswahl (#1607). `impliedDays` heisst: kein Knopf traegt
   // eine Wahl des Nutzers oder der gespeicherten Regel - dann zeigt genau der
   // Wochentag des Starts "aktiv", und er zieht mit dem Startdatum um.
-  const dayButtons = [...root.querySelectorAll(`#${prefix}-rrule-weekdays .rrule-day`)];
+  const dayButtons = [...root.querySelectorAll<HTMLElement>(`#${prefix}-rrule-weekdays .rrule-day`)];
   const chosenDays = () => dayButtons.filter(
     (btn) => btn.classList.contains('rrule-day--active') && !btn.hasAttribute('data-implied'),
   );
   let impliedDays = chosenDays().length === 0;
 
-  const setDay = (btn, active, implied) => {
+  const setDay = (btn: HTMLElement, active: boolean, implied: boolean) => {
     btn.classList.toggle('rrule-day--active', active);
     btn.setAttribute('aria-pressed', String(active));
     if (implied) btn.setAttribute('data-implied', 'true');
@@ -674,8 +680,8 @@ export function bindRRuleEvents(root, prefix, opts = {}) {
 
   function updateUnit() {
     if (!unitEl) return;
-    const interval = parseInt(intervalEl?.value, 10) || 1;
-    unitEl.textContent = intervalUnitLabel(freqSelect.value, interval);
+    const interval = parseInt(intervalEl?.value as string, 10) || 1;
+    unitEl.textContent = intervalUnitLabel(freqSelect!.value, interval);
   }
 
   refreshStartDate();
@@ -685,30 +691,28 @@ export function bindRRuleEvents(root, prefix, opts = {}) {
 
 /**
  * Liest die aktuellen RRULE-Werte aus dem Formular.
- * @param {HTMLElement} root - Container-Element
- * @param {string} prefix - ID-Prefix
- * @returns {{ is_recurring: boolean, recurrence_rule: string|null,
- *            recurrence_from_completion: boolean, valid_until: boolean }}
+ * @param root   Container-Element
+ * @param prefix ID-Prefix
  */
-export function getRRuleValues(root, prefix) {
-  const freq     = root.querySelector(`#${prefix}-rrule-freq`)?.value || '';
-  const interval = parseInt(root.querySelector(`#${prefix}-rrule-interval`)?.value, 10) || 1;
-  const endMode  = root.querySelector(`#${prefix}-rrule-end`)?.value || 'never';
-  const untilInput = root.querySelector(`#${prefix}-rrule-until`);
+export function getRRuleValues(root: ParentNode, prefix: string) {
+  const freq     = root.querySelector<HTMLSelectElement>(`#${prefix}-rrule-freq`)?.value || '';
+  const interval = parseInt(root.querySelector<HTMLInputElement>(`#${prefix}-rrule-interval`)?.value as string, 10) || 1;
+  const endMode  = root.querySelector<HTMLSelectElement>(`#${prefix}-rrule-end`)?.value || 'never';
+  const untilInput = root.querySelector<HTMLInputElement>(`#${prefix}-rrule-until`);
   const untilRaw = endMode === 'until' ? (untilInput?.value || '') : '';
   const until = parseDateInput(untilRaw);
   const count = endMode === 'count'
-    ? (parseInt(root.querySelector(`#${prefix}-rrule-count`)?.value, 10) || null)
+    ? (parseInt(root.querySelector<HTMLInputElement>(`#${prefix}-rrule-count`)?.value as string, 10) || null)
     : null;
 
-  const byday = [];
+  const byday: string[] = [];
   // Der nur GEZEIGTE Starttag (`data-implied`, #1607) ist keine Wahl und
   // erzeugt kein BYDAY: sonst schriebe jedes Speichern eine Bestandsserie um.
-  root.querySelectorAll(`#${prefix}-rrule-weekdays .rrule-day--active:not([data-implied])`).forEach(btn => {
-    byday.push(btn.dataset.day);
+  root.querySelectorAll<HTMLElement>(`#${prefix}-rrule-weekdays .rrule-day--active:not([data-implied])`).forEach(btn => {
+    byday.push(btn.dataset.day!);
   });
 
-  const lastDay = !!root.querySelector(`#${prefix}-rrule-last-day`)?.checked;
+  const lastDay = !!root.querySelector<HTMLInputElement>(`#${prefix}-rrule-last-day`)?.checked;
 
   const built = buildRRule({ freq, interval, byday, until, count, lastDay });
 
@@ -722,9 +726,9 @@ export function getRRuleValues(root, prefix) {
   // überein, was das Original in diese Oberfläche übersetzt, hat niemand an der
   // Wiederholung gedreht - dann geht die Regel im Wortlaut zurück.
   // Eine bewusst geleerte Wiederholung (built === null) fällt nicht darunter.
-  const source = root.querySelector(`#${prefix}-rrule-source`)?.value || '';
+  const source = root.querySelector<HTMLInputElement>(`#${prefix}-rrule-source`)?.value || '';
   const sourceParsed = parseRRule(source);
-  const shownUntil = root.querySelector(`#${prefix}-rrule-source-until`)?.value;
+  const shownUntil = root.querySelector<HTMLInputElement>(`#${prefix}-rrule-source-until`)?.value;
   if (shownUntil) sourceParsed.until = shownUntil;
   const rule = (built && source && buildRRule(sourceParsed) === built) ? source : built;
 
@@ -732,7 +736,7 @@ export function getRRuleValues(root, prefix) {
   // Aufgabe hängen, die gar nicht mehr wiederkehrt, und käme beim nächsten
   // Einschalten der Wiederholung ungefragt zurück.
   const fromCompletion = !!rule
-    && !!root.querySelector(`#${prefix}-rrule-from-completion`)?.checked;
+    && !!root.querySelector<HTMLInputElement>(`#${prefix}-rrule-from-completion`)?.checked;
   return {
     is_recurring:    !!rule,
     recurrence_rule: rule,

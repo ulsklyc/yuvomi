@@ -23,7 +23,7 @@ const VERSION = ['GET', '/api/v1/version', { version: '1.0.0', app_name: 'Yuvomi
 const CHANGELOG = ['GET', '/api/v1/changelog', { data: { current_version: '1.0.0', latest_version: '1.0.0', releases: [] } }, 200];
 /**
  * No due reminders: the seed has some, and their toast is drawn by a retry 500 ms after
- * the first poll found no toast region yet (public/reminders.js processReminders) - later
+ * the first poll found no toast region yet (public/reminders.ts processReminders) - later
  * than the quiet window, so it landed before or after the snapshot by machine (first run
  * of `admin-unknown`). The toast is reminders.js's, not the shell's.
  */

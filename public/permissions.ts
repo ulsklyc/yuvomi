@@ -19,7 +19,7 @@
 // Nav-Module (dashboard, settings) sind nie gesperrt. third-party-{id} ist
 // gated nur wenn das Modul permissionModuleKey deklariert hat und
 // setExtensionNavMap die Karte injiziert hat — sonst fail-open wie zuvor.
-const NAV_TO_MODULE = Object.freeze({
+const NAV_TO_MODULE: Readonly<Record<string, string>> = Object.freeze({
   calendar: 'calendar',
   schedule: 'schedule',
   birthdays: 'calendar',
@@ -39,12 +39,36 @@ const NAV_TO_MODULE = Object.freeze({
   health: 'health',
 });
 
+/** Effektiver Zugriff auf ein Modul, wie ihn der Server aufloest (server/permissions.js). */
+type ModuleAccess = 'none' | 'read' | 'write';
+
+interface PermissionStore {
+  admin: boolean;
+  modules: Record<string, ModuleAccess>;
+  widgets: Record<string, string>;
+  capabilities: Record<string, string>;
+}
+
+/** Die Rechte, wie /auth/me und /auth/login sie schicken: auf der Leitung nur Zeichenketten. */
+interface PermissionPayload {
+  admin?: boolean;
+  modules?: Record<string, string> | null;
+  widgets?: Record<string, string> | null;
+  capabilities?: Record<string, string> | null;
+}
+
+/** Was setExtensionNavMap aus dem Laufzeitkatalog liest. */
+interface ExtensionModule {
+  id?: string | number;
+  capabilities?: { permissionModuleKey?: string | null } | null;
+}
+
 /** third-party-{id} → ext:{id} */
-let _extensionNavMap = Object.freeze({});
+let _extensionNavMap: Readonly<Record<string, string>> = Object.freeze({});
 
 /** Übernimmt die Nav-Zuordnung aus enabled extension modules (runtime catalog). */
-export function setExtensionNavMap(modules) {
-  const map = {};
+export function setExtensionNavMap(modules: readonly (ExtensionModule | null | undefined)[] | null | undefined) {
+  const map: Record<string, string> = {};
   for (const mod of Array.isArray(modules) ? modules : []) {
     if (mod?.capabilities?.permissionModuleKey) {
       map[`third-party-${mod.id}`] = mod.capabilities.permissionModuleKey;
@@ -53,18 +77,18 @@ export function setExtensionNavMap(modules) {
   _extensionNavMap = Object.freeze(map);
 }
 
-function navPermissionKey(navModule) {
+function navPermissionKey(navModule: string) {
   return NAV_TO_MODULE[navModule] || _extensionNavMap[navModule] || null;
 }
 
-let _perms = { admin: false, modules: {}, widgets: {}, capabilities: {} };
+let _perms: PermissionStore = { admin: false, modules: {}, widgets: {}, capabilities: {} };
 
 /** Übernimmt die Rechte-Payload aus einer Auth-Antwort (/me, /login). */
-export function setPermissions(payload) {
+export function setPermissions(payload: PermissionPayload | null | undefined) {
   if (payload && typeof payload === 'object') {
     _perms = {
       admin: payload.admin === true,
-      modules: payload.modules && typeof payload.modules === 'object' ? payload.modules : {},
+      modules: payload.modules && typeof payload.modules === 'object' ? payload.modules as Record<string, ModuleAccess> : {},
       widgets: payload.widgets && typeof payload.widgets === 'object' ? payload.widgets : {},
       capabilities: payload.capabilities && typeof payload.capabilities === 'object' ? payload.capabilities : {},
     };
@@ -85,13 +109,13 @@ export function isPermAdmin() {
 }
 
 /** Effektiver Zugriff auf ein Permissions-Modul: 'none' | 'read' | 'write'. */
-export function moduleAccess(moduleKey) {
+export function moduleAccess(moduleKey: string): ModuleAccess {
   if (_perms.admin) return 'write';
   return _perms.modules?.[moduleKey] ?? 'write';
 }
 
 /** Darf ein Navigations-Modul (nav id) überhaupt geöffnet werden? */
-export function canAccessNavModule(navModule) {
+export function canAccessNavModule(navModule: string) {
   if (_perms.admin) return true;
   const key = navPermissionKey(navModule);
   if (!key) return true;
@@ -99,19 +123,19 @@ export function canAccessNavModule(navModule) {
 }
 
 /** Effektiver Zugriff für ein Navigations-Modul (write, wenn nicht gated). */
-export function navModuleAccess(navModule) {
+export function navModuleAccess(navModule: string): ModuleAccess {
   const key = navPermissionKey(navModule);
   if (!key) return 'write';
   return moduleAccess(key);
 }
 
 /** Ist ein Nav-Modul nur lesend? (steuert z. B. FAB/Anlege-Aktionen) */
-export function isNavModuleReadOnly(navModule) {
+export function isNavModuleReadOnly(navModule: string) {
   return navModuleAccess(navModule) === 'read';
 }
 
 /** Darf ein Dashboard-Widget angezeigt werden? */
-export function canSeeWidget(widgetId) {
+export function canSeeWidget(widgetId: string) {
   if (_perms.admin) return true;
   return (_perms.widgets?.[widgetId] ?? 'allow') !== 'none';
 }
@@ -136,14 +160,14 @@ export function canSeeHousekeepingAmounts() {
 // Eintraege erlaubt. Muss zu server/permissions.js passen (PERMISSION_CAPABILITIES);
 // der Server setzt es durch (403 `not_owner`), das hier blendet nur aus, was
 // er ohnehin abweisen wuerde - keine toten Knoepfe.
-const EDIT_OTHERS_CAPABILITY = Object.freeze({
+const EDIT_OTHERS_CAPABILITY: Readonly<Record<string, string>> = Object.freeze({
   calendar: 'calendar_edit_others',
   notes: 'notes_edit_others',
   inventory: 'inventory_edit_others',
 });
 
 /** Darf dieses Konto Eintraege ANDERER in diesem Modul aendern? Standard ja. */
-export function canEditOthers(moduleKey) {
+export function canEditOthers(moduleKey: string) {
   if (_perms.admin) return true;
   const key = EDIT_OTHERS_CAPABILITY[moduleKey];
   if (!key) return true;
@@ -155,7 +179,7 @@ export function canEditOthers(moduleKey) {
  * Fremdes erlaubt). `own` sagt die Seite - im Kalender zaehlt auch "mir
  * zugewiesen", wie am Server.
  */
-export function canChangeRecord(moduleKey, own) {
+export function canChangeRecord(moduleKey: string, own: boolean) {
   if (moduleAccess(moduleKey) !== 'write') return false;
   return own === true || canEditOthers(moduleKey);
 }

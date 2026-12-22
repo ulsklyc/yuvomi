@@ -77,7 +77,7 @@ globalThis.customElements = globalThis.customElements ?? { define() {}, get() {}
 const { installMiniDom } = await import('./mini-dom.js');
 const miniDomAbraeumen = installMiniDom();
 
-const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
 const { canEditTaskDefinition } = await import('../public/utils/task-fields.ts');
 const { __test: detail } = await import('../public/components/task-detail.js');
 const { renderMarkdownLight } = await import('../public/utils/html.ts');

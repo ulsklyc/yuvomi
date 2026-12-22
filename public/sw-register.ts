@@ -22,15 +22,14 @@
  * spaeter anmeldet, erfaehrt es sofort.
  */
 let updatePending = false;
-const updateListeners = new Set();
+const updateListeners = new Set<() => void>();
 
 /**
  * Meldet einen Empfaenger fuer "ein neuer Service Worker hat uebernommen" an.
  * War das Update schon da, wird er sofort gerufen.
- * @param {() => void} fn
- * @returns {() => void} Abmeldung
+ * @returns Abmeldung
  */
-export function onServiceWorkerUpdate(fn) {
+export function onServiceWorkerUpdate(fn: () => void): () => void {
   updateListeners.add(fn);
   if (updatePending) fn();
   return () => updateListeners.delete(fn);
@@ -147,8 +146,8 @@ async function deleteApiCachesHere() {
   }
 }
 
-function askWorkerToClear(timeoutMs) {
-  return new Promise((resolve) => {
+function askWorkerToClear(timeoutMs: number) {
+  return new Promise<void>((resolve) => {
     let done = false;
     const finish = () => {
       if (done) return;

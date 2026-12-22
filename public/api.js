@@ -4,8 +4,8 @@
  * Abhängigkeiten: sw-register (clearApiCache bei Logout)
  */
 
-import { clearApiCache } from '/sw-register.js';
-import { setPermissions, clearPermissions } from '/permissions.js';
+import { clearApiCache } from '/sw-register.ts';
+import { setPermissions, clearPermissions } from '/permissions.ts';
 import { setHouseholdSize, setOtherReaders, clearHouseholdSize } from '/utils/household.ts';
 import { setInitialsRoster, clearInitialsRoster } from '/utils/initials.ts';
 import { forgetLayoutHint } from '/utils/dashboard-layout-hint.ts';

@@ -35,8 +35,8 @@
  */
 
 import { t, formatTime } from '/i18n.js';
-import { canSeeWidget as canSeeWidgetDefault, isPermAdmin, moduleAccess } from '/permissions.js';
-import { MODULE_ICON } from '/nav-icons.js';
+import { canSeeWidget as canSeeWidgetDefault, isPermAdmin, moduleAccess } from '/permissions.ts';
+import { MODULE_ICON } from '/nav-icons.ts';
 import { zonedDateKey, zonedTimeKey } from '/shared/timezone.ts';
 import { housekeepingSinceLabel } from '/utils/day-label.ts';
 import { pantryExpiryPhrase } from '/utils/pantry-status.ts';

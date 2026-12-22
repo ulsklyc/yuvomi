@@ -18,6 +18,7 @@
 
 import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
+import { routerSource } from './page-files.js';
 
 class FakeClassList {
   constructor(el) { this.el = el; }
@@ -441,15 +442,14 @@ test('S10: eine neue Erinnerung verdraengt nur eine aeltere Erinnerung, nie die 
   capPersistentToasts(only);
   assert.deepEqual([a.removed, b.removed, c.removed], [true, false, false], 'ohne Rueckmeldung wie bisher: die aelteste von drei weicht');
   const { readFileSync } = await import('node:fs');
-  const reminders = readFileSync(new URL('../public/reminders.js', import.meta.url), 'utf8');
+  const reminders = readFileSync(new URL('../public/reminders.ts', import.meta.url), 'utf8');
   const fn = reminders.slice(reminders.indexOf('function showReminderToast('), reminders.indexOf('function showReminderToast(') + 1200);
   assert.match(fn, /capPersistentToasts\(container\)/, 'showReminderToast macht Platz ueber den geteilten Helfer');
   assert.doesNotMatch(fn, /querySelectorAll\('\.toast'\)/, 'nicht mehr ueber jeden Toast der Flaeche');
 });
 
 test('D18: die Rueckmeldung endet beim Modulwechsel, zwischen den Kuechen-Reitern nicht (router.js)', async () => {
-  const { readFileSync } = await import('node:fs');
-  const router = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
+  const router = routerSource();
   assert.match(router, /if \(moduleSectionOf\(previousPath\) !== moduleSectionOf\(route\.path\)\) endModuleFeedback\(\);/,
     'der Seitentausch beendet die Rueckmeldung des alten Moduls - und macht ihre Marke alt (R24)');
   assert.match(router, /function moduleSectionOf\(path\) \{\s*if \(!path\) return null;\s*return isKitchenRoute\(path\) \? '\/kitchen' : topLevelSection\(path\);/,

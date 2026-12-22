@@ -2,7 +2,7 @@
  * Part of the tasks page; the entry and the order of the layers: tasks/index.ts.
  */
 
-import { canReorderTasks as mayReorderHousehold } from '/permissions.js';
+import { canReorderTasks as mayReorderHousehold } from '/permissions.ts';
 import { zonedDateKey, zonedTimeKey } from '/shared/timezone.ts';
 import { PRIO_ORDER, catLabel as catLabelOf, catSortIndex as catSortIndexOf } from '/utils/task-fields.ts';
 import { isAlreadyDeleted } from '/utils/friendly-error.ts';

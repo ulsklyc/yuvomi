@@ -31,6 +31,7 @@ import {
 import { PERSISTENT_TOAST_SELECTOR } from '../public/utils/toast-surface.ts';
 import { eachRule } from './css-rules.js';
 import { appSources } from './app-sources.js';
+import { routerSource } from './page-files.js';
 
 const box = (top, left, width, height) => ({
   top, left, width, height, right: left + width, bottom: top + height,
@@ -342,7 +343,7 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 
 /** Quelltext ohne Kommentare: ein Kommentar baut keinen Dialog und zeichnet nichts aus. */
 function code(file) {
-  return readFileSync(join(ROOT, file), 'utf8')
+  return (file === 'router' ? routerSource() : readFileSync(join(ROOT, file), 'utf8'))
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/^\s*\/\/.*$/gm, '');
 }
@@ -421,7 +422,7 @@ test('jeder Dialog zeichnet genau die Leisten aus, die das Register nennt - nach
 });
 
 test('der Tastenkuerzel-Dialog laeuft ueber den geteilten Dialog, nicht ueber ein eigenes Panel', () => {
-  const source = code('public/router.js');
+  const source = code('router');
   const start = source.indexOf('function showHelpModal(');
   assert.ok(start >= 0, 'showHelpModal fehlt in router.js');
   const next = source.slice(start + 1).search(/\nfunction |\nasync function |\nexport /);
@@ -1052,6 +1053,6 @@ test('R21: vor dem offenen Mehr-Blatt weicht der Stapel ganz und kommt mit dem S
   } finally {
     for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete globalThis[k]; else globalThis[k] = v; }
   }
-  const router = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
+  const router = routerSource();
   assert.match(router, /moreSheet\.dataset\.toastYield = '';/, 'das Mehr-Blatt ist keine Flaeche, vor der der Stapel weicht');
 });

@@ -1044,7 +1044,7 @@ test('R17/E16: ab 1024px haengt der Zeitraum in der Titelzeile, darunter unter d
 // ---------------------------------------------------------------------------
 
 test('R20: ohne Betragsrecht keine Euro-Zeile, kein Zahlungsdiagramm, keine Lohnangabe - die Zeiten bleiben', async () => {
-  const perms = await import('../public/permissions.js');
+  const perms = await import('../public/permissions.ts');
   // So kommt ein neues Kind an: Modul nur lesen, Betraege aus - und der Server
   // schickt die Felder als null (test-child-start-permissions.js).
   perms.setPermissions({ admin: false, modules: { housekeeping: 'read' }, widgets: {}, capabilities: { housekeeping_view_amounts: 'none' } });

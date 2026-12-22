@@ -1,5 +1,5 @@
 /**
- * Test: Wiederholungsfelder der Oberfläche (public/rrule-ui.js, #756)
+ * Test: Wiederholungsfelder der Oberfläche (public/rrule-ui.ts, #756)
  *
  * Der Anlassfall: Ein per CalDAV eingelesener Serientermin verlor seine
  * Wiederholung, sobald man in Yuvomi irgendein anderes Feld änderte - und der
@@ -29,7 +29,7 @@ const {
   parseRRule, buildRRule, describeRRule, renderRRuleFields, getRRuleValues,
   bindRRuleEvents, monthEndHintText,
 } =
-  await import('../public/rrule-ui.js');
+  await import('../public/rrule-ui.ts');
 
 // --------------------------------------------------------
 // Ein DOM-Ersatz, klein genug zum Lesen: getRRuleValues fragt ausschließlich per

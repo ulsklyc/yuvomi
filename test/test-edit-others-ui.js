@@ -2,7 +2,7 @@
  * Test: Oberflaeche zu den R23-Rechten (D4, D5, D15)
  * Zweck: Die Server-Regeln haelt test-edit-others-permissions.js. Hier steht,
  *        was die Oberflaeche daraus macht - keine toten Knoepfe:
- *        - die Client-Helfer in public/permissions.js folgen den Capabilities
+ *        - die Client-Helfer in public/permissions.ts folgen den Capabilities
  *          (Standard offen, `none` sperrt Fremdes, Eigenes bleibt);
  *        - Kalender, Notizen und Inventar fragen je EINTRAG (nicht nur je
  *          Modul) vor Bearbeiten, Loeschen, Anpinnen;
@@ -18,7 +18,7 @@ import { readFileSync } from 'node:fs';
 import { pageSource } from './page-files.js';
 import { withHealth, settle } from './health-harness.js';
 
-const perms = await import('../public/permissions.js');
+const perms = await import('../public/permissions.ts');
 const { childStartSummary } = await import('../public/settings/pages/admin-permissions.js');
 const hp = await import('../public/utils/health-person.ts');
 const { update: updateHealth } = await import('../public/pages/health/index.ts');

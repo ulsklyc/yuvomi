@@ -14,12 +14,10 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { createStartHandoff } from '../public/utils/start-handoff.ts';
 import { isPrecachedSource } from './dist-build.js';
-import { overviewBuildSource, healthSource } from './page-files.js';
+import { overviewBuildSource, healthSource, routerSource } from './page-files.js';
 
-const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
 
 function setup(me) {
   const seen = { calls: [], expired: 0 };
@@ -134,7 +132,7 @@ test('preferences: the running request is handed out once and expires with the p
 // --------------------------------------------------------
 
 test('the start asks /version and the session before waiting for anything', () => {
-  const router = read('../public/router.js');
+  const router = routerSource();
   const init = router.slice(router.indexOf('// Initialisierung\n'));
   const order = ["api.get('/version')", 'startHandoff.askSession()', 'prefetchRoute(location.pathname, { now: true })', 'await initI18n()', 'await version']
     .map((needle) => init.indexOf(needle));
@@ -151,7 +149,7 @@ test('the start asks /version and the session before waiting for anything', () =
 // zeigt einen roten Toast fuer einen Abruf, den der catch darunter ausdruecklich
 // als unkritisch behandelt (Codex zu #1794).
 test('a failing /version has a taker before anything is awaited', async () => {
-  const router = read('../public/router.js');
+  const router = routerSource();
   const init = router.slice(router.indexOf('// Initialisierung\n'));
   const asked = init.indexOf("const version = api.get('/version')");
   const waited = init.indexOf('await initI18n()');
@@ -175,7 +173,7 @@ test('a failing /version has a taker before anything is awaited', async () => {
 });
 
 test('syncPreferencesOnce runs its three requests side by side and navigate waits for all of them', () => {
-  const router = read('../public/router.js');
+  const router = routerSource();
   const body = router.slice(router.indexOf('async function syncPreferencesOnce() {'), router.indexOf('function applyStartPreferences('));
   assert.match(body, /await Promise\.all\(\[preferencesApplied, versionApplied, syncThirdPartyModules\(\)\]\);/);
   assert.equal([...body.matchAll(/\bawait\b/g)].length, 1, 'kein zweites await, das die drei wieder hintereinander stellt');
@@ -189,7 +187,7 @@ test('syncPreferencesOnce runs its three requests side by side and navigate wait
 test('the dashboard takes the preferences of the start instead of asking again', () => {
   const dashboard = overviewBuildSource();
   assert.match(dashboard, /\(takeStartPreferences\(\) \?\? api\.get\('\/preferences'\)\)\.catch/);
-  assert.match(read('../public/router.js'), /takeStartPreferences: \(\) => startHandoff\.takePreferences\(\),/);
+  assert.match(routerSource(), /takeStartPreferences: \(\) => startHandoff\.takePreferences\(\),/);
 });
 
 // R24 S12 (Critique G5-Gesundheit-P3-8): /health als erste Seite fragte

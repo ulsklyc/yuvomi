@@ -61,7 +61,7 @@ Object.defineProperty(MiniElement.prototype, 'classList', {
   },
 });
 
-const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
 const { __test: meals } = await import('../public/pages/meals/index.ts');
 const { __test: recipes } = await import('../public/pages/recipes/index.ts');
 // Der Stub des Loaders: nur der Pfad der App fuehrt zu ihm, und den kennt tsc nicht.

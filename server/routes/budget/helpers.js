@@ -5,6 +5,7 @@
  * Wird von den Cluster-Routern unter server/routes/budget/ importiert.
  */
 
+import { heldPeriods } from './held-periods.js';
 import { readFileSync } from 'node:fs';
 import { linkTransfer } from '../../services/budget-transfers.js';
 import path from 'path';
@@ -21,7 +22,7 @@ import {
   visibleWhere,
 } from '../../authorize/index.ts';
 import { computeLoanSchedule, remainingPrincipalFromPayments, remainingInstallmentsForBalance, rateForInstallment } from '../../services/loan-amortization.js';
-import { todayKey } from '../../utils/timezone.js';
+import { monthsUntil, todayKey } from '../../utils/timezone.js';
 import { cachedRate, cachedRateInfo } from '../../services/subscription-rates.js';
 import { DEFAULT_LOCALE, resolveHouseholdLocale, supportedLocaleFor } from '../../utils/i18n.js';
 import { newNonMembers } from '../../services/household-members.js';
@@ -381,6 +382,9 @@ const SERIES_SELECT = `
       JOIN budget_entries a ON a.id = s.anchor_id
      WHERE a.is_recurring = 1`;
 
+/** Eine Serie aus dieser Abfrage. @param {any} database @param {number} anchorId @returns {any} */
+export const seriesRow = (database, anchorId) => database.prepare(`${SERIES_SELECT} AND a.id = ?`).get(anchorId);
+
 /**
  * Schreibt ein Vorkommen einer Serie an einem Tag - oder nichts, wenn es dort
  * schon eines gibt oder es geloescht (uebersprungen) wurde. Die eine Stelle,
@@ -394,8 +398,9 @@ function occurrenceWriter(database) {
     'SELECT 1 FROM budget_recurrence_skipped WHERE parent_id = ? AND date = ?'
   );
   const existsStmt = database.prepare(
-    'SELECT id FROM budget_entries WHERE recurrence_parent_id = ? AND date = ?'
+    'SELECT id FROM budget_entries WHERE recurrence_parent_id = ? AND COALESCE(due_date, date) = ?'
   );
+  const held = heldPeriods(database);
   const insertStmt = database.prepare(`
     INSERT INTO budget_entries
       (title, amount, category, subcategory, date, is_recurring, recurrence_parent_id,
@@ -419,6 +424,7 @@ function occurrenceWriter(database) {
         const first = existsStmt.get(orig.id, date);
         const second = existsStmt.get(partner.id, date);
         if (first && second) return false;
+        if (held(orig.id, date) || held(partner.id, date)) return false;
         if (first || second) throw new Error('Unpaired transfer occurrence');
         write({ ...orig, transfer_entry_id: null }, date);
         write({ ...partner, transfer_entry_id: null }, date);
@@ -436,10 +442,13 @@ function occurrenceWriter(database) {
     // deshalb leer: welches Raster damals galt, weiss die Serie nicht mehr.
     if (orig.grid_from && date < orig.grid_from) return false;
     // Übersprungen (eine gelöschte Instanz) oder schon vorhanden? Beides wird am
-    // Fälligkeitstag geprüft, nicht am Monat: eine Wochenserie hat mehrere pro
+    // Fälligkeitstag geprüft (`due_date`, sobald das Datum verlegt ist, #3489),
+    // nicht am Monat: eine Wochenserie hat mehrere pro
     // Monat, und ein gelöschter Dienstag darf die übrigen nicht mitnehmen.
+    // Eine Zahlung aus einem früheren Rhythmus hält ihren ganzen Zeitraum
+    // (`covers_until`), solange es sie gibt: gelöscht gibt sie ihn wieder frei.
     if (skipStmt.get(orig.id, date)) return false;
-    if (existsStmt.get(orig.id, date)) return false;
+    if (existsStmt.get(orig.id, date) || held(orig.id, date)) return false;
 
     // Materialisierte Instanz erbt Eigentümer + Sichtbarkeit der Serie
     // (#476/#505). Ohne das würde jede Instanz owner_id=NULL + visibility='shared'
@@ -493,7 +502,7 @@ function occurrenceWriter(database) {
  * @param {string} month  YYYY-MM
  * @returns {string[]}
  */
-function seriesDatesInMonth(orig, month) {
+export function seriesDatesInMonth(orig, month) {
   let dates;
   if (!orig.recurrence_virtual) {
     dates = occurrenceDatesInMonth(orig.start_date, orig.recurrence_interval || 'monthly',
@@ -583,19 +592,31 @@ export function materializeSeriesStart(database, anchorId) {
  * je Aenderung: woechentlich seit 2000 rund 1400 Zeilen in 24 ms, seit 1970
  * rund 3000 in 54 ms; das Aeusserste, was die Datumspruefung zulaesst
  * (woechentlich seit dem Jahr 1000), rund 54.000 in 0,9 s. Linear nur dank
- * idx_budget_parent_date (v229) - ohne ihn las jede Existenzfrage alle
+ * idx_budget_parent_due (v296) - ohne ihn las jede Existenzfrage alle
  * Buchungen der Serie. Eine Obergrenze gibt es deshalb nicht: sie risse
  * genau die Luecken wieder auf, die das Einfrieren schliesst.
  * @param {import('better-sqlite3-multiple-ciphers').Database} database
  * @param {number} anchorId
- * @param {string} cutoffDate  YYYY-MM-DD, heute in der Haushaltszone
+ * @param {string} cutoffDate  YYYY-MM-DD, aus gridStartAfterConfirmed(): heute in der
+ *   Haushaltszone oder das Ende des Zeitraums der letzten bestaetigten Buchung
  * @returns {number} neu angelegte Vorkommen
  */
 export function freezeSeriesPast(database, anchorId, cutoffDate) {
-  const orig = database.prepare(`${SERIES_SELECT} AND a.id = ?`).get(anchorId);
+  const orig = seriesRow(database, anchorId);
   if (!orig) return 0;
   const writeOccurrence = occurrenceWriter(database);
-  const lastMonth = cutoffDate.slice(0, 7);
+  let created = 0;
+  for (const date of seriesDatesBefore(orig, cutoffDate)) if (writeOccurrence(orig, date)) created += 1;
+  return created;
+}
+
+/**
+ * Die Faelligkeitstage einer Serie auf ihrem jetzigen Raster vor `cutoffDate`.
+ * @param {any} orig  eine Zeile aus SERIES_SELECT
+ * @param {string} cutoffDate  YYYY-MM-DD
+ * @returns {Generator<string>}
+ */
+export function* seriesDatesBefore(orig, cutoffDate) {
   // Wie generateRecurringInstances(): ab dem Monat NACH dem Starttag (dessen
   // Monat gehoert der ersten Buchung), und vor einer frueheren
   // Rasteraenderung entsteht ohnehin nichts (grid_from) - dort beginnen.
@@ -605,17 +626,9 @@ export function freezeSeriesPast(database, anchorId, cutoffDate) {
     const [gy, gm] = orig.grid_from.slice(0, 7).split('-').map(Number);
     if (gy * 12 + gm > y * 12 + m) { y = gy; m = gm; }
   }
-  let created = 0;
-  for (;;) {
-    if (m > 12) { y += 1; m = 1; }
-    const month = `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}`;
-    if (month > lastMonth) break;
-    for (const date of seriesDatesInMonth(orig, month)) {
-      if (date < cutoffDate && writeOccurrence(orig, date)) created += 1;
-    }
-    m += 1;
+  for (const month of monthsUntil(y * 12 + m - 1, cutoffDate)) {
+    for (const date of seriesDatesInMonth(orig, month)) if (date < cutoffDate) yield date;
   }
-  return created;
 }
 
 export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;

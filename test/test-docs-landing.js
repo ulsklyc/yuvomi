@@ -146,6 +146,7 @@ import { eachRule } from './css-rules.js';
 import { probeAuth } from './helpers/auth-probe.js';
 import { PLACEHOLDER_PREFIX } from '../tools/installer/field-checks.js';
 import { appSourceAsJs } from './app-sources.js';
+import { routerSource } from './page-files.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DOCS = resolve(ROOT, 'docs');
@@ -1723,7 +1724,7 @@ function navGroupProblems(html, routerSrc) {
   return problems;
 }
 
-const ROUTER = () => readFileSync(resolve(ROOT, 'public/router.js'), 'utf8');
+const ROUTER = () => routerSource();
 
 test('index.html: die Modulgruppen sind die Menuegruppen des Routers, in seiner Reihenfolge', () => {
   const nav = routerNav(ROUTER());

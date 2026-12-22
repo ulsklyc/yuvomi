@@ -3,7 +3,7 @@
  * Part of the calendar page; the entry and the order of the parts: calendar/index.ts.
  */
 
-import { renderRRuleFields, bindRRuleEvents } from '/rrule-ui.js';
+import { renderRRuleFields, bindRRuleEvents } from '/rrule-ui.ts';
 import { openModal as openSharedModal, closeModal, advancedSection, wireBlurValidation, refocusAfterRender, dialogInitialFocus } from '/components/modal.js';
 import { t, getLocale, formatDateInput, parseDateInput, isDateInputValid, formatTimeInput, parseTimeInput } from '/i18n.js';
 import { esc, REQUIRED_MARK } from '/utils/html.ts';

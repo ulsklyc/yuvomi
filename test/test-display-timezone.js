@@ -36,7 +36,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { pageSource } from './page-files.js';
+import { pageSource, routerSource } from './page-files.js';
 import { appSourceAsJs, appSources } from './app-sources.js';
 
 const tz = await import('../public/shared/timezone.ts');
@@ -512,7 +512,7 @@ test('der Kalender liest Tag und Uhrzeit eines Termins ueber die Anzeigezone', (
 });
 
 test('die Haushaltszone wird beim Laden und beim Umstellen gespiegelt', () => {
-  const router = SOURCES.find((s) => s.rel === 'router.js').text;
+  const router = routerSource();
   assert.match(router, /setDisplayTimeZone\(res\?\.data\?\.timezone/,
     'router.js spiegelt die Zone nicht aus /preferences');
   // Bewusst `timezone`, nicht `timezone_effective`: letzteres ist nie leer und
