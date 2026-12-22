@@ -3678,6 +3678,8 @@
         "memberErrorGone": "Den här medlemmen finns inte längre.",
         "memberErrorSsoEmailRequired": "Ett konto med enbart SSO behöver en e-postadress så att den första SSO-inloggningen hittar det.",
         "memberErrorSsoEmailAmbiguous": "En annan medlem har redan den här e-postadressen. SSO skulle inte kunna skilja kontona åt.",
+        "backupSchedulerFailedPushTitle": "Säkerhetskopieringen misslyckades",
+        "backupSchedulerFailedPushBody": "Den automatiska säkerhetskopieringen kördes inte. Orsaken står i {{path}}.",
         "twoFactorAlreadyEnabled": "Tvåfaktorsinloggning är redan aktiverad. Ladda om sidan för att se aktuellt läge.",
         "twoFactorSetupExpired": "Konfigurationen har gått ut. Avbryt och börja om.",
         "oidcLinkErrorNotConfigured": "SSO är inte längre konfigurerat på den här servern.",
@@ -3705,7 +3707,9 @@
         "remoteErrorStatus": "Servern svarade med status {{status}}.",
         "remoteErrorUnreachable": "Servern kan inte nås. Kontrollera adressen och att servern är igång.",
         "remoteErrorFailed": "Begäran till servern misslyckades.",
-        "caldavErrorAccountChanged": "Kontot ändrades nyss någon annanstans. Spara igen."
+        "caldavErrorAccountChanged": "Kontot ändrades nyss någon annanstans. Spara igen.",
+        "caldavErrorAccountGone": "Det här CalDAV-kontot finns inte längre.",
+        "outlookErrorAccountGone": "Det här Outlook-kontot finns inte längre."
     },
     "login": {
         "tagline": "Välkommen tillbaka. Ditt hem samlat på ett ställe.",
@@ -3834,6 +3838,8 @@
         "titlePlaceholder": "ex. Pasta Carbonara",
         "notesLabel": "Notering",
         "notesPlaceholder": "Valfritt...",
+        "preparationLabel": "Tillagning",
+        "preparationPlaceholder": "Ett steg per rad",
         "urlLabel": "Receptlänk",
         "urlPlaceholder": "https://...",
         "ingredientsLabel": "Ingredienser",

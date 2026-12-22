@@ -3678,6 +3678,8 @@
         "memberErrorGone": "Dette medlemmet finnes ikke lenger.",
         "memberErrorSsoEmailRequired": "En konto med bare SSO trenger en e-postadresse, slik at den første SSO-påloggingen finner den.",
         "memberErrorSsoEmailAmbiguous": "Et annet medlem har allerede denne e-postadressen. SSO kunne ikke skilt kontoene fra hverandre.",
+        "backupSchedulerFailedPushTitle": "Sikkerhetskopien mislyktes",
+        "backupSchedulerFailedPushBody": "Den automatiske sikkerhetskopien ble ikke kjørt. Årsaken står i {{path}}.",
         "twoFactorAlreadyEnabled": "Tofaktorautentisering er allerede aktivert. Last inn siden på nytt for å se gjeldende status.",
         "twoFactorSetupExpired": "Oppsettet har utløpt. Avbryt og start på nytt.",
         "oidcLinkErrorNotConfigured": "SSO er ikke lenger satt opp på denne serveren.",
@@ -3705,7 +3707,9 @@
         "remoteErrorStatus": "Serveren svarte med status {{status}}.",
         "remoteErrorUnreachable": "Serveren kan ikke nås. Sjekk adressen og om serveren kjører.",
         "remoteErrorFailed": "Forespørselen til serveren mislyktes.",
-        "caldavErrorAccountChanged": "Kontoen ble nettopp endret et annet sted. Lagre på nytt."
+        "caldavErrorAccountChanged": "Kontoen ble nettopp endret et annet sted. Lagre på nytt.",
+        "caldavErrorAccountGone": "Denne CalDAV-kontoen finnes ikke lenger.",
+        "outlookErrorAccountGone": "Denne Outlook-kontoen finnes ikke lenger."
     },
     "login": {
         "tagline": "Velkommen tilbake. Hjemmet ditt samlet på ett sted.",
@@ -3951,6 +3955,8 @@
         "titlePlaceholder": "f.eks. Pasta Carbonara",
         "notesLabel": "Notater",
         "notesPlaceholder": "Valgfritt...",
+        "preparationLabel": "Fremgangsmåte",
+        "preparationPlaceholder": "Ett trinn per linje",
         "urlLabel": "Oppskriftslenke",
         "urlPlaceholder": "https://...",
         "ingredientsLabel": "Ingredienser",

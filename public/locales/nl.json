@@ -3678,6 +3678,8 @@
         "memberErrorGone": "Dit lid bestaat niet meer.",
         "memberErrorSsoEmailRequired": "Een account met alleen SSO heeft een e-mailadres nodig, zodat de eerste SSO-aanmelding het kan vinden.",
         "memberErrorSsoEmailAmbiguous": "Een ander lid heeft dit e-mailadres al. SSO zou de accounts niet uit elkaar kunnen houden.",
+        "backupSchedulerFailedPushTitle": "Back-up mislukt",
+        "backupSchedulerFailedPushBody": "De automatische back-up is niet uitgevoerd. De reden staat in {{path}}.",
         "twoFactorAlreadyEnabled": "Tweestapsverificatie is al ingeschakeld. Laad de pagina opnieuw om de huidige stand te zien.",
         "twoFactorSetupExpired": "De instelling is verlopen. Annuleer en begin opnieuw.",
         "oidcLinkErrorNotConfigured": "SSO is niet meer ingesteld op deze server.",
@@ -3705,7 +3707,9 @@
         "remoteErrorStatus": "De server antwoordde met status {{status}}.",
         "remoteErrorUnreachable": "De server is niet bereikbaar. Controleer het adres en of de server draait.",
         "remoteErrorFailed": "Het verzoek aan de server is mislukt.",
-        "caldavErrorAccountChanged": "Het account is zojuist elders gewijzigd. Sla opnieuw op."
+        "caldavErrorAccountChanged": "Het account is zojuist elders gewijzigd. Sla opnieuw op.",
+        "caldavErrorAccountGone": "Dit CalDAV-account bestaat niet meer.",
+        "outlookErrorAccountGone": "Dit Outlook-account bestaat niet meer."
     },
     "login": {
         "tagline": "Welkom terug. Je huishouden op één plek.",
@@ -3951,6 +3955,8 @@
         "titlePlaceholder": "bijv. Pasta Carbonara",
         "notesLabel": "Notities",
         "notesPlaceholder": "Optioneel...",
+        "preparationLabel": "Bereiding",
+        "preparationPlaceholder": "Eén stap per regel",
         "urlLabel": "Receptlink",
         "urlPlaceholder": "https://...",
         "ingredientsLabel": "Ingrediënten",

@@ -3678,6 +3678,8 @@
         "memberErrorGone": "यह सदस्य अब मौजूद नहीं है।",
         "memberErrorSsoEmailRequired": "केवल SSO वाले खाते को ईमेल पते की ज़रूरत है, ताकि पहला SSO साइन-इन उसे ढूँढ सके।",
         "memberErrorSsoEmailAmbiguous": "यह ईमेल पता पहले से किसी दूसरे सदस्य के पास है। SSO खातों में अंतर नहीं कर पाएगा।",
+        "backupSchedulerFailedPushTitle": "बैकअप विफल",
+        "backupSchedulerFailedPushBody": "स्वचालित बैकअप नहीं चला। कारण देखने के लिए {{path}} खोलें।",
         "twoFactorAlreadyEnabled": "दो-चरणीय प्रमाणीकरण पहले से चालू है। मौजूदा स्थिति देखने के लिए पेज फिर से लोड करें।",
         "twoFactorSetupExpired": "सेटअप की समय-सीमा खत्म हो गई। इसे रद्द करें और फिर से शुरू करें।",
         "oidcLinkErrorNotConfigured": "इस सर्वर पर SSO अब सेट अप नहीं है।",
@@ -3705,7 +3707,9 @@
         "remoteErrorStatus": "सर्वर ने स्थिति {{status}} के साथ उत्तर दिया।",
         "remoteErrorUnreachable": "सर्वर तक नहीं पहुँचा जा सकता। पता जाँचें और देखें कि सर्वर चल रहा है।",
         "remoteErrorFailed": "सर्वर को भेजा गया अनुरोध विफल रहा।",
-        "caldavErrorAccountChanged": "यह खाता अभी किसी और जगह बदला गया है। कृपया फिर से सहेजें।"
+        "caldavErrorAccountChanged": "यह खाता अभी किसी और जगह बदला गया है। कृपया फिर से सहेजें।",
+        "caldavErrorAccountGone": "यह CalDAV खाता अब मौजूद नहीं है।",
+        "outlookErrorAccountGone": "यह Outlook खाता अब मौजूद नहीं है।"
     },
     "login": {
         "tagline": "फिर से स्वागत है। आपका घर, एक ही जगह।",
@@ -3834,6 +3838,8 @@
         "titlePlaceholder": "जैसे। पास्ता कार्बोनारा",
         "notesLabel": "नोट्स",
         "notesPlaceholder": "वैकल्पिक...",
+        "preparationLabel": "बनाने की विधि",
+        "preparationPlaceholder": "हर पंक्ति में एक चरण",
         "urlLabel": "रेसिपी लिंक",
         "urlPlaceholder": "https://...",
         "ingredientsLabel": "सामग्री",

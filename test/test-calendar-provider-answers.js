@@ -1058,6 +1058,81 @@ test('an expired Outlook sign-in answers 409 and a refusal of Graph 502 on both 
   assert.deepEqual(logged.error, [], 'nothing reached the central handler');
 });
 
+test('service errors for a known account answer 400 or 404 with their own reason, leaving 502 for foreign server refusals (#2891)', async () => {
+  logged.error.length = 0;
+  const cd = caldavAccount('Classified');
+  const ol = outlookAccount('Classified');
+  database().prepare("INSERT INTO outlook_calendar_selection (account_id, calendar_id, calendar_name, can_edit, enabled) VALUES (?, 'cal-ro', 'Read Only', 0, 0)").run(ol);
+
+  // CalDAV: no fields to update (was 502 remote_failed via sendCaldavFailure).
+  for (const body of [{}, { password: '' }, { name: '' }]) {
+    const res = await call('PUT', `${C}/caldav/accounts/${cd}`, body);
+    assert.deepEqual(res, { status: 400, body: { error: 'No fields to update.', code: 400, reason: 'caldav_no_fields_to_update' } }, `caldav update ${JSON.stringify(body)}`);
+  }
+  // CalDAV: server connects but has no calendars on PUT and GET ?refresh=true (was 502 remote_failed).
+  const putEmpty = await call('PUT', `${C}/caldav/accounts/${cd}`, { caldavUrl: empty.url, password: 'p' });
+  assert.deepEqual(putEmpty, {
+    status: 400,
+    body: { error: 'CalDAV connection failed: Connected, but no calendars found.', code: 400, reason: 'caldav_no_calendars' },
+  });
+  const emptyAcc = Number(database().prepare("INSERT INTO caldav_accounts (name, caldav_url, username, password) VALUES ('LeerRefresh', ?, 'u-leer', 'p')").run(empty.url).lastInsertRowid);
+  const refreshEmpty = await call('GET', `${C}/caldav/accounts/${emptyAcc}/calendars?refresh=true`, NO_BODY);
+  assert.deepEqual(refreshEmpty, {
+    status: 400,
+    body: { error: 'CalDAV connection failed: Connected, but no calendars found.', code: 400, reason: 'caldav_no_calendars' },
+  });
+  // CalDAV: unknown calendar / reminder list for a known account (was 500).
+  assert.deepEqual(
+    await call('PATCH', `${C}/caldav/accounts/${cd}/calendars`, { calendarUrl: 'https://nowhere.invalid/cal/', enabled: true }),
+    { status: 404, body: { error: 'Calendar not found for this account.', code: 404, reason: 'caldav_calendar_not_found' } },
+  );
+  assert.deepEqual(
+    await call('PATCH', `${C}/caldav/accounts/${cd}/reminder-lists`, { listUrl: 'https://nowhere.invalid/list/', enabled: true }),
+    { status: 404, body: { error: 'Reminder list not found for this account.', code: 404, reason: 'caldav_reminder_list_not_found' } },
+  );
+
+  // Outlook: every plain Error of updateAccount and setCalendarEnabled for a known account (was 500).
+  for (const name of ['', '   ']) {
+    assert.deepEqual(
+      await call('PUT', `${C}/outlook/accounts/${ol}`, { name }),
+      { status: 400, body: { error: 'name is required.', code: 400, reason: 'outlook_account_name_invalid' } },
+      `outlook name ${JSON.stringify(name)}`,
+    );
+  }
+  assert.deepEqual(
+    await call('PUT', `${C}/outlook/accounts/${ol}`, { autoSyncCalendarId: 'missing-cal' }),
+    { status: 404, body: { error: 'Calendar not found for this account.', code: 404, reason: 'outlook_calendar_not_found' } },
+  );
+  assert.deepEqual(
+    await call('PUT', `${C}/outlook/accounts/${ol}`, { autoSyncCalendarId: 'cal-ro' }),
+    { status: 400, body: { error: 'Calendar is read-only.', code: 400, reason: 'outlook_calendar_read_only' } },
+  );
+  assert.deepEqual(
+    await call('PUT', `${C}/outlook/accounts/${ol}`, { ownerUserId: 999999 }),
+    { status: 400, body: { error: 'Unknown owner user id.', code: 400, reason: 'calendar_assignee_unknown' } },
+  );
+  assert.deepEqual(
+    await call('PUT', `${C}/outlook/accounts/${ol}`, {}),
+    { status: 400, body: { error: 'No fields to update.', code: 400, reason: 'outlook_no_fields_to_update' } },
+  );
+  assert.deepEqual(
+    await call('PATCH', `${C}/outlook/accounts/${ol}/calendars`, { calendarId: 'missing-cal', enabled: true }),
+    { status: 404, body: { error: 'Calendar not found for this account.', code: 404, reason: 'outlook_calendar_not_found' } },
+  );
+
+  // Foreign server refusals still answer 502 with their remote_* class.
+  empty.refuse({ method: 'PROPFIND', status: 401 });
+  try {
+    assert.deepEqual(
+      await call('PUT', `${C}/caldav/accounts/${cd}`, { caldavUrl: empty.url, password: 'p' }),
+      { status: 502, body: { error: 'The CalDAV server refused the request or could not be reached.', code: 502, reason: 'remote_auth_failed', detail: 'HTTP 401' } },
+    );
+  } finally {
+    empty.allowAll();
+  }
+  assert.deepEqual(logged.error, [], 'none of the classified 4xx/502 answers logged an unhandled 500');
+});
+
 // ── Sinks ───────────────────────────────────────────────────────────────────
 /**
  * The handler of a route alone, without validateRequest() and whatever stands

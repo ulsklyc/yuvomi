@@ -147,6 +147,11 @@ export default {
     //   Held by test:tasks-routes.
     // - server/routes/push.js: the test push goes to the requester themself, with the
     //   text they sent. Held by test:push.
+    // - server/services/admin-notices.js: a failed scheduled backup notifies only
+    //   admins who are real household members (#1207) - a wall tablet, housekeeping
+    //   staff or guest account with the admin role never gets the push, and the push
+    //   carries no technical error text, only a page to look at. Held by
+    //   test:backup-scheduler.
     // - server/services/sign-in-changes.js: private notices go to the account
     //   affected by the committed credential change. Held by test:passkeys and test:push.
     // A provider or the push service handed to another file as a parameter imports
@@ -167,6 +172,7 @@ export default {
         pathNot: [
           '^server/routes/tasks/comments\\.[jt]s$',
           '^server/routes/push\\.[jt]s$',
+          '^server/services/admin-notices\\.[jt]s$',
           '^server/services/medication-scheduler\\.[jt]s$',
           '^server/services/notifications\\.[jt]s$',
           '^server/services/push\\.[jt]s$',

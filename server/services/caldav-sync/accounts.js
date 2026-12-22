@@ -22,6 +22,7 @@ import { sameCredentialOrigin } from '../../utils/credential-origin.js';
 import { normalizeCalColor, calendarDisplayName } from '../../utils/calendar-meta.js';
 import { decideLegacyHeal } from './legacy.js';
 import { countWaitingUploads } from './uploads.js';
+import { HttpError } from '../../utils/http-error.js';
 
 /** @typedef {ReturnType<typeof import('../../db.js').get>} Connection */
 
@@ -105,12 +106,19 @@ async function testConnection(caldavUrl, username, password, { createClient } = 
     return { ok: true, calendars };
   } catch (err) {
     log.error('Connection test failed:', err.message);
+    // Der eine Fall, den die App selbst kennt (#1909): der Server hat
+    // geantwortet, das Konto hat nur keine Kalender. Als HttpError, damit
+    // auch PUT /accounts/:id und GET /calendars?refresh=true 400 antworten
+    // statt 502 remote_failed (#2891).
+    if (err.code === 'caldav_no_calendars') {
+      const failed = Object.assign(
+        new HttpError(400, `CalDAV connection failed: ${err.message}`, { reason: 'caldav_no_calendars', cause: err }),
+        { code: 'caldav_no_calendars' },
+      );
+      throw failed;
+    }
     // `cause` keeps status and network code for the route's answer (Phase 0 H).
     const failed = new Error(`CalDAV connection failed: ${err.message}`, { cause: err });
-    // Der eine Fall, den die App selbst kennt (#1909): der Server hat
-    // geantwortet, das Konto hat nur keine Kalender. Alles andere ist die
-    // Angabe des fremden Servers und bleibt ohne Code.
-    if (err.code === 'caldav_no_calendars') failed.code = err.code;
     throw failed;
   }
 }
@@ -246,7 +254,7 @@ const CALDAV_UPDATE_ROUNDS = 3;
 export async function updateAccount(conn, accountId, { name, caldavUrl, username, password, createClient, assertStillAllowed = () => {} }) {
   let account = getAccountById(conn, accountId);
   if (!account) {
-    throw new Error(`Account ${accountId} not found.`);
+    throw new HttpError(404, 'CalDAV account not found.', { reason: 'caldav_account_not_found' });
   }
 
   /** @type {any[] | null} */
@@ -302,7 +310,7 @@ export async function updateAccount(conn, accountId, { name, caldavUrl, username
   if (password) { updates.push('password = ?'); values.push(password); }
 
   if (updates.length === 0) {
-    throw new Error('No fields to update.');
+    throw new HttpError(400, 'No fields to update.', { reason: 'caldav_no_fields_to_update' });
   }
 
   values.push(accountId);
@@ -392,7 +400,7 @@ export async function updateAccount(conn, accountId, { name, caldavUrl, username
 export function deleteAccount(conn, accountId, { deleteEvents = false } = {}) {
   const account = getAccountById(conn, accountId);
   if (!account) {
-    throw new Error(`Account ${accountId} not found.`);
+    throw new HttpError(404, 'CalDAV account not found.', { reason: 'caldav_account_not_found' });
   }
 
   // CASCADE räumt nur, was dem Konto selbst gehört: Kalender- und
@@ -460,7 +468,7 @@ export function deleteAccount(conn, accountId, { deleteEvents = false } = {}) {
 export async function getCalendars(conn, accountId, { refresh = false, createClient, assertStillAllowed = () => {} } = {}) {
   const account = getAccountById(conn, accountId);
   if (!account) {
-    throw new Error(`Account ${accountId} not found.`);
+    throw new HttpError(404, 'CalDAV account not found.', { reason: 'caldav_account_not_found' });
   }
 
   if (!refresh) return storedCalendars(conn, accountId);
@@ -578,7 +586,7 @@ function storedCalendars(conn, accountId) {
 export function updateCalendarSelection(conn, accountId, calendarUrl, enabled, { deleteEvents = false } = {}) {
   const account = getAccountById(conn, accountId);
   if (!account) {
-    throw new Error(`Account ${accountId} not found.`);
+    throw new HttpError(404, 'CalDAV account not found.', { reason: 'caldav_account_not_found' });
   }
 
   const enabledValue = enabled ? 1 : 0;
@@ -590,7 +598,7 @@ export function updateCalendarSelection(conn, accountId, calendarUrl, enabled, {
   `).run(enabledValue, accountId, calendarUrl);
 
   if (result.changes === 0) {
-    throw new Error(`Calendar not found for account ${accountId}.`);
+    throw new HttpError(404, 'Calendar not found for this account.', { reason: 'caldav_calendar_not_found' });
   }
 
   const removed = (!enabled && deleteEvents)

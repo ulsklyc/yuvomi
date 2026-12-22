@@ -487,10 +487,12 @@ export const CASE_MESSAGES = new Map([
   // des fremden Servers und kommt als Angabe (errorSentenceWithDetail). Ein
   // doppeltes Konto sagt denselben Satz wie bei CardDAV.
   ['caldav_account_exists', 'settings.cardavErrorDuplicate'],
+  ['caldav_account_not_found', 'settings.caldavErrorAccountGone'],
   ['caldav_no_calendars', 'settings.caldavErrorNoCalendars'],
   // Das Konto aenderte sich in jedem Verbindungstest beim Speichern neuer
   // Zugangsdaten (#2947): nichts ist gespeichert, nochmal speichern hilft.
   ['caldav_account_changed', 'settings.caldavErrorAccountChanged'],
+  ['outlook_account_not_found', 'settings.outlookErrorAccountGone'],
   ['apple_no_calendars', 'settings.caldavErrorNoCalendars'],
   ['apple_url_invalid', 'settings.icsErrorUrlScheme'],
   // Abo anlegen und einmaliger Import: der Abruf eines Feeds scheitert an
@@ -695,6 +697,8 @@ export const GONE_REASONS = new Set([
   'calendar_event_not_found',
   'calendar_selected_calendar_not_found',
   'calendar_subscription_not_found',
+  'caldav_account_not_found',
+  'outlook_account_not_found',
   'tasks_tag_not_found',
   'members_member_not_found',
   'displays_display_not_found',

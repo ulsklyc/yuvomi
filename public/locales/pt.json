@@ -3678,6 +3678,8 @@
         "memberErrorGone": "Este membro já não existe.",
         "memberErrorSsoEmailRequired": "Uma conta só com SSO precisa de um endereço de e-mail para que o primeiro início de sessão por SSO a encontre.",
         "memberErrorSsoEmailAmbiguous": "Outro membro já tem este endereço de e-mail. O SSO não conseguiria distinguir as contas.",
+        "backupSchedulerFailedPushTitle": "A cópia de segurança falhou",
+        "backupSchedulerFailedPushBody": "A cópia de segurança automática não foi executada. Veja o motivo em {{path}}.",
         "twoFactorAlreadyEnabled": "A autenticação de dois fatores já está ativada. Recarrega a página para veres o estado atual.",
         "twoFactorSetupExpired": "A configuração expirou. Cancela e começa de novo.",
         "oidcLinkErrorNotConfigured": "O SSO já não está configurado neste servidor.",
@@ -3705,7 +3707,9 @@
         "remoteErrorStatus": "O servidor respondeu com o estado {{status}}.",
         "remoteErrorUnreachable": "Não é possível aceder ao servidor. Verifique o endereço e se o servidor está em funcionamento.",
         "remoteErrorFailed": "O pedido ao servidor falhou.",
-        "caldavErrorAccountChanged": "A conta acabou de ser alterada noutro local. Guarde novamente."
+        "caldavErrorAccountChanged": "A conta acabou de ser alterada noutro local. Guarde novamente.",
+        "caldavErrorAccountGone": "Esta conta CalDAV já não existe.",
+        "outlookErrorAccountGone": "Esta conta Outlook já não existe."
     },
     "login": {
         "tagline": "Bem-vindo de volta. A tua casa num só lugar.",
@@ -3834,6 +3838,8 @@
         "titlePlaceholder": "ex. Massa à Carbonara",
         "notesLabel": "Notas",
         "notesPlaceholder": "Opcional...",
+        "preparationLabel": "Preparação",
+        "preparationPlaceholder": "Um passo por linha",
         "urlLabel": "Link da receita",
         "urlPlaceholder": "https://...",
         "ingredientsLabel": "Ingredientes",
