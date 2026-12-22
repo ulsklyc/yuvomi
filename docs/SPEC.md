@@ -1451,7 +1451,11 @@ actor's reminders keep their distance from the start; one that lies after the st
 the per-user default reminders do not apply. The sync target is the original's calendar when it is
 among the writable targets (its resolved source `source_calendar_ref_id`, matched against
 `calendarRefId` of `/calendar/sync-targets`, else its target fields) and then stays when assignees
-change; otherwise the rules for a new event apply.
+change; otherwise the rules for a new event apply. A copy never reaches further than its original
+unless the user chooses so: an event stored locally only preselects "Store locally only" whatever the
+own default target is, and one from an ICS subscription that is not shared (`subscription_shared` of
+the event) also starts with visibility `private` - its own `visibility` is `all`, only the
+subscription hides it. A dismissed reminder is not copied.
 
 ### Task defaults for new tasks (per-user)
 - **`tasks_default_target`** (#695) — the CalDAV reminder list a new task starts out pointing at, in the same identifier format as `calendar_default_target` (`''` or `caldav:<accountId>|<listUrl>`; a `google:` value is rejected, because the VTODO sync runs over CalDAV only). The server validates the shape here and the *eligibility* in `POST/PUT /api/v1/tasks` — a list that was deselected in the meantime must not make the setting unsavable, but it must not silently park a task in a queue that will never drain either.

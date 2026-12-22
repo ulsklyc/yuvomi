@@ -238,6 +238,7 @@ export function assigneeSyncTarget(targets: SyncTargets | null | undefined, assi
 /** Was die Kopie eines Termins ueber den Kalender ihres Originals weiss (#1632). */
 export type CopiedEventCalendar = {
   external_source?: string | null;
+  subscription_shared?: number | null;
   source_calendar_ref_id?: number | null;
   caldav_account_id?: number | null;
   target_google_calendar_id?: string | null;
@@ -248,6 +249,15 @@ export type CopiedEventCalendar = {
 };
 
 /**
+ * Stammt der Termin aus einem Abo, das nur sein Besitzer sieht? `visibility`
+ * sagt es nicht, sie steht bei jedem Abo-Termin auf `all`. Fehlt die Angabe,
+ * gilt das Abo als nicht geteilt: die Kopie darf nie weiter reichen.
+ */
+export function fromUnsharedSubscription(event: { external_source?: string | null; subscription_shared?: number | null }): boolean {
+  return event.external_source === 'ics' && event.subscription_shared !== 1;
+}
+
+/**
  * Das Ziel, mit dem die Kopie eines Termins aufgeht (#1632): der Kalender des
  * Originals, wenn er unter den schreibbaren Zielen steht, sonst `null` - dann
  * gilt die Regel fuer neue Termine.
@@ -256,8 +266,13 @@ export type CopiedEventCalendar = {
  * wenn er beim Anbieter umgezogen ist und das Zielfeld noch den alten Kalender
  * nennt. Nur ein Termin, der nicht aus Google oder CalDAV stammt (oder keine
  * Quelle kennt), wird ueber seine Zielfelder gelesen.
+ *
+ * EINE KOPIE REICHT NIE WEITER ALS IHR ORIGINAL, ausser jemand waehlt es: ein
+ * nur lokal gespeicherter Termin und einer aus einem nicht geteilten Abo gehen
+ * mit "Nur lokal" auf, auch wenn der eigene Standard ein anderer Kalender ist.
  */
 export function copiedSyncTarget(targets: SyncTargets | null | undefined, from: CopiedEventCalendar): string | null {
+  if (fromUnsharedSubscription(from)) return SYNC_TARGET_LOCAL;
   const ref = from.source_calendar_ref_id;
   if (ref != null) {
     const google = (targets?.google ?? []).find((cal) => cal.calendarRefId === ref);
@@ -278,5 +293,8 @@ export function copiedSyncTarget(targets: SyncTargets | null | undefined, from: 
     from.target_outlook_account_id && from.target_outlook_calendar_id
       && outlookTargetValue(from.target_outlook_account_id, from.target_outlook_calendar_id),
   ];
-  return own.find((value): value is string => Boolean(value) && offered.has(value as string)) ?? null;
+  const kept = own.find((value): value is string => Boolean(value) && offered.has(value as string));
+  if (kept) return kept;
+  const onlyLocal = (from.external_source ?? 'local') === 'local' && ref == null && !own.some(Boolean);
+  return onlyLocal ? SYNC_TARGET_LOCAL : null;
 }

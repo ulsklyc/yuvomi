@@ -64,6 +64,8 @@ export interface CalendarEvent {
   provider_status?: string | null;
   external_source?: 'local' | 'google' | 'apple' | 'ics' | 'caldav';
   subscription_id?: number | null;
+  /** 0: only the owner of the subscription sees the event, whatever `visibility` says. */
+  subscription_shared?: 0 | 1 | null;
   calendar_ref_id?: number | null;
   source_calendar_ref_id?: number | null;
   source_calendar_name?: string | null;

@@ -20,6 +20,7 @@ globalThis.window.yuvomi = /** @type {YuvomiApi} */ (/** @type {unknown} */ ({ s
 
 const { __test: calendar } = await import('../public/pages/calendar/index.ts');
 const { openEventDetail } = await import('../public/pages/calendar/detail.ts');
+const { mayChangeEvent } = await import('../public/pages/calendar/constants.ts');
 const { setPermissions, clearPermissions } = await import('../public/permissions.js');
 const { copiedSyncTarget } = await import('../public/shared/sync-target.ts');
 
@@ -59,10 +60,10 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 /**
  * @param {any} event
- * @param {{ modules?: Record<string, string>, reminders?: any[] }} [options]
+ * @param {{ modules?: Record<string, string>, capabilities?: Record<string, string>, reminders?: any[] }} [options]
  */
-async function detailOf(event, { modules = {}, reminders = [] } = {}) {
-  setPermissions({ admin: false, modules, widgets: {}, capabilities: {} });
+async function detailOf(event, { modules = {}, capabilities = {}, reminders = [] } = {}) {
+  setPermissions({ admin: false, modules, widgets: {}, capabilities });
   calendar.state.currentUserId = ME;
   calendar.state.users = MEMBERS;
   calendar.state.localCalendars = /** @type {any} */ ([{ id: 3, name: 'Home' }, { id: 4, name: 'Club' }]);
@@ -164,13 +165,15 @@ test('ganztaegig ueber mehrere Tage bleibt ganztaegig; ohne Ende endet er am Sta
 });
 
 test('Rechte: folgt dem Schreibrecht am Kalender, nicht dem Recht am Original', async () => {
-  // `calendar_edit_others` fehlt: Bens Termin ist fuer Ana gesperrt.
+  // Bens Termin ist fuer Ana gesperrt. Eine FEHLENDE Angabe gilt als erlaubt.
+  const capabilities = { calendar_edit_others: 'none' };
   const foreign = { ...OCCURRENCE, assigned_users: [] };
-  const writer = await detailOf(foreign, { modules: { calendar: 'write' } });
+  const writer = await detailOf(foreign, { modules: { calendar: 'write' }, capabilities });
+  assert.equal(mayChangeEvent(/** @type {any} */ (foreign)), false, 'das Original ist gesperrt');
   assert.ok(writer.action, 'wer schreiben darf, darf duplizieren');
   assert.equal(writer.action.more, true, 'seltene Handlung: wie bei Rezepten im Mehr-Menue');
   // Nur-lesen-Mitglied und Wandtablett (dessen Rechte stehen auf read).
-  const reader = await detailOf(foreign, { modules: { calendar: 'read' } });
+  const reader = await detailOf(foreign, { modules: { calendar: 'read' }, capabilities });
   assert.equal(reader.action, undefined);
   clearPermissions();
   delete hooks.__apiStub;
@@ -206,10 +209,23 @@ test('die Zielfelder des Originals gelten, wenn das Ziel noch angeboten wird', (
   assert.equal(copiedSyncTarget(TARGETS, { target_google_calendar_id: 'gone@g' }), null);
 });
 
-test('Abo, lokaler Termin und nur lesbare Quelle: die Regel fuer neue Termine gilt', () => {
-  assert.equal(copiedSyncTarget(TARGETS, { external_source: 'ics', source_calendar_ref_id: null }), null);
-  assert.equal(copiedSyncTarget(TARGETS, { external_source: 'local' }), null);
+test('geteiltes Abo und nur lesbare Quelle: die Regel fuer neue Termine gilt', () => {
+  assert.equal(copiedSyncTarget(TARGETS, { external_source: 'ics', subscription_shared: 1, source_calendar_ref_id: null }), null);
   // Die Quelle wird nicht (mehr) angeboten; ein altes Zielfeld nennt einen
   // anderen Kalender als den, in dem der Termin liegt.
   assert.equal(copiedSyncTarget(TARGETS, { external_source: 'google', source_calendar_ref_id: 99, target_google_calendar_id: 'club@g' }), null);
+});
+
+test('nur lokal gespeichert und nicht geteiltes Abo: "Nur lokal"', () => {
+  assert.equal(copiedSyncTarget(TARGETS, { external_source: 'local' }), '');
+  assert.equal(copiedSyncTarget(TARGETS, { external_source: 'ics', subscription_shared: 0 }), '');
+  assert.equal(copiedSyncTarget(TARGETS, { external_source: 'ics' }), '', 'ohne Angabe gilt das Abo als nicht geteilt');
+});
+
+test('ein Termin aus einem nicht geteilten Abo wird als "Nur ich" kopiert, sonst reist die Sichtbarkeit mit', async () => {
+  const chosen = (/** @type {string} */ html) => /<option value="(\w+)"\s+selected[^>]*>common\.visibility/.exec(html)?.[1];
+  const abo = { ...OCCURRENCE, external_source: 'ics', subscription_id: 9, visibility: 'all', recurrence_rule: null, is_recurring_instance: 0 };
+  assert.equal(chosen((await duplicate({ ...abo, subscription_shared: 0 })).content), 'private', 'nur das Abo verbarg den Termin, und die Kopie hat keines');
+  assert.equal(chosen((await duplicate(abo)).content), 'private', 'ohne Angabe die engere');
+  assert.equal(chosen((await duplicate({ ...abo, subscription_shared: 1 })).content), 'all');
 });

@@ -4,6 +4,7 @@
  */
 
 import { fmtLocation } from '/utils/html.ts';
+import { fromUnsharedSubscription } from '/shared/sync-target.ts';
 import { localDate } from './dates.ts';
 import { openEventModal } from './event-form.ts';
 import type { CalendarEventDetail } from './event-form.ts';
@@ -30,12 +31,15 @@ function copyOfEvent(event: CalendarEventDetail): CalendarEventDetail {
     location: fmtLocation(event.location),
     color: event.color,
     icon: event.icon,
-    visibility: event.visibility,
+    // What hides an event of an unshared subscription is the subscription, and
+    // the copy has none: its `all` would show it to the whole household.
+    visibility: fromUnsharedSubscription(event) ? 'private' : event.visibility,
     // Only household members can be put on a new event (#1207).
     assigned_users: assigned.filter((user) => members.has(Number(user.id))),
     local_calendar_id: (event.external_source ?? 'local') === 'local' ? event.local_calendar_id : undefined,
     created_by: state.currentUserId,
     external_source: event.external_source,
+    subscription_shared: event.subscription_shared,
     source_calendar_ref_id: event.source_calendar_ref_id,
     caldav_account_id: event.caldav_account_id,
     target_google_calendar_id: event.target_google_calendar_id,

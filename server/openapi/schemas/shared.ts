@@ -165,6 +165,12 @@ export const sharedSchemas = {
         description: 'The event status an ICS subscription, CalDAV or iCloud reports: `TENTATIVE`, `CONFIRMED` or `CANCELLED`, null when the provider sends none and for every other event. A `CANCELLED` event stays in the calendar answers but reminds no one and is left out of `GET /calendar/upcoming`, the dashboard and the countdowns.',
       },
       subscription_id: { type: ['integer', 'null'], description: 'The ICS subscription the event came from.' },
+      subscription_shared: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        maximum: 1,
+        description: '1 when that subscription is shared with the household, 0 when only its owner sees its events - `visibility` does not say so, it is `all` either way. Null for an event of no subscription. Not part of `GET /calendar/upcoming`.',
+      },
       calendar_ref_id: { type: ['integer', 'null'], description: 'The synced calendar the event came from.' },
       caldav_account_id: { type: ['integer', 'null'] },
       cal_name: { type: ['string', 'null'], description: 'Name of the synced calendar or ICS subscription.' },

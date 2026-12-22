@@ -391,7 +391,8 @@ export function wireEventForm(panel: HTMLElement, { mode, event = null, reminder
       ziele = geladen ?? null;
       if (!isEdit && event && ziele && !zielVonHand) {
         const original = copiedSyncTarget(ziele, event);
-        if (original && Array.from(syncTargetSelect.options).some((o) => o.value === original)) {
+        // '' is a choice of its own: "store locally only".
+        if (original !== null && Array.from(syncTargetSelect.options).some((o) => o.value === original)) {
           syncTargetSelect.value = original;
           // Wie eine Wahl von Hand: eine neue Zuweisung zieht die Kopie nicht um.
           zielVonHand = true;
