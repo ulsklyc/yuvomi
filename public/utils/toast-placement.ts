@@ -135,6 +135,8 @@ type PlacementInput = {
   gap: number;
   safeTop?: number;
   safeBottom?: number;
+  safeLeft?: number;
+  safeRight?: number;
   stack: RectEdges;
   dockedHeight: number;
   dockedWidth: number;
@@ -262,6 +264,8 @@ function overlapArea(a: RectEdges, b: RectEdges): number {
  * @param input.gap              Abstand zu Dialogkanten und Bildrand (px)
  * @param [input.safeTop=0]      obere Sicherheitszone (px)
  * @param [input.safeBottom=0]   untere Sicherheitszone (px)
+ * @param [input.safeLeft=0]     linke Sicherheitszone (px), nur fuer den Schritt zur Seite
+ * @param [input.safeRight=0]    rechte Sicherheitszone (px), ebenso
  * @param input.stack    Lage des Stapels an seinem Platz
  * @param input.dockedHeight     Hoehe des Stapels in der Dialogbreite
  * @param input.dockedWidth
@@ -287,7 +291,7 @@ function overlapArea(a: RectEdges, b: RectEdges): number {
  *          `left` nur beim Schritt zur Seite, sonst gilt `dockedCenter`
  */
 export function chooseToastPlacement({
-  viewport, gap, safeTop = 0, safeBottom = 0,
+  viewport, gap, safeTop = 0, safeBottom = 0, safeLeft = 0, safeRight = 0,
   stack, dockedHeight, dockedWidth, dockedCenter,
   primary, dialogs, zones: marked, keepClear = [], focused = null, beside = true,
   keepout = [], sidestep = null,
@@ -328,7 +332,7 @@ export function chooseToastPlacement({
     const preferred = (x: number): boolean => (sidestep === 'right' ? x > left : x < left);
     const [x] = blocked
       .flatMap((z) => [z.right + gap, z.left - gap - dockedWidth])
-      .filter((to) => to >= gap && to + dockedWidth <= viewport.width - gap)
+      .filter((to) => to >= safeLeft + gap && to + dockedWidth <= viewport.width - safeRight - gap)
       .filter((to) => {
         const moved = { ...at(row), left: to, right: to + dockedWidth };
         return !blocked.some((z) => intersects(moved, z));
@@ -713,6 +717,8 @@ export function placeToastStack(stack: StackElement): PlaceResult | null {
     gap,
     safeTop: pxProperty(document.documentElement, '--safe-area-inset-top'),
     safeBottom: pxProperty(document.documentElement, '--safe-area-inset-bottom'),
+    safeLeft: pxProperty(document.documentElement, '--safe-area-inset-left'),
+    safeRight: pxProperty(document.documentElement, '--safe-area-inset-right'),
     stack: rect,
     dockedHeight: stack.getBoundingClientRect().height,
     dockedWidth: width,

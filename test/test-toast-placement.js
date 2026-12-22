@@ -546,7 +546,7 @@ function splitViewScene({ reminder = false } = {}) {
   return { body, pane, list, footer, deleteBtn, stack, toast };
 }
 
-function withDom(scene, fn, viewport = { clientWidth: 1280, clientHeight: 800 }) {
+function withDom(scene, fn, viewport = { clientWidth: 1280, clientHeight: 800 }, props = /** @type {Record<string, string>} */ ({})) {
   const saved = { document: global.document, getComputedStyle: global.getComputedStyle };
   global.document = {
     body: scene.body,
@@ -559,7 +559,7 @@ function withDom(scene, fn, viewport = { clientWidth: 1280, clientHeight: 800 })
   global.getComputedStyle = (el) => ({
     overflowX: el.overflow ?? 'visible',
     overflowY: el.overflow ?? 'visible',
-    getPropertyValue: (name) => (name === '--toast-dock-gap' ? '12px' : ''),
+    getPropertyValue: (name) => (name === '--toast-dock-gap' ? '12px' : props[name] ?? ''),
   });
   try {
     return fn();
@@ -829,6 +829,23 @@ test('#1955, jede Geometrie: der Schritt zur Seite bleibt im Bild und frei, sons
   assert.ok(sideways > 300, `Reichweite: nur ${sideways}`);
 });
 
+test('#1955: die seitliche Sicherheitszone ist kein Platz - unter die Kerbe tritt der Stapel nicht', () => {
+  // 780x360 quer, die Uhr endet bei 372: rechts bliebe 384..764, die Kerbe beginnt bei 736.
+  const landscape = {
+    viewport: { width: 780, height: 360 },
+    stack: box(16, 200, 380, 66),
+    dockedCenter: 390,
+    keepout: [box(16, 16, 356, 48)],
+  };
+  assert.equal(chooseToastPlacement(wallTablet(landscape))?.left, 384, 'Vorbedingung: ohne Kerbe passt er daneben');
+  const right = chooseToastPlacement(wallTablet({ ...landscape, safeRight: 44 }));
+  assert.equal(right?.left, undefined, 'sonst stuende er bis 764, unter der Kerbe ab 736');
+  assert.equal(right?.top, 76, 'er weicht senkrecht aus wie ohne Platz');
+  const mirrored = { ...landscape, keepout: [box(16, 408, 356, 48)], sidestep: 'left' };
+  assert.equal(chooseToastPlacement(wallTablet(mirrored))?.left, 16);
+  assert.equal(chooseToastPlacement(wallTablet({ ...mirrored, safeLeft: 44 }))?.left, undefined, 'links ebenso');
+});
+
 const KEEPOUT_ATTR = KEEPOUT_SELECTOR.replace(/^\[|\]$/g, '');
 
 /** Die Wand bei 390x844: Uhr oben links, Fuss klebt unten, Hinweis auf der Uhr. */
@@ -894,7 +911,7 @@ test('#1917: unter einem modalen Dialog zaehlen die Sperrzonen nicht', () => {
 });
 
 /** Die Wand bei 768x1024: Uhr am Zeilenanfang, der Hinweis mittig darueber. */
-function tabletScene({ rtl = false, popover = false } = {}) {
+function tabletScene({ rtl = false, popover = false, props = {} } = {}) {
   const scene = /** @type {any} */ (wallScene());
   const x = (/** @type {number} */ left, /** @type {number} */ width) => (rtl ? 768 - left - width : left);
   scene.time.rectBox = box(23, x(23, 300), 300, 70);
@@ -909,7 +926,7 @@ function tabletScene({ rtl = false, popover = false } = {}) {
     scene.body.add(new FakeEl('div', { attrs: { role: 'dialog' }, rect: /** @type {any} */ (box(500, 100, 200, 100)) }));
   }
   const viewport = { clientWidth: 768, clientHeight: 1024, dir: rtl ? 'rtl' : 'ltr' };
-  const decision = withDom(scene, () => placeToastStack(scene.stack), viewport);
+  const decision = withDom(scene, () => placeToastStack(scene.stack), viewport, props);
   return {
     decision,
     top: parseFloat(scene.stack.props.get('--toast-dock-top')),
@@ -923,6 +940,19 @@ test('#1955: placeToastStack setzt die Mitte neben der Uhr, in RTL gespiegelt', 
   assert.deepEqual([ltr.top, ltr.center, ltr.width], [16, 525, 380]);
   const rtl = tabletScene({ rtl: true });
   assert.deepEqual([rtl.top, rtl.center, rtl.width], [16, 243, 380]);
+});
+
+test('#1955: placeToastStack liest die seitlichen Sicherheitszonen, und tokens.css liefert sie', () => {
+  // Rechts endet der Stapel bei 715: 60px Kerbe lassen nur bis 696 Platz.
+  const ltr = tabletScene({ props: { '--safe-area-inset-right': '60px' } });
+  assert.deepEqual([ltr.top, ltr.center], [139, 384], 'senkrecht statt unter die Kerbe');
+  const rtl = tabletScene({ rtl: true, props: { '--safe-area-inset-left': '60px' } });
+  assert.deepEqual([rtl.top, rtl.center], [139, 384]);
+  const css = readFileSync(new URL('../public/styles/tokens.css', import.meta.url), 'utf8');
+  const root = [...eachRule(css)].filter((r) => r.selector.trim() === ':root' && !r.at.length).map((r) => r.body).join('');
+  for (const side of ['left', 'right']) {
+    assert.match(root, new RegExp(`--safe-area-inset-${side}:\\s*env\\(safe-area-inset-${side}, 0px\\)`));
+  }
 });
 
 test('#1955: mit offenem Dialog tritt der Stapel nicht zur Seite', () => {
