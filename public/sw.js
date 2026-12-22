@@ -46,7 +46,12 @@ const ALL_CACHES    = [SHELL_CACHE, LOCALES_CACHE, ASSETS_CACHE];
 // Zeile ihr Bild aus demselben Cache.
 const API_CACHE_WHITELIST = ['/calendar', '/tasks', '/shopping', '/contacts', '/dashboard', '/people'];
 // Pfade UNTER einem Whitelist-Prefix, die trotzdem nie gecacht werden.
-const API_CACHE_EXCLUDE = ['/shopping/versions'];
+// /shopping/webhook (#2509) traegt die Webhook-Adresse selbst - oft der ganze
+// Zugang zu einem Home-Assistant- oder n8n-Endpunkt (server/routes/shopping/
+// catalog.ts) - und darf deshalb so wenig im API-Cache liegen wie die
+// Dokumentdateien weiter unten: eine Kopie ueberlebte ein Abmelden, solange
+// CLEAR_API_CACHE nicht lief.
+const API_CACHE_EXCLUDE = ['/shopping/versions', '/shopping/webhook'];
 
 // KALTSTART OHNE VERBINDUNG (#2293). Ohne Sitzung zeigt der Router keine
 // Seite, und `/auth/me` stand nie im Cache: eine geschlossene App, offline
