@@ -26,7 +26,7 @@ import { currencySymbol, parseAmountInput } from '/utils/money.ts';
 import { setAmountCurrency, amountFieldError } from '/utils/amount-field.ts';
 import { attachOverlay } from '/utils/overlay-history.ts';
 import { inertOutside } from '/utils/background-inert.ts';
-import { getSelectedUserIds, bindUserMultiSelect } from '/components/user-multi-select.js';
+import { getSelectedUserIds, bindUserMultiSelect } from '/components/user-multi-select.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { state, budgetMod, budgetHooks } from '../state.ts';
 import type { BudgetEntry } from '../types.ts';

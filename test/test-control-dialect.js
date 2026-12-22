@@ -1115,7 +1115,7 @@ export function scanPrimaryDisabled(src) {
  * einem rohen `<fieldset>` (Aufteilung-Teilnehmende bis R24).
  */
 export function scanPeopleCheckbox(src, file = '') {
-  if (file === 'public/components/user-multi-select.js') return [];
+  if (file === 'public/components/user-multi-select.ts') return [];
   const found = [];
   const re = /<input\b[^>]*\btype="checkbox"[^>]*>/g;
   let m;
@@ -2244,7 +2244,7 @@ const RULES = {
   'edit-autofocus': { files: JS, scan: (s) => scanEditAutofocus(s), canon: '`initialFocus: \'edit\'` an jedem Dialog, der auch bearbeitet (components/modal.js, R23 D13)' },
   'advanced-hint': { files: JS, scan: (s, f) => scanAdvancedHint(s, f), canon: '`advancedSection(html, { hint })` - "Weitere Angaben" nennt, was dahinter liegt (Inventar-Muster)' },
   'primary-disabled': { files: JS, scan: (s) => scanPrimaryDisabled(s), canon: 'Primaerknopf immer aktiv, Pruefung beim Absenden (`reportFieldErrors(constraintErrors(form))`)' },
-  'people-checkbox': { files: JS, scan: (s, f) => scanPeopleCheckbox(s, f), canon: '`renderUserMultiSelect()` (components/user-multi-select.js) statt nativer Kaestchen je Person' },
+  'people-checkbox': { files: JS, scan: (s, f) => scanPeopleCheckbox(s, f), canon: '`renderUserMultiSelect()` (components/user-multi-select.ts) statt nativer Kaestchen je Person' },
   'swatch-dialect': { files: JS, scan: (s, f) => scanSwatchDialect(s, f), canon: '`.color-swatch` aus `colorPickerHtml()` (utils/color-picker.js), keine eigene Swatch-Klasse je Modul' },
   // JS_PAGES: the action and its binding can stand in two parts of a folder page.
   'cta-hook': { files: JS_PAGES, scan: (s) => scanCtaHook(s), canon: 'eine Leerzustand-Aktion ohne `onClick` traegt einen Haken (`attrs: { \'data-action\' }`, `id`, Klasse), den die Datei bindet (#2210)' },

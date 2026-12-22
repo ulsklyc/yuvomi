@@ -126,7 +126,7 @@
 
 /* 24px-Scheibe mit 11px-Initialen (Caption 2, die kleinste Textrolle): das
  * Verhaeltnis von 0,46 liegt unter der Lesbarkeitsgrenze des Avatar-Stapels
- * (<= 0,55, user-multi-select.js). Farbe und Tinte setzt die Komponente aus
+ * (<= 0,55, user-multi-select.ts). Farbe und Tinte setzt die Komponente aus
  * der Identitaetsfarbe der Person. */
 .detail-head__avatar {
   display: inline-flex;

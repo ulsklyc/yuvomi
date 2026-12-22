@@ -45,7 +45,7 @@ const miniDomAbraeumen = installMiniDom();
 // genau diese Auswahl - also werden die Haken auf die echte Komponente gesetzt
 // (dasselbe Muster wie __apiStub). Ohne diese zwei Zeilen maße der Test einer
 // leeren Huelle hinterher.
-const echterPicker = await import('../public/components/user-multi-select.js');
+const echterPicker = await import('../public/components/user-multi-select.ts');
 globalThis.__renderUserMultiSelect = echterPicker.renderUserMultiSelect;
 globalThis.__getSelectedUserIds = echterPicker.getSelectedUserIds;
 

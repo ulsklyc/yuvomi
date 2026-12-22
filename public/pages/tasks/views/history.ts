@@ -9,7 +9,7 @@ import { t, formatTime } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
-import { renderAvatarStack } from '/components/user-multi-select.js';
+import { renderAvatarStack } from '/components/user-multi-select.ts';
 import { emptyStateHTML, mountLoadError } from '/utils/empty-state.ts';
 import { isSoloHousehold } from '/utils/household.ts';
 import { personChipsHtml } from '/utils/filter-sheet.ts';

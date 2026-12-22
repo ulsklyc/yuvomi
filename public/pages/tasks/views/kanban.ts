@@ -9,7 +9,7 @@ import { html, nothing } from 'lit-html';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { rowActionHtml } from '/utils/row-action.ts';
-import { renderAvatarStack } from '/components/user-multi-select.js';
+import { renderAvatarStack } from '/components/user-multi-select.ts';
 import { searchEmptyHTML } from '/utils/empty-state.ts';
 import { makeSortable } from '/utils/sortable.ts';
 import { isArchived, formatDueDate, seriesDoneText } from '/utils/task-fields.ts';

@@ -14,16 +14,33 @@ import { initials, compactInitials, sharedSurname } from '/utils/initials.ts';
 // bekommt und die Passrechnung beides braucht.
 const STACK_BORDER_PX = 2;
 
+/** Eine Person im Avatar-Stapel. */
+export interface AvatarStackUser {
+  id?: number | string;
+  display_name?: string | null;
+  color?: string | null;
+  avatar_data?: string | null;
+}
+
+/** Eine wählbare Person der Mehrfachauswahl. */
+export interface SelectableUser {
+  id: number;
+  display_name?: string | null;
+  avatar_color?: string | null;
+  avatar_data?: string | null;
+}
+
 /**
  * Rendert einen Avatar-Stack für mehrere zugewiesene Benutzer.
- * @param {Array<{id?: number|string, display_name?: string|null, color?: string|null, avatar_data?: string|null}>} users
- * @param {object} opts
- * @param {number} [opts.size=28]      Avatar-Größe in px
- * @param {number} [opts.maxVisible=3] Maximale Avatare vor "+N"-Anzeige
- * @param {number} [opts.minFont=11]   Untergrenze der Initialen in px
- * @returns {string} HTML-String
+ * @param opts.size       Avatar-Größe in px
+ * @param opts.maxVisible Maximale Avatare vor "+N"-Anzeige
+ * @param opts.minFont    Untergrenze der Initialen in px
+ * @returns HTML-String
  */
-export function renderAvatarStack(users, { size = 28, maxVisible = 3, minFont = 11 } = {}) {
+export function renderAvatarStack(
+  users: AvatarStackUser[] | null | undefined,
+  { size = 28, maxVisible = 3, minFont = 11 }: { size?: number; maxVisible?: number; minFont?: number } = {},
+): string {
   if (!users?.length) return '';
   const visible = users.slice(0, maxVisible);
   const overflow = users.length - visible.length;
@@ -74,7 +91,7 @@ export function renderAvatarStack(users, { size = 28, maxVisible = 3, minFont = 
 // Modul nicht). Hier bleibt der Re-Export fuer die bisherigen Aufrufer.
 export { sharedSurname };
 
-function userChipName(displayName, surname) {
+function userChipName(displayName: string | null | undefined, surname: string | null | undefined): string {
   const full = String(displayName ?? '').trim();
   if (!surname || !full.endsWith(` ${surname}`)) return esc(full);
   const given = full.slice(0, -(surname.length + 1));
@@ -83,20 +100,26 @@ function userChipName(displayName, surname) {
 
 /**
  * Rendert das Multi-Select-Widget als Dropdown-Checkbox-Liste.
- * @param {Array<{id, display_name, avatar_color?}>} allUsers  Alle verfügbaren Benutzer
- * @param {number[]} selectedIds                               Bereits ausgewählte IDs
- * @param {string}   inputName                                 Name-Attribut des Widgets
- * @param {string}   labelKey                                  i18n-Schlüssel für das Label
- * @param {string|null} [noneLabelKey]                         i18n-Schlüssel für einen "Niemand"-Chip.
+ * @param allUsers      Alle verfügbaren Benutzer
+ * @param selectedIds   Bereits ausgewählte IDs
+ * @param inputName     Name-Attribut des Widgets
+ * @param labelKey      i18n-Schlüssel für das Label
+ * @param noneLabelKey  i18n-Schlüssel für einen "Niemand"-Chip.
  *   NUR FÜR DIE EINZELWAHL (Critique R21, a5): in einer Mehrfachwahl - Zuständige, Betreuende,
  *   der Schichtplan-Vergleich - stand "Niemand" als erster Chip zwischen den Personen, wie eine
  *   weitere Person. Dort heißt "niemand" schlicht: kein Chip gewählt. Eine Einzelwahl (der Koch
  *   einer Mahlzeit, `single`) übergibt `'userMultiSelect.nobody'` - dort ist es eine der Antworten.
- * @returns {string} HTML-String
+ * @returns HTML-String
  */
-export function renderUserMultiSelect(allUsers, selectedIds, inputName, labelKey, noneLabelKey = null) {
+export function renderUserMultiSelect(
+  allUsers: SelectableUser[],
+  selectedIds: number[] | null | undefined,
+  inputName: string,
+  labelKey: string,
+  noneLabelKey: string | null = null,
+): string {
   const selectedSet = new Set(selectedIds ?? []);
-  const surname = sharedSurname(allUsers);
+  const surname = sharedSurname(allUsers as { display_name?: string }[]);
   const items = allUsers.map((u) => {
     const checked = selectedSet.has(u.id) ? 'checked' : '';
     const inner = u.avatar_data
@@ -135,12 +158,11 @@ export function renderUserMultiSelect(allUsers, selectedIds, inputName, labelKey
 
 /**
  * Liest die ausgewählten User-IDs aus einem gerenderten Multi-Select-Widget.
- * @param {Element} container  DOM-Element, das das Widget enthält
- * @param {string}  inputName  Name-Attribut des Widgets
- * @returns {number[]}
+ * @param container  DOM-Element, das das Widget enthält
+ * @param inputName  Name-Attribut des Widgets
  */
-export function getSelectedUserIds(container, inputName) {
-  const checkboxes = container.querySelectorAll(
+export function getSelectedUserIds(container: Element, inputName: string): number[] {
+  const checkboxes = container.querySelectorAll<HTMLInputElement>(
     `[data-ms-input="${CSS.escape(inputName)}"]:not(.user-ms__none):checked`
   );
   return Array.from(checkboxes).map((cb) => Number(cb.value)).filter(Boolean);
@@ -157,25 +179,22 @@ export function getSelectedUserIds(container, inputName) {
  *   den Zustaendigen einer Aufgabe, nur dass der Server eine einzige id
  *   erwartet. Das Markup bleibt dasselbe; `getSelectedUserIds()` liefert dann
  *   null oder eine id.
- * @param {Element} container
- * @param {string}  inputName
- * @param {{ single?: boolean }} [options]
  */
-export function bindUserMultiSelect(container, inputName, { single = false } = {}) {
+export function bindUserMultiSelect(container: Element, inputName: string, { single = false }: { single?: boolean } = {}): void {
   const widget = container.querySelector(`.user-ms[data-ms-name="${CSS.escape(inputName)}"]`);
   if (!widget) return;
 
   widget.addEventListener('change', (e) => {
-    const cb = e.target;
+    const cb = e.target as HTMLInputElement;
     if (!cb.matches('.user-ms__checkbox')) return;
-    const none = widget.querySelector('.user-ms__none');
+    const none = widget.querySelector<HTMLInputElement>('.user-ms__none');
 
     if (cb.classList.contains('user-ms__none') && cb.checked) {
-      widget.querySelectorAll('.user-ms__checkbox:not(.user-ms__none)').forEach((c) => { c.checked = false; });
+      widget.querySelectorAll<HTMLInputElement>('.user-ms__checkbox:not(.user-ms__none)').forEach((c) => { c.checked = false; });
     } else if (!cb.classList.contains('user-ms__none') && cb.checked) {
       if (none) none.checked = false;
       if (single) {
-        widget.querySelectorAll('.user-ms__checkbox:not(.user-ms__none)').forEach((c) => {
+        widget.querySelectorAll<HTMLInputElement>('.user-ms__checkbox:not(.user-ms__none)').forEach((c) => {
           if (c !== cb) c.checked = false;
         });
       }

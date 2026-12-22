@@ -593,7 +593,7 @@ const STUBS = {
   '/reminders.js': `
     export const refresh = async () => {};
   `,
-  '/components/user-multi-select.js': `
+  '/components/user-multi-select.ts': `
     // Tests, die das Markup einer Personen-Auswahl pruefen, setzen
     // globalThis.__renderUserMultiSelect (etwa auf die echte Komponente).
     export const renderUserMultiSelect = (...args) => globalThis.__renderUserMultiSelect?.(...args) ?? '';

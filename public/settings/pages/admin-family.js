@@ -24,7 +24,7 @@ import { mediaPickerBadgeHtml } from '/utils/media-picker.ts';
 import { errorSentence, isGone, loadErrorSentence } from '/utils/friendly-error.ts';
 import {
   renderUserMultiSelect, getSelectedUserIds, bindUserMultiSelect,
-} from '/components/user-multi-select.js';
+} from '/components/user-multi-select.ts';
 
 const FAMILY_ROLES = ['dad', 'mom', 'parent', 'child', 'grandparent', 'relative', 'other'];
 

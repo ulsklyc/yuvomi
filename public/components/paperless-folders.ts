@@ -8,7 +8,7 @@ import { dateText } from '/utils/date-format.ts';
 import { esc, REQUIRED_MARK } from '/utils/html.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { popoverMenuHtml, installPopoverMenus } from '/utils/popover-menu.ts';
-import { renderUserMultiSelect, bindUserMultiSelect, getSelectedUserIds } from '/components/user-multi-select.js';
+import { renderUserMultiSelect, bindUserMultiSelect, getSelectedUserIds } from '/components/user-multi-select.ts';
 import { rowActionHtml } from '/utils/row-action.ts';
 import { openModal, closeModal, confirmOverModal, captureModalContext, isModalContextCurrent, refocusAfterRender, reportFieldErrors, constraintErrors } from '/components/modal.js';
 

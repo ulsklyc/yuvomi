@@ -297,7 +297,7 @@ export function detailHeadEl(head) {
 /**
  * Die Scheibe einer Person: ihr Bild, sonst ihre Initialen auf ihrer
  * Identitaetsfarbe (dieselbe wie im Avatar-Stapel der Listen,
- * user-multi-select.js). Schmuck neben dem Namen, der daneben steht - deshalb
+ * user-multi-select.ts). Schmuck neben dem Namen, der daneben steht - deshalb
  * `aria-hidden` und ein leeres `alt`.
  */
 function personAvatarEl(person) {

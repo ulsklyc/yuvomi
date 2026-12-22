@@ -10,7 +10,7 @@ import { foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { deferredReveal } from '/utils/swipe-reveal.ts';
 import { rowMenuHtml } from '/utils/row-action.ts';
-import { renderAvatarStack } from '/components/user-multi-select.js';
+import { renderAvatarStack } from '/components/user-multi-select.ts';
 import { isSoloHousehold } from '/utils/household.ts';
 import { popoverMenuHtml } from '/utils/popover-menu.ts';
 import { todayKey } from '/shared/date.ts';

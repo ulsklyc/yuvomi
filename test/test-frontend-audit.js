@@ -653,7 +653,7 @@ test('English and French user multi-select none labels are localized', () => {
 // Strichen („- Niemand -") - ein Platzhalter-Gesicht neben echten Initialen.
 // Geprueft am gerenderten Markup der Komponente und am Wortlaut jeder Sprache.
 test('user multi-select: „Niemand" ohne Avatar und ohne Strich-Dekoration', () => {
-  const src = read('../public/components/user-multi-select.js');
+  const src = read('../public/components/user-multi-select.ts');
   const start = src.indexOf('export function renderUserMultiSelect(');
   const body = src.slice(start, src.indexOf('\n}', start));
   const none = /<label class="([^"]*)">\s*<input[^>]*user-ms__none[^>]*>([\s\S]*?)<\/label>/.exec(body);
@@ -10245,7 +10245,7 @@ test('holiday chips derive readable ink from each configured color', () => {
 
 test('user-selected avatar colors derive readable text ink', () => {
   const dashboard = overviewBuildSource();
-  const multiSelect = read('../public/components/user-multi-select.js');
+  const multiSelect = read('../public/components/user-multi-select.ts');
   const color = read('../public/utils/color.ts');
 
   // Single source of truth for the neutral avatar fallback (concrete hex —
@@ -21708,7 +21708,7 @@ const ALIAS_PENDING = new Set([
   '../public/pages/rewards/money/plan.ts', '../public/pages/rewards/money/request.ts',
   '../public/pages/calendar/event-form.ts', '../public/pages/setup/index.ts',
   '../public/pages/join/index.ts', '../public/pages/login/index.ts', '../public/pages/reset-password/index.ts',
-  '../public/pages/forgot-password/index.ts', '../public/components/user-multi-select.js',
+  '../public/pages/forgot-password/index.ts', '../public/components/user-multi-select.ts',
   '../public/components/tag-manager.js',
 ]);
 

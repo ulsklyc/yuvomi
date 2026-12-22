@@ -10,7 +10,7 @@ import { openDetailView, visibilityRow, assignedRow } from '/components/detail-v
 import { t, formatTime } from '/i18n.js';
 import { esc, fmtLocation } from '/utils/html.ts';
 import { resolveEventColor } from '/shared/event-color.ts';
-import { renderAvatarStack } from '/components/user-multi-select.js';
+import { renderAvatarStack } from '/components/user-multi-select.ts';
 import { localizeBirthdayEvent } from '/utils/birthday-event.ts';
 import { lendPageStyle } from '/utils/component-style.ts';
 import { todayKey } from '/shared/timezone.ts';

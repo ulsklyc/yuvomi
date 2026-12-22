@@ -10,7 +10,7 @@ import { t, getLocale, formatDateInput, formatTimeInput } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { renderMarkdownToolbar } from '/utils/markdown-toolbar.ts';
-import { renderUserMultiSelect } from '/components/user-multi-select.js';
+import { renderUserMultiSelect } from '/components/user-multi-select.ts';
 import { withChosenPeople } from '/utils/people-picker.ts';
 import { renderDocumentAttachField } from '/components/document-attach.ts';
 import { isSoloHousehold, hidesPrivacyControls } from '/utils/household.ts';
