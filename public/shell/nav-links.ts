@@ -33,7 +33,7 @@ export function wireNavLinks(containers: readonly (HTMLElement | null | undefine
   for (const container of containers) {
     container?.addEventListener('click', (e) => {
       const link = (e.target as Element | null)?.closest<HTMLElement>('[data-route]');
-      if (!link || !container.contains(link)) return;
+      if (!link) return;
       e.preventDefault();
       followNavLink(link.dataset.navHref ?? link.dataset.route ?? '', actions);
     });

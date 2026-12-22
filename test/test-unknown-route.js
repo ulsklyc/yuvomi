@@ -465,8 +465,9 @@ test('isCurrentAddress: Pfad und Query zaehlen, der Hash nicht', async () => {
  * Die Leiste als Baum: ein Container, dessen Eintraege der Neuaufbau ersetzt, daneben eine
  * Seite, deren Zeile ebenfalls `data-route` traegt und selbst antwortet.
  * @param {string} open die offene Adresse
+ * @param {{ rebuildDuringClick?: boolean }} [opts] der Neuaufbau laeuft, bevor die Verdrahtung den Klick sieht
  */
-async function navStage(open) {
+async function navStage(open, { rebuildDuringClick = false } = {}) {
   const { wireNavLinks } = await import('../public/shell/nav-links.ts');
   const doc = new FakeDocument();
   doc.body.insertAdjacentHTML('beforeend', '<nav class="nav-sidebar"></nav><main><a href="/tasks" data-route="/tasks" id="row"><span>Aufgabe</span></a></main>');
@@ -479,6 +480,7 @@ async function navStage(open) {
       + '<a href="/settings" data-route="/settings" data-nav-href="/settings?view=domains"><span>Einstellungen</span></a>');
   };
   build();
+  if (rebuildDuringClick) nav.addEventListener('click', build);
   wireNavLinks(/** @type {any} */ ([nav, null]), {
     isOpen: (target) => target === open, toTop: () => log.push('nach oben'), navigate: (target) => log.push(`zu ${target}`),
   });
@@ -488,9 +490,11 @@ async function navStage(open) {
     assert.ok(el, `${selector} ist gezeichnet`);
     const event = { type: 'click', bubbles: true, cancelable: true };
     log.length = 0;
-    el.dispatchEvent(event);
+    press.prevented = !el.dispatchEvent(event);
     return [...log];
   };
+  /** Hat jemand den Klick uebernommen? Sonst folgt der Browser dem Link. */
+  press.prevented = false;
   return { build, press };
 }
 
@@ -501,6 +505,12 @@ test('der Eintrag der offenen Seite fuehrt nach oben, jeder andere navigiert - a
     assert.deepEqual(press('nav [data-route="/settings"] span'), ['zu /settings?view=domains'], `${rebuilds} Neuaufbauten: ein Klick, eine Navigation`);
     build();
   }
+});
+
+test('ein Eintrag, den ein Neuaufbau mitten im Klick ersetzt, fuehrt trotzdem ans Ziel, ohne dass der Browser dem Link folgt', async () => {
+  const { press } = await navStage('/', { rebuildDuringClick: true });
+  assert.deepEqual(press('nav [data-route="/settings"] span'), ['zu /settings?view=domains']);
+  assert.equal(press.prevented, true, 'sonst laedt der Browser die App neu');
 });
 
 test('eine Zeile im Seiteninhalt mit data-route gehoert der Seite, nicht der Leiste', async () => {
