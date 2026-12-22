@@ -2,7 +2,7 @@
  * Modul: Generischer Category-Manager Web Component
  * Zweck: Wiederverwendbare Verwaltung von Kategorien (und optional Subkategorien)
  *        für Budget, Tasks, Contacts. Konfiguration per configure().
- * Abhängigkeiten: /api.js, /i18n.js, /utils/html.ts
+ * Abhängigkeiten: /api.js, /i18n.js, lit-html über /utils/lit-draw.ts (docs/frontend-templates.md)
  *
  * Verhalten:
  *   - configure({ basePath, groups, groupField, supportsSubcategories, labelResolver, titleKey, hintKey,
@@ -54,9 +54,12 @@
  * Voraussetzung: ein `basePath` in ein FREMDES Modul macht die Suite rot, denn
  * dort muesste der Aufrufer `mayWritePath()` aus /utils/module-access.ts fragen.
  */
+import { html, nothing } from 'lit-html';
+import type { TemplateResult } from 'lit-html';
 import { api } from '/api.js';
 import { t, getLocale } from '/i18n.js';
-import { esc } from '/utils/html.ts';
+import { draw, elementsOf, foreign } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
 import { makeSortable, isDragActive } from '/utils/sortable.ts';
 import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.ts';
 import { rowMenuHtml } from '/utils/row-action.ts';
@@ -355,14 +358,13 @@ class CategoryManagerElement extends HTMLElement {
   }
 
   _renderShell(): void {
-    this.replaceChildren();
     // Der Titel wird bewusst NICHT gerendert: die Komponente lebt stets in einem
     // Modal, dessen Kopfzeile denselben Titel (titleKey) bereits zeigt — ein
     // eigenes <h3> wäre eine sicht- und vorlesbare Dopplung. titleKey bleibt in
     // configure() akzeptiert (Aufrufer unverändert), steuert aber nur den Modal-Titel.
-    this.insertAdjacentHTML('beforeend', `
+    draw(this, html`
       <div class="cat-manager">
-        <p class="cat-manager__hint">${esc(t(this._hintKey))}</p>
+        <p class="cat-manager__hint">${t(this._hintKey)}</p>
         <div class="sr-only" role="status" aria-live="polite" id="cat-manager-announce"></div>
         <div class="cat-manager__groups" id="cat-manager-groups"></div>
       </div>`);
@@ -426,44 +428,43 @@ class CategoryManagerElement extends HTMLElement {
 
   // Markup einer Gruppen-Sektion (cat-list + Add-Form; Sublists stecken in den
   // Zeilen via _rowHtml→_subListHtml). Geteilt von Voll- und Teil-Render.
-  _groupSectionHtml(g: CategoryGroup): string {
+  _groupSectionHtml(g: CategoryGroup): TemplateResult {
     const items = this._inGroup(g.key);
-    return `
-      <section class="cat-group" data-group="${esc(g.key)}">
-        ${g.labelKey ? `<h4 class="cat-group__title">${esc(t(g.labelKey))}</h4>` : ''}
+    return html`<section class="cat-group" data-group="${g.key}">
+        ${g.labelKey ? html`<h4 class="cat-group__title">${t(g.labelKey)}</h4>` : nothing}
         <ul class="cat-list">
-          ${items.map((c, i) => this._rowHtml(c, g, i + 1, items.length)).join('')}
+          ${items.map((c, i) => this._rowHtml(c, g, i + 1, items.length))}
         </ul>
-        ${this._unifiedAdd ? '' : `<form class="cat-add-form" data-group="${esc(g.key)}" novalidate autocomplete="off">
+        ${this._unifiedAdd ? nothing : html`<form class="cat-add-form" data-group="${g.key}" novalidate autocomplete="off">
           <input class="form-input" type="text" maxlength="${this._addMaxLength}"
-                 placeholder="${esc(t(this._addPlaceholderKey))}"
-                 aria-label="${esc(t(this._addPlaceholderKey))}" />
-          <button type="submit" class="btn btn--primary">${esc(t(g.addLabelKey || 'common.add'))}</button>
+                 placeholder="${t(this._addPlaceholderKey)}"
+                 aria-label="${t(this._addPlaceholderKey)}" />
+          <button type="submit" class="btn btn--primary">${t(g.addLabelKey || 'common.add')}</button>
         </form>`}
       </section>`;
   }
 
-  _unifiedAddFormHtml(): string {
-    if (!this._unifiedAdd) return '';
+  _unifiedAddFormHtml(): Markup {
+    if (!this._unifiedAdd) return nothing;
     const hasScopeChoice = this._groups.length > 1;
     const help = hasScopeChoice && this._addScopeHelpKey
-      ? `<button type="button" class="category-scope-help" aria-expanded="false" aria-label="${esc(t(this._addScopeHelpKey))}">
+      ? html`<button type="button" class="category-scope-help" aria-expanded="false" aria-label="${t(this._addScopeHelpKey)}">
           <i data-lucide="info" aria-hidden="true"></i>
-          <span class="category-scope-help__tooltip u-meta" id="cat-manager-scope-help" role="tooltip">${esc(t(this._addScopeHelpKey))}</span>
+          <span class="category-scope-help__tooltip u-meta" id="cat-manager-scope-help" role="tooltip">${t(this._addScopeHelpKey)}</span>
         </button>`
-      : '';
-    return `<form class="cat-add-form cat-add-form--unified" data-group="${esc(this._groups[0]?.key ?? '')}"
+      : nothing;
+    return html`<form class="cat-add-form cat-add-form--unified" data-group="${this._groups[0]?.key ?? ''}"
                   novalidate autocomplete="off">
       <input class="form-input" type="text" maxlength="${this._addMaxLength}"
-             placeholder="${esc(t(this._addPlaceholderKey))}"
-             aria-label="${esc(t(this._addPlaceholderKey))}" />
-      ${hasScopeChoice ? `<div class="cat-add-form__scope">
-        <select class="form-input" name="category-scope" aria-label="${esc(t(this._addScopeLabelKey))}"
-                ${help ? 'aria-describedby="cat-manager-scope-help"' : ''}>
-          ${this._groups.map((group) => `<option value="${esc(group.key)}">${esc(t(group.labelKey))}</option>`).join('')}
+             placeholder="${t(this._addPlaceholderKey)}"
+             aria-label="${t(this._addPlaceholderKey)}" />
+      ${hasScopeChoice ? html`<div class="cat-add-form__scope">
+        <select class="form-input" name="category-scope" aria-label="${t(this._addScopeLabelKey)}"
+                aria-describedby=${help === nothing ? nothing : 'cat-manager-scope-help'}>
+          ${this._groups.map((group) => html`<option value="${group.key}">${t(group.labelKey)}</option>`)}
         </select>${help}
-      </div>` : ''}
-      <button type="submit" class="btn btn--primary">${esc(t(this._groups[0]?.addLabelKey || 'common.add'))}</button>
+      </div>` : nothing}
+      <button type="submit" class="btn btn--primary">${t(this._groups[0]?.addLabelKey || 'common.add')}</button>
     </form>`;
   }
 
@@ -487,15 +488,8 @@ class CategoryManagerElement extends HTMLElement {
     if (!this._groupsEl) return;
     if (this._deferForDrag()) return;
     this._destroySortables();
-    this._groupsEl.replaceChildren();
-    this._groups.forEach((g) => {
-      const tmp = document.createElement('div');
-      tmp.insertAdjacentHTML('beforeend', this._groupSectionHtml(g));
-      this._groupsEl!.appendChild(tmp.firstElementChild as Element);
-    });
-    this._groupsEl.insertAdjacentHTML('beforeend', this._unifiedAddFormHtml());
+    draw(this._groupsEl, html`${this._groups.map((g) => this._groupSectionHtml(g))}${this._unifiedAddFormHtml()}`);
     this._wireScopeHelp();
-    if (window.lucide) window.lucide.createIcons({ el: this._groupsEl });
     this._wireSortableIn(this._groupsEl);
   }
 
@@ -515,11 +509,8 @@ class CategoryManagerElement extends HTMLElement {
     const oldSection = this._groupsEl.querySelector(`.cat-group[data-group="${CSS.escape(groupKey ?? '')}"]`);
     if (!g || !oldSection) { this._render(); return; }
     this._destroySortablesIn(oldSection);
-    const tmp = document.createElement('div');
-    tmp.insertAdjacentHTML('beforeend', this._groupSectionHtml(g));
-    const newSection = tmp.firstElementChild as Element;
+    const [newSection] = elementsOf(this._groupSectionHtml(g));
     oldSection.replaceWith(newSection);
-    if (window.lucide) window.lucide.createIcons({ el: newSection });
     this._wireSortableIn(newSection);
   }
 
@@ -536,18 +527,14 @@ class CategoryManagerElement extends HTMLElement {
     const row = this._groupsEl.querySelector(`.cat-row[data-key="${CSS.escape(parentKey ?? '')}"]`);
     if (!cat || !g || !row) { this._render(); return; }
     const oldSub = row.querySelector(`:scope > .cat-sublist[data-parent="${CSS.escape(parentKey ?? '')}"]`);
-    const tmp = document.createElement('div');
-    tmp.insertAdjacentHTML('beforeend', this._subListHtml(cat, g));
-    const newSub = tmp.firstElementChild; // null, wenn die Gruppe keine Sublists führt
+    // undefined, wenn die Gruppe keine Sublists führt
+    const newSub: HTMLElement | undefined = elementsOf(this._subListHtml(cat, g))[0];
     if (oldSub) this._destroySortablesIn(oldSub);
     if (oldSub && newSub) oldSub.replaceWith(newSub);
     else if (oldSub) oldSub.remove();
     else if (newSub) row.appendChild(newSub);
     else return;
-    if (newSub) {
-      if (window.lucide) window.lucide.createIcons({ el: newSub });
-      this._wireSortableIn(row);
-    }
+    if (newSub) this._wireSortableIn(row);
   }
 
   /* Drag ist nie der einzige Weg: die Pfeiltasten am Griff (`_onKeydown`) und
@@ -695,16 +682,16 @@ class CategoryManagerElement extends HTMLElement {
     });
   }
 
-  _rowHtml(cat: CategoryItem, group: CategoryGroup, position: number, total: number): string {
+  _rowHtml(cat: CategoryItem, group: CategoryGroup, position: number, total: number): TemplateResult {
     const isFirst = position === 1;
     const isLast = position === total;
-    return `
-      <li class="cat-row" data-key="${esc(this._keyOf(cat))}">
+    return html`
+      <li class="cat-row" data-key="${this._keyOf(cat)}">
         ${this._markHtml(cat)}
         <button type="button" class="cat-row__name" data-action="rename"
-              title="${esc(t('category.renameHint'))}">${esc(this._labelResolver(cat))}</button>
+              title="${t('category.renameHint')}">${this._labelResolver(cat)}</button>
         <div class="cat-row__actions row-actions">
-          ${this._rowActionsHtml(this._labelResolver(cat), { isFirst, isLast })}
+          ${foreign(this._rowActionsHtml(this._labelResolver(cat), { isFirst, isLast }))}
           ${this._handleHtml(this._labelResolver(cat), 'cat-row__handle', position, total)}
         </div>
         ${this._colorStripHtml(cat)}
@@ -761,10 +748,10 @@ class CategoryManagerElement extends HTMLElement {
    * Mehr-Menue - fuer Schalter und Screenreader auf dem Telefon, die keine
    * Pfeiltaste haben. Das Label nennt Objekt und Position.
    */
-  _handleHtml(name: string | undefined, cls: string, position: number, total: number): string {
+  _handleHtml(name: string | undefined, cls: string, position: number, total: number): TemplateResult {
     const label = `${t('shopping.reorderHandle', { name })}, ${t('shopping.reorderPosition', { index: position, total })}`;
-    return `<button type="button" class="row-action list-row__drag ${cls}" data-reorder-handle
-              aria-label="${esc(label)}" title="${esc(t('shopping.reorderHandleHint'))}">
+    return html`<button type="button" class="row-action list-row__drag ${cls}" data-reorder-handle
+              aria-label="${label}" title="${t('shopping.reorderHandleHint')}">
               <i data-lucide="grip-vertical" class="icon-md" aria-hidden="true"></i>
             </button>`;
   }
@@ -777,24 +764,24 @@ class CategoryManagerElement extends HTMLElement {
    * kuratierten Ton bleibt sie neutral - auch das ist die Vorschau, nicht ein
    * Fehlen.
    */
-  _markHtml(cat: CategoryItem): string {
+  _markHtml(cat: CategoryItem): Markup {
     const icon = this._rowIconResolver?.(cat) || cat.icon;
     // Ohne Palette bleibt es beim nackten Zeichen - fuenf der sechs Aufrufer
     // zeigen ihre Kategorien nirgends als farbige Marke.
     if (!this._colors.length) {
       return icon
-        ? `<i data-lucide="${esc(icon)}" class="cat-row__icon icon-md" aria-hidden="true"></i>`
-        : '';
+        ? html`<i data-lucide="${icon}" class="cat-row__icon icon-md" aria-hidden="true"></i>`
+        : nothing;
     }
     const glyph = icon
-      ? `<i data-lucide="${esc(icon)}" class="icon-md" aria-hidden="true"></i>`
-      : '';
+      ? html`<i data-lucide="${icon}" class="icon-md" aria-hidden="true"></i>`
+      : nothing;
     const vivid = cat.color ? ' vivid-mark' : '';
-    const style = cat.color ? ` style="--seal-accent:${esc(cat.color)}"` : '';
-    return `
+    const style = cat.color ? `--seal-accent:${cat.color}` : nothing;
+    return html`
       <button type="button" class="cat-row__mark${vivid}" data-action="color"
-              aria-expanded="false" aria-label="${esc(t('category.colorPick'))}"
-              title="${esc(t('category.colorPick'))}"${style}>${glyph}</button>`;
+              aria-expanded="false" aria-label="${t('category.colorPick')}"
+              title="${t('category.colorPick')}" style=${style}>${glyph}</button>`;
   }
 
   /**
@@ -804,8 +791,8 @@ class CategoryManagerElement extends HTMLElement {
    * Dialog; als Aufklapper zeigt die Zeile ihren Ton und die Wahl erscheint
    * dort, wo sie gebraucht wird. `radiogroup`, weil genau einer gilt.
    */
-  _colorStripHtml(cat: CategoryItem): string {
-    if (!this._colors.length) return '';
+  _colorStripHtml(cat: CategoryItem): Markup {
+    if (!this._colors.length) return nothing;
     // EIN FARBWAEHLER (Critique R24, E6; Uebergabe S3): die Kategorietoene
     // sind kuratierte Token-Werte und gehen OHNE "Eigene" durch denselben
     // Baustein wie jede Farbreihe der App (utils/color-picker.js) - vorher
@@ -815,28 +802,28 @@ class CategoryManagerElement extends HTMLElement {
       { value: '', paint: 'var(--color-fill-well)', label: t('category.colorNone'), title: t('category.colorNone') },
       ...this._colors.map((c, i) => ({ value: c, label: t(COLOR_LABEL_KEYS[i] ?? 'category.colorPick'), title: t(COLOR_LABEL_KEYS[i] ?? 'category.colorPick') })),
     ];
-    return `
+    return html`
       <div class="cat-row__colors" hidden>
-        ${colorPickerHtml({ value: cat.color ?? '', label: t('category.colorPick'), options, custom: false, inputClass: 'cat-row__color-value' })}
+        ${foreign(colorPickerHtml({ value: cat.color ?? '', label: t('category.colorPick'), options, custom: false, inputClass: 'cat-row__color-value' }))}
       </div>`;
   }
 
-  _subListHtml(cat: CategoryItem, group: CategoryGroup | undefined): string {
-    if (!this._supportsSub || !group?.subcategories) return '';
+  _subListHtml(cat: CategoryItem, group: CategoryGroup | undefined): Markup {
+    if (!this._supportsSub || !group?.subcategories) return nothing;
     const subs = cat.subcategories || [];
-    return `
-      <ul class="cat-sublist" data-parent="${esc(this._keyOf(cat))}">
-        ${subs.map((s, j, arr) => `
-          <li class="cat-subrow" data-subkey="${esc(this._keyOf(s))}" data-parent="${esc(this._keyOf(cat))}">
-            <button type="button" class="cat-subrow__name" data-action="sub-rename">${esc(this._labelResolver(s))}</button>
+    return html`
+      <ul class="cat-sublist" data-parent="${this._keyOf(cat)}">
+        ${subs.map((s, j, arr) => html`
+          <li class="cat-subrow" data-subkey="${this._keyOf(s)}" data-parent="${this._keyOf(cat)}">
+            <button type="button" class="cat-subrow__name" data-action="sub-rename">${this._labelResolver(s)}</button>
             <div class="cat-row__actions row-actions">
-              ${this._rowActionsHtml(this._labelResolver(s), { isFirst: j === 0, isLast: j === arr.length - 1, sub: true })}
+              ${foreign(this._rowActionsHtml(this._labelResolver(s), { isFirst: j === 0, isLast: j === arr.length - 1, sub: true }))}
               ${this._handleHtml(this._labelResolver(s), 'cat-subrow__handle', j + 1, arr.length)}
             </div>
-          </li>`).join('')}
-        <li><form class="cat-subadd-form" data-parent="${esc(this._keyOf(cat))}" novalidate autocomplete="off">
-          <input class="form-input" type="text" maxlength="60" placeholder="${esc(t('category.addSubPlaceholder'))}" aria-label="${esc(t('category.addSubPlaceholder'))}" />
-          <button type="submit" class="btn btn--secondary">${esc(t('common.add'))}</button>
+          </li>`)}
+        <li><form class="cat-subadd-form" data-parent="${this._keyOf(cat)}" novalidate autocomplete="off">
+          <input class="form-input" type="text" maxlength="60" placeholder="${t('category.addSubPlaceholder')}" aria-label="${t('category.addSubPlaceholder')}" />
+          <button type="submit" class="btn btn--secondary">${t('common.add')}</button>
         </form></li>
       </ul>`;
   }

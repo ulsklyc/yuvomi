@@ -2382,7 +2382,7 @@ test('Shopping uses the shared category manager component (Audit F-15)', () => {
   // `t` unter den Importen, nicht die Schreibweise der Zeile: seit #1859 steht
   // `getLocale` daneben.
   assert.match(component, /import \{[^}]*\bt\b[^}]*\} from '\/i18n\.js'/);
-  assert.match(component, /import \{ esc \} from '\/utils\/html\.(?:js|ts)'/);
+  assert.match(component, /from 'lit-html'/);
   // Schlüssel-Helper: Budget/Tasks/Kontakte liefern `key`, Einkauf numerische `id`.
   assert.match(component, /item\.key \?\? item\.id/);
   assert.match(component, /disconnectedCallback\(\)/);

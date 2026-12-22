@@ -62,8 +62,11 @@ test('Räumt Listener in disconnectedCallback auf', () => {
 test('Nutzt kein innerHTML', () => {
   assert(!/\.innerHTML/.test(comp), 'innerHTML ist verboten');
 });
-test('Escaped Nutzerdaten via esc()', () => {
-  assert(/import \{[^}]*esc[^}]*\} from '\/utils\/html\.(?:js|ts)'/.test(comp), 'esc muss importiert werden');
+test('Zeichnet mit lit-html: kein eigener Markup-String kommt mehr ins Dokument', () => {
+  // Werte werden gebunden (die LIT-Regeln des Lints halten das); dass ein Name mit Markup
+  // Text bleibt, misst test:managers-browser.
+  assert(/from 'lit-html'/.test(comp) && /from '\/utils\/lit-draw\.ts'/.test(comp), 'muss über lit-draw zeichnen');
+  assert(!/insertAdjacentHTML/.test(comp), 'kein insertAdjacentHTML neben den Vorlagen');
 });
 test('Zeigt lokalisierte Server-Guard-Fehler (reason → t()) mit Fallback', () => {
   assert(/showToast\(\s*this\._errMsg\(err\)/.test(comp), 'Fehler müssen über _errMsg (lokalisiert) statt roher err.message angezeigt werden');

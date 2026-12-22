@@ -123,7 +123,7 @@ function categoryManager(cats, opts = {}) {
 
 test('Kategorien: Zeile endet [Mehr][Griff], Umbenennen/Auf/Ab/Loeschen im Menue, Loeschen danger', () => {
   const manager = categoryManager([{ key: 'a', name: 'Lebensmittel' }, { key: 'b', name: 'Wohnen' }, { key: 'c', name: 'Freizeit' }]);
-  const rows = rowsOf(manager._groupSectionHtml({ key: '', labelKey: '' }), 'cat-row');
+  const rows = rowsOf(markupOf(manager._groupSectionHtml({ key: '', labelKey: '' })), 'cat-row');
   assert.equal(rows.length, 3);
   rows.forEach((row, i) => {
     const zone = endzone(row);
@@ -144,7 +144,7 @@ test('Kategorien: Zeile endet [Mehr][Griff], Umbenennen/Auf/Ab/Loeschen im Menue
 test('Kategorien: Unterkategorien tragen dieselbe Endzone', () => {
   const manager = categoryManager([{ key: 'a', name: 'Haushalt', type: 'expense', subcategories: [{ key: 's1', name: 'Strom' }, { key: 's2', name: 'Wasser' }] }],
     { supportsSubcategories: true, groups: [{ key: 'expense', labelKey: 'x', subcategories: true }] });
-  const html = manager._groupSectionHtml({ key: 'expense', labelKey: 'x', subcategories: true });
+  const html = markupOf(manager._groupSectionHtml({ key: 'expense', labelKey: 'x', subcategories: true }));
   const subRows = rowsOf(html, 'cat-subrow');
   assert.equal(subRows.length, 2);
   for (const row of subRows) {

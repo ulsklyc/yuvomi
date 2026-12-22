@@ -5,6 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { pageSourceFiles } from './page-files.js';
+import { markupOf } from './lit-markup.js';
 
 globalThis.HTMLElement = class HTMLElement extends EventTarget {};
 globalThis.CustomEvent = class CustomEvent extends Event {
@@ -90,7 +91,7 @@ test('configured row icon resolver controls the rendered category glyph', () => 
     rowIconResolver: (category) => category.scope === 'personal' ? 'user-round' : 'house',
   });
 
-  const markup = manager._markHtml({ id: 7, name: 'Old', scope: 'personal', icon: 'fallback' });
+  const markup = markupOf(manager._markHtml({ id: 7, name: 'Old', scope: 'personal', icon: 'fallback' }));
 
   assert.match(markup, /data-lucide="user-round"/);
   assert.doesNotMatch(markup, /data-lucide="fallback"/);
@@ -106,15 +107,15 @@ test('configured scope label key labels the unified scope selector', () => {
     addScopeLabelKey: 'custom.scope.label',
   });
 
-  assert.match(manager._unifiedAddFormHtml(), /aria-label="custom\.scope\.label"/);
+  assert.match(markupOf(manager._unifiedAddFormHtml()), /aria-label="custom\.scope\.label"/);
 });
 
 test('configured add-name limit reaches the unified category input', () => {
   const legacy = managerWithCategory({ unifiedAdd: true });
   const notes = managerWithCategory({ unifiedAdd: true, addMaxLength: 80 });
 
-  assert.match(legacy._unifiedAddFormHtml(), /maxlength="60"/);
-  assert.match(notes._unifiedAddFormHtml(), /maxlength="80"/);
+  assert.match(markupOf(legacy._unifiedAddFormHtml()), /maxlength="60"/);
+  assert.match(markupOf(notes._unifiedAddFormHtml()), /maxlength="80"/);
 });
 
 test('configured group field renders categories returned with a scope', () => {
@@ -130,7 +131,7 @@ test('configured group field renders categories returned with a scope', () => {
     { id: 8, name: 'Family', scope: 'household' },
   ];
 
-  const markup = manager._groupSectionHtml(manager._groups[1]);
+  const markup = markupOf(manager._groupSectionHtml(manager._groups[1]));
 
   assert.match(markup, />Family</);
   assert.doesNotMatch(markup, />Mine</);
