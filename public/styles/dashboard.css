@@ -6568,12 +6568,14 @@ button.today-cockpit__more--link {
   background: var(--color-surface-2);
   color: var(--color-text-primary);
   text-decoration: none;
-  font-size: var(--text-sm);
+  font-size: var(--type-secondary);
 }
 
-.health-widget__care-row:hover,
-.metric-card__care-row:hover {
-  background: var(--color-surface-3);
+@media (hover: hover) {
+  .health-widget__care-row:hover,
+  .metric-card__care-row:hover {
+    background: var(--color-surface-3);
+  }
 }
 
 .health-widget__care-name,

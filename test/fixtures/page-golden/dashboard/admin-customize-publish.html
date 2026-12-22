@@ -1231,7 +1231,7 @@
               </i>
             </button>
           </div>
-          <div class="widget-restore-chip-group">
+          <div class="widget-restore-chip-group widget-restore-chip-group--split">
             <button aria-label="Gesundheit einblenden" class="widget-restore-chip" data-widget-show="health" type="button">
               <i aria-hidden="true" class="widget-restore-chip__icon" data-lucide="heart-pulse">
               </i>
@@ -1241,6 +1241,26 @@
               <i aria-hidden="true" class="widget-restore-chip__add" data-lucide="plus">
               </i>
             </button>
+            <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für Gesundheit" class="popover-menu__trigger widget-restore-chip__more" popovertarget="widget-restore-menu-health" title="Weitere Aktionen für Gesundheit" type="button">
+              <i aria-hidden="true" class="icon-md" data-lucide="chevron-down">
+              </i>
+            </button>
+            <div class="popover-menu" id="widget-restore-menu-health" popover role="menu">
+              <button class="popover-menu__item" data-action="widget-show" data-widget-show="health" role="menuitem" type="button">
+                <i aria-hidden="true" class="icon-md" data-lucide="plus">
+                </i>
+                <span>
+                  Gesundheit einblenden
+                </span>
+              </button>
+              <button class="popover-menu__item" data-action="widget-options" data-widget-options="health" role="menuitem" type="button">
+                <i aria-hidden="true" class="icon-md" data-lucide="sliders-horizontal">
+                </i>
+                <span>
+                  Optionen für Gesundheit
+                </span>
+              </button>
+            </div>
           </div>
           <div class="widget-restore-chip-group">
             <button aria-label="Zyklus einblenden" class="widget-restore-chip" data-widget-show="cycle" type="button">

@@ -42,8 +42,6 @@ import type { IndexSearchQuery, SearchActor, SearchRow } from './search-text.ts'
 import { SEARCH_LIMIT, withExcerpt } from './search-text.ts';
 import { FastingError, getFastingDashboardState } from './fasting.js';
 import { NUTRIENT_KEYS, nutritionSummaryFor } from './health-nutrition.js';
-import { householdMemberSql, memberOrderSql } from './household-members.js';
-import { sqlInList } from '../utils/sql-in-list.ts';
 
 type NextDose = { name: unknown; time: string } | null;
 
@@ -86,8 +84,11 @@ export type HealthOverview = {
   nutrition: NutritionWidget;
 };
 
-/** Query options of the overview that act on the health blocks (none today). */
-export type HealthOverviewOptions = Readonly<Record<string, never>>;
+/** Query options of the overview that act on the health blocks. */
+export type HealthOverviewOptions = {
+  /** Ordered household members from `membersOverviewSlice` (already filtered by `householdMemberSql`). */
+  members?: readonly { id: number; display_name: string }[];
+};
 
 /** The empty fasting state: also what a 403 from the fasting service answers. */
 export function emptyFastingWidget(): FastingWidget {
@@ -139,7 +140,6 @@ const passThrough: SliceGuard = (_name, read) => read();
 type MedRow = { id: number; name: unknown; stock_qty: unknown; refill_threshold: unknown };
 type ScheduleRow = { time_of_day: string | null; days_mask: unknown; start_date: string | null; end_date: string | null };
 type LogRow = { status: string } | undefined;
-type CaredForMemberRow = { id: number; display_name: string };
 
 function computePersonDoses(
   db: Database,
@@ -201,14 +201,14 @@ function computePersonDoses(
  * @param db       the connection of the request
  * @param actor    the row reader of the request (its `userId` is the viewer)
  * @param ctx      today, zone and now of the request
- * @param _options none today
+ * @param options  `members`: ordered household members from `membersOverviewSlice`
  * @param guard    the route's runSlice(); without it a failing read throws
  */
 export function healthOverviewSlice(
   db: Database,
   actor: RowReader,
   ctx: OverviewContext,
-  _options: HealthOverviewOptions = {},
+  options: HealthOverviewOptions = {},
   guard: SliceGuard = passThrough,
 ): HealthOverview {
   const userId = actor.userId;
@@ -236,18 +236,13 @@ export function healthOverviewSlice(
       `);
     const own = computePersonDoses(db, userId, todayLocalKey, localWeekdayIdx, scheduleStmt, logStmt);
     const caredFor: HealthCaredForEntry[] = [];
-    const grantedIds = caredForIds(db, userId)
-      .map(Number)
-      .filter((id) => Number.isInteger(id) && id > 0 && id !== Number(userId));
-    if (grantedIds.length) {
-      const idList = sqlInList(grantedIds);
-      const members = db.prepare(`
-        SELECT u.id, u.display_name
-        FROM users u
-        WHERE u.id IN (${idList.sql})
-          AND ${householdMemberSql('u')}
-        ORDER BY ${memberOrderSql('u')}
-      `).all(idList.param) as CaredForMemberRow[];
+    const grantedIds = new Set(
+      caredForIds(db, userId)
+        .map(Number)
+        .filter((id) => Number.isInteger(id) && id > 0 && id !== Number(userId)),
+    );
+    if (grantedIds.size) {
+      const members = (options.members ?? []).filter((m) => grantedIds.has(Number(m.id)));
       for (const member of members) {
         const summary = computePersonDoses(db, member.id, todayLocalKey, localWeekdayIdx, scheduleStmt, logStmt);
         const openCount = Math.max(0, summary.dosesTotal - summary.dosesTaken - summary.dosesSkipped);
