@@ -5456,6 +5456,7 @@
                 "notStarted": "Ingen dose registrert ennå"
             },
             "status": {
+                "missed": "Glemt",
                 "taken": "Tatt",
                 "skipped": "Utelatt",
                 "pending": "Åpen"
@@ -5511,6 +5512,8 @@
             },
             "allTitle": "Alle medisiner",
             "log": {
+                "showOlder": "Vis eldre oppføringer",
+                "empty": "Ingen oppføringer ennå.",
                 "correct": "Riktig oppføring: {{medication}}, {{time}}",
                 "editTitle": "Riktig oppføring",
                 "statusLabel": "Status",

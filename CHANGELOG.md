@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **The intake log on the Medications tab goes back as far as you like** (#2879). It stopped at
+  ten entries; open it and choose "Show older entries" to page further back. A planned dose that
+  is still open after its day now reads "Missed", one for later today stays "Pending", and entries
+  you may correct stay correctable however old they are. Days without any entry are not filled in,
+  and the adherence figure still covers the last seven days. In the API this is
+  `GET /api/v1/health/logs` with `before` and `limit`.
 - **A recipe has a field for the preparation** (#1751). Write one step per line in the recipe
   form; the recipe shows it in its own section under the ingredients, and search finds it.
   Recipes mirrored from Mealie and Tandoor take the instructions of their source after the next

@@ -5456,6 +5456,7 @@
                 "notStarted": "Chưa ghi nhận liều nào"
             },
             "status": {
+                "missed": "Đã lỡ",
                 "taken": "Đã dùng",
                 "skipped": "Đã bỏ qua",
                 "pending": "Đang chờ"
@@ -5511,6 +5512,8 @@
             },
             "allTitle": "Tất cả thuốc",
             "log": {
+                "showOlder": "Hiển thị mục cũ hơn",
+                "empty": "Chưa có mục nào.",
                 "correct": "Sửa mục: {{medication}}, {{time}}",
                 "editTitle": "Sửa mục",
                 "statusLabel": "Trạng thái",

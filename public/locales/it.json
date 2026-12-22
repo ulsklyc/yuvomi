@@ -5456,6 +5456,7 @@
                 "notStarted": "Nessuna assunzione registrata finora"
             },
             "status": {
+                "missed": "Dimenticato",
                 "taken": "Assunto",
                 "skipped": "Saltato",
                 "pending": "In sospeso"
@@ -5511,6 +5512,8 @@
             },
             "allTitle": "Tutti i farmaci",
             "log": {
+                "showOlder": "Mostra voci precedenti",
+                "empty": "Ancora nessuna voce.",
                 "correct": "Correggi voce: {{medication}}, {{time}}",
                 "editTitle": "Correggi voce",
                 "statusLabel": "Stato",

@@ -5456,6 +5456,7 @@
                 "notStarted": "Nenhuma dose registrada ainda"
             },
             "status": {
+                "missed": "Esquecido",
                 "taken": "Tomado",
                 "skipped": "Ignorado",
                 "pending": "Pendente"
@@ -5511,6 +5512,8 @@
             },
             "allTitle": "Todos os medicamentos",
             "log": {
+                "showOlder": "Mostrar registros mais antigos",
+                "empty": "Ainda não há registros.",
                 "correct": "Corrigir registro: {{medication}}, {{time}}",
                 "editTitle": "Corrigir registro",
                 "statusLabel": "Estado",

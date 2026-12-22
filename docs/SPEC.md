@@ -4972,6 +4972,16 @@ dose is still planned for that time, so deleting it would look like a success an
 instalment plan. Both are restricted to the owner of the medication — seeing a medication and
 rewriting its record are different rights.
 
+**The intake log pages back without a limit (#2879).** `GET /api/v1/health/logs?user_id=&before=&limit=`
+returns the entries of all medications the caller may read, newest first by
+`COALESCE(scheduled_at, taken_at, created_at)`, with `next_cursor` (time and id of the last entry, so a
+new entry shifts no page; the read scope is applied to every page). The "Intake log" on the Medications
+tab loads it when opened, 20 entries at a time. Each entry carries `missed`: only a stored `pending`
+entry with a `scheduled_at` whose day is over in the household time zone, and not for a time before the
+medication or schedule existed, outside the schedule's `start_date`/`end_date`, or after the
+medication's last day. A day without an entry (server or Health off, medication paused) makes no claim,
+and adherence keeps its seven-day window.
+
 **`health_lab_reports`** — lab report header.
 
 | Column | Type | Constraint |

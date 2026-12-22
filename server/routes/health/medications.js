@@ -7,6 +7,8 @@
 
 import express from 'express';
 import * as db from '../../db.js';
+import { householdTimeZone, todayKey } from '../../utils/timezone.js';
+import { isMissedDose } from '../../services/medication-missed.ts';
 import { withTx } from '../../db/tx.ts';
 import * as v from '../../api/formats.ts';
 import { defaultVisibilityFor } from './visibility-defaults.js';
@@ -467,6 +469,61 @@ router.get('/medications/:id/logs', validateRequest(), (req, res) => {
   sql += ` ORDER BY ${WHEN} DESC, id DESC`;
 
   res.json({ data: db.get().prepare(sql).all(...params) });
+});
+
+/** Seitengroesse von GET /logs ohne `limit`. */
+const LOG_PAGE_SIZE = 20;
+
+/**
+ * GET /logs?user_id=&before=&limit= (#2879): das Einnahmeprotokoll ueber alle
+ * Medikamente, seitenweise zurueck ohne Zeitgrenze.
+ *
+ * Der Cursor ist die Stelle des letzten Eintrags (`<Zeit>_<id>`), keine
+ * Seitennummer: ein neuer Eintrag verschiebt so nichts. Er traegt kein Recht -
+ * jede Seite wird neu auf die Medikamente eingeschraenkt, die der Betrachter
+ * lesen darf (careAwareClause wie GET /medications).
+ */
+router.get('/logs', validateRequest(), (/** @type {any} */ req, /** @type {any} */ res) => {
+  const viewer   = viewerId(req);
+  const personId = req.query.user_id ? parseInt(req.query.user_id, 10) : null;
+  const clause   = careAwareClause('m', viewer, personId);
+  const limit    = req.query.limit ? Number(req.query.limit) : LOG_PAGE_SIZE;
+  const when     = 'substr(COALESCE(l.scheduled_at, l.taken_at, l.created_at), 1, 16)';
+  const params   = [...clause.params];
+  let sql = `SELECT l.*, ${when} AS log_when FROM medication_logs l
+             JOIN medications m ON m.id = l.medication_id
+             WHERE ${clause.sql}`;
+  if (req.query.before) {
+    const [at, id] = String(req.query.before).split('_');
+    sql += ` AND (${when} < ? OR (${when} = ? AND l.id < ?))`;
+    params.push(at, at, Number(id));
+  }
+  sql += ' ORDER BY log_when DESC, l.id DESC LIMIT ?';
+  // Eine Zeile mehr als verlangt sagt, ob es aeltere gibt.
+  const found = db.get().prepare(sql).all(...params, limit + 1);
+  const page = found.slice(0, limit);
+  const last = page.at(-1);
+  const nextCursor = found.length > limit ? `${last.log_when}_${last.id}` : null;
+
+  const byId = (/** @type {string} */ table, /** @type {Array<number | null>} */ ids) => {
+    const list = sqlInList([...new Set(ids.filter(Boolean))]);
+    return new Map(db.get().prepare(`SELECT * FROM ${table} WHERE id IN (${list.sql})`)
+      .all(list.param).map((/** @type {any} */ row) => [row.id, row]));
+  };
+  const medications = byId('medications', page.map((/** @type {any} */ row) => row.medication_id));
+  const schedules = byId('medication_schedules', page.map((/** @type {any} */ row) => row.schedule_id));
+  const today = todayKey(db.get());
+  const timeZone = householdTimeZone(db.get());
+  const data = page.map((/** @type {any} */ found) => {
+    const { log_when: _when, ...row } = found;
+    const context = {
+      todayKey: today, timeZone,
+      medication: medications.get(row.medication_id),
+      schedule: schedules.get(row.schedule_id) ?? null,
+    };
+    return { ...row, missed: isMissedDose(row, context) };
+  });
+  res.json({ data, next_cursor: nextCursor });
 });
 
 // POST /medications/:id/logs

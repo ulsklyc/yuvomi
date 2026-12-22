@@ -5456,6 +5456,7 @@
                 "notStarted": "No dose logged yet"
             },
             "status": {
+                "missed": "Missed",
                 "taken": "Taken",
                 "skipped": "Skipped",
                 "pending": "Open"
@@ -5511,6 +5512,8 @@
             },
             "allTitle": "All medications",
             "log": {
+                "showOlder": "Show older entries",
+                "empty": "No entries yet.",
                 "correct": "Correct entry: {{medication}}, {{time}}",
                 "editTitle": "Correct entry",
                 "statusLabel": "Status",

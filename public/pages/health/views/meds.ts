@@ -21,8 +21,8 @@ import { meds } from './meds-model.ts';
 import { overview } from './overview-model.ts';
 import { readOnlyBannerMarkup, wirePersonSwitcher, wireTablistKeys } from '../ui-parts.ts';
 import { visibleRows } from '../undo-delete.ts';
-import { openMedLogModal } from '../dialogs/med-log.ts';
 import { openMedModal } from '../dialogs/med.ts';
+import { refreshHistory, wireMedLog } from './meds-history.ts';
 import { refreshHealthFab } from '../fab.ts';
 import { adoptSessionPerson, loadHealthMembers } from './vitals.ts';
 import { adherenceMarkup, doseAttempts, doseInFlight, dueTodayMarkup, ensurePrnTicker, handleDose, handlePrnDose, medLogHistoryMarkup, prnListMarkup, prnMeds } from './meds-doses.ts';
@@ -61,6 +61,7 @@ async function loadMeds() {
   meds.schedulesByMed = plans.schedulesByMed;
   meds.logsByMed = Object.fromEntries(Object.entries(plans.logsByMed)
     .map(([id, rows]) => [id, visibleRows('medLogs', rows)]));
+  await refreshHistory();
   // Der Stand ist da: offene Dosis-Versuche fuer diese Medikamente sind geklaert (#2069).
   doseAttempts.confirmedBy(startedAt, meds.list.map((m) => m.id));
 }
@@ -262,6 +263,10 @@ export function wireMeds() {
   // Der Riegel vor der ersten schreibenden Verdrahtung (#1265): Tastatur,
   // Menues und Personenwechsel darueber lesen, alles darunter bucht oder
   // oeffnet einen Dialog.
+  // Das Einnahmeprotokoll verdrahtet sich selbst, weil es allein neu zeichnet:
+  // Blaettern liest nur, das Korrigieren (#701) sperrt dort derselbe Riegel.
+  wireMedLog(meds.root!);
+
   // VOR dem Riegel, und das ist kein Versehen: wirePrn() haengt nicht nur den
   // Bedarfsknopf an, es startet ueber ensurePrnTicker() auch das Intervall, das
   // den Countdown nachfuehrt und die Zeile auf "bereit" umschaltet. Der
@@ -279,10 +284,6 @@ export function wireMeds() {
       const med = meds.list.find((m) => m.id === id);
       if (med) openMedModal(med);
     }));
-
-  // Eine Zeile im Einnahmeprotokoll korrigieren (#701).
-  meds.root!.querySelectorAll<HTMLElement>('[data-medlog-edit]').forEach((row) =>
-    row.addEventListener('click', () => openMedLogModal(Number(row.dataset.medlogEdit))));
 
   meds.root!.querySelectorAll<HTMLButtonElement>('[data-dose-take]').forEach((btn) =>
     btn.addEventListener('click', () => handleDose(btn, 'take')));

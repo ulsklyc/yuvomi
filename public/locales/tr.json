@@ -5456,6 +5456,7 @@
                 "notStarted": "Henüz alım kaydı yok"
             },
             "status": {
+                "missed": "Kaçırıldı",
                 "taken": "Alındı",
                 "skipped": "Atlandı",
                 "pending": "Bekliyor"
@@ -5511,6 +5512,8 @@
             },
             "allTitle": "Tüm ilaçlar",
             "log": {
+                "showOlder": "Daha eski kayıtları göster",
+                "empty": "Henüz kayıt yok.",
                 "correct": "Kaydı düzelt: {{medication}}, {{time}}",
                 "editTitle": "Kaydı düzelt",
                 "statusLabel": "Durum",

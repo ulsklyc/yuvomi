@@ -898,3 +898,65 @@ test('randomIdempotencyKey: 32 Hex-Zeichen, ohne randomUUID (plain HTTP im Heimn
   assert.match(a, /^[0-9a-f]{32}$/);
   assert.notEqual(a, randomIdempotencyKey());
 });
+
+// --------------------------------------------------------
+// Einnahmeprotokoll zurueckblaettern (#2879)
+// --------------------------------------------------------
+
+test('#2879: aufgeklappt laedt das Protokoll Seite fuer Seite und nennt verpasste Dosen', async () => {
+  const { loadOlder, refreshHistory } = await import('../public/pages/health/views/meds-history.ts');
+  const { emptyHistory, findMedLog, meds } = await import('../public/pages/health/views/meds-model.ts');
+  const row = (/** @type {number} */ id, /** @type {string} */ day, extra = {}) => ({
+    id, medication_id: 3, schedule_id: 1, scheduled_at: `${day}T08:00`, status: 'pending', taken_at: null, missed: true, ...extra,
+  });
+  /** @type {Record<string, string>[]} */
+  const asked = [];
+  const pages = {
+    first: { data: [row(9, '2026-01-09', { missed: false }), row(8, '2026-01-08')], next_cursor: '2026-01-08T08:00_8' },
+    older: { data: [row(2, '2025-11-02')], next_cursor: null },
+  };
+  const stubs = /** @type {any} */ (globalThis);
+  stubs.__apiStub = {
+    get: async (/** @type {string} */ path) => {
+      const query = new URL(path, 'http://x').searchParams;
+      asked.push(Object.fromEntries(query));
+      return query.get('before') ? pages.older : pages.first;
+    },
+  };
+  healthHelpers.setViewStateForTest('meds', {
+    meId: 1, personId: 1, list: [{ id: 3, name: 'Ibuprofen', active: 1 }], logsByMed: { 3: [] }, history: emptyHistory(1),
+  });
+  const tree = () => parseHtml(markupOf(healthHelpers.medLogHistoryMarkup()));
+  try {
+    // Auch ohne Eintrag im geladenen Fenster steht der Aufklapper da: aeltere sind sonst unerreichbar.
+    assert.equal(select(tree(), 'details.health-medlog').length, 1);
+
+    await loadOlder(() => {});
+    assert.equal(select(tree(), '[data-medlog-older]').length, 1);
+    assert.equal(select(tree(), '.health-medlog__row.is-missed').length, 1, 'die Zeile von heute ist nicht verpasst');
+    assert.match(markupOf(healthHelpers.medLogHistoryMarkup()), /health\.meds\.status\.missed/);
+
+    await loadOlder(() => {});
+    assert.equal(asked[1].before, '2026-01-08T08:00_8');
+    assert.equal(asked[1].user_id, '1');
+    assert.deepEqual(select(tree(), 'button[data-medlog-edit]').map((b) => b.getAttribute('data-medlog-edit')), ['9', '8', '2']);
+    assert.equal(select(tree(), '[data-medlog-older]').length, 0, 'am Ende kein Knopf mehr');
+    assert.equal(findMedLog(2)?.medName, 'Ibuprofen', 'auch ein alter Eintrag laesst sich korrigieren');
+
+    // Nach einer Korrektur bleibt die Tiefe stehen.
+    await refreshHistory();
+    assert.equal(meds.history.rows.length, 3);
+    // Scheitert das Nachlesen, faellt der alte Stand weg (Rechte koennen entzogen sein).
+    stubs.__apiStub.get = async () => { throw new Error('offline'); };
+    await refreshHistory();
+    assert.deepEqual([meds.history.rows.length, meds.history.loaded, meds.history.error], [0, false, true]);
+
+    // Eine andere Person faengt vorn an.
+    healthHelpers.setViewStateForTest('meds', { personId: 2 });
+    await refreshHistory();
+    assert.deepEqual([meds.history.personId, meds.history.rows.length, meds.history.error], [2, 0, false]);
+  } finally {
+    delete stubs.__apiStub;
+    healthHelpers.setViewStateForTest('meds', { meId: null, personId: null, list: [], logsByMed: {}, history: emptyHistory(null) });
+  }
+});

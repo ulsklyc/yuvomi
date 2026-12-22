@@ -5862,6 +5862,7 @@
                 "notStarted": "لم يتم تسجيل أي جرعة بعد"
             },
             "status": {
+                "missed": "فائتة",
                 "taken": "تم التناول",
                 "skipped": "تم التخطّي",
                 "pending": "معلّق"
@@ -5917,6 +5918,8 @@
             },
             "allTitle": "كل الأدوية",
             "log": {
+                "showOlder": "عرض الإدخالات الأقدم",
+                "empty": "لا توجد إدخالات بعد.",
                 "correct": "تصحيح السجل: {{medication}}، {{time}}",
                 "editTitle": "تصحيح السجل",
                 "statusLabel": "الحالة",

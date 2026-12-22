@@ -5456,6 +5456,7 @@
                 "notStarted": "Aucune prise enregistrée pour l’instant"
             },
             "status": {
+                "missed": "Manqué",
                 "taken": "Pris",
                 "skipped": "Ignoré",
                 "pending": "En attente"
@@ -5511,6 +5512,8 @@
             },
             "allTitle": "Tous les médicaments",
             "log": {
+                "showOlder": "Afficher les entrées plus anciennes",
+                "empty": "Aucune entrée pour le moment.",
                 "correct": "Corriger l'entrée : {{medication}}, {{time}}",
                 "editTitle": "Corriger l'entrée",
                 "statusLabel": "Statut",

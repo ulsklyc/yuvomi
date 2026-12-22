@@ -5456,6 +5456,7 @@
                 "notStarted": "Wala pang naitalang dosis"
             },
             "status": {
+                "missed": "Nalampasan",
                 "taken": "Nainom",
                 "skipped": "Nilaktawan",
                 "pending": "Bukas"
@@ -5511,6 +5512,8 @@
             },
             "allTitle": "Lahat ng Gamot",
             "log": {
+                "showOlder": "Ipakita ang mas lumang tala",
+                "empty": "Wala pang tala.",
                 "correct": "Itama ang tala: {{medication}}, {{time}}",
                 "editTitle": "Itama ang tala",
                 "statusLabel": "Katayuan",
