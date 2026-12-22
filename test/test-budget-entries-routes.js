@@ -2894,6 +2894,154 @@ test('#3493: der neu begonnenen Serie gehoeren die neuen Werte und Zustaendigen'
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM budget_series_ended WHERE anchor_id = ?').get(anchor)?.n, 0);
 });
 
+/**
+ * Eine Monatsserie mit Bestaetigung, heute beendet: ein vergangenes Vorkommen, dann ab
+ * heute ein bestaetigtes, ein von Hand in jedem Feld geaendertes und ein offenes.
+ * Die erste Buchung hat keine Zustaendigen, die Vorkommen A und B.
+ * @param {string} title
+ */
+const endedWithOpen = async (title) => {
+  const anchor = insertSeries(title, dayFromNow(-75), []);
+  await seriesPut(anchor, { recurrence_confirm: 1, responsible_user_ids: [A, B] });
+  await datesBetween(anchor, dayFromNow(-75), dayFromNow(110));
+  /** @type {{ id: number, date: string }[]} */
+  const rows = db.prepare('SELECT id, date FROM budget_entries WHERE recurrence_parent_id = ? ORDER BY date').all(anchor);
+  const past = rows.filter((row) => row.date < dayFromNow(0));
+  const [paid, edited, open] = rows.filter((row) => row.date >= dayFromNow(0));
+  await call('PATCH', `/${paid.id}/confirm`, { body: { amount: 77 } });
+  // Wie vor v296 bestaetigt: ohne den Zeitraum, den die Zahlung abdeckt.
+  db.prepare('UPDATE budget_entries SET covers_until = NULL WHERE id = ?').run(paid.id);
+  const account = db.prepare("INSERT INTO budget_accounts (name, type, created_by) VALUES (?, 'checking', ?)").run(`${title} by hand`, A).lastInsertRowid;
+  await seriesPut(edited.id, { title: 'von Hand', amount: -41, category: 'food', subcategory: 'groceries', account_id: account, visibility: 'private', responsible_user_ids: [A] }, '');
+  // Ein Vorkommen von heute gehoert schon zu denen, die der Neustart aendert.
+  db.prepare('UPDATE budget_entries SET due_date = date, date = ? WHERE id = ?').run(dayFromNow(0), open.id);
+  await seriesPut(anchor, { is_recurring: 0 }, '');
+  return { anchor, past: past[past.length - 1].id, paid: paid.id, edited: edited.id, open: open.id };
+};
+const RESTART_COLUMNS = 'title, amount, category, subcategory, account_id, visibility, is_pending';
+const valuesOf = (/** @type {any} */ id) => ({
+  ...db.prepare(`SELECT ${RESTART_COLUMNS} FROM budget_entries WHERE id = ?`).get(id),
+  who: db.prepare('SELECT user_id FROM budget_entry_responsibles WHERE entry_id = ? ORDER BY user_id').pluck().all(id),
+});
+
+// Ueber die erste Buchung und ueber ein Vorkommen gestartet, gilt dasselbe (#3507).
+for (const path of ['', '/series']) {
+  const restart = (/** @type {any} */ s, /** @type {Record<string, unknown>} */ body) => seriesPut(path ? s.open : s.anchor, { is_recurring: 1, recurrence_confirm: 1, ...body }, path);
+
+  test(`#3493: PUT /:id${path}: neue Werte beim Neustart gelten fuer jede offene Buchung ab heute`, async () => {
+    const s = await endedWithOpen(`restart values${path}`);
+    const [past, paid] = [s.past, s.paid].map(valuesOf);
+    const account = db.prepare("INSERT INTO budget_accounts (name, type, created_by) VALUES (?, 'checking', ?)").run(`restart${path}`, A).lastInsertRowid;
+    await restart(s, { title: 'neu', amount: -55, category: 'housing', subcategory: 'rent_mortgage', account_id: account, responsible_user_ids: [B] });
+    const next = { title: 'neu', amount: -55, category: 'housing', subcategory: 'rent_mortgage', account_id: account, visibility: 'shared', is_pending: 1, who: [B] };
+    assert.deepEqual([s.edited, s.open].map(valuesOf), [{ ...next, visibility: 'private' }, next]);
+    assert.deepEqual([s.past, s.paid].map(valuesOf), [past, paid], 'Vergangenes und Bestaetigtes bleibt');
+  });
+
+  test(`#3493: PUT /:id${path}: was der Neustart nicht aendert, bleibt an den Buchungen, auch wenn der Dialog es mitschickt`, async () => {
+    const s = await endedWithOpen(`restart same${path}`);
+    const before = valuesOf(s.edited);
+    // Die erste Buchung traegt keine Unterkategorie, der Server ergaenzt die der Kategorie.
+    db.prepare('INSERT INTO budget_entry_responsibles (entry_id, user_id) VALUES (?, ?), (?, ?)').run(s.anchor, A, s.anchor, B);
+    const same = { title: `restart same${path}`, category: 'subscriptions', account_id: null, visibility: 'shared', responsible_user_ids: [B, A] };
+    await restart(s, { ...same, amount: -40 });
+    assert.deepEqual(valuesOf(s.edited), before);
+    await seriesPut(s.anchor, { is_recurring: 0 }, '');
+    await restart(s, { ...same, amount: -55 });
+    assert.deepEqual(valuesOf(s.edited), { ...before, amount: -55 });
+    await seriesPut(s.anchor, { is_recurring: 0 }, '');
+    await restart(s, {});
+    assert.deepEqual(valuesOf(s.edited), { ...before, amount: -55 });
+  });
+
+  test(`#3493: PUT /:id${path}: eine offene Buchung aus dem frueheren Rhythmus behaelt beim Neustart ihre Werte`, async () => {
+    const s = await endedWithOpen(`restart rhythm${path}`);
+    const day = db.prepare('SELECT date FROM budget_entries WHERE id = ?').get(s.open)?.date;
+    await seriesPut(s.open, { date: shiftDateKey(day, 2) }, '');
+    const before = valuesOf(s.open);
+    await restart(s, { title: 'neu', amount: -5, category: 'food', recurrence_interval: 'weekly', responsible_user_ids: [B] });
+    assert.deepEqual(valuesOf(s.open), before);
+  });
+
+  test(`#3493: PUT /:id${path}: beim Neustart privat gestellt, ist es die ganze Serie`, async () => {
+    const s = await endedWithOpen(`restart private${path}`);
+    await restart(s, { visibility: 'private' });
+    assert.deepEqual([s.past, s.paid, s.edited, s.open].map((id) => valuesOf(id).visibility), Array(4).fill('private'));
+  });
+
+  test(`#3493: PUT /:id${path}: schon beim Beenden privat gestellt, bleibt nach dem Neustart keine Buchung sichtbar`, async () => {
+    const s = await endedWithOpen(`restart was private${path}`);
+    const seen = () => [s.past, s.paid, s.edited, s.open].map((id) => valuesOf(id).visibility);
+    await seriesPut(s.anchor, { visibility: 'shared_amount' }, '');
+    await restart(s, { visibility: 'shared_amount' });
+    assert.deepEqual(seen(), ['shared_amount', 'shared_amount', 'private', 'shared_amount'], 'nur enger, nie weiter');
+    await seriesPut(s.anchor, { is_recurring: 0, visibility: 'private' }, '');
+    await restart(s, { visibility: 'private' });
+    assert.deepEqual(seen(), Array(4).fill('private'));
+    await seriesPut(s.anchor, { is_recurring: 0 }, '');
+    await restart(s, { visibility: 'shared' });
+    assert.deepEqual(seen(), Array(4).fill('shared'), 'die Freigabe ist eine Aenderung und gilt fuer alle');
+  });
+
+  test(`#3493: PUT /:id${path}: der Neustart rundet auf Cent, bevor er vergleicht und schreibt`, async () => {
+    const s = await endedWithOpen(`restart cents${path}`);
+    db.prepare('UPDATE budget_entries SET amount = -40.004 WHERE id = ?').run(s.anchor);
+    await restart(s, {});
+    assert.equal(valuesOf(s.edited).amount, -41);
+    await seriesPut(s.anchor, { is_recurring: 0 }, '');
+    await restart(s, { amount: -55.001 });
+    assert.equal(valuesOf(s.open).amount, -55);
+    assert.equal(db.prepare('SELECT amount FROM budget_series WHERE anchor_id = ?').pluck().get(s.anchor), -55);
+  });
+
+  test(`#3493: PUT /:id${path}: Kategorie und Unterkategorie muessen beim Neustart zusammenpassen`, async () => {
+    const s = await endedWithOpen(`restart category${path}`);
+    db.prepare("UPDATE budget_entries SET subcategory = 'subscription_entertainment' WHERE id = ?").run(s.anchor);
+    const before = valuesOf(s.open);
+    for (const body of [{ category: 'food' }, { subcategory: 'groceries' }]) {
+      const r = await call('PUT', `/${path ? s.open : s.anchor}${path}`, { body: { is_recurring: 1, ...body } });
+      assert.deepEqual([r.status, r.body.reason], [400, 'entry_subcategory_invalid'], JSON.stringify(body));
+    }
+    assert.deepEqual(valuesOf(s.open), before);
+    await restart(s, { subcategory: null });
+    assert.equal(db.prepare('SELECT subcategory FROM budget_series WHERE anchor_id = ?').pluck().get(s.anchor), 'subscription_entertainment');
+    const other = db.prepare("SELECT key FROM budget_subcategories WHERE category_key = 'subscriptions' AND key != 'subscription_entertainment' ORDER BY key").pluck().get();
+    await seriesPut(s.anchor, { is_recurring: 0 }, '');
+    await restart(s, { subcategory: other });
+    assert.deepEqual([s.edited, s.open].map((id) => [valuesOf(id).category, valuesOf(id).subcategory]), Array(2).fill(['subscriptions', other]), 'nur die Unterkategorie geaendert');
+  });
+
+  test(`#3493: PUT /:id${path}: wer schon zustaendig war, bleibt es beim Neustart, auch ohne noch zum Haushalt zu gehoeren`, async () => {
+    const s = await endedWithOpen(`restart former member${path}`);
+    const former = db.prepare("INSERT INTO users (username, display_name, password_hash, role, deactivated_at) VALUES (?, 'F', 'x', 'member', '2026-01-01T00:00:00Z')").run(`former${path}`).lastInsertRowid;
+    db.prepare('INSERT INTO budget_entry_responsibles (entry_id, user_id) VALUES (?, ?)').run(s.anchor, former);
+    await restart(s, { responsible_user_ids: [former] });
+    assert.deepEqual(valuesOf(s.open).who, [A, B], 'unveraendert mitgeschickt');
+  });
+
+  test(`#3493: PUT /:id${path}: geglaettet neu begonnen, tragen die offenen Buchungen den neuen Monatsanteil und kein Konto`, async () => {
+    const s = await endedWithOpen(`restart smoothed${path}`);
+    const smoothed = { recurrence_interval: 'yearly', recurrence_interval_count: 2, recurrence_virtual: 1 };
+    // An einem Vorkommen ist der Betrag dessen Monatsanteil (#1546).
+    const amount = (/** @type {number} */ share) => (path ? share : share * 24);
+    // An der ersten Buchung: nur dort nimmt sie den Betrag selbst an.
+    await seriesPut(s.anchor, { is_recurring: 1, recurrence_confirm: 1, ...smoothed, amount: -2400 }, '');
+    await datesBetween(s.anchor, dayFromNow(0), dayFromNow(200));
+    const last = datesOf(s.anchor).at(-1);
+    const id = s.open = occurrenceOn(s.anchor, last);
+    assert.equal(valuesOf(id).amount, -100);
+    await seriesPut(id, { amount: -90 }, '');
+    await seriesPut(s.anchor, { is_recurring: 0 }, '');
+    await restart(s, { ...smoothed, amount: amount(-100) });
+    assert.equal(valuesOf(id).amount, -90, 'gleicher Betrag: die Korrektur bleibt');
+    const account = db.prepare("INSERT INTO budget_accounts (name, type, created_by) VALUES (?, 'checking', ?)").run(`smoothed${path}`, A).lastInsertRowid;
+    await seriesPut(s.anchor, { is_recurring: 0 }, '');
+    await restart(s, { ...smoothed, amount: amount(-200), account_id: account });
+    assert.deepEqual([valuesOf(id).amount, valuesOf(id).account_id], [-200, null]);
+    assert.equal(db.prepare('SELECT full_amount FROM budget_series WHERE anchor_id = ?').pluck().get(s.anchor), -4800);
+  });
+}
+
 test('#3493: das Beenden bucht nichts nach; nie geoeffnete Monate davor kommen nach dem Neustart wie vorher', async () => {
   const anchor = seriesSince('nothing booked by ending', dayFromNow(-70), 'weekly');
   await seriesPut(anchor, { is_recurring: 0 }, '');

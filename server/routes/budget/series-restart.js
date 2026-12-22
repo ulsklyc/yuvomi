@@ -2,7 +2,10 @@
  * Eine beendete Serie laeuft wieder (#3493). Das Beenden loescht ihre Definition;
  * ihr Raster haelt `budget_series_ended` fest, und der Neustart nimmt es auf.
  */
-import { effectiveMonthly, seedSeriesResponsibles, seriesDatesBefore, seriesDatesInMonth, seriesRow } from './helpers.js';
+import {
+  cents, effectiveMonthly, replaceResponsibles, seedSeriesResponsibles, seriesDatesBefore, seriesDatesInMonth, seriesRow,
+  validateSubcategory,
+} from './helpers.js';
 
 /**
  * Traegt die Anfrage einen anderen Rhythmus als `before`?
@@ -144,4 +147,65 @@ export function refreshDefinition(database, id, startDate) {
       start_date = @startDate
      WHERE anchor_id = @id
   `).run({ id, startDate });
+}
+
+/** Von der weitesten zur engsten. */
+const VISIBILITIES = ['shared', 'shared_amount', 'private'];
+
+/** @param {number[]|undefined} ids */
+const idSet = (ids) => [...new Set((ids ?? []).map(Number))].sort((a, b) => a - b).join();
+
+/**
+ * Was der Neustart an den Werten aendert, gilt auch fuer die schon vorhandenen
+ * offenen Buchungen ab heute, fuer beide Routen gleich (#3493, #3507): sonst
+ * stuenden die geoeffneten Monate mit dem alten Betrag neben den neuen. Verglichen
+ * wird mit der ersten Buchung, denn der Dialog schickt jedes Feld mit: was gleich
+ * blieb, ueberschreibt keine von Hand geaenderte Buchung.
+ *
+ * Es bleiben: Vergangenes, Bestaetigtes und Offenes aus einem frueheren Rhythmus
+ * (`covers_until`). Die Sichtbarkeit gilt wie an der laufenden Serie fuer jede;
+ * unveraendert mitgeschickt macht sie nur enger, nie eine private Buchung sichtbar.
+ *
+ * Nach moveSeriesGrid() aufrufen und bevor die Zustaendigen der ersten Buchung
+ * ersetzt sind.
+ * @param {any} database
+ * @param {any} anchor  der Anker VOR der Aenderung
+ * @param {any} grid  aus endedGrid()
+ * @param {{ title: string, amount: number, category: string, subcategory: string, virtual: number,
+ *   account?: number|null, visibility?: string|null, responsibles?: number[] }} next  `amount`
+ *   ist der Betrag eines Vorkommens; `account`, `responsibles`: undefined heisst nicht mitgeschickt
+ * @param {string} today  YYYY-MM-DD
+ */
+export function applyRestartValues(database, anchor, grid, next, today) {
+  if (next.visibility) {
+    const replaced = next.visibility === anchor.visibility
+      ? VISIBILITIES.slice(0, VISIBILITIES.indexOf(next.visibility)) : VISIBILITIES;
+    const write = database.prepare('UPDATE budget_entries SET visibility = ? WHERE recurrence_parent_id = ? AND visibility = ?');
+    for (const old of replaced) write.run(next.visibility, anchor.id, old);
+  }
+  const share = grid.recurrence_virtual
+    ? effectiveMonthly(anchor.amount, grid.recurrence_interval, grid.recurrence_interval_count) : cents(anchor.amount);
+  /** @type {Record<string, unknown>} */
+  const changed = {};
+  if (next.title !== anchor.title) changed.title = next.title;
+  if (next.amount !== share) changed.amount = next.amount;
+  // Keine Unterkategorie heisst die Vorgabe der Kategorie: ergaenzt sie der Server, ist das keine Aenderung.
+  const subcategoryOf = (/** @type {{ category: string, subcategory: string }} */ row) => row.subcategory || validateSubcategory(row.category, '');
+  if (next.category !== anchor.category || subcategoryOf(next) !== subcategoryOf(anchor)) {
+    changed.category = next.category;
+    changed.subcategory = next.subcategory;
+  }
+  // Eine geglaettete Serie gibt ihr Konto nicht weiter, ihre Vorkommen sind Planwerte.
+  if (next.account !== undefined && next.account !== anchor.account_id && !next.virtual) changed.account_id = next.account;
+
+  const open = 'recurrence_parent_id = @anchorId AND date >= @today AND confirmed_at IS NULL AND covers_until IS NULL';
+  const columns = Object.keys(changed);
+  if (columns.length) {
+    database.prepare(`UPDATE budget_entries SET ${columns.map((column) => `${column} = @${column}`).join(', ')} WHERE ${open}`)
+      .run({ ...changed, anchorId: anchor.id, today });
+  }
+  const before = database.prepare('SELECT user_id FROM budget_entry_responsibles WHERE entry_id = ?').pluck().all(anchor.id);
+  if (next.responsibles === undefined || idSet(next.responsibles) === idSet(before)) return;
+  const rows = database.prepare(`SELECT id FROM budget_entries WHERE ${open}`).pluck().all({ anchorId: anchor.id, today });
+  for (const id of rows) replaceResponsibles(id, next.responsibles);
 }

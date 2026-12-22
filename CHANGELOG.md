@@ -25,8 +25,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   an earlier month added payments there, so closed months and balances changed, and a first entry
   you had corrected to another day moved every later payment. Now the months of the break stay
   empty, the due day stays the one the series had, and payments you had edited are kept unless you
-  choose another rhythm or day. For a series that ended before this update, Yuvomi reads the due
-  day from its last payments, or from the first one if they do not agree.
+  choose another rhythm or day. If you change the amount, title, category, account or responsible
+  people when you start it again, that value also applies to the open payments from today on in
+  months you had already opened. Confirmed and past payments stay as they are, and so do open ones
+  from an earlier rhythm. For a series that ended before this update, Yuvomi reads the due day from
+  its last payments, or from the first one if they do not agree.
 
 ## [2.101.0] - 2026-12-22
 

@@ -213,6 +213,23 @@ test('deleting one recurring instance deletes both legs and skips both anchors o
   assertPair(...await instances(anchor, '2045-03'));
 });
 
+test('#3493: no route ends a transfer series or starts a transfer again, so a restart has nothing to carry over', async () => {
+  const anchor = await create({ is_recurring: true });
+  const [occurrence] = await instances(anchor);
+  const single = await create();
+  const before = db.prepare('SELECT * FROM budget_entries ORDER BY id').all();
+  for (const [id, on] of [[anchor.id, false], [anchor.transfer_entry_id, false], [occurrence.id, true], [single.id, true]]) {
+    for (const path of [`/${id}`, `/${id}/series`, `/transfers/${id}`, `/transfers/${id}/series`]) {
+      // On an occurrence the series route of a transfer edits the running series.
+      if (id === occurrence.id && path.startsWith('/transfers/') && path.endsWith('/series')) continue;
+      const res = await call('PUT', path, { is_recurring: on, amount: 55 });
+      assert.equal(res.status, 400, `${path} ${on}: ${JSON.stringify(res.body)}`);
+    }
+  }
+  assert.deepEqual(db.prepare('SELECT * FROM budget_entries ORDER BY id').all(), before);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM budget_series_ended').get().n, 0);
+});
+
 test('#3489: a transfer confirmed on another date settles the due day on both legs, and a series change keeps it', async () => {
   const anchor = await create({ is_recurring: true, recurrence_confirm: true });
   const [first] = await instances(anchor);

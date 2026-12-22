@@ -29,7 +29,7 @@ import {
   refusal, refusals, refuse,
 } from './helpers.js';
 import { gridStartAfterConfirmed, moveSeriesGrid, confirmationTime, keepDueDay, recordCoverage } from './confirmed-entries.js';
-import { endedGrid, recordSeriesEnd, refreshDefinition, restartDay, resumeSeries, rhythmDiffers } from './series-restart.js';
+import { applyRestartValues, endedGrid, recordSeriesEnd, refreshDefinition, restartDay, resumeSeries, rhythmDiffers } from './series-restart.js';
 import { nonMemberMessage } from '../../services/household-members.js';
 import {
   expectedSubscriptionEntries, expectedSubscriptionTotals,
@@ -581,6 +581,36 @@ router.post('/', validateRequest(), (req, res) => {
 });
 
 /**
+ * Die Unterkategorie nach einer Serien-Aenderung; null: sie passt nicht zur
+ * Kategorie. Beim Neustart gilt dieselbe Pruefung wie an PUT /:id (#3493), an der
+ * laufenden Serie behaelt eine unpassende Angabe die gespeicherte.
+ * @param {{ category: string, subcategory: string }} base
+ * @param {{ category?: string|null, subcategory?: string|null }} body
+ * @param {boolean} resumed
+ * @returns {string|null}
+ */
+function seriesSubcategory(base, { category, subcategory }, resumed) {
+  if (subcategory === undefined && (category === undefined || !resumed)) return base.subcategory;
+  const next = category ?? base.category;
+  return resumed
+    ? validateSubcategory(next, subcategory ?? base.subcategory)
+    : validateSubcategory(next, subcategory) ?? base.subcategory;
+}
+
+/**
+ * Die Zustaendigen jeder offenen Buchung einer Serie ab `from` ersetzen (#1057).
+ * @param {number} anchorId
+ * @param {number[]} userIds
+ * @param {string} from  YYYY-MM-DD
+ */
+function replaceOpenResponsibles(anchorId, userIds, from) {
+  const open = db.get().prepare(
+    'SELECT id FROM budget_entries WHERE recurrence_parent_id = ? AND date >= ? AND confirmed_at IS NULL'
+  ).pluck().all(anchorId, from);
+  for (const id of open) replaceResponsibles(id, userIds);
+}
+
+/**
  * Wird die Bestaetigung einer Serie umgeschaltet, ziehen die Vorkommen ab heute
  * mit; bestaetigte bleiben gebucht (#1742, #3489).
  * @param {any} database
@@ -694,17 +724,19 @@ router.put('/:id/series', validateRequest(), (req, res) => {
   }
   // Neu nur Haushaltsmitglieder (#1207), gegen den Stand der Serie - ihrer
   // Definition, nicht ihrer ersten Buchung (#1035).
-  const strangers = responsibleNonMembers(db.get(), parentId, req.body.responsible_user_ids, { series: true });
+  // Eine beendete hat keine mehr: dort gilt, wie an PUT /:id, die erste Buchung.
+  const strangers = responsibleNonMembers(db.get(), parentId, req.body.responsible_user_ids, { series: Boolean(series) });
   if (strangers.length) return refuse(res, [refusal('entry_responsible_invalid', nonMemberMessage(strangers))]);
 
-  const { title, amount, category, subcategory: requestedSubcategory, is_recurring, recurrence_rule } = req.body;
+  const { title, amount, category, is_recurring, recurrence_rule } = req.body;
   const finalTitle    = title?.trim() || base.title;
   const finalAmount   = amount    !== undefined ? Number(amount)                     : base.amount;
-  const finalCategory = category  !== undefined ? category                           : base.category;
-  const finalSubcat   = requestedSubcategory !== undefined
-    ? (validateSubcategory(finalCategory, requestedSubcategory) ?? base.subcategory)
-    : base.subcategory;
   const finalRecurring = is_recurring !== undefined ? (is_recurring ? 1 : 0) : parent.is_recurring;
+  // Eine beendete Serie, die hier wieder laufen soll, hat ihr Raster noch (#3493).
+  const resumed = finalRecurring && !series ? endedGrid(db.get(), parent) : null;
+  const finalCategory = category ?? base.category;
+  const finalSubcat   = seriesSubcategory(base, req.body, Boolean(resumed));
+  if (finalSubcat === null) return refuse(res, [refusal('entry_subcategory_invalid', 'Invalid subcategory.')]);
   const finalInterval  = req.body.recurrence_interval !== undefined
     ? req.body.recurrence_interval
     : (parent.recurrence_interval || 'monthly');
@@ -725,7 +757,7 @@ router.put('/:id/series', validateRequest(), (req, res) => {
   // deshalb aus ihm zurueckgerechnet, und die Vorkommen tragen genau den
   // eingegebenen Anteil.
   const shareFromOccurrence = amount !== undefined && entry.id !== parentId
-    && finalVirtual && parent.recurrence_virtual;
+    && finalVirtual && (resumed ?? parent).recurrence_virtual;
   const finalFull      = finalVirtual
     ? (amount !== undefined
       ? cents(shareFromOccurrence
@@ -735,7 +767,7 @@ router.put('/:id/series', validateRequest(), (req, res) => {
     : null;
   const storeAmount    = shareFromOccurrence
     ? cents(finalAmount)
-    : (finalVirtual ? effectiveMonthly(finalFull, finalInterval, finalCount) : finalAmount);
+    : (finalVirtual ? effectiveMonthly(finalFull, finalInterval, finalCount) : resumed ? cents(finalAmount) : finalAmount);
   const finalRrule     = recurrence_rule !== undefined ? (recurrence_rule || null) : parent.recurrence_rule;
 
   // SICHTBARKEIT GILT BEWUSST RUECKWIRKEND, fuer die ganze Serie (#476/#505,
@@ -798,8 +830,6 @@ router.put('/:id/series', validateRequest(), (req, res) => {
   // Ein neuer Starttag verschiebt das Raster und wird deshalb wie ein
   // geaenderter Rhythmus behandelt (Schritt 4). Die erste Buchung zieht mit,
   // solange sie selbst noch vor uns liegt - wie ihre Werte in Schritt 2.
-  // Eine beendete Serie, die hier wieder laufen soll, hat ihr Raster noch (#3493).
-  const resumed = finalRecurring && !series ? endedGrid(db.get(), parent) : null;
   const before  = { ...parent, ...resumed };
   const grid    = series ?? resumed;
   const currentStart = grid?.start_date ?? parent.date;
@@ -946,7 +976,15 @@ router.put('/:id/series', validateRequest(), (req, res) => {
     // mitgesendetes Feld lässt die Zuordnung in Ruhe. Eine virtuelle Serie gibt
     // ihr Konto nicht weiter - ihre Instanzen sind Planwerte, und
     // `generateRecurringInstances` hält es genauso.
-    db.get().prepare(`
+    // Ein Neustart aendert nur, was die Anfrage aendert (applyRestartValues()).
+    if (resumed) {
+      applySeriesConfirm(db.get(), parent, finalConfirm, true);
+      applyRestartValues(db.get(), parent, resumed, {
+        title: finalTitle, amount: storeAmount, virtual: finalVirtual, category: finalCategory, subcategory: finalSubcat,
+        account: accountProvided ? accountValue : undefined, visibility: nextVisibility,
+        responsibles: req.body.responsible_user_ids,
+      }, cutoffDate);
+    } else db.get().prepare(`
       UPDATE budget_entries SET
         title       = ?,
         amount      = CASE WHEN covers_until IS NOT NULL THEN amount ELSE ? END,
@@ -961,7 +999,7 @@ router.put('/:id/series', validateRequest(), (req, res) => {
            parentId, cutoffDate);
 
     // 5. Sichtbarkeit: jede Instanz, ohne Schnitt (siehe nextVisibility).
-    if (nextVisibility) {
+    if (nextVisibility && !resumed) {
       db.get().prepare(`
         UPDATE budget_entries SET visibility = ? WHERE recurrence_parent_id = ?
       `).run(nextVisibility, parentId);
@@ -991,10 +1029,7 @@ router.put('/:id/series', validateRequest(), (req, res) => {
     withTx(db.get(), () => {
       replaceSeriesResponsibles(parentId, req.body.responsible_user_ids);
       if (anchorAhead) replaceResponsibles(parentId, req.body.responsible_user_ids);
-      const future = db.get().prepare(
-        'SELECT id FROM budget_entries WHERE recurrence_parent_id = ? AND date >= ? AND confirmed_at IS NULL'
-      ).all(parentId, cutoffDate);
-      for (const row of future) replaceResponsibles(row.id, req.body.responsible_user_ids);
+      if (!resumed) replaceOpenResponsibles(parentId, req.body.responsible_user_ids, cutoffDate);
     });
   }
 
@@ -1320,6 +1355,14 @@ router.put('/:id', validateRequest(), (req, res) => {
       if (resumed) refreshDefinition(database, id, startDate);
       else if (entry.is_recurring && !finalRecurring) recordSeriesEnd(database, id, today);
       if (gridChanged) moveSeriesGrid(database, before, series, { gridStart, today, sameRhythm: !rhythmChanged });
+      if (resumed) {
+        applyRestartValues(database, entry, resumed, {
+          title: title?.trim() || entry.title, amount: nextAmount, virtual: finalVirtual,
+          category: nextCategory, subcategory: subcategory ?? entry.subcategory,
+          account: accountProvided ? accountValue : undefined, visibility: nextVisibility,
+          responsibles: req.body.responsible_user_ids,
+        }, today);
+      }
 
       // Nach der UPDATE oben hat der v228-Trigger die Definition angelegt
       // (siehe Kommentar vor `becomingSeries`) - end_date greift hier, nicht
