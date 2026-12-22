@@ -2765,6 +2765,36 @@ const endedOn = (/** @type {any} */ anchor, /** @type {string|null} */ day) => {
   if (!day) db.prepare('UPDATE budget_series_ended SET start_date = NULL WHERE anchor_id = ?').run(anchor);
 };
 
+for (const path of ['', '/series']) test(`#3489: PUT /:id${path}: eine bestaetigte Zahlung des alten Rhythmus behaelt ihren Betrag, wieder geoeffnet`, async () => {
+  for (const known of [true, false]) {
+    const anchor = await waitingSeries(`reopened${path}${known}`, '2090-02', '2090-03');
+    const march = occurrenceOn(anchor, '2090-03-01');
+    const read = () => db.prepare('SELECT title, amount, covers_until FROM budget_entries WHERE id = ?').get(march);
+    await call('PATCH', `/${march}/confirm`, { body: {} });
+    // Vor v296 bestaetigt: ihren Zeitraum hat niemand festgehalten.
+    if (!known) db.prepare('UPDATE budget_entries SET covers_until = NULL WHERE id = ?').run(march);
+    await seriesPut(anchor, { recurrence_interval: 'weekly', amount: -10 }, path);
+    await seriesPut(march, { is_pending: 1 }, '');
+    await seriesPut(anchor, { title: 'neu' });
+    assert.deepEqual(read(), { title: 'neu', amount: -40, covers_until: '2090-04-01' });
+    assert.deepEqual(await datesBetween(anchor, '2090-03-01', '2090-04-09'), ['2090-03-01', '2090-04-02', '2090-04-09']);
+  }
+});
+
+for (const [interval, moved] of [['monthly', '2090-01-15'], ['weekly', '2090-01-03']]) {
+  test(`#3489: zog nur der Tag um (${interval}), ist die wieder geoeffnete Zahlung eine wie jede andere`, async () => {
+    const anchor = seriesSince(`reopened, moved day ${interval}`, '2090-01-01', interval);
+    await seriesPut(anchor, { recurrence_confirm: 1 });
+    await openMonths('2090-02', '2090-03');
+    const paid = db.prepare("SELECT id FROM budget_entries WHERE recurrence_parent_id = ? AND date >= '2090-03-01' ORDER BY date").get(anchor)?.id;
+    await call('PATCH', `/${paid}/confirm`, { body: {} });
+    await seriesPut(anchor, { start_date: moved });
+    await seriesPut(paid, { is_pending: 1 }, '');
+    await seriesPut(anchor, { amount: -55 });
+    assert.deepEqual(db.prepare('SELECT amount, covers_until FROM budget_entries WHERE id = ?').get(paid), { amount: -55, covers_until: null });
+  });
+}
+
 test('#3493: eine beendete Serie neu begonnen laesst vergangene Monate, wie sie sind', async () => {
   const today = new Date();
   /** Der Monat, der `back` Monate zurueckliegt. */

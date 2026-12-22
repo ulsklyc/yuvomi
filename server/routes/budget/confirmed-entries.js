@@ -121,10 +121,21 @@ export function gridStartAfterConfirmed(database, anchor, series, today, sameRhy
 const periodEnd = (anchor, series, due) => (series.grid_from > due ? series.grid_from : nextDueDay(anchor, series, due));
 
 /**
+ * Ist `due` bis `until` ein Zeitraum des JETZIGEN Rhythmus? Gefragt wird nicht nach
+ * `grid_from`: das wandert auch, wenn nur der Tag umzieht, und dann ist es weiter
+ * dieselbe Zahlung.
+ * @param {any} anchor
+ * @param {string} due
+ * @param {string} until
+ */
+const isOnePeriod = (anchor, due, until) => periodStart(nextDueDay(anchor, { start_date: due }, due), anchor) === periodStart(until, anchor);
+
+/**
  * Haelt an einer eben bestaetigten Buchung fest, bis wann sie gilt, solange das
  * Raster dafuer bekannt ist; an einer wieder offenen loescht es das, ausser sie
- * stammt aus einem frueheren Rhythmus (moveSeriesGrid()). Nach dem Schreiben der
- * Zeile aufrufen, bei einer Ueberweisung vor dem Spiegeln.
+ * stammt aus einem frueheren Rhythmus: dann bleibt sie die Zahlung ihres Zeitraums,
+ * mit ihrem Betrag (moveSeriesGrid()). Nach dem Schreiben der Zeile aufrufen, bei
+ * einer Ueberweisung vor dem Spiegeln.
  * @param {any} database
  * @param {any} previous  die Zeile VOR der Aenderung
  */
@@ -139,8 +150,13 @@ export function recordCoverage(database, previous) {
     series = endedGrid(database, anchor);
     anchor = { ...anchor, ...series };
   }
-  const until = anchor && series ? periodEnd(anchor, series, entry.due_date ?? entry.date) : null;
-  const value = entry.confirmed_at ? until : entry.covers_until === until ? null : entry.covers_until;
+  const due = entry.due_date ?? entry.date;
+  const until = anchor && series ? periodEnd(anchor, series, due) : null;
+  let value = until;
+  if (!entry.confirmed_at) {
+    const held = entry.covers_until ?? until;
+    value = held && !(anchor && isOnePeriod(anchor, due, held)) ? held : null;
+  }
   database.prepare('UPDATE budget_entries SET covers_until = ? WHERE id = ?').run(value, entry.id);
 }
 
