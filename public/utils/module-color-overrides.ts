@@ -53,7 +53,7 @@ export function applyModuleColorOverrides(colors: Record<string, { light?: strin
   }
   const style = existing ?? document.createElement('style');
   style.id = 'module-color-overrides';
-  style.textContent = blocks.join('\n');
+  style.textContent = `@layer extensions {\n${blocks.join('\n')}\n}`;
   if (!existing) document.head.appendChild(style);
 }
 
