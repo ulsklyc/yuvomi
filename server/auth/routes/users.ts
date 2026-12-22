@@ -15,7 +15,7 @@ import { withTx } from '../../db/tx.ts';
 import { csrfMiddleware } from '../../middleware/csrf.js';
 import { createLogger } from '../../logger.js';
 import { activeAccountSql, isActiveAccount, memberOrderSql } from '../../services/household-members.js';
-import { RemovalRefused, removeUser } from '../../services/user-removal.js';
+import { RemovalRefused, removeUser, renewFeedAddresses } from '../../services/user-removal.js';
 import { isDisplayAccount } from '../../services/display-accounts.js';
 import { syncFastingRemindersForUser } from '../../services/fasting-reminders.js';
 import { revokePaymentTasksForUsers } from '../../services/payment-task-audience.js';
@@ -484,6 +484,8 @@ export function buildUserUpdateRoute(targetRouter: TargetRouter, { requireAuth, 
           const hadPasskeys = passkeys.count(database, userId) > 0;
           database.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(newPasswordHash, userId);
           invalidateUserSessions(userId, req.sessionID, database, true);
+          // Not for the own account: that is a password change like any other.
+          if (userId !== req.authUserId) renewFeedAddresses(database, userId);
           if (hadPasskeys) recordSignInChange(database, userId, 'passkeys_removed', userAgent, actor);
           // Ein Passwort fuer ein Konto, das keins hatte, ist ein neuer Anmeldeweg.
           const kind = !passwordChanged ? 'password_removed' : alreadySsoOnly ? 'password_set' : 'password_changed';

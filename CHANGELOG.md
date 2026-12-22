@@ -66,6 +66,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   action as well as a swipe past 80px does; flicking back, scrolling vertically or a second finger
   leaves the row alone. When the action takes the row away, such as deleting, the coloured surface
   runs across the whole row before it closes. Undo is offered as before.
+- **A password reset gives calendar feeds a new address.** The same happens when an administrator
+  sets a member's password or signs a member out of all devices. Feeds that are off stay off. Copy
+  the new address from the settings and subscribe again. Changing your own password leaves the
+  feeds as they are.
+- **The first SSO sign-in looks at the main email address only.** A further address in the contact
+  links an account only if it is an administrator's. Linking under Settings > Account works as
+  before.
+- **"Forgot password" accepts 10 requests per name or address in 15 minutes**, or twice
+  `RATE_LIMIT_MAX_ATTEMPTS` where that is more.
 
 ### Fixed
 - **Going back out of the document picker no longer shows an error.** In a form with attachments,
@@ -242,6 +251,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   view and filter have buttons of their own in the page head, so for someone who may only read
   tasks (a paired wall tablet, or a member with read access) nothing was left in the menu and it
   opened as an empty strip. The button is now only there when the menu has something in it.
+
+### Security
+- **A session that was ended stays ended**, also when one of its requests was still running.
+- **A sign-in that waits for the second factor ends with its basis.** After a new password, a removed
+  passkey or SSO link, or a sign-out on other devices, the sign-in starts again.
+- **An open password reset link ends earlier:** with a new password, with "Sign out on other
+  devices" and when the email address of the account changes.
+- **Removing the SSO link signs the account out everywhere else**, as a password change does.
+- **Linking an account to SSO needs a signed-in browser.** An API token can no longer start it.
+- **An email address counts as confirmed only if the provider says so.** Providers that send
+  `email_verified` as text are read correctly now, both ways.
+- **Signing in with a password from a browser needs JSON**, which is what the app sends. Scripts
+  that send a form keep working.
+- **A mistyped pairing code for a wall display no longer signs the browser out.**
+- **A started but unfinished sign-in is removed after an hour** instead of ninety days.
 
 ## [2.101.1] - 2026-12-23
 
