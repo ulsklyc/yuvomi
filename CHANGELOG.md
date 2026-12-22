@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **A CalDAV account's sign-in can be changed from Settings → Sync** (#3531). The account card
+  only offered "Sync now", the calendar list and removing the account - changing a password meant
+  removing and re-adding the account, which drops the calendar selection, default assignees and
+  reminder-list settings. The server already supported this (`PUT /api/v1/calendar/caldav/
+  accounts/{id}`); the new "Edit" action opens the same fields as adding an account, with the
+  password optional (blank keeps the saved one), and shows the server's own errors, including
+  "a different server or username needs the password again" when the address or username changes
+  without a new password.
+
 ## [2.101.0] - 2026-12-22
 
 ### Added

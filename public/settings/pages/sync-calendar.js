@@ -502,7 +502,7 @@ function buildCalendarList(account, calendars) {
   });
 }
 
-function renderCalDAVAccount(container, account, calendars, refresh, user) {
+function renderCalDAVAccount(container, account, calendars, refresh, user, pageContainer) {
   const card = document.createElement('article');
   card.className = 'caldav-account-item';
 
@@ -567,6 +567,15 @@ function renderCalDAVAccount(container, account, calendars, refresh, user) {
   actions.appendChild(refreshBtn);
 
   if (user?.role === 'admin') {
+    // Aendern von Zugangsdaten nach dem Add-Dialog (#3531): der Server kannte
+    // das PUT laengst, nur die Seite rief es nirgends.
+    const editBtn = document.createElement('button');
+    editBtn.type = 'button';
+    editBtn.className = 'btn btn--ghost btn--sm';
+    editBtn.textContent = t('common.edit');
+    editBtn.addEventListener('click', () => openCalDAVAccountModal(pageContainer, user, account));
+    actions.appendChild(editBtn);
+
     const deleteBtn = document.createElement('button');
     deleteBtn.type = 'button';
     deleteBtn.className = 'btn btn--danger-outline btn--sm';
@@ -636,6 +645,18 @@ function connectErrorSentence(err) {
   return errorSentenceWithDetail(err, 'settings.connectionFailedDetail');
 }
 
+/**
+ * Wie connectErrorSentence(), zusaetzlich fuer das PUT beim Bearbeiten
+ * (#3531): `password_required` steht dort, anders als die uebrigen bekannten
+ * Faelle dieser Route, im `errorCode`-Feld statt in `reason` (vgl. updateAccount,
+ * server/services/caldav-sync/accounts.js) und gehoert deshalb vor
+ * CASE_MESSAGES geprueft.
+ */
+function caldavAccountErrorSentence(err) {
+  if (err?.data?.errorCode === 'password_required') return t('settings.caldavErrorPasswordRequired');
+  return connectErrorSentence(err);
+}
+
 async function loadCalDAVAccounts(container, user) {
   const listEl = container.querySelector('#caldav-accounts');
   if (!listEl) return;
@@ -681,7 +702,7 @@ async function loadCalDAVAccounts(container, user) {
       listEl.appendChild(wrapper);
       continue;
     }
-    renderCalDAVAccount(listEl, account, calendars, reload, user);
+    renderCalDAVAccount(listEl, account, calendars, reload, user, container);
   }
   // Die Karten tragen Lucide-Platzhalter (Disclosure-Chevron) und entstehen bei
   // jedem Reload neu.
@@ -690,89 +711,108 @@ async function loadCalDAVAccounts(container, user) {
 
 /** Das Pflichtzeichen hinter einem Etikett - Markup, kein Text (aria-hidden). */
 
+/**
+ * Formular fuer Anlegen und Bearbeiten eines CalDAV-Kontos. Beim Bearbeiten ist
+ * das Passwortfeld leer und optional - leer lassen heisst "bestehendes
+ * behalten" (siehe `updateAccount`, server/services/caldav-sync/accounts.js),
+ * genau wie beim gleich gebauten CardDAV-Dialog (#3531).
+ * @param {Object|null} account - null = neues Konto
+ */
+function openCalDAVAccountModal(container, user, account) {
+  const isEdit = Boolean(account);
+  openModal({
+    title: isEdit ? t('settings.caldavEditAccount') : t('settings.caldavAddAccount'),
+    size: 'sm',
+    content: `
+      <form id="caldav-account-form" novalidate autocomplete="off">
+        ${/* DER DIALOG SPRICHT DENSELBEN DIALEKT (R19, B7): Zeilen im Traeger,
+             Etikett links, Feld rechts, Hinweis unter der Zeile - die Form
+             der iOS-Kontoanlage. Jede Zeile ist die Fehlergruppe ihres Felds. */ ''}
+        ${formRowsHtml([
+          formRowHtml({
+            label: t('settings.caldavNameLabel'), labelFor: 'caldav-name', labelExtra: REQUIRED_MARK, field: true,
+            control: `<input class="form-input" type="text" id="caldav-name" required
+                 placeholder="${t('settings.caldavNamePlaceholder')}" maxlength="100"
+                 value="${esc(account?.name ?? '')}" />`,
+          }),
+          formRowHtml({
+            label: t('settings.caldavUrlLabel'), labelFor: 'caldav-url', labelExtra: REQUIRED_MARK, field: true,
+            description: t('settings.caldavUrlHint'), descriptionId: 'caldav-url-hint',
+            control: `<input class="form-input" type="url" id="caldav-url" required aria-describedby="caldav-url-hint"
+                 placeholder="${t('settings.caldavUrlPlaceholder')}" value="${esc(account?.caldavUrl ?? '')}" />`,
+          }),
+          formRowHtml({
+            label: t('settings.caldavUsernameLabel'), labelFor: 'caldav-username', labelExtra: REQUIRED_MARK, field: true,
+            control: `<input class="form-input" type="text" id="caldav-username" required autocomplete="off"
+                 value="${esc(account?.username ?? '')}" />`,
+          }),
+          // aria-describedby verknuepft beide Hinweise mit dem Feld, sonst hoert
+          // ein Screenreader beim Bearbeiten nur "Password, edit text, blank".
+          formRowHtml({
+            label: t('settings.caldavPasswordLabel'), labelFor: 'caldav-password',
+            labelExtra: isEdit ? '' : REQUIRED_MARK, field: true,
+            description: t('settings.caldavPasswordHint'), descriptionId: 'caldav-password-hint',
+            control: `<input class="form-input" type="password" id="caldav-password" ${isEdit ? '' : 'required'}
+                 maxlength="4096" autocomplete="new-password"
+                 aria-describedby="${isEdit ? 'caldav-password-keep ' : ''}caldav-password-hint" />`,
+            extra: isEdit
+              ? `<small class="form-hint" id="caldav-password-keep">${t('settings.caldavPasswordKeepHint')}</small>`
+              : '',
+          }),
+        ])}
+        <div id="caldav-account-error" class="form-error" role="alert" hidden></div>
+        <div class="modal-panel__footer modal-panel__footer--plain">
+          <button type="button" class="btn btn--secondary" id="caldav-account-cancel">${t('common.cancel')}</button>
+          <button type="submit" class="btn btn--primary">${isEdit ? t('common.save') : t('common.add')}</button>
+        </div>
+      </form>
+    `,
+    onSave: (panel) => {
+      const form = panel.querySelector('#caldav-account-form');
+      const errorEl = panel.querySelector('#caldav-account-error');
+      panel.querySelector('#caldav-account-cancel')?.addEventListener('click', () => closeModal({ force: true }));
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        errorEl.hidden = true;
+
+        const name = panel.querySelector('#caldav-name').value.trim();
+        const caldavUrl = panel.querySelector('#caldav-url').value.trim();
+        const username = panel.querySelector('#caldav-username').value.trim();
+        const password = panel.querySelector('#caldav-password').value;
+
+        if (!name || !caldavUrl || !username || (!isEdit && !password)) {
+          errorEl.textContent = t('common.requiredFields');
+          errorEl.hidden = false;
+          return;
+        }
+
+        // Geschlossen wird nur dieser Dialog, nicht einer, der waehrend der
+        // Anfrage aufgegangen ist (#1997).
+        const modalContext = captureModalContext();
+        try {
+          if (isEdit) {
+            await api.put(`/calendar/caldav/accounts/${account.id}`, { name, caldavUrl, username, password });
+          } else {
+            await api.post('/calendar/caldav/accounts', { name, caldavUrl, username, password });
+          }
+          closeModal({ force: true, context: modalContext });
+          showToast(isEdit ? t('settings.caldavAccountUpdated') : t('settings.caldavAccountAdded'), 'success');
+          await reloadAfterSave(() => loadCalDAVAccounts(container, user));
+          refocusAfterRender();
+        } catch (err) {
+          errorEl.textContent = caldavAccountErrorSentence(err);
+          errorEl.hidden = false;
+        }
+      });
+    },
+  });
+}
+
 function bindCalDAVAddButton(container, user) {
   const addBtn = container.querySelector('#caldav-add-account-btn');
   if (!addBtn) return;
-  addBtn.addEventListener('click', () => {
-    openModal({
-      title: t('settings.caldavAddAccount'),
-      size: 'sm',
-      content: `
-        <form id="caldav-add-form" novalidate autocomplete="off">
-          ${/* DER DIALOG SPRICHT DENSELBEN DIALEKT (R19, B7): Zeilen im Traeger,
-               Etikett links, Feld rechts, Hinweis unter der Zeile - die Form
-               der iOS-Kontoanlage. Jede Zeile ist die Fehlergruppe ihres Felds. */ ''}
-          ${formRowsHtml([
-            formRowHtml({
-              label: t('settings.caldavNameLabel'), labelFor: 'caldav-name', labelExtra: REQUIRED_MARK, field: true,
-              control: `<input class="form-input" type="text" id="caldav-name" required
-                   placeholder="${t('settings.caldavNamePlaceholder')}" maxlength="100" />`,
-            }),
-            formRowHtml({
-              label: t('settings.caldavUrlLabel'), labelFor: 'caldav-url', labelExtra: REQUIRED_MARK, field: true,
-              description: t('settings.caldavUrlHint'), descriptionId: 'caldav-url-hint',
-              control: `<input class="form-input" type="url" id="caldav-url" required aria-describedby="caldav-url-hint"
-                   placeholder="${t('settings.caldavUrlPlaceholder')}" />`,
-            }),
-            formRowHtml({
-              label: t('settings.caldavUsernameLabel'), labelFor: 'caldav-username', labelExtra: REQUIRED_MARK, field: true,
-              control: '<input class="form-input" type="text" id="caldav-username" required autocomplete="off" />',
-            }),
-            formRowHtml({
-              label: t('settings.caldavPasswordLabel'), labelFor: 'caldav-password', labelExtra: REQUIRED_MARK, field: true,
-              description: t('settings.caldavPasswordHint'), descriptionId: 'caldav-password-hint',
-              control: '<input class="form-input" type="password" id="caldav-password" required maxlength="4096" autocomplete="new-password" aria-describedby="caldav-password-hint" />',
-            }),
-          ])}
-          <div id="caldav-add-error" class="form-error" role="alert" hidden></div>
-          <div class="modal-panel__footer modal-panel__footer--plain">
-            <button type="button" class="btn btn--secondary" id="caldav-add-cancel">${t('common.cancel')}</button>
-            <button type="submit" class="btn btn--primary">${t('common.add')}</button>
-          </div>
-        </form>
-      `,
-      onSave: (panel) => {
-        const form = panel.querySelector('#caldav-add-form');
-        const errorEl = panel.querySelector('#caldav-add-error');
-        panel.querySelector('#caldav-add-cancel')?.addEventListener('click', () => closeModal({ force: true }));
-
-        form.addEventListener('submit', async (e) => {
-          e.preventDefault();
-          errorEl.hidden = true;
-
-          const name = panel.querySelector('#caldav-name').value.trim();
-          const caldavUrl = panel.querySelector('#caldav-url').value.trim();
-          const username = panel.querySelector('#caldav-username').value.trim();
-          const password = panel.querySelector('#caldav-password').value;
-
-          if (!name || !caldavUrl || !username || !password) {
-            errorEl.textContent = t('common.requiredFields');
-            errorEl.hidden = false;
-            return;
-          }
-
-          // Geschlossen wird nur dieser Dialog, nicht einer, der waehrend der
-          // Anfrage aufgegangen ist (#1997).
-          const modalContext = captureModalContext();
-          try {
-            await api.post('/calendar/caldav/accounts', {
-              name,
-              caldavUrl,
-              username,
-              password,
-            });
-            closeModal({ force: true, context: modalContext });
-            showToast(t('settings.caldavAccountAdded'), 'success');
-            await reloadAfterSave(() => loadCalDAVAccounts(container, user));
-            refocusAfterRender();
-          } catch (err) {
-            errorEl.textContent = connectErrorSentence(err);
-            errorEl.hidden = false;
-          }
-        });
-      },
-    });
-  });
+  addBtn.addEventListener('click', () => openCalDAVAccountModal(container, user, null));
 }
 
 // --------------------------------------------------------------------------
