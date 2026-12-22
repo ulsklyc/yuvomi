@@ -309,22 +309,31 @@ class YuvomiDatepicker extends HTMLElement {
       if (!allow.test(e.key)) e.preventDefault();
     });
 
-    // Blur: normalisieren + Validität spiegeln (inkl. min/max-Grenzen)
+    // Blur: normalisieren + Validität spiegeln (inkl. min/max-Grenzen). Emittiert
+    // wird nur, wenn sich der ISO-Wert oder die Gueltigkeit dabei WIRKLICH
+    // aendern (#3453): ein Fokuswechsel ohne Tippen (z.B. Pfeil runter in den
+    // Kalender) blurte das Feld unveraendert und feuerte trotzdem input+change
+    // mit dem alten Wert - jeder Konsument, der auf change ohne Vergleich
+    // speichert oder neu laedt, tat das auf ein blosses Tabben hin.
     sub.input.addEventListener('blur', () => {
+      const wasIso = sub.iso;
+      const wasInvalid = sub.wrap.classList.contains('is-invalid');
       const raw = sub.input.value.trim();
       const iso = parse(raw);
+      let nowInvalid;
       if (raw && (!iso || this._outOfRange(sub.kind, iso))) {
         sub.wrap.classList.add('is-invalid');
         sub.input.setAttribute('aria-invalid', 'true');
         sub.iso = '';               // außerhalb der Grenzen nicht als gültig behalten
-        this._emit();
-        return;
+        nowInvalid = true;
+      } else {
+        sub.wrap.classList.remove('is-invalid');
+        sub.input.setAttribute('aria-invalid', 'false');
+        sub.iso = iso;
+        if (iso) sub.input.value = format(iso);
+        nowInvalid = false;
       }
-      sub.wrap.classList.remove('is-invalid');
-      sub.input.setAttribute('aria-invalid', 'false');
-      sub.iso = iso;
-      if (iso) sub.input.value = format(iso);
-      this._emit();
+      if (sub.iso !== wasIso || nowInvalid !== wasInvalid) this._emit();
     });
 
     // Live-Tippen: ISO fortlaufend nachziehen, ohne die Anzeige umzuschreiben.
