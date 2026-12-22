@@ -141,9 +141,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `pantryProductId` instead.
 
 ### Fixed
-- **Adding or removing a passkey keeps your place in the settings.** With the keyboard or a screen
-  reader the focus jumped to the top of the page, also after a cancelled attempt. It now stays in
-  the passkey card, and the message that a passkey was added or removed is announced.
 - **The page for browsers that are too old no longer throws in exactly those browsers.**
   `night-hours.js` handed `globalThis` (ES2020) to its wrapper, so a browser without it logged a
   ReferenceError on that page and the night hours stayed unset there. It now falls back to the
@@ -270,6 +267,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   showed the unscaled amount, and sending a cooked recipe's ingredients to the shopping list sent
   the unscaled amount too. It now reads ½ ⅓ ⅔ ¼ ¾ ⅕ ⅖ ⅗ ⅘ ⅙ ⅚ ⅐ ⅛ ⅜ ⅝ ⅞ ⅑ ⅒, written alone or after
   a whole number with or without a space, the same way it already read `1/2` and `1 1/2`.
+- **Adding or removing a passkey keeps your place in the settings.** With the keyboard or a screen
+  reader the focus jumped to the top of the page, also after a cancelled attempt. It now stays in
+  the passkey card, and the message that a passkey was added or removed is announced.
 
 ## [2.100.0] - 2026-12-13
 

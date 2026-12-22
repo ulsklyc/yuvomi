@@ -165,7 +165,11 @@ export async function renderPasskeyCard(container: HTMLElement, onChange?: () =>
   }
   const status = container.querySelector('#passkey-status') as HTMLElement;
   // Asked anew after a wait: a password change empties the card and draws it afresh meanwhile.
-  const say = (text: string) => { (container.querySelector('#passkey-status') as HTMLElement).textContent = text; };
+  // While it is empty there is nowhere to say anything.
+  const say = (text: string) => {
+    const line = container.querySelector('#passkey-status');
+    if (line) line.textContent = text;
+  };
   container.querySelector('#passkey-add-form')?.addEventListener('submit', async event => {
     event.preventDefault();
     const form = event.currentTarget as HTMLFormElement;
@@ -185,7 +189,7 @@ export async function renderPasskeyCard(container: HTMLElement, onChange?: () =>
       onChange?.();
       await renderPasskeyCard(container, onChange);
       say(t('passkeys.added'));
-    } catch (error) { status.textContent = passkeyErrorText(error); }
+    } catch (error) { say(passkeyErrorText(error)); }
     finally {
       button.disabled = false;
       void refocusInCard(container, () => container.querySelector<HTMLElement>(sentFrom));
@@ -210,7 +214,7 @@ export async function renderPasskeyCard(container: HTMLElement, onChange?: () =>
         });
       }
       catch (error) {
-        status.textContent = passkeyErrorText(error);
+        say(passkeyErrorText(error));
         button.disabled = false;
         void refocusInCard(container, () => button);
       }
