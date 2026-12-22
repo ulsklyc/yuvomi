@@ -1907,11 +1907,11 @@ test('#1742: PUT /:id/series deletes future non-pending entries past end_date', 
   const r = await call('PUT', `/${anchor}/series`, { body: { end_date: '2090-02-28' } });
   assert.equal(r.status, 200, 'ok');
 
-  // inst1 (2090-02-01) is before end_date — stays
+  // inst1 (2090-02-01) is before end_date - stays
   assert.ok(db.prepare('SELECT id FROM budget_entries WHERE id = ?').get(inst1), 'inst1 before end_date stays');
-  // inst2 (2090-03-01) is after end_date and future — removed
+  // inst2 (2090-03-01) is after end_date and future - removed
   assert.equal(db.prepare('SELECT id FROM budget_entries WHERE id = ?').get(inst2), undefined, 'inst2 after end_date removed');
-  // inst3 (2090-04-01) is pending — removed
+  // inst3 (2090-04-01) is pending - removed
   assert.equal(db.prepare('SELECT id FROM budget_entries WHERE id = ?').get(inst3), undefined, 'pending inst3 removed');
 });
 
@@ -1919,12 +1919,12 @@ test('#1742: PUT /:id/series keeps booked entries before today even when past en
   // Create a past entry (before today) manually
   const anchor = insertEntry({ title: 'gym', amount: -50, category: 'personal_health', subcategory: 'gym_sports', date: '2020-01-01', is_recurring: 1, recurrence_interval: 'monthly' });
   db.prepare('INSERT OR IGNORE INTO budget_series (anchor_id, title, amount, category, subcategory, start_date, visibility) VALUES (?, ?, ?, ?, ?, ?, ?)').run(anchor, 'gym', -50, 'personal_health', 'gym_sports', '2020-01-01', 'shared');
-  // A booked past occurrence — date is in the past, not pending
+  // A booked past occurrence - date is in the past, not pending
   const pastInst = insertEntry({ title: 'gym', amount: -50, category: 'personal_health', subcategory: 'gym_sports', date: '2020-06-01', recurrence_parent_id: anchor, is_pending: 0 });
   // A future occurrence
   const futureInst = insertEntry({ title: 'gym', amount: -50, category: 'personal_health', subcategory: 'gym_sports', date: '2099-01-01', recurrence_parent_id: anchor, is_pending: 0 });
 
-  // Set end_date to 2020-05-31 — after start but before the past booked entry's month
+  // Set end_date to 2020-05-31 - after start but before the past booked entry's month
   const r = await call('PUT', `/${anchor}/series`, { body: { end_date: '2020-05-31' } });
   assert.equal(r.status, 200, 'ok');
 
@@ -2045,16 +2045,21 @@ test('#1742: PUT /:id, das eine Einzelbuchung zur Serie macht, lehnt end_date vo
 
 // ── #1742: das Enddatum wirkt auf jedem Weg gleich ─────────────────────────
 
-/** Eine Serie samt Vorkommen; ihre Definition legt der v228-Trigger an. */
-function insertSeries(title, start, dates, over = {}) {
-  const values = { title, amount: -40, category: 'subscriptions', ...over };
+/**
+ * Eine Serie samt Vorkommen; ihre Definition legt der v228-Trigger an.
+ * @param {string} title
+ * @param {string} start
+ * @param {string[]} dates
+ */
+function insertSeries(title, start, dates) {
+  const values = { title, amount: -40, category: 'subscriptions' };
   const anchor = insertEntry({ ...values, date: start, is_recurring: 1, recurrence_interval: 'monthly' });
   for (const date of dates) insertEntry({ ...values, date, recurrence_parent_id: anchor });
   return anchor;
 }
-const occurrenceDates = (anchor) => db.prepare(
-  'SELECT date FROM budget_entries WHERE recurrence_parent_id = ? ORDER BY date').all(anchor).map((r) => r.date);
-const storedEnd = (anchor) => db.prepare('SELECT end_date FROM budget_series WHERE anchor_id = ?').get(anchor)?.end_date;
+const occurrenceDates = (/** @type {any} */ anchor) => db.prepare(
+  'SELECT date FROM budget_entries WHERE recurrence_parent_id = ? ORDER BY date').all(anchor).map((/** @type {any} */ r) => r.date);
+const storedEnd = (/** @type {any} */ anchor) => db.prepare('SELECT end_date FROM budget_series WHERE anchor_id = ?').get(anchor)?.end_date;
 
 test('#1742: PUT /:id an der ersten Buchung einer laufenden Serie setzt, raeumt auf und loescht das Enddatum', async () => {
   const anchor = insertSeries('this-only', '2090-01-01', ['2090-02-01', '2090-03-01', '2090-04-01']);
@@ -2138,7 +2143,7 @@ for (const [route, path] of [['PUT /:id/series', '/series'], ['PUT /:id', '']]) 
     await call('PUT', `/${anchor}/series`, { body: { recurrence_confirm: 1 } });
     for (const month of ['2090-02', '2090-03', '2090-04']) await call('GET', `/?month=${month}`);
     assert.deepEqual(occurrenceDates(anchor), ['2090-02-01', '2090-03-01', '2090-04-01'], 'Vorbedingung');
-    const idOn = (date) => db.prepare('SELECT id FROM budget_entries WHERE recurrence_parent_id = ? AND date = ?').get(anchor, date).id;
+    const idOn = (/** @type {string} */ date) => db.prepare('SELECT id FROM budget_entries WHERE recurrence_parent_id = ? AND date = ?').get(anchor, date).id;
     const confirmed = idOn('2090-03-01');
     assert.equal((await call('PATCH', `/${confirmed}/confirm`, { body: { amount: 41 } })).status, 200);
 
@@ -2151,7 +2156,7 @@ for (const [route, path] of [['PUT /:id/series', '/series'], ['PUT /:id', '']]) 
     for (const month of ['2090-02', '2090-03', '2090-04', '2090-05']) await call('GET', `/?month=${month}`);
     assert.deepEqual(occurrenceDates(anchor), ['2090-02-01', '2090-03-01', '2090-04-01']);
     const kept = db.prepare('SELECT id, amount, is_pending FROM budget_entries WHERE id = ?').get(confirmed);
-    assert.deepEqual({ ...kept }, { id: confirmed, amount: -41, is_pending: 0 }, 'dieselbe Zeile, mit ihrem bestaetigten Betrag');
+    assert.deepEqual({ .../** @type {any} */ (kept) }, { id: confirmed, amount: -41, is_pending: 0 }, 'dieselbe Zeile, mit ihrem bestaetigten Betrag');
   });
 }
 
@@ -2159,7 +2164,7 @@ test('#1742: ein Enddatum falscher Gestalt scheitert auf jedem Weg am Schema mit
   const anchor = insertSeries('bad-end', '2090-01-01', []);
   for (const [method, path, extra] of [['PUT', `/${anchor}/series`, {}], ['PUT', `/${anchor}`, {}],
     ['POST', '/', { title: 'x', amount: -5, category: 'food', date: '2090-01-01' }]]) {
-    const r = await call(method, path, { body: { ...extra, end_date: '31.12.2090' } });
+    const r = await call(method, path, { body: { .../** @type {any} */ (extra), end_date: '31.12.2090' } });
     assert.deepEqual([r.status, r.body.reason, r.body.fields?.[0]?.path], [400, 'entry_end_date_invalid', 'body/end_date'], `${method} ${path}`);
   }
 });
