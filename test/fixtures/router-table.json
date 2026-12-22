@@ -815,6 +815,7 @@
  "GET /api/v1/rewards/overview [validateRequestMiddleware, <anonymous>]",
  "GET /api/v1/rewards/participants [requireAdmin, validateRequestMiddleware, <anonymous>]",
  "PUT /api/v1/rewards/participants/:userId [requireAdmin, validateRequestMiddleware, <anonymous>]",
+ "PUT /api/v1/rewards/participants/:userId/goal [validateRequestMiddleware, <anonymous>]",
  "GET /api/v1/rewards/catalog [validateRequestMiddleware, <anonymous>]",
  "POST /api/v1/rewards/catalog [requireAdmin, validateRequestMiddleware, <anonymous>]",
  "PATCH /api/v1/rewards/catalog/:id [requireAdmin, validateRequestMiddleware, <anonymous>]",

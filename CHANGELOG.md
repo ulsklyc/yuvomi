@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Each child can choose the reward they are saving for, and a small goal can be counted** (#1359).
+  On the Points tab a child picks the reward under their own points, a parent picks it for anybody in
+  that person's details; the bar there and on the overview then measures towards it. Up to 30 points
+  the bar of a chosen goal is one tile per point. Without a choice nothing changes: the bar aims at
+  the cheapest reward that is not yet affordable, as before, and it does so again while a chosen
+  reward is inactive or sold out. In the API it is `PUT /rewards/participants/{userId}/goal`, and
+  balances carry `goal_id`.
+
 ## [2.101.0] - 2026-12-22
 
 ### Added

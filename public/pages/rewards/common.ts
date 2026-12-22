@@ -4,7 +4,7 @@
  */
 
 import { showToast } from '/utils/toast-show.js';
-import { html } from 'lit-html';
+import { html, nothing } from 'lit-html';
 import { api } from '/api.js';
 import { t, getNumberFormat } from '/i18n.js';
 import { initials } from '/utils/initials.js';
@@ -13,9 +13,10 @@ import { emptyStateHTML } from '/utils/empty-state.ts';
 import { draw, foreign, lazyImage } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { isNavModuleReadOnly } from '/permissions.js';
-import { nextRewardGoal } from '/utils/reward-goal.js';
+import { goalTiles, isRedeemable, rewardGoal } from '/utils/reward-goal.js';
 import { errorSentence, isAlreadyDeleted } from '/utils/friendly-error.js';
-import { state } from './state.ts';
+import { state, rewardsHooks } from './state.ts';
+import { rewardTiles } from '/utils/reward-tiles.ts';
 import type { ApiErrorLike, AvatarFields, EmptyStateAction, RewardItem, RewardMember } from './types.ts';
 
 function prefersReducedMotion() {
@@ -230,21 +231,76 @@ export function content() {
 
 // Vergriffen-Regel und Zielwahl stehen in /utils/reward-goal.js - das
 // Dashboard-Widget zeichnet denselben Balken und darf kein anderes Ziel nennen.
-export function nextRewardHint(balance: number): { pct: number; label: string } | null {
+export function nextRewardHint(member: { balance: number; goal_id?: number | null }): { pct: number; label: string; chosen: boolean; tiles: { total: number; filled: number } | null } | null {
   // EIN MINUS STEHT NIE OHNE SATZ DA (#1607). Der Saldo kann unter null
   // fallen, wenn eine Aufgabe wieder geoeffnet wird, deren Punkte schon in
   // einer Praemie stecken. "Noch 110 bis Kinoabend" waere dann zwar richtig
   // gerechnet, erklaerte aber die Zahl daneben nicht. Der Satz sagt, was sie
   // bedeutet und dass sie von selbst wieder verschwindet - auch ohne Katalog,
   // deshalb steht er vor der Zielsuche. Der Balken bleibt bei 0.
-  if (Number(balance) < 0) return { pct: 0, label: t('rewards.balanceBelowZero') };
-  const goal = nextRewardGoal(balance, state.catalog);
+  if (Number(member.balance) < 0) return { pct: 0, label: t('rewards.balanceBelowZero'), chosen: false, tiles: null };
+  const goal = rewardGoal(member.balance, state.catalog, member.goal_id);
   if (!goal) return null;
-  if (goal.reached) return { pct: 100, label: t('rewards.canRedeemNow') };
-  return {
-    pct: goal.pct,
-    label: t('rewards.remainingToReward', { points: fmtPoints(goal.missing), reward: (goal.target as RewardItem).name }),
-  };
+  const chosen = goal.chosen === true;
+  const tiles = goalTiles(member.balance, goal);
+  const reward = goal.target ? (goal.target as RewardItem).name : '';
+  if (goal.reached) return { pct: 100, label: chosen ? t('rewards.goalReady', { reward }) : t('rewards.canRedeemNow'), chosen, tiles };
+  return { pct: goal.pct, label: t('rewards.remainingToReward', { points: fmtPoints(goal.missing), reward }), chosen, tiles };
+}
+
+/** The bar of one member: counting tiles for a small chosen goal (#1359), else the bar. */
+export function goalBar(hint: NonNullable<ReturnType<typeof nextRewardHint>>, extraClass = ''): Markup {
+  const name = t(hint.chosen ? 'rewards.goalProgressLabel' : 'rewards.progressLabel');
+  if (hint.tiles) return rewardTiles(hint.tiles, name, hint.label);
+  // DER BALKEN IST EIN PROGRESSBAR (Critique 2026-08-10). aria-valuetext traegt
+  // dieselbe Zeile wie der Text darunter, damit die Ansage "noch 15 bis ..."
+  // lautet und nicht "62 Prozent".
+  return html`<div class="rw-progress__track${extraClass}" role="progressbar"
+       aria-label="${name}"
+       aria-valuenow="${Math.round(Math.max(0, Math.min(100, hint.pct)))}"
+       aria-valuemin="0" aria-valuemax="100"
+       aria-valuetext="${hint.label}"><div class="rw-progress__fill" style="--rw-progress:${Math.max(0, Math.min(1, hint.pct / 100))}"></div></div>`;
+}
+
+/** May the viewer choose this member's goal (#1359): the own one or, as a parent, anybody's. */
+function mayChooseGoal(memberId: number) {
+  return !actingAsDisplay() && !readOnly() && (isAdmin() || memberId === state.overview?.me);
+}
+
+/** The chooser of the reward a member saves for; `nothing` where it may not or cannot be chosen. */
+export function goalPicker(member: RewardMember): Markup {
+  const options = (state.catalog || []).filter(isRedeemable) as RewardItem[];
+  if (!mayChooseGoal(member.id) || !options.length) return nothing;
+  // A sold-out or deactivated goal is not offered: the bar is back on the automatic rule, and the field says so.
+  const chosen = options.some((o) => o.id === member.goal_id) ? member.goal_id : null;
+  const id = `rw-goal-${member.id}`;
+  return html`
+    <div class="rw-goal-picker">
+      <label class="rw-goal-picker__label" for=${id}>${t('rewards.goalSelectLabel')}</label>
+      <select class="form-input rw-goal-picker__select" id=${id} data-goal-for=${member.id} data-dirty-ignore>
+        <option value="" ?selected=${chosen === null}>${t('rewards.goalAutomatic')}</option>
+        ${options.map((o) => html`<option value=${o.id} ?selected=${o.id === chosen}>${o.icon ? `${o.icon} ` : ''}${o.name} (${pointsLabel(o.cost)})</option>`)}
+      </select>
+    </div>`;
+}
+
+/** Stores a choice made in any goalPicker() under `root`, redraws the tab and reports to `saved`. */
+export function wireGoalPickers(root: ParentNode, saved: (goalId: number | null) => void = () => {}) {
+  root.querySelectorAll<HTMLSelectElement>('select[data-goal-for]').forEach((select) => {
+    select.addEventListener('change', async () => {
+      const goalId = select.value ? Number(select.value) : null;
+      try {
+        await api.put(`/rewards/participants/${select.dataset.goalFor}/goal`, { catalog_id: goalId });
+        saved(goalId);
+      } catch (err) {
+        toast(rewardsErrorSentence(err), 'danger');
+      }
+      // Redrawn either way: after a refusal the field has to show what is stored.
+      const hadFocus = document.activeElement === select;
+      await rewardsHooks.refreshActiveTab();
+      if (hadFocus && !select.isConnected) document.getElementById(select.id)?.focus({ preventScroll: true });
+    });
+  });
 }
 
 // Label für die einlöse-auslösende Aktion: Nicht-Admins stellen eine Anfrage

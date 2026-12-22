@@ -42,7 +42,7 @@ import { apiStub, installGlobals, settle, stage } from './overview-harness/stage
 
 /**
  * Zeichnet die Belohnungen fuer `user` mit Modulrecht `access` unter der Adresse
- * `path`. `asked` schreibt jeden Abruf mit, `sent` jeden PATCH samt Koerper;
+ * `path`. `asked` schreibt jeden Abruf mit, `sent` jeden PATCH und PUT samt Koerper;
  * `patch` antwortet darauf (Vorgabe `{ data: null }`). `restore()` raeumt alles ab.
  * @param {RewardsRenderOptions} [options]
  */
@@ -74,7 +74,7 @@ export async function renderRewards({
   };
   /** @type {{ path: string, body: unknown }[]} */
   const sent = [];
-  const api = apiStub({ get: async (p) => answer(p), patch: async (p, body) => { sent.push({ path: p, body }); return patch(p, body); } });
+  const api = apiStub({ get: async (p) => answer(p), patch: async (p, body) => { sent.push({ path: p, body }); return patch(p, body); }, put: async (p, body) => { sent.push({ path: p, body }); return { data: {} }; } });
   const restoreHooks = installGlobals({
     __apiStub: { ...api.stub, delete: async () => ({ data: {} }) },
     __openModal: () => {},

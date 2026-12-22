@@ -340,3 +340,119 @@ for (const [action, sentence] of [['fulfill', 'rewards.toastApprovedNamed'], ['r
     }
   });
 }
+
+// --------------------------------------------------------------------------
+// A goal per child and a bar a child can count (#1359)
+// --------------------------------------------------------------------------
+
+const ICE = { id: 8, name: 'Ice cream', cost: 20, is_active: 1, remaining: null };
+const ZOO = { id: 9, name: 'Zoo', cost: 30, is_active: 1, remaining: null };
+const SOLD = { id: 10, name: 'Gone', cost: 25, is_active: 1, remaining: 0 };
+
+/**
+ * The child Emma's own page with `balance` points and the stored goal.
+ * @param {number} balance @param {number | null} goalId
+ * @param {import('./rewards-harness.js').RewardsRenderOptions} [extra]
+ */
+const emmaPage = (balance, goalId, extra = {}) => {
+  const catalog = [ICE, ZOO, SOLD, KINO];
+  return {
+    user: { id: 2, role: 'member' },
+    overview: { me: 2, balances: [{ ...EMMA, balance, goal_id: goalId }], catalog },
+    catalog,
+    ...extra,
+  };
+};
+
+/** @param {FakeEl} root */
+const tiles = (root) => ({
+  total: root.querySelectorAll('.reward-tiles__tile').length,
+  filled: root.querySelectorAll('.reward-tiles__tile--filled').length,
+});
+
+test('#1359: a chosen goal up to 30 points is one tile per point, one progressbar with one sentence', async () => {
+  await withRewards(emmaPage(12, ZOO.id), (page) => {
+    const card = one(page.container, '.rw-own');
+    assert.deepEqual(tiles(card), { total: 30, filled: 12 });
+    const bar = one(card, '[role="progressbar"]');
+    assert.equal(bar.getAttribute('aria-valuemax'), '30');
+    assert.equal(bar.getAttribute('aria-valuenow'), '12');
+    assert.equal(bar.getAttribute('aria-valuetext'), 'rewards.remainingToReward{"points":"18","reward":"Zoo"}');
+    assert.equal(bar.getAttribute('aria-label'), 'rewards.goalProgressLabel');
+    assert.equal(card.querySelector('.rw-progress__fill'), null, 'tiles instead of the bar, not both');
+  });
+});
+
+test('#1359: an affordable goal says so and is full; above 30 points the bar stays', async () => {
+  await withRewards(emmaPage(45, ZOO.id), (page) => {
+    const card = one(page.container, '.rw-own');
+    assert.deepEqual(tiles(card), { total: 30, filled: 30 });
+    assert.equal(one(card, '[role="progressbar"]').getAttribute('aria-valuetext'), 'rewards.goalReady{"reward":"Zoo"}');
+  });
+  await withRewards(emmaPage(25, KINO.id), (page) => {
+    const card = one(page.container, '.rw-own');
+    assert.equal(tiles(card).total, 0);
+    assert.equal(one(card, '[role="progressbar"]').getAttribute('aria-valuenow'), '25');
+    assert.ok(card.querySelector('.rw-progress__fill'));
+  });
+});
+
+test('#1359: without a goal, with a sold-out or unknown one, the bar is today\'s; below zero there are no tiles', async () => {
+  for (const goalId of [null, SOLD.id, 999]) {
+    await withRewards(emmaPage(12, goalId), (page) => {
+      const card = one(page.container, '.rw-own');
+      assert.equal(tiles(card).total, 0, `goal ${goalId}`);
+      assert.equal(one(card, '[role="progressbar"]').getAttribute('aria-valuetext'),
+        'rewards.remainingToReward{"points":"8","reward":"Ice cream"}');
+    });
+  }
+  await withRewards(emmaPage(-5, ZOO.id), (page) => {
+    const card = one(page.container, '.rw-own');
+    assert.equal(tiles(card).total, 0, '35 points are missing, 30 empty tiles would miscount');
+    assert.equal(one(card, '[role="progressbar"]').getAttribute('aria-valuetext'), 'rewards.balanceBelowZero');
+  });
+});
+
+test('#1359: the own card offers every reward that can be had and stores the choice', async () => {
+  await withRewards(emmaPage(12, ZOO.id), async (page) => {
+    const select = one(page.container, '.rw-own select[data-goal-for="2"]');
+    const options = [...select.querySelectorAll('option')];
+    assert.deepEqual(options.map((o) => o.getAttribute('value')), ['', '8', '9', '7'], 'the sold-out reward is not offered');
+    assert.deepEqual(options.filter((o) => o.selected || o.hasAttribute('selected')).map((o) => o.getAttribute('value')), ['9']);
+    for (const [value, catalog_id] of [['7', 7], ['', null]]) {
+      const current = one(page.container, '.rw-own select[data-goal-for="2"]');
+      current.value = String(value);
+      current.dispatchEvent(/** @type {any} */ ({ type: 'change' }));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      assert.deepEqual(page.sent.at(-1), { path: '/rewards/participants/2/goal', body: { catalog_id } });
+    }
+  });
+});
+
+test('#1359: who may not change a goal gets no chooser', async () => {
+  await withRewards(emmaPage(12, ZOO.id, { access: 'read' }), (page) => {
+    assert.equal(page.container.querySelector('select[data-goal-for]'), null);
+    assert.equal(tiles(one(page.container, '.rw-own')).total, 30, 'the tiles stay');
+  });
+});
+
+test('#1359: the member dialog carries the chooser for a parent, not for a sibling', async () => {
+  const offered = async (/** @type {import('./rewards-harness.js').RewardsRenderOptions} */ options, /** @type {number} */ memberId) => {
+    let html = '';
+    await withRewards(options, async (page) => {
+      hooks.__openModal = (/** @type {any} */ opts) => {
+        const body = page.doc.createElement('div');
+        opts.mount(body);
+        html = String(body.querySelector('select[data-goal-for]')?.getAttribute('data-goal-for') ?? '');
+      };
+      await page.tap(`.rw-standing__id[data-member="${memberId}"]`);
+    });
+    return html;
+  };
+  const parent = emmaPage(12, ZOO.id, { user: { id: 1, role: 'admin' } });
+  /** @type {Record<string, unknown>} */ (parent.overview).me = 1;
+  assert.equal(await offered(parent, 2), '2');
+  const sibling = emmaPage(12, ZOO.id);
+  /** @type {object[]} */ (/** @type {Record<string, unknown>} */ (sibling.overview).balances).push({ ...LEO, goal_id: null });
+  assert.equal(await offered(sibling, 3), '');
+});
