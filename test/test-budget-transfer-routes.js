@@ -530,3 +530,12 @@ test('#3489: a new rhythm keeps a confirmed transfer and does not count it twice
   assert.equal(await projected(series.from), -175);
   assert.equal(await projected(series.to), 175);
 });
+
+test('#3489: a moved, still expected transfer survives a new rhythm with both halves', async () => {
+  const series = await confirmedTransferSeries();
+  assert.equal((await call('PUT', `/transfers/${series.out.id}`, { date: '2045-02-14' })).status, 200);
+  const res = await call('PUT', `/transfers/${series.anchor.id}/series`, { recurrence_interval_count: 1, recurrence_interval: 'yearly' });
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  assert.equal(row(series.out.id)?.date, '2045-02-14');
+  assertPair(row(series.out.id), row(series.into.id));
+});

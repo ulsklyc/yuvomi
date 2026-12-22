@@ -184,8 +184,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   rhythm changes** (#3489). Confirming an expected entry with another date, or moving a single
   entry of a series, created a second one on the original day; paired transfers did the same.
   Changing the rhythm or start day removed confirmed entries dated today or later; they now
-  stay, and other new expected entries of that period count only once you confirm them. A
-  second entry that already appeared is not removed automatically: delete it once.
+  stay, and other new expected entries of that period count only once you confirm them. An
+  entry you moved to another date also stays when the rhythm changes. A second entry that
+  already appeared is not removed automatically: delete it once.
 - **Restarting an ended budget series no longer adds entries to past months** (#3493). When
   you switched "Recurring" on again at the first entry, for example with a weekly rhythm,
   closed months filled up with new entries that counted in their totals and in the account

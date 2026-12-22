@@ -28,7 +28,9 @@ import {
   requestLang, localizedSubcategory, localizedCategory,
   refusal, refusals, refuse,
 } from './helpers.js';
-import { deleteOpenOccurrences, hasOccurrences, keepDueDayOccupied, restartSeries } from './series-changes.js';
+import {
+  deleteOpenOccurrences, hasOccurrences, keepDueDayOccupied, movedOccurrenceIds, restartSeries,
+} from './series-changes.js';
 import { nonMemberMessage } from '../../services/household-members.js';
 import {
   expectedSubscriptionEntries, expectedSubscriptionTotals,
@@ -747,9 +749,8 @@ router.put('/:id/series', validateRequest(), (req, res) => {
   const finalVirtual   = req.body.recurrence_virtual !== undefined
     ? (req.body.recurrence_virtual ? 1 : 0)
     : parent.recurrence_virtual;
-  const finalConfirm   = req.body.recurrence_confirm !== undefined
-    ? (req.body.recurrence_confirm ? 1 : 0)
-    : parent.recurrence_confirm;
+  // Wie PUT /:id: ein Neubeginn ohne die Angabe wartet nicht (#3493).
+  const finalConfirm   = entryConfirm(parent, finalRecurring, req.body.recurrence_confirm);
   // DER BETRAG EINES VORKOMMENS IST SEIN BETRAG (#1546). Bei einer virtuellen
   // Serie zeigt ein Vorkommen den Monatsanteil, die erste Buchung dagegen den
   // Periodenbetrag. Kommt die Aenderung ueber ein Vorkommen, ist der Betrag
@@ -886,6 +887,7 @@ router.put('/:id/series', validateRequest(), (req, res) => {
     //    gilt schon dafuer (siehe applySeriesEnd).
     if (endDateProvided && series) applySeriesEnd(db.get(), parentId, finalEndDate);
     if (rhythmChanged && series) freezeSeriesPast(db.get(), parentId, cutoffDate);
+    const moved = movedOccurrenceIds(db.get(), parentId);
 
     // 1. Der Anker: Rhythmus und Serienschalter immer - sie haben nur eine
     //    Bedeutung. Beendet `is_recurring = 0` die Serie, raeumt der Trigger
@@ -903,7 +905,9 @@ router.put('/:id/series', validateRequest(), (req, res) => {
       WHERE id = ?
     `).run(finalRecurring, finalRrule, finalInterval, finalCount, finalVirtual,
            finalConfirm, nextVisibility, parentId);
-    if (endDateProvided && !series) applySeriesEnd(db.get(), parentId, finalEndDate);
+    // Der Anker traegt hier schon den neuen Schalter: ob eine Zahlung
+    // bestaetigt ist, sagt der alte (#3489).
+    if (endDateProvided && !series) applySeriesEnd(db.get(), parentId, finalEndDate, Boolean(parent.recurrence_confirm));
 
     // 2. Seine WERTE nur, wenn er noch nicht gebucht ist - und mit ihnen
     //    sein Datum, wenn der Starttag sich aendert (#1545).
@@ -956,7 +960,7 @@ router.put('/:id/series', validateRequest(), (req, res) => {
     // aktualisiert statt ersetzt. Der Schnitt bleibt derselbe: was vor
     // heute liegt, ist gebucht und wird nicht mehr angefasst.
     if (rhythmChanged) {
-      deleteOpenOccurrences(db.get(), parent, cutoffDate);
+      deleteOpenOccurrences(db.get(), parent, cutoffDate, moved);
       // Das neue Raster gilt ab heute, auch fuer den Monatsaufruf: davor
       // steht der Bestand auf dem alten (Schritt 0), und ein Vorkommen auf
       // dem neuen daneben waere eine zweite Buchung fuer denselben Zeitraum
@@ -1277,6 +1281,7 @@ router.put('/:id', validateRequest(), (req, res) => {
       if (endDateProvided && runningSeries) applySeriesEnd(database, id, vEndDate.value);
       if (gridChanged) freezeSeriesPast(database, id, cutoffDate);
       keepDueDayOccupied(database, entry, date);
+      const moved = gridChanged ? movedOccurrenceIds(database, id) : undefined;
 
       database.prepare(`
         UPDATE budget_entries
@@ -1334,7 +1339,7 @@ router.put('/:id', validateRequest(), (req, res) => {
 
       // Erst abraeumen, dann den Schalter anwenden: er bucht offene Vorkommen,
       // die danach wie bestaetigte aussaehen.
-      if (gridChanged) deleteOpenOccurrences(database, entry, cutoffDate);
+      if (gridChanged) deleteOpenOccurrences(database, entry, cutoffDate, moved);
       if (runningSeries) applySeriesConfirm(database, entry, finalConfirm);
       if (gridChanged) {
         database.prepare('UPDATE budget_series SET grid_from = ? WHERE anchor_id = ?').run(cutoffDate, id);

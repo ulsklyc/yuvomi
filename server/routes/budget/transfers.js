@@ -9,7 +9,7 @@ import { todayKey } from '../../utils/timezone.js';
 import { createTransfer, transferPair, mirrorTransfer, transferIncomeCategory, TRANSFER_SAVING_CATEGORY, TRANSFER_SAVING_SUBCATEGORY } from '../../services/budget-transfers.js';
 import { budgetFilter, mayEdit, getBudgetMode, defaultCategory, validExpenseCategoryKeys, validateSubcategory, validateAccountRef, transferCurrenciesMatch, isArchivedBudgetAccount, transferAmountFitsCurrency, budgetAccountCurrency,
   RECURRENCE_INTERVAL_KEYS, MAX_INTERVAL_COUNT, freezeSeriesPast, materializeSeriesStart } from './helpers.js';
-import { deleteOpenOccurrences, keepDueDayOccupied } from './series-changes.js';
+import { deleteOpenOccurrences, keepDueDayOccupied, movedOccurrenceIds } from './series-changes.js';
 
 const router = express.Router();
 
@@ -154,6 +154,7 @@ router.put('/transfers/:id/series', validateRequest(), (req, res) => {
   if (gridChanged && anchor.date < cutoff && v.date.slice(0, 7) < anchor.date.slice(0, 7)) return res.status(400).json({ error: 'Series start cannot precede its first booked month.', code: 400 });
   withTx(db.get(), () => {
     if (gridChanged) freezeSeriesPast(db.get(), anchor.id, cutoff);
+    const moved = new Set([anchor, partner].flatMap((leg) => [...movedOccurrenceIds(db.get(), leg.id)]));
     for (const [row, sign, account, category, subcategory] of [
       [anchor, -1, v.from_account_id, v.category, v.subcategory],
       [partner, 1, v.to_account_id, transferIncomeCategory(db.get()), ''],
@@ -165,7 +166,7 @@ router.put('/transfers/:id/series', validateRequest(), (req, res) => {
     }
     if (anchor.date >= cutoff) writeBooking(anchor, v);
     if (gridChanged) {
-      for (const leg of [anchor, partner]) deleteOpenOccurrences(db.get(), leg, cutoff);
+      for (const leg of [anchor, partner]) deleteOpenOccurrences(db.get(), leg, cutoff, moved);
       db.get().prepare('UPDATE budget_series SET grid_from = ? WHERE anchor_id IN (?, ?)').run(cutoff, anchor.id, partner.id);
       if (anchor.date < cutoff && v.date >= cutoff) materializeSeriesStart(db.get(), anchor.id);
     } else {

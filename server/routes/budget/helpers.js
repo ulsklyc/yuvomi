@@ -371,7 +371,7 @@ export function occurrenceDatesInMonth(startDate, interval, count, month) {
  * sagt die Definition - nicht mehr `recurrence_parent_id IS NULL`, das seit
  * #1035 nur "von Hand erfasst" heisst.
  */
-const SERIES_SELECT = `
+export const SERIES_SELECT = `
     SELECT a.id, a.transfer_entry_id, COALESCE(s.start_date, a.date) AS start_date, a.created_by, a.owner_id,
            a.recurrence_interval, a.recurrence_interval_count,
            a.recurrence_virtual, a.recurrence_confirm,
@@ -493,7 +493,7 @@ function occurrenceWriter(database) {
  * @param {string} month  YYYY-MM
  * @returns {string[]}
  */
-function seriesDatesInMonth(orig, month) {
+export function seriesDatesInMonth(orig, month) {
   let dates;
   if (!orig.recurrence_virtual) {
     dates = occurrenceDatesInMonth(orig.start_date, orig.recurrence_interval || 'monthly',

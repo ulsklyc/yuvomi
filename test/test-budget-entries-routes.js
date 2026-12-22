@@ -2538,3 +2538,61 @@ test('#3489: ein virtuelles Vorkommen in den Startmonat verlegt legt dort keinen
   await open3489('2090-03', '2090-01');
   assert.deepEqual(occurrences(anchor), ['2090-01-05 -10 gebucht']);
 });
+
+const move3489 = async (/** @type {number} */ id, /** @type {string} */ date) => {
+  const r = await call('PUT', `/${id}`, { body: { date } });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+};
+
+for (const [route, path] of [['PUT /:id/series', '/series'], ['PUT /:id', '']]) {
+  const rhythm = async (/** @type {number} */ anchor, /** @type {object} */ body) => {
+    const r = await call('PUT', `/${anchor}${path}`, { body });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+  };
+  for (const [confirm, state] of /** @type {const} */ ([[1, 'offen'], [0, 'gebucht']])) {
+    test(`#3489: ${route}: ein verlegtes Vorkommen geht beim neuen Rhythmus nicht verloren (confirm ${confirm})`, async () => {
+      const { anchor, march } = await series3489(`moved-rhythm${path}${confirm}`, confirm);
+      await move3489(march, '2090-03-09');
+      // Alle zwei Monate vom selben Starttag: der 1. Maerz liegt im neuen Raster.
+      await rhythm(anchor, { recurrence_interval_count: 2 });
+      await open3489('2090-03');
+      assert.deepEqual(month3489(anchor), [`2090-03-09 -40 ${state}`]);
+    });
+  }
+
+  test(`#3489: ${route}: auf eine Faelligkeit verlegt, bleiben beide beim neuen Rhythmus`, async () => {
+    const { anchor, march } = await series3489(`onto-due${path}`);
+    await move3489(march, '2090-04-01');
+    await rhythm(anchor, { recurrence_interval_count: 3 });
+    await open3489('2090-04');
+    assert.deepEqual(month3489(anchor, '2090-04'), ['2090-04-01 -40 offen', '2090-04-01 -40 offen']);
+  });
+
+  test(`#3489: ${route}: wer eine Faelligkeit verlaesst, die ein anderes Vorkommen haelt, sperrt sie nicht`, async () => {
+    const { anchor, march } = await series3489(`leave-shared${path}`);
+    await confirm3489(march, { date: '2090-04-01', amount: 77 });
+    await move3489(march, '2090-04-05');
+    await rhythm(anchor, { recurrence_interval_count: 3 });
+    await open3489('2090-04');
+    assert.deepEqual(month3489(anchor, '2090-04'), ['2090-04-01 -40 offen', '2090-04-05 -77 gebucht']);
+  });
+}
+
+test('#3489: ein Tag, der nie faellig war, bleibt nach dem Verlegen fuer den neuen Starttag frei', async () => {
+  const { anchor, march } = await series3489('leave-off-grid');
+  await confirm3489(march, { date: '2090-03-09', amount: 77 });
+  await move3489(march, '2090-03-15');
+  assert.equal((await call('PUT', `/${anchor}/series`, { body: { start_date: '2090-01-09' } })).status, 200);
+  await open3489('2090-03');
+  assert.deepEqual(month3489(anchor), ['2090-03-09 -40 offen', '2090-03-15 -77 gebucht']);
+});
+
+test('#3489: ein Neubeginn ueber PUT /:id/series mit Enddatum loescht keine bestaetigte Zahlung danach', async () => {
+  const { anchor, now } = await endedSeries3493({ recurrence_confirm: 1 });
+  const ahead = rows3493(anchor).find((row) => row.date.startsWith(addMonths1546(now, 2)));
+  await confirm3489(ahead.id, { amount: 77 });
+  await call('PUT', `/${anchor}`, { body: { is_recurring: false } });
+  const r = await call('PUT', `/${ahead.id}/series`, { body: { is_recurring: true, end_date: todayKeyOf1546() } });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(db.prepare('SELECT amount FROM budget_entries WHERE id = ?').get(ahead.id)?.amount, -77);
+});
