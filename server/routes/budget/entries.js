@@ -747,9 +747,8 @@ router.put('/:id/series', validateRequest(), (req, res) => {
   const finalVirtual   = req.body.recurrence_virtual !== undefined
     ? (req.body.recurrence_virtual ? 1 : 0)
     : parent.recurrence_virtual;
-  const finalConfirm   = req.body.recurrence_confirm !== undefined
-    ? (req.body.recurrence_confirm ? 1 : 0)
-    : parent.recurrence_confirm;
+  // Wie PUT /:id: ein Neubeginn ohne die Angabe wartet nicht (#3493).
+  const finalConfirm   = entryConfirm(parent, finalRecurring, req.body.recurrence_confirm);
   // DER BETRAG EINES VORKOMMENS IST SEIN BETRAG (#1546). Bei einer virtuellen
   // Serie zeigt ein Vorkommen den Monatsanteil, die erste Buchung dagegen den
   // Periodenbetrag. Kommt die Aenderung ueber ein Vorkommen, ist der Betrag
