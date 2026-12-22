@@ -2062,6 +2062,30 @@ test('Budget: Monatswerte für Einnahmen, Ausgaben, Saldo und Top-Ausgabe', () =
   assert(topExpense.category === 'housing', 'Wohnen sollte Top-Ausgabenkategorie sein');
 });
 
+test('Budget: die Top-Ausgabe zeigt den aktuellen Namen der Kategorie, nicht nur den Schluessel (#3420)', async () => {
+  // Ignorierte budgetCategoryLabel() ihr zweites Argument, kaemen beide Faelle
+  // trotzdem gruen - der Schluessel "urlaub2026" waere selbst kein schlechter
+  // Platzhalter. Nur der Name im Markup beweist, dass er wirklich durchgereicht wird.
+  const { __test } = await import('../public/pages/dashboard/index.ts');
+  const einzeln = markupOf(__test.renderBudgetWidget({
+    entryCount: 1, income: 0, expenses: 500, balance: -500,
+    topExpenseCategory: 'urlaub2026', topExpenseCategoryName: 'Sommerurlaub', topExpenseAmount: 500,
+  }, 'EUR', '1x1'));
+  nodeAssert.match(einzeln, /Sommerurlaub/, 'Einzeiler: der Name steht im Markup');
+  nodeAssert.doesNotMatch(einzeln, /urlaub2026/, 'Einzeiler: nicht der rohe Schluessel');
+
+  const liste = markupOf(__test.renderBudgetWidget({
+    entryCount: 2, income: 0, expenses: 800, balance: -800,
+    topExpenses: [
+      { category: 'urlaub2026', name: 'Sommerurlaub', amount: 500 },
+      { category: 'reno2026', name: 'Renovierung', amount: 300 },
+    ],
+  }, 'EUR', '1x2'));
+  nodeAssert.match(liste, /Sommerurlaub/, 'Liste: der Name der ersten Zeile steht im Markup');
+  nodeAssert.match(liste, /Renovierung/, 'Liste: der Name der zweiten Zeile steht im Markup');
+  nodeAssert.doesNotMatch(liste, /urlaub2026|reno2026/, 'Liste: nicht die rohen Schluessel');
+});
+
 // --------------------------------------------------------
 // Tests: getUpcomingEvents (geteilte Dashboard/Kalender-Logik)
 // Regression für Issue #224: wiederkehrende Termine, deren Master-Start in
