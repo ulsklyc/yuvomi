@@ -27,6 +27,7 @@ import {
 } from '../../services/sync-assignment.js';
 import { getUserId } from './helpers.js';
 import { remoteFailure } from '../../utils/http.js';
+import { HttpError } from '../../utils/http-error.js';
 import { EXTERNAL_CALENDAR_SOURCES } from '../../services/calendar-fields.js';
 
 const log = createLogger('Calendar');
@@ -41,6 +42,7 @@ const log = createLogger('Calendar');
  * nimmt) geht weiter an den zentralen Fehlerhandler (#2810, Gruppe 10b).
  */
 function sendGoogleError(res, err) {
+  if (err instanceof HttpError) throw err;
   if (err?.reauthRequired) {
     return res.status(409).json({
       error: 'Google sign-in expired - reconnect required.', code: 409, reason: 'google_reauth_required',

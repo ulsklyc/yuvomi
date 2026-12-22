@@ -165,8 +165,9 @@ jobs:
   # test:component-harness (one module in an empty page), and since P1
   # test:modal-signal-browser (the dialog signal of modal.js), and since Phase 4 R1 3a
   # test:settings-shell-browser (the settings frame's behaviour),
-  # test:settings-ways-browser (which page its addresses draw) and
-  # test:settings-loading-browser (a sheet while it comes). Branch
+  # test:settings-ways-browser (which page its addresses draw),
+  # test:settings-loading-browser (a sheet while it comes), and
+  # test:passkey-card-browser (focus and status line of the passkey card). Branch
   # protection does not name this job: until 22.12.2026 this comment said it did, and a
   # red run could be merged. It counts through the job "CI gate" below.
   # One Node version is enough: the suites measure the document in the browser,
@@ -207,7 +208,7 @@ jobs:
       # --ignore-scripts skips the two `pretest:` rebuilds of the same tree and
       # still runs the named scripts (npm run docs).
       - name: Run the renderer probe browser suites
-        run: npm run --ignore-scripts test:quick-links-browser && npm run --ignore-scripts test:component-harness && npm run --ignore-scripts test:modal-signal-browser && npm run --ignore-scripts test:settings-shell-browser && npm run --ignore-scripts test:settings-ways-browser && npm run --ignore-scripts test:settings-loading-browser
+        run: npm run --ignore-scripts test:quick-links-browser && npm run --ignore-scripts test:component-harness && npm run --ignore-scripts test:modal-signal-browser && npm run --ignore-scripts test:settings-shell-browser && npm run --ignore-scripts test:settings-ways-browser && npm run --ignore-scripts test:settings-loading-browser && npm run --ignore-scripts test:passkey-card-browser
 
   # Phase 4, ticket 13: the markup and computed style each page draws per seed
   # state. A page is cut only once its master stands here, green. Its own job
