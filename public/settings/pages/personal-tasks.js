@@ -6,6 +6,7 @@ import { getPreferences, savePreferences } from '/settings/preferences-cache.ts'
 import { createRetryState, settingRowHtml, settingSwitchRowHtml } from '/settings/components.ts';
 import { errorSentence } from '/utils/friendly-error.js';
 import { hidesPrivacyControls } from '/utils/household.js';
+import { moduleAccess } from '/permissions.js';
 
 /**
  * Standardwerte, die nur für die eigenen neuen Aufgaben gelten (#695).
@@ -244,14 +245,21 @@ function mountTargetError(container, user) {
 }
 
 export async function render(container, { user } = {}) {
+  // GET /tasks/sync-targets 403s for anyone without write access (it carries
+  // each CalDAV account's URL - see the route's own comment) - a reader gets
+  // no default target to pick anyway, since they create no tasks. Asking
+  // only turned that into an unhelpful "couldn't load, retry" card (#3434).
+  const canPickTarget = moduleAccess('tasks') === 'write';
   const [preferences, lists] = await Promise.all([
     getPreferences(),
-    api.get('/tasks/sync-targets')
-      .then((res) => res.data?.caldav || [])
-      .catch((error) => {
-        console.error('[Settings] Reminder lists for tasks failed to load:', error);
-        return null;
-      }),
+    canPickTarget
+      ? api.get('/tasks/sync-targets')
+        .then((res) => res.data?.caldav || [])
+        .catch((error) => {
+          console.error('[Settings] Reminder lists for tasks failed to load:', error);
+          return null;
+        })
+      : Promise.resolve([]),
   ]);
   renderPage(container, preferences, lists, user);
   if (lists === null) mountTargetError(container, user);
