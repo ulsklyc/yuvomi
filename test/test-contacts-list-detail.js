@@ -28,6 +28,7 @@ const { __test: contacts } = /** @type {{ __test: any }} */ (await import('../pu
 
 import { pageSource } from './page-files.js';
 import { markupOf, litDocument } from './lit-markup.js';
+const { elementsOf } = /** @type {{ elementsOf: (value: unknown) => any[] }} */ (await import('../public/utils/lit-draw.ts'));
 const { initials } = /** @type {{ initials: (name: string, fallback: string) => string }} */ (await import('../public/utils/initials.ts'));
 
 /**
@@ -95,10 +96,11 @@ test('ein Foto, das nicht laedt, gibt die Initialen frei, in Zeile und Karte', (
   img.dispatchEvent({ type: 'error' });
   assert.ok(img.hidden, 'ein Foto, das nicht laedt, tritt zurueck und zeigt die Initialen');
 
-  const row = markupOf(contacts.renderContactItem(mitFoto));
-  const rowDisc = row.match(/<span class="contact-item__icon[^"]*contact-item__icon--photo[^"]*"[^>]*>[\s\S]*?<\/span>/)?.[0] ?? '';
-  assert.match(rowDisc, /<img [^>]*src="\/api\/v1\/contacts\/42\/photo"/, 'auch die Zeile zeigt das Foto');
-  assert.equal(rowDisc.replace(/<[^>]+>/g, '').trim(), initials(KONTAKT.name, '?'), 'und hat die Initialen darunter');
+  const [row] = elementsOf(contacts.renderContactItem(mitFoto));
+  const rowDisc = row.querySelector('.contact-item__icon--photo');
+  assert.ok(rowDisc, 'Scheibe der Zeile nicht gefunden');
+  assert.equal(rowDisc.querySelector('img')?.getAttribute('src'), '/api/v1/contacts/42/photo', 'auch die Zeile zeigt das Foto');
+  assert.equal(rowDisc.textContent.trim(), initials(KONTAKT.name, '?'), 'und hat die Initialen darunter');
 }));
 
 test('die Karte der Spalte bietet nur an, was der Kontakt hat, und setzt Daten als Text', () => withLitDocument(() => {
