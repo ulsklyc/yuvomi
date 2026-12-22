@@ -18,7 +18,7 @@ import { html } from 'lit-html';
 import { draw, foreign, fieldDefault } from '/utils/lit-draw.ts';
 import { advancedSectionMarkup } from '/utils/fold-markup.ts';
 import { state } from '../state.ts';
-import { FALLBACK_CATEGORY, byName, catByKey, catSortIndex, categoryIcon, dialogBody, emailsLockedFor, readOnly } from '../common.ts';
+import { FALLBACK_CATEGORY, byName, catByKey, catSortIndex, categoryIcon, dialogBody, emailsLockedFor, isMemberContact, readOnly } from '../common.ts';
 import { wirePhoneHints } from '../phones.ts';
 import { birthdayHref } from '../birthday-link.ts';
 import { renderCategoryFilters } from '../views/filters.ts';
@@ -164,7 +164,7 @@ export function buildContactForm({ mode, contact = null }: { mode: 'create' | 'e
     })}
 
     <div class="modal-panel__footer contact-modal__footer">
-      ${isEdit && !contact!.family_user_id ? html`<button type="button" class="btn btn--danger-outline" id="cm-delete">
+      ${isEdit && !isMemberContact(contact!) ? html`<button type="button" class="btn btn--danger-outline" id="cm-delete">
         <i data-lucide="trash-2" class="icon-md" aria-hidden="true"></i>${t('common.delete')}
       </button>` : html`<div></div>`}
       <div class="contact-modal__footer-actions">

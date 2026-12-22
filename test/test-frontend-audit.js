@@ -10484,7 +10484,7 @@ test('contacts bulk selection is opt-in and hidden by default', () => {
   assert.match(contactsPage, /async function deleteSelected/);
   assert.match(contactsPage, /bulkDeletedToast/);
   // Familien-Kontakte bleiben nicht wählbar (deaktivierte Checkbox)
-  assert.match(contactsPage, /\?disabled=\$\{!!c\.family_user_id\}/);
+  assert.match(contactsPage, /\?disabled=\$\{isMemberContact\(c\)\}/);
 });
 
 test('Inventar und Kontakte folgen der Kopfregel mobil: ein Werkzeugmenue, Suche als Slot, Chips im Port', () => {

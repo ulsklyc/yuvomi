@@ -10,7 +10,7 @@ import { externalHref } from '/utils/html.ts';
 import { birthDateText } from '/utils/birth-date.ts';
 import { draw } from '/utils/lit-draw.ts';
 import { state } from '../state.ts';
-import { catByKey, catLabel, contactAvatar, contactById, readOnly } from '../common.ts';
+import { catByKey, catLabel, contactAvatar, contactById, isMemberContact, readOnly } from '../common.ts';
 import { enhanceDetailPhones } from '../phones.ts';
 import { birthdayRowAction, birthdaySuggestionRow } from '../birthday-link.ts';
 import { deleteContact } from '../delete.ts';
@@ -248,12 +248,12 @@ export function openContactDetail(contact: Contact, { inPane = null }: { inPane?
     onClick: () => window.open(`/api/v1/contacts/${contact.id}/vcard`, '_blank', 'noopener'),
   }];
 
-  // Verknüpfte Familienmitglieder werden über die Familie verwaltet, nicht hier
+  // Aktive Haushaltsmitglieder werden über die Familie verwaltet, nicht hier
   // - die Liste blendet ihren Löschen-Eintrag aus demselben Grund aus. Und bei
   // `contacts: read` faellt er ueberall weg: die Ansicht bleibt als LESEWEG
   // vollstaendig (Nummern, Mail, Adresse, Export), sie bietet nur nichts mehr
   // an, was der Server abweisen wuerde.
-  if (!contact.family_user_id && !readOnly()) {
+  if (!isMemberContact(contact) && !readOnly()) {
     actions.unshift({
       id: 'contact-detail-delete',
       label: t('common.delete'),

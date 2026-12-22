@@ -834,7 +834,7 @@
 ["schemas WasteMappingProfileInput","39707f74346b96d110c7aee8e86955288c832dd67fa829cb5cc8fed541ea5ece"],
 ["schemas WasteMappingProfileImportPreviewInput","d19da52cfa80d96cccda890826ba30dd0dd25c62809f0fb734dda5c9f6e4b68a"],
 ["schemas WasteMappingProfileImportCommitInput","ff906270aa9d6a73804569af62b32c34d114ac5b8c187024eeba9dc833ea96c2"],
-["schemas ContactListEntry","9b785f7cc2290ef384255a9b19c68be562fb0be483dd2fed4ea55d13e1d283a2"],
+["schemas ContactListEntry","5fded7ef3e354984a0c40d23ce8a92bc9d75a4d06dd39a9d3808f930c5f21958"],
 ["schemas Contact","22c59a32b93e1ece09112e74a74494a9959624cc83fb18fc2e6d6429b6e7b4d8"],
 ["schemas ContactsResponse","c1756fbb781826147eb30bbad5847bf4f88d55a57a0a01a45a6f823f8fa7881f"],
 ["schemas ContactResponse","4d93d151011e082fe95443447b894a7a4d9ade4543283a6e4d0b4cc6ab65233d"],
