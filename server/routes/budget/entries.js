@@ -28,6 +28,7 @@ import {
   requestLang, localizedSubcategory, localizedCategory,
   refusal, refusals, refuse,
 } from './helpers.js';
+import { gridStartAfterConfirmed, moveSeriesGrid, confirmationTime, settleDueDay } from './confirmed-entries.js';
 import { nonMemberMessage } from '../../services/household-members.js';
 import {
   expectedSubscriptionEntries, expectedSubscriptionTotals,
@@ -580,8 +581,7 @@ router.post('/', validateRequest(), (req, res) => {
 
 /**
  * Wird die Bestaetigung einer Serie umgeschaltet, ziehen die Vorkommen ab heute
- * mit; bestaetigte bleiben gebucht (#1742). Bliebe beim Einschalten alles
- * gebucht stehen, gaelte jedes erzeugte Vorkommen danach als bestaetigt.
+ * mit; bestaetigte bleiben gebucht (#1742, #3489).
  * @param {any} database
  * @param {any} anchor  der Anker VOR der Aenderung
  * @param {number} confirm  der neue Schalter
@@ -590,31 +590,16 @@ function applySeriesConfirm(database, anchor, confirm) {
   if (confirm === anchor.recurrence_confirm) return;
   database.prepare(`
     UPDATE budget_entries SET is_pending = ?
-     WHERE recurrence_parent_id = ? AND date >= ? AND (is_pending = 1 OR ? = 0)
-  `).run(confirm, anchor.id, todayKey(database), anchor.recurrence_confirm);
-}
-
-/**
- * Die bestaetigten Vorkommen ab heute: gebucht, also behalten sie alles, auch
- * ihre Zustaendigen (#1742). VOR einer Aenderung lesen - danach ist
- * `is_pending` beim Ausschalten der Bestaetigung ueberschrieben.
- * @param {any} database
- * @param {any} anchor
- * @returns {Set<number>}
- */
-function confirmedOccurrenceIds(database, anchor) {
-  if (!anchor.recurrence_confirm) return new Set();
-  return new Set(database.prepare(
-    `SELECT e.id FROM budget_entries e WHERE e.recurrence_parent_id = ? AND e.date >= ?${bookedOnly('e')}`
-  ).pluck().all(anchor.id, todayKey(database)));
+     WHERE recurrence_parent_id = ? AND date >= ? AND confirmed_at IS NULL
+  `).run(confirm, anchor.id, todayKey(database));
 }
 
 /**
  * Das Enddatum einer Serie setzen oder loeschen (#1742): in die Definition, und
  * was nach dem Ende liegt und noch nicht gebucht ist, faellt weg: ausstehende
- * Vorkommen (is_pending = 1) jeden Datums und die uebrigen ab heute. In einer
- * Serie mit Bestaetigung heisst "nicht ausstehend" bestaetigt, dahinter steht
- * eine Zahlung - solche Zeilen bleiben immer, wie alles vor heute Gebuchte.
+ * Vorkommen (is_pending = 1) jeden Datums und die uebrigen ab heute. Hinter
+ * einem bestaetigten (`confirmed_at`) steht eine Zahlung - solche Zeilen
+ * bleiben immer, wie alles vor heute Gebuchte.
  * Eine beendete Serie hat keine Definition - dann geschieht nichts. Auch ein
  * unveraendert mitgeschicktes Ende raeumt nicht erneut auf: ein Vorkommen kann
  * inzwischen einzeln dahinter verschoben worden sein.
@@ -631,9 +616,8 @@ function applySeriesEnd(database, anchorId, endDate) {
   if (!changes || !endDate) return;
   database.prepare(`
     DELETE FROM budget_entries
-     WHERE recurrence_parent_id = ? AND date > ? AND (is_pending = 1 OR (date >= ?
-       AND NOT EXISTS (SELECT 1 FROM budget_entries a WHERE a.id = ? AND a.recurrence_confirm = 1)))
-  `).run(anchorId, endDate, todayKey(database), anchorId);
+     WHERE recurrence_parent_id = ? AND date > ? AND confirmed_at IS NULL AND (is_pending = 1 OR date >= ?)
+  `).run(anchorId, endDate, todayKey(database));
 }
 
 /**
@@ -855,7 +839,9 @@ router.put('/:id/series', validateRequest(), (req, res) => {
     || finalRecurring !== parent.is_recurring
     || startChanged;
 
-  const confirmedIds = confirmedOccurrenceIds(db.get(), parent);
+  // Ab hier gilt ein neues Raster: heute, oder nach der letzten bestaetigten
+  // Buchung (#3489).
+  const gridStart = rhythmChanged ? gridStartAfterConfirmed(db.get(), parent, series?.start_date, cutoffDate) : cutoffDate;
 
   withTx(db.get(), () => {
     // 0. DIE VERGANGENHEIT EINFRIEREN, solange das alte Raster noch gilt
@@ -866,7 +852,7 @@ router.put('/:id/series', validateRequest(), (req, res) => {
     //    die hier neu beginnt) gibt es kein altes Raster. Ein neues Enddatum
     //    gilt schon dafuer (siehe applySeriesEnd).
     if (endDateProvided && series) applySeriesEnd(db.get(), parentId, finalEndDate);
-    if (rhythmChanged && series) freezeSeriesPast(db.get(), parentId, cutoffDate);
+    if (rhythmChanged && series) freezeSeriesPast(db.get(), parentId, gridStart);
 
     // 1. Der Anker: Rhythmus und Serienschalter immer - sie haben nur eine
     //    Bedeutung. Beendet `is_recurring = 0` die Serie, raeumt der Trigger
@@ -937,43 +923,34 @@ router.put('/:id/series', validateRequest(), (req, res) => {
     // aktualisiert statt ersetzt. Der Schnitt bleibt derselbe: was vor
     // heute liegt, ist gebucht und wird nicht mehr angefasst.
     if (rhythmChanged) {
-      db.get().prepare(`
-        DELETE FROM budget_entries WHERE recurrence_parent_id = ? AND date >= ?
-      `).run(parentId, cutoffDate);
-      // Das neue Raster gilt ab heute, auch fuer den Monatsaufruf: davor
-      // steht der Bestand auf dem alten (Schritt 0), und ein Vorkommen auf
-      // dem neuen daneben waere eine zweite Buchung fuer denselben Zeitraum
-      // (Review-Befund in #1585). Siehe occurrenceWriter().
-      db.get().prepare('UPDATE budget_series SET grid_from = ? WHERE anchor_id = ?')
-        .run(cutoffDate, parentId);
+      moveSeriesGrid(db.get(), parentId, gridStart);
       // Ein verlegter Starttag bei schon gebuchter erster Buchung: das
       // Vorkommen am neuen Starttag legt kein Monatsaufruf an (siehe
       // materializeSeriesStart), also hier - wenn es ab heute liegt.
       if (startChanged && !anchorAhead && finalStart >= cutoffDate) {
         materializeSeriesStart(db.get(), parentId);
       }
-    } else {
-      // `account_id` folgt derselben CASE-Form wie an der Definition: ein
-      // nicht mitgesendetes Feld lässt die Zuordnung in Ruhe. Eine virtuelle
-      // Serie gibt ihr Konto nicht weiter - ihre Instanzen sind Planwerte,
-      // und `generateRecurringInstances` hält es genauso.
-      // Ein bestaetigtes Vorkommen ist gebucht wie eins vor heute und bleibt,
-      // wie es ist: zurueck auf ausstehend gesetzt verloere es seinen Betrag,
-      // und das naechste Enddatum loeschte es (#1742).
-      db.get().prepare(`
-        UPDATE budget_entries SET
-          title       = ?,
-          amount      = ?,
-          category    = ?,
-          subcategory = ?,
-          is_pending  = ?,
-          account_id  = CASE WHEN ? = 1 THEN ? ELSE account_id END
-        WHERE recurrence_parent_id = ? AND date >= ? AND (is_pending = 1 OR ? = 0)
-      `).run(finalTitle, storeAmount, finalCategory, finalSubcat,
-             finalConfirm ? 1 : 0,
-             accountProvided ? 1 : 0, finalVirtual ? null : accountValue,
-             parentId, cutoffDate, parent.recurrence_confirm);
     }
+    // Was danach noch steht, bekommt die neuen Werte - auch bei neuem Raster die
+    // offenen Vorkommen vor `gridStart`. Ein bestaetigtes ist gebucht wie eins
+    // vor heute und bleibt, wie es ist (#1742, #3489).
+    // `account_id` folgt derselben CASE-Form wie an der Definition: ein nicht
+    // mitgesendetes Feld lässt die Zuordnung in Ruhe. Eine virtuelle Serie gibt
+    // ihr Konto nicht weiter - ihre Instanzen sind Planwerte, und
+    // `generateRecurringInstances` hält es genauso.
+    db.get().prepare(`
+      UPDATE budget_entries SET
+        title       = ?,
+        amount      = ?,
+        category    = ?,
+        subcategory = ?,
+        is_pending  = ?,
+        account_id  = CASE WHEN ? = 1 THEN ? ELSE account_id END
+      WHERE recurrence_parent_id = ? AND date >= ? AND confirmed_at IS NULL
+    `).run(finalTitle, storeAmount, finalCategory, finalSubcat,
+           finalConfirm ? 1 : 0,
+           accountProvided ? 1 : 0, finalVirtual ? null : accountValue,
+           parentId, cutoffDate);
 
     // 5. Sichtbarkeit: jede Instanz, ohne Schnitt (siehe nextVisibility).
     if (nextVisibility) {
@@ -1007,9 +984,9 @@ router.put('/:id/series', validateRequest(), (req, res) => {
       replaceSeriesResponsibles(parentId, req.body.responsible_user_ids);
       if (anchorAhead) replaceResponsibles(parentId, req.body.responsible_user_ids);
       const future = db.get().prepare(
-        'SELECT id FROM budget_entries WHERE recurrence_parent_id = ? AND date >= ?'
+        'SELECT id FROM budget_entries WHERE recurrence_parent_id = ? AND date >= ? AND confirmed_at IS NULL'
       ).all(parentId, cutoffDate);
-      for (const row of future) if (!confirmedIds.has(row.id)) replaceResponsibles(row.id, req.body.responsible_user_ids);
+      for (const row of future) replaceResponsibles(row.id, req.body.responsible_user_ids);
     });
   }
 
@@ -1239,7 +1216,8 @@ router.put('/:id', validateRequest(), (req, res) => {
       || finalCount !== entry.recurrence_interval_count
       || finalVirtual !== entry.recurrence_virtual
       || finalRrule !== entry.recurrence_rule);
-    const cutoffDate = gridChanged ? todayKey(database) : null;
+    const gridStart = gridChanged
+      ? gridStartAfterConfirmed(database, entry, runningSeries.start_date, todayKey(database)) : '';
 
     // WIRD EINE EINZELBUCHUNG HIER ZUR SERIE (#1035), legt der Trigger aus
     // v228 die Definition an, aber ohne `end_date` - die Spalte existiert nur
@@ -1260,7 +1238,7 @@ router.put('/:id', validateRequest(), (req, res) => {
 
     withTx(database, () => {
       if (endDateProvided && runningSeries) applySeriesEnd(database, id, vEndDate.value);
-      if (gridChanged) freezeSeriesPast(database, id, cutoffDate);
+      if (gridChanged) freezeSeriesPast(database, id, gridStart);
 
       database.prepare(`
         UPDATE budget_entries
@@ -1276,6 +1254,7 @@ router.put('/:id', validateRequest(), (req, res) => {
             recurrence_virtual     = ?,
             recurrence_confirm     = ?,
             is_pending             = ?,
+            confirmed_at           = CASE WHEN ? = is_pending THEN confirmed_at WHEN is_pending = 1 THEN ? END,
             recurrence_full_amount = ?,
             visibility             = COALESCE(?, visibility),
             account_id             = CASE WHEN ? = 1 THEN ? ELSE account_id END
@@ -1293,6 +1272,7 @@ router.put('/:id', validateRequest(), (req, res) => {
         finalVirtual,
         finalConfirm,
         finalPending,
+        finalPending, confirmationTime(),
         nextFull,
         nextVisibility,
         accountProvided ? 1 : 0,
@@ -1300,6 +1280,7 @@ router.put('/:id', validateRequest(), (req, res) => {
         id
       );
 
+      settleDueDay(database, entry, date);
       if (entry.transfer_entry_id) mirrorTransfer(database, id);
 
       if (linkedPayment) {
@@ -1317,11 +1298,7 @@ router.put('/:id', validateRequest(), (req, res) => {
       }
 
       if (runningSeries) applySeriesConfirm(database, entry, finalConfirm);
-      if (gridChanged) {
-        database.prepare('DELETE FROM budget_entries WHERE recurrence_parent_id = ? AND date >= ?')
-          .run(id, cutoffDate);
-        database.prepare('UPDATE budget_series SET grid_from = ? WHERE anchor_id = ?').run(cutoffDate, id);
-      }
+      if (gridChanged) moveSeriesGrid(database, id, gridStart);
 
       // Nach der UPDATE oben hat der v228-Trigger die Definition angelegt
       // (siehe Kommentar vor `becomingSeries`) - end_date greift hier, nicht
@@ -1396,10 +1373,12 @@ router.patch('/:id/confirm', validateRequest(), (req, res) => {
   db.get().prepare(`
     UPDATE budget_entries
        SET is_pending = 0,
+           confirmed_at = ?,
            amount     = ?,
            date       = COALESCE(?, date)
      WHERE id = ?
-  `).run(nextAmount, req.body.date ?? null, id);
+  `).run(confirmationTime(), nextAmount, req.body.date ?? null, id);
+  settleDueDay(db.get(), entry, req.body.date);
   if (entry.transfer_entry_id) {
     if (!nextAmount) throw new Error('A transfer cannot have a zero amount');
     mirrorTransfer(db.get(), id);

@@ -213,6 +213,43 @@ test('deleting one recurring instance deletes both legs and skips both anchors o
   assertPair(...await instances(anchor, '2045-03'));
 });
 
+test('#3489: a transfer confirmed on another date settles the due day on both legs, and a series change keeps it', async () => {
+  const anchor = await create({ is_recurring: true, recurrence_confirm: true });
+  const [first] = await instances(anchor);
+  assert.equal((await call('PATCH', `/${first.id}/confirm`, { amount: 120, date: '2045-02-14' })).status, 200);
+  const february = await instances(anchor);
+  assert.equal(february.length, 2, 'no second pair on the due day');
+  assertPair(...february);
+  assert.ok(february[0].confirmed_at);
+  assert.equal(february[0].confirmed_at, february[1].confirmed_at, 'both legs carry the mark');
+  assert.deepEqual(db.prepare("SELECT parent_id FROM budget_recurrence_skipped WHERE date = '2045-02-10' ORDER BY parent_id").pluck().all(),
+    [anchor.id, anchor.transfer_entry_id].sort((a, b) => a - b), 'the due day is settled for both series');
+  await instances(anchor, '2045-03');
+
+  const series = { title: 'Transfer', amount: 100, date: '2045-01-10', from_account_id: anchor.account_id, to_account_id: row(anchor.transfer_entry_id).account_id,
+    is_recurring: true, recurrence_confirm: true };
+  let res = await call('PUT', `/transfers/${anchor.id}/series`, { ...series, amount: 90 });
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  assert.deepEqual((await instances(anchor)).map(e => [e.amount, e.date, e.is_pending]), [[-120, '2045-02-14', 0], [120, '2045-02-14', 0]]);
+  assert.deepEqual((await instances(anchor, '2045-03')).map(e => [e.amount, e.is_pending]), [[-90, 1], [90, 1]]);
+
+  // Monthly to weekly: the pair of 10 February covers the time up to 10 March.
+  res = await call('PUT', `/transfers/${anchor.id}/series`, { ...series, amount: 90, recurrence_interval: 'weekly' });
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  assert.deepEqual((await instances(anchor)).map(e => e.date), ['2045-02-14', '2045-02-14']);
+  assert.deepEqual([...new Set((await instances(anchor, '2045-03')).map(e => e.date))].sort(), ['2045-03-14', '2045-03-21', '2045-03-28']);
+});
+
+test('#3489: a transfer booked by hand counts as confirmed, set back to open it does not', async () => {
+  const anchor = await create({ is_recurring: true, recurrence_confirm: true });
+  const [first, second] = await instances(anchor);
+  const both = () => [row(first.id), row(second.id)].map(e => [e.is_pending, Boolean(e.confirmed_at)]);
+  await call('PUT', `/transfers/${first.id}`, { is_pending: false });
+  assert.deepEqual(both(), [[0, true], [0, true]]);
+  await call('PUT', `/transfers/${first.id}`, { is_pending: true });
+  assert.deepEqual(both(), [[1, false], [1, false]]);
+});
+
 test('#1742: an end_date sent to one leg of a running transfer series ends neither leg', async () => {
   const anchor = await create({ is_recurring: true });
   const generated = await instances(anchor);

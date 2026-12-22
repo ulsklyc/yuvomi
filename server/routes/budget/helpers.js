@@ -493,7 +493,7 @@ function occurrenceWriter(database) {
  * @param {string} month  YYYY-MM
  * @returns {string[]}
  */
-function seriesDatesInMonth(orig, month) {
+export function seriesDatesInMonth(orig, month) {
   let dates;
   if (!orig.recurrence_virtual) {
     dates = occurrenceDatesInMonth(orig.start_date, orig.recurrence_interval || 'monthly',
@@ -588,7 +588,8 @@ export function materializeSeriesStart(database, anchorId) {
  * genau die Luecken wieder auf, die das Einfrieren schliesst.
  * @param {import('better-sqlite3-multiple-ciphers').Database} database
  * @param {number} anchorId
- * @param {string} cutoffDate  YYYY-MM-DD, heute in der Haushaltszone
+ * @param {string} cutoffDate  YYYY-MM-DD, aus gridStartAfterConfirmed(): heute in der
+ *   Haushaltszone oder der Tag nach dem Zeitraum der letzten bestaetigten Buchung
  * @returns {number} neu angelegte Vorkommen
  */
 export function freezeSeriesPast(database, anchorId, cutoffDate) {

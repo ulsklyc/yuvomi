@@ -19,6 +19,7 @@ export interface BudgetEntry {
   account_id?: number | null;
   is_recurring?: number | boolean;
   is_pending?: number | boolean;
+  confirmed_at?: string | null;
   recurrence_parent_id?: number | null;
   recurrence_virtual?: number | boolean;
   recurrence_interval?: string | null;

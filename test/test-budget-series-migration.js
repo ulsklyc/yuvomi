@@ -19,6 +19,7 @@
  *            sie per CASCADE mit.
  *        v229 (#1545) gibt der Definition ihren eigenen Starttag, gefuellt aus
  *        dem Datum der ersten Buchung; geprueft an der echten Kette bis v228.
+ *        v296 (#3489) traegt `confirmed_at` fuer den Bestand nach.
  * Ausfuehren: node --test test/test-budget-series-migration.js
  */
 
@@ -340,5 +341,33 @@ test('v229: die Trigger nehmen den Starttag aus der Buchung mit', () => {
   // Ein Update nur des Datums fasst den Starttag nicht an (#1545).
   db.prepare("UPDATE budget_entries SET date = '2026-02-04' WHERE id = ?").run(ids.rent);
   assert.equal(definition(db, ids.rent).start_date, '2026-02-03');
+  db.close();
+});
+
+// ── v296 (#3489): das Merkmal "bestaetigt" fuer den Bestand ─────────────────
+
+test('v296: was bis dahin als bestaetigt galt, bekommt das Merkmal - sonst nichts', () => {
+  const db = new Database(join(tempDir('yuvomi-seriesmig-'), 'db.sqlite'));
+  db.pragma('foreign_keys = ON');
+  migrate(db, MIGRATIONS.filter((m) => m.version < 296));
+  const user = db.prepare("INSERT INTO users (username, display_name, password_hash, role) VALUES ('anna', 'anna', 'x', 'member')").run().lastInsertRowid;
+  const add = db.prepare(`
+    INSERT INTO budget_entries (title, amount, category, subcategory, date, is_recurring, recurrence_confirm,
+      is_pending, recurrence_parent_id, created_by, created_at, updated_at)
+    VALUES (?, -40, 'housing', 'utilities', ?, ?, ?, ?, ?, ?, '2026-01-02T03:04:05Z', '2026-02-03T04:05:06Z')
+  `);
+  const row = (title, date, { recurring = 0, confirm = 0, pending = 0, parent = null } = {}) => (
+    add.run(title, date, recurring, confirm, pending, parent, user).lastInsertRowid);
+  const waiting = row('mit', '2026-01-01', { recurring: 1, confirm: 1 });
+  const plain = row('ohne', '2026-01-01', { recurring: 1 });
+  row('mit bestaetigt', '2026-02-01', { parent: waiting });
+  row('mit offen', '2026-03-01', { parent: waiting, pending: 1 });
+  row('ohne erzeugt', '2026-02-01', { parent: plain });
+  row('einzeln', '2026-02-01');
+  row('einzeln offen', '2026-02-01', { pending: 1 });
+
+  migrate(db, MIGRATIONS);
+  const marked = db.prepare('SELECT title, confirmed_at FROM budget_entries WHERE confirmed_at IS NOT NULL').all();
+  assert.deepEqual(marked, [{ title: 'mit bestaetigt', confirmed_at: '2026-02-03T04:05:06Z' }]);
   db.close();
 });

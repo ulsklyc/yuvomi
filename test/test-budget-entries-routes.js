@@ -2250,6 +2250,135 @@ test('#1742: ein Enddatum falscher Gestalt scheitert auf jedem Weg am Schema mit
   }
 });
 
+// ── #3489: eine bestaetigte Buchung geht nie verloren und verdoppelt sich nie ─
+
+const occurrenceOn = (/** @type {any} */ anchor, /** @type {string} */ date) => db.prepare(
+  'SELECT id FROM budget_entries WHERE recurrence_parent_id = ? AND date = ?').get(anchor, date).id;
+const openMonths = async (/** @type {string[]} */ ...months) => { for (const month of months) await call('GET', `/?month=${month}`); };
+const confirmedAt = (/** @type {any} */ id) => db.prepare('SELECT confirmed_at FROM budget_entries WHERE id = ?').get(id).confirmed_at;
+
+test('#3489: mit anderem Datum bestaetigt gilt der Faelligkeitstag als erledigt', async () => {
+  for (const [date, label] of [['2090-02-04', 'spaeter'], ['2090-01-30', 'frueher']]) {
+    const anchor = insertSeries(`moved ${label}`, '2090-01-01', []);
+    await call('PUT', `/${anchor}/series`, { body: { recurrence_confirm: 1 } });
+    await openMonths('2090-02');
+    const r = await call('PATCH', `/${occurrenceOn(anchor, '2090-02-01')}/confirm`, { body: { date } });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    await openMonths('2090-01', '2090-02', '2090-03');
+    assert.deepEqual(occurrences(anchor), [`${date} -40 gebucht`, '2090-03-01 -40 offen'], label);
+  }
+});
+
+test('#3489: eine offene Buchung auf einen anderen Tag gelegt entsteht am alten nicht noch einmal', async () => {
+  const anchor = insertSeries('moved open', '2090-01-01', []);
+  await openMonths('2090-02');
+  const r = await call('PUT', `/${occurrenceOn(anchor, '2090-02-01')}`, { body: { date: '2090-02-04' } });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  await openMonths('2090-02');
+  assert.deepEqual(occurrences(anchor), ['2090-02-04 -40 gebucht']);
+});
+
+test('#3489: das Bestaetigen setzt das Merkmal, wieder auf offen stellen nimmt es zurueck, eine Einzelbuchung bekommt es auch', async () => {
+  const { anchor, february } = await confirmedSeries('mark');
+  assert.match(confirmedAt(february), /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/);
+  const march = occurrenceOn(anchor, '2090-03-01');
+  assert.equal(confirmedAt(march), null);
+  await call('PUT', `/${march}`, { body: { is_pending: 0 } });
+  assert.ok(confirmedAt(march), 'von Hand auf gebucht gestellt ist bestaetigt');
+  await call('PUT', `/${march}`, { body: { title: 'x' } });
+  assert.ok(confirmedAt(march), 'eine andere Aenderung laesst es stehen');
+  await call('PUT', `/${march}`, { body: { is_pending: 1 } });
+  assert.equal(confirmedAt(march), null);
+  const single = insertEntry({ date: '2090-01-05', is_pending: 1 });
+  await call('PATCH', `/${single}/confirm`, { body: {} });
+  assert.ok(confirmedAt(single));
+});
+
+for (const [route, path] of [['PUT /:id/series', '/series'], ['PUT /:id', '']]) {
+  test(`#3489: ${route}: monatlich zu woechentlich beginnt nach dem Zeitraum der bestaetigten Buchung`, async () => {
+    const { anchor, february } = await confirmedSeries(`to-weekly${path}`);
+    const r = await call('PUT', `/${anchor}${path}`, { body: { recurrence_interval: 'weekly' } });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    await openMonths('2090-02', '2090-03');
+    // 1.1.2090 ist ein Sonntag: das neue Raster faellt auf Sonntage, ab 1. Maerz.
+    assert.deepEqual(occurrences(anchor), ['2090-02-01 -41 gebucht', '2090-03-05 -40 offen', '2090-03-12 -40 offen',
+      '2090-03-19 -40 offen', '2090-03-26 -40 offen']);
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM budget_entries WHERE id = ? AND amount = -41').get(february).n, 1);
+  });
+
+  test(`#3489: ${route}: woechentlich zu monatlich, Betrag und Datum der bestaetigten bleiben`, async () => {
+    const anchor = insertSeries(`to-monthly${path}`, '2090-01-01', []);
+    await call('PUT', `/${anchor}/series`, { body: { recurrence_confirm: 1, recurrence_interval: 'weekly' } });
+    await openMonths('2090-02');
+    const id = occurrenceOn(anchor, '2090-02-12');
+    await call('PATCH', `/${id}/confirm`, { body: { amount: 44, date: '2090-02-14' } });
+    const r = await call('PUT', `/${anchor}${path}`, { body: { recurrence_interval: 'monthly' } });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    await openMonths('2090-02', '2090-03', '2090-04');
+    const rows = occurrences(anchor).filter((/** @type {string} */ row) => row >= '2090-02');
+    assert.deepEqual(rows, ['2090-02-05 -40 offen', '2090-02-14 -44 gebucht', '2090-03-01 -40 offen', '2090-04-01 -40 offen'],
+      'die offene davor bleibt im alten Rhythmus, danach gilt der neue');
+  });
+
+  test(`#3489: ${route}: ohne bestaetigte Buchung ab heute gilt der neue Rhythmus ab heute`, async () => {
+    const anchor = insertSeries(`none-confirmed${path}`, '2090-01-01', []);
+    await call('PUT', `/${anchor}/series`, { body: { recurrence_confirm: 1 } });
+    await openMonths('2090-02', '2090-03');
+    const r = await call('PUT', `/${anchor}${path}`, { body: { recurrence_interval: 'yearly' } });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    await openMonths('2090-02', '2090-03');
+    assert.deepEqual(occurrences(anchor), []);
+    assert.equal(db.prepare('SELECT grid_from FROM budget_series WHERE anchor_id = ?').get(anchor).grid_from, todayKeyOf1546());
+  });
+
+  test(`#3489: ${route}: Bestaetigung aus, spaeter ein Ende: die bestaetigte bleibt`, async () => {
+    const { anchor } = await confirmedSeries(`off-then-end${path}`);
+    await call('PUT', `/${anchor}${path}`, { body: { recurrence_confirm: 0 } });
+    const r = await call('PUT', `/${anchor}${path}`, { body: { end_date: '2090-01-15' } });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.deepEqual(occurrences(anchor), ['2090-02-01 -41 gebucht']);
+  });
+}
+
+test('#3489: vor dem Faelligkeitstag bestaetigt deckt die Buchung trotzdem ihren Zeitraum ab', async () => {
+  const anchor = insertSeries('early', '2090-01-01', []);
+  await call('PUT', `/${anchor}/series`, { body: { recurrence_confirm: 1 } });
+  await openMonths('2090-02');
+  await call('PATCH', `/${occurrenceOn(anchor, '2090-02-01')}/confirm`, { body: { date: '2090-01-30' } });
+  await call('PUT', `/${anchor}/series`, { body: { recurrence_interval: 'weekly' } });
+  await openMonths('2090-02', '2090-03');
+  assert.deepEqual(occurrences(anchor).slice(0, 2), ['2090-01-30 -40 gebucht', '2090-03-05 -40 offen'],
+    'der uebersprungene 1. Februar ist kein Beginn des neuen Rhythmus');
+});
+
+test('#3489: Bestaetigung aus und wieder ein: die bestaetigte Buchung bleibt gebucht', async () => {
+  for (const path of ['', '/series']) {
+    const { anchor } = await confirmedSeries(`off-on${path}`);
+    await call('PUT', `/${anchor}${path}`, { body: { recurrence_confirm: 0 } });
+    await call('PUT', `/${anchor}${path}`, { body: { recurrence_confirm: 1 } });
+    assert.deepEqual(occurrences(anchor), ['2090-02-01 -41 gebucht', '2090-03-01 -40 offen'], path);
+  }
+});
+
+test('#3489: neuer Rhythmus und neuer Betrag zusammen: die offene Buchung vor dem Wechsel bekommt den Betrag, die bestaetigte nicht', async () => {
+  const anchor = insertSeries('rhythm-and-value', '2090-01-01', []);
+  await call('PUT', `/${anchor}/series`, { body: { recurrence_confirm: 1 } });
+  await openMonths('2090-02', '2090-03');
+  await call('PATCH', `/${occurrenceOn(anchor, '2090-03-01')}/confirm`, { body: { amount: 41 } });
+  const r = await call('PUT', `/${anchor}/series`, { body: { recurrence_interval: 'yearly', amount: -50 } });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual(occurrences(anchor), ['2090-02-01 -50 offen', '2090-03-01 -41 gebucht']);
+});
+
+test('#3489: die ganze Serie oder die einzelne Buchung ausdruecklich loeschen geht weiter', async () => {
+  const one = await confirmedSeries('delete-one');
+  assert.equal((await call('DELETE', `/${one.february}`)).status, 204);
+  assert.deepEqual(occurrences(one.anchor), ['2090-03-01 -40 offen']);
+  const all = await confirmedSeries('delete-all');
+  assert.equal((await call('DELETE', `/${all.anchor}/series`)).status, 204);
+  assert.deepEqual(occurrences(all.anchor), []);
+});
+
 // ── #2403: blank title falls back to subcategory or category ────────────────
 
 test('#2403: blank title falls back to localized subcategory label when one is given', async () => {

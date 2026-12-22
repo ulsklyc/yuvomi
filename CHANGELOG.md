@@ -181,6 +181,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   waits for your confirmation, any change to the whole series, even just the title, set the
   payments you had already confirmed from today on back to open and replaced their amount with that
   of the series. They now stay as you confirmed them.
+- **A confirmed budget payment is no longer doubled or lost** (#3489). Confirming a payment of a
+  recurring series with another date left its original day free, and the next look at the month
+  created a second payment there. Changing the rhythm of a series deleted payments you had already
+  confirmed for a later day. Both are fixed, also for recurring transfers: the new rhythm now
+  begins after the last payment you confirmed. Yuvomi also remembers that a payment was confirmed,
+  so it stays when you later switch the confirmation off or give the series an end date.
 - **The page for browsers that are too old no longer throws in exactly those browsers.**
   `night-hours.js` handed `globalThis` (ES2020) to its wrapper, so a browser without it logged a
   ReferenceError on that page and the night hours stayed unset there. It now falls back to the
