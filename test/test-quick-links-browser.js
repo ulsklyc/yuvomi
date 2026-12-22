@@ -10,7 +10,7 @@
  *          wins, (c) rebuilds per state change, (d) CSP violations, (e) render
  *          time (median of 50, reported, not asserted).
  * Run: npm run test:quick-links-browser (builds the test layout first, hangs in
- *      test:document-guards and in the CI job `fasting-browser`).
+ *      test:document-guards and in the CI job `renderer-browser`).
  *
  * Behaviour only: the suite reads no source text. It drives the module the
  * dashboard tile imports (`/components/quick-links-manager.js`) inside the
