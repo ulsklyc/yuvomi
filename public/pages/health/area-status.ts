@@ -61,13 +61,13 @@ function cycleStatusText(periods: CyclePeriodRow[], settings: Partial<CycleSetti
 }
 
 const AREA_STATUS = {
-  async vitals(read: AreaRead) {
-    return vitalsStatusText(await read('vitals', '/health/vitals'));
+  async vitals(read: AreaRead, own: string) {
+    return vitalsStatusText(await read('vitals', `/health/vitals${own}`));
   },
-  async cycle(read: AreaRead) {
+  async cycle(read: AreaRead, own: string) {
     const [periods, logs] = await Promise.all([
-      read('cycle_periods', '/health/cycle/periods'),
-      read('cycle_logs', '/health/cycle/logs'),
+      read('cycle_periods', `/health/cycle/periods${own}`),
+      read('cycle_logs', `/health/cycle/logs${own}`),
     ]);
     let settings = {};
     try { settings = (await read('cycle_settings', '/health/cycle/settings')) || {}; } catch { settings = {}; }
@@ -79,8 +79,8 @@ const AREA_STATUS = {
     if (!Number.isFinite(start)) return '';
     return `${t('health.fasting.elapsed')}: ${formatFastingDuration((Date.now() - start) / 60000)}`;
   },
-  async meds(read: AreaRead) {
-    return medsStatusText(await read('medications', '/health/medications'));
+  async meds(read: AreaRead, own: string) {
+    return medsStatusText(await read('medications', `/health/medications${own}`));
   },
   async prevention(read: AreaRead) {
     const due = ((await read('prevention_due', '/health/prevention/due')) || []).slice().sort((a: DueRecord, b: DueRecord) => a.days_left - b.days_left);
@@ -93,16 +93,16 @@ const AREA_STATUS = {
         : t('health.prevention.dueInDays', { count: item.days_left });
     return `${item.type_name} · ${when}`;
   },
-  async labs(read: AreaRead) {
-    const reports = (await read('labs', '/health/labs')) || [];
+  async labs(read: AreaRead, own: string) {
+    const reports = (await read('labs', `/health/labs${own}`)) || [];
     const latest = reports.reduce((best: LabReportRow | null, r: LabReportRow) => (!best || String(r.report_date) > String(best.report_date) ? r : best), null);
     if (!latest) return '';
     const sum = summarizeReport(latest);
     const date = dateText(latest.report_date);
     return sum.hasAbnormal ? `${date} · ${t('health.labs.abnormalBadge', { count: sum.abnormal })}` : date;
   },
-  async activity(read: AreaRead) {
-    const rows = (await read('activities', '/health/activities')) || [];
+  async activity(read: AreaRead, own: string) {
+    const rows = (await read('activities', `/health/activities${own}`)) || [];
     const latest = rows.reduce((best: ActivityRow | null, r: ActivityRow) => (!best || String(r.performed_at) > String(best.performed_at) ? r : best), null);
     if (!latest) return '';
     const preset = activityType(latest.type);
@@ -147,11 +147,14 @@ function setAreaStatus(id: string, text: string) {
 export async function refreshAreaStatus(id: string, read: AreaRead = readRoute) {
   const load = AREA_STATUS[id as keyof typeof AREA_STATUS];
   if (!load || !isAvailableArea(id)) return;
-  if (healthPersonIsOther(healthState.healthUser?.id)) { setAreaStatus(id, ''); return; }
+  const me = healthState.healthUser?.id;
+  if (healthPersonIsOther(me)) { setAreaStatus(id, ''); return; }
+  // Without the own id the lists would answer for everyone: leave the line empty.
+  if (me == null) return;
   const gen = healthState._statusGen;
   let text = '';
   try {
-    text = await load(read);
+    text = await load(read, `?user_id=${me}`);
   } catch (err) {
     if (!Number.isInteger((err as { status?: unknown })?.status)) console.error(`[Health] area status ${id}:`, err);
     return;
@@ -186,7 +189,8 @@ export function refreshAllAreaStatuses() {
     || (healthState._activeArea === HEALTH_OVERVIEW_ID && !overview.loaded);
   const loads = [];
   // All rows from one request (#2360); the overview of the own account shares it.
-  const read = readSummary(loadHealthSummary());
+  const me = healthState.healthUser?.id;
+  const read = me == null ? readRoute : readSummary(loadHealthSummary(me));
   for (const area of HEALTH_AREAS({ cycleEnabled: healthState.cycleEnabled, fastingEnabled: healthState.fastingEnabled })) {
     if (overviewProvides && OVERVIEW_DERIVED.has(area.id)) continue;
     loads.push(refreshAreaStatus(area.id, read));

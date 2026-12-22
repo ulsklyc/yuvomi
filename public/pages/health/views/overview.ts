@@ -75,14 +75,9 @@ async function mountOverview() {
   renderOverviewShell();
 }
 
-/**
- * Entering reads the overview from the summary (#2360). The own account asks
- * without a person, the request the area list shares, and keeps its own rows:
- * what `?user_id=<me>` answers (test/test-health-summary.js).
- */
+/** Entering reads the overview from the summary (#2360), the request the area list shares. */
 function entryRead(): AreaRead {
-  const own = overview.personId === overview.meId;
-  return readSummary(loadHealthSummary(own ? null : overview.personId, { fresh: true }), own ? overview.meId : null);
+  return readSummary(loadHealthSummary(overview.personId, { fresh: true }));
 }
 
 async function loadOverview(read: AreaRead = readRoute) {

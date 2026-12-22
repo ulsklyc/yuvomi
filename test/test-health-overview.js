@@ -468,7 +468,7 @@ test('2c: die Bedarfszeile zeigt die Zweitangabe nach einer Einnahme, vorher nic
 // #2360: entering asks GET /health/summary once; the area routes stay the fallback.
 const ROW_ROUTES = ['/health/vitals', '/health/medications', '/health/labs', '/health/activities', '/health/prevention/due', '/health/nutrition/summary', '/health/cycle/periods'];
 
-test('entering: one summary request fills the list, and the overview keeps only the own rows of it', async () => {
+test('entering: one summary request about the own account fills the list and the overview', async () => {
   const { withHealth } = await import('./health-harness.js');
   const data = {
     vitals: [
@@ -479,7 +479,11 @@ test('entering: one summary request fills the list, and the overview keeps only 
     cycle_periods: [], cycle_logs: [], cycle_settings: {}, fasting: { active: null },
     prevention_due: [], labs: [{ id: 4, user_id: 1, report_date: '2026-03-04', results: [] }], activities: [], nutrition: { totals: {} },
   };
-  await withHealth({ answers: { '/health/summary': { data } } }, ({ asked, container }) => {
+  // As the server answers (test/test-health-summary.js): with the own id only the own rows.
+  const summary = (/** @type {string} */ path) => ({ data: new URLSearchParams(path.split('?')[1]).get('user_id') === '1'
+    ? { ...data, vitals: data.vitals.filter((row) => row.user_id === 1), medications: [] }
+    : data });
+  await withHealth({ answers: { '/health/summary': summary } }, ({ asked, container }) => {
     const paths = asked.map((a) => a.split('?')[0]);
     assert.equal(paths.filter((p) => p === '/health/summary').length, 1, `${asked}`);
     assert.deepEqual(paths.filter((p) => ROW_ROUTES.includes(p)), [], 'no area route on entry');
@@ -500,4 +504,146 @@ test('entering: without a summary every area asks its own route', async () => {
     for (const route of ROW_ROUTES) assert.ok(paths.includes(route), `${route}: ${asked}`);
     assert.match(container.querySelector('[data-health-area-status="labs"]')?.textContent ?? '', /2026/);
   });
+});
+
+// #2360, review of #3468: the request under way, the account and the refusals.
+
+/** An answer the case releases by hand. */
+function held() {
+  /** @type {(value: unknown) => void} */
+  let release = () => {};
+  const promise = new Promise((resolve) => { release = resolve; });
+  return { promise, release };
+}
+
+/** The summary of one account: its lab date and weight say whose it is. */
+const summaryOf = (/** @type {number} */ person, /** @type {string} */ labDate, /** @type {number} */ weight = 70) => ({ data: {
+  vitals: [{ id: person, user_id: person, type: 'weight', value_num: weight, unit: 'kg', measured_at: `${labDate}T07:00` }],
+  medications: [], cycle_periods: [], cycle_logs: [], cycle_settings: {}, fasting: { active: null },
+  prevention_due: [], labs: [{ id: person, user_id: person, report_date: labDate, results: [] }], activities: [], nutrition: { totals: {} },
+} });
+
+const ADA = { id: 1, role: 'admin', display_name: 'Ada' };
+const BEN = { id: 2, role: 'member', display_name: 'Ben' };
+const BOTH = { data: [{ id: 1, display_name: 'Ada' }, { id: 2, display_name: 'Ben' }] };
+const labLine = (/** @type {any} */ container) => container.querySelector('[data-health-area-status="labs"]')?.textContent ?? '';
+
+test('account change: the next account never joins a summary request of the one before', async () => {
+  const { withHealth, settle } = await import('./health-harness.js');
+  const slow = held();
+  const asked = /** @type {string[]} */ ([]);
+  const desktop = { route: '/health/nutrition', width: 1280 };
+  await withHealth({ ...desktop, user: ADA, answers: { '/health/summary': () => slow.promise } }, (page) => { asked.push(...page.asked); });
+  await withHealth({ ...desktop, user: BEN, answers: { '/health/summary': summaryOf(2, '2026-03-04') } }, async ({ container, asked: second }) => {
+    slow.release(summaryOf(1, '2019-05-06'));
+    await settle(40);
+    asked.push(...second);
+    assert.match(labLine(container), /2026/, 'the second account reads its own lab date');
+    const summaries = asked.filter((path) => path.startsWith('/health/summary'));
+    assert.deepEqual(summaries.map((path) => new URLSearchParams(path.split('?')[1]).get('user_id')), ['1', '2'], 'one request per account, each with its own id');
+  });
+});
+
+test('account change: a request about the next account, sent by the one before, is not joined either', async () => {
+  const { withHealth, settle } = await import('./health-harness.js');
+  const slow = held();
+  const { __test: hooks } = await import('../public/pages/health/index.ts');
+  // The member list is module state and may be left over from an earlier case.
+  hooks.setViewStateForTest('overview', { members: [] });
+  // Ada looks at Ben: the summary about Ben, as Ada may see it, is still under way.
+  await withHealth({ user: ADA, session: [['yuvomi-health-person:1', '2']], answers: { '/family/members': BOTH, '/health/summary': () => slow.promise } },
+    ({ asked }) => { assert.ok(asked.some((path) => path.startsWith('/health/summary?user_id=2&')), `${asked}`); });
+  await withHealth({ route: '/health/nutrition', width: 1280, user: BEN, answers: { '/health/summary': summaryOf(2, '2026-03-04') } }, async ({ container, asked }) => {
+    slow.release(summaryOf(2, '2019-05-06'));
+    await settle(40);
+    assert.equal(asked.filter((path) => path.startsWith('/health/summary')).length, 1, `its own request: ${asked}`);
+    assert.match(labLine(container), /2026/);
+  });
+});
+
+test('entering again: a finished summary request is not kept', async () => {
+  const { withHealth } = await import('./health-harness.js');
+  const desktop = { route: '/health/nutrition', width: 1280 };
+  await withHealth({ ...desktop, answers: { '/health/summary': summaryOf(1, '2019-05-06') } }, ({ container }) => {
+    assert.match(labLine(container), /2019/);
+  });
+  await withHealth({ ...desktop, answers: { '/health/summary': summaryOf(1, '2026-03-04') } }, ({ container, asked }) => {
+    assert.equal(asked.filter((path) => path.startsWith('/health/summary')).length, 1, `asks anew: ${asked}`);
+    assert.match(labLine(container), /2026/, 'and shows the new state');
+  });
+});
+
+// #2069: the overview settles open dose attempts with what it loads, so it may
+// not take a request that started before the dose.
+test('overview: never takes a summary request that is already under way', async () => {
+  const { withHealth, settle } = await import('./health-harness.js');
+  const { update } = await import('../public/pages/health/index.ts');
+  const { overview } = await import('../public/pages/health/views/overview-model.ts');
+  const today = todayKey();
+  const withLogs = (/** @type {Array<Record<string, unknown>>} */ logs) => {
+    const answer = summaryOf(1, today);
+    answer.data.medications = /** @type {any} */ ([{ id: 3, user_id: 1, name: 'Ownol', active: 1, schedules: [], logs }]);
+    return answer;
+  };
+  const before = held();
+  let calls = 0;
+  const answers = { '/health/summary': () => (++calls === 1 ? before.promise : withLogs([{ id: 8, scheduled_at: `${today}T08:00`, status: 'taken' }])) };
+  await withHealth({ route: '/health/nutrition', width: 1280, answers }, async () => {
+    assert.equal(calls, 1, 'the area list asked and waits');
+    // The dose is taken now; then the overview opens.
+    await update({ path: '/health' });
+    await settle(40);
+    before.release(withLogs([]));
+    await settle(40);
+    assert.equal(calls, 2, 'a request of its own');
+    assert.deepEqual((overview.logsByMed[3] ?? []).map((row) => row.id), [8], 'the dose is in the overview');
+  });
+});
+
+/** Runs `fn` and returns what it wrote to console.warn and console.error about the summary. */
+async function summaryLines(/** @type {() => Promise<void>} */ fn) {
+  const { warn, error } = console;
+  const lines = /** @type {string[]} */ ([]);
+  console.warn = console.error = (...args) => { lines.push(args.map(String).join(' ')); };
+  try {
+    await fn();
+  } finally {
+    Object.assign(console, { warn, error });
+  }
+  return lines.filter((line) => line.includes('summary'));
+}
+
+test('a failed summary leaves one line in the console', async () => {
+  const { withHealth } = await import('./health-harness.js');
+  const lines = await summaryLines(() => withHealth({ answers: { '/health/summary': () => { throw Object.assign(new Error('nope'), { status: 500 }); } } }, () => {}));
+  assert.equal(lines.length, 1, `${lines}`);
+});
+
+test('a summary refused with 403 or 429 is not repeated area by area', async () => {
+  const { withHealth } = await import('./health-harness.js');
+  for (const status of [403, 429]) {
+    const answers = { '/health/summary': () => { throw Object.assign(new Error('no'), { status }); } };
+    for (const route of ['/health', '/health/nutrition']) {
+      await summaryLines(() => withHealth({ route, width: 1280, answers }, ({ asked }) => {
+        const paths = asked.map((a) => a.split('?')[0]);
+        // The nutrition view itself reads its own summary route; the list must not.
+        const rows = ROW_ROUTES.filter((path) => route !== '/health/nutrition' || path !== '/health/nutrition/summary');
+        assert.deepEqual(paths.filter((p) => rows.includes(p)), [], `${status} ${route}: ${asked}`);
+      }));
+    }
+  }
+});
+
+test('entering: the fallback and the later refresh ask for the own account by id', async () => {
+  const { withHealth, settle } = await import('./health-harness.js');
+  const { refreshAreaStatus } = await import('../public/pages/health/area-status.ts');
+  const answers = { '/health/summary': () => { throw Object.assign(new Error('nope'), { status: 500 }); } };
+  const own = /^\/health\/(vitals|medications|labs|activities|cycle\/periods|cycle\/logs)(\?|$)/;
+  await summaryLines(() => withHealth({ route: '/health/nutrition', width: 1280, user: BEN, answers }, async ({ asked }) => {
+    const entry = asked.filter((path) => own.test(path));
+    assert.equal(entry.length, 6, `${asked}`);
+    await refreshAreaStatus('labs');
+    await settle();
+    assert.deepEqual(asked.filter((path) => own.test(path) && !/[?&]user_id=2(&|$)/.test(path)), []);
+  }));
 });

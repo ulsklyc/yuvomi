@@ -228,17 +228,36 @@ test('the summary of the own account holds every area with its rows', async () =
   assert.ok(got.cycle_logs.filter((/** @type {any} */ row) => row.user_id !== ids.member).every((/** @type {any} */ row) => !('intimacy' in row)));
 });
 
-// The page draws the overview of the own account from the same answer, keeping
-// the rows of that account (public/pages/health/summary.ts): that selection must
-// be what the area route answers for `?user_id=<me>`.
-test('the own rows of the summary are the rows the routes answer for user_id=me', async () => {
-  for (const viewer of ['admin', 'member', 'caregiver', 'reader']) {
+// The page always names the person, the own account too (public/pages/health/summary.ts).
+// Naming oneself changes no right. The lists narrow to the own rows (#3501); the keys
+// that are about one person anyway answer the same with and without it.
+test('user_id=me: the own rows only, everything about one person unchanged', async () => {
+  for (const viewer of ['admin', 'member', 'caregiver', 'reader', 'child']) {
     const session = sessions[viewer];
     const all = (await call(session, 'GET', summaryPath())).body.data;
-    for (const key of ['vitals', 'medications', 'cycle_periods', 'cycle_logs']) {
-      const own = await call(session, 'GET', `/health${withUser(AREAS[key], ids[viewer])}`);
-      assert.deepEqual(all[key].filter((/** @type {any} */ row) => row.user_id === ids[viewer]), own.body.data, `${viewer}: ${key}`);
+    const res = await call(session, 'GET', summaryPath(ids[viewer]));
+    assert.equal(res.status, 200, viewer);
+    const own = res.body.data;
+    assert.deepEqual(Object.keys(own).sort(), Object.keys(all).sort(), `${viewer}: areas`);
+    for (const key of ['cycle_settings', 'fasting', 'prevention_due', 'nutrition']) {
+      assert.deepEqual(stable(own[key]), stable(all[key]), `${viewer}: ${key}`);
     }
+    for (const key of ['vitals', 'medications', 'cycle_periods', 'cycle_logs', 'labs', 'activities']) {
+      assert.deepEqual(own[key], all[key].filter((/** @type {any} */ row) => row.user_id === ids[viewer]), `${viewer}: ${key}`);
+      assert.ok(own[key].length, `${viewer}: ${key} has own rows`);
+    }
+  }
+});
+
+// `from`, `to` and `type` filter an area route. The summary hands its readers only
+// the person, so such a parameter may not narrow one key behind the page's back.
+test('the filters of the area routes do not reach the summary', async () => {
+  const plain = (await call(sessions.member, 'GET', summaryPath())).body.data;
+  const res = await call(sessions.member, 'GET', `${summaryPath()}&from=2999-01-01&to=2999-01-02&type=none`);
+  assert.equal(res.status, 200);
+  for (const key of ['vitals', 'cycle_periods', 'cycle_logs', 'labs', 'activities']) {
+    assert.ok(plain[key].length, `${key} has rows`);
+    assert.deepEqual(res.body.data[key], plain[key], key);
   }
 });
 
