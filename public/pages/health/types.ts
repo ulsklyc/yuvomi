@@ -299,6 +299,8 @@ export interface HealthPageState {
   md: ReturnType<typeof mountMasterDetail> | null;
   _panelsHost: HTMLElement | null;
   _activeArea: string | null;
+  /** The area asked for last; the narrow level change applies it a frame later. */
+  _wantedArea: string | null;
   _overviewScroll: number;
   _pushedFromOverview: boolean;
   _detailHead: HTMLElement | null;

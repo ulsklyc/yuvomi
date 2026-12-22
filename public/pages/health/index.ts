@@ -75,6 +75,7 @@ export async function render(container: HTMLElement, ctx: { user?: HealthUser | 
   healthState.md = null;
   healthState._panelsHost = null;
   healthState._activeArea = null;
+  healthState._wantedArea = null;
   healthState._overviewScroll = 0;
   healthState._pushedFromOverview = false;
   healthState._statusesRequested = false;
@@ -147,6 +148,9 @@ export async function render(container: HTMLElement, ctx: { user?: HealthUser | 
       </header>
       <div class="split-view health-split">
         <div class="split-view__list page-scrollport health-browse" data-scroll-port="health">
+          <!-- Schmal: die Buehne eines Bereichs, ueber der Liste; die der
+               Uebersicht steht darunter (areas-nav.ts, placePanels). -->
+          <div class="health-stage" data-health-area-stage></div>
           <!-- Telefon-Uebersicht: Person, Heute faellig und Schnell erfassen
                VOR der Bereichsliste (health-hoist.js, R14 P3). Die h2 steht
                vor dem Umzugsziel, nicht darin: die Karten bringen ihre h3 mit,

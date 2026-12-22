@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Switching between Health areas on a phone no longer jumps** (#2361). Opening an area and going
+  back now use the same sideways transition as Settings, and the title and the person picker stay
+  where they are. On the phone overview the export button now sits to the left of the person
+  picker. On systems with reduced motion the two views only fade.
+
 ## [2.101.0] - 2026-12-22
 
 ### Added
