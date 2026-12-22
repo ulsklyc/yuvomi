@@ -13,13 +13,20 @@ import { api } from '/api.js';
  * on the dashboard) are covered as well, because the way there and back
  * remounts the shell.
  */
-let pending: Promise<any> | null = null;
+/**
+ * The preferences as GET /preferences answers them (the `data` object). The values stay `any`:
+ * the sheets that read them are untyped JavaScript (settings/pages/, R2) and pass them on to
+ * typed helpers; `unknown` here would only move the cast into each of them. It narrows with R2.
+ */
+export type Preferences = Record<string, any>;
+
+let pending: Promise<Preferences> | null = null;
 
 export function resetPreferencesCache() {
   pending = null;
 }
 
-export function getPreferences(): Promise<any> {
+export function getPreferences(): Promise<Preferences> {
   if (!pending) {
     pending = api.get('/preferences')
       .then((response) => response?.data ?? {})

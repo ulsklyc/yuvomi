@@ -6,7 +6,7 @@
 import { t, getLocale, getNumberFormat } from '/i18n.js';
 import { html } from 'lit-html';
 import { repeat } from 'lit-html/directives/repeat.js';
-import { todayKey } from '/shared/date.js';
+import { todayKey } from '/shared/date.ts';
 import { mayWritePath } from '/utils/module-access.js';
 import { canChangeRecord } from '/permissions.js';
 import { inventoryState, state } from './state.ts';

@@ -5,7 +5,7 @@
 import { t } from '/i18n.js';
 import { DEFAULT_CATEGORY_NAME, categoryLabel } from '/utils/shopping-categories.js';
 import { locationLabel } from '/utils/pantry-locations.js';
-import { normalizePantryQuantity } from '/shared/pantry-units.js';
+import { normalizePantryQuantity } from '/shared/pantry-units.ts';
 import { matchesPantryFilter, pantryItemStatus, pantryProductStock, pantryStockStatus } from '/utils/pantry-status.js';
 import { state, pendingDeletes, pendingProductDeletes } from './state.ts';
 import { withIntent, quantityText, expiryBadge, stockBadge } from './format.ts';

@@ -7,7 +7,7 @@ import { wirePageSearch } from '/utils/page-search.js';
 import { findPageFab } from '/utils/fab.js';
 import { wireTablist } from '/utils/tablist.js';
 import { attachSegmentIndicator } from '/utils/segment-indicator.js';
-import { normalizeDocumentQuery } from '/utils/document-facets.js';
+import { normalizeDocumentQuery } from '/utils/document-facets.ts';
 import { docState, state, persistExpandedFolders } from './state.ts';
 import { stillShown } from './common.ts';
 import { loadDocuments } from './data.ts';

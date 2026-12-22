@@ -4,9 +4,9 @@
  */
 
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
-import { dateTimeText } from '/utils/date-format.js';
-import { mountLoadError } from '/utils/empty-state.js';
+import { esc } from '/utils/html.ts';
+import { dateTimeText } from '/utils/date-format.ts';
+import { mountLoadError } from '/utils/empty-state.ts';
 import { calState, state } from '../state.ts';
 import type { CalendarView } from '../state.ts';
 import { VIEWS } from '../constants.ts';

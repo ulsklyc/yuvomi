@@ -3,7 +3,7 @@
  */
 
 import { t } from '/i18n.js';
-import { dateText } from '/utils/date-format.js';
+import { dateText } from '/utils/date-format.ts';
 import { html, nothing } from 'lit-html';
 import { foreign, type Markup } from '/utils/lit-draw.ts';
 import { rowActionHtml } from '/utils/row-action.js';
@@ -14,9 +14,9 @@ import { rowActionHtml } from '/utils/row-action.js';
 
 import { hidesPrivacyControls } from '/utils/household.js';
 import { renderAvatarStack } from '/components/user-multi-select.js';
-import { expiryChipSpec, expiryViewerSpec } from '/shared/document-expiry.js';
-import { documentStorageBackend, documentThumbKind } from '/utils/document-thumbs.js';
-import { showsFolderChip, showsVisibility } from '/utils/document-facets.js';
+import { expiryChipSpec, expiryViewerSpec } from '/shared/document-expiry.ts';
+import { documentStorageBackend, documentThumbKind } from '/utils/document-thumbs.ts';
+import { showsFolderChip, showsVisibility } from '/utils/document-facets.ts';
 import { docState, state } from '../state.ts';
 import { mayManage } from '../access.ts';
 import { categoryLabels, CATEGORY_ICONS, formatFileSize } from '../common.ts';

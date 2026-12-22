@@ -4,8 +4,8 @@
  */
 
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
-import { resolveEventColor } from '/shared/event-color.js';
+import { esc } from '/utils/html.ts';
+import { resolveEventColor } from '/shared/event-color.ts';
 import { renderAvatarStack } from '/components/user-multi-select.js';
 import type { CalendarEvent } from './state.ts';
 

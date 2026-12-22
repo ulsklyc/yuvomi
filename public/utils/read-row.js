@@ -22,7 +22,7 @@
  */
 
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { esc } from '/utils/html.ts';
 
 /**
  * Eine Zeile der Leseansicht als HTML-String (fuer insertAdjacentHTML /

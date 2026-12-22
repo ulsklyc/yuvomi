@@ -4,7 +4,7 @@
  */
 
 import { t } from '/i18n.js';
-import { dateText } from '/utils/date-format.js';
+import { dateText } from '/utils/date-format.ts';
 import { openDetailView, closeDetailView, withPrimaryEdit } from '/components/detail-view.js';
 import { subsHooks } from '../state.ts';
 import { money, rowCategoryLabel, rowPaymentMethodLabel } from '../common.ts';

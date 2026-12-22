@@ -1,7 +1,7 @@
 import { t, formatTime } from '/i18n.js';
-import { parseLocalDateKey, addLocalDays } from '/shared/date.js';
-import { zonedDateKey, zonedTimeKey } from '/shared/timezone.js';
-import { localizeBirthdayEvent } from '/utils/birthday-event.js';
+import { parseLocalDateKey, addLocalDays } from '/shared/date.ts';
+import { zonedDateKey, zonedTimeKey } from '/shared/timezone.ts';
+import { localizeBirthdayEvent } from '/utils/birthday-event.ts';
 import type { OverviewData, OverviewEvent } from './state.ts';
 
 /* DER TAG EINES TERMINS IST DER TAG DER HAUSHALTSZONE, nicht der des Browsers.

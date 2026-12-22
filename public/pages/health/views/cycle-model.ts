@@ -3,7 +3,7 @@
  * Part of the health page; the entry and the order of the parts: health/index.ts.
  */
 
-import { todayKey } from '/shared/date.js';
+import { todayKey } from '/shared/date.ts';
 import { PHASE } from '/shared/health-cycle.js';
 import type { CycleState, HealthMember } from '../types.ts';
 

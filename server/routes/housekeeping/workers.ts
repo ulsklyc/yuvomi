@@ -53,7 +53,7 @@ import {
 } from './core.ts';
 
 // Startfarbe eines NEUEN Profils ohne eigene Wahl: die Vorgabe der geteilten
-// Nutzerfarben-Palette (public/utils/color.js USER_COLOR_DEFAULT, Cyan),
+// Nutzerfarben-Palette (public/utils/color.ts USER_COLOR_DEFAULT, Cyan),
 // nicht mehr #7C3AED - das ist im Dark exakt die Flaeche des Primaerknopfs
 // (Re-Critique 2026-09-28, P9). Ein bestehendes Profil behaelt beim
 // Speichern ohne Farbfeld seine gespeicherte Farbe; keine Migration.

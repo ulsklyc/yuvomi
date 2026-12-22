@@ -6,7 +6,7 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { html } from 'lit-html';
-import { REQUIRED_MARK } from '/utils/html.js';
+import { REQUIRED_MARK } from '/utils/html.ts';
 import { foreign } from '/utils/lit-draw.ts';
 import { openModal, closeModal, captureModalContext, confirmModal, refocusAfterRender, constraintErrors, reportFieldErrors } from '/components/modal.js';
 import { wireTablist } from '/utils/tablist.js';

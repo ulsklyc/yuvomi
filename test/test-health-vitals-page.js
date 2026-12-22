@@ -255,7 +255,7 @@ test('R21 D6: die Vitalwerte-Seite zeigt keine leere Kachel mehr - auf keiner Br
 
 test('R16: die Seite blaettert ueber die Bausteine, nicht ueber eigene Kalenderrechnung', async (t) => {
   const { vitalPeriodText } = await import('../public/pages/health/views/vital-sheet.ts');
-  const { dateRangeText } = await import('../public/utils/date-format.js');
+  const { dateRangeText } = await import('../public/utils/date-format.ts');
   const { weekSummary, stepActivityAnchor } = await import('../public/utils/health-activity.js');
   const heute = '2026-12-07';
   for (const range of /** @type {const} */ (['day', 'week', 'month', 'year'])) {
@@ -349,7 +349,7 @@ test('R18: die gezeichnete Kennzahlkarte in der Kaskade', async (t) => {
   }, R21_ROWS);
   // Grafikkontrast 3:1 der Linie gegen Karte und Well, beide Themes - mit dem
   // Gesundheitston, den tokens.css wirklich ausliefert.
-  const { contrastRatio } = await import('../public/utils/contrast.js');
+  const { contrastRatio } = await import('../public/utils/contrast.ts');
   const tokensCss = sheet('tokens.css');
   const wurzel = elementOf('<html><body></body></html>', 'html');
   const ton = (/** @type {string} */ schema) => tokensCss.value(wurzel, '--_family-health', { env: { ...DESKTOP, media: { ...DESKTOP.media, 'prefers-color-scheme': schema } } });

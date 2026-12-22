@@ -8,14 +8,14 @@ import { openModal as openSharedModal, lastInputWasKeyboard } from '/components/
 import { t } from '/i18n.js';
 import { draw, foreign, ElementAttributes, type Markup } from '/utils/lit-draw.ts';
 import { safeUrl } from '/utils/safe-url.ts';
-import { previewKind } from '/utils/document-preview.js';
+import { previewKind } from '/utils/document-preview.ts';
 import { fileShareSupport } from '/utils/web-share.js';
 import { rowActionHtml } from '/utils/row-action.js';
 import { hidesPrivacyControls } from '/utils/household.js';
 import { installPopoverMenus, popoverMenuHtml } from '/utils/popover-menu.js';
-import { documentStorageBackend } from '/utils/document-thumbs.js';
+import { documentStorageBackend } from '/utils/document-thumbs.ts';
 import { readRowHtml } from '/utils/read-row.js';
-import { DOCUMENT_DEFAULT_VISIBILITY, folderRepeatsCategory } from '/utils/document-facets.js';
+import { DOCUMENT_DEFAULT_VISIBILITY, folderRepeatsCategory } from '/utils/document-facets.ts';
 import { openPaperlessTags } from '/components/paperless-tags.js';
 import { docState, docHooks, state } from '../state.ts';
 import { mayManage } from '../access.ts';

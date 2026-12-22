@@ -413,7 +413,7 @@ test('vibrate: ruft navigator.vibrate auf wenn vorhanden', () => {
 });
 
 test('readable text color selects a WCAG-safe ink for arbitrary card colors', async () => {
-  const utilityUrl = new URL('../public/utils/color.js', import.meta.url);
+  const utilityUrl = new URL('../public/utils/color.ts', import.meta.url);
   assert.equal(existsSync(utilityUrl), true, 'expected a shared color contrast utility');
 
   const { getReadableTextColor } = await import(utilityUrl);

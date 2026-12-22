@@ -1,11 +1,11 @@
 /** Shared fasting preferences and record dialog, on Health, Settings and Dashboard. */
 import { api } from '/api.js';
 import { t, formatTime } from '/i18n.js';
-import { dateText } from '/utils/date-format.js';
-import { esc } from '/utils/html.js';
+import { dateText } from '/utils/date-format.ts';
+import { esc } from '/utils/html.ts';
 import { openModal, closeModal, confirmModal, refocusAfterRender, captureModalContext, isModalContextCurrent, reportFieldErrors, constraintErrors } from '/components/modal.js';
 import { FASTING_PRESETS, normalizeGoalHours, fastingDisplayModel, fastingNotificationAvailability, fastingServerDate, fastingServerClock, formatFastingClock } from '/utils/health-fasting.js';
-import { wallTimeValue, wallTimeInstant, wallTimeCandidates } from '/shared/timezone.js';
+import { wallTimeValue, wallTimeInstant, wallTimeCandidates } from '/shared/timezone.ts';
 import { moduleAccess } from '/permissions.js';
 import { updateFastingDial } from '/components/fasting-dial.js';
 import { fastingHelpHtml } from '/components/fasting-help.js';

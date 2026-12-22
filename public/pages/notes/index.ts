@@ -12,7 +12,7 @@
  */
 
 import { api } from '/api.js';
-import { lendPageStyle } from '/utils/component-style.js';
+import { lendPageStyle } from '/utils/component-style.ts';
 import { pruneMissingNoteCategoryIds } from '/utils/note-category-filter.js';
 import { state, notesHooks } from './state.ts';
 import { CHECKLIST_OPTS, readOnly } from './common.ts';

@@ -1,11 +1,11 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { dateTimeText } from '/utils/date-format.js';
-import { esc } from '/utils/html.js';
+import { dateTimeText } from '/utils/date-format.ts';
+import { esc } from '/utils/html.ts';
 import { confirmModal, refocusAfterRender } from '/components/modal.js';
 import { rowMenuHtml } from '/utils/row-action.js';
 import { installPopoverMenus } from '/utils/popover-menu.js';
-import { emptyStateEl } from '/utils/empty-state.js';
+import { emptyStateEl } from '/utils/empty-state.ts';
 import { getPreferences, savePreferences } from '/settings/preferences-cache.ts';
 import { bindDisclosure, createDisclosure, createInfoList, hintFoldHtml, thirdPartyStatusLabel } from '/settings/components.ts';
 import { toggleRowHtml } from '/components/toggle-row.ts';

@@ -4,9 +4,9 @@
  */
 
 import { t } from '/i18n.js';
-import { esc, fmtLocation } from '/utils/html.js';
+import { esc, fmtLocation } from '/utils/html.ts';
 import { hourOffset, hourGutterLabel, timeGridHoursHtml, timeGridHourLinesHtml } from '/utils/time-grid.js';
-import { getReadableTextColor } from '/utils/color.js';
+import { getReadableTextColor } from '/utils/color.ts';
 import { calState, state } from '../state.ts';
 import type { CalendarEvent, CalendarScheduleEntry, CalendarWasteOccurrence } from '../state.ts';
 import { DAY_RAIL_DAYS, VIEW_LABELS } from '../constants.ts';

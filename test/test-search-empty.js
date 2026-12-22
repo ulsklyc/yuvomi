@@ -17,7 +17,7 @@ import { installMiniDom, MiniElement } from './mini-dom.js';
 import { pageSource } from './page-files.js';
 
 installMiniDom();
-const { searchEmptyOptions, searchEmptyHTML, mountSearchEmpty } = await import('../public/utils/empty-state.js');
+const { searchEmptyOptions, searchEmptyHTML, mountSearchEmpty } = await import('../public/utils/empty-state.ts');
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
 
 test('der Baustein: Titel, Satz, Begriff als Chip, EINE Aktion "Suche zuruecksetzen"', () => {
@@ -46,7 +46,7 @@ test('gerendert: Chip mit escaptem Begriff, kein Begriff im Satz, ein Knopf', ()
   const onReset = () => {};
   assert.equal(searchEmptyOptions({ query: 'q', onReset }).actions[0].onClick, onReset, 'der Knopf ruft onReset');
   const target = new MiniElement('div');
-  mountSearchEmpty(target, { query: 'q', onReset });
+  mountSearchEmpty(/** @type {HTMLElement} */ (/** @type {unknown} */ (target)), { query: 'q', onReset });
   assert.match(target.innerHTML, /empty-state__term-text">q</, 'eingehaengt wie gerendert');
 });
 
