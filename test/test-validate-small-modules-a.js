@@ -550,7 +550,7 @@ const FRONTEND_CALLS = [
   ['calendar.js load', 'GET', '/api/v1/reminders', '/all', { query: { entity_type: 'event', entity_id: '7' } }],
   ['calendar.js save', 'PUT', '/api/v1/reminders', '/', { query: { entity_type: 'event', entity_id: '7' }, body: { remind_ats: ['2099-01-01T07:45:00', '2099-01-01T07:00:00'] } }],
   ['calendar.js remove', 'DELETE', '/api/v1/reminders', '/', { query: { entity_type: 'event', entity_id: '7' } }],
-  // public/settings/pages/notifications.js through public/api.js
+  // public/settings/pages/notifications.ts through public/api.js
   ['notifications.js providers', 'GET', '/api/v1/notifications', '/providers', {}],
   ['notifications.js list', 'GET', '/api/v1/notifications', '/channels', {}],
   ['notifications.js create ntfy', 'POST', '/api/v1/notifications', '/channels', { body: { provider: 'ntfy', name: 'Familie', enabled: true, config: { baseUrl: 'https://ntfy.sh', topic: 'family', priority: 'default', authType: 'token' }, secrets: { token: 'tk' } } }],

@@ -2,10 +2,24 @@ import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.ts';
 import { caldavTargetValue, SYNC_TARGET_LOCAL } from '/shared/sync-target.ts';
-import { getPreferences, savePreferences } from '/settings/preferences-cache.ts';
+import { getPreferences, savePreferences, type Preferences } from '/settings/preferences-cache.ts';
 import { createRetryState, settingRowHtml, settingSwitchRowHtml } from '/settings/components.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
 import { hidesPrivacyControls } from '/utils/household.ts';
+import type { SettingsRenderParams, SettingsUser } from '/settings/registry.ts';
+
+type ReminderList = {
+  accountId: number;
+  accountName: string;
+  listUrl: string;
+  listName?: string | null;
+};
+
+type ReminderTargetOption = {
+  value: string;
+  label: string;
+  group: string | null;
+};
 
 /**
  * Standardwerte, die nur für die eigenen neuen Aufgaben gelten (#695).
@@ -47,8 +61,8 @@ const SYNC_REMINDERS_PATH = '/settings/modules/tasks?section=sync-reminders';
  * kommt trotzdem aus dem geteilten Util - sie ist dieselbe Form wie beim
  * Kalender, und genau dafür gibt es das Modul.
  */
-export function reminderTargetOptions(lists, labels, current = '') {
-  const options = [{ value: SYNC_TARGET_LOCAL, label: labels.local, group: null }];
+export function reminderTargetOptions(lists: ReminderList[] | null | undefined, labels: { local: string; unavailable: string }, current = ''): ReminderTargetOption[] {
+  const options: ReminderTargetOption[] = [{ value: SYNC_TARGET_LOCAL, label: labels.local, group: null }];
 
   for (const list of lists || []) {
     options.push({
@@ -68,9 +82,9 @@ export function reminderTargetOptions(lists, labels, current = '') {
   return options;
 }
 
-function targetFieldHtml(options, current) {
+function targetFieldHtml(options: ReminderTargetOption[], current: string) {
   let html = '';
-  let openGroup = null;
+  let openGroup: string | null = null;
   for (const option of options) {
     if (option.group !== openGroup) {
       if (openGroup) html += '</optgroup>';
@@ -94,8 +108,8 @@ function targetFieldHtml(options, current) {
   `;
 }
 
-function visibilityFieldHtml(current) {
-  const opt = (v) => `<option value="${v}"${current === v ? ' selected' : ''}>${esc(t(`common.visibility.${v}`))}</option>`;
+function visibilityFieldHtml(current: string) {
+  const opt = (v: string) => `<option value="${v}"${current === v ? ' selected' : ''}>${esc(t(`common.visibility.${v}`))}</option>`;
   return `
         <div class="row-carrier settings-group">
           ${settingRowHtml({
@@ -106,7 +120,7 @@ function visibilityFieldHtml(current) {
         </div>`;
 }
 
-function lockedFieldHtml(checked) {
+function lockedFieldHtml(checked: boolean) {
   return `<div class="row-carrier settings-group">${settingSwitchRowHtml({
     label: t('settings.tasksDefaultLockedLabel'),
     description: t('settings.tasksDefaultLockedHint'),
@@ -116,7 +130,7 @@ function lockedFieldHtml(checked) {
   })}</div>`;
 }
 
-function emptyStateHtml(user) {
+function emptyStateHtml(user: SettingsUser | null | undefined) {
   const release = user?.role === 'admin'
     ? `
         <p class="form-hint">
@@ -129,7 +143,7 @@ function emptyStateHtml(user) {
 ${release}`;
 }
 
-function renderPage(container, preferences, lists, user) {
+function renderPage(container: HTMLElement, preferences: Preferences, lists: ReminderList[] | null, user: SettingsUser | null | undefined) {
   const current = preferences.tasks_default_target || '';
   const defaultVisibility = preferences.tasks_default_visibility || 'all';
   const defaultLocked = preferences.tasks_default_locked === true;
@@ -165,14 +179,14 @@ ${targetBody}      </div>
 
 // Instant-Save mit Rollback auf den letzten gespeicherten Wert, damit ein
 // abgelehnter Wert nicht sichtbar stehenbleibt.
-function bindEvents(container) {
+function bindEvents(container: HTMLElement) {
   container.querySelector('#tasks-sync-reminders-link')?.addEventListener('click', (event) => {
     if (!window.yuvomi?.navigate) return;
     event.preventDefault();
     window.yuvomi.navigate(SYNC_REMINDERS_PATH);
   });
 
-  const visibilitySelect = container.querySelector('#tasks-default-visibility');
+  const visibilitySelect = container.querySelector<HTMLSelectElement>('#tasks-default-visibility');
   if (visibilitySelect) {
     let persistedVisibility = visibilitySelect.value;
     visibilitySelect.addEventListener('change', async () => {
@@ -191,7 +205,7 @@ function bindEvents(container) {
     });
   }
 
-  const lockedToggle = container.querySelector('#tasks-default-locked');
+  const lockedToggle = container.querySelector<HTMLInputElement>('#tasks-default-locked');
   if (lockedToggle) {
     lockedToggle.addEventListener('change', async () => {
       const value = lockedToggle.checked;
@@ -208,7 +222,7 @@ function bindEvents(container) {
     });
   }
 
-  const targetSelect = container.querySelector('#tasks-default-target');
+  const targetSelect = container.querySelector<HTMLSelectElement>('#tasks-default-target');
   if (!targetSelect) return;
 
   let persisted = targetSelect.value;
@@ -232,18 +246,18 @@ function bindEvents(container) {
 // der sonst Feld oder Leerzustand stünden. Erneut versuchen baut den Abschnitt
 // neu auf und legt den Fokus dorthin, wo es weitergeht: aufs Feld, auf den
 // Leerzustand-Link oder, scheitert es wieder, auf den neuen Knopf.
-function mountTargetError(container, user) {
+function mountTargetError(container: HTMLElement, user: SettingsUser | null | undefined) {
   container.querySelector('.settings-card')?.appendChild(createRetryState({
     message: t('settings.tasksDefaultTargetLoadError'),
     onRetry: async () => {
       await render(container, { user });
-      container.querySelector('#tasks-default-target, #tasks-sync-reminders-link, .settings-retry-state__button')
+      container.querySelector<HTMLElement>('#tasks-default-target, #tasks-sync-reminders-link, .settings-retry-state__button')
         ?.focus?.({ preventScroll: true });
     },
   }));
 }
 
-export async function render(container, { user } = {}) {
+export async function render(container: HTMLElement, { user }: SettingsRenderParams = {}) {
   const [preferences, lists] = await Promise.all([
     getPreferences(),
     api.get('/tasks/sync-targets')

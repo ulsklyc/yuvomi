@@ -48,7 +48,16 @@ import { toggleRowHtml } from '/components/toggle-row.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { errorSentence, loadErrorSentence } from '/utils/friendly-error.ts';
 
-function showToast(message, tone = 'default') {
+type FeedWasteType = { id: number; name: string; color?: string | null };
+
+type FeedData = {
+  url: string;
+  showAssignees?: boolean;
+  includeBirthdays?: boolean;
+  type_ids: number[] | null;
+};
+
+function showToast(message: string, tone = 'default') {
   window.yuvomi?.showToast(message, tone);
 }
 
@@ -164,8 +173,10 @@ export const FEEDS = Object.freeze({
   },
 });
 
+type Feed = (typeof FEEDS)[keyof typeof FEEDS];
 
-function wasteFeedTypeRowsHtml(types, selectedIds) {
+
+function wasteFeedTypeRowsHtml(types: FeedWasteType[], selectedIds: number[] | null) {
   return types.map((type) => toggleRowHtml({
     control: 'switch',
     label: type.name,
@@ -176,7 +187,7 @@ function wasteFeedTypeRowsHtml(types, selectedIds) {
 }
 
 /** Was nur ein Feed kennt: Personen im Titel (Kalender), Arten (Entsorgung). */
-function extrasHtml(part, data, types) {
+function extrasHtml(part: keyof typeof FEEDS, data: FeedData, types: FeedWasteType[]) {
   if (part === 'calendar') {
     return `
     ${settingSwitchRowHtml({
@@ -207,7 +218,7 @@ function extrasHtml(part, data, types) {
   return '';
 }
 
-function renderFeed(host, part, feed, data, types) {
+function renderFeed(host: HTMLElement, part: keyof typeof FEEDS, feed: Feed, data: FeedData | null, types: FeedWasteType[]) {
   const on = Boolean(data);
   const urlId = `${part}-feed-url`;
   host.replaceChildren();
@@ -229,25 +240,25 @@ function renderFeed(host, part, feed, data, types) {
           <label class="settings-setting-row__label" for="${urlId}">${feed.text.urlLabel()}</label>
         </div>
         <div class="settings-setting-row__control">
-          <input id="${urlId}" class="form-input" type="text" readonly value="${esc(data.url)}" aria-describedby="${urlId}-hint">
+          <input id="${urlId}" class="form-input" type="text" readonly value="${esc(data!.url)}" aria-describedby="${urlId}-hint">
           <p class="form-hint" id="${urlId}-hint">${feed.text.hint()}</p>
           <div class="settings-form-actions">
             <button type="button" class="btn btn--secondary" data-feed-copy>${feed.text.copy()}</button>
-            <a class="btn btn--secondary" href="${esc(data.url.replace(/^https?:\/\//i, 'webcal://'))}">${feed.text.subscribe()}</a>
+            <a class="btn btn--secondary" href="${esc(data!.url.replace(/^https?:\/\//i, 'webcal://'))}">${feed.text.subscribe()}</a>
             <button type="button" class="btn btn--secondary" data-feed-regen>${feed.text.regenerate()}</button>
           </div>
         </div>
       </div>
-      ${extrasHtml(part, data, types)}` : ''}
+      ${extrasHtml(part, data!, types)}` : ''}
     </div>
   `);
 }
 
-async function loadFeed(host, part) {
+async function loadFeed(host: HTMLElement, part: keyof typeof FEEDS) {
   const feed = FEEDS[part];
   const reload = () => loadFeed(host, part);
-  let data;
-  let types = [];
+  let data: FeedData | null;
+  let types: FeedWasteType[] = [];
   try {
     const [res, typesRes] = await Promise.all([
       api.get(feed.path),
@@ -263,8 +274,8 @@ async function loadFeed(host, part) {
 
   renderFeed(host, part, feed, data, types);
 
-  host.querySelector('[data-feed-switch]')?.addEventListener('change', async (e) => {
-    const input = e.currentTarget;
+  host.querySelector('[data-feed-switch]')?.addEventListener('change', async (e: Event) => {
+    const input = e.currentTarget as HTMLInputElement;
     const next = input.checked;
     // Aus heisst: der Link liefert sofort nichts mehr, und ein spaeteres An
     // erzeugt eine neue Adresse - dieselbe Rueckfrage wie der fruehere Knopf.
@@ -295,10 +306,10 @@ async function loadFeed(host, part) {
     // gelogen. Das Feld steht markiert zum Kopieren von Hand (#2487).
     try {
       if (!navigator.clipboard?.writeText) throw new Error('clipboard unavailable');
-      await navigator.clipboard.writeText(data.url);
+      await navigator.clipboard.writeText(data!.url);
       showToast(feed.text.copied(), 'success');
     } catch {
-      const field = host.querySelector(`#${part}-feed-url`);
+      const field = host.querySelector<HTMLInputElement>(`#${part}-feed-url`);
       field?.focus();
       field?.select();
       showToast(t('settings.invites.copyFailed'), 'danger');
@@ -313,8 +324,8 @@ async function loadFeed(host, part) {
       showToast(errorSentence(err), 'danger');
     }
   });
-  host.querySelector('#feed-show-assignees')?.addEventListener('change', async (e) => {
-    const input = e.currentTarget;
+  host.querySelector('#feed-show-assignees')?.addEventListener('change', async (e: Event) => {
+    const input = e.currentTarget as HTMLInputElement;
     const next = input.checked;
     input.disabled = true;
     try {
@@ -327,8 +338,8 @@ async function loadFeed(host, part) {
       input.disabled = false;
     }
   });
-  host.querySelector('#feed-include-birthdays')?.addEventListener('change', async (e) => {
-    const input = e.currentTarget;
+  host.querySelector('#feed-include-birthdays')?.addEventListener('change', async (e: Event) => {
+    const input = e.currentTarget as HTMLInputElement;
     const next = input.checked;
     input.disabled = true;
     try {
@@ -345,10 +356,10 @@ async function loadFeed(host, part) {
   // Filter" - derselbe "leeres Set = alle"-Vertrag wie ueberall sonst in
   // dieser Codebase (state.people in calendar.js), server-seitig als null
   // statt eines leeren Arrays gespeichert (siehe waste-ics.js).
-  host.querySelector('#waste-feed-types')?.addEventListener('change', async (e) => {
+  host.querySelector('#waste-feed-types')?.addEventListener('change', async (e: Event) => {
     const input = e.target;
     if (!(input instanceof HTMLInputElement) || !input.dataset.wasteFeedType) return;
-    const checked = [...host.querySelectorAll('[data-waste-feed-type]')]
+    const checked = [...host.querySelectorAll<HTMLInputElement>('[data-waste-feed-type]')]
       .filter((el) => el.checked)
       .map((el) => Number(el.dataset.wasteFeedType));
     const typeIds = (checked.length === 0 || checked.length === types.length) ? null : checked;
@@ -370,8 +381,8 @@ async function loadFeed(host, part) {
 // --------------------------------------------------------------------------
 
 /** Ein Abschnitt, ein Feed: welcher, sagt `data-part` (registry.js `props.part`). */
-export async function render(container) {
-  const part = FEEDS[container.dataset?.part] ? container.dataset.part : 'calendar';
+export async function render(container: HTMLElement) {
+  const part = FEEDS[container.dataset?.part as keyof typeof FEEDS] ? container.dataset.part as keyof typeof FEEDS : 'calendar';
   container.replaceChildren();
   await loadFeed(container, part);
   window.lucide?.createIcons({ el: container });

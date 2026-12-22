@@ -24,7 +24,7 @@ const { HOUSEHOLD_WEATHER_SCOPE, PERSONAL_WEATHER_SCOPE } = await import('../pub
 
 const SHEETS = [
   { name: 'Haushalt', module: '../public/settings/pages/admin-weather.ts', scope: HOUSEHOLD_WEATHER_SCOPE },
-  { name: 'Mein Wetter', module: '../public/settings/pages/personal-weather.js', scope: PERSONAL_WEATHER_SCOPE },
+  { name: 'Mein Wetter', module: '../public/settings/pages/personal-weather.ts', scope: PERSONAL_WEATHER_SCOPE },
 ];
 
 /** Rendert ein Blatt und gibt das Absenden samt Fehlerfeld und Schreibzugriffen zurueck. */

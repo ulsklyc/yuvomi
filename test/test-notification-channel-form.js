@@ -22,7 +22,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-const { __test } = await import('../public/settings/pages/notifications.js');
+const { __test } = await import('../public/settings/pages/notifications.ts');
 const { updateProviderVisibility, setBlockActive, providerNotReady, usesBaseUrl, channelDefaults } = __test;
 
 /* ------------------------------------------------------------------ *

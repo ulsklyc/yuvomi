@@ -16,8 +16,17 @@ import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.ts';
 import { birthDateControlHtml, wireBirthDateField } from '/utils/birth-date.ts';
 import { mediaPickerBadgeHtml } from '/utils/media-picker.ts';
 import { bindSignedInDevices, signedInDevicesCardHtml } from '/settings/signed-in-devices.ts';
+import type { SettingsRenderParams, SettingsUser } from '/settings/registry.ts';
 
-function avatarHtml(user, className = 'settings-avatar') {
+type SettingsNotice = { kind: string; text: string };
+type OidcState = { enabled?: boolean; linked?: boolean; provider?: string | null; can_unlink?: boolean };
+type TwoFactorState = { enabled: boolean; pending?: boolean; recovery_remaining: number; required: boolean };
+type TwoFactorSetup = { secret: string; uri: string; qr: string };
+type TwoFactorTexts = { title: string; lead: string; confirm: string; danger?: boolean };
+type ProfileState = { avatarData: string | null };
+type ApiFailure = { status?: number; data?: { reason?: string } | null; name?: string; sentence?: string; message?: string };
+
+function avatarHtml(user: SettingsUser | null | undefined, className = 'settings-avatar') {
   const safeName = esc(user?.display_name || '');
   const fallback = esc(initials(user?.display_name, '?'));
   const background = esc(user?.avatar_color) || 'var(--color-accent)';
@@ -41,8 +50,8 @@ function avatarHtml(user, className = 'settings-avatar') {
 // member-email.js): GENAU eine Adresse, kein Trenner, kein zweites @. Eine
 // Liste aus CardDAV ("a@x, b@y") steht zwar im Feld, aber der Server weist sie
 // als no_email ab - der Knopf soll dann gar nicht erst aktiv sein.
-export function hasSavedEmail(user) {
-  const raw = typeof user?.email === 'string' ? user.email.trim() : '';
+export function hasSavedEmail(user: SettingsUser | null | undefined): user is SettingsUser & { email: string } {
+  const raw = typeof user?.email === 'string' ? user!.email!.trim() : '';
   if (!raw || /[,;\s]/.test(raw)) return false;
   const at = raw.indexOf('@');
   return at > 0 && raw.indexOf('@', at + 1) === -1;
@@ -57,7 +66,7 @@ export function hasSavedEmail(user) {
  * @param {object} user
  * @param {{ gravatarAvailable?: boolean }} [options]
  */
-function avatarEditorHtml(user, { gravatarAvailable = false } = {}) {
+function avatarEditorHtml(user: SettingsUser | null | undefined, { gravatarAvailable = false }: { gravatarAvailable?: boolean } = {}) {
   const gravatarReady = hasSavedEmail(user);
   return `
     <div class="settings-avatar-editor">
@@ -100,7 +109,7 @@ function avatarEditorHtml(user, { gravatarAvailable = false } = {}) {
  * @param {string} [host]
  * @returns {string}
  */
-function gravatarHintText(user, host = '') {
+function gravatarHintText(user: SettingsUser | null | undefined, host = '') {
   if (!hasSavedEmail(user)) return t('settings.gravatarNeedsEmail');
   const email = user.email.trim();
   return host
@@ -114,7 +123,7 @@ function gravatarHintText(user, host = '') {
  * @param {boolean} gravatarAvailable
  * @returns {string}
  */
-function gravatarHintHtml(gravatarAvailable) {
+function gravatarHintHtml(gravatarAvailable: boolean) {
   return gravatarAvailable ? '<p class="form-hint" id="profile-gravatar-hint"></p>' : '';
 }
 
@@ -124,7 +133,7 @@ function gravatarHintHtml(gravatarAvailable) {
  * @param {{ textContent: string }|null|undefined} element
  * @param {{ email?: string|null }|null|undefined} user
  */
-function fillGravatarHint(element, user, host = '') {
+function fillGravatarHint(element: { textContent: string | null } | null | undefined, user: SettingsUser | null | undefined, host = '') {
   if (element) element.textContent = gravatarHintText(user, host);
 }
 
@@ -136,8 +145,8 @@ const PASSWORD_MIN_LENGTH = 8;
  * alle Probleme zugleich, damit reportFieldErrors sie an ihre Felder stellt.
  * @returns {Array<['current'|'next'|'confirm', string]>}
  */
-function passwordProblems(current, next, confirm) {
-  const problems = [];
+function passwordProblems(current: string, next: string, confirm: string) {
+  const problems: Array<['current' | 'next' | 'confirm', string]> = [];
   if (!current) problems.push(['current', 'common.required']);
   if (!next) problems.push(['next', 'common.required']);
   else if (next.normalize('NFC').length < PASSWORD_MIN_LENGTH) problems.push(['next', 'settings.passwordTooShort']);
@@ -147,28 +156,28 @@ function passwordProblems(current, next, confirm) {
 }
 
 /** Die Absage des Servers, die ans Feld "Aktuelles Passwort" gehoert, oder null. */
-function passwordRefusalKey(err) {
-  return err?.data?.reason === 'wrong_password' ? 'settings.currentPasswordWrong' : null;
+function passwordRefusalKey(err: unknown) {
+  return (err as ApiFailure | null | undefined)?.data?.reason === 'wrong_password' ? 'settings.currentPasswordWrong' : null;
 }
 
 /** Eine Adresse mit genau einem @ und Text davor und danach (wie server/routes/email.js). */
-function isEmailAddress(value) {
+function isEmailAddress(value: string) {
   return /^[^\s@]+@[^\s@]+$/.test(value);
 }
 
-function showError(element, message) {
+function showError(element: HTMLElement | null | undefined, message: string) {
   if (!element) return;
   element.textContent = message || t('common.errorGeneric');
   element.hidden = false;
 }
 
-function clearError(element) {
+function clearError(element: HTMLElement | null | undefined) {
   if (!element) return;
   element.textContent = '';
   element.hidden = true;
 }
 
-function setAvatarPreview(container, user) {
+function setAvatarPreview(container: HTMLElement, user: SettingsUser | null | undefined) {
   const preview = container.querySelector('#profile-avatar-preview');
   if (!preview) return;
   preview.replaceChildren();
@@ -207,7 +216,7 @@ function consumeAccessNotice() {
  * Ausgeblendet, solange kein OIDC konfiguriert ist - eine Karte, die von einer
  * Anmeldeart spricht, die es hier nicht gibt, erklärt nichts.
  */
-function oidcCardHtml(state, notice) {
+function oidcCardHtml(state: OidcState | null, notice: SettingsNotice | null) {
   if (!state?.enabled) return '';
 
   return `
@@ -248,7 +257,7 @@ function consumeOidcNotice() {
   history.replaceState(null, '', location.pathname + (query ? `?${query}` : ''));
 
   if (ok) return { kind: 'ok', text: t('settings.oidcLinkSuccess') };
-  const known = ['already_linked', 'sub_taken'].includes(err);
+  const known = ['already_linked', 'sub_taken'].includes(err!);
   return {
     kind: 'error',
     text: known ? t(`settings.oidcLinkError_${err}`) : t('settings.oidcLinkErrorGeneric'),
@@ -265,7 +274,7 @@ function consumeOidcNotice() {
  * @param {{ enabled: boolean, pending: boolean, recovery_remaining: number, required: boolean }|null} state
  * @returns {string}
  */
-export function twoFactorCardHtml(state) {
+export function twoFactorCardHtml(state: TwoFactorState | null) {
   if (!state) return '';
 
   const body = state.enabled
@@ -308,7 +317,7 @@ export function twoFactorCardHtml(state) {
  * @param {HTMLElement} card
  * @param {{ secret: string, uri: string, qr: string }} setup
  */
-function renderTwoFactorSetup(card, setup) {
+function renderTwoFactorSetup(card: HTMLElement, setup: TwoFactorSetup) {
   card.replaceChildren();
   // Das Geheimnis wird in Vierergruppen gezeigt: 32 Zeichen am Stueck tippt
   // niemand fehlerfrei ab, und abtippen muss, wer die Kamera nicht nutzen kann.
@@ -340,7 +349,7 @@ function renderTwoFactorSetup(card, setup) {
     </form>
   `);
   window.lucide?.createIcons({ el: card });
-  card.querySelector('#two-factor-code')?.focus();
+  card.querySelector<HTMLInputElement>('#two-factor-code')?.focus();
 }
 
 /**
@@ -352,7 +361,7 @@ function renderTwoFactorSetup(card, setup) {
  * @param {string[]} codes
  * @param {() => void} onDone
  */
-function renderRecoveryCodes(card, codes, onDone) {
+function renderRecoveryCodes(card: HTMLElement, codes: string[], onDone: () => void) {
   card.replaceChildren();
   card.insertAdjacentHTML('beforeend', `
     <h3 class="settings-card__title">${t('settings.twoFactorRecoveryTitle')}</h3>
@@ -368,7 +377,7 @@ function renderRecoveryCodes(card, codes, onDone) {
     <p class="form-hint settings-2fa__note" id="two-factor-copy-status" role="status"></p>
   `);
 
-  const status = card.querySelector('#two-factor-copy-status');
+  const status = card.querySelector<HTMLElement>('#two-factor-copy-status')!;
 
   card.querySelector('#two-factor-copy')?.addEventListener('click', async () => {
     try {
@@ -404,7 +413,7 @@ function renderRecoveryCodes(card, codes, onDone) {
  * @param {(code: string) => Promise<void>} onConfirm
  * @param {() => void} onCancel
  */
-function askForCode(card, texts, onConfirm, onCancel) {
+function askForCode(card: HTMLElement, texts: TwoFactorTexts, onConfirm: (code: string) => Promise<void>, onCancel: () => void) {
   card.replaceChildren();
   card.insertAdjacentHTML('beforeend', `
     <h3 class="settings-card__title">${esc(texts.title)}</h3>
@@ -424,9 +433,9 @@ function askForCode(card, texts, onConfirm, onCancel) {
     </form>
   `);
 
-  const form  = card.querySelector('#two-factor-confirm-form');
-  const input = card.querySelector('#two-factor-confirm-code');
-  const error = card.querySelector('#two-factor-error');
+  const form  = card.querySelector<HTMLFormElement>('#two-factor-confirm-form')!;
+  const input = card.querySelector<HTMLInputElement>('#two-factor-confirm-code')!;
+  const error = card.querySelector<HTMLElement>('#two-factor-error');
   input.focus();
 
   card.querySelector('#two-factor-cancel')?.addEventListener('click', onCancel);
@@ -438,7 +447,7 @@ function askForCode(card, texts, onConfirm, onCancel) {
       reportFieldError(input, t('settings.twoFactorCodeMissing'));
       return;
     }
-    const button = form.querySelector('button[type="submit"]');
+    const button = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
     button.disabled = true;
     try {
       await onConfirm(code);
@@ -446,7 +455,7 @@ function askForCode(card, texts, onConfirm, onCancel) {
       button.disabled = false;
       // Ein falscher Code gehoert ans Feld, alles andere (Bremse, Haushaltspflicht)
       // an die Karte.
-      if (err?.data?.reason === 'invalid_code') reportFieldError(input, twoFactorErrorText(err));
+      if ((err as ApiFailure | null | undefined)?.data?.reason === 'invalid_code') reportFieldError(input, twoFactorErrorText(err));
       else showError(error, twoFactorErrorText(err));
       input.select();
     }
@@ -482,8 +491,8 @@ export function otherSessionsCardHtml() {
  * @param {{ status?: number }} err
  * @returns {string}
  */
-export function logoutOthersErrorText(err) {
-  if (err?.status === 429) return t('settings.otherSessionsTooManyAttempts');
+export function logoutOthersErrorText(err: unknown) {
+  if ((err as ApiFailure | null | undefined)?.status === 429) return t('settings.otherSessionsTooManyAttempts');
   return t('settings.otherSessionsError');
 }
 
@@ -495,7 +504,7 @@ export function logoutOthersErrorText(err) {
  * Die Schluessel stehen in Anfuehrungszeichen, weil test:api die 403-Gruende
  * (not_a_household_member) woertlich in der Seite sucht, die sie liest.
  */
-export const GRAVATAR_REASON_KEYS = Object.freeze({
+export const GRAVATAR_REASON_KEYS: Record<string, string> = Object.freeze({
   'no_email':               'settings.gravatarNeedsEmail',
   'gravatar_disabled':      'settings.gravatarErrorDisabled',
   'gravatar_not_found':     'settings.gravatarErrorNotFound',
@@ -517,10 +526,10 @@ export const GRAVATAR_REASON_KEYS = Object.freeze({
  * @param {string} [host]
  * @returns {string}
  */
-export function gravatarErrorText(err, host = '') {
-  const key = GRAVATAR_REASON_KEYS[err?.data?.reason];
+export function gravatarErrorText(err: unknown, host = '') {
+  const key = GRAVATAR_REASON_KEYS[(err as ApiFailure | null | undefined)?.data?.reason as string];
   if (key) return host ? t(key, { host }) : t(key);
-  if (err?.status === 429) return t('settings.gravatarErrorRateLimited');
+  if ((err as ApiFailure | null | undefined)?.status === 429) return t('settings.gravatarErrorRateLimited');
   return errorSentence(err);
 }
 
@@ -530,9 +539,9 @@ export function gravatarErrorText(err, host = '') {
  * @param {any} err
  * @returns {string}
  */
-function twoFactorErrorText(err) {
-  if (err?.status === 429) return t('settings.twoFactorTooManyAttempts');
-  const reason = err?.data?.reason;
+function twoFactorErrorText(err: unknown) {
+  if ((err as ApiFailure | null | undefined)?.status === 429) return t('settings.twoFactorTooManyAttempts');
+  const reason = (err as ApiFailure | null | undefined)?.data?.reason;
   if (reason === 'invalid_code') return t('settings.twoFactorInvalidCode');
   if (reason === 'required')     return t('settings.twoFactorRequiredByHousehold');
   if (reason === 'not_enabled')  return t('settings.twoFactorNotEnabled');
@@ -554,13 +563,13 @@ function twoFactorErrorText(err) {
  *   sobald der Server eine Aenderung gebucht hat (#3002) - nicht erst, wenn die
  *   Wiederherstellungscodes geschlossen sind
  */
-function bindTwoFactorEvents(container, reload, onChanged = () => {}) {
-  const card = container.querySelector('#two-factor-card');
+function bindTwoFactorEvents(container: HTMLElement, reload: () => Promise<void>, onChanged: () => void = () => {}) {
+  const card = container.querySelector<HTMLElement>('#two-factor-card');
   if (!card) return;
-  const error = card.querySelector('#two-factor-error');
+  const error = card.querySelector<HTMLElement>('#two-factor-error');
 
   card.querySelector('#two-factor-start')?.addEventListener('click', async (event) => {
-    const button = event.currentTarget;
+    const button = event.currentTarget as HTMLButtonElement;
     clearError(error);
     button.disabled = true;
     try {
@@ -604,10 +613,10 @@ function bindTwoFactorEvents(container, reload, onChanged = () => {}) {
  * @param {() => Promise<void>} reload
  * @param {() => void} [onChanged]  wie bei bindTwoFactorEvents
  */
-function bindSetupForm(card, reload, onChanged = () => {}) {
-  const form  = card.querySelector('#two-factor-enable-form');
-  const input = card.querySelector('#two-factor-code');
-  const error = card.querySelector('#two-factor-error');
+function bindSetupForm(card: HTMLElement, reload: () => Promise<void>, onChanged: () => void = () => {}) {
+  const form  = card.querySelector<HTMLFormElement>('#two-factor-enable-form')!;
+  const input = card.querySelector<HTMLInputElement>('#two-factor-code')!;
+  const error = card.querySelector<HTMLElement>('#two-factor-error');
 
   card.querySelector('#two-factor-cancel')?.addEventListener('click', () => { reload(); });
 
@@ -619,7 +628,7 @@ function bindSetupForm(card, reload, onChanged = () => {}) {
       reportFieldError(input, t('settings.twoFactorCodeMissing'));
       return;
     }
-    const button = form.querySelector('button[type="submit"]');
+    const button = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
     button.disabled = true;
     try {
       const { data } = await auth.enableTwoFactor(code);
@@ -632,7 +641,7 @@ function bindSetupForm(card, reload, onChanged = () => {}) {
       button.disabled = false;
       // Ein falscher Code gehoert ans Feld, alles andere (Bremse, Haushaltspflicht)
       // an die Karte.
-      if (err?.data?.reason === 'invalid_code') reportFieldError(input, twoFactorErrorText(err));
+      if ((err as ApiFailure | null | undefined)?.data?.reason === 'invalid_code') reportFieldError(input, twoFactorErrorText(err));
       else showError(error, twoFactorErrorText(err));
       input.select();
     }
@@ -652,7 +661,7 @@ function bindSetupForm(card, reload, onChanged = () => {}) {
  * @param {{ sso_only?: boolean }|null|undefined} user
  * @returns {string}
  */
-function passwordCardHtml(user) {
+function passwordCardHtml(user: SettingsUser | null | undefined) {
   if (user?.sso_only === true) return '';
   return `
     <div class="settings-card">
@@ -682,7 +691,7 @@ function passwordCardHtml(user) {
   `;
 }
 
-function renderPage(container, user, refreshFailed, accessNotice, oidcState, oidcNotice, twoFactorState, gravatarAvailable = false) {
+function renderPage(container: HTMLElement, user: SettingsUser, refreshFailed: boolean, accessNotice: string | null, oidcState: OidcState | null, oidcNotice: SettingsNotice | null, twoFactorState: TwoFactorState | null, gravatarAvailable = false) {
   container.replaceChildren();
   container.insertAdjacentHTML('beforeend', `
     ${accessNotice ? `
@@ -801,11 +810,11 @@ function renderPage(container, user, refreshFailed, accessNotice, oidcState, oid
  * heften. Die Antwort trägt die Adresse des Providers, dorthin geht der Browser
  * danach selbst.
  */
-function bindOidcEvents(container) {
-  const error = container.querySelector('#oidc-error');
+function bindOidcEvents(container: HTMLElement) {
+  const error = container.querySelector<HTMLElement>('#oidc-error');
 
   container.querySelector('#oidc-link')?.addEventListener('click', async (event) => {
-    const button = event.currentTarget;
+    const button = event.currentTarget as HTMLButtonElement;
     clearError(error);
     button.disabled = true;
     try {
@@ -819,7 +828,7 @@ function bindOidcEvents(container) {
   });
 
   container.querySelector('#oidc-unlink')?.addEventListener('click', async (event) => {
-    const button = event.currentTarget;
+    const button = event.currentTarget as HTMLButtonElement;
     clearError(error);
     button.disabled = true;
     try {
@@ -832,16 +841,16 @@ function bindOidcEvents(container) {
   });
 }
 
-function bindEvents(container, user, profileState, { gravatarHost = '' } = {}) {
+function bindEvents(container: HTMLElement, user: SettingsUser, profileState: ProfileState, { gravatarHost = '' }: { gravatarHost?: string } = {}) {
   bindOidcEvents(container);
-  const profileError = container.querySelector('#profile-error');
-  const avatarFile = container.querySelector('#profile-avatar-file');
-  const displayName = container.querySelector('#profile-display-name');
-  const avatarColor = container.querySelector('#profile-avatar-color');
+  const profileError = container.querySelector<HTMLElement>('#profile-error');
+  const avatarFile = container.querySelector<HTMLInputElement>('#profile-avatar-file');
+  const displayName = container.querySelector<HTMLInputElement>('#profile-display-name')!;
+  const avatarColor = container.querySelector<HTMLInputElement>('#profile-avatar-color')!;
   wireColorPicker(container);
 
   const updatePreview = () => {
-    const remove = container.querySelector('#profile-avatar-remove');
+    const remove = container.querySelector<HTMLElement>('#profile-avatar-remove');
     if (remove) remove.hidden = !profileState.avatarData;
     setAvatarPreview(container, {
       display_name: displayName?.value || user?.display_name,
@@ -870,7 +879,7 @@ function bindEvents(container, user, profileState, { gravatarHost = '' } = {}) {
       updatePreview();
     } catch (error) {
       // Die Pruefung des Bildes sagt ihren eigenen, uebersetzten Satz (#1909).
-      showError(profileError, error?.name === 'ImageProblem' && error.sentence ? error.sentence : t('common.errorGeneric'));
+      showError(profileError, (error as ApiFailure | null | undefined)?.name === 'ImageProblem' && (error as ApiFailure).sentence ? (error as { sentence: string }).sentence : t('common.errorGeneric'));
     }
   });
 
@@ -898,7 +907,7 @@ function bindEvents(container, user, profileState, { gravatarHost = '' } = {}) {
   // Die Hinweiszeile kommt leer aus dem HTML und wird hier zum ersten Mal
   // gefuellt - als Text, damit die Adresse woertlich dasteht.
   syncGravatarButton();
-  const labelGravatarButton = (label) => {
+  const labelGravatarButton = (label: string) => {
     const text = gravatarButton?.querySelector('.btn__label');
     if (text) text.textContent = label;
   };
@@ -939,7 +948,7 @@ function bindEvents(container, user, profileState, { gravatarHost = '' } = {}) {
     }
   });
 
-  const profileForm = container.querySelector('#profile-form');
+  const profileForm = container.querySelector<HTMLFormElement>('#profile-form');
   const birthDateField = profileForm?.querySelector('#profile-birth-date')
     ? wireBirthDateField(profileForm, 'profile-birth-date')
     : null;
@@ -950,29 +959,29 @@ function bindEvents(container, user, profileState, { gravatarHost = '' } = {}) {
     // FEHLER AM FELD, NICHT IN DER BROWSER-BLASE (Re-Critique 2026-10-17):
     // das Formular traegt `novalidate`, alle Meldungen stehen zugleich an
     // ihren Zeilen, der Fokus geht aufs erste (reportFieldErrors).
-    const birthDatePicker = container.querySelector('#profile-birth-date');
+    const birthDatePicker = container.querySelector<HTMLInputElement>('#profile-birth-date');
     // Ohne Jahr kommen Monat und Tag mit dem Platzhalterjahr (#2095).
     const birth = birthDateField?.read() ?? { date: null, yearUnknown: false, complete: true, raw: birthDatePicker?.value || '' };
     const birthDateRaw = birth.raw;
-    const emailInput = container.querySelector('#profile-email');
+    const emailInput = container.querySelector<HTMLInputElement>('#profile-email');
     const emailValue = emailInput?.value.trim() || '';
     if (reportFieldErrors([
       !displayName.value.trim() && [displayName, t('common.required')],
-      emailValue && !isEmailAddress(emailValue) && [emailInput, t('common.emailInvalid')],
+      (emailValue && !isEmailAddress(emailValue) && [emailInput, t('common.emailInvalid')]) as false | [HTMLInputElement | null, string],
       !isDateInputValid(birthDateRaw) && [birthDatePicker, t('settings.memberBirthDateInvalid')],
       birth.yearUnknown && !birth.complete
         && [container.querySelector('#profile-birth-date-month'), t('birthdays.yearlessIncomplete')],
     ])) return;
 
-    const submitButton = profileForm.querySelector('[type="submit"]');
+    const submitButton = profileForm.querySelector<HTMLButtonElement>('[type="submit"]')!;
     submitButton.disabled = true;
     try {
       const response = await auth.updateProfile({
         display_name: displayName.value.trim(),
         avatar_color: avatarColor.value,
         avatar_data: profileState.avatarData,
-        phone: container.querySelector('#profile-phone')?.value.trim() || null,
-        email: container.querySelector('#profile-email')?.value.trim() || null,
+        phone: container.querySelector<HTMLInputElement>('#profile-phone')?.value.trim() || null,
+        email: container.querySelector<HTMLInputElement>('#profile-email')?.value.trim() || null,
         birth_date: (birth.yearUnknown ? birth.date : parseDateInput(birthDateRaw)) || null,
         birth_year_unknown: birth.yearUnknown,
       });
@@ -993,22 +1002,22 @@ function bindEvents(container, user, profileState, { gravatarHost = '' } = {}) {
       }
       window.yuvomi?.showToast(t('settings.profileSavedToast'), 'success');
     } catch (error) {
-      if (error?.data?.reason === 'email_in_use') reportFieldError(emailInput, t('common.emailInUse'));
+      if ((error as ApiFailure | null | undefined)?.data?.reason === 'email_in_use') reportFieldError(emailInput, t('common.emailInUse'));
       else showError(profileError, errorSentence(error));
     } finally {
       submitButton.disabled = false;
     }
   });
 
-  const passwordForm = container.querySelector('#password-form');
+  const passwordForm = container.querySelector<HTMLFormElement>('#password-form');
   passwordForm?.addEventListener('submit', async (event) => {
     event.preventDefault();
-    const passwordError = container.querySelector('#password-error');
+    const passwordError = container.querySelector<HTMLElement>('#password-error');
     clearError(passwordError);
 
-    const currentInput = container.querySelector('#current-password');
-    const newInput = container.querySelector('#new-password');
-    const confirmInput = container.querySelector('#confirm-password');
+    const currentInput = container.querySelector<HTMLInputElement>('#current-password')!;
+    const newInput = container.querySelector<HTMLInputElement>('#new-password')!;
+    const confirmInput = container.querySelector<HTMLInputElement>('#confirm-password')!;
     const currentPassword = currentInput.value;
     const newPassword = newInput.value;
     const confirmPassword = confirmInput.value;
@@ -1016,7 +1025,7 @@ function bindEvents(container, user, profileState, { gravatarHost = '' } = {}) {
     if (reportFieldErrors(passwordProblems(currentPassword, newPassword, confirmPassword)
       .map(([field, key]) => [inputs[field], t(key)]))) return;
 
-    const submitButton = passwordForm.querySelector('[type="submit"]');
+    const submitButton = passwordForm.querySelector<HTMLButtonElement>('[type="submit"]')!;
     submitButton.disabled = true;
     try {
       await api.patch('/auth/me/password', {
@@ -1027,12 +1036,12 @@ function bindEvents(container, user, profileState, { gravatarHost = '' } = {}) {
       // Wie "Auf anderen Geraeten abmelden": der Server beendet die
       // angemeldeten Geraete und den offenen Kopplungscode mit.
       passwordForm.dispatchEvent(new CustomEvent('other-sessions-ended', { bubbles: true }));
-      const passkeyCard = container.querySelector('#passkeys-card');
+      const passkeyCard = container.querySelector<HTMLElement>('#passkeys-card');
       if (passkeyCard) {
         passkeyCard.replaceChildren();
-        await renderPasskeyCard(passkeyCard, () => renderSignInChanges(container.querySelector('#sign-in-changes')));
+        await renderPasskeyCard(passkeyCard, () => renderSignInChanges(container.querySelector<HTMLElement>('#sign-in-changes')));
       }
-      void renderSignInChanges(container.querySelector('#sign-in-changes'));
+      void renderSignInChanges(container.querySelector<HTMLElement>('#sign-in-changes'));
       window.yuvomi?.showToast(t('settings.passwordSavedToast'), 'success');
     } catch (error) {
       // Ein falsches aktuelles Passwort ist ein 400 mit Grund (server/auth.js),
@@ -1053,12 +1062,12 @@ function bindEvents(container, user, profileState, { gravatarHost = '' } = {}) {
   // Auf anderen Geraeten abmelden (#1354). Der Knopf wird waehrend des Requests
   // nicht `disabled`: ein fokussierter Knopf, der deaktiviert wird, verliert den
   // Fokus, und das Modal hat ihn gerade erst dorthin zurueckgegeben.
-  const logoutOthersButton = container.querySelector('#logout-others-btn');
+  const logoutOthersButton = container.querySelector<HTMLButtonElement>('#logout-others-btn');
   let logoutOthersBusy = false;
   logoutOthersButton?.addEventListener('click', async () => {
     if (logoutOthersBusy) return;
     const status = container.querySelector('#logout-others-status');
-    const errorBox = container.querySelector('#logout-others-error');
+    const errorBox = container.querySelector<HTMLElement>('#logout-others-error');
     const confirmed = await confirmModal(t('settings.otherSessionsConfirm'), {
       confirmLabel: t('settings.otherSessionsButton'),
       detail: t('settings.otherSessionsConfirmDetail'),
@@ -1098,8 +1107,8 @@ function bindEvents(container, user, profileState, { gravatarHost = '' } = {}) {
   });
 }
 
-export async function render(container, { user }) {
-  let currentUser = user || {};
+export async function render(container: HTMLElement, { user }: SettingsRenderParams) {
+  let currentUser: SettingsUser = user || {};
   let refreshFailed = false;
   // Ohne frische Antwort kein Gravatar-Knopf: ob der Betreiber ihn
   // eingeschaltet hat, weiss nur der Server.
@@ -1123,7 +1132,7 @@ export async function render(container, { user }) {
 
   // Ein Ausfall dieser Abfrage darf die Kontoseite nicht kosten: ohne Stand
   // bleibt die Karte weg, alles andere bleibt bedienbar.
-  let oidcState = null;
+  let oidcState: OidcState | null = null;
   try {
     oidcState = await api.get('/auth/oidc/link');
   } catch {
@@ -1131,7 +1140,7 @@ export async function render(container, { user }) {
   }
 
   // Dasselbe fuer den zweiten Faktor (#672).
-  let twoFactorState = null;
+  let twoFactorState: TwoFactorState | null = null;
   try {
     twoFactorState = (await auth.getTwoFactor())?.data ?? null;
   } catch {
@@ -1143,14 +1152,14 @@ export async function render(container, { user }) {
     bindEvents(container, currentUser, {
       avatarData: currentUser?.avatar_data ?? null,
     }, { gravatarHost });
-    bindTwoFactorEvents(container, () => render(container, { user: currentUser }), () => renderSignInChanges(container.querySelector('#sign-in-changes')));
+    bindTwoFactorEvents(container, () => render(container, { user: currentUser }), () => renderSignInChanges(container.querySelector<HTMLElement>('#sign-in-changes')));
     bindSignedInDevices(container);
     container.querySelector('#account-retry')?.addEventListener('click', () => {
       render(container, { user: currentUser });
     });
-    const history = container.querySelector('#sign-in-changes');
+    const history = container.querySelector<HTMLElement>('#sign-in-changes');
     await Promise.all([
-      renderPasskeyCard(container.querySelector('#passkeys-card'), () => renderSignInChanges(history)),
+      renderPasskeyCard(container.querySelector<HTMLElement>('#passkeys-card')!, () => renderSignInChanges(history)),
       renderSignInChanges(history),
     ]);
     window.lucide?.createIcons({ el: container });

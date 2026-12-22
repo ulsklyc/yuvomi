@@ -1,10 +1,11 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.ts';
-import { buildSyncTargetOptions } from '/shared/sync-target.ts';
+import { buildSyncTargetOptions, type SyncTargets, type SyncTargetOption } from '/shared/sync-target.ts';
 import { settingRowHtml, settingSwitchRowHtml } from '/settings/components.ts';
-import { getPreferences, savePreferences } from '/settings/preferences-cache.ts';
+import { getPreferences, savePreferences, type Preferences } from '/settings/preferences-cache.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
+import type { SettingsRenderParams } from '/settings/registry.ts';
 
 /**
  * Standardwerte, die nur für die eigenen neuen Termine gelten. `preferences.js`
@@ -28,16 +29,16 @@ const MAX_DEFAULT_REMINDERS = 5;
 
 // Kleiner lokaler Debounce (kein geteilter Util im Projekt): koaleziert schnelle
 // Mehrfach-Auswahl zu einem einzigen Speichern + einem Toast.
-function debounce(fn, ms) {
-  let timer = null;
-  return (...args) => {
-    clearTimeout(timer);
+function debounce<A extends unknown[]>(fn: (...args: A) => void, ms: number): (...args: A) => void {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  return (...args: A) => {
+    clearTimeout(timer!);
     timer = setTimeout(() => fn(...args), ms);
   };
 }
 
-export function collectDefaultReminders(box) {
-  return [...box.querySelectorAll('.js-default-reminder[aria-pressed="true"]')]
+export function collectDefaultReminders(box: HTMLElement): number[] {
+  return [...box.querySelectorAll<HTMLElement>('.js-default-reminder[aria-pressed="true"]')]
     .map((el) => Number(el.dataset.value))
     .sort((a, b) => a - b);
 }
@@ -47,7 +48,7 @@ export function collectDefaultReminders(box) {
  * Event-Modal, denn es ist dieselbe Wahl; die Kennungen kommen aus dem geteilten
  * Util, damit Einstellung und Modal nicht auseinanderlaufen können.
  */
-function syncTargetOptions(targets, current = '') {
+function syncTargetOptions(targets: SyncTargets, current = ''): SyncTargetOption[] {
   return buildSyncTargetOptions(targets, {
     outlook: t('calendar.syncTargetOutlookGroup'),
     local: t('calendar.syncTargetLocal'),
@@ -57,9 +58,9 @@ function syncTargetOptions(targets, current = '') {
   }, current);
 }
 
-function syncTargetFieldHtml(options, current) {
+function syncTargetFieldHtml(options: SyncTargetOption[], current: string) {
   let html = '';
-  let openGroup = null;
+  let openGroup: string | null = null;
   for (const option of options) {
     if (option.group !== openGroup) {
       if (openGroup) html += '</optgroup>';
@@ -81,7 +82,7 @@ function syncTargetFieldHtml(options, current) {
   });
 }
 
-function renderPage(container, preferences, syncTargets = null) {
+function renderPage(container: HTMLElement, preferences: Preferences, syncTargets: SyncTargets | null = null) {
   const selected = new Set(
     Array.isArray(preferences.calendar_default_reminders)
       ? preferences.calendar_default_reminders.map(Number)
@@ -143,14 +144,14 @@ ${targetField}
 }
 
 /** Zustand eines Erinnerungs-Chips: `aria-pressed` und die Aktiv-Form zusammen. */
-function setReminderChip(chip, on) {
+function setReminderChip(chip: HTMLElement, on: boolean) {
   chip.setAttribute('aria-pressed', String(on));
   chip.classList.toggle('filter-chip--active', on);
 }
 
 // Instant-Save: ein einzelner Wert braucht keinen separaten Speichern-Button.
-function bindEvents(container) {
-  const assignMe = container.querySelector('#calendar-default-assign-me');
+function bindEvents(container: HTMLElement) {
+  const assignMe = container.querySelector<HTMLInputElement>('#calendar-default-assign-me');
   assignMe?.addEventListener('change', async () => {
     const value = assignMe.checked;
     assignMe.disabled = true;
@@ -167,12 +168,12 @@ function bindEvents(container) {
 
   // Standard-Sync-Ziel (#620): Instant-Save mit Rollback auf den letzten
   // gespeicherten Wert, damit ein abgelehnter Wert nicht sichtbar stehenbleibt.
-  const targetSelect = container.querySelector('#calendar-default-target');
+  const targetSelect = container.querySelector<HTMLSelectElement>('#calendar-default-target');
   if (targetSelect) {
     let persistedTarget = targetSelect.value;
     // One-way-Warnung an der Zielwahl: nur Outlook ueberschreibt dort gemachte
     // Aenderungen beim naechsten Sync.
-    const outlookHint = container.querySelector('#calendar-default-target-outlook-hint');
+    const outlookHint = container.querySelector<HTMLElement>('#calendar-default-target-outlook-hint');
     const syncOutlookHint = () => {
       if (outlookHint) outlookHint.hidden = !targetSelect.value.startsWith('outlook:');
     };
@@ -194,7 +195,7 @@ function bindEvents(container) {
     });
   }
 
-  const remindersBox = container.querySelector('#calendar-default-reminders');
+  const remindersBox = container.querySelector<HTMLElement>('#calendar-default-reminders');
   if (!remindersBox) return;
   let persisted = collectDefaultReminders(remindersBox);
 
@@ -208,7 +209,7 @@ function bindEvents(container) {
       if (remindersBox.isConnected) window.yuvomi?.showToast(t('settings.calendarDefaultsSaved'), 'success');
     } catch (error) {
       const keep = new Set(persisted);
-      remindersBox.querySelectorAll('.js-default-reminder').forEach((el) => {
+      remindersBox.querySelectorAll<HTMLElement>('.js-default-reminder').forEach((el) => {
         setReminderChip(el, keep.has(Number(el.dataset.value)));
       });
       window.yuvomi?.showToast(errorSentence(error, 'settings.preferenceSaveFailed'), 'danger');
@@ -216,7 +217,7 @@ function bindEvents(container) {
   }, 500);
 
   remindersBox.addEventListener('click', (event) => {
-    const box = event.target.closest('.js-default-reminder');
+    const box = (event.target as Element).closest<HTMLElement>('.js-default-reminder');
     if (!box) return;
     setReminderChip(box, box.getAttribute('aria-pressed') !== 'true');
     if (collectDefaultReminders(remindersBox).length > MAX_DEFAULT_REMINDERS) {
@@ -228,7 +229,7 @@ function bindEvents(container) {
   });
 }
 
-export async function render(container, { user }) {
+export async function render(container: HTMLElement, { user }: SettingsRenderParams) {
   void user;
   // Die Zielliste ist ein Netzaufruf gegen Google/CalDAV und darf die Seite
   // nicht mitreißen: fällt sie aus, fehlt nur das Ziel-Feld, die Erinnerungen

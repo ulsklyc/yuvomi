@@ -2111,7 +2111,7 @@ const PENDING = {
     'public/pages/documents/views/card.ts': 1,
     'public/pages/health/views/fasting.ts': 1,
     'public/pages/housekeeping/views/staff.ts': 1,
-    'public/settings/pages/personal-calendar-subscriptions.js': 1,
+    'public/settings/pages/personal-calendar-subscriptions.ts': 1,
   },
   // Leer seit R21: gegen den Stand davor rot gesehen (Rezeptzeile).
   'row-chevron-with-menu': {},
@@ -2135,7 +2135,7 @@ const PENDING = {
     'public/pages/health/dialogs/med.ts': 1,
     'public/pages/health/views/fasting.ts': 1,
     'public/settings/pages/admin-api.ts': 1,
-    'public/settings/pages/personal-calendar-subscriptions.js': 1,
+    'public/settings/pages/personal-calendar-subscriptions.ts': 1,
     'public/utils/ingredient-row.ts': 1,
   },
   'search-field': {},

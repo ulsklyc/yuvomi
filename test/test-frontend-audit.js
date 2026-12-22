@@ -322,7 +322,7 @@ const LATE_MODAL_BESTAND = {
     'settings/pages/admin-family.ts': 0,
     'settings/pages/modules-health.ts': 0,
     'settings/pages/modules-kitchen.ts': 0,
-    'settings/pages/personal-calendar-subscriptions.js': 0,
+    'settings/pages/personal-calendar-subscriptions.ts': 0,
     'settings/pages/sync-calendar.js': 0,
     'settings/pages/sync-contacts.js': 0,
   },
@@ -1657,7 +1657,7 @@ test('settings theme toggle exposes pressed state', () => {
   // Seit dem Komponenten-Kanon (2026-09-26) ist das Theme ein Segment: genau
   // einer gilt, also radiogroup mit aria-checked (wireTablist mode 'select'
   // pflegt es) statt drei unabhaengiger aria-pressed-Knoepfe.
-  const source = read('../public/settings/pages/personal-appearance.js');
+  const source = read('../public/settings/pages/personal-appearance.ts');
   assert.match(source, /role="radiogroup"/);
   assert.match(source, /role="radio"[\s\S]*aria-checked=/);
   assert.match(source, /mode: 'select'/);
@@ -1665,9 +1665,9 @@ test('settings theme toggle exposes pressed state', () => {
 
 test('personal settings leaves exist and export async render functions', () => {
   const files = [
-    '../public/settings/pages/personal-account.js',
-    '../public/settings/pages/personal-appearance.js',
-    '../public/settings/pages/personal-device.js',
+    '../public/settings/pages/personal-account.ts',
+    '../public/settings/pages/personal-appearance.ts',
+    '../public/settings/pages/personal-device.ts',
   ];
 
   for (const file of files) {
@@ -1677,7 +1677,7 @@ test('personal settings leaves exist and export async render functions', () => {
 });
 
 test('personal account leaf preserves self-profile, password, and logout contracts', () => {
-  const source = read('../public/settings/pages/personal-account.js');
+  const source = read('../public/settings/pages/personal-account.ts');
 
   assert.match(source, /await auth\.me\(\)/);
   assert.match(source, /Object\.assign\(user,\s*.*user/);
@@ -1766,7 +1766,7 @@ test('#934: die Waehrung steht ausserhalb der ausblendbaren Formatkarte', () => 
   // Geprueft wird die Reihenfolge im Quelltext, weil die Sichtbarkeit an der
   // Kartenzugehoerigkeit haengt: das Select muss VOR dem oeffnenden Tag der
   // Formatkarte stehen, also ausserhalb von ihr.
-  const source = read('../public/settings/pages/personal-appearance.js');
+  const source = read('../public/settings/pages/personal-appearance.ts');
 
   const currencyAt = source.indexOf('id="currency-select"');
   const customAt   = source.indexOf('id="custom-formats"');
@@ -1824,7 +1824,7 @@ test('#934: die Waehrung steht ausserhalb der ausblendbaren Formatkarte', () => 
 });
 
 test('personal appearance leaf owns theme, locale, and regional preferences', () => {
-  const source = read('../public/settings/pages/personal-appearance.js');
+  const source = read('../public/settings/pages/personal-appearance.ts');
 
   assert.match(source, /await getPreferences\(\)/);
   assert.match(source, /getSupportedLocales\(\)/);
@@ -1864,7 +1864,7 @@ test('personal appearance leaf owns theme, locale, and regional preferences', ()
 });
 
 test('personal device leaf owns PWA installation state and disconnect cleanup', () => {
-  const source = read('../public/settings/pages/personal-device.js');
+  const source = read('../public/settings/pages/personal-device.ts');
 
   assert.match(
     source,
@@ -2267,7 +2267,7 @@ test('sync-calendar leaf loads CalDAV, Google, and Apple with independent status
 });
 
 test('die Kalender-Abos liegen im persoenlichen Blatt, nicht hinter dem Admin-Gate', () => {
-  const source = read('../public/settings/pages/personal-calendar-subscriptions.js');
+  const source = read('../public/settings/pages/personal-calendar-subscriptions.ts');
   const registry = read('../public/settings/registry.ts');
 
   // Die vier Endpunkte, die der Server eigentuemerbasiert schuetzt: lesen liefert
@@ -2568,7 +2568,7 @@ test('admin-backup leaf owns database + WebDAV backup without document storage',
 });
 
 test('personal-calendar leaf owns only the per-user event defaults', () => {
-  const source = read('../public/settings/pages/personal-calendar.js');
+  const source = read('../public/settings/pages/personal-calendar.ts');
 
   assert.match(source, controlIdPattern('calendar-default-assign-me'));
   assert.match(source, /id="calendar-default-reminders"/);
@@ -2600,7 +2600,7 @@ test('beide Wetter-Blätter rendern dasselbe Standortformular', () => {
     .filter((path) => /function requestLocation\(/.test(read(path)));
   assert.deepEqual(owners, ['../public/settings/weather-location.ts']);
 
-  for (const leaf of ['admin-weather.ts', 'personal-weather.js']) {
+  for (const leaf of ['admin-weather.ts', 'personal-weather.ts']) {
     const source = read(`../public/settings/pages/${leaf}`);
     assert.match(source, /weatherLocationFieldsHtml\(\{/, `${leaf} muss das geteilte Formular rendern`);
     assert.match(source, /bindWeatherLocationEvents\(container, SCOPE\)/);
@@ -2902,7 +2902,7 @@ test('push client re-registers an orphaned subscription', () => {
 });
 
 test('notification settings report real delivery and self-heal once', () => {
-  const source = read('../public/settings/pages/notifications.js');
+  const source = read('../public/settings/pages/notifications.ts');
 
   // Erfolgsmeldung nur bei tatsaechlich zugestelltem Push.
   assert.match(source, /sent = Number\(res\?\.data\?\.sent\) \|\| 0/);
@@ -7415,7 +7415,7 @@ test('phase 4 touched icon markup uses icon classes instead of inline icon sizin
 });
 
 test('phase 4 settings theme toggle uses Lucide placeholders instead of inline SVG icons', () => {
-  const settings = read('../public/settings/pages/personal-appearance.js');
+  const settings = read('../public/settings/pages/personal-appearance.ts');
 
   assert.doesNotMatch(settings, /<svg\s+width="18"\s+height="18"[\s\S]*?data-theme-value=/);
   assert.doesNotMatch(settings, /<svg\b[\s\S]*?data-tab-id=/);
@@ -7532,7 +7532,7 @@ test('settings cutover: no obsolete settings-tab / panel references remain in pu
 });
 
 test('settings cutover: the access-redirected notice is consumed once on the account leaf', () => {
-  const account = read('../public/settings/pages/personal-account.js');
+  const account = read('../public/settings/pages/personal-account.ts');
 
   assert.match(account, /yuvomi:settings:notice/, 'account leaf must read the one-time redirect notice');
   assert.match(account, /accessRedirected/, 'account leaf must surface the access-redirected message');
@@ -12423,7 +12423,7 @@ test('Avatar-Initialen waehlen die lesbare Textfarbe', async () => {
   assert.equal(contrastRatio('#fff', '#000000'), contrastRatio('#ffffff', '#000000'));
 
   // Und die Blaetter muessen die Utility auch benutzen.
-  for (const leaf of ['admin-family.ts', 'personal-account.js', 'admin-permissions.ts']) {
+  for (const leaf of ['admin-family.ts', 'personal-account.ts', 'admin-permissions.ts']) {
     const source = read(`../public/settings/pages/${leaf}`);
     assert.match(source, /import \{ prefersInkText \} from '\/utils\/contrast\.(?:js|ts)'/, `${leaf} importiert sie nicht`);
     assert.match(source, /prefersInkText\(/, `${leaf} ruft sie nicht auf`);
@@ -17201,7 +17201,7 @@ test('the early screensaver delay in theme-init.js does not drift from utils/scr
 /**
  * EIN FELD TRAEGT EINE KLASSE, DIE ES GIBT.
  *
- * `settings/admin-api.ts` und `settings/personal-calendar.js` bauten ihr
+ * `settings/admin-api.ts` und `settings/personal-calendar.ts` bauten ihr
  * `<select>` mit `class="form-select"` - einem Namen, den kein Stylesheet je
  * definiert hat. Die Felder daneben (`class="form-input"`) trugen das
  * Feldmaterial, die Selects fielen auf die Browservorgabe zurueck und standen
@@ -20408,7 +20408,7 @@ test('rendererIn erkennt exportierte Funktionen als Grenze', () => {
  * schliessende bilden eines -, und ein Schnitt dort verschluckt den Rest der
  * Zeile. Steht darauf ein `refocusAfterRender()` oder ein Rendern, wird es fuer
  * jeden Scanner unsichtbar. Im Repo kommt das Muster mehrfach vor
- * (documents.js, shopping.js, personal-feeds.js).
+ * (documents.js, shopping.js, personal-feeds.ts).
  */
 test('withoutCommentsKeepingLines laesst Regex-Literale und URLs heil', () => {
   const mitRegex = String.raw`if (/^https?:\/\//i.test(u)) refocusAfterRender();`;
@@ -23503,8 +23503,8 @@ test('a starred label marks a required field, and a required field in a mixed fo
   // Die Konto-Seiten sind seit Phase 4 R4 Ordner (pages/login/index.ts).
   const AUTH = /\/pages\/(login|setup|join|reset-password|forgot-password)\/index\.ts$/;
   const SINGLE_FIELD = new Set([
-    'public/settings/pages/personal-account.js #two-factor-code', // nur der Code
-    'public/settings/pages/personal-account.js #two-factor-confirm-code', // nur der Code
+    'public/settings/pages/personal-account.ts #two-factor-code', // nur der Code
+    'public/settings/pages/personal-account.ts #two-factor-confirm-code', // nur der Code
     'public/settings/pages/admin-displays.ts #display-name', // das Koppelformular hat nur den Namen
     'public/pages/pair-display/index.ts #pair-code', // /pair fragt nur den Code (R24: der Stern dort war der einzige auf einer Zugangsseite)
     'public/pages/waste/occurrence-actions.ts #wmm-date', // Abholung verschieben: nur das neue Datum

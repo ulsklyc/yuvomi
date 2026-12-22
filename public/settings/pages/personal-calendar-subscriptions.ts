@@ -34,15 +34,31 @@ import { assigneeIdsOf, buildAssigneeMenu } from '/settings/assignee-menu.ts';
 import { formRowHtml, formRowsHtml } from '/utils/form-row.ts';
 import { rowActionEl } from '/utils/row-action.ts';
 import { loadErrorSentence, errorSentence, isAlreadyDeleted } from '/utils/friendly-error.ts';
+import type { SettingsRenderParams, SettingsUser } from '/settings/registry.ts';
 
-function formatSyncTime(value) {
+type CalendarSubscription = {
+  id: number;
+  name: string;
+  color: string;
+  shared?: boolean | number;
+  created_by?: number | null;
+  last_sync?: string | null;
+  default_assignee_user_ids?: Array<number | string> | null;
+  default_assignee_user_id?: number | string | null;
+};
+
+type CalendarOption = { id: number; color?: string | null };
+
+type LocalCalendar = CalendarOption & { name: string; is_default?: boolean };
+
+function formatSyncTime(value: string | null | undefined): string | null {
   if (!value) return null;
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return null;
   return dateTimeText(date);
 }
 
-function showToast(message, tone = 'default') {
+function showToast(message: string, tone = 'default') {
   window.yuvomi?.showToast(message, tone);
 }
 
@@ -50,7 +66,7 @@ function showToast(message, tone = 'default') {
 // Page scaffold
 // --------------------------------------------------------------------------
 
-function renderPage(container) {
+function renderPage(container: HTMLElement) {
   container.replaceChildren();
   container.insertAdjacentHTML('beforeend', `
     <section class="settings-section">
@@ -153,7 +169,7 @@ function renderPage(container) {
 // ICS / Webcal subscriptions
 // --------------------------------------------------------------------------
 
-function renderIcsList(container, subs, user) {
+function renderIcsList(container: HTMLElement, subs: CalendarSubscription[], user: SettingsUser | null | undefined) {
   const listEl = container.querySelector('#ics-accounts');
   if (!listEl) return;
   listEl.replaceChildren();
@@ -214,7 +230,7 @@ function renderIcsList(container, subs, user) {
   window.lucide?.createIcons({ el: listEl });
 }
 
-function buildIcsActions(container, sub, subs, user) {
+function buildIcsActions(container: HTMLElement, sub: CalendarSubscription, subs: CalendarSubscription[], user: SettingsUser | null | undefined) {
   // Zeilenaktionen der Shell (Komponenten-Kanon 2026-09-26): `.row-action`,
   // Loeschen `--danger`, und jeder Name nennt das Abo - drei Abos mit drei
   // Knoepfen hiessen vorher neunmal „Bearbeiten"/„Loeschen"/„Synchronisieren".
@@ -222,7 +238,7 @@ function buildIcsActions(container, sub, subs, user) {
   actions.className = 'row-actions';
   const name = sub.name;
 
-  const syncBtn = rowActionEl({ icon: 'refresh-cw', label: t('settings.ics.actions.syncNamed', { name }) });
+  const syncBtn = rowActionEl({ icon: 'refresh-cw', label: t('settings.ics.actions.syncNamed', { name }) }) as HTMLButtonElement;
   syncBtn.addEventListener('click', async () => {
     syncBtn.disabled = true;
     try {
@@ -271,7 +287,7 @@ function buildIcsActions(container, sub, subs, user) {
   return actions;
 }
 
-function openIcsEditModal(container, sub, subs, user) {
+function openIcsEditModal(container: HTMLElement, sub: CalendarSubscription, subs: CalendarSubscription[], user: SettingsUser | null | undefined) {
   openModal({
     title: t('settings.ics.actions.edit'),
     size: 'sm',
@@ -314,10 +330,10 @@ function openIcsEditModal(container, sub, subs, user) {
       const storedAssignees = storedAssigneeIds(sub);
       mountAssigneeField(panel.querySelector('#ics-edit-form'), 'ics-edit-assignee', storedAssignees);
       panel.querySelector('#ics-edit-cancel')?.addEventListener('click', () => closeModal());
-      panel.querySelector('#ics-edit-form')?.addEventListener('submit', async (e) => {
+      panel.querySelector('#ics-edit-form')?.addEventListener('submit', async (e: SubmitEvent) => {
         e.preventDefault();
         // KEINE BROWSER-BLASEN (Critique R21): `novalidate`, die Regeln des Markups melden sich am Feld (constraintErrors, components/modal.js).
-        if (reportFieldErrors(constraintErrors(e.currentTarget))) return;
+        if (reportFieldErrors(constraintErrors(e.currentTarget as HTMLFormElement))) return;
         const submitBtn = panel.querySelector('[type=submit]');
         const errEl = panel.querySelector('#ics-edit-error');
         const name = panel.querySelector('#ics-edit-name').value.trim();
@@ -347,14 +363,14 @@ function openIcsEditModal(container, sub, subs, user) {
   });
 }
 
-function bindIcsEvents(container, subs, user) {
+function bindIcsEvents(container: HTMLElement, subs: CalendarSubscription[], user: SettingsUser | null | undefined) {
   wireColorPicker(container);
-  const addBtn = container.querySelector('#ics-add-btn');
-  const formWrapper = container.querySelector('#ics-add-form-wrapper');
-  const addForm = container.querySelector('#ics-add-form');
+  const addBtn = container.querySelector<HTMLButtonElement>('#ics-add-btn')!;
+  const formWrapper = container.querySelector<HTMLElement>('#ics-add-form-wrapper')!;
+  const addForm = container.querySelector<HTMLFormElement>('#ics-add-form')!;
   const cancelBtn = container.querySelector('#ics-cancel-btn');
-  const submitBtn = container.querySelector('#ics-submit-btn');
-  const errorEl = container.querySelector('#ics-add-error');
+  const submitBtn = container.querySelector<HTMLButtonElement>('#ics-submit-btn')!;
+  const errorEl = container.querySelector<HTMLElement>('#ics-add-error')!;
 
   // Das Feld der Personen entsteht beim Aufklappen, jedes Mal leer: das
   // Formular steht dauerhaft im DOM, und `reset()` kennt den Knopf nicht. Die
@@ -365,7 +381,7 @@ function bindIcsEvents(container, subs, user) {
     formWrapper.hidden = false;
     addBtn.hidden = true;
     fillAssignees();
-    container.querySelector('#ics-url')?.focus();
+    container.querySelector<HTMLInputElement>('#ics-url')?.focus();
   });
 
   cancelBtn?.addEventListener('click', () => {
@@ -378,11 +394,11 @@ function bindIcsEvents(container, subs, user) {
   addForm?.addEventListener('submit', async (e) => {
     e.preventDefault();
     errorEl.hidden = true;
-    const url = container.querySelector('#ics-url').value.trim();
-    const name = container.querySelector('#ics-name').value.trim();
-    const color = container.querySelector('#ics-color').value;
-    const shared = container.querySelector('#ics-shared').checked;
-    const default_assignee_user_ids = assigneeIdsOf(container.querySelector('#ics-assignee'));
+    const url = container.querySelector<HTMLInputElement>('#ics-url')!.value.trim();
+    const name = container.querySelector<HTMLInputElement>('#ics-name')!.value.trim();
+    const color = container.querySelector<HTMLInputElement>('#ics-color')!.value;
+    const shared = container.querySelector<HTMLInputElement>('#ics-shared')!.checked;
+    const default_assignee_user_ids = assigneeIdsOf(container.querySelector<HTMLElement>('#ics-assignee'));
 
     submitBtn.disabled = true;
     try {
@@ -417,8 +433,8 @@ function bindIcsEvents(container, subs, user) {
 // One-time calendar import (ICS file or shared feed → editable local events)
 // --------------------------------------------------------------------------
 
-function populateCalendarImportTarget(container, calendars = []) {
-  const select = container.querySelector('#cal-import-calendar');
+function populateCalendarImportTarget(container: HTMLElement, calendars: LocalCalendar[] = []) {
+  const select = container.querySelector<HTMLSelectElement>('#cal-import-calendar');
   if (!select) return;
   select.replaceChildren();
   for (const calendar of calendars) {
@@ -442,23 +458,23 @@ function populateCalendarImportTarget(container, calendars = []) {
  * wird zur Eigenfarbe der Termine. Fuer einen neuen Kalender `null` - dort
  * faerbt die Wahl den Kalender selbst.
  */
-function importTargetColor(calendars, value) {
+function importTargetColor(calendars: CalendarOption[], value: string | null | undefined) {
   if (!value || value === '__new') return null;
   return calendars.find((calendar) => String(calendar.id) === String(value))?.color ?? null;
 }
 
-function bindCalendarImport(container, calendars = []) {
+function bindCalendarImport(container: HTMLElement, calendars: LocalCalendar[] = []) {
   wireColorPicker(container);
-  const form = container.querySelector('#cal-import-form');
+  const form = container.querySelector<HTMLFormElement>('#cal-import-form');
   if (!form) return;
-  const fileInput = container.querySelector('#cal-import-file');
-  const urlInput = container.querySelector('#cal-import-url');
-  const colorInput = container.querySelector('#cal-import-color');
-  const calendarSelect = container.querySelector('#cal-import-calendar');
-  const newCalendarGroup = container.querySelector('#cal-import-new-calendar-group');
-  const newCalendarNameInput = container.querySelector('#cal-import-new-calendar-name');
-  const errorEl = container.querySelector('#cal-import-error');
-  const submitBtn = container.querySelector('#cal-import-submit');
+  const fileInput = container.querySelector<HTMLInputElement>('#cal-import-file')!;
+  const urlInput = container.querySelector<HTMLInputElement>('#cal-import-url')!;
+  const colorInput = container.querySelector<HTMLInputElement>('#cal-import-color')!;
+  const calendarSelect = container.querySelector<HTMLSelectElement>('#cal-import-calendar');
+  const newCalendarGroup = container.querySelector<HTMLElement>('#cal-import-new-calendar-group');
+  const newCalendarNameInput = container.querySelector<HTMLInputElement>('#cal-import-new-calendar-name');
+  const errorEl = container.querySelector<HTMLElement>('#cal-import-error')!;
+  const submitBtn = container.querySelector<HTMLButtonElement>('#cal-import-submit')!;
   const importedCalendars = [...calendars];
   const dropzone = wireFileDropzone(container, 'cal-import-file');
   // Personen fuer diesen Lauf (#1940): gespeichert wird nichts, nach dem
@@ -488,8 +504,8 @@ function bindCalendarImport(container, calendars = []) {
     submitBtn.disabled = true;
     let createdCalendarId = null;
     try {
-      const payload = { color: colorInput.value };
-      const people = assigneeIdsOf(container.querySelector('#cal-import-assignees'));
+      const payload: { color: string; assignee_user_ids?: number[]; ics?: string; url?: string; local_calendar_id?: number } = { color: colorInput.value };
+      const people = assigneeIdsOf(container.querySelector<HTMLElement>('#cal-import-assignees'));
       if (people.length) payload.assignee_user_ids = people;
       if (file) payload.ics = await file.text();
       else payload.url = url;
@@ -509,7 +525,7 @@ function bindCalendarImport(container, calendars = []) {
 
       const res = await api.post('/calendar/import', payload);
       if (createdCalendarId != null) {
-        importedCalendars.push({ id: createdCalendarId, name: newCalendarNameInput?.value.trim(), color: payload.color });
+        importedCalendars.push({ id: createdCalendarId, name: newCalendarNameInput?.value.trim() as string, color: payload.color });
       }
       const { imported = 0, skipped = 0, assigned = 0 } = res.data || {};
       form.reset();
@@ -540,7 +556,7 @@ function bindCalendarImport(container, calendars = []) {
       // Ein Serverfehler beim Anlegen des Kalenders oder beim Import sagt den
       // Satz der App (#1695), nie den des Servers; die 400 des Imports nennen
       // ihre Ursache als Fall (#1909).
-      errorEl.textContent = (err?.status >= 500 && loadErrorSentence(err)) || errorSentence(err);
+      errorEl.textContent = ((err as { status: number })?.status >= 500 && loadErrorSentence(err)) || errorSentence(err);
       errorEl.hidden = false;
     } finally {
       submitBtn.disabled = false;
@@ -553,9 +569,9 @@ function bindCalendarImport(container, calendars = []) {
 // --------------------------------------------------------------------------
 
 /** Die gespeicherten Standard-Personen eines Abos (#1897), auch aus der Altform. */
-function storedAssigneeIds(sub) {
-  if (Array.isArray(sub?.default_assignee_user_ids)) return sub.default_assignee_user_ids.map(Number);
-  return sub?.default_assignee_user_id != null ? [Number(sub.default_assignee_user_id)] : [];
+function storedAssigneeIds(sub: { default_assignee_user_ids?: Array<number | string> | null; default_assignee_user_id?: number | string | null } | null | undefined) {
+  if (Array.isArray(sub?.default_assignee_user_ids)) return sub!.default_assignee_user_ids!.map(Number);
+  return sub?.default_assignee_user_id != null ? [Number(sub!.default_assignee_user_id!)] : [];
 }
 
 /**
@@ -565,11 +581,11 @@ function storedAssigneeIds(sub) {
  * @param {string} id              id des Knopfs, dieselbe wie `labelFor`
  * @param {number[]} currentIds
  */
-function mountAssigneeField(form, id, currentIds) {
+function mountAssigneeField(form: HTMLFormElement, id: string, currentIds: number[]) {
   const slot = form?.querySelector(`[data-assignee-slot="${id}"]`);
   if (!slot) return;
   const old = slot.querySelector('.assignee-menu__trigger');
-  if (old) document.getElementById(old.getAttribute('popovertarget'))?.remove();
+  if (old) document.getElementById(old.getAttribute('popovertarget')!)?.remove();
   const trigger = buildAssigneeMenu({ currentIds, host: form, id, triggerClass: 'form-input' });
   trigger.setAttribute('aria-describedby', `${id}-hint`);
   slot.replaceChildren(trigger);
@@ -582,19 +598,19 @@ function mountAssigneeField(form, id, currentIds) {
  * ein, was der Knopf (noch) nicht kennt (#1207). Sonst die Menge in der
  * Reihenfolge der Wahl (#1897).
  */
-function assigneePatch(trigger, stored) {
-  const ids = assigneeIdsOf(trigger);
+function assigneePatch(trigger: { dataset?: { assigneeIds?: string } } | null, stored: number[]) {
+  const ids = assigneeIdsOf(trigger as HTMLElement | null);
   const same = ids.length === stored.length && ids.every((id, i) => id === Number(stored[i]));
   return same ? {} : { default_assignee_user_ids: ids };
 }
 
 export const __test = { assigneePatch, importTargetColor, openIcsEditModal, storedAssigneeIds };
 
-export async function render(container, { user } = {}) {
+export async function render(container: HTMLElement, { user }: SettingsRenderParams = {}) {
   renderPage(container);
 
-  let subs = [];
-  let calendars = [];
+  let subs: CalendarSubscription[] = [];
+  let calendars: LocalCalendar[] = [];
   const [res, calendarsRes] = await Promise.allSettled([
     api.get('/calendar/subscriptions'),
     api.get('/calendar/calendars'),

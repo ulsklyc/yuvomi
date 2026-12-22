@@ -54,9 +54,40 @@ import {
   SHORT_NAME_COUNTRIES,
   SHORT_NAME_LANGUAGES,
   numberLocaleFor,
+  type RegionPrefs,
 } from '/utils/region-presets.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
 import { showToast } from '/utils/toast-show.ts';
+import type { SettingsRenderParams, SettingsUser } from '/settings/registry.ts';
+
+type AppearancePreferences = {
+  currency?: string;
+  date_format?: string;
+  time_format?: string;
+  region?: string | null;
+  language?: string | null;
+  language_auto?: string;
+  timezone?: string | null;
+  timezone_effective?: string | null;
+  module_colors?: Record<string, { light?: string; dark?: string }>;
+  offModules?: string[];
+};
+
+type ScreensaverToggle = {
+  checked?: boolean;
+  addEventListener(type: string, handler: () => void): void;
+};
+
+type ScreensaverSelect = {
+  value?: string;
+  addEventListener(type: string, handler: () => void): void;
+};
+
+type NightHoursSelect = {
+  value: string;
+  options: Iterable<{ value: string; disabled: boolean }>;
+  addEventListener(type: string, handler: () => void): void;
+};
 
 // Der Name jedes Segments ist sein sichtbares Wort - vorher trug es ein
 // abweichendes aria-label („Dunkles Design" zu „Dunkel"), und die Gruppe
@@ -91,7 +122,7 @@ const DATE_FORMATS = [
   ['ymd_slash', 'YYYY/MM/DD'],
 ];
 
-function safeStorageGet(key, fallback = null) {
+function safeStorageGet(key: string, fallback: string | null = null): string | null {
   try {
     return localStorage.getItem(key) ?? fallback;
   } catch {
@@ -99,7 +130,7 @@ function safeStorageGet(key, fallback = null) {
   }
 }
 
-function safeStorageSet(key, value) {
+function safeStorageSet(key: string, value: string): void {
   try {
     localStorage.setItem(key, value);
   } catch {
@@ -107,7 +138,7 @@ function safeStorageSet(key, value) {
   }
 }
 
-function safeStorageRemove(key) {
+function safeStorageRemove(key: string): void {
   try {
     localStorage.removeItem(key);
   } catch {
@@ -115,11 +146,11 @@ function safeStorageRemove(key) {
   }
 }
 
-function currentTheme() {
+function currentTheme(): string {
   return safeStorageGet('yuvomi-theme', 'system') || 'system';
 }
 
-function formatOptions(selected) {
+function formatOptions(selected: string | null | undefined): string {
   return DATE_FORMATS.map(([value, label]) => (
     `<option value="${value}"${selected === value ? ' selected' : ''}>${label}</option>`
   )).join('');
@@ -142,8 +173,8 @@ function formatOptions(selected) {
  * ohne Inhalt. Bis R21 stand sie im Label selbst und wurde mobil gekappt
  * ("Automatisch (Eur…").
  */
-function timeZoneList(selected) {
-  let zones = [];
+function timeZoneList(selected: string | null | undefined): string[] {
+  let zones: string[] = [];
   try { zones = Intl.supportedValuesOf('timeZone'); } catch { zones = []; }
   // Eine gespeicherte Zone, die dieses ICU nicht (mehr) kennt, muss sichtbar
   // bleiben: sonst zeigte das Feld "Automatisch", während der Server weiter die
@@ -152,9 +183,9 @@ function timeZoneList(selected) {
   return zones;
 }
 
-const zoneArea = (zone) => (zone.includes('/') ? zone.slice(0, zone.indexOf('/')) : 'Other');
+const zoneArea = (zone: string): string => (zone.includes('/') ? zone.slice(0, zone.indexOf('/')) : 'Other');
 // Was nach der Region (der optgroup) uebrig bleibt: "Argentina/Buenos Aires".
-const zoneRest = (zone) => (zone.includes('/') ? zone.slice(zone.indexOf('/') + 1) : zone).replace(/_/g, ' ');
+const zoneRest = (zone: string): string => (zone.includes('/') ? zone.slice(zone.indexOf('/') + 1) : zone).replace(/_/g, ' ');
 
 /**
  * Name einer Zone in der Auswahl (#2166): die Stadt ("New Salem" statt
@@ -163,17 +194,17 @@ const zoneRest = (zone) => (zone.includes('/') ? zone.slice(zone.indexOf('/') + 
  * die Liste bleibt unterscheidbar. Der volle Name steht dann in der
  * Hinweiszeile (`timezoneHintText`).
  */
-function timeZoneLabels(zones) {
-  const city = (zone) => zone.slice(zone.lastIndexOf('/') + 1).replace(/_/g, ' ');
-  const seen = new Map();
+function timeZoneLabels(zones: string[]): Map<string, string> {
+  const city = (zone: string) => zone.slice(zone.lastIndexOf('/') + 1).replace(/_/g, ' ');
+  const seen = new Map<string, number>();
   for (const zone of zones) {
     const key = `${zoneArea(zone)}/${city(zone)}`;
     seen.set(key, (seen.get(key) ?? 0) + 1);
   }
-  return new Map(zones.map((zone) => [zone, seen.get(`${zoneArea(zone)}/${city(zone)}`) > 1 ? zoneRest(zone) : city(zone)]));
+  return new Map(zones.map((zone): [string, string] => [zone, seen.get(`${zoneArea(zone)}/${city(zone)}`)! > 1 ? zoneRest(zone) : city(zone)]));
 }
 
-function timeZoneOptions(selected) {
+function timeZoneOptions(selected: string | null | undefined): string {
   const zones = timeZoneList(selected);
   const labels = timeZoneLabels(zones);
 
@@ -187,12 +218,12 @@ function timeZoneOptions(selected) {
   // genau einem Eintrag: sie ist der Sonderfall, nicht eine Region.
   const utc = `<option value="UTC"${selected === 'UTC' ? ' selected' : ''}>UTC</option>`;
 
-  const groups = new Map();
+  const groups = new Map<string, string[]>();
   for (const zone of zones) {
     if (zone === 'UTC') continue; // steht schon oben
     const area = zoneArea(zone);
     if (!groups.has(area)) groups.set(area, []);
-    groups.get(area).push(zone);
+    groups.get(area)!.push(zone);
   }
   const body = [...groups.entries()].map(([area, list]) => {
     const opts = list.map((zone) => {
@@ -209,10 +240,10 @@ function timeZoneOptions(selected) {
   return auto + utc + body;
 }
 
-const withLanguage = (region, language) => t('settings.regionWithLanguage', { region, language });
+const withLanguage = (region: string, language: string): string => t('settings.regionWithLanguage', { region, language });
 
 /** Voller Name einer Region ("Vereinigte Arabische Emirate", "Kanada (Französisch)"). */
-function regionFullName(code) {
+function regionFullName(code: string): string {
   return regionLabel(code, getLocale(), withLanguage);
 }
 
@@ -221,7 +252,7 @@ function regionFullName(code) {
  * Auswahl am Telefon ("VAE", "Kanada (FR)"). Der volle Name steht dann in der
  * Hinweiszeile (`regionHintText`).
  */
-export function regionShortName(code) {
+export function regionShortName(code: string): string {
   return regionShortLabel(code, getLocale(), {
     countryName: (country) => (SHORT_NAME_COUNTRIES.includes(country) ? t(`settings.regionShort.${country}`) : null),
     withLanguage,
@@ -232,13 +263,13 @@ export function regionShortName(code) {
  * Die Hinweiszeile der Region: beginnt mit dem vollen Namen, wenn die Auswahl
  * nur die Kurzform zeigt - dasselbe Muster wie Datensprache und Zone (R21).
  */
-export function regionHintText(code) {
+export function regionHintText(code: string): string {
   if (!REGION_CODES.includes(code)) return t('settings.regionHint');
   const full = regionFullName(code);
   return hintWithCurrent(t('settings.regionHint'), full === regionShortName(code) ? null : full);
 }
 
-function regionOptions(selectedRegion) {
+function regionOptions(selectedRegion: string): string {
   const locale = getLocale();
   // Nach dem angezeigten Namen sortieren, nicht nach der Reihenfolge in
   // REGION_PRESETS: die ist nach Sprachfamilie gruppiert und war bei einem
@@ -255,7 +286,7 @@ function regionOptions(selectedRegion) {
   return presets + custom;
 }
 
-function localeLabel(locale) {
+function localeLabel(locale: string): string {
   return languageLabel(locale, getLocale());
 }
 
@@ -264,13 +295,13 @@ function localeLabel(locale) {
  * `languageShortLabel`). Der volle Name (`localeLabel`) steht in der
  * Hinweiszeile der Datensprache.
  */
-export function localeShortLabel(locale) {
+export function localeShortLabel(locale: string): string {
   return languageShortLabel(locale, getLocale(), (tag) => (
     SHORT_NAME_LANGUAGES.includes(tag) ? t(`settings.languageShort.${languageShortKey(tag)}`) : null
   ));
 }
 
-function localeOptions() {
+function localeOptions(): string {
   const storedLocale = safeStorageGet('yuvomi-locale');
   return [
     `<option value="system"${storedLocale ? '' : ' selected'}>${t('settings.localeSystem')}</option>`,
@@ -294,7 +325,7 @@ function localeOptions() {
  * dasselbe fuer Region und Sprache in Kurzform: "VAE" in der Auswahl,
  * "Zurzeit: Vereinigte Arabische Emirate." vorn im Hinweis.
  */
-export function hintWithCurrent(hint, current) {
+export function hintWithCurrent(hint: string, current: string | null): string {
   return current ? t('settings.hintWithCurrent', { value: current, hint }) : hint;
 }
 
@@ -305,7 +336,7 @@ export function hintWithCurrent(hint, current) {
  * `language_effective` würde dort genau die gewählte Sprache als
  * Automatik-Ergebnis ausgeben.
  */
-export function dataLanguageHintText(selected, auto_) {
+export function dataLanguageHintText(selected: string | null | undefined, auto_: string | undefined): string {
   if (!selected) return hintWithCurrent(t('settings.dataLanguageHint'), localeLabel(auto_ || 'en'));
   const full = localeLabel(selected);
   return hintWithCurrent(t('settings.dataLanguageHint'), full === localeShortLabel(selected) ? null : full);
@@ -316,7 +347,7 @@ export function dataLanguageHintText(selected, auto_) {
  * Eine gewaehlte Zone, die in der Auswahl nur als Stadt steht ("New Salem"),
  * nennt hier ihren vollen Namen (#2166).
  */
-export function timezoneHintText(selected, effective) {
+export function timezoneHintText(selected: string | null | undefined, effective: string | null | undefined): string {
   if (!selected) return hintWithCurrent(t('settings.timezoneHint'), effective || 'UTC');
   const short = timeZoneLabels(timeZoneList(selected)).get(selected);
   return hintWithCurrent(t('settings.timezoneHint'), short === zoneRest(selected) ? null : selected.replace(/_/g, ' '));
@@ -329,23 +360,23 @@ export function timezoneHintText(selected, effective) {
  * jetzt vorn in der Hinweiszeile (`currencyHintText`). Der Kreditdialog im
  * Budget hat die volle Breite und behaelt "Code - Name".
  */
-function currencyOptions(selected) {
+function currencyOptions(selected: string | null | undefined): string {
   return CURRENCY_CODES.map((code) => (
     `<option value="${esc(code)}"${code === selected ? ' selected' : ''}>${esc(currencyShortLabel(code))}</option>`
   )).join('');
 }
 
 /** Die Hinweiszeile der Waehrung: beginnt mit ihrem vollen Namen. */
-export function currencyHintText(code) {
+export function currencyHintText(code: string | null | undefined): string {
   return hintWithCurrent(t('settings.currencyHint'), code ? currencyName(code) : null);
 }
 
-function syncCurrencyHint(container) {
-  setHint(container, 'currency-hint', currencyHintText(container.querySelector('#currency-select')?.value));
+function syncCurrencyHint(container: HTMLElement) {
+  setHint(container, 'currency-hint', currencyHintText(container.querySelector<HTMLSelectElement>('#currency-select')?.value));
 }
 
 /** Setzt den Text einer Hinweiszeile (per id), wenn es sie gibt. */
-function setHint(container, id, text) {
+function setHint(container: HTMLElement, id: string, text: string): void {
   const hint = container.querySelector(`#${id}`);
   if (hint) hint.textContent = text;
 }
@@ -355,7 +386,7 @@ function setHint(container, id, text) {
  * für "automatisch"; welche Sprache das gerade ist, sagt die Hinweiszeile
  * (`dataLanguageHintText`).
  */
-function dataLanguageOptions(selected) {
+function dataLanguageOptions(selected: string | null | undefined): string {
   const auto = t('settings.dataLanguageAuto');
   return [
     `<option value=""${selected ? '' : ' selected'}>${esc(auto)}</option>`,
@@ -365,13 +396,13 @@ function dataLanguageOptions(selected) {
   ].join('');
 }
 
-function showError(element, message) {
+function showError(element: HTMLElement | null, message: string): void {
   if (!element) return;
   element.textContent = message || t('common.errorGeneric');
   element.hidden = false;
 }
 
-function clearError(element) {
+function clearError(element: HTMLElement | null): void {
   if (!element) return;
   element.textContent = '';
   element.hidden = true;
@@ -379,7 +410,7 @@ function clearError(element) {
 
 // Minutes in the UI language (CLDR via formatUnit), so the five steps need no
 // plural keys of their own in 26 locales.
-function screensaverIdleText(seconds) {
+function screensaverIdleText(seconds: number): string {
   return formatUnit(seconds / 60, 'minute', { unitDisplay: 'long' });
 }
 
@@ -397,9 +428,9 @@ export function screensaverIdleOptions() {
  * toast says, since nothing on this page changes visibly. Exported so
  * test:screensaver-device can drive the real handler.
  */
-export function bindScreensaverSwitch(toggle, store) {
+export function bindScreensaverSwitch(toggle: ScreensaverToggle | null, store: (on: boolean) => unknown): void {
   toggle?.addEventListener('change', () => {
-    store(toggle.checked);
+    store((toggle as HTMLInputElement).checked);
     window.yuvomi?.showToast(t('settings.screensaverDeviceSaved'), 'success');
   });
 }
@@ -410,16 +441,16 @@ export function bindScreensaverSwitch(toggle, store) {
  * a reload, and the toast confirms it like the wall-mode toggle above it.
  * Exported so test:screensaver-idle can drive the real handler.
  */
-export function bindScreensaverIdleSelect(select) {
+export function bindScreensaverIdleSelect(select: ScreensaverSelect | null): void {
   select?.addEventListener('change', () => {
-    const seconds = setScreensaverIdleSeconds(Number(select.value));
+    const seconds = setScreensaverIdleSeconds(Number((select as HTMLSelectElement).value));
     window.yuvomi?.showToast(t('settings.screensaverIdleSaved', { delay: screensaverIdleText(seconds) }), 'success');
   });
 }
 
 // A whole hour as the household writes its times ("22:00", "10:00 PM"). A
 // bare "HH:MM" is wall time to formatTime, so no zone shifts the hour.
-function nightHourText(hour) {
+function nightHourText(hour: number): string {
   return formatTime(`${String(hour).padStart(2, '0')}:00`);
 }
 
@@ -439,7 +470,7 @@ export { nightHourOptions };
  * names the window that now applies. Exported so test:screensaver-device can
  * drive the real handler.
  */
-export function bindNightHoursSelects(fromSelect, untilSelect) {
+export function bindNightHoursSelects(fromSelect: NightHoursSelect | null, untilSelect: NightHoursSelect | null): void {
   if (!fromSelect || !untilSelect) return;
   const sync = () => {
     for (const [select, other] of [[fromSelect, untilSelect], [untilSelect, fromSelect]]) {
@@ -460,7 +491,7 @@ export function bindNightHoursSelects(fromSelect, untilSelect) {
   untilSelect.addEventListener('change', onChange);
 }
 
-function renderLoadError(container) {
+function renderLoadError(container: HTMLElement) {
   container.replaceChildren();
   container.insertAdjacentHTML('beforeend', `
     <div class="settings-card">
@@ -487,9 +518,9 @@ function renderLoadError(container) {
  * schreibt. Das trägt die Copy (`regionAdminOnly`, `formatsHouseholdHint`),
  * nicht die Struktur (Critique 2026-07-27).
  */
-function renderPage(container, preferences, isAdmin) {
+function renderPage(container: HTMLElement, preferences: AppearancePreferences, isAdmin: boolean): void {
   const theme = currentTheme();
-  const activeRegion = resolveRegion(preferences);
+  const activeRegion = resolveRegion(preferences as RegionPrefs);
   const customHidden = isAdmin && activeRegion !== CUSTOM_REGION;
   container.replaceChildren();
   container.insertAdjacentHTML('beforeend', `
@@ -616,8 +647,8 @@ function renderPage(container, preferences, isAdmin) {
              Hinweissatz: wer aendert, sagt der Fuss der Gruppe. -->
         ${settingRowHtml({
           label: t('settings.currencyLabel'),
-          description: currencyName(preferences.currency) ?? '',
-          control: `<span class="settings-setting-row__value">${esc(currencyShortLabel(preferences.currency))}</span>`,
+          description: currencyName(preferences.currency!) ?? '',
+          control: `<span class="settings-setting-row__value">${esc(currencyShortLabel(preferences.currency!))}</span>`,
         })}
         <!-- Dieselbe Aufteilung wie in der Auswahl der Admins: der Wert kurz,
              die gerade geltende Zone vorn im Hinweis. Eine gesetzte Zone steht
@@ -672,13 +703,13 @@ function renderPage(container, preferences, isAdmin) {
  * @param {string} id
  * @param {{ offModules?: unknown }} preferences
  */
-function moduleSwitchedOn(id, preferences) {
+function moduleSwitchedOn(id: string, preferences: AppearancePreferences): boolean {
   const disabled = new Set(Array.isArray(preferences.offModules) ? preferences.offModules : []);
   if (id === 'kitchen') return KITCHEN_CHILD_IDS.some((child) => !disabled.has(child));
   return !disabled.has(id);
 }
 
-function moduleColorsSectionHtml(preferences) {
+function moduleColorsSectionHtml(preferences: AppearancePreferences): string {
   const { defaults } = moduleColorTokens();
   // EINE ZEILE JE MODUL, AUFGEKLAPPT NUR AUF WUNSCH (Uebernahme #2406, impeccable).
   // Zwei volle Waehler je Modul offen ergaben 414 Knoepfe und 4400 px mobil;
@@ -698,7 +729,7 @@ function moduleColorsSectionHtml(preferences) {
           const lVal = saved?.light || defLight;
           const dVal = saved?.dark || defDark;
           /** @param {string} def */
-          const options = (def) => (def ? [{ value: def, label: t('colorPicker.standard') }, ...familyColorOptions()] : undefined);
+          const options = (def: string) => (def ? [{ value: def, label: t('colorPicker.standard') }, ...familyColorOptions()] : undefined);
           return settingRowHtml({
             label: t(`nav.${id}`),
             labelId: `module-color-label-${id}`,
@@ -727,7 +758,7 @@ function moduleColorsSectionHtml(preferences) {
   `;
 }
 
-function applyTheme(value) {
+function applyTheme(value: string): void {
   safeStorageSet('yuvomi-theme', value);
   if (window.yuvomi?.applyTheme) {
     try {
@@ -748,7 +779,7 @@ function applyTheme(value) {
 // Spiegelt die aktive Region als Formatier-Locale für Zahlen/Währung in den
 // localStorage (getFormatLocale() in i18n.js liest ihn). Leert den Schlüssel bei
 // "Benutzerdefiniert", damit die Zahlenformatierung auf die UI-Sprache zurückfällt.
-function applyNumberLocale({ region, currency, date_format, time_format }) {
+function applyNumberLocale({ region, currency, date_format, time_format }: RegionPrefs) {
   const numberLocale = numberLocaleFor({ region, currency, date_format, time_format });
   if (numberLocale) {
     safeStorageSet('yuvomi-number-locale', numberLocale);
@@ -758,12 +789,12 @@ function applyNumberLocale({ region, currency, date_format, time_format }) {
 }
 
 // Liest den aktuellen Format-Zustand aus den vier Selects der Seite.
-function readFormatState(container) {
+function readFormatState(container: HTMLElement) {
   return {
-    region: container.querySelector('#region-select')?.value,
-    currency: container.querySelector('#currency-select')?.value,
-    date_format: container.querySelector('#date-format-select')?.value,
-    time_format: container.querySelector('#time-format-select')?.value,
+    region: container.querySelector<HTMLSelectElement>('#region-select')?.value,
+    currency: container.querySelector<HTMLSelectElement>('#currency-select')?.value,
+    date_format: container.querySelector<HTMLSelectElement>('#date-format-select')?.value,
+    time_format: container.querySelector<HTMLSelectElement>('#time-format-select')?.value,
   };
 }
 
@@ -778,11 +809,11 @@ function readFormatState(container) {
  * erste Region mit gleichem Format-Triple, #486), waehrend eine Aenderung an
  * einem Einzelfeld die Region erst herleiten muss.
  */
-function applyCustomVisibility(container, region) {
-  const customBlock = container.querySelector('#custom-formats');
+function applyCustomVisibility(container: HTMLElement, region: string): void {
+  const customBlock = container.querySelector<HTMLElement>('#custom-formats');
   if (customBlock) customBlock.hidden = region !== CUSTOM_REGION;
   // Der Gruppenfuss steht unter dem Traeger, nicht in ihm - er geht mit.
-  const customHint = container.querySelector('#formats-household-hint');
+  const customHint = container.querySelector<HTMLElement>('#formats-household-hint');
   if (customHint) customHint.hidden = region !== CUSTOM_REGION;
 }
 
@@ -800,13 +831,13 @@ function applyCustomVisibility(container, region) {
  *        dem Feld, in dem der Fokus gerade stand.
  * @param {string} [opts.region] Erzwungene Region statt der hergeleiteten.
  */
-function syncRegionSelect(container, { mayHide = true, region = null } = {}) {
-  const regionSelect = container.querySelector('#region-select');
+function syncRegionSelect(container: HTMLElement, { mayHide = true, region = null }: { mayHide?: boolean; region?: string | null } = {}) {
+  const regionSelect = container.querySelector<HTMLSelectElement>('#region-select');
   if (!regionSelect) return;
   regionSelect.value = region ?? detectRegion({
-    currency: container.querySelector('#currency-select')?.value,
-    date_format: container.querySelector('#date-format-select')?.value,
-    time_format: container.querySelector('#time-format-select')?.value,
+    currency: container.querySelector<HTMLSelectElement>('#currency-select')?.value,
+    date_format: container.querySelector<HTMLSelectElement>('#date-format-select')?.value,
+    time_format: container.querySelector<HTMLSelectElement>('#time-format-select')?.value,
   });
   setHint(container, 'region-hint', regionHintText(regionSelect.value));
   // Die Karte muss der Anzeige folgen. Seit die Waehrung ausserhalb von ihr
@@ -825,7 +856,7 @@ function syncRegionSelect(container, { mayHide = true, region = null } = {}) {
  * beim Server - hier wird nur der frisch gelesene Wert angezeigt, statt die
  * Regel im Client zu wiederholen. Die Hinweiszeile geht mit (R21).
  */
-export async function refreshDataLanguageOptions(container) {
+export async function refreshDataLanguageOptions(container: HTMLElement) {
   const select = container.querySelector('#data-language-select');
   if (!select) return;
   const preferences = await getPreferences();
@@ -843,7 +874,7 @@ export async function refreshDataLanguageOptions(container) {
  * Auswahl darunter weiter "Automatisch" zeigte. Exportiert wie
  * `refreshDataLanguageOptions`, damit test:settings-navigation beide Wege fahren kann.
  */
-export function refreshTimezone(container, { timezone, timezone_effective: effective } = {}) {
+export function refreshTimezone(container: HTMLElement, { timezone, timezone_effective: effective }: { timezone?: string | null; timezone_effective?: string | null } = {}): void {
   const select = container.querySelector('#timezone-select');
   if (select) {
     select.replaceChildren();
@@ -860,11 +891,11 @@ export function refreshTimezone(container, { timezone, timezone_effective: effec
  * Ein Mitglied sieht den Zustand, aber keinen Knopf: der Server beantwortete
  * ihn mit 403.
  */
-function mountTimezoneMismatch(container, preferences, isAdmin) {
+function mountTimezoneMismatch(container: HTMLElement, preferences: AppearancePreferences, isAdmin: boolean): void {
   const card = container.querySelector('#timezone-card');
   const mismatch = zoneMismatch(preferences);
   if (!card || !mismatch) return;
-  const errorElement = container.querySelector('#timezone-error');
+  const errorElement = container.querySelector<HTMLElement>('#timezone-error');
   card.appendChild(zoneHintEl({
     mismatch,
     t,
@@ -897,7 +928,7 @@ function mountTimezoneMismatch(container, preferences, isAdmin) {
  * `device-display` (registry.js, `props.part: 'device'`) rendert sie dort -
  * derselbe Baustein, dieselben Handler.
  */
-function deviceDisplayRowsHtml({ screensaverOn = true, isAdmin = false } = {}) {
+function deviceDisplayRowsHtml({ screensaverOn = true, isAdmin = false }: { screensaverOn?: boolean; isAdmin?: boolean } = {}): string {
   return `
         <!-- DER WAND-MODUS WOHNT HIER UND NICHT IM ANPASSEN-PANEL.
              Er ist wie Theme und Sprache GERÄTELOKAL (localStorage) - das
@@ -981,7 +1012,7 @@ function nightHoursRowHtml() {
   });
 }
 
-function renderDeviceDisplay(container, options = {}) {
+function renderDeviceDisplay(container: HTMLElement, options: { screensaverOn?: boolean; isAdmin?: boolean } = {}) {
   container.replaceChildren();
   container.insertAdjacentHTML('beforeend', `
     <section class="settings-section">
@@ -1000,11 +1031,11 @@ function renderDeviceDisplay(container, options = {}) {
 }
 
 /** Wand-Modus und Bildschirmschoner verdrahten (Blatt "Dieses Geraet"). */
-function bindDeviceDisplay(container) {
+function bindDeviceDisplay(container: HTMLElement) {
   // Gerätelokal wie das Theme: kein Server-Request, keine Preference.
   // Wirksam wird er auf der Dashboard-Route - der Toast sagt das, statt den
   // Nutzer wortlos aus den Einstellungen zu werfen.
-  const wallToggle = container.querySelector('#wall-mode-toggle');
+  const wallToggle = container.querySelector<HTMLInputElement>('#wall-mode-toggle');
   wallToggle?.addEventListener('change', () => {
     setWallModeEnabled(wallToggle.checked);
     window.yuvomi?.showToast(
@@ -1017,13 +1048,13 @@ function bindDeviceDisplay(container) {
 
   // Der Weg zu Immich bleibt in der App (wie die Links der Settings-Shell):
   // navigate() fragt den Verlassen-Schutz, ein harter Seitenwechsel nicht.
-  container.querySelector('#screensaver-connect')?.addEventListener('click', (event) => {
+  container.querySelector<HTMLElement>('#screensaver-connect')?.addEventListener('click', (event) => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !window.yuvomi?.navigate) return;
     event.preventDefault();
     window.yuvomi.navigate('/settings/admin/integrations');
   });
 
-  bindNightHoursSelects(container.querySelector('#night-hours-from'), container.querySelector('#night-hours-until'));
+  bindNightHoursSelects(container.querySelector<HTMLSelectElement>('#night-hours-from'), container.querySelector<HTMLSelectElement>('#night-hours-until'));
   bindScreensaverIdleSelect(container.querySelector('#screensaver-idle-select'));
   bindScreensaverSwitch(container.querySelector('#screensaver-clock-toggle'), setScreensaverClockOn);
   bindScreensaverSwitch(container.querySelector('#screensaver-cover-toggle'), setScreensaverCoverOn);
@@ -1038,7 +1069,7 @@ function bindDeviceDisplay(container) {
  * einen Hinweis unterhalb der Zeile, verhindert das Speichern aber nicht.
  * @param {HTMLElement} container
  */
-function bindModuleColors(container) {
+function bindModuleColors(container: HTMLElement) {
   // Kanon: colorPickerHtml()/wireColorPicker() (utils/color-picker.js, E6) -
   // eine Verdrahtung fuer alle Waehler im Blatt. Der Wert steht wie zuvor im
   // versteckten Feld mit der `id`, das `input`/`change` bubbelnd meldet.
@@ -1052,11 +1083,11 @@ function bindModuleColors(container) {
   for (const id of BUILTIN_COLOR_MODULES) {
     const defLight = defaults[id]?.light ?? null;
     const defDark = defaults[id]?.dark ?? null;
-    const lightInput = /** @type {HTMLInputElement | null} */ (container.querySelector(`#module-color-${id}-light`));
-    const darkInput  = /** @type {HTMLInputElement | null} */ (container.querySelector(`#module-color-${id}-dark`));
-    const toggle     = /** @type {HTMLButtonElement | null} */ (container.querySelector(`#module-color-${id}-toggle`));
-    const panel      = /** @type {HTMLElement | null} */ (container.querySelector(`#module-color-${id}-panel`));
-    const warnEl     = /** @type {HTMLElement | null} */ (container.querySelector(`#module-color-${id}-warn`));
+    const lightInput = /** @type {HTMLInputElement | null} */ (container.querySelector<HTMLInputElement>(`#module-color-${id}-light`));
+    const darkInput  = /** @type {HTMLInputElement | null} */ (container.querySelector<HTMLInputElement>(`#module-color-${id}-dark`));
+    const toggle     = /** @type {HTMLButtonElement | null} */ (container.querySelector<HTMLButtonElement>(`#module-color-${id}-toggle`));
+    const panel      = /** @type {HTMLElement | null} */ (container.querySelector<HTMLElement>(`#module-color-${id}-panel`));
+    const warnEl     = /** @type {HTMLElement | null} */ (container.querySelector<HTMLElement>(`#module-color-${id}-warn`));
     if (!lightInput || !darkInput) continue;
     // Narrowed, non-null bindings for the closures below - a closure captures
     // the outer `const` itself, so TS cannot carry the `if` check's narrowing
@@ -1079,7 +1110,7 @@ function bindModuleColors(container) {
       // null und folgt dem Token (Uebernahme #2406) - sonst friere die Seite
       // beim Aendern des hellen Tons den dunklen Standard als Literal ein.
       /** @param {string} value @param {string|null} def */
-      const own = (value, def) => (def && sameColor(value, def) ? null : value);
+      const own = (value: string, def: string | null) => (def && sameColor(value, def) ? null : value);
       const lightVal = own(light.value, defLight);
       const darkVal = own(dark.value, defDark);
       const entry = lightVal || darkVal ? { light: lightVal, dark: darkVal } : null;
@@ -1114,7 +1145,7 @@ function bindModuleColors(container) {
   }
 }
 
-function bindEvents(container, user) {
+function bindEvents(container: HTMLElement, user: SettingsUser | null | undefined): void {
   // Geteilte gleitende Kapsel (Re-Critique 2026-09-27, D8).
   const themeToggle = container.querySelector('#theme-toggle');
   if (themeToggle) attachSegmentIndicator(themeToggle);
@@ -1122,18 +1153,18 @@ function bindEvents(container, user) {
     activeId: currentTheme(),
     activeClass: 'is-active',
     mode: 'select',
-    onChange: (value) => applyTheme(value),
-  });
+    onChange: (value: string) => applyTheme(value),
+  } as Parameters<typeof wireTablist>[1]);
 
   bindDeviceDisplay(container);
   bindModuleColors(container);
 
-  const localeSelect = container.querySelector('#locale-select');
+  const localeSelect = container.querySelector<HTMLSelectElement>('#locale-select')!;
   // Die Auswahl, die wirklich gilt (auch "System") - dorthin geht ein
   // gescheiterter Wechsel zurueck.
   const appliedLocaleChoice = localeSelect?.value;
   localeSelect?.addEventListener('change', async () => {
-    const errorElement = container.querySelector('#locale-error');
+    const errorElement = container.querySelector<HTMLElement>('#locale-error');
     clearError(errorElement);
     localeSelect.disabled = true;
     try {
@@ -1161,10 +1192,10 @@ function bindEvents(container, user) {
   // haushaltweite Preference und betitelt serverseitig die bereits gespeicherten
   // Geburtstags-Termine um. Danach neu rendern, damit das Automatik-Label die
   // eventuell veränderte Ableitung zeigt.
-  const dataLanguageSelect = container.querySelector('#data-language-select');
+  const dataLanguageSelect = container.querySelector<HTMLSelectElement>('#data-language-select')!;
   let persistedDataLanguage = dataLanguageSelect?.value ?? '';
   dataLanguageSelect?.addEventListener('change', async () => {
-    const errorElement = container.querySelector('#data-language-error');
+    const errorElement = container.querySelector<HTMLElement>('#data-language-error');
     clearError(errorElement);
     dataLanguageSelect.disabled = true;
     try {
@@ -1185,9 +1216,9 @@ function bindEvents(container, user) {
     }
   });
 
-  const timezoneSelect = container.querySelector('#timezone-select');
+  const timezoneSelect = container.querySelector<HTMLSelectElement>('#timezone-select')!;
   timezoneSelect?.addEventListener('change', async () => {
-    const errorElement = container.querySelector('#timezone-error');
+    const errorElement = container.querySelector<HTMLElement>('#timezone-error');
     clearError(errorElement);
     timezoneSelect.disabled = true;
     try {
@@ -1213,7 +1244,7 @@ function bindEvents(container, user) {
     }
   });
 
-  const regionSelect = container.querySelector('#region-select');
+  const regionSelect = container.querySelector<HTMLSelectElement>('#region-select')!;
   regionSelect?.addEventListener('change', async () => {
     // Der volle Name gehoert zur Auswahl, nicht zum Speichern: er folgt sofort.
     setHint(container, 'region-hint', regionHintText(regionSelect.value));
@@ -1223,7 +1254,7 @@ function bindEvents(container, user) {
     }
     const preset = REGION_PRESETS[regionSelect.value];
     if (!preset) return;
-    const errorElement = container.querySelector('#region-error');
+    const errorElement = container.querySelector<HTMLElement>('#region-error');
     clearError(errorElement);
     regionSelect.disabled = true;
     // Die Waehrung mitsperren: der Regionswechsel schreibt sie mit und setzt das
@@ -1232,7 +1263,7 @@ function bindEvents(container, user) {
     // verloren oder sieht die des Presets, obwohl gespeichert wurde, was er wollte.
     // Zwei unabhaengige PUTs auf dasselbe Feld sind kein Zustand, den eine
     // Fehlermeldung heilt - also erst gar nicht zulassen.
-    const currencyDuringRegion = container.querySelector('#currency-select');
+    const currencyDuringRegion = container.querySelector<HTMLSelectElement>('#currency-select');
     if (currencyDuringRegion) currencyDuringRegion.disabled = true;
     try {
       await savePreferences({
@@ -1243,12 +1274,12 @@ function bindEvents(container, user) {
         // nächsten Laden auf die erste Region mit gleichem Triple springen (#486).
         region: regionSelect.value,
       });
-      const currencySelect = container.querySelector('#currency-select');
+      const currencySelect = container.querySelector<HTMLSelectElement>('#currency-select');
       if (currencySelect) currencySelect.value = preset.currency;
       syncCurrencyHint(container);
-      const dateSelect = container.querySelector('#date-format-select');
+      const dateSelect = container.querySelector<HTMLSelectElement>('#date-format-select');
       if (dateSelect) dateSelect.value = preset.date_format;
-      const timeSelect = container.querySelector('#time-format-select');
+      const timeSelect = container.querySelector<HTMLSelectElement>('#time-format-select');
       if (timeSelect) timeSelect.value = preset.time_format;
       safeStorageSet('yuvomi-date-format', preset.date_format);
       safeStorageSet('yuvomi-time-format', preset.time_format);
@@ -1277,13 +1308,13 @@ function bindEvents(container, user) {
     }
   });
 
-  const currencySelect = container.querySelector('#currency-select');
+  const currencySelect = container.querySelector<HTMLSelectElement>('#currency-select')!;
   let persistedCurrency = currencySelect?.value;
   currencySelect?.addEventListener('change', async () => {
     if (currencySelect.disabled) return;
     // Der volle Name gehoert zur Auswahl, nicht zum Speichern: er folgt sofort.
     syncCurrencyHint(container);
-    const errorElement = container.querySelector('#currency-error');
+    const errorElement = container.querySelector<HTMLElement>('#currency-error');
     clearError(errorElement);
     try {
       await persistCurrencySelection(
@@ -1303,11 +1334,11 @@ function bindEvents(container, user) {
       // Bestaetigen darf die Herleitung die Region also, wechseln nicht. Passt
       // sie nicht mehr, ist der Zustand ehrlicherweise "benutzerdefiniert" -
       // Datum und Uhrzeit bleiben dabei unangetastet.
-      const regionBefore = container.querySelector('#region-select')?.value;
+      const regionBefore = container.querySelector<HTMLSelectElement>('#region-select')?.value;
       const derived = detectRegion({
         currency: currencySelect.value,
-        date_format: container.querySelector('#date-format-select')?.value,
-        time_format: container.querySelector('#time-format-select')?.value,
+        date_format: container.querySelector<HTMLSelectElement>('#date-format-select')?.value,
+        time_format: container.querySelector<HTMLSelectElement>('#time-format-select')?.value,
       });
       syncRegionSelect(container, { region: derived === regionBefore ? regionBefore : CUSTOM_REGION });
       applyNumberLocale(readFormatState(container));
@@ -1318,9 +1349,9 @@ function bindEvents(container, user) {
     }
   });
 
-  const dateFormatSelect = container.querySelector('#date-format-select');
+  const dateFormatSelect = container.querySelector<HTMLSelectElement>('#date-format-select')!;
   dateFormatSelect?.addEventListener('change', async () => {
-    const errorElement = container.querySelector('#date-format-error');
+    const errorElement = container.querySelector<HTMLElement>('#date-format-error');
     clearError(errorElement);
     dateFormatSelect.disabled = true;
     try {
@@ -1339,9 +1370,9 @@ function bindEvents(container, user) {
     }
   });
 
-  const timeFormatSelect = container.querySelector('#time-format-select');
+  const timeFormatSelect = container.querySelector<HTMLSelectElement>('#time-format-select')!;
   timeFormatSelect?.addEventListener('change', async () => {
-    const errorElement = container.querySelector('#time-format-error');
+    const errorElement = container.querySelector<HTMLElement>('#time-format-error');
     clearError(errorElement);
     timeFormatSelect.disabled = true;
     try {
@@ -1361,7 +1392,7 @@ function bindEvents(container, user) {
   });
 }
 
-export async function render(container, { user }) {
+export async function render(container: HTMLElement, { user }: SettingsRenderParams) {
   if (container.dataset?.part === 'device') {
     // `screensaver_enabled` (GET /preferences): ist Immich verbunden? Scheitert
     // die Frage, bleiben die Optionen stehen - lieber einstellbar als versteckt.
@@ -1372,7 +1403,7 @@ export async function render(container, { user }) {
   }
   try {
     const loaded = await getPreferences();
-    const preferences = {
+    const preferences: AppearancePreferences = {
       currency: loaded.currency || 'EUR',
       date_format: loaded.date_format || 'dmy',
       time_format: loaded.time_format || '24h',
@@ -1391,10 +1422,10 @@ export async function render(container, { user }) {
       offModules: Array.isArray(loaded.disabled_modules) ? loaded.disabled_modules : [],
     };
 
-    safeStorageSet('yuvomi-date-format', preferences.date_format);
-    safeStorageSet('yuvomi-time-format', preferences.time_format);
+    safeStorageSet('yuvomi-date-format', preferences.date_format!);
+    safeStorageSet('yuvomi-time-format', preferences.time_format!);
     setDisplayTimeZone(preferences.timezone);
-    applyNumberLocale(preferences);
+    applyNumberLocale(preferences as RegionPrefs);
     const isAdmin = user?.role === 'admin';
     renderPage(container, preferences, isAdmin);
     bindEvents(container, user);

@@ -395,7 +395,7 @@ test('Mitglied ohne Geburtsjahr: Liste ohne 2000, Editoren mit "Jahr unbekannt"'
   assert.match(hk, /birthDateText\(worker\.birth_date, worker\.birth_year_unknown(?: as [\w |]+)?\)/, 'Hausprofil zeigt kein Platzhalterjahr');
   assert.match(hk, /yearUnknown: item\.birth_year_unknown/);
   assert.match(hk, /birth_year_unknown: workerBirth\.yearUnknown/);
-  for (const page of ['personal-account.js', 'admin-family.ts']) {
+  for (const page of ['personal-account.ts', 'admin-family.ts']) {
     const src = readFileSync(new URL(`../public/settings/pages/${page}`, import.meta.url), 'utf8');
     assert.match(src, /birthDateControlHtml\(\{[\s\S]{0,200}yearUnknown: (user\?|member)\.birth_year_unknown/, `${page} reicht die Marke an den Editor`);
     assert.match(src, /birth_year_unknown: birth\.yearUnknown/, `${page} schickt die Marke mit`);

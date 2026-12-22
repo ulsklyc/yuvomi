@@ -1421,7 +1421,7 @@ function sidebarAccountEl({ isDisplayShell = false } = {}) {
 /**
  * Name, Farbe und Bild der Kontozeile aus dem angemeldeten Nutzer. Laeuft beim
  * Aufbau, beim Sprachwechsel und nach einer Profil-Aenderung
- * (`yuvomi:profile-changed`, personal-account.js).
+ * (`yuvomi:profile-changed`, personal-account.ts).
  */
 function syncSidebarAccount(root = document.querySelector('.nav-sidebar__account')) {
   if (!root) return;
@@ -5662,7 +5662,7 @@ function rebuildNavigation({ updateLabels = true } = {}) {
 }
 
 // Profil geaendert (Name, Farbe, Bild): die Kontozeile der Seitenleiste zieht
-// nach, ohne Neuaufbau der Shell. personal-account.js meldet den neuen Stand.
+// nach, ohne Neuaufbau der Shell. personal-account.ts meldet den neuen Stand.
 window.addEventListener('yuvomi:profile-changed', (e) => {
   if (routerState.currentUser && e.detail && typeof e.detail === 'object') {
     routerState.currentUser = { ...routerState.currentUser, ...e.detail };

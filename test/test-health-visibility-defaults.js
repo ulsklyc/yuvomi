@@ -158,7 +158,7 @@ test('jeder FLAT_SCOPES-Schluessel hat eine Zeile im Settings-Blatt', async () =
   const { fileURLToPath } = await import('node:url');
   const root = fileURLToPath(new URL('..', import.meta.url));
   const serverSrc = readFileSync(`${root}server/routes/health/visibility-defaults.js`, 'utf8');
-  const clientSrc = settingsLeafSource('public/settings/pages/personal-health.js');
+  const clientSrc = settingsLeafSource('public/settings/pages/personal-health.ts');
 
   const flatScopesBlock = serverSrc.match(/const FLAT_SCOPES = Object\.freeze\(\{([\s\S]*?)\}\);/)[1];
   const serverKeys = [...flatScopesBlock.matchAll(/^\s*(\w+):/gm)].map((m) => m[1]).sort();

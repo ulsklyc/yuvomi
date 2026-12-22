@@ -269,7 +269,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       { key: 'settings.oidcLinkTitle', terms: ['SSO', 'OIDC'] },
     ],
     adminOnly: false,
-    loader: () => import('/settings/pages/personal-account.js'),
+    loader: () => import('/settings/pages/personal-account.ts'),
   },
   {
     id: 'personal-appearance',
@@ -289,7 +289,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.sectionModuleColors',
     ],
     adminOnly: false,
-    loader: () => import('/settings/pages/personal-appearance.js'),
+    loader: () => import('/settings/pages/personal-appearance.ts'),
   },
   {
     id: 'personal-device',
@@ -301,11 +301,11 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       { key: 'settings.pwaInstallTitle', terms: ['PWA'], synonyms: 'settingsSynonyms.install' },
     ],
     adminOnly: false,
-    loader: () => import('/settings/pages/personal-device.js'),
+    loader: () => import('/settings/pages/personal-device.ts'),
   },
   {
     // Device-local like the installation (R19): wall mode and screensaver stand in the sheet
-    // "Dieses Geraet" (this device), rendered by personal-appearance.js.
+    // "Dieses Geraet" (this device), rendered by personal-appearance.ts.
     id: 'device-display',
     sheetId: 'personal-device',
     scope: 'mine',
@@ -319,7 +319,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.screensaverCoverLabel',
     ],
     adminOnly: false,
-    loader: () => import('/settings/pages/personal-appearance.js'),
+    loader: () => import('/settings/pages/personal-appearance.ts'),
     props: { part: 'device' },
   },
   {
@@ -333,7 +333,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       { key: 'settings.notificationChannelsTitle', terms: ['ntfy', 'Gotify', 'Webhook'] },
     ],
     adminOnly: false,
-    loader: () => import('/settings/pages/notifications.js'),
+    loader: () => import('/settings/pages/notifications.ts'),
   },
   {
     id: 'personal-weather',
@@ -346,7 +346,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.weatherAutoLocateLabel',
     ],
     adminOnly: false,
-    loader: () => import('/settings/pages/personal-weather.js'),
+    loader: () => import('/settings/pages/personal-weather.ts'),
   },
 
   // ── Household ──────────────────────────────────────────────────────────────
@@ -547,7 +547,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.calendarDefaultRemindersLabel',
     ],
     adminOnly: false,
-    loader: () => import('/settings/pages/personal-calendar.js'),
+    loader: () => import('/settings/pages/personal-calendar.ts'),
   },
   {
     // The server is owner-based here: `GET /calendar/subscriptions` returns `shared = 1 OR
@@ -563,7 +563,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.calendarImport.title',
     ],
     adminOnly: false,
-    loader: () => import('/settings/pages/personal-calendar-subscriptions.js'),
+    loader: () => import('/settings/pages/personal-calendar-subscriptions.ts'),
   },
   {
     // Both feed tokens hang on the member's own users row; both routes deliberately carry no admin
@@ -581,7 +581,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.feedExportIncludeBirthdays',
     ],
     adminOnly: false,
-    loader: () => import('/settings/pages/personal-feeds.js'),
+    loader: () => import('/settings/pages/personal-feeds.ts'),
     props: { part: 'calendar' },
   },
   {
@@ -592,7 +592,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
     descriptionKey: 'settings.birthdayFeedDescription',
     options: [{ key: 'settings.birthdayFeedTitle', terms: ['ICS', 'iCal', 'Home Assistant'] }],
     adminOnly: false,
-    loader: () => import('/settings/pages/personal-feeds.js'),
+    loader: () => import('/settings/pages/personal-feeds.ts'),
     props: { part: 'birthdays' },
   },
   {
@@ -642,7 +642,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'schedule.weeklyHoursLabel',
     ],
     adminOnly: false,
-    loader: () => import('/settings/pages/personal-schedule.js'),
+    loader: () => import('/settings/pages/personal-schedule.ts'),
   },
   {
     id: 'options-schedule',
@@ -671,7 +671,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.tasksDefaultTargetLabel',
     ],
     adminOnly: false,
-    loader: () => import('/settings/pages/personal-tasks.js'),
+    loader: () => import('/settings/pages/personal-tasks.ts'),
   },
   {
     id: 'options-tasks',
@@ -823,7 +823,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.healthVisibilityTitle',
     ],
     adminOnly: false,
-    loader: () => import('/settings/pages/personal-health.js'),
+    loader: () => import('/settings/pages/personal-health.ts'),
   },
   {
     id: 'options-health',
@@ -863,7 +863,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
     descriptionKey: 'settings.scheduleFeedDescription',
     options: [{ key: 'settings.scheduleFeedTitle', terms: ['ICS', 'iCal'] }],
     adminOnly: false,
-    loader: () => import('/settings/pages/personal-feeds.js'),
+    loader: () => import('/settings/pages/personal-feeds.ts'),
     props: { part: 'schedule' },
   },
   {
@@ -874,7 +874,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
     descriptionKey: 'settings.cycleFeedDescription',
     options: [{ key: 'settings.cycleFeedTitle', terms: ['ICS', 'iCal'] }],
     adminOnly: false,
-    loader: () => import('/settings/pages/personal-feeds.js'),
+    loader: () => import('/settings/pages/personal-feeds.ts'),
     props: { part: 'cycle' },
   },
   {
@@ -885,7 +885,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
     descriptionKey: 'settings.inventoryFeedDescription',
     options: [{ key: 'settings.inventoryFeedTitle', terms: ['ICS', 'iCal'] }],
     adminOnly: false,
-    loader: () => import('/settings/pages/personal-feeds.js'),
+    loader: () => import('/settings/pages/personal-feeds.ts'),
     props: { part: 'inventory' },
   },
   {
@@ -896,7 +896,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
     descriptionKey: 'settings.wasteFeedDescription',
     options: [{ key: 'settings.wasteFeedTitle', terms: ['ICS', 'iCal'] }],
     adminOnly: false,
-    loader: () => import('/settings/pages/personal-feeds.js'),
+    loader: () => import('/settings/pages/personal-feeds.ts'),
     props: { part: 'waste' },
   },
 ]);

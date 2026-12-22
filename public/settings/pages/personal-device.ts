@@ -1,7 +1,8 @@
 import { t } from '/i18n.js';
 import { getPwaInstallState, onPwaInstallStateChanged, promptPwaInstall } from '/utils/pwa-install.ts';
+import type { SettingsRenderParams } from '/settings/registry.ts';
 
-function renderPage(container) {
+function renderPage(container: HTMLElement) {
   container.replaceChildren();
   container.insertAdjacentHTML('beforeend', `
     <section class="settings-section">
@@ -26,17 +27,17 @@ function renderPage(container) {
   `);
 }
 
-function bindPwaInstall(container) {
-  const button = container.querySelector('#pwa-install-btn');
+function bindPwaInstall(container: HTMLElement) {
+  const button = container.querySelector<HTMLButtonElement>('#pwa-install-btn');
   const status = container.querySelector('#pwa-install-status');
   const label = button?.querySelector('span');
-  const errorElement = container.querySelector('#pwa-install-error');
+  const errorElement = container.querySelector<HTMLElement>('#pwa-install-error')!;
   if (!button || !status || !label) return;
 
-  let unsubscribe = null;
+  let unsubscribe: (() => boolean) | null = null;
   let unsubscribeRequested = false;
   let unsubscribed = false;
-  let observer = null;
+  let observer: MutationObserver | null = null;
 
   const stopListening = () => {
     if (unsubscribed) return;
@@ -133,7 +134,7 @@ function bindPwaInstall(container) {
   });
 }
 
-export async function render(container, { user }) {
+export async function render(container: HTMLElement, { user }: SettingsRenderParams) {
   void user;
   try {
     renderPage(container);

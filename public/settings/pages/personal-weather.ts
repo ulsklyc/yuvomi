@@ -1,6 +1,6 @@
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.ts';
-import { getPreferences, savePreferences } from '/settings/preferences-cache.ts';
+import { getPreferences, savePreferences, type Preferences } from '/settings/preferences-cache.ts';
 import {
   PERSONAL_WEATHER_SCOPE as SCOPE,
   bindWeatherLocationEvents,
@@ -11,17 +11,20 @@ import {
   weatherLocationFieldsHtml,
 } from '/settings/weather-location.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
+import type { SettingsRenderParams, SettingsUser } from '/settings/registry.ts';
+
+type WeatherUser = NonNullable<Preferences['weather_user']>;
 
 /**
  * Persönlicher Standort je Mitglied; überschreibt den Haushaltsstandort aus
  * `admin-weather`. Beide Blätter teilen sich das Standortformular aus
  * `/settings/weather-location.ts`.
  */
-function hasOwnLocation(wu) {
+function hasOwnLocation(wu: WeatherUser | null | undefined): boolean {
   return Boolean(wu && (wu.lat !== null || wu.lon !== null));
 }
 
-function renderPage(container, prefs, { admin = false } = {}) {
+function renderPage(container: HTMLElement, prefs: Preferences, { admin = false } = {}) {
   const wu = prefs.weather_user ?? { lat: null, lon: null, city: null, units: null, auto_locate: null };
   const providerIsOpenMeteo = prefs.weather_provider === 'open-meteo'
     || (!prefs.weather_provider && hasOwnLocation(wu));
@@ -53,7 +56,7 @@ function renderPage(container, prefs, { admin = false } = {}) {
       </div>
       ${/* WETTER AN ZWEI ORTEN, GEGENSEITIG VERWIESEN (R22, D13): der eigene
            Standort hier, der des Haushalts unter "Fotos und Wetter" - fuer
-           Admins der Weg dorthin, wie beim Zyklus (personal-health.js). */ ''}
+           Admins der Weg dorthin, wie beim Zyklus (personal-health.ts). */ ''}
       ${admin ? `<p class="form-hint settings-group__footer" id="pweather-household">
         ${esc(t('settings.weatherHouseholdLinkHint'))}
         <a href="/settings/admin/integrations?section=admin-weather" id="pweather-household-link">${esc(t('settings.pageIntegrations'))}</a>
@@ -62,9 +65,9 @@ function renderPage(container, prefs, { admin = false } = {}) {
   `);
 }
 
-function bindEvents(container, user) {
-  const form = container.querySelector('#pweather-form');
-  const errorElement = container.querySelector('#pweather-form-error');
+function bindEvents(container: HTMLElement, user: SettingsUser | null | undefined) {
+  const form = container.querySelector<HTMLFormElement>('#pweather-form')!;
+  const errorElement = container.querySelector<HTMLElement>('#pweather-form-error')!;
 
   bindWeatherLocationEvents(container, SCOPE);
 
@@ -110,7 +113,7 @@ function bindEvents(container, user) {
   });
 }
 
-export async function render(container, { user }) {
+export async function render(container: HTMLElement, { user }: SettingsRenderParams) {
   const prefs = await getPreferences();
   renderPage(container, prefs, { admin: user?.role === 'admin' });
   bindEvents(container, user);

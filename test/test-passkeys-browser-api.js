@@ -279,7 +279,7 @@ test('cancelling passkey removal does not delete or notify other device cards', 
 
 async function passwordFixture(fail = false) {
   const {installMiniDom}=await import('./mini-dom.js');installMiniDom();
-  const {__test:account}=await import('../public/settings/pages/personal-account.js');
+  const {__test:account}=await import('../public/settings/pages/personal-account.ts');
   const form=node({reset(){this.wasReset=true;},dispatchEvent(/** @type {any} */ event){this.event=event;}});const button=node();
   form.querySelector=()=>button;
   const current=node({value:'Current-password!',select(){}});const next=node({value:'Replacement-password!'});const confirm=node({value:next.value});

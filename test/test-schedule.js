@@ -1616,7 +1616,7 @@ test('the weekly-hours target is a per-user preference, fetched and saved throug
   const schedulePage = pageSource('schedule');
   assert.match(schedulePage, /api\.get\('\/schedule\/preferences'\)/, 'die Auswertung liest die Wochenstunden weiter');
   // Seit R14 (A2 P2-3) steht das Feld im Modulblatt, nicht mehr im Tab.
-  const settingsPage = readFileSync(new URL('../public/settings/pages/personal-schedule.js', import.meta.url), 'utf8');
+  const settingsPage = readFileSync(new URL('../public/settings/pages/personal-schedule.ts', import.meta.url), 'utf8');
   assert.match(settingsPage, /api\.get\('\/schedule\/preferences'\)/);
   assert.match(settingsPage, /save\(\{ weeklyHours: hours \}\)/);
   assert.match(settingsPage, /id="schedule-weekly-hours"/);
@@ -1961,8 +1961,8 @@ test('a read-only Schedule member can still save their own reminder offset and w
   // Client side: "My settings" must no longer disable the toggle/select/input
   // based on readOnly() - this is a personal preference (own reminder lead
   // time / own overtime target), not a write to shared schedule data.
-  // Seit R14 (A2 P2-3) im Modulblatt: settings/pages/personal-schedule.js.
-  const settingsPage = readFileSync(new URL('../public/settings/pages/personal-schedule.js', import.meta.url), 'utf8');
+  // Seit R14 (A2 P2-3) im Modulblatt: settings/pages/personal-schedule.ts.
+  const settingsPage = readFileSync(new URL('../public/settings/pages/personal-schedule.ts', import.meta.url), 'utf8');
   const fnStart = settingsPage.indexOf('export function scheduleSettingsHtml(');
   const fnBody = settingsPage.slice(fnStart, settingsPage.indexOf('\n}\n', fnStart));
   assert.ok(fnStart > 0, 'the settings renderer exists');
@@ -2019,8 +2019,8 @@ test('the reminder-offset select accepts a custom value beyond the fixed presets
 test('an "overtime tracking" toggle exists separate from the weekly-hours number, and turning it off suppresses the overtime card entirely (S-24)', () => {
   const schedulePage = pageSource('schedule');
 
-  // Seit R14 (A2 P2-3) im Modulblatt: settings/pages/personal-schedule.js.
-  const settingsFn = readFileSync(new URL('../public/settings/pages/personal-schedule.js', import.meta.url), 'utf8');
+  // Seit R14 (A2 P2-3) im Modulblatt: settings/pages/personal-schedule.ts.
+  const settingsFn = readFileSync(new URL('../public/settings/pages/personal-schedule.ts', import.meta.url), 'utf8');
   // R19: a switch row of the settings group, its hint underneath.
   assert.match(settingsFn, /settingSwitchRowHtml\(\{\s*label: t\('schedule\.overtimeTrackingToggle'\), checked: overtimeEnabled,[\s\S]*?attrs: \{ id: 'schedule-overtime-toggle' \},\s*\}\)/);
   assert.match(settingsFn, /id="schedule-weekly-hours" value="\$\{esc\(String\(weeklyHours\)\)\}"\$\{overtimeEnabled \? '' : ' disabled'\}/, 'the weekly-hours input must disable itself when overtime tracking is off, not just visually decorate around it');
@@ -2130,7 +2130,7 @@ test('statistics range: a narrow field shows a select with the same choices inst
 
 // R11 stellte "Meine Einstellungen" HINTER die Zahlen; R14 (Re-Critique
 // 2026-09-28, A2 P2-3) nimmt sie ganz aus der Leseansicht ins Modulblatt
-// (settings/pages/personal-schedule.js) - zwei Orte fuer Schichtplan-
+// (settings/pages/personal-schedule.ts) - zwei Orte fuer Schichtplan-
 // Einstellungen waren einer zu viel, und der eine war versteckt.
 test('Auswertung oeffnet mit den Zahlen, und "Meine Einstellungen" stehen im Modulblatt statt im Tab', async () => {
   const { scheduleDoor: __test } = await import('./schedule-door.js');
@@ -2143,7 +2143,7 @@ test('Auswertung oeffnet mit den Zahlen, und "Meine Einstellungen" stehen im Mod
   assert.equal(at('schedule-reminder-settings'), -1, 'keine Einstellungen in der Leseansicht');
   assert.doesNotMatch(html, /id="schedule-(?:reminder-toggle|overtime-toggle|weekly-hours)"/);
 
-  const { scheduleSettingsHtml } = await import('../public/settings/pages/personal-schedule.js');
+  const { scheduleSettingsHtml } = await import('../public/settings/pages/personal-schedule.ts');
   const sheet = scheduleSettingsHtml({ reminderOffsetMinutes: null, weeklyHours: null, overtimeEnabled: false });
   assert.match(sheet, /role="switch"[^>]*id="schedule-reminder-toggle"|id="schedule-reminder-toggle"[^>]*role="switch"/,
     'eine Einstellung ist ein Schalter (Komponenten-Kanon)');

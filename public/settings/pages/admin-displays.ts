@@ -273,7 +273,7 @@ function renderPage(container: HTMLElement) {
         <form id="display-form" class="settings-form" autocomplete="off" novalidate>
           ${/* displayDeviceNameLabel, NICHT displayNameLabel: der zweite heisst
                "Anzeigename" - der Name eines MENSCHEN (admin-family.ts,
-               personal-account.js). Eine Zeile der Gruppe (R19, B7). */ ''}
+               personal-account.ts). Eine Zeile der Gruppe (R19, B7). */ ''}
           <div class="row-carrier settings-group">
             ${settingRowHtml({
               label: t('settings.displayDeviceNameLabel'), labelFor: 'display-name',

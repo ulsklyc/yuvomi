@@ -22,9 +22,9 @@ globalThis.localStorage = globalThis.localStorage ?? { getItem: () => null, setI
 const { installMiniDom } = await import('./mini-dom.js');
 installMiniDom();
 
-const { __test: account } = await import('../public/settings/pages/personal-account.js');
+const { __test: account } = await import('../public/settings/pages/personal-account.ts');
 const { __test: smtp } = await import('../public/settings/pages/admin-email.ts');
-const accountSrc = settingsLeafSource('../public/settings/pages/personal-account.js');
+const accountSrc = settingsLeafSource('../public/settings/pages/personal-account.ts');
 const smtpSrc = settingsLeafSource('../public/settings/pages/admin-email.ts');
 const de = JSON.parse(readFileSync(new URL('../public/locales/de.json', import.meta.url), 'utf8'));
 const keyIn = (key) => key.split('.').reduce((node, part) => node?.[part], de);

@@ -4,6 +4,13 @@ import { esc } from '/utils/html.ts';
 import { settingRowHtml, settingSwitchRowHtml } from '/settings/components.ts';
 import { reminderOffsetOptions, pickCustomReminderOffset } from '/utils/schedule-reminder-offset.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
+import type { SettingsRenderParams } from '/settings/registry.ts';
+
+type SchedulePreferences = {
+  reminderOffsetMinutes?: number | null;
+  overtimeEnabled?: boolean | null;
+  weeklyHours?: number | null;
+};
 
 /**
  * Schichtplan-Einstellungen, die nur fuer MICH gelten: Erinnerung vor der
@@ -23,7 +30,7 @@ import { errorSentence } from '/utils/friendly-error.ts';
  */
 export const DEFAULT_WEEKLY_HOURS = 40;
 
-export function scheduleSettingsHtml(preferences = {}) {
+export function scheduleSettingsHtml(preferences: SchedulePreferences = {}) {
   const offset = preferences.reminderOffsetMinutes ?? null;
   const active = offset != null;
   const overtimeEnabled = preferences.overtimeEnabled !== false;
@@ -59,7 +66,7 @@ export function scheduleSettingsHtml(preferences = {}) {
     </section>`;
 }
 
-async function save(patch) {
+async function save(patch: Partial<SchedulePreferences>): Promise<SchedulePreferences> {
   const result = await api.put('/schedule/preferences', patch);
   window.yuvomi?.showToast(t('schedule.settingsSaved'), 'success');
   return result.data ?? {};
@@ -68,13 +75,13 @@ async function save(patch) {
 // Sofort-Speichern wie jedes Blatt; schlaegt es fehl, springt das Feld auf den
 // letzten gespeicherten Wert zurueck, statt einen abgelehnten Wert stehen zu
 // lassen.
-export function bindScheduleSettings(container, preferences = {}) {
+export function bindScheduleSettings(container: HTMLElement, preferences: SchedulePreferences = {}) {
   let persisted = { ...preferences };
-  const fail = (error) => window.yuvomi?.showToast(errorSentence(error), 'danger');
-  const reminderToggle = container.querySelector('#schedule-reminder-toggle');
-  const offsetSelect = container.querySelector('#schedule-reminder-offset');
-  const overtimeToggle = container.querySelector('#schedule-overtime-toggle');
-  const hoursInput = container.querySelector('#schedule-weekly-hours');
+  const fail = (error: unknown) => window.yuvomi?.showToast(errorSentence(error), 'danger');
+  const reminderToggle = container.querySelector<HTMLInputElement>('#schedule-reminder-toggle');
+  const offsetSelect = container.querySelector<HTMLSelectElement>('#schedule-reminder-offset');
+  const overtimeToggle = container.querySelector<HTMLInputElement>('#schedule-overtime-toggle');
+  const hoursInput = container.querySelector<HTMLInputElement>('#schedule-weekly-hours');
 
   reminderToggle?.addEventListener('change', async () => {
     // S-25: sofort sperren/entsperren, nicht erst nach dem Roundtrip.
@@ -89,7 +96,7 @@ export function bindScheduleSettings(container, preferences = {}) {
   });
 
   offsetSelect?.addEventListener('change', async () => {
-    const commit = async (minutes) => {
+    const commit = async (minutes: number) => {
       try { persisted = { ...persisted, ...(await save({ reminderOffsetMinutes: minutes })) }; }
       catch (error) { offsetSelect.value = String(persisted.reminderOffsetMinutes ?? 15); fail(error); }
     };
@@ -122,7 +129,7 @@ export function bindScheduleSettings(container, preferences = {}) {
   });
 }
 
-export async function render(container, { user }) {
+export async function render(container: HTMLElement, { user }: SettingsRenderParams) {
   void user;
   const preferences = await api.get('/schedule/preferences').then((res) => res.data ?? {}).catch(() => ({}));
   container.replaceChildren();

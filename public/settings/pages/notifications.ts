@@ -11,6 +11,58 @@ import { emptyStateHTML } from '/utils/empty-state.ts';
 import { getPwaInstallState } from '/utils/pwa-install.ts';
 import { settingSwitchRowHtml } from '/settings/components.ts';
 import { toggleRowHtml } from '/components/toggle-row.ts';
+import type { SettingsRenderParams, SettingsUser } from '/settings/registry.ts';
+
+type NotificationProvider = { id: string; name: string; ready?: boolean };
+type NotificationChannelConfig = {
+  baseUrl?: string;
+  priority?: string | number;
+  topic?: string;
+  authType?: string;
+  payloadTemplate?: string;
+  toAddress?: string;
+};
+type NotificationChannel = {
+  id?: number;
+  provider: string;
+  name: string;
+  enabled: boolean;
+  config: NotificationChannelConfig;
+  secretSet: boolean;
+};
+type ChannelFormControls = HTMLFormControlsCollection & {
+  provider: HTMLSelectElement;
+  name: HTMLInputElement;
+  enabled: HTMLInputElement;
+  baseUrl: HTMLInputElement;
+  emailTo: HTMLInputElement;
+  ntfyTopic: HTMLInputElement;
+  ntfyPriority: HTMLSelectElement;
+  ntfyAuth: HTMLSelectElement;
+  ntfyToken: HTMLInputElement;
+  ntfyUsername: HTMLInputElement;
+  ntfyPassword: HTMLInputElement;
+  webhookTemplate: HTMLTextAreaElement;
+  webhookToken: HTMLInputElement;
+  gotifyPriority: HTMLInputElement;
+  gotifyToken: HTMLInputElement;
+};
+type ChannelForm = HTMLFormElement & { elements: ChannelFormControls };
+type ChannelPayload = {
+  provider: string;
+  name: string;
+  enabled: boolean;
+  config: {
+    baseUrl?: string;
+    toAddress?: string;
+    topic?: string;
+    priority?: string | number;
+    authType?: string;
+    payloadTemplate?: string;
+  };
+  secrets?: { token?: string; username?: string; password?: string; appToken?: string };
+};
+type PushState = { supported?: boolean; available?: boolean; permission?: string; subscribed: boolean };
 
 const DEFAULT_PROVIDERS = [
   { id: 'gotify', name: 'Gotify' },
@@ -26,15 +78,15 @@ const DEFAULT_PROVIDERS = [
  * nicht fuellen kann. Mail ist der erste solche Fall: sein Zugang steht
  * app-weit in den E-Mail-Einstellungen, nicht am Kanal.
  */
-function usesBaseUrl(provider) {
+function usesBaseUrl(provider: string) {
   return Object.hasOwn(channelDefaults(provider).config, 'baseUrl');
 }
 
-function selected(value, expected) {
+function selected(value: unknown, expected: unknown) {
   return value === expected ? ' selected' : '';
 }
 
-function channelDefaults(provider = 'gotify') {
+function channelDefaults(provider: string = 'gotify'): NotificationChannel {
   if (provider === 'ntfy') {
     return {
       provider: 'ntfy',
@@ -76,7 +128,7 @@ function channelDefaults(provider = 'gotify') {
   };
 }
 
-function renderPage(container, user) {
+function renderPage(container: HTMLElement, user: SettingsUser | null | undefined) {
   container.replaceChildren();
   container.insertAdjacentHTML('beforeend', `
     <section class="settings-section">
@@ -109,7 +161,7 @@ function renderPage(container, user) {
   renderChannelShell(container, user);
 }
 
-function renderChannelShell(container, user) {
+function renderChannelShell(container: HTMLElement, user: SettingsUser | null | undefined) {
   const section = container.querySelector('#notification-channels-section');
   if (!section) return;
   if (user?.role !== 'admin') {
@@ -135,17 +187,17 @@ function renderChannelShell(container, user) {
   `);
 }
 
-function providerNotReady(providers, providerId) {
+function providerNotReady(providers: NotificationProvider[], providerId: string) {
   return providers.some((p) => p.id === providerId && p.ready === false);
 }
 
-function providerOptions(providers, current) {
+function providerOptions(providers: NotificationProvider[], current: string) {
   return providers.map((provider) => `
     <option value="${esc(provider.id)}"${selected(current, provider.id)}>${esc(provider.name)}</option>
   `).join('');
 }
 
-function renderChannelList(container, channels, providers = DEFAULT_PROVIDERS) {
+function renderChannelList(container: HTMLElement, channels: NotificationChannel[], providers: NotificationProvider[] = DEFAULT_PROVIDERS) {
   const list = container.querySelector('#notification-channel-list');
   if (!list) return;
   list.replaceChildren();
@@ -269,14 +321,14 @@ function renderChannelList(container, channels, providers = DEFAULT_PROVIDERS) {
   // zwar ihre Versteckt-Klasse, ihre Felder sind aber noch aktiv - und ein
   // unsichtbares `type="email"` mit Altwert blockiert das Absenden genauso, ob
   // es nun durch einen Wechsel oder durch das erste Rendern dorthin kam.
-  list.querySelectorAll('.notification-channel-form')
+  list.querySelectorAll<ChannelForm>('.notification-channel-form')
     .forEach((form) => updateProviderVisibility(form, providers));
   window.lucide?.createIcons({ el: list });
 }
 
-function readChannelForm(form) {
+function readChannelForm(form: ChannelForm) {
   const provider = form.elements.provider.value;
-  const body = {
+  const body: ChannelPayload = {
     provider,
     name: form.elements.name.value.trim(),
     enabled: form.elements.enabled.checked,
@@ -293,20 +345,20 @@ function readChannelForm(form) {
     body.config.priority = form.elements.ntfyPriority.value;
     body.config.authType = form.elements.ntfyAuth.value;
     if (body.config.authType === 'token' && form.elements.ntfyToken.value) {
-      body.secrets.token = form.elements.ntfyToken.value;
+      body.secrets!.token = form.elements.ntfyToken.value;
     }
     if (body.config.authType === 'basic') {
-      if (form.elements.ntfyUsername.value) body.secrets.username = form.elements.ntfyUsername.value;
-      if (form.elements.ntfyPassword.value) body.secrets.password = form.elements.ntfyPassword.value;
+      if (form.elements.ntfyUsername.value) body.secrets!.username = form.elements.ntfyUsername.value;
+      if (form.elements.ntfyPassword.value) body.secrets!.password = form.elements.ntfyPassword.value;
     }
   } else if (provider === 'webhook') {
     body.config.payloadTemplate = form.elements.webhookTemplate.value.trim();
-    if (form.elements.webhookToken.value) body.secrets.token = form.elements.webhookToken.value;
+    if (form.elements.webhookToken.value) body.secrets!.token = form.elements.webhookToken.value;
   } else {
     body.config.priority = Number(form.elements.gotifyPriority.value || 5);
-    if (form.elements.gotifyToken.value) body.secrets.appToken = form.elements.gotifyToken.value;
+    if (form.elements.gotifyToken.value) body.secrets!.appToken = form.elements.gotifyToken.value;
   }
-  if (!Object.keys(body.secrets).length) delete body.secrets;
+  if (!Object.keys(body.secrets!).length) delete body.secrets;
   return body;
 }
 
@@ -328,13 +380,13 @@ function readChannelForm(form) {
  * gedeckt. `readChannelForm()` liest ueber `form.elements`, das disabled
  * Elemente weiterhin herausgibt - die Werte bleiben also erreichbar.
  */
-function setBlockActive(block, active) {
+function setBlockActive(block: Element | null, active: boolean) {
   if (!block) return;
   block.classList.toggle('settings-card--hidden', !active);
-  block.querySelectorAll('input, select, textarea').forEach((field) => { field.disabled = !active; });
+  block.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('input, select, textarea').forEach((field) => { field.disabled = !active; });
 }
 
-function updateProviderVisibility(form, providers = DEFAULT_PROVIDERS) {
+function updateProviderVisibility(form: ChannelForm, providers: NotificationProvider[] = DEFAULT_PROVIDERS) {
   const provider = form.elements.provider.value;
   for (const id of ['gotify', 'ntfy', 'webhook', 'email']) {
     setBlockActive(form.querySelector(`.notification-provider-fields--${id}`), provider === id);
@@ -358,12 +410,12 @@ function updateProviderVisibility(form, providers = DEFAULT_PROVIDERS) {
   });
 }
 
-async function setupChannelControls(container, user) {
+async function setupChannelControls(container: HTMLElement, user: SettingsUser | null | undefined) {
   if (user?.role !== 'admin') return;
   const status = container.querySelector('#notification-channel-status');
-  let channels = [];
-  let providers = DEFAULT_PROVIDERS;
-  const setStatus = (message) => { if (status) status.textContent = message; };
+  let channels: NotificationChannel[] = [];
+  let providers: NotificationProvider[] = DEFAULT_PROVIDERS;
+  const setStatus = (message: string) => { if (status) status.textContent = message; };
   const reload = async () => {
     const [providerResponse, channelResponse] = await Promise.all([
       notifications.providers(),
@@ -380,17 +432,17 @@ async function setupChannelControls(container, user) {
   });
 
   container.addEventListener('change', (event) => {
-    const form = event.target.closest?.('.notification-channel-form');
+    const form = (event.target as Element).closest?.('.notification-channel-form') as ChannelForm | null;
     if (!form) return;
-    if (event.target.name === 'provider') {
+    if ((event.target as HTMLSelectElement).name === 'provider') {
       const index = Number(form.dataset.channelIndex);
-      if (!form.dataset.channelId) channels[index] = channelDefaults(event.target.value);
+      if (!form.dataset.channelId) channels[index] = channelDefaults((event.target as HTMLSelectElement).value);
     }
     updateProviderVisibility(form, providers);
   });
 
   container.addEventListener('submit', async (event) => {
-    const form = event.target.closest?.('.notification-channel-form');
+    const form = (event.target as Element).closest?.('.notification-channel-form') as ChannelForm | null;
     if (!form) return;
     event.preventDefault();
     // KEINE BROWSER-BLASEN (Critique R21): `novalidate`, die Regeln des Markups melden sich am Feld (constraintErrors, components/modal.js).
@@ -409,9 +461,9 @@ async function setupChannelControls(container, user) {
   });
 
   container.addEventListener('click', async (event) => {
-    const button = event.target.closest?.('button[data-action]');
+    const button = (event.target as Element).closest?.('button[data-action]') as HTMLButtonElement | null;
     if (!button) return;
-    const form = button.closest('.notification-channel-form');
+    const form = button.closest('.notification-channel-form') as ChannelForm | null;
     const id = form?.dataset.channelId;
     if (!id) return;
     if (button.dataset.action === 'test') {
@@ -450,16 +502,16 @@ async function setupChannelControls(container, user) {
   }
 }
 
-export async function render(container, { user } = {}) {
+export async function render(container: HTMLElement, { user }: SettingsRenderParams = {}) {
   try {
     renderPage(container, user);
     window.lucide?.createIcons({ el: container });
     await setupChannelControls(container, user);
 
-    const toggle  = container.querySelector('#push-toggle');
-    const status  = container.querySelector('#push-status');
-    const testBtn = container.querySelector('#push-test-btn');
-    const iosHint = container.querySelector('#push-ios-hint');
+    const toggle  = container.querySelector<HTMLInputElement>('#push-toggle')!;
+    const status  = container.querySelector<HTMLElement>('#push-status')!;
+    const testBtn = container.querySelector<HTMLButtonElement>('#push-test-btn')!;
+    const iosHint = container.querySelector<HTMLElement>('#push-ios-hint')!;
 
     // getPwaInstallState().ios ist nur true, wenn iOS/iPadOS *und* nicht
     // installiert. Genau dann liefert iOS keinen Web Push aus.
@@ -473,7 +525,7 @@ export async function render(container, { user } = {}) {
       return;
     }
 
-    const applyState = (st) => {
+    const applyState = (st: PushState) => {
       toggle.checked = st.subscribed;
       toggle.disabled = st.permission === 'denied';
       testBtn.disabled = !st.subscribed;
@@ -486,7 +538,7 @@ export async function render(container, { user } = {}) {
     // "Status wird geprueft ..." fuer immer, und das Blatt hielt die Shell fest
     // (Re-Critique 2026-09-28, A7 P1-2). Wird der Worker spaeter doch bereit,
     // holt das Blatt den echten Stand nach.
-    const applyAvailability = (st) => {
+    const applyAvailability = (st: PushState) => {
       if (st.available !== false) {
         applyState(st);
         return true;

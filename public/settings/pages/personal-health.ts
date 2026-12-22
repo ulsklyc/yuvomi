@@ -2,10 +2,15 @@ import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.ts';
 import { settingRowHtml, settingSwitchRowHtml } from '/settings/components.ts';
-import { getPreferences, savePreferences } from '/settings/preferences-cache.ts';
+import { getPreferences, savePreferences, type Preferences } from '/settings/preferences-cache.ts';
 import { VITAL_METRICS } from '/utils/health-vitals.ts';
 import { canUseFasting } from '/permissions.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
+import type { SettingsRenderParams } from '/settings/registry.ts';
+
+type VisibilityRow = { key: string; label: string };
+type VisibilityScope = { titleKey: string; rows: VisibilityRow[] };
+type PendingApply = { scope: string; visibility: string };
 
 /**
  * Die Bereiche, deren Standard-Sichtbarkeit hier gewaehlt wird (#958).
@@ -18,7 +23,7 @@ import { errorSentence } from '/utils/friendly-error.ts';
  * Der Zyklus fehlt hier bewusst: er hat seinen Schalter an seinen eigenen
  * Einstellungen, und zwei Orte fuer dieselbe Wahl waeren einer zu viel.
  */
-function visibilityScopes() {
+function visibilityScopes(): VisibilityScope[] {
   return [
     {
       titleKey: 'health.tabs.vitals',
@@ -43,7 +48,7 @@ function visibilityScopes() {
   ];
 }
 
-function scopeRowHtml(row, current) {
+function scopeRowHtml(row: VisibilityRow, current: string | undefined) {
   const isFamily = current === 'family';
   return settingRowHtml({
     label: row.label,
@@ -72,7 +77,7 @@ function scopeRowHtml(row, current) {
 const CYCLE_SETTINGS_HREF = '/health/cycle?open=settings';
 const MEMBERS_HREF = '/settings/admin/family';
 
-function renderPage(container, preferences, defaults, { admin = false } = {}) {
+function renderPage(container: HTMLElement, preferences: Preferences, defaults: Record<string, string>, { admin = false } = {}) {
   // Der Haushalt hat den Zyklus abgeschaltet: dann ändert der persönliche
   // Schalter nichts mehr. Ihn trotzdem bedienbar zu lassen wäre eine Lüge über
   // die eigene Wirkung, also wird er gesperrt und der Grund benannt.
@@ -147,17 +152,17 @@ function renderPage(container, preferences, defaults, { admin = false } = {}) {
   `);
 }
 
-function bindEvents(container) {
+function bindEvents(container: HTMLElement) {
   // Die zwei Wege aus dem Blatt in der App, nicht per Neuladen.
   for (const [id, href] of [['#health-cycle-settings-link', CYCLE_SETTINGS_HREF], ['#health-caregivers-link', MEMBERS_HREF]]) {
-    container.querySelector(id)?.addEventListener('click', (event) => {
+    container.querySelector<HTMLElement>(id)?.addEventListener('click', (event) => {
       if (!window.yuvomi?.navigate || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
       window.yuvomi.navigate(href);
     });
   }
-  const cycleSettings = container.querySelector('#health-cycle-settings');
-  const input = container.querySelector('#health-cycle-personal');
+  const cycleSettings = container.querySelector<HTMLElement>('#health-cycle-settings');
+  const input = container.querySelector<HTMLInputElement>('#health-cycle-personal');
   input?.addEventListener('change', async () => {
     input.disabled = true;
     try {
@@ -175,7 +180,7 @@ function bindEvents(container) {
   // Opt-in fuer den Betreuungs-Fan-out der Vorsorge-Erinnerungen (Review
   // #1256) - Standard aus, wirkt sofort (der Server stoesst den Sync bei
   // dieser Aenderung selbst an).
-  const notifyInput = container.querySelector('#health-prevention-notify-caregivers');
+  const notifyInput = container.querySelector<HTMLInputElement>('#health-prevention-notify-caregivers');
   notifyInput?.addEventListener('change', async () => {
     notifyInput.disabled = true;
     try {
@@ -203,26 +208,26 @@ function bindEvents(container) {
  * alles zusammen waere zu grob, weil er auch die Bereiche mitnaehme, die man
  * gerade nicht gemeint hat.
  */
-function bindVisibilityEvents(container) {
-  const applyBox = container.querySelector('#hv-apply');
-  const applyText = container.querySelector('#hv-apply-text');
-  const applyBtn = container.querySelector('#hv-apply-btn');
+function bindVisibilityEvents(container: HTMLElement) {
+  const applyBox = container.querySelector<HTMLElement>('#hv-apply');
+  const applyText = container.querySelector<HTMLElement>('#hv-apply-text');
+  const applyBtn = container.querySelector<HTMLButtonElement>('#hv-apply-btn');
   if (!applyBox || !applyText || !applyBtn) return;
-  let pending = null;
+  let pending: PendingApply | null = null;
 
   const hideApply = () => {
     applyBox.hidden = true;
     pending = null;
   };
 
-  for (const select of container.querySelectorAll('[data-scope]')) {
+  for (const select of container.querySelectorAll<HTMLSelectElement>('[data-scope]')) {
     // Der GESPEICHERTE Stand, nicht der angezeigte: beim `change` traegt das
     // Feld schon den neuen Wert. Lehnt der Server ab, faellt es hierauf zurueck
     // wie die Schalter darueber - sonst behauptet es eine Freigabe (oder ihr
     // Ende), die es nie gab (#1607).
     let saved = select.value;
     select.addEventListener('change', async () => {
-      const scope = select.dataset.scope;
+      const scope = select.dataset.scope!;
       const visibility = select.value;
       const label = container.querySelector(`label[for="hv-${CSS.escape(scope)}"]`)?.textContent || scope;
       select.disabled = true;
@@ -259,7 +264,7 @@ function bindVisibilityEvents(container) {
   });
 }
 
-export async function render(container, { user }) {
+export async function render(container: HTMLElement, { user }: SettingsRenderParams) {
   // Ein Ausfall der Voreinstellungen darf das Blatt nicht kosten: ohne Antwort
   // stehen alle Bereiche auf 'privat', dem ausgelieferten Wert.
   const [preferences, defaults] = await Promise.all([

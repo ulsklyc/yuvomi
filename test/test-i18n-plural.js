@@ -324,7 +324,7 @@ const PLURAL_EXCEPTIONS = {
   // `planned.length - PLANNED_PREVIEW_ROWS > 0`, also ab vier Zeilen; die Zahl
   // steht in Klammern hinter dem Satz ("Alle anzeigen (11)").
   'budget.showAllPlanned': 'GUARDED',
-  // personal-calendar.js:214 - der Wert ist die Konstante MAX_DEFAULT_REMINDERS.
+  // personal-calendar.ts:214 - der Wert ist die Konstante MAX_DEFAULT_REMINDERS.
   'settings.calendarDefaultRemindersMax': 'GUARDED',
   // subscriptions.js:150-154 - dueLabel() faengt d<0, d===0 und d===1 vorher ab,
   // diese Zeile sieht nur noch d >= 2.

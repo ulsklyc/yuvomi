@@ -117,7 +117,7 @@ function sweep(probe) {
  * `visitViews` faehrt jede exklusive Auswahl, die eine Seite deklariert - in den
  * Modulen ist das ein Sichtwechsel. In `public/settings/**` sind es drei
  * Gruppen, und zwei davon SCHREIBEN: der Themenschalter
- * (personal-appearance.js:165, setzt die Farbwelt fuer alles danach) und der
+ * (personal-appearance.ts:165, setzt die Farbwelt fuer alles danach) und der
  * Wochenstart (modules-calendar.ts:88, eine haushaltweite Einstellung in der
  * Datenbank). Nur der Modus-Umschalter der Rechtevergabe
  * (admin-permissions.ts:547) ist ein reiner Sichtwechsel.

@@ -249,7 +249,7 @@ export function sortHolidayEntries(entries: HolidayEntry[] | null | undefined, l
  * Die Feiertagslaender in der UI-Sprache (#1723). Der Server liefert englische
  * Namen (OpenHolidays ohne Sprachwunsch, dazu die lokal berechneten Laender),
  * die Seite druckte sie in jeder Sprache so. Der Name entsteht hier aus dem
- * ISO-Code, wie bei Sprachen (personal-appearance.js) und Waehrungen
+ * ISO-Code, wie bei Sprachen (personal-appearance.ts) und Waehrungen
  * (currency.js); was Intl nicht benennen kann, behaelt den Namen des Servers.
  * `fallback: 'none'` ist dafuer noetig: sonst gaebe `of()` fuer ein
  * unbekanntes Land den Code zurueck und der Servername kaeme nie zum Zug.

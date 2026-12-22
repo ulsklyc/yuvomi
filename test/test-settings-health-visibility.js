@@ -1,7 +1,7 @@
 /**
  * Tests: eine abgelehnte Sichtbarkeitsaenderung bleibt nicht im Auswahlfeld
  *        stehen (#1607)
- * Modul: /public/settings/pages/personal-health.js  (bindVisibilityEvents)
+ * Modul: /public/settings/pages/personal-health.ts  (bindVisibilityEvents)
  *
  * DIE GEMESSENE LAGE: "Standard-Sichtbarkeit" eines Gesundheitsbereichs von
  * privat auf Familie, der Server lehnt mit 403 ab. Der Toast kam, das
@@ -55,7 +55,7 @@ const toasts = [];
 globalThis.window = { yuvomi: { showToast: (message, kind) => toasts.push({ message, kind }) } };
 globalThis.CSS = { escape: (value) => String(value) };
 
-const { render } = await import('../public/settings/pages/personal-health.js');
+const { render } = await import('../public/settings/pages/personal-health.ts');
 
 /** Oeffnet das Blatt; `put` entscheidet, wie der Server auf die Aenderung antwortet. */
 async function openSheet(saved, put) {

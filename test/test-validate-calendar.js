@@ -11,8 +11,8 @@
  *          dashboard, the calendar, the central error handler;
  *          test/calendar-app.js):
  *            - THE OWN CALLERS: the requests public/pages/calendar/,
- *              settings/pages/personal-calendar-subscriptions.js and
- *              personal-feeds.js send pass - booleans for the switches,
+ *              settings/pages/personal-calendar-subscriptions.ts and
+ *              personal-feeds.ts send pass - booleans for the switches,
  *              numbers for ids, `null` where the event form clears a field;
  *            - REFUSED: garbage per field is a 400 with `reason: 'validation'`
  *              and `fields`: a switch as text or 0/1 (`all_day: "yes"` made an
@@ -216,7 +216,7 @@ test('the requests of the calendar page, its settings and the MCP tool pass', as
   assert.equal((await call('PUT', '/calendar/feed', { json: { showAssignees: true } })).status, 200);
   assert.equal((await call('PUT', '/calendar/feed', { json: { includeBirthdays: false } })).status, 200);
 
-  // personal-calendar-subscriptions.js: `shared` as a boolean since #2810.
+  // personal-calendar-subscriptions.ts: `shared` as a boolean since #2810.
   const sub = await call('POST', '/calendar/subscriptions', { json: { url: feedUrl, name: 'Verein', color: '#123456', shared: true, default_assignee_user_ids: [] } });
   assert.equal(sub.status, 201, JSON.stringify(sub.body));
   assert.equal((await call('PATCH', `/calendar/subscriptions/${sub.body.data.id}`, { json: { name: 'Verein neu', color: '#654321', shared: false } })).status, 200);
