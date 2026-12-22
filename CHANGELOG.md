@@ -73,8 +73,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   when an administrator issued it for themselves. Its modules cover the data in them, not the
   administration behind them. If an integration uses such a token for one of these routes, for
   example to start a calendar sync, to manage the reward catalog or to load `openapi.json`, give it
-  a token without limits. If you gave such a token to someone else, renew your feed addresses and
-  check the caregivers and the document storage in the settings.
+  a token without limits.
 - **The address of a personal calendar feed is only given to a sign-in or a token without
   limits.** This covers the feeds for calendar, birthdays, cycle, shifts, waste collection and
   inventory deadlines, and the address of a shared local calendar.
@@ -84,6 +83,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   who already has an account still works.
 - **Finishing the connection to Google Calendar or Outlook needs an administrator**, as starting it
   already did.
+- **If you gave a token limited to modules to someone else, or no longer trust the service that used
+  it:** revoke it, and generate new links for the calendar feeds of the person it acted for and for
+  shared local calendars. In the settings, check the caregivers, the document storage and the
+  connected calendar, contacts, document and recipe accounts, and in split expenses the guest
+  accounts. The update does not change links, accounts and settings that already exist.
 
 ## [2.101.0] - 2026-12-22
 
