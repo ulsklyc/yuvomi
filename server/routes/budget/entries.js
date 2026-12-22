@@ -487,7 +487,7 @@ router.post('/', validateRequest(), (req, res) => {
       ...refusals('entry_end_date_invalid', [vEndDate]),
     ];
     if (errors.length) return refuse(res, errors);
-    if (vEndDate.value && vDate.value && vEndDate.value < vDate.value) {
+    if (req.body.is_recurring && vEndDate.value && vDate.value && vEndDate.value < vDate.value) {
       return refuse(res, [refusal('series_end_before_start', "The end date can't be before the start date.")]);
     }
     const subcategory = validateSubcategory(vCat.value, req.body.subcategory);
@@ -579,20 +579,27 @@ router.post('/', validateRequest(), (req, res) => {
 });
 
 /**
- * Vorkommen nach dem Enddatum loeschen, sofern sie ab heute liegen (noch nicht
- * gebucht). Vor heute gebuchte Zeilen bleiben auch dann erhalten, wenn das
- * Enddatum hinter ihnen liegt. Ausstehende (is_pending = 1) werden unabhaengig
- * von ihrem Datum entfernt.
+ * Das Enddatum einer Serie setzen oder loeschen (#1742): in die Definition, und
+ * was nach dem Ende liegt und noch nicht gebucht ist, faellt weg: ausstehende
+ * Vorkommen (is_pending = 1) jeden Datums und die uebrigen ab heute. In einer
+ * Serie mit Bestaetigung heisst "nicht ausstehend" bestaetigt, dahinter steht
+ * eine Zahlung - solche Zeilen bleiben immer, wie alles vor heute Gebuchte.
+ * Eine beendete Serie hat keine Definition - dann geschieht nichts.
+ *
+ * VOR freezeSeriesPast() aufrufen: es kappt am gespeicherten Ende und buchte
+ * mit dem alten Vorkommen nach dem neuen.
  * @param {any} database
  * @param {number} anchorId
- * @param {string} endDate  YYYY-MM-DD
- * @param {string} today  YYYY-MM-DD
+ * @param {string|null} endDate  YYYY-MM-DD; null loescht das Enddatum
  */
-function deleteOccurrencesAfterEnd(database, anchorId, endDate, today) {
+function applySeriesEnd(database, anchorId, endDate) {
+  const { changes } = database.prepare('UPDATE budget_series SET end_date = ? WHERE anchor_id = ?').run(endDate, anchorId);
+  if (!changes || !endDate) return;
   database.prepare(`
     DELETE FROM budget_entries
-     WHERE recurrence_parent_id = ? AND date > ? AND (date >= ? OR is_pending = 1)
-  `).run(anchorId, endDate, today);
+     WHERE recurrence_parent_id = ? AND date > ? AND (is_pending = 1 OR (date >= ?
+       AND NOT EXISTS (SELECT 1 FROM budget_entries a WHERE a.id = ? AND a.recurrence_confirm = 1)))
+  `).run(anchorId, endDate, todayKey(database), anchorId);
 }
 
 /**
@@ -820,7 +827,9 @@ router.put('/:id/series', validateRequest(), (req, res) => {
     //    (grid_from); ein Monat, der nie aufgeschlagen wurde, bekommt seine
     //    Vorkommen deshalb jetzt - auf dem alten Raster, mit den Werten der
     //    Definition vor dieser Aenderung. Ohne Definition (beendete Serie,
-    //    die hier neu beginnt) gibt es kein altes Raster.
+    //    die hier neu beginnt) gibt es kein altes Raster. Ein neues Enddatum
+    //    gilt schon dafuer (siehe applySeriesEnd).
+    if (endDateProvided && series) applySeriesEnd(db.get(), parentId, finalEndDate);
     if (rhythmChanged && series) freezeSeriesPast(db.get(), parentId, cutoffDate);
 
     // 1. Der Anker: Rhythmus und Serienschalter immer - sie haben nur eine
@@ -839,6 +848,7 @@ router.put('/:id/series', validateRequest(), (req, res) => {
       WHERE id = ?
     `).run(finalRecurring, finalRrule, finalInterval, finalCount, finalVirtual,
            finalConfirm, nextVisibility, parentId);
+    if (endDateProvided && !series) applySeriesEnd(db.get(), parentId, finalEndDate);
 
     // 2. Seine WERTE nur, wenn er noch nicht gebucht ist - und mit ihnen
     //    sein Datum, wenn der Starttag sich aendert (#1545).
@@ -869,12 +879,10 @@ router.put('/:id/series', validateRequest(), (req, res) => {
         visibility  = COALESCE(?, visibility),
         account_id  = CASE WHEN ? = 1 THEN ? ELSE account_id END,
         start_date  = ?,
-        end_date    = CASE WHEN ? = 1 THEN ? ELSE end_date END,
         updated_at  = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
       WHERE anchor_id = ?
     `).run(finalTitle, storeAmount, finalFull, finalCategory, finalSubcat, nextVisibility,
            accountProvided ? 1 : 0, accountValue, finalStart,
-           endDateProvided ? 1 : 0, finalEndDate,
            parentId);
 
     // 4. Die vorhandenen Instanzen ab heute.
@@ -913,6 +921,9 @@ router.put('/:id/series', validateRequest(), (req, res) => {
       // nicht mitgesendetes Feld lässt die Zuordnung in Ruhe. Eine virtuelle
       // Serie gibt ihr Konto nicht weiter - ihre Instanzen sind Planwerte,
       // und `generateRecurringInstances` hält es genauso.
+      // Ein bestaetigtes Vorkommen ist gebucht wie eins vor heute und bleibt,
+      // wie es ist: zurueck auf ausstehend gesetzt verloere es seinen Betrag,
+      // und das naechste Enddatum loeschte es (#1742).
       db.get().prepare(`
         UPDATE budget_entries SET
           title       = ?,
@@ -921,11 +932,11 @@ router.put('/:id/series', validateRequest(), (req, res) => {
           subcategory = ?,
           is_pending  = ?,
           account_id  = CASE WHEN ? = 1 THEN ? ELSE account_id END
-        WHERE recurrence_parent_id = ? AND date >= ?
+        WHERE recurrence_parent_id = ? AND date >= ? AND (is_pending = 1 OR ? = 0)
       `).run(finalTitle, storeAmount, finalCategory, finalSubcat,
              finalConfirm ? 1 : 0,
              accountProvided ? 1 : 0, finalVirtual ? null : accountValue,
-             parentId, cutoffDate);
+             parentId, cutoffDate, parent.recurrence_confirm);
     }
 
     // 5. Sichtbarkeit: jede Instanz, ohne Schnitt (siehe nextVisibility).
@@ -934,9 +945,6 @@ router.put('/:id/series', validateRequest(), (req, res) => {
         UPDATE budget_entries SET visibility = ? WHERE recurrence_parent_id = ?
       `).run(nextVisibility, parentId);
     }
-
-    // 6. Enddatum: was danach liegt und noch nicht gebucht ist, faellt weg.
-    if (endDateProvided && finalEndDate) deleteOccurrencesAfterEnd(db.get(), parentId, finalEndDate, cutoffDate);
   });
 
   // Belege bleiben hier bewusst unberuehrt (#583): sie gehoeren zur einzelnen
@@ -1189,7 +1197,7 @@ router.put('/:id', validateRequest(), (req, res) => {
     // Raster stehen, und der Monatsaufruf legte die des neuen daneben.
     const finalRrule = recurrence_rule !== undefined ? (recurrence_rule || null) : entry.recurrence_rule;
     const runningSeries = entry.is_recurring && finalRecurring && entry.recurrence_parent_id == null
-      && database.prepare('SELECT 1 FROM budget_series WHERE anchor_id = ?').get(id);
+      && database.prepare('SELECT start_date FROM budget_series WHERE anchor_id = ?').get(id);
     const gridChanged = Boolean(runningSeries) && (
       finalInterval !== entry.recurrence_interval
       || finalCount !== entry.recurrence_interval_count
@@ -1205,12 +1213,16 @@ router.put('/:id', validateRequest(), (req, res) => {
     // Starttag der frischen Serie ist der Anker-Tag selbst (#1545,
     // `seriesDatesInMonth()` liest bei NULL `start_date` genauso).
     const becomingSeries = !entry.is_recurring && finalRecurring && entry.recurrence_parent_id == null;
-    const anchorStartDate = date ?? entry.date;
-    if (becomingSeries && endDateRaw !== undefined && vEndDate.value && vEndDate.value < anchorStartDate) {
+    // An einer laufenden Serie gilt das Enddatum wie der Rhythmus fuer die ganze
+    // Serie, und ihr Starttag steht in der Definition (#1545).
+    const endDateProvided = endDateRaw !== undefined && Boolean(becomingSeries || runningSeries);
+    const seriesStart = (runningSeries && runningSeries.start_date) || (date ?? entry.date);
+    if (endDateProvided && vEndDate.value && vEndDate.value < seriesStart) {
       return refuse(res, [refusal('series_end_before_start', "The end date can't be before the start date.")]);
     }
 
     withTx(database, () => {
+      if (endDateProvided && runningSeries) applySeriesEnd(database, id, vEndDate.value);
       if (gridChanged) freezeSeriesPast(database, id, cutoffDate);
 
       database.prepare(`
@@ -1276,10 +1288,7 @@ router.put('/:id', validateRequest(), (req, res) => {
       // Nach der UPDATE oben hat der v228-Trigger die Definition angelegt
       // (siehe Kommentar vor `becomingSeries`) - end_date greift hier, nicht
       // vorher, sonst gaebe es die Zeile noch nicht.
-      if (becomingSeries && endDateRaw !== undefined) {
-        db.get().prepare('UPDATE budget_series SET end_date = ? WHERE anchor_id = ?')
-          .run(vEndDate.value, id);
-      }
+      if (endDateProvided && becomingSeries) applySeriesEnd(database, id, vEndDate.value);
     });
 
     // Belege (#583): nur anfassen, wenn das Feld mitkommt. Ein PUT, das nur den

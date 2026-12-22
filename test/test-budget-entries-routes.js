@@ -2043,6 +2043,127 @@ test('#1742: PUT /:id, das eine Einzelbuchung zur Serie macht, lehnt end_date vo
   assert.equal(row.is_recurring, 0, 'die Buchung wurde nicht zur Serie, der Request wurde komplett abgelehnt');
 });
 
+// ── #1742: das Enddatum wirkt auf jedem Weg gleich ─────────────────────────
+
+/** Eine Serie samt Vorkommen; ihre Definition legt der v228-Trigger an. */
+function insertSeries(title, start, dates, over = {}) {
+  const values = { title, amount: -40, category: 'subscriptions', ...over };
+  const anchor = insertEntry({ ...values, date: start, is_recurring: 1, recurrence_interval: 'monthly' });
+  for (const date of dates) insertEntry({ ...values, date, recurrence_parent_id: anchor });
+  return anchor;
+}
+const occurrenceDates = (anchor) => db.prepare(
+  'SELECT date FROM budget_entries WHERE recurrence_parent_id = ? ORDER BY date').all(anchor).map((r) => r.date);
+const storedEnd = (anchor) => db.prepare('SELECT end_date FROM budget_series WHERE anchor_id = ?').get(anchor)?.end_date;
+
+test('#1742: PUT /:id an der ersten Buchung einer laufenden Serie setzt, raeumt auf und loescht das Enddatum', async () => {
+  const anchor = insertSeries('this-only', '2090-01-01', ['2090-02-01', '2090-03-01', '2090-04-01']);
+  let r = await call('PUT', `/${anchor}`, { body: { is_recurring: 1, end_date: '2090-03-01' } });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.data.series_end_date, '2090-03-01');
+  assert.equal(storedEnd(anchor), '2090-03-01');
+  assert.deepEqual(occurrenceDates(anchor), ['2090-02-01', '2090-03-01'], 'der Tag des Endes zaehlt noch mit');
+
+  r = await call('PUT', `/${anchor}`, { body: { title: 'renamed' } });
+  assert.equal(storedEnd(anchor), '2090-03-01', 'ohne end_date bleibt das gespeicherte');
+  r = await call('PUT', `/${anchor}`, { body: { end_date: null } });
+  assert.equal(r.status, 200);
+  assert.equal(storedEnd(anchor), null, 'null loescht es');
+});
+
+test('#1742: PUT /:id misst das Ende einer laufenden Serie an ihrem Starttag, nicht am Datum der Buchung', async () => {
+  const anchor = insertSeries('moved-entry', '2090-01-01', []);
+  let r = await call('PUT', `/${anchor}`, { body: { end_date: '2089-12-31' } });
+  assert.deepEqual([r.status, r.body.reason], [400, 'series_end_before_start']);
+  r = await call('PUT', `/${anchor}`, { body: { date: '2090-01-20', end_date: '2090-01-10' } });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(storedEnd(anchor), '2090-01-10');
+});
+
+test('#1742: ein Ende am Starttag selbst ist erlaubt, auf allen drei Wegen', async () => {
+  const day = '2090-05-01';
+  let r = await call('POST', '/', { body: { title: 'one-day', amount: -5, category: 'food', subcategory: 'groceries', date: day, is_recurring: true, recurrence_interval: 'monthly', end_date: day } });
+  assert.equal(r.status, 201, JSON.stringify(r.body));
+  r = await call('PUT', `/${insertSeries('one-day-series', day, [])}/series`, { body: { end_date: day } });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  r = await call('PUT', `/${insertEntry({ title: 'one-day-single', amount: -5, category: 'subscriptions', date: day })}`, { body: { is_recurring: 1, end_date: day } });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+});
+
+test('#1742: heute zaehlt beim Aufraeumen als kuenftig', async () => {
+  const today = todayKeyOf1546();
+  const anchor = insertSeries('ends-before-today', '2020-01-01', [today]);
+  const r = await call('PUT', `/${anchor}/series`, { body: { end_date: '2020-02-01' } });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual(occurrenceDates(anchor), [], 'das heutige Vorkommen nach dem Ende faellt weg');
+});
+
+// Schritt 0 friert die Vergangenheit ein, bevor das Raster wechselt. Liest er
+// dabei noch das alte Ende, entstehen gebuchte Vorkommen NACH dem neuen, und
+// das Aufraeumen laesst sie stehen, weil sie vor heute liegen.
+for (const [route, path] of [['PUT /:id/series', '/series'], ['PUT /:id', '']]) {
+  test(`#1742: ${route} mit Ende in der Vergangenheit UND neuem Rhythmus bucht nichts nach dem Ende`, async () => {
+    const anchor = insertSeries(`freeze${path}`, '2024-01-01', []);
+    const r = await call('PUT', `/${anchor}${path}`, { body: { end_date: '2024-03-15', recurrence_interval: 'yearly' } });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.deepEqual(occurrenceDates(anchor), ['2024-02-01', '2024-03-01']);
+  });
+}
+
+test('#1742: eine wieder eingeschaltete Serie raeumt alte Vorkommen nach dem Ende auf', async () => {
+  const anchor = insertSeries('restart', '2090-01-01', ['2090-02-01', '2090-03-01']);
+  await call('PUT', `/${anchor}`, { body: { is_recurring: 0 } });
+  assert.equal(storedEnd(anchor), undefined, 'ohne Serie keine Definition');
+  const r = await call('PUT', `/${anchor}`, { body: { is_recurring: 1, end_date: '2090-02-10' } });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual(occurrenceDates(anchor), ['2090-02-01']);
+});
+
+test('#1742: wird das Ende verlaengert, entstehen die weggefallenen Vorkommen wieder', async () => {
+  const anchor = insertSeries('extended', '2090-01-01', ['2090-02-01', '2090-03-01']);
+  await call('PUT', `/${anchor}/series`, { body: { end_date: '2090-02-01' } });
+  assert.deepEqual(occurrenceDates(anchor), ['2090-02-01']);
+  await call('GET', '/?month=2090-03');
+  assert.deepEqual(occurrenceDates(anchor), ['2090-02-01'], 'nach dem Ende entsteht nichts');
+  await call('PUT', `/${anchor}/series`, { body: { end_date: '2090-03-01' } });
+  await call('GET', '/?month=2090-03');
+  assert.deepEqual(occurrenceDates(anchor), ['2090-02-01', '2090-03-01']);
+});
+
+// "Confirmed entries must never be removed" (#1742): in einer Serie mit
+// Bestaetigung steht hinter einer Zeile ohne is_pending eine echte Zahlung.
+for (const [route, path] of [['PUT /:id/series', '/series'], ['PUT /:id', '']]) {
+  test(`#1742: ${route}: nach dem Ende geht das offene Vorkommen, das bestaetigte bleibt; spaeter fuellt sich die Luecke ohne Doppel`, async () => {
+    const anchor = insertSeries(`confirmed${path}`, '2090-01-01', []);
+    await call('PUT', `/${anchor}/series`, { body: { recurrence_confirm: 1 } });
+    for (const month of ['2090-02', '2090-03', '2090-04']) await call('GET', `/?month=${month}`);
+    assert.deepEqual(occurrenceDates(anchor), ['2090-02-01', '2090-03-01', '2090-04-01'], 'Vorbedingung');
+    const idOn = (date) => db.prepare('SELECT id FROM budget_entries WHERE recurrence_parent_id = ? AND date = ?').get(anchor, date).id;
+    const confirmed = idOn('2090-03-01');
+    assert.equal((await call('PATCH', `/${confirmed}/confirm`, { body: { amount: 41 } })).status, 200);
+
+    let r = await call('PUT', `/${anchor}${path}`, { body: { end_date: '2090-02-15' } });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.deepEqual(occurrenceDates(anchor), ['2090-02-01', '2090-03-01'], 'offen im April weg, bestaetigt im Maerz da');
+
+    r = await call('PUT', `/${anchor}${path}`, { body: { end_date: '2090-04-30' } });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    for (const month of ['2090-02', '2090-03', '2090-04', '2090-05']) await call('GET', `/?month=${month}`);
+    assert.deepEqual(occurrenceDates(anchor), ['2090-02-01', '2090-03-01', '2090-04-01']);
+    const kept = db.prepare('SELECT id, amount, is_pending FROM budget_entries WHERE id = ?').get(confirmed);
+    assert.deepEqual({ ...kept }, { id: confirmed, amount: -41, is_pending: 0 }, 'dieselbe Zeile, mit ihrem bestaetigten Betrag');
+  });
+}
+
+test('#1742: ein Enddatum falscher Gestalt scheitert auf jedem Weg am Schema mit eigenem Grund', async () => {
+  const anchor = insertSeries('bad-end', '2090-01-01', []);
+  for (const [method, path, extra] of [['PUT', `/${anchor}/series`, {}], ['PUT', `/${anchor}`, {}],
+    ['POST', '/', { title: 'x', amount: -5, category: 'food', date: '2090-01-01' }]]) {
+    const r = await call(method, path, { body: { ...extra, end_date: '31.12.2090' } });
+    assert.deepEqual([r.status, r.body.reason, r.body.fields?.[0]?.path], [400, 'entry_end_date_invalid', 'body/end_date'], `${method} ${path}`);
+  }
+});
+
 // ── #2403: blank title falls back to subcategory or category ────────────────
 
 test('#2403: blank title falls back to localized subcategory label when one is given', async () => {

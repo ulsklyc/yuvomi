@@ -1,5 +1,5 @@
 import { op, idParam, stringPathParam, langParam, DOCUMENT_LINKS_READ_NOTE, withCaseReasons, withValidationRefusal } from '../helpers.js';
-import { DATE_PATTERN } from '../../utils/datetime-pattern.js';
+import { DATE_PATTERN, OPTIONAL_DATE_PATTERN } from '../../utils/datetime-pattern.js';
 import {
   ACCOUNT_TYPE_KEYS, CATEGORY_TYPES, RECURRENCE_INTERVAL_KEYS, LOAN_DIRECTIONS, INTEREST_MODES,
   BUDGET_SCOPES, STATS_RANGES, ENTRY_VISIBILITIES, OBJECT_VISIBILITIES, BILLING_CYCLES, END_TYPES,
@@ -11,8 +11,8 @@ import { MAX_ATTACHMENTS, MAX_MEMBER_IDS, MAX_ORDER_ROWS } from '../array-limits
 // Bausteine der Anfrage-Schemata (#2810, Gruppe 9). Das Schema traegt Typ und
 // Gestalt (Typ, Werteliste, Muster); jede Pruefung mit eigenem Grund - Laengen,
 // Bereiche, `max`, Pflicht mit Grund, Datenbank, Kalenderlauf - bleibt samt
-// Satz im Handler (kein `x-reason`): test:budget-ui liest die Gruende aus dem
-// Quelltext der Routen. Unbekannte Felder bleiben ignoriert (kein
+// Satz im Handler (kein `x-reason`, ausser am Muster von `end_date`):
+// test:budget-ui liest die Gruende aus dem Quelltext der Routen. Unbekannte Felder bleiben ignoriert (kein
 // `additionalProperties: false`).
 // ---------------------------------------------------------------------------
 
@@ -125,7 +125,12 @@ const ENTRY_FIELDS = {
   is_recurring: FLAG,
   recurrence_virtual: FLAG,
   recurrence_confirm: FLAG,
-  end_date: { type: ['string', 'null'], description: 'Recurring entries only: the last date (YYYY-MM-DD) the series may generate an occurrence; checked by the route, not this pattern, because an empty string also clears it and because the refusal needs its own reason (`entry_end_date_invalid`/`series_end_before_start`), not a generic schema error. `null` or empty clears it.' },
+  end_date: {
+    type: ['string', 'null'],
+    pattern: OPTIONAL_DATE_PATTERN,
+    'x-reason': { pattern: 'entry_end_date_invalid' },
+    description: 'Recurring entries only: the last date (`YYYY-MM-DD`) the series may generate an occurrence, for the whole series also on `PUT /budget/{id}` of its first entry. `null` or empty clears it; anything that is not a date is refused with `entry_end_date_invalid`. Setting it removes later occurrences that are pending or lie today or later; booked entries before today and confirmed ones (`recurrence_confirm`) stay. A date before the start of the series is refused with `series_end_before_start`. Ignored on a single entry and on transfers.',
+  },
   is_pending: { ...FLAG, description: 'A single entry waits for confirmation (PATCH /budget/{id}/confirm) and counts in no total until then. Ignored on a series anchor and on a loan repayment; a series sets it on its instances through `recurrence_confirm`.' },
   account_id: { ...ROW_ID_OR_NULL, description: '`null` books the entry without an account.' },
   responsible_user_ids: { ...ROW_IDS, maxItems: MAX_MEMBER_IDS, description: 'Household members responsible for the entry.' },
