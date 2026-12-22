@@ -142,6 +142,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   in a later release. For API clients, every recipe ingredient additionally returns
   `pantry_product_id` and `pantry_product_name`, `PUT /api/v1/recipes/{id}/ingredient-match` takes
   `pantryProductId`, and `products` in `GET /api/v1/pantry` returns `match_count`.
+- **The WebDAV backup target and the Immich server can be limited to public addresses.** A NAS or
+  an Immich server on the home network keeps working as before. To allow only public addresses for
+  a server entered in Settings, set `WEBDAV_BACKUP_ALLOW_PRIVATE_NETWORK=false` or
+  `IMMICH_ALLOW_PRIVATE_NETWORK=false`; an address set in `WEBDAV_BACKUP_URL` or `IMMICH_URL` stays
+  allowed. Link-local addresses (`169.254.0.0/16`, `fe80::/10`), where cloud hosts serve their
+  credentials, are refused in every setting. Neither connection follows a redirect to another
+  server any more: the test names the status instead, so enter the final address. Immich may still
+  redirect from `http` to `https` on the same host. A backup server that stops answering now ends
+  the upload with a timeout instead of holding it open.
 
 ### Deprecated
 - **The batch fields of a recipe's pantry link (`/api/v1/recipes`) are deprecated and will be
@@ -180,6 +189,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the list reads the stock again and the next change counts from there; before, one hanging
   request held every later change of that item. A stock that could not be read while offline is
   read again as soon as the connection is back.
+- **An access key with a character that cannot be sent no longer stops the server.** With an emoji
+  in the API key or token of an integration, such as a recipe server or a notification channel, the
+  request failed in a way that ended the whole process. It now fails like any other connection.
 - **Pantry: a quantity change made just before the app closed is not lost without a word**
   (#3339). When you changed a quantity right after a take or its undo and the app closed before
   that booking had gone through, the change was never sent. Now the app keeps it and decides on
