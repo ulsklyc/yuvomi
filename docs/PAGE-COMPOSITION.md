@@ -55,7 +55,7 @@ Application
 
 The composition modes are the implementation of three **width regimes** (DESIGN.md, "Die
 Breitenregel", 2026-09-26): *Lesemass* (`reading`, `form`), *Liste + Detail*
-(`.app-page--list-detail` on a reading or full root plus `public/utils/master-detail.js`; the
+(`.app-page--list-detail` on a reading or full root plus `public/utils/master-detail.ts`; the
 detail column appears once the page itself is at least `--layout-split-threshold` wide) and
 *Flaeche* (`full`, `dashboard`). Every page behind the shell is assigned to exactly one of them
 in the table in DESIGN.md; PAGE-017 to PAGE-019 hold table and code together.

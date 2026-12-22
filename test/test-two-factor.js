@@ -188,7 +188,8 @@ async function call(method, path, { jar = {}, ip, body, csrf } = {}) {
   return { status: res.status, json, location: res.headers.get('location'), jar: jarFrom(res, jar) };
 }
 
-const signIn = (/** @type {{ username: string }} */ user, /** @type {string | undefined} */ ip) => call('POST', '/login', { ip, body: { username: user.username, password: PASSWORD } });
+/** @param {{ username: string }} user @param {string} [ip] */
+const signIn = (user, ip) => call('POST', '/login', { ip, body: { username: user.username, password: PASSWORD } });
 const meStatus = async (/** @type {Record<string, string>} */ jar) => (await call('GET', '/me', { jar })).status;
 
 /**
@@ -672,4 +673,158 @@ test('die Haushaltspflicht setzt nur ein Admin, und nur mit CSRF-Token', async (
   const handlers = layer.route.stack.map((/** @type {any} */ l) => l.handle);
   assert.ok(handlers.includes(requireAdmin), 'requireAdmin ist keine Middleware der Route');
   assert.ok(handlers.includes(csrfMiddleware), 'csrfMiddleware ist keine Middleware der Route');
+});
+
+// --------------------------------------------------------
+// The second counter: per account, whatever address a request comes from
+// --------------------------------------------------------
+
+const PASSWORD_TRIES = 25;
+const CODE_TRIES = 10;
+const QUARTER_HOUR = 15 * 60_000;
+
+/** @param {string} username @param {string} [ip] */
+const wrongPassword = (username, ip) => call('POST', '/login', { ip, body: { username, password: 'nope-nope-nope' } });
+
+/** Uses up the password attempts of a name, each from an address of its own. @param {string} username */
+async function exhaustPassword(username) {
+  const statuses = await Promise.all(Array.from({ length: PASSWORD_TRIES }, () => wrongPassword(username)));
+  assert.deepEqual([...new Set(statuses.map((r) => r.status))], [401], 'the attempts below the limit are answered as before');
+}
+
+/** Lines the server logs as a warning while `fn` runs. @param {import('node:test').TestContext} t @param {() => Promise<unknown>} fn */
+async function warnings(t, fn) {
+  /** @type {string[]} */
+  const lines = [];
+  const spies = /** @type {const} */ (['warn', 'log', 'error']).map((level) => t.mock.method(console, level, (/** @type {unknown[]} */ ...args) => { lines.push(args.map((a) => (typeof a === 'string' ? a : JSON.stringify(a))).join(' ')); }));
+  try { await fn(); } finally { for (const spy of spies) spy.mock.restore(); }
+  return lines;
+}
+
+test('account limit: the password attempts of one account run out across addresses, an unknown name answers the same, another account stays free', async (t) => {
+  const user = seedAccount('limit-pw');
+  const other = seedAccount('limit-other');
+  const unknown = `nobody-${randomUUID().slice(0, 8)}`;
+  await exhaustPassword(user.username);
+  await exhaustPassword(unknown);
+
+  /** @param {string} username @param {string} password */
+  const raw = (username, password) => fetch(`${base}/login`, {
+    method: 'POST', headers: { 'content-type': 'application/json', 'x-test-ip': freshIp() }, body: JSON.stringify({ username, password }),
+  });
+  /** @type {any[]} */
+  let blocked = [];
+  const lines = await warnings(t, async () => {
+    blocked = [await raw(user.username, 'nope-nope-nope'), await raw(user.username, PASSWORD), await raw(unknown, 'nope-nope-nope')];
+  });
+  assert.deepEqual(blocked.map((r) => r.status), [429, 429, 429], 'a new address opens no new allowance');
+  const seen = await Promise.all(blocked.map(async (r) => ({
+    body: await r.json(), headers: [...r.headers.keys()].sort(), limit: r.headers.get('ratelimit-limit'), left: r.headers.get('ratelimit-remaining'),
+  })));
+  assert.deepEqual(seen[0], seen[2], 'a known and an unknown name are answered alike');
+  assert.deepEqual(seen[0], seen[1], 'a right password is not told apart while the limit holds');
+  assert.deepEqual([seen[0].limit, seen[0].left], ['3', '2'], 'the headers show the counter of the address, not the one of the account');
+  const told = lines.filter((line) => line.includes('account limit'));
+  assert.equal(told.length, 2, `one warning per name and window, not per request: ${told.join('\n')}`);
+
+  // The name is the key exactly as the lookup reads it.
+  assert.equal((await wrongPassword(user.username.toUpperCase())).status, 401);
+  assert.equal((await signIn(other)).status, 200, 'another account is not affected');
+});
+
+test('account limit: it ends with its window and blocked requests do not prolong it', async (t) => {
+  const user = seedAccount('limit-window');
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  await exhaustPassword(user.username);
+  t.mock.timers.tick(QUARTER_HOUR - 1000);
+  assert.equal((await signIn(user)).status, 429);
+  t.mock.timers.tick(1001);
+  assert.equal((await signIn(user)).status, 200);
+});
+
+test('account limit: a request the address limiter refuses does not count against the account', async () => {
+  const user = seedAccount('limit-address');
+  const ip = freshIp();
+  const statuses = [];
+  for (let i = 0; i < PASSWORD_TRIES + 10; i++) statuses.push((await wrongPassword(user.username, ip)).status);
+  assert.equal(statuses.filter((s) => s === 401).length, 3);
+  assert.equal((await signIn(user)).status, 200, 'the account itself is free');
+  // A request the schema refuses names no account either.
+  await call('POST', '/login', { body: { username: user.username } });
+});
+
+test('account limit: codes count per account over new sign-ins and recovery codes, and a right password clears only the password counter', async () => {
+  const user = seedAccount('limit-code');
+  const { codes } = enableFor(user, Date.now() - 10 * 60_000);
+  for (let i = 0; i < PASSWORD_TRIES - 5; i++) assert.equal((await wrongPassword(user.username)).status, 401);
+  for (let i = 0; i < CODE_TRIES; i++) {
+    const step = await signIn(user);
+    assert.equal(step.json?.twoFactorRequired, true, 'the right password clears the password counter each time');
+    const answer = await call('POST', '/2fa/verify', { jar: step.jar, body: { code: i % 2 ? '000000' : 'AAAA-AAAA' } });
+    assert.equal(answer.status, 401);
+  }
+  for (let i = 0; i < PASSWORD_TRIES - 5; i++) assert.equal((await wrongPassword(user.username)).status, 401);
+  const step = await signIn(user);
+  assert.equal(step.json?.twoFactorRequired, true);
+  const blocked = await call('POST', '/2fa/verify', { jar: step.jar, body: { code: codes[0] } });
+  assert.equal(blocked.status, 429, 'neither a new address nor a new sign-in opens a new allowance');
+  assert.equal(twoFactor.getStatus(db, user.id).recovery_remaining, codes.length, 'a refused request spends no recovery code');
+});
+
+test('account limit: a right code clears the code counter', async () => {
+  const user = seedAccount('limit-code-ok');
+  const { codes } = enableFor(user, Date.now() - 10 * 60_000);
+  for (let round = 0; round < 2; round++) {
+    for (let i = 0; i < CODE_TRIES - 1; i++) {
+      const step = await signIn(user);
+      assert.equal((await call('POST', '/2fa/verify', { jar: step.jar, body: { code: '000000' } })).status, 401);
+    }
+    const step = await signIn(user);
+    assert.equal((await call('POST', '/2fa/verify', { jar: step.jar, body: { code: codes[round] } })).status, 200, `round ${round}`);
+  }
+});
+
+test('account limit: signed-in routes that check a password or a code count per account too, apart from the sign-in', async () => {
+  const user = seedAccount('limit-inside');
+  const session = await signIn(user);
+  // `method` belongs to another route; here it must not switch the counter off.
+  const change = (/** @type {string} */ current) => call('PATCH', '/me/password', { jar: session.jar, csrf: session.json.csrfToken, body: { current_password: current, new_password: PASSWORD, method: 'passkey' } });
+  for (let i = 0; i < PASSWORD_TRIES; i++) assert.equal((await change('nope-nope-nope')).status, 400);
+  assert.equal((await change(PASSWORD)).status, 429);
+  assert.equal((await signIn(user)).status, 200, 'the sign-in keeps its own counter');
+
+  const coded = seedAccount('limit-inside-code');
+  const inside = await signIn(coded);
+  const { codes } = enableFor(coded, Date.now() - 10 * 60_000);
+  for (let i = 0; i < CODE_TRIES; i++) {
+    const path = i % 2 ? '/2fa/disable' : '/2fa/recovery-codes';
+    assert.equal((await call('POST', path, { jar: inside.jar, csrf: inside.json.csrfToken, body: { code: '000000' } })).status, 400);
+  }
+  assert.equal((await call('POST', '/2fa/disable', { jar: inside.jar, csrf: inside.json.csrfToken, body: { code: codes[0] } })).status, 429);
+  assert.equal(twoFactor.isEnabled(db, coded.id), true);
+});
+
+test('account limit: a newly set password opens the sign-in at once - by reset link, by an admin and by the member', async () => {
+  const NEW = 'ein-neues-passwort-456';
+  const admin = seedAccount('limit-admin', { role: 'admin' });
+  const asAdmin = await signIn(admin);
+  const { passwordResetService } = await import('../server/services/password-reset.js');
+  /** @type {Record<string, (user: { id: number, username: string }) => Promise<{ status: number }>>} */
+  const ways = {
+    'reset link': async (user) => call('POST', '/reset-password', { body: { token: passwordResetService.createToken(db, user.id).token, password: NEW } }),
+    admin: async (user) => call('PATCH', `/users/${user.id}`, { jar: asAdmin.jar, csrf: asAdmin.json.csrfToken, body: { password: NEW } }),
+  };
+  for (const [name, set] of Object.entries(ways)) {
+    const user = seedAccount('limit-reset');
+    await exhaustPassword(user.username);
+    assert.equal((await signIn(user)).status, 429, name);
+    const done = await set(user);
+    assert.equal(done.status, 200, `${name}: ${JSON.stringify(done)}`);
+    assert.equal((await call('POST', '/login', { body: { username: user.username, password: NEW } })).status, 200, name);
+  }
+  const own = seedAccount('limit-own');
+  const session = await signIn(own);
+  await exhaustPassword(own.username);
+  assert.equal((await call('PATCH', '/me/password', { jar: session.jar, csrf: session.json.csrfToken, body: { current_password: PASSWORD, new_password: NEW } })).status, 200);
+  assert.equal((await call('POST', '/login', { body: { username: own.username, password: NEW } })).status, 200);
 });

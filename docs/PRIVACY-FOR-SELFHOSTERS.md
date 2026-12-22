@@ -681,7 +681,8 @@ IP/User-Agent protokolliert.
 
 - **Fehlgeschlagene/blockierte Login-Versuche** schreiben die **Client-IP**
   (`req.ip`) zusammen mit dem versuchten Benutzernamen und dem Grund
-  (`server/auth/routes/login.ts`). Zweck: Erkennung von Brute-Force-/Missbrauchsversuchen
+  (`server/auth/routes/login.ts`), ebenso das Erreichen der Grenze je Konto
+  (`server/auth/limits.ts`). Zweck: Erkennung von Brute-Force-/Missbrauchsversuchen
   (berechtigtes Interesse, Art. 6 Abs. 1 lit. f DSGVO).
 - Der **globale Error-Handler** (`server/index.js`) loggt **nur das
   Fehler-Objekt** (Name, Message, Stacktrace) — **keine** Client-IP und

@@ -695,7 +695,7 @@ other:
 
 That last reason is the whole line. An explicit transfer names its target on its control - "to
 shopping list", "import meal plan" - so the page can ask the target's right there and leave the
-control out (rule 1 in the header of `public/utils/module-access.js`), and a refusal matches
+control out (rule 1 in the header of `public/utils/module-access.ts`), and a refusal matches
 something the person can see. A follow-on entry has no control of its own. Asking its module's
 right would make an action fail for a reason that, seen from the page it stands on, does not exist.
 
@@ -747,7 +747,7 @@ forgot to ask about.
 - The same shape, older than the question: a task's status change books its points and takes them
   back through `syncTaskRewards()` in `server/services/rewards.js`, called from
   `server/routes/tasks/`, and asks nothing of `rewards`.
-- On the page: rule 8 in the header of `public/utils/module-access.js`.
+- On the page: rule 8 in the header of `public/utils/module-access.ts`.
 
 ### What counts as undoing it
 
@@ -1105,7 +1105,7 @@ it before the data arrives.
 
 ### Where the rule lives
 
-- `contentSpanRows` and `TILE_GEOMETRY` in `public/utils/dashboard-widgets.js`: rows times row
+- `contentSpanRows` and `TILE_GEOMETRY` in `public/utils/dashboard-widgets.ts`: rows times row
   height plus header and padding, in tracks of `--dashboard-row-unit` (4px). Each renderer under
   `public/pages/dashboard/` describes its content as a function of size (`tileSpanAttrs`,
   `TILE_PARTS` for tiles that are not lists) and writes `data-span-rows`; `dashboard.css` turns

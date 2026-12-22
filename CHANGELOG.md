@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **A recurring budget entry is no longer doubled when its date moves, or lost when the
+  rhythm changes** (#3489). Confirming an expected entry with another date, or moving a single
+  entry of a series, created a second one on the original day; paired transfers did the same.
+  Changing the rhythm or start day removed confirmed entries dated today or later; they now
+  stay, and other new expected entries of that period count only once you confirm them. An
+  entry you moved to another date also stays when the rhythm changes. A second entry that
+  already appeared is not removed automatically: delete it once.
+  A confirmation is now stored, so switching the confirmation of a series off (and on again)
+  keeps the entries you confirmed, with their amount, and a later end date or new rhythm does
+  not remove them. Confirmations made before this update cannot be told apart once the switch
+  is off.
+- **Restarting an ended budget series no longer adds entries to past months** (#3493). When
+  you switched "Recurring" on again at the first entry, for example with a weekly rhythm,
+  closed months filled up with new entries that counted in their totals and in the account
+  balance. Past months now stay as they were, and the series starts again from today.
+  Occurrences already listed from today on are rebuilt, except confirmed ones; receipts linked
+  to the rebuilt ones have to be linked again. Entries that an earlier restart already added
+  are not removed.
+
+## [2.101.0] - 2026-12-22
+
 ### Added
 - **A recipe has a field for the preparation** (#1751). Write one step per line in the recipe
   form; the recipe shows it in its own section under the ingredients, and search finds it.
@@ -101,7 +123,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the amount really taken; `POST /api/v1/pantry/{itemId}/take/undo` puts it back. `PATCH` with
   `quantity` works as before.
 - **Shopping: price estimation and cost calculator** (part 2 of #1003). Open items without a
-  typed price show an estimate based on the last purchase of an item with the same name. One
+  typed price show an estimate based on the last purchase of an item with the same name (for API
+  clients `estimated_price_cents` on a list item). One
   quiet line at the end of the list shows what is still to buy, what is in the cart and the
   total, updates as items are ticked off or priced, and stays hidden while no item has a price.
 - **Each member can choose a custom accent colour for any module** (Refs #1115). Open
@@ -114,7 +137,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   A design you leave alone keeps following the app's own colour. The API accepts
   `module_colors` as a PATCH-semantic object of `{light, dark}` entries, either side optional;
   a `null` value removes an entry; keys that are not a module id are silently ignored.
-
+- **Take a cooked recipe's ingredients out of the pantry in one step.** The recipe detail
+  (opened from the meal plan's chef hat, or in Recipes) has a new "Take from pantry" button
+  next to "To shopping list". It reduces every ingredient that is linked to a pantry product by
+  the amount the recipe needs, for the number of servings chosen above the ingredients, taking
+  from the batch that expires first. Amounts
+  in a different but compatible unit are converted (g/kg, ml/l, and written forms such as
+  "Gramm", "Dosen" or "Stück"); a batch never goes below 0. When there is not enough in stock
+  the batches are set to 0 and the message names it; ingredients whose amount or unit cannot be
+  matched ("1 EL", "a pinch") are left alone and named too. "Undo" puts back exactly what was
+  taken. For API clients: `POST /api/v1/recipes/{id}/take-from-pantry` and
+  `POST /api/v1/pantry/take/undo`.
 - **Reward requests name the day they arrived; the points history names the request note.** The
   open-requests list now carries the day the request arrived, and a booking that came from a
   request names that request's text behind its date. Comparing points against what was actually
@@ -180,24 +213,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `pantryProductId` instead.
 
 ### Fixed
-- **A recurring budget entry is no longer doubled when its date moves, or lost when the
-  rhythm changes** (#3489). Confirming an expected entry with another date, or moving a single
-  entry of a series, created a second one on the original day; paired transfers did the same.
-  Changing the rhythm or start day removed confirmed entries dated today or later; they now
-  stay, and other new expected entries of that period count only once you confirm them. An
-  entry you moved to another date also stays when the rhythm changes. A second entry that
-  already appeared is not removed automatically: delete it once.
-  A confirmation is now stored, so switching the confirmation of a series off (and on again)
-  keeps the entries you confirmed, with their amount, and a later end date or new rhythm does
-  not remove them. Confirmations made before this update cannot be told apart once the switch
-  is off.
-- **Restarting an ended budget series no longer adds entries to past months** (#3493). When
-  you switched "Recurring" on again at the first entry, for example with a weekly rhythm,
-  closed months filled up with new entries that counted in their totals and in the account
-  balance. Past months now stay as they were, and the series starts again from today.
-  Occurrences already listed from today on are rebuilt, except confirmed ones; receipts linked
-  to the rebuilt ones have to be linked again. Entries that an earlier restart already added
-  are not removed.
 - **Tapping the menu entry of the page you are on scrolls to the top again.** After switching the
   language, reordering the menu or hiding a module, it loaded the whole page anew instead; the
   kitchen button in the phone's tab bar always did. And when an extension module was switched on
@@ -287,17 +302,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   credit the stored amount whatever `stock_credit` says, so `{}` no longer credits nothing;
   `stock_credit` only counts for entries booked before this release. `POST /logs/{id}/undo` now
   also reports `stock_credited`.
-- **Take a cooked recipe's ingredients out of the pantry in one step.** The recipe detail
-  (opened from the meal plan's chef hat, or in Recipes) has a new "Take from pantry" button
-  next to "To shopping list". It reduces every ingredient that is linked to a pantry product by
-  the amount the recipe needs, for the number of servings chosen above the ingredients, taking
-  from the batch that expires first. Amounts
-  in a different but compatible unit are converted (g/kg, ml/l, and written forms such as
-  "Gramm", "Dosen" or "Stück"); a batch never goes below 0. When there is not enough in stock
-  the batches are set to 0 and the message names it; ingredients whose amount or unit cannot be
-  matched ("1 EL", "a pinch") are left alone and named too. "Undo" puts back exactly what was
-  taken. For API clients: `POST /api/v1/recipes/{id}/take-from-pantry` and
-  `POST /api/v1/pantry/take/undo`.
 - **Saving a contact through the API no longer sends its photo back in the answer** (#3329). The
   answers to `PUT` and `POST /api/v1/contacts` (and `POST /api/v1/contacts/import`) returned the
   stored image bytes in `photo`, although #2128 promised that the column never leaves an answer,
@@ -367,9 +371,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   showed the unscaled amount, and sending a cooked recipe's ingredients to the shopping list sent
   the unscaled amount too. It now reads ½ ⅓ ⅔ ¼ ¾ ⅕ ⅖ ⅗ ⅘ ⅙ ⅚ ⅐ ⅛ ⅜ ⅝ ⅞ ⅑ ⅒, written alone or after
   a whole number with or without a space, the same way it already read `1/2` and `1 1/2`.
+- **The Italian and Russian translations have been reviewed** (#3303), in the app and, for Italian,
+  in the installer: wrong or stiff wording is replaced throughout.
 - **Adding or removing a passkey keeps your place in the settings.** With the keyboard or a screen
   reader the focus jumped to the top of the page, also after a cancelled attempt. It now stays in
   the passkey card, and the message that a passkey was added or removed is announced.
+
+### Security
+- **Access an administrator gave out ends with the administrator role.** Access tokens for other
+  accounts, open invitations and display pairing codes issued by an administrator now end when that
+  person loses the role. Tokens for the person's own account stay and carry their new role.
+- **A single occurrence of a series follows its own visibility** on every route that reads or
+  changes it.
+- **A subtask is never visible to anyone who cannot see its parent task.** Someone who is assigned
+  only to a subtask of a task that is hidden from them no longer sees it; to keep it visible to them,
+  make the parent task visible to them as well.
+- **Share weights in split expenses have an upper limit** of 1,000,000, and a group stays readable
+  even if an unusable share was stored earlier. For API clients: a larger `shares` answers 400.
+- **Reading calendar files takes time in proportion to their size**, so a malformed file no longer
+  holds up the server.
+- **Failed sign-ins are also limited per account**, for passwords and second-factor codes,
+  regardless of the sender address: 25 passwords and 10 codes in 15 minutes. Whoever keeps sending
+  wrong passwords for a name can block password sign-in to that account that way; a passkey, single
+  sign-on, existing sessions and a newly set password work at once, otherwise the block ends after
+  15 minutes at the latest.
+- **Calendar subscriptions, calendar imports and waste calendar imports limit how many entries and
+  repetitions one run accepts**, so an oversized calendar is refused as a whole, with a message that
+  says so, and can no longer exhaust the server's memory. What was already imported stays. For API
+  clients a refused calendar carries the reason `calendar_ics_too_many_events`; the waste import
+  keeps its own reasons.
 
 ## [2.100.0] - 2026-12-13
 
