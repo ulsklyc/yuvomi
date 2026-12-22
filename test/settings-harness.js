@@ -54,6 +54,11 @@ export async function openSettingsPage(harness, { device = 'desktop', locale = '
   const styles = [...await appStylesheets(harness.baseUrl), '/styles/settings.css'];
   const components = await openComponentPage(harness, { device, locale, styles });
   const { page } = components;
+  // Two pages stand side by side (desktop, phone), and a page behind another runs no
+  // animation frames: the frame's reveal and every waitForFunction (polling 'raf' by
+  // default) would stand still. Bringing the page to the front for each draw left it
+  // hidden now and then, and the suite hung (22 Dec 2026). So both count as in front.
+  await page.emulateFocusedPage(true);
   // Under everything a case puts over fetch (hold), so that no release() takes it away.
   await page.evaluate(() => {
     const win = /** @type {any} */ (window);
@@ -80,9 +85,6 @@ export async function openSettingsPage(harness, { device = 'desktop', locale = '
      *   for an address that draws nothing because it leads on
      */
     async draw(path, { role, user = {}, disabledModules = [], state = null, waitFor = '.settings-shell' } = {}) {
-      // A background tab runs no animation frames: the frame's reveal and every
-      // waitForFunction (polling 'raf' by default) would stand still there.
-      await page.bringToFront();
       const rejected = await page.evaluate(`(async () => {
         const root = document.getElementById(${JSON.stringify(ROOT_ID)});
         root.replaceChildren();
@@ -128,7 +130,6 @@ export async function openSettingsPage(harness, { device = 'desktop', locale = '
      *   way back; a new entry starts at the top
      */
     async update(path, { scrollTo = 0 } = {}) {
-      await page.bringToFront();
       return /** @type {Promise<unknown>} */ (page.evaluate(`(async () => {
         const target = ${JSON.stringify(path)};
         const mod = await import(${JSON.stringify(SETTINGS_PAGE)});
@@ -239,4 +240,22 @@ export function tokenValue(frame, property, token) {
     probe.remove();
     return value;
   }, property, token);
+}
+
+/**
+ * Where `selector` comes to rest after a jump. The page scrolls smoothly (reset.css), and
+ * on a loaded machine the motion pauses: standing still is no sign that it is over. So this
+ * waits for the place a jump leads to, right below the head, and reads what there is.
+ * @param {Awaited<ReturnType<typeof openSettingsPage>>} frame @param {string} selector
+ */
+export async function restBelowHead(frame, selector) {
+  await frame.page.waitForFunction((sel) => {
+    const top = document.querySelector(sel)?.getBoundingClientRect().top ?? NaN;
+    const head = document.querySelector('.page-toolbar')?.getBoundingClientRect().bottom ?? NaN;
+    return top >= head && top < head + 60;
+  }, { polling: 50, timeout: 5000 }, selector).catch(() => {});
+  return frame.page.evaluate((sel) => ({
+    top: document.querySelector(sel)?.getBoundingClientRect().top ?? NaN,
+    head: document.querySelector('.page-toolbar')?.getBoundingClientRect().bottom ?? NaN,
+  }), selector);
 }

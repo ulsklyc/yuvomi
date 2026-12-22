@@ -13,7 +13,7 @@
 import { test, before, after, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { startHarness } from './document-guards-harness.js';
-import { DESKTOP, NARROW, SHORT, openSettingsPage, tokenValue } from './settings-harness.js';
+import { DESKTOP, NARROW, SHORT, openSettingsPage, restBelowHead, tokenValue } from './settings-harness.js';
 
 // The page-side `import(path)` calls are browser URLs, but test:db-isolation
 // cannot tell them from a Node import that might reach server/db.js.
@@ -810,25 +810,16 @@ test('a mark jumps inside the standing sheet: focus on the heading, the address 
   await settings.page.click(`${MARKS}[href$="section=${last.section}"]`);
   await settings.page.waitForFunction((id) => document.getElementById(`settings-section-${id}`)?.contains(document.activeElement), { polling: 50, timeout: 3000 }, last.section)
     .catch(() => {});
-  // The page scrolls smoothly (reset.css): measure where it comes to rest.
-  await settings.page.evaluate(async () => {
-    for (let last = NaN, still = 0, tries = 0; still < 5 && tries < 100; tries += 1) {
-      await new Promise((resolve) => setTimeout(resolve, 50));
-      still = window.scrollY === last && window.scrollY > 0 ? still + 1 : 0;
-      last = window.scrollY;
-    }
-  });
-  const after = await settings.page.evaluate((id) => ({
+  const rest = await restBelowHead(settings, `#settings-section-${last.section}`);
+  const after = await settings.page.evaluate(() => ({
     focus: document.activeElement?.textContent?.trim() ?? '',
-    top: /** @type {HTMLElement} */ (document.getElementById(`settings-section-${id}`)).getBoundingClientRect().top,
-    head: /** @type {HTMLElement} */ (document.querySelector('.page-toolbar')).getBoundingClientRect().bottom,
     standing: /** @type {any} */ (window).__standing === document.querySelector('.settings-leaf'),
     address: location.pathname + location.search,
     state: history.state,
-  }), last.section);
+  }));
   const address = `${LONG_SHEET}?section=${last.section}`;
   assert.equal(after.focus, last.target, 'the focus stands on the heading of the section');
-  assert.ok(after.top >= after.head && after.top < after.head + 60, `the section starts right below the head (top ${after.top}, head ${after.head})`);
+  assert.ok(rest.top >= rest.head && rest.top < rest.head + 60, `the section starts right below the head (top ${rest.top}, head ${rest.head})`);
   assert.ok(after.standing, 'the sheet was not built anew');
   assert.deepEqual(await settings.navigated(), [], 'nor asked for from the router');
   assert.equal(after.address, address, 'a reload lands here');

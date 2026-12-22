@@ -315,11 +315,11 @@ test('beside the sidebar a change has no direction', async () => {
 
 /** Whether leaving would ask, for the router and for the browser. */
 function guarded() {
-  return settings.page.evaluate(`import('/utils/leave-guard.js').then(({ hasLeaveGuard }) => {
+  return /** @type {Promise<{ router: boolean, browser: boolean }>} */ (settings.page.evaluate(`import('/utils/leave-guard.js').then(({ hasLeaveGuard }) => {
     const event = new Event('beforeunload', { cancelable: true });
     window.dispatchEvent(event);
     return { router: hasLeaveGuard(), browser: event.defaultPrevented };
-  })`);
+  })`));
 }
 
 test('what a person typed is asked for before the sheet goes; what the page wrote is not', async () => {
@@ -345,6 +345,30 @@ test('what a person typed is asked for before the sheet goes; what the page wrot
   await settings.page.evaluate(() => { /** @type {HTMLElement} */ ([...document.querySelectorAll('dialog[open] button')].find((b) => b.textContent.trim() === 'Verwerfen')).click(); });
   assert.equal(await settings.page.evaluate('window.__leaving'), true);
   assert.deepEqual(await guarded(), none, 'after "Verwerfen" nothing is open');
+});
+
+test('only a form with its own save button can have open input', async () => {
+  // A field that saves by itself has nothing to ask for: typing would hold a person up on
+  // every way out. Both sheets are real ones; their answers are stubbed, nothing is saved.
+  settings.stub('PUT', '/api/v1/preferences', { data: {} });
+  for (const [sheet, field, inForm] of /** @type {Array<[string, string, boolean]>} */ ([
+    ['/settings/modules/rewards', '#rewards-default-points', true],
+    ['/settings/modules/kitchen', '#meal-name-breakfast', false],
+  ])) {
+    await settings.draw(sheet, { waitFor: `.settings-leaf ${field}` });
+    const place = await settings.page.$eval(field, (el) => {
+      const form = el.closest('form');
+      return { form: Boolean(form), saves: Boolean(form?.querySelector('button[type="submit"], input[type="submit"]')), instant: Boolean(el.closest('[data-instant-save]')) };
+    });
+    assert.deepEqual(place, { form: inForm, saves: false, instant: false }, `the case is real: ${field} has no save button, and no mark that says so`);
+    const before = await settings.page.$eval(field, (el) => /** @type {HTMLInputElement} */ (el).value);
+    await settings.page.type(field, '1');
+    assert.notEqual(await settings.page.$eval(field, (el) => /** @type {HTMLInputElement} */ (el).value), before, 'a person typed');
+    assert.deepEqual(await guarded(), { router: false, browser: false }, `${field} asks nothing`);
+  }
+  await settings.draw(ACCOUNT_SHEET, { waitFor: '.settings-leaf #profile-display-name' });
+  await settings.page.type('#profile-display-name', '1');
+  assert.deepEqual(await guarded(), { router: true, browser: true }, 'the same key in a form with a save button does');
 });
 
 test('open input ends with its sheet', async () => {

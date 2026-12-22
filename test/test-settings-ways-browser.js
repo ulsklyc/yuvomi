@@ -29,7 +29,7 @@
 import { test, before, after, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { startHarness } from './document-guards-harness.js';
-import { DESKTOP, NARROW, SHORT, openSettingsPage, tokenValue } from './settings-harness.js';
+import { DESKTOP, NARROW, SHORT, openSettingsPage, restBelowHead, tokenValue } from './settings-harness.js';
 
 // The page-side `import(path)` calls are browser URLs, but test:db-isolation
 // cannot tell them from a Node import that might reach server/db.js.
@@ -206,18 +206,9 @@ test('the root is one list of all sheets by area, and an address with an area sc
       name: el.querySelector('h2')?.textContent?.trim(), rows: el.querySelectorAll('a').length,
       top: el.getBoundingClientRect().top,
     })),
-    head: /** @type {HTMLElement} */ (document.querySelector('.page-toolbar')).getBoundingClientRect().bottom,
     scrolled: window.scrollY,
   }));
-  const settled = (/** @type {Awaited<ReturnType<typeof openSettingsPage>>} */ frame) => frame.page.evaluate(async () => {
-    for (let last = NaN, still = 0, tries = 0; still < 5 && tries < 100; tries += 1) {
-      await new Promise((resolve) => setTimeout(resolve, 50));
-      still = window.scrollY === last ? still + 1 : 0;
-      last = window.scrollY;
-    }
-  });
   await phone.draw('/settings', { waitFor: '.settings-overview' });
-  await settled(phone);
   const plain = await read(phone);
   assert.deepEqual(plain.areas.map((area) => area.name), ['Konto', 'Haushalt', 'Module']);
   assert.ok(plain.areas.every((area) => area.rows > 0));
@@ -227,11 +218,11 @@ test('the root is one list of all sheets by area, and an address with an area sc
   // From a sheet and softly: the router puts the scroll port back to the top after update().
   await phone.draw(SHEET, { waitFor: '.settings-leaf' });
   await phone.update(OVERVIEW_OF_MODULES);
-  await settled(phone);
+  const rest = await restBelowHead(phone, '#settings-domain-modules');
   const jumped = await read(phone);
   assert.deepEqual(jumped.areas.map(({ name, rows }) => ({ name, rows })), plain.areas.map(({ name, rows }) => ({ name, rows })), 'the whole list, no page in between');
   assert.ok(jumped.scrolled > 0);
-  assert.ok(jumped.areas[2].top >= jumped.head && jumped.areas[2].top < jumped.head + 60, `the area starts right below the head (top ${jumped.areas[2].top}, head ${jumped.head})`);
+  assert.ok(rest.top >= rest.head && rest.top < rest.head + 60, `the area starts right below the head (top ${rest.top}, head ${rest.head})`);
 });
 
 test('a row of the root is a full target with its mark, and on a phone without the description', async () => {
