@@ -2,6 +2,7 @@
  * Small building blocks the settings shell shares: icons, leaf marks, links that navigate in the app, and the search field reset.
  */
 import { moduleAccentVar } from '/utils/module-accent.js';
+import { navigate } from '/shell/navigation.ts';
 import type { SettingsLeaf } from '../registry.ts';
 
 export function createIcon(name: string, className: string): HTMLElement {
@@ -57,7 +58,6 @@ function bindSpaNavigation(link: HTMLAnchorElement, href: string): void {
       || event.ctrlKey
       || event.shiftKey
       || event.altKey
-      || !window.yuvomi?.navigate
     ) {
       return;
     }
@@ -67,7 +67,7 @@ function bindSpaNavigation(link: HTMLAnchorElement, href: string): void {
     // registers itself while anything is open (dirty-guard.js). ONE place for all
     // routes, including browser back and the command palette, which never passed
     // these links (R15 A7 P1-1).
-    window.yuvomi.navigate(href);
+    void navigate(href);
   });
 }
 

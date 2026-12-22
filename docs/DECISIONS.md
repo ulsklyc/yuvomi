@@ -1170,7 +1170,7 @@ grids, and the problem D6 solved - a head that never moved - is solved by the he
 
 ### Where the rule lives
 
-- `public/pages/schedule.js`: the head carries `page-toolbar--period page-toolbar--period-inline`
+- `public/pages/schedule/`: the head carries `page-toolbar--period page-toolbar--period-inline`
   and an empty center slot `.schedule-nav` that `renderOverviewNav()` fills on the overview;
   `renderOverview()` puts the grid in `#schedule-week-scroll` (`.page-scrollport`), every other
   tab scrolls in `.schedule-content.page-scrollport`. `public/styles/schedule.css` caps

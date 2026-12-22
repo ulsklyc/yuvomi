@@ -35,7 +35,7 @@ const { MIGRATIONS, get, _setTestDatabase } = await import('../server/db.js');
 const { default: dashboardRouter } = await import('../server/routes/dashboard.js');
 const { __test: page } = await import('../public/pages/health/index.ts');
 const { currentSchedules, medicationCountsToday } = await import('../public/utils/health-meds.js');
-const tzClient = await import('/shared/timezone.js');
+const tzClient = await import('/shared/timezone.ts');
 
 const ZONE = 'Europe/Berlin';
 // Montag, 05.10.2026, 12:00 in Berlin.

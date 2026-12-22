@@ -6,9 +6,9 @@
 import { api } from '/api.js';
 import { openModal as openSharedModal, closeModal, confirmModal, confirmOverModal, refocusAfterRender } from '/components/modal.js';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { esc } from '/utils/html.ts';
 import { seriesEndsBeforeStart } from '/utils/recurrence-scope.js';
-import { dateText } from '/utils/date-format.js';
+import { dateText } from '/utils/date-format.ts';
 import { errorSentence, isAlreadyDeleted } from '/utils/friendly-error.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { calHooks, calState } from './state.ts';

@@ -58,7 +58,7 @@ global.document = {
 };
 global.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 const { budgetDoor: budgetUi } = await import('./budget-door.js');
-const { todayKey } = await import('../public/shared/date.js');
+const { todayKey } = await import('../public/shared/date.ts');
 
 // --------------------------------------------------------
 // Monatsnavigation und Neu-Aktion je Untertab
@@ -329,7 +329,7 @@ test('R19: die Datenreihen bleiben bei Rot-Gruen-Schwaeche unterscheidbar', asyn
   // (2/7, dE 5,6) und Orange/Magenta (3/6, 6,2) unter 8. Keine neuen Farben -
   // jedes solche Paar hat genau eine schraffierte Seite (TEXTURED_SERIES).
   const trit = [[1.255528, -0.076749, -0.178779], [-0.078411, 0.930809, 0.147602], [0.004733, 0.691367, 0.303900]];
-  const { TEXTURED_SERIES } = await import('../public/utils/budget-category-colors.js');
+  const { TEXTURED_SERIES } = await import('../public/utils/budget-category-colors.ts');
   assert.ok(Array.isArray(TEXTURED_SERIES), 'TEXTURED_SERIES fehlt');
   const close = [];
   for (const [name, pal] of Object.entries(themes)) {
@@ -346,7 +346,7 @@ test('R19: die Datenreihen bleiben bei Rot-Gruen-Schwaeche unterscheidbar', asyn
 });
 
 test('R20: die Schraffur folgt der Kategorie in Ring, Balken und Plan', async () => {
-  const { categoryTexture, TEXTURED_SERIES } = await import('../public/utils/budget-category-colors.js');
+  const { categoryTexture, TEXTURED_SERIES } = await import('../public/utils/budget-category-colors.ts');
   const index = new Map([['a', 1], ['b', 6], ['c', -1]]);
   assert.equal(categoryTexture(index, 'b'), TEXTURED_SERIES.includes(6) ? 'hatch' : null);
   assert.equal(categoryTexture(index, 'a'), null);
@@ -394,7 +394,7 @@ test('keine Datenreihe deckt sich mit dem Modulton einer Seite, die Diagramme ze
     // utils/budget-category-colors.js: wer sie importiert, bezieht sie.
     .filter((f) => {
       const src = read(`../public/pages/${f}`);
-      return src.includes('--chart-series-') || src.includes('/utils/budget-category-colors.js');
+      return src.includes('--chart-series-') || src.includes('/utils/budget-category-colors.ts');
     });
   assert.ok(
     users.length >= 2,
@@ -638,7 +638,7 @@ test('kein Geldfeld ist ein type="number" (D1)', () => {
 });
 
 test('jedes Betragsfeld ist der D1-Baustein: Textfeld, Grund am Feld, Wert ueber parseAmountInput', () => {
-  const field = read('../public/utils/amount-field.js');
+  const field = read('../public/utils/amount-field.ts');
   assert.match(field, /type="text" inputmode="decimal"/, 'der Baustein ist ein Textfeld mit Dezimaltastatur');
   assert.match(field, /amountToInput\(/, 'der Bestand in der Schreibweise der Region');
   for (const [file, src] of MONEY_INPUT_PAGES) {
@@ -809,7 +809,7 @@ test('keine Seite schreibt einen Dezimaltrenner von Hand um', () => {
   //    deutsche Oberflaeche "4.5");
   //  - KEIN `numberingSystem`-Zwang mehr: bis v2.65 stand hier `latn`, weil der
   //    Server nur ASCII lesen konnte und eine Menge in persischen Ziffern aus der
-  //    Summierung fiel. Seit er dieselbe Umschrift benutzt (shared/digits.js), ist
+  //    Summierung fiel. Seit er dieselbe Umschrift benutzt (shared/digits.ts), ist
   //    der Grund entfallen - und eine skalierte Zeile mischt nicht mehr zwei
   //    Schriften. Gemessen wird das in test-money-utils.js gegen den ECHTEN
   //    parseQuantity statt gegen einen Nachbau seiner Regex;
@@ -2249,7 +2249,7 @@ test('Abo-Zeile: ein abgeschlossenes Abo zeigt keine naechste Zahlung', async ()
 });
 
 test('R16: der unterste Achsenwert sitzt auf seiner Linie statt in der Zeile der X-Beschriftung', async () => {
-  const { chartGridMarkup, CHART } = await import('../public/utils/chart.js');
+  const { chartGridMarkup, CHART } = await import('../public/utils/chart.ts');
   const ticks = [...chartGridMarkup(0, 6000, (v) => String(v), CHART, 3).matchAll(/<text[^>]*class="chart__axis chart__axis--y"[^>]*>/g)].map((m) => m[0]);
   assert.equal(ticks.length, 4);
   assert.match(ticks.at(-1), /dy="-0\.6em"/, 'der Grundwert ist um eine halbe Schrifthoehe gehoben');
@@ -3361,7 +3361,7 @@ test('R16: Kalender, Essensplan, Haushaltshilfe und Schichtplan bauen ihren Step
 // Faelligkeitstag am Darlehen (#1631)
 // --------------------------------------------------------
 
-const { setDisplayTimeZone } = await import('../public/shared/timezone.js');
+const { setDisplayTimeZone } = await import('../public/shared/timezone.ts');
 
 /** Uhr und Haushaltszone der SEITE fuer die Dauer von `fn` stellen. */
 async function seiteAm(iso, zone, fn) {
@@ -5260,7 +5260,7 @@ test('Umbuchung: ein leerer Dialog meldet Kategorie, Betrag und Konten zugleich 
 // fuer Geldfehler (moneyAmountProblemText), weil ihr kleinster Schritt den
 // Stellen des SERVERS folgt. Jetzt nimmt der EINE Baustein diese Stellen an.
 test('R23: ein Satzbaustein fuer Geldfehler, auch mit den Stellen des Servers', async () => {
-  const { amountProblemText } = await import('/utils/amount-field.js');
+  const { amountProblemText } = await import('/utils/amount-field.ts');
   const precision = (digits) => amountProblemText('precision', 'EUR', { digits });
   assert.notEqual(precision(3), precision(2), 'die Stellen des Servers bestimmen den Schritt');
   assert.equal(amountProblemText('precision', 'EUR'), amountProblemText('precision', 'EUR', {}), 'ohne Stellen die der Waehrung');
@@ -5273,9 +5273,9 @@ test('R23: ein Satzbaustein fuer Geldfehler, auch mit den Stellen des Servers', 
 // Bis 30 Tage genau, darueber die grobe Stufe wie jeder Abstand der App.
 test('R23: die Abo-Faelligkeit nennt ueber einen Monat Wochen, Monate oder Jahre', async () => {
   const { __test: abos } = /** @type {any} */ (await import('../public/pages/subscriptions/index.ts'));
-  const { todayKey } = await import('/shared/date.js');
-  const { addLocalDays } = await import('/shared/date.js');
-  const { daysFromTodayText } = await import('/utils/date-format.js');
+  const { todayKey } = await import('/shared/date.ts');
+  const { addLocalDays } = await import('/shared/date.ts');
+  const { daysFromTodayText } = await import('/utils/date-format.ts');
   const due = (/** @type {any} */ days) => abos.dueLabel({ next_payment_date: addLocalDays(todayKey(), days) });
   assert.match(due(6), /subscriptions\.dueInDays/, 'bis 30 Tage genau');
   assert.match(due(30), /subscriptions\.dueInDays/);
@@ -5351,7 +5351,7 @@ test('R24: die Umbuchung - Betrag mit Waehrungszeichen, Von -> Auf in einer Zeil
 test('Budget-Trendzeile: trendTemplate zeichnet dasselbe Markup wie trendMarkup (Paritaet)', async () => {
   const { trendTemplate } = await import('../public/pages/budget/format.ts');
   const { trendMarkup } = await import('../public/utils/metric-card.js');
-  const { esc } = await import('../public/utils/html.js');
+  const { esc } = await import('../public/utils/html.ts');
   // Attribute in fester Reihenfolge: lit setzt gebundene Attribute hinter die statischen.
   const sorted = (/** @type {string} */ markup) => markup.replace(/<(\w+)((?:\s+[\w-]+="[^"]*")+)\s*>/g, (/** @type {string} */ _m, /** @type {string} */ tag, /** @type {string} */ attrs) =>
     `<${tag} ${[...attrs.matchAll(/[\w-]+="[^"]*"/g)].map((a) => a[0]).sort().join(' ')}>`);

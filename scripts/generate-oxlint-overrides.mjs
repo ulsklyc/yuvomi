@@ -439,9 +439,9 @@ const CAL_SELECTION_SELECTORS = [
   { selector: `:matches(Literal[value=${CAL_SELECTION_RE}], TemplateElement[value.raw=${CAL_SELECTION_RE}]):not(ForOfStatement[right.type='CallExpression'][right.callee.name='eventCalendars'] *)`, message: CAL_SELECTION },
 ];
 // NOTE-NAME-LIMIT (test-note-categories.js): the server checks a note category name against
-// NOTE_CATEGORY_NAME_MAX_LENGTH from public/shared/note-category-name.js, the one number the
+// NOTE_CATEGORY_NAME_MAX_LENGTH from public/shared/note-category-name.ts, the one number the
 // form uses as well; an 80 of its own in server/services/note-categories.js drifts from it.
-const NOTE_NAME = 'NOTE-NAME-LIMIT: the name limit is NOTE_CATEGORY_NAME_MAX_LENGTH from public/shared/note-category-name.js, shared with the form; no number of its own.';
+const NOTE_NAME = 'NOTE-NAME-LIMIT: the name limit is NOTE_CATEGORY_NAME_MAX_LENGTH from public/shared/note-category-name.ts, shared with the form; no number of its own.';
 const NOTE_NAME_SELECTORS = [
   { selector: 'Literal[value=80]', message: NOTE_NAME },
   { selector: ':matches(Literal[value=/\\b80\\b/], TemplateElement[value.raw=/\\b80\\b/])', message: NOTE_NAME },
@@ -674,7 +674,7 @@ export function exceptions(senders) {
     { files: ['server/services/account-state.js', 'server/services/user-removal.js'], off: ['account-active'] },
     { files: ['server/utils/caldav-client.js'], off: ['caldav-client'] },
     // What limits something else than an upload, and the two homes of the limit.
-    { files: ['server/mcp/tools.js', 'server/services/subscription-logo.js', 'server/utils/upload-limit.js', 'public/utils/upload-limit.js', 'public/utils/avatar-crop.js', 'server/routes/backup.js'], off: ['upload-limit'] },
+    { files: ['server/mcp/tools.js', 'server/services/subscription-logo.js', 'server/utils/upload-limit.js', 'public/utils/upload-limit.js', 'public/utils/avatar-crop.ts', 'server/routes/backup.js'], off: ['upload-limit'] },
     { files: [CHANNEL_DELIVERY], off: ['channel-send'] },
     { files: senders, off: ['push-send-user'] },
     { files: [PUSH_SERVICE], off: ['push-send-user', 'push-send-web'] },

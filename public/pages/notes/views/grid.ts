@@ -9,7 +9,7 @@ import { t } from '/i18n.js';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { stagger } from '/utils/ux.js';
 import { redrawList } from '/utils/list-motion.js';
-import { emptyStateHTML, searchEmptyHTML } from '/utils/empty-state.js';
+import { emptyStateHTML, searchEmptyHTML } from '/utils/empty-state.ts';
 import { state } from '../state.ts';
 import { hostedHere, readOnly } from '../common.ts';
 import { renderNoteCard } from './card.ts';

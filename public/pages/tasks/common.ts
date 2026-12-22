@@ -3,7 +3,7 @@
  */
 
 import { canReorderTasks as mayReorderHousehold } from '/permissions.js';
-import { zonedDateKey, zonedTimeKey } from '/shared/timezone.js';
+import { zonedDateKey, zonedTimeKey } from '/shared/timezone.ts';
 import { PRIO_ORDER, catLabel as catLabelOf, catSortIndex as catSortIndexOf } from '/utils/task-fields.js';
 import { isAlreadyDeleted } from '/utils/friendly-error.js';
 import { taskHooks, state } from './state.ts';

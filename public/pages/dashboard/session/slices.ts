@@ -2,8 +2,8 @@
 import type { OverviewSession } from './types.ts';
 import { api } from '/api.js';
 import { loadScheduleSlice } from './helpers.ts';
-import { todayKey as householdToday } from '/shared/date.js';
-import { dashboardQuery } from '/utils/dashboard-widgets.js';
+import { todayKey as householdToday } from '/shared/date.ts';
+import { dashboardQuery } from '/utils/dashboard-widgets.ts';
 import { isModuleDisabled } from '/shell/modules.ts';
 import { localizeEventLists } from '../events.ts';
 import { setCountdownAvailability } from '../widgets.ts';

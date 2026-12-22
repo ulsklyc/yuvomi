@@ -532,7 +532,7 @@ test('R18: auf der Zugangstafel halten Text und Feldkante ihre Schwelle, direkt 
   // `main.auth-page` (test:auth-pages-ui haelt, dass jede Seite so beginnt),
   // und die Versionszeile steht vor dem schliessenden </main>.
   for (const page of ['login', 'setup']) {
-    assert.match(read(`../public/pages/${page}.js`), /<p class="auth-version"[^>]*><\/p>\s*<\/main>/, `${page}.js: Versionszeile in der Tafel`);
+    assert.match(read(`../public/pages/${page}/index.ts`), /<p class="auth-version"[^>]*><\/p>\s*<\/main>/, `${page}.js: Versionszeile in der Tafel`);
   }
 });
 

@@ -946,7 +946,7 @@ test('#1891: the undo puts back what was taken, on top of a change made in betwe
 });
 
 test('#1891: the undo stops at the cap of every quantity, and says what the batch holds then', async () => {
-  const { MAX_PANTRY_QUANTITY } = await import('../public/shared/pantry-units.js');
+  const { MAX_PANTRY_QUANTITY } = await import('../public/shared/pantry-units.ts');
   const item = await butter(MAX_PANTRY_QUANTITY - 10);
   const back = await call('POST', `/pantry/${item.id}/take/undo`, { amount: 100 });
   assert.equal(back.status, 200);

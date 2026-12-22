@@ -5,11 +5,11 @@
 
 import { html, nothing } from 'lit-html';
 import { getLocale, t } from '/i18n.js';
-import { REQUIRED_MARK } from '/utils/html.js';
+import { REQUIRED_MARK } from '/utils/html.ts';
 import { draw, fieldDefault, foreign } from '/utils/lit-draw.ts';
 import { isImeComposing } from '/utils/ux.js';
-import { CURRENCY_CODES } from '/shared/currency-codes.js';
-import { familyColorOptions } from '/utils/color-picker.js';
+import { CURRENCY_CODES } from '/shared/currency-codes.ts';
+import { familyColorOptions } from '/utils/color-picker.ts';
 import { isCurrentOwner, state } from '../state.ts';
 import { SUBSCRIPTION_COLOR_DEFAULT, categoryLabel, paymentMethodLabel } from '../common.ts';
 import { reload } from '../data.ts';

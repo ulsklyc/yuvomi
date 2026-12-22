@@ -39,7 +39,7 @@ const { MIGRATIONS, get, _setTestDatabase } = await import('../server/db.js');
 const { default: preferencesRouter } = await import('../server/routes/preferences.js');
 const { createCalendarApp } = await import('./calendar-app.js');
 const { normalizeCalendarSelection } = await import('../server/services/calendar-selection.js');
-const widgets = await import('../public/utils/dashboard-widgets.js');
+const widgets = await import('../public/utils/dashboard-widgets.ts');
 
 function buildMigratedDatabase(migrations) {
   const database = new Database(':memory:');

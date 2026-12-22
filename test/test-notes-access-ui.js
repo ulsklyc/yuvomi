@@ -17,7 +17,7 @@ const cleanup = installMiniDom();
 test.after(() => cleanup?.());
 
 const { setPermissions, clearPermissions } = await import('../public/permissions.js');
-const { renderMarkdownLight } = await import('../public/utils/html.js');
+const { renderMarkdownLight } = await import('../public/utils/html.ts');
 const { __test: page } = await import('../public/pages/notes/index.ts');
 // The renderers return lit-html templates (phase 4, 2c): read as the markup they draw.
 const notes = {

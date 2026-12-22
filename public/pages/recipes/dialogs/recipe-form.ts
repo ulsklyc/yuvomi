@@ -5,13 +5,13 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
-import { REQUIRED_MARK } from '/utils/html.js';
+import { REQUIRED_MARK } from '/utils/html.ts';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { advancedSectionMarkup } from '/utils/fold-markup.ts';
 import { openModal as openSharedModal, wireBlurValidation, reportFieldError } from '/components/modal.js';
 import { DEFAULT_CATEGORY_NAME } from '/utils/shopping-categories.js';
 import { ingredientRowHTML } from '/utils/ingredient-row.js';
-import { normalizeRecipeMealTypes, RECIPE_MEAL_TYPE_KEYS } from '/shared/recipe-meal-types.js';
+import { normalizeRecipeMealTypes, RECIPE_MEAL_TYPE_KEYS } from '/shared/recipe-meal-types.ts';
 import { readOnly } from '../access.ts';
 import { mealTypeOptions, mealCategories } from '../data.ts';
 import { removeRecipe } from '../recipe-actions.ts';
@@ -170,7 +170,7 @@ export function openRecipeModal(mode: string, recipe: Recipe | null = null) {
         (e.target as HTMLInputElement).value = '';
         let ImageProblemType = null;
         try {
-          const { pickCroppedImage, ImageProblem } = await import('/utils/avatar-crop.js');
+          const { pickCroppedImage, ImageProblem } = await import('/utils/avatar-crop.ts');
           ImageProblemType = ImageProblem;
           const zugeschnitten = await pickCroppedImage(datei, {
             messageKeys: { dataTooLarge: 'recipes.imageTooLarge' },

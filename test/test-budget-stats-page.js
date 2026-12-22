@@ -17,9 +17,9 @@ import assert from 'node:assert/strict';
 import { withBudget, entryRow, settle } from './budget-harness.js';
 import { stylesheet, token, sheet, elementOf, DESKTOP, PHONE } from './css-cascade.js';
 import { mediaQueries } from './overview-harness/stage.js';
-import { CATEGORY_SERIES_COLORS, CATEGORY_OTHER_COLOR, TEXTURED_SERIES } from '../public/utils/budget-category-colors.js';
+import { CATEGORY_SERIES_COLORS, CATEGORY_OTHER_COLOR, TEXTURED_SERIES } from '../public/utils/budget-category-colors.ts';
 import { sharePercent } from '../public/utils/money.js';
-import { contrastRatio } from '../public/utils/contrast.js';
+import { contrastRatio } from '../public/utils/contrast.ts';
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeEl */
 /** @typedef {Awaited<ReturnType<typeof import('./budget-harness.js').renderBudget>>} Page */

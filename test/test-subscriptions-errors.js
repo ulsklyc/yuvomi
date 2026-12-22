@@ -1404,7 +1404,7 @@ test('Filterblatt: jede Auswahl setzt genau ihr Feld und laedt, ein fremdes Feld
 
 test('Budget dialog: amountInput() sets the attributes amountInputAttrs() wrote, for every currency and value', async () => {
   const { html } = await import('lit-html');
-  const { amountInputAttrs } = await import('../public/utils/amount-field.js');
+  const { amountInputAttrs } = await import('../public/utils/amount-field.ts');
   for (const [currency, value] of /** @type {Array<[string, string | number | null]>} */ ([
     ['EUR', 12.5], ['EUR', ''], ['EUR', null], ['USD', '1234.5'], ['JPY', 300], ['CHF', 0],
   ])) {

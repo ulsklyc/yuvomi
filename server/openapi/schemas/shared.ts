@@ -4,7 +4,7 @@
  *          the document by server/openapi/schemas.js. Moved unchanged from
  *          there; the document order is the order of this object.
  */
-import { NOTE_CATEGORY_NAME_MAX_LENGTH } from '../../../public/shared/note-category-name.js';
+import { NOTE_CATEGORY_NAME_MAX_LENGTH } from '../../../public/shared/note-category-name.ts';
 import { FAMILY_ROLES } from '../../services/auth-fields.js';
 import {
   calendarOccurrenceProperties, calendarProviderTargetProperties, utcStamp, flag, SYNC_BOOKKEEPING, taskVisibility, avatarField,
