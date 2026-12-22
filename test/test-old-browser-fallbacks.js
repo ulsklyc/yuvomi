@@ -85,7 +85,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { posix } from 'node:path';
-import { eachRule } from './css-rules.js';
+import { eachRule, literalEnd, stripComments } from './css-rules.js';
 import { moduleSpecifiers, withoutHtmlComments } from './source-text.js';
 import { formatUnit, pickLocale } from '../public/i18n.js';
 import { appSources } from './app-sources.js';
@@ -1259,16 +1259,184 @@ function polyfillTwins(css) {
 /** @typedef {{ value: string, layer: string }} TwinValue */
 
 /**
- * Die Schichten in der Reihenfolge von tokens.css, unten zuerst; die Basisebene
- * ohne Schicht steht ganz oben - eine ungeschichtete Regel schlaegt jede
- * benannte Schicht (im echten Bestand verbietet sie test:layer-boundary).
+ * Parst eine @import-Anweisung (ohne Kommentar, Leerraum normalisiert).
+ * @param {string} stmt
+ * @returns {{ kind: 'import', target: string, layer: string | null, anonymousLayer: boolean } | null}
  */
-const LAYER_ORDER = [...(/^@layer\s+([^;{]+);/m.exec(read('public/styles/tokens.css'))?.[1] ?? '')
-  .split(',').map((name) => name.trim()), ''];
-/** Der Rang einer Schicht; ein Name, den tokens.css nicht deklariert, ist ein Fehler, kein stiller Rang -1. */
+function parseImportStatement(stmt) {
+  const m = /^@import\s+(?:url\(\s*(?:"([^"]*)"|'([^']*)'|([^)\s]+))\s*\)|"([^"]*)"|'([^']*)')([\s\S]*)$/i.exec(stmt);
+  if (!m) return null;
+  const target = (m[1] ?? m[2] ?? m[3] ?? m[4] ?? m[5] ?? '').trim();
+  if (!target) return null;
+  const rest = m[6] ?? '';
+  const namedLayer = /^\s*layer\s*\(\s*([^)]+?)\s*\)/i.exec(rest);
+  const anonymousLayer = !namedLayer && /^\s*layer(?:\s|$)/i.test(rest);
+  const layer = namedLayer ? namedLayer[1].trim().split('.')[0].trim() || null : null;
+  return { kind: 'import', target, layer, anonymousLayer };
+}
+
+/**
+ * Loest ein @import-Ziel relativ zum importierenden Blatt auf. Externe URLs,
+ * data:-URIs und Pfade ausserhalb von public/ liefern null.
+ * @param {string} fromFile
+ * @param {string} target
+ * @returns {string | null}
+ */
+function resolveImportPath(fromFile, target) {
+  if (/^(?:https?:|data:|\/\/)/i.test(target)) return null;
+  const clean = target.split(/[?#]/)[0];
+  if (!clean) return null;
+  const resolved = clean.startsWith('/')
+    ? posix.normalize(`public/${clean.slice(1)}`)
+    : posix.normalize(posix.join(posix.dirname(fromFile), clean));
+  return resolved.startsWith('public/') ? resolved : null;
+}
+
+/**
+ * Sammelt @layer-Deklarationen (Anweisungen und erste Bloecke) sowie @import-Regeln
+ * eines Blatts in Quellreihenfolge. Kommentare, Strings und url(...) zaehlen nicht;
+ * verschachtelte @layer-Regeln innerhalb einer Schicht sind Unter-Schichten und
+ * fuehren keine neue Schicht auf oberster Ebene ein.
+ * @param {string} css
+ * @returns {Array<{ kind: 'layer', name: string } | { kind: 'import', target: string, layer: string | null, anonymousLayer: boolean }>}
+ */
+function scanLayerEvents(css) {
+  const src = stripComments(css);
+  /** @type {Array<{ kind: 'layer', name: string } | { kind: 'import', target: string, layer: string | null, anonymousLayer: boolean }>} */
+  const events = [];
+  /** @type {boolean[]} */
+  const blockIsLayer = [];
+  let layerDepth = 0;
+  let index = 0;
+  let start = 0;
+
+  while (index < src.length) {
+    const literal = literalEnd(src, index);
+    if (literal > index) {
+      index = literal;
+      continue;
+    }
+
+    const ch = src[index];
+    if (ch === ';') {
+      if (layerDepth === 0) {
+        const stmt = src.slice(start, index).trim().replace(/\s+/g, ' ');
+        if (/^@layer\s+/i.test(stmt)) {
+          for (const raw of stmt.slice(6).split(',')) {
+            const top = raw.trim().split('.')[0].trim();
+            if (top) events.push({ kind: 'layer', name: top });
+          }
+        } else if (/^@import\s+/i.test(stmt)) {
+          const parsed = parseImportStatement(stmt);
+          if (parsed) events.push(parsed);
+        }
+      }
+      index += 1;
+      start = index;
+      continue;
+    }
+
+    if (ch === '}') {
+      if (blockIsLayer.pop()) layerDepth -= 1;
+      index += 1;
+      start = index;
+      continue;
+    }
+
+    if (ch !== '{') {
+      index += 1;
+      continue;
+    }
+
+    const preamble = src.slice(start, index).trim().replace(/\s+/g, ' ');
+    if (/^@layer\b/i.test(preamble)) {
+      const name = preamble.slice(6).trim();
+      if (layerDepth === 0 && name) {
+        const top = name.split('.')[0].trim();
+        if (top) events.push({ kind: 'layer', name: top });
+      }
+      blockIsLayer.push(true);
+      layerDepth += 1;
+      index += 1;
+      start = index;
+      continue;
+    }
+    if (/^@(?:media|supports|container|scope|starting-style)\b/i.test(preamble)) {
+      blockIsLayer.push(false);
+      index += 1;
+      start = index;
+      continue;
+    }
+
+    let depth = 1;
+    let end = index + 1;
+    while (end < src.length && depth > 0) {
+      const skip = literalEnd(src, end);
+      if (skip > end) {
+        end = skip;
+        continue;
+      }
+      if (src[end] === '{') depth += 1;
+      else if (src[end] === '}') depth -= 1;
+      end += 1;
+    }
+    index = end;
+    start = index;
+  }
+
+  return events;
+}
+
+/**
+ * Die Schichten in der Reihenfolge der geladenen Stylesheets (CSS Cascade 5),
+ * unten zuerst: jedes `@layer a, b;` und jeder erste `@layer x {`-Block in
+ * Quellreihenfolge (mit `@import` an Ort und Stelle). Doppelte Namen behalten
+ * ihre erste Position. Die Basisebene ohne Schicht steht ganz oben - eine
+ * ungeschichtete Regel schlaegt jede benannte Schicht (im echten Bestand
+ * verbietet sie test:layer-boundary).
+ * @param {string[]} files
+ * @param {(file: string) => string} readSheet
+ * @returns {string[]}
+ */
+function layerOrderFromSheets(files, readSheet) {
+  /** @type {string[]} */
+  const order = [];
+  /** @type {Set<string>} */
+  const seenLayers = new Set();
+  /** @type {Set<string>} */
+  const visited = new Set();
+
+  const addLayer = (/** @type {string} */ name) => {
+    if (!name || seenLayers.has(name)) return;
+    seenLayers.add(name);
+    order.push(name);
+  };
+
+  const visit = (/** @type {string} */ file, /** @type {boolean} */ nested) => {
+    if (visited.has(file)) return;
+    visited.add(file);
+    for (const event of scanLayerEvents(readSheet(file))) {
+      if (event.kind === 'layer') {
+        if (!nested) addLayer(event.name);
+        continue;
+      }
+      if (event.layer && !nested) addLayer(event.layer);
+      const next = resolveImportPath(file, event.target);
+      if (next) visit(next, nested || event.layer !== null || event.anonymousLayer);
+    }
+  };
+
+  for (const file of files) visit(file, false);
+  order.push('');
+  return order;
+}
+
+const loadedStylesheets = () => [...new Set([...indexStylesheets(), ...appStylesheets()])];
+const LAYER_ORDER = layerOrderFromSheets(loadedStylesheets(), read);
+/** Der Rang einer Schicht; ein unbekannter Name ist ein Fehler, kein stiller Rang -1. */
 const layerRank = (/** @type {string} */ layer) => {
   const rank = LAYER_ORDER.indexOf(layer.split('.')[0]);
-  if (rank < 0) throw new Error(`@layer ${layer} steht nicht in der Schichtfolge von tokens.css (${LAYER_ORDER.join(', ')})`);
+  if (rank < 0) throw new Error(`@layer ${layer} steht nicht in der berechneten Schichtfolge (${LAYER_ORDER.join(', ')})`);
   return rank;
 };
 
@@ -1298,6 +1466,81 @@ function missingTwins(open, twins) {
   }
   return missing.sort();
 }
+
+test('Leser: Schichtfolge aus @layer-Anweisungen, Bloecken, @import und Kommentaren (erfundene Faelle)', () => {
+  /** @param {Record<string, string>} map */
+  const readerOf = (map) => (/** @type {string} */ file) => {
+    if (!(file in map)) throw new Error(`unerwarteter Dateizugriff: ${file}`);
+    return map[file];
+  };
+  const order = (/** @type {string[]} */ files, /** @type {Record<string, string>} */ map) => (
+    layerOrderFromSheets(files, readerOf(map))
+  );
+
+  // Mehrere @layer-Anweisungen; doppelte Namen behalten ihre erste Position.
+  assert.deepEqual(
+    order(['public/styles/tokens.css'], {
+      'public/styles/tokens.css': [
+        '@layer first, second;',
+        '@layer second, third, first;',
+        '@layer fourth.sub, third.other;',
+      ].join('\n'),
+    }),
+    ['first', 'second', 'third', 'fourth', ''],
+  );
+
+  // @layer-Block vor der Anweisung und in einem anderen geladenen Blatt;
+  // @layer innerhalb von @media zaehlt, verschachtelte Unter-Schichten nicht.
+  assert.deepEqual(
+    order(['public/styles/early.css', 'public/styles/tokens.css', 'public/styles/late.css'], {
+      'public/styles/early.css': '@layer extra { .a { color: red; } }',
+      'public/styles/tokens.css': [
+        '@layer pre { @layer nested { .b { color: blue; } } }',
+        '@layer base, pre, components;',
+        '@media (min-width: 768px) { @layer responsive { .c { display: grid; } } }',
+        '@layer { .anon { color: green; } }',
+      ].join('\n'),
+      'public/styles/late.css': '@layer pages { .d { color: black; } }',
+    }),
+    ['extra', 'pre', 'base', 'components', 'responsive', 'pages', ''],
+  );
+
+  // @import wirkt an seiner Stelle, zyklisch und doppelt bricht ab, layer(...) kapselt das importierte Blatt.
+  assert.deepEqual(
+    order(['public/styles/tokens.css', 'public/styles/app.css'], {
+      'public/styles/tokens.css': '@import url("/styles/imported.css");\n@layer after-import;',
+      'public/styles/imported.css': '@import "./deep.css";\n@layer mid { .m { color: red; } }',
+      'public/styles/deep.css': '@import "/styles/tokens.css";\n@layer deep;',
+      'public/styles/app.css': [
+        '@import url("https://example.com/ignored.css");',
+        '@import url("/styles/wrapped.css") layer(ext.sub);',
+        '@import url("/styles/anon-wrapped.css") layer;',
+        '@layer tail;',
+      ].join('\n'),
+      'public/styles/wrapped.css': '@layer inner { .w { color: red; } }',
+      'public/styles/anon-wrapped.css': '@layer hidden { .h { color: red; } }',
+    }),
+    ['deep', 'mid', 'after-import', 'ext', 'tail', ''],
+  );
+
+  // Block-Kommentare, /* in einem Block-Kommentar und Strings mit falschem @layer-Text zaehlen nicht.
+  assert.deepEqual(
+    order(['public/styles/tokens.css'], {
+      'public/styles/tokens.css': [
+        '/* @layer fake, also-fake; */',
+        '/*',
+        '  @layer multi-line { .x { color: red; } }',
+        '*/',
+        '/* outer /* @layer inside-open; */',
+        '.a { content: "@layer in-string;"; }',
+        '.b { content: "/*"; }',
+        '@layer real;',
+        '.c { content: "*/"; }',
+      ].join('\n'),
+    }),
+    ['real', ''],
+  );
+});
 
 test('Leser: Polyfill-Importe und Zwillinge des offenen Zustands (erfundene Faelle)', () => {
   assert.deepEqual(polyfillImports("import '@oddbird/popover-polyfill';"), { static: [POLYFILL], dynamic: [] });
@@ -1415,6 +1658,10 @@ test('jede Regel des offenen Popovers hat ihren Zwilling fuer den Polyfill in re
     for (const [key, props] of own) open.set(key, new Map([...(open.get(key) ?? []), ...props]));
     missing.push(...missingTwins(own, resetTwins).map((m) => `${file}: ${m}`));
   }
+  assert.deepEqual(LAYER_ORDER, [
+    'popover-polyfill', 'tokens', 'reset', 'base', 'layout', 'components',
+    'legacy', 'pages', 'utilities', 'extensions', '',
+  ], 'die berechnete Schichtfolge der echten Stylesheets entspricht der erwarteten Reihenfolge');
   for (const known of ['popover-menu', 'filter-popover', 'ydp-popover', 'documents-context-menu']) {
     assert.ok(open.has(`.${known}.\\:popover-open`), `Reichweite: keine Regel .${known}:popover-open gefunden`);
   }

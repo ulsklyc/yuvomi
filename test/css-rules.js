@@ -64,7 +64,7 @@ function firstNonSpace(src, i) {
   return j;
 }
 
-function literalEnd(src, i) {
+export function literalEnd(src, i) {
   const ch = src[i];
   // Ein Backslash ausserhalb eines Strings maskiert das naechste Zeichen:
   // `.foo\"bar` ist ein Selektor, kein Stringanfang.
@@ -93,7 +93,7 @@ function literalEnd(src, i) {
 }
 
 /** Die Quelle ohne Kommentare - ein Kommentarzeichen in einem String bleibt stehen. */
-function stripComments(css) {
+export function stripComments(css) {
   let out = '';
   let i = 0;
   while (i < css.length) {
