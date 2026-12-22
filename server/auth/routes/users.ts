@@ -31,7 +31,7 @@ import { DISPLAY_NAME_MAX } from '../../services/auth-fields.js';
 import {
   adminUserRow, assertAdminWouldRemain, assertSsoAdminWouldRemain, assertSsoOnlyAllowed, avatarColors,
   homeAssistantProviderKey, invalidateUserSessions, LAST_ADMIN_REFUSAL, LAST_SSO_ADMIN_REFUSAL, normalizeAvatarData,
-  publicUser, refuseSsoOnly, syncFamilyMemberArtifacts, updateUserRoleSessions, USER_PUBLIC_COLUMNS,
+  publicUser, refuseSsoOnly, revokeIssuedAccess, syncFamilyMemberArtifacts, updateUserRoleSessions, USER_PUBLIC_COLUMNS,
   validateMemberProfileFields,
 } from '../users-shared.ts';
 
@@ -470,6 +470,8 @@ export function buildUserUpdateRoute(targetRouter: TargetRouter, { requireAuth }
         SET username = ?, display_name = ?, avatar_color = ?, avatar_data = ?, role = ?, family_role = ?
         WHERE id = ?
       `).run(username, displayName, avatarColor || '#007AFF', avatarData ?? null, nextRole, familyRole, userId);
+        // Nicht nur beim Wechsel: ein Mitglied hat nichts davon zu haben.
+        if (nextRole !== 'admin') revokeIssuedAccess(database, userId);
 
         // LUECKENLOS IM VERLAUF DES MITGLIEDS (#3002, Uebernahme): neues Passwort,
         // "Nur SSO" (Passwort weg), die Passkeys, die dabei fallen, und die

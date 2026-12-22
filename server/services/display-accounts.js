@@ -199,6 +199,19 @@ function nowIso() {
 }
 
 /**
+ * Beendet alle offenen Kopplungscodes, die dieses Konto ausgestellt hat (nur ein
+ * Administrator darf das): beim Entfernen des Kontos und bei der Herabstufung.
+ *
+ * @param {any} db
+ * @param {number} createdBy
+ */
+export function endPairingCodesIssuedBy(db, createdBy) {
+  db.prepare(`
+    UPDATE display_pairing_codes SET used_at = ? WHERE created_by = ? AND used_at IS NULL
+  `).run(nowIso(), createdBy);
+}
+
+/**
  * Ein Kopplungscode in Klartext.
  *
  * `randomInt` statt `randomBytes() % alphabet.length`: der Modulo-Weg bevorzugt

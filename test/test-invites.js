@@ -29,6 +29,8 @@ function makeDb() {
   const db = openSchemaDb();
   db.prepare(`INSERT INTO users (id, username, display_name, password_hash)
     VALUES (1, 'alice', 'Alice', 'x'), (2, 'bob', 'Bob', 'x')`).run();
+  // Nur ein Administrator laedt ein, und nur dessen Einladung gilt.
+  db.prepare("UPDATE users SET role = 'admin' WHERE id = 1").run();
   return db;
 }
 
@@ -390,12 +392,11 @@ test('GET /invites/preview: gültiger Token liefert die vorgegebenen Namen', asy
   assert.equal(res.body.data.invited_by, 'ADMIN');
 });
 
-test('GET /invites/preview: ohne einladendes Konto nennt die Vorschau niemanden', async () => {
+test('GET /invites/preview: ohne einladendes Konto gilt die Einladung nicht', async () => {
   const { token } = await invite({ username: 'ida' });
   routeDb.prepare('UPDATE invites SET created_by = NULL WHERE username = ?').run('ida');
   const res = await call('GET', `/auth/invites/preview?token=${token}`, { actor: null });
-  assert.equal(res.body.data.valid, true);
-  assert.equal(res.body.data.invited_by, null);
+  assert.deepEqual(res.body.data, { valid: false });
 });
 
 test('accept legt den Nutzer an; Rolle und Familienrolle stammen aus der Einladung', async () => {
