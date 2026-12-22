@@ -254,6 +254,7 @@ test('on a phone a sheet comes in from the side and goes back out, with both pic
     await phone.draw('/settings', { waitFor: '.settings-overview' });
     await phone.update(ACCOUNT_SHEET);
     const [into, ...more] = await changes();
+    assert.ok(into, 'the change is a motion');
     assert.deepEqual(more, [], 'one motion');
     assert.deepEqual(into.types, ['region-forward']);
     assert.deepEqual(into.before, { head: 'Einstellungen', list: true, sheet: false, marked: false, content: false, headNamed: true, regionNamed: true }, 'the old picture is the list under its own head');
@@ -263,6 +264,7 @@ test('on a phone a sheet comes in from the side and goes back out, with both pic
     await phone.page.waitForFunction(() => !document.documentElement.classList.contains('page-swapping'), { polling: 50, timeout: 3000 });
     await phone.update('/settings?view=domains');
     const [back] = await changes();
+    assert.ok(back, 'and so is the way back');
     assert.deepEqual(back.types, ['region-back']);
     assert.deepEqual([back.before.head, back.before.sheet, back.before.marked], ['Konto', true, true]);
     assert.deepEqual([back.after.head, back.after.list, back.after.marked, back.after.headNamed], ['Einstellungen', true, false, true]);
