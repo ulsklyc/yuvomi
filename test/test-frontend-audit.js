@@ -2376,7 +2376,7 @@ test('admin-system leaf owns the app name next to the read-only version rows', (
 });
 
 test('Shopping uses the shared category manager component (Audit F-15)', () => {
-  const component = read('../public/components/category-manager.ts');
+  const component = read('../public/components/category-manager/index.ts');
   assert.match(component, /customElements\.define\(\s*'yuvomi-category-manager'/);
   assert.match(component, /import \{ api \} from '\/api\.js'/);
   // `t` unter den Importen, nicht die Schreibweise der Zeile: seit #1859 steht
@@ -2390,7 +2390,7 @@ test('Shopping uses the shared category manager component (Audit F-15)', () => {
   assert.doesNotMatch(component, /#[0-9a-f]{6}/i);
 
   const shopping = pageSource('shopping');
-  assert.match(shopping, /components\/category-manager\.ts/);
+  assert.match(shopping, /components\/category-manager\/index\.ts/);
   assert.match(shopping, /<yuvomi-category-manager>/);
   assert.match(shopping, /basePath: '\/shopping\/categories'/);
   assert.match(shopping, /shopping\.manageCategories/);
@@ -12308,10 +12308,11 @@ test('jeder als gefaehrlich markierte Dialog nennt seine Folgen', () => {
   for (const call of gefaehrlich) {
     const value = readOptionValue(call.options, 'detail');
     const keys = [...value.matchAll(/\bt\(\s*'([^']+)'/g)].map((m) => m[1]);
-    // `t(this._…Key)` ist die zulaessige zweite Form: eine geteilte Komponente,
+    // `t(this._…Key)` (in einem Teil der Komponente `t(m._…Key)`) ist die zulaessige
+    // zweite Form: eine geteilte Komponente,
     // deren Folgen erst der Aufrufer kennt. Wer so delegiert, wird vom Guard
     // darunter geprueft - dort, wo die Keys tatsaechlich gesetzt werden.
-    const delegiert = /\bt\(\s*this\._\w*[Kk]ey\b/.test(value);
+    const delegiert = /\bt\(\s*(?:this|m)\._\w*[Kk]ey\b/.test(value);
     assert.ok(keys.length || delegiert,
       `${call.file}:${call.line}: detail muss aus t('key') kommen, ist aber \`${value.trim()}\``);
     assert.ok(!/(^|[^\w.])null([^\w]|$)/.test(value),
@@ -12340,7 +12341,7 @@ test('jeder als gefaehrlich markierte Dialog nennt seine Folgen', () => {
     }))
     // Delegierte Aufrufe kennen ihren Key hier nicht - deren Laenge prueft der
     // Guard, der die Aufrufer der geteilten Komponente durchgeht.
-    .filter(({ value }) => !/\bt\(\s*this\._\w*[Kk]ey\b/.test(value))
+    .filter(({ value }) => !/\bt\(\s*(?:this|m)\._\w*[Kk]ey\b/.test(value))
     .filter(({ keys }) => !keys.some((key) => laenge(key) >= 80))
     .map(({ call, keys }) => `${call.file}:${call.line} (${keys.join(', ')})`);
   assert.deepEqual(zuKnapp, [], 'kein Folgentext des Dialogs ist lang genug fuer eine Folgenbeschreibung');
@@ -12371,7 +12372,7 @@ test('jeder Nutzer des Category-Managers liefert seinen eigenen Folgentext', () 
   for (const file of walk()) {
     const src = readFileSync(file, 'utf8').replace(/\r/g, '');
     const label = decodeURIComponent(file.href.slice(base.href.length));
-    if (label === 'components/category-manager.ts') continue;
+    if (label.startsWith('components/category-manager/')) continue;
     if (!src.includes('yuvomi-category-manager')) continue;
     // JEDER configure()-Aufruf der Datei, nicht der erste: eine Seite darf zwei
     // Manager mounten, und der zweite waere sonst ungeprueft durchgelaufen.
@@ -12431,7 +12432,7 @@ test('jeder Nutzer des Category-Managers liefert seinen eigenen Folgentext', () 
 // Element entsteht je Oeffnen neu und wird mit dem Overlay verworfen.
 test('kein Nutzer des Category-Managers meldet sich vom Aenderungs-Ereignis ab', () => {
   const nutzer = walkJsFiles('../public/').filter((file) => (
-    file !== '../public/components/category-manager.ts' && read(file).includes('yuvomi-category-manager')
+    !file.startsWith('../public/components/category-manager/') && read(file).includes('yuvomi-category-manager')
   ));
 
   // Faellt die Erkennung aus, soll der Test das sagen und nicht still bestehen.
@@ -12532,7 +12533,7 @@ test('shopping: eine ueberholte Artikel-Antwort fasst den Stand nicht mehr an', 
 // (so macht es budget).
 test('kein Nutzer des Category-Managers verschluckt den Fehler seiner Auffrischung', () => {
   const nutzer = walkJsFiles('../public/').filter((file) => (
-    file !== '../public/components/category-manager.ts' && read(file).includes('yuvomi-category-manager')
+    !file.startsWith('../public/components/category-manager/') && read(file).includes('yuvomi-category-manager')
   ));
   assert.ok(nutzer.length >= 5, `nur ${nutzer.length} Nutzer des Category-Managers gefunden`);
 
@@ -12937,8 +12938,11 @@ test('Jeder Sortable-Nutzer hat einen tastaturbedienbaren Reorder-Pfad', () => {
   }
 
   for (const file of [...walkJsFiles('../public/pages/'), ...walkJsFiles('../public/components/')]) {
-    const source = read(file);
-    if (!/\bmakeSortable\s*\(/.test(source)) continue;
+    if (!/\bmakeSortable\s*\(/.test(read(file))) continue;
+    // Eine Komponente als Ordner ist EIN Baustein: der Zug steht in einem Teil, die Tasten
+    // im Element. Seitenordner bleiben je Datei geprueft.
+    const folder = file.match(/^\.\.\/public\/components\/[\w-]+\//)?.[0];
+    const source = folder ? walkJsFiles(folder).map((part) => read(part)).join('\n') : read(file);
 
     const hasArrowKeys   = /['"]ArrowUp['"]/.test(source) && /['"]ArrowDown['"]/.test(source);
     const hasMoveButtons = /data-action="(up|down)"/.test(source)
@@ -22081,7 +22085,7 @@ test('keine Seite zeigt den Text des Servers ohne Zuordnung, die offenen stehen 
   // Der Einkauf steht als Ordner: der Zaehler schluesselt echte Dateipfade, `pages/shopping.js` gibt es nicht mehr.
   const shoppingParts = pageSourceFiles().filter((file) => file.startsWith('shopping/')).map((file) => `pages/${file}`);
   assert.ok(shoppingParts.length > 1, 'Reichweite: die Teile des Einkaufs stehen');
-  for (const name of [...shoppingParts, 'pages/waste.js', 'pages/health.js', 'settings/pages/modules-health.ts', 'utils/kitchen-transfer.ts', 'components/category-manager.ts',
+  for (const name of [...shoppingParts, 'pages/waste.js', 'pages/health.js', 'settings/pages/modules-health.ts', 'utils/kitchen-transfer.ts', 'components/category-manager/index.ts',
     'pages/documents.js', 'utils/document-folder-delete.ts', 'pages/subscriptions.js',
     'pages/inventory.js', 'pages/notes.js', 'pages/contacts.js', 'pages/birthdays.js', 'pages/tasks.js',
     'components/task-detail.ts', 'components/modal.js', 'pages/schedule.js',

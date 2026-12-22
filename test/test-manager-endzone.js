@@ -37,7 +37,9 @@ globalThis.customElements = {
   get(name) { return defined.get(name); },
 };
 
-await import('../public/components/category-manager.ts');
+await import('../public/components/category-manager/index.ts');
+const { groupSection } = await import('../public/components/category-manager/markup.ts');
+const { moveCategory } = await import('../public/components/category-manager/reorder.ts');
 await import('../public/components/tag-manager.ts');
 const CategoryManager = defined.get('yuvomi-category-manager');
 const TagManager = defined.get('yuvomi-tag-manager');
@@ -123,7 +125,7 @@ function categoryManager(cats, opts = {}) {
 
 test('Kategorien: Zeile endet [Mehr][Griff], Umbenennen/Auf/Ab/Loeschen im Menue, Loeschen danger', () => {
   const manager = categoryManager([{ key: 'a', name: 'Lebensmittel' }, { key: 'b', name: 'Wohnen' }, { key: 'c', name: 'Freizeit' }]);
-  const rows = rowsOf(markupOf(manager._groupSectionHtml({ key: '', labelKey: '' })), 'cat-row');
+  const rows = rowsOf(markupOf(groupSection(manager, { key: '', labelKey: '' })), 'cat-row');
   assert.equal(rows.length, 3);
   rows.forEach((row, i) => {
     const zone = endzone(row);
@@ -144,7 +146,7 @@ test('Kategorien: Zeile endet [Mehr][Griff], Umbenennen/Auf/Ab/Loeschen im Menue
 test('Kategorien: Unterkategorien tragen dieselbe Endzone', () => {
   const manager = categoryManager([{ key: 'a', name: 'Haushalt', type: 'expense', subcategories: [{ key: 's1', name: 'Strom' }, { key: 's2', name: 'Wasser' }] }],
     { supportsSubcategories: true, groups: [{ key: 'expense', labelKey: 'x', subcategories: true }] });
-  const html = markupOf(manager._groupSectionHtml({ key: 'expense', labelKey: 'x', subcategories: true }));
+  const html = markupOf(groupSection(manager, { key: 'expense', labelKey: 'x', subcategories: true }));
   const subRows = rowsOf(html, 'cat-subrow');
   assert.equal(subRows.length, 2);
   for (const row of subRows) {
@@ -163,7 +165,6 @@ test('Kategorien: Unterkategorien tragen dieselbe Endzone', () => {
 function reorderRig(keys) {
   const manager = categoryManager(keys.map((key) => ({ key, name: key.toUpperCase() })));
   manager._renderGroup = () => {};
-  manager._announceMove = () => {};
   const focused = [];
   const rows = new Map();
   for (const key of keys) {
@@ -200,7 +201,7 @@ test('Kategorien: Pfeiltasten am Griff verschieben die Zeile, der Fokus bleibt a
     assert.deepEqual(manager._cats.map((c) => c.key), ['b', 'a']);
     assert.deepEqual(focused, ['b:handle']);
     // Derselbe Schritt aus dem Menue gibt den Fokus an den Mehr-Knopf.
-    const menu = manager._move('b', 1);
+    const menu = moveCategory(manager, 'b', 1);
     await new Promise((r) => setImmediate(r));
     answers[1]();
     await menu;

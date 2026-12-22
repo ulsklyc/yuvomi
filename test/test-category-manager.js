@@ -38,11 +38,11 @@ test('Notizen aktualisieren sich nach Manager-Mutationen über das Aenderungs-Er
 
 const budgetPage = pageSource('budget');
 test('Budget importiert die generische Komponente', () => {
-  assert(/components\/category-manager\.ts/.test(budgetPage), 'budget.js muss die Komponente importieren');
+  assert(/components\/category-manager\/index\.ts/.test(budgetPage), 'budget.js muss die Komponente importieren');
   assert(/yuvomi-category-manager/.test(budgetPage), 'budget.js muss das Element verwenden');
 });
 test('Notizen importieren die generische Komponente auch beim direkten Seitenaufruf', () => {
-  assert(/components\/category-manager\.ts/.test(notesPage), 'notes.js muss die Komponente importieren');
+  assert(/components\/category-manager\/index\.ts/.test(notesPage), 'notes.js muss die Komponente importieren');
   assert(/yuvomi-category-manager/.test(notesPage), 'notes.js muss das Element verwenden');
 });
 test('Notiz-Kategorien nutzen eine gemeinsame scope-fähige Eingabe und Scope-Icons', () => {

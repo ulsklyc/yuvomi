@@ -22,7 +22,7 @@ import { appStylesheets } from './page-golden.js';
 process.env.DB_PATH = process.env.DB_PATH || ':memory:';
 
 const TAG_MODULE = '/components/tag-manager.js';
-const CATEGORY_MODULE = '/components/category-manager.js';
+const CATEGORY_MODULE = '/components/category-manager/index.js';
 const TAGS = '/api/v1/tasks/tags';
 const CATEGORIES = '/api/v1/__test/categories';
 const MARKUP = '<img src=x onerror="window.__xss=1">&amp;';
