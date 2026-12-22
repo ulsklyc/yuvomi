@@ -39,6 +39,7 @@ const db = dbmod.get();
 const { __test, disconnect, sync, flushOutbound } = await import('../server/services/google-calendar.js');
 const { default: calendarRouter } = await import('../server/routes/calendar.js');
 const { createCalendarApp } = await import('./calendar-app.js');
+const { shiftDateKey, todayKey } = await import('../server/utils/timezone.js');
 
 db.prepare("INSERT INTO users (username, display_name, password_hash, role) VALUES ('admin','Admin','x','admin')").run();
 
@@ -1949,8 +1950,8 @@ test('#1875: meldet Google keine Kalenderzone, gilt die Haushaltszone', async ()
 // ── Ein scheiternder Event-Upsert blockiert den syncToken nicht für immer (#3529) ──
 // Google liefert nur Änderungen seit dem syncToken (Delta-Sync) - rückt der Token
 // trotz eines Fehlschlags weiter, bekommt der nächste Lauf das gescheiterte Event
-// nie wieder. runSync() darf den Token eines Kalenders deshalb erst setzen, wenn
-// in diesem Lauf kein Event dieses Kalenders gescheitert ist.
+// nie wieder. Der Token wartet deshalb bis zu drei Läufe; danach holt jeder Lauf
+// das Event einzeln, bis es gespeichert oder bei Google gelöscht ist.
 
 /**
  * events.list liefert bei jedem Aufruf dieselben `items` (per Referenz, fuer live Mutation).
@@ -2171,7 +2172,7 @@ test('#3529: scheitert eine Serie beim ganzen Abruf, bleiben ihre alten Einzelvo
   selectPrimary();
   const series = { ...inboundItem('gev-3529-legacy', 'Serie'), recurrence: ['RRULE:FREQ=DAILY;COUNT=5'] };
   insertGoogleEvent({ googleId: series.id });
-  insertGoogleEvent({ googleId: `${series.id}_20350311T090000Z` });
+  insertGoogleEvent({ googleId: `${series.id}_20350311T090000Z`, start_datetime: new Date().toISOString() });
   const items = [/** @type {Record<string, any>} */ ({ ...series, start: undefined, end: undefined })];
   const calendar = fakeInboundCalendar(items);
   await sync({ createCalendar: () => calendar });
@@ -2272,6 +2273,126 @@ test('#3529: steht ein Termin zweimal in der Antwort, gilt die letzte Fassung', 
   await sync({ createCalendar: () => fakeInboundCalendar([BROKEN, inboundItem(BROKEN.id, 'Zweite Fassung')]) });
   assert.equal(mirrored(BROKEN.id)?.title, 'Zweite Fassung');
   assert.equal(failedEvents(), null);
+});
+
+test('#3529: die nachgeholte Serie bekommt ihren ganzen Abruf, auch wenn im selben Lauf ein anderer Termin scheitert', async () => {
+  const { calendar, items, run } = await givenUp(broken(SERIES));
+  calendar.single.set(SERIES.id, broken(SERIES));
+  items.push(MOVED);
+  await run();
+  items.splice(0, 1, SERIES, BROKEN);
+  await run();
+  assert.equal(__test.getSyncToken(db, 'primary'), null);
+  assert.deepEqual(failedEvents(), { primary: { [BROKEN.id]: 1 } }, 'der andere behaelt seine Versuche');
+  items.push(MOVED);
+  await run();
+  assert.deepEqual(exceptionDates(mirrored(SERIES.id).id), ['2035-03-11']);
+});
+
+test('#3529: ein Delta oder ein Einzelabruf nur mit der Serie laesst ihr geaendertes Vorkommen stehen', async () => {
+  const near = shiftDateKey(todayKey(db), 5);
+  const at = (/** @type {string} */ time) => ({ dateTime: `${near}T${time}Z` });
+  const series = { ...SERIES, start: at('09:00:00'), end: at('10:00:00') };
+  const moved = { ...MOVED, originalStartTime: at('09:00:00'), start: at('12:00:00'), end: at('13:00:00') };
+  for (const single of [false, true]) {
+    selectPrimary();
+    const items = [series, moved];
+    const calendar = fakeInboundCalendar(items);
+    await sync({ createCalendar: () => calendar });
+    const { id } = mirrored(moved.id);
+    items.length = 0;
+    if (single) {
+      calendar.single.set(series.id, { ...series, summary: 'Neu' });
+      db.prepare("INSERT INTO sync_config (key, value) VALUES ('google_failed_events', ?)").run(JSON.stringify({ primary: { [series.id]: 3 } }));
+    } else items.push({ ...series, summary: 'Neu' });
+    await sync({ createCalendar: () => calendar });
+    assert.equal(mirrored(series.id).title, 'Neu');
+    assert.equal(mirrored(moved.id)?.id, id);
+  }
+});
+
+test('#3529: ein ganzer Abruf raeumt kein geaendertes Vorkommen weg, das hinter seinem Ende liegt', async () => {
+  selectPrimary();
+  const items = [SERIES, MOVED];
+  const calendar = fakeInboundCalendar(items);
+  await sync({ createCalendar: () => calendar });
+  const { id } = mirrored(MOVED.id);
+  // timeMax ist heute + 365 Tage, das Vorkommen von 2035 steht nicht in der Antwort.
+  items.length = 1;
+  __test.recordSyncToken(db, 'primary', null);
+  await sync({ createCalendar: () => calendar });
+  assert.ok(calendar.lists.at(-1).timeMax < '2035');
+  assert.equal(mirrored(MOVED.id)?.id, id);
+});
+
+test('#3529: ein waehrend des Laufs abgewaehlter Kalender bekommt weder Termine noch Vermerke zurueck', async () => {
+  const off = () => __test.setCalendarEnabled(db, 'primary', false);
+  selectPrimary();
+  const listing = fakeInboundCalendar([]);
+  listing.events.list = async () => { off(); return { data: { items: [BROKEN, inboundItem('gev-late')], nextSyncToken: 't' } }; };
+  await sync({ createCalendar: () => listing });
+  assert.equal(mirrored('gev-late'), undefined);
+  assert.equal(failedEvents(), null);
+  assert.equal(__test.getSyncToken(db, 'primary'), null);
+
+  for (const answer of [BROKEN, inboundItem(BROKEN.id), Object.assign(new Error('backend'), { code: 500 })]) {
+    const { calendar, run } = await givenUp();
+    calendar.events.get = async () => { off(); if (answer instanceof Error) throw answer; return { data: answer }; };
+    await run();
+    assert.equal(mirrored(BROKEN.id), undefined);
+    assert.equal(failedEvents(), null);
+    assert.equal(lastError(), null);
+  }
+});
+
+test('#3529: bricht eine spaetere Seite ab, ist nichts gespeichert und der naechste Lauf holt alles', async () => {
+  selectPrimary();
+  __test.recordSyncToken(db, 'primary', 'token-alt');
+  const calendar = paged(fakeInboundCalendar([]), [[inboundItem('gev-1')], [inboundItem('gev-2')]]);
+  const { list } = calendar.events;
+  calendar.events.list = async (/** @type {any} */ p) => {
+    if (p.pageToken) throw Object.assign(new Error('backend'), { code: 503 });
+    return list(p);
+  };
+  await assert.rejects(sync({ createCalendar: () => calendar }), /backend/);
+  assert.equal(mirrored('gev-1'), undefined);
+  assert.equal(__test.getSyncToken(db, 'primary'), 'token-alt');
+  assert.equal(failedEvents(), null);
+  calendar.events.list = list;
+  await sync({ createCalendar: () => calendar });
+  assert.ok(mirrored('gev-1') && mirrored('gev-2'));
+});
+
+test('#3529: was hier waehrend des Lesens geloescht oder bearbeitet wird, holt der Abruf nicht zurueck', async () => {
+  selectPrimary();
+  const deleted = insertGoogleEvent({ googleId: 'gev-deleted', target: 'primary' });
+  const edited = insertGoogleEvent({ googleId: 'gev-edited', target: 'primary' });
+  const calendar = paged(fakeInboundCalendar([]), [[inboundItem('gev-deleted', 'alt'), inboundItem('gev-edited', 'alt')], []]);
+  const { list } = calendar.events;
+  calendar.events.list = async (/** @type {any} */ p) => {
+    if (p.pageToken) {
+      __test.queueEventDeletion(db, deleted);
+      db.prepare('DELETE FROM calendar_events WHERE id = ?').run(deleted.id);
+      db.prepare("UPDATE calendar_events SET title = 'Hier geaendert', outbound_dirty = 1 WHERE id = ?").run(edited.id);
+    }
+    return list(p);
+  };
+  await sync({ createCalendar: () => calendar });
+  assert.equal(mirrored('gev-deleted'), undefined);
+  assert.equal(mirrored('gev-edited').title, 'Hier geaendert');
+});
+
+test('#3529: gelingt eine Serie, solange der Token noch auf sie wartet, braucht es keinen ganzen Abruf', async () => {
+  selectPrimary();
+  __test.recordSyncToken(db, 'primary', 'token-alt');
+  /** @type {any[]} */
+  const items = [broken(SERIES), null];
+  const calendar = fakeInboundCalendar(items);
+  await sync({ createCalendar: () => calendar });
+  assert.equal(__test.getSyncToken(db, 'primary'), 'token-alt');
+  items[0] = SERIES;
+  await sync({ createCalendar: () => calendar });
+  assert.equal(__test.getSyncToken(db, 'primary'), 'token-3529');
 });
 
 test('#3529: ein nachgeholter Einzeltermin laesst den Token stehen und traegt Kalender und Zone', async () => {

@@ -14,6 +14,7 @@ import {
 } from '../sync-assignment.js';
 import { recordSyncOutcome, withSyncOutcome } from '../sync-outcome.js';
 import { runSerializedDb } from '../../utils/sync-lock.js';
+import { shiftDateKey } from '../../utils/timezone.js';
 import { followInboundStartChange } from '../calendar-occurrence-overrides.js';
 import { recurrenceRuleOf, exdatesOf, originalStartDate, inboundFields } from './fields.js';
 import {
@@ -108,6 +109,7 @@ async function runSync(conn, createCalendar) {
     // nächsten Seite für Altbestand.
     /** @type {any[]} */
     let items = [];
+    const timeMax = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString();
 
     do {
       // singleEvents:false liefert eine Serie als EINEN Master mit ihrer RRULE
@@ -123,7 +125,7 @@ async function runSync(conn, createCalendar) {
         // geprüft, nicht gegen die Vorkommen. Eine 2019 begonnene, bis heute
         // laufende Wochenserie fiele damit aus dem Abruf. Das kostet nichts an
         // Volumen - ein Master ersetzt alle seine Instanzen.
-        listParams.timeMax = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString();
+        listParams.timeMax = timeMax;
       }
 
       let response;
@@ -146,9 +148,12 @@ async function runSync(conn, createCalendar) {
       newSyncToken = response.data.nextSyncToken || newSyncToken;
     } while (pageToken);
 
+    // Während des Lesens abgewählt: seine Termine sind schon gelöscht.
+    if (!enabledCalendarIds(conn).includes(calendarId)) continue;
+
     /** @param {any[]} list @param {boolean} [fullResync] */
     const upsert = (list, fullResync = false) => upsertGoogleEvents(
-      conn, list, calRefId, calColor, eventColorMap, { fullResync, calTimeZone },
+      conn, list, calRefId, calColor, eventColorMap, { fullResync, timeMax, calTimeZone },
     );
     // Google liefert nur Änderungen seit dem Token: ein Termin, dessen Upsert
     // scheitert, käme nach dem Vorrücken nie wieder. Der Token wartet deshalb,
@@ -158,11 +163,13 @@ async function runSync(conn, createCalendar) {
     const failed = new Set(upsert(items, fullRead).failedIds);
     const seen = new Set(items.map((item) => item.id));
     const { retry, recovered } = recordFailedEvents(conn, calendarId, { seen, failed });
-    if (retry) {
+    if (!fullRead && items.some((item) => recovered.has(item.id) && isLiveSeries(item))) {
+      // Vor `retry`: der Vermerk der Serie ist schon weg, der nächste Lauf wüsste nichts mehr davon.
+      recordSyncToken(conn, calendarId, null);
+    } else if (retry) {
       log.warn(`${calendarId}: ${failed.size} event(s) failed to save - syncToken not advanced, retrying next run (up to ${MAX_EVENT_ATTEMPTS} attempts per event).`);
     } else if (newSyncToken) {
-      const reread = !fullRead && items.some((item) => recovered.has(item.id) && isLiveSeries(item));
-      recordSyncToken(conn, calendarId, reread ? null : newSyncToken);
+      recordSyncToken(conn, calendarId, newSyncToken);
     }
 
     // Ohne Kalenderzeile träfe eine Löschung den Termin auch in einem anderen Kalender.
@@ -220,12 +227,13 @@ async function retryFailedEvents(conn, calendar, calendarId, seen, upsert) {
       if (status !== 404 && status !== 410) {
         log.warn(`${calendarId}: could not read event ${eventId} again:`, err.message);
         // Zählt als Versuch, damit beim nächsten Lauf andere zuerst drankommen.
-        recordFailedEvents(conn, calendarId, { seen: new Set(), failed: new Set([eventId]) });
+        if (enabledCalendarIds(conn).includes(calendarId)) recordFailedEvents(conn, calendarId, { seen: new Set(), failed: new Set([eventId]) });
         continue;
       }
       // Bei Google gibt es ihn nicht mehr: eine alte Fassung hier geht mit.
       item = { id: eventId, status: 'cancelled' };
     }
+    if (!enabledCalendarIds(conn).includes(calendarId)) return;
     const failed = new Set(upsert([item]).failedIds.length ? [eventId] : []);
     recordFailedEvents(conn, calendarId, { seen: new Set([eventId]), failed });
     if (!failed.size && isLiveSeries(item)) recordSyncToken(conn, calendarId, null);
@@ -238,11 +246,12 @@ async function retryFailedEvents(conn, calendar, calendarId, seen, upsert) {
  * @param {number|null} [calRefId]
  * @param {string} [calColor]
  * @param {Record<string, string>} [colorMap]
- * @param {{ fullResync?: boolean, calTimeZone?: string|null }} [options]
+ * @param {{ fullResync?: boolean, timeMax?: string|null, calTimeZone?: string|null }} [options]
+ *   `timeMax`: bis dahin reicht der ganze Abruf
  * @returns {{ failedIds: string[] }} die IDs der Events, deren Upsert warf
  *   (#3529) - leer, wenn keiner scheiterte.
  */
-export function upsertGoogleEvents(conn, items, calRefId = null, calColor = GOOGLE_COLOR, colorMap = {}, { fullResync = false, calTimeZone = null } = {}) {
+export function upsertGoogleEvents(conn, items, calRefId = null, calColor = GOOGLE_COLOR, colorMap = {}, { fullResync = false, timeMax = null, calTimeZone = null } = {}) {
   // Auf den meldenden Kalender eingegrenzt: wird ein Event in Google von Kalender
   // A nach B verschoben, meldet A es als 'cancelled', während B es als aktiv
   // liefert - bei beiden dieselbe Event-ID. Ein ID-only-DELETE löscht dann je
@@ -474,7 +483,7 @@ export function upsertGoogleEvents(conn, items, calRefId = null, calColor = GOOG
       // Eine gescheiterte Serie deckt ihre alten Einzelvorkommen nicht ab.
       if (item.recurringEventId || !recurrenceRuleOf(item) || failed.has(item.id)) continue;
       try {
-        retireLegacyInstances(conn, item.id, seen);
+        retireLegacyInstances(conn, item.id, seen, timeMax);
       } catch (err) {
         log.error(`Could not retire legacy instances of ${item.id}:`, err.message);
       }
@@ -493,8 +502,12 @@ export function upsertGoogleEvents(conn, items, calRefId = null, calColor = GOOG
  * Terminen und ihr Datum aus der Serie ausgenommen: so bleibt die Arbeit des
  * Nutzers erhalten, ohne dass der Termin doppelt erscheint.
  * @param {Connection} conn
+ * @param {string} masterExternalId
+ * @param {Set<string>} seen IDs der ganzen Antwort
+ * @param {string|null} timeMax Ende des Abrufs: was später beginnt, fehlt in der
+ *   Antwort auch als echte Ausnahme und bleibt deshalb stehen
  */
-function retireLegacyInstances(conn, masterExternalId, seen) {
+function retireLegacyInstances(conn, masterExternalId, seen, timeMax) {
   const master = conn.prepare(
     `SELECT id FROM calendar_events WHERE external_calendar_id = ? AND external_source = 'google'`
   ).get(masterExternalId);
@@ -524,6 +537,8 @@ function retireLegacyInstances(conn, masterExternalId, seen) {
   for (const row of legacy) {
     // In dieser Antwort enthalten heißt: echte Ausnahme, kein Altbestand.
     if (seen.has(row.external_calendar_id)) continue;
+    // Nach Tagen, einen Tag Abstand: die Zeile kann eine Ortszeit tragen.
+    if (timeMax && shiftDateKey(timeMax.slice(0, 10), -1) <= String(row.start_datetime).slice(0, 10)) continue;
 
     if (row.user_modified === 0 && row.assignments === 0) {
       drop.run(row.id);
