@@ -250,6 +250,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   category if there is no subcategory) you selected, so the entry is never saved untitled. Editing
   an entry and clearing the title leaves the stored title in place. API callers that omit the title
   get the same localized label from the household language. (Refs #2403)
+- **A task row the list draws in after the first frame gets a "Position N of M" label on its
+  drag handle, same as the rows drawn right away** (#3279). On a long list the handle's label
+  only carried the position for rows that already existed when the list wired up reordering;
+  rows `utils/row-fill.js` fills in afterwards kept the plain "Reorder: <title>" until the next
+  move, so a screen-reader user on a long list heard the position for the first screen of tasks
+  and none for the rest.
 - **Taking an amount from a pantry batch no longer loses or doubles stock in three edge cases**
   (#3307). Undoing a take while a quantity step on the same batch was still being saved wrote
   the step's value from before the undo (250 g, take 30, one step down, undo: 120 g instead of
