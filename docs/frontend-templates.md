@@ -63,7 +63,7 @@ A `style` binding takes only values the schema already restricts (the quick-link
 
 ## Foreign markup
 
-Code that only exists as a markup string (the shared colour picker, `utils/color-picker.js`) enters a template in child position through `foreign(markup)` (`public/utils/lit-draw.ts`), inside an `<svg>` through `foreignSvg(markup)`. Both parse the string into nodes, so the escaping rules of string markup still hold inside the helper that built it. lit owns the slot, the helper owns its subtree. Icons are nodes as well, bound inside `guard()` so they are created once.
+Code that only exists as a markup string (the shared colour picker, `utils/color-picker.ts`) enters a template in child position through `foreign(markup)` (`public/utils/lit-draw.ts`), inside an `<svg>` through `foreignSvg(markup)`. Both parse the string into nodes, so the escaping rules of string markup still hold inside the helper that built it. lit owns the slot, the helper owns its subtree. Icons are nodes as well, bound inside `guard()` so they are created once.
 
 ## Icons arrive with the draw
 
