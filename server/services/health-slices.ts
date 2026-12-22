@@ -36,20 +36,35 @@
  */
 
 import type { Database, RowReader } from '../authorize/index.ts';
-import { careAwareClause } from '../authorize/index.ts';
+import { careAwareClause, caredForIds } from '../authorize/index.ts';
 import type { OverviewContext, SliceGuard } from './tasks-slices.ts';
 import type { IndexSearchQuery, SearchActor, SearchRow } from './search-text.ts';
 import { SEARCH_LIMIT, withExcerpt } from './search-text.ts';
 import { FastingError, getFastingDashboardState } from './fasting.js';
 import { NUTRIENT_KEYS, nutritionSummaryFor } from './health-nutrition.js';
+import { householdMemberSql, memberOrderSql } from './household-members.js';
+import { sqlInList } from '../utils/sql-in-list.ts';
 
-type HealthTile = {
+type NextDose = { name: unknown; time: string } | null;
+
+type PersonDoseSummary = {
   hasMeds: boolean;
   dosesTotal: number;
   dosesTaken: number;
   dosesSkipped: number;
-  nextDose: { name: unknown; time: string } | null;
+  nextDose: NextDose;
   lowStockCount: number;
+};
+
+type HealthCaredForEntry = {
+  userId: number;
+  displayName: string;
+  openCount: number;
+  nextDose: NextDose;
+};
+
+type HealthTile = PersonDoseSummary & {
+  caredFor: HealthCaredForEntry[];
 };
 
 type FastingWidget = {
@@ -98,7 +113,10 @@ export function emptyNutritionWidget(): NutritionWidget {
 
 /** What the medication block answers when its read fails (and its empty form). */
 export function healthBlockFailed(): HealthTile {
-  return { hasMeds: false, dosesTotal: 0, dosesTaken: 0, dosesSkipped: 0, nextDose: null, lowStockCount: 0 };
+  return {
+    hasMeds: false, dosesTotal: 0, dosesTaken: 0, dosesSkipped: 0,
+    nextDose: null, lowStockCount: 0, caredFor: [],
+  };
 }
 
 /**
@@ -109,7 +127,7 @@ export function emptyHealthOverview(): HealthOverview {
   return {
     health: {
       hasMeds: false, dosesTotal: 0, dosesTaken: 0, dosesSkipped: 0,
-      nextDose: null, lowStockCount: 0,
+      nextDose: null, lowStockCount: 0, caredFor: [],
     },
     fasting: emptyFastingWidget(),
     nutrition: emptyNutritionWidget(),
@@ -121,6 +139,61 @@ const passThrough: SliceGuard = (_name, read) => read();
 type MedRow = { id: number; name: unknown; stock_qty: unknown; refill_threshold: unknown };
 type ScheduleRow = { time_of_day: string | null; days_mask: unknown; start_date: string | null; end_date: string | null };
 type LogRow = { status: string } | undefined;
+type CaredForMemberRow = { id: number; display_name: string };
+
+function computePersonDoses(
+  db: Database,
+  personId: unknown,
+  todayLocalKey: string,
+  localWeekdayIdx: number,
+  scheduleStmt: ReturnType<Database['prepare']>,
+  logStmt: ReturnType<Database['prepare']>,
+): PersonDoseSummary {
+  const meds = db.prepare(`
+    SELECT id, name, stock_qty, refill_threshold
+    FROM medications
+    WHERE active = 1 AND user_id = ?
+    -- A fixed order: of two doses at the same time, nextDose names the first med.
+    ORDER BY id ASC
+  `).all(personId) as MedRow[];
+  let dosesTotal = 0;
+  let dosesTaken = 0;
+  let dosesSkipped = 0;
+  let lowStockCount = 0;
+  let nextDose: NextDose = null;
+  for (const med of meds) {
+    if (med.stock_qty != null && Number.isFinite(Number(med.stock_qty))) {
+      const stock = Number(med.stock_qty);
+      const thr = med.refill_threshold != null && Number.isFinite(Number(med.refill_threshold))
+        ? Number(med.refill_threshold)
+        : null;
+      if (stock <= 0 || (thr != null && stock <= thr)) lowStockCount += 1;
+    }
+    for (const s of scheduleStmt.all(med.id) as ScheduleRow[]) {
+      if (s.start_date && todayLocalKey < s.start_date) continue;
+      if (s.end_date && todayLocalKey > s.end_date) continue;
+      const mask = s.days_mask;
+      const matches = mask === null || mask === undefined
+        ? true
+        : (Number(mask) & (1 << localWeekdayIdx)) !== 0;
+      if (!matches) continue;
+      dosesTotal += 1;
+      const time = s.time_of_day || '00:00';
+      const logRow = logStmt.get(med.id, todayLocalKey, time) as LogRow;
+      if (logRow?.status === 'taken') dosesTaken += 1;
+      else if (logRow?.status === 'skipped') dosesSkipped += 1;
+      else if (!nextDose || time < nextDose.time) nextDose = { name: med.name, time };
+    }
+  }
+  return {
+    hasMeds: meds.length > 0,
+    dosesTotal,
+    dosesTaken,
+    dosesSkipped,
+    nextDose,
+    lowStockCount,
+  };
+}
 
 /**
  * The health blocks of the overview.
@@ -151,13 +224,6 @@ export function healthOverviewSlice(
   // (days_mask, period, log status) because public/utils/health-meds.js imports
   // browser paths and cannot load on the server.
   const health = guard('health', (): HealthTile => {
-    const meds = db.prepare(`
-      SELECT id, name, stock_qty, refill_threshold
-      FROM medications
-      WHERE active = 1 AND user_id = ?
-      -- A fixed order: of two doses at the same time, nextDose names the first med.
-      ORDER BY id ASC
-      `).all(userId) as MedRow[];
     const scheduleStmt = db.prepare(`
       SELECT time_of_day, days_mask, start_date, end_date
       FROM medication_schedules
@@ -168,43 +234,33 @@ export function healthOverviewSlice(
       WHERE medication_id = ? AND substr(scheduled_at, 1, 10) = ? AND substr(scheduled_at, 12, 5) = ?
       ORDER BY id DESC LIMIT 1
       `);
-    let dosesTotal = 0;
-    let dosesTaken = 0;
-    let dosesSkipped = 0;
-    let lowStockCount = 0;
-    let nextDose: HealthTile['nextDose'] = null;
-    for (const med of meds) {
-      if (med.stock_qty != null && Number.isFinite(Number(med.stock_qty))) {
-        const stock = Number(med.stock_qty);
-        const thr = med.refill_threshold != null && Number.isFinite(Number(med.refill_threshold))
-          ? Number(med.refill_threshold)
-          : null;
-        if (stock <= 0 || (thr != null && stock <= thr)) lowStockCount += 1;
-      }
-      for (const s of scheduleStmt.all(med.id) as ScheduleRow[]) {
-        if (s.start_date && todayLocalKey < s.start_date) continue;
-        if (s.end_date && todayLocalKey > s.end_date) continue;
-        const mask = s.days_mask;
-        const matches = mask === null || mask === undefined
-          ? true
-          : (Number(mask) & (1 << localWeekdayIdx)) !== 0;
-        if (!matches) continue;
-        dosesTotal += 1;
-        const time = s.time_of_day || '00:00';
-        const logRow = logStmt.get(med.id, todayLocalKey, time) as LogRow;
-        if (logRow?.status === 'taken') dosesTaken += 1;
-        else if (logRow?.status === 'skipped') dosesSkipped += 1;
-        else if (!nextDose || time < nextDose.time) nextDose = { name: med.name, time };
+    const own = computePersonDoses(db, userId, todayLocalKey, localWeekdayIdx, scheduleStmt, logStmt);
+    const caredFor: HealthCaredForEntry[] = [];
+    const grantedIds = caredForIds(db, userId)
+      .map(Number)
+      .filter((id) => Number.isInteger(id) && id > 0 && id !== Number(userId));
+    if (grantedIds.length) {
+      const idList = sqlInList(grantedIds);
+      const members = db.prepare(`
+        SELECT u.id, u.display_name
+        FROM users u
+        WHERE u.id IN (${idList.sql})
+          AND ${householdMemberSql('u')}
+        ORDER BY ${memberOrderSql('u')}
+      `).all(idList.param) as CaredForMemberRow[];
+      for (const member of members) {
+        const summary = computePersonDoses(db, member.id, todayLocalKey, localWeekdayIdx, scheduleStmt, logStmt);
+        const openCount = Math.max(0, summary.dosesTotal - summary.dosesTaken - summary.dosesSkipped);
+        if (openCount <= 0) continue;
+        caredFor.push({
+          userId: member.id,
+          displayName: member.display_name,
+          openCount,
+          nextDose: summary.nextDose,
+        });
       }
     }
-    return {
-      hasMeds: meds.length > 0,
-      dosesTotal,
-      dosesTaken,
-      dosesSkipped,
-      nextDose,
-      lowStockCount,
-    };
+    return { ...own, caredFor };
   }, healthBlockFailed());
 
   // A 403 of the fasting service is the empty form and no failure (no log line);

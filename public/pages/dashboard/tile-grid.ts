@@ -75,6 +75,8 @@ export const TILE_PARTS = Object.freeze({
   statusLine: 35.5,
   statusChip: 46,
   healthNone: 23.5,
+  healthCareRow: 44,
+  healthCareGap: 8,
   cycleRing: 60,
   cycleInfo: 44.6,
   cycleDate: 21.1,

@@ -17,7 +17,7 @@ import { createPageFab } from '/utils/fab.js';
 import { installPopoverMenus } from '/utils/popover-menu.js';
 import { HEALTH_OVERVIEW_ID, healthAddress, healthAreaId, healthAreaRoute, legacyHealthTabPath } from '/utils/health-tabs.js';
 import { mountMasterDetail, splitViewDetailHtml } from '/utils/master-detail.ts';
-import { HEALTH_PERSON_EVENT } from '/utils/health-person.js';
+import { HEALTH_PERSON_EVENT, readHealthPersonParam, writeHealthPerson } from '/utils/health-person.js';
 import { healthState, healthHooks } from './state.ts';
 import type { HealthUser } from './types.ts';
 import { PANELS, normalizeHealthPath, panelMarkup } from './panels.ts';
@@ -284,6 +284,11 @@ export async function update({ path, user }: { path?: string; user?: HealthUser 
     history.replaceState({ ...(history.state ?? {}), path: fixed }, '', fixed);
   }
   const id = healthAreaId(activeRoute) ?? HEALTH_OVERVIEW_ID;
+  const requested = readHealthPersonParam(globalThis.location?.search ?? '');
+  if (requested != null && meds.members.some((m) => Number(m.id) === requested) && meds.personId !== requested) {
+    writeHealthPerson(meds.meId, requested);
+    meds.loaded = false;
+  }
   // Auch schmal ueber den Baustein: er merkt sich die Auswahl, und wird das
   // Fenster breiter, steht rechts genau dieser Bereich.
   healthState.md.select(id, { history: 'none' });

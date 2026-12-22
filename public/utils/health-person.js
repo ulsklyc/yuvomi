@@ -26,6 +26,19 @@ function storageKey(meId) {
   return `${KEY_PREFIX}:${meId ?? 'anon'}`;
 }
 
+/**
+ * Reads a strictly positive integer `?person=<id>` query parameter, or null.
+ * @param {string | null | undefined} search
+ * @returns {number | null}
+ */
+export function readHealthPersonParam(search) {
+  if (!search) return null;
+  const raw = new URLSearchParams(search).get('person');
+  if (!raw || !/^[1-9]\d*$/.test(raw)) return null;
+  const id = Number(raw);
+  return Number.isSafeInteger(id) ? id : null;
+}
+
 /** Die gewaehlte Person dieser Sitzung, oder null. */
 export function readHealthPerson(meId) {
   try {

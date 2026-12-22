@@ -15,7 +15,7 @@ import { attachSegmentIndicator } from '/utils/segment-indicator.js';
 import { computeVitalSeries, VITAL_METRICS } from '/utils/health-vitals.js';
 import { withChosenPeople } from '/utils/people-picker.js';
 import { periodStepperHtml } from '/utils/period-stepper.js';
-import { pickHealthPerson, readHealthPerson } from '/utils/health-person.js';
+import { pickHealthPerson, readHealthPerson, readHealthPersonParam, writeHealthPerson } from '/utils/health-person.js';
 import { healthState } from '../state.ts';
 import type { AreaState, HealthMember, HealthUser } from '../types.ts';
 import { areaLoadingMarkup, mountAreaLoadError } from '../common.ts';
@@ -51,10 +51,17 @@ export function maybeMountVitals(activeRoute: string) {
  * Ansicht trotzdem unter ihm (personId = meId), und der Personen-Umschalter
  * muss dann genau diese Person nennen - nicht das erste Mitglied der Liste.
  */
-export async function loadHealthMembers(view: Pick<AreaState, 'members' | 'personId' | 'meId'>, user: HealthUser | null) {
+export async function loadHealthMembers(view: Pick<AreaState, 'members' | 'personId' | 'meId'>, user: HealthUser | null, { search = globalThis.location?.search ?? '' } = {}) {
   if (!view.members.length) {
     const res = await api.get('/family/members');
     view.members = withChosenPeople(res.data || [], user?.id ? [user] : []) as HealthMember[];
+  }
+  const requested = readHealthPersonParam(search);
+  const requestedAllowed = requested != null && view.members.some((m) => Number(m.id) === requested);
+  if (requestedAllowed) {
+    view.personId = requested;
+    writeHealthPerson(view.meId, requested);
+    return;
   }
   // EINE PERSON FUER DAS GANZE MODUL (R23, D4): jeder Bereich startet bei der
   // Person, die zuletzt irgendwo in der Gesundheit gewaehlt wurde - nicht bei

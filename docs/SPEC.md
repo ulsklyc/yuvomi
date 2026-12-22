@@ -5338,7 +5338,13 @@ Medication reminders reuse the existing push/notification-channel layer (no dedi
 table): `server/services/medication-scheduler.js` turns due schedule slots into `pending` logs and
 fans out to the person the medication belongs to and to every caregiver granted for them in
 `health_care_grants` (D#1041); a caregiver's copy carries the person's display name in front of the
-medication, the person's own copy does not. **A dose is personal, whatever the medication's
+medication, the person's own copy does not. On the Overview (`GET /api/v1/dashboard`), a caregiver
+also receives `health.caredFor`: one entry per active cared-for household member with at least one
+open dose today (computed by the same per-person helper, including private medications and keeping
+the viewer's own counts separate), omitted on wall tablets and `audience=household`, hidden when the
+Health module is disallowed or when the Health tile's "Only mine" option (`options.scope: 'mine'`)
+is enabled (#1951). Each row in the Health tile, metric tile, and Today sheet links to
+`/health/meds?person=<id>`, which selects that person only when present in the loaded member list. **A dose is personal, whatever the medication's
 visibility (#2602, #2598, decided 08.11.2026):** it goes out by Web Push and to the notification
 channels the recipient owns, never to a household channel (Gotify, ntfy, webhook, email shared by
 the household), the same rule as every other health reminder (`HOUSEHOLD_CHANNEL_POLICY`,

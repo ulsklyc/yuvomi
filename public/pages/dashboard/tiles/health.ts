@@ -1,8 +1,9 @@
 import { html, nothing } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
 import { moduleAccess } from '/permissions.js';
-import { t } from '/i18n.js';
+import { formatTime, t } from '/i18n.js';
 import { relativeDateLabel } from '/utils/day-label.ts';
+import { safeUrl } from '/utils/safe-url.ts';
 import { PHASE, predictCycle } from '/shared/health-cycle.js';
 import { NUTRIENTS, nutrientProgress } from '/utils/health-nutrition.js';
 import { fastingClockSwitchHtml, finishFasting, startFasting, fastingError, startFastingClock } from '/components/fasting-controls.ts';
@@ -15,12 +16,36 @@ import { emptyRouteAction, widgetEmpty, widgetHeader } from '../tile-parts.ts';
 import { foreign } from '../markup.ts';
 import { fmtDashNum } from './schedule.ts';
 
+export interface HealthCaredFor {
+  userId: number;
+  displayName: string;
+  openCount: number;
+  nextDose?: { time?: string | null; name?: string | null } | null;
+}
+
 export interface HealthData {
   hasMeds?: boolean;
   dosesTotal?: number | string | null;
   dosesTaken?: number | string | null;
+  dosesSkipped?: number | string | null;
   lowStockCount?: number | string | null;
   nextDose?: { time?: string | null; name: string } | null;
+  caredFor?: HealthCaredFor[];
+}
+
+export function visibleCaredFor(health: HealthData | null | undefined, options?: { scope?: string }): HealthCaredFor[] {
+  if (options?.scope === 'mine') return [];
+  return (Array.isArray(health?.caredFor) ? health.caredFor : [])
+    .filter((entry) => Number(entry?.openCount) > 0);
+}
+
+export function healthPersonRoute(userId: number | string): string {
+  return `/health/meds?person=${encodeURIComponent(String(userId))}`;
+}
+
+export function formatNextDoseText(nextDose: { time?: string | null; name?: string | null } | null | undefined): string {
+  if (!nextDose?.name) return '';
+  return `${nextDose.time ? `${formatTime(nextDose.time)} ` : ''}${nextDose.name}`;
 }
 
 export interface CycleData {
@@ -55,8 +80,23 @@ export interface NutritionData {
 // Gesundheit-Widget (heutige Medikamenten-Dosen)
 // --------------------------------------------------------
 
-export function renderHealthWidget(health: HealthData | null | undefined, size = '2x1') {
-  if (!health?.hasMeds) {
+function renderCareRows(caredFor: HealthCaredFor[]) {
+  if (!caredFor.length) return nothing;
+  return html`<div class="health-widget__care">${caredFor.map((entry) => {
+    const route = healthPersonRoute(entry.userId);
+    const nextText = formatNextDoseText(entry.nextDose);
+    return html`<a class="health-widget__care-row" href=${safeUrl(route)} data-route=${route}>
+      <span class="health-widget__care-name">${entry.displayName}</span>
+      <span class="health-widget__care-count">${t('dashboard.metricDoses', { count: entry.openCount })}</span>
+      ${nextText ? html`<span class="health-widget__care-next">${nextText}</span>` : nothing}
+      <i data-lucide="chevron-right" class="icon-sm health-widget__care-chevron" aria-hidden="true"></i>
+    </a>`;
+  })}</div>`;
+}
+
+export function renderHealthWidget(health: HealthData | null | undefined, size = '2x1', options: { scope?: string } = {}) {
+  const caredFor = visibleCaredFor(health, options);
+  if (!health?.hasMeds && !caredFor.length) {
     return html`<div class="widget widget--health" ${emptySpan(size)}>
       ${widgetHeader('health', t('nav.health'), null, '/health')}
       ${widgetEmpty(t('dashboard.healthNoMeds'), emptyRouteAction('/health', t('common.add')), 'health')}
@@ -69,46 +109,53 @@ export function renderHealthWidget(health: HealthData | null | undefined, size =
   const pct = total > 0 ? Math.max(0, Math.min(1, taken / total)) : 0;
   const allTaken = total > 0 && taken >= total;
 
-  const lowChip = lowStock > 0
+  const lowChip = health?.hasMeds && lowStock > 0
     ? html`<div class="health-widget__refill"><i data-lucide="package" aria-hidden="true"></i><span>${t('dashboard.healthRefill', { count: lowStock })}</span></div>`
     : nothing;
 
-  let main: TemplateResult;
-  if (total === 0) {
-    main = html`<div class="health-widget__none">
-      <i data-lucide="coffee" class="health-widget__none-icon" aria-hidden="true"></i>
-      <span>${t('dashboard.healthNoDosesToday')}</span>
-    </div>`;
-  } else {
-    const status = allTaken
-      ? html`<div class="health-widget__status health-widget__status--done"><i data-lucide="check" aria-hidden="true"></i>${t('dashboard.healthAllTaken')}</div>`
-      : health?.nextDose
-        ? html`<div class="health-widget__next">
-            <span class="health-widget__next-time">${health.nextDose.time}</span>
-            <span class="health-widget__next-name">${health.nextDose.name}</span>
-          </div>`
-        : nothing;
-    main = html`
-      <div class="health-widget__progress">
-        <div class="health-widget__bar" role="img" aria-label="${t('dashboard.healthDosesProgress', { taken, total })}">
-          <div class="health-widget__bar-fill${allTaken ? ' health-widget__bar-fill--done' : ''}" style="--dose-scale:${pct}"></div>
+  let main: TemplateResult | typeof nothing = nothing;
+  if (health?.hasMeds) {
+    if (total === 0) {
+      main = html`<div class="health-widget__none">
+        <i data-lucide="coffee" class="health-widget__none-icon" aria-hidden="true"></i>
+        <span>${t('dashboard.healthNoDosesToday')}</span>
+      </div>`;
+    } else {
+      const status = allTaken
+        ? html`<div class="health-widget__status health-widget__status--done"><i data-lucide="check" aria-hidden="true"></i>${t('dashboard.healthAllTaken')}</div>`
+        : health?.nextDose
+          ? html`<div class="health-widget__next">
+              <span class="health-widget__next-time">${health.nextDose.time}</span>
+              <span class="health-widget__next-name">${health.nextDose.name}</span>
+            </div>`
+          : nothing;
+      main = html`
+        <div class="health-widget__progress">
+          <div class="health-widget__bar" role="img" aria-label="${t('dashboard.healthDosesProgress', { taken, total })}">
+            <div class="health-widget__bar-fill${allTaken ? ' health-widget__bar-fill--done' : ''}" style="--dose-scale:${pct}"></div>
+          </div>
+          <div class="health-widget__count"><strong>${taken}</strong>/${total}</div>
         </div>
-        <div class="health-widget__count"><strong>${taken}</strong>/${total}</div>
-      </div>
-      ${status}
-    `;
+        ${status}
+      `;
+    }
   }
 
-  // Fortschritt und Satz darunter, oder "heute nichts"; dazu ggf. der Chip.
+  const careHeight = caredFor.length
+    ? caredFor.length * TILE_PARTS.healthCareRow + (caredFor.length - 1) * TILE_PARTS.healthCareGap
+    : 0;
+  const ownHeight = health?.hasMeds
+    ? (total === 0 ? TILE_PARTS.healthNone : TILE_PARTS.healthProgress + (allTaken || health?.nextDose ? TILE_PARTS.statusLine : 0))
+      + (lowStock > 0 ? TILE_PARTS.statusChip : 0)
+    : 0;
+  const sectionGap = health?.hasMeds && caredFor.length ? TILE_PARTS.healthCareGap : 0;
   const span = tileSpan(() => ({
-    body: TILE_PARTS.statusPad
-      + (total === 0 ? TILE_PARTS.healthNone : TILE_PARTS.healthProgress + (allTaken || health?.nextDose ? TILE_PARTS.statusLine : 0))
-      + (lowStock > 0 ? TILE_PARTS.statusChip : 0),
+    body: TILE_PARTS.statusPad + ownHeight + sectionGap + careHeight,
   }), size);
   return html`<div class="widget widget--health" ${span}>
     ${widgetHeader('health', t('nav.health'), null, '/health')}
     <div class="widget__body">
-      <div class="health-widget">${main}${lowChip}</div>
+      <div class="health-widget">${main}${lowChip}${renderCareRows(caredFor)}</div>
     </div>
   </div>`;
 }

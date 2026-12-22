@@ -84,6 +84,16 @@ function openDoseCount(health) {
   return Math.max(0, total - done);
 }
 
+/**
+ * @param {any} health
+ * @param {any} ctx
+ */
+function visibleCaredForDoses(health, ctx) {
+  if (ctx?.healthScope === 'mine') return [];
+  return (Array.isArray(health?.caredFor) ? health.caredFor : [])
+    .filter((/** @type {any} */ entry) => Number(entry?.openCount) > 0);
+}
+
 function joinNames(names) {
   return [...new Set(names.filter(Boolean))].join(', ');
 }
@@ -100,28 +110,57 @@ export const TODAY_SHEET_SOURCES = [
     id: 'doses',
     module: 'health',
     widget: 'health',
-    settled: (data) => (Number(data?.health?.dosesTotal) || 0) > 0 && openDoseCount(data.health) === 0,
-    collect(data, ctx) {
+    settled: (/** @type {any} */ data, /** @type {any} */ ctx = undefined) => (Number(data?.health?.dosesTotal) || 0) > 0
+      && openDoseCount(data.health) === 0
+      && visibleCaredForDoses(data?.health, ctx).length === 0,
+    collect(/** @type {any} */ data, /** @type {any} */ ctx = undefined) {
+      const rows = [];
       const open = openDoseCount(data?.health);
-      if (!open) return [];
-      const next = data.health.nextDose ?? null;
-      const time = next?.time ? String(next.time).slice(0, 5) : null;
-      return [{
-        kind: 'dose',
-        objectId: null,
-        sortKey: time ?? SORT_TODAY,
-        timeLabel: time ? formatTime(time) : '',
-        overdue: Boolean(time && time < ctx.nowTime),
-        title: open === 1 && next?.name ? next.name : t('dashboard.todayDosesOpen', { count: open }),
-        sub: open === 1 || !next?.name ? t('dashboard.todayDose') : t('dashboard.todayNextUp', { event: next.name }),
-        icon: MODULE_ICON.health,
-        tone: 'health',
-        // Der Bereich, in dem eingenommen wird - nicht die Wurzel (R22, D3).
-        route: '/health/meds',
-        who: null,
-        priority: 10,
-        open: true,
-      }];
+      if (open) {
+        const next = data.health.nextDose ?? null;
+        const time = next?.time ? String(next.time).slice(0, 5) : null;
+        rows.push({
+          kind: 'dose',
+          objectId: null,
+          sortKey: time ?? SORT_TODAY,
+          timeLabel: time ? formatTime(time) : '',
+          overdue: Boolean(time && time < ctx.nowTime),
+          title: open === 1 && next?.name ? next.name : t('dashboard.todayDosesOpen', { count: open }),
+          sub: open === 1 || !next?.name ? t('dashboard.todayDose') : t('dashboard.todayNextUp', { event: next.name }),
+          icon: MODULE_ICON.health,
+          tone: 'health',
+          // Der Bereich, in dem eingenommen wird - nicht die Wurzel (R22, D3).
+          route: '/health/meds',
+          who: null,
+          priority: 10,
+          open: true,
+        });
+      }
+      const users = Array.isArray(data?.users) ? data.users : [];
+      for (const entry of visibleCaredForDoses(data?.health, ctx)) {
+        const entryOpen = Number(entry.openCount) || 0;
+        const next = entry.nextDose ?? null;
+        const time = next?.time ? String(next.time).slice(0, 5) : null;
+        const member = users.find((/** @type {any} */ u) => Number(u.id) === Number(entry.userId));
+        const who = member ?? (entry.displayName ? { id: entry.userId, display_name: entry.displayName } : null);
+        rows.push({
+          kind: 'dose',
+          objectId: `care-${entry.userId}`,
+          sortKey: time ?? SORT_TODAY,
+          timeLabel: time ? formatTime(time) : '',
+          overdue: Boolean(time && time < ctx.nowTime),
+          title: entryOpen === 1 && next?.name ? next.name : t('dashboard.todayDosesOpen', { count: entryOpen }),
+          sub: `${entry.displayName} · ${next?.name && entryOpen > 1 ? next.name : t('dashboard.todayDose')}`,
+          namesInSub: true,
+          icon: MODULE_ICON.health,
+          tone: 'health',
+          route: `/health/meds?person=${encodeURIComponent(String(entry.userId))}`,
+          who,
+          priority: 10,
+          open: true,
+        });
+      }
+      return rows;
     },
   },
   {
@@ -394,7 +433,7 @@ const WALL_DISPLAY_MODULES = new Set(['meals', 'shopping', 'housekeeping', 'wast
  * @param {{ todayKey?: string, tomorrowKey?: string, nowTime?: string,
  *   cfg?: Array<{ id: string, visible?: boolean }>, isAdmin?: boolean, viewer?: object | null,
  *   isModuleDisabled?: (module: string) => boolean, canSeeWidget?: (widgetId: string) => boolean,
- *   existing?: unknown[], isDisplay?: boolean }} [options]
+ *   existing?: unknown[], isDisplay?: boolean, healthScope?: string | null }} [options]
  */
 export function todaySheetContext({
   todayKey, tomorrowKey, nowTime, cfg = [], isAdmin = isPermAdmin(), viewer = null,
@@ -402,6 +441,7 @@ export function todaySheetContext({
   canSeeWidget = canSeeWidgetDefault,
   existing = [],
   isDisplay = false,
+  healthScope = null,
 } = {}) {
   const widgetShown = (id) => Array.isArray(cfg) && cfg.some((w) => w.id === id && w.visible);
   // Zwei Achsen, wie ueberall (#467): der Haushaltsschalter des Moduls und das
@@ -422,7 +462,7 @@ export function todaySheetContext({
   // `sourceSpeaks()`, obwohl die Daten ankommen (#2753). Die fuenf Widgets
   // heissen wie ihre Module. Das Cockpit des Displays fragt ohne `isDisplay`.
   const canSee = (/** @type {string} */ widget) => (isDisplay && WALL_DISPLAY_MODULES.has(widget)) || canSeeWidget(widget);
-  return { todayKey, tomorrowKey, nowTime, isAdmin, viewer, moduleOff, canSeeWidget: canSee, widgetShown, existing };
+  return { todayKey, tomorrowKey, nowTime, isAdmin, viewer, moduleOff, canSeeWidget: canSee, widgetShown, existing, healthScope };
 }
 
 /** Die Zeilen aller sprechenden Quellen, plus ob eine davon „heute erledigt" meldet. */

@@ -6549,6 +6549,75 @@ button.today-cockpit__more--link {
   height: 16px;
 }
 
+.health-widget__care,
+.metric-card__care {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.health-widget__care-row,
+.metric-card__care-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: var(--target-base);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
+  color: var(--color-text-primary);
+  text-decoration: none;
+  font-size: var(--text-sm);
+}
+
+.health-widget__care-row:hover,
+.metric-card__care-row:hover {
+  background: var(--color-surface-3);
+}
+
+.health-widget__care-name,
+.metric-card__care-name {
+  font-weight: var(--font-weight-semibold);
+  white-space: nowrap;
+}
+
+.health-widget__care-count,
+.metric-card__care-count {
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.health-widget__care-next,
+.metric-card__care-next {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-text-secondary);
+  margin-inline-start: auto;
+}
+
+.health-widget__care-chevron {
+  flex-shrink: 0;
+  color: var(--color-text-tertiary);
+}
+
+.metric-card--health-care {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.metric-card__main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  color: inherit;
+  text-decoration: none;
+}
+
 /* Zyklus-Widget (owner-only, opt-in): Mini-Fortschrittsring + Phase + nächste Periode.
    Kompakte Vorhersage-Kachel — bewusst horizontal (2×1), analog zum Health-Widget. */
 .cycle-widget {
