@@ -175,6 +175,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   second replaced the first. Now neither is saved and the app tells you to check the stock.
 - **Pantry: the cart on a product's row keeps its icon.** Tapping plus or minus on one of the
   batches of a product that is running low left an empty button there until the list was drawn again.
+- **The installer's switches show a light knob in dark mode** (#2989). The knob took the colour of
+  the card, so in dark mode it was a dark dot on a lighter track. It now stays light in both
+  themes, and the track of a switch that is on uses the same violet as in the app, so on and off
+  are told apart as clearly as there.
 - **Pantry: no double dot in front of a product's total.** With the list narrowed to one place,
   tapping plus or minus turned "1 l · 4 l in all" into "1 l · · 4 l in all" for a batch without a
   best-before date.
