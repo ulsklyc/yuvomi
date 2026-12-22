@@ -543,6 +543,88 @@ test('4c: a page overtaken by the next one never shows', async () => {
   assert.equal(await tab.page.$('.notes-page, #fab-new-note'), null, 'nothing of the notes page');
 });
 
+/** The shift plan could not load, and offers to try again. */
+const PLAN_RETRY = '.schedule-body .empty-state[role="alert"] .empty-state__cta';
+/** The shift plan with its tab, no longer the error in its place. */
+const PLAN = '.schedule-page .schedule-body:not(:has(.empty-state[role="alert"]))';
+
+// Health and the shift plan write their address once their answers are in: a shorter or an old
+// one becomes the one of the open area. The answers come here while the next page is on its way:
+// the address is its own already, the page left behind still stands. Once that one is emptied,
+// the shift plan fails before it reaches the address, and a case that waits for the new page is
+// green without a guard.
+for (const { path, holds, frame, when } of [
+  { path: '/health', holds: ['/api/v1/health/'], frame: '', when: 'before it draws' },
+  { path: '/schedule', holds: ['/api/v1/schedule/'], frame: '', when: 'before it draws' },
+  // The frame stands, the open tab waits for answers of its own.
+  { path: '/schedule', holds: ['/api/v1/schedule/', '/api/v1/calendar/holidays'], frame: PLAN, when: 'while its tab loads' },
+  // The way there ended with the error, so nothing tells the page at once that it is left.
+  { path: '/schedule', holds: ['/api/v1/schedule/', '/api/v1/calendar/holidays'], frame: PLAN, when: 'after a retry' },
+]) {
+  test(`4c: ${path}, left ${when}, keeps off the address of the next page`, async () => {
+    const tab = await app();
+    await tab.load('/notes');
+    const retry = when === 'after a retry';
+    if (retry) {
+      const TYPES = '/api/v1/schedule/shift-types';
+      const types = await tab.page.evaluate((url) => fetch(url).then((answer) => answer.json()), TYPES);
+      assert.ok(types.data.length, 'the case is real: without a shift type the plan opens another tab, one that waits for nothing');
+      tab.stub('GET', TYPES, { error: 'no' }, 500);
+      await tab.go(path);
+      await tab.until(`document.querySelector(${JSON.stringify(PLAN_RETRY)})`, 'the error with its retry');
+      tab.takeErrors();
+      tab.stub('GET', TYPES, types);
+    }
+    await tab.page.evaluate((prefixes) => {
+      const w = /** @type {any} */ (window);
+      const real = window.fetch;
+      w.__held = [];
+      w.__asked = [];
+      w.__letGo = () => Promise.allSettled(w.__held.splice(0).map((/** @type {() => Promise<unknown>} */ go) => go()));
+      // An answer can lead to the next question: until nothing is held any more, and then a while.
+      w.__letAllGo = async () => {
+        for (let quiet = 0; quiet < 3; quiet += 1) {
+          if (w.__held.length) { await w.__letGo(); quiet = 0; }
+          await new Promise((resolve) => setTimeout(resolve, 100));
+        }
+      };
+      window.fetch = (input, init) => {
+        const url = String(input instanceof Request ? input.url : input);
+        if (!prefixes.some((prefix) => url.includes(prefix))) return real(input, init);
+        w.__asked.push(url.replace(/^.*\/api\/v1/, ''));
+        // Asked at once, only the answer is held: letting go does not wait for the network.
+        const answer = real(input, init);
+        answer.catch(() => {});
+        return new Promise((resolve, reject) => {
+          w.__held.push(() => answer.then(resolve, reject));
+        });
+      };
+    }, holds);
+    if (retry) await tab.page.click(PLAN_RETRY);
+    else await tab.page.evaluate((to) => { void (/** @type {any} */ (window)).yuvomi.navigate(to); }, path);
+    await tab.until('window.__held.length > 0', `${path} to wait for its data`);
+    if (frame) {
+      await tab.until(`document.querySelector(${JSON.stringify(frame)}) ? window.__held.length > 1 : void window.__letGo()`, `${path} to stand and wait for its tab`);
+    }
+    await tab.page.evaluate('window.__asked = []; undefined');
+
+    // From here on the network is slow: the module of the next page takes its time.
+    await tab.page.emulateNetworkConditions({ latency: 1000, download: -1, upload: -1 });
+    await tab.page.evaluate(() => { void (/** @type {any} */ (window)).yuvomi.navigate('/shopping'); });
+    await tab.until('location.pathname === "/shopping"', 'the address of the next page');
+    if (frame) assert.ok(await tab.page.$(frame), 'the case is real: the page left behind still stands');
+    await tab.page.evaluate('window.__letAllGo()');
+    await tab.page.emulateNetworkConditions(null);
+    await tab.until('document.querySelector(".shopping-page")', 'the next page');
+    assert.deepEqual(await tab.page.evaluate('({ address: location.pathname, entry: history.state?.path })'), { address: '/shopping', entry: '/shopping' });
+    if (!frame) {
+      // The shift plan still finishes its first load (the days of each pattern), then it stops.
+      const asked = /** @type {string[]} */ (await tab.page.evaluate('window.__asked'));
+      assert.deepEqual(asked.filter((url) => !/^\/schedule\/patterns\/\d+\/days$/.test(url)), [], 'the page left behind opens no area any more');
+    }
+  });
+}
+
 // Replaces: frontend-audit "ein AbortController je Seitenaufbau ... (#976)".
 // In part: unknown-route "ein Seitenabbruch ..." (the end, not its reason).
 test('4c: whatever a page tied to its lifetime ends when the page is left', async () => {

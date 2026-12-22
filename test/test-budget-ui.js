@@ -13,7 +13,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { withoutHtmlComments } from './source-text.js';
 import { eachRule } from './css-rules.js';
 import { installMiniDom } from './mini-dom.js';
-import { pageSourceFiles, pageSource } from './page-files.js';
+import { pageSourceFiles, pageSource, routerSource } from './page-files.js';
 import { appSources } from './app-sources.js';
 // A part of the budget folder as it stands (budget PR 3d: no reconstructed budget.js any more).
 const budgetPartSource = (/** @type {string} */ file) => readFileSync(new URL(`../public/pages/budget/${file}`, import.meta.url), 'utf8');
@@ -404,7 +404,7 @@ test('keine Datenreihe deckt sich mit dem Modulton einer Seite, die Diagramme ze
   );
 
   // 2. Modul je Seite aus der deklarativen Routentabelle.
-  const router = read('../public/router.js');
+  const router = routerSource();
   const moduleOf = new Map();
   for (const m of router.matchAll(/page:\s*'\/pages\/([^']+)'[^}]*?module:\s*'([^']+)'/g)) {
     moduleOf.set(m[1], m[2]);
@@ -784,7 +784,7 @@ test('keine Seite schreibt einen Dezimaltrenner von Hand um', () => {
   // Ausgabe schaute sich den Trenner vorher aus der Eingabe ab (`useComma`) - eine
   // aus Mealie gespiegelte "1.5" blieb damit auch in einer deutschen Oberflaeche
   // eine "1.5". Verhalten in test-meals.js.
-  const rezept = withoutComments(read('../public/utils/scale-quantity.js'));
+  const rezept = withoutComments(read('../public/utils/scale-quantity.ts'));
   const skalieren = rezept.match(/function scaleQuantityText[\s\S]*?\n\}/);
   assert.ok(skalieren, 'scaleQuantityText nicht gefunden');
   assert.match(skalieren[0], /toDecimalString\(/,
@@ -3149,7 +3149,7 @@ test('#1668: jeder Grund der Budget-Routen ist eingeordnet, jedes Feld gibt es, 
   }
   // "Gibt es nicht mehr" sagt die Verwaltung ueber CASE_MESSAGES (#1909).
   const READ_VIA_CASE_MESSAGES = ['budget_category_not_found', 'budget_subcategory_not_found'];
-  const caseMessages = read('../public/utils/friendly-error.js');
+  const caseMessages = read('../public/utils/friendly-error.ts');
   for (const reason of READ_VIA_CASE_MESSAGES) {
     assert.ok(atServer.has(reason), `${reason} schickt der Server nicht mehr`);
     assert.ok(caseMessages.includes(`['${reason}',`), `${reason} hat keinen Satz in CASE_MESSAGES`);
@@ -3325,7 +3325,7 @@ test('R16 Budget: Gewichte kommen aus den Tokens, ohne !important - und der Betr
  * Schichtplan hatte sie nicht. Verhalten am Baustein, nicht am Quelltext.
  * Gegen den Stand davor rot gelaufen (Baustein fehlte). */
 test('R16: der Zeitraum-Stepper ist ein Baustein - Reihenfolge, Namen, Reset-Regel', async () => {
-  const { periodStepperHtml, syncPeriodReset } = await import('../public/utils/period-stepper.js');
+  const { periodStepperHtml, syncPeriodReset } = await import('../public/utils/period-stepper.ts');
   const html = periodStepperHtml({
     prev: { id: 'p', label: 'Vorheriger Monat' },
     value: { id: 'v', className: 'x__label', text: 'Mai <2026>', live: true },
@@ -4483,7 +4483,7 @@ test('#1781: der Reiterwechsel nimmt den angefragten Monat mit, nicht den noch g
 /* Der Wisch (utils/period-swipe.js) blendet nach onStep das erste Kind des
  * Traegers ein. Hat der Schritt nicht gezeichnet, ist das noch das ALTE Panel.
  * Gemessen an der echten Geste: Finger auf, Finger weiter, Finger ab. */
-const periodSwipe = await import('../public/utils/period-swipe.js');
+const periodSwipe = await import('../public/utils/period-swipe.ts');
 
 async function wischVor(onStep) {
   const klassen = [];
@@ -5127,7 +5127,7 @@ test('R21 S7 / R24 E2: die Abos stehen in der Bahn - Kurzzeile und Liste links, 
 // Taste, die auf den Knopf zeigt (RTL gespiegelt). Ausgeloest wird der Knopf.
 // --------------------------------------------------------
 test('Zeitraum-Stepper: Links/Rechts loesen den Pfeil aus, RTL gespiegelt, mit Modifikator nichts', async () => {
-  const { wirePeriodArrowKeys, periodArrowKeys } = await import('../public/utils/period-stepper.js');
+  const { wirePeriodArrowKeys, periodArrowKeys } = await import('../public/utils/period-stepper.ts');
   assert.deepEqual(periodArrowKeys(false), { prev: 'ArrowLeft', next: 'ArrowRight' });
   assert.deepEqual(periodArrowKeys(true), { prev: 'ArrowRight', next: 'ArrowLeft' });
   const clicks = [];

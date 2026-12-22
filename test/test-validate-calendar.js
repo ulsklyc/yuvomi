@@ -437,7 +437,7 @@ test('a check with a reason of its own keeps it: the schema carries only type an
 
 test('PUT keeps a stored recurrence rule of any length: the edit form sends it back unchanged', async () => {
   // A synced series (CalDAV, Google) stores its rule as the server sends it,
-  // without a length limit, and public/rrule-ui.js getRRuleValues() sends the
+  // without a length limit, and public/rrule-ui.ts getRRuleValues() sends the
   // stored rule back when its fields were not touched. The handler takes a
   // rule equal to the stored one unchecked (#756); the schema of the update
   // must not refuse it first (no `maxLength` there).

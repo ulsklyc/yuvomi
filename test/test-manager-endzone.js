@@ -46,7 +46,7 @@ const { __test: subscriptions } = /** @type {any} */ (await import('../public/pa
 // The quick-links manager renders with lit-html since Phase 3, P2: lit-html needs a real DOM
 // (TreeWalker, <template>) and does not load on test/mini-dom.js. Its cases here moved to the
 // browser (test:quick-links-browser, test:component-harness) - see each former case below.
-const { sortableSet } = await import('../public/utils/sortable.js');
+const { sortableSet } = await import('../public/utils/sortable.ts');
 const { __test: family } = await import('../public/settings/pages/admin-family.js');
 
 // ---------------------------------------------------------------------------
@@ -398,7 +398,7 @@ test('Familie: Einladung widerrufen steht im Mehr-Menue (danger)', () => {
 // ---------------------------------------------------------------------------
 
 test('sortableSet: clear() gibt alle frei, eine nach dem Schliessen fertige Instanz stirbt sofort', async () => {
-  assert.equal(typeof sortableSet, 'function', 'utils/sortable.js exportiert sortableSet');
+  assert.equal(typeof sortableSet, 'function', 'utils/sortable.ts exportiert sortableSet');
   const destroyed = [];
   let release;
   const late = new Promise((r) => { release = r; });
@@ -511,8 +511,8 @@ function fakeList(ids, extra = {}) {
 }
 
 test('restoreOrder: haengt die Zeilen in die gespeicherte Folge zurueck', async () => {
-  const { restoreOrder } = await import('../public/utils/sortable.js');
-  assert.equal(typeof restoreOrder, 'function', 'utils/sortable.js exportiert restoreOrder');
+  const { restoreOrder } = await import('../public/utils/sortable.ts');
+  assert.equal(typeof restoreOrder, 'function', 'utils/sortable.ts exportiert restoreOrder');
   const list = fakeList([2, 1, 3]);
   restoreOrder(list, [1, 2, 3], (row) => row.dataset.id);
   assert.deepEqual(list.order(), ['1', '2', '3']);

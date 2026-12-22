@@ -26,7 +26,7 @@
  * Ausfuehren: keine eigene Suite - Helfer der Budget-Suiten; sie registrieren
  * test/test-browser-loader.mjs selbst.
  */
-import { setPermissions, clearPermissions } from '../public/permissions.js';
+import { setPermissions, clearPermissions } from '../public/permissions.ts';
 import { installGlobals, settle, stage, frozenDate, PlainEvent } from './overview-harness/stage.js';
 import { budgetMeta } from './budget-meta.js';
 

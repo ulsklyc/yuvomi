@@ -17,7 +17,7 @@
 import { nothing } from 'lit-html';
 import { Directive, PartType, directive } from 'lit-html/directive.js';
 import type { ChildPart, PartInfo } from 'lit-html/directive.js';
-import { REVEAL_ATTR } from '/utils/swipe-row.js';
+import { REVEAL_ATTR } from '/utils/swipe-row.ts';
 import { fragmentOf } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 

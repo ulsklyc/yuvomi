@@ -2,7 +2,7 @@
  * The content of a settings leaf: its sections, the skeleton while they load, and their reveal in order.
  */
 import { t } from '/i18n.js';
-import { renderSkeletonList, placeSkeletonUntilContent } from '/utils/skeleton.js';
+import { renderSkeletonList, placeSkeletonUntilContent } from '/utils/skeleton.ts';
 import { createRetryState } from '../components.ts';
 import { watchLeafForms } from '../dirty-guard.ts';
 import { settingsSheetSections, type SettingsDomain, type SettingsLeaf, type SettingsSection, type SettingsUser } from '../registry.ts';

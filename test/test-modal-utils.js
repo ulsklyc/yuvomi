@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { eachRule } from './css-rules.js';
-import { healthSource, pageSource } from './page-files.js';
+import { healthSource, pageSource, routerSource } from './page-files.js';
 import { appSources } from './app-sources.js';
 
 // /i18n.js wird durch test-browser-loader.mjs gemockt (--loader Flag)
@@ -1281,7 +1281,7 @@ test('_tryRefocus schreibt das tatsaechlich gesetzte Ziel in den Merker zurueck'
 // 1:1 gewichen (vorher `translateY(24px)` fuer 50px Weg, jetzt 40px).
 // --------------------------------------------------------
 const { __test: modalInternals } = await import('../public/components/modal.js');
-const sheetDrag = await import('../public/utils/sheet-drag.js');
+const sheetDrag = await import('../public/utils/sheet-drag.ts');
 
 function fakeSheet({ wire = (panel) => modalInternals.wireSheetSwipe(panel), top = 100 } = {}) {
   const handlers = {};
@@ -1501,7 +1501,7 @@ test('Sheet-Griff: sichtbar im hellen Theme, in der Kopfzone statt ueber einem l
 
 test('Sheet-Grammatik: das Mehr-Blatt zieht ueber denselben Helfer wie der Dialog und federt per translate zurueck', () => {
   const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
-  const router = read('../public/router.js');
+  const router = routerSource();
   const layout = read('../public/styles/layout.css');
   assert.match(router, /wireSheetDrag\(sheet, \{[\s\S]{0,200}resetAfterDismiss: true/);
   assert.doesNotMatch(router, /clientY - _touchStartY > 60/, 'die alte Geste (erst bei touchend, ab 60px) ist weg');

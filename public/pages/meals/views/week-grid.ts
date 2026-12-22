@@ -11,7 +11,7 @@ import { draw } from '/utils/lit-draw.ts';
 import { recipeAllowsMealType } from '/shared/recipe-meal-types.ts';
 import { mountEmptyState, mountLoadError } from '/utils/empty-state.ts';
 import { zonedWeekday } from '/shared/timezone.ts';
-import { wireRecipeThumbs } from '/utils/recipe-thumb.js';
+import { wireRecipeThumbs } from '/utils/recipe-thumb.ts';
 import { navigate } from '/shell/navigation.ts';
 import { state, mealsState } from '../state.ts';
 import { DAY_NAMES, MEAL_TYPES, addDays, dayLongName, formatDayDate, isToday } from '../common.ts';

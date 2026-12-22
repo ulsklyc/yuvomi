@@ -31,9 +31,9 @@ import { toggleRowHtml } from '/components/toggle-row.ts';
 import { colorPickerHtml, setColorPickerValue, wireColorPicker } from '/utils/color-picker.ts';
 import { USER_COLOR_DEFAULT } from '/utils/color.ts';
 import { assigneeIdsOf, buildAssigneeMenu } from '/settings/assignee-menu.ts';
-import { formRowHtml, formRowsHtml } from '/utils/form-row.js';
-import { rowActionEl } from '/utils/row-action.js';
-import { loadErrorSentence, errorSentence, isAlreadyDeleted } from '/utils/friendly-error.js';
+import { formRowHtml, formRowsHtml } from '/utils/form-row.ts';
+import { rowActionEl } from '/utils/row-action.ts';
+import { loadErrorSentence, errorSentence, isAlreadyDeleted } from '/utils/friendly-error.ts';
 
 function formatSyncTime(value) {
   if (!value) return null;

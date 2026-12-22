@@ -6,22 +6,22 @@ import {
 } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
 import { esc, REQUIRED_MARK } from '/utils/html.ts';
-import { initials } from '/utils/initials.js';
+import { initials } from '/utils/initials.ts';
 import { prefersInkText } from '/utils/contrast.ts';
 import { USER_COLORS, USER_COLOR_DEFAULT } from '/utils/color.ts';
 import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.ts';
 import { sortMembers } from '/utils/member-order.ts';
-import { makeSortable } from '/utils/sortable.js';
+import { makeSortable } from '/utils/sortable.ts';
 import { vibrate } from '/utils/ux.js';
-import { rowMenuHtml } from '/utils/row-action.js';
-import { installPopoverMenus } from '/utils/popover-menu.js';
+import { rowMenuHtml } from '/utils/row-action.ts';
+import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { openModal, closeModal, captureModalContext, captureOpenContext, isModalContextCurrent, confirmModal, refocusAfterRender, reportFieldErrors, constraintErrors } from '/components/modal.js';
 import { createRetryState, settingSwitchRowHtml } from '/settings/components.ts';
 import { formSwitchRowHtml } from '/components/toggle-row.ts';
-import { formRowHtml, formRowsHtml } from '/utils/form-row.js';
+import { formRowHtml, formRowsHtml } from '/utils/form-row.ts';
 import { birthDateControlHtml, wireBirthDateField } from '/utils/birth-date.ts';
 import { mediaPickerBadgeHtml } from '/utils/media-picker.ts';
-import { errorSentence, isGone, loadErrorSentence } from '/utils/friendly-error.js';
+import { errorSentence, isGone, loadErrorSentence } from '/utils/friendly-error.ts';
 import {
   renderUserMultiSelect, getSelectedUserIds, bindUserMultiSelect,
 } from '/components/user-multi-select.js';

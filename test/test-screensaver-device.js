@@ -24,7 +24,7 @@ import { readFileSync } from 'node:fs';
 // subclass of the mock would lose its getHours() (the night-hours cases below).
 const RealDate = Date;
 
-const prefs = await import('../public/utils/screensaver-idle.js');
+const prefs = await import('../public/utils/screensaver-idle.ts');
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
 function makeStorage(entries = {}) {
@@ -669,7 +669,7 @@ test('night hours: across midnight and within one day, on the household clock', 
 
 test('the wall dims in the hours chosen on this device (#2234)', async () => {
   await page();
-  const { isWallNight } = await import('../public/utils/wall-mode.js');
+  const { isWallNight } = await import('../public/utils/wall-mode.ts');
   const at = new Date(Date.parse('2026-10-08T14:30:00Z')); // 20:00 in Kolkata
   setZone('Asia/Kolkata');
   try {

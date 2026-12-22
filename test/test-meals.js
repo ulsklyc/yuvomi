@@ -1879,7 +1879,7 @@ test('R20: die Typ-Chips tragen den Punkt ihres Mahlzeit-Tons, in beiden Dialoge
 // Markup, beide durch denselben Serialisierer (das Original per foreign()).
 // --------------------------------------------------------
 const { readRowTemplate } = await import('../public/pages/meals/dialogs/read-rows.ts');
-const { readRowHtml } = await import('../public/utils/read-row.js');
+const { readRowHtml } = await import('../public/utils/read-row.ts');
 const { html: litHtml } = await import('lit-html');
 const { foreign } = await import('../public/utils/lit-draw.ts');
 /** Markup mit sortierten Attributen: die Vorlage setzt gebundene Attribute nach den festen. */

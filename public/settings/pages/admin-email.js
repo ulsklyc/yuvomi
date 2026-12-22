@@ -6,9 +6,9 @@
 import { email } from '/api.js';
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.ts';
-import { createInlineError, settingRowHtml } from '/settings/components.ts';
+import { createInlineError, createRetryState, settingRowHtml } from '/settings/components.ts';
 import { reportFieldError, reportFieldErrors } from '/components/modal.js';
-import { errorSentence } from '/utils/friendly-error.js';
+import { errorSentence, loadErrorSentence } from '/utils/friendly-error.ts';
 
 // Dieselbe Pruefung wie server/routes/email.js (emailConfigRefusal): der
 // Server lehnt ab, die Seite sagt es schon vorher und am Feld.
@@ -82,13 +82,22 @@ const FIELD_IDS = {
   fromName: 'email-fromname',
 };
 
-export async function render(container, { user } = {}) {
-  let cfg = { ...DEFAULTS };
+export async function render(container) {
+  let cfg;
   try {
     const res = await email.getConfig();
-    cfg = { ...DEFAULTS, ...(res?.data ?? {}) };
-  } catch (_) {
-    // Fall back to an empty form if the config cannot be loaded.
+    // Der Server schickt immer alle Felder unter `data`. Ohne `data` ist es nicht
+    // seine Antwort (Anmeldeseite eines Proxys: api.js macht daraus `null`) und
+    // nicht "nie eingerichtet".
+    if (!res?.data) throw new Error('email config: answer without data');
+    cfg = { ...DEFAULTS, ...res.data };
+  } catch (error) {
+    // Kein Formular aus Vorgaben: wer es speichert, ueberschreibt die Konfiguration (#3432).
+    container.replaceChildren(createRetryState({
+      message: loadErrorSentence(error) ?? t('common.errorGeneric'),
+      onRetry: () => render(container),
+    }));
+    return;
   }
 
   container.replaceChildren();

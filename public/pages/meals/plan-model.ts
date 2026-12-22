@@ -4,7 +4,7 @@
  */
 
 import { recipeSupportsMealType, recipeAllowsMealType } from '/shared/recipe-meal-types.ts';
-import { mealPayloadFromRecipe } from '/utils/recipe-to-meal.js';
+import { mealPayloadFromRecipe } from '/utils/recipe-to-meal.ts';
 import { MEAL_TYPE_KEYS } from '/utils/meal-types.ts';
 import { addDays } from './common.ts';
 import type { Meal, Recipe } from './types.ts';

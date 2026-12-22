@@ -10,8 +10,8 @@ import {
   settingSwitchRowHtml,
 } from '/settings/components.ts';
 import { getPreferences, savePreferences } from '/settings/preferences-cache.ts';
-import { formRowHtml, formRowsHtml } from '/utils/form-row.js';
-import { errorSentence, isAlreadyDeleted, isGone, loadErrorSentence } from '/utils/friendly-error.js';
+import { formRowHtml, formRowsHtml } from '/utils/form-row.ts';
+import { errorSentence, isAlreadyDeleted, isGone, loadErrorSentence } from '/utils/friendly-error.ts';
 
 /** Das Pflichtzeichen hinter einem Etikett - Markup, kein Text (aria-hidden). */
 import { esc, REQUIRED_MARK } from '/utils/html.ts';

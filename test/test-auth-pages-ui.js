@@ -14,6 +14,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 import { eachRule } from './css-rules.js';
+import { routerSource } from './page-files.js';
 
 /**
  * Attrappen statt DOM-Knoten: flagField/showAuthError/hideAuthError lesen nur
@@ -135,7 +136,7 @@ test('R18: die Bildmarke ist docs/logo.svg - eine Quelle, feste Farben, beide St
   assert.match(body('.brand-mark__circles'), /fill-opacity:\s*0\.82/);
 
   // Beide Stellen nehmen die eine Quelle, und keine baut die Marke daneben.
-  const router = read('../public/router.js');
+  const router = routerSource();
   assert.match(router, /logomark\.insertAdjacentHTML\('beforeend', brandMarkSvg\(\)\);/, 'die Seitenleiste nimmt die eine Marke');
   assert.match(ui, /import \{ brandMarkSvg \} from '\/utils\/brand-mark\.(?:js|ts)';/);
   for (const [name, src] of [['router.js', router], ['auth-ui.js', ui]]) {

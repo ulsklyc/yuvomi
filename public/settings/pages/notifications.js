@@ -2,13 +2,13 @@
  * Settings-Seite: Push-Benachrichtigungen (pro Gerät) und Admin-Notification-Channels.
  */
 import { t } from '/i18n.js';
-import { pushSupported, pushStatus, enablePush, disablePush, repairPush } from '/push.js';
+import { pushSupported, pushStatus, enablePush, disablePush, repairPush } from '/push.ts';
 import { api, notifications } from '/api.js';
 import { confirmModal, reportFieldErrors, constraintErrors } from '/components/modal.js';
 import { esc } from '/utils/html.ts';
-import { errorSentence } from '/utils/friendly-error.js';
+import { errorSentence } from '/utils/friendly-error.ts';
 import { emptyStateHTML } from '/utils/empty-state.ts';
-import { getPwaInstallState } from '/utils/pwa-install.js';
+import { getPwaInstallState } from '/utils/pwa-install.ts';
 import { settingSwitchRowHtml } from '/settings/components.ts';
 import { toggleRowHtml } from '/components/toggle-row.ts';
 

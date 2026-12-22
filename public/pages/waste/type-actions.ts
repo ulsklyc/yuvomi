@@ -5,8 +5,8 @@
 
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
-import { showToast } from '/utils/toast-show.js';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
+import { showToast } from '/utils/toast-show.ts';
 import { TYPE_PRESETS } from './constants.ts';
 import { state } from './state.ts';
 import { isUnscheduledType, presetLabel } from './common.ts';

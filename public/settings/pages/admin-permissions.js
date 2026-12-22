@@ -23,19 +23,19 @@
 import { api, auth } from '/api.js';
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.ts';
-import { initials } from '/utils/initials.js';
+import { initials } from '/utils/initials.ts';
 import { prefersInkText } from '/utils/contrast.ts';
 import { confirmModal, refocusAfterRender } from '/components/modal.js';
-import { attachSegmentIndicator } from '/utils/segment-indicator.js';
+import { attachSegmentIndicator } from '/utils/segment-indicator.ts';
 import { wireScrollFade } from '/utils/ux.js';
 import { createRetryState, hintFoldHtml, settingRowHtml } from '/settings/components.ts';
-import { resolveExtensionLabel } from '/utils/extension-i18n.js';
-import { errorSentence, loadErrorSentence } from '/utils/friendly-error.js';
+import { resolveExtensionLabel } from '/utils/extension-i18n.ts';
+import { errorSentence, loadErrorSentence } from '/utils/friendly-error.ts';
 import {
   effectiveCapabilityAccess as resolveCapabilityAccess,
   isPermissionDeviation,
   parsePermissionGroup,
-} from '/utils/permission-group.js';
+} from '/utils/permission-group.ts';
 
 // ── Statik ───────────────────────────────────────────────────────────────────
 

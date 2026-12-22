@@ -23,12 +23,12 @@ import {
   settingSwitchRowHtml,
 } from '/settings/components.ts';
 import { withBusy } from '/utils/ux.js';
-import { formRowHtml, formRowsHtml } from '/utils/form-row.js';
+import { formRowHtml, formRowsHtml } from '/utils/form-row.ts';
 import { esc, REQUIRED_MARK } from '/utils/html.ts';
 import { loadFamilyUsers } from '/settings/family-users.ts';
 import { buildAssigneeMenu } from '/settings/assignee-menu.ts';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
-import { CASE_MESSAGES, errorSentence, loadErrorSentence, errorSentenceWithDetail } from '/utils/friendly-error.js';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
+import { CASE_MESSAGES, errorSentence, loadErrorSentence, errorSentenceWithDetail } from '/utils/friendly-error.ts';
 
 // Seit R23 ein eigenes Blatt (registry.js, D14; R10-R22 ein Abschnitt im
 // Blatt Kalender). Neu laden heisst, das Blatt neu zu zeichnen - nicht ueber
