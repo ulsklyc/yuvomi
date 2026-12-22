@@ -2179,7 +2179,7 @@ test('Uebersicht: die Nachfrist speichert beim Verlassen und mit Enter - ohne ei
 
 // ── #1516: Die Standard-Erinnerungsliste ohne freigegebene Liste und bei gescheiterter Abfrage ──
 
-/** Gerade genug `document` fuer createRetryState (settings/components.ts). */
+/** Gerade genug `document` fuer Blaetter, die ihr Markup als Text zeichnen; lit-html laeuft darauf nicht. */
 function fakeDocument() {
   const createElement = (tag) => {
     const listeners = {};
@@ -3278,11 +3278,7 @@ test('R18: formRowHtml baut Etikett links / Wert rechts mit verknuepftem Etikett
   const fn = components.slice(components.indexOf('export function settingRowHtml('), components.indexOf('export function settingSwitchRowHtml('));
   assert.match(fn, /return formRowHtml\(\{[\s\S]*variant: 'settings-setting-row'/, 'settingRowHtml delegiert an formRowHtml');
   assert.doesNotMatch(fn, /<div class=/, 'settingRowHtml baut kein eigenes Markup mehr');
-  const dom = components.slice(components.indexOf('export function createSettingRow('), components.indexOf('export function createStatusSummary('));
-  for (const cls of ['settings-setting-row form-row', 'settings-setting-row__copy form-row__copy', 'settings-setting-row__label form-row__label',
-    'settings-setting-row__description form-row__description', 'settings-setting-row__control form-row__control']) {
-    assert.ok(dom.includes(`'${cls}'`), `createSettingRow traegt "${cls}"`);
-  }
+  // Dieselben Klassenpaare am Knoten (createSettingRow): test-settings-components-browser.js.
 });
 
 test('R18: ein zusammengesetztes Feld ist eine benannte Gruppe, jedes Teilfeld hat einen eigenen Namen', async () => {
@@ -4179,140 +4175,8 @@ test('#1909: Rezeptdienst anlegen und Link aendern - der Satz zum Fall, sonst de
   }
 });
 
-test('#1909: die Karte eines Rezeptdienstes - Sync, Aktivieren und Loeschen sagen den Satz der App', async () => {
-  const { __test: kitchen } = await import('../public/settings/pages/modules-kitchen.ts');
-  const { recipeProviders } = await import('/api.js');
-  const { installMiniDom, MiniElement } = await import('./mini-dom.js');
-  const vorher = {
-    syncAccount: recipeProviders.syncAccount, updateAccount: recipeProviders.updateAccount,
-    deleteAccount: recipeProviders.deleteAccount, window: globalThis.window,
-    addEventListener: MiniElement.prototype.addEventListener,
-  };
-  const deinstalliere = installMiniDom();
-  const toasts = [];
-  globalThis.window = { ...(globalThis.window ?? {}), yuvomi: { showToast: (text, kind) => toasts.push([text, kind]) } };
-  // Der Mini-DOM merkt sich nur, DASS ein Listener haengt - hier braucht der
-  // Test den Handler selbst, um ihn zu fahren.
-  MiniElement.prototype.addEventListener = function merke(typ, fn) { this.listener = typ; (this.handlers ??= {})[typ] = fn; };
-
-  /** Baut die Karte und liefert die Knoepfe nach ihrer Beschriftung. Gesammelt
-   *  wird beim Erzeugen: der Mini-DOM haengt den Sync-Knopf (ohne nodeType) nicht
-   *  in die Zusammenfassung, sein Handler haengt trotzdem daran. */
-  const karte = (refresh) => {
-    const gebaut = [];
-    const erzeuge = globalThis.document.createElement;
-    globalThis.document.createElement = (tag) => { const el = erzeuge(tag); gebaut.push(el); return el; };
-    try {
-      kitchen.renderProviderAccount(/** @type {any} */ (new MiniElement('div')), {
-        id: 7, provider: 'mealie', name: 'Kueche', baseUrl: 'https://mealie.example', enabled: 1, lastSync: null, lastError: null, recipeCount: 3,
-      }, refresh);
-    } finally {
-      globalThis.document.createElement = erzeuge;
-    }
-    const knoepfe = Object.fromEntries(gebaut.filter((el) => el.tagName === 'button').map((el) => [el.textContent, el]));
-    for (const name of ['settings.syncNow', 'settings.recipeProviderDisable', 'common.delete']) assert.ok(knoepfe[name], `Knopf ${name} gebaut`);
-    return knoepfe;
-  };
-  const klick = (knopf) => knopf.handlers.click();
-
-  try {
-    for (const [knopf, setze, allgemein] of [
-      ['settings.syncNow', (f) => { recipeProviders.syncAccount = f; }, 'settings.recipeProviderSyncFailed'],
-      ['settings.recipeProviderDisable', (f) => { recipeProviders.updateAccount = f; }, 'common.errorGeneric'],
-    ]) {
-      // Ein Fehler ohne bekannten Fall: der allgemeine Satz der Stelle, der Knopf geht wieder.
-      let nachgeladen = 0;
-      let knoepfe = karte(async () => { nachgeladen += 1; });
-      setze(async () => { throw absage(500); });
-      toasts.length = 0;
-      await klick(knoepfe[knopf]);
-      assert.deepEqual(toasts, [[allgemein, 'danger']], `${knopf}: allgemeiner Satz statt Servertext`);
-      assert.equal(knoepfe[knopf].disabled, false, `${knopf}: der Knopf geht wieder`);
-      assert.equal(nachgeladen, 0, `${knopf}: kein Nachladen ohne Grund`);
-
-      // Das Konto ist weg: sein Satz, und die Liste kommt frisch.
-      knoepfe = karte(async () => { nachgeladen += 1; });
-      setze(async () => { throw KONTO_WEG(); });
-      toasts.length = 0;
-      await klick(knoepfe[knopf]);
-      assert.deepEqual(toasts, [['settings.recipeProviderErrorAccountGone', 'danger']], `${knopf}: der Satz zum Fall`);
-      assert.equal(nachgeladen, 1, `${knopf}: die Liste kommt frisch`);
-    }
-
-    // Loeschen, das ein anderer Admin schon erledigt hat, ist erledigt.
-    let nachgeladen = 0;
-    let knoepfe = karte(async () => { nachgeladen += 1; });
-    recipeProviders.deleteAccount = async () => { throw KONTO_WEG(); };
-    toasts.length = 0;
-    await klick(knoepfe['common.delete']);
-    assert.deepEqual(toasts, [['settings.recipeProviderAccountDeleted', 'success']], 'schon geloescht ist kein Fehler');
-    assert.equal(nachgeladen, 1);
-
-    // Jeder andere Fehler beim Loeschen bleibt einer - mit dem allgemeinen Satz.
-    knoepfe = karte(async () => { nachgeladen += 1; });
-    recipeProviders.deleteAccount = async () => { throw absage(500); };
-    toasts.length = 0;
-    await klick(knoepfe['common.delete']);
-    assert.deepEqual(toasts, [['common.errorGeneric', 'danger']]);
-  } finally {
-    MiniElement.prototype.addEventListener = vorher.addEventListener;
-    recipeProviders.syncAccount = vorher.syncAccount;
-    recipeProviders.updateAccount = vorher.updateAccount;
-    recipeProviders.deleteAccount = vorher.deleteAccount;
-    deinstalliere();
-    globalThis.window = vorher.window;
-  }
-});
-
-test('#1909: die Karte eines Rezeptdienstes sagt die Ursache des letzten Fehlschlags als Satz der App, nie den rohen Text', async () => {
-  const { __test: kitchen } = await import('../public/settings/pages/modules-kitchen.ts');
-  const { installMiniDom, MiniElement } = await import('./mini-dom.js');
-  const deinstalliere = installMiniDom();
-  // Der rohe Text, wie Adapter und Netz ihn liefern - er darf nie auf die Karte.
-  const ROH = 'getaddrinfo ENOTFOUND mealie.internal';
-  const karte = (felder) => {
-    const container = new MiniElement('div');
-    kitchen.renderProviderAccount(/** @type {any} */ (container), {
-      id: 7, provider: 'mealie', name: 'Kueche', baseUrl: 'https://mealie.example', enabled: 1,
-      lastSync: '2026-10-19T08:00:00Z', recipeCount: 3, lastError: ROH, ...felder,
-    }, async () => {});
-    return container.textContent;
-  };
-  const zeile = (message) => `settings.recipeProviderLastError${JSON.stringify({ message })}`;
-  try {
-    for (const [felder, satz] of [
-      [{ lastErrorReason: 'recipe_providers_sync_auth_failed' }, 'settings.recipeProviderErrorSyncAuth'],
-      [{ lastErrorReason: 'recipe_providers_sync_wrong_url' }, 'settings.recipeProviderErrorSyncWrongUrl'],
-      [{ lastErrorReason: 'recipe_providers_sync_http_status', lastErrorParams: { status: 502 } },
-        `settings.recipeProviderErrorSyncStatus${JSON.stringify({ status: 502 })}`],
-      [{ lastErrorReason: 'recipe_providers_sync_timeout' }, 'settings.recipeProviderErrorSyncTimeout'],
-      [{ lastErrorReason: 'recipe_providers_sync_unreachable' }, 'settings.recipeProviderErrorSyncUnreachable'],
-      [{ lastErrorReason: 'recipe_providers_sync_certificate' }, 'settings.recipeProviderErrorSyncCertificate'],
-      [{ lastErrorReason: 'recipe_providers_sync_bad_response' }, 'settings.recipeProviderErrorSyncBadResponse'],
-      // Derselbe Fall wie beim Anlegen, derselbe Satz mit dem Schalter.
-      [{ lastErrorReason: 'recipe_providers_private_network' }, 'settings.recipeProviderErrorPrivateNetwork'],
-      // Ohne gespeicherten Fall (Bestand vor Migration 255, ein Wurf ohne
-      // Klasse), mit unbekanntem Fall oder ohne die Zahl: der allgemeine Satz.
-      [{}, 'settings.recipeProviderErrorSyncUnknown'],
-      [{ lastErrorReason: null, lastErrorParams: null }, 'settings.recipeProviderErrorSyncUnknown'],
-      [{ lastErrorReason: 'recipe_providers_sync_mystery' }, 'settings.recipeProviderErrorSyncUnknown'],
-      [{ lastErrorReason: 'recipe_providers_sync_http_status' }, 'settings.recipeProviderErrorSyncUnknown'],
-      [{ lastErrorReason: 'recipe_providers_sync_http_status', lastErrorParams: { status: '502' } }, 'settings.recipeProviderErrorSyncUnknown'],
-    ]) {
-      const text = karte(felder);
-      const name = JSON.stringify(felder);
-      assert.ok(text.includes(zeile(satz)), `${name}: die Karte sagt ${satz}, sah: ${text}`);
-      assert.equal(text.includes(ROH), false, `${name}: der rohe Text steht nicht auf der Karte`);
-      assert.ok(text.includes('settings.notConnected'), `${name}: der Zustand bleibt "nicht verbunden"`);
-    }
-    // Gegenrichtung: ohne Fehlschlag gibt es keine Fehlerzeile.
-    const gesund = karte({ lastError: null, lastErrorReason: null });
-    assert.equal(gesund.includes('settings.recipeProviderLastError'), false);
-    assert.ok(gesund.includes('settings.connected'));
-  } finally {
-    deinstalliere();
-  }
-});
+// Was die Karte eines Rezeptdienstes sagt, wenn Sync, Schalter oder Loeschen scheitern, und die
+// Ursache des letzten Fehlschlags: test-settings-components-browser.js.
 
 // Dieselbe Regel fuer die Konten der Synchronisation und die Kalender-Abos
 // (#1997). Die Schnellzugriffe der Uebersicht stehen seit Phase 3, P2 in der

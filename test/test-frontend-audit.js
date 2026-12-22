@@ -2586,28 +2586,7 @@ test('responsive settings shell defines desktop and mobile navigation layouts', 
   );
 });
 
-test('settings disclosure exposes its expanded state and controlled panel', () => {
-  const source = read('../public/settings/components.ts');
-
-  assert.match(source, /aria-expanded/);
-  assert.match(source, /aria-controls/);
-});
-
-test('settings rows programmatically label form controls and preserve descriptions', () => {
-  const source = read('../public/settings/components.ts');
-
-  assert.match(source, /let settingRowIdCounter\s*=\s*0/);
-  assert.match(source, /control\?\.matches\?\.\(['"]input,\s*select,\s*textarea,\s*button['"]\)/);
-  assert.match(source, /control\?\.querySelector\?\.\(['"]input,\s*select,\s*textarea,\s*button['"]\)/);
-  assert.match(source, /if \(formControl && !formControl\.id\)/);
-  assert.match(source, /document\.createElement\(formControl \? 'label' : 'div'\)/);
-  assert.match(source, /title\.htmlFor\s*=\s*formControl\.id/);
-  assert.match(source, /detail\.id\s*=/);
-  assert.match(source, /formControl\.getAttribute\('aria-describedby'\)/);
-  assert.match(source, /describedBy\.push\(detail\.id\)/);
-  assert.match(source, /describedBy\.join\(' '\)/);
-  assert.match(source, /formControl\.setAttribute\('aria-describedby'/);
-});
+// What a disclosure and a setting row say about their control: test-settings-components-browser.js.
 
 test('push client re-registers an orphaned subscription', () => {
   const source = read('../public/push.ts');
@@ -14118,7 +14097,8 @@ test('ob ein Seitentitel ueber einer Leiste steht, entscheidet der module:-Wert 
     const visibleTitle = hasCanonicalHead && hasTitle;
 
     if (isSection) {
-      const ownTitle = sources.some((src) =>
+      // Ohne Kommentare: ein Satz ueber das <h1> ist kein Titel.
+      const ownTitle = sources.map(stripComments).some((src) =>
         /<h1\b(?![^>]*\bsr-only\b)/.test(src) || /createElement\(\s*'h1'\s*\)/.test(src));
       if (!ownTitle) {
         offenders.push(`${mod}: Sektion mit eigener Shell, fuehrt aber keinen eigenen sichtbaren Titel`);
