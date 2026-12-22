@@ -912,7 +912,10 @@ test('the marks are one row of text links in every width, which fades where it g
 });
 
 test('the marks wait for the names of the sections, but not for a section that hangs', async () => {
-  await settings.hold('/calendar/subscriptions');
+  // This section draws nothing before its answer: until then its mark can only say
+  // the registry's name, "Feed-Abos".
+  await settings.hold('/calendar/feed');
+  const markOf = (/** @type {Awaited<ReturnType<typeof markState>>} */ state, /** @type {string} */ section) => state.marks.find((mark) => mark.section === section)?.text;
   const drawn = settings.draw(LONG_SHEET, { waitFor: '.settings-leaf' });
   try {
     await settings.page.waitForSelector('.settings-leaf[aria-busy="true"] .settings-sheet-jump', { timeout: 3000 });
@@ -924,14 +927,14 @@ test('the marks wait for the names of the sections, but not for a section that h
     assert.ok(await settings.heldCount() > 0, 'the case is real: one section still waits');
     const late = await markState(settings);
     assert.ok(late.shown, 'after the wait the marks stand');
-    // Its name in the registry is "Kalender": only the finished section can say this.
-    assert.equal(late.marks.at(-1)?.text, 'Termine', 'a finished section has its name, though another still loads');
-    assert.notEqual(late.marks[1].text, 'ICS-Abonnements', 'the one that hangs does not have it yet');
+    // The registry calls this one "Kalender": only the finished section can say "Termine".
+    assert.equal(markOf(late, 'modules-calendar'), 'Termine', 'a finished section has its name, though another still loads');
+    assert.equal(markOf(late, 'personal-feeds'), 'Feed-Abos', 'the one that hangs has the name to fall back on');
 
     await settings.release();
-    await settings.page.waitForFunction((sel) => document.querySelector(sel)?.textContent === 'ICS-Abonnements', { polling: 50, timeout: 3000 }, `${MARKS}[href$="section=personal-calendar-subscriptions"]`)
+    await settings.page.waitForFunction((sel) => document.querySelector(sel)?.textContent !== 'Feed-Abos', { polling: 50, timeout: 3000 }, `${MARKS}[href$="section=personal-feeds"]`)
       .catch(() => {});
-    assert.equal((await markState(settings)).marks[1].text, 'ICS-Abonnements', 'the late one takes its name when it arrives');
+    assert.equal(markOf(await markState(settings), 'personal-feeds'), 'Kalender-Feed exportieren', 'and takes its own when it arrives');
   } finally {
     // Also after a failed assertion: the draw must not outlive its case.
     await settings.release();
