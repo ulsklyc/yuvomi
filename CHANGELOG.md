@@ -221,6 +221,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   second replaced the first. Now neither is saved and the app tells you to check the stock.
 - **Pantry: the cart on a product's row keeps its icon.** Tapping plus or minus on one of the
   batches of a product that is running low left an empty button there until the list was drawn again.
+- **Reminders over ntfy work in every language and no longer stop the server.** The title of a
+  reminder is the name of its module in the household's language. In 15 languages, among them
+  Russian, Greek, Arabic, Chinese, Japanese, Polish, Czech and Turkish, some or all of these names
+  have characters the request could not carry: the server ended when such a reminder came due, and
+  could end again at the next start because the reminder was still waiting. Titles with umlauts or
+  accents arrived with wrong characters. All of them now arrive as written; this needs ntfy 2.4.0
+  (April 2023) or newer, and a title in plain English letters is sent as before.
 - **The installer's switches show a light knob in dark mode** (#2989). The knob took the colour of
   the card, so in dark mode it was a dark dot on a lighter track. It now stays light in both
   themes, and the track of a switch that is on uses the same violet as in the app, so on and off
