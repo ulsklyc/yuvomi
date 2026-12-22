@@ -437,7 +437,13 @@ export const MAX_EVENT_ATTEMPTS = 3;
  */
 function readFailedEvents(conn) {
   const raw = cfgGet(conn, FAILED_EVENTS_KEY);
-  return raw ? JSON.parse(raw) : {};
+  if (!raw) return {};
+  try {
+    return JSON.parse(raw);
+  } catch (err) {
+    // Nicht als leer behandeln: ein wartender Termin fiele still weg.
+    throw new Error(`[Google] sync_config.${FAILED_EVENTS_KEY} is not readable: ${/** @type {Error} */ (err).message}`);
+  }
 }
 
 /**
@@ -450,18 +456,25 @@ function writeFailedEvents(conn, all) {
 }
 
 /**
- * Schreibt das Ergebnis eines Kalender-Laufs fort und sagt, ob ein Termin noch
- * einen Versuch bekommt - dann darf der syncToken nicht vorrücken.
+ * Schreibt das Ergebnis eines Kalender-Laufs fort.
  * @param {Connection} conn
  * @param {string} calendarId
  * @param {{ seen: Set<string>, failed: Set<string> }} run alle IDs der Antwort und die gescheiterten
- * @returns {boolean}
+ * @returns {{ retry: boolean, recovered: Set<string> }} `retry`: ein Termin
+ *   bekommt noch einen Versuch, der syncToken darf nicht vorrücken. `recovered`:
+ *   gespeichert, nachdem der Token schon ohne sie weitergerückt war.
  */
 export function recordFailedEvents(conn, calendarId, { seen, failed }) {
   return withTx(conn, () => {
     const all = readFailedEvents(conn);
     const events = new Map(Object.entries(all[calendarId] ?? {}));
-    for (const id of seen) if (!failed.has(id)) events.delete(id);
+    /** @type {Set<string>} */
+    const recovered = new Set();
+    for (const id of seen) {
+      if (failed.has(id)) continue;
+      if ((events.get(id) ?? 0) >= MAX_EVENT_ATTEMPTS) recovered.add(id);
+      events.delete(id);
+    }
     let retry = false;
     for (const id of failed) {
       const attempts = (events.get(id) ?? 0) + 1;
@@ -471,23 +484,25 @@ export function recordFailedEvents(conn, calendarId, { seen, failed }) {
     if (events.size) all[calendarId] = Object.fromEntries(events);
     else delete all[calendarId];
     writeFailedEvents(conn, all);
-    return retry;
+    return { retry, recovered };
   });
 }
 
-/** So viele aufgegebene Termine holt ein Lauf je Kalender höchstens einzeln nach. */
+/** So viele gescheiterte Termine holt ein Lauf je Kalender höchstens einzeln nach. */
 const MAX_SINGLE_RETRIES = 20;
 
 /**
- * Die Termine, auf die der syncToken nicht mehr wartet, seltener versuchte zuerst.
+ * Die gescheiterten Termine, die in der Antwort dieses Laufs nicht standen,
+ * seltener versuchte zuerst. Solange der syncToken auf einen wartet, steht er
+ * in jeder Antwort; fehlt er, schickt Google ihn nicht mehr von sich aus.
  * @param {Connection} conn
  * @param {string} calendarId
- * @param {Set<string>} seen in diesem Lauf schon versucht
+ * @param {Set<string>} seen
  * @returns {string[]}
  */
-export function overdueFailedEvents(conn, calendarId, seen) {
+export function unseenFailedEvents(conn, calendarId, seen) {
   return Object.entries(readFailedEvents(conn)[calendarId] ?? {})
-    .filter(([id, attempts]) => attempts >= MAX_EVENT_ATTEMPTS && !seen.has(id))
+    .filter(([id]) => !seen.has(id))
     .sort((a, b) => a[1] - b[1])
     .slice(0, MAX_SINGLE_RETRIES)
     .map(([id]) => id);
@@ -505,14 +520,12 @@ function forgetFailedEvents(conn, calendarIds) {
 }
 
 /**
- * Wie viele Termine der ausgewählten Kalender zurzeit nicht gespeichert sind.
+ * Wie viele Termine zurzeit nicht gespeichert sind. Abgewählte Kalender haben
+ * keine Vermerke (forgetFailedEvents).
  * @param {Connection} conn
  */
 export function countFailedEvents(conn) {
-  const all = readFailedEvents(conn);
-  let count = 0;
-  for (const id of enabledCalendarIds(conn)) count += Object.keys(all[id] ?? {}).length;
-  return count;
+  return Object.values(readFailedEvents(conn)).reduce((sum, events) => sum + Object.keys(events).length, 0);
 }
 
 /**
