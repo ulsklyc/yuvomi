@@ -2552,7 +2552,7 @@ entry routes refuse to create a pair or to edit a leg's recurrence (`transfer_in
 | recurrence_virtual | INTEGER | 0/1 — 1 = virtual budgeting (period amount smoothed evenly across months) |
 | recurrence_confirm | INTEGER | NOT NULL DEFAULT 0 (migration v129, #637) — 1 = generated instances wait for confirmation before they count |
 | is_pending | INTEGER | NOT NULL DEFAULT 0 (migration v129, #637) — 1 = expected, not yet booked; visible but excluded from every total |
-| confirmed_at | TEXT | ISO 8601 (UTC) or NULL (migration v296, #3489) — when the entry went from expected to booked, on both legs of a transfer. Cleared only by setting that entry back to expected. The migration filled it (`updated_at`) for every booked occurrence of a series with `recurrence_confirm = 1` |
+| confirmed_at | TEXT | ISO 8601 (UTC) or NULL (migration v296, #3489) — when the entry went from expected to booked, on both legs of a transfer: by `PATCH /confirm`, or by setting it to booked by hand. Cleared only by setting that entry back to expected by hand: the mark protects against changes to the series, not against the user's own edit. The migration filled it (`updated_at`) for every booked occurrence of a series with `recurrence_confirm = 1` |
 | recurrence_full_amount | REAL | For virtual series: the entered period amount (`amount` then holds the monthly share) |
 | recurrence_parent_id | INTEGER | FK → Budget Entries (generated instance points to the anchor of its series). `NULL` means only "entered by hand, not generated" - whether the row anchors a series is answered by `budget_series` (migration v228, #1035) |
 | account_id | INTEGER | FK → Budget Accounts, nullable (ON DELETE SET NULL); NULL = not assigned to an account |
