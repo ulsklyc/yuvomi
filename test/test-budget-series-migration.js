@@ -356,7 +356,7 @@ test('v296: was bis dahin als bestaetigt galt, bekommt das Merkmal - sonst nicht
       is_pending, recurrence_parent_id, created_by, created_at, updated_at)
     VALUES (?, -40, 'housing', 'utilities', ?, ?, ?, ?, ?, ?, '2026-01-02T03:04:05Z', '2026-02-03T04:05:06Z')
   `);
-  const row = (title, date, { recurring = 0, confirm = 0, pending = 0, parent = null } = {}) => (
+  const row = (/** @type {string} */ title, /** @type {string} */ date, { recurring = 0, confirm = 0, pending = 0, parent = null } = {}) => (
     add.run(title, date, recurring, confirm, pending, parent, user).lastInsertRowid);
   const waiting = row('mit', '2026-01-01', { recurring: 1, confirm: 1 });
   const plain = row('ohne', '2026-01-01', { recurring: 1 });

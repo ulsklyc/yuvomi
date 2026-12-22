@@ -15,7 +15,7 @@ export const confirmationTime = () => new Date().toISOString().replace(/\.\d{3}Z
  * ueber `budget_recurrence_skipped`: das heisst "geloescht", und eine Serien-
  * Aenderung, die das verlegte Vorkommen neu baut, faende den Tag dann gesperrt.
  * Bei einer Ueberweisung fuer beide Haelften; nur der erste Umzug zaehlt.
- * @param {import('better-sqlite3-multiple-ciphers').Database} database
+ * @param {any} database
  * @param {any} occurrence  die Zeile VOR der Aenderung
  * @param {string|null|undefined} nextDate
  */
@@ -87,7 +87,7 @@ function nextDueDay(anchor, series, day) {
  * Bleibt der Rhythmus und zieht nur der Tag um (`sameRhythm`), zaehlt der ganze
  * Monat, die ganze Woche oder das ganze Jahr: vom 15. auf den 1. verlegt, faellt
  * der 1. April nicht weg, obwohl er vor dem 15. liegt.
- * @param {import('better-sqlite3-multiple-ciphers').Database} database
+ * @param {any} database
  * @param {any} anchor  der Anker VOR der Aenderung
  * @param {{ start_date?: string|null, grid_from?: string|null }|null|undefined} series  die
  *   Definition VOR der Aenderung; ohne sie (beendete Serie) gilt das Datum des Ankers
@@ -112,7 +112,7 @@ export function gridStartAfterConfirmed(database, anchor, series, today, sameRhy
  * Haelt an einer eben bestaetigten Buchung fest, bis wann sie gilt, solange das
  * Raster dafuer bekannt ist; an einer wieder offenen loescht es das. Nach dem
  * Schreiben der Zeile aufrufen, bei einer Ueberweisung vor dem Spiegeln.
- * @param {import('better-sqlite3-multiple-ciphers').Database} database
+ * @param {any} database
  * @param {number} id
  */
 export function recordCoverage(database, id) {
@@ -133,7 +133,7 @@ export function recordCoverage(database, id) {
  * faellig sind, fallen weg und entstehen beim naechsten Aufruf neu, davor
  * entsteht nichts mehr. Bestaetigte bleiben immer (#3489), und was vor heute
  * steht, ist gebucht.
- * @param {import('better-sqlite3-multiple-ciphers').Database} database
+ * @param {any} database
  * @param {number} anchorId
  * @param {string} gridStart  aus gridStartAfterConfirmed()
  * @param {string} today  YYYY-MM-DD
