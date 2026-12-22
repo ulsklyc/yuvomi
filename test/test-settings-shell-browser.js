@@ -477,6 +477,9 @@ test('a sheet with household sections draws them for the admin and leaves them o
   assert.ok(admin.sidebar.some((href) => href.startsWith('/settings/admin/')), 'and the household sheets in the sidebar');
   // An area both roles see still holds sheets only the admin may open.
   assert.ok(admin.sidebar.includes(ADMIN_ONLY_SHEET), 'and the household sheets of the modules area');
+  const household = async () => (await sidebarState()).results.filter((hit) => /^\/settings\/admin\//.test(hit.href ?? ''));
+  await searchSidebar('Einladung');
+  assert.ok((await household()).length > 0, 'the search finds a household option by this word');
   await settings.clear();
 
   await settings.draw(MIXED_SHEET, { role: 'member', waitFor: '.settings-leaf' });
@@ -488,8 +491,7 @@ test('a sheet with household sections draws them for the admin and leaves them o
   assert.ok(member.sidebar.some((href) => href.startsWith('/settings/modules/')), 'the modules area itself stays');
 
   await searchSidebar('Einladung');
-  const { results } = await sidebarState();
-  assert.deepEqual(results.filter((hit) => /^\/settings\/admin\//.test(hit.href ?? '')), [], 'the search finds no household option for a member');
+  assert.deepEqual(await household(), [], 'which the same search does not find for a member');
 });
 
 test('the root list of a member holds no household sheet', async () => {
@@ -502,4 +504,498 @@ test('the root list of a member holds no household sheet', async () => {
   const adminRows = (await rootState(phone)).rows;
   assert.ok(adminRows.some((row) => row.href?.startsWith('/settings/admin/')), 'the admin list has them');
   assert.ok(adminRows.some((row) => row.href === ADMIN_ONLY_SHEET), 'also those of the modules area');
+});
+
+// ---------------------------------------------------------------------------
+// 3a-2: the head of a sheet, its way back and its jump marks
+// Replaces, in test-settings-navigation.js: "der Rueckweg im Blatt steht im
+// klebenden Kopf, nicht im Inhalt", "R16: die Sprungmarken sind Links im Blatt,
+// eine scrollende Zeile, und springen ohne Neuaufbau", "R16: im Blatt mit
+// Sprungmarken steht die Beschreibung mobil nur im Baum", "R17: die Sprungmarken
+// heissen wie die Ueberschriften der Abschnitte, nicht wie die Registry", "R21:
+// die Sprungmarken sind Textlinks, nicht in der Optik der Auswahl-Chips", "R22
+// D13: das Siegel steht am Blatt-Titel, nicht neben "< Einstellungen"", "R22 D13:
+// die Sprungmarken zeigen den Ueberlauf mit dem geteilten Anriss" and "R24 E4:
+// das Blatt nennt sich mobil in der Leiste, mit seinem Zeichen, ohne
+// Beschreibung"; in test-typography.js "Settings zeigen auf Leaf-Seiten nur den
+// Leaf-Titel als sichtbare Hauptueberschrift"; the settings part of
+// test-mobile-chrome.js "D8"; in test-account-password-card.js "Kopf und
+// Uebersichtszeile der Einstellungen reichen das Konto an die Unterzeile weiter";
+// in test-frontend-audit.js "R20: die Einstellungsleiste beginnt mit einer
+// Sprungmarke ins Blatt".
+// ---------------------------------------------------------------------------
+
+/** Five sections: long enough for jump marks, and a module with its own mark. */
+const LONG_SHEET = '/settings/modules/calendar';
+/** Between the phone and the split: the head is off, the breadcrumb leads back. */
+const NARROW = { width: 900, height: 900, deviceScaleFactor: 1, isMobile: false, hasTouch: false };
+const OVERVIEW_OF_MODULES = '/settings?view=domain&domain=modules';
+
+/**
+ * What of the sheet's head a person SEES: an element counts only with the part
+ * no ancestor clips away, so a heading kept for the screen reader (clipped to a
+ * pixel) is in the tree and not seen.
+ * @param {Awaited<ReturnType<typeof openSettingsPage>>} frame
+ */
+function headState(frame) {
+  return frame.page.evaluate(() => {
+    const seen = (/** @type {Element | null | undefined} */ el) => {
+      if (!el || !el.getClientRects().length || getComputedStyle(el).visibility !== 'visible') return false;
+      let { left, top, right, bottom } = el.getBoundingClientRect();
+      for (let up = /** @type {Element | null} */ (el); up && up !== document.body; up = up.parentElement) {
+        if (up !== el && getComputedStyle(up).overflow === 'visible') continue;
+        const box = up.getBoundingClientRect();
+        left = Math.max(left, box.left); right = Math.min(right, box.right);
+        top = Math.max(top, box.top); bottom = Math.min(bottom, box.bottom);
+      }
+      return right - left > 1 && bottom - top > 1;
+    };
+    const inTree = (/** @type {Element | null | undefined} */ el) => Boolean(el) && Boolean(el?.getClientRects().length)
+      && getComputedStyle(/** @type {Element} */ (el)).visibility === 'visible' && !el?.closest('[aria-hidden="true"]');
+    const text = (/** @type {Element | null | undefined} */ el) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
+    const root = /** @type {HTMLElement} */ (document.getElementById('component-root'));
+    const bar = /** @type {HTMLElement | null} */ (root.querySelector('.page-toolbar'));
+    const back = bar?.querySelector('.settings-toolbar__back');
+    const name = bar?.querySelector('.settings-toolbar__leaf-name');
+    const middle = (/** @type {Element | null | undefined} */ el) => {
+      const box = el?.getBoundingClientRect();
+      return box ? (box.top + box.bottom) / 2 : NaN;
+    };
+    const description = root.querySelector('.settings-leaf-header__description');
+    const headingSeal = root.querySelector('h1 .module-seal');
+    return {
+      bar: { seen: seen(bar), height: bar?.getBoundingClientRect().height ?? 0, sealSeen: seen(bar?.querySelector(':scope > .module-seal')) },
+      back: {
+        seen: seen(back), label: back?.getAttribute('aria-label') ?? null, href: back?.getAttribute('href') ?? null,
+        word: text(back?.querySelector('.settings-toolbar__back-label')), wordSeen: seen(back?.querySelector('.settings-toolbar__back-label')), signSeen: seen(back?.querySelector('.settings-toolbar__back-icon')),
+        top: back?.getBoundingClientRect().top ?? NaN, inSheet: Boolean(root.querySelector('#settings-sheet .settings-toolbar__back')),
+      },
+      name: {
+        seen: seen(name), text: text(name), inTree: inTree(name), offset: Math.abs(middle(name) - middle(back)),
+        icon: /** @type {HTMLElement | null} */ (name?.querySelector('[data-lucide]'))?.dataset.lucide ?? null,
+      },
+      module: { seen: seen(bar?.querySelector('.settings-toolbar__module-name')), text: text(bar?.querySelector('.settings-toolbar__module-name')) },
+      breadcrumb: { seen: seen(root.querySelector('.settings-breadcrumb')), hrefs: [...root.querySelectorAll('.settings-breadcrumb a')].map((a) => a.getAttribute('href')) },
+      sidebarSeen: seen(root.querySelector('.settings-shell__navigation')),
+      headings: [...root.querySelectorAll('h1')].map((h) => ({ text: text(h), seen: seen(h), inTree: inTree(h) })),
+      description: { text: text(description), seen: seen(description), inTree: inTree(description) },
+      headingSeal: { seen: seen(headingSeal), inTree: inTree(headingSeal), width: headingSeal?.getBoundingClientRect().width ?? 0, drawn: Boolean(headingSeal?.querySelector('svg, i')) },
+    };
+  });
+}
+
+/** What a custom property of the app resolves to where it is used, e.g. '--color-accent' as a colour. */
+/** @param {Awaited<ReturnType<typeof openSettingsPage>>} frame @param {'color' | 'fontSize' | 'width'} property @param {string} token */
+function tokenValue(frame, property, token) {
+  return frame.page.evaluate((prop, name) => {
+    const probe = document.createElement('span');
+    probe.style.display = 'inline-block';
+    probe.style[/** @type {'color'} */ (prop)] = `var(${name})`;
+    document.querySelector('.settings-page')?.append(probe);
+    const value = getComputedStyle(probe)[/** @type {'color'} */ (prop)];
+    probe.remove();
+    return value;
+  }, property, token);
+}
+
+test('on a phone the head of a sheet is one row: the way back as a sign, the mark of the sheet and its name', async () => {
+  await phone.draw(LONG_SHEET, { waitFor: '.settings-leaf' });
+  const head = await headState(phone);
+  assert.ok(head.back.seen && head.back.signSeen, 'the way back stands in the head');
+  assert.deepEqual([head.back.word, head.back.wordSeen], ['Einstellungen', false], 'beside the name it is a sign, its word is there and not seen');
+  assert.equal(head.back.label, 'Zurück zu Einstellungen', 'which says its word to a screen reader');
+  assert.equal(head.breadcrumb.seen, false, 'one way back, not two');
+  assert.equal(head.module.seen, false, 'the name of the module steps aside');
+
+  assert.ok(head.name.seen, 'the sheet names itself in the head');
+  assert.equal(head.name.text, 'Kalender');
+  assert.equal(head.name.icon, 'calendar', 'with the mark of the sheet, not the gear of the settings');
+  assert.ok(head.name.offset <= 2, 'in one row with the way back');
+
+  // The name in the head is a picture; the outline keeps the sheet's own heading.
+  assert.equal(head.name.inTree, false, 'the name in the head is not read twice');
+  assert.deepEqual(head.headings, [{ text: 'Kalender', seen: false, inTree: true }], 'the one heading stays in the tree');
+  assert.ok(head.description.text.length > 10 && head.description.inTree, 'the description stays for the screen reader');
+  assert.equal(head.description.seen, false, 'and takes no room above the first control');
+});
+
+test('a long sheet name does not make the head on a phone taller than the head of the root', async () => {
+  const small = { width: 320, height: 640, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
+  const usual = phone.page.viewport();
+  await phone.page.setViewport(small);
+  try {
+    await phone.draw('/settings', { waitFor: '.settings-overview' });
+    const root = await headState(phone);
+    await phone.clear();
+    await phone.draw('/settings/modules/calendar-sync', { waitFor: '.settings-leaf' });
+    const sheet = await headState(phone);
+    assert.equal(sheet.name.text, 'Kalender-Synchronisation', 'a name longer than the row');
+    assert.ok(root.bar.height > 0);
+    assert.equal(sheet.bar.height, root.bar.height, 'the name is cut, the row stays one row');
+  } finally {
+    await phone.page.setViewport(usual);
+  }
+});
+
+test('the way back stays in view while a long sheet scrolls, and leads to the overview', async () => {
+  await phone.draw(LONG_SHEET, { waitFor: '.settings-leaf' });
+  const before = await headState(phone);
+  await phone.page.evaluate(() => window.scrollTo(0, 700));
+  await phone.page.waitForFunction(() => window.scrollY > 600, { polling: 50, timeout: 3000 });
+  const after = await headState(phone);
+  assert.ok(after.back.seen, 'the head sticks');
+  assert.equal(after.back.top, before.back.top, 'and does not scroll away with the sheet');
+
+  await phone.page.click('.settings-toolbar__back');
+  assert.deepEqual((await phone.navigated()).map(([path]) => path), [OVERVIEW_OF_MODULES], 'in the app, to the area the sheet belongs to');
+  await phone.page.evaluate(() => window.scrollTo(0, 0));
+});
+
+test('the way back stands before the sheet has loaded', async () => {
+  await phone.hold('/preferences');
+  const drawn = phone.draw(LONG_SHEET, { waitFor: '.settings-leaf' });
+  try {
+    await phone.page.waitForSelector('.settings-leaf[aria-busy="true"]', { timeout: 3000 });
+    const loading = await phone.page.$('.settings-leaf[aria-busy="true"]');
+    const head = await headState(phone);
+    assert.ok(loading && await phone.heldCount() > 0, 'the case is real: the sheet waits for an answer');
+    assert.ok(head.back.seen, 'a sheet that hangs still has a way out');
+    assert.equal(head.name.text, 'Kalender', 'and its name');
+  } finally {
+    // Also after a failed assertion: the draw must not outlive its case.
+    await phone.release();
+    await drawn;
+  }
+});
+
+test('every width shows one main heading and one way back: head, breadcrumb or sidebar', async () => {
+  try {
+    await settings.page.setViewport(NARROW);
+    await settings.draw(LONG_SHEET, { waitFor: '.settings-leaf' });
+    // The router puts the module's seal into the head (public/router.js wireToolbar).
+    await settings.page.evaluate(`(async () => {
+      const { wireCollapsingHeader } = await import('/utils/ux.js');
+      wireCollapsingHeader(document.querySelector('.page-toolbar'), {
+        sealIcon: () => document.createElementNS('http://www.w3.org/2000/svg', 'svg'),
+      });
+    })()`);
+    const narrow = await headState(settings);
+    assert.equal(narrow.bar.seen, false, 'between phone and sidebar the head is off');
+    assert.ok(narrow.breadcrumb.seen, 'the breadcrumb leads back');
+    assert.deepEqual(narrow.breadcrumb.hrefs, ['/settings?view=domains', OVERVIEW_OF_MODULES], 'to the overview and to the area');
+    assert.equal(narrow.sidebarSeen, false);
+    assert.deepEqual(narrow.headings, [{ text: 'Kalender', seen: true, inTree: true }]);
+    assert.ok(narrow.description.seen, 'here the description shows');
+    assert.ok(narrow.headingSeal.seen && narrow.headingSeal.drawn, 'no head, so the seal stands at the title');
+    assert.equal(`${narrow.headingSeal.width}px`, await tokenValue(settings, 'width', '--target-sm'), 'in the rank of a large title');
+    assert.equal(narrow.headingSeal.inTree, false, 'as decoration');
+    const tone = await settings.page.$eval('h1 .module-seal', (el) => getComputedStyle(el).getPropertyValue('--seal-accent').trim());
+    const own = await settings.page.$eval('.settings-page', (el) => getComputedStyle(el).getPropertyValue('--module-settings').trim());
+    assert.ok(own.length > 0);
+    assert.equal(tone, own, 'in the tone of the settings, where the shell gives none');
+
+    await settings.page.setViewport(DESKTOP);
+    await settings.page.waitForFunction(() => getComputedStyle(/** @type {Element} */ (document.querySelector('.settings-breadcrumb'))).display === 'none', { polling: 50, timeout: 3000 });
+    const wide = await headState(settings);
+    assert.ok(wide.bar.seen && wide.module.seen, 'beside the sidebar the head names the module, as in every module');
+    assert.equal(wide.module.text, 'Einstellungen');
+    assert.ok(wide.bar.sealSeen, 'with the seal the shell gives it');
+    assert.equal(wide.headingSeal.seen, false, 'so the title carries none');
+    assert.equal(wide.name.seen, false, 'and the sheet is named once, by its heading');
+    assert.equal(wide.back.seen, false);
+    assert.ok(wide.sidebarSeen, 'the sidebar is the way back');
+    assert.deepEqual(wide.headings, [{ text: 'Kalender', seen: true, inTree: true }], 'the module name is no second main heading');
+
+    await settings.page.setViewport({ ...NARROW, width: 700 });
+    await settings.page.waitForFunction(() => getComputedStyle(/** @type {Element} */ (document.querySelector('.page-toolbar'))).display !== 'none'
+      && getComputedStyle(/** @type {Element} */ (document.querySelector('.settings-toolbar__back'))).display !== 'none', { polling: 50, timeout: 3000 });
+    const small = await headState(settings);
+    assert.ok(small.bar.seen && small.back.seen);
+    assert.equal(small.bar.sealSeen, false, 'beside the way back no gear: the sheet carries its own mark');
+  } finally {
+    await settings.page.setViewport(DESKTOP);
+  }
+});
+
+test('the root shows its title once', async () => {
+  await phone.draw('/settings', { waitFor: '.settings-overview' });
+  const head = await headState(phone);
+  assert.deepEqual(head.headings, [{ text: 'Einstellungen', seen: true, inTree: true }]);
+  const below = await phone.page.$$eval('#settings-sheet h1, #settings-sheet h2, #settings-sheet p', (els) => els.map((el) => el.textContent.trim()));
+  assert.ok(below.includes('Module'), 'the list below has headings of its own');
+  assert.ok(!below.includes('Einstellungen'), 'and does not repeat the title');
+  assert.equal(head.back.href, null, 'and the root has no way back');
+});
+
+test('an account without a password reads no "Passwort" in its line, on the sheet and in the list', async () => {
+  const ROW = 'a[href="/settings/personal/account"]';
+  const lines = async (/** @type {Record<string, unknown>} */ user) => {
+    await settings.draw('/settings/personal/account', { user, waitFor: '.settings-leaf' });
+    const sheet = (await headState(settings)).description.text;
+    await settings.clear();
+    await phone.draw('/settings', { user, waitFor: '.settings-overview' });
+    const row = await phone.page.$eval(`.settings-overview ${ROW}`, (el) => el.textContent.replace(/\s+/g, ' ').trim());
+    await phone.clear();
+    return { sheet, row };
+  };
+  const usual = await lines({ sso_only: false });
+  assert.match(usual.sheet, /Passwort/);
+  assert.match(usual.row, /Passwort/);
+  const single = await lines({ sso_only: true });
+  assert.match(single.sheet, /^Profil und Kontaktdaten/);
+  assert.match(single.row, /Profil und Kontaktdaten/);
+  assert.doesNotMatch(single.sheet + single.row, /Passwort/);
+});
+
+test('the account sheet keeps "Mein Konto" in its outline and out of the picture', async () => {
+  await settings.draw('/settings/personal/account', { waitFor: '.settings-leaf' });
+  const heading = await settings.page.$$eval('.settings-leaf h2', (els) => els.filter((el) => el.textContent.trim() === 'Mein Konto')
+    .map((el) => ({ rendered: el.getClientRects().length > 0, width: el.getBoundingClientRect().width })));
+  assert.equal(heading.length, 1);
+  assert.ok(heading[0].rendered && heading[0].width <= 1);
+});
+
+// The jump marks ---------------------------------------------------------------
+
+const MARKS = '.settings-leaf nav ul a[href*="section="]';
+
+/** The marks and what the sections they lead to are called. */
+/** @param {Awaited<ReturnType<typeof openSettingsPage>>} frame */
+function markState(frame) {
+  return frame.page.evaluate((sel) => {
+    const text = (/** @type {Element | null | undefined} */ el) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
+    const links = /** @type {HTMLAnchorElement[]} */ ([...document.querySelectorAll(sel)]);
+    const nav = links[0]?.closest('nav');
+    const list = links[0]?.closest('ul');
+    return {
+      name: text(document.getElementById(nav?.getAttribute('aria-labelledby') ?? '')),
+      shown: Boolean(nav) && getComputedStyle(/** @type {Element} */ (nav)).visibility === 'visible',
+      height: nav?.getBoundingClientRect().height ?? 0,
+      rows: new Set(links.map((a) => Math.round(a.getBoundingClientRect().top))).size,
+      overflow: (list?.scrollWidth ?? 0) - (list?.clientWidth ?? 0),
+      fade: list ? getComputedStyle(list).maskImage : '',
+      scrolls: list ? ['auto', 'scroll'].includes(getComputedStyle(list).overflowX) : false,
+      first: nav ? Boolean(nav.compareDocumentPosition(/** @type {Node} */ (document.querySelector('[id^="settings-section-"]'))) & Node.DOCUMENT_POSITION_FOLLOWING) : false,
+      marks: links.map((a) => {
+        const section = new URL(a.href).searchParams.get('section') ?? '';
+        const host = document.getElementById(`settings-section-${section}`);
+        // What the eye finds there: the first heading, else the name of the first row.
+        const heading = [...(host?.querySelectorAll('h2, h3, h4, legend') ?? [])].find((el) => el.getClientRects().length > 0)
+          ?? host?.querySelector('.toggle-row__label');
+        return { text: text(a), path: new URL(a.href).pathname, section, target: text(heading) };
+      }),
+    };
+  }, MARKS);
+}
+
+test('a sheet with many sections starts with one link per section, called like the heading it leads to', async () => {
+  await settings.draw(LONG_SHEET, { waitFor: '.settings-leaf' });
+  const calendar = await markState(settings);
+  assert.equal(calendar.name, 'Kalender', 'the navigation is called like the sheet');
+  assert.ok(calendar.shown && calendar.first, 'before the first section');
+  assert.deepEqual(calendar.marks.map((mark) => mark.section),
+    ['personal-calendar', 'personal-calendar-subscriptions', 'personal-feeds', 'feed-birthdays', 'modules-calendar']);
+  assert.ok(calendar.marks.every((mark) => mark.path === LONG_SHEET), 'real links into this sheet');
+  assert.deepEqual(calendar.marks.map((mark) => mark.text), calendar.marks.map((mark) => mark.target));
+  // Not the names of the sheets the sections were before.
+  assert.equal(calendar.marks[1].text, 'ICS-Abonnements', 'not "Kalender-Abos"');
+  await settings.clear();
+
+  await settings.draw('/settings/modules/health', { waitFor: '.settings-leaf' });
+  const health = await markState(settings);
+  assert.deepEqual(health.marks.map((mark) => mark.text), health.marks.map((mark) => mark.target));
+  assert.equal(health.marks.at(-1)?.text, 'Vorsorge-Arten', 'the title of a card is a heading too');
+  await settings.clear();
+
+  await settings.draw('/settings/modules/tasks', { waitFor: '.settings-leaf' });
+  assert.equal((await settings.query('.settings-sheet-section')).length, 3, 'a short sheet');
+  assert.equal((await settings.query('.settings-leaf nav')).length, 0, 'gets no marks');
+});
+
+test('a mark jumps inside the standing sheet: focus on the heading, the address and the history entry come along', async () => {
+  await settings.draw(LONG_SHEET, { waitFor: '.settings-leaf' });
+  const { marks } = await markState(settings);
+  // The last section: a jump to the first would end where the sheet starts.
+  const last = /** @type {{ section: string, target: string }} */ (marks.at(-1));
+  const before = await settings.page.evaluate((id, path) => {
+    history.replaceState({ path, kept: 'yes' }, '', location.href);
+    /** @type {any} */ (window).__standing = document.querySelector('.settings-leaf');
+    return /** @type {HTMLElement} */ (document.getElementById(`settings-section-${id}`)).getBoundingClientRect().top;
+  }, last.section, LONG_SHEET);
+  assert.ok(before > DESKTOP.height, 'the case is real: the section is out of view');
+
+  await settings.page.$eval(`${MARKS}[href$="section=${last.section}"]`, (el) => { el.scrollIntoView({ inline: 'center', block: 'nearest' }); });
+  await settings.page.click(`${MARKS}[href$="section=${last.section}"]`);
+  await settings.page.waitForFunction((id) => document.getElementById(`settings-section-${id}`)?.contains(document.activeElement), { polling: 50, timeout: 3000 }, last.section)
+    .catch(() => {});
+  // The page scrolls smoothly (reset.css): measure where it comes to rest.
+  await settings.page.evaluate(async () => {
+    for (let last = NaN, still = 0, tries = 0; still < 5 && tries < 100; tries += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      still = window.scrollY === last && window.scrollY > 0 ? still + 1 : 0;
+      last = window.scrollY;
+    }
+  });
+  const after = await settings.page.evaluate((id) => ({
+    focus: document.activeElement?.textContent?.trim() ?? '',
+    top: /** @type {HTMLElement} */ (document.getElementById(`settings-section-${id}`)).getBoundingClientRect().top,
+    head: /** @type {HTMLElement} */ (document.querySelector('.page-toolbar')).getBoundingClientRect().bottom,
+    standing: /** @type {any} */ (window).__standing === document.querySelector('.settings-leaf'),
+    address: location.pathname + location.search,
+    state: history.state,
+  }), last.section);
+  const address = `${LONG_SHEET}?section=${last.section}`;
+  assert.equal(after.focus, last.target, 'the focus stands on the heading of the section');
+  assert.ok(after.top >= after.head && after.top < after.head + 60, `the section starts right below the head (top ${after.top}, head ${after.head})`);
+  assert.ok(after.standing, 'the sheet was not built anew');
+  assert.deepEqual(await settings.navigated(), [], 'nor asked for from the router');
+  assert.equal(after.address, address, 'a reload lands here');
+  // Back reads the entry before the address (router.js, popstate).
+  assert.deepEqual(after.state, { path: address, kept: 'yes' });
+});
+
+test('a mark opened with a modifier or the middle button stays with the browser', async () => {
+  await settings.draw(LONG_SHEET, { waitFor: '.settings-leaf' });
+  const taken = (/** @type {MouseEventInit} */ gesture) => settings.page.evaluate((sel, init) => {
+    const link = /** @type {HTMLElement} */ (document.querySelector(sel));
+    let prevented = null;
+    window.addEventListener('click', (event) => { prevented = event.defaultPrevented; event.preventDefault(); }, { once: true });
+    link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ...init }));
+    return prevented;
+  }, MARKS, gesture);
+  for (const gesture of [{ metaKey: true }, { ctrlKey: true }, { shiftKey: true }, { altKey: true }, { button: 1 }]) {
+    assert.equal(await taken(gesture), false, `the frame leaves ${JSON.stringify(gesture)} alone`);
+  }
+  assert.equal(await settings.page.evaluate(() => location.search), '', 'and the address too');
+  assert.equal(await taken({}), true, 'a plain click it takes');
+  assert.match(await settings.page.evaluate(() => location.search), /^\?section=/);
+});
+
+test('the marks are one row of text links in every width, which fades where it goes on', async () => {
+  try {
+    await phone.draw(LONG_SHEET, { waitFor: '.settings-leaf' });
+    const start = await markState(phone);
+    assert.equal(start.rows, 1, 'one row on the phone');
+    assert.ok(start.overflow > 50, 'the case is real: the row is longer than the screen');
+    assert.match(start.fade, /gradient/, 'the edge says that it goes on');
+    assert.ok(start.scrolls, 'and a finger can move it');
+    await phone.page.$eval(MARKS, (el) => { const list = /** @type {HTMLElement} */ (el.closest('ul')); list.scrollLeft = list.scrollWidth; });
+    await phone.page.waitForFunction((sel, was) => getComputedStyle(/** @type {Element} */ (document.querySelector(sel)?.closest('ul'))).maskImage !== was, { polling: 50, timeout: 3000 }, MARKS, start.fade);
+    assert.match((await markState(phone)).fade, /gradient/, 'at the end the fade stands at the start');
+
+    for (const viewport of [NARROW, DESKTOP]) {
+      await settings.page.setViewport(viewport);
+      await settings.draw(LONG_SHEET, { waitFor: '.settings-leaf' });
+      const state = await markState(settings);
+      assert.ok(state.overflow > 0, `the case is real at ${viewport.width}: the row runs over`);
+      assert.equal(state.rows, 1, `one row at ${viewport.width}`);
+      assert.match(state.fade, /gradient/);
+      await settings.clear();
+    }
+    await settings.draw('/settings/modules/health', { waitFor: '.settings-leaf' });
+    const fits = await markState(settings);
+    assert.equal(fits.overflow, 0);
+    assert.equal(fits.fade, 'none', 'a row that fits does not fade');
+
+    // The colour of an action, the size of secondary text, no capsule.
+    const look = await settings.page.$eval(MARKS, (el) => {
+      const style = getComputedStyle(el);
+      return { color: style.color, size: style.fontSize, border: style.borderTopWidth, ground: style.backgroundColor, image: style.backgroundImage };
+    });
+    assert.equal(look.color, await tokenValue(settings, 'color', '--color-accent'));
+    assert.notEqual(look.color, await tokenValue(settings, 'color', '--color-text-primary'));
+    assert.equal(look.size, await tokenValue(settings, 'fontSize', '--type-secondary'));
+    assert.deepEqual([look.border, look.ground, look.image], ['0px', 'rgba(0, 0, 0, 0)', 'none']);
+  } finally {
+    await settings.page.setViewport(DESKTOP);
+  }
+});
+
+test('the marks wait for the names of the sections, but not for a section that hangs', async () => {
+  // This section draws nothing before its answer: until then its mark can only say
+  // the registry's name, "Feed-Abos".
+  await settings.hold('/calendar/feed');
+  const markOf = (/** @type {Awaited<ReturnType<typeof markState>>} */ state, /** @type {string} */ section) => state.marks.find((mark) => mark.section === section)?.text;
+  const drawn = settings.draw(LONG_SHEET, { waitFor: '.settings-leaf' });
+  try {
+    await settings.page.waitForSelector('.settings-leaf[aria-busy="true"] .settings-sheet-jump', { timeout: 3000 });
+    const waiting = await markState(settings);
+    assert.equal(waiting.shown, false, 'no mark shows a name that will change');
+    assert.ok(waiting.height > 20, 'the row keeps its place');
+
+    await drawn;
+    assert.ok(await settings.heldCount() > 0, 'the case is real: one section still waits');
+    const late = await markState(settings);
+    assert.ok(late.shown, 'after the wait the marks stand');
+    // The registry calls this one "Kalender": only the finished section can say "Termine".
+    assert.equal(markOf(late, 'modules-calendar'), 'Termine', 'a finished section has its name, though another still loads');
+    assert.equal(markOf(late, 'personal-feeds'), 'Feed-Abos', 'the one that hangs has the name to fall back on');
+
+    await settings.release();
+    await settings.page.waitForFunction((sel) => document.querySelector(sel)?.textContent !== 'Feed-Abos', { polling: 50, timeout: 3000 }, `${MARKS}[href$="section=personal-feeds"]`)
+      .catch(() => {});
+    assert.equal(markOf(await markState(settings), 'personal-feeds'), 'Kalender-Feed exportieren', 'and takes its own when it arrives');
+  } finally {
+    // Also after a failed assertion: the draw must not outlive its case.
+    await settings.release();
+    await drawn;
+  }
+});
+
+test('the first stop of the sidebar skips it: into the sheet, without a trace in the address', async () => {
+  await settings.draw(LONG_SHEET, { waitFor: '.settings-leaf' });
+  await settings.page.evaluate(() => {
+    /** @type {HTMLElement} */ (document.activeElement)?.blur();
+    // The next Tab starts at the top of the document.
+    const top = document.createElement('button');
+    top.id = 'before-the-frame';
+    document.getElementById('component-root')?.before(top);
+    top.focus();
+  });
+  try {
+    assert.ok(await settings.page.$eval(`${NAV} a[href="#settings-sheet"]`, (el) => el.getBoundingClientRect().width) <= 1, 'out of the picture until the focus reaches it');
+    await settings.page.keyboard.press('Tab');
+    const stop = await settings.page.evaluate((nav) => {
+      const el = /** @type {HTMLElement} */ (document.activeElement);
+      return { text: el.textContent.trim(), inSidebar: Boolean(el.closest(nav)), width: el.getBoundingClientRect().width };
+    }, NAV);
+    assert.ok(stop.inSidebar);
+    assert.equal(stop.text, 'Zur Einstellung springen', 'before the search and all the entries');
+    assert.ok(stop.width > 20, 'the focus makes it visible');
+
+    await settings.page.keyboard.press('Enter');
+    const landed = await settings.page.evaluate(() => {
+      const el = /** @type {HTMLElement} */ (document.activeElement);
+      const sheet = /** @type {HTMLElement} */ (document.getElementById('settings-sheet'));
+      const stops = [...sheet.querySelectorAll('a[href], button, input, select, textarea')].filter((e) => e.getClientRects().length > 0);
+      return { first: stops[0] === el, address: location.pathname + location.search + location.hash };
+    });
+    assert.ok(landed.first, 'the first control of the sheet that shows');
+    assert.equal(landed.address, LONG_SHEET);
+  } finally {
+    await settings.page.evaluate(() => document.getElementById('before-the-frame')?.remove());
+  }
+});
+
+// Beside the sidebar there is always a sheet (the root preselects one, S3), so the
+// skip has a target there. Where the list IS the page there is none.
+test('the skip shows only where a sheet stands beside the sidebar', async () => {
+  const stops = (/** @type {Awaited<ReturnType<typeof openSettingsPage>>} */ frame) => frame.page.evaluate(() => ({
+    skips: [...document.querySelectorAll('a[href="#settings-sheet"]')].filter((el) => el.getClientRects().length > 0).length,
+    sheet: Boolean(document.querySelector('.settings-leaf')),
+  }));
+  await settings.draw('/settings', { waitFor: '.settings-leaf' });
+  assert.deepEqual(await stops(settings), { skips: 1, sheet: true }, 'the root at desktop width: a sheet, and the way into it');
+  await settings.clear();
+
+  await phone.draw('/settings', { waitFor: '.settings-overview' });
+  assert.deepEqual(await stops(phone), { skips: 0, sheet: false }, 'on the root list no stop that leads nowhere');
+  await phone.clear();
+  await settings.page.setViewport(NARROW);
+  try {
+    await settings.draw('/settings', { waitFor: '.settings-overview' });
+    assert.deepEqual(await stops(settings), { skips: 0, sheet: false }, 'nor below the split');
+  } finally {
+    await settings.page.setViewport(DESKTOP);
+  }
 });
