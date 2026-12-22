@@ -2656,7 +2656,15 @@ const TRANSITIONS = [
   { from: 'yearly', due: '2091-01-01', steps: ['2090-06-15'], next: ['2092-06-15', '2093-06-15'] },
   { start: '2090-06-15', from: 'yearly', due: '2091-06-15', steps: ['2090-06-01'], next: ['2092-06-01', '2093-06-01'] },
   { start: '2090-01-15', from: 'weekly~', due: '2090-03-15', steps: ['2090-01-01'], next: ['2090-04-01', '2090-05-01'] },
-  // Bei mehreren Wochen, Monaten oder Jahren Abstand gilt der naehere Zeitraum.
+  // Jaehrlich ueber den Jahreswechsel: weder zwei kurz nacheinander noch fast zwei Jahre Luecke.
+  { start: '2090-12-31', from: 'yearly', due: '2091-12-31', steps: ['2090-01-01'], next: ['2093-01-01', '2094-01-01'] },
+  { start: '2090-12-15', from: 'yearly', due: '2091-12-15', steps: ['2090-01-10'], next: ['2093-01-10', '2094-01-10'] },
+  { start: '2090-01-05', from: 'yearly', due: '2091-01-05', steps: ['2090-12-05'], next: ['2091-12-05', '2092-12-05'] },
+  { start: '2090-06-15', from: 'yearly', due: '2091-06-15', steps: ['2090-03-15'], next: ['2092-03-15', '2093-03-15'] },
+  // Bei mehreren Wochen, Monaten oder Jahren Abstand gilt der naehere Zeitraum,
+  // gezaehlt in Kalenderwochen und -monaten.
+  { from: 'weekly/2', due: '2090-03-12', steps: ['2090-01-05'], next: ['2090-03-30', '2090-04-13'] },
+  { start: '2090-01-15', from: 'monthly/2', due: '2090-03-15', steps: ['2090-01-01'], next: ['2090-05-01', '2090-07-01'] },
   { start: '2090-01-15', from: 'monthly/6', due: '2090-07-15', steps: ['2090-06-15'], next: ['2090-12-15', '2091-06-15'] },
   { start: '2090-03-15', from: 'monthly/3', due: '2090-06-15', steps: ['2090-02-15'], next: ['2090-08-15', '2090-11-15'] },
   { start: '2090-01-15', from: 'monthly/3', due: '2090-04-15', steps: ['2090-02-15'], next: ['2090-08-15', '2090-11-15'] },
@@ -2726,6 +2734,29 @@ test('#3489: bis wann eine bestaetigte Buchung gilt, steht an ihr und bleibt', a
   await seriesPut(march, { title: 'corrected' }, '');
   await seriesPut(anchor, { is_recurring: 1, recurrence_interval: 'monthly' }, '');
   assert.equal(gridFromOf(anchor), '2090-04-01');
+});
+
+test('#3489: zieht nach der Bestaetigung nur der Tag um, gilt das auch nach einem Neustart', async () => {
+  const anchor = insertSeries('moved day, restarted', '2090-01-15', []);
+  await seriesPut(anchor, { recurrence_confirm: 1 });
+  await openMonths('2090-03');
+  await call('PATCH', `/${occurrenceOn(anchor, '2090-03-15')}/confirm`, { body: {} });
+  await seriesPut(anchor, { start_date: '2090-01-01' });
+  await seriesPut(anchor, { is_recurring: 0 }, '');
+  await seriesPut(anchor, { is_recurring: 1, date: '2090-01-01' }, '');
+  await openMonths('2090-03', '2090-04');
+  assert.deepEqual(datesOf(anchor).filter((/** @type {string} */ d) => d >= '2090-03'), ['2090-03-15', '2090-04-01']);
+});
+
+test('#3489: Tag und Rhythmus in einer Anfrage', async () => {
+  const anchor = insertSeries('day and rhythm', '2090-01-15', []);
+  await seriesPut(anchor, { recurrence_confirm: 1 });
+  db.prepare("UPDATE budget_entries SET date = '2020-01-15' WHERE id = ?").run(anchor);
+  await openMonths('2090-03');
+  await call('PATCH', `/${occurrenceOn(anchor, '2090-03-15')}/confirm`, { body: {} });
+  await seriesPut(anchor, { start_date: '2090-01-05', recurrence_interval: 'weekly' });
+  await openMonths('2090-03', '2090-04');
+  assert.deepEqual(datesOf(anchor).filter((/** @type {string} */ d) => d >= '2090-03' && d < '2090-04-25'), ['2090-03-15', '2090-04-20']);
 });
 
 test('#3489: vor dem Update Bestaetigtes kennt seinen Zeitraum nicht, dann gilt das Raster', async () => {

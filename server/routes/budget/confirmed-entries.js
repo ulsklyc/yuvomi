@@ -29,17 +29,18 @@ export function keepDueDay(database, occurrence, nextDate) {
 
 /**
  * Ab wann ein verlegter Tag zum Zeitraum des Faelligkeitstags `day` zaehlt: vom
- * Beginn seiner Woche (Montag), seines Monats oder Jahres an. Liegen mehrere
- * dazwischen ("alle 6 Monate"), kommt die Haelfte davon dazu - sonst fiele eine
- * Zahlung aus, sobald der Starttag in einen anderen Monat zieht. Eine geglaettete
+ * Beginn seiner Woche (Montag) oder seines Monats an. Liegen mehrere dazwischen
+ * ("alle 6 Monate", ein Jahr sind 12), kommt die Haelfte davon dazu - sonst fiele
+ * eine Zahlung aus oder kaeme doppelt, sobald der Starttag in einen anderen Monat
+ * zieht, etwa vom Dezember in den Januar. Eine geglaettete
  * Serie bucht monatlich, gleich in welchem Rhythmus.
  * @param {string} day  YYYY-MM-DD
  * @param {{ recurrence_interval?: string, recurrence_interval_count?: number, recurrence_virtual?: number }} anchor
  */
 function periodStart(day, { recurrence_interval: interval, recurrence_interval_count: count, recurrence_virtual: virtual }) {
   const [year, month] = day.split('-').map(Number);
-  const back = virtual ? 0 : Math.floor(((count ?? 1) - 1) / 2);
-  if (interval === 'yearly' && !virtual) return `${String(year - back).padStart(4, '0')}-01-01`;
+  const steps = (count ?? 1) * (interval === 'yearly' ? 12 : 1);
+  const back = virtual ? 0 : Math.floor((steps - 1) / 2);
   if (interval === 'weekly' && !virtual) {
     return shiftDateKey(day, -((new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7) - 7 * back);
   }
@@ -142,6 +143,12 @@ export function moveSeriesGrid(database, anchorId, gridStart, today) {
     DELETE FROM budget_entries
      WHERE recurrence_parent_id = ? AND COALESCE(due_date, date) >= ? AND date >= ? AND confirmed_at IS NULL
   `).run(anchorId, gridStart, today);
+  // Zieht nur der Tag um, beginnt es vor dem Ende des bestaetigten Zeitraums: das
+  // endet dann hier, auch fuer einen spaeteren Neustart der Serie.
+  database.prepare(`
+    UPDATE budget_entries SET confirmed_until = ?
+     WHERE recurrence_parent_id = ? AND COALESCE(due_date, date) < ? AND confirmed_until > ?
+  `).run(gridStart, anchorId, gridStart, gridStart);
   // Das neue Raster gilt ab hier, auch fuer den Monatsaufruf: davor steht der
   // Bestand auf dem alten, und ein Vorkommen auf dem neuen daneben waere eine
   // zweite Buchung fuer denselben Zeitraum (Review-Befund in #1585). Siehe
