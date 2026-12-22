@@ -169,7 +169,7 @@ export const sharedSchemas = {
         type: ['integer', 'null'],
         minimum: 0,
         maximum: 1,
-        description: '1 when that subscription is shared with the household, 0 when only its owner sees its events - `visibility` does not say so, it is `all` either way. Null for an event of no subscription. Not part of `GET /calendar/upcoming`.',
+        description: '1 when that subscription is shared with the household, 0 when only its owner sees its events - `visibility` does not say so, it is `all` either way. Null for an event of no subscription. Not part of `GET /calendar/upcoming` and `GET /dashboard`.',
       },
       calendar_ref_id: { type: ['integer', 'null'], description: 'The synced calendar the event came from.' },
       caldav_account_id: { type: ['integer', 'null'] },
