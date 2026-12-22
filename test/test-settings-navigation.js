@@ -4371,7 +4371,7 @@ test('#2064: Commit und Vergleich in den Details eines Moduls von GitHub', async
   // Der Pfad als Wert: tsc loest die Browser-Adresse nicht auf (TS2307), der Loader schon.
   /** @type {string} */
   const activePage = '/settings/pages/modules-active.js';
-  const { githubCommitLinks, copyCommit } = await import(activePage);
+  const { githubCommitLinks, copyCommit, commitValueElement } = await import(activePage);
   const sha = '0123456789abcdef0123456789abcdef01234567';
   const old = 'fedcba9876543210fedcba9876543210fedcba98';
   const gh = { source: 'github', url: 'https://github.com/owner-1/repo.js', ref: 'main', commit: sha, approved: false };
@@ -4417,38 +4417,87 @@ test('#2064: Commit und Vergleich in den Details eines Moduls von GitHub', async
   }
 
   // Kopieren: der VOLLE Commit. Ohne navigator.clipboard (http im Heimnetz)
-  // steht er markiert im Feld, und execCommand kopiert die Markierung.
+  // zeigt ein Feld ihn markiert, und execCommand kopiert die Markierung. Das
+  // Feld steht NEBEN dem Link (#3309): im Link oeffnet langes Druecken auf dem
+  // Telefon das Link-Menue statt der Textauswahl. Der Link bleibt, wie er ist.
   const navDesc = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
-  const prev = { window: globalThis.window, document: globalThis.document };
+  const prevWindow = globalThis.window;
   const setNavigator = (/** @type {unknown} */ value) => Object.defineProperty(globalThis, 'navigator', { value, configurable: true, writable: true });
-  let selected = null;
+  const { installMiniDom } = await import('./mini-dom.js');
+  const restoreDom = installMiniDom();
+  /** @type {any} */
+  const doc = globalThis.document;
+  const { createElement } = doc;
+  /** @type {any[]} */
+  const built = [];
+  /** @type {string[]} */
+  const steps = [];
   let execResult = true;
-  globalThis.window = /** @type {any} */ ({ getSelection: () => ({ selectAllChildren: (/** @type {unknown} */ el) => { selected = el; } }) });
-  globalThis.document = /** @type {any} */ ({ execCommand: (/** @type {string} */ cmd) => cmd === 'copy' && execResult });
+  // Das Mini-DOM kennt weder Fokus noch Markierung noch remove(); hier steht genau, was der Knopf braucht.
+  doc.createElement = (/** @type {string} */ tag) => {
+    const el = createElement.call(doc, tag);
+    el.focus = () => steps.push(`focus ${tag}`);
+    el.select = () => steps.push(`select ${el.value}`);
+    el.addEventListener = (/** @type {string} */ type, /** @type {() => Promise<void>} */ run) => { el[`on${type}`] = run; };
+    Object.defineProperty(el, 'isConnected', { get: () => built[0].childNodes.includes(el) });
+    el.remove = () => { built[0].childNodes = built[0].childNodes.filter((/** @type {unknown} */ n) => n !== el); };
+    built.push(el);
+    return el;
+  };
+  doc.execCommand = (/** @type {string} */ cmd) => { steps.push(cmd); return execResult; };
+  /** @type {string[][]} */
+  const toasts = [];
+  globalThis.window = /** @type {any} */ ({ yuvomi: { showToast: (/** @type {string[]} */ ...args) => { toasts.push(args); } } });
   try {
     /** @type {string[]} */
     const written = [];
-    setNavigator({ clipboard: { writeText: async (/** @type {string} */ text) => { written.push(text); } } });
-    const code = { textContent: '0123456' };
-    assert.equal(await copyCommit(code, sha), true);
-    assert.deepEqual(written, [sha], 'in die Zwischenablage kommt der volle Commit');
-    assert.equal(code.textContent, '0123456', 'mit der Zwischenablage bleibt die Anzeige kurz');
+    const clipboard = { writeText: async (/** @type {string} */ text) => { written.push(text); } };
+    const wrap = commitValueElement(githubCommitLinks(gh));
+    assert.equal(wrap, built[0]);
+    const [link, button] = wrap.childNodes;
+    const linkBefore = link.outerHTML;
+    assert.equal(link.href, `https://github.com/owner-1/repo.js/commit/${sha}`, 'der kurze Commit fuehrt zum vollen auf GitHub');
+    const shown = () => wrap.childNodes.slice(2);
 
-    setNavigator({});
-    assert.equal(await copyCommit(code, sha), true, 'ohne Zwischenablage ueber die Markierung');
-    assert.equal(code.textContent, sha, 'markiert steht der volle Commit');
-    assert.equal(selected, code);
+    setNavigator({ clipboard });
+    await button.onclick();
+    assert.deepEqual(written, [sha], 'in die Zwischenablage kommt der volle Commit');
+    assert.deepEqual(shown(), [], 'mit der Zwischenablage kommt kein Feld dazu');
+    assert.deepEqual(steps, [], 'und der Fokus bleibt, wo er war');
 
     setNavigator({ clipboard: { writeText: async () => { throw new Error('denied'); } } });
     execResult = false;
-    code.textContent = '0123456';
-    assert.equal(await copyCommit(code, sha), false, 'scheitert beides, wird nichts behauptet');
-    assert.equal(code.textContent, sha, 'und der volle Commit steht markiert zum Kopieren von Hand');
+    await button.onclick();
+    assert.deepEqual(steps.splice(0), ['focus input', `select ${sha}`, 'copy']);
+    const [field] = shown();
+    assert.equal(field.value, sha, 'scheitert beides, steht der volle Commit markiert zum Kopieren von Hand');
+    assert.equal(field.readOnly, true);
+    assert.equal(field.className, 'form-input settings-module-commit__full');
+    assert.equal(field.getAttribute('aria-label'), 'settings.moduleDetailCommit');
+    assert.equal(link.outerHTML, linkBefore, 'der Link zeigt und nennt weiter den kurzen Commit (WCAG 2.5.3)');
+
+    await button.onclick();
+    assert.equal(shown().length, 1, 'ein zweiter Versuch zeigt kein zweites Feld');
+    steps.length = 0;
+
+    setNavigator({});
+    execResult = true;
+    await button.onclick();
+    assert.deepEqual(steps.splice(0), ['focus input', `select ${sha}`, 'copy', 'focus button'],
+      'ohne Zwischenablage ueber die Markierung, danach geht der Fokus zurueck auf den Knopf');
+    assert.deepEqual(shown(), [], 'kopiert: das Feld wird nicht mehr gebraucht');
+    assert.deepEqual(toasts, [
+      ['settings.moduleCommitCopied', 'success'],
+      ['settings.moduleCommitCopyFailed', 'danger'],
+      ['settings.moduleCommitCopyFailed', 'danger'],
+      ['settings.moduleCommitCopied', 'success'],
+    ]);
+    assert.equal(await copyCommit(sha, () => { throw new Error('kein Feld'); }), false, 'ohne Feld wird nichts behauptet');
   } finally {
     if (navDesc) Object.defineProperty(globalThis, 'navigator', navDesc);
     else delete /** @type {any} */ (globalThis).navigator;
-    globalThis.window = prev.window;
-    globalThis.document = prev.document;
+    globalThis.window = prevWindow;
+    restoreDom();
   }
 
   // Die Zeilen in den Details: Commit nach der Quelle, der Vergleich nur mit
@@ -4460,9 +4509,6 @@ test('#2064: Commit und Vergleich in den Details eines Moduls von GitHub', async
   assert.ok(flat.includes("link.target = '_blank'; link.rel = 'noopener noreferrer';"), 'externer Link wie auf dem Install-Blatt');
   assert.ok(flat.includes("link.setAttribute('aria-label', t('settings.moduleCommitOpen', { commit: links.short }));"),
     'der Name des Links enthaelt den sichtbaren kurzen Commit');
-  assert.ok(flat.includes("const copied = await copyCommit(code, links.commit);"), 'kopiert wird der volle Commit');
-  assert.ok(flat.includes("link.setAttribute('aria-label', t('settings.moduleCommitOpen', { commit: code.textContent }));"),
-    'nach dem Kopieren nennt der Link, was er zeigt: steht der volle Commit da, auch im Namen (WCAG 2.5.3)');
 
   // Ein Weg ist als Weg zu sehen (R22, D13): reset.css nimmt Links Farbe und
   // Unterstrich, die Links der Details bekommen beides zurueck wie im Hinweis.
@@ -4475,8 +4521,8 @@ test('#2064: Commit und Vergleich in den Details eines Moduls von GitHub', async
     /text-decoration:\s*underline/, 'unter dem Zeiger unterstrichen');
   assert.match(rules.find((r) => !r.at.length && r.selector.trim() === `${sel}:focus-visible`)?.body ?? '',
     /text-decoration:\s*underline/, 'am Tastaturfokus unterstrichen');
-  assert.match(rules.find((r) => !r.at.length && r.selector.trim() === '.settings-module-commit code')?.body ?? '',
-    /overflow-wrap:\s*anywhere/, 'der volle Commit bricht statt ueber den Rand');
+  assert.match(rules.find((r) => !r.at.length && r.selector.trim() === '.settings-module-commit__full')?.body ?? '',
+    /flex:\s*1 1 100%;\s*min-width:\s*0/, 'das Feld mit dem vollen Commit nimmt eine eigene Zeile statt ueber den Rand zu ragen');
   // Keine neue Vertrauensaussage: kein "verified" oder "geprueft".
   assert.doesNotMatch(flat, /verified|moduleCommitVerified/i);
 });
