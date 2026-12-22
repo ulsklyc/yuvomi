@@ -18,6 +18,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { FakeDocument } from './fake-dom.js';
 import { readFileSync } from 'node:fs';
 import { createNavigateHarness, HARNESS_ROUTES } from './router-navigate-harness.js';
 
@@ -460,12 +461,62 @@ test('isCurrentAddress: Pfad und Query zaehlen, der Hash nicht', async () => {
   assert.equal(isCurrentAddress('/', {}), false);
 });
 
-test('der aktive Tab fuehrt nach oben statt neu zu laden (Router-Verdrahtung)', () => {
+/**
+ * Die Leiste als Baum: ein Container, dessen Eintraege der Neuaufbau ersetzt, daneben eine
+ * Seite, deren Zeile ebenfalls `data-route` traegt und selbst antwortet.
+ * @param {string} open die offene Adresse
+ */
+async function navStage(open) {
+  const { wireNavLinks } = await import('../public/shell/nav-links.ts');
+  const doc = new FakeDocument();
+  doc.body.insertAdjacentHTML('beforeend', '<nav class="nav-sidebar"></nav><main><a href="/tasks" data-route="/tasks" id="row"><span>Aufgabe</span></a></main>');
+  const nav = /** @type {import('./fake-dom.js').FakeElement} */ (doc.body.querySelector('nav'));
+  /** @type {string[]} */
+  const log = [];
+  const build = () => {
+    nav.replaceChildren();
+    nav.insertAdjacentHTML('beforeend', '<a href="/tasks" data-route="/tasks"><span>Aufgaben</span></a>'
+      + '<a href="/settings" data-route="/settings" data-nav-href="/settings?view=domains"><span>Einstellungen</span></a>');
+  };
+  build();
+  wireNavLinks(/** @type {any} */ ([nav, null]), {
+    isOpen: (target) => target === open, toTop: () => log.push('nach oben'), navigate: (target) => log.push(`zu ${target}`),
+  });
+  /** @param {string} selector */
+  const press = (selector) => {
+    const el = doc.body.querySelector(selector);
+    assert.ok(el, `${selector} ist gezeichnet`);
+    const event = { type: 'click', bubbles: true, cancelable: true };
+    log.length = 0;
+    el.dispatchEvent(event);
+    return [...log];
+  };
+  return { build, press };
+}
+
+test('der Eintrag der offenen Seite fuehrt nach oben, jeder andere navigiert - auch nach einem Neuaufbau der Leiste', async () => {
+  const { build, press } = await navStage('/tasks');
+  for (const rebuilds of [0, 1, 2]) {
+    assert.deepEqual(press('nav [data-route="/tasks"] span'), ['nach oben'], `${rebuilds} Neuaufbauten: die offene Seite laedt nicht neu`);
+    assert.deepEqual(press('nav [data-route="/settings"] span'), ['zu /settings?view=domains'], `${rebuilds} Neuaufbauten: ein Klick, eine Navigation`);
+    build();
+  }
+});
+
+test('eine Zeile im Seiteninhalt mit data-route gehoert der Seite, nicht der Leiste', async () => {
+  const { build, press } = await navStage('/');
+  assert.deepEqual(press('#row span'), []);
+  build();
+  assert.deepEqual(press('#row span'), [], 'auch nicht nach einem Neuaufbau');
+});
+
+test('der Router verdrahtet die Leisten einmal ueber wireNavLinks und bindet keine Klicks an [data-route]', () => {
   const router = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
-  const handler = router.match(/container\.querySelectorAll\('\[data-route\]'\)\.forEach\(\(el\) => \{[\s\S]*?\n {2}\}\);/);
-  assert.ok(handler, 'der Klick-Handler der Nav-Links ist nicht zu finden');
-  assert.match(handler[0], /if \(isCurrentAddress\(target, location\)\) \{[\s\S]*?scrollPageToTop\(\);[\s\S]*?return;/,
-    'der Tipp auf das aktuelle Ziel navigiert noch (Neuaufbau, harter Sprung)');
+  assert.equal(router.match(/wireNavLinks\(/g)?.length, 1);
+  assert.match(router, /wireNavLinks\(\[sidebar, bottomNav, moreSheet\], navLinkActions\);/);
+  const loops = [...router.matchAll(/querySelectorAll\('\[data-route\]'\)\.forEach\(\(el\) => \{([\s\S]*?)\n {2}\}\);/g)].map((m) => m[1]);
+  assert.ok(loops.length > 0, 'Reichweite: die Schleife in updateNav() ist lesbar');
+  assert.ok(loops.every((body) => !body.includes('addEventListener')), 'ein Neuaufbau bindet wieder Klicks, auch an Zeilen der Seite');
   const scroll = router.match(/function scrollPageToTop\(\) \{[\s\S]*?\n\}/);
   assert.ok(scroll, 'scrollPageToTop fehlt');
   assert.match(scroll[0], /prefers-reduced-motion: reduce\)'\)\.matches \? 'auto' : 'smooth'/, 'reduzierte Bewegung springt nicht');

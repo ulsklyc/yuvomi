@@ -141,6 +141,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `pantryProductId` instead.
 
 ### Fixed
+- **Tapping the menu entry of the page you are on scrolls to the top again.** After switching the
+  language, reordering the menu or hiding a module, it loaded the whole page anew instead; the
+  kitchen button in the phone's tab bar always did. And when an extension module was switched on
+  or off while the overview was open, a press on a task or an event there opened its card but also
+  took you away to the tasks or the calendar; the overview now stays.
 - **The page for browsers that are too old no longer throws in exactly those browsers.**
   `night-hours.js` handed `globalThis` (ES2020) to its wrapper, so a browser without it logged a
   ReferenceError on that page and the night hours stayed unset there. It now falls back to the
