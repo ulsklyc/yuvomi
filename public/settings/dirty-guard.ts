@@ -121,7 +121,16 @@ export function watchLeafForms(container: HTMLElement) {
   const mark = (event: Event) => {
     // Only real inputs: values set programmatically (data from the API, re-renders
     // of a sheet) must not count as user work.
-    if (!event.isTrusted) return;
+    //
+    // <yuvomi-datepicker> (#3454) is the one exception: a day picked in its
+    // calendar writes the text field programmatically and then dispatches its
+    // own 'input'/'change' on ITSELF (_emit() in components/datepicker.js) -
+    // untrusted like any synthetic event, but never for a programmatic value.
+    // The element's `value` setter (profile load, a sheet re-render) never
+    // calls _emit() - see `set value()` in datepicker.js - so every event it
+    // dispatches already is a real user choice, trusted or not.
+    const fromDatepicker = (event.target as Element | null)?.tagName === 'YUVOMI-DATEPICKER';
+    if (!event.isTrusted && !fromDatepicker) return;
     const form = savableForm(event.target as Element | null);
     if (form) {
       dirtyForms.add(form);
