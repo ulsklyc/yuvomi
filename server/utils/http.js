@@ -152,9 +152,14 @@ function decodeBody(res) {
  * Readable von Buffers (ggf. dekomprimiert) — so funktionieren sowohl
  * `for await (const chunk of res.body)` mit `chunk.toString()`/`chunk.length` als auch
  * `res.body.destroy()` unverändert weiter.
+ *
+ * @param {any} res
+ * @param {URL} url the address that answered
  */
-function fetchLike(res) {
+function fetchLike(res, url) {
   return {
+    // Where the redirects ended: relative addresses in the body count from here.
+    url: url.href,
     status: res.statusCode,
     get ok() { return res.statusCode >= 200 && res.statusCode < 300; },
     headers: {
@@ -190,7 +195,10 @@ function fetchLike(res) {
  * @param {number}   [options.idleTimeout]  Millisekunden ohne Bewegung auf der
  *        Verbindung, den Aufbau eingeschlossen. Anders als ein `signal` mit fester
  *        Frist bricht er einen langen, aber laufenden Upload nicht ab.
- * @returns {Promise<{status:number, ok:boolean, headers:{get:Function}, body:import('node:http').IncomingMessage}>}
+ * @param {false} [options.agent]  `false` baut je Anfrage eine neue Verbindung
+ *        auf. Der gemeinsame Agent haelt Verbindungen offen und reicht sie
+ *        ohne neuen `lookup` weiter, auch an einen Aufrufer mit strengerer Regel.
+ * @returns {Promise<{url:string, status:number, ok:boolean, headers:{get:Function}, body:import('node:http').IncomingMessage}>}
  */
 export function safeRequest(rawUrl, {
   method = 'GET',
@@ -202,6 +210,7 @@ export function safeRequest(rawUrl, {
   maxRedirects = DEFAULT_MAX_REDIRECTS,
   mayFollow,
   idleTimeout,
+  agent,
 } = {}) {
   return new Promise((resolve, reject) => {
     let url;
@@ -232,7 +241,7 @@ export function safeRequest(rawUrl, {
 
     /** @type {import('node:http').IncomingMessage|null} */
     let answer = null;
-    const start = () => transport.request(url, { method, headers: outHeaders, lookup, signal, timeout: idleTimeout }, (res) => {
+    const start = () => transport.request(url, { method, headers: outHeaders, lookup, signal, timeout: idleTimeout, agent }, (res) => {
       answer = res;
       const status = res.statusCode;
       if (redirect === 'follow' && status >= 300 && status < 400 && res.headers.location) {
@@ -250,7 +259,7 @@ export function safeRequest(rawUrl, {
           return;
         }
         if (mayFollow && !mayFollow(url, next)) {
-          resolve(fetchLike(res));
+          resolve(fetchLike(res, url));
           return;
         }
         res.resume(); // Redirect-Body verwerfen, Socket freigeben
@@ -264,10 +273,11 @@ export function safeRequest(rawUrl, {
           maxRedirects: maxRedirects - 1,
           mayFollow,
           idleTimeout,
+          agent,
         }));
         return;
       }
-      resolve(fetchLike(res));
+      resolve(fetchLike(res, url));
     });
 
     // `catch` statt eines zweiten Arguments: node:http wirft synchron bei einem fremden

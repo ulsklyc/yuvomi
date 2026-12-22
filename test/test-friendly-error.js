@@ -348,7 +348,12 @@ test('jeder Fall hat seinen Satz in jeder Sprache, und der Server nennt ihn', ()
     // follow-up 5b): the answer is built in the service; the real answers
     // measure test:shopping-routes, test:meals-routes and test:recipes-routes.
     '../server/services/kitchen-handover.js',
-  ].map(read).join('\n').replace(/NoteCategoryInputError\([^)]*?,\s*\d+,\s*'([a-z_]+)'\)/g, "reason: '$1'")
+    // Generic schema.org JSON-LD recipe URL importer (#1890); the real answers
+    // measure test/test-recipe-url-import.js.
+    '../server/services/recipe-url-import.js',
+  ].map(read).join('\n')
+    .replace(/NoteCategoryInputError\([^)]*?,\s*\d+,\s*'([a-z_]+)'\)/g, "reason: '$1'")
+    .replace(/RecipeUrlImportError\([^)]*?,\s*\d+,\s*'([a-z_]+)'/g, "reason: '$1'")
     // A reason the request schema names (`x-reason`, #2810): since group 2A
     // step (b) the address checks of the recipe providers stand only there.
     // The real answer, with `fields`, measures test:recipe-provider-routes.

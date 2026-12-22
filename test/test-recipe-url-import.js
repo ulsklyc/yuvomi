@@ -1,0 +1,769 @@
+/**
+ * Test: Generic schema.org JSON-LD recipe URL importer (#1890)
+ * Covers:
+ * - Plain `Recipe` JSON-LD block
+ * - `@graph` block (with WebPage, BreadcrumbList, ImageObject)
+ * - `@type` as array containing `Recipe` and `https://schema.org/Recipe`
+ * - `recipeIngredient` kept whole in `name` with `quantity: null` (DECISIONS.md Entry 8)
+ * - `recipeInstructions` as strings, `HowToStep`, and `HowToSection` lists
+ * - `image` as string, `ImageObject`, array, relative URL resolution
+ * - Malformed JSON-LD block skipped in favor of a valid block
+ * - Page without a `Recipe` block -> 422 `recipes_import_no_recipe`
+ * - SSRF refusal: loopback, RFC1918, link-local, IPv6, localhost, .local,
+ *   IPv4-mapped IPv6 DNS answer, and redirect to private IP
+ * - Fetch limits: Content-Type, response size, redirects, HTTP status, timeout
+ * - Safe image fetching: valid PNG data URL, SVG/mismatch/oversized/private omitted
+ * - Express route: validation, SSRF refusal, no-DB-write guarantee, duplicate source URL detection
+ *
+ * Run: node --test test/test-recipe-url-import.js
+ */
+
+process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'test-secret';
+process.env.DB_PATH = ':memory:';
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import zlib from 'node:zlib';
+// @ts-expect-error express has no bundled types in this repo
+import express from 'express';
+
+import {
+  RecipeUrlImportError,
+  canonicalSourceUrl,
+  createImportLookup,
+  extractImageUrl,
+  extractIngredients,
+  extractInstructions,
+  extractJsonLdBlocks,
+  fetchHtmlPage,
+  fetchRecipeImage,
+  findRecipeNode,
+  importRecipeFromUrl,
+  parseRecipeFromHtml,
+  validateImportUrl,
+} from '../server/services/recipe-url-import.js';
+import { safeRequest } from '../server/utils/http.js';
+import { MAX_PREPARATION } from '../server/api/formats.ts';
+import { MAX_INGREDIENTS } from '../server/openapi/array-limits.js';
+
+const dbmod = await import('../server/db.js');
+const { default: recipesRouter, createImportUrlHandler, findDuplicateBySourceUrl } = await import('../server/routes/recipes.js');
+const { defaultEmptyBody } = await import('../server/middleware/empty-body.js');
+const { createErrorHandler } = await import('../server/middleware/error-handler.js');
+const { validateRequest } = await import('../server/api/validate-request.ts');
+
+// Minimal valid 1x1 PNG bytes.
+const TINY_PNG = Buffer.from(
+  '89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000a49444154789c63000100000500010d0a2db40000000049454e44ae426082',
+  'hex',
+);
+
+const FIXTURE_PLAIN_RECIPE = `<!doctype html>
+<html>
+<head>
+  <title>Simple Pancakes</title>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Recipe",
+    "name": "Simple &amp; Fluffy Pancakes",
+    "recipeIngredient": [
+      "200 g flour",
+      "2 eggs",
+      "300 ml milk",
+      "   ",
+      "1 pinch salt"
+    ],
+    "recipeInstructions": [
+      "Whisk flour, eggs, milk, and salt.",
+      "Cook in a lightly greased pan until golden."
+    ],
+    "image": "https://example.com/images/pancakes.png"
+  }
+  </script>
+</head>
+<body><h1>Not scraped</h1></body>
+</html>`;
+
+const FIXTURE_GRAPH_RECIPE = `<!doctype html>
+<html>
+<head>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      { "@type": "WebPage", "@id": "https://chef.example/spaghetti/#webpage", "name": "Page" },
+      { "@type": "BreadcrumbList", "itemListElement": [] },
+      {
+        "@type": ["CreativeWork", "https://schema.org/Recipe"],
+        "name": "Spaghetti Aglio e Olio",
+        "image": {
+          "@type": "ImageObject",
+          "url": "/media/spaghetti.jpg",
+          "width": 1200,
+          "height": 800
+        },
+        "recipeIngredient": [
+          "400 g Spaghetti",
+          "4 Knoblauchzehen",
+          "80 ml Olivenöl"
+        ],
+        "recipeInstructions": [
+          { "@type": "HowToStep", "name": "Pasta kochen", "text": "Spaghetti in Salzwasser bissfest kochen." },
+          { "@type": "HowToStep", "text": "Knoblauch in Olivenöl sanft anbraten." },
+          { "@type": "HowToStep", "name": "Vermengen", "text": "Vermengen" }
+        ]
+      }
+    ]
+  }
+  </script>
+</head>
+<body></body>
+</html>`;
+
+const FIXTURE_HOWTO_SECTIONS = `<!doctype html>
+<html>
+<head>
+  <script type="application/ld+json">{ invalid json here </script>
+  <script type="application/ld+json; charset=utf-8">
+  {
+    "@context": "https://schema.org",
+    "@type": "Recipe",
+    "name": "Tarte aux Pommes",
+    "image": [
+      "javascript:alert(1)",
+      { "@type": "ImageObject", "contentUrl": "https://cdn.example/tarte.webp" }
+    ],
+    "recipeIngredient": [
+      "1 sheet puff pastry",
+      "4 <b>apples</b>"
+    ],
+    "recipeInstructions": [
+      {
+        "@type": "HowToSection",
+        "name": "Vorbereitung",
+        "itemListElement": [
+          { "@type": "HowToStep", "text": "Backofen auf 200 °C vorheizen." },
+          { "@type": "HowToStep", "name": "Äpfel schneiden", "text": "Äpfel schälen und in feine Scheiben schneiden." }
+        ]
+      },
+      {
+        "@type": "HowToSection",
+        "name": "Backen",
+        "itemListElement": [
+          "Teig ausrollen und mit Äpfeln belegen.",
+          { "@type": "HowToStep", "text": "25 Minuten goldbraun backen." }
+        ]
+      }
+    ]
+  }
+  </script>
+</head>
+<body></body>
+</html>`;
+
+const FIXTURE_NO_RECIPE = `<!doctype html>
+<html>
+<head>
+  <title>Just a blog post</title>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      { "@type": "Article", "headline": "Kitchen tips" },
+      { "@type": "WebPage", "name": "Blog" }
+    ]
+  }
+  </script>
+</head>
+<body><p>Hello world</p></body>
+</html>`;
+
+// ---------------------------------------------------------------------------
+// Parsing unit tests (pure)
+// ---------------------------------------------------------------------------
+
+test('plain Recipe JSON-LD block maps title, whole-line ingredients, instructions, and URL', () => {
+  const parsed = parseRecipeFromHtml(FIXTURE_PLAIN_RECIPE, 'https://example.com/pancakes');
+  assert.ok(parsed);
+  assert.equal(parsed.title, 'Simple & Fluffy Pancakes');
+  assert.equal(parsed.recipe_url, 'https://example.com/pancakes');
+  assert.equal(parsed.notes, null);
+  assert.equal(parsed.image_url, 'https://example.com/images/pancakes.png');
+
+  // DECISIONS.md Entry 8: ingredients stay whole in `name`, never split into quantity.
+  assert.deepEqual(
+    parsed.ingredients.map((i) => ({ name: i.name, quantity: i.quantity })),
+    [
+      { name: '200 g flour', quantity: null },
+      { name: '2 eggs', quantity: null },
+      { name: '300 ml milk', quantity: null },
+      { name: '1 pinch salt', quantity: null },
+    ],
+  );
+  assert.equal(parsed.ingredients[0].category, 'Backwaren');
+  assert.equal(parsed.ingredients[2].category, 'Milchprodukte');
+  assert.equal(
+    parsed.preparation,
+    '1. Whisk flour, eggs, milk, and salt.\n2. Cook in a lightly greased pan until golden.',
+  );
+});
+
+test('@graph JSON-LD block resolves Recipe node, ImageObject relative URL, and HowToStep list', () => {
+  const parsed = parseRecipeFromHtml(FIXTURE_GRAPH_RECIPE, 'https://chef.example/spaghetti/');
+  assert.ok(parsed);
+  assert.equal(parsed.title, 'Spaghetti Aglio e Olio');
+  assert.equal(parsed.image_url, 'https://chef.example/media/spaghetti.jpg');
+  assert.deepEqual(
+    parsed.ingredients.map((i) => ({ name: i.name, quantity: i.quantity })),
+    [
+      { name: '400 g Spaghetti', quantity: null },
+      { name: '4 Knoblauchzehen', quantity: null },
+      { name: '80 ml Olivenöl', quantity: null },
+    ],
+  );
+  // Step 3 has identical name & text, so it must not duplicate as "Vermengen: Vermengen".
+  assert.equal(
+    parsed.preparation,
+    [
+      '1. Pasta kochen: Spaghetti in Salzwasser bissfest kochen.',
+      '2. Knoblauch in Olivenöl sanft anbraten.',
+      '3. Vermengen',
+    ].join('\n'),
+  );
+});
+
+test('HowToSection instructions flatten cleanly and malformed earlier script blocks are skipped', () => {
+  const parsed = parseRecipeFromHtml(FIXTURE_HOWTO_SECTIONS, 'https://bakery.example/tarte');
+  assert.ok(parsed);
+  assert.equal(parsed.title, 'Tarte aux Pommes');
+  assert.equal(parsed.image_url, 'https://cdn.example/tarte.webp');
+  assert.deepEqual(
+    parsed.ingredients.map((i) => i.name),
+    ['1 sheet puff pastry', '4 apples'],
+  );
+  assert.equal(
+    parsed.preparation,
+    [
+      'Vorbereitung',
+      '1. Backofen auf 200 °C vorheizen.',
+      '2. Äpfel schneiden: Äpfel schälen und in feine Scheiben schneiden.',
+      'Backen',
+      '3. Teig ausrollen und mit Äpfeln belegen.',
+      '4. 25 Minuten goldbraun backen.',
+    ].join('\n'),
+  );
+});
+
+test('page without a Recipe node returns null', () => {
+  assert.equal(parseRecipeFromHtml(FIXTURE_NO_RECIPE, 'https://blog.example/tips'), null);
+  assert.equal(extractJsonLdBlocks('<html></html>').length, 0);
+  assert.equal(findRecipeNode([{ '@type': 'Organization' }]), null);
+});
+
+test('extractImageUrl ignores non-http(s) URLs and supports arrays/objects', () => {
+  assert.equal(extractImageUrl('data:image/png;base64,AAAA', 'https://example.com/'), null);
+  assert.equal(extractImageUrl('file:///etc/passwd', 'https://example.com/'), null);
+  assert.equal(extractImageUrl(['/a.jpg', '/b.jpg'], 'https://example.com/sub/page'), 'https://example.com/a.jpg');
+  assert.equal(extractImageUrl({ contentUrl: 'https://cdn.example/x.png' }, 'https://example.com/'), 'https://cdn.example/x.png');
+  assert.equal(extractInstructions(null), null);
+  assert.deepEqual(extractIngredients(null), []);
+});
+
+test('canonicalSourceUrl strips fragment and trailing slash for duplicate matching', () => {
+  assert.equal(
+    canonicalSourceUrl('https://Example.COM/recipe/pasta/#comments'),
+    canonicalSourceUrl('https://example.com/recipe/pasta'),
+  );
+  assert.equal(
+    canonicalSourceUrl('https://example.com/recipe/pasta/'),
+    canonicalSourceUrl('https://example.com/recipe/pasta'),
+  );
+});
+
+// ---------------------------------------------------------------------------
+// SSRF guard tests
+// ---------------------------------------------------------------------------
+
+test('validateImportUrl refuses invalid schemes and private/reserved targets', () => {
+  const invalidUrls = ['', 'not-a-url', 'file:///etc/passwd', 'ftp://example.com/r', 'javascript:alert(1)', 123];
+  for (const url of invalidUrls) {
+    assert.throws(
+      () => validateImportUrl(url),
+      (/** @type {any} */ err) => err instanceof RecipeUrlImportError && err.status === 400 && err.reason === 'recipes_import_url_invalid',
+      `expected invalid for ${String(url)}`,
+    );
+  }
+
+  const blockedUrls = [
+    'http://127.0.0.1/recipe',
+    'http://10.0.0.1/recipe',
+    'http://172.16.0.5/recipe',
+    'http://192.168.1.20/recipe',
+    'http://169.254.169.254/latest/meta-data/',
+    'http://[::1]/recipe',
+    'http://localhost/recipe',
+    'http://recipe.local/',
+    'http://internal.home.arpa/',
+  ];
+  for (const url of blockedUrls) {
+    assert.throws(
+      () => validateImportUrl(url),
+      (/** @type {any} */ err) => err instanceof RecipeUrlImportError && err.status === 400 && err.reason === 'recipes_import_blocked',
+      `expected SSRF block for ${url}`,
+    );
+  }
+});
+
+test('fetchHtmlPage refuses DNS resolving to private IP or IPv4-mapped IPv6', async () => {
+  const privateDns = (/** @type {any} */ _host, /** @type {any} */ _opts, /** @type {any} */ cb) => cb(null, [{ address: '::ffff:192.168.0.1', family: 6 }]);
+  await assert.rejects(
+    () => fetchHtmlPage('http://public-name.example/recipe', { lookup: privateDns }),
+    (/** @type {any} */ err) => err instanceof RecipeUrlImportError && err.status === 400 && err.reason === 'recipes_import_blocked',
+  );
+});
+
+// ---------------------------------------------------------------------------
+// Local HTTP fixture server tests (redirects, limits, charset, image fetch)
+// ---------------------------------------------------------------------------
+
+/**
+ * @param {http.RequestListener} handler
+ * @param {(base: string) => Promise<void>} fn
+ */
+async function withFixtureServer(handler, fn) {
+  const server = http.createServer(handler);
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(undefined)));
+  const { port } = /** @type {import('node:net').AddressInfo} */ (server.address());
+  try {
+    await fn(`http://127.0.0.1:${port}`);
+  } finally {
+    server.closeAllConnections?.();
+    server.close();
+  }
+}
+
+test('importRecipeFromUrl fetches HTML + PNG image and returns draft', async () => {
+  await withFixtureServer((req, res) => {
+    if (req.url === '/recipe') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(`<!doctype html><html><head><script type="application/ld+json">${JSON.stringify({
+        '@context': 'https://schema.org',
+        '@type': 'Recipe',
+        name: 'Fixture Soup',
+        recipeIngredient: ['500 ml vegetable broth', '2 carrots'],
+        recipeInstructions: [{ '@type': 'HowToStep', text: 'Simmer for 20 minutes.' }],
+        image: '/soup.png',
+      })}</script></head><body></body></html>`);
+      return;
+    }
+    if (req.url === '/soup.png') {
+      res.writeHead(200, { 'Content-Type': 'image/png', 'Content-Length': String(TINY_PNG.length) });
+      res.end(TINY_PNG);
+      return;
+    }
+    res.writeHead(404);
+    res.end();
+  }, async (base) => {
+    const draft = await importRecipeFromUrl(`${base}/recipe`, { allowPrivate: true });
+    assert.equal(draft.title, 'Fixture Soup');
+    assert.equal(draft.recipe_url, `${base}/recipe`);
+    assert.equal(draft.preparation, '1. Simmer for 20 minutes.');
+    assert.equal(draft.notes, null);
+    assert.deepEqual(draft.ingredients.map((i) => i.name), ['500 ml vegetable broth', '2 carrots']);
+    assert.equal(draft.ingredients[0].quantity, null);
+    assert.equal(draft.image_data, `data:image/png;base64,${TINY_PNG.toString('base64')}`);
+  });
+});
+
+test('importRecipeFromUrl throws recipes_import_no_recipe when HTML has no Recipe JSON-LD', async () => {
+  await withFixtureServer((_req, res) => {
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.end(FIXTURE_NO_RECIPE);
+  }, async (base) => {
+    await assert.rejects(
+      () => importRecipeFromUrl(`${base}/blog`, { allowPrivate: true }),
+      (/** @type {any} */ err) => err instanceof RecipeUrlImportError && err.status === 422 && err.reason === 'recipes_import_no_recipe',
+    );
+  });
+});
+
+test('fetchHtmlPage enforces content-type, size limit, HTTP status, redirect limit, and SSRF on redirect', async () => {
+  await withFixtureServer((req, res) => {
+    if (req.url === '/json') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end('{"not":"html"}');
+      return;
+    }
+    if (req.url === '/big') {
+      res.writeHead(200, { 'Content-Type': 'text/html' });
+      res.end('x'.repeat(2000));
+      return;
+    }
+    if (req.url === '/error') {
+      res.writeHead(404, { 'Content-Type': 'text/html' });
+      res.end('missing');
+      return;
+    }
+    if (req.url === '/loop') {
+      res.writeHead(302, { Location: '/loop' });
+      res.end();
+      return;
+    }
+    if (req.url === '/latin1') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=iso-8859-1' });
+      res.end(Buffer.from('<p>Käsekuchen</p>', 'latin1'));
+      return;
+    }
+    if (req.url === '/slow') {
+      const timer = setTimeout(() => {
+        if (!res.destroyed) {
+          res.writeHead(200, { 'Content-Type': 'text/html' });
+          res.end('late');
+        }
+      }, 400);
+      res.on('close', () => clearTimeout(timer));
+      return;
+    }
+    if (req.url === '/to-private') {
+      res.writeHead(302, { Location: 'http://127.0.0.1:1/secret' });
+      res.end();
+      return;
+    }
+    res.writeHead(404);
+    res.end();
+  }, async (base) => {
+    await assert.rejects(
+      () => fetchHtmlPage(`${base}/json`, { allowPrivate: true }),
+      (/** @type {any} */ err) => err instanceof RecipeUrlImportError && err.status === 422 && err.reason === 'recipes_import_not_html',
+    );
+    await assert.rejects(
+      () => fetchHtmlPage(`${base}/big`, { allowPrivate: true, maxBytes: 500 }),
+      (/** @type {any} */ err) => err instanceof RecipeUrlImportError && err.status === 422 && err.reason === 'recipes_import_too_large',
+    );
+    await assert.rejects(
+      () => fetchHtmlPage(`${base}/error`, { allowPrivate: true }),
+      (/** @type {any} */ err) => err instanceof RecipeUrlImportError
+        && err.status === 502
+        && err.reason === 'recipes_import_http_status'
+        && err.params?.status === 404,
+    );
+    await assert.rejects(
+      () => fetchHtmlPage(`${base}/loop`, { allowPrivate: true, maxRedirects: 2 }),
+      (/** @type {any} */ err) => err instanceof RecipeUrlImportError && err.status === 502 && err.reason === 'recipes_import_unreachable',
+    );
+    await assert.rejects(
+      () => fetchHtmlPage(`${base}/slow`, { allowPrivate: true, timeoutMs: 80 }),
+      (/** @type {any} */ err) => err instanceof RecipeUrlImportError && err.status === 504 && err.reason === 'recipes_import_timeout',
+    );
+    const latin = await fetchHtmlPage(`${base}/latin1`, { allowPrivate: true });
+    assert.equal(latin, '<p>Käsekuchen</p>');
+  });
+});
+
+/**
+ * A connect lookup under the REAL guard with one exception: `fixture.test` is
+ * the local fixture server. Every other name and address is judged as in
+ * production, so a redirect away from the fixture meets the real rules.
+ * @param {Record<string, string>} [dns] further names and what DNS answers
+ */
+function fixtureLookup(dns = {}) {
+  const guard = createImportLookup({
+    lookup: (/** @type {string} */ host, /** @type {any} */ _o, /** @type {any} */ cb) => {
+      const address = dns[host] ?? host;
+      cb(null, [{ address, family: address.includes(':') ? 6 : 4 }]);
+    },
+  });
+  return (/** @type {string} */ host, /** @type {any} */ opts, /** @type {any} */ cb) => {
+    if (host !== 'fixture.test') return guard(host, opts, cb);
+    return opts?.all ? cb(null, [{ address: '127.0.0.1', family: 4 }]) : cb(null, '127.0.0.1', 4);
+  };
+}
+
+const isBlocked = (/** @type {any} */ err) => err instanceof RecipeUrlImportError && err.reason === 'recipes_import_blocked';
+
+test('every redirect is checked again: private literals, names and DNS answers are never connected', async () => {
+  let secretHits = 0;
+  let target = '';
+  await withFixtureServer((req, res) => {
+    if (req.url === '/secret') { secretHits += 1; res.writeHead(200, { 'Content-Type': 'text/html' }); res.end('secret'); return; }
+    res.writeHead(302, { Location: target });
+    res.end();
+  }, async (base) => {
+    const port = new URL(base).port;
+    for (const host of [
+      '127.0.0.1', '[::1]', '[::ffff:127.0.0.1]', '[::ffff:7f00:1]', 'localhost', 'localhost.',
+      '2130706433', '0.0.0.0', '169.254.169.254', '[fe80::1]', 'nas.local', 'rebind.example',
+    ]) {
+      target = `http://${host}:${port}/secret`;
+      await assert.rejects(
+        () => fetchHtmlPage(`http://fixture.test:${port}/start`, {
+          connectLookup: fixtureLookup({ 'rebind.example': '127.0.0.1', 'localhost.': '127.0.0.1' }),
+        }),
+        isBlocked,
+        `redirect to ${host}`,
+      );
+    }
+    assert.equal(secretHits, 0);
+  });
+});
+
+test('an internal host name is refused whatever DNS answers for it', async () => {
+  const publicDns = (/** @type {any} */ _h, /** @type {any} */ _o, /** @type {any} */ cb) => cb(null, [{ address: '93.184.216.34', family: 4 }]);
+  for (const host of ['localhost', 'nas.local', 'db.internal', 'router.home.arpa']) {
+    const err = await new Promise((resolve) => createImportLookup({ lookup: publicDns })(host, { all: true }, resolve));
+    assert.equal(/** @type {Error} */ (err)?.name, 'BlockedAddressError', host);
+  }
+});
+
+test('a socket another caller left open never carries an import past the guard', async () => {
+  let hits = 0;
+  await withFixtureServer((_req, res) => {
+    hits += 1;
+    res.writeHead(200, { 'Content-Type': 'text/html' });
+    res.end('internal');
+  }, async (base) => {
+    const url = `http://pooled.example:${new URL(base).port}/`;
+    const dns = (/** @type {string} */ _h, /** @type {any} */ opts, /** @type {any} */ cb) => (
+      opts?.all ? cb(null, [{ address: '127.0.0.1', family: 4 }]) : cb(null, '127.0.0.1', 4));
+    // A subsystem that may reach the home network (Immich, WebDAV) used this host.
+    const first = await safeRequest(url, { lookup: dns });
+    for await (const _ of first.body);
+    await new Promise((resolve) => setImmediate(resolve));
+    await assert.rejects(() => fetchHtmlPage(url, { lookup: dns }), isBlocked);
+    assert.equal(hits, 1);
+  });
+});
+
+test('an address that grows past the link limit when encoded is refused before the fetch', () => {
+  assert.throws(() => validateImportUrl(`https://example.com/${'ü'.repeat(400)}`), (/** @type {any} */ e) => e.reason === 'recipes_import_url_invalid');
+});
+
+test('a URL that carries a user name or password is refused', () => {
+  for (const url of ['https://user:pw@example.com/r', 'https://user@example.com/r']) {
+    assert.throws(() => validateImportUrl(url), (/** @type {any} */ e) => e.reason === 'recipes_import_url_invalid', url);
+  }
+});
+
+test('the time limit covers a body that trickles, gzip included', async () => {
+  await withFixtureServer((req, res) => {
+    const gzip = req.url === '/gz';
+    res.writeHead(200, { 'Content-Type': 'text/html', ...(gzip ? { 'Content-Encoding': 'gzip' } : {}) });
+    res.write(gzip ? zlib.gzipSync('<p>').subarray(0, 5) : '<p>');
+  }, async (base) => {
+    for (const path of ['/plain', '/gz']) {
+      await assert.rejects(
+        () => fetchHtmlPage(`${base}${path}`, { allowPrivate: true, timeoutMs: 150 }),
+        (/** @type {any} */ e) => e.reason === 'recipes_import_timeout',
+        path,
+      );
+    }
+  });
+});
+
+test('the size limit counts the unpacked page', async () => {
+  await withFixtureServer((_req, res) => {
+    res.writeHead(200, { 'Content-Type': 'text/html', 'Content-Encoding': 'gzip' });
+    res.end(zlib.gzipSync('x'.repeat(100_000)));
+  }, async (base) => {
+    await assert.rejects(
+      () => fetchHtmlPage(`${base}/bomb`, { allowPrivate: true, maxBytes: 1000 }),
+      (/** @type {any} */ e) => e.reason === 'recipes_import_too_large',
+    );
+  });
+});
+
+test('hostile markup is read in linear time', () => {
+  const started = Date.now();
+  extractJsonLdBlocks('<script '.repeat(100_000));
+  extractJsonLdBlocks('<script>'.repeat(100_000));
+  extractIngredients(Array.from({ length: 2000 }, () => '['.repeat(20_000)));
+  extractInstructions(Array.from({ length: 2000 }, () => ({ '@type': 'HowToStep', text: '<!--'.repeat(5000) })));
+  parseRecipeFromHtml(`<script type="application/ld+json">${JSON.stringify({
+    '@type': 'Recipe', name: '<a '.repeat(200_000),
+  })}</script>`, 'https://example.com/');
+  assert.ok(Date.now() - started < 4000, `took ${Date.now() - started} ms`);
+});
+
+test('a page cannot hand over more ingredients or longer text than a recipe may hold', () => {
+  const many = extractIngredients(Array.from({ length: 900 }, (_, i) => `item ${i}`));
+  assert.equal(many.length, MAX_INGREDIENTS);
+  const long = extractInstructions(Array.from({ length: 100 }, () => 'word '.repeat(200)));
+  assert.ok(long && long.length <= MAX_PREPARATION);
+});
+
+test('shapes real pages use: mainEntity, ItemList, one string, HTML entities, a name that only repeats the text', () => {
+  assert.equal(findRecipeNode([{ '@type': 'WebPage', mainEntity: { '@type': 'Recipe', name: 'X' } }])?.name, 'X');
+  assert.equal(extractInstructions({ '@type': 'ItemList', itemListElement: [
+    { '@type': 'ListItem', item: { '@type': 'HowToStep', text: 'Boil.' } },
+  ] }), '1. Boil.');
+  assert.equal(extractInstructions('<ol><li>Chop.</li><li>Fry.</li></ol>'), '- Chop.\n\n- Fry.');
+  assert.equal(extractInstructions([{ '@type': 'HowToStep', name: 'Heat the oil...', text: 'Heat the oil in a pan.' }]),
+    '1. Heat the oil in a pan.');
+  assert.deepEqual(extractIngredients(['1 Zwiebel, gew&uuml;rfelt &Auml; &constructor;']).map((i) => i.name),
+    ['1 Zwiebel, gewürfelt Ä &constructor;']);
+});
+
+test('a relative picture address is read against the page the redirects ended on', async () => {
+  await withFixtureServer((req, res) => {
+    if (req.url === '/short') { res.writeHead(302, { Location: '/recipes/soup/' }); res.end(); return; }
+    if (req.url === '/recipes/soup/') {
+      res.writeHead(200, { 'Content-Type': 'text/html' });
+      res.end(`<script type="application/ld+json">${JSON.stringify({ '@type': 'Recipe', name: 'Soup', image: 'soup.png' })}</script>`);
+      return;
+    }
+    if (req.url === '/recipes/soup/soup.png') { res.writeHead(200, { 'Content-Type': 'image/png' }); res.end(TINY_PNG); return; }
+    res.writeHead(404);
+    res.end();
+  }, async (base) => {
+    const draft = await importRecipeFromUrl(`${base}/short`, { allowPrivate: true });
+    assert.equal(draft.image_data, `data:image/png;base64,${TINY_PNG.toString('base64')}`);
+    assert.equal(draft.recipe_url, `${base}/short`);
+  });
+});
+
+test('fetchRecipeImage omits SVG, mismatched magic bytes, oversized, and private images', async () => {
+  await withFixtureServer((req, res) => {
+    if (req.url === '/svg') {
+      res.writeHead(200, { 'Content-Type': 'image/svg+xml' });
+      res.end('<svg xmlns="http://www.w3.org/2000/svg"></svg>');
+      return;
+    }
+    if (req.url === '/fake-png') {
+      res.writeHead(200, { 'Content-Type': 'image/png' });
+      res.end('<html>not a png</html>');
+      return;
+    }
+    if (req.url === '/big-png') {
+      res.writeHead(200, { 'Content-Type': 'image/png' });
+      res.end(Buffer.concat([TINY_PNG, Buffer.alloc(1024)]));
+      return;
+    }
+    res.writeHead(404);
+    res.end();
+  }, async (base) => {
+    assert.equal(await fetchRecipeImage(`${base}/svg`, { allowPrivate: true }), null);
+    assert.equal(await fetchRecipeImage(`${base}/fake-png`, { allowPrivate: true }), null);
+    assert.equal(await fetchRecipeImage(`${base}/big-png`, { allowPrivate: true, maxBytes: 100 }), null);
+    assert.equal(await fetchRecipeImage(`${base}/soup.png`, { allowPrivate: false }), null);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Express route + DB integration tests (no-DB-write & duplicate detection)
+// ---------------------------------------------------------------------------
+
+test('POST /api/v1/recipes/from-url enforces SSRF, never writes to DB, and reports duplicates', async () => {
+  const db = dbmod.get();
+  const userId = db.prepare(
+    `INSERT INTO users (username, display_name, password_hash, role) VALUES ('importer', 'Importer', 'x', 'member')`,
+  ).run().lastInsertRowid;
+
+  const stubApp = express();
+  stubApp.use(express.json());
+  stubApp.use(defaultEmptyBody);
+  stubApp.use((/** @type {any} */ req, /** @type {any} */ _res, /** @type {any} */ next) => {
+    req.authUserId = userId;
+    req.authRole = 'member';
+    req.session = { userId, role: 'member' };
+    next();
+  });
+  stubApp.use('/api/v1/recipes', recipesRouter);
+
+  // Separate mount for verifying draft response + duplicate detection without weakening production SSRF.
+  const draftApp = express();
+  draftApp.use(express.json());
+  draftApp.use(defaultEmptyBody);
+  draftApp.use((/** @type {any} */ req, /** @type {any} */ _res, /** @type {any} */ next) => {
+    req.authUserId = userId;
+    req.authRole = 'member';
+    req.session = { userId, role: 'member' };
+    next();
+  });
+  const stubRouter = express.Router();
+  stubRouter.post('/from-url', validateRequest(), createImportUrlHandler(async (/** @type {string} */ url) => ({
+    title: 'Imported Pasta',
+    preparation: '1. Boil pasta.',
+    notes: null,
+    recipe_url: url,
+    ingredients: [{ name: '250 g pasta', quantity: null, category: 'Backwaren' }],
+    image_data: null,
+  })));
+  draftApp.use('/api/v1/recipes', stubRouter);
+  stubApp.use(createErrorHandler({ warn: () => {}, error: () => {} }));
+  draftApp.use(createErrorHandler({ warn: () => {}, error: () => {} }));
+
+  const s1 = stubApp.listen(0, '127.0.0.1');
+  const url1 = await new Promise((resolve) => s1.once('listening', () => resolve(`http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (s1.address()).port}`)));
+  const s2 = draftApp.listen(0, '127.0.0.1');
+  const url2 = await new Promise((resolve) => s2.once('listening', () => resolve(`http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (s2.address()).port}`)));
+  try {
+    const countRecipes = () => /** @type {{ n: number }} */ (db.prepare('SELECT COUNT(*) AS n FROM recipes').get()).n;
+    const before = countRecipes();
+
+    // Missing url -> 400 validation error, no DB write.
+    const badRes = await fetch(`${url1}/api/v1/recipes/from-url`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    });
+    assert.equal(badRes.status, 400);
+    assert.equal(countRecipes(), before);
+
+    // Private IP via real router -> 400 recipes_import_blocked, no DB write.
+    const ssrfRes = await fetch(`${url1}/api/v1/recipes/from-url`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url: 'http://127.0.0.1:8080/internal' }),
+    });
+    const ssrfBody = await ssrfRes.json();
+    assert.equal(ssrfRes.status, 400);
+    assert.equal(ssrfBody.reason, 'recipes_import_blocked');
+    assert.equal(countRecipes(), before);
+
+    // Valid draft import -> 200, duplicate null, NO DB WRITE.
+    const firstRes = await fetch(`${url2}/api/v1/recipes/from-url`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url: 'https://example.com/pasta/' }),
+    });
+    const firstBody = await firstRes.json();
+    assert.equal(firstRes.status, 200);
+    assert.equal(firstBody.data.title, 'Imported Pasta');
+    assert.equal(firstBody.data.duplicate, null);
+    assert.equal(countRecipes(), before);
+
+    // Save a recipe with the same URL (without trailing slash) via real DB insert.
+    const savedId = Number(db.prepare(
+      `INSERT INTO recipes (title, recipe_url, created_by) VALUES ('Existing Pasta', 'https://example.com/pasta', ?)`,
+    ).run(userId).lastInsertRowid);
+
+    // Re-importing with trailing slash + fragment reports the existing recipe and STILL writes nothing.
+    const secondRes = await fetch(`${url2}/api/v1/recipes/from-url`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url: 'https://example.com/pasta/#steps' }),
+    });
+    const secondBody = await secondRes.json();
+    assert.equal(secondRes.status, 200);
+    assert.deepEqual(secondBody.data.duplicate, {
+      id: savedId,
+      title: 'Existing Pasta',
+      recipe_url: 'https://example.com/pasta',
+      source: 'native',
+    });
+    assert.equal(countRecipes(), before + 1);
+    assert.equal(findDuplicateBySourceUrl(db, 'https://example.com/other'), null);
+    // A fault of this server is not the website's fault.
+    await assert.rejects(
+      () => createImportUrlHandler(async () => { throw new TypeError('bug'); })({ body: { url: 'https://example.com/' } }, {}),
+      TypeError,
+    );
+  } finally {
+    s1.closeAllConnections?.();
+    s2.closeAllConnections?.();
+    s1.close();
+    s2.close();
+  }
+});

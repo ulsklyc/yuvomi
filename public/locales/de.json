@@ -4044,7 +4044,20 @@
         "servingsHint": "Für so viele Portionen gelten die Mengen. Leer lassen, wenn unbekannt.",
         "servingsInvalid": "Eine ganze Zahl von 1 bis 99.",
         "moreDetailsHint": "Notizen, Bild, Link",
-        "servingsTimes": "× {{value}}"
+        "servingsTimes": "× {{value}}",
+        "importUrlLabel": "Von URL importieren",
+        "importButton": "Importieren",
+        "importLoading": "Rezept wird geladen…",
+        "importSuccess": "Rezept geladen. Bitte Angaben vor dem Speichern prüfen.",
+        "importDuplicateWarning": "Ein Rezept mit diesem Link existiert bereits: „{{title}}“.",
+        "importErrorInvalidUrl": "Bitte eine gültige http://- oder https://-Adresse eingeben.",
+        "importErrorBlocked": "Diese Adresse verweist auf ein privates oder gesperrtes Netzwerk und darf nicht abgerufen werden.",
+        "importErrorNoRecipe": "Auf dieser Seite wurde kein Rezept gefunden.",
+        "importErrorNotHtml": "Diese Seite ist kein HTML-Dokument.",
+        "importErrorTooLarge": "Diese Seite ist zum Importieren zu groß.",
+        "importErrorHttpStatus": "Die Webseite hat mit HTTP {{status}} geantwortet.",
+        "importErrorTimeout": "Die Webseite hat zu lange nicht geantwortet.",
+        "importErrorUnreachable": "Die Webseite konnte nicht erreicht werden."
     },
     "onboarding": {
         "step1Title": "Willkommen bei {{name}}",

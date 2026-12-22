@@ -1,5 +1,5 @@
 import { op, idParam, withCaseReasons, withValidationRefusal } from '../helpers.js';
-import { MAX_PREPARATION, MAX_SHORT, MAX_TEXT, MAX_TITLE } from '../../api/formats.ts';
+import { MAX_PREPARATION, MAX_SHORT, MAX_TEXT, MAX_TITLE, MAX_URL } from '../../api/formats.ts';
 import { HANDOVER_LIMIT_NOTE, MAX_INGREDIENTS, MAX_KEYS, MAX_PANTRY_TAKE_CHANGES } from '../array-limits.js';
 
 // Dieselbe Form wie in paths/family.js.
@@ -185,6 +185,46 @@ export function recipesPaths() {
         responses: CREATED,
       }),
     },
+    '/api/v1/recipes/from-url': {
+      post: withValidationRefusal(op({
+        summary: 'Import a recipe draft from a web page (schema.org JSON-LD)',
+        tag: 'Recipes',
+        stateChanging: false,
+        description: 'Fetches one web page once through the SSRF guard (private, loopback, link-local, and reserved addresses are refused) with strict limits on size (2 MB HTML, 5 MB image), timeout (10 s HTML, 8 s image), redirects (5), and content type (`text/html` or `application/xhtml+xml`). '
+          + 'Extracts the first schema.org `Recipe` JSON-LD block (including inside `@graph`), mapping `name` to `title`, `recipeIngredient` to whole `ingredients[].name` lines with `quantity: null`, `recipeInstructions` (strings, `HowToStep`, `HowToSection`) to `preparation`, the best-effort fetched `image` to `image_data`, and the URL to `recipe_url`. '
+          + 'Never writes to the database: returns draft data for review before saving with `POST /api/v1/recipes`, plus `duplicate` naming any existing recipe with the same source URL (or `null`). '
+          + 'Returns 422 `recipes_import_no_recipe` when no `Recipe` block is found. Requires write access to the `meals` module.',
+        requestBody: {
+          required: true,
+          description: 'JSON request body',
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['url'],
+                properties: {
+                  url: {
+                    type: 'string',
+                    maxLength: MAX_URL,
+                    description: `Absolute http:// or https:// URL of the recipe page, at most ${MAX_URL} characters.`,
+                  },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: { description: 'Parsed recipe draft (not saved) plus optional `duplicate` match' },
+          400: { $ref: '#/components/responses/BadRequest' },
+          401: { $ref: '#/components/responses/Unauthorized' },
+          403: { $ref: '#/components/responses/Forbidden' },
+          422: apiError('Page is not HTML, is too large, or contains no schema.org Recipe'),
+          502: apiError('The remote website could not be reached or returned a non-2xx HTTP status'),
+          504: apiError('Fetching the remote website timed out'),
+          500: { $ref: '#/components/responses/InternalServerError' },
+        },
+      })),
+    },
     '/api/v1/recipes/{id}': {
       put: withValidationRefusal(op({
         summary: 'Update recipe',
@@ -334,6 +374,16 @@ const MIRRORED = '`recipe_mirrored` (403, the recipe comes from a connected reci
 const SHOPPING_WRITE_REQUIRED = '`cross_module_access` (403, the caller has no write access to the shopping module - for API tokens a `shopping:write` scope)';
 const PANTRY_WRITE_REQUIRED = '`cross_module_access` (403, the caller has no write access to the pantry module - for API tokens a `pantry:write` scope)';
 const CASE_REASONS = {
+  '/api/v1/recipes/from-url': {
+    post: '`recipes_import_url_invalid` (400, missing, malformed, too long, or non-http(s) URL), '
+      + '`recipes_import_blocked` (400, URL points to a private, loopback, link-local, or blocked address), '
+      + '`recipes_import_no_recipe` (422, no schema.org Recipe block found on the page), '
+      + '`recipes_import_not_html` (422, response Content-Type is not text/html or application/xhtml+xml), '
+      + '`recipes_import_too_large` (422, HTML response exceeds the 2 MB limit), '
+      + '`recipes_import_http_status` (502, remote site returned a non-2xx status; `params.status`), '
+      + '`recipes_import_timeout` (504, fetching the remote page timed out), '
+      + '`recipes_import_unreachable` (502, network, DNS, TLS, or redirect error)',
+  },
   '/api/v1/recipes/{id}': { put: `${RECIPE_GONE}, ${MIRRORED}`, delete: `${RECIPE_GONE}, ${MIRRORED}` },
   '/api/v1/recipes/{id}/to-shopping-list': {
     post: `${RECIPE_GONE}, \`shopping_list_not_found\` (404, the chosen shopping list does not exist), \`recipes_ingredients_changed\` (409, the ingredients changed since \`ingredientIds\` were loaded; \`recipe\` carries the current recipe), ${SHOPPING_WRITE_REQUIRED}`,

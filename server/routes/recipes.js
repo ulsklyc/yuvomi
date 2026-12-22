@@ -20,6 +20,11 @@ import { assignPantryProduct } from '../services/pantry-products.js';
 import { takeIngredientsFromPantry, pantryTakeTooLarge, pantryTakeTooLargeAnswer } from '../services/pantry-take.js';
 import { validateRequest } from '../api/validate-request.ts';
 import { sqlInList } from '../utils/sql-in-list.ts';
+import {
+  RecipeUrlImportError,
+  canonicalSourceUrl,
+  importRecipeFromUrl,
+} from '../services/recipe-url-import.js';
 
 const log = createLogger('Recipes');
 const router = express.Router();
@@ -269,6 +274,76 @@ router.post('/', validateRequest(), (req, res) => {
   const created = loadRecipeWithIngredients(req, recipeId);
   res.status(201).json({ data: created });
 });
+
+/**
+ * Find an existing recipe (native or mirrored) whose `recipe_url` matches the
+ * given URL after normalizing fragment and trailing slash.
+ * @param {any} database
+ * @param {string} url
+ * @returns {{ id: number, title: string, recipe_url: string, source: string } | null}
+ */
+export function findDuplicateBySourceUrl(database, url) {
+  const target = canonicalSourceUrl(url);
+  if (!target) return null;
+  const rows = database.prepare(`
+    SELECT r.id, r.title, r.recipe_url, r.provider_account_id, p.provider AS provider_type
+    FROM recipes r
+    LEFT JOIN recipe_provider_accounts p ON p.id = r.provider_account_id
+    WHERE r.recipe_url IS NOT NULL AND r.recipe_url != ''
+    ORDER BY r.id ASC
+  `).all();
+  const match = rows.find((/** @type {any} */ r) => canonicalSourceUrl(r.recipe_url) === target);
+  if (!match) return null;
+  return {
+    id: match.id,
+    title: match.title,
+    recipe_url: match.recipe_url,
+    source: match.provider_account_id ? match.provider_type : 'native',
+  };
+}
+
+const IMPORT_ERROR_MESSAGES = new Map([
+  ['recipes_import_url_invalid', 'Enter a valid http:// or https:// URL.'],
+  ['recipes_import_blocked', 'This address cannot be fetched.'],
+  ['recipes_import_no_recipe', 'No recipe found on this page.'],
+  ['recipes_import_not_html', 'This page is not an HTML document.'],
+  ['recipes_import_too_large', 'This page is too large to import.'],
+  ['recipes_import_timeout', 'The website took too long to respond.'],
+  ['recipes_import_unreachable', 'The website could not be reached.'],
+]);
+
+/**
+ * POST /api/v1/recipes/from-url handler factory (#1890).
+ * Fetches and parses a schema.org JSON-LD `Recipe` draft without writing
+ * anything to the database, and reports any existing recipe with the same
+ * source URL in `duplicate`.
+ * @param {(url: string) => Promise<any>} [importer]
+ */
+export function createImportUrlHandler(importer = importRecipeFromUrl) {
+  return async (/** @type {any} */ req, /** @type {any} */ res) => {
+    try {
+      const draft = await importer(req.body.url);
+      const duplicate = findDuplicateBySourceUrl(db.get(), draft.recipe_url || req.body.url);
+      return res.json({ data: { ...draft, duplicate } });
+    } catch (err) {
+      if (err instanceof RecipeUrlImportError) {
+        const message = err.reason === 'recipes_import_http_status'
+          ? `The website answered with HTTP ${err.params?.status ?? 'error'}.`
+          : (IMPORT_ERROR_MESSAGES.get(err.reason) ?? 'The website could not be reached.');
+        return res.status(err.status).json({
+          error: message,
+          code: err.status,
+          reason: err.reason,
+          ...(err.params ? { params: err.params } : {}),
+        });
+      }
+      // Not the website's fault: the central handler answers (#2810).
+      throw err;
+    }
+  };
+}
+
+router.post('/from-url', validateRequest(), createImportUrlHandler());
 
 router.put('/:id', validateRequest(), (req, res) => {
   const id = parseInt(req.params.id, 10);

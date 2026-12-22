@@ -3909,7 +3909,20 @@
         "servingsHint": "分量が何人分か。分からなければ空欄のままにします。",
         "servingsInvalid": "1から99までの整数。",
         "moreDetailsHint": "メモ・画像・リンク",
-        "servingsTimes": "× {{value}}"
+        "servingsTimes": "× {{value}}",
+        "importUrlLabel": "URLからインポート",
+        "importButton": "インポート",
+        "importLoading": "レシピを読み込み中…",
+        "importSuccess": "レシピを読み込みました。保存前に内容を確認してください。",
+        "importDuplicateWarning": "このリンクのレシピは既に存在します:「{{title}}」。",
+        "importErrorInvalidUrl": "有効な http:// または https:// のアドレスを入力してください。",
+        "importErrorBlocked": "このアドレスはプライベートまたはブロックされたネットワークを指しているため取得できません。",
+        "importErrorNoRecipe": "このページにレシピは見つかりませんでした。",
+        "importErrorNotHtml": "このページはHTMLドキュメントではありません。",
+        "importErrorTooLarge": "このページは大きすぎてインポートできません。",
+        "importErrorHttpStatus": "ウェブサイトが HTTP {{status}} を返しました。",
+        "importErrorTimeout": "ウェブサイトの応答に時間がかかりすぎました。",
+        "importErrorUnreachable": "ウェブサイトに接続できませんでした。"
     },
     "search": {
         "emptyHint": "入力すると項目へ移動したり、新しく作成したりできます。2文字以上で登録内容も検索でき、単語の一部でも見つかります。",

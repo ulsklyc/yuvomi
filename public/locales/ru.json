@@ -4141,7 +4141,20 @@
         "servingsHint": "На сколько порций рассчитаны количества. Оставьте пустым, если не знаете.",
         "servingsInvalid": "Целое число от 1 до 99.",
         "moreDetailsHint": "Заметки, изображение, ссылка",
-        "servingsTimes": "× {{value}}"
+        "servingsTimes": "× {{value}}",
+        "importUrlLabel": "Импорт по URL",
+        "importButton": "Импортировать",
+        "importLoading": "Загрузка рецепта…",
+        "importSuccess": "Рецепт загружен. Проверьте данные перед сохранением.",
+        "importDuplicateWarning": "Рецепт по этой ссылке уже существует: «{{title}}».",
+        "importErrorInvalidUrl": "Введите корректный адрес http:// или https://.",
+        "importErrorBlocked": "Этот адрес указывает на частную или заблокированную сеть и недоступен для загрузки.",
+        "importErrorNoRecipe": "На этой странице не найден рецепт.",
+        "importErrorNotHtml": "Эта страница не является HTML-документом.",
+        "importErrorTooLarge": "Эта страница слишком велика для импорта.",
+        "importErrorHttpStatus": "Сайт ответил ошибкой HTTP {{status}}.",
+        "importErrorTimeout": "Сайт отвечал слишком долго.",
+        "importErrorUnreachable": "Не удалось подключиться к сайту."
     },
     "search": {
         "emptyHint": "Печатайте, чтобы перейти в раздел или что-то создать. С 2 символов находятся и ваши записи, даже по части слова.",

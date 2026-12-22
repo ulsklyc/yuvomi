@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Import a recipe from a web page** (#1890). Paste the address of a page into the new recipe
+  dialog and press "Import": the name, the ingredients, the preparation, the picture and the link
+  are filled in from the recipe data the page publishes (schema.org). Nothing is saved until you
+  save, and a recipe with the same link is named first. Pages that publish no such data, pages
+  behind a login and addresses in your own network are not imported.
+
 ### Fixed
 - **A confirmed budget payment is no longer doubled or lost** (#3489). Confirming a payment of a
   recurring series with another date left its original day free, and the next look at the month

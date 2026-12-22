@@ -18,7 +18,8 @@ import { removeRecipe } from '../recipe-actions.ts';
 import { state, recipesMod } from '../state.ts';
 import { renderRecipeList } from '../views/list.ts';
 import { selectOwnRecipe } from '../views/select.ts';
-import { reportError } from '../errors.ts';
+import { reportError, stillShown } from '../errors.ts';
+import { errorSentence } from '/utils/friendly-error.ts';
 import type { DialogHandle } from '/components/modal.js';
 import type { Recipe, RecipeIngredient } from '../types.ts';
 import { showToast } from '/utils/toast-show.ts';
@@ -52,6 +53,130 @@ export function recipeModalFooter(isEdit: boolean, recipe: Recipe | null) {
       </div>`;
 }
 
+function recipeImportSection(isEdit: boolean) {
+  if (isEdit) return nothing;
+  return html`
+    <div class="form-group recipe-import-group">
+      <label class="form-label" for="recipe-import-url">${t('recipes.importUrlLabel')}</label>
+      <div class="recipe-import-row">
+        <input id="recipe-import-url" class="form-input" type="url" placeholder="${t('recipes.urlPlaceholder')}">
+        <button type="button" class="btn btn--secondary" id="recipe-import-btn">${t('recipes.importButton')}</button>
+      </div>
+      <p class="form-hint" id="recipe-import-status" role="status" aria-live="polite" hidden></p>
+      <p class="form-error" id="recipe-import-error" role="alert" hidden></p>
+      <p class="form-hint form-hint--warning" id="recipe-import-duplicate" role="status" hidden></p>
+    </div>`;
+}
+
+function normalizeClientImportUrl(raw: string): string {
+  try {
+    const parsed = new URL(raw.trim());
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.href : '';
+  } catch {
+    return '';
+  }
+}
+
+function appendIngredientRows(ingList: HTMLElement, ingredients: RecipeIngredient[]) {
+  ingList.insertAdjacentHTML('beforeend', ingredients.map((i) => ingredientRowHTML({
+    name: i.name,
+    quantity: i.quantity ?? '',
+    category: i.category ?? DEFAULT_CATEGORY_NAME,
+    categories: mealCategories(),
+  })).join(''));
+}
+
+function applyImportedDraft(
+  panel: HTMLElement,
+  ingList: HTMLElement,
+  draft: any,
+  fallbackUrl: string,
+  setImage: (dataUrl: string | undefined) => void,
+) {
+  const titleInput = panel.querySelector('#recipe-title') as HTMLInputElement | null;
+  if (titleInput && draft.title) titleInput.value = draft.title;
+  const prepInput = panel.querySelector('#recipe-preparation') as HTMLTextAreaElement | null;
+  if (prepInput) prepInput.value = draft.preparation ?? '';
+  const notesInput = panel.querySelector('#recipe-notes') as HTMLTextAreaElement | null;
+  if (notesInput && draft.notes) notesInput.value = draft.notes;
+  const urlInput = panel.querySelector('#recipe-url') as HTMLInputElement | null;
+  if (urlInput) urlInput.value = draft.recipe_url ?? fallbackUrl;
+
+  ingList.replaceChildren();
+  appendIngredientRows(ingList, draft.ingredients ?? []);
+  if (window.lucide) window.lucide.createIcons({ el: ingList });
+  // Also without a picture: the one of an earlier import must not stay.
+  setImage(draft.image_data ?? undefined);
+  const detailsEl = panel.querySelector('#recipe-url')?.closest('details') as HTMLDetailsElement | null;
+  if (detailsEl) detailsEl.open = true;
+}
+
+function wireRecipeImport(
+  panel: HTMLElement,
+  ingList: HTMLElement,
+  getDialog: () => DialogHandle,
+  setImage: (dataUrl: string | undefined) => void,
+) {
+  const urlInput = panel.querySelector('#recipe-import-url') as HTMLInputElement | null;
+  const btn = panel.querySelector('#recipe-import-btn') as HTMLButtonElement | null;
+  const statusEl = panel.querySelector('#recipe-import-status') as HTMLElement | null;
+  const errorEl = panel.querySelector('#recipe-import-error') as HTMLElement | null;
+  const dupEl = panel.querySelector('#recipe-import-duplicate') as HTMLElement | null;
+  if (!urlInput || !btn) return;
+
+  const clearFeedback = () => {
+    if (statusEl) { statusEl.textContent = ''; statusEl.className = 'form-hint'; statusEl.hidden = true; }
+    if (errorEl) { errorEl.textContent = ''; errorEl.hidden = true; }
+    if (dupEl) { dupEl.textContent = ''; dupEl.hidden = true; }
+  };
+  const showImportError = (text: string) => {
+    if (statusEl) { statusEl.textContent = ''; statusEl.hidden = true; }
+    if (errorEl) { errorEl.textContent = text; errorEl.hidden = false; }
+  };
+  const runImport = async () => {
+    if (readOnly()) return;
+    clearFeedback();
+    const validUrl = normalizeClientImportUrl(urlInput.value);
+    if (!validUrl) {
+      showImportError(t('recipes.importErrorInvalidUrl'));
+      urlInput.focus();
+      return;
+    }
+    const owner = recipesMod._container;
+    // Saving waits too: a half-filled form would be stored while the page loads.
+    const saveBtn = panel.querySelector<HTMLButtonElement>('#recipe-save');
+    if (saveBtn) saveBtn.disabled = true;
+    btn.disabled = true;
+    urlInput.disabled = true;
+    if (statusEl) { statusEl.textContent = t('recipes.importLoading'); statusEl.className = 'form-hint'; statusEl.hidden = false; }
+    try {
+      const res = await api.post('/recipes/from-url', { url: validUrl });
+      if (!getDialog().isOpen() || !stillShown(owner)) return;
+      applyImportedDraft(panel, ingList, res.data, validUrl, setImage);
+      if (statusEl) { statusEl.textContent = t('recipes.importSuccess'); statusEl.className = 'form-hint form-hint--success'; statusEl.hidden = false; }
+      if (dupEl && res.data?.duplicate?.title) {
+        dupEl.textContent = t('recipes.importDuplicateWarning', { title: res.data.duplicate.title });
+        dupEl.hidden = false;
+      }
+    } catch (err) {
+      if (!getDialog().isOpen() || !stillShown(owner)) return;
+      showImportError(errorSentence(err, 'recipes.importErrorUnreachable'));
+    } finally {
+      btn.disabled = false;
+      urlInput.disabled = false;
+      if (saveBtn) saveBtn.disabled = false;
+    }
+  };
+  btn.addEventListener('click', runImport);
+  urlInput.addEventListener('keydown', (e: KeyboardEvent) => {
+    if (e.key !== 'Enter') return;
+    // The dialog's own Enter handler would press "Add" as well.
+    e.preventDefault();
+    e.stopPropagation();
+    runImport();
+  });
+}
+
 export function openRecipeModal(mode: string, recipe: Recipe | null = null) {
   // Der Riegel steht VOR jeder Vorbereitung, und er steht HIER, weil FAB,
   // Leerzustand, Zeile, Ueberlaufmenue und Detailkopf alle diesen Weg nehmen.
@@ -65,7 +190,8 @@ export function openRecipeModal(mode: string, recipe: Recipe | null = null) {
     title: isEdit ? t('recipes.editRecipe') : t('recipes.addRecipe'),
     size: 'md',
     // Bearbeiten holt am Finger keine Tastatur (R23 D13, R24 S9).
-    initialFocus: isEdit ? 'edit' : 'first-field',
+    // Most recipes are still typed: the name keeps the focus, not the import.
+    initialFocus: isEdit ? 'edit' : '#recipe-title',
     // UMSCHALT-CHIPS STATT CHECKBOX PLUS BADGE (Re-Critique 2026-09-28,
     // A4 P2-7): jede Option trug eine native Checkbox UND ein Farbbadge -
     // zwei Zeichen fuer eine Wahl; der Kanon fuehrt die native Checkbox
@@ -75,6 +201,7 @@ export function openRecipeModal(mode: string, recipe: Recipe | null = null) {
     // ausgeblendet: die sind hier ohnehin schreibgeschuetzt, ihr Inhalt
     // gehoert dem Provider.
     mount: (body: HTMLElement) => draw(body, html`
+      ${recipeImportSection(isEdit)}
       <div class="form-group">
         <label class="form-label" for="recipe-title">${t('common.nameLabel')}${foreign(REQUIRED_MARK)}</label>
         <input id="recipe-title" class="form-input" type="text" required placeholder="${t('recipes.titlePlaceholder')}">
@@ -223,12 +350,7 @@ export function openRecipeModal(mode: string, recipe: Recipe | null = null) {
 
       const ingList = panel.querySelector('#recipe-ingredient-list');
       if (isEdit && recipe!.ingredients?.length) {
-        ingList.insertAdjacentHTML('beforeend', recipe!.ingredients.map((i: RecipeIngredient) => ingredientRowHTML({
-          name: i.name,
-          quantity: i.quantity ?? '',
-          category: i.category ?? DEFAULT_CATEGORY_NAME,
-          categories: mealCategories(),
-        })).join(''));
+        appendIngredientRows(ingList, recipe!.ingredients);
       }
 
       panel.querySelector('#recipe-add-ingredient')?.addEventListener('click', () => {
@@ -241,6 +363,13 @@ export function openRecipeModal(mode: string, recipe: Recipe | null = null) {
         if (!btn) return;
         btn.closest('.ingredient-row')?.remove();
       });
+
+      if (!isEdit) {
+        wireRecipeImport(panel, ingList, () => dialog, (dataUrl) => {
+          bildStand = dataUrl;
+          zeigeBild();
+        });
+      }
 
       panel.querySelector('#recipe-cancel')?.addEventListener('click', () => dialog.close());
       panel.querySelector('#recipe-delete')?.addEventListener('click', () => {

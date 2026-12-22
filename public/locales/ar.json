@@ -4258,7 +4258,20 @@
         "servingsHint": "عدد الحصص التي تكفيها الكميات. اتركه فارغًا إن لم يكن معروفًا.",
         "servingsInvalid": "رقم صحيح من 1 إلى 99.",
         "moreDetailsHint": "ملاحظات، صورة، رابط",
-        "servingsTimes": "× {{value}}"
+        "servingsTimes": "× {{value}}",
+        "importUrlLabel": "استيراد من رابط",
+        "importButton": "استيراد",
+        "importLoading": "جارٍ تحميل الوصفة…",
+        "importSuccess": "تم تحميل الوصفة. راجع التفاصيل قبل الحفظ.",
+        "importDuplicateWarning": "توجد وصفة بهذا الرابط بالفعل: «{{title}}».",
+        "importErrorInvalidUrl": "أدخل عنوان http:// أو https:// صالحاً.",
+        "importErrorBlocked": "يشير هذا العنوان إلى شبكة خاصة أو محظورة ولا يمكن جلبه.",
+        "importErrorNoRecipe": "لم يتم العثور على وصفة في هذه الصفحة.",
+        "importErrorNotHtml": "هذه الصفحة ليست مستند HTML.",
+        "importErrorTooLarge": "هذه الصفحة كبيرة جداً للاستيراد.",
+        "importErrorHttpStatus": "استجاب الموقع بالحالة HTTP {{status}}.",
+        "importErrorTimeout": "استغرق الموقع وقتاً طويلاً للاستجابة.",
+        "importErrorUnreachable": "تعذر الوصول إلى الموقع."
     },
     "search": {
         "emptyHint": "اكتب للانتقال إلى قسم أو لإنشاء شيء جديد. من حرفين تجد أيضًا إدخالاتك، حتى بأجزاء الكلمات.",

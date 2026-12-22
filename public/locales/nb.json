@@ -4026,7 +4026,20 @@
         "servingsHint": "Hvor mange porsjoner mengdene gjelder for. La stå tomt hvis du ikke vet.",
         "servingsInvalid": "Et heltall fra 1 til 99.",
         "moreDetailsHint": "Notater, bilde, lenke",
-        "servingsTimes": "× {{value}}"
+        "servingsTimes": "× {{value}}",
+        "importUrlLabel": "Importer fra URL",
+        "importButton": "Importer",
+        "importLoading": "Laster oppskrift…",
+        "importSuccess": "Oppskrift lastet. Kontroller detaljene før du lagrer.",
+        "importDuplicateWarning": "En oppskrift fra denne lenken finnes allerede: «{{title}}».",
+        "importErrorInvalidUrl": "Skriv inn en gyldig http://- eller https://-adresse.",
+        "importErrorBlocked": "Denne adressen peker til et privat eller blokkert nettverk og kan ikke hentes.",
+        "importErrorNoRecipe": "Ingen oppskrift funnet på denne siden.",
+        "importErrorNotHtml": "Denne siden er ikke et HTML-dokument.",
+        "importErrorTooLarge": "Denne siden er for stor til å importeres.",
+        "importErrorHttpStatus": "Nettstedet svarte med HTTP {{status}}.",
+        "importErrorTimeout": "Nettstedet brukte for lang tid på å svare.",
+        "importErrorUnreachable": "Kunne ikke nå nettstedet."
     },
     "search": {
         "emptyHint": "Skriv minst 2 tegn for å søke i alle områder, inkludert deler av ord.",

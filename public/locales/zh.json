@@ -3909,7 +3909,20 @@
         "servingsHint": "这些用量是几人份。不确定就留空。",
         "servingsInvalid": "1 到 99 之间的整数。",
         "moreDetailsHint": "备注、图片、链接",
-        "servingsTimes": "× {{value}}"
+        "servingsTimes": "× {{value}}",
+        "importUrlLabel": "从网址导入",
+        "importButton": "导入",
+        "importLoading": "正在加载食谱…",
+        "importSuccess": "食谱已加载，请在保存前检查内容。",
+        "importDuplicateWarning": "此链接对应的食谱已存在：“{{title}}”。",
+        "importErrorInvalidUrl": "请输入有效的 http:// 或 https:// 地址。",
+        "importErrorBlocked": "该地址指向私有或被阻止的网络，无法获取。",
+        "importErrorNoRecipe": "此页面上未找到食谱。",
+        "importErrorNotHtml": "此页面不是 HTML 文档。",
+        "importErrorTooLarge": "此页面过大，无法导入。",
+        "importErrorHttpStatus": "网站返回了 HTTP {{status}}。",
+        "importErrorTimeout": "网站响应超时。",
+        "importErrorUnreachable": "无法连接到该网站。"
     },
     "search": {
         "emptyHint": "输入即可跳转到某个模块或新建内容。输入 2 个字符起还能搜索你的条目，词的一部分也能找到。",

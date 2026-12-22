@@ -198,7 +198,17 @@ test('Server: der deutsche Satz zur Rezept-ID ist englisch', async () => {
 
 const SERVER_REASONS = ['recipes_recipe_not_found', 'recipes_ingredient_not_found', 'recipes_selected_pantry_item_not_found', 'meals_selected_recipe_not_found'];
 // Gruende, die KEIN "gibt es nicht mehr" sind: das Ziel steht, nur anders.
-const SERVER_CHANGED = ['recipes_ingredients_changed'];
+const SERVER_CHANGED = [
+  'recipes_ingredients_changed',
+  'recipes_import_blocked',
+  'recipes_import_http_status',
+  'recipes_import_no_recipe',
+  'recipes_import_not_html',
+  'recipes_import_timeout',
+  'recipes_import_too_large',
+  'recipes_import_unreachable',
+  'recipes_import_url_invalid',
+];
 
 test('Server: jeder Grund der Rezepte hat einen Satz, und jeder "gibt es nicht mehr" ist als solcher bekannt', () => {
   for (const reason of [...SERVER_REASONS, 'shopping_list_not_found']) {
