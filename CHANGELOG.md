@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **The price summary under a shopping list no longer leaves a separator dot at a line end**
+  (#3277). On a phone the line wraps, and a dot stayed behind or started the next line. The
+  three amounts are now set apart by space alone.
+
 ## [2.101.0] - 2026-12-22
 
 ### Added

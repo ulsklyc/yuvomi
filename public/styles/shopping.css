@@ -1242,7 +1242,9 @@
   align-items: center;
   justify-content: center;
   flex-wrap: wrap;
-  gap: var(--space-2);
+  /* Die Paare trennt allein der Abstand, das Vierfache dessen zwischen Name und
+   * Wert: ein Trennpunkt blieb beim Umbruch am Zeilenrand stehen (#3277). */
+  gap: var(--space-2) var(--space-4);
   width: 100%;
   margin-block: var(--space-4) var(--space-2);
   padding: var(--space-2) var(--space-3);
@@ -1269,7 +1271,6 @@
 /* Strukturtrenner wie `.contact-item__meta-sep`: eine Stufe leiser ueber die
  * Token-Rolle, nie ueber `opacity` - die Deckung multipliziert den Kontrast
  * herunter (DESIGN.md, Zuruecknahme-Regel). */
-.shopping-price-summary__dot,
 .shopping-item__dot {
   color: var(--color-text-tertiary);
   user-select: none;
