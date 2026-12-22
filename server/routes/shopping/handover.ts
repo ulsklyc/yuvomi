@@ -237,44 +237,56 @@ export function registerHandoverRoutes(router: any) {
   // Payload: { list: { id, name }, items: [{name, quantity, category}], sentAt }
   // Response: { data: { sent: true, items: count } }
   // --------------------------------------------------------
+  // #2509-Review (Should change): der try stand bis hierher auch um die
+  // DB-Lesungen, also beantwortete ein eigener Fehler (z.B. die frueher
+  // falsche Spalte "amount") dasselbe 502 "nicht erreichbar" wie ein
+  // tatsaechlich unerreichbares Ziel - genau so blieb der Bug lange verdeckt.
+  // Express 5 reicht die Ablehnung eines async-Handlers von sich aus an den
+  // zentralen Fehler-Handler weiter; der try/catch unten umschliesst deshalb
+  // nur noch den Netzwerkaufruf selbst.
   router.post('/:listId/send-webhook', sendListLimiter, validateRequest(), async (req: any, res: any) => {
+    const list = db.get().prepare('SELECT * FROM shopping_lists WHERE id = ?').get(req.params.listId);
+    if (!list) return res.status(404).json({ error: 'List not found.', code: 404, reason: 'shopping_list_not_found' });
+
+    const webhookUrl = cfgGet('shopping_webhook_url');
+    if (!webhookUrl) {
+      return res.status(422).json({ error: 'No shopping webhook URL configured.', code: 422, reason: 'shopping_webhook_unconfigured' });
+    }
+
+    // `quantity`, NICHT `amount`/`unit`: die Spalten gibt es nicht. Bis hier
+    // stand `SELECT name, amount, unit, category`, und damit warf JEDER Versand
+    // "no such column: amount". `shopping_items.quantity` ist EIN Textfeld
+    // ("2 l"), eine Einheit fuehrt die Tabelle nicht - die Nutzlast nennt es
+    // deshalb so, wie es ist.
+    //
+    // Sortierung nach Kategorie in Gang-Reihenfolge (#2509-Review, Should
+    // change): nur `sort_order` mischte die Kategorien durcheinander, anders
+    // als Seite und Mail (loadListItems() in core.ts, hier ohne dessen
+    // uebrige Felder - die Nutzlast braucht nur die drei dokumentierten).
+    const categories = loadCategories();
+    const categoryOrder = categories.map((c: any, i: number) => `WHEN '${c.name.replace(/'/g, "''")}' THEN ${i}`).join(' ');
+    const openItems = db.get().prepare(`
+      SELECT name, quantity, category FROM shopping_items
+      WHERE list_id = ? AND is_checked = 0
+      ORDER BY CASE category ${categoryOrder} ELSE ${categories.length} END, sort_order ASC, created_at ASC
+    `).all(req.params.listId);
+
+    if (openItems.length === 0) {
+      return res.status(422).json({ error: 'Nothing to send: the list has no open items.', code: 422, reason: 'nothing_open' });
+    }
+
+    const sentAt = new Date().toISOString();
+    const body = JSON.stringify({
+      list: { id: list.id, name: list.name },
+      items: openItems.map((item: any) => ({
+        name: item.name,
+        quantity: item.quantity ?? null,
+        category: item.category ?? null,
+      })),
+      sentAt,
+    });
+
     try {
-      const list = db.get().prepare('SELECT * FROM shopping_lists WHERE id = ?').get(req.params.listId);
-      if (!list) return res.status(404).json({ error: 'List not found.', code: 404, reason: 'shopping_list_not_found' });
-
-      const webhookUrl = cfgGet('shopping_webhook_url');
-      if (!webhookUrl) {
-        return res.status(422).json({ error: 'No shopping webhook URL configured.', code: 422, reason: 'shopping_webhook_unconfigured' });
-      }
-
-      // `quantity`, NICHT `amount`/`unit`: die Spalten gibt es nicht. Bis hier
-      // stand `SELECT name, amount, unit, category`, und damit warf JEDER Versand
-      // "no such column: amount" - gefangen vom catch unten, beantwortet mit 502
-      // "nicht erreichbar". Der Weg hat also nie funktioniert, und der Fehler sah
-      // nach einem Problem beim Ziel aus. `shopping_items.quantity` ist EIN
-      // Textfeld ("2 l"), eine Einheit fuehrt die Tabelle nicht - die Nutzlast
-      // nennt es deshalb so, wie es ist.
-      const openItems = db.get().prepare(`
-        SELECT name, quantity, category FROM shopping_items
-        WHERE list_id = ? AND is_checked = 0
-        ORDER BY sort_order ASC, created_at ASC
-      `).all(req.params.listId);
-
-      if (openItems.length === 0) {
-        return res.status(422).json({ error: 'Nothing to send: the list has no open items.', code: 422, reason: 'nothing_open' });
-      }
-
-      const sentAt = new Date().toISOString();
-      const body = JSON.stringify({
-        list: { id: list.id, name: list.name },
-        items: openItems.map((item: any) => ({
-          name: item.name,
-          quantity: item.quantity ?? null,
-          category: item.category ?? null,
-        })),
-        sentAt,
-      });
-
       // EIN ZIEL, DAS NICHT ANTWORTET, HAELT SONST DEN REQUEST (Review zu #2502).
       const response = await guardedFetch(webhookUrl, {
         method: 'POST',

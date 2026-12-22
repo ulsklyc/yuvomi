@@ -333,10 +333,12 @@ test('jeder Fall hat seinen Satz in jeder Sprache, und der Server nennt ihn', ()
     // Kalender-Sync und Kalender-Abos (#1909); die echte Antwort misst
     // test:sync-form-errors.
     '../server/routes/calendar/apple.js',
-    // Haushaltweite Einstellungen (#1909): die Webhook-Adresse der
-    // Einkaufsliste (#2502) wird dort abgewiesen und benennt ihren Fall; die
-    // echte Antwort misst test:shopping-webhook.
+    // Haushaltweite Einstellungen (#1909).
     '../server/routes/preferences.js',
+    // Die Webhook-Adresse der Einkaufsliste (#2502, #2509-Review: eigene
+    // Route ausserhalb von /preferences) wird dort abgewiesen und benennt
+    // ihren Fall; die echte Antwort misst test:shopping-webhook.
+    '../server/routes/shopping/catalog.ts',
     // Kategorien des Budgets im Kategorie-Verwalter (#1909); die echte Antwort
     // misst test:budget-categories-routes.
     '../server/routes/budget/categories.js',

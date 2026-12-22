@@ -7,7 +7,7 @@
 import * as db from '../../db.js';
 import { str, collectErrors, MAX_SHORT } from '../../api/formats.ts';
 import { validateRequest } from '../../api/validate-request.ts';
-import { isAdminRequest, refuseAdmin } from '../../middleware/require-admin.js';
+import { requireAdmin, refuseAdmin } from '../../middleware/require-admin.js';
 import {
   pathId,
   bodyId,
@@ -176,13 +176,25 @@ export function registerCatalogRoutes(router: any) {
   // zentralen Error-Handler durchfallen (LOG-PLUS-500), nicht hier geloggt und
   // beantwortet werden - beide Handler sind synchron, Express faengt den Wurf.
 
-  router.get('/webhook', validateRequest(), (req: any, res: any) => {
-    if (!isAdminRequest(req)) return refuseAdmin(req, res);
+  // requireAdmin VOR validateRequest() (#2509-Review, Punkt 1): sonst bekaeme
+  // ein Mitglied mit einem ungueltigen Koerper ein 400 statt des 403, der ihm
+  // zusteht, bevor der Koerper ueberhaupt betrachtet wird.
+  //
+  // Ein gescoptes Token darf hier auch als Admin-Token nicht hinein (#2509-
+  // Review, Punkt 5): dieselbe Luecke wie bei den Abo-Quell-URLs
+  // (integrationDetailsVisible() in server/scopes.js) - ein `shopping:write`-
+  // Token koennte sonst die Adresse umbiegen, ein `shopping:read`-Token sie
+  // lesen, obwohl beide fuer eine fremde Integration ausgestellt sind, nicht
+  // fuer die Verwaltung des Haushalts. Anders als dort gibt es hier kein
+  // Feld, das man stattdessen zeigen koennte - die ganze Antwort IST das
+  // Zugangsdatum -, darum die volle Absage statt einer gekuerzten Antwort.
+  router.get('/webhook', requireAdmin, validateRequest(), (req: any, res: any) => {
+    if (req.authScopes != null) return refuseAdmin(req, res);
     res.json({ data: { url: cfgGet('shopping_webhook_url') || null } });
   });
 
-  router.put('/webhook', validateRequest(), (req: any, res: any) => {
-    if (!isAdminRequest(req)) return refuseAdmin(req, res);
+  router.put('/webhook', requireAdmin, validateRequest(), (req: any, res: any) => {
+    if (req.authScopes != null) return refuseAdmin(req, res);
     const { url: rawUrl } = req.body;
     if (rawUrl === null || rawUrl === undefined || rawUrl === '') {
       cfgSet('shopping_webhook_url', '');

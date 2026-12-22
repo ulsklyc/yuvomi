@@ -471,11 +471,61 @@ async function setupChannelControls(container, user) {
   }
 }
 
+/**
+ * Shopping webhook (admin only). The URL is a credential (#2502, review) and
+ * lives under its own admin route, not under /preferences.
+ *
+ * Wired up BEFORE the push section's `if (!pushSupported()) return` (#2509-
+ * Review, Punkt 3): this form has nothing to do with push, and the early
+ * return left it dead on any plain http:// home-network page or on iOS
+ * without the installed app - exactly the Home Assistant households this is
+ * for. A failed load also used to stay silent, with Save left enabled: an
+ * empty field submitted from there would have overwritten a stored URL with
+ * nothing. Save now starts disabled and only re-enables once the URL has
+ * loaded (or failed with its own sentence).
+ * @param {Element} container
+ */
+async function setupShoppingWebhookForm(container) {
+  const webhookForm = container.querySelector('#shopping-webhook-form');
+  if (!webhookForm) return;
+  const urlInput = /** @type {HTMLInputElement} */ (webhookForm.querySelector('#shopping-webhook-url'));
+  const statusEl = /** @type {HTMLElement} */ (webhookForm.querySelector('#shopping-webhook-status'));
+  const saveBtn = /** @type {HTMLButtonElement|null} */ (webhookForm.querySelector('button[type="submit"]'));
+  if (saveBtn) saveBtn.disabled = true;
+  try {
+    const webhook = await api.get('/shopping/webhook');
+    urlInput.value = webhook?.data?.url ?? '';
+  } catch (err) {
+    statusEl.textContent = errorSentence(err, 'common.errorGeneric');
+    return;
+  } finally {
+    if (saveBtn) saveBtn.disabled = false;
+  }
+  webhookForm.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    statusEl.textContent = '';
+    try {
+      await api.put('/shopping/webhook', { url: urlInput.value.trim() || null });
+      statusEl.textContent = t('settings.shoppingWebhookSaved');
+    } catch (err) {
+      // Hier stand `err?.body?.error`, was immer undefined ist: ApiError
+      // legt die Antwort unter `data` ab (public/api.js). Der Ausweg ist
+      // aber NICHT `err.data.error` - das waere der Text des Servers in
+      // der Oberflaeche (#1909, test:frontend-audit haelt diese Datei auf
+      // 0). Der Server benennt den Fall seit diesem Change mit
+      // `shopping_webhook_url_invalid`, und errorSentence() macht daraus
+      // den Satz der App.
+      statusEl.textContent = errorSentence(err, 'common.errorGeneric');
+    }
+  });
+}
+
 export async function render(container, { user } = {}) {
   try {
     renderPage(container, user);
     window.lucide?.createIcons({ el: container });
     await setupChannelControls(container, user);
+    await setupShoppingWebhookForm(container);
 
     const toggle  = container.querySelector('#push-toggle');
     const status  = container.querySelector('#push-status');
@@ -581,34 +631,6 @@ export async function render(container, { user } = {}) {
         testBtn.disabled = false;
       }
     });
-    // Shopping webhook (admin only). The URL is a credential (#2502, review)
-    // and lives under its own admin route, not under /preferences.
-    const webhookForm = container.querySelector('#shopping-webhook-form');
-    if (webhookForm) {
-      try {
-        const webhook = await api.get('/shopping/webhook');
-        const urlInput = webhookForm.querySelector('#shopping-webhook-url');
-        const statusEl = webhookForm.querySelector('#shopping-webhook-status');
-        urlInput.value = webhook?.data?.url ?? '';
-        webhookForm.addEventListener('submit', async (ev) => {
-          ev.preventDefault();
-          statusEl.textContent = '';
-          try {
-            await api.put('/shopping/webhook', { url: urlInput.value.trim() || null });
-            statusEl.textContent = t('settings.shoppingWebhookSaved');
-          } catch (err) {
-            // Hier stand `err?.body?.error`, was immer undefined ist: ApiError
-            // legt die Antwort unter `data` ab (public/api.js). Der Ausweg ist
-            // aber NICHT `err.data.error` - das waere der Text des Servers in
-            // der Oberflaeche (#1909, test:frontend-audit haelt diese Datei auf
-            // 0). Der Server benennt den Fall seit diesem Change mit
-            // `shopping_webhook_url_invalid`, und errorSentence() macht daraus
-            // den Satz der App.
-            statusEl.textContent = errorSentence(err, 'common.errorGeneric');
-          }
-        });
-      } catch { /* non-critical */ }
-    }
   } catch (error) {
     container.replaceChildren();
     throw error;

@@ -326,11 +326,13 @@ export const ROWS = [
   { form: 'inline', file: 'server/routes/preferences.js', key: 'POST /holidays/sync', method: 'POST',
     path: '/api/v1/preferences/holidays/sync', body: {}, expect: ADMIN_REQUIRED },
   // The shopping webhook URL is a credential (#2502): its own route, admin-only
-  // in both directions, outside /preferences.
-  { form: 'inline', file: 'server/routes/shopping/catalog.ts', key: 'GET /webhook', method: 'GET',
-    path: '/api/v1/shopping/webhook', expect: ADMIN_REQUIRED },
-  { form: 'inline', file: 'server/routes/shopping/catalog.ts', key: 'PUT /webhook', method: 'PUT',
-    path: '/api/v1/shopping/webhook', body: { url: 'https://example.com/hook' }, expect: ADMIN_REQUIRED },
+  // in both directions, outside /preferences. requireAdmin runs before
+  // validateRequest() (#2509-Review, Punkt 1), so a member's invalid body
+  // still gets the 403 that is theirs, not a 400 from the body's content.
+  ...middlewareRows('server/routes/shopping/catalog.ts', '/api/v1/shopping', ADMIN_REQUIRED, [
+    ['GET', '/webhook'],
+    ['PUT', '/webhook', '/webhook', { url: 'https://example.com/hook' }],
+  ]),
   // A done task whose payment visit is paid: reopening it is for an admin.
   { form: 'inline', file: 'server/routes/tasks/crud.ts', key: 'PUT /:id', method: 'PUT',
     path: (s) => `/api/v1/tasks/${s.ids.settledTask}`, body: { status: 'open' }, expect: ADMIN_REQUIRED },

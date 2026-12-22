@@ -359,7 +359,9 @@ function shoppingListPaths() {
         stateChanging: true,
         description: '`url` must be an absolute `http`/`https` URL, or `null`/`""` to clear it. Returns the new value '
           + 'in the same shape as the GET.',
-        requestBody: /** @type {any} */ (jsonBody(null)),
+        requestBody: body({
+          url: { type: ['string', 'null'], description: 'An absolute http/https URL, or null/"" to clear the stored webhook URL.' },
+        }, ['url']),
       }),
     },
     '/api/v1/shopping/{listId}/send-webhook': {
@@ -379,7 +381,13 @@ function shoppingListPaths() {
         tag: 'Shopping',
         params: [idParam('listId', 'List ID')],
         stateChanging: true,
-        requestBody: jsonBody(null),
+        responses: answers({
+          200: { description: 'Successful response' },
+          404: LIST_NOT_FOUND,
+          422: apiError('No webhook URL configured, nothing open, or the target is on a private network.'),
+          429: { description: 'More than 10 requests per minute from this IP.' },
+          502: apiError('The webhook could not be reached, or returned a non-2xx status.'),
+        }),
       }),
     },
     '/api/v1/shopping/{listId}/items/checked': {
