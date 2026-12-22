@@ -15,6 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   behind a login and addresses in your own network are not imported.
 
 ### Fixed
+- **The email settings no longer show an empty form when they cannot be read** (#3432). After a
+  failed load, saving that form replaced the configured server, port and sender with defaults. The
+  page now says why the load failed and offers a retry.
 - **A confirmed budget payment is no longer doubled or lost** (#3489). Confirming a payment of a
   recurring series with another date left its original day free, and the next look at the month
   created a second payment there. Changing the rhythm of a series deleted payments you had already
@@ -41,6 +44,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Leaving Health or the shift plan while it still loads no longer changes the address of the
   next page.** On a slow connection the page left behind wrote its own address over it once its
   answers came in, so a reload led back to Health or the shift plan instead of the page on screen.
+- **A calendar or reminders sync that cannot read what is still waiting to be sent now stops
+  instead of bringing deleted entries back.** When the calendar events deleted here but not yet
+  removed on the server, or the notes of uploads that were never confirmed, could not be read,
+  the sync treated them as empty: it could restore a deleted event, task or shopping item. That
+  run now stops for the affected account before the unread entry is imported - a calendar sync
+  before it imports anything - logs the error and tries again next time. For iCloud the error
+  also shows in the calendar settings (#3181).
 
 ## [2.101.0] - 2026-12-22
 
