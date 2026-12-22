@@ -1062,6 +1062,23 @@ function validateTransferPairEdit(req, entry, database) {
 }
 
 /**
+ * Zieht die gekoppelte Darlehensrate einer Buchung nach.
+ * @param {any} database
+ * @param {any} payment
+ * @param {number|null} amount  in Darlehenswaehrung; null laesst ihn stehen
+ * @param {string|undefined} date
+ */
+function correctLoanPayment(database, payment, amount, date) {
+  database.prepare(`
+    UPDATE budget_loan_payments
+    SET amount = COALESCE(?, amount),
+        paid_date = COALESCE(?, paid_date)
+    WHERE id = ?
+  `).run(amount, date ?? null, payment.id);
+  refreshLoanStatus(payment.loan_id);
+}
+
+/**
  * PUT /api/v1/budget/:id
  * Eintrag bearbeiten.
  * Body: alle Felder optional
@@ -1296,19 +1313,7 @@ router.put('/:id', validateRequest(), (req, res) => {
       recordCoverage(database, id);
       if (entry.transfer_entry_id) mirrorTransfer(database, id);
 
-      if (linkedPayment) {
-        database.prepare(`
-          UPDATE budget_loan_payments
-          SET amount = COALESCE(?, amount),
-              paid_date = COALESCE(?, paid_date)
-          WHERE id = ?
-        `).run(
-          linkedPaymentAmount,
-          date ?? null,
-          linkedPayment.id
-        );
-        refreshLoanStatus(linkedPayment.loan_id);
-      }
+      if (linkedPayment) correctLoanPayment(database, linkedPayment, linkedPaymentAmount, date);
 
       if (runningSeries || becomingSeries) applySeriesConfirm(database, entry, finalConfirm, Boolean(resumed));
       if (resumed) refreshDefinition(database, id, startDate);
