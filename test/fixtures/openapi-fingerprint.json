@@ -63,7 +63,7 @@
 ["paths /api/v1/auth/devices/current","35b7179716ed41b397b3f59cecc37d82a76141efb0b8ae7a2465d8ddff92a032"],
 ["paths /api/v1/auth/devices/{id}","00d80017eb3026d2ebb0dffc340416742bbacfd8c7a7a40a7138ca4773de792d"],
 ["paths /api/v1/auth/users/{id}/devices/sign-out","6efe632c0c69db230e882fc97bda01707586fddf3506b7545ffc34a8f38ae2d9"],
-["paths /api/v1/auth/api-tokens","1ad7660a60570af3f81dedeb96252d6e5d85dacd2b9d2bccfcbb5421db7da053"],
+["paths /api/v1/auth/api-tokens","f8f20538c2a1760afeb50fc29bcb11f314ad2b91aec1a4007ead3700fb899a51"],
 ["paths /api/v1/auth/api-tokens/{id}","6c30b5914e3475f8f5152159af63dde3e76fd5689eaa2f5c6e0b6a13f8a89b6f"],
 ["paths /api/v1/auth/api-tokens/{id}/remove","5a5fc27d934fb68abbd05616659a159f6acc075a0fc9077e847d18b9c9597454"],
 ["paths /api/v1/email/config","0c735ece8f34874aa1aaf5567d402d2f399f6592f95026baef95aed4de2e1d01"],

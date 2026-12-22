@@ -2042,7 +2042,9 @@ test('archivierte Gruppe: jede Schreibroute antwortet 409 group_archived und aen
   for (const [wer, actor] of [['Owner', OWNER_ACTOR], ['Manager', MGR_ACTOR], ['Mitglied', MEM_ACTOR], ['Token', TOKEN_ACTOR]]) {
     for (const [name, method, path, body, regel] of routen(actor)) {
       const r = await call(method, path, { actor, body });
-      const erwartet = actor.id === MEM && regel === 'manage' ? 403 : 409;
+      // Ein eingeschraenktes Token legt kein Gastkonto an, in keiner Gruppe.
+      const verwehrt = (actor.id === MEM && regel === 'manage') || (actor === TOKEN_ACTOR && name === 'POST guests');
+      const erwartet = verwehrt ? 403 : 409;
       assert.equal(r.status, erwartet, `${wer}: ${name} -> ${JSON.stringify(r.body)}`);
       if (erwartet === 409) {
         assert.equal(r.body.reason, 'group_archived', `${wer}: ${name}`);

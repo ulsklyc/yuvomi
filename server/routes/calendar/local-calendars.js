@@ -75,6 +75,9 @@ function sendValidationErrors(res, results) {
   });
 }
 
+// The feed address reads without the token that asked for it: never to a scoped one.
+const mayReadFeedAddress = (/** @type {any} */ req) => isAdminRequest(req) && req.authScopes == null;
+
 /** @param {import('../../authorize/index.ts').RowReader} reader */
 function loadCalendars(database, reader) {
   ensureDefaultCalendar(database);
@@ -101,7 +104,7 @@ router.get('/calendars', validateRequest(), (req, res) => {
   // Displays steht sie neben `data`, damit `data` die eigenen Kalender bleibt.
   res.json({
     data: rows.map((row) => ({
-      ...serializeCalendar(req, row, feedUrl, { includeFeedToken: isAdminRequest(req) }),
+      ...serializeCalendar(req, row, feedUrl, { includeFeedToken: mayReadFeedAddress(req) }),
       event_count: row.event_count ?? 0,
       uploads_to_icloud: icloudUpload && !!row.is_default,
     })),
@@ -188,7 +191,7 @@ router.put('/calendars/:id', requireCalendarWrite, validateRequest(), (req, res)
       sort_order: changes.sort_order ?? null,
     });
   }
-  res.json({ data: serializeCalendar(req, localCalendarById(database, id), feedUrl, { includeFeedToken: isAdminRequest(req) }) });
+  res.json({ data: serializeCalendar(req, localCalendarById(database, id), feedUrl, { includeFeedToken: mayReadFeedAddress(req) }) });
 });
 
 /**

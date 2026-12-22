@@ -7,7 +7,7 @@ import * as db from '../../db.js';
 import { withTx } from '../../db/tx.ts';
 import { hashPassword, normalizePassword } from '../../utils/password.js';
 import { collectErrors, date as validateDate, id as validateId, str, MAX_TEXT, MAX_TITLE } from '../../api/formats.ts';
-import { isAdminRequest } from '../../middleware/require-admin.js';
+import { isAdminRequest, refuseScopedCredential, sendScopeRefused } from '../../middleware/require-admin.js';
 import { documentViewer } from '../../services/document-links.js';
 import { nextRunNotBefore } from '../../services/split-expenses-scheduler.js';
 import { usableBookingSql } from '../../services/split-expenses.js';
@@ -342,6 +342,8 @@ function registerGroupMemberRoutes(router: any) {
       const known = db.get().prepare('SELECT family_user_id FROM contacts WHERE id = ?').get(vContactId.value);
       if (!known) return res.status(404).json({ error: 'Contact not found.', code: 404 });
       if (!known.family_user_id) {
+        // Ein neues Konto ueberlebt das Token: nicht mit einem eingeschraenkten.
+        if (req.authScopes != null) return sendScopeRefused(res);
         // Ein freier Kontakt bekommt ein Konto: `userFromContact()` setzt
         // `family_user_id` und schreibt Name, Telefon und E-Mail ueber
         // `syncGuestArtifacts()`; ab da spiegelt das Konto den Kontakt. Das
@@ -402,7 +404,7 @@ function registerGroupMemberRoutes(router: any) {
 }
 
 function registerGroupGuestRoutes(router: any) {
-  router.post('/groups/:id/guests', validateRequest(), async (req: any, res: any) => {
+  router.post('/groups/:id/guests', refuseScopedCredential, validateRequest(), async (req: any, res: any) => {
     const groupId = pathId(req);
     if (!requireGroupAccess(groupId, req)) return res.status(404).json({ error: 'Group not found.', code: 404 });
     if (!canManageGroup(groupId, req)) return res.status(403).json({ error: 'Not authorized.', code: 403 });

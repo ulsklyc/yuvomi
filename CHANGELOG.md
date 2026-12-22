@@ -68,6 +68,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   end is shown and synced without one. A repetition that would run past the last possible date
   simply ends there.
 
+### Security
+- **A token limited to modules no longer reaches the settings only administrators may change**, also
+  when an administrator issued it for themselves. Its modules cover the data in them, not the
+  administration behind them. If an integration uses such a token for one of these routes, for
+  example to start a calendar sync, to manage the reward catalog or to load `openapi.json`, give it
+  a token without limits.
+- **The address of a personal calendar feed is only given to a sign-in or a token without
+  limits.** This covers the feeds for calendar, birthdays, cycle, shifts, waste collection and
+  inventory deadlines, and the address of a shared local calendar.
+- **A new API token can only be created while signed in in the browser**, no longer with another
+  token.
+- **A token limited to modules no longer creates guest accounts in split expenses.** Adding someone
+  who already has an account still works.
+- **Finishing the connection to Google Calendar or Outlook needs an administrator**, as starting it
+  already did.
+
 ## [2.101.0] - 2026-12-22
 
 ### Added

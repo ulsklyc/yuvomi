@@ -152,6 +152,7 @@ export const ROWS = [
   ]),
   ...middlewareRows('server/routes/calendar/google.js', '/api/v1/calendar', ADMIN_REQUIRED, [
     ['GET', '/google/auth'],
+    ['GET', '/google/callback'],
     ['POST', '/google/sync', '/google/sync', {}],
     ['GET', '/google/calendars'],
     ['PATCH', '/google/calendars', '/google/calendars', {}],
@@ -168,6 +169,7 @@ export const ROWS = [
   ]),
   ...middlewareRows('server/routes/calendar/outlook.js', '/api/v1/calendar', ADMIN_REQUIRED, [
     ['GET', '/outlook/auth'],
+    ['GET', '/outlook/callback'],
     ['GET', '/outlook/accounts'],
     ['PUT', '/outlook/accounts/:id', `/outlook/accounts/${NO_ID}`, {}],
     ['DELETE', '/outlook/accounts/:id', `/outlook/accounts/${NO_ID}`],
