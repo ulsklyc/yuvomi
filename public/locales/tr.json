@@ -3746,7 +3746,8 @@
         "ssoOnlyHint": "Bu haneye giriş yalnızca SSO ile yapılır.",
         "guestPasswordLogin": "Şifreyle misafir girişi",
         "accountCannotSignIn": "Bu hesap giriş yapamaz. Lütfen hane yöneticinizle iletişime geçin.",
-        "invalidCredentialsAskAdmin": "Geçersiz kimlik bilgileri. Şifreni mi unuttun? Hane yöneticin yeni bir şifre belirleyebilir."
+        "invalidCredentialsAskAdmin": "Geçersiz kimlik bilgileri. Şifreni mi unuttun? Hane yöneticin yeni bir şifre belirleyebilir.",
+        "pairWallTablet": "Bu cihazı duvar tableti olarak eşleştir"
     },
     "setup": {
         "title": "Yuvomi’a hoş geldiniz",

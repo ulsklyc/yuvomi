@@ -2,7 +2,7 @@
  * Modul: SSRF-Schutz (Server-Side Request Forgery)
  * Zweck: Ein einziger, gehärteter Ort für die Klassifikation von Netzwerkzielen,
  *        die aus Nutzereingaben stammen (ICS-Abos, Abo-Logo-Suche, WebDAV-Dokument-
- *        speicher). Alle drei Subsysteme holen Daten von URLs, die ein Nutzer angibt,
+ *        speicher, WebDAV-Backup, Immich). Sie alle rufen URLs auf, die ein Nutzer angibt,
  *        und müssen verhindern, dass diese auf interne/private Adressen zeigen
  *        (Cloud-Metadaten 169.254.169.254, RFC1918-LAN, Loopback, …).
  *
@@ -123,6 +123,39 @@ export function readPrivateNetworkOptIn(envName) {
 }
 
 /**
+ * Liest einen Schalter, der ab Werk OFFEN steht: Ziele, die typischerweise im
+ * Heimnetz liegen (Paperless, ein NAS fuer die Backups, Immich). Ein Opt-in wie
+ * readPrivateNetworkOptIn() haette jede laufende Anbindung beim Update gekappt.
+ * Nur ein ausdrueckliches `false`/`0` sperrt; ein Tippfehler oder ein leerer,
+ * vom Deploy-Descriptor durchgereichter Wert laesst sie laufen.
+ *
+ * @param {string} envName
+ * @returns {boolean} true, wenn private Ziele gesperrt sind
+ */
+export function readPrivateNetworkOptOut(envName) {
+  const raw = (process.env[envName] ?? '').trim().toLowerCase();
+  return raw === 'false' || raw === '0';
+}
+
+/**
+ * Adressen, die auch im Heimnetz kein Ziel sind: Link-Local. Dort antwortet bei
+ * Cloud-Anbietern der Metadaten-Dienst, der jedem Prozess des Servers dessen
+ * Zugangsdaten gibt; fd00:ec2::254 ist derselbe Dienst von AWS ueber IPv6.
+ */
+const LINK_LOCAL = new BlockList();
+LINK_LOCAL.addSubnet('169.254.0.0', 16, 'ipv4');
+LINK_LOCAL.addSubnet('fe80::', 10, 'ipv6');
+LINK_LOCAL.addAddress('fd00:ec2::254', 'ipv6');
+
+/** @param {string} address */
+export function isLinkLocalAddress(address) {
+  const normalized = normalizeHostname(address);
+  const family = isIP(normalized);
+  if (!family) return true;
+  return LINK_LOCAL.check(normalized, family === 6 ? 'ipv6' : 'ipv4');
+}
+
+/**
  * Baut eine Node-style `lookup(hostname, options, callback)`-Funktion, die JEDE vom
  * DNS zurückgegebene Adresse zum Zeitpunkt des Verbindungsaufbaus gegen isBlockedAddress
  * prüft. Das schließt DNS-Rebinding aus: Ein Angreifer-DNS kann eine Vorab-Prüfung nicht
@@ -183,6 +216,41 @@ export function createGuardedLookup({ allowPrivate = false, lookup = dnsLookup }
       return callback(null, first.address, first.family);
     });
   };
+}
+
+/**
+ * Der Lookup fuer ein Ziel, das im Heimnetz liegen darf (WebDAV-Backup, Immich).
+ *
+ * Ist `envName` auf `false` gesetzt, prueft er wie createGuardedLookup() und
+ * laesst nur oeffentliche Adressen zu. Sonst, und immer bei einer Adresse aus der
+ * Umgebung (`fromEnv`: sie setzt der Betreiber, wie den Schalter selbst), nimmt er
+ * nur Link-Local heraus. HERAUSNEHMEN statt ablehnen: per mDNS meldet sich ein NAS
+ * auch unter seiner fe80-Adresse, und eine davon darf das Backup nicht stoppen.
+ * Bleibt nichts uebrig, ist das Ziel gesperrt.
+ *
+ * @param {string} envName
+ * @param {{
+ *   fromEnv?: boolean,
+ *   lookup?: (
+ *     hostname: string,
+ *     options: import('node:dns').LookupAllOptions,
+ *     callback: (error: NodeJS.ErrnoException|null, addresses: import('node:dns').LookupAddress[]) => void,
+ *   ) => void,
+ * }} [options]
+ */
+export function homeTargetLookup(envName, { fromEnv = false, lookup = dnsLookup } = {}) {
+  if (!fromEnv && readPrivateNetworkOptOut(envName)) return createGuardedLookup({ lookup });
+  return createGuardedLookup({
+    allowPrivate: true,
+    lookup: (hostname, options, callback) => {
+      lookup(hostname, options, (err, addresses) => {
+        if (err) return callback(err, []);
+        const usable = addresses.filter((entry) => !isLinkLocalAddress(entry.address));
+        if (addresses.length > 0 && usable.length === 0) return callback(new BlockedAddressError(addresses[0].address), []);
+        return callback(null, usable);
+      });
+    },
+  });
 }
 
 export { BLOCKED_SUBNETS, BLOCKED_HOST_SUFFIXES };

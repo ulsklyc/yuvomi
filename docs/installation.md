@@ -819,6 +819,7 @@ whole accessible library. The Immich API key needs `asset.read` and `asset.view`
 | `IMMICH_URL` | Immich server root or URL ending in `/api` | — | No |
 | `IMMICH_API_KEY` | Immich API key with asset read/view permissions | — | No |
 | `IMMICH_SCREENSAVER_ALBUM_ID` | Optional album UUID used as the photo source | Entire accessible library | No |
+| `IMMICH_ALLOW_PRIVATE_NETWORK` | Allow a private/local network address for the Immich server entered in Settings; `false` allows public addresses only (`true`/`false`). An address in `IMMICH_URL` is always allowed | `true` | No |
 
 Non-empty environment values override their corresponding database values and make those fields
 read-only in Settings. The API key is never returned to the browser. Keys saved in Settings are
@@ -1049,12 +1050,15 @@ the same kind, listed in the same table.
 | `NOTIFICATION_ALLOW_PRIVATE_NETWORK` | Allow private/local network notification channel targets (Webhook, Gotify, ntfy); lifts SSRF protection (`true`/`false`) | `false` | No |
 | `DMS_ALLOW_PRIVATE_NETWORK` | Allow private/local network document management targets (Paperless-ngx, Papra); `false` enforces SSRF protection (`true`/`false`) | `true` | No |
 
-> **Note the inverted default.** `DMS_ALLOW_PRIVATE_NETWORK` is the only switch in this family that
-> defaults to `true`. A document management system is self-hosted by definition and normally sits on
-> the same LAN or Docker network as Yuvomi, so blocking private targets by default would break
-> virtually every existing connection. Set it to `false` to enforce the same protection the other
-> integrations have; only an explicit `false` or `0` switches it on, so a typo leaves a working
-> setup working.
+> **Note the inverted default.** Three switches in this family default to `true`:
+> `DMS_ALLOW_PRIVATE_NETWORK`, `WEBDAV_BACKUP_ALLOW_PRIVATE_NETWORK` (see
+> [Automated Backups](#automated-backups-optional)) and `IMMICH_ALLOW_PRIVATE_NETWORK`. A document management
+> system, a NAS for the backups and an Immich server normally sit on the same LAN or Docker network
+> as Yuvomi, so blocking private targets by default would break virtually every existing connection.
+> Set a switch to `false` to enforce the same protection the other integrations have; only an
+> explicit `false` or `0` switches it on, so a typo leaves a working setup working. For the backup
+> and Immich, link-local addresses (`169.254.0.0/16`, `fe80::/10`), where cloud hosts serve their
+> credentials, are blocked in every setting.
 
 ### Google Calendar Sync (Optional)
 
@@ -1295,6 +1299,11 @@ Built-in cron-based database backup (default: 2 AM daily, keep last 7 copies). S
 | `WEBDAV_BACKUP_PASSWORD` | WebDAV password | — | No |
 | `WEBDAV_BACKUP_PATH` | Remote directory path for backup files | `/yuvomi/backups/` | No |
 | `WEBDAV_BACKUP_KEEP` | Number of remote backup files to keep | `7` | No |
+| `WEBDAV_BACKUP_ALLOW_PRIVATE_NETWORK` | Allow a private/local network address for the server entered in Settings, such as a NAS; `false` allows public addresses only (`true`/`false`). An address in `WEBDAV_BACKUP_URL` is always allowed | `true` | No |
+
+The upload follows a redirect only within the same server. If the server redirects to another
+address, for example from `http://` to `https://`, the connection test reports the status (such as
+301 or 308) and the backup is not sent there: enter the final address instead.
 
 ---
 

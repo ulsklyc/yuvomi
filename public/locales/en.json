@@ -3746,7 +3746,8 @@
         "ssoOnlyHint": "Signing in to this household works exclusively through single sign-on.",
         "guestPasswordLogin": "Guest sign-in with password",
         "accountCannotSignIn": "This account cannot sign in. Please contact your household's administrator.",
-        "invalidCredentialsAskAdmin": "Invalid credentials. Forgot your password? Your household's administrator can set a new one."
+        "invalidCredentialsAskAdmin": "Invalid credentials. Forgot your password? Your household's administrator can set a new one.",
+        "pairWallTablet": "Pair this device as a wall tablet"
     },
     "setup": {
         "title": "Welcome to Yuvomi",
