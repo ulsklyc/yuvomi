@@ -333,6 +333,15 @@ export const ROWS = [
     ['GET', '/webhook'],
     ['PUT', '/webhook', '/webhook', { url: 'https://example.com/hook' }],
   ]),
+  // The same two routes also refuse a scoped token outright, even one of an
+  // admin's (#2509-Review, Punkt 5): its own refuseAdmin() call, a second
+  // gate site behind the first. A member's plain request already meets
+  // requireAdmin before reaching it, so it answers the identical 403 - the
+  // row exists so a mutant that removes this second call is still caught.
+  { form: 'inline', file: 'server/routes/shopping/catalog.ts', key: 'GET /webhook', method: 'GET',
+    path: '/api/v1/shopping/webhook', expect: ADMIN_REQUIRED },
+  { form: 'inline', file: 'server/routes/shopping/catalog.ts', key: 'PUT /webhook', method: 'PUT',
+    path: '/api/v1/shopping/webhook', body: { url: 'https://example.com/hook' }, expect: ADMIN_REQUIRED },
   // A done task whose payment visit is paid: reopening it is for an admin.
   { form: 'inline', file: 'server/routes/tasks/crud.ts', key: 'PUT /:id', method: 'PUT',
     path: (s) => `/api/v1/tasks/${s.ids.settledTask}`, body: { status: 'open' }, expect: ADMIN_REQUIRED },
