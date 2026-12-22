@@ -76,7 +76,7 @@ import {
 import {
   parseGraceDaysInput,
 } from '../public/settings/pages/modules-countdowns.ts';
-import { healthSource, routerSource, settingsLeafSource } from './page-files.js';
+import { healthSource, routerSource, settingsLeafSource, settingsStyles } from './page-files.js';
 import { appSources } from './app-sources.js';
 
 /**
@@ -1993,7 +1993,7 @@ test('all locales contain the settings IA translation foundation', async () => {
  * test-settings-shell-browser.js (Kopf, Suche) und test-settings-ways-browser.js
  * (eine Liste).
  */
-const settingsCssRules = async () => [...eachRule(await readFile(new URL('../public/styles/settings.css', import.meta.url), 'utf8'))];
+const settingsCssRules = async () => [...eachRule(settingsStyles())];
 
 /**
  * KEIN GRUENES „AKTIVIERT" NEBEN EINEM SCHALTER (Critique 2026-09-26, A7 P2).
@@ -2796,7 +2796,7 @@ test('R14: Familie legt im Blatt-Dialog an, Fuss [Abbrechen][Primaer], Zeilen mi
   assert.match(invitesCard, /id="invites-list"><\/ul>\s*<div class="settings-member-actions">\s*<button class="btn btn--primary settings-add-btn" id="add-invite-btn" hidden><i data-lucide="mail-plus" aria-hidden="true"><\/i>\$\{t\('settings\.invites\.add'\)\}<\/button>/,
     'Einladen gefuellt unter den offenen Einladungen');
   assert.equal((src.match(/btn--primary settings-add-btn/g) ?? []).length, 1, 'genau ein gefuellter Knopf');
-  const css = await readFile(new URL('../public/styles/settings.css', import.meta.url), 'utf8');
+  const css = settingsStyles();
   assert.match(css, /\.settings-add-btn \{\s*align-self: flex-start;/, 'kein Balken ueber die volle Breite');
   assert.match(css, /\.settings-member-actions \{\s*display: flex;/);
   // Die eigene Zeile traegt "Ich", und kein Knopf malt ein "+" als Zeichen.
@@ -2822,7 +2822,7 @@ test('R14: der Modus der Rechte ist der Kanon-Umschalter .segmented', async () =
   assert.match(src, /<div class="segmented settings-segmented perm-mode" role="tablist"/);
   assert.match(src, /class="segmented__item is-active" role="tab" aria-selected="true" data-mode="role"/);
   assert.match(src, /attachSegmentIndicator\(modeSwitch\)/, 'die gleitende Kapsel bleibt');
-  const css = await readFile(new URL('../public/styles/settings.css', import.meta.url), 'utf8');
+  const css = settingsStyles();
   assert.doesNotMatch(css, /perm-modeswitch/, 'kein zweiter Dialekt im Stylesheet');
 });
 
@@ -2940,7 +2940,7 @@ test('R16/R20: mobil ist die Blattbeschreibung hoechstens drei Zeilen lang', asy
   // R16 kappte auf zwei Zeilen (vier standen vor dem ersten Schalter). R20
   // (Re-Critique 2026-10-17 a5 P3): zwei schnitten in "Dieses Geraet",
   // Benachrichtigungen und Aufgaben die Aussage ab, alle drei ohne Sprungmarken.
-  const css = await readFile(new URL('../public/styles/settings.css', import.meta.url), 'utf8');
+  const css = settingsStyles();
   const phone = [...eachRule(css)].find((r) => r.at.some((a) => /\(max-width:\s*767px\)/.test(a))
     && r.selector.split(',').some((s) => s.trim() === '.settings-leaf-header__description'));
   assert.match(phone?.body ?? '', /-webkit-line-clamp:\s*3/, 'drei Zeilen: genug fuer jede Beschreibung ohne Marken, nie wieder vier');
@@ -3240,7 +3240,7 @@ test('R17: die gruppierte Zeile - Label links, Bedienelement rechts, der Hinweis
     'der Hinweis steht NACH dem Label - im Label laese ein Screenreader ihn als Teil des Namens');
 
   // Zweispaltig in jeder Breite, mindestens ein Fingerziel hoch.
-  const css = await readFile(new URL('../public/styles/settings.css', import.meta.url), 'utf8');
+  const css = settingsStyles();
   const rules = [...eachRule(css)];
   const base = rules.find((r) => r.selector.trim() === '.settings-group > .settings-setting-row' && !r.at.length);
   assert.match(base?.body ?? '', /grid-template-columns:\s*minmax\(0, 1fr\) auto/);
@@ -3352,7 +3352,7 @@ test('R18: die Formularzeile steht im globalen Blatt - randlose Auswahl mit Zeic
     for (const ground of grounds) assert.ok(ratio(chevron, ground) >= 3, `${chevron} auf ${ground}: ${ratio(chevron, ground).toFixed(2)}:1`);
   }
   // Und in den Einstellungen gibt es keine zweite Auswahl-Regel mehr daneben.
-  const settings = await readFile(new URL('../public/styles/settings.css', import.meta.url), 'utf8');
+  const settings = settingsStyles();
   assert.equal([...eachRule(settings)].filter((r) => /settings-setting-row__control > select/.test(r.selector)).length, 0,
     'die Auswahl der Einstellungszeile kommt aus der Formularzeile (layout.css)');
 });
@@ -3423,7 +3423,7 @@ test('R19: umgestellte Blaetter sprechen den Zeilen-Dialekt', async () => {
     assert.match(src, /class="row-carrier settings-group/, `${file}: der Traeger der Gruppe`);
   }
   // In der Karte legt die Gruppe ihre eigene Flaeche ab.
-  const css = await readFile(new URL('../public/styles/settings.css', import.meta.url), 'utf8');
+  const css = settingsStyles();
   assert.match(css, /\.settings-card \.row-carrier\.settings-group \{\s*background: none;\s*box-shadow: none;/, 'keine Karte in der Karte');
   // Ein Textfeld in der Zeile fuellt die Bedienspalte (gemessen: E-Mail am
   // Desktop 201px in einer 680px-Zeile).
@@ -3900,7 +3900,7 @@ test('#2064: Commit und Vergleich in den Details eines Moduls von GitHub', async
 
   // Ein Weg ist als Weg zu sehen (R22, D13): reset.css nimmt Links Farbe und
   // Unterstrich, die Links der Details bekommen beides zurueck wie im Hinweis.
-  const css = await readFile(new URL('../public/styles/settings.css', import.meta.url), 'utf8');
+  const css = settingsStyles();
   const rules = [...eachRule(css)];
   const sel = ".settings-module-row__details .settings-info-value a:not([class*='btn'])";
   const base = rules.find((r) => !r.at.length && r.selector.trim() === sel);
@@ -4435,7 +4435,7 @@ test('R21 D7: die Suche findet die Zyklusvorgaben', async () => {
 // Kanten (972 / 922 / 999px) - die Bedienspalte ist die halbe Zeile, und
 // Profil, Kontaktdaten und Datum haben verschieden breite Zeilen.
 test('R21 S7: Textfelder und Datumsfeld einer Einstellungsseite teilen eine Kante', async () => {
-  const css = await readFile(new URL('../public/styles/settings.css', import.meta.url), 'utf8');
+  const css = settingsStyles();
   const tokens = await readFile(new URL('../public/styles/tokens.css', import.meta.url), 'utf8');
   const rule = [...eachRule(css)].find((r) => r.selector.includes('.settings-setting-row__control > .birth-date-field')
     && r.selector.includes('input.form-input:only-child'));
@@ -4599,7 +4599,7 @@ test('R22 D4: Abschnitte erscheinen ganz und in der Reihenfolge des Blatts - nic
   assert.deepEqual(pending(), [false, false, false], 'nach dem Ende steht jeder Abschnitt im Fluss');
   assert.equal(placed[1].removed, true, 'ein Skelett blieb stehen');
 
-  const css = await readFile(new URL('../public/styles/settings.css', import.meta.url), 'utf8');
+  const css = settingsStyles();
   const { eachRule } = await import('./css-rules.js');
   const pendingRule = [...eachRule(css)].find((r) => !r.at.length && /\.settings-sheet-section\[data-pending\]/.test(r.selector));
   assert.ok(pendingRule, 'keine Regel nimmt den wartenden Traeger aus dem Fluss');
@@ -4661,7 +4661,7 @@ test('R22 D13: Wetter und Wand verweisen gegenseitig auf ihren zweiten Ort (nur 
     assert.ok(findSettingsLeaf(path, { role: 'admin' }), path);
   }
   // Ein Weg im Hinweis ist als Weg zu sehen: reset.css nimmt Links Farbe und Unterstrich.
-  const css = await readFile(new URL('../public/styles/settings.css', import.meta.url), 'utf8');
+  const css = settingsStyles();
   const link = [...eachRule(css)].find((r) => !r.at.length && r.selector.trim() === ".settings-page :is(.form-hint, .settings-card-description) a:not([class*='btn'])");
   assert.match(link?.body ?? '', /color:\s*var\(--color-accent\)/, 'der Verweis steht in Akzenttinte, nicht grau im Satz');
 });
@@ -4669,7 +4669,7 @@ test('R22 D13: Wetter und Wand verweisen gegenseitig auf ihren zweiten Ort (nur 
 // Das Verhalten der Zeile (ein Knopf je Gruppe, nur beim Ueberlauf, scrollt die
 // Leiste, die Adresse bleibt) haelt test-settings-shell-browser.js; hier ihre Regeln.
 test('R22 D13: die Seitenleiste zeigt ihre Gruppen als Weg, solange sie ueberlaeuft', async () => {
-  const css = await readFile(new URL('../public/styles/settings.css', import.meta.url), 'utf8');
+  const css = settingsStyles();
   const rules = [...eachRule(css)];
   const shown = rules.find((r) => r.selector.trim() === '.settings-shell__navigation--overflowing .settings-shell__navigation-index');
   assert.match(shown?.body ?? '', /position:\s*sticky/);
@@ -4712,7 +4712,7 @@ test('R23: Kalender-Synchronisation als eigenes Blatt, Prosa hoechstens ein bis 
 // R23 S10 (Critique G6 P3 "Konto mobil 50/50", "Wochenstart-Vorschau wirkt bedienbar").
 test('R23: Textfelder stapeln am Telefon unter ihrem Label; die Wochenstart-Vorschau ist ein Kopf, keine Knoepfe', async () => {
   const { eachRule } = await import('./css-rules.js');
-  const css = await readFile(new URL('../public/styles/settings.css', import.meta.url), 'utf8');
+  const css = settingsStyles();
   const rules = [...eachRule(css)];
   const stacked = rules.find((r) => r.at.some((a) => /max-width:\s*639px/.test(a))
     && /settings-setting-row:has\(> \.settings-setting-row__control > input\.form-input:only-child/.test(r.selector)
@@ -4738,7 +4738,7 @@ test('R23: die Einstellungssuche findet Synonyme ("Dark Mode", "Kennwort", "Kios
 
 // R23 S11 (optimize): zwei Load-Shifts im Rechte-Blatt.
 test('R23: das Rechte-Blatt rutscht nicht und rechnet nur die Gruppen in Sicht', async () => {
-  const css = await readFile(new URL('../public/styles/settings.css', import.meta.url), 'utf8');
+  const css = settingsStyles();
   const rules = [...eachRule(css)];
   // Der -8px-Rand der Einleitung kollabierte erst mit dem Kopfrand, wenn das
   // Skelett wich: das ganze Blatt rutschte 8px hoch (0,0068 mobil).
@@ -4773,7 +4773,7 @@ test('R24: die Mobil-Plaetze stehen als Optionszeilen in einem Traeger', async (
   assert.match(slot, /return settingRowHtml\(\{/, 'die Zeile der Einstellungen');
   assert.match(slot, /labelFor: id/, 'das Label benennt die Auswahl (kein aria-label-Ersatz)');
   assert.match(src, /<div class="row-carrier settings-group settings-mobile-nav-slots">/, 'ein Traeger fuer alle drei');
-  const css = await readFile(new URL('../public/styles/settings.css', import.meta.url), 'utf8');
+  const css = settingsStyles();
   assert.ok(![...eachRule(css)].some((r) => r.selector.trim() === '.settings-mobile-nav-slot'), 'keine eigene Karte je Platz');
 });
 

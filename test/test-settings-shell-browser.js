@@ -447,6 +447,43 @@ test('with a little overflow the index row marks the first group at the very top
   }
 });
 
+// The feedback of a press comes from the shared rows (list-row.css, `:active`), one layer
+// below the frame's own sheet: from there the frame's ground would win and a press would
+// show nothing (settings-shell.css, revert-layer).
+test('a pressed row answers at once, in the sidebar and in the list', async () => {
+  const pressed = async (/** @type {Awaited<ReturnType<typeof openSettingsPage>>} */ frame, /** @type {string} */ row) => {
+    const look = () => frame.page.$eval(row, (el) => { const style = getComputedStyle(el); return { ground: style.backgroundColor, pace: style.transitionDuration }; });
+    const box = await frame.page.$eval(row, (el) => { el.scrollIntoView({ block: 'center', behavior: 'instant' }); const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+    const rest = await look();
+    await frame.page.mouse.move(box.x, box.y);
+    await frame.page.mouse.down();
+    try {
+      // The ground moves over the pace of the press: read it where it arrives.
+      await frame.page.waitForFunction((sel) => document.querySelector(sel)?.getAnimations().length === 0, { polling: 50, timeout: 3000 }, row).catch(() => {});
+      return { rest, down: await look() };
+    } finally {
+      // Let go beside the row: a press is no click.
+      await frame.page.mouse.move(1, 1);
+      await frame.page.mouse.up();
+    }
+  };
+  await settings.draw(SHEET, { waitFor: NAV });
+  const answer = await tokenValue(settings, 'backgroundColor', '--color-surface-hover');
+  const pace = await tokenValue(settings, 'transitionDuration', '--duration-2xs');
+  // The open sheet has a ground of its own, so its answer is not the one of a hover.
+  const open = await pressed(settings, `${NAV} .settings-shell__navigation-group a[aria-current="page"]`);
+  assert.notEqual(open.rest.ground, answer, 'the case is real: at rest it looks different');
+  assert.equal(open.down.ground, answer);
+  assert.ok(open.down.pace.split(', ').every((part) => part === pace), `at the pace of a press (${open.down.pace})`);
+  assert.ok(!open.rest.pace.split(', ').every((part) => part === pace), 'which is not the one at rest');
+
+  await phone.draw('/settings', { waitFor: '.settings-overview' });
+  const row = await pressed(phone, '.settings-overview a[href="/settings/admin/family"]');
+  assert.notEqual(row.rest.ground, row.down.ground);
+  assert.equal(row.down.ground, await tokenValue(phone, 'backgroundColor', '--color-surface-hover'));
+  assert.deepEqual([await settings.navigated(), await phone.navigated()], [[], []], 'nothing was opened');
+});
+
 // ---------------------------------------------------------------------------
 // The frame draws what the role sees: list, sheet, sidebar and search.
 // Replaces: the shell part of test-settings-navigation.js "S1: Admin-Abschnitte

@@ -101,7 +101,7 @@ export async function renderLeafContent(content: HTMLElement, leaf: SettingsLeaf
   // THE LEAF CHANGE FADES (R14, A7 P3): it used to cut hard, while every other
   // change in the app cross-faded. Only a CHANGE counts - the first build comes
   // with the page fade of the router. The new nodes carry the class, so the
-  // animation runs anew on each change (settings.css).
+  // animation runs anew on each change (settings-shell.css).
   const swapping = Boolean(content.querySelector(':scope > .settings-leaf'));
   content.replaceChildren(breadcrumb, header, leafContainer);
   if (swapping) {
@@ -123,12 +123,9 @@ export async function renderLeafContent(content: HTMLElement, leaf: SettingsLeaf
   if (jump) {
     // The marks take their names from the headings of the sections, and those only
     // appear after loading: until then the row keeps its place without briefly
-    // showing the fallback name (settings.css).
+    // showing the fallback name (settings-shell.css).
     jump.classList.add('settings-sheet-jump--pending');
     leafContainer.appendChild(jump);
-    // The marks name what is in the sheet - on mobile they replace the description
-    // in the header (settings.css, `.settings-leaf-header--jump`).
-    header.classList.add('settings-leaf-header--jump');
   }
 
   const hosts: Array<[HTMLDivElement, SettingsSection]> = [];
@@ -215,7 +212,7 @@ export async function renderLeafContent(content: HTMLElement, leaf: SettingsLeaf
  * finished section pushed the ones below it away (cold start on mobile: members
  * CLS 0.25, calendar 0.53, health 0.20; desktop calendar 0.13). Now a carrier lies
  * there until its render() is done AND all carriers above it stand, outside the
- * flow (`[data-pending]`, settings.css: absolute, invisible, full width - it
+ * flow (`[data-pending]`, settings-shell.css: absolute, invisible, full width - it
  * measures itself during the build as it does in the flow). Appearing can thus
  * only be what lies under everything visible, and nothing visible moves.
  * A scope block follows its first carrier. The skeleton stands at the edge to the

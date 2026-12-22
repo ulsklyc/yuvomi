@@ -28,7 +28,7 @@ interface PreselectScope {
 
 /**
  * LIST + DETAIL FROM THE SPLIT THRESHOLD ON (S3). Whether the sidebar is shown is
- * decided by the CSS (settings.css, `@container settings-surface`), not by this
+ * decided by the CSS (settings-shell.css, `@container settings-surface`), not by this
  * file - like the building block (utils/master-detail.js): `matchMedia` does not
  * know container queries, and a second threshold here would drift away from the
  * one in the stylesheet. What is asked is the computed display of the sidebar.

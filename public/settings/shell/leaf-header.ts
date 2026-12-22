@@ -37,7 +37,7 @@ interface ToolbarOptions {
  *   ROOT: title + search (on mobile as a search icon, mobile header rule 4).
  *   LEAF: only the way back - Apple's navigation bar with "< Settings".
  *     From 768px the breadcrumb carries the way back, from the split threshold the sidebar;
- *     there settings.css hides the header on sheets.
+ *     there settings-shell.css hides the header on sheets.
  *
  * It is rebuilt only on a state change: a typed search survives the deep-link jump within the root.
  */
@@ -52,7 +52,7 @@ export function renderToolbar(toolbar: HTMLElement, content: HTMLElement, { acti
     // THE MODULE HEADER AS EVERYWHERE ELSE (D8, Critique 2026-10-16). On the desktop there was no header
     // above a sheet - the settings were the only module without a seal and title line, and their sheet
     // started 12px higher than every other module. From 1024px the header now carries the module name
-    // (settings.css hides either the way back OR the title, depending on width). No <h1>: on a sheet the
+    // (settings-shell.css hides either the way back OR the title, depending on width). No <h1>: on a sheet the
     // sheet title is the one main heading (test:typography); the name here is the shell's location
     // marker, as in every module.
     const moduleTitle = document.createElement('p');
@@ -65,7 +65,7 @@ export function renderToolbar(toolbar: HTMLElement, content: HTMLElement, { acti
     // reachable at y750. Now ONE row as in the health area: way back, the mark of the SHEET (not the
     // gear) and its name in the large title; the header is single-line (header rule 1a) and stands the
     // same in every scroll state. The name here is picture, the heading stays the sheet's <h1> (mobile
-    // in the tree, settings.css) - hence aria-hidden.
+    // in the tree, settings-shell.css) - hence aria-hidden.
     const leafName = document.createElement('span');
     leafName.className = 'settings-toolbar__leaf-name';
     leafName.setAttribute('aria-hidden', 'true');
@@ -160,9 +160,9 @@ export function createLeafHeader(leaf: SettingsLeaf, user: SettingsUser | null |
   // THE SEAL SITS AT THE TITLE, NOT AT THE WAY BACK (R22, D13; Critique a5). On mobile the gear stood
   // in the header next to "< Settings" - there the header hides the module name, and the seal hung on
   // a word that was no longer there. As in the health area ("< Health", below it seal + large title)
-  // the sheet title now carries it; settings.css shows it only where the header does not carry it
+  // the sheet title now carries it; settings-shell.css shows it only where the header does not carry it
   // (below 1024px). The header role (`module-seal--head`) is built only by the shell; this seal names
-  // its origin (settings.css) and has the large-title rank. Decoration: the title beside it and the
+  // its origin (settings-shell.css) and has the large-title rank. Decoration: the title beside it and the
   // way back already name the module.
   const seal = document.createElement('span');
   seal.className = 'module-seal settings-leaf-header__seal';

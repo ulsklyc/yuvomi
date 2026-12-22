@@ -541,3 +541,14 @@ export function joinRouterParts(parts) {
   assert.deepEqual(lost, [], 'routerSource(): each of these functions stands in the router once');
   return text;
 }
+
+/**
+ * The sheets of the settings as one text: the frame (settings-shell.css, `@layer pages`) and
+ * what stands in a section (settings.css, `@layer legacy`, which imports the first). One sheet
+ * until phase 4 R1; a suite that asks for a rule of the settings, or that none is there, asks
+ * both, so that a rule that moves between them is not lost from its view.
+ * @returns {string}
+ */
+export function settingsStyles() {
+  return ['settings-shell.css', 'settings.css'].map((file) => readFileSync(join(PAGES_DIR, '..', 'styles', file), 'utf8')).join('\n');
+}

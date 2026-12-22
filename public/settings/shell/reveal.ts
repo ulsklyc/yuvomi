@@ -6,7 +6,7 @@ import { wireScrollFade } from '/utils/ux.js';
 import { settingsSheetJumpTargets, type SettingsLeaf, type SettingsUser } from '../registry.ts';
 
 // How long the jumped-to option stays marked, and how long its mark takes to fade out
-// (--transition-slow, settings.css).
+// (--transition-slow, settings-shell.css).
 const OPTION_MARK_MS = 2000;
 
 const OPTION_FADE_MS = 400;

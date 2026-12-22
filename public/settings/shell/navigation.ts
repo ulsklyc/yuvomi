@@ -204,7 +204,7 @@ export function createNavigation(domains: readonly SettingsDomain[], user: Setti
  * at 1280x800 "Module" stood below the fold, and the sidebar scrolls on its own without a visible bar -
  * it looked complete. No rebuild of the list: at the bottom edge sticks a row with the three group
  * names, a tap scrolls the sidebar to the group, the group at the top is marked. Only while the list
- * overflows and nothing is being searched (settings.css, `--overflowing`).
+ * overflows and nothing is being searched (settings-shell.css, `--overflowing`).
  */
 function createNavigationIndex(navigation: HTMLElement, domains: readonly SettingsDomain[]): HTMLDivElement {
   const index = document.createElement('div');
@@ -282,7 +282,7 @@ function createNavigationIndex(navigation: HTMLElement, domains: readonly Settin
  * screen reader.
  *
  * The target is the first control of the sheet, otherwise the sheet itself. Without a sheet (overview)
- * and without a sidebar beside it (narrow, drill-down), settings.css hides the mark - there is nothing
+ * and without a sidebar beside it (narrow, drill-down), settings-shell.css hides the mark - there is nothing
  * to skip there. Without a hash: the jump is a focus change, not a place to go back to.
  */
 function createSheetSkipLink(): HTMLAnchorElement {
@@ -310,12 +310,12 @@ function createSheetSkipLink(): HTMLAnchorElement {
 const SKIP_TARGET = 'a[href], button, input:not([type="hidden"]), select, textarea, [tabindex]:not([tabindex="-1"])';
 
 /**
- * The sidebar scrolls on its own (settings.css): the active sheet must be visible in it, otherwise a
+ * The sidebar scrolls on its own (settings-shell.css): the active sheet must be visible in it, otherwise a
  * deep link to "Health" showed the sheet on the right and only Account and Household on the left.
  * Only the sidebar scrolls, never the page - `scrollIntoView` would drag the whole port along.
  *
  * VISIBLE MEANS BELOW THE SEARCH (#1509). The search sticks to the top edge of the sidebar
- * (settings.css) and there covers its own height. The earlier version reckoned with the top edge of
+ * (settings-shell.css) and there covers its own height. The earlier version reckoned with the top edge of
  * the sidebar as if nothing lay there: after a jump to a sheet ABOVE the visible part (back, palette,
  * deep link) the active link stood at 32-72 under a search at 32-100 - covered by 40px each time.
  * Measuring therefore happens on the rectangles as they stand: what the search currently covers is

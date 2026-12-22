@@ -229,7 +229,7 @@ async function appStylesheets(baseUrl) {
 }
 
 /** What a custom property of the app resolves to where it is used, e.g. '--color-accent' as a colour. */
-/** @param {Awaited<ReturnType<typeof openSettingsPage>>} frame @param {'color' | 'fontSize' | 'width'} property @param {string} token */
+/** @param {Awaited<ReturnType<typeof openSettingsPage>>} frame @param {'color' | 'fontSize' | 'width' | 'backgroundColor' | 'transitionDuration'} property @param {string} token */
 export function tokenValue(frame, property, token) {
   return frame.page.evaluate((prop, name) => {
     const probe = document.createElement('span');
