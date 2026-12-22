@@ -51,6 +51,33 @@ afterEach(async () => {
 
 after(async () => { await harness?.close(); });
 
+/**
+ * Timers of exactly this length wait for the case instead of the clock: a slow machine cannot run
+ * into one between two steps. Before the first load. A cleared one is gone, as with the real clock.
+ * @param {Awaited<ReturnType<typeof app>>} tab
+ * @param {number} length
+ * @returns {Promise<() => Promise<number>>} runs those that are still set, and says how many
+ */
+async function holdTimers(tab, length) {
+  await tab.page.evaluateOnNewDocument((held) => {
+    const win = /** @type {any} */ (window);
+    /** @type {Map<number, () => void>} */
+    const waiting = new Map();
+    const later = window.setTimeout;
+    const clear = window.clearTimeout;
+    let last = 0;
+    win.setTimeout = (/** @type {(...args: unknown[]) => void} */ run, /** @type {number} */ ms, /** @type {unknown[]} */ ...args) => {
+      if (ms !== held) return later(() => run(...args), ms);
+      last -= 1;
+      waiting.set(last, () => run(...args));
+      return last;
+    };
+    win.clearTimeout = (/** @type {number | undefined} */ id) => { if (!waiting.delete(Number(id))) clear(id); };
+    win.__runTimers = () => { const due = [...waiting.values()]; waiting.clear(); for (const run of due) run(); return due.length; };
+  }, length);
+  return async () => Number(await tab.page.evaluate('window.__runTimers()'));
+}
+
 const SIDEBAR = '.nav-sidebar [data-route]';
 const TABBAR = '.nav-bottom [data-route]';
 const PALETTE = '.search-overlay--visible';
@@ -125,6 +152,8 @@ test('4a: the sheet of the page stands before the page draws, and the one left b
 // Replaces: health-nav "Keyboard-Shortcut g h".
 test('4a: the key chords lead to their pages, and a field keeps its keys', async () => {
   const tab = await app();
+  // A chord waits one second for its next key.
+  await holdTimers(tab, 1000);
   await tab.load('/notes');
   await tab.press('g', 't');
   await tab.arrived('/tasks');
@@ -427,6 +456,8 @@ test('4c: Ctrl+K opens the search once, Escape closes it and gives the focus bac
 //   search-palette "Palette: Kacheln ..." (places before data).
 test('4c: the search finds a page, asks the server for data, leads there, and remembers the place', async () => {
   const tab = await app();
+  // The search asks 300 ms after the last key.
+  const ask = await holdTimers(tab, 300);
   await tab.load('/notes');
   tab.stub('GET', '/api/v1/search', { tasks: [], events: [], notes: [], contacts: [], recipes: [] });
   await openPalette(tab);
@@ -434,6 +465,7 @@ test('4c: the search finds a page, asks the server for data, leads there, and re
   const answered = tab.page.waitForResponse((res) => res.url().includes('/api/v1/search'));
   await tab.page.keyboard.type('Inventar');
   await tab.until('[...document.querySelectorAll("#search-results .search-result__title")].some((e) => e.textContent.trim() === "Inventar")', 'the page as a hit');
+  assert.ok(await ask() > 0, 'the case is real: the search waits after a key');
   await answered;
   const asked = tab.takeRequests().filter((r) => r.includes('/search'));
   assert.deepEqual(asked, ['GET /api/v1/search?q=Inventar'], 'one request for the whole word');
@@ -490,9 +522,9 @@ test('4c: a new page starts at its top with the focus on the content, the way ba
   assert.equal(await tab.page.evaluate(() => document.activeElement?.id), 'main-content');
   const scroller = '(() => { const main = document.querySelector("main#main-content"); return [main, ...main.querySelectorAll("*"), document.scrollingElement].filter((el) => el.scrollHeight > el.clientHeight + 200 && /auto|scroll/.test(getComputedStyle(el).overflowY) || el === document.scrollingElement && el.scrollHeight > el.clientHeight + 200)[0]; })()';
   assert.ok(await tab.page.evaluate(`Boolean(${scroller})`), 'the notes page is long enough to scroll');
-  await tab.page.evaluate(`(${scroller}).scrollTop = 180`);
+  // The router notes the place on the scroll event (captured on the document, so before this one).
+  await tab.page.evaluate(`new Promise((done) => { const port = ${scroller}; port.addEventListener('scroll', done, { once: true }); port.scrollTop = 180; }).then(() => {})`);
   await tab.until(`Math.abs((${scroller}).scrollTop - 180) < 2`, 'the scrolled notes page');
-  await tab.page.evaluate('new Promise((r) => setTimeout(r, 250))');
   await tab.go('/housekeeping');
   // Here `main` itself scrolls and survives the change of page.
   await tab.page.evaluate('document.querySelector("main#main-content").scrollTop = 150');
@@ -804,17 +836,8 @@ test('4d: window.yuvomi and its old name window.oikos are one contract over the 
  * @param {{ holdAnswer?: boolean }} [opts] `holdAnswer`: the first /dashboard, the one of the page, gets no answer
  */
 async function holdCountsFallback(tab, { holdAnswer = false } = {}) {
+  const run = await holdTimers(tab, 1500);
   await tab.page.evaluateOnNewDocument((hold) => {
-    const win = /** @type {any} */ (window);
-    /** @type {Array<() => void>} */
-    const waiting = [];
-    const later = window.setTimeout;
-    win.setTimeout = (/** @type {(...args: unknown[]) => void} */ run, /** @type {number} */ ms, /** @type {unknown[]} */ ...args) => {
-      if (ms !== 1500) return later(() => run(...args), ms);
-      waiting.push(() => run(...args));
-      return 0;
-    };
-    win.__runFallback = () => { const due = waiting.splice(0); for (const run of due) run(); return due.length; };
     if (!hold) return;
     const real = window.fetch;
     let first = true;
@@ -828,8 +851,7 @@ async function holdCountsFallback(tab, { holdAnswer = false } = {}) {
   }, holdAnswer);
   /** Lets the shell look now, and gives a request time to leave. */
   return async function fallback() {
-    const due = await tab.page.evaluate('window.__runFallback()');
-    assert.ok(Number(due) > 0, 'the case is real: the shell had set its timer');
+    assert.ok(await run() > 0, 'the case is real: the shell had set its timer');
     await tab.page.evaluate('new Promise((r) => setTimeout(r, 300))');
   };
 }
