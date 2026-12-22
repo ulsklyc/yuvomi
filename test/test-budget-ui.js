@@ -14,6 +14,7 @@ import { withoutHtmlComments } from './source-text.js';
 import { eachRule } from './css-rules.js';
 import { installMiniDom } from './mini-dom.js';
 import { pageSourceFiles, pageSource } from './page-files.js';
+import { appSources } from './app-sources.js';
 // A part of the budget folder as it stands (budget PR 3d: no reconstructed budget.js any more).
 const budgetPartSource = (/** @type {string} */ file) => readFileSync(new URL(`../public/pages/budget/${file}`, import.meta.url), 'utf8');
 
@@ -601,17 +602,7 @@ const MONEY_INPUT_PAGES = [...BUDGET_PAGES, ['housekeeping.js', housekeeping], [
 
 /** Alle .js- und .ts-Dateien unter public/, ohne vendor - die ganze App, keine Liste. */
 function publicSources() {
-  const out = [];
-  const walk = (dir) => {
-    for (const entry of readdirSync(new URL(dir, import.meta.url), { withFileTypes: true })) {
-      if (entry.name === 'vendor') continue;
-      const rel = `${dir}${entry.name}`;
-      if (entry.isDirectory()) walk(`${rel}/`);
-      else if (/\.(js|ts)$/.test(entry.name)) out.push([rel.replace('../public/', ''), read(rel)]);
-    }
-  };
-  walk('../public/');
-  return out;
+  return appSources().map((file) => [file, read(`../public/${file}`)]);
 }
 
 // Critique R23 P1 (D1): Chrome liest "1.200" in einem `type="number"`-Feld

@@ -8,7 +8,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { readFileSync } from 'node:fs';
+import { appSources, readAppSource } from './app-sources.js';
 import { pageSource } from './page-files.js';
 
 const { shiftEndDateKey, isEndBeforeStart, weekStartIndex, weekdayOrder,
@@ -192,13 +192,11 @@ test('kein Modul schreibt die Zeitraum-Entscheidung selbst noch einmal', () => {
   // Regel über ALLE Seiten, nicht über eine Liste der zwei bekannten Fundstellen:
   // Budget trug sie seit v1.37.0, der Kalender bekam sie erst nach einem
   // Bugreport (#737), und der nächste Zeitraum-Rahmen soll sie erben.
-  const pages = new URL('../public/pages/', import.meta.url);
-  const files = ['budget.js', 'calendar.js', 'health.js', 'dashboard.js', 'tasks.js',
-                 'notes.js', 'shopping.js', 'meals.js', 'contacts.js'];
+  // Every page, not a list of names: the list read dashboard.js and tasks.js behind a try/catch, and
+  // both pages dropped out without a word when they became folders.
   const offenders = [];
-  for (const name of files) {
-    let src;
-    try { src = name === 'budget.js' || name === 'calendar.js' || name === 'health.js' || name === 'meals.js' || name === 'contacts.js' || name === 'notes.js' || name === 'shopping.js' ? pageSource(name.slice(0, -3)) : readFileSync(new URL(name, pages), 'utf8'); } catch { continue; }
+  for (const name of appSources({ dirs: ['pages'] })) {
+    let src = readAppSource(name);
     src = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
     // Die beiden Schreibweisen, in denen die Regel bisher von Hand stand:
     // der Monatsvergleich (Budget) und der Zeitraum-Vergleich (Kalender).

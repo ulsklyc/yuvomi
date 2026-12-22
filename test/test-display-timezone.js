@@ -33,10 +33,11 @@ process.env.TZ = 'America/Toronto';   // UTC-5/-4: ein Abend-Instant faellt hier
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pageSource } from './page-files.js';
+import { appSources } from './app-sources.js';
 
 const tz = await import('../public/shared/timezone.ts');
 test('explicit recorded zone retains fold offset and rejects a missing local hour', () => {
@@ -265,19 +266,6 @@ test('unlesbare Werte geben leer zurueck statt zu werfen', () => {
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(HERE, '..', 'public');
 
-function jsFiles(dir, out = []) {
-  for (const entry of readdirSync(dir)) {
-    const full = path.join(dir, entry);
-    if (statSync(full).isDirectory()) {
-      if (entry === 'vendor' || entry === 'locales') continue;
-      jsFiles(full, out);
-    } else if (/\.(js|ts)$/.test(entry) && !entry.endsWith('.min.js')) {
-      out.push(full);
-    }
-  }
-  return out;
-}
-
 /**
  * Kommentarzeilen raus, bevor ein Guard sucht.
  *
@@ -297,7 +285,7 @@ function withoutComments(text) {
     .join('\n');
 }
 
-const SOURCES = jsFiles(PUBLIC).map((file) => {
+const SOURCES = appSources().map((file) => path.join(PUBLIC, file)).map((file) => {
   const text = readFileSync(file, 'utf8');
   return { file, rel: path.relative(PUBLIC, file), text, code: withoutComments(text) };
 });

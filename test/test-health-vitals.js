@@ -903,6 +903,18 @@ test('#2375: Formular und Server halten eine umgerechnete Einheit an denselben R
   assert.deepEqual(client.vitalPlausibility({ type: 'weight', unit: 'g', value_num: 1000 }).soft, [{ channel: 'value', issue: 'low' }]);
 });
 
+test('#2429: ohne Einheit halten Formular und Server die Grenzen der ersten Einheit', async () => {
+  const client = await import('../public/utils/health-vitals.js');
+  const server = await import('../server/routes/health/vital-limits.js');
+  for (const unit of [undefined, null, '']) {
+    for (const [type, value_num] of /** @type {Array<[string, number]>} */ ([['weight', 6500], ['glucose', 5], ['temp', 98.6]])) {
+      const m = { type, unit, value_num, value_num2: null, value_num3: null };
+      assert.equal(server.vitalLimitError(m), 'out_of_range', JSON.stringify(m));
+      assert.deepEqual(client.vitalPlausibility(m).hard, [{ channel: 'value', issue: 'impossible' }], JSON.stringify(m));
+    }
+  }
+});
+
 test('#2375: der Dialog haelt eine Altzeile nur an, wenn sich die Messung aendert', async () => {
   const { vitalMeasureChanged } = await import('../public/utils/health-vitals.js');
   const row = { value_num: 9000000, value_num2: null, value_num3: null, unit: 'g' };

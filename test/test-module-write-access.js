@@ -38,9 +38,10 @@
 import { markupOf } from './lit-markup.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
 import { withoutCommentsKeepingLines } from './source-text.js';
+import { appSources } from './app-sources.js';
 
 // Die Aufgabenseite zieht Web Components mit, die zur Ladezeit von HTMLElement
 // ableiten (Muster aus test-module-readonly-ui.js).
@@ -79,20 +80,7 @@ function withAccess(modules, fn, { admin = false } = {}) {
 }
 
 /** Alle .js- und .ts-Dateien unter public/ ausser vendor - relativ zu public/. */
-function publicSources(dir = PUBLIC_DIR, prefix = '') {
-  const out = [];
-  for (const entry of readdirSync(dir)) {
-    if (entry === 'vendor' || entry === 'locales') continue;
-    const url = new URL(entry, dir);
-    if (statSync(url).isDirectory()) {
-      out.push(...publicSources(new URL(`${entry}/`, dir), `${prefix}${entry}/`));
-    } else if (/\.(js|ts)$/.test(entry)) {
-      out.push({ rel: `${prefix}${entry}`, src: withoutCommentsKeepingLines(readFileSync(url, 'utf8')) });
-    }
-  }
-  return out;
-}
-const SOURCES = publicSources();
+const SOURCES = appSources().map((rel) => ({ rel, src: withoutCommentsKeepingLines(readFileSync(new URL(rel, PUBLIC_DIR), 'utf8')) }));
 
 /**
  * Das erste Argument eines Aufrufs ab `start` (dem Anfuehrungszeichen), als

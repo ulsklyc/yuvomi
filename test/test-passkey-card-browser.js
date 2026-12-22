@@ -80,21 +80,40 @@ async function drawCard(names, { create = 'ok', removal = 'ok' } = {}) {
   }, { names, create, removal, path: '/settings/passkeys.js' });
 }
 
+/**
+ * Waits in the page and says WHICH step did not come, with where the focus is: a bare timeout left one
+ * red run on a loaded machine without a cause (2026-12-22).
+ * @param {string} step @param {(...args: any[]) => unknown} fn @param {...unknown} args
+ */
+async function waitFor(step, fn, ...args) {
+  const { page } = components;
+  await page.waitForFunction(fn, { polling: 30, timeout: 20_000 }, ...args).catch(async (/** @type {Error} */ err) => {
+    const at = await page.evaluate(() => ({
+      focus: document.activeElement?.outerHTML.slice(0, 160), status: document.querySelector('#passkey-status')?.textContent,
+      dialogs: document.querySelectorAll('dialog[open]').length,
+    }));
+    throw new Error(`${step}: ${err.message} - ${JSON.stringify(at)}`);
+  });
+}
+
 /** Removes the passkey `name` with the keyboard: focus its button, Enter, confirm the dialog with Enter. */
 async function removeWithKeyboard(/** @type {string} */ name) {
   const { page } = components;
   await page.focus(`[data-remove-passkey][aria-label*="${name}"]`);
   await page.keyboard.press('Enter');
-  await page.waitForFunction(() => document.querySelector('dialog[open], .modal-overlay'), { polling: 30 });
-  await page.waitForFunction(() => document.activeElement?.closest('dialog, .modal-overlay'), { polling: 30 });
-  await page.evaluate(() => { /** @type {HTMLElement} */ (document.querySelector('dialog .btn--danger, .modal-overlay .btn--danger')).focus(); });
+  await waitFor('the question opens', () => document.activeElement?.closest('dialog[open]')?.querySelector('#confirm-modal-ok'));
+  await page.focus('#confirm-modal-ok');
+  // Enter on any other button would cancel, and the case would wait for a message that never comes.
+  await waitFor('the confirming button holds the focus', () => document.activeElement?.id === 'confirm-modal-ok');
   await page.keyboard.press('Enter');
+  await waitFor('the question is answered', () => !document.querySelector('dialog[open] #confirm-modal-ok'));
 }
 
 /** Waits for a status sentence, then a moment for a late focus move, and reads where the focus is. */
 async function settled(/** @type {RegExp} */ sentence) {
   const { page } = components;
-  await page.waitForFunction((re) => new RegExp(re).test(document.querySelector('#passkey-status')?.textContent ?? ''), { polling: 30, timeout: 8000 }, sentence.source);
+  // With the flags: /removed/i lost its `i` as a bare source.
+  await waitFor(`the status says ${sentence}`, (re, flags) => new RegExp(re, flags).test(document.querySelector('#passkey-status')?.textContent ?? ''), sentence.source, sentence.flags);
   await new Promise((r) => { setTimeout(r, 500); });
   return page.evaluate(() => {
     const el = /** @type {HTMLElement} */ (document.activeElement);

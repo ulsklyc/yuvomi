@@ -124,6 +124,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   member the entry belongs to, `null` for everybody else.
 
 ### Changed
+- **A vital without a unit is held to the limits too, and `type` must be a known measurement**
+  (#2429). A weight of 6500 sent without `unit` was stored, and so was any text as `type`.
+  `POST` and `PATCH /api/v1/health/vitals` now check a measurement without a unit in the
+  measurement's first unit (glucose mg/dL, weight kg, temperature °C). No unit is added to the
+  stored row. API clients that send mmol/L or °F without `unit` are now refused for values such as
+  glucose 5.5 or temperature 98.6, so send `unit`; lb without `unit` is checked as kg. `type` is
+  one of `bp`, `glucose`, `weight`, `height`, `head_circumference`, `spo2`, `temp`, `sleep` or
+  `mood`. Entries stored before stay as they are and can still be edited.
 - **Picking a time takes two taps: hour and minute stand side by side.** The clock button of a
   time field used to open one list of every time in 15-minute steps (96 rows, and 18:05 was not
   in it). It now opens an hour column and a minute column in 5-minute steps, with an AM/PM column
