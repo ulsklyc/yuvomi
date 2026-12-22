@@ -1140,6 +1140,6 @@ test('getWeekStart/setWeekStart: haushaltsweiter Wochenstart fuer Komponenten (#
   const router = withoutCommentsKeepingLines(routerSource());
   const apply = router.slice(router.indexOf('function applyStartPreferences('), router.indexOf('async function syncThirdPartyModules('));
   assert.match(apply, /setWeekStart\(res\.data\.week_start\)/, 'der Router spiegelt week_start beim Start');
-  const settings = withoutCommentsKeepingLines(readFileSync(new URL('../public/settings/pages/modules-calendar.js', import.meta.url), 'utf8'));
+  const settings = withoutCommentsKeepingLines(readFileSync(new URL('../public/settings/pages/modules-calendar.ts', import.meta.url), 'utf8'));
   assert.match(settings, /savePreferences\(\{ week_start: value \}\);\s*setWeekStart\(value\);/, 'die Einstellung spiegelt nach dem Speichern');
 });

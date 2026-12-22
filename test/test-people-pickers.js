@@ -537,7 +537,7 @@ test('privacy: with one member, the protective fields stay while another account
   }
 });
 
-const { __test: icsSettings } = await import('../public/settings/pages/personal-calendar-subscriptions.js');
+const { __test: icsSettings } = await import('../public/settings/pages/personal-calendar-subscriptions.ts');
 
 test('settings: saving a calendar subscription keeps a stored assignee that is not on offer', () => {
   // Die Personen laden im Knopf nach (settings/assignee-menu.ts). Bis dahin -

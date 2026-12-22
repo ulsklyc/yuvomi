@@ -137,7 +137,7 @@ test('jeder Aufrufer nennt seinen Ausloeser', () => {
   // "icon picker: a symbol list that is ready only after the form closed opens nothing"),
   // the waste type dialog since waste PR 3 (test:waste-page, "die Symbolauswahl kommt nur, ...").
   const callers = [
-    '../public/settings/pages/modules-health.js',
+    '../public/settings/pages/modules-health.ts',
     '../public/pages/schedule.js',
   ];
   for (const file of callers) {

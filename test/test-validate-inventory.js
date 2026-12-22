@@ -672,9 +672,9 @@ const FRONTEND_CALLS = [
   ['category-manager.ts rename category', 'PUT', C, '/:key', { params: { key: 'tools' }, body: { name: 'Werkzeuge' } }],
   ['category-manager.ts delete category', 'DELETE', C, '/:key', { params: { key: 'tools' } }],
   ['category-manager.ts reorder categories (keys)', 'PATCH', C, '/reorder', { body: { order: ['vehicles', 'other'] } }],
-  ['personal-feeds.js status', 'GET', F, '/', {}],
-  ['personal-feeds.js regenerate', 'POST', F, '/regenerate', {}],
-  ['personal-feeds.js disable', 'DELETE', F, '/', {}],
+  ['personal-feeds.ts status', 'GET', F, '/', {}],
+  ['personal-feeds.ts regenerate', 'POST', F, '/regenerate', {}],
+  ['personal-feeds.ts disable', 'DELETE', F, '/', {}],
   // Service workers of older app versions: digit text, a legacy form.
   ['legacy inventory.js create (digit text)', 'POST', I, '/', { body: { ...PLAIN_FORM, location_id: '3' } }],
   ['legacy inventory.js edit (digit text)', 'PUT', I, '/:id', { params: { id: '7' }, body: { ...ITEM_FORM, location_id: '3' } }],

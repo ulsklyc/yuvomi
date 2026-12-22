@@ -5294,7 +5294,7 @@ status / regenerate / disable) lives at `/api/v1/health/cycle/feed`
 `GET /feed/cycle/:token.ics` (`server/index.js`) - same split as every other ICS feed in this app.
 It answers 200 with an empty calendar (same headers, no events) when `health` is `none` for the token's owner (#2615); the subscription stays and fills again once the permission is given back; a locked cycle tab alone does not empty it.
 The subscribe UI is a third section on the existing personal-feeds settings page
-(`public/settings/pages/personal-feeds.js`, alongside the calendar and inventory feeds it already
+(`public/settings/pages/personal-feeds.ts`, alongside the calendar and inventory feeds it already
 manages), not a new page and not inside the cycle tab's own settings modal - keeping every "export my
 own data as a link" control in the one place a person already goes to manage the other two.
 
@@ -6613,7 +6613,7 @@ resolution: see [Waste Types](#waste-types-migration-v197-1063) and the sections
   Waste never writes `calendar_events`.
 - **Reminders and feed:** each member opts into pickup reminders per type (see Waste Reminder
   Settings); the personal ICS feed is managed on Settings → Modules → Calendar → Feed subscriptions
-  (`public/settings/pages/personal-feeds.js`), next to the other personal feeds.
+  (`public/settings/pages/personal-feeds.ts`), next to the other personal feeds.
 - **Search:** a waste type found through the global search opens `/waste?type=<id>`.
 
 ### Health (`/health`)
@@ -6959,7 +6959,7 @@ The shape stays stable in every case - a blocked module yields an empty list, ne
 
   **The sixth clock: the display (v2.36.0 · #829).** The zone above governed the server; the browser still read every value in its own. That only shows up where the two storage forms of `calendar_events.start_datetime` meet: a locally created appointment is bare wall-clock time, a synced one is an instant, and a browser leaves the first alone while converting the second - so outside the household's zone the same clock time rendered two different ways depending on the appointment's origin. `public/shared/timezone.ts` is the client-side counterpart and states the deciding rule once: **only a value that carries its own zone is converted.** Wall-clock strings and bare dates are parsed, never routed through `new Date()`, which would first turn them into an instant of the browser's zone and then convert that. Two separations hold the design up. `todayKey()` is a **question to the clock** and follows the household zone; `toLocalDateKey`/`parseLocalDateKey` remain a **converter pair** and must not see it, because the round trip key → Date → key only returns its key unchanged while both directions read the same clock - moving both would have shifted every date key in the app by a day. And the value mirrored into the browser is `timezone` (the choice), not `timezone_effective` (the resolution chain, which is never empty): mirroring the latter would silently move an existing installation's display onto its container's `TZ`. Six guards in `test:display-timezone` keep the count at one, among them that no module outside `shared/timezone.ts` derives a day or a time from the browser getters of an instant, and that no second zone-bearing `Intl` formatter exists (`timeZone: 'UTC'` stays allowed - that is not a zone but the assurance *not* to convert). The guards read the source with comments stripped; the first run reported the sentence explaining why `timeZone: 'UTC'` is allowed as a violation.
 
-  **Fixed with it (v2.36.0 · #829):** the setting's own field showed "Automatic (UTC)" again on the next visit even though the choice had been stored. `render()` in `personal-appearance.js` composes the object it hands to the form field by field, and neither `timezone` nor `timezone_effective` was among them - an explicitly composed hand-over object is an allowlist, and a new field falls through it silently.
+  **Fixed with it (v2.36.0 · #829):** the setting's own field showed "Automatic (UTC)" again on the next visit even though the choice had been stored. `render()` in `personal-appearance.ts` composes the object it hands to the form field by field, and neither `timezone` nor `timezone_effective` was among them - an explicitly composed hand-over object is an allowlist, and a new field falls through it silently.
 
   **The bug this surfaced (v2.34.0 · #829):** `getUpcomingEvents` compared the two storage forms that live in one column - bare wall-clock time for locally created events, instants for synced ones - as **strings**. Lexicographically `'2026-08-21T21:00'` sorts before `'2026-08-22T00:00:00.000Z'` even though that appointment is still an hour away, so from the early evening onwards a household west of UTC lost the rest of its day from the dashboard widget. Comparison now runs on instants (`storedToInstantMs`), with zone-less values read in the household zone. The display side is untouched and still follows the browser; making it follow the household zone is the open half of this question. Not changed either: the backup cron stays on `TZ`, because its schedule (`BACKUP_SCHEDULE`) is an env setting too and the two belong together.
 

@@ -21,13 +21,13 @@ import { SHIFT_COLOR_FALLBACK } from './presets.ts';
 import type { ShiftType, SchedulePattern, SchedulePerson, ScheduleOverride, ScheduleExtra } from './types.ts';
 
 // Vorlauf-Auswahl (Presets, eigene Eingabe): utils/schedule-reminder-offset.js,
-// geteilt mit dem Einstellungsblatt des Moduls (settings/pages/personal-schedule.js).
+// geteilt mit dem Einstellungsblatt des Moduls (settings/pages/personal-schedule.ts).
 
 // Ein eigener Vorlauf je Extra, unabhaengig vom haushaltweiten Feld unten -
 // eine Bereitschaft will vielleicht einen laengeren Vorlauf als die eigene
 // regulaere Schicht (server/services/schedule-reminders.js#syncExtraRemindersForUser).
 // Gleiches Umschalter-plus-Auswahl-Muster wie der eigene Vorlauf im Modulblatt
-// (settings/pages/personal-schedule.js),
+// (settings/pages/personal-schedule.ts),
 // damit sich beide Stellen gleich bedienen, auch wenn diese hier in einem
 // Formular statt einer Karte lebt.
 export function reminderOffsetField(selectedMinutes: number | null | undefined): Markup {

@@ -735,12 +735,12 @@ export function scanFooterIconDelete(src) {
  * Benannte Ausnahmen (AUSWAHL aus einer Menge, keine Einstellung - dieselbe
  * Grenze wie bei den Filterblaettern, Entscheidung 2026-09-26):
  *  - `api-token-scopes__cell`: Lesen/Schreiben je Modul in der Scope-Matrix
- *    eines API-Tokens (admin-api.js);
+ *    eines API-Tokens (admin-api.ts);
  *  - (bis R17 auch `reminder-preset`: die Standard-Erinnerungen sind seit E9
  *    `.filter-chip` mit `aria-pressed` und brauchen keine Ausnahme mehr - eine
  *    16px-Checkbox in einer Pille faellt wieder auf;)
  *  - `backfill-moved__`: Auswahl der verschobenen Termine im Nachtrag-Dialog
- *    samt "alle" (sync-calendar.js).
+ *    samt "alle" (sync-calendar.ts).
  */
 const SETTINGS_SELECTION = /class="(?:[^"]*\s)?(?:api-token-scopes__cell|backfill-moved__[\w-]+)(?:\s[^"]*)?"[^<]*$/;
 export function scanSettingsCheckbox(src, file) {
@@ -1570,7 +1570,7 @@ test('Scanner: settings-checkbox gilt nur in den Einstellungen und laesst den Sc
     <input type="checkbox" id="raw-after-selection">`;
   // Die Auswahl-Ausnahme gilt nur fuer die Checkbox IN ihrem Label - die rohe
   // Checkbox danach zaehlt wieder.
-  assert.deepEqual(scanSettingsCheckbox(src, 'public/settings/pages/x.js').map((f) => f.what),
+  assert.deepEqual(scanSettingsCheckbox(src, 'public/settings/pages/x.ts').map((f) => f.what),
     ["toggleRowHtml ohne control: 'switch'", 'id="raw"', 'class="js-default-reminder"', 'id="raw-after-selection"']);
   assert.deepEqual(scanSettingsCheckbox(src, 'public/pages/calendar.js'), []);
 });
@@ -2111,7 +2111,7 @@ const PENDING = {
     'public/pages/documents/views/card.ts': 1,
     'public/pages/health/views/fasting.ts': 1,
     'public/pages/housekeeping/views/staff.ts': 1,
-    'public/settings/pages/personal-calendar-subscriptions.js': 1,
+    'public/settings/pages/personal-calendar-subscriptions.ts': 1,
   },
   // Leer seit R21: gegen den Stand davor rot gesehen (Rezeptzeile).
   'row-chevron-with-menu': {},
@@ -2134,8 +2134,8 @@ const PENDING = {
     'public/pages/health/dialogs/lab.ts': 1,
     'public/pages/health/dialogs/med.ts': 1,
     'public/pages/health/views/fasting.ts': 1,
-    'public/settings/pages/admin-api.js': 1,
-    'public/settings/pages/personal-calendar-subscriptions.js': 1,
+    'public/settings/pages/admin-api.ts': 1,
+    'public/settings/pages/personal-calendar-subscriptions.ts': 1,
     'public/utils/ingredient-row.ts': 1,
   },
   'search-field': {},
@@ -2428,7 +2428,7 @@ test('R22 D12: die Dialog-Fuesse der Gesundheit und ihres Einstellungsblatts tra
   // Gesundheit (Messung, Einnahme, Medikament, Befund, Training, Vorsorge,
   // Naehrwerte, Periode, Tag) und die Vorsorge-Art im Einstellungsblatt
   // schoben ihn noch je selbst weg.
-  const PAGES = /(pages\/health\/.+\.ts|settings\/pages\/modules-health\.js)$/;
+  const PAGES = /(pages\/health\/.+\.ts|settings\/pages\/modules-health\.ts)$/;
   const offenders = [];
   for (const { file, src } of JS) {
     if (!PAGES.test(file)) continue;
@@ -2439,7 +2439,7 @@ test('R22 D12: die Dialog-Fuesse der Gesundheit und ihres Einstellungsblatts tra
   }
   // The page is a folder since phase 4: its parts plus the settings sheet.
   assert.ok(JS.filter(({ file }) => PAGES.test(file)).length > 40, 'Vorbedingung: der Scanner sieht die Seite und das Einstellungsblatt');
-  assert.ok(JS.some(({ file }) => file.endsWith('settings/pages/modules-health.js')), 'Vorbedingung: das Einstellungsblatt');
+  assert.ok(JS.some(({ file }) => file.endsWith('settings/pages/modules-health.ts')), 'Vorbedingung: das Einstellungsblatt');
   assert.deepEqual(offenders, []);
 });
 

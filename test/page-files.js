@@ -180,6 +180,24 @@ export function componentSource(name) {
 }
 
 /**
+ * TRANSITIONAL: a settings sheet (`public/settings/pages/`) as the suites that read it as text knew
+ * it before its types: the code as Node runs it, the room of the types closed up. Goes with the
+ * last text reader of a sheet (phase 4 R2, part 2).
+ * @param {string | URL} path its path or URL; what stands before the file name does not count
+ * @returns {string}
+ */
+export function settingsLeafSource(path) {
+  const file = String(path).replace(/^.*\//, '');
+  const src = readFileSync(join(PAGES_DIR, '../settings/pages', file), 'utf8');
+  if (!file.endsWith('.ts')) return src;
+  // A type over several lines leaves its line breaks: close them up as well.
+  return typesClosedUp(src)
+    .replace(/\}\n\s*\) \{/g, '}) {')
+    .replace(/^(\s*(?:const|let) \w+)\n\s*= /gm, '$1 = ')
+    .replace(/\basync\(/g, 'async (');
+}
+
+/**
  * TRANSITIONAL (goes with healthSource and componentSource): the code as Node runs it, with the room the types
  * took closed up. Node strips a type to blanks of the same length; here each blanked stretch
  * goes with the blanks around it on its line, one blank stays where two words or a `=`, `{`, `}`
