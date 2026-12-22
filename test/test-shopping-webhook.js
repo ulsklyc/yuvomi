@@ -35,7 +35,7 @@ import express from 'express';
 register('./test-browser-loader.mjs', import.meta.url);
 
 const dbmod = await import('../server/db.js');
-const { CASE_MESSAGES } = await import('../public/utils/friendly-error.js');
+const { CASE_MESSAGES } = await import('../public/utils/friendly-error.ts');
 const { default: shoppingRouter, __setWebhookTimeoutForTests } = await import('../server/routes/shopping/index.ts');
 const { default: preferencesRouter } = await import('../server/routes/preferences.js');
 const { requireAuth } = await import('../server/auth.js');
@@ -267,7 +267,7 @@ test('PUT /shopping/webhook: die abgewiesene Adresse nennt ihren Grund (#1909)',
   // DER SERVER BENENNT DEN FALL, DIE APP BESITZT DEN SATZ. Ohne `reason` bliebe
   // der Oberflaeche nur der Allgemeinsatz - und den Text des Servers zu zeigen
   // verbietet test:frontend-audit (die Seite steht dort auf 0). Der Grund hat
-  // in CASE_MESSAGES (utils/friendly-error.js) seinen Schluessel.
+  // in CASE_MESSAGES (utils/friendly-error.ts) seinen Schluessel.
   const r = await setUrl('keine-adresse', asAdmin);
   assert.equal(r.status, 400);
   assert.equal(r.body.reason, 'shopping_webhook_url_invalid');
