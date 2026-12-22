@@ -6,7 +6,7 @@ import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { rowActionHtml } from '/utils/row-action.ts';
-import { renderAvatarStack } from '/components/user-multi-select.js';
+import { renderAvatarStack } from '/components/user-multi-select.ts';
 import { flattenFolderTree } from '/shared/folder-tree.ts';
 import { categoryFacetCounts, folderFacetCounts, folderRowLead } from '/utils/document-facets.ts';
 import { docState, state } from '../state.ts';
@@ -201,7 +201,7 @@ export function renderExpiringChip(): void {
 }
 
 /**
- * `renderAvatarStack` liest `color` (user-multi-select.js); ein Haushaltsmitglied
+ * `renderAvatarStack` liest `color` (user-multi-select.ts); ein Haushaltsmitglied
  * trägt seine Farbe aber als `avatar_color` (DocumentMember, types.ts), anders als
  * ein dokument-stammender `SubjectPerson` (documentSubject), der schon `color`
  * heißt. Ohne diese Abbildung griff `safeHexColor(undefined)` und der Chip zeigte

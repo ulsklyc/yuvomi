@@ -37,7 +37,7 @@ import test from 'node:test';
 
 import { eachRule } from './css-rules.js';
 import { withoutCommentsKeepingLines } from './source-text.js';
-import { pageSource as pageText, overviewBuildSource, calendarSource, healthSource, routerSource } from './page-files.js';
+import { componentSource, pageSource as pageText, overviewBuildSource, calendarSource, healthSource, routerSource } from './page-files.js';
 import { appSources } from './app-sources.js';
 // A part of the budget folder as it stands (budget PR 3d: no reconstructed budget.js any more).
 const budgetPartSource = (/** @type {string} */ file) => readFileSync(new URL(`../public/pages/budget/${file}`, import.meta.url), 'utf8');
@@ -2054,7 +2054,7 @@ test('R18: jeder Abhak-Handler quittiert selbst - die Zeilen-Auffrischung nicht'
   assert.match(tasks, /const settled = acknowledgeCheck\(target, \{ checked: subtaskDone \}\);[\s\S]{0,200}await toggleSubtaskStatus\(id, target\.dataset\.status\);\s*await settled;/, 'Teilaufgabe ebenso');
   assert.match(pageSource('housekeeping'), /const settled = acknowledgeCheck\(button, \{ checked: true \}\);/);
   assert.match(pageSource('notes'), /paintCheck\(noteId, line, checked\);\s*acknowledgeCheck\(box, \{ checked \}\);/, 'Notiz-Checkliste: am angetippten Kasten, nicht an jeder Ansicht');
-  assert.match(publicSource('components/task-detail.js'), /paint\(checked\);\s*acknowledgeCheck\(box, \{ checked \}\);/, 'Checkliste in der Aufgabenbeschreibung');
+  assert.match(componentSource('task-detail'), /paint\(checked\);\s*acknowledgeCheck\(box, \{ checked \}\);/, 'Checkliste in der Aufgabenbeschreibung');
   // Der alte Warter hing an `animationend` - das feuert die Web Animations API nicht.
   assert.doesNotMatch(publicSource('utils/ux.js'), /export function animationSettled/);
 });
@@ -2633,7 +2633,7 @@ test('R18: das Detail-Popover hat einen Ausgang - in der Grammatik des Popover-M
   assert.match(enter, /animation:\s*detail-pane-enter var\(--duration-sm\) var\(--ease-out\)/, 'Einfahrt (150ms) laenger als der Ausgang (120ms)');
   assert.match(ruleBodies('detail-view.css', '.detail-popover.detail-popover--closing').join(';'), /pointer-events:\s*none/, 'der Ausgang nimmt keinen Zeiger mehr');
   // Der Ursprung kommt mit der Position aus JS - die Karte waechst vom Anker aus.
-  const dv = publicSource('components/detail-view.js');
+  const dv = publicSource('components/detail-view.ts');
   assert.match(dv, /popover\.style\.transformOrigin = /);
   // Schliessen: Zustand sofort (Marker, Fokus, onClose), der Knoten geht nach dem Ausgang.
   const close = dv.slice(dv.indexOf('export function closeDetailView('), dv.indexOf('export function closeDetailView(') + 1800);

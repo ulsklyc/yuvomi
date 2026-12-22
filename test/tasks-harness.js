@@ -137,7 +137,7 @@ export async function renderTasks({
   let page;
   try {
     // Die Seite laedt Komponenten, die sich beim Import als Element anmelden
-    // (category-manager.js): einmal fuer den Prozess, das Modul bleibt geladen.
+    // (category-manager.ts): einmal fuer den Prozess, das Modul bleibt geladen.
     const g = /** @type {any} */ (globalThis);
     g.HTMLElement ??= class {};
     g.customElements ??= { define() {}, get() {} };

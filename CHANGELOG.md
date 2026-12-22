@@ -20,6 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The email settings no longer show an empty form when they cannot be read** (#3432). After a
   failed load, saving that form replaced the configured server, port and sender with defaults. The
   page now says why the load failed and offers a retry.
+- **A contact for a former household member can be removed from Contacts** (#3402). Once an account
+  is deactivated, its contact can be deleted like any other, one by one or in the selection. The
+  contact of an active member is still protected. `GET /api/v1/contacts` says which one it is in
+  the new field `family_active`.
 - **A confirmed budget payment is no longer doubled or lost** (#3489). Confirming a payment of a
   recurring series with another date left its original day free, and the next look at the month
   created a second payment there. Changing the rhythm of a series deleted payments you had already

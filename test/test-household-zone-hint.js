@@ -462,7 +462,7 @@ test('router.js zieht den Stand bei jedem timezone-changed nach - an EINER Stell
   assert.doesNotMatch(render.slice(mount, mount + 300), /respectDismissed/, 'das Band entscheidet das selbst');
   assert.match(read('public/utils/household-zone-hint.ts'), /adoptZone\(mismatch\.browser, \{ api, respectDismissed: true \}\)/,
     'das Band der Uebersicht achtet ein "So lassen" von anderswo nicht');
-  assert.doesNotMatch(code('public/settings/pages/personal-appearance.js'), /respectDismissed/,
+  assert.doesNotMatch(code('public/settings/pages/personal-appearance.ts'), /respectDismissed/,
     'die Zeile der Einstellungen bleibt nach "So lassen" eine gueltige Handlung');
 });
 
@@ -478,7 +478,7 @@ test('die Uebersicht setzt den Hinweis im synchronen Teil, nicht nach den Daten'
 });
 
 test('die Einstellungen zeigen die Zeile fuer alle und die Handlung nur Admins', () => {
-  const settings = code('public/settings/pages/personal-appearance.js');
+  const settings = code('public/settings/pages/personal-appearance.ts');
   assert.match(settings, /zoneMismatch\(/);
   assert.match(settings, /onAdopt:\s*isAdmin\s*\?/, 'ein Mitglied bekaeme einen Knopf, den der Server mit 403 beantwortet');
   assert.doesNotMatch(settings, /onKeep/, 'in den Einstellungen gibt es keinen Wegklick');

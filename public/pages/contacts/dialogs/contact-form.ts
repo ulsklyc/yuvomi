@@ -7,7 +7,7 @@ import type { MvKind, MvRow } from './form-parts.ts';
 import { api } from '/api.js';
 import { openModal as openSharedModal, closeModal, refocusAfterRender, captureModalContext, reportFieldErrors, beginModalOpen } from '/components/modal.js';
 import { errorSentence, isAlreadyDeleted } from '/utils/friendly-error.ts';
-import { closeDetailView } from '/components/detail-view.js';
+import { closeDetailView } from '/components/detail-view.ts';
 import { t } from '/i18n.js';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { wireBirthDateField } from '/utils/birth-date.ts';
@@ -18,7 +18,7 @@ import { html } from 'lit-html';
 import { draw, foreign, fieldDefault } from '/utils/lit-draw.ts';
 import { advancedSectionMarkup } from '/utils/fold-markup.ts';
 import { state } from '../state.ts';
-import { FALLBACK_CATEGORY, byName, catByKey, catSortIndex, categoryIcon, dialogBody, emailsLockedFor, readOnly } from '../common.ts';
+import { FALLBACK_CATEGORY, byName, catByKey, catSortIndex, categoryIcon, dialogBody, emailsLockedFor, isMemberContact, readOnly } from '../common.ts';
 import { wirePhoneHints } from '../phones.ts';
 import { birthdayHref } from '../birthday-link.ts';
 import { renderCategoryFilters } from '../views/filters.ts';
@@ -164,7 +164,7 @@ export function buildContactForm({ mode, contact = null }: { mode: 'create' | 'e
     })}
 
     <div class="modal-panel__footer contact-modal__footer">
-      ${isEdit && !contact!.family_user_id ? html`<button type="button" class="btn btn--danger-outline" id="cm-delete">
+      ${isEdit && !isMemberContact(contact!) ? html`<button type="button" class="btn btn--danger-outline" id="cm-delete">
         <i data-lucide="trash-2" class="icon-md" aria-hidden="true"></i>${t('common.delete')}
       </button>` : html`<div></div>`}
       <div class="contact-modal__footer-actions">
@@ -178,7 +178,7 @@ export function buildContactForm({ mode, contact = null }: { mode: 'create' | 'e
     content,
     wire(panel: HTMLElement) {
       // EIN RUECKWEG IM BEARBEITEN (R23 S11b, Critique G5 P3; Kanon R19 in
-      // detail-view.js): mit `data-action="close-modal"` erkennt die
+      // detail-view.ts): mit `data-action="close-modal"` erkennt die
       // Detailansicht das Abbrechen als den Weg zurueck in die Leseansicht und
       // nimmt ihr Kopf-"Zurueck" weg. Vorher standen mobil drei Ausgaenge da
       // (Zurueck, x, Abbrechen), und Abbrechen schloss das ganze Blatt. Der

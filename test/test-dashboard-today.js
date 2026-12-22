@@ -1176,7 +1176,7 @@ const timelineDay = () => ({
   urgentTasks: /** @type {OverviewTask[]} */ (/** @type {Partial<OverviewTask>[]} */ ([{ id: 21, title: 'Stromrechnung', due_date: '2026-09-22', status: 'open', assigned_users: [] }])),
   users: TIMELINE_USERS,
 });
-const { sharedSurname: realSharedSurname } = await import("../public/components/user-multi-select.js");
+const { sharedSurname: realSharedSurname } = await import("../public/components/user-multi-select.ts");
 const timelineOf = (html) => (/<div class="today-timeline[\s\S]*?id="today-timeline-detail"/.exec(html) || [''])[0];
 
 test('Heute-Blatt: die Zeitleiste zeigt den ganzen Tag je Person, die Summe nennt ihn in einem Satz', inBrowser(THU_10_BERLIN, 'Europe/Berlin', () => {

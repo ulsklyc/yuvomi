@@ -45,7 +45,7 @@ const stemOf = (word) => word
 
 /** Quelldatei eines Abschnitts (seit R10 traegt der Abschnitt den Loader, nicht das Blatt). */
 function sectionSourcePath(section) {
-  const match = String(section.loader).match(/\/settings\/(pages\/[\w-]+\.js)/);
+  const match = String(section.loader).match(/\/settings\/(pages\/[\w-]+\.(?:js|ts))/);
   assert.ok(match, `${section.id}: Loader-Pfad nicht erkennbar`);
   return new URL(`../public/settings/${match[1]}`, import.meta.url);
 }
@@ -188,7 +188,7 @@ test('der Erinnerungs-Abschnitt traegt auf dem Blatt den Namen aus Suche und Lin
   assert.deepEqual(headings, [section.labelKey],
     'die Abschnittsueberschrift nennt einen anderen Schluessel als die Registry');
 
-  const tasks = readFileSync(new URL('../public/settings/pages/personal-tasks.js', import.meta.url), 'utf8');
+  const tasks = readFileSync(new URL('../public/settings/pages/personal-tasks.ts', import.meta.url), 'utf8');
   const link = tasks.match(/id="tasks-sync-reminders-link">\$\{t\('([\w.]+)'\)\}/);
   assert.ok(link, 'der Link aus den Aufgaben-Vorgaben ist nicht mehr auffindbar');
   assert.equal(link[1], section.labelKey, 'der Link nennt den Abschnitt anders als die Registry');

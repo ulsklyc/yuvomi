@@ -142,7 +142,7 @@ export const taskState: TaskModuleState = {
   // --------------------------------------------------------
   // Verknüpfte Dokumente (#503, #733)
   //
-  // Das Feld ist seit #733 die geteilte Komponente aus components/document-attach.js
+  // Das Feld ist seit #733 die geteilte Komponente aus components/document-attach.ts
   // - dieselbe, die Budget, Gemeinsame Ausgaben und Inventar benutzen. Vorher
   // führten die Aufgaben als einziges Modul eine eigene Auswahlliste, und die
   // konnte nur verknüpfen, was schon abgelegt war: eine Datei AN der Aufgabe

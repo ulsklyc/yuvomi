@@ -530,7 +530,7 @@ export function describeRRule(rule: string | null | undefined, opts: RRuleSeries
 /**
  * Die Wiederholung als fertige Zeile für die Detailansicht.
  *
- * Wohnt hier statt in detail-view.js, weil dieses Modul das Konzept
+ * Wohnt hier statt in detail-view.ts, weil dieses Modul das Konzept
  * „Wiederholungsregel" besitzt - Kalender und Aufgaben bauten die Zeile sonst
  * beide selbst, wortgleich bis auf die Entität.
  *

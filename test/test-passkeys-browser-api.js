@@ -279,7 +279,7 @@ test('cancelling passkey removal does not delete or notify other device cards', 
 
 async function passwordFixture(fail = false) {
   const {installMiniDom}=await import('./mini-dom.js');installMiniDom();
-  const {__test:account}=await import('../public/settings/pages/personal-account.js');
+  const {__test:account}=await import('../public/settings/pages/personal-account.ts');
   const form=node({reset(){this.wasReset=true;},dispatchEvent(/** @type {any} */ event){this.event=event;}});const button=node();
   form.querySelector=()=>button;
   const current=node({value:'Current-password!',select(){}});const next=node({value:'Replacement-password!'});const confirm=node({value:next.value});
@@ -291,7 +291,7 @@ async function passwordFixture(fail = false) {
   browser.__apiStub={patch:async()=>{if(fail)throw Object.assign(new Error('wrong'),{status:400,data:{reason:'wrong_password'}});return {ok:true};},
     get:async()=>{refreshed++;assert.equal(markup,'','stale keys are cleared before the refresh');return {data:{enabled:true,enrollment_allowed:false,passkeys:[]}};}};
   browser.window.yuvomi={showToast(){}};
-  account.bindEvents(container,{}, {avatarData:null});
+  account.bindEvents(/** @type {any} */ (container),{}, {avatarData:null});
   await form.handlers.submit({preventDefault(){}});
   return {form,markup,refreshed,html:account.passwordCardHtml({sso_only:false})};
 }

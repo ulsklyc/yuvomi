@@ -11,7 +11,7 @@ import { redrawList, collapseRow } from '/utils/list-motion.ts';
 import { todayKey } from '/shared/date.ts';
 import { sortLedger } from '/utils/ledger-order.ts';
 import { emptyStateHTML, searchEmptyHTML } from '/utils/empty-state.ts';
-import { renderAvatarStack } from '/components/user-multi-select.js';
+import { renderAvatarStack } from '/components/user-multi-select.ts';
 import { compareMembers, memberRanks, memberRankOf } from '/utils/member-order.ts';
 import { state, budgetMod, budgetHooks } from '../state.ts';
 import { readOnly } from '../read-only.ts';

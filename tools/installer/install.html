@@ -2067,7 +2067,7 @@
           <label class="toggle-row"><span class="toggle-row__label" data-i18n="email.enable">Enable email sending</span><span class="toggle"><input type="checkbox" role="switch" id="email-enable"><span class="toggle__track" aria-hidden="true"></span></span></label>
           <div class="hint" data-i18n="email.hint">Uses your own SMTP server (mailbox provider, self-hosted, or a transactional service).</div>
           <!-- Die .env gewinnt ueber die Datenbank, und die App sperrt jedes Feld,
-               das die Umgebung setzt (admin-email.js). Wer SMTP in der App testen
+               das die Umgebung setzt (admin-email.ts). Wer SMTP in der App testen
                und nachstellen will, muss das VOR dieser Entscheidung wissen. -->
           <div class="hint" data-i18n="email.appHint">Whatever you enter here is read-only in the app. If you'd rather manage and test SMTP in the app under Settings → Household → Email (SMTP), skip this step.</div>
         </div>
