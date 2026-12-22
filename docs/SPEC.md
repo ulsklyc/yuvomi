@@ -4459,7 +4459,7 @@ Split expense groups (migration v39).
 |--------|------|-----------|
 | group_id | INTEGER | FK → Expense Groups (CASCADE delete), NOT NULL |
 | user_id | INTEGER | FK → Users (CASCADE delete), NOT NULL |
-| role | TEXT | 'owner', 'admin', 'guest' (default) |
+| role | TEXT | 'owner', 'admin', 'guest' (default). Only creating a group makes an owner; `POST /groups/:id/members` keeps the role of an owner |
 | invited_by | INTEGER | FK → Users (SET NULL on delete), nullable |
 | joined_at | TEXT | ISO 8601 |
 | PRIMARY KEY | | (group_id, user_id) |
@@ -4478,7 +4478,7 @@ Immutable expense records — amounts stored in integer minor currency units (e.
 | converted_currency | TEXT | NOT NULL |
 | exchange_rate_num | INTEGER | NOT NULL DEFAULT 1 |
 | exchange_rate_den | INTEGER | NOT NULL DEFAULT 1 |
-| exchange_snapshot | TEXT | JSON, nullable — the rate source as it stood at booking time, so a later rate change never rewrites a recorded expense |
+| exchange_snapshot | TEXT | JSON, nullable — the rate source as it stood at booking time, so a later rate change never rewrites a recorded expense. At most 2000 characters; a larger one already stored may be sent back unchanged |
 | payer_id | INTEGER | FK → Users (RESTRICT on delete), NOT NULL |
 | category | TEXT | NOT NULL DEFAULT 'general' - the older split-expense list of twelve; kept for the `/api/v1` surface, the app no longer reads it |
 | budget_category | TEXT | nullable - a key of `budget_categories` (type `expense`), NULL = no category (migration 271, R24 E12). A budget category an expense or series still carries counts as in use and cannot be deleted; an update that sends the key the row already carries passes even if the category is gone, a new choice must exist. The app shows and filters by it with the budget's dot and name; the migration carried existing rows over where a budget key fits (groceries → food, rent/utilities/home → housing, school → education, travel/subscriptions → leisure, shopping → shopping_clothing, health → personal_health) |
@@ -4604,6 +4604,8 @@ Template for automatically generated expenses on a fixed schedule.
 
 **Checked on create, booked one by one (#1642, #1645).** `POST /api/v1/split-expenses/groups/:id/recurring` applies the same rule as a single expense before anything is stored: payer and participants must be members of the group, and the split must be bookable (exact amounts add up to the amount, percentages to 100, no share missing); otherwise it answers 400. `split_snapshot` holds the checked form, not the request body. The hourly run books each due row in its own transaction and checks membership again on every due date. A row that cannot be booked - an invalid snapshot, or a payer or participant who is no longer a member - gets `paused_at` set and one `recurring_auto_paused` entry in [Expense Activity](#expense-activity); the other rows are booked as usual. Any other error leaves the row unpaused for the next run. Resuming goes through the existing toggle `POST /api/v1/split-expenses/recurring/:id/pause`.
 
+**A run books at most 100 dates, and everybody gets a turn.** First comes the oldest due date of each account in each group (`group_id`, `created_by`), then the second oldest of each, so a long backlog of one account keeps nobody else waiting. A series starts in 2000 or later: an earlier `next_run_date` is refused with 400 on create and on update.
+
 **Resuming skips what was missed (#1647).** The toggle `POST /api/v1/split-expenses/recurring/:id/pause` used to clear `paused_at` and leave `next_run_date` where it was, so the hourly run booked one missed date per run, each with its original date: six paused months became six expenses within six hours. A resume now moves `next_run_date` to the first date of the series that is not before today and books nothing for the past. The date is counted from the old `next_run_date` with the run's own `addInterval` (`nextRunNotBefore` in `server/services/split-expenses-scheduler.js`), one interval at a time and with the row's `anchor_day`, so a resume lands on the grid the run itself would have booked (see the anchor day below). "Today" is `todayKey()`, the day in the household time zone, the same day the run measures due dates against; a date that is today is due, not missed. With nothing missed, `next_run_date` stays. The body field `missed` chooses: `skip` (default) or `book`, which keeps `next_run_date` and with it the old behaviour; any other value answers 400 with `reason: "invalid_missed"`, on a call that pauses as well - the value is checked on every call and only acted on when the call resumes. A resume that skipped dates stores their number as `metadata.skipped` in its `recurring_resumed` activity entry; the app does not show the number. A series has no end date, so there is no case of skipping past an end.
 
 **A past start date asks the same question (#1748).** Creating a recurring expense, or moving its `next_run_date` with `PUT`, used to accept any date before today, and the hourly run then caught up one missed date per run - a series entered with a start in January 2024 became an expense every hour for a day or two. `POST .../recurring` and `PUT /recurring/:id` now take the same `missed` as a resume: `skip` stores the first date of the series that is not before today, counted from the given date with `nextRunNotBefore` and the `anchor_day` of the given date; `book` keeps the date. Without `missed` the date is kept, so clients that do not know the question behave as before; any other value answers 400 with `reason: "invalid_missed"` and stores nothing. On `PUT` it only applies when the call changes `next_run_date`: a due date nobody touched does not move. The step lives in `public/shared/interval-date.ts` (`server/utils/interval-date.js` re-exports it), so the app counts with the same file as the run. In the app, saving a new series, or an edit that moves the date of an active one, asks over the form when a date before today would be missed (`recurringPastDateChoice`), in the resume dialog's build: one sentence with the number of dates since the given date, "start from the next date" first and primary (`skip`), "book from the given date" second (`book`); cancel and close leave the form open and send nothing. A paused series is not asked: its resume asks.
@@ -4658,6 +4660,10 @@ delete, and starts at the first page when the group or category filter changes. 
 asked once and showed only the 30 newest expenses of a group.
 
 ### Split Expense Guest Users
+A guest does not reach the documents module, so on expenses and settlements a guest neither links a
+document (403 `cross_module_access`) nor learns of one (`attachments` and the proof are `null`):
+`documentViewer()` in `server/routes/split-expenses/core.ts`.
+
 Tracks which users were created as restricted guests for a split group (migration v40). The row
 carries two separate statements: **that** an account is confined - its mere existence, which the
 API guard checks - and **which** group it may see. Deleting the group must only clear the second

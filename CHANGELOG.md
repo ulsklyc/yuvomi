@@ -256,6 +256,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   view and filter have buttons of their own in the page head, so for someone who may only read
   tasks (a paired wall tablet, or a member with read access) nothing was left in the menu and it
   opened as an empty strip. The button is now only there when the menu has something in it.
+- **Shared expenses: adding the owner of a group again keeps the owner.** The answer names the role
+  the member has.
+- **Shared expenses: a guest account no longer attaches documents.** Guests do not have the
+  Documents module, so an expense or payment of theirs takes no receipt from it (403), and
+  `attachments` is `null` for them.
+- **Shared expenses: overdue recurring expenses of one person no longer hold up the others.** The
+  hourly run takes turns between the people and groups that have something due.
+- **Shared expenses: a recurring expense starts in 2000 or later, and `exchange_snapshot` holds at
+  most 2000 characters.** Anything else is a 400. A larger one already stored stays when it is sent
+  back unchanged.
+- **Shared expenses: adding a guest or a contact checks your rights again when it is saved.**
 
 ### Security
 - **A session that was ended stays ended**, also when one of its requests was still running.
