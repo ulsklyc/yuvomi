@@ -280,6 +280,19 @@ test('the list of calendars names the feed address to an admin, not to a scoped 
   assert.equal(await tokenSeen(scopedHeaders), null);
 });
 
+test('a list does not offer a scoped token what the route behind it refuses', async () => {
+  const account = db.prepare("INSERT INTO dms_accounts (name, provider, base_url, api_token) VALUES ('Archive', 'paperless', 'https://dms.example.invalid', 'x') RETURNING id").get().id;
+  db.prepare("INSERT INTO paperless_view_folders (account_id, name, view_id, visibility, created_by) VALUES (?, 'Mine', 1, 'family', ?)").run(account, ids.admin);
+  /** @param {Record<string, string>} headers */
+  const offers = async (headers) => [
+    (await http('GET', '/api/v1/housekeeping/workers', { headers })).body.can_manage,
+    (await http('GET', '/api/v1/documents/dms/paperless/live-settings', { headers })).body.meta.can_manage,
+    (await http('GET', '/api/v1/documents/dms/paperless/folders', { headers })).body.data[0].can_manage,
+  ];
+  assert.deepEqual(await offers(adminHeaders), [true, true, true]);
+  assert.deepEqual(await offers(scopedHeaders), [false, false, false]);
+});
+
 test('a scoped token creates no guest account', async () => {
   const group = db.prepare("INSERT INTO expense_groups (name, created_by) VALUES ('Trip', ?) RETURNING id").get(ids.admin).id;
   db.prepare("INSERT INTO expense_group_members (group_id, user_id, role) VALUES (?, ?, 'owner')").run(group, ids.admin);
