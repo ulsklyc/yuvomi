@@ -5,7 +5,7 @@
 
 import { html, nothing } from 'lit-html';
 import { t, getLocale } from '/i18n.js';
-import { dateText } from '/utils/date-format.js';
+import { dateText } from '/utils/date-format.ts';
 import { parseLocalDateKey } from '/shared/date.ts';
 import { FLOW_LEVELS, flowLevel, symptomType, PHASE, buildCycleCalendar, normalizeSymptomEntries, predictSymptomLikelihood } from '/shared/health-cycle.js';
 import { CYCLE_WEEKDAY_LABEL_KEYS, cycle, cycleSettings } from './cycle-model.ts';

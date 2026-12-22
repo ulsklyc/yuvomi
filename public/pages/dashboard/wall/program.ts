@@ -1,5 +1,5 @@
 import { t } from '/i18n.js';
-import { AVATAR_FALLBACK_COLOR, getReadableTextColor } from '/utils/color.js';
+import { AVATAR_FALLBACK_COLOR, getReadableTextColor } from '/utils/color.ts';
 import { compareMembers } from '/utils/member-order.js';
 import { html, nothing } from 'lit-html';
 import { initials } from '/utils/initials.js';

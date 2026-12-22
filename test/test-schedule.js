@@ -2346,7 +2346,7 @@ test('jedes Feld der Schichtplan-Dialoge hat einen zugaenglichen Namen (A2 P1-1)
 // Server-Seite derselben Regel: POST ohne Farbe schrieb bisher '#6C3AED' -
 // die Marke selbst - in einen NEUEN Datensatz. Bestand bleibt unberuehrt.
 test('P9: a shift type created without a colour starts on the palette default, not the brand', async () => {
-  const { USER_COLOR_DEFAULT } = await import('../public/utils/color.js');
+  const { USER_COLOR_DEFAULT } = await import('../public/utils/color.ts');
   const created = await call('POST', '/shift-types', { as: ALICE, body: { name: 'Ohne Farbe' } });
   assert.equal(created.status, 201);
   assert.equal(created.body.data.color.toUpperCase(), USER_COLOR_DEFAULT.toUpperCase());

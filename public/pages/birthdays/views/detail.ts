@@ -3,10 +3,10 @@
  */
 
 import { t } from '/i18n.js';
-import { dateText } from '/utils/date-format.js';
+import { dateText } from '/utils/date-format.ts';
 import { openDetailView, leaveDetailTo } from '/components/detail-view.js';
 import { pathAccess } from '/utils/module-access.js';
-import { birthDateText } from '/utils/birth-date.js';
+import { birthDateText } from '/utils/birth-date.ts';
 import { state } from '../state.ts';
 import { readOnly, countdownLabel, photoAvatar } from '../common.ts';
 import { reminderReadText } from '../reminders.ts';

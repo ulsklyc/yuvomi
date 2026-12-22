@@ -15,6 +15,13 @@ import { readFileSync } from 'node:fs';
 
 import { eachRule } from './css-rules.js';
 
+/**
+ * Attrappen statt DOM-Knoten: flagField/showAuthError/hideAuthError lesen nur
+ * Attribute, Listener und optional closest/focus/form - mehr haben die
+ * Attrappen nicht, deshalb stehen sie per Cast fuer das Element.
+ * @param {object} stub
+ */
+const asAuthNode = (stub) => /** @type {HTMLElement} */ (/** @type {unknown} */ (stub));
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
 const PAGES = ['login', 'setup', 'join', 'forgot-password', 'reset-password', 'pair-display'];
 const css = read('../public/styles/auth.css');
@@ -26,7 +33,7 @@ test('jedes Karten- und Hero-Element der Auth-Seiten hat eine Regel in auth.css'
     // Seit R22 auch die Formular-Teile: `auth-form__forgot` (der Rueckweg zur
     // Anmeldung) hatte keine Regel und stand als schwarzer Fliesstext dicht
     // unter dem Knopf, sobald er nicht betont war (/pair, /reset-password).
-    for (const [cls] of read(`../public/pages/${page}.js`).matchAll(/\bauth-(?:card|hero|form)__[\w-]+/g)) rendered.add(cls);
+    for (const [cls] of read(`../public/pages/${page}/index.ts`).matchAll(/\bauth-(?:card|hero|form)__[\w-]+/g)) rendered.add(cls);
   }
   assert.ok(rendered.has('auth-card__title'), 'die Seiten rendern keinen Kartentitel mehr - Test veraltet');
   assert.ok(rendered.size >= 3, `nur ${rendered.size} Elemente gefunden - der Leser ist kaputt`);
@@ -47,22 +54,23 @@ test('der Kartentitel ist ein Titel: Title-2-Stufe, fett, Label-Farbe', () => {
  * Kopf, ein Passwortfeld, ein Fehlerfeld - aus utils/auth-ui.js. Gegen den
  * Stand davor rot gelaufen. */
 const AUTH_FORMS = ['login', 'setup', 'join', 'forgot-password', 'reset-password'];
-const ui = read('../public/utils/auth-ui.js');
+const ui = read('../public/utils/auth-ui.ts');
 
 test('R16: jede Seite vor der Anmeldung traegt denselben Kopf mit der Marke', () => {
   assert.match(ui, /export function authHeroHtml\(/);
   assert.match(ui, /<span class="auth-hero__mark" aria-hidden="true">\$\{brandMarkSvg\(\)\}<\/span>/, 'der Baustein fuehrt die Marke');
   for (const page of AUTH_FORMS) {
-    const src = read(`../public/pages/${page}.js`);
+    const src = read(`../public/pages/${page}/index.ts`);
     const mains = (src.match(/<main class="auth-page" id="main-content">/g) ?? []).length;
-    const heroes = (src.match(/<main class="auth-page" id="main-content">\s*\$\{authHeroHtml\(/g) ?? []).length;
+    // Seit Phase 4 R4 zeichnen die Seiten mit lit-html: der Stringbauer kommt per foreign() hinein.
+    const heroes = (src.match(/<main class="auth-page" id="main-content">\s*\$\{foreign\(authHeroHtml\(/g) ?? []).length;
     assert.ok(mains >= 1, `${page}.js rendert keine Auth-Seite mehr - Test veraltet`);
     assert.equal(heroes, mains, `${page}.js: jede gerenderte Seite beginnt mit dem Kopf (${heroes} von ${mains})`);
     assert.doesNotMatch(src, /class="auth-hero"/, `${page}.js baut keinen eigenen Kopf`);
   }
   // Eine Seite, eine <h1>: ueber einer Karte mit eigenem Titel ist der Name ein Absatz.
   for (const page of ['join', 'forgot-password', 'reset-password']) {
-    assert.doesNotMatch(read(`../public/pages/${page}.js`), /authHeroHtml\(\{(?![^}]*heading: false)/, `${page}.js: Kopf ohne zweite h1`);
+    assert.doesNotMatch(read(`../public/pages/${page}/index.ts`), /authHeroHtml\(\{(?![^}]*heading: false)/, `${page}.js: Kopf ohne zweite h1`);
   }
   assert.match(selectors, /\.auth-hero--compact \.auth-hero__title/, 'die leise Fassung hat ihre Regel');
 });
@@ -70,7 +78,7 @@ test('R16: jede Seite vor der Anmeldung traegt denselben Kopf mit der Marke', ()
 test('R16: jedes Passwortfeld vor der Anmeldung traegt das Auge aus dem einen Baustein', () => {
   assert.match(ui, /export function wirePasswordToggle\(/);
   for (const page of AUTH_FORMS) {
-    const src = read(`../public/pages/${page}.js`);
+    const src = read(`../public/pages/${page}/index.ts`);
     const felder = (src.match(/type="password"/g) ?? []).length;
     const augen = (src.match(/wirePasswordToggle\(/g) ?? []).length;
     assert.equal(augen, felder, `${page}.js: ${felder} Passwortfelder, ${augen} Umschalter`);
@@ -81,7 +89,7 @@ test('R16: jedes Passwortfeld vor der Anmeldung traegt das Auge aus dem einen Ba
 test('R16: das Fehlerfeld der Auth-Seiten steht in EINER Fassung', () => {
   assert.match(ui, /<div class="form-error" id="\$\{esc\(id\)\}" role="alert" tabindex="-1" hidden><\/div>/);
   for (const page of AUTH_FORMS) {
-    const src = read(`../public/pages/${page}.js`);
+    const src = read(`../public/pages/${page}/index.ts`);
     assert.doesNotMatch(src, /class="form-error"/, `${page}.js nimmt authErrorHtml()`);
     assert.doesNotMatch(src, /role="alert"[^>]*aria-live|aria-live[^>]*role="alert"/, `${page}.js: alert ist schon assertiv`);
   }
@@ -94,7 +102,7 @@ test('R16: das Fehlerfeld der Auth-Seiten steht in EINER Fassung', () => {
  * Punkte auf Flieder, die Kreise rund 30 % der Kachel). Gemessen wird das
  * ERZEUGTE Markup gegen docs/logo.svg, nicht ein Wortlaut im Quelltext. */
 test('R18: die Bildmarke ist docs/logo.svg - eine Quelle, feste Farben, beide Stellen', async () => {
-  const { brandMarkSvg, BRAND_MARK_CIRCLES } = await import('../public/utils/brand-mark.js');
+  const { brandMarkSvg, BRAND_MARK_CIRCLES } = await import('../public/utils/brand-mark.ts');
   const logo = read('../docs/logo.svg');
   const svg = brandMarkSvg();
 
@@ -156,10 +164,10 @@ test('R18: die Bildmarke ist docs/logo.svg - eine Quelle, feste Farben, beide St
  * Passwortmanager und Screenreader.
  */
 test('Befund 15: jedes neue Passwort nennt die Regel sichtbar und verknuepft', () => {
-  const ui = read('../public/utils/auth-ui.js');
+  const ui = read('../public/utils/auth-ui.ts');
   assert.match(ui, /export function passwordRuleHtml\(/, 'der eine Hinweis-Baustein');
   for (const [page, field] of [['setup', 'password'], ['join', 'join-password'], ['reset-password', 'password']]) {
-    const src = read(`../public/pages/${page}.js`);
+    const src = read(`../public/pages/${page}/index.ts`);
     const input = src.match(new RegExp(`<input\\b[^>]*\\bid="${field}"[^>]*>`))?.[0];
     assert.ok(input, `${page}.js: #${field} nicht gefunden`);
     const hintId = input.match(/aria-describedby="([\w-]+)"/)?.[1];
@@ -176,7 +184,7 @@ test('Befund 15: jedes neue Passwort nennt die Regel sichtbar und verknuepft', (
  * welches Feld, musste man raten.
  */
 test('Befund 15: flagField markiert das Feld und die naechste Eingabe nimmt es zurueck', async () => {
-  const { flagField } = await import('../public/utils/auth-ui.js');
+  const { flagField } = await import('../public/utils/auth-ui.ts');
   const attrs = new Map([['aria-describedby', 'hint']]);
   const listeners = [];
   const field = {
@@ -185,10 +193,10 @@ test('Befund 15: flagField markiert das Feld und die naechste Eingabe nimmt es z
     removeAttribute: (k) => attrs.delete(k),
     addEventListener: (type, fn) => listeners.push({ type, fn }),
   };
-  flagField(field, { id: 'setup-error' });
+  flagField(asAuthNode(field), asAuthNode({ id: 'setup-error' }));
   assert.equal(attrs.get('aria-invalid'), 'true');
   assert.equal(attrs.get('aria-describedby'), 'hint setup-error', 'der Hinweis bleibt, die Meldung kommt dazu');
-  flagField(field, { id: 'setup-error' });
+  flagField(asAuthNode(field), asAuthNode({ id: 'setup-error' }));
   assert.equal(attrs.get('aria-describedby'), 'hint setup-error', 'zweimal markiert, einmal verknuepft');
   for (const l of listeners.filter((l) => l.type === 'input')) l.fn();
   assert.equal(attrs.has('aria-invalid'), false, 'die Eingabe nimmt die Markierung zurueck');
@@ -198,26 +206,27 @@ test('Befund 15: flagField markiert das Feld und die naechste Eingabe nimmt es z
 /** Jede Seite markiert die Felder, die ihre Pruefungen meinen. */
 test('Befund 15: die Pruefungen der Auth-Seiten markieren ihr Feld', () => {
   const expected = {
-    setup: ['username', 'display_name', 'password', 'confirm_password'],
-    join: ['usernameEl', 'password', 'confirm'],
-    'reset-password': ['password', 'confirm'],
-    'forgot-password': ['identifier'],
+    // Die Felder heissen nach den Variablen der Seite (seit Phase 4 R4 nicht mehr `form.<name>`).
+    setup: ['usernameInput', 'displayNameInput', 'passwordInput', 'confirmInput'],
+    join: ['usernameEl', 'passwordEl', 'confirmEl'],
+    'reset-password': ['passwordField', 'confirmField'],
+    'forgot-password': ['identifierField'],
   };
   for (const [page, fields] of Object.entries(expected)) {
-    const src = read(`../public/pages/${page}.js`);
+    const src = read(`../public/pages/${page}/index.ts`);
     assert.match(src, /import \{[^}]*\b(?:flagField|showAuthError)\b[^}]*\} from '\/utils\/auth-ui\.(?:js|ts)'/, `${page}.js importiert weder flagField noch showAuthError`);
     for (const f of fields) {
       // R23 D14: die Einrichtung meldet am Feld mit showAuthError (markiert per
       // flagField und setzt den Fokus) - das zaehlt wie ein flagField. Seit
       // R24 (G6-Zugang-P2-1) auch die Einladung.
-      assert.match(src, new RegExp(`(?:flagField\\((?:form\\.)?${f}\\b|showAuthError\\(errorEl, [^\\n]*(?:form\\.)?${f}\\)|form\\.${f}\\b[^\\n]*\\]\\.filter\\(Boolean\\))`), `${page}.js: kein flagField fuer ${f}`);
+      assert.match(src, new RegExp(`(?:flagField\\(${f}\\b|showAuthError\\(errorEl, [^\\n]*${f}\\)|&& ${f}\\b[^\\n]*\\]\\s*\\.filter\\()`), `${page}: kein flagField fuer ${f}`);
     }
   }
 });
 
 /** "Passwort vergessen" mit leerem Feld scheiterte stumm: nur der Fokus sprang. */
 test('Befund 15: Passwort vergessen sagt bei leerem Feld, was fehlt', () => {
-  const src = read('../public/pages/forgot-password.js');
+  const src = read('../public/pages/forgot-password/index.ts');
   assert.match(src, /authErrorHtml\('forgot-error'\)/, 'die Seite hat ein Fehlerfeld');
   assert.match(src, /if \(!identifier\) \{[^}]*t\('forgotPassword\.identifierRequired'\)/, 'leeres Feld: eine Meldung, nicht nur der Fokus');
 });
@@ -229,7 +238,7 @@ test('Befund 15: Passwort vergessen sagt bei leerem Feld, was fehlt', () => {
  * die Einrichtung ruft es bei jeder Eingabe, "Passwort vergessen" ebenso.
  */
 test('Befund 15: hideAuthError nimmt Meldung und jede Markierung zusammen ab', async () => {
-  const { flagField, hideAuthError } = await import('../public/utils/auth-ui.js');
+  const { flagField, hideAuthError } = await import('../public/utils/auth-ui.ts');
   const makeField = (describedby) => {
     const attrs = new Map(describedby ? [['aria-describedby', describedby]] : []);
     return {
@@ -243,23 +252,23 @@ test('Befund 15: hideAuthError nimmt Meldung und jede Markierung zusammen ab', a
   const a = makeField('hint');
   const b = makeField(null);
   const errorEl = { id: 'setup-error', hidden: false };
-  flagField(a, errorEl);
-  flagField(b, errorEl);
+  flagField(asAuthNode(a), asAuthNode(errorEl));
+  flagField(asAuthNode(b), asAuthNode(errorEl));
   const form = { querySelectorAll: () => [a, b].filter((f) => f.attrs.get('aria-invalid') === 'true') };
-  hideAuthError(form, errorEl);
+  hideAuthError(asAuthNode(form), asAuthNode(errorEl));
   assert.equal(errorEl.hidden, true);
   assert.equal(a.attrs.has('aria-invalid'), false);
   assert.equal(a.attrs.get('aria-describedby'), 'hint', 'der Hinweis bleibt');
   assert.equal(b.attrs.has('aria-invalid'), false);
   assert.equal(b.attrs.has('aria-describedby'), false);
-  flagField(b, errorEl);
+  flagField(asAuthNode(b), asAuthNode(errorEl));
   assert.equal(b.attrs.get('aria-invalid'), 'true', 'nach dem Abnehmen laesst sich das Feld erneut markieren');
 
-  const setup = read('../public/pages/setup.js');
+  const setup = read('../public/pages/setup/index.ts');
   assert.match(setup, /addEventListener\('input', \(\) => hideAuthError\(form, errorEl\)\)/, 'die Einrichtung blendet mit hideAuthError aus');
   assert.doesNotMatch(setup, /errorEl\.hidden = true/, 'kein Ausblenden an hideAuthError vorbei');
-  const forgot = read('../public/pages/forgot-password.js');
-  assert.match(forgot, /form\.identifier\.addEventListener\('input', \(\) => hideAuthError\(form, errorEl\)\)/, '"Passwort vergessen" nimmt die Meldung beim Tippen zurueck');
+  const forgot = read('../public/pages/forgot-password/index.ts');
+  assert.match(forgot, /identifierField\.addEventListener\('input', \(\) => hideAuthError\(form, errorEl\)\)/, '"Passwort vergessen" nimmt die Meldung beim Tippen zurueck');
 });
 
 /**
@@ -269,7 +278,7 @@ test('Befund 15: hideAuthError nimmt Meldung und jede Markierung zusammen ab', a
  * eines markierten Feldes nimmt die Meldung jetzt ueberall mit.
  */
 test('Befund 15: die Eingabe in ein markiertes Feld blendet die Meldung aus', async () => {
-  const { flagField } = await import('../public/utils/auth-ui.js');
+  const { flagField } = await import('../public/utils/auth-ui.ts');
   const listeners = [];
   const attrs = new Map();
   const errorEl = { id: 'reset-error', hidden: false };
@@ -280,7 +289,7 @@ test('Befund 15: die Eingabe in ein markiertes Feld blendet die Meldung aus', as
     addEventListener: (type, fn) => listeners.push({ type, fn }),
   };
   field.form = { querySelectorAll: () => (attrs.get('aria-invalid') === 'true' ? [field] : []) };
-  flagField(field, errorEl);
+  flagField(asAuthNode(field), asAuthNode(errorEl));
   for (const l of listeners.filter((x) => x.type === 'input')) l.fn();
   assert.equal(errorEl.hidden, true, 'die Meldung blieb nach der Korrektur stehen');
   assert.equal(attrs.has('aria-invalid'), false);
@@ -293,15 +302,15 @@ test('Befund 15: die Eingabe in ein markiertes Feld blendet die Meldung aus', as
  * Anmeldung steht betont wie nach falschen Zugangsdaten (login.js). */
 test('/join ohne gueltige Einladung: der Titel nennt sie, EIN Satz, "Zur Anmeldung" als Primaerknopf (R21, R22 D19)', async () => {
   const { readdirSync } = await import('node:fs');
-  const join = read('../public/pages/join.js');
-  assert.match(join, /<a class="btn btn--primary auth-form__submit" id="join-to-login" href="\/login" data-link hidden>\$\{esc\(t\('join\.toLogin'\)\)\}<\/a>/,
+  const join = read('../public/pages/join/index.ts');
+  assert.match(join, /<a class="btn btn--primary auth-form__submit" id="join-to-login" href="\/login" data-link hidden>\$\{t\('join\.toLogin'\)\}<\/a>/,
     'der Weg zur Anmeldung ist ein Primaerknopf, kein Textlink');
   const dead = join.slice(join.indexOf('const dead = '), join.indexOf('const unknown = '));
-  assert.match(dead, /querySelector\('#join-title'\)\.textContent = t\('join\.invalidTitle'\)/,
+  assert.match(dead, /querySelector(?:<\w+>)?\('#join-title'\)!?\.textContent = t\('join\.invalidTitle'\)/,
     'der Titel nennt die ungueltige Einladung statt "Konto einrichten"');
   assert.match(dead, /show\(errorEl, t\('join\.invalidToken'\)\)/, 'EIN Satz fuer fehlenden und ungueltigen Link');
   assert.match(dead, /toLogin\.hidden = false;\s*toLogin\.focus\(\);/, 'der Knopf erscheint und bekommt den Fokus');
-  assert.match(dead, /querySelector\('#join-login'\)\.hidden = true/, 'kein zweiter Weg zur Anmeldung daneben');
+  assert.match(dead, /querySelector(?:<\w+>)?\('#join-login'\)!?\.hidden = true/, 'kein zweiter Weg zur Anmeldung daneben');
   assert.doesNotMatch(join, /join\.missingToken/, 'kein zweiter Satz fuer dieselbe Lage');
   assert.match(join, /if \(!token\) \{ dead\(\); return; \}/);
   assert.match(join, /if \(!preview\?\.valid\) \{ dead\(\); return; \}/);
@@ -325,11 +334,11 @@ test('/join ohne gueltige Einladung: der Titel nennt sie, EIN Satz, "Zur Anmeldu
  * dort zu Recht); die Einladung sagte "Du wurdest zu Yuvomi eingeladen" ohne
  * Person und mit dem Produktnamen auch dort, wo der Haushalt einen eigenen hat. */
 test('R24: falsche Zugangsdaten ohne Zuruecksetzen nennen die Administration, die Einladung nennt die Person', () => {
-  const login = read('../public/pages/login.js');
-  assert.match(login, /const resetOffered = form\.querySelector\('\.auth-form__forgot'\)\?\.hidden === false;/,
+  const login = read('../public/pages/login/index.ts');
+  assert.match(login, /const resetOffered = form\.querySelector(?:<\w+>)?\('\.auth-form__forgot'\)\?\.hidden === false;/,
     'gefragt wird der Link im Formular, nicht der Gast-Knopf des SSO-Blocks');
-  assert.match(login, /err\.status === 401\) message = t\(resetOffered \? 'login\.invalidCredentials' : 'login\.invalidCredentialsAskAdmin'\)/);
-  const join = read('../public/pages/join.js');
+  assert.match(login, /err\?\.status === 401\) message = t\(resetOffered \? 'login\.invalidCredentials' : 'login\.invalidCredentialsAskAdmin'\)/);
+  const join = read('../public/pages/join/index.ts');
   assert.match(join, /if \(preview\.invited_by\) \{\s*intro\.textContent = t\('join\.introNamed', \{ name: preview\.invited_by, app: getStoredAppName\(\) \}\);/);
   const de = JSON.parse(read('../public/locales/de.json'));
   assert.match(de.login.invalidCredentialsAskAdmin, /^Ungültige Anmeldedaten\. .*Administration/);
@@ -357,7 +366,7 @@ test('R24: offline.html steht auf der Buehne der Zugangsseiten und heisst wie de
   assert.match(stage.body, /box-shadow:\s*var\(--glass-inset-elevated\), var\(--glass-shadow-lg\)/, 'Lichtkante und Glas-Schatten wie .auth-page');
   assert.match(style, /radial-gradient\(circle 24rem at calc\(50% - 13rem\) calc\(50% - 12rem\)/, 'das Marken-Lichtfeld liegt auf dem Grund');
   // Die Bildmarke: dieselben drei Kreise wie utils/brand-mark.js.
-  const { BRAND_MARK_CIRCLES } = await import('../public/utils/brand-mark.js');
+  const { BRAND_MARK_CIRCLES } = await import('../public/utils/brand-mark.ts');
   for (const [cx, cy, r] of BRAND_MARK_CIRCLES) {
     assert.ok(offline.includes(`<circle cx="${cx}" cy="${cy}" r="${r}"/>`), `Kreis ${cx}/${cy}/${r} der Bildmarke`);
   }
@@ -369,15 +378,15 @@ test('R24: offline.html steht auf der Buehne der Zugangsseiten und heisst wie de
  * Fehlerzustand, ein falscher Code kam als englischer Servertext an, und von der
  * Seite fuehrte kein Weg weg. */
 test('/pair: Fehler am Codefeld, uebersetzter Satz, Weg zur Anmeldung (R22 D19)', () => {
-  const page = read('../public/pages/pair-display.js');
+  const page = read('../public/pages/pair-display/index.ts');
   const group = page.slice(page.indexOf('<input class="form-input" type="text" id="pair-code"'), page.indexOf('id="pair-label"'));
   assert.match(group, /<div id="pair-error" class="form-error" role="alert" tabindex="-1" hidden><\/div>/,
     'die Meldung steht in der Gruppe des Codefelds');
-  assert.match(page, /if \(err\?\.status === 400\) flagField\(codeEl, errorEl\);/, 'ein falscher Code markiert das Feld');
-  assert.match(page, /err\?\.status === 400 \? t\('pairDisplay\.failed'\) : errorSentence\(err\)/,
+  assert.match(page, /if \(status === 400\) flagField\(codeEl, errorEl\);/, 'ein falscher Code markiert das Feld');
+  assert.match(page, /status === 400 \? t\('pairDisplay\.failed'\) : errorSentence\(err\)/,
     'nie der englische Text des Servers');
   assert.doesNotMatch(page, /err\.message \|\|/);
-  assert.match(page, /<p class="auth-form__forgot"><a href="\/login" data-link>\$\{esc\(t\('forgotPassword\.backToLogin'\)\)\}<\/a><\/p>/,
+  assert.match(page, /<p class="auth-form__forgot"><a href="\/login" data-link>\$\{t\('forgotPassword\.backToLogin'\)\}<\/a><\/p>/,
     'der Weg zurueck zur Anmeldung');
   assert.match(page, /wireLinks\(container\);/, 'der Link navigiert in der App');
 });
@@ -389,8 +398,8 @@ test('/pair: Fehler am Codefeld, uebersetzter Satz, Weg zur Anmeldung (R22 D19)'
  * "Neuen Link anfordern" fuehrt zu /forgot-password. */
 test('/reset-password ohne gueltigen Link: Satz mit naechstem Schritt und Weg zu einem neuen Link (Critique R21)', async () => {
   const { readdirSync } = await import('node:fs');
-  const page = read('../public/pages/reset-password.js');
-  assert.match(page, /<a class="btn btn--primary auth-form__submit" id="reset-request-new" href="\/forgot-password" data-link hidden>\$\{esc\(t\('resetPassword\.requestNew'\)\)\}<\/a>/,
+  const page = read('../public/pages/reset-password/index.ts');
+  assert.match(page, /<a class="btn btn--primary auth-form__submit" id="reset-request-new" href="\/forgot-password" data-link hidden>\$\{t\('resetPassword\.requestNew'\)\}<\/a>/,
     'der Weg zu einem neuen Link steht als Primaerknopf auf der Seite (R22 D19)');
   const dead = page.slice(page.indexOf('const dead = '), page.indexOf('if (!token)'));
   assert.match(dead, /form\.hidden = true/, 'ein toter Link nimmt das Formular weg');
@@ -400,7 +409,7 @@ test('/reset-password ohne gueltigen Link: Satz mit naechstem Schritt und Weg zu
   assert.match(page, /if \(password\.normalize\('NFC'\)\.length < 8\)/,
     'die Laengenpruefung zaehlt NFC wie der Server, sonst wird ein gueltiger Link fuer tot erklaert');
   assert.match(dead, /reset-request-new/, 'und betont den Weg zu einem neuen Link');
-  assert.match(dead, /querySelector\('#reset-title'\)\.textContent = t\('resetPassword\.invalidTitle'\)/,
+  assert.match(dead, /querySelector(?:<\w+>)?\('#reset-title'\)!?\.textContent = t\('resetPassword\.invalidTitle'\)/,
     'der Titel nennt den ungueltigen Link (R22 D19)');
   const de = JSON.parse(read('../public/locales/de.json')).resetPassword;
   for (const key of ['missingToken', 'invalidToken']) {
@@ -419,7 +428,7 @@ test('/reset-password ohne gueltigen Link: Satz mit naechstem Schritt und Weg zu
 // R23 D14 (Critique G6 P2/P3): Einrichtung und Anmeldung melden einen Fehler AM
 // Feld und setzen den Fokus dorthin - nicht im Kasten vor dem Knopf.
 test('R23: Feldfehler an Einrichtung und Anmeldung stehen am Feld, mit Fokus', async () => {
-  const { showAuthError } = await import('../public/utils/auth-ui.js');
+  const { showAuthError } = await import('../public/utils/auth-ui.ts');
   const focused = [];
   const moved = [];
   const group = { appendChild: (el) => moved.push(el) };
@@ -429,16 +438,16 @@ test('R23: Feldfehler an Einrichtung und Anmeldung stehen am Feld, mit Fokus', a
     setAttribute: (k, v) => attrs.set(k, v), getAttribute: (k) => attrs.get(k) ?? null,
   };
   const errorEl = { id: 'e', hidden: true, textContent: '', parentNode: { insertBefore() {} }, nextSibling: null, focus: () => focused.push('box') };
-  showAuthError(errorEl, 'Passt nicht', field);
+  showAuthError(asAuthNode(errorEl), 'Passt nicht', asAuthNode(field));
   assert.deepEqual(moved, [errorEl], 'die Meldung zieht unter das Feld');
   assert.deepEqual(focused, ['field'], 'der Fokus geht aufs Feld, nicht auf den Kasten');
   assert.equal(attrs.get('aria-invalid'), 'true');
   assert.equal(errorEl.hidden, false);
-  const setup = read('../public/pages/setup.js');
+  const setup = read('../public/pages/setup/index.ts');
   assert.doesNotMatch(setup, /setup\.(?:password|confirmPassword)Placeholder/, 'keine Punkte als Platzhalter, die ausgefuellt wirken');
-  assert.match(setup, /showAuthError\(errorEl, t\('setup\.errorPasswordMismatch'\), form\.confirm_password\)/);
-  const login = read('../public/pages/login.js');
-  assert.match(login, /pendingError = \{ sentence: message, field: err\.status === 401 \? passwordInput : null \};/, 'falsche Zugangsdaten: am Passwort');
+  assert.match(setup, /showAuthError\(errorEl, t\('setup\.errorPasswordMismatch'\), confirmInput\)/);
+  const login = read('../public/pages/login/index.ts');
+  assert.match(login, /pendingError = \{ sentence: message, field: err\?\.status === 401 \? passwordInput : null \};/, 'falsche Zugangsdaten: am Passwort');
   assert.doesNotMatch(login, /^\s*errorEl\.focus\(\);/m, 'kein Fokus auf den Kasten mehr');
   const de = JSON.parse(read('../public/locales/de.json')).setup;
   assert.doesNotMatch(JSON.stringify(de), /Account/, 'die Einrichtung sagt "Konto"');
@@ -447,8 +456,8 @@ test('R23: Feldfehler an Einrichtung und Anmeldung stehen am Feld, mit Fokus', a
 // R23 S10 (Critique G1/G6 P3): /pair prueft die Laenge vor dem Versuch und
 // traegt die Marke wie jede Auth-Seite.
 test('R23: /pair prueft die zehn Zeichen vorab und traegt die Marke', () => {
-  const src = read('../public/pages/pair-display.js');
-  assert.match(src, /\$\{authHeroHtml\(\{ heading: false \}\)\}/, 'die Marke ueber der Karte');
+  const src = read('../public/pages/pair-display/index.ts');
+  assert.match(src, /\$\{foreign\(authHeroHtml\(\{ heading: false \}\)\)\}/, 'die Marke ueber der Karte');
   assert.match(src, /code\.replace\(\/\[\\s-\]\/g, ''\)\.length !== PAIR_CODE_LENGTH/, 'Laenge wie am Server gezaehlt');
   const server = read('../server/services/display-accounts.js');
   const serverLen = Number(/const CODE_LENGTH = (\d+);/.exec(server)?.[1]);
@@ -462,7 +471,7 @@ test('R23: /pair prueft die zehn Zeichen vorab und traegt die Marke', () => {
 // Anmeldung faerbte es rot. Jetzt: EIN Weg - showAuthError zieht die Meldung
 // unter das Feld, flagField faerbt es (form-group--error), Fokus ins Feld.
 test('R24: jede Zugangsseite meldet am Feld, rot, mit Fokus - EIN Fehlerbild', async () => {
-  const { flagField, hideAuthError } = await import('../public/utils/auth-ui.js');
+  const { flagField, hideAuthError } = await import('../public/utils/auth-ui.ts');
   const classes = new Set();
   const group = { classList: { add: (c) => classes.add(c), remove: (c) => classes.delete(c) }, appendChild() {} };
   const attrs = new Map();
@@ -471,19 +480,19 @@ test('R24: jede Zugangsseite meldet am Feld, rot, mit Fokus - EIN Fehlerbild', a
     setAttribute: (k, v) => attrs.set(k, String(v)), getAttribute: (k) => attrs.get(k) ?? null, removeAttribute: (k) => attrs.delete(k),
   };
   const errorEl = { id: 'join-error', hidden: false };
-  flagField(field, errorEl);
+  flagField(asAuthNode(field), asAuthNode(errorEl));
   assert.ok(classes.has('form-group--error'), 'das Feld wird rot');
   hideAuthError({ querySelectorAll: () => [field] }, errorEl);
   assert.ok(!classes.has('form-group--error'), 'mit der Meldung geht die Farbe');
-  const join = read('../public/pages/join.js');
+  const join = read('../public/pages/join/index.ts');
   assert.doesNotMatch(join, /flagField\([^)]*\);\s*fail\(/, 'kein Kasten ueber dem Formular fuer einen Feldfehler');
   for (const key of ['usernameRequired', 'usernameInvalid', 'displayNameTooLong', 'tooShort', 'mismatch', 'usernameTaken']) {
     assert.match(join, new RegExp(`showAuthError\\(errorEl, t\\('join\\.${key}'\\), `), `join.${key} steht am Feld`);
   }
   // Keine Platzhalter mehr nur in der Einrichtung, kein Stern nur auf /pair.
-  const setup = read('../public/pages/setup.js');
+  const setup = read('../public/pages/setup/index.ts');
   assert.doesNotMatch(setup, /placeholder=/, 'Einrichtung ohne Platzhalter wie die anderen Zugangsseiten');
-  assert.doesNotMatch(read('../public/pages/pair-display.js'), /REQUIRED_MARK/, '/pair ohne Stern - ein Formular aus einem Feld');
+  assert.doesNotMatch(read('../public/pages/pair-display/index.ts'), /REQUIRED_MARK/, '/pair ohne Stern - ein Formular aus einem Feld');
   // Das einzige Kannfeld einer Zugangsseite sagt es selbst.
   const de = JSON.parse(read('../public/locales/de.json'));
   assert.equal(de.join.displayNameLabel, 'Anzeigename (optional)');

@@ -10,7 +10,7 @@ import { errorSentence, isAlreadyDeleted } from '/utils/friendly-error.js';
 import { closeDetailView } from '/components/detail-view.js';
 import { t } from '/i18n.js';
 import { REQUIRED_MARK } from '/utils/html.ts';
-import { wireBirthDateField } from '/utils/birth-date.js';
+import { wireBirthDateField } from '/utils/birth-date.ts';
 import { composeDisplayName, splitDisplayName } from '/shared/contact-name.ts';
 import { showToast } from '/utils/toast-show.js';
 import { navigate } from '/shell/navigation.ts';

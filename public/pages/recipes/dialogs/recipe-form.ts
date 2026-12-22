@@ -175,7 +175,7 @@ export function openRecipeModal(mode: string, recipe: Recipe | null = null) {
         (e.target as HTMLInputElement).value = '';
         let ImageProblemType = null;
         try {
-          const { pickCroppedImage, ImageProblem } = await import('/utils/avatar-crop.js');
+          const { pickCroppedImage, ImageProblem } = await import('/utils/avatar-crop.ts');
           ImageProblemType = ImageProblem;
           const zugeschnitten = await pickCroppedImage(datei, {
             messageKeys: { dataTooLarge: 'recipes.imageTooLarge' },

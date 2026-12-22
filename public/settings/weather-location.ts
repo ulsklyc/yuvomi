@@ -2,6 +2,7 @@ import { api } from '/api.js';
 import { getLocale, t } from '/i18n.js';
 import { esc } from '/utils/html.ts';
 import { isImeComposing } from '/utils/ux.js';
+import { showToast } from '/utils/toast-show.js';
 import { settingRowHtml, settingSwitchRowHtml } from '/settings/components.ts';
 import { clearFieldError, reportFieldError } from '/components/modal.js';
 
@@ -190,7 +191,7 @@ export function readWeatherLocation(container: WeatherContainer, scope: string) 
 
 function requestLocation(container: HTMLElement, scope: string, locateButton: HTMLButtonElement) {
   if (!navigator.geolocation) {
-    window.yuvomi?.showToast(t('settings.weatherLocateUnsupported'), 'warning');
+    showToast(t('settings.weatherLocateUnsupported'), 'warning');
     return;
   }
 
@@ -205,13 +206,13 @@ function requestLocation(container: HTMLElement, scope: string, locateButton: HT
       container.querySelector<HTMLInputElement>(`#${scope}-lon`)!.value = position.coords.longitude.toFixed(4);
       setPlaceCurrent(container, scope);
       locateButton.disabled = false;
-      window.yuvomi?.showToast(t('settings.weatherLocateSuccess'), 'success');
+      showToast(t('settings.weatherLocateSuccess'), 'success');
     },
     (error) => {
       if (!isConnectedWeatherControl(locateButton, container)) return;
 
       locateButton.disabled = false;
-      window.yuvomi?.showToast(t(geolocationErrorKey(error)), 'danger');
+      showToast(t(geolocationErrorKey(error)), 'danger');
     },
     { enableHighAccuracy: true, timeout: 8000 },
   );

@@ -3,14 +3,14 @@
  * Zweck: Statistik-Tab (Zeitraum-Filter, Summary-Cards, Trendlinie, Donut, CSV-Export).
  */
 import { html, svg, nothing } from 'lit-html';
-import { CATEGORY_SERIES_COLORS, CATEGORY_OTHER_COLOR, categoryColorIndex, categoryColor, categoryTexture } from '/utils/budget-category-colors.js';
+import { CATEGORY_SERIES_COLORS, CATEGORY_OTHER_COLOR, categoryColorIndex, categoryColor, categoryTexture } from '/utils/budget-category-colors.ts';
 import { api } from '/api.js';
 import { t, getLocale } from '/i18n.js';
-import { dateRangeText, dateText } from '/utils/date-format.js';
+import { dateRangeText, dateText } from '/utils/date-format.ts';
 import { renderSkeletonChart } from '/utils/skeleton.js';
 import { growBars, drawChartOnce } from '/utils/ux.js';
-import { mountEmptyState, mountLoadError } from '/utils/empty-state.js';
-import { CHART, chartX, chartY, chartGridMarkup, chartXLabelsMarkup, calmDomain } from '/utils/chart.js';
+import { mountEmptyState, mountLoadError } from '/utils/empty-state.ts';
+import { CHART, chartX, chartY, chartGridMarkup, chartXLabelsMarkup, calmDomain } from '/utils/chart.ts';
 import { formatMoneyAxis, formatSignedAmount, sharePercent, roundToCurrency } from '/utils/money.js';
 import { addLocalDays, todayKey } from '/shared/date.ts';
 import { safeUrl } from '/utils/safe-url.ts';

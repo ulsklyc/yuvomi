@@ -6,7 +6,7 @@
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.ts';
 import { weekdayOrder, isWeekendKey } from '/shared/date.ts';
-import { getReadableTextColor } from '/utils/color.js';
+import { getReadableTextColor } from '/utils/color.ts';
 import { calHooks, calState, state } from '../state.ts';
 import type { CalendarEvent, CalendarHoliday, CalendarScheduleEntry, CalendarTask, CalendarWasteOccurrence } from '../state.ts';
 import { DAY_NAMES_LONG, DAY_NAMES_SHORT } from '../constants.ts';

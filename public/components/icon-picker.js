@@ -32,8 +32,8 @@ import { esc } from '/utils/html.ts';
 import { renderPageSearch, wirePageSearch } from '/utils/page-search.js';
 import { iconNames, iconElement } from '/utils/lucide-icons.js';
 import { attachOverlay, dropOverlay } from '/utils/overlay-history.js';
-import { dismissDialog, revealDialog } from '/utils/dialog-surface.js';
-import { ensureStyle } from '/utils/component-style.js';
+import { dismissDialog, revealDialog } from '/utils/dialog-surface.ts';
+import { ensureStyle } from '/utils/component-style.ts';
 
 /**
  * So viele Treffer zeigt das Raster auf einmal.

@@ -94,7 +94,7 @@ function documentDeletionInProgress(res: any) {
 // eine zweite, engere Allowlist (zusätzlich zur Upload-Prüfung): Sie schützt den
 // Preview-Endpunkt davor, jemals skriptfähige Inhalte (HTML, SVG) inline zu
 // rendern — selbst falls ALLOWED_MIME künftig erweitert wird. Das Client-Pendant
-// steht in public/utils/document-preview.js; die beiden Listen bleiben bewusst
+// steht in public/utils/document-preview.ts; die beiden Listen bleiben bewusst
 // unabhängig voneinander gepflegt, damit keine Frontend-Änderung mitentscheidet,
 // was inline ausgeliefert wird.
 const PREVIEWABLE_MIME = new Set([
@@ -406,7 +406,7 @@ function registerDocumentListCreateRoutes(router: any) {
     const folderId = req.query.folder_id === undefined ? null : Number(req.query.folder_id);
     // `?expiring=<days>` - Dokumente, deren Ablauf innerhalb der naechsten N Tage
     // liegt oder bereits vergangen ist (dieselbe "faellig ODER ueberfaellig"-
-    // Lesart wie der Chip von public/utils/date-status.js).
+    // Lesart wie der Chip von public/utils/date-status.ts).
     const expiringWithinDays = req.query.expiring === undefined ? null : Number(req.query.expiring);
     // Ein Filter ueber die sichtbaren Dokumente, kein Weg an ihnen vorbei: er
     // steht in derselben Abfrage wie `canSeeSql`. Nur fuer eine API-Anfrage; die

@@ -1,11 +1,11 @@
 /** Saving, cancelling and resetting the layout of the overview, and the household default. */
 import type { ConfirmModal, OverviewSession } from './types.ts';
 import type { WidgetConfig } from '../widgets.ts';
-import { dashboardQuery, sameWidgetConfig } from '/utils/dashboard-widgets.js';
+import { dashboardQuery, sameWidgetConfig } from '/utils/dashboard-widgets.ts';
 import { api } from '/api.js';
 import { buildDefaultWidgetConfig, normalizeDashboardConfigWithExtensions } from '/utils/extension-widgets.js';
 import { drawnSpanOf, onPhoneStage } from '../tile-grid.ts';
-import { rememberLayoutHint } from '/utils/dashboard-layout-hint.js';
+import { rememberLayoutHint } from '/utils/dashboard-layout-hint.ts';
 import { mergePhoneDisplayCfg } from '../customize/controls.ts';
 import { t } from '/i18n.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';

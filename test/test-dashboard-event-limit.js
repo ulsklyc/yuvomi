@@ -46,7 +46,7 @@ const { MIGRATIONS, get, _setTestDatabase } = await import('../server/db.js');
 const { createCalendarApp } = await import('./calendar-app.js');
 const { default: preferencesRouter } = await import('../server/routes/preferences.js');
 const { dashboardPaths } = await import('../server/openapi/paths/dashboard.js');
-const widgets = await import('../public/utils/dashboard-widgets.js');
+const widgets = await import('../public/utils/dashboard-widgets.ts');
 const limits = await import('../public/shared/dashboard-event-limit.ts');
 
 function buildMigratedDatabase(migrations) {
@@ -577,7 +577,7 @@ test('Raster: die hohe Kalenderkachel ist so hoch wie ihre Termine, die Groesse 
  * Groesse, stand die Kalenderkachel mit zwoelf Terminen im Skelett zu kurz und
  * wuchs beim Laden - die Nachbarn sprangen. Jetzt merkt er sich die Spuren,
  * die jede Kachel zuletzt belegt hat. */
-const hintLayouts = await import('../public/utils/dashboard-layout-hint.js');
+const hintLayouts = await import('../public/utils/dashboard-layout-hint.ts');
 function withStorage(fn) {
   const store = new Map();
   const prev = globalThis.localStorage;
@@ -762,7 +762,7 @@ test('die Zahlen der Navigation sind mit und ohne Stufe dieselben - und mit eine
 // Navigation reicht, was sie sich fuer das naechste Skelett merkt und in welcher
 // Reihenfolge sie nach dem Speichern holt und zeichnet.
 const { installGlobals, overviewSession, renderOverview, stage } = await import('./overview-harness/index.js');
-const { WIDGET_IDS } = await import('../public/utils/dashboard-widgets.js');
+const { WIDGET_IDS } = await import('../public/utils/dashboard-widgets.ts');
 const ADMIN_USER = { id: 1, role: 'admin', display_name: 'Anna' };
 
 /**

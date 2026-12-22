@@ -521,7 +521,7 @@ test('Budget: Reiterwechsel und Blaettern blenden in Schrittrichtung ein, "Aktue
   /** @type {number[]} */
   const steps = [];
   const g = /** @type {any} */ (globalThis);
-  // Der Loader stubbt /utils/content-swap.js; ueber diesen Haken meldet er, wer
+  // Der Loader stubbt /utils/content-swap.ts; ueber diesen Haken meldet er, wer
   // mit welcher Richtung einen Tausch anfragt (test/test-browser-loader.mjs).
   g.__motionStub = (/** @type {string} */ name, /** @type {FakeEl} */ host, /** @type {{ direction?: number }} */ opts) => {
     if (name === 'swapContent' && host?.id === 'budget-body') steps.push(Math.sign(opts?.direction ?? 0));

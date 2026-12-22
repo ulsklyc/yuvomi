@@ -9,7 +9,7 @@ import { html } from 'lit-html';
 import { foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { periodStepperHtml, syncPeriodReset, swapPeriod, periodArrowKeys, wirePeriodArrowKeys } from '/utils/period-stepper.js';
-import { swapContent } from '/utils/content-swap.js';
+import { swapContent } from '/utils/content-swap.ts';
 import { wirePeriodSwipe } from '/utils/period-swipe.js';
 import { openNewSplitExpense } from '/pages/split-expenses/index.ts';
 import { openSubscriptionModal } from '/pages/subscriptions/index.ts';

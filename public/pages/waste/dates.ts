@@ -3,7 +3,7 @@
  * Part of the waste page; the entry and the order of the parts: waste/index.ts.
  */
 
-import { dateWithDistanceText } from '/utils/date-format.js';
+import { dateWithDistanceText } from '/utils/date-format.ts';
 import { todayKey, parseLocalDateKey, toLocalDateKey } from '/shared/date.ts';
 import { DAY_INDEX, WEEKDAY_CODES } from './constants.ts';
 

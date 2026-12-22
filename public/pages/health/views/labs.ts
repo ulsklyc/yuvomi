@@ -5,14 +5,14 @@
 
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { dateText } from '/utils/date-format.js';
+import { dateText } from '/utils/date-format.ts';
 import { html, nothing, svg, type TemplateResult } from 'lit-html';
 import { draw, foreign, foreignSvg, type Markup } from '/utils/lit-draw.ts';
-import { CHART, chartScales, niceDomain, chartTimePositions, chartTimeLabelsMarkup } from '/utils/chart.js';
+import { CHART, chartScales, niceDomain, chartTimePositions, chartTimeLabelsMarkup } from '/utils/chart.ts';
 import { installPopoverMenus } from '/utils/popover-menu.js';
 import { personSwitcherMarkup } from '/utils/health-person-switcher.js';
 import { summarizeReport, analyteNames, analyteTrend, defaultTrendAnalyte, LAB_FLAGS } from '/utils/health-labs.js';
-import { emptyHintHTML } from '/utils/empty-state.js';
+import { emptyHintHTML } from '/utils/empty-state.ts';
 import type { LabReportRow, LabResultRow } from '../types.ts';
 import { healthState } from '../state.ts';
 import { areaEmptyHtml, areaLoadingMarkup, mountAreaLoadError } from '../common.ts';

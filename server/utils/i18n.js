@@ -6,7 +6,7 @@
  * das nicht: Geburtstags-Termine landen als Zeile in `calendar_events` und gehen
  * von dort in die REST-API, den ICS-Feed, den CalDAV-/Google-Outbound und den
  * FTS-Suchindex. Jeder dieser Kanäle sieht den gespeicherten Titel, keiner
- * durchläuft die clientseitige Übersetzung in `public/utils/birthday-event.js`.
+ * durchläuft die clientseitige Übersetzung in `public/utils/birthday-event.ts`.
  *
  * Deshalb hat der Haushalt eine eigene Datensprache (`language` in sync_config,
  * siehe resolveHouseholdLocale) - analog zu `currency`, `date_format` und

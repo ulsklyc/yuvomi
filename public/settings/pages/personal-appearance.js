@@ -24,7 +24,7 @@ import {
   readThemeDeclarations,
   surfaceColors,
 } from '/utils/module-color-overrides.js';
-import { colorPickerHtml, familyColorOptions, sameColor, wireColorPicker } from '/utils/color-picker.js';
+import { colorPickerHtml, familyColorOptions, sameColor, wireColorPicker } from '/utils/color-picker.ts';
 import { wireTablist } from '/utils/tablist.js';
 import { attachSegmentIndicator } from '/utils/segment-indicator.js';
 import { isWallModeEnabled, setWallModeEnabled } from '/utils/wall-mode.js';

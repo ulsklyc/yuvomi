@@ -12,7 +12,7 @@ import { rebuildWall, takeWallFocusIntent } from '../wall/surface.ts';
 import { mergePhoneDisplayCfg } from '../customize/controls.ts';
 import { carryTileSizes, onPhoneStage } from '../tile-grid.ts';
 import { setCustomizeFabHidden } from '../fab.ts';
-import { swapContent } from '/utils/content-swap.js';
+import { swapContent } from '/utils/content-swap.ts';
 import { createPendingIcons, measurePhoneProgram, replaceProgramSheet } from '../today/program.ts';
 import { wireLinks } from '../links.ts';
 import { wireFastingWidget } from '../tiles/health.ts';
