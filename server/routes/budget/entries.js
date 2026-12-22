@@ -1442,7 +1442,9 @@ router.delete('/:id', validateRequest(), (req, res) => {
   // Wenn eine Instanz gelöscht wird: genau diesen Fälligkeitstag als
   // übersprungen vermerken. Am Monat festgemacht (bis #636) hätte das Löschen
   // eines Dienstags einer Wochenserie die übrigen Wochen mit unterdrückt.
-  if (entry.recurrence_parent_id) {
+  // Eine offene aus einem früheren Rhythmus (`covers_until`) nicht: ihr Tag gehört
+  // jetzt dem neuen, und gelöscht wird sie gerade, damit dessen Zahlung kommt (#3489).
+  if (entry.recurrence_parent_id && (entry.confirmed_at || !entry.covers_until)) {
     db.get().prepare(
       'INSERT OR IGNORE INTO budget_recurrence_skipped (parent_id, date) VALUES (?, ?)'
     ).run(entry.recurrence_parent_id, entry.due_date ?? entry.date);

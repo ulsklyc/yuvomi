@@ -276,6 +276,16 @@ test('#3489: a moved, still expected transfer survives a new rhythm with both ha
   assertPair(row(out.id), row(into.id));
 });
 
+test('#3489: an old transfer that is deleted makes room for the one of the new rhythm', async () => {
+  const anchor = await create({ is_recurring: true, recurrence_confirm: true });
+  const [out] = await instances(anchor, '2045-03');
+  await call('PUT', `/transfers/${out.id}`, { date: '2045-03-14' });
+  await call('PUT', `/transfers/${anchor.id}/series`, { recurrence_interval_count: 2 });
+  assert.deepEqual((await instances(anchor, '2045-03')).map((/** @type {any} */ e) => e.date), ['2045-03-14', '2045-03-14']);
+  await call('DELETE', `/${out.id}`);
+  assert.deepEqual((await instances(anchor, '2045-03')).map((/** @type {any} */ e) => e.date), ['2045-03-10', '2045-03-10']);
+});
+
 test('#3489: a rhythm change fills the months of a transfer series before the last confirmed pair', async () => {
   const anchor = await create({ is_recurring: true, recurrence_confirm: true });
   const [first] = await instances(anchor, '2045-04');

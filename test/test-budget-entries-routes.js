@@ -3112,6 +3112,50 @@ test('#3489: eine offene Monatsrate steht auch fuer eine Jahresrate am selben Ta
   assert.deepEqual(await datesBetween(anchor, '2090-02-01', '2091-02-28'), ['2090-02-03', '2091-02-01']);
 });
 
+test('#3489: die alte Rate geloescht, kommt die des neuen Rhythmus am selben Tag', async () => {
+  const anchor = await waitingSeries('delete for the new one', '2090-03');
+  const march = occurrenceOn(anchor, '2090-03-01');
+  await seriesPut(march, { date: '2090-03-03' }, '');
+  await seriesPut(anchor, { recurrence_interval_count: 2, amount: -80 });
+  await call('DELETE', `/${march}`);
+  await openMonths('2090-03');
+  assert.deepEqual(occurrences(anchor), ['2090-03-01 -80 offen']);
+  // Eine gewoehnliche geloeschte Buchung bleibt dagegen weg.
+  const again = await waitingSeries('deleted stays away', '2090-02');
+  await call('DELETE', `/${occurrenceOn(again, '2090-02-01')}`);
+  await openMonths('2090-02');
+  assert.deepEqual(datesOf(again), []);
+  const paid = await waitingSeries('paid and deleted', '2090-02');
+  const id = occurrenceOn(paid, '2090-02-01');
+  await call('PATCH', `/${id}/confirm`, { body: {} });
+  await call('DELETE', `/${id}`);
+  await openMonths('2090-02');
+  assert.deepEqual(datesOf(paid), []);
+});
+
+test('#3489: der Starttag zieht in den Monat einer verlegten Rate: es bleibt bei einer', async () => {
+  const anchor = seriesSince('start day into the month', dayFromNow(-100), 'monthly');
+  await seriesPut(anchor, { recurrence_confirm: 1 });
+  const day = (/** @type {number} */ n) => shiftDateKey(todayKey(db).slice(0, 7) + '-28', 34).slice(0, 8) + String(n).padStart(2, '0');
+  await seriesPut(anchor, { start_date: day(1) });
+  await openMonths(day(1).slice(0, 7));
+  const rows = datesOf(anchor).filter((/** @type {string} */ d) => d.startsWith(day(1).slice(0, 7)));
+  assert.deepEqual(rows, [day(1)]);
+  await seriesPut(occurrenceOn(anchor, day(1)), { date: day(3) }, '');
+  await seriesPut(anchor, { start_date: day(15) });
+  assert.deepEqual(await datesBetween(anchor, day(1), day(28)), [day(3)]);
+});
+
+test('#3489: eine lange, nie geoeffnete Vergangenheit haelt den Server nicht an', async () => {
+  const anchor = seriesSince('since 1700', '1700-01-01', 'weekly');
+  const start = performance.now();
+  await seriesPut(anchor, { recurrence_interval_count: 2 });
+  // Gemessen 0,4 s; je Tag alle frueheren gelesen ein Vielfaches der Grenze.
+  assert.ok(performance.now() - start < 4000, `${Math.round(performance.now() - start)} ms`);
+  assert.ok(datesOf(anchor).length > 17000);
+  db.prepare('DELETE FROM budget_entries WHERE id = ? OR recurrence_parent_id = ?').run(anchor, anchor);
+});
+
 test('#3489: am Ende des Kalenders kommt eine Serienaenderung zurueck', async () => {
   const anchor = insertSeries('end of the calendar', '9999-01-01', []);
   await seriesPut(anchor, { recurrence_confirm: 1 });

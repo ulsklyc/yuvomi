@@ -198,7 +198,7 @@ export function moveSeriesGrid(database, anchor, series, { gridStart, today, sam
   // occurrenceWriter().
   database.prepare('UPDATE budget_series SET grid_from = ? WHERE anchor_id = ?').run(gridStart, anchor.id);
 
-  if (sameRhythm) keepMovedInPeriod(database, anchor, series, gridStart);
+  if (sameRhythm) keepMovedInPeriod(database, anchor, series, { gridStart, today });
   else holdOldPeriods(database, anchor, series, today);
 }
 
@@ -223,14 +223,17 @@ function holdOldPeriods(database, anchor, series, today) {
 
 /**
  * Nur der Tag zieht um: der Faelligkeitstag einer verlegten Zahlung geht auf den
- * desselben Zeitraums im neuen Raster, sonst stuende dort eine zweite.
+ * desselben Zeitraums im neuen Raster, sonst stuende dort eine zweite. Auch der
+ * Starttag zaehlt, wenn die erste Buchung schon gebucht ist: dann entsteht dort
+ * ein Vorkommen (materializeSeriesStart()), das seriesDatesInMonth() nicht nennt.
  * @param {any} database
  * @param {any} anchor
  * @param {any} series
- * @param {string} gridStart
+ * @param {{ gridStart: string, today: string }} change
  */
-function keepMovedInPeriod(database, anchor, series, gridStart) {
+function keepMovedInPeriod(database, anchor, series, { gridStart, today }) {
   const orig = seriesRow(database, anchor.id);
+  const start = anchor.date < today ? orig.start_date : '';
   const held = database.prepare('SELECT 1 FROM budget_entries WHERE recurrence_parent_id = ? AND COALESCE(due_date, date) = ?');
   const moved = database.prepare(`
     SELECT id, due_date AS due FROM budget_entries
@@ -238,7 +241,8 @@ function keepMovedInPeriod(database, anchor, series, gridStart) {
      ORDER BY due_date
   `).all(anchor.id);
   for (const { id, due } of moved) {
-    const day = dueDaysBetween(orig, periodStart(due, anchor), periodStart(periodEnd(anchor, series, due), anchor))
+    const [from, to] = [due, periodEnd(anchor, series, due)].map((day) => periodStart(day, anchor));
+    const day = [...(start >= from && start < to ? [start] : []), ...dueDaysBetween(orig, from, to)]
       .find((next) => next >= gridStart && !held.get(anchor.id, next));
     if (day) database.prepare('UPDATE budget_entries SET due_date = ? WHERE id = ?').run(day, id);
   }

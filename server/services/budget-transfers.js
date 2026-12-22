@@ -56,7 +56,8 @@ export function deleteTransfer(database, entry) {
   return withTx(database, () => {
     const partner = transferPair(database, entry);
     for (const row of [entry, partner]) {
-      if (row.recurrence_parent_id) database.prepare(`
+      // Wie DELETE /:id: eine offene aus einem früheren Rhythmus gibt ihren Tag frei (#3489).
+      if (row.recurrence_parent_id && (row.confirmed_at || !row.covers_until)) database.prepare(`
         INSERT OR IGNORE INTO budget_recurrence_skipped (parent_id, date) VALUES (?, ?)
       `).run(row.recurrence_parent_id, row.due_date ?? row.date);
     }

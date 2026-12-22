@@ -5,6 +5,7 @@
  * Wird von den Cluster-Routern unter server/routes/budget/ importiert.
  */
 
+import { heldPeriods } from './held-periods.js';
 import { readFileSync } from 'node:fs';
 import { linkTransfer } from '../../services/budget-transfers.js';
 import path from 'path';
@@ -396,14 +397,10 @@ function occurrenceWriter(database) {
   const skipStmt = database.prepare(
     'SELECT 1 FROM budget_recurrence_skipped WHERE parent_id = ? AND date = ?'
   );
-  // An dem Tag faellig, oder eine Zahlung, deren Zeitraum ihn noch abdeckt.
-  const heldStmt = database.prepare(`
-    SELECT id FROM budget_entries
-     WHERE recurrence_parent_id = @parent AND COALESCE(due_date, date) <= @date
-       AND (COALESCE(due_date, date) = @date OR covers_until > @date)
-     ORDER BY COALESCE(due_date, date) DESC LIMIT 1
-  `);
-  const existsStmt = { get: (/** @type {number} */ parent, /** @type {string} */ date) => heldStmt.get({ parent, date }) };
+  const existsStmt = database.prepare(
+    'SELECT id FROM budget_entries WHERE recurrence_parent_id = ? AND COALESCE(due_date, date) = ?'
+  );
+  const held = heldPeriods(database);
   const insertStmt = database.prepare(`
     INSERT INTO budget_entries
       (title, amount, category, subcategory, date, is_recurring, recurrence_parent_id,
@@ -427,6 +424,7 @@ function occurrenceWriter(database) {
         const first = existsStmt.get(orig.id, date);
         const second = existsStmt.get(partner.id, date);
         if (first && second) return false;
+        if (held(orig.id, date) || held(partner.id, date)) return false;
         if (first || second) throw new Error('Unpaired transfer occurrence');
         write({ ...orig, transfer_entry_id: null }, date);
         write({ ...partner, transfer_entry_id: null }, date);
@@ -450,7 +448,7 @@ function occurrenceWriter(database) {
     // Eine Zahlung aus einem früheren Rhythmus hält ihren ganzen Zeitraum
     // (`covers_until`), solange es sie gibt: gelöscht gibt sie ihn wieder frei.
     if (skipStmt.get(orig.id, date)) return false;
-    if (existsStmt.get(orig.id, date)) return false;
+    if (existsStmt.get(orig.id, date) || held(orig.id, date)) return false;
 
     // Materialisierte Instanz erbt Eigentümer + Sichtbarkeit der Serie
     // (#476/#505). Ohne das würde jede Instanz owner_id=NULL + visibility='shared'
