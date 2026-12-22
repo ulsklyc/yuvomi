@@ -192,6 +192,7 @@ export function wireListContentEvents(container: HTMLElement) {
 
     if (action === 'send-webhook') {
       const listId = state.activeListId;
+      if (listId == null) return;
       if (sendingWebhookListIds.has(listId)) return;
       sendingWebhookListIds.add(listId);
       try {
