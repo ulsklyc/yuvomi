@@ -3,18 +3,20 @@
  * Purpose: Verify automated backup scheduling functionality
  */
 
-import { before, describe, it } from 'node:test';
+import { before, describe, it, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { chmodSync, mkdtempSync, rmSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import cron from 'node-cron';
 
 // Die Verbindung, die die Dienste frueher selbst ueber db.get() holten: seit dem
 // Umbau reicht der Aufrufer sie als erstes Argument hinein.
 const { get: getDbConnection } = await import('../server/db.js');
 const db = getDbConnection();
+const { pushService } = await import('../server/services/push.js');
 
 // Nested under a root we control, so one test can revoke write access on the
 // parent and exercise the "backup directory is not writable" path (issue #579).
@@ -387,6 +389,55 @@ describe('#2519: ein gescheiterter Lauf meldet sich bei den Admins', () => {
       `nur das Admin-Konto, das ein Mensch im Haushalt ist - gesendet: ${JSON.stringify(push.sent.map((x) => x.userId))}`);
     assert.deepEqual(push.sent.map((x) => x.userId), [1]);
     db.close();
+  });
+
+  it('ein von Hand gestarteter Lauf, der scheitert, meldet nichts (#2519)', async () => {
+    // So ruft die Route (server/routes/backup.js): ohne Optionen. Der Push-Dienst
+    // ist deshalb der echte, und der Mitschreiber haengt an seiner Methode.
+    const db = dbWithUsers([{ id: 1, username: 'admin-a', role: 'admin' }]);
+    const send = mock.method(pushService, 'sendPushToUser', async () => 1);
+    await blockBackupDir();
+    try {
+      const result = await backupScheduler.triggerBackup(db);
+      assert.strictEqual(result.success, false, 'die Vorbedingung: der Lauf muss scheitern');
+      assert.strictEqual(send.mock.callCount(), 0, 'wer selbst klickt, sieht den Grund schon auf der Seite');
+    } finally {
+      await unblockBackupDir();
+      send.mock.restore();
+      db.close();
+    }
+  });
+
+  it('der naechtliche Lauf selbst meldet sich, und zwar ueber den echten Push-Dienst (#2519)', async () => {
+    const admin = Number(db.prepare(
+      "INSERT INTO users (username, display_name, password_hash, role) VALUES ('nacht-admin', 'Nacht', 'x', 'admin')",
+    ).run().lastInsertRowid);
+    /** @type {(() => Promise<unknown>) | null} */
+    let nightly = null;
+    const schedule = mock.method(cron, 'schedule', (/** @type {string} */ _when, /** @type {() => Promise<unknown>} */ run) => {
+      nightly = run;
+      return { stop() {} };
+    });
+    const send = mock.method(pushService, 'sendPushToUser', async () => 1);
+    const enabled = process.env.BACKUP_ENABLED;
+    process.env.BACKUP_ENABLED = 'true';
+    // Ein eigener Import: BACKUP_ENABLED wird beim Laden gelesen. Der Pfad als Wert, damit tsc ihn nicht aufloest.
+    const fresh = await import(`../server/services/backup-scheduler.js?${'nightly-2519'}`);
+    await blockBackupDir();
+    try {
+      fresh.startScheduler();
+      assert.ok(nightly, 'die Vorbedingung: der Lauf ist eingeplant');
+      await /** @type {() => Promise<unknown>} */ (nightly)();
+      assert.deepEqual(send.mock.calls.map((c) => /** @type {any[]} */ (c.arguments)[1]), [admin],
+        'der eingeplante Lauf muss die Admins benachrichtigen');
+    } finally {
+      fresh.stopScheduler();
+      await unblockBackupDir();
+      process.env.BACKUP_ENABLED = enabled;
+      schedule.mock.restore();
+      send.mock.restore();
+      db.prepare('DELETE FROM users WHERE id = ?').run(admin);
+    }
   });
 
   it('ein erfolgreicher Lauf danach raeumt lastError weg und meldet nichts (#2519)', async () => {
