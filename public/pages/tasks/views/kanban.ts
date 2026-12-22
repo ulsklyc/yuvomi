@@ -10,7 +10,7 @@ import { draw, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { rowActionHtml } from '/utils/row-action.js';
 import { renderAvatarStack } from '/components/user-multi-select.js';
-import { searchEmptyHTML } from '/utils/empty-state.js';
+import { searchEmptyHTML } from '/utils/empty-state.ts';
 import { makeSortable } from '/utils/sortable.js';
 import { isArchived, formatDueDate, seriesDoneText } from '/utils/task-fields.js';
 import { setTaskArchived } from '/components/task-detail.js';

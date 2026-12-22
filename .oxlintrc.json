@@ -767,7 +767,7 @@
         "server/mcp/tools.js",
         "server/utils/upload-limit.js",
         "public/utils/upload-limit.js",
-        "public/utils/avatar-crop.js"
+        "public/utils/avatar-crop.ts"
       ],
       "rules": {
         "yv/upload-limit": "off"

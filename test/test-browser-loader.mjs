@@ -492,7 +492,7 @@ const STUBS = {
   // echte statt des Stubs darueber; test:motion faehrt sie ungestubbt.
   // Suiten, die pruefen wollen, OB und WIE eine Seite den Uebergang anfragt,
   // setzen globalThis.__motionStub = (name, ...args) => {}.
-  '/utils/content-swap.js': `
+  '/utils/content-swap.ts': `
     export const SWAP_SHIFT_PX = 8;
     export const SWAP_FROM_OPACITY = 0.4;
     export function swapContent(host, update, opts = {}) {

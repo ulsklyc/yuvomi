@@ -14,7 +14,7 @@ import { parseLocalDateKey, todayKey as householdToday } from '/shared/date.ts';
 // jeder bestehende Inventar-Import unveraendert bleibt - der alte Name
 // WARRANTY_ALERT_DAYS bleibt hier als Alias, "Garantie" waere unter dem neuen,
 // neutralen Namen in date-status.js selbst irrefuehrend.
-import { DATE_STATUS_ALERT_DAYS, dateStatus } from './date-status.js';
+import { DATE_STATUS_ALERT_DAYS, dateStatus } from './date-status.ts';
 
 const WARRANTY_ALERT_DAYS = DATE_STATUS_ALERT_DAYS;
 export { WARRANTY_ALERT_DAYS, dateStatus };

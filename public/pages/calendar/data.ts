@@ -6,9 +6,9 @@
 import { api } from '/api.js';
 import { setWeekStart } from '/i18n.js';
 import { weekStartIndex, addLocalDays } from '/shared/date.ts';
-import { localizeBirthdayEvent } from '/utils/birthday-event.js';
+import { localizeBirthdayEvent } from '/utils/birthday-event.ts';
 import { errorSentence } from '/utils/friendly-error.js';
-import { applyPendingCalendarDeleteOverlay } from '/utils/calendar-delete.js';
+import { applyPendingCalendarDeleteOverlay } from '/utils/calendar-delete.ts';
 import { calHooks, calState, calendarLoads, state, wasteLoads } from './state.ts';
 import type { CalendarEvent, CalendarHoliday, CalendarPreferences, CalendarScheduleEntry, CalendarScheduleWarning, CalendarTask, CalendarWasteOccurrence } from './state.ts';
 import { addDays, getRangeForView } from './dates.ts';

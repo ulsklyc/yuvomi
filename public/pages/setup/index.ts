@@ -2,7 +2,7 @@
  * Modul: Setup-Seite (First-Run)
  * Zweck: Anlegen des ersten Admin-Accounts in der Web-GUI beim erstmaligen Start.
  *        Visuell konsistent mit der Login-Seite (gleiche auth.css-Klassen).
- * Abhängigkeiten: /api.js, /i18n.js, /utils/lit-draw.ts, /utils/auth-ui.js, /shared/timezone.js,
+ * Abhängigkeiten: /api.js, /i18n.js, /utils/lit-draw.ts, /utils/auth-ui.ts, /shared/timezone.js,
  *                 /shell/navigation.ts
  *
  * Gezeichnet mit lit-html (docs/frontend-templates.md). Die Stringbauer aus
@@ -14,7 +14,7 @@ import { html } from 'lit-html';
 import { auth, ApiError } from '/api.js';
 import { getLocale, t } from '/i18n.js';
 import { draw, foreign } from '/utils/lit-draw.ts';
-import { authHeroHtml, authErrorHtml, wirePasswordToggle, passwordRuleHtml, flagField, hideAuthError, showAuthError } from '/utils/auth-ui.js';
+import { authHeroHtml, authErrorHtml, wirePasswordToggle, passwordRuleHtml, flagField, hideAuthError, showAuthError } from '/utils/auth-ui.ts';
 import { browserTimeZone } from '/shared/timezone.ts';
 import { navigate } from '/shell/navigation.ts';
 

@@ -84,7 +84,7 @@ test('jedes Widget-Siegel nennt einen Modulton, den tokens.css kennt (R18)', asy
   const slugsOf = (html) => [...String(html).matchAll(/--seal-accent: var\(--module-([^,)]*)/g)].map((m) => m[1]);
 
   ensureWindow();
-  const { WIDGET_IDS } = await import('../public/utils/dashboard-widgets.js');
+  const { WIDGET_IDS } = await import('../public/utils/dashboard-widgets.ts');
   const cfg = WIDGET_IDS.map((id) => ({ id, visible: true, size: '1x1' }));
   // Mit Daten, wo eine leere Kachel ihren Kopf nicht zeigte.
   const data = {

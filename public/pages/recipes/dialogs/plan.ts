@@ -4,7 +4,7 @@
 
 import { api } from '/api.js';
 import { t, formatDateInput, isDateInputValid, parseDateInput } from '/i18n.js';
-import { dateText } from '/utils/date-format.js';
+import { dateText } from '/utils/date-format.ts';
 import { html } from 'lit-html';
 import { draw } from '/utils/lit-draw.ts';
 import { openModal as openSharedModal, reportFieldError } from '/components/modal.js';

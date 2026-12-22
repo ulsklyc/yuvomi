@@ -10,7 +10,7 @@ import { t } from '/i18n.js';
 import { calendarOccurrenceDeleteTarget, canEditCalendarOccurrence, isExternalRecurringSeries, isLocalRecurringSeries, requestCalendarOccurrenceDelete } from '/utils/recurrence-scope.js';
 import { refresh as refreshReminders } from '/reminders.js';
 import { errorSentence } from '/utils/friendly-error.js';
-import { scheduleCalendarDeleteWithUndo } from '/utils/calendar-delete.js';
+import { scheduleCalendarDeleteWithUndo } from '/utils/calendar-delete.ts';
 import { calHooks, calState, state } from './state.ts';
 import type { CalendarEvent } from './state.ts';
 import { mayChangeEvent } from './constants.ts';

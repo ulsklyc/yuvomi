@@ -569,7 +569,7 @@ function hueOf(hex) {
 }
 
 test('USER_COLORS: eine Startpalette, die auf jeder Flaeche beider Themes >= 3:1 haelt', async () => {
-  const { USER_COLORS } = await import('../public/utils/color.js');
+  const { USER_COLORS } = await import('../public/utils/color.ts');
   assert.ok(Array.isArray(USER_COLORS) && USER_COLORS.length >= 8, 'geteilte Palette fehlt in utils/color.js');
   assert.ok(SURFACES.length >= 4, `Flaechen aus tokens.css nicht gefunden: ${SURFACES}`);
   for (const hex of USER_COLORS) {
@@ -580,7 +580,7 @@ test('USER_COLORS: eine Startpalette, die auf jeder Flaeche beider Themes >= 3:1
 });
 
 test('USER_COLORS: kein Ton im Markenband (#6C3AED/#7C3AED), der Primaerknopf bleibt die eine Stimme', async () => {
-  const { USER_COLORS, USER_COLOR_DEFAULT } = await import('../public/utils/color.js');
+  const { USER_COLORS, USER_COLOR_DEFAULT } = await import('../public/utils/color.ts');
   for (const hex of USER_COLORS) {
     const hue = hueOf(hex);
     assert.ok(hue === null || hue < 245 || hue > 275, `${hex} (Hue ${hue?.toFixed(0)}) liegt im Markenband`);
@@ -589,7 +589,7 @@ test('USER_COLORS: kein Ton im Markenband (#6C3AED/#7C3AED), der Primaerknopf bl
 });
 
 test('WASTE_TYPE_COLORS ist die geteilte Palette, und Sperrmuell traegt nicht mehr die Stimme', async () => {
-  const { USER_COLORS } = await import('../public/utils/color.js');
+  const { USER_COLORS } = await import('../public/utils/color.ts');
   assert.deepEqual(WASTE_TYPE_COLORS, USER_COLORS);
   assert.ok(!TYPE_PRESETS.some((/** @type {{ color: string }} */ p) => /^#7C3AED$/i.test(p.color)), 'kein Preset in #7C3AED');
 });

@@ -35,7 +35,7 @@
  * Shell-Regeln haengen (layout.css).
  */
 import { esc } from '/utils/html.ts';
-import { swapContent } from '/utils/content-swap.js';
+import { swapContent } from '/utils/content-swap.ts';
 
 function attrsHtml(attrs = {}) {
   return Object.entries(attrs)

@@ -69,6 +69,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
+import { stripTypeScriptTypes } from 'node:module';
 import { eachRule } from './css-rules.js';
 import { withoutCommentsKeepingLines } from './source-text.js';
 
@@ -795,7 +796,10 @@ function publicSources(dir = PUBLIC, prefix = '') {
     // public/shared/ and public/utils/ became TypeScript in phase 4, R5 under the same rule: read on under the new name.
     const cutPart = /^(?:pages\/(?:shopping|budget|schedule|pantry|recipes)\/|shared\/|utils\/)/.test(prefix) && entry.name.endsWith('.ts');
     if ((!/\.(?:js|html)$/.test(entry.name) && !cutPart) || entry.name === 'lucide.min.js') return [];
-    const raw = readFileSync(new URL(entry.name, dir), 'utf8');
+    const text = readFileSync(new URL(entry.name, dir), 'utf8');
+    // The tracing patterns read JavaScript: `const el: HTMLElement | null = ...` and `(el as X).hidden` hide the
+    // variable from them. Stripping puts spaces in place of the types, so lines and offsets stay.
+    const raw = cutPart ? stripTypeScriptTypes(text, { mode: 'strip' }) : text;
     const html = entry.name.endsWith('.html');
     return [{ file: `${prefix}${entry.name}`, html, src: html ? blankHtmlComments(raw) : withoutCommentsKeepingLines(raw) }];
   });
