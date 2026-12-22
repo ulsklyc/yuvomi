@@ -10,7 +10,7 @@ import {
 } from './recurrence.js';
 import { resolveIcalColor } from '../utils/ical-color.js';
 import {
-  daysBetweenDateKeys, hasExplicitZone, localToUTC, localToUTCOccurrence, shiftDateKey, utcDateKey, utcToWall,
+  daysBetweenDateKeys, hasExplicitZone, localToUTC, localToUTCOccurrence, shiftDateKey, utcToWall,
 } from '../utils/timezone.js';
 import { instantKey, rawOccurrenceKey } from './imported-occurrence-key.js';
 
@@ -621,14 +621,16 @@ function expandRRULE(vevent, windowStart, windowEnd, budget = createExpansionBud
   const wall = vevent.tzid ? utcToWall(vevent.dtstart, vevent.tzid) : null;
   const seriesDay = wall ? wall.date : startDate;
   const zonenUnsicher = !!vevent.tzid && !wall;
+  const parsedRule = parseRRule(vevent.rrule);
   // DER SCHLUESSEL EINES VORKOMMENS BLEIBT, WIE ER WAR: an `uid__Tag` haengen
-  // Zuweisungen und Erinnerungen der gespiegelten Zeile. Ohne BYDAY traf die
-  // alte Rechnung richtig und nannte den UTC-Tag, also Ortstag plus den Abstand
-  // am DTSTART. Mit BYDAY nannte sie den gemeinten Ortstag (und legte den
-  // Termin daneben) - die Zeile behaelt ihn und rueckt nur an ihre Stelle.
-  const keyShift = wall && !/(?:^|[:;])BYDAY=/i.test(vevent.rrule)
-    ? daysBetweenDateKeys(seriesDay, startDate)
-    : 0;
+  // Zuweisungen und Erinnerungen der gespiegelten Zeile. Die alte Rechnung auf
+  // UTC-Tagen nannte den UTC-Tag, also Ortstag plus den Abstand am DTSTART. Wo
+  // die Regel selbst den Tag bestimmt (Wochentage, Ordinal, Monatsletzter),
+  // nannte sie den gemeinten Ortstag. Gefragt wird die GELESENE Regel: ein
+  // `BYDAY=1MO,3MO` oder `5FR` wendet der Parser nicht an.
+  const rulePicksDay = !!parsedRule
+    && (parsedRule.byday.length > 0 || !!parsedRule.bydayOrdinal || parsedRule.bymonthday === -1);
+  const keyShift = wall && !rulePicksDay ? daysBetweenDateKeys(seriesDay, startDate) : 0;
   // EXDATE zählt für COUNT mit (RFC 5545: COUNT vor Exclusion), erzeugt aber
   // keine Instanz – daher innerhalb der Schleife filtern, nicht die Zählung (#513).
   //
@@ -664,14 +666,11 @@ function expandRRULE(vevent, windowStart, windowEnd, budget = createExpansionBud
   // in services/calendar-events.js und aus demselben Grund: ein Serienende
   // mitten am Schnitttag darf dessen Vorkommen nicht mehr durchlassen. Der
   // Abonnement-Pfad liest dieselben fremden Kalender wie der CalDAV-Sync.
-  const untilMs = untilInstantMs(parseRRule(vevent.rrule), { tzid: vevent.tzid, toUTC: localToUTCOccurrence });
-  // `nextOccurrence` vergleicht UNTIL als Tag. Oestlich von UTC liegt der
-  // Ortstag des letzten Vorkommens hinter dem UTC-Tag des UNTIL; mit Zeitpunkt
-  // entscheidet der Vergleich in der Schleife, der Tag bekommt Luft.
-  const stepRule = wall && untilMs !== null
-    ? vevent.rrule.replace(/UNTIL=[^;]*/i,
-      `UNTIL=${utcDateKey(new Date(untilMs + 2 * 86400000)).replace(/-/g, '')}`)
-    : vevent.rrule;
+  const untilMs = untilInstantMs(parsedRule, { tzid: vevent.tzid, toUTC: localToUTCOccurrence });
+  // `nextOccurrence` vergleicht UNTIL als Tag, und oestlich von UTC liegt der
+  // Ortstag des letzten Vorkommens hinter dem UTC-Tag des UNTIL. Mit Zeitpunkt
+  // entscheidet allein der Vergleich in der Schleife.
+  const stepRule = wall && untilMs !== null ? vevent.rrule.replace(/;?UNTIL=[^;]*/i, '') : vevent.rrule;
   let current = seriesDay, iterations = 0;
   const MAX_ITER = 1500;
   let occurrence = 0;

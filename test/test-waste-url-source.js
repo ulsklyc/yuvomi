@@ -21,6 +21,7 @@ process.env.WASTE_SOURCE_ALLOW_PRIVATE_NETWORK = 'true';
 
 const { MIGRATIONS, get, _setTestDatabase } = await import('../server/db.js');
 const store = await import('../server/services/waste-store.js');
+const { utcDateKey } = await import('../server/utils/timezone.js');
 const urlSource = await import('../server/services/waste-url-source.js');
 const { fetchIcsText, refreshUrlSource, createUrlSource, validateSourceUrl, validateRefreshIntervalMinutes, __test } = urlSource;
 const { default: wasteRouter } = await import('../server/routes/waste/index.js');
@@ -287,7 +288,7 @@ test('checkSSRF: a private-network literal is blocked without the opt-in', async
 });
 
 test('fetchIcsText: 200 returns text + etag/last-modified; 304 (conditional GET) reports notModified', async () => {
-  const { server, url } = await startServer((req, res) => {
+  const { server, url } = await startServer((/** @type {any} */ req, /** @type {any} */ res) => {
     if (req.headers['if-none-match'] === '"v1"') { res.writeHead(304).end(); return; }
     res.writeHead(200, { 'content-type': 'text/calendar', etag: '"v1"', 'last-modified': 'Mon, 01 Jan 2026 00:00:00 GMT' });
     res.end(ICS_ONE_EVENT('Bio', '2026-01-05'));
@@ -358,7 +359,7 @@ test('fetchIcsText: a response over the size cap throws mid-stream', async () =>
 // -------------------------------------------------------------------------
 
 test('refreshUrlSource: unchanged (304) resets failures and reschedules at the normal cadence, touches nothing else', async () => {
-  const { server, url } = await startServer((req, res) => {
+  const { server, url } = await startServer((/** @type {any} */ req, /** @type {any} */ res) => {
     if (req.headers['if-none-match'] === '"cached"') { res.writeHead(304).end(); return; }
     res.writeHead(200, { etag: '"cached"' });
     res.end(ICS_ONE_EVENT('Bio', '2026-02-01'));
@@ -853,6 +854,42 @@ test('#1795 refresh: a pickup that really left the feed is still removed, and a 
     const dates = get().prepare('SELECT date_key FROM waste_imported_pickups WHERE source_id = ? ORDER BY date_key').all(created.source.id).map((r) => r.date_key);
     assert.deepEqual(dates, ['2026-03-03', '2026-03-17']);
   } finally {
+    server.close();
+  }
+});
+
+test('#3145 migration 296: a URL source whose server answers 304 reads its feed again and the pickup moves to its day', async () => {
+  const type = seedType({ name: 'Biotonne' });
+  // Mondays at 00:00 in Berlin, which is Sunday evening in UTC.
+  const monday = new Date(Date.now() + 30 * 86400000);
+  monday.setUTCDate(monday.getUTCDate() + ((8 - monday.getUTCDay()) % 7));
+  const day = utcDateKey(monday);
+  const nextDay = utcDateKey(new Date(monday.getTime() + 86400000));
+  const body = 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:bio-3145\r\nSUMMARY:Biotonne\r\n'
+    + `DTSTART;TZID=Europe/Berlin:${day.replaceAll('-', '')}T000000\r\nRRULE:FREQ=WEEKLY;BYDAY=MO;COUNT=1\r\n`
+    + 'END:VEVENT\r\nEND:VCALENDAR\r\n';
+  const { server, url } = await startServer((/** @type {any} */ req, /** @type {any} */ res) => {
+    if (req.headers['if-none-match'] === '"v1"') { res.writeHead(304); res.end(); return; }
+    res.writeHead(200, { ETag: '"v1"' });
+    res.end(body);
+  });
+  get().prepare("INSERT OR REPLACE INTO sync_config (key, value) VALUES ('household_timezone', 'Europe/Berlin')").run();
+  try {
+    const sourceId = await createAndCommit(url('/cal.ics'), 'Berlin 3145', [{ normalized_label: 'biotonne', type_id: type.id }]);
+    await refreshUrlSource(get(), sourceId); // stores the validator
+    // What the old expansion had written: the day after.
+    get().prepare(`UPDATE waste_imported_pickups SET date_key = ?, identity_key = replace(identity_key, ?, ?)
+      WHERE source_id = ?`).run(nextDay, day, nextDay, sourceId);
+    assert.equal((await refreshUrlSource(get(), sourceId)).outcome, 'unchanged', 'premise: the server answers 304');
+
+    const migration = /** @type {any} */ (MIGRATIONS.find((/** @type {{version: number}} */ m) => m.version === 296));
+    get().exec(migration.up);
+    get().exec(migration.up);
+
+    assert.equal((await refreshUrlSource(get(), sourceId)).outcome, 'committed');
+    assert.deepEqual(pickupRows(sourceId).map((/** @type {any} */ r) => r.date_key), [day]);
+  } finally {
+    get().prepare("DELETE FROM sync_config WHERE key = 'household_timezone'").run();
     server.close();
   }
 });

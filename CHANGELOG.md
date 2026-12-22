@@ -13,8 +13,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   practice from a Google calendar in Chicago - was shown on the day before, at the right time; a
   series ahead of UTC that starts shortly after midnight was shown a day late. The series is now
   worked out in its own time zone, which also keeps its clock time across daylight saving changes.
-  Existing entries move to their day on the first sync after the update and keep their assigned
-  people and reminders. An entry you edited by hand stays where it is until you reset it.
+  On the first sync after the update, existing entries are matched to the series by their start, or
+  else by their day, and keep their assigned people and reminders. A series on several weekdays can
+  have had an entry the evening before that the series never meant: it is removed, and the day that
+  was missing is added new, without the old entry's reminders. An entry you edited by hand keeps your
+  changes. Waste calendars subscribed by URL are read again too.
 
 ## [2.101.0] - 2026-12-22
 

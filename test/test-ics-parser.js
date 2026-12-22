@@ -511,6 +511,39 @@ test('expandRRULE: ohne BYDAY bleiben Tag und Schluessel, die Uhrzeit haelt uebe
   assert(keys(daily) === '2026-03-07,2026-03-08,2026-03-09,2026-03-10,2026-03-11', keys(daily));
 });
 
+// `UNTIL=99991231T235959Z` heisst "ohne Ende". Zwei Tage Luft darauf lagen im
+// Jahr 10000, und dessen Tagesschluessel las sich als Vergangenheit.
+test('expandRRULE: ein UNTIL im Jahr 9999 beendet die Serie nicht (#3145)', () => {
+  const occ = expandRRULE(googleSeries('America/Chicago', '20261019T100000',
+    'FREQ=WEEKLY;BYDAY=MO;UNTIL=99991231T235959Z'), '2026-10-01', '2027-12-31');
+  assert(occ.length === 63, `63 Vorkommen erwartet, waren ${occ.length}`);
+});
+
+test('expandRRULE: ein BYDAY, das der Parser nicht anwendet, laesst die Schluessel wie zuvor (#3145)', () => {
+  // So nannte sie die Rechnung auf UTC-Tagen: Ortstag plus eins.
+  for (const [rule, start, expected] of [
+    ['FREQ=MONTHLY;BYDAY=1MO,3MO;COUNT=3', '20261005T190000', '2026-10-06,2026-11-06,2026-12-06'],
+    ['FREQ=MONTHLY;BYDAY=5FR;COUNT=2', '20261030T190000', '2026-10-31,2026-12-01'],
+    ['FREQ=YEARLY;BYMONTH=5;BYDAY=2SU;COUNT=2', '20260510T190000', '2026-05-11,2027-05-11'],
+  ]) {
+    const occ = expandRRULE(googleSeries('America/Chicago', start, rule), '2026-01-01', '2027-12-31');
+    assert(keys(occ) === expected, `${rule}: ${keys(occ)}`);
+  }
+});
+
+test('expandRRULE: eine Monatsletzten-Serie heisst nach ihrem Ortstag (#3145)', () => {
+  const occ = expandRRULE(googleSeries('America/Chicago', '20261031T190000',
+    'FREQ=MONTHLY;BYMONTHDAY=-1;COUNT=3'), '2026-10-01', '2027-12-31');
+  assert(keys(occ) === '2026-10-31,2026-11-30,2026-12-31', keys(occ));
+});
+
+test('expandRRULE: monatlich ohne BYDAY bleibt abends am Tag des DTSTART (#3145)', () => {
+  const occ = expandRRULE(googleSeries('America/Chicago', '20261015T190000', 'FREQ=MONTHLY;COUNT=3'),
+    '2026-10-01', '2027-12-31');
+  assert(walls('America/Chicago', occ) === 'Thu 2026-10-15 19:00 | Sun 2026-11-15 19:00 | Tue 2026-12-15 19:00',
+    walls('America/Chicago', occ));
+});
+
 // The parser reads text from outside (a feed, an import), so its work has to grow
 // with the length of the text and not with its square. Counted steps, no clock:
 // twice the text costs about twice the steps (4x when the work is quadratic).

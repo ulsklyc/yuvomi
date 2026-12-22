@@ -1,6 +1,7 @@
 import { openSchemaDb } from './helpers/schema-db.js';
 import http from 'node:http';
-import { shiftDateKey, todayKey, utcDateKey } from '../server/utils/timezone.js';
+import { localToUTCOccurrence, shiftDateKey, todayKey, utcDateKey, utcToWall } from '../server/utils/timezone.js';
+import { writeDefaultAssignees } from '../server/services/default-assignees.js';
 import { normalizeUrl, checkSSRF, isPrivateNetworkAllowed, fetchAndParse } from '../server/services/ics-subscription.js';
 
 let passed = 0, failed = 0;
@@ -441,6 +442,141 @@ await (async () => {
         `die Zeile wurde ersetzt: ${JSON.stringify(rows)}`);
       body = icsWith('Zahnarzt');
     });
+
+    // #3145, mehrere Wochentage: der Tag im Schluessel der Zeile von gestern ist
+    // der von heute minus eins. Allein nach dem Schluessel wanderte jede Zeile
+    // mit ihren Personen und Erinnerungen einen Termin weiter.
+    {
+      const ZONE = 'America/Chicago';
+      // Der Montag vor der naechsten Zeitumstellung (mindestens 14 Tage voraus):
+      // die alte Rechnung behielt ueber sie hinweg die UTC-Uhrzeit des DTSTART.
+      const offsetAt = (/** @type {string} */ date) => localToUTCOccurrence(`${date}T19:00:00`, ZONE).slice(11, 13);
+      let change = shiftDateKey(todayKey(syncDb), 14);
+      while (offsetAt(change) === offsetAt(shiftDateKey(change, -1))) change = shiftDateKey(change, 1);
+      const monday = shiftDateKey(change, -6);
+      const d = (/** @type {number} */ n) => shiftDateKey(monday, n);
+      const compact = (/** @type {string} */ date) => date.replaceAll('-', '');
+      const oldClock = localToUTCOccurrence(`${monday}T19:00:00`, ZONE).slice(10);
+      // Zwei Wochen Montag bis Freitag, als Ortstage ab `monday`.
+      const DAYS = [0, 1, 2, 3, 4, 7, 8, 9, 10, 11];
+      // So zaehlte die alte Rechnung dieselbe Regel: zehn UTC-Tage MO-FR ab
+      // Dienstag. Die Zeile `uid__Tag` zeigte den Vorabend.
+      const OLD = [1, 2, 3, 4, 7, 8, 9, 10, 11, 14];
+      const feed = (/** @type {string} */ uid, /** @type {string[]} */ extra = [], /** @type {string[]} */ more = []) => [
+        'BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', `UID:${uid}`,
+        `DTSTART;TZID=${ZONE}:${compact(monday)}T190000`, `DTEND;TZID=${ZONE}:${compact(monday)}T200000`,
+        'RRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;COUNT=10', ...extra, 'SUMMARY:Practice', 'END:VEVENT',
+        ...more, 'END:VCALENDAR', '',
+      ].join('\r\n');
+      const wallOf = (/** @type {string} */ start) => /** @type {{date: string, time: string}} */ (utcToWall(start, ZONE));
+      const local = (/** @type {string} */ start) => {
+        const wall = wallOf(start);
+        return `${wall.date} ${wall.time.slice(0, 5)}`;
+      };
+      const rowsOf = (/** @type {any} */ id) => /** @type {any[]} */ (syncDb.prepare(`
+        SELECT e.id, e.external_calendar_id AS uid, e.title, e.start_datetime AS start,
+               (SELECT group_concat(user_id) FROM event_assignments a WHERE a.event_id = e.id) AS people,
+               (SELECT group_concat(remind_at) FROM reminders r WHERE r.entity_type = 'event' AND r.entity_id = e.id) AS reminders
+        FROM calendar_events e WHERE e.subscription_id = ? ORDER BY e.start_datetime, e.id
+      `).all(id));
+      /** Ein Abo mit den Zeilen der alten Rechnung, jede mit Person und Erinnerung. */
+      const subscribed = (/** @type {string} */ uid) => {
+        const id = syncDb.prepare(`
+          INSERT INTO ics_subscriptions (name, url, color, created_by) VALUES (?, ?, '#123456', 1)
+        `).run(uid, `http://127.0.0.1:${port}/cal.ics`).lastInsertRowid;
+        const ids = OLD.map((n) => {
+          const start = `${d(n)}${oldClock}`;
+          const row = syncDb.prepare(`
+            INSERT INTO calendar_events
+              (title, start_datetime, external_calendar_id, external_source, subscription_id, created_by, feed_original)
+            VALUES ('Practice', ?, ?, 'ics', ?, 1, ?)
+          `).run(start, `${uid}__${d(n)}`, id, JSON.stringify({ start_datetime: start })).lastInsertRowid;
+          syncDb.prepare('INSERT INTO event_assignments (event_id, user_id) VALUES (?, 1)').run(row);
+          syncDb.prepare(`INSERT INTO reminders (entity_type, entity_id, remind_at, created_by) VALUES ('event', ?, ?, 1)`)
+            .run(row, `${d(n)}T00:00:00Z`);
+          return row;
+        });
+        return { id, ids };
+      };
+      const expected = (/** @type {number[]} */ days) => days.map((n) => `${d(n)} 19:00`).join(' | ');
+      const shown = (/** @type {any[]} */ rows) => rows.map((r) => local(r.start)).join(' | ');
+
+      await atest('Sync: Zeilen einer Serie mit mehreren Wochentagen behalten Tag, Personen und Erinnerungen (#3145)', async () => {
+        body = feed('multi@test');
+        const { id, ids } = subscribed('multi@test');
+        await sync(id);
+        const rows = rowsOf(id);
+        assert(shown(rows) === expected(DAYS), shown(rows));
+        assert(rows.every((r) => r.uid === `multi@test__${wallOf(r.start).date}`), JSON.stringify(rows));
+        // Die alte Zeile 0 zeigte Montag, die erste Woche bis Donnerstag (0..3)
+        // bleibt an ihrem Tag, ebenso die zweite (5..8).
+        for (const [now, was] of [[0, 0], [1, 1], [2, 2], [3, 3], [5, 5], [6, 6], [7, 7], [8, 8]]) {
+          assert(rows[now].id === ids[was] && rows[now].people === '1' && rows[now].reminders,
+            `Zeile ${now}: ${JSON.stringify(rows[now])} statt ${ids[was]}`);
+        }
+        // Freitag gab es vorher nicht, und der Sonntagabend ist kein Vorkommen.
+        assert(!ids.includes(rows[4].id) && !ids.includes(rows[9].id), JSON.stringify(rows));
+        assert(!rows.some((r) => r.id === ids[4] || r.id === ids[9]), 'Sonntagszeile blieb');
+
+        const before = JSON.stringify(rows);
+        const changes = syncDb.prepare('SELECT total_changes() AS n').get().n;
+        await sync(id);
+        assert(JSON.stringify(rowsOf(id)) === before, 'zweiter Sync hat Zeilen veraendert');
+        const delta = syncDb.prepare('SELECT total_changes() AS n').get().n - changes;
+        assert(delta <= 1, `zweiter Sync schrieb ${delta} Zeilen`);
+      });
+
+      await atest('Sync: eine neu angelegte Zeile bekommt die Standard-Person, auch unter einem alten Schluessel (#3145)', async () => {
+        body = feed('default@test');
+        const { id } = subscribed('default@test');
+        syncDb.prepare('DELETE FROM event_assignments WHERE event_id IN (SELECT id FROM calendar_events WHERE subscription_id = ?)').run(id);
+        writeDefaultAssignees(syncDb, 'subscription', id, [1]);
+        await sync(id);
+        const got = rowsOf(id).map((r) => r.people ?? '-').join('');
+        assert(got === '----1----1', got);
+      });
+
+      await atest('Sync: eine von Hand geaenderte Zeile laesst keinen Tag doppelt und keinen aus (#3145)', async () => {
+        body = feed('edited@test');
+        const { id, ids } = subscribed('edited@test');
+        // Die Zeile, die Dienstag zeigte, von Hand umbenannt.
+        syncDb.prepare("UPDATE calendar_events SET title = 'Mine', user_modified = 1 WHERE id = ?").run(ids[1]);
+        await sync(id);
+        const rows = rowsOf(id);
+        assert(shown(rows) === expected(DAYS), shown(rows));
+        assert(rows[1].id === ids[1] && rows[1].title === 'Mine' && rows[1].uid === `edited@test__${d(1)}`,
+          JSON.stringify(rows[1]));
+      });
+
+      await atest('Sync: eine geaenderte Zeile ohne Vorkommen bleibt als eigener Eintrag stehen (#3145)', async () => {
+        body = feed('extra@test');
+        const { id, ids } = subscribed('extra@test');
+        // Die Zeile am Sonntagabend: ihr Schluessel ist der zweite Montag.
+        syncDb.prepare("UPDATE calendar_events SET title = 'Mine', user_modified = 1 WHERE id = ?").run(ids[4]);
+        await sync(id);
+        await sync(id);
+        const rows = rowsOf(id);
+        const kept = rows.find((r) => r.id === ids[4]);
+        assert(kept && kept.title === 'Mine' && kept.people === '1', JSON.stringify(rows));
+        assert(shown(rows.filter((r) => r !== kept)) === expected(DAYS), shown(rows));
+      });
+
+      await atest('Sync: abgesagte und verschobene Vorkommen bei mehreren Wochentagen (#3145)', async () => {
+        body = feed('moved@test', [`EXDATE;TZID=${ZONE}:${compact(d(1))}T190000`], [
+          'BEGIN:VEVENT', 'UID:moved@test', `RECURRENCE-ID;TZID=${ZONE}:${compact(d(2))}T190000`,
+          `DTSTART;TZID=${ZONE}:${compact(d(5))}T120000`, 'SUMMARY:Moved', 'END:VEVENT',
+        ]);
+        const { id, ids } = subscribed('moved@test');
+        await sync(id);
+        const rows = rowsOf(id);
+        const series = rows.filter((r) => !r.uid.includes('::'));
+        assert(shown(series) === expected([0, 3, 4, 7, 8, 9, 10, 11]), shown(series));
+        assert(series[0].id === ids[0] && series[1].id === ids[3] && series[1].people === '1', JSON.stringify(series));
+        const moved = rows.filter((r) => r.uid.includes('::'));
+        assert(moved.length === 1 && local(moved[0].start) === `${d(5)} 12:00`, JSON.stringify(moved));
+      });
+    }
+    body = icsWith('Zahnarzt');
 
     await atest('Migration 296 leert ETag und Last-Modified der Abos (#3145)', async () => {
       const m = /** @type {any} */ (MIGRATIONS.find((/** @type {{version: number}} */ x) => x.version === 296));
