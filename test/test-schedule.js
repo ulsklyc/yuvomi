@@ -1327,7 +1327,7 @@ test('R22 D6: die Uebersicht baut Kopf, Achse und Jetzt-Linie aus dem geteilten 
   const st = __test.scheduleState();
   const before = { types: st.types };
   const priorSurname = globalThis.__sharedSurname;
-  globalThis.__sharedSurname = (await import('../public/components/user-multi-select.js')).sharedSurname;
+  globalThis.__sharedSurname = (await import('../public/components/user-multi-select.ts')).sharedSurname;
   try {
     st.types = [{ id: 1, name: 'Frueh', short_code: 'F', color: '#0891b2', start_time: '06:00', end_time: '14:00', fields: [] }];
     __test.setOverviewForTest({ selectedIds: [7, 8], weekCursor: todayKey(), viewMode: 'week', entries: [], holidays: [], loading: false, error: false });

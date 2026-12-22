@@ -61,7 +61,7 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
 import { eachRule } from './css-rules.js';
-import { pageSourceFiles, pageSource } from './page-files.js';
+import { componentSource, pageSourceFiles, pageSource } from './page-files.js';
 import { appSources } from './app-sources.js';
 
 const REPO = fileURLToPath(new URL('..', import.meta.url));
@@ -990,10 +990,10 @@ export function scanSheetDrag(src, file = '') {
  * noch Datumsformat der Einstellungen. Gezaehlt wird das Template
  * (`<input ... type="date">`) und die DOM-API (`.type = 'date'`,
  * `setAttribute('type', 'date')`). Kanon: `<yuvomi-datepicker type="date">`
- * (components/datepicker.js), der das native Feld intern selbst verwaltet.
+ * (components/datepicker/), der das native Feld intern selbst verwaltet.
  */
 export function scanNativeDate(src, file = '') {
-  if (file === 'public/components/datepicker.js') return [];
+  if (file.startsWith('public/components/datepicker/')) return [];
   const found = [];
   const re = /<input\b[^>]*\btype=(["'])date\1[^>]*>|\.type\s*=\s*(["'])date\2|setAttribute\(\s*(["'])type\3\s*,\s*(["'])date\4\s*\)/g;
   let m;
@@ -1115,7 +1115,7 @@ export function scanPrimaryDisabled(src) {
  * einem rohen `<fieldset>` (Aufteilung-Teilnehmende bis R24).
  */
 export function scanPeopleCheckbox(src, file = '') {
-  if (file === 'public/components/user-multi-select.js') return [];
+  if (file === 'public/components/user-multi-select.ts') return [];
   const found = [];
   const re = /<input\b[^>]*\btype="checkbox"[^>]*>/g;
   let m;
@@ -1678,7 +1678,7 @@ test('Scanner: native-date faengt das native Datumsfeld (Template und DOM) und l
     // <input type="date"> stand hier bis R14
     el.dataset.type = 'dates';`;
   assert.deepEqual(scanNativeDate(good, 'public/pages/x.js'), []);
-  assert.deepEqual(scanNativeDate(bad, 'public/components/datepicker.js'), [], 'der Baustein selbst zaehlt nicht');
+  assert.deepEqual(scanNativeDate(bad, 'public/components/datepicker/index.ts'), [], 'der Baustein selbst zaehlt nicht');
 });
 
 test('Scanner: native-color faengt das native Farbfeld (Template und DOM) und laesst den Baustein durch', () => {
@@ -2106,7 +2106,7 @@ const PENDING = {
   // #2152: Tag-Verwalter und Abo-Verwalter fuehren Umbenennen und Loeschen im
   // Mehr-Knopf.
   'row-primary-count': {
-    'public/components/task-detail.js': 1,
+    'public/components/task-detail.ts': 1,
     'public/pages/documents/dialogs/viewer.ts': 1,
     'public/pages/documents/views/card.ts': 1,
     'public/pages/health/views/fasting.ts': 1,
@@ -2129,7 +2129,7 @@ const PENDING = {
   // #2152: Tag-Verwalter, Abo-Verwalter, Familie (Mitglied entfernen,
   // Einladung widerrufen) ebenso.
   'row-danger-visible': {
-    'public/components/task-detail.js': 1,
+    'public/components/task-detail.ts': 1,
     'public/pages/contacts/dialogs/form-parts.ts': 1,
     'public/pages/health/dialogs/lab.ts': 1,
     'public/pages/health/dialogs/med.ts': 1,
@@ -2236,7 +2236,7 @@ const RULES = {
   'segment-indicator': { files: JS_PAGES, scan: (s, f) => scanSegmentIndicator(s, f), canon: '`attachSegmentIndicator(bar)` bzw. `renderSubTabs({ indicator })` (utils/segment-indicator.js)' },
   'search-width': { files: CSS.filter((f) => f.file !== 'public/styles/page-search.css'), scan: (s) => scanSearchWidth(s, HEAD_SEARCH), canon: '`--page-search-width` + Center-Slot (page-search.css), keine Modulbreite' },
   'sheet-drag': { files: JS, scan: (s, f) => scanSheetDrag(s, f), canon: '`wireSheetDrag()` (utils/sheet-drag.js)' },
-  'native-date': { files: JS, scan: (s, f) => scanNativeDate(s, f), canon: '`<yuvomi-datepicker type="date">` (components/datepicker.js)' },
+  'native-date': { files: JS, scan: (s, f) => scanNativeDate(s, f), canon: '`<yuvomi-datepicker type="date">` (components/datepicker/)' },
   'section-action': { files: JS, scan: (s) => scanSectionAction(s), canon: 'genau EINE `btn--secondary btn--sm` (Icon + Wort) im Abschnittskopf; Nebenaktionen hinter `popover-menu__trigger` mit `<modul>-section-tools` (DESIGN.md D5)' },
   'section-toolbar-create': { files: JS, scan: (s) => scanSectionToolbarCreate(s), canon: 'Erstell-Aktion im Abschnittskopf hinter `popover-menu__trigger`, kein nackter `btn--icon` mit Plus-Icon (DESIGN.md D5)' },
   'action-hook': { files: JS, scan: (s, f) => scanActionHook(s, importedSources(s, f, JS_BY_FILE)), canon: 'jedes `[data-action="x"]` im Listener hat ein `x` im Markup derselben Datei oder eines importierten Moduls (#2119)' },
@@ -2244,7 +2244,7 @@ const RULES = {
   'edit-autofocus': { files: JS, scan: (s) => scanEditAutofocus(s), canon: '`initialFocus: \'edit\'` an jedem Dialog, der auch bearbeitet (components/modal.js, R23 D13)' },
   'advanced-hint': { files: JS, scan: (s, f) => scanAdvancedHint(s, f), canon: '`advancedSection(html, { hint })` - "Weitere Angaben" nennt, was dahinter liegt (Inventar-Muster)' },
   'primary-disabled': { files: JS, scan: (s) => scanPrimaryDisabled(s), canon: 'Primaerknopf immer aktiv, Pruefung beim Absenden (`reportFieldErrors(constraintErrors(form))`)' },
-  'people-checkbox': { files: JS, scan: (s, f) => scanPeopleCheckbox(s, f), canon: '`renderUserMultiSelect()` (components/user-multi-select.js) statt nativer Kaestchen je Person' },
+  'people-checkbox': { files: JS, scan: (s, f) => scanPeopleCheckbox(s, f), canon: '`renderUserMultiSelect()` (components/user-multi-select.ts) statt nativer Kaestchen je Person' },
   'swatch-dialect': { files: JS, scan: (s, f) => scanSwatchDialect(s, f), canon: '`.color-swatch` aus `colorPickerHtml()` (utils/color-picker.js), keine eigene Swatch-Klasse je Modul' },
   // JS_PAGES: the action and its binding can stand in two parts of a folder page.
   'cta-hook': { files: JS_PAGES, scan: (s) => scanCtaHook(s), canon: 'eine Leerzustand-Aktion ohne `onClick` traegt einen Haken (`attrs: { \'data-action\' }`, `id`, Klasse), den die Datei bindet (#2210)' },
@@ -2916,7 +2916,7 @@ test('R24 G2-Belohnungen-P2-1: eine Anfrage traegt EINE sichtbare Handlung, nie 
 });
 
 test('R24 G5-Kontakte-P3-2 / G3-Rezepte-P3-3: Seltenes steht im Mehr-Menue des Fusses, mit Wort', () => {
-  const view = jsOf('public/components/detail-view.js');
+  const view = componentSource('detail-view');
   assert.match(view, /function footerMoreMenuEl\(actions, close\)/);
   assert.match(view, /if \(action\.more && folds\)/, 'nur falten, wenn daneben noch etwas steht');
   assert.match(pageSource('contacts'), /id: 'contact-detail-export',[\s\S]{0,200}more: true/);

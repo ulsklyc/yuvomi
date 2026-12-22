@@ -5,7 +5,7 @@
 
 import { api } from '/api.js';
 import { openModal as openSharedModal, closeModal, confirmOverModal, reportFieldError, reportFieldErrors, constraintErrors, refocusAfterRender, captureModalContext, isOwnModalOpen } from '/components/modal.js';
-import { openDetailView } from '/components/detail-view.js';
+import { openDetailView } from '/components/detail-view.ts';
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
 import { REQUIRED_MARK } from '/utils/html.ts';

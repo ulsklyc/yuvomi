@@ -84,7 +84,7 @@ test('nicht konfigurierte Upload-Ziele sind nicht auswählbar', () => {
 });
 
 test('R24 D4: der Auswahl-Dialog der Belege sperrt "Uebernehmen" nicht, ohne Wahl sagt er, was fehlt', () => {
-  const attach = read('../public/components/document-attach.js');
+  const attach = read('../public/components/document-attach.ts');
   assert.match(attach, /<button class="btn btn--primary" type="button" data-picker-confirm>/, 'nie gesperrt');
   assert.doesNotMatch(attach, /confirmEl\.disabled/);
   assert.match(attach, /if \(!selected\.size\) \{\s*reasonEl\.textContent = t\('documentAttach\.pickNone'\);\s*reasonEl\.hidden = false;/);

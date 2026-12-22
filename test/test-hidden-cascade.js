@@ -819,7 +819,7 @@ function collectTree() {
    * Die Elemente im Index, die ein Selektor meint - oder null, wenn er keines
    * benennt. Traegt die Datei der Schreibstelle selbst passendes Markup, gilt
    * nur dieses: `[data-picker-list]` steht in inventory.js UND in
-   * document-attach.js, und `listEl.hidden` in inventory.js meint das eigene.
+   * document-attach.ts, und `listEl.hidden` in inventory.js meint das eigene.
    * Erst ohne Treffer in der Datei zaehlt der ganze Baum (geteilte Komponenten).
    */
   const nodesFor = (selector, file) => {

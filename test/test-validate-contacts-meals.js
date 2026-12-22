@@ -9,7 +9,7 @@
  *          defaultEmptyBody, the routers, the central error handler;
  *          test/contacts-meals-app.js):
  *            - THE OWN CALLERS: the requests public/pages/contacts.js (form
- *              and vCard import), components/category-manager.js,
+ *              and vCard import), components/category-manager.ts,
  *              settings/pages/sync-contacts.js, public/pages/meals.js (after
  *              its switch to a numeric `recipe_id`; that the dialog sends it
  *              is held in test:meals-cook, where the dialog runs) and

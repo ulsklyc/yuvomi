@@ -169,7 +169,18 @@ export function healthSource() {
 }
 
 /**
- * TRANSITIONAL (goes with healthSource): the code as Node runs it, with the room the types
+ * TRANSITIONAL: a component of public/components/ as the suites that read it as text knew it
+ * before its types (phase 4, R3): the code Node runs, the room of the types closed up. Goes
+ * with those readers when the component is redrawn.
+ * @param {string} name  the file without its ending
+ * @returns {string}
+ */
+export function componentSource(name) {
+  return typesClosedUp(readFileSync(join(PAGES_DIR, '../components', `${name}.ts`), 'utf8'));
+}
+
+/**
+ * TRANSITIONAL (goes with healthSource and componentSource): the code as Node runs it, with the room the types
  * took closed up. Node strips a type to blanks of the same length; here each blanked stretch
  * goes with the blanks around it on its line, one blank stays where two words or a `=`, `{`, `}`
  * meet, and a cast left alone in its parentheses (`(el as T).focus()`) drops them. Strings and

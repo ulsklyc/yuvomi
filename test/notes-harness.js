@@ -15,7 +15,7 @@ import { setPermissions, clearPermissions } from '../public/permissions.ts';
 import { renderMarkdownLight } from '../public/utils/html.ts';
 import { installGlobals, settle, stage, PlainEvent } from './overview-harness/stage.js';
 
-// category-manager.js (aus dem Kategorie-Dialog) erbt beim Laden von HTMLElement.
+// category-manager.ts (aus dem Kategorie-Dialog) erbt beim Laden von HTMLElement.
 globalThis.HTMLElement = globalThis.HTMLElement ?? /** @type {any} */ (class {});
 globalThis.customElements = globalThis.customElements ?? /** @type {any} */ ({ define() {}, get() {} });
 

@@ -653,7 +653,7 @@ test('English and French user multi-select none labels are localized', () => {
 // Strichen („- Niemand -") - ein Platzhalter-Gesicht neben echten Initialen.
 // Geprueft am gerenderten Markup der Komponente und am Wortlaut jeder Sprache.
 test('user multi-select: „Niemand" ohne Avatar und ohne Strich-Dekoration', () => {
-  const src = read('../public/components/user-multi-select.js');
+  const src = read('../public/components/user-multi-select.ts');
   const start = src.indexOf('export function renderUserMultiSelect(');
   const body = src.slice(start, src.indexOf('\n}', start));
   const none = /<label class="([^"]*)">\s*<input[^>]*user-ms__none[^>]*>([\s\S]*?)<\/label>/.exec(body);
@@ -2652,7 +2652,7 @@ test('admin-system leaf owns the app name next to the read-only version rows', (
 });
 
 test('Shopping uses the shared category manager component (Audit F-15)', () => {
-  const component = read('../public/components/category-manager.js');
+  const component = read('../public/components/category-manager.ts');
   assert.match(component, /customElements\.define\(\s*'yuvomi-category-manager'/);
   assert.match(component, /import \{ api \} from '\/api\.js'/);
   // `t` unter den Importen, nicht die Schreibweise der Zeile: seit #1859 steht
@@ -2666,7 +2666,7 @@ test('Shopping uses the shared category manager component (Audit F-15)', () => {
   assert.doesNotMatch(component, /#[0-9a-f]{6}/i);
 
   const shopping = pageSource('shopping');
-  assert.match(shopping, /components\/category-manager\.js/);
+  assert.match(shopping, /components\/category-manager\.ts/);
   assert.match(shopping, /<yuvomi-category-manager>/);
   assert.match(shopping, /basePath: '\/shopping\/categories'/);
   assert.match(shopping, /shopping\.manageCategories/);
@@ -10245,7 +10245,7 @@ test('holiday chips derive readable ink from each configured color', () => {
 
 test('user-selected avatar colors derive readable text ink', () => {
   const dashboard = overviewBuildSource();
-  const multiSelect = read('../public/components/user-multi-select.js');
+  const multiSelect = read('../public/components/user-multi-select.ts');
   const color = read('../public/utils/color.ts');
 
   // Single source of truth for the neutral avatar fallback (concrete hex —
@@ -12683,7 +12683,7 @@ test('jeder Nutzer des Category-Managers liefert seinen eigenen Folgentext', () 
   for (const file of walk()) {
     const src = readFileSync(file, 'utf8').replace(/\r/g, '');
     const label = decodeURIComponent(file.href.slice(base.href.length));
-    if (label === 'components/category-manager.js') continue;
+    if (label === 'components/category-manager.ts') continue;
     if (!src.includes('yuvomi-category-manager')) continue;
     // JEDER configure()-Aufruf der Datei, nicht der erste: eine Seite darf zwei
     // Manager mounten, und der zweite waere sonst ungeprueft durchgelaufen.
@@ -12743,7 +12743,7 @@ test('jeder Nutzer des Category-Managers liefert seinen eigenen Folgentext', () 
 // Element entsteht je Oeffnen neu und wird mit dem Overlay verworfen.
 test('kein Nutzer des Category-Managers meldet sich vom Aenderungs-Ereignis ab', () => {
   const nutzer = walkJsFiles('../public/').filter((file) => (
-    file !== '../public/components/category-manager.js' && read(file).includes('yuvomi-category-manager')
+    file !== '../public/components/category-manager.ts' && read(file).includes('yuvomi-category-manager')
   ));
 
   // Faellt die Erkennung aus, soll der Test das sagen und nicht still bestehen.
@@ -12844,7 +12844,7 @@ test('shopping: eine ueberholte Artikel-Antwort fasst den Stand nicht mehr an', 
 // (so macht es budget).
 test('kein Nutzer des Category-Managers verschluckt den Fehler seiner Auffrischung', () => {
   const nutzer = walkJsFiles('../public/').filter((file) => (
-    file !== '../public/components/category-manager.js' && read(file).includes('yuvomi-category-manager')
+    file !== '../public/components/category-manager.ts' && read(file).includes('yuvomi-category-manager')
   ));
   assert.ok(nutzer.length >= 5, `nur ${nutzer.length} Nutzer des Category-Managers gefunden`);
 
@@ -17973,7 +17973,7 @@ test('das Wochenraster der Kueche schneidet keine Karte ab', () => {
  * ──────────────────────────────────────────────────────────────────────────── */
 test('der Mehr-Knopf der Aufgabenzeile steht auf jedem Geraet, und das Detail traegt dieselben Wege (#925, R18/D6)', () => {
   const page   = read('../public/pages/tasks.js');
-  const detail = read('../public/components/task-detail.js');
+  const detail = read('../public/components/task-detail.ts');
   const css    = read('../public/styles/tasks.css');
 
   // 1. KEINE REGEL BLENDET DEN MEHR-KNOPF AUS (Critique 2026-10-16). Bis hier
@@ -19303,7 +19303,7 @@ test('PAGE composition: there is no toolbar rail element anywhere under public/'
 // Gefunden auf einem echten Mobilgeraet (Schichtplan v3, Symbol-Feld): die CSS
 // setzte `display:flex; flex-direction:column; max-height:inherit;
 // min-height:0` auf `.icon-picker__form`, das erzeugte Markup in
-// buildDialog() (public/components/icon-picker.js) baut aber einen Wrapper
+// buildDialog() (public/components/icon-picker.ts) baut aber einen Wrapper
 // mit der Klasse `.icon-picker__body`. Ohne Treffer griff die Flex/Scroll-
 // Kette nie: das Ergebnis-Raster wuchs auf seine natuerliche Hoehe statt zu
 // scrollen, und die Fusszeile (Loeschen/Abbrechen) landete unterhalb des
@@ -19313,7 +19313,7 @@ test('PAGE composition: there is no toolbar rail element anywhere under public/'
 // dem Desktop blieb genug Raum, dass es nie auffiel.
 // --------------------------------------------------------------------------
 test('die Scroll-Klasse der Symbolauswahl-CSS trifft einen wirklich erzeugten Wrapper', () => {
-  const js = read('../public/components/icon-picker.js');
+  const js = read('../public/components/icon-picker.ts');
   const css = read('../public/styles/icon-picker.css');
 
   const wrapperMatch = /<div class="(icon-picker__\w+)">/.exec(js);
@@ -19619,8 +19619,8 @@ test('dashboard: Timer und Listener haengen am Signal des eigenen Aufbaus, nicht
 /**
  * Fassaden, die den Dialog schliessen, ohne aus `modal.js` zu kommen.
  *
- * `closeDetailView()` in `components/detail-view.js` delegiert an `closeModal()`
- * (dort am Ende von `closeDetailView`), und `task-detail.js` importiert es -
+ * `closeDetailView()` in `components/detail-view.ts` delegiert an `closeModal()`
+ * (dort am Ende von `closeDetailView`), und `task-detail.ts` importiert es -
  * fuer den Guard sah dieser Weg nach gar keinem Schliessen aus (Review zu
  * #1070).
  *
@@ -19678,7 +19678,7 @@ function schliessNamen(lines, griffe = []) {
   for (const block of quelle.matchAll(/import\s*\{([\s\S]*?)\}\s*from\s*'\/components\/modal\.js'/g)) {
     for (const m of block[1].matchAll(/closeModal\s+as\s+([A-Za-z_]\w*)/g)) namen.add(m[1]);
   }
-  // DAS `close` EINER DETAILANSICHT-AKTION (#1083). detail-view.js reicht jeder
+  // DAS `close` EINER DETAILANSICHT-AKTION (#1083). detail-view.ts reicht jeder
   // Aktion `closeDetailView` als `close` herein: `onClick: async ({ close }) => {
   // await close({ force: true }); await removeItem(item); }`. Unter diesem Namen
   // war es fuer den Guard kein Schliessen. Gezaehlt wird nur, was aus einem
@@ -21708,8 +21708,8 @@ const ALIAS_PENDING = new Set([
   '../public/pages/rewards/money/plan.ts', '../public/pages/rewards/money/request.ts',
   '../public/pages/calendar/event-form.ts', '../public/pages/setup/index.ts',
   '../public/pages/join/index.ts', '../public/pages/login/index.ts', '../public/pages/reset-password/index.ts',
-  '../public/pages/forgot-password/index.ts', '../public/components/user-multi-select.js',
-  '../public/components/tag-manager.js',
+  '../public/pages/forgot-password/index.ts', '../public/components/user-multi-select.ts',
+  '../public/components/tag-manager.ts',
 ]);
 
 test('R17 E6: Dialog-Markup traegt `.form-label`/`.form-input`, nicht die Alias-Klassen', () => {
@@ -22393,10 +22393,10 @@ test('keine Seite zeigt den Text des Servers ohne Zuordnung, die offenen stehen 
   // Der Einkauf steht als Ordner: der Zaehler schluesselt echte Dateipfade, `pages/shopping.js` gibt es nicht mehr.
   const shoppingParts = pageSourceFiles().filter((file) => file.startsWith('shopping/')).map((file) => `pages/${file}`);
   assert.ok(shoppingParts.length > 1, 'Reichweite: die Teile des Einkaufs stehen');
-  for (const name of [...shoppingParts, 'pages/waste.js', 'pages/health.js', 'settings/pages/modules-health.js', 'utils/kitchen-transfer.ts', 'components/category-manager.js',
+  for (const name of [...shoppingParts, 'pages/waste.js', 'pages/health.js', 'settings/pages/modules-health.js', 'utils/kitchen-transfer.ts', 'components/category-manager.ts',
     'pages/documents.js', 'utils/document-folder-delete.ts', 'pages/subscriptions.js',
     'pages/inventory.js', 'pages/notes.js', 'pages/contacts.js', 'pages/birthdays.js', 'pages/tasks.js',
-    'components/task-detail.js', 'components/modal.js', 'pages/schedule.js',
+    'components/task-detail.ts', 'components/modal.js', 'pages/schedule.js',
     'components/quick-links-manager.ts', 'settings/pages/modules-kitchen.js', 'pages/calendar.js',
     'settings/pages/admin-immich.js', 'pages/dashboard.js', 'pages/meals.js', 'pages/pantry.js']) {
     assert.equal(SERVER_TEXT_OPEN.has(name), false, `${name} steht auf 0 und gehoert nicht in die Liste`);

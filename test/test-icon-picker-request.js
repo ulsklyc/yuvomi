@@ -53,7 +53,7 @@ async function setup() {
     location: { pathname: '/settings/modules/health' },
     lucide: { icons: { Syringe: [], Pill: [] } },
   };
-  const mod = await import(`../public/components/icon-picker.js?t=${Date.now()}-${Math.random()}`);
+  const mod = await import(`../public/components/icon-picker.ts?t=${Date.now()}-${Math.random()}`);
   const shown = [];
   mod.__test.setPresenter((current, resolve) => {
     const dialog = { isConnected: true };

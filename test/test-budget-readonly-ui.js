@@ -980,7 +980,7 @@ const belegLink = (id, name, art = 'preview') => (node) => (
 test('Buchung: die Leseansicht zeigt jeden Wert des Bearbeiten-Dialogs', async () => {
   const previousFormatLocale = globalThis.__formatLocale;
   globalThis.__formatLocale = 'de-DE';
-  const echt = await import('../public/components/user-multi-select.js');
+  const echt = await import('../public/components/user-multi-select.ts');
   const vorher = { ...budget.state };
   const vorherPicker = globalThis.__renderUserMultiSelect;
   globalThis.__renderUserMultiSelect = echt.renderUserMultiSelect;

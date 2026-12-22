@@ -70,10 +70,9 @@ warmStyle(STYLE);
  * Ablage auf /documents ohne vorher geoeffnetes Anhangsfeld aus wie Fliesstext
  * (kein Rahmen, kein Polster). Wer sie rendert, haelt sie hiermit unsichtbar,
  * bis das Blatt da ist - dieselbe Garantie wie im Feld selbst.
- * @param {Element|null} el - die gerenderte `.document-dropzone`
- * @returns {Promise<void>}
+ * @param el - die gerenderte `.document-dropzone`
  */
-export function holdDocumentAttachStyle(el) {
+export function holdDocumentAttachStyle(el: Element | null): Promise<void> {
   return holdUntilStyled(el, STYLE);
 }
 
@@ -97,17 +96,33 @@ const ACCEPT = [
 
 const FIELD_CLASS = 'doc-attach';
 
+/** Ein verknüpftes Dokument, wie die Datensätze der Aufrufer es tragen. */
+export interface LinkedAttachment {
+  document_id?: number | null;
+  name?: string | null;
+  original_name?: string | null;
+  mime_type?: string | null;
+}
+
+export interface DocumentAttachFieldOptions {
+  /** Bereits verknüpfte Dokumente. */
+  attachments?: LinkedAttachment[];
+  /** Feld-Beschriftung. */
+  label?: string;
+  /**
+   * Hinweistext unter den Aktionen. Ohne ihn steht der allgemeine Hinweis da -
+   * der nennt das Hochladen und entfällt deshalb, wo es nicht angeboten wird.
+   */
+  hint?: string;
+  /** Lucide-Icon der leeren Fläche. */
+  icon?: string;
+  /** Hoechstzahl der Belege, 0 = unbegrenzt. */
+  maxItems?: number;
+}
+
 /**
  * HTML des Beleg-Felds. Gehört in den Modal-Content.
- * @param {object} options
- * @param {object[]} [options.attachments] - bereits verknüpfte Dokumente
- * @param {string} [options.label] - Feld-Beschriftung
- * @param {string} [options.hint] - Hinweistext unter den Aktionen. Ohne ihn
- *        steht der allgemeine Hinweis da - der nennt das Hochladen und entfällt
- *        deshalb, wo es nicht angeboten wird.
- * @param {string} [options.icon] - Lucide-Icon der leeren Fläche
- * @param {number} [options.maxItems] - Hoechstzahl der Belege, 0 = unbegrenzt
- * @returns {string} leer, wenn das Dokumente-Modul nicht einmal lesbar ist
+ * @returns leer, wenn das Dokumente-Modul nicht einmal lesbar ist
  */
 export function renderDocumentAttachField({
   attachments = [],
@@ -115,7 +130,7 @@ export function renderDocumentAttachField({
   hint,
   icon = 'paperclip',
   maxItems = 0,
-} = {}) {
+}: DocumentAttachFieldOptions = {}): string {
   if (pathAccess('/documents') === 'none') return '';
   const canUpload = mayWritePath('/documents');
   const hintText = hint ?? (canUpload ? t('documentAttach.hint', { size: maxUploadMb() }) : '');
@@ -163,10 +178,8 @@ export function renderDocumentAttachField({
  * Bei `read` und `write` öffnet der Link das Dokument; Lösen und Hochladen
  * gibt es hier nicht, eine Leseansicht bietet keine Handlung an.
  *
- * @param {object[]} attachments - `{ document_id, name, original_name, mime_type }`
- * @returns {HTMLElement|null}
  */
-export function attachmentLinksNode(attachments = []) {
+export function attachmentLinksNode(attachments: LinkedAttachment[] | null = []): HTMLElement | null {
   if (pathAccess('/documents') === 'none') return null;
   // Ohne Leserecht auf die Dokumente kommt `attachments: null` (#1358): kein
   // Beleg und keine Anzahl, also auch keine Zeile und kein Hinweis. Eine Zeile
@@ -195,6 +208,63 @@ export function attachmentLinksNode(attachments = []) {
   return wrap;
 }
 
+type DocumentVisibility = string | null | undefined;
+
+export interface DocumentAttachBindOptions {
+  /**
+   * Dokument-Kategorie für neue Uploads. Ein fester String (Standard) oder eine
+   * Funktion, die bei jedem commit() frisch ausgewertet wird - für Aufrufer mit
+   * einem Kategorie-Auswahlfeld im Formular (z. B. Inventar).
+   */
+  category?: string | (() => string | null | undefined);
+  /**
+   * Schlüssel des Systemordners, in dem das Modul seine Belege ablegt
+   * ('budget', 'tasks', ...). Er bestimmt, WELCHER Ordner gemeint ist;
+   * `folderName` ist nur dessen Beschriftung, falls er erst noch entstehen muss.
+   * Vor Migration v157 trug der Name selbst die Identität, und zwei Sprachen
+   * ergaben zwei Ordner.
+   */
+  folderKey?: string;
+  /** Beschriftung für einen neu entstehenden Ordner. */
+  folderName?: string;
+  /**
+   * Sichtbarkeit neuer Uploads. Fester String oder eine Funktion, die bei jedem
+   * commit() frisch ausgewertet wird - fuer Formulare, in denen die Sichtbarkeit
+   * des Datensatzes selbst noch umgestellt werden kann.
+   */
+  visibility?: string | (() => DocumentVisibility);
+  /** Nur fuer `restricted` ausgewertet: wer das Dokument sehen darf. */
+  allowedMemberIds?: (() => number[]) | null;
+  /** Anzeigename des Uploads. */
+  documentName?: ((file: File) => string) | null;
+  maxFileSize?: number;
+}
+
+export interface DocumentAttachController {
+  documentIds: () => number[];
+  isDirty: () => boolean;
+  commit: () => Promise<number[]>;
+}
+
+/** Ein Eintrag des Felds: abgelegtes Dokument oder wartender Upload. */
+interface AttachItem {
+  kind: 'document' | 'file';
+  id?: number;
+  name: string;
+  mime?: string;
+  file?: File;
+}
+
+/** Ein Dokument aus `GET /documents`, soweit die Auswahl es liest. */
+interface PickableDocument {
+  id: number;
+  name: string;
+  original_name?: string | null;
+  mime_type?: string | null;
+  folder_name?: string | null;
+  created_at?: string | null;
+}
+
 /**
  * Verdrahtet das Feld und gibt einen Controller zurück.
  *
@@ -202,29 +272,9 @@ export function attachmentLinksNode(attachments = []) {
  * und die Beschriftungs-ID ist fest. Zwei Beleg-Felder in einem Modal gäbe es
  * bisher nirgends - käme das auf, braucht render() eine Instanz-ID.
  *
- * @param {HTMLElement} panel - Container, in dem das Feld steckt
- * @param {object} options
- * @param {string|Function} [options.category] - Dokument-Kategorie für neue
- *        Uploads. Ein fester String (Standard) oder eine Funktion, die bei
- *        jedem commit() frisch ausgewertet wird - für Aufrufer mit einem
- *        Kategorie-Auswahlfeld im Formular (z. B. Inventar).
- * @param {string} [options.folderKey] - Schlüssel des Systemordners, in dem das
- *        Modul seine Belege ablegt ('budget', 'tasks', ...). Er bestimmt, WELCHER
- *        Ordner gemeint ist; `folderName` ist nur dessen Beschriftung, falls er
- *        erst noch entstehen muss. Vor Migration v157 trug der Name selbst die
- *        Identität, und zwei Sprachen ergaben zwei Ordner.
- * @param {string} [options.folderName] - Beschriftung für einen neu entstehenden Ordner
- * @param {string|Function} [options.visibility] - Sichtbarkeit neuer Uploads.
- *        Fester String oder eine Funktion, die bei jedem commit() frisch
- *        ausgewertet wird - fuer Formulare, in denen die Sichtbarkeit des
- *        Datensatzes selbst noch umgestellt werden kann.
- * @param {Function} [options.allowedMemberIds] - () => number[], nur fuer
- *        `restricted` ausgewertet: wer das Dokument sehen darf.
- * @param {Function} [options.documentName] - (file) => Anzeigename des Uploads
- * @param {number} [options.maxFileSize]
- * @returns {{ commit: Function, documentIds: Function, isDirty: Function }|null}
+ * @param panel - Container, in dem das Feld steckt
  */
-export function bindDocumentAttachField(panel, {
+export function bindDocumentAttachField(panel: HTMLElement, {
   category = 'other',
   folderKey = '',
   folderName = '',
@@ -232,16 +282,16 @@ export function bindDocumentAttachField(panel, {
   allowedMemberIds = null,
   documentName = null,
   maxFileSize = maxUploadBytes(),
-} = {}) {
-  const field = panel?.querySelector('[data-doc-attach]');
+}: DocumentAttachBindOptions = {}): DocumentAttachController | null {
+  const field = panel?.querySelector<HTMLElement>('[data-doc-attach]');
   if (!field) return null;
   holdUntilStyled(field, STYLE);
 
-  const chipsEl = field.querySelector('[data-doc-attach-chips]');
-  const emptyEl = field.querySelector('[data-doc-attach-empty]');
+  const chipsEl = field.querySelector<HTMLElement>('[data-doc-attach-chips]')!;
+  const emptyEl = field.querySelector<HTMLElement>('[data-doc-attach-empty]')!;
   // Fehlt das Dateifeld, hat render() das Hochladen nicht angeboten (kein
   // Schreibrecht auf Dokumente) - dann bleibt auch jede Verdrahtung dafuer aus.
-  const fileInput = field.querySelector('[data-doc-attach-input]');
+  const fileInput = field.querySelector<HTMLInputElement>('[data-doc-attach-input]');
   const initialIds = readInitialIds(field);
   // 0 = unbegrenzt. Bei 1 nimmt das Feld genau einen Beleg an (Zahlungsnachweis:
   // das Datenmodell hat dort eine einzelne Spalte, ein zweiter Beleg ginge beim
@@ -253,7 +303,7 @@ export function bindDocumentAttachField(panel, {
   // Reihenfolge des Hinzufügens entspricht:
   //   { kind: 'document', id, name }  - existiert bereits serverseitig
   //   { kind: 'file', file, name }    - wird erst bei commit() hochgeladen
-  const items = initialIds.map((entry) => ({ kind: 'document', id: entry.id, name: entry.name, mime: entry.mime || '' }));
+  const items: AttachItem[] = initialIds.map((entry) => ({ kind: 'document', id: entry.id, name: entry.name, mime: entry.mime || '' }));
 
   const renderChips = () => {
     chipsEl.replaceChildren();
@@ -285,7 +335,7 @@ export function bindDocumentAttachField(panel, {
   };
 
   /** Nimmt einen Eintrag auf; bei maxItems=1 ersetzt er den bisherigen. */
-  const addItem = (item) => {
+  const addItem = (item: AttachItem) => {
     if (maxItems === 1) items.length = 0;
     else if (maxItems && items.length >= maxItems) {
       window.yuvomi?.showToast(t('documentAttach.limitReached', { count: maxItems }), 'danger');
@@ -296,7 +346,7 @@ export function bindDocumentAttachField(panel, {
   };
 
   chipsEl.addEventListener('click', (event) => {
-    const button = event.target.closest('[data-doc-attach-remove]');
+    const button = (event.target as Element).closest<HTMLElement>('[data-doc-attach-remove]');
     if (!button) return;
     items.splice(Number(button.dataset.docAttachRemove), 1);
     renderChips();
@@ -313,20 +363,20 @@ export function bindDocumentAttachField(panel, {
     renderChips();
   });
 
-  field.querySelector('[data-doc-attach-pick]').addEventListener('click', async () => {
-    const alreadyLinked = new Set(items.filter((i) => i.kind === 'document').map((i) => i.id));
+  field.querySelector('[data-doc-attach-pick]')!.addEventListener('click', async () => {
+    const alreadyLinked = new Set(items.filter((i) => i.kind === 'document').map((i) => i.id!));
     const picked = await openDocumentPicker(panel, { excludeIds: alreadyLinked, single: maxItems === 1 });
-    for (const doc of picked) {
+    for (const doc of picked!) {
       if (!addItem({ kind: 'document', id: doc.id, name: doc.name, mime: doc.mime_type || '' })) break;
     }
-    if (picked.length) renderChips();
+    if (picked!.length) renderChips();
   });
 
   renderChips();
 
   return {
     /** IDs ohne Upload - für Aufrufer, die nur den aktuellen Stand brauchen. */
-    documentIds: () => items.filter((i) => i.kind === 'document').map((i) => i.id),
+    documentIds: () => items.filter((i) => i.kind === 'document').map((i) => i.id!),
 
     /** true, sobald noch nicht hochgeladene Dateien warten. */
     isDirty: () => items.some((i) => i.kind === 'file'),
@@ -336,7 +386,6 @@ export function bindDocumentAttachField(panel, {
      * Wirft, wenn ein Upload fehlschlägt - der Aufrufer soll dann nicht
      * speichern, sonst stünde die Buchung ohne den Beleg da, den der Nutzer
      * angehängt zu haben glaubt.
-     * @returns {Promise<number[]>}
      */
     async commit() {
       for (const item of items) {
@@ -346,14 +395,14 @@ export function bindDocumentAttachField(panel, {
         // Speichern noch umgestellt worden sein.
         const vis = typeof visibility === 'function' ? visibility() : visibility;
         const res = await api.post('/documents', {
-          name: documentName ? documentName(item.file) : item.file.name,
+          name: documentName ? documentName(item.file!) : item.file!.name,
           description: '',
           category: typeof category === 'function' ? category() : category,
           visibility: vis,
           status: 'active',
           allowed_member_ids: vis === 'restricted' && allowedMemberIds ? allowedMemberIds() : [],
-          original_name: item.file.name,
-          content_data: await readFileAsDataUrl(item.file),
+          original_name: item.file!.name,
+          content_data: await readFileAsDataUrl(item.file!),
           ...(folderKey ? { folder_key: folderKey } : {}),
           ...(folderName ? { folder_name: folderName } : {}),
         });
@@ -363,7 +412,7 @@ export function bindDocumentAttachField(panel, {
         item.mime = res.data?.mime_type || item.file?.type || '';
         delete item.file;
       }
-      return items.filter((i) => i.id).map((i) => i.id);
+      return items.filter((i) => i.id).map((i) => i.id!);
     },
   };
 }
@@ -374,11 +423,8 @@ export function bindDocumentAttachField(panel, {
  * gezeichnet hat - ohne Schreibrecht auf Dokumente haengt am Feld also auch
  * kein `drop`, und eine hineingezogene Datei wird gar nicht erst angenommen.
  *
- * @param {HTMLElement} field
- * @param {HTMLInputElement} fileInput
- * @param {(files: FileList|File[]) => void} acceptFiles
  */
-function wireUpload(field, fileInput, acceptFiles) {
+function wireUpload(field: HTMLElement, fileInput: HTMLInputElement, acceptFiles: (files: FileList | null) => void) {
   field.querySelector('[data-doc-attach-upload]')?.addEventListener('click', () => fileInput.click());
 
   fileInput.addEventListener('change', () => {
@@ -391,7 +437,7 @@ function wireUpload(field, fileInput, acceptFiles) {
   // Datei sonst im Tab und verwirft dabei das ausgefüllte Formular darunter -
   // deshalb hängt der Abbruch am Feld und nicht am Fenster: Dateien, die
   // woanders landen, gehen weiterhin ihren eigenen Weg.
-  const setDragging = (on) => field.classList.toggle('doc-attach--dragging', on);
+  const setDragging = (on: boolean) => field.classList.toggle('doc-attach--dragging', on);
   field.addEventListener('dragover', (event) => {
     if (!event.dataTransfer?.types?.includes('Files')) return;
     event.preventDefault();
@@ -401,7 +447,7 @@ function wireUpload(field, fileInput, acceptFiles) {
   field.addEventListener('dragleave', (event) => {
     // Nur, wenn der Zeiger das Feld wirklich verlässt - beim Wechsel zwischen
     // Kindelementen feuert dragleave sonst und das Feld flackert.
-    if (field.contains(event.relatedTarget)) return;
+    if (field.contains(event.relatedTarget as Node | null)) return;
     setDragging(false);
   });
   field.addEventListener('drop', (event) => {
@@ -413,7 +459,7 @@ function wireUpload(field, fileInput, acceptFiles) {
 }
 
 /** Liest die von renderDocumentAttachField hinterlegte Vorbelegung. */
-function readInitialIds(field) {
+function readInitialIds(field: HTMLElement): { id: number; name: string; mime?: string }[] {
   try {
     return JSON.parse(field.dataset.docAttachInitial || '[]');
   } catch {
@@ -427,13 +473,14 @@ function readInitialIds(field) {
  * Bewusst ein Overlay im Panel und kein zweites Modal: Das geteilte Modal ist
  * nicht verschachtelbar, und ein zweites würde das Formular darunter schließen.
  *
- * @param {HTMLElement} panel
- * @param {object} options
- * @param {Set<number>} [options.excludeIds] - bereits verknüpfte Dokumente
- * @param {boolean} [options.single] - nur ein Dokument wählbar
- * @returns {Promise<object[]>} ausgewählte Dokumente
+ * @param options.excludeIds - bereits verknüpfte Dokumente
+ * @param options.single - nur ein Dokument wählbar
+ * @returns ausgewählte Dokumente
  */
-function openDocumentPicker(panel, { excludeIds = new Set(), single = false } = {}) {
+function openDocumentPicker(
+  panel: HTMLElement,
+  { excludeIds = new Set(), single = false }: { excludeIds?: Set<number>; single?: boolean } = {},
+): Promise<PickableDocument[] | null> {
   return new Promise((resolve) => {
     const overlay = document.createElement('div');
     overlay.className = 'doc-attach-picker';
@@ -466,23 +513,23 @@ function openDocumentPicker(panel, { excludeIds = new Set(), single = false } = 
       </div>`);
     panel.append(overlay);
     if (window.lucide) window.lucide.createIcons({ el: overlay });
-    const listEl = overlay.querySelector('[data-picker-list]');
-    const searchEl = overlay.querySelector('#doc-attach-picker-search');
-    const confirmEl = overlay.querySelector('[data-picker-confirm]');
-    const reasonEl = overlay.querySelector('[data-picker-reason]');
+    const listEl = overlay.querySelector<HTMLElement>('[data-picker-list]')!;
+    const searchEl = overlay.querySelector<HTMLInputElement>('#doc-attach-picker-search')!;
+    const confirmEl = overlay.querySelector<HTMLButtonElement>('[data-picker-confirm]')!;
+    const reasonEl = overlay.querySelector<HTMLElement>('[data-picker-reason]')!;
     // Der Auslöser bekommt den Fokus zurück - das Overlay liegt über einem
     // offenen Modal, sonst fiele der Fokus auf <body>.
-    const opener = document.activeElement;
+    const opener = document.activeElement as HTMLElement | null;
     // Das Formular darunter ist gesperrt, solange der Picker offen ist
     // (utils/background-inert.js). ERST den Ausloeser merken: wird sein
     // Vorfahr inert, gibt der Browser den Fokus ab, und `activeElement` waere
     // danach body. Die Freigabe kommt VOR der Fokus-Rueckgabe, auf ein inertes
     // Element ginge der Fokus nicht.
     const releaseBackground = inertOutside(overlay);
-    const selected = new Set();
-    let documents = [];
+    const selected = new Set<number>();
+    let documents: PickableDocument[] = [];
 
-    const close = (result) => {
+    const close = (result: PickableDocument[] | null) => {
       overlay.remove();
       releaseBackground();
       if (opener?.isConnected) opener.focus();
@@ -519,14 +566,14 @@ function openDocumentPicker(panel, { excludeIds = new Set(), single = false } = 
     };
 
     listEl.addEventListener('change', (event) => {
-      const box = event.target.closest('input[type="checkbox"]');
+      const box = (event.target as Element).closest<HTMLInputElement>('input[type="checkbox"]');
       if (!box) return;
       const id = Number(box.value);
       // Ein-Dokument-Feld: die neue Wahl ersetzt die alte, statt eine zweite
       // Checkbox stehen zu lassen, die beim Übernehmen ignoriert würde.
       if (single && box.checked) {
         selected.clear();
-        for (const other of listEl.querySelectorAll('input[type="checkbox"]')) {
+        for (const other of listEl.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')) {
           if (other !== box) other.checked = false;
         }
       }
@@ -544,7 +591,7 @@ function openDocumentPicker(panel, { excludeIds = new Set(), single = false } = 
       if (!selected.size) {
         reasonEl.textContent = t('documentAttach.pickNone');
         reasonEl.hidden = false;
-        listEl.querySelector('input[type="checkbox"]')?.focus();
+        listEl.querySelector<HTMLInputElement>('input[type="checkbox"]')?.focus();
         return;
       }
       close(documents.filter((doc) => selected.has(doc.id)));
@@ -557,7 +604,7 @@ function openDocumentPicker(panel, { excludeIds = new Set(), single = false } = 
     overlay.addEventListener('keydown', (event) => {
       if (event.key === 'Escape') { event.stopPropagation(); close([]); return; }
       if (event.key !== 'Tab') return;
-      const focusable = [...overlay.querySelectorAll('button, input')].filter((el) => !el.disabled);
+      const focusable = [...overlay.querySelectorAll<HTMLButtonElement | HTMLInputElement>('button, input')].filter((el) => !el.disabled);
       if (!focusable.length) return;
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
@@ -579,13 +626,13 @@ function openDocumentPicker(panel, { excludeIds = new Set(), single = false } = 
 }
 
 /** Zweitzeile eines Picker-Eintrags: Ordner und Datum, soweit vorhanden. */
-function pickerMeta(doc) {
+function pickerMeta(doc: PickableDocument) {
   return [doc.folder_name, doc.created_at ? dateText(doc.created_at) : '']
     .filter(Boolean)
     .join(' · ');
 }
 
-function readFileAsDataUrl(file) {
+function readFileAsDataUrl(file: File): Promise<string | ArrayBuffer | null> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(reader.result);

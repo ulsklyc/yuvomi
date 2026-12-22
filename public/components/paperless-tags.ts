@@ -2,16 +2,15 @@
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { paperlessControl, paperlessApiError } from '/components/paperless-dom.ts';
 import { api } from '/api.js';
+import type { Tag } from '../../types/paperless.d.ts';
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.ts';
 import { renderPageSearch, wirePageSearch } from '/utils/page-search.ts';
 import { openModal, closeModal, refocusAfterRender, captureModalContext, isModalContextCurrent } from '/components/modal.js';
 
 const ROOT = '/documents/dms/paperless';
-/** @param {string} name */
-const key = (name) => `documents.paperless.tags.${name}`;
-/** @param {unknown} error */
-function message(error) {
+const key = (name: string) => `documents.paperless.tags.${name}`;
+function message(error: unknown) {
   const err = paperlessApiError(error);
   const reason = err?.data?.reason;
   if (reason === 'paperless_tags_changed') return t(key('changed'));
@@ -23,8 +22,14 @@ function message(error) {
   return t('documents.paperless.errors.unavailable');
 }
 
-/** @param {{path: string, title: string, signal?: AbortSignal, onSaved?: () => unknown}} options */
-export function openPaperlessTags({ path, title, signal, onSaved = () => {} }) {
+export interface PaperlessTagsOptions {
+  path: string;
+  title: string;
+  signal?: AbortSignal;
+  onSaved?: () => unknown;
+}
+
+export function openPaperlessTags({ path, title, signal, onSaved = () => {} }: PaperlessTagsOptions) {
   openModal({ ...{
     title: t(key('title'), { name: title }), size: 'sm',
     content: `<form class="document-form" id="paperless-tags-form" novalidate>
@@ -41,41 +46,32 @@ export function openPaperlessTags({ path, title, signal, onSaved = () => {} }) {
         <button type="submit" class="btn btn--primary" disabled hidden>${esc(t('common.save'))}</button>
       </div>
     </form>`,
-    onSave(/** @type {HTMLElement} */ panel) {
+    onSave(panel: HTMLElement) {
       const context = captureModalContext();
       const current = () => !signal?.aborted && isModalContextCurrent(context);
-      const form = /** @type {HTMLFormElement} */ (paperlessControl(panel, 'form'));
-      const fieldset = /** @type {HTMLFieldSetElement} */ (paperlessControl(panel, 'fieldset'));
-      const list = /** @type {HTMLElement} */ (paperlessControl(panel, '[data-pl-tag-list]'));
-      const search = /** @type {HTMLInputElement} */ (paperlessControl(panel, '#pl-tag-search'));
-      const status = /** @type {HTMLElement} */ (paperlessControl(panel, '[data-pl-tag-status]'));
-      const error = /** @type {HTMLElement} */ (paperlessControl(panel, '[data-pl-tag-error]'));
-      const namesWarning = /** @type {HTMLElement} */ (paperlessControl(panel, '[data-pl-tag-names-warning]'));
-      const more = /** @type {HTMLButtonElement} */ (paperlessControl(panel, '[data-pl-tag-more]'));
-      const reload = /** @type {HTMLButtonElement} */ (paperlessControl(panel, '[data-pl-tag-reload]'));
-      const save = /** @type {HTMLButtonElement} */ (paperlessControl(panel, '[type="submit"]'));
-      /** @type {Map<number, import("../../types/paperless.d.ts").Tag>} */
-      let tags = new Map();
-      /** @type {Set<number>} */
-      let selected = new Set();
-      /** @type {number[]} */
-      let expected = [];
-      /** @type {Set<number>} */
-      let unresolved = new Set();
-      /** @type {number | undefined} */
-      let accountId;
-      /** @type {number | undefined} */
-      let catalogueFolderId;
-      /** @type {number[] | null} */
-      let editableTagIds = null;
+      const form = paperlessControl<HTMLFormElement>(panel, 'form');
+      const fieldset = paperlessControl<HTMLFieldSetElement>(panel, 'fieldset');
+      const list = paperlessControl<HTMLElement>(panel, '[data-pl-tag-list]');
+      const search = paperlessControl<HTMLInputElement>(panel, '#pl-tag-search');
+      const status = paperlessControl<HTMLElement>(panel, '[data-pl-tag-status]');
+      const error = paperlessControl<HTMLElement>(panel, '[data-pl-tag-error]');
+      const namesWarning = paperlessControl<HTMLElement>(panel, '[data-pl-tag-names-warning]');
+      const more = paperlessControl<HTMLButtonElement>(panel, '[data-pl-tag-more]');
+      const reload = paperlessControl<HTMLButtonElement>(panel, '[data-pl-tag-reload]');
+      const save = paperlessControl<HTMLButtonElement>(panel, '[type="submit"]');
+      let tags: Map<number, Tag> = new Map();
+      let selected: Set<number> = new Set();
+      let expected: number[] = [];
+      let unresolved: Set<number> = new Set();
+      let accountId: number | undefined;
+      let catalogueFolderId: number | undefined;
+      let editableTagIds: number[] | null = null;
       let page = 0;
       let canEdit = false;
       let busy = false;
       let ready = false;
-      /** @param {unknown} err */
-      const showError = (err) => { error.textContent = message(err); error.hidden = false; };
-      /** @param {boolean} value */
-      function lock(value) {
+      const showError = (err: unknown) => { error.textContent = message(err); error.hidden = false; };
+      function lock(value: boolean) {
         busy = value;
         // Only an in-flight operation locks Save. Readiness is checked on
         // submit so a failed load remains retryable with an explicit message.
@@ -114,7 +110,7 @@ export function openPaperlessTags({ path, title, signal, onSaved = () => {} }) {
           expected = result.data.tag_ids;
           unresolved = new Set(result.data.unresolved_tag_ids || []);
           selected = new Set(expected);
-          tags = new Map(result.data.tags.map((/** @type {import("../../types/paperless.d.ts").Tag} */ tag) => [tag.id, tag]));
+          tags = new Map(result.data.tags.map((tag: Tag) => [tag.id, tag]));
           accountId = result.data.account_id;
           catalogueFolderId = result.data.catalogue_folder_id;
           editableTagIds = result.data.editable_tag_ids ?? null;
@@ -132,7 +128,7 @@ export function openPaperlessTags({ path, title, signal, onSaved = () => {} }) {
       }
       const searchControl = wirePageSearch(panel, { id: 'pl-tag-search', onQuery: draw, delay: 0 });
       list.addEventListener('change', (event) => {
-        const input = /** @type {HTMLInputElement | null} */ (event.target);
+        const input = event.target as HTMLInputElement | null;
         if (busy || !canEdit || !input || !input.matches('input[type="checkbox"]')) return;
         const id = Number(input.value);
         if (input.checked) selected.add(id); else selected.delete(id);

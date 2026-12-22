@@ -20,7 +20,7 @@ const MAX_INTERVAL_MONTHS = 600;
 
 /** Starthilfe fuer den Symbol-Dialog (#873) - der volle Vorrat bleibt ueber
  *  die Suche erreichbar, das hier ist nur, was ohne Suchbegriff im Raster
- *  steht (siehe components/icon-picker.js#SUGGESTIONS). */
+ *  steht (siehe components/icon-picker.ts#SUGGESTIONS). */
 const ICON_SUGGESTIONS = [
   'syringe', 'shield-check', 'stethoscope', 'calendar-clock', 'heart-pulse',
   'activity', 'pill', 'thermometer', 'clipboard-list', 'droplet',
@@ -180,7 +180,7 @@ function openTypeModal(type) {
     onSave(panel) {
       panel.querySelector('#hpt-icon-trigger').addEventListener('click', async (event) => {
         const trigger = event.currentTarget;
-        const { openIconPicker } = await import('/components/icon-picker.js');
+        const { openIconPicker } = await import('/components/icon-picker.ts');
         const hidden = panel.querySelector('#hpt-icon');
         const chosen = await openIconPicker(hidden.value || null, { suggestions: ICON_SUGGESTIONS, owner: trigger });
         if (chosen === undefined) return; // Abbruch - nichts aendern

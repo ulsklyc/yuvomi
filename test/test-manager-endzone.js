@@ -37,8 +37,8 @@ globalThis.customElements = {
   get(name) { return defined.get(name); },
 };
 
-await import('../public/components/category-manager.js');
-await import('../public/components/tag-manager.js');
+await import('../public/components/category-manager.ts');
+await import('../public/components/tag-manager.ts');
 const CategoryManager = defined.get('yuvomi-category-manager');
 const TagManager = defined.get('yuvomi-tag-manager');
 // The test hooks take partial rows and fake nodes on purpose, as they did when the page was untyped JS; the parts themselves are typed.

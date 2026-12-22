@@ -1,22 +1,22 @@
 /** Saved Paperless views in Documents. Files and filters stay in Paperless. */
 import { paperlessControl, paperlessApiError } from '/components/paperless-dom.ts';
 import { api } from '/api.js';
-import { openPaperlessTags } from '/components/paperless-tags.js';
+import type { Document, Folder } from '../../types/paperless.d.ts';
+import { openPaperlessTags } from '/components/paperless-tags.ts';
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
 import { esc, REQUIRED_MARK } from '/utils/html.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { popoverMenuHtml, installPopoverMenus } from '/utils/popover-menu.ts';
-import { renderUserMultiSelect, bindUserMultiSelect, getSelectedUserIds } from '/components/user-multi-select.js';
+import { renderUserMultiSelect, bindUserMultiSelect, getSelectedUserIds } from '/components/user-multi-select.ts';
 import { rowActionHtml } from '/utils/row-action.ts';
 import { openModal, closeModal, confirmOverModal, captureModalContext, isModalContextCurrent, refocusAfterRender, reportFieldErrors, constraintErrors } from '/components/modal.js';
 
-/** @type {(message: string, options: {closeOnConfirm: boolean, confirmLabel: string}) => Promise<boolean>} */
-const confirmFolderRemoval = /** @type {(message: string, options: {closeOnConfirm: boolean, confirmLabel: string}) => Promise<boolean>} */ (/** @type {unknown} */ (confirmOverModal));
+type ConfirmFolderRemoval = (message: string, options: { closeOnConfirm: boolean, confirmLabel: string }) => Promise<boolean>;
+const confirmFolderRemoval = confirmOverModal as unknown as ConfirmFolderRemoval;
 const ROOT = '/documents/dms/paperless';
 const DISPLAY_FIELDS = ['created', 'added', 'modified', 'correspondent', 'document_type', 'tags', 'archive_serial_number', 'filename'];
-/** @param {import("../../types/paperless.d.ts").Document} doc @param {string[]} fields */
-function overviewFields(doc, fields) {
+function overviewFields(doc: Document, fields: string[]) {
   return fields.filter((field) => DISPLAY_FIELDS.includes(field)).map((field) => {
     let value = doc.display?.[field];
     if (typeof value === 'string' && ['created', 'added', 'modified'].includes(field)) {
@@ -25,20 +25,16 @@ function overviewFields(doc, fields) {
     return `<div class="paperless-folder__field" data-pl-field="${field}"><dt>${esc(t(`documents.paperless.fields.${field}`))}</dt><dd>${esc(value === null || value === undefined || value === '' ? '-' : String(value))}</dd></div>`;
   }).join('');
 }
-/** @param {string} name */
-const key = (name) => `documents.paperless.${name}`;
-/** @param {Element} el */
-const icons = (el) => window.lucide?.createIcons({ el });
-/** @type {Record<string, string>} */
-const ERRORS = {
+const key = (name: string) => `documents.paperless.${name}`;
+const icons = (el: Element) => window.lucide?.createIcons({ el });
+const ERRORS: Record<string, string> = {
   paperless_view_unsupported: 'unsupported', paperless_unavailable: 'unavailable',
   paperless_folder_not_found: 'gone', paperless_document_not_found: 'gone',
   paperless_account_not_found: 'gone', paperless_folder_changed: 'changed',
   paperless_share_confirmation: 'share', paperless_folder_invalid: 'invalid',
   paperless_preview_unsupported: 'preview',
 };
-/** @param {unknown} error */
-function sentence(error) {
+function sentence(error: unknown) {
   const err = paperlessApiError(error);
   if (err?.data?.reason === 'paperless_personal_token_required') return t('settings.liveFolders.tokenRequired');
   if (err?.data?.reason === 'paperless_dms_forbidden') return t('settings.liveFolders.dmsForbidden');
@@ -46,21 +42,29 @@ function sentence(error) {
   return t(key(`errors.${ERRORS[err?.data?.reason || ""] || (err?.status === 403 ? 'forbidden' : 'unavailable')}`));
 }
 
-/** @param {number | string} folderId @param {number | string} documentId @param {string} action */
-function paperlessMediaPath(folderId, documentId, action) {
+function paperlessMediaPath(folderId: number | string, documentId: number | string, action: string) {
   return `/api/v1${ROOT}/folders/${encodeURIComponent(folderId)}/documents/${encodeURIComponent(documentId)}/${action}`;
 }
 
+interface FolderAccount { id: number; name: string }
+interface FolderMember { id: number; display_name: string; avatar_color?: string | null }
+
+export interface PaperlessFoldersOptions {
+  sidebar: HTMLElement;
+  content: HTMLElement;
+  accounts?: FolderAccount[];
+  canManage?: boolean;
+  members?: FolderMember[];
+  userId?: number | null;
+  signal?: AbortSignal;
+  onActiveChange?: (active: boolean, folder?: Folder) => void;
+}
+
 /** Mount the Documents saved-view browser. */
-/** @param {{sidebar: HTMLElement, content: HTMLElement, accounts?: {id: number, name: string}[], canManage?: boolean,
- * members?: {id: number, display_name: string, avatar_color?: string | null}[], userId?: number | null, signal?: AbortSignal,
- * onActiveChange?: (active: boolean, folder?: import('../../types/paperless.d.ts').Folder) => void}} options */
 export async function mountPaperlessFolders({ sidebar, content, accounts = [], canManage = false, members = [], userId = null,
-  signal, onActiveChange = () => {} }) {
-  /** @type {import("../../types/paperless.d.ts").Folder[]} */
-  let folders = [];
-  /** @type {import("../../types/paperless.d.ts").Folder | null} */
-  let active = null;
+  signal, onActiveChange = () => {} }: PaperlessFoldersOptions) {
+  let folders: Folder[] = [];
+  let active: Folder | null = null;
   let page = 1;
   let serial = 0;
   let navSerial = 0;
@@ -76,8 +80,7 @@ export async function mountPaperlessFolders({ sidebar, content, accounts = [], c
     drawNav();
   }
 
-  /** @param {unknown} [error] */
-  function drawNav(error = null) {
+  function drawNav(error: unknown = null) {
     if (!alive()) return;
     sidebar.hidden = !folders.length && !(canManage && accounts.length) && !error;
     sidebar.replaceChildren();
@@ -112,8 +115,7 @@ export async function mountPaperlessFolders({ sidebar, content, accounts = [], c
     }
   }
 
-  /** @param {import("../../types/paperless.d.ts").Folder} folder @param {number} [requestedPage] */
-  async function show(folder, requestedPage = 1) {
+  async function show(folder: Folder, requestedPage: number = 1) {
     if (!alive()) return;
     const mine = ++serial;
     active = folder;
@@ -135,7 +137,7 @@ export async function mountPaperlessFolders({ sidebar, content, accounts = [], c
         <p class="form-hint">${esc(t(key('readOnly')))}</p>
         <p class="form-hint">${esc(t(`documents.visibility.${folder.visibility}`))}</p>
         <div class="row-carrier paperless-folder__documents">
-          ${(result.data || []).map((/** @type {import("../../types/paperless.d.ts").Document} */ doc) => {
+          ${(result.data || []).map((doc: Document) => {
             const external = /^https?:\/\//i.test(doc.url || '') ? doc.url : null;
             return `<article class="list-row paperless-folder__document">
               <i data-lucide="file-text" aria-hidden="true"></i>
@@ -173,8 +175,8 @@ export async function mountPaperlessFolders({ sidebar, content, accounts = [], c
 
   sidebar.addEventListener('click', (event) => {
     if (!(event.target instanceof Element)) return;
-    const chosen = /** @type {HTMLElement | null} */ (event.target.closest('[data-pl-folder]'));
-    const editButton = /** @type {HTMLElement | null} */ (event.target.closest('[data-pl-edit]'));
+    const chosen = event.target.closest<HTMLElement>('[data-pl-folder]');
+    const editButton = event.target.closest<HTMLElement>('[data-pl-edit]');
     if (chosen) { const folder = folders.find((f) => String(f.id) === chosen.dataset.plFolder); if (folder) show(folder); }
     else if (editButton) edit(folders.find((f) => String(f.id) === editButton.dataset.plEdit));
     else if (event.target.closest('[data-pl-add]')) edit();
@@ -184,11 +186,11 @@ export async function mountPaperlessFolders({ sidebar, content, accounts = [], c
   content.addEventListener('click', (event) => {
     if (!(event.target instanceof Element)) return;
     if (!active) return;
-    const download = /** @type {HTMLElement | null} */ (event.target.closest('[data-pl-download]'));
-    const external = /** @type {HTMLElement | null} */ (event.target.closest('[data-pl-external]'));
+    const download = event.target.closest<HTMLElement>('[data-pl-download]');
+    const external = event.target.closest<HTMLElement>('[data-pl-external]');
     if (download) { window.location.assign(download.dataset.plDownload || ''); return; }
     if (external) { window.open(external.dataset.plExternal || '', '_blank', 'noopener,noreferrer'); return; }
-    const tags = /** @type {HTMLElement | null} */ (event.target.closest('[data-pl-tags]'));
+    const tags = event.target.closest<HTMLElement>('[data-pl-tags]');
     if (tags) {
       const folder = active;
       openPaperlessTags({ path: `${ROOT}/folders/${folder.id}/documents/${encodeURIComponent(tags.dataset.plTags || '')}/tags`,
@@ -203,13 +205,22 @@ export async function mountPaperlessFolders({ sidebar, content, accounts = [], c
   return { close, refresh };
 }
 
-/** @param {{canManage: boolean, alive: () => boolean, accounts: {id: number, name: string}[], members: {id: number, display_name: string, avatar_color?: string | null}[],
- * userId: number | null, signal?: AbortSignal, options: AddEventListenerOptions, refresh: () => Promise<void>,
- * show: (folder: import('../../types/paperless.d.ts').Folder, page?: number) => Promise<void>, close: () => void,
- * activeFolder: () => import('../../types/paperless.d.ts').Folder | null}} context */
-function createFolderEditor({ canManage, alive, accounts, members, userId, signal, options, refresh, show, close, activeFolder }) {
-  /** @param {import("../../types/paperless.d.ts").Folder | null} [folder] */
-  return function edit(folder = null) {
+interface FolderEditorContext {
+  canManage: boolean;
+  alive: () => boolean;
+  accounts: FolderAccount[];
+  members: FolderMember[];
+  userId: number | null;
+  signal?: AbortSignal;
+  options: AddEventListenerOptions;
+  refresh: () => Promise<void>;
+  show: (folder: Folder, page?: number) => Promise<void>;
+  close: () => void;
+  activeFolder: () => Folder | null;
+}
+
+function createFolderEditor({ canManage, alive, accounts, members, userId, signal, options, refresh, show, close, activeFolder }: FolderEditorContext) {
+    return function edit(folder: Folder | null = null) {
     if (!canManage || !alive()) return;
     openModal({ ...{
       title: t(key(folder ? 'edit' : 'add')), size: 'sm',
@@ -236,31 +247,30 @@ function createFolderEditor({ canManage, alive, accounts, members, userId, signa
           <button type="submit" class="btn btn--primary" ${folder ? '' : 'disabled'}>${esc(t('common.save'))}</button>
         </div>
       </form>`,
-      onSave(/** @type {HTMLElement} */ panel) {
+      onSave(panel: HTMLElement) {
         const modalContext = captureModalContext();
         const current = () => alive() && isModalContextCurrent(modalContext);
-        const error = /** @type {HTMLElement} */ (paperlessControl(panel, '#pl-error'));
-        const submit = /** @type {HTMLButtonElement} */ (paperlessControl(panel, '[type="submit"]'));
+        const error = paperlessControl<HTMLElement>(panel, '#pl-error');
+        const submit = paperlessControl<HTMLButtonElement>(panel, '[type="submit"]');
         bindUserMultiSelect(panel, 'pl-members');
-        const visibility = /** @type {HTMLSelectElement} */ (paperlessControl(panel, '#pl-visibility'));
-        const consent = /** @type {HTMLElement} */ (paperlessControl(panel, '#pl-consent'));
-        const confirm = /** @type {HTMLInputElement} */ (paperlessControl(panel, '#pl-confirm'));
+        const visibility = paperlessControl<HTMLSelectElement>(panel, '#pl-visibility');
+        const consent = paperlessControl<HTMLElement>(panel, '#pl-consent');
+        const confirm = paperlessControl<HTMLInputElement>(panel, '#pl-confirm');
         const updateAudience = () => {
           const selected = getSelectedUserIds(panel, 'pl-members');
           const wider = folder?.visibility !== 'family' && (visibility.value === 'family'
             || (visibility.value === 'restricted' && selected.some((id) => id !== userId
               && !folder?.allowed_member_ids?.includes(id))));
-          /** @type {HTMLElement} */ (paperlessControl(panel, '#pl-members')).hidden = visibility.value !== 'restricted';
+          paperlessControl<HTMLElement>(panel, '#pl-members').hidden = visibility.value !== 'restricted';
           consent.hidden = !wider;
           confirm.checked = false;
           confirm.required = wider;
         };
         visibility.addEventListener('change', updateAudience, options);
-        /** @type {HTMLElement} */ (paperlessControl(panel, '#pl-members')).addEventListener('change', updateAudience, options);
+        paperlessControl<HTMLElement>(panel, '#pl-members').addEventListener('change', updateAudience, options);
         updateAudience();
-        /** @param {unknown} err */
-        const showError = (err) => { error.textContent = sentence(err); error.hidden = false; };
-        const { selectedTags, tagSource } = folder ? { selectedTags: new Set(), tagSource: () => false }
+        const showError = (err: unknown) => { error.textContent = sentence(err); error.hidden = false; };
+        const { selectedTags, tagSource } = folder ? { selectedTags: new Set<number>(), tagSource: () => false }
           : bindFolderSourcePicker({ panel, current, signal, options, submit, showError, error });
         panel.querySelector('[data-pl-remove]')?.addEventListener('click', async () => {
           if (!current()) return;
@@ -276,26 +286,25 @@ function createFolderEditor({ canManage, alive, accounts, members, userId, signa
             refocusAfterRender();
           } catch (err) { if (alive()) window.yuvomi?.showToast(sentence(err), 'danger'); }
         }, options);
-        /** @type {HTMLFormElement} */ (paperlessControl(panel, 'form')).addEventListener('submit', async (event) => {
+        paperlessControl<HTMLFormElement>(panel, 'form').addEventListener('submit', async (event) => {
           event.preventDefault();
           if (!current() || submit.disabled) return;
-          if (reportFieldErrors(constraintErrors(/** @type {HTMLFormElement} */ (event.currentTarget)))) return;
+          if (reportFieldErrors(constraintErrors(event.currentTarget as HTMLFormElement))) return;
           if (!folder && tagSource() && !selectedTags.size) {
             reportFieldErrors([[paperlessControl(panel, '[data-pl-filter-tags]'), t('common.required')]]);
             return;
           }
-          /** @type {{name: string, visibility: string, confirm_share: boolean, allowed_member_ids: number[], account_id?: number, view_id?: number, tag_filter?: {tag_ids: number[], match: string}}} */
-          const body = {
-            name: /** @type {HTMLInputElement} */ (paperlessControl(panel, '#pl-name')).value.trim(),
-            visibility: /** @type {HTMLSelectElement} */ (paperlessControl(panel, '#pl-visibility')).value,
-            confirm_share: /** @type {HTMLInputElement} */ (paperlessControl(panel, '#pl-confirm')).checked,
+          const body: {name: string, visibility: string, confirm_share: boolean, allowed_member_ids: number[], account_id?: number, view_id?: number, tag_filter?: {tag_ids: number[], match: string}} = {
+            name: paperlessControl<HTMLInputElement>(panel, '#pl-name').value.trim(),
+            visibility: paperlessControl<HTMLSelectElement>(panel, '#pl-visibility').value,
+            confirm_share: paperlessControl<HTMLInputElement>(panel, '#pl-confirm').checked,
             allowed_member_ids: getSelectedUserIds(panel, 'pl-members'),
           };
           if (!folder) {
-            body.account_id = Number(/** @type {HTMLSelectElement} */ (paperlessControl(panel, '#pl-account')).value);
+            body.account_id = Number(paperlessControl<HTMLSelectElement>(panel, '#pl-account').value);
             if (tagSource()) body.tag_filter = { tag_ids: [...selectedTags],
-              match: /** @type {HTMLSelectElement} */ (paperlessControl(panel, '#pl-tag-match')).value };
-            else body.view_id = Number(/** @type {HTMLSelectElement} */ (paperlessControl(panel, '#pl-view')).value);
+              match: paperlessControl<HTMLSelectElement>(panel, '#pl-tag-match').value };
+            else body.view_id = Number(paperlessControl<HTMLSelectElement>(panel, '#pl-view').value);
           }
           submit.disabled = true;
           error.hidden = true;
@@ -317,20 +326,27 @@ function createFolderEditor({ canManage, alive, accounts, members, userId, signa
 
 }
 
-/** @param {{panel: HTMLElement, current: () => boolean, signal?: AbortSignal, options: AddEventListenerOptions,
- * submit: HTMLButtonElement, showError: (error: unknown) => void, error: HTMLElement}} context */
-function bindFolderSourcePicker({ panel, current, signal, options, submit, showError, error }) {
-  const sourceSelect = /** @type {HTMLSelectElement | null} */ (panel.querySelector('#pl-source'));
+interface SourcePickerContext {
+  panel: HTMLElement;
+  current: () => boolean;
+  signal?: AbortSignal;
+  options: AddEventListenerOptions;
+  submit: HTMLButtonElement;
+  showError: (error: unknown) => void;
+  error: HTMLElement;
+}
+
+function bindFolderSourcePicker({ panel, current, signal, options, submit, showError, error }: SourcePickerContext) {
+  const sourceSelect = panel.querySelector<HTMLSelectElement>('#pl-source');
   const tagSource = () => sourceSelect?.value === 'tags';
-  /** @type {Set<number>} */
-  const selectedTags = new Set();
+  const selectedTags: Set<number> = new Set();
   let tagsPage = 0, tagsSerial = 0;
   const loadFilterTags = async (append = false) => {
     const mine = ++tagsSerial;
-    const accountId = /** @type {HTMLSelectElement} */ (paperlessControl(panel, '#pl-account')).value;
-    const list = /** @type {HTMLElement} */ (paperlessControl(panel, '[data-pl-filter-tags]'));
-    const more = /** @type {HTMLButtonElement} */ (paperlessControl(panel, '[data-pl-more-tags]'));
-    const retry = /** @type {HTMLButtonElement} */ (paperlessControl(panel, '[data-pl-retry-tags]'));
+    const accountId = paperlessControl<HTMLSelectElement>(panel, '#pl-account').value;
+    const list = paperlessControl<HTMLElement>(panel, '[data-pl-filter-tags]');
+    const more = paperlessControl<HTMLButtonElement>(panel, '[data-pl-more-tags]');
+    const retry = paperlessControl<HTMLButtonElement>(panel, '[data-pl-retry-tags]');
     if (!append) { tagsPage = 0; selectedTags.clear(); list.replaceChildren(); }
     submit.disabled = true; more.disabled = true; retry.hidden = true; error.hidden = true;
     try {
@@ -358,12 +374,11 @@ function bindFolderSourcePicker({ panel, current, signal, options, submit, showE
   };
   let viewsPage = 0;
   let viewsSerial = 0;
-  /** @type {string | null} */
-  let viewsAccount = null;
+  let viewsAccount: string | null = null;
   const loadViews = async (append = false) => {
-    const accountSelect = /** @type {HTMLSelectElement} */ (paperlessControl(panel, '#pl-account'));
-    const viewSelect = /** @type {HTMLSelectElement} */ (paperlessControl(panel, '#pl-view'));
-    const more = /** @type {HTMLButtonElement} */ (paperlessControl(panel, '[data-pl-more-views]'));
+    const accountSelect = paperlessControl<HTMLSelectElement>(panel, '#pl-account');
+    const viewSelect = paperlessControl<HTMLSelectElement>(panel, '#pl-view');
+    const more = paperlessControl<HTMLButtonElement>(panel, '[data-pl-more-views]');
     const mine = ++viewsSerial;
     const accountId = accountSelect.value;
     submit.disabled = true;
@@ -402,10 +417,10 @@ function bindFolderSourcePicker({ panel, current, signal, options, submit, showE
   const updateSource = () => {
     viewsSerial++; tagsSerial++;
     const byTags = tagSource();
-    /** @type {HTMLElement} */ (paperlessControl(panel, '[data-pl-source-hint]')).hidden = byTags;
-    /** @type {HTMLElement} */ (paperlessControl(panel, '[data-pl-view-source]')).hidden = byTags;
-    /** @type {HTMLElement} */ (paperlessControl(panel, '[data-pl-tag-source]')).hidden = !byTags;
-    const viewInput = /** @type {HTMLSelectElement} */ (paperlessControl(panel, '#pl-view'));
+    paperlessControl<HTMLElement>(panel, '[data-pl-source-hint]').hidden = byTags;
+    paperlessControl<HTMLElement>(panel, '[data-pl-view-source]').hidden = byTags;
+    paperlessControl<HTMLElement>(panel, '[data-pl-tag-source]').hidden = !byTags;
+    const viewInput = paperlessControl<HTMLSelectElement>(panel, '#pl-view');
     viewInput.required = !byTags; viewInput.disabled = byTags;
     if (byTags) loadFilterTags(); else loadViews();
   };
@@ -415,7 +430,7 @@ function bindFolderSourcePicker({ panel, current, signal, options, submit, showE
   panel.querySelector('[data-pl-retry-tags]')?.addEventListener('click', () => loadFilterTags(tagsPage > 0), options);
   panel.querySelector('[data-pl-more-views]')?.addEventListener('click', () => loadViews(true), options);
   panel.querySelector('#pl-view')?.addEventListener('change', (e) => {
-    if (!/** @type {HTMLInputElement} */ (paperlessControl(panel, '#pl-name')).value.trim()) /** @type {HTMLInputElement} */ (paperlessControl(panel, '#pl-name')).value = (/** @type {HTMLSelectElement} */ (e.target)).selectedOptions[0]?.textContent || '';
+    if (!paperlessControl<HTMLInputElement>(panel, '#pl-name').value.trim()) paperlessControl<HTMLInputElement>(panel, '#pl-name').value = (e.target as HTMLSelectElement).selectedOptions[0]?.textContent || '';
   }, options);
   loadViews();
   return { selectedTags, tagSource };
