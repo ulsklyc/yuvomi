@@ -2562,6 +2562,14 @@ test('#3489: das Enddatum zaehlt den Faelligkeitstag einer verlegten Buchung', a
   assert.deepEqual(datesOf(anchor), ['2090-02-20']);
 });
 
+test('#3489: mit Bestaetigung und Ende neu begonnen: nie Bestaetigtes wartet wieder oder faellt weg', async () => {
+  const anchor = insertSeries('restart waiting', '2090-01-01', []);
+  await openMonths('2090-02', '2090-03');
+  await seriesPut(anchor, { is_recurring: 0 }, '');
+  await seriesPut(anchor, { is_recurring: 1, recurrence_confirm: 1, end_date: '2090-02-15' }, '');
+  assert.deepEqual(occurrences(anchor), ['2090-02-01 -40 offen']);
+});
+
 test('#3489: die ganze Serie oder die einzelne Buchung ausdruecklich loeschen geht weiter', async () => {
   const one = await confirmedSeries('delete-one');
   assert.equal((await call('DELETE', `/${one.february}`)).status, 204);

@@ -1304,7 +1304,7 @@ router.put('/:id', validateRequest(), (req, res) => {
         refreshLoanStatus(linkedPayment.loan_id);
       }
 
-      if (runningSeries) applySeriesConfirm(database, entry, finalConfirm);
+      if (runningSeries || becomingSeries) applySeriesConfirm(database, entry, finalConfirm);
       if (gridChanged || (becomingSeries && gridStart > today)) moveSeriesGrid(database, id, gridStart, today);
 
       // Nach der UPDATE oben hat der v228-Trigger die Definition angelegt
