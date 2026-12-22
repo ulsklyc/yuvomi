@@ -1,5 +1,5 @@
 {
- "_why": "GET /health/fasting/state and /stats after three completed fasts (16 h with rating and note, 14 h, 12.5 h without goal) were written through the routes; long: the active fast of the seed moved to a start 30 h ago with a 36 h goal.",
+ "_why": "GET /health/fasting/state and /stats after three completed fasts (16 h with rating and note, 14 h, 12.5 h without goal) were written through the routes; long: the active fast of the seed moved to a start 30 h ago with a 36 h goal. test/test-page-golden-stubs.js writes both again and holds each answer here against its route.",
  "history": {
   "state": {
    "data": {
