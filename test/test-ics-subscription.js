@@ -426,8 +426,11 @@ await (async () => {
       const event = (/** @type {string} */ uid, /** @type {string} */ start, rule = '') => `BEGIN:VEVENT\r\nUID:${uid}\r\nSUMMARY:${uid}\r\nDTSTART;VALUE=DATE:${start}\r\n${rule ? `RRULE:${rule}\r\n` : ''}END:VEVENT`;
       const list = (/** @type {number} */ n, /** @type {(i: number) => string} */ make) => Array.from({ length: n }, (_, i) => make(i));
       const bodies = { limited: feed([event('stays', day(1)), event('stays-too', day(2))]), beside: feed([event('beside', day(3))]) };
+      // No kept connection: building a large feed below holds the event loop for seconds, the
+      // server's own clock closes the idle socket meanwhile, and Node before 26.15.1 hands it
+      // out once more (read ECONNRESET).
       const feeds = http.createServer((req, res) => {
-        res.writeHead(200, { 'Content-Type': 'text/calendar' });
+        res.writeHead(200, { 'Content-Type': 'text/calendar', Connection: 'close' });
         res.end(req.url?.includes('beside') ? bodies.beside : bodies.limited);
       });
       await new Promise((r) => { feeds.listen(0, '127.0.0.1', () => r(undefined)); });
@@ -455,7 +458,8 @@ await (async () => {
           assert(titles(limited) === 'stays,stays-too', titles(limited));
         });
         await atest('Limit: too many entries are refused as well', async () => {
-          bodies.limited = feed(list(25_001, (i) => event(`e${i}`, day(1))));
+          const tomorrow = day(1);
+          bodies.limited = feed(list(25_001, (i) => event(`e${i}`, tomorrow)));
           const refused = await refusal(limited);
           assert(refused?.code === 'calendar_ics_too_many_events' && /more than 25000 entries/.test(refused.message), String(refused));
           assert(titles(limited) === 'stays,stays-too', titles(limited));
