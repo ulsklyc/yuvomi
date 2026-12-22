@@ -154,23 +154,19 @@ export function hasPendingDeletion(conn, source, eventExternalId, { accountId = 
  * einer Abfrage pro eingehendem Termin, was bei großen Kalendern messbar ist.
  * Für 'caldav' je Konto: die Löschung in einem Konto sagt nichts über den
  * Termin, den ein anderes unter derselben UID führt.
- * Fehlt die Tabelle (gedriftete Datenbank), gilt "keine offenen Löschungen":
- * ein Inbound-Lauf darf daran nicht scheitern.
+ *
+ * Ein Lesefehler wirft (#3181). "Keine offenen Löschungen" wäre hier die
+ * falsche Antwort: der Inbound legte den gelöschten Termin wieder an.
  * @param {Connection} conn
  */
 export function pendingDeletionUids(conn, source, { accountId = null } = {}) {
   const filter = accountFilter(source, accountId, 'pendingDeletionUids');
   if (!filter) return new Set();
-  try {
-    return new Set(
-      conn.prepare(
-        `SELECT event_external_id FROM calendar_pending_deletions WHERE source = ?${filter.sql}`
-      ).all(source, ...filter.args).map((r) => r.event_external_id)
-    );
-  } catch (err) {
-    log.warn(`Pending deletions are not readable (${err.message}); treating them as none.`);
-    return new Set();
-  }
+  return new Set(
+    conn.prepare(
+      `SELECT event_external_id FROM calendar_pending_deletions WHERE source = ?${filter.sql}`
+    ).all(source, ...filter.args).map((r) => r.event_external_id)
+  );
 }
 
 /**
@@ -196,22 +192,18 @@ export function pendingDeletionUids(conn, source, { accountId = null } = {}) {
  * Liefert der Server zu dem Objekt keinen ETag, bleibt es verdeckt; dann
  * entscheidet die Vorbedingung am DELETE.
  *
+ * Ein Lesefehler wirft wie bei pendingDeletionUids (#3181).
+ *
  * @param {Connection} conn
  * @returns {(uid: string, calendarUrl: string, objectUrl?: string|null, etag?: string|null) => boolean}
  */
 export function pendingDeletionGuard(conn, source, { accountId = null } = {}) {
   const filter = accountFilter(source, accountId, 'pendingDeletionGuard');
   if (!filter) return () => false;
-  let rows;
-  try {
-    rows = conn.prepare(`
-      SELECT event_external_id, calendar_external_id, object_url, etag
-      FROM calendar_pending_deletions WHERE source = ?${filter.sql}
-    `).all(source, ...filter.args);
-  } catch (err) {
-    log.warn(`Pending deletions are not readable (${err.message}); treating them as none.`);
-    return () => false;
-  }
+  const rows = conn.prepare(`
+    SELECT event_external_id, calendar_external_id, object_url, etag
+    FROM calendar_pending_deletions WHERE source = ?${filter.sql}
+  `).all(source, ...filter.args);
   const byUid = new Map();
   for (const row of rows) {
     if (!byUid.has(row.event_external_id)) byUid.set(row.event_external_id, []);
