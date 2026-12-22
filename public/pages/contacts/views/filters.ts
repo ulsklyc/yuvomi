@@ -3,7 +3,7 @@
  */
 
 import { t } from '/i18n.js';
-import { filterButtonHtml, syncFilterButton } from '/utils/filter-sheet.js';
+import { filterButtonHtml, syncFilterButton } from '/utils/filter-sheet.ts';
 import { html } from 'lit-html';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { state } from '../state.ts';

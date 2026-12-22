@@ -40,6 +40,7 @@ import { dirname, resolve } from 'node:path';
 import { dictBlock, dictKeysMatching, dictValue, stripTags, unescapeJs } from './docs-dict.js';
 import { TOGGLEABLE_MODULES } from '../server/settings/values.ts';
 import { probeAuth } from './helpers/auth-probe.js';
+import { routerSource } from './page-files.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const READMES = { en: 'README.md', de: 'README.de.md' };
@@ -391,7 +392,7 @@ function groupFindings(md, html, lang) {
   return found;
 }
 
-const ROUTER_SRC = () => read('public/router.js');
+const ROUTER_SRC = () => routerSource();
 const NAV = (lang) => JSON.parse(read(`public/locales/${lang}.json`)).nav;
 
 for (const lang of Object.keys(READMES)) {

@@ -2,14 +2,14 @@
  * Part of the tasks page; the entry and the order of the layers: tasks/index.ts.
  */
 
-import { bindRRuleEvents } from '/rrule-ui.js';
+import { bindRRuleEvents } from '/rrule-ui.ts';
 import { openModal as openSharedModal, wireBlurValidation, dialogInitialFocus } from '/components/modal.js';
 import { t } from '/i18n.js';
 import { draw } from '/utils/lit-draw.ts';
 import { wireMarkdownToolbar } from '/utils/markdown-toolbar.ts';
 import { getSelectedUserIds, bindUserMultiSelect } from '/components/user-multi-select.js';
 import { bindDocumentAttachField } from '/components/document-attach.js';
-import { normalizeTagList } from '/utils/task-fields.js';
+import { normalizeTagList } from '/utils/task-fields.ts';
 import { deleteTaskWithUndo } from '/components/task-detail.js';
 import { taskState, state } from '../state.ts';
 import type { Task, TaskUser } from '../types.ts';

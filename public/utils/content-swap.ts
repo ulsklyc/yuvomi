@@ -4,7 +4,7 @@
  *        wechsel in einem Modul, Monats- und Zeitraum-Blaettern, Bereichs-
  *        wechsel. Der Traeger blendet seinen neuen Inhalt ein, auf Wunsch mit
  *        8px Versatz in Schrittrichtung.
- * Abhaengigkeiten: /utils/ux.js (Token-Leser), /utils/view-transition.js
+ * Abhaengigkeiten: /utils/ux.js (Token-Leser), /utils/view-transition.ts
  *                  (geteilte Marke `html.page-swapping`)
  *
  * WARUM (Critique R16, P2 Bewegung): die App hatte dafuer zwei Einzelstuecke -
@@ -30,7 +30,7 @@
 // Relativ importiert (wie utils/sortable.js): im Browser dieselbe Modul-URL wie
 // '/utils/ux.js', und die Unit-Tests laden die Datei ohne Loader.
 import { durationToken, easingToken } from './ux.js';
-import { holdPageSwapping, awaitFirstRender, holdRunningAnimations } from './view-transition.js';
+import { holdPageSwapping, awaitFirstRender, holdRunningAnimations } from './view-transition.ts';
 
 /** Versatz in Schrittrichtung, in px. */
 export const SWAP_SHIFT_PX = 8;

@@ -221,7 +221,7 @@ test('a colliding api.prefix never reaches PREFIX_TO_MODULE', async () => {
 // ---------------------------------------------------------------------------
 
 test('parsePermissionGroup trennt am ersten Doppelpunkt, nicht an allen (#1009)', async () => {
-  const { parsePermissionGroup } = await import('../public/utils/permission-group.js');
+  const { parsePermissionGroup } = await import('../public/utils/permission-group.ts');
 
   // Kernmodule und Kern-Widgets: ein Paar, unveraendertes Verhalten.
   assert.deepEqual(parsePermissionGroup('module:tasks'), { type: 'module', key: 'tasks' });

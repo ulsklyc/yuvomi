@@ -3,7 +3,7 @@
  * Zweck: Aus dem, was ein Adapter wirft oder als Verbindungstest meldet, der
  *        Fall (#1909): eine kleine feste Menge `reason`s, dazu hoechstens der
  *        Status als Zahl. Die Konto-Karte in Einstellungen > Kueche sagt den
- *        Satz dazu in der Sprache der App (public/utils/friendly-error.js);
+ *        Satz dazu in der Sprache der App (public/utils/friendly-error.ts);
  *        `last_error` behaelt den rohen Text fuer Log und API.
  *
  *        Geurteilt wird nach der KLASSE eines Fehlers (Status, Fehlercode des

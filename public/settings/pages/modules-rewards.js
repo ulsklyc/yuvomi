@@ -3,7 +3,7 @@ import { t } from '/i18n.js';
 import { captureOpenContext, confirmModal, isModalContextCurrent } from '/components/modal.js';
 import { settingRowHtml, settingSwitchRowHtml } from '/settings/components.ts';
 import { getPreferences, savePreferences } from '/settings/preferences-cache.ts';
-import { errorSentence } from '/utils/friendly-error.js';
+import { errorSentence } from '/utils/friendly-error.ts';
 
 // Spiegelt MAX_POINTS in server/routes/tasks.js.
 const MAX_TASK_POINTS = 10000;

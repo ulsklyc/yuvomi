@@ -319,7 +319,7 @@ test('#1457: /calendar/upcoming und MCP (ohne fromToday) bleiben „ab jetzt"', 
 
 const tz = await import('/shared/timezone.ts');
 const { __test: dash } = await import('../public/pages/dashboard/index.ts');
-const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
 
 // Das Stylesheet der Uebersicht als Kaskade (test/css-cascade.js):
 // die Bloecke unten fragen, was an einem gezeichneten Element GILT - welche
@@ -498,7 +498,7 @@ test('#1449 Browser: endet ein Termin der Familienkarte, baut der Minutentakt ne
 // Route durch den Renderer der Wand - ein von Hand gebautes Objekt haette nur
 // belegt, dass der Renderer liest, was der Test ihm hinlegt.
 
-const { moduleIconHTML: moduleIconMarkup } = await import('/nav-icons.js');
+const { moduleIconHTML: moduleIconMarkup } = await import('/nav-icons.ts');
 const { html: litHtml } = await import('lit-html');
 const { foreign } = await import('../public/utils/lit-draw.ts');
 /** Das Modulzeichen, wie die Seite es zeichnet: der fremde String aus nav-icons.js, durch foreign() geparst. */
@@ -2368,7 +2368,7 @@ test('D6: der Telefon-Fit rechnet die Ueberschrift mit, sobald der Deckel ueber 
 // Vergangenen, das Kommende war abgeschnitten. Jetzt bis zum Knie (volle
 // Stunde von jetzt - 1 h) hoechstens ein Drittel, danach volle Breite; alle
 // Teile der Leiste lesen dieselbe Abbildung, die Kurzfassung bleibt linear.
-const { timelineScale: d7Scale, TIMELINE_PAST_SHARE: D7_SHARE } = await import('../public/utils/today-timeline.js');
+const { timelineScale: d7Scale, TIMELINE_PAST_SHARE: D7_SHARE } = await import('../public/utils/today-timeline.ts');
 /** 16:30 auf der Achse 07-22 des rushHour-Tages: Knie 15:00. */
 const D7_AXIS = { start: 420, end: 1320, knee: 900 };
 const d7Close = (actual, expected, message) => assert.ok(Math.abs(Number(actual) - expected) < 1e-9, `${message}: ${actual} statt ${expected}`);

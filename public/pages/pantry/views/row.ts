@@ -6,7 +6,7 @@ import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { elementsOf, type Markup } from '/utils/lit-draw.ts';
 import { dateText } from '/utils/date-format.ts';
-import { readRowHintEl } from '/utils/read-row.js';
+import { readRowHintEl } from '/utils/read-row.ts';
 import { mayTransferPantryToShopping } from '/utils/kitchen-transfer.ts';
 import { durationToken, easingToken } from '/utils/ux.js';
 import { pantryUnitStep } from '/shared/pantry-units.ts';

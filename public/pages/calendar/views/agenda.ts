@@ -4,7 +4,7 @@
  */
 
 import { mountMasterDetail, splitViewDetailHtml } from '/utils/master-detail.ts';
-import { beginRowFill, drawRowIcons } from '/utils/row-fill.js';
+import { beginRowFill, drawRowIcons } from '/utils/row-fill.ts';
 import { stagger } from '/utils/ux.js';
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.ts';

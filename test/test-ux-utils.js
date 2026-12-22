@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { eachRule } from './css-rules.js';
-import { pageSource } from './page-files.js';
+import { pageSource, routerSource } from './page-files.js';
 import { appSources } from './app-sources.js';
 
 // Minimales Window/Navigator-Mock für Node
@@ -82,7 +82,7 @@ test('date inputs: accept hyphen separators for YMD dates', () => {
 
 test('task + recurrence date fields use the shared yuvomi-datepicker', () => {
   const tasksPage = pageSource('tasks');
-  const rruleSource = readFileSync(new URL('../public/rrule-ui.js', import.meta.url), 'utf8');
+  const rruleSource = readFileSync(new URL('../public/rrule-ui.ts', import.meta.url), 'utf8');
   // Freies Tippen (inkl. Trennzeichen, #442) lebt jetzt im Component; die
   // Formulare binden nur noch das gemeinsame Element ein.
   assert.match(tasksPage, /<yuvomi-datepicker type="date"[\s\S]*?name="start_date"/);
@@ -760,15 +760,15 @@ test('showToast verdrahtet die Geste über den geteilten Helfer', () => {
   // er weg, kann er sie nicht ein zweites Mal einsammeln.
   // showToast lebt seit 2026-09-28 in utils/toast-show.js (Frist mit Pause);
   // der Router reicht sie nur weiter. Beide duerfen keinen Zwilling halten.
-  const router = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
-  const toastShow = readFileSync(new URL('../public/utils/toast-show.js', import.meta.url), 'utf8');
+  const router = routerSource();
+  const toastShow = readFileSync(new URL('../public/utils/toast-show.ts', import.meta.url), 'utf8');
   assert.match(router, /import \{ showToast(?:, \w+)* \} from '\/utils\/toast-show\.(?:js|ts)'/,
     'der Router muss showToast aus utils/toast-show.js beziehen, sonst lebt ein Zwilling');
   assert.ok(
     toastShow.includes('wireSwipeToDismiss(toast'),
     'der Toast muss die Geste aus utils/ux.js beziehen',
   );
-  for (const [name, src] of [['router.js', router], ['utils/toast-show.js', toastShow]]) {
+  for (const [name, src] of [['router.js', router], ['utils/toast-show.ts', toastShow]]) {
     assert.ok(
       !src.includes('setPointerCapture'),
       `${name} darf keinen eigenen Wisch-Zwilling mit Pointer-Capture halten`,
@@ -2369,8 +2369,8 @@ class FakeEl {
   fire(type) { for (const fn of [...(this.listeners[type] ?? [])]) fn({ type }); }
 }
 
-const rowFill = await import('../public/utils/row-fill.js');
-const scrollRestore = await import('../public/utils/scroll-restore.js');
+const rowFill = await import('../public/utils/row-fill.ts');
+const scrollRestore = await import('../public/utils/scroll-restore.ts');
 
 /** Ein Wirt mit EINEM Zeilentraeger, wie `#task-list > .task-group > .row-carrier`. */
 function fillHost() {

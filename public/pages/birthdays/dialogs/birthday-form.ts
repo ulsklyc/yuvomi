@@ -4,7 +4,7 @@
 
 import { api } from '/api.js';
 import { openModal as openSharedModal, closeModal, reportFieldErrors, captureModalContext, dialogInitialFocus } from '/components/modal.js';
-import { errorSentence, isAlreadyDeleted } from '/utils/friendly-error.js';
+import { errorSentence, isAlreadyDeleted } from '/utils/friendly-error.ts';
 import { t, parseDateInput, isDateInputValid } from '/i18n.js';
 import { mediaPickerBadgeHtml } from '/utils/media-picker.ts';
 import { REQUIRED_MARK } from '/utils/html.ts';
@@ -12,7 +12,7 @@ import { html, nothing } from 'lit-html';
 import { draw, foreign, fieldDefault } from '/utils/lit-draw.ts';
 import { advancedSectionMarkup } from '/utils/fold-markup.ts';
 import { todayKey } from '/shared/date.ts';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { birthDateFieldHtml, wireBirthDateField } from '/utils/birth-date.ts';
 import { state } from '../state.ts';
 import { readOnly, dialogBody } from '../common.ts';
@@ -25,7 +25,7 @@ import { birthdayAdvancedTopics, birthdayPreviewHtml } from './form-parts.ts';
 import { openBirthdayReadModal } from './read.ts';
 import { CONTACT_CHOICE_REFUSALS, mayLinkContacts, contactLinkFieldHtml, fillContactLinkOptions } from './contact-link.ts';
 import type { Birthday, BirthdayModalOptions, ReminderFields } from '../types.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 /** Der Koerper, den der Editor an POST und PUT /birthdays schickt; die Erinnerung kommt mit Object.assign dazu. */
 interface BirthdayBody {

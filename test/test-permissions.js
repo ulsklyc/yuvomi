@@ -28,7 +28,7 @@ import {
   PERMISSION_WIDGETS,
   PERMISSION_CAPABILITIES,
 } from '../server/authorize/index.ts';
-import { effectiveCapabilityAccess, isPermissionDeviation } from '../public/utils/permission-group.js';
+import { effectiveCapabilityAccess, isPermissionDeviation } from '../public/utils/permission-group.ts';
 import { WIDGET_IDS } from '../public/utils/dashboard-widgets.ts';
 
 function freshDb() {
