@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Leaving Health or the shift plan while it still loads no longer changes the address of the
+  next page.** On a slow connection the page left behind wrote its own address over it once its
+  answers came in, so a reload led back to Health or the shift plan instead of the page on screen.
+
 ## [2.101.0] - 2026-12-22
 
 ### Added
