@@ -364,30 +364,10 @@ test('sichtbare Split-Expense-Überschriften besitzen explizite Rollen', () => {
   assert.doesNotMatch(typography, /\.split-card-title/, 'die Kartentitel-Rolle der Aufteilung ist entfallen');
 });
 
-test('Settings zeigen auf Leaf-Seiten nur den Leaf-Titel als sichtbare Hauptüberschrift', () => {
-  const shell = readFileSync(new URL('../public/settings/shell.js', import.meta.url), 'utf8');
-  const settingsCss = readFileSync(new URL('../public/styles/settings.css', import.meta.url), 'utf8');
-
-  assert.match(
-    shell,
-    /classList\.toggle\('settings-page--leaf',\s*Boolean\(activeLeaf\)\)/,
-    'die Settings-Shell muss Leaf-Seiten für die eindeutige Titelhierarchie markieren',
-  );
-  assert.match(
-    settingsCss,
-    /\.settings-page--leaf\s+\.settings-shell-header\s*\{\s*display:\s*none;/,
-    'der globale Settings-Titel muss auf Leaf-Seiten visuell entfallen',
-  );
-  assert.doesNotMatch(
-    shell,
-    /renderDomainsOverview[\s\S]*?settings\.mobileOverviewTitle[\s\S]*?content\.replaceChildren/,
-    'die mobile Root-Übersicht darf den sichtbaren Titel Einstellungen nicht duplizieren',
-  );
-});
-
 test('Settings-Blätter wiederholen ihren eigenen Titel nicht als Unterüberschrift', async () => {
-  // Der Test darüber prüft nur, dass die Shell ihren globalen Titel versteckt.
-  // Er hat nie gesehen, dass ein Blatt seinen EIGENEN Titel direkt darunter als
+  // Dass die Shell auf einem Blatt nur einen Titel zeigt, hält
+  // test-settings-shell-browser.js am gezeichneten Rahmen.
+  // Der frühere Textleser dazu sah nie, dass ein Blatt seinen EIGENEN Titel direkt darunter als
   // h2 wiederholt - fünf taten es, eines sogar mit demselben i18n-Key. Die Suite
   // war grün und der Defekt drei Critique-Läufe lang vorhanden (2026-07-27).
   // Seit R10 besteht ein Blatt aus Abschnitten (fruehere Blaetter, je ein

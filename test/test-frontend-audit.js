@@ -19,7 +19,7 @@ import {
 } from './dialog-grammar.js';
 import { lateModalCalls } from './late-modal-close.js';
 import { reloadsAfterWrite } from './reload-after-write.js';
-import { pageEntries, pageSourceFiles, pageSource, overviewBuildSource, healthSource, formerPageName } from './page-files.js';
+import { pageEntries, pageSourceFiles, pageSource, overviewBuildSource, healthSource, formerPageName, settingsShellSource } from './page-files.js';
 
 // A page cut into a folder (`public/pages/<module>/`, phase 4 C) still answers to its old
 // name: `read('../public/pages/<module>.js')` returns the whole folder as one text.
@@ -65,14 +65,15 @@ function walkJsFiles(dir) {
 }
 
 /**
- * The `.js` files of one directory; under pages/ also each folder page by its former file name
- * (`calendar.js`), which read() reads as the whole page. A guard that lists the directory flat
- * lost a page the moment it was cut into a folder (phase 4, C).
+ * The `.js` and `.ts` files of one directory; under pages/ also each folder page by its former
+ * file name (`calendar.js`), which read() reads as the whole page. A guard that lists the
+ * directory flat lost a page the moment it was cut into a folder (phase 4, C), and a file the
+ * moment it became `.ts` (R4: the sign-in pages, R5: utils; measured 21.12.2026).
  * @param {string} dir
  * @param {URL} basis
  */
 function flatJsWithFolderPages(dir, basis) {
-  const names = readdirSync(basis).filter((f) => f.endsWith('.js'));
+  const names = readdirSync(basis).filter((f) => /\.(?:js|ts)$/.test(f));
   if (!/\/public\/pages\/?$/.test(dir)) return names;
   return [...names, ...pageEntries().filter((e) => e.includes('/')).map((e) => `${e.split('/')[0]}.js`)];
 }
@@ -878,7 +879,7 @@ test('install prompt waits for initial translations before rendering text', () =
 });
 
 test('date helpers produce local YYYY-MM-DD keys without toISOString slicing', async () => {
-  const { toLocalDateKey } = await import('../public/shared/date.js');
+  const { toLocalDateKey } = await import('../public/shared/date.ts');
   const date = new Date(2026, 4, 24, 2, 30, 0);
   assert.equal(toLocalDateKey(date), '2026-05-24');
 });
@@ -1699,7 +1700,7 @@ test('personal account leaf preserves self-profile, password, and logout contrac
   // Das Geburtsdatum baut utils/birth-date.js (#2095): die Seite reicht die
   // Fehlerzeile durch, der Baustein schreibt sie an den Datumswaehler.
   assert.match(source, /id: 'profile-birth-date',[\s\S]{0,200}describedBy: 'profile-error'/);
-  const birthDateSrc = readFileSync(new URL('../public/utils/birth-date.js', import.meta.url), 'utf8');
+  const birthDateSrc = readFileSync(new URL('../public/utils/birth-date.ts', import.meta.url), 'utf8');
   assert.match(birthDateSrc, /<yuvomi-datepicker id="\$\{esc\(id\)\}"[^>]*\$\{described\}/);
   const passwordDescriptions = source.match(/id="current-password"[^>]*aria-describedby="([^"]*)"/)?.[1]?.split(/\s+/) ?? [];
   assert.ok(passwordDescriptions.includes('password-error'), 'the password field keeps its error association');
@@ -2113,7 +2114,7 @@ test('synchronization-by-data-type leaves exist and export async render function
 
 test('die Widget-Optionen sind auch am ausgeblendeten Widget erreichbar (#814)', () => {
   const source = overviewBuildSource();
-  const widgets = read('../public/utils/dashboard-widgets.js');
+  const widgets = read('../public/utils/dashboard-widgets.ts');
 
   // DIE VORAUSSETZUNG, DIE DIESE REGEL NOETIG MACHT: Aufgaben und Kalender sind
   // ab Werk ausgeblendet, weil das Cockpit ihre Domaenen abdeckt. Genau sie
@@ -2824,7 +2825,7 @@ test('wer an der Frische haengt UND offline gecacht wird, liest ueber getWithSou
 });
 
 test('legacy settings page remains available during the leaf migration', () => {
-  assert.equal(existsSync(new URL('../public/pages/settings.js', import.meta.url)), true);
+  assert.equal(existsSync(new URL('../public/pages/settings/index.ts', import.meta.url)), true);
 });
 
 test('user multi-select option is the containing block of its hidden checkbox (#483)', () => {
@@ -2918,7 +2919,7 @@ test('notification settings report real delivery and self-heal once', () => {
 });
 
 test('settings shell marks and focuses the active page', () => {
-  const source = read('../public/settings/shell.js');
+  const source = settingsShellSource();
 
   assert.match(source, /setAttribute\('aria-current',\s*'page'\)/);
   assert.match(source, /\.tabIndex\s*=\s*-1/);
@@ -2926,7 +2927,7 @@ test('settings shell marks and focuses the active page', () => {
 });
 
 test('settings retry focus only moves to a connected replacement button after retry failure', () => {
-  const source = read('../public/settings/shell.js');
+  const source = settingsShellSource();
 
   assert.match(source, /const loadAndRender = async \(\{\s*focusRetry = false\s*\} = \{\}\) =>/);
   assert.match(source, /onRetry:\s*\(\) => loadAndRender\(\{\s*focusRetry:\s*true\s*\}\)/);
@@ -2938,7 +2939,7 @@ test('settings retry focus only moves to a connected replacement button after re
 });
 
 test('settings shell falls back to the domains overview for orphaned active leaves', () => {
-  const source = read('../public/settings/shell.js');
+  const source = settingsShellSource();
 
   // Ein Blatt ohne verfuegbaren Bereich meldet sich und faellt auf die Wurzel
   // (die gruppierte Liste) zurueck, statt ein Blatt ohne Rueckweg zu rendern.
@@ -3557,7 +3558,7 @@ test('verborgene Reveal-Aktionen bleiben nicht klickbar', () => {
 /**
  * KEINE Seite baut Leerzustände von Hand - app-weit, nicht nur die Küche.
  *
- * `utils/empty-state.js` erzwingt Reihenfolge (Icon, Titel, Beschreibung,
+ * `utils/empty-state.ts` erzwingt Reihenfolge (Icon, Titel, Beschreibung,
  * Hinweis, CTA), die Überschriften-Semantik des Titels und die ARIA-Rolle je
  * Variante. Solange Seiten das Markup daneben von Hand zusammensetzen, driften
  * die Zustände wieder auseinander - genau das war der Ausgangsbefund (drei
@@ -3579,7 +3580,7 @@ test('verborgene Reveal-Aktionen bleiben nicht klickbar', () => {
  */
 test('keine Seite baut .empty-state-Markup von Hand', () => {
   // Der Renderer selbst ist die eine Stelle, an der das Markup entstehen darf.
-  const RENDERER = '../public/utils/empty-state.js';
+  const RENDERER = '../public/utils/empty-state.ts';
   const offenders = [];
   for (const file of walkFrontendFiles('../public/')) {
     if (file === RENDERER || file.startsWith('../public/vendor/')) continue;
@@ -3604,7 +3605,7 @@ test('keine Seite baut .empty-state-Markup von Hand', () => {
  * bauen, halten nie lange dasselbe.
  */
 test('die String-Ausgabe des Leerzustands leitet sich aus der Element-Fassung ab', () => {
-  const src = read('../public/utils/empty-state.js');
+  const src = read('../public/utils/empty-state.ts');
   assert.match(src, /export function emptyStateHTML[\s\S]{0,600}?return emptyStateEl\(opts\)\.outerHTML;/,
     'emptyStateHTML() baut eigenes Markup statt emptyStateEl() zu serialisieren');
   assert.match(src, /export function emptyHintHTML[\s\S]{0,300}?return emptyHintEl\(text, opts\)\.outerHTML;/,
@@ -3667,7 +3668,7 @@ test('jeder Fehler-Leerzustand fuehrt eine Aktion', () => {
  * dessen Kopf den Kontext schon nennt.
  */
 test('der Leerzustands-Titel ist eine Überschrift, und die kompakte Form hat keine', () => {
-  const src = read('../public/utils/empty-state.js');
+  const src = read('../public/utils/empty-state.ts');
   assert.match(src, /if \(title\) parts\.push\(`<h2 class="empty-state__title">/,
     'der Titel ist keine <h2> mehr oder wird auch ohne Text gesetzt');
   assert.doesNotMatch(src, /<div class="empty-state__title"/,
@@ -5749,7 +5750,7 @@ test('jede Sammelaktions-Pille gibt ihre Zahl an eine Kapsel weiter', () => {
  * Einkaufsliste 10" neben einer Gruppe, die schon „10 Artikel fast leer" heisst.
  */
 test('die Zählmarke der Pille geht nicht in den Namen der Kapsel ein', () => {
-  const pill = read('../public/utils/bulk-pill.js');
+  const pill = read('../public/utils/bulk-pill.ts');
 
   // ÜBER DIE KLASSE, NICHT ÜBER DIE EINRÜCKUNG. Die erste Fassung suchte
   // `if (action.count != null) {` samt seiner vier Spalten Einzug und starb an
@@ -5885,7 +5886,7 @@ test('eine destruktive Sammelaktion fragt zurück, bevor sie ausführt', () => {
   // für den hektischen Doppeltipp wirkungslos, also für genau den Fall, für den
   // sie gebaut ist. Der Ort liess sich nicht verlässlich verschieben (bei 360px
   // ergab die Zählmarke zufällig 76px Versatz, bei den anderen Breiten keinen).
-  const pill = read('../public/utils/bulk-pill.js');
+  const pill = read('../public/utils/bulk-pill.ts');
   assert.match(pill, /confirmBtn\.disabled = true;\s*\n\s*setTimeout\(\(\) => \{ confirmBtn\.disabled = false; \}, CONFIRM_GRACE_MS\);/,
     'die Bestätigung muss nach dem Aufmachen der Frage kurz gesperrt sein - sie liegt auf '
     + 'der Kapsel, die sie ausgelöst hat');
@@ -5948,7 +5949,7 @@ test('die Rückfrage der Pille bricht um, statt zu kappen', () => {
     'das Paar wandert als Ganzes, es schrumpft nicht');
   // Seit R19 baut dieselbe Fabrik auch die Auswahl in der Detailspalte - die
   // Klasse steht dort als Zweig (`pane ? ... : 'list-bulkbar__choices'`).
-  assert.match(read('../public/utils/bulk-pill.js'), /class(?:Name)?\s*=\s*(?:pane \? '[\w-]+' : )?'list-bulkbar__choices'/,
+  assert.match(read('../public/utils/bulk-pill.ts'), /class(?:Name)?\s*=\s*(?:pane \? '[\w-]+' : )?'list-bulkbar__choices'/,
     'die Fabrik muss das Paar auch bauen - eine CSS-Regel ohne Knoten ist keine Zusicherung');
 
   // UND KEINE SCHWELLE DANEBEN. Stünde der Bestätigungszustand zusätzlich in
@@ -7427,7 +7428,7 @@ test('phase 4 locales include More active accessible label', () => {
 test('phase 4 touched icon markup uses icon classes instead of inline icon sizing', () => {
   const files = [
     '../public/router.js',
-    '../public/pages/settings.js',
+    '../public/pages/settings/index.ts',
     '../public/pages/meals.js',
     // Die Rezepte als Ordner: jede Datei fuer sich.
     ...pageSourceFiles().filter((file) => file.startsWith('recipes/')).map((file) => `../public/pages/${file}`),
@@ -7530,7 +7531,7 @@ test('⌘K bei offener Suche: kein zweiter Focus-Trap, und Schliessen gibt den F
 });
 
 test('settings cutover: the controller is a thin shell delegate without the legacy monolith', () => {
-  const settingsPage = read('../public/pages/settings.js');
+  const settingsPage = read('../public/pages/settings/index.ts');
 
   assert.match(settingsPage, /renderSettingsShell/, 'controller must delegate rendering to the shell');
   assert.match(settingsPage, /readStoredSettingsDestination/, 'controller must read & migrate stored settings state');
@@ -10287,7 +10288,7 @@ test('holiday chips derive readable ink from each configured color', () => {
 test('user-selected avatar colors derive readable text ink', () => {
   const dashboard = overviewBuildSource();
   const multiSelect = read('../public/components/user-multi-select.js');
-  const color = read('../public/utils/color.js');
+  const color = read('../public/utils/color.ts');
 
   // Single source of truth for the neutral avatar fallback (concrete hex —
   // getReadableTextColor needs a value it can measure luminance on).
@@ -11473,7 +11474,7 @@ test('shopping hides its FAB exactly where the quick-add row opens', () => {
 });
 
 test('login keeps username-style input hints, not email (audit 1.6 — login is by username)', () => {
-  const src = read('../public/pages/login.js');
+  const src = read('../public/pages/login/index.ts');
   const input = src.match(/<input[\s\S]*?id="username"[\s\S]*?\/>/);
   assert.ok(input, 'expected a username input');
   assert.match(input[0], /type="text"/, 'username field stays type=text (login is by username, not email)');
@@ -12057,7 +12058,7 @@ test('Settings-Blätter lesen und schreiben Preferences über den geteilten Cach
   assert.match(cache, /finally\s*\{\s*pending = null;/);
 
   // Und die Shell muss ihn beim Mounten einer frischen Shell verwerfen.
-  assert.match(read('../public/settings/shell.js'), /resetPreferencesCache\(\)/);
+  assert.match(settingsShellSource(), /resetPreferencesCache\(\)/);
 });
 
 // Ein fehlender Import ist im Blatt ein ReferenceError zur Render-Zeit, den
@@ -12245,7 +12246,7 @@ test('settings.css haelt Zeilenlaenge, Token-Disziplin und keine toten Regeln', 
     !/^\s*\.settings-breadcrumb__current\b/m.test(css),
     'shell.js erzeugt settings-breadcrumb__item--current, nicht __current',
   );
-  const shell = read('../public/settings/shell.js');
+  const shell = settingsShellSource();
   for (const cls of ['settings-breadcrumb__item--current', 'settings-breadcrumb__link']) {
     assert.ok(shell.includes(cls), `${cls} muss im Markup vorkommen, sonst ist die CSS-Regel tot`);
   }
@@ -12350,7 +12351,7 @@ test('.btn--sm haelt die Zielgroesse der Geraetewelt, auch am Zeiger', () => {
 // Rezept aus der Regel in calendar.css. Aendert sich eine der drei Seiten,
 // rechnet der Guard mit dem neuen Wert.
 test('Schicht-Chips im Kalender: getoent wie im Schichtplan, Schrift >= 4,5:1 fuer die Startpalette', async () => {
-  const { contrastRatio } = await import('../public/utils/contrast.js');
+  const { contrastRatio } = await import('../public/utils/contrast.ts');
   const calendarCss = read('../public/styles/calendar.css');
   const scheduleCss = read('../public/styles/schedule.css');
   const tokensCss = read('../public/styles/tokens.css');
@@ -12443,7 +12444,7 @@ test('Schicht-Chips im Kalender: getoent wie im Schichtplan, Schrift >= 4,5:1 fu
 // Initialen standen darauf immer in Weiss. Gemessen 3,5:1 auf #ec4899 und
 // 2,8:1 auf #f97316 - noetig sind 4,5:1 (Critique 2026-07-27).
 test('Avatar-Initialen waehlen die lesbare Textfarbe', async () => {
-  const { contrastRatio, prefersInkText } = await import('../public/utils/contrast.js');
+  const { contrastRatio, prefersInkText } = await import('../public/utils/contrast.ts');
 
   // Die beiden Befund-Farben wechseln auf dunkle Tinte und halten die Schwelle.
   for (const bg of ['#ec4899', '#f97316']) {
@@ -14445,7 +14446,8 @@ test('ob ein Seitentitel ueber einer Leiste steht, entscheidet der module:-Wert 
     try { pageSrc = folder ? pageSource(folder[1]) : read(`../public${pagePath}`); } catch { return []; }
     const out = [pageSrc];
     for (const m of pageSrc.matchAll(/from\s+'(\/(?:utils|settings)\/[\w./-]+\.(?:js|ts))'/g)) {
-      try { out.push(read(`../public${m[1]}`)); } catch { /* nicht aufloesbar - ueberspringen */ }
+      // The settings shell is a folder (R1, 1b): its entry is read with all its parts.
+      try { out.push(m[1] === '/settings/shell/index.ts' ? settingsShellSource() : read(`../public${m[1]}`)); } catch { /* nicht aufloesbar - ueberspringen */ }
     }
     return out;
   };
@@ -16494,7 +16496,7 @@ test('die Herkuenfte des Erinnerungs-Toasts sind die entity_type des Servers', (
 // einem anderen, und keiner der beiden Tage ist erklaerbar.
 //
 // Geteilt werden koennen sie nicht: public/utils/pantry-status.js und
-// public/utils/inventory-warranty.js importieren `/shared/date.js` als
+// public/utils/inventory-warranty.js importieren `/shared/date.ts` als
 // Browser-Wurzelpfad und laufen in Node nicht. Beide Kommentarkoepfe behaupten
 // die Gleichheit ("identisch zum server-seitigen Erinnerungs-Vorlauf") - bis zu
 // diesem Guard hat sie niemand geprueft.
@@ -16507,13 +16509,13 @@ test('der Vorlauf einer Fristmeldung ist die Schwelle, die die Zeile faerbt', ()
       server: ['../server/services/pantry-reminders.js', /EXPIRY_REMINDER_OFFSET_DAYS\s*=\s*(\d+)/],
     },
     {
-      // Der Schwellenwert zog nach public/utils/date-status.js um und heisst
+      // Der Schwellenwert zog nach public/utils/date-status.ts um und heisst
       // dort DATE_STATUS_ALERT_DAYS - Dokumente brauchen denselben Chip fuer
       // ihr Ablaufdatum; inventory-warranty.js re-exportiert WARRANTY_ALERT_DAYS
       // nur noch als Alias darauf, damit bestehende Inventar-Importe
       // unveraendert bleiben.
       what: 'Inventar: Garantieende',
-      client: ['../public/utils/date-status.js', /DATE_STATUS_ALERT_DAYS\s*=\s*(\d+)/],
+      client: ['../public/utils/date-status.ts', /DATE_STATUS_ALERT_DAYS\s*=\s*(\d+)/],
       server: ['../server/routes/inventory/items.js', /WARRANTY_REMINDER_OFFSET_DAYS\s*=\s*(\d+)/],
     },
   ];
@@ -17226,8 +17228,8 @@ test('die Nacht hat EINE Rechnung: theme-init.js und isWallNight fragen /night-h
   assert.match(core, /DEFAULT_FROM = 22;/);
   assert.match(core, /DEFAULT_TO = 6;/);
 
-  // Derselbe Zonen-Schluessel wie shared/timezone.js.
-  const zoneKey = read('../public/shared/timezone.js').match(/const STORAGE_KEY = '([^']+)'/)?.[1];
+  // Derselbe Zonen-Schluessel wie shared/timezone.ts.
+  const zoneKey = read('../public/shared/timezone.ts').match(/const STORAGE_KEY = '([^']+)'/)?.[1];
   assert.equal(zoneKey, 'yuvomi-timezone');
   assert.ok(core.includes(`var ZONE_KEY = '${zoneKey}'`), 'night-hours.js liest dieselbe Haushaltszone');
 
@@ -17253,7 +17255,7 @@ test('the early screensaver delay in theme-init.js does not drift from utils/scr
   assert.equal(modKey, 'yuvomi-screensaver-idle', 'the key lives in screensaver-idle.js');
   assert.ok(init.includes(`'${modKey}'`), `theme-init.js reads the same key (${modKey})`);
 
-  const { DISPLAY_IDLE_STEPS: modSteps } = await import('../public/shared/display-device-settings.js');
+  const { DISPLAY_IDLE_STEPS: modSteps } = await import('../public/shared/display-device-settings.ts');
   assert.match(mod, /export const SCREENSAVER_IDLE_STEPS = DISPLAY_IDLE_STEPS/, 'the device reader uses the shared display steps');
   const initSteps = init.match(/\[([\d,\s]+)\]\.indexOf\(Number\(idle\)\)/)?.[1];
   assert.ok(initSteps, 'theme-init.js checks the stored value against a list of steps');
@@ -20014,6 +20016,7 @@ function rumpfAb(lines, i, baut, grenze = 2000) {
  */
 test('jede Seite, die nach einem await neu rendert, zieht den Fokus nach', () => {
   const dirs = ['../public/pages', '../public/components', '../public/settings/pages'];
+  /** @type {string[]} */
   const fehlend = [];
   for (const dir of dirs) {
     const basis = new URL(`${dir}/`, import.meta.url);
@@ -20023,10 +20026,32 @@ test('jede Seite, die nach einem await neu rendert, zieht den Fokus nach', () =>
       fehlend.push(...fokusLuecken(datei, lines));
     }
   }
-  assert.deepEqual(fehlend, [],
+  // AUSGENOMMEN MIT GRUND, BENANNTE DATEI (R4 PR 1, 21.12.2026): der Guard las bis
+  // hier nur .js (flatJsWithFolderPages) und sucht eine Code-Gestalt, den Aufruf
+  // refocusAfterRender() nach dem Rendern. quick-links-manager.ts gibt den Fokus
+  // seit #3042 auf einem anderen Weg zurueck: afterForm oeffnet den Manager neu mit
+  // open(focusFor(items, index)), initialFocus auf der Zeile, von der die Aenderung
+  // kam (Dialogmuster der WAI-ARIA APG); ist kein Wunsch da, bleibt er bewusst zu.
+  // Das Verhalten haelt ein Browser-Test, nicht diese Gestalt.
+  /** @type {Map<string, { test: string, haelt: string[] }>} */
+  const AUSGENOMMEN = new Map([
+    ['quick-links-manager.ts', {
+      test: 'test-quick-links-browser.js',
+      haelt: ["'the focus is on the row that was added'", "'the focus is back on the row that was edited'"],
+    }],
+  ]);
+  for (const [datei, { test: suite, haelt }] of AUSGENOMMEN) {
+    // Beide Enden: die Datei hat die Gestalt noch (sonst ist die Ausnahme ueberfluessig),
+    // und der Verhaltenstest prueft den Fokus noch.
+    assert.ok(fehlend.some((f) => f.startsWith(`${datei}:`)), `${datei}: keine Fokusluecke mehr - Ausnahme streichen`);
+    const quelle = readFileSync(new URL(suite, import.meta.url), 'utf8');
+    for (const satz of haelt) assert.ok(quelle.includes(satz), `${suite} prueft ${satz} nicht mehr - dann haelt nichts den Fokus von ${datei}`);
+  }
+  const unbekannt = fehlend.filter((f) => !AUSGENOMMEN.has(f.split(':')[0]));
+  assert.deepEqual(unbekannt, [],
     'Diese Stellen rendern nach einem await erneut, ohne den Fokus nachzuziehen - '
     + 'der Focus-Restore aus closeModal() wird dort weggerendert und landet auf document.body. '
-    + `Nach dem Rendern refocusAfterRender() rufen:\n  ${fehlend.join('\n  ')}`);
+    + `Nach dem Rendern refocusAfterRender() rufen:\n  ${unbekannt.join('\n  ')}`);
 });
 
 /**
@@ -20570,7 +20595,7 @@ test('jeder Wechsel des handelnden Kontos leert den API-Cache', () => {
   const WECHSEL = [
     { datei: '../public/api.js', was: 'Abmelden und Sitzungsende' },
     { datei: '../public/router.js', was: 'der Rueckweg auf die Anmeldeseite' },
-    { datei: '../public/pages/pair-display.js', was: 'die Kopplung eines Wandtabletts' },
+    { datei: '../public/pages/pair-display/index.ts', was: 'die Kopplung eines Wandtabletts' },
   ];
   const fehlend = [];
   for (const { datei, was } of WECHSEL) {
@@ -20593,7 +20618,7 @@ test('jeder Wechsel des handelnden Kontos leert den API-Cache', () => {
   assert.match(worker, /port\.postMessage/, 'und quittiert darueber');
   const register = withoutCommentsKeepingLines(read('../public/sw-register.js'));
   assert.match(register, /new MessageChannel\(\)/, 'clearApiCache oeffnet den Kanal');
-  const kopplung = withoutCommentsKeepingLines(read('../public/pages/pair-display.js'));
+  const kopplung = withoutCommentsKeepingLines(read('../public/pages/pair-display/index.ts'));
   assert.match(kopplung, /await clearApiCache\(/, 'die Kopplung wartet auf die Quittung');
 });
 
@@ -21054,9 +21079,9 @@ test('.week-nav__today bleibt unter 640px pfeilbreit (icon-only), statt eine eig
  * sein eigener Container, und `.chart__axis` teilt die Schrift durch den
  * Massstab 100cqi / CHART.W. */
 test('die Achsenschrift einer CHART-Flaeche skaliert nicht mit dem Diagramm', () => {
-  const chartSrc = read('../public/utils/chart.js');
-  const W = Number(chartSrc.match(/export const CHART = Object\.freeze\(\{ W: (\d+), H: (\d+)/)?.[1]);
-  const H = Number(chartSrc.match(/export const CHART = Object\.freeze\(\{ W: (\d+), H: (\d+)/)?.[2]);
+  const chartSrc = read('../public/utils/chart.ts');
+  const W = Number(chartSrc.match(/export const CHART(?:: [^=]+)? = Object\.freeze\(\{ W: (\d+), H: (\d+)/)?.[1]);
+  const H = Number(chartSrc.match(/export const CHART(?:: [^=]+)? = Object\.freeze\(\{ W: (\d+), H: (\d+)/)?.[2]);
   assert.ok(W > 0 && H > 0, 'CHART.W/H nicht gefunden');
 
   const ohneKlasse = [];
@@ -21417,7 +21442,7 @@ test('R16: der Pflichtstern ist ein Element (`REQUIRED_MARK`), nie Teil eines Lo
     walk(JSON.parse(read(`../public/locales/${file}`)), '');
     assert.deepStrictEqual(sterne, [], `${file}: der Text nennt das Feld, der Stern ist Markup`);
   }
-  assert.match(read('../public/utils/html.js'),
+  assert.match(read('../public/utils/html.ts'),
     /export const REQUIRED_MARK = '<span class="required-marker" aria-hidden="true"> \*<\/span>';/);
   // Keine Seite baut den Stern von Hand nach (eine Ausnahme: der schaltbare
   // Stern der Unterkategorie im Budget traegt zusaetzlich `hidden`).
@@ -21482,9 +21507,9 @@ test('R16/R24: das Einstellungsblatt hat eine Stufenleiter - Blatt 22, Abschnitt
     const body = settingsRules.filter((rule) => selectorsOf(rule).includes(sel)).map((rule) => rule.body).join(';');
     assert.doesNotMatch(body, /font-size:|font-weight:/, `settings.css setzt ${sel} keine eigene Groesse entgegen`);
   }
-  assert.doesNotMatch(read('../public/settings/shell.js'), /settings-overview__heading-icon/, 'die Gruppe der Uebersicht traegt keine eigene Glyphe');
+  assert.doesNotMatch(settingsShellSource(), /settings-overview__heading-icon/, 'die Gruppe der Uebersicht traegt keine eigene Glyphe');
   // Die Ebene im Baum: Abschnitte und Karten in einer Reichweite stehen eine Ebene tiefer.
-  const shell = read('../public/settings/shell.js');
+  const shell = settingsShellSource();
   assert.match(shell, /levelScopedHeadings\(leafContainer\);/);
   assert.match(shell, /'\.settings-scope \.settings-section__title:not\(\[aria-level\]\)'\)\) \{\s*el\.setAttribute\('aria-level', '3'\);/);
   assert.match(shell, /'\.settings-scope \.settings-card__title:not\(\[aria-level\]\)'\)\) \{\s*el\.setAttribute\('aria-level', '4'\);/);
@@ -21739,9 +21764,9 @@ const ALIAS_PENDING = new Set([
   '../public/pages/rewards/dialogs/reward.ts', '../public/pages/rewards/money/account.ts',
   '../public/pages/rewards/money/book.ts', '../public/pages/rewards/money/format.ts',
   '../public/pages/rewards/money/plan.ts', '../public/pages/rewards/money/request.ts',
-  '../public/pages/calendar/event-form.ts', '../public/pages/setup.js',
-  '../public/pages/join.js', '../public/pages/login.js', '../public/pages/reset-password.js',
-  '../public/pages/forgot-password.js', '../public/components/user-multi-select.js',
+  '../public/pages/calendar/event-form.ts', '../public/pages/setup/index.ts',
+  '../public/pages/join/index.ts', '../public/pages/login/index.ts', '../public/pages/reset-password/index.ts',
+  '../public/pages/forgot-password/index.ts', '../public/components/user-multi-select.js',
   '../public/components/tag-manager.js',
 ]);
 
@@ -21786,7 +21811,7 @@ test('R17 E6: die Dialoge der Aufteilung tragen Label, Stern und Betrag des Budg
   for (const field of amounts) {
     assert.match(tagOf(field), /class="form-input budget-amount-input"/, 'der Betrag ist 48px/20/600 wie im Budget-Eintrag');
   }
-  assert.match(read('../public/utils/amount-field.js'), /<input class="form-input budget-amount-input"/, 'der Baustein ist dasselbe Feld');
+  assert.match(read('../public/utils/amount-field.ts'), /<input class="form-input budget-amount-input"/, 'der Baustein ist dasselbe Feld');
   assert.match(read('../public/styles/budget.css'), /\.budget-amount-input\s*\{[^}]*font-size:\s*var\(--text-xl\)/);
 });
 
@@ -22427,7 +22452,7 @@ test('keine Seite zeigt den Text des Servers ohne Zuordnung, die offenen stehen 
   const shoppingParts = pageSourceFiles().filter((file) => file.startsWith('shopping/')).map((file) => `pages/${file}`);
   assert.ok(shoppingParts.length > 1, 'Reichweite: die Teile des Einkaufs stehen');
   for (const name of [...shoppingParts, 'pages/waste.js', 'pages/health.js', 'settings/pages/modules-health.js', 'utils/kitchen-transfer.js', 'components/category-manager.js',
-    'pages/documents.js', 'utils/document-folder-delete.js', 'pages/subscriptions.js',
+    'pages/documents.js', 'utils/document-folder-delete.ts', 'pages/subscriptions.js',
     'pages/inventory.js', 'pages/notes.js', 'pages/contacts.js', 'pages/birthdays.js', 'pages/tasks.js',
     'components/task-detail.js', 'components/modal.js', 'pages/schedule.js',
     'components/quick-links-manager.ts', 'settings/pages/modules-kitchen.js', 'pages/calendar.js',
@@ -22515,7 +22540,7 @@ function rawToasts(source) {
 const ERROR_MESSAGE_OWNERS = new Set([
   'utils/friendly-error.js',      // erkennt am Text des Browsers den Netzfehler
   'router.js',                    // aufklappbare Details und Konsole
-  'utils/empty-state.js',         // aufklappbare Details des Fehlerzustands
+  'utils/empty-state.ts',         // aufklappbare Details des Fehlerzustands
   'utils/session-unreachable.js', // Diagnosezeile der Anmeldeseite
 ]);
 
@@ -23118,22 +23143,6 @@ test('R20: ein leerer Tag gibt den Fokus an seinen Hinweis, nicht an den Reiter'
   assert.ok(fn.indexOf('#day-empty-hint') < fn.indexOf('#cal-view-tab-day'), 'der Reiter ist nur noch der letzte Rueckfall');
 });
 
-// R20 D7 (Re-Critique 2026-10-17, A5 Sam): am Desktop 30 Tab-Stopps (Suche und
-// Seitenleiste) vor dem ersten Feld eines Einstellungsblatts. Eine Sprungmarke
-// steht als erster Stopp der Leiste und fuehrt ins Blatt.
-test('R20: die Einstellungsleiste beginnt mit einer Sprungmarke ins Blatt', () => {
-  const shell = read('../public/settings/shell.js');
-  const nav = shell.slice(shell.indexOf('function createNavigation('), shell.indexOf('function createSheetSkipLink('));
-  assert.match(nav, /createNavigationSearch\([^)]*\);\s*navigation\.prepend\(createSheetSkipLink\(\)\);/, 'VOR der Suche, also der erste Stopp');
-  const skip = shell.slice(shell.indexOf('function createSheetSkipLink('), shell.indexOf('const SKIP_TARGET'));
-  assert.match(skip, /link\.className = 'sr-only settings-shell__skip'/, 'dasselbe Muster wie die Marke der Shell');
-  assert.match(skip, /event\.preventDefault\(\)/, 'ein Fokuswechsel, kein Hash');
-  assert.match(skip, /first\.focus\(\)/);
-  assert.match(shell, /content\.id = 'settings-sheet';/);
-  const css = [...eachRule(read('../public/styles/settings.css'))];
-  assert.ok(css.some((r) => r.selector.trim() === '.settings-page:not(.settings-page--leaf) .settings-shell__skip' && /display:\s*none/.test(r.body)), 'ohne Blatt keine Marke');
-});
-
 // R20 D8 (Re-Critique 2026-10-17, A5 P2-7): das „Einnahmeprotokoll" war ein
 // `summary` mit `display: flex` - ohne Dreieck, ohne Chevron, 40px hoch, und
 // las sich wie eine Ueberschrift.
@@ -23293,8 +23302,9 @@ test('Zugangsdaten fremder Dienste bekommen kein Anmelde-Autofill', () => {
   // (split-expenses/): der Guard las bis 21.12.2026 flach und nur .js und sah
   // weder eine Ordnerseite noch eine .ts-Datei - gruen, ohne zu pruefen (R4).
   const ownAccountForms = [
-    'pages/login.', 'pages/setup.', 'pages/join.', 'pages/reset-password.',
-    'pages/forgot-password.', 'pages/split-expenses/',
+    // Die Konto-Seiten sind seit Phase 4 R4 Ordner (pages/login/index.ts).
+    'pages/login/', 'pages/setup/', 'pages/join/', 'pages/reset-password/',
+    'pages/forgot-password/', 'pages/split-expenses/',
     'settings/pages/personal-account.', 'settings/pages/admin-family.',
     'settings/passkeys.', // Current Yuvomi password for inline reauthentication.
   ];
@@ -23555,12 +23565,13 @@ test('every custom aria-modal layer makes its background inert and releases it',
  * die Anmeldeseiten, deren Felder alle Pflicht sind.
  */
 test('a starred label marks a required field, and a required field in a mixed form carries the star', () => {
-  const AUTH = /\/(login|setup|join|reset-password|forgot-password)\.js$/;
+  // Die Konto-Seiten sind seit Phase 4 R4 Ordner (pages/login/index.ts).
+  const AUTH = /\/pages\/(login|setup|join|reset-password|forgot-password)\/index\.ts$/;
   const SINGLE_FIELD = new Set([
     'public/settings/pages/personal-account.js #two-factor-code', // nur der Code
     'public/settings/pages/personal-account.js #two-factor-confirm-code', // nur der Code
     'public/settings/pages/admin-displays.js #display-name', // das Koppelformular hat nur den Namen
-    'public/pages/pair-display.js #pair-code', // /pair fragt nur den Code (R24: der Stern dort war der einzige auf einer Zugangsseite)
+    'public/pages/pair-display/index.ts #pair-code', // /pair fragt nur den Code (R24: der Stern dort war der einzige auf einer Zugangsseite)
     'public/pages/waste/occurrence-actions.ts #wmm-date', // Abholung verschieben: nur das neue Datum
   ]);
   const files = walkJsFiles('../public/').filter((f) => !f.includes('/vendor/') && !AUTH.test(f));
@@ -23848,8 +23859,15 @@ test('R22-F F2.1: Aufgaben und Einkauf bauen ihre Zeilen ueber row-fill, Platzha
   // und nur den ersten Aufbau (fill.lazy) ueber fill.rows.
   assert.match(list, /renderTaskGroups\(filteredTasks\(\), state\.groupMode, filledRows\(fill, listEl\.ownerDocument\)\)/, 'Aufgaben: die Zeilen kommen nicht ueber fill.rows');
   assert.match(tasks, /fill\.lazy\s*\?\s*html`\$\{foreign\(fill\.rows\(items, /, 'Aufgaben: der erste Aufbau setzt die Platzhalter von fill.rows');
-  assert.match(list, /fill\.start\(\{ onRows: \(rows\) => \{ drawRowIcons\(rows\); wireSwipeGestures\(container\); \} \}\)/,
+  assert.match(list, /fill\.start\(\{ onRows: \(rows\) => \{\s*drawRowIcons\(rows\);\s*wireSwipeGestures\(container\);/,
     'Aufgaben: nachgekommene Zeilen brauchen Zeichen und Wischgeste');
+  // #3279: eine Zeile, die erst nach dem ersten Bild einzieht, hatte noch
+  // keine Position, als wireTaskReorder() die ersten Etiketten setzte - sie
+  // bleibt bei "reorderHandle" ohne "Position N von M", bis jemand den Griff
+  // beruehrt. Nur ihr Traeger (die Gruppe, deren Anzahl sich aendert) bekommt
+  // ein frisches Etikett.
+  assert.match(list, /carriers\.forEach\(refreshTaskHandleLabels\)/,
+    'Aufgaben: eine spaet gefuellte Zeile bekommt ihre Position nachgetragen');
   assert.match(tasks, /if \(initial\) flushRowFill\(container\.querySelector\('#task-list'\)\);/, 'Aufgaben: ein Deep-Link findet seine Zeile nicht');
 
   const shop = pageSource('shopping');

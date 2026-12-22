@@ -300,7 +300,7 @@ test('einzelne Messung → letzter Wert, aber kein Delta', () => {
 const { installMiniDom } = await import('./mini-dom.js');
 const { setPermissions, clearPermissions } = await import('../public/permissions.js');
 const { readFileSync } = await import('node:fs');
-const { CHART, chartScales } = await import('../public/utils/chart.js');
+const { CHART, chartScales } = await import('../public/utils/chart.ts');
 const { __test: health } = await import('../public/pages/health/index.ts');
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeElement */
@@ -476,7 +476,7 @@ test('M3: Bearbeiten aus dem Blatt fuehrt im selben Zug zurueck ins Blatt - auss
 // Plotkanten unter einem Kopf "01.09. - 30.09."), bei den Laborbefunden nach
 // Nummer (Januar, Februar, Dezember in gleichen Abstaenden).
 
-const { niceDomain } = await import('../public/utils/chart.js');
+const { niceDomain } = await import('../public/utils/chart.ts');
 
 /** Ist `step` 1, 2, 2,5 oder 5 mal eine Zehnerpotenz? */
 const rund = (step) => {
@@ -543,7 +543,7 @@ test('Laborbefunde liegen nach ihrem Datum, nicht nach ihrer Nummer', () => {
 // Review R11: die Nullspannen-Regel steht zentral in chartTimePositions - der
 // Laborverlauf hatte sie selbst, der Kilometerstand im Inventar nicht.
 test('Befunde am selben Tag: die Zeitachse verteilt nach dem Index statt auf die linke Kante', async () => {
-  const { chartTimePositions } = await import('../public/utils/chart.js');
+  const { chartTimePositions } = await import('../public/utils/chart.ts');
   const { left, right } = chartScales();
   assert.deepEqual(chartTimePositions([]), []);
   assert.deepEqual(chartTimePositions(['2026-03-01']), [left]);
@@ -711,7 +711,7 @@ test('R16: vier Messungen der Vorwoche ergeben am Monatsanfang einen Trend', () 
 
 test('R16: "heute" ist der Tag des HAUSHALTS, auch wenn das Geraet noch im Vortag steht', async () => {
   const { mock } = await import('node:test');
-  const tz = await import('/shared/timezone.js');
+  const tz = await import('/shared/timezone.ts');
   const prevTz = process.env.TZ;
   // 23:30 UTC am 04.10.: in Berlin 01:30 am 05.10., in Los Angeles 16:30 am 04.10.
   process.env.TZ = 'America/Los_Angeles';
@@ -862,7 +862,7 @@ test('SpO2 ohne oder mit fremder Einheit haelt beide Raender, in Formular und Se
 // Seiten, nicht dass die Datei existiert.
 test('#2375: Server, Dialog und Umrechnung lesen dieselbe Einheitenliste', async () => {
   const client = await import('../public/utils/health-vitals.js');
-  const units = await import('../public/shared/vital-units.js');
+  const units = await import('../public/shared/vital-units.ts');
   const server = await import('../server/routes/health/vital-limits.js');
   assert.deepEqual(
     Object.fromEntries(client.VITAL_METRICS.map((m) => [m.type, m.units])),
@@ -1358,7 +1358,7 @@ test('die Kacheln der Browser-Sonde haben die Bauart beider Kachelbauer und Rast
 test('2c: deltaMarkup zeichnet dasselbe wie trendMarkup (utils/metric-card.js)', async () => {
   const { deltaMarkup } = await import('../public/pages/health/views/vitals-cards.ts');
   const { trendMarkup } = await import('../public/utils/metric-card.js');
-  const { esc } = await import('../public/utils/html.js');
+  const { esc } = await import('../public/utils/html.ts');
   const { fmtVitalDelta } = await import('../public/pages/health/format.ts');
   const { parseHtml } = await import('./fake-dom.js');
   // Attribute sortiert wie im Golden Master: lit-html setzt gebundene nach den festen.

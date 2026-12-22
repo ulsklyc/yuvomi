@@ -84,7 +84,7 @@ test('jedes Widget-Siegel nennt einen Modulton, den tokens.css kennt (R18)', asy
   const slugsOf = (html) => [...String(html).matchAll(/--seal-accent: var\(--module-([^,)]*)/g)].map((m) => m[1]);
 
   ensureWindow();
-  const { WIDGET_IDS } = await import('../public/utils/dashboard-widgets.js');
+  const { WIDGET_IDS } = await import('../public/utils/dashboard-widgets.ts');
   const cfg = WIDGET_IDS.map((id) => ({ id, visible: true, size: '1x1' }));
   // Mit Daten, wo eine leere Kachel ihren Kopf nicht zeigte.
   const data = {
@@ -173,7 +173,7 @@ test('die Kennzahlen-Reihe hat eine Ueberschrift', () => {
 // ── Re-Critique 2026-09-27 (R8): Ziele, die luegen oder schweigen ─────────────
 
 const { familyManageHref, customizeHasChanges, todayMoreRoute, renderDashboardOverview, renderTodayCockpit } = __test;
-const { toLocalDateKey } = await import('../public/shared/date.js');
+const { toLocalDateKey } = await import('../public/shared/date.ts');
 
 test('„Verwalten" am Familie-Widget fuehrt an das Familienblatt - und nur, wer es oeffnen darf, sieht ihn (H1)', async () => {
   ensureWindow();
@@ -184,7 +184,7 @@ test('„Verwalten" am Familie-Widget fuehrt an das Familienblatt - und nur, wer
       { id: 2, display_name: 'Leo', role: 'member' },
     ];
     const cfg = [{ id: 'family', visible: true, size: '1x2' }];
-    // Die Wurzel stellt das zuletzt besuchte Blatt her (pages/settings.js):
+    // Die Wurzel stellt das zuletzt besuchte Blatt her (pages/settings/index.ts):
     // ein Link dorthin landet irgendwo. Ohne Ziel gibt es keinen Link.
     const bare = familyWidgetOf(markupOf(renderDashboardLayout(cfg, { users: /** @type {OverviewMember[]} */ (/** @type {Partial<OverviewMember>[]} */ (users)) }, null, 'EUR')));
     assert.doesNotMatch(bare, /href="\/settings"/, 'nie die Einstellungs-Wurzel');

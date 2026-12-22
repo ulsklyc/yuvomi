@@ -7,10 +7,10 @@ import { t } from '/i18n.js';
 import { elementsOf, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { safeUrl } from '/utils/safe-url.ts';
-import { externalHref } from '/utils/html.js';
+import { externalHref } from '/utils/html.ts';
 import { categoryLabel } from '/utils/shopping-categories.js';
 import { mayTransferRecipeToShopping } from '/utils/kitchen-transfer.js';
-import { normalizeRecipeMealTypes } from '/shared/recipe-meal-types.js';
+import { normalizeRecipeMealTypes } from '/shared/recipe-meal-types.ts';
 import { scaleQuantityText } from '/utils/scale-quantity.js';
 import { wireServingsSteppers, servingsStepperHtml, setServingsValue } from '/utils/servings-stepper.js';
 import { recipeHeroEl } from '/utils/recipe-thumb.js';
@@ -22,7 +22,7 @@ import type { Recipe, RecipeIngredient } from '../types.ts';
 
 /**
  * Der Inhalt eines Rezeptdetails: Mahlzeit-Chips, Zutaten samt Vorrats-
- * Zuordnung, Notizen und die beiden Kreislauf-Ausgaenge. EINE Quelle fuer
+ * Zuordnung, Zubereitung, Notizen und die beiden Kreislauf-Ausgaenge. EINE Quelle fuer
  * zwei Orte - den Aufklapper der Zeile (unter der Schwelle) und die
  * Detailspalte (Liste + Detail), damit beide nie auseinanderlaufen.
  */
@@ -68,6 +68,10 @@ export function fillRecipeDetail(detail: HTMLElement, recipe: Recipe) {
   // keinen Grund, etwas zu verschweigen.
   const ingredientsPart = ingredients.length ? ingredientsSectionEl(recipe) : nothing;
 
+  const preparation = recipe.preparation
+    ? detailSection(t('recipes.preparationLabel'), html`<p class="recipe-detail__preparation">${recipe.preparation}</p>`)
+    : nothing;
+
   const notes = recipe.notes
     ? detailSection(t('recipes.notesLabel'), html`<p class="recipe-detail__notes">${recipe.notes}</p>`)
     : nothing;
@@ -103,7 +107,7 @@ export function fillRecipeDetail(detail: HTMLElement, recipe: Recipe) {
     ? nothing
     : html`<div class="recipe-detail__actions" data-recipe-id="${recipe.id}">${addToMeals}${addToShopping}${takeFromPantry}${link}</div>`;
 
-  detail.append(...elementsOf(html`${mealTypeBadges}${ingredientsPart}${notes}${actions}`, detail.ownerDocument));
+  detail.append(...elementsOf(html`${mealTypeBadges}${ingredientsPart}${preparation}${notes}${actions}`, detail.ownerDocument));
   if (ingredients.length) {
     wireServingsSteppers(detail, (stepper: HTMLElement, value: number, factor: number) => {
       state.servingsChoice.set(recipe.id, value);

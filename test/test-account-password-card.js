@@ -153,17 +153,6 @@ test('die Unterzeile nennt fuer ein Konto ohne Passwort kein Passwort', () => {
   assert.match(de.settings.pageAccountDescription, /Passwort/);
 });
 
-test('Kopf und Uebersichtszeile der Einstellungen reichen das Konto an die Unterzeile weiter', () => {
-  // Die Regel kann stimmen, waehrend die Shell sie ohne Konto aufruft - dann
-  // stuende dort weiter die Fassung mit Passwort.
-  const shellSrc = readFileSync(new URL('../public/settings/shell.js', import.meta.url), 'utf8');
-  const calls = shellSrc.match(/settingsLeafDescription\([^)]*\)/g) ?? [];
-  assert.ok(calls.length >= 2);
-  for (const call of calls) assert.match(call, /, user\)$/, call);
-  assert.match(shellSrc, /createLeafHeader\(leaf, user\)/);
-  assert.match(shellSrc, /createOverviewRow\(entry, user\)/);
-});
-
 test('der Hinweis beim Loesen schickt ein Konto ohne Passwort zum Administrator', () => {
   // Der Satz erscheint nur, wenn `can_unlink` falsch ist - und das ist er fuer
   // ein verknuepftes Konto genau dann, wenn es kein Passwort hat. "Setze

@@ -1,7 +1,7 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { html } from 'lit-html';
-import { WIDGET_SIZE_OPTIONS } from '/utils/dashboard-widgets.js';
+import { WIDGET_SIZE_OPTIONS } from '/utils/dashboard-widgets.ts';
 
 /** Eine waehlbare Kategorie: Aufgaben-Kategorie (`key`) oder Notiz-Kategorie (`id`). */
 export interface CategoryChoice {

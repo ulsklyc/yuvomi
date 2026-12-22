@@ -18,7 +18,7 @@
  * Nach dem Einfuegen wie ueberall `lucide.createIcons({ el })`.
  */
 
-import { esc } from '/utils/html.js';
+import { esc } from '/utils/html.ts';
 import { popoverMenuHtml } from '/utils/popover-menu.js';
 
 const TONES = new Set(['danger', 'success']);

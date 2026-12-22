@@ -27,7 +27,7 @@ import {
 import { pushOverlay, dropOverlay } from '/utils/overlay-history.js';
 import { durationToken } from '/utils/ux.js';
 import { detailPaneHeaderEl } from '/utils/master-detail.js';
-import { getReadableTextColor, AVATAR_FALLBACK_COLOR } from '/utils/color.js';
+import { getReadableTextColor, AVATAR_FALLBACK_COLOR } from '/utils/color.ts';
 import { initials } from '/utils/initials.js';
 import { installPopoverMenus } from '/utils/popover-menu.js';
 

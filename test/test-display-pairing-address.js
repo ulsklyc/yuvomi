@@ -51,7 +51,7 @@ test('with no tablet and no code, the page names the address and both steps', as
 
 test('the address is the router\'s public pairing route', async () => {
   const router = await readFile(new URL('../public/router.js', import.meta.url), 'utf8');
-  assert.match(router, /\{ path: '\/pair',\s+page: '\/pages\/pair-display\.js', requiresAuth: false/);
+  assert.match(router, /\{ path: '\/pair',\s+page: '\/pages\/pair-display\/index\.ts', requiresAuth: false/);
 });
 
 test('every locale carries both steps', async () => {

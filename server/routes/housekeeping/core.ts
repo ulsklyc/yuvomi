@@ -83,7 +83,7 @@ export function monthVisits(monthValue: string, tz: string = householdTimeZone(d
  *      Check-in um 00:30 im Haushalt auf den Vortag.
  *   2. ohne Einstellung die Zone, in der die Oberflaeche anzeigt (`timezone`) -
  *      dann die des Browsers, wie ueberall in der Anzeige
- *      (public/shared/timezone.js). `TZ` des Servers sagt nichts darueber, wo der
+ *      (public/shared/timezone.ts). `TZ` des Servers sagt nichts darueber, wo der
  *      Haushalt lebt, im Container ist es meist UTC.
  *   3. eine aeltere Oberflaeche ohne `timezone`: ihr `local_date` mit ihrem
  *      `timezone_offset_minutes`, wie bisher. Der Offset ist der von JETZT und

@@ -3,7 +3,7 @@ import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { paperlessControl, paperlessApiError } from '/components/paperless-dom.js';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { esc } from '/utils/html.ts';
 import { renderPageSearch, wirePageSearch } from '/utils/page-search.js';
 import { openModal, closeModal, refocusAfterRender, captureModalContext, isModalContextCurrent } from '/components/modal.js';
 

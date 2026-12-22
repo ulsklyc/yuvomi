@@ -3697,6 +3697,8 @@
         "memberErrorGone": "Anggota ini sudah tidak ada.",
         "memberErrorSsoEmailRequired": "Akun khusus SSO memerlukan alamat email agar masuk pertama lewat SSO dapat menemukannya.",
         "memberErrorSsoEmailAmbiguous": "Anggota lain sudah memakai alamat email ini. SSO tidak dapat membedakan akun-akun tersebut.",
+        "backupSchedulerFailedPushTitle": "Pencadangan gagal",
+        "backupSchedulerFailedPushBody": "Pencadangan otomatis tidak berjalan. Buka {{path}} untuk melihat alasannya.",
         "twoFactorAlreadyEnabled": "Autentikasi dua faktor sudah aktif. Muat ulang halaman untuk melihat status terkini.",
         "twoFactorSetupExpired": "Penyiapan sudah kedaluwarsa. Batalkan dan mulai lagi.",
         "oidcLinkErrorNotConfigured": "SSO tidak lagi disiapkan di server ini.",
@@ -3724,7 +3726,9 @@
         "remoteErrorStatus": "Server menjawab dengan status {{status}}.",
         "remoteErrorUnreachable": "Server tidak dapat dijangkau. Periksa alamat dan apakah server sedang berjalan.",
         "remoteErrorFailed": "Permintaan ke server gagal.",
-        "caldavErrorAccountChanged": "Akun baru saja diubah di tempat lain. Silakan simpan lagi."
+        "caldavErrorAccountChanged": "Akun baru saja diubah di tempat lain. Silakan simpan lagi.",
+        "caldavErrorAccountGone": "Akun CalDAV ini sudah tidak ada.",
+        "outlookErrorAccountGone": "Akun Outlook ini sudah tidak ada."
     },
     "login": {
         "tagline": "Selamat datang kembali. Rumah Anda dalam satu tempat.",
@@ -3970,6 +3974,8 @@
         "titlePlaceholder": "mis. Pasta Carbonara",
         "notesLabel": "Catatan",
         "notesPlaceholder": "Opsional…",
+        "preparationLabel": "Cara membuat",
+        "preparationPlaceholder": "Satu langkah per baris",
         "urlLabel": "Tautan resep",
         "urlPlaceholder": "https://…",
         "ingredientsLabel": "Bahan",

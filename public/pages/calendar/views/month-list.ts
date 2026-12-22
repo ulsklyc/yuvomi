@@ -5,9 +5,9 @@
 
 import { requestHeadCollapse } from '/utils/ux.js';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
-import { dayHeading } from '/utils/day-label.js';
-import { emptyStateHTML } from '/utils/empty-state.js';
+import { esc } from '/utils/html.ts';
+import { dayHeading } from '/utils/day-label.ts';
+import { emptyStateHTML } from '/utils/empty-state.ts';
 import { calHooks, calState, state } from '../state.ts';
 import { MONTH_TITLES_KEY, readOnly } from '../constants.ts';
 import { syncPeriodArrows } from '../dates.ts';

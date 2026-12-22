@@ -15,6 +15,7 @@ import * as db from '../../db.js';
 import { assertGatesNow, RefusedNowError } from '../../middleware/gate-now.js';
 import { readDefaultAssignees, validateAssigneeIds } from '../../services/default-assignees.js';
 import { remoteFailure } from '../../utils/http.js';
+import { HttpError } from '../../utils/http-error.js';
 
 const log = createLogger('Calendar');
 
@@ -31,6 +32,7 @@ const log = createLogger('Calendar');
  * @param {string} logLine the line the route logs a refusal under
  */
 function sendCaldavFailure(res, err, logLine) {
+  if (err instanceof HttpError) throw err;
   const failure = remoteFailure(err);
   if (!failure) throw err;
   log.error(logLine, err);

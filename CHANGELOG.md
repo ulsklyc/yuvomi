@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **A recipe has a field for the preparation** (#1751). Write one step per line in the recipe
+  form; the recipe shows it in its own section under the ingredients, and search finds it.
+  Recipes mirrored from Mealie and Tandoor take the instructions of their source after the next
+  sync. For Mealie they move there out of the notes, which now hold the description only, so a
+  meal filled in from such a recipe no longer copies the steps into its own notes. Steps you
+  keep in the notes of your own recipes stay where they are. In the API the field is
+  `preparation`; a `PUT /recipes/{id}` without it keeps the stored text.
 - **`GET /api/v1/pantry` documents its 200 answer with a schema** (#3346). It only promised
   "Successful response" before, so `data`, `products`, `locations` and `categories` could not be
   validated against the document - the pantry page's golden master (#3348) had to check its stub
@@ -18,6 +25,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   The end date is also accepted by `PUT /api/v1/budget/{id}/series` and
   `POST /api/v1/budget` for new recurring entries. An empty string clears the date.
   (Refs #1742)
+- **A failed automatic backup now tells the administrators** (#2519). When the nightly backup
+  does not run, every administrator who has push notifications on gets one pointing at Settings >
+  Household > Backup and restore, where the backup card shows the reason. Until now the failure
+  was silent and only visible to someone who happened to open that page. The notification itself
+  carries no technical text, two failed nights replace one notification instead of stacking up,
+  and a backup started by hand sends none. A successful run afterwards clears the warning.
 - **A task's due date goes in one step, and its reminders go with it.** The task read view
   has a "Remove due date" entry in its "More" menu, and the edit dialog a "Remove due date"
   button under date and time; both clear date and time together, with the countdown flag. When
@@ -40,11 +53,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A module installed from GitHub shows the commit that was installed, and a replace links the
   changes** (#2064). Settings > Modules > Active modules: the Details of a module from GitHub
   name the commit in its short form, linked to that commit on GitHub, with a button that copies
-  the full SHA. A branch or a tag can point somewhere else after the next push; the commit names
-  the code that is on the server. After a replace from the same repository with a different
-  commit, which arrives switched off as before, Details also offer "See changes on GitHub",
-  GitHub's comparison from the commit last approved to the new one, so the review before
-  switching it on again can start from what changed. The commit comes from the downloaded
+  the full SHA; where the browser cannot copy, the full SHA appears in its own field, selected
+  to copy by hand (#3309). A branch or a tag can point somewhere else after the next push; the
+  commit names the code that is on the server. After a replace from the same repository with a
+  different commit, which arrives switched off as before, Details also offer "See changes on
+  GitHub", GitHub's comparison from the commit last approved to the new one, so the review
+  before switching it on again can start from what changed. The commit comes from the downloaded
   archive itself, with no extra request to GitHub, and modules installed from GitHub since
   2.77.0 already have it recorded. A ZIP upload shows neither. Nothing here says the code was
   checked. For your own API clients: `install.previousCommit` in `GET /api/v1/modules?admin=1`,
@@ -147,6 +161,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `pantryProductId` instead.
 
 ### Fixed
+- **Tapping the menu entry of the page you are on scrolls to the top again.** After switching the
+  language, reordering the menu or hiding a module, it loaded the whole page anew instead; the
+  kitchen button in the phone's tab bar always did. And when an extension module was switched on
+  or off while the overview was open, a press on a task or an event there opened its card but also
+  took you away to the tasks or the calendar; the overview now stays.
+- **The page for browsers that are too old no longer throws in exactly those browsers.**
+  `night-hours.js` handed `globalThis` (ES2020) to its wrapper, so a browser without it logged a
+  ReferenceError on that page and the night hours stayed unset there. It now falls back to the
+  classic script's `this`.
 - **The transfer form in Budget names its subcategories in your language.** The built-in
   subcategories (Loans / Interest, Bank fees, Insurance and the others) stood there in English
   whatever the language; the form for an income or expense had them right. Subcategories you added
@@ -177,9 +200,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   second replaced the first. Now neither is saved and the app tells you to check the stock.
 - **Pantry: the cart on a product's row keeps its icon.** Tapping plus or minus on one of the
   batches of a product that is running low left an empty button there until the list was drawn again.
+- **The installer's switches show a light knob in dark mode** (#2989). The knob took the colour of
+  the card, so in dark mode it was a dark dot on a lighter track. It now stays light in both
+  themes, and the track of a switch that is on uses the same violet as in the app, so on and off
+  are told apart as clearly as there.
 - **Pantry: no double dot in front of a product's total.** With the list narrowed to one place,
   tapping plus or minus turned "1 l · 4 l in all" into "1 l · · 4 l in all" for a batch without a
   best-before date.
+- **Health > Prevention's interval field is wide enough to type into** (#3088). The number field
+  and its months/years selector shared a flex row where the selector kept its full width and the
+  number shrank to make room - narrow enough that a typed digit did not show. Both now use the
+  shared value-and-unit layout already in place for vitals in the same module, so the number
+  field keeps a fixed, readable width.
 - **A shopping item priced at 0 shows its price** (#3295). A free item showed no amount, as if
   it had no price, an estimate of 0 from an earlier purchase was dropped, and a list of only free
   items hid the price summary. It now shows 0.00, "~ 0.00" for an estimate, and the summary.
@@ -224,6 +256,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   category if there is no subcategory) you selected, so the entry is never saved untitled. Editing
   an entry and clearing the title leaves the stored title in place. API callers that omit the title
   get the same localized label from the household language. (Refs #2403)
+- **A task row the list draws in after the first frame gets a "Position N of M" label on its
+  drag handle, same as the rows drawn right away** (#3279). On a long list the handle's label
+  only carried the position for rows that already existed when the list wired up reordering;
+  rows `utils/row-fill.js` fills in afterwards kept the plain "Reorder: <title>" until the next
+  move, so a screen-reader user on a long list heard the position for the first screen of tasks
+  and none for the rest.
 - **Taking an amount from a pantry batch no longer loses or doubles stock in three edge cases**
   (#3307). Undoing a take while a quantity step on the same batch was still being saved wrote
   the step's value from before the undo (250 g, take 30, one step down, undo: 120 g instead of
@@ -252,6 +290,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   type on a narrow screen, the field name, the "Show on calendar" switch and its label ran into
   each other. The row now breaks into two lines: the field name on top, the switch and the
   move and remove buttons below.
+- **Changing a calendar account that is gone says so instead of reporting a server fault**
+  (#2891). When a CalDAV or Outlook account had been removed in the meantime, or a CalDAV account
+  had no calendars, the settings showed a general connection or server error; they now name the
+  cause. For API clients: a missing account, calendar or reminder list and a refused input on
+  `/api/v1/calendar/caldav/...` and `/api/v1/calendar/outlook/...` answer 404 or 400 instead of
+  500 or 502, almost always with a `reason`; the OpenAPI document lists them.
 - **A night shift shows on both days in the calendar's time grid (#3137).** A shift that
   runs past midnight, such as 20:00 - 04:00, stopped at midnight in the week and day views and
   did not appear on the next day at all. It now runs until midnight on its first day and from
@@ -269,6 +313,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   showed the unscaled amount, and sending a cooked recipe's ingredients to the shopping list sent
   the unscaled amount too. It now reads ½ ⅓ ⅔ ¼ ¾ ⅕ ⅖ ⅗ ⅘ ⅙ ⅚ ⅐ ⅛ ⅜ ⅝ ⅞ ⅑ ⅒, written alone or after
   a whole number with or without a space, the same way it already read `1/2` and `1 1/2`.
+- **Adding or removing a passkey keeps your place in the settings.** With the keyboard or a screen
+  reader the focus jumped to the top of the page, also after a cancelled attempt. It now stays in
+  the passkey card, and the message that a passkey was added or removed is announced.
 
 ## [2.100.0] - 2026-12-13
 

@@ -28,6 +28,8 @@ export interface Recipe {
   id: number;
   title: string;
   notes?: string | null;
+  /** How the dish is made: plain text, one step per line. */
+  preparation?: string | null;
   recipe_url?: string | null;
   servings?: number | null;
   meal_types?: unknown;

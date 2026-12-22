@@ -54,7 +54,8 @@ const { default: dashboardRouter } = await import('../server/routes/dashboard.js
 const { resolvePermissions, buildSessionModuleAccess } = await import('../server/authorize/index.ts');
 // `state` ist dort ein Objektliteral mit `[]`-Startwerten (Typ never[]): fuer
 // die Proben hier zaehlt das Verhalten, nicht dieser Typ.
-const tasksPage = /** @type {any} */ ((await import('../public/pages/tasks/index.ts')).__test);
+const { __test: tasksHooks, openTaskById } = await import('../public/pages/tasks/index.ts');
+const tasksPage = /** @type {any} */ (tasksHooks);
 // Das Filterblatt baut seine Gruppen mit lit-html (views/filters.ts, sheetMarkup):
 // im Browser in `document`, hier im Dokument von lit-html.
 globalThis.document ??= /** @type {any} */ (litDocument);
@@ -265,6 +266,51 @@ test('das Dashboard traegt die Ersteller-Felder NICHT an den dringenden Aufgaben
   }
 });
 
+// #3215, Punkt 1: von der Uebersicht und aus dem Kalender laeuft `render()` der
+// Aufgabenseite nicht. Ohne einen eigenen, frischen Lader (ensureAwayMeta)
+// bliebe state.showCreator beim Anfangswert `false`, oder beim Stand vor dem
+// Umschalten der Einstellung, bis jemand die Aufgabenseite selbst besucht.
+// Beide Richtungen, jeweils mit dem GEGENTEIL als altem Stand: gemessen an den
+// Zeilen, die die Leseansicht wirklich bekommt.
+for (const [setting, stale] of [[true, false], [false, true]]) {
+  test(`#3215: eine Aufgabe, von aussen geoeffnet, folgt der frischen Ersteller-Einstellung (${setting ? 'an' : 'aus'})`, async () => {
+    const g = /** @type {any} */ (globalThis);
+    const before = { api: g.__apiStub, view: g.__openDetailView, sheets: Object.getOwnPropertyDescriptor(g.document, 'styleSheets'), window: g.window };
+    /** @type {any} */
+    let view = null;
+    /** @type {string[]} */
+    const asked = [];
+    g.__openDetailView = (/** @type {any} */ options) => { view = options; };
+    g.__apiStub = {
+      get: async (/** @type {string} */ path) => {
+        asked.push(path);
+        if (path === '/tasks/77') {
+          return { data: { id: 77, title: 'Muell', status: 'open', priority: 'none', created_by: 802, created_by_name: 'Ben', created_at: '2026-11-02T08:00:00Z' } };
+        }
+        if (path === '/preferences') return { data: { tasks_show_creator: setting } };
+        return { data: null };
+      },
+    };
+    Object.defineProperty(g.document, 'styleSheets', { configurable: true, value: [{ href: '/styles/tasks.css' }] });
+    g.window ??= { yuvomi: {} };
+    tasksPage.state.showCreator = stale;
+    try {
+      await openTaskById(77, { user: { id: 801, role: 'member' } });
+      assert.ok(asked.includes('/preferences'), 'die Einstellung kommt frisch vom Server');
+      const row = view?.sections.find((/** @type {any} */ s) => s?.label === 'tasks.createdByLabel');
+      if (setting) assert.match(row?.value ?? '', /^Ben /, 'die Leseansicht nennt den Ersteller');
+      else assert.equal(row, undefined, 'die Leseansicht nennt keinen Ersteller');
+    } finally {
+      g.__apiStub = before.api;
+      g.__openDetailView = before.view;
+      if (before.window === undefined) delete g.window;
+      if (before.sheets) Object.defineProperty(g.document, 'styleSheets', before.sheets);
+      else delete g.document.styleSheets;
+      tasksPage.state.showCreator = false;
+    }
+  });
+}
+
 test('der Client-Filter vergleicht created_by, nicht den Namen', async () => {
   // Der Filterwert ist eine id (`state.filters.creator`), und der Vergleich
   // muss auf `created_by` gehen: auf den Namen verglichen trennten zwei
@@ -377,6 +423,23 @@ test('Einstellung an: das gemerkte Set nennt den Ersteller und setzt ihn', async
   };
   await tasksPage.onFilterSheetClick({ target: chip }, { querySelector: () => null, querySelectorAll: () => [] });
   assert.equal(tasksPage.state.filters.creator, BEN.id);
+  tasksPage.state.filters.creator = null;
+});
+
+// #3215, Punkt 3: ein Klick auf einen Ersteller-Chip merkt das Set wie jede
+// andere Achse (toggleValueFilter, toggleTagFilter). Der Zweig setzte frueher
+// nur den Filter und rief saveRecentFilter() nicht auf.
+test('#3215: ein Ersteller-Chip im Filterblatt merkt das Set, wie jede andere Achse', async () => {
+  creatorPage({ showCreator: true });
+  const chip = {
+    dataset: { filter: 'creator', value: String(BEN.id) },
+    closest(/** @type {string} */ sel) { return sel === '[data-filter]' ? this : null; },
+  };
+  await tasksPage.onFilterSheetClick({ target: chip }, { querySelector: () => null, querySelectorAll: () => [] });
+  assert.equal(tasksPage.state.filters.creator, BEN.id, 'der Filter selbst wird gesetzt');
+  const recent = JSON.parse(store.get(RECENT_KEY) ?? '[]');
+  assert.ok(recent.some((/** @type {{ creator: number }} */ set) => set.creator === BEN.id),
+    `das gemerkte Set nennt den Ersteller, wie bei jeder anderen Achse: ${JSON.stringify(recent)}`);
   tasksPage.state.filters.creator = null;
 });
 

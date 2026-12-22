@@ -12,7 +12,7 @@
 // three existing values.
 //
 // Every value must be contained in the server-side lists:
-//   currency    ∈ CURRENCY_CODES        (public/shared/currency-codes.js)
+//   currency    ∈ CURRENCY_CODES        (public/shared/currency-codes.ts)
 //   date_format ∈ DATE_FORMATS          (public/settings/pages/personal-appearance.js)
 //   time_format ∈ { '24h', '12h' }
 // (guarded by test/test-region-presets.js).

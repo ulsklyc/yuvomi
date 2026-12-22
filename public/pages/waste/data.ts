@@ -4,7 +4,7 @@
  */
 
 import { api } from '/api.js';
-import { todayKey, addLocalDays } from '/shared/date.js';
+import { todayKey, addLocalDays } from '/shared/date.ts';
 import { closeModal, refocusAfterRender } from '/components/modal.js';
 import { errorSentence, isGone, isAlreadyDeleted } from '/utils/friendly-error.js';
 import { showToast } from '/utils/toast-show.js';

@@ -3,7 +3,7 @@
  * Purpose: the single list of what the settings show and where. The sidebar and the root read the
  *          sheets, the router the paths, `searchSettings()` the sections and options; the old
  *          addresses (`MOVED_SETTINGS_PATHS` and friends) redirect to today's sheet. Used by
- *          router.js, shell.js, pages/settings.js and the settings sheets.
+ *          router.js, shell/, pages/settings/index.ts and the settings sheets.
  * Dependencies: ../shell/module-order.ts, ../permissions.js, ../utils/extension-i18n.js.
  */
 import { sortNavigationItems } from '../shell/module-order.ts';
@@ -20,7 +20,7 @@ export const LEGACY_SETTINGS_STORAGE_KEY = 'yuvomi:settings:tab';
 const freezeEntries = <T extends object>(entries: readonly T[]): readonly Readonly<T>[] => Object.freeze(entries.map((entry) => Object.freeze(entry)));
 
 /** One of the three areas of the sidebar (account, household, modules). */
-interface SettingsDomain {
+export interface SettingsDomain {
   id: string;
   labelKey: string;
   icon: string;
@@ -48,7 +48,7 @@ interface SettingsSheetModule {
 }
 
 /** A section of a sheet. Extension sections have no i18n keys of their own. */
-interface SettingsSection {
+export interface SettingsSection {
   id: string;
   sheetId: string;
   scope: string;
@@ -61,20 +61,24 @@ interface SettingsSection {
 }
 
 /** A third-party module as the settings read it (the fields used here, of the module list). */
-interface ExtensionModule {
+export interface ExtensionModule {
   id: string;
   name?: string;
   enabled?: boolean;
   status?: string;
   icon?: string;
+  accent?: string;
   description?: string;
   menu?: { icon?: string; labelKey?: string } | null;
   settings?: { entry: string; sections: string[]; labelKey?: string } | null;
   capabilities?: { permissionModule?: { labelKey?: string } | null } | null;
 }
 
+/** An enabled extension module with a settings entry (the filter in setExtensionSettingsModules). */
+type EnabledExtensionModule = ExtensionModule & { settings: NonNullable<ExtensionModule['settings']> };
+
 /** A sheet: a sidebar entry and a route. Extension sheets carry `extensionModule` and no i18n keys. */
-interface SettingsLeaf {
+export interface SettingsLeaf {
   id: string;
   domainId: string;
   path: string;
@@ -89,7 +93,7 @@ interface SettingsLeaf {
 }
 
 /** The signed-in user as the settings read it (GET /auth/me); other fields pass through. */
-interface SettingsUser {
+export interface SettingsUser {
   role?: string;
   sso_only?: boolean;
   [key: string]: unknown;
@@ -164,7 +168,7 @@ let extensionSettingsSections: SettingsSection[] = [];
 /** Refresh settings sheets from the same enabled module list used by navigation. */
 export function setExtensionSettingsModules(modules: ReadonlyArray<ExtensionModule | null> | null | undefined): void {
   const enabled = (Array.isArray(modules) ? modules : [])
-    .filter((module) => module?.enabled && module.status === 'enabled' && module.settings?.entry) as ExtensionModule[];
+    .filter((module) => module?.enabled && module.status === 'enabled' && module.settings?.entry) as EnabledExtensionModule[];
   extensionSettingsLeaves = enabled.map((module) => Object.freeze({
     id: `extension-${module.id}`,
     domainId: 'modules',
@@ -174,13 +178,13 @@ export function setExtensionSettingsModules(modules: ReadonlyArray<ExtensionModu
     module: `third-party-${module.id}`,
     extensionModule: module,
   }));
-  extensionSettingsSections = enabled.flatMap((module) => module.settings!.sections.map((scope) => Object.freeze({
+  extensionSettingsSections = enabled.flatMap((module) => module.settings.sections.map((scope) => Object.freeze({
     id: `extension-${module.id}-${scope}`,
     sheetId: `extension-${module.id}`,
     scope,
     adminOnly: scope === 'household',
     // A third-party module under /api/v1/modules/assets/: resolved at runtime, not at build time.
-    loader: () => import(/* @vite-ignore */ module.settings!.entry),
+    loader: () => import(/* @vite-ignore */ module.settings.entry),
   })));
 }
 
@@ -1081,11 +1085,6 @@ export function currentSettingsPath(path: string): string {
   return MOVED_SETTINGS_PATHS[path]?.path ?? path;
 }
 
-/** The section that an old path points to (or null). */
-export function movedSettingsSection(path: string): string | null {
-  return MOVED_SETTINGS_PATHS[path]?.section ?? null;
-}
-
 /**
  * The full new address of an old path: sheet + `?section=`; the remaining parameters (OAuth result,
  * `?option=`) stay. A resolved sheet (`modules-options`) follows a passed option into the section
@@ -1135,7 +1134,7 @@ export function settingsSectionUrl(sheet: SettingsLeaf, sectionId: string): stri
 }
 
 /** From how many sections a sheet shows jump marks: MORE than three. */
-export const SHEET_JUMP_MIN_SECTIONS = 4;
+const SHEET_JUMP_MIN_SECTIONS = 4;
 
 /**
  * The jump marks of a sheet: per visible section its id, name and address.
@@ -1207,7 +1206,7 @@ export function readStoredSettingsDestination(user: SettingsUser | null | undefi
  * mobile, a5 P1). The mark sits in the history state, not in storage: it applies exactly to this entry
  * and survives a reload. The rest of the state (`path`, `scrollKey`) stays.
  */
-export const SETTINGS_OVERVIEW_MARK = 'settingsOverview';
+const SETTINGS_OVERVIEW_MARK = 'settingsOverview';
 
 export function settingsOverviewShown(state: Record<string, unknown> | null | undefined): boolean {
   return Boolean(state && typeof state === 'object' && state[SETTINGS_OVERVIEW_MARK] === true);
@@ -1237,7 +1236,7 @@ export function markSettingsOverviewEntry(
  * Comparison form of the search: lower case, diacritics removed, so that "wetter" also finds "Wetter"
  * and "prazdniny" also "prázdniny".
  */
-export function normalizeSettingsSearch(value: string | null | undefined): string {
+function normalizeSettingsSearch(value: string | null | undefined): string {
   return String(value ?? '')
     .toLowerCase()
     .normalize('NFD')

@@ -39,18 +39,22 @@ import { PAGES, PAGE_FILES, checkNavModules, parseShard, assignShards, pagesOfSh
 // follow it and asks for DB_PATH, though no page file reaches server/db.js.
 process.env.DB_PATH = process.env.DB_PATH || ':memory:';
 
-test('every page draws admin-tablet on the tablet', () => {
+test('every page draws admin-tablet on the tablet (a page before the sign-in: anonymous-tablet)', () => {
   assert.ok(Object.keys(PAGES).length > 0, 'the page files are loaded');
   for (const [name, spec] of Object.entries(PAGES)) {
-    assert.equal(spec.states['admin-tablet']?.device, 'tablet', `${name}: admin-tablet on the tablet`);
-    assert.equal(spec.states['admin-tablet']?.role, 'admin', `${name}: admin-tablet as the admin`);
+    // The pages before the sign-in (R4) have no admin; their width state is signed out.
+    const role = spec.states['admin-tablet'] ? 'admin' : 'anonymous';
+    assert.equal(spec.states[`${role}-tablet`]?.device, 'tablet', `${name}: ${role}-tablet on the tablet`);
+    assert.equal(spec.states[`${role}-tablet`]?.role, role, `${name}: ${role}-tablet as ${role}`);
   }
 });
 
 test('every navModule of the page files names a page', () => {
   for (const { name, spec } of PAGE_FILES) {
-    assert.ok(spec.navModule && spec.navModule in PAGES, `${name}: navModule ${spec.navModule}`);
+    // null: a route without a module of its own (login, setup, the shell states, R4).
+    assert.ok(spec.navModule === null || (spec.navModule && spec.navModule in PAGES), `${name}: navModule ${spec.navModule}`);
   }
+  assert.equal(PAGES.login.navModule, null, 'the sign-in page has no module the router could mark read-only');
   assert.equal(PAGES['split-expenses'].navModule, 'budget', 'split expenses are drawn inside the budget');
   assert.equal(PAGES.subscriptions.navModule, 'budget', 'subscriptions are drawn inside the budget');
   assert.equal(PAGES.notes.navModule, 'notes', 'a page without navModule takes its own name');
@@ -61,6 +65,7 @@ test('checkNavModules refuses a navModule that names no page', () => {
     name, spec: { module: `/pages/${name}.js`, style: `/styles/${name}.css`, navModule, states: {} },
   });
   assert.doesNotThrow(() => checkNavModules([page('budget', 'budget'), page('split-expenses', 'budget')]));
+  assert.doesNotThrow(() => checkNavModules([{ name: 'login', spec: { module: '/pages/login/index.js', style: '/styles/auth.css', navModule: null, states: {} } }]));
   assert.throws(() => checkNavModules([page('budget', 'budget'), page('split-expenses', 'buget')]),
     /split-expenses\.js: `navModule` 'buget' is no page/);
 });

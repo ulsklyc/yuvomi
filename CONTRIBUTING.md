@@ -152,7 +152,7 @@ and nowhere else. Because suites run side by side, a suite takes a free port
 fixed one. CI runs the same runner with `--jobs 4` in the `Tests` job and uploads the step logs
 as an artifact when a step is red; next to it run the browser suites (`test:fasting-browser` and
 the renderer probes) as a job of their own, and the page golden master (`test:page-golden`) as
-another.
+another, split into parts that run in parallel.
 
 On Windows, check the repository out with LF line endings: Git for Windows turns them
 into CRLF by default, and the guards that read docs and locale files byte for byte then
@@ -168,8 +168,8 @@ up there, and the `/bin/sh` and process group parts of `test:restore-swap` and
 
 ### Type checking
 
-`npm run typecheck` runs `tsc --build` over three projects (`server/` with `scripts/`,
-`tools/` and `.github/scripts/`, `public/`, `test/`; the solution file is `tsconfig.json`) with `strict`, `checkJs`,
+`npm run typecheck` runs `tsc --build` over four projects (`server/` with `scripts/`,
+`tools/` and `.github/scripts/`, `public/`, its classic scripts in `public/tsconfig.classic.json`, `test/`; the solution file is `tsconfig.json`) with `strict`, `checkJs`,
 `erasableSyntaxOnly` and `verbatimModuleSyntax`, and compares the diagnostics with
 `tsc-baseline.json`, one count per file and error code. The baseline only sinks: a count that
 rises or a new key fails the check, in CI as a required job. A change that fixes types runs
@@ -219,7 +219,7 @@ outside it no module imports anything but `server/authorize/index.ts`
 `server/db.js` (`authorize-not-to-db`), and no file under `server/` outside `server/authorize/`,
 the schema (`server/db.js`, `server/migrations/`) and the API docs (`server/openapi/`)
 compares a module level in dot notation (`x.modules.y`) with `'none'` (`RIGHTS-MODULE`), all
-three hard; a visibility literal in SQL there (`RIGHTS-SQL`) and a visibility level compared
+three hard; a visibility or scope literal in SQL there (`RIGHTS-SQL`) and a visibility level compared
 with a string literal in JavaScript (`RIGHTS-ROW`: `row.visibility === 'all'`, also reversed,
 loose, behind `?.` or `['visibility']`, on a variable named `visibility`, a `case` of a switch on
 it, `['all', ...].includes(it)`, one side of a `||` or `??`) stand only as listed exceptions with their reason, like
@@ -349,7 +349,7 @@ public/                  # The source of the web app (what you edit)
   styles/
     tokens.css         # Design tokens - all colors, radii, shadows, fonts
   components/          # Reusable UI building blocks (modal, pickers, detail views); the Web Components among them use the yuvomi-* prefix
-  pages/               # Page modules - each exports a render() function; a cut page is a folder <module>/ with index.ts
+  pages/               # One folder per page - its index.ts exports a render() function
   shell/               # Navigation, module list and theme, registered by the router
   shared/              # Code that runs in the browser and on the server (dates, currencies)
   utils/               # Browser helpers (esc() re-exported from shared/, safeUrl(), toasts, layout)
@@ -366,7 +366,7 @@ docs/                  # Product spec, screenshots
 **Key patterns:**
 
 - Every API route lives in `server/routes/` and answers JSON; an error it does not expect is not caught there but reaches the central error handler (see [Backend](#backend))
-- Every frontend page is an ES module in `public/pages/` that exports `render()`: a single file, or since phase 4 a folder `public/pages/<module>/` whose `index.ts` is the entry
+- Every frontend page is a folder `public/pages/<name>/` whose entry `index.ts` exports `render()`
 - All design values come from `tokens.css` - never hardcode colors, radii, or shadows
 - Database migrations are appended as a new file `server/migrations/NNNN.ts` plus its line at the end of `server/migrations/index.ts` - never modify existing entries
 
@@ -562,7 +562,7 @@ without this repository's private tooling.
 - ES modules everywhere (`import`/`export`, never `require`)
 - Semicolons: **yes**
 - No `try/catch` around a whole route handler: Express 5 passes a rejected promise on to the central error handler. Catch only to translate an error you know into a 4xx, or to clean up
-- No dynamic code execution. Never write user data directly into an HTML string - use `esc()` from `public/utils/html.js` in template literals, or DOM API (`createElement`, `textContent`). Use `insertAdjacentHTML` to append HTML fragments, `replaceChildren()` to replace content. A lit-html template binds values instead and never takes `esc()` or an unsafe directive ([docs/frontend-templates.md](docs/frontend-templates.md)). Direct `innerHTML` and `outerHTML` assignments are rejected by `npm run lint` (see [Linting](#linting)); `npm test` checks the same hard rules through `test:lint-baseline`.
+- No dynamic code execution. Never write user data directly into an HTML string - use `esc()` from `public/utils/html.ts` in template literals, or DOM API (`createElement`, `textContent`). Use `insertAdjacentHTML` to append HTML fragments, `replaceChildren()` to replace content. A lit-html template binds values instead and never takes `esc()` or an unsafe directive ([docs/frontend-templates.md](docs/frontend-templates.md)). Direct `innerHTML` and `outerHTML` assignments are rejected by `npm run lint` (see [Linting](#linting)); `npm test` checks the same hard rules through `test:lint-baseline`.
 - Hyphens, not dashes: write `-`, never `—` or `–`. This holds for text people read rather than execute: the READMEs, the CHANGELOG, commit messages, UI strings and locale values. `npm run test:readme-consistency` enforces it for `README.md` and `README.de.md`; everywhere else it is on you. Existing code comments on `main` are inconsistent about this and are deliberately left alone, so `git grep` is not a reliable guide here.
 
 ### Frontend

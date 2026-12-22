@@ -9,7 +9,7 @@ import { openModal as openSharedModal, closeModal, captureModalContext } from '/
 import { errorSentence } from '/utils/friendly-error.js';
 import { t } from '/i18n.js';
 import { parseVCards } from '/utils/vcard.js';
-import { birthDateText } from '/utils/birth-date.js';
+import { birthDateText } from '/utils/birth-date.ts';
 import { showToast } from '/utils/toast-show.js';
 import { html, nothing } from 'lit-html';
 import { fieldDefault } from '/utils/lit-draw.ts';

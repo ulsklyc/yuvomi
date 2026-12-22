@@ -2,7 +2,7 @@
  * Part of the pantry page; the entry and the order of the layers: pantry/index.ts.
  */
 
-import { todayKey } from '/shared/date.js';
+import { todayKey } from '/shared/date.ts';
 import type { PantryPageState, PantryIntent, PantryModuleState, PantryHooks } from './types.ts';
 
 export const state: PantryPageState = {

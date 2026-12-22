@@ -12,7 +12,7 @@ import { formSwitchRowHtml } from '/components/toggle-row.ts';
 import { openModal, closeModal, captureModalContext, beginModalOpen } from '/components/modal.js';
 import { refreshKitchenBadges } from '/utils/kitchen-tabs.js';
 import { mayTransferShoppingToPantry } from '/utils/kitchen-transfer.js';
-import { PANTRY_UNITS } from '/shared/pantry-units.js';
+import { PANTRY_UNITS } from '/shared/pantry-units.ts';
 import { showToast } from '/utils/toast-show.js';
 import { state } from '../state.ts';
 import { checkedOf } from '../sync.ts';

@@ -1,3 +1,4 @@
+// @ts-check
 // Fragt die Daten des Starts an, BEVOR die Module geladen sind (R20,
 // Re-Critique 2026-10-17 a6 P2 "Kaltstart").
 //
@@ -29,7 +30,9 @@
 
   var BOOT_TTL_MS = 20000;
   var started = Date.now();
+  /** @type {Record<string, Promise<Response>>} */
   var pending = {};
+  /** @param {string} apiPath  Pfad unter /api/v1 */
   var ask = function (apiPath) {
     var url = '/api/v1' + apiPath;
     pending[url] = fetch(url, {

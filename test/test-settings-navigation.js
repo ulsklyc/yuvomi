@@ -56,7 +56,7 @@ import {
 } from '../public/settings/pages/modules-calendar.js';
 import { persistCurrencySelection } from '../public/settings/currency.ts';
 import { currencyName, currencyShortLabel } from '../public/components/currency-select.ts';
-import { CURRENCY_CODES } from '../public/shared/currency-codes.js';
+import { CURRENCY_CODES } from '../public/shared/currency-codes.ts';
 import {
   hasValidWeatherCoords,
   isConnectedWeatherControl,
@@ -76,14 +76,14 @@ import {
 import {
   parseGraceDaysInput,
 } from '../public/settings/pages/modules-countdowns.js';
-import { healthSource } from './page-files.js';
+import { healthSource, settingsShellSource, settingsPageSource } from './page-files.js';
 
 const member = { role: 'member' };
 const admin = { role: 'admin' };
 
 test('extension settings sheet renders each section once inside its scope block', async () => {
   const registry = await import('../public/settings/registry.ts');
-  const { __test } = await import('/settings/shell.js');
+  const { __test } = await import('/settings/shell/index.ts');
   const { installMiniDom, MiniElement } = await import('./mini-dom.js');
   const restore = installMiniDom();
   // The mini DOM has no selectors on purpose; this sheet only needs class lookups.
@@ -163,7 +163,7 @@ test('router wires extension settings sheets into routes, titles and module sync
   assert.match(sync, /setExtensionModules\(_thirdPartyModules\);\s*setExtensionSettingsModules\(_thirdPartyModules\);/,
     'the settings sheets follow the same module list as the navigation');
   const routes = router.slice(router.indexOf('function allRoutes('));
-  assert.match(routes, /const settingsRoutes = extensionSettingsPaths\(\)\.map\([\s\S]{0,200}?page: '\/pages\/settings\.js'[\s\S]{0,120}?titleKey: 'nav\.settings'/);
+  assert.match(routes, /const settingsRoutes = extensionSettingsPaths\(\)\.map\([\s\S]{0,200}?page: '\/pages\/settings\/index\.ts'[\s\S]{0,120}?titleKey: 'nav\.settings'/);
   assert.match(routes, /return \[\.\.\.ROUTES, \.\.\.settingsRoutes, \.\.\.moduleRoutes\];/);
   const title = router.slice(router.indexOf('function routeTitle('), router.indexOf('function updateBranding('));
   assert.match(title, /allRoutes\(\)\.find\(\(route\) => route\.path === path\)\?\.titleKey/,
@@ -520,10 +520,7 @@ test('two-factor card: every line and the button row keep a token gap, in every 
 });
 
 test('settings reuse the authenticated router user instead of blocking on auth.me', async () => {
-  const source = await readFile(
-    new URL('../public/pages/settings.js', import.meta.url),
-    'utf8',
-  );
+  const source = settingsPageSource();
 
   assert.match(
     source,
@@ -892,7 +889,7 @@ test('readStoredSettingsDestination liefert null bei leerem Speicher', () => {
 // nur ein vorhandenes Ziel loest eine Umleitung aus, alles andere faellt in den
 // Shell-Render mit 'domains'.
 test('der Settings-Controller rendert ohne gespeichertes Ziel die Uebersicht', async () => {
-  const source = await readFile(new URL('../public/pages/settings.js', import.meta.url), 'utf8');
+  const source = settingsPageSource();
   assert.match(source, /if \(destination\) \{ await redirectTo\(destination\); return; \}/);
   assert.match(source, /view: known \? 'domain' : 'domains'/);
   assert.doesNotMatch(source, /await redirectTo\(readStoredSettingsDestination/);
@@ -908,7 +905,7 @@ test('der Settings-Controller rendert ohne gespeichertes Ziel die Uebersicht', a
  * Einstieg. Gemessen im Browser (s1/probes/settings.mjs): vorher C =
  * /settings/personal/appearance, nachher /settings mit Liste. */
 test('Zurueck aus einem Einstellungsblatt fuehrt auf die Uebersicht, nicht zurueck ins Blatt', async () => {
-  const source = await readFile(new URL('../public/pages/settings.js', import.meta.url), 'utf8');
+  const source = settingsPageSource();
   const update = source.slice(source.indexOf('export async function update('));
   const root = update.slice(update.indexOf('if (path === SETTINGS_ROOT) {'), update.indexOf('const leaf = findSettingsLeaf'));
   assert.match(root, /if \(hasOAuthResult\) return false;/, 'nur das OAuth-Ergebnis braucht den vollen Weg');
@@ -949,23 +946,20 @@ test('every approved settings leaf is registered as an exact SPA route', async (
   // zu melden. Was hier zaehlt, ist Pfad + Seite + Auth + Modul.
   assert.match(
     source,
-    /SETTINGS_LEAVES\.map\(\(\{\s*path\s*\}\)\s*=>\s*\(\{\s*path,\s*page:\s*'\/pages\/settings\.js',\s*requiresAuth:\s*true,\s*module:\s*'settings'\s*[,}]/,
+    /SETTINGS_LEAVES\.map\(\(\{\s*path\s*\}\)\s*=>\s*\(\{\s*path,\s*page:\s*'\/pages\/settings\/index\.ts',\s*requiresAuth:\s*true,\s*module:\s*'settings'\s*[,}]/,
   );
   // Und die vom IA-Umbau verschobenen Alt-Pfade ebenso: ohne eigene Route
   // matcht ein alter Bookmark gar nichts und die Umleitung käme nie zum Zug.
   assert.match(source, /import\s*\{[^}]*\bRENAMED_SETTINGS_SOURCE_PATHS\b[^}]*\}\s*from\s*'\/settings\/registry\.ts'/);
   assert.match(
     source,
-    /RENAMED_SETTINGS_SOURCE_PATHS\.map\(\(path\)\s*=>\s*\(\{\s*path,\s*page:\s*'\/pages\/settings\.js',\s*requiresAuth:\s*true,\s*module:\s*'settings'\s*[,}]/,
+    /RENAMED_SETTINGS_SOURCE_PATHS\.map\(\(path\)\s*=>\s*\(\{\s*path,\s*page:\s*'\/pages\/settings\/index\.ts',\s*requiresAuth:\s*true,\s*module:\s*'settings'\s*[,}]/,
   );
   assert.ok(RENAMED_SETTINGS_SOURCE_PATHS.length > 0);
 });
 
 test('the live Settings controller contains no page-specific endpoint strings', async () => {
-  const source = await readFile(
-    new URL('../public/pages/settings.js', import.meta.url),
-    'utf8',
-  );
+  const source = settingsPageSource();
   const forbiddenEndpoints = [
     '/preferences',
     '/auth/api-tokens',
@@ -990,7 +984,7 @@ test('the live Settings controller contains no page-specific endpoint strings', 
 
 test('ungespeicherte Eingaben gehen beim Blattwechsel nicht still verloren', async () => {
   const guard = await readFile(new URL('../public/settings/dirty-guard.ts', import.meta.url), 'utf8');
-  const shell = await readFile(new URL('../public/settings/shell.js', import.meta.url), 'utf8');
+  const shell = settingsShellSource();
 
   // Nur echte Nutzereingaben zaehlen: Daten aus der API und Re-Renders eines
   // Blatts setzen Werte programmatisch und duerfen nicht als Arbeit gelten.
@@ -1278,35 +1272,6 @@ test('Einstellungen: jeder Schalter in einem Formular mit Speichern speichert so
     'die Seite verdrahtet die Sofort-Speicherung wirklich');
 });
 
-test('die Navigation laesst sich ueber alle Blaetter durchsuchen', async () => {
-  const source = await readFile(new URL('../public/settings/shell.js', import.meta.url), 'utf8');
-  const registry = await readFile(new URL('../public/settings/registry.ts', import.meta.url), 'utf8');
-  // Bei 23 Blaettern in vier Domaenen war die Taxonomie der einzige Weg zu
-  // einer Einstellung, deren Domaene man nicht kennt (Critique 2026-07-27).
-  // Seit 2026-09-26 ist es das geteilte Suchfeld der Shell (gefuellte Kapsel)
-  // und dieselbe Suche wie in der Wurzel - searchSettings() aus der Registry,
-  // die Label, Beschreibung, Bereich UND die einzelnen Optionen durchsucht
-  // (Verhalten: der Test "die Suche findet einzelne Optionen" weiter unten).
-  const navSearch = source.slice(source.indexOf('function createNavigationSearch'), source.indexOf('function createNavigation('));
-  assert.match(navSearch, /renderPageSearch\(\{\s*id: 'settings-navigation-search'/, 'die Seitenleiste nimmt das geteilte Suchfeld');
-  assert.doesNotMatch(navSearch, /form-input/, 'kein eigenes Suchfeld neben der Kapsel');
-  assert.match(navSearch, /searchSettings\(query, \{ user, translate: t \}\)/);
-  assert.match(registry, /descriptionKey/, 'gefiltert wird ueber Label UND Beschreibung');
-  assert.match(registry, /normalize\('NFD'\)/, 'die Suche muss Gross-/Kleinschreibung und Diakritika ignorieren');
-  assert.match(navSearch, /setAttribute\('role',\s*'status'\)/, 'die Trefferzahl gehoert in eine Live-Region');
-  // Ohne Treffer der Leerzustand der App (R24, G6-Einst-P3-5): Begriff als
-  // Chip und "Suche zuruecksetzen" - nicht mehr der nackte Satz
-  // "Keine Ergebnisse gefunden.". Seitenleiste UND Wurzel.
-  assert.doesNotMatch(source, /t\('search\.noResults'\)/, 'kein nackter Satz mehr');
-  assert.match(navSearch, /searchEmptyEl\(\{\s*query,/);
-  const overview = source.slice(source.indexOf('function filterOverview('), source.indexOf('function emptyOf('));
-  assert.match(overview, /searchEmptyEl\(\{\s*query,/);
-  assert.match(source, /function resetSearchField\(input\) \{[\s\S]{0,200}dispatchEvent\(new Event\('input'/, 'Zuruecksetzen wie das X des Felds');
-  // Die Reihenfolge der Treffer kommt aus EINER Funktion, an beiden Orten.
-  assert.match(navSearch, /orderSettingsHits\(hits, query, t\)/);
-  assert.match(overview, /orderSettingsHits\(hits, query, t\)/);
-});
-
 /* "GERADE ENGLISCH" (Critique R24, G6-Einst-P3-6): neben deutscher Oberflaeche las
  * sich das Automatik-Ergebnis der Datensprache wie "sogar Englisch". Der Wert
  * steht wie in jeder anderen Sprache als "Zurzeit: <Wert>." vorn im Hinweis. */
@@ -1378,33 +1343,14 @@ test('die Suche findet einzelne Optionen, nicht nur Blaetter', async () => {
   assert.ok(searchSettings('Wetter', { user: admin, translate }).leaves.some((leaf) => leaf.id === 'personal-weather'));
   assert.deepEqual(searchSettings('  ', { user: admin, translate }), { leaves: [], sections: [], options: [] });
 
-  // Der Sprung traegt die Option als Anker, die Shell zeigt sie im Blatt.
+  // Der Sprung traegt die Option als Anker; dass die Shell sie im Blatt zeigt,
+  // haelt test-settings-shell-browser.js ("a hit with ?option= opens its sheet").
   const [hit] = searchSettings('Zeitzone', { user: admin, translate }).options;
   assert.equal(settingsOptionUrl(hit.leaf, hit.key), '/settings/personal/appearance?option=settings.timezoneLabel');
-  const shell = await settingsShellSource();
-  assert.match(shell, /revealSettingsOption\(leafContainer, query\?\.get\?\.\('option'\)\)/);
-});
-
-/**
- * FAST JEDER BLATTAUFRUF KOMMT OHNE `?option=`. Die erste Fassung von
- * revealSettingsOption() rief `t(key)` vor der Pruefung, und das echte t()
- * wirft bei `null` (i18n.js, resolveExtensionTranslation) - gemessen fiel
- * dadurch JEDES Blatt ohne Suchtreffer in den Fehlerzustand "Einstellungen
- * konnten nicht geladen werden". Der Stub des Test-Loaders wirft nicht, ein
- * Aufruf hier waere also gruen gegen den Fehler; deshalb die Reihenfolge im
- * Quelltext: die Schluesselpruefung steht vor dem ersten t().
- */
-test('ein Blatt ohne Suchtreffer ruft t() nicht mit einem leeren Schluessel', async () => {
-  const shell = await settingsShellSource();
-  const body = shell.slice(shell.indexOf('function revealSettingsOption('), shell.indexOf('async function renderLeafContent'));
-  const guard = body.search(/if \(typeof key !== 'string' \|\| !key\) return false;/);
-  const firstT = body.search(/\bt\(key\)/);
-  assert.ok(guard > 0, 'revealSettingsOption() prueft den Schluessel nicht');
-  assert.ok(firstT > guard, 't(key) laeuft vor der Schluesselpruefung');
 });
 
 test('der Blattwechsel zeigt einen Ladezustand statt eines leeren Kastens', async () => {
-  const source = await readFile(new URL('../public/settings/shell.js', import.meta.url), 'utf8');
+  const source = settingsShellSource();
   // Zwischen dem leeren Blatt und dem fertigen lagen der dynamische Import und
   // der erste Datenabruf (Critique 2026-07-27).
   // Seit R19 kommt placeSkeletonUntilContent mit: das Skelett raeumt sich
@@ -1430,20 +1376,14 @@ test('der Blattwechsel zeigt einen Ladezustand statt eines leeren Kastens', asyn
 });
 
 test('the former Shopping category tab and handlers are absent from Settings', async () => {
-  const source = await readFile(
-    new URL('../public/pages/settings.js', import.meta.url),
-    'utf8',
-  );
+  const source = settingsPageSource();
   assert.doesNotMatch(source, /data-panel="shopping"/);
   assert.doesNotMatch(source, /CATEGORY_I18N/);
   assert.doesNotMatch(source, /catLabel/);
 });
 
 test('the Settings controller delegates to the shell instead of rendering tab panels', async () => {
-  const source = await readFile(
-    new URL('../public/pages/settings.js', import.meta.url),
-    'utf8',
-  );
+  const source = settingsPageSource();
   assert.match(source, /renderSettingsShell/);
   assert.match(source, /readStoredSettingsDestination/);
   assert.doesNotMatch(source, /settings-tab-panel/);
@@ -1451,10 +1391,7 @@ test('the Settings controller delegates to the shell instead of rendering tab pa
 });
 
 test('the Settings controller forces a full shell render when the locale changes', async () => {
-  const source = await readFile(
-    new URL('../public/pages/settings.js', import.meta.url),
-    'utf8',
-  );
+  const source = settingsPageSource();
   // Locale muss aus i18n importiert und beim Mount sowie im Soft-Update verglichen
   // werden, damit ein Sprachwechsel die Sidebar/den Seitenkopf nicht stale lässt.
   assert.match(source, /import\s*\{\s*getLocale\s*\}\s*from\s*'\/i18n\.js'/);
@@ -2132,12 +2069,12 @@ test('Budget persistence restores the previous currency on failure', async () =>
 // Die Waehrungsliste lebte in vier woertlichen Kopien (Einstellungen, Abos,
 // Preferences-Route, Geteilte Ausgaben); zwei Guards hielten sie per Regex
 // ueber den Quelltext deckungsgleich. Seit #841 gibt es sie einmal, in
-// public/shared/currency-codes.js. Der Guard prueft deshalb nicht mehr die
+// public/shared/currency-codes.ts. Der Guard prueft deshalb nicht mehr die
 // Gleichheit von Kopien, sondern DASS ES KEINE ZWEITE LISTE GIBT - eine Regel
 // ueber alle Dateien statt einer Aufzaehlung der drei, die man damals kannte.
 test('the currency list exists exactly once in the repo', async () => {
   const ROOT = new URL('../', import.meta.url);
-  const SHARED = 'public/shared/currency-codes.js';
+  const SHARED = 'public/shared/currency-codes.ts';
   const files = [];
   const walk = async (dir) => {
     for (const entry of await readdir(new URL(dir, ROOT), { withFileTypes: true })) {
@@ -2447,7 +2384,6 @@ test('all locales contain the settings IA translation foundation', async () => {
  * das Blatt), keinen geteilten Kopf, keine Suche und einen Rueckweg, der als
  * Textlink im Inhalt mit wegscrollte. Die drei Tests halten die drei Zusagen.
  */
-const settingsShellSource = () => readFile(new URL('../public/settings/shell.js', import.meta.url), 'utf8');
 const settingsCssRules = async () => [...eachRule(await readFile(new URL('../public/styles/settings.css', import.meta.url), 'utf8'))];
 const ruleBody = (rules, selector, atPattern = null) => rules
   .filter((r) => r.selector.split(',').map((s) => s.trim()).includes(selector))
@@ -2476,39 +2412,6 @@ test('die Wurzel ist in jeder Breite EINE gruppierte Liste, die Bereichsebene gi
   assert.match(ruleBody(rules, '.settings-overview__row-description', mobile), /display:\s*none/);
   // Der Abschnitt landet unter dem klebenden Kopf, nicht dahinter.
   assert.match(ruleBody(rules, '.settings-overview__section'), /scroll-margin-block-start:/);
-});
-
-test('der Rueckweg im Blatt steht im klebenden Kopf, nicht im Inhalt', async () => {
-  const shell = await settingsShellSource();
-  assert.doesNotMatch(shell, /settings-leaf-back-link/,
-    'der Textlink im Inhalt scrollte auf langen Blaettern mit weg (A7, Casey)');
-  // Der Kopf ist der geteilte Modulkopf - klebend, verdrahtet vom Router.
-  assert.match(shell, /toolbar\.className = 'page-toolbar settings-shell-header'/);
-  assert.match(shell, /createLink\(settingsOverviewUrl\(domain\.id\), 'settings-toolbar__back'\)/);
-  assert.match(shell, /back\.setAttribute\('aria-label', t\('settings\.backToSettings'\)\)/);
-  // Der Kopf zeigt den Rueckweg, BEVOR das Blatt geladen ist.
-  assert.match(shell, /renderToolbar\(toolbar, content, \{ activeLeaf, domain: leafDomain \}\);\s*await renderLeafContent/);
-
-  // Ausgeblendet wird der Kopf auf Blaettern nur dort, wo der Breadcrumb
-  // zurueckfuehrt (ab 768px) - nie bedingungslos, sonst fehlt mobil jeder Weg.
-  const rules = await settingsCssRules();
-  assert.equal(ruleBody(rules, '.settings-page--leaf .settings-shell-header'), '',
-    'ein bedingungsloses display:none nimmt mobil den einzigen Rueckweg');
-  assert.match(ruleBody(rules, '.settings-page--leaf .settings-shell-header', /min-width:\s*768px/), /display:\s*none/);
-});
-
-test('die Wurzel sucht ueber das Such-Icon im geteilten Kopf, in jeder Breite', async () => {
-  const shell = await settingsShellSource();
-  assert.match(shell, /import \{ renderPageSearch, wirePageSearch \} from '\/utils\/page-search\.(?:js|ts)'/);
-  // Als Slot des Kopfes, damit die Shell sie mobil zum Icon macht (Regel 4).
-  assert.match(shell, /className: 'settings-toolbar__search page-toolbar__center'/);
-  // Die Suche filtert die Liste der Wurzel, nicht nur die Desktop-Seitenleiste.
-  assert.match(shell, /onQuery: \(value\) => filterOverview\(content, value\)/);
-  // Dieselbe Suche wie in der Seitenleiste (searchSettings); ein Abschnitt ohne
-  // Treffer faellt weg, und fruehere Blaetter und Optionen bekommen einen
-  // eigenen Abschnitt.
-  // Seit R24 in der Rangfolge von orderSettingsHits (Abschnitte und Optionen aus EINER Liste).
-  assert.match(shell, /function filterOverview[\s\S]*?searchSettings\(query[\s\S]*?section\.hidden = visible === 0[\s\S]*?orderSettingsHits\(hits, query, t\)[\s\S]*?kind === 'section' \? settingsSectionUrl[\s\S]*?settingsOptionUrl[\s\S]*?extra\.map\(createOptionRow\)/);
 });
 
 /**
@@ -3086,7 +2989,7 @@ test('S2: Mitglieder landen an ihren Abschnitten, Admin-Adressen bleiben zu', ()
 });
 
 test('S2: der Controller leitet Alt-Adressen samt Abschnitt und Parametern um', async () => {
-  const source = await readFile(new URL('../public/pages/settings.js', import.meta.url), 'utf8');
+  const source = settingsPageSource();
   // Am Programm statt an der Schreibweise: der Controller fuehrt die Adresse
   // samt Parametern ueber movedSettingsUrl weiter.
   assert.deepEqual((await runSettingsController('/settings/sync/calendar', '?sync_ok=google')).replaced,
@@ -3137,7 +3040,8 @@ test('S2: kein Link in App, Server oder Uebersetzung zeigt auf eine Adresse von 
       let text = await readFile(child, 'utf8');
       if (/\.(js|ts)$/.test(entry.name)) text = withoutComments(text);
       scanned += 1;
-      for (const [path] of text.matchAll(/\/settings\/[a-z]+\/[a-z-]+/g)) {
+      // A module path (`/settings/shell/index.ts`) is an import, not a link.
+      for (const [path] of text.matchAll(/\/settings\/[a-z]+\/[a-z-]+(?![a-z-]|\.(?:js|ts)\b)/g)) {
         const where = child.pathname.replace(/^.*\/(public|server)\//, '$1/');
         if (moved.has(path)) stale.push(`${where}: ${path}`);
         else if (!current.has(path)) unknown.push(`${where}: ${path}`);
@@ -3212,19 +3116,20 @@ test('S2: eine ausgemusterte Option fuehrt von jedem alten Blatt an ihren heutig
 });
 
 /**
- * Faehrt den Settings-Controller (pages/settings.js) als Programm fuer eine
+ * Faehrt den Settings-Controller (pages/settings/index.ts) als Programm fuer eine
  * Adresse, die umleitet: was landet per replaceState in der Adresse, was
  * bekommt der Router. Die Globals gehen danach zurueck; `update` misst die
  * Soft-Navigation auf dieselbe Adresse.
  */
 async function runSettingsController(pathname, search, { soft = false } = {}) {
-  const { render, update } = await import('/pages/settings.js');
+  const { render, update } = await import('/pages/settings/index.ts');
   const prev = { window: globalThis.window, history: globalThis.history, sessionStorage: globalThis.sessionStorage };
   const replaced = [];
   const navigated = [];
   globalThis.window = {
     location: { pathname, search },
-    yuvomi: { navigate: (...args) => navigated.push(args) },
+    // What the router receives: the address and the pushState flag (shell/navigation.ts).
+    yuvomi: { navigate: (path, pushState) => navigated.push([path, pushState]) },
   };
   globalThis.history = { replaceState: (_state, _title, url) => replaced.push(url) };
   globalThis.sessionStorage = { getItem: () => null, setItem() {}, removeItem() {} };
@@ -3269,11 +3174,8 @@ test('S1: Admin-Abschnitte bleiben fuer Nicht-Admins verborgen - im Blatt, in de
     assert.deepEqual(leaked.map((hit) => `${query} -> ${hit.section.id}`), []);
     assert.ok(hits.leaves.every((leaf) => findSettingsLeaf(leaf.path, member)), query);
   }
-  // Die Shell rendert nur, was die Rolle sieht - Liste, Blatt und Vorwahl.
-  const shell = await settingsShellSource();
-  assert.match(shell, /const sections = settingsSheetSections\(leaf, user\);/);
-  assert.match(shell, /for \(const entry of settingsSheetsForDomain\(domain\.id, user\)\)/);
-  assert.match(shell, /const leaves = settingsSheetsForDomain\(domain\.id, user\);/);
+  // Dass die Shell nur zeichnet, was die Rolle sieht (Liste, Blatt, Seitenleiste,
+  // Suche), haelt test-settings-shell-browser.js; hier die Vorwahl.
   assert.equal(firstSettingsSheet(member, 'admin')?.domainId, 'personal', 'ein Mitglied bekommt kein Haushaltsblatt vorgewaehlt');
 });
 
@@ -3438,8 +3340,8 @@ test('das Blatt Benachrichtigungen nennt "nicht verfuegbar" und sperrt Schalter 
 });
 
 test('die Shell wartet hoechstens eine Frist auf ihre Abschnitte', async (t) => {
-  const { __test } = await import('/settings/shell.js');
-  assert.equal(typeof __test?.awaitSections, 'function', 'settings/shell.js exportiert awaitSections nicht');
+  const { __test } = await import('/settings/shell/index.ts');
+  assert.equal(typeof __test?.awaitSections, 'function', 'settings/shell/index.ts exportiert awaitSections nicht');
   t.mock.timers.enable({ apis: ['setTimeout'] });
   let finished = false;
   const pending = __test.awaitSections([Promise.resolve(), new Promise(() => {})], () => { finished = true; });
@@ -3453,7 +3355,7 @@ test('die Shell wartet hoechstens eine Frist auf ihre Abschnitte', async (t) => 
   assert.equal(done, true, 'ohne Haenger bleibt alles wie bisher: erst fertig, dann zurueck');
 
   // Die Shell nutzt genau diesen Weg, nicht mehr das nackte Promise.all.
-  const shell = await readFile(new URL('../public/settings/shell.js', import.meta.url), 'utf8');
+  const shell = settingsShellSource();
   const leaf = shell.slice(shell.indexOf('async function renderLeafContent('), shell.indexOf('function isSplit('));
   assert.match(leaf, /await awaitSections\(/);
   assert.doesNotMatch(leaf, /await Promise\.all\(hosts/, 'renderLeafContent wartet wieder ohne Frist auf alle Abschnitte');
@@ -3568,7 +3470,7 @@ test('R14: ein Feed ist ein Schalter, kein Primaerknopf', async () => {
 // nur beim WECHSEL (nicht beim ersten Aufbau), nur Deckkraft, Dauer und
 // Kurve aus den Tokens.
 test('R14: ein Blattwechsel blendet das neue Blatt ein', async () => {
-  const shell = await readFile(new URL('../public/settings/shell.js', import.meta.url), 'utf8');
+  const shell = settingsShellSource();
   const leaf = shell.slice(shell.indexOf('async function renderLeafContent('), shell.indexOf('function isSplit('));
   assert.match(leaf, /const swapping = Boolean\(content\.querySelector\(':scope > \.settings-leaf'\)\);[\s\S]*content\.replaceChildren\(breadcrumb, header, leafContainer\);/,
     'gefragt wird VOR dem Tausch, ob schon ein Blatt stand');
@@ -3758,32 +3660,6 @@ test('R16: ein Blatt mit mehr als drei Abschnitten fuehrt Sprungmarken auf seine
   assert.ok(memberTargets.every((target) => settingsSheetSections(sheet('module-calendar'), member).some((s) => s.id === target.id)));
 });
 
-test('R16: die Sprungmarken sind Links im Blatt, eine scrollende Zeile, und springen ohne Neuaufbau', async () => {
-  const shell = await readFile(new URL('../public/settings/shell.js', import.meta.url), 'utf8');
-  assert.match(shell, /settingsSheetJumpTargets\(leaf, user\)/, 'die Shell fragt die Registry, sie zaehlt nicht selbst');
-  // Zurueck liest `state.path` VOR der Adresse (router.js, popstate): zieht nur
-  // die Adresse um, landet die Rueckkehr am alten Abschnitt (Review #1673).
-  const jump = shell.slice(shell.indexOf('function createSheetJump('), shell.indexOf('function createSheetJump(') + 1600);
-  assert.match(jump, /replaceState\?\.\(\{ \.\.\.window\.history\.state, path: target\.url \}, '', target\.url\)/,
-    'der History-Eintrag traegt den Abschnitt, nicht nur die Adresszeile');
-  assert.match(shell, /link\.href = target\.url/, 'ein echter Link: Mittelklick und "Adresse kopieren" fuehren an den Abschnitt');
-  assert.match(shell, /event\.preventDefault\(\);\s*\n\s*revealSheetSection\(leafContainer, target\.id\)/,
-    'der Klick springt im stehenden Blatt (Fokus auf die Abschnittsueberschrift), statt es neu zu laden');
-  const css = await readFile(new URL('../public/styles/settings.css', import.meta.url), 'utf8');
-  const rules = [...eachRule(css)];
-  const row = rules.find((r) => r.selector.trim() === '.settings-sheet-jump__list' && !r.at.length);
-  assert.match(row?.body ?? '', /overflow-x:\s*auto/);
-  assert.match(row?.body ?? '', /flex-wrap:\s*nowrap/, 'eine Zeile: umgebrochen kosteten fuenf Marken mobil drei Reihen vor dem ersten Schalter');
-  // R20 brach die Zeile ab 768px um (am Desktop schnitt sie im Kalender-Blatt
-  // zwei Marken ohne Anriss ab). R24 (G6-Einst-P3-6): der Umbruch liess
-  // „Termine" allein in Reihe zwei stehen; seit R22 D13 traegt die Zeile den
-  // Anriss, also bleibt sie in jeder Breite eine Zeile.
-  const wide = rules.filter((r) => r.selector.trim() === '.settings-sheet-jump__list' && r.at.length);
-  assert.ok(wide.every((r) => !/flex-wrap:\s*wrap/.test(r.body)), 'keine Breite bricht die Marken um');
-  assert.match(shell.slice(shell.indexOf('function createSheetJump('), shell.indexOf('function syncJumpLabels(')), /wireScrollFade\(list\)/,
-    'der Anriss zeigt in jeder Breite, dass es weitergeht');
-});
-
 test('R16/R20: mobil ist die Blattbeschreibung hoechstens drei Zeilen lang', async () => {
   // R16 kappte auf zwei Zeilen (vier standen vor dem ersten Schalter). R20
   // (Re-Critique 2026-10-17 a5 P3): zwei schnitten in "Dieses Geraet",
@@ -3794,20 +3670,6 @@ test('R16/R20: mobil ist die Blattbeschreibung hoechstens drei Zeilen lang', asy
   assert.match(phone?.body ?? '', /-webkit-line-clamp:\s*3/, 'drei Zeilen: genug fuer jede Beschreibung ohne Marken, nie wieder vier');
   assert.match(phone?.body ?? '', /(^|[^-])line-clamp:\s*3/);
 });
-
-test('R16: im Blatt mit Sprungmarken steht die Beschreibung mobil nur im Baum', async () => {
-  // Marken und Beschreibung zaehlen beide auf, was im Blatt steht; zusammen
-  // schoben sie den ersten Schalter des Kalender-Blatts von y=517 auf 580.
-  const shell = await readFile(new URL('../public/settings/shell.js', import.meta.url), 'utf8');
-  assert.match(shell, /if \(jump\) \{[^}]*header\.classList\.add\('settings-leaf-header--jump'\)/,
-    'der Kopf weiss, dass Marken folgen - nur dann weicht die Beschreibung');
-  const css = await readFile(new URL('../public/styles/settings.css', import.meta.url), 'utf8');
-  const phone = [...eachRule(css)].find((r) => r.at.some((a) => /\(max-width:\s*767px\)/.test(a))
-    && r.selector.trim() === '.settings-leaf-header--jump .settings-leaf-header__description');
-  assert.match(phone?.body ?? '', /clip:\s*rect\(0, 0, 0, 0\)/, 'geclippt, nicht entfernt: der Text bleibt fuer Screenreader');
-  assert.doesNotMatch(phone?.body ?? '', /display:\s*none/);
-});
-
 
 // #1509: das aktive Blatt steht in der Seitenleiste SICHTBAR, nicht unter der
 // klebenden Suche. Gemessen im Browser (1280x700, Leiste 32-700, Suche klebt
@@ -3860,7 +3722,7 @@ function settingsNavigationStub({ linkTop, scrollTop = 0, sticky = true }) {
 }
 
 test('settings sidebar: the active link is revealed below the sticky search, not under it', async () => {
-  const { __test } = await import('/settings/shell.js');
+  const { __test } = await import('/settings/shell/index.ts');
   assert.equal(typeof __test?.revealActiveNavigationLink, 'function');
   const previous = globalThis.getComputedStyle;
   try {
@@ -4239,23 +4101,6 @@ test('R17: keine Abschnittsueberschrift steht in einem Blatt zweimal ("Termine",
   assert.deepEqual(doubled, [], 'zwei gleiche Ueberschriften auf einer Ebene: die Sprungmarke und der Screenreader koennen sie nicht unterscheiden');
 });
 
-test('R17: die Sprungmarken heissen wie die Ueberschriften der Abschnitte, nicht wie die Registry', async () => {
-  const shell = await readFile(new URL('../public/settings/shell.js', import.meta.url), 'utf8');
-  const fn = shell.slice(shell.indexOf('function syncJumpLabels('), shell.indexOf('async function renderSheetSection('));
-  // R19: auch ein Kartentitel ist eine Ueberschrift - im Gesundheitsblatt hiess
-  // die Marke ueber "Vorsorge-Arten" sonst "Gesundheit".
-  assert.match(fn, /host\?\.querySelector\('\.settings-section__title, \.settings-navigation-panel__title, \.settings-card__title'\)/,
-    'gelesen wird die erste sichtbare Abschnittsueberschrift im Traeger, auch ein Kartentitel');
-  assert.match(fn, /link\.textContent = text/);
-  assert.match(shell, /link\.dataset\.jumpSection = target\.id/, 'die Marke weiss, zu welchem Traeger sie gehoert');
-  const section = shell.slice(shell.indexOf('async function renderSheetSection('), shell.indexOf('async function renderLeafContent('));
-  assert.match(section, /await module\.render\(host, \{ user, query, section: section\.scope \}\);[\s\S]*?syncJumpLabels\(host\.closest\?\.\('\.settings-leaf'\)\)/,
-    'jeder fertige Abschnitt zieht seine Marke nach, auch nach der Wartefrist');
-  const leaf = shell.slice(shell.indexOf('async function renderLeafContent('), shell.indexOf('function levelScopedHeadings('));
-  assert.match(leaf, /await awaitSections\([\s\S]*?\);[\s\S]*?jump\?\.classList\.remove\('settings-sheet-jump--pending'\)/,
-    'nach der Frist stehen die Marken in jedem Fall');
-});
-
 // R19 (Critique 2026-10-16, Modulblatt Gesundheit): "Zyklus-Tab" ist
 // veraltet - die Gesundheit hat Bereiche, keine Reiter -, und die Suche nach
 // "Zyklus" fand zweimal "Zyklus-Tab anzeigen" (fuer mich, fuer den Haushalt).
@@ -4275,7 +4120,7 @@ test('R19: das Gesundheitsblatt spricht vom Zyklus, nicht vom Tab, und die beide
 // Module standen als gefuellte Kachel, alles andere als blasse Mulde. Jetzt
 // ist jede Marke eine gefuellte Kachel; ohne Modul im Grau der Einstellungen.
 test('R19: jede Marke der Einstellungsliste ist eine gefuellte Kachel, ohne Modul im Einstellungsgrau', async () => {
-  const shell = await readFile(new URL('../public/settings/shell.js', import.meta.url), 'utf8');
+  const shell = settingsShellSource();
   const fn = shell.slice(shell.indexOf('function createLeafMark('), shell.indexOf('function hydrateIcons('));
   assert.match(fn, /mark\.className = `\$\{className\} vivid-mark`;/, 'immer vivid-mark');
   assert.match(fn, /else mark\.style\.setProperty\('--seal-accent', 'var\(--module-settings\)'\);/, 'ohne Modul: Einstellungsgrau');
@@ -4686,7 +4531,7 @@ test('#2064: Commit und Vergleich in den Details eines Moduls von GitHub', async
   // Der Pfad als Wert: tsc loest die Browser-Adresse nicht auf (TS2307), der Loader schon.
   /** @type {string} */
   const activePage = '/settings/pages/modules-active.js';
-  const { githubCommitLinks, copyCommit } = await import(activePage);
+  const { githubCommitLinks, copyCommit, commitValueElement } = await import(activePage);
   const sha = '0123456789abcdef0123456789abcdef01234567';
   const old = 'fedcba9876543210fedcba9876543210fedcba98';
   const gh = { source: 'github', url: 'https://github.com/owner-1/repo.js', ref: 'main', commit: sha, approved: false };
@@ -4732,38 +4577,87 @@ test('#2064: Commit und Vergleich in den Details eines Moduls von GitHub', async
   }
 
   // Kopieren: der VOLLE Commit. Ohne navigator.clipboard (http im Heimnetz)
-  // steht er markiert im Feld, und execCommand kopiert die Markierung.
+  // zeigt ein Feld ihn markiert, und execCommand kopiert die Markierung. Das
+  // Feld steht NEBEN dem Link (#3309): im Link oeffnet langes Druecken auf dem
+  // Telefon das Link-Menue statt der Textauswahl. Der Link bleibt, wie er ist.
   const navDesc = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
-  const prev = { window: globalThis.window, document: globalThis.document };
+  const prevWindow = globalThis.window;
   const setNavigator = (/** @type {unknown} */ value) => Object.defineProperty(globalThis, 'navigator', { value, configurable: true, writable: true });
-  let selected = null;
+  const { installMiniDom } = await import('./mini-dom.js');
+  const restoreDom = installMiniDom();
+  /** @type {any} */
+  const doc = globalThis.document;
+  const { createElement } = doc;
+  /** @type {any[]} */
+  const built = [];
+  /** @type {string[]} */
+  const steps = [];
   let execResult = true;
-  globalThis.window = /** @type {any} */ ({ getSelection: () => ({ selectAllChildren: (/** @type {unknown} */ el) => { selected = el; } }) });
-  globalThis.document = /** @type {any} */ ({ execCommand: (/** @type {string} */ cmd) => cmd === 'copy' && execResult });
+  // Das Mini-DOM kennt weder Fokus noch Markierung noch remove(); hier steht genau, was der Knopf braucht.
+  doc.createElement = (/** @type {string} */ tag) => {
+    const el = createElement.call(doc, tag);
+    el.focus = () => steps.push(`focus ${tag}`);
+    el.select = () => steps.push(`select ${el.value}`);
+    el.addEventListener = (/** @type {string} */ type, /** @type {() => Promise<void>} */ run) => { el[`on${type}`] = run; };
+    Object.defineProperty(el, 'isConnected', { get: () => built[0].childNodes.includes(el) });
+    el.remove = () => { built[0].childNodes = built[0].childNodes.filter((/** @type {unknown} */ n) => n !== el); };
+    built.push(el);
+    return el;
+  };
+  doc.execCommand = (/** @type {string} */ cmd) => { steps.push(cmd); return execResult; };
+  /** @type {string[][]} */
+  const toasts = [];
+  globalThis.window = /** @type {any} */ ({ yuvomi: { showToast: (/** @type {string[]} */ ...args) => { toasts.push(args); } } });
   try {
     /** @type {string[]} */
     const written = [];
-    setNavigator({ clipboard: { writeText: async (/** @type {string} */ text) => { written.push(text); } } });
-    const code = { textContent: '0123456' };
-    assert.equal(await copyCommit(code, sha), true);
-    assert.deepEqual(written, [sha], 'in die Zwischenablage kommt der volle Commit');
-    assert.equal(code.textContent, '0123456', 'mit der Zwischenablage bleibt die Anzeige kurz');
+    const clipboard = { writeText: async (/** @type {string} */ text) => { written.push(text); } };
+    const wrap = commitValueElement(githubCommitLinks(gh));
+    assert.equal(wrap, built[0]);
+    const [link, button] = wrap.childNodes;
+    const linkBefore = link.outerHTML;
+    assert.equal(link.href, `https://github.com/owner-1/repo.js/commit/${sha}`, 'der kurze Commit fuehrt zum vollen auf GitHub');
+    const shown = () => wrap.childNodes.slice(2);
 
-    setNavigator({});
-    assert.equal(await copyCommit(code, sha), true, 'ohne Zwischenablage ueber die Markierung');
-    assert.equal(code.textContent, sha, 'markiert steht der volle Commit');
-    assert.equal(selected, code);
+    setNavigator({ clipboard });
+    await button.onclick();
+    assert.deepEqual(written, [sha], 'in die Zwischenablage kommt der volle Commit');
+    assert.deepEqual(shown(), [], 'mit der Zwischenablage kommt kein Feld dazu');
+    assert.deepEqual(steps, [], 'und der Fokus bleibt, wo er war');
 
     setNavigator({ clipboard: { writeText: async () => { throw new Error('denied'); } } });
     execResult = false;
-    code.textContent = '0123456';
-    assert.equal(await copyCommit(code, sha), false, 'scheitert beides, wird nichts behauptet');
-    assert.equal(code.textContent, sha, 'und der volle Commit steht markiert zum Kopieren von Hand');
+    await button.onclick();
+    assert.deepEqual(steps.splice(0), ['focus input', `select ${sha}`, 'copy']);
+    const [field] = shown();
+    assert.equal(field.value, sha, 'scheitert beides, steht der volle Commit markiert zum Kopieren von Hand');
+    assert.equal(field.readOnly, true);
+    assert.equal(field.className, 'form-input settings-module-commit__full');
+    assert.equal(field.getAttribute('aria-label'), 'settings.moduleDetailCommit');
+    assert.equal(link.outerHTML, linkBefore, 'der Link zeigt und nennt weiter den kurzen Commit (WCAG 2.5.3)');
+
+    await button.onclick();
+    assert.equal(shown().length, 1, 'ein zweiter Versuch zeigt kein zweites Feld');
+    steps.length = 0;
+
+    setNavigator({});
+    execResult = true;
+    await button.onclick();
+    assert.deepEqual(steps.splice(0), ['focus input', `select ${sha}`, 'copy', 'focus button'],
+      'ohne Zwischenablage ueber die Markierung, danach geht der Fokus zurueck auf den Knopf');
+    assert.deepEqual(shown(), [], 'kopiert: das Feld wird nicht mehr gebraucht');
+    assert.deepEqual(toasts, [
+      ['settings.moduleCommitCopied', 'success'],
+      ['settings.moduleCommitCopyFailed', 'danger'],
+      ['settings.moduleCommitCopyFailed', 'danger'],
+      ['settings.moduleCommitCopied', 'success'],
+    ]);
+    assert.equal(await copyCommit(sha, () => { throw new Error('kein Feld'); }), false, 'ohne Feld wird nichts behauptet');
   } finally {
     if (navDesc) Object.defineProperty(globalThis, 'navigator', navDesc);
     else delete /** @type {any} */ (globalThis).navigator;
-    globalThis.window = prev.window;
-    globalThis.document = prev.document;
+    globalThis.window = prevWindow;
+    restoreDom();
   }
 
   // Die Zeilen in den Details: Commit nach der Quelle, der Vergleich nur mit
@@ -4775,9 +4669,6 @@ test('#2064: Commit und Vergleich in den Details eines Moduls von GitHub', async
   assert.ok(flat.includes("link.target = '_blank'; link.rel = 'noopener noreferrer';"), 'externer Link wie auf dem Install-Blatt');
   assert.ok(flat.includes("link.setAttribute('aria-label', t('settings.moduleCommitOpen', { commit: links.short }));"),
     'der Name des Links enthaelt den sichtbaren kurzen Commit');
-  assert.ok(flat.includes("const copied = await copyCommit(code, links.commit);"), 'kopiert wird der volle Commit');
-  assert.ok(flat.includes("link.setAttribute('aria-label', t('settings.moduleCommitOpen', { commit: code.textContent }));"),
-    'nach dem Kopieren nennt der Link, was er zeigt: steht der volle Commit da, auch im Namen (WCAG 2.5.3)');
 
   // Ein Weg ist als Weg zu sehen (R22, D13): reset.css nimmt Links Farbe und
   // Unterstrich, die Links der Details bekommen beides zurueck wie im Hinweis.
@@ -4790,8 +4681,8 @@ test('#2064: Commit und Vergleich in den Details eines Moduls von GitHub', async
     /text-decoration:\s*underline/, 'unter dem Zeiger unterstrichen');
   assert.match(rules.find((r) => !r.at.length && r.selector.trim() === `${sel}:focus-visible`)?.body ?? '',
     /text-decoration:\s*underline/, 'am Tastaturfokus unterstrichen');
-  assert.match(rules.find((r) => !r.at.length && r.selector.trim() === '.settings-module-commit code')?.body ?? '',
-    /overflow-wrap:\s*anywhere/, 'der volle Commit bricht statt ueber den Rand');
+  assert.match(rules.find((r) => !r.at.length && r.selector.trim() === '.settings-module-commit__full')?.body ?? '',
+    /flex:\s*1 1 100%;\s*min-width:\s*0/, 'das Feld mit dem vollen Commit nimmt eine eigene Zeile statt ueber den Rand zu ragen');
   // Keine neue Vertrauensaussage: kein "verified" oder "geprueft".
   assert.doesNotMatch(flat, /verified|moduleCommitVerified/i);
 });
@@ -5328,23 +5219,6 @@ test('#1997: Synchronisation und Kalender-Abo schliessen nur mit dem Kontext von
   }
 });
 
-/* SPRUNGMARKEN SIND LINKS, KEINE AUSWAHL (Critique R21, a5 P3; clarify). Die
- * Marken am Blattanfang trugen die Optik der Filter-Chips - im Kalender-Blatt
- * standen sie direkt ueber den Erinnerungs-Chips, die etwas AUSWAEHLEN, und
- * sahen genauso aus. Eine Marke springt; sie steht jetzt als Textlink im
- * App-Akzent, ohne Kapsel, mit Unterstreichung bei Zeiger und Fokus. */
-test('R21: die Sprungmarken sind Textlinks, nicht in der Optik der Auswahl-Chips', async () => {
-  const shell = await readFile(new URL('../public/settings/shell.js', import.meta.url), 'utf8');
-  const jump = shell.slice(shell.indexOf('function createSheetJump('), shell.indexOf('function syncJumpLabels('));
-  assert.match(jump, /link\.className = 'settings-sheet-jump__link';/, 'die Marke traegt nur ihre eigene Klasse');
-  assert.doesNotMatch(jump, /filter-chip/, 'keine Chip-Klassen an einem Link');
-  const css = await readFile(new URL('../public/styles/settings.css', import.meta.url), 'utf8');
-  const link = [...eachRule(css)].filter((r) => r.selector.trim() === '.settings-sheet-jump__link' && !r.at.length).map((r) => r.body).join(';');
-  assert.match(link, /color:\s*var\(--color-accent\)/, 'die Farbe der Handlung');
-  assert.match(link, /font-size:\s*var\(--type-secondary\)/, 'Sekundaertext, nicht die Chip-Schrift');
-  assert.doesNotMatch(link, /border|background/, 'keine Kapsel');
-});
-
 /* D7 (Critique R21, a5 P2): ZYKLUSVORGABEN SIND IN DER SUCHE. "zyklus" fand
  * drei Schalter, aber nicht die Zyklus-Einstellungen selbst (Laenge,
  * Verhuetung, Erinnerungen, Schwangerschaft) - die stehen im Dialog der
@@ -5702,7 +5576,7 @@ test('#2151: Darstellung - Region und Datensprache stehen kurz in der Auswahl, v
 // Abschnitt erst, wenn er fertig ist UND alle darueber stehen; bis dahin liegt
 // er ausserhalb des Flusses, und das Skelett steht an der Kante.
 test('R22 D4: Abschnitte erscheinen ganz und in der Reihenfolge des Blatts - nichts Sichtbares rueckt', async () => {
-  const { __test } = await import('/settings/shell.js');
+  const { __test } = await import('/settings/shell/index.ts');
   const leafContainer = { dataset: {} };
   const group = { dataset: { pending: '' }, parentElement: leafContainer };
   const placed = [];
@@ -5802,34 +5676,9 @@ test('R22 D13: Wetter und Wand verweisen gegenseitig auf ihren zweiten Ort (nur 
   assert.match(link?.body ?? '', /color:\s*var\(--color-accent\)/, 'der Verweis steht in Akzenttinte, nicht grau im Satz');
 });
 
-test('R22 D13: das Siegel steht am Blatt-Titel, nicht neben "< Einstellungen"', async () => {
-  const shell = await readFile(new URL('../public/settings/shell.js', import.meta.url), 'utf8');
-  assert.match(shell, /seal\.className = 'module-seal settings-leaf-header__seal';\s*seal\.setAttribute\('aria-hidden', 'true'\);\s*seal\.insertAdjacentHTML\('beforeend', moduleIconHTML\(MODULE_ICON\.settings\)\);\s*heading\.append\(seal, settingsLeafLabel\(leaf, t\)\);/);
-  const css = await readFile(new URL('../public/styles/settings.css', import.meta.url), 'utf8');
-  const rules = [...eachRule(css)];
-  const below = (sel) => rules.find((r) => r.at.some((a) => /\(max-width:\s*1023px\)/.test(a)) && r.selector.trim() === sel);
-  assert.match(below(".settings-shell-header[data-mode='leaf'] > .module-seal--head")?.body ?? '', /display:\s*none/,
-    'unter 1024px traegt der Kopf eines Blatts kein Siegel mehr');
-  assert.match(below('.settings-leaf-header__seal')?.body ?? '', /width:\s*var\(--target-sm\)/, 'Large-Title-Rang wie im Gesundheitsbereich');
-  assert.match(below('.settings-leaf-header__seal')?.body ?? '', /--seal-accent:\s*var\(--module-settings\)/, 'das Siegel nennt seine Herkunft (die Kopfrolle baut nur die Shell)');
-  const wide = rules.find((r) => r.at.some((a) => /\(min-width:\s*1024px\)/.test(a)) && r.selector.trim() === '.settings-leaf-header__seal');
-  assert.match(wide?.body ?? '', /display:\s*none/, 'ab 1024px traegt der Kopf das Siegel mit dem Modulnamen');
-});
-
-test('R22 D13: die Sprungmarken zeigen den Ueberlauf mit dem geteilten Anriss', async () => {
-  const shell = await readFile(new URL('../public/settings/shell.js', import.meta.url), 'utf8');
-  const fn = shell.slice(shell.indexOf('function createSheetJump('), shell.indexOf('function syncJumpLabels('));
-  assert.match(fn, /nav\.appendChild\(list\);[\s\S]*wireScrollFade\(list\);\s*return nav;/);
-  assert.match(shell, /import \{ wireScrollFade \} from '\/utils\/ux\.(?:js|ts)';/);
-});
-
+// Das Verhalten der Zeile (ein Knopf je Gruppe, nur beim Ueberlauf, scrollt die
+// Leiste, die Adresse bleibt) haelt test-settings-shell-browser.js; hier ihre Regeln.
 test('R22 D13: die Seitenleiste zeigt ihre Gruppen als Weg, solange sie ueberlaeuft', async () => {
-  const shell = await readFile(new URL('../public/settings/shell.js', import.meta.url), 'utf8');
-  assert.match(shell, /navigation\.appendChild\(createNavigationIndex\(navigation, domains\)\);/);
-  const fn = shell.slice(shell.indexOf('function createNavigationIndex('), shell.indexOf('function revealActiveNavigationLink('));
-  assert.match(fn, /index\.setAttribute\('role', 'group'\)/);
-  assert.match(fn, /button\.type = 'button';/, 'Knoepfe, keine Hash-Links (die Adresse bleibt beim Blatt)');
-  assert.match(fn, /settings-shell__navigation--overflowing', now\)/);
   const css = await readFile(new URL('../public/styles/settings.css', import.meta.url), 'utf8');
   const rules = [...eachRule(css)];
   const shown = rules.find((r) => r.selector.trim() === '.settings-shell__navigation--overflowing .settings-shell__navigation-index');
@@ -5843,7 +5692,7 @@ test('R22 D13: die Seitenleiste zeigt ihre Gruppen als Weg, solange sie ueberlae
 });
 
 test('R22 D13: der aktive Eintrag bleibt ueber der Bereichszeile sichtbar', async () => {
-  const { __test } = await import('/settings/shell.js');
+  const { __test } = await import('/settings/shell/index.ts');
   const rect = (top, bottom) => ({ top, bottom, height: bottom - top });
   const link = { getBoundingClientRect: () => rect(660, 694) };
   const index = { getClientRects: () => [1], getBoundingClientRect: () => rect(650, 700) };
@@ -5864,25 +5713,12 @@ test('R23: Kalender-Synchronisation als eigenes Blatt, Prosa hoechstens ein bis 
   assert.equal(sync?.path, '/settings/modules/calendar-sync');
   assert.equal(sync.moduleStatus, false, 'keine zweite Zeile "Kalender ist eingeschaltet"');
   assert.deepEqual(settingsSheetSections(sync, admin).map((s) => s.id), ['sync-calendar']);
-  const shell = await readFile(new URL('../public/settings/shell.js', import.meta.url), 'utf8');
+  const shell = settingsShellSource();
   assert.match(shell, /if \(leaf\.moduleStatus === false\) return null;/);
   for (const [file, key] of [['modules-active.js', 'activeModulesHint'], ['admin-permissions.js', 'permIntro'], ['sync-calendar.js', 'sync.backfillDescription']]) {
     const src = await readFile(new URL(`../public/settings/pages/${file}`, import.meta.url), 'utf8');
     assert.match(src, new RegExp(`hintFoldHtml\\(\\{ lead: t\\('settings\\.${key.replace('.', '\\.')}'\\), moreHtml: \`<p>\\$\\{esc\\(t\\('settings\\.${key.replace('.', '\\.')}More'\\)\\)\\}</p>\``), `${file}: der Rest steht hinter "Mehr dazu"`);
   }
-});
-
-// R23 S10 (Critique G6 P3 "Index-Zeile markiert falsch"): markiert ist die
-// Gruppe des offenen Blatts, bis die Leiste von Hand bewegt wird; danach die
-// Gruppe ueber dem oberen Drittel, ganz oben die erste, am Ende die letzte.
-test('R23: die Bereichszeile markiert, was man sieht', async () => {
-  const shell = await readFile(new URL('../public/settings/shell.js', import.meta.url), 'utf8');
-  const fn = shell.slice(shell.indexOf('function createNavigationIndex('), shell.indexOf('function createSheetSkipLink('));
-  assert.match(fn, /const active = !userScrolled && navigation\.querySelector\('\.settings-shell__navigation-link--active'\);/);
-  assert.match(fn, /const line = edge \+ \(bottom - edge\) \/ 3;/);
-  assert.match(fn, /if \(top <= line \|\| !current \|\| \(atEnd && top < bottom\)\) current = group\.dataset\.domainId;/);
-  assert.match(fn, /if \(navigation\.scrollTop <= 0\) current = /);
-  assert.match(fn, /for \(const type of \['wheel', 'touchmove', 'keydown', 'pointerdown'\]\) navigation\.addEventListener\(type, byUser/);
 });
 
 // R23 S10 (Critique G6 P3 "Konto mobil 50/50", "Wochenstart-Vorschau wirkt bedienbar").
@@ -6009,25 +5845,6 @@ test('#2166: Darstellung - Waehrung und Zone stehen kurz in der Auswahl, voll vo
   assert.match(page, /currencySelect\?\.addEventListener\('change', async \(\) => \{\s*if \(currencySelect\.disabled\) return;\s*(?:\/\/[^\n]*\n\s*)*syncCurrencyHint\(container\);/);
   assert.match(page, /\} catch \(error\) \{\s*syncCurrencyHint\(container\);\s*showError\(errorElement, errorSentence\(error, 'settings\.preferenceSaveFailed'\)\);/);
   assert.match(page, /if \(currencySelect\) currencySelect\.value = preset\.currency;\s*syncCurrencyHint\(container\);/);
-});
-
-// R24 E4 (Ulas 2026-10-28; Critique G6-Einst-P2-3): mobil traegt EINE Leiste
-// den Rueckweg, das Zeichen des Blatts und seinen Namen im Large Title. Vorher
-// stand „< Einstellungen" allein in einer Zeile, darunter Zahnrad, Large Title
-// und Beschreibung - erste Karte y180 (gemessen 390px), danach y81.
-test('R24 E4: das Blatt nennt sich mobil in der Leiste, mit seinem Zeichen, ohne Beschreibung', async () => {
-  const shell = await readFile(new URL('../public/settings/shell.js', import.meta.url), 'utf8');
-  const leaf = shell.match(/if \(activeLeaf && domain\) \{[\s\S]*?\n    return;\n  \}/)?.[0] ?? '';
-  assert.match(leaf, /toolbar\.classList\.add\('page-toolbar--title-tools'\)/, 'eine Zeile (Kopfregel 1a)');
-  assert.match(leaf, /leafName\.setAttribute\('aria-hidden', 'true'\)/, 'Bild, die Ueberschrift bleibt das h1 des Blatts');
-  assert.match(leaf, /createLeafMark\(activeLeaf, 'settings-toolbar__leaf-seal'\)/, 'das Zeichen des Blatts, nicht das Zahnrad');
-  assert.match(leaf, /settingsLeafLabel\(activeLeaf, t\)/);
-  const css = await readFile(new URL('../public/styles/settings.css', import.meta.url), 'utf8');
-  const phone = [...eachRule(css)].filter((r) => r.at.some((a) => /\(max-width:\s*767px\)/.test(a)));
-  const header = phone.find((r) => r.selector.trim() === '.settings-leaf-header');
-  assert.match(header?.body ?? '', /clip:\s*rect\(0, 0, 0, 0\)/, 'Kopf im Inhalt nur im Baum (Titel + Beschreibung)');
-  assert.ok(phone.some((r) => r.selector.includes(".settings-toolbar__leaf-name") && /display:\s*flex/.test(r.body)), 'der Blattname steht mobil in der Leiste');
-  assert.ok(phone.some((r) => r.selector.includes('.settings-toolbar__back-label') && /display:\s*none/.test(r.body)), 'der Rueckweg ist neben dem Titel ein Zeichen');
 });
 
 // R24 (Critique G6-Einst-P3-2): die drei Mobil-Plaetze sind EINE Karte mit drei

@@ -5,12 +5,12 @@
 
 import { openModal as openSharedModal } from '/components/modal.js';
 import { t, getLocale, formatTime } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { esc } from '/utils/html.ts';
 import { initials } from '/utils/initials.js';
 import { shiftTypeLabel } from '/utils/shift-label.js';
 import { hourOffset } from '/utils/time-grid.js';
-import { getReadableTextColor } from '/utils/color.js';
-import { shiftTimeText, dateText } from '/utils/date-format.js';
+import { getReadableTextColor } from '/utils/color.ts';
+import { shiftTimeText, dateText } from '/utils/date-format.ts';
 import { state } from './state.ts';
 import { WASTE_VISIBLE_TYPES_KEY } from './constants.ts';
 import { addDays, timeToMinutes } from './dates.ts';

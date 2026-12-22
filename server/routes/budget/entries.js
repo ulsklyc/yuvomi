@@ -5,7 +5,7 @@
 
 import express from 'express';
 import { validateRequest } from '../../api/validate-request.ts';
-import { SAVINGS_CHART_CATEGORY } from '../../../public/shared/budget-chart-category.js';
+import { SAVINGS_CHART_CATEGORY } from '../../../public/shared/budget-chart-category.ts';
 import { transferPair, mirrorTransfer, deleteTransfer } from '../../services/budget-transfers.js';
 import * as db from '../../db.js';
 import { withTx } from '../../db/tx.ts';
@@ -579,6 +579,23 @@ router.post('/', validateRequest(), (req, res) => {
 });
 
 /**
+ * Vorkommen nach dem Enddatum loeschen, sofern sie ab heute liegen (noch nicht
+ * gebucht). Vor heute gebuchte Zeilen bleiben auch dann erhalten, wenn das
+ * Enddatum hinter ihnen liegt. Ausstehende (is_pending = 1) werden unabhaengig
+ * von ihrem Datum entfernt.
+ * @param {any} database
+ * @param {number} anchorId
+ * @param {string} endDate  YYYY-MM-DD
+ * @param {string} today  YYYY-MM-DD
+ */
+function deleteOccurrencesAfterEnd(database, anchorId, endDate, today) {
+  database.prepare(`
+    DELETE FROM budget_entries
+     WHERE recurrence_parent_id = ? AND date > ? AND (date >= ? OR is_pending = 1)
+  `).run(anchorId, endDate, today);
+}
+
+/**
  * PUT /api/v1/budget/:id/series
  * Ändert eine Serie "für alle künftigen": ihre Definition (budget_series) und
  * jede Buchung der Serie ab heute (Haushaltszone). Was davor liegt, ist gebucht
@@ -918,16 +935,8 @@ router.put('/:id/series', validateRequest(), (req, res) => {
       `).run(nextVisibility, parentId);
     }
 
-    // 6. Enddatum: Vorkommen nach dem Enddatum loeschen, sofern sie ab heute
-    //    liegen (noch nicht gebucht). Vor heute gebuchte Zeilen bleiben auch
-    //    dann erhalten, wenn das Enddatum hinter ihnen liegt. Ausstehende
-    //    (is_pending = 1) werden unabhaengig von ihrem Datum entfernt.
-    if (endDateProvided && finalEndDate) {
-      db.get().prepare(`
-        DELETE FROM budget_entries
-         WHERE recurrence_parent_id = ? AND date > ? AND (date >= ? OR is_pending = 1)
-      `).run(parentId, finalEndDate, cutoffDate);
-    }
+    // 6. Enddatum: was danach liegt und noch nicht gebucht ist, faellt weg.
+    if (endDateProvided && finalEndDate) deleteOccurrencesAfterEnd(db.get(), parentId, finalEndDate, cutoffDate);
   });
 
   // Belege bleiben hier bewusst unberuehrt (#583): sie gehoeren zur einzelnen

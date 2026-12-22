@@ -48,7 +48,7 @@
  * Die Alternative wäre, die Listenauswahl beim Aufrufer zu lassen - dann kapselt
  * der Helfer wieder nur den Text, und die Vorprüfung stünde erneut dreimal da.
  * Ein Zyklus entsteht nicht: `components/modal.js` importiert nur `i18n.js` und
- * `utils/html.js`.
+ * `utils/html.ts`.
  */
 
 import { t } from '/i18n.js';

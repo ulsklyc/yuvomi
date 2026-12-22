@@ -5,7 +5,7 @@
 import { refocusAfterRender } from '/components/modal.js';
 import { showToast } from '/utils/toast-show.js';
 import { errorSentence, isGone } from '/utils/friendly-error.js';
-import { ingredientMatchKey } from '/shared/ingredient-match-key.js';
+import { ingredientMatchKey } from '/shared/ingredient-match-key.ts';
 import { state, recipesMod } from './state.ts';
 import { renderSourceFilter } from './views/source-filter.ts';
 import { renderRecipeList } from './views/list.ts';

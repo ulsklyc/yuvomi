@@ -414,13 +414,13 @@ test('R17 Z1: die Variante steht nur im Markup der Module, die DESIGN.md nennt',
 // Messarbeit (Handoff/Messmatrix), nicht dieser Guard.
 const TITLE_TOOLS = 'page-toolbar--title-tools';
 const TITLE_TOOLS_MODULES = [
-  'pages/birthdays/shell.ts', 'pages/contacts/shell.ts', 'pages/documents/index.ts', 'pages/health/index.ts', 'pages/inventory/shell.ts', 'pages/notes/shell.ts', 'pages/tasks/views/skeleton.ts', 'pages/waste/shell.ts', 'settings/shell.js',
+  'pages/birthdays/shell.ts', 'pages/contacts/shell.ts', 'pages/documents/index.ts', 'pages/health/index.ts', 'pages/inventory/shell.ts', 'pages/notes/shell.ts', 'pages/tasks/views/skeleton.ts', 'pages/waste/shell.ts', 'settings/shell/leaf-header.ts',
 ];
 
 test('R16: Werkzeuge in der Titelzeile - nur markiert, nur mobil, nie neben einer Bar-Zeile', () => {
   const pub = new URL('../public/', import.meta.url);
   const carriers = [];
-  for (const dir of ['pages', 'utils', 'components', 'settings']) {
+  for (const dir of ['pages', 'utils', 'components', 'settings', 'settings/shell']) {
     // pages/ also holds folder pages (pages/calendar/index.ts and its parts).
     const names = dir === 'pages' ? pageSourceFiles() : readdirSync(new URL(`${dir}/`, pub)).filter((n) => /\.(js|ts)$/.test(n));
     for (const f of names) {
@@ -702,24 +702,14 @@ test('#1917: der Fuss der Wand hat eine Scroll-Kante - kein Tipp, und sein Endab
 // Titelzeile ist jetzt mindestens ein Ziel hoch und zentriert den Titel - in
 // jedem Kopf derselbe Ort. Am Desktop tragen die Einstellungen ihren Modulkopf
 // wie jedes Modul (vorher keinen), und "Mein Konto" wiederholt "Konto" nicht.
-test('D8: die Titelzeile hat eine feste Mindesthoehe, die Einstellungen tragen am Desktop den Modulkopf', () => {
+// Den Blattkopf der Einstellungen (Modulname am Desktop, Rueckweg schmal) haelt
+// test-settings-shell-browser.js am gezeichneten Rahmen.
+test('D8: die Titelzeile hat eine feste Mindesthoehe', () => {
   const title = rules(layoutCss).find((r) => r.selector === '.page-toolbar:not(.page-toolbar--in-group) > .page-toolbar__title'
     && r.at.some((a) => /max-width:\s*767px/.test(a)) && decl(r.body, 'min-block-size'));
   assert.ok(title, 'die Titelzeile traegt unter 768px eine Mindesthoehe');
   assert.equal(decl(title.body, 'min-block-size'), 'var(--target-base)', 'ein Ziel hoch, wie die Knoepfe daneben');
   assert.equal(decl(title.body, 'align-content'), 'center', 'der Titel steht in der Zeile mittig');
-
-  const shell = read('../public/settings/shell.js');
-  const leaf = shell.match(/if \(activeLeaf && domain\) \{[\s\S]*?\n    return;\n  \}/)?.[0] ?? '';
-  assert.match(leaf, /className = 'page-toolbar__title settings-toolbar__module-title'/, 'der Blattkopf traegt den Modultitel der Shell');
-  assert.match(leaf, /replaceChildren\(back, moduleTitle\)/);
-  assert.doesNotMatch(leaf, /createElement\('h1'\)/, 'kein zweites h1 neben dem Blatt-Titel');
-  const settingsCss = read('../public/styles/settings.css');
-  const hidden = rules(settingsCss).filter((r) => r.selector === '.settings-page--leaf .settings-shell-header' && decl(r.body, 'display') === 'none');
-  assert.ok(hidden.length && hidden.every((r) => r.at.some((a) => /max-width:\s*1023px/.test(a))),
-    'der Blattkopf verschwindet nur zwischen 768 und 1023px (dort traegt der Breadcrumb den Rueckweg), nicht am Desktop');
-  assert.match(read('../public/settings/pages/personal-account.js'), /<h2 class="settings-section__title sr-only">\$\{t\('settings\.sectionAccount'\)\}/,
-    '"Mein Konto" bleibt in der Gliederung, aber unsichtbar');
 });
 
 // Critique R19: auf /settings/personal/notifications stand "Mehr" nach einem

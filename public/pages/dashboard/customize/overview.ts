@@ -1,6 +1,6 @@
 import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
-import { sameWidgetConfig } from '/utils/dashboard-widgets.js';
+import { sameWidgetConfig } from '/utils/dashboard-widgets.ts';
 import { popoverMenuHtml } from '/utils/popover-menu.js';
 import { onDesktopStage, renderNewPill } from '../fab.ts';
 import { greeting, greetingPeriod, mastheadDateLabel } from '../format.ts';

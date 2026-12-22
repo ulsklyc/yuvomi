@@ -1,12 +1,10 @@
-// @ts-nocheck - eingefrorene Migration (append-only): Typen nachziehen hiesse den Text aendern.
-
 export default {
-  version: 294,
-  description: 'Budget series: optional end date (#1742)',
-  up(database) {
-    const cols = database.prepare('PRAGMA table_info(budget_series)').all();
-    if (!cols.some((c) => c.name === 'end_date')) {
-      database.exec('ALTER TABLE budget_series ADD COLUMN end_date TEXT');
-    }
-  },
-};
+    version: 294,
+    description: 'recipes: a plain text column for the preparation (#1751)',
+    // One step per line, no Markdown. Existing rows start empty: steps that
+    // households keep in `notes` are not moved. Mirrored recipes fill it on
+    // their next sync (the adapters raise `mirrorFormat`).
+    up: `
+      ALTER TABLE recipes ADD COLUMN preparation TEXT;
+    `,
+  };
