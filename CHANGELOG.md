@@ -180,6 +180,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `pantryProductId` instead.
 
 ### Fixed
+- **The area list in Health no longer shows another member's entry as your own** (#3501). The line
+  under Vitals, Cycle, Medications, Labs or Activity could name what someone else shares with the
+  household, or what you record for them, when it was newer than yours.
 - **Tapping the menu entry of the page you are on scrolls to the top again.** After switching the
   language, reordering the menu or hiding a module, it loaded the whole page anew instead; the
   kitchen button in the phone's tab bar always did. And when an extension module was switched on
