@@ -4,7 +4,7 @@ import { esc } from '/utils/html.ts';
 import { settingRowHtml, settingSwitchRowHtml } from '/settings/components.ts';
 import { getPreferences, savePreferences } from '/settings/preferences-cache.ts';
 import { VITAL_METRICS } from '/utils/health-vitals.ts';
-import { canUseFasting } from '/permissions.js';
+import { canUseFasting } from '/permissions.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
 
 /**

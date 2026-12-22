@@ -11,7 +11,7 @@ import { REQUIRED_MARK } from '/utils/html.ts';
 import { openModal as openSharedModal, closeModal as closeSharedModal, wireBlurValidation, refocusAfterRender, captureModalContext } from '/components/modal.js';
 import { renderDocumentAttachField, bindDocumentAttachField } from '/components/document-attach.js';
 import { pathAccess } from '/utils/module-access.ts';
-import { canSeeInventoryPrices } from '/permissions.js';
+import { canSeeInventoryPrices } from '/permissions.ts';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { advancedSectionMarkup } from '/utils/fold-markup.ts';

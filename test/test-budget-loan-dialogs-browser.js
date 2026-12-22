@@ -60,7 +60,7 @@ before(async () => {
 <html lang="en"><head><meta charset="utf-8">${LIT_IMPORT_MAP}<link rel="stylesheet" href="/styles/tokens.css"></head>
 <body><main id="c"></main><script type="module">
   import { initI18n } from '/i18n.js';
-  import { setPermissions } from '/permissions.js';
+  import { setPermissions } from '/permissions.ts';
   import '/components/datepicker.js';
   await initI18n();
   setPermissions({ admin: false, modules: { budget: 'write' }, widgets: {}, capabilities: {} });

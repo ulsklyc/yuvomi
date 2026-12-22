@@ -1154,7 +1154,7 @@ test('#1448: im Rueckgaengig-Fenster zaehlt die Produktzeile die geloeschte Char
 // product total, and one chip per place
 // --------------------------------------------------------
 
-const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
 
 /** A container whose list and live region are real enough for renderList and announce. */
 function pageStub({ stage = null, extra = {} } = {}) {

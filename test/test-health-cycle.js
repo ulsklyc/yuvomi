@@ -1823,7 +1823,7 @@ test('peakPainDay: null, wenn Schmerz-Symptome nie gradiert wurden', () => {
 // Programm gefahren, nicht als Text gelesen; Mini-DOM und Rechte baut jeder
 // Test selbst und raeumt sie ab.
 const { installMiniDom } = await import('./mini-dom.js');
-const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
 const { __test: healthPage } = await import('../public/pages/health/index.ts');
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeElement */

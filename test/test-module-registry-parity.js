@@ -39,7 +39,7 @@ function arrayLiteral(source, name) {
 
 /** Liest die Schlüssel eines Objekt-Literals aus einer Frontend-Quelldatei. */
 function objectKeys(source, name) {
-  const match = source.match(new RegExp(`${name}\\s*=\\s*(?:Object\\.freeze\\()?\\{([\\s\\S]*?)\\}`));
+  const match = source.match(new RegExp(`${name}(?::[^=]+)?\\s*=\\s*(?:Object\\.freeze\\()?\\{([\\s\\S]*?)\\}`));
   assert.ok(match, `${name} nicht gefunden`);
   return [...match[1].matchAll(/^\s*([A-Za-z_][\w-]*)\s*:/gm)].map((m) => m[1]);
 }
@@ -60,7 +60,7 @@ test('admin-api.js CORE_SCOPE_MODULE_KEYS deckt jeden Scope-Modulschlüssel ab',
 // Nav-Gate: jede navId eines gateable Moduls braucht ihre Zuordnung im Client
 // --------------------------------------------------------------------------
 test('permissions.js NAV_TO_MODULE kennt jede navId aus PERMISSION_MODULES', () => {
-  const client = objectKeys(read('../public/permissions.js'), 'NAV_TO_MODULE');
+  const client = objectKeys(read('../public/permissions.ts'), 'NAV_TO_MODULE');
   const navIds = PERMISSION_MODULES.flatMap((m) => m.navIds);
   const missing = navIds.filter((id) => !client.includes(id));
 
@@ -95,7 +95,7 @@ test('die drei Kitchen-Child-Listen tragen dieselben IDs', () => {
   // vorher an fuenf Stellen stand und auseinandergelaufen war. Die Zusicherung
   // bleibt Wort fuer Wort dieselbe - fehlt eine ID, rendert die Zeile ein
   // `data-lucide="undefined"` und damit gar nichts.
-  const icons = objectKeys(read('../public/nav-icons.js'), 'MODULE_ICON');
+  const icons = objectKeys(read('../public/nav-icons.ts'), 'MODULE_ICON');
   const fehlend = KITCHEN_CHILD_IDS.filter((id) => !icons.includes(id));
   assert.deepEqual(fehlend, [], 'Kitchen-Kind ohne Zeichen in MODULE_ICON');
 });

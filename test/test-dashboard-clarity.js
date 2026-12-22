@@ -145,7 +145,7 @@ test('Aufgaben: die Kachel folgt ihrer Groesse wie jede Liste (#2087)', () => {
 });
 
 test('Aufgaben: das Raster reicht der Kachel ihre Groesse durch (#2087)', async () => {
-  const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+  const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
   const tasks = Array.from({ length: 5 }, (_, i) => ({ id: i + 1, title: `Aufgabe ${i}`, priority: 'none', status: 'open' }));
   const layout = (size) => markupOf(__test.renderDashboardLayout(
     [{ id: 'tasks', visible: true, order: 0, size }], { urgentTasks: /** @type {Task[]} */ (tasks), openTaskCount: 12 }, null, 'EUR',
@@ -1350,7 +1350,7 @@ test('#1454: der naechste Zyklusbeginn sagt den Wochentag', () => {
 // lesen jetzt EINEN Helfer (utils/day-label.js), und ein Beginn vor heute
 // steht oben bei den ganztaegigen Zeilen.
 async function withSheet(fn) {
-  const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+  const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
   const prevWindow = global.window;
   global.window = /** @type {Window & typeof globalThis} */ ({ yuvomi: /** @type {YuvomiApi} */ (/** @type {Partial<YuvomiApi>} */ ({ isModuleDisabled: () => false })) });
   setPermissions({ admin: true, modules: {}, widgets: {}, capabilities: {} });
@@ -1755,7 +1755,7 @@ test('R24 E7: die Wetterzeile steht im Masthead auch neben der Karte, in jeder B
   // Durch den echten Neuaufbau: das Wetter geht immer in den Kopf, die Karte
   // im Raster nur als Merkmal der Zeile (`--card`).
   const { setWeatherAvailability } = await import('../public/pages/dashboard/widgets.ts');
-  const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+  const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
   setPermissions({ admin: true, modules: {}, widgets: {}, capabilities: {} });
   setWeatherAvailability(/** @type {any} */ ({ data: weather }), null);
   try {
@@ -1887,7 +1887,7 @@ test('R21 Rueckweg: die Nachfrage vergleicht den Inhalt, nicht die Reihenfolge d
   const list = (/** @type {string} */ name) => ({ id: 7, name, open_count: 1, total_count: 1, items: [{ id: 70, name: 'Zahnpasta' }] });
   const stored = { shoppingLists: [list('Drogerie')], shoppingOpenCount: 1, users: [{ id: 1 }], pendingReminders: [] };
   const prefs = { dashboard_widgets: [{ id: 'shopping', visible: true, order: 0, size: '1x2' }] };
-  const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+  const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
   setPermissions({ admin: true, modules: {}, widgets: {}, capabilities: {} });
   try {
     const same = await visitOverview({ memo: true, stored, answer: stored, prefs, user });
@@ -1979,7 +1979,7 @@ function stubEl(extra = {}) {
 }
 
 async function withNewTargets(fn) {
-  const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+  const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
   const prevWindow = globalThis.window;
   const prevDocument = globalThis.document;
   const visited = [];

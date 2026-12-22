@@ -19,7 +19,7 @@ import {
   resolveMobileNavOrder,
   sortNavigationItems,
 } from '/shell/module-order.ts';
-import { MODULE_ICON, moduleIconHTML } from '/nav-icons.js';
+import { MODULE_ICON, moduleIconHTML } from '/nav-icons.ts';
 import { moduleAccentVar } from '/utils/module-accent.ts';
 import { moduleDisplayLabel } from '/utils/extension-i18n.ts';
 import { emptyStateHTML } from '/utils/empty-state.ts';

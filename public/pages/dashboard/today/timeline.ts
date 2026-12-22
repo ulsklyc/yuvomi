@@ -7,7 +7,7 @@ import { sharedSurname, renderAvatarStack } from '/components/user-multi-select.
 import { isSoloHousehold } from '/utils/household.ts';
 import { toggleRegion } from '/utils/ux.js';
 import { swapContent } from '/utils/content-swap.ts';
-import { MODULE_ICON } from '/nav-icons.js';
+import { MODULE_ICON } from '/nav-icons.ts';
 import { shiftTypeLabel } from '/utils/shift-label.ts';
 import { layoutTodayTimeline, timelineHourCovered, timelineScale } from '/utils/today-timeline.ts';
 import { hourGutterLabel } from '/utils/time-grid.ts';

@@ -3,12 +3,12 @@
  */
 
 import { api } from '/api.js';
-import { getRRuleValues } from '/rrule-ui.js';
+import { getRRuleValues } from '/rrule-ui.ts';
 import { closeModal, whenModalClosed, validateAll, btnError, promptModal, refocusAfterRender, captureModalContext, reportFieldError } from '/components/modal.js';
 import { whenHistorySettled } from '/utils/overlay-history.ts';
 import { scheduleUndoableDelete } from '/utils/ux.js';
 import { t, parseDateInput, isDateInputValid, parseTimeInput } from '/i18n.js';
-import { refresh as refreshReminders } from '/reminders.js';
+import { refresh as refreshReminders } from '/reminders.ts';
 import { getSelectedUserIds } from '/components/user-multi-select.js';
 import { normalizeTagList, seriesDoneText } from '/utils/task-fields.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';

@@ -13,7 +13,7 @@ import { metricGlanceHtml } from '/utils/metric-glance.ts';
 import { errorSentence, isAlreadyDeleted } from '/utils/friendly-error.ts';
 import { emptyStateEl, searchEmptyOptions } from '/utils/empty-state.ts';
 import { formatMoney } from '/utils/money.ts';
-import { canSeeInventoryPrices } from '/permissions.js';
+import { canSeeInventoryPrices } from '/permissions.ts';
 import { countUpcomingDeadlines, deadlineChipSpec } from '/utils/inventory-warranty.ts';
 import { scheduleUndoableDelete } from '/utils/ux.js';
 import { redrawList, collapseRow } from '/utils/list-motion.ts';

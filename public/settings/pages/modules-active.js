@@ -19,7 +19,7 @@ import {
   NAV_SECTION_LABEL_KEYS,
   moduleSection,
 } from '/shell/module-order.ts';
-import { MODULE_ICON, moduleIconHTML } from '/nav-icons.js';
+import { MODULE_ICON, moduleIconHTML } from '/nav-icons.ts';
 import { moduleAccentVar } from '/utils/module-accent.ts';
 import { moduleDisplayLabel } from '/utils/extension-i18n.ts';
 import { deleteErrorText, installErrorText } from '/settings/module-install-errors.ts';

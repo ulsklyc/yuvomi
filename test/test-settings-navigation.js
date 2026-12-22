@@ -3029,7 +3029,7 @@ test('pushStatus: ein nie bereiter Service Worker meldet "nicht verfuegbar" stat
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const restore = stubPushGlobals(new Promise(() => {}));
   try {
-    const { pushStatus, SW_READY_TIMEOUT_MS } = await import('/push.js');
+    const { pushStatus, SW_READY_TIMEOUT_MS } = await import('/push.ts');
     const pending = pushStatus();
     // 5s sind die Obergrenze, die sich noch nicht wie ein Haenger anfuehlt.
     t.mock.timers.tick(5000);
@@ -3048,7 +3048,7 @@ test('pushStatus: ein nie bereiter Service Worker meldet "nicht verfuegbar" stat
 test('pushStatus: ein bereiter Service Worker bleibt verfuegbar', async () => {
   const restore = stubPushGlobals(Promise.resolve({ pushManager: { getSubscription: async () => ({ endpoint: 'x' }) } }));
   try {
-    const { pushStatus } = await import('/push.js');
+    const { pushStatus } = await import('/push.ts');
     const status = await pushStatus();
     assert.equal(status.available, true);
     assert.equal(status.subscribed, true);
@@ -3278,7 +3278,7 @@ test('R14: "Meine Einstellungen" des Schichtplans stehen im Modulblatt, auch fue
 // Quelltext.
 test('#1607: ein Modulblatt folgt dem Modulrecht - none blendet aus, read bleibt', async () => {
   const { settingsSheetsForDomain } = await import('../public/settings/registry.ts');
-  const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+  const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
   const member = { role: 'member' };
   const translate = (key) => key;
   const sheetIds = () => settingsSheetsForDomain('modules', member).map((leaf) => leaf.id);
@@ -4447,7 +4447,7 @@ test('calendar feed birthday switch persists changes and restores its visual sta
 // der Kalender (`calendar-clock` neben `calendar`, beide blau, Nachbarn in
 // "Planen"). Er bekommt ein eigenes Zeichen aus dem gebuendelten Lucide.
 test('R19: der Schichtplan hat eine eigene Glyphe, keine Kalenderform', async () => {
-  const { MODULE_ICON } = await import('../public/nav-icons.js');
+  const { MODULE_ICON } = await import('../public/nav-icons.ts');
   const glyph = MODULE_ICON.schedule;
   assert.ok(!/^calendar/.test(glyph), `Schichtplan zeichnet "${glyph}" - wieder eine Kalenderform`);
   const neighbours = ['calendar', 'tasks', 'rewards', 'notes'].map((id) => MODULE_ICON[id]);
@@ -4455,7 +4455,7 @@ test('R19: der Schichtplan hat eine eigene Glyphe, keine Kalenderform', async ()
   const pascal = glyph.replace(/(^|-)(\w)/g, (_m, _d, c) => c.toUpperCase());
   const lucide = await readFile(new URL('../public/lucide.min.js', import.meta.url), 'utf8');
   assert.match(lucide, new RegExp(`\\b${pascal}\\b`), `${pascal} fehlt im gebuendelten Lucide (public/lucide.min.js)`);
-  const reminders = await readFile(new URL('../public/reminders.js', import.meta.url), 'utf8');
+  const reminders = await readFile(new URL('../public/reminders.ts', import.meta.url), 'utf8');
   assert.match(reminders, new RegExp(`schedule_entry:[^\\n]*icon: '${glyph}'`), 'die Erinnerung des Schichtplans traegt sein Zeichen');
 });
 

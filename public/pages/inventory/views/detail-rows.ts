@@ -7,7 +7,7 @@ import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
 import { formatMoney } from '/utils/money.ts';
 import { pathAccess } from '/utils/module-access.ts';
-import { canSeeInventoryPrices } from '/permissions.js';
+import { canSeeInventoryPrices } from '/permissions.ts';
 import { warrantyStatus, dateStatus } from '/utils/inventory-warranty.ts';
 import { inventoryState } from '../state.ts';
 import { readOnly, formatOdometer, odometerUnitLabel, roleLabel, itemCategoryLabel, statusLabel } from '../common.ts';

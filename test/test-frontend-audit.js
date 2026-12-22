@@ -2886,7 +2886,7 @@ test('settings rows programmatically label form controls and preserve descriptio
 });
 
 test('push client re-registers an orphaned subscription', () => {
-  const source = read('../public/push.js');
+  const source = read('../public/push.ts');
 
   // App-Start: bestehendes Abo nachregistrieren, sonst bleibt ein serverseitig
   // entferntes Abo (410, DB-Restore) dauerhaft stumm.
@@ -7378,7 +7378,7 @@ test('phase 4 keeps More bottom-nav identity stable while exposing active sectio
   // More nutzt den eindeutigen Overflow-Glyph, nicht das mehrdeutige 3×3-Raster.
   // Der Aufbau laeuft seit 2026-08-17 ueber `moduleIconEl` statt ueber einen
   // eigenen NAV_ICONS-Zugriff je Bau-Stelle; geprueft wird weiter der NAME.
-  const navIcons = read('../public/nav-icons.js');
+  const navIcons = read('../public/nav-icons.ts');
   assert.match(navIcons, /'more-horizontal':\s*\[/);
   assert.match(routerText, /moduleIconEl\('more-horizontal',\s*'nav-item__icon'\)/);
   assert.doesNotMatch(routerText, /grid-2x2/);
@@ -16383,9 +16383,9 @@ test('die Herkuenfte des Erinnerungs-Toasts sind die entity_type des Servers', (
   assert.ok(listed, 'VALID_ENTITY_TYPES steht nicht mehr in server/routes/reminders.js.');
   const serverTypes = [...listed[1].matchAll(/['"]([a-z_]+)['"]/g)].map((m) => m[1]).sort();
 
-  const client = read('../public/reminders.js');
-  const map = client.match(/const REMINDER_ORIGINS\s*=\s*\{([\s\S]*?)\n\};/);
-  assert.ok(map, 'REMINDER_ORIGINS steht nicht mehr in public/reminders.js.');
+  const client = read('../public/reminders.ts');
+  const map = client.match(/const REMINDER_ORIGINS(?::[^=]+)?\s*=\s*\{([\s\S]*?)\n\};/);
+  assert.ok(map, 'REMINDER_ORIGINS steht nicht mehr in public/reminders.ts.');
   const clientTypes = [...map[1].matchAll(/^\s{2}([a-z_]+):/gm)].map((m) => m[1]).sort();
 
   // Dieselbe Zuordnung noch einmal serverseitig: der Push-Titel nennt die
@@ -16722,11 +16722,12 @@ test('ein Modul fuehrt EIN Zeichen, und die Zuordnung steht an einer Stelle', ()
   // eine Stecknadel, Haushaltshilfe hier ein Pinsel und dort Funkeln. Ein Guard
   // auf diese beiden Namen haette die Symptome festgehalten; gesucht ist die
   // Bauart.
-  const navIcons = read('../public/nav-icons.js');
-  assert.match(navIcons, /export const MODULE_ICON = \{/, 'die eine Zuordnung Modul → Zeichen fehlt');
+  const navIcons = read('../public/nav-icons.ts');
+  const moduleIconAt = navIcons.search(/export const MODULE_ICON(?::[^=]+)? = \{/);
+  assert.ok(moduleIconAt >= 0, 'die eine Zuordnung Modul → Zeichen fehlt');
   // Die Schluessel aus der Quelle, nicht aus einer Abschrift im Test - sonst
   // haette der Guard genau die Dublette, die er verbietet.
-  const moduleIconBlock = navIcons.slice(navIcons.indexOf('export const MODULE_ICON = {'));
+  const moduleIconBlock = navIcons.slice(moduleIconAt);
   const MODULE_ICON_KEYS = Object.fromEntries(
     [...moduleIconBlock.slice(0, moduleIconBlock.indexOf('\n};')).matchAll(/^\s+'?([\w-]+)'?:\s+'/gm)]
       .map((m) => [m[1], true]),
@@ -20548,7 +20549,7 @@ test('jeder Wechsel des handelnden Kontos leert den API-Cache', () => {
   const fehlend = [];
   for (const { datei, was } of WECHSEL) {
     const src = withoutCommentsKeepingLines(datei === '../public/router.js' ? routerSource() : read(datei));
-    const importiert = /import\s*\{[^}]*\bclearApiCache\b[^}]*\}\s*from\s*'\/sw-register\.js'/.test(src);
+    const importiert = /import\s*\{[^}]*\bclearApiCache\b[^}]*\}\s*from\s*'\/sw-register\.ts'/.test(src);
     const ruft = /clearApiCache\s*\(/.test(src);
     if (!importiert || !ruft) fehlend.push(`${datei} (${was})`);
   }
@@ -20564,7 +20565,7 @@ test('jeder Wechsel des handelnden Kontos leert den API-Cache', () => {
   const worker = withoutCommentsKeepingLines(read('../public/sw.js'));
   assert.match(worker, /event\.ports/, 'der Worker nimmt einen Antwortport entgegen');
   assert.match(worker, /port\.postMessage/, 'und quittiert darueber');
-  const register = withoutCommentsKeepingLines(read('../public/sw-register.js'));
+  const register = withoutCommentsKeepingLines(read('../public/sw-register.ts'));
   assert.match(register, /new MessageChannel\(\)/, 'clearApiCache oeffnet den Kanal');
   const kopplung = withoutCommentsKeepingLines(read('../public/pages/pair-display/index.ts'));
   assert.match(kopplung, /await clearApiCache\(/, 'die Kopplung wartet auf die Quittung');

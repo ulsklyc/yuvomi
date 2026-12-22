@@ -319,7 +319,7 @@ test('#1457: /calendar/upcoming und MCP (ohne fromToday) bleiben „ab jetzt"', 
 
 const tz = await import('/shared/timezone.ts');
 const { __test: dash } = await import('../public/pages/dashboard/index.ts');
-const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
 
 // Das Stylesheet der Uebersicht als Kaskade (test/css-cascade.js):
 // die Bloecke unten fragen, was an einem gezeichneten Element GILT - welche
@@ -498,7 +498,7 @@ test('#1449 Browser: endet ein Termin der Familienkarte, baut der Minutentakt ne
 // Route durch den Renderer der Wand - ein von Hand gebautes Objekt haette nur
 // belegt, dass der Renderer liest, was der Test ihm hinlegt.
 
-const { moduleIconHTML: moduleIconMarkup } = await import('/nav-icons.js');
+const { moduleIconHTML: moduleIconMarkup } = await import('/nav-icons.ts');
 const { html: litHtml } = await import('lit-html');
 const { foreign } = await import('../public/utils/lit-draw.ts');
 /** Das Modulzeichen, wie die Seite es zeichnet: der fremde String aus nav-icons.js, durch foreign() geparst. */

@@ -4237,7 +4237,7 @@ test('scheduleEnabled() verlangt zusaetzlich moduleAccess(\'schedule\') !== \'no
   const src = calendarSource();
   // Gleich, ob allein oder mit anderen Namen aus demselben Modul importiert:
   // die Regel ist "moduleAccess kommt aus /permissions.js", nicht die Schreibweise der Zeile.
-  assert(/import \{[^}]*\bmoduleAccess\b[^}]*\} from '\/permissions\.js';/.test(src), 'moduleAccess muss importiert sein');
+  assert(/import \{[^}]*\bmoduleAccess\b[^}]*\} from '\/permissions\.ts';/.test(src), 'moduleAccess muss importiert sein');
   const fnBody = src.slice(src.indexOf('function scheduleEnabled()'), src.indexOf('function wasteEnabled()'));
   assert(/isModuleDisabled\('schedule'\)/.test(fnBody), 'die bestehende Abschaltungs-Pruefung darf nicht verschwinden');
   assert(/moduleAccess\('schedule'\) !== 'none'/.test(fnBody),

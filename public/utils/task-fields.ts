@@ -19,7 +19,7 @@ import { dateText } from '/utils/date-format.ts';
 import { parseLocalDateKey } from '/shared/date.ts';
 import { nowFields } from '/shared/timezone.ts';
 import { isPreviewable } from '/utils/document-preview.ts';
-import { isNavModuleReadOnly } from '/permissions.js';
+import { isNavModuleReadOnly } from '/permissions.ts';
 
 interface TaskLike {
   archived_at?: string | null;

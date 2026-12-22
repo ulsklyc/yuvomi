@@ -318,7 +318,7 @@ test('Server: der Tag einer Erledigung ist der des Haushalts, nicht der UTC-Tag'
 // --------------------------------------------------------------------------
 
 const { __test: dash } = await import('../public/pages/dashboard/index.ts');
-const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
 const { setHouseholdSize, clearHouseholdSize } = await import('../public/utils/household.ts');
 
 const task = (title) => ({ id: title, title });
@@ -1173,7 +1173,7 @@ test('Erinnerungen: Glocke und Uebersicht teilen sich beim Start EINEN Abruf', a
 
 });
 
-// Glocke (public/reminders.js) und Uebersicht teilen den Abruf; vergass die Glocke beim
+// Glocke (public/reminders.ts) und Uebersicht teilen den Abruf; vergass die Glocke beim
 // Wegklicken oder Abmelden nicht, naehme die Uebersicht die alte Antwort samt Erinnerung.
 test('Erinnerungen: Uebersicht und Glocke teilen den Abruf, frisch nach eigener Aenderung, vergessen beim Wegklicken und Abmelden', async () => {
   // Abrufe je Schritt: Start ein geteilter, Glocke nach eigener Aenderung frisch, nach dem
@@ -1229,7 +1229,7 @@ test('Persoenliches: die Glocke der Shell fragt ueber einer Wand die Haushaltsfa
     await Promise.allSettled(inflight.splice(0));
     for (let i = 0; i < 20; i += 1) await new Promise((resolve) => setImmediate(resolve));
   };
-  const bell = await import('../public/reminders.js');
+  const bell = await import('../public/reminders.ts');
   try {
     await withClock(NOON_BERLIN, 'Europe/Berlin', async () => {
       seedPersonal();

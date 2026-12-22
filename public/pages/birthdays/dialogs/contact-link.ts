@@ -7,7 +7,7 @@ import { swapFieldsKeepingDirtyBase } from '/components/modal.js';
 import { errorSentence } from '/utils/friendly-error.ts';
 import { t, getLocale } from '/i18n.js';
 import { html, nothing } from 'lit-html';
-import { moduleAccess } from '/permissions.js';
+import { moduleAccess } from '/permissions.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { state } from '../state.ts';
 import { readOnly } from '../common.ts';

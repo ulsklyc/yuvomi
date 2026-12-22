@@ -15,7 +15,7 @@ import { filterButtonHtml } from '/utils/filter-sheet.ts';
 import { attachSegmentIndicator, afterGlideStart } from '/utils/segment-indicator.ts';
 import { renderPageSearch, wirePageSearch } from '/utils/page-search.ts';
 import { dateText } from '/utils/date-format.ts';
-import { moduleAccess } from '/permissions.js';
+import { moduleAccess } from '/permissions.ts';
 import { calState, state } from './state.ts';
 import type { CalendarScheduleWarning, CalendarView } from './state.ts';
 import { VIEWS, VIEW_LABELS } from './constants.ts';

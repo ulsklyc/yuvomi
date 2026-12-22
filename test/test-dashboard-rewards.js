@@ -793,7 +793,7 @@ test('Uebersicht ohne Teilnehmende: die offene Anfrage steht trotzdem da und ist
   // Der haerteste Fall: die Anfragende war die LETZTE Teilnehmende und wurde
   // ausgetragen. `balances` ist leer, die Uebersicht kehrte mit dem
   // Leerzustand zurueck - vor dem Anfragen-Panel.
-  const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+  const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
   // Der Leerzustand BAUT Knoten (emptyStateHTML): dafuer das Mini-DOM, nur hier.
   const { installMiniDom } = await import('./mini-dom.js');
   const domZurueck = installMiniDom();

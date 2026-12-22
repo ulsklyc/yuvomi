@@ -82,7 +82,7 @@ test('date inputs: accept hyphen separators for YMD dates', () => {
 
 test('task + recurrence date fields use the shared yuvomi-datepicker', () => {
   const tasksPage = pageSource('tasks');
-  const rruleSource = readFileSync(new URL('../public/rrule-ui.js', import.meta.url), 'utf8');
+  const rruleSource = readFileSync(new URL('../public/rrule-ui.ts', import.meta.url), 'utf8');
   // Freies Tippen (inkl. Trennzeichen, #442) lebt jetzt im Component; die
   // Formulare binden nur noch das gemeinsame Element ein.
   assert.match(tasksPage, /<yuvomi-datepicker type="date"[\s\S]*?name="start_date"/);

@@ -24,7 +24,7 @@ globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
 globalThis.localStorage = globalThis.localStorage ?? { getItem: () => null, setItem() {}, removeItem() {} };
 
-const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
 const { __test: split } = await import('../public/pages/split-expenses/index.ts');
 
 /** Ein Knoten: Wert, Attribute, Lauscher. Mehr braucht die Seite hier nicht. */

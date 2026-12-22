@@ -10,7 +10,7 @@
  *          move to lit-html with those callers.
  * Dependencies: /nav-icons.js (module icons), /utils/html.ts, /utils/color.ts, /utils/html-attrs.ts.
  */
-import { moduleIconHTML } from '/nav-icons.js';
+import { moduleIconHTML } from '/nav-icons.ts';
 import { esc } from '/utils/html.ts';
 import { getReadableTextColor, safeHexColor } from '/utils/color.ts';
 import { attrsHtml, type AttrValue } from '/utils/html-attrs.ts';

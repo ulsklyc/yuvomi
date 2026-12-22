@@ -54,7 +54,7 @@ installMiniDom();
 
 const serverScopes = await import('../server/scopes.js');
 const serverPerms = await import('../server/authorize/index.ts');
-const { setPermissions, clearPermissions, isNavModuleReadOnly } = await import('../public/permissions.js');
+const { setPermissions, clearPermissions, isNavModuleReadOnly } = await import('../public/permissions.ts');
 const access = await import('../public/utils/module-access.ts');
 const fab = await import('../public/utils/fab.ts');
 const attach = await import('../public/components/document-attach.js');

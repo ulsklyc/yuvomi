@@ -22,7 +22,7 @@
  * Ausfuehren: keine eigene Suite - Helfer der Geburtstage-Suiten; sie
  * registrieren test/test-browser-loader.mjs selbst.
  */
-import { setPermissions, clearPermissions } from '../public/permissions.js';
+import { setPermissions, clearPermissions } from '../public/permissions.ts';
 import { installGlobals, settle, stage } from './overview-harness/stage.js';
 import { parseHtml } from './fake-dom.js';
 import { mountedMarkup } from './lit-markup.js';

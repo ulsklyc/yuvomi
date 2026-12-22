@@ -4,13 +4,13 @@
  */
 
 import { api } from '/api.js';
-import { getRRuleValues } from '/rrule-ui.js';
+import { getRRuleValues } from '/rrule-ui.ts';
 import { closeModal, askOverModal, reportFieldError, reportFieldErrors, refocusAfterRender, captureModalContext } from '/components/modal.js';
 import { t, isDateInputValid, parseTimeInput } from '/i18n.js';
 import { isEndBeforeStart } from '/shared/date.ts';
 import { calendarOccurrenceMutationTarget, canOverrideCalendarOccurrence, canEditCalendarOccurrence, followingMeansWholeSeries, isLocalRecurringSeries, requestCalendarOccurrenceMutation, requiresWholeSeriesConfirmation, shiftEndForStart, shiftSeriesStart } from '/utils/recurrence-scope.ts';
 import { eventIconName } from '/utils/event-icon.ts';
-import { refresh as refreshReminders } from '/reminders.js';
+import { refresh as refreshReminders } from '/reminders.ts';
 import { naiveUtc } from '/utils/reminder-offset.ts';
 import { getSelectedUserIds } from '/components/user-multi-select.js';
 import { maxUploadBytes, maxUploadMb } from '/utils/upload-limit.ts';

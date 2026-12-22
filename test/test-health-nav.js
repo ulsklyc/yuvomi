@@ -207,7 +207,7 @@ test('router.js: Nav-Eintrag Gesundheit (Sektion home, Icon heart-pulse)', () =>
   // eben dort, wo es jeweils steht.
   const src = routerSource();
   assert.match(src, /path: '\/health',[\s\S]*module: 'health',[\s\S]*section: NAV_SECTION\.people/);
-  assert.match(read('public/nav-icons.js'), /health:\s+'heart-pulse'/);
+  assert.match(read('public/nav-icons.ts'), /health:\s+'heart-pulse'/);
 });
 
 // --------------------------------------------------------
@@ -274,7 +274,7 @@ test('i18n: nav.health, shortcuts.goHealth und health.* in allen Locales', () =>
 // --------------------------------------------------------
 
 test('cycleReminderBody() erkennt eine Partner-Periodenerinnerung ueber cycle_anchor_kind/cycle_owner_name', () => {
-  const remindersJs = read('public/reminders.js');
+  const remindersJs = read('public/reminders.ts');
   const fn = remindersJs.match(/function cycleReminderBody[\s\S]*?\n}\n/)?.[0];
   assert.ok(fn, 'cycleReminderBody() nicht gefunden');
   assert.match(fn, /cycle_anchor_kind === 'partner_period'/, 'muss den Partner-Anker erkennen');
@@ -525,7 +525,7 @@ test('R24 G5 P3-1: im Personenmenue steht „Ich" zuerst', async () => {
 const { withHealth, settle } = await import('./health-harness.js');
 const { parseHtml, FakeElement } = await import('./fake-dom.js');
 const { installMiniDom } = await import('./mini-dom.js');
-const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
 const { __test: health } = await import('../public/pages/health/index.ts');
 const { todayKey: heuteKey, addLocalDays } = await import('../public/shared/date.ts');
 const { FLOW_LEVELS } = await import('../public/shared/health-cycle.js');

@@ -298,7 +298,7 @@ test('einzelne Messung → letzter Wert, aber kein Delta', () => {
 // openModal-Haken) und raeumen sie wieder ab - sie erben nichts von oben.
 
 const { installMiniDom } = await import('./mini-dom.js');
-const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
 const { readFileSync } = await import('node:fs');
 const { CHART, chartScales } = await import('../public/utils/chart.ts');
 const { __test: health } = await import('../public/pages/health/index.ts');

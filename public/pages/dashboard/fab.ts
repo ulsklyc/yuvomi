@@ -2,7 +2,7 @@ import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { findPageFab } from '/utils/fab.ts';
 import { installPopoverMenus } from '/utils/popover-menu.ts';
-import { navModuleAccess } from '/permissions.js';
+import { navModuleAccess } from '/permissions.ts';
 import { navigate } from '/shell/navigation.ts';
 import type { DashboardRefresh, DashboardUser } from './widgets.ts';
 

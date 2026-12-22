@@ -10,7 +10,7 @@ import { draw, namedImage } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { initials } from '/utils/initials.ts';
 import { repeat } from 'lit-html/directives/repeat.js';
-import { canSeeHousekeepingAmounts } from '/permissions.js';
+import { canSeeHousekeepingAmounts } from '/permissions.ts';
 import { todayKey } from '/shared/date.ts';
 import { displayTimeZone } from '/shared/timezone.ts';
 import { state } from './state.ts';
