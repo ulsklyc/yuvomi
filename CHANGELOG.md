@@ -180,6 +180,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `pantryProductId` instead.
 
 ### Fixed
+- **The email settings no longer show an empty form when they cannot be read** (#3432). After a
+  failed load, saving that form replaced the configured server, port and sender with defaults. The
+  page now says why the load failed and offers a retry.
 - **Tapping the menu entry of the page you are on scrolls to the top again.** After switching the
   language, reordering the menu or hiding a module, it loaded the whole page anew instead; the
   kitchen button in the phone's tab bar always did. And when an extension module was switched on

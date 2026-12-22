@@ -509,3 +509,65 @@ test('a section that fails says so in its place and leaves the others alone; a r
   assert.equal(errors.filter((line) => line.includes('Failed to render')).length, 2);
   assert.ok(errors.every((line) => /status of 500|\[Settings\] Failed to render options-schedule/.test(line)), errors.join('\n'));
 });
+
+// A sheet whose form would overwrite what it could not read ----------------------
+
+const EMAIL_SHEET = '/settings/admin/email';
+const EMAIL_CONFIG = '/api/v1/email/config';
+
+/** What the mail sheet shows: the failure or the form, and what could be saved. */
+/** @param {Awaited<ReturnType<typeof openSettingsPage>>} frame */
+function mailSheet(frame) {
+  return frame.page.evaluate(() => {
+    const leaf = document.querySelector('.settings-leaf');
+    return {
+      failure: leaf?.querySelector('.settings-retry-state [role="alert"]')?.textContent ?? null,
+      forms: leaf?.querySelectorAll('form, input, select').length ?? -1,
+      saving: leaf?.querySelectorAll('#email-save, #email-test, button[type="submit"]').length ?? -1,
+      values: Object.fromEntries(['host', 'port', 'secure', 'user', 'fromAddress', 'fromName']
+        .map((name) => [name, /** @type {HTMLInputElement | null} */ (leaf?.querySelector(`#email-form [name="${name}"]`))?.value ?? null])),
+    };
+  });
+}
+
+test('mail settings that could not be read show the failure and a retry, never a form to save over them', async () => {
+  settings.stub('GET', EMAIL_CONFIG, { error: 'Internal server error.', code: 500 }, 500);
+  await settings.draw(EMAIL_SHEET, { waitFor: '.settings-leaf :is(.settings-retry-state, #email-form)' });
+  const failed = await mailSheet(settings);
+  assert.deepEqual([failed.forms, failed.saving], [0, 0], 'no field and nothing to save or test with');
+  assert.match(failed.failure ?? '', /Server/, 'the sentence of the cause');
+
+  // Still failing: the same state again, on a new button.
+  await settings.page.evaluate(() => { /** @type {any} */ (window).__button = document.querySelector('.settings-retry-state button'); });
+  await settings.page.click('.settings-retry-state button');
+  await settings.page.waitForFunction(() => {
+    const button = document.querySelector('.settings-retry-state button');
+    return button && /** @type {any} */ (window).__button !== button;
+  }, { polling: 50, timeout: 5000 });
+  const again = await mailSheet(settings);
+  assert.deepEqual([again.forms, again.saving], [0, 0]);
+
+  settings.stub('GET', EMAIL_CONFIG, { data: {
+    host: 'smtp.example.org', port: 465, secure: 'ssl', user: 'mailer',
+    fromAddress: 'home@example.org', fromName: 'Home', passwordSet: true, envControlled: {},
+  } });
+  await settings.page.click('.settings-retry-state button');
+  await settings.page.waitForSelector('#email-form', { timeout: 5000 });
+  const read = await mailSheet(settings);
+  assert.equal(read.failure, null);
+  assert.equal(read.saving, 2);
+  assert.deepEqual(read.values, {
+    host: 'smtp.example.org', port: '465', secure: 'ssl', user: 'mailer',
+    fromAddress: 'home@example.org', fromName: 'Home',
+  });
+  const errors = settings.takeErrors();
+  assert.ok(errors.every((line) => /status of 500/.test(line)), errors.join('\n'));
+});
+
+test('mail that was never set up is not a failure: the empty form stands', async () => {
+  await settings.draw(EMAIL_SHEET, { waitFor: '.settings-leaf #email-form' });
+  const sheet = await mailSheet(settings);
+  assert.equal(sheet.failure, null);
+  assert.equal(sheet.saving, 2);
+  assert.deepEqual([sheet.values.host, sheet.values.port, sheet.values.fromAddress], ['', '587', '']);
+});
