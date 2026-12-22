@@ -21709,7 +21709,7 @@ const ALIAS_PENDING = new Set([
   '../public/pages/calendar/event-form.ts', '../public/pages/setup/index.ts',
   '../public/pages/join/index.ts', '../public/pages/login/index.ts', '../public/pages/reset-password/index.ts',
   '../public/pages/forgot-password/index.ts', '../public/components/user-multi-select.ts',
-  '../public/components/tag-manager.js',
+  '../public/components/tag-manager.ts',
 ]);
 
 test('R17 E6: Dialog-Markup traegt `.form-label`/`.form-input`, nicht die Alias-Klassen', () => {

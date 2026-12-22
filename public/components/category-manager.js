@@ -66,7 +66,7 @@ import { holdUntilStyled, warmStyle } from '/utils/component-style.ts';
 
 // Nicht in index.html (Critique R19): vorgeladen, sobald eine Seite dieses
 // Modul importiert, und der Verwalter zeigt sich erst mit seinem Blatt.
-// Der Tag-Verwalter (tag-manager.js) traegt dieselben Klassen.
+// Der Tag-Verwalter (tag-manager.ts) traegt dieselben Klassen.
 const CATEGORY_MANAGER_STYLE = '/styles/category-manager.css';
 warmStyle(CATEGORY_MANAGER_STYLE);
 

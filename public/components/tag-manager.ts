@@ -27,6 +27,24 @@ import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { holdUntilStyled } from '/utils/component-style.ts';
 import { isImeComposing } from '/utils/ux.js';
 
+/** Ein Tag aus `GET /tasks/tags`, wie die Liste ihn liest. */
+interface TaskTag {
+  tag: string;
+  count: number;
+}
+
+/** Die Antwort von Umbenennen und Loeschen, soweit die Komponente sie liest. */
+interface TagMutationResult {
+  tags?: TaskTag[];
+  updated?: number;
+  skipped?: number;
+}
+
+/** Umbenennen-Formular mit dem Feld `name`, das _onSubmit liest. */
+interface RenameForm extends HTMLFormElement {
+  elements: HTMLFormControlsCollection & { name: HTMLInputElement };
+}
+
 /**
  * Haengt an die Erfolgsmeldung an, was liegen blieb (#830).
  *
@@ -34,11 +52,18 @@ import { isImeComposing } from '/utils/ux.js';
  * abzuweisen. Ohne diesen Zusatz meldete die Oberflaeche „umbenannt" und der
  * alte Name staende weiter da, ohne dass irgendwo stuende warum.
  */
-function withSkipped(message, skipped) {
+function withSkipped(message: string, skipped: number | null | undefined): string {
   return skipped ? `${message} ${t('tasks.tagsSkippedLocked', { count: skipped })}` : message;
 }
 
 class TagManagerElement extends HTMLElement {
+  declare _tags: TaskTag[];
+  declare _open: { tag: string; mode: 'rename' | 'delete' } | null;
+  declare _focusAfter: { tag: string | null; fallbackIndex: number } | null;
+  declare _root: HTMLElement;
+  declare _listEl: HTMLElement;
+  declare _announceEl: HTMLElement | null;
+
   constructor() {
     super();
     this._tags = [];
@@ -78,9 +103,9 @@ class TagManagerElement extends HTMLElement {
         <div class="sr-only" role="status" aria-live="polite" id="tag-manager-announce"></div>
         <ul class="cat-list" id="tag-manager-list"></ul>
       </div>`);
-    this._root = this.querySelector('.cat-manager');
-    this._listEl = this.querySelector('#tag-manager-list');
-    this._announceEl = this.querySelector('#tag-manager-announce');
+    this._root = this.querySelector<HTMLElement>('.cat-manager')!;
+    this._listEl = this.querySelector<HTMLElement>('#tag-manager-list')!;
+    this._announceEl = this.querySelector<HTMLElement>('#tag-manager-announce');
     this._root.addEventListener('click', this._onClick);
     this._root.addEventListener('submit', this._onSubmit);
     this._root.addEventListener('keydown', this._onKeydown);
@@ -90,7 +115,7 @@ class TagManagerElement extends HTMLElement {
 
   async load() {
     try {
-      const res = await api.get('/tasks/tags');
+      const res: { data?: TaskTag[] } = await api.get('/tasks/tags');
       this._tags = res.data ?? [];
     } catch {
       this._tags = [];
@@ -98,7 +123,7 @@ class TagManagerElement extends HTMLElement {
     this._renderList();
   }
 
-  _announce(message) {
+  _announce(message: string) {
     if (this._announceEl) this._announceEl.textContent = message;
   }
 
@@ -118,7 +143,7 @@ class TagManagerElement extends HTMLElement {
 
     // Fokus in die gerade geöffnete Zeile: ohne das landet er nach dem
     // Neuzeichnen am Listenanfang, und wer per Tastatur umbenennt, sucht.
-    const renameInput = this.querySelector('#tag-rename-input');
+    const renameInput = this.querySelector<HTMLInputElement>('#tag-rename-input');
     if (renameInput) {
       renameInput.focus();
       renameInput.select();
@@ -126,7 +151,7 @@ class TagManagerElement extends HTMLElement {
     }
     // Die Rueckfrage zum Entfernen: der Fokus geht auf "Abbrechen", den
     // ungefaehrlichen der beiden Knoepfe.
-    const cancel = this._open?.mode === 'delete' ? this._listEl.querySelector('[data-cancel]') : null;
+    const cancel = this._open?.mode === 'delete' ? this._listEl.querySelector<HTMLElement>('[data-cancel]') : null;
     if (cancel) { cancel.focus(); return; }
     this._restoreFocus();
   }
@@ -142,13 +167,13 @@ class TagManagerElement extends HTMLElement {
     const intent = this._focusAfter;
     this._focusAfter = null;
     if (!intent) return;
-    const rows = [...this._listEl.querySelectorAll('.cat-row[data-tag]')];
+    const rows = [...this._listEl.querySelectorAll<HTMLElement>('.cat-row[data-tag]')];
     const own = rows.find((row) => row.dataset.tag === intent.tag);
     const row = own ?? rows[Math.min(intent.fallbackIndex ?? 0, rows.length - 1)];
-    (row?.querySelector('.row-action--more') ?? this._listEl.querySelector('.cat-row__name'))?.focus();
+    (row?.querySelector<HTMLElement>('.row-action--more') ?? this._listEl.querySelector<HTMLElement>('.cat-row__name'))?.focus();
   }
 
-  _rowMarkup(tag, count, index = 0) {
+  _rowMarkup(tag: string, count: number, index = 0): string {
     const open = this._open?.tag === tag ? this._open.mode : null;
 
     if (open === 'rename') {
@@ -200,30 +225,30 @@ class TagManagerElement extends HTMLElement {
       </li>`;
   }
 
-  _onClick(e) {
-    const renameStart = e.target.closest('[data-rename-start]');
+  _onClick(e: MouseEvent) {
+    const renameStart = (e.target as Element).closest<HTMLElement>('[data-rename-start]');
     if (renameStart) {
-      this._open = { tag: renameStart.dataset.renameStart, mode: 'rename' };
+      this._open = { tag: renameStart.dataset.renameStart!, mode: 'rename' };
       this._renderList();
       return;
     }
 
-    const deleteStart = e.target.closest('[data-delete-start]');
+    const deleteStart = (e.target as Element).closest<HTMLElement>('[data-delete-start]');
     if (deleteStart) {
-      this._open = { tag: deleteStart.dataset.deleteStart, mode: 'delete' };
+      this._open = { tag: deleteStart.dataset.deleteStart!, mode: 'delete' };
       this._renderList();
       return;
     }
 
-    if (e.target.closest('[data-cancel]')) {
+    if ((e.target as Element).closest('[data-cancel]')) {
       this._focusAfter = this._open ? { tag: this._open.tag, fallbackIndex: this._indexOf(this._open.tag) } : null;
       this._open = null;
       this._renderList();
       return;
     }
 
-    const confirmDelete = e.target.closest('[data-delete-confirm]');
-    if (confirmDelete) this._delete(confirmDelete.dataset.deleteConfirm);
+    const confirmDelete = (e.target as Element).closest<HTMLElement>('[data-delete-confirm]');
+    if (confirmDelete) this._delete(confirmDelete.dataset.deleteConfirm!);
   }
 
   /**
@@ -232,12 +257,12 @@ class TagManagerElement extends HTMLElement {
    * Bearbeiten-Zeile im Abo-Verwalter. Der Fokus geht zurueck an den
    * Mehr-Knopf der Zeile, aus dem die Handlung kam.
    */
-  _onKeydown(e) {
+  _onKeydown(e: KeyboardEvent) {
     if (e.key !== 'Escape' || !this._open) return;
     // Esc waehrend einer IME-Umwandlung bricht die Umwandlung ab, nicht das
     // Umbenennen (Codex an #2177) - wie im Bearbeiten-Feld des Abo-Verwalters.
     if (isImeComposing(e)) return;
-    if (!e.target.closest?.('[data-rename], [data-cancel], [data-delete-confirm]')) return;
+    if (!(e.target as Element).closest?.('[data-rename], [data-cancel], [data-delete-confirm]')) return;
     e.preventDefault();
     e.stopPropagation();
     this._focusAfter = { tag: this._open.tag, fallbackIndex: this._indexOf(this._open.tag) };
@@ -245,18 +270,18 @@ class TagManagerElement extends HTMLElement {
     this._renderList();
   }
 
-  _indexOf(tag) {
+  _indexOf(tag: string) {
     return Math.max(0, this._tags.findIndex((entry) => entry.tag === tag));
   }
 
-  _onSubmit(e) {
-    const form = e.target.closest('[data-rename]');
+  _onSubmit(e: SubmitEvent) {
+    const form = (e.target as Element).closest<RenameForm>('[data-rename]');
     if (!form) return;
     e.preventDefault();
-    this._rename(form.dataset.rename, form.elements.name.value);
+    this._rename(form.dataset.rename!, form.elements.name.value);
   }
 
-  async _rename(from, rawTo) {
+  async _rename(from: string, rawTo: string) {
     const to = String(rawTo ?? '').trim();
     // Kein Aufruf für einen unveränderten Namen: der Server zählte null
     // Änderungen und meldete trotzdem Erfolg - eine Rückmeldung, die nichts
@@ -269,7 +294,7 @@ class TagManagerElement extends HTMLElement {
     }
 
     try {
-      const res = await api.put(`/tasks/tags/${encodeURIComponent(from)}`, { name: to });
+      const res: { data?: TagMutationResult } = await api.put(`/tasks/tags/${encodeURIComponent(from)}`, { name: to });
       const fallbackIndex = this._indexOf(from);
       this._tags = res.data?.tags ?? this._tags;
       // Die Zeile heisst jetzt `to` - auch dann, wenn sie mit einer
@@ -288,14 +313,14 @@ class TagManagerElement extends HTMLElement {
 
   // Der Stichwort-Eintrag kann weg sein (ein anderes Geraet hat ihn umbenannt
   // oder geloescht): die Liste holt sich den Stand vom Server.
-  _reportError(err) {
+  _reportError(err: unknown) {
     window.yuvomi?.showToast?.(errorSentence(err), 'danger');
     if (isGone(err)) this.load();
   }
 
-  async _delete(tag) {
+  async _delete(tag: string) {
     try {
-      const res = await api.delete(`/tasks/tags/${encodeURIComponent(tag)}`);
+      const res: { data?: TagMutationResult } = await api.delete(`/tasks/tags/${encodeURIComponent(tag)}`);
       const fallbackIndex = this._indexOf(tag);
       this._tags = res.data?.tags ?? this._tags;
       // Die Zeile ist weg: der Fokus geht an die, die jetzt an ihrem Platz steht.
