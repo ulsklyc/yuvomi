@@ -16,6 +16,8 @@ import { formatUnit, getLocale, t } from '/i18n.js';
 import { nightHourOptions } from '/settings/night-hour-options.ts';
 import { dateTimeText } from '/utils/date-format.ts';
 import { esc } from '/utils/html.ts';
+import { installPopoverMenus } from '/utils/popover-menu.js';
+import { rowActionHtml, rowMenuHtml } from '/utils/row-action.js';
 import { confirmModal, refocusAfterRender, reportFieldErrors, constraintErrors } from '/components/modal.js';
 import { hintFoldHtml, settingRowHtml, settingSwitchRowHtml } from '/settings/components.ts';
 import { DISPLAY_DEVICE_DEFAULTS, DISPLAY_IDLE_STEPS, normalizeDisplayDeviceSettings } from '/shared/display-device-settings.ts';
@@ -61,21 +63,33 @@ function renderDevice(display, device) {
   const seen = formatSeen(device.last_seen_at);
   const revoked = formatSeen(device.revoked_at);
   const label = device.label || t('settings.displayDeviceUnnamed');
+  const meta = revoked
+    ? t('settings.displayDeviceRevokedAt', { when: revoked })
+    : (seen ? t('settings.displayDeviceLastSeen', { when: seen }) : t('settings.displayDeviceNeverSeen'));
+  const action = !revoked
+    ? rowActionHtml({
+      icon: 'ban',
+      label: t('settings.displayRevokeDevice'),
+      attrs: { 'data-display-revoke': display.id, 'data-device': device.id },
+    })
+    : rowMenuHtml({
+      id: `display-device-menu-${display.id}-${device.id}`,
+      label: t('common.moreActionsNamed', { name: label }),
+      items: [{
+        action: 'remove-display-device',
+        icon: 'trash-2',
+        danger: true,
+        label: t('settings.displayRemoveDevice'),
+        attrs: { 'data-display-remove-device': display.id, 'data-device': device.id },
+      }],
+    });
   return `
-    <li class="settings-members__item">
-      <span class="settings-members__name">${esc(label)}</span>
-      <span class="form-hint">${revoked
-        ? esc(t('settings.displayDeviceRevokedAt', { when: revoked }))
-        : esc(seen ? t('settings.displayDeviceLastSeen', { when: seen }) : t('settings.displayDeviceNeverSeen'))}</span>
-      ${revoked ? `
-      <button type="button" class="btn btn--ghost btn--sm"
-              data-display-remove-device="${display.id}" data-device="${device.id}">
-        ${esc(t('settings.displayRemoveDevice'))}
-      </button>` : `
-      <button type="button" class="btn btn--secondary btn--sm"
-              data-display-revoke="${display.id}" data-device="${device.id}">
-        ${esc(t('settings.displayRevokeDevice'))}
-      </button>`}
+    <li class="settings-member">
+      <div class="settings-member__info">
+        <span class="settings-member__name">${esc(label)}</span>
+        <span class="settings-member__meta">${esc(meta)}</span>
+      </div>
+      ${action}
     </li>`;
 }
 
@@ -162,7 +176,7 @@ export function renderDisplay(display) {
       <p class="form-hint">${esc(active.length
         ? t('settings.displayPaired')
         : t('settings.displayNotPaired'))}</p>
-      <ul class="settings-members">
+      <ul class="settings-members row-divided">
         ${(display.devices || []).map((device) => renderDevice(display, device)).join('')}
       </ul>
       <!-- Ob dieses Tablett den Foto-Bildschirmschoner zeigt (#1766). Ein
@@ -393,6 +407,7 @@ function bindEvents(container) {
     }
   });
 
+  installPopoverMenus(list);
   bindDisplayScreensaverSwitches(list, errorEl, { onGone: reloadGone });
   bindDisplayDeviceSettings(list, { onGone: (err) => { showError(errorEl, errorSentence(err)); reloadGone(); } });
 
@@ -534,4 +549,4 @@ export async function render(container) {
   window.lucide?.createIcons({ el: container });
 }
 
-export const __test = { displayAreasText };
+export const __test = { displayAreasText, renderDevice };

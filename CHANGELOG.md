@@ -124,6 +124,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   member the entry belongs to, `null` for everybody else.
 
 ### Changed
+- **Settings -> API access keeps its token list current and unifies row actions** (#1683).
+  While API access is open, the page schedules a refresh for the earliest upcoming active token
+  expiration (clamped to the 32-bit `setTimeout` limit) and reloads the list when the tab
+  becomes visible again, ignoring stale responses and cleaning up timers and listeners on
+  unmount. Active token revocation uses the shared `rowActionHtml` icon button to match token
+  removal, and wall tablet device rows in Settings -> Wall tablets now use the same
+  `.settings-member` row layout with `rowActionHtml` for Revoke and the shared row menu for
+  Remove, fixing stacked full-width buttons on 375px phone screens.
 - **A vital without a unit is held to the limits too, and `type` must be a known measurement**
   (#2429). A weight of 6500 sent without `unit` was stored, and so was any text as `type`.
   `POST` and `PATCH /api/v1/health/vitals` now check a measurement without a unit in the

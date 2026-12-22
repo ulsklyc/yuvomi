@@ -95,14 +95,35 @@ export function isApiTokenActive(token, now = Date.now()) {
   return Number.isNaN(expires) || expires > now;
 }
 
-function apiTokenHtml(token, active) {
+export const MAX_TIMEOUT_MS = 2_147_483_647;
+
+/**
+ * Earliest upcoming expiry timestamp among active tokens, or null when none is
+ * strictly after `now`. Entries already at or before `now` are skipped so a
+ * browser clock running ahead of the server cannot spin in a 0 ms loop.
+ * @param {Array<{ active?: boolean, revoked_at?: string | null, expires_at?: string | null }>} tokens
+ * @param {number} [now]
+ * @returns {number | null}
+ */
+export function earliestActiveTokenExpiry(tokens, now = Date.now()) {
+  let earliest = null;
+  for (const token of tokens) {
+    if (!isApiTokenActive(token, now) || !token.expires_at) continue;
+    const expires = new Date(token.expires_at).getTime();
+    if (Number.isNaN(expires) || expires <= now) continue;
+    if (earliest === null || expires < earliest) earliest = expires;
+  }
+  return earliest;
+}
+
+function apiTokenMeta(token, active) {
   const status = token.revoked_at
     ? t('settings.apiTokenRevoked')
     : active ? t('settings.apiTokenActive') : t('settings.apiTokenExpired');
   const scopeSummary = Array.isArray(token.scopes)
     ? t('settings.apiTokenScopeSummary', { count: token.scopes.length })
     : t('settings.apiTokenScopeFull');
-  const meta = [
+  return [
     token.subject_name,
     `${t('settings.apiTokenPrefix')}: ${token.token_prefix}...`,
     scopeSummary,
@@ -114,36 +135,45 @@ function apiTokenHtml(token, active) {
       : t('settings.apiTokenNeverUsed'),
     status,
   ].join(' · ');
+}
 
-  // EIN KNOPF JE ZEILE, UND WELCHER, SAGT DER ZUSTAND (D#1672). Ein aktives
-  // Token wird widerrufen - das beendet den Zugang und laesst den Zeitpunkt
-  // stehen. Erst was nicht mehr gilt, laesst sich entfernen. Vorher trug die
-  // tote Zeile einen gesperrten Widerruf-Knopf und blieb fuer immer.
-  const action = active
-    ? `<button class="btn btn--icon btn--danger-outline" data-revoke-api-token="${token.id}" data-name="${esc(token.name)}" aria-label="${esc(t('settings.apiTokenRevoke'))}">
-        <i data-lucide="ban" aria-hidden="true"></i>
-      </button>`
-    : rowActionHtml({
-      icon: 'trash-2',
-      tone: 'danger',
-      label: t('common.removeNamed', { name: token.name }),
-      attrs: { 'data-remove-api-token': token.id, 'data-name': token.name },
-    });
-
+function activeTokenRowHtml(token) {
   return `
     <li class="settings-member" data-api-token-id="${token.id}">
       <div class="settings-member__info">
         <span class="settings-member__name">${esc(token.name)}</span>
-        <span class="settings-member__meta">${esc(meta)}</span>
+        <span class="settings-member__meta">${esc(apiTokenMeta(token, true))}</span>
       </div>
-      ${action}
+      ${rowActionHtml({
+        icon: 'ban',
+        label: t('settings.apiTokenRevoke'),
+        attrs: { 'data-revoke-api-token': token.id, 'data-name': token.name },
+      })}
+    </li>
+  `;
+}
+
+function inactiveTokenRowHtml(token) {
+  return `
+    <li class="settings-member" data-api-token-id="${token.id}">
+      <div class="settings-member__info">
+        <span class="settings-member__name">${esc(token.name)}</span>
+        <span class="settings-member__meta">${esc(apiTokenMeta(token, false))}</span>
+      </div>
+      ${rowActionHtml({
+        icon: 'trash-2',
+        tone: 'danger',
+        label: t('common.removeNamed', { name: token.name }),
+        attrs: { 'data-remove-api-token': token.id, 'data-name': token.name },
+      })}
     </li>
   `;
 }
 
 function fillTokenList(list, tokens, active) {
+  const rowHtml = active ? activeTokenRowHtml : inactiveTokenRowHtml;
   list.replaceChildren();
-  list.insertAdjacentHTML('beforeend', tokens.map((token) => apiTokenHtml(token, active)).join(''));
+  list.insertAdjacentHTML('beforeend', tokens.map(rowHtml).join(''));
 }
 
 /**
@@ -304,12 +334,151 @@ function renderPage(container, scopeKeys = CORE_SCOPE_MODULE_KEYS) {
   `);
 }
 
-function bindEvents(container, initialTokens, users, currentUserId) {
+/** @type {(() => void) | null} */
+let detachPreviousFreshness = null;
+
+/**
+ * @param {HTMLElement | { querySelector: (selector: string) => any }} container
+ * @param {{
+ *   list: { isConnected?: boolean },
+ *   getTokens: () => any[],
+ *   setTokens: (tokens: any[]) => void,
+ *   signal?: AbortSignal,
+ *   apiGet?: (path: string) => Promise<any>,
+ *   doc?: { visibilityState: string, addEventListener: (type: string, fn: () => void) => void, removeEventListener: (type: string, fn: () => void) => void },
+ *   now?: () => number,
+ *   schedule?: (fn: () => void, ms: number) => any,
+ *   cancel?: (id: any) => void,
+ * }} options
+ */
+function bindTokenFreshness(container, {
+  list,
+  getTokens,
+  setTokens,
+  signal,
+  apiGet = (path) => api.get(path),
+  doc = document,
+  now = () => Date.now(),
+  schedule = (fn, ms) => setTimeout(fn, ms),
+  cancel = (id) => clearTimeout(id),
+}) {
+  detachPreviousFreshness?.();
+
+  let disposed = false;
+  /** @type {any} */
+  let expiryTimer = null;
+  let refreshSeq = 0;
+
+  const clearTimer = () => {
+    if (expiryTimer !== null) {
+      cancel(expiryTimer);
+      expiryTimer = null;
+    }
+  };
+
+  const dispose = () => {
+    if (disposed) return;
+    disposed = true;
+    clearTimer();
+    doc.removeEventListener('visibilitychange', onVisibilityChange);
+    signal?.removeEventListener('abort', dispose);
+    if (detachPreviousFreshness === dispose) detachPreviousFreshness = null;
+  };
+
+  const scheduleNext = () => {
+    clearTimer();
+    if (disposed || !list.isConnected) {
+      dispose();
+      return;
+    }
+    const target = earliestActiveTokenExpiry(getTokens(), now());
+    if (target === null) return;
+    const delay = Math.min(target - now(), MAX_TIMEOUT_MS);
+    expiryTimer = schedule(() => {
+      expiryTimer = null;
+      if (disposed || !list.isConnected) {
+        dispose();
+        return;
+      }
+      if (target > now()) {
+        scheduleNext();
+        return;
+      }
+      refresh();
+    }, delay);
+  };
+
+  const refresh = async () => {
+    if (disposed || !list.isConnected) {
+      dispose();
+      return;
+    }
+    const seq = ++refreshSeq;
+    try {
+      const response = await apiGet('/auth/api-tokens');
+      if (disposed || !list.isConnected) {
+        dispose();
+        return;
+      }
+      if (seq !== refreshSeq) return;
+      if (Array.isArray(response?.data)) {
+        const next = response.data;
+        if (JSON.stringify(next) !== JSON.stringify(getTokens())) {
+          setTokens(next);
+          renderApiTokenList(container, next);
+        }
+      }
+      scheduleNext();
+    } catch {
+      if (!disposed && list.isConnected && seq === refreshSeq) scheduleNext();
+    }
+  };
+
+  const onVisibilityChange = () => {
+    if (disposed || !list.isConnected) {
+      dispose();
+      return;
+    }
+    if (doc.visibilityState === 'visible') refresh();
+  };
+
+  const sync = () => {
+    refreshSeq += 1;
+    scheduleNext();
+  };
+
+  if (signal?.aborted) {
+    dispose();
+    return { sync, dispose };
+  }
+
+  detachPreviousFreshness = dispose;
+  doc.addEventListener('visibilitychange', onVisibilityChange);
+  signal?.addEventListener('abort', dispose, { once: true });
+  scheduleNext();
+
+  return { sync, dispose };
+}
+
+/**
+ * @param {any} container
+ * @param {any[]} initialTokens
+ * @param {any[]} users
+ * @param {unknown} currentUserId
+ * @param {AbortSignal | undefined} signal
+ */
+function bindEvents(container, initialTokens, users, currentUserId, signal) {
   const form = container.querySelector('#api-token-form');
   const list = container.querySelector('#api-token-list');
   if (!form || !list) return;
 
   let tokens = [...initialTokens];
+  const freshness = bindTokenFreshness(container, {
+    list,
+    getTokens: () => tokens,
+    setTokens: (next) => { tokens = next; },
+    signal,
+  });
 
   const subject = container.querySelector('#api-token-subject');
   for (const member of users) {
@@ -387,6 +556,7 @@ function bindEvents(container, initialTokens, users, currentUserId) {
       const res = await api.post('/auth/api-tokens', payload);
       tokens.unshift(res.data);
       renderApiTokenList(container, tokens);
+      freshness.sync();
       form.reset();
       expiresPicker.value = '';
       syncValidity();
@@ -446,6 +616,7 @@ function bindEvents(container, initialTokens, users, currentUserId) {
         token.id === id ? { ...token, revoked_at: new Date().toISOString() } : token
       ));
       renderApiTokenList(container, tokens);
+      freshness.sync();
       refocusAfterRender();
       window.yuvomi?.showToast(t('settings.apiTokenRevokedToast'), 'default');
     } catch (err) {
@@ -481,6 +652,7 @@ function bindEvents(container, initialTokens, users, currentUserId) {
           try {
             tokens = (await api.get('/auth/api-tokens')).data ?? tokens;
             renderApiTokenList(container, tokens);
+            freshness.sync();
             refocusAfterRender();
           } catch (reloadErr) {
             window.yuvomi?.showToast(errorSentence(reloadErr), 'danger');
@@ -491,24 +663,33 @@ function bindEvents(container, initialTokens, users, currentUserId) {
     }
     tokens = tokens.filter((token) => token.id !== id);
     renderApiTokenList(container, tokens);
+    freshness.sync();
     refocusAfterRender();
     window.yuvomi?.showToast(t('settings.apiTokenRemovedToast'), 'default');
   });
 }
 
-async function loadTokens(container, currentUserId) {
+/**
+ * @param {any} container
+ * @param {unknown} currentUserId
+ * @param {AbortSignal | undefined} signal
+ */
+async function loadTokens(container, currentUserId, signal) {
   const list = container.querySelector('#api-token-list');
   if (!list) return;
 
-  const reload = () => loadTokens(container, currentUserId);
+  const reload = () => loadTokens(container, currentUserId, signal);
 
   let tokens;
   let users;
   try {
     const tokenResponse = await api.get('/auth/api-tokens');
+    if (signal?.aborted || !list.isConnected) return;
     tokens = tokenResponse.data ?? [];
     users = tokenResponse.subjects ?? [];
   } catch (err) {
+    if (signal?.aborted || !list.isConnected) return;
+    detachPreviousFreshness?.();
     list.replaceChildren(createRetryState({
       message: loadErrorSentence(err) ?? t('common.errorGeneric'),
       onRetry: reload,
@@ -517,19 +698,26 @@ async function loadTokens(container, currentUserId) {
   }
 
   renderApiTokenList(container, tokens);
-  bindEvents(container, tokens, users, currentUserId);
+  bindEvents(container, tokens, users, currentUserId, signal);
   window.lucide?.createIcons({ el: container });
 }
 
-export async function render(container, { user } = {}) {
+/**
+ * @param {any} container
+ * @param {{ user?: import('../registry.ts').SettingsUser | null, signal?: AbortSignal }} [options]
+ */
+export async function render(container, { user, signal } = {}) {
+  detachPreviousFreshness?.();
   let scopeKeys = [...CORE_SCOPE_MODULE_KEYS];
   try {
     const catalog = await api.get('/permissions/catalog');
     if (Array.isArray(catalog.data?.scopeModuleKeys)) scopeKeys = catalog.data.scopeModuleKeys;
   } catch { /* core keys only */ }
+  if (signal?.aborted) return;
   renderPage(container, scopeKeys);
-  await loadTokens(container, user?.id);
+  await loadTokens(container, user?.id, signal);
+  if (signal?.aborted) return;
   window.lucide?.createIcons({ el: container });
 }
 
-export const __test = { renderPage };
+export const __test = { renderPage, bindTokenFreshness };
