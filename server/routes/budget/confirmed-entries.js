@@ -155,3 +155,40 @@ export function moveSeriesGrid(database, anchorId, gridStart, today) {
   // occurrenceWriter().
   database.prepare('UPDATE budget_series SET grid_from = ? WHERE anchor_id = ?').run(gridStart, anchorId);
 }
+
+/**
+ * Eine beendete Serie beginnt neu (#3493). Das Beenden hat ihre Definition samt
+ * `grid_from` geloescht; ohne neuen Rasterbeginn fuellte der Monatsaufruf jeden
+ * Monat seit dem Starttag, auch laengst abgeschlossene. Was vor heute steht,
+ * bleibt deshalb, wie es ist.
+ *
+ * Laeuft sie auf demselben Raster weiter, bleiben auch die kuenftigen Vorkommen
+ * stehen, samt allem, was jemand daran geaendert hat, und es beginnt heute. Auf
+ * einem anderen gilt dasselbe wie bei jeder Rasteraenderung (moveSeriesGrid()).
+ * Ob es dasselbe ist, sagen die Vorkommen selbst: der letzte Starttag ist mit
+ * der Definition verloren.
+ *
+ * Nach dem Schreiben des Ankers aufrufen. Eine Buchung ohne Vorkommen war noch
+ * keine Serie und beginnt an ihrem eigenen Tag (#1035).
+ * @param {any} database
+ * @param {number} anchorId
+ * @param {string} gridStart  aus gridStartAfterConfirmed()
+ * @param {string} today  YYYY-MM-DD
+ * @param {boolean} rhythmChanged
+ */
+export function restartSeriesGrid(database, anchorId, gridStart, today, rhythmChanged) {
+  const occurrences = database.prepare(`
+    SELECT COALESCE(due_date, date) AS due, confirmed_at, confirmed_until
+      FROM budget_entries WHERE recurrence_parent_id = ?
+  `).all(anchorId);
+  if (!occurrences.length) return;
+  const anchor = database.prepare('SELECT * FROM budget_entries WHERE id = ?').get(anchorId);
+  const orig = { ...anchor, start_date: anchor.date, end_date: null };
+  const sameGrid = !rhythmChanged && occurrences
+    .filter((/** @type {{ due: string }} */ { due }) => due >= today)
+    .every((/** @type {{ due: string, confirmed_at: string|null, confirmed_until: string|null }} */ entry) =>
+      seriesDatesInMonth(orig, entry.due.slice(0, 7)).includes(entry.due)
+      && (!entry.confirmed_at || !entry.confirmed_until || entry.confirmed_until === nextDueDay(anchor, null, entry.due)));
+  if (sameGrid) database.prepare('UPDATE budget_series SET grid_from = ? WHERE anchor_id = ?').run(today, anchorId);
+  else moveSeriesGrid(database, anchorId, gridStart, today);
+}

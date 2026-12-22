@@ -198,6 +198,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   can set it back to open or delete it. An open payment you move to another day no longer appears
   a second time on its old day either. A payment you had moved before this update can still
   appear once more as open on its old day; delete it there and it stays away.
+- **Starting an ended budget series again no longer fills past months** (#3493). If you ended a
+  recurring entry and later switched "Recurring" back on, opening an earlier month added payments
+  there, so closed months and balances changed. The series now goes on from today, and what is
+  already there stays.
 - **The page for browsers that are too old no longer throws in exactly those browsers.**
   `night-hours.js` handed `globalThis` (ES2020) to its wrapper, so a browser without it logged a
   ReferenceError on that page and the night hours stayed unset there. It now falls back to the

@@ -28,7 +28,7 @@ import {
   requestLang, localizedSubcategory, localizedCategory,
   refusal, refusals, refuse,
 } from './helpers.js';
-import { gridStartAfterConfirmed, moveSeriesGrid, confirmationTime, keepDueDay, recordCoverage } from './confirmed-entries.js';
+import { gridStartAfterConfirmed, moveSeriesGrid, restartSeriesGrid, confirmationTime, keepDueDay, recordCoverage } from './confirmed-entries.js';
 import { nonMemberMessage } from '../../services/household-members.js';
 import {
   expectedSubscriptionEntries, expectedSubscriptionTotals,
@@ -1215,11 +1215,11 @@ router.put('/:id', validateRequest(), (req, res) => {
     const finalRrule = recurrence_rule !== undefined ? (recurrence_rule || null) : entry.recurrence_rule;
     const runningSeries = entry.is_recurring && finalRecurring && entry.recurrence_parent_id == null
       && database.prepare('SELECT start_date, grid_from FROM budget_series WHERE anchor_id = ?').get(id);
-    const gridChanged = Boolean(runningSeries) && (
-      finalInterval !== entry.recurrence_interval
+    const rhythmChanged = finalInterval !== entry.recurrence_interval
       || finalCount !== entry.recurrence_interval_count
       || finalVirtual !== entry.recurrence_virtual
-      || finalRrule !== entry.recurrence_rule);
+      || finalRrule !== entry.recurrence_rule;
+    const gridChanged = Boolean(runningSeries) && rhythmChanged;
 
     // WIRD EINE EINZELBUCHUNG HIER ZUR SERIE (#1035), legt der Trigger aus
     // v228 die Definition an, aber ohne `end_date` - die Spalte existiert nur
@@ -1306,7 +1306,8 @@ router.put('/:id', validateRequest(), (req, res) => {
       }
 
       if (runningSeries || becomingSeries) applySeriesConfirm(database, entry, finalConfirm);
-      if (gridChanged || (becomingSeries && gridStart > today)) moveSeriesGrid(database, id, gridStart, today);
+      if (gridChanged) moveSeriesGrid(database, id, gridStart, today);
+      if (becomingSeries) restartSeriesGrid(database, id, gridStart, today, rhythmChanged);
 
       // Nach der UPDATE oben hat der v228-Trigger die Definition angelegt
       // (siehe Kommentar vor `becomingSeries`) - end_date greift hier, nicht

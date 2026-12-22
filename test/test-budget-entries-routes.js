@@ -2748,6 +2748,46 @@ test('#3489: zieht nach der Bestaetigung nur der Tag um, gilt das auch nach eine
   assert.deepEqual(datesOf(anchor).filter((/** @type {string} */ d) => d >= '2090-03'), ['2090-03-15', '2090-04-01']);
 });
 
+test('#3493: eine beendete Serie neu begonnen laesst vergangene Monate, wie sie sind', async () => {
+  const today = new Date();
+  /** Der Monat, der `back` Monate zurueckliegt. */
+  const month = (/** @type {number} */ back) => {
+    const d = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - back, 1));
+    return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+  };
+  for (const path of ['/series', '']) {
+    const anchor = insertSeries(`restarted late${path}`, `${month(5)}-01`, []);
+    await openMonths(month(4), month(3));
+    await seriesPut(anchor, { is_recurring: 0 }, '');
+    const before = datesOf(anchor);
+    assert.deepEqual(before, [`${month(4)}-01`, `${month(3)}-01`]);
+    // Ueber den Serien-PUT geht der Neustart nur an einem Vorkommen.
+    await seriesPut(path ? occurrenceOn(anchor, `${month(3)}-01`) : anchor, { is_recurring: 1, recurrence_interval: 'weekly' }, path);
+    await openMonths(month(4), month(3), month(2));
+    const past = datesOf(anchor).filter((/** @type {string} */ d) => d < `${month(1)}-01`);
+    assert.deepEqual(past, before, `PUT /:id${path}`);
+  }
+  // Eine Einzelbuchung, die erst jetzt zur Serie wird, fuellt die Monate seit
+  // ihrem Datum weiter: dort gab es noch keine Serie (#1035).
+  const single = insertEntry({ title: 'first time', amount: -5, category: 'subscriptions', date: `${month(3)}-01` });
+  await seriesPut(single, { is_recurring: 1, recurrence_interval: 'monthly' }, '');
+  await openMonths(month(2));
+  assert.deepEqual(datesOf(single), [`${month(2)}-01`]);
+});
+
+test('#3493: derselbe Rhythmus geht weiter: geaenderte und noch offene Buchungen bleiben', async () => {
+  const anchor = await waitingSeries('continued', '2090-03', '2090-04');
+  const [march, april] = ['2090-03-01', '2090-04-01'].map((day) => occurrenceOn(anchor, day));
+  await call('PATCH', `/${march}/confirm`, { body: {} });
+  await seriesPut(april, { title: 'edited by hand' }, '');
+  await seriesPut(anchor, { is_recurring: 0 }, '');
+  await seriesPut(anchor, { is_recurring: 1, recurrence_confirm: 1 }, '');
+  // Der Februar war nie geoeffnet: die vorab bezahlte Maerzrate ersetzt ihn nicht.
+  await openMonths('2090-02', '2090-03', '2090-04', '2090-05');
+  assert.deepEqual(datesOf(anchor).filter((/** @type {string} */ d) => d >= '2090-02'), ['2090-02-01', '2090-03-01', '2090-04-01', '2090-05-01']);
+  assert.equal(db.prepare('SELECT title FROM budget_entries WHERE id = ?').get(april)?.title, 'edited by hand');
+});
+
 test('#3489: Tag und Rhythmus in einer Anfrage', async () => {
   const anchor = insertSeries('day and rhythm', '2090-01-15', []);
   await seriesPut(anchor, { recurrence_confirm: 1 });
