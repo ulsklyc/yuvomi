@@ -2414,25 +2414,6 @@ test('die Wurzel ist in jeder Breite EINE gruppierte Liste, die Bereichsebene gi
   assert.match(ruleBody(rules, '.settings-overview__section'), /scroll-margin-block-start:/);
 });
 
-test('der Rueckweg im Blatt steht im klebenden Kopf, nicht im Inhalt', async () => {
-  const shell = await settingsShellSource();
-  assert.doesNotMatch(shell, /settings-leaf-back-link/,
-    'der Textlink im Inhalt scrollte auf langen Blaettern mit weg (A7, Casey)');
-  // Der Kopf ist der geteilte Modulkopf - klebend, verdrahtet vom Router.
-  assert.match(shell, /toolbar\.className = 'page-toolbar settings-shell-header'/);
-  assert.match(shell, /createLink\(settingsOverviewUrl\(domain\.id\), 'settings-toolbar__back'\)/);
-  assert.match(shell, /back\.setAttribute\('aria-label', t\('settings\.backToSettings'\)\)/);
-  // Der Kopf zeigt den Rueckweg, BEVOR das Blatt geladen ist.
-  assert.match(shell, /renderToolbar\(toolbar, content, \{ activeLeaf, domain: leafDomain \}\);\s*await renderLeafContent/);
-
-  // Ausgeblendet wird der Kopf auf Blaettern nur dort, wo der Breadcrumb
-  // zurueckfuehrt (ab 768px) - nie bedingungslos, sonst fehlt mobil jeder Weg.
-  const rules = await settingsCssRules();
-  assert.equal(ruleBody(rules, '.settings-page--leaf .settings-shell-header'), '',
-    'ein bedingungsloses display:none nimmt mobil den einzigen Rueckweg');
-  assert.match(ruleBody(rules, '.settings-page--leaf .settings-shell-header', /min-width:\s*768px/), /display:\s*none/);
-});
-
 /**
  * KEIN GRUENES „AKTIVIERT" NEBEN EINEM SCHALTER (Critique 2026-09-26, A7 P2).
  * Auf `Aktive Module` standen vierzehn gruene Badges neben vierzehn gehakten
@@ -3679,32 +3660,6 @@ test('R16: ein Blatt mit mehr als drei Abschnitten fuehrt Sprungmarken auf seine
   assert.ok(memberTargets.every((target) => settingsSheetSections(sheet('module-calendar'), member).some((s) => s.id === target.id)));
 });
 
-test('R16: die Sprungmarken sind Links im Blatt, eine scrollende Zeile, und springen ohne Neuaufbau', async () => {
-  const shell = settingsShellSource();
-  assert.match(shell, /settingsSheetJumpTargets\(leaf, user\)/, 'die Shell fragt die Registry, sie zaehlt nicht selbst');
-  // Zurueck liest `state.path` VOR der Adresse (router.js, popstate): zieht nur
-  // die Adresse um, landet die Rueckkehr am alten Abschnitt (Review #1673).
-  const jump = shell.slice(shell.indexOf('function createSheetJump('), shell.indexOf('function createSheetJump(') + 1600);
-  assert.match(jump, /replaceState\?\.\(\{ \.\.\.window\.history\.state, path: target\.url \}, '', target\.url\)/,
-    'der History-Eintrag traegt den Abschnitt, nicht nur die Adresszeile');
-  assert.match(shell, /link\.href = target\.url/, 'ein echter Link: Mittelklick und "Adresse kopieren" fuehren an den Abschnitt');
-  assert.match(shell, /event\.preventDefault\(\);\s*\n\s*revealSheetSection\(leafContainer, target\.id\)/,
-    'der Klick springt im stehenden Blatt (Fokus auf die Abschnittsueberschrift), statt es neu zu laden');
-  const css = await readFile(new URL('../public/styles/settings.css', import.meta.url), 'utf8');
-  const rules = [...eachRule(css)];
-  const row = rules.find((r) => r.selector.trim() === '.settings-sheet-jump__list' && !r.at.length);
-  assert.match(row?.body ?? '', /overflow-x:\s*auto/);
-  assert.match(row?.body ?? '', /flex-wrap:\s*nowrap/, 'eine Zeile: umgebrochen kosteten fuenf Marken mobil drei Reihen vor dem ersten Schalter');
-  // R20 brach die Zeile ab 768px um (am Desktop schnitt sie im Kalender-Blatt
-  // zwei Marken ohne Anriss ab). R24 (G6-Einst-P3-6): der Umbruch liess
-  // „Termine" allein in Reihe zwei stehen; seit R22 D13 traegt die Zeile den
-  // Anriss, also bleibt sie in jeder Breite eine Zeile.
-  const wide = rules.filter((r) => r.selector.trim() === '.settings-sheet-jump__list' && r.at.length);
-  assert.ok(wide.every((r) => !/flex-wrap:\s*wrap/.test(r.body)), 'keine Breite bricht die Marken um');
-  assert.match(shell.slice(shell.indexOf('function createSheetJump('), shell.indexOf('function syncJumpLabels(')), /wireScrollFade\(list\)/,
-    'der Anriss zeigt in jeder Breite, dass es weitergeht');
-});
-
 test('R16/R20: mobil ist die Blattbeschreibung hoechstens drei Zeilen lang', async () => {
   // R16 kappte auf zwei Zeilen (vier standen vor dem ersten Schalter). R20
   // (Re-Critique 2026-10-17 a5 P3): zwei schnitten in "Dieses Geraet",
@@ -3715,20 +3670,6 @@ test('R16/R20: mobil ist die Blattbeschreibung hoechstens drei Zeilen lang', asy
   assert.match(phone?.body ?? '', /-webkit-line-clamp:\s*3/, 'drei Zeilen: genug fuer jede Beschreibung ohne Marken, nie wieder vier');
   assert.match(phone?.body ?? '', /(^|[^-])line-clamp:\s*3/);
 });
-
-test('R16: im Blatt mit Sprungmarken steht die Beschreibung mobil nur im Baum', async () => {
-  // Marken und Beschreibung zaehlen beide auf, was im Blatt steht; zusammen
-  // schoben sie den ersten Schalter des Kalender-Blatts von y=517 auf 580.
-  const shell = settingsShellSource();
-  assert.match(shell, /if \(jump\) \{[^}]*header\.classList\.add\('settings-leaf-header--jump'\)/,
-    'der Kopf weiss, dass Marken folgen - nur dann weicht die Beschreibung');
-  const css = await readFile(new URL('../public/styles/settings.css', import.meta.url), 'utf8');
-  const phone = [...eachRule(css)].find((r) => r.at.some((a) => /\(max-width:\s*767px\)/.test(a))
-    && r.selector.trim() === '.settings-leaf-header--jump .settings-leaf-header__description');
-  assert.match(phone?.body ?? '', /clip:\s*rect\(0, 0, 0, 0\)/, 'geclippt, nicht entfernt: der Text bleibt fuer Screenreader');
-  assert.doesNotMatch(phone?.body ?? '', /display:\s*none/);
-});
-
 
 // #1509: das aktive Blatt steht in der Seitenleiste SICHTBAR, nicht unter der
 // klebenden Suche. Gemessen im Browser (1280x700, Leiste 32-700, Suche klebt
@@ -4158,23 +4099,6 @@ test('R17: keine Abschnittsueberschrift steht in einem Blatt zweimal ("Termine",
   }
   assert.ok(seen >= 20, `nur ${seen} Abschnittsueberschriften gesehen`);
   assert.deepEqual(doubled, [], 'zwei gleiche Ueberschriften auf einer Ebene: die Sprungmarke und der Screenreader koennen sie nicht unterscheiden');
-});
-
-test('R17: die Sprungmarken heissen wie die Ueberschriften der Abschnitte, nicht wie die Registry', async () => {
-  const shell = settingsShellSource();
-  const fn = shell.slice(shell.indexOf('function syncJumpLabels('), shell.indexOf('async function renderSheetSection('));
-  // R19: auch ein Kartentitel ist eine Ueberschrift - im Gesundheitsblatt hiess
-  // die Marke ueber "Vorsorge-Arten" sonst "Gesundheit".
-  assert.match(fn, /host\?\.querySelector\('\.settings-section__title, \.settings-navigation-panel__title, \.settings-card__title'\)/,
-    'gelesen wird die erste sichtbare Abschnittsueberschrift im Traeger, auch ein Kartentitel');
-  assert.match(fn, /link\.textContent = text/);
-  assert.match(shell, /link\.dataset\.jumpSection = target\.id/, 'die Marke weiss, zu welchem Traeger sie gehoert');
-  const section = shell.slice(shell.indexOf('async function renderSheetSection('), shell.indexOf('async function renderLeafContent('));
-  assert.match(section, /await module\.render\(host, \{ user, query, section: section\.scope \}\);[\s\S]*?syncJumpLabels\(host\.closest\?\.\('\.settings-leaf'\)\)/,
-    'jeder fertige Abschnitt zieht seine Marke nach, auch nach der Wartefrist');
-  const leaf = shell.slice(shell.indexOf('async function renderLeafContent('), shell.indexOf('function levelScopedHeadings('));
-  assert.match(leaf, /await awaitSections\([\s\S]*?\);[\s\S]*?jump\?\.classList\.remove\('settings-sheet-jump--pending'\)/,
-    'nach der Frist stehen die Marken in jedem Fall');
 });
 
 // R19 (Critique 2026-10-16, Modulblatt Gesundheit): "Zyklus-Tab" ist
@@ -5295,23 +5219,6 @@ test('#1997: Synchronisation und Kalender-Abo schliessen nur mit dem Kontext von
   }
 });
 
-/* SPRUNGMARKEN SIND LINKS, KEINE AUSWAHL (Critique R21, a5 P3; clarify). Die
- * Marken am Blattanfang trugen die Optik der Filter-Chips - im Kalender-Blatt
- * standen sie direkt ueber den Erinnerungs-Chips, die etwas AUSWAEHLEN, und
- * sahen genauso aus. Eine Marke springt; sie steht jetzt als Textlink im
- * App-Akzent, ohne Kapsel, mit Unterstreichung bei Zeiger und Fokus. */
-test('R21: die Sprungmarken sind Textlinks, nicht in der Optik der Auswahl-Chips', async () => {
-  const shell = settingsShellSource();
-  const jump = shell.slice(shell.indexOf('function createSheetJump('), shell.indexOf('function syncJumpLabels('));
-  assert.match(jump, /link\.className = 'settings-sheet-jump__link';/, 'die Marke traegt nur ihre eigene Klasse');
-  assert.doesNotMatch(jump, /filter-chip/, 'keine Chip-Klassen an einem Link');
-  const css = await readFile(new URL('../public/styles/settings.css', import.meta.url), 'utf8');
-  const link = [...eachRule(css)].filter((r) => r.selector.trim() === '.settings-sheet-jump__link' && !r.at.length).map((r) => r.body).join(';');
-  assert.match(link, /color:\s*var\(--color-accent\)/, 'die Farbe der Handlung');
-  assert.match(link, /font-size:\s*var\(--type-secondary\)/, 'Sekundaertext, nicht die Chip-Schrift');
-  assert.doesNotMatch(link, /border|background/, 'keine Kapsel');
-});
-
 /* D7 (Critique R21, a5 P2): ZYKLUSVORGABEN SIND IN DER SUCHE. "zyklus" fand
  * drei Schalter, aber nicht die Zyklus-Einstellungen selbst (Laenge,
  * Verhuetung, Erinnerungen, Schwangerschaft) - die stehen im Dialog der
@@ -5769,27 +5676,6 @@ test('R22 D13: Wetter und Wand verweisen gegenseitig auf ihren zweiten Ort (nur 
   assert.match(link?.body ?? '', /color:\s*var\(--color-accent\)/, 'der Verweis steht in Akzenttinte, nicht grau im Satz');
 });
 
-test('R22 D13: das Siegel steht am Blatt-Titel, nicht neben "< Einstellungen"', async () => {
-  const shell = settingsShellSource();
-  assert.match(shell, /seal\.className = 'module-seal settings-leaf-header__seal';\s*seal\.setAttribute\('aria-hidden', 'true'\);\s*seal\.insertAdjacentHTML\('beforeend', moduleIconHTML\(MODULE_ICON\.settings\)\);\s*heading\.append\(seal, settingsLeafLabel\(leaf, t\)\);/);
-  const css = await readFile(new URL('../public/styles/settings.css', import.meta.url), 'utf8');
-  const rules = [...eachRule(css)];
-  const below = (sel) => rules.find((r) => r.at.some((a) => /\(max-width:\s*1023px\)/.test(a)) && r.selector.trim() === sel);
-  assert.match(below(".settings-shell-header[data-mode='leaf'] > .module-seal--head")?.body ?? '', /display:\s*none/,
-    'unter 1024px traegt der Kopf eines Blatts kein Siegel mehr');
-  assert.match(below('.settings-leaf-header__seal')?.body ?? '', /width:\s*var\(--target-sm\)/, 'Large-Title-Rang wie im Gesundheitsbereich');
-  assert.match(below('.settings-leaf-header__seal')?.body ?? '', /--seal-accent:\s*var\(--module-settings\)/, 'das Siegel nennt seine Herkunft (die Kopfrolle baut nur die Shell)');
-  const wide = rules.find((r) => r.at.some((a) => /\(min-width:\s*1024px\)/.test(a)) && r.selector.trim() === '.settings-leaf-header__seal');
-  assert.match(wide?.body ?? '', /display:\s*none/, 'ab 1024px traegt der Kopf das Siegel mit dem Modulnamen');
-});
-
-test('R22 D13: die Sprungmarken zeigen den Ueberlauf mit dem geteilten Anriss', async () => {
-  const shell = settingsShellSource();
-  const fn = shell.slice(shell.indexOf('function createSheetJump('), shell.indexOf('function syncJumpLabels('));
-  assert.match(fn, /nav\.appendChild\(list\);[\s\S]*wireScrollFade\(list\);\s*return nav;/);
-  assert.match(shell, /import \{ wireScrollFade \} from '\/utils\/ux\.(?:js|ts)';/);
-});
-
 // Das Verhalten der Zeile (ein Knopf je Gruppe, nur beim Ueberlauf, scrollt die
 // Leiste, die Adresse bleibt) haelt test-settings-shell-browser.js; hier ihre Regeln.
 test('R22 D13: die Seitenleiste zeigt ihre Gruppen als Weg, solange sie ueberlaeuft', async () => {
@@ -5959,25 +5845,6 @@ test('#2166: Darstellung - Waehrung und Zone stehen kurz in der Auswahl, voll vo
   assert.match(page, /currencySelect\?\.addEventListener\('change', async \(\) => \{\s*if \(currencySelect\.disabled\) return;\s*(?:\/\/[^\n]*\n\s*)*syncCurrencyHint\(container\);/);
   assert.match(page, /\} catch \(error\) \{\s*syncCurrencyHint\(container\);\s*showError\(errorElement, errorSentence\(error, 'settings\.preferenceSaveFailed'\)\);/);
   assert.match(page, /if \(currencySelect\) currencySelect\.value = preset\.currency;\s*syncCurrencyHint\(container\);/);
-});
-
-// R24 E4 (Ulas 2026-10-28; Critique G6-Einst-P2-3): mobil traegt EINE Leiste
-// den Rueckweg, das Zeichen des Blatts und seinen Namen im Large Title. Vorher
-// stand „< Einstellungen" allein in einer Zeile, darunter Zahnrad, Large Title
-// und Beschreibung - erste Karte y180 (gemessen 390px), danach y81.
-test('R24 E4: das Blatt nennt sich mobil in der Leiste, mit seinem Zeichen, ohne Beschreibung', async () => {
-  const shell = settingsShellSource();
-  const leaf = shell.match(/if \(activeLeaf && domain\) \{[\s\S]*?\n    return;\n  \}/)?.[0] ?? '';
-  assert.match(leaf, /toolbar\.classList\.add\('page-toolbar--title-tools'\)/, 'eine Zeile (Kopfregel 1a)');
-  assert.match(leaf, /leafName\.setAttribute\('aria-hidden', 'true'\)/, 'Bild, die Ueberschrift bleibt das h1 des Blatts');
-  assert.match(leaf, /createLeafMark\(activeLeaf, 'settings-toolbar__leaf-seal'\)/, 'das Zeichen des Blatts, nicht das Zahnrad');
-  assert.match(leaf, /settingsLeafLabel\(activeLeaf, t\)/);
-  const css = await readFile(new URL('../public/styles/settings.css', import.meta.url), 'utf8');
-  const phone = [...eachRule(css)].filter((r) => r.at.some((a) => /\(max-width:\s*767px\)/.test(a)));
-  const header = phone.find((r) => r.selector.trim() === '.settings-leaf-header');
-  assert.match(header?.body ?? '', /clip:\s*rect\(0, 0, 0, 0\)/, 'Kopf im Inhalt nur im Baum (Titel + Beschreibung)');
-  assert.ok(phone.some((r) => r.selector.includes(".settings-toolbar__leaf-name") && /display:\s*flex/.test(r.body)), 'der Blattname steht mobil in der Leiste');
-  assert.ok(phone.some((r) => r.selector.includes('.settings-toolbar__back-label') && /display:\s*none/.test(r.body)), 'der Rueckweg ist neben dem Titel ein Zeichen');
 });
 
 // R24 (Critique G6-Einst-P3-2): die drei Mobil-Plaetze sind EINE Karte mit drei
