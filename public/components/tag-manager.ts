@@ -23,6 +23,7 @@ import type { TemplateResult } from 'lit-html';
 import { api } from '/api.js';
 import { errorSentence, isGone } from '/utils/friendly-error.ts';
 import { t } from '/i18n.js';
+import { showToast } from '/utils/toast-show.ts';
 import { draw, fieldDefault, foreign } from '/utils/lit-draw.ts';
 import { rowMenuHtml } from '/utils/row-action.ts';
 import { installPopoverMenus } from '/utils/popover-menu.ts';
@@ -298,7 +299,7 @@ class TagManagerElement extends HTMLElement {
       this._open = null;
       const renamedMsg = withSkipped(t('tasks.tagsUpdated', { count: res.data?.updated ?? 0 }), res.data?.skipped);
       this._announce(renamedMsg);
-      window.yuvomi?.showToast?.(renamedMsg, 'success');
+      showToast(renamedMsg, 'success');
       this._renderList();
       this.dispatchEvent(new CustomEvent('tag-manager-changed', { detail: { tags: this._tags } }));
     } catch (err) {
@@ -309,7 +310,7 @@ class TagManagerElement extends HTMLElement {
   // Der Stichwort-Eintrag kann weg sein (ein anderes Geraet hat ihn umbenannt
   // oder geloescht): die Liste holt sich den Stand vom Server.
   _reportError(err: unknown) {
-    window.yuvomi?.showToast?.(errorSentence(err), 'danger');
+    showToast(errorSentence(err), 'danger');
     if (isGone(err)) this.load();
   }
 
@@ -323,7 +324,7 @@ class TagManagerElement extends HTMLElement {
       this._open = null;
       const deletedMsg = withSkipped(t('tasks.tagDeleted', { count: res.data?.updated ?? 0 }), res.data?.skipped);
       this._announce(deletedMsg);
-      window.yuvomi?.showToast?.(deletedMsg, 'success');
+      showToast(deletedMsg, 'success');
       this._renderList();
       this.dispatchEvent(new CustomEvent('tag-manager-changed', { detail: { tags: this._tags } }));
     } catch (err) {
