@@ -9,7 +9,7 @@ import express from 'express';
 import { createHash } from 'node:crypto';
 import * as db from '../db.js';
 import { withTx } from '../db/tx.ts';
-import { str, collectErrors, MAX_TITLE, MAX_TEXT, MAX_SHORT } from '../api/formats.ts';
+import { str, collectErrors, MAX_TITLE, MAX_TEXT, MAX_SHORT, MAX_PREPARATION } from '../api/formats.ts';
 import { normalizeRecipeMealTypes } from '../../public/shared/recipe-meal-types.ts';
 import { ingredientMatchKey } from '../../public/shared/ingredient-match-key.ts';
 import { getAdapter } from '../services/recipe-providers/index.js';
@@ -236,17 +236,18 @@ router.post('/', validateRequest(), (req, res) => {
   const vTitle = str(body.title, 'title', { max: MAX_TITLE });
   const vNotes = str(body.notes, 'notes', { max: MAX_TEXT, required: false });
   const vRecipeUrl = str(body.recipe_url, 'recipe_url', { max: MAX_TEXT, required: false });
+  const vPreparation = str(body.preparation, 'preparation', { max: MAX_PREPARATION, required: false });
   const mealTypes = normalizeRecipeMealTypes(body.meal_types);
 
   const vImage = validateRecipeImage(body.image_data);
-  const errors = collectErrors([vTitle, vNotes, vRecipeUrl, vImage]);
+  const errors = collectErrors([vTitle, vNotes, vRecipeUrl, vPreparation, vImage]);
   if (errors.length) return res.status(400).json({ error: errors.join(' '), code: 400 });
 
   const recipeId = withTx(db.get(), () => {
     const result = db.get().prepare(`
-      INSERT INTO recipes (title, notes, recipe_url, meal_types, image_data, servings, created_by)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
-    `).run(vTitle.value, vNotes.value, vRecipeUrl.value, mealTypes.join(','),
+      INSERT INTO recipes (title, notes, recipe_url, preparation, meal_types, image_data, servings, created_by)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(vTitle.value, vNotes.value, vRecipeUrl.value, vPreparation.value, mealTypes.join(','),
       vImage.value ?? null, body.servings ?? null, req.authUserId || req.session.userId);
 
     const rid = Number(result.lastInsertRowid);
@@ -293,6 +294,7 @@ router.put('/:id', validateRequest(), (req, res) => {
   const vTitle = str(body.title, 'title', { max: MAX_TITLE });
   const vNotes = str(body.notes, 'notes', { max: MAX_TEXT, required: false });
   const vRecipeUrl = str(body.recipe_url, 'recipe_url', { max: MAX_TEXT, required: false });
+  const vPreparation = str(body.preparation, 'preparation', { max: MAX_PREPARATION, required: false });
   // Fehlt das Feld, bleibt die gespeicherte Auswahl stehen - ein Teil-Update
   // darf sie nicht mitnehmen. Ohne den Rückgriff schriebe jeder Aufruf ohne
   // meal_types wieder alle vier Mahlzeiten hin und machte eine bewusst leere
@@ -301,23 +303,26 @@ router.put('/:id', validateRequest(), (req, res) => {
     body.meal_types === undefined ? existing.meal_types : body.meal_types
   );
   const vImage = validateRecipeImage(body.image_data);
-  const errors = collectErrors([vTitle, vNotes, vRecipeUrl, vImage]);
+  const errors = collectErrors([vTitle, vNotes, vRecipeUrl, vPreparation, vImage]);
   if (errors.length) return res.status(400).json({ error: errors.join(' '), code: 400 });
 
   withTx(db.get(), () => {
     // COALESCE fuer das Bild: ein nicht mitgeschicktes Feld (undefined -> NULL
     // als Bindung) laesst das gespeicherte stehen. Geloescht wird nur mit
     // ausdruecklichem null/'' - dann traegt vImage.value ebenfalls null, und
-    // die Fallunterscheidung unten setzt es. Dasselbe fuer die Portionen.
+    // die Fallunterscheidung unten setzt es. Dasselbe fuer die Portionen und
+    // die Zubereitung (#1751): ein Client, der das Feld nicht kennt, raeumt sie nicht ab.
     db.get().prepare(`
       UPDATE recipes
       SET title = ?, notes = ?, recipe_url = ?, meal_types = ?,
           image_data = CASE WHEN ? = 1 THEN ? ELSE image_data END,
-          servings = CASE WHEN ? = 1 THEN ? ELSE servings END
+          servings = CASE WHEN ? = 1 THEN ? ELSE servings END,
+          preparation = CASE WHEN ? = 1 THEN ? ELSE preparation END
       WHERE id = ?
     `).run(vTitle.value, vNotes.value, vRecipeUrl.value, mealTypes.join(','),
       vImage.value === undefined ? 0 : 1, vImage.value ?? null,
-      body.servings === undefined ? 0 : 1, body.servings ?? null, id);
+      body.servings === undefined ? 0 : 1, body.servings ?? null,
+      body.preparation === undefined ? 0 : 1, vPreparation.value, id);
 
     db.get().prepare('DELETE FROM recipe_ingredients WHERE recipe_id = ?').run(id);
 

@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **A recipe has a field for the preparation** (#1751). Write one step per line in the recipe
+  form; the recipe shows it in its own section under the ingredients, and search finds it.
+  Recipes mirrored from Mealie and Tandoor take the instructions of their source after the next
+  sync. For Mealie they move there out of the notes, which now hold the description only, so a
+  meal filled in from such a recipe no longer copies the steps into its own notes. Steps you
+  keep in the notes of your own recipes stay where they are. In the API the field is
+  `preparation`; a `PUT /recipes/{id}` without it keeps the stored text.
 - **`GET /api/v1/pantry` documents its 200 answer with a schema** (#3346). It only promised
   "Successful response" before, so `data`, `products`, `locations` and `categories` could not be
   validated against the document - the pantry page's golden master (#3348) had to check its stub

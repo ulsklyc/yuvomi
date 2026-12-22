@@ -99,6 +99,10 @@ export function openRecipeModal(mode: string, recipe: Recipe | null = null) {
         <div class="recipe-ingredient-list" id="recipe-ingredient-list"></div>
         <button class="btn btn--secondary recipe-add-ingredient" type="button" id="recipe-add-ingredient"><i data-lucide="plus" class="icon-md" aria-hidden="true"></i>${t('meals.addIngredient')}</button>
       </div>
+      <div class="form-group">
+        <label class="form-label" for="recipe-preparation">${t('recipes.preparationLabel')}</label>
+        <textarea id="recipe-preparation" class="form-input" rows="6" maxlength="20000" placeholder="${t('recipes.preparationPlaceholder')}"></textarea>
+      </div>
       ${advancedSectionMarkup(html`
         <div class="form-group">
           <label class="form-label" for="recipe-notes">${t('recipes.notesLabel')}</label>
@@ -125,6 +129,7 @@ export function openRecipeModal(mode: string, recipe: Recipe | null = null) {
     `),
     onSave(panel) {
       panel.querySelector('#recipe-title').value = isEdit ? recipe!.title : '';
+      panel.querySelector('#recipe-preparation').value = isEdit && recipe!.preparation ? recipe!.preparation : '';
       panel.querySelector('#recipe-notes').value = isEdit && recipe!.notes ? recipe!.notes : '';
       panel.querySelector('#recipe-url').value = isEdit && recipe!.recipe_url ? recipe!.recipe_url : '';
       panel.querySelector('#recipe-servings').value = isEdit && recipe!.servings ? String(recipe!.servings) : '';
@@ -258,6 +263,7 @@ export async function saveRecipe(panel: HTMLElement & { _bildStand?: () => strin
   const saveBtn = panel.querySelector<HTMLButtonElement>('#recipe-save')!;
   const title = panel.querySelector<HTMLInputElement>('#recipe-title')?.value.trim() || '';
   const notes = panel.querySelector<HTMLTextAreaElement>('#recipe-notes')?.value.trim() || null;
+  const preparation = panel.querySelector<HTMLTextAreaElement>('#recipe-preparation')?.value.trim() || null;
   const recipe_url = panel.querySelector<HTMLInputElement>('#recipe-url')?.value.trim() || null;
   const meal_types = [...panel.querySelectorAll<HTMLElement>('#recipe-meal-types [aria-pressed="true"]')].map((chip) => chip.dataset.mealType);
 
@@ -295,11 +301,11 @@ export async function saveRecipe(panel: HTMLElement & { _bildStand?: () => strin
   try {
     let createdId: number | null = null;
     if (mode === 'create') {
-      const res = await api.post('/recipes', { title, notes, recipe_url, meal_types, servings, ingredients, ...bildFeld });
+      const res = await api.post('/recipes', { title, notes, preparation, recipe_url, meal_types, servings, ingredients, ...bildFeld });
       state.recipes.push(res.data);
       createdId = res.data?.id ?? null;
     } else {
-      const res = await api.put(`/recipes/${recipe!.id}`, { title, notes, recipe_url, meal_types, servings, ingredients, ...bildFeld });
+      const res = await api.put(`/recipes/${recipe!.id}`, { title, notes, preparation, recipe_url, meal_types, servings, ingredients, ...bildFeld });
       // Neue Portionen: die Wahl des Steppers beginnt wieder bei der gespeicherten Zahl.
       state.servingsChoice.delete(recipe!.id);
       const idx = state.recipes.findIndex((r) => r.id === recipe!.id);

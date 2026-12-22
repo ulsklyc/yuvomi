@@ -3837,6 +3837,8 @@
         "titlePlaceholder": "ex. Pâtes à la Carbonara",
         "notesLabel": "Notes",
         "notesPlaceholder": "Facultatif...",
+        "preparationLabel": "Préparation",
+        "preparationPlaceholder": "Une étape par ligne",
         "urlLabel": "Lien de recette",
         "urlPlaceholder": "https://...",
         "ingredientsLabel": "Ingrédients",

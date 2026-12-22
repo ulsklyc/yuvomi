@@ -915,6 +915,7 @@ Reusable recipe cards that can be pre-filled into meal slots.
 |--------|------|-----------|
 | title | TEXT | NOT NULL |
 | notes | TEXT | |
+| preparation | TEXT | nullable (migration 294, #1751) - how the dish is made: plain text, one step per line, no Markdown, at most 20000 characters through the API. Own section under the ingredients; mirrored recipes take the source's instructions (Mealie `recipeInstructions`, Tandoor `steps`) |
 | recipe_url | TEXT | nullable |
 | meal_types | TEXT | NOT NULL, default `breakfast,lunch,dinner,snack` — comma-separated suitability list; drives which planner slots a recipe fits and the week randomizer's candidate pool (v1.3.0). **Empty means "no meal"**, not "all" (v2.8.1): a recipe with every box cleared is deliberately kept out of the randomizer and the meal filters. An absent field in a request still defaults to all four, so a client that never sends one is unaffected |
 | servings | INTEGER | nullable, CHECK 1-99 (migration 270, R24 E12) - how many servings the ingredient quantities are for. NULL means not stated: the app then scales in multiples (× 0.5 to × 10) instead of servings. Left out of a PUT it stays as stored, `null` clears it |

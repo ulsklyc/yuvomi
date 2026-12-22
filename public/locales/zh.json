@@ -3837,6 +3837,8 @@
         "titlePlaceholder": "例如：意大利面卡邦尼",
         "notesLabel": "备注",
         "notesPlaceholder": "可选...",
+        "preparationLabel": "做法",
+        "preparationPlaceholder": "每行一个步骤",
         "urlLabel": "食谱链接",
         "urlPlaceholder": "https://...",
         "ingredientsLabel": "材料",

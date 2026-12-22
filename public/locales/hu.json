@@ -3954,6 +3954,8 @@
         "titlePlaceholder": "pl. Spagetti Carbonara",
         "notesLabel": "Megjegyzések",
         "notesPlaceholder": "Opcionális...",
+        "preparationLabel": "Elkészítés",
+        "preparationPlaceholder": "Soronként egy lépés",
         "urlLabel": "Recept link",
         "urlPlaceholder": "https://...",
         "ingredientsLabel": "Hozzávalók",

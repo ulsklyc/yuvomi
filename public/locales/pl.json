@@ -4202,6 +4202,8 @@
         "titlePlaceholder": "np. Pasta Carbonara",
         "notesLabel": "Notatki",
         "notesPlaceholder": "Opcjonalnie…",
+        "preparationLabel": "Przygotowanie",
+        "preparationPlaceholder": "Jeden krok w wierszu",
         "urlLabel": "Link do przepisu",
         "urlPlaceholder": "https://…",
         "ingredientsLabel": "Składniki",

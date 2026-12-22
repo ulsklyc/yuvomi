@@ -3973,6 +3973,8 @@
         "titlePlaceholder": "mis. Pasta Carbonara",
         "notesLabel": "Catatan",
         "notesPlaceholder": "Opsional…",
+        "preparationLabel": "Cara membuat",
+        "preparationPlaceholder": "Satu langkah per baris",
         "urlLabel": "Tautan resep",
         "urlPlaceholder": "https://…",
         "ingredientsLabel": "Bahan",

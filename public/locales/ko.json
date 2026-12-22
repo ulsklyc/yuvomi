@@ -3973,6 +3973,8 @@
         "titlePlaceholder": "예: 파스타 카르보나라",
         "notesLabel": "메모",
         "notesPlaceholder": "선택 사항…",
+        "preparationLabel": "조리법",
+        "preparationPlaceholder": "한 줄에 한 단계씩",
         "urlLabel": "레시피 링크",
         "urlPlaceholder": "https://…",
         "ingredientsLabel": "재료",

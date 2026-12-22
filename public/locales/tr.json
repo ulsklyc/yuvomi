@@ -3837,6 +3837,8 @@
         "titlePlaceholder": "ör. Pasta Carbonara",
         "notesLabel": "Notlar",
         "notesPlaceholder": "İsteğe bağlı...",
+        "preparationLabel": "Hazırlanışı",
+        "preparationPlaceholder": "Her satıra bir adım",
         "urlLabel": "Tarif bağlantısı",
         "urlPlaceholder": "https://...",
         "ingredientsLabel": "Malzemeler",

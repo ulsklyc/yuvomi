@@ -3837,6 +3837,8 @@
         "titlePlaceholder": "ej. Pasta a la Carbonara",
         "notesLabel": "Notas",
         "notesPlaceholder": "Opcional...",
+        "preparationLabel": "Preparación",
+        "preparationPlaceholder": "Un paso por línea",
         "urlLabel": "Enlace de receta",
         "urlPlaceholder": "https://...",
         "ingredientsLabel": "Ingredientes",

@@ -3837,6 +3837,8 @@
         "titlePlaceholder": "例如：義大利麵卡邦尼",
         "notesLabel": "備註",
         "notesPlaceholder": "可選...",
+        "preparationLabel": "作法",
+        "preparationPlaceholder": "每行一個步驟",
         "urlLabel": "食譜連結",
         "urlPlaceholder": "https://...",
         "ingredientsLabel": "材料",

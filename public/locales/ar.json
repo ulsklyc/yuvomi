@@ -4181,6 +4181,8 @@
         "titlePlaceholder": "مثال: معكرونة كربونارا",
         "notesLabel": "ملاحظات",
         "notesPlaceholder": "اختياري...",
+        "preparationLabel": "طريقة التحضير",
+        "preparationPlaceholder": "خطوة واحدة في كل سطر",
         "urlLabel": "رابط الوصفة",
         "urlPlaceholder": "https://...",
         "ingredientsLabel": "المكونات",

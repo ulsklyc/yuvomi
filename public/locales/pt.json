@@ -3837,6 +3837,8 @@
         "titlePlaceholder": "ex. Massa à Carbonara",
         "notesLabel": "Notas",
         "notesPlaceholder": "Opcional...",
+        "preparationLabel": "Preparação",
+        "preparationPlaceholder": "Um passo por linha",
         "urlLabel": "Link da receita",
         "urlPlaceholder": "https://...",
         "ingredientsLabel": "Ingredientes",

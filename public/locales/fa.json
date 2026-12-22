@@ -3973,6 +3973,8 @@
         "titlePlaceholder": "مثلاً پاستا کاربونارا",
         "notesLabel": "یادداشت‌ها",
         "notesPlaceholder": "اختیاری…",
+        "preparationLabel": "طرز تهیه",
+        "preparationPlaceholder": "هر مرحله در یک خط",
         "urlLabel": "پیوند دستور غذا",
         "urlPlaceholder": "https://…",
         "ingredientsLabel": "مواد اولیه",

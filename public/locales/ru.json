@@ -4066,6 +4066,8 @@
         "titlePlaceholder": "напр. Паста Карбонара",
         "notesLabel": "Заметки",
         "notesPlaceholder": "Необязательно...",
+        "preparationLabel": "Приготовление",
+        "preparationPlaceholder": "Один шаг в строке",
         "urlLabel": "Ссылка на рецепт",
         "urlPlaceholder": "https://...",
         "ingredientsLabel": "Ингредиенты",
