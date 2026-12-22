@@ -25,6 +25,7 @@ import { validateRequest } from '../../api/validate-request.ts';
 import * as passkeys from '../../services/passkeys.js';
 import { recordSignInChange, sendSignInChangePush } from '../../services/sign-in-changes.js';
 import { invalidateUserSessions, isPasswordLoginEnabled, isSplitExpenseGuest } from '../users-shared.ts';
+import type { AccountLimits } from '../limits.ts';
 
 const log = createLogger('Auth');
 
@@ -34,7 +35,7 @@ type Middleware = (req: any, res: any, next: (err?: unknown) => void) => void;
  * Baut `buildResetRoutes` mit dem Limiter dieser Ladung der Fassade als
  * Voreinstellung.
  */
-export function createResetRoutes({ passwordResetLimiter }: { passwordResetLimiter: Middleware }) {
+export function createResetRoutes({ passwordResetLimiter, accountLimits }: { passwordResetLimiter: Middleware, accountLimits: AccountLimits }) {
   /**
    * Registriert die öffentlichen Forgot-/Reset-Routen auf dem gegebenen Router.
    * Dependency-Injection für Tests (DB, Email-Service, Reset-Service, baseUrl).
@@ -280,6 +281,8 @@ export function createResetRoutes({ passwordResetLimiter }: { passwordResetLimit
       if (!written) {
         return res.status(400).json({ error: 'Invalid or expired token.', code: 400 });
       }
+      const { username } = current.prepare('SELECT username FROM users WHERE id = ?').get(userId);
+      accountLimits.clearSignInPassword(username);
       // Best-effort: invalidate existing sessions for this user.
       try { invalidateUserSessions(userId, null as any, current); }
       catch { /* sessions table may not exist in tests */ }

@@ -3694,6 +3694,7 @@
         "icsErrorPrivateAddress": "このアドレスはプライベートネットワーク内にあるため、安全のため取得しません。公開されているアドレスを使用してください。",
         "icsErrorHttpStatus": "このアドレスからカレンダーを取得できませんでした（応答 {{status}}）。アドレスを確認するか、後でもう一度お試しください。",
         "icsErrorTooLarge": "このアドレスのカレンダーは{{limit_mb}}MBを超えているため取得できません。",
+        "icsErrorTooManyEvents": "カレンダーの予定または繰り返しが多すぎるため、取り込みません。",
         "backupRestoreErrorFileEmpty": "選択したファイルは空です。Yuvomi がダウンロードしたバックアップファイルを選んでください。ここでは何も変更されていません。",
         "backupRestoreErrorNotYuvomi": "このファイルはデータベースですが、Yuvomi のものではありません。Yuvomi がダウンロードしたバックアップファイルを選んでください。ここでは何も変更されていません。",
         "backupRestoreErrorNewerVersion": "このバックアップは新しいバージョンの Yuvomi で作成されています。先に Yuvomi を更新してから復元してください。ここでは何も変更されていません。",

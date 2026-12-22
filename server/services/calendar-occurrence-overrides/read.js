@@ -300,6 +300,27 @@ export function isEligibleLocalSeries(database, row, actorId) {
   return classification;
 }
 
+/**
+ * Ein Vorkommen traegt eine eigene Sichtbarkeit: die der Serie sagt nichts
+ * darueber, ob dieses eine zu sehen ist. Wer es nicht sieht, bekommt dieselbe
+ * 404 wie auf eine unsichtbare Serie, ohne Admin-Ausnahme (#474). `child` ist
+ * die Zeile hinter dem Slot, `null`/`undefined` heisst: der Slot folgt der Serie.
+ *
+ * Jede Mutation eines Slots fragt hier (loadOverrideSlot, splitSeries,
+ * deleteOccurrence, truncateSeries), in ihrer Transaktion.
+ *
+ * @param {any} database
+ * @param {any} child
+ * @param {any} actorId
+ */
+export function assertSlotChildVisible(database, child, actorId) {
+  if (!child || rowVisible(database, 'events', child, actorId)) return;
+  throw new CalendarOccurrenceError('Calendar series not found.', {
+    status: 404,
+    code: 'calendar_series_not_found',
+  });
+}
+
 export function loadSeriesForMutation(database, seriesId, actorId, isAdmin, authorizeActor = true) {
   const id = Number(seriesId);
   const master = Number.isInteger(id) && id > 0

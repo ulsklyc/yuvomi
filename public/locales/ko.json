@@ -3712,6 +3712,7 @@
         "icsErrorPrivateAddress": "이 주소는 사설 네트워크에 있어 보안상 가져오지 않습니다. 공개적으로 접근할 수 있는 주소를 사용하세요.",
         "icsErrorHttpStatus": "이 주소에서 캘린더를 받지 못했습니다(응답 {{status}}). 주소를 확인하거나 나중에 다시 시도하세요.",
         "icsErrorTooLarge": "이 주소의 캘린더는 {{limit_mb}}MB보다 커서 가져올 수 없습니다.",
+        "icsErrorTooManyEvents": "캘린더에 일정이나 반복이 너무 많아 가져오지 않습니다.",
         "backupRestoreErrorFileEmpty": "선택한 파일이 비어 있습니다. Yuvomi가 다운로드한 백업 파일을 선택하세요. 여기서는 아무것도 변경되지 않았습니다.",
         "backupRestoreErrorNotYuvomi": "이 파일은 데이터베이스이지만 Yuvomi의 것이 아닙니다. Yuvomi가 다운로드한 백업 파일을 선택하세요. 여기서는 아무것도 변경되지 않았습니다.",
         "backupRestoreErrorNewerVersion": "이 백업은 더 새로운 버전의 Yuvomi에서 만들어졌습니다. 먼저 Yuvomi를 업데이트한 다음 복원하세요. 여기서는 아무것도 변경되지 않았습니다.",
