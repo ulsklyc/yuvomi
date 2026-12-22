@@ -7,7 +7,7 @@
  *          prints it) is the number the plan compares with the page suite
  *          test:quick-links-browser for the Phase 4 test strategy.
  * Run: npm run test:component-harness (builds the test layout first, hangs in
- *      test:document-guards and in the CI job `fasting-browser`).
+ *      test:document-guards and in the CI job `renderer-browser`).
  *
  * The cases go through the module's real export (`openQuickLinksManager`):
  * dist/ carries no `__test` hooks (see test/component-harness.js).
