@@ -7,11 +7,11 @@
 
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { dateText } from '/utils/date-format.js';
+import { dateText } from '/utils/date-format.ts';
 import { isPushSubscribed } from '/push.js';
 import { moduleIconEl } from '/nav-icons.js';
 import { toastSurface, capPersistentToasts } from '/utils/toast-surface.js';
-import { dashboardRequest, fetchPendingReminders, forgetPendingReminders } from '/utils/dashboard-widgets.js';
+import { dashboardRequest, fetchPendingReminders, forgetPendingReminders } from '/utils/dashboard-widgets.ts';
 import { wallShowsOn } from '/utils/wall-mode.js';
 
 // --------------------------------------------------------

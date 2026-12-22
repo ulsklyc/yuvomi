@@ -5,14 +5,14 @@
 import { html, nothing } from 'lit-html';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { dateText } from '/utils/date-format.js';
+import { dateText } from '/utils/date-format.ts';
 import { shiftTypeLabel } from '/utils/shift-label.js';
-import { todayKey } from '/shared/date.js';
+import { todayKey } from '/shared/date.ts';
 import { draw, fieldDefault } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { openModal, closeModal, captureModalContext, confirmOverModal, reportFieldErrors, constraintErrors } from '/components/modal.js';
 import { attachSegmentIndicator } from '/utils/segment-indicator.js';
-import { wireColorPicker } from '/utils/color-picker.js';
+import { wireColorPicker } from '/utils/color-picker.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { scheduleMod, scheduleHooks } from '../state.ts';
 import { findOverlappingActivePattern, rangeDifference } from '../model.ts';

@@ -3,12 +3,12 @@
  */
 
 import { t } from '/i18n.js';
-import { dateText } from '/utils/date-format.js';
+import { dateText } from '/utils/date-format.ts';
 import { html, nothing } from 'lit-html';
 import { draw } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { swapPeriod, wirePeriodArrowKeys } from '/utils/period-stepper.js';
-import { swapContent } from '/utils/content-swap.js';
+import { swapContent } from '/utils/content-swap.ts';
 import { setPageFabAction } from '/utils/fab.js';
 import { installPopoverMenus } from '/utils/popover-menu.js';
 import { wireTablist } from '/utils/tablist.js';

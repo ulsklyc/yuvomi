@@ -1,7 +1,7 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
-import { buildSyncTargetOptions } from '/shared/sync-target.js';
+import { esc } from '/utils/html.ts';
+import { buildSyncTargetOptions } from '/shared/sync-target.ts';
 import { settingRowHtml, settingSwitchRowHtml } from '/settings/components.ts';
 import { getPreferences, savePreferences } from '/settings/preferences-cache.ts';
 import { errorSentence } from '/utils/friendly-error.js';

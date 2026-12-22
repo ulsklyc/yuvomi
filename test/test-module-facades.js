@@ -96,24 +96,28 @@ test('die Fassaden exportieren mindestens, was die Quelle exportiert (Tree-Shaki
   }
 });
 
-test('die App teilt die Modulinstanz mit der Fassade: ihr Chunk importiert denselben Code', () => {
+test('die App teilt die Modulinstanz mit der Fassade: ihr Chunk importiert denselben Code (statischer und dynamischer Graph)', () => {
   const manifest = distManifest();
   const index = manifest['index.html'];
   assert.ok(index?.isEntry, 'index.html fehlt im Manifest');
-  // Statischer Graph des Eintrags: jede Fassade zeigt auf einen Chunk, den auch
-  // die App laedt - sonst laege ihr Code zweimal im Build, mit zwei Zustaenden.
+  // Statischer und dynamischer Graph des Eintrags: jede Fassade zeigt auf einen
+  // Chunk, den auch die App laedt - sonst laege ihr Code zweimal im Build, mit
+  // zwei Zustaenden. Dynamisch zaehlt mit: eine Seite laedt ihren Chunk per import(), und
+  // dieselbe URL ist im Browser dieselbe Instanz. Seit utils/html.ts (Phase 4
+  // R5) holt der Router nur `esc` (Chunk html-escape); den Rest von html.ts
+  // laden erst die Seiten. Eine Fassade mit eigener Kopie bleibt hier rot.
   const reach = new Set();
   const queue = ['index.html'];
   while (queue.length) {
     const key = /** @type {string} */ (queue.shift());
     if (reach.has(key)) continue;
     reach.add(key);
-    queue.push(...(manifest[key].imports ?? []));
+    queue.push(...(manifest[key].imports ?? []), ...(manifest[key].dynamicImports ?? []));
   }
   for (const file of FACADES) {
     const targets = manifest[file].imports ?? [];
     assert.ok(targets.length > 0, `${file} traegt seinen Code selbst statt ihn aus dem gemeinsamen Chunk zu holen`);
-    for (const target of targets) assert.ok(reach.has(target), `${file} -> ${target}: diesen Chunk laedt die App nicht, eine zweite Instanz`);
+    for (const target of targets) assert.ok(reach.has(target), `${file} -> ${target}: diesen Chunk laedt die App weder statisch noch dynamisch, eine zweite Instanz`);
   }
 });
 

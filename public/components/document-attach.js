@@ -2,7 +2,7 @@
  * Modul: Beleg-Feld (Dokumente anhängen)
  * Zweck: Ein Formularfeld, das Dokumente aus dem Dokumente-Modul an einen
  *        Datensatz hängt - vorhandene verknüpfen oder neue hochladen.
- * Abhängigkeiten: /api.js, /i18n.js, /utils/html.js
+ * Abhängigkeiten: /api.js, /i18n.js, /utils/html.ts
  *
  * Warum geteilt: Kalender, Hauswirtschaft und Dokumente führten je eine eigene
  * Dropzone, und keine davon konnte ein bereits abgelegtes Dokument auswählen -
@@ -48,15 +48,15 @@
 
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { dateText } from '/utils/date-format.js';
-import { esc } from '/utils/html.js';
+import { dateText } from '/utils/date-format.ts';
+import { esc } from '/utils/html.ts';
 import { renderPageSearch, wirePageSearch } from '/utils/page-search.js';
-import { isPreviewable } from '/utils/document-preview.js';
+import { isPreviewable } from '/utils/document-preview.ts';
 import { maxUploadBytes, maxUploadMb } from '/utils/upload-limit.js';
 import { attachOverlay } from '/utils/overlay-history.js';
-import { inertOutside } from '/utils/background-inert.js';
+import { inertOutside } from '/utils/background-inert.ts';
 import { pathAccess, mayWritePath } from '/utils/module-access.js';
-import { holdUntilStyled, warmStyle } from '/utils/component-style.js';
+import { holdUntilStyled, warmStyle } from '/utils/component-style.ts';
 
 // Nicht in index.html (Critique R19): vorgeladen, sobald eine Seite das Feld
 // importiert; bind() haelt es unsichtbar, falls es doch vor dem Blatt kommt.

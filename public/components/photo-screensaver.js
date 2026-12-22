@@ -1,12 +1,12 @@
 import { api } from '/api.js';
 import { formatTime } from '/i18n.js';
-import { dateText } from '/utils/date-format.js';
+import { dateText } from '/utils/date-format.ts';
 import {
   isScreensaverClockOn,
   isScreensaverCoverOn,
   syncScreensaverIdleFromStorage,
 } from '/utils/screensaver-idle.js';
-import { ensureStyle } from '/utils/component-style.js';
+import { ensureStyle } from '/utils/component-style.ts';
 import { isNightHours } from '/utils/night-hours.js';
 
 // Not linked in index.html (Critique R19): the screensaver is the last thing a

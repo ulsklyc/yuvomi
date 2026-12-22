@@ -5,7 +5,7 @@
 
 import { api } from '/api.js';
 import { setWeekStart } from '/i18n.js';
-import { weekStartIndex } from '/shared/date.js';
+import { weekStartIndex } from '/shared/date.ts';
 import { primeMealTypeNames } from '/utils/meal-types.js';
 import { state } from './state.ts';
 import { getWeekStartOf } from './common.ts';

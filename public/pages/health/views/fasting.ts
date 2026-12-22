@@ -9,7 +9,7 @@ import { personSwitcherMarkup, wireWhoSees } from '/utils/health-person-switcher
 import { readHealthPerson, writeHealthPerson } from '/utils/health-person.js';
 import { fastingHistoryQuery, fastingSections, fastingStatsQuery, formatFastingDuration, shouldLoadFastingStats } from '/utils/health-fasting.js';
 import { rowActionHtml } from '/utils/row-action.js';
-import { emptyStateHTML } from '/utils/empty-state.js';
+import { emptyStateHTML } from '/utils/empty-state.ts';
 import { openModal, refocusAfterRender } from '/components/modal.js';
 import { moduleAccess } from '/permissions.js';
 import { scheduleUndoableDelete } from '/utils/ux.js';

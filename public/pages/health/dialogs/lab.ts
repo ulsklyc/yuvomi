@@ -8,7 +8,7 @@ import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { live } from 'lit-html/directives/live.js';
 import { draw, foreign } from '/utils/lit-draw.ts';
-import { todayKey } from '/shared/date.js';
+import { todayKey } from '/shared/date.ts';
 import { openModal, confirmOverModal, reportFieldError, reportFieldErrors, constraintErrors, refocusAfterRender, dialogInitialFocus } from '/components/modal.js';
 import { rowActionHtml } from '/utils/row-action.js';
 import { deriveFlag, analyteNames, defaultTrendAnalyte } from '/utils/health-labs.js';

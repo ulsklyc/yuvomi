@@ -61,7 +61,7 @@ export type DashboardRefresh = () => void | Promise<void>;
 // --------------------------------------------------------
 
 // Der Standard-Satz und die reine Logik darauf liegen in
-// `/utils/dashboard-widgets.js` - sie tragen eine Zusicherung über die
+// `/utils/dashboard-widgets.ts` - sie tragen eine Zusicherung über die
 // Reihenfolge und mussten dafür ohne Shell testbar sein. Was hier bleibt,
 // hängt an Haushaltskontext und Modul-Schaltern.
 

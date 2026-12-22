@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Modul: Lucide-Scope-Patch
  * Zweck: `lucide.createIcons({ el })` bekommt echtes Scoping.
@@ -26,6 +27,7 @@
   const orig = lucide.createIcons;
   // Dieselbe Zeile wie pascalize() in utils/lucide-icons.js (und im
   // Vendor-Build): was dort auflöst, löst hier auch auf.
+  /** @param {string} name */
   const toPascal = (name) => String(name)
     .replace(/(\w)(\w*)(_|-|\s*)/g, (_all, head, tail) => head.toUpperCase() + tail.toLowerCase());
 
@@ -33,13 +35,20 @@
   // Zeichen einzeln aus seinen Pfaden zusammen (`createElement`, ~80 ms bei
   // 4x CPU). Jetzt einmal je Name gebaut und danach geklont - der Klon ist
   // derselbe Baum, die Attribute des Platzhalters kommen wie bisher darauf.
+  /** @type {Map<string, Element>} */
   const templates = new Map();
+  /**
+   * @param {string} key
+   * @param {unknown} icon  Bauplan aus `lucide.icons`
+   * @returns {Element}
+   */
   const iconFor = (key, icon) => {
     let tpl = templates.get(key);
-    if (!tpl) { tpl = lucide.createElement(icon); templates.set(key, tpl); }
-    return tpl.cloneNode(true);
+    if (!tpl) { tpl = /** @type {Element} */ (lucide.createElement(icon)); templates.set(key, tpl); }
+    return /** @type {Element} */ (tpl.cloneNode(true));
   };
 
+  /** @param {Element} node  Platzhalter mit `data-lucide` */
   const replaceScoped = (node) => {
     const name = node.getAttribute('data-lucide');
     if (name == null) return;
@@ -60,11 +69,12 @@
     node.replaceWith(svg);
   };
 
+  /** @param {{ el?: (ParentNode & { getAttribute?: Element['getAttribute'] }) | null, [option: string]: unknown }} [opts] */
   const scopedCreateIcons = (opts = {}) => {
     const { el, ...rest } = opts;
     const canScope = el && typeof el.querySelectorAll === 'function';
     if (!canScope) return orig(rest);
-    if (typeof el.getAttribute === 'function' && el.getAttribute('data-lucide') != null) replaceScoped(el);
+    if (typeof el.getAttribute === 'function' && el.getAttribute('data-lucide') != null) replaceScoped(/** @type {Element} */ (el));
     for (const node of el.querySelectorAll('[data-lucide]')) replaceScoped(node);
   };
   // DIE MARKE SAGT, DASS `el` GILT (#3319). `draw()` (utils/lit-draw.ts)

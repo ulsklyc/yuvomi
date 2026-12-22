@@ -2,7 +2,7 @@
  * Part of the tasks page; the entry and the order of the layers: tasks/index.ts.
  */
 
-import { todayKey } from '/shared/date.js';
+import { todayKey } from '/shared/date.ts';
 import { taskHooks, state, RECENT_FILTERS_KEY, RECENT_FILTERS_MAX, ASSIGNED_TO_ME_KEY, GROUP_MODE_KEY, GROUP_MODES } from './state.ts';
 import { actingAsDisplay } from './access.ts';
 import type { Task, TaskFilters } from './types.ts';

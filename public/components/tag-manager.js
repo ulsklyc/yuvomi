@@ -1,7 +1,7 @@
 /**
  * Modul: Tag-Manager Web Component (<yuvomi-tag-manager>)
  * Zweck: Aufgaben-Tags haushaltsweit umbenennen, zusammenführen und entfernen (#586).
- * Abhängigkeiten: /api.js, /i18n.js, /utils/html.js
+ * Abhängigkeiten: /api.js, /i18n.js, /utils/html.ts
  *
  * Bewusst NICHT der generische category-manager, obwohl die Zeilen ähnlich
  * aussehen. Der verwaltet eine Registry: er legt an, sortiert und sperrt das
@@ -21,10 +21,10 @@
 import { api } from '/api.js';
 import { errorSentence, isGone } from '/utils/friendly-error.js';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { esc } from '/utils/html.ts';
 import { rowMenuHtml } from '/utils/row-action.js';
 import { installPopoverMenus } from '/utils/popover-menu.js';
-import { holdUntilStyled } from '/utils/component-style.js';
+import { holdUntilStyled } from '/utils/component-style.ts';
 import { isImeComposing } from '/utils/ux.js';
 
 /**

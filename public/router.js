@@ -9,16 +9,16 @@ import { canAccessNavModule, navModuleAccess, setExtensionNavMap } from '/permis
 import { setExtensionModules, selectThirdPartyModuleList } from '/utils/extension-widgets.js';
 import { initExtensionI18n, moduleDisplayLabel, reloadExtensionLocales } from '/utils/extension-i18n.js';
 import { clearApiCache, onServiceWorkerUpdate, UPDATE_RELOAD_DELAY_MS } from '/sw-register.js';
-import { forgetLayoutHint } from '/utils/dashboard-layout-hint.js';
+import { forgetLayoutHint } from '/utils/dashboard-layout-hint.ts';
 import { initI18n, getLocale, t, formatTime, setWeekStart } from '/i18n.js';
-import { dateText } from '/utils/date-format.js';
-import { esc } from '/utils/html.js';
+import { dateText } from '/utils/date-format.ts';
+import { esc } from '/utils/html.ts';
 import { initials } from '/utils/initials.js';
-import { emptyHintEl, emptyStateEl } from '/utils/empty-state.js';
+import { emptyHintEl, emptyStateEl } from '/utils/empty-state.ts';
 import { wireScrollFade, wireCollapsingHeader, watchNavCapsuleHeight, bindNavMinimize } from '/utils/ux.js';
 import { glideSidebar } from '/utils/sidebar-glide.js';
 import { TOAST_SURFACES } from '/utils/toast-surface.js';
-import { inertOutside } from '/utils/background-inert.js';
+import { inertOutside } from '/utils/background-inert.ts';
 import { showToast, endModuleFeedback, feedbackScope } from '/utils/toast-show.js';
 import * as shellNavigation from '/shell/navigation.ts';
 import * as shellModules from '/shell/modules.ts';
@@ -27,7 +27,7 @@ import { unknownPathDetour, publicPathDetour, detourPaths } from '/utils/unknown
 import { createNavigate, prefetchPathOf, focusMainAfterNavigation, unlessAborted, isCurrentAddress } from '/utils/router-navigate.js';
 import { pageMountTarget } from '/utils/page-mount.js';
 import { unhandledErrorSentence } from '/utils/friendly-error.js';
-import { BULK_PILL_LAYER, clearBulkPill } from '/utils/bulk-pill.js';
+import { BULK_PILL_LAYER, clearBulkPill } from '/utils/bulk-pill.ts';
 import { dismissFilterPopovers } from '/utils/filter-sheet.js';
 import { watchToastPlacement } from '/utils/toast-placement.js';
 import { COMPOSITION_MODES } from '/utils/page-layout.js';
@@ -35,17 +35,17 @@ import { applyModuleColorOverrides } from '/utils/module-color-overrides.js';
 import { init as initReminders, stop as stopReminders } from '/reminders.js';
 import { initPush, stopPush, reportWallPauseState } from '/push.js';
 import { numberLocaleFor } from '/utils/region-presets.ts';
-import { setDisplayTimeZone, zonedDateKey } from '/shared/timezone.js';
+import { setDisplayTimeZone, zonedDateKey } from '/shared/timezone.ts';
 import { rememberZonePrefs, forgetZonePrefs, noteZoneDecision } from '/utils/household-zone-hint.js';
 import { isKitchenRoute, getLastKitchenRoute } from '/utils/kitchen-tabs.js';
 import { ensurePopoverApi } from '/utils/popover-support.js';
 import { swapPage, swapTheme } from '/utils/view-transition.js';
 import { moduleAccentToken, moduleAccentVar } from '/utils/module-accent.js';
-import { brandMarkSvg } from '/utils/brand-mark.js';
+import { brandMarkSvg } from '/utils/brand-mark.ts';
 import { getLastHealthRoute, HEALTH_ROUTES } from '/utils/health-tabs.js';
 import { SCHEDULE_ROUTES } from '/utils/schedule-tabs.js';
 import { activityType } from '/utils/health-activity.js';
-import { localizeBirthdayEvent } from '/utils/birthday-event.js';
+import { localizeBirthdayEvent } from '/utils/birthday-event.ts';
 import {
   SEARCH_SECTIONS, NEW_ACTIONS, searchResultCount, markSegments, paletteCommands, paletteStatusText,
   readRecent, rememberRecent, visibleRecent, forgetAllRecent, RECENT_MAX,
@@ -55,7 +55,7 @@ import { renderSkeletonList } from '/utils/skeleton.js';
 import { wirePaletteCombobox } from '/utils/palette-combobox.js';
 import { triggerPageFab, syncFabName, fabActionLabel } from '/utils/fab.js';
 import { hasLeaveGuard, mayLeave } from '/utils/leave-guard.js';
-import { createUpdateFlow, isUserBusy } from '/utils/app-update.js';
+import { createUpdateFlow, isUserBusy } from '/utils/app-update.ts';
 import { createStartHandoff } from '/utils/start-handoff.js';
 import { showSessionUnreachable, showPageUnreachable, isUnreachableFailure } from '/utils/session-unreachable.js';
 import { createOfflineSession } from '/utils/offline-session.js';
@@ -83,11 +83,11 @@ import {
   noteRestoringScroll,
 } from '/utils/scroll-restore.js';
 import { openModal, confirmModal, closeModal, bindModalsToPage, leaveModalRoute } from '/components/modal.js';
-import { createDisplaySettingsSync } from '/utils/display-settings-sync.js';
+import { createDisplaySettingsSync } from '/utils/display-settings-sync.ts';
 import { armScreensaver, disarmScreensaver } from '/components/photo-screensaver.js';
 import { installPopoverMenus } from '/utils/popover-menu.js';
 import { placeSidebarNavItems, splitPinnedNavItems } from '/utils/sidebar-pinned.js';
-import { prefersInkText } from '/utils/contrast.js';
+import { prefersInkText } from '/utils/contrast.ts';
 import { handleMasterDetailPopstate } from '/utils/master-detail.js';
 import '/components/datepicker.js';
 import { NAV_ICONS, MODULE_ICON, moduleIconEl } from '/nav-icons.js';
@@ -128,12 +128,12 @@ let navMinimizer = null;
 // Seitenblatt laedt der Router es nur hier und wartet darauf (loadPageStyle).
 const AUTH_STYLE = '/styles/auth.css';
 const ROUTES = [
-  { path: '/login',    page: '/pages/login.js',    requiresAuth: false, module: null, style: AUTH_STYLE, titleKey: null },
-  { path: '/setup',    page: '/pages/setup.js',    requiresAuth: false, module: null, style: AUTH_STYLE, titleKey: null },
-  { path: '/forgot-password', page: '/pages/forgot-password.js', requiresAuth: false, module: null, style: AUTH_STYLE, titleKey: 'forgotPassword.title' },
-  { path: '/reset-password',  page: '/pages/reset-password.js',  requiresAuth: false, module: null, style: AUTH_STYLE, titleKey: 'resetPassword.title' },
-  { path: '/join',     page: '/pages/join.js',     requiresAuth: false, module: null, style: AUTH_STYLE, titleKey: 'join.title' },
-  { path: '/pair',     page: '/pages/pair-display.js', requiresAuth: false, module: null, style: AUTH_STYLE, titleKey: 'pairDisplay.title' },
+  { path: '/login',    page: '/pages/login/index.ts',    requiresAuth: false, module: null, style: AUTH_STYLE, titleKey: null },
+  { path: '/setup',    page: '/pages/setup/index.ts',    requiresAuth: false, module: null, style: AUTH_STYLE, titleKey: null },
+  { path: '/forgot-password', page: '/pages/forgot-password/index.ts', requiresAuth: false, module: null, style: AUTH_STYLE, titleKey: 'forgotPassword.title' },
+  { path: '/reset-password',  page: '/pages/reset-password/index.ts',  requiresAuth: false, module: null, style: AUTH_STYLE, titleKey: 'resetPassword.title' },
+  { path: '/join',     page: '/pages/join/index.ts',     requiresAuth: false, module: null, style: AUTH_STYLE, titleKey: 'join.title' },
+  { path: '/pair',     page: '/pages/pair-display/index.ts', requiresAuth: false, module: null, style: AUTH_STYLE, titleKey: 'pairDisplay.title' },
   { path: '/',         page: '/pages/dashboard/index.ts', requiresAuth: true, module: 'dashboard', titleKey: 'dashboard.title' },
   { path: '/tasks',    page: '/pages/tasks/index.ts', requiresAuth: true, module: 'tasks',     titleKey: 'nav.tasks' },
   { path: '/shopping', page: '/pages/shopping/index.ts', requiresAuth: true, module: 'shopping',  titleKey: 'nav.shopping' },
@@ -162,11 +162,11 @@ const ROUTES = [
 // Sicht innerhalb der Sektion, kein eigener Ort - dieselbe Begründung, aus der
 // beide auch nur einen `module:`-Wert tragen.
 const SETTINGS_ROUTES = [
-  { path: '/settings', page: '/pages/settings.js', requiresAuth: true, module: 'settings', titleKey: 'nav.settings' },
-  ...SETTINGS_LEAVES.map(({ path }) => ({ path, page: '/pages/settings.js', requiresAuth: true, module: 'settings', titleKey: 'nav.settings' })),
+  { path: '/settings', page: '/pages/settings/index.ts', requiresAuth: true, module: 'settings', titleKey: 'nav.settings' },
+  ...SETTINGS_LEAVES.map(({ path }) => ({ path, page: '/pages/settings/index.ts', requiresAuth: true, module: 'settings', titleKey: 'nav.settings' })),
   // Vom IA-Umbau verschobene Blätter: als Route registriert, damit ein alter
   // Bookmark überhaupt matcht. settings.js leitet dann auf den neuen Pfad um.
-  ...RENAMED_SETTINGS_SOURCE_PATHS.map((path) => ({ path, page: '/pages/settings.js', requiresAuth: true, module: 'settings', titleKey: 'nav.settings' })),
+  ...RENAMED_SETTINGS_SOURCE_PATHS.map((path) => ({ path, page: '/pages/settings/index.ts', requiresAuth: true, module: 'settings', titleKey: 'nav.settings' })),
 ];
 
 ROUTES.push(...SETTINGS_ROUTES);
@@ -526,10 +526,10 @@ const moduleCache = new Map();
 // Ordner `pages/<modul>/` mit `index.ts` als einzigem Einstieg (die Route nennt
 // dann '/pages/<modul>/index.ts'); Teile im Ordner laedt die Seite selbst per
 // `import()`, sie sind privat (depcruise page-private). Kein Modul steht in
-// beiden Formen (test:page-folders). Nach der letzten Seite faellt die erste
-// Form aus der Liste.
+// beiden Formen (test:page-folders). Seit den Konto-Seiten (Phase 4, R4) gibt
+// es nur noch die Ordnerform; die erste Form ist aus der Liste gefallen.
 // --------------------------------------------------------
-const PAGE_LOADERS = import.meta.glob(['./pages/*.js', './pages/*/index.ts']);
+const PAGE_LOADERS = import.meta.glob('./pages/*/index.ts');
 
 /** @type {Record<string, string> | null} */
 let _pageUrls = null;
@@ -575,7 +575,7 @@ function loadPageModule(pagePath) {
 // Veraltete Shell nach SW-Update (#616)
 //
 // Der Browser führt pro Dokument genau eine Modul-Map. Ist ein geteiltes Modul
-// (z. B. /utils/empty-state.js) einmal geladen, wird jeder spätere Import
+// (z. B. /utils/empty-state.ts) einmal geladen, wird jeder spätere Import
 // dagegen gebunden - auch der eines Seitenmoduls, das der neue Service Worker
 // frisch vom Netz geholt hat. Nach einem Update im laufenden Tab trifft dann
 // neues Seitenmodul auf alte Abhängigkeit, und ein in der neuen Version
@@ -1179,7 +1179,7 @@ function allRoutes() {
       thirdPartyModule: module,
     }));
   const settingsRoutes = extensionSettingsPaths().map((path) => ({
-    path, page: '/pages/settings.js', requiresAuth: true, module: 'settings', titleKey: 'nav.settings',
+    path, page: '/pages/settings/index.ts', requiresAuth: true, module: 'settings', titleKey: 'nav.settings',
   }));
   return [...ROUTES, ...settingsRoutes, ...moduleRoutes];
 }

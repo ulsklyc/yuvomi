@@ -2,15 +2,15 @@
  * Part of the budget page; the entry and the order of the layers: budget/index.ts.
  */
 
-import { budgetChartCategory } from '/shared/budget-chart-category.js';
+import { budgetChartCategory } from '/shared/budget-chart-category.ts';
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { redrawList, collapseRow } from '/utils/list-motion.js';
-import { todayKey } from '/shared/date.js';
+import { todayKey } from '/shared/date.ts';
 import { sortLedger } from '/utils/ledger-order.js';
-import { emptyStateHTML, searchEmptyHTML } from '/utils/empty-state.js';
+import { emptyStateHTML, searchEmptyHTML } from '/utils/empty-state.ts';
 import { renderAvatarStack } from '/components/user-multi-select.js';
 import { compareMembers, memberRanks, memberRankOf } from '/utils/member-order.js';
 import { state, budgetMod, budgetHooks } from '../state.ts';

@@ -4,7 +4,7 @@
  *          the document by server/openapi/schemas.js. Moved unchanged from
  *          there; the document order is the order of this object.
  */
-import { MAX_QUICK_LINK_URL_LENGTH } from '../../../public/shared/quick-link-url.js';
+import { MAX_QUICK_LINK_URL_LENGTH } from '../../../public/shared/quick-link-url.ts';
 import { MAX_SHORT } from '../../api/formats.ts';
 import { MAX_QUICK_LINK_ORDER } from '../array-limits.js';
 import { optionalHexColor } from './helpers.ts';

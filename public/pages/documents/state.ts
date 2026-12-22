@@ -2,7 +2,7 @@
  * Part of the documents page; the entry and the order of the layers: documents/index.ts.
  */
 
-import { DOCUMENT_SORTS, defaultSortDirection } from '/utils/document-facets.js';
+import { DOCUMENT_SORTS, defaultSortDirection } from '/utils/document-facets.ts';
 import type { DocumentsHooks, DocumentsPageState, DocumentsPageVars, SortDirection } from './types.ts';
 
 // Sortierschlüssel der Liste (utils/document-facets.js). `updated` spiegelt

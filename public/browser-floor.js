@@ -1,3 +1,4 @@
+// @ts-check
 // Die Browser-Untergrenze, als erstes Skript im <head> von index.html,
 // offline.html und browser-too-old.html (Phase 1a, Abschnitt E; Entscheidung
 // 11 des Umbaufahrplans).
@@ -31,7 +32,7 @@
 // gerade den aeltesten Browsern fehlt - ohne ihn liefe die Hinweisseite sonst
 // in den Zweig der App und laede sich selbst neu.
 (function () {
-  var capable = typeof CSSLayerBlockRule !== 'undefined' && typeof Object.hasOwn === 'function';
+  var capable = typeof CSSLayerBlockRule !== 'undefined' && typeof /** @type {{ hasOwn?: unknown }} */ (Object).hasOwn === 'function';
   if (document.documentElement.hasAttribute('data-browser-floor-notice')) {
     if (capable) location.replace('/');
   } else if (!capable) {

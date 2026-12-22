@@ -4,16 +4,16 @@
 
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
-import { REQUIRED_MARK } from '/utils/html.js';
+import { REQUIRED_MARK } from '/utils/html.ts';
 import { foreign, fieldDefault } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { renderSkeletonList } from '/utils/skeleton.js';
 import { shiftTypeLabel } from '/utils/shift-label.js';
-import { todayKey } from '/shared/date.js';
+import { todayKey } from '/shared/date.ts';
 import { advancedSectionMarkup } from '/utils/fold-markup.ts';
 import { rowMenuHtml } from '/utils/row-action.js';
 import { formSwitchRowHtml } from '/components/toggle-row.ts';
-import { colorPickerHtml } from '/utils/color-picker.js';
+import { colorPickerHtml } from '/utils/color-picker.ts';
 import { reminderOffsetOptions } from '/utils/schedule-reminder-offset.js';
 import { scheduleMod } from './state.ts';
 import { option } from './form-values.ts';

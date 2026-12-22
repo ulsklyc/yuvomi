@@ -5,14 +5,14 @@
 
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { dateText } from '/utils/date-format.js';
+import { dateText } from '/utils/date-format.ts';
 import { html } from 'lit-html';
 import { repeat } from 'lit-html/directives/repeat.js';
 import { draw } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { formatMoney } from '/utils/money.js';
 import { attachOverlay } from '/utils/overlay-history.js';
-import { inertOutside } from '/utils/background-inert.js';
+import { inertOutside } from '/utils/background-inert.ts';
 import { inventoryState } from '../state.ts';
 import { currentMonthStr, ROLES, roleLabel, formatMonthLabel, addMonths } from '../common.ts';
 import type { BudgetEntry, InventoryItem, PickedBooking } from '../types.ts';
