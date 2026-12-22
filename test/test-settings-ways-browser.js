@@ -413,7 +413,8 @@ test('when the window grows past the split, the list moves aside and a sheet ope
     await settings.update(LONG_SHEET);
     await settings.page.setViewport(DESKTOP);
     await settings.page.waitForFunction((nav) => (document.querySelector(nav)?.getClientRects().length ?? 0) > 0, { polling: 50, timeout: 3000 }, NAV);
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    // What watches the width runs in the frame that lays the page out, and writes the address there.
+    await settings.page.evaluate(() => new Promise((resolve) => { requestAnimationFrame(() => requestAnimationFrame(resolve)); }));
     assert.equal((await place(settings)).address, LONG_SHEET);
   } finally {
     await settings.page.setViewport(DESKTOP);
