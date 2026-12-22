@@ -2392,6 +2392,15 @@ test('#3493: ein Neubeginn ohne recurrence_confirm wartet nicht auf Bestaetigung
   assert.equal(r.body.data.recurrence_confirm, 0);
 });
 
+test('#3493: ein Neubeginn ueber PUT /:id/series ohne recurrence_confirm wartet auch nicht', async () => {
+  const { anchor, now } = await endedSeries3493({ recurrence_confirm: 1 });
+  await call('PUT', `/${anchor}`, { body: { is_recurring: false } });
+  const later = rows3493(anchor).find((row) => row.date.startsWith(addMonths1546(now, -1)));
+  const r = await call('PUT', `/${later.id}/series`, { body: { is_recurring: true } });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.data.recurrence_confirm, 0);
+});
+
 // ── #3489: bestaetigte Vorkommen ─────────────────────────────────────────────────
 const month3489 = (/** @type {any} */ anchor, month = '2090-03') => occurrences(anchor).filter((/** @type {any} */ r) => r.startsWith(month));
 /** @returns {any} */
