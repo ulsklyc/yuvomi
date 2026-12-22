@@ -712,6 +712,8 @@ const LAN_BLOCKED = {
 /** Die Gegenrichtung: Schalter, die ab Werk OFFEN stehen (Default true). */
 const LAN_OPEN = {
   DMS_ALLOW_PRIVATE_NETWORK: { en: /Paperless and Papra are the exception/, de: /Paperless und Papra sind die Ausnahme/ },
+  IMMICH_ALLOW_PRIVATE_NETWORK: { en: /exception, and so are Immich/, de: /Ausnahme, ebenso Immich/ },
+  WEBDAV_BACKUP_ALLOW_PRIVATE_NETWORK: { en: /so are .*WebDAV backup target/, de: /ebenso .*WebDAV-Backup-Ziel/ },
 };
 
 /**
@@ -817,8 +819,8 @@ test('der Guard aus (6) erkennt den Schaden, gegen den er gebaut ist', () => {
   // Die LAN-Zeile verliert einen Schalter, und .env.example bekommt einen neuen.
   const f3 = factFindings(withReadme('en', 'notification channels (webhook, Gotify, ntfy), ', ''));
   assert.ok(hit(f3, /README\.md: die LAN-Zeile nennt NOTIFICATION_ALLOW_PRIVATE_NETWORK nicht/), f3.join(' | '));
-  const f4 = factFindings({ ...real, envExample: real.envExample + '\n# IMMICH_ALLOW_PRIVATE_NETWORK=false\n' });
-  assert.ok(hit(f4, /IMMICH_ALLOW_PRIVATE_NETWORK=false steht in \.env\.example, aber nicht in LAN_BLOCKED/), f4.join(' | '));
+  const f4 = factFindings({ ...real, envExample: real.envExample + '\n# EXAMPLE_ALLOW_PRIVATE_NETWORK=false\n' });
+  assert.ok(hit(f4, /EXAMPLE_ALLOW_PRIVATE_NETWORK=false steht in \.env\.example, aber nicht in LAN_BLOCKED/), f4.join(' | '));
 
   // Der Code verliert, woran die Zusage haengt.
   const f5 = factFindings({ ...real, installer: real.installer.replace("server.listen(PORT, '127.0.0.1'", "server.listen(PORT, '0.0.0.0'") });

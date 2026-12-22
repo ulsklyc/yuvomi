@@ -129,6 +129,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   in a later release. For API clients, every recipe ingredient additionally returns
   `pantry_product_id` and `pantry_product_name`, `PUT /api/v1/recipes/{id}/ingredient-match` takes
   `pantryProductId`, and `products` in `GET /api/v1/pantry` returns `match_count`.
+- **The WebDAV backup target and the Immich server can be limited to public addresses.** A NAS or
+  an Immich server on the home network keeps working as before. To allow only public addresses for
+  a server entered in Settings, set `WEBDAV_BACKUP_ALLOW_PRIVATE_NETWORK=false` or
+  `IMMICH_ALLOW_PRIVATE_NETWORK=false`; an address set in `WEBDAV_BACKUP_URL` or `IMMICH_URL` stays
+  allowed. Link-local addresses (`169.254.0.0/16`, `fe80::/10`), where cloud hosts serve their
+  credentials, are refused in every setting. Neither connection follows a redirect to another
+  server any more: the test names the status instead, so enter the final address. Immich may still
+  redirect from `http` to `https` on the same host. A backup server that stops answering now ends
+  the upload with a timeout instead of holding it open.
 
 ### Deprecated
 - **The batch fields of a recipe's pantry link (`/api/v1/recipes`) are deprecated and will be
