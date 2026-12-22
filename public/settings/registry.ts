@@ -1085,11 +1085,6 @@ export function currentSettingsPath(path: string): string {
   return MOVED_SETTINGS_PATHS[path]?.path ?? path;
 }
 
-/** The section that an old path points to (or null). */
-export function movedSettingsSection(path: string): string | null {
-  return MOVED_SETTINGS_PATHS[path]?.section ?? null;
-}
-
 /**
  * The full new address of an old path: sheet + `?section=`; the remaining parameters (OAuth result,
  * `?option=`) stay. A resolved sheet (`modules-options`) follows a passed option into the section
@@ -1139,7 +1134,7 @@ export function settingsSectionUrl(sheet: SettingsLeaf, sectionId: string): stri
 }
 
 /** From how many sections a sheet shows jump marks: MORE than three. */
-export const SHEET_JUMP_MIN_SECTIONS = 4;
+const SHEET_JUMP_MIN_SECTIONS = 4;
 
 /**
  * The jump marks of a sheet: per visible section its id, name and address.
@@ -1211,7 +1206,7 @@ export function readStoredSettingsDestination(user: SettingsUser | null | undefi
  * mobile, a5 P1). The mark sits in the history state, not in storage: it applies exactly to this entry
  * and survives a reload. The rest of the state (`path`, `scrollKey`) stays.
  */
-export const SETTINGS_OVERVIEW_MARK = 'settingsOverview';
+const SETTINGS_OVERVIEW_MARK = 'settingsOverview';
 
 export function settingsOverviewShown(state: Record<string, unknown> | null | undefined): boolean {
   return Boolean(state && typeof state === 'object' && state[SETTINGS_OVERVIEW_MARK] === true);
@@ -1241,7 +1236,7 @@ export function markSettingsOverviewEntry(
  * Comparison form of the search: lower case, diacritics removed, so that "wetter" also finds "Wetter"
  * and "prazdniny" also "prázdniny".
  */
-export function normalizeSettingsSearch(value: string | null | undefined): string {
+function normalizeSettingsSearch(value: string | null | undefined): string {
   return String(value ?? '')
     .toLowerCase()
     .normalize('NFD')
