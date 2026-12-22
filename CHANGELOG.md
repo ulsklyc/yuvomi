@@ -21,8 +21,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   against a live response instead of the spec.
 - **A recurring budget series can now have an end date.** The recurring-entry dialog
   has a new "End on (optional)" date field. Once the end date passes, the series stops
-  generating new occurrences and later ones that are still open go. Entries you confirmed and
-  entries booked before today are kept. The end date does not apply to transfers.
+  generating new occurrences and later ones that are still open go. Entries booked
+  before today are kept, and in a series that waits for your confirmation the confirmed ones too. The
+  end date does not apply to transfers.
   The end date is also accepted by `PUT /api/v1/budget/{id}/series` and
   `POST /api/v1/budget` for new recurring entries. An empty string clears the date.
   (Refs #1742)

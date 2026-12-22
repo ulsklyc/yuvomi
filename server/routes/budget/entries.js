@@ -579,12 +579,45 @@ router.post('/', validateRequest(), (req, res) => {
 });
 
 /**
+ * Wird die Bestaetigung einer Serie umgeschaltet, ziehen die Vorkommen ab heute
+ * mit; bestaetigte bleiben gebucht (#1742). Bliebe beim Einschalten alles
+ * gebucht stehen, gaelte jedes erzeugte Vorkommen danach als bestaetigt.
+ * @param {any} database
+ * @param {any} anchor  der Anker VOR der Aenderung
+ * @param {number} confirm  der neue Schalter
+ */
+function applySeriesConfirm(database, anchor, confirm) {
+  if (confirm === anchor.recurrence_confirm) return;
+  database.prepare(`
+    UPDATE budget_entries SET is_pending = ?
+     WHERE recurrence_parent_id = ? AND date >= ? AND (is_pending = 1 OR ? = 0)
+  `).run(confirm, anchor.id, todayKey(database), anchor.recurrence_confirm);
+}
+
+/**
+ * Die bestaetigten Vorkommen ab heute: gebucht, also behalten sie alles, auch
+ * ihre Zustaendigen (#1742). VOR einer Aenderung lesen - danach ist
+ * `is_pending` beim Ausschalten der Bestaetigung ueberschrieben.
+ * @param {any} database
+ * @param {any} anchor
+ * @returns {Set<number>}
+ */
+function confirmedOccurrenceIds(database, anchor) {
+  if (!anchor.recurrence_confirm) return new Set();
+  return new Set(database.prepare(
+    `SELECT e.id FROM budget_entries e WHERE e.recurrence_parent_id = ? AND e.date >= ?${bookedOnly('e')}`
+  ).pluck().all(anchor.id, todayKey(database)));
+}
+
+/**
  * Das Enddatum einer Serie setzen oder loeschen (#1742): in die Definition, und
  * was nach dem Ende liegt und noch nicht gebucht ist, faellt weg: ausstehende
  * Vorkommen (is_pending = 1) jeden Datums und die uebrigen ab heute. In einer
  * Serie mit Bestaetigung heisst "nicht ausstehend" bestaetigt, dahinter steht
  * eine Zahlung - solche Zeilen bleiben immer, wie alles vor heute Gebuchte.
- * Eine beendete Serie hat keine Definition - dann geschieht nichts.
+ * Eine beendete Serie hat keine Definition - dann geschieht nichts. Auch ein
+ * unveraendert mitgeschicktes Ende raeumt nicht erneut auf: ein Vorkommen kann
+ * inzwischen einzeln dahinter verschoben worden sein.
  *
  * VOR freezeSeriesPast() aufrufen: es kappt am gespeicherten Ende und buchte
  * mit dem alten Vorkommen nach dem neuen.
@@ -593,7 +626,8 @@ router.post('/', validateRequest(), (req, res) => {
  * @param {string|null} endDate  YYYY-MM-DD; null loescht das Enddatum
  */
 function applySeriesEnd(database, anchorId, endDate) {
-  const { changes } = database.prepare('UPDATE budget_series SET end_date = ? WHERE anchor_id = ?').run(endDate, anchorId);
+  const { changes } = database.prepare('UPDATE budget_series SET end_date = ? WHERE anchor_id = ? AND end_date IS NOT ?')
+    .run(endDate, anchorId, endDate);
   if (!changes || !endDate) return;
   database.prepare(`
     DELETE FROM budget_entries
@@ -821,6 +855,8 @@ router.put('/:id/series', validateRequest(), (req, res) => {
     || finalRecurring !== parent.is_recurring
     || startChanged;
 
+  const confirmedIds = confirmedOccurrenceIds(db.get(), parent);
+
   withTx(db.get(), () => {
     // 0. DIE VERGANGENHEIT EINFRIEREN, solange das alte Raster noch gilt
     //    (Entscheidung in #1585). Ab Schritt 4 entsteht vor heute nichts mehr
@@ -973,7 +1009,7 @@ router.put('/:id/series', validateRequest(), (req, res) => {
       const future = db.get().prepare(
         'SELECT id FROM budget_entries WHERE recurrence_parent_id = ? AND date >= ?'
       ).all(parentId, cutoffDate);
-      for (const row of future) replaceResponsibles(row.id, req.body.responsible_user_ids);
+      for (const row of future) if (!confirmedIds.has(row.id)) replaceResponsibles(row.id, req.body.responsible_user_ids);
     });
   }
 
@@ -1214,8 +1250,9 @@ router.put('/:id', validateRequest(), (req, res) => {
     // `seriesDatesInMonth()` liest bei NULL `start_date` genauso).
     const becomingSeries = !entry.is_recurring && finalRecurring && entry.recurrence_parent_id == null;
     // An einer laufenden Serie gilt das Enddatum wie der Rhythmus fuer die ganze
-    // Serie, und ihr Starttag steht in der Definition (#1545).
-    const endDateProvided = endDateRaw !== undefined && Boolean(becomingSeries || runningSeries);
+    // Serie, und ihr Starttag steht in der Definition (#1545). Eine
+    // Ueberweisungsserie kennt kein Ende: hier traefe es nur eine Haelfte.
+    const endDateProvided = endDateRaw !== undefined && !entry.transfer_entry_id && Boolean(becomingSeries || runningSeries);
     const seriesStart = (runningSeries && runningSeries.start_date) || (date ?? entry.date);
     if (endDateProvided && vEndDate.value && vEndDate.value < seriesStart) {
       return refuse(res, [refusal('series_end_before_start', "The end date can't be before the start date.")]);
@@ -1279,6 +1316,7 @@ router.put('/:id', validateRequest(), (req, res) => {
         refreshLoanStatus(linkedPayment.loan_id);
       }
 
+      if (runningSeries) applySeriesConfirm(database, entry, finalConfirm);
       if (gridChanged) {
         database.prepare('DELETE FROM budget_entries WHERE recurrence_parent_id = ? AND date >= ?')
           .run(id, cutoffDate);
