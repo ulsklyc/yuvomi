@@ -427,13 +427,3 @@ export function settingsShellSource() {
     .join('\n')
     .replace(/^export (?!async function renderSettingsShell\b|const __test\b)/gm, '');
 }
-
-/**
- * TRANSITIONAL: the settings page (public/pages/settings/index.ts, settings.js before R1 1b) as
- * the suites that read it as text knew it: typed code with the room of the types closed up.
- * Goes with the settings page text readers (R1, 3a/3b).
- * @returns {string}
- */
-export function settingsPageSource() {
-  return typesClosedUp(readFileSync(join(PAGES_DIR, 'settings', 'index.ts'), 'utf8'));
-}

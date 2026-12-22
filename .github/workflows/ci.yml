@@ -155,28 +155,15 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # THE BROWSER JOB OF CI. The other browser suites hang in `test:document-guards`
-  # and run by hand only (about 80 minutes, docs/test-suites.md). Since 23.9.2026
-  # test:fasting-browser runs here: it was red in 4 of 15 journal tests since
-  # 05e6ef250 without anyone seeing it. It takes about 7 minutes alone and runs as
-  # its own job, in parallel with the tests. Since Phase 3 (renderer probe, plan
-  # decision E3) the same job also runs the probe suites: test:quick-links-browser
-  # (the quick-links manager, the editor the probe rebuilds) and
-  # test:component-harness (one module in an empty page), and since P1
-  # test:modal-signal-browser (the dialog signal of modal.js), and since Phase 4 R1 3a
-  # test:settings-shell-browser (the settings frame's behaviour),
-  # test:passkey-card-browser (focus and status line of the passkey card), and since R4
-  # test:router-shell-browser (the shell the router draws around a page). Branch
-  # protection does not name this job: until 22.12.2026 this comment said it did, and a
-  # red run could be merged. It counts through the job "CI gate" below.
-  # One Node version is enough: the suites measure the document in the browser,
-  # not the runtime; 24.x is the one of the image. Chromium comes with `npm ci`
-  # (puppeteer, allowed under `allowScripts` in package.json), the harness starts
-  # it headless with --no-sandbox (test/document-guards-harness.js).
-  # 30 minutes, not 20 (08.12.2026, #3161): on the slower runner pool the job
-  # took about 1210 s with the page golden master in it. The golden master grows
-  # by one page per Phase 4 step and pushed the job to 29m45s by 12.12.2026, then
-  # past the limit (#3248); it runs as its own job below since then.
+  # THE BROWSER JOBS OF CI: this one and the two below it. The other browser suites
+  # hang in `test:document-guards` and run by hand only (about 80 minutes,
+  # docs/test-suites.md). Since 23.9.2026 test:fasting-browser runs here: it was red in
+  # 4 of 15 journal tests since 05e6ef250 without anyone seeing it. It takes 10 to 11
+  # minutes. Branch protection names none of the three; they count through the job
+  # "CI gate" below. One Node version is enough: the suites measure the document in the
+  # browser, not the runtime; 24.x is the one of the image. Chromium comes with `npm ci`
+  # (puppeteer, allowed under `allowScripts` in package.json), the harness starts it
+  # headless with --no-sandbox (test/document-guards-harness.js).
   fasting-browser:
     name: Fasting browser suite (Node.js 24.x)
     runs-on: ubuntu-latest
@@ -203,11 +190,46 @@ jobs:
       - name: Run the fasting browser suite
         run: npm run test:fasting-browser
 
-      # The fasting step above built the test layout (its `pretest:` script);
-      # --ignore-scripts skips the two `pretest:` rebuilds of the same tree and
-      # still runs the named scripts (npm run docs).
-      - name: Run the renderer probe browser suites
-        run: npm run --ignore-scripts test:quick-links-browser && npm run --ignore-scripts test:component-harness && npm run --ignore-scripts test:modal-signal-browser && npm run --ignore-scripts test:settings-shell-browser && npm run --ignore-scripts test:passkey-card-browser && npm run --ignore-scripts test:router-shell-browser
+  # The suites that draw one module or one page of the built app in an empty document
+  # (test/component-harness.js) or ask the router for it. Out of the fasting job since
+  # 22.12.2026: that took up to 1033 s, 276 to 328 of them these suites, and more
+  # are on their way. 20 minutes: about 9 expected with the next ones, and the slower
+  # runner pool takes longer.
+  # A NEW SUITE IS ONE LINE, in alphabetical order: while they all stood in one line,
+  # nearly every pull request with a suite collided there.
+  renderer-browser:
+    name: Renderer browser suites (Node.js 24.x)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node.js 24.x
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24.x
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build the web app (browser test layout)
+        run: npm run build:browser-tests
+
+      # --ignore-scripts: the step above built the layout, so the `pretest:` build of each
+      # suite is skipped; the named scripts still run (npm run docs).
+      - name: Run the renderer browser suites
+        run: |
+          set -e
+          npm run --ignore-scripts test:component-harness          # one module in an empty page
+          npm run --ignore-scripts test:modal-signal-browser       # the dialog signal of modal.js
+          npm run --ignore-scripts test:passkey-card-browser       # focus and status line of the passkey card
+          npm run --ignore-scripts test:quick-links-browser        # the quick-links manager
+          npm run --ignore-scripts test:router-shell-browser       # the shell the router draws around a page
+          npm run --ignore-scripts test:settings-loading-browser   # a settings sheet while it comes
+          npm run --ignore-scripts test:settings-shell-browser     # the settings frame: search, head, jump marks
+          npm run --ignore-scripts test:settings-ways-browser      # which page an address of the settings draws
 
   # Phase 4, ticket 13: the markup and computed style each page draws per seed
   # state. A page is cut only once its master stands here, green. Its own job
@@ -351,7 +373,7 @@ jobs:
   ci-gate:
     name: CI gate
     if: ${{ always() }}
-    needs: [test, fasting-browser, page-golden, typecheck, lint]
+    needs: [test, fasting-browser, renderer-browser, page-golden, typecheck, lint]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}

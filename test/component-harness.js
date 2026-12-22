@@ -129,7 +129,7 @@ async function openBarePage(harness, { locale, device, signedIn, frozenNow }, se
   await page.setViewport(DEVICES[device]);
   await page.emulateTimezone('Europe/Berlin');
   await page.setRequestInterception(true);
-  /** Answers instead of the server, keyed `METHOD pathname`. @type {Map<string, { status: number, body: unknown }>} */
+  /** Answers instead of the server, keyed `METHOD pathname`; `script`: the body is a module. @type {Map<string, { status: number, body: unknown, script?: boolean }>} */
   const stubs = new Map();
   page.on('request', (req) => {
     const path = new URL(req.url()).pathname;
@@ -137,7 +137,8 @@ async function openBarePage(harness, { locale, device, signedIn, frozenNow }, se
     const key = `${req.method()} ${path}`;
     const stubbed = stubs.get(key);
     if (stubbed) {
-      req.respond({ status: stubbed.status, contentType: 'application/json', body: JSON.stringify(stubbed.body) });
+      if (stubbed.script) req.respond({ status: stubbed.status, contentType: 'text/javascript', body: String(stubbed.body) });
+      else req.respond({ status: stubbed.status, contentType: 'application/json', body: JSON.stringify(stubbed.body) });
       return;
     }
     req.continue();
@@ -185,6 +186,16 @@ export async function openComponentPage(harness, { locale = 'en', styles = [], s
      */
     stub(method, pathname, body, status = 200) {
       stubs.set(`${method} ${pathname}`, { status, body });
+    },
+
+    /**
+     * Serves `source` as the script at `pathname` until `clear()`, as the server serves
+     * the asset of an extension module. The browser keeps a module it has loaded: a case
+     * takes an address of its own.
+     * @param {string} pathname e.g. '/api/v1/modules/assets/x/settings.js' @param {string} source
+     */
+    stubScript(pathname, source) {
+      stubs.set(`GET ${pathname}`, { status: 200, body: source, script: true });
     },
 
     /** Errors the page reported since the last `takeErrors()`. */

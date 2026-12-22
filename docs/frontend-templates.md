@@ -91,7 +91,7 @@ SortableJS moves the dragged row in the DOM itself; `repeat()` keeps two markers
 
 ## Tests run in a browser
 
-lit-html needs a real DOM; `test/mini-dom.js` is not one. A component drawn by lit is tested in a browser suite on the built app (`test:quick-links-browser`, `test:modal-signal-browser`, `test:dialog-a11y-browser`, all in `test:document-guards`; the first two also in the CI job `fasting-browser`) or in the component harness (`test:component-harness`, in both as well). A page drawn by lit is held by its golden master (`test:page-golden`, CI job `page-golden`: markup and computed style per seed state) and by behaviour suites that run the page. Node suites that read markup strings do not cover it.
+lit-html needs a real DOM; `test/mini-dom.js` is not one. A component drawn by lit is tested in a browser suite on the built app (`test:quick-links-browser`, `test:modal-signal-browser`, `test:dialog-a11y-browser`, all in `test:document-guards`; the first two also in the CI job `renderer-browser`) or in the component harness (`test:component-harness`, in both as well). A page drawn by lit is held by its golden master (`test:page-golden`, CI job `page-golden`: markup and computed style per seed state) and by behaviour suites that run the page. Node suites that read markup strings do not cover it.
 
 ## Not covered by a rule
 

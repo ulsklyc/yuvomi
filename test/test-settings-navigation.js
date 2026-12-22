@@ -76,63 +76,11 @@ import {
 import {
   parseGraceDaysInput,
 } from '../public/settings/pages/modules-countdowns.js';
-import { healthSource, settingsShellSource, settingsPageSource } from './page-files.js';
+import { healthSource } from './page-files.js';
 import { appSources } from './app-sources.js';
 
 const member = { role: 'member' };
 const admin = { role: 'admin' };
-
-test('extension settings sheet renders each section once inside its scope block', async () => {
-  const registry = await import('../public/settings/registry.ts');
-  const { __test } = await import('/settings/shell/index.ts');
-  const { installMiniDom, MiniElement } = await import('./mini-dom.js');
-  const restore = installMiniDom();
-  // The mini DOM has no selectors on purpose; this sheet only needs class lookups.
-  const { querySelector, querySelectorAll } = MiniElement.prototype;
-  const walk = (node) => (node.childNodes ?? []).flatMap((child) => [child, ...walk(child)]);
-  MiniElement.prototype.querySelectorAll = function (selector) {
-    const name = selector.replace(/^:scope > /, '').slice(1);
-    return walk(this).filter((node) => node.className?.split(' ').includes(name));
-  };
-  MiniElement.prototype.querySelector = function (selector) { return this.querySelectorAll(selector)[0] ?? null; };
-  const entry = `data:text/javascript,${encodeURIComponent(`
-    export async function render(container, { section, user, query }) {
-      container.textContent = JSON.stringify({ section, userId: user.id, source: query.get('source') });
-    }
-  `)}`;
-  registry.setExtensionSettingsModules([{
-    id: 'section-test', name: 'Section test', enabled: true, status: 'enabled',
-    settings: { entry, sections: ['household', 'mine'] },
-  }]);
-  try {
-    const path = '/settings/modules/ext/section-test';
-    const domain = SETTINGS_DOMAINS.find((item) => item.id === 'modules');
-    for (const [user, expected] of [
-      [{ id: 1, role: 'admin' }, ['mine', 'household']],
-      [{ id: 2, role: 'member' }, ['mine']],
-    ]) {
-      const content = document.createElement('div');
-      const leaf = registry.findSettingsLeaf(path, user);
-      await __test.renderLeafContent(content, leaf, domain, user, new URLSearchParams('source=direct'));
-      const scopes = [...content.querySelectorAll('.settings-scope')];
-      // R19: scope blocks (and their headings) only when the sheet has two
-      // scopes - a member sees one, and a single scope heading only stacked.
-      const blocks = expected.length > 1 ? expected : [];
-      assert.deepEqual(scopes.map((group) => group.className), blocks.map((scope) => `settings-scope settings-scope--${scope}`));
-      const hosts = content.querySelectorAll('.settings-sheet-section');
-      assert.equal(hosts.length, expected.length, 'each declared section renders once');
-      for (const [index, host] of hosts.entries()) {
-        assert.deepEqual(JSON.parse(host.textContent), { section: expected[index], userId: user.id, source: 'direct' });
-      }
-      assert.equal(content.querySelector('.settings-leaf-header__description'), null,
-        'a module without description gets no empty paragraph');
-    }
-  } finally {
-    Object.assign(MiniElement.prototype, { querySelector, querySelectorAll });
-    registry.setExtensionSettingsModules([]);
-    restore();
-  }
-});
 
 test('extension settings sheet carries the navigation name and icon of its module', async () => {
   const registry = await import('../public/settings/registry.ts');
@@ -520,16 +468,6 @@ test('two-factor card: every line and the button row keep a token gap, in every 
   for (const rule of bare) assert.doesNotMatch(rule.body, /margin|padding|min-height|height/, rule.body);
 });
 
-test('settings reuse the authenticated router user instead of blocking on auth.me', async () => {
-  const source = settingsPageSource();
-
-  assert.match(
-    source,
-    /async function refreshUser\(user\) \{\s*if \(user\) return user;/,
-    'settings should only refresh auth when the router did not provide a user',
-  );
-});
-
 test('navigation settings leaf imports without browser globals and exports render', async () => {
   const module = await import('/settings/pages/modules-navigation.js');
   assert.equal(typeof module.render, 'function');
@@ -715,13 +653,7 @@ test('die Modul-Optionen sind aufgeloest: jeder Teil steht im Blatt seines Modul
     },
   );
   for (const section of parts) assert.equal(section.adminOnly, true, `${section.id} ist haushaltweit`);
-  // Das Blatt rendert nur den Teil, den sein Traeger nennt - sonst stuende auf
-  // jedem Modulblatt die ganze Schublade.
-  const source = await readFile(new URL('../public/settings/pages/modules-options.js', import.meta.url), 'utf8');
-  assert.match(source, /renderPage\(container, preferences, container\.dataset\.part\)/);
-  assert.match(source, /PARTS\.includes\(part\) \? \[part\] : PARTS/);
-  const shell = await settingsShellSource();
-  assert.match(shell, /if \(section\.props\?\.part\) host\.dataset\.part = section\.props\.part;/);
+  // Dass jedes Blatt nur seinen Teil zeichnet, haelt test-settings-loading-browser.js.
   // Die frueheren Alias-Pfade sind wieder eigene Blaetter.
   for (const path of ['/settings/modules/budget', '/settings/modules/housekeeping']) {
     assert.equal(currentSettingsPath(path), path);
@@ -886,16 +818,6 @@ test('readStoredSettingsDestination liefert null bei leerem Speicher', () => {
   assert.equal(readStoredSettingsDestination(admin, storage), null);
 });
 
-// Und der Controller muss daraus die Uebersicht machen, nicht einen Redirect:
-// nur ein vorhandenes Ziel loest eine Umleitung aus, alles andere faellt in den
-// Shell-Render mit 'domains'.
-test('der Settings-Controller rendert ohne gespeichertes Ziel die Uebersicht', async () => {
-  const source = settingsPageSource();
-  assert.match(source, /if \(destination\) \{ await redirectTo\(destination\); return; \}/);
-  assert.match(source, /view: known \? 'domain' : 'domains'/);
-  assert.doesNotMatch(source, /await redirectTo\(readStoredSettingsDestination/);
-});
-
 /* ZURUECK AUS EINEM BLATT FUEHRT AUF DIE UEBERSICHT (Critique R22, D2, a5 P1).
  * Uebersicht -> Darstellung -> Zurueck blieb mobil auf dem Blatt: update()
  * gab fuer ein nacktes `/settings` false zurueck, das volle Rendern stellte das
@@ -905,18 +827,9 @@ test('der Settings-Controller rendert ohne gespeichertes Ziel die Uebersicht', a
  * von aussen zeigt dort die Uebersicht. Wiederhergestellt wird nur ein frischer
  * Einstieg. Gemessen im Browser (s1/probes/settings.mjs): vorher C =
  * /settings/personal/appearance, nachher /settings mit Liste. */
-test('Zurueck aus einem Einstellungsblatt fuehrt auf die Uebersicht, nicht zurueck ins Blatt', async () => {
-  const source = settingsPageSource();
-  const update = source.slice(source.indexOf('export async function update('));
-  const root = update.slice(update.indexOf('if (path === SETTINGS_ROOT) {'), update.indexOf('const leaf = findSettingsLeaf'));
-  assert.match(root, /if \(hasOAuthResult\) return false;/, 'nur das OAuth-Ergebnis braucht den vollen Weg');
-  assert.doesNotMatch(root, /!OVERVIEW_VIEWS\.has\(view\)\) return false/,
-    'ein nacktes /settings innerhalb der Sektion darf nicht ins volle Rendern samt Wiederherstellung fallen');
-  assert.match(root, /markSettingsOverviewEntry\(\);\s*return true;/, 'die weiche Uebersicht merkt ihren Eintrag');
-  assert.match(source, /const destination = OVERVIEW_VIEWS\.has\(view\) \|\| settingsOverviewShown\(history\.state\)/,
-    'ein Eintrag, der die Uebersicht zeigte, stellt kein Blatt wieder her');
-  assert.match(source, /view: known \? 'domain' : 'domains',[\s\S]{0,120}\}\);\s*markSettingsOverviewEntry\(\);/,
-    'die volle Uebersicht merkt ihren Eintrag');
+// Den Weg selbst (Blatt -> Uebersicht, weich und nach einem Neuzeichnen) haelt
+// test-settings-ways-browser.js; hier der Merker am History-Eintrag.
+test('ein Eintrag merkt sich, dass er die Uebersicht zeigte - ohne Adresse und Rest zu aendern', () => {
   const writes = [];
   const hist = { state: { path: '/settings', scrollKey: 'k1' }, replaceState(st, title, url) { writes.push([st, url]); this.state = st; } };
   markSettingsOverviewEntry(hist, { pathname: '/settings' });
@@ -957,56 +870,6 @@ test('every approved settings leaf is registered as an exact SPA route', async (
     /RENAMED_SETTINGS_SOURCE_PATHS\.map\(\(path\)\s*=>\s*\(\{\s*path,\s*page:\s*'\/pages\/settings\/index\.ts',\s*requiresAuth:\s*true,\s*module:\s*'settings'\s*[,}]/,
   );
   assert.ok(RENAMED_SETTINGS_SOURCE_PATHS.length > 0);
-});
-
-test('the live Settings controller contains no page-specific endpoint strings', async () => {
-  const source = settingsPageSource();
-  const forbiddenEndpoints = [
-    '/preferences',
-    '/auth/api-tokens',
-    '/auth/me/password',
-    '/calendar/google',
-    '/calendar/apple',
-    '/calendar/caldav',
-    '/calendar/subscriptions',
-    '/contacts/cardav',
-    '/documents/dms',
-    '/shopping/categories',
-    '/modules?admin=1',
-  ];
-  for (const endpoint of forbiddenEndpoints) {
-    assert.equal(
-      source.includes(endpoint),
-      false,
-      `controller must not reference endpoint ${endpoint}`,
-    );
-  }
-});
-
-test('ungespeicherte Eingaben gehen beim Blattwechsel nicht still verloren', async () => {
-  const guard = await readFile(new URL('../public/settings/dirty-guard.ts', import.meta.url), 'utf8');
-  const shell = settingsShellSource();
-
-  // Nur echte Nutzereingaben zaehlen: Daten aus der API und Re-Renders eines
-  // Blatts setzen Werte programmatisch und duerfen nicht als Arbeit gelten.
-  assert.match(guard, /event\.isTrusted/, 'programmatische Wertaenderungen duerfen nicht dirty machen');
-  // Die vielen Sofort-Speicherer der Einstellungen haben nie einen offenen
-  // Stand - eine Rueckfrage waere dort falsch.
-  assert.match(guard, /button\[type="submit"\]/, 'nur Formulare mit eigenem Absenden koennen offen sein');
-  assert.match(guard, /'submit'/, 'ein abgeschicktes Formular ist wieder sauber');
-  // Verlaesst der Nutzer die Einstellungen, faellt die Shell aus dem Dokument:
-  // ohne diese Pruefung blockierte beforeunload danach weiter.
-  assert.match(guard, /isConnected/);
-  assert.match(guard, /beforeunload/);
-  // Wiederverwendete Texte statt eigener Keys - der Modal-Dirty-Schutz sagt dasselbe.
-  assert.match(guard, /modal\.unsavedChanges/);
-
-  // Seit R15 A7 P1-1 fragt nicht mehr jeder Link selbst, sondern der Router
-  // fuer JEDEN Weg: der Guard meldet sich beim Verlassen-Schutz an (Programm-
-  // Test unten). Ein zweites Fragen im Link waere eine zweite Buchfuehrung.
-  assert.match(guard, /import \{ setLeaveGuard \} from '\/utils\/leave-guard\.(?:js|ts)';/);
-  assert.doesNotMatch(shell, /confirmLeafExit/, 'der Link fragt nicht selbst - navigate() fragt fuer alle Wege');
-  assert.match(shell, /watchLeafForms\(leafContainer\)/, 'das Tracking haengt am fertig gerenderten Blatt');
 });
 
 /* EINSTELLUNGEN VERLIEREN NICHTS STILL (Re-Critique 2026-09-28 R15, A7 P1-1).
@@ -1348,60 +1211,6 @@ test('die Suche findet einzelne Optionen, nicht nur Blaetter', async () => {
   // haelt test-settings-shell-browser.js ("a hit with ?option= opens its sheet").
   const [hit] = searchSettings('Zeitzone', { user: admin, translate }).options;
   assert.equal(settingsOptionUrl(hit.leaf, hit.key), '/settings/personal/appearance?option=settings.timezoneLabel');
-});
-
-test('der Blattwechsel zeigt einen Ladezustand statt eines leeren Kastens', async () => {
-  const source = settingsShellSource();
-  // Zwischen dem leeren Blatt und dem fertigen lagen der dynamische Import und
-  // der erste Datenabruf (Critique 2026-07-27).
-  // Seit R19 kommt placeSkeletonUntilContent mit: das Skelett raeumt sich
-  // selbst, sobald ein Abschnitt Inhalt hat (test:skeleton-utils).
-  assert.match(source, /import\s*\{\s*renderSkeletonList,\s*placeSkeletonUntilContent\s*\}\s*from\s*'\/utils\/skeleton\.(?:js|ts)'/);
-  assert.match(source, /setAttribute\('aria-busy',\s*'true'\)/, 'aria-busy muss den Ladezustand ansagen');
-  assert.match(source, /renderSkeletonList\(/, 'das Skelett muss aus dem geteilten Helfer kommen');
-  // Seit R10 rendert ein Blatt mehrere Abschnitte, und ein Fehler bleibt im
-  // Abschnitt (renderSheetSection faengt ihn). aria-busy faellt deshalb genau
-  // einmal - NACH allen Abschnitten, egal ob einer scheiterte.
-  const body = source.slice(source.indexOf('async function renderLeafContent'), source.indexOf('function isSplit('));
-  // Seit 2026-09-28 wartet die Shell hoechstens SECTION_WAIT_MS (A7 P1-2); das
-  // Fertig-Stueck `finishLeaf` laeuft trotzdem genau einmal nach ALLEN.
-  assert.match(body, /await awaitSections\(\s*hosts\.map\(\(\[host, section\]\) => renderSheetSection\([^)]*\)(?:\.finally\(\(\) => reveal\.done\(host\)\))?\),\s*finishLeaf,\s*\)/,
-    'die Abschnitte laufen durch awaitSections, das Fertig-Stueck haengt daran');
-  assert.match(body, /const finishLeaf = \(\) => \{\s*clearTimeout\(skeletonTimer\);[\s\S]*?leafContainer\.removeAttribute\('aria-busy'\);/,
-    'aria-busy muss nach allen Abschnitten entfernt werden, auch wenn einer scheitert');
-  assert.match(source, /Promise\.allSettled\(pending\)\.then\(\(\) => onSettled\(\)\)/,
-    'auch ein scheiternder Abschnitt zaehlt als fertig');
-  const section = source.slice(source.indexOf('async function renderSheetSection'), source.indexOf('async function renderLeafContent'));
-  assert.match(section, /catch \(error\)[\s\S]*createRetryState\(/, 'ein scheiternder Abschnitt zeigt seinen eigenen Wiederholen-Zustand');
-  assert.match(source, /clearTimeout\(skeletonTimer\)/, 'der verzoegerte Einsatz muss abbrechbar sein');
-});
-
-test('the former Shopping category tab and handlers are absent from Settings', async () => {
-  const source = settingsPageSource();
-  assert.doesNotMatch(source, /data-panel="shopping"/);
-  assert.doesNotMatch(source, /CATEGORY_I18N/);
-  assert.doesNotMatch(source, /catLabel/);
-});
-
-test('the Settings controller delegates to the shell instead of rendering tab panels', async () => {
-  const source = settingsPageSource();
-  assert.match(source, /renderSettingsShell/);
-  assert.match(source, /readStoredSettingsDestination/);
-  assert.doesNotMatch(source, /settings-tab-panel/);
-  assert.doesNotMatch(source, /settings-nav\.js/);
-});
-
-test('the Settings controller forces a full shell render when the locale changes', async () => {
-  const source = settingsPageSource();
-  // Locale muss aus i18n importiert und beim Mount sowie im Soft-Update verglichen
-  // werden, damit ein Sprachwechsel die Sidebar/den Seitenkopf nicht stale lässt.
-  assert.match(source, /import\s*\{\s*getLocale\s*\}\s*from\s*'\/i18n\.js'/);
-  assert.match(source, /renderedLocale\s*=\s*getLocale\(\)/);
-  assert.match(source, /const\s+localeChanged\s*=\s*renderedLocale\s*!==\s*currentLocale/);
-  // Beide Soft-Update-Pfade dürfen bei Sprachwechsel nicht inkrementell rendern.
-  assert.doesNotMatch(source, /incremental:\s*true/);
-  const incrementalFlags = source.match(/incremental:\s*!localeChanged/g) ?? [];
-  assert.equal(incrementalFlags.length, 2);
 });
 
 test('Kitchen child IDs use the canonical order', () => {
@@ -2383,37 +2192,11 @@ test('all locales contain the settings IA translation foundation', async () => {
  * KOPFREGEL MOBIL (2026-09-26, Critique A7 P1 + A8). Die Einstellungen hatten
  * mobil drei Ebenen (vier Bereichszeilen, eine Bereichsseite mit 88px-Zeilen,
  * das Blatt), keinen geteilten Kopf, keine Suche und einen Rueckweg, der als
- * Textlink im Inhalt mit wegscrollte. Die drei Tests halten die drei Zusagen.
+ * Textlink im Inhalt mit wegscrollte. Die drei Zusagen halten seit R1 3a
+ * test-settings-shell-browser.js (Kopf, Suche) und test-settings-ways-browser.js
+ * (eine Liste).
  */
 const settingsCssRules = async () => [...eachRule(await readFile(new URL('../public/styles/settings.css', import.meta.url), 'utf8'))];
-const ruleBody = (rules, selector, atPattern = null) => rules
-  .filter((r) => r.selector.split(',').map((s) => s.trim()).includes(selector))
-  .filter((r) => (atPattern ? r.at.some((a) => atPattern.test(a)) : r.at.length === 0))
-  .map((r) => r.body)
-  .join(';');
-
-test('die Wurzel ist in jeder Breite EINE gruppierte Liste, die Bereichsebene gibt es nicht mehr', async () => {
-  const shell = await settingsShellSource();
-  // Keine zweite, mobile Uebersicht und keine Bereichsseite mehr.
-  assert.doesNotMatch(shell, /function renderDomainOverview\b|settings-mobile-overview/,
-    'mobil darf es keine eigene Bereichsebene geben - die Wurzel ist die Liste aller Blaetter');
-  assert.match(shell, /function renderOverview\(content, domains, user\)/);
-  // Jeder Bereich ist ein Abschnitt mit Sprungziel; der Deep-Link landet dort.
-  assert.match(shell, /section\.id = overviewSectionId\(domain\.id\)/);
-  assert.match(shell, /revealOverviewSection\(content, focusDomain\?\.id\)/,
-    '?view=domain&domain=x muss auf den Abschnitt springen, statt eine Zwischenseite zu rendern');
-  // Der Sprung wartet auf den Router, der den Port nach update() zuruecksetzt.
-  assert.match(shell, /function revealOverviewSection[\s\S]*?setTimeout\(/);
-
-  // Mobil: Zeile 44/48px, 32px-Marke, keine Beschreibung.
-  const rules = await settingsCssRules();
-  const mobile = /max-width:\s*767px/;
-  assert.match(ruleBody(rules, '.settings-overview__row', mobile), /min-height:\s*var\(--target-base\)/);
-  assert.match(ruleBody(rules, '.settings-overview__row-mark', mobile), /width:\s*var\(--target-sm\)/);
-  assert.match(ruleBody(rules, '.settings-overview__row-description', mobile), /display:\s*none/);
-  // Der Abschnitt landet unter dem klebenden Kopf, nicht dahinter.
-  assert.match(ruleBody(rules, '.settings-overview__section'), /scroll-margin-block-start:/);
-});
 
 /**
  * KEIN GRUENES „AKTIVIERT" NEBEN EINEM SCHALTER (Critique 2026-09-26, A7 P2).
@@ -2990,14 +2773,10 @@ test('S2: Mitglieder landen an ihren Abschnitten, Admin-Adressen bleiben zu', ()
 });
 
 test('S2: der Controller leitet Alt-Adressen samt Abschnitt und Parametern um', async () => {
-  const source = settingsPageSource();
   // Am Programm statt an der Schreibweise: der Controller fuehrt die Adresse
   // samt Parametern ueber movedSettingsUrl weiter.
   assert.deepEqual((await runSettingsController('/settings/sync/calendar', '?sync_ok=google')).replaced,
     ['/settings/modules/calendar-sync?section=sync-calendar&sync_ok=google']);
-  // Das OAuth-Ergebnis (?sync_ok) gehoert an den Abschnitt Kalender-Synchronisation.
-  assert.match(source, /const SYNC_CALENDAR_LEAF = '\/settings\/modules\/calendar-sync';/);
-  assert.match(source, /`\$\{SYNC_CALENDAR_LEAF\}\?section=\$\{SYNC_CALENDAR_SECTION\}&\$\{query\.toString\(\)\}`/);
   // Parameter reisen mit, ein alter `?section=` nicht doppelt.
   const { sheet, section, params } = landing('/settings/sync/calendar', 'sync_ok=google&section=alt');
   assert.equal(sheet?.id, 'module-calendar-sync');
@@ -3115,6 +2894,22 @@ test('S2: eine ausgemusterte Option fuehrt von jedem alten Blatt an ihren heutig
   assert.equal(movedSettingsUrl('/settings/modules/rewards'), null);
 });
 
+// Ein Blatt, dessen Bereich die Rolle nicht sieht, haette keinen Rueckweg. Der
+// Rahmen faengt das ab (settings/shell/index.ts, Meldung und Liste statt Blatt),
+// aber keine Adresse kommt dorthin: die Registry gibt so ein Blatt nicht heraus.
+test('jedes Blatt, das eine Rolle oeffnen darf, liegt in einem Bereich, den sie sieht', () => {
+  for (const user of [admin, member]) {
+    const domains = new Set(filterSettingsDomains(user).map((domain) => domain.id));
+    const open = SETTINGS_LEAVES.filter((leaf) => findSettingsLeaf(leaf.path, user));
+    assert.ok(open.length > 5, `${user.role}: es gibt Blaetter`);
+    assert.deepEqual(open.filter((leaf) => !domains.has(leaf.domainId)).map((leaf) => leaf.path), [], user.role);
+  }
+  // Die Gegenseite: Blaetter in einem Bereich, den das Mitglied nicht sieht, gibt es.
+  const hidden = SETTINGS_LEAVES.filter((leaf) => !filterSettingsDomains(member).some((domain) => domain.id === leaf.domainId));
+  assert.ok(hidden.length > 0);
+  assert.ok(hidden.every((leaf) => findSettingsLeaf(leaf.path, member) === null));
+});
+
 /**
  * Faehrt den Settings-Controller (pages/settings/index.ts) als Programm fuer eine
  * Adresse, die umleitet: was landet per replaceState in der Adresse, was
@@ -3179,7 +2974,8 @@ test('S1: Admin-Abschnitte bleiben fuer Nicht-Admins verborgen - im Blatt, in de
   assert.equal(firstSettingsSheet(member, 'admin')?.domainId, 'personal', 'ein Mitglied bekommt kein Haushaltsblatt vorgewaehlt');
 });
 
-test('S1: ein Modul geht nur in Aktive Module an und aus - die Modulblaetter zeigen den Zustand', async () => {
+// Die Statuszeile der Modulblaetter haelt test-settings-ways-browser.js.
+test('S1: ein Modul geht nur in Aktive Module an und aus', async () => {
   // Bis nichts mehr faellt: ein einmaliger Durchlauf laesst aus `<!<!---->--` wieder ein `<!--` entstehen.
   const strip = (src) => {
     let text = src;
@@ -3199,75 +2995,6 @@ test('S1: ein Modul geht nur in Aktive Module an und aus - die Modulblaetter zei
   assert.deepEqual(writers, ['modules-active.js'], 'ein zweites Blatt schaltet Module fuer den Haushalt');
   const rewards = await readFile(new URL('../public/settings/pages/modules-rewards.js', import.meta.url), 'utf8');
   assert.doesNotMatch(strip(rewards), /rewards-enabled|rewardsEnableLabel/, 'der Belohnungen-Schalter ist zurueck');
-
-  // Die Statuszeile: Zustand fuer alle, der Weg zum Schalter nur fuer Admins.
-  const shell = await settingsShellSource();
-  const status = shell.slice(shell.indexOf('function createModuleStatus('), shell.indexOf('// Wie lange die angesprungene Option'));
-  assert.match(status, /settings\.moduleStatusOn/);
-  assert.match(status, /settings\.moduleStatusOff/);
-  assert.match(status, /if \(user\?\.role === 'admin'\) \{\s*const link = createLink\(ACTIVE_MODULES_PATH/);
-  assert.match(shell, /const ACTIVE_MODULES_PATH = '\/settings\/modules\/active';/);
-  assert.equal(findSettingsLeaf('/settings/modules/active', admin)?.id, 'modules-active');
-  // Reichweiten-Ueberschriften stehen auf Modulblaettern - seit R19 nur, wo
-  // es zwei Reichweiten gibt (eine einzige gliedert nichts, sie stapelt nur).
-  assert.match(shell, /const scoped = Boolean\(leaf\.module\) && new Set\(sections\.map\(\(section\) => section\.scope\)\)\.size > 1;/);
-  assert.match(shell, /t\(scope === 'mine' \? 'settings\.scopeMine' : 'settings\.scopeHousehold'\)/);
-});
-
-test('S3: Liste + Detail ab der Split-Schwelle aus tokens.css, erstes Blatt per replaceState, mobil nie', async () => {
-  const tokens = await readFile(new URL('../public/styles/tokens.css', import.meta.url), 'utf8');
-  const threshold = Number(tokens.match(/--layout-split-threshold:\s*([0-9.]+)rem/)?.[1]);
-  assert.ok(threshold > 0, 'tokens.css: --layout-split-threshold fehlt');
-  const rules = await settingsCssRules();
-  // Die Seite ist der Container, gemessen wird die Modulflaeche.
-  assert.match(ruleBody(rules, '.settings-page'), /container:\s*settings-surface\s*\/\s*inline-size/);
-  const inside = rules.filter((rule) => rule.at.some((at) => /@container\s+settings-surface/.test(at)));
-  assert.ok(inside.length >= 2, 'keine Regel ab der Split-Schwelle');
-  for (const rule of inside) {
-    const at = rule.at.find((entry) => /@container\s+settings-surface/.test(entry));
-    assert.equal(Number(at.match(/min-width:\s*([0-9.]+)rem/)?.[1]), threshold,
-      `settings.css misst ${at}, tokens.css sagt ${threshold}rem - @container kann keine Variable lesen`);
-  }
-  const containerQuery = new RegExp(`@container\\s+settings-surface\\s*\\(min-width:\\s*${threshold}rem\\)`);
-  // Darunter keine Seitenleiste; darueber steht sie, klebt und scrollt fuer sich.
-  assert.match(ruleBody(rules, '.settings-shell__navigation'), /display:\s*none/);
-  const nav = ruleBody(rules, '.settings-shell__navigation', containerQuery);
-  assert.match(nav, /display:\s*block/);
-  assert.match(nav, /position:\s*sticky/);
-  assert.match(nav, /overflow-y:\s*auto/);
-  // Die klebende Liste endet ueber dem Nachlauf der Shell (Installationsbanner):
-  // bis an den Fensterrand gerechnet laegen ihre letzten Zeilen darunter und
-  // waeren auch mit dem eigenen Bildlauf nicht zu erreichen.
-  assert.match(nav, /max-height:\s*calc\([^;]*var\(--shell-tail/, 'die Liste zieht --shell-tail ab');
-  // Seit der Kopf am Desktop den Modulnamen traegt (D8), klebt er 69px hoch
-  // ueber dem Scrollport: die Leiste klebt darunter und zieht ihn von ihrer
-  // Hoehe ab. Gemessen ohne beides: gescrollt lagen ihre ersten 53px unter dem
-  // Kopf, in Ruhe stand der aktive Link eines Modul-Blatts bei y=929 von 900.
-  const baseNav = ruleBody(rules, '.settings-shell__navigation', /min-width:\s*1024px/);
-  for (const [label, body] of [['Grundform', baseNav], ['Seitenleiste', nav]]) {
-    assert.match(body, /top:\s*calc\([^;]*var\(--settings-head-block/, `${label}: die Leiste klebt unter dem Kopf`);
-  }
-  assert.match(nav, /max-height:\s*calc\([^;]*var\(--settings-head-block/, 'die Liste zieht den klebenden Kopf ab');
-  assert.match(ruleBody(rules, '.settings-shell', containerQuery), /grid-template-columns:\s*var\(--settings-list-width\)\s+minmax\(0,\s*1fr\)/);
-  // Das Blatt liest im Lesemass.
-  assert.match(ruleBody(rules, '.settings-shell__content'), /max-inline-size:\s*var\(--layout-reading\)/);
-
-  const shell = await settingsShellSource();
-  // Ob die Spalte steht, sagt das CSS: keine zweite Schwelle im Skript.
-  assert.doesNotMatch(shell, /matchMedia\([^)]*min-width/);
-  assert.match(shell, /setProperty\('--settings-head-block'/, 'shell.js misst den Kopf fuer die klebende Leiste');
-  assert.match(shell, /getComputedStyle\(navigation\)\.display !== 'none'/);
-  // Vorwahl: replaceState, kein neuer History-Eintrag, kein Fokuswechsel - der
-  // Fokus wandert nur, wenn er schon in den Einstellungen lag.
-  const preselect = shell.slice(shell.indexOf('function preselectSheet('), shell.indexOf('function watchSplit('));
-  assert.match(preselect, /history\.replaceState\(/);
-  assert.doesNotMatch(preselect, /pushState|navigate\(|focus\(/);
-  assert.match(shell, /const quiet = !page\?\.contains\(document\.activeElement\);[\s\S]*?if \(quiet\) return;\s*requestAnimationFrame\(\(\) => \{\s*if \(!leafContainer\.contains\(document\.activeElement\)\) heading\.focus/);
-  // Nur im Split, und nur auf der Wurzel - ein Blatt in der Adresse hat Vorrang.
-  assert.match(shell, /if \(!activeLeaf && page && isSplit\(shell\) && preselectSheet\(/);
-  assert.match(shell, /if \(page\.classList\.contains\('settings-page--leaf'\)\) return;\s*if \(isSplit\(/);
-  // Die Suche steht an der Listenkante (Seitenleiste), dieselbe wie in der Wurzel.
-  assert.match(shell, /createNavigationSearch\(navigation, domains, user, activeLeaf\)/);
 });
 
 /*
@@ -3339,6 +3066,7 @@ test('das Blatt Benachrichtigungen nennt "nicht verfuegbar" und sperrt Schalter 
     'ohne Service Worker stuende "Status wird geprueft ..." fuer immer da');
 });
 
+// Dass der Rahmen diesen Weg geht, haelt test-settings-loading-browser.js.
 test('die Shell wartet hoechstens eine Frist auf ihre Abschnitte', async (t) => {
   const { __test } = await import('/settings/shell/index.ts');
   assert.equal(typeof __test?.awaitSections, 'function', 'settings/shell/index.ts exportiert awaitSections nicht');
@@ -3353,12 +3081,6 @@ test('die Shell wartet hoechstens eine Frist auf ihre Abschnitte', async (t) => 
   let done = false;
   await __test.awaitSections([Promise.resolve(), Promise.resolve()], () => { done = true; });
   assert.equal(done, true, 'ohne Haenger bleibt alles wie bisher: erst fertig, dann zurueck');
-
-  // Die Shell nutzt genau diesen Weg, nicht mehr das nackte Promise.all.
-  const shell = settingsShellSource();
-  const leaf = shell.slice(shell.indexOf('async function renderLeafContent('), shell.indexOf('function isSplit('));
-  assert.match(leaf, /await awaitSections\(/);
-  assert.doesNotMatch(leaf, /await Promise\.all\(hosts/, 'renderLeafContent wartet wieder ohne Frist auf alle Abschnitte');
 });
 
 // R14 P12 (Re-Critique 2026-09-28, A1 P3-7): "v2.69.1" stand dauerhaft unter
@@ -3463,24 +3185,6 @@ test('R14: ein Feed ist ein Schalter, kein Primaerknopf', async () => {
   assert.match(src, /settingSwitchRowHtml\(\{\s*label: feed\.text\.title\(\)/, 'An/Aus ist ein Schalter mit dem Namen des Feeds');
   assert.match(src, /container\.dataset\?\.part/, 'der Abschnitt sagt, welcher Feed');
   assert.match(src, /!next && !await feed\.confirmDisable\(\)/, 'Ausschalten fragt nach wie der fruehere Knopf');
-});
-
-// R14 P11 (Re-Critique 2026-09-28, A7 P3/A1): der Blattwechsel schnitt hart,
-// waehrend der Rest der App mit Blenden wechselt. Das neue Blatt blendet ein -
-// nur beim WECHSEL (nicht beim ersten Aufbau), nur Deckkraft, Dauer und
-// Kurve aus den Tokens.
-test('R14: ein Blattwechsel blendet das neue Blatt ein', async () => {
-  const shell = settingsShellSource();
-  const leaf = shell.slice(shell.indexOf('async function renderLeafContent('), shell.indexOf('function isSplit('));
-  assert.match(leaf, /const swapping = Boolean\(content\.querySelector\(':scope > \.settings-leaf'\)\);[\s\S]*content\.replaceChildren\(breadcrumb, header, leafContainer\);/,
-    'gefragt wird VOR dem Tausch, ob schon ein Blatt stand');
-  assert.match(leaf, /if \(swapping\) \{[^}]*classList\.add\('settings-sheet-enter'\)/, 'nur ein Wechsel blendet');
-  const css = await readFile(new URL('../public/styles/settings.css', import.meta.url), 'utf8');
-  const rules = [...eachRule(css)];
-  const enter = rules.find((r) => r.selector.trim() === '.settings-sheet-enter');
-  assert.ok(enter, 'die Regel fuer das einblendende Blatt fehlt');
-  assert.match(enter.body, /animation:\s*settings-sheet-enter var\(--duration-md\) var\(--ease-out\)/);
-  assert.match(css, /@keyframes settings-sheet-enter\s*\{\s*from\s*\{\s*opacity:\s*0;?\s*\}\s*\}/, 'nur Deckkraft - nichts bewegt sich');
 });
 
 // R14 P8 (Re-Critique 2026-09-28, A7 P2-4): Familie brach den Kanon - violetter
@@ -4114,18 +3818,6 @@ test('R19: das Gesundheitsblatt spricht vom Zyklus, nicht vom Tab, und die beide
       for (const key of keys) assert.doesNotMatch(json.settings[key], /\btab\b|-Tab/i, `${file} ${key}: ${json.settings[key]}`);
     }
   }
-});
-
-// R19 (Critique 2026-10-16, "gemischte Icon-Stile in der Einstellungsliste"):
-// Module standen als gefuellte Kachel, alles andere als blasse Mulde. Jetzt
-// ist jede Marke eine gefuellte Kachel; ohne Modul im Grau der Einstellungen.
-test('R19: jede Marke der Einstellungsliste ist eine gefuellte Kachel, ohne Modul im Einstellungsgrau', async () => {
-  const shell = settingsShellSource();
-  const fn = shell.slice(shell.indexOf('function createLeafMark('), shell.indexOf('function hydrateIcons('));
-  assert.match(fn, /mark\.className = `\$\{className\} vivid-mark`;/, 'immer vivid-mark');
-  assert.match(fn, /else mark\.style\.setProperty\('--seal-accent', 'var\(--module-settings\)'\);/, 'ohne Modul: Einstellungsgrau');
-  const css = await readFile(new URL('../public/styles/settings.css', import.meta.url), 'utf8');
-  assert.doesNotMatch(css, /(?:navigation-link-icon|row-mark):not\(\.vivid-mark\)/, 'keine zweite, blasse Form mehr');
 });
 
 // R19 (Critique 2026-10-16, "Geraete-Einstellungen buendeln"): alles, was nur
@@ -5713,8 +5405,6 @@ test('R23: Kalender-Synchronisation als eigenes Blatt, Prosa hoechstens ein bis 
   assert.equal(sync?.path, '/settings/modules/calendar-sync');
   assert.equal(sync.moduleStatus, false, 'keine zweite Zeile "Kalender ist eingeschaltet"');
   assert.deepEqual(settingsSheetSections(sync, admin).map((s) => s.id), ['sync-calendar']);
-  const shell = settingsShellSource();
-  assert.match(shell, /if \(leaf\.moduleStatus === false\) return null;/);
   for (const [file, key] of [['modules-active.js', 'activeModulesHint'], ['admin-permissions.js', 'permIntro'], ['sync-calendar.js', 'sync.backfillDescription']]) {
     const src = await readFile(new URL(`../public/settings/pages/${file}`, import.meta.url), 'utf8');
     assert.match(src, new RegExp(`hintFoldHtml\\(\\{ lead: t\\('settings\\.${key.replace('.', '\\.')}'\\), moreHtml: \`<p>\\$\\{esc\\(t\\('settings\\.${key.replace('.', '\\.')}More'\\)\\)\\}</p>\``), `${file}: der Rest steht hinter "Mehr dazu"`);
