@@ -3073,6 +3073,22 @@ test('#3493: erste Buchung korrigiert und eine Pause: offene Monate davor kommen
   assert.deepEqual(await datesBetween(anchor, dayFromNow(-49), dayFromNow(7)), [-49, -42, -35, 0, 7].map(dayFromNow));
 });
 
+test('#3489: am Ende des Kalenders kommt eine Serienaenderung zurueck', async () => {
+  const anchor = insertSeries('end of the calendar', '9999-01-01', []);
+  await seriesPut(anchor, { recurrence_confirm: 1 });
+  await openMonths('9999-10', '9999-11');
+  await seriesPut(occurrenceOn(anchor, '9999-11-01'), { date: '9999-11-03' }, '');
+  await call('PATCH', `/${occurrenceOn(anchor, '9999-10-01')}/confirm`, { body: {} });
+  // Der Zeitraum der verlegten reicht bis in den Dezember 9999.
+  await seriesPut(anchor, { recurrence_interval: 'weekly' });
+  await openMonths('9999-12');
+  const december = datesOf(anchor).find((/** @type {string} */ d) => d >= '9999-12');
+  await call('PATCH', `/${occurrenceOn(anchor, december)}/confirm`, { body: {} });
+  // Und das neue Raster beginnt dort.
+  await seriesPut(anchor, { recurrence_interval: 'yearly' });
+  assert.match(gridFromOf(anchor), /^9999-12-/);
+});
+
 test('#3489: Tag und Rhythmus in einer Anfrage', async () => {
   const anchor = insertSeries('day and rhythm', '2090-01-15', []);
   await seriesPut(anchor, { recurrence_confirm: 1 });

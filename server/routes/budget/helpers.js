@@ -21,7 +21,7 @@ import {
   visibleWhere,
 } from '../../authorize/index.ts';
 import { computeLoanSchedule, remainingPrincipalFromPayments, remainingInstallmentsForBalance, rateForInstallment } from '../../services/loan-amortization.js';
-import { todayKey } from '../../utils/timezone.js';
+import { monthsUntil, todayKey } from '../../utils/timezone.js';
 import { cachedRate, cachedRateInfo } from '../../services/subscription-rates.js';
 import { DEFAULT_LOCALE, resolveHouseholdLocale, supportedLocaleFor } from '../../utils/i18n.js';
 import { newNonMembers } from '../../services/household-members.js';
@@ -612,7 +612,6 @@ export function freezeSeriesPast(database, anchorId, cutoffDate) {
  * @returns {Generator<string>}
  */
 export function* seriesDatesBefore(orig, cutoffDate) {
-  const lastMonth = cutoffDate.slice(0, 7);
   // Wie generateRecurringInstances(): ab dem Monat NACH dem Starttag (dessen
   // Monat gehoert der ersten Buchung), und vor einer frueheren
   // Rasteraenderung entsteht ohnehin nichts (grid_from) - dort beginnen.
@@ -622,12 +621,8 @@ export function* seriesDatesBefore(orig, cutoffDate) {
     const [gy, gm] = orig.grid_from.slice(0, 7).split('-').map(Number);
     if (gy * 12 + gm > y * 12 + m) { y = gy; m = gm; }
   }
-  for (;;) {
-    if (m > 12) { y += 1; m = 1; }
-    const month = `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}`;
-    if (month > lastMonth) return;
+  for (const month of monthsUntil(y * 12 + m - 1, cutoffDate)) {
     for (const date of seriesDatesInMonth(orig, month)) if (date < cutoffDate) yield date;
-    m += 1;
   }
 }
 

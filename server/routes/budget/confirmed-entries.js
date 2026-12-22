@@ -3,7 +3,7 @@
  * festgehalten wird und wo ein neuer Rhythmus beginnen darf, damit eine
  * bestaetigte Buchung weder verloren geht noch eine zweite neben sich bekommt.
  */
-import { shiftDateKey } from '../../utils/timezone.js';
+import { monthsUntil, shiftDateKey } from '../../utils/timezone.js';
 import { MAX_INTERVAL_COUNT, seriesDatesInMonth, seriesRow } from './helpers.js';
 import { endedGrid } from './series-restart.js';
 
@@ -153,9 +153,9 @@ export function recordCoverage(database, previous) {
 function dueDaysBetween(orig, from, to) {
   /** @type {string[]} */
   const days = [];
-  for (let month = from.slice(0, 7); month <= to.slice(0, 7);) {
-    days.push(...seriesDatesInMonth({ ...orig, end_date: null }, month).filter((day) => day >= from && day < to));
-    month = shiftDateKey(`${month}-28`, 4).slice(0, 7);
+  const [year, month] = from.split('-').map(Number);
+  for (const key of monthsUntil(year * 12 + month - 1, to)) {
+    days.push(...seriesDatesInMonth({ ...orig, end_date: null }, key).filter((day) => day >= from && day < to));
   }
   return days;
 }
