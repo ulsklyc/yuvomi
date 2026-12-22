@@ -1534,11 +1534,3 @@ main#component-root
                         color: rgb(99, 97, 91)
                         font-size: 13px
                         line-height: 16.9px
-                  p.form-hint
-                    box-sizing: border-box
-                    max-width: 361.499px
-                    margin-top: 0px
-                    margin-bottom: 0px
-                    color: rgb(99, 97, 91)
-                    font-size: 13px
-                    line-height: 19.11px

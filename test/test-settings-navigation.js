@@ -2761,7 +2761,7 @@ test('Standard-Erinnerungsliste: eine gescheiterte Abfrage ist ein Fehler mit Au
   });
 });
 
-test('Standard-Erinnerungsliste: ein Nur-lesen-Mitglied fragt /tasks/sync-targets gar nicht erst ab - keine Fehlerkarte ohne Ausweg (#3434)', async () => {
+test('Standard-Erinnerungsliste: ein Nur-lesen-Mitglied fragt /tasks/sync-targets gar nicht erst ab - kein Feld, kein Leerzustand, keine Fehlerkarte (#3434)', async () => {
   const { setPermissions, clearPermissions } = await import('../public/permissions.js');
   setPermissions({ admin: false, modules: { tasks: 'read' } });
   try {
@@ -2770,11 +2770,27 @@ test('Standard-Erinnerungsliste: ein Nur-lesen-Mitglied fragt /tasks/sync-target
     }, async (/** @type {any} */ { render }) => {
       const host = tasksDefaultsSheet();
       await render(host, { user: { role: 'member_read' } });
-      assert.doesNotMatch(host.html, /id="tasks-default-target"/, 'ohne gespeichertes Ziel gibt es keine Auswahl, nur den Leerzustand');
-      assert.match(host.html, /settings\.tasksDefaultTargetEmpty\b/, 'der Leerzustand steht da, nicht der Fehler');
+      assert.doesNotMatch(host.html, /id="tasks-default-target"/, 'ohne Schreibrecht gibt es keine Auswahl');
+      assert.doesNotMatch(host.html, /settings\.tasksDefaultTargetEmpty\b/,
+        'auch kein Leerzustand - der waere eine Behauptung, die so nicht stimmen muss: Listen koennen freigegeben sein, nur nie abgefragt');
       const nodes = walkNodes(host.appended);
       assert.equal(nodes.some((/** @type {any} */ node) => node.getAttribute?.('role') === 'alert'), false,
         `ein Lesender sieht nie eine Fehlerkarte, die ihm nichts nuetzt: ${host.html}`);
+    });
+
+    // Dieselbe Probe mit einem Ziel, das von Mitglieds-Zeiten her gespeichert blieb: auch
+    // dann bleibt das Feld weg - nicht nur, wenn nichts gespeichert ist.
+    await withTasksDefaults({
+      preferences: { tasks_default_target: 'caldav:1|https://dav.example/tasks/' },
+      syncTargets: Object.assign(new Error('Write access to tasks is required.'), { status: 403 }),
+    }, async (/** @type {any} */ { render }) => {
+      const host = tasksDefaultsSheet();
+      await render(host, { user: { role: 'member_read' } });
+      assert.doesNotMatch(host.html, /id="tasks-default-target"/, 'auch mit gespeichertem Ziel keine Auswahl fuer Lesende');
+      assert.doesNotMatch(host.html, /settings\.tasksDefaultTargetEmpty\b/);
+      const nodes = walkNodes(host.appended);
+      assert.equal(nodes.some((/** @type {any} */ node) => node.getAttribute?.('role') === 'alert'), false,
+        `ein Lesender sieht nie eine Fehlerkarte, auch mit gespeichertem Ziel nicht: ${host.html}`);
     });
   } finally {
     clearPermissions();
