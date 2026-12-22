@@ -19,7 +19,7 @@ import { pickHealthPerson, readHealthPerson } from '/utils/health-person.js';
 import { healthState } from '../state.ts';
 import type { AreaState, HealthMember, HealthUser } from '../types.ts';
 import { areaLoadingMarkup, mountAreaLoadError } from '../common.ts';
-import { RANGE_LABELS, VITAL_RANGES, type VitalRange, type VitalSeries } from '../charts.ts';
+import { RANGE_LABELS, VITAL_RANGES, type VitalRange } from '../charts.ts';
 import { canEditFor } from '../access.ts';
 import { readOnlyBannerMarkup, wirePersonSwitcher, wireTablistKeys } from '../ui-parts.ts';
 import { vitals } from '../vitals-state.ts';
@@ -97,7 +97,7 @@ async function loadVitals() {
 
 /** Der eine Zeitraum-Stepper der Vitalwerte (R24 G5 P2-6): blaettert Kacheln und Diagramm. */
 function vitalStepperMarkup() {
-  const series = computeVitalSeries(vitals.rows, { type: vitals.selectedType || VITAL_METRICS[0].type, range: vitals.range as VitalRange, anchor: vitals.anchor }) as unknown as VitalSeries;
+  const series = computeVitalSeries(vitals.rows, { type: vitals.selectedType || VITAL_METRICS[0].type, range: vitals.range as VitalRange, anchor: vitals.anchor });
   // Markup und Reihenfolge aus dem EINEN Baustein (utils/period-stepper.js).
   return html`
       <div class="health-vitals__stepper">${foreign(periodStepperHtml({

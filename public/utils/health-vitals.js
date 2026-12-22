@@ -341,7 +341,56 @@ export function widenToSpan(lo, hi, span, { ceiling = Infinity } = {}) {
   return { lo: a, hi: b };
 }
 
+/** Die drei Zahlenkanaele einer Messung (health_vitals.value_num...).
+ * @typedef {'value_num'|'value_num2'|'value_num3'} ChannelKey */
+/** @typedef {Record<ChannelKey, number|null>} ChannelValues */
+
+/** @type {ChannelKey[]} */
 const CHANNEL_KEYS = ['value_num', 'value_num2', 'value_num3'];
+
+/**
+ * Was die Serie von einer Zeile liest. `latest`/`previous` reichen die Zeile mit
+ * all ihren Feldern zurueck, deshalb ist der Zeilentyp dort ein Parameter.
+ * Ein Kanal darf auch ein String sein (`toFiniteOrNull` liest ihn).
+ * @typedef {Partial<Record<ChannelKey, number|string|null>> & {
+ *   id?: number, type: string, unit?: string|null,
+ *   measured_at: string, note?: string|null }} VitalSeriesRow
+ */
+
+/**
+ * Ein Bucket der Serie: Mittelwert je Kanal, dazu kleinster und groesster Wert.
+ * Ohne Messung sind alle Werte `null`. Einen `index` traegt er nicht.
+ * @typedef {ChannelValues & {
+ *   key: string, date: string, count: number,
+ *   min: ChannelValues, max: ChannelValues }} VitalSeriesPoint
+ */
+
+/**
+ * Eine einzelne Messung des Fensters; `index` ist ihr Bucket. `id` kommt aus
+ * der Zeile.
+ * @typedef {ChannelValues & {
+ *   id: number|undefined, index: number, date: string, minutes: number,
+ *   measured_at: string, note: string|null }} VitalSeriesReading
+ */
+
+/**
+ * Die Serie einer Messart, wie `computeVitalSeries` sie liefert.
+ * @template {VitalSeriesRow} [R=VitalSeriesRow]
+ * @typedef {object} VitalSeries
+ * @property {string} type
+ * @property {'day'|'week'|'month'|'year'} range
+ * @property {string} from
+ * @property {string} to
+ * @property {'hour'|'day'|'month'} gran
+ * @property {string[]} channels
+ * @property {string|null} unit  Anzeige-Einheit (#2328); Stimmung hat keine.
+ * @property {VitalSeriesPoint[]} points
+ * @property {VitalSeriesReading[]} readings
+ * @property {boolean} hasData
+ * @property {R|null} latest
+ * @property {R|null} previous
+ * @property {ChannelValues} deltas
+ */
 
 // EINE EINHEIT JE SERIE (#2328). Altzeilen und die API bringen auch Einheiten,
 // die der Dialog nicht anbietet: 95.400 g neben 95,4 kg zeichneten eine Spitze
@@ -352,42 +401,59 @@ const CHANNEL_KEYS = ['value_num', 'value_num2', 'value_num3'];
  * Die Einheit, in der eine Messart gezeigt wird: die haeufigste der im Dialog
  * waehlbaren (`metric.units`), bei Gleichstand die erste der Liste; kommt
  * keine vor (nur Gramm per API), die erste waehlbare.
+ * @param {{ units: readonly string[] }|null} metric
+ * @param {VitalSeriesRow[]} rows
  */
 function vitalDisplayUnit(metric, rows) {
   const units = metric?.units ?? [];
   if (units.length < 2) return units[0] ?? null;
-  const counts = new Map(units.map((u) => [u.toLowerCase(), 0]));
+  const counts = new Map(units.map((/** @type {string} */ u) => [u.toLowerCase(), 0]));
   for (const row of rows) {
     const key = row.unit == null ? '' : String(row.unit).trim().toLowerCase();
-    if (counts.has(key)) counts.set(key, counts.get(key) + 1);
+    if (counts.has(key)) counts.set(key, (counts.get(key) ?? 0) + 1);
   }
   let best = units[0];
-  for (const u of units) if (counts.get(u.toLowerCase()) > counts.get(best.toLowerCase())) best = u;
+  for (const u of units) if ((counts.get(u.toLowerCase()) ?? 0) > (counts.get(best.toLowerCase()) ?? 0)) best = u;
   return best;
 }
 
-/** Kopie einer Zeile in der Anzeige-Einheit; ohne Umrechnung die Zeile selbst. */
+/**
+ * Kopie einer Zeile in der Anzeige-Einheit; ohne Umrechnung die Zeile selbst.
+ * @template {VitalSeriesRow} R
+ * @param {R} row
+ * @param {string} type
+ * @param {string|null} unit
+ * @returns {R}
+ */
 function toDisplayUnit(row, type, unit) {
   if (!unit || !isConvertibleVitalUnit(type, row.unit) || !isConvertibleVitalUnit(type, unit)) return row;
+  /** @type {VitalSeriesRow} */
   const out = { ...row, unit };
   for (const key of CHANNEL_KEYS) {
     const val = toFiniteOrNull(row[key]);
     if (val !== null) out[key] = convertVitalValue(type, val, row.unit, unit);
   }
-  return out;
+  return /** @type {R} */ (out);
 }
 
-/** Datums-Anteil (YYYY-MM-DD) eines measured_at-Zeitstempels ohne UTC-Shift. */
+/**
+ * Datums-Anteil (YYYY-MM-DD) eines measured_at-Zeitstempels ohne UTC-Shift.
+ * @param {string} measuredAt
+ */
 function dateKeyOf(measuredAt) {
   return String(measuredAt).slice(0, 10);
 }
 
-/** Minuten seit Mitternacht eines measured_at-Zeitstempels (Wanduhr, ohne Zone). */
+/**
+ * Minuten seit Mitternacht eines measured_at-Zeitstempels (Wanduhr, ohne Zone).
+ * @param {string} measuredAt
+ */
 function minutesOf(measuredAt) {
   const m = /T(\d{2}):(\d{2})/.exec(String(measuredAt));
   return m ? Number(m[1]) * 60 + Number(m[2]) : 0;
 }
 
+/** @param {unknown} value */
 function toFiniteOrNull(value) {
   // Ein fehlender Wert ist keine Null (Re-Critique 2026-10-17, P1): Number(null)
   // und Number('') sind 0, und ein Blutdruck ohne Puls zeichnete Puls 0 - die
@@ -491,22 +557,24 @@ export function stepVitalAnchor(range, anchorKey, dir, weekStartsOn = 1, { today
  * dort die Frage, nicht "die 30 Tage vor dem 5. September". `from`/`to` nennen
  * das Fenster, das wirklich gilt; die Beschriftung liest sie.
  *
- * @param {'week'|'month'|'year'} range
+ * @param {'day'|'week'|'month'|'year'} range
  * @param {string} [anchorKey]   YYYY-MM-DD im Zeitraum, Standard heute
  * @param {number} [weekStartsOn=1]
  * @param {{ today?: string }} [opts]  `today` nur fuer Tests; sonst `todayKey()`
  *        (Tag des Haushalts, utils/date.js).
- * @returns {{ buckets: Array<{key,date,gran}>, from: string, to: string, gran: string }}
+ * @returns {{ buckets: Array<{key: string, date: string, gran: string}>, from: string, to: string,
+ *             gran: 'hour'|'day'|'month' }}
  */
 export function buildVitalBuckets(range, anchorKey, weekStartsOn = 1, { today = todayKey() } = {}) {
   const anchor = anchorKey || today;
+  /** @param {number} days */
   const rolling = (days) => {
     const buckets = [];
     for (let i = days - 1; i >= 0; i--) {
       const d = addLocalDays(today, -i);
       buckets.push({ key: d, date: d, gran: 'day' });
     }
-    return { buckets, from: buckets[0].date, to: today, gran: 'day' };
+    return { buckets, from: buckets[0].date, to: today, gran: /** @type {const} */ ('day') };
   };
 
   // DER TAG (#1699) ist kein vierter Bucket-Zuschnitt: sein einziger Bucket
@@ -559,27 +627,16 @@ export function buildVitalBuckets(range, anchorKey, weekStartsOn = 1, { today = 
 /**
  * Aggregiert Rohmessungen zu einer Trend-Serie plus Kennzahlen.
  *
- * @param {Array<Object>} rows  - Vitalwerte-Zeilen (beliebige Typen; wird intern
- *                                 nach `type` gefiltert). Erwartete Felder:
- *                                 type, value_num, value_num2, value_num3,
- *                                 unit, measured_at.
+ * @template {VitalSeriesRow} R
+ * @param {R[]} rows  - Vitalwerte-Zeilen (beliebige Typen; wird intern nach
+ *                      `type` gefiltert).
  * @param {Object} opts
- * @param {string} opts.type            - Metrik-Typ (bp|glucose|weight|spo2|temp)
+ * @param {string} opts.type            - Metrik-Typ (`VITAL_TYPES`)
  * @param {'day'|'week'|'month'|'year'} [opts.range='month']
  * @param {string} [opts.anchor]        - Anker-Datum (YYYY-MM-DD) im Zeitraum
  * @param {number} [opts.weekStartsOn=1]
- * @returns {{
- *   type: string, range: string, from: string, to: string, gran: string,
- *   channels: string[], unit: string|null,  // Anzeige-Einheit (#2328)
- *   points: Array<{ key:string, date:string, count:number,
- *                   value_num:number|null, value_num2:number|null, value_num3:number|null,
- *                   min: Object, max: Object }>,  // je Kanal kleinster/groesster Wert
- *   readings: Array<{ id, index:number, date:string, minutes:number, measured_at:string,
- *                     note:string|null, value_num, value_num2, value_num3 }>,
- *   hasData: boolean,
- *   latest: Object|null, previous: Object|null,
- *   deltas: { value_num:number|null, value_num2:number|null, value_num3:number|null }
- * }}
+ * @param {string} [opts.today]         - nur fuer Tests
+ * @returns {VitalSeries<R>}
  */
 export function computeVitalSeries(rows, opts = {}) {
   const { type, range = 'month', anchor, weekStartsOn = 1, today } = opts;
@@ -602,6 +659,7 @@ export function computeVitalSeries(rows, opts = {}) {
   const latest = sorted[0] || null;
   const previous = sorted[1] || null;
 
+  /** @type {ChannelValues} */
   const deltas = { value_num: null, value_num2: null, value_num3: null };
   if (latest && previous) {
     for (const key of CHANNEL_KEYS) {
@@ -614,13 +672,14 @@ export function computeVitalSeries(rows, opts = {}) {
   // Zeitraum-Serie: Buckets aufbauen und Messungen einsortieren.
   const { buckets, from, to, gran } = buildVitalBuckets(range, anchor, weekStartsOn, today ? { today } : undefined);
   const index = new Map(buckets.map((b, i) => [b.key, i]));
-  const acc = buckets.map(() => ({
+  const acc = buckets.map(() => (/** @type {{ count: number, sums: Record<ChannelKey, number>,
+      counts: Record<ChannelKey, number>, min: ChannelValues, max: ChannelValues }} */ ({
     count: 0,
     sums: { value_num: 0, value_num2: 0, value_num3: 0 },
     counts: { value_num: 0, value_num2: 0, value_num3: 0 },
     min: { value_num: null, value_num2: null, value_num3: null },
     max: { value_num: null, value_num2: null, value_num3: null },
-  }));
+  })));
 
   // DIE EINZELNEN MESSUNGEN BLEIBEN STEHEN (#1699, #1798). Der Mittelwert je
   // Bucket machte aus 55 um 07:00 und 190 um 13:00 einen unauffaelligen Punkt.
@@ -628,6 +687,7 @@ export function computeVitalSeries(rows, opts = {}) {
   // Tagesband), und `readings` traegt jede Messung des Fensters mit Uhrzeit:
   // die Tagesansicht zeichnet sie an ihrer Stunde, der Blutdruck als eigenen
   // Balken.
+  /** @type {VitalSeriesReading[]} */
   const readings = [];
   for (const row of typeRows) {
     const dk = dateKeyOf(row.measured_at);
@@ -636,7 +696,11 @@ export function computeVitalSeries(rows, opts = {}) {
     const i = index.get(bucketKey);
     if (i === undefined) continue;
     acc[i].count += 1;
-    const reading = { id: row.id, index: i, date: dk, minutes: minutesOf(row.measured_at), measured_at: row.measured_at, note: row.note ?? null };
+    /** @type {VitalSeriesReading} */
+    const reading = {
+      id: row.id, index: i, date: dk, minutes: minutesOf(row.measured_at), measured_at: row.measured_at, note: row.note ?? null,
+      value_num: null, value_num2: null, value_num3: null,
+    };
     for (const key of CHANNEL_KEYS) {
       const val = toFiniteOrNull(row[key]);
       reading[key] = val;
@@ -658,7 +722,7 @@ export function computeVitalSeries(rows, opts = {}) {
 
   const points = buckets.map((b, i) => {
     const a = acc[i];
-    const avg = (key) => (a.counts[key] > 0 ? a.sums[key] / a.counts[key] : null);
+    const avg = (/** @type {ChannelKey} */ key) => (a.counts[key] > 0 ? a.sums[key] / a.counts[key] : null);
     return {
       key: b.key,
       date: b.date,
