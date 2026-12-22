@@ -1568,7 +1568,16 @@
         "placeholderText": "Текст",
         "placeholderCode": "Код",
         "placeholderLinkText": "Текст ссылки",
-        "placeholderUrl": "адрес"
+        "placeholderUrl": "адрес",
+        "table": "Таблица",
+        "tableInsertTitle": "Вставить таблицу",
+        "tableColumnsLabel": "Столбцы",
+        "tableRowsLabel": "Строки данных",
+        "tableRowsHint": "Помимо строки заголовка",
+        "tableInsertAction": "Вставить",
+        "tableColumnHeading": "Столбец {{n}}",
+        "tableColumnsRangeError": "Выберите от 1 до 12 столбцов.",
+        "tableRowsRangeError": "Выберите от 1 до 50 строк данных."
     },
     "contacts": {
         "manageCategories": "Управление категориями",

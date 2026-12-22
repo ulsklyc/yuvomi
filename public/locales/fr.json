@@ -1402,7 +1402,16 @@
         "placeholderText": "Texte",
         "placeholderCode": "Code",
         "placeholderLinkText": "Texte du lien",
-        "placeholderUrl": "url"
+        "placeholderUrl": "url",
+        "table": "Tableau",
+        "tableInsertTitle": "Insérer un tableau",
+        "tableColumnsLabel": "Colonnes",
+        "tableRowsLabel": "Lignes de données",
+        "tableRowsHint": "En plus de la ligne d’en-tête",
+        "tableInsertAction": "Insérer",
+        "tableColumnHeading": "Colonne {{n}}",
+        "tableColumnsRangeError": "Veuillez choisir entre 1 et 12 colonnes.",
+        "tableRowsRangeError": "Veuillez choisir entre 1 et 50 lignes de données."
     },
     "contacts": {
         "manageCategories": "Gérer les catégories",

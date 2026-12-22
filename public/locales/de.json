@@ -1420,7 +1420,16 @@
         "placeholderText": "Text",
         "placeholderCode": "Code",
         "placeholderLinkText": "Linktext",
-        "placeholderUrl": "url"
+        "placeholderUrl": "url",
+        "table": "Tabelle",
+        "tableInsertTitle": "Tabelle einfügen",
+        "tableColumnsLabel": "Spalten",
+        "tableRowsLabel": "Datenzeilen",
+        "tableRowsHint": "Zusätzlich zur Kopfzeile",
+        "tableInsertAction": "Einfügen",
+        "tableColumnHeading": "Spalte {{n}}",
+        "tableColumnsRangeError": "Bitte 1 bis 12 Spalten wählen.",
+        "tableRowsRangeError": "Bitte 1 bis 50 Datenzeilen wählen."
     },
     "contacts": {
         "manageCategories": "Kategorien verwalten",

@@ -1586,7 +1586,16 @@
         "placeholderText": "Tekst",
         "placeholderCode": "Kod",
         "placeholderLinkText": "Tekst odnośnika",
-        "placeholderUrl": "adres"
+        "placeholderUrl": "adres",
+        "table": "Tabela",
+        "tableInsertTitle": "Wstaw tabelę",
+        "tableColumnsLabel": "Kolumny",
+        "tableRowsLabel": "Wiersze danych",
+        "tableRowsHint": "Oprócz wiersza nagłówka",
+        "tableInsertAction": "Wstaw",
+        "tableColumnHeading": "Kolumna {{n}}",
+        "tableColumnsRangeError": "Wybierz od 1 do 12 kolumn.",
+        "tableRowsRangeError": "Wybierz od 1 do 50 wierszy danych."
     },
     "contacts": {
         "manageCategories": "Zarządzaj kategoriami",

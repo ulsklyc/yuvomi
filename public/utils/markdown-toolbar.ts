@@ -14,6 +14,12 @@
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.ts';
 import { expandIn, wireScrollFade } from '/utils/ux.js';
+import {
+  DEFAULT_TABLE_COLS,
+  DEFAULT_TABLE_ROWS,
+  createMarkdownTable,
+} from '/utils/markdown-table.ts';
+import { promptTableDimensions } from '/utils/markdown-table-dialog.ts';
 
 type FormatAction = { format: string; icon: string; label: string };
 
@@ -33,6 +39,7 @@ const FORMAT_ACTIONS = (): Array<FormatAction | null> => [
   { format: 'code',          icon: 'code',          label: t('markdown.code') },
   { format: 'quote',         icon: 'quote',         label: t('markdown.quote') },
   { format: 'divider',       icon: 'minus',         label: t('markdown.divider') },
+  { format: 'table',         icon: 'table',         label: t('markdown.table') },
 ];
 
 /**
@@ -85,8 +92,23 @@ export function wireMarkdownToolbar(root: ParentNode, textarea: HTMLTextAreaElem
   const buttons = [...root.querySelectorAll<HTMLElement>('.md-toolbar__btn[data-format]')];
 
   buttons.forEach((btn) => {
-    btn.addEventListener('click', () => {
-      applyFormat(textarea, btn.dataset.format);
+    btn.addEventListener('click', async () => {
+      const format = btn.dataset.format;
+      if (format === 'table') {
+        const savedStart = textarea.selectionStart ?? textarea.value.length;
+        const savedEnd = textarea.selectionEnd ?? savedStart;
+        const dims = await promptTableDimensions();
+        if (!dims) {
+          textarea.focus();
+          return;
+        }
+        textarea.selectionStart = savedStart;
+        textarea.selectionEnd = savedEnd;
+        applyFormat(textarea, 'table', dims);
+        textarea.focus();
+        return;
+      }
+      applyFormat(textarea, format);
       textarea.focus();
     });
   });
@@ -142,7 +164,11 @@ export function wireMarkdownToolbar(root: ParentNode, textarea: HTMLTextAreaElem
  * @param textarea
  * @param format
  */
-export function applyFormat(textarea: HTMLTextAreaElement, format: string | undefined): void {
+export function applyFormat(
+  textarea: HTMLTextAreaElement,
+  format: string | undefined,
+  options: { cols?: number; rows?: number } = {},
+): void {
   const start = textarea.selectionStart;
   const end   = textarea.selectionEnd;
   const text  = textarea.value;
@@ -235,6 +261,20 @@ export function applyFormat(textarea: HTMLTextAreaElement, format: string | unde
     case 'divider':
       textarea.setRangeText('\n\n---\n\n', start, end, 'end');
       return;
+    case 'table': {
+      const cols = options.cols ?? DEFAULT_TABLE_COLS;
+      const rows = options.rows ?? DEFAULT_TABLE_ROWS;
+      const table = createMarkdownTable(cols, rows, (n) => t('markdown.tableColumnHeading', { n }));
+      const beforeText = text.slice(0, start);
+      const afterText = text.slice(end);
+      const beforePad = beforeText.length === 0 ? '' : beforeText.endsWith('\n\n') ? '' : beforeText.endsWith('\n') ? '\n' : '\n\n';
+      const afterPad = afterText.length === 0 ? '' : afterText.startsWith('\n\n') ? '' : afterText.startsWith('\n') ? '\n' : '\n\n';
+      textarea.setRangeText(`${beforePad}${table}${afterPad}`, start, end, 'end');
+      if (typeof Event === 'function' && typeof textarea.dispatchEvent === 'function') {
+        textarea.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      return;
+    }
     default: return;
   }
 

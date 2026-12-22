@@ -1402,7 +1402,16 @@
         "placeholderText": "Text",
         "placeholderCode": "Kod",
         "placeholderLinkText": "Länktext",
-        "placeholderUrl": "url"
+        "placeholderUrl": "url",
+        "table": "Tabell",
+        "tableInsertTitle": "Infoga tabell",
+        "tableColumnsLabel": "Kolumner",
+        "tableRowsLabel": "Datarader",
+        "tableRowsHint": "Utöver rubrikraden",
+        "tableInsertAction": "Infoga",
+        "tableColumnHeading": "Kolumn {{n}}",
+        "tableColumnsRangeError": "Välj mellan 1 och 12 kolumner.",
+        "tableRowsRangeError": "Välj mellan 1 och 50 datarader."
     },
     "contacts": {
         "manageCategories": "Hantera kategorier",

@@ -1402,7 +1402,16 @@
         "placeholderText": "テキスト",
         "placeholderCode": "コード",
         "placeholderLinkText": "リンクテキスト",
-        "placeholderUrl": "url"
+        "placeholderUrl": "url",
+        "table": "表",
+        "tableInsertTitle": "表を挿入",
+        "tableColumnsLabel": "列数",
+        "tableRowsLabel": "データ行数",
+        "tableRowsHint": "見出し行を除く行数",
+        "tableInsertAction": "挿入",
+        "tableColumnHeading": "列 {{n}}",
+        "tableColumnsRangeError": "列数は1から12の間で指定してください。",
+        "tableRowsRangeError": "データ行数は1から50の間で指定してください。"
     },
     "contacts": {
         "manageCategories": "カテゴリーを管理",

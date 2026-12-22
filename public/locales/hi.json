@@ -1402,7 +1402,16 @@
         "placeholderText": "पाठ",
         "placeholderCode": "कोड",
         "placeholderLinkText": "लिंक पाठ",
-        "placeholderUrl": "यूआरएल"
+        "placeholderUrl": "यूआरएल",
+        "table": "तालिका",
+        "tableInsertTitle": "तालिका जोड़ें",
+        "tableColumnsLabel": "स्तंभ",
+        "tableRowsLabel": "डेटा पंक्तियाँ",
+        "tableRowsHint": "शीर्षक पंक्ति के अतिरिक्त",
+        "tableInsertAction": "जोड़ें",
+        "tableColumnHeading": "स्तंभ {{n}}",
+        "tableColumnsRangeError": "कृपया 1 से 12 स्तंभ चुनें।",
+        "tableRowsRangeError": "कृपया 1 से 50 डेटा पंक्तियाँ चुनें।"
     },
     "contacts": {
         "manageCategories": "श्रेणियाँ प्रबंधित करें",

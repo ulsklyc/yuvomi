@@ -1402,7 +1402,16 @@
         "placeholderText": "Tekst",
         "placeholderCode": "Kode",
         "placeholderLinkText": "Lenketekst",
-        "placeholderUrl": "url"
+        "placeholderUrl": "url",
+        "table": "Tabell",
+        "tableInsertTitle": "Sett inn tabell",
+        "tableColumnsLabel": "Kolonner",
+        "tableRowsLabel": "Datarader",
+        "tableRowsHint": "I tillegg til overskriftsraden",
+        "tableInsertAction": "Sett inn",
+        "tableColumnHeading": "Kolonne {{n}}",
+        "tableColumnsRangeError": "Velg mellom 1 og 12 kolonner.",
+        "tableRowsRangeError": "Velg mellom 1 og 50 datarader."
     },
     "contacts": {
         "manageCategories": "Administrer kategorier",

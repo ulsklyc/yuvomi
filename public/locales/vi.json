@@ -1402,7 +1402,16 @@
         "placeholderText": "Văn bản",
         "placeholderCode": "Mã",
         "placeholderLinkText": "Văn bản liên kết",
-        "placeholderUrl": "url"
+        "placeholderUrl": "url",
+        "table": "Bảng",
+        "tableInsertTitle": "Chèn bảng",
+        "tableColumnsLabel": "Số cột",
+        "tableRowsLabel": "Số hàng dữ liệu",
+        "tableRowsHint": "Ngoài hàng tiêu đề",
+        "tableInsertAction": "Chèn",
+        "tableColumnHeading": "Cột {{n}}",
+        "tableColumnsRangeError": "Vui lòng chọn từ 1 đến 12 cột.",
+        "tableRowsRangeError": "Vui lòng chọn từ 1 đến 50 hàng dữ liệu."
     },
     "contacts": {
         "manageCategories": "Quản lý danh mục",

@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Notes and task descriptions support Markdown tables, with a table insert dialog.**
+  `renderMarkdownLight()` now renders GFM pipe tables (header row, column alignment, inline
+  Markdown inside cells, escaped pipes and a horizontal scroll wrapper) on note cards, in the note
+  reading view, on the dashboard notes tile and in task descriptions. The shared Markdown toolbar
+  gains a table button that asks for initial columns and data rows over the open dialog and inserts
+  a formatted Markdown table.
+
 ### Fixed
 - **The email settings no longer show an empty form when they cannot be read** (#3432). After a
   failed load, saving that form replaced the configured server, port and sender with defaults. The

@@ -1402,7 +1402,16 @@
         "placeholderText": "Szöveg",
         "placeholderCode": "Kód",
         "placeholderLinkText": "Hivatkozás szövege",
-        "placeholderUrl": "cím"
+        "placeholderUrl": "cím",
+        "table": "Táblázat",
+        "tableInsertTitle": "Táblázat beszúrása",
+        "tableColumnsLabel": "Oszlopok",
+        "tableRowsLabel": "Adatsorok",
+        "tableRowsHint": "A fejlécsoron felül",
+        "tableInsertAction": "Beszúrás",
+        "tableColumnHeading": "Oszlop {{n}}",
+        "tableColumnsRangeError": "Kérjük, 1 és 12 közötti oszlopszámot válasszon.",
+        "tableRowsRangeError": "Kérjük, 1 és 50 közötti adatsorszámot válasszon."
     },
     "contacts": {
         "manageCategories": "Kategóriák kezelése",

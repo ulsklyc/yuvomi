@@ -1402,7 +1402,16 @@
         "placeholderText": "Texto",
         "placeholderCode": "Código",
         "placeholderLinkText": "Texto do link",
-        "placeholderUrl": "url"
+        "placeholderUrl": "url",
+        "table": "Tabela",
+        "tableInsertTitle": "Inserir tabela",
+        "tableColumnsLabel": "Colunas",
+        "tableRowsLabel": "Linhas de dados",
+        "tableRowsHint": "Além da linha de cabeçalho",
+        "tableInsertAction": "Inserir",
+        "tableColumnHeading": "Coluna {{n}}",
+        "tableColumnsRangeError": "Escolhe entre 1 e 12 colunas.",
+        "tableRowsRangeError": "Escolhe entre 1 e 50 linhas de dados."
     },
     "contacts": {
         "manageCategories": "Gerir categorias",

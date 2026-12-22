@@ -1402,7 +1402,16 @@
         "placeholderText": "Tekst",
         "placeholderCode": "Code",
         "placeholderLinkText": "Linktekst",
-        "placeholderUrl": "url"
+        "placeholderUrl": "url",
+        "table": "Tabel",
+        "tableInsertTitle": "Tabel invoegen",
+        "tableColumnsLabel": "Kolommen",
+        "tableRowsLabel": "Gegevensrijen",
+        "tableRowsHint": "Naast de koprij",
+        "tableInsertAction": "Invoegen",
+        "tableColumnHeading": "Kolom {{n}}",
+        "tableColumnsRangeError": "Kies tussen 1 en 12 kolommen.",
+        "tableRowsRangeError": "Kies tussen 1 en 50 gegevensrijen."
     },
     "contacts": {
         "manageCategories": "Categorieën beheren",

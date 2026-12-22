@@ -1420,7 +1420,16 @@
         "placeholderText": "Teks",
         "placeholderCode": "Kode",
         "placeholderLinkText": "Teks tautan",
-        "placeholderUrl": "url"
+        "placeholderUrl": "url",
+        "table": "Tabel",
+        "tableInsertTitle": "Sisipkan tabel",
+        "tableColumnsLabel": "Kolom",
+        "tableRowsLabel": "Baris data",
+        "tableRowsHint": "Selain baris judul",
+        "tableInsertAction": "Sisipkan",
+        "tableColumnHeading": "Kolom {{n}}",
+        "tableColumnsRangeError": "Pilih antara 1 hingga 12 kolom.",
+        "tableRowsRangeError": "Pilih antara 1 hingga 50 baris data."
     },
     "contacts": {
         "manageCategories": "Kelola kategori",

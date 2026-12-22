@@ -1488,7 +1488,16 @@
         "placeholderText": "Text",
         "placeholderCode": "Kód",
         "placeholderLinkText": "Text odkazu",
-        "placeholderUrl": "adresa"
+        "placeholderUrl": "adresa",
+        "table": "Tabulka",
+        "tableInsertTitle": "Vložit tabulku",
+        "tableColumnsLabel": "Sloupce",
+        "tableRowsLabel": "Datové řádky",
+        "tableRowsHint": "Navíc k řádku záhlaví",
+        "tableInsertAction": "Vložit",
+        "tableColumnHeading": "Sloupec {{n}}",
+        "tableColumnsRangeError": "Zvolte prosím 1 až 12 sloupců.",
+        "tableRowsRangeError": "Zvolte prosím 1 až 50 datových řádků."
     },
     "contacts": {
         "manageCategories": "Spravovat kategorie",
