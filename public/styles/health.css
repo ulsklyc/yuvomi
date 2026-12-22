@@ -2127,22 +2127,6 @@ button.health-med-card:hover {
   color: var(--color-text-secondary);
 }
 
-/* Intervall-Eingabe (Wert + Einheit nebeneinander) - war inline style="",
- * die Tokens waren richtig, nur nicht am richtigen Ort (Review #1256). */
-.health-prevention-interval-row {
-  display: flex;
-  gap: var(--space-2);
-}
-
-.health-prevention-interval-row__value {
-  flex: 1;
-  min-width: 0;
-}
-
-.health-prevention-interval-row__unit {
-  flex: 0 0 auto;
-}
-
 @media (max-width: 639px) {
   /* .health-page bekommt hier BEWUSST keinen eigenen padding-inline mehr:
    * --space-3 (12px) schlug --page-inline-pad (16px) und setzte den Inhalt

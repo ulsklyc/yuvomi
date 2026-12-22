@@ -178,6 +178,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Pantry: no double dot in front of a product's total.** With the list narrowed to one place,
   tapping plus or minus turned "1 l · 4 l in all" into "1 l · · 4 l in all" for a batch without a
   best-before date.
+- **Health > Prevention's interval field is wide enough to type into** (#3088). The number field
+  and its months/years selector shared a flex row where the selector kept its full width and the
+  number shrank to make room - narrow enough that a typed digit did not show. Both now use the
+  shared value-and-unit layout already in place for vitals in the same module, so the number
+  field keeps a fixed, readable width.
 - **A shopping item priced at 0 shows its price** (#3295). A free item showed no amount, as if
   it had no price, an estimate of 0 from an earlier purchase was dropped, and a list of only free
   items hid the price summary. It now shows 0.00, "~ 0.00" for an estimate, and the summary.
