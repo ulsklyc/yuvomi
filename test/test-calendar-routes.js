@@ -3664,6 +3664,72 @@ test('PUT /:seriesId/occurrences/:recurrenceId uses whole-series visibility righ
   ).get(seriesId).count, 1);
 });
 
+// Ein Vorkommen traegt eine eigene Sichtbarkeit. Wer es nicht sieht, bekommt auf
+// jedem Weg dieselbe 404 wie auf eine unsichtbare Serie - nicht dessen Inhalt,
+// auch wenn die Serie selbst sichtbar ist, und auch nicht als Administrator (#474).
+test('a hidden occurrence of a visible series answers 404 on every occurrence route', async () => {
+  const seriesId = insertEvent({
+    title: 'OCC-HIDDEN-SERIES', start_datetime: '2058-03-04T09:00', recurrence_rule: 'FREQ=WEEKLY',
+    created_by: TOM.id, visibility: 'all',
+  });
+  /** @param {string} day @param {any} body */
+  const hide = async (day, body) => {
+    const res = await call('PUT', `/${seriesId}/occurrences/${day}`, /** @type {any} */ ({ actor: TOM, body }));
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    return Number(res.body.data.id);
+  };
+  const first = await hide('2058-03-04', { title: 'OCC-HIDDEN-FIRST', visibility: 'private' });
+  const middle = await hide('2058-03-18', { title: 'OCC-HIDDEN-MIDDLE', visibility: 'private', ...uploadBody('occ-hidden') });
+  const assignees = await hide('2058-03-25', { title: 'OCC-HIDDEN-ASSIGNEES', visibility: 'assignees', assigned_to: [ADMIN.id] });
+  const state = () => JSON.stringify([
+    db.prepare('SELECT * FROM calendar_events WHERE id = ? OR recurrence_parent_id = ? ORDER BY id').all(seriesId, seriesId),
+    db.prepare('SELECT * FROM calendar_event_exceptions WHERE event_id = ? ORDER BY exception_date').all(seriesId),
+  ]);
+  const before = state();
+
+  for (const [actorNow, day] of /** @type {[any, string][]} */ ([
+    [MARIA, '2058-03-04'], [MARIA, '2058-03-18'], [MARIA, '2058-03-25'], [ADMIN, '2058-03-18'],
+  ])) {
+    for (const [method, suffix, body] of /** @type {[string, string, any][]} */ ([
+      ['PUT', '', { countdown: true }],
+      ['PUT', '', { visibility: 'all' }],
+      ['PUT', '', { remove_attachment: true }],
+      ['PUT', '/following', { color: '#112233' }],
+      ['DELETE', '', undefined],
+      ['DELETE', '/following', undefined],
+    ])) {
+      const res = await call(method, `/${seriesId}/occurrences/${day}${suffix}`, /** @type {any} */ ({ actor: actorNow, body }));
+      assert.deepEqual([res.status, res.body], [404, SERIES_GONE], `${method} ${day}${suffix} ${JSON.stringify(body)}`);
+    }
+  }
+  assert.equal(state(), before, 'nichts geaendert');
+  for (const id of [first, middle, assignees]) {
+    assert.equal((await call('GET', `/${id}`, { actor: MARIA })).status, 404);
+  }
+  const listed = await call('GET', '/?from=2058-03-01&to=2058-03-31', { actor: MARIA });
+  assert.doesNotMatch(JSON.stringify(listed.body), /OCC-HIDDEN-(FIRST|MIDDLE|ASSIGNEES)/);
+
+  // Gegenprobe: die sichtbaren Vorkommen bleiben aenderbar, und wer das
+  // Vorkommen sieht, aendert es wie bisher.
+  assert.equal((await call('PUT', `/${seriesId}/occurrences/2058-03-11`, /** @type {any} */ ({ actor: MARIA, body: { title: 'offen' } }))).status, 200);
+  assert.equal((await call('PUT', `/${seriesId}/occurrences/2058-03-25`, /** @type {any} */ ({ actor: ADMIN, body: { countdown: true } }))).status, 200);
+  assert.equal((await call('PUT', `/${seriesId}/occurrences/2058-03-18`, /** @type {any} */ ({ actor: TOM, body: { countdown: true } }))).status, 200);
+  assert.equal((await call('DELETE', `/${seriesId}/occurrences/2058-03-04`, { actor: TOM })).status, 204);
+});
+
+test('an occurrence hidden while an attachment is uploaded answers 404', async () => {
+  const seriesId = insertEvent({
+    title: 'OCC-UPLOAD-HIDDEN', start_datetime: '2058-05-01T09:00', recurrence_rule: 'FREQ=DAILY',
+    created_by: TOM.id, visibility: 'all',
+  });
+  const answer = await duringUpload('drive-occ-hidden',
+    () => call('PUT', `/${seriesId}/occurrences/2058-05-03`, /** @type {any} */ ({ actor: MARIA, body: { title: 'Maria', ...uploadBody('occ-hidden-late') } })),
+    async () => {
+      assert.equal((await call('PUT', `/${seriesId}/occurrences/2058-05-03`, /** @type {any} */ ({ actor: TOM, body: { visibility: 'private' } }))).status, 200);
+    });
+  assert.deepEqual([answer.status, answer.body], [404, SERIES_GONE]);
+});
+
 test('generic child-id PUT and DELETE cannot bypass occurrence routing or metadata', async () => {
   for (const method of ['PUT', 'DELETE']) {
     for (const [label, requestActor, expectedStatus, expectedReason] of [
