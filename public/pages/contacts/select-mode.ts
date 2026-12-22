@@ -13,7 +13,7 @@ import { html, nothing } from 'lit-html';
 import { foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { state } from './state.ts';
-import { byName, readOnly } from './common.ts';
+import { byName, isMemberContact, readOnly } from './common.ts';
 import { filterContacts, renderList } from './views/list.ts';
 import { deleteManyOnServer } from './delete.ts';
 
@@ -156,10 +156,10 @@ export function toggleContactSelection(btn: HTMLButtonElement | null) {
   updateSelectUI();
 }
 
-// Nur nicht-verknüpfte Kontakte sind wählbar (Familien-Kontakte lassen sich
+// Kontakte aktiver Mitglieder sind nicht wählbar (sie lassen sich auch
 // einzeln nicht löschen). „Alle" schaltet zwischen komplett aus/an um.
 function toggleSelectAll() {
-  const selectable = filterContacts().filter((c) => !c.family_user_id);
+  const selectable = filterContacts().filter((c) => !isMemberContact(c));
   const allOn = selectable.length > 0 && selectable.every((c) => state.selected.has(c.id));
   selectable.forEach((c) => allOn ? state.selected.delete(c.id) : state.selected.add(c.id));
   renderList();

@@ -34,11 +34,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Leaving Health or the shift plan while it still loads no longer changes the address of the
   next page.** On a slow connection the page left behind wrote its own address over it once its
   answers came in, so a reload led back to Health or the shift plan instead of the page on screen.
-- **A contact for a former household member can be removed from Contacts** (#3402). A
-  deactivated account is no longer a household member (#1381) - its mirrored contact card
-  deletes like any contact without a linked member now, in `DELETE /api/v1/contacts/:id`
-  and the bulk `DELETE /api/v1/contacts`. A contact for a current, active member is still
-  protected.
+- **A contact for a former household member can be removed from Contacts** (#3402). Once an account
+  is deactivated, its contact can be deleted like any other, one by one or in the selection. The
+  contact of an active member is still protected. `GET /api/v1/contacts` says which one it is in
+  the new field `family_active`.
 
 ## [2.101.0] - 2026-12-22
 

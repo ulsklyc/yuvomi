@@ -430,6 +430,15 @@ try {
     const exContactId = database.prepare(
       "INSERT INTO contacts (name, category, family_user_id) VALUES ('Ex Kontakt', 'misc', ?)"
     ).run(deactivatedUserId).lastInsertRowid;
+    // Die Seite liest daran ab, ob sie Loeschen anbietet - in der Liste wie im Einzelabruf.
+    const memberId = Number(database.prepare("INSERT INTO contacts (name, category, family_user_id) VALUES ('Aktiv Kontakt', 'misc', ?)").run(
+      database.prepare("INSERT INTO users (username, display_name, password_hash, avatar_color, role) VALUES ('contacts-aktiv', 'Aktiv', 'x', '#007AFF', 'member')").run().lastInsertRowid,
+    ).lastInsertRowid);
+    const list = /** @type {{ id: number, family_active: number }[]} */ ((await jget(base)).body.data);
+    for (const [cid, active] of [[Number(exContactId), 0], [memberId, 1]]) {
+      assert(list.find((c) => c.id === cid)?.family_active === active, `Liste: family_active von ${cid}`);
+      assert((await jget(`${base}/${cid}`)).body.data.family_active === active, `Detail: family_active von ${cid}`);
+    }
     const { status } = await jsend(`${base}/${exContactId}`, 'DELETE');
     assert(status === 204, `Status ${status}`);
     assert(!database.prepare('SELECT 1 FROM contacts WHERE id = ?').get(exContactId), 'Kontakt des Ehemaligen nicht gelöscht');
