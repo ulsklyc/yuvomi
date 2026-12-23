@@ -1,13 +1,13 @@
 import { api } from '/api.js';
 import { formatTime } from '/i18n.js';
-import { dateText } from '/utils/date-format.js';
+import { dateText } from '/utils/date-format.ts';
 import {
   isScreensaverClockOn,
   isScreensaverCoverOn,
   syncScreensaverIdleFromStorage,
-} from '/utils/screensaver-idle.js';
-import { ensureStyle } from '/utils/component-style.js';
-import { isNightHours } from '/utils/night-hours.js';
+} from '/utils/screensaver-idle.ts';
+import { ensureStyle } from '/utils/component-style.ts';
+import { isNightHours } from '/utils/night-hours.ts';
 
 // Not linked in index.html (Critique R19): the screensaver is the last thing a
 // start needs. It loads with the first start, alongside the photo request, and

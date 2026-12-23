@@ -1,5 +1,5 @@
 /* --------------------------------------------------------
- * Beleg-Feld (Dokumente anhängen) - /components/document-attach.js
+ * Beleg-Feld (Dokumente anhängen) - /components/document-attach.ts
  *
  * Global geladen, nicht seitenweise: Der Router lädt nur ein Page-CSS je Seite,
  * ein Modul-CSS trüge das Feld also nicht in ein anderes Modul. Genau daran

@@ -6,7 +6,7 @@
 import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { draw, foreign } from '/utils/lit-draw.ts';
-import { metricGlanceHtml, wireMetricGlance } from '/utils/metric-glance.js';
+import { metricGlanceHtml, wireMetricGlance } from '/utils/metric-glance.ts';
 import { state, splitState } from '../state.ts';
 import { debtSentence, isArchivedView, money } from '../common.ts';
 import type { BalanceRow, CurrencyTotal } from '../types.ts';

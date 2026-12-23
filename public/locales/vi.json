@@ -1587,6 +1587,7 @@
         "intervalMonthly": "Hàng tháng",
         "intervalWeekly": "Hàng tuần",
         "intervalYearly": "Hàng năm",
+        "seriesEndDateLabel": "Kết thúc vào (tùy chọn)",
         "confirmFirstLabel": "Chỉ ghi sổ sau khi xác nhận",
         "confirmFirstHint": "Mỗi bút toán được tạo sẽ chờ bạn xác nhận. Đến lúc đó nó vẫn hiện trong danh sách nhưng không tính vào bất kỳ tổng nào - khi xác nhận bạn có thể sửa số tiền và ngày.",
         "confirmFirstHintSingle": "Khoản này chờ bạn xác nhận. Cho đến lúc đó, nó hiển thị trong danh sách nhưng không được tính vào bất kỳ tổng nào - bạn có thể điều chỉnh số tiền và ngày khi xác nhận.",
@@ -2455,7 +2456,7 @@
         "apiTokenNeverExpires": "Không bao giờ hết hạn",
         "apiTokenLastUsed": "Sử dụng lần cuối",
         "apiTokenNeverUsed": "Chưa từng sử dụng",
-        "apiTokenScopeHint": "Chọn những gì token được đọc hoặc thay đổi. Khi tắt, token được làm mọi việc mà người đã chọn được làm.",
+        "apiTokenScopeHint": "Chọn những gì token được đọc hoặc thay đổi. Khi đó, các cài đặt chỉ dành cho quản trị viên vẫn đóng với token. Khi tắt, token được làm mọi việc mà người đã chọn được làm.",
         "apiTokenScopeFull": "Toàn quyền truy cập (không giới hạn)",
         "apiTokenScopeLimit": "Giới hạn ở các mô-đun đã chọn",
         "apiTokenScopeRead": "Đọc",
@@ -3678,6 +3679,8 @@
         "memberErrorGone": "Thành viên này không còn nữa.",
         "memberErrorSsoEmailRequired": "Tài khoản chỉ dùng SSO cần một địa chỉ email để lần đăng nhập SSO đầu tiên tìm thấy nó.",
         "memberErrorSsoEmailAmbiguous": "Một thành viên khác đã có địa chỉ email này. SSO không thể phân biệt các tài khoản.",
+        "backupSchedulerFailedPushTitle": "Sao lưu thất bại",
+        "backupSchedulerFailedPushBody": "Bản sao lưu tự động đã không chạy. Mở {{path}} để xem lý do.",
         "twoFactorAlreadyEnabled": "Xác thực hai bước đã được bật. Tải lại trang để xem trạng thái hiện tại.",
         "twoFactorSetupExpired": "Phiên thiết lập đã hết hạn. Hãy hủy và bắt đầu lại.",
         "oidcLinkErrorNotConfigured": "SSO không còn được thiết lập trên máy chủ này.",
@@ -3691,6 +3694,7 @@
         "icsErrorPrivateAddress": "Địa chỉ này nằm trong mạng riêng và vì lý do bảo mật sẽ không được truy xuất. Hãy dùng địa chỉ truy cập công khai được.",
         "icsErrorHttpStatus": "Địa chỉ không trả về lịch (phản hồi {{status}}). Hãy kiểm tra địa chỉ hoặc thử lại sau.",
         "icsErrorTooLarge": "Lịch tại địa chỉ này lớn hơn {{limit_mb}} MB và không thể lấy về.",
+        "icsErrorTooManyEvents": "Lịch có quá nhiều sự kiện hoặc lần lặp lại và không được nhập.",
         "backupRestoreErrorFileEmpty": "Tệp đã chọn trống. Hãy chọn tệp sao lưu mà Yuvomi đã tải xuống. Không có gì thay đổi ở đây.",
         "backupRestoreErrorNotYuvomi": "Tệp này là cơ sở dữ liệu nhưng không phải của Yuvomi. Hãy chọn tệp sao lưu mà Yuvomi đã tải xuống. Không có gì thay đổi ở đây.",
         "backupRestoreErrorNewerVersion": "Bản sao lưu này đến từ phiên bản Yuvomi mới hơn. Hãy cập nhật Yuvomi trước rồi khôi phục. Không có gì thay đổi ở đây.",
@@ -3705,7 +3709,9 @@
         "remoteErrorStatus": "Máy chủ đã trả lời với trạng thái {{status}}.",
         "remoteErrorUnreachable": "Không thể kết nối tới máy chủ. Hãy kiểm tra địa chỉ và máy chủ có đang chạy không.",
         "remoteErrorFailed": "Yêu cầu tới máy chủ đã thất bại.",
-        "caldavErrorAccountChanged": "Tài khoản vừa được thay đổi ở nơi khác. Vui lòng lưu lại."
+        "caldavErrorAccountChanged": "Tài khoản vừa được thay đổi ở nơi khác. Vui lòng lưu lại.",
+        "caldavErrorAccountGone": "Tài khoản CalDAV này không còn tồn tại.",
+        "outlookErrorAccountGone": "Tài khoản Outlook này không còn tồn tại."
     },
     "login": {
         "tagline": "Chào mừng bạn trở lại. Ngôi nhà của bạn ở cùng một nơi.",
@@ -3742,7 +3748,8 @@
         "ssoOnlyHint": "Việc đăng nhập vào hộ gia đình này chỉ diễn ra qua SSO.",
         "guestPasswordLogin": "Đăng nhập khách bằng mật khẩu",
         "accountCannotSignIn": "Tài khoản này không thể đăng nhập. Vui lòng liên hệ quản trị viên hộ gia đình của bạn.",
-        "invalidCredentialsAskAdmin": "Thông tin đăng nhập không hợp lệ. Quên mật khẩu? Quản trị viên hộ gia đình có thể đặt mật khẩu mới."
+        "invalidCredentialsAskAdmin": "Thông tin đăng nhập không hợp lệ. Quên mật khẩu? Quản trị viên hộ gia đình có thể đặt mật khẩu mới.",
+        "pairWallTablet": "Ghép nối thiết bị này làm máy tính bảng gắn tường"
     },
     "setup": {
         "title": "Chào mừng đến với Yuvomi",
@@ -3950,6 +3957,8 @@
         "titlePlaceholder": "ví dụ: Mì Carbonara",
         "notesLabel": "Ghi chú",
         "notesPlaceholder": "Tùy chọn...",
+        "preparationLabel": "Cách làm",
+        "preparationPlaceholder": "Mỗi dòng một bước",
         "urlLabel": "Liên kết công thức",
         "urlPlaceholder": "https://...",
         "ingredientsLabel": "Nguyên liệu",

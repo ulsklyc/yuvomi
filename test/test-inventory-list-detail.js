@@ -236,7 +236,7 @@ test('die geteilte Leseansicht zeichnet Gruppen mit Titel und laesst leere ganz 
   const savedHtmlElement = globalThis.HTMLElement;
   globalThis.HTMLElement = MiniElement;
   try {
-    const dv = await import('../public/components/detail-view.js');
+    const dv = await import('../public/components/detail-view.ts');
     const pane = globalThis.document.createElement('div');
     dv.openDetailView({
       title: 'Fernseher',
@@ -263,7 +263,7 @@ test('die geteilte Leseansicht zeichnet Gruppen mit Titel und laesst leere ganz 
 // auf die linke Kante - ein Punkt, keine Linie. Die geteilte Geometrie
 // (utils/chart.js#chartTimePositions) verteilt dann nach dem Index.
 test('Kilometerstand: Wartungen am selben Tag fallen nicht auf einen Punkt', async () => {
-  const { chartScales } = await import('../public/utils/chart.js');
+  const { chartScales } = await import('../public/utils/chart.ts');
   const { left, right } = chartScales();
   // Gebundene Attribute stehen im Markup nach den festen (lit-html): cx irgendwo im Tag.
   const cxOf = (svg) => [...svg.matchAll(/<circle\b[^>]*\scx="([\d.]+)"/g)].map((m) => Number(m[1]));
@@ -436,7 +436,7 @@ test('E3: die Garantie-Zeile heisst „Garantie" und nennt Dauer UND Stand', asy
 // Termin hat keine Monate. Mutanten `true ?` statt des Preisrechts und
 // `fieldDefault('')` statt der Monate ueberlebten jede Suite.
 test('Inventar-Formular: Kaufpreis nur mit Preisrecht, Termin-Intervalle aus dem Bestand', async () => {
-  const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+  const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
   const item = {
     id: 3, name: 'Auto', category: 'vehicle', status: 'active', condition: 'good', linked_entries: [], linked_entries_total: 0, attachments: [],
     tracked_dates: [{ id: 1, label: 'TUEV', date: '2027-03-01', reminder_offset_days: 14, interval_months: 24, interval_distance: 30000 }],
@@ -469,7 +469,7 @@ test('R22: „Gegenstand bearbeiten" steht in den Sprachen', () => {
 // (utils/amount-attrs.ts) ist der Zwilling von `amountInputAttrs()` und muss
 // dieselben Attribute setzen, die der Helfer als Text anhaengt.
 test('Betragsfeld-Zwilling: amountAttrs setzt die Attribute, die amountInputAttrs anhaengt', async () => {
-  const { amountInputAttrs } = await import('../public/utils/amount-field.js');
+  const { amountInputAttrs } = await import('../public/utils/amount-field.ts');
   const { amountAttrs } = await import('../public/utils/amount-attrs.ts');
   const { html } = await import('lit-html');
   const attrs = (markup) => {

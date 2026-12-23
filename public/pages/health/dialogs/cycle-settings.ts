@@ -7,19 +7,19 @@ import { api } from '/api.js';
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { draw, foreign } from '/utils/lit-draw.ts';
-import { addLocalDays, todayKey } from '/shared/date.js';
+import { addLocalDays, todayKey } from '/shared/date.ts';
 import { openModal, reportFieldErrors, constraintErrors } from '/components/modal.js';
 import { formRowsTemplate, formRowTemplate, formCompositeTemplate } from '../form-rows.ts';
 import { formSwitchRowHtml } from '/components/toggle-row.ts';
 import { cycleStats, CONTRACEPTION_TYPES } from '/shared/health-cycle.js';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { healthHooks } from '../state.ts';
 import { fmtNum } from '../format.ts';
 import { cycle } from '../views/cycle-model.ts';
 import type { CycleSettingsValues } from '../views/cycle-model.ts';
 import { readOnly } from '../access.ts';
 import { reportError } from '../reload.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 // --------------------------------------------------------
 // Einstellungs-Modal (persönliche Vorhersage-Parameter)

@@ -5,14 +5,14 @@
  * Part of the meals page; the entry and the order of the parts: meals/index.ts.
  */
 
-import { releaseAddressOnClose } from '/utils/master-detail.js';
+import { releaseAddressOnClose } from '/utils/master-detail.ts';
 import { t } from '/i18n.js';
 import { html } from 'lit-html';
 import { draw, foreign } from '/utils/lit-draw.ts';
-import { renderKitchenTabsBar, setKitchenTabsTrailing } from '/utils/kitchen-tabs.js';
-import { todayKey } from '/shared/date.js';
-import { findPageFab } from '/utils/fab.js';
-import { installPopoverMenus } from '/utils/popover-menu.js';
+import { renderKitchenTabsBar, setKitchenTabsTrailing } from '/utils/kitchen-tabs.ts';
+import { todayKey } from '/shared/date.ts';
+import { findPageFab } from '/utils/fab.ts';
+import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { state, mealsState, mealsHooks } from './state.ts';
 import { getWeekStartOf } from './common.ts';
 import { loadCategories, loadLists, loadMembers, loadRecipes, loadWeek } from './data.ts';

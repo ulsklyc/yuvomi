@@ -1606,6 +1606,7 @@
         "intervalMonthly": "매월",
         "intervalWeekly": "매주",
         "intervalYearly": "매년",
+        "seriesEndDateLabel": "종료일 (선택)",
         "confirmFirstLabel": "확인 후에만 기록",
         "confirmFirstHint": "생성된 각 항목은 확인을 기다립니다. 그때까지 목록에는 보이지만 어떤 합계에도 들어가지 않으며, 확인할 때 금액과 날짜를 고칠 수 있습니다.",
         "confirmFirstHintSingle": "이 항목은 확인을 기다립니다. 그때까지 목록에는 표시되지만 어떤 합계에도 포함되지 않습니다. 확인할 때 금액과 날짜를 조정할 수 있습니다.",
@@ -2503,7 +2504,7 @@
         "apiTokenNeverExpires": "만료일 없음",
         "apiTokenLastUsed": "마지막 사용",
         "apiTokenNeverUsed": "사용 안 함",
-        "apiTokenScopeHint": "토큰이 읽거나 변경할 수 있는 범위를 선택하세요. 끄면 선택한 사람이 할 수 있는 모든 작업을 할 수 있습니다.",
+        "apiTokenScopeHint": "토큰이 읽거나 변경할 수 있는 범위를 선택하세요. 이때 관리자 전용 설정에는 접근할 수 없습니다. 끄면 선택한 사람이 할 수 있는 모든 작업을 할 수 있습니다.",
         "apiTokenScopeFull": "전체 액세스(제한 없음)",
         "apiTokenScopeLimit": "선택한 모듈로 제한",
         "apiTokenScopeRead": "읽기",
@@ -3696,6 +3697,8 @@
         "memberErrorGone": "이 구성원은 더 이상 없습니다.",
         "memberErrorSsoEmailRequired": "SSO 전용 계정에는 첫 SSO 로그인이 찾을 수 있도록 이메일 주소가 필요합니다.",
         "memberErrorSsoEmailAmbiguous": "다른 구성원이 이미 이 이메일 주소를 사용하고 있습니다. SSO가 계정을 구별할 수 없습니다.",
+        "backupSchedulerFailedPushTitle": "백업 실패",
+        "backupSchedulerFailedPushBody": "자동 백업이 실행되지 않았습니다. 이유는 {{path}}에서 확인하세요.",
         "twoFactorAlreadyEnabled": "2단계 인증이 이미 켜져 있습니다. 현재 상태를 보려면 페이지를 새로 고치세요.",
         "twoFactorSetupExpired": "설정이 만료되었습니다. 취소하고 다시 시작하세요.",
         "oidcLinkErrorNotConfigured": "이 서버에는 더 이상 SSO가 설정되어 있지 않습니다.",
@@ -3709,6 +3712,7 @@
         "icsErrorPrivateAddress": "이 주소는 사설 네트워크에 있어 보안상 가져오지 않습니다. 공개적으로 접근할 수 있는 주소를 사용하세요.",
         "icsErrorHttpStatus": "이 주소에서 캘린더를 받지 못했습니다(응답 {{status}}). 주소를 확인하거나 나중에 다시 시도하세요.",
         "icsErrorTooLarge": "이 주소의 캘린더는 {{limit_mb}}MB보다 커서 가져올 수 없습니다.",
+        "icsErrorTooManyEvents": "캘린더에 일정이나 반복이 너무 많아 가져오지 않습니다.",
         "backupRestoreErrorFileEmpty": "선택한 파일이 비어 있습니다. Yuvomi가 다운로드한 백업 파일을 선택하세요. 여기서는 아무것도 변경되지 않았습니다.",
         "backupRestoreErrorNotYuvomi": "이 파일은 데이터베이스이지만 Yuvomi의 것이 아닙니다. Yuvomi가 다운로드한 백업 파일을 선택하세요. 여기서는 아무것도 변경되지 않았습니다.",
         "backupRestoreErrorNewerVersion": "이 백업은 더 새로운 버전의 Yuvomi에서 만들어졌습니다. 먼저 Yuvomi를 업데이트한 다음 복원하세요. 여기서는 아무것도 변경되지 않았습니다.",
@@ -3723,7 +3727,9 @@
         "remoteErrorStatus": "서버가 상태 {{status}}(으)로 응답했습니다.",
         "remoteErrorUnreachable": "서버에 연결할 수 없습니다. 주소와 서버가 실행 중인지 확인하세요.",
         "remoteErrorFailed": "서버 요청이 실패했습니다.",
-        "caldavErrorAccountChanged": "계정이 방금 다른 곳에서 변경되었습니다. 다시 저장해 주세요."
+        "caldavErrorAccountChanged": "계정이 방금 다른 곳에서 변경되었습니다. 다시 저장해 주세요.",
+        "caldavErrorAccountGone": "이 CalDAV 계정은 더 이상 존재하지 않습니다.",
+        "outlookErrorAccountGone": "이 Outlook 계정은 더 이상 존재하지 않습니다."
     },
     "login": {
         "tagline": "다시 오신 것을 환영합니다. 우리 집의 모든 일을 한곳에서.",
@@ -3760,7 +3766,8 @@
         "ssoOnlyHint": "이 가정의 로그인은 SSO로만 이루어집니다.",
         "guestPasswordLogin": "비밀번호로 게스트 로그인",
         "accountCannotSignIn": "이 계정은 로그인할 수 없습니다. 가정의 관리자에게 문의해 주세요.",
-        "invalidCredentialsAskAdmin": "잘못된 로그인 정보입니다. 비밀번호를 잊으셨나요? 가정의 관리자가 새 비밀번호를 설정할 수 있습니다."
+        "invalidCredentialsAskAdmin": "잘못된 로그인 정보입니다. 비밀번호를 잊으셨나요? 가정의 관리자가 새 비밀번호를 설정할 수 있습니다.",
+        "pairWallTablet": "이 기기를 벽면 태블릿으로 페어링"
     },
     "setup": {
         "title": "Yuvomi에 오신 것을 환영합니다",
@@ -3969,6 +3976,8 @@
         "titlePlaceholder": "예: 파스타 카르보나라",
         "notesLabel": "메모",
         "notesPlaceholder": "선택 사항…",
+        "preparationLabel": "조리법",
+        "preparationPlaceholder": "한 줄에 한 단계씩",
         "urlLabel": "레시피 링크",
         "urlPlaceholder": "https://…",
         "ingredientsLabel": "재료",

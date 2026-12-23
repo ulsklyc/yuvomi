@@ -6,12 +6,12 @@ import { api } from '/api.js';
 import { openModal as openSharedModal, closeModal, captureModalContext, confirmOverModal, refocusAfterRender } from '/components/modal.js';
 import { vibrate, scheduleUndoableDelete } from '/utils/ux.js';
 import { t } from '/i18n.js';
-import { REQUIRED_MARK } from '/utils/html.js';
+import { REQUIRED_MARK } from '/utils/html.ts';
 import { html } from 'lit-html';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { amountAttrs } from '/utils/amount-attrs.ts';
-import { parseAmountInput } from '/utils/money.js';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { parseAmountInput } from '/utils/money.ts';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { state, budgetHooks } from './state.ts';
 import { readOnly } from './read-only.ts';
 import { summaryWith } from './format.ts';
@@ -20,7 +20,7 @@ import { reloadMonth, findEntry } from './data.ts';
 import { collapseEntryThenRedraw, redrawEntries } from './views/ledger.ts';
 import { recurringChoiceModal, deleteEntrySeries } from './dialogs/series.ts';
 import type { BudgetEntry } from './types.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 // --------------------------------------------------------
 // Eintrag löschen

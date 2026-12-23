@@ -137,7 +137,7 @@ for (const invalid of [-1, 91, 7.5, 'sieben']) {
 
 test('das Einstellungsformular fällt auf denselben Standard zurück wie der Server', async () => {
   // Das Formular trägt eine eigene Kopie des Standards für Einstellungen ohne
-  // Wert (public/settings/pages/modules-countdowns.js); ein Browser-Modul kann
+  // Wert (public/settings/pages/modules-countdowns.ts); ein Browser-Modul kann
   // server/services/countdowns.js nicht importieren. Die Kopie greift an ZWEI
   // Stellen: am Feldwert beim Rendern und am gemerkten Stand, gegen den ein
   // Absenden verglichen wird. Geprüft wird deshalb, was die Seite tut, nicht
@@ -151,7 +151,7 @@ test('das Einstellungsformular fällt auf denselben Standard zurück wie der Ser
   };
   try {
     const { resetPreferencesCache } = await import('../public/settings/preferences-cache.ts');
-    const { render } = await import('../public/settings/pages/modules-countdowns.js');
+    const { render } = await import('../public/settings/pages/modules-countdowns.ts');
     resetPreferencesCache();
 
     let markup = '';
@@ -176,7 +176,7 @@ test('das Einstellungsformular fällt auf denselben Standard zurück wie der Ser
       querySelector: (selector) => elements[selector] ?? null,
     };
 
-    await render(container, { user: null });
+    await render(/** @type {any} */ (container), { user: null });
 
     const field = markup.match(/id="countdown-grace-days"[^>]*value="([^"]*)"/);
     assert.ok(field, 'das Nachfrist-Feld fehlt im Markup');

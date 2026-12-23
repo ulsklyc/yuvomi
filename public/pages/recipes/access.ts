@@ -2,8 +2,8 @@
  * Part of the recipes page; the entry and the order of the layers: recipes/index.ts.
  */
 
-import { navModuleAccess } from '/permissions.js';
-import { mayWritePath } from '/utils/module-access.js';
+import { navModuleAccess } from '/permissions.ts';
+import { mayWritePath } from '/utils/module-access.ts';
 import { isModuleDisabled } from '/shell/modules.ts';
 
 /**

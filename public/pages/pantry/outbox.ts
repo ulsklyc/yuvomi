@@ -38,8 +38,8 @@
  * two-hour window.
  */
 
-import { normalizePantryQuantity } from '/shared/pantry-units.js';
-import { PANTRY_OUTBOX_KEY as OUTBOX_KEY } from '/utils/pantry-outbox.js';
+import { normalizePantryQuantity } from '/shared/pantry-units.ts';
+import { PANTRY_OUTBOX_KEY as OUTBOX_KEY } from '/utils/pantry-outbox.ts';
 
 /** How long a parked step may be written on the next load; older ones are only told. */
 const OUTBOX_MAX_AGE_MS = 2 * 60 * 60 * 1000;

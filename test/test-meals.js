@@ -9,10 +9,10 @@ import { readFileSync } from 'node:fs';
 import { openSchemaDb } from './helpers/schema-db.js';
 import { datesForTemplateInRange, mealWeekday } from '../server/services/meal-recurrence.js';
 import { __test as mealsUi } from '../public/pages/meals/index.ts';
-import { toDecimalString } from '../public/utils/money.js';
-import { todayKey } from '../public/shared/date.js';
+import { toDecimalString } from '../public/utils/money.ts';
+import { todayKey } from '../public/shared/date.ts';
 import { t } from '../public/i18n.js';
-import { setDisplayTimeZone, _resetDisplayTimeZoneCache } from '../public/shared/timezone.js';
+import { setDisplayTimeZone, _resetDisplayTimeZoneCache } from '../public/shared/timezone.ts';
 import { parseQuantity } from '../server/services/shopping-import.js';
 import { eachRule } from './css-rules.js';
 import { markupOf } from './lit-markup.js';
@@ -28,7 +28,7 @@ const modalMarkup = (page, opts) => markupOf(page.mealFormMarkup(opts));
 // Dieselben Module, die meals.js ueber den Loader sieht (browser-absolute Pfade):
 // das Griff-Label wird gegen genau das t()/esc() verglichen, das es erzeugt hat.
 import { t as pageT } from '/i18n.js';
-import { esc as pageEsc } from '/utils/html.js';
+import { esc as pageEsc } from '/utils/html.ts';
 
 /** A slot of the week grid as the markup the browser shows (renderSlot returns a template). */
 /** @type {(...args: any[]) => any} markup; loose like the `__test` surface it reads */
@@ -781,7 +781,7 @@ test('Skalieren: oestliche Ziffern kommen ueberhaupt an', () => {
   scaled('fa', '۲۵۰ g', 2, '۵۰۰ g');
   scaled('ar-EG', '١٫٥ kg', 2, '٣ kg');
   // Auch ein ANDERES System als das der Region wird gelesen - seit die Umschrift
-  // aus shared/digits.js dahintersteht, dieselbe, die der Server benutzt. Vorher
+  // aus shared/digits.ts dahintersteht, dieselbe, die der Server benutzt. Vorher
   // blieb so eine Zeile liegen; jetzt wird sie gerechnet und in den Ziffern der
   // eingestellten Region ausgegeben. Das traegt auch den Regionswechsel: eine
   // unter ar-EG gespeicherte Menge bleibt unter fa lesbar.
@@ -1879,7 +1879,7 @@ test('R20: die Typ-Chips tragen den Punkt ihres Mahlzeit-Tons, in beiden Dialoge
 // Markup, beide durch denselben Serialisierer (das Original per foreign()).
 // --------------------------------------------------------
 const { readRowTemplate } = await import('../public/pages/meals/dialogs/read-rows.ts');
-const { readRowHtml } = await import('../public/utils/read-row.js');
+const { readRowHtml } = await import('../public/utils/read-row.ts');
 const { html: litHtml } = await import('lit-html');
 const { foreign } = await import('../public/utils/lit-draw.ts');
 /** Markup mit sortierten Attributen: die Vorlage setzt gebundene Attribute nach den festen. */

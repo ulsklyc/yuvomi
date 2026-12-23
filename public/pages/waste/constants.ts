@@ -3,7 +3,7 @@
  * Part of the waste page; the entry and the order of the parts: waste/index.ts.
  */
 
-import { USER_COLORS } from '/utils/color.js';
+import { USER_COLORS } from '/utils/color.ts';
 
 /** A type preset: name key, icon and colour of a waste type created with one tap. */
 export interface TypePreset { key: string; icon: string; color: string }

@@ -1,7 +1,7 @@
 /**
  * The settings shell: navigation, overview and leaf in one page, the split layout and its watchers.
  */
-import { swapRegion } from '/utils/content-swap.js';
+import { swapRegion } from '/utils/content-swap.ts';
 import { resetPreferencesCache } from '../preferences-cache.ts';
 import { filterSettingsDomains, findSettingsLeaf, firstSettingsSheet, type SettingsLeaf, type SettingsUser } from '../registry.ts';
 import { hydrateIcons } from './common.ts';

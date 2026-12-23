@@ -317,9 +317,9 @@ test('#1457: /calendar/upcoming und MCP (ohne fromToday) bleiben „ab jetzt"', 
 
 // --- dieselben Termine im Browser: Kachel, Tagesprogramm, Familienkarte ---
 
-const tz = await import('/shared/timezone.js');
+const tz = await import('/shared/timezone.ts');
 const { __test: dash } = await import('../public/pages/dashboard/index.ts');
-const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
 
 // Das Stylesheet der Uebersicht als Kaskade (test/css-cascade.js):
 // die Bloecke unten fragen, was an einem gezeichneten Element GILT - welche
@@ -498,7 +498,7 @@ test('#1449 Browser: endet ein Termin der Familienkarte, baut der Minutentakt ne
 // Route durch den Renderer der Wand - ein von Hand gebautes Objekt haette nur
 // belegt, dass der Renderer liest, was der Test ihm hinlegt.
 
-const { moduleIconHTML: moduleIconMarkup } = await import('/nav-icons.js');
+const { moduleIconHTML: moduleIconMarkup } = await import('/nav-icons.ts');
 const { html: litHtml } = await import('lit-html');
 const { foreign } = await import('../public/utils/lit-draw.ts');
 /** Das Modulzeichen, wie die Seite es zeichnet: der fremde String aus nav-icons.js, durch foreign() geparst. */
@@ -988,13 +988,15 @@ test('R20: bei knappem Platz fallen die fremden Aufgaben eines Kindes zuerst unt
   })));
 
 test('R20: die Kinder-Vorgabe der Kacheln - Punkte zuerst und sichtbar, Budget aus, nur bei gefolgter Vorgabe', async () => {
-  const { childDefaultWidgetConfig, DEFAULT_WIDGET_CONFIG } = await import('../public/utils/dashboard-widgets.js');
+  const { childDefaultWidgetConfig, DEFAULT_WIDGET_CONFIG } = await import('../public/utils/dashboard-widgets.ts');
   // Ein Haushalt, der das Budget eingeblendet hat (seit R21 ist es ab Werk aus).
   const household = DEFAULT_WIDGET_CONFIG.map((w) => (w.id === 'budget' ? { ...w, visible: true } : w));
   const kid = childDefaultWidgetConfig(household);
   assert.equal(kid[0].id, 'rewards');
   assert.equal(kid[0].visible, true);
-  assert.equal(kid.find((w) => w.id === 'budget').visible, false);
+  const budget = kid.find((w) => w.id === 'budget');
+  assert.ok(budget);
+  assert.equal(budget.visible, false);
   assert.deepEqual(kid.map((w) => w.order), kid.map((_, i) => i));
   assert.equal(kid.length, DEFAULT_WIDGET_CONFIG.length, 'keine Kachel verschwindet aus dem Anpassen-Tray');
   assert.equal(household.find((w) => w.id === 'budget').visible, true, 'die Eingabe bleibt unberuehrt');
@@ -1174,7 +1176,7 @@ const timelineDay = () => ({
   urgentTasks: /** @type {OverviewTask[]} */ (/** @type {Partial<OverviewTask>[]} */ ([{ id: 21, title: 'Stromrechnung', due_date: '2026-09-22', status: 'open', assigned_users: [] }])),
   users: TIMELINE_USERS,
 });
-const { sharedSurname: realSharedSurname } = await import("../public/components/user-multi-select.js");
+const { sharedSurname: realSharedSurname } = await import("../public/components/user-multi-select.ts");
 const timelineOf = (html) => (/<div class="today-timeline[\s\S]*?id="today-timeline-detail"/.exec(html) || [''])[0];
 
 test('Heute-Blatt: die Zeitleiste zeigt den ganzen Tag je Person, die Summe nennt ihn in einem Satz', inBrowser(THU_10_BERLIN, 'Europe/Berlin', () => {
@@ -2366,7 +2368,7 @@ test('D6: der Telefon-Fit rechnet die Ueberschrift mit, sobald der Deckel ueber 
 // Vergangenen, das Kommende war abgeschnitten. Jetzt bis zum Knie (volle
 // Stunde von jetzt - 1 h) hoechstens ein Drittel, danach volle Breite; alle
 // Teile der Leiste lesen dieselbe Abbildung, die Kurzfassung bleibt linear.
-const { timelineScale: d7Scale, TIMELINE_PAST_SHARE: D7_SHARE } = await import('../public/utils/today-timeline.js');
+const { timelineScale: d7Scale, TIMELINE_PAST_SHARE: D7_SHARE } = await import('../public/utils/today-timeline.ts');
 /** 16:30 auf der Achse 07-22 des rushHour-Tages: Knie 15:00. */
 const D7_AXIS = { start: 420, end: 1320, knee: 900 };
 const d7Close = (actual, expected, message) => assert.ok(Math.abs(Number(actual) - expected) < 1e-9, `${message}: ${actual} statt ${expected}`);

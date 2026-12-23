@@ -292,7 +292,7 @@ test('invitations: the join page passes and creates the account, a token that is
   // sign-in on the route asks for it in its own sentence.
   const noPassword = await call('POST', '/invites/accept', { json: { token, username: 'joiner', display_name: 'Joiner' } });
   assert.deepEqual(noPassword.body, { error: 'Token and password are required.', code: 400 });
-  // public/pages/join.js
+  // public/pages/join/index.ts
   const accepted = await call('POST', '/invites/accept', { json: { token, username: 'joiner', display_name: 'Joiner', password: 'longenough1' } });
   assert.equal(accepted.status, 201, JSON.stringify(accepted.body));
 });
@@ -411,7 +411,7 @@ test('PATCH /me/password: the body of the password card passes (the old document
   const id = await account('vpass', 'member');
   const session = await signIn('vpass');
   const before = db.prepare('SELECT password_hash FROM users WHERE id = ?').get(id).password_hash;
-  // public/settings/pages/personal-account.js
+  // public/settings/pages/personal-account.ts
   const changed = await call('PATCH', '/me/password', { session, json: { current_password: PASSWORD, new_password: 'another-pass-2' } });
   assert.equal(changed.status, 200, JSON.stringify(changed.body));
   assert.notEqual(db.prepare('SELECT password_hash FROM users WHERE id = ?').get(id).password_hash, before);
@@ -425,7 +425,7 @@ test('PATCH /me/password: the body of the password card passes (the old document
 
 test('PATCH /me/profile: the body of the profile form passes, garbage per field is a 400', async () => {
   const session = await signIn('vmem');
-  // public/settings/pages/personal-account.js, as it sends it
+  // public/settings/pages/personal-account.ts, as it sends it
   const full = await call('PATCH', '/me/profile', { session, json: {
     display_name: 'Mo', avatar_color: '#34c759', avatar_data: null, phone: null, email: 'mo@example.com',
     birth_date: '1990-04-12', birth_year_unknown: false,

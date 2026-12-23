@@ -9,7 +9,7 @@
  *     Feeds und /sw.js an den Server durchreicht (vite.config.ts,
  *     scripts/build/dev-proxy.ts).
  *   Im Browser gilt http://localhost:5173. Ein Service Worker registriert sich
- *   dort nicht (public/sw-register.js). Endet einer der beiden, endet der andere.
+ *   dort nicht (public/sw-register.ts). Endet einer der beiden, endet der andere.
  *   .env liest DIESES Skript einmal und gibt beiden dieselbe Umgebung: der
  *   Server laedt dotenv selbst, Vite nicht - PORT nur in .env zielte den Proxy
  *   sonst auf 3000, waehrend der Server woanders lief (Review auf #2631).

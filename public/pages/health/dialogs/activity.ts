@@ -7,13 +7,13 @@ import { api } from '/api.js';
 import { html, nothing } from 'lit-html';
 import { live } from 'lit-html/directives/live.js';
 import { t } from '/i18n.js';
-import { REQUIRED_MARK } from '/utils/html.js';
+import { REQUIRED_MARK } from '/utils/html.ts';
 import { draw, foreign } from '/utils/lit-draw.ts';
-import { zonedDateKey } from '/shared/timezone.js';
-import { nowDateTimeValue } from '/shared/timezone.js';
+import { zonedDateKey } from '/shared/timezone.ts';
+import { nowDateTimeValue } from '/shared/timezone.ts';
 import { openModal, reportFieldErrors, constraintErrors, refocusAfterRender, dialogInitialFocus, type DialogHandle } from '/components/modal.js';
-import { ACTIVITY_TYPES } from '/utils/health-activity.js';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { ACTIVITY_TYPES } from '/utils/health-activity.ts';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { healthHooks } from '../state.ts';
 import { defaultVisibility, ownerField, readOnly } from '../access.ts';
 import { activity, activityTypeSelectMarkup, intensityOptionsHtml } from '../views/activity-model.ts';
@@ -21,7 +21,7 @@ import { formRowsTemplate, formRowTemplate, formCompositeTemplate, type FormComp
 import { deleteRowWithUndo } from '../undo-delete.ts';
 import { reportError } from '../reload.ts';
 import type { ActivityRow } from '../types.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 /** Was der Dialog von aussen bekommt: der Rueckweg nach dem Speichern. */
 interface OpenActivityOptions {

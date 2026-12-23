@@ -2,7 +2,7 @@
  * Modul: Kuechentimer der Wandflaeche (#844)
  * Zweck: Ein von Hand gestarteter Kurzzeitwecker auf dem Wandtablet - Minuten,
  *        kein Datum, kein Server.
- * Abhaengigkeiten: /i18n.js (t), /utils/wall-mode.js (nur als Nachbar, kein Import)
+ * Abhaengigkeiten: /i18n.js (t), /utils/wall-mode.ts (nur als Nachbar, kein Import)
  *
  * ── WARUM ER IM BROWSER LEBT UND NICHT AUF DEM SERVER ─────────────────────
  *

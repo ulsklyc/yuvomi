@@ -31,9 +31,10 @@ import { DISPLAY_NAME_MAX } from '../../services/auth-fields.js';
 import {
   adminUserRow, assertAdminWouldRemain, assertSsoAdminWouldRemain, assertSsoOnlyAllowed, avatarColors,
   homeAssistantProviderKey, invalidateUserSessions, LAST_ADMIN_REFUSAL, LAST_SSO_ADMIN_REFUSAL, normalizeAvatarData,
-  publicUser, refuseSsoOnly, syncFamilyMemberArtifacts, updateUserRoleSessions, USER_PUBLIC_COLUMNS,
+  publicUser, refuseSsoOnly, revokeIssuedAccess, syncFamilyMemberArtifacts, updateUserRoleSessions, USER_PUBLIC_COLUMNS,
   validateMemberProfileFields,
 } from '../users-shared.ts';
+import type { AccountLimits } from '../limits.ts';
 
 const log = createLogger('Auth');
 
@@ -285,7 +286,7 @@ export function buildUserCreateRoute(targetRouter: TargetRouter, { requireAuth }
   });
 }
 
-export function buildUserUpdateRoute(targetRouter: TargetRouter, { requireAuth }: { requireAuth: Middleware }) {
+export function buildUserUpdateRoute(targetRouter: TargetRouter, { requireAuth, accountLimits }: { requireAuth: Middleware, accountLimits: AccountLimits }) {
   /**
    * PATCH /api/v1/auth/users/:id
    * Admin only. Updates a family member profile, system-admin flag, and
@@ -470,6 +471,8 @@ export function buildUserUpdateRoute(targetRouter: TargetRouter, { requireAuth }
         SET username = ?, display_name = ?, avatar_color = ?, avatar_data = ?, role = ?, family_role = ?
         WHERE id = ?
       `).run(username, displayName, avatarColor || '#007AFF', avatarData ?? null, nextRole, familyRole, userId);
+        // Nicht nur beim Wechsel: ein Mitglied hat nichts davon zu haben.
+        if (nextRole !== 'admin') revokeIssuedAccess(database, userId);
 
         // LUECKENLOS IM VERLAUF DES MITGLIEDS (#3002, Uebernahme): neues Passwort,
         // "Nur SSO" (Passwort weg), die Passkeys, die dabei fallen, und die
@@ -522,6 +525,7 @@ export function buildUserUpdateRoute(targetRouter: TargetRouter, { requireAuth }
       });
       if (refusal?.refusedNow) return refusal.refusedNow(res);
       if (refusal?.body) return res.status(400).json(refusal.body);
+      if (passwordChanged) accountLimits.clearSignInPassword(username);
 
       // Eine geaenderte oder geloeste Bindung beendet die Sitzungen, die ueber
       // die alte geoeffnet wurden - sonst behielte z. B. das Kind, dessen ID

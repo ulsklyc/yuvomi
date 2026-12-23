@@ -3,8 +3,8 @@
  */
 
 import { t } from '/i18n.js';
-import { errorSentence, isGone } from '/utils/friendly-error.js';
-import { createLatestResponseApplier } from '/utils/document-folder-delete.js';
+import { errorSentence, isGone } from '/utils/friendly-error.ts';
+import { createLatestResponseApplier } from '/utils/document-folder-delete.ts';
 import { docState } from './state.ts';
 
 // Das Eingabefeld der Personenauswahl im Dialog (#1705).

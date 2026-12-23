@@ -9,7 +9,7 @@
  * die Sitzung in Ordnung war. Jetzt gibt es einen.
  *
  * Die Zuordnung lebte in router.js und war dort nicht importierbar; sie steht
- * seitdem in public/utils/friendly-error.js und laeuft hier als Programm.
+ * seitdem in public/utils/friendly-error.ts und laeuft hier als Programm.
  * friendlyError selbst ist nach #1909 ohne Aufrufer geblieben und entfernt.
  *
  * Ausfuehren: node --loader ./test/test-browser-loader.mjs --test test/test-friendly-error.js
@@ -18,8 +18,9 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { isPrecachedSource } from './dist-build.js';
+import { routerSource } from './page-files.js';
 
-const load = () => import('../public/utils/friendly-error.js');
+const load = () => import('../public/utils/friendly-error.ts');
 
 // Der Test-Loader liefert fuer t(key) den Schluessel selbst.
 function setOnline(onLine) {
@@ -90,10 +91,10 @@ test('offline geht vor: ohne Netz ist auch eine 403 keine Absage', async () => {
 });
 
 test('der Router nimmt die Zuordnung aus dem Modul und hat keine eigene', () => {
-  const router = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
+  const router = routerSource();
   assert.match(router, /import \{ unhandledErrorSentence \} from '\/utils\/friendly-error\.(?:js|ts)';/);
   assert.doesNotMatch(router, /function (?:friendlyError|unhandledErrorSentence)\(/, 'router.js hat wieder eine eigene Zuordnung');
-  assert.ok(isPrecachedSource('/utils/friendly-error.js'), 'das Modul fehlt in der Shell-Liste des Service Workers (dist/sw.js)');
+  assert.ok(isPrecachedSource('/utils/friendly-error.ts'), 'das Modul fehlt in der Shell-Liste des Service Workers (dist/sw.js)');
 });
 
 // ---------------------------------------------------------------------------
@@ -413,6 +414,7 @@ test('isGone: nur die bekannten "gibt es nicht mehr"-Gruende, nie der blanke Sta
     'quick_links_link_not_found',
     'recipe_providers_account_not_found',
     'calendar_calendar_not_found', 'calendar_event_not_found', 'calendar_selected_calendar_not_found',
+    'caldav_account_not_found', 'outlook_account_not_found',
     'displays_display_not_found', 'displays_device_not_found',
   ].sort());
   for (const reason of GONE_REASONS) {
@@ -716,7 +718,7 @@ test('errorSentenceWithDetail: a known case without a class says its sentence, n
 });
 
 test('die Faelle der Einstellungen haben ihren Satz, und die Toasts sagen ihn (#1909)', async () => {
-  const { errorSentence, isAlreadyDeleted, isGone } = await load();
+  const { errorSentence, errorSentenceWithDetail, isAlreadyDeleted, isGone } = await load();
   for (const [reason, key] of [
     ['own_account', 'settings.memberRemoveOwnAccount'],
     ['last_admin', 'settings.memberRemoveLastAdmin'],
@@ -745,7 +747,9 @@ test('die Faelle der Einstellungen haben ihren Satz, und die Toasts sagen ihn (#
     // Kalender-Sync und Kalender-Abos (#1909); die echte Antwort misst
     // test:sync-form-errors.
     ['caldav_account_exists', 'settings.cardavErrorDuplicate'],
+    ['caldav_account_not_found', 'settings.caldavErrorAccountGone'],
     ['caldav_no_calendars', 'settings.caldavErrorNoCalendars'],
+    ['outlook_account_not_found', 'settings.outlookErrorAccountGone'],
     ['apple_no_calendars', 'settings.caldavErrorNoCalendars'],
     ['apple_url_invalid', 'settings.icsErrorUrlScheme'],
     ['calendar_subscription_name_invalid', 'settings.icsErrorNameInvalid'],
@@ -765,10 +769,15 @@ test('die Faelle der Einstellungen haben ihren Satz, und die Toasts sagen ihn (#
   assert.equal(isGone(answer(404, SERVER_TEXT, 'members_member_not_found')), true);
   assert.equal(isAlreadyDeleted(answer(404, SERVER_TEXT, 'displays_display_not_found'), 'displays_display_not_found'), true);
   assert.equal(isGone(answer(404, SERVER_TEXT, 'displays_device_not_found')), true);
+  assert.equal(isGone(answer(404, SERVER_TEXT, 'caldav_account_not_found')), true);
+  assert.equal(isGone(answer(404, SERVER_TEXT, 'outlook_account_not_found')), true);
+  assert.equal(errorSentenceWithDetail(answer(404, 'CalDAV account not found.', 'caldav_account_not_found'), 'settings.connectionFailedDetail'), 'settings.caldavErrorAccountGone');
+  assert.equal(errorSentenceWithDetail(answer(404, 'Outlook account not found.', 'outlook_account_not_found'), 'settings.connectionFailedDetail'), 'settings.outlookErrorAccountGone');
   // Status und Groesse eines Feeds kommen als Zahl in den Satz, nie als Text.
   const feed = (reason, params) => Object.assign(new Error(SERVER_TEXT), { status: 400, data: { error: SERVER_TEXT, reason, params } });
   assert.equal(errorSentence(feed('calendar_ics_http_status', { status: 404 })), 'settings.icsErrorHttpStatus{"status":404}');
   assert.equal(errorSentence(feed('calendar_ics_too_large', { limit_mb: 10 })), 'settings.icsErrorTooLarge{"limit_mb":10}');
+  assert.equal(errorSentence(feed('calendar_ics_too_many_events')), 'settings.icsErrorTooManyEvents');
   assert.equal(errorSentence(feed('calendar_ics_http_status', { status: 'x' }), 'settings.x'), 'settings.x');
 });
 

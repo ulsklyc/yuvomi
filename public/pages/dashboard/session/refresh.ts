@@ -2,9 +2,9 @@
 import type { OverviewSession } from './types.ts';
 import { rowsArriving, rowsLeaving, shownRowKeys } from '../rebuild.ts';
 import { overviewSignature } from '../overview-memo.ts';
-import { todayKey as householdToday } from '/shared/date.js';
+import { todayKey as householdToday } from '/shared/date.ts';
 import { api } from '/api.js';
-import { dashboardQuery } from '/utils/dashboard-widgets.js';
+import { dashboardQuery } from '/utils/dashboard-widgets.ts';
 import { loadPendingReminders } from './helpers.ts';
 import { localizeEventLists } from '../events.ts';
 import { setCountdownAvailability } from '../widgets.ts';
@@ -20,7 +20,7 @@ export function installRefresh(ses: OverviewSession): void {
     if (!shell || ses.wallMode) return;
     const leaving = rowsLeaving(shell, ses.dashboardShellHtml(cfg));
     if (!leaving.length) return;
-    const { collapseRow } = await import('/utils/list-motion.js');
+    const { collapseRow } = await import('/utils/list-motion.ts');
     await Promise.all(leaving.map((row) => collapseRow(row)));
   };
   // `onlyIfChanged`: die stille Nachfrage nach einem Aufbau aus dem gemerkten

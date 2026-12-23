@@ -6,15 +6,15 @@
 
 import { reportFieldError, reportFieldErrors } from '/components/modal.js';
 import { t, getNumberFormat } from '/i18n.js';
-import { REQUIRED_MARK } from '/utils/html.js';
+import { REQUIRED_MARK } from '/utils/html.ts';
 import { html } from 'lit-html';
 import { fieldDefault, foreign, lazyImage } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
-import { formatMoney, amountPlaceholder, toAmountDecimalString, amountInputProblem } from '/utils/money.js';
-import { amountProblemText } from '/utils/amount-field.js';
-import { exactShareBasis } from '/utils/split-conversion.js';
-import { initials } from '/utils/initials.js';
-import { safeHexColor, getReadableTextColor } from '/utils/color.js';
+import { formatMoney, amountPlaceholder, toAmountDecimalString, amountInputProblem } from '/utils/money.ts';
+import { amountProblemText } from '/utils/amount-field.ts';
+import { exactShareBasis } from '/utils/split-conversion.ts';
+import { initials } from '/utils/initials.ts';
+import { safeHexColor, getReadableTextColor } from '/utils/color.ts';
 import { state } from '../state.ts';
 import type { SplitMember, SplitExpense, SplitPayloadEntry } from '../types.ts';
 

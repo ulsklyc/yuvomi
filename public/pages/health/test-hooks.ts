@@ -3,7 +3,7 @@
  * Part of the health page; the entry and the order of the parts: health/index.ts.
  */
 
-import { personSwitcherMarkup } from '/utils/health-person-switcher.js';
+import { personSwitcherMarkup } from '/utils/health-person-switcher.ts';
 import { healthState } from './state.ts';
 import { CYCLE_TREND_CHART, VITAL_SHEET_CHART } from './charts.ts';
 import { cycle } from './views/cycle-model.ts';

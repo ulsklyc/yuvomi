@@ -8,12 +8,12 @@ import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
-import { toLocalDateKey, parseLocalDateKey, todayKey } from '/shared/date.js';
-import { installPopoverMenus } from '/utils/popover-menu.js';
-import { personSwitcherMarkup } from '/utils/health-person-switcher.js';
+import { toLocalDateKey, parseLocalDateKey, todayKey } from '/shared/date.ts';
+import { installPopoverMenus } from '/utils/popover-menu.ts';
+import { personSwitcherMarkup } from '/utils/health-person-switcher.ts';
 import { predictCycle, pmsWindow } from '/shared/health-cycle.js';
-import { emptyStateHTML } from '/utils/empty-state.js';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { emptyStateHTML } from '/utils/empty-state.ts';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { healthState } from '../state.ts';
 import { mountAreaLoadError } from '../common.ts';
 import { cycle, cycleOpenPeriod, cycleSettings, isOwnCycleView } from './cycle-model.ts';
@@ -34,7 +34,7 @@ import { cycleTrendsMarkup } from './cycle-trends.ts';
 import { cycleCalendarMarkup } from './cycle-calendar.ts';
 import { cycleBubbleMarkup, cyclePregnancyMarkup, cycleRingLegendMarkup, cycleRingMarkup, cycleStatsMarkup } from './cycle-bubble.ts';
 import { cycleFooterMarkup, cycleHistoryMarkup } from './cycle-history.ts';
-import { feedbackScope, showToast } from '/utils/toast-show.js';
+import { feedbackScope, showToast } from '/utils/toast-show.ts';
 import { navigate } from '/shell/navigation.ts';
 
 export function maybeMountCycle(activeRoute: string) {

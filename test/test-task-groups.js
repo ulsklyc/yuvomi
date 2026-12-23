@@ -186,7 +186,7 @@ test('die Faelligkeits-Rechnung vergleicht Kalendertage, keine Zeitpunkte', asyn
  * Browser-Zone. Die fertige Schreibweise laesst sich hier nicht pruefen - i18n
  * ist im Node-Kontext nicht die echte Implementierung. */
 
-const tzModule = await import('/shared/timezone.js');
+const tzModule = await import('/shared/timezone.ts');
 
 test('die Faelligkeits-Beschriftung folgt der Anzeigezone, nicht dem Browser', () => {
   const p2 = (n) => String(n).padStart(2, '0');
@@ -433,7 +433,7 @@ test('Teilaufgabe: der Knopf wird zur Eingabezeile, Enter legt an und behaelt de
   const posts = [];
   globalThis.__apiStub = { post: async (url, body) => { posts.push([url, body]); return { data: { id: 90 + posts.length, title: body.title, status: 'open' } }; } };
   try {
-    const { __test: detail } = await import('../public/components/task-detail.js');
+    const { __test: detail } = await import('../public/components/task-detail.ts');
     let changed = 0;
     const task = { id: 7, title: 'Umzug', status: 'open', subtasks: [] };
     const wrap = detail.subtaskListNode(task, { onChanged: () => { changed += 1; } });
@@ -483,8 +483,8 @@ test('Teilaufgabe: der Knopf wird zur Eingabezeile, Enter legt an und behaelt de
 });
 
 test('Teilaufgabe: kein modaler Prompt mehr in der Leseansicht', () => {
-  const detail = readFileSync(new URL('../public/components/task-detail.js', import.meta.url), 'utf8');
-  assert.ok(!/promptModal\(/.test(detail), 'task-detail.js fragt den Titel nicht mehr per Dialog ab');
+  const detail = readFileSync(new URL('../public/components/task-detail.ts', import.meta.url), 'utf8');
+  assert.ok(!/promptModal\(/.test(detail), 'task-detail.ts fragt den Titel nicht mehr per Dialog ab');
   // Die Aktion der Liste (kein Dialog, Leseansicht mit offener Eingabezeile)
   // misst test:tasks-page an der gezeichneten Seite.
 });

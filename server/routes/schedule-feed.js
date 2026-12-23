@@ -16,9 +16,12 @@
 import express from 'express';
 import { validateRequest } from '../api/validate-request.ts';
 import * as db from '../db.js';
+import { refuseScopedCredential } from '../middleware/require-admin.js';
 import * as scheduleIcs from '../services/schedule-ics.js';
 
 const router = express.Router();
+// The address reads without the token that asked for it.
+router.use(refuseScopedCredential);
 
 function getUserId(req) {
   const candidates = [req.authUserId, req.user?.id, req.session?.userId];

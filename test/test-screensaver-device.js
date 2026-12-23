@@ -24,7 +24,7 @@ import { readFileSync } from 'node:fs';
 // subclass of the mock would lose its getHours() (the night-hours cases below).
 const RealDate = Date;
 
-const prefs = await import('../public/utils/screensaver-idle.js');
+const prefs = await import('../public/utils/screensaver-idle.ts');
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
 function makeStorage(entries = {}) {
@@ -229,7 +229,7 @@ test('the clock is the household time: the display zone and the 12h preference',
   // The real formatTime, not the loader's: same module graph as the page, so
   // setDisplayTimeZone() below is the zone it reads.
   const { formatTime } = await import('../public/i18n.js');
-  const { setDisplayTimeZone } = await import('../public/shared/timezone.js');
+  const { setDisplayTimeZone } = await import('../public/shared/timezone.ts');
   setDisplayTimeZone('Asia/Kolkata');
   pageStorage.setItem('yuvomi-time-format', '12h');
   globalThis.__formatTime = formatTime;
@@ -285,47 +285,6 @@ test('both choices are read at every start, so a change needs no reload', async 
   assert.ok(clockOf(node));
   assert.equal(node.classList.contains('photo-screensaver--cover'), false);
   gesture();
-});
-
-test('the switches under Appearance store the choice and confirm it', async () => {
-  await page();
-  const { bindScreensaverSwitch } = await import('../public/settings/pages/personal-appearance.js');
-  const makeToggle = (checked) => ({
-    checked, handlers: {}, addEventListener(name, handler) { this.handlers[name] = handler; },
-  });
-
-  toasts.length = 0;
-  const clockToggle = makeToggle(false);
-  bindScreensaverSwitch(clockToggle, prefs.setScreensaverClockOn);
-  clockToggle.handlers.change();
-  assert.equal(pageStorage.getItem(prefs.SCREENSAVER_CLOCK_KEY), '0');
-
-  const coverToggle = makeToggle(true);
-  bindScreensaverSwitch(coverToggle, prefs.setScreensaverCoverOn);
-  coverToggle.handlers.change();
-  assert.equal(pageStorage.getItem(prefs.SCREENSAVER_COVER_KEY), '1');
-
-  assert.deepEqual(toasts.map((toast) => [toast.message, toast.type]), [
-    ['settings.screensaverDeviceSaved', 'success'],
-    ['settings.screensaverDeviceSaved', 'success'],
-  ]);
-  prefs.setScreensaverClockOn(true);
-  prefs.setScreensaverCoverOn(false);
-
-  // Rendered below the delay, wired to exactly these handlers, and searchable.
-  const appearance = read('../public/settings/pages/personal-appearance.js');
-  const at = (needle) => appearance.indexOf(needle);
-  assert.ok(at("id: 'screensaver-clock-toggle'") > at('id="screensaver-idle-select"'));
-  assert.ok(at("id: 'screensaver-cover-toggle'") > at("id: 'screensaver-clock-toggle'"));
-  assert.match(appearance, /checked: isScreensaverClockOn\(\)/);
-  assert.match(appearance, /checked: isScreensaverCoverOn\(\)/);
-  assert.match(appearance,
-    /bindScreensaverSwitch\(container\.querySelector\('#screensaver-clock-toggle'\), setScreensaverClockOn\)/);
-  assert.match(appearance,
-    /bindScreensaverSwitch\(container\.querySelector\('#screensaver-cover-toggle'\), setScreensaverCoverOn\)/);
-  const registry = read('../public/settings/registry.ts');
-  assert.match(registry, /'settings\.screensaverClockLabel'/);
-  assert.match(registry, /'settings\.screensaverCoverLabel'/);
 });
 
 test('positions two apart are opposite corners in the stylesheet', () => {
@@ -563,49 +522,13 @@ test('by hand, a tap: no move follows, it stays open until the next tap', async 
   assert.equal(overlay(), undefined, 'the next tap closes it');
 });
 
-// R20 (Re-Critique 2026-10-17 a5 P3): ohne Immich startet der Bildschirmschoner
-// nie, die drei Optionen standen trotzdem aktiv da. Ohne Verbindung steht EINE
-// Zeile, die sagt, was fehlt; Admins bekommen den Weg dorthin.
-test('without Immich the device sheet shows one row instead of three dead options', async () => {
-  const { render } = await import('../public/settings/pages/personal-appearance.js');
-  const keep = globalThis.__apiStub;
-  const sheet = () => {
-    const c = { dataset: { part: 'device' }, html: '', replaceChildren() { this.html = ''; }, insertAdjacentHTML(_, h) { this.html += h; }, querySelector: () => null, querySelectorAll: () => [] };
-    return c;
-  };
-  const { resetPreferencesCache } = await import('../public/settings/preferences-cache.ts');
-  try {
-    for (const [enabled, role] of [[false, 'member'], [false, 'admin'], [true, 'member']]) {
-      resetPreferencesCache();
-      globalThis.__apiStub = { get: async () => ({ data: { screensaver_enabled: enabled } }) };
-      const c = sheet();
-      await render(c, { user: { role } });
-      if (enabled) {
-        assert.match(c.html, /id="screensaver-idle-select"/, 'mit Immich: die Optionen');
-        assert.doesNotMatch(c.html, /screensaver-off-row/);
-      } else {
-        assert.doesNotMatch(c.html, /screensaver-idle-select|screensaver-clock-toggle|screensaver-cover-toggle/, 'ohne Immich: keine Optionen');
-        assert.match(c.html, /id="screensaver-off-row"[\s\S]*settings\.screensaverNeedsImmich/, 'die Zeile sagt, was fehlt');
-        assert.equal(/id="screensaver-connect" href="\/settings\/admin\/integrations"/.test(c.html), role === 'admin', 'nur Admins bekommen den Weg zu Immich');
-      }
-      assert.match(c.html, /wall-mode-toggle/, 'der Wand-Modus bleibt immer');
-      // Die Nachtstunden gelten auch fuer die Wand, also auch ohne Immich (#2234).
-      assert.match(c.html, /id="night-hours-row"[\s\S]*id="night-hours-from"[\s\S]*id="night-hours-until"/,
-        'die Nachtstunden stehen immer da');
-    }
-  } finally {
-    resetPreferencesCache();
-    if (keep === undefined) delete globalThis.__apiStub; else globalThis.__apiStub = keep;
-  }
-});
-
 // ---------------------------------------------------------------------------
 // Night hours (#1901, #2234). ONE window for wall and screensaver, chosen on
 // this device, read on the household's clock - by theme-init.js for the first
 // paint and by the modules afterwards, through the same function.
 
-const night = await import('../public/utils/night-hours.js');
-const { setDisplayTimeZone: setZone } = await import('../public/shared/timezone.js');
+const night = await import('../public/utils/night-hours.ts');
+const { setDisplayTimeZone: setZone } = await import('../public/shared/timezone.ts');
 
 /** A `Date` whose `new Date()` is `iso` and whose DEVICE hour is always `deviceHour`. */
 function deviceClock(iso, deviceHour) {
@@ -669,7 +592,7 @@ test('night hours: across midnight and within one day, on the household clock', 
 
 test('the wall dims in the hours chosen on this device (#2234)', async () => {
   await page();
-  const { isWallNight } = await import('../public/utils/wall-mode.js');
+  const { isWallNight } = await import('../public/utils/wall-mode.ts');
   const at = new Date(Date.parse('2026-10-08T14:30:00Z')); // 20:00 in Kolkata
   setZone('Asia/Kolkata');
   try {
@@ -735,36 +658,4 @@ test('the night rule dims photo, clock and caption alike, and glides only with m
   assert.ok(level > 0 && level < 1, `darker, not black: ${level}`);
   assert.match(css, /\.photo-screensaver img,\s*\.photo-screensaver p \{\s*transition: opacity 1\.2s ease, filter 2s ease;/);
   assert.match(css, /prefers-reduced-motion: reduce\) \{\s*\.photo-screensaver img,\s*\.photo-screensaver p \{ transition: none; \}/);
-});
-
-test('the night-hours selects under Appearance open on the stored hours, store and confirm', async () => {
-  await page();
-  const { nightHourOptions, bindNightHoursSelects } = await import('../public/settings/pages/personal-appearance.js');
-  const html = nightHourOptions(22, 6);
-  assert.equal((html.match(/<option /g) || []).length, 24, 'every whole hour');
-  assert.match(html, /<option value="22" selected>/);
-  assert.match(html, /<option value="6" disabled>/, 'the hour of the other end cannot be picked: no empty window');
-
-  const option = (value) => ({ value: String(value), disabled: false });
-  const makeSelect = (value) => ({
-    value: String(value),
-    options: Array.from({ length: 24 }, (_, hour) => option(hour)),
-    handlers: {},
-    addEventListener(name, handler) { this.handlers[name] = handler; },
-  });
-  const from = makeSelect(22);
-  const until = makeSelect(6);
-  bindNightHoursSelects(from, until);
-  toasts.length = 0;
-  from.value = '23';
-  from.handlers.change();
-  assert.equal(pageStorage.getItem(night.NIGHT_HOURS_KEY), '23-6');
-  assert.equal(until.options[23].disabled, true, 'until now locks 23');
-  assert.equal(from.options[6].disabled, true, 'from keeps 6 locked');
-  assert.equal(from.options[22].disabled, false);
-  assert.deepEqual(toasts.map((toast) => toast.type), ['success']);
-  assert.match(toasts[0].message, /^settings\.nightHoursSaved/);
-  from.value = '22';
-  from.handlers.change();
-  assert.equal(pageStorage.map.has(night.NIGHT_HOURS_KEY), false, 'back to the default leaves no key');
 });

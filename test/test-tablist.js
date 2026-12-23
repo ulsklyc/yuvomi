@@ -1,6 +1,6 @@
 /**
  * Test: manualActivation option of the shared tablist behaviour layer
- * Modul: /public/utils/tablist.js
+ * Modul: /public/utils/tablist.ts
  *
  * WARUM ALS VERHALTENSTEST UND NICHT ALS TEXTGUARD: Review of #1099, nice to
  * have. Ohne manualActivation aktiviert jeder Pfeiltastendruck den Tab
@@ -22,9 +22,13 @@ import assert from 'node:assert/strict';
 global.ResizeObserver = class { observe() {} disconnect() {} };
 global.MutationObserver = class { observe() {} disconnect() {} };
 
-const { wireTablist } = await import('../public/utils/tablist.js');
+const { wireTablist } = await import('../public/utils/tablist.ts');
 
-/** Kleinstes Element, das die Selektorwege/Klassen von tablist.js bedient. */
+/**
+ * Kleinstes Element, das die Selektorwege/Klassen von tablist.ts bedient. Die
+ * Faelle haengen Felder an, darum ist es bewusst ohne feste Form.
+ * @returns {any}
+ */
 function el(tag, { tabId } = {}) {
   const classes = new Set();
   const attrs = {};
@@ -161,6 +165,7 @@ test('onChange carries the direction of the switch in tab order', () => {
 // strengste Fassung von Einrasten - haelt der aktive Reiter dort, haelt er bei
 // `proximity` erst recht). Die Reiterbreiten sind die gemessenen.
 // ---------------------------------------------------------------------------
+/** @type {Array<[id: string, start: number, end: number]>} */
 const BUDGET_TABS = [
   ['budget', 0, 82], ['accounts', 85, 148], ['plan', 151, 196], ['subscriptions', 199, 309],
   ['loans', 311, 388], ['reports', 391, 463], ['split-expenses', 465, 551],

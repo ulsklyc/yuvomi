@@ -5,8 +5,8 @@
 import { t } from '/i18n.js';
 import { html } from 'lit-html';
 import { draw } from '/utils/lit-draw.ts';
-import { folderPath } from '/shared/folder-tree.js';
-import { firstRovingStop, repairRovingStops } from '/utils/roving-toolbar.js';
+import { folderPath } from '/shared/folder-tree.ts';
+import { firstRovingStop, repairRovingStops } from '/utils/roving-toolbar.ts';
 import { docState, docHooks, state } from '../state.ts';
 import {
   renderPersonChip,

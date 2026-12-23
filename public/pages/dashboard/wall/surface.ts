@@ -1,9 +1,9 @@
 import { t, formatTime } from '/i18n.js';
 import { html, nothing } from 'lit-html';
-import { exitWallMode } from '/utils/wall-mode.js';
+import { exitWallMode } from '/utils/wall-mode.ts';
 import { renderWallTimer, wireWallTimer } from '/components/wall-timer.js';
-import { isOverlayOpen, pushOverlay, dropOverlay } from '/utils/overlay-history.js';
-import { showToast } from '/utils/toast-show.js';
+import { isOverlayOpen, pushOverlay, dropOverlay } from '/utils/overlay-history.ts';
+import { showToast } from '/utils/toast-show.ts';
 import { WALL_AWAKE_MS, WALL_ROW_CAP, renderClockWidget } from '../clock.ts';
 import { announceDashboard, captureRebuildFocus, restoreFocusAfterRebuild } from '../rebuild.ts';
 import { overviewState } from '../state.ts';

@@ -591,7 +591,7 @@ test('die Bilanz zaehlt nur, was die lesende Person sehen darf', async () => {
 
 test('nutrientProgress unterscheidet "kein Ziel", "Ziel 0" und den gewoehnlichen Anteil', async () => {
   const { nutrientProgress, NUTRIENTS, NUTRIENT_KEYS: CLIENT_KEYS } =
-    await import('../public/utils/health-nutrition.js');
+    await import('../public/utils/health-nutrition.ts');
 
   // Die Oberflaeche fuehrt DIESELBEN acht wie der Server. Zwei Listen, die
   // auseinanderlaufen, faenden sonst erst die Nutzer.
@@ -682,7 +682,7 @@ test('die Zeilen des Tabs werden wirklich gerendert und lassen einen nicht angeg
 });
 
 test('nutrition steht in DEFAULT_HIDDEN_WIDGETS - sonst ist es nach dem Update ueberall an', async () => {
-  const widgets = await import('../public/utils/dashboard-widgets.js');
+  const widgets = await import('../public/utils/dashboard-widgets.ts');
   assert.ok(widgets.WIDGET_IDS.includes('nutrition'), 'die Id fehlt in WIDGET_IDS');
   assert.ok(widgets.DEFAULT_HIDDEN_WIDGETS.has('nutrition'),
     'eine Id, die hier fehlt, ist bei JEDEM Bestandshaushalt nach dem Update eingeblendet');

@@ -5,8 +5,8 @@
  * Part of the tasks page; the entry and the order of the layers: tasks/index.ts.
  */
 
-import type { mountMasterDetail } from '/utils/master-detail.js';
-import type { makeSortable } from '/utils/sortable.js';
+import type { mountMasterDetail } from '/utils/master-detail.ts';
+import type { makeSortable } from '/utils/sortable.ts';
 
 /** The options of `makeSortable`: the JSDoc there hangs on the parameter `opts`, not on the pattern. */
 export type SortableOptions = Parameters<typeof makeSortable>[1] & {

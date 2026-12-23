@@ -19,11 +19,11 @@ import { globalHiddenRule } from './css-rules.js';
 import { birthdayEditor } from './birthdays-harness.js';
 import { select } from './fake-dom.js';
 import { pageSource } from './page-files.js';
-import { BIRTHDAY_BADGE_DAYS } from '../public/utils/nav-badges.js';
+import { BIRTHDAY_BADGE_DAYS } from '../public/utils/nav-badges.ts';
 
 const birthdays = await import('../public/pages/birthdays/index.ts');
 const { __test: calendar } = await import('../public/pages/calendar/index.ts');
-const { localizeBirthdayEvent } = await import('../public/utils/birthday-event.js');
+const { localizeBirthdayEvent } = await import('../public/utils/birthday-event.ts');
 
 test('person detail preselects the stored name-day month and day', () => {
   assert.equal(typeof birthdays.renderNameDayField, 'function');
@@ -313,7 +313,7 @@ test('R19: die Liste gruppiert nach Monat und hebt den naechsten hervor', async 
 // --------------------------------------------------------------------------
 // Geburtstag ohne Jahr (#2095): nie ein Jahr, nie ein Alter.
 // --------------------------------------------------------------------------
-const { birthDateText, birthDateShort, birthDateFieldHtml } = await import('../public/utils/birth-date.js');
+const { birthDateText, birthDateShort, birthDateFieldHtml } = await import('../public/utils/birth-date.ts');
 
 test('ohne Jahr nennt die Zeile nur den Tag, kein Alter', () => {
   // Seit R23 (D11) mit kurzem Wochentag vorn (utils/date-format.js dateText) -
@@ -375,7 +375,7 @@ test('der Kalendertermin eines Geburtstags ohne Jahr bekommt die Beschreibung oh
 // Mitgliederliste kein Platzhalterjahr, und Profil und Mitglieds-Editor bieten
 // dieselbe Wahl wie der Geburtstags-Editor.
 test('Mitglied ohne Geburtsjahr: Liste ohne 2000, Editoren mit "Jahr unbekannt"', async () => {
-  const { __test: family } = await import('../public/settings/pages/admin-family.js');
+  const { __test: family } = await import('../public/settings/pages/admin-family.ts');
   globalThis.__locale = 'de';
   try {
     const row = family.memberHtml({ id: 5, username: 'gast', display_name: 'Gast', role: 'member', family_role: 'other',
@@ -386,7 +386,7 @@ test('Mitglied ohne Geburtsjahr: Liste ohne 2000, Editoren mit "Jahr unbekannt"'
   } finally {
     delete globalThis.__locale;
   }
-  const { birthDateControlHtml } = await import('../public/utils/birth-date.js');
+  const { birthDateControlHtml } = await import('../public/utils/birth-date.ts');
   const control = birthDateControlHtml({ id: 'profile-birth-date', value: '2000-03-15', yearUnknown: true, describedBy: 'profile-error' });
   assert.match(control, /id="profile-birth-date-year-unknown" checked/);
   assert.match(control, /aria-describedby="profile-error"/);
@@ -395,8 +395,8 @@ test('Mitglied ohne Geburtsjahr: Liste ohne 2000, Editoren mit "Jahr unbekannt"'
   assert.match(hk, /birthDateText\(worker\.birth_date, worker\.birth_year_unknown(?: as [\w |]+)?\)/, 'Hausprofil zeigt kein Platzhalterjahr');
   assert.match(hk, /yearUnknown: item\.birth_year_unknown/);
   assert.match(hk, /birth_year_unknown: workerBirth\.yearUnknown/);
-  for (const page of ['personal-account', 'admin-family']) {
-    const src = readFileSync(new URL(`../public/settings/pages/${page}.js`, import.meta.url), 'utf8');
+  for (const page of ['personal-account.ts', 'admin-family.ts']) {
+    const src = readFileSync(new URL(`../public/settings/pages/${page}`, import.meta.url), 'utf8');
     assert.match(src, /birthDateControlHtml\(\{[\s\S]{0,200}yearUnknown: (user\?|member)\.birth_year_unknown/, `${page} reicht die Marke an den Editor`);
     assert.match(src, /birth_year_unknown: birth\.yearUnknown/, `${page} schickt die Marke mit`);
   }

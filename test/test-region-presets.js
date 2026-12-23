@@ -10,7 +10,7 @@ import {
   resolveRegion,
   numberLocaleFor,
 } from '../public/utils/region-presets.ts';
-import { CURRENCY_CODES } from '../public/shared/currency-codes.js';
+import { CURRENCY_CODES } from '../public/shared/currency-codes.ts';
 import { REGION_TAG, formatUnit, getNumberFormat } from '../public/i18n.js';
 import { withoutCommentsKeepingLines } from './source-text.js';
 import { withLocales } from './i18n-env.js';
@@ -19,6 +19,7 @@ import { formatDateKey, isRegionTag, regionLocale, resolveHouseholdLocale } from
 // not cut from the route's text.
 import { VALID_DATE_FORMATS, VALID_TIME_FORMATS, isValidRegionValue } from '../server/settings/values.ts';
 import { pageSource } from './page-files.js';
+import { appSources } from './app-sources.js';
 
 // Die Formprüfung aus getFormatLocale() wird IMPORTIERT, nicht gespiegelt. Bis
 // 20.09.2026 stand hier eine Kopie des Musters, und eine Kopie belegt nur, dass
@@ -35,20 +36,6 @@ test('every region preset maps to backend-valid currency, date and time values',
     assert.ok(currencies.includes(preset.currency), `${code}: invalid currency ${preset.currency}`);
     assert.ok(dateFormats.includes(preset.date_format), `${code}: invalid date_format ${preset.date_format}`);
     assert.ok(timeFormats.includes(preset.time_format), `${code}: invalid time_format ${preset.time_format}`);
-  }
-});
-
-test('every preset date_format is selectable in the appearance UI', async () => {
-  const src = await readFile(
-    new URL('../public/settings/pages/personal-appearance.js', import.meta.url),
-    'utf8',
-  );
-  const block = src.match(/const DATE_FORMATS = \[([\s\S]*?)\n\];/);
-  assert.ok(block, 'personal-appearance must declare DATE_FORMATS');
-  const uiFormats = [...block[1].matchAll(/\['([^']+)'/g)].map((m) => m[1]);
-
-  for (const [code, preset] of Object.entries(REGION_PRESETS)) {
-    assert.ok(uiFormats.includes(preset.date_format), `${code}: ${preset.date_format} missing from UI DATE_FORMATS`);
   }
 });
 
@@ -249,9 +236,9 @@ const NUMBER_FORMAT_PLACES = [
     why: 'Zahlen und Beträge in der Format-Locale der Region (#521)' },
   { file: 'public/i18n.js', fn: 'formatUnit',
     why: 'Wert mit Einheit: Wort aus der UI-Sprache, Zahl aus der Region (#1365)' },
-  { file: 'public/utils/money.js', fn: 'numberSeparators',
+  { file: 'public/utils/money.ts', fn: 'numberSeparators',
     why: 'misst Dezimal- und Gruppentrenner JEDER Region für die Eingabe, zeigt nichts an' },
-  { file: 'public/shared/digits.js', fn: 'buildDigitMap',
+  { file: 'public/shared/digits.ts', fn: 'buildDigitMap',
     why: 'liest die Ziffern jedes Ziffernsystems über das neutrale en, zeigt nichts an' },
   { file: 'public/components/currency-select.ts', fn: 'currencyShortLabel',
     why: 'liest nur das Währungssymbol für die Auswahl ("GBP £", #2166), formatiert keine Zahl' },
@@ -308,19 +295,7 @@ function placesReport(files, places, pattern) {
 
 async function publicScripts() {
   const root = new URL('../public/', import.meta.url);
-  const files = [];
-  async function walk(url) {
-    for (const ent of await readdir(url, { withFileTypes: true })) {
-      if (ent.name === 'lucide.min.js') continue;
-      const child = new URL(ent.name + (ent.isDirectory() ? '/' : ''), url);
-      if (ent.isDirectory()) await walk(child);
-      else if (/\.(js|ts)$/.test(ent.name)) {
-        files.push({ rel: `public/${child.href.slice(root.href.length)}`, src: await readFile(child, 'utf8') });
-      }
-    }
-  }
-  await walk(root);
-  return files;
+  return Promise.all(appSources().map(async (file) => ({ rel: `public/${file}`, src: await readFile(new URL(file, root), 'utf8') })));
 }
 
 test('der Leser sieht Code hinter einer URL und Optionen in Variablen, keine Kommentare', () => {

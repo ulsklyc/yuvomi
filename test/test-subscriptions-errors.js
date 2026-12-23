@@ -59,10 +59,10 @@ globalThis.window.matchMedia = globalThis.window.matchMedia
 
 const dbmod = await import('../server/db.js');
 const routes = await import('../server/routes/subscriptions.js');
-const { setPermissions } = await import('../public/permissions.js');
+const { setPermissions } = await import('../public/permissions.ts');
 // The test hooks take partial rows and fake nodes on purpose, as they did when the page was untyped JS; the parts themselves are typed.
 const { __test: page, render: renderPage } = /** @type {any} */ (await import('../public/pages/subscriptions/index.ts'));
-const { CASE_MESSAGES, GONE_REASONS } = await import('../public/utils/friendly-error.js');
+const { CASE_MESSAGES, GONE_REASONS } = await import('../public/utils/friendly-error.ts');
 const { markupOf, mountedMarkup, nodesMarkup, litDocument } = await import('./lit-markup.js');
 
 // ---------------------------------------------------------------------------
@@ -1404,7 +1404,7 @@ test('Filterblatt: jede Auswahl setzt genau ihr Feld und laedt, ein fremdes Feld
 
 test('Budget dialog: amountInput() sets the attributes amountInputAttrs() wrote, for every currency and value', async () => {
   const { html } = await import('lit-html');
-  const { amountInputAttrs } = await import('../public/utils/amount-field.js');
+  const { amountInputAttrs } = await import('../public/utils/amount-field.ts');
   for (const [currency, value] of /** @type {Array<[string, string | number | null]>} */ ([
     ['EUR', 12.5], ['EUR', ''], ['EUR', null], ['USD', '1234.5'], ['JPY', 300], ['CHF', 0],
   ])) {

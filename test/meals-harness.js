@@ -21,7 +21,7 @@
  * Ausfuehren: keine eigene Suite - Helfer der Mahlzeiten-Suiten; sie
  * registrieren test/test-browser-loader.mjs selbst.
  */
-import { setPermissions, clearPermissions } from '../public/permissions.js';
+import { setPermissions, clearPermissions } from '../public/permissions.ts';
 import { apiStub, installGlobals, settle, stage, frozenDate, PlainEvent } from './overview-harness/stage.js';
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeElement */
@@ -95,7 +95,7 @@ export async function renderMeals({
   };
   const api = apiStub({ get: async (path) => answer(path), post: async () => ({ data: {} }), put: async () => ({ data: {} }) });
   // Die ECHTE Kuechen-Leiste (relativ geladen, am Stub des Loaders vorbei): sie setzt `.has-kitchen-tabs`.
-  const kitchenTabs = await import('../public/utils/kitchen-tabs.js');
+  const kitchenTabs = await import('../public/utils/kitchen-tabs.ts');
   /** @type {any[]} */
   const opened = [];
   const restoreHooks = installGlobals({

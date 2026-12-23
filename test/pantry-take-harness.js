@@ -7,7 +7,7 @@
  */
 import assert from 'node:assert/strict';
 import { litDocument } from './lit-markup.js';
-import { MAX_PANTRY_QUANTITY } from '../public/shared/pantry-units.js';
+import { MAX_PANTRY_QUANTITY } from '../public/shared/pantry-units.ts';
 
 /** The stubs read globals; untyped on purpose, like the API answers they stand for. */
 export const G = /** @type {any} */ (globalThis);

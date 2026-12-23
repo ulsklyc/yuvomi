@@ -52,8 +52,8 @@ before(async () => {
 ${['layout', 'typography', 'list-row', 'panel', 'budget'].map(name => `<link rel="stylesheet" href="/styles/${name}.css">`).join('')}</head>
 <body><main id="c"></main><script type="module">
   import { initI18n } from '/i18n.js';
-  import { setPermissions } from '/permissions.js';
-  import '/components/datepicker.js';
+  import { setPermissions } from '/permissions.ts';
+  import '/components/datepicker/index.ts';
   await initI18n();
   setPermissions({ admin: false, modules: { budget: 'write' }, widgets: {}, capabilities: {} });
   const { render } = await import('/pages/budget/index.ts');
@@ -335,7 +335,7 @@ test('editing an existing entry in de-DE saves its comma-formatted amount unchan
 // shows in its placeholder ("0,00", "0", "0,000"), and saving checks the digits.
 test('transfer amount placeholder follows the source account currency and its household fallback', async () => {
   await withTransfer(async page => {
-    const zero = currency => page.evaluate(async c => (await import('/utils/money.js')).amountPlaceholder(c), currency);
+    const zero = currency => page.evaluate(async c => (await import('/utils/money.ts')).amountPlaceholder(c), currency);
     assert.equal(await page.$eval('#bt-amount', el => el.hasAttribute('step') || el.hasAttribute('min')), false);
     const shown = () => page.$eval('#bt-amount', el => ({ type: el.type, inputMode: el.inputMode, placeholder: el.placeholder }));
     const field = async currency => ({ type: 'text', inputMode: 'decimal', placeholder: await zero(currency) });
@@ -401,7 +401,7 @@ test('editing a transfer opens with the source currency amount step', async () =
     await page.waitForSelector('#bt-save');
     await page.waitForFunction(() => document.querySelector('#bt-amount')?.value === '100');
     assert.deepEqual(await page.$eval('#bt-amount', el => ({ value: el.value, type: el.type, placeholder: el.placeholder })),
-      { value: '100', type: 'text', placeholder: await page.evaluate(async () => (await import('/utils/money.js')).amountPlaceholder('JPY')) });
+      { value: '100', type: 'text', placeholder: await page.evaluate(async () => (await import('/utils/money.ts')).amountPlaceholder('JPY')) });
   });
 });
 
@@ -570,7 +570,7 @@ test('confirming a pending transfer uses its account currency step and preserves
     await page.$eval(`.budget-entry[data-id="${occurrence.id}"] [data-action="confirm"]`, el => el.click());
     await page.waitForSelector('#cb-amount');
     assert.equal(await page.$eval('#cb-amount', el => el.hasAttribute('step') || el.hasAttribute('min')), false);
-    const money = (fn, ...args) => page.evaluate(async (name, rest) => (await import('/utils/money.js'))[name](...rest), fn, args);
+    const money = (fn, ...args) => page.evaluate(async (name, rest) => (await import('/utils/money.ts'))[name](...rest), fn, args);
     assert.equal(await page.$eval('#cb-amount', el => el.placeholder), await money('amountPlaceholder', 'KWD'));
     await page.$eval('#cb-amount', el => { el.value = ''; });
     await page.type('#cb-amount', '2,005');

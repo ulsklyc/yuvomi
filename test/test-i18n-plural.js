@@ -234,7 +234,7 @@ test('jede Pluralvariante hat einen zählenden Basisschlüssel in allen Locales'
 // Ein Aufrufer darf `count` aber auch nur zur Pluralwahl uebergeben, waehrend der
 // Text andere Platzhalter interpoliert - `settings.addressbooksEnabledOfTotal` macht
 // genau das (`{{enabled}} von {{total}}`, Aufruf mit `count: addressbooks.length`,
-// sync-contacts.js:163). Solche Schluessel sieht dieser Guard nicht; sie zu finden
+// sync-contacts.ts:163). Solche Schluessel sieht dieser Guard nicht; sie zu finden
 // hiesse, jeden `t()`-Aufruf auf ein `count:`-Argument zu lesen. Bewusst offen
 // gelassen: die haeufige Luecke ist die hier gepruefte.
 //
@@ -324,7 +324,7 @@ const PLURAL_EXCEPTIONS = {
   // `planned.length - PLANNED_PREVIEW_ROWS > 0`, also ab vier Zeilen; die Zahl
   // steht in Klammern hinter dem Satz ("Alle anzeigen (11)").
   'budget.showAllPlanned': 'GUARDED',
-  // personal-calendar.js:214 - der Wert ist die Konstante MAX_DEFAULT_REMINDERS.
+  // personal-calendar.ts:214 - der Wert ist die Konstante MAX_DEFAULT_REMINDERS.
   'settings.calendarDefaultRemindersMax': 'GUARDED',
   // subscriptions.js:150-154 - dueLabel() faengt d<0, d===0 und d===1 vorher ab,
   // diese Zeile sieht nur noch d >= 2.
@@ -449,12 +449,12 @@ const ONE_WITHOUT_COUNT = {
   'calendar.prevDays': { counts: [3, 30], where: 'public/pages/calendar/dates.ts periodStepOf' },
   'calendar.nextDays': { counts: [3, 30], where: 'public/pages/calendar/dates.ts periodStepOf' },
   // dashboard.js: count ist die Konstante EXPIRY_SOON_DAYS = 7 (utils/pantry-status.js).
-  'dashboard.pantryExpiringEmpty': { counts: [7], where: 'public/utils/pantry-status.js EXPIRY_SOON_DAYS' },
+  'dashboard.pantryExpiringEmpty': { counts: [7], where: 'public/utils/pantry-status.ts EXPIRY_SOON_DAYS' },
   // cron-label.js formatCronSchedule: `count < 1 || count > 23` -> null.
   'settings.backupSchedulerCronHourly': { min: 1, max: 23, where: 'public/settings/cron-label.ts formatCronSchedule' },
-  // modules-health.js typeIntervalLabel: 0/leer -> healthPreventionOneOff, sonst >= 1.
-  'settings.healthPreventionIntervalMonths': { min: 1, where: 'public/settings/pages/modules-health.js typeIntervalLabel' },
-  'settings.healthPreventionIntervalYears': { min: 1, where: 'public/settings/pages/modules-health.js typeIntervalLabel' },
+  // modules-health.ts typeIntervalLabel: 0/leer -> healthPreventionOneOff, sonst >= 1.
+  'settings.healthPreventionIntervalMonths': { min: 1, where: 'public/settings/pages/modules-health.ts typeIntervalLabel' },
+  'settings.healthPreventionIntervalYears': { min: 1, where: 'public/settings/pages/modules-health.ts typeIntervalLabel' },
   // health-cycle.js: source 'history' erst ab MIN_HISTORY_GAPS Luecken, count = Perioden >= 2.
   'health.cycle.stats.source.history': { min: 2, where: 'public/shared/health-cycle.js source/count' },
   'health.cycle.stats.source.historyOther': { min: 2, where: 'public/shared/health-cycle.js source/count' },
@@ -682,7 +682,7 @@ test('Arabisch: die Tageszaehler waehlen Dual und many statt der few-Form', asyn
 // geteilte Helfer MIT der echten t() UND dass beide Aufrufer ihn nehmen - ein
 // Helfer, den niemand ruft, misst nichts.
 test('Vorrat: die Einheit flektiert mit der Menge, auch in Bruchzahlen', async () => {
-  const { pantryQuantityLabel, PANTRY_UNITS } = await import('../public/shared/pantry-units.js');
+  const { pantryQuantityLabel, PANTRY_UNITS } = await import('../public/shared/pantry-units.ts');
   const fmt = (locale) => (n) => new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(n);
   await setLocale('de');
   assert.equal(pantryQuantityLabel(6, 'can', { t, formatNumber: fmt('de') }), '6 Dosen');
@@ -715,7 +715,7 @@ test('Vorrat: die Einheit flektiert mit der Menge, auch in Bruchzahlen', async (
 // #2607: Karton (box) hiess in ar/fr/hi/vi wie die Dose (can) - im Auswahlfeld
 // zwei gleiche Eintraege, und die Einkaufsmenge las das Wort als die erste.
 test('Vorrat: jede Einheit traegt in jeder Sprache einen eigenen Namen', async () => {
-  const { PANTRY_UNITS } = await import('../public/shared/pantry-units.js');
+  const { PANTRY_UNITS } = await import('../public/shared/pantry-units.ts');
   const dir = new URL('../public/locales/', import.meta.url);
   for (const file of readdirSync(dir).filter((f) => f.endsWith('.json'))) {
     const units = JSON.parse(readFileSync(new URL(file, dir), 'utf8')).pantry.units;

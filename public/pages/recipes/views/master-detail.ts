@@ -3,8 +3,8 @@
  */
 
 import { t } from '/i18n.js';
-import { mountMasterDetail, detailPaneHeaderEl } from '/utils/master-detail.js';
-import { detailFooterEl, withPrimaryEdit, closeDetailView, openDetailView } from '/components/detail-view.js';
+import { mountMasterDetail, detailPaneHeaderEl } from '/utils/master-detail.ts';
+import { detailFooterEl, withPrimaryEdit, closeDetailView, openDetailView } from '/components/detail-view.ts';
 import { beginModalOpen } from '/components/modal.js';
 import { syncRowMode } from './list.ts';
 import { state, recipesMod, recipesHooks } from '../state.ts';

@@ -19,7 +19,7 @@ import { birthdayEditor } from './birthdays-harness.js';
 import { select } from './fake-dom.js';
 
 const read = (f) => readFileSync(new URL(`../public/${f}`, import.meta.url), 'utf8');
-const { intervalSentenceHtml } = await import('../public/utils/interval-sentence.js');
+const { intervalSentenceHtml } = await import('../public/utils/interval-sentence.ts');
 
 // Echte Saetze einer Sprache fuer den Loader-Stub von t() (globalThis.__tDict).
 const localeDict = (locale) => {
@@ -100,7 +100,7 @@ test('Intervall-Satz: Abos und Haushaltshilfe benutzen ihn (Critique R24)', () =
   assert.equal((hk.match(/intervalSentenceFrame\(\{\s*key: 'common\.everyNDays'/g) ?? []).length, 2, 'Anlegen und Bearbeiten einer Arbeit');
   assert.equal((hk.match(/labelledBy: 'housekeeping-(?:create|edit)-frequency-label', count: /g) ?? []).length, 2, 'beide nennen ihre Zahl');
   // Neu gesetzt wird beim Tippen ueber EINEN Listener am Dokument - kein Aufrufer verdrahtet ihn.
-  const util = read('utils/interval-sentence.js');
+  const util = read('utils/interval-sentence.ts');
   assert.match(util, /document\.addEventListener\('input', onChange\);\s*document\.addEventListener\('change', onChange\);/);
 });
 
@@ -130,7 +130,7 @@ test('Geburtstag: der Kalender-Hinweis steht am Datum, nicht ueber dem Fuss', as
 });
 
 test('Bild: das Vorschaubild ist der EINE Knopf, das Abzeichen sagt "aenderbar", Entfernen nur als Text mit Bild', async () => {
-  const { mediaPickerBadgeHtml } = await import('../public/utils/media-picker.js');
+  const { mediaPickerBadgeHtml } = await import('../public/utils/media-picker.ts');
   assert.equal(mediaPickerBadgeHtml(), '<span class="media-picker__badge" aria-hidden="true"><i data-lucide="pencil"></i></span>');
   /** @param {string | null} photo */
   const photoWrap = async (photo) => {
@@ -186,8 +186,8 @@ test('Dialogregel Erstfokus: dialogInitialFocus - Anlegen das erste Feld, Bearbe
 // Ein Baustein fuer Rezept (Leseblatt, Detailspalte) und Mahlzeit-Dialog. Er
 // ersetzt das Faktorfeld "Zutaten skalieren" (Schritt 0,1), das nur mit
 // gewaehltem Rezept wirkte und sonst still blieb.
-const stepper = await import('../public/utils/servings-stepper.js');
-const scale = await import('../public/utils/scale-quantity.js');
+const stepper = await import('../public/utils/servings-stepper.ts');
+const scale = await import('../public/utils/scale-quantity.ts');
 
 test('Portionen: der Faktor ist Wahl durch gespeicherte Portionen, ohne Portionen die Wahl selbst', () => {
   assert.equal(scale.servingsFactor(4, 8), 2);

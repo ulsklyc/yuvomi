@@ -27,7 +27,7 @@ const {
   createDoseAttempts,
   doseOutcomeUnknown,
   randomIdempotencyKey,
-} = await import('../public/utils/health-meds.js');
+} = await import('../public/utils/health-meds.ts');
 
 const { __test: healthHelpers } = await import('../public/pages/health/index.ts');
 
@@ -461,7 +461,7 @@ test('R24 E10: Einnehmen ist der Abhak-Ring vor der Zeile, mit Namen, in beiden 
 // `formatTime` gibt sein Argument als Text zurueck; gelesen wird es ueber
 // `zonedTimeKey`, dieselbe Umrechnung wie im echten `formatTime`.
 
-const tzModule = await import('/shared/timezone.js');
+const tzModule = await import('/shared/timezone.ts');
 
 function medLogTimes(logs) {
   healthHelpers.setViewStateForTest('meds', {

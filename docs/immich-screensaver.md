@@ -84,6 +84,11 @@ and their matching controls become read-only in Settings. Restart Yuvomi after c
 
 ## Security and troubleshooting
 
+- The Immich address may be on your home network. To allow only public addresses for a server
+  entered in Settings, set `IMMICH_ALLOW_PRIVATE_NETWORK=false`; an address set in `IMMICH_URL`
+  stays allowed. Link-local addresses (`169.254.0.0/16`, `fe80::/10`) are always blocked.
+- A redirect is followed only on the same server, including the step from `http://` to `https://`.
+  If Immich moved to another address, the test reports the status (such as 301); enter the new one.
 - Enable `DB_ENCRYPTION_KEY` to encrypt a key saved through Settings at rest. Without database
   encryption, Yuvomi logs a warning when it stores an Immich API key.
 - Yuvomi proxies thumbnails so the API key is never placed in image URLs or sent to the tablet.

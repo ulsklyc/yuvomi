@@ -4,10 +4,11 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, globSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { eachRule } from './css-rules.js';
-import { pageSource } from './page-files.js';
+import { pageSource, routerSource } from './page-files.js';
+import { appSources } from './app-sources.js';
 
 // Minimales Window/Navigator-Mock für Node
 const { stagger, vibrate, withBusy, scheduleUndoableDelete, wireSwipeToDismiss, wireCollapsingHeader, requestHeadCollapse, HEAD_COLLAPSE_EVENT, collapseOut, expandIn, watchNavCapsuleHeight, wireScrollFade, nextNavMinimized, NAV_MINIMIZE_DOWN, NAV_MINIMIZE_UP, bindNavMinimize, navPillGeometry, NAV_PILL_MAX_INNER, STAGGER_ROWS, durationToken, isImeComposing, drawIconsInSightOrder } = await (async () => {
@@ -81,7 +82,7 @@ test('date inputs: accept hyphen separators for YMD dates', () => {
 
 test('task + recurrence date fields use the shared yuvomi-datepicker', () => {
   const tasksPage = pageSource('tasks');
-  const rruleSource = readFileSync(new URL('../public/rrule-ui.js', import.meta.url), 'utf8');
+  const rruleSource = readFileSync(new URL('../public/rrule-ui.ts', import.meta.url), 'utf8');
   // Freies Tippen (inkl. Trennzeichen, #442) lebt jetzt im Component; die
   // Formulare binden nur noch das gemeinsame Element ein.
   assert.match(tasksPage, /<yuvomi-datepicker type="date"[\s\S]*?name="start_date"/);
@@ -186,8 +187,8 @@ test('stagger: ein neuer Traeger (Seite neu aufgebaut) blendet wieder ein', () =
  */
 test('stagger: jeder Aufruf in public/ nennt seinen Listentraeger (host)', () => {
   const offenders = [];
-  for (const file of globSync('public/**/*.{js,ts}', { cwd: fileURLToPath(new URL('..', import.meta.url)) })) {
-    if (file.includes('vendor') || file.endsWith('utils/ux.js')) continue;
+  for (const file of appSources().map((f) => `public/${f}`)) {
+    if (file.endsWith('utils/ux.js')) continue;
     const src = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
     for (const m of src.matchAll(/\bstagger\(/g)) {
       // Bis zur schliessenden Klammer des Aufrufs: Klammern zaehlen.
@@ -413,7 +414,7 @@ test('vibrate: ruft navigator.vibrate auf wenn vorhanden', () => {
 });
 
 test('readable text color selects a WCAG-safe ink for arbitrary card colors', async () => {
-  const utilityUrl = new URL('../public/utils/color.js', import.meta.url);
+  const utilityUrl = new URL('../public/utils/color.ts', import.meta.url);
   assert.equal(existsSync(utilityUrl), true, 'expected a shared color contrast utility');
 
   const { getReadableTextColor } = await import(utilityUrl);
@@ -579,8 +580,7 @@ test('scheduleUndoableDelete ist das einzige Undo-Löschmuster', () => {
 
   // Aufruf oder Import — erklärende Kommentare dürfen den alten Namen nennen.
   const usage = /deleteWithUndo\s*\(|import\s*\{[^}]*\bdeleteWithUndo\b/;
-  const pages = globSync('public/{pages,settings/pages,components,utils}/**/*.{js,ts}');
-  const offenders = pages.filter((file) => usage.test(readFileSync(file, 'utf8')));
+  const offenders = appSources().filter((file) => usage.test(readFileSync(new URL(`../public/${file}`, import.meta.url), 'utf8')));
   assert.deepEqual(offenders, [], 'deleteWithUndo darf nirgends mehr verwendet werden');
 });
 
@@ -760,15 +760,15 @@ test('showToast verdrahtet die Geste über den geteilten Helfer', () => {
   // er weg, kann er sie nicht ein zweites Mal einsammeln.
   // showToast lebt seit 2026-09-28 in utils/toast-show.js (Frist mit Pause);
   // der Router reicht sie nur weiter. Beide duerfen keinen Zwilling halten.
-  const router = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
-  const toastShow = readFileSync(new URL('../public/utils/toast-show.js', import.meta.url), 'utf8');
+  const router = routerSource();
+  const toastShow = readFileSync(new URL('../public/utils/toast-show.ts', import.meta.url), 'utf8');
   assert.match(router, /import \{ showToast(?:, \w+)* \} from '\/utils\/toast-show\.(?:js|ts)'/,
     'der Router muss showToast aus utils/toast-show.js beziehen, sonst lebt ein Zwilling');
   assert.ok(
     toastShow.includes('wireSwipeToDismiss(toast'),
     'der Toast muss die Geste aus utils/ux.js beziehen',
   );
-  for (const [name, src] of [['router.js', router], ['utils/toast-show.js', toastShow]]) {
+  for (const [name, src] of [['router.js', router], ['utils/toast-show.ts', toastShow]]) {
     assert.ok(
       !src.includes('setPointerCapture'),
       `${name} darf keinen eigenen Wisch-Zwilling mit Pointer-Capture halten`,
@@ -2240,11 +2240,11 @@ test('jeder Enter-Handler eines Textfelds fragt isImeComposing', () => {
   // Ein Handler, der Enter OHNE Leertaste prueft, gehoert einem Textfeld;
   // Enter-oder-Leertaste ist die Tastaturbedienung eines Knopfs. Die
   // Listenzeile in master-detail.js ist kein Textfeld.
-  const allowed = new Set(['utils/master-detail.js']);
+  const allowed = new Set(['utils/master-detail.ts']);
   const root = fileURLToPath(new URL('../public/', import.meta.url));
   const offenders = [];
-  for (const rel of globSync('**/*.{js,ts}', { cwd: root })) {
-    if (rel.startsWith('vendor/') || allowed.has(rel)) continue;
+  for (const rel of appSources()) {
+    if (allowed.has(rel)) continue;
     const lines = readFileSync(root + rel, 'utf8').split('\n');
     lines.forEach((line, i) => {
       if (!/\.key\s*[!=]==\s*'Enter'/.test(line) || /'\s'/.test(line)) return;
@@ -2369,8 +2369,8 @@ class FakeEl {
   fire(type) { for (const fn of [...(this.listeners[type] ?? [])]) fn({ type }); }
 }
 
-const rowFill = await import('../public/utils/row-fill.js');
-const scrollRestore = await import('../public/utils/scroll-restore.js');
+const rowFill = await import('../public/utils/row-fill.ts');
+const scrollRestore = await import('../public/utils/scroll-restore.ts');
 
 /** Ein Wirt mit EINEM Zeilentraeger, wie `#task-list > .task-group > .row-carrier`. */
 function fillHost() {

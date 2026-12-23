@@ -2,20 +2,20 @@
  * Part of the tasks page; the entry and the order of the layers: tasks/index.ts.
  */
 
-import { renderRRuleFields } from '/rrule-ui.js';
+import { renderRRuleFields } from '/rrule-ui.ts';
 import { html, nothing } from 'lit-html';
 import { advancedSectionMarkup } from '/utils/fold-markup.ts';
 import { fieldDefault, foreign } from '/utils/lit-draw.ts';
 import { t, getLocale, formatDateInput, formatTimeInput } from '/i18n.js';
-import { dateText } from '/utils/date-format.js';
-import { REQUIRED_MARK } from '/utils/html.js';
-import { renderMarkdownToolbar } from '/utils/markdown-toolbar.js';
-import { renderUserMultiSelect } from '/components/user-multi-select.js';
-import { withChosenPeople } from '/utils/people-picker.js';
-import { renderDocumentAttachField } from '/components/document-attach.js';
-import { isSoloHousehold, hidesPrivacyControls } from '/utils/household.js';
+import { dateText } from '/utils/date-format.ts';
+import { REQUIRED_MARK } from '/utils/html.ts';
+import { renderMarkdownToolbar } from '/utils/markdown-toolbar.ts';
+import { renderUserMultiSelect } from '/components/user-multi-select.ts';
+import { withChosenPeople } from '/utils/people-picker.ts';
+import { renderDocumentAttachField } from '/components/document-attach.ts';
+import { isSoloHousehold, hidesPrivacyControls } from '/utils/household.ts';
 import { formSwitchRowHtml } from '/components/toggle-row.ts';
-import { PRIORITIES, STATUSES, FALLBACK_CATEGORY } from '/utils/task-fields.js';
+import { PRIORITIES, STATUSES, FALLBACK_CATEGORY } from '/utils/task-fields.ts';
 import { state } from '../state.ts';
 import type { Task, TaskUser } from '../types.ts';
 import { catLabel } from '../common.ts';

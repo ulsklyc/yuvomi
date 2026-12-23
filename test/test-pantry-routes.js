@@ -946,7 +946,7 @@ test('#1891: the undo puts back what was taken, on top of a change made in betwe
 });
 
 test('#1891: the undo stops at the cap of every quantity, and says what the batch holds then', async () => {
-  const { MAX_PANTRY_QUANTITY } = await import('../public/shared/pantry-units.js');
+  const { MAX_PANTRY_QUANTITY } = await import('../public/shared/pantry-units.ts');
   const item = await butter(MAX_PANTRY_QUANTITY - 10);
   const back = await call('POST', `/pantry/${item.id}/take/undo`, { amount: 100 });
   assert.equal(back.status, 200);
@@ -1138,20 +1138,20 @@ test('#3388: invalid expected_version is refused by the OpenAPI schema with 400 
   assert.equal(itemRow(item.id).version, 1);
 });
 
-test('#3388: migration 294 adds version DEFAULT 1 to existing batches and is idempotent', async () => {
+test('#3388: migration 297 adds version DEFAULT 1 to existing batches and is idempotent', async () => {
   const { openSchemaDb, migrateTo } = await import('./helpers/schema-db.js');
-  const legacy = openSchemaDb({ upTo: 293 });
+  const legacy = openSchemaDb({ upTo: 296 });
   try {
     legacy.prepare("INSERT INTO pantry_items (name, quantity, unit, category) VALUES ('Alt', 2, 'pcs', 'Sonstiges')").run();
     assert.equal(legacy.prepare('PRAGMA table_info(pantry_items)').all().some((/** @type {any} */ c) => c.name === 'version'), false);
-    migrateTo(legacy, 294);
+    migrateTo(legacy, 297);
     const row = /** @type {any} */ (legacy.prepare("SELECT version FROM pantry_items WHERE name = 'Alt'").get());
     assert.equal(row.version, 1);
-    const m294 = dbmod.MIGRATIONS.find((/** @type {any} */ m) => m.version === 294);
-    assert.ok(m294 && typeof m294.up === 'function', 'migration 294 is registered with an up() function');
+    const m297 = dbmod.MIGRATIONS.find((/** @type {any} */ m) => m.version === 297);
+    assert.ok(m297 && typeof m297.up === 'function', 'migration 297 is registered with an up() function');
     assert.doesNotThrow(() => {
-      if (typeof m294.up === 'function') m294.up(/** @type {any} */ (legacy));
-    }, 'running migration 294 again is a no-op');
+      if (typeof m297.up === 'function') m297.up(/** @type {any} */ (legacy));
+    }, 'running migration 297 again is a no-op');
   } finally {
     legacy.close();
   }

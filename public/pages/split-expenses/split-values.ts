@@ -3,7 +3,7 @@
  * Part of the split expenses page; the entry and the order of the parts: split-expenses/index.ts.
  */
 
-import { amountToInput, toStoredNumber } from '/utils/money.js';
+import { amountToInput, toStoredNumber } from '/utils/money.ts';
 import type { DefaultSplitEntry, ExpenseSplit, SplitExpense, SplitGroup } from './types.ts';
 
 /**

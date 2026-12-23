@@ -8,11 +8,11 @@ import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { live } from 'lit-html/directives/live.js';
 import { draw, foreign } from '/utils/lit-draw.ts';
-import { todayKey } from '/shared/date.js';
+import { todayKey } from '/shared/date.ts';
 import { openModal, confirmOverModal, reportFieldError, reportFieldErrors, constraintErrors, refocusAfterRender, dialogInitialFocus } from '/components/modal.js';
-import { rowActionHtml } from '/utils/row-action.js';
-import { deriveFlag, analyteNames, defaultTrendAnalyte } from '/utils/health-labs.js';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { rowActionHtml } from '/utils/row-action.ts';
+import { deriveFlag, analyteNames, defaultTrendAnalyte } from '/utils/health-labs.ts';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { healthHooks } from '../state.ts';
 import { fmtNum } from '../format.ts';
 import { defaultVisibility, ownerField, readOnly } from '../access.ts';
@@ -20,7 +20,7 @@ import type { LabReportRow, LabResultRow } from '../types.ts';
 import { flagIndicatorMarkup, labs } from '../views/labs-model.ts';
 import { disclaimerMarkup } from '../ui-parts.ts';
 import { reportError } from '../reload.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 // --------------------------------------------------------
 // Befund-Modal (Kopf-Felder + Analyt-Editor)

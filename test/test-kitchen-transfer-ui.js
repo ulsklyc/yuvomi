@@ -9,7 +9,7 @@
  *          - Einkauf <- Essensplan (`POST /shopping/:listId/import-meal-plan`):
  *            der Pfad-Guard misst `shopping`, die Route verlangt dazu `meals`.
  *        Fehlt EINES der beiden, endet der Knopf im 403. Die Oberflaeche bietet
- *        ihn dann nicht an (Regel 2 in public/utils/module-access.js: die
+ *        ihn dann nicht an (Regel 2 in public/utils/module-access.ts: die
  *        Handlung geht weg), und der Handler loest den Aufruf auch nicht aus,
  *        falls ihn doch jemand erreicht.
  *
@@ -44,7 +44,7 @@ installMiniDom();
 // Die Rezepte zeichnen seit PR 2c mit lit-html (utils/lit-draw.ts).
 miniDomTakesLitNodes({ MiniElement, MiniText });
 
-const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
 const { __test: meals } = await import('../public/pages/meals/index.ts');
 const { __test: recipes } = await import('../public/pages/recipes/index.ts');
 const { __test: shopping } = await import('../public/pages/shopping/index.ts');
@@ -548,7 +548,7 @@ test('R20: ohne Bild beginnt das Detail mit seinem Inhalt - kein Band, kein Plat
   assert.equal(mit.childNodes[0].className, 'recipe-detail__hero');
 
   const { readFileSync } = await import('node:fs');
-  const thumb = readFileSync(new URL('../public/utils/recipe-thumb.js', import.meta.url), 'utf8');
+  const thumb = readFileSync(new URL('../public/utils/recipe-thumb.ts', import.meta.url), 'utf8');
   assert.doesNotMatch(thumb, /recipeBandEl|recipe-detail__band/, 'der Baustein des Bands ist weg');
   // Scheitert das Bild beim Laden, geht der Rahmen mit - ohne Ersatz.
   const fn = thumb.slice(thumb.indexOf('export function recipeHeroEl('), thumb.indexOf('/**', thumb.indexOf('export function recipeHeroEl(')));

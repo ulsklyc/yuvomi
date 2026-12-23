@@ -276,7 +276,7 @@ test('derselbe Filter verdraengt sich weiterhin selbst', () => {
 // Rendern aufs Dokument, und Escape erreichte das Panel nicht mehr.
 // ---------------------------------------------------------------------------
 
-const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
 
 /** Ausgangslage: Liste, zwei Personen, Standardfilter „Offen". */
 function baseState(overrides = {}) {
@@ -594,7 +594,7 @@ test('das Werkzeugmenue: Verwalten nur mit Schreibrecht, Auswahl nur in der List
 // Knopf mit, steht im Blatt als Schalter und nimmt beim Ausschalten auch die
 // Adresse wieder mit - sonst stuende er nach dem Neuladen wieder da.
 // ---------------------------------------------------------------------------
-const { todayKey: dueTodayKey, toLocalDateKey } = await import('../public/shared/date.js');
+const { todayKey: dueTodayKey, toLocalDateKey } = await import('../public/shared/date.ts');
 
 function dayOffset(days) {
   const d = new Date(`${dueTodayKey()}T12:00:00`);
@@ -839,7 +839,7 @@ const filterAnchor = () => {
 };
 
 test('E13: ab 1024px oeffnen die Filter als Popover am Knopf - keine Modal-Schicht, die Liste bleibt frei', async () => {
-  const { openFilterSheet } = await import('/utils/filter-sheet.js');
+  const { openFilterSheet } = await import('/utils/filter-sheet.ts');
   await withFilterEnv({ wide: true }, async (env) => {
     const anchor = filterAnchor();
     const changes = [];
@@ -896,7 +896,7 @@ test('E13: ab 1024px oeffnen die Filter als Popover am Knopf - keine Modal-Schic
  * dem Fenster. Gefahren am echten Baustein: Fenster und Knopf wandern, dann
  * `resize`. */
 test('#1775: das Filter-Popover zieht bei einer Fensteraenderung mit, unter der Schwelle schliesst es', async () => {
-  const { openFilterSheet } = await import('/utils/filter-sheet.js');
+  const { openFilterSheet } = await import('/utils/filter-sheet.ts');
   const groups = [{ heading: 'Status', html: '<button data-filter="status">Offen</button>' }];
   const realNow = Date.now;
   let clock = realNow() + 60_000;
@@ -933,7 +933,7 @@ test('#1775: das Filter-Popover zieht bei einer Fensteraenderung mit, unter der 
     // (Review auf #1779).
     clock += 60_000;
     await withFilterEnv({ wide: true }, async (env) => {
-      const { dismissFilterPopovers } = await import('/utils/filter-sheet.js');
+      const { dismissFilterPopovers } = await import('/utils/filter-sheet.ts');
       const anchor = filterAnchor();
       openFilterSheet({ anchor: () => anchor, groups });
       const before = env.pop.style.left;
@@ -958,7 +958,7 @@ test('#1775: das Filter-Popover zieht bei einer Fensteraenderung mit, unter der 
 });
 
 test('E13: unter der Schwelle, ohne Anker oder ohne Popover-API bleibt es das Blatt', async () => {
-  const { openFilterSheet } = await import('/utils/filter-sheet.js');
+  const { openFilterSheet } = await import('/utils/filter-sheet.ts');
   const groups = [{ heading: 'Status', html: '<button>Offen</button>' }];
   await withFilterEnv({ wide: false }, async (env) => {
     const panel = openFilterSheet({ anchor: () => filterAnchor(), groups });

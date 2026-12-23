@@ -16,7 +16,7 @@ const {
   activityType,
   weekSummary,
   activityTotals,
-} = await import('../public/utils/health-activity.js');
+} = await import('../public/utils/health-activity.ts');
 
 // --------------------------------------------------------
 // Preset-Definitionen
@@ -185,7 +185,7 @@ test('R16: eine Einheit von uebermorgen steht in der laufenden Kalenderwoche', (
 });
 
 test('R16: die Aktivitaetswoche blaettert lueckenlos', async () => {
-  const { stepActivityAnchor } = await import('../public/utils/health-activity.js');
+  const { stepActivityAnchor } = await import('../public/utils/health-activity.ts');
   const today = '2026-10-07'; // Mittwoch
   const windows = [];
   let anchor = stepActivityAnchor(today, -1, 1, { today });
@@ -204,7 +204,7 @@ test('R16: die Aktivitaetswoche blaettert lueckenlos', async () => {
 
 test('R16: ohne Anker und ohne "today" rechnet die Woche am Tag des Haushalts', async () => {
   const { mock } = await import('node:test');
-  const tz = await import('/shared/timezone.js');
+  const tz = await import('/shared/timezone.ts');
   const prevTz = process.env.TZ;
   process.env.TZ = 'America/Los_Angeles';
   mock.timers.enable({ apis: ['Date'], now: new Date('2026-10-04T23:30:00Z') });
@@ -224,8 +224,8 @@ test('R16: ohne Anker und ohne "today" rechnet die Woche am Tag des Haushalts', 
  * der Werteachse; Balken rundum gerundet (`rect rx`), alle sieben gleich laut,
  * fuenf Gitterlinien. */
 const { __test: health } = await import('../public/pages/health/index.ts');
-const { calmDomain, CHART, chartScales } = await import('../public/utils/chart.js');
-const { todayKey, addLocalDays } = await import('../public/shared/date.js');
+const { calmDomain, CHART, chartScales } = await import('../public/utils/chart.ts');
+const { todayKey, addLocalDays } = await import('../public/shared/date.ts');
 const { sheet, token } = await import('./css-cascade.js');
 
 function woche(minutenHeute, minutenGestern = 30) {
@@ -335,7 +335,7 @@ function tonAnteil(wert) {
 }
 
 test('R18 Aktivitaet: der getoente Balken haelt 3:1 gegen die Karte, hell und dunkel', async () => {
-  const { contrastRatio } = await import('../public/utils/contrast.js');
+  const { contrastRatio } = await import('../public/utils/contrast.ts');
   // Die gerechnete Stufe ist die des Stylesheets (Tinten-Token plus fuenf Punkte).
   const html = mitFenster(false, () => markupOf(health.activityChartMarkup(woche(55))));
   const getoent = select(parseHtml(html), 'path.health-activity-chart__bar').find((el) => !/** @type {string} */ (el.getAttribute('class')).includes('--today'));

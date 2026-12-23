@@ -2,9 +2,10 @@
  * The head of a settings leaf: the toolbar, the breadcrumb, the leaf header and the module status.
  */
 import { t } from '/i18n.js';
-import { renderPageSearch, wirePageSearch } from '/utils/page-search.js';
-import { MODULE_ICON, moduleIconHTML } from '/nav-icons.js';
+import { renderPageSearch, wirePageSearch } from '/utils/page-search.ts';
+import { MODULE_ICON, moduleIconHTML } from '/nav-icons.ts';
 import { KITCHEN_CHILD_IDS } from '../../shell/module-order.ts';
+import { isModuleDisabled } from '/shell/modules.ts';
 import {
   settingsOverviewUrl,
   settingsLeafLabel,
@@ -183,11 +184,11 @@ export function createLeafHeader(leaf: SettingsLeaf, user: SettingsUser | null |
 
 /**
  * Is the module of the sheet on for the household? The kitchen groups four modules together and is on
- * as long as one of them is (as in Active Modules). Without router state (tests, early render) it
- * counts as on.
+ * as long as one of them is (as in Active Modules). The router registers its module state
+ * (shell/modules.ts) before the first page.
  */
 function moduleEnabled(moduleId: string): boolean {
-  const disabled = (id: string) => Boolean(window.yuvomi?.isModuleDisabled?.(id));
+  const disabled = (id: string) => isModuleDisabled(id);
   if (moduleId === 'kitchen') return KITCHEN_CHILD_IDS.some((id) => !disabled(id));
   return !disabled(moduleId);
 }

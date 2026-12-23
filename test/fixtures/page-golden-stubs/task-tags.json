@@ -1,0 +1,9 @@
+{
+ "_why": "GET /tasks/tags after task 26 got the tags golden-tag and golden-other and task 25 golden-tag, written through the routes on the golden server. test/test-task-tags.js writes the same tags through the route and holds this answer, so the stub of the tag manager states (test/page-golden/components-tasks.js) cannot drift from the server.",
+ "tags": {
+  "data": [
+   { "tag": "golden-tag", "count": 2 },
+   { "tag": "golden-other", "count": 1 }
+  ]
+ }
+}

@@ -11,7 +11,7 @@
  *            `onSave`, the open wish (`beginModalOpen()`) and the context
  *            (`ctx.signal`) - one mechanism behind both layers (plan E4).
  * Run: npm run test:modal-signal-browser (builds the test layout first, hangs
- *      in test:document-guards and in the CI job `fasting-browser`).
+ *      in test:document-guards and in the CI job `renderer-browser`).
  *
  * WHY THE COMPONENT HARNESS (test/component-harness.js) AND NOT A PAGE SUITE:
  * the contract lives in one module and needs no app shell; a case here costs

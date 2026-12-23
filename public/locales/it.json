@@ -1587,6 +1587,7 @@
         "intervalMonthly": "Mensile",
         "intervalWeekly": "Settimanale",
         "intervalYearly": "Annuale",
+        "seriesEndDateLabel": "Termina il (facoltativo)",
         "confirmFirstLabel": "Registra solo dopo conferma",
         "confirmFirstHint": "Ogni movimento generato attende la tua conferma. Fino ad allora compare nell'elenco ma non conta in nessun totale - importo e data si possono correggere al momento della conferma.",
         "confirmFirstHintSingle": "Questa registrazione attende la tua conferma. Fino ad allora compare nell’elenco, ma non rientra in nessun totale - puoi modificare importo e data al momento della conferma.",
@@ -2338,7 +2339,7 @@
         "apiTokenNeverExpires": "Nessuna scadenza",
         "apiTokenLastUsed": "Ultimo utilizzo",
         "apiTokenNeverUsed": "Mai usato",
-        "apiTokenScopeHint": "Scegli cosa può leggere o modificare il token. Se disattivato, può fare tutto ciò che può la persona selezionata.",
+        "apiTokenScopeHint": "Scegli cosa può leggere o modificare il token. Le impostazioni riservate agli amministratori gli restano allora precluse. Se disattivato, può fare tutto ciò che può la persona selezionata.",
         "apiTokenScopeFull": "Accesso completo (nessuna restrizione)",
         "apiTokenScopeLimit": "Limita ai moduli selezionati",
         "apiTokenScopeRead": "Lettura",
@@ -3678,6 +3679,8 @@
         "memberErrorGone": "Questo membro non esiste più.",
         "memberErrorSsoEmailRequired": "Un account solo SSO ha bisogno di un indirizzo email, così il primo accesso SSO può trovarlo.",
         "memberErrorSsoEmailAmbiguous": "Un altro membro ha già questo indirizzo email. L'SSO non potrebbe distinguere gli account.",
+        "backupSchedulerFailedPushTitle": "Backup non riuscito",
+        "backupSchedulerFailedPushBody": "Il backup automatico non è stato eseguito. Il motivo è in {{path}}.",
         "twoFactorAlreadyEnabled": "L'autenticazione a due fattori è già attiva. Ricarica la pagina per vedere lo stato attuale.",
         "twoFactorSetupExpired": "La configurazione è scaduta. Annullala e ricomincia.",
         "oidcLinkErrorNotConfigured": "L'SSO non è più configurato su questo server.",
@@ -3691,6 +3694,7 @@
         "icsErrorPrivateAddress": "Questo indirizzo si trova in una rete privata e per sicurezza non viene consultato. Usa un indirizzo raggiungibile pubblicamente.",
         "icsErrorHttpStatus": "L’indirizzo non ha fornito un calendario (risposta {{status}}). Controlla l’indirizzo o riprova più tardi.",
         "icsErrorTooLarge": "Il calendario a questo indirizzo supera {{limit_mb}} MB e non può essere recuperato.",
+        "icsErrorTooManyEvents": "Il calendario contiene troppi eventi o ripetizioni e non viene importato.",
         "backupRestoreErrorFileEmpty": "Il file selezionato è vuoto. Scegli il file di backup scaricato da Yuvomi. Qui non è stato modificato nulla.",
         "backupRestoreErrorNotYuvomi": "Il file è un database, ma non di Yuvomi. Scegli un file di backup scaricato da Yuvomi. Qui non è stato modificato nulla.",
         "backupRestoreErrorNewerVersion": "Questo backup proviene da una versione più recente di Yuvomi. Aggiorna prima Yuvomi, poi ripristinalo. Qui non è stato modificato nulla.",
@@ -3705,7 +3709,9 @@
         "remoteErrorStatus": "Il server ha risposto con lo stato {{status}}.",
         "remoteErrorUnreachable": "Il server non è raggiungibile. Controlla l’indirizzo e che il server sia in funzione.",
         "remoteErrorFailed": "La richiesta al server non è riuscita.",
-        "caldavErrorAccountChanged": "L’account è appena stato modificato altrove. Salva di nuovo."
+        "caldavErrorAccountChanged": "L’account è appena stato modificato altrove. Salva di nuovo.",
+        "caldavErrorAccountGone": "Questo account CalDAV non esiste più.",
+        "outlookErrorAccountGone": "Questo account Outlook non esiste più."
     },
     "login": {
         "tagline": "Ti diamo il bentornato. La tua casa in un unico posto.",
@@ -3742,7 +3748,8 @@
         "ssoOnlyHint": "L'accesso a questa famiglia avviene esclusivamente tramite SSO.",
         "guestPasswordLogin": "Accesso ospite con password",
         "accountCannotSignIn": "Questo account non può accedere. Contatta l'amministratore della tua famiglia.",
-        "invalidCredentialsAskAdmin": "Credenziali non valide. Password dimenticata? L'amministratore della tua famiglia può impostarne una nuova."
+        "invalidCredentialsAskAdmin": "Credenziali non valide. Password dimenticata? L'amministratore della tua famiglia può impostarne una nuova.",
+        "pairWallTablet": "Associa questo dispositivo come tablet da parete"
     },
     "setup": {
         "title": "Ti diamo il benvenuto in Yuvomi",
@@ -3833,6 +3840,8 @@
         "titlePlaceholder": "es. Pasta alla carbonara",
         "notesLabel": "Note",
         "notesPlaceholder": "Opzionale…",
+        "preparationLabel": "Preparazione",
+        "preparationPlaceholder": "Un passaggio per riga",
         "urlLabel": "Link ricetta",
         "urlPlaceholder": "https://...",
         "ingredientsLabel": "Ingredienti",

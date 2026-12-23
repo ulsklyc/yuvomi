@@ -432,6 +432,23 @@ main#component-root
           color: rgb(184, 0, 18)
           font-size: 14px
           line-height: 20.58px
+      p.auth-card__pair
+        box-sizing: border-box
+        margin-top: 8px
+        margin-bottom: 0px
+        font-size: 14px
+        line-height: 20.58px
+        text-align: center
+        a
+          display: inline-flex
+          box-sizing: border-box
+          min-height: 44px
+          padding-right: 8px
+          padding-left: 8px
+          justify-content: center
+          align-items: center
+          color: rgb(108, 58, 237)
+          cursor: pointer
     p#auth-version.auth-version
       box-sizing: border-box
       min-width: auto

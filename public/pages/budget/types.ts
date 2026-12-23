@@ -19,12 +19,19 @@ export interface BudgetEntry {
   account_id?: number | null;
   is_recurring?: number | boolean;
   is_pending?: number | boolean;
+  confirmed_at?: string | null;
+  /** The next due day at the time of the confirmation (#3489). */
+  covers_until?: string | null;
+  /** The due day of an occurrence whose date was moved (#3489). */
+  due_date?: string | null;
   recurrence_parent_id?: number | null;
   recurrence_virtual?: number | boolean;
   recurrence_interval?: string | null;
   recurrence_interval_count?: number | null;
   recurrence_full_amount?: number | null;
   recurrence_confirm?: number | boolean;
+  /** End of the series, on its first entry only (#1742). */
+  series_end_date?: string | null;
   transfer_entry_id?: number | null;
   loan_id?: number | null;
   loan_payment_id?: number | null;

@@ -7,14 +7,14 @@ import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { live } from 'lit-html/directives/live.js';
-import { REQUIRED_MARK } from '/utils/html.js';
+import { REQUIRED_MARK } from '/utils/html.ts';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { openModal, confirmOverModal, reportFieldError, reportFieldErrors, constraintErrors, refocusAfterRender, dialogInitialFocus } from '/components/modal.js';
-import { rowActionHtml } from '/utils/row-action.js';
-import { formRowsHtml } from '/utils/form-row.js';
+import { rowActionHtml } from '/utils/row-action.ts';
+import { formRowsHtml } from '/utils/form-row.ts';
 import { toggleRowHtml } from '/components/toggle-row.ts';
-import { daysMaskToIndices, indicesToDaysMask, WEEKDAY_COUNT } from '/utils/health-meds.js';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { daysMaskToIndices, indicesToDaysMask, WEEKDAY_COUNT } from '/utils/health-meds.ts';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { healthHooks } from '../state.ts';
 import type { MedicationRow } from '../types.ts';
 import { fmtNum } from '../format.ts';
@@ -22,7 +22,7 @@ import { defaultVisibility, ownerField, readOnly } from '../access.ts';
 import { WEEKDAY_KEYS, WEEKDAY_LABEL_KEYS, meds } from '../views/meds-model.ts';
 import { reportError } from '../reload.ts';
 import { advancedSectionTemplate } from '../ui-parts.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 // --------------------------------------------------------
 // Medikament-Modal (Anlegen/Bearbeiten inkl. Einnahmeplan)

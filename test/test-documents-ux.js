@@ -70,13 +70,13 @@ test('die geteilte Chip-Vokabel steht EINMAL, in filter-chip.css', () => {
 // --------------------------------------------------------
 
 test('Upload-Ziel nutzt die lesbare gemeinsame Formularsteuerung', () => {
-  const storageSettings = read('../public/settings/pages/documents-storage.js');
+  const storageSettings = read('../public/settings/pages/documents-storage.ts');
   assert.match(storageSettings, /select\.className\s*=\s*(['"])form-input\1/);
   assert.doesNotMatch(storageSettings, /select\.className\s*=\s*(['"])form-select\1/);
 });
 
 test('nicht konfigurierte Upload-Ziele sind nicht auswählbar', () => {
-  const storageSettings = read('../public/settings/pages/documents-storage.js');
+  const storageSettings = read('../public/settings/pages/documents-storage.ts');
   assert.match(storageSettings, /const availableBackends\s*=\s*new Set\(\[(['"])local\1\]\)/);
   assert.match(storageSettings, /data\.enabled\s*&&\s*data\.configured/);
   assert.match(storageSettings, /drive\.configured\s*&&\s*drive\.connected/);
@@ -84,7 +84,7 @@ test('nicht konfigurierte Upload-Ziele sind nicht auswählbar', () => {
 });
 
 test('R24 D4: der Auswahl-Dialog der Belege sperrt "Uebernehmen" nicht, ohne Wahl sagt er, was fehlt', () => {
-  const attach = read('../public/components/document-attach.js');
+  const attach = read('../public/components/document-attach.ts');
   assert.match(attach, /<button class="btn btn--primary" type="button" data-picker-confirm>/, 'nie gesperrt');
   assert.doesNotMatch(attach, /confirmEl\.disabled/);
   assert.match(attach, /if \(!selected\.size\) \{\s*reasonEl\.textContent = t\('documentAttach\.pickNone'\);\s*reasonEl\.hidden = false;/);
@@ -188,7 +188,7 @@ test('new folder-upload locale copy does not introduce em or en dashes', () => {
 // --------------------------------------------------------
 // Teilen ueber das Teilen-Menue des Geraets (D#1014)
 // --------------------------------------------------------
-import { SHAREABLE_MIME, isShareableMime, fileShareSupport } from '../public/utils/web-share.js';
+import { SHAREABLE_MIME, isShareableMime, fileShareSupport } from '../public/utils/web-share.ts';
 import { allowedPluralVariant } from './i18n-plural-keys.js';
 
 test('die Teilbarkeit eines Typs wohnt in web-share.js und ist eine Teilmenge der Upload-Typen', () => {
@@ -246,12 +246,12 @@ test('die Texte des Teilens stehen in de.json', () => {
 // Critique 2026-09-25 - Werkzeug-Last (Entscheidung 1)
 // --------------------------------------------------------
 
-const facets = await import('../public/utils/document-facets.js').catch(() => null);
+const facets = await import('../public/utils/document-facets.ts').catch(() => null);
 
 test('die Facetten-Zaehler zaehlen unter der aktiven Suche (als Programm)', () => {
   // Bei "Keine Treffer" zaehlten Kategorien und Ordner weiter 9 - ein Zaehler,
   // der auf eine Liste zeigt, die es unter dieser Suche nicht gibt.
-  assert.ok(facets, 'public/utils/document-facets.js fehlt');
+  assert.ok(facets, 'public/utils/document-facets.ts fehlt');
   const docs = [
     { id: 1, name: 'Police Hausrat', category: 'insurance', folder_id: 10, original_name: 'a.pdf' },
     { id: 2, name: 'Kfz-Schein', category: 'vehicle', folder_id: 11, original_name: 'b.pdf' },
@@ -283,7 +283,7 @@ test('die Facetten-Zaehler zaehlen unter der aktiven Suche (als Programm)', () =
 });
 
 test('die Sortierung ist umkehrbar und kennt je Schluessel ihre natuerliche Richtung (als Programm)', () => {
-  assert.ok(facets, 'public/utils/document-facets.js fehlt');
+  assert.ok(facets, 'public/utils/document-facets.ts fehlt');
   const docs = [
     { name: 'b', updated_at: '2026-01-02', file_size: 5, expires_at: '2026-03-01' },
     { name: 'a', updated_at: '2026-01-03', file_size: 1, expires_at: null },
@@ -311,10 +311,10 @@ test('der Nebenweg zum Ordner hat seinen Text in de.json', () => {
 // Critique 2026-09-25, Entscheidung 3 - Ablauf mobil
 // --------------------------------------------------------
 
-const expiry = await import('../public/shared/document-expiry.js').catch(() => null);
+const expiry = await import('../public/shared/document-expiry.ts').catch(() => null);
 
 test('Zeile und Viewer lesen den Ablauf aus EINER Regel (als Programm)', () => {
-  assert.ok(expiry, 'public/shared/document-expiry.js fehlt');
+  assert.ok(expiry, 'public/shared/document-expiry.ts fehlt');
   const status = (state, days) => ({ state, days, endDateKey: '2026-09-30' });
   // Zeile: nur wenn es Aufmerksamkeit braucht.
   assert.equal(expiry.expiryChipSpec(null), null);
@@ -340,10 +340,8 @@ test('Zeile und Viewer lesen den Ablauf aus EINER Regel (als Programm)', () => {
 // Critique 2026-09-25, Entscheidung 2 - Vorschaubilder lokaler Dokumente
 // --------------------------------------------------------
 
-const thumbs = await import('../public/utils/document-thumbs.js').catch(() => null);
-const thumbsSrc = (() => {
-  try { return read('../public/utils/document-thumbs.js'); } catch { return ''; }
-})();
+const thumbs = await import('../public/utils/document-thumbs.ts').catch(() => null);
+const thumbsSrc = read('../public/utils/document-thumbs.ts');
 
 const MB = 1024 * 1024;
 const localDoc = (over = {}) => ({
@@ -352,7 +350,7 @@ const localDoc = (over = {}) => ({
 });
 
 test('eine Vorschau bekommen nur lokale Bilder und PDFs bis 10 MB (als Programm)', () => {
-  assert.ok(thumbs, 'public/utils/document-thumbs.js fehlt');
+  assert.ok(thumbs, 'public/utils/document-thumbs.ts fehlt');
   const kind = thumbs.documentThumbKind;
   assert.equal(kind(localDoc()), 'pdf');
   for (const mime of ['image/jpeg', 'image/png', 'image/webp', 'IMAGE/JPEG; charset=binary']) {
@@ -390,7 +388,7 @@ function deferredFetch() {
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 test('Vorschauen laden hoechstens zwei gleichzeitig und ohne HTTP-Cache (als Programm)', async () => {
-  assert.ok(thumbs, 'public/utils/document-thumbs.js fehlt');
+  assert.ok(thumbs, 'public/utils/document-thumbs.ts fehlt');
   const net = deferredFetch();
   const ac = new AbortController();
   const store = thumbs.createDocumentThumbs({
@@ -431,7 +429,7 @@ test('Vorschauen laden hoechstens zwei gleichzeitig und ohne HTTP-Cache (als Pro
 test('der Vorschau-Speicher lebt nur im Seitenspeicher', () => {
   // Arztbriefe und Ausweise: eine Kopie in IndexedDB, localStorage oder der
   // Cache-API laege unverschluesselt auf dem Geraet und ueberlebte die Abmeldung.
-  assert.ok(thumbsSrc, 'public/utils/document-thumbs.js fehlt');
+  assert.ok(thumbsSrc, 'public/utils/document-thumbs.ts fehlt');
   const code = thumbsSrc.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
   for (const store of [/\blocalStorage\b/, /\bsessionStorage\b/, /\bindexedDB\b/, /\bcaches\s*\./, /\bCacheStorage\b/, /navigator\.storage/]) {
     assert.doesNotMatch(code, store, `document-thumbs.js benutzt ${store}`);
@@ -442,7 +440,7 @@ test('der Vorschau-Speicher lebt nur im Seitenspeicher', () => {
 });
 
 test('beim Verlassen der Seite faellt der Vorschau-Speicher (als Programm)', async () => {
-  assert.ok(thumbs, 'public/utils/document-thumbs.js fehlt');
+  assert.ok(thumbs, 'public/utils/document-thumbs.ts fehlt');
   const net = deferredFetch();
   const ac = new AbortController();
   let disposed = 0;
@@ -480,7 +478,7 @@ test('beim Verlassen der Seite faellt der Vorschau-Speicher (als Programm)', asy
 });
 
 test('kaputte und geschuetzte Dateien enden in der Glyphe, Programmierfehler nicht (als Programm)', async () => {
-  assert.ok(thumbs, 'public/utils/document-thumbs.js fehlt');
+  assert.ok(thumbs, 'public/utils/document-thumbs.ts fehlt');
   const pdfError = (name) => Object.assign(new Error(name), { name });
   const behaviours = {
     1: () => { throw pdfError('PasswordException'); },
@@ -490,11 +488,11 @@ test('kaputte und geschuetzte Dateien enden in der Glyphe, Programmierfehler nic
   let fetches = 0;
   const store = thumbs.createDocumentThumbs({
     signal: new AbortController().signal,
-    fetchImpl: async (url) => {
+    fetchImpl: async (/** @type {string} */ url) => {
       fetches += 1;
       if (url.includes('/7/')) return { ok: false, status: 415 };
       if (url.includes('/8/')) throw new TypeError('Failed to fetch');
-      return { ok: true, status: 200, blob: async () => ({ size: url.includes('/9/') ? 11 * MB : 10, arrayBuffer: async () => new ArrayBuffer(8) }) };
+      return { ok: true, status: 200, blob: async () => ({ size: url.includes('/9/') ? 11 * MB : 10, type: 'application/pdf', arrayBuffer: async () => new ArrayBuffer(8) }) };
     },
     renderers: { pdf: async () => behaviours[currentId](), image: async () => 'x' },
   });
@@ -520,7 +518,7 @@ test('kaputte und geschuetzte Dateien enden in der Glyphe, Programmierfehler nic
 // Critique 2026-09-25, Entscheidungen 4 und 5 - Rollen, Kanon, Polish
 // --------------------------------------------------------
 
-const roving = await import('../public/utils/roving-toolbar.js').catch(() => null);
+const roving = await import('../public/utils/roving-toolbar.ts').catch(() => null);
 const LOCALES = readdirSync(resolve(HERE, '../public/locales')).filter((f) => f.endsWith('.json'));
 
 test('Kategorie und Ordner sagen in de.json, wofuer sie stehen', () => {
@@ -559,7 +557,7 @@ test('die rovende Symbolleiste: ein Einstieg, Pfeile laufen nur ueber sichtbare 
   // Sam: 3 Tab-Stopps je Dokument, 27 bei neun Dokumenten. Die Aktionsleiste
   // ist eine Symbolleiste mit rovingem tabindex (APG toolbar); dass die
   // Dokumentzeile sie traegt, misst test:documents-list.
-  assert.ok(roving, 'public/utils/roving-toolbar.js fehlt');
+  assert.ok(roving, 'public/utils/roving-toolbar.ts fehlt');
   const { rovingIndex } = roving;
   assert.equal(rovingIndex('ArrowRight', 0, 3), 1);
   assert.equal(rovingIndex('ArrowRight', 2, 3), 0, 'am Ende zurueck an den Anfang');
@@ -770,8 +768,8 @@ test('die andere Ansicht der leeren Suche ist in jeder Sprache benannt', () => {
 test('jede Ablage sagt auf Touch "tippen" statt "ablegen" - zwei Fassungen, eine Medienabfrage (Critique R21)', () => {
   const sites = [
     ['../public/pages/calendar/event-form.ts', 'documents.dropzoneTitle'],
-    ['../public/settings/pages/admin-backup.js', 'settings.backupDropzoneTitle'],
-    ['../public/settings/pages/modules-install.js', 'settings.installModuleDropzoneTitle'],
+    ['../public/settings/pages/admin-backup.ts', 'settings.backupDropzoneTitle'],
+    ['../public/settings/pages/modules-install.ts', 'settings.installModuleDropzoneTitle'],
   ];
   for (const [file, key] of sites) {
     const src = read(file);

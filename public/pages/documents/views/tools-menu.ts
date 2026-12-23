@@ -5,8 +5,8 @@
 import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import type { Markup } from '/utils/lit-draw.ts';
-import { foldSearchItem, installPopoverMenus } from '/utils/popover-menu.js';
-import { defaultSortDirection } from '/utils/document-facets.js';
+import { foldSearchItem, installPopoverMenus } from '/utils/popover-menu.ts';
+import { defaultSortDirection } from '/utils/document-facets.ts';
 import { docState, docHooks, state, SORTS } from '../state.ts';
 import { readOnly, mayManage } from '../access.ts';
 import { applyFilters } from '../filters.ts';

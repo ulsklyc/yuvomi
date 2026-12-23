@@ -31,7 +31,7 @@ const read = (/** @type {string} */ rel) => readFileSync(join(ROOT, rel), 'utf8'
 const { withHealth, settle } = await import('./health-harness.js');
 const { parseHtml } = await import('./fake-dom.js');
 const { __test: health } = await import('../public/pages/health/index.ts');
-const { todayKey: heuteKey, addLocalDays } = await import('../public/shared/date.js');
+const { todayKey: heuteKey, addLocalDays } = await import('../public/shared/date.ts');
 
 /** Ein paar Takte, bis Antworten und Folge-Renders durch sind. */
 const zug = () => settle(20);
@@ -289,7 +289,7 @@ test('R23 D14 + R24 E9: Fasten - der FAB startet, der Ring traegt keinen Startkn
 });
 
 test('R24 G5 P2-5: das Fastenziel steht vor dem Start, dieselbe Leiste wie im Blatt, sie speichert sofort', async () => {
-  const { fastingPreferencesHtml } = await import('../public/components/fasting-controls.js');
+  const { fastingPreferencesHtml } = await import('../public/components/fasting-controls.ts');
   const presets = (/** @type {FakeEl} */ root) => root.querySelectorAll('[data-fasting-preset]').map((b) => b.getAttribute('data-fasting-preset'));
   await withHealth(fastenSeite(), async ({ container, writesAsked }) => {
     await zug();
@@ -429,7 +429,7 @@ const VITALWERTE = () => [
 ];
 
 test('R24 G5 P2-6/P3-2/P3-3: eine Zeitraum-Zeile, eine Kachel, Diagramm mit fester Hoehe, kein Loch', async () => {
-  const { CHART } = await import('../public/utils/chart.js');
+  const { CHART } = await import('../public/utils/chart.ts');
   const { CHANNEL_COLORS } = await import('../public/pages/health/charts.ts');
   health.setViewStateForTest('vitals', { range: 'month', anchor: heuteKey(), selectedType: 'bp', sheetType: null, moreExpanded: false });
   await withHealth({ route: '/health/vitals', width: 1280, answers: { '/health/vitals': { data: VITALWERTE() } } }, ({ container, doc }) => {
@@ -696,10 +696,10 @@ test('2c-5: der Befunddialog traegt den Bestand; Bearbeiten markiert die Zeile, 
 // (lit-html setzt gebundene Attribute nach den festen; der Browser und der
 // Golden Master lesen sie ungeordnet), Leerraum zwischen Elementen auch nicht.
 test('2c-6: formRowsTemplate/formRowTemplate/formCompositeTemplate zeichnen dasselbe wie utils/form-row.js', async () => {
-  const { formRowsHtml, formRowHtml, formCompositeHtml } = await import('../public/utils/form-row.js');
+  const { formRowsHtml, formRowHtml, formCompositeHtml } = await import('../public/utils/form-row.ts');
   const { formRowsTemplate, formRowTemplate, formCompositeTemplate } = await import('../public/pages/health/form-rows.ts');
   const { foreign } = await import('../public/utils/lit-draw.ts');
-  const { REQUIRED_MARK } = await import('../public/utils/html.js');
+  const { REQUIRED_MARK } = await import('../public/utils/html.ts');
   const { markupOf } = await import('./lit-markup.js');
   /** @param {any} node @returns {string} */
   const kanon = (node) => {
