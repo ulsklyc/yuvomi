@@ -417,6 +417,7 @@ test('one folded row for each module that is on, with its two tones and one way 
   assert.ok(all.every(({ open, shown }) => open === 'false' && shown === false));
   const dot = async (/** @type {string} */ side) => sheet.page.$eval(`#module-color-tasks-toggle [data-side="${side}"]`, (el) => /** @type {HTMLElement} */ (el).style.getPropertyValue('--swatch').toUpperCase());
   assert.equal(await dot('light'), '#B91C1C');
+  assert.ok(await dot('dark') && await dot('dark') !== '#B91C1C', 'the dark tone keeps its own colour');
   await sheet.click('#module-color-tasks-toggle');
   assert.deepEqual((await rows()).filter(({ shown }) => shown).map(({ id, open }) => [id, open]), [['tasks', 'true']]);
   assert.deepEqual(await sheet.page.$$eval('#module-color-tasks-panel button', (buttons) => buttons.filter((b) => b.getAttribute('role') !== 'radio').length), 0, 'the standard colour is the way back, no second button');
@@ -447,7 +448,8 @@ test('a module colour saves at once, one after the other, and warns where it is 
   assert.equal(await sheet.page.$eval('#module-color-tasks-toggle [data-side="light"]', (el) => /** @type {HTMLElement} */ (el).style.getPropertyValue('--swatch').toUpperCase()), '#FFFF99');
 
   // The first swatch of each side is the standard colour: chosen on both, nothing of one's own is left.
-  await sheet.page.$$eval('#module-color-tasks-panel [role="radiogroup"]', (groups) => groups.forEach((g) => /** @type {HTMLElement} */ (g.querySelector('[role="radio"]')).click()));
+  await sheet.page.evaluate(() => document.querySelectorAll('#module-color-tasks-panel [role="radiogroup"]')
+    .forEach((g) => /** @type {HTMLElement} */ (g.querySelector('[role="radio"]')).click()));
   assert.deepEqual((await sheet.writes(2)).at(-1)?.body, { module_colors: { tasks: null } });
   sheet.answer('PUT /preferences', refusal(undefined, 500), 500);
   await sheet.until('the reads settle', () => /** @type {any} */ (window).__toasts.length > 0);

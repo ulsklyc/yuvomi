@@ -124,6 +124,7 @@ const PAGE_STYLE_IMPORTS: Readonly<Record<string, string[]>> = Object.freeze({
   '/styles/dashboard.css': ['/styles/fasting-controls.css'],
   '/styles/health.css': ['/styles/fasting-controls.css'],
   '/styles/schedule.css': ['/styles/time-grid.css'],
+  '/styles/settings.css': ['/styles/settings-shell.css'],
 });
 const _preloadedStyleImports = new Set<string>();
 

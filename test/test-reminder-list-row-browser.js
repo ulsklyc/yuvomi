@@ -150,13 +150,7 @@ test('die Sonde misst das Markup, das sync-reminders.ts und createSettingRow() b
   assert.ok(page.includes("trigger.hidden = list.targetModule !== 'tasks';"), 'die Personenwahl steht auch neben einer Einkaufsliste');
   assert.ok(page.includes("note.className = 'caldav-calendar-source caldav-reminder-note';"), 'der Nur-lesbar-Hinweis heisst anders');
   assert.ok(page.includes("list.className = 'caldav-calendars-list';"), 'die Liste heisst anders');
-  const components = readFileSync(join(ROOT, 'public/settings/components.ts'), 'utf8');
-  for (const cls of [
-    "row.className = 'settings-setting-row form-row';",
-    "copy.className = 'settings-setting-row__copy form-row__copy';",
-    "title.className = 'settings-setting-row__label form-row__label';",
-    "controlContainer.className = 'settings-setting-row__control form-row__control';",
-  ]) assert.ok(components.includes(cls), `createSettingRow() baut anders: ${cls}`);
+  // Die Klassen der Zeile aus createSettingRow() haelt test-settings-components-browser.js.
 });
 
 test('die Sonde erkennt eine gequetschte Auswahl: die alte Regel faellt auf', async () => {

@@ -208,6 +208,7 @@
   "test-settings-admin-gate.js": {"class":"S","sBlocks":4,"targets":["public/settings/pages/","public/settings/registry.ts","server/","server/index.js","server/routes/preferences.js"],"fate":"falls-with:public/settings/registry.ts"},
   "test-settings-appearance-browser.js": {"class":"V","sBlocks":0,"targets":["public/components/modal.js"],"fate":"stays:coupling"},
   "test-settings-backup-key.js": {"class":"V","sBlocks":0,"targets":["server/db.js","server/db/backup.ts","server/db/restore.ts","server/routes/backup.js"],"fate":"stays:coupling"},
+  "test-settings-components-browser.js": {"class":"V","sBlocks":0,"targets":["public/components/modal.js"],"fate":"stays:coupling"},
   "test-settings-copy.js": {"class":"M","sBlocks":1,"targets":["public/settings/"],"fate":"falls-with:public/settings/"},
   "test-settings-google-reauth.js": {"class":"M","sBlocks":1,"targets":["public/settings/pages/sync-calendar.ts"],"fate":"falls-with:public/settings/pages/sync-calendar.ts"},
   "test-settings-loading-browser.js": {"class":"V","sBlocks":0,"targets":["public/components/modal.js"],"fate":"stays:coupling"},

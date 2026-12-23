@@ -19,7 +19,7 @@ import {
 } from './dialog-grammar.js';
 import { lateModalCalls } from './late-modal-close.js';
 import { reloadsAfterWrite } from './reload-after-write.js';
-import { pageEntries, pageSourceFiles, pageSource, overviewBuildSource, healthSource, formerPageName, settingsLeafSource, settingsShellSource, routerAsOne, routerFiles, routerSource } from './page-files.js';
+import { pageEntries, pageSourceFiles, pageSource, overviewBuildSource, healthSource, formerPageName, settingsLeafSource, settingsShellSource, routerAsOne, routerFiles, routerSource, settingsStyles } from './page-files.js';
 import { appSourceAsJs, appSourceDirs, appSources } from './app-sources.js';
 
 // A page cut into a folder (`public/pages/<module>/`, phase 4 C) still answers to its old
@@ -2571,7 +2571,7 @@ test('user multi-select option is the containing block of its hidden checkbox (#
 });
 
 test('responsive settings shell defines desktop and mobile navigation layouts', () => {
-  const source = read('../public/styles/settings.css');
+  const source = settingsStyles();
 
   assert.match(
     source,
@@ -2586,28 +2586,7 @@ test('responsive settings shell defines desktop and mobile navigation layouts', 
   );
 });
 
-test('settings disclosure exposes its expanded state and controlled panel', () => {
-  const source = read('../public/settings/components.ts');
-
-  assert.match(source, /aria-expanded/);
-  assert.match(source, /aria-controls/);
-});
-
-test('settings rows programmatically label form controls and preserve descriptions', () => {
-  const source = read('../public/settings/components.ts');
-
-  assert.match(source, /let settingRowIdCounter\s*=\s*0/);
-  assert.match(source, /control\?\.matches\?\.\(['"]input,\s*select,\s*textarea,\s*button['"]\)/);
-  assert.match(source, /control\?\.querySelector\?\.\(['"]input,\s*select,\s*textarea,\s*button['"]\)/);
-  assert.match(source, /if \(formControl && !formControl\.id\)/);
-  assert.match(source, /document\.createElement\(formControl \? 'label' : 'div'\)/);
-  assert.match(source, /title\.htmlFor\s*=\s*formControl\.id/);
-  assert.match(source, /detail\.id\s*=/);
-  assert.match(source, /formControl\.getAttribute\('aria-describedby'\)/);
-  assert.match(source, /describedBy\.push\(detail\.id\)/);
-  assert.match(source, /describedBy\.join\(' '\)/);
-  assert.match(source, /formControl\.setAttribute\('aria-describedby'/);
-});
+// What a disclosure and a setting row say about their control: test-settings-components-browser.js.
 
 test('push client re-registers an orphaned subscription', () => {
   const source = read('../public/push.ts');
@@ -2869,7 +2848,7 @@ test('jede verwendete btn--Variante ist im Stylesheet definiert', () => {
 });
 
 test('Sync-Kontolisten decken die Grid-Spalte, damit mobil nichts abgeschnitten wird', () => {
-  const settings = read('../public/styles/settings.css');
+  const settings = settingsStyles();
   // Ohne minmax(0, 1fr) wächst die implizite Spalte auf max-content: eine lange
   // Konto-URL schob die Aktionsleiste bei 375px aus dem Viewport.
   assert.match(
@@ -6631,7 +6610,7 @@ test('responsive adaptation keeps all four Kitchen tabs readable on narrow phone
 
 test('responsive adaptation uses tablet space without crowding module toolbars', () => {
   const documents = read('../public/styles/documents.css');
-  const settings = read('../public/styles/settings.css');
+  const settings = settingsStyles();
 
   // Der Dokument-Kopf lehnt sich am kanonischen page-toolbar--wrap-Muster an
   // (Titel + Suche + Aktionen brechen bei Bedarf um), die Filter leben in einer
@@ -9984,7 +9963,7 @@ test('mobile meal actions remain visible and touch-safe after the full cascade',
 });
 
 test('audited profile, birthday, navigation, and budget controls meet mobile touch targets', () => {
-  const settings = read('../public/styles/settings.css');
+  const settings = settingsStyles();
   const layout = read('../public/styles/layout.css');
   const budget = read('../public/styles/budget.css');
   const contacts = read('../public/styles/contacts.css');
@@ -10072,7 +10051,7 @@ test('remaining audited mobile controls use 48px touch targets', () => {
   const tasks = read('../public/styles/tasks.css');
   const calendar = read('../public/styles/calendar.css');
   const budget = read('../public/styles/budget.css');
-  const settings = read('../public/styles/settings.css');
+  const settings = settingsStyles();
 
   // Der Filter-Toggle trägt seine 48px seit der Chip-Zusammenführung nicht mehr
   // selbst: er war eine zeichengleiche Kopie von .filter-chip (vierzehn
@@ -10207,7 +10186,7 @@ test('documents and navigation settings use progressive disclosure instead of st
   const documentsPage = pageSource('documents');
   const documentsCss = read('../public/styles/documents.css');
   const navigationPage = read('../public/settings/pages/modules-navigation.ts');
-  const settingsCss = read('../public/styles/settings.css');
+  const settingsCss = settingsStyles();
 
   // Dokumente folgen dem Kontakte-Muster (Issue #506): Filter leben in einer
   // eigenen, horizontal scrollenden Zeile unter dem Kopf — nicht mehr hinter
@@ -11762,7 +11741,7 @@ test('Rechtevergabe ist auf dem Telefon beschriftet und mit dem Finger bedienbar
   assert.match(source, /settingRowHtml\(\{\s*label: moduleLabel\(mod\.key\),\s*labelFor: domId\(group\)/, 'das Etikett gehoert zur Auswahl');
   assert.doesNotMatch(source, /perm-seg/, 'keine Segmente mehr');
 
-  const css = read('../public/styles/settings.css');
+  const css = settingsStyles();
   // Die Chips der Subjekt-Auswahl bleiben am Finger ein volles Ziel.
   assert.ok(css.includes('@media (max-width: 1023px), (pointer: coarse)'), 'Touch endet nicht bei 767px');
   assert.match(css, /\.perm-chip \{ min-height: var\(--target-base\); \}/);
@@ -11871,7 +11850,7 @@ test('kein Locale-String traegt einen einfach geklammerten Platzhalter', () => {
 });
 
 test('settings.css haelt Zeilenlaenge, Token-Disziplin und keine toten Regeln', () => {
-  const css = read('../public/styles/settings.css');
+  const css = settingsStyles();
 
   // Fließtext lief ueber die volle Content-Spalte (gemessene 794-896px bei
   // 1440px). Der Wert ist an echtem Satztext kalibriert, siehe Kommentar dort.
@@ -12111,12 +12090,12 @@ test('Avatar-Initialen waehlen die lesbare Textfarbe', async () => {
   assert.equal(contrastRatio('#fff', '#000000'), contrastRatio('#ffffff', '#000000'));
 
   // Und die Blaetter muessen die Utility auch benutzen.
-  for (const leaf of ['admin-family.ts', 'personal-account.ts', 'admin-permissions.ts']) {
+  for (const leaf of ['admin-family.ts', 'personal-account/profile.ts', 'admin-permissions.ts']) {
     const source = read(`../public/settings/pages/${leaf}`);
     assert.match(source, /import \{ prefersInkText \} from '\/utils\/contrast\.(?:js|ts)'/, `${leaf} importiert sie nicht`);
     assert.match(source, /prefersInkText\(/, `${leaf} ruft sie nicht auf`);
   }
-  assert.match(read('../public/styles/settings.css'), /\.settings-avatar--ink,\s*\.perm-chip__avatar--ink \{\s*color: var\(--color-ink-on-bright\);/);
+  assert.match(settingsStyles(), /\.settings-avatar--ink,\s*\.perm-chip__avatar--ink \{\s*color: var\(--color-ink-on-bright\);/);
 });
 
 
@@ -14118,7 +14097,8 @@ test('ob ein Seitentitel ueber einer Leiste steht, entscheidet der module:-Wert 
     const visibleTitle = hasCanonicalHead && hasTitle;
 
     if (isSection) {
-      const ownTitle = sources.some((src) =>
+      // Ohne Kommentare: ein Satz ueber das <h1> ist kein Titel.
+      const ownTitle = sources.map(stripComments).some((src) =>
         /<h1\b(?![^>]*\bsr-only\b)/.test(src) || /createElement\(\s*'h1'\s*\)/.test(src));
       if (!ownTitle) {
         offenders.push(`${mod}: Sektion mit eigener Shell, fuehrt aber keinen eigenen sichtbaren Titel`);
@@ -18598,7 +18578,7 @@ const usesListDetail = (src) => /app-page--list-detail/.test(src)
  * Die Liste schrumpft nur: haengt eine Seite den Baustein ein, faellt sie raus.
  */
 const OWN_LIST_DETAIL_SHELL = new Map([
-  ['settings.js', { css: 'settings.css', container: 'settings-surface' }],
+  ['settings.js', { css: 'settings-shell.css', container: 'settings-surface' }],
 ]);
 
 test('PAGE-017: jede Seite steht in genau einem der drei Breitenregime', () => {
@@ -18745,7 +18725,7 @@ test('PAGE-019: der Liste-+-Detail-Baustein misst die Modulflaeche an der Schwel
   // Breite aus tokens.css - zwei Schreibweisen derselben 320px liefen sonst
   // beim ersten Nachjustieren auseinander.
   assert.match(tokens, /--layout-nav-list:\s*[0-9.]+rem/, 'tokens.css: --layout-nav-list fehlt');
-  assert.match(read('../public/styles/settings.css'), /--settings-list-width:\s*var\(--layout-nav-list\)/,
+  assert.match(settingsStyles(), /--settings-list-width:\s*var\(--layout-nav-list\)/,
     'PAGE-019: die Einstellungs-Liste nimmt --layout-nav-list');
   assert.match(read('../public/styles/health.css'), /\.health-split\s*\{\s*grid-template-columns:\s*var\(--layout-nav-list\)/,
     'PAGE-019: die Gesundheits-Liste nimmt --layout-nav-list');
@@ -21142,7 +21122,7 @@ test('R16/R24: das Einstellungsblatt hat eine Stufenleiter - Blatt 22, Abschnitt
   }
   assert.match(gruppe.body, /font-size:\s*var\(--text-xs\)/);
   assert.match(rolle('.settings-card__title'), /font-size:\s*var\(--type-card-title\)/, 'Karte = 17px');
-  const settingsRules = rulesOf(read('../public/styles/settings.css'));
+  const settingsRules = rulesOf(settingsStyles());
   for (const sel of ['.settings-scope__title', '.settings-overview__heading', '.settings-navigation-group__title', '.settings-status-summary__title']) {
     const body = settingsRules.filter((rule) => selectorsOf(rule).includes(sel)).map((rule) => rule.body).join(';');
     assert.doesNotMatch(body, /font-size:|font-weight:/, `settings.css setzt ${sel} keine eigene Groesse entgegen`);
@@ -21455,7 +21435,7 @@ test('R17 E6: die Dialoge der Aufteilung tragen Label, Stern und Betrag des Budg
 // Schalter und Auswahl wirken sofort; ein Text- oder Zahlfeld speichert per
 // Knopf, und der sitzt rechts im Kartenfuss, im Markup als Letzter.
 test('R17 E8: in den Einstellungen steht der Primaerknopf als Letzter in einer Aktionszeile, und sie schliesst rechts ab', () => {
-  const rules = [...eachRule(read('../public/styles/settings.css'))];
+  const rules = [...eachRule(settingsStyles())];
   const right = rules.find((r) => r.selector.trim() === '.settings-form-actions:has(> .btn--primary)');
   assert.match(right?.body ?? '', /justify-content:\s*flex-end/, 'die Aktionszeile mit Primaerknopf schliesst rechts ab');
   const sticky = rules.find((r) => r.selector.trim() === '.perm-actions' && !r.at.length);
@@ -22939,7 +22919,7 @@ test('Zugangsdaten fremder Dienste bekommen kein Anmelde-Autofill', () => {
     // Die Konto-Seiten sind seit Phase 4 R4 Ordner (pages/login/index.ts).
     'pages/login/', 'pages/setup/', 'pages/join/', 'pages/reset-password/',
     'pages/forgot-password/', 'pages/split-expenses/',
-    'settings/pages/personal-account.', 'settings/pages/admin-family.',
+    'settings/pages/personal-account/', 'settings/pages/admin-family.',
     'settings/passkeys.', // Current Yuvomi password for inline reauthentication.
   ];
   const files = appSources({ dirs: ['pages', 'settings', 'components'] });
@@ -23195,8 +23175,8 @@ test('a starred label marks a required field, and a required field in a mixed fo
   // Die Konto-Seiten sind seit Phase 4 R4 Ordner (pages/login/index.ts).
   const AUTH = /\/pages\/(login|setup|join|reset-password|forgot-password)\/index\.ts$/;
   const SINGLE_FIELD = new Set([
-    'public/settings/pages/personal-account.ts #two-factor-code', // nur der Code
-    'public/settings/pages/personal-account.ts #two-factor-confirm-code', // nur der Code
+    'public/settings/pages/personal-account/two-factor.ts #two-factor-code', // nur der Code
+    'public/settings/pages/personal-account/two-factor.ts #two-factor-confirm-code', // nur der Code
     'public/settings/pages/admin-displays.ts #display-name', // das Koppelformular hat nur den Namen
     'public/pages/pair-display/index.ts #pair-code', // /pair fragt nur den Code (R24: der Stern dort war der einzige auf einer Zugangsseite)
     'public/pages/waste/occurrence-actions.ts #wmm-date', // Abholung verschieben: nur das neue Datum
@@ -23932,8 +23912,8 @@ test('R24 G6 P2-1: das Suchfeld hebt sich in beiden Themes von seinem Traeger ab
   // Die Spalte selbst und der klebende Streifen, in dem das Feld am Desktop
   // steht (er malt "im Grund der Leiste" und deckt beim Scrollen die Liste).
   const carriers = [
-    ['.settings-shell__navigation', '../public/styles/settings.css'],
-    ['.settings-shell__navigation-search', '../public/styles/settings.css'],
+    ['.settings-shell__navigation', '../public/styles/settings-shell.css'],
+    ['.settings-shell__navigation-search', '../public/styles/settings-shell.css'],
   ];
   const offenders = [];
   const pairs = [];

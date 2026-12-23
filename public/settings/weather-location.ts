@@ -1,5 +1,7 @@
 import { api } from '/api.js';
 import { getLocale, t } from '/i18n.js';
+import { html, nothing } from 'lit-html';
+import { draw } from '/utils/lit-draw.ts';
 import { esc } from '/utils/html.ts';
 import { isImeComposing } from '/utils/ux.js';
 import { showToast } from '/utils/toast-show.ts';
@@ -301,26 +303,15 @@ async function searchPlace(container: WeatherContainer, scope: string, state: We
     reportFieldError(input, t('settings.weatherPlaceNotFound'), { focus: false });
     return;
   }
-  for (const place of places!) {
-    const item = document.createElement('li');
-    const option = document.createElement('button');
-    option.type = 'button';
-    option.className = 'weather-place__option';
-    const label = document.createElement('span');
-    label.className = 'weather-place__name';
-    label.textContent = place.name;
-    option.append(label);
+  draw(list, html`${places!.map((place) => {
     const meta = weatherPlaceMeta(place, places!);
-    if (meta) {
-      const sub = document.createElement('span');
-      sub.className = 'weather-place__meta';
-      sub.textContent = meta;
-      option.append(sub);
-    }
-    option.addEventListener('click', () => pickPlace(container, scope, place));
-    item.append(option);
-    list.append(item);
-  }
+    return html`<li
+      ><button type="button" class="weather-place__option" @click=${() => pickPlace(container, scope, place)}
+        ><span class="weather-place__name">${place.name}</span
+        >${meta ? html`<span class="weather-place__meta">${meta}</span>` : nothing
+      }</button
+    ></li>`;
+  })}`);
   list.hidden = false;
   if (status) status.textContent = t('settings.weatherPlacePick');
 }
