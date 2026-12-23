@@ -29,6 +29,9 @@ import { getUserId } from './helpers.js';
 import { remoteFailure } from '../../utils/http.js';
 import { HttpError } from '../../utils/http-error.js';
 import { EXTERNAL_CALENDAR_SOURCES } from '../../services/calendar-fields.js';
+import {
+  parseRuleOffsets, ruleCalendarKey, syncAllEventRuleReminders, validateRuleOffsets,
+} from '../../services/event-rule-reminders.js';
 
 const log = createLogger('Calendar');
 
@@ -243,15 +246,30 @@ router.patch('/external-calendars', requireAdmin, validateRequest(), (req, res) 
   if (typeof external_id !== 'string' || external_id.trim().length === 0) {
     return res.status(400).json({ error: 'external_id is missing or invalid.', code: 400 });
   }
+  const hasAssignees = req.body.default_assignee_user_ids !== undefined
+    || req.body.default_assignee_user_id !== undefined;
+  const hasReminders = req.body.reminder_offsets !== undefined;
+  if (!hasAssignees && !hasReminders) {
+    return res.status(400).json({
+      error: 'At least one of default_assignee_user_ids, default_assignee_user_id or reminder_offsets is required.',
+      code: 400,
+    });
+  }
   const d = db.get();
-  const row = d.prepare('SELECT id FROM external_calendars WHERE source = ? AND external_id = ?').get(source, external_id);
-  // Neu nur Haushaltsmitglieder (#1207); wer schon an dem Kalender steht, bleibt gueltig.
-  const stored = row ? readDefaultAssignees(d, 'calendar', row.id) : [];
-  const checked = validateAssigneeIds(d, req.body, { stored });
-  if (checked.error) return res.status(400).json({ error: checked.error, code: 400, reason: checked.reason });
-  // Das Schema verlangt eines der beiden Felder (#2810 Gruppe 10b c): ohne sie
-  // leerte der Body die gespeicherte Menge still. `[]` oder `null` leeren bewusst.
-  const ids = checked.ids;
+  const row = d.prepare('SELECT id, reminder_offsets FROM external_calendars WHERE source = ? AND external_id = ?').get(source, external_id);
+  /** @type {any} */
+  let checkedAssignees = null;
+  if (hasAssignees) {
+    // Neu nur Haushaltsmitglieder (#1207); wer schon an dem Kalender steht, bleibt gueltig.
+    const stored = row ? readDefaultAssignees(d, 'calendar', row.id) : [];
+    checkedAssignees = validateAssigneeIds(d, req.body, { stored });
+    if (checkedAssignees.error) return res.status(400).json({ error: checkedAssignees.error, code: 400, reason: checkedAssignees.reason });
+  }
+  let checkedReminders = null;
+  if (hasReminders) {
+    checkedReminders = validateRuleOffsets(req.body.reminder_offsets);
+    if (checkedReminders.error) return res.status(400).json({ error: checkedReminders.error, code: 400 });
+  }
 
   let calendarId = row?.id;
   if (!calendarId) {
@@ -266,8 +284,72 @@ router.patch('/external-calendars', requireAdmin, validateRequest(), (req, res) 
       VALUES (?, ?, ?, NULL)
     `).run(source, external_id, name).lastInsertRowid);
   }
-  writeDefaultAssignees(d, 'calendar', calendarId, ids);
-  res.json({ data: { source, external_id, ...assigneeFields(readDefaultAssignees(d, 'calendar', calendarId)) } });
+  if (checkedAssignees) {
+    writeDefaultAssignees(d, 'calendar', calendarId, checkedAssignees.ids);
+  }
+  if (checkedReminders) {
+    d.prepare('UPDATE external_calendars SET reminder_offsets = ? WHERE id = ?')
+      .run(checkedReminders.json, calendarId);
+    try {
+      syncAllEventRuleReminders(d, new Date());
+    } catch (err) {
+      log.error('Event rule reminder sync after updating calendar rule failed:', err instanceof Error ? err.message : err);
+    }
+  }
+  const updated = d.prepare('SELECT reminder_offsets FROM external_calendars WHERE id = ?').get(calendarId);
+  res.json({
+    data: {
+      source,
+      external_id,
+      ...assigneeFields(readDefaultAssignees(d, 'calendar', calendarId)),
+      reminder_offsets: parseRuleOffsets(updated?.reminder_offsets),
+    },
+  });
+});
+
+/**
+ * GET /api/v1/calendar/rule-reminder-calendars
+ * Authenticated (calendar:read). Lists synced calendars and visible ICS
+ * subscriptions that have an active reminder rule, so any member can mute
+ * specific calendars in Settings -> Personal -> Notifications (#1408).
+ */
+router.get('/rule-reminder-calendars', validateRequest(), (/** @type {any} */ req, /** @type {any} */ res) => {
+  const d = db.get();
+  const userId = getUserId(req);
+  const items = [];
+  for (const row of d.prepare(`
+    SELECT id, source, name, color, reminder_offsets
+    FROM external_calendars
+    WHERE reminder_offsets IS NOT NULL
+    ORDER BY name ASC
+  `).all()) {
+    const offsets = parseRuleOffsets(row.reminder_offsets);
+    if (!offsets.length) continue;
+    items.push({
+      key: ruleCalendarKey('external', row.id),
+      source: row.source,
+      name: row.name,
+      color: row.color || null,
+      reminderOffsets: offsets,
+    });
+  }
+  for (const row of d.prepare(`
+    SELECT id, name, color, reminder_offsets
+    FROM ics_subscriptions
+    WHERE reminder_offsets IS NOT NULL AND (shared = 1 OR created_by = ?)
+    ORDER BY name ASC
+  `).all(userId)) {
+    const offsets = parseRuleOffsets(row.reminder_offsets);
+    if (!offsets.length) continue;
+    items.push({
+      key: ruleCalendarKey('subscription', row.id),
+      source: 'ics',
+      name: row.name,
+      color: row.color || null,
+      reminderOffsets: offsets,
+    });
+  }
+  res.json({ data: items });
 });
 
 /**

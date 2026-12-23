@@ -24,6 +24,7 @@ import {
 import { personAvatarUrlSql } from '../../services/person-avatar.js';
 import { seriesReadingZone } from '../../services/calendar-events.js';
 import { ownEventReminderMarks } from '../../services/reminder-flags.js';
+import { parseRuleOffsets } from '../../services/event-rule-reminders.js';
 
 // The event assignment write path lives in a service so the calendar syncs reach
 // it without importing a route; re-exported here for the calendar routes.
@@ -478,6 +479,7 @@ export function serializeEvent(event, context = null) {
   // birthday_name (Issue #524).
   const {
     assigned_users_json,
+    cal_reminder_offsets,
     birthday_name,
     birthday_date,
     birthday_event_kind,
@@ -532,6 +534,7 @@ export function serializeEvent(event, context = null) {
       name_day: name_day ?? null,
     } : {}),
     assigned_users,
+    ...(cal_reminder_offsets ? { cal_reminder_offsets: parseRuleOffsets(cal_reminder_offsets) } : {}),
     ...(documentHidden ? { attachment_name: null, attachment_mime: null, attachment_size: null } : {}),
     attachment_document_id: documentId,
     attachment_locked: attachmentLocked,

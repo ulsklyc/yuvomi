@@ -15,7 +15,7 @@ import { settingSwitchRowTemplate } from '/settings/components.ts';
 import { errorSentence, loadErrorSentence } from '/utils/friendly-error.ts';
 import { googleSetupGuide } from './google-setup.ts';
 import {
-  askDeleteMirrored, buildCalendarAssigneeMenu, calendarNameId, calendarSwitched, colorDot, hintLine, isAdmin, mirroredCleanup, providerCard,
+  askDeleteMirrored, buildCalendarAssigneeMenu, buildCalendarRuleReminderMenu, calendarNameId, calendarSwitched, colorDot, hintLine, isAdmin, mirroredCleanup, providerCard,
   providerConnectionStatus, savesAtOnce, statusLine, syncButton, SYNC_CALENDAR_HREF, type ApiError, type User,
 } from './common.ts';
 
@@ -39,6 +39,7 @@ type GoogleCalendar = {
   backgroundColor?: string | null;
   enabled?: boolean;
   default_assignee_user_ids: number[];
+  reminder_offsets?: number[];
 };
 
 export const GOOGLE_PROVIDER_ID = 'sync-provider-google';
@@ -169,6 +170,12 @@ function googleCalendarPicker(googleCall: GoogleCall): Markup {
       currentIds: cal.default_assignee_user_ids,
       host: list,
     });
+    const ruleReminders = buildCalendarRuleReminderMenu({
+      source: 'google',
+      externalId: cal.id,
+      currentOffsets: cal.reminder_offsets ?? [],
+      host: list,
+    });
     const switchCalendar = savesAtOnce(async (enabled) => {
       await googleCall(() => api.patch('/calendar/google/calendars', { calendarId: cal.id, enabled }));
       calendarSwitched(enabled);
@@ -176,7 +183,7 @@ function googleCalendarPicker(googleCall: GoogleCall): Markup {
     draw(list, html`<label class="caldav-calendar-item"
       ><input type="checkbox" class="google-calendar-checkbox" aria-labelledby="${nameId}" .checked=${Boolean(cal.enabled)} @change=${switchCalendar}
       >${colorDot(cal.backgroundColor)}<span class="caldav-calendar-name" id="${nameId}">${cal.summary || cal.id}</span
-      >${assignees}</label>`, 'beforeend');
+      >${assignees}${ruleReminders}</label>`, 'beforeend');
   };
 
   (async () => {
@@ -198,6 +205,7 @@ function googleCalendarPicker(googleCall: GoogleCall): Markup {
     }${/* Die Standard-Zuweisung wirkt seit #1060 in zwei Richtungen - das steht dort,
           wo sie gesetzt wird, samt der Kalender, fuer die die zweite nicht gilt. */
       hintLine(t('settings.sync.defaultAssigneesRoutingHint'))
+    }${hintLine(t('settings.sync.ruleRemindersHint'))
   }</div>`;
 }
 

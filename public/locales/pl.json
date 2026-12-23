@@ -1492,7 +1492,8 @@
         "localCalendarNew": "Nowy kalendarz",
         "manageSubscriptionsLink": "Subskrypcje i synchronizacja",
         "cancelled": "Odwołane",
-        "errorSeriesChanged": "Seria została właśnie zmieniona w innym miejscu. Zapisz ponownie."
+        "errorSeriesChanged": "Seria została właśnie zmieniona w innym miejscu. Zapisz ponownie.",
+        "ruleReminderLabel": "Reguła kalendarza"
     },
     "noteCategories": {
         "categories": "Kategorie",
@@ -3514,7 +3515,14 @@
             "backfillDescriptionMore": "Terminy bez przypisania otrzymują je od razu. Terminy, które wciąż mają domyślne przypisanie innego kalendarza, są pokazane pojedynczo do wyboru. Każde inne przypisanie pozostaje bez zmian.",
             "defaultAssignees": "Domyślne przypisanie",
             "defaultAssigneesHint": "Nowo zsynchronizowane wydarzenia są automatycznie przypisywane tym osobom. Pierwsza określa kolor.",
-            "defaultAssigneesRoutingHint": "Domyślne przypisanie: wydarzenia z kalendarza dostają wybrane tam osoby, a nowe wydarzenie przypisane dokładnie tym osobom powstaje w tym kalendarzu. Dotyczy kalendarzy Google i CalDAV, nie Apple ani Outlook."
+            "defaultAssigneesRoutingHint": "Domyślne przypisanie: wydarzenia z kalendarza dostają wybrane tam osoby, a nowe wydarzenie przypisane dokładnie tym osobom powstaje w tym kalendarzu. Dotyczy kalendarzy Google i CalDAV, nie Apple ani Outlook.",
+            "ruleReminders": "Przypominaj przypisanym osobom",
+            "ruleRemindersHint": "Przypomnienia otrzymują tylko przypisane osoby. Wydarzenia bez przypisanych osób nie otrzymują przypomnień.",
+            "ruleRemindersNone": "Brak przypomnienia",
+            "ruleRemindersMax": "Maksymalnie {{count}} przypomnień na kalendarz.",
+            "ruleRemindersMuteTitle": "Przypomnienia zsynchronizowanych kalendarzy",
+            "ruleRemindersMuteDescription": "Wycisz automatyczne reguły przypomnień dla wybranych zsynchronizowanych kalendarzy.",
+            "ruleRemindersMuteLabel": "Brak automatycznych przypomnień z tego kalendarza"
         },
         "calendarAssignMeLabel": "Przypisuj nowe wydarzenia do mnie",
         "calendarDefaultRemindersLabel": "Domyślne przypomnienia",

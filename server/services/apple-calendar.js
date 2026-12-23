@@ -38,6 +38,7 @@ import { authoredAfterInbound, outboundEvent, outboundRecurrenceRule } from './o
 import { icsReading, icsSnapshot, isEcho } from './outbound-echo.js';
 import { followInboundStartChange } from './calendar-occurrence-overrides.js';
 import { storeImportedExceptions } from './imported-occurrence-key.js';
+import { syncAllEventRuleReminders } from './event-rule-reminders.js';
 
 /** @typedef {ReturnType<typeof import('../db.js').get>} Connection */
 
@@ -742,6 +743,11 @@ async function runSync(conn, { makeClient } = {}) {
   const localEvents = await uploadLocalEvents(conn, client, defaultCal, { stop, stillWantsUpload });
 
   cfgSet(conn, 'apple_last_sync', new Date().toISOString());
+  try {
+    syncAllEventRuleReminders(conn, new Date());
+  } catch (err) {
+    log.error('Event rule reminder sync after Apple sync failed:', err instanceof Error ? err.message : err);
+  }
   log.info(
     `Sync completed - ${totalObjects} objects from ${syncCalendars.length} calendars inbound` +
     `${deletedCount > 0 ? `, ${deletedCount} deleted` : ''}, ${localEvents.length} local → iCloud.`

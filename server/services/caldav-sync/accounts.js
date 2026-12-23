@@ -8,6 +8,7 @@ import { createLogger } from '../../logger.js';
 import { withTx } from '../../db/tx.ts';
 import { legacyColorSnapshotKey, legacyColorHealKey } from '../legacy-color-snapshot.js';
 import { assigneeFields, readAllDefaultAssignees } from '../default-assignees.js';
+import { parseRuleOffsets } from '../event-rule-reminders.js';
 import {
   countMirroredEvents, deleteMirroredEvents, countAccountEvents as countEventsOfAccount,
   deleteAccountEvents,
@@ -552,10 +553,9 @@ function storedCalendars(conn, accountId) {
   // Standard-Personen je Kalender (#459, #1897) aus der geteilten
   // external_calendars-Tabelle und ihrer Join-Tabelle.
   const sets = readAllDefaultAssignees(conn, 'calendar');
-  const assigneeMap = new Map(
-    conn.prepare(`SELECT id, external_id FROM external_calendars WHERE source = 'caldav'`)
-      .all().map((r) => [r.external_id, sets.get(Number(r.id)) ?? []])
-  );
+  const extRows = conn.prepare(`SELECT id, external_id, reminder_offsets FROM external_calendars WHERE source = 'caldav'`).all();
+  const assigneeMap = new Map(extRows.map((/** @type {any} */ r) => [r.external_id, sets.get(Number(r.id)) ?? []]));
+  const reminderMap = new Map(extRows.map((/** @type {any} */ r) => [r.external_id, parseRuleOffsets(r.reminder_offsets)]));
 
   return calendars.map(cal => ({
     calendarUrl: cal.calendar_url,
@@ -568,6 +568,7 @@ function storedCalendars(conn, accountId) {
     writable: writableFromColumn(cal.writable),
     waitingUploads: countWaitingUploads(conn, accountId, cal.calendar_url),
     ...assigneeFields(assigneeMap.get(cal.calendar_url) ?? []),
+    reminder_offsets: reminderMap.get(cal.calendar_url) ?? [],
     synced: assigneeMap.has(cal.calendar_url),
     // Die Zahl reist mit der Liste, damit die Rückfrage beim Abwählen sie
     // sofort nennen kann (#732). Ein eigener Endpunkt dafür wäre ein zweiter

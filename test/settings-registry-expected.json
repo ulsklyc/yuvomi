@@ -44,6 +44,7 @@
       "budget_mode": "shared",
       "calendar_default_duration": 60,
       "calendar_default_reminders": [],
+      "calendar_rule_reminders_disabled": [],
       "calendar_default_assign_me": false,
       "calendar_default_target": "",
       "health_cycle_enabled": true,
@@ -136,6 +137,7 @@
       "budget_mode": "shared",
       "calendar_default_duration": 60,
       "calendar_default_reminders": [],
+      "calendar_rule_reminders_disabled": [],
       "calendar_default_assign_me": false,
       "calendar_default_target": "",
       "health_cycle_enabled": true,
@@ -333,6 +335,7 @@
        15,
        60
       ],
+      "calendar_rule_reminders_disabled": [],
       "calendar_default_assign_me": true,
       "calendar_default_target": "google:primary",
       "health_cycle_enabled": false,
@@ -494,6 +497,7 @@
        15,
        60
       ],
+      "calendar_rule_reminders_disabled": [],
       "calendar_default_assign_me": true,
       "calendar_default_target": "google:primary",
       "health_cycle_enabled": false,
@@ -660,6 +664,7 @@
       "calendar_default_reminders": [
        60
       ],
+      "calendar_rule_reminders_disabled": [],
       "calendar_default_assign_me": false,
       "calendar_default_target": "",
       "health_cycle_enabled": true,
@@ -752,6 +757,7 @@
       "calendar_default_reminders": [
        60
       ],
+      "calendar_rule_reminders_disabled": [],
       "calendar_default_assign_me": false,
       "calendar_default_target": "",
       "health_cycle_enabled": true,
@@ -896,6 +902,7 @@
       "budget_mode": "shared",
       "calendar_default_duration": 60,
       "calendar_default_reminders": [],
+      "calendar_rule_reminders_disabled": [],
       "calendar_default_assign_me": false,
       "calendar_default_target": "",
       "health_cycle_enabled": true,
@@ -1004,6 +1011,7 @@
       "budget_mode": "shared",
       "calendar_default_duration": 60,
       "calendar_default_reminders": [],
+      "calendar_rule_reminders_disabled": [],
       "calendar_default_assign_me": false,
       "calendar_default_target": "",
       "health_cycle_enabled": true,
@@ -1148,6 +1156,7 @@
    "budget_mode": "shared",
    "calendar_default_duration": 60,
    "calendar_default_reminders": [],
+   "calendar_rule_reminders_disabled": [],
    "calendar_default_assign_me": false,
    "calendar_default_target": "",
    "health_cycle_enabled": true,
@@ -1226,6 +1235,7 @@
    "budget_mode": "shared",
    "calendar_default_duration": 60,
    "calendar_default_reminders": [],
+   "calendar_rule_reminders_disabled": [],
    "calendar_default_assign_me": false,
    "calendar_default_target": "",
    "health_cycle_enabled": true,
@@ -5248,6 +5258,68 @@
      "code": 403,
      "reason": "admin_required"
     }
+   }
+  },
+  "calendar_rule_reminders_disabled valid": {
+   "admin": {
+    "status": 200,
+    "rows": {
+     "calendar_rule_reminders_disabled:user:admin": "[\"ext:1\",\"sub:2\"]"
+    },
+    "changed": {
+     "calendar_rule_reminders_disabled": [
+      "ext:1",
+      "sub:2"
+     ]
+    }
+   },
+   "member": {
+    "status": 200,
+    "rows": {
+     "calendar_rule_reminders_disabled:user:member": "[\"ext:1\",\"sub:2\"]"
+    },
+    "changed": {
+     "calendar_rule_reminders_disabled": [
+      "ext:1",
+      "sub:2"
+     ]
+    }
+   }
+  },
+  "calendar_rule_reminders_disabled not an array": {
+   "admin": {
+    "status": 400,
+    "body": {
+     "error": "calendar_rule_reminders_disabled must be an array.",
+     "code": 400
+    },
+    "rows": {}
+   },
+   "member": {
+    "status": 400,
+    "body": {
+     "error": "calendar_rule_reminders_disabled must be an array.",
+     "code": 400
+    },
+    "rows": {}
+   }
+  },
+  "calendar_rule_reminders_disabled invalid key": {
+   "admin": {
+    "status": 400,
+    "body": {
+     "error": "calendar_rule_reminders_disabled entries must be ext:<id> or sub:<id>.",
+     "code": 400
+    },
+    "rows": {}
+   },
+   "member": {
+    "status": 400,
+    "body": {
+     "error": "calendar_rule_reminders_disabled entries must be ext:<id> or sub:<id>.",
+     "code": 400
+    },
+    "rows": {}
    }
   }
  },

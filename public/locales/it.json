@@ -1310,7 +1310,8 @@
         "localCalendarNew": "Nuovo calendario",
         "manageSubscriptionsLink": "Iscrizioni e sincronizzazione",
         "cancelled": "Annullato",
-        "errorSeriesChanged": "La serie è appena stata modificata altrove. Salva di nuovo."
+        "errorSeriesChanged": "La serie è appena stata modificata altrove. Salva di nuovo.",
+        "ruleReminderLabel": "Regola del calendario"
     },
     "noteCategories": {
         "categories": "Categorie",
@@ -3284,7 +3285,14 @@
             "backfillDescriptionMore": "Gli appuntamenti senza assegnazione la ricevono direttamente. Quelli che hanno ancora l’assegnazione predefinita di un altro calendario compaiono uno per uno da scegliere. Ogni altra assegnazione resta invariata.",
             "defaultAssignees": "Assegnazione predefinita",
             "defaultAssigneesHint": "I nuovi eventi sincronizzati vengono assegnati automaticamente a queste persone. La prima determina il colore.",
-            "defaultAssigneesRoutingHint": "Assegnazione predefinita: gli eventi di un calendario ricevono le persone scelte lì, e un nuovo evento assegnato esattamente a queste persone viene creato in quel calendario. Vale per i calendari Google e CalDAV, non per Apple o Outlook."
+            "defaultAssigneesRoutingHint": "Assegnazione predefinita: gli eventi di un calendario ricevono le persone scelte lì, e un nuovo evento assegnato esattamente a queste persone viene creato in quel calendario. Vale per i calendari Google e CalDAV, non per Apple o Outlook.",
+            "ruleReminders": "Ricorda alle persone assegnate",
+            "ruleRemindersHint": "Vengono ricordate solo le persone assegnate. Gli eventi senza assegnatari non ricevono promemoria.",
+            "ruleRemindersNone": "Nessun promemoria",
+            "ruleRemindersMax": "Al massimo {{count}} promemoria per calendario.",
+            "ruleRemindersMuteTitle": "Promemoria dei calendari sincronizzati",
+            "ruleRemindersMuteDescription": "Silenzia le regole automatiche di promemoria per singoli calendari sincronizzati.",
+            "ruleRemindersMuteLabel": "Nessun promemoria automatico da questo calendario"
         },
         "calendarAssignMeLabel": "Assegna a me i nuovi eventi",
         "calendarDefaultRemindersLabel": "Promemoria predefiniti",

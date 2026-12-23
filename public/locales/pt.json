@@ -1310,7 +1310,8 @@
         "localCalendarNew": "Novo calendário",
         "manageSubscriptionsLink": "Subscrições e sincronização",
         "cancelled": "Cancelado",
-        "errorSeriesChanged": "A série acabou de ser alterada noutro local. Guarde novamente."
+        "errorSeriesChanged": "A série acabou de ser alterada noutro local. Guarde novamente.",
+        "ruleReminderLabel": "Regra do calendário"
     },
     "noteCategories": {
         "categories": "Categorias",
@@ -3284,7 +3285,14 @@
             "backfillDescriptionMore": "Compromissos sem atribuição a recebem diretamente. Compromissos que ainda têm a atribuição padrão de outro calendário aparecem um a um para você escolher. Qualquer outra atribuição não muda.",
             "defaultAssignees": "Atribuição padrão",
             "defaultAssigneesHint": "Os eventos sincronizados de novo são atribuídos automaticamente a estas pessoas. A primeira define a cor.",
-            "defaultAssigneesRoutingHint": "Atribuição padrão: os eventos de um calendário recebem as pessoas escolhidas nele, e um novo evento atribuído exatamente a essas pessoas é criado nesse calendário. Aplica-se a calendários Google e CalDAV, não a Apple nem Outlook."
+            "defaultAssigneesRoutingHint": "Atribuição padrão: os eventos de um calendário recebem as pessoas escolhidas nele, e um novo evento atribuído exatamente a essas pessoas é criado nesse calendário. Aplica-se a calendários Google e CalDAV, não a Apple nem Outlook.",
+            "ruleReminders": "Lembrar as pessoas atribuídas",
+            "ruleRemindersHint": "Apenas as pessoas atribuídas são lembradas. Eventos sem atribuição não recebem lembrete.",
+            "ruleRemindersNone": "Sem lembrete",
+            "ruleRemindersMax": "No máximo {{count}} lembretes por calendário.",
+            "ruleRemindersMuteTitle": "Lembretes de calendários sincronizados",
+            "ruleRemindersMuteDescription": "Silenciar regras automáticas de lembrete para calendários sincronizados específicos.",
+            "ruleRemindersMuteLabel": "Sem lembretes automáticos deste calendário"
         },
         "calendarAssignMeLabel": "Atribuir novos eventos a mim",
         "calendarDefaultRemindersLabel": "Lembretes padrão",

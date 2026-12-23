@@ -16,6 +16,7 @@ import { validateCalendarId } from '../../services/local-calendars.js';
 import { BlockedAddressError } from '../../utils/ssrf.js';
 import { remoteFailure } from '../../utils/http.js';
 import { ICS_SUBSCRIPTION_NAME_MAX } from '../../services/calendar-fields.js';
+import { validateRuleOffsets } from '../../services/event-rule-reminders.js';
 
 const log = createLogger('Calendar');
 const router = express.Router();
@@ -100,10 +101,18 @@ router.post('/subscriptions', validateRequest(), async (req, res) => {
     // Haushaltsmitglieder (#1207); ein neues Abo hat noch keinen Stand.
     const assignees = validateAssigneeIds(database, req.body);
     if (assignees.error) return res.status(400).json({ error: assignees.error, code: 400, reason: assignees.reason });
+    /** @type {string | null} */
+    let reminderOffsetsJson = null;
+    if (req.body.reminder_offsets !== undefined) {
+      const checkedReminders = validateRuleOffsets(req.body.reminder_offsets);
+      if (checkedReminders.error) return res.status(400).json({ error: checkedReminders.error, code: 400 });
+      reminderOffsetsJson = checkedReminders.json ?? null;
+    }
 
     const { sub, syncError } = await icsSubscription.create(database, getUserId(req), {
       name: name.trim(), url, color: colorVal, shared: shared ? 1 : 0,
       default_assignee_user_ids: assignees.present ? assignees.ids : [],
+      reminder_offsets_json: reminderOffsetsJson,
     });
     // Das Abo steht auch dann, wenn der erste Abruf scheitert (#2566):
     // `syncError` bleibt der Text fuer API-Aufrufer, `syncReason` und
@@ -130,6 +139,7 @@ router.patch('/subscriptions/:id', validateRequest(), (req, res) => {
     const database = db.get();
     const subId   = pathId(req);
     const isAdmin = isAdminRequest(req);
+    /** @type {any} */
     const fields  = {};
     if (req.body.name  !== undefined) {
       if (typeof req.body.name !== 'string' || req.body.name.trim().length === 0 || req.body.name.length > ICS_SUBSCRIPTION_NAME_MAX)
@@ -148,6 +158,11 @@ router.patch('/subscriptions/:id', validateRequest(), (req, res) => {
     });
     if (assignees.error) return res.status(400).json({ error: assignees.error, code: 400, reason: assignees.reason });
     if (assignees.present) fields.default_assignee_user_ids = assignees.ids;
+    if (req.body.reminder_offsets !== undefined) {
+      const checkedReminders = validateRuleOffsets(req.body.reminder_offsets);
+      if (checkedReminders.error) return res.status(400).json({ error: checkedReminders.error, code: 400 });
+      fields.reminder_offsets_json = checkedReminders.json;
+    }
 
     const updated = icsSubscription.update(database, getUserId(req), subId, fields, isAdmin);
     if (!updated) return res.status(404).json({ error: 'Subscription not found.', code: 404, reason: 'calendar_subscription_not_found' });

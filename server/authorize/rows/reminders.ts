@@ -169,6 +169,20 @@ export function reminderTargetVisibleSql(database: Database, alias: string = 'r'
       WHERE x.id = ${alias}.entity_id
         AND COALESCE(${documentVisibleFor(viewer)}, 0) = 0
     ))`);
+  // Calendar rule reminders (#1408) resolve through calendar_rule_reminder_entries
+  // to the override event (when present) or its master event, and follow the
+  // exact same calendar visibility rule as `event`.
+  hidden.push(`(${alias}.entity_type = 'event_rule' AND EXISTS (
+      SELECT 1 FROM calendar_rule_reminder_entries a
+      JOIN calendar_events x ON x.id = COALESCE(
+        (SELECT ov.id FROM calendar_events ov
+         WHERE ov.recurrence_parent_id = a.event_id AND ov.recurrence_id = a.occurrence_key
+         LIMIT 1),
+        a.event_id
+      )
+      WHERE a.id = ${alias}.entity_id
+        AND COALESCE(${TARGETS.event.visible(viewer, database)}, 0) = 0
+    ))`);
   return `NOT (
     ${hidden.join('\n    OR ')}
   )`;
@@ -215,6 +229,8 @@ export const HOUSEHOLD_CHANNEL_POLICY: Readonly<Record<string, string>> = Object
   fasting_next_start:    'personal',
   // Die Meldung gehoert der Person, die verschoben hat (#1912).
   shopping_move_returned: 'personal',
+  // Calendar rule reminders go only to assigned members who did not opt out (#1408).
+  event_rule:            'personal',
   schedule_entry:        'personal',
   schedule_extra_entry:  'personal',
 });

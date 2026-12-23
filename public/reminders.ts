@@ -209,6 +209,7 @@ const REMINDER_ORIGINS: Record<string, ReminderOrigin> = {
   // den Namen des Moduls statt "Erinnerung" (`toastTitleKey`). Das Ziel setzt
   // der Server (`target_url`, die Liste, auf die der Artikel zurueckging).
   shopping_move_returned:  { accent: 'var(--module-shopping)',  icon: 'shopping-cart', labelKey: 'nav.shopping', toastTitleKey: 'nav.shopping', sentence: true, url: '/shopping' },
+  event_rule:              { accent: 'var(--module-calendar)',  icon: 'calendar',      labelKey: 'nav.calendar', url: '/calendar' },
 };
 
 function reminderTargetUrl(reminder: Reminder): string | null {

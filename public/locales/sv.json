@@ -1310,7 +1310,8 @@
         "localCalendarNew": "Ny kalender",
         "manageSubscriptionsLink": "Prenumerationer och synkronisering",
         "cancelled": "Inställt",
-        "errorSeriesChanged": "Serien ändrades nyss någon annanstans. Spara igen."
+        "errorSeriesChanged": "Serien ändrades nyss någon annanstans. Spara igen.",
+        "ruleReminderLabel": "Kalenderregel"
     },
     "noteCategories": {
         "categories": "Kategorier",
@@ -3284,7 +3285,14 @@
             "backfillDescriptionMore": "Möten utan tilldelning får den direkt. Möten som fortfarande har en annan kalenders standardtilldelning visas ett och ett så att du kan välja. All annan tilldelning lämnas orörd.",
             "defaultAssignees": "Standardtilldelning",
             "defaultAssigneesHint": "Nyligen synkade händelser tilldelas automatiskt dessa personer. Den första bestämmer färgen.",
-            "defaultAssigneesRoutingHint": "Standardtilldelning: händelser från en kalender får personerna som valts där, och en ny händelse som tilldelats exakt dessa personer skapas i den kalendern. Det gäller Google- och CalDAV-kalendrar, inte Apple eller Outlook."
+            "defaultAssigneesRoutingHint": "Standardtilldelning: händelser från en kalender får personerna som valts där, och en ny händelse som tilldelats exakt dessa personer skapas i den kalendern. Det gäller Google- och CalDAV-kalendrar, inte Apple eller Outlook.",
+            "ruleReminders": "Påminn tilldelade personer",
+            "ruleRemindersHint": "Endast tilldelade personer får påminnelser. Händelser utan tilldelning får ingen påminnelse.",
+            "ruleRemindersNone": "Ingen påminnelse",
+            "ruleRemindersMax": "Högst {{count}} påminnelser per kalender.",
+            "ruleRemindersMuteTitle": "Påminnelser för synkroniserade kalendrar",
+            "ruleRemindersMuteDescription": "Stäng av automatiska påminnelseregler för enskilda synkroniserade kalendrar.",
+            "ruleRemindersMuteLabel": "Inga automatiska påminnelser från denna kalender"
         },
         "calendarAssignMeLabel": "Tilldela nya händelser till mig",
         "calendarDefaultRemindersLabel": "Standardpåminnelser",

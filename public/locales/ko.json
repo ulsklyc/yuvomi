@@ -1328,7 +1328,8 @@
         "localCalendarNew": "새 캘린더",
         "manageSubscriptionsLink": "구독 및 동기화",
         "cancelled": "취소됨",
-        "errorSeriesChanged": "반복 일정이 방금 다른 곳에서 변경되었습니다. 다시 저장해 주세요."
+        "errorSeriesChanged": "반복 일정이 방금 다른 곳에서 변경되었습니다. 다시 저장해 주세요.",
+        "ruleReminderLabel": "캘린더 규칙"
     },
     "noteCategories": {
         "categories": "카테고리",
@@ -3302,7 +3303,14 @@
             "backfillDescriptionMore": "담당자가 없는 일정에는 바로 지정됩니다. 아직 다른 캘린더의 기본 담당자가 지정된 일정은 하나씩 표시되어 직접 고를 수 있습니다. 그 밖의 할당은 그대로 유지됩니다.",
             "defaultAssignees": "기본 담당자",
             "defaultAssigneesHint": "새로 동기화된 일정은 자동으로 이 사람들에게 지정됩니다. 첫 번째 사람이 색상을 정합니다.",
-            "defaultAssigneesRoutingHint": "기본 담당자: 캘린더의 일정은 그곳에서 고른 사람들을 받고, 정확히 이 사람들에게 지정된 새 일정은 그 캘린더에 만들어집니다. Google 및 CalDAV 캘린더에 적용되며 Apple이나 Outlook에는 적용되지 않습니다."
+            "defaultAssigneesRoutingHint": "기본 담당자: 캘린더의 일정은 그곳에서 고른 사람들을 받고, 정확히 이 사람들에게 지정된 새 일정은 그 캘린더에 만들어집니다. Google 및 CalDAV 캘린더에 적용되며 Apple이나 Outlook에는 적용되지 않습니다.",
+            "ruleReminders": "담당자에게 알림",
+            "ruleRemindersHint": "담당자로 지정된 사람에게만 알림이 전송됩니다. 담당자가 없는 일정에는 알림이 없습니다.",
+            "ruleRemindersNone": "알림 없음",
+            "ruleRemindersMax": "캘린더당 최대 {{count}}개의 알림까지 설정할 수 있습니다.",
+            "ruleRemindersMuteTitle": "동기화된 캘린더 알림",
+            "ruleRemindersMuteDescription": "개별 동기화 캘린더의 자동 알림 규칙을 끕니다.",
+            "ruleRemindersMuteLabel": "이 캘린더의 자동 알림 끄기"
         },
         "calendarAssignMeLabel": "새 일정을 나에게 배정",
         "calendarDefaultRemindersLabel": "기본 알림",

@@ -1310,7 +1310,8 @@
         "localCalendarNew": "New calendar",
         "manageSubscriptionsLink": "Subscriptions and sync",
         "cancelled": "Cancelled",
-        "errorSeriesChanged": "The series was just changed elsewhere. Please save again."
+        "errorSeriesChanged": "The series was just changed elsewhere. Please save again.",
+        "ruleReminderLabel": "Calendar rule"
     },
     "noteCategories": {
         "categories": "Categories",
@@ -3321,7 +3322,14 @@
             "backfillDescriptionMore": "Unassigned appointments get it directly. Appointments that still carry the default assignee of another calendar are listed one by one for you to choose. Any other assignment stays as it is.",
             "defaultAssignees": "Default assignees",
             "defaultAssigneesHint": "Newly synced events are assigned to these people automatically. The first one sets the colour.",
-            "defaultAssigneesRoutingHint": "Default assignees: events from a calendar get the people chosen there, and a new event assigned to exactly these people is created in that calendar. This applies to Google and CalDAV calendars, not to Apple or Outlook."
+            "defaultAssigneesRoutingHint": "Default assignees: events from a calendar get the people chosen there, and a new event assigned to exactly these people is created in that calendar. This applies to Google and CalDAV calendars, not to Apple or Outlook.",
+            "ruleReminders": "Remind assigned people",
+            "ruleRemindersHint": "Only assigned people are reminded. Events without assignees get no rule reminder.",
+            "ruleRemindersNone": "No reminder",
+            "ruleRemindersMax": "At most {{count}} reminders per calendar.",
+            "ruleRemindersMuteTitle": "Synced calendar reminders",
+            "ruleRemindersMuteDescription": "Mute automatic reminder rules for individual synced calendars.",
+            "ruleRemindersMuteLabel": "No rule reminders from this calendar"
         },
         "calendarAssignMeLabel": "Assign new events to me",
         "calendarDefaultRemindersLabel": "Default reminders",

@@ -1310,7 +1310,8 @@
         "localCalendarNew": "Új naptár",
         "manageSubscriptionsLink": "Feliratkozások és szinkronizálás",
         "cancelled": "Lemondva",
-        "errorSeriesChanged": "A sorozatot épp máshol módosították. Mentse újra."
+        "errorSeriesChanged": "A sorozatot épp máshol módosították. Mentse újra.",
+        "ruleReminderLabel": "Naptárszabály"
     },
     "noteCategories": {
         "categories": "Kategóriák",
@@ -3284,7 +3285,14 @@
             "backfillDescriptionMore": "A hozzárendelés nélküli időpontok közvetlenül megkapják. Azok az időpontok, amelyek még egy másik naptár alapértelmezett hozzárendelését viselik, egyenként jelennek meg választásra. Minden más hozzárendelés változatlan marad.",
             "defaultAssignees": "Alapértelmezett hozzárendelés",
             "defaultAssigneesHint": "Az újonnan szinkronizált események automatikusan ezekhez a személyekhez kerülnek. Az első határozza meg a színt.",
-            "defaultAssigneesRoutingHint": "Alapértelmezett hozzárendelés: egy naptár eseményei az ott választott személyeket kapják, és egy pontosan ezekhez a személyekhez rendelt új esemény ebben a naptárban jön létre. Google és CalDAV naptárakra érvényes, Apple-re és Outlookra nem."
+            "defaultAssigneesRoutingHint": "Alapértelmezett hozzárendelés: egy naptár eseményei az ott választott személyeket kapják, és egy pontosan ezekhez a személyekhez rendelt új esemény ebben a naptárban jön létre. Google és CalDAV naptárakra érvényes, Apple-re és Outlookra nem.",
+            "ruleReminders": "Emlékeztető a hozzárendelt személyeknek",
+            "ruleRemindersHint": "Csak a hozzárendelt személyek kapnak emlékeztetőt. A hozzárendelés nélküli események nem kapnak.",
+            "ruleRemindersNone": "Nincs emlékeztető",
+            "ruleRemindersMax": "Legfeljebb {{count}} emlékeztető naptáranként.",
+            "ruleRemindersMuteTitle": "Szinkronizált naptárak emlékeztetői",
+            "ruleRemindersMuteDescription": "Automatikus emlékeztető szabályok némítása egyes szinkronizált naptáraknál.",
+            "ruleRemindersMuteLabel": "Nincs automatikus emlékeztető ebből a naptárból"
         },
         "calendarAssignMeLabel": "Új események hozzám rendelése",
         "calendarDefaultRemindersLabel": "Alapértelmezett emlékeztetők",

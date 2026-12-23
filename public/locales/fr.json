@@ -1310,7 +1310,8 @@
         "localCalendarNew": "Nouveau calendrier",
         "manageSubscriptionsLink": "Abonnements et synchronisation",
         "cancelled": "Annulé",
-        "errorSeriesChanged": "La série vient d’être modifiée ailleurs. Veuillez enregistrer à nouveau."
+        "errorSeriesChanged": "La série vient d’être modifiée ailleurs. Veuillez enregistrer à nouveau.",
+        "ruleReminderLabel": "Règle du calendrier"
     },
     "noteCategories": {
         "categories": "Catégories",
@@ -3284,7 +3285,14 @@
             "backfillDescriptionMore": "Les rendez-vous sans attribution la reçoivent directement. Les rendez-vous qui portent encore l’attribution par défaut d’un autre calendrier sont proposés un par un. Toute autre attribution reste inchangée.",
             "defaultAssignees": "Attribution par défaut",
             "defaultAssigneesHint": "Les événements nouvellement synchronisés sont attribués automatiquement à ces personnes. La première définit la couleur.",
-            "defaultAssigneesRoutingHint": "Attribution par défaut : les événements d’un calendrier reçoivent les personnes choisies pour lui, et un nouvel événement attribué exactement à ces personnes est créé dans ce calendrier. Cela vaut pour les calendriers Google et CalDAV, pas pour Apple ni Outlook."
+            "defaultAssigneesRoutingHint": "Attribution par défaut : les événements d’un calendrier reçoivent les personnes choisies pour lui, et un nouvel événement attribué exactement à ces personnes est créé dans ce calendrier. Cela vaut pour les calendriers Google et CalDAV, pas pour Apple ni Outlook.",
+            "ruleReminders": "Rappeler les personnes assignées",
+            "ruleRemindersHint": "Seules les personnes assignées sont rappelées. Les événements sans personne assignée ne reçoivent aucun rappel.",
+            "ruleRemindersNone": "Aucun rappel",
+            "ruleRemindersMax": "Au maximum {{count}} rappels par calendrier.",
+            "ruleRemindersMuteTitle": "Rappels des calendriers synchronisés",
+            "ruleRemindersMuteDescription": "Désactiver les règles de rappel automatiques pour certains calendriers synchronisés.",
+            "ruleRemindersMuteLabel": "Aucun rappel automatique pour ce calendrier"
         },
         "calendarAssignMeLabel": "M'attribuer les nouveaux événements",
         "calendarDefaultRemindersLabel": "Rappels par défaut",

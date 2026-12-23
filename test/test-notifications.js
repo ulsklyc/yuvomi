@@ -69,14 +69,7 @@ function makeDb({ withNotificationTables = true } = {}) {
       parent_task_id INTEGER REFERENCES tasks(id) ON DELETE CASCADE
     );
     CREATE TABLE task_assignments (task_id INTEGER NOT NULL, user_id INTEGER NOT NULL);
-    CREATE TABLE calendar_events (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      title TEXT NOT NULL,
-      created_by INTEGER,
-      visibility TEXT NOT NULL DEFAULT 'all',
-      external_source TEXT NOT NULL DEFAULT 'local',
-      subscription_id INTEGER
-    );
+    CREATE TABLE calendar_events (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, created_by INTEGER, visibility TEXT NOT NULL DEFAULT 'all', external_source TEXT NOT NULL DEFAULT 'local', subscription_id INTEGER, recurrence_parent_id INTEGER, recurrence_id TEXT);
     CREATE TABLE event_assignments (event_id INTEGER NOT NULL, user_id INTEGER NOT NULL);
     CREATE TABLE ics_subscriptions (id INTEGER PRIMARY KEY AUTOINCREMENT, shared INTEGER NOT NULL DEFAULT 0, created_by INTEGER);
     CREATE TABLE budget_subscriptions (
@@ -211,6 +204,7 @@ function makeDb({ withNotificationTables = true } = {}) {
   if (withNotificationTables) {
     db.exec(notificationMigration().up);
   }
+  db.exec(`CREATE TABLE calendar_rule_reminder_entries (id INTEGER PRIMARY KEY AUTOINCREMENT, event_id INTEGER NOT NULL, occurrence_key TEXT NOT NULL, user_id INTEGER NOT NULL, offset_minutes INTEGER NOT NULL);`);
   db.prepare("INSERT INTO users (id, username, role) VALUES (1, 'alice', 'admin'), (2, 'bob', 'member')").run();
   return db;
 }

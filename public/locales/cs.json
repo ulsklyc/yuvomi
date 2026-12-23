@@ -1395,7 +1395,8 @@
         "localCalendarNew": "Nový kalendář",
         "manageSubscriptionsLink": "Odběry a synchronizace",
         "cancelled": "Zrušeno",
-        "errorSeriesChanged": "Série byla právě změněna jinde. Uložte prosím znovu."
+        "errorSeriesChanged": "Série byla právě změněna jinde. Uložte prosím znovu.",
+        "ruleReminderLabel": "Pravidlo kalendáře"
     },
     "noteCategories": {
         "categories": "Kategorie",
@@ -3393,7 +3394,14 @@
             "backfillDescriptionMore": "Nepřiřazené události ho dostanou přímo. Události, které stále nesou výchozí přiřazení jiného kalendáře, se zobrazí jednotlivě k výběru. Jakékoli jiné přiřazení zůstane beze změny.",
             "defaultAssignees": "Výchozí přiřazení",
             "defaultAssigneesHint": "Nově synchronizované události se automaticky přiřadí těmto osobám. První určuje barvu.",
-            "defaultAssigneesRoutingHint": "Výchozí přiřazení: události z kalendáře dostanou osoby zvolené u něj a nová událost přiřazená přesně těmto osobám se vytvoří v tomto kalendáři. Platí pro kalendáře Google a CalDAV, ne pro Apple ani Outlook."
+            "defaultAssigneesRoutingHint": "Výchozí přiřazení: události z kalendáře dostanou osoby zvolené u něj a nová událost přiřazená přesně těmto osobám se vytvoří v tomto kalendáři. Platí pro kalendáře Google a CalDAV, ne pro Apple ani Outlook.",
+            "ruleReminders": "Připomenout přiřazeným osobám",
+            "ruleRemindersHint": "Připomínky dostanou jen přiřazené osoby. Události bez přiřazení žádné nedostanou.",
+            "ruleRemindersNone": "Bez připomínky",
+            "ruleRemindersMax": "Nejvíce {{count}} připomínek na kalendář.",
+            "ruleRemindersMuteTitle": "Připomínky synchronizovaných kalendářů",
+            "ruleRemindersMuteDescription": "Ztlumit automatická pravidla připomínek pro jednotlivé synchronizované kalendáře.",
+            "ruleRemindersMuteLabel": "Žádné automatické připomínky z tohoto kalendáře"
         },
         "calendarAssignMeLabel": "Přiřazovat nové události mně",
         "calendarDefaultRemindersLabel": "Výchozí připomenutí",

@@ -52,6 +52,7 @@ export interface CalendarEvent {
   color?: string | null;
   cal_color?: string | null;
   cal_name?: string | null;
+  cal_reminder_offsets?: number[] | null;
   recurrence_rule?: string | null;
   is_recurring_instance?: 0 | 1;
   is_series_start?: 0 | 1;

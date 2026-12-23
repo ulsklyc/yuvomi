@@ -1328,7 +1328,8 @@
         "localCalendarNew": "Kalender baru",
         "manageSubscriptionsLink": "Langganan dan sinkronisasi",
         "cancelled": "Dibatalkan",
-        "errorSeriesChanged": "Seri baru saja diubah di tempat lain. Silakan simpan lagi."
+        "errorSeriesChanged": "Seri baru saja diubah di tempat lain. Silakan simpan lagi.",
+        "ruleReminderLabel": "Aturan kalender"
     },
     "noteCategories": {
         "categories": "Kategori",
@@ -3302,7 +3303,14 @@
             "backfillDescriptionMore": "Janji temu tanpa penerima tugas langsung mendapatkannya. Janji temu yang masih membawa penerima tugas default kalender lain ditampilkan satu per satu untuk Anda pilih. Penugasan lain tidak berubah.",
             "defaultAssignees": "Penerima tugas default",
             "defaultAssigneesHint": "Acara yang baru disinkronkan otomatis ditugaskan ke orang-orang ini. Orang pertama menentukan warnanya.",
-            "defaultAssigneesRoutingHint": "Penerima tugas default: acara dari sebuah kalender mendapat orang yang dipilih di sana, dan acara baru yang ditugaskan tepat ke orang-orang ini dibuat di kalender itu. Ini berlaku untuk kalender Google dan CalDAV, bukan Apple atau Outlook."
+            "defaultAssigneesRoutingHint": "Penerima tugas default: acara dari sebuah kalender mendapat orang yang dipilih di sana, dan acara baru yang ditugaskan tepat ke orang-orang ini dibuat di kalender itu. Ini berlaku untuk kalender Google dan CalDAV, bukan Apple atau Outlook.",
+            "ruleReminders": "Ingatkan orang yang ditugaskan",
+            "ruleRemindersHint": "Hanya orang yang ditugaskan yang diingatkan. Acara tanpa penugasan tidak mendapat pengingat.",
+            "ruleRemindersNone": "Tanpa pengingat",
+            "ruleRemindersMax": "Maksimal {{count}} pengingat per kalender.",
+            "ruleRemindersMuteTitle": "Pengingat kalender tersinkronisasi",
+            "ruleRemindersMuteDescription": "Bisukan aturan pengingat otomatis untuk kalender tersinkronisasi tertentu.",
+            "ruleRemindersMuteLabel": "Tidak ada pengingat otomatis dari kalender ini"
         },
         "calendarAssignMeLabel": "Tugaskan acara baru ke saya",
         "calendarDefaultRemindersLabel": "Pengingat bawaan",

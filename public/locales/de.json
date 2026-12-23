@@ -1328,7 +1328,8 @@
         "localCalendarNew": "Neuer Kalender",
         "manageSubscriptionsLink": "Abos und Synchronisation",
         "cancelled": "Abgesagt",
-        "errorSeriesChanged": "Die Serie wurde gerade an anderer Stelle geändert. Bitte erneut speichern."
+        "errorSeriesChanged": "Die Serie wurde gerade an anderer Stelle geändert. Bitte erneut speichern.",
+        "ruleReminderLabel": "Kalenderregel"
     },
     "noteCategories": {
         "categories": "Kategorien",
@@ -3339,7 +3340,14 @@
             "backfillDescriptionMore": "Termine ohne Zuweisung bekommen sie direkt. Termine, die noch die Standard-Zuweisung eines anderen Kalenders tragen, stehen einzeln zur Auswahl. Jede andere Zuweisung bleibt unverändert.",
             "defaultAssignees": "Standard-Zuweisung",
             "defaultAssigneesHint": "Neu synchronisierte Termine werden automatisch diesen Personen zugewiesen. Die erste bestimmt die Farbe.",
-            "defaultAssigneesRoutingHint": "Standard-Zuweisung: Termine aus einem Kalender bekommen die dort gewählten Personen, und ein neuer Termin, der genau diesen Personen zugewiesen ist, wird in diesem Kalender angelegt. Das gilt für Google- und CalDAV-Kalender, nicht für Apple oder Outlook."
+            "defaultAssigneesRoutingHint": "Standard-Zuweisung: Termine aus einem Kalender bekommen die dort gewählten Personen, und ein neuer Termin, der genau diesen Personen zugewiesen ist, wird in diesem Kalender angelegt. Das gilt für Google- und CalDAV-Kalender, nicht für Apple oder Outlook.",
+            "ruleReminders": "Zugewiesene erinnern",
+            "ruleRemindersHint": "Nur zugewiesene Personen werden erinnert. Termine ohne Zuweisung erhalten keine Regelerinnerung.",
+            "ruleRemindersNone": "Keine Erinnerung",
+            "ruleRemindersMax": "Höchstens {{count}} Erinnerungen pro Kalender.",
+            "ruleRemindersMuteTitle": "Erinnerungen synchronisierter Kalender",
+            "ruleRemindersMuteDescription": "Automatische Erinnerungsregeln für einzelne synchronisierte Kalender stummschalten.",
+            "ruleRemindersMuteLabel": "Keine Regelerinnerungen aus diesem Kalender"
         },
         "calendarAssignMeLabel": "Neue Termine mir zuweisen",
         "calendarDefaultRemindersLabel": "Standard-Erinnerungen",

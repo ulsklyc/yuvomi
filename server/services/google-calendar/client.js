@@ -10,6 +10,7 @@ import crypto from 'node:crypto';
 import { withTx } from '../../db/tx.ts';
 import { decodeHtmlEntities } from '../../utils/html-entities.js';
 import { assigneeFields, readAllDefaultAssignees } from '../default-assignees.js';
+import { parseRuleOffsets } from '../event-rule-reminders.js';
 import { countSourceEvents, deleteSourceEvents } from '../calendar-prune.js';
 import { readSyncOutcome } from '../sync-outcome.js';
 
@@ -565,10 +566,9 @@ async function listCalendarsWith(conn, track = (client) => client) {
   // Standard-Personen je Kalender (#459, #1897) aus der geteilten
   // external_calendars-Tabelle und ihrer Join-Tabelle.
   const sets = readAllDefaultAssignees(conn, 'calendar');
-  const assigneeMap = new Map(
-    conn.prepare(`SELECT id, external_id FROM external_calendars WHERE source = 'google'`)
-      .all().map((r) => [r.external_id, sets.get(Number(r.id)) ?? []])
-  );
+  const extRows = conn.prepare(`SELECT id, external_id, reminder_offsets FROM external_calendars WHERE source = 'google'`).all();
+  const assigneeMap = new Map(extRows.map((/** @type {any} */ r) => [r.external_id, sets.get(Number(r.id)) ?? []]));
+  const reminderMap = new Map(extRows.map((/** @type {any} */ r) => [r.external_id, parseRuleOffsets(r.reminder_offsets)]));
 
   const items = [];
   let pageToken;
@@ -584,6 +584,7 @@ async function listCalendarsWith(conn, track = (client) => client) {
         accessRole:      cal.accessRole ?? null,
         writable:        isWritableRole(cal.accessRole),
         ...assigneeFields(assigneeMap.get(cal.id) ?? []),
+        reminder_offsets: reminderMap.get(cal.id) ?? [],
         synced:          assigneeMap.has(cal.id),
       });
     }

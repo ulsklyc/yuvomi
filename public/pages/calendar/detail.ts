@@ -326,6 +326,18 @@ function mapRowAction(ev: CalendarEventDetail) {
  * Bearbeitungsformular - wer wissen wollte, ob ein Termin wöchentlich
  * wiederkehrt, musste ihn zum Bearbeiten öffnen.
  */
+/** Read-only summary of a synced calendar's reminder rule on the event (#1408). */
+function formatCalendarRuleOffsets(offsets: number[] | null | undefined): string {
+  if (!Array.isArray(offsets) || !offsets.length) return '';
+  const labels = REMINDER_OFFSETS();
+  return offsets
+    .map((min) => {
+      const match = labels.find((o) => o.value === String(min));
+      return match ? match.label : `${min} min`;
+    })
+    .join(', ');
+}
+
 export function renderEventDetail(ev: CalendarEventDetail, reminders: CalendarReminder[] = []) {
   return [
     { icon: 'calendar', label: t('calendar.detailCalendar'), node: calendarChipNode(ev) },
@@ -340,6 +352,11 @@ export function renderEventDetail(ev: CalendarEventDetail, reminders: CalendarRe
       icon: 'bell',
       label: reminders.length > 1 ? t('reminders.sectionTitlePlural') : t('reminders.sectionTitle'),
       value: reminderSummary(ev, reminders),
+    },
+    {
+      icon: 'bell-ring',
+      label: t('calendar.ruleReminderLabel'),
+      value: formatCalendarRuleOffsets(ev.cal_reminder_offsets),
     },
     visibilityRow(ev.visibility),
     // Nur wenn markiert (#647): eine Zeile „Countdown: nein" an jedem Termin

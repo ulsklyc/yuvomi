@@ -614,6 +614,9 @@ const PUT_CASES = [
   { name: 'calendar_default_reminders not an array', body: { calendar_default_reminders: 60 } },
   { name: 'calendar_default_reminders unknown offset', body: { calendar_default_reminders: [7] } },
   { name: 'calendar_default_reminders too many', body: { calendar_default_reminders: [0, 15, 60, 1440, 2880, 10080] } },
+  { name: 'calendar_rule_reminders_disabled valid', body: { calendar_rule_reminders_disabled: ['sub:2', 'ext:1', 'ext:1'] } },
+  { name: 'calendar_rule_reminders_disabled not an array', body: { calendar_rule_reminders_disabled: 'ext:1' } },
+  { name: 'calendar_rule_reminders_disabled invalid key', body: { calendar_rule_reminders_disabled: ['bad:1'] } },
   { name: 'calendar_default_assign_me true', body: { calendar_default_assign_me: true } },
   { name: 'calendar_default_assign_me any truthy', body: { calendar_default_assign_me: 'no' } },
   { name: 'calendar_default_assign_me zero', body: { calendar_default_assign_me: 0 } },
@@ -1064,8 +1067,8 @@ const SINGLE_FIELD_CASES = Object.groupBy(
 
 const catalogByField = () => new Map(settingsCatalog().map((entry) => [entry.field, entry]));
 
-test('registry: the measured fields are what this suite expects (54 PUT fields, the route views)', () => {
-  assert.equal(PUT_FIELDS.length, 54, PUT_FIELDS.join(', '));
+test('registry: the measured fields are what this suite expects (55 PUT fields, the route views)', () => {
+  assert.equal(PUT_FIELDS.length, 55, PUT_FIELDS.join(', '));
   for (const field of PUT_FIELDS) assert.ok(SINGLE_FIELD_CASES[field]?.length, `a single-field case for ${field}`);
   for (const view of ROUTE_VIEWS) assert.ok(GET_FIELDS.includes(view), view);
 });
