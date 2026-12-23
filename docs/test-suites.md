@@ -32,6 +32,7 @@ npm run test:settings-components-browser # Phase 4, R1 2c-3: was die Bauer in `p
 npm run test:settings-account-browser # Phase 4, R2 T1: das Blatt "Konto" (Profil und Bild, Passwort, zweiter Faktor, Single Sign-on, andere Geraete, Abmelden): was es zeigt und an den Server schickt, gegen echte Antwortformen (test/test-settings-account-browser.js, Rahmen test/settings-sheet-harness.js, eigener Server)
 npm run test:settings-appearance-browser # Phase 4, R2 T1: die Blaetter "Darstellung" und "Dieses Geraet" (Theme, Sprache, Region, Waehrung, Zeitzone, Modulfarben, Wand-Modus, Bildschirmschoner, Nachtstunden, Installation): was sie zeigen, auf dem Geraet behalten und an den Server schicken (test/test-settings-appearance-browser.js, eigener Server)
 npm run test:settings-modules-browser # Phase 4, R2 T1: die persoenlichen Abschnitte der Modulblaetter (Kalender-Vorgaben, Abos und Import, Feeds, Aufgaben, Gesundheit, Schichtplan), beide Wetterblaetter und die Benachrichtigungen (Push und Kanaele) (test/test-settings-modules-browser.js, eigener Server)
+npm run test:settings-sync-browser # Phase 4, R2: die Blaetter, die einen anderen Dienst verbinden: Erinnerungslisten, Kontakt-Konten, Dokumentablage (WebDAV, Drive), Dokumentarchive und Live-Ordner (test/test-settings-sync-browser.js, eigener Server)
 ```
 
 Die vier fachlichen Node-Suiten sind jeweils einmal in `npm test` registriert.
