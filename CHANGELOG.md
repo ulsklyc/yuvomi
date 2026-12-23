@@ -14,6 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   activity, nutrition, prevention or labs area, showing the first account's values as the second
   account's own. Every area loader now drops an answer for an account that is no longer signed in,
   the same way the status lines already guard against it.
+- **In Arabic and Persian an event in the calendar no longer covers the shift of the same hours**
+  (#3481). In the week and day view the shift band stood on the right and the free space for it on
+  the left, so the event lay on the band and the shift could not be tapped. Events that overlap each
+  other now also start on the right in these two languages.
 - **Leaving the shift plan while it is loading no longer shows its error on the way to the next
   page.** If the load failed after you had already chosen another page, "Something went wrong"
   appeared under the address of that page and stayed until it had loaded.
