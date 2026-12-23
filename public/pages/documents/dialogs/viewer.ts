@@ -9,14 +9,14 @@ import { t } from '/i18n.js';
 import { draw, foreign, ElementAttributes, type Markup } from '/utils/lit-draw.ts';
 import { safeUrl } from '/utils/safe-url.ts';
 import { previewKind } from '/utils/document-preview.ts';
-import { fileShareSupport } from '/utils/web-share.js';
-import { rowActionHtml } from '/utils/row-action.js';
-import { hidesPrivacyControls } from '/utils/household.js';
-import { installPopoverMenus, popoverMenuHtml } from '/utils/popover-menu.js';
+import { fileShareSupport } from '/utils/web-share.ts';
+import { rowActionHtml } from '/utils/row-action.ts';
+import { hidesPrivacyControls } from '/utils/household.ts';
+import { installPopoverMenus, popoverMenuHtml } from '/utils/popover-menu.ts';
 import { documentStorageBackend } from '/utils/document-thumbs.ts';
-import { readRowHtml } from '/utils/read-row.js';
+import { readRowHtml } from '/utils/read-row.ts';
 import { DOCUMENT_DEFAULT_VISIBILITY, folderRepeatsCategory } from '/utils/document-facets.ts';
-import { openPaperlessTags } from '/components/paperless-tags.js';
+import { openPaperlessTags } from '/components/paperless-tags.ts';
 import { docState, docHooks, state } from '../state.ts';
 import { mayManage } from '../access.ts';
 import { categoryLabels, CATEGORY_ICONS, formatFileSize, SHARE_NOTE_KEYS } from '../common.ts';
@@ -24,7 +24,7 @@ import { renderPdfPages } from './viewer-pdf.ts';
 import { expiryViewerMarkup, subjectMetaMarkup } from '../views/card.ts';
 import { filteredDocuments } from '../views/list.ts';
 import type { FamilyDocument } from '../types.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 // --------------------------------------------------------
 // Document Viewer
@@ -35,7 +35,7 @@ import { showToast } from '/utils/toast-show.js';
  * Sichtbarkeit samt freigegebenen Personen, Erinnerungs-Vorlauf und der
  * Archiv-Status. Wer das Dokument verwalten darf, findet das hinter dem Stift.
  * Fuer alle anderen - `read` aufs Modul oder ein fremdes Dokument - ist der
- * Betrachter die Leseansicht (Regel 9 in utils/module-access.js): die Werte
+ * Betrachter die Leseansicht (Regel 9 in utils/module-access.ts): die Werte
  * stehen dort, wo der Tipp ohnehin landet, mit den Beschriftungen des Dialogs.
  * Name, Kategorie, Ordner, Groesse und Ablauf traegt die Meta-Zeile schon.
  *
@@ -134,7 +134,7 @@ export function openDocumentViewer(doc: FamilyDocument, { opener: listOpener = n
   let releasePdfFocus: (() => void) | null = null;
 
   // Teilen über das Teilen-Menü des Geräts (D#1014). Ob es geht, steht beim
-  // Öffnen fest - utils/web-share.js beantwortet Typ und Browser in einer
+  // Öffnen fest - utils/web-share.ts beantwortet Typ und Browser in einer
   // Probe, ohne ein Byte zu laden. Nur dann wird die Datei geholt, und zwar
   // im Hintergrund: der spätere Klick muss DIREKT in navigator.share() münden,
   // ein await zwischen Klick und share() verbraucht auf iOS die transiente
@@ -516,7 +516,7 @@ function renderViewerContent(doc: FamilyDocument, previewUrl: string, _downloadU
   if (kind === 'image') {
     // DIE BUEHNE IST NIE LEER (Critique R21, a4): mobil stand der Betrachter
     // 300-400 ms ohne Bild und ohne Ladezeichen da, bis die volle Datei kam.
-    // Die Kachel hat ihre Vorschau schon gerastert (utils/document-thumbs.js,
+    // Die Kachel hat ihre Vorschau schon gerastert (utils/document-thumbs.ts,
     // nur im Seitenspeicher) - sie steht als Poster in derselben Zelle, das
     // Ladezeichen darueber, und das Bild blendet darueber, sobald es da ist
     // (wireViewerStage). Ohne Lazy-Laden: im offenen Dialog ist das Bild

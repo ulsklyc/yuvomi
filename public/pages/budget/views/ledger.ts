@@ -11,7 +11,7 @@ import { redrawList, collapseRow } from '/utils/list-motion.ts';
 import { todayKey } from '/shared/date.ts';
 import { sortLedger } from '/utils/ledger-order.ts';
 import { emptyStateHTML, searchEmptyHTML } from '/utils/empty-state.ts';
-import { renderAvatarStack } from '/components/user-multi-select.js';
+import { renderAvatarStack } from '/components/user-multi-select.ts';
 import { compareMembers, memberRanks, memberRankOf } from '/utils/member-order.ts';
 import { state, budgetMod, budgetHooks } from '../state.ts';
 import { readOnly } from '../read-only.ts';
@@ -74,7 +74,7 @@ const BUDGET_ENTRY = '#budget-list .budget-entry[data-id]';
 /* DIE BUCHUNGSLISTE BEWEGT SICH WIE JEDE LISTE (R17, Bewegung): wer eine
  * Buchung angelegt, geloescht oder per "Rueckgaengig" zurueckgeholt hat,
  * zeichnet hierueber neu - die neue Zeile zieht auf, was die Stelle wechselt,
- * gleitet (utils/list-motion.js). Traeger ist `#budget-body`: `#budget-list`
+ * gleitet (utils/list-motion.ts). Traeger ist `#budget-body`: `#budget-list`
  * baut jeder renderBody() neu, wiedererkannt wird die Zeile an `data-id`.
  * Filter, Suche, Reiter und Monat zeichnen weiter ueber renderBody() bzw.
  * swapContent/swapPeriod - dort wechselt die Frage, nicht die Liste. */

@@ -1,7 +1,7 @@
 /**
  * Golden master page: the Paperless folders of the documents page (test/test-page-golden.js runs it)
  * Purpose: Phase 4 R3 moves public/components/ to TypeScript and lit-html.
- *          public/components/paperless-folders.js and paperless-tags.js stood in no
+ *          public/components/paperless-folders.ts and paperless-tags.ts stood in no
  *          master: the documents page draws them only with a Paperless account. The
  *          reads are stubbed (test/fixtures/page-golden-stubs/paperless.json says from
  *          which routes the shapes come); no row of the seed changes. A new page is a

@@ -16,7 +16,7 @@ const {
   activityType,
   weekSummary,
   activityTotals,
-} = await import('../public/utils/health-activity.js');
+} = await import('../public/utils/health-activity.ts');
 
 // --------------------------------------------------------
 // Preset-Definitionen
@@ -185,7 +185,7 @@ test('R16: eine Einheit von uebermorgen steht in der laufenden Kalenderwoche', (
 });
 
 test('R16: die Aktivitaetswoche blaettert lueckenlos', async () => {
-  const { stepActivityAnchor } = await import('../public/utils/health-activity.js');
+  const { stepActivityAnchor } = await import('../public/utils/health-activity.ts');
   const today = '2026-10-07'; // Mittwoch
   const windows = [];
   let anchor = stepActivityAnchor(today, -1, 1, { today });

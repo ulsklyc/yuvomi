@@ -15,10 +15,13 @@
 
 import express from 'express';
 import * as db from '../../db.js';
+import { refuseScopedCredential } from '../../middleware/require-admin.js';
 import * as deadlinesIcs from '../../services/inventory-deadlines-ics.js';
 import { validateRequest } from '../../api/validate-request.ts';
 
 const router = express.Router();
+// The address reads without the token that asked for it.
+router.use(refuseScopedCredential);
 
 // Kein try/catch je Route: ein unerwarteter Fehler (SQLite) geht an den
 // zentralen Fehlerhandler (server/middleware/error-handler.js). Der loggt ihn

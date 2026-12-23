@@ -224,7 +224,7 @@
   }
 }
 
-/* Sitzung gerade nicht pruefbar (utils/session-unreachable.js, Critique R19):
+/* Sitzung gerade nicht pruefbar (utils/session-unreachable.ts, Critique R19):
  * der Zustand ersetzt den Ladebildschirm und steht im selben Raum - Lichtfeld,
  * Spaltenfluss, mittig. Ohne diese Regeln saesse er ab 1024px in der Zeile der
  * Shell als schmale Spalte am linken Rand. Der Container nimmt keinen Fokus
@@ -294,7 +294,7 @@
  * macht den Wrapper der Router per Inline-Deckkraft im Tausch. */
 
 /* --------------------------------------------------------
- * Seitenwechsel als View Transition (utils/view-transition.js)
+ * Seitenwechsel als View Transition (utils/view-transition.ts)
  *
  * Grundsatz: Kontinuitaet vor Effekt. Navigation, Kopf und Tab-Leisten
  * STEHEN, nur der Inhalt wechselt - wie Apples Tab-Wechsel, der gar nicht
@@ -364,7 +364,7 @@ html.page-swapping .fab-layer .page-fab {
 /* Gedacht war: Tipps gehen waehrend der Blende an das echte Dokument darunter.
  * Chromium trifft waehrend einer Wurzel-Transition aber nur <html>, trotz
  * dieser Regel (gemessen 2026-09-27). Deshalb bricht swapPage
- * (utils/view-transition.js) die Blende beim ersten Tipp ab - der naechste
+ * (utils/view-transition.ts) die Blende beim ersten Tipp ab - der naechste
  * Tipp erreicht die Seite. Die Regel bleibt fuer Engines, die sie ehren. */
 ::view-transition {
   pointer-events: none;
@@ -405,7 +405,7 @@ html.page-swapping .fab-layer .page-fab {
   animation-timing-function: var(--ease-out);
 }
 
-/* SEITENLEISTE EIN-/AUSKLAPPEN (utils/sidebar-glide.js, R24 S12): die Kanten
+/* SEITENLEISTE EIN-/AUSKLAPPEN (utils/sidebar-glide.ts, R24 S12): die Kanten
  * von Tafel und Inhalt gleiten, die Bilder darin werden nicht gestaucht -
  * links verankert, in ihrer Groesse, von der gleitenden Kante beschnitten.
  * Die Tafel behaelt dabei ihre Rundung. Unter reduzierter Bewegung startet
@@ -487,7 +487,7 @@ html.page-cut::view-transition-group(root) {
   animation: none;
 }
 
-/* GERICHTETER WECHSEL EINER REGION (R19, utils/content-swap.js swapRegion).
+/* GERICHTETER WECHSEL EINER REGION (R19, utils/content-swap.ts swapRegion).
  * Kalender-Ansichten und Drill-down: die Region traegt fuer die Dauer den
  * Namen `region-swap`, Navigation/Kapsel/FAB stehen (`html.page-swapping`
  * oben). Die Wurzel zeigt NUR ihr lebendes neues Bild - im Kopf gleitet die
@@ -726,7 +726,7 @@ html:active-view-transition-type(region-fade)::view-transition-new(region-swap) 
  * sie 0 und die Regeln rechnen wie bisher.
  *
  * DIE HÖHE KOMMT AUS DEM BAUTEIL (`--install-prompt-height`, gesetzt per
- * ResizeObserver in yuvomi-install-prompt.js): sie hängt am Text, und der
+ * ResizeObserver in yuvomi-install-prompt.ts): sie hängt am Text, und der
  * bricht in 24 Sprachen unterschiedlich um.
  *
  * DER FALLBACK IST GEMESSEN, keine Schätzung: 89px ist die deutsche
@@ -776,7 +776,7 @@ html:active-view-transition-type(region-fade)::view-transition-new(region-swap) 
  * solange seine Flaeche fehlt". Genau das tat der Selektor nicht.
  *
  * `[data-shown]` setzt das Bauteil selbst, wenn das Banner im Shadow-Root
- * steht (yuvomi-install-prompt.js). Spezifitaet bleibt ueber der `:root`-Basis:
+ * steht (yuvomi-install-prompt.ts). Spezifitaet bleibt ueber der `:root`-Basis:
  * `:has()` zaehlt sein staerkstes Argument, hier Typ+Attribut. */
 :root:has(yuvomi-install-prompt[data-shown]) {
   --install-prompt-tail: calc(var(--install-prompt-height, 89px) + var(--space-4));
@@ -954,10 +954,10 @@ html:active-view-transition-type(region-fade)::view-transition-new(region-swap) 
 }
 
 /* Dasselbe Region-Fokus-Ziel fuer den Zustand "Seite nicht erreichbar"
- * (utils/session-unreachable.js showPageUnreachable): er nimmt den Fokus, damit
+ * (utils/session-unreachable.ts showPageUnreachable): er nimmt den Fokus, damit
  * die Tastatur nicht im abgeraeumten Baum haengt, und zeigte dafuer einen
  * Rahmen um die halbe Seite. Der Knopf darin traegt seinen Ring weiter.
- * Ebenso der Fehlerbildschirm einer gescheiterten Seite (router.js
+ * Ebenso der Fehlerbildschirm einer gescheiterten Seite (shell/router/error-card.ts
  * renderError, `.page-crash`). */
 .page-unreachable:focus,
 .page-unreachable:focus-visible,
@@ -1224,7 +1224,7 @@ html:active-view-transition-type(region-fade)::view-transition-new(region-swap) 
   z-index: calc(var(--z-nav) + 1);
   backdrop-filter: var(--blur-2xs);
   -webkit-backdrop-filter: var(--blur-2xs);
-  /* DIE ABDUNKLUNG FOLGT DEM ZUG (R18): utils/sheet-drag.js schreibt den Anteil
+  /* DIE ABDUNKLUNG FOLGT DEM ZUG (R18): utils/sheet-drag.ts schreibt den Anteil
    * des Zugs an der Blatthoehe als `--sheet-pull` (0..1). Vorher blieb sie voll,
    * waehrend das Blatt schon halb aus dem Bild war. Nur `opacity`; ohne Zug
    * steht die Eigenschaft nicht und der Wert ist 1. Geschlossen 0. */
@@ -1298,7 +1298,7 @@ html:has(.list-bulkbar) yuvomi-install-prompt {
  * Sie ist mit dem Umzug des FAB entfallen: er sitzt in der Nav-Kapsel und damit
  * unter dem Banner, sobald dieser die Nav-Zone freilässt. Genau das tut er
  * jetzt aus EINEM Wert (`--nav-bottom-height + --space-2`, in
- * yuvomi-install-prompt.js). Die alte Formel würde hier sogar schaden: mit dem
+ * yuvomi-install-prompt.ts). Die alte Formel würde hier sogar schaden: mit dem
  * in die Leiste gerückten Offset landete der Banner bei 70px und damit auf der
  * Tab-Bar. */
 
@@ -1378,10 +1378,10 @@ html:has(.list-bulkbar) yuvomi-install-prompt {
    * Vollhub vertraegt die Feder nicht (sie wirft ihn ueber die Ruhelage).
    *
    * Geschlossen ist es durchsichtig UND nimmt keinen Zeiger; `inert` setzt
-   * router.js (`setOverlayInteractive`). Hier steht der AUSGANG (die Regel
+   * shell/router/focus.ts (`setOverlayInteractive`). Hier steht der AUSGANG (die Regel
    * gilt, sobald `aria-hidden="false"` faellt), die Einfahrt an der offenen
    * Regel unten.
-   * `translate` traegt den Zug des Fingers (utils/sheet-drag.js) und federt
+   * `translate` traegt den Zug des Fingers (utils/sheet-drag.ts) und federt
    * mit eigener Kurve zurueck; nach einer Wischgeste bleibt es stehen, und
    * das Blatt blendet von dort aus, wohin der Finger es zog. */
   transform: translateY(var(--sheet-lift));
@@ -1419,7 +1419,7 @@ html:has(.list-bulkbar) yuvomi-install-prompt {
  * Liste (--space-3 gegen --space-1): der Name gehoert zu SEINER Liste. Eine
  * Gruppe ohne Namen (eine Sektion mit nur einem Eintrag, navSectionLabelKey)
  * steht mit derselben Luft da, nur ohne Kopf. */
-/* DIE KANTE SAGT „ES GEHT WEITER" (R22 D14): wireScrollFade (router.js,
+/* DIE KANTE SAGT „ES GEHT WEITER" (R22 D14): wireScrollFade (shell/router/more-sheet.ts,
  * buildMoreSheetBody) setzt has-fade-start/-end, solange ueber oder unter dem
  * Sichtfenster Module liegen. Dieselbe Blende wie die Seitenleiste, eine
  * Stufe kuerzer (--space-6): die Zeilen sind 44px hoch, und eine Blende ueber
@@ -1723,7 +1723,7 @@ html:has(.list-bulkbar) yuvomi-install-prompt {
  * einem Briefkopf.
  *
  * ES GEHOERT DER SHELL, NICHT DEM MODUL. Angehaengt wird es von
- * `wireCollapsingHeader` (utils/ux.js) - derselbe Ort, der den angedockten
+ * `wireCollapsingHeader` (utils/collapsing-header.ts) - derselbe Ort, der den angedockten
  * Titel anlegt, und aus demselben Grund: der Kopf ist die eine Komponente, die
  * alle Module teilen, und ein Opt-in, das jedes Modul selbst setzen muesste,
  * fehlt beim naechsten.
@@ -1920,7 +1920,7 @@ html:has(.list-bulkbar) yuvomi-install-prompt {
  * Matrix ist und nicht zwei Raster mit verschiedenen Massen. Getrennt wird
  * ueber Material, nicht ueber Geometrie: die Module tragen Kasten und farbiges
  * Siegel, diese vier stehen monochrom auf blankem Grund.
- * Die Spaltenzahl kommt aus der Besetzung (router.js setzt --more-system-cols),
+ * Die Spaltenzahl kommt aus der Besetzung (shell/router/more-sheet.ts setzt --more-system-cols),
  * weil Einstellungen ein abschaltbares Modul ist und drei Ziele in vier Spalten
  * eine Luecke lassen, die wie ein fehlendes Element aussieht. */
 .more-sheet__system {
@@ -2022,7 +2022,7 @@ html:has(.list-bulkbar) yuvomi-install-prompt {
   /* Dieselbe Bewegung wie Dialog-Sheet und Mehr-Blatt (`--sheet-in`/`--sheet-out`,
    * tokens.css) statt eines dritten Vollhubs. Das Overlay deckt den ganzen
    * Schirm: geschlossen nimmt es keinen Zeiger, den Fokus sperrt `inert`
-   * (router.js, `setOverlayInteractive`). */
+   * (shell/router/focus.ts, `setOverlayInteractive`). */
   transform: translateY(var(--sheet-lift));
   opacity: 0;
   pointer-events: none;
@@ -2177,7 +2177,7 @@ html:has(.list-bulkbar) yuvomi-install-prompt {
 }
 
 /* Hinweis-, Fehler- und Kein-Treffer-Zustand der Suche sind seit Block 2 die
- * geteilte .empty-state--compact (emptyHintEl, utils/empty-state.js). */
+ * geteilte .empty-state--compact (emptyHintEl, utils/empty-state.ts). */
 
 .search-section {
   margin-bottom: var(--space-5);
@@ -2277,7 +2277,7 @@ html:has(.list-bulkbar) yuvomi-install-prompt {
 
 /* DIE MARKIERTE ZEILE DER COMBOBOX (Re-Critique 2026-09-28, A1 P1-1). Der
  * Fokus bleibt im Suchfeld; welche Zeile Enter oeffnet, zeigt
- * `aria-selected` (utils/palette-combobox.js). Dieselbe Flaeche wie die
+ * `aria-selected` (utils/palette-combobox.ts). Dieselbe Flaeche wie die
  * ausgewaehlte Zeile von Liste+Detail und die Aktiv-Pille der Seitenleiste -
  * "das ist gemeint". Im Kontrastmodus traegt ein Rahmen die Markierung, weil
  * dort keine Hintergrundfarbe durchkommt. */
@@ -2294,7 +2294,7 @@ html:has(.list-bulkbar) yuvomi-install-prompt {
 
 /* Die „Direkt öffnen"-Kacheln des Leerzustands (Critique P1) sind seit R22
  * (D16) entfallen: die leere Palette zeigt „Zuletzt besucht" und „Neu
- * anlegen" als Zeilen in der Bauart der Treffer (router.js, renderSearchHint). */
+ * anlegen" als Zeilen in der Bauart der Treffer (shell/router/search-palette.ts, renderSearchHint). */
 
 /* ── Such-Overlay: Desktop-Command-Palette (≥768px) ──
  * Aus dem Mobile-Vollbild-Sheet wird eine zentrierte, oben verankerte Glas-
@@ -2818,7 +2818,7 @@ html:has(.list-bulkbar) yuvomi-install-prompt {
 }
 
 /* DIE KAPSEL MINIMIERT SICH BEIM LESEN (R19, iOS-26-Muster; Entscheidung Ulas
- * 2026-10-16). Abwaerts gescrollt (utils/ux.js watchNavMinimize) blenden die
+ * 2026-10-16). Abwaerts gescrollt (utils/nav-minimize.ts watchNavMinimize) blenden die
  * Labels aus, die Kapsel wird flacher (--nav-height-minimized: 64 -> 56px
  * Touch), der FAB bleibt und rueckt konzentrisch nach. Aufwaerts, oben und am
  * Seitenende faehrt sie wieder aus; Fokus in der Kapsel holt sie sofort ganz
@@ -2874,7 +2874,7 @@ html:has(.list-bulkbar) yuvomi-install-prompt {
   /* DIE PILLE (R20, Entscheidung Ulas 2026-10-17; iOS 26 Tab-Bar-Minimize).
    * Minimiert schrumpft die Kapsel an ihrer Startkante auf das aktive Ziel
    * (`.nav-item--pill`): Polster + Ziel + Polster, gemessen an der
-   * ausgefahrenen Kapsel (watchNavMinimize, utils/ux.js). Vorher wurde sie nur
+   * ausgefahrenen Kapsel (watchNavMinimize, utils/nav-minimize.ts). Vorher wurde sie nur
    * flacher und gab 8px frei; jetzt liegt rechts daneben bis zum FAB Inhalt.
    *
    * WAS SICH BEWEGT: die Breite der Kapsel (Layout nur in ihrem eigenen,
@@ -2937,7 +2937,7 @@ html:has(.list-bulkbar) yuvomi-install-prompt {
      * in einem Schritt 0,017 je Wechsel. Jetzt behaelt die Kapsel ihre
      * Layout-Hoehe und wird von der Unterkante aus gestaucht (Compositor, kein
      * Layout); die Ziele strecken sich um denselben Faktor zurueck, Zeichen
-     * und Trefferflaeche bleiben 1:1. Den Faktor misst utils/ux.js
+     * und Trefferflaeche bleiben 1:1. Den Faktor misst utils/nav-minimize.ts
      * (measureNavPill) an der ausgefahrenen Kapsel. Die Rundung steht dabei
      * um 1/8 gestaucht - an einer Pille kaum zu sehen. Ohne `scale` (der
      * @supports-Rahmen) bleibt die Hoehe der Rueckfall von oben. */
@@ -3576,7 +3576,7 @@ html.fab-steady .page-fab {
  * PAGE COMPOSITION SYSTEM (PAGE-COMPOSITION.md)
  *
  * Modules declare a composition mode on `.app-page`; geometry lives here,
- * not in module CSS. See public/utils/page-layout.js for markup helpers.
+ * not in module CSS. See public/utils/page-layout.ts for markup helpers.
  * -------------------------------------------------------- */
 .app-page {
   display: flex;
@@ -3632,7 +3632,7 @@ html.fab-steady .page-fab {
 }
 
 /* `page.width` from an extension manifest refines the measure INSIDE a
- * measured mode (router.js sets data-page-width on the module's page root).
+ * measured mode (shell/router/render-page.ts sets data-page-width on the module's page root).
  * split/full have no measure and are not listed here, so a width declared on
  * them stays without effect instead of capping a page that owns its width. */
 .app-page:is(.app-page--reading, .app-page--form, .app-page--data, .app-page--dashboard)[data-page-width="reading"] {
@@ -3784,7 +3784,7 @@ html.fab-steady .page-fab {
 /* Der Kopf hat KEIN Rail-Element (docs/PAGE-COMPOSITION.md). Titel, Mitte und
  * Aktionen sind direkte Kinder von .page-toolbar - die Large-Title-Regeln
  * (typography.css) und Siegel/Dock-Titel (`:scope > .page-toolbar__title` in
- * ux.js) haengen daran. Die Kante am Lesemass haelt .page-toolbar--narrow::after
+ * head-seal.ts, collapsing-header.ts) haengen daran. Die Kante am Lesemass haelt .page-toolbar--narrow::after
  * (weiter unten), ein Pseudo-Element, damit kein Wrapper noetig ist. Die erste
  * Fassung von #995 hatte hier einen `--measured`-Modifier mit einem Rail-Kind
  * als "echte Flex-Box fuer neue Seiten" - eine Box, die den Titel zum Enkel
@@ -3887,7 +3887,7 @@ html.fab-steady .page-fab {
  * (PAGE-COMPOSITION.md). Guard: PAGE-017 bis PAGE-019 in test-frontend-audit.
  * -------------------------------------------------------- */
 
-/* LISTE + DETAIL (Regime 2) - der geteilte Baustein, utils/master-detail.js.
+/* LISTE + DETAIL (Regime 2) - der geteilte Baustein, utils/master-detail.ts.
  *
  * DIE ABFRAGE MISST DIE MODULFLAECHE, NICHT DEN VIEWPORT UND NICHT DIE LISTE.
  * Die Seitenwurzel ist der Container: sie ist so breit wie die Hauptspalte
@@ -4063,7 +4063,7 @@ html.fab-steady .page-fab {
 
 /* DIE AUSWAHL STEHT IN DER SPALTE (Critique R19, Muster Apple Mail).
  * Waehrend einer Mehrfachauswahl zeigt die Detailspalte „N ausgewaehlt" mit den
- * Sammelaktionen (utils/master-detail.js, setSelectionBulk); Detail und
+ * Sammelaktionen (utils/master-detail.ts, setSelectionBulk); Detail und
  * Leerzustand bleiben im Baum und kommen nach der Auswahl unveraendert zurueck.
  * Ruhig und mittig wie der Leerzustand - der Titel in der Stufe eines
  * Detailtitels, die Aktionen als eine Zeile gewoehnlicher Knoepfe. */
@@ -4581,7 +4581,7 @@ html.fab-steady .page-fab {
 
   /* Der Kopf klebt nicht mit seiner ganzen Höhe, sondern erst, wenn seine
    * oberen Zeilen aus dem Scrollport gewandert sind: `--page-toolbar-lead` ist
-   * genau deren Höhe, gemessen von `wireCollapsingHeader` (utils/ux.js). Übrig
+   * genau deren Höhe, gemessen von `wireCollapsingHeader` (utils/collapsing-header.ts). Übrig
    * bleibt die Bar-Zeile - Apples Navigationsleiste, in die der Large Title
    * hineinscrollt.
    *
@@ -4782,7 +4782,7 @@ html.fab-steady .page-fab {
   }
 }
 
-/* ZEITRAUM-WISCH (utils/period-swipe.js; Kalender, Budget). Hier und nicht im
+/* ZEITRAUM-WISCH (utils/period-swipe.ts; Kalender, Budget). Hier und nicht im
  * Stylesheet eines Moduls: der Baustein ist geteilt, die Modul-Stylesheets
  * laden einzeln.
  *
@@ -4905,7 +4905,7 @@ html.fab-steady .page-fab {
  *
  * Unter der Kuechen-Leiste traegt der Kopf von Rezepte und Vorrat mobil nur
  * Werkzeuge - Lupe, "..." -, und kostete dafuer 65px ueber der Liste.
- * `wireCollapsingHeader` (utils/ux.js) erkennt eine solche Zeile
+ * `wireCollapsingHeader` (utils/collapsing-header.ts) erkennt eine solche Zeile
  * (`--fold-row`: Gruppen-Variante, einzeilig, ohne Titel) und haengt sie an
  * dieselbe Schwelle und Klasse wie den Kopf der gedeckelten Module: angedockt
  * (`is-collapsed`) gibt sie ihre Hoehe frei, zurueck oben kommt sie wieder.
@@ -5005,7 +5005,7 @@ html.fab-steady .page-fab {
  * DER RUECKSPRUNG LIEGT HIER AUF DEM WERT (R16 Schritt 2b). Zuerst stand er per
  * `order` links vom Stepper und nahm sich den Platz vom Titel: solange
  * "Aktuell" stand, war "Budget" aus dem Bild. Jetzt ist der Wert selbst das
- * Ziel: der Reset-Knopf (utils/period-stepper.js, `.period-stepper__reset`)
+ * Ziel: der Reset-Knopf (utils/period-stepper.ts, `.period-stepper__reset`)
  * liegt durchsichtig ueber dem Monatslabel, ein Tipp darauf springt zum
  * laufenden Zeitraum. Er bleibt ein Knopf mit seinem Namen ("Aktuell") an
  * seiner Stelle in der Tab-Folge - hinter dem Weiter-Pfeil -, und sein
@@ -5223,7 +5223,7 @@ html.fab-steady .page-fab {
  * stand "Aufgab..." (150 > 141px) und "Geburtsta..." neben einem 386px breiten
  * Feld. Ab 768px traegt die Zeile beides; der Titel nimmt seine Breite, das
  * Feld den Rest (und faellt unter seiner Mindestbreite in die Icon-Form,
- * utils/page-search.js). Die Kappe bei der halben Zeile laesst einen sehr
+ * utils/page-search.ts). Die Kappe bei der halben Zeile laesst einen sehr
  * langen Titel einer anderen Sprache weiter kuerzen statt das Feld zu
  * verdraengen. Auf dem Telefon bleibt die Basis 0 - dort steht die Suche als
  * Icon, und der Titel braucht die ganze Zeile. */
@@ -5664,7 +5664,7 @@ html.fab-steady .page-fab {
 }
 
 /* --------------------------------------------------------
- * Geburtsdatum mit oder ohne Jahr (#2095, utils/birth-date.js)
+ * Geburtsdatum mit oder ohne Jahr (#2095, utils/birth-date.ts)
  *
  * Geteilt von Geburtstagen und Kontakten, deshalb hier und nicht im
  * Seiten-Stylesheet: der Router laedt je Route genau eines. "Jahr unbekannt"
@@ -5700,7 +5700,7 @@ html.fab-steady .page-fab {
 /* --------------------------------------------------------
  * Überlaufmenü (geteilt, native Popover-API)
  *
- * Nutzer: der Kopf der Einkaufsliste auf Touch (utils/popover-menu.js). Er trug
+ * Nutzer: der Kopf der Einkaufsliste auf Touch (utils/popover-menu.ts). Er trug
  * dort fünf Bedienelemente in 173px Höhe, drei davon unbeschriftete Icons -
  * darunter „Liste löschen" für die Liste des ganzen Haushalts (Critique
  * 2026-07-30).
@@ -5739,7 +5739,7 @@ html.fab-steady .page-fab {
    *
    * DAS MENUE WAECHST VOM AUSLOESER AUS (R14, A1 P3-4), statt nur
    * einzublenden: Startgroesse 96 % und Blende, der Ursprung ist die Ecke am
-   * Ausloeser (utils/popover-menu.js setzt `transform-origin` mit der
+   * Ausloeser (utils/popover-menu.ts setzt `transform-origin` mit der
    * Position und `transform: none` beim Oeffnen). Kein @starting-style: das
    * Oeffnen laeuft ohnehin ueber die zwei Werte, die JS nach der Rechnung
    * setzt, und so wirkt es auch dort, wo @starting-style fehlt.
@@ -5766,7 +5766,7 @@ html.fab-steady .page-fab {
     display var(--duration-xs) allow-discrete;
 }
 
-/* Ziel des Ausgangs. Offen setzt utils/popover-menu.js die Deckkraft inline
+/* Ziel des Ausgangs. Offen setzt utils/popover-menu.ts die Deckkraft inline
  * (0 vor der Positionsrechnung, 1 danach) und raeumt sie beim Schliessen. */
 .popover-menu:not(:popover-open) {
   opacity: 0;
@@ -5933,10 +5933,10 @@ a.popover-menu__item {
  * Seite genau eines, und eine Form, deren Regeln dort wohnen, gilt nur in
  * diesem einen Modul (Lehre von `.toggle-row`, oben).
  *
- *   `.page-tools-btn`  das EINE Werkzeugmenue („..."), utils/popover-menu.js
+ *   `.page-tools-btn`  das EINE Werkzeugmenue („..."), utils/popover-menu.ts
  *                      `pageToolsMenuHtml()`. Braucht keine eigene Geometrie:
  *                      `.btn--secondary.btn--icon` wie `documents-tools-btn`.
- *   `.page-filter-btn` „Filter (n)", utils/filter-sheet.js. Vorbild ist der
+ *   `.page-filter-btn` „Filter (n)", utils/filter-sheet.ts. Vorbild ist der
  *                      Filterknopf des Kalenders (calendar.css).
  *   `.filter-sheet`    das Blatt dazu: benannte Gruppen.
  *   `.page-chip-row`   eine Chipreihe IM Scrollport - sie scrollt mit weg.
@@ -5983,7 +5983,7 @@ a.popover-menu__item {
   margin-top: var(--space-5);
 }
 
-/* Die Chipreihe EINER Achse (utils/filter-sheet.js, filterChipsHtml). Sie
+/* Die Chipreihe EINER Achse (utils/filter-sheet.ts, filterChipsHtml). Sie
  * stand in tasks.css und galt damit nur dort - der Kalender, der dasselbe
  * Blatt seit D2 traegt, bekam Chips ohne Abstand. Folgt sie einem Schalter
  * („Mir zugewiesen" ueber den Personen), haelt sie Abstand zu ihm. */
@@ -6090,7 +6090,7 @@ a.popover-menu__item {
 
 /* --------------------------------------------------------
  * Filter am Desktop als Popover am Knopf (Critique R17, E13;
- * utils/filter-sheet.js `openFilterPopover`, ab 1024px).
+ * utils/filter-sheet.ts `openFilterPopover`, ab 1024px).
  *
  * Dasselbe Blatt ohne Overlay und ohne Unschaerfe: die Liste dahinter bleibt
  * sichtbar und filtert live. Flaeche, Kante, Schatten und Radius wie
@@ -6188,9 +6188,9 @@ a.popover-menu__item {
  * sticky`: eine klebende Reihe waere dieselbe feste Zeile mit einem Umweg,
  * und der Guard (test:mobile-chrome) sagt nein dazu.
  *
- * Waagerecht scrollt sie selbst; `wireScrollFade(row)` (utils/ux.js) setzt
+ * Waagerecht scrollt sie selbst; `wireScrollFade(row)` (utils/scroll-fade.ts) setzt
  * die Fade-Klassen aus filter-chip.css. Der Kopf-Kollaps ignoriert ihren
- * waagerechten Scroll (ux.js `onInnerScroll`: kein senkrechter Ueberlauf,
+ * waagerechten Scroll (head-fold.ts `onInnerScroll`: kein senkrechter Ueberlauf,
  * also nicht der Port der Seite). Seitenrand: keiner - sie steht in der
  * Inhaltsspalte ihres Ports, die das Polster schon traegt (#577, genau
  * einmal pro Ahnenkette). */
@@ -6241,13 +6241,13 @@ a.popover-menu__item {
 
 /* Anlegen im Kopf: auf dem Handy schwebt der FAB, auf dem Zeigergerät dockt
  * die Shell DENSELBEN Knopf in `.page-toolbar__actions` (dockFabIntoToolbar in
- * router.js). Einen eigenen Kopfknopf je Modul gibt es seit Runde 7 nicht mehr
+ * shell/router/fab-dock.ts). Einen eigenen Kopfknopf je Modul gibt es seit Runde 7 nicht mehr
  * (D3, `toolbar-new-btn` im Ratchet von test-control-dialect.js steht auf 0):
  * zwei Wege zur selben Aktion brauchten eine Weiche, die entscheidet, wer
  * gewinnt, und eine Nur-lesen-Regel für jeden der beiden. */
 @media (min-width: 1024px) {
   /* Der angedockte FAB IST der Toolbar-Knopf (siehe dockFabIntoToolbar in
-   * router.js): dieselbe Node, dieselbe Verdrahtung, nur ohne die schwebende
+   * shell/router/fab-dock.ts): dieselbe Node, dieselbe Verdrahtung, nur ohne die schwebende
    * Geometrie. Die Kapsel und die Stimme kommen von `.btn--primary`.
    *
    * NUR, WAS `.btn` NICHT SETZT. Höhe, Polster, Lücke und Schatten gehören
@@ -6293,7 +6293,7 @@ a.popover-menu__item {
  * `display`. */
 /* `.list-bulkbar` stand hier als vierte Fundstelle derselben Falle, solange sie
  * ein dauerhafter, leerer Knoten im Seitenfluss war. Seit Etappe 5 wird sie
- * ANGELEGT und ENTFERNT (utils/bulk-pill.js) und trägt nie `hidden` - und ein
+ * ANGELEGT und ENTFERNT (utils/bulk-pill.ts) und trägt nie `hidden` - und ein
  * Eintrag für einen Zustand, den niemand setzt, ist keine Absicherung, sondern
  * eine Behauptung über den Bestand. */
 /* Seit #1340 haelt test:hidden-cascade die Regel fuer den ganzen Baum. Der erste
@@ -6329,7 +6329,7 @@ a.popover-menu__item {
  * nie. Die Zeiger-, Fokus- und Barrierefreiheits-Seite uebernimmt das
  * `inert`-Attribut, das dieselben drei Module am Element setzen (siehe
  * calendar.js/meals.js/budget.js `syncTodayButton`/`syncCurrentButton`) -
- * dieselbe Kombination, die router.js und modal.js fuer geparkte Elemente
+ * dieselbe Kombination, die shell/router/focus.ts und modal.js fuer geparkte Elemente
  * schon nutzen. */
 .btn.is-current {
   visibility: hidden;
@@ -6362,7 +6362,7 @@ a.popover-menu__item {
     /* KEINE TRANSITION AM RAND (Critique R24 G0-Shell-P3-7): 400 ms
      * `margin-left` legten den ganzen Inhalt in jedem Frame neu aus (gemessen
      * 17 Breiten je Umschalten, Layout-Shift 0,20). Der Rand springt in EINEM
-     * Layout, der Inhalt gleitet per transform (utils/sidebar-glide.js). */
+     * Layout, der Inhalt gleitet per transform (utils/sidebar-glide.ts). */
   }
 
   .nav-bottom {
@@ -6461,7 +6461,7 @@ a.popover-menu__item {
     flex-shrink: 0;
   }
 
-  /* Die Bildmarke (utils/brand-mark.js) - `.brand-mark` fuellt ihren Traeger. */
+  /* Die Bildmarke (utils/brand-mark.ts) - `.brand-mark` fuellt ihren Traeger. */
   .nav-sidebar__logomark {
     width: 28px;
     height: 28px;
@@ -6544,7 +6544,7 @@ a.popover-menu__item {
     background-clip: padding-box;
   }
 
-  /* Scroll-Affordanz (Audit F-01): wireScrollFade (utils/ux.js) setzt
+  /* Scroll-Affordanz (Audit F-01): wireScrollFade (utils/scroll-fade.ts) setzt
    * has-fade-start/-end, sobald oberhalb/unterhalb Einträge verborgen sind.
    * Der weiche Anriss ersetzt den bewusst versteckten Scrollbalken — ohne ihn
    * waren Budget/Gesundheit/Einstellungen auf 800er-Laptops unauffindbar. */
@@ -6565,7 +6565,7 @@ a.popover-menu__item {
 
   /* DIE KONTOZEILE (Critique 2026-09-26, P1-2). Sie ersetzt die Fussleiste mit
    * Hilfe, Aenderungen und Abmelden (104px): die drei stehen jetzt im
-   * Konto-Menue hinter dem Avatar (router.js, sidebarAccountEl). Eine
+   * Konto-Menue hinter dem Avatar (shell/router/sidebar-account.ts, sidebarAccountEl). Eine
    * nicht-scrollende Region mit Haarlinie, wie vorher der Fuss. */
   .nav-sidebar__account {
     flex-shrink: 0;
@@ -6616,7 +6616,7 @@ a.popover-menu__item {
     flex-shrink: 0;
   }
 
-  /* Die Initialen als Zeichnung (R20, router.js syncSidebarAccount): kein
+  /* Die Initialen als Zeichnung (R20, shell/router/sidebar-account.ts syncSidebarAccount): kein
    * Textknoten, also kein Teil des sichtbaren Etiketts des Kontoknopfs. */
   .nav-sidebar__avatar[data-initials]::before {
     content: attr(data-initials);
@@ -6691,7 +6691,7 @@ a.popover-menu__item {
    * Der Ton sitzt auf dem ICON, nie auf Label oder Flaeche: ein Icon ist
    * Grafik (3:1 nach 1.4.11), ein Label waere Text und muesste 4.5:1 gegen
    * die Sidebar-Flaeche halten - was sieben der neun Familientoene reissen
-   * wuerden. --item-module-accent setzt der Router pro Item (router.js). */
+   * wuerden. --item-module-accent setzt der Router pro Item (shell/router/nav-elements.ts). */
   .nav-sidebar .nav-item__icon {
     width: 18px;
     height: 18px;
@@ -6727,7 +6727,7 @@ a.popover-menu__item {
    * der Liste schaltete `.nav-sidebar__items--liquid` beide ab, der gepinnte
    * Eintrag (Einstellungen) liegt aber ausserhalb der Liste und trug sie
    * weiter - als einzige Zeile der Leiste (Critique 2026-10-16). Seit er eine
-   * eigene Pille mitbringt (router.js, `nav-sidebar__indicator--pinned`),
+   * eigene Pille mitbringt (shell/router/nav-elements.ts, `nav-sidebar__indicator--pinned`),
    * hat keine Zeile mehr Bedarf an Streifen oder Toenung. */
   .nav-sidebar .nav-item[aria-current="page"] {
     color: var(--color-accent);
@@ -6758,7 +6758,7 @@ a.popover-menu__item {
    * scrollHeight 666 in clientHeight 448, Einstellungen 218px unter der Falz).
    *
    * Der Eintrag haengt seit 2026-08-10 als Geschwister der Liste in der
-   * Sidebar-Spalte (router.js) und braucht deshalb gar keinen Rand mehr: was
+   * Sidebar-Spalte (shell/router/app-shell.ts) und braucht deshalb gar keinen Rand mehr: was
    * nicht im Scroller liegt, scrollt nicht weg. Bleibt nur die Naht zur Liste
    * darueber, damit er nicht an ihrem letzten Eintrag klebt. */
   .nav-sidebar > .nav-item--pinned-end {
@@ -6803,7 +6803,7 @@ a.popover-menu__item {
     --sidebar-width: 56px;
   }
 
-  /* DER UMSCHALTER GLEITET OHNE LAYOUT JE FRAME (utils/sidebar-glide.js,
+  /* DER UMSCHALTER GLEITET OHNE LAYOUT JE FRAME (utils/sidebar-glide.ts,
    * Critique R24 G0-Shell-P3-7). Waehrend des Wechsels traegt eine View
    * Transition die Bewegung: Tafel und Inhalt bekommen je einen Namen, ihre
    * Breite springt (keine Transition - sonst zeichnete das neue Bild die
@@ -7140,7 +7140,7 @@ a.popover-menu__item {
  * Ausgang) - und weil der Knoten auch der Elternteil der Tafel ist, haette
  * seine Deckkraft die Tafel mitgenommen: beim Ziehen des Blatts blieb der
  * Grund deshalb voll. Der eigene Knoten folgt dem Finger per `--sheet-pull`
- * (utils/sheet-drag.js) wie der Backdrop des Mehr-Blatts, die Tafel bleibt
+ * (utils/sheet-drag.ts) wie der Backdrop des Mehr-Blatts, die Tafel bleibt
  * unberuehrt. Er traegt dieselbe Flaeche in jedem Zustand - in der Top-Layer,
  * im Ausgang ausserhalb und in einem Browser ohne showModal() (an der
  * Untergrenze Safari 15.4 keiner mehr; der Zweig bleibt als Rueckfall).
@@ -7276,7 +7276,7 @@ dialog.modal-overlay.modal-overlay--docked {
  * und dieselbe Bewegung: mobil ein Blatt vom unteren Rand (`--sheet-in`/
  * `--sheet-out`), am Desktop Scale-in und ein kurzes Zuruecknehmen. Vorher
  * lagen sie auf einem flachen eigenen Grund und verschwanden hart. Den
- * Ausgang startet utils/dialog-surface.js (`.dialog-surface--closing`). */
+ * Ausgang startet utils/dialog-surface.ts (`.dialog-surface--closing`). */
 dialog.dialog-surface {
   padding: 0;
   border: 1px solid var(--color-border-subtle);
@@ -7570,7 +7570,7 @@ dialog.dialog-surface.dialog-surface--closing::backdrop {
   --form-pair-min: 11rem;
 }
 
-/* DAS AUGE IM PASSWORTFELD (wirePasswordToggle, utils/auth-ui.js). Bis
+/* DAS AUGE IM PASSWORTFELD (wirePasswordToggle, utils/auth-ui.ts). Bis
    Critique R24 (G6-Einst-P3-4) stand die Regel in auth.css und galt nur vor
    der Anmeldung; Sicherung und Dokumentablage bauten ein eigenes Auge AUSSER-
    HALB des Felds (13px-Glyphe). Jetzt global, fuer `.input` und `.form-input`. */
@@ -7620,7 +7620,7 @@ dialog.dialog-surface.dialog-surface--closing::backdrop {
   outline-offset: var(--focus-ring-offset-inset);
 }
 
-/* EIN INTERVALL IST EIN SATZ (Critique R24; utils/interval-sentence.js):
+/* EIN INTERVALL IST EIN SATZ (Critique R24; utils/interval-sentence.ts):
  * "Alle [2] Wochen" - das Feld steht im Satz, nicht unter einem Etikett "Alle".
  * Bricht er um, dann zwischen den Woertern, nie im Feld. */
 .interval-sentence {
@@ -7649,7 +7649,7 @@ dialog.dialog-surface.dialog-surface--closing::backdrop {
   min-inline-size: 0;
 }
 
-/* EIN BEDIENELEMENT FUER EIN BILD (Critique R24; utils/media-picker.js): das
+/* EIN BEDIENELEMENT FUER EIN BILD (Critique R24; utils/media-picker.ts): das
  * Vorschaubild ist der Knopf, das Abzeichen an seiner Ecke sagt "aenderbar".
  * Das Abzeichen sitzt NEBEN dem Knopf im Traeger, nicht in ihm: der Knopf
  * schneidet sein Bild rund (`overflow: hidden`) und schnitte das Abzeichen mit. */
@@ -7682,7 +7682,7 @@ dialog.dialog-surface.dialog-surface--closing::backdrop {
   color: var(--color-danger);
 }
 
-/* EIN FARBWAEHLER (Critique R24, E6; utils/color-picker.js). Eine Reihe
+/* EIN FARBWAEHLER (Critique R24, E6; utils/color-picker.ts). Eine Reihe
  * benannter Toene als radiogroup, dahinter "Eigene" fuer den Systemwaehler.
  * Stand bis R24 als `.color-swatch` in calendar.css und in vier Abschriften
  * (waste, notes, budget, Schnellzugriffe) - eine geteilte Form, deren CSS in
@@ -8434,10 +8434,10 @@ dialog.dialog-surface.dialog-surface--closing::backdrop {
    * kleines Polster, damit der Griff nicht auf dem Inhalt liegt.
    * Die Farbe ist ein Token (`--sheet-grabber`): hell die kraeftigere Kante,
    * dunkel das Glas-Weiss. Die Zugflaeche ist keine Frage der Zeichnung - sie
-   * steht als Griffzone (48px) in utils/sheet-drag.js. */
+   * steht als Griffzone (48px) in utils/sheet-drag.ts. */
   .modal-panel {
     padding-top: 0;
-    /* Rueckfedern nach einem Zug (utils/sheet-drag.js schreibt `translate`,
+    /* Rueckfedern nach einem Zug (utils/sheet-drag.ts schreibt `translate`,
      * nicht `transform` - die Einfahrt haelt `transform` per `forwards`). */
     transition: translate var(--duration-lg) var(--ease-out);
   }
@@ -8468,7 +8468,7 @@ dialog.dialog-surface.dialog-surface--closing::backdrop {
 
 /* Waehrend der Finger zieht, fuehrt er - keine Transition. Ohne die Marke
  * federt `translate` zurueck (Dialog-Sheet oben, Mehr-Blatt an `.more-sheet`).
- * Geteilte Grammatik: utils/sheet-drag.js. */
+ * Geteilte Grammatik: utils/sheet-drag.ts. */
 .modal-panel[data-sheet-drag="drag"],
 .more-sheet[data-sheet-drag="drag"] {
   transition: none;
@@ -8486,7 +8486,7 @@ dialog.dialog-surface.dialog-surface--closing::backdrop {
  *
  * Mobil faellt das Blatt 24px (derselbe Hub wie die Einfahrt) und blendet aus.
  * Nach einer Wischgeste startet es dort, wohin der Finger es gezogen hat: der
- * Zug liegt als `translate` auf der Tafel (utils/sheet-drag.js) und setzt sich
+ * Zug liegt als `translate` auf der Tafel (utils/sheet-drag.ts) und setzt sich
  * mit dem `transform` der Keyframes zusammen - sonst spraenge die Tafel beim
  * Loslassen erst nach oben zurueck.
  *
@@ -8544,7 +8544,7 @@ dialog.dialog-surface.dialog-surface--closing::backdrop {
   }
 
   /* KEINE BEWEGUNG, ABER EINE BLENDE (Critique 2026-10-16): die schreibt
-   * modal.js bzw. utils/dialog-surface.js per Web Animations (nur Opacity,
+   * modal.js bzw. utils/dialog-surface.ts per Web Animations (nur Opacity,
    * `--duration-sm`). Eine CSS-Transition griffe hier nicht - die Einfahrt
    * haelt Opacity per `animation ... forwards` fest, und der Wechsel aus der
    * Top-Layer im Ausgang verwirft den Vorher-Stil (gemessen, Chrome 155). */
@@ -9206,7 +9206,7 @@ textarea::placeholder {
   text-wrap: pretty;
 }
 
-/* Tonlagen für Hinweistexte. Vorher setzte `admin-backup.js` die Farbe des
+/* Tonlagen für Hinweistexte. Vorher setzte `admin-backup.ts` die Farbe des
    Verbindungstests inline (`style.color = 'var(--color-success)'`), was den
    Wert am Token vorbei ins Markup schrieb. */
 .form-hint--success { color: var(--color-success); }
@@ -9315,7 +9315,7 @@ textarea::placeholder {
 }
 
 /* --------------------------------------------------------
- * Formularzeile (utils/form-row.js; Entscheidung Ulas 2026-10-07,
+ * Formularzeile (utils/form-row.ts; Entscheidung Ulas 2026-10-07,
  * DESIGN.md "Formularzeile")
  *
  * EIN Baustein fuer gruppierte Formularzeilen: Traeger mit Haarlinien, Etikett
@@ -9792,7 +9792,7 @@ textarea::placeholder {
 }
 
 /* --------------------------------------------------------
- * Portionen-Stepper (R24, E12; Markup: utils/servings-stepper.js)
+ * Portionen-Stepper (R24, E12; Markup: utils/servings-stepper.ts)
  * Global, weil er im Rezept (Seite, Leseblatt) UND im Mahlzeit-Dialog steht -
  * Dialoge rendern im geteilten Overlay. Die Knoepfe tragen die ruhige Haut des
  * Vorrat-Steppers (keine Kante, Flaeche erst im Hover), der Wert steht
@@ -9884,7 +9884,7 @@ textarea::placeholder {
 .meal-type-badge--none      { background: var(--color-surface-2);     color: var(--color-text-secondary); }
 
 /* --------------------------------------------------------
- * Die Bildmarke (utils/brand-mark.js)
+ * Die Bildmarke (utils/brand-mark.ts)
  * Ihre Farben stehen hier und nicht im Markup: EIN Zeichen fuer Seitenleiste
  * und Zugangsseiten, in beiden Themes dasselbe (Tokens ohne Dark-Zwilling,
  * Begruendung in tokens.css). Die Groesse gibt der Traeger.
@@ -10065,7 +10065,7 @@ textarea::placeholder {
  * EINE Lade-Sprache statt modul-eigener „Lädt…"-Texte. Global definiert,
  * damit die Breiten-Varianten auf JEDER Seite greifen (zuvor lagen sie nur
  * in dashboard.css und waren außerhalb des Dashboards wirkungslos).
- * Markup-Hilfe: public/utils/skeleton.js → renderSkeletonList(). */
+ * Markup-Hilfe: public/utils/skeleton.ts → renderSkeletonList(). */
 .skeleton-list {
   display: flex;
   flex-direction: column;
@@ -10181,7 +10181,7 @@ textarea::placeholder {
   line-height: var(--line-height-base);
 }
 
-/* Die Begriffe einer leeren Suche (searchEmptyOptions, utils/empty-state.js):
+/* Die Begriffe einer leeren Suche (searchEmptyOptions, utils/empty-state.ts):
  * der Suchbegriff und gesetzte Filter als Chips - der Gegenstand der Suche
  * steht als Ding da, nicht in Anfuehrungszeichen im Satz. Ein Chip ist eine
  * Auskunft, kein Knopf: Fuellung `--color-fill-well`, keine Kante, kein
@@ -10314,7 +10314,7 @@ textarea::placeholder {
 }
 
 /* EINE RUHIGE ZEILE STATT LEERER KACHELN (R21 D6, R22 D12, DW p7):
- * `cardEmptyRowHtml` (utils/empty-state.js). Ein leerer Abschnitt in einer
+ * `cardEmptyRowHtml` (utils/empty-state.ts). Ein leerer Abschnitt in einer
  * Karte ist ein Satz und hoechstens eine Aktion - die Gesundheit und die
  * Kacheln der Uebersicht sprechen dieselbe Zeile.
  *
@@ -10682,7 +10682,7 @@ html:has(.search-overlay--visible) .bulk-pill-layer {
  * Kalenderdialogs und nahm den Klick: die Erinnerung war verworfen, der Termin
  * nicht gespeichert. Welche Lage frei ist (ueber dem Dialog, unter ihm, ueber
  * seiner Aktionsleiste), steht erst gemessen fest; das entscheidet
- * utils/toast-placement.js und schreibt es als Variablen hierher, immer als
+ * utils/toast-placement.ts und schreibt es als Variablen hierher, immer als
  * Oberkante im Bild. `measure` ist der Zwischenstand, in dem es die Hoehe in
  * der Dialogbreite abliest.
  * Attribut plus Klasse schlaegt die Media-Queries oben ohne `!important`. */
@@ -10702,7 +10702,7 @@ html:has(.search-overlay--visible) .bulk-pill-layer {
 
 /* Kein freier Platz neben dem Dialog: nur der juengste Toast bleibt sichtbar.
  * Die uebrigen bleiben im Dokument, in der Schreibweise von `.sr-only`
- * (reset.css) und `inert` (utils/toast-placement.js), damit ihre Knoepfe nicht
+ * (reset.css) und `inert` (utils/toast-placement.ts), damit ihre Knoepfe nicht
  * unsichtbar per Tab erreichbar sind. Sie kommen zurueck, sobald Platz ist. */
 .shell-bottom-stack .toast.toast--tucked {
   position: absolute;
@@ -10909,7 +10909,7 @@ html:has(.search-overlay--visible) .bulk-pill-layer {
  * bleibt vorgelesen), und die Hoehe ist die Zielgroesse des Textknopfs selbst:
  * 44/48px statt 66, und der Knopf, der die Erinnerung oeffnet, fuellt sie
  * ganz. Kompakt passt er bei einem Blatt auch in den Streifen darueber, statt
- * im Formular zu liegen; wo nicht, weicht er (utils/toast-placement.js). */
+ * im Formular zu liegen; wo nicht, weicht er (utils/toast-placement.ts). */
 @media (max-width: 767px) {
   .toast.toast--reminder {
     padding-block: 0;
@@ -11025,7 +11025,7 @@ html:has(.search-overlay--visible) .bulk-pill-layer {
 }
 
 /* Die Folge, die die Frage nicht trägt (optional, `confirm.detail` in
- * utils/bulk-pill.js; Dokumente: kein Papierkorb). Sie steht NACH dem Paar im
+ * utils/bulk-pill.ts; Dokumente: kein Papierkorb). Sie steht NACH dem Paar im
  * DOM und nimmt eine ganze Zeile - so bleiben Frage und Wahl oben beieinander,
  * und der Satz liegt darunter. Anders als die Frage bricht sie innen um: sie
  * ist in manchen Sprachen länger als die Pille breit ist (gemessen bei 390px),
@@ -11338,7 +11338,7 @@ button.btn--loading:is(:enabled, :disabled) {
  * Modulsache bleibt allein, wie die KARTE in der Zeile sich verhält
  * (.swipe-row .task-card, .swipe-row .shopping-item, .swipe-row
  * .birthday-item); die Geste, die Reveal-Rollen und der Hinweis sind geteilt.
- * Der JS-Teil liegt in utils/swipe-row.js.
+ * Der JS-Teil liegt in utils/swipe-row.ts.
  * -------------------------------------------------------- */
 /* Der Wischwrapper ist eine reine Buehne fuer die Geste: KEIN eigener Radius,
  * KEIN eigener Abstand. Beides gehoert dem Traeger der Zeilenliste, der die
@@ -11630,7 +11630,7 @@ button.btn--loading:is(:enabled, :disabled) {
  * Dialog bis unter die Falz (1440x900: 852px Einzelspalte). Gelesen wird
  * spaltenweise - links die Wege, rechts die Kalenderkuerzel -, deshalb
  * `grid-auto-flow: column` mit der halben Zeilenzahl aus `--help-rows`
- * (router.js showHelpModal). Ohne Trennlinien: eine Linie unter der letzten
+ * (shell/router/shortcuts.ts showHelpModal). Ohne Trennlinien: eine Linie unter der letzten
  * Zeile der linken Spalte stuende neben der Mitte der rechten. */
 .shortcuts-list--columns {
   display: grid;
@@ -11702,7 +11702,7 @@ button.btn--loading:is(:enabled, :disabled) {
   /* Die Oberkante liegt unter der Statusleiste (viewport-fit=cover): ohne den
    * Inset stand der Text als installierte App hinter Uhr und Notch (Critique
    * 2026-09-26, Minor). Dieselbe Formel wie der Kopf des Such-Overlays; die
-   * gemessene Hoehe (router.js, --offline-banner-height) schliesst ihn ein. */
+   * gemessene Hoehe (shell/router/offline.ts, --offline-banner-height) schliesst ihn ein. */
   padding: calc(var(--space-2) + var(--safe-area-inset-top)) var(--space-4) var(--space-2);
   background-color: var(--color-warning-light);
   color: var(--color-warning-ink);
@@ -11804,7 +11804,7 @@ button.btn--loading:is(:enabled, :disabled) {
 /* --------------------------------------------------------
  * Komponente wartet auf ihr Blatt (Critique R19)
  * Das Datumsfeld, der Dokumentanhang und die Verwalter laden ihr Blatt selbst
- * (utils/component-style.js). Erscheinen sie davor, halten sie ihren Platz,
+ * (utils/component-style.ts). Erscheinen sie davor, halten sie ihren Platz,
  * zeigen aber nichts - kein Bild aus Browser-Standards, das gleich umspringt.
  * -------------------------------------------------------- */
 [data-style-pending] {
@@ -12081,7 +12081,7 @@ textarea.input { resize: vertical; }
 }
 
 /* Kein statischer Hover-Hintergrund wenn Liquid-Indikator aktiv —
- * das separate .nav-sidebar__hover-Element übernimmt die Vorschau (via router.js). */
+ * das separate .nav-sidebar__hover-Element übernimmt die Vorschau (via shell/router/app-shell.ts). */
 .nav-sidebar__items--liquid .nav-item:hover:not([aria-current="page"]) {
   background: transparent;
   box-shadow: none;
@@ -12092,7 +12092,7 @@ textarea.input { resize: vertical; }
  * nur die Geometrie ist die der Zeile selbst - der Eintrag traegt den Einzug
  * der Pille schon als Rand (Regel "Geometrie der Pille", oben). Hinter Zeichen
  * und Wort per eigenem Stapelkontext; aufgerufen und hergeglitten von
- * positionSidebarIndicator() (router.js). */
+ * positionSidebarIndicator() (shell/router/nav-indicator.ts). */
 .nav-sidebar > .nav-item--pinned-end {
   isolation: isolate;
 }
@@ -12160,7 +12160,7 @@ textarea.input { resize: vertical; }
  * Bar-Kante, wo ihre Rundung gekappt wurde (#569-Nachtrag). Die exakte
  * Geometrie (Höhe/Breite/Versatz) setzt positionTabIndicator() aus dem
  * Icon-Well-Rect; die Werte hier sind der Stand vor dem ersten Messen. */
-/* Messfuehler der minimierten Hoehe (utils/ux.js, flatCapsuleHeight): loest
+/* Messfuehler der minimierten Hoehe (utils/nav-minimize.ts, flatCapsuleHeight): loest
  * `--nav-height-minimized` im Browser auf. Nimmt keinen Platz, malt nichts. */
 .nav-bottom__probe {
   position: absolute;
@@ -12398,7 +12398,7 @@ p.field-hint--warn svg {
  * verschiedene Fragen, die sich einen Namen geteilt haben; --seal-pair-ground
  * beantwortet nur noch die zweite.
  *
- * Wer wann eines bekommt, steht in utils/seal-pair.js. */
+ * Wer wann eines bekommt, steht in utils/seal-pair.ts. */
 .seal-pair {
   /* Der Grund, in den der Ring geschnitten wird - die Flaeche, auf der das PAAR
    * steht. Voreinstellung ist die Kartenflaeche; wer es woanders hinsetzt,
@@ -12446,7 +12446,7 @@ p.field-hint--warn svg {
    DER AUSWAHLKREIS - Mehrfachauswahl in einer Liste (Aufgaben seit R7,
    Kontakte und Dokumente seit R8 H14). Ein Knopf mit `aria-pressed` und
    einem Namen mit Objekt ("<Titel> auswaehlen"); er ERSETZT Statuskreis und
-   Zeilen-Picker, die Leiste dazu ist die Bulk-Pille (utils/bulk-pill.js).
+   Zeilen-Picker, die Leiste dazu ist die Bulk-Pille (utils/bulk-pill.ts).
    20px-Ring in der Tertiaerfarbe, gewaehlt UMRANDET im App-Akzent mit Haken
    (seit R23 D7 ungefuellt - gefuellt ist "erledigt"; und NICHT im Modulton:
    bei den Aufgaben ist der Gruen), Trefflaeche --target-base. Er steht in der Shell,
@@ -12456,14 +12456,14 @@ p.field-hint--warn svg {
    ================================================================ */
 /* ================================================================
    DAS ZIEHBILD UND SEIN PLATZ (Critique R23, N3) - fuer jede sortierbare
-   Liste (utils/sortable.js). Bis R23 stand die Zeile zweimal da: der Platz an
+   Liste (utils/sortable.ts). Bis R23 stand die Zeile zweimal da: der Platz an
    der Zielstelle als 40-%-Abbild (je Modul eine Kopie dieser Regel) und das
    mitgefuehrte Abbild in SortableJS' 80 % - zwei halbe Zeilen, keine ganze.
    Jetzt: der Platz ist ein LEERER Schlitz in der Hoehe der Zeile (getoent,
    gestrichelt im Modulton, Inhalt unsichtbar), das Abbild ist die Zeile
    selbst, deckend und gehoben (die Module geben ihm Schatten und Flaeche).
    Die 0.8, die SortableJS als Inline-Stil an den Klon schreibt, nimmt
-   utils/sortable.js zurueck (`liftDragImage`) - ein `!important` hier haette
+   utils/sortable.ts zurueck (`liftDragImage`) - ein `!important` hier haette
    die Sperrklinke gerissen, und eine Option dafuer hat SortableJS nicht.
    ================================================================ */
 .sortable-ghost {
@@ -12538,7 +12538,7 @@ p.field-hint--warn svg {
   display: block;
 }
 
-/* ERKLAERUNG: KERN VORN, DER REST AUFKLAPPBAR (R22, D13; utils/hint-fold.js
+/* ERKLAERUNG: KERN VORN, DER REST AUFKLAPPBAR (R22, D13; utils/hint-fold.ts
  * hintFoldHtml). Der Ausloeser ist ein Textknopf in Akzenttinte auf der
  * Hinweisstufe, der Pfeil zeigt die Richtung (natives `<details>`, Marker
  * aus). Die Trefferflaeche haelt die Zielgroesse ihrer Geraetewelt

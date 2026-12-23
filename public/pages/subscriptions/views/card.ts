@@ -8,8 +8,8 @@ import { t } from '/i18n.js';
 import { foreign, imageSource } from '/utils/lit-draw.ts';
 import { emptyStateHTML, searchEmptyHTML } from '/utils/empty-state.ts';
 import { dateText } from '/utils/date-format.ts';
-import { wireSwipeRows } from '/utils/swipe-row.js';
-import { rowActionHtml, rowMenuHtml } from '/utils/row-action.js';
+import { wireSwipeRows } from '/utils/swipe-row.ts';
+import { rowActionHtml, rowMenuHtml } from '/utils/row-action.ts';
 import { state } from '../state.ts';
 import type { Subscription } from '../types.ts';
 import { SUBSCRIPTION_COLOR_DEFAULT, money, readOnly, rowCategoryLabel } from '../common.ts';
@@ -137,7 +137,7 @@ export function renderCard(subscription: Subscription) {
   `;
 }
 
-/** A swipe direction of wireSwipeRows() (utils/swipe-row.js, untyped: its defaults read as `null`). */
+/** A swipe direction of wireSwipeRows() (utils/swipe-row.ts). */
 type SwipeAction = { reveal: string; flyOut?: boolean; run: (row: HTMLElement) => unknown };
 type WireSwipeRows = (listEl: Element, options: { card: string; leading?: SwipeAction; trailing?: SwipeAction }) => void;
 

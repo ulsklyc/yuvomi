@@ -2,7 +2,7 @@
  * Part of the pantry page; the entry and the order of the layers: pantry/index.ts.
  */
 
-import { wireSwipeRows, maybeShowSwipeHint } from '/utils/swipe-row.js';
+import { wireSwipeRows, maybeShowSwipeHint } from '/utils/swipe-row.ts';
 import { state } from './state.ts';
 import { readOnly, READ_SAFE_ACTIONS } from './common.ts';
 import { sendToShopping } from './to-shopping.ts';
@@ -17,7 +17,7 @@ import { openItemReadModal, openItemModal } from './dialogs/item.ts';
  * vollen Breite (#1804); "Rueckgaengig" holt die Zeile wieder.
  */
 export function wirePantrySwipe(list: HTMLElement) {
-  // Regel 3 in utils/module-access.js: bei Nur-lesen bleibt die VERDRAHTUNG
+  // Regel 3 in utils/module-access.ts: bei Nur-lesen bleibt die VERDRAHTUNG
   // aus, samt Wisch-Hinweis. Ein Riegel in `run` kaeme zu spaet - die Zeile
   // waere schon weggewischt, bevor jemand fragt.
   if (readOnly()) return null;

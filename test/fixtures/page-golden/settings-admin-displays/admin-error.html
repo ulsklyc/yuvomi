@@ -436,8 +436,15 @@
                     </li>
                   </ol>
                   <ul class="settings-cards" id="display-list">
-                    <li class="form-hint">
-                      Noch kein Wandtablett angelegt.
+                    <li>
+                      <div class="settings-retry-state">
+                        <p class="settings-inline-error" role="alert">
+                          Serverfehler. Bitte versuche es später erneut.
+                        </p>
+                        <button class="btn btn--secondary settings-retry-state__button" type="button">
+                          Erneut versuchen
+                        </button>
+                      </div>
                     </li>
                   </ul>
                   <form autocomplete="off" class="settings-form" id="display-form" novalidate>

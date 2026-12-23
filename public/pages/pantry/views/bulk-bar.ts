@@ -12,7 +12,7 @@ import { shoppingEntry } from './product.ts';
 
 /**
  * Sammelaktion des „Fast leer"-Filters, seit Etappe 5 als Pille in der unteren
- * Shell-Zone (utils/bulk-pill.js) statt als Block über der Liste. Sie lag davor
+ * Shell-Zone (utils/bulk-pill.ts) statt als Block über der Liste. Sie lag davor
  * schon zweimal falsch: zuerst als letztes Element der Chip-Leiste (hinter dem
  * horizontalen Scroll, faktisch unsichtbar), dann als eigene Zeile darüber, die
  * dem Einkauf gemessene 103px Listenfläche kostete.

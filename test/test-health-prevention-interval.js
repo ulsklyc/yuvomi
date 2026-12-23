@@ -1,5 +1,5 @@
 /**
- * Modul: Vorsorge - Intervall-Eingabe (public/utils/health-prevention.js)
+ * Modul: Vorsorge - Intervall-Eingabe (public/utils/health-prevention.ts)
  * Zweck: Monate<->Jahre-Umrechnung fuer die beiden Formulare (Typ-Register,
  *        Datensatz-Override) - gespeichert wird immer in Monaten.
  * Ausführen: node --loader ./test/test-browser-loader.mjs --test test/test-health-prevention-interval.js
@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-const { intervalMonthsToInput, intervalInputToMonths } = await import('../public/utils/health-prevention.js');
+const { intervalMonthsToInput, intervalInputToMonths } = await import('../public/utils/health-prevention.ts');
 
 test('ein glattes Vielfaches von 12 zeigt sich als Jahre', () => {
   assert.deepEqual(intervalMonthsToInput(120), { value: 10, unit: 'years' });

@@ -640,7 +640,7 @@ test('Aufteilung: jede Ausgabe oeffnet das Leseblatt; Bearbeiten bietet es nur m
   });
   // Eine Zeile aus der Zeit mit Schreibrecht: nach dem Entzug bietet auch sie kein Bearbeiten an.
   await mitAufteilung({}, async (page) => {
-    const { setPermissions } = await import('../public/permissions.js');
+    const { setPermissions } = await import('../public/permissions.ts');
     setPermissions({ admin: false, modules: { budget: 'read' }, widgets: {}, capabilities: {} });
     await oeffne(page, false, 'Recht entzogen', false);
   });

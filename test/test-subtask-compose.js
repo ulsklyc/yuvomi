@@ -41,7 +41,7 @@ globalThis.document.documentElement.classList = {
 };
 
 const { __test: modalTest } = await import('../public/components/modal.js');
-const { openTaskDetail } = await import('../public/components/task-detail.js');
+const { openTaskDetail } = await import('../public/components/task-detail.ts');
 
 // --------------------------------------------------------
 // Der Trap: Enter gehoert dem Formular des Feldes

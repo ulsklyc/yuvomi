@@ -8,10 +8,10 @@ import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
-import { rowMenuHtml } from '/utils/row-action.js';
-import { installPopoverMenus } from '/utils/popover-menu.js';
+import { rowMenuHtml } from '/utils/row-action.ts';
+import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { pageColumnsFrame } from '/utils/page-columns-frame.ts';
-import { isRedeemable, nextRewardGoal } from '/utils/reward-goal.js';
+import { isRedeemable, nextRewardGoal } from '/utils/reward-goal.ts';
 import { state } from '../state.ts';
 import { openLedgerRoute } from '../route.ts';
 import { runCountUps, isAdmin, actingAsDisplay, displayMayRedeemFor, readOnly, fmtPoints, pointsLabel, avatar, emptyState, icons, balances, balanceOf, nextRewardHint, redeemVerb } from '../common.ts';
@@ -93,7 +93,7 @@ export function renderStandingRow(member: RewardMember): Markup {
  * Stand reicht. Kein Spiel-Look (rewards.css Kopf): keine Konfetti, keine
  * Sterne, der Modulton nur im Zeichen des Ziels - der Fuellstand traegt wie
  * ueberall die Stimme. Dieselbe Zielwahl wie Zeile und Kachel
- * (`nextRewardHint`, utils/reward-goal.js). */
+ * (`nextRewardHint`, utils/reward-goal.ts). */
 export function renderOwnCard(member: RewardMember): Markup {
   const hint = nextRewardHint(member.balance);
   const goal = Number(member.balance) >= 0 ? nextRewardGoal(member.balance, state.catalog) : null;

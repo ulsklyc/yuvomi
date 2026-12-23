@@ -155,7 +155,7 @@ export const spec = {
     // The selection: circles instead of the row's actions (the members' disabled), one row
     // chosen, the column counts it and offers delete. The third step changes nothing: the
     // column announces its count 400 ms after a change (BULK_ANNOUNCE_MS in
-    // utils/master-detail.js), later than the 300 ms the harness waits for quiet.
+    // utils/master-detail.ts), later than the 300 ms the harness waits for quiet.
     'admin-select': {
       role: 'admin',
       actions: [
