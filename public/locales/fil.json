@@ -1987,6 +1987,7 @@
         "responsibleHint": "Kung sino ang nag-aasikaso ng entry na ito. Walang perang inililipat - gamitin ang shared expenses para maghatian.",
         "responsibleFilterTo": "Mga entry lang ni {{name}}",
         "clearResponsibleFilter": "Alisin ang filter ng responsable",
+        "groupByDay": "Ayon sa araw",
         "groupByResponsible": "Ayon sa responsable",
         "responsibleNobody": "Walang responsable",
         "handoverToSplit": "Ilipat sa shared expenses",

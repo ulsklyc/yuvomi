@@ -134,6 +134,7 @@ export interface BudgetPageState {
   members: BudgetMember[];
   responsibleFilterId: number | string | null;
   groupByResponsible: boolean;
+  groupByDay: boolean;
   scope: string;
   expensesOnly: boolean;
   categoriesExpanded: boolean;

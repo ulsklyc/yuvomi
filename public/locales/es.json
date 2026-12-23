@@ -1969,6 +1969,7 @@
         "responsibleHint": "Quién se ocupa de este apunte. No mueve dinero: para saldar cuentas están los gastos compartidos.",
         "responsibleFilterTo": "Solo apuntes de {{name}}",
         "clearResponsibleFilter": "Quitar el filtro de responsable",
+        "groupByDay": "Por día",
         "groupByResponsible": "Por responsable",
         "responsibleNobody": "Nadie",
         "handoverToSplit": "Pasar a gastos compartidos",

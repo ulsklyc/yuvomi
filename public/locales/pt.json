@@ -1969,6 +1969,7 @@
         "responsibleHint": "Quem trata deste lançamento. Não movimenta dinheiro - para acertar contas use as despesas partilhadas.",
         "responsibleFilterTo": "Apenas lançamentos de {{name}}",
         "clearResponsibleFilter": "Limpar filtro de responsável",
+        "groupByDay": "Por dia",
         "groupByResponsible": "Por responsável",
         "responsibleNobody": "Ninguém",
         "handoverToSplit": "Passar para despesas partilhadas",

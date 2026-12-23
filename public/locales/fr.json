@@ -1969,6 +1969,7 @@
         "responsibleHint": "Qui s'occupe de cette écriture. N'entraîne aucun mouvement d'argent - utilisez les dépenses partagées pour régler.",
         "responsibleFilterTo": "Uniquement les écritures de {{name}}",
         "clearResponsibleFilter": "Effacer le filtre responsable",
+        "groupByDay": "Par jour",
         "groupByResponsible": "Par responsable",
         "responsibleNobody": "Personne",
         "handoverToSplit": "Basculer vers les dépenses partagées",

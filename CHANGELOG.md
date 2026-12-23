@@ -21,6 +21,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   is moved or cleared. Doses of the days in between are not created afterwards. Adherence and the
   streak count the days up to the end date and none after. `POST` and `PATCH
   /api/v1/health/medications` accept `end_date`.
+- **The budget month can be grouped by day** (#1889). Turn on "By day" in the menu of the
+  transaction list: the booked entries stand under one heading per day, each with the income and
+  the expenses of that day. Planned entries stay above the days and count in no day, and transfers
+  between accounts count as neither, as in the month's totals. The choice is remembered on the
+  device; "By day" and "By responsible" are one at a time.
 
 ### Fixed
 - **An unreadable answer no longer overwrites the household's time zone or counts as saved** (#3591).

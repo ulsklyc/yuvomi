@@ -1987,6 +1987,7 @@
         "responsibleHint": "이 항목을 맡은 사람입니다. 돈은 이동하지 않으며, 정산은 공동 지출에서 합니다.",
         "responsibleFilterTo": "{{name}}의 항목만",
         "clearResponsibleFilter": "담당 필터 해제",
+        "groupByDay": "날짜별",
         "groupByResponsible": "담당별",
         "responsibleNobody": "담당 없음",
         "handoverToSplit": "공동 지출로 옮기기",

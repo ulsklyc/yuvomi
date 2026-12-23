@@ -1969,6 +1969,7 @@
         "responsibleHint": "Hvem som har ansvaret for denne oppføringen. Flytter ingen penger - bruk Split Expenses for å gjøre opp.",
         "responsibleFilterTo": "Kun oppføringer for {{name}}",
         "clearResponsibleFilter": "Tøm ansvarlig-filter",
+        "groupByDay": "Etter dag",
         "groupByResponsible": "Etter ansvarlig",
         "responsibleNobody": "Ingen ansvarlig",
         "handoverToSplit": "Flytt til Split Expenses",
