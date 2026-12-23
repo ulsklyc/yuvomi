@@ -1,0 +1,158 @@
+/**
+ * Test: public/utils/live-refresh.ts (#2994)
+ * Purpose: when a page loads again after a change number went up - and when it
+ *        waits: the person is busy, the load failed, the tab is hidden, or the
+ *        change was the page's own.
+ * Run: node --test test/test-live-refresh.js
+ */
+import { test, mock } from 'node:test';
+import assert from 'node:assert/strict';
+
+globalThis.window = /** @type {any} */ (new EventTarget());
+const { startLiveRefresh } = await import('../public/utils/live-refresh.ts');
+
+/** Lets the promises of a poll and a load run. */
+const settle = () => new Promise((resolve) => setImmediate(resolve));
+async function advance(/** @type {number} */ ms) {
+  for (let left = ms; left > 0; left -= 1000) {
+    mock.timers.tick(Math.min(1000, left));
+    await settle();
+  }
+}
+
+/**
+ * @param {import('node:test').TestContext} t
+ * @param {Partial<Parameters<typeof startLiveRefresh>[0]>} [options]
+ */
+async function start(t, { areas = ['tasks'], ...options } = {}) {
+  mock.timers.enable({ apis: ['setInterval', 'setTimeout'] });
+  const controller = new AbortController();
+  t.after(() => { controller.abort(); mock.timers.reset(); });
+  const state = { tasks: 1, calendar: 1, busy: false, hidden: false, fail: false, loads: 0, polls: 0, down: false };
+  startLiveRefresh({
+    areas,
+    signal: controller.signal,
+    fetchVersions: async () => {
+      state.polls += 1;
+      if (state.down) throw new Error('offline');
+      return [{ area: 'calendar', version: state.calendar }, { area: 'tasks', version: state.tasks }];
+    },
+    refresh: async () => { state.loads += 1; if (state.fail) throw new Error('offline'); },
+    isBusy: () => state.busy,
+    isHidden: () => state.hidden,
+    ...options,
+  });
+  await settle();
+  return { state, controller };
+}
+
+test('a change shows within ten seconds, and once', async (t) => {
+  const { state } = await start(t);
+  state.tasks = 2;
+  await advance(10_000);
+  assert.equal(state.loads, 1);
+  await advance(30_000);
+  assert.equal(state.loads, 1);
+});
+
+test('a page loads only for its own areas', async (t) => {
+  const { state } = await start(t, { areas: ['tasks'] });
+  state.calendar = 2;
+  await advance(10_000);
+  assert.equal(state.loads, 0);
+});
+
+test('two areas that moved together cost one load', async (t) => {
+  const { state } = await start(t, { areas: ['tasks', 'calendar'] });
+  state.calendar = 2;
+  state.tasks = 2;
+  await advance(10_000);
+  assert.equal(state.loads, 1);
+});
+
+test('while the person is busy nothing is loaded; right after, it is', async (t) => {
+  const { state } = await start(t);
+  state.busy = true;
+  state.tasks = 2;
+  await advance(25_000);
+  assert.equal(state.loads, 0);
+  const asked = state.polls;
+  state.busy = false;
+  await advance(1000);
+  assert.equal(state.loads, 1);
+  assert.equal(state.polls, asked, 'waiting for the person asks the server nothing extra');
+});
+
+test('a failed load is tried again, ten seconds apart', async (t) => {
+  const { state } = await start(t);
+  state.fail = true;
+  state.tasks = 2;
+  await advance(30_000);
+  assert.ok(state.loads >= 2 && state.loads <= 3, `${state.loads} tries in 30 s`);
+  state.fail = false;
+  await advance(10_000);
+  const done = state.loads;
+  await advance(30_000);
+  assert.equal(state.loads, done);
+});
+
+test('a load that answers false counts as failed', async (t) => {
+  let tries = 0;
+  const { state } = await start(t, { refresh: async () => { tries += 1; return tries > 1; } });
+  state.tasks = 2;
+  await advance(25_000);
+  assert.equal(tries, 2);
+});
+
+test('a server that does not answer is asked no more often', async (t) => {
+  const { state } = await start(t);
+  state.down = true;
+  const before = state.polls;
+  await advance(60_000);
+  assert.equal(state.polls - before, 6);
+});
+
+test('a hidden page neither asks nor loads', async (t) => {
+  const { state } = await start(t);
+  state.busy = true;
+  state.tasks = 2;
+  await advance(10_000);
+  state.busy = false;
+  state.hidden = true;
+  const asked = state.polls;
+  await advance(60_000);
+  assert.equal(state.polls, asked);
+  assert.equal(state.loads, 0);
+  state.hidden = false;
+  await advance(1000);
+  assert.equal(state.loads, 1);
+});
+
+test('the receipt of an own write spares the second load', async (t) => {
+  const { state } = await start(t);
+  state.tasks = 4;
+  window.dispatchEvent(new CustomEvent('yuvomi:write', { detail: { path: '/tasks/1/status', receipt: 'tasks:1:4' } }));
+  await advance(20_000);
+  assert.equal(state.loads, 0);
+});
+
+test('a receipt that does not start where the page stands does not hide the other change', async (t) => {
+  const { state } = await start(t);
+  state.tasks = 5;
+  window.dispatchEvent(new CustomEvent('yuvomi:write', { detail: { path: '/tasks', receipt: 'tasks:3:5' } }));
+  await advance(10_000);
+  assert.equal(state.loads, 1);
+});
+
+test('leaving the page ends the polling and any waiting load', async (t) => {
+  const { state, controller } = await start(t);
+  state.busy = true;
+  state.tasks = 2;
+  await advance(10_000);
+  controller.abort();
+  state.busy = false;
+  const asked = state.polls;
+  await advance(60_000);
+  assert.equal(state.polls, asked);
+  assert.equal(state.loads, 0);
+});

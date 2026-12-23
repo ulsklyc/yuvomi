@@ -28,6 +28,11 @@ const _pendingDeletes = new Set<PendingDelete>();
 
 let _deleteFlushBound = false;
 
+/** A deleted row is hidden but still stored: a reload now would bring it back. */
+export function hasPendingUndoableDelete(): boolean {
+  return _pendingDeletes.size > 0;
+}
+
 function bindDeleteFlush(): void {
   if (_deleteFlushBound) return;
   _deleteFlushBound = true;

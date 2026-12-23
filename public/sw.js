@@ -46,7 +46,7 @@ const ALL_CACHES    = [SHELL_CACHE, LOCALES_CACHE, ASSETS_CACHE];
 // Zeile ihr Bild aus demselben Cache.
 const API_CACHE_WHITELIST = ['/calendar', '/tasks', '/shopping', '/contacts', '/dashboard', '/people'];
 // Pfade UNTER einem Whitelist-Prefix, die trotzdem nie gecacht werden.
-const API_CACHE_EXCLUDE = ['/shopping/versions'];
+const API_CACHE_EXCLUDE = ['/shopping/versions', '/dashboard/versions'];
 
 // KALTSTART OHNE VERBINDUNG (#2293). Ohne Sitzung zeigt der Router keine
 // Seite, und `/auth/me` stand nie im Cache: eine geschlossene App, offline

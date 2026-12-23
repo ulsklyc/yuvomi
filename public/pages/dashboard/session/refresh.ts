@@ -25,10 +25,11 @@ export function installRefresh(ses: OverviewSession): void {
   };
   // `onlyIfChanged`: die stille Nachfrage nach einem Aufbau aus dem gemerkten
   // Stand (`_overviewMemo`) - gleiche Antwort, kein Neuaufbau.
-  ses.refreshDashboardData = async function refreshDashboardData({ onlyIfChanged = false } = {}) {
-    if (ses.isCustomizing || ses.loadFailed) return;
+  ses.refreshDashboardData = async function refreshDashboardData({ onlyIfChanged = false, interrupted = () => false } = {}) {
+    if (ses.isCustomizing || ses.loadFailed) return true;
     if (ses.refreshInFlight) { ses.refreshAgain = true; return ses.refreshInFlight; }
-    let settled!: () => void;
+    let ok = true;
+    let settled!: (ok: boolean) => void;
     ses.refreshInFlight = new Promise((resolve) => { settled = resolve; });
     const before = onlyIfChanged ? overviewSignature(ses.data) : null;
     try {
@@ -40,7 +41,7 @@ export function installRefresh(ses: OverviewSession): void {
         api.get(ses.overviewRequest(dashboardQuery(ses.widgetConfig))),
         loadPendingReminders(ses.overviewRequest),
       ]);
-      if (ses.signal.aborted) return;
+      if (ses.signal.aborted) return ok;
       localizeEventLists(fresh);
       // DIE EIGENEN SLICES WERDEN NEU GEHOLT, NICHT WEITERGEREICHT. /dashboard
       // liefert Zyklus (owner-only), Dienstplan und Abfuhr nie mit, und ein
@@ -60,22 +61,25 @@ export function installRefresh(ses: OverviewSession): void {
       if (ses.widgetConfig.some((w) => w.id === 'cycle' && w.visible) || refreshPhoneIds.has('cycle')) {
         ses.data.cycle = undefined;
         await ses.ensureCycleSlice();
-        if (ses.signal.aborted) return;
+        if (ses.signal.aborted) return ok;
       }
       fresh.cycle = ses.data.cycle;
       if (ses.widgetConfig.some((w) => w.id === 'schedule' && w.visible) || refreshPhoneIds.has('schedule')) {
         ses.data.schedule = undefined;
         await ses.ensureScheduleSlice();
-        if (ses.signal.aborted) return;
+        if (ses.signal.aborted) return ok;
       }
       fresh.schedule = ses.data.schedule;
       if (ses.widgetConfig.some((w) => w.id === 'waste' && w.visible) || refreshPhoneIds.has('waste')) {
         ses.data.waste = undefined;
         await ses.ensureWasteSlice();
-        if (ses.signal.aborted) return;
+        if (ses.signal.aborted) return ok;
       }
       fresh.waste = ses.data.waste;
       fresh.pendingReminders = pendingReminders;
+      // The person took hold of the page while this loaded (#2994): keep the old
+      // state, so the next try still sees a difference.
+      if (interrupted()) { ok = false; return ok; }
       const unchanged = before !== null && overviewSignature(fresh) === before;
       ses.data = fresh;
       // Wie der Aufbau: ob die Countdown-Kachel steht, sagt der neue Stand -
@@ -83,17 +87,17 @@ export function installRefresh(ses: OverviewSession): void {
       setCountdownAvailability(ses.data?.countdowns);
       ses.markLoaded(requestDay);
       ses.rememberOverview();
-      if (unchanged) return;
+      if (unchanged) return ok;
       const scrollTop = ses.container.querySelector('#dashboard-shell')?.closest?.('.app-content')?.scrollTop ?? null;
       await ses.closeLeavingRows(ses.widgetConfig);
       // Waehrenddessen verlassen oder ins Anpassen gewechselt: dort hat der
       // eigene Aufbau den neuen Stand schon gezeichnet.
-      if (ses.signal.aborted || ses.isCustomizing) return;
+      if (ses.signal.aborted || ses.isCustomizing) return ok;
       ses.quietScrollTop = scrollTop;
       const known = shownRowKeys(ses.container.querySelector('#dashboard-shell'));
       ses.rebuildDashboard(ses.widgetConfig);
       rowsArriving(ses.container.querySelector('#dashboard-shell'), known).forEach((row) => expandIn(row));
-    } catch { /* Hintergrund-Refresh: bewusst still */ }
+    } catch { ok = false; /* Hintergrund-Refresh: bewusst still */ }
     finally {
       ses.refreshInFlight = null;
       // Wer waehrenddessen fragte, wartet auf den Nachlauf mit.
@@ -101,7 +105,8 @@ export function installRefresh(ses: OverviewSession): void {
         ses.refreshAgain = false;
         await ses.refreshDashboardData();
       }
-      settled();
+      settled(ok);
     }
+    return ok;
   };
 }

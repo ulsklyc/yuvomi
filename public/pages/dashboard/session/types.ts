@@ -146,7 +146,7 @@ export interface OverviewSession {
   focusAfterRebuild: string[] | null;
   renderedCustomizing: boolean | null;
   quietScrollTop: number | null;
-  refreshInFlight: Promise<void> | null;
+  refreshInFlight: Promise<boolean> | null;
   refreshAgain: boolean;
   refreshTimerId: ReturnType<typeof setInterval>;
 
@@ -157,7 +157,7 @@ export interface OverviewSession {
   drawnVisibility: string;
   dashboardShellHtml: (cfg: WidgetConfig[], options?: { phoneCustomize?: boolean; followsPhoneDefault?: boolean }) => Markup;
   rebuildDashboard: (cfg: WidgetConfig[]) => void;
-  refreshDashboardData: (options?: { onlyIfChanged?: boolean }) => Promise<void>;
+  refreshDashboardData: (options?: { onlyIfChanged?: boolean; interrupted?: () => boolean }) => Promise<boolean>;
   closeLeavingRows: (cfg: WidgetConfig[]) => Promise<void>;
 
   // The grid (grid.ts).

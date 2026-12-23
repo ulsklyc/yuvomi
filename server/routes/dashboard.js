@@ -8,7 +8,7 @@ import { createLogger } from '../logger.js';
 import express from 'express';
 import { validateRequest } from '../api/validate-request.ts';
 import * as db from '../db.js';
-import { liveVersions } from '../services/live-versions.js';
+import { liveVersions } from '../services/live-versions.ts';
 import { resolveCalendarSelection } from '../services/calendar-selection.js';
 import { emptyTasksOverview, tasksOverviewSlice } from '../services/tasks-slices.ts';
 import { emptyShoppingOverview, shoppingOverviewSlice } from '../services/shopping-slices.ts';
@@ -238,8 +238,8 @@ const router = express.Router();
  * not listed.
  * Response: { data: [{ area: 'calendar'|'tasks', version }] }
  */
-router.get('/versions', validateRequest(), (req, res) => {
-  res.json({ data: liveVersions(req) });
+router.get('/versions', validateRequest(), (/** @type {any} */ req, /** @type {any} */ res) => {
+  res.json({ data: liveVersions(db.get(), req) });
 });
 
 /**

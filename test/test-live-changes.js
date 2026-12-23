@@ -9,6 +9,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
+// @ts-expect-error express ships no types
 import express from 'express';
 
 import { startTestServer, cookieHeader } from './server-ready.js';
@@ -26,6 +27,7 @@ await fetch(`${BASE}/api/v1/auth/setup`, {
   body: JSON.stringify({ username: 'admin', display_name: 'Admin', password: 'adminpass123' }),
 });
 
+/** @param {string} username @param {string} password */
 async function login(username, password) {
   const res = await fetch(`${BASE}/api/v1/auth/login`, {
     method: 'POST',
@@ -40,9 +42,10 @@ async function login(username, password) {
 
 const admin = await login('admin', 'adminpass123');
 
+/** @param {{ cookie: string, csrfToken: string }} session */
 function as(session) {
   const headers = { 'Content-Type': 'application/json', Cookie: session.cookie, 'X-CSRF-Token': session.csrfToken };
-  return async (method, path, body) => {
+  return async (/** @type {string} */ method, /** @type {string} */ path, /** @type {unknown} */ body = undefined) => {
     const res = await fetch(`${BASE}/api/v1${path}`, { method, headers, body: body ? JSON.stringify(body) : undefined });
     return { status: res.status, headers: res.headers, body: await res.json().catch(() => null) };
   };
@@ -52,19 +55,19 @@ const call = as(admin);
 async function versions(send = call) {
   const r = await send('GET', '/dashboard/versions');
   assert.equal(r.status, 200);
-  return Object.fromEntries(r.body.data.map((row) => [row.area, row.version]));
+  return Object.fromEntries(r.body.data.map((/** @type {{ area: string, version: number }} */ row) => [row.area, row.version]));
 }
 
 /** Runs `write` and returns how far each area moved. */
-async function moved(write) {
+async function moved(/** @type {() => unknown} */ write) {
   const before = await versions();
   await write();
   const after = await versions();
   return { tasks: after.tasks - before.tasks, calendar: after.calendar - before.calendar };
 }
 
-const run = (sql, ...args) => db.prepare(sql).run(...args);
-const insert = (sql, ...args) => Number(db.prepare(`${sql} RETURNING id`).get(...args).id);
+const run = (/** @type {string} */ sql, /** @type {unknown[]} */ ...args) => db.prepare(sql).run(...args);
+const insert = (/** @type {string} */ sql) => Number(/** @type {{ id: number }} */ (db.prepare(`${sql} RETURNING id`).get()).id);
 const newTask = () => insert("INSERT INTO tasks (title, created_by) VALUES ('Feed the cat', 1)");
 const newEvent = () => insert("INSERT INTO calendar_events (title, start_datetime, created_by) VALUES ('Dentist', '2030-01-02T10:00', 1)");
 
@@ -74,7 +77,7 @@ test('the versions route answers one number per area', async () => {
 });
 
 test('a task that is added, ticked off or deleted moves the tasks number', async () => {
-  let id;
+  let id = 0;
   assert.ok((await moved(() => { id = newTask(); })).tasks > 0, 'insert');
   assert.ok((await moved(() => call('PATCH', `/tasks/${id}/status`, { status: 'done' }))).tasks > 0, 'tick off');
   assert.ok((await moved(() => run('DELETE FROM tasks WHERE id = ?', id))).tasks > 0, 'delete');
@@ -102,7 +105,7 @@ test('who is assigned, a completion, a reward booking and a tag move the tasks n
 });
 
 test('an event, its people and its skipped days move the calendar number', async () => {
-  let id;
+  let id = 0;
   const each = {
     'event added': () => { id = newEvent(); },
     'event moved': () => run("UPDATE calendar_events SET start_datetime = '2030-01-03T10:00' WHERE id = ?", id),
@@ -175,7 +178,7 @@ test('a paired wall display reads both areas, and gets a receipt for its own tic
     ?? String(paired.headers.get('set-cookie')).split(';')[0];
   const res = await fetch(`${BASE}/api/v1/dashboard/versions`, { headers: { Cookie: credential } });
   assert.equal(res.status, 200);
-  assert.deepEqual((await res.json()).data.map((row) => row.area), ['calendar', 'tasks']);
+  assert.deepEqual((await res.json()).data.map((/** @type {{ area: string }} */ row) => row.area), ['calendar', 'tasks']);
 
   // The app's start: a safe request hands out the session and its CSRF token.
   const start = await fetch(`${BASE}/api/v1/preferences`, { headers: { Cookie: credential } });
@@ -184,7 +187,7 @@ test('a paired wall display reads both areas, and gets a receipt for its own tic
   const member = lea.body.user.id;
   const tick = await fetch(`${BASE}/api/v1/tasks/${newTask()}/status`, {
     method: 'PATCH',
-    headers: { 'Content-Type': 'application/json', Cookie: cookie, 'X-CSRF-Token': start.headers.get('x-csrf-token') },
+    headers: { 'Content-Type': 'application/json', Cookie: cookie, 'X-CSRF-Token': String(start.headers.get('x-csrf-token')) },
     body: JSON.stringify({ status: 'done', done_by_user_id: member }),
   });
   assert.equal(tick.status, 200);
@@ -203,17 +206,17 @@ test('a write answers what it moved itself, a read answers nothing', async () =>
 
   const event = await call('POST', '/calendar', { title: 'Party', start_datetime: '2030-03-01T18:00', end_datetime: '2030-03-01T20:00' });
   assert.equal(event.status, 201);
-  assert.match(event.headers.get('x-live-receipt'), new RegExp(`^calendar:${after.calendar}:\\d+$`));
+  assert.match(String(event.headers.get('x-live-receipt')), new RegExp(`^calendar:${after.calendar}:\\d+$`));
 
   assert.equal((await call('GET', '/tasks')).headers.get('x-live-receipt'), null);
 });
 
 test('a handler that waits before it answers gets no receipt: another write may lie in between', async () => {
-  const { liveReceipt } = await import('../server/middleware/live-receipt.js');
+  const { liveReceipt } = await import('../server/middleware/live-receipt.ts');
   const app = express();
   app.use(liveReceipt);
-  app.post('/now', (req, res) => { newTask(); res.json({}); });
-  app.post('/later', async (req, res) => {
+  app.post('/now', (/** @type {unknown} */ _req, /** @type {any} */ res) => { newTask(); res.json({}); });
+  app.post('/later', async (/** @type {unknown} */ _req, /** @type {any} */ res) => {
     await new Promise((resolve) => setImmediate(resolve));
     newTask();
     res.json({});
@@ -222,7 +225,7 @@ test('a handler that waits before it answers gets no receipt: another write may 
   try {
     await new Promise((resolve) => server.once('listening', resolve));
     const at = `http://127.0.0.1:${server.address().port}`;
-    assert.match((await fetch(`${at}/now`, { method: 'POST' })).headers.get('x-live-receipt'), /^tasks:\d+:\d+$/);
+    assert.match(String((await fetch(`${at}/now`, { method: 'POST' })).headers.get('x-live-receipt')), /^tasks:\d+:\d+$/);
     assert.equal((await fetch(`${at}/later`, { method: 'POST' })).headers.get('x-live-receipt'), null);
   } finally {
     server.close();

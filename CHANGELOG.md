@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **The overview, wall display included, tasks and calendar show changes from other devices**
+  (#2994). A task ticked off on a phone, or an event added through CalDAV or the API, appears within
+  about ten seconds without a reload. While a dialog is open, a field is being typed in or something
+  is being dragged, the page waits and catches up afterwards. New route
+  `GET /api/v1/dashboard/versions`.
 - **An imported birthday now follows the date on its contact** (#2124). Change the date in
   Contacts, or let CardDAV write one, and the birthday, its calendar entry and its reminder move
   with it. It stops once you change the date in Birthdays; changes never flow back to the contact.

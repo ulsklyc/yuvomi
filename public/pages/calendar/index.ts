@@ -57,12 +57,14 @@ import { localizeBirthdayEvent } from '/utils/birthday-event.ts';
 import { renderSkeletonList } from '/utils/skeleton.ts';
 import { findPageFab } from '/utils/fab.ts';
 import { todayKey } from '/shared/timezone.ts';
+import { startLiveRefresh } from '/utils/live-refresh.ts';
+import { keepPlace } from '/utils/keep-place.ts';
 import { calHooks, calState, state } from './state.ts';
 import type { CalendarEvent, CalendarViewer } from './state.ts';
 import { MONTH_TITLES_KEY, PERIOD_SWIPE_VIEWS, SCHEDULE_DISPLAY_KEY, readOnly } from './constants.ts';
 import { dayDeepLinkDate, deepLinkTargetDate, defaultCalendarView, findDeepLinkedOccurrence, getRangeForView, newEventDate, openDeepLink, validDateParam } from './dates.ts';
 import { restoreWasteTypeFilter } from './overlays.ts';
-import { applyEventFormPreferences, loadLocalCalendars, loadRange, loadUsers } from './data.ts';
+import { applyEventFormPreferences, loadLocalCalendars, loadRange, loadUsers, reloadRangeQuietly } from './data.ts';
 import { restoreAssignedToMe, restoreHiddenSources, restoreLayers, restorePeopleFilter } from './filters-sheet.ts';
 import { openEventModal } from './event-form.ts';
 import { openEventDetail } from './detail.ts';
@@ -155,6 +157,25 @@ export async function render(container: HTMLElement, { user, signal }: { user?: 
   state.currentUserId = user?.id ?? null;
   state.user          = user ?? null;
   state.assignedToMe  = restoreAssignedToMe(state.user);
+  // What another device changes (#2994), tasks included: the calendar draws
+  // them. Started before the first load; busy until the page stands.
+  let ready = false;
+  if (signal) {
+    startLiveRefresh({
+      areas: ['calendar', 'tasks'],
+      signal,
+      isBusy: () => !ready || calState.searchActive,
+      refresh: async (interrupted) => {
+        const { from, to } = getRangeForView(state.view, state.cursor!);
+        // A step to another range is still loading: that load is newer.
+        if (from !== state.rangeFrom || to !== state.rangeTo) return false;
+        if (!await reloadRangeQuietly(from, to, interrupted)) return false;
+        _neighborData.clear();
+        await keepPlace(container, renderView);
+        return true;
+      },
+    });
+  }
   const toolbarEl = container.querySelector<HTMLElement>('#cal-toolbar')!;
   renderToolbar();
   toolbarEl.inert = true;
@@ -221,6 +242,7 @@ export async function render(container: HTMLElement, { user, signal }: { user?: 
   renderToolbar();
   renderView();
   bodyEl.removeAttribute('aria-busy');
+  ready = true;
 
   findPageFab('fab-new-event')?.addEventListener('click', () => openEventModal({ mode: 'create', date: newEventDate() }));
 
