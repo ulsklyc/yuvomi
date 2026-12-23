@@ -20,7 +20,7 @@ import { recurrenceRuleOf, exdatesOf, originalStartDate, inboundFields } from '.
 import {
   GOOGLE_COLOR, cfgSet, isReadonly, GoogleReauthRequiredError, needsReauth,
   GoogleConnectionReplacedError, bindToConnection, logSuperseded, withReauthGuard, passOnRefusal,
-  ensureAccessToken, loadCalendarMeta, enabledCalendarIds, recordSyncToken, getSyncToken,
+  ensureAccessToken, loadCalendarMeta, enabledCalendarIds, selectionWatch, recordSyncToken, getSyncToken,
   recordFailedEvents, unseenFailedEvents, countFailedEvents, MAX_EVENT_ATTEMPTS,
   authorizedCalendar, fetchEventColorMap,
 } from './client.js';
@@ -99,6 +99,7 @@ async function runSync(conn, createCalendar) {
   // Inbound: jeder aktivierte Kalender mit eigenem syncToken
   // --------------------------------------------------------
   for (const calendarId of calendarIds) {
+    const stillSelected = selectionWatch(conn, calendarId);
     const meta     = await loadCalendarMeta(conn, calendar, calendarId, metaCache);
     const calRefId = meta?.refId ?? null;
     const calColor = meta?.color ?? GOOGLE_COLOR;
@@ -153,7 +154,7 @@ async function runSync(conn, createCalendar) {
     } while (pageToken);
 
     // Während des Lesens abgewählt: seine Termine sind schon gelöscht.
-    if (!enabledCalendarIds(conn).includes(calendarId)) continue;
+    if (!stillSelected()) continue;
 
     // Google liefert nur Änderungen seit dem Token: ein Termin, dessen Upsert
     // scheitert, käme nach dem Vorrücken nie wieder. Der Token wartet deshalb,
@@ -168,7 +169,7 @@ async function runSync(conn, createCalendar) {
       await new Promise((resolve) => setImmediate(resolve));
       // In der Pause kann die Verbindung getrennt oder der Kalender abgewählt worden sein.
       assertCurrent();
-      if (!enabledCalendarIds(conn).includes(calendarId)) break;
+      if (!stillSelected()) break;
       step = steps.next();
     }
     // Halb übernommen zählt wie nicht gelesen: kein Token, keine Vermerke.
@@ -187,7 +188,7 @@ async function runSync(conn, createCalendar) {
 
     // Ohne Kalenderzeile träfe eine Löschung den Termin auch in einem anderen Kalender.
     if (calRefId !== null) {
-      await retryFailedEvents(conn, calendar, calendarId, seen, (list) => upsertGoogleEvents(
+      await retryFailedEvents(conn, calendar, calendarId, seen, stillSelected, (list) => upsertGoogleEvents(
         conn, list, calRefId, calColor, eventColorMap, { calTimeZone },
       ));
     }
@@ -199,7 +200,7 @@ async function runSync(conn, createCalendar) {
   if (isReadonly(conn)) {
     log.debug('Read-only mode – outbound sync skipped.');
   } else {
-    const localEvents = await uploadLocalEvents(conn, calendar, calendarIds, eventColorMap, metaCache);
+    const localEvents = await uploadLocalEvents(conn, calendar, enabledCalendarIds(conn), eventColorMap, metaCache);
     // Ohne Kandidaten hat der Outbound nichts getan - das gehört nicht in jeden
     // Scheduler-Tick des Standard-Logs.
     const outboundSummary = `Sync completed - ${localEvents.length} candidate local → Google.`;
@@ -229,9 +230,10 @@ function isLiveSeries(item) {
  * @param {any} calendar
  * @param {string} calendarId
  * @param {Set<string>} seen in diesem Lauf schon versucht
+ * @param {() => boolean} stillSelected
  * @param {(list: any[]) => { failedIds: string[] }} upsert
  */
-async function retryFailedEvents(conn, calendar, calendarId, seen, upsert) {
+async function retryFailedEvents(conn, calendar, calendarId, seen, stillSelected, upsert) {
   for (const eventId of unseenFailedEvents(conn, calendarId, seen)) {
     /** @type {any} */
     let item = null;
@@ -244,13 +246,13 @@ async function retryFailedEvents(conn, calendar, calendarId, seen, upsert) {
       if (status !== 404 && status !== 410) {
         log.warn(`${calendarId}: could not read event ${eventId} again:`, err.message);
         // Zählt als Versuch, damit beim nächsten Lauf andere zuerst drankommen.
-        if (enabledCalendarIds(conn).includes(calendarId)) recordFailedEvents(conn, calendarId, { seen: new Set(), failed: new Set([eventId]) });
+        if (stillSelected()) recordFailedEvents(conn, calendarId, { seen: new Set(), failed: new Set([eventId]) });
         continue;
       }
       // Bei Google gibt es ihn nicht mehr: eine alte Fassung hier geht mit.
       item = { id: eventId, status: 'cancelled' };
     }
-    if (!enabledCalendarIds(conn).includes(calendarId)) return;
+    if (!stillSelected()) return;
     const failed = new Set(upsert([item]).failedIds.length ? [eventId] : []);
     recordFailedEvents(conn, calendarId, { seen: new Set([eventId]), failed });
     if (!failed.size && isLiveSeries(item)) recordSyncToken(conn, calendarId, null);

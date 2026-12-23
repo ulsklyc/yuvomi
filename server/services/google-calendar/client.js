@@ -356,6 +356,21 @@ export function enabledCalendarIds(conn) {
   ).all().map((r) => r.calendar_id);
 }
 
+/** Wie oft ein Kalender in diesem Prozess abgewählt wurde. @type {Map<string, number>} */
+const deselections = new Map();
+
+/**
+ * Prüfer für einen laufenden Abruf: ist der Kalender seit jetzt durchgehend
+ * gewählt? Ab- und wieder angewählt zählt als Nein - das Abwählen hat Termine und
+ * Token gelöscht, und der Token dieses Abrufs übersprang sie danach für immer.
+ * @param {Connection} conn
+ * @param {string} calendarId
+ */
+export function selectionWatch(conn, calendarId) {
+  const start = deselections.get(calendarId);
+  return () => deselections.get(calendarId) === start && enabledCalendarIds(conn).includes(calendarId);
+}
+
 /**
  * Aktiviert/deaktiviert einen Kalender. Beim Aktivieren werden name/color
  * (sofern übergeben) als Metadaten gespeichert. Beim Deaktivieren werden die
@@ -383,6 +398,7 @@ export function setCalendarEnabled(conn, calendarId, enabled, meta = {}) {
   `).run(id, meta.name || id, meta.color || null, flag);
 
   if (!enabled) {
+    deselections.set(id, (deselections.get(id) ?? 0) + 1);
     conn.prepare(`
       DELETE FROM calendar_events
       WHERE external_source = 'google' AND calendar_ref_id IN (
