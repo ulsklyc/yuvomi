@@ -10,11 +10,12 @@ import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { isAlreadyDeleted } from '/utils/friendly-error.ts';
 import { shopState, state } from './state.ts';
 import { clearItems, checkedOf } from './sync.ts';
-import { tickedOpenStorageKey, collapsedCategoriesStorageKey } from './storage.ts';
+import { tickedOpenStorageKey, collapsedCategoriesStorageKey, shopFilterStorageKey, groupModeStorageKey, saveShopFilter, saveGroupMode } from './storage.ts';
 import { readOnly, readOnlyBlocks, shouldIgnoreShoppingRowToggle, pantryTransferOffered } from './access.ts';
 import { renderTabs } from './views/tabs.ts';
 import { clearCheckedUndoable } from './bulk.ts';
-import { toggleCategoryCollapse, toggleTickedSection, renderListContent } from './views/list.ts';
+import { toggleCategoryCollapse, toggleShopGroupCollapse, toggleTickedSection, renderListContent } from './views/list.ts';
+import { updateItemsList } from './views/placement.ts';
 import { switchList } from './data.ts';
 import { openMealPlanImport } from './dialogs/meal-import.ts';
 import { openItemDetails } from './dialogs/item-details.ts';
@@ -54,6 +55,34 @@ export function wireListContentEvents(container: HTMLElement) {
     const catToggle = (e.target as HTMLElement).closest<HTMLElement>('[data-category-toggle]');
     if (catToggle) {
       toggleCategoryCollapse(catToggle);
+      return;
+    }
+    // ---- Laden-Gruppe auf-/zuklappen (#2825): ebenfalls lokal.
+    const shopToggle = (e.target as HTMLElement).closest<HTMLElement>('[data-shop-toggle]');
+    if (shopToggle) {
+      toggleShopGroupCollapse(shopToggle);
+      return;
+    }
+    // ---- Laden-Filter (#2825): Geraetezustand je Mitglied und Liste.
+    const shopFilterBtn = (e.target as HTMLElement).closest<HTMLElement>('[data-shop-filter]');
+    if (shopFilterBtn) {
+      const raw = shopFilterBtn.dataset.shopFilter;
+      state.shopFilter = raw === 'none' ? 'none' : raw === 'all' ? 'all' : Number(raw);
+      saveShopFilter(state.currentUserId, state.activeListId, state.shopFilter);
+      shopState.laneBreak = { listId: null, key: null };
+      updateItemsList(container);
+      return;
+    }
+    // ---- Gruppierung „Nach Gang" / „Nach Laden" (#2825): Geraetezustand je Mitglied und Liste.
+    const groupModeBtn = (e.target as HTMLElement).closest<HTMLElement>('[data-group-mode]');
+    if (groupModeBtn) {
+      const mode = groupModeBtn.dataset.groupMode === 'shop' ? 'shop' : 'aisle';
+      if (mode !== state.groupMode) {
+        state.groupMode = mode;
+        saveGroupMode(state.currentUserId, state.activeListId, mode);
+        shopState.laneBreak = { listId: null, key: null };
+        updateItemsList(container);
+      }
       return;
     }
     // ---- Abschnitt „Abgehakt" auf-/zuklappen (#1816): ebenso nur lokal, und
@@ -241,6 +270,8 @@ async function deleteActiveList(container: HTMLElement) {
       try {
         localStorage.removeItem(collapsedCategoriesStorageKey(state.currentUserId, deletedListId));
         localStorage.removeItem(tickedOpenStorageKey(state.currentUserId, deletedListId));
+        localStorage.removeItem(shopFilterStorageKey(state.currentUserId, deletedListId));
+        localStorage.removeItem(groupModeStorageKey(state.currentUserId, deletedListId));
       } catch { /* Privatmodus/Quota - unschaedlich, die Zeile war ohnehin verwaist */ }
       // Der Stand der Seite war veraltet, also holt sie den frischen -
       // still. Nicht beim Verlassen der Seite (`keepalive`): da zeichnet

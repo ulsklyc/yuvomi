@@ -875,7 +875,17 @@
         "summaryTotal": "Totalt",
         "estimatedPrice": "~ {{price}}",
         "estimatedPriceAria": "cirka {{price}}",
-        "metaSeparator": " · "
+        "metaSeparator": " · ",
+        "plannedStoreLabel": "Planerad butik",
+        "plannedStorePlaceholder": "Välj eller skriv",
+        "shopFilterLabel": "Filtrera efter butik",
+        "shopFilterAll": "Alla butiker",
+        "shopFilterNone": "Utan butik",
+        "groupByLabel": "Gruppera varor",
+        "groupByAisle": "Efter gång",
+        "groupByShop": "Efter butik",
+        "noItemsForShop": "Inga varor för den här butiken.",
+        "showAllShops": "Visa alla butiker"
     },
     "meals": {
         "ingredientCount_one": "{{count}} ingrediens",

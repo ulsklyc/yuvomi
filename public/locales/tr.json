@@ -875,7 +875,17 @@
         "summaryTotal": "Toplam",
         "estimatedPrice": "~ {{price}}",
         "estimatedPriceAria": "yaklaşık {{price}}",
-        "metaSeparator": " · "
+        "metaSeparator": " · ",
+        "plannedStoreLabel": "Planlanan mağaza",
+        "plannedStorePlaceholder": "Seçin veya yazın",
+        "shopFilterLabel": "Mağazaya göre filtrele",
+        "shopFilterAll": "Tüm mağazalar",
+        "shopFilterNone": "Mağazasız",
+        "groupByLabel": "Öğeleri grupla",
+        "groupByAisle": "Reyona göre",
+        "groupByShop": "Mağazaya göre",
+        "noItemsForShop": "Bu mağaza için öğe yok.",
+        "showAllShops": "Tüm mağazaları göster"
     },
     "meals": {
         "ingredientCount_one": "{{count}} malzeme",

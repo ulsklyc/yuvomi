@@ -1303,4 +1303,67 @@
   font-style: italic;
   color: var(--color-text-tertiary);
 }
+
+/* --------------------------------------------------------
+ * Geplanter Laden, Filter & Gruppierung (#2825)
+ * -------------------------------------------------------- */
+.shopping-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) 0 var(--space-1);
+  flex-shrink: 0;
+}
+
+.shopping-shop-filter {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: var(--space-1) 0;
+}
+
+.shopping-group-toggle {
+  flex: 0 0 auto;
+}
+
+.shopping-item__planned-store {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-px) var(--space-2);
+  border-radius: var(--radius-full);
+  background-color: var(--color-fill-well);
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+  line-height: var(--line-height-snug);
+  white-space: nowrap;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.shopping-item__planned-store > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.shopping-item__planned-store-icon {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  flex-shrink: 0;
+}
+
+.shopping-item--checked .shopping-item__planned-store {
+  color: var(--color-text-tertiary);
+}
+
+/* In der Ansicht „Nach Laden" nennt schon die Ueberschrift den Laden. Ein
+ * langer Ladenname bricht dort linksbuendig um statt mittig wie ein Knopf. */
+.item-shop-group .shopping-item__planned-store {
+  display: none;
+}
+
+.item-shop-group .list-group__toggle {
+  text-align: start;
+}
 } /* @layer pages */

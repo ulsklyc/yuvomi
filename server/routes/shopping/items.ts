@@ -113,6 +113,25 @@ function removeShoppingPurchase(database: ReturnType<typeof db.get>, itemId: num
   conn.prepare('DELETE FROM shopping_purchases WHERE shopping_item_id = ?').run(itemId);
 }
 
+/**
+ * Validiert eine optionale Shop-ID aus dem Request-Body (`store_id` oder
+ * `planned_store_id`): `null` / `''` leert das Feld, jede andere Eingabe muss
+ * eine positive Ganzzahl sein, die in `shopping_stores` existiert.
+ */
+function parseStoreIdField(raw: unknown, fieldName: 'store_id' | 'planned_store_id'):
+  | { value: number | null; error?: undefined }
+  | { value?: undefined; error: { error: string; code: number; reason?: string } } {
+  if (raw === null || raw === '') return { value: null };
+  const n = bodyId(raw);
+  if (n === null) {
+    return { error: { error: `${fieldName} must be a store id.`, code: 400 } };
+  }
+  if (!db.get().prepare('SELECT 1 FROM shopping_stores WHERE id = ?').get(n)) {
+    return { error: { error: 'Unknown store.', code: 400, reason: 'shopping_store_not_found' } };
+  }
+  return { value: n };
+}
+
 export function registerItemRoutes(router: any) {
   // --------------------------------------------------------
   // Artikel aktualisieren (is_checked, name, quantity, category, notes, url)
@@ -189,21 +208,19 @@ export function registerItemRoutes(router: any) {
     const storeGiven = req.body.store_id !== undefined;
     let storeId = item.store_id;
     if (storeGiven) {
-      const roh = req.body.store_id;
-      if (roh === null || roh === '') storeId = null;
-      else {
-        const n = bodyId(roh);
-        if (n === null) {
-          return res.status(400).json({ error: 'store_id must be a store id.', code: 400 });
-        }
-        // Ein unbekannter Laden wird abgelehnt statt still verworfen: anders als
-        // bei einer Personenauswahl ist das hier ein Aufruffehler - die Liste
-        // der Laeden ist verwaltet und kurz.
-        if (!db.get().prepare('SELECT 1 FROM shopping_stores WHERE id = ?').get(n)) {
-          return res.status(400).json({ error: 'Unknown store.', code: 400, reason: 'shopping_store_not_found' });
-        }
-        storeId = n;
-      }
+      const parsed = parseStoreIdField(req.body.store_id, 'store_id');
+      if (parsed.error) return res.status(parsed.error.code).json(parsed.error);
+      storeId = parsed.value;
+    }
+
+    // Geplanter Laden (#2825): reine Einkaufsabsicht, fliesst nie in store_id
+    // oder shopping_purchases (Kaufhistorie bleibt unveraendert).
+    const plannedStoreGiven = req.body.planned_store_id !== undefined;
+    let plannedStoreId = item.planned_store_id ?? null;
+    if (plannedStoreGiven) {
+      const parsed = parseStoreIdField(req.body.planned_store_id, 'planned_store_id');
+      if (parsed.error) return res.status(parsed.error.code).json(parsed.error);
+      plannedStoreId = parsed.value;
     }
 
     if (!name?.trim()) return res.status(400).json({ error: 'name must not be empty.', code: 400 });
@@ -258,10 +275,10 @@ export function registerItemRoutes(router: any) {
         db.get().prepare(`
         UPDATE shopping_items
         SET is_checked = ?, name = ?, quantity = ?, category = ?, notes = ?, url = ?,
-            price_cents = ?, store_id = ?, list_id = ?
+            price_cents = ?, store_id = ?, planned_store_id = ?, list_id = ?
         WHERE id = ?
       `).run(is_checked ? 1 : 0, name.trim(), quantity ?? null, category, vNotes.value, vUrl.value,
-          priceCents ?? null, storeId ?? null, targetListId, itemId);
+          priceCents ?? null, storeId ?? null, plannedStoreId ?? null, targetListId, itemId);
 
         // Kategoriewechsel heißt Positionswechsel: die Handsortierung zählt je
         // Kategorie (#678), der alte Rang gilt in der neuen Nachbarschaft nicht.
@@ -547,10 +564,17 @@ export function registerListItemRoutes(router: any) {
     const errors = collectErrors([vName, vQty, vCat, vNotes, vUrl]);
     if (errors.length) return res.status(400).json({ error: errors.join(' '), code: 400 });
 
+    let plannedStoreId: number | null = null;
+    if (req.body.planned_store_id !== undefined) {
+      const parsed = parseStoreIdField(req.body.planned_store_id, 'planned_store_id');
+      if (parsed.error) return res.status(parsed.error.code).json(parsed.error);
+      plannedStoreId = parsed.value;
+    }
+
     const { result, list_change } = withListChange(listId, () => db.get().prepare(`
-    INSERT INTO shopping_items (list_id, name, quantity, category, notes, url)
-    VALUES (?, ?, ?, ?, ?, ?)
-  `).run(listId, vName.value, vQty.value, vCat.value || defaultCat, vNotes.value, vUrl.value));
+    INSERT INTO shopping_items (list_id, name, quantity, category, notes, url, planned_store_id)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+  `).run(listId, vName.value, vQty.value, vCat.value || defaultCat, vNotes.value, vUrl.value, plannedStoreId));
 
     const item = db.get()
       .prepare(`SELECT *, ${ESTIMATED_PRICE_SQL} FROM shopping_items WHERE id = ?`)

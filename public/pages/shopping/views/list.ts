@@ -10,8 +10,9 @@ import { draw, elementsOf, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { DEFAULT_CATEGORY_NAME, categoryLabel } from '/utils/shopping-categories.ts';
 import { mountEmptyState, mountLoadError } from '/utils/empty-state.ts';
+import { attachSegmentIndicator } from '/utils/segment-indicator.ts';
 import { shopState, shopHooks, state } from '../state.ts';
-import { listSections } from '../model.ts';
+import { listSections, listShopSections, filterItemsByShop, plannedStoreIdOf } from '../model.ts';
 import { saveTickedOpen, categoryStorageKey, saveCollapsedCategories, pruneCollapsedCategories } from '../storage.ts';
 import { readOnly, pantryTransferOffered } from '../access.ts';
 import { renderShoppingSummaryShell } from './summary.ts';
@@ -31,6 +32,57 @@ export function toggleCategoryCollapse(button: HTMLElement) {
   foldGroup(button, nowCollapsed, () => state.collapsedCategories.has(key));
 
   saveCollapsedCategories(state.currentUserId, state.activeListId, state.collapsedCategories);
+}
+
+/** Klappt eine Laden-Gruppe in der Ansicht „Nach Laden" in-place um (#2825). */
+export function toggleShopGroupCollapse(button: HTMLElement) {
+  const key = button.dataset.shopToggle!;
+  const nowCollapsed = !state.collapsedShops.has(key);
+
+  if (nowCollapsed) state.collapsedShops.add(key);
+  else state.collapsedShops.delete(key);
+
+  foldGroup(button, nowCollapsed, () => state.collapsedShops.has(key));
+}
+
+/** Filter nach geplantem Laden und Umschalter „Nach Gang" / „Nach Laden" (#2825). */
+export function renderShopControls(): Markup {
+  const activeFilter = state.shopFilter;
+  const mode = state.groupMode;
+  // Die Leiste kostet eine Zeile Hoehe und steht deshalb erst, wo diese Liste
+  // plant - Laeden, die nur "gekauft bei" kennen, zaehlen nicht.
+  const planned = new Set(state.items.map(plannedStoreIdOf).filter((id) => id != null));
+  if (!planned.size && activeFilter === 'all' && mode === 'aisle') return nothing;
+  return html`
+    <div class="shopping-controls" id="shopping-controls">
+      <div class="page-chip-row shopping-shop-filter" role="group" aria-label="${t('shopping.shopFilterLabel')}">
+        <button type="button" class="filter-chip filter-chip--sm${activeFilter === 'all' ? ' filter-chip--active' : ''}"
+                data-shop-filter="all" aria-pressed="${activeFilter === 'all' ? 'true' : 'false'}">${t('shopping.shopFilterAll')}</button>
+        ${state.stores.filter((st) => planned.has(st.id) || st.id === activeFilter).map((st) => {
+          const active = activeFilter === st.id;
+          return html`<button type="button" class="filter-chip filter-chip--sm${active ? ' filter-chip--active' : ''}"
+                  data-shop-filter="${st.id}" aria-pressed="${active ? 'true' : 'false'}">${st.name}</button>`;
+        })}
+        <button type="button" class="filter-chip filter-chip--sm${activeFilter === 'none' ? ' filter-chip--active' : ''}"
+                data-shop-filter="none" aria-pressed="${activeFilter === 'none' ? 'true' : 'false'}">${t('shopping.shopFilterNone')}</button>
+      </div>
+      <div class="segmented shopping-group-toggle" role="group" aria-label="${t('shopping.groupByLabel')}">
+        <button type="button" class="segmented__item${mode === 'aisle' ? ' is-active' : ''}"
+                data-group-mode="aisle" aria-pressed="${mode === 'aisle' ? 'true' : 'false'}">${t('shopping.groupByAisle')}</button>
+        <button type="button" class="segmented__item${mode === 'shop' ? ' is-active' : ''}"
+                data-group-mode="shop" aria-pressed="${mode === 'shop' ? 'true' : 'false'}">${t('shopping.groupByShop')}</button>
+      </div>
+    </div>`;
+}
+
+/** Zeichnet die Filter- und Gruppierungsleiste neu, ohne Quick-Add zu beruehren (#2825). */
+export function renderShopControlsSlot(container: HTMLElement | null | undefined) {
+  const slot = container?.querySelector?.<HTMLElement>('#shopping-controls-slot');
+  if (!slot) return;
+  draw(slot, renderShopControls());
+  // Die gleitende Kapsel aller Segmentleisten (idempotent je Leiste).
+  const toggle = slot.querySelector<HTMLElement>('.shopping-group-toggle');
+  if (toggle) attachSegmentIndicator(toggle);
 }
 
 /**
@@ -152,6 +204,8 @@ export function renderListContent(container: HTMLElement) {
          mehr in dieser Seite hängt, kann von ihrem Rendern nicht getroffen
          werden. -->
 
+    <div id="shopping-controls-slot"></div>
+
     <!-- Artikel-Liste; Inhalt via mountItems(), damit der Leerzustand über den
          geteilten Renderer läuft statt als HTML-String hier drin. -->
     <div class="list-scroller page-scrollport items-list" data-scroll-port="shopping" id="items-list"></div>
@@ -230,6 +284,23 @@ export function mountItems(listEl: HTMLElement, container: HTMLElement) {
     return;
   }
 
+  const visibleItems = filterItemsByShop(state.items, state.shopFilter);
+  if (!visibleItems.length) {
+    mountEmptyState(listEl, {
+      icon: 'store',
+      title: t('shopping.noItemsForShop'),
+      action: {
+        tone: 'secondary',
+        label: t('shopping.showAllShops'),
+        onClick: () => {
+          const resetBtn = container?.querySelector?.<HTMLElement>('[data-shop-filter="all"]');
+          resetBtn?.click();
+        },
+      },
+    });
+    return;
+  }
+
   // DER ERSTE AUFBAU ZEICHNET NUR, WAS IM BILD STEHT (Critique R22-F, F2.1):
   // jede andere Zeile steht als Platzhalter in ihrer Hoehe (48px, die
   // Spalten verteilen also schon richtig) und kommt in Happen nach
@@ -262,9 +333,11 @@ export function mountItems(listEl: HTMLElement, container: HTMLElement) {
   });
 }
 
-/** Schluessel einer Gruppe fuer den Spaltenumbruch: Kategorie oder „Abgehakt". */
+/** Schluessel einer Gruppe fuer den Spaltenumbruch: Kategorie, Laden oder „Abgehakt". */
 function laneKey(groupEl: HTMLElement) {
-  return groupEl.classList.contains('item-ticked') ? '\u0000ticked' : (groupEl.dataset.category ?? '');
+  if (groupEl.classList.contains('item-ticked')) return '\u0000ticked';
+  if (groupEl.classList.contains('item-shop-group')) return `\u0001shop:${groupEl.dataset.shopGroup ?? ''}`;
+  return groupEl.dataset.category ?? '';
 }
 
 function laneGroups(lanes: HTMLElement) {
@@ -319,8 +392,32 @@ function filledRows(fill: ReturnType<typeof beginRowFill>, doc: Document): RowsM
  *   (utils/row-fill.ts)
  */
 export function renderItems(rows: RowsMarkup = (items, render) => items.map(render)): Markup {
-  const { groups, ticked } = listSections(state.items);
-  pruneCollapsedCategories(groups);
+  const visibleItems = filterItemsByShop(state.items, state.shopFilter);
+  if (state.groupMode === 'shop') {
+    const { groups, ticked } = listShopSections(visibleItems);
+    return html`${groups.map(([key, label, items], idx) => {
+      const collapsed = state.collapsedShops.has(key);
+      const rowsId = `shopping-shop-rows-${idx}`;
+      return html`
+    <div class="list-group item-shop-group" data-shop-group="${key}" ?hidden=${!items.length}>
+      <h2 class="list-group__title">
+        <button type="button" class="list-group__toggle" data-shop-toggle="${key}"
+                aria-expanded="${collapsed ? 'false' : 'true'}" aria-controls="${rowsId}">
+          <i data-lucide="chevron-down" aria-hidden="true"
+             class="list-group__chevron${collapsed ? ' list-group__chevron--collapsed' : ''}"></i>
+          <span>${label}</span>
+        </button>
+        <span class="list-group__count">${items.length}</span>
+      </h2>
+      <div class="row-carrier" id="${rowsId}" ?hidden=${collapsed}>
+        ${rows(items, renderItem)}
+      </div>
+    </div>`;
+    })}${renderTickedSection(ticked)}`;
+  }
+
+  const { groups, ticked } = listSections(visibleItems);
+  if (state.shopFilter === 'all') pruneCollapsedCategories(groups);
   // Geteilte Gruppen-Grammatik (styles/list-row.css): .list-group ordnet,
   // .row-carrier trägt die Fläche und die Trennlinien. Die Zeilen selbst
   // sind flächenlos - vorher war Einkaufen eine Trennlinien-Liste und der Vorrat

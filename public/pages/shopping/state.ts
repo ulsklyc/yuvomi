@@ -36,6 +36,12 @@ export const state: ShoppingPageState = {
    *  neu angelegte Kategorie ist damit ohne Zutun aufgeklappt (dieselbe Regel
    *  wie bei den Aufgaben-Gruppen, #812). */
   collapsedCategories: new Set(),
+  /** Eingeklappte Laden-Gruppen in der Ansicht „Nach Laden" (#2825). */
+  collapsedShops: new Set(),
+  /** Aktiver Laden-Filter (Geraetezustand je Mitglied und Liste, #2825). */
+  shopFilter: 'all',
+  /** Gruppierung der AKTIVEN Liste: 'aisle' (Standard) oder 'shop' (#2825). */
+  groupMode: 'aisle',
   /** Ist der Abschnitt „Abgehakt" der AKTIVEN Liste aufgeklappt (#1816)?
    *  Gespeichert wie die Kategorien - je Mitglied und Liste -, nur mit dem
    *  umgekehrten Grundzustand: er startet ZU, also wird das Offene gemerkt. */

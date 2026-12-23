@@ -220,6 +220,8 @@
           </button>
         </form>
       </div>
+      <div id="shopping-controls-slot">
+      </div>
       <div class="items-list list-scroller page-scrollport" data-reorder-wired="1" data-scroll-port="shopping" id="items-list">
         <div class="is-frozen is-sized items-lanes">
           <div class="item-category list-group" data-category="Obst &amp; Gemüse">
@@ -922,6 +924,18 @@
               </select>
             </div>
           </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="item-details-planned-store">
+            Geplanter Laden
+          </label>
+          <input :value autocomplete="off" class="form-input" id="item-details-planned-store" list="item-details-planned-store-options" placeholder="Wählen oder tippen" type="text">
+          <datalist id="item-details-planned-store-options">
+            <option value="golden.store.corner">
+            </option>
+            <option value="golden.store.market">
+            </option>
+          </datalist>
         </div>
         <details class="form-advanced" open>
           <summary class="form-advanced__summary">

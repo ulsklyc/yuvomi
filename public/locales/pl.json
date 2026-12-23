@@ -1033,7 +1033,17 @@
         "summaryTotal": "Razem",
         "estimatedPrice": "~ {{price}}",
         "estimatedPriceAria": "około {{price}}",
-        "metaSeparator": " · "
+        "metaSeparator": " · ",
+        "plannedStoreLabel": "Planowany sklep",
+        "plannedStorePlaceholder": "Wybierz lub wpisz",
+        "shopFilterLabel": "Filtruj według sklepu",
+        "shopFilterAll": "Wszystkie sklepy",
+        "shopFilterNone": "Bez sklepu",
+        "groupByLabel": "Grupowanie pozycji",
+        "groupByAisle": "Według alejki",
+        "groupByShop": "Według sklepu",
+        "noItemsForShop": "Brak pozycji dla tego sklepu.",
+        "showAllShops": "Pokaż wszystkie sklepy"
     },
     "meals": {
         "randomizeSuccess_few": "Zaplanowano {{count}} posiłki.",

@@ -73,6 +73,19 @@ export function storeName(item: ShoppingItem) {
   return state.stores.find((st) => st.id === item.store_id)?.name ?? '';
 }
 
+/** Name des geplanten Ladens eines Artikels (#2825), leer, wenn keiner (mehr) gesetzt ist. */
+export function plannedStoreName(item: ShoppingItem) {
+  if (item?.planned_store_id == null) return '';
+  return state.stores.find((st) => st.id === item.planned_store_id)?.name ?? '';
+}
+
+/** Kleines Label fuer den geplanten Laden auf der Artikelzeile (#2825). */
+export function renderPlannedStoreLabel(item: ShoppingItem): Markup {
+  const name = plannedStoreName(item);
+  if (!name) return nothing;
+  return html`<span class="shopping-item__planned-store"><i data-lucide="store" class="shopping-item__planned-store-icon" aria-hidden="true"></i><span>${name}</span></span>`;
+}
+
 /**
  * Der Haken als ZEICHEN (#1265 P4, Bauart `.task-status-btn--static`): ein
  * `span role="img"`, dessen Beschriftung den Zustand nennt, statt eines
@@ -117,6 +130,7 @@ export function renderItem(item: ShoppingItem): Markup {
   const isDone = Boolean(checkedOf(item));
   const ro = readOnly();
   const meta = renderItemDetailsMeta(item);
+  const plannedLabel = renderPlannedStoreLabel(item);
   // ZWEI SICHTBAR, DER REST IM MEHR-KNOPF (Entscheidung 2026-10-07,
   // utils/row-action.ts): Stift und Papierkorb standen in jeder der 23 Zeilen -
   // drei Dauer-Aktionen neben dem Haken. Bearbeiten und Loeschen sind jetzt
@@ -160,8 +174,9 @@ export function renderItem(item: ShoppingItem): Markup {
         ${renderItemCheck(item, isDone)}
         <div class="list-row__main">
           <div class="list-row__name">${item.name}${renderItemMeta(item)}</div>
-          ${meta !== nothing || item.tags?.length ? html`<div class="list-row__meta">
+          ${meta !== nothing || plannedLabel !== nothing || item.tags?.length ? html`<div class="list-row__meta">
             ${meta}
+            ${plannedLabel}
             ${renderItemTags(item.tags)}
           </div>` : nothing}
         </div>

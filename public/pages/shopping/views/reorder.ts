@@ -8,7 +8,8 @@ import { wireSwipeRows } from '/utils/swipe-row.ts';
 import { t } from '/i18n.js';
 import { makeSortable } from '/utils/sortable.ts';
 import { shopState, shopHooks, state } from '../state.ts';
-import { categoryOf } from '../model.ts';
+import { categoryOf, byRank, filterItemsByShop } from '../model.ts';
+import { checkedOf } from '../sync.ts';
 
 // --------------------------------------------------------
 // Swipe-Affordance Hint (Long Loop)
@@ -40,6 +41,11 @@ function movableRows(rowsEl: HTMLElement) {
  */
 export function refreshHandleLabels(rowsEl: HTMLElement | null) {
   if (!rowsEl) return;
+  if (rowsEl.closest?.('.list-group')?.classList?.contains('item-shop-group')) {
+    rowsEl.querySelectorAll<HTMLElement>('.list-row__drag')
+      .forEach((handle) => handle.setAttribute('disabled', ''));
+    return;
+  }
   const rows = movableRows(rowsEl);
   rows.forEach((row, idx) => {
     const handle = row.querySelector<HTMLElement>('.list-row__drag');
@@ -88,6 +94,25 @@ const orderRuns = new Map();
  *  Pause wartet. Deshalb kein Filter auf den Haken: der Rest ist "nicht im
  *  Traeger", nicht "abgehakt". */
 const tickedTails = new Map();
+/** Je Kategorie die offenen Zeilen, die der Laden-Filter beim letzten Zug
+ *  ausblendete (#2825): sie behalten ihren Platz zwischen den sichtbaren. */
+const filteredOut = new Map<string, Set<number>>();
+
+/**
+ * Die sichtbaren Zeilen ruecken nur unter ihren eigenen Plaetzen: an jedem
+ * Platz der bisherigen Reihenfolge steht entweder die naechste aus dem DOM oder
+ * die ausgeblendete, die dort schon stand.
+ */
+function keepHiddenPlaces(dom: number[], all: number[], hidden: Set<number>) {
+  const inDom = new Set(dom);
+  const queue = [...dom];
+  const order: number[] = [];
+  for (const id of all) {
+    if (inDom.has(id)) order.push(queue.shift()!);
+    else if (hidden.has(id)) order.push(id);
+  }
+  return [...order, ...queue];
+}
 
 /**
  * Einen Sicherungslauf ausführen: liest die Reihenfolge JETZT aus dem DOM.
@@ -108,11 +133,13 @@ async function sendItemOrder(groupEl: HTMLElement, container: HTMLElement, listI
   // Die abgehakten stehen seit #1816 nicht mehr in diesem Träger, sondern im
   // Abschnitt am Listenende - sie kommen aus dem Bestand dazu und hinten an,
   // wo der Server sie ohnehin einordnet (is_checked vor sort_order).
-  const order = Array.from(rowsEl.querySelectorAll<HTMLElement>(':scope > .swipe-row'))
+  const dom = Array.from(rowsEl.querySelectorAll<HTMLElement>(':scope > .swipe-row'))
     .map((row) => Number(row.dataset.swipeId));
-  if (!order.length) return true;
-  const inCarrier = new Set(order);
-  for (const id of tickedTails.get(category) ?? []) if (!inCarrier.has(id)) order.push(id);
+  if (!dom.length) return true;
+  const all: number[] = tickedTails.get(category) ?? [];
+  const order = keepHiddenPlaces(dom, all, filteredOut.get(category!) ?? new Set());
+  const placed = new Set(order);
+  for (const id of all) if (!placed.has(id)) order.push(id);
 
   try {
     const data = await api.patch(`/shopping/${listId}/items/reorder`, { category, order });
@@ -163,9 +190,10 @@ export function persistItemOrder(groupEl: HTMLElement, container: HTMLElement, m
 
   // Die Kategorie wird JETZT gelesen, beim Zug, solange der Bestand zu dieser
   // Liste gehoert - der Lauf selbst kann einen Listenwechsel ueberdauern.
-  tickedTails.set(category, state.items
-    .filter((i) => categoryOf(i) === category)
-    .map((i) => i.id));
+  const members = state.items.filter((i) => categoryOf(i) === category).sort(byRank);
+  tickedTails.set(category, members.map((i) => i.id));
+  const visible = new Set(filterItemsByShop(members));
+  filteredOut.set(category, new Set(members.filter((i) => !visible.has(i) && !checkedOf(i)).map((i) => i.id)));
 
   const running = orderRuns.get(category);
   if (running) { running.again = true; return; }
@@ -221,10 +249,14 @@ export function wireItemReorder(container: HTMLElement) {
   listEl.querySelectorAll<HTMLElement>('.list-group').forEach((groupEl: HTMLElement) => {
     const rowsEl = groupEl.querySelector<HTMLElement>('.row-carrier');
     if (!rowsEl) return;
+    // „Abgehakt" und Laden-Gruppen (#2825) sortieren sich nicht: die Ränge
+    // gelten je Liste und Kategorie, keinen neuen Rang je Laden.
+    if (groupEl.classList.contains('item-ticked') || groupEl.classList.contains('item-shop-group')) {
+      rowsEl.querySelectorAll<HTMLElement>('.list-row__drag')
+        .forEach((handle) => handle.setAttribute('disabled', ''));
+      return;
+    }
     refreshHandleLabels(rowsEl);
-    // „Abgehakt" sortiert sich nicht: der Abschnitt mischt Kategorien, und die
-    // Ränge gelten je Kategorie. Seine Griffe hat refreshHandleLabels gesperrt.
-    if (groupEl.classList.contains('item-ticked')) return;
 
     makeSortable(rowsEl, {
       handle: '.list-row__drag',

@@ -875,7 +875,17 @@
         "summaryTotal": "Totalt",
         "estimatedPrice": "~ {{price}}",
         "estimatedPriceAria": "omtrent {{price}}",
-        "metaSeparator": " · "
+        "metaSeparator": " · ",
+        "plannedStoreLabel": "Planlagt butikk",
+        "plannedStorePlaceholder": "Velg eller skriv",
+        "shopFilterLabel": "Filtrer etter butikk",
+        "shopFilterAll": "Alle butikker",
+        "shopFilterNone": "Uten butikk",
+        "groupByLabel": "Grupper varer",
+        "groupByAisle": "Etter gang",
+        "groupByShop": "Etter butikk",
+        "noItemsForShop": "Ingen varer for denne butikken.",
+        "showAllShops": "Vis alle butikker"
     },
     "meals": {
         "ingredientCount_one": "{{count}} ingrediens",

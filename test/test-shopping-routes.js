@@ -1250,6 +1250,97 @@ test('Kaufhistorie: estimated_price_cents liefert den zuletzt gezahlten Preis (#
   assert.equal(gepatcht.estimated_price_cents, 349);
 });
 
+// --------------------------------------------------------------------------
+// Geplanter Laden (#2825)
+// --------------------------------------------------------------------------
+
+test('planned_store_id (#2825): anlegen, aendern, leeren und validieren', async () => {
+  const list = (await call('POST', '/', { name: 'Planungsliste' })).body.data;
+  const baker = (await call('POST', '/stores', { name: 'Baecker Plan' })).body.data;
+  const market = (await call('POST', '/stores', { name: 'Supermarkt Plan' })).body.data;
+
+  // POST mit planned_store_id (Ganzzahl)
+  const created = await call('POST', `/${list.id}/items`, { name: 'Broetchen', planned_store_id: baker.id });
+  assert.equal(created.status, 201);
+  assert.equal(created.body.data.planned_store_id, baker.id);
+  assert.equal(created.body.data.store_id, null, 'planned_store_id fliesst nicht in store_id');
+
+  // POST mit Zifferntext
+  const createdStr = await call('POST', `/${list.id}/items`, { name: 'Brot', planned_store_id: String(baker.id) });
+  assert.equal(createdStr.status, 201);
+  assert.equal(createdStr.body.data.planned_store_id, baker.id);
+
+  // POST mit unbekanntem oder ungueltigem Laden -> 400
+  const badCreate = await call('POST', `/${list.id}/items`, { name: 'Kuchen', planned_store_id: 999999 });
+  assert.equal(badCreate.status, 400);
+  assert.equal(badCreate.body.reason, 'shopping_store_not_found');
+  assert.equal((await call('POST', `/${list.id}/items`, { name: 'Kuchen', planned_store_id: 'abc' })).status, 400);
+
+  // PATCH ohne planned_store_id laesst den Wert stehen
+  const untouched = await call('PATCH', `/items/${created.body.data.id}`, { quantity: '6' });
+  assert.equal(untouched.status, 200);
+  assert.equal(untouched.body.data.planned_store_id, baker.id);
+
+  // PATCH mit neuem Laden erhoeht list_change.after (Trigger trg_shopping_items_change_au)
+  const switched = await call('PATCH', `/items/${created.body.data.id}`, { planned_store_id: market.id });
+  assert.equal(switched.status, 200);
+  assert.equal(switched.body.data.planned_store_id, market.id);
+  assert.ok(switched.body.list_change.after > switched.body.list_change.before, 'Trigger zaehlt Aenderung an planned_store_id');
+
+  // PATCH mit unbekanntem Laden -> 400
+  const badPatch = await call('PATCH', `/items/${created.body.data.id}`, { planned_store_id: 999999 });
+  assert.equal(badPatch.status, 400);
+  assert.equal(badPatch.body.reason, 'shopping_store_not_found');
+
+  // PATCH mit null / '' leert planned_store_id
+  const clearedNull = await call('PATCH', `/items/${created.body.data.id}`, { planned_store_id: null });
+  assert.equal(clearedNull.status, 200);
+  assert.equal(clearedNull.body.data.planned_store_id, null);
+  await call('PATCH', `/items/${created.body.data.id}`, { planned_store_id: baker.id });
+  const clearedEmpty = await call('PATCH', `/items/${created.body.data.id}`, { planned_store_id: '' });
+  assert.equal(clearedEmpty.status, 200);
+  assert.equal(clearedEmpty.body.data.planned_store_id, null);
+});
+
+test('planned_store_id (#2825): landet nie in store_id oder shopping_purchases, bleibt bei Umzug und Duplizieren erhalten', async () => {
+  const listA = (await call('POST', '/', { name: 'Plan A' })).body.data;
+  const listB = (await call('POST', '/', { name: 'Plan B' })).body.data;
+  const baker = (await call('POST', '/stores', { name: 'Baecker Reinheit' })).body.data;
+
+  const item = (await call('POST', `/${listA.id}/items`, { name: 'Laugenbrezel', planned_store_id: baker.id })).body.data;
+  assert.equal(item.planned_store_id, baker.id);
+  assert.equal(item.store_id, null);
+
+  // Abhaken mit Preis ohne store_id: Kaufhistorie hat store_id = null!
+  const bought = await call('PATCH', `/items/${item.id}`, { is_checked: 1, price_cents: 180 });
+  assert.equal(bought.status, 200);
+  assert.equal(bought.body.data.store_id, null, 'store_id bleibt leer');
+  assert.equal(bought.body.data.planned_store_id, baker.id, 'planned_store_id bleibt erhalten');
+
+  const hist = await call('GET', '/price-history?name=Laugenbrezel');
+  assert.equal(hist.body.data.length, 1);
+  assert.equal(hist.body.data[0].store_id, null, 'Kaufhistorie bekommt nie planned_store_id');
+  assert.equal(hist.body.data[0].store_name, null);
+
+  // Duplizieren uebernimmt den Plan, aber keine Kauf-Tatsache
+  const dup = (await call('POST', `/${listA.id}/duplicate`, { name: 'Plan A Kopie' })).body.data;
+  const dupItems = (await call('GET', `/${dup.id}/items`)).body.data;
+  assert.equal(dupItems.length, 1);
+  assert.equal(dupItems[0].planned_store_id, baker.id, 'Duplikat behaelt den geplanten Laden');
+  assert.equal(dupItems[0].store_id, null);
+
+  // Umzug auf eine andere Liste behaelt planned_store_id
+  const moved = await call('PATCH', `/items/${item.id}`, { list_id: listB.id });
+  assert.equal(moved.status, 200);
+  assert.equal(moved.body.data.planned_store_id, baker.id);
+
+  // Laden loeschen setzt planned_store_id auf NULL (ON DELETE SET NULL)
+  const del = await call('DELETE', `/stores/${baker.id}`);
+  assert.equal(del.status, 204);
+  const after = (await call('GET', `/${listB.id}/items`)).body.data.find((/** @type {{ id: number }} */ i) => i.id === item.id);
+  assert.equal(after.planned_store_id, null);
+});
+
 test('a category name with a NUL character does not break the lists', async () => {
   const list = await newList('Odd names');
   assert.equal((await call('POST', `/${list}/items`, { name: 'Milk' })).status, 201);

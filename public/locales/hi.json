@@ -875,7 +875,17 @@
         "summaryTotal": "कुल",
         "estimatedPrice": "~ {{price}}",
         "estimatedPriceAria": "लगभग {{price}}",
-        "metaSeparator": " · "
+        "metaSeparator": " · ",
+        "plannedStoreLabel": "नियोजित दुकान",
+        "plannedStorePlaceholder": "चुनें या लिखें",
+        "shopFilterLabel": "दुकान के अनुसार फ़िल्टर करें",
+        "shopFilterAll": "सभी दुकानें",
+        "shopFilterNone": "बिना दुकान",
+        "groupByLabel": "आइटम समूहबद्ध करें",
+        "groupByAisle": "गलियारे के अनुसार",
+        "groupByShop": "दुकान के अनुसार",
+        "noItemsForShop": "इस दुकान के लिए कोई आइटम नहीं है।",
+        "showAllShops": "सभी दुकानें दिखाएं"
     },
     "meals": {
         "ingredientCount_one": "{{count}} सामग्री",

@@ -875,7 +875,17 @@
         "summaryTotal": "Tổng cộng",
         "estimatedPrice": "~ {{price}}",
         "estimatedPriceAria": "khoảng {{price}}",
-        "metaSeparator": " · "
+        "metaSeparator": " · ",
+        "plannedStoreLabel": "Cửa hàng dự kiến",
+        "plannedStorePlaceholder": "Chọn hoặc nhập",
+        "shopFilterLabel": "Lọc theo cửa hàng",
+        "shopFilterAll": "Tất cả cửa hàng",
+        "shopFilterNone": "Không có cửa hàng",
+        "groupByLabel": "Nhóm mục",
+        "groupByAisle": "Theo lối đi",
+        "groupByShop": "Theo cửa hàng",
+        "noItemsForShop": "Không có mục nào cho cửa hàng này.",
+        "showAllShops": "Hiện tất cả cửa hàng"
     },
     "meals": {
         "ingredientCount_one": "{{count}} nguyên liệu",

@@ -39,6 +39,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   you may correct stay correctable however old they are. Days without any entry are not filled in,
   and the adherence figure still covers the last seven days. In the API this is
   `GET /api/v1/health/logs` with `before` and `limit`.
+- **A planned shop per shopping item** (#2825). Set in the item dialog where you intend to buy
+  something; the row shows it. A list that uses planned shops gets a filter (one shop, or items
+  without one) and can group by shop instead of by aisle. The plan is only a suggestion: it never
+  changes the shop you record a purchase with, the price history or estimated prices. Items added
+  while a shop is filtered are planned for that shop.
 
 ### Changed
 - **A swiped row follows your finger, and a quick flick is enough** (#1804). The row moves with

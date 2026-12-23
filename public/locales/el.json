@@ -875,7 +875,17 @@
         "summaryTotal": "Σύνολο",
         "estimatedPrice": "~ {{price}}",
         "estimatedPriceAria": "περίπου {{price}}",
-        "metaSeparator": " · "
+        "metaSeparator": " · ",
+        "plannedStoreLabel": "Προγραμματισμένο κατάστημα",
+        "plannedStorePlaceholder": "Επιλέξτε ή πληκτρολογήστε",
+        "shopFilterLabel": "Φιλτράρισμα ανά κατάστημα",
+        "shopFilterAll": "Όλα τα καταστήματα",
+        "shopFilterNone": "Χωρίς κατάστημα",
+        "groupByLabel": "Ομαδοποίηση ειδών",
+        "groupByAisle": "Ανά διάδρομο",
+        "groupByShop": "Ανά κατάστημα",
+        "noItemsForShop": "Δεν υπάρχουν είδη για αυτό το κατάστημα.",
+        "showAllShops": "Εμφάνιση όλων των καταστημάτων"
     },
     "meals": {
         "ingredientCount_one": "{{count}} υλικό",

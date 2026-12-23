@@ -875,7 +875,17 @@
         "summaryTotal": "合計",
         "estimatedPrice": "~ {{price}}",
         "estimatedPriceAria": "約{{price}}",
-        "metaSeparator": " · "
+        "metaSeparator": " · ",
+        "plannedStoreLabel": "予定の店舗",
+        "plannedStorePlaceholder": "選択または入力",
+        "shopFilterLabel": "店舗で絞り込む",
+        "shopFilterAll": "すべての店舗",
+        "shopFilterNone": "店舗なし",
+        "groupByLabel": "アイテムのグループ化",
+        "groupByAisle": "売り場順",
+        "groupByShop": "店舗別",
+        "noItemsForShop": "この店舗のアイテムはありません。",
+        "showAllShops": "すべての店舗を表示"
     },
     "meals": {
         "ingredientCount_one": "{{count}} 品の材料",

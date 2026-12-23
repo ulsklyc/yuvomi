@@ -16,11 +16,11 @@ import { checkedOf, heldRows } from '../sync.ts';
 import { placementOf } from '../model.ts';
 import { readOnly, shown } from '../access.ts';
 import { renderShoppingSummary } from './summary.ts';
-import { renderItemMeta, renderItemTags, itemStateLabel, renderItemDetailsMeta, doneRevealContent } from './item-row.ts';
+import { renderItemMeta, renderItemTags, renderPlannedStoreLabel, itemStateLabel, renderItemDetailsMeta, doneRevealContent } from './item-row.ts';
 import { deferredReveal } from '/utils/swipe-reveal.ts';
 import { destroyItemSortables, refreshHandleLabels, wireItemReorder, wireSwipeGestures } from './reorder.ts';
 import { updateCheckedActions } from '../bulk.ts';
-import { toggleCategoryCollapse, toggleTickedSection, mountItems, applyLaneFreeze } from './list.ts';
+import { toggleCategoryCollapse, toggleShopGroupCollapse, toggleTickedSection, renderShopControlsSlot, mountItems, applyLaneFreeze } from './list.ts';
 import type { ShoppingItem } from '../types.ts';
 
 // --------------------------------------------------------
@@ -133,7 +133,7 @@ function previewGroupCounts(listEl: HTMLElement, moves: { row: HTMLElement; to: 
 function focusSuccessor(listEl: HTMLElement, row: HTMLElement, moving: Set<Element>) {
   const zone = row.closest<HTMLElement>('.item-ticked')
     ? Array.from(row.parentElement!.querySelectorAll<HTMLElement>(':scope > .swipe-row'))
-    : Array.from(listEl.querySelectorAll<HTMLElement>('.item-category:not([hidden]) > .row-carrier:not([hidden]) > .swipe-row'));
+    : Array.from(listEl.querySelectorAll<HTMLElement>('.item-category:not([hidden]) > .row-carrier:not([hidden]) > .swipe-row, .item-shop-group:not([hidden]) > .row-carrier:not([hidden]) > .swipe-row'));
   const idx = zone.indexOf(row);
   const stays = (r: HTMLElement) => !moving.has(r);
   const next = zone.slice(idx + 1).find(stays) ?? zone.slice(0, Math.max(idx, 0)).reverse().find(stays);
@@ -183,7 +183,9 @@ export function settleItemPlacements(container: HTMLElement, ids: number[], { an
     if (!row || !plan) return null;
     const groupEl = plan.ticked
       ? listEl.querySelector<HTMLElement>('.item-ticked')
-      : Array.from(listEl.querySelectorAll<HTMLElement>('.item-category')).find((g) => g.dataset.category === plan.category);
+      : plan.shopKey != null
+        ? Array.from(listEl.querySelectorAll<HTMLElement>('.item-shop-group')).find((g) => g.dataset.shopGroup === plan.shopKey)
+        : Array.from(listEl.querySelectorAll<HTMLElement>('.item-category')).find((g) => g.dataset.category === plan.category);
     return { row, plan, to: groupEl?.querySelector<HTMLElement>('.row-carrier') ?? null };
   };
   const due = () => ids.map(locate).filter((m) => m && m.to !== m.row.parentElement) as NonNullable<ReturnType<typeof locate>>[];
@@ -302,13 +304,14 @@ export function refreshItemName(container: HTMLElement, item: ShoppingItem) {
   const main = card!.querySelector<HTMLElement>('.list-row__main');
   const metaEl = main?.querySelector<HTMLElement>('.list-row__meta');
   const detailsMeta = renderItemDetailsMeta(item);
+  const plannedLabel = renderPlannedStoreLabel(item);
   const tags = renderItemTags(item.tags);
 
-  if (detailsMeta !== nothing || tags !== nothing) {
+  if (detailsMeta !== nothing || plannedLabel !== nothing || tags !== nothing) {
     if (!metaEl) {
-      if (main) draw(main, html`<div class="list-row__meta">${detailsMeta}${tags}</div>`, 'beforeend');
+      if (main) draw(main, html`<div class="list-row__meta">${detailsMeta}${plannedLabel}${tags}</div>`, 'beforeend');
     } else {
-      draw(metaEl, html`${detailsMeta}${tags}`);
+      draw(metaEl, html`${detailsMeta}${plannedLabel}${tags}`);
     }
   } else {
     metaEl?.remove();
@@ -342,6 +345,7 @@ export function drawItemIcons(listEl: HTMLElement) {
 }
 
 export function updateItemsList(container: HTMLElement) {
+  renderShopControlsSlot(container);
   const listEl = container.querySelector<HTMLElement>('#items-list');
   if (listEl) {
     // FLIP (Re-Critique 2026-09-28, A4 P2-8): ein abgehakter Artikel sprang
@@ -395,14 +399,24 @@ export function revealHighlightedItem(container: HTMLElement, id: number) {
   // Die angesteuerte Zeile muss stehen, auch wenn sie im ersten Aufbau erst
   // spaeter gekommen waere (utils/row-fill.ts).
   flushRowFill(container.querySelector?.<HTMLElement>('#items-list') ?? null);
-  const el = container.querySelector<HTMLElement>(`.shopping-item[data-item-id="${id}"]`);
+  const find = () => container.querySelector<HTMLElement>(`.shopping-item[data-item-id="${id}"]`);
+  let el = find();
+  // Ein Treffer hinter dem Laden-Filter (#2825): fuer diesen Besuch alles zeigen.
+  if (!el && state.shopFilter !== 'all' && state.items.some((i) => i.id === id)) {
+    state.shopFilter = 'all';
+    updateItemsList(container);
+    flushRowFill(container.querySelector?.<HTMLElement>('#items-list') ?? null);
+    el = find();
+  }
   if (!el) return;
   const rowsEl = el.closest<HTMLElement>('.row-carrier');
   if (rowsEl?.hidden) {
     const group = rowsEl.closest<HTMLElement>('.list-group');
     const toggleBtn = group?.querySelector<HTMLElement>('[data-category-toggle]');
+    const shopBtn = group?.querySelector<HTMLElement>('[data-shop-toggle]');
     const tickedBtn = group?.querySelector<HTMLElement>('[data-ticked-toggle]');
     if (toggleBtn) toggleCategoryCollapse(toggleBtn);
+    else if (shopBtn) toggleShopGroupCollapse(shopBtn);
     else if (tickedBtn) toggleTickedSection(tickedBtn);
     rowsEl.getAnimations?.().forEach((anim) => anim.finish());
   }

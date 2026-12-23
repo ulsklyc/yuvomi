@@ -893,7 +893,17 @@
         "summaryTotal": "합계",
         "estimatedPrice": "~ {{price}}",
         "estimatedPriceAria": "약 {{price}}",
-        "metaSeparator": " · "
+        "metaSeparator": " · ",
+        "plannedStoreLabel": "예정 매장",
+        "plannedStorePlaceholder": "선택 또는 입력",
+        "shopFilterLabel": "매장으로 필터",
+        "shopFilterAll": "모든 매장",
+        "shopFilterNone": "매장 없음",
+        "groupByLabel": "항목 묶기",
+        "groupByAisle": "코너별",
+        "groupByShop": "매장별",
+        "noItemsForShop": "이 매장의 항목이 없습니다.",
+        "showAllShops": "모든 매장 보기"
     },
     "meals": {
         "ingredientCount_one": "재료 {{count}}개",
