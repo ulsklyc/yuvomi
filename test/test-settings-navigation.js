@@ -3474,11 +3474,8 @@ test('Eigenes Modul: Fokus, veraltete Kandidaten, ein Fehler, Persistenz-Hinweis
   assert.equal(heading.attributes.tabindex, '-1', 'fokussierbar, ohne in die Tab-Folge zu geraten');
 
   const installSrc = await readFile(new URL('../public/settings/pages/modules-install.ts', import.meta.url), 'utf8');
-  const flat = installSrc.replace(/\s+/g, ' ');
-  assert.ok(flat.includes("addEventListener('input', () => { clearError(card); clearCandidates(card); });"),
-    'eine neue Adresse verwirft die Kandidaten der alten');
-  assert.ok(flat.includes("if (button !== card.button) { card.resultEl.querySelector('[data-install-open-active]')?.focus(); }"),
-    'nach "Ausgewaehltes installieren" landet der Fokus auf "Aktive Module oeffnen"');
+  // Eine neue Adresse verwirft die Kandidaten der alten, und nach "Ausgewaehltes installieren"
+  // steht der Fokus auf "Aktive Module oeffnen": test:settings-module-lists-browser.
 
   // Verhalten statt Quelltext: die reinen Helfer der Seite (Review Runde 2).
   const {
