@@ -112,7 +112,7 @@ function renderForm(container: HTMLElement, cfg: ImmichConfig) {
     errorHost.replaceChildren();
     try {
       await save();
-      const { preview } = await import('/components/photo-screensaver.js');
+      const { preview } = await import('/components/photo-screensaver.ts');
       if (!await preview()) errorHost.replaceChildren(createInlineError(t('settings.immichPreviewUnavailable')));
     } catch (error) {
       errorHost.replaceChildren(createInlineError(errorSentence(error, 'settings.immichPreviewUnavailable')));

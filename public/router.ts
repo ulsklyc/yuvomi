@@ -24,7 +24,7 @@ import { leaveModalRoute } from '/components/modal.js';
 import { syncPreferencesOnce, startSessionPolling, initPushAndReport, stopThirdPartyModulePolling, displaySettingsSync, syncThirdPartyModules } from '/shell/router/session-sync.ts';
 import { loadReminderStyles, offlineSession } from '/shell/router/offline.ts';
 import { init as initReminders, stop as stopReminders } from '/reminders.ts';
-import { armScreensaver, disarmScreensaver } from '/components/photo-screensaver.js';
+import { armScreensaver, disarmScreensaver } from '/components/photo-screensaver.ts';
 import { showSessionUnreachable } from '/utils/session-unreachable.ts';
 import { rememberLeavingPage, scrollTargetFor, updateNavForEntry } from '/shell/router/scroll-ports.ts';
 import { endPage, renderPage } from '/shell/router/render-page.ts';
@@ -243,7 +243,7 @@ shellNavigation.registerNavigation({
   replacePageFab: replaceShellPageFab,
   clearSession: clearClientSession,
   // Der Router reicht der Seite sein `/preferences` des Starts.
-  // Begruendung in utils/start-handoff.js.
+  // Begruendung in utils/start-handoff.ts.
   takeStartPreferences: () => startHandoff.takePreferences(),
 });
 shellModules.registerModules({
@@ -292,7 +292,7 @@ window.yuvomi = {
   restoreThemeColor: shellTheme.restoreThemeColor,
   showToast,
   // Die Modul-Marke einer Quittung, die erst nach einer Anfrage kommt (R24,
-  // utils/toast-show.js): VOR dem `await` nehmen, als `{ scope }` reichen.
+  // utils/toast-show.ts): VOR dem `await` nehmen, als `{ scope }` reichen.
   feedbackScope,
 };
 

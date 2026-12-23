@@ -65,7 +65,7 @@ export function tabFromQuery(search: string) {
  * Darlehen wechselte, hatte eine Adresse, die einen anderen Reiter nannte.
  * Jetzt schreibt der Wechsel `?tab=` - per replaceState, denn ein Reiter ist
  * kein Ort, zu dem "Zurueck" einzeln fuehren soll. `path` im State, weil der
- * Router ihn bei popstate liest (router.js). Fremde Parameter (`group` aus dem
+ * Router ihn bei popstate liest (shell/router/global-events.ts). Fremde Parameter (`group` aus dem
  * Dashboard-Sprung) bleiben stehen. */
 export function tabSearch(search: string, tab: string) {
   const params = new URLSearchParams(search || '');

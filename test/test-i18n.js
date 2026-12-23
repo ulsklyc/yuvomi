@@ -14,7 +14,7 @@ import { appSources } from './app-sources.js';
 import { routerSource } from './page-files.js';
 
 const LOCALES_DIR = new URL('../public/locales/', import.meta.url);
-const I18N_PATH = new URL('../public/i18n.js', import.meta.url);
+const I18N_PATH = new URL('../public/i18n.ts', import.meta.url);
 const REFERENCE = 'de';
 
 /**

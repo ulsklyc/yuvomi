@@ -433,7 +433,7 @@ export const calState: CalendarPageVars = {
   _monthListQuietUntil: 0,
   _monthSplitQuery: null,
   /**
-   * Die beiden Listener der Seite (Kuerzel aus router.js, 640er-Schwelle) haengen
+   * Die beiden Listener der Seite (Kuerzel aus shell/router/shortcuts.ts, 640er-Schwelle) haengen
    * sich im ersten render() an und bleiben dann: in jedem render() gebunden
    * verdoppelten sie sich mit jedem Besuch, beim Import gebunden waeren sie der
    * Seiteneffekt, den CONTRIBUTING.md fuer Seiten ausschliesst („no side effects

@@ -10,10 +10,12 @@ import { todayKey } from '/shared/date.ts';
 import { vitalMetric } from '/utils/health-vitals.ts';
 import { summarizeReport } from '/utils/health-labs.ts';
 import { activityType } from '/utils/health-activity.ts';
-import { PHASE, predictCycle } from '/shared/health-cycle.js';
+import { PHASE } from '/shared/health-cycle/vocabulary.ts';
+import { predictCycle } from '/shared/health-cycle/prediction.ts';
 import { HEALTH_AREAS, HEALTH_OVERVIEW_ID } from '/utils/health-tabs.ts';
 import { formatFastingDuration } from '/utils/health-fasting.ts';
 import { healthPersonIsOther } from '/utils/health-person.ts';
+import { medicationCurrentOn } from '/utils/health-meds.ts';
 import { healthState } from './state.ts';
 import type { CyclePrediction } from './views/cycle-model.ts';
 import type { ActivityRow, CycleDayLogRow, CyclePeriodRow, CycleSettingsRow, LabReportRow, MedicationRow, PreventionRecordRow, VitalRow } from './types.ts';
@@ -48,7 +50,8 @@ function vitalsStatusText(rows: VitalRow[]) {
 
 /** Die aktiven Medikamente beim Namen - was man sucht, wenn man hineingeht. */
 function medsStatusText(list: MedicationRow[]) {
-  return (list || []).filter((m) => m.active).map((m) => m.name).filter(Boolean).join(', ');
+  const today = todayKey();
+  return (list || []).filter((m) => medicationCurrentOn(m, today)).map((m) => m.name).filter(Boolean).join(', ');
 }
 
 /** Zyklustag und Phase - dieselbe Vorhersage wie Ring und Uebersicht. */

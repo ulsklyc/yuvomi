@@ -71,6 +71,7 @@ export const silent = [
   h`<a href="${safeUrl(link.icon)} ">x</a>`,
   h`<a href="https://example.test/${link.name}">x</a>`,
   h`<a href="mailto:${link.name}">x</a>`,
+  h`<a href="webcal://${link.name}">x</a>`,
   svg`<a><animate attributeName="href" to=${safeUrl(link.url)} dur="1s"></animate></a>`,
   svg`<a><animate attributeName="opacity" values=${link.name} dur="1s"></animate></a>`,
 ];

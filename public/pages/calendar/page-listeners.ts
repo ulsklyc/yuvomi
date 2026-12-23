@@ -1,5 +1,5 @@
 /**
- * The two listeners of the page (shortcuts from router.js, the 640px threshold).
+ * The two listeners of the page (shortcuts from shell/router/shortcuts.ts, the 640px threshold).
  * Part of the calendar page; the entry and the order of the parts: calendar/index.ts.
  */
 

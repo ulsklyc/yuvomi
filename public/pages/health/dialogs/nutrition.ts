@@ -9,7 +9,7 @@ import { live } from 'lit-html/directives/live.js';
 import { t } from '/i18n.js';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { draw, foreign } from '/utils/lit-draw.ts';
-import { scheduleUndoableDelete } from '/utils/ux.js';
+import { scheduleUndoableDelete } from '/utils/undo-delete.ts';
 import { nowDateTimeValue } from '/shared/timezone.ts';
 import { openModal, reportFieldErrors, constraintErrors, refocusAfterRender, dialogInitialFocus, type DialogHandle } from '/components/modal.js';
 import { formRowsTemplate, formRowTemplate, formCompositeTemplate } from '../form-rows.ts';

@@ -131,12 +131,12 @@ export async function renderPage(route: ShellRoute, previousPath: string | null 
     }
 
     // Eine Seite ohne Anmeldung haengt an der App-Wurzel, nie im `main` ihrer
-    // Vorgaengerin (utils/page-mount.js).
+    // Vorgaengerin (utils/page-mount.ts).
     const content = pageMountTarget(route, app);
 
     // Seitenwechsel (Critique 2026-09-26, P2-1): der Tausch laeuft als View
     // Transition, wo der Browser sie kann - alter Inhalt blendet in den neuen,
-    // Navigation, Kopf und Kuechen-Leiste stehen (utils/view-transition.js).
+    // Navigation, Kopf und Kuechen-Leiste stehen (utils/view-transition.ts).
     // Beim Kaltstart gibt es nichts zu ueberblenden.
     const shouldAnimate = Boolean(previousPath);
 
@@ -149,7 +149,7 @@ export async function renderPage(route: ShellRoute, previousPath: string | null 
     // Die inneren Ports des Rueckwegs (D2): genommen, nicht gelesen - eine
     // weiche Navigation danach soll sie nicht erben. Gesetzt werden sie wie
     // `scrollTarget` nach dem Render, und ein Port, dessen Zeilen erst danach
-    // kommen, wird nachgezogen (utils/scroll-restore.js).
+    // kommen, wird nachgezogen (utils/scroll-restore.ts).
     const portTargets = shellState._pendingPortTargets;
     shellState._pendingPortTargets = null;
     let stopPortRestore: (() => void) | null = null;
@@ -212,7 +212,7 @@ export async function renderPage(route: ShellRoute, previousPath: string | null 
       dismissFilterPopovers();
       // DIE RUECKMELDUNG ENDET MIT IHREM MODUL (Critique R22, D18): der Toast
       // "Aufgabe erledigt - Rueckgaengig" wanderte in den Einkauf mit (a2,
-      // Casey). Ihre Handlung gilt (utils/toast-show.js); zwischen den Reitern
+      // Casey). Ihre Handlung gilt (utils/toast-show.ts); zwischen den Reitern
       // der Kueche bleibt sie - die Kueche ist EIN Modul der Navigation. Seit
       // R24 (G0-Shell-P1-2) auch die, die erst NACH dem Wechsel kaeme: der
       // Wechsel macht jede vorher genommene Modul-Marke alt (feedbackScope).
@@ -221,7 +221,7 @@ export async function renderPage(route: ShellRoute, previousPath: string | null 
       // Lebenszyklus-Vertrag (#976): der Router besitzt EIN AbortController je
       // Seitenaufbau und bricht ihn hier ab, wo die Route ersetzt wird. Die
       // Seite bekommt das Signal als `context.signal` und haengt Timer und
-      // Listener daran (Bruecke: utils/page-lifecycle.js). Bis dahin gab es
+      // Listener daran (Bruecke: utils/page-lifecycle.ts). Bis dahin gab es
       // keinen Teardown fuer Seiten - das Dashboard brach seinen Controller nur
       // zu Beginn des NAECHSTEN eigenen render() ab, also nie beim Verlassen:
       // Uhr, stiller Refresh, Wetter- und Wandtimer liefen gegen einen
@@ -262,7 +262,7 @@ export async function renderPage(route: ShellRoute, previousPath: string | null 
         ? { user: routerState.currentUser, page: { ...route.thirdPartyModule.page }, signal: _pageController.signal }
         : { user: routerState.currentUser, signal: _pageController.signal };
       // Ein Rueckweg mit gemerktem Stand: lange Listen zeichnen dann ganz
-      // statt in Happen (utils/row-fill.js) - die Zeilen ueber dem Ziel
+      // statt in Happen (utils/row-fill.ts) - die Zeilen ueber dem Ziel
       // brauchen ihre echte Hoehe. Der synchrone Teil von render() liest es,
       // der Rest nach seinem Daten-await; zurueck nimmt es das Setzen unten.
       noteRestoringScroll(scrollTarget > 0 || Boolean(portTargets));
@@ -276,7 +276,7 @@ export async function renderPage(route: ShellRoute, previousPath: string | null 
 
       // DAS NEUE BILD WARTET AUF DEN INHALT (Critique R21, D1): swapPage haelt
       // das alte Bild, bis dieser Render steht - hoechstens FIRST_RENDER_WAIT_MS
-      // (utils/view-transition.js). Was zum fertigen ersten Bild gehoert, kommt
+      // (utils/view-transition.ts). Was zum fertigen ersten Bild gehoert, kommt
       // deshalb hier schon dazu: der gemerkte Scrollstand des Rueckwegs (sonst
       // zeigte das neue Bild den Seitenanfang und sprang danach) und ein FAB,
       // den die Seite erst mit ihren Daten anlegt. Beides ist idempotent; der
@@ -398,7 +398,7 @@ export async function renderPage(route: ShellRoute, previousPath: string | null 
       });
     }
   } finally {
-    // Die Uebergabe gilt der Seite, die DIESER Start zeichnet (utils/start-handoff.js).
+    // Die Uebergabe gilt der Seite, die DIESER Start zeichnet (utils/start-handoff.ts).
     startHandoff.expirePage();
   }
 }

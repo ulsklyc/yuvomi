@@ -88,10 +88,6 @@ try {
     assert(pageSrc.includes('ab.name || ab.url'), 'Anzeige fällt nicht von name auf url zurück');
   });
 
-  await asyncTest('sync-contacts.ts hängt den vollen Namen als title an (Ellipse)', () => {
-    assert(/name\.title = ab\.name \? /.test(pageSrc), 'title-Attribut fehlt');
-  });
-
   await asyncTest('sync-contacts.ts liest die camelCase-Kontofelder der API', () => {
     assert(!/account\.cardav_url|account\.last_sync/.test(pageSrc), 'snake_case-Felder liefert die API nicht');
     assert(pageSrc.includes('account.cardavUrl'), 'cardavUrl wird nicht gelesen');

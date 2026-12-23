@@ -3,7 +3,7 @@
  */
 
 import { api } from '/api.js';
-import { offerUndo } from '/utils/ux.js';
+import { offerUndo } from '/utils/undo-delete.ts';
 import { t } from '/i18n.js';
 import { seriesDoneText, repeatsElsewhere } from '/utils/task-fields.ts';
 import { errorSentence } from '/utils/friendly-error.ts';

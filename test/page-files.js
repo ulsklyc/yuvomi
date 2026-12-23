@@ -8,10 +8,11 @@
  * and test:page-folders keeps every suite on it.
  */
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { stripTypeScriptTypes } from 'node:module';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readFileSync } from './read-source.js';
 
 export const PAGES_DIR = fileURLToPath(new URL('../public/pages/', import.meta.url));
 
@@ -187,7 +188,7 @@ export function componentSource(name) {
  * @returns {string}
  */
 export function settingsLeafSource(path) {
-  const file = String(path).replace(/^.*\//, '');
+  const file = String(path).replace(/^(?:.*\/)?settings\/pages\//, ''); // a cut sheet keeps its parts in a folder
   const src = readFileSync(join(PAGES_DIR, '../settings/pages', file), 'utf8');
   if (!file.endsWith('.ts')) return src;
   // A type over several lines leaves its line breaks: close them up as well.
@@ -540,4 +541,15 @@ export function joinRouterParts(parts) {
   const lost = ROUTER_LANDMARKS.filter((name) => found(name) !== 1).map((name) => `${name} (${found(name)}x)`);
   assert.deepEqual(lost, [], 'routerSource(): each of these functions stands in the router once');
   return text;
+}
+
+/**
+ * The sheets of the settings as one text: the frame (settings-shell.css, `@layer pages`) and
+ * what stands in a section (settings.css, `@layer legacy`, which imports the first). One sheet
+ * until phase 4 R1; a suite that asks for a rule of the settings, or that none is there, asks
+ * both, so that a rule that moves between them is not lost from its view.
+ * @returns {string}
+ */
+export function settingsStyles() {
+  return ['settings-shell.css', 'settings.css'].map((file) => readFileSync(join(PAGES_DIR, '..', 'styles', file), 'utf8')).join('\n');
 }

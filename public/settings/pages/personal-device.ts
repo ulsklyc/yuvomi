@@ -1,10 +1,12 @@
+import { html } from 'lit-html';
 import { t } from '/i18n.js';
+import { draw } from '/utils/lit-draw.ts';
+import { showToast } from '/utils/toast-show.ts';
 import { getPwaInstallState, onPwaInstallStateChanged, promptPwaInstall } from '/utils/pwa-install.ts';
 import type { SettingsRenderParams } from '/settings/registry.ts';
 
 function renderPage(container: HTMLElement) {
-  container.replaceChildren();
-  container.insertAdjacentHTML('beforeend', `
+  draw(container, html`
     <section class="settings-section">
       <h2 class="settings-section__title">${t('settings.sectionPwa')}</h2>
       <div class="settings-card settings-pwa-card">
@@ -115,13 +117,13 @@ function bindPwaInstall(container: HTMLElement) {
     try {
       const result = await promptPwaInstall();
       if (result.outcome === 'accepted') {
-        window.yuvomi?.showToast(t('settings.pwaInstallAcceptedToast'), 'success');
+        showToast(t('settings.pwaInstallAcceptedToast'), 'success');
       } else if (result.outcome === 'ios') {
-        window.yuvomi?.showToast(t('settings.pwaInstallIosToast'), 'default');
+        showToast(t('settings.pwaInstallIosToast'), 'default');
       } else if (result.outcome === 'installed') {
-        window.yuvomi?.showToast(t('settings.pwaInstallAlreadyInstalledToast'), 'default');
+        showToast(t('settings.pwaInstallAlreadyInstalledToast'), 'default');
       } else if (result.outcome === 'unavailable') {
-        window.yuvomi?.showToast(t('settings.pwaInstallUnavailableToast'), 'warning');
+        showToast(t('settings.pwaInstallUnavailableToast'), 'warning');
       }
     } catch {
       // Das Installationsangebot wirft nur einen Fehler des Browsers, englisch
@@ -139,7 +141,6 @@ export async function render(container: HTMLElement, { user }: SettingsRenderPar
   try {
     renderPage(container);
     bindPwaInstall(container);
-    window.lucide?.createIcons({ el: container });
   } catch (error) {
     container.replaceChildren();
     throw error;

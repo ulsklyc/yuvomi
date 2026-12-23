@@ -2,7 +2,7 @@
  * The rows of the meal read view as lit-html templates.
  * Part of the meals page; the entry and the order of the parts: meals/index.ts.
  *
- * ZWILLING VON utils/read-row.js (readRowHtml): dasselbe Markup, dieselben
+ * ZWILLING VON utils/read-row.ts (readRowHtml): dasselbe Markup, dieselben
  * Klassen - nur als Vorlage, damit Bezeichnung und Wert von lit-html als Text
  * gesetzt werden statt maskiert in einen String. Das Original bleibt fuer die
  * Seiten, die noch Strings bauen (Aufgaben, Vorrat, Einkauf); der

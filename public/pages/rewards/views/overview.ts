@@ -11,10 +11,10 @@ import type { Markup } from '/utils/lit-draw.ts';
 import { rowMenuHtml } from '/utils/row-action.ts';
 import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { pageColumnsFrame } from '/utils/page-columns-frame.ts';
-import { isRedeemable, nextRewardGoal } from '/utils/reward-goal.ts';
+import { isRedeemable, rewardGoal } from '/utils/reward-goal.ts';
 import { state } from '../state.ts';
 import { openLedgerRoute } from '../route.ts';
-import { runCountUps, isAdmin, actingAsDisplay, displayMayRedeemFor, readOnly, fmtPoints, pointsLabel, avatar, emptyState, icons, balances, balanceOf, nextRewardHint, redeemVerb } from '../common.ts';
+import { runCountUps, isAdmin, actingAsDisplay, displayMayRedeemFor, readOnly, fmtPoints, pointsLabel, avatar, emptyState, icons, balances, balanceOf, nextRewardHint, goalBar, goalPicker, wireGoalPickers, redeemVerb } from '../common.ts';
 import { isMoneyRequest, fmtMoney } from '../money/format.ts';
 import { renderRecentLedger, requestNoteHtml } from './ledger.ts';
 import { openRedeemModal, decideRedemption } from '../dialogs/redeem.ts';
@@ -34,7 +34,7 @@ function canAffordAny(balance: number) {
 }
 
 export function renderStandingRow(member: RewardMember): Markup {
-  const hint = nextRewardHint(member.balance);
+  const hint = nextRewardHint(member);
   const canRedeem = actingAsDisplay()
     ? displayMayRedeemFor(member.id)
     : (!readOnly() && (isAdmin() || member.id === state.overview!.me));
@@ -61,17 +61,7 @@ export function renderStandingRow(member: RewardMember): Markup {
       </button>
       <div class="rw-standing__progress">
         ${hint ? html`
-          <!-- DER BALKEN IST EIN PROGRESSBAR (Critique 2026-08-10). Er hatte
-               weder Rolle noch Wert: die Textzeile darunter rettete die
-               Information, der Balken selbst existierte fuer Screenreader
-               nicht. aria-valuetext traegt dieselbe Zeile, damit die Ansage
-               "37 von 60 Punkten" lautet und nicht "62 Prozent" - der Prozent-
-               wert ist hier die Ableitung, nicht die Aussage. -->
-          <div class="rw-progress__track" role="progressbar"
-               aria-label="${t('rewards.progressLabel')}"
-               aria-valuenow="${Math.round(Math.max(0, Math.min(100, hint.pct)))}"
-               aria-valuemin="0" aria-valuemax="100"
-               aria-valuetext="${hint.label}"><div class="rw-progress__fill" style="--rw-progress:${Math.max(0, Math.min(1, hint.pct / 100))}"></div></div>
+          ${goalBar(hint)}
           <p class="rw-progress__label" aria-hidden="true">${hint.label}</p>`
         : html`<p class="rw-progress__label rw-progress__label--muted">${t('rewards.noRewardsYet')}</p>`}
       </div>
@@ -93,11 +83,11 @@ export function renderStandingRow(member: RewardMember): Markup {
  * Stand reicht. Kein Spiel-Look (rewards.css Kopf): keine Konfetti, keine
  * Sterne, der Modulton nur im Zeichen des Ziels - der Fuellstand traegt wie
  * ueberall die Stimme. Dieselbe Zielwahl wie Zeile und Kachel
- * (`nextRewardHint`, utils/reward-goal.js). */
+ * (`nextRewardHint`, utils/reward-goal.ts). */
 export function renderOwnCard(member: RewardMember): Markup {
-  const hint = nextRewardHint(member.balance);
-  const goal = Number(member.balance) >= 0 ? nextRewardGoal(member.balance, state.catalog) : null;
-  const target = goal && !goal.reached ? (goal.target as RewardItem) : null;
+  const hint = nextRewardHint(member);
+  const goal = Number(member.balance) >= 0 ? rewardGoal(member.balance, state.catalog, member.goal_id) : null;
+  const target = goal?.target ? (goal.target as RewardItem) : null;
   const canRedeem = !readOnly() && canAffordAny(member.balance);
   const prev = state.prevBalances?.get(member.id);
   const startVal = typeof prev === 'number' ? prev : member.balance;
@@ -108,11 +98,7 @@ export function renderOwnCard(member: RewardMember): Markup {
           <span class="rw-own__target-cost">${pointsLabel(target.cost)}</span>
         </p>` : nothing;
   const progress = hint ? html`
-        <div class="rw-progress__track rw-own__track" role="progressbar"
-             aria-label="${t('rewards.progressLabel')}"
-             aria-valuenow="${Math.round(Math.max(0, Math.min(100, hint.pct)))}"
-             aria-valuemin="0" aria-valuemax="100"
-             aria-valuetext="${hint.label}"><div class="rw-progress__fill" style="--rw-progress:${Math.max(0, Math.min(1, hint.pct / 100))}"></div></div>
+        ${goalBar(hint, ' rw-own__track')}
         <p class="rw-own__hint" aria-hidden="true">${hint.label}</p>`
     : html`<p class="rw-own__hint rw-own__hint--muted">${t('rewards.noRewardsYet')}</p>`;
   return html`
@@ -123,7 +109,7 @@ export function renderOwnCard(member: RewardMember): Markup {
             <strong class="rw-own__value" data-countup=${member.balance} data-from=${startVal}>${fmtPoints(startVal)}</strong>
             <span class="rw-own__unit">${t('rewards.pointsUnit')}</span>
           </p>
-          <div class="rw-own__goal">${targetHtml}${progress}</div>
+          <div class="rw-own__goal">${targetHtml}${progress}${goalPicker(member)}</div>
           <div class="rw-own__actions">
             ${/* „DEINE BUCHUNGEN", NICHT EIN DRITTES „VERLAUF" (R22 S9, Critique a2,
                  Persona Emma): Reiter, Seitenspalte und dieser Knopf hiessen
@@ -314,6 +300,7 @@ export function renderOverview(el: HTMLElement) {
 
 function wireOverview(el: HTMLElement) {
   installPopoverMenus(el);
+  wireGoalPickers(el);
   el.querySelector('.rw-section__more')?.addEventListener('click', openLedgerRoute);
   el.querySelector('[data-action="manage-participants"]')?.addEventListener('click', openParticipantsModal);
   el.querySelectorAll<HTMLElement>('.rw-redeem-open').forEach((btn) => {

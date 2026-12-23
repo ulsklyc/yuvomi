@@ -1,5 +1,8 @@
+import { html } from 'lit-html';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
+import { draw, elementsOf, foreign } from '/utils/lit-draw.ts';
+import { showToast } from '/utils/toast-show.ts';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { confirmModal, refocusAfterRender } from '/components/modal.js';
 import {
@@ -7,7 +10,7 @@ import {
   createInlineError,
   createRetryState,
   createStatusSummary,
-  settingRowHtml,
+  settingRowTemplate,
 } from '/settings/components.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { errorSentence, loadErrorSentence } from '/utils/friendly-error.ts';
@@ -16,63 +19,15 @@ import type { SettingsRenderParams } from '/settings/registry.ts';
 type DmsAccount = { id: string; name: string; base_url: string };
 type DmsTestResult = { ok?: boolean; status?: number };
 
-function showToast(message: string, tone = 'default') {
-  window.yuvomi?.showToast(message, tone);
-}
-
-function buildAddForm(container: HTMLElement) {
-  const form = document.createElement('form');
-  form.className = 'settings-form settings-form--compact';
-  form.id = 'dms-form';
-  form.noValidate = true;
-  form.autocomplete = 'off';
-  form.insertAdjacentHTML('beforeend', `
-    ${/* EIN FORMULAR-DIALEKT (R19, Einstellungen B7): Anbieter, Name,
-         Adresse, Organisation und Token als Zeilen der Gruppe. */ ''}
-    <div class="row-carrier settings-group">
-      ${settingRowHtml({
-        label: t('settings.dmsProvider'), labelFor: 'dms-provider',
-        control: `<select class="form-input" id="dms-provider">
-          <option value="paperless">${t('settings.dmsProviderPaperless')}</option>
-          <option value="papra">${t('settings.dmsProviderPapra')}</option>
-        </select>`,
-      })}
-      ${settingRowHtml({
-        label: t('settings.dmsName'), labelFor: 'dms-name', labelExtra: REQUIRED_MARK,
-        control: `<input class="form-input" type="text" id="dms-name" maxlength="100" required />`,
-      })}
-      ${settingRowHtml({
-        label: t('settings.dmsBaseUrl'), labelFor: 'dms-url', labelExtra: REQUIRED_MARK,
-        control: `<input class="form-input" type="url" id="dms-url" required placeholder="https://..." />`,
-      })}
-      ${settingRowHtml({
-        label: t('settings.dmsOrgId'), labelFor: 'dms-org-id',
-        attrs: { id: 'dms-org-group', hidden: true },
-        control: `<input class="form-input" type="text" id="dms-org-id" maxlength="200" />`,
-      })}
-      ${settingRowHtml({
-        label: t('settings.dmsToken'), labelFor: 'dms-token', labelExtra: REQUIRED_MARK,
-        control: `<input class="form-input" type="password" id="dms-token" required autocomplete="new-password" />`,
-      })}
-    </div>
-    <div id="dms-form-error-host"></div>
-    <div class="settings-form-actions">
-      <button type="submit" class="btn btn--primary">${t('settings.dmsAddBtn')}</button>
-    </div>
-  `);
-
-  const providerSelect = form.querySelector<HTMLSelectElement>('#dms-provider')!;
-  const orgGroup = form.querySelector<HTMLElement>('#dms-org-group')!;
-  const orgInput = form.querySelector<HTMLInputElement>('#dms-org-id')!;
-  providerSelect.addEventListener('change', () => {
+function buildAddForm(container: HTMLElement): HTMLElement {
+  const chooseProvider = () => {
     const isPapra = providerSelect.value === 'papra';
     orgGroup.hidden = !isPapra;
     orgInput.required = isPapra;
-  });
+  };
 
-  form.addEventListener('submit', async (event) => {
+  const submit = async (event: SubmitEvent) => {
     event.preventDefault();
-    const errorHost = form.querySelector<HTMLElement>('#dms-form-error-host')!;
     errorHost.replaceChildren();
     const provider = providerSelect.value;
     const name = form.querySelector<HTMLInputElement>('#dms-name')!.value.trim();
@@ -83,8 +38,7 @@ function buildAddForm(container: HTMLElement) {
     try {
       await api.post('/documents/dms/accounts', payload);
       form.reset();
-      orgGroup.hidden = true;
-      orgInput.required = false;
+      chooseProvider();
       showToast(t('settings.dmsConnected'), 'success');
       await reloadAfterSave(() => loadDmsAccounts(container));
     } catch (err) {
@@ -92,21 +46,53 @@ function buildAddForm(container: HTMLElement) {
       // Server nennt den Fall (#1909), das Formular prueft selbst nichts.
       errorHost.replaceChildren(createInlineError(errorSentence(err)));
     }
-  });
+  };
 
+  const [form] = elementsOf(html`<form id="dms-form" class="settings-form settings-form--compact" novalidate autocomplete="off" @submit=${submit}>
+    ${/* EIN FORMULAR-DIALEKT (R19, Einstellungen B7): Anbieter, Name,
+         Adresse, Organisation und Token als Zeilen der Gruppe. */ ''}
+    <div class="row-carrier settings-group">
+      ${settingRowTemplate({
+        label: t('settings.dmsProvider'), labelFor: 'dms-provider',
+        control: html`<select class="form-input" id="dms-provider" @change=${chooseProvider}>
+          <option value="paperless">${t('settings.dmsProviderPaperless')}</option>
+          <option value="papra">${t('settings.dmsProviderPapra')}</option>
+        </select>`,
+      })}
+      ${settingRowTemplate({
+        label: t('settings.dmsName'), labelFor: 'dms-name', labelExtra: foreign(REQUIRED_MARK),
+        control: html`<input class="form-input" type="text" id="dms-name" maxlength="100" required>`,
+      })}
+      ${settingRowTemplate({
+        label: t('settings.dmsBaseUrl'), labelFor: 'dms-url', labelExtra: foreign(REQUIRED_MARK),
+        control: html`<input class="form-input" type="url" id="dms-url" required placeholder="https://...">`,
+      })}
+      ${settingRowTemplate({
+        label: t('settings.dmsOrgId'), labelFor: 'dms-org-id', id: 'dms-org-group', hidden: true,
+        control: html`<input class="form-input" type="text" id="dms-org-id" maxlength="200">`,
+      })}
+      ${settingRowTemplate({
+        label: t('settings.dmsToken'), labelFor: 'dms-token', labelExtra: foreign(REQUIRED_MARK),
+        control: html`<input class="form-input" type="password" id="dms-token" required autocomplete="new-password">`,
+      })}
+    </div>
+    <div id="dms-form-error-host"></div>
+    <div class="settings-form-actions">
+      <button type="submit" class="btn btn--primary">${t('settings.dmsAddBtn')}</button>
+    </div>
+  </form>`) as HTMLFormElement[];
+  const providerSelect = form.querySelector<HTMLSelectElement>('#dms-provider')!;
+  const orgGroup = form.querySelector<HTMLElement>('#dms-org-group')!;
+  const orgInput = form.querySelector<HTMLInputElement>('#dms-org-id')!;
+  const errorHost = form.querySelector<HTMLElement>('#dms-form-error-host')!;
   return form;
 }
 
-function renderAccount(listEl: HTMLElement, account: DmsAccount, reload: () => Promise<void>) {
-  const actions = document.createElement('div');
-  actions.className = 'dms-account-meta';
-
-  const testBtn = document.createElement('button');
-  testBtn.type = 'button';
-  testBtn.className = 'btn btn--secondary btn--sm';
-  testBtn.textContent = t('settings.dmsTestBtn');
-  testBtn.addEventListener('click', async () => {
-    testBtn.disabled = true;
+function accountCard(account: DmsAccount, reload: () => Promise<void>): HTMLElement {
+  const test = async (event: Event) => {
+    // `currentTarget` is gone after the first await.
+    const button = event.currentTarget as HTMLButtonElement;
+    button.disabled = true;
     try {
       const res = await api.post(`/documents/dms/accounts/${account.id}/test`);
       const result: DmsTestResult = res.data ?? {};
@@ -118,16 +104,11 @@ function renderAccount(listEl: HTMLElement, account: DmsAccount, reload: () => P
     } catch (err) {
       showToast(errorSentence(err), 'danger');
     } finally {
-      testBtn.disabled = false;
+      button.disabled = false;
     }
-  });
-  actions.appendChild(testBtn);
+  };
 
-  const delBtn = document.createElement('button');
-  delBtn.type = 'button';
-  delBtn.className = 'btn btn--danger btn--sm';
-  delBtn.textContent = t('settings.dmsRemove');
-  delBtn.addEventListener('click', async () => {
+  const remove = async () => {
     if (!await confirmModal(t('settings.dmsRemoveConfirm'),
       { danger: true, detail: t('settings.dmsRemoveConfirmDetail') })) return;
     try {
@@ -137,9 +118,11 @@ function renderAccount(listEl: HTMLElement, account: DmsAccount, reload: () => P
     } catch (err) {
       showToast(errorSentence(err), 'danger');
     }
-  });
-  actions.appendChild(delBtn);
+  };
 
+  const [actions] = elementsOf(html`<div class="dms-account-meta"
+    ><button type="button" class="btn btn--secondary btn--sm" @click=${test}>${t('settings.dmsTestBtn')}</button><button type="button"
+      class="btn btn--danger btn--sm" @click=${remove}>${t('settings.dmsRemove')}</button></div>`);
   const card = createStatusSummary({
     title: account.name,
     status: account.base_url,
@@ -147,15 +130,13 @@ function renderAccount(listEl: HTMLElement, account: DmsAccount, reload: () => P
     tone: 'neutral',
     action: actions,
   });
-  card.className += ' dms-account-item';
+  card.classList.add('dms-account-item');
   card.dataset.id = account.id;
-
-  listEl.appendChild(card);
+  return card;
 }
 
 function renderPage(container: HTMLElement) {
-  container.replaceChildren();
-  container.insertAdjacentHTML('beforeend', `
+  draw(container, html`
     <section class="settings-section">
       <h2 class="settings-section__title">${t('settings.dmsTitle')}</h2>
       <div class="settings-card" id="dms-card">
@@ -187,17 +168,9 @@ async function loadDmsAccounts(container: HTMLElement) {
     return;
   }
 
-  listEl.replaceChildren();
-  if (!accounts.length) {
-    const empty = document.createElement('p');
-    empty.className = 'dms-account-empty form-hint';
-    empty.textContent = t('settings.dmsNone');
-    listEl.appendChild(empty);
-  } else {
-    for (const account of accounts) {
-      renderAccount(listEl, account, reload);
-    }
-  }
+  draw(listEl, accounts.length
+    ? html`${accounts.map((account) => accountCard(account, reload))}`
+    : html`<p class="dms-account-empty form-hint">${t('settings.dmsNone')}</p>`);
 
   const addForm = buildAddForm(container);
   if (accounts.length) {
@@ -210,12 +183,10 @@ async function loadDmsAccounts(container: HTMLElement) {
   } else {
     addHost.replaceChildren(addForm);
   }
-
-  window.lucide?.createIcons({ el: container });
 }
 
 export async function render(container: HTMLElement, { user }: SettingsRenderParams = {}) {
+  void user;
   renderPage(container);
   await loadDmsAccounts(container);
-  window.lucide?.createIcons({ el: container });
 }

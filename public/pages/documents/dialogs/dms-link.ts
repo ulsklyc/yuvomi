@@ -400,7 +400,7 @@ function openDmsPreview({ item, src, canOpen, onLink }: { item: DmsSearchItem; s
 
   panel.appendChild(layer);
   // Die Auswahl darunter ist gesperrt, solange die Vorschau offen ist
-  // (utils/background-inert.js); freigegeben VOR der Fokus-Rueckgabe.
+  // (utils/background-inert.ts); freigegeben VOR der Fokus-Rueckgabe.
   releaseBackground = inertOutside(layer);
   if (window.lucide) lucide.createIcons({ el: layer });
   close.focus();

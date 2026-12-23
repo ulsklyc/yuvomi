@@ -41,7 +41,7 @@ export function formatWeekLabel(monday: string) {
   // "28.12. - 03.01." bleibt trotzdem eindeutig genug fuer den Kopf einer
   // Seite, die ohnehin "diese Woche" zeigt.
   // Breit (R23, D11): das Jahr hoechstens einmal und nur ausserhalb des
-  // laufenden - "19.10.2026 - 25.10.2026" trug es doppelt (utils/date-format.js).
+  // laufenden - "19.10.2026 - 25.10.2026" trug es doppelt (utils/date-format.ts).
   if (!narrow) return dateRangeText(monday, sunday);
   return `${formatDayMonth(monday)} - ${formatDayMonth(sunday)}`;
 }
@@ -54,7 +54,7 @@ export function formatWeekLabel(monday: string) {
  * EINE gehaltene `MediaQueryList` statt eines
  * `window.matchMedia(...).addEventListener(...)` in einem Rutsch: ohne
  * gehaltene Referenz darf die Engine die Liste einsammeln, und der Listener
- * verstummt irgendwann still - dasselbe Muster wie router.js' `darkSchemeQuery`.
+ * verstummt irgendwann still - dasselbe Muster wie shell/router/page-style.ts' `darkSchemeQuery`.
  * Modul-Top-Level statt in `render()`: `render()` laeuft bei jeder Navigation
  * zur Seite neu, ein dort gebundener Listener wuerde sich mit jedem Besuch
  * verdoppeln.
@@ -96,7 +96,7 @@ _narrowWeekLabelQuery?.addEventListener('change', onNarrowWeekLabelQueryChange);
  * Quelltext zu lesen.
  */
 export function weekNavHtml() {
-  // Markup und Reihenfolge kommen aus dem EINEN Baustein (utils/period-stepper.js).
+  // Markup und Reihenfolge kommen aus dem EINEN Baustein (utils/period-stepper.ts).
   const keys = periodArrowKeys();
   return periodStepperHtml({
     prev: { id: 'week-prev', label: t('meals.prevWeek'), keys: keys.prev },

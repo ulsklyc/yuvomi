@@ -23,10 +23,11 @@
 import test from 'node:test';
 import { markupOf } from './lit-markup.js';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
 import { appSources } from './app-sources.js';
 import { routerSource } from './page-files.js';
+import { readFileSync } from './read-source.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -419,7 +420,7 @@ test('Avatar-Stapel und Personenauswahl (components/user-multi-select.ts)', asyn
   assert.ok(!SHOWS(ums.renderAvatarStack([user], { size: 16 }), '수'), 'unter 20px bleibt die Scheibe ohne Text');
 });
 
-test('Ueberlappungszeichen (utils/seal-pair.js)', async () => {
+test('Ueberlappungszeichen (utils/seal-pair.ts)', async () => {
   const { isSoloHousehold } = await import('../public/utils/household.ts');
   const { whoMark } = await import('../public/utils/seal-pair.ts');
   assert.equal(isSoloHousehold(), false, 'ohne gezaehlten Haushalt erscheint das Zeichen');
@@ -429,7 +430,7 @@ test('Ueberlappungszeichen (utils/seal-pair.js)', async () => {
 });
 
 test('Kontozeile der Seitenleiste (router.ts)', () => {
-  // router.js laesst sich hier nicht laden (der Loader stubt seine Nachbarn),
+  // shell/router/sidebar-account.ts laesst sich hier nicht laden (der Loader stubt seine Nachbarn),
   // also laeuft die Funktion selbst: ihr Quelltext, mit dem ECHTEN Helfer.
   const router = routerSource();
   assert.match(router, /^import \{ initials \} from '\/utils\/initials\.(?:js|ts)';$/m, 'der Router laedt den Helfer');

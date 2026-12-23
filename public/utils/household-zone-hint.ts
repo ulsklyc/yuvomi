@@ -170,6 +170,12 @@ export function zonePrompt(prefs: ZonePrefs | null, user: ZoneUser | null | unde
 
 let _prefs: ZonePrefs | null = null;
 
+/** #3591: eine 200 ohne `data` (Login-Seite eines Proxys) ist ein Fehler, kein leerer Stand. */
+function readable(response: { data?: ZonePrefs | null } | null | undefined): ZonePrefs {
+  if (!response?.data) throw new Error('preferences_unreadable');
+  return response.data;
+}
+
 function pick(data: unknown): ZonePrefs | null {
   if (!data || typeof data !== 'object') return null;
   // Fehlende Felder bleiben `undefined` - siehe `zoneMismatch`.
@@ -221,7 +227,7 @@ export function noteZoneDecision(timezone: string | null | undefined): void {
 /**
  * Die Anzeige auf die Zone des Haushalts stellen und offene Ansichten neu
  * zeichnen - dasselbe Paar, das das Auswahlfeld der Einstellungen nach seinem
- * Speichern ausloest (router.js haengt an `timezone-changed`).
+ * Speichern ausloest (shell/router/nav-update.ts haengt an `timezone-changed`).
  */
 function mirror(timezone: string | null | undefined): void {
   setDisplayTimeZone(timezone ?? null);
@@ -246,17 +252,17 @@ function mirror(timezone: string | null | undefined): void {
  * @param deps
  */
 export async function adoptZone(zone: string, { api, respectDismissed = false }: AdoptZoneDeps): Promise<{ adopted: boolean; timezone: string | null }> {
-  const current = (await api.get('/preferences'))?.data;
-  if (current && current.timezone) {
+  const current = readable(await api.get('/preferences'));
+  if (current.timezone) {
     _prefs = pick(current);
     mirror(current.timezone);
     return { adopted: false, timezone: current.timezone };
   }
-  if (respectDismissed && current?.timezone_hint_dismissed === true) {
+  if (respectDismissed && current.timezone_hint_dismissed === true) {
     _prefs = pick(current);
     return { adopted: false, timezone: null };
   }
-  const saved = (await api.put('/preferences', { timezone: zone }))?.data ?? {};
+  const saved = readable(await api.put('/preferences', { timezone: zone }));
   const timezone = saved.timezone ?? null;
   _prefs = pick({ ...saved, timezone });
   mirror(timezone);
@@ -269,12 +275,12 @@ export async function adoptZone(zone: string, { api, respectDismissed = false }:
  * @param deps
  */
 export async function keepZone({ api }: KeepZoneDeps): Promise<void> {
-  const saved = (await api.put('/preferences', { timezone_hint_dismissed: true }))?.data;
+  const saved = readable(await api.put('/preferences', { timezone_hint_dismissed: true }));
   _prefs = { ...(_prefs ?? {}), timezone_hint_dismissed: true };
   // Hat inzwischen ein anderer Admin eine Zone gewaehlt, traegt die Antwort
   // sie. Der Hinweis geht hier ohnehin - die Anzeige muss der Zone dann aber
   // folgen, sonst rechnete diese Sitzung bis zum Neuladen in der des Browsers.
-  if (saved?.timezone) {
+  if (saved.timezone) {
     _prefs = pick(saved);
     mirror(saved.timezone);
   }

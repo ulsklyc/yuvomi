@@ -4,7 +4,7 @@
  *        ich sie umschreiben, wie heisst ihre Kategorie, wie liest sich ihre
  *        Faelligkeit. Reine Funktionen ohne DOM und ohne Seiten-State.
  * Abhaengigkeiten: i18n.js (t, Datums-/Zeitformate), utils/date.js,
- *                  utils/timezone.js, utils/document-preview.js
+ *                  utils/timezone.js, utils/document-preview.ts
  *
  * Warum eigene Datei: Diese Regeln beantworten dieselbe Frage in der Liste, in
  * der Leseansicht und - seit die Uebersicht dieselbe Leseansicht oeffnet - auch
@@ -243,7 +243,7 @@ export function docMime(doc: DocumentLike): string {
 }
 
 // Vorschaubar -> /preview (inline), sonst /download. Welche Typen das sind, steht
-// einmal in utils/document-preview.js, nicht hier.
+// einmal in utils/document-preview.ts, nicht hier.
 export function docHref(doc: DocumentWithId): string {
   return isPreviewable(doc.mime_type)
     ? `/api/v1/documents/${doc.id}/preview`
@@ -299,7 +299,7 @@ export function formatDueDate(dateStr: string | null | undefined, timeStr: strin
    * einzige Angabe, die nichts beitrug: eine Aufgabe, die dieses Jahr fällig
    * ist, sagt mit „11.08." dasselbe in 35px weniger.
    *
-   * Seit R23 sagt das `dateText` (utils/date-format.js) fuer die ganze App:
+   * Seit R23 sagt das `dateText` (utils/date-format.ts) fuer die ganze App:
    * Reihenfolge und Trenner der Datumsformat-Praeferenz, das Jahr nur
    * ausserhalb des laufenden. */
   const dateLabel = dateText(dayKey, { today: todayDay });

@@ -49,7 +49,7 @@ export interface VitalSeriesMark extends ChannelValues {
   max?: ChannelValues;
 }
 
-/** Die Serie einer Messart, wie `computeVitalSeries` (utils/health-vitals.js) sie liefert. */
+/** Die Serie einer Messart, wie `computeVitalSeries` (utils/health-vitals.ts) sie liefert. */
 export interface VitalSeries {
   type: string;
   range: string;

@@ -45,7 +45,7 @@ const miniAppend = MiniElement.prototype.append;
 MiniElement.prototype.append = function append(/** @type {unknown[]} */ ...nodes) {
   miniAppend.call(this, ...nodes.map((n) => (typeof n === 'string' || n instanceof MiniElement || n instanceof MiniText ? n : { outerHTML: nodesMarkup([n]) })));
 };
-// Der Einkauf importiert showToast aus utils/toast-show.js; der Loader-Stub
+// Der Einkauf importiert showToast aus utils/toast-show.ts; der Loader-Stub
 // (test-browser-loader.mjs) reicht den Aufruf an dieses window.yuvomi weiter.
 globalThis.window.yuvomi = { showToast() {}, ...globalThis.window.yuvomi };
 globalThis.window.innerWidth = 1280;
@@ -57,7 +57,7 @@ globalThis.window.matchMedia = (query) => {
   return min ? { matches: globalThis.window.innerWidth >= Number(min[1]), addEventListener() {}, removeEventListener() {} } : matchMedia0(query);
 };
 
-// Die echte Sammel-Pille (utils/bulk-pill.js) setzt Klassen ueber `classList`;
+// Die echte Sammel-Pille (utils/bulk-pill.ts) setzt Klassen ueber `classList`;
 // der Mini-DOM kennt nur das Attribut. Ein duenner Aufsatz darauf, damit das
 // Markup, das sie baut, im `class`-Attribut ankommt und lesbar bleibt.
 Object.defineProperty(MiniElement.prototype, 'classList', {
@@ -640,7 +640,7 @@ test('Vorrat: der Handler schickt ohne Einkaufsrecht nichts - nicht einmal die L
 /* PR #1673 Review: der Loesch-Wisch der Vorratszeile (R16 2b) kam ohne Frage
  * nach dem Recht. Mit `pantry: read` verschwand die Zeile optimistisch, das
  * DELETE endete im 403, und sie kam mit Fehler zurueck. Regel 3 in
- * utils/module-access.js: kein Panel, keine Verdrahtung. Gegen den Stand davor
+ * utils/module-access.ts: kein Panel, keine Verdrahtung. Gegen den Stand davor
  * rot gelaufen. */
 test('Vorrat: ohne Schreibrecht kein Loeschen-Panel und kein verdrahteter Wisch', async () => {
   const VORRAT_LESEN = { pantry: 'read', shopping: 'write' };
@@ -683,7 +683,7 @@ test('Vorrat: ohne Schreibrecht kein Loeschen-Panel und kein verdrahteter Wisch'
  * Loesch-Wisch. Mit `pantry: read` blieben der Stepper, der Bearbeiten-Dialog
  * (aus Liste und Nebenpanel, samt Speichern und Loeschen), das Anlegen aus dem
  * Leerzustand und die Lagerort-Verwaltung stehen - jede Handlung endete im 403.
- * Regeln 2, 7 und 9 in utils/module-access.js. Gegen den Stand davor rot
+ * Regeln 2, 7 und 9 in utils/module-access.ts. Gegen den Stand davor rot
  * gelaufen (dort nur um die Testflaeche in `__test` ergaenzt). */
 const NUR_VORRAT_LESEN = { pantry: 'read', shopping: 'write' };
 const NUR_LESEN = { pantry: 'read', shopping: 'read' };
@@ -918,7 +918,7 @@ test('CSS: eine Zeile ohne Geste zeigt keinen Wisch-Chevron', () => {
 /**
  * `render()` als Programm: ein Container, der sein Markup sammelt und die
  * Knoten liefert, nach denen die Seite fragt, dazu die Antworten der Ladewege.
- * Der FAB wird ueber `document.getElementById` gesucht (utils/fab.js) - er ist
+ * Der FAB wird ueber `document.getElementById` gesucht (utils/fab.ts) - er ist
  * nur da, wenn render() ihn wirklich gezeichnet hat, wie im echten DOM.
  */
 async function seite(modules, { search = '', items = [artikel()], lists = [LISTE], closest = () => null } = {}) {

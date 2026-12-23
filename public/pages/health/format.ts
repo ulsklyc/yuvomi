@@ -7,7 +7,7 @@ import { t, getNumberFormat } from '/i18n.js';
 import { moodStep, splitDuration } from '/utils/health-vitals.ts';
 
 /**
- * Eine Messart aus VITAL_METRICS (utils/health-vitals.js), so weit die
+ * Eine Messart aus VITAL_METRICS (utils/health-vitals.ts), so weit die
  * Gesundheitsseite sie liest. Die Quelle bleibt das eingefrorene Array dort;
  * `format` und die Grenzen sind je Metrik optional.
  */

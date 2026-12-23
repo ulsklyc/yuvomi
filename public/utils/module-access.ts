@@ -69,7 +69,7 @@
  * 4. WANDTABLETT: eine Ausnahme, die ERLAUBNIS steuert, kommt nur aus
  *    `server/display-scopes.js` (`DISPLAY_WRITE_ROUTES`), und jede betroffene
  *    Stelle fragt `actingAsDisplay()` ZUERST (#1209). `DISPLAY_ACTING_MODULES`
- *    in `router.js` steuert nur einen Hinweistext - wer daraus eine Erlaubnis
+ *    in `shell/router/render-page.ts` steuert nur einen Hinweistext - wer daraus eine Erlaubnis
  *    ableitet, baut die zweite Wahrheit. Dieser Helfer kennt das Display
  *    nicht: die Rechte aus `/auth/me` stehen dort schon auf read/none, aber fuer
  *    Module ohne Rechte-Eintrag (dashboard, weather) sagt er `write`, waehrend

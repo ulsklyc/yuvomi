@@ -1,5 +1,6 @@
+import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.ts';
+import { draw, type Markup } from '/utils/lit-draw.ts';
 import { getPreferences, savePreferences, type Preferences } from '/settings/preferences-cache.ts';
 import {
   HOUSEHOLD_WEATHER_SCOPE as SCOPE,
@@ -8,9 +9,10 @@ import {
   openWeatherManual,
   readWeatherLocation,
   reportMissingWeatherPlace,
-  weatherLocationFieldsHtml,
+  weatherLocationFields,
 } from '/settings/weather-location.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
+import { showToast } from '/utils/toast-show.ts';
 import type { SettingsRenderParams, SettingsUser } from '/settings/registry.ts';
 
 type WeatherSource = {
@@ -58,9 +60,9 @@ export function canRemoveStoredWeather(weatherSource: WeatherSource) {
  * WebDAV gewinnt hier die Datenbank: das Formular darunter bleibt offen, und
  * wer speichert, uebersteuert die `.env`.
  */
-export function weatherSourceHtml(weatherSource: WeatherSource) {
+export function weatherSourceLines(weatherSource: WeatherSource): Markup {
   const connected = weatherSource.provider === 'open-meteo';
-  const status = `
+  const status = html`
         <div class="settings-sync-info">
           <span class="form-label">${t('settings.weatherActiveProvider')}</span>
           <span class="settings-sync-info__status${connected ? ' settings-sync-info__status--connected' : ''}">
@@ -73,10 +75,10 @@ export function weatherSourceHtml(weatherSource: WeatherSource) {
   const coords = lat && lon ? `${lat}, ${lon}` : '';
   const location = city && coords ? `${city} (${coords})` : (city || coords);
   const vars = provider === 'openweathermap' ? 'OPENWEATHER_*' : 'WEATHER_*';
-  return `${status}
+  return html`${status}
         <div class="settings-sync-info">
           <span class="form-label">${t('settings.weatherEnvLocationLabel')}</span>
-          <span class="settings-sync-info__status">${esc(location)}</span>
+          <span class="settings-sync-info__status">${location}</span>
         </div>
         <div class="settings-sync-info">
           <span class="form-label">${t('settings.weatherUnitsLabel')}</span>
@@ -87,17 +89,16 @@ export function weatherSourceHtml(weatherSource: WeatherSource) {
 
 function renderPage(container: HTMLElement, preferences: Preferences) {
   const weatherSource = weatherSourceOf(preferences);
-  container.replaceChildren();
-  container.insertAdjacentHTML('beforeend', `
+  draw(container, html`
     <section class="settings-section">
       <h2 class="settings-section__title">${t('settings.sectionWeather')}</h2>
       <div class="settings-card">
         <h3 class="settings-card__title">${t('settings.weatherTitle')}</h3>
         <p class="settings-card-description">${t('settings.weatherDescription')}</p>
-        ${weatherSourceHtml(weatherSource)}
+        ${weatherSourceLines(weatherSource)}
 
         <form class="settings-form settings-form--compact" id="weather-form" novalidate autocomplete="off">
-          ${weatherLocationFieldsHtml({
+          ${weatherLocationFields({
             scope: SCOPE,
             values: {
               lat: preferences.weather_lat,
@@ -110,13 +111,13 @@ function renderPage(container: HTMLElement, preferences: Preferences) {
           <p class="form-hint">${t('settings.weatherSwitchHint')}</p>
           ${/* WETTER AN ZWEI ORTEN, GEGENSEITIG VERWIESEN (R22, D13): der
                Satz nannte "Mein Wetter" schon, jetzt fuehrt er auch hin. */ ''}
-          <p class="form-hint" id="weather-personal">${esc(t('settings.householdWeatherOverrideHint'))}
-            <a href="/settings/personal/weather" id="weather-personal-link">${esc(t('settings.pageWeather'))}</a></p>
+          <p class="form-hint" id="weather-personal">${t('settings.householdWeatherOverrideHint')}
+            <a href="/settings/personal/weather" id="weather-personal-link">${t('settings.pageWeather')}</a></p>
           <div id="weather-form-error" class="form-error" role="alert" hidden></div>
           <div class="settings-form-actions">
-            ${canRemoveStoredWeather(weatherSource) ? `
+            ${canRemoveStoredWeather(weatherSource) ? html`
               <button type="button" class="btn btn--danger" id="weather-remove-btn">${t('settings.weatherRemove')}</button>
-            ` : ''}
+            ` : nothing}
             <button type="submit" class="btn btn--primary">${t('settings.weatherSave')}</button>
           </div>
         </form>
@@ -150,7 +151,7 @@ function bindWeatherEvents(container: HTMLElement, user: SettingsUser | null | u
         weather_provider: 'open-meteo',
         weather_auto_locate: location.auto_locate,
       });
-      window.yuvomi?.showToast(t('settings.weatherSaved'), 'success');
+      showToast(t('settings.weatherSaved'), 'success');
       await render(container, { user });
     } catch (error) {
       errorElement.textContent = errorSentence(error, 'settings.preferenceSaveFailed');
@@ -164,13 +165,13 @@ function bindWeatherEvents(container: HTMLElement, user: SettingsUser | null | u
       // weiter, und die `.env`-Werte kaemen nie wieder zum Zug.
       await savePreferences({ weather_provider: null, weather_lat: null, weather_lon: null, weather_city: '' });
       const next = weatherSourceOf(await getPreferences());
-      window.yuvomi?.showToast(
+      showToast(
         next.source === 'env' ? t('settings.weatherRemovedEnv') : t('settings.weatherRemoved'),
         'success',
       );
       await render(container, { user });
     } catch (error) {
-      window.yuvomi?.showToast(errorSentence(error, 'settings.preferenceSaveFailed'), 'danger');
+      showToast(errorSentence(error, 'settings.preferenceSaveFailed'), 'danger');
     }
   });
 
@@ -181,5 +182,4 @@ export async function render(container: HTMLElement, { user }: SettingsRenderPar
   const preferences = await getPreferences();
   renderPage(container, preferences);
   bindWeatherEvents(container, user);
-  window.lucide?.createIcons({ el: container });
 }

@@ -112,7 +112,7 @@ export function renderScheduleWidget(schedule: ScheduleData | null | undefined, 
       ? shiftTypeLabel(type)
       : t('schedule.freeDay');
     const swatchColor = type ? type.color : 'var(--color-border)';
-    // Eigene Punkt-Klasse statt `.schedule-swatch` (schedule.css): router.js
+    // Eigene Punkt-Klasse statt `.schedule-swatch` (schedule.css): shell/router/page-style.ts
     // laedt pro Route nur das CSS des eigenen Moduls nach - auf `/` liegt
     // dashboard.css, schedule.css nie. Ein geteilter Klassenname waere eine
     // unsichtbare Abhaengigkeit zwischen zwei Stylesheets, die nie gemeinsam

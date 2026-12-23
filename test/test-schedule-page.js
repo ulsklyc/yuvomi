@@ -529,7 +529,7 @@ test('die Uebersicht oeffnet auf der laufenden Stunde und auf heute; Blaettern b
     assert.equal(port().scrollLeft, 2 * 130, 'heute (Mittwoch) gleich hinter der Achse');
     assert.equal(at(page.container, '.schedule-overview__head').scrollLeft, 2 * 130, 'die Tageskoepfe mit');
     assert.equal(at(page.doc, '#main-content').scrollTop ?? 0, 0, 'nur der Port rollt (Scan)');
-    // Der Kopf ist der des Kalenders (utils/time-grid.js): sieben Tageskoepfe,
+    // Der Kopf ist der des Kalenders (utils/time-grid.ts): sieben Tageskoepfe,
     // heute als aktuelles Datum im Heute-Kreis.
     const heads = [...page.container.querySelectorAll('.schedule-overview__head .week-view__day-header')];
     assert.equal(heads.length, 7);

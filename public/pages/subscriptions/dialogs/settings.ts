@@ -29,7 +29,7 @@ class AmountInput extends ElementAttributes {
 }
 
 /**
- * The attributes of an amount field (`amountInputAttrs()` of utils/amount-field.js, a run of
+ * The attributes of an amount field (`amountInputAttrs()` of utils/amount-field.ts, a run of
  * attributes as a string) on a template's `<input>`: the same six, in the same order.
  */
 export const amountInput = directive(AmountInput);
