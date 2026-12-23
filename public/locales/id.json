@@ -2936,6 +2936,7 @@
         "holidaySyncBtn": "Sinkronkan sekarang",
         "holidaySynced": "Hari libur disinkronkan.",
         "holidaySyncError": "Sinkronisasi gagal.",
+        "holidaySyncIncomplete": "Tidak semua hari libur dapat dimuat. Nanti akan dicoba lagi secara otomatis.",
         "holidayLastSync": "Terakhir: {{date}}",
         "holidayNeverSynced": "Belum disinkronkan",
         "holidayCountryRequired": "Pilih negara terlebih dahulu.",
@@ -3958,6 +3959,7 @@
         "contactLinkLabel": "Tautkan ke kontak",
         "contactLinkNone": "Tidak ada",
         "contactLinkHint": "Kedua entri lalu saling mengarah. Tanggalnya tetap terpisah.",
+        "contactLinkHintFollows": "Tanggal mengikuti kontak sampai Anda mengubahnya di sini.",
         "contactSuggestLabel": "Kontak",
         "contactSuggestValue": "Ada kontak dengan nama yang sama, tetapi belum ditautkan.",
         "linkContact": "Tautkan",
@@ -5438,6 +5440,7 @@
             "deleteConfirmDetail": "Semua konsumsi yang sudah dikonfirmasi ikut hilang, dan kepatuhan minum obat dihitung tanpa data itu. Tidak ada yang bisa dipulihkan.",
             "doseSaved": "Entri diperbarui.",
             "doseError": "Entri tidak dapat disimpan.",
+            "endDateInvalid": "Masukkan tanggal yang valid atau kosongkan kolom.",
             "nameRequired": "Nama wajib diisi.",
             "noMeds": "Belum ada obat.",
             "logTitle": "Log konsumsi",
@@ -5462,6 +5465,7 @@
                 "pending": "Terbuka"
             },
             "badge": {
+                "ended": "Selesai",
                 "prn": "Jika perlu",
                 "inactive": "Tidak aktif"
             },
@@ -5471,6 +5475,8 @@
                 "out": "Habis"
             },
             "field": {
+                "endDate": "Diminum hingga",
+                "endDateHint": "Hari terakhir diminum. Setelah itu tidak ada dosis atau pengingat.",
                 "name": "Nama",
                 "dosageText": "Dosis",
                 "form": "Bentuk",

@@ -15,6 +15,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { CLASSIC_SCRIPTS, COPY_LIST, FACADES, NOT_COPIED, OFFLINE_EXCLUDED, matchesEntry } from '../scripts/build/static-files.ts';
+import { isStylePart } from '../scripts/build/css-parts.ts';
 import { copiedFiles, sourceFiles } from '../scripts/build/vite-plugins.ts';
 import { withoutHtmlComments } from './source-text.js';
 import { DIST, distModules } from './dist-build.js';
@@ -23,12 +24,14 @@ const PUBLIC = fileURLToPath(new URL('../public/', import.meta.url));
 // Was git kennt oder nicht ignoriert - dieselbe Sicht wie das Kopier-Plugin.
 const files = sourceFiles(PUBLIC);
 
+// Teile eines geschnittenen Blatts (styles/<name>/<teil>.css) gehen in ihrem Blatt auf; dass jedes
+// Teil in einer Liste steht, prueft der Einsetzer selbst (test:css-parts).
 test('jede Datei unter public/ ist gebuendelt, kopiert oder als nicht kopiert benannt', () => {
   const bundled = new Set(distModules().filter((m) => m.startsWith('public/')).map((m) => m.slice('public/'.length)));
   assert.ok(bundled.size >= 250, `nur ${bundled.size} gebuendelte Quellmodule - modules.json wird nicht mehr geschrieben`);
   const notCopied = new Set(NOT_COPIED.map((e) => e.path));
   const copied = new Set(copiedFiles(PUBLIC));
-  const orphans = files.filter((rel) => !bundled.has(rel) && !copied.has(rel) && !notCopied.has(rel));
+  const orphans = files.filter((rel) => !bundled.has(rel) && !copied.has(rel) && !notCopied.has(rel) && !isStylePart(rel));
   assert.deepEqual(orphans, [],
     'Diese Dateien erreicht weder ein `import` noch die Kopierliste (scripts/build/static-files.ts) - '
     + 'sie fehlten in dist/, im Image und im Tarball. Auf die Liste setzen oder nach NOT_COPIED mit Grund');

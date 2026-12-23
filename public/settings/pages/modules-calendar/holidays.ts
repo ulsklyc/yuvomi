@@ -19,6 +19,7 @@ import {
   countrySchoolHolidaysAvailable,
   ensureHolidayLayerSelection,
   groupLookupAfterSubdivisions,
+  holidayPlaceNeedsSync,
   isHolidayCountryResolved,
   isHolidayValueResolved,
   localizeHolidayCountries,
@@ -428,6 +429,18 @@ async function restorePlace(country: string | null | undefined, {
   }
 }
 
+/** Holt die Termine. Wahr, wenn alle da sind; eine Luecke steht hier, fuer beide Aufrufer (#3621). */
+async function syncHolidays(container: ParentNode) {
+  const response = await api.post('/preferences/holidays/sync', {});
+  const lastSyncLabel = container.querySelector('#holiday-last-sync-label');
+  if (lastSyncLabel && response?.data?.last_sync) {
+    lastSyncLabel.textContent = formatSyncTime(response.data.last_sync);
+  }
+  const complete = response?.data?.incomplete !== true;
+  if (!complete) showToast(t('settings.holidaySyncIncomplete'), 'warning');
+  return complete;
+}
+
 export async function bindHolidays(container: HTMLElement, preferences: Preferences) {
   const nodes = holidayNodes(container);
   const {
@@ -547,24 +560,35 @@ export async function bindHolidays(container: HTMLElement, preferences: Preferen
   // Gruppe und Farben bleiben im Formular - sie haengen aneinander.
   bindHolidayLayerSwitches({ showPublic, showSchool, publicColorGroup, schoolColorGroup });
 
-  /** Speichert das ganze Formular und merkt sich den Ort als gespeichert. */
+  /** Speichert das ganze Formular und merkt sich den Ort als gespeichert. Sagt, ob dessen Termine noch fehlen. */
   const saveHolidays = async () => {
     const data = holidayPreferenceData(container, discoveryState);
+    const needsSync = holidayPlaceNeedsSync(data, discoveryState);
     await savePreferences(data);
     discoveryState.persistedCountry = data.holiday_country;
     discoveryState.persistedSubdivision = data.holiday_subdivision;
     discoveryState.persistedGroup = data.holiday_group;
+    return needsSync;
   };
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     errorElement.hidden = true;
+    let needsSync = false;
     try {
-      await saveHolidays();
+      needsSync = await saveHolidays();
       showToast(t('settings.holidaySaved'), 'success');
     } catch (error) {
       errorElement.textContent = errorSentence(error, 'settings.preferenceSaveFailed');
       errorElement.hidden = false;
+      return;
+    }
+    if (!needsSync) return;
+    // Gespeichert ist der Ort schon; scheitert der Abruf, holt ihn der naechste Lauf nach.
+    try {
+      await syncHolidays(container);
+    } catch (error) {
+      showToast(errorSentence(error, 'settings.holidaySyncError'), 'danger');
     }
   });
 
@@ -586,12 +610,7 @@ export async function bindHolidays(container: HTMLElement, preferences: Preferen
     syncButton.disabled = true;
     try {
       await saveHolidays();
-      const response = await api.post('/preferences/holidays/sync', {});
-      const lastSyncLabel = container.querySelector('#holiday-last-sync-label');
-      if (lastSyncLabel && response?.data?.last_sync) {
-        lastSyncLabel.textContent = formatSyncTime(response.data.last_sync);
-      }
-      showToast(t('settings.holidaySynced'), 'success');
+      if (await syncHolidays(container)) showToast(t('settings.holidaySynced'), 'success');
     } catch (error) {
       showToast(errorSentence(error, 'settings.holidaySyncError'), 'danger');
     } finally {

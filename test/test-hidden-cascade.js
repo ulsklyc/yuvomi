@@ -68,12 +68,13 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { stripTypeScriptTypes } from 'node:module';
 import { eachRule } from './css-rules.js';
 import { withoutCommentsKeepingLines } from './source-text.js';
 import { appSources, appSourceAsJs } from './app-sources.js';
 import { routerSource } from './page-files.js';
+import { readFileSync } from './read-source.js';
 
 const STYLES = new URL('../public/styles/', import.meta.url);
 

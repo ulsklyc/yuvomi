@@ -8,10 +8,11 @@
  * and test:page-folders keeps every suite on it.
  */
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { stripTypeScriptTypes } from 'node:module';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readFileSync } from './read-source.js';
 
 export const PAGES_DIR = fileURLToPath(new URL('../public/pages/', import.meta.url));
 

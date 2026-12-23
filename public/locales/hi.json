@@ -2918,6 +2918,7 @@
         "holidaySyncBtn": "अभी सिंक करें",
         "holidaySynced": "अवकाश सिंक हो गए।",
         "holidaySyncError": "सिंक विफल रहा।",
+        "holidaySyncIncomplete": "सभी अवकाश लोड नहीं हो सके। बाद में अपने आप फिर से कोशिश की जाएगी।",
         "holidayLastSync": "अंतिम सिंक: {{date}}",
         "holidayNeverSynced": "अभी तक सिंक नहीं हुआ",
         "holidayCountryRequired": "कृपया पहले एक देश चुनें।",
@@ -3999,6 +4000,7 @@
         "contactLinkLabel": "संपर्क से जोड़ें",
         "contactLinkNone": "कोई नहीं",
         "contactLinkHint": "तब दोनों प्रविष्टियाँ एक-दूसरे तक ले जाती हैं। तारीख अलग रहती है।",
+        "contactLinkHintFollows": "जब तक आप तारीख यहाँ नहीं बदलते, वह संपर्क के अनुसार रहती है।",
         "contactSuggestLabel": "संपर्क",
         "contactSuggestValue": "इसी नाम का एक संपर्क है, पर जुड़ा नहीं है।",
         "linkContact": "जोड़ें",
@@ -5438,6 +5440,7 @@
             "deleteConfirmDetail": "सभी पुष्ट खुराकें भी चली जाती हैं, और नियमितता की गणना आगे उनके बिना होगी। इनमें से कुछ भी वापस नहीं लाया जा सकता।",
             "doseSaved": "प्रविष्टि अपडेट की गई।",
             "doseError": "प्रविष्टि सहेजी नहीं जा सकी।",
+            "endDateInvalid": "मान्य तारीख डालें या खाली छोड़ें।",
             "nameRequired": "नाम आवश्यक है।",
             "noMeds": "अभी तक कोई दवा नहीं।",
             "logTitle": "सेवन लॉग",
@@ -5462,6 +5465,7 @@
                 "pending": "लंबित"
             },
             "badge": {
+                "ended": "समाप्त",
                 "prn": "आवश्यकता पड़ने पर",
                 "inactive": "निष्क्रिय"
             },
@@ -5471,6 +5475,8 @@
                 "out": "खत्म"
             },
             "field": {
+                "endDate": "कब तक लें",
+                "endDateHint": "दवा लेने का आखिरी दिन। उसके बाद कोई खुराक या रिमाइंडर नहीं।",
                 "name": "नाम",
                 "dosageText": "खुराक",
                 "form": "रूप",

@@ -721,17 +721,26 @@ async function openCalendar(preferences = {}) {
   sheet.answer(`GET ${HOLIDAYS}/countries`, { data: COUNTRIES });
   for (const [country, data] of Object.entries(REGIONS)) sheet.answer(`GET ${HOLIDAYS}/subdivisions/${country}`, { data });
   for (const [place, data] of Object.entries(GROUPS)) sheet.answer(`GET ${HOLIDAYS}/groups/${place}`, { data });
+  sheet.answer(`POST ${HOLIDAYS}/sync`, { data: { last_sync: '2026-11-20T08:00:00Z' } });
   await hands.open(CALENDAR, { ...PLACE, ...preferences });
 }
 /** The options of a select. @param {string} selector */
 const options = (selector) => sheet.page.$$eval(`${selector} option`, (all) => all.map((el) => el.textContent?.trim()));
 const regionsCame = (/** @type {number} */ count) => sheet.until('the regions came', (sel, n) => document.querySelectorAll(`${sel} option`).length === n + 1, REGION, count);
 const groupShows = (/** @type {boolean} */ shows) => sheet.until(`the group ${shows ? 'shows' : 'is gone'}`, (sel, want) => Boolean(document.querySelector(sel)?.checkVisibility()) === want, GROUP, shows);
-/** What the form sends: [country, region, group]. */
-async function savedPlace() {
+/** What the form sends; its dates are fetched right behind it only for another place (#3575). @param {boolean} another */
+async function savedForm(another) {
   hands.savesAs();
   await sheet.submit('#holidays-form');
-  const body = await hands.saved();
+  const [save, ...more] = await sheet.writes(another ? 2 : 1);
+  await hands.quiet();
+  assert.deepEqual([save, ...more, ...sheet.takeWrites()].map(({ method, path }) => `${method} ${path}`),
+    ['PUT /preferences', ...(another ? [`POST ${HOLIDAYS}/sync`] : [])]);
+  return save.body;
+}
+/** What the form sends: [country, region, group]. @param {{ another?: boolean }} [opts] */
+async function savedPlace({ another = false } = {}) {
+  const body = await savedForm(another);
   return [body.holiday_country, body.holiday_subdivision, body.holiday_group];
 }
 
@@ -817,9 +826,7 @@ test('the country speaks the language of the page; region and group follow it, a
   assert.deepEqual(await options(GROUP), [await sheet.t('settings.holidayGroupNone'), 'Bern <deutsch>', 'Bern français']);
   await sheet.choose(GROUP, 'CH-BE-FR');
 
-  hands.savesAs();
-  await sheet.submit('#holidays-form');
-  assert.deepEqual(await hands.saved(), {
+  assert.deepEqual(await savedForm(true), {
     holiday_country: 'CH', holiday_subdivision: 'CH-BE', holiday_group: 'CH-BE-FR', holiday_show_public: true, holiday_show_school: false,
     holiday_public_color: PLACE.holiday_public_color, holiday_school_color: PLACE.holiday_school_color,
   });
@@ -829,7 +836,7 @@ test('the country speaks the language of the page; region and group follow it, a
   await sheet.choose(REGION, 'CH-ZH');
   await groupShows(false);
   await hands.quiet();
-  assert.deepEqual(await savedPlace(), ['CH', 'CH-ZH', null]);
+  assert.deepEqual(await savedPlace({ another: true }), ['CH', 'CH-ZH', null]);
   await hands.told('settings.holidaySaved');
 
   hands.refuses();
@@ -857,7 +864,7 @@ test('what is stored comes back into the form; a country without regions brings 
   await sheet.release();
   await regionsCame(2);
   await hands.quiet();
-  assert.deepEqual(await savedPlace(), ['DE', null, null]);
+  assert.deepEqual(await savedPlace({ another: true }), ['DE', null, null]);
 });
 
 test('a source that does not answer takes nothing that is stored (PR #1186)', async () => {
@@ -990,10 +997,42 @@ test('a colour is picked for each layer and goes with the form', async () => {
   }
   assert.notEqual(picked.public, picked.school);
   assert.deepEqual([picked.public === PLACE.holiday_public_color, picked.school === PLACE.holiday_school_color], [false, false]);
-  hands.savesAs();
-  await sheet.submit('#holidays-form');
-  const body = await hands.saved();
+  const body = await savedForm(false);
   assert.deepEqual([body.holiday_public_color, body.holiday_school_color], [picked.public, picked.school]);
+});
+
+test('the dates of another place come with saving it; a gap and a failure are said, and the place stays saved (#3575, #3621)', async () => {
+  const last = async () => (await sheet.see('#holiday-last-sync-label'))?.text;
+  await openCalendar({ holiday_country: 'DE' });
+  await regionsCame(2);
+  const never = await last();
+  await sheet.choose(REGION, 'DE-HE');
+  assert.deepEqual(await savedPlace({ another: true }), ['DE', 'DE-HE', null]);
+  assert.deepEqual(await sheet.takeToasts(), [['success', await sheet.t('settings.holidaySaved')]]);
+  assert.notEqual(await last(), never, 'the sheet says when they came');
+
+  sheet.answer(`POST ${HOLIDAYS}/sync`, { data: { last_sync: '2026-11-20T08:00:00Z', incomplete: true } });
+  await sheet.choose(REGION, 'DE-BY');
+  await savedPlace({ another: true });
+  const gap = ['warning', await sheet.t('settings.holidaySyncIncomplete')];
+  assert.deepEqual(await sheet.takeToasts(), [['success', await sheet.t('settings.holidaySaved')], gap]);
+  await sheet.click('#holiday-sync-btn');
+  await sheet.writes(2);
+  await hands.usable('#holiday-sync-btn');
+  assert.deepEqual(await sheet.takeToasts(), [gap], 'no success over a gap');
+
+  sheet.answer(`POST ${HOLIDAYS}/sync`, refusal(), 500);
+  await sheet.choose(REGION, 'DE-HE');
+  await savedPlace({ another: true });
+  const [, failure] = await sheet.takeToasts();
+  assert.deepEqual([failure[0], failure[1].includes('SERVER TEXT'), (await sheet.see('#holidays-form-error'))?.shown], ['danger', false, false]);
+  assert.deepEqual(await savedPlace(), ['DE', 'DE-HE', null], 'the place is stored, so the next save fetches nothing');
+
+  await openCalendar({ holiday_show_public: false });
+  await hands.usable(COUNTRY);
+  await sheet.choose(COUNTRY, 'DE');
+  await regionsCame(2);
+  assert.deepEqual(await savedPlace(), ['DE', null, null], 'without a layer there is nothing to fetch');
 });
 
 test('fetching the holidays needs a country, turns a layer on, saves first and says when it ran', async () => {

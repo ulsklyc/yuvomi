@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { HEALTH_ROUTES, HEALTH_AREAS, isHealthRoute } from '../public/utils/health-tabs.ts';
 import { setPermissions, canUseFasting, clearPermissions } from '../public/permissions.ts';
 import { sheet } from './css-cascade.js';
+import { readFileSync } from './read-source.js';
 
 test('fasting route and area are capability gated', () => {
   assert.ok(HEALTH_ROUTES.includes('/health/fasting'));

@@ -2918,6 +2918,7 @@
         "holidaySyncBtn": "Szinkronizálás most",
         "holidaySynced": "Ünnepek szinkronizálva.",
         "holidaySyncError": "Szinkronizálás sikertelen.",
+        "holidaySyncIncomplete": "Nem sikerült minden ünnepet betölteni. Később automatikusan újra megpróbáljuk.",
         "holidayLastSync": "Utolsó szinkronizálás: {{date}}",
         "holidayNeverSynced": "Még nem szinkronizálva",
         "holidayCountryRequired": "Először válasszon egy országot.",
@@ -3940,6 +3941,7 @@
         "contactLinkLabel": "Összekapcsolás névjeggyel",
         "contactLinkNone": "Nincs",
         "contactLinkHint": "A két bejegyzés ezután egymásra mutat. A dátum külön marad.",
+        "contactLinkHintFollows": "A dátum követi a névjegyet, amíg itt meg nem változtatod.",
         "contactSuggestLabel": "Névjegy",
         "contactSuggestValue": "Egy névjegy ugyanezt a nevet viseli, de nincs összekapcsolva.",
         "linkContact": "Összekapcsolás",
@@ -5438,6 +5440,7 @@
             "deleteConfirmDetail": "Az összes visszaigazolt bevétel is eltűnik, és a szedési fegyelem ezentúl nélkülük számolódik. Ebből semmi nem állítható vissza.",
             "doseSaved": "Bejegyzés frissítve.",
             "doseError": "A bejegyzés nem menthető.",
+            "endDateInvalid": "Adj meg érvényes dátumot, vagy hagyd üresen a mezőt.",
             "nameRequired": "A név kötelező.",
             "noMeds": "Még nincsenek gyógyszerek.",
             "logTitle": "Bevételi napló",
@@ -5462,6 +5465,7 @@
                 "pending": "Függőben"
             },
             "badge": {
+                "ended": "Lejárt",
                 "prn": "Szükség szerint",
                 "inactive": "Inaktív"
             },
@@ -5471,6 +5475,8 @@
                 "out": "Elfogyott"
             },
             "field": {
+                "endDate": "Szedés vége",
+                "endDateHint": "Az utolsó nap, amikor be kell venni. Utána nincs adag és emlékeztető.",
                 "name": "Név",
                 "dosageText": "Adag",
                 "form": "Forma",

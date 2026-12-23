@@ -30,11 +30,11 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { createContext, runInContext } from 'node:vm';
 import { eachRule } from './css-rules.js';
 import { sheet, token, elementOf, PHONE, DESKTOP } from './css-cascade.js';
 import { routerSource } from './page-files.js';
+import { readFileSync } from './read-source.js';
 
 /* ===========================================================================
  * DOM-Doppel

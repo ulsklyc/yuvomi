@@ -11,10 +11,10 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 
 import { eachRule } from './css-rules.js';
 import { routerSource, settingsLeafSource } from './page-files.js';
+import { readFileSync } from './read-source.js';
 
 /**
  * Attrappen statt DOM-Knoten: flagField/showAuthError/hideAuthError lesen nur

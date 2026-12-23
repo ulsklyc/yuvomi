@@ -2918,6 +2918,7 @@
         "holidaySyncBtn": "今すぐ同期",
         "holidaySynced": "祝日を同期しました。",
         "holidaySyncError": "同期に失敗しました。",
+        "holidaySyncIncomplete": "一部の祝日を読み込めませんでした。後ほど自動的に再試行します。",
         "holidayLastSync": "最終同期: {{date}}",
         "holidayNeverSynced": "まだ同期されていません",
         "holidayCountryRequired": "最初に国を選択してください。",
@@ -3999,6 +4000,7 @@
         "contactLinkLabel": "連絡先とリンク",
         "contactLinkNone": "なし",
         "contactLinkHint": "2つの項目が互いにたどれるようになります。日付は別々のままです。",
+        "contactLinkHintFollows": "ここで変更するまで、日付は連絡先に合わせて更新されます。",
         "contactSuggestLabel": "連絡先",
         "contactSuggestValue": "同じ名前の連絡先がありますが、リンクされていません。",
         "linkContact": "リンク",
@@ -5438,6 +5440,7 @@
             "deleteConfirmDetail": "確認済みの服用記録もすべて消え、服薬遵守の集計は今後それらを含めずに計算されます。いずれも復元できません。",
             "doseSaved": "記録を更新しました。",
             "doseError": "記録を保存できませんでした。",
+            "endDateInvalid": "有効な日付を入力するか、空欄にしてください。",
             "nameRequired": "名前は必須です。",
             "noMeds": "薬はまだありません。",
             "logTitle": "服用記録",
@@ -5462,6 +5465,7 @@
                 "pending": "未対応"
             },
             "badge": {
+                "ended": "終了",
                 "prn": "必要時",
                 "inactive": "無効"
             },
@@ -5471,6 +5475,8 @@
                 "out": "残りなし"
             },
             "field": {
+                "endDate": "服用終了日",
+                "endDateHint": "服用する最後の日です。それ以降は服用予定もリマインダーもありません。",
                 "name": "名前",
                 "dosageText": "用量",
                 "form": "剤形",

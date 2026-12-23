@@ -24,10 +24,10 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
 import { pageSourceFiles } from './page-files.js';
 import { CHART, AXIS_GAP, chartGridMarkup, fitChartGutter, watchChartGutters } from '../public/utils/chart.ts';
+import { readFileSync } from './read-source.js';
 
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
 const panelRules = [...eachRule(read('../public/styles/panel.css'))].filter((rule) => rule.at.length === 0);

@@ -2918,6 +2918,7 @@
         "holidaySyncBtn": "立即同步",
         "holidaySynced": "节假日已同步。",
         "holidaySyncError": "同步失败。",
+        "holidaySyncIncomplete": "部分节假日无法加载。稍后会自动重试。",
         "holidayLastSync": "上次同步：{{date}}",
         "holidayNeverSynced": "尚未同步",
         "holidayCountryRequired": "请先选择一个国家/地区。",
@@ -3999,6 +4000,7 @@
         "contactLinkLabel": "关联联系人",
         "contactLinkNone": "无",
         "contactLinkHint": "两个条目将可以互相跳转。日期仍各自独立。",
+        "contactLinkHintFollows": "在你于此处修改之前，日期会随联系人更新。",
         "contactSuggestLabel": "联系人",
         "contactSuggestValue": "有一位同名联系人，但尚未关联。",
         "linkContact": "关联",
@@ -5438,6 +5440,7 @@
             "deleteConfirmDetail": "所有已确认的服药记录也会一并消失，依从性统计今后将不再计入这些数据。这些内容都无法恢复。",
             "doseSaved": "记录已更新。",
             "doseError": "无法保存记录。",
+            "endDateInvalid": "请输入有效日期或留空。",
             "nameRequired": "名称为必填项。",
             "noMeds": "暂无药物。",
             "logTitle": "服药记录",
@@ -5462,6 +5465,7 @@
                 "pending": "待处理"
             },
             "badge": {
+                "ended": "已结束",
                 "prn": "按需",
                 "inactive": "已停用"
             },
@@ -5471,6 +5475,8 @@
                 "out": "已用完"
             },
             "field": {
+                "endDate": "服用至",
+                "endDateHint": "最后一天服用的日期。之后不再有剂量或提醒。",
                 "name": "名称",
                 "dosageText": "剂量",
                 "form": "剂型",

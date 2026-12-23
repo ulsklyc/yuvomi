@@ -11,11 +11,12 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FLOOR, appSourceAsJs, appSourceDirs, appSources, readAppSource } from './app-sources.js';
 import { tempDir } from './tmp-dir.js';
+import { readFileSync } from './read-source.js';
 
 const REPO = fileURLToPath(new URL('..', import.meta.url));
 
@@ -185,6 +186,7 @@ const EXEMPT = {
   'test/page-golden-pages.js': [1, 'loads the page specs in test/page-golden/, which stay JavaScript'],
   'test/serve-public.js': [1, 'reads the lit-html package in node_modules'],
   'test/test-browser-specifiers.js': [1, 'lists the suites in test/, which stay JavaScript'],
+  'test/test-css-parts.js': [1, 'lists the suites and helpers in test/'],
   'test/test-docs-landing.js': [1, 'walks server/, with .ts'],
   'test/test-frontend-audit.js': [1, 'lists tools/installer/, with .ts and .html, next to appSources()'],
   'test/test-language-lists.js': [1, 'walks server/, public/ and tools/ in one go, with .ts'],

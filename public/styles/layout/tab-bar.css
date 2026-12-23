@@ -1,0 +1,307 @@
+/* Part of layout.css, which lists the parts in cascade order. */
+@layer legacy {
+/* --------------------------------------------------------
+ * Bottom Navigation (Mobil + Tablet)
+ *
+ * Kompakte Bar mit pillenförmigen Icon-Wells und lesbaren Labels.
+ * Leichter Blur-Effekt für Glassmorphismus.
+ * -------------------------------------------------------- */
+.nav-bottom {
+  /* Absolut an der Unterkante von .app-shell statt position: fixed -
+   * zuverlässiger auf iOS PWA. position: fixed kann durch will-change:
+   * transform in iOS-Compositor-Layern falsch referenziert werden. Die Shell
+   * ist 100dvh hoch und `position: relative`, ihre Unterkante IST der
+   * Viewport-Bottom - dieselbe Garantie wie als Flex-Kind.
+   *
+   * UEBER DEM INHALT, NICHT DARUNTER (Kopfregel mobil, 2026-09-26). Bis dahin
+   * stand hier ein Flex-Kind (`position: relative; flex-shrink: 0`): es nahm
+   * dem Scrollport seine Zone ab, unter dem Glas lief nie Inhalt, und die
+   * Kapsel war Glas ueber leerem Grund (A1 P1-3, A8). Aus dem Fluss genommen
+   * reicht `.app-content` bis zur Unterkante, die Kapsel schwebt ueber dem,
+   * was darunter scrollt, und `--nav-tail` (oben bei den Summanden) haelt das
+   * Seitenende ueber ihr. FAB, Toasts und Mehr-Blatt rechnen weiter mit
+   * `--nav-bottom-height` ab dem Viewport-Bottom und stehen unveraendert.
+   * Guard: test:mobile-chrome.
+   *
+   * Liquid Glass: die Bar selbst ist eine transparente Zone; das
+   * Glas-Material trägt die schwebende Kapsel .nav-bottom__items. Der
+   * gleitende Indikator bleibt Kind von .nav-bottom und misst echte Rects
+   * (positionTabIndicator) — die Kapsel-Margins rechnen sich automatisch ein. */
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  width: 100%;
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  /* Kein `view-transition-name` hier - auch nicht waehrend des Seitenwechsels
+   * (R18): er steht dann an der Kapsel selbst (Abschnitt Seiten-Uebergang).
+   * An der Zone machte er sie zur Backdrop Root, und die Kapsel darin blurrte
+   * nichts. */
+  /* Der seitliche Rand der ZONE ist auf --space-2 gefallen, als der FAB in die
+   * Kapsel zog: sechs Ziele teilen sich jetzt eine Breite, die vorher fuenf
+   * trugen, und 8px Rand sehen auf einem 375er-Telefon genauso freistehend aus
+   * wie 12 - sie sind nur nicht mehr da, wo die Labels sie brauchen. */
+  padding: var(--space-2) var(--nav-bar-gutter) calc(var(--safe-area-inset-bottom) + var(--space-2));
+  z-index: var(--z-nav);
+  /* Die Zone ist Luft, keine Flaeche: seit Inhalt unter ihr laeuft, gehoert
+   * ein Tipp auf den Streifen neben oder ueber der Kapsel der Zeile darunter.
+   * Treffer nimmt nur die Kapsel an (`.nav-bottom__items`). */
+  pointer-events: none;
+}
+
+/* ── Items-Reihe: die schwebende Glas-Kapsel ── */
+.nav-bottom__items {
+  display: flex;
+  /* min-height statt fixer Höhe: lange Labels (de/fr, z. B. „Haushaltsbuch",
+   * „Paramètres") dürfen die Bar auf zwei Zeilen wachsen lassen, statt zu
+   * clippen. Kurze Labels behalten die kompakte Höhe. */
+  min-height: var(--nav-height-mobile);
+  width: 100%;
+  max-width: var(--nav-capsule-max);
+  margin-inline: auto;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--glass-border);
+  /* Das hintere Ende gehoert dem FAB. Er liegt als fixiertes Kind der
+   * Shell-Layer darueber (die #634-Begruendung fuer seinen Wohnort gilt
+   * unveraendert), also kann die Kapsel ihm keinen Flex-Platz geben - sie
+   * macht ihn ueber Innenabstand frei. Beide rechnen mit --fab-size, damit
+   * die Reserve nicht von der Knopfgroesse wegdriften kann.
+   *
+   * VORNE STEHT DIE RUNDUNG IM WEG, und das ist Geometrie, kein Geschmack.
+   * Die Kapsel ist eine Pille (Radius = halbe Hoehe = 32px bei 64px). Ein
+   * Label sitzt mit seiner Mitte rund 11px ueber ihrer Unterkante, und dort
+   * liegt ihre linke Begrenzung nicht bei 0, sondern bei
+   * 32 - sqrt(32^2 - 21^2) = 7,9px (bei 60px Hoehe waren es 7,6). „Übersicht"
+   * begann frueher bei 5px und ragte damit sichtbar aus der Rundung heraus.
+   * --space-2 (8px) raeumt genau diese Sehne frei. Hinten braucht es nichts:
+   * dort deckt die FAB-Reserve die Kurve laengst ab. */
+  padding-inline-start: var(--space-2);
+  pointer-events: auto;
+}
+
+/* DER PLATZ DES KNOPFS IST IMMER RESERVIERT (Re-Kritik 2026-10-17).
+ *
+ * Bis R18 fragte die Reserve die Seite (`.app-shell:has(.fab-layer
+ * .page-fab:not([hidden]))`): ohne FAB verteilten sich die fuenf Tabs auf die
+ * volle Kapsel (62 gegen 73px bei 390px), jeder Wechsel nach Budget/Statistik,
+ * Belohnungen oder in die Einstellungen schob die Ziele unter dem Daumen um bis
+ * zu 44px. R19 liess die Tabs stehen und kuerzte stattdessen die Kapsel um die
+ * Reserve - dann sprang ihr Ende (382 -> 334px) und stand linksbuendig vor
+ * einem Loch, sobald ein Reiter keinen Knopf hatte.
+ *
+ * Jetzt bleibt alles stehen: die Kapsel hat in jedem Modul und jedem Reiter
+ * dieselbe Breite, die Tabs dieselben Koordinaten, und der Knopf erscheint in
+ * seinem Platz am Ende der Kapsel oder nicht. Die Fuge zwischen letztem Tab
+ * und Knopf ist --space-1: gemessen ueber 320/360/375/390/414 der eine Wert,
+ * der auf einem 360px-Android den zweizeiligen Umbruch von „Übersicht" gerade
+ * noch verhindert. Die Reserve waechst mit dem Abstand des Knopfs zur Kante
+ * (--nav-fab-inset, tokens.css). */
+.nav-bottom__items {
+  padding-inline-end: calc(var(--fab-size) + var(--nav-fab-inset));
+}
+
+/* ── More-Button (Button-Basis, ansonsten wie nav-item) ── */
+.nav-item--more,
+.nav-item--kitchen {
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.nav-item--active {
+  color: var(--color-accent);
+}
+
+/* ── More-Backdrop ── */
+.more-backdrop {
+  /* BLENDET AUS, STATT ZU SPRINGEN (Nav-Polish 2026-10-15). Hier stand
+   * `display: none` und am offenen Zustand eine Einblend-Animation: beim
+   * Schliessen verschwand die Abdunklung im ersten Frame, waehrend das Blatt
+   * noch `--sheet-out` lang ausfuhr. Jetzt geht sie im selben Paar wie das
+   * Blatt (`--sheet-out`). `visibility` laeuft in derselben Transition mit
+   * und kippt erst an ihrem Ende - geschlossen ist der Backdrop unsichtbar,
+   * nimmt keinen Zeiger (`pointer-events: none`) und malt nichts. Fokus kann
+   * er nie tragen: ein leeres `div` mit `aria-hidden`. */
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity var(--sheet-out),
+    visibility var(--sheet-out);
+  position: fixed;
+  inset: 0;
+  background-color: var(--color-overlay);
+  z-index: calc(var(--z-nav) + 1);
+  backdrop-filter: var(--blur-2xs);
+  -webkit-backdrop-filter: var(--blur-2xs);
+  /* DIE ABDUNKLUNG FOLGT DEM ZUG (R18): utils/sheet-drag.ts schreibt den Anteil
+   * des Zugs an der Blatthoehe als `--sheet-pull` (0..1). Vorher blieb sie voll,
+   * waehrend das Blatt schon halb aus dem Bild war. Nur `opacity`; ohne Zug
+   * steht die Eigenschaft nicht und der Wert ist 1. Geschlossen 0. */
+  opacity: 0;
+}
+
+.more-backdrop--visible {
+  opacity: calc(1 - var(--sheet-pull, 0));
+  visibility: visible;
+  pointer-events: auto;
+  /* Die Einfahrt behaelt ihre Blende (vorher die Animation `fade-in`, dieselben
+   * Werte; die Keyframes sind mit ihr entfallen). */
+  transition:
+    opacity var(--duration-sm) var(--ease-out),
+    visibility 0s;
+}
+
+/* Waehrend der Finger zieht, folgt die Abdunklung ihm ohne Verzug - wie das
+ * Blatt selbst (`[data-sheet-drag="drag"]` unten). Mit der Transition liefe
+ * sie dem Zug `--duration-sm` hinterher. */
+html:has(.more-sheet[data-sheet-drag="drag"]) .more-backdrop {
+  transition: none;
+}
+
+/* DIE KAPSEL BLEIBT HELL, SOLANGE IHR EIGENES BLATT OFFEN IST (A1, Kleinkram
+ * der Re-Critique 2026-09-27). Der Backdrop lag ueber der Leiste und dimmte
+ * den Mehr-Knopf mit, der das Blatt gerade traegt. Leiste und FAB heben sich
+ * ueber ihn; ein Tipp daneben trifft weiter den Backdrop (die Zone ist
+ * `pointer-events: none`, nur die Kapsel nimmt Treffer), ein Tipp auf einen
+ * anderen Tab navigiert, und `navigate()` schliesst das Blatt. */
+html:has(.more-sheet[aria-hidden="false"]) .nav-bottom {
+  z-index: calc(var(--z-nav) + 2);
+}
+
+/* Der FAB liegt IN der Kapsel und darum eine Stufe ueber ihr - dieselbe
+ * Ordnung wie sonst (--z-nav + 1 ueber --z-nav), nur beide gehoben. */
+html:has(.more-sheet[aria-hidden="false"]) :is(.page-fab, .page-fab-group) {
+  z-index: calc(var(--z-nav) + 3);
+}
+
+/* Der persistente Install-Promo-Banner (z-toast) weicht JEDEM fokussierten
+ * Overlay — regulären Modals (.modal-overlay: Hilfe, Änderungen, Löschdialoge,
+ * Formulare …), dem More-Sheet und dem Such-Overlay — statt deren Inhalt zu
+ * überlagern. Deklarativ via :has() (im Projekt etabliert: auth.css,
+ * user-multi-select.css); reaktiv beim Ein-/Ausblenden, ohne JS-Hooks.
+ *
+ * SEIT 2026-08-27 WEICHT ER AUCH DEN BEIDEN HANDLUNGS-ZUSTAENDEN DER
+ * BOTTOM-ZONE (Critique 2026-08-27, P1; Backlog-P1 vom 17.08.): dem offenen
+ * FAB-Speed-Dial (.fab-actions--visible - „Einkauf" und „Notiz" lagen mobil
+ * hinter dem Banner, Screenshot-Beleg) und der Sammelaktions-Pille
+ * (.list-bulkbar - „In den Vorrat / Löschen" war halb verdeckt, das
+ * Vorrats-Killer-Feature unsichtbar). Ein Banner, das die App bewirbt, darf
+ * nicht die Handlung verdecken, fuer die Casey sie gerade geoeffnet hat; es
+ * kehrt zurueck, sobald der Zustand endet. */
+html:has(.modal-overlay) yuvomi-install-prompt,
+html:has(.more-sheet[aria-hidden="false"]) yuvomi-install-prompt,
+html:has(.search-overlay--visible) yuvomi-install-prompt,
+html:has(.fab-actions--visible) yuvomi-install-prompt,
+html:has(.list-bulkbar) yuvomi-install-prompt {
+  display: none;
+}
+
+/* HIER STAND EINE SONDERREGEL, DIE DEN BANNER UM DEN FAB HERUMSCHOB.
+ *
+ * Beide waren unten rechts fixiert und ihre Kästen überlappten: der Banner
+ * liegt auf der Toast-Ebene, der FAB unter der Navigation, also gewann der
+ * Banner jeden Treffer - „etwas anlegen" war mobil tot, solange er stand, und
+ * das ausgerechnet beim ersten Öffnen. Die Regel hob den Banner deshalb um
+ * `--fab-offset-bottom + --fab-size` an.
+ *
+ * Sie ist mit dem Umzug des FAB entfallen: er sitzt in der Nav-Kapsel und damit
+ * unter dem Banner, sobald dieser die Nav-Zone freilässt. Genau das tut er
+ * jetzt aus EINEM Wert (`--nav-bottom-height + --space-2`, in
+ * yuvomi-install-prompt.ts). Die alte Formel würde hier sogar schaden: mit dem
+ * in die Leiste gerückten Offset landete der Banner bei 70px und damit auf der
+ * Tab-Bar. */
+
+/* ── More-Sheet ── */
+.more-sheet {
+  position: fixed;
+  /* DAS BLATT HOERT UEBER DER LEISTE AUF, DIE ES SONST VERDECKT.
+   *
+   * Vorher lag es auf `bottom: 0` und damit UEBER der Tab-Leiste. Gemessen bei
+   * 390x844: `elementFromPoint` lieferte am Mittelpunkt des Mehr-Knopfs
+   * (x 266,6-329,0 / y 776,9-835,0) nach dem Oeffnen `.more-item--logout` -
+   * derselbe Pixel oeffnete das Blatt und beendete danach die Sitzung
+   * (Critique 2026-08-13, P0). Der Bestaetigungsdialog fing es ab; die Stelle
+   * blieb trotzdem falsch.
+   *
+   * EINE UNTERKANTE UEBER DER LEISTE MACHT DEN FEHLER UNMOEGLICH statt ihn
+   * abzupolstern: in dem Streifen liegt jetzt entweder der Mehr-Knopf selbst
+   * (tippt man ihn erneut, schliesst das Blatt) oder der Backdrop (der
+   * schliesst es auch). Derselbe Pixel oeffnet und schliesst - und kein
+   * Bedienelement des Blattes steht mehr dort, wo ein Ziel der Leiste war.
+   * Das ist zugleich das native Muster: der More-Tab legt sich nicht auf seine
+   * eigene Leiste. Ein Sicherheitsabstand als padding-bottom haette dieselben
+   * 80px (64px Kapsel plus 16px Luft) gekostet und den Fehler nur eine Zeile weiter geschoben. */
+  bottom: var(--nav-bottom-height);
+  /* EIN BLATT, EINE FORM (Re-Critique 2026-09-27, A1 P2-3): Einrueckung,
+   * Material und Radius wie das Dialog-Sheet (`.modal-overlay`-Polster,
+   * `.modal-panel` + glass.css) - vorher randlos, oben 26px, nur eine
+   * Oberkante. Die Unterkante bleibt ueber der Leiste (Absatz darueber). */
+  left: max(var(--space-3), env(safe-area-inset-left));
+  right: max(var(--space-3), env(safe-area-inset-right));
+  /* SO BREIT WIE DIE KAPSEL, AUF DER ES STEHT (Nav-Polish 2026-10-15). Bei
+   * 768px mass das Blatt 744px ueber einer 560px-Kapsel und las als zweite,
+   * fremde Flaeche statt als ihr Ueberlauf. Gedeckelt auf --nav-capsule-max
+   * und ueber die Auto-Raender zwischen left/right zentriert, wie die Kapsel
+   * selbst; unter 584px greift die Grenze nicht (390px: unveraendert 366px). */
+  max-inline-size: var(--nav-capsule-max);
+  margin-inline: auto;
+  /* GRUPPIERT, NICHT KARTE IN KARTE (R21 S7, Detektor nested-cards, 3x mobil).
+   * Die Listen der Module sind Flaechen (`--sheet-tile-bg`), und sie standen
+   * als weisse Karten mit Schatten auf einem weissen Blatt. Wie die iOS-
+   * Einstellungen in einem Blatt traegt das Blatt den gruppierten Grund der
+   * Seite, die Listen heben sich davon ohne Schatten ab. */
+  background-color: var(--color-bg);
+  border: 1px solid var(--glass-border);
+  /* Dieselbe Stufe wie der Dialog (R18, Begruendung an `.modal-panel`). */
+  border-radius: var(--radius-xl);
+  box-shadow: var(--glass-shadow-lg);
+  /* DER SEITENRAND IST HIER SPALTENBREITE, KEIN LUXUS. Seit das Raster vier
+   * statt drei Spalten fuehrt, entscheidet jeder Pixel Innenabstand darueber,
+   * ob ein deutscher Modulname einzeilig steht: die 4px, die von --space-4 auf
+   * --space-3 fallen, gehen zur Haelfte in jede Zelle. Unten bleibt der volle
+   * Wert - dort schliesst das Blatt gegen die Tab-Leiste ab, und die Fuge
+   * zwischen zwei schwebenden Flaechen ist der einzige Rand, den man sieht. */
+  padding: var(--space-2) var(--space-3) var(--space-4);
+  z-index: calc(var(--z-nav) + 2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  /* EIN BLATT, DAS AM UNTEREN RAND KLEBT, WAECHST NACH OBEN AUS DEM SCHIRM.
+   * Ohne diese Grenze mass es bei 320x568 eine Oberkante von -142,6px, und das
+   * Suchfeld lag komplett ausserhalb - per Tab erreichbar, per Auge nicht, und
+   * ohne jeden Scrollweg dorthin (Critique 2026-08-13, P0). Die --space-8 sind
+   * kein Rand, sondern der Beweis, dass es ein Blatt ist: der Streifen Seite
+   * darueber sagt, dass hinter dem Blatt noch etwas liegt, und ist die Flaeche,
+   * auf die man tippt, um es zu schliessen. dvh statt vh, weil die mobile
+   * Adressleiste die Hoehe waehrend der Sitzung aendert - ueber den Token, weil
+   * die Rechnung var() traegt und ein vh-Zwilling dann nichts rettet (#1276). */
+  /* DIE OBERKANTE BLEIBT UNTER DER STATUSLEISTE (R22 D14). Gemessen bei
+   * 390x844 mit safe-area-inset-top 59px stand das Blatt bei y 32 - Griff und
+   * Suche unter Uhr und Dynamic Island. Der Streifen darueber ist mindestens
+   * --space-8 und mindestens die Sicherheitszone plus --space-2. */
+  max-block-size: calc(var(--viewport-height) - var(--nav-bottom-height) - max(var(--space-8), var(--safe-area-inset-top) + var(--space-2)));
+  /* EIN BLATT, EINE BEWEGUNG (R16): das Mehr-Blatt kommt wie das Dialog-Sheet
+   * - `--sheet-lift` Hub + Blende, `--sheet-in`/`--sheet-out` (tokens.css).
+   * Vorher fuhr es den vollen Weg (`translateY(100% + Leiste)`, 250ms) und
+   * war damit die zweite von drei Bewegungen fuer "Blatt von unten". Der
+   * Vollhub vertraegt die Feder nicht (sie wirft ihn ueber die Ruhelage).
+   *
+   * Geschlossen ist es durchsichtig UND nimmt keinen Zeiger; `inert` setzt
+   * shell/router/focus.ts (`setOverlayInteractive`). Hier steht der AUSGANG (die Regel
+   * gilt, sobald `aria-hidden="false"` faellt), die Einfahrt an der offenen
+   * Regel unten.
+   * `translate` traegt den Zug des Fingers (utils/sheet-drag.ts) und federt
+   * mit eigener Kurve zurueck; nach einer Wischgeste bleibt es stehen, und
+   * das Blatt blendet von dort aus, wohin der Finger es zog. */
+  transform: translateY(var(--sheet-lift));
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    transform var(--sheet-out),
+    opacity var(--sheet-out),
+    translate var(--duration-lg) var(--ease-out);
+}
+
+}

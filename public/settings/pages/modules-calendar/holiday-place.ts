@@ -79,6 +79,19 @@ export function ensureHolidayLayerSelection({ showPublic, showSchool }: { showPu
 }
 
 /**
+ * Ob "Speichern" die Termine gleich holen muss (#3575): nur ein anderer Ort hat
+ * andere, und ohne Land oder ohne Ebene gibt es nichts zu holen.
+ */
+export function holidayPlaceNeedsSync(
+  next: { holiday_country: string | null; holiday_subdivision: string | null; holiday_show_public: boolean; holiday_show_school: boolean },
+  saved: { persistedCountry: string | null; persistedSubdivision: string | null },
+) {
+  if (!next.holiday_country || (!next.holiday_show_public && !next.holiday_show_school)) return false;
+  return next.holiday_country !== saved.persistedCountry
+    || (next.holiday_subdivision || null) !== (saved.persistedSubdivision || null);
+}
+
+/**
  * #965: die lokal berechneten Laender (US/CA/GB/AU/NZ, server-seitig ohne
  * Datenquelle fuer Schulferien) tragen `schoolHolidays: false` im Land-
  * Dropdown-Eintrag. Ohne Land oder ohne diesen Eintrag (jedes normale

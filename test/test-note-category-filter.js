@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { getSupportedLocales } from '../public/i18n.js';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import {
   noteMatchesCategories,
   occupiedNoteCategoryIds,
@@ -14,6 +14,7 @@ import { schemas as openApiSchemas } from '../server/openapi/schemas.js';
 import { notesPaths as buildNotePaths } from '../server/openapi/paths/notes.js';
 import { visibleCategoryCount, scrollCategoryTooltip, wireNoteCategoryOverflow } from '../public/utils/note-category-overflow.ts';
 import { pageSource } from './page-files.js';
+import { readFileSync } from './read-source.js';
 
 test('category overflow fits the largest prefix and reserves the actual +N width', () => {
   assert.equal(visibleCategoryCount([40, 50, 60], 158, 4, () => 44), 3);

@@ -83,13 +83,15 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { posix } from 'node:path';
 import { eachRule, literalEnd, stripComments } from './css-rules.js';
 import { moduleSpecifiers, withoutHtmlComments } from './source-text.js';
 import { formatUnit, pickLocale } from '../public/i18n.js';
 import { appSources } from './app-sources.js';
 import { routerSource } from './page-files.js';
+import { readFileSync } from './read-source.js';
+import { isStylePart } from '../scripts/build/css-parts.ts';
 
 const REPO = new URL('../', import.meta.url);
 const PUBLIC = new URL('../public/', import.meta.url);
@@ -230,7 +232,7 @@ const isException = (file, finding) => EXCEPTIONS.some((ex) => ex.file === file
 function appStylesheets() {
   return readdirSync(PUBLIC, { recursive: true })
     .map((entry) => String(entry).split('\\').join('/'))
-    .filter((entry) => entry.endsWith('.css') && !entry.startsWith('vendor/'))
+    .filter((entry) => entry.endsWith('.css') && !entry.startsWith('vendor/') && !isStylePart(entry))
     .sort()
     .map((entry) => `public/${entry}`);
 }

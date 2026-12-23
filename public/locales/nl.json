@@ -2918,6 +2918,7 @@
         "holidaySyncBtn": "Nu synchroniseren",
         "holidaySynced": "Feestdagen gesynchroniseerd.",
         "holidaySyncError": "Synchronisatie mislukt.",
+        "holidaySyncIncomplete": "Niet alle feestdagen konden worden geladen. Later wordt het automatisch opnieuw geprobeerd.",
         "holidayLastSync": "Laatste synchronisatie: {{date}}",
         "holidayNeverSynced": "Nog niet gesynchroniseerd",
         "holidayCountryRequired": "Selecteer eerst een land.",
@@ -3940,6 +3941,7 @@
         "contactLinkLabel": "Koppelen aan contact",
         "contactLinkNone": "Geen",
         "contactLinkHint": "Beide items verwijzen dan naar elkaar. De datum blijft apart.",
+        "contactLinkHintFollows": "De datum volgt het contact totdat je hem hier wijzigt.",
         "contactSuggestLabel": "Contact",
         "contactSuggestValue": "Een contact heeft dezelfde naam, maar is niet gekoppeld.",
         "linkContact": "Koppelen",
@@ -5438,6 +5440,7 @@
             "deleteConfirmDetail": "Ook alle bevestigde innames verdwijnen, en de therapietrouw wordt voortaan zonder die gegevens berekend. Daarvan is niets te herstellen.",
             "doseSaved": "Vermelding bijgewerkt.",
             "doseError": "Vermelding kon niet worden opgeslagen.",
+            "endDateInvalid": "Voer een geldige datum in of laat het veld leeg.",
             "nameRequired": "Naam is verplicht.",
             "noMeds": "Nog geen medicijnen.",
             "logTitle": "Innamelogboek",
@@ -5462,6 +5465,7 @@
                 "pending": "Openstaand"
             },
             "badge": {
+                "ended": "Beëindigd",
                 "prn": "Indien nodig",
                 "inactive": "Inactief"
             },
@@ -5471,6 +5475,8 @@
                 "out": "Leeg"
             },
             "field": {
+                "endDate": "Innemen tot en met",
+                "endDateHint": "De laatste dag van inname. Daarna zijn er geen doses of herinneringen meer.",
                 "name": "Naam",
                 "dosageText": "Dosis",
                 "form": "Vorm",

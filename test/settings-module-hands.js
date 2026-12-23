@@ -3,8 +3,8 @@
  * Purpose: what the cases of test-settings-module-sheets-browser.js and test-settings-module-lists-browser.js
  *          do again and again on a sheet: open it, answer its saves, read its toasts and dialogs.
  *
- * Two suites, because the app falls silent after 50 successes of one session (TOAST_SUCCESS_MAX):
- * each has a page of its own.
+ * The app falls silent after 50 successes in one browser (TOAST_SUCCESS_MAX, counted in localStorage).
+ * open() starts that count anew, so that no case depends on how many ran before it.
  *
  * Dependencies: test/settings-sheet-harness.js
  */
@@ -17,6 +17,7 @@ export function handsOf(sheet) {
   /** Opens a sheet as an admin with these preferences. @param {string} path @param {object} [preferences] */
   async function open(path, preferences = {}) {
     sheet.answer('GET /preferences', { data: { ...PREFERENCES, ...preferences } });
+    await sheet.page.evaluate(() => { localStorage.removeItem('yuvomi:toastSuccessCount'); });
     await sheet.open(path, { role: 'admin' });
   }
 
