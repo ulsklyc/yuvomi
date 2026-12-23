@@ -188,7 +188,7 @@ function smallestUnit(digits: number): number {
  * Stand bis R23 als `toFixed` da und damit unter jeder Region als "0.01" - eine
  * Fehlermeldung, die in de "Schritten von 0.01" verlangte, widersprach dem
  * Platzhalter "0,00" direkt daneben. Fuer HTML-Attribute ist diese Funktion
- * nicht gedacht - Geldfelder haben seit R23 ohnehin keine (utils/amount-field.js).
+ * nicht gedacht - Geldfelder haben seit R23 ohnehin keine (utils/amount-field.ts).
  */
 export function smallestUnitLabel(currency: string | null | undefined): string {
   const digits = currencyFractionDigits(currency);
@@ -518,7 +518,7 @@ export function amountInputToCents(text: unknown, currency: string | null | unde
  *
  * `digits` ersetzt die Stellen der Währung, wenn gesetzt: die Stellen, die der
  * SERVER für diesen Betrag führt (exakte Anteile einer Umrechnung nach COP,
- * HUF, IDR oder IRR, utils/split-conversion.js).
+ * HUF, IDR oder IRR, utils/split-conversion.ts).
  *
  * @param text
  * @param currency  unbrauchbar oder leer: die Haushaltswaehrung (usableCurrency)

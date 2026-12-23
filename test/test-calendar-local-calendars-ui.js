@@ -423,7 +423,7 @@ test('the three event delete paths: gone is done, any other failure says the app
   const toasts = [];
   let expire = null;
   globalThis.window = { yuvomi: /** @type {YuvomiApi} */ (/** @type {Partial<YuvomiApi>} */ ({ showToast(message, type) { toasts.push([message, type]); } })) };
-  // Der Undo-Toast (utils/ux.js, im Loader ersetzt): sein Ablauf schreibt.
+  // Der Undo-Toast (utils/undo-delete.ts, im Loader ersetzt): sein Ablauf schreibt.
   globalThis.__undoStub = ({ commit, restore }) => {
     expire = async () => { try { await commit({ keepalive: false }); } catch (err) { restore(err); } };
   };

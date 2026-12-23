@@ -583,7 +583,7 @@ test('der Rueckgaengig-Streifen blendet JEDE Darstellung der Aufgabe aus (#918)'
 });
 
 test('wer die Aufgabe von aussen oeffnet, bekommt ihr Blatt (#918)', async () => {
-  // DER ROUTER HAELT GENAU EIN SEITEN-BLATT (loadPageStyle in router.js). Auf
+  // DER ROUTER HAELT GENAU EIN SEITEN-BLATT (loadPageStyle in shell/router/page-style.ts). Auf
   // der Uebersicht ist das dashboard.css, im Kalender calendar.css - tasks.css
   // ist dort NICHT geladen, und von dort kommt das Aussehen der Leseansicht
   // UND des Formulars. Gemessen ohne dieses Blatt: ein Etikett mit

@@ -123,7 +123,7 @@ test('person list renders the name-day countdown, date and label after the birth
   }));
 
   assert.match(html, /birthday-item__meta--with-name-day/);
-  // Seit R23 (D11) der Abstand aus utils/date-format.js: Intl.RelativeTimeFormat
+  // Seit R23 (D11) der Abstand aus utils/date-format.ts: Intl.RelativeTimeFormat
   // kennt die Pluralformen jeder Sprache, und jenseits eines Monats zaehlt es
   // grob wie die Uebersicht (235 Tage = "in 8 Monaten").
   assert.match(html, /in 8 Monaten/);
@@ -316,7 +316,7 @@ test('R19: die Liste gruppiert nach Monat und hebt den naechsten hervor', async 
 const { birthDateText, birthDateShort, birthDateFieldHtml } = await import('../public/utils/birth-date.ts');
 
 test('ohne Jahr nennt die Zeile nur den Tag, kein Alter', () => {
-  // Seit R23 (D11) mit kurzem Wochentag vorn (utils/date-format.js dateText) -
+  // Seit R23 (D11) mit kurzem Wochentag vorn (utils/date-format.ts dateText) -
   // seit S12 nur in den naechsten zwei Wochen: weiter weg kappte er bei 390 px
   // das Alter ("Mo, 08.02.2027 · wird" ohne Zahl).
   const wd = new Intl.DateTimeFormat('de', { weekday: 'short', timeZone: 'UTC' }).format(new Date('2027-03-15T12:00:00Z'));

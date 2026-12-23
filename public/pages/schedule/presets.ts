@@ -27,7 +27,7 @@ type Preset = {
 // Critique 2026-08-27 + Detektor design-system-color). Jetzt Magenta fuer die
 // Abendschicht, und neue Typen starten auf dem Fruehschicht-Cyan.
 // SEIT R14 (Re-Critique 2026-09-28, P9) stammt JEDER Preset-Ton aus der EINEN
-// Startpalette `USER_COLORS` (utils/color.js), die in Light UND Dark >= 3:1 auf
+// Startpalette `USER_COLORS` (utils/color.ts), die in Light UND Dark >= 3:1 auf
 // der Kartenflaeche haelt - die alten 700-900er Toene waren nur gegen Weiss
 // gewaehlt und fielen im Dark unter 2:1 (Nacht, Pruefung, Urlaub und Labor
 // sahen gleich aus). Nur Startwerte: angelegte Schichtarten behalten ihre Farbe.

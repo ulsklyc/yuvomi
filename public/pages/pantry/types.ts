@@ -62,7 +62,7 @@ export interface PantryShoppingList {
   [key: string]: any;
 }
 
-/** The stock status of a product (pantryStockStatus in utils/pantry-status.js). */
+/** The stock status of a product (pantryStockStatus in utils/pantry-status.ts). */
 export interface PantryStock {
   status: string;
   [key: string]: any;
@@ -119,7 +119,7 @@ export interface PantryIntent {
   flush: () => void;
 }
 
-/** The handle of the shared search field (utils/page-search.js). */
+/** The handle of the shared search field (utils/page-search.ts). */
 interface PantrySearchHandle {
   input: HTMLInputElement;
   setValue: (value: string) => void;

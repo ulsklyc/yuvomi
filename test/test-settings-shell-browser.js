@@ -781,7 +781,7 @@ test('every width shows one main heading and one way back: head, breadcrumb or s
     await settings.draw(LONG_SHEET, { waitFor: '.settings-leaf' });
     // The router puts the module's seal into the head (public/router.ts wireToolbar).
     await settings.page.evaluate(`(async () => {
-      const { wireCollapsingHeader } = await import('/utils/ux.js');
+      const { wireCollapsingHeader } = await import('/utils/collapsing-header.js');
       wireCollapsingHeader(document.querySelector('.page-toolbar'), {
         sealIcon: () => document.createElementNS('http://www.w3.org/2000/svg', 'svg'),
       });
@@ -948,7 +948,7 @@ test('a mark jumps inside the standing sheet: focus on the heading, the address 
   assert.ok(after.standing, 'the sheet was not built anew');
   assert.deepEqual(await settings.navigated(), [], 'nor asked for from the router');
   assert.equal(after.address, address, 'a reload lands here');
-  // Back reads the entry before the address (router.js, popstate).
+  // Back reads the entry before the address (shell/router/global-events.ts, popstate).
   assert.deepEqual(after.state, { path: address, kept: 'yes' });
 });
 

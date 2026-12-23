@@ -29,7 +29,7 @@ type PageFabActionOptions = { label?: string; onClick?: (() => unknown) | null; 
  * ZWEI BESCHRIFTUNGEN, ZWEI ROLLEN. `label` ist das ausführliche `aria-label`
  * („Dokument hinzufügen"); `dockLabel` ist das kurze Nomen aus `newLabel.*`
  * („Dokument"), das der Knopf zeigt, sobald ihn der Router am Zeigergerät in
- * den Modulkopf holt (dockFabIntoToolbar in router.js). Ohne `dockLabel` dockt
+ * den Modulkopf holt (dockFabIntoToolbar in shell/router/fab-dock.ts). Ohne `dockLabel` dockt
  * er nicht an und schwebt weiter - das ist der Zustand der drei Kontext-FABs
  * (Gesundheit, Haushaltshilfe, Belohnungen), deren Aktion dem aktiven Tab
  * folgt und die deshalb pro Tab ein eigenes Nomen bräuchten.
@@ -45,7 +45,7 @@ type PageFabActionOptions = { label?: string; onClick?: (() => unknown) | null; 
  * und steht als Beschreibung im Titel (mit dem Kuerzel, markFabShortcut im
  * Router). Schwebend - ein Kreis mit Plus, ohne Text - bleibt er sein Name.
  *
- * Die eine Stelle fuer beide Zustaende: Andocken, Abdocken (router.js) und
+ * Die eine Stelle fuer beide Zustaende: Andocken, Abdocken (shell/router/fab-dock.ts) und
  * der Wechsel der Aktion je Tab (setPageFabAction) rufen sie.
  */
 export function syncFabName(fab: HTMLElement | null | undefined, label: string = fabActionLabel(fab)): void {
@@ -123,7 +123,7 @@ export function setPageFabAction(fab: HTMLElement | null | undefined, { label = 
   if (dockLabel) fab.dataset.dockLabel = dockLabel;
   else delete fab.dataset.dockLabel;
   // Ein bereits angedockter Knopf trägt sein Nomen als eigenes Textelement
-  // (dockFabIntoToolbar in router.js schreibt es NUR beim Andocken selbst).
+  // (dockFabIntoToolbar in shell/router/fab-dock.ts schreibt es NUR beim Andocken selbst).
   // Ein Kontext-FAB, dessen Nomen mit dem Tab wechselt, muss dieses Element
   // hier nachziehen - sonst bliebe der sichtbare Text auf dem ersten Tab
   // stehen, während `dataset.dockLabel` (und damit z. B. ein Tooltip) schon
@@ -134,7 +134,7 @@ export function setPageFabAction(fab: HTMLElement | null | undefined, { label = 
 }
 
 /**
- * Der `n`-Kurzbefehl (SHORTCUTS in router.js): die Primäraktion der Seite
+ * Der `n`-Kurzbefehl (SHORTCUTS in shell/router/shortcuts.ts): die Primäraktion der Seite
  * auslösen - aber nur, wenn die Seite sie auch ANBIETET.
  *
  * Bei Nur-lesen blendet layout.css den FAB über `html[data-module-readonly]`

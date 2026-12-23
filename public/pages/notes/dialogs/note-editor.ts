@@ -336,7 +336,7 @@ export function openNoteModal({ mode, note = null }: NoteModalOptions) {
     onSave(panel: HTMLElement) {
       wireModeSwitch(panel, { note, isEdit, initialView });
 
-      // Die Notizfarbe ist der geteilte Waehler (utils/color-picker.js,
+      // Die Notizfarbe ist der geteilte Waehler (utils/color-picker.ts,
       // Critique R24 E6) - kuratierte Pastelltoene als Kartengrund, deshalb
       // ohne "Eigene": auf einem frei gewaehlten Grund gibt es keine Tinte.
       wireColorPicker(panel);

@@ -1,5 +1,5 @@
 /**
- * Einhaengepunkt der Seite (utils/page-mount.js)
+ * Einhaengepunkt der Seite (utils/page-mount.ts)
  *
  * Eine Seite ohne Anmeldung bringt ihr eigenes `<main id="main-content">` mit.
  * Wechselt man von einer solchen Seite zur naechsten, darf der Router dieses
@@ -38,7 +38,7 @@ test('renderPage() nimmt den Platz aus pageMountTarget() und sucht ihn nicht sel
   const src = routerSource();
   const start = src.indexOf('async function renderPage(');
   const end = src.indexOf('\nasync function ', start + 1);
-  assert.ok(start > 0 && end > start, 'renderPage() in router.js nicht gefunden');
+  assert.ok(start > 0 && end > start, 'renderPage() in shell/router/render-page.ts nicht gefunden');
   const body = src.slice(start, end);
   assert.match(body, /const content = pageMountTarget\(route, app\);/);
   assert.doesNotMatch(body, /const content = document\.getElementById\('main-content'\)/);

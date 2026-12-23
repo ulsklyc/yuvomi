@@ -83,7 +83,7 @@ before(async () => {
   page.on('request', async (req) => {
     const url = new URL(req.url());
     if (url.pathname === '/probe.html') return req.respond({ status: 200, contentType: 'text/html', body: HTML });
-    // showToast ist ein Modul (utils/toast-show.js), die Sonde liest
+    // showToast ist ein Modul (utils/toast-show.ts), die Sonde liest
     // Rueckmeldungen aber an ihrem window.yuvomi.showToast-Stub: derselbe Weg
     // wie im Loader (test-browser-loader.mjs), der Rest des Moduls bleibt echt.
     if (url.pathname === '/utils/toast-show.ts' && !url.search) {

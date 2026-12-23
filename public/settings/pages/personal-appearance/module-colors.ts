@@ -26,7 +26,7 @@ import type { AppearancePreferences } from './common.ts';
 
 // Die Standardfarben und die Flaechen liest moduleColorTokens() aus tokens.css
 // (Uebernahme #2406), keine Hex-Kopie hier; die Kontrastregel steht bei
-// moduleColorReadable() in utils/module-color-overrides.js.
+// moduleColorReadable() in utils/module-color-overrides.ts.
 
 /**
  * Standardfarben je Modul und Flaechen je Theme, frisch aus den Stylesheets.
@@ -109,7 +109,7 @@ export function moduleColorsSection(preferences: AppearancePreferences): Markup 
  * @param {HTMLElement} container
  */
 export function bindModuleColors(container: HTMLElement) {
-  // Kanon: colorPickerHtml()/wireColorPicker() (utils/color-picker.js, E6) -
+  // Kanon: colorPickerHtml()/wireColorPicker() (utils/color-picker.ts, E6) -
   // eine Verdrahtung fuer alle Waehler im Blatt. Der Wert steht wie zuvor im
   // versteckten Feld mit der `id`, das `input`/`change` bubbelnd meldet.
   wireColorPicker(container);

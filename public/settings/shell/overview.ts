@@ -186,7 +186,7 @@ function emptyOf(overview: HTMLElement): HTMLDivElement {
  * Scrolls the root to the section of an area (deep link).
  *
  * AFTER THE ROUTER, NOT IN THE RENDER: after a soft navigation the router resets the scroll port only
- * AFTER `update()` (router.js, soft update) - a jump in the render would be undone at once.
+ * AFTER `update()` (utils/router-navigate.ts, soft update) - a jump in the render would be undone at once.
  */
 export function revealOverviewSection(content: HTMLElement, domainId: string | null | undefined): void {
   if (!domainId) return;

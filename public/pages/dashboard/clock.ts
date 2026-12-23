@@ -42,7 +42,7 @@ export function renderClockWidget({ wall = false, size = '2x1', now }: { wall?: 
   const cls = wall ? 'clock-widget clock-widget--wall' : 'widget widget--clock clock-widget';
   // SPERRZONE FUER MELDUNGEN, NUR AN DER WAND (#1917): dort steht der Stapel
   // oben (#1559) und lag bis rund 834px Breite auf Uhrzeit und Datum. Das
-  // Attribut liest utils/toast-placement.js; ausgezeichnet sind die beiden
+  // Attribut liest utils/toast-placement.ts; ausgezeichnet sind die beiden
   // Zeilen selbst, nicht ihr Rahmen - der ist so breit wie die Flaeche, und
   // der Hinweis wiche ihm auch dort, wo er neben der Uhr Platz hat.
   // Kachel-Form bekommt seit dem Polish-Batch (PLAN.md #7) denselben

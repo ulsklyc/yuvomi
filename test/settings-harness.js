@@ -23,7 +23,7 @@
  * case about what a member may READ belongs to the server tests.
  *
  * THE SOFT WAY (`update`) does what the router does inside one module
- * (public/utils/router-navigate.js): write the history entry, await update(),
+ * (public/utils/router-navigate.ts): write the history entry, await update(),
  * and if it took the change, set the scroll port: to the top, or on the way back
  * to where the entry was left.
  *

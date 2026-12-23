@@ -359,7 +359,7 @@ const PLURAL_EXCEPTIONS = {
   'health.cycle.status.inDays': 'TODO_ONE',
   'health.cycle.status.overdue': 'TODO_ONE',
   'inventory.navLabelAttention': 'TODO_ONE',        // router-Badge, Guard ist `> 0`
-  'tasks.navLabelOverdue': 'TODO_ONE',              // router.js:1151, Guard ist `> 0`
+  'tasks.navLabelOverdue': 'TODO_ONE',              // shell/router/nav-counts.ts, Guard ist `> 0`
   'subscriptions.metaInUseWarning': 'TODO_ONE',     // umgeht den Plural im String: „Abonnement(s)"
   'settings.recipeProviderDeleteAccountConfirm': 'TODO_ONE',
 
@@ -448,16 +448,16 @@ const ONE_WITHOUT_COUNT = {
   // 30 (Agenda); die Eins geht an calendar.prevDay/nextDay.
   'calendar.prevDays': { counts: [3, 30], where: 'public/pages/calendar/dates.ts periodStepOf' },
   'calendar.nextDays': { counts: [3, 30], where: 'public/pages/calendar/dates.ts periodStepOf' },
-  // dashboard.js: count ist die Konstante EXPIRY_SOON_DAYS = 7 (utils/pantry-status.js).
+  // dashboard.js: count ist die Konstante EXPIRY_SOON_DAYS = 7 (utils/pantry-status.ts).
   'dashboard.pantryExpiringEmpty': { counts: [7], where: 'public/utils/pantry-status.ts EXPIRY_SOON_DAYS' },
   // cron-label.js formatCronSchedule: `count < 1 || count > 23` -> null.
   'settings.backupSchedulerCronHourly': { min: 1, max: 23, where: 'public/settings/cron-label.ts formatCronSchedule' },
   // modules-health.ts typeIntervalLabel: 0/leer -> healthPreventionOneOff, sonst >= 1.
   'settings.healthPreventionIntervalMonths': { min: 1, where: 'public/settings/pages/modules-health.ts typeIntervalLabel' },
   'settings.healthPreventionIntervalYears': { min: 1, where: 'public/settings/pages/modules-health.ts typeIntervalLabel' },
-  // health-cycle.js: source 'history' erst ab MIN_HISTORY_GAPS Luecken, count = Perioden >= 2.
-  'health.cycle.stats.source.history': { min: 2, where: 'public/shared/health-cycle.js source/count' },
-  'health.cycle.stats.source.historyOther': { min: 2, where: 'public/shared/health-cycle.js source/count' },
+  // health-cycle/: source 'history' erst ab MIN_HISTORY_GAPS Luecken, count = Perioden >= 2.
+  'health.cycle.stats.source.history': { min: 2, where: 'public/shared/health-cycle/stats.ts source/count' },
+  'health.cycle.stats.source.historyOther': { min: 2, where: 'public/shared/health-cycle/stats.ts source/count' },
   // server/db.js: cycle_length INTEGER NOT NULL CHECK (cycle_length BETWEEN 1 AND 366).
   'schedule.cycleDaysHint': { min: 1, max: 366, where: 'server/db.js shift_patterns.cycle_length CHECK' },
 };
@@ -665,7 +665,7 @@ test('t() waehlt in cs, pl, ru, uk und ar die Form fuer 2, 5 und 11 (#1473)', as
 // der Basisschluessel traegt dort die few-Form (3-10, "أيام"), die fuer 2 (Dual)
 // und 11-99 ("يومًا") falsch ist. Die zwei Tageszaehler aus #1472 waren das Muster
 // fuer die Nachpflege in #1473. birthdays.inDays ist seit R23 (D11) ersetzt:
-// den Abstand schreibt Intl.RelativeTimeFormat (utils/date-format.js), das die
+// den Abstand schreibt Intl.RelativeTimeFormat (utils/date-format.ts), das die
 // arabischen Formen selbst kennt.
 test('Arabisch: die Tageszaehler waehlen Dual und many statt der few-Form', async () => {
   await setLocale('ar');
@@ -730,7 +730,7 @@ test('Vorrat: jede Einheit traegt in jeder Sprache einen eigenen Namen', async (
   }
 });
 
-// R24 S4 (Frage F1, Ulas 28.10.): der Intervall-Satz (utils/interval-sentence.js)
+// R24 S4 (Frage F1, Ulas 28.10.): der Intervall-Satz (utils/interval-sentence.ts)
 // zaehlt. Bei 1 las er "Alle 1 Wochen" in jeder Sprache - und 1 ist der
 // haeufigste Wert (Abo monatlich, Tonne woechentlich). Die Stichproben gehen
 // durch die echte t(); der Satz im Dialog waehlt dieselbe Variante ueber

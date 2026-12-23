@@ -66,7 +66,7 @@ export function recentPlace(targets: NavItem[]) {
 /**
  * Eine Gruppe Palettenzeilen ohne Suchwort - dieselbe Bauart wie die Treffer
  * (`.search-section` + `.search-result`), damit Combobox, Pfeiltasten und
- * Haut dieselben sind (utils/palette-combobox.js zaehlt `.search-result`).
+ * Haut dieselben sind (utils/palette-combobox.ts zaehlt `.search-result`).
  */
 export function paletteRowsSection<T extends { route?: string; module?: string }>(label: string, items: T[], { title, meta, go, remember = true }: {
   title: (item: T) => string;
@@ -268,7 +268,7 @@ export function renderSearchResults(container: HTMLElement, data: SearchAnswer |
         // Gemerkt wird ein ZIEL (Ort, Einstellung, Datentreffer), kein Befehl
         // und keine Anlege-Aktion - die Liste heisst "Zuletzt geoeffnet".
         // NUR ORTE, nur Ziel und Modul - nie ein Name, nie ein Datentreffer
-        // (Sicherheits-Review R19, utils/search-sections.js).
+        // (Sicherheits-Review R19, utils/search-sections.ts).
         if (remember && !place.run && place.route) {
           rememberRecent(safeLocalStorage(), routerState.currentUser?.id, { route: place.route, module: place.module });
         }
@@ -292,7 +292,7 @@ export function renderSearchResults(container: HTMLElement, data: SearchAnswer |
   });
 
   // 2. DATEN - Reihenfolge, Ueberschrift, Ziel und Zweitzeile je Trefferart:
-  // utils/search-sections.js (test:search-permissions prueft sie gegen die
+  // utils/search-sections.ts (test:search-permissions prueft sie gegen die
   // Antwort des Servers). SIE STEHEN VOR DEN ANLEGE-BEFEHLEN (R20, Re-Critique
   // 2026-10-17, Alex): wer „Zahnarzt" tippt, sucht den Termin, nicht „Neuer
   // Termin" - bei 1280x800 lagen die Treffer unter sechs Befehlen und der Falz.

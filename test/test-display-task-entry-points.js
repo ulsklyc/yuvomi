@@ -177,7 +177,7 @@ test('die Hover-Reaktion nimmt das Zeichen aus, statt gegen es anzuschreiben', (
 
 test('kein Abhak-Zeichen animiert aus dem Stylesheet heraus', () => {
   // R18: die Quittung startet der Klick-Handler (`acknowledgeCheck`,
-  // utils/ux.js). Vorher hing `check-pop` an `--done`, und zwei Gegenregeln
+  // utils/tactile.ts). Vorher hing `check-pop` an `--done`, und zwei Gegenregeln
   // mussten sie dort wieder ausschalten, wo niemand etwas beruehrt hatte -
   // eine davon war schon einmal wirkungslos (Review zu PR #1252), die andere
   // schon einmal versehentlich abgetrennt (Audit F-07). Ohne die Animation an

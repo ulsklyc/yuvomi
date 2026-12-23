@@ -266,7 +266,7 @@ test('on a phone a sheet comes in from the side and goes back out, with both pic
     assert.deepEqual(into.types, ['region-forward']);
     assert.deepEqual(into.before, { head: 'Einstellungen', list: true, sheet: false, marked: false, content: false, headNamed: true, regionNamed: true }, 'the old picture is the list under its own head');
     // The change waits for the content of the sheet, at most FIRST_RENDER_WAIT_MS (150 ms,
-    // utils/view-transition.js): a loaded machine may not have it by then.
+    // utils/view-transition.ts): a loaded machine may not have it by then.
     const { content, ...picture } = into.after;
     assert.deepEqual(picture, { head: 'Konto', list: false, sheet: true, marked: true, headNamed: true, regionNamed: true }, 'the new one the sheet');
     assert.ok(content || into.waited >= 140, `with its content, or after the whole wait (${Math.round(into.waited)} ms)`);

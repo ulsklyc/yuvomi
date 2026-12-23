@@ -320,7 +320,7 @@ export function t(key: string, params: object = {}): string {
   });
   // Koreanisch schreibt hinter einen Platzhalter beide Formen der Partikel
   // (`{{name}}이(가)`), weil die richtige am eingesetzten Wort haengt (#1607).
-  // Die Regel steht in utils/korean-particles.js; jede andere Sprache zahlt
+  // Die Regel steht in shared/korean-particles.ts; jede andere Sprache zahlt
   // dafuer genau diesen einen Vergleich.
   return currentLocale === 'ko' ? resolveKoreanParticles(str, fill) : fill(str);
 }
@@ -349,7 +349,7 @@ export function getTimeFormat() {
 // jede Komponente lesbar (#2533): der Router spiegelt ihn beim Start, die
 // Einstellung beim Speichern. Unbekannt oder ohne Storage gilt Montag, der
 // Default des Servers. In einen getDay()-Index rechnet `weekStartIndex()`
-// aus utils/date.js.
+// aus shared/date.ts.
 const VALID_WEEK_STARTS = ['monday', 'sunday', 'saturday'];
 const DEFAULT_WEEK_START = 'monday';
 
@@ -377,7 +377,7 @@ export function timeSuffix(): string {
 /**
  * Datums-Bestandteile in der Schreibweise der Präferenz.
  *
- * Die Zone steckt in `zonedFields()` (utils/timezone.js), nicht hier: ein
+ * Die Zone steckt in `zonedFields()` (shared/timezone.ts), nicht hier: ein
  * Zeitpunkt wird in die Haushaltszone umgerechnet, eine zonenlose Wanduhrzeit
  * und ein reines Datum werden gelesen. Vor #829 Teil 3 stand an dieser Stelle
  * ein `useUtc`-Schalter, der genau eine dieser drei Formen abdeckte - das reine

@@ -6,7 +6,7 @@
  * "App-Name · App-Name". Jetzt fuehrt er auf den naechsten bekannten Vorfahren,
  * die tote Adresse verlaesst die History, und ein Hinweis sagt es einmal.
  *
- * router.js ist browser-gekoppelt und nicht importierbar. Die Entscheidung und
+ * router.ts ist browser-gekoppelt und nicht importierbar. Die Entscheidung und
  * ihre Wirkung stehen deshalb in `public/utils/unknown-route.ts` und laufen
  * hier als Programm. Seit #1640 laeuft auch `navigate()` selbst, seit #1657
  * als importiertes Modul (public/utils/router-navigate.ts): der Helfer
@@ -805,7 +805,7 @@ test('jedes woertliche navigate()-Ziel in public/ ist eine Route', async () => {
   assert.deepEqual(dead, [], 'navigate() auf eine Adresse, die es nicht gibt');
 });
 
-// Die Gegenseite im Router (router.js laesst sich nicht importieren): ein
+// Die Gegenseite im Router (router.ts laesst sich nicht importieren): ein
 // ueberholtes Seitenmodul rendert nach seinem Laden nichts, sein Blatt geht
 // wieder, und eine schon getauschte Seite verliert ihr Signal.
 test('renderPage: ein ueberholtes Ziel rendert nach dem Laden nichts, sein Blatt geht wieder', () => {

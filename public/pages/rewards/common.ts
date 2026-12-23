@@ -29,7 +29,7 @@ function prefersReducedMotion() {
  *
  * Die Gruende des Taschengelds sind aelter als die Regel mit dem Modulpraefix
  * und Teil der API; nur diese Seite liest sie, deshalb stehen ihre Saetze hier
- * und nicht in utils/friendly-error.js (`account_deactivated` schickt auch die
+ * und nicht in utils/friendly-error.ts (`account_deactivated` schickt auch die
  * Kontoverwaltung, mit anderem Sinn). Alles mit Praefix (`rewards_...`) und
  * jede Absage (403) laufen ueber errorSentence. */
 const MONEY_REASON_KEYS = new Map<string | undefined, string>([

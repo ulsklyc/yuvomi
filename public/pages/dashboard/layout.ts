@@ -229,7 +229,7 @@ export function renderDashboardLayout(cfg: WidgetConfig[], data: DashboardData, 
  * Wahrheit bleibt die Serverantwort, und ein veralteter oder kaputter Eintrag
  * faellt still auf den Standard zurueck.
  *
- * Er liegt in utils/dashboard-layout-hint.js, weil er seit #585 auch beim
+ * Er liegt in utils/dashboard-layout-hint.ts, weil er seit #585 auch beim
  * Abmelden verworfen werden muss - die Begruendung steht dort. */
 
 export function renderDashboardSkeleton(user: DashboardUser | null = null, { head = null }: { head?: SkeletonHead | null } = {}) {

@@ -15,7 +15,7 @@ import { emptyStateEl, searchEmptyOptions } from '/utils/empty-state.ts';
 import { formatMoney } from '/utils/money.ts';
 import { canSeeInventoryPrices } from '/permissions.ts';
 import { countUpcomingDeadlines, deadlineChipSpec } from '/utils/inventory-warranty.ts';
-import { scheduleUndoableDelete } from '/utils/ux.js';
+import { scheduleUndoableDelete } from '/utils/undo-delete.ts';
 import { redrawList, collapseRow } from '/utils/list-motion.ts';
 import { whenHistorySettled } from '/utils/overlay-history.ts';
 import { setNavBadge } from '/utils/nav-badges.ts';
@@ -251,7 +251,7 @@ const INVENTORY_ITEM_ROW = '.list-row[data-id]';
 
 /* `motion: true` setzt, wer einen GEGENSTAND angelegt, gespeichert oder
  * geloescht hat: seine Zeile zieht auf, und was dadurch die Stelle wechselt,
- * gleitet (utils/list-motion.js). Die Bewegung haengt an zwei Dingen: dem
+ * gleitet (utils/list-motion.ts). Die Bewegung haengt an zwei Dingen: dem
  * Traeger `#inventory-list` (er bleibt ueber jedes Zeichnen stehen) und
  * `data-id` an der Zeile des Gegenstands (renderItemRow). Chip, Suche und
  * Fristen-Filter zeichnen ohne Bewegung neu - dort wechselt die Frage, nicht

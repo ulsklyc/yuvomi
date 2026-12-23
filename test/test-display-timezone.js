@@ -514,14 +514,14 @@ test('der Kalender liest Tag und Uhrzeit eines Termins ueber die Anzeigezone', (
 test('die Haushaltszone wird beim Laden und beim Umstellen gespiegelt', () => {
   const router = routerSource();
   assert.match(router, /setDisplayTimeZone\(res\?\.data\?\.timezone/,
-    'router.js spiegelt die Zone nicht aus /preferences');
+    'shell/router/session-sync.ts spiegelt die Zone nicht aus /preferences');
   // Bewusst `timezone`, nicht `timezone_effective`: letzteres ist nie leer und
   // wuerde die Anzeige eines Bestandshaushalts still auf die Container-`TZ`
   // umstellen.
   assert.doesNotMatch(router, /setDisplayTimeZone\([^)]*timezone_effective/,
-    'router.js spiegelt die Rueckfallkette statt der getroffenen Wahl');
+    'shell/router/session-sync.ts spiegelt die Rueckfallkette statt der getroffenen Wahl');
   assert.match(router, /addEventListener\('timezone-changed'/,
-    'router.js zeichnet nach einem Zonenwechsel nicht neu');
+    'shell/router/nav-update.ts zeichnet nach einem Zonenwechsel nicht neu');
 
   // The sheet and its section "region" (./personal-appearance/region.ts).
   const settings = ['personal-appearance.ts', path.join('personal-appearance', 'region.ts')]

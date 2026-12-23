@@ -3,7 +3,7 @@
  * Part of the calendar page; the entry and the order of the parts: calendar/index.ts.
  */
 
-import { vibrate } from '/utils/ux.js';
+import { vibrate } from '/utils/tactile.ts';
 import { t, formatTime } from '/i18n.js';
 import { esc } from '/utils/html.ts';
 import { hourOffset, scrollGridToNow } from '/utils/time-grid.ts';
@@ -126,7 +126,7 @@ const GRID_PRESS_SLOP = 10;
  * lernt niemand.
  *
  * ABBRUCH, WENN DIE FLAECHE ETWAS ANDERES WILL: mehr als 10px Bewegung (das
- * waagerechte Wischen zwischen Zeitraeumen, utils/period-swipe.js), ein
+ * waagerechte Wischen zwischen Zeitraeumen, utils/period-swipe.ts), ein
  * Scroll des Rasters oder `pointercancel` (der Browser hat die Geste als
  * Scrollen uebernommen) beenden den Druck. Waehrend des Drucks unterdrueckt
  * die Flaeche das Kontextmenue; Textauswahl und iOS-Callout nimmt ihr
@@ -264,7 +264,7 @@ export function wireTimeGridCreate(surface: HTMLElement, {
 
 /**
  * Setzt einen Zeitraster-Scroller auf die aktuelle Stunde (Woche, Tag) - der
- * geteilte Weg aus utils/time-grid.js (scrollGridToNow), derselbe wie in der
+ * geteilte Weg aus utils/time-grid.ts (scrollGridToNow), derselbe wie in der
  * Schichtplan-Uebersicht (R24 S7b). Der Morgen beginnt mit dem fruehesten
  * Termin oder Schichtband (R24 Critique G1 P1-1), die Uhr ist die des Haushalts.
  */
@@ -414,7 +414,7 @@ export function renderWeekEvent(ev: CalendarEvent, layout: { colIndex: number; t
 // Schichtplan-Gegenstueck zu layoutOverlaps(): dieselbe Gruppenbildung, aber
 // ueber scheduleBlockTimeRange() (Zeiten aus shift_type statt aus start/end_datetime),
 // mit dem Eintrags-Objekt selbst als Schluessel statt einer ID und NACH ZEIT
-// gepackt statt nach Person (siehe assignLanes in utils/overlap-lanes.js).
+// gepackt statt nach Person (siehe assignLanes in utils/overlap-lanes.ts).
 // `dayStr` reicht den gerenderten Tag bis in die Spanne durch: der Schwanz
 // einer Nachtschicht belegt am Folgetag nur 00:00 bis Endzeit und zieht die
 // Ueberlappungs-Gruppe des Abends nicht auf (#3137, wie #1323 bei Terminen).

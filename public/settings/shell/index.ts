@@ -30,7 +30,7 @@ interface PreselectScope {
 /**
  * LIST + DETAIL FROM THE SPLIT THRESHOLD ON (S3). Whether the sidebar is shown is
  * decided by the CSS (settings-shell.css, `@container settings-surface`), not by this
- * file - like the building block (utils/master-detail.js): `matchMedia` does not
+ * file - like the building block (utils/master-detail.ts): `matchMedia` does not
  * know container queries, and a second threshold here would drift away from the
  * one in the stylesheet. What is asked is the computed display of the sidebar.
  */
@@ -199,7 +199,7 @@ export async function renderSettingsShell(container: HTMLElement, {
     // part of renderLeafContent places header and sheet in this same tick, so the
     // sheet glides in with its scaffolding, not only after the sections.
     //
-    // SINCE R19 WITH THE OLD PICTURE (swapRegion, utils/content-swap.js): going in,
+    // SINCE R19 WITH THE OLD PICTURE (swapRegion, utils/content-swap.ts): going in,
     // the sheet slides over the overview; going back, it slides out. Before, only
     // the new picture came in 8px from the edge, and the old level was simply gone.
     // The synchronous part runs in the transition, loading afterwards as before.

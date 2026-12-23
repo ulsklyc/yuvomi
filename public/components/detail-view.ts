@@ -12,7 +12,7 @@
  *   closeDetailView({ force, fokus }) → Promise<void>
  *
  * Drei Präsentationen, eine Aufrufer-API: mit `pane` (die Detailspalte aus
- * Liste + Detail, utils/master-detail.js) steht die Ansicht in der Spalte;
+ * Liste + Detail, utils/master-detail.ts) steht die Ansicht in der Spalte;
  * sonst ab 768px UND mit Anker als verankertes Popover am Auslöser, sonst als
  * Bottom-Sheet über openModal(). Der Inhalt kommt in allen drei Fällen aus
  * demselben Renderer.
@@ -25,7 +25,7 @@ import {
   dockNextModal,
 } from '/components/modal.js';
 import { pushOverlay, dropOverlay } from '/utils/overlay-history.ts';
-import { durationToken } from '/utils/ux.js';
+import { durationToken } from '/utils/motion-tokens.ts';
 import { detailPaneHeaderEl } from '/utils/master-detail.ts';
 import { getReadableTextColor, AVATAR_FALLBACK_COLOR } from '/utils/color.ts';
 import { initials } from '/utils/initials.ts';
@@ -172,7 +172,7 @@ let activeViewToken = 0;
 
 // Das offene Blatt und WESSEN Leseansicht es zeigt (`opts.key`, z.B.
 // `contact:42`). Wird dieselbe Auswahl in die Detailspalte befoerdert
-// (Fenster breiter, utils/master-detail.js), geht genau dieses Blatt zu -
+// (Fenster breiter, utils/master-detail.ts), geht genau dieses Blatt zu -
 // sonst stuende das Detail doppelt da, und das Overlay blockierte die Spalte.
 // Der Schluessel ist die Grenze: ein Blatt eines anderen Eintrags oder eines
 // fremden Moduls bleibt stehen.
@@ -1177,7 +1177,7 @@ function openAsPopover(opts: DetailViewOptions): ApplySections {
  *
  * Kein Overlay: sie liegt in der Seite, hat keinen Marker in der History und
  * schliesst nicht - die Auswahl in der Liste entscheidet, was hier steht
- * (utils/master-detail.js). Deshalb ist `close` fuer die Aktionen hier ein
+ * (utils/master-detail.ts). Deshalb ist `close` fuer die Aktionen hier ein
  * reines Abmelden der Ansicht, KEIN `closeModal()`: das schloesse sonst ein
  * fremdes, gerade offenes Modal.
  *

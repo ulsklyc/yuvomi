@@ -365,7 +365,7 @@ test('Seite: ein Messwert mit Ruecknahme-Toast, dessen Loeschen "nicht gefunden"
       delete globalThis.__undoStub;
     }
     assert.ok(opts, 'der Ruecknahme-Weg wurde gestartet');
-    // Wie utils/ux.js nach Ablauf der Frist: commit, und scheitert er, restore(err).
+    // Wie utils/undo-delete.ts nach Ablauf der Frist: commit, und scheitert er, restore(err).
     const { calls, gets, closed } = await mit({ delete: async () => { throw err; } }, async () => {
       try { await opts.commit({ keepalive: false }); } catch (e) { opts.restore(e); }
     });

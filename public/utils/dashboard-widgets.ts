@@ -961,7 +961,7 @@ export function forgetPendingReminders() {
 /* WELCHE PARAMETER DIE ZAHLEN DER ANTWORT UNBERUEHRT LASSEN (#1680).
  *
  * Die Navigations-Badges und Modulkacheln nehmen die `/dashboard`-Antwort der
- * Seite nur an, wenn sie ungefiltert ist (router.js, `primeModuleCountsFrom`):
+ * Seite nur an, wenn sie ungefiltert ist (shell/router/nav-counts.ts, `primeModuleCountsFrom`):
  * `tasks_category` aendert `openTaskCount`, und eine eingeschraenkte Zahl ist
  * eine andere Zahl. `events_limit` schraenkt nichts ein - es verlaengert eine
  * Liste, die in keine Zahl eingeht. Ohne diese Ausnahme galt jede Antwort mit

@@ -390,7 +390,7 @@ export function bindProfile(container: HTMLElement, user: SettingsUser, { gravat
         // Eine eben gespeicherte Adresse schaltet den Gravatar-Knopf frei und
         // steht ab jetzt im Hinweis.
         syncGravatarButton();
-        // Die Kontozeile der Seitenleiste zeigt Name und Avatar (router.js,
+        // Die Kontozeile der Seitenleiste zeigt Name und Avatar (shell/router/sidebar-account.ts,
         // syncSidebarAccount) und zieht mit, ohne dass die Shell neu baut.
         window.dispatchEvent(new CustomEvent('yuvomi:profile-changed', { detail: {
           display_name: response.user.display_name,

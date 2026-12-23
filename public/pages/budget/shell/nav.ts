@@ -42,7 +42,7 @@ type TargetEvent = Event & { target: any; currentTarget: any };
  * statt Quelltext zu lesen.
  */
 export function monthNav(): Markup {
-  // Markup und Reihenfolge kommen aus dem EINEN Baustein (utils/period-stepper.js).
+  // Markup und Reihenfolge kommen aus dem EINEN Baustein (utils/period-stepper.ts).
   // Links/Rechts blaettern am Stepper (wirePeriodArrowKeys); die Knoepfe sagen es an.
   const keys = periodArrowKeys();
   return html`${foreign(periodStepperHtml({
@@ -183,7 +183,7 @@ export function resetSessionFilters(target: BudgetPageState): void {
 const bodyEl = (): HTMLElement => budgetMod._container!.querySelector<HTMLElement>('#budget-body')!;
 
 // `swap: false` setzt der Wisch, der sein eigenes Hereingleiten mitbringt
-// (utils/period-swipe.js) - kein zweiter Uebergang darueber.
+// (utils/period-swipe.ts) - kein zweiter Uebergang darueber.
 // Liefert, ob der Schritt GEZEICHNET hat: ein ueberholter laesst das alte
 // Panel stehen, und der Wisch darf es dann nicht hereingleiten lassen.
 export async function stepPeriod(dir: number, { swap = true }: { swap?: boolean } = {}): Promise<boolean> {
@@ -282,7 +282,7 @@ export function wireNav(): void {
   // Tab: Budget und Plan rechnen in Monaten, die Berichte in ihrer gewählten
   // Auflösung. Vorher trugen die Berichte einen zweiten Stepper im Panel.
   // Der neue Zeitraum kommt von der Seite, zu der man blaettert (swapPeriod,
-  // utils/period-stepper.js) - vorher ein harter Schnitt.
+  // utils/period-stepper.ts) - vorher ein harter Schnitt.
   // WISCHEN BLAETTERT DEN ZEITRAUM WIE IM KALENDER (R17, Bewegung): auf den
   // Reitern mit Zeitachse (`TAB_CAPS.month`: Budget, Plan, Berichte) holt ein
   // waagerechter Wisch den naechsten bzw. vorigen Zeitraum - derselbe Stepper
@@ -311,7 +311,7 @@ export function wireNav(): void {
       budgetHooks.renderBody!();
     },
   });
-  // Die gleitende Auswahl-Kapsel (utils/segment-indicator.js) - dieselbe
+  // Die gleitende Auswahl-Kapsel (utils/segment-indicator.ts) - dieselbe
   // Bewegung wie jede Segment- und Tab-Leiste der App (Kanon, Runde 7 D8).
   // Beide Leisten leben im Kopf und ueberstehen jeden Tabwechsel; die Kapsel
   // folgt dem Aktiv-Wechsel von wireTablist selbst.
@@ -338,7 +338,7 @@ export function wireNav(): void {
   findPageFab('fab-new-budget')!.addEventListener('click', addHandler);
   // Geteilte Tablist-Verhaltensschicht (Klick + Pfeiltasten/Home/End + Roving-
   // Tabindex + ARIA) — dieselbe Grammatik wie Rewards/Haushaltshilfe statt einer
-  // modul-eigenen Nachbildung (utils/tablist.js). wireTablist malt den aktiven
+  // modul-eigenen Nachbildung (utils/tablist.ts). wireTablist malt den aktiven
   // Tab (sub-tab--active/aria/tabindex); renderBody übernimmt nur noch den Inhalt.
   budgetMod._tablist = wireTablist(budgetMod._container!.querySelector<HTMLElement>('.budget-tabs')!, {
     activeId: state.activeTab,

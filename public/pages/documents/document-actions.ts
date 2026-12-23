@@ -6,7 +6,7 @@ import { api } from '/api.js';
 import { selectModal } from '/components/modal.js';
 import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
-import { scheduleUndoableDelete } from '/utils/ux.js';
+import { scheduleUndoableDelete } from '/utils/undo-delete.ts';
 import { collapseRow } from '/utils/list-motion.ts';
 import { documentStorageBackend } from '/utils/document-thumbs.ts';
 import { isGone } from '/utils/friendly-error.ts';

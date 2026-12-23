@@ -16,14 +16,14 @@ import { noteShownEntry } from './scroll-ports.ts';
 // Toast-Benachrichtigungen (global)
 // --------------------------------------------------------
 
-// showToast lebt in utils/toast-show.js (Frist mit Pause, Ansage trotz
+// showToast lebt in utils/toast-show.ts (Frist mit Pause, Ansage trotz
 // Erfolgs-Zaehler); window.yuvomi.showToast unten reicht sie weiter.
 
 // --------------------------------------------------------
 // Event-Listener
 // --------------------------------------------------------
 
-// Die Zuordnung Fehler -> Satz lebt in utils/friendly-error.js (#1640), damit
+// Die Zuordnung Fehler -> Satz lebt in utils/friendly-error.ts (#1640), damit
 // sie ohne Browser pruefbar ist. Fehlerbildschirm und Rejection sagen
 // unhandledErrorSentence, nie den Text des Servers (#1909).
 
@@ -72,7 +72,7 @@ window.addEventListener('unhandledrejection', (e) => {
   e.preventDefault(); // Konsolenfehler unterdrücken (bereits geloggt)
 });
 
-// SW-Update: EIN Weg (utils/app-update.js). sw-register.js meldet den Wechsel
+// SW-Update: EIN Weg (utils/app-update.ts). sw-register.js meldet den Wechsel
 // von einem alten auf einen neuen Controller, hier wird die Shell als alt
 // markiert und neu geladen, sobald es niemanden unterbricht.
 //
@@ -116,7 +116,7 @@ window.addEventListener('popstate', (e) => {
   handleBackNavigation().then((overlay) => {
     // Eine Auswahl in Liste + Detail (`?open=`) ist ein Zustand DERSELBEN Seite:
     // der Baustein stellt ihn aus der Adresse wieder her, statt die Seite neu
-    // zu zeichnen (utils/master-detail.js). Erst NACH den Dialogen gefragt -
+    // zu zeichnen (utils/master-detail.ts). Erst NACH den Dialogen gefragt -
     // ueber einem offenen Dialog meint die Geste den Dialog (#871).
     const handled = overlay || handleMasterDetailPopstate();
     if (!handled) navigate(target, false);

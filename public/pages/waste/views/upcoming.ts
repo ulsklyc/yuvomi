@@ -150,7 +150,7 @@ export function splitUpcomingByType(occurrences: WasteOccurrence[]) {
 
 /* DIE DREI LISTEN DER SEITE BAUEN SICH BEI JEDER AENDERUNG NEU (R16, Bewegung).
  * Jede hat ihren eigenen Traeger, der das Neuzeichnen ueberlebt - redrawList()
- * (utils/list-motion.js) haelt davor die Lage fest und bewegt danach, was sich
+ * (utils/list-motion.ts) haelt davor die Lage fest und bewegt danach, was sich
  * geaendert hat: der erste Aufbau nach dem Skelett blendet gestaffelt ein, eine
  * neue Abholung, Abfallart oder Quelle zieht auf, und was nachrueckt oder die
  * Reihenfolge wechselt (Abfallart hoch/runter), gleitet an seine Stelle. */

@@ -5,7 +5,7 @@ import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import type { Markup } from '/utils/lit-draw.ts';
 import { safeUrl } from '/utils/safe-url.ts';
-import { wireScrollFade } from '/utils/ux.js';
+import { wireScrollFade } from '/utils/scroll-fade.ts';
 import { settingsSheetJumpTargets, type SettingsLeaf, type SettingsUser } from '../registry.ts';
 
 // How long the jumped-to option stays marked, and how long its mark takes to fade out
@@ -164,7 +164,7 @@ export function sheetJump(leaf: SettingsLeaf, user: SettingsUser | null | undefi
     event.preventDefault();
     const leafContainer = (event.currentTarget as Element).closest<HTMLElement>('.settings-leaf');
     if (leafContainer) revealSheetSection(leafContainer, sectionId);
-    // `path` comes along: Back reads the entry before the address (router.js,
+    // `path` comes along: Back reads the entry before the address (shell/router/global-events.ts,
     // popstate) and would otherwise arrive at the old section.
     window.history?.replaceState?.({ ...window.history.state, path: url }, '', url);
   };

@@ -14,7 +14,7 @@
  *    warten - alles hinter Blaettern und Startskripten.
  * 2. KOMPONENTEN-BLAETTER STEHEN NICHT IM START. Datumsfeld, Kategorien,
  *    Symbolauswahl, Dokumentanhang und Bildschirmschoner laden ihr Blatt selbst
- *    (utils/component-style.js) und warten darauf; auth.css ist das
+ *    (utils/component-style.ts) und warten darauf; auth.css ist das
  *    Seitenblatt der Zugangsseiten. Geprueft wird, dass der AUFRUFER es tut,
  *    nicht nur, dass die Funktion es kann - und das Verhalten der Funktion an
  *    einem kleinen Dokument.
@@ -117,7 +117,7 @@ test('die gebaute index.html laedt genau den Startgraphen vor: Eintrag und Ueber
 test('pageModuleUrl nimmt aus der Liste nur gebaute Chunks, nie eine fremde Adresse', () => {
   const router = routerSource();
   const start = router.indexOf('function pageModuleUrl(');
-  assert.ok(start > 0, 'pageModuleUrl fehlt in router.js');
+  assert.ok(start > 0, 'pageModuleUrl fehlt in shell/router/page-loader.ts');
   const fn = router.slice(start, router.indexOf('\n}\n', start) + 2);
   /**
    * @param {Record<string, string>} table

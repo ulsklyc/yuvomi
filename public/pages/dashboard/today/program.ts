@@ -192,7 +192,7 @@ export function todayEventRow(event: OverviewEvent, span: EventSpan): TodayRow {
     // Das am Termin gewaehlte Icon (#1829). `icon` bleibt das Zeichen des
     // Moduls; wer das eigene zeigt, fragt hasEventIcon().
     eventIcon: event.icon ?? null,
-    // Beitrags-Vertrag (utils/today-sheet.js): ein Termin ist ein Rahmen
+    // Beitrags-Vertrag (utils/today-sheet.ts): ein Termin ist ein Rahmen
     // des Tages, kein Auftrag - er haelt die Coda nicht auf.
     priority: 40,
     open: false,
@@ -319,7 +319,7 @@ export function rowPeopleIds(row: TodayRow) {
  * Das Zeichen im Siegel einer Programmzeile - fuer "Heute wichtig" und fuer die
  * Wand, die dieselben Zeilen lesen. Ein Termin zeigt das Icon, das jemand fuer
  * ihn gewaehlt hat (#1829) - auf demselben Weg wie der Kalender
- * (utils/event-icon.js): dieselbe Liste, derselbe Rueckfall. Ohne eigene Wahl
+ * (utils/event-icon.ts): dieselbe Liste, derselbe Rueckfall. Ohne eigene Wahl
  * und fuer jeden unbekannten Namen bleibt das Zeichen des Moduls, sonst stuende
  * dort ein leeres Siegel. Die Herkunft traegt weiter die Farbe des Siegels.
  * `module-glyph` ist die Marke aus nav-icons.js, an der die Strichstaerke haengt.
@@ -332,7 +332,7 @@ export function programRowGlyph(row: TodayRow) {
     : moduleIconHTML(row.icon);
 }
 
-/* DAS UEBERLAPPUNGSZEICHEN (Block-2-Brief, utils/seal-pair.js): „Heute
+/* DAS UEBERLAPPUNGSZEICHEN (Block-2-Brief, utils/seal-pair.ts): „Heute
  * wichtig" ist die Mischstelle des Dashboards - hier stehen Aufgabe, Termin,
  * Einkauf und Essen nebeneinander, und das Siegel sagt bereits, aus welchem
  * Raum jede Zeile kommt. Traegt die Zeile ausserdem eine Person, sagt der
@@ -378,7 +378,7 @@ export function renderTodayRow(row: TodayRow, extraClass = '') {
   // folgt als eigener Text hinter Titel und Modul - dieselbe Auskunft, in der
   // Reihenfolge, in der man eine Zeile liest.
   const whoName = mark && !row.namesInSub ? html`<span class="sr-only">, ${row.who?.display_name ?? ''}</span>` : nothing;
-  // Zeichen und Gesichterpaar bauen nav-icons.js, utils/event-icon.js und utils/seal-pair.js als String.
+  // Zeichen und Gesichterpaar bauen nav-icons.js, utils/event-icon.ts und utils/seal-pair.ts als String.
   const inner = html`
       <span class=${mark ? 'seal-pair' : ''} aria-hidden=${mark ? 'true' : nothing}><span class="module-seal today-cockpit-card__icon">${foreign(programRowGlyph(row))}</span>${mark ? foreign(mark) : nothing}</span>
       <span class="today-cockpit-card__body">

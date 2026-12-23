@@ -17,7 +17,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-// wireScrollFade() (utils/ux.js) braucht ResizeObserver/MutationObserver -
+// wireScrollFade() (utils/scroll-fade.ts) braucht ResizeObserver/MutationObserver -
 // no-op-Stubs, dasselbe Prinzip wie global.HTMLElement in test-popover-menu.js.
 global.ResizeObserver = class { observe() {} disconnect() {} };
 global.MutationObserver = class { observe() {} disconnect() {} };
@@ -130,7 +130,7 @@ test('without manualActivation (default, every other wireTablist caller), ArrowR
 
 // R16 (Bewegung): der Reiterwechsel nennt seine Richtung in der Reihenfolge der
 // Leiste, damit der neue Inhalt von der Seite kommt, zu der man gewechselt hat
-// (utils/content-swap.js). Vorwaerts +1, rueckwaerts -1 - auch ueber den Umbruch
+// (utils/content-swap.ts). Vorwaerts +1, rueckwaerts -1 - auch ueber den Umbruch
 // der Pfeiltasten hinweg zaehlt die Lage in der Leiste, nicht die Taste.
 test('onChange carries the direction of the switch in tab order', () => {
   const { container, buttons } = makeTablist();

@@ -419,7 +419,7 @@ test('Avatar-Stapel und Personenauswahl (components/user-multi-select.ts)', asyn
   assert.ok(!SHOWS(ums.renderAvatarStack([user], { size: 16 }), '수'), 'unter 20px bleibt die Scheibe ohne Text');
 });
 
-test('Ueberlappungszeichen (utils/seal-pair.js)', async () => {
+test('Ueberlappungszeichen (utils/seal-pair.ts)', async () => {
   const { isSoloHousehold } = await import('../public/utils/household.ts');
   const { whoMark } = await import('../public/utils/seal-pair.ts');
   assert.equal(isSoloHousehold(), false, 'ohne gezaehlten Haushalt erscheint das Zeichen');
@@ -429,7 +429,7 @@ test('Ueberlappungszeichen (utils/seal-pair.js)', async () => {
 });
 
 test('Kontozeile der Seitenleiste (router.ts)', () => {
-  // router.js laesst sich hier nicht laden (der Loader stubt seine Nachbarn),
+  // shell/router/sidebar-account.ts laesst sich hier nicht laden (der Loader stubt seine Nachbarn),
   // also laeuft die Funktion selbst: ihr Quelltext, mit dem ECHTEN Helfer.
   const router = routerSource();
   assert.match(router, /^import \{ initials \} from '\/utils\/initials\.(?:js|ts)';$/m, 'der Router laedt den Helfer');

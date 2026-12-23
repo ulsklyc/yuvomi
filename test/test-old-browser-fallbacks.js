@@ -1210,7 +1210,7 @@ test('keine Regel setzt display an einem Popover ausserhalb von :popover-open (#
  * (5b) Der Popover-Polyfill (Phase 1a E, Entscheidung Ulas 09.11.2026)
  *
  * Wo die API fehlt (Chrome 105-113, Firefox 115-124, Safari 15.4-16), laedt
- * der Router `@oddbird/popover-polyfill` (utils/popover-support.js). Zwei
+ * der Router `@oddbird/popover-polyfill` (utils/popover-support.ts). Zwei
  * Zusagen:
  *   1. Der Polyfill kommt NUR per dynamischem Import hinter der Probe - nie
  *      statisch, sonst laedt ihn jeder Browser (und Vite legte ihn in den
@@ -1411,7 +1411,7 @@ test('der Popover-Polyfill laedt nur dynamisch und nur hinter der Probe', () => 
   const ready = router.indexOf('const popoverReady = ensurePopoverApi();');
   const awaited = router.indexOf('await popoverReady;');
   assert.ok(ready > 0 && awaited > ready && awaited < router.indexOf('navigate(location.pathname, false)', awaited),
-    'router.js setzt den Polyfill vor der ersten Navigation');
+    'router.ts setzt den Polyfill vor der ersten Navigation');
 });
 
 test('ensurePopoverApi() als Programm: laedt nur ohne die API, und ein Ladefehler haelt den Start nicht auf', async () => {

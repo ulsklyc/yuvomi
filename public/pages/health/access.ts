@@ -12,7 +12,7 @@ import { takeStartPreferences } from '/shell/navigation.ts';
 export async function loadHealthPrefs() {
   try {
     // Ist die Gesundheit die erste Seite, hat der Start `/preferences` schon
-    // angefragt (utils/start-handoff.js): diese Antwort statt eines zweiten
+    // angefragt (utils/start-handoff.ts): diese Antwort statt eines zweiten
     // Abrufs (Critique R24 G5-Gesundheit-P3-8, doppelt je Einstieg).
     const res = await (takeStartPreferences() ?? api.get('/preferences'));
     healthState.cycleEnabled = res?.data?.health_cycle_effective !== false;
@@ -115,7 +115,7 @@ export function canEditFor(personId: number | null, meId: number | null) {
  * Kalender, das PMS-Fenster, die Formulierung der Statistik-Herkunft. Wer das
  * Recht dort einbaut, nimmt einem Nur-lesen-Mitglied genau die Auskunft ueber
  * die EIGENEN Daten, die es lesen darf (zwei Bedeutungen unter einem Namen,
- * siehe Regel 6 im Kopf von utils/module-access.js). Also eine zweite,
+ * siehe Regel 6 im Kopf von utils/module-access.ts). Also eine zweite,
  * benannte Frage - und die Renderer bekommen beide Antworten getrennt.
  */
 export function cycleCanEdit() {
