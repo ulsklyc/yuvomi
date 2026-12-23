@@ -30,6 +30,21 @@ const CSRF_INVALID_REASON = 'csrf_invalid';
 /** In-Memory CSRF-Token (zuverlaessiger als document.cookie auf iOS Safari/PWA). */
 let _csrfToken = '';
 
+/** Das angemeldete Konto, sobald eine Antwort es genannt hat (#3311). */
+let _ownUserId: string | null = null;
+const OWN_ACCOUNT_PATH = /^\/auth\/(?:me|login|2fa\/verify|passkeys\/login\/verify)$/;
+
+/**
+ * Meldet diese Anfrage vielleicht eine Aenderung an der EIGENEN Anmeldung? Nur
+ * dann liest der Server den Fingerabdruck, und nur dann lohnt das Warten auf ihn.
+ * Ist das eigene Konto noch unbekannt, gilt ein Kontopfad als eigener.
+ */
+function changesOwnSignIn(path: string): boolean {
+  if (!SIGN_IN_CHANGE_PATH.test(path)) return false;
+  const account = /^\/auth\/users\/(\d+)/.exec(path)?.[1];
+  return !account || _ownUserId === null || account === _ownUserId;
+}
+
 /** Liest den CSRF-Token: bevorzugt In-Memory, Fallback auf Cookie. */
 function getCsrfToken(): string {
   if (_csrfToken) return _csrfToken;
@@ -85,7 +100,7 @@ async function apiFetch(path: string, options: ApiOptions = {}, _retried = false
       if (answer?.ok) response = answer;
     }
     if (!response) {
-      const fingerprint = stateChanging && SIGN_IN_CHANGE_PATH.test(path) ? await currentPushFingerprint() : undefined;
+      const fingerprint = stateChanging && changesOwnSignIn(path) ? await currentPushFingerprint() : undefined;
       response = await fetch(url, {
         credentials: 'same-origin',
         cache: 'no-store',
@@ -124,6 +139,7 @@ async function apiFetch(path: string, options: ApiOptions = {}, _retried = false
       // hier endet - auch der stillen des Starts: angemeldet wird danach
       // vielleicht jemand anderes.
       forgetParkedSteps();
+      _ownUserId = null;
       if (quietExpiry) throw expired;
       window.dispatchEvent(new CustomEvent('auth:expired'));
       throw expired;
@@ -172,6 +188,7 @@ async function apiFetch(path: string, options: ApiOptions = {}, _retried = false
 
   // Fallback: CSRF-Token aus Response-Body (fuer /auth/me und /auth/login)
   if (data?.csrfToken) _csrfToken = data.csrfToken;
+  if (response.ok && data?.user?.id && OWN_ACCOUNT_PATH.test(path)) _ownUserId = String(data.user.id);
 
   if (!response.ok) {
     // Waehrend ein Backup eingespielt wird, lehnt der Server Schreibzugriffe
@@ -427,6 +444,7 @@ const auth = {
     try {
       return await api.post('/auth/logout');
     } finally {
+      _ownUserId = null;
       clearPermissions();
       clearHouseholdSize();
       clearInitialsRoster();
