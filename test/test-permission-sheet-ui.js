@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { litDocument } from './lit-document.mjs';
 import { capabilityDeviationHtml, capabilityRowHtml } from '../public/settings/pages/admin-permissions.ts';
 
 // R24 (E11): die Stufe ist eine Auswahl je Zeile - gewaehlt ist die <option selected>.
@@ -109,7 +110,7 @@ test('die Rollen-Chips sagen ihren Zustand, und die erste Rolle steht gewaehlt d
 // Widget "Verfuegbar", an einer Faehigkeit "Erlaubt".
 test('jede Stufe nennt das Wort ihres Abschnitts (H7, Codex an #1485)', async () => {
   const { initialSubject } = await import('../public/settings/pages/admin-permissions.ts');
-  const page = (await import('node:fs')).readFileSync(new URL('../public/settings/pages/admin-permissions.ts', import.meta.url), 'utf8');
+  const page = (await import('./read-source.js')).readFileSync(new URL('../public/settings/pages/admin-permissions.ts', import.meta.url), 'utf8');
   // R24 (E11): das Wort ist die Option der Auswahl - am Modul "Nur lesen", am
   // Widget "Verfuegbar", an einer Faehigkeit "Erlaubt".
   assert.match(page, /<option value="\$\{esc\(o\.value\)\}"\$\{o\.value === current \? ' selected' : ''\}>\$\{esc\(o\.label\)\}<\/option>/, 'das Wort steht in der Auswahl');
@@ -119,24 +120,12 @@ test('jede Stufe nennt das Wort ihres Abschnitts (H7, Codex an #1485)', async ()
 
 // ── Codex an #1485: scheitert das Laden eines Subjekts, steht keine scheinbar bearbeitbare Matrix da ──
 
-/** Gerade genug `document` fuer createRetryState(): Knoten, die ihre Kinder und Klicks behalten. */
-function fakeDocument() {
-  const node = (tag) => ({
-    tagName: tag.toUpperCase(), className: '', textContent: '', type: '', disabled: false,
-    children: [], attrs: {}, listeners: {},
-    appendChild(child) { this.children.push(child); return child; },
-    setAttribute(k, v) { this.attrs[k] = String(v); },
-    addEventListener(type, fn) { this.listeners[type] = fn; },
-  });
-  return { createElement: node };
-}
-
 test('Codex an #1485: scheitert das Laden der Rechte, zeigt das Blatt Meldung und „Erneut versuchen" statt einer Voreinstellung', async () => {
   const { render } = await import('../public/settings/pages/admin-permissions.ts');
   const had = { window: 'window' in globalThis, document: 'document' in globalThis };
   const prev = { window: globalThis.window, document: globalThis.document, confirm: globalThis.__confirmModal };
   globalThis.window = {};
-  globalThis.document = fakeDocument();
+  globalThis.document = litDocument; // der Fehler-Baustein zeichnet mit lit-html
   const confirms = [];
   globalThis.__confirmModal = async (...args) => { confirms.push(args); return true; };
   let fail = true;
@@ -159,7 +148,7 @@ test('Codex an #1485: scheitert das Laden der Rechte, zeigt das Blatt Meldung un
     assert.equal(retry?.className, 'settings-retry-state', 'der Fehler-Baustein der Einstellungen steht im Blatt');
     const [message, button] = retry.children;
     assert.equal(message.textContent, 'settings.permLoadError');
-    assert.equal(message.attrs.role, 'alert');
+    assert.equal(message.getAttribute('role'), 'alert');
     assert.equal(button.textContent, 'settings.retry');
 
     // Ein Tipp auf das (alte) Zuruecksetzen fragt nicht und tut nichts.
@@ -168,7 +157,9 @@ test('Codex an #1485: scheitert das Laden der Rechte, zeigt das Blatt Meldung un
 
     // Erneut versuchen laedt dasselbe Subjekt, danach steht die Matrix bedienbar da.
     fail = false;
-    await button.listeners.click();
+    button.click();
+    assert.ok(button.lastDispatch.length > 0, 'an dem Knopf haengt ein Handler');
+    await new Promise((r) => setTimeout(r, 0)); // lit reicht die Rueckgabe des Zuhoerers nicht weiter
     assert.match(matrix.html, /class="perm-matrix__subject">settings\.familyRoleParent</);
     assert.match(matrix.html, /data-group="module:tasks"/);
     assert.match(matrix.html, /data-group="module:tasks"[\s\S]*?<option value="read" selected>/,
@@ -390,7 +381,7 @@ test('solange die Rechte des Subjekts laden, speichert eine Wahl nichts', async 
 // Segment-Tests dieser Datei (getoente Pille, klebender Fuss, Wort am Zeiger)
 // sind mit den Segmenten gegenstandslos.
 test('R24 E11: je Modul eine Optionszeile, Widgets und Zusatzrechte aufgeklappt, sofort gespeichert mit Rueckgaengig', async () => {
-  const { readFileSync } = await import('node:fs');
+  const { readFileSync } = await import('./read-source.js');
   const { eachRule } = await import('./css-rules.js');
   const page = readFileSync(new URL('../public/settings/pages/admin-permissions.ts', import.meta.url), 'utf8');
   const css = readFileSync(new URL('../public/styles/settings.css', import.meta.url), 'utf8');
@@ -441,7 +432,7 @@ test('R24 E11: je Modul eine Optionszeile, Widgets und Zusatzrechte aufgeklappt,
  * sind jetzt EINE waagerecht scrollende Zeile wie jede Chipreihe
  * (`.page-chip-row`), mit Fade-Kanten aus wireScrollFade. */
 test('R24 S13: Rollen- und Mitglieder-Chips stehen in EINER scrollenden Zeile', async () => {
-  const { readFileSync } = await import('node:fs');
+  const { readFileSync } = await import('./read-source.js');
   const { eachRule } = await import('./css-rules.js');
   const css = [...eachRule(readFileSync(new URL('../public/styles/settings.css', import.meta.url), 'utf8'))];
   const row = css.find((r) => !r.at.length && r.selector.trim() === '.perm-subjects');
@@ -467,7 +458,7 @@ test('ein Zuruecksetzen, das erst nach dem Subjektwechsel fertig wird, laesst de
   const had = { window: 'window' in globalThis, document: 'document' in globalThis };
   const prev = { window: globalThis.window, document: globalThis.document, confirm: globalThis.__confirmModal };
   globalThis.window = {};
-  globalThis.document = fakeDocument();
+  globalThis.document = litDocument; // der Fehler-Baustein zeichnet mit lit-html
   globalThis.__confirmModal = async () => true;
   const tick = () => new Promise((r) => setTimeout(r, 0));
   let releasePut = null;

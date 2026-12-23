@@ -13,9 +13,10 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
-import { eachRule } from './css-rules.js';
+import { readdirSync } from 'node:fs';
+import { eachRule, rootBody } from './css-rules.js';
 import { routerSource } from './page-files.js';
+import { readFileSync } from './read-source.js';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r/g, '');
 const STYLE_DIR = new URL('../public/styles/', import.meta.url);
@@ -56,7 +57,7 @@ test('R18: die Shell traegt keinen Backdrop und keinen Verlauf hinter dem opaken
   assert.deepEqual(namedLeftovers, [], 'Reste des gestrichenen Backdrops');
 
   const router = routerSource();
-  assert.doesNotMatch(router, /lg-blob|lg-backdrop|lgBackdrop/, 'router.js baut den Backdrop nicht mehr');
+  assert.doesNotMatch(router, /lg-blob|lg-backdrop|lgBackdrop/, 'router.ts baut den Backdrop nicht mehr');
 
   let shellRules = 0;
   for (const file of ['layout.css', 'glass.css']) {
@@ -102,7 +103,7 @@ function tokenMap(body) {
   return map;
 }
 
-const LIGHT = tokenMap([...eachRule(TOKENS)].find((r) => r.selector.trim() === ':root' && !r.at.length).body);
+const LIGHT = tokenMap(rootBody(TOKENS));
 const DARK_ATTR = tokenMap([...eachRule(TOKENS)].find((r) => r.selector.trim() === '[data-theme="dark"]').body);
 const DARK_MEDIA = tokenMap([...eachRule(TOKENS)]
   .find((r) => /prefers-color-scheme:\s*dark/.test(r.at.join(' ')) && /:root/.test(r.selector)).body);
@@ -431,7 +432,7 @@ test('R18: das Marken-Lichtfeld steht still, ohne Filter, und faellt unter den a
 
   // Traeger: die Shell der Zugangsseiten, das Ladebild und der Zustand, der
   // das Ladebild ersetzt, wenn die Sitzung gerade nicht pruefbar ist
-  // (Critique R19, utils/session-unreachable.js) - alle drei VOR der App -
+  // (Critique R19, utils/session-unreachable.ts) - alle drei VOR der App -
   // und nichts, was sich bewegt.
   const carriers = [];
   for (const file of styleFiles()) {
@@ -539,7 +540,7 @@ test('R18: auf der Zugangstafel halten Text und Feldkante ihre Schwelle, direkt 
 
 /**
  * KEIN TEXT DIREKT AUF DEM FELD, auch im Zustand "Sitzung nicht pruefbar"
- * (utils/session-unreachable.js). Er ersetzt die Shell VOR der App und traegt
+ * (utils/session-unreachable.ts). Er ersetzt die Shell VOR der App und traegt
  * das Feld wie Ladebild und Zugangsseiten; bis v2.91.0 standen Titel, Satz und
  * "Technische Details" ohne Tafel darauf (gemessen hell 4,36:1 und 4,01:1).
  *

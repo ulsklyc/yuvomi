@@ -17,9 +17,10 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { createContext, runInContext } from 'node:vm';
 import { renderServiceWorker } from '../scripts/build/service-worker.ts';
+import { readFileSync } from './read-source.js';
 
 // Wie der Build ihn schreibt (scripts/build/service-worker.ts): Listen vorne,
 // Version und Revision eingesetzt. Die Seiten liegen gebaut unter /assets/.
@@ -651,10 +652,10 @@ test('pdf.js passes the worker also in the first event after start and in the by
   assert.equal(env.fetchEvent(PDFJS_FILES[0]).responded, false, 'im Bypass-Fenster');
 });
 
-test('the other vendor files stay with the worker', async () => {
+test('only the pdf.js folder passes: another file under /vendor/ stays with the worker', async () => {
   const env = loadSw(async () => new MockResponse('lib', { contentType: 'text/javascript' }));
   await settle();
-  for (const path of ['/vendor/sortablejs/sortable.esm.min.js', '/vendor/libphonenumber/core.min.mjs']) {
+  for (const path of ['/vendor/other/lib.min.mjs', '/vendor/pdfjs-other/lib.min.mjs']) {
     assert.equal(env.fetchEvent(path).responded, true, path);
   }
 });

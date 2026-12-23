@@ -1,0 +1,972 @@
+/* Part of layout.css, which lists the parts in cascade order. */
+@layer legacy {
+/* --------------------------------------------------------
+ * PAGE COMPOSITION SYSTEM (PAGE-COMPOSITION.md)
+ *
+ * Modules declare a composition mode on `.app-page`; geometry lives here,
+ * not in module CSS. See public/utils/page-layout.ts for markup helpers.
+ * -------------------------------------------------------- */
+.app-page {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+  width: 100%;
+}
+
+.app-page__body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}
+
+/* Kopf-Koerper-Rhythmus gehoert der Seite, nicht dem Modul (docs/PAGE-COMPOSITION.md):
+ * Leiste und .app-page__body sind Geschwister auf .app-page, und der Abstand
+ * zwischen ihnen wohnt HIER. Als birthdays.css sein `gap` abgab, ersetzte es
+ * nichts - `.app-page--* > .app-page__body { gap }` spaciert nur das Innere
+ * des Koerpers. Begrenzt auf Wurzeln aus renderAppPage, damit eine Seite, die
+ * ihren Abstand noch selbst traegt, ihn nicht doppelt bekommt. */
+.app-page:has(> .app-page__body) {
+  gap: var(--space-3);
+}
+
+.app-page--reading,
+.app-page--form,
+.page-measure--narrow {
+  --page-measure: var(--layout-reading);
+}
+
+.app-page--data {
+  --page-measure: var(--layout-content);
+}
+
+.app-page--dashboard {
+  --page-measure: var(--layout-wide);
+}
+
+/* OHNE MASS HEISST `100%`, NICHT `none`. Die Variable steht nicht nur in
+ * `max-width` (wo `none` ginge), sondern in den Kopf-Formeln von
+ * `.page-toolbar--narrow` (`calc(100% - var(--page-measure))`), und in einem
+ * calc() ist `none` kein Wert: die ganze Deklaration wird erst beim Rechnen
+ * ungueltig und faellt auf `unset` - beim Bar-Padding also auf 0, nicht auf
+ * den regulaeren Abstand. Mit `100%` ergeben dieselben Formeln 0 bzw. den
+ * Rueckfall, und ein `--narrow`-Kopf ist auf diesen Seiten ein No-op statt
+ * ein Fehler. Fuer `max-width` ist `100%` an einem 100%-breiten Block
+ * dasselbe wie `none`. */
+.app-page--split,
+.app-page--full {
+  --page-measure: 100%;
+}
+
+/* `page.width` from an extension manifest refines the measure INSIDE a
+ * measured mode (shell/router/render-page.ts sets data-page-width on the module's page root).
+ * split/full have no measure and are not listed here, so a width declared on
+ * them stays without effect instead of capping a page that owns its width. */
+.app-page:is(.app-page--reading, .app-page--form, .app-page--data, .app-page--dashboard)[data-page-width="reading"] {
+  --page-measure: var(--layout-reading);
+}
+
+.app-page:is(.app-page--reading, .app-page--form, .app-page--data, .app-page--dashboard)[data-page-width="content"] {
+  --page-measure: var(--layout-content);
+}
+
+.app-page:is(.app-page--reading, .app-page--form, .app-page--data, .app-page--dashboard)[data-page-width="wide"] {
+  --page-measure: var(--layout-wide);
+}
+
+/* Calendar agenda (and similar): temporarily adopt reading measure without
+ * switching composition mode declaration (PAGE-001). */
+.app-page.is-reading-measure {
+  --page-measure: var(--layout-reading);
+}
+
+.page-measure {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--page-measure, none);
+  /* Left-aligned with the reading/data column (not centered): matches
+   * .row-carrier / historical page-measure--narrow behaviour. */
+}
+
+/* FLAECHE MIT SPALTEN (DESIGN.md, Breitenregel; Critique R16, 2026-10-05).
+ *
+ * Belohnungen, Entsorgung und Haushaltshilfe standen als reine Lesemass-Seiten
+ * linksbuendig auf 720px: bei 1280 blieben rechts 308px leer, bei 1440 468px.
+ * Wo ein Reiter breit war (Katalograster, Uebersicht der Haushaltshilfe),
+ * wechselte die Aussenkante je Reiter, und der angedockte Primaerknopf sprang
+ * mit (Belohnungen 271/431px).
+ *
+ * EINE KANTE JE MODUL: die Seite fuehrt das breite Mass (`dashboard`,
+ * `--layout-wide`), ihr Kopf endet in JEDEM Reiter dort. Der Inhalt steht in
+ * diesem Raster: die Liste links auf dem Lesemass - eine Zeilenliste wird
+ * nicht auf 1000px gestreckt -, daneben ab `--layout-split-threshold` eine
+ * Seitenspalte bis zur Modulkante. Die Listenspalte ist in jedem Reiter gleich
+ * breit, ob eine Seitenspalte daneben steht oder nicht.
+ *
+ * Unter der Schwelle steht alles einspaltig auf dem Lesemass, in
+ * Quelltextreihenfolge. `--rail-first` ist fuer Reiter, deren Zusammenfassung
+ * mobil UEBER der Liste steht (Kennzahlen vor Zeilen): die Reihenfolge im DOM
+ * bleibt, am Desktop rueckt sie in die Seitenspalte.
+ *
+ * Der Container ist die Seitenwurzel, derselbe Name wie bei Liste + Detail:
+ * beide messen die Modulflaeche neben der Seitenleiste, nicht den Viewport,
+ * und PAGE-019 haelt jede Abfrage dieses Namens an der Schwelle aus
+ * tokens.css. Baustein im Markup: `renderPageColumns()` (page-layout.js). */
+.app-page--columns {
+  container: module-surface / inline-size;
+}
+
+/* DER ABSCHNITTSTITEL ALS WEG (Critique 2026-10-05, R16). Steht ein Abschnitt
+ * als Auszug eines Reiters oder einer Ansicht da (die letzten Buchungen neben
+ * den Punktestaenden, die Folgetage neben dem Tag), ist sein Titel der Weg
+ * dorthin: Schrift und Farbe kommen vom Titel (`h2.u-section-title`), der
+ * Knopf darin traegt Ziel und Pfeil. Kein zweiter „Alle anzeigen"-Knopf, kein
+ * neuer Text.
+ *
+ * Volle Zielhoehe, ohne die Zeile hoeher zu machen als die anderen
+ * Abschnittstitel: der Ueberstand wird nach oben und unten zurueckgenommen.
+ * Stand bis R16 wortgleich als `.rw-section__more` (rewards.css) und
+ * `.day-rail__more` (calendar.css); die Modulklassen bleiben als Haken fuer
+ * die Verdrahtung. Guard: test-frontend-audit.js. */
+.section-title-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--target-base);
+  margin-block: calc((var(--target-base) - 1lh) / -2);
+  margin-inline: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.section-title-link:hover {
+  color: var(--module-accent, var(--color-accent));
+}
+
+.section-title-link:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.section-title-link svg {
+  inline-size: var(--icon-md);
+  block-size: var(--icon-md);
+  color: var(--color-text-tertiary);
+}
+
+.page-columns {
+  display: grid;
+  grid-template-columns: minmax(0, var(--layout-reading));
+  /* Zwischen den Spalten steht ein fester Abstand, damit die Listenspalte in
+   * jedem Modul gleich breit ist; den Abstand der gestapelten Abschnitte
+   * bestimmt das Modul (`--page-columns-gap`), wie vor dem Raster. */
+  gap: var(--page-columns-gap, var(--space-6)) var(--space-6);
+  align-items: start;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--page-measure, none);
+}
+
+.page-columns__main,
+.page-columns__rail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--page-columns-gap, var(--space-6));
+  min-width: 0;
+}
+
+@container module-surface (min-width: 65rem) {
+  .page-columns {
+    grid-template-columns:
+      minmax(0, var(--layout-reading))
+      minmax(var(--layout-rail-min), 1fr);
+  }
+
+  .page-columns--rail-first > .page-columns__main {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .page-columns--rail-first > .page-columns__rail {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  /* Kennzahlen in der Seitenspalte sind eine Zusammenfassung neben der Liste:
+   * untereinander statt als Zeile, die in der Spalte zu schmal wuerde, und
+   * ohne das Bandpolster, damit die erste Karte mit der Liste beginnt. */
+  .page-columns__rail > .metric-grid {
+    --summary-cards: 1;
+    /* Eine Karte je Zeile traegt Title 1 (panel.css). */
+    --metric-value-size: var(--text-3xl);
+    grid-auto-rows: auto;
+    padding-block: 0;
+  }
+}
+
+/* Der Kopf hat KEIN Rail-Element (docs/PAGE-COMPOSITION.md). Titel, Mitte und
+ * Aktionen sind direkte Kinder von .page-toolbar - die Large-Title-Regeln
+ * (typography.css) und Siegel/Dock-Titel (`:scope > .page-toolbar__title` in
+ * head-seal.ts, collapsing-header.ts) haengen daran. Die Kante am Lesemass haelt .page-toolbar--narrow::after
+ * (weiter unten), ein Pseudo-Element, damit kein Wrapper noetig ist. Die erste
+ * Fassung von #995 hatte hier einen `--measured`-Modifier mit einem Rail-Kind
+ * als "echte Flex-Box fuer neue Seiten" - eine Box, die den Titel zum Enkel
+ * machte; der Helper baut sie in keiner Kombination mehr (sechste Runde), und
+ * ein Guard wird rot, sobald einer der beiden Klassennamen unter public/
+ * wieder auftaucht - auch in einem Kommentar wie diesem, deshalb steht er hier
+ * nicht ausgeschrieben. */
+
+.app-page--reading > .app-page__body,
+.app-page--form > .app-page__body,
+.app-page--data > .app-page__body {
+  padding-inline: var(--page-inline-pad);
+  gap: var(--space-3);
+}
+
+.app-page--dashboard > .app-page__body {
+  padding-inline: var(--page-inline-pad);
+  gap: var(--space-4);
+}
+
+.page-section {
+  min-width: 0;
+}
+
+.page-section--bleed {
+  margin-inline: calc(-1 * var(--page-inline-pad));
+  padding-inline: var(--page-inline-pad);
+}
+
+/* DAS SPLIT-RASTER LIEGT AM KOERPER, NICHT AN DER SEITE. Die erste Fassung
+ * machte `.app-page--split` selbst zum Raster - und renderAppPage() legt Kopf
+ * und Koerper als Geschwister darunter. Auto-Platzierung setzte dann den Kopf
+ * in die linke Spalte und den ganzen Koerper in die rechte, statt den Kopf
+ * ueber beide zu spannen und den Koerper zu teilen. Jetzt sind die beiden
+ * ersten Kinder von .app-page__body die Rails (Master links auf Lesemass,
+ * Detail rechts); der Kopf bleibt eine Zeile darueber. Unter 1024px bleibt der
+ * Koerper die Flex-Spalte aus der Basisregel und stapelt. */
+/* Und der Koerper traegt das Polster wie in reading/data/dashboard: der Kopf
+ * polstert sich ueber .page-toolbar selbst, und ohne dieselbe Kante am Koerper
+ * begannen die Rails bei x=0 - gestapelt an der Shell-Kante, im Raster links
+ * vom Titel (Codex, dritte Runde an #995). `full` bleibt bewusst ohne: dort
+ * gehoert die Kante der Seite (Kalender-Raster, Notizen-Masonry). Das `gap`
+ * hier gilt dem Stapel unter 1024px; das Raster darunter setzt seines. */
+.app-page--split > .app-page__body {
+  padding-inline: var(--page-inline-pad);
+  gap: var(--space-3);
+}
+
+/* DAS RASTER MISST DIE SEITE, NICHT DEN VIEWPORT - dieselbe Lehre wie in
+ * split-expenses.css: neben der ausgeklappten Sidebar (220px) hat die Seite
+ * bei 1024px Viewport rund 804px; eine Viewport-Query bei 1024px schaltete
+ * dort zweispaltig, und ein Master-Track bis 720px liess dem Detail nach
+ * Polster und Luecke ein paar Pixel (Codex, fuenfte Runde an #995). Deshalb
+ * ist die Wurzel ein Container, und der Master nimmt hoechstens die Haelfte:
+ * bei 768px Seitenbreite je ~350px, ab ~1500px das volle Lesemass links und
+ * der Rest rechts. Die Query ist namenlos, damit ein Seiten-CSS, das seinen
+ * Container bereits benennt (split-page), nicht mit ihr ringt. */
+.app-page--split {
+  container-type: inline-size;
+}
+
+@container (min-width: 768px) {
+  .app-page--split > .app-page__body {
+    display: grid;
+    grid-template-columns: minmax(0, min(var(--layout-reading), 50%)) minmax(0, 1fr);
+    grid-auto-rows: minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+}
+
+/* DIE HOEHE KOMMT DURCH DIE WURZEL, wenn eine Seite sie verspricht. `flex: 1`
+ * an .app-page wirkt nur in einem Flex-Elternteil, und .page-transition ist
+ * ein Block mit `height: 100%` - die Wurzel blieb inhaltshoch, und der
+ * `flex: 1`-Koerper darunter hatte nichts zu fuellen. Kalender und Notizen
+ * merkten davon nichts, weil ihr Modul-CSS `height: 100%` selbst setzt; eine
+ * Erweiterung darf das nicht (MODULES.md), also stellt `full`/`split` die
+ * Shell-Hoehe hier bereit. Nur fuer Helper-Wurzeln, aus demselben Grund wie
+ * das `gap` oben: eine Kernseite, die ihre Hoehe noch selbst traegt, soll sie
+ * nicht doppelt bekommen. */
+.app-page--full:has(> .app-page__body),
+.app-page--split:has(> .app-page__body) {
+  height: 100%;
+}
+
+/* --------------------------------------------------------
+ * DIE BREITENREGEL: DREI REGIME (DESIGN.md „Breitenregel", 2026-09-26)
+ *
+ * Jede Seite hinter der Shell steht in genau EINEM von drei Regimen:
+ *
+ *   Lesemass       `reading` / `form`      eine Spalte, 720px (--layout-reading)
+ *   Liste + Detail `.app-page--list-detail` unter der Schwelle wie Lesemass,
+ *                  (bzw. `split`)           ab 65rem Modulflaeche Liste links,
+ *                                           Detail der Auswahl rechts
+ *   Flaeche        `full` / `dashboard`    die volle Hauptspalte
+ *
+ * Das fruehere vierte Mass (`data`, 960px - Haushaltshilfe, Inventar) war
+ * keine Entscheidung, sondern ein Zwischenstand: es liess bei 1440px 228px
+ * leer, ohne dass die Flaeche etwas trug. Keine Kernseite fuehrt es mehr;
+ * `.app-page--data` bleibt nur fuer Erweiterungs-Manifeste, die es erklaeren
+ * (PAGE-COMPOSITION.md). Guard: PAGE-017 bis PAGE-019 in test-frontend-audit.
+ * -------------------------------------------------------- */
+
+/* LISTE + DETAIL (Regime 2) - der geteilte Baustein, utils/master-detail.ts.
+ *
+ * DIE ABFRAGE MISST DIE MODULFLAECHE, NICHT DEN VIEWPORT UND NICHT DIE LISTE.
+ * Die Seitenwurzel ist der Container: sie ist so breit wie die Hauptspalte
+ * neben der Seitenleiste (1220px bei 1440, 1060px bei 1280, eingeklappt
+ * 1224px). Eine Viewport-Abfrage wuesste nichts von der Seitenleiste, und ein
+ * Container auf der Liste selbst zoege das Seitenpolster ab. Benannt, damit
+ * die unbenannten Abfragen der Module nicht an ihm haengen bleiben.
+ *
+ * DIE SCHWELLE IST `--layout-split-threshold` (tokens.css). `@container` kann
+ * keine Variable lesen; PAGE-019 haelt Literal und Token gleich. */
+.app-page--list-detail {
+  container: module-surface / inline-size;
+}
+
+/* Unter der Schwelle ist der Baustein unsichtbar: die Liste steht, wie sie
+ * stand, und die Zeile oeffnet ihr Modal, Sheet oder ihren Aufklapper. Die
+ * Huelle ist eine Flex-Spalte, die den Platz des bisherigen Scrollports
+ * uebernimmt (`flex: 1; min-height: 0`) - der Port selbst wird zu
+ * `.split-view__list` und behaelt seine Klassen. */
+.split-view {
+  /* Rechte Kante der Detailspalte (siehe dort); ein Baustein in einem schon
+   * gepolsterten Koerper setzt sie auf 0. */
+  --split-view-end-pad: var(--page-inline-pad);
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+}
+
+.split-view__list {
+  min-width: 0;
+}
+
+.split-view__detail {
+  display: none;
+}
+
+@container module-surface (min-width: 65rem) {
+  /* Ab der Schwelle ist die Seite eine zweispaltige Flaeche: ihr Kopf laeuft
+   * ueber beide Spalten (wie die Werkzeugleiste in Mail), und alles, was sonst
+   * am Lesemass endet, endet jetzt an seiner Spalte. `100%` statt `none` aus
+   * dem Grund an `.app-page--full` (calc im Kopf). */
+  .app-page--list-detail > * {
+    --page-measure: 100%;
+  }
+
+  /* DIE SPALTEN FLUCHTEN MIT DEM KOPF. Der Kopf zieht seinen Inhalt ueber
+   * `--page-inline-pad` auf die zentrierte Content-Spalte (1280px); ab einer
+   * Modulflaeche ueber 1280 + 2 x Gutter liefe der Baustein sonst voll, und bei
+   * 1920 begann die Liste 178px links vom Siegel und das Detail endete 178px
+   * rechts der Aktionen. Gedeckelt auf Content-Spalte plus die beiden Gutter,
+   * die Liste und Detail selbst als Polster tragen: dann loest
+   * `--page-inline-pad` darin zum Gutter auf, und beide Kanten stehen unter dem
+   * Kopf. Darunter (1440: 1220px Flaeche) greift die Deckelung nicht. Seiten,
+   * deren Koerper schon polstert (Aufgaben), sind schmaler als der Deckel. */
+  .split-view {
+    display: grid;
+    grid-template-columns:
+      clamp(var(--layout-list-min), 40%, var(--layout-list-max))
+      minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    column-gap: var(--space-6);
+    inline-size: 100%;
+    max-inline-size: calc(var(--content-max-width) + 2 * var(--page-gutter));
+    margin-inline: auto;
+  }
+
+  /* Beide Spalten scrollen fuer sich - das Detail bleibt stehen, waehrend man
+   * durch die Liste geht. Voraussetzung: `.split-view` steht in einer
+   * Flex-Spalte mit fester Hoehe (Seiten mit eigenem Scrollport; Rezeptkarte
+   * in master-detail.js). */
+  .split-view__list {
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  /* DIE HOEHE FOLGT DEM INHALT (Critique R21, D9: "Detailspalten nicht
+   * kuenstlich strecken"). Die Karte fuellte die ganze Zeile des Rasters, und
+   * ein kurzes Detail trug seinen Fuss an der Fensterkante - gemessen 1920:
+   * Geburtstag 528px leer ueber dem Fuss, Rezept 419, Kontakt 285, Aufgabe
+   * 210. Jetzt endet sie unter ihrem Inhalt (`align-self: start`), hoechstens
+   * so hoch wie die Spalte; laenger scrollt sie wie bisher, Kopf und Fuss
+   * kleben. Der Rand unten zaehlt in die Obergrenze, sonst ragte die Karte um
+   * ihn ueber die Zeile. */
+  .split-view__detail {
+    display: flex;
+    flex-direction: column;
+    align-self: start;
+    max-block-size: calc(100% - var(--space-4));
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background-color: var(--color-surface);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
+    margin-block-end: var(--space-4);
+    /* Die Spalte endet am Seitenpolster wie der Kopf darueber. Der Baustein
+     * steht an der Stelle des Scrollports, und der ist full-bleed und polstert
+     * innen; wer ihn in einen schon gepolsterten Koerper setzt, stellt
+     * `--split-view-end-pad: 0` (gesetzt an `.split-view`). */
+    margin-inline-end: var(--split-view-end-pad);
+  }
+
+  .split-view__detail:focus-visible {
+    outline-offset: var(--focus-ring-offset-inset);
+  }
+
+  /* NICHTS ZU WAEHLEN, KEINE AUFFORDERUNG (R23 S11, Critique G2 P3 "Verlauf
+   * leer: Waehle eine Aufgabe"). Zeigt die Liste ihren Leerzustand (nichts
+   * erledigt, keine Treffer, leeres Modul), bat die Spalte daneben trotzdem
+   * "Waehle eine Aufgabe" - eine Bitte ohne Gegenstand. Dann tritt die Karte
+   * ab und haelt nur ihren Platz; steht doch ein Eintrag darin, bleibt sie. */
+  .split-view:has(> .split-view__list .empty-state) > .split-view__detail:has(> .split-view__empty:not([hidden])) {
+    visibility: hidden;
+  }
+
+  /* Die ausgewaehlte Zeile - „das steht rechts". Nur in der Spaltenform;
+   * darunter gibt es keine Auswahl, nur ein Oeffnen.
+   *
+   * IM MODULTON, NICHT IM VIOLETT (R21 S9b, Critique a4 "Auswahl violett vs
+   * Modulton"). Sie stand in der Flaeche der Aktiv-Pille der Seitenleiste,
+   * waehrend der aktive Filter-Chip darueber und die gewaehlte Dokumentzeile
+   * den Modulton trugen - zwei Auswahlfarben auf einem Schirm. Nach der
+   * Eine-Stimme-Regel (DESIGN.md) beantwortet die Zeile "wo bin ich", wie
+   * ihre Chips und ihr Hover: Modulton. Die Seitenleiste bleibt Violett. */
+  .split-view [data-md-id].is-selected {
+    background-color: color-mix(in srgb, var(--module-accent, var(--color-accent)) var(--tint-state), var(--color-surface));
+  }
+}
+
+/* AUF DER CONTENT-SPALTE NIMMT DIE LISTE MEHR (Re-Critique 2026-10-17, A1
+ * P2-8). Ab 84rem Modulflaeche (Content-Spalte 1280 plus zwei 32px-Gutter,
+ * siehe Deckel oben) ist der Baustein 1344px breit und waechst nicht mehr; die
+ * Liste bekommt dann `--layout-list-wide` (640px), das Detail die 680px
+ * daneben. Darunter gilt die 40-%-Formel unveraendert. */
+@container module-surface (min-width: 84rem) {
+  .split-view {
+    grid-template-columns: var(--layout-list-wide) minmax(0, 1fr);
+  }
+}
+
+/* DIE SPALTENFORM GEHT MIT IHRER KLASSE (#2874). Aufgaben und Kalender bleiben
+ * Container und tauschen beim Ansichtswechsel nur den Namen `module-surface`
+ * (tasks.css, calendar.css). Firefox (161) wertet die Abfrage oben danach nicht
+ * neu aus: nach Liste -> Kanban blieben Raster und Detailspalte stehen
+ * (gemessen 1339px: Spalte 551px, das Brett auf der restlichen Breite). Diese
+ * Regel haengt am Klassenwechsel, den jeder Browser sieht, und stellt den
+ * Zustand unter der Schwelle her: keine Spalte, die Huelle die Flex-Spalte
+ * ohne Deckel und Zentrierung. In Chromium aenderte sie nichts. */
+.app-page:not(.app-page--list-detail) .split-view {
+  display: flex;
+  inline-size: auto;
+  max-inline-size: none;
+  margin-inline: 0;
+}
+
+.app-page:not(.app-page--list-detail) .split-view__detail {
+  display: none;
+}
+
+/* Unter der Schwelle am Tablet (640-1023px): Kopf und Liste stehen auf
+ * derselben Breite. Der Kopf der Liste-und-Detail-Seiten laeuft ueber die volle
+ * Spalte, die Liste endete auf dem Lesemass - bei 834 standen rechts 98px
+ * leer, waehrend die E-Mails der Kontakte gekuerzt wurden (Re-Critique
+ * 2026-10-17, A1). Telefone liegen ohnehin unter 720px, der Desktop zeigt
+ * ab der Schwelle Liste und Detail. */
+@media (min-width: 640px) and (max-width: 1023px) {
+  .app-page--list-detail > * {
+    --page-measure: 100%;
+  }
+}
+
+/* DIE AUSWAHL STEHT IN DER SPALTE (Critique R19, Muster Apple Mail).
+ * Waehrend einer Mehrfachauswahl zeigt die Detailspalte „N ausgewaehlt" mit den
+ * Sammelaktionen (utils/master-detail.ts, setSelectionBulk); Detail und
+ * Leerzustand bleiben im Baum und kommen nach der Auswahl unveraendert zurueck.
+ * Ruhig und mittig wie der Leerzustand - der Titel in der Stufe eines
+ * Detailtitels, die Aktionen als eine Zeile gewoehnlicher Knoepfe. */
+/* Die Ansage der Zahl (`.split-view__selection-live`, sr-only) bleibt stehen:
+ * eine Live-Region mit `display: none` sagt nichts an. */
+.split-view__detail.is-selecting > :not(.split-view__selection):not(.split-view__selection-live) {
+  display: none;
+}
+
+.split-view__selection {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-8) var(--space-6);
+}
+
+.selection-pane {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  max-inline-size: var(--layout-rail-min);
+  text-align: center;
+}
+
+.selection-pane__title {
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-snug);
+  color: var(--color-text-primary);
+  text-wrap: balance;
+}
+
+.selection-pane__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+/* Ueber `.btn--secondary` (spaeter in dieser Datei) - deshalb zwei Klassen. */
+.selection-pane .selection-pane__action--danger {
+  color: var(--color-danger);
+}
+
+.selection-pane__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--space-16);
+  block-size: var(--space-16);
+  border-radius: var(--radius-full);
+  /* Neutraler Grund, Ton nur im Zeichen (DESIGN.md, Skalen-Regel). */
+  background-color: var(--color-fill-well);
+  color: var(--module-accent, var(--color-accent));
+}
+
+.selection-pane__icon svg {
+  inline-size: var(--icon-xl);
+  block-size: var(--icon-xl);
+}
+
+.selection-pane--confirming .selection-pane__icon {
+  color: var(--color-danger);
+}
+
+/* Die Rueckfrage: die Bestaetigung der Gefahr gefuellt, damit sie sich von
+ * Abbrechen nicht nur durch das Wort unterscheidet. */
+.selection-pane.selection-pane--confirming .selection-pane__action--danger {
+  background-color: var(--color-danger);
+  border-color: var(--color-danger);
+  color: var(--color-ink-on-vivid);
+}
+
+@media (hover: hover) {
+  .selection-pane.selection-pane--confirming .selection-pane__action--danger:hover:not(:disabled) {
+    background-color: var(--color-danger-hover);
+  }
+}
+
+.selection-pane__detail {
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+/* Leerzustand: ruhig, mittig, ohne Aktion - er erklaert nur die Spalte. */
+.split-view__empty {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-8) var(--space-6);
+}
+
+.split-view__detail-body {
+  display: flex;
+  flex-direction: column;
+  /* Waechst nicht mehr in eine gestreckte Spalte (R21, D9): die Karte ist so
+   * hoch wie ihr Inhalt, der Fuss steht direkt darunter. */
+  flex: 0 0 auto;
+  min-height: 0;
+}
+
+/* Der eigene Kopf der Detailspalte: Titel links, Aktionen rechts. Klebt oben,
+ * waehrend das Detail darunter scrollt. */
+.split-view__detail-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: calc(var(--target-md) + (2 * var(--space-3)));
+  padding: var(--space-3) var(--space-5);
+  background-color: var(--color-surface);
+  border-block-end: 1px solid var(--color-border-subtle);
+}
+
+/* DER INHALT UNTER DEM KOPF IST EINE EIGENE EBENE (Re-Critique 2026-09-28,
+ * A6 P1-1). Der Kopf klebt mit `z-index: 1`, und Kennzahlkarten
+ * (`.metric-card__value`, panel.css) oder die Ziffern des Zykluskalenders
+ * (`.cycle-cal__num`, health.css) heben sich mit demselben `z-index: 1` ueber
+ * ihre eigene Flaeche. Weil sie spaeter im DOM stehen, gewannen sie: beim
+ * Scrollen standen "ST" und "Gut" im Kopf "Vitalwerte", die Ziffern 14-20
+ * ueber "Zyklus". Ein hoeherer Wert am Kopf verschoebe den Streit nur zur
+ * naechsten Zahl. `isolation: isolate` an jedem Geschwister NACH dem Kopf
+ * schliesst jede Ebene darin in ihre eigene Stapelung ein - die ganze
+ * Stapelung liegt dann auf Ebene 0 unter dem Kopf, gleich welche Zahl ein
+ * Modul darin setzt. Fuer jede Split-Detailspalte, nicht nur die Gesundheit:
+ * Aufgaben, Kontakte und Rezepte setzen denselben Kopf vor ihren Inhalt. */
+.split-view__detail-head ~ * {
+  isolation: isolate;
+}
+
+.split-view__detail-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  /* Groesse und Gewicht: Rolle Detailtitel (typography.css, R24). */
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.split-view__detail-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-shrink: 0;
+}
+
+/* DER FUSS DER SPALTE KLEBT UNTEN, EINREIHIG (R10 L6, A3 P2-1). Er scrollte
+ * mit dem Inhalt: bei 1440x900 stand „Erledigen" einer einfachen Aufgabe
+ * unter der Falz. Jetzt gilt dieselbe Regel wie am Blattrand: der Kopf klebt
+ * oben, der Fuss unten, dazwischen scrollt das Detail. `margin-block-start:
+ * auto` setzt ihn bei kurzem Inhalt an die Unterkante der Spalte (die Ansicht
+ * fuellt sie, detail-view.css). Einreihig: Loeschen am Anfang, der Rest am
+ * Ende - eine Folgeaktion wie „In Maps oeffnen" gehoert in ihre Zeile, nicht
+ * hierher. */
+.split-view__detail-footer {
+  position: sticky;
+  /* Die Spalte steht nur am Desktop, wo `--nav-tail` 0 ist - der Wert haelt
+   * trotzdem die Regel der Kapsel (test:mobile-chrome, Fall 3). */
+  bottom: var(--nav-tail);
+  z-index: 1;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-block-start: auto;
+  padding: var(--space-3) var(--space-5);
+  background-color: var(--color-surface);
+  border-block-start: 1px solid var(--color-border-subtle);
+}
+
+.split-view__detail-footer > .btn {
+  flex-shrink: 0;
+}
+
+/* Die Spalte ist ihr eigener Container: ihre Breite, nicht das Fenster,
+ * entscheidet, ob die Fussbeschriftungen passen. */
+.split-view__detail {
+  container: detail-pane / inline-size;
+}
+
+/* Schmale Spalte (1280: 552px; Aufgaben tragen fuenf Aktionen): leise Knoepfe
+ * mit Icon zeigen nur das Icon, die Beschriftung bleibt als zugaenglicher Name
+ * (geclippt wie `.sr-only`) und als Tooltip. Der Fuss bleibt EINE Reihe; die
+ * Hauptaktion (Erledigen) und Loeschen behalten ihr Wort. */
+@container detail-pane (max-width: 40rem) {
+  .split-view__detail-footer > .btn--ghost:has(> svg, > i) > .btn__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+
+  .split-view__detail-footer > .btn--ghost:has(> svg, > i):has(> .btn__label) {
+    min-width: var(--target-md);
+    padding-inline: var(--space-2);
+  }
+}
+
+/* --------------------------------------------------------
+ * DAS LESEMASS IST EINE EIGENSCHAFT DER SEITE, NICHT DES TRAEGERS
+ * (Critique 2026-08-13, zweite Runde)
+ *
+ * Es hing an `.list-rows` und `.row-carrier`, also an der untersten Schicht.
+ * Damit galt es fuer den Koerper und fuer nichts sonst: gemessen bei 1440px lag
+ * die Filterreihe der Kontakte 489px, der Gruppierungsschalter der Aufgaben
+ * 434px und die Monatsnavigation des Budgets 436px rechts neben der Liste, auf
+ * die sie wirken. Sieben von zehn Routen ohne gemeinsame rechte Kante zwischen
+ * Kopf und Koerper - und der Fix davor hatte genau eine Schicht erreicht, die
+ * angedockte Primaeraktion.
+ *
+ * WARUM EINE VARIABLE UND KEIN `max-width` AM ROOT: der Kopf ist absichtlich
+ * full-bleed. Hintergrund, Trennlinie und Sticky-Flaeche der `.page-toolbar`
+ * laufen bis zur Shell-Kante, nur die ZEILE darin wird kuerzer (siehe
+ * `.page-toolbar--narrow` unten). Ein `max-width` am Modul-Root haette diese
+ * Flaechen mitgekappt und aus dem Rail eine schwebende Karte gemacht.
+ *
+ * Die Rolle steht deshalb an EINER Stelle - dem Modul-Root - und jede Schicht,
+ * die mitfluchten muss, liest dieselbe Variable. Wer sie nicht liest, faellt auf
+ * `none` zurueck und ist damit ausdruecklich full-bleed, nicht versehentlich.
+ * -------------------------------------------------------- */
+
+/* Die Bedienzeilen und Inhaltsbloecke einer solchen Seite. Sie stehen zwischen
+ * Kopf und Koerper oder ueber ihm und wirken auf ihn, also enden sie mit ihm.
+ * `justify-self`/`margin` bleiben unberuehrt: gekappt wird die Breite, nicht
+ * die Ausrichtung.
+ *
+ * DIESE LISTE IST EINE LISTE UND BLEIBT EINE - ABER SIE DRIFTET NICHT MEHR
+ * STILL. Der Commit, der das Lesemass vom Traeger auf die Seite hob, hat es auf
+ * eine Namensliste gehoben, und was nicht darin stand, war full-bleed durch
+ * Auslassung statt durch Entscheidung: gemessen bei 1440px endete auf
+ * `/rewards` die Anfragenliste bei 1408 und der Traeger direkt darunter bei
+ * 972, auf `/contacts` der Gruppenkopf bei 1408 ueber seiner eigenen Liste bei
+ * 972, auf `/budget` der Diagrammabschnitt bei 1408 ueber der Buchungsliste bei
+ * 972 (Critique 2026-08-13). Vier Nachtraege unten schliessen die gemessenen
+ * Faelle: `/contacts`, `/rewards`, `/budget` und `/housekeeping` haben danach
+ * EINE Inhaltskante.
+ *
+ * WAS BEWUSST BREIT BLEIBT: das Kennzahlband (`.metric-card`) auf Budget und
+ * Hauswirtschaft ist ein Band ueber der Seite, kein Lesestoff, und die
+ * Gesundheitspanele fuehren ihr eigenes Raster.
+ *
+ * EIN WAECHTER FEHLT HIER WEITER, UND ZWAR WISSENTLICH. Der Versuch, die
+ * rechten Kanten am gerenderten Dokument zu messen, scheiterte an der
+ * Definition von "Block": die Sonde zaehlte `.swipe-reveal` und
+ * `.quick-add__input` mit, und auf `/shopping` kippte die Mehrheitskante
+ * dadurch auf die Zeileninterna - der echte Koerper wurde zum Ausreisser
+ * gemeldet. Ein Guard, den man mit Ausnahmen ruhigstellt, bis er nichts mehr
+ * bedeutet, ist schlimmer als keiner; dieses Repo hat den Fehler mehrfach
+ * gemacht. Was er braucht, ist ein Begriff von "Seitenblock", der Zeileninterna
+ * strukturell ausschliesst - das ist eigene Arbeit, kein Anhang an einen Fix.
+ * Bis dahin bleibt diese Liste eine Liste, die man von Hand pflegt. */
+/* NICHT in diese Liste gehoert ein Element, das sich selbst horizontal mit
+ * `--page-inline-pad` polstert: bei `box-sizing: border-box` zieht dieses
+ * Polster von der Kappung ab statt zu ihr zu addieren. Gemessen bei 1907px
+ * blieben von 720px genau 313px fuer die Chips uebrig, waehrend der Koerper
+ * darunter die vollen 720px fuehrte - die Reiter brachen mitten im Namen ab
+ * (#758). Die beiden Faelle von damals (`.list-tabs-bar`, `.contacts-filters`)
+ * polstern seit der Kopfregel mobil (2026-09-26) nicht mehr selbst: die
+ * Listenleiste steht im __center-Slot des Einkaufskopfs, die Kontakt-Chips im
+ * Port, und Kontakte kappt seine Reihe in contacts.css. Wer hier ein Element
+ * eintraegt, das anderswo horizontal polstert, kappt es stattdessen in seiner
+ * eigenen Datei und rechnet das Polster ein. Guard: `die Lesemass-Liste kappt
+ * kein selbstpolsterndes Element` in test/test-frontend-audit.js - er liest
+ * beide Seiten aus dem Stylesheet und findet die Ueberschneidung von allein. */
+.page-measure--narrow :is(
+  .rewards-tabs,
+  /* Die Karten der Hauswirtschaft, deren Zeilen per Bleed an ihrer Kante
+   * fluchten: die Liste selbst hat keine eigene Flaeche, die Karte hat sie,
+   * also traegt die Karte das Mass. */
+  .housekeeping-card,
+  /* Ein Gruppenkopf endet mit der Gruppe, die er benennt. */
+  .contact-group__header,
+  /* Der Traeger der offenen Anfragen, direkt ueber dem Traeger der
+   * Punktestaende - zwei gestapelte Bloecke auf einem Bildschirm. */
+  .rw-pending-panel,
+  /* Der Diagrammabschnitt steht ueber der Buchungsliste und ist selbst eine
+   * Zeilenfolge (Kategoriezeilen), also gilt dasselbe Mass. */
+  .budget-chart-section,
+  /* Kennzahlenband teilt die Lesebahn mit Kopf und Liste (PAGE-002). */
+  .metric-grid,
+  /* Die Mitarbeiterleiste ueber den Karten der Hauswirtschaft. */
+  .housekeeping-worker-strip
+),
+.app-page :is(
+  .rewards-tabs,
+  .housekeeping-card,
+  .contact-group__header,
+  .rw-pending-panel,
+  .budget-chart-section,
+  .metric-grid,
+  .housekeeping-worker-strip
+) {
+  max-width: var(--page-measure, none);
+}
+
+/* Der Monatsstepper des Budgets sitzt im `page-toolbar__center` und ist damit
+ * nicht `:last-child` - der `--narrow`-Modifier erreicht ihn nicht, und ein
+ * blosses `max-width` auch nicht: er ist schmaler als das Lesemass und steht
+ * ZENTRIERT in der vollen Kopfzeile, also weiter rechts als die Liste endet
+ * (gemessen 436px daneben, mit Kappung immer noch 113px). Er braucht dieselbe
+ * Marge wie das letzte Kind, damit sein Bezugsrahmen die Lesebahn wird statt
+ * der Rail. */
+.page-measure--narrow .page-toolbar .budget-nav__month {
+  margin-inline-end: max(0px, calc(100% - var(--page-measure, var(--layout-reading))));
+}
+
+/* Opt-in: der Kopf sitzt UNTER einer Tab-Gruppenleiste (.sub-tabs-bar).
+ *
+ * Historisch gab die Variante genau eine Eigenschaft ab: den 3px-Akzentstreifen,
+ * den die Gruppenleiste schon trug (Doppelstreifen aus Issue #577). Seit dem
+ * HIG-Rollout trägt weder `.page-toolbar` noch `.kitchen-tabs-bar` einen
+ * Streifen - die Deklaration ist ein No-op und bleibt nur als benannter Ort,
+ * falls die Gruppen-Variante wieder etwas abzugeben hat. Der Wert der Klasse
+ * liegt heute in ihrem zweiten Teil: dem `top`-Hinweis unten.
+ *
+ * Das `top` NICHT verschieben. Naheliegend wäre, den Kopf um die Höhe der
+ * Gruppenleiste nach unten zu versetzen, damit er „darunter" klebt. Das
+ * unterstellt aber, der Scrollport sei das Viewport. In den Küchen-Tabs ist der
+ * Modul-Root eine Flex-Spalte mit `overflow: hidden` und damit SELBST der
+ * Scrollport; die Gruppenleiste liegt außerhalb davon. Ein `top: 56px` schob
+ * den Kopf dort 56px nach UNTEN über den folgenden Inhalt - im Vorrat lag er
+ * über der Filter-Chip-Leiste, im Essensplan über der ersten Slot-Reihe
+ * (gemessen 2026-07-29). Innerhalb eines nicht scrollenden Roots ist `top: 0`
+ * korrekt, und die Leiste darüber kann den Kopf ohnehin nicht überlaufen.
+ *
+ * Nutzer: die vier Küchen-Tabs. */
+.page-toolbar--in-group {
+  border-top: none;
+}
+
+/* Opt-in: der Kopf-INHALT endet dort, wo der Körper endet - beim schmalen
+ * Lesemaß (--content-max-width-narrow) statt an der Content-Spalte.
+ *
+ * Nutzer: JEDER Kopf über einer Zeilenliste. Zuerst waren es die drei
+ * Küchen-Listen (Rezepte, Einkaufen, Vorrat), deren Körper über .list-scroller
+ * auf 720px gekappt ist, während ihr Kopf bis an die Content-Spalte lief:
+ * gemessen bei 1280px Fensterbreite endete die Liste bei x=972, der
+ * Lagerort-Knopf im Vorrat und die drei Listen-Aktionen im Einkauf aber bei
+ * x=1248 - 276px über leerer Fläche. DESIGN.md macht die gemeinsame Fluchtlinie
+ * zur Bedingung, und zwar für BEIDE Kanten.
+ *
+ * Seit `.row-carrier` dasselbe Lesemaß trägt wie `.list-rows` (list-row.css,
+ * Critique 2026-08-13), gilt derselbe Satz für Aufgaben, Kontakte, Budget,
+ * Geburtstage und die Hauswirtschaft - dort war der Versatz sogar größer:
+ * auf 1440px endete die Aufgabenliste bei x=972 und „+ Aufgabe" begann bei
+ * x=1297, also 325px daneben. NICHT gesetzt wird der Modifier bei Köpfen, die
+ * sich eine Fläche mit einer BREITEN Ansicht teilen (Kalender: Monatsgitter;
+ * Dokumente: Kachelansicht) - dort wäre die schmale Flucht die falsche.
+ *
+ * WARUM NICHT `> * { max-width: ... }`: genau so stand die Regel bisher, je
+ * einmal in shopping.css und pantry.css. Sie griff nie. Gekappt wurde die
+ * Breite jedes Slots - die Slots sind aber schmaler als das Lesemaß (im Vorrat
+ * misst der Aktions-Slot 40px), und `.page-toolbar__actions { margin-left:
+ * auto }` schob sie danach unverändert an die äußere Kante. Das Maß ist nicht
+ * die Breite der Slots, sondern das ENDE der Zeile.
+ *
+ * Das Prozent löst gegen die Content-Box des Kopfes auf und wandert damit von
+ * selbst mit der Fensterbreite mit; `max()` nimmt den Abstand zurück, sobald die
+ * Spalte schmaler als das Lesemaß ist. Deshalb ohne Breakpoint - die
+ * Vorgängerregeln standen in `@media (min-width: 1024px)` und ließen den
+ * Versatz zwischen 720px und 1024px stehen, wo der Körper längst gekappt ist.
+ *
+ * Der Rail bleibt full-bleed: Hintergrund, Trennlinie und Sticky-Fläche laufen
+ * weiter bis zur Shell-Kante, nur die Zeile darin wird kürzer. */
+
+/* DER ABSTAND IST EIN SLOT, KEINE MARGE - WEIL ER NACHGEBEN MUSS.
+ *
+ * Als `margin-inline-end` am letzten Slot war er unnachgiebig und zaehlte
+ * trotzdem in die ZEILENBELEGUNG des Flex-Containers. Gemessen bei 1960px
+ * Fensterbreite: Kopfzeile innen 1280px, Aktions-Slot 406px Inhalt plus 560px
+ * Marge, verbleibend fuer Siegel, Titel und Suche 315px, gebraucht 441px. Der
+ * Umbruch war damit rechnerisch unvermeidlich statt vom Inhalt abhaengig -
+ * Aufgaben, Kontakte, Budget und die Kalender-Agenda bauten bei JEDER
+ * Fensterbreite zwei Zeilen (#882).
+ *
+ * Als schrumpfbares Flex-Item gibt derselbe Abstand nach, sobald der Inhalt ihn
+ * braucht: `flex-shrink` verteilt den Mangel im Verhaeltnis der Basen, und mit
+ * 560px hat dieser Slot die groesste - er gibt zuerst und am meisten ab. Ist
+ * Platz da, steht er voll und die Aktionen enden exakt am Lesemass, wie zuvor.
+ * Ist keiner da, weicht er ganz, und die Aktionen stehen am Rail-Rand - das ist
+ * der richtige Notausgang, denn die Alternative war ein gekuerzter Seitentitel
+ * ("Budget" auf 8px gemessen), und der Titel ist das Letzte, was gehen darf.
+ *
+ * KEIN ZUSAETZLICHES ELEMENT IM MARKUP: der Slot ist ein Pseudo-Element, damit
+ * die Zeilenordnung eine Entscheidung der Shell bleibt und kein Modul ihn
+ * vergessen oder falsch einsortieren kann. */
+.page-toolbar--narrow::after {
+  content: '';
+  /* UNNACHGIEBIG, UND DAS IST DER PUNKT - gemessen an beiden Fassungen. Mit
+   * `flex-shrink` gab dieser Slot als erster nach, weil er die groesste Basis
+   * traegt; der Kopf blieb einzeilig, aber sein Ende lief dem Koerper um 69 bis
+   * 87px davon (je Modul gemessen, Koerperkante 720px). Damit waere die eine
+   * Invariante gegen die andere getauscht: die gemeinsame Fluchtlinie ist der
+   * GRUND, aus dem es diesen Abstand gibt. Er steht deshalb, und der Mangel
+   * landet bei den Slots, die dafuer gebaut sind - Suchfeld und Tab-Leisten
+   * geben nach, der Seitentitel zuletzt (siehe unten). */
+  flex: 0 0 max(0px, calc(100% - var(--page-measure, var(--layout-reading))));
+  min-width: 0;
+  /* DEN EIGENEN ABSTAND ZURUECKNEHMEN. Als Marge am letzten Slot lag der
+   * Rueckhalt INNERHALB von dessen Box und beruehrte den `gap` der Leiste nie.
+   * Als eigenes Flex-Item bekommt er einen davor - und der schoebe die Aktionen
+   * um genau eine Luecke vor die Koerperkante (gemessen 712 statt 720px, bei
+   * <=640px 4px). Der negative Rand hebt ihn auf und wirkt auch dort noch, wo
+   * `max()` die Basis auf 0 klemmt: sonst verloere die schmale Spalte eine
+   * Luecke Zeilenbreite, die sie vorher nicht verlor. */
+  margin-inline-start: calc(-1 * var(--page-toolbar-gap));
+}
+
+/* IN DER REGULAEREN GROESSENKLASSE BRICHT DER KOPF NICHT UM.
+ *
+ * Umbrechen und Nachgeben sind zwei Antworten auf dieselbe Enge, und wer beide
+ * gibt, gibt keine: Flexbox teilt die Zeilen nach den HYPOTHETISCHEN Groessen
+ * auf, also bevor irgendein Slot geschrumpft ist. Ein Kopf mit `wrap` bricht
+ * deshalb um, waehrend daneben Slots stehen, die bereitwillig Platz abgegeben
+ * haetten - im Kalender die Ansichts-Umschalter und die Ebenen-Chips, in den
+ * gedeckelten Koepfen der Lesemass-Slot darueber, der dort sogar in voller
+ * Breite auf Zeile zwei gewandert waere (#882).
+ *
+ * Dass die Slots das koennen, ist die Bedingung dieser Regel und keine Annahme:
+ * `__title`, `__center` und `__actions` tragen `min-width: 0`, die Tab-Leisten
+ * `overflow-x: auto`, und der Lesemass-Slot gibt zuerst und ganz nach.
+ *
+ * DIE GRENZE IST DIE GROESSENKLASSE, KEINE LAYOUT-ZAHL. Unterhalb von 1024px
+ * regiert die Large-Title-Zone (die Regel weiter unten), und die setzt den
+ * Umbruch selbst - dort steht der Titel bewusst auf einer eigenen Zeile. */
+@media (min-width: 1024px) {
+  .page-toolbar--wrap {
+    flex-wrap: nowrap;
+  }
+
+  /* DER SEITENTITEL GIBT ZULETZT NACH.
+   *
+   * In einer Zeile, die nicht mehr umbricht, verteilt Flexbox den Mangel auf
+   * alle Slots - und der Titel gab mit ab, obwohl er der einzige ist, der nicht
+   * zurueckkann: eine Tab-Leiste scrollt (`overflow-x: auto`), ein Suchfeld
+   * ist an seinem Symbol erkennbar, ein ellipsierter Seitentitel ist nur noch
+   * Rest ("Budget" auf 45px gemessen). Mit `flex-shrink: 0` steht er, und der
+   * Mangel landet dort, wo er getragen werden kann.
+   *
+   * NUR IN DER ZEILE, DIE NICHT MEHR UMBRICHT, und das ist gemessen: auf JEDEN
+   * Kopf gesetzt lief der Gesundheitskopf bei 1024px um 64px ueber die Kante.
+   * Der bricht nie um und gibt seinen Platz anderswo her; er braucht den Titel
+   * als Reserve. Die Haerte gehoert dorthin, wo der Umbruch abgeschaltet ist.
+   *
+   * Nur ab 1024px: darunter steht der Titel als Large Title auf einer eigenen
+   * Zeile und teilt sie mit niemandem - dort gibt es nichts zu verteilen. */
+  .page-toolbar--wrap > .page-toolbar__title {
+    flex-shrink: 0;
+  }
+
+  /* IM BAR-KOPF BLEIBT DER KOPF WRAP (die Bar ist seine zweite Zeile) - die
+   * TITELZEILE darf trotzdem nicht brechen. Flexbox teilt Zeilen nach den
+   * HYPOTHETISCHEN Groessen (siehe oben), und der Center-Slot (Monats-/
+   * Datums-Navigation) meldet als einziger eine grosse: mit Basis 0 bleibt
+   * er hypothetisch klein, waechst real per flex-grow in allen Restplatz der
+   * Zeile, und die Titelzeile bleibt die eine Zeile, die #882 verlangt
+   * (gemessen am Kalender: 1049px hypothetisch gegen 996px Innenraum bei
+   * 1280 - die Aktionen brachen unter das Datum). Das Label-Verschwinden von
+   * damals („flex:1 hiess Basis 0", #882) betraf ein Label in einer Zeile
+   * OHNE freien Raum; hier ist der Center der einzige Wachser seiner Zeile.
+   * Bei 1024px darf der Kopf weiter brechen (Sonde 19, rows: false) - dort
+   * ist der Platzmangel echt. */
+  .page-toolbar:has(> .page-toolbar__bar) > .page-toolbar__center {
+    flex-basis: 0;
+  }
+}
+
+
+}

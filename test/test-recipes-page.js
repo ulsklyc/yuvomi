@@ -2,7 +2,7 @@
  * Modul: Rezepte als Programm (Phase 4, Rezepte PR 3).
  * Zweck: Die echte `render()` aus public/pages/recipes/index.ts zeichnet in den
  *        Baum aus test/fake-dom.js (test/recipes-harness.js), mit dem ECHTEN
- *        Baustein utils/master-detail.js. Gemessen wird, was die Seite tut: was
+ *        Baustein utils/master-detail.ts. Gemessen wird, was die Seite tut: was
  *        ein abgeschaltetes Modul wegnimmt und nicht mehr abfragt, wann der
  *        Sammelknopf der Zuordnung steht, was unter der Schwelle NICHT
  *        ausgewaehlt wird, was Dialoge zeigen und an den Server schicken.

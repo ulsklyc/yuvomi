@@ -81,6 +81,12 @@ function dismissAllReminders(dbPath) {
   }
 }
 
+/**
+ * SortableJS in der Testanordnung: dieselbe Modulinstanz, die utils/sortable.ts laedt.
+ * `Sortable.get(el)` sagt dort, ob an einem Element gerade gezogen werden kann.
+ */
+export const SORTABLE_MODULE = '/node_modules/sortablejs/modular/sortable.esm.js';
+
 /** Die 16 Hauptrouten - dieselbe Liste, die capture.mjs und head-audit belegen. */
 export const ROUTES = {
   dashboard: '/',
@@ -110,7 +116,7 @@ export const ROUTES = {
  * Backup-Wiederherstellung und jedes Sync-Konto. Elf Sonden massen 16 Module und
  * ein Uebersichtsraster.
  *
- * DIE QUELLE IST DIE REGISTRY, WEIL SIE DIE ROUTEN AUCH ERZEUGT: `router.js:84`
+ * DIE QUELLE IST DIE REGISTRY, WEIL SIE DIE ROUTEN AUCH ERZEUGT: `shell/router/routes.ts`
  * baut die Routentabelle aus genau diesem Array. Eine Handliste hier wuerde beim
  * naechsten IA-Umbau still veralten - und zwar in die falsche Richtung: ein neu
  * dazugekommenes Blatt fiele lautlos aus jeder Messung, so wie es diese 23 zwoelf
@@ -494,6 +500,22 @@ async function disableServiceWorker(page) {
 }
 
 /**
+ * Zaehlt mit, ob ein `history.back()` der App noch unterwegs ist: es wirkt erst nach dem
+ * Aufruf, und ausser am `popstate` sieht man ihm von aussen nicht an, dass es kommt.
+ * `closingDialogDone()` liest den Zaehler.
+ * @param {import('puppeteer').Page} page
+ */
+async function countOwnStepsBack(page) {
+  await page.evaluateOnNewDocument(() => {
+    const own = /** @type {{ __yuvomiStepsBack?: number }} */ (window);
+    own.__yuvomiStepsBack = 0;
+    const back = history.back.bind(history);
+    history.back = () => { own.__yuvomiStepsBack = (own.__yuvomiStepsBack ?? 0) + 1; back(); };
+    window.addEventListener('popstate', () => { own.__yuvomiStepsBack = 0; }, { capture: true });
+  });
+}
+
+/**
  * Oeffnet eine angemeldete Seite in der gewuenschten Groessenklasse, Sprache
  * und Farbwelt.
  */
@@ -505,6 +527,7 @@ export async function openPage(harness, { device = 'mobile', theme = 'light', lo
   await page.setViewport(DEVICES[device]);
   await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: theme }]);
   await disableServiceWorker(page);
+  await countOwnStepsBack(page);
 
   // Die Interception bleibt eingeschaltet, obwohl sie den Service Worker nicht
   // abschaltet: eine Sonde kann darueber einzelne Anfragen anhalten.
@@ -578,6 +601,36 @@ export async function settle(page) {
   }
 }
 
+/** Was gerade schliesst und danach seinen Verlaufseintrag zurueckgibt (utils/overlay-history.ts). */
+const CLOSING = '.modal-overlay--closing, .detail-popover--closing';
+
+/**
+ * Wartet auf einen Dialog, der GERADE SCHLIESST, samt dem `history.back()`, mit dem er
+ * seinen Verlaufseintrag zurueckgibt. Ein harter Wechsel, der dazwischen startet, verliert:
+ * das Zurueck bricht ihn ab (`net::ERR_ABORTED`), oder die Seite steht danach wieder auf
+ * der alten Route, und die Sonde wartet 30 s auf ein Element der neuen (#3624, 34 von 40
+ * Versuchen, wenn das Zurueck 1-15 ms nach dem Start des Wechsels kommt).
+ *
+ * Ein OFFENER Dialog haelt nicht auf: er gibt nichts zurueck, der Wechsel nimmt ihn mit.
+ * @param {import('puppeteer').Page} page
+ * @param {{ timeout?: number }} [options]
+ */
+export async function closingDialogDone(page, { timeout = 5000 } = {}) {
+  const left = await page.evaluate(async (closing, ms) => {
+    const own = /** @type {{ __yuvomiStepsBack?: number }} */ (window);
+    const state = () => (document.querySelector(closing) ? 'a dialog is still closing'
+      : own.__yuvomiStepsBack ? 'its history.back() has not arrived' : '');
+    const end = performance.now() + ms;
+    while (state() && performance.now() < end) await new Promise((resolve) => { setTimeout(resolve, 10); });
+    return state();
+  }, CLOSING, timeout).catch((err) => {
+    // The page is already leaving on its own: its dialog goes with it.
+    if (/context was destroyed|Cannot find context|detached/i.test(String(err?.message))) return '';
+    throw err;
+  });
+  if (left) throw new Error(`${left} after ${timeout} ms on ${page.url()}`);
+}
+
 /**
  * Navigiert auf eine Route und wartet den Aufbau ab.
  *
@@ -588,6 +641,7 @@ export async function settle(page) {
  * macht den harten Weg verlaesslich.
  */
 export async function gotoRoute(page, path) {
+  await closingDialogDone(page);
   await page.goto(`${page.__yuvomiBase}${path}`, { waitUntil: 'domcontentloaded' });
   // Ein harter Ladevorgang setzt das Attribut zurueck, das der Theme-Umschalter
   // sonst aus localStorage schreibt - hier wird es explizit nachgezogen.

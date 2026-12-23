@@ -86,8 +86,8 @@ export function renderAvatarStack(
   return `<span class="avatar-stack">${avatars.join('')}</span>`;
 }
 
-// sharedSurname wohnt seit Critique R24 in utils/initials.js (die Personenzeile
-// der Filter nutzt sie, und utils/filter-sheet.js gehoert zur Shell - dieses
+// sharedSurname wohnt seit Critique R24 in utils/initials.ts (die Personenzeile
+// der Filter nutzt sie, und utils/filter-sheet.ts gehoert zur Shell - dieses
 // Modul nicht). Hier bleibt der Re-Export fuer die bisherigen Aufrufer.
 export { sharedSurname };
 

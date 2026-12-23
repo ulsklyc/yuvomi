@@ -5,7 +5,7 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { showToast } from '/utils/toast-show.ts';
-import { vibrate } from '/utils/ux.js';
+import { vibrate } from '/utils/tactile.ts';
 import { normalizePantryQuantity } from '/shared/pantry-units.ts';
 import { pantryMod, pantryHooks, state, intents, unknownStock, QUANTITY_DEBOUNCE_MS, settledAt } from './state.ts';
 import { quantityOf, withIntent } from './format.ts';
@@ -430,7 +430,7 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
  * Timer feuerte dann nie, die UI hatte den neuen Wert aber schon optimistisch
  * gezeigt - beim nächsten Öffnen stand der alte Bestand da, ohne jede Meldung.
  *
- * Dasselbe Muster wie `bindDeleteFlush` in utils/ux.js (Audit F-13): einmal
+ * Dasselbe Muster wie `bindDeleteFlush` in utils/undo-delete.ts (Audit F-13): einmal
  * global gebunden, `pagehide` deckt Tab-Schließen, Reload und den
  * App-Wechsel auf iOS ab.
  */

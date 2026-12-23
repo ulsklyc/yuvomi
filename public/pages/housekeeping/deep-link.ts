@@ -43,7 +43,7 @@ export function describeDeepLinkError(err: unknown) {
 export async function openVisitFromDeepLink(editVisitId: string, container: HTMLElement, signal?: AbortSignal) {
   try {
     const res = await api.get(`/housekeeping/visits/${editVisitId}`);
-    // Der Router bricht das Signal beim Seitenwechsel ab (`router.js`): kommt
+    // Der Router bricht das Signal beim Seitenwechsel ab (`shell/router/render-page.ts`): kommt
     // die Antwort erst danach an, gehoert der Bildschirm laengst einer anderen
     // Seite - kein Modal mehr oeffnen.
     if (signal?.aborted) return;

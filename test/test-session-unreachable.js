@@ -5,7 +5,7 @@
  * zur Anmeldung. Gemessen: 429, 500, 503 und ein Netzabbruch beim Kaltstart
  * zeigten das Anmeldeformular, obwohl die Cookies gueltig waren. Jetzt fuehrt
  * nur der 401 dorthin; alles andere zeigt den Fehlerzustand der Shell
- * (utils/session-unreachable.js), der `Retry-After` achtet und mit wachsendem
+ * (utils/session-unreachable.ts), der `Retry-After` achtet und mit wachsendem
  * Abstand selbst erneut versucht.
  *
  * Ausfuehren: node --loader ./test/test-browser-loader.mjs --test test/test-session-unreachable.js

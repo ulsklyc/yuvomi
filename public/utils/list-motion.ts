@@ -4,7 +4,7 @@
  *        bauen (`replaceChildren` + `insertAdjacentHTML`): die entfernte Zeile
  *        klappt aus, die eingefuegte klappt ein, eine umsortierte gleitet an
  *        ihre Stelle (FLIP), und nur der erste Aufbau blendet gestaffelt ein.
- * Abhaengigkeiten: /utils/ux.js (collapseOut, expandIn, stagger), /utils/flip.ts
+ * Abhaengigkeiten: /utils/collapse.ts, /utils/stagger.ts (collapseOut, expandIn, stagger), /utils/flip.ts
  *
  * WARUM (Critique R16, P2 Bewegung): jedes der Bauteile gab es genau einmal -
  * FLIP nur im Einkauf, `collapseOut`/`expandIn` nur in den Aufgaben.
@@ -22,12 +22,13 @@
  * - Eine entfernte Zeile kann erst ausklappen, solange es sie noch gibt:
  *   `collapseRow()` VOR dem Neuzeichnen awaiten.
  * - Kein Endzustand haengt an einer Animation. `render()` laeuft immer und
- *   synchron; die Helfer aus ux.js schweigen unter reduzierter Bewegung und
+ *   synchron; die Helfer aus collapse.ts, stagger.ts schweigen unter reduzierter Bewegung und
  *   loesen auch ohne `finish` auf (verdeckter Tab).
  */
-// Relativ importiert (wie utils/sortable.js): im Browser dieselbe Modul-URL wie
-// '/utils/ux.js', und die Unit-Tests laden die Datei ohne Loader.
-import { collapseOut, expandIn, stagger } from './ux.js';
+// Relativ importiert (wie utils/sortable.ts): im Browser dieselbe Modul-URL wie
+// '/utils/collapse.ts', und die Unit-Tests laden die Datei ohne Loader.
+import { collapseOut, expandIn } from './collapse.ts';
+import { stagger } from './stagger.ts';
 import { flipSnapshot, flipPlay } from './flip.ts';
 
 type RedrawListOptions = { selector: string; keyAttr: string };

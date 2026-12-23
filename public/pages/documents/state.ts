@@ -5,7 +5,7 @@
 import { DOCUMENT_SORTS, defaultSortDirection } from '/utils/document-facets.ts';
 import type { DocumentsHooks, DocumentsPageState, DocumentsPageVars, SortDirection } from './types.ts';
 
-// Sortierschlüssel der Liste (utils/document-facets.js). `updated` spiegelt
+// Sortierschlüssel der Liste (utils/document-facets.ts). `updated` spiegelt
 // die Server-Reihenfolge (ORDER BY updated_at DESC) und bleibt daher der Default.
 export const SORTS = DOCUMENT_SORTS;
 
@@ -105,7 +105,7 @@ export const docState: DocumentsPageVars = {
 
   _statusTablist: null,
 
-  // Seitenleben (utils/page-lifecycle.js): faellt mit dem Router-Signal, wenn die
+  // Seitenleben (utils/page-lifecycle.ts): faellt mit dem Router-Signal, wenn die
   // Route wechselt. Daran haengen die Vorschaubilder - ihr Speicher, ihre Abrufe
   // und der pdf.js-Worker enden mit der Seite, nicht irgendwann.
   _pageController: null,

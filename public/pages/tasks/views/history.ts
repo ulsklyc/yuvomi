@@ -4,7 +4,8 @@
 
 import { api } from '/api.js';
 import { btnLoading } from '/components/modal.js';
-import { stagger, wireScrollFade } from '/utils/ux.js';
+import { stagger } from '/utils/stagger.ts';
+import { wireScrollFade } from '/utils/scroll-fade.ts';
 import { t, formatTime } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { draw, foreign } from '/utils/lit-draw.ts';
@@ -113,7 +114,7 @@ export function renderHistoryEntry(entry: any): Markup {
 /** Die Personenauswahl - „Alle" plus je ein Mitglied.
  *
  * EINE PERSONENZEILE (Critique R24 G2-Quer-P2-1): dieselbe Zeile wie im
- * Filterblatt und in den Belohnungen (`personChipsHtml`, utils/filter-sheet.js) -
+ * Filterblatt und in den Belohnungen (`personChipsHtml`, utils/filter-sheet.ts) -
  * Chips mit Scheibe und Vorname, "Alle" als Text. Bis R24 stand hier der alte
  * Umschalter-Dialekt `.group-toggle` (den tasks.js fuer die Ansicht laengst
  * ersetzt hatte): am Desktop in eine halbe Breite gekappt, "Leo Joh..."

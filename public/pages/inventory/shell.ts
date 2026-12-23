@@ -10,7 +10,7 @@ import { pageToolsMenuHtml, pageToolsActionEl } from '/utils/popover-menu.ts';
 import { renderSkeletonList } from '/utils/skeleton.ts';
 import { renderPageSearch, wirePageSearch } from '/utils/page-search.ts';
 import { splitViewDetailHtml } from '/utils/master-detail.ts';
-import { wireScrollFade } from '/utils/ux.js';
+import { wireScrollFade } from '/utils/scroll-fade.ts';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { inventoryState, state } from './state.ts';
@@ -23,7 +23,7 @@ import { openLocationManager, openCategoryManager } from './dialogs/managers.ts'
 /**
  * Das Werkzeugmenue im Kopf. Beide Eintraege sind Verwaltung (Orte,
  * Kategorien) und schreiben - bei `read` faellt das Menue ganz weg, der
- * Aufrufer versteckt den Ausloeser (Regel 7 in utils/module-access.js).
+ * Aufrufer versteckt den Ausloeser (Regel 7 in utils/module-access.ts).
  */
 export function inventoryTools(): Markup {
   if (readOnly()) return nothing;
@@ -56,7 +56,7 @@ export function buildInventoryFrame(): InventoryFrame {
   // Breitenregel (DESIGN.md, 2026-09-26): Inventar gehoert zu Liste + Detail,
   // weil es eine Leseansicht hat (openDetailView). Unter der Schwelle steht es
   // auf dem Lesemass (`reading` bleibt die Modusrolle), ab der Schwelle stehen
-  // Liste und Detailspalte nebeneinander (utils/master-detail.js). Das
+  // Liste und Detailspalte nebeneinander (utils/master-detail.ts). Das
   // fruehere 960er-Mass (`data`) ist abgeschafft. Die Zeilentraeger lesen das
   // Mass der Seite (Guard in test-frontend-audit.js); ohne die Rolle enden Kopf
   // und Bedienzeilen neben ihrem eigenen Koerper.
@@ -64,7 +64,7 @@ export function buildInventoryFrame(): InventoryFrame {
   page.dataset.composition = 'reading';
 
   // Sichtbarer Seitentitel statt sr-only: nur ein echtes .page-toolbar__title
-  // loest das Absender-Siegel der Shell aus (router.js#wireToolbar,
+  // loest das Absender-Siegel der Shell aus (shell/router/fab-dock.ts#wireToolbar,
   // headSealIcon), das jedes andere Modul schon automatisch zeigt - Icon +
   // Name, direkt vor dem Titel, aus derselben Quelle wie der Sidebar-Eintrag.
   const toolbar = document.createElement('div');

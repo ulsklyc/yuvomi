@@ -668,7 +668,7 @@
 }
 
 /* --------------------------------------------------------
- * Präsentation: Detailspalte (Liste + Detail, utils/master-detail.js)
+ * Präsentation: Detailspalte (Liste + Detail, utils/master-detail.ts)
  *
  * Kopf und Fußzeile bringt die Spalte mit (layout.css, `.split-view__*`);
  * hier nur der Innenabstand des Lese-Körpers, damit er mit Titel und

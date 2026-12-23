@@ -11,10 +11,11 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { register } from 'node:module';
 import { appSources } from './app-sources.js';
 import { eachRule } from './css-rules.js';
+import { readFileSync } from './read-source.js';
 
 register('./test-browser-loader.mjs', import.meta.url);
 
@@ -177,7 +178,7 @@ test('without the Popover API _openPopover() builds no panel and reports nothing
 // ── Whoever reads week_start fresh from the server hands it to i18n.js ──
 test('whoever reads week_start fresh from the server passes it to i18n.js', () => {
   const root = new URL('../public/', import.meta.url);
-  const files = appSources().filter((f) => f !== 'i18n.js');
+  const files = appSources().filter((f) => f !== 'i18n.ts');
   const readers = [];
   const silent = [];
   for (const file of files) {

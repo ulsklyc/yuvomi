@@ -87,7 +87,7 @@ export async function render(container: HTMLElement) {
   const usernameEl = container.querySelector<HTMLInputElement>('#join-username')!;
   const passwordEl = container.querySelector<HTMLInputElement>('#join-password')!;
   const confirmEl = container.querySelector<HTMLInputElement>('#join-confirm')!;
-  // Das Auge an beiden Passwortfeldern (utils/auth-ui.js): ein NEUES Passwort
+  // Das Auge an beiden Passwortfeldern (utils/auth-ui.ts): ein NEUES Passwort
   // tippte man hier zweimal blind.
   const eye = { show: t('login.showPassword'), hide: t('login.hidePassword') };
   wirePasswordToggle(passwordEl, eye);

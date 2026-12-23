@@ -45,7 +45,7 @@ function submitTake(page, amount = '30') {
   on['#pantry-take-form submit']({ preventDefault() {} });
 }
 
-/** The one message that stands: each new one ends the one before (utils/toast-show.js). @param {ReturnType<typeof stage>} page */
+/** The one message that stands: each new one ends the one before (utils/toast-show.ts). @param {ReturnType<typeof stage>} page */
 const standing = (page) => page.toasts.at(-1);
 
 const DROPPED = 'pantry.stepDropped{"name":"Butter"}';

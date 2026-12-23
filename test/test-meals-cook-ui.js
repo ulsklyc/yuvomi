@@ -40,7 +40,7 @@ globalThis.window.yuvomi = { showToast() {}, ...globalThis.window.yuvomi };
 globalThis.window.matchMedia = globalThis.window.matchMedia
   ?? (() => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
 
-// utils/household.js spiegelt die Haushaltsgroesse als Klasse an die Wurzel;
+// utils/household.ts spiegelt die Haushaltsgroesse als Klasse an die Wurzel;
 // der Mini-DOM kennt dort kein `classList`.
 globalThis.document.documentElement = globalThis.document.documentElement ?? {};
 globalThis.document.documentElement.classList = globalThis.document.documentElement.classList

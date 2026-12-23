@@ -5,7 +5,7 @@
  *        aus test/fake-dom.js, auf der Buehne aus test/overview-harness/stage.js
  *        (Globals, Timer, Speicher, matchMedia nach Breite), mit der
  *        Netzschicht und den Modal-Haken des Loaders (test/test-browser-loader.mjs)
- *        und dem ECHTEN Baustein utils/master-detail.js. Gemessen wird in der
+ *        und dem ECHTEN Baustein utils/master-detail.ts. Gemessen wird in der
  *        Suite: was gezeichnet ist, was ein Tipp oeffnet, welche Adresse
  *        entsteht. Vorlage: test/inventory-harness.js.
  *
@@ -14,7 +14,7 @@
  * `{ data: {} }`. Ob die Detailspalte steht, entscheidet `split` (die
  * gerechnete Darstellung von `.split-view__detail`). `opened` sammelt, was
  * openModal() bekam, `sheets` jedes Blatt und jede Detailspalte
- * (openDetailView), `motion` jeden Ruf an utils/list-motion.js (Stub des
+ * (openDetailView), `motion` jeden Ruf an utils/list-motion.ts (Stub des
  * Loaders: `[name, host oder Zeile, opts]`). Ein Loeschen bleibt bis
  * `restore()` in seiner Ruecknahmefrist; dort laeuft sie ab. Die Rechte setzt
  * `modules` (Vorgabe: Kalender und Kontakte schreibend). Layout gibt es nicht.

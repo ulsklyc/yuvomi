@@ -1,16 +1,15 @@
 /**
  * Modul: Telefon-Anzeige-/Hilfsschicht (Frontend)
- * Zweck: Formatierung, tel:-Links und Plausibilität für Telefonnummern über die
- *        self-gehostete, gepinnte Vendor-Kopie von libphonenumber-js/core
- *        (public/vendor/libphonenumber/). REIN ANZEIGE-/HILFSSCHICHT.
+ * Zweck: Formatierung, tel:-Links und Plausibilität für Telefonnummern über
+ *        libphonenumber-js (utils/phone-lib.ts). REIN ANZEIGE-/HILFSSCHICHT.
  *
  * WICHTIG - kein Datenverlust: Diese Schicht transformiert NIE gespeicherte
  * Werte. Der Aufrufer speichert immer den rohen User-Input; hier entstehen nur
  * abgeleitete, flüchtige Darstellungen. Ist eine Nummer nicht parsebar (leer,
  * ungültig, exotisch), fällt jede Funktion 1:1 auf den Rohwert zurück.
  *
- * Die Vendor-Lib wird lazy (dynamic import + fetch der Metadaten) und nur bei
- * erster Nutzung geladen, memoisiert. Schlägt das Laden fehl (z. B. offline vor
+ * Die Bibliothek wird samt Metadaten lazy (dynamic import) und nur bei erster
+ * Nutzung geladen, memoisiert. Schlägt das Laden fehl (z. B. offline vor
  * dem ersten Besuch), degradieren alle Funktionen zum Rohwert - nie ein Fehler.
  */
 
@@ -24,7 +23,7 @@ type AsYouTypeInstance = {
   input(text: string): string;
   reset(): void;
 };
-type PhoneLib = {
+export type PhoneLib = {
   parse(value: string, defaultCountry?: string, metadata?: unknown): ParsedPhoneNumber | null | undefined;
   AsYouType: unknown;
   isPossible(value: string, defaultCountry?: string, metadata?: unknown): boolean;
@@ -36,18 +35,13 @@ type PhoneFormatter = {
   plausible(value: string | null | undefined, defaultCountry?: string | null): boolean;
 };
 
-// Pfade der Vendor-Assets (self-hosted, kein CDN). Absolute Origin-Pfade wie bei
-// PDF.js, damit sie unabhängig vom aufrufenden Modul auflösen.
-const CORE_URL     = '/vendor/libphonenumber/core.min.mjs';
-const METADATA_URL = '/vendor/libphonenumber/metadata.min.json';
-
 // Memoisierte Lib-Instanz: { parse, AsYouType, isPossible, metadata } oder null.
 let _lib: PhoneLib | null = null;
 // Laufendes Lade-Promise (verhindert parallele Doppel-Ladung).
 let _loading: Promise<PhoneLib | null> | null = null;
 
 /**
- * Lädt Vendor-Bundle + Metadaten einmalig und memoisiert das Ergebnis.
+ * Lädt Bibliothek + Metadaten einmalig und memoisiert das Ergebnis.
  * @returns Lib-Objekt oder null bei Ladefehler.
  */
 export async function loadPhoneLib(): Promise<PhoneLib | null> {
@@ -55,17 +49,7 @@ export async function loadPhoneLib(): Promise<PhoneLib | null> {
   if (!_loading) {
     _loading = (async () => {
       try {
-        const [mod, metaRes] = await Promise.all([
-          import(CORE_URL),
-          fetch(METADATA_URL),
-        ]);
-        const metadata = await metaRes.json();
-        _lib = {
-          parse:      mod.parsePhoneNumberFromString,
-          AsYouType:  mod.AsYouType,
-          isPossible: mod.isPossiblePhoneNumber,
-          metadata,
-        };
+        _lib = (await import('./phone-lib.ts')).phoneLib;
         return _lib;
       } catch {
         // Bewusst still: Anzeige degradiert zum Rohwert, kein User-sichtbarer Fehler.

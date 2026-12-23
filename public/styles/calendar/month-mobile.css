@@ -1,0 +1,497 @@
+/* Part of calendar.css, which lists the parts in cascade order. */
+@layer legacy {
+/* --------------------------------------------------------
+ * Monat auf Mobile: ZWEI FASSUNGEN, und der Schalter dazwischen wohnt im
+ * Filter-Blatt (Darstellung -> "Termintitel", calendar.js).
+ *
+ * PUNKTE sind die Vorgabe und bleiben unveraendert: unlesbare
+ * 1-Buchstaben-Chips waren die Alternative, gegen die sie gebaut wurden, und
+ * ihr WCAG-1.4.11-Ring ist nachgemessen (Begruendung an der Regel selbst).
+ *
+ * TITELZEILEN sind die zweite Lesart, fuer den Haushalt, der den Monat
+ * ueberfliegen will statt ihn Tag fuer Tag aufzuklappen: derselbe Chip, nur
+ * auf --text-2xs (10px) geschrumpft und mit Ellipsis. "Zahnarzt" steht dann
+ * als "Zahnar…", und das ist mehr als ein blauer Punkt.
+ *
+ * DIE PUNKT-REGELN SIND GEGEN `:not(.month-view--titles)` GESCHNITTEN,
+ * statt in der Titelfassung einzeln zurueckgenommen zu werden. Der Unterschied
+ * ist nicht Geschmack: die Punktregel ersetzt Flaeche UND Tinte
+ * (`background: var(--ev-color)` statt des color-mix-Rezepts der Basisregel),
+ * ein Ueberschreiben haette also das Kontrastrezept ein zweites Mal
+ * hingeschrieben - zwei Orte, an denen dieselbe nachgemessene Zusage steht,
+ * und einer davon faellt beim naechsten Mal hinten runter. So erbt die
+ * Titelfassung schlicht die Basisregel, und diese Datei fuehrt das Rezept
+ * genau einmal.
+ * -------------------------------------------------------- */
+@media (max-width: 639px) {
+  .month-day {
+    min-height: 54px;
+    padding: var(--space-0h);
+  }
+
+  /* 10px STATT 8px, UND DER GRUND IST DER RING DARUNTER (2026-08-28).
+   *
+   * Ein Punkt, der seine Abgrenzung von einem 1px-Ring bekommt, verliert
+   * davon ein Viertel seiner Flaeche - bei 8px blieben 6px Farbe uebrig, und
+   * die Farbe ist hier die einzige Unterscheidung zwischen zwei Terminen.
+   * 10px ist der kleinste Wert der Skala, bei dem Ring UND Farbe zusammen
+   * lesbar bleiben. */
+  .month-view:not(.month-view--titles) .month-day__event,
+  .month-view:not(.month-view--titles) .cal-task-chip,
+  .month-view:not(.month-view--titles) .month-day__holiday {
+    display: inline-flex;
+    width: var(--space-2h);
+    height: var(--space-2h);
+    min-width: var(--space-2h);
+    padding: 0;
+    margin-block: 0 var(--space-0h);
+    margin-inline: 0 var(--space-0h);
+    border: none;
+    box-shadow: none;
+    border-radius: var(--radius-full);
+    vertical-align: middle;
+    overflow: hidden;
+  }
+
+  /* DER PUNKT IST HIER DER EINZIGE INFORMATIONSTRAEGER - also muss ER die
+   * 3:1 aus WCAG 1.4.11 halten, nicht die Farbe darin.
+   *
+   * Gemessen an den neun Seed-Terminfarben gegen die helle Arbeitsflaeche:
+   * FUENF fielen durch - Amber 2,15:1, Cyan 2,43:1, Teal 2,49:1, Gruen
+   * 2,54:1, Orange 2,80:1; gegen die Wochenendflaeche riss zusaetzlich Rot
+   * (3,13:1 -> darunter). Im Dark bestanden alle. Eine Invariante, die nur in
+   * einem Theme haelt, ist keine.
+   *
+   * DIE FARBE WIRD NICHT VERBOGEN, DER RING TRAEGT. Sie ist eine freie
+   * Nutzerfarbe, und die User-Farben-Regel laesst sie ausdruecklich zu - sie
+   * nachzudunkeln hiesse, dem Haushalt seine Wahl zu nehmen. Der Ring in
+   * `--color-text-tertiary` haelt die Abgrenzung stattdessen selbst:
+   * light #6B675F 5,64:1 auf Weiss und 4,74:1 auf der Wochenendflaeche,
+   * dark #A9A39A 5,88:1 auf der Kartenflaeche. Damit ist der Punkt in JEDER
+   * Farbe sichtbar, und die Farbe unterscheidet nur noch, welcher.
+   *
+   * NICHT `--color-border-strong`, obwohl der Name danach klingt: er ist fuer
+   * feine Linien gebaut und misst gegen Weiss 1,65:1 - er haette genau den
+   * Fehler wiederholt, den er beheben soll. */
+  .month-view:not(.month-view--titles) .month-day__event {
+    background: var(--ev-color);
+    box-shadow: inset 0 0 0 var(--space-px) var(--color-text-tertiary);
+  }
+
+  .month-view:not(.month-view--titles) .month-day__holiday {
+    background: var(--holi-color, var(--color-text-secondary));
+    box-shadow: inset 0 0 0 var(--space-px) var(--color-text-tertiary);
+  }
+
+  /* HIER IST DER CHIP DER PUNKT - also trägt er die Stufe im Vollton, genau wie
+   * die Termin-Bar darüber ihre --ev-color. Die neutrale Bar-Fläche der großen
+   * Ansicht wäre hier ein Informationsverlust: vier Prioritäten sähen als vier
+   * graue Punkte gleich aus. Der eingelegte Punkt aus dem Markup ist auf dieser
+   * Größe ausgeblendet (`> * { display: none }` oben), seine Aufgabe übernimmt
+   * die Fläche.
+   *
+   * AUFGABE UND TERMIN UNTERSCHEIDET DIE FORM, NICHT EINE RINGFARBE (Critique
+   * 2026-09-24, P2). Hier stand ein Ring in `--color-surface-work`, und der war
+   * die einzige Unterscheidung - ein Ring in der Farbe der Flaeche, auf der er
+   * steht: im Light kaum, im Dark gar nicht zu sehen, und auf dem Wochenende
+   * ein zweiter Ton. Jetzt ist die Aufgabe ein Quadrat mit 2px-Rundung (das
+   * Kaestchen, das sie in der Liste darunter als Checkbox-Glyph traegt), der
+   * Termin bleibt rund. Der Ring ist fuer beide derselbe: `--color-text-tertiary`,
+   * die Fassung aus der Ring-Regel oben - er haelt die 3:1, die Form sagt, was
+   * es ist. */
+  .month-view:not(.month-view--titles) .cal-task-chip {
+    background: var(--prio-color, var(--color-text-secondary));
+    border-radius: var(--radius-2xs);
+    box-shadow: inset 0 0 0 var(--space-px) var(--color-text-tertiary);
+  }
+
+  .month-view:not(.month-view--titles) .month-day__event > *,
+  .month-view:not(.month-view--titles) .cal-task-chip > *,
+  .month-view:not(.month-view--titles) .month-day__holiday > * {
+    display: none;
+  }
+
+  /* Am Telefon steht die Ziffer mittig im Kreis, darunter die Punkte der
+   * Termine: die Striche der Schichten stehen als eigene, mittige Reihe
+   * zwischen beiden - direkt unter der Ziffer, die in jeder Zelle auf
+   * derselben Hoehe bleibt. In der Titelfassung stehen sie neben ihr. */
+  .month-view:not(.month-view--titles) .month-day__shifts {
+    position: static;
+    justify-content: center;
+    block-size: var(--space-1);
+    margin-block-end: var(--space-0h);
+  }
+
+  .month-view--titles .month-day__shifts {
+    inset-block-start: var(--space-0h);
+    inset-inline-end: var(--space-0h);
+    block-size: var(--space-5);
+  }
+
+  .month-day .month-day__more {
+    font-size: var(--text-2xs);
+    line-height: 1;
+    margin-top: var(--space-0h);
+  }
+
+  /* ---- Titelfassung (Schalter an) --------------------------------------
+   * Sie schreibt nur GEOMETRIE. Flaeche, Tinte und Farbkante kommen
+   * unveraendert aus den Basisregeln oben - damit gilt das dort nachgemessene
+   * Kontrastrezept (7,2-9,5:1 light / 7,8-8,9:1 dark) hier unveraendert
+   * weiter, und der Ring, den die Punktfassung braucht, ist gegenstandslos:
+   * nicht mehr die Farbflaeche allein traegt die Information, sondern der
+   * Text darauf. */
+
+  /* DREI ZEILEN, NICHT MEHR VIER (2026-09-24). Seit unter dem Raster die
+   * Tagesliste steht, liest niemand den Tag mehr aus der Zelle - die Titel
+   * sagen, WAS ungefaehr ansteht, die Liste sagt es ganz. Die Zeilenhoehe
+   * dazu steht beim geteilten Monat weiter unten (--month-row-h, bis 80px). */
+  .month-view--titles .month-grid {
+    --month-day-max-visible: 3;
+  }
+
+  /* Die Ziffer gibt Platz zurueck: das 24px-Badge plus 4px Abstand kostete
+   * zwei der vier Zeilen. 20px traegt auch die zweistellige Ziffer, und der
+   * gefuellte "heute"-Kreis bleibt ein Kreis. */
+  .month-view--titles .month-day__number {
+    font-size: var(--text-xs);
+    width: var(--space-5);
+    height: var(--space-5);
+    margin-bottom: var(--space-0h);
+  }
+
+  .month-view--titles .month-day .month-day__event,
+  .month-view--titles .month-day .cal-task-chip,
+  .month-view--titles .month-day .month-day__holiday {
+    gap: var(--space-0h);
+    font-size: var(--text-2xs);
+    line-height: 1.3;
+    padding: var(--space-px) var(--space-0h);
+    margin: 0 0 var(--space-px) 0;
+  }
+
+  /* Die Vollton-Kante von 3px auf 2px: auf einer ~44px breiten Spalte nahm sie
+   * sonst ein Fuenfzehntel der Zeile, und jedes Pixel davon fehlt dem Titel vor
+   * der Ellipsis. Sie bleibt die Kante, nicht ein Rahmen. */
+  .month-view--titles .month-day .month-day__event {
+    border-inline-start-width: var(--space-0h);
+  }
+
+  /* Die EINE Stelle ohne Glyphen: in der Titelfassung hat der Titel auf
+   * ~44px Spaltenbreite sieben Zeichen, und ein 12px-Glyph naehme ihm zwei
+   * davon. Icon und Serienmarke stehen einen Tipp weiter in der Tagesliste. */
+  .month-view--titles .month-day__event .event-icon,
+  .month-view--titles .month-day__event .calendar-repeat-icon {
+    display: none;
+  }
+
+  /* Der Prioritaetspunkt bleibt die Rangmarke der Aufgabe (Skalen-Regel), nur
+   * proportional zur 13px-Zeile: 8px sassen darauf wie ein zweites Element. */
+  .month-view--titles .cal-task-chip .priority-dot {
+    width: var(--space-1h);
+    height: var(--space-1h);
+  }
+
+  .month-view--titles .month-day .month-day__more {
+    font-size: var(--text-2xs);
+    line-height: 1.3;
+    padding: 0 var(--space-0h);
+    margin-top: var(--space-px);
+  }
+}
+
+/* --------------------------------------------------------
+ * Der geteilte Monat am Telefon: Raster oben, der gewaehlte Tag darunter
+ * (Critique 2026-09-24, P2; DESIGN.md „Mobil-Monat").
+ *
+ * Das Raster sagt, WO etwas ist, die Liste sagt, WAS. Ein Tipp waehlt den Tag
+ * (calendar.js, monthDayTapAction), die Liste darunter zeigt ihn in der
+ * Zeilensprache der Agenda, ihr Kopf fuehrt in die Tagesansicht. Beim
+ * Scrollen der Liste klappt das Raster auf die Woche des gewaehlten Tags
+ * zusammen; der Knopf im Listenkopf tut dasselbe ohne Geste.
+ *
+ * Die Liste ist erst eine Komponente und dann schmal: ihre Grundregeln stehen
+ * hier ohne Query, weil es sie nur im geteilten Monat gibt (calendar.js
+ * zeichnet sie nur unter 640px); was das RASTER dafuer anders macht, steht
+ * in der 639er-Query darunter.
+ * -------------------------------------------------------- */
+.month-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-top: var(--space-px) solid var(--color-border);
+  background-color: var(--color-bg);
+}
+
+/* Fester Kopf ueber dem Scrollport: Datum (fuehrt in den Tag) und die zwei
+ * Werkzeuge des Monats. Er scrollt nicht mit, damit Umklappen und Titel-
+ * Schalter immer erreichbar sind - wie der Tageskopf der Agenda, nur dass
+ * hier nur EIN Tag darunter steht. */
+.month-list__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex-shrink: 0;
+  min-height: var(--target-base);
+  padding-inline: var(--space-3) var(--space-1);
+  border-bottom: var(--space-px) solid var(--color-border-subtle);
+}
+
+.month-list__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-size: inherit;
+}
+
+/* Der Tag als Knopf: dieselbe Datumszeile wie der Agenda-Kopf (Datum fett,
+ * Wochentag sekundaer), dahinter der Chevron als Zeichen „hier geht es
+ * weiter". Volle Zielhoehe, die Breite folgt dem Text. */
+.month-list__open {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+  min-height: var(--target-base);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.month-list__open .agenda-day__weekday {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.month-list__open--today .agenda-day__date {
+  color: var(--color-accent);
+}
+
+.month-list__chevron {
+  flex: 0 0 auto;
+  color: var(--color-text-tertiary);
+}
+
+.month-list__open:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+  border-radius: var(--radius-xs);
+}
+
+.month-list__tools {
+  display: flex;
+  flex: 0 0 auto;
+}
+
+/* An heisst: Fuellung UND Akzent-Glyph, zwei Kanaele - der Zustand haengt
+ * nicht an der Farbe allein. */
+.month-list__tool[aria-pressed="true"] {
+  background-color: var(--color-fill-well);
+  color: var(--color-accent);
+}
+
+.month-list__rows {
+  min-height: 0;
+}
+
+.month-list__empty {
+  padding-block: var(--space-6);
+}
+
+@media (max-width: 639px) {
+  /* Das Raster ist nicht mehr der Scrollport - die Liste ist es. Es nimmt die
+   * Hoehe seiner Zeilen und keinen Pixel mehr; der Rest gehoert dem Tag. */
+  /* Raster und Liste sind Geschwister in #cal-body (calendar.js,
+   * renderMonthList): die Monatsflaeche nimmt nur ihre Zeilen, die Liste den
+   * Rest. */
+  .month-view--split {
+    flex: 0 0 auto;
+  }
+
+  .month-view--split .month-grid {
+    flex: 0 0 auto;
+    grid-auto-rows: auto;
+    row-gap: 0;
+    overflow: hidden;
+  }
+
+  /* FESTE ZEILENHOEHE, damit das Einklappen eine Strecke hat, die sich
+   * animieren laesst (height, nicht 1fr). 48px in der Punktfassung:
+   *     Polsterung oben 4, Ziffer 24, Abstand 4, Punktzeile 10,
+   *     Polsterung unten 2, Rahmen 1                          = 45
+   * und damit zugleich die Zielgroesse am Finger. 80px in der Titelfassung:
+   *     4 + Ziffer 20 + 2, drei Zeilen 3 x 16, 2 + 1           = 77. */
+  /* DAS RASTER HAT IN JEDEM MONAT DIESELBE HOEHE (Critique R21, a3: die Liste
+   * darunter sprang beim Monatswechsel 48px - fuenf gegen sechs Wochen).
+   * Wie die Titelfassung darunter teilen sich die Wochen ein festes Budget:
+   * sechs Zeilen zu 48px. Sechs Wochen behalten 48px, fuenf bekommen 57,6px,
+   * vier 72px - nie weniger als die Zielgroesse am Finger. Die Zahl der
+   * Wochen bleibt, was der Monat braucht (test:calendar, „vier bis sechs
+   * Wochenzeilen"); die Tagesliste beginnt in jedem Monat an derselben
+   * Stelle. */
+  .month-view--split .month-day {
+    --month-row-h: calc(var(--space-12) * 6 / var(--month-weeks, 5));
+    height: var(--month-row-h);
+    min-height: 0;
+    padding: var(--space-1) var(--space-0h) var(--space-0h);
+    transition:
+      height var(--duration-lg) var(--ease-out),
+      padding var(--duration-lg) var(--ease-out);
+  }
+
+  /* DIE TITELFASSUNG HAT EIN FESTES BUDGET VON 320px, nicht 80px je Zeile
+   * (2026-09-24). Mit 80px fest nahm ein Fuenf-Wochen-Monat 400px, und der
+   * Tagesliste blieben bei 375x812 genau 81px - eine Terminzeile; ein
+   * Sechs-Wochen-Monat liess ihr gar nichts. Jetzt teilen sich die Wochen die
+   * 320px: vier Wochen behalten 80px (drei Titel), fuenf bekommen 64px (zwei
+   * Titel oder einer und „+N"), sechs 53px (einer). Was nicht in die Zelle
+   * passt, zaehlt fitMonthDayCells() als „+N", und ganz sagt es die Liste -
+   * die ist damit in JEDEM Monat gleich hoch (gemessen 170px Zeilen statt 81).
+   * Verworfen: automatisch einklappen (der Monat verschwaende beim Einschalten
+   * seiner eigenen Titel) und eine Mindesthoehe fuer die Liste (sie schnitte
+   * die feste Zeilenhoehe des Rasters an, und die braucht das Einklappen). */
+  .month-view--split.month-view--titles .month-day {
+    --month-row-h: min(
+      calc(var(--space-16) + var(--space-4)),
+      calc(var(--space-16) * 5 / var(--month-weeks, 5))
+    );
+  }
+
+  /* Eingeklappt bleibt die Woche des gewaehlten Tags stehen, die anderen
+   * Zeilen gehen auf null - ohne Polsterung und Rahmen, sonst blieben vier
+   * Pixel-Streifen uebereinander liegen. */
+  .month-view--split.month-view--collapsed .month-day:not(.month-day--selweek) {
+    height: 0;
+    padding-block: 0;
+    border-bottom-width: 0;
+  }
+
+  /* Eingeklappt geht der Schritt wochenweise ueber Monatsgrenzen (periodStepOf)
+   * - die eine Woche traegt deshalb die Hoehe ihres INHALTS, nicht ihren Anteil
+   * am Budget, sonst spraenge die Liste an jeder Grenze um die Differenz:
+   * 48px fuer Ziffer und Punkte, 80px fuer drei Titel. */
+  .month-view--split.month-view--collapsed .month-day--selweek {
+    --month-row-h: var(--space-12);
+  }
+
+  .month-view--split.month-view--titles.month-view--collapsed .month-day--selweek {
+    --month-row-h: calc(var(--space-16) + var(--space-4));
+  }
+
+  /* Die Punkte sagen nur noch, WO etwas ist: zentriert unter der Ziffer wie
+   * bei der Messlatte, hoechstens vier, und ohne „+N" - wie viel es ist, sagt
+   * die Liste. */
+  .month-view--split:not(.month-view--titles) .month-grid {
+    --month-day-max-visible: 4;
+  }
+
+  /* line-height auf die Punkthoehe: sonst ist die Punktzeile so hoch wie
+   * eine Textzeile (~20px), der Punkt sitzt in ihrer Mitte und die 48px-Zeile
+   * schneidet ihn unten an. */
+  .month-view--split:not(.month-view--titles) .month-day {
+    text-align: center;
+    line-height: var(--space-2h);
+  }
+
+  .month-view--split:not(.month-view--titles) .month-day__number {
+    margin-inline: auto;
+  }
+
+  .month-view--split:not(.month-view--titles) .month-day__more {
+    display: none;
+  }
+
+  /* Die Ziffer braucht links Luft: sie sitzt dort sonst auf der Zellkante,
+   * und die Scheibe von heute wuerde angeschnitten. */
+  .month-view--split.month-view--titles .month-day__number {
+    margin-inline-start: var(--space-0h);
+  }
+
+  /* AUSWAHL IST EINE TOENUNG DER ZELLE, HEUTE DIE SCHEIBE (R24, Critique
+   * G1-Kalender-P3-2). Bis R24 trug die gewaehlte Ziffer einen dunklen Ring
+   * mit 2px Luft; am heutigen Tag sass er um die Akzentscheibe und las sich
+   * wie ein Fokusring. Jetzt sagt die Zelle „gewaehlt" - die Zustandssprosse
+   * (`--tint-state`) im Modulton UEBER ihrer Flaeche, damit Werktag und
+   * Wochenende darunter unterscheidbar bleiben -, und die Ziffer sagt allein
+   * „heute". Beide stehen am selben Tag ohne zweiten Ring. */
+  .month-view--split .month-day--selected {
+    background-image: linear-gradient(
+      color-mix(in srgb, var(--module-accent) var(--tint-state), transparent),
+      color-mix(in srgb, var(--module-accent) var(--tint-state), transparent)
+    );
+  }
+
+  .month-view--split .month-day--selected .month-day__number {
+    font-weight: var(--font-weight-bold);
+  }
+}
+
+@media (max-width: 639px) and (prefers-reduced-motion: reduce) {
+  .month-view--split .month-day {
+    transition: none;
+  }
+}
+
+/* Week/Day view: holiday chip in the all-day row */
+.allday-holiday {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-medium);
+  padding: var(--space-px) var(--space-1);
+  border-radius: var(--radius-xs);
+  color: var(--holi-ink, var(--color-text-on-accent));
+  background: color-mix(in srgb, var(--holi-color) 88%, transparent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-bottom: var(--space-0h);
+  pointer-events: none;
+  user-select: none;
+}
+
+.allday-holiday span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+/* Agenda view: compact holiday row before events */
+.agenda-holidays {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  /* An der Kante von Datum und Karte, wie die Aufgaben (.agenda-tasks). */
+  padding: var(--space-1) 0;
+}
+
+.agenda-holiday {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-primary);
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--holi-color) var(--tint-surface), var(--color-surface));
+  border: 1px solid color-mix(in srgb, var(--holi-color) var(--tint-hint), transparent);
+}
+
+.agenda-holiday__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: var(--holi-color);
+  flex-shrink: 0;
+}
+
+}

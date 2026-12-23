@@ -6,7 +6,7 @@ import type { Tag } from '../../types/paperless.d.ts';
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.ts';
 import { renderPageSearch, wirePageSearch } from '/utils/page-search.ts';
-import { openModal, closeModal, refocusAfterRender, captureModalContext, isModalContextCurrent } from '/components/modal.js';
+import { openModal, closeModal, refocusAfterRender, captureModalContext } from '/components/modal.js';
 
 const ROOT = '/documents/dms/paperless';
 const key = (name: string) => `documents.paperless.tags.${name}`;
@@ -46,9 +46,9 @@ export function openPaperlessTags({ path, title, signal, onSaved = () => {} }: P
         <button type="submit" class="btn btn--primary" disabled hidden>${esc(t('common.save'))}</button>
       </div>
     </form>`,
-    onSave(panel: HTMLElement) {
+    onSave(panel: HTMLElement, { signal: shown }: { signal: AbortSignal }) {
       const context = captureModalContext();
-      const current = () => !signal?.aborted && isModalContextCurrent(context);
+      const current = () => !signal?.aborted && !shown.aborted;
       const form = paperlessControl<HTMLFormElement>(panel, 'form');
       const fieldset = paperlessControl<HTMLFieldSetElement>(panel, 'fieldset');
       const list = paperlessControl<HTMLElement>(panel, '[data-pl-tag-list]');

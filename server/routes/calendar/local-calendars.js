@@ -30,7 +30,7 @@ const router = express.Router();
 const log = createLogger('Calendar');
 
 // #1909: die Faelle, die ein Nutzer in der Kalender-Verwaltung erreicht, tragen
-// einen `reason`; die App sagt dazu ihren Satz (utils/friendly-error.js,
+// einen `reason`; die App sagt dazu ihren Satz (utils/friendly-error.ts,
 // pages/calendar.js). `error` bleibt englisch fuer API-Clients und Logs.
 function sendCalendarGone(res) {
   return res.status(404).json({ error: 'Calendar not found.', code: 404, reason: 'calendar_calendar_not_found' });
@@ -196,7 +196,8 @@ router.put('/calendars/:id', requireCalendarWrite, validateRequest(), (req, res)
  * DELETE /calendars/:id
  * Body (optional): { mode?: 'move' | 'delete', target_calendar_id?: number }
  *
- * `mode: 'delete'` removes every event the calendar owns along with it.
+ * `mode: 'delete'` removes the events the caller could delete one by one and
+ * moves the rest to the default calendar.
  * Anything else (including no body, for existing callers) moves them - to
  * `target_calendar_id`, or to the default calendar when that is omitted.
  *

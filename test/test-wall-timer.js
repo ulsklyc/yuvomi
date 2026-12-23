@@ -16,9 +16,9 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
-import { overviewBuildSource, overviewSyncPart } from './page-files.js';
+import { componentSource, overviewBuildSource, overviewSyncPart } from './page-files.js';
+import { readFileSync } from './read-source.js';
 
 // Ein localStorage, das sich wie eines verhaelt - der Timer liest und schreibt
 // nichts anderes. Muss VOR dem Import stehen: das Modul greift beim ersten
@@ -33,9 +33,9 @@ global.localStorage = {
 const {
   readWallTimer, startWallTimer, clearWallTimer, formatWallTimer,
   renderWallTimer, WALL_TIMER_PRESETS, wireWallTimer,
-} = await import('../public/components/wall-timer.js');
+} = await import('../public/components/wall-timer.ts');
 
-const SOURCE = readFileSync(new URL('../public/components/wall-timer.js', import.meta.url), 'utf8');
+const SOURCE = componentSource('wall-timer');
 const WALL_MODE = readFileSync(new URL('../public/utils/wall-mode.ts', import.meta.url), 'utf8');
 
 test.beforeEach(() => store.clear());
@@ -148,7 +148,7 @@ test('die Aufnahmeregel steht dort, wo die anderen Entscheidungen des Modus steh
 // --------------------------------------------------------
 
 test('der Screensaver liest dasselbe Attribut, das der Timer setzt', () => {
-  const screensaver = readFileSync(new URL('../public/components/photo-screensaver.js', import.meta.url), 'utf8');
+  const screensaver = readFileSync(new URL('../public/components/photo-screensaver.ts', import.meta.url), 'utf8');
   // EINE Quelle, zwei Leser - wie `data-wall-mode`. Zwei Namen fuer denselben
   // Zustand liefen beim ersten Umbenennen auseinander, und der Fehler waere ein
   // Timer, der still hinter einem Bild ablaeuft.

@@ -22,7 +22,6 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -32,6 +31,7 @@ import { PERSISTENT_TOAST_SELECTOR } from '../public/utils/toast-surface.ts';
 import { eachRule } from './css-rules.js';
 import { appSources } from './app-sources.js';
 import { routerSource } from './page-files.js';
+import { readFileSync } from './read-source.js';
 
 const box = (top, left, width, height) => ({
   top, left, width, height, right: left + width, bottom: top + height,
@@ -308,7 +308,7 @@ const DIALOG_REGISTRY = {
   'public/components/datepicker/index.ts': [{ none: true, why: 'Monatsraster ohne Leiste; jeder Tag ist ein Knopf und damit selbst Leiste' }],
   'public/pages/budget/dialogs/entry-form.ts': [{ bars: ['budget-inline-modal__header', 'budget-inline-modal__footer'] }],
   // Das eigene Filter-Popover des Kalenders ist seit D2 (Critique 2026-10-16)
-  // weg: der Kalender oeffnet das geteilte Filterblatt (utils/filter-sheet.js).
+  // weg: der Kalender oeffnet das geteilte Filterblatt (utils/filter-sheet.ts).
   'public/pages/calendar/icon-picker.ts': [{ panel: ['modal-panel__header'] }],
   'public/pages/dashboard/onboarding.ts': [{ bars: ['onboarding-actions'] }],
   'public/pages/documents/dialogs/dms-link.ts': [{ bars: ['dms-preview__header', 'dms-preview__actions'] }],
@@ -424,7 +424,7 @@ test('jeder Dialog zeichnet genau die Leisten aus, die das Register nennt - nach
 test('der Tastenkuerzel-Dialog laeuft ueber den geteilten Dialog, nicht ueber ein eigenes Panel', () => {
   const source = code('router');
   const start = source.indexOf('function showHelpModal(');
-  assert.ok(start >= 0, 'showHelpModal fehlt in router.js');
+  assert.ok(start >= 0, 'showHelpModal fehlt in shell/router/shortcuts.ts');
   const next = source.slice(start + 1).search(/\nfunction |\nasync function |\nexport /);
   const body = source.slice(start, next < 0 ? undefined : start + 1 + next);
   assert.ok(body.includes('openModal('), 'showHelpModal ruft openModal nicht auf');

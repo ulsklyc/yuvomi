@@ -225,18 +225,8 @@ try {
       'Vertrauenssatz hängt weiter am Passwortfeld');
   });
 
-  await asyncTest('Der Konto-Fehler steht an der Statuszeile, nicht unter dem Button', () => {
-    assert(/statusEl\.insertAdjacentElement\('afterend', inlineError\)/.test(pageSrc),
-      'Fehler wird nicht hinter der Statuszeile eingesetzt');
-  });
-
-  await asyncTest('Buttons tragen drei Gewichte statt einem', () => {
-    assert(/syncBtn\.className = 'btn btn--secondary btn--sm'/.test(pageSrc), 'Sync nicht akzentuiert');
-    assert(/refreshBtn\.className = 'btn btn--ghost btn--sm'/.test(pageSrc), 'Refresh nicht still');
-    assert(/editBtn\.className = 'btn btn--ghost btn--sm'/.test(pageSrc), 'Edit nicht still');
-    // Genau ein gefüllter CTA auf der Seite - der Sync-Button ist es nicht.
-    assert(!/syncBtn\.className = 'btn btn--primary/.test(pageSrc), 'zweiter Primary je Karte');
-  });
+  // Wo der Konto-Fehler steht und welches Gewicht die Knoepfe tragen, haelt
+  // test-settings-sync-browser.js an der gezeichneten Karte.
 
   await asyncTest('Toter CSS-Hook entfernt', () => {
     assert(!/caldav-addressbooks-panel/.test(pageSrc), 'Klassenname ohne CSS-Regel wieder da');

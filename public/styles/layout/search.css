@@ -1,0 +1,421 @@
+/* Part of layout.css, which lists the parts in cascade order. */
+@layer legacy {
+/* ── Such-Overlay ── */
+/* Mobile: bildschirmfüllendes Sheet, das von unten einfährt (nativer Pattern
+ * für Touch). Am Desktop (≥768px, weiter unten) wird daraus eine zentrierte
+ * Command-Palette über einem geblurten Scrim — dort ist das Overlay nur noch
+ * die Scrim-Ebene und das .search-overlay__panel die Karte. */
+.search-overlay {
+  position: fixed;
+  inset: 0;
+  /* Leichte Tönung statt randlosem Weiß: die Suche gehört sichtbar zur
+   * App-Fläche (Audit A1-14). Sie sucht app-weit, nicht im Modul - deshalb
+   * traegt sie die Stimme (Eine-Stimme-Regel). */
+  background-color: color-mix(in srgb, var(--color-accent) var(--tint-wash), var(--color-bg));
+  z-index: calc(var(--z-nav) + 3);
+  display: flex;
+  flex-direction: column;
+  /* Dieselbe Bewegung wie Dialog-Sheet und Mehr-Blatt (`--sheet-in`/`--sheet-out`,
+   * tokens.css) statt eines dritten Vollhubs. Das Overlay deckt den ganzen
+   * Schirm: geschlossen nimmt es keinen Zeiger, den Fokus sperrt `inert`
+   * (shell/router/focus.ts, `setOverlayInteractive`). */
+  transform: translateY(var(--sheet-lift));
+  opacity: 0;
+  pointer-events: none;
+  transition: transform var(--sheet-out), opacity var(--sheet-out);
+}
+
+.search-overlay--visible {
+  transform: translateY(0);
+  opacity: 1;
+  pointer-events: auto;
+  transition: transform var(--sheet-in), opacity var(--sheet-fade-in);
+}
+
+/* MEHR-BLATT UND SUCHE STEIGEN WIE DAS DIALOG-BLATT (#1802, glass.css
+ * `sheet-rise`): mit der kritisch gedaempften Blattfeder den vollen Weg vom
+ * unteren Rand, ohne Blende. Die Einfahrt ist eine Animation, nicht die
+ * Transition: deren Startpunkt ist der geschlossene Zustand, und der bleibt
+ * der kurze Hub mit Blende - der Ausgang aendert sich nicht (Entscheidung
+ * 05.10.). Die offene Regel fuehrt deshalb weder `transform` noch `opacity`
+ * in ihrer Transition: eine laufende Transition schlaegt in der Kaskade jede
+ * Animation, der kurze Hub laege ueber dem Aufstieg. Die Deckkraft steht so
+ * sofort auf 1 - das Blatt liegt in diesem Frame noch unter dem Rand. Das Mehr-Blatt hoert ueber der Leiste
+ * auf: sein Weg ist die eigene Hoehe plus die Leiste.
+ * Ohne `linear()` und unter reduzierter Bewegung bleibt es bei den Regeln
+ * oben (Hub + Blende bzw. nur die Blende). */
+@supports (transition-timing-function: linear(0, 1)) {
+  @media (prefers-reduced-motion: no-preference) {
+    @media (max-width: 767px) {
+      .more-sheet {
+        --sheet-rise: calc(100% + var(--nav-bottom-height));
+      }
+
+      .more-sheet[aria-hidden="false"] {
+        animation: sheet-rise var(--sheet-in);
+        transition: translate var(--duration-lg) var(--ease-out);
+      }
+
+      .search-overlay--visible {
+        animation: sheet-rise var(--sheet-in);
+        transition: none;
+      }
+    }
+  }
+}
+
+/* Gruppiert Kopf + Treffer + Schließen. Auf Mobile transparent und
+ * bildschirmfüllend (das Overlay trägt die Tönung), Bezugsrahmen für den
+ * absolut positionierten Schließen-Button. */
+.search-overlay__panel {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.search-overlay__header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  /* Rechts Raum für den absolut positionierten Schließen-Button. */
+  padding: calc(var(--space-3) + var(--safe-area-inset-top))
+           calc(var(--space-4) + var(--target-base) + var(--space-3))
+           var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+/* Flaeche, Kante, Form und Fokus teilt die globale Suche mit dem EINEN
+ * Suchfeld (page-search.css, Komponenten-Kanon 2026-09-26); hier steht nur,
+ * was ihr eigen ist: sie fuellt die Kopfzeile und hat keine Lupe davor. */
+.search-overlay__input {
+  flex: 1;
+  height: var(--target-lg);
+  padding: 0 var(--space-4);
+  font-size: var(--text-base);
+}
+
+/* EIN X IM PALETTENKOPF (R14, A1 P3-3): das native Leeren des Suchfelds stand
+ * direkt neben dem Schliessen-Knopf, zwei gleiche Zeichen fuer zwei Folgen.
+ * Geleert wird per Escape im Feld (Browser-Standard) oder Auswahl. */
+.search-overlay__input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+  display: none;
+}
+
+.search-overlay__close {
+  /* Liegt im DOM hinter den Treffern (Tab-Weg: Suchfeld -> Ergebnisse,
+   * Audit A1-14), visuell aber weiterhin oben rechts im Kopfbereich. */
+  position: absolute;
+  top: calc(var(--space-3) + var(--safe-area-inset-top));
+  right: var(--space-4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--target-base);
+  height: var(--target-base);
+  border-radius: var(--radius-full);
+  border: none;
+  background: var(--color-surface-elevated);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  flex-shrink: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.search-overlay__close-icon {
+  width: var(--space-5);
+  height: var(--space-5);
+}
+
+.search-overlay__results {
+  flex: 1;
+  /* Verschachteltes Flex-Kind (overlay > panel > results): ohne min-height:0
+   * greift overflow-y nicht und lange Trefferlisten würden im höhen-gedeckelten
+   * Desktop-Panel abgeschnitten statt gescrollt. */
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-3) var(--space-4) calc(var(--space-4) + var(--safe-area-inset-bottom));
+}
+
+/* TASTENHINWEISE DER PALETTE (Critique R21): eine ruhige Fusszeile unter den
+ * Treffern - Pfeile, Enter, Esc in der Tastenform der Kuerzel-Hilfe. Nur mit
+ * feinem Zeiger: am Telefon gibt es diese Tasten nicht, und die Zeile naehme
+ * dem Sheet nur Hoehe. */
+.search-overlay__hints {
+  display: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .search-overlay__hints {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-4);
+    padding: var(--space-2) var(--space-4);
+    border-top: 1px solid var(--color-border-subtle);
+    color: var(--color-text-secondary);
+    /* Footnote (13px), die Rolle der Metazeile - 12px bleibt Badges (D4). */
+    font-size: var(--type-caption);
+  }
+}
+
+.search-overlay__hint {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.search-overlay__hint .shortcut-kbd {
+  min-width: var(--space-5);
+  padding-inline: var(--space-1);
+}
+
+/* Hinweis-, Fehler- und Kein-Treffer-Zustand der Suche sind seit Block 2 die
+ * geteilte .empty-state--compact (emptyHintEl, utils/empty-state.ts). */
+
+.search-section {
+  margin-bottom: var(--space-5);
+}
+
+/* Im Leerzustand folgt die erste Gruppe dem Hinweis mit derselben Luft wie
+ * eine Gruppe der naechsten (R22 D16; vorher trugen die Kacheln sie). */
+.search-overlay__results > .empty-state + .search-section {
+  margin-top: var(--space-5);
+}
+
+.search-result__meta {
+  display: block;
+  margin-top: var(--space-0h);
+  color: var(--color-text-secondary);
+}
+
+/* Der getroffene Wortteil (Re-Critique 2026-09-28, A1 P2-2): wie Spotlight
+ * fett in der Primaertinte statt als gelber Marker - er zeigt den Grund des
+ * Treffers, ohne die Liste zu einer Textmarker-Seite zu machen. In der
+ * Zweitzeile hebt die Primaertinte ihn zusaetzlich vom Sekundaertext ab. */
+.search-result__hit {
+  background: transparent;
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-semibold);
+}
+
+/* Sektionskopf einer Mischstelle (Herkunfts-Regel, Block 2): das Siegel
+ * benennt das Herkunftsmodul der Gruppe, der Text bleibt das
+ * Navigations-Gruppierungslabel. Er steht UEBER dem Traeger auf dem
+ * Grund, nie in ihm (Zeilenlisten-Regel). */
+.search-section__heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-secondary);
+  letter-spacing: var(--tracking-normal);
+  margin-bottom: var(--space-2);
+}
+
+/* Zeilenlisten-Regel: eine Folge gleichartiger Treffer liegt in GENAU
+ * EINEM Traeger; vorher trug jede Trefferzeile Surface + Radius + Abstand
+ * und war damit eine Karte pro Zeile (Critique 2026-08-10, P2). */
+.search-section__rows {
+  background: var(--color-surface);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+.search-result {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: var(--space-3);
+  border: none;
+  background: none;
+  color: var(--color-text-primary);
+  font-size: var(--text-sm);
+  cursor: pointer;
+  transition: background-color var(--transition-fast);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.search-result + .search-result {
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+/* Zeile mit Modulsiegel (R20, „Gehe zu" und „Neu anlegen"): das Siegel steht
+ * vor Titel und Zweitzeile und spannt ueber beide, wie in der Seitenleiste. */
+.search-result--sealed {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--space-3);
+  align-items: center;
+}
+
+.search-result--sealed > .search-result__seal {
+  grid-row: 1 / span 2;
+}
+
+.search-result--sealed > :not(.search-result__seal) {
+  grid-column: 2;
+}
+
+.search-result:active {
+  background-color: var(--color-surface-hover);
+}
+
+/* Zeile an der geclippten Traegerkante: der Fokusring rueckt nach innen,
+ * statt unter overflow:hidden zu verschwinden. */
+.search-result:focus-visible {
+  outline-offset: var(--focus-ring-offset-inset);
+}
+
+/* DIE MARKIERTE ZEILE DER COMBOBOX (Re-Critique 2026-09-28, A1 P1-1). Der
+ * Fokus bleibt im Suchfeld; welche Zeile Enter oeffnet, zeigt
+ * `aria-selected` (utils/palette-combobox.ts). Dieselbe Flaeche wie die
+ * ausgewaehlte Zeile von Liste+Detail und die Aktiv-Pille der Seitenleiste -
+ * "das ist gemeint". Im Kontrastmodus traegt ein Rahmen die Markierung, weil
+ * dort keine Hintergrundfarbe durchkommt. */
+.search-result[aria-selected="true"] {
+  background-color: color-mix(in srgb, var(--color-accent) var(--tint-state), var(--color-surface));
+}
+
+@media (forced-colors: active) {
+  .search-result[aria-selected="true"] {
+    outline: var(--focus-ring-width) solid Highlight;
+    outline-offset: var(--focus-ring-offset-inset);
+  }
+}
+
+/* Die „Direkt öffnen"-Kacheln des Leerzustands (Critique P1) sind seit R22
+ * (D16) entfallen: die leere Palette zeigt „Zuletzt besucht" und „Neu
+ * anlegen" als Zeilen in der Bauart der Treffer (shell/router/search-palette.ts, renderSearchHint). */
+
+/* ── Such-Overlay: Desktop-Command-Palette (≥768px) ──
+ * Aus dem Mobile-Vollbild-Sheet wird eine zentrierte, oben verankerte Glas-
+ * Karte über einem geblurten Modul-Scrim — dieselbe Grammatik wie .modal-overlay
+ * (die App bleibt als weiches Bild sichtbar, statt durch eine flache Fläche
+ * ersetzt zu werden). Kein Bottom-Slide: Ein-/Ausblenden über opacity. */
+@media (min-width: 768px) {
+  .search-overlay {
+    /* Scrim statt Vollflächen-Tönung (gespiegelt aus .modal-overlay). */
+    background-color: color-mix(in srgb, var(--color-accent) var(--tint-wash), var(--color-overlay-glass));
+    backdrop-filter: var(--blur-xs) saturate(120%);
+    -webkit-backdrop-filter: var(--blur-xs) saturate(120%);
+    align-items: center;          /* Panel horizontal zentriert */
+    justify-content: flex-start;  /* oben verankert */
+    padding: 12vh var(--space-6) var(--space-6);
+    /* Kein translateY-Vollhub am Desktop; über opacity/visibility togglen. */
+    transform: none;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity var(--duration-md) var(--ease-out),
+                visibility 0s linear var(--duration-md);
+  }
+
+  .search-overlay--visible {
+    transform: none;
+    opacity: 1;
+    visibility: visible;
+    transition: opacity var(--duration-md) var(--ease-out);
+  }
+
+  .search-overlay__panel {
+    flex: 0 0 auto;
+    width: min(640px, 92vw);
+    max-height: calc(var(--viewport-height) - 12vh - var(--space-6));
+    background-color: var(--color-surface);
+    border: 1px solid var(--glass-border);
+    /* Dieselbe Stufe, Kante und Schattenfamilie wie der Dialog (R18,
+     * Begruendung an `.modal-panel`) - die Palette ist dieselbe Gattung. */
+    border-radius: var(--radius-xl);
+    box-shadow: var(--glass-shadow-lg);
+    overflow: hidden;
+    /* Auftakt wie der Desktop-Dialog (glass-modal-scale-in): Fade + scale(0.95→1)
+     * mit ease-out-expo, statt eines vom Bildschirmrand hochfahrenden Sheets.
+     * Als Transition (nicht Keyframe), weil das Overlay persistent ist und nur
+     * per --visible getoggelt wird. */
+    opacity: 0;
+    transform: scale(0.95);
+    transition: opacity var(--duration-md) var(--ease-out),
+                transform var(--duration-md) var(--ease-out);
+  }
+
+  .search-overlay--visible .search-overlay__panel {
+    opacity: 1;
+    transform: none;
+  }
+
+  /* Am Desktop sitzt das Panel frei im Raum — Notch-/Safe-Area-Reserven aus
+   * Kopf, Schließen-Button und Treffer-Boden entfallen. */
+  .search-overlay__header {
+    padding-top: var(--space-3);
+  }
+
+  .search-overlay__close {
+    top: var(--space-3);
+  }
+
+  .search-overlay__results {
+    padding-bottom: var(--space-4);
+  }
+
+  /* Konzentrisch zur Palette: der Traeger steht 16px von ihrer Kante, also
+   * 26px minus 16px. Mobil fuellt die Suche den Schirm und hat keine Ecke,
+   * an der er sich messen muesste - dort bleibt die Traegerstufe (16px). */
+  .search-section__rows {
+    border-radius: calc(var(--radius-xl) - var(--space-4));
+  }
+}
+
+/* ── Nav-Item (Bottom-Bar): Basis-State ── */
+.nav-item {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-0h);
+  padding: var(--space-1) var(--space-1);
+  color: var(--color-text-tertiary);
+  transition: color var(--transition-fast);
+  -webkit-tap-highlight-color: transparent;
+  min-height: var(--target-lg);
+  min-width: var(--target-lg);
+  text-decoration: none;
+  position: relative;
+}
+
+.nav-bottom .nav-item {
+  padding-block: var(--space-0h);
+  /* Kein Innenabstand seitlich: der Slot IST der Abstand. Bei sechs Zielen in
+   * der Kapsel (fuenf Tabs plus Knopf) kosteten 2px je Seite zusammen 20px -
+   * genug, um „Übersicht" auf einem 360px-Geraet in die zweite Zeile zu
+   * schieben. Die Labels stehen zentriert und beruehren sich nicht: zwischen
+   * dem laengsten (53px) und seinem Slot (57px) bleiben 4px. */
+  padding-inline: 0;
+  min-width: 0;
+}
+
+.nav-item__icon-wrap {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.nav-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-full);
+  background-color: var(--color-danger);
+  color: var(--color-ink-on-vivid);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-bold);
+}
+
+}

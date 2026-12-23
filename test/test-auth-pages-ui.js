@@ -11,10 +11,10 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 
 import { eachRule } from './css-rules.js';
 import { routerSource, settingsLeafSource } from './page-files.js';
+import { readFileSync } from './read-source.js';
 
 /**
  * Attrappen statt DOM-Knoten: flagField/showAuthError/hideAuthError lesen nur
@@ -52,7 +52,7 @@ test('der Kartentitel ist ein Titel: Title-2-Stufe, fett, Label-Farbe', () => {
 
 /* R16 Schritt 2b (Critique 2026-10-05, "Einstellungen/Auth: Marke nur auf Login,
  * drei Fehlerfeld-Varianten", "Auth: Passwort-Auge nur auf Login/Setup"): ein
- * Kopf, ein Passwortfeld, ein Fehlerfeld - aus utils/auth-ui.js. Gegen den
+ * Kopf, ein Passwortfeld, ein Fehlerfeld - aus utils/auth-ui.ts. Gegen den
  * Stand davor rot gelaufen. */
 const AUTH_FORMS = ['login', 'setup', 'join', 'forgot-password', 'reset-password'];
 const ui = read('../public/utils/auth-ui.ts');
@@ -365,7 +365,7 @@ test('R24: offline.html steht auf der Buehne der Zugangsseiten und heisst wie de
   assert.match(style, /--radius-xl:\s*26px;/, 'die Tafel traegt den Radius schwebender Flaechen');
   assert.match(stage.body, /box-shadow:\s*var\(--glass-inset-elevated\), var\(--glass-shadow-lg\)/, 'Lichtkante und Glas-Schatten wie .auth-page');
   assert.match(style, /radial-gradient\(circle 24rem at calc\(50% - 13rem\) calc\(50% - 12rem\)/, 'das Marken-Lichtfeld liegt auf dem Grund');
-  // Die Bildmarke: dieselben drei Kreise wie utils/brand-mark.js.
+  // Die Bildmarke: dieselben drei Kreise wie utils/brand-mark.ts.
   const { BRAND_MARK_CIRCLES } = await import('../public/utils/brand-mark.ts');
   for (const [cx, cy, r] of BRAND_MARK_CIRCLES) {
     assert.ok(offline.includes(`<circle cx="${cx}" cy="${cy}" r="${r}"/>`), `Kreis ${cx}/${cy}/${r} der Bildmarke`);

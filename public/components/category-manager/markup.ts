@@ -65,7 +65,7 @@ export function unifiedAddForm(m: CategoryManagerElement): Markup {
     ${hasScopeChoice ? html`<div class="cat-add-form__scope">
       <select class="form-input" name="category-scope" aria-label="${t(m._addScopeLabelKey)}"
               aria-describedby=${help === nothing ? nothing : 'cat-manager-scope-help'}>
-        ${m._groups.map((group) => html`<option value="${group.key}">${t(group.labelKey)}</option>`)}
+        ${m._groups.map((group) => html`<option value="${group.key}">${t(group.labelKey!)}</option>`)}
       </select>${help}
     </div>` : nothing}
     <button type="submit" class="btn btn--primary">${t(m._groups[0]?.addLabelKey || 'common.add')}</button>
@@ -185,7 +185,7 @@ function colorStrip(m: CategoryManagerElement, cat: CategoryItem): Markup {
   if (!m._colors.length) return nothing;
   // EIN FARBWAEHLER (Critique R24, E6; Uebergabe S3): die Kategorietoene
   // sind kuratierte Token-Werte und gehen OHNE "Eigene" durch denselben
-  // Baustein wie jede Farbreihe der App (utils/color-picker.js) - vorher
+  // Baustein wie jede Farbreihe der App (utils/color-picker.ts) - vorher
   // eine eigene Swatch-Klasse mit wireTablist. "Keine Farbe" ist der leere
   // Wert und steht vorn als ruhige Mulde.
   const options = [

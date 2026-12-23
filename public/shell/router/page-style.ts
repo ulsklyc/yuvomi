@@ -124,6 +124,7 @@ const PAGE_STYLE_IMPORTS: Readonly<Record<string, string[]>> = Object.freeze({
   '/styles/dashboard.css': ['/styles/fasting-controls.css'],
   '/styles/health.css': ['/styles/fasting-controls.css'],
   '/styles/schedule.css': ['/styles/time-grid.css'],
+  '/styles/settings.css': ['/styles/settings-shell.css'],
 });
 const _preloadedStyleImports = new Set<string>();
 
@@ -226,7 +227,7 @@ export function applyChosenTheme(value: string) {
   // DER GEWAEHLTE WECHSEL BLENDET (Critique R18): alles Sichtbare laeuft im
   // Callback von swapTheme - als Blende ueber die Wurzel, wo der Browser sie
   // kann, sonst synchron wie bisher. Der Nachtwechsel des Wandmodus ruft
-  // diese Funktion nie (utils/wall-mode.js) und bleibt ohne Blende.
+  // diese Funktion nie (utils/wall-mode.ts) und bleibt ohne Blende.
   swapTheme(() => {
     if (value === 'dark') {
       document.documentElement.setAttribute('data-theme', 'dark');

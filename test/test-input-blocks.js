@@ -2,7 +2,7 @@
  * Modul: Eingabe-Bausteine und Dialogregeln (Critique R24, Schritt 3)
  * Zweck: Die Bausteine, die die Critique vom 26.10. app-weit vereinheitlicht
  *        hat, und dass ihre Aufrufer sie benutzen:
- *          - das Intervall als Satz (utils/interval-sentence.js): "Alle [2]
+ *          - das Intervall als Satz (utils/interval-sentence.ts): "Alle [2]
  *            Wochen" in Entsorgung, Abos und Haushaltshilfe, die Wortstellung
  *            aus dem Locale-Text;
  *          - die Zeitspanne Beginn/Ende in EINER Zeile (`.form-pair`) im
@@ -13,10 +13,11 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { pageSource } from './page-files.js';
 import { birthdayEditor } from './birthdays-harness.js';
 import { select } from './fake-dom.js';
+import { readFileSync } from './read-source.js';
 
 const read = (f) => readFileSync(new URL(`../public/${f}`, import.meta.url), 'utf8');
 const { intervalSentenceHtml } = await import('../public/utils/interval-sentence.ts');

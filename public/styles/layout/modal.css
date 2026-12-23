@@ -1,0 +1,1477 @@
+/* Part of layout.css, which lists the parts in cascade order. */
+@layer legacy {
+/* --------------------------------------------------------
+ * Modal-Basis
+ *
+ * Einheitliches Modal-Pattern für alle Module:
+ * - Mobile: Bottom-Sheet (gerundet oben)
+ * - Desktop: Zentriert (max-width variabel)
+ * - Overlay: var(--color-overlay)
+ * - Padding: 16px
+ * - Radius: 26px (`--radius-xl`, die Stufe aller schwebenden Flaechen)
+ * -------------------------------------------------------- */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  /* Modul-getönter, leicht geblurter Backdrop: das Modul bleibt als
+   * weiches, eingefärbtes Bild hinter dem Panel sichtbar statt durch eine
+   * flache Dim-Fläche ersetzt zu werden. --blur-xs wird unter
+   * prefers-reduced-transparency/-contrast automatisch zu blur(0) — der
+   * Fallback unten stellt dann ein volldeckenderes Overlay wieder her. */
+  background-color: color-mix(in srgb, var(--color-accent) var(--tint-wash), var(--color-overlay-glass));
+  backdrop-filter: var(--blur-xs) saturate(120%);
+  -webkit-backdrop-filter: var(--blur-xs) saturate(120%);
+  z-index: var(--z-modal);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* clip, NICHT hidden (#805): dieselbe Falle wie beim Panel, nur eine Ebene
+   * hoeher. hidden macht auch das Overlay zu einer Scroll-Box ohne Scrollbar -
+   * unbedienbar fuer den Nutzer, programmatisch scrollbar fuer den Browser.
+   * Bekam das Overlay einen absolut positionierten Nachfahren (das .sr-only-
+   * Input des Aufgaben-Formulars, siehe .modal-panel), wuchs seine Scroll-Box
+   * auf 1259px und Chrome schob beim Oeffnen eines <select> das komplette
+   * Panel samt Kopfzeile und Schliessen-X aus dem Bild. */
+  overflow: clip;
+  padding: max(var(--space-3), env(safe-area-inset-top))
+           max(var(--space-3), env(safe-area-inset-right))
+           max(var(--space-3), env(safe-area-inset-bottom))
+           max(var(--space-3), env(safe-area-inset-left));
+  animation: modal-overlay-in var(--duration-md) var(--ease-out) forwards;
+  /* iOS Safari: click-Events auf non-interactive divs erfordern cursor:pointer */
+  cursor: pointer;
+}
+
+@media (min-width: 768px) {
+  .modal-overlay {
+    padding: var(--space-6);
+  }
+}
+
+/* DAS GETEILTE MODAL IST EIN NATIVES <dialog> (D7, Critique 2026-10-16).
+ *
+ * `showModal()` legt es in die Top-Layer: der Hintergrund wird inert, Tab
+ * bleibt im Dialog, und kein `z-index` der Seite kommt mehr darueber. Der
+ * Knoten bleibt die Flaeche ueber dem ganzen Bild, die das Panel unten
+ * (Telefon) oder mittig (Desktop) haelt - ein Klick daneben trifft ihn, wie
+ * vorher das Overlay-Div. Das UA-Blatt eines Dialogs (Rand, Polster, Canvas-
+ * Grund, `max-width/height` fuer :modal) wird zurueckgenommen, die Polster
+ * oben (Safe-Areas) gelten weiter.
+ *
+ * DIE ABDUNKLUNG IST EIN EIGENER KNOTEN UNTER DER TAFEL (#1801, Entscheidung
+ * 26.10.): `.modal-overlay__scrim`, das erste Kind des Dialogs. Bis dahin lag
+ * sie auf `::backdrop` (in der Top-Layer) bzw. auf dem Knoten selbst (im
+ * Ausgang) - und weil der Knoten auch der Elternteil der Tafel ist, haette
+ * seine Deckkraft die Tafel mitgenommen: beim Ziehen des Blatts blieb der
+ * Grund deshalb voll. Der eigene Knoten folgt dem Finger per `--sheet-pull`
+ * (utils/sheet-drag.ts) wie der Backdrop des Mehr-Blatts, die Tafel bleibt
+ * unberuehrt. Er traegt dieselbe Flaeche in jedem Zustand - in der Top-Layer,
+ * im Ausgang ausserhalb und in einem Browser ohne showModal() (an der
+ * Untergrenze Safari 15.4 keiner mehr; der Zweig bleibt als Rueckfall).
+ *
+ * DER DIALOG SELBST BLENDET NIE (`animation: none`, auch im Ausgang). Eine
+ * Deckkraft unter 1 an einem Vorfahren macht ihn zur Backdrop Root, und der
+ * Blur des Grunds saehe die Seite dahinter nicht mehr. Ein- und Ausblenden
+ * liegen am Grund, die Tafel hat ihre eigene Bewegung.
+ *
+ * Die selbstgebauten `.modal-overlay`-Divs (Hilfe, Kalender-Symbolwahl)
+ * behalten ihre Flaeche: die Regeln hier gelten nur dem `<dialog>`. */
+dialog.modal-overlay {
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  color: inherit;
+  background-color: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  animation: none;
+  /* Ein Wisch ueber das Blatt kettet nicht an die Seite darunter. */
+  overscroll-behavior: contain;
+}
+
+/* Geschlossen (`[open]` fehlt) blendet das UA-Blatt den Dialog aus; im
+ * Ausgang soll er noch zu sehen sein. Blenden tut der Grund, nicht er. */
+dialog.modal-overlay.modal-overlay--closing {
+  display: flex;
+  animation: none;
+}
+
+/* `::backdrop` traegt nichts (die UA-Toenung kaeme sonst unter den Grund). Ein
+ * Scroll ueber ihm bleibt dort (overflow macht ihn zum Scroll-Container, erst
+ * dann greift overscroll-behavior). */
+dialog.modal-overlay::backdrop {
+  background-color: transparent;
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+/* Der Grund: ueber die ganze Flaeche des Dialogs (auch sein Polster), unter
+ * der Tafel (frueher im Baum, beide positioniert). Er nimmt keinen Zeiger - ein
+ * Tipp daneben trifft weiter den Dialog und schliesst ihn wie bisher.
+ * Die Einblendung fuellt NICHT: eine gehaltene Animation schluege die
+ * Deckkraft aus dem Zug. */
+.modal-overlay__scrim {
+  position: absolute;
+  inset: 0;
+  background-color: color-mix(in srgb, var(--color-accent) var(--tint-wash), var(--color-overlay-glass));
+  backdrop-filter: var(--blur-xs) saturate(120%);
+  -webkit-backdrop-filter: var(--blur-xs) saturate(120%);
+  opacity: calc(1 - var(--sheet-pull, 0));
+  pointer-events: none;
+  animation: modal-overlay-in var(--duration-md) var(--ease-out);
+}
+
+/* Im Ausgang blendet der Grund von dort aus, wo der Zug ihn liess (Keyframes
+ * ohne Start). Mobil so lang wie das Blatt (`--duration-md`, unten). */
+.modal-overlay--closing > .modal-overlay__scrim {
+  animation: modal-scrim-out var(--duration-sm) var(--ease-out) forwards;
+}
+
+@keyframes modal-scrim-out {
+  to { opacity: 0; }
+}
+
+/* DAS FORMULAR IN DER DETAILSPALTE (Critique R19). Ab der Split-Schwelle legt
+ * sich der Bearbeiten-Dialog deckungsgleich auf die Detailspalte
+ * (components/modal.js, dockNextModal): dieselbe Flaeche, derselbe Radius,
+ * derselbe leise Schatten wie `.split-view__detail`, und als Grund nur ein
+ * Hauch (siehe unten) - man bearbeitet, wo man liest. Es bleibt der Dialog (Fokus, Escape,
+ * Ungespeichert-Frage, History-Marker); ein Klick daneben schliesst ihn wie
+ * immer. Die Lage kommt aus der gemessenen Spalte (`--dock-*`, vom Skript
+ * gesetzt); `left` ist der gemessene Wert und deshalb physisch.
+ * Die Einfahrt ist eine Blende ohne Hub: das Formular ersetzt den Inhalt der
+ * Spalte, es kommt nicht von irgendwo her. */
+dialog.modal-overlay.modal-overlay--docked {
+  padding: 0;
+  cursor: default;
+}
+
+/* EIN HAUCH STATT KEINES GRUNDS (R19-Nachlese, modern-web-guidance
+ * „light-dismiss-a-dialog": der Grund zeigt, dass der Dialog modal ist). Die
+ * Liste ist waehrend des Bearbeitens inert - sie nimmt weder Hover noch Fokus
+ * an, sah aber voll bedienbar aus, und der erste Klick auf eine Zeile schloss
+ * nur das Formular. Der Hauch ist die halbe leichte Abdunklung, ohne Blur: die
+ * Spalte bleibt der Ort, an dem man bearbeitet. */
+.modal-overlay--docked > .modal-overlay__scrim {
+  background-color: color-mix(in srgb, var(--color-overlay-light) var(--tint-hint), transparent);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.modal-overlay--docked .modal-panel {
+  position: fixed;
+  top: var(--dock-top);
+  left: var(--dock-left);
+  width: var(--dock-width);
+  height: var(--dock-height);
+  max-width: none;
+  max-height: none;
+  border-color: transparent;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.modal-overlay--docked .modal-panel::after {
+  content: none;
+}
+
+.modal-overlay--docked .modal-panel:not(.modal-panel--closing) {
+  animation: modal-overlay-in var(--duration-md) var(--ease-out) forwards;
+}
+
+.modal-overlay--docked .modal-panel.modal-panel--closing {
+  animation: modal-overlay-out var(--duration-sm) var(--ease-out) forwards;
+}
+
+/* Unter reduzierter Bewegung blendet modal.js das Ganze selbst (_fade). */
+@media (prefers-reduced-motion: reduce) {
+  .modal-overlay--docked .modal-panel:not(.modal-panel--closing),
+  .modal-overlay--docked .modal-panel.modal-panel--closing {
+    animation: none;
+  }
+}
+
+/* EIGENE NATIVE DIALOGE IM BILD DES MODALS (D7): Symbolauswahl und
+ * Bildzuschnitt sind selbst ein `<dialog>` mit `showModal()`. Sie tragen
+ * dieselbe Tafel (Radius, Kante, Schatten wie `.modal-panel`), denselben Grund
+ * und dieselbe Bewegung: mobil ein Blatt vom unteren Rand (`--sheet-in`/
+ * `--sheet-out`), am Desktop Scale-in und ein kurzes Zuruecknehmen. Vorher
+ * lagen sie auf einem flachen eigenen Grund und verschwanden hart. Den
+ * Ausgang startet utils/dialog-surface.ts (`.dialog-surface--closing`). */
+dialog.dialog-surface {
+  padding: 0;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-xl);
+  background-color: var(--color-surface);
+  color: inherit;
+  box-shadow: var(--shadow-lg);
+  overscroll-behavior: contain;
+}
+
+dialog.dialog-surface::backdrop {
+  background-color: color-mix(in srgb, var(--color-accent) var(--tint-wash), var(--color-overlay-glass));
+  backdrop-filter: var(--blur-xs) saturate(120%);
+  -webkit-backdrop-filter: var(--blur-xs) saturate(120%);
+  animation: modal-overlay-in var(--duration-md) var(--ease-out) forwards;
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+dialog.dialog-surface.dialog-surface--closing {
+  animation: modal-scale-out var(--duration-sm) var(--ease-out) forwards;
+  pointer-events: none;
+}
+
+dialog.dialog-surface.dialog-surface--closing::backdrop {
+  animation: modal-overlay-out var(--duration-sm) var(--ease-out) forwards;
+}
+
+/* Die Einfahrt steht wie die der Tafel in glass.css (Abschnitt 18). */
+@media (max-width: 767px) {
+  /* Am unteren Rand wie das Dialog-Blatt, mit demselben Abstand. */
+  dialog.dialog-surface {
+    margin: auto auto max(var(--space-3), env(safe-area-inset-bottom));
+  }
+
+  dialog.dialog-surface.dialog-surface--closing {
+    animation: sheet-out var(--sheet-out) forwards;
+  }
+
+  dialog.dialog-surface.dialog-surface--closing::backdrop {
+    animation-duration: var(--duration-md);
+  }
+}
+
+.modal-panel {
+  background-color: var(--color-surface);
+  width: 100%;
+  /* Mobile: bewusst auf ~88dvh gedeckelt, damit oben ein Streifen des
+   * geblurten Moduls sichtbar bleibt — das Sheet wirkt als Karte über dem
+   * Modul, nicht als Vollbild-Takeover. Safe-Areas bleiben respektiert. */
+  max-height: min(calc(var(--viewport-height) * 0.88), calc(var(--viewport-height) - (2 * var(--space-3)) - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+  /* clip, NICHT hidden (#805): hidden erzeugt eine Scroll-Box, die der Nutzer
+   * mangels Scrollbar nicht bedienen kann, der Browser aber programmatisch
+   * scrollt - Chrome ruft beim Fokussieren eines <select> scrollIntoView auf
+   * allen Vorfahren auf. Das Panel rutschte dadurch samt Kopfzeile und
+   * Schliessen-X aus dem Sichtfeld, ohne Weg zurueck. Ausloeser war ein
+   * .sr-only-Input (position:absolute, im Fluss), das dem overflow:auto des
+   * Bodys entkommt und die Scroll-Box des Panels auf 1245px aufblies.
+   * Gescrollt wird strukturell nur im Body; clip nimmt dem Panel die
+   * Scroll-Box, ist aber visuell deckungsgleich mit hidden. */
+  overflow: clip;
+  /* Breakpoint-UNABHAENGIG (#805, zweite Runde): das Panel muss der Containing
+   * Block seiner absolut positionierten Nachfahren sein, sonst fangen die eine
+   * Ebene hoeher am fixed .modal-overlay an und blaehen DESSEN Box auf. Bis
+   * v2.21.1 stand das nur in der Mobile-Media-Query; ab 768px hielt allein der
+   * transform-Endwert der Einfahr-Animation das Panel zufaellig in der Rolle -
+   * und genau den nimmt `prefers-reduced-motion: reduce` weg. Eine Zusage, die
+   * an einer Animation haengt, ist keine. */
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  /* EINE RADIUSSTUFE FUER ALLES, WAS SCHWEBT (R18). Dialog, Mehr-Blatt und
+   * Suche trugen 16px, waehrend Termin-Popover, Heute-Blatt und Toast 26px
+   * hatten und DESIGN.md "Sheets und Glas-Chrome 26px+" sagt - drei Flaechen
+   * derselben Gattung in zwei Formen. Innen gilt die Konzentrik: 26px aussen
+   * minus 16px Polster sind die 10px (`--radius-sm`) der Felder, und Kopf und
+   * Fuss fuellen die Tafel bis an die Kante - `overflow: clip` oben schneidet
+   * sie auf dieselbe Kurve. Die Lichtkante steht in glass.css (Abschnitt 3). */
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--color-border-subtle);
+  box-shadow: var(--shadow-lg);
+  /* DIE EINFAHRT STEHT IN glass.css (Abschnitt 18), NICHT HIER. Hier stand
+   * `modal-sheet-in 280ms` und ab 768px `modal-scale-in`: beide verloren immer
+   * gegen `.modal-panel:not(.modal-panel--closing)` dort (hoehere
+   * Spezifitaet, spaetere Datei) - eine zweite Einfahrt, die nie lief. */
+  /* Cursor vom Overlay zurücksetzen */
+  cursor: default;
+}
+
+/* DIE TAFEL WARTET EINEN FRAME AUF IHRE FELDER (Critique R21, a6 "Erstes
+ * Blatt kalt"; modal.js `staged`). Im Tipp stehen Dialog und Abdunklung, die
+ * Tafel ist noch leer - sie bleibt unsichtbar und faehrt nicht ein. Nach dem
+ * ersten Bild kommt das Formular, die Klasse geht, und die Einfahrt (glass.css)
+ * beginnt erst jetzt, also mit ihrer ganzen Feder. `:not(--closing)`: wird der
+ * Dialog vorher geschlossen, laeuft der Ausgang (und `animationend`) wie immer,
+ * nur unsichtbar. */
+.modal-panel.modal-panel--pending {
+  visibility: hidden;
+}
+
+.modal-panel.modal-panel--pending:not(.modal-panel--closing) {
+  animation: none;
+}
+
+@media (min-width: 768px) {
+  .modal-panel {
+    max-width: 520px;
+    max-height: calc(var(--viewport-height) - (2 * var(--space-6)));
+  }
+  .modal-panel--sm { max-width: 400px; }
+  .modal-panel--lg { max-width: 680px; }
+  .modal-panel--xl { max-width: min(960px, 95vw); max-height: calc(var(--viewport-height) - (2 * var(--space-6))); }
+}
+
+.modal-panel__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-4);
+  border-bottom: 1px solid var(--color-border-subtle);
+  /* KEINE EIGENE FLAECHE (R18). Der Kopf trug `--color-surface` und darueber
+   * in glass.css das Chrome-Glas (hell `rgba(250,250,252,0.86)`): ueber der
+   * weissen Tafel ein kuehler Graustreifen, eine Fremdflaeche im eigenen
+   * Dialog. Unter dem Kopf scrollt nichts - der Rumpf ist ein eigener
+   * Scrollport darunter -, also braucht er kein Material. Er zeigt die Tafel,
+   * die Haarlinie trennt. */
+  flex-shrink: 0;
+}
+
+.modal-panel__title {
+  font-size: var(--type-section-title);
+  font-weight: var(--font-weight-semibold);
+  text-wrap: balance;
+}
+
+/* Der Titel als ruhiger Einstieg (modal.js: per Zeiger geoeffnet, kein Feld;
+ * Fingergeraete beim Wechsel nach "Bearbeiten"). Er ist kein Steuerelement -
+ * ein Ring um eine Ueberschrift verspraeche eine Bedienung, die es nicht gibt. */
+.modal-panel__title[tabindex="-1"]:focus {
+  outline: none;
+}
+
+/* DIE TITELKANTE STEHT, WIE LANG DER TITEL AUCH IST (Critique R21). Der Kopf
+ * zentrierte seine Kinder senkrecht: ein einzeiliger Titel stand mittig neben
+ * den 48px-Knoepfen (Oberkante 25px), ein zweizeiliger fuellte ihre Hoehe und
+ * rutschte an die Polsterkante (13px) - von Aufgabe zu Aufgabe sprang die
+ * Titelkante um 12px. Jetzt steht die ERSTE Zeile mittig neben den Knoepfen,
+ * und weitere Zeilen wachsen nach unten. Nur in einem Kopf mit Knoepfen; ohne
+ * `:has()` bleibt es beim Zentrieren. */
+.modal-panel__header:has(> .modal-panel__header-actions, > .modal-panel__close) {
+  align-items: flex-start;
+}
+
+.modal-panel__header:has(> .modal-panel__header-actions, > .modal-panel__close) > .modal-panel__title {
+  line-height: var(--line-height-tight);
+  margin-block-start: calc((var(--target-base) - var(--type-section-title) * var(--line-height-tight)) / 2);
+}
+
+.modal-panel__close {
+  width: var(--target-base);
+  height: var(--target-base);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-full);
+  color: var(--color-text-secondary);
+  transition: background-color var(--transition-fast);
+  position: relative;
+  flex-shrink: 0;
+}
+
+.modal-panel__close:hover {
+  background-color: var(--color-surface-3);
+}
+
+/* Kopf-Bedienelemente als Gruppe: das Schließen-X behält seinen Platz in der
+ * Ecke, eine optionale Kopf-Aktion („Bearbeiten") setzt sich links daneben. */
+.modal-panel__header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex-shrink: 0;
+}
+
+/* Textbutton im Kopf. Bewusst Text statt Icon: „Bearbeiten" ist eine benannte
+ * Absicht, in die man nicht hineinstolpern soll - ein Stiftsymbol wäre ein
+ * Rätsel an der Stelle, an der die Ansicht ihren Modus wechselt. */
+.modal-panel__action {
+  min-height: var(--target-base);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-full);
+  /* Die Stimme fuehrt (Eine-Stimme-Regel): „Bearbeiten" tut in jedem Modul
+   * dasselbe. Bis 2026-08-10 stand hier der Modulton mit der Begruendung, die
+   * Kopf-Aktion gehoere zum Modul - sie gehoert zur Bedienung. */
+  color: var(--color-accent);
+  font-size: var(--type-body);
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+  transition: background-color var(--transition-fast);
+}
+
+/* Sobald eine Flaeche darunter faehrt, zieht der Text auf primary - dieselbe
+ * Bewegung wie bei .btn--ghost:hover. Der Modul-Akzent haelt seine Zusage
+ * ">=5:1 auf weiss" (tokens.css) auf dem Kopf-Grund, aber nicht mehr auf dem
+ * Hover-Grau: dort standen elf der achtzehn Tints zwischen 4,24 und 4,31.
+ * Die Modul-Identitaet traegt der Ruhezustand, nicht der Hover. */
+.modal-panel__action:hover {
+  background-color: var(--color-surface-3);
+  color: var(--color-text-primary);
+}
+
+/* The element a renderer (lit-html render()) owns inside a container that has
+ * other children as well (docs/frontend-templates.md, LIT-CONTAINER). It adds
+ * no box: the parent's flex or grid lays out the rendered nodes directly. A
+ * child combinator (`.modal-panel__body > x`) does not see through it. */
+.renderer-host {
+  display: contents;
+}
+
+/* DER INHALT EINES DIALOGS SPRICHT DEN TON SEINES MODULS (Critique 2026-10-05,
+ * R16). Das Modal haengt an <body>, also AUSSERHALB der Modulwurzel, die
+ * `--module-accent` setzt: was im Dialog `var(--module-accent,
+ * var(--color-accent))` las, fiel auf den Markenton zurueck. Gemessen am
+ * Aufgaben-Filterblatt: der aktive Chip stand violett, derselbe Chip in der
+ * Liste dahinter gruen.
+ *
+ * AM KOERPER, NICHT AM OVERLAY: Rahmen, Kopf und Fuss des Dialogs sind Shell
+ * und tragen die Stimme (`--color-accent`, Eine-Stimme-Regel in DESIGN.md -
+ * der Guard "die Shell traegt die Stimme" fuehrt `.modal-overlay` als
+ * Shell-Wurzel). Der Koerper ist INHALT, und dort gehoert der Modulton hin:
+ * Chips, Abhakkreis, modul-eigene Segmente. Der Router fuehrt den Ton des
+ * offenen Moduls theme-fest als `--active-module-accent` an der Wurzel; ohne
+ * Modul greift der Markenton. Guard: test-frontend-audit.js. */
+.modal-panel__body {
+  --module-accent: var(--active-module-accent, var(--color-accent));
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  /* Kein Scroll-Chaining: Am Ende des Modal-Inhalts weiterzuwischen darf nicht
+   * die Seite dahinter bewegen. Fällt beim Sheet am stärksten auf, weil dort
+   * gewischt statt gescrollt wird und die Detailansicht kurz genug ist, um
+   * schnell am Ende anzukommen. */
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  /* Container für Formular-Raster: 2-Spalten-Felder collabieren nach
+   * MODALBREITE (sm 400 / md 520 / lg 680), nicht Viewport. Ein sm-Modal
+   * auf großem Desktop bleibt so einspaltig statt gequetscht. */
+  container: modal-body / inline-size;
+}
+
+/* Modal-Content-Grids (z. B. 2 Spalten in Formularen) */
+.modal-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-3);
+  align-items: stretch;
+}
+
+.modal-grid--2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.modal-grid > * {
+  min-width: 0;
+}
+
+/* ZWEI FELDER NEBENEINANDER, GETEILT (R17, E6). Menge/Einheit, Ort/Kategorie:
+ * `auto-fit` misst das Modal, nicht das Fenster, und faellt einspaltig, sobald
+ * die Untergrenze je Spalte nicht mehr passt. Die Regel stand als
+ * `.pantry-form-row` in pantry.css und 1:1 kopiert als `.inventory-form-row`
+ * in inventory.css - und der Artikel-Dialog des EINKAUFS benutzte die
+ * Vorratsklasse, deren Blatt dort nie geladen ist: Menge und Kategorie, Preis
+ * und Laden standen untereinander, der Dialog war mobil 752px lang. Eine
+ * geteilte Klasse gehoert in ein Blatt, das index.html verlinkt (dieselbe
+ * Lehre wie `.form-hint`).
+ * 8rem: im 364px-Sheet (innen 332) passen zwei Spalten (2 x 128 + 12).
+ * `--wide` (11rem) fuer Felder, die schmaler nicht lesbar sind - die
+ * Datumsfelder des Inventars; dort bleibt das Sheet einspaltig wie bisher. */
+.form-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(var(--form-pair-min, 8rem), 1fr));
+  gap: var(--space-3);
+}
+
+.form-pair--wide {
+  --form-pair-min: 11rem;
+}
+
+/* DAS AUGE IM PASSWORTFELD (wirePasswordToggle, utils/auth-ui.ts). Bis
+   Critique R24 (G6-Einst-P3-4) stand die Regel in auth.css und galt nur vor
+   der Anmeldung; Sicherung und Dokumentablage bauten ein eigenes Auge AUSSER-
+   HALB des Felds (13px-Glyphe). Jetzt global, fuer `.input` und `.form-input`. */
+.input-password-wrapper {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+}
+
+.input-password-wrapper :is(.input, .form-input) {
+  flex: 1;
+  min-width: 0;
+  /* logisch statt physisch, damit der Toggle-Platz in RTL auf der richtigen
+   * Seite reserviert wird (ar/fa) */
+  padding-inline-end: calc(var(--target-lg) + var(--space-1));
+}
+
+.password-toggle {
+  position: absolute;
+  inset-inline-end: 0;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* Komfortable Daumen-Trefferfläche (≥44 px) statt der bisherigen 40 px */
+  width: var(--target-lg);
+  padding: 0;
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--color-text-secondary);
+  /* logische Ecken: rundet in RTL automatisch die richtige Seite */
+  border-start-start-radius: 0;
+  border-start-end-radius: var(--radius-md);
+  border-end-end-radius: var(--radius-md);
+  border-end-start-radius: 0;
+  transition: color var(--transition-fast);
+}
+
+.password-toggle:hover {
+  color: var(--color-text-primary);
+}
+
+.password-toggle:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset-inset);
+}
+
+/* EIN INTERVALL IST EIN SATZ (Critique R24; utils/interval-sentence.ts):
+ * "Alle [2] Wochen" - das Feld steht im Satz, nicht unter einem Etikett "Alle".
+ * Bricht er um, dann zwischen den Woertern, nie im Feld. */
+.interval-sentence {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.interval-sentence__word {
+  color: var(--color-text-primary);
+  /* Satz, kein Etikett: auch in Formularen, deren Feldtitel halbfett sind. */
+  font-weight: var(--font-weight-regular);
+}
+
+/* Drei Ziffern breit - ein Abstand von 365 Tagen ist das Laengste. */
+.interval-sentence > input[type="number"] {
+  flex: 0 0 auto;
+  inline-size: var(--space-16);
+  text-align: center;
+}
+
+.interval-sentence > select {
+  flex: 0 1 auto;
+  inline-size: auto;
+  min-inline-size: 0;
+}
+
+/* EIN BEDIENELEMENT FUER EIN BILD (Critique R24; utils/media-picker.ts): das
+ * Vorschaubild ist der Knopf, das Abzeichen an seiner Ecke sagt "aenderbar".
+ * Das Abzeichen sitzt NEBEN dem Knopf im Traeger, nicht in ihm: der Knopf
+ * schneidet sein Bild rund (`overflow: hidden`) und schnitte das Abzeichen mit. */
+.media-picker {
+  position: relative;
+  display: inline-flex;
+}
+
+.media-picker__badge {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-end: 0;
+  display: grid;
+  place-items: center;
+  inline-size: calc(var(--space-6) + var(--space-1));
+  block-size: calc(var(--space-6) + var(--space-1));
+  border-radius: var(--radius-full);
+  background: var(--color-surface-raised);
+  box-shadow: var(--shadow-sm);
+  color: var(--color-text-secondary);
+  pointer-events: none;
+}
+
+.media-picker__badge svg {
+  inline-size: var(--icon-md);
+  block-size: var(--icon-md);
+}
+
+.media-picker__remove {
+  color: var(--color-danger);
+}
+
+/* EIN FARBWAEHLER (Critique R24, E6; utils/color-picker.ts). Eine Reihe
+ * benannter Toene als radiogroup, dahinter "Eigene" fuer den Systemwaehler.
+ * Stand bis R24 als `.color-swatch` in calendar.css und in vier Abschriften
+ * (waste, notes, budget, Schnellzugriffe) - eine geteilte Form, deren CSS in
+ * einem Modul wohnt, ist nur dort eine Form.
+ * Die Trefferflaeche ist die Zielgroesse (`--target-base`: 44 am Zeiger,
+ * 48 am Finger); `::before` holt sie um den kleineren Swatch herum, ohne die
+ * Palette aufzublasen. Kein `overflow` am Swatch: er schnitte das `::before` ab.
+ *
+ * SWATCH + ABSTAND = TREFFERFLAECHE (R24 S15). Hier stand ein fester
+ * Ueberstand von 10px bei 12px/8px Abstand: je zwei Nachbarflaechen
+ * ueberlappten, und weil die spaetere oben liegt, traf ein Tipp knapp neben
+ * einem Swatch den naechsten. Wirklich treffbar blieben 40x36 (gemessen,
+ * elementFromPoint). Jetzt ist der Abstand fest (16px) und der Swatch die
+ * Zielgroesse minus Abstand: 28px am Zeiger (wie bisher), 32px am Finger.
+ * Die Flaechen stossen aneinander, Zentrumsabstand = Zielgroesse in beiden
+ * Achsen, keine Ueberlappung - fuer Reihe, Umbruch und "Eigene". */
+.color-picker {
+  --swatch-hit: var(--target-base);
+  --swatch-gap: var(--space-4);
+  --swatch-size: calc(var(--swatch-hit) - var(--swatch-gap));
+  display: flex;
+  align-items: flex-end;
+  gap: var(--swatch-gap);
+}
+
+/* Bricht die Reihe um, bleibt "Eigene" am Ende der letzten Zeile stehen,
+   statt allein in eine eigene zu fallen. */
+.color-picker__swatches {
+  display: flex;
+  flex-wrap: wrap;
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  gap: var(--swatch-gap);
+}
+
+.color-picker__custom {
+  flex: 0 0 auto;
+}
+
+.color-swatch {
+  position: relative;
+  inline-size: var(--swatch-size, calc(var(--space-6) + var(--space-1)));
+  block-size: var(--swatch-size, calc(var(--space-6) + var(--space-1)));
+  padding: 0;
+  border-radius: var(--radius-full);
+  border: var(--space-0h) solid transparent;
+  background: var(--swatch, transparent);
+  background-clip: padding-box;
+  /* Eine ruhige Innenkante in beiden Themes: im Dark lief ein Swatch ohne
+     Kante in den Kartengrund (Re-Critique 2026-09-28, P9). */
+  box-shadow: inset 0 0 0 1px var(--color-border);
+  cursor: pointer;
+  transition: transform var(--transition-fast), border-color var(--transition-fast);
+}
+
+/* `inset` misst von der Innenkante des Rings aus (Polsterkasten des
+ * Absolut-Bezugs), nicht von der Aussenkante - daher der Ring abgezogen.
+ * Ohne ihn fehlten 4px: die alte 48er Flaeche war in Wahrheit 44. */
+.color-swatch::before {
+  content: '';
+  position: absolute;
+  inset: calc((var(--swatch-size) - var(--swatch-hit)) / 2 - var(--space-0h));
+  border-radius: var(--radius-full);
+}
+
+@media (hover: hover) {
+  .color-swatch:hover { transform: scale(1.1); }
+}
+
+/* Der Ring nimmt die Textfarbe, nicht den Akzent: er muss gegen JEDE
+   Fuellung bestehen, auch gegen den Akzent selbst. Ebenso der Fokusring. */
+.color-swatch.color-swatch--active {
+  border-color: var(--color-text-primary);
+  box-shadow: inset 0 0 0 2px var(--color-surface-raised);
+}
+
+.color-swatch:focus-visible {
+  --focus-ring-color: var(--color-text-primary);
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* "Eigene": ein runder Knopf im Well mit Plus, darueber unsichtbar der
+   Systemwaehler (das Feld selbst traegt Namen und Fokus). Die gewaehlte
+   eigene Farbe steht als Swatch davor, nicht im Knopf - der Knopf heisst
+   immer dasselbe. */
+.color-picker__custom {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  inline-size: var(--swatch-size);
+  block-size: var(--swatch-size);
+  border-radius: var(--radius-full);
+  background: var(--color-fill-well);
+  color: var(--color-text-secondary);
+}
+
+.color-picker__custom svg {
+  inline-size: var(--icon-md);
+  block-size: var(--icon-md);
+  pointer-events: none;
+}
+
+.color-picker .color-picker__native {
+  /* Doppelte Klasse: Modulregeln wie `.housekeeping-field input` (0,1,1)
+     haetten das Feld sonst wieder sichtbar und breit gemacht. */
+  position: absolute;
+  inset: calc((var(--swatch-size) - var(--swatch-hit)) / 2);
+  inline-size: var(--swatch-hit);
+  min-inline-size: 0;
+  block-size: var(--swatch-hit);
+  min-block-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  opacity: 0;
+  cursor: pointer;
+}
+
+.color-picker__custom:has(.color-picker__native:focus-visible) {
+  outline: var(--focus-ring-width) solid var(--color-text-primary);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* Gleich hohe Karten/Boxen in Modal-Grids */
+.modal-panel__body .grid {
+  align-items: stretch;
+}
+
+.modal-panel__body .grid > .card {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+@container modal-body (max-width: 480px) {
+  .modal-grid--2 {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Live-Changelog modal */
+.changelog-modal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.changelog-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--space-2);
+}
+
+.changelog-summary__item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
+  min-width: 0;
+}
+
+.changelog-summary__item span {
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-tertiary);
+}
+
+.changelog-summary__item strong {
+  font-size: var(--text-lg);
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.changelog-version-note {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+}
+
+.changelog-version-note--warning {
+  color: var(--color-warning, var(--color-text-secondary));
+}
+
+/* „Version X ist verfügbar" - dieselbe Nachricht wie der Punkt an der
+   Navigation, deshalb derselbe Akzent statt einer Warnfarbe (#490). */
+.changelog-version-note--update {
+  color: var(--color-accent);
+  font-weight: var(--font-weight-medium);
+}
+
+.changelog-status {
+  padding: var(--space-4);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+}
+
+.changelog-status--muted {
+  color: var(--color-text-secondary);
+  background: var(--color-surface-2);
+}
+
+.changelog-status--error {
+  color: var(--color-danger);
+  background: color-mix(in srgb, var(--color-danger) var(--tint-wash), var(--color-surface));
+}
+
+.changelog-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.changelog-release {
+  padding: var(--space-4);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+}
+
+.changelog-release--current {
+  border-color: color-mix(in srgb, var(--color-accent) var(--tint-hint), var(--color-border));
+  background: color-mix(in srgb, var(--color-accent) var(--tint-state), var(--color-surface));
+}
+
+.changelog-release__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.changelog-release__version {
+  margin: 0;
+  font-size: var(--text-xl);
+  color: var(--color-text-primary);
+}
+
+.changelog-release__badge {
+  flex: 0 0 auto;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-full);
+  /* Eine Versionsnummer nennt weder eine Identitaet noch eine Stufe - sie ist
+   * ein Datum in Ziffernform. Hier stand die Stimme zweimal: als 16-%-Flaeche
+   * und als Schrift darauf. Neutral, wie jedes Etikett ohne Aussage. */
+  background: var(--color-fill-well);
+  color: var(--color-text-primary);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-semibold);
+}
+
+.changelog-section + .changelog-section {
+  margin-top: var(--space-3);
+}
+
+.changelog-section__title {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+.changelog-section__list {
+  margin: 0;
+  padding-left: var(--space-5);
+  color: var(--color-text-primary);
+}
+
+.changelog-section__list li + li {
+  margin-top: var(--space-1);
+}
+
+.changelog-release__empty {
+  margin: 0;
+  color: var(--color-text-tertiary);
+  font-size: var(--text-sm);
+}
+
+/* Der Verweis aufs Nutzerhandbuch im Hilfe-Dialog (#799). Abgesetzt unter den
+ * Kuerzeln, weil er etwas anderes ist als sie: die Kuerzel gehoeren zur App,
+ * das Handbuch gehoert jemand anderem. */
+.help-guide {
+  margin: var(--space-4) 0 0;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border-subtle);
+  font-size: var(--text-sm);
+}
+
+/* Der Reset nimmt jedem `a` Farbe und Unterstreichung (reset.css) - ein Link
+ * im Fliesstext ist danach von Text nicht zu unterscheiden. Hier steht beides
+ * wieder: die Akzentfarbe UND die Unterstreichung, weil Farbe allein kein
+ * Erkennungsmerkmal ist, auf das sich jeder verlassen kann. */
+.help-guide a {
+  color: var(--color-accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.help-guide__hint {
+  display: block;
+  margin-top: var(--space-1);
+  color: var(--color-text-tertiary);
+}
+
+/* Der Rundgang aus der Hilfe (R23 S10): ein leiser Knopf unter dem Handbuch. */
+.help-tour {
+  margin: var(--space-3) 0 0;
+}
+
+/* „Neu in deiner App" (#496): der Block, mit dem die Ansicht oeffnet. Traegt
+ * als einziger die Akzentfarbe - er ist die Antwort auf die Frage, mit der
+ * jemand herkommt, die Versionsliste darunter ist das Archiv. */
+.changelog-whats-new {
+  padding: var(--space-4);
+  border: 1px solid color-mix(in srgb, var(--color-accent) var(--tint-hint), var(--color-border));
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--color-accent) var(--tint-state), var(--color-surface));
+}
+
+.changelog-whats-new__title {
+  margin: 0;
+  font-size: var(--text-lg);
+  color: var(--color-text-primary);
+}
+
+.changelog-whats-new__since {
+  margin: var(--space-1) 0 var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+.changelog-whats-new__more {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-tertiary);
+}
+
+/* Der ganze Verlauf liegt auf GitHub (R23 D14): ein Link unter der Karte der
+ * laufenden Version, unterstrichen wie jeder Link im Text (.help-guide a). */
+.changelog-all {
+  margin: var(--space-4) 0 0;
+  font-size: var(--text-sm);
+}
+
+.changelog-all a {
+  color: var(--color-accent);
+  font-weight: var(--font-weight-medium);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Der Vorspann ist die Zeile, die man scannt - er traegt das Gewicht, die
+ * Begruendung darunter nicht. Das Dreieck steht nur, wo es etwas aufklappt;
+ * Eintraege ohne Begruendung sind schlichte Listenpunkte. */
+.changelog-entry__lead {
+  cursor: pointer;
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+}
+
+.changelog-entry__lead::marker {
+  color: var(--color-text-tertiary);
+}
+
+.changelog-entry__detail {
+  margin: var(--space-1) 0 0;
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+}
+
+.changelog-entry + .changelog-entry {
+  margin-top: var(--space-2);
+}
+
+.form-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* --------------------------------------------------------
+ * Rückmeldung eines Formulars
+ *
+ * Beide Boxen standen bis zur Namensbereinigung als `.login-error` /
+ * `.login-success` im Auth-Stylesheet, obwohl der Fehler-Kasten längst auch in
+ * Aufgaben, Dokumenten und Belohnungen stand. Ein Formular kann überall stehen,
+ * also steht seine Rückmeldung in der Shell-Ebene.
+ * -------------------------------------------------------- */
+.form-error {
+  padding: var(--space-3) var(--space-4);
+  background-color: var(--color-danger-light);
+  color: var(--color-danger-ink);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  margin-bottom: var(--space-4);
+}
+
+/* Die Fehlerregion wird nach einem Fehlschlag programmatisch fokussiert
+ * (tabindex="-1"), damit sehende Tastaturnutzer sie bemerken. Die rote Box
+ * kommuniziert den Zustand bereits - kein zusätzlicher Fokusring nötig. */
+.form-error:focus {
+  outline: none;
+}
+
+/* Gegenstück zur Fehlerbox: die Erfolgsmeldung nach dem Einlösen einer
+ * Einladung oder eines Reset-Links stand bisher unausgezeichnet im Fließtext. */
+.form-success {
+  padding: var(--space-3) var(--space-4);
+  background-color: var(--color-success-light);
+  color: var(--color-success-ink);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  margin-bottom: var(--space-4);
+}
+
+/* --------------------------------------------------------
+ * Progressive Disclosure: „Weitere Einstellungen"
+ * Einklappbarer Block für Sekundärfelder in Modal-Formularen.
+ * -------------------------------------------------------- */
+.form-advanced {
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.form-advanced__summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: var(--target-base);
+  padding: var(--space-2) 0;
+  cursor: pointer;
+  list-style: none;
+  font-size: var(--type-secondary);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-secondary);
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: color var(--transition-fast);
+}
+
+/* Default-Disclosure-Dreieck entfernen (Cross-Browser) */
+/* Mit `hint`: die Beschriftung und darunter, was hinter ihr liegt. Die zweite
+ * Zeile ist eine Stufe leiser (Caption-Groesse, tertiaer) und bricht um, statt
+ * den Chevron aus der Zeile zu schieben. */
+.form-advanced__label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0h);
+  min-width: 0;
+}
+
+.form-advanced__hint {
+  font-size: var(--type-caption);
+  font-weight: var(--font-weight-regular);
+  color: var(--color-text-tertiary);
+}
+
+.form-advanced__summary::-webkit-details-marker { display: none; }
+.form-advanced__summary::marker { content: ''; }
+
+.form-advanced__summary:hover {
+  color: var(--color-text-primary);
+}
+
+.form-advanced__summary:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+  border-radius: var(--radius-sm);
+}
+
+.form-advanced__chevron {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  transition: transform var(--transition-base);
+}
+
+.form-advanced[open] .form-advanced__chevron {
+  transform: rotate(180deg);
+}
+
+.form-advanced__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding-top: var(--space-2);
+  padding-bottom: var(--space-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .form-advanced__chevron { transition: none; }
+}
+
+/* Dieselbe Not, dieselbe Antwort wie bei `.modal-panel__footer` weiter unten
+ * (#872): eine Knopfzeile im Modal-Rumpf laeuft sonst genauso ueber ihren
+ * Container hinaus. Die Begruendung steht dort, damit sie EINMAL steht. */
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.modal-actions .btn {
+  white-space: normal;
+}
+
+/* Folgen-Erklärung unter der Bestätigungsfrage (confirmModal detail-Slot). */
+.modal-confirm__detail {
+  margin: 0 0 var(--space-4);
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+  text-wrap: pretty;
+}
+
+.modal-actions--stack {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+/* EINE FUSSZEILE LAEUFT NICHT UEBER - SIE BRICHT UM (#872).
+ *
+ * WAS GENAU PASSIERTE, gemessen an der Aufgaben-Detailansicht auf 390px
+ * Telefonbreite: die drei Aktionen (Löschen · Starten · Aufgabe archivieren)
+ * brauchen zusammen rund 440px, die Fusszeile hat 364. Gequetscht werden die
+ * Knoepfe dabei NICHT - ein Flex-Item traegt `min-width: auto` und schrumpft
+ * deshalb nicht unter seine Inhaltsbreite. Stattdessen waechst die ZEILE ueber
+ * den Container hinaus, und weil sie rechtsbuendig ausgerichtet ist, tut sie
+ * das nach LINKS. Das Panel traegt `overflow: clip`, also faellt dort ab, was
+ * heraussteht: der Löschen-Knopf sass bei x = -11, das Panel beginnt bei
+ * x = 12 - dreiundzwanzig Pixel fehlten, und aus „Löschen" wurde sichtbar
+ * „öschen".
+ *
+ * Ein abgeschnittener Knopf sagt nicht, dass er abgeschnitten ist. Es gibt
+ * keine Ellipse, keinen Scrollbalken - nur ein Wort, das falsch anfaengt.
+ *
+ * DER UMBRUCH IST DIE ANTWORT UND KEINE UEBERLAUFLEISTE. Ein „…"-Menue wie in
+ * SAP Fiori (Vorschlag des Melders) verschoebe die Grenze nur: es misst in
+ * Pixeln, was in 20 Locales unterschiedlich lang ist, und braeuchte fuer den
+ * Rest doch wieder einen Umbruch. Der Umbruch traegt jede Sprache ohne
+ * Messung, und im Sheet ist die Hoehe da.
+ *
+ * DER ZWEITE TEIL GEHOERT DAZU: bricht die ZEILE, kann ein EINZELNER Knopf
+ * immer noch breiter sein als das Panel (lange Locale, 200 % Zoom). Dann hat
+ * die Zeile nichts mehr umzubrechen, und der Ueberlauf ist zurueck - also muss
+ * der Knopf INNEN umbrechen duerfen. Das nimmt das `white-space: nowrap` von
+ * `.btn` fuer genau diesen Ort zurueck. */
+.modal-panel__footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+/* JEDER Knopf in der Fusszeile, nicht nur das direkte Kind: mehrere Module
+ * legen Abbrechen/Speichern in eine eigene Flex-Gruppe (Kalender, Budget-Plaene,
+ * Kontakte), und deren Knoepfe traegen dasselbe `nowrap`. */
+.modal-panel__footer .btn {
+  white-space: normal;
+}
+
+/* Und die Gruppe selbst darf umbrechen. Fuer die Fusszeile ist sie EIN
+ * Flex-Item und damit unteilbar - ohne diese Zeile laeuft sie als Ganzes ueber
+ * den Rand, und der Umbruch der Fusszeile hilft nichts mehr. `flex-wrap` an
+ * einem Nicht-Flex-Kind ist folgenlos, deshalb reicht der schlichte Selektor. */
+.modal-panel__footer > div {
+  flex-wrap: wrap;
+}
+
+/* DIE GRUPPE IM FUSS IST EINE KLASSE, KEIN INLINE-STIL (R22, D9). Abbrechen
+ * und Speichern (bzw. Loeschen und Archivieren im Kontodialog) standen im
+ * Budget je in einem `style="display:flex;gap:..."` - vier Kopien derselben
+ * Zeile mit zwei Abstaenden. `--tight` haelt das Paar Loeschen + Icon-Knopf
+ * enger zusammen; den Anfangsrand gibt die Regel unten (`:has(> .modal-panel__delete)`). */
+.modal-panel__footer-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.modal-panel__footer-group--tight {
+  gap: var(--space-1);
+}
+
+/* LOESCHEN STEHT AM ANFANG, ABBRECHEN UND PRIMAER AM ENDE (Re-Critique
+ * 2026-09-28, A2 P1-2). Der Fuss ist rechtsbuendig; wer Loeschen nicht selbst
+ * wegschob, stand mit ihm neben Abbrechen - im Termindialog, dem Vorbild des
+ * Kanons ("[Loeschen links] ... [Abbrechen] [Primaer]", DESIGN.md), 12px
+ * daneben (1440: x=157 und 284). Zwanzig Module schrieben dafuer je ein
+ * `style="margin-inline-end:auto"` an ihren Knopf, drei vergassen es. Jetzt
+ * EINE Regel am Knopf, den modal.js ohnehin erkennt (`decorateFooterDelete`
+ * setzt `.modal-panel__delete`), und an der Gruppe, in der er steht (Konto:
+ * Loeschen plus Archivieren). `inline-end` spiegelt sich in RTL von selbst.
+ *
+ * Zwei Regeln statt einer Liste (R22 S10): ein Browser ohne `:has()` (an der
+ * Untergrenze Firefox 115, `:has()` erst ab 121) verwirft eine Selektorliste GANZ, und mit ihr
+ * den Anfangsrand jedes Loeschen-Knopfs. Getrennt verliert er nur die Gruppe.
+ * `.modal-panel__footer-start` ist derselbe Schub fuer einen Knopf, der kein
+ * Loeschen ist und trotzdem am Anfang steht ("Gast anlegen" im Mitgliederdialog
+ * der Aufteilung). */
+.modal-panel__footer > .modal-panel__delete,
+.modal-panel__footer > .modal-panel__footer-start {
+  margin-inline-end: auto;
+}
+
+.modal-panel__footer > :has(> .modal-panel__delete) {
+  margin-inline-end: auto;
+}
+
+/* Fußzeile INNERHALB des scrollenden Bodys (kein direktes Panel-Kind): dort
+ * trägt der Modal-Rahmen die Trennlinie schon, eine zweite säße mitten im
+ * Inhalt. Ersetzt 20 gleichlautende Inline-Styles, die diese Neutralisierung
+ * je Modul nachbauten — mit drei verschiedenen Abständen (space-4/5/6) für
+ * denselben Footer. Doppelklasse für Spezifität (0,2,0) gegen die Basisregel. */
+.modal-panel__footer.modal-panel__footer--plain {
+  border-top: none;
+  padding: 0;
+  margin-top: var(--space-4);
+}
+
+/* Nach dem strukturellen Move (modal.js) liegt die Fußzeile direkt im Panel,
+ * außerhalb des scrollenden Bodys. Die höhere Spezifität (0,2,0) stellt das
+ * kanonische Layout auch gegen die alten In-Body-Neutralisierer der
+ * Modul-Klassen (contact-modal__footer, subscriptions-modal-footer) sicher. */
+.modal-panel > .modal-panel__footer {
+  border-top: 1px solid var(--color-border-subtle);
+  padding: var(--space-3) var(--space-4);
+  margin-top: 0;
+  background-color: var(--color-surface);
+  flex-shrink: 0;
+}
+
+/* EINE RÜCKFRAGE OHNE ERKLÄRTEXT HAT KEINEN RUMPF (R18). Frage und Fuß sind
+ * der ganze Dialog; der leere Rumpf dazwischen stand als 32px Polster zwischen
+ * zwei Haarlinien (Abmelden). `collapseEmptyBody()` in modal.js leert ihn bis
+ * auf nichts, damit `:empty` greift - dann fällt er aus dem Fluss, und der Fuß
+ * gibt seine Linie ab: die des Kopfs trennt bereits. Füllt ein Aufrufer den
+ * Rumpf später, gilt beides von selbst nicht mehr. */
+.modal-panel__body:empty {
+  display: none;
+}
+
+.modal-panel > .modal-panel__body:empty ~ .modal-panel__footer {
+  border-top: none;
+}
+
+/* DER FUSS MIT LÖSCHEN AUF DEM TELEFON (Re-Critique 2026-09-27, R9 M8).
+ *
+ * Gemessen bei 390px: Löschen · Abbrechen · Speichern brauchten 345px, der Fuß
+ * hat 332 - der Umbruch oben hielt alles im Bild, stellte aber „Speichern"
+ * allein in eine zweite Zeile, unter die Nebenaktion. Apples Antwort: Löschen
+ * wird ein Papierkorb links, die beiden beschrifteten Knöpfe bleiben rechts.
+ *
+ * Erkannt wird der Knopf EINMAL in modal.js (`decorateFooterDelete`): es setzt
+ * `.modal-panel__delete` an den Knopf, packt sein Wort in
+ * `.modal-panel__delete-label` und `--has-delete`/`--one-row` an den Fuß.
+ * Kein Modul baut das nach.
+ *
+ * Das Wort verlässt nur das BILD (Schreibweise von `.sr-only`), nicht den
+ * Baum; wo modal.js den Objektnamen fand, spricht das `aria-label`
+ * („Einkauf löschen"). Die Optik ist die der Zeilenaktion (`.row-action`):
+ * nackt, rund, Zielgröße der Geräteklasse - nur die Tinte bleibt die Gefahr,
+ * weil der Papierkorb hier allein steht und nicht in einer Reihe von Icons.
+ *
+ * `--one-row` trägt nur die kanonische Dreiheit. Dort bricht die Zeile nicht
+ * mehr; eine lange Beschriftung bricht INNEN (die `white-space`-Rücknahme von
+ * #872 bleibt), und `min-width: 0` plus `overflow-wrap: anywhere` halten auch
+ * das längste Wort im Fuß statt ihn nach links hinauszuschieben.
+ *
+ * `--delete-worded` (R23): steht neben Loeschen hoechstens EINE beschriftete
+ * Aktion (die Leseansicht: [Loeschen][Icon][Bearbeiten]), ist Platz fuer das
+ * Wort - dort bleibt der Knopf, wie er am Desktop steht.
+ *
+ * Die Grenze ist die kanonische Mobil-Grenze (tokens.css §11c, `--bp-mobile`),
+ * nicht die „~430px" der Critique: jedes Telefon im Hochformat liegt darunter,
+ * und eine eigene Zahl wäre der sechste Breakpoint der App. */
+@media (max-width: 639px) {
+  .modal-panel__footer:not(.modal-panel__footer--delete-worded) .btn.modal-panel__delete {
+    flex: none;
+    width: var(--target-base);
+    min-width: var(--target-base);
+    height: var(--target-base);
+    min-height: var(--target-base);
+    padding: 0;
+    gap: 0;
+    border: none;
+    background: transparent;
+    color: var(--color-danger);
+  }
+
+  .modal-panel__footer:not(.modal-panel__footer--delete-worded) .btn.modal-panel__delete:hover {
+    background: var(--color-danger-light);
+    color: var(--color-danger-ink);
+  }
+
+  .modal-panel__footer:not(.modal-panel__footer--delete-worded) .modal-panel__delete .modal-panel__delete-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .modal-panel__footer.modal-panel__footer--one-row,
+  .modal-panel__footer.modal-panel__footer--one-row > div {
+    flex-wrap: nowrap;
+    min-width: 0;
+  }
+
+  .modal-panel__footer.modal-panel__footer--one-row .btn:not(.modal-panel__delete):not(.btn--icon) {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+@keyframes modal-overlay-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+/* ── Bottom Sheet: Handle + Closing Animation (Mobile < 768px) ── */
+@media (max-width: 767px) {
+  /* Sheet am unteren Rand verankern: oben bleibt ein Streifen des geblurten
+   * Moduls sichtbar (Karte über dem Modul statt zentrierter Vollbild-Dialog). */
+  .modal-overlay {
+    align-items: flex-end;
+  }
+
+  /* DER GRIFF SITZT IN DER KOPFZONE, NICHT DARUEBER (Re-Critique 2026-09-27,
+   * P1 #1). Hier stand ein 36px-Polster (`--space-4 + 20px`) fuer einen 44px
+   * hohen Griff-Streifen, und der Griff darin war im hellen Theme Glas-Weiss
+   * auf weisser Tafel: uebrig blieb ein leerer Streifen ueber jedem Dialog,
+   * der wie ein Renderfehler wirkte. Jetzt liegt der Griff (36x5, Apples
+   * Grabber) im oberen Polster des Kopfes: Griff-Oberkante bis Titel-
+   * Oberkante 16px (8px Luft, 5px Griff, der Rest ist die Zentrierung des
+   * Titels neben dem 48px-Schliessen-X). Ein Blatt ohne Kopf behaelt ein
+   * kleines Polster, damit der Griff nicht auf dem Inhalt liegt.
+   * Die Farbe ist ein Token (`--sheet-grabber`): hell die kraeftigere Kante,
+   * dunkel das Glas-Weiss. Die Zugflaeche ist keine Frage der Zeichnung - sie
+   * steht als Griffzone (48px) in utils/sheet-drag.ts. */
+  .modal-panel {
+    padding-top: 0;
+    /* Rueckfedern nach einem Zug (utils/sheet-drag.ts schreibt `translate`,
+     * nicht `transform` - die Einfahrt haelt `transform` per `forwards`). */
+    transition: translate var(--duration-lg) var(--ease-out);
+  }
+
+  .modal-panel:not(:has(> .modal-panel__header)) {
+    padding-top: var(--space-5);
+  }
+
+  .modal-panel > .modal-panel__header {
+    padding-top: var(--space-3);
+  }
+
+  .modal-panel::before {
+    content: '';
+    position: absolute;
+    top: var(--space-2);
+    left: 50%;
+    transform: translateX(-50%);
+    width: 36px;
+    height: 5px;
+    border-radius: var(--radius-full);
+    background-color: var(--sheet-grabber);
+    pointer-events: none;
+    z-index: 1;
+  }
+
+}
+
+/* Waehrend der Finger zieht, fuehrt er - keine Transition. Ohne die Marke
+ * federt `translate` zurueck (Dialog-Sheet oben, Mehr-Blatt an `.more-sheet`).
+ * Geteilte Grammatik: utils/sheet-drag.ts. */
+.modal-panel[data-sheet-drag="drag"],
+.more-sheet[data-sheet-drag="drag"] {
+  transition: none;
+}
+
+/* ── Ausgang: Tafel UND Overlay, auf jeder Breite (Critique 2026-09-26, P1-1) ──
+ *
+ * ZWEI KLASSEN IM SELEKTOR, NICHT EINE. Die Einfahrt steht auch in glass.css,
+ * das NACH dieser Datei laedt; mit gleicher Spezifitaet gewann dort
+ * `.modal-panel { animation: glass-sheet-in }`, die Tafel stand 400ms still
+ * und verschwand dann hart. glass.css nimmt seine Einfahrt inzwischen selbst
+ * zurueck (`:not(.modal-panel--closing)`), und diese Regel gewinnt zusaetzlich
+ * aus eigener Kraft - ein Ausgang, der an der Ladereihenfolge haengt, ist
+ * keiner. Guard: test-motion.js rechnet die Kaskade fuer beide Breiten nach.
+ *
+ * Mobil faellt das Blatt 24px (derselbe Hub wie die Einfahrt) und blendet aus.
+ * Nach einer Wischgeste startet es dort, wohin der Finger es gezogen hat: der
+ * Zug liegt als `translate` auf der Tafel (utils/sheet-drag.ts) und setzt sich
+ * mit dem `transform` der Keyframes zusammen - sonst spraenge die Tafel beim
+ * Loslassen erst nach oben zurueck.
+ *
+ * Desktop hatte gar keinen Ausgang (modal.js raeumte sofort ab): jetzt ein
+ * kurzes Zuruecknehmen, Scale 0.98 + Blende, 150ms.
+ *
+ * Das Overlay blendet mit aus und laesst waehrenddessen Tipps durch - ein
+ * zweiter Tipp traf vorher das noch stehende Overlay und verpuffte. */
+.modal-panel.modal-panel--closing {
+  animation: modal-scale-out var(--duration-sm) var(--ease-out) forwards;
+}
+
+.modal-overlay.modal-overlay--closing {
+  animation: modal-overlay-out var(--duration-sm) var(--ease-out) forwards;
+  pointer-events: none;
+}
+
+@media (max-width: 767px) {
+  .modal-panel.modal-panel--closing {
+    animation: sheet-out var(--sheet-out) forwards;
+  }
+
+  .modal-overlay.modal-overlay--closing,
+  .modal-overlay--closing > .modal-overlay__scrim {
+    animation-duration: var(--duration-md);
+  }
+}
+
+@keyframes sheet-out {
+  from { transform: translateY(0); }
+  to   { transform: translateY(var(--sheet-lift)); opacity: 0; }
+}
+
+@keyframes modal-scale-out {
+  from { opacity: 1; transform: scale(1); }
+  to   { opacity: 0; transform: scale(0.98); }
+}
+
+@keyframes modal-overlay-out {
+  from { opacity: 1; }
+  to   { opacity: 0; }
+}
+
+/* Unter reduzierter Bewegung schliesst modal.js ohne Ausgang (sofort); die
+ * Regeln hier halten auch den Fall still, in dem die Klassen doch gesetzt
+ * werden. */
+@media (prefers-reduced-motion: reduce) {
+  .modal-panel {
+    animation: none;
+  }
+  .modal-panel.modal-panel--closing,
+  .modal-overlay.modal-overlay--closing,
+  .modal-overlay--closing > .modal-overlay__scrim {
+    animation: none;
+  }
+
+  /* KEINE BEWEGUNG, ABER EINE BLENDE (Critique 2026-10-16): die schreibt
+   * modal.js bzw. utils/dialog-surface.ts per Web Animations (nur Opacity,
+   * `--duration-sm`). Eine CSS-Transition griffe hier nicht - die Einfahrt
+   * haelt Opacity per `animation ... forwards` fest, und der Wechsel aus der
+   * Top-Layer im Ausgang verwirft den Vorher-Stil (gemessen, Chrome 155). */
+}
+
+}

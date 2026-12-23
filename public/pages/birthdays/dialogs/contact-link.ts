@@ -38,8 +38,8 @@ export function mayLinkContacts(birthday: Partial<Birthday> | null) {
  * "Mit Kontakt verknuepfen": eine Auswahl wie die Erinnerung darunter. Sie
  * steht sofort mit dem verknuepften Kontakt (`contact_name` liefert der
  * Server mit), die freien Kontakte reicht `fillContactLinkOptions` nach.
- * Der Hinweis sagt, was die Verknuepfung tut und was nicht: das Datum folgt
- * dem Kontakt NICHT (#2124 bleibt eigenstaendig).
+ * The hint says whether the date follows the contact: only an imported entry
+ * nobody re-dated does (#2124), a link made here never does.
  */
 export function contactLinkFieldHtml(birthday: Partial<Birthday> | null) {
   const current = birthday?.contact_id
@@ -52,7 +52,7 @@ export function contactLinkFieldHtml(birthday: Partial<Birthday> | null) {
         <option value="">${t('birthdays.contactLinkNone')}</option>
         ${current}
       </select>
-      <p class="form-hint" id="bd-contact-hint">${t('birthdays.contactLinkHint')}</p>
+      <p class="form-hint" id="bd-contact-hint">${t(birthday?.contact_id && birthday.date_follows_contact ? 'birthdays.contactLinkHintFollows' : 'birthdays.contactLinkHint')}</p>
     </div>`;
 }
 

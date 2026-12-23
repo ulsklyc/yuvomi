@@ -9,7 +9,7 @@
  *        - das Rollenprofil "Kind" nennt, was neue Kinderkonten zusaetzlich
  *          bekommen;
  *        - die Gesundheit fuehrt EINE Personenwahl je Sitzung
- *          (utils/health-person.js), jeder Bereich liest sie.
+ *          (utils/health-person.ts), jeder Bereich liest sie.
  * Ausfuehren: node --loader ./test/test-browser-loader.mjs --test test/test-edit-others-ui.js
  */
 import test from 'node:test';

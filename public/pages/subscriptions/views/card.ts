@@ -137,8 +137,8 @@ export function renderCard(subscription: Subscription) {
   `;
 }
 
-/** A swipe direction of wireSwipeRows() (utils/swipe-row.js, untyped: its defaults read as `null`). */
-type SwipeAction = { reveal: string; run: (row: HTMLElement) => void };
+/** A swipe direction of wireSwipeRows() (utils/swipe-row.ts). */
+type SwipeAction = { reveal: string; flyOut?: boolean; run: (row: HTMLElement) => unknown };
 type WireSwipeRows = (listEl: Element, options: { card: string; leading?: SwipeAction; trailing?: SwipeAction }) => void;
 
 /**
@@ -146,11 +146,10 @@ type WireSwipeRows = (listEl: Element, options: { card: string; leading?: SwipeA
  * Zeilenanfang traegt die primaere positive Aktion (eine Zahlung buchen), das
  * Zeilenende das Destruktive.
  *
- * KEINE der beiden Richtungen laesst die Zeile hinausfliegen. Beide fuehren
- * ueber eine Bestaetigung, und was danach kommt, entscheidet der Nutzer - eine
- * Zeile, die schon weg ist, waehrend der Dialog noch fragt, hat die Antwort
- * vorweggenommen. Der Knopf daneben ruft dieselbe Funktion, damit die Geste
- * keine zweite Schreibweise derselben Arbeit wird.
+ * Beide sind widerrufbar. Die Zahlung federt zurueck, denn die Zeile bleibt;
+ * das Loeschen nimmt sie weg, also laeuft seine Flaeche zur vollen Breite
+ * (#1804). Der Knopf daneben ruft dieselbe Funktion, damit die Geste keine
+ * zweite Schreibweise derselben Arbeit wird.
  */
 export function wireSubscriptionSwipe(host: Element) {
   (wireSwipeRows as WireSwipeRows)(host, {
@@ -166,9 +165,10 @@ export function wireSubscriptionSwipe(host: Element) {
     },
     trailing: {
       reveal: '.swipe-reveal--delete',
+      flyOut: true,
       run: (row: HTMLElement) => {
         const subscription = subscriptionFor(row);
-        if (subscription) deleteSubscription(subscription);
+        return subscription && deleteSubscription(subscription);
       },
     },
   });

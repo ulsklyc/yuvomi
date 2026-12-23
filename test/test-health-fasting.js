@@ -449,7 +449,7 @@ test('R14 P3: die gezeichnete Ziel-Leiste traegt die Kapsel, die Wahl ist ein Ra
 // Der Ring an der gezeichneten Seite, durch die Kaskade des Fastenblatts.
 test('the fasting ring is a real stroke with round ends whose trace moves by transition', async () => {
   const { DESKTOP, stylesheet } = await import('./css-cascade.js');
-  const { readFileSync } = await import('node:fs');
+  const { readFileSync } = await import('./read-source.js');
   const css = sheet('fasting-controls.css');
   const blatt = /** @param {string} name */ (name) => readFileSync(new URL(`../public/styles/${name}`, import.meta.url), 'utf8');
   const mitReset = stylesheet('../public/styles/health.css', `${blatt('reset.css')}\n${blatt('health.css')}`);

@@ -4,7 +4,7 @@
  *        Datum und Uhrzeit einzeln und schaltete die Erinnerung ab - vergass er
  *        sie, verweigerte das Speichern mit einer Meldung ganz unten im Dialog,
  *        unter der Falz. Gemessen wird hier an den echten Nahten:
- *          - der Baustein (utils/task-due.js): EIN PUT (die Erinnerungen raeumt
+ *          - der Baustein (utils/task-due.ts): EIN PUT (die Erinnerungen raeumt
  *            der Server, Trigger aus Migration 292, gemessen in
  *            test:tasks-routes), was er von der Antwort liest und was
  *            „Rueckgaengig" wiederherstellt - nur die EIGENE Erinnerung;
