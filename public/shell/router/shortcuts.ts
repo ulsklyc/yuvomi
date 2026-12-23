@@ -93,6 +93,7 @@ const SHORTCUTS: Shortcut[] = [
     description: () => t('shortcuts.calNext'), action: () => calendarCommand('next') },
   { key: 'm', route: '/calendar', description: () => t('calendar.viewMonth'),  action: () => calendarCommand('view', 'month') },
   { key: 'w', route: '/calendar', description: () => t('calendar.viewWeek'),   action: () => calendarCommand('view', 'week') },
+  { key: 'b', route: '/calendar', description: () => t('calendar.viewBlocks'), action: () => calendarCommand('view', 'blocks') },
   { key: 'd', route: '/calendar', description: () => t('calendar.viewDay'),    action: () => calendarCommand('view', 'day') },
   { key: 'a', route: '/calendar', description: () => t('calendar.viewAgenda'), action: () => calendarCommand('view', 'agenda') },
 ];

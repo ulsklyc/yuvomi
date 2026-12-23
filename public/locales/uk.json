@@ -1161,6 +1161,7 @@
         "nextDays_many": "Наступні {{count}} днів",
         "viewMonth": "Місяць",
         "viewWeek": "Тиждень",
+        "viewBlocks": "Блоки",
         "viewDay": "День",
         "viewAgenda": "Порядок денний",
         "allDay": "Весь день",

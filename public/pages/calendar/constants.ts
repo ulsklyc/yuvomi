@@ -13,7 +13,7 @@ import type { CalendarEvent, CalendarView } from './state.ts';
 // Konstanten
 // --------------------------------------------------------
 
-export const VIEWS: CalendarView[] = ['month', 'week', 'day', 'agenda'];
+export const VIEWS: CalendarView[] = ['month', 'week', 'blocks', 'day', 'agenda'];
 
 /** So viele Folgetage zeigt die Seitenspalte der Tagesansicht (und laedt sie mit). */
 export const DAY_RAIL_DAYS = 7;
@@ -21,6 +21,7 @@ export const DAY_RAIL_DAYS = 7;
 export const VIEW_LABELS = () => ({
   month: t('calendar.viewMonth'),
   week:  t('calendar.viewWeek'),
+  blocks: t('calendar.viewBlocks'),
   day:   t('calendar.viewDay'),
   agenda: t('calendar.viewAgenda'),
 });
@@ -222,7 +223,7 @@ export const UNASSIGNED = 'none';
 export const MOBILE_MEDIA_QUERY = '(max-width: 639px)';
 
 // Ansichten, zwischen deren Zeitraeumen gewischt wird (wirePeriodSwipe).
-export const PERIOD_SWIPE_VIEWS = new Set(['month', 'week', 'day']);
+export const PERIOD_SWIPE_VIEWS = new Set(['month', 'week', 'blocks', 'day']);
 
 export const HOLIDAY_PUBLIC_FALLBACK = '#FF3B30';
 

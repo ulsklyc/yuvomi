@@ -1179,6 +1179,7 @@
         "nextDays_many": "Następne {{count}} dni",
         "viewMonth": "Miesiąc",
         "viewWeek": "Tydzień",
+        "viewBlocks": "Kafelki",
         "viewDay": "Dzień",
         "viewAgenda": "Agenda",
         "allDay": "Cały dzień",

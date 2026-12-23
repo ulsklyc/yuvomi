@@ -25,7 +25,7 @@ import { saveEvent } from './event-save.ts';
 import { deleteEvent, deleteSingleOccurrence, deleteThisAndFollowing, requestDeleteEvent } from './event-delete.ts';
 import { buildEventModalContent, eventAdvancedTopics, hasCurrentAttachment, openEventModal, wireEventForm, wireVisibilityWarning } from './event-form.ts';
 import { agendaEventAriaLabel, attachmentNode, eventBlockAttrs, eventDetailHead, eventMapUrl, eventWhenRelative, eventWhenText, reminderSummary, remindersShownInDetail, renderAgendaEvent, renderEventDetail, unbreakable } from './detail.ts';
-import { fitPeriodLabel, periodLabelFallbacks, periodTitleParts, syncTodayButton } from './period-title.ts';
+import { fitPeriodLabel, periodLabelFallbacks, periodTitleParts, syncTodayButton, updateLabel } from './period-title.ts';
 import { addMonthsClamped, monthGridKeyTarget, monthRovingDate } from './views/month-keys.ts';
 import { agendaDayHeadHtml, eventForAgendaMdId, renderAgendaView } from './views/agenda.ts';
 import { closeCalendarSearch } from './search.ts';
@@ -34,6 +34,7 @@ import { fitMonthDayCells, monthDayVisibleCap } from './views/month-fit.ts';
 import { monthCollapseStep, monthListHtml, renderMonthList } from './views/month-list.ts';
 import { monthBandsHtml, monthDayAriaLabel, monthDayClasses, monthViewClasses, renderMonthDay, renderMonthView } from './views/month.ts';
 import { renderWeekView } from './views/week.ts';
+import { fitDayBlock, renderBlocksView } from './views/blocks.ts';
 import { renderDayEvent, renderDayView } from './views/day.ts';
 import { CAL_SWIPE_AXIS, _neighborData, alignPeriodGhost, buildPeriodGhost, periodSpan, prefetchNeighbors, stepFromSwipe } from './views/period-swipe.ts';
 import type { NeighborPeriod } from './views/period-swipe.ts';
@@ -177,6 +178,8 @@ export const __test = {
   renderScheduleTimeBlock,
   scheduleBandLanes,
   renderWeekView,
+  renderBlocksView,
+  fitDayBlock,
   renderDayView,
   wasteEnabled,
   wasteOccurrencesOnDay,
@@ -194,6 +197,7 @@ export const __test = {
   hourGutterLabel,
   compactHourLabel,
   syncTodayButton,
+  updateLabel,
   // Tastatur und Screenreader (Critique 2026-09-24, Schritt 3).
   renderMonthDay,
   monthRovingDate,

@@ -4361,7 +4361,7 @@ test('Kalenderkopf (Sonde 1): Stepper und Ansichts-Knopf laufen mobil nie ueber 
 test('Kalenderkopf (D1): die Ansichtswahl ist `.segmented` mit `.segmented__item`, aktiv per `is-active`', () => {
   const html = calendarHelpers.toolbarHtml();
   assert(/<div class="segmented cal-toolbar__views" role="tablist"/.test(html), 'das Segment der Shell traegt die Tablist');
-  assert((html.match(/class="segmented__item cal-toolbar__view-btn/g) ?? []).length === 4, 'vier Segmente');
+  assert((html.match(/class="segmented__item cal-toolbar__view-btn/g) ?? []).length === 5, 'fuenf Segmente');
   assert(/class="segmented__item cal-toolbar__view-btn is-active"[^>]*aria-selected="true"/.test(html.replace(/\s+/g, ' ')), 'der aktive Eintrag traegt is-active');
   const rules = [...eachRule(calendarCss)];
   const own = rules.filter((r) => r.selector.split(',').some((x) => /\.cal-toolbar__view-btn(?:--active)?$|\.cal-toolbar__views$/.test(x.trim()))
@@ -4761,7 +4761,7 @@ test('Kopf: die Tablist heisst „Ansicht", die Knoepfe nennen ihre Kuerzel', ()
   assert(calendarHelpers.periodArrowKeys(true).prev === 'ArrowRight', 'RTL: zurueck ist Pfeil rechts');
 });
 
-test('Kuerzel: t, j/k und m/w/d/a gelten nur auf /calendar und gehen an die Seite, nicht an den DOM', () => {
+test('Kuerzel: t, j/k und m/w/b/d/a gelten nur auf /calendar und gehen an die Seite, nicht an den DOM', () => {
   const router = routerSource();
   const { CAL_SHORTCUT_KEYS } = calendarHelpers;
   const keys = [CAL_SHORTCUT_KEYS.today, CAL_SHORTCUT_KEYS.prev, CAL_SHORTCUT_KEYS.next, ...Object.values(CAL_SHORTCUT_KEYS.views)];
@@ -6100,7 +6100,7 @@ test('Zeitraum-Kopf (D1): Filter und Verwalten tragen die EINE Kopf-Icon-Haut, d
 test('D1: der Ansichtswahl-Knopf nennt die aktive Ansicht in Worten, sein Zeichen bleibt stehen', () => {
   const names = new Set();
   const glyphs = new Set();
-  for (const view of ['month', 'week', 'day', 'agenda']) {
+  for (const view of ['month', 'week', 'blocks', 'day', 'agenda']) {
     const html = calendarHelpers.viewMenuHtml(/** @type {CalendarView | undefined} */ (/** @type {unknown} */ (view)));
     const btn = buttonTag(html, 'cal-views-menu');
     glyphs.add((btn.whole.match(/data-lucide="([^"]+)"/) ?? [])[1]);
@@ -6111,10 +6111,10 @@ test('D1: der Ansichtswahl-Knopf nennt die aktive Ansicht in Worten, sein Zeiche
     assert(btn.tag.includes(`title="${name}"`), 'Tooltip = Name');
     assert(btn.tag.includes(`data-view="${view}"`));
     names.add(name);
-    assert((html.match(/role="menuitemradio"/g) ?? []).length === 4, 'das Menue mit allen vier Ansichten bleibt');
+    assert((html.match(/role="menuitemradio"/g) ?? []).length === 5, 'das Menue mit allen fuenf Ansichten bleibt');
     assert(new RegExp(`aria-checked="true"[^>]*data-cal-view="${view}"`).test(html.replace(/\s+/g, ' ')), `${view}: der Eintrag ist gewaehlt`);
   }
-  assert(names.size === 4, 'vier Ansichten, vier Namen');
+  assert(names.size === 5, 'fuenf Ansichten, fuenf Namen');
   assert(glyphs.size === 1 && glyphs.has('chevrons-up-down'), `EIN festes Zeichen fuer alle Ansichten, gefunden: ${[...glyphs].join(', ')}`);
   const sync = calendarSource().match(/function syncViewMenu\([\s\S]*?\n\}/)[0];
   assert(/trigger\.setAttribute\('aria-label', label\)/.test(sync) && /word\.textContent = /.test(sync),
@@ -6942,10 +6942,10 @@ test('R21: der volle Kalenderkopf steht vor den Daten, bis dahin inert', () => {
 // sichtbaren Wort liegen alle vier in einer Rasterzelle und geben die Breite vor.
 test('R21: der Ansichtsknopf ist so breit wie sein laengstes Wort - die Pfeile stehen in jeder Ansicht', () => {
   const words = new Set();
-  for (const view of ['month', 'week', 'day', 'agenda']) {
+  for (const view of ['month', 'week', 'blocks', 'day', 'agenda']) {
     const html = calendarHelpers.viewMenuHtml(/** @type {CalendarView | undefined} */ (/** @type {unknown} */ (view)));
     const sizers = [...html.matchAll(/<span class="cal-toolbar__view-menu-sizer">([^<]*)<\/span>/g)].map((m) => m[1]);
-    assert(sizers.length === 4, `${view}: alle vier Woerter reservieren ihre Breite, gefunden ${sizers.length}`);
+    assert(sizers.length === 5, `${view}: alle fuenf Woerter reservieren ihre Breite, gefunden ${sizers.length}`);
     words.add(sizers.join('|'));
     assert(/<span class="cal-toolbar__view-menu-words" aria-hidden="true">\s*<span class="cal-toolbar__view-menu-label">/.test(html),
       `${view}: das sichtbare Wort steht im selben Stapel`);

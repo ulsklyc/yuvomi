@@ -59,6 +59,8 @@ export function getRangeForView(view: CalendarView, cursor: string): { from: str
     const mobile = window.matchMedia?.(MOBILE_MEDIA_QUERY).matches ?? false;
     return getWeekRange(cursor, { mobile });
   }
+  // The day blocks show the whole week at every width (#1757).
+  if (view === 'blocks') return getWeekRange(cursor);
   // Der Tag laedt die Folgetage mit: am Desktop stehen sie als Seitenspalte
   // neben dem Stundenraster (renderDayRail).
   if (view === 'day') return { from: cursor, to: addDays(cursor, DAY_RAIL_DAYS) };
@@ -398,6 +400,7 @@ export function monthStepCursor(cursor: string, dir: number, today = state.today
 export function periodStepOf(view: CalendarView, { mobile = false, monthCollapsed = false }: { mobile?: boolean; monthCollapsed?: boolean } = {}): PeriodStep {
   if (view === 'month')  return monthCollapsed && mobile ? { unit: 'week', days: 7 } : { unit: 'month', days: 0 };
   if (view === 'week')   return mobile ? { unit: 'days', days: 3 } : { unit: 'week', days: 7 };
+  if (view === 'blocks') return { unit: 'week', days: 7 };
   if (view === 'agenda') return { unit: 'days', days: 30 };
   return { unit: 'day', days: 1 };
 }
@@ -494,7 +497,7 @@ export function visibleDayRange(view: CalendarView, cursor: string, weekStart = 
     const days = mobileWeekDays(cursor);
     return { from: days[0], to: days[days.length - 1] };
   }
-  if (view === 'week')   {
+  if (view === 'week' || view === 'blocks') {
     const from = startOfLocalWeekKey(cursor, weekStart);
     return { from, to: addLocalDays(from, 6) };
   }

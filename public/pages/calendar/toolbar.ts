@@ -75,7 +75,7 @@ export function periodNavHtml() {
  */
 export const CAL_SHORTCUT_KEYS = {
   today: 't', prev: 'k', next: 'j',
-  views: { month: 'm', week: 'w', day: 'd', agenda: 'a' },
+  views: { month: 'm', week: 'w', blocks: 'b', day: 'd', agenda: 'a' },
 };
 
 /**
@@ -202,7 +202,7 @@ export function toolbarHtml({ filterCount = 0, statusHtml = '', searchValue = ''
  * (utils/popover-menu.ts: Einfachauswahl). Der Haken hinten ist dieselbe
  * Marke wie in jedem Werkzeugmenue.
  */
-const VIEW_ICONS = { month: 'calendar-days', week: 'calendar-range', day: 'calendar-1', agenda: 'list' };
+const VIEW_ICONS = { month: 'calendar-days', week: 'calendar-range', blocks: 'layout-grid', day: 'calendar-1', agenda: 'list' };
 
 /* DER KNOPF IST SO BREIT WIE SEIN LAENGSTES WORT (Critique R21, a3: der
  * Weiter-Pfeil sprang mobil 26px zwischen den Ansichten). Das Label davor
