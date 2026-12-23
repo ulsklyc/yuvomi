@@ -772,3 +772,73 @@ test('R23: ein Admin, der fuer ein Kind beantragt und spaeter freigibt, nimmt di
   assert.equal(back.status, 200, JSON.stringify(back.body));
   assert.equal(getBalance(db, kid.id), 25, 'weiter reserviert');
 });
+
+// ════════════════════════════════════════════════════════════════════════════════
+// A goal per child (#1359): PUT /participants/:userId/goal
+// ════════════════════════════════════════════════════════════════════════════════
+
+/** call() with a body, which its inferred signature does not name. */
+const request = /** @type {(method: string, route: string, options?: { actor?: object, body?: unknown }) => Promise<{ status: number, body: any }>} */ (call);
+/** @param {{ id: number | bigint }} kid */
+const goalOf = async (kid) => (await request('GET', '/overview')).body.data.balances.find((/** @type {any} */ b) => b.id === kid.id).goal_id;
+/** @param {string} name */
+const reward = async (name, extra = {}) => (await request('POST', '/catalog', { body: { name, cost: 10, ...extra } })).body.data.id;
+/** @param {{ id: number | bigint }} kid @param {unknown} catalog_id */
+const setGoal = (kid, catalog_id, actor = /** @type {object} */ (kid)) => request('PUT', `/participants/${kid.id}/goal`, { actor, body: { catalog_id } });
+
+test('#1359: a child chooses and clears their own goal, an admin anybody\'s, a sibling nobody else\'s', async () => {
+  const kid = freshKid();
+  const sibling = freshKid();
+  const own = await reward('Goal-Own');
+  const byParent = await reward('Goal-Parent');
+
+  assert.equal(await goalOf(kid), null, 'no goal until one is chosen');
+  const chosen = await setGoal(kid, own);
+  assert.equal(chosen.status, 200, JSON.stringify(chosen.body));
+  assert.deepEqual(chosen.body.data, { user_id: kid.id, goal_id: own });
+  assert.equal(await goalOf(kid), own);
+
+  assert.equal((await setGoal(kid, byParent, sibling)).status, 403, 'a sibling does not set it');
+  assert.equal((await setGoal(kid, null, sibling)).status, 403, 'nor clear it');
+  assert.equal(await goalOf(kid), own);
+
+  assert.equal((await setGoal(kid, byParent, ADMIN)).status, 200);
+  assert.equal(await goalOf(kid), byParent);
+  assert.equal((await setGoal(kid, null)).status, 200);
+  assert.equal(await goalOf(kid), null);
+});
+
+test('#1359: only an offered reward and a participant can be a goal', async () => {
+  const kid = freshKid(10);
+  const inactive = await reward('Goal-Inactive');
+  await request('PATCH', `/catalog/${inactive}`, { body: { is_active: false } });
+  const oneUnit = await reward('Goal-Sold', { quantity: 1 });
+  await request('POST', '/redemptions', { body: { catalog_id: oneUnit, user_id: kid.id } });
+  const open = (await request('GET', '/redemptions?status=pending')).body.data.find((/** @type {any} */ r) => r.catalog_id === oneUnit);
+  await request('PATCH', `/redemptions/${open.id}`, { body: { action: 'fulfill' } });
+
+  for (const [id, status, reason] of [
+    [999999, 404, 'rewards_reward_not_found'],
+    [inactive, 404, 'rewards_reward_not_found'],
+    [oneUnit, 409, 'out_of_stock'],
+  ]) {
+    const res = await setGoal(kid, id);
+    assert.equal(res.status, status, `reward ${id}: ${JSON.stringify(res.body)}`);
+    assert.equal(res.body.reason, reason);
+  }
+  assert.equal((await setGoal(kid, 'ten')).status, 400);
+
+  const offered = await reward('Goal-Offered');
+  const id = db.prepare("INSERT INTO users (username, display_name, password_hash, role, family_role) VALUES ('goalout', 'Out', 'x', 'member', 'child')").run().lastInsertRowid;
+  const outsider = await setGoal({ id }, offered, { id, role: 'member' });
+  assert.equal(outsider.status, 400);
+  assert.equal(outsider.body.reason, 'rewards_not_participating');
+});
+
+test('#1359: deleting the reward clears the stored goal', async () => {
+  const kid = freshKid();
+  const item = await reward('Goal-Deleted');
+  await setGoal(kid, item);
+  assert.equal((await request('DELETE', `/catalog/${item}`)).status, 200);
+  assert.equal(await goalOf(kid), null);
+});

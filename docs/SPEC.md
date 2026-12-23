@@ -510,6 +510,16 @@ Points-and-rewards system. A member earns a task's `points` when the task is mar
 |--------|------|-----------|
 | user_id | INTEGER | PRIMARY KEY, FK → Users (CASCADE delete) |
 | enabled | INTEGER | 0/1, default 1 |
+| goal_catalog_id | INTEGER | nullable, FK → Reward Catalog (SET NULL) - the reward the member saves for (#1359) |
+
+**A goal per member** (#1359). A member chooses their own goal, an administrator anybody's
+(`PUT /rewards/participants/{userId}/goal`); displays and members without write access to rewards
+cannot. One rule decides what every progress bar measures (`rewardGoal()` in
+`public/utils/reward-goal.ts`): the chosen reward while it is active and has units left, otherwise
+the cheapest reward that is not yet affordable. The choice survives a redemption and an inactive or
+sold-out reward; only deleting the reward clears it. A chosen goal of up to 30 points is drawn as
+tiles, one per point (below zero it stays a bar, because more points are missing than there are
+tiles); every other bar is unchanged.
 
 **Reward Catalog** — household-wide rewards (parent/admin managed).
 

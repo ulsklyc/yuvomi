@@ -26,6 +26,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the expenses of that day. Planned entries stay above the days and count in no day, and transfers
   between accounts count as neither, as in the month's totals. The choice is remembered on the
   device; "By day" and "By responsible" are one at a time.
+- **Each child can choose the reward they are saving for, and a small goal can be counted** (#1359).
+  On the Points tab a child picks the reward under their own points, a parent picks it for anybody in
+  that person's details; the bar there and on the overview then measures towards it. Up to 30 points
+  the bar of a chosen goal is one tile per point. Without a choice nothing changes: the bar aims at
+  the cheapest reward that is not yet affordable, as before, and it does so again while a chosen
+  reward is inactive or sold out. In the API it is `PUT /rewards/participants/{userId}/goal`, and
+  balances carry `goal_id`.
 
 ### Fixed
 - **An unreadable answer no longer overwrites the household's time zone or counts as saved** (#3591).
