@@ -103,6 +103,22 @@ test('jeder Verweis von index.html und offline.html ausser Modulen zeigt auf ein
   assert.deepEqual(hashed, [], 'Vite hat Tags aus <head> verarbeitet, die die Kopierliste liefert');
 });
 
+test('sw.js: genau ein Projekt prueft den Service Worker, mit checkJs und strict', () => {
+  /** @param {string} rel */
+  const json = (rel) => JSON.parse(readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8'));
+  /** @type {Array<{ path: string }>} */
+  const references = json('../tsconfig.json').references;
+  // Der Worker kennt kein DOM. Faellt er aus public/tsconfig.json heraus, ohne dass ein anderes
+  // Projekt ihn nimmt, sinkt die Baseline, weil niemand mehr hinsieht.
+  const naming = references.map((r) => r.path).filter((path) => path.startsWith('./public/'))
+    .filter((path) => json(`../${path}`).files.includes('./sw.js'));
+  assert.deepEqual(naming, ['./public/tsconfig.sw.json'], 'npm run typecheck (tsc --build) erreicht sw.js nicht in genau einem eigenen Projekt');
+  assert.ok(json('../public/tsconfig.json').exclude.includes('./sw.js'), 'public/tsconfig.json prueft sw.js ein zweites Mal, gegen das DOM');
+  const { compilerOptions } = json('../public/tsconfig.sw.json');
+  assert.deepEqual([compilerOptions.checkJs, compilerOptions.strict], [true, true], 'tsconfig.sw.json: checkJs und strict');
+  assert.deepEqual(compilerOptions.lib, ['esnext', 'webworker'], 'tsconfig.sw.json: ein Worker hat kein DOM');
+});
+
 test('die klassischen Skripte: eine Liste fuer Typpruefung, HTML-Seiten, Kopierliste und die oberste Ebene', () => {
   /** @param {string} rel */
   const json = (rel) => JSON.parse(readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8'));

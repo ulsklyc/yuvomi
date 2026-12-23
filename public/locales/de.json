@@ -5462,6 +5462,7 @@
                 "notStarted": "Noch keine Einnahme protokolliert"
             },
             "status": {
+                "missed": "Verpasst",
                 "taken": "Genommen",
                 "skipped": "Übersprungen",
                 "pending": "Offen"
@@ -5520,6 +5521,8 @@
             },
             "allTitle": "Alle Medikamente",
             "log": {
+                "showOlder": "Ältere Einträge anzeigen",
+                "empty": "Noch keine Einträge.",
                 "correct": "Eintrag korrigieren: {{medication}}, {{time}}",
                 "editTitle": "Eintrag korrigieren",
                 "statusLabel": "Status",
@@ -6414,6 +6417,10 @@
         "ledgerLateDecayInsteadOf": "statt {{count}}",
         "ledgerTaskReopenedNamed": "Wieder geöffnet: {{task}}",
         "progressLabel": "Fortschritt zur nächsten Belohnung",
+        "goalSelectLabel": "Sparen auf",
+        "goalAutomatic": "Nächste Belohnung (automatisch)",
+        "goalReady": "Genug für „{{reward}}“",
+        "goalProgressLabel": "Fortschritt zum Sparziel",
         "noRewardsYet": "Noch keine Prämien angelegt",
         "redeem": "Einlösen",
         "confirmRedeem": "Einlösen",

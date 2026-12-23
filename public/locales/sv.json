@@ -5462,6 +5462,7 @@
                 "notStarted": "Ingen dos loggad ännu"
             },
             "status": {
+                "missed": "Missad",
                 "taken": "Taget",
                 "skipped": "Överhoppat",
                 "pending": "Väntar"
@@ -5520,6 +5521,8 @@
             },
             "allTitle": "Alla mediciner",
             "log": {
+                "showOlder": "Visa äldre poster",
+                "empty": "Inga poster ännu.",
                 "correct": "Rätta post: {{medication}}, {{time}}",
                 "editTitle": "Rätta post",
                 "statusLabel": "Status",
@@ -6414,6 +6417,10 @@
         "ledgerLateDecayInsteadOf": "i stället för {{count}}",
         "ledgerTaskReopenedNamed": "Öppnad igen: {{task}}",
         "progressLabel": "Framsteg mot nästa belöning",
+        "goalSelectLabel": "Sparar till",
+        "goalAutomatic": "Nästa belöning (automatiskt)",
+        "goalReady": "Räcker till ”{{reward}}”",
+        "goalProgressLabel": "Framsteg mot målet",
         "noRewardsYet": "Inga belöningar ännu",
         "redeem": "Lös in",
         "confirmRedeem": "Lös in",

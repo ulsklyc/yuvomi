@@ -510,6 +510,16 @@ Points-and-rewards system. A member earns a task's `points` when the task is mar
 |--------|------|-----------|
 | user_id | INTEGER | PRIMARY KEY, FK → Users (CASCADE delete) |
 | enabled | INTEGER | 0/1, default 1 |
+| goal_catalog_id | INTEGER | nullable, FK → Reward Catalog (SET NULL) - the reward the member saves for (#1359) |
+
+**A goal per member** (#1359). A member chooses their own goal, an administrator anybody's
+(`PUT /rewards/participants/{userId}/goal`); displays and members without write access to rewards
+cannot. One rule decides what every progress bar measures (`rewardGoal()` in
+`public/utils/reward-goal.ts`): the chosen reward while it is active and has units left, otherwise
+the cheapest reward that is not yet affordable. The choice survives a redemption and an inactive or
+sold-out reward; only deleting the reward clears it. A chosen goal of up to 30 points is drawn as
+tiles, one per point (below zero it stays a bar, because more points are missing than there are
+tiles); every other bar is unchanged.
 
 **Reward Catalog** — household-wide rewards (parent/admin managed).
 
@@ -5001,6 +5011,16 @@ dose is still planned for that time, so deleting it would look like a success an
 instalment plan. Both are restricted to the owner of the medication — seeing a medication and
 rewriting its record are different rights.
 
+**The intake log pages back without a limit (#2879).** `GET /api/v1/health/logs?user_id=&before=&limit=`
+returns the entries of all medications the caller may read, newest first by
+`COALESCE(scheduled_at, taken_at, created_at)`, with `next_cursor` (time and id of the last entry, so a
+new entry shifts no page; the read scope is applied to every page). The "Intake log" on the Medications
+tab loads it when opened, 20 entries at a time. Each entry carries `missed`: only a stored `pending`
+entry with a `scheduled_at` whose day is over in the household time zone, and not for a time before the
+medication or schedule existed, outside the schedule's `start_date`/`end_date`, or after the
+medication's last day. A day without an entry (server or Health off, medication paused) makes no claim,
+and adherence keeps its seven-day window.
+
 **`health_lab_reports`** — lab report header.
 
 | Column | Type | Constraint |
@@ -6220,7 +6240,7 @@ coupled display (`req.authMethod === 'display'`) before it leaves the server.
 - **Full-text search (v1.36.0):** a search field in the module head filters the list and the Kanban board instantly by title and description (client-side, on top of the server-side status/priority/person filters). A search without hits names the query instead of claiming the module is empty.
 - **Responsive toolbar (v1.36.0):** the toolbar follows the shared Documents/Contacts grammar — a wrapping module head (search, view switch, bulk select, categories) above a permanently visible filter row that carries the filter chips and the grouping choice. The earlier `<details>` overflow panel was removed: it hid the view and grouping controls behind a click without showing their state. Bulk actions remain hidden until at least one task is selected. Checkbox and row actions use the shared touch-target tokens.
 - **Operable controls (v1.36.0):** filter chips are `<button aria-pressed>` (the same markup Documents and Contacts already used for the shared `.filter-chip` class), the task title and the Kanban card title are buttons that open the task, and the subtask progress bar is a button with `aria-expanded`. All of these were previously `<div>`s reachable by pointer only — the subtask list (`display: none`) had no keyboard opener at all.
-- **Mobile swipe (sides swapped in this release):** swiping towards the row's **start** (right in LTR, left in RTL) marks the task done or reopens it; swiping towards its **end** opens the task. The panels are addressed as `leading`/`trailing` in `public/utils/swipe-row.ts`, not as left/right, so the gesture mirrors correctly in RTL. Existing users are told once via `common.swipeSidesSwapped`.
+- **Mobile swipe (sides swapped in this release):** swiping towards the row's **start** (right in LTR, left in RTL) marks the task done or reopens it; swiping towards its **end** opens the task. The panels are addressed as `leading`/`trailing` in `public/utils/swipe-row.ts`, not as left/right, so the gesture mirrors correctly in RTL. Existing users are told once via `common.swipeSidesSwapped`. The row follows the finger 1:1 up to the width of the action (half the row) and resists behind it; it triggers past 80px of travel or by a flick in the swipe direction (at least 40px). When the action removes the row (every swipe delete, the task and shopping check-off), the action surface runs to the full row width first; under reduced motion there is no run-out (#1804).
 - **Sync target on a new task (#695):** the task dialog carries a "sync target" field, the same shape the event dialog has had since #620, listing only the reminder lists the household enabled *for tasks*. Prefilled from `tasks_default_target`. It is absent for subtasks (they carry no target of their own) and replaced by a sentence on a task that is already mirrored — moving a task between lists is deliberately not offered, so a dropdown there would promise something the sync does not do. `GET /api/v1/tasks/sync-targets` serves the options to every logged-in member, with no credentials or server URLs in the payload.
 - **Field order of the task dialog:** title, due date and time, assignee, priority and category, then the note; the countdown switch follows. Recurrence and reminder sit behind "More settings" while they are empty (its hint names them) and stay open at their place once set - nothing set is ever folded away.
 - **The "..." menu when tasks are read-only (#3143):** from 768px wide, view and filter are buttons of their own in the head. Whoever may only read tasks (a paired wall tablet, `tasks: read`) has nothing else in the menu, so the "..." button is not shown.

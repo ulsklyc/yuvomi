@@ -5603,6 +5603,7 @@
                 "notStarted": "Zatím nezaznamenáno žádné užití"
             },
             "status": {
+                "missed": "Zmeškáno",
                 "taken": "Užito",
                 "skipped": "Přeskočeno",
                 "pending": "Nevyřízeno"
@@ -5661,6 +5662,8 @@
             },
             "allTitle": "Všechny léky",
             "log": {
+                "showOlder": "Zobrazit starší záznamy",
+                "empty": "Zatím žádné záznamy.",
                 "correct": "Opravit záznam: {{medication}}, {{time}}",
                 "editTitle": "Opravit záznam",
                 "statusLabel": "Stav",
@@ -6569,6 +6572,10 @@
         "ledgerLateDecayNote_many": "{{count}} dní zpoždění",
         "ledgerTaskReopenedNamed": "Znovu otevřeno: {{task}}",
         "progressLabel": "Pokrok k další odměně",
+        "goalSelectLabel": "Šetřím na",
+        "goalAutomatic": "Další odměna (automaticky)",
+        "goalReady": "Stačí na „{{reward}}“",
+        "goalProgressLabel": "Pokrok k cíli",
         "noRewardsYet": "Zatím žádné odměny",
         "redeem": "Vyzvednout",
         "confirmRedeem": "Vyzvednout",

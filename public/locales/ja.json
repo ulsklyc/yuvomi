@@ -5462,6 +5462,7 @@
                 "notStarted": "服用の記録はまだありません"
             },
             "status": {
+                "missed": "飲み忘れ",
                 "taken": "服用済み",
                 "skipped": "スキップ済み",
                 "pending": "未対応"
@@ -5520,6 +5521,8 @@
             },
             "allTitle": "すべての薬",
             "log": {
+                "showOlder": "以前の記録を表示",
+                "empty": "まだ記録はありません。",
                 "correct": "記録を修正: {{medication}}, {{time}}",
                 "editTitle": "記録を修正",
                 "statusLabel": "状態",
@@ -6414,6 +6417,10 @@
         "ledgerLateDecayInsteadOf": "{{count}} の代わりに",
         "ledgerTaskReopenedNamed": "再開: {{task}}",
         "progressLabel": "次のごほうびへの進捗",
+        "goalSelectLabel": "ためる目標",
+        "goalAutomatic": "次のごほうび（自動）",
+        "goalReady": "「{{reward}}」に届きました",
+        "goalProgressLabel": "目標への進捗",
         "noRewardsYet": "景品はまだありません",
         "redeem": "交換",
         "confirmRedeem": "交換",

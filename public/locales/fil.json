@@ -5462,6 +5462,7 @@
                 "notStarted": "Wala pang naitalang dosis"
             },
             "status": {
+                "missed": "Nalampasan",
                 "taken": "Nainom",
                 "skipped": "Nilaktawan",
                 "pending": "Bukas"
@@ -5520,6 +5521,8 @@
             },
             "allTitle": "Lahat ng Gamot",
             "log": {
+                "showOlder": "Ipakita ang mas lumang tala",
+                "empty": "Wala pang tala.",
                 "correct": "Itama ang tala: {{medication}}, {{time}}",
                 "editTitle": "Itama ang tala",
                 "statusLabel": "Katayuan",
@@ -6414,6 +6417,10 @@
         "ledgerLateDecayInsteadOf": "sa halip na {{count}}",
         "ledgerTaskReopenedNamed": "Muling binuksan: {{task}}",
         "progressLabel": "Pag-usad patungo sa susunod na gantimpala",
+        "goalSelectLabel": "Nag-iipon para sa",
+        "goalAutomatic": "Susunod na gantimpala (awtomatiko)",
+        "goalReady": "Sapat na para sa \"{{reward}}\"",
+        "goalProgressLabel": "Pag-usad patungo sa layunin",
         "noRewardsYet": "Wala pang gantimpala",
         "redeem": "I-redeem",
         "confirmRedeem": "I-redeem",

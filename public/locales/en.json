@@ -5462,6 +5462,7 @@
                 "notStarted": "No dose logged yet"
             },
             "status": {
+                "missed": "Missed",
                 "taken": "Taken",
                 "skipped": "Skipped",
                 "pending": "Open"
@@ -5520,6 +5521,8 @@
             },
             "allTitle": "All medications",
             "log": {
+                "showOlder": "Show older entries",
+                "empty": "No entries yet.",
                 "correct": "Correct entry: {{medication}}, {{time}}",
                 "editTitle": "Correct entry",
                 "statusLabel": "Status",
@@ -6414,6 +6417,10 @@
         "ledgerLateDecayInsteadOf": "instead of {{count}}",
         "ledgerTaskReopenedNamed": "Reopened: {{task}}",
         "progressLabel": "Progress toward the next reward",
+        "goalSelectLabel": "Saving for",
+        "goalAutomatic": "Next reward (automatic)",
+        "goalReady": "Enough for “{{reward}}”",
+        "goalProgressLabel": "Progress toward the goal",
         "noRewardsYet": "No rewards yet",
         "redeem": "Redeem",
         "confirmRedeem": "Redeem",

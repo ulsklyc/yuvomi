@@ -179,13 +179,18 @@ export async function openSheetPage(harness, opts) {
     /** Answers the question that opens. @param {boolean} yes */
     async answerQuestion(yes) {
       await sheet.until('the question opens', () => document.querySelector('dialog[open] #confirm-modal-ok'));
-      const asked = await page.$eval('dialog[open]', (el) => el.textContent?.replace(/\s+/g, ' ').trim() ?? '');
+      const asked = await page.$eval('dialog[open]:has(#confirm-modal-ok)', (el) => {
+        // A second question may open at once: only this one gets the answer.
+        /** @type {any} */ (window).__question = el;
+        return el.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+      });
       // A question takes no click for its first moment (POINTER_DEAD_TIME_MS in modal.js):
       // press until one lands. finish() of the question answers once, so more do no harm.
       await sheet.until('the question closes', (button) => {
         const el = /** @type {HTMLElement | null} */ (document.querySelector(`dialog[open] ${button}`));
-        el?.click();
-        return !el;
+        if (!el || el.closest('dialog') !== /** @type {any} */ (window).__question) return true;
+        el.click();
+        return false;
       }, yes ? '#confirm-modal-ok' : '#confirm-modal-cancel');
       return asked;
     },

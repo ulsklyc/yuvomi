@@ -5462,6 +5462,7 @@
                 "notStarted": "अभी तक कोई खुराक दर्ज नहीं"
             },
             "status": {
+                "missed": "छूट गई",
                 "taken": "ली गई",
                 "skipped": "छोड़ी गई",
                 "pending": "लंबित"
@@ -5520,6 +5521,8 @@
             },
             "allTitle": "सभी दवाइयाँ",
             "log": {
+                "showOlder": "पुरानी प्रविष्टियाँ दिखाएँ",
+                "empty": "अभी कोई प्रविष्टि नहीं है।",
                 "correct": "प्रविष्टि सुधारें: {{medication}}, {{time}}",
                 "editTitle": "प्रविष्टि सुधारें",
                 "statusLabel": "स्थिति",
@@ -6414,6 +6417,10 @@
         "ledgerLateDecayInsteadOf": "{{count}} के बजाय",
         "ledgerTaskReopenedNamed": "फिर से खोला गया: {{task}}",
         "progressLabel": "अगले इनाम की ओर प्रगति",
+        "goalSelectLabel": "किसके लिए बचत",
+        "goalAutomatic": "अगला इनाम (अपने-आप)",
+        "goalReady": "«{{reward}}» के लिए काफ़ी",
+        "goalProgressLabel": "लक्ष्य की ओर प्रगति",
         "noRewardsYet": "अभी कोई इनाम नहीं",
         "redeem": "भुनाएँ",
         "confirmRedeem": "भुनाएँ",

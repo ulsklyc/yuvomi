@@ -5732,6 +5732,7 @@
                 "notStarted": "Прийом ще не зафіксовано"
             },
             "status": {
+                "missed": "Проґавлено",
                 "taken": "Прийнято",
                 "skipped": "Пропущено",
                 "pending": "Очікує"
@@ -5790,6 +5791,8 @@
             },
             "allTitle": "Усі ліки",
             "log": {
+                "showOlder": "Показати давніші записи",
+                "empty": "Записів ще немає.",
                 "correct": "Виправити запис: {{medication}}, {{time}}",
                 "editTitle": "Виправити запис",
                 "statusLabel": "Статус",
@@ -6710,6 +6713,10 @@
         "ledgerLateDecayNote_many": "{{count}} днів прострочення",
         "ledgerTaskReopenedNamed": "Знову відкрито: {{task}}",
         "progressLabel": "Прогрес до наступної винагороди",
+        "goalSelectLabel": "Збираю на",
+        "goalAutomatic": "Наступна винагорода (автоматично)",
+        "goalReady": "Вистачає на «{{reward}}»",
+        "goalProgressLabel": "Прогрес до мети",
         "noRewardsYet": "Нагород ще немає",
         "redeem": "Обміняти",
         "confirmRedeem": "Обміняти",

@@ -5462,6 +5462,7 @@
                 "notStarted": "Chưa ghi nhận liều nào"
             },
             "status": {
+                "missed": "Đã lỡ",
                 "taken": "Đã dùng",
                 "skipped": "Đã bỏ qua",
                 "pending": "Đang chờ"
@@ -5520,6 +5521,8 @@
             },
             "allTitle": "Tất cả thuốc",
             "log": {
+                "showOlder": "Hiển thị mục cũ hơn",
+                "empty": "Chưa có mục nào.",
                 "correct": "Sửa mục: {{medication}}, {{time}}",
                 "editTitle": "Sửa mục",
                 "statusLabel": "Trạng thái",
@@ -6414,6 +6417,10 @@
         "ledgerLateDecayInsteadOf": "thay vì {{count}}",
         "ledgerTaskReopenedNamed": "Đã mở lại: {{task}}",
         "progressLabel": "Tiến độ đến phần thưởng tiếp theo",
+        "goalSelectLabel": "Đang để dành cho",
+        "goalAutomatic": "Phần thưởng tiếp theo (tự động)",
+        "goalReady": "Đủ để đổi “{{reward}}”",
+        "goalProgressLabel": "Tiến độ đến mục tiêu",
         "noRewardsYet": "Chưa có phần thưởng",
         "redeem": "Đổi",
         "confirmRedeem": "Đổi",

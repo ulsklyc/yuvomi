@@ -5462,6 +5462,7 @@
                 "notStarted": "Henüz alım kaydı yok"
             },
             "status": {
+                "missed": "Kaçırıldı",
                 "taken": "Alındı",
                 "skipped": "Atlandı",
                 "pending": "Bekliyor"
@@ -5520,6 +5521,8 @@
             },
             "allTitle": "Tüm ilaçlar",
             "log": {
+                "showOlder": "Daha eski kayıtları göster",
+                "empty": "Henüz kayıt yok.",
                 "correct": "Kaydı düzelt: {{medication}}, {{time}}",
                 "editTitle": "Kaydı düzelt",
                 "statusLabel": "Durum",
@@ -6414,6 +6417,10 @@
         "ledgerLateDecayInsteadOf": "{{count}} yerine",
         "ledgerTaskReopenedNamed": "Yeniden açıldı: {{task}}",
         "progressLabel": "Bir sonraki ödüle ilerleme",
+        "goalSelectLabel": "Biriktirdiğim ödül",
+        "goalAutomatic": "Sıradaki ödül (otomatik)",
+        "goalReady": "“{{reward}}” için yeterli",
+        "goalProgressLabel": "Hedefe ilerleme",
         "noRewardsYet": "Henüz ödül yok",
         "redeem": "Kullan",
         "confirmRedeem": "Kullan",

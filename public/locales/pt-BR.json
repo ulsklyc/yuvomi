@@ -5462,6 +5462,7 @@
                 "notStarted": "Nenhuma dose registrada ainda"
             },
             "status": {
+                "missed": "Esquecido",
                 "taken": "Tomado",
                 "skipped": "Ignorado",
                 "pending": "Pendente"
@@ -5520,6 +5521,8 @@
             },
             "allTitle": "Todos os medicamentos",
             "log": {
+                "showOlder": "Mostrar registros mais antigos",
+                "empty": "Ainda não há registros.",
                 "correct": "Corrigir registro: {{medication}}, {{time}}",
                 "editTitle": "Corrigir registro",
                 "statusLabel": "Estado",
@@ -6567,6 +6570,10 @@
         "ledgerLateDecayInsteadOf": "em vez de {{count}}",
         "ledgerTaskReopenedNamed": "Reaberta: {{task}}",
         "progressLabel": "Progresso para o próximo prêmio",
+        "goalSelectLabel": "Juntando para",
+        "goalAutomatic": "Próximo prêmio (automático)",
+        "goalReady": "Suficiente para “{{reward}}”",
+        "goalProgressLabel": "Progresso para a meta",
         "noRewardsYet": "Nenhum prêmio cadastrado",
         "redeem": "Resgatar",
         "confirmRedeem": "Confirmar resgate",

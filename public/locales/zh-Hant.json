@@ -5462,6 +5462,7 @@
                 "notStarted": "尚未記錄任何服藥"
             },
             "status": {
+                "missed": "漏服",
                 "taken": "已服用",
                 "skipped": "已跳過",
                 "pending": "待處理"
@@ -5520,6 +5521,8 @@
             },
             "allTitle": "所有藥物",
             "log": {
+                "showOlder": "顯示更早的記錄",
+                "empty": "尚無記錄。",
                 "correct": "更正記錄：{{medication}}，{{time}}",
                 "editTitle": "更正記錄",
                 "statusLabel": "狀態",
@@ -6414,6 +6417,10 @@
         "ledgerLateDecayInsteadOf": "而非 {{count}}",
         "ledgerTaskReopenedNamed": "已重新開啟：{{task}}",
         "progressLabel": "距下一個獎勵的進度",
+        "goalSelectLabel": "正在存點換",
+        "goalAutomatic": "下一個獎勵（自動）",
+        "goalReady": "已足夠兌換「{{reward}}」",
+        "goalProgressLabel": "距目標的進度",
         "noRewardsYet": "暫無獎品",
         "redeem": "兌換",
         "confirmRedeem": "兌換",

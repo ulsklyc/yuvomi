@@ -20,7 +20,7 @@
  * registrieren test/test-browser-loader.mjs selbst.
  */
 import { setPermissions, clearPermissions } from '../public/permissions.ts';
-import { apiStub, installGlobals, settle, stage } from './overview-harness/stage.js';
+import { apiStub, installGlobals, settle, stage, orCleanUp } from './overview-harness/stage.js';
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeElement */
 /** @typedef {import('./overview-harness/stage.js').StageOptions} StageOptions */
@@ -116,12 +116,20 @@ export async function renderDocuments({
     __openModal: (/** @type {unknown} */ opts) => { opened.push(opts); },
     ...hooks,
   });
-  setPermissions({ admin: false, modules: { documents: access }, widgets: {}, capabilities: {} });
-  const { render } = await import('../public/pages/documents/index.ts');
-  pageState = (await import('../public/pages/documents/state.ts')).state;
-  pageStart ??= { ...pageState, selected: null, expanded: null };
-  await render(/** @type {any} */ (container), { user: /** @type {any} */ (user) });
-  await settle(40);
+  const restore = () => {
+    resetPageState(pageState);
+    clearPermissions();
+    restoreHooks();
+    s.restore();
+  };
+  await orCleanUp(restore, async () => {
+    setPermissions({ admin: false, modules: { documents: access }, widgets: {}, capabilities: {} });
+    const { render } = await import('../public/pages/documents/index.ts');
+    pageState = (await import('../public/pages/documents/state.ts')).state;
+    pageStart ??= { ...pageState, selected: null, expanded: null };
+    await render(/** @type {any} */ (container), { user: /** @type {any} */ (user) });
+    await settle(40);
+  });
   return {
     container, doc: s.doc, asked: api.asked, bodies, opened, stage: s, state: pageState,
     /**
@@ -166,12 +174,7 @@ export async function renderDocuments({
       config.onSave?.(panel);
       return { panel, config };
     },
-    restore() {
-      resetPageState(pageState);
-      clearPermissions();
-      restoreHooks();
-      s.restore();
-    },
+    restore,
   };
 }
 
