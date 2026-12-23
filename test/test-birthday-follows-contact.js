@@ -131,6 +131,24 @@ test('other edits in Birthdays, the same date sent back included, keep it follow
   assert.equal(byId(birthday.id).notes, 'cake');
 });
 
+test('an update that names no date (null, empty) changes none and keeps it following', async () => {
+  for (const birth_date of [null, '']) {
+    const { contact, birthday } = await imported('1980-02-03');
+    await call('PUT', `/birthdays/${birthday.id}`, { birth_date, notes: 'cake' });
+    assertDate(birthday.id, '1980-02-03');
+    await call('PUT', `/contacts/${contact.id}`, { birthday: '1981-04-05' });
+    assertDate(birthday.id, '1981-04-05');
+    // The year goes with "year unknown", and does not come back without a date that has one.
+    await call('PUT', `/birthdays/${birthday.id}`, { birth_date, year_unknown: true });
+    assertDate(birthday.id, '2000-04-05', 1);
+    const res = await fetch(`${baseUrl}/birthdays/${birthday.id}`, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ birth_date, year_unknown: false }),
+    });
+    assert.equal(res.status, 400);
+    assertDate(birthday.id, '2000-04-05', 1);
+  }
+});
+
 test('a hand-made link does not follow, and re-linking ends the following', async () => {
   const contact = await call('POST', '/contacts', { name: 'Hand Linked', category: 'misc', birthday: '1980-02-03' });
   const manual = await call('POST', '/birthdays', { name: 'Hand Linked', birth_date: '1970-01-01', contact_id: contact.id });
