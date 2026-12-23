@@ -256,7 +256,7 @@ export function handleBulkDelete(taskIds: Array<number | string>, container: HTM
     message: t('tasks.bulkDeleted'),
     commit: async ({ keepalive }) => {
       // Erinnerungen gehen mit der Aufgabe - serverseitig, siehe
-      // deleteTaskWithUndo() in components/task-detail.js.
+      // deleteTaskWithUndo() in components/task-detail.ts.
       // Je Aufgabe: schon geloescht ist ein Erfolg (#1909).
       await Promise.all(taskIds.map(async (id) => {
         try {

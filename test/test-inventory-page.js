@@ -343,7 +343,7 @@ test('E3: das Detail setzt kurze Angaben zweispaltig, wenn die SPALTE es traegt'
     const savedHtmlElement = globalThis.HTMLElement;
     globalThis.HTMLElement = /** @type {any} */ (MiniElement);
     try {
-      const dv = await import('../public/components/detail-view.js');
+      const dv = await import('../public/components/detail-view.ts');
       const pane = globalThis.document.createElement('div');
       const item = { ...itemRow(), notes: 'Ecke links' };
       dv.openDetailView({ title: 'Fernseher', pane, rowLayout: 'inline', sections: inventory.renderItemDetail(item, { timeline: [] }, () => {}, false) });

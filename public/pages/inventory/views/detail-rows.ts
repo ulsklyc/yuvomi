@@ -187,7 +187,7 @@ function photoDetailNode(photoData: string | null | undefined) {
 /**
  * Die Belege fuer die Detailansicht. Sie gehoeren dem Dokumente-Modul: bei
  * `documents: none` gibt es keine Zeile, jeder Link ginge ins 403 (dieselbe
- * Antwort wie attachmentLinksNode in components/document-attach.js). Ohne
+ * Antwort wie attachmentLinksNode in components/document-attach.ts). Ohne
  * Leserecht kommt vom Server `attachments: null` (#1358) - dann gibt es keine
  * Zeile und keinen Hinweis; eine Zeile ohne ID wird nie zum Link.
  */
@@ -214,7 +214,7 @@ export function renderItemDetail(item: InventoryItem, history: ItemHistory | nul
   // GEGLIEDERT STATT DREIZEHN LOSER ZEILEN (R10 L3, A6 P3-3). Oben, was das
   // Ding ist und wo es steht; darunter benannte Gruppen wie die Abschnitte
   // einer Kontaktkarte - Kauf, Garantie und Fristen, Zustand, Belege. Eine
-  // Gruppe ohne Inhalt faellt samt Titel weg (detail-view.js, detailGroupEl).
+  // Gruppe ohne Inhalt faellt samt Titel weg (detail-view.ts, detailGroupEl).
   return [
     { icon: 'image', label: t('inventory.photoLabel'), node: photoDetailNode(item.photo_data) },
     { icon: item.category_icon, label: t('inventory.categoryLabel'), value: itemCategoryLabel(item) },

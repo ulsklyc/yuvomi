@@ -67,7 +67,7 @@ export function toggleRowHtml({
   const iconHtml = icon ? moduleIconHTML(icon) : '';
   // The ink is computed, not set. `--color-ink-on-vivid` holds for CURATED tones whose
   // lightness is known; a freely chosen colour has no guaranteed ink. The avatar stack
-  // (components/user-multi-select.js) does the same computation, and two answers to the same
+  // (components/user-multi-select.ts) does the same computation, and two answers to the same
   // question would be the split that #891 cleaned up in three places.
   const swatchHex = swatchColor ? safeHexColor(swatchColor) : null;
   const swatchHtml = swatchHex

@@ -122,11 +122,11 @@ test('Registrierung: Modulschalter, Dispatch, Beschriftung und Ton sind verdraht
   }
 });
 
-// Die Rechteverwaltung (settings/pages/admin-permissions.js) nennt die Kachel
+// Die Rechteverwaltung (settings/pages/admin-permissions.ts) nennt die Kachel
 // beim selben Namen wie die Uebersicht. Ihre Beschriftung ist nicht exportiert
 // (WIDGET_LABEL_KEYS, widgetLabel), deshalb bleibt hier der Text-Leser.
 test('Registrierung: die Rechteverwaltung nennt die Kachel beim selben Namen', () => {
-  const admin = src('../public/settings/pages/admin-permissions.js');
+  const admin = src('../public/settings/pages/admin-permissions.ts');
   assert.match(admin, /pantry: 'dashboard\.pantryExpiringTitle'/, 'die Rechteverwaltung nennt die Kachel beim selben Namen');
 });
 

@@ -112,7 +112,7 @@ const GRID_PRESS_SLOP = 10;
  * Bis hier legte JEDER Klick auf leere Zeit einen Termin an. Gemessen oeffnete
  * damit der natuerlichste Weg, eine Leseansicht zu schliessen - daneben
  * klicken -, das Formular „Neuer Termin" (R16 fing das nur fuer den offenen
- * Popover ab, detail-view.js). Apples Kalender trennt Lesen und Anlegen: am
+ * Popover ab, detail-view.ts). Apples Kalender trennt Lesen und Anlegen: am
  * Mac legt ein DOPPELKLICK auf leere Zeit an, am iPhone ein LANGES DRUECKEN.
  * Ein Einzelklick oder Tipp tut nichts, ausser Offenes zu schliessen. Der
  * sichtbare Weg bleibt „+ Termin" (FAB bzw. angedockte Pille) und das Kuerzel n.

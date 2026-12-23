@@ -28,7 +28,7 @@ export function typeById(id: number | null | undefined) {
  * UI-Entsprechung dazu, nicht die Sperre selbst: ohne sie trug die Seite fuer
  * einen Nur-lesen-Nutzer vier Kopfknoepfe, jedes Zeilenmenue und jeden
  * Typ-Knopf voll bedienbar, und JEDER dieser Wege endete erst im ausgefuellten
- * Formular an einem 403. Zum Vergleich: components/task-detail.js.
+ * Formular an einem 403. Zum Vergleich: components/task-detail.ts.
  *
  * Als Funktion und nicht als Konstante, weil ein Rechtewechsel (Admin passt
  * Modulrechte an) ohne Reload ankommt und jedes Re-Render neu fragen soll.

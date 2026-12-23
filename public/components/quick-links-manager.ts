@@ -475,7 +475,7 @@ function openQuickLinkForm(link: QuickLink | null, onDone: FormDone): void {
    * gesucht werden muss. Wer ein eigenes Bild will, sagt das ausdrücklich. */
   const onSymbol = async (event: Event) => {
     const trigger = event.currentTarget as HTMLElement;
-    const { openIconPicker } = await import('/components/icon-picker.js');
+    const { openIconPicker } = await import('/components/icon-picker.ts');
     const chosen = await openIconPicker(state.iconName, { owner: trigger });
     if (chosen === undefined) return;
     state.iconName = chosen;

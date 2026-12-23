@@ -40,7 +40,7 @@ globalThis.document = globalThis.document ?? {
 
 // Der Loader stubt die Mehrfachauswahl fuer die Seiten weg; diese Suite prueft
 // genau deren Markup und reicht deshalb die echte Komponente durch.
-const { renderUserMultiSelect } = await import('../public/components/user-multi-select.js');
+const { renderUserMultiSelect } = await import('../public/components/user-multi-select.ts');
 globalThis.__renderUserMultiSelect = renderUserMultiSelect;
 
 const { setHouseholdSize } = await import('../public/utils/household.ts');
@@ -537,7 +537,7 @@ test('privacy: with one member, the protective fields stay while another account
   }
 });
 
-const { __test: icsSettings } = await import('../public/settings/pages/personal-calendar-subscriptions.js');
+const { __test: icsSettings } = await import('../public/settings/pages/personal-calendar-subscriptions.ts');
 
 test('settings: saving a calendar subscription keeps a stored assignee that is not on offer', () => {
   // Die Personen laden im Knopf nach (settings/assignee-menu.ts). Bis dahin -
@@ -674,7 +674,7 @@ test('task dialog: whoever created the entry does not count as an assigned perso
 // bei 390px drei Chip-Zeilen; der Vorname reicht, wenn ALLE ihn teilen, und der
 // volle Name bleibt der zugaengliche Name des Chips.
 test('R19: tragen alle denselben Nachnamen, zeigt der Chip den Vornamen - der volle Name bleibt im Namen', async () => {
-  const { sharedSurname } = await import('../public/components/user-multi-select.js');
+  const { sharedSurname } = await import('../public/components/user-multi-select.ts');
   const family = [
     { id: 1, display_name: 'Alex Johnson' }, { id: 2, display_name: 'Leo Johnson' }, { id: 3, display_name: 'Linda Johnson' },
   ];
@@ -717,7 +717,7 @@ test('R21: die Mehrfachwahl fuehrt keinen Niemand-Chip, nur die Einzelwahl', asy
 // Scheibe und Vorname. Kanon ist die letzte, gebaut von personChipsHtml().
 
 test('personChipsHtml: Alle vorn als Text, je Person Scheibe + Vorname, der Nachname nur fuer die Vorlesehilfe', async () => {
-  const { sharedSurname } = await import('../public/components/user-multi-select.js');
+  const { sharedSurname } = await import('../public/components/user-multi-select.ts');
   globalThis.__sharedSurname = sharedSurname;
   const { personChipsHtml } = await import('../public/utils/filter-sheet.ts');
   try {

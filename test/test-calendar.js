@@ -6673,7 +6673,7 @@ test('Seitenleiste: Kalender und Personen sind dieselben Bausteine und Zustaende
 // Chip-Zeile, "Als Naechstes" lag unter der Falz (Scroll 1123/831 bei
 // 1600x900). Und der Mini-Monat zeigte heute in Azur, das Raster in Violett.
 await test('Re-Kritik: Personen-Chips ohne geteilten Nachnamen; heute ist im Mini-Monat und im Raster dieselbe Farbe', async () => {
-  const echt = await import('../public/components/user-multi-select.js');
+  const echt = await import('../public/components/user-multi-select.ts');
   const vorherSurname = globalThis.__sharedSurname;
   globalThis.__sharedSurname = echt.sharedSurname;
   const st = calendarHelpers.state;
