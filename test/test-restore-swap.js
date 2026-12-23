@@ -1815,8 +1815,8 @@ test('#1441 alle vier Anbieter-Callbacks laufen durch refuseWhileRestoring und w
   const gate = handlers.indexOf(refuseWhileRestoring);
   assert.ok(gate >= 0 && gate < handlers.length - 1, 'GET /oidc/callback laeuft nicht durch refuseWhileRestoring');
   const callbacks = [
-    ['../server/routes/calendar/google.js', "router.get('/google/callback', refuseWhileRestoring,"],
-    ['../server/routes/calendar/outlook.js', "router.get('/outlook/callback', refuseWhileRestoring,"],
+    ['../server/routes/calendar/google.js', "router.get('/google/callback', requireAdmin, refuseWhileRestoring,"],
+    ['../server/routes/calendar/outlook.js', "router.get('/outlook/callback', requireAdmin, refuseWhileRestoring,"],
     ['../server/routes/document-storage-google-drive.js', "router.get('/callback', requireAdmin, refuseWhileRestoring,"],
   ];
   for (const [file, line] of callbacks) {

@@ -94,7 +94,7 @@ router.get('/outlook/auth', requireAdmin, refuseWhileRestoring, validateRequest(
  * und stößt einen initialen Push an.
  * Query: ?code=...&state=...
  */
-router.get('/outlook/callback', refuseWhileRestoring, validateRequest(), async (req, res) => {
+router.get('/outlook/callback', requireAdmin, refuseWhileRestoring, validateRequest(), async (req, res) => {
   try {
     const { code, error, state } = req.query;
     if (error) return res.redirect('/settings?sync_error=outlook');

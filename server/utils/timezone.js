@@ -186,6 +186,16 @@ export function hasExplicitZone(value) {
 }
 
 /**
+ * Nennt der Text einen Zeitpunkt oder Tag, den es gibt? `2026-99-99` aus einer
+ * eingelesenen Datei hat die Form eines Datums und ist keins.
+ * @param {unknown} value
+ * @returns {boolean}
+ */
+export function isReadableStamp(value) {
+  return typeof value === 'string' && !Number.isNaN(Date.parse(value));
+}
+
+/**
  * Ein gespeicherter Termin-Zeitpunkt als Millisekunden seit Epoch.
  *
  * Zonenlose Werte werden in der Haushaltszone gelesen - das ist die Uhr, die
