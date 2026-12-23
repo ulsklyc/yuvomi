@@ -317,20 +317,28 @@ function renderAreasHint(container: HTMLElement, modules: string[] | null | unde
 }
 
 /**
- * Jedes Laden bekommt eine Nummer, `drawnGeneration` ist die juengste, die schon
+ * Jedes Laden bekommt eine Nummer, `drawn` ist die juengste, die schon
  * gezeichnet hat. Ein aelteres zeichnet danach nichts mehr, weder seine Liste noch
  * seinen Fehler: sonst nimmt ein spaeter neuer Versuch das eben angelegte Tablett
  * samt Kopplungscode wieder weg. Verglichen wird mit dem GEZEICHNETEN Stand, nicht
  * mit dem zuletzt begonnenen Laden: scheitert dieses, gilt das aeltere weiter.
+ * Gezaehlt wird je Container: ein Laden der schon verlassenen Seite darf der neu
+ * geoeffneten ihre Antwort nicht nehmen.
  */
-let loadGeneration = 0;
-let drawnGeneration = 0;
+const loads = new WeakMap<HTMLElement, { last: number; drawn: number }>();
 
-async function reload(container: HTMLElement, generation = ++loadGeneration) {
+function loadsOf(container: HTMLElement) {
+  let state = loads.get(container);
+  if (!state) loads.set(container, state = { last: 0, drawn: 0 });
+  return state;
+}
+
+async function reload(container: HTMLElement, generation = ++loadsOf(container).last) {
   const res = await api.get('/displays');
   const displays: Display[] = res.data ?? [];
-  if (generation < drawnGeneration) return displays;
-  drawnGeneration = generation;
+  const state = loadsOf(container);
+  if (generation < state.drawn) return displays;
+  state.drawn = generation;
   renderAreasHint(container, res.area_modules);
   renderList(container, displays);
   window.lucide?.createIcons({ el: container });
@@ -343,11 +351,11 @@ async function reload(container: HTMLElement, generation = ++loadGeneration) {
  * die niemand hat (#3431).
  */
 async function load(container: HTMLElement): Promise<void> {
-  const generation = ++loadGeneration;
+  const generation = ++loadsOf(container).last;
   try {
     await reload(container, generation);
   } catch (err) {
-    if (generation < drawnGeneration) return;
+    if (generation < loadsOf(container).drawn) return;
     // Die Liste ist ein <ul>, der Kasten steht deshalb in einem Eintrag.
     const item = document.createElement('li');
     item.append(createRetryState({

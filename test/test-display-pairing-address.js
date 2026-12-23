@@ -70,7 +70,7 @@ test('every locale carries both steps', async () => {
 /**
  * The page after a failed first load, with a retry on its way and a tablet
  * created meanwhile. GET /displays is answered by hand, in the order of `gets`.
- * @param {(page: { list: any, gets: Array<{ resolve: (body: unknown) => void, reject: (err: Error) => void }>, hint: any }) => Promise<void>} fn
+ * @param {(page: { doc: any, list: any, gets: Array<{ resolve: (body: unknown) => void, reject: (err: Error) => void }>, hint: any }) => Promise<void>} fn
  */
 const withRetryAndNewTablet = (fn) => withStage({ globals: { Event: PlainEvent } }, async ({ doc }) => {
   /** @type {any[]} */
@@ -93,7 +93,7 @@ const withRetryAndNewTablet = (fn) => withStage({ globals: { Event: PlainEvent }
     container.querySelector('#display-form').dispatchEvent(new PlainEvent('submit', { preventDefault() {} }));
     await settle();
     assert.equal(gets.length, 3, 'first load, retry, reload after creating');
-    await fn({ list, gets, hint: container.querySelector('#display-areas-hint') });
+    await fn({ doc, list, gets, hint: container.querySelector('#display-areas-hint') });
   } finally {
     restore();
   }
@@ -130,4 +130,20 @@ test('when the reload after creating fails, the retry before it still counts', (
   gets[1].resolve({ data: [TABLET], area_modules: ['calendar'] });
   await settle();
   assert.deepEqual(shown(list), { tablets: ['8'], failure: false });
+}));
+
+test('a load of a sheet that was closed meanwhile does not empty the sheet that is open', () => withRetryAndNewTablet(async ({ doc, gets }) => {
+  // The sheet is left while the save runs and opened again: a new container, its own first load.
+  doc.body.insertAdjacentHTML('beforeend', '<div id="again"></div>');
+  const again = /** @type {any} */ (doc.querySelector('#again'));
+  const reopened = page.render(again);
+  // The closed sheet asks after the open one, and is answered first.
+  const closed = doc.querySelector('#page');
+  closed.querySelector('#display-list button').click();
+  assert.equal(gets.length, 5, 'the open sheet, then the closed one');
+  gets[4].resolve({ data: [TABLET], area_modules: ['calendar'] });
+  await settle();
+  gets[3].resolve({ data: [TABLET], area_modules: ['calendar'] });
+  await reopened;
+  assert.deepEqual(shown(again.querySelector('#display-list')), { tablets: ['8'], failure: false });
 }));
