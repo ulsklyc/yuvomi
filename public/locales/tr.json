@@ -2339,7 +2339,7 @@
         "apiTokenNeverExpires": "Son kullanma tarihi yok",
         "apiTokenLastUsed": "Son kullanım",
         "apiTokenNeverUsed": "Hiç kullanılmadı",
-        "apiTokenScopeHint": "Belirtecin neyi okuyup değiştirebileceğini seçin. Kapalıyken seçilen kişinin yapabildiği her şeyi yapabilir.",
+        "apiTokenScopeHint": "Belirtecin neyi okuyup değiştirebileceğini seçin. Yalnızca yöneticilere ayrılmış ayarlar bu durumda ona kapalı kalır. Kapalıyken seçilen kişinin yapabildiği her şeyi yapabilir.",
         "apiTokenScopeFull": "Tam erişim (sınırlama yok)",
         "apiTokenScopeLimit": "Seçili modüllerle sınırla",
         "apiTokenScopeRead": "Okuma",
@@ -3694,6 +3694,7 @@
         "icsErrorPrivateAddress": "Bu adres özel bir ağda bulunuyor ve güvenlik nedeniyle alınmıyor. Herkese açık bir adres kullan.",
         "icsErrorHttpStatus": "Adres bir takvim vermedi (yanıt {{status}}). Adresi kontrol et veya daha sonra yeniden dene.",
         "icsErrorTooLarge": "Bu adresteki takvim {{limit_mb}} MB'tan büyük ve alınamıyor.",
+        "icsErrorTooManyEvents": "Takvimde çok fazla etkinlik veya tekrar var ve içe aktarılmıyor.",
         "backupRestoreErrorFileEmpty": "Seçilen dosya boş. Yuvomi’nin indirdiği yedek dosyasını seç. Burada hiçbir şey değiştirilmedi.",
         "backupRestoreErrorNotYuvomi": "Dosya bir veritabanı, ama Yuvomi’ye ait değil. Yuvomi’nin indirdiği bir yedek dosyası seç. Burada hiçbir şey değiştirilmedi.",
         "backupRestoreErrorNewerVersion": "Bu yedek Yuvomi’nin daha yeni bir sürümünden geliyor. Önce Yuvomi’yi güncelle, sonra geri yükle. Burada hiçbir şey değiştirilmedi.",
@@ -3998,6 +3999,7 @@
         "contactLinkLabel": "Kişiye bağla",
         "contactLinkNone": "Hiçbiri",
         "contactLinkHint": "İki kayıt böylece birbirine yönlendirir. Tarih ayrı kalır.",
+        "contactLinkHintFollows": "Burada değiştirene kadar tarih kişiyi takip eder.",
         "contactSuggestLabel": "Kişi",
         "contactSuggestValue": "Aynı ada sahip bir kişi var ama bağlı değil.",
         "linkContact": "Bağla",
@@ -5437,6 +5439,7 @@
             "deleteConfirmDetail": "Onaylanmış tüm alımlar da silinir ve uyum değerlendirmesi bundan sonra onlarsız hesaplanır. Bunların hiçbiri geri getirilemez.",
             "doseSaved": "Kayıt güncellendi.",
             "doseError": "Kayıt kaydedilemedi.",
+            "endDateInvalid": "Geçerli bir tarih girin veya alanı boş bırakın.",
             "nameRequired": "Ad zorunludur.",
             "noMeds": "Henüz ilaç yok.",
             "logTitle": "Alım kaydı",
@@ -5462,6 +5465,7 @@
                 "pending": "Bekliyor"
             },
             "badge": {
+                "ended": "Sona erdi",
                 "prn": "Gerektiğinde",
                 "inactive": "Pasif"
             },
@@ -5471,6 +5475,8 @@
                 "out": "Bitti"
             },
             "field": {
+                "endDate": "Şu tarihe kadar al",
+                "endDateHint": "Alınacağı son gün. Sonrasında doz ve hatırlatma olmaz.",
                 "name": "Ad",
                 "dosageText": "Doz",
                 "form": "Form",

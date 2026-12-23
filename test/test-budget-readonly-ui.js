@@ -50,7 +50,7 @@ globalThis.localStorage = globalThis.localStorage ?? { getItem: () => null, setI
 const { installMiniDom } = await import('./mini-dom.js');
 const miniDomAbraeumen = installMiniDom();
 
-const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
 const { pathAccess } = await import('../public/utils/module-access.ts');
 const { budgetDoor: budget } = await import('./budget-door.js');
 const { __test: plans } = await import('../public/pages/budget/plans.ts');
@@ -980,7 +980,7 @@ const belegLink = (id, name, art = 'preview') => (node) => (
 test('Buchung: die Leseansicht zeigt jeden Wert des Bearbeiten-Dialogs', async () => {
   const previousFormatLocale = globalThis.__formatLocale;
   globalThis.__formatLocale = 'de-DE';
-  const echt = await import('../public/components/user-multi-select.js');
+  const echt = await import('../public/components/user-multi-select.ts');
   const vorher = { ...budget.state };
   const vorherPicker = globalThis.__renderUserMultiSelect;
   globalThis.__renderUserMultiSelect = echt.renderUserMultiSelect;
@@ -1187,7 +1187,7 @@ test('Inventar-Formular: verknuepfte Buchungen und ihre Knoepfe nur mit Leserech
   // Ohne `budget: read` liefert der Server keine verknuepften Buchungen, und
   // jedes Nachschlagen einer Buchung antwortet 404. "Keine verknuepften
   // Buchungen" waere dann falsch, und "Buchung hinzufuegen" endete im Fehler -
-  // Abschnitt und Knoepfe fallen weg (Regel 1 in utils/module-access.js).
+  // Abschnitt und Knoepfe fallen weg (Regel 1 in utils/module-access.ts).
   const { __test: inventory } = await import('../public/pages/inventory/index.ts');
   const gegenstand = { id: 7, name: 'Kamera', category: 'other', status: 'active', condition: 'good', linked_entries: [], linked_entries_total: 0, attachments: [] };
   const markup = (modules, mode) => withAccess(modules, () => markupOf(inventory.buildItemForm({ mode, item: mode === 'edit' ? gegenstand : null }).view));

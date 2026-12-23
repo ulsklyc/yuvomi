@@ -340,7 +340,7 @@ export function answerOptionsModal(name, picked) {
  * @returns {Promise<T>}
  */
 export async function asAdmin(fn) {
-  const { setPermissions, clearPermissions } = await import('../../public/permissions.js');
+  const { setPermissions, clearPermissions } = await import('../../public/permissions.ts');
   setPermissions({ admin: true, modules: {}, widgets: {}, capabilities: {} });
   try {
     return await fn();

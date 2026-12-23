@@ -58,7 +58,7 @@
  * der Desktop-Grenze zieht die gemeinsame Content-Spalte. */
 #cal-body {
   padding-bottom: var(--space-4);
-  /* Waagerecht gehoert der Kontakt der Zeitraum-Geste (utils/period-swipe.js),
+  /* Waagerecht gehoert der Kontakt der Zeitraum-Geste (utils/period-swipe.ts),
    * senkrecht dem Scrollen. `pan-y` haelt die waagerechte Bewegung vom Browser
    * fern, damit die Geste ihr touchmove abbrechen darf; `pinch-zoom` MUSS
    * mit, sonst verwirft Chromium das Aufziehen und den Zwei-Finger-Bildlauf
@@ -101,11 +101,11 @@
 }
 
 /* Das Hereingleiten des neuen Zeitraums (`.period-swipe-in--next/--prev`) steht
- * in layout.css: der Wisch (utils/period-swipe.js) blaettert seit R17 auch den
+ * in layout.css: der Wisch (utils/period-swipe.ts) blaettert seit R17 auch den
  * Monat im Budget, und dieses Stylesheet laedt nur mit dem Kalender. */
 
 /* Ansichtswechsel Monat/Woche/Tag/Agenda: raeumlich per View Transition
- * (R19, calendar.js viewSwapDirection + utils/content-swap.js swapRegion, die
+ * (R19, calendar.js viewSwapDirection + utils/content-swap.ts swapRegion, die
  * Regeln stehen als `region-swap` in layout.css). */
 
 /* Mobil liegt unter dem Raster die schwebende Tab-Kapsel mit ihrer eigenen
@@ -373,7 +373,7 @@
  * keinen Titel — er füllt das Shell mit Monats-Navigation (cal-toolbar__* unten).
  * Die Mobile-Wrap-Regeln weiter unten bleiben kalender-spezifisch. */
 /* `.cal-toolbar__nav` (samt Akzentfarbe der Pfeile) ist entfallen (R19): kein
- * Markup traegt die Klasse mehr, die Pfeile kommen aus utils/period-stepper.js
+ * Markup traegt die Klasse mehr, die Pfeile kommen aus utils/period-stepper.ts
  * und stehen neutral wie in jedem Zeitraum-Kopf. */
 .cal-toolbar__label {
   font-size: var(--text-base);
@@ -591,7 +591,7 @@
    * `:not(:has(...))` traegt, als Ganzes weg: die Suche blieb ein Feld in
    * voller Breite, und die eine Zeile, fuer die der kompakte Kopf da ist,
    * brach um. Hier traegt dieselbe Icon-Form den Stand "Begriff steht" als
-   * Klasse (`is-filled`, utils/page-search.js haelt sie nach). Die
+   * Klasse (`is-filled`, utils/page-search.ts haelt sie nach). Die
    * Ansichtswahl bleibt daneben stehen - sie auszublenden braucht den
    * Elternselektor; das aufgeklappte Feld teilt sich dann die Zeile. */
   @supports not selector(:has(*)) {
@@ -846,9 +846,9 @@
    * stummes Auf/Ab-Zeichen, und wer filtern wollte, musste erst ins Menue.
    *
    * Blaettern geht eingeklappt weiter: per Wisch (period-swipe.js), per Taste
-   * (j/k und Pfeiltasten, router.js) und ueber das Ansichtsmenue, das die
+   * (j/k und Pfeiltasten, shell/router/shortcuts.ts) und ueber das Ansichtsmenue, das die
    * gefalteten Pfeile als Eintraege aufnimmt (`data-collapse-fold`,
-   * wireCollapsingHeader in utils/ux.js). "Heute" liegt schon auf dem Wert;
+   * wireCollapsingHeader in utils/collapsing-header.ts). "Heute" liegt schon auf dem Wert;
    * ohne Pfeile deckt er das ganze Label, ein Tipp darauf springt zurueck.
    * Steht man im laufenden Zeitraum, ist er verborgen und inert - dort gibt
    * es nichts zurueckzusetzen. Die Lupe faltet nicht: sie ist ein Feld. */
@@ -2021,7 +2021,7 @@
   --scrollport-pad: var(--space-2);
 }
 
-/* Liste + Detail der Agenda (R10 L5; Baustein utils/master-detail.js). Die
+/* Liste + Detail der Agenda (R10 L5; Baustein utils/master-detail.ts). Die
  * Geometrie gehoert der Shell (layout.css `.split-view`); #cal-body polstert
  * ab 1024px schon selbst, die Detailspalte braucht deshalb kein zweites
  * Seitenpolster an ihrer rechten Kante. */
@@ -2052,7 +2052,7 @@
 
 /* Die Schaetzhoehe eines Tages ausser Sicht - EINE Zahl fuer zwei Stellen:
  * `contain-intrinsic-size` oben und den Platzhalter eines Tages, der im
- * ersten Aufbau erst nachkommt (R23 S11, utils/row-fill.js). So hat der
+ * ersten Aufbau erst nachkommt (R23 S11, utils/row-fill.ts). So hat der
  * Bildlauf vom ersten Bild an dieselbe Laenge wie danach. */
 .agenda-view {
   --agenda-day-estimate: 160px;
@@ -2541,7 +2541,7 @@
  * Calendar-Modal Content-Styles (Overlay/Panel via shared modal.js)
  * -------------------------------------------------------- */
 
-/* Farbauswahl: der geteilte Baustein steht in layout.css (utils/color-picker.js,
+/* Farbauswahl: der geteilte Baustein steht in layout.css (utils/color-picker.ts,
    Critique R24 E6); hier nur der Erben-Swatch des Termins. */
 /* "Keine eigene Farbe" - der Termin leiht sich die der zugewiesenen Person
    (#891). Er traegt bewusst keinen Farbwert, sondern zeigt als einziger Swatch
@@ -3764,7 +3764,7 @@
  * -------------------------------------------------------- */
 
 /* Der Knopf selbst ist seit R17 (Z1) der geteilte `filterButtonHtml`
- * (utils/filter-sheet.js, Regeln `.page-filter-btn*` in layout.css): Zahl als
+ * (utils/filter-sheet.ts, Regeln `.page-filter-btn*` in layout.css): Zahl als
  * Badge, Modulton als Tinte, dieselbe Kopf-Icon-Form wie Lupe und „...". Hier
  * stand bis dahin eine Kopie mit eigener Badge-Klasse - das Vorbild, von dem
  * der Baustein abgeschrieben war, lief neben ihm her. */

@@ -2,7 +2,7 @@
  * Modul: Rezepte als Programm (Phase 4, Rezepte PR 3).
  * Zweck: Die echte `render()` aus public/pages/recipes/index.ts zeichnet in den
  *        Baum aus test/fake-dom.js (test/recipes-harness.js), mit dem ECHTEN
- *        Baustein utils/master-detail.js. Gemessen wird, was die Seite tut: was
+ *        Baustein utils/master-detail.ts. Gemessen wird, was die Seite tut: was
  *        ein abgeschaltetes Modul wegnimmt und nicht mehr abfragt, wann der
  *        Sammelknopf der Zuordnung steht, was unter der Schwelle NICHT
  *        ausgewaehlt wird, was Dialoge zeigen und an den Server schicken.
@@ -293,6 +293,19 @@ test('Die Suche ist ein Feld im Kopf, und die Trailing-Zone der Kuechen-Leiste t
     const search = at(container, '.page-toolbar .page-search');
     for (const cls of ['page-toolbar__center', 'page-search--field']) assert.ok(search.classList.contains(cls), cls);
     assert.ok(at(container, '.kitchen-tabs-bar__trailing > .recipes-search-toggle'), 'der Schalter steht in der Leiste, nicht im Kopf');
+  });
+});
+
+test('Ein Fall ueber 200 ms: die Zahlen der Kuechen-Leiste kommen, ohne zu den Abrufen der Seite zu zaehlen', async () => {
+  await withRecipes({ summary: { shopping: { open: 4 } } }, async ({ container, asked, bodies, background }) => {
+    const badge = at(container, '.kitchen-tabs-bar [data-tab-id="/shopping"] .sub-tab__badge');
+    const [before, bodiesBefore] = [asked.length, bodies.length];
+    // Die Leiste fragt 200 ms nach dem Zeichnen (refreshKitchenBadges).
+    for (let i = 0; i < 100 && !badge.textContent; i += 1) await new Promise((r) => { setTimeout(r, 20); });
+    assert.equal(badge.textContent, '4', 'der Einkauf traegt seine Zahl');
+    assert.equal(background.length, 1);
+    assert.match(background[0], /^\/kitchen\/summary\?today=/);
+    assert.deepEqual([asked.length, bodies.length], [before, bodiesBefore], 'wer den letzten Abruf der Seite liest, liest nicht den der Leiste');
   });
 });
 

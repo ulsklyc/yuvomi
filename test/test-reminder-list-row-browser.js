@@ -14,7 +14,7 @@
  * WARUM IM BROWSER. Wie breit "Einkaufsliste" in der Auswahl steht und ob eine
  * Flex-Reihe umbricht, weiss nur der Browser. Die Sonde braucht dafuer weder
  * Server noch Anmeldung: eine statische Seite mit den ECHTEN Stylesheets und
- * dem Markup, das `buildReminderRow()` (public/settings/pages/sync-reminders.js)
+ * dem Markup, das `buildReminderRow()` (public/settings/pages/sync-reminders.ts)
  * und `createSettingRow()` (public/settings/components.ts) bauen. Dass dieses
  * Markup noch das der Seite ist, haelt der erste Test.
  *
@@ -138,25 +138,19 @@ function assertReadable(rows, where) {
   assert.equal(bad.length, 0, `${where}: ${bad.length} von ${rows.length} Messungen mit gequetschter Auswahl oder Ueberlauf\n  ${sample.join('\n  ')}`);
 }
 
-test('die Sonde misst das Markup, das sync-reminders.js und createSettingRow() bauen', () => {
-  const page = readFileSync(join(ROOT, 'public/settings/pages/sync-reminders.js'), 'utf8');
-  assert.ok(page.includes("wrapper.className = 'caldav-reminder-item';"), 'die Listenzeile heisst anders');
-  assert.ok(page.includes("select.className = 'form-input caldav-reminder-module';"), 'die Modulwahl heisst anders');
-  assert.ok(page.includes("toggle.className = 'caldav-reminder-checkbox';"), 'der Schalter heisst anders');
+test('die Sonde misst das Markup, das sync-reminders.ts und createSettingRow() bauen', () => {
+  const page = readFileSync(join(ROOT, 'public/settings/pages/sync-reminders.ts'), 'utf8');
+  assert.ok(page.includes('<div class="caldav-reminder-item"></div>'), 'die Listenzeile heisst anders');
+  assert.ok(page.includes('<select class="form-input caldav-reminder-module"'), 'die Modulwahl heisst anders');
+  assert.ok(page.includes('class="caldav-reminder-checkbox"'), 'der Schalter heisst anders');
   // Seit #2316 steht die Personenwahl als dritter Geschwister in der Zeile. Die
-  // Sonde fuehrt Einkaufslisten, und dort ist sie verborgen (`hidden`).
-  assert.ok(page.includes('wrapper.append(row, select, assignees);'), 'Name samt Schalter, Modulwahl und Personenwahl stehen nicht mehr als Geschwister in der Zeile');
+  // Sonde fuehrt Einkaufslisten, und dort ist sie verborgen (`hidden`,
+  // test-settings-sync-browser.js).
+  assert.ok(page.includes('draw(wrapper, html`${row}${select}${assignees}${readOnlyNote'), 'Name samt Schalter, Modulwahl und Personenwahl stehen nicht mehr als Geschwister in der Zeile');
   assert.ok(page.includes("triggerClass: 'form-input caldav-reminder-assignees',"), 'die Personenwahl heisst anders');
-  assert.ok(page.includes("trigger.hidden = list.targetModule !== 'tasks';"), 'die Personenwahl steht auch neben einer Einkaufsliste');
-  assert.ok(page.includes("note.className = 'caldav-calendar-source caldav-reminder-note';"), 'der Nur-lesbar-Hinweis heisst anders');
-  assert.ok(page.includes("list.className = 'caldav-calendars-list';"), 'die Liste heisst anders');
-  const components = readFileSync(join(ROOT, 'public/settings/components.ts'), 'utf8');
-  for (const cls of [
-    "row.className = 'settings-setting-row form-row';",
-    "copy.className = 'settings-setting-row__copy form-row__copy';",
-    "title.className = 'settings-setting-row__label form-row__label';",
-    "controlContainer.className = 'settings-setting-row__control form-row__control';",
-  ]) assert.ok(components.includes(cls), `createSettingRow() baut anders: ${cls}`);
+  assert.ok(page.includes('class="caldav-calendar-source caldav-reminder-note"'), 'der Nur-lesbar-Hinweis heisst anders');
+  assert.ok(page.includes('class="caldav-calendars-list"'), 'die Liste heisst anders');
+  // Die Klassen der Zeile aus createSettingRow() haelt test-settings-components-browser.js.
 });
 
 test('die Sonde erkennt eine gequetschte Auswahl: die alte Regel faellt auf', async () => {

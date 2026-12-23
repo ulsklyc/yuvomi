@@ -15,6 +15,7 @@
  *
  * Erasable TS syntax only.
  */
+import { medicationEndedOn } from '../../public/shared/medication-end.ts';
 import { utcToWall } from '../utils/timezone.js';
 
 export interface MissedDoseInput {
@@ -35,7 +36,7 @@ export function isMissedDose(log: MissedDoseInput, { todayKey, timeZone, medicat
   const planned = log.scheduled_at.slice(0, 16);
   const day = planned.slice(0, 10);
   if (day >= todayKey) return false;
-  if (medication.end_date && day > medication.end_date) return false;
+  if (medicationEndedOn(medication, day)) return false;
   if (schedule?.start_date && day < schedule.start_date) return false;
   if (schedule?.end_date && day > schedule.end_date) return false;
   // `created_at` is UTC, `scheduled_at` the household's wall clock.

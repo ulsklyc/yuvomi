@@ -8,9 +8,10 @@ import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { draw, foreign, type Markup } from '/utils/lit-draw.ts';
 import { addLocalDays, todayKey } from '/shared/date.ts';
-import { installPopoverMenus } from '/utils/popover-menu.js';
-import { personSwitcherMarkup } from '/utils/health-person-switcher.js';
-import { refillState } from '/utils/health-meds.js';
+import { installPopoverMenus } from '/utils/popover-menu.ts';
+import { personSwitcherMarkup } from '/utils/health-person-switcher.ts';
+import { refillState } from '/utils/health-meds.ts';
+import { medicationEndedOn } from '/shared/medication-end.ts';
 import { emptyHintHTML } from '/utils/empty-state.ts';
 import { healthState, healthHooks } from '../state.ts';
 import type { MedicationRow, MedicationScheduleRow, MedicationLogRow } from '../types.ts';
@@ -225,13 +226,16 @@ export function medCardMarkup(med: MedicationRow) {
   const own = canEditFor(meds.personId, meds.meId);
 
   const badges = [];
+  const ended = medicationEndedOn(med, todayKey());
+  if (ended) badges.push(html`<span class="tag health-med-badge--muted">${t('health.meds.badge.ended')}</span>`);
   if (!med.active) badges.push(html`<span class="tag health-med-badge--muted">${t('health.meds.badge.inactive')}</span>`);
   if (med.prn) badges.push(html`<span class="tag">${t('health.meds.badge.prn')}</span>`);
 
   let stock: Markup = nothing;
   if (rf.level !== 'none') {
     const unit = med.stock_unit ? ` ${med.stock_unit}` : '';
-    const warn = rf.below;
+    // A finished course needs no refill (#1942).
+    const warn = rf.below && !ended;
     const warnLabel = rf.level === 'out' ? t('health.meds.stock.out') : t('health.meds.stock.low');
     stock = html`
       <div class="health-med-card__stock${warn ? ' is-warn' : ''}">
@@ -241,7 +245,7 @@ export function medCardMarkup(med: MedicationRow) {
       </div>`;
   }
 
-  const cls = `health-med-card${med.active ? '' : ' is-inactive'}`;
+  const cls = `health-med-card${med.active && !ended ? '' : ' is-inactive'}`;
   const inner = html`
       <div class="health-med-card__head">
         <span class="health-med-card__name">${med.name}</span>

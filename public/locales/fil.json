@@ -2541,7 +2541,7 @@
         "apiTokenNeverExpires": "Walang pag-expire",
         "apiTokenLastUsed": "Huling ginamit",
         "apiTokenNeverUsed": "Hindi pa nagagamit",
-        "apiTokenScopeHint": "Piliin kung ano ang puwedeng basahin o baguhin ng token. Kapag naka-off, magagawa nito ang lahat ng puwedeng gawin ng napiling tao.",
+        "apiTokenScopeHint": "Piliin kung ano ang puwedeng basahin o baguhin ng token. Mananatiling sarado rito ang mga setting na para lamang sa mga administrator. Kapag naka-off, magagawa nito ang lahat ng puwedeng gawin ng napiling tao.",
         "apiTokenScopeFull": "Buong access (walang limitasyon)",
         "apiTokenScopeLimit": "Limitahan sa mga napiling modyul",
         "apiTokenScopeRead": "Magbasa",
@@ -3712,6 +3712,7 @@
         "icsErrorPrivateAddress": "Nasa pribadong network ang address na ito at hindi kinukuha para sa seguridad. Gumamit ng address na naaabot ng publiko.",
         "icsErrorHttpStatus": "Walang ibinigay na kalendaryo ang address (sagot {{status}}). Tingnan ang address o subukan muli mamaya.",
         "icsErrorTooLarge": "Mas malaki sa {{limit_mb}} MB ang kalendaryo sa address na ito at hindi ito makukuha.",
+        "icsErrorTooManyEvents": "Masyadong maraming kaganapan o pag-uulit ang kalendaryo at hindi ito ii-import.",
         "backupRestoreErrorFileEmpty": "Walang laman ang napiling file. Piliin ang backup file na na-download ng Yuvomi. Walang binago rito.",
         "backupRestoreErrorNotYuvomi": "Database ang file, pero hindi galing sa Yuvomi. Pumili ng backup file na na-download ng Yuvomi. Walang binago rito.",
         "backupRestoreErrorNewerVersion": "Galing ang backup na ito sa mas bagong bersyon ng Yuvomi. I-update muna ang Yuvomi, saka ito i-restore. Walang binago rito.",
@@ -3957,6 +3958,7 @@
         "contactLinkLabel": "I-link sa contact",
         "contactLinkNone": "Wala",
         "contactLinkHint": "Magtuturo na ang dalawang entry sa isa't isa. Hiwalay pa rin ang petsa.",
+        "contactLinkHintFollows": "Sumusunod ang petsa sa contact hanggang baguhin mo ito rito.",
         "contactSuggestLabel": "Contact",
         "contactSuggestValue": "May contact na kapareho ng pangalan pero hindi naka-link.",
         "linkContact": "I-link",
@@ -5437,6 +5439,7 @@
             "deleteConfirmDetail": "Kasama nitong mawawala ang bawat nakumpirmang dosis, at kakalkulahin na ang mga bilang ng pagsunod nang wala ang mga ito. Wala sa mga ito ang maibabalik.",
             "doseSaved": "Na-update ang entry.",
             "doseError": "Hindi ma-save ang entry.",
+            "endDateInvalid": "Maglagay ng wastong petsa o iwanang blangko ang patlang.",
             "nameRequired": "Kailangan ang pangalan.",
             "noMeds": "Wala pang gamot.",
             "logTitle": "Talaan ng pag-inom",
@@ -5462,6 +5465,7 @@
                 "pending": "Bukas"
             },
             "badge": {
+                "ended": "Tapos na",
                 "prn": "Kung kinakailangan",
                 "inactive": "Hindi aktibo"
             },
@@ -5471,6 +5475,8 @@
                 "out": "Ubos na"
             },
             "field": {
+                "endDate": "Inumin hanggang",
+                "endDateHint": "Ang huling araw ng pag-inom. Pagkatapos nito, wala nang dosis o paalala.",
                 "name": "Pangalan",
                 "dosageText": "Dosis",
                 "form": "Anyo",

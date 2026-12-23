@@ -8,8 +8,8 @@ import { closeModal, refocusAfterRender, captureModalContext, isOwnModalOpen, be
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { fieldDefault, foreign } from '/utils/lit-draw.ts';
-import { rowMenuHtml } from '/utils/row-action.js';
-import { sortableSet, restoreOrder } from '/utils/sortable.js';
+import { rowMenuHtml } from '/utils/row-action.ts';
+import { sortableSet, restoreOrder } from '/utils/sortable.ts';
 import { colorPickerHtml } from '/utils/color-picker.ts';
 import { state, subsState, subsHooks, pageOwner } from '../state.ts';
 import { categoryLabel, paymentMethodLabel, readOnly } from '../common.ts';

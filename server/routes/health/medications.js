@@ -239,7 +239,10 @@ router.get('/medications', validateRequest(), (req, res) => {
   const activeBit = toBit(req.query.active);
   if (activeBit !== undefined) { sql += ' AND m.active = ?'; params.push(activeBit); }
 
-  sql += ' ORDER BY m.active DESC, m.name COLLATE NOCASE ASC, m.id DESC';
+  // Current medications first; switched-off and ended ones (#1942, past their
+  // last day on the household's calendar) after them.
+  sql += ' ORDER BY (m.active = 1 AND (m.end_date IS NULL OR m.end_date >= ?)) DESC, m.name COLLATE NOCASE ASC, m.id DESC';
+  params.push(todayKey(db.get()));
   const meds = db.get().prepare(sql).all(...params);
   attachPlansAndLogs(meds, req.query);
   res.json({ data: meds });
@@ -254,8 +257,9 @@ router.post('/medications', validateRequest(), (req, res) => {
   const form       = v.str(b.form, 'form', { max: MAX_UNIT, required: false });
   const stockUnit  = v.str(b.stock_unit, 'stock_unit', { max: MAX_UNIT, required: false });
   const note       = v.str(b.note, 'note', { max: v.MAX_TEXT, required: false });
+  const endDate    = v.date(b.end_date, 'end_date');
 
-  const errors = v.collectErrors([name, dosageText, form, stockUnit, note]);
+  const errors = v.collectErrors([name, dosageText, form, stockUnit, note, endDate]);
 
   // Optionaler Einnahmeplan (#2054): das Formular legt ein neues Medikament
   // und seine Zeitfenster in EINEM Request an. Vorher waren es mehrere, und
@@ -291,13 +295,13 @@ router.post('/medications', validateRequest(), (req, res) => {
   const medId = withTx(db.get(), () => {
     const result = db.get().prepare(`
       INSERT INTO medications (user_id, name, dosage_text, form, active, prn, stock_qty, stock_unit, refill_threshold, note, visibility,
-                               min_interval_hours, prn_dose_qty)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                               min_interval_hours, prn_dose_qty, end_date)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(owner.ownerId, name.value, dosageText.value, form.value,
            active === undefined ? 1 : active, prn === undefined ? 0 : prn,
            b.stock_qty ?? null, stockUnit.value, b.refill_threshold ?? null, note.value,
            b.visibility || defaultVisibilityFor(db.get(), owner.ownerId, 'meds'),
-           b.min_interval_hours ?? null, b.prn_dose_qty ?? null);
+           b.min_interval_hours ?? null, b.prn_dose_qty ?? null, endDate.value);
     for (const sched of schedules) insertSchedule(result.lastInsertRowid, sched);
     return result.lastInsertRowid;
   });
@@ -336,6 +340,7 @@ router.patch('/medications/:id', validateRequest(), (req, res) => {
   // null laesst die Sichtbarkeit stehen; die Schalter sind true/false oder 1/0 (Schema).
   if (b.visibility)                     fields.visibility = b.visibility;
   if (b.active !== undefined)           fields.active = toBit(b.active);
+  if (b.end_date !== undefined)         { const r = v.date(b.end_date, 'end_date'); checks.push(r); if (!r.error) fields.end_date = r.value; }
   if (b.prn !== undefined)              fields.prn = toBit(b.prn);
   if (b.min_interval_hours !== undefined) fields.min_interval_hours = b.min_interval_hours;
   if (b.prn_dose_qty !== undefined)       fields.prn_dose_qty = b.prn_dose_qty;

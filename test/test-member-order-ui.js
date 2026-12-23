@@ -1,6 +1,6 @@
 /**
  * Test: Haushaltsreihenfolge in den Familien-Einstellungen (#1644), Oberflaeche
- * Zweck: Laedt die echte Seite (public/settings/pages/admin-family.js) ueber
+ * Zweck: Laedt die echte Seite (public/settings/pages/admin-family.ts) ueber
  *        den Browser-Loader und prueft, WER einen Griff bekommt und wie ein
  *        Schritt die Folge aendert:
  *          - Griffe nur fuer einen Administrator, nur an Haushaltsmitgliedern
@@ -30,7 +30,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 globalThis.window = globalThis.window ?? {};
 
-const { __test: family } = await import('../public/settings/pages/admin-family.js');
+const { __test: family } = await import('../public/settings/pages/admin-family.ts');
 
 const ADMIN = { id: 1, role: 'admin' };
 const MEMBER = { id: 2, role: 'member' };
@@ -67,7 +67,7 @@ function render(users, currentUser) {
   const list = fakeList();
   const hint = { hidden: true };
   const container = { querySelector: (sel) => ({ '#members-list': list, '#members-order-hint': hint }[sel] ?? null) };
-  family.renderMemberList(container, users, currentUser.id, currentUser);
+  family.renderMemberList(/** @type {any} */ (container), users, currentUser.id, currentUser);
   return { list, hint };
 }
 
@@ -148,7 +148,7 @@ test('timetable: patterns, overrides and extra shifts are grouped in the househo
 });
 
 test('wiring: drag and arrow keys share one persistence path, and the route takes the full list', () => {
-  const source = readFileSync(path.join(ROOT, 'public/settings/pages/admin-family.js'), 'utf8');
+  const source = readFileSync(path.join(ROOT, 'public/settings/pages/admin-family.ts'), 'utf8');
   assert.match(source, /onEnd: \(evt\) => persistMemberOrder\(container, currentUser, users, evt\?\.item\)/);
   assert.match(source, /persistMemberOrder\(ctx\.container, ctx\.currentUser, ctx\.users, row\)/);
   assert.match(source, /api\.patch\('\/family\/members\/reorder', \{ order \}\)/);
@@ -175,7 +175,7 @@ test('R20: Anlegen und Einladen nennen die Kinder-Startrechte genau bei der Roll
     };
     const hint = { id: hintId, hidden: true };
     const panel = { querySelector: (sel) => (sel === `#${selectId}` ? select : sel === `#${hintId}` ? hint : null) };
-    family.bindChildStartHint(panel, selectId, hintId);
+    family.bindChildStartHint(/** @type {any} */ (panel), selectId, hintId);
     assert.equal(hint.hidden, true, 'Erwachsene: kein Hinweis');
     assert.equal(attrs['aria-describedby'], undefined);
     select.value = 'child';
@@ -243,8 +243,8 @@ test('#1997: Erfolg nach Dialogwechsel - Mitglied anlegen und bearbeiten schlies
     '#edit-member-avatar-color': { value: '#123456' }, '#edit-member-family-role': { value: 'other' },
   };
   const WEGE = [
-    ['Mitglied anlegen', () => familyDialog(() => family.openAddMemberModal(container, users[0], [...users]), '#add-member-form', NEU)],
-    ['Mitglied bearbeiten', () => familyDialog(() => family.openEditMemberModal(users[1], users[0], [...users], container), '#edit-member-form', BEARBEITET)],
+    ['Mitglied anlegen', () => familyDialog(() => family.openAddMemberModal(/** @type {any} */ (container), users[0], [...users]), '#add-member-form', NEU)],
+    ['Mitglied bearbeiten', () => familyDialog(() => family.openEditMemberModal(users[1], users[0], [...users], /** @type {any} */ (container)), '#edit-member-form', BEARBEITET)],
   ];
   try {
     for (const [name, vorbereiten] of WEGE) {
@@ -300,7 +300,7 @@ test('R24: Einladen - Name zuerst, nach dem Erstellen [Fertig][Link kopieren], k
   assert.ok(foot.indexOf('invite-done') < foot.indexOf('invite-link-copy'), '[Fertig] vor [Link kopieren]');
   assert.equal((html.match(/id="invite-link-copy"/g) || []).length, 1, 'genau ein Kopieren-Knopf');
 
-  const source = readFileSync(path.join(ROOT, 'public/settings/pages/admin-family.js'), 'utf8');
+  const source = readFileSync(path.join(ROOT, 'public/settings/pages/admin-family.ts'), 'utf8');
   const submit = source.slice(source.indexOf("form.addEventListener('submit'", source.indexOf('function openInviteModal(')), source.indexOf("panel.querySelector('#invite-done')"));
   assert.match(submit, /form\.hidden = true;/, 'das Formular tritt nach dem Erstellen ab');
   assert.match(submit, /#cancel-add-invite, \.modal-panel__footer \[type=submit\]'\)\) el\.hidden = true/);

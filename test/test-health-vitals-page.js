@@ -14,11 +14,11 @@ import test from 'node:test';
 const {
   computeVitalSeries,
   vitalMetric,
-} = await import('../public/utils/health-vitals.js');
+} = await import('../public/utils/health-vitals.ts');
 
 const { installMiniDom } = await import('./mini-dom.js');
-const { setPermissions, clearPermissions } = await import('../public/permissions.js');
-const vitalsModule = await import('../public/utils/health-vitals.js');
+const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
+const vitalsModule = await import('../public/utils/health-vitals.ts');
 const { __test: health } = await import('../public/pages/health/index.ts');
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeElement */
@@ -256,7 +256,7 @@ test('R21 D6: die Vitalwerte-Seite zeigt keine leere Kachel mehr - auf keiner Br
 test('R16: die Seite blaettert ueber die Bausteine, nicht ueber eigene Kalenderrechnung', async (t) => {
   const { vitalPeriodText } = await import('../public/pages/health/views/vital-sheet.ts');
   const { dateRangeText } = await import('../public/utils/date-format.ts');
-  const { weekSummary, stepActivityAnchor } = await import('../public/utils/health-activity.js');
+  const { weekSummary, stepActivityAnchor } = await import('../public/utils/health-activity.ts');
   const heute = '2026-12-07';
   for (const range of /** @type {const} */ (['day', 'week', 'month', 'year'])) {
     await vitalSeite(t, {}, ({ container }) => {

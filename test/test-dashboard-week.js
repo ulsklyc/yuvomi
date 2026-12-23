@@ -51,7 +51,7 @@ const { __test: dash } = await import('../public/pages/dashboard/index.ts');
 // Tolerant geladen: fehlt das Modul, sollen die Tests EINZELN rot werden und
 // nicht die ganze Datei beim Import - sonst waere Teil 1 nie gegen den
 // unveraenderten Stand gelaufen.
-const { buildWeekStrip } = await import('/utils/week-strip.js').catch(() => ({}));
+const { buildWeekStrip } = await import('/utils/week-strip.ts').catch(() => ({}));
 
 function withHouseholdZone(fn) {
   tz.setDisplayTimeZone(HOUSEHOLD);

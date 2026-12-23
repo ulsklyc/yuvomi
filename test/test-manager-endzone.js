@@ -37,8 +37,10 @@ globalThis.customElements = {
   get(name) { return defined.get(name); },
 };
 
-await import('../public/components/category-manager.js');
-await import('../public/components/tag-manager.js');
+await import('../public/components/category-manager/index.ts');
+const { groupSection } = await import('../public/components/category-manager/markup.ts');
+const { moveCategory } = await import('../public/components/category-manager/reorder.ts');
+await import('../public/components/tag-manager.ts');
 const CategoryManager = defined.get('yuvomi-category-manager');
 const TagManager = defined.get('yuvomi-tag-manager');
 // The test hooks take partial rows and fake nodes on purpose, as they did when the page was untyped JS; the parts themselves are typed.
@@ -46,8 +48,8 @@ const { __test: subscriptions } = /** @type {any} */ (await import('../public/pa
 // The quick-links manager renders with lit-html since Phase 3, P2: lit-html needs a real DOM
 // (TreeWalker, <template>) and does not load on test/mini-dom.js. Its cases here moved to the
 // browser (test:quick-links-browser, test:component-harness) - see each former case below.
-const { sortableSet } = await import('../public/utils/sortable.js');
-const { __test: family } = await import('../public/settings/pages/admin-family.js');
+const { sortableSet } = await import('../public/utils/sortable.ts');
+const { __test: family } = await import('../public/settings/pages/admin-family.ts');
 
 // ---------------------------------------------------------------------------
 // Lesen des Markups
@@ -123,7 +125,7 @@ function categoryManager(cats, opts = {}) {
 
 test('Kategorien: Zeile endet [Mehr][Griff], Umbenennen/Auf/Ab/Loeschen im Menue, Loeschen danger', () => {
   const manager = categoryManager([{ key: 'a', name: 'Lebensmittel' }, { key: 'b', name: 'Wohnen' }, { key: 'c', name: 'Freizeit' }]);
-  const rows = rowsOf(manager._groupSectionHtml({ key: '', labelKey: '' }), 'cat-row');
+  const rows = rowsOf(markupOf(groupSection(manager, { key: '', labelKey: '' })), 'cat-row');
   assert.equal(rows.length, 3);
   rows.forEach((row, i) => {
     const zone = endzone(row);
@@ -144,7 +146,7 @@ test('Kategorien: Zeile endet [Mehr][Griff], Umbenennen/Auf/Ab/Loeschen im Menue
 test('Kategorien: Unterkategorien tragen dieselbe Endzone', () => {
   const manager = categoryManager([{ key: 'a', name: 'Haushalt', type: 'expense', subcategories: [{ key: 's1', name: 'Strom' }, { key: 's2', name: 'Wasser' }] }],
     { supportsSubcategories: true, groups: [{ key: 'expense', labelKey: 'x', subcategories: true }] });
-  const html = manager._groupSectionHtml({ key: 'expense', labelKey: 'x', subcategories: true });
+  const html = markupOf(groupSection(manager, { key: 'expense', labelKey: 'x', subcategories: true }));
   const subRows = rowsOf(html, 'cat-subrow');
   assert.equal(subRows.length, 2);
   for (const row of subRows) {
@@ -163,7 +165,6 @@ test('Kategorien: Unterkategorien tragen dieselbe Endzone', () => {
 function reorderRig(keys) {
   const manager = categoryManager(keys.map((key) => ({ key, name: key.toUpperCase() })));
   manager._renderGroup = () => {};
-  manager._announceMove = () => {};
   const focused = [];
   const rows = new Map();
   for (const key of keys) {
@@ -200,7 +201,7 @@ test('Kategorien: Pfeiltasten am Griff verschieben die Zeile, der Fokus bleibt a
     assert.deepEqual(manager._cats.map((c) => c.key), ['b', 'a']);
     assert.deepEqual(focused, ['b:handle']);
     // Derselbe Schritt aus dem Menue gibt den Fokus an den Mehr-Knopf.
-    const menu = manager._move('b', 1);
+    const menu = moveCategory(manager, 'b', 1);
     await new Promise((r) => setImmediate(r));
     answers[1]();
     await menu;
@@ -249,7 +250,7 @@ test('Kategorien: ein Zug zur Zeit - ein zweiter Schritt waehrend der Anfrage en
 
 test('Tags: Zeile endet [Mehr] ohne Griff, Umbenennen und Entfernen (danger) im Menue', () => {
   const manager = new TagManager();
-  const row = manager._rowMarkup('einkauf', 4, 0);
+  const row = markupOf(manager._rowMarkup('einkauf', 4, 0));
   const zone = endzone(row);
   assertD10(zone, { sortable: false }, 'Tag-Zeile');
   assert.deepEqual(zone, ['more']);
@@ -398,7 +399,7 @@ test('Familie: Einladung widerrufen steht im Mehr-Menue (danger)', () => {
 // ---------------------------------------------------------------------------
 
 test('sortableSet: clear() gibt alle frei, eine nach dem Schliessen fertige Instanz stirbt sofort', async () => {
-  assert.equal(typeof sortableSet, 'function', 'utils/sortable.js exportiert sortableSet');
+  assert.equal(typeof sortableSet, 'function', 'utils/sortable.ts exportiert sortableSet');
   const destroyed = [];
   let release;
   const late = new Promise((r) => { release = r; });
@@ -511,8 +512,8 @@ function fakeList(ids, extra = {}) {
 }
 
 test('restoreOrder: haengt die Zeilen in die gespeicherte Folge zurueck', async () => {
-  const { restoreOrder } = await import('../public/utils/sortable.js');
-  assert.equal(typeof restoreOrder, 'function', 'utils/sortable.js exportiert restoreOrder');
+  const { restoreOrder } = await import('../public/utils/sortable.ts');
+  assert.equal(typeof restoreOrder, 'function', 'utils/sortable.ts exportiert restoreOrder');
   const list = fakeList([2, 1, 3]);
   restoreOrder(list, [1, 2, 3], (row) => row.dataset.id);
   assert.deepEqual(list.order(), ['1', '2', '3']);
@@ -600,8 +601,9 @@ test('Abos: die Sperre gilt je Liste - ein Zahlungsart-Zug neben einem haengende
 // Einstellungen > Navigation: Reihenfolge der Module (#2180)
 // ---------------------------------------------------------------------------
 
-const navigation = await import('../public/settings/pages/modules-navigation.js');
+const navigation = await import('../public/settings/pages/modules-navigation.ts');
 
+/** @returns {any} */
 function navRow(id, label, extra = {}) {
   return { type: 'built-in', id, orderId: id, section: 'plan', label, icon: 'calendar', enabled: true, hidden: false, locked: false, sortable: true, ...extra };
 }
@@ -726,11 +728,11 @@ function navRig(ids, { locked = [] } = {}) {
       drained.push({ order: list.order().join(','), saving: lock.saving });
     },
   });
-  reorder.adopt(list);
-  const press = (id, key) => reorder.onKeydown({ key, target: rows.get(id).parts.handle, preventDefault() {} });
+  reorder.adopt(/** @type {any} */ (list));
+  const press = (id, key) => reorder.onKeydown(/** @type {any} */ ({ key, target: rows.get(id).parts.handle, preventDefault() {} }));
   const pick = (id, which) => {
     const item = rows.get(id).parts[which];
-    return reorder.onClick({ target: { closest: () => item } });
+    return reorder.onClick(/** @type {any} */ ({ target: { closest: () => item } }));
   };
   return { list, rows, reorder, focused, answers, lock, toasts, drained, press, pick };
 }
@@ -770,7 +772,7 @@ test('Navigation: ein Zug zur Zeit - waehrend des Speicherns entfaellt ein Schri
   assert.deepEqual(list.order(), ['b', 'a', 'c']);
   // Waehrenddessen zieht jemand c nach oben (SortableJS haengt vor onEnd um).
   list.insertBefore(rows.get('c'), rows.get('b'));
-  assert.equal(await reorder.persist(list), null);
+  assert.equal(await reorder.persist(/** @type {any} */ (list)), null);
   assert.deepEqual(list.order(), ['b', 'a', 'c'], 'zurueck auf die Folge, die gerade speichert');
   assert.equal(answers.length, 1, 'kein zweiter Schreibversuch');
   answers[0].ok();

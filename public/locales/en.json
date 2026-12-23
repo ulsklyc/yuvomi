@@ -2493,7 +2493,7 @@
         "apiTokenNeverExpires": "No expiration",
         "apiTokenLastUsed": "Last used",
         "apiTokenNeverUsed": "Never used",
-        "apiTokenScopeHint": "Choose what the token may read or change. When off, it may do everything the selected person may do.",
+        "apiTokenScopeHint": "Choose what the token may read or change. Settings reserved for administrators then stay closed to it. When off, it may do everything the selected person may do.",
         "apiTokenScopeFull": "Full access (no scoping)",
         "apiTokenScopeLimit": "Limit to selected modules",
         "apiTokenScopeRead": "Read",
@@ -3694,6 +3694,7 @@
         "icsErrorPrivateAddress": "This address is on a private network and is not fetched for security reasons. Use a publicly reachable address.",
         "icsErrorHttpStatus": "The address did not deliver a calendar (response {{status}}). Check the address or try again later.",
         "icsErrorTooLarge": "The calendar at this address is larger than {{limit_mb}} MB and cannot be fetched.",
+        "icsErrorTooManyEvents": "The calendar has too many events or repetitions and is not imported.",
         "backupRestoreErrorFileEmpty": "The selected file is empty. Choose the backup file that Yuvomi downloaded. Nothing was changed here.",
         "backupRestoreErrorNotYuvomi": "The file is a database, but not a Yuvomi one. Choose a backup file that Yuvomi downloaded. Nothing was changed here.",
         "backupRestoreErrorNewerVersion": "This backup comes from a newer version of Yuvomi. Update Yuvomi first, then restore it. Nothing was changed here.",
@@ -3939,6 +3940,7 @@
         "contactLinkLabel": "Link to contact",
         "contactLinkNone": "None",
         "contactLinkHint": "Both entries then lead to each other. The date stays separate.",
+        "contactLinkHintFollows": "The date follows the contact until you change it here.",
         "contactSuggestLabel": "Contact",
         "contactSuggestValue": "A contact has the same name but is not linked.",
         "linkContact": "Link",
@@ -5437,6 +5439,7 @@
             "deleteConfirmDetail": "Every confirmed dose goes with it, and the adherence figures will be calculated without them from now on. None of it can be restored.",
             "doseSaved": "Entry updated.",
             "doseError": "Entry could not be saved.",
+            "endDateInvalid": "Enter a valid date or leave the field empty.",
             "nameRequired": "Name is required.",
             "noMeds": "No medications yet.",
             "logTitle": "Intake log",
@@ -5462,6 +5465,7 @@
                 "pending": "Open"
             },
             "badge": {
+                "ended": "Ended",
                 "prn": "As needed",
                 "inactive": "Inactive"
             },
@@ -5471,6 +5475,8 @@
                 "out": "Empty"
             },
             "field": {
+                "endDate": "Take until",
+                "endDateHint": "The last day it is taken. After that there are no doses or reminders.",
                 "name": "Name",
                 "dosageText": "Dosage",
                 "form": "Form",

@@ -8,14 +8,14 @@ import { t, formatTime } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
 import { html, nothing } from 'lit-html';
 import { foreign } from '/utils/lit-draw.ts';
-import { offerUndo } from '/utils/ux.js';
+import { offerUndo } from '/utils/undo-delete.ts';
 import { addLocalDays, todayKey } from '/shared/date.ts';
 import { zonedDateKey } from '/shared/timezone.ts';
 import { confirmModal, refocusAfterRender } from '/components/modal.js';
-import { rowMenuHtml } from '/utils/row-action.js';
-import { computeDueDoses, computeAdherence, medicationCountsToday, prnDoseState, splitRemaining, toLocalStamp, parseLogInstant, createDoseAttempts } from '/utils/health-meds.js';
+import { rowMenuHtml } from '/utils/row-action.ts';
+import { computeDueDoses, computeAdherence, medicationCurrentOn, prnDoseState, splitRemaining, toLocalStamp, parseLogInstant, createDoseAttempts } from '/utils/health-meds.ts';
 import { cardEmptyRowHtml } from '/utils/empty-state.ts';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { healthState, healthHooks } from '../state.ts';
 import type { MedicationRow, MedicationLogRow } from '../types.ts';
 import { fmtNum } from '../format.ts';
@@ -24,7 +24,7 @@ import { allLogsInRange, allSchedules, findLogForDose, meds } from './meds-model
 import { overview } from './overview-model.ts';
 import { reportError } from '../reload.ts';
 import { visibleRows } from '../undo-delete.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 export function dueTodayMarkup() {
   const today = todayKey();
@@ -174,7 +174,8 @@ function prnScope(scope: string) {
 
 /** Die aktiven Bedarfsmedikamente eines Tabs. */
 export function prnMeds(scope: string) {
-  return prnScope(scope).list.filter((m) => m.prn && medicationCountsToday(m));
+  const today = todayKey();
+  return prnScope(scope).list.filter((m) => m.prn && medicationCurrentOn(m, today));
 }
 
 /** Zeitpunkt lesbar: die Uhrzeit allein nur, wenn sie noch heute liegt. */
@@ -380,7 +381,7 @@ export async function handlePrnDose(btn: HTMLButtonElement) {
     // nach verlorener Antwort davon ab, doppelt zu buchen und abzuziehen. Er
     // gilt nur fuer den unmittelbaren Wiederholversuch: nach dem Wiederhol-
     // fenster oder dem naechsten Laden der Dosis-Daten ist ein Tipp eine neue
-    // Dosis mit neuem Schluessel (createDoseAttempts, utils/health-meds.js).
+    // Dosis mit neuem Schluessel (createDoseAttempts, utils/health-meds.ts).
     booked = await postDose(`prn:${medId}`, `/health/medications/${medId}/logs`, () => ({
       status: 'taken',
       // Wanduhrzeit, keine ISO-Zone: die Route kuerzt den Wert auf Minuten und
@@ -554,7 +555,7 @@ export function medLogHistoryMarkup() {
 /**
  * Offene Dosis-Buchungen (#2069): Schluessel und Rumpf eines Versuchs, dessen
  * Antwort ausblieb, bis die Wiederholung durch ist. Regeln in
- * utils/health-meds.js (createDoseAttempts).
+ * utils/health-meds.ts (createDoseAttempts).
  */
 export const doseAttempts = createDoseAttempts();
 

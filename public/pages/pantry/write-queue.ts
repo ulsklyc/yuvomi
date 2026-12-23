@@ -31,9 +31,10 @@ type PantryWriteKind = 'step' | 'take' | 'undo' | 'settle';
 /** The write a batch has on its way. */
 export interface PantryRunningWrite {
   kind: PantryWriteKind;
-  /** For a step: the intent's sequence number and the quantity it sends. */
+  /** For a step: the intent's sequence number, quantity, and optimistic-concurrency version it sends. */
   seq?: number;
   quantity?: number;
+  expectedVersion?: number | null;
   /** For a take or an undo: the amount it books (a parked step needs it, outbox.ts). */
   amount?: number;
   /** Whether this write already goes out with keepalive, or has a keepalive resend beside it. */

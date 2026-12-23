@@ -6,12 +6,13 @@
 import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { draw, foreign, type Markup } from '/utils/lit-draw.ts';
-import { createPageFab, setPageFabAction } from '/utils/fab.js';
-import { wireTablist } from '/utils/tablist.js';
-import { attachSegmentIndicator } from '/utils/segment-indicator.js';
-import { wireScrollFade, stagger } from '/utils/ux.js';
+import { createPageFab, setPageFabAction } from '/utils/fab.ts';
+import { wireTablist } from '/utils/tablist.ts';
+import { attachSegmentIndicator } from '/utils/segment-indicator.ts';
+import { wireScrollFade } from '/utils/scroll-fade.ts';
+import { stagger } from '/utils/stagger.ts';
 import { swapContent, swapRegion } from '/utils/content-swap.ts';
-import { renderSkeletonList } from '/utils/skeleton.js';
+import { renderSkeletonList } from '/utils/skeleton.ts';
 import { mountLoadError } from '/utils/empty-state.ts';
 import { state, rewardsState } from './state.ts';
 import { LEDGER, REWARDS_PATH, isHistoryPath, closeLedgerRoute } from './route.ts';
@@ -109,7 +110,7 @@ export function renderShell(container: HTMLElement) {
  * Jetzt bleibt stehen, was da ist, bis die Antwort kommt:
  *   - erster Aufbau der Seite: Skelett, dann gestaffelt einblenden;
  *   - Reiterwechsel (`direction`): der neue Reiter blendet in Schrittrichtung
- *     ein (utils/content-swap.js);
+ *     ein (utils/content-swap.ts);
  *   - Auffrischen nach einer Handlung: Tausch ohne Blende - die Bewegung traegt
  *     dort die betroffene Zeile selbst (`collapseRow` in decideRedemption).
  * `renderSeq` verwirft eine Antwort, die ein spaeterer Wechsel ueberholt hat. */

@@ -2504,7 +2504,7 @@
         "apiTokenNeverExpires": "Tanpa tanggal kedaluwarsa",
         "apiTokenLastUsed": "Terakhir digunakan",
         "apiTokenNeverUsed": "Belum pernah digunakan",
-        "apiTokenScopeHint": "Pilih apa yang boleh dibaca atau diubah token. Jika dimatikan, token boleh melakukan semua yang boleh dilakukan orang yang dipilih.",
+        "apiTokenScopeHint": "Pilih apa yang boleh dibaca atau diubah token. Pengaturan khusus administrator tetap tertutup baginya. Jika dimatikan, token boleh melakukan semua yang boleh dilakukan orang yang dipilih.",
         "apiTokenScopeFull": "Akses penuh (tanpa batasan)",
         "apiTokenScopeLimit": "Batasi ke modul terpilih",
         "apiTokenScopeRead": "Baca",
@@ -3712,6 +3712,7 @@
         "icsErrorPrivateAddress": "Alamat ini berada di jaringan pribadi dan demi keamanan tidak diambil. Gunakan alamat yang dapat diakses publik.",
         "icsErrorHttpStatus": "Alamat tidak memberikan kalender (respons {{status}}). Periksa alamatnya atau coba lagi nanti.",
         "icsErrorTooLarge": "Kalender di alamat ini lebih besar dari {{limit_mb}} MB dan tidak dapat diambil.",
+        "icsErrorTooManyEvents": "Kalender berisi terlalu banyak acara atau pengulangan dan tidak diimpor.",
         "backupRestoreErrorFileEmpty": "File yang dipilih kosong. Pilih file cadangan yang diunduh Yuvomi. Tidak ada yang diubah di sini.",
         "backupRestoreErrorNotYuvomi": "File ini adalah database, tetapi bukan milik Yuvomi. Pilih file cadangan yang diunduh Yuvomi. Tidak ada yang diubah di sini.",
         "backupRestoreErrorNewerVersion": "Cadangan ini berasal dari versi Yuvomi yang lebih baru. Perbarui Yuvomi terlebih dahulu, lalu pulihkan. Tidak ada yang diubah di sini.",
@@ -3957,6 +3958,7 @@
         "contactLinkLabel": "Tautkan ke kontak",
         "contactLinkNone": "Tidak ada",
         "contactLinkHint": "Kedua entri lalu saling mengarah. Tanggalnya tetap terpisah.",
+        "contactLinkHintFollows": "Tanggal mengikuti kontak sampai Anda mengubahnya di sini.",
         "contactSuggestLabel": "Kontak",
         "contactSuggestValue": "Ada kontak dengan nama yang sama, tetapi belum ditautkan.",
         "linkContact": "Tautkan",
@@ -5437,6 +5439,7 @@
             "deleteConfirmDetail": "Semua konsumsi yang sudah dikonfirmasi ikut hilang, dan kepatuhan minum obat dihitung tanpa data itu. Tidak ada yang bisa dipulihkan.",
             "doseSaved": "Entri diperbarui.",
             "doseError": "Entri tidak dapat disimpan.",
+            "endDateInvalid": "Masukkan tanggal yang valid atau kosongkan kolom.",
             "nameRequired": "Nama wajib diisi.",
             "noMeds": "Belum ada obat.",
             "logTitle": "Log konsumsi",
@@ -5462,6 +5465,7 @@
                 "pending": "Terbuka"
             },
             "badge": {
+                "ended": "Selesai",
                 "prn": "Jika perlu",
                 "inactive": "Tidak aktif"
             },
@@ -5471,6 +5475,8 @@
                 "out": "Habis"
             },
             "field": {
+                "endDate": "Diminum hingga",
+                "endDateHint": "Hari terakhir diminum. Setelah itu tidak ada dosis atau pengingat.",
                 "name": "Nama",
                 "dosageText": "Dosis",
                 "form": "Bentuk",

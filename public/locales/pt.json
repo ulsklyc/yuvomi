@@ -2339,7 +2339,7 @@
         "apiTokenNeverExpires": "Sem validade",
         "apiTokenLastUsed": "Última utilização",
         "apiTokenNeverUsed": "Nunca utilizado",
-        "apiTokenScopeHint": "Escolha o que o token pode ler ou alterar. Desativado, pode fazer tudo o que a pessoa selecionada pode.",
+        "apiTokenScopeHint": "Escolha o que o token pode ler ou alterar. As definições reservadas aos administradores ficam então fora do seu alcance. Desativado, pode fazer tudo o que a pessoa selecionada pode.",
         "apiTokenScopeFull": "Acesso total (sem restrições)",
         "apiTokenScopeLimit": "Limitar aos módulos selecionados",
         "apiTokenScopeRead": "Leitura",
@@ -3694,6 +3694,7 @@
         "icsErrorPrivateAddress": "Este endereço está numa rede privada e, por segurança, não é consultado. Usa um endereço acessível publicamente.",
         "icsErrorHttpStatus": "O endereço não entregou um calendário (resposta {{status}}). Verifica o endereço ou tenta novamente mais tarde.",
         "icsErrorTooLarge": "O calendário neste endereço tem mais de {{limit_mb}} MB e não pode ser obtido.",
+        "icsErrorTooManyEvents": "O calendário tem demasiados eventos ou repetições e não é importado.",
         "backupRestoreErrorFileEmpty": "O ficheiro selecionado está vazio. Escolhe o ficheiro de cópia de segurança que o Yuvomi transferiu. Nada foi alterado aqui.",
         "backupRestoreErrorNotYuvomi": "O ficheiro é uma base de dados, mas não do Yuvomi. Escolhe um ficheiro de cópia de segurança que o Yuvomi transferiu. Nada foi alterado aqui.",
         "backupRestoreErrorNewerVersion": "Esta cópia de segurança vem de uma versão mais recente do Yuvomi. Atualiza primeiro o Yuvomi e depois restaura-a. Nada foi alterado aqui.",
@@ -3998,6 +3999,7 @@
         "contactLinkLabel": "Ligar a um contacto",
         "contactLinkNone": "Nenhum",
         "contactLinkHint": "Assim as duas entradas remetem uma para a outra. A data mantém-se separada.",
+        "contactLinkHintFollows": "A data acompanha o contacto até a alterar aqui.",
         "contactSuggestLabel": "Contacto",
         "contactSuggestValue": "Um contacto tem o mesmo nome, mas não está ligado.",
         "linkContact": "Ligar",
@@ -5437,6 +5439,7 @@
             "deleteConfirmDetail": "Desaparecem também todas as tomas confirmadas, e a adesão passa a ser calculada sem elas. Nada disto pode ser recuperado.",
             "doseSaved": "Registo atualizado.",
             "doseError": "Não foi possível guardar o registo.",
+            "endDateInvalid": "Introduza uma data válida ou deixe o campo vazio.",
             "nameRequired": "O nome é obrigatório.",
             "noMeds": "Ainda sem medicamentos.",
             "logTitle": "Registo de tomas",
@@ -5462,6 +5465,7 @@
                 "pending": "Pendente"
             },
             "badge": {
+                "ended": "Terminado",
                 "prn": "Se necessário",
                 "inactive": "Inativo"
             },
@@ -5471,6 +5475,8 @@
                 "out": "Esgotado"
             },
             "field": {
+                "endDate": "Tomar até",
+                "endDateHint": "O último dia da toma. Depois disso não há doses nem lembretes.",
                 "name": "Nome",
                 "dosageText": "Dose",
                 "form": "Forma",

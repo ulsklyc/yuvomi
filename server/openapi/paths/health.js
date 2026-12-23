@@ -6,17 +6,14 @@ import {
   MAX_SCHEDULES_ON_CREATE, MAX_TYPE, MAX_UNIT, MEAL_TYPES, NUTRIENT_KEYS, NUTRITION_VISIBILITIES, PREVENTION_KINDS,
   SCOPE_KEY_PATTERN, FLAT_SCOPE_KEYS, VISIBILITIES,
 } from '../../services/health-fields.js';
-import {
-  BASAL_TEMP_UNITS, CERVIX_MUCUS_VALUES, CONTRACEPTION_VALUES, FLOW_VALUES, INTENSITY_LEVELS, INTIMACY_VALUES, MOOD_VALUES,
-  TEST_RESULT_VALUES,
-} from '../../../public/shared/health-cycle.js';
+import { BASAL_TEMP_UNITS, CERVIX_MUCUS_VALUES, CONTRACEPTION_VALUES, FLOW_VALUES, INTENSITY_LEVELS, INTIMACY_VALUES, MOOD_VALUES, TEST_RESULT_VALUES } from '../../../public/shared/health-cycle/vocabulary.ts';
 import { VITAL_UNITS } from '../../../public/shared/vital-units.ts';
 import { MAX_KEYS, MAX_LAB_RESULTS, MAX_MEMBER_IDS, MAX_RAW_ENTRIES } from '../array-limits.js';
 
 // ---------------------------------------------------------------------------
 // Bausteine der Anfrage-Schemata (#2810, Gruppe 6). Die Wertelisten und
 // Grenzen kommen aus derselben Quelle, aus der die Route prueft
-// (server/services/health-fields.js, public/shared/health-cycle.js,
+// (server/services/health-fields.js, public/shared/health-cycle/,
 // public/shared/vital-units.ts), nie als Abschrift.
 // ---------------------------------------------------------------------------
 
@@ -198,6 +195,7 @@ const MED_FIELDS = {
   note: NOTE,
   visibility: VISIBILITY,
   active: flag('Taken currently; left out on create: active. Until #2810 an invalid value on create became the default silently.'),
+  end_date: { ...OPTIONAL_DAY, description: 'Last day of intake (`YYYY-MM-DD`, household calendar; a past day is allowed): no doses or reminders after it. `null` or `""` means no end. Independent of `active`; a schedule\'s own `end_date` still applies, the earlier one wins.' },
   prn: flag('As-needed medication; left out on create: not as-needed. Until #2810 an invalid value on create became the default silently.'),
   min_interval_hours: number(`As-needed: the least gap between two doses in hours, above 0 and at most ${MAX_INTERVAL_HOURS}.`, { exclusiveMinimum: 0, maximum: MAX_INTERVAL_HOURS }),
   prn_dose_qty: number('As-needed: the dose, not negative.', { minimum: 0 }),

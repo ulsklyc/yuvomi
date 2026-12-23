@@ -923,8 +923,8 @@ test('the rights fixture gives exactly its marked lint lines, and nothing where 
         return m ? [`${file}:${i + 1} ${m[1]}`] : [];
       }));
     assert.deepEqual(marked.map((l) => l.split(' ')[1]), [
-      ...Array(14).fill('RIGHTS-SQL'), ...Array(4).fill('RIGHTS-MODULE'), ...Array(21).fill('RIGHTS-ROW'),
-    ], 'the fixture marks fourteen SQL, four module and twenty-one row lines');
+      ...Array(19).fill('RIGHTS-SQL'), ...Array(4).fill('RIGHTS-MODULE'), ...Array(21).fill('RIGHTS-ROW'),
+    ], 'the fixture marks nineteen SQL, four module and twenty-one row lines');
     const r = spawnSync(process.execPath, [OXLINT, '--format', 'json', '.'], { cwd: dir, encoding: 'utf8' });
     const found = JSON.parse(r.stdout).diagnostics
       .map((/** @type {{ filename: string, message: string, labels: { span: { line: number } }[] }} */ d) => `${d.filename}:${d.labels[0].span.line} ${d.message.split(':')[0]}`)
@@ -1098,11 +1098,11 @@ test('the DRAW-ICONS fixture gives exactly its five repeated icon passes, nothin
   assert.deepEqual(found, marked);
 });
 
-test('the SHELL-GLOBAL fixture gives exactly its seven marked reaches, nothing in router.js (phase 4, B2)', () => {
+test('the SHELL-GLOBAL fixture gives exactly its seven marked reaches, nothing in router.ts (phase 4, B2)', () => {
   const { marked, found } = markedFixture('shell-global', 'shell', 'SHELL-GLOBAL');
   assert.equal(marked.length, 7, 'the fixture marks yuvomi and oikos on window, optional, computed, through globalThis and self, and the bare object');
   // Silent: the import from public/shell/, a property of the same name on another object, a longer
-  // name, a string, and router.js, which defines the global for third-party modules.
+  // name, a string, and router.ts, which defines the global for third-party modules.
   assert.deepEqual(found, marked);
 });
 

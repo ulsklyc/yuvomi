@@ -2456,7 +2456,7 @@
         "apiTokenNeverExpires": "Không bao giờ hết hạn",
         "apiTokenLastUsed": "Sử dụng lần cuối",
         "apiTokenNeverUsed": "Chưa từng sử dụng",
-        "apiTokenScopeHint": "Chọn những gì token được đọc hoặc thay đổi. Khi tắt, token được làm mọi việc mà người đã chọn được làm.",
+        "apiTokenScopeHint": "Chọn những gì token được đọc hoặc thay đổi. Khi đó, các cài đặt chỉ dành cho quản trị viên vẫn đóng với token. Khi tắt, token được làm mọi việc mà người đã chọn được làm.",
         "apiTokenScopeFull": "Toàn quyền truy cập (không giới hạn)",
         "apiTokenScopeLimit": "Giới hạn ở các mô-đun đã chọn",
         "apiTokenScopeRead": "Đọc",
@@ -3694,6 +3694,7 @@
         "icsErrorPrivateAddress": "Địa chỉ này nằm trong mạng riêng và vì lý do bảo mật sẽ không được truy xuất. Hãy dùng địa chỉ truy cập công khai được.",
         "icsErrorHttpStatus": "Địa chỉ không trả về lịch (phản hồi {{status}}). Hãy kiểm tra địa chỉ hoặc thử lại sau.",
         "icsErrorTooLarge": "Lịch tại địa chỉ này lớn hơn {{limit_mb}} MB và không thể lấy về.",
+        "icsErrorTooManyEvents": "Lịch có quá nhiều sự kiện hoặc lần lặp lại và không được nhập.",
         "backupRestoreErrorFileEmpty": "Tệp đã chọn trống. Hãy chọn tệp sao lưu mà Yuvomi đã tải xuống. Không có gì thay đổi ở đây.",
         "backupRestoreErrorNotYuvomi": "Tệp này là cơ sở dữ liệu nhưng không phải của Yuvomi. Hãy chọn tệp sao lưu mà Yuvomi đã tải xuống. Không có gì thay đổi ở đây.",
         "backupRestoreErrorNewerVersion": "Bản sao lưu này đến từ phiên bản Yuvomi mới hơn. Hãy cập nhật Yuvomi trước rồi khôi phục. Không có gì thay đổi ở đây.",
@@ -3939,6 +3940,7 @@
         "contactLinkLabel": "Liên kết với liên hệ",
         "contactLinkNone": "Không",
         "contactLinkHint": "Khi đó hai mục sẽ dẫn đến nhau. Ngày vẫn tách riêng.",
+        "contactLinkHintFollows": "Ngày đi theo liên hệ cho đến khi bạn thay đổi tại đây.",
         "contactSuggestLabel": "Liên hệ",
         "contactSuggestValue": "Có một liên hệ trùng tên nhưng chưa được liên kết.",
         "linkContact": "Liên kết",
@@ -5437,6 +5439,7 @@
             "deleteConfirmDetail": "Mọi lần uống đã xác nhận cũng mất theo, và mức độ tuân thủ từ nay được tính mà không có chúng. Không thứ gì khôi phục được.",
             "doseSaved": "Đã cập nhật mục.",
             "doseError": "Không thể lưu mục.",
+            "endDateInvalid": "Nhập ngày hợp lệ hoặc để trống.",
             "nameRequired": "Tên là bắt buộc.",
             "noMeds": "Chưa có thuốc.",
             "logTitle": "Nhật ký uống thuốc",
@@ -5462,6 +5465,7 @@
                 "pending": "Đang chờ"
             },
             "badge": {
+                "ended": "Đã kết thúc",
                 "prn": "Khi cần",
                 "inactive": "Không hoạt động"
             },
@@ -5471,6 +5475,8 @@
                 "out": "Hết"
             },
             "field": {
+                "endDate": "Dùng đến ngày",
+                "endDateHint": "Ngày dùng cuối cùng. Sau đó không còn liều hay lời nhắc.",
                 "name": "Tên",
                 "dosageText": "Liều",
                 "form": "Dạng",

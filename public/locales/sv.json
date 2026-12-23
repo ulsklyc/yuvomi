@@ -2339,7 +2339,7 @@
         "apiTokenNeverExpires": "Inget utgångsdatum",
         "apiTokenLastUsed": "Senast använd",
         "apiTokenNeverUsed": "Aldrig använd",
-        "apiTokenScopeHint": "Välj vad token får läsa eller ändra. När det är av får den göra allt som den valda personen får.",
+        "apiTokenScopeHint": "Välj vad token får läsa eller ändra. Inställningar som är förbehållna administratörer förblir då stängda för den. När det är av får den göra allt som den valda personen får.",
         "apiTokenScopeFull": "Full åtkomst (ingen begränsning)",
         "apiTokenScopeLimit": "Begränsa till valda moduler",
         "apiTokenScopeRead": "Läsa",
@@ -3694,6 +3694,7 @@
         "icsErrorPrivateAddress": "Den här adressen ligger i ett privat nätverk och hämtas inte av säkerhetsskäl. Använd en offentligt nåbar adress.",
         "icsErrorHttpStatus": "Adressen lämnade ingen kalender (svar {{status}}). Kontrollera adressen eller försök igen senare.",
         "icsErrorTooLarge": "Kalendern på den här adressen är större än {{limit_mb}} MB och kan inte hämtas.",
+        "icsErrorTooManyEvents": "Kalendern innehåller för många händelser eller upprepningar och importeras inte.",
         "backupRestoreErrorFileEmpty": "Den valda filen är tom. Välj säkerhetskopian som Yuvomi laddade ner. Inget har ändrats här.",
         "backupRestoreErrorNotYuvomi": "Filen är en databas, men inte från Yuvomi. Välj en säkerhetskopia som Yuvomi laddade ner. Inget har ändrats här.",
         "backupRestoreErrorNewerVersion": "Den här säkerhetskopian kommer från en nyare version av Yuvomi. Uppdatera Yuvomi först och återställ den sedan. Inget har ändrats här.",
@@ -3998,6 +3999,7 @@
         "contactLinkLabel": "Koppla till kontakt",
         "contactLinkNone": "Ingen",
         "contactLinkHint": "Då leder båda posterna till varandra. Datumet hålls separat.",
+        "contactLinkHintFollows": "Datumet följer kontakten tills du ändrar det här.",
         "contactSuggestLabel": "Kontakt",
         "contactSuggestValue": "En kontakt har samma namn men är inte kopplad.",
         "linkContact": "Koppla",
@@ -5437,6 +5439,7 @@
             "deleteConfirmDetail": "Även alla bekräftade doser försvinner, och följsamheten räknas hädanefter utan dem. Ingenting av det går att återställa.",
             "doseSaved": "Post uppdaterad.",
             "doseError": "Posten kunde inte sparas.",
+            "endDateInvalid": "Ange ett giltigt datum eller lämna fältet tomt.",
             "nameRequired": "Namn krävs.",
             "noMeds": "Inga mediciner ännu.",
             "logTitle": "Intagslogg",
@@ -5462,6 +5465,7 @@
                 "pending": "Väntar"
             },
             "badge": {
+                "ended": "Avslutad",
                 "prn": "Vid behov",
                 "inactive": "Inaktiv"
             },
@@ -5471,6 +5475,8 @@
                 "out": "Slut"
             },
             "field": {
+                "endDate": "Tas till och med",
+                "endDateHint": "Sista dagen den tas. Därefter inga doser eller påminnelser.",
                 "name": "Namn",
                 "dosageText": "Dos",
                 "form": "Form",

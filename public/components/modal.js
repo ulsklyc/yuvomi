@@ -16,7 +16,7 @@
  *   confirmOverModal(message, opts) → Promise<boolean>   (parkt es und gibt es zurück)
  *   askOverModal(ask) → Promise<Antwort>                 (dasselbe für einen eigenen Dialog)
  *
- * Nachträglich gemountete Panes (Detailansicht → Formular, detail-view.js)
+ * Nachträglich gemountete Panes (Detailansicht → Formular, detail-view.ts)
  *   mountFooter(panel)             → hebt eine neu gerenderte Fußzeile ans Panel
  *   decorateFooterDelete(footer)   → erkennt Löschen im Fuß (mobil Icon-Knopf)
  *   refreshDirtySnapshot()         → Dirty-Basis auf den jetzigen Stand setzen
@@ -29,10 +29,11 @@
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.ts';
 import { pushOverlay, dropOverlay, isOverlayOpen } from '/utils/overlay-history.ts';
-import { wireSheetDrag } from '/utils/sheet-drag.js';
+import { wireSheetDrag } from '/utils/sheet-drag.ts';
 import { iconElement } from '/utils/lucide-icons.ts';
-import { durationToken, easingToken, isImeComposing } from '/utils/ux.js';
-import { errorSentence } from '/utils/friendly-error.js';
+import { durationToken, easingToken } from '/utils/motion-tokens.ts';
+import { isImeComposing } from '/utils/tactile.ts';
+import { errorSentence } from '/utils/friendly-error.ts';
 import { reportFieldError } from '/components/form-feedback.ts';
 import {
   FOCUSABLE, firstEntryField, focusRestoreTarget, focusWithFallback, forgetRestore,
@@ -102,7 +103,7 @@ let modalState = 'idle';
  *     `ctx.signal`; `isModalContextCurrent(ctx)` ist `!ctx.signal.aborted`.
  *
  * DIE SEITE KOMMT VOM ROUTER (`bindModalsToPage`): er besitzt je Seitenaufbau
- * einen AbortController und bricht ihn beim Seitenwechsel ab (router.js,
+ * einen AbortController und bricht ihn beim Seitenwechsel ab (shell/router/render-page.ts,
  * #976). modal.js importiert den Router nicht (der importiert modal.js), er
  * reicht sein Signal herein. Was der Router NICHT meldet - eine Adresse per
  * `history.replaceState`, eine Seitenwurzel, die jemand anders abhaengt -,
@@ -111,10 +112,10 @@ let modalState = 'idle';
  *
  * KEIN `AbortSignal.any()`: erst ab Safari 17.4, die Untergrenze ist 15.4
  * (vite.config.ts `build.target`). Verkettet wird von Hand wie in
- * utils/page-lifecycle.js; `abort(reason)`/`signal.reason` gibt es ab 15.4.
+ * utils/page-lifecycle.ts; `abort(reason)`/`signal.reason` gibt es ab 15.4.
  */
 
-/** Die Gruende, je einmal erzeugt (ein `abort()` ohne Grund baut je Aufruf eine Ausnahme samt Stapel, router.js PAGE_LEFT). */
+/** Die Gruende, je einmal erzeugt (ein `abort()` ohne Grund baut je Aufruf eine Ausnahme samt Stapel, shell/router/scroll-ports.ts PAGE_LEFT). */
 const DIALOG_CLOSED = new DOMException('The dialog closed.', 'AbortError');
 const NEWER_DIALOG = new DOMException('Another dialog opened.', 'AbortError');
 const NEWER_WISH = new DOMException('A newer dialog was asked for.', 'AbortError');
@@ -161,7 +162,7 @@ let _wishController = new AbortController();
 let _routeController = new AbortController();
 
 /**
- * Der Router reicht hier das Signal jedes Seitenaufbaus herein (router.js,
+ * Der Router reicht hier das Signal jedes Seitenaufbaus herein (shell/router/render-page.ts,
  * direkt nach dem neuen `_pageController`). Was danach beginnt, faellt mit
  * dieser Seite; `null` loest die Bindung (Sonden ohne Router).
  * @param {AbortSignal|null} signal
@@ -847,7 +848,7 @@ function unbindEscape() {
  * nimmt Fokus. Ein Toast mit "Rueckgaengig" waere ueber dem Formular nur noch
  * ein Bild. Er zieht deshalb fuer die Dauer des Dialogs IN den obersten Dialog
  * und kehrt danach an seinen Platz zurueck. Er bleibt `position: fixed` am
- * Viewport; die Lage rechnet weiter utils/toast-placement.js.
+ * Viewport; die Lage rechnet weiter utils/toast-placement.ts.
  */
 const TOP_LAYER_GUESTS = '.shell-bottom-stack';
 const _guestHome = new WeakMap();
@@ -1013,7 +1014,7 @@ function _onCancel(event) {
 // Swipe-to-Close (Mobile)
 // --------------------------------------------------------
 
-// EINE Sheet-Grammatik fuer Dialog und Mehr-Blatt (utils/sheet-drag.js,
+// EINE Sheet-Grammatik fuer Dialog und Mehr-Blatt (utils/sheet-drag.ts,
 // Re-Critique 2026-09-27): 1:1 mitgehen, schliessen ab 80px Weg ODER
 // Flick-Tempo > 0.5px/ms, sonst zurueckfedern (`--duration-lg` + `--ease-out`),
 // nach oben ein Gummiband. Richtungssperre (#981) und das Aufraeumen per rAF
@@ -1438,7 +1439,7 @@ export const FOOTER_DELETE_SELECTOR = '.btn--danger-outline, [data-footer-delete
  * Der Name des Objekts, das der Knopf löscht: ausdrücklich gesetzt
  * (`data-delete-name`), sonst das erste Textfeld des Formulars - dort steht bei
  * jedem Objekt sein Titel -, und in der Detailansicht der Dialogtitel, denn
- * dort IST er der Objektname (detail-view.js).
+ * dort IST er der Objektname (detail-view.ts).
  */
 function footerDeleteObjectName(btn) {
   const own = btn.dataset?.deleteName?.trim();
@@ -1513,7 +1514,7 @@ export function decorateFooterDelete(footer) {
     if (btn.classList.contains('modal-panel__delete')) continue;
     btn.classList.add('modal-panel__delete');
     // DIE DETAILANSICHT TRAEGT IHR WORT SCHON IN EINER SPANNE (`.btn__label`,
-    // components/detail-view.js), nicht als losen Text. Die blieb sichtbar und
+    // components/detail-view.ts), nicht als losen Text. Die blieb sichtbar und
     // ragte mobil aus dem 48px-Quadrat (Re-Critique 2026-09-28, A5 P2-4) - sie
     // wird deshalb selbst die Wortspanne, statt eine zweite zu bekommen.
     const ownLabel = [...btn.childNodes].find((n) => n.nodeType === 1 && n.classList?.contains('btn__label'));
@@ -1702,7 +1703,7 @@ export function armPointerDeadTime(root, { now = () => performance.now(), durati
  * bevor eine andere Karte gewaehlt wird.
  *
  * EIN WEG: der Knopf „Bearbeiten" im Kopf der Detailspalte meldet seine Spalte
- * an (`detailPaneHeaderEl`, Aktion mit `dock: true`, utils/master-detail.js),
+ * an (`detailPaneHeaderEl`, Aktion mit `dock: true`, utils/master-detail.ts),
  * bevor er den Dialog des Moduls oeffnet. Das naechste openModal() nimmt die
  * Anmeldung, wenn sie frisch ist und die Spalte steht; sonst oeffnet es wie
  * immer. Wird die Spalte waehrend des Bearbeitens schmaler als die Schwelle
@@ -2061,7 +2062,7 @@ export function openModal({
   //
   // DELEGIERT, NICHT JE KNOTEN GEBUNDEN: Ein querySelectorAll erreicht nur, was
   // beim Öffnen schon im DOM steht. Der Bearbeiten-Pfad der Detailansicht baut
-  // sein Formular aber erst beim Klick auf „Bearbeiten" (detail-view.js,
+  // sein Formular aber erst beim Klick auf „Bearbeiten" (detail-view.ts,
   // switchToForm → edit.mount), und dessen „Abbrechen" bekam deshalb nie einen
   // Listener - der Klick tat sichtbar nichts (#738). Betroffen war jedes Modul
   // mit Leseansicht: Aufgaben, Einkauf, Vorrat, Haushalt, Rezepte.

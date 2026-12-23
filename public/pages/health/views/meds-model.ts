@@ -3,7 +3,7 @@
  * Part of the health page; the entry and the order of the parts: health/index.ts.
  */
 
-import { medicationCountsToday, currentSchedules, scheduledLogs } from '/utils/health-meds.js';
+import { medicationCountsToday, currentSchedules, courseLogs } from '/utils/health-meds.ts';
 import type { MedsState, MedicationLogRow, MedLogHistory } from '../types.ts';
 
 // ========================================================
@@ -49,7 +49,7 @@ export const WEEKDAY_KEYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 export const WEEKDAY_LABEL_KEYS = WEEKDAY_KEYS.map((k) => `health.meds.weekday.${k}`);
 
 // Nur die Plaene der Medikamente, die heute zaehlen (#1950): die Regel selbst
-// steht in `utils/health-meds.js`, die Uebersicht liest sie ueber
+// steht in `utils/health-meds.ts`, die Uebersicht liest sie ueber
 // `overviewAllSchedules()` genauso.
 export function allSchedules() {
   return currentSchedules(meds.list, meds.schedulesByMed);
@@ -73,7 +73,7 @@ export function allSchedules() {
 export function allLogsInRange(from: string, to: string) {
   const out: MedicationLogRow[] = [];
   for (const m of meds.list.filter(medicationCountsToday)) {
-    for (const l of scheduledLogs(meds.logsByMed[m.id]) as MedicationLogRow[]) {
+    for (const l of courseLogs(m, meds.logsByMed[m.id]) as MedicationLogRow[]) {
       const key = String(l.scheduled_at || l.taken_at || l.created_at || '').slice(0, 10);
       if (key >= from && key <= to) out.push(l);
     }
