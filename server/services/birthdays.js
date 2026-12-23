@@ -312,6 +312,32 @@ function deleteCalendarEvent(database, eventId) {
   database.prepare('DELETE FROM calendar_events WHERE id = ?').run(eventId);
 }
 
+/**
+ * Mirrors `birthday_people` onto the synced calendar event's `event_assignments`
+ * so the calendar's person filter narrows birthdays naturally (#2233).
+ *
+ * Does NOT call `setEventAssignments()`: that also fans out event reminders to
+ * assignees, and birthday reminder ownership stays with the creator.
+ */
+/**
+ * @param {any} database
+ * @param {any} birthdayId
+ * @param {any} eventId
+ */
+function syncBirthdayEventAssignments(database, birthdayId, eventId) {
+  if (!eventId) return;
+  const wanted = database.prepare(
+    'SELECT user_id FROM birthday_people WHERE birthday_id = ? ORDER BY user_id ASC'
+  ).all(birthdayId).map((/** @type {{ user_id: number }} */ r) => r.user_id);
+  const have = database.prepare(
+    'SELECT user_id FROM event_assignments WHERE event_id = ? ORDER BY user_id ASC'
+  ).all(eventId).map((/** @type {{ user_id: number }} */ r) => r.user_id);
+  if (wanted.length === have.length && wanted.every((/** @type {number} */ id, /** @type {number} */ i) => id === have[i])) return;
+  database.prepare('DELETE FROM event_assignments WHERE event_id = ?').run(eventId);
+  const ins = database.prepare('INSERT OR IGNORE INTO event_assignments (event_id, user_id) VALUES (?, ?)');
+  for (const userId of wanted) ins.run(eventId, userId);
+}
+
 function syncBirthdayCalendarEvent(database, birthday, kind = 'birthday') {
   const isNameDay = kind === 'name_day';
   const eventIdField = isNameDay ? 'name_day_calendar_event_id' : 'calendar_event_id';
@@ -435,6 +461,7 @@ function syncBirthdayCalendarEvent(database, birthday, kind = 'birthday') {
           linkedEventId,
         );
       }
+      syncBirthdayEventAssignments(database, birthday.id, linkedEventId);
       return linkedEventId;
     }
   }
@@ -460,6 +487,7 @@ function syncBirthdayCalendarEvent(database, birthday, kind = 'birthday') {
 
   database.prepare(`UPDATE birthdays SET ${eventIdField} = ? WHERE id = ?`)
     .run(result.lastInsertRowid, birthday.id);
+  syncBirthdayEventAssignments(database, birthday.id, result.lastInsertRowid);
   return result.lastInsertRowid;
 }
 

@@ -30,6 +30,19 @@
  *
  * Horizontal inset is owned by .app-page__body (page-inline-pad); width cap by
  * .page-section.page-measure / --page-measure from composition mode. */
+.birthdays-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.birthday-item__people {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
 .birthdays-list {
   /* ZWEI Container-Namen, und beide sind nötig: `list-rows` kommt aus
    * `.row-carrier` und ist der geteilte Name, unter dem die Zeilenbausteine

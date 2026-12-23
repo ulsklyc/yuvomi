@@ -3966,7 +3966,12 @@
         "contactSuggestValue": "Ein Kontakt heißt genauso, ist aber nicht verknüpft.",
         "linkContact": "Verknüpfen",
         "linkedToast": "Mit dem Kontakt verknüpft.",
-        "errorContactLinked": "Dieser Kontakt ist schon mit einem anderen Geburtstag verknüpft."
+        "errorContactLinked": "Dieser Kontakt ist schon mit einem anderen Geburtstag verknüpft.",
+        "onlyMine": "Nur meine",
+        "onlyMineEmptyTitle": "Keine Geburtstage für dich",
+        "onlyMineReset": "Alle Geburtstage anzeigen",
+        "peopleForLabel": "Betrifft",
+        "peopleForHint": "Alle sehen den Geburtstag weiter. Für den Filter hier und im Kalender. Leer lassen für alle."
     },
     "recipes": {
         "mealTypeNone": "Keine Mahlzeit",

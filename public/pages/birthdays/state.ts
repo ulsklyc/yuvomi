@@ -9,6 +9,9 @@ import type { BirthdaysHooks, BirthdaysState } from './types.ts';
 
 export const state: BirthdaysState = {
   birthdays: [],
+  members: [],
+  currentUserId: null,
+  onlyMine: false,
   query: '',
   loading: true,
   _container: null,

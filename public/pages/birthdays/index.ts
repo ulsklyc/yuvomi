@@ -34,9 +34,10 @@ export { birthdayItemHtml } from './views/list.ts';
 birthdaysHooks.openBirthdayModal = openBirthdayModal;
 birthdaysHooks.deleteBirthday = deleteBirthday;
 
-export async function render(container: HTMLElement, { signal }: { signal?: AbortSignal } = {}) {
+export async function render(container: HTMLElement, context: { user?: { id: number } | null; signal?: AbortSignal } = {}) {
   state._container = container;
   state._md = null;
+  state.currentUserId = context.user?.id ?? null;
 
   // Shell zuerst (synchron) bauen, damit das Lade-Skeleton sofort sichtbar ist
   // (der Router blendet den Wrapper bereits vor dem Daten-await ein). Danach
@@ -45,10 +46,10 @@ export async function render(container: HTMLElement, { signal }: { signal?: Abor
   renderPage();
   bindEvents();
   await loadData();
-  if (signal?.aborted) return;
+  if (context.signal?.aborted) return;
   state.loading = false;
   renderList();
-  mountBirthdaysDetail(signal);
+  mountBirthdaysDetail(context.signal);
 }
 
 /**

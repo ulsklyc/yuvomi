@@ -4866,7 +4866,12 @@
         "contactSuggestValue": "Kontakt se stejným jménem není propojený.",
         "linkContact": "Propojit",
         "linkedToast": "Propojeno s kontaktem.",
-        "errorContactLinked": "Tento kontakt je už propojený s jinými narozeninami."
+        "errorContactLinked": "Tento kontakt je už propojený s jinými narozeninami.",
+        "onlyMine": "Jen moje",
+        "onlyMineEmptyTitle": "Žádné narozeniny přiřazené vám",
+        "onlyMineReset": "Zobrazit všechny narozeniny",
+        "peopleForLabel": "Týká se",
+        "peopleForHint": "Všichni je dál vidí. Slouží k filtrování tady a v kalendáři. Pro všechny nechte prázdné."
     },
     "rrule": {
         "freqNone": "Bez opakování",

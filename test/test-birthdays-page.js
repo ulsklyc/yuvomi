@@ -171,3 +171,79 @@ test('the dialog hint says "follows" only while a contact is linked', async () =
   assert.equal(await hint({ contact_id: null, date_follows_contact: 1 }), 'birthdays.contactLinkHint');
   assert.equal(await hint({ contact_id: 5, date_follows_contact: 0 }), 'birthdays.contactLinkHint');
 });
+
+test('Only mine filter narrows to birthdays naming the current user (#2233)', async () => {
+  const birthdays = [
+    birthdayRow({ id: 1, name: 'Mine', days_until: 5, people: [{ id: 7, display_name: 'Alice', color: '#112233', avatar_data: null }], person_ids: [7] }),
+    birthdayRow({ id: 2, name: 'Other', days_until: 6, people: [{ id: 8, display_name: 'Bob', color: '#445566', avatar_data: null }], person_ids: [8] }),
+    birthdayRow({ id: 3, name: 'Everyone', days_until: 7, people: [], person_ids: [] }),
+  ];
+  await withBirthdays({ birthdays, user: { id: 7 } }, async (page) => {
+    const toggle = page.container.querySelector('#birthdays-only-mine');
+    assert.ok(toggle, 'Only mine filter chip renders');
+    assert.equal(toggle.getAttribute('aria-pressed'), 'false');
+    assert.equal(page.container.querySelectorAll('#birthdays-list [data-open]').length, 3);
+    assert.ok(page.container.querySelector('#birthdays-list [data-id="1"] .birthday-item__people'), 'named people avatar stack shown on row');
+    assert.equal(page.container.querySelector('#birthdays-list [data-id="3"] .birthday-item__people'), null, 'no avatar stack when nobody named');
+
+    await page.tap('#birthdays-only-mine');
+    assert.equal(toggle.getAttribute('aria-pressed'), 'true');
+    const shownIds = [...page.container.querySelectorAll('#birthdays-list .birthday-item')].map((el) => el.getAttribute('data-id'));
+    assert.deepEqual(shownIds, ['1'], 'Only mine excludes both other-person and unassigned birthdays');
+  });
+
+  // Empty state when "Only mine" matches nothing offers a reset button.
+  await withBirthdays({ birthdays: [birthdayRow({ id: 2, name: 'Other', days_until: 6, people: [{ id: 8, display_name: 'Bob', color: '#445566', avatar_data: null }], person_ids: [8] })], user: { id: 7 } }, async (page) => {
+    await page.tap('#birthdays-only-mine');
+    assert.ok(page.container.querySelector('#birthdays-reset-only-mine'), 'reset button shown in empty state');
+    await page.tap('#birthdays-reset-only-mine');
+    assert.equal(page.container.querySelectorAll('#birthdays-list [data-open]').length, 1);
+    assert.equal(page.container.querySelector('#birthdays-only-mine')?.getAttribute('aria-pressed'), 'false');
+  });
+});
+
+test('Birthday editor shows multi-person selector with saved people selected (#2233)', async () => {
+  const realUserMultiSelect = await import('../public/components/user-multi-select.ts');
+  const globals = /** @type {any} */ (globalThis);
+  const prevRender = globals.__renderUserMultiSelect;
+  const prevStack = globals.__renderAvatarStack;
+  const prevAssignedRow = globals.__assignedRow;
+  globals.__renderUserMultiSelect = realUserMultiSelect.renderUserMultiSelect;
+  globals.__renderAvatarStack = realUserMultiSelect.renderAvatarStack;
+  globals.__assignedRow = (/** @type {Array<{ display_name?: string | null }> | null | undefined} */ users, /** @type {string} */ label) => {
+    const names = (users ?? []).map((u) => u.display_name).filter(Boolean);
+    return { icon: names.length > 1 ? 'users' : 'user', label, value: names.join(', ') };
+  };
+  try {
+    const members = [
+      { id: 7, display_name: 'Alice', avatar_color: '#112233', avatar_data: null },
+      { id: 8, display_name: 'Bob', avatar_color: '#445566', avatar_data: null },
+    ];
+    const birthday = birthdayRow({
+      people: [{ id: 7, display_name: 'Alice', color: '#112233', avatar_data: null }],
+      person_ids: [7],
+    });
+    const editor = await birthdayEditor({ mode: 'edit', birthday, members });
+    assert.ok(editor, 'editor opens');
+    const boxes = editor.root.querySelectorAll('[data-ms-input="bd_people"]');
+    assert.equal(boxes.length, 2, 'one checkbox per household member');
+    const checked = [...boxes].filter((cb) => cb.hasAttribute('checked')).map((cb) => cb.getAttribute('value'));
+    assert.deepEqual(checked, ['7'], 'saved person is pre-selected');
+
+    await withBirthdays({ birthdays: [birthday], members, user: { id: 7 }, split: true }, async (page) => {
+      const stack = page.container.querySelector('#birthdays-list .birthday-item__people .avatar-stack');
+      assert.ok(stack, 'row renders avatar stack for named people');
+      await page.tap('#birthdays-list [data-open="9"]');
+      const pane = page.sheets.at(-1);
+      const peopleSection = (pane?.sections ?? []).find((/** @type {any} */ s) => s?.label === 'birthdays.peopleForLabel');
+      assert.equal(peopleSection?.value, 'Alice', 'detail pane lists named people');
+    });
+  } finally {
+    if (prevRender === undefined) delete globals.__renderUserMultiSelect;
+    else globals.__renderUserMultiSelect = prevRender;
+    if (prevStack === undefined) delete globals.__renderAvatarStack;
+    else globals.__renderAvatarStack = prevStack;
+    if (prevAssignedRow === undefined) delete globals.__assignedRow;
+    else globals.__assignedRow = prevAssignedRow;
+  }
+});

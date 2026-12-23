@@ -4007,7 +4007,12 @@
         "contactSuggestValue": "有一位同名聯絡人，但尚未連結。",
         "linkContact": "連結",
         "linkedToast": "已連結到聯絡人。",
-        "errorContactLinked": "這位聯絡人已連結到另一個生日。"
+        "errorContactLinked": "這位聯絡人已連結到另一個生日。",
+        "onlyMine": "只看我的",
+        "onlyMineEmptyTitle": "沒有指派給你的生日",
+        "onlyMineReset": "顯示所有生日",
+        "peopleForLabel": "關聯對象",
+        "peopleForHint": "所有人仍可看見。用於這裡與行事曆的篩選。留空代表所有人。"
     },
     "reminders": {
         "sectionTitle": "提醒",

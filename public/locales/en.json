@@ -3948,7 +3948,12 @@
         "contactSuggestValue": "A contact has the same name but is not linked.",
         "linkContact": "Link",
         "linkedToast": "Linked to the contact.",
-        "errorContactLinked": "This contact is already linked to another birthday."
+        "errorContactLinked": "This contact is already linked to another birthday.",
+        "onlyMine": "Only mine",
+        "onlyMineEmptyTitle": "No birthdays assigned to you",
+        "onlyMineReset": "Show all birthdays",
+        "peopleForLabel": "Matters to",
+        "peopleForHint": "Everyone still sees it. Used for filtering here and in the calendar. Leave empty for everyone."
     },
     "recipes": {
         "mealTypeNone": "No meal",

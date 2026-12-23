@@ -3948,7 +3948,12 @@
         "contactSuggestValue": "Een contact heeft dezelfde naam, maar is niet gekoppeld.",
         "linkContact": "Koppelen",
         "linkedToast": "Gekoppeld aan het contact.",
-        "errorContactLinked": "Dit contact is al gekoppeld aan een andere verjaardag."
+        "errorContactLinked": "Dit contact is al gekoppeld aan een andere verjaardag.",
+        "onlyMine": "Alleen van mij",
+        "onlyMineEmptyTitle": "Geen verjaardagen aan jou gekoppeld",
+        "onlyMineReset": "Alle verjaardagen tonen",
+        "peopleForLabel": "Belangrijk voor",
+        "peopleForHint": "Iedereen blijft het zien. Gebruikt om hier en in de agenda te filteren. Laat leeg voor iedereen."
     },
     "recipes": {
         "mealTypeNone": "Geen maaltijd",

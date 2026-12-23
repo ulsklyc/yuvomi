@@ -3966,7 +3966,12 @@
         "contactSuggestValue": "같은 이름의 연락처가 있지만 연결되어 있지 않습니다.",
         "linkContact": "연결",
         "linkedToast": "연락처와 연결했습니다.",
-        "errorContactLinked": "이 연락처는 이미 다른 생일과 연결되어 있습니다."
+        "errorContactLinked": "이 연락처는 이미 다른 생일과 연결되어 있습니다.",
+        "onlyMine": "내 것만",
+        "onlyMineEmptyTitle": "나에게 지정된 생일이 없습니다",
+        "onlyMineReset": "모든 생일 보기",
+        "peopleForLabel": "관련 사람",
+        "peopleForHint": "모든 사람에게 계속 표시됩니다. 여기와 캘린더에서 필터링할 때 사용됩니다. 모두에게 해당하면 비워 두세요."
     },
     "recipes": {
         "mealTypeNone": "식사 없음",

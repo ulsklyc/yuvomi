@@ -7,6 +7,22 @@
 import type { mountMasterDetail } from '/utils/master-detail.ts';
 import type { wirePageSearch } from '/utils/page-search.ts';
 
+/** A household member a birthday matters to (#2233). */
+interface BirthdayPerson {
+  id: number;
+  display_name?: string | null;
+  color?: string | null;
+  avatar_data?: string | null;
+}
+
+/** A selectable household member from GET /family/members. */
+interface BirthdayMember {
+  id: number;
+  display_name?: string | null;
+  avatar_color?: string | null;
+  avatar_data?: string | null;
+}
+
 /**
  * A birthday as GET /birthdays answers it: the row, the fields `hydrateBirthday` adds
  * (server/services/birthdays.js) and the contact fields of routes/birthdays.js.
@@ -38,6 +54,9 @@ export interface Birthday {
   days_until?: number | null;
   next_name_day?: string | null;
   name_day_days_until?: number | null;
+  /** Household members this birthday matters to (#2233); empty means everyone. */
+  people?: BirthdayPerson[];
+  person_ids?: number[];
 }
 
 /** A contact the import offers (GET /birthdays/import/candidates). */
@@ -73,6 +92,9 @@ type PageSearch = ReturnType<typeof wirePageSearch>;
 /** The one state of the page: the data the list shows and the module state of its parts. */
 export interface BirthdaysState {
   birthdays: Birthday[];
+  members: BirthdayMember[];
+  currentUserId: number | null;
+  onlyMine: boolean;
   query: string;
   loading: boolean;
   _container: HTMLElement | null;

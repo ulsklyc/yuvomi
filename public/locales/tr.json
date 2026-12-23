@@ -4007,7 +4007,12 @@
         "contactSuggestValue": "Aynı ada sahip bir kişi var ama bağlı değil.",
         "linkContact": "Bağla",
         "linkedToast": "Kişiye bağlandı.",
-        "errorContactLinked": "Bu kişi zaten başka bir doğum gününe bağlı."
+        "errorContactLinked": "Bu kişi zaten başka bir doğum gününe bağlı.",
+        "onlyMine": "Yalnızca benimkiler",
+        "onlyMineEmptyTitle": "Size atanmış doğum günü yok",
+        "onlyMineReset": "Tüm doğum günlerini göster",
+        "peopleForLabel": "İlgili kişiler",
+        "peopleForHint": "Herkes görmeye devam eder. Burada ve takvimde filtrelemek için kullanılır. Herkes için boş bırakın."
     },
     "reminders": {
         "sectionTitle": "Hatırlatıcı",

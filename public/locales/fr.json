@@ -4007,7 +4007,12 @@
         "contactSuggestValue": "Un contact porte le même nom, mais n’est pas lié.",
         "linkContact": "Lier",
         "linkedToast": "Lié au contact.",
-        "errorContactLinked": "Ce contact est déjà lié à un autre anniversaire."
+        "errorContactLinked": "Ce contact est déjà lié à un autre anniversaire.",
+        "onlyMine": "Seulement les miens",
+        "onlyMineEmptyTitle": "Aucun anniversaire ne vous est associé",
+        "onlyMineReset": "Afficher tous les anniversaires",
+        "peopleForLabel": "Concerne",
+        "peopleForHint": "Tout le monde le voit encore. Sert au filtrage ici et dans le calendrier. Laisser vide pour tous."
     },
     "reminders": {
         "sectionTitle": "Rappel",

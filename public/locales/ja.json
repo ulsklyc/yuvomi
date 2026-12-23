@@ -4007,7 +4007,12 @@
         "contactSuggestValue": "同じ名前の連絡先がありますが、リンクされていません。",
         "linkContact": "リンク",
         "linkedToast": "連絡先とリンクしました。",
-        "errorContactLinked": "この連絡先はすでに別の誕生日とリンクされています。"
+        "errorContactLinked": "この連絡先はすでに別の誕生日とリンクされています。",
+        "onlyMine": "自分のみ",
+        "onlyMineEmptyTitle": "あなたに関連付けられた誕生日はありません",
+        "onlyMineReset": "すべての誕生日を表示",
+        "peopleForLabel": "対象の人",
+        "peopleForHint": "全員に引き続き表示されます。こことカレンダーの絞り込みに使います。全員の場合は空のままにしてください。"
     },
     "reminders": {
         "sectionTitle": "リマインダー",

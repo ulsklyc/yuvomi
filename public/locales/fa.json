@@ -3966,7 +3966,12 @@
         "contactSuggestValue": "مخاطبی با همین نام هست، اما پیوند ندارد.",
         "linkContact": "پیوند",
         "linkedToast": "به مخاطب پیوند داده شد.",
-        "errorContactLinked": "این مخاطب از قبل به تولد دیگری پیوند دارد."
+        "errorContactLinked": "این مخاطب از قبل به تولد دیگری پیوند دارد.",
+        "onlyMine": "فقط مال من",
+        "onlyMineEmptyTitle": "تولدی برای شما تعیین نشده است",
+        "onlyMineReset": "نمایش همه تولدها",
+        "peopleForLabel": "مربوط به",
+        "peopleForHint": "برای همه همچنان نمایش داده می‌شود. برای فیلتر در اینجا و در تقویم استفاده می‌شود. برای همه خالی بگذارید."
     },
     "recipes": {
         "mealTypeNone": "بدون وعده",

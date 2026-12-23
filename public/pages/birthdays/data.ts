@@ -14,16 +14,26 @@ function sortByProximity(list: Birthday[]) {
 
 export function filteredBirthdays() {
   const q = state.query.trim().toLowerCase();
-  const list = !q ? state.birthdays : state.birthdays.filter((birthday) =>
-    birthday.name.toLowerCase().includes(q) ||
-    (birthday.notes || '').toLowerCase().includes(q)
-  );
+  const mineOnly = state.onlyMine && state.currentUserId != null;
+  const list = state.birthdays.filter((birthday) => {
+    if (mineOnly) {
+      const namesMe = (birthday.people ?? []).some((p) => Number(p.id) === Number(state.currentUserId));
+      if (!namesMe) return false;
+    }
+    if (!q) return true;
+    return birthday.name.toLowerCase().includes(q)
+      || (birthday.notes || '').toLowerCase().includes(q);
+  });
   return sortByProximity(list);
 }
 
 export async function loadData() {
-  const res = await api.get('/birthdays');
+  const [res, membersRes] = await Promise.all([
+    api.get('/birthdays'),
+    api.get('/family/members').catch(() => ({ data: [] })),
+  ]);
   state.birthdays = res.data ?? [];
+  state.members = membersRes.data ?? [];
   updateBirthdayBadge();
 }
 

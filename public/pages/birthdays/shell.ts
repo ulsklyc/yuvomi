@@ -96,6 +96,13 @@ export function renderPage() {
       content: listSectionFrame({
         className: 'birthdays-list-section',
         content: html`
+            ${state.currentUserId != null ? html`
+            <div class="birthdays-filters">
+              <button type="button" class="filter-chip filter-chip--sm${state.onlyMine ? ' filter-chip--active' : ''}"
+                      id="birthdays-only-mine" aria-pressed="${state.onlyMine ? 'true' : 'false'}">
+                ${t('birthdays.onlyMine')}
+              </button>
+            </div>` : ''}
             <div class="split-view birthdays-split">
               <div class="split-view__list birthdays-split__list">
                 <div class="row-carrier birthdays-list" id="birthdays-list"></div>
@@ -148,6 +155,14 @@ export function bindEvents() {
       state.query = value;
       renderList();
     },
+  });
+
+  state._container!.querySelector('#birthdays-only-mine')?.addEventListener('click', (e) => {
+    state.onlyMine = !state.onlyMine;
+    const btn = e.currentTarget as HTMLElement;
+    btn.classList.toggle('filter-chip--active', state.onlyMine);
+    btn.setAttribute('aria-pressed', String(state.onlyMine));
+    renderList();
   });
 
   (state._container!.querySelector('#birthdays-list') as HTMLElement).addEventListener('click', onListClick);
