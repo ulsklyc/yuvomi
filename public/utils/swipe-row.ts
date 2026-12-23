@@ -372,7 +372,11 @@ export function wireSwipeRows(listEl: SwipeRowHost, {
       const progress = String(Math.min(Math.abs(dx) / SWIPE_THRESHOLD, 1));
       for (const sel of panels) {
         const el = revealEl(sel);
-        if (el) el.style.opacity = sel === shown ? progress : '0';
+        if (!el) continue;
+        el.style.opacity = sel === shown ? progress : '0';
+        // Hinter ihrer Breite gibt die Karte mehr frei, als die Flaeche deckt.
+        if (sel === shown && way > limit) el.classList.add('swipe-reveal--run');
+        else el.classList.remove('swipe-reveal--run');
       }
 
       if (!thresholdHit && Math.abs(dx) >= SWIPE_THRESHOLD) {

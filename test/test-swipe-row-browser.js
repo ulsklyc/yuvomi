@@ -110,6 +110,19 @@ for (const locale of ['de', 'ar']) {
         await f.up(300);
         await wait(500);
         assert.equal(await shift(page, row), 0);
+
+        // Weit ueber die Aktionsbreite hinaus: kein Streifen ohne Farbe neben der Karte.
+        const from = row.x - sign * 150;
+        await f.down(from, row.y);
+        await f.move(from + sign * 40, row.y, 100);
+        await f.move(from + sign * (Math.floor(half) + 100), row.y, 100);
+        const [open, covered] = [Math.abs(await shift(page, row)), await page.$eval(row.sel, (/** @type {Element} */ el) => Math.max(...[...el.querySelectorAll('.swipe-reveal')]
+          .filter((/** @type {any} */ p) => p.style.opacity === '1').map((p) => p.getBoundingClientRect().width)))];
+        assert.ok(open > half + 10 && covered >= open, `${open}px offen, ${covered}px gedeckt`);
+        await f.move(from + sign * 30, row.y, 500);
+        await f.up(300);
+        await wait(500);
+        assert.equal(await shift(page, row), 0);
       }
 
       await flick(f, row, 30, -200);
@@ -125,6 +138,15 @@ for (const locale of ['de', 'ar']) {
 
       // Zeilenende: Aufgaben oeffnen das Detail, der Einkauf loescht.
       const end = await target(page, spec.rows, spec.card);
+      // Der Auslauf dauert 200ms: gemessen wird in der Seite, sobald er beginnt.
+      await page.$eval(end.sel, (/** @type {Element} */ el) => {
+        new MutationObserver((_, watcher) => {
+          const panel = el.querySelector('.swipe-reveal--run');
+          if (!panel) return;
+          watcher.disconnect();
+          /** @type {any} */ (window).runGap = Math.round(panel.getBoundingClientRect().width - el.getBoundingClientRect().width);
+        }).observe(el, { subtree: true, attributes: true, attributeFilter: ['class'] });
+      });
       await flick(f, end, -lead * 60);
       if (spec.name === 'Aufgaben') {
         await page.waitForSelector('#shared-modal-overlay', { timeout: 5000 });
@@ -133,11 +155,8 @@ for (const locale of ['de', 'ar']) {
         await page.waitForFunction(() => !document.getElementById('shared-modal-overlay'), { timeout: 5000 });
       } else {
         // Die Flaeche nimmt die ganze Zeile, waehrend die Karte hinausfaehrt.
-        const full = await page.$eval(end.sel, (/** @type {Element} */ el) => {
-          const panel = el.querySelector('.swipe-reveal--run');
-          return panel ? Math.round(panel.getBoundingClientRect().width - el.getBoundingClientRect().width) : null;
-        });
-        assert.equal(full, 0, 'die Loeschflaeche ist so breit wie die Zeile');
+        await page.waitForFunction(() => 'runGap' in window, { timeout: 5000 });
+        assert.equal(await page.evaluate(() => /** @type {any} */ (window).runGap), 0, 'die Loeschflaeche ist so breit wie die Zeile');
         await page.waitForFunction((/** @type {string} */ sel) => !document.querySelector(sel), { timeout: 5000 }, end.sel);
         await page.waitForSelector('.toast__undo', { timeout: 5000 });
         await page.click('.toast__undo');

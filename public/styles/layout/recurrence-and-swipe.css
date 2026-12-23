@@ -454,9 +454,10 @@ button.btn--loading:is(:enabled, :disabled) {
   border-end-end-radius: var(--radius-md);
 }
 
-/* AUSGELOEST, UND DIE ZEILE GEHT (#1804): die Flaeche nimmt die ganze Zeile,
- * Zeichen und Wort bleiben im selben Streifen an ihrer Kante. Ohne Transition:
- * der Zuwachs liegt noch unter der Karte, ihre Ausfahrt deckt ihn auf. */
+/* DIE KARTE GIBT MEHR FREI ALS DIE HALBE ZEILE (#1804), weil der Finger weiter
+ * zieht oder die Zeile geht: die Flaeche nimmt die ganze Zeile, Zeichen und Wort
+ * bleiben im selben Streifen an ihrer Kante. Ohne Transition: der Zuwachs liegt
+ * noch unter der Karte, erst ihre Bewegung deckt ihn auf. */
 .swipe-reveal--run {
   width: 100%;
 }

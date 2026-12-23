@@ -87,6 +87,12 @@ test('die Karte folgt dem Finger 1:1 bis zur Aktionsbreite, dahinter gedaempft',
   }
   s.move(200 + PANEL + 50);
   assert.equal(s.shift(), PANEL + 10, 'hinter der Aktion geht ein Fuenftel mit');
+  const wide = () => ['.lead', '.trail'].filter((sel) => s.panels[/** @type {'.lead'} */ (sel)].classList.contains('swipe-reveal--run'));
+  assert.deepEqual(wide(), ['.lead'], 'hinter der halben Zeile deckt die Flaeche den Streifen, den die Karte freigibt');
+  s.move(200 + PANEL);
+  assert.deepEqual(wide(), [], 'davor steht sie in ihrer Breite');
+  s.move(200 - PANEL - 50);
+  assert.deepEqual(wide(), ['.trail'], 'auf der anderen Seite ebenso');
 });
 
 test('eine Seite ohne Aktion bleibt ab der Schwelle gedaempft', () => {

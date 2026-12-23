@@ -4591,13 +4591,13 @@ positive Aktion, das Zeilenende das Destruktive oder Sekundaere:
 | Einkauf | abhaken (`--done`), fliegt hinaus | loeschen (`--delete`), laeuft aus, widerrufbar |
 | Geburtstage | bearbeiten (`--edit`), federt zurueck | loeschen (`--delete`), laeuft aus, widerrufbar |
 | Haushaltshilfe (Aufgaben) | erledigen (`--done`), federt zurueck - die Zeile bleibt, nur ihre Frist setzt zurueck | loeschen (`--delete`), laeuft aus, widerrufbar |
-| Abonnements | Zahlung buchen (`--done`), federt zurueck, fragt nach | loeschen (`--delete`), laeuft aus, widerrufbar |
+| Abonnements | Zahlung buchen (`--done`), federt zurueck, widerrufbar | loeschen (`--delete`), laeuft aus, widerrufbar |
 | Vorrat | - (keine Geste: am Zeilenanfang gibt es nichts Positives zu erledigen, Bearbeiten ist der Zeilenkoerper) | loeschen (`--delete`), laeuft aus, widerrufbar |
 
 Die Abo-Zeile ist die einzige, deren `--done` nicht abhakt, sondern BUCHT: sie schiebt das
 Faelligkeitsdatum und legt einen Budget-Eintrag an. Ein zweiter Wisch nimmt das nicht
-zurueck, anders als bei einer Aufgabe an derselben Kante - deshalb fragt sie nach, und
-deshalb fliegt sie nicht hinaus. Bearbeiten liegt dort auf keiner Wischrichtung, sondern auf
+zurueck, anders als bei einer Aufgabe an derselben Kante - deshalb bietet sie "Rueckgaengig"
+an, und sie fliegt nicht hinaus, denn die Zeile bleibt. Bearbeiten liegt dort auf keiner Wischrichtung, sondern auf
 dem Zeilenkoerper (`.list-row__main--interactive`), und der ist ein echter `<button>`: ein
 blosser Tap-Handler haette den Bearbeiten-Knopf aus der Zeile genommen, ohne einen
 Tastaturweg an seine Stelle zu setzen.
@@ -4618,7 +4618,8 @@ Wischsemantik-Regel" bei Cards / Containers).
 
 **Die Karte folgt dem Finger 1:1 bis zur Breite der Aktionsflaeche** (die halbe Zeile), erst
 dahinter gibt sie gedaempft nach (#1804). Ausgeloest wird ueber den Weg (mehr als 80px) ODER
-mit einem Flick: mindestens 40px und schneller als beim Blatt-Flick (`SHEET_FLICK_PX_PER_MS`).
+mit einem Flick: mindestens 40px, hoechstens 30px senkrecht und schneller als die Schwelle,
+die auch fuer Blaetter gilt (`SHEET_FLICK_PX_PER_MS`).
 Ein Flick zurueck nimmt die Geste zurueck; senkrechtes Ziehen, ein zweiter Finger und ein
 abgebrochener Kontakt lassen die Zeile in Ruhe.
 
