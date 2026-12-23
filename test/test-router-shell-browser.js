@@ -1,5 +1,5 @@
 /**
- * Module: behaviour tests of the router's shell (Phase 4, R4, before the cut of public/router.js)
+ * Module: behaviour tests of the router's shell (Phase 4, R4, before the cut of public/router.ts)
  * Purpose: what the shell around a page promises - addresses and titles, keys, navigation, the
  *          more sheet, the search, focus and scroll, the contract of `window.yuvomi` - checked in
  *          the running app (test/router-harness.js). The groups follow the cut (4a-4d): each cut
@@ -827,7 +827,7 @@ test('4d: window.yuvomi and its old name window.oikos are one contract over the 
 
 /**
  * Puts the shell's own request for the counts into the hand of the case. On the overview the
- * shell leaves /dashboard to the page and looks again after 1500 ms (public/router.js,
+ * shell leaves /dashboard to the page and looks again after 1500 ms (public/router.ts,
  * refreshModuleCountsUnlessPageProvides). The page hands its answer over once the weather and
  * the preferences are there too; on a slow runner that took longer, and the shell asked a
  * second time, as it should (main and #3491 red, 22 Dec 2026). So this timer waits for

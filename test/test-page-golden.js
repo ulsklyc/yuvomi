@@ -41,7 +41,7 @@
  * them itself.
  *
  * A page whose `render()` rejects when its main read fails (the router then
- * draws its error card, public/router.js) names the rejection in `rejects`:
+ * draws its error card, public/router.ts) names the rejection in `rejects`:
  * the master records it in the trail (`# render rejected: ...`) with the
  * markup the page left behind, so a cut keeps both. A rejection the state
  * does not name fails it, and so does a named one that does not come.
@@ -157,7 +157,7 @@ after(async () => {
  * The role of a state without a session: the pages before the sign-in (login,
  * setup, join, the password pages, the display pairing). No cookie, and the
  * router context asks neither `/auth/me` nor `/preferences`, as the router
- * does not on those routes (public/router.js, start: "die Anmeldeseite hat nie
+ * does not on those routes (public/router.ts, start: "die Anmeldeseite hat nie
  * `/auth/me` gefragt").
  */
 export const ANONYMOUS = 'anonymous';
@@ -380,7 +380,7 @@ export async function drawState(spec, state, { systemFonts, styled = false, extr
     const settle = () => waitSettled(page, inFlight);
     await settle();
     // The connection drops after the page stood (`offline`): the shell's banner for it
-    // (public/router.js initOfflineBanner) answers the browser's `offline` event.
+    // (public/router.ts initOfflineBanner) answers the browser's `offline` event.
     if (state.offline) {
       await page.setOfflineMode(true);
       await page.evaluate('window.__goldenLastChange = performance.now()');
@@ -766,7 +766,7 @@ function styleBlock(styles, label) {
 }
 
 test('router context: a read-only state draws under html[data-module-readonly], the page FAB hidden as in the app (#3284)', { skip: UPDATE || !SHARED }, async () => {
-  // public/router.js applyModuleReadonly(): `navModuleAccess(module) === 'read'` sets the
+  // public/router.ts applyModuleReadonly(): `navModuleAccess(module) === 'read'` sets the
   // attribute, and layout.css hides `.page-fab` under it. Without it the masters of every
   // read-only state recorded a FAB the app never shows.
   const read = await drawState(PAGES.notes, PAGES.notes.states['member-read'], { styled: true });
@@ -776,7 +776,7 @@ test('router context: a read-only state draws under html[data-module-readonly], 
 });
 
 test('router context: <yuvomi-datepicker> is defined, a date field draws its input and gives its value (#3286)', { skip: UPDATE || !SHARED }, async () => {
-  // Only public/router.js imports /components/datepicker/index.ts; a page relies on it. Undefined,
+  // Only public/router.ts imports /components/datepicker/index.ts; a page relies on it. Undefined,
   // the element stays empty, `.value` is undefined and the meal-plan import never asks for
   // its preview.
   const text = await drawState(PAGES.shopping, PAGES.shopping.states['admin-meal-import']);

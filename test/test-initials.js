@@ -264,7 +264,7 @@ function findLocalRules(source) {
 // Die Kopien aus v2.71, woertlich. Jede muss dem Detektor auffallen - sonst
 // ist er fuer genau die Form blind, die es schon einmal gab.
 const FORMER_COPIES = {
-  'router.js (accountInitials)': "function accountInitials(name) {\n  return String(name || '').trim().split(/\\s+/).map((w) => w[0] ?? '').join('').toUpperCase().slice(0, 2);\n}",
+  'router.ts (accountInitials)': "function accountInitials(name) {\n  return String(name || '').trim().split(/\\s+/).map((w) => w[0] ?? '').join('').toUpperCase().slice(0, 2);\n}",
   'settings/pages/admin-family.ts, admin-permissions.ts': "function initials(name) {\n  if (!name) return '?';\n  return name.split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase();\n}",
   'settings/pages/personal-account.ts': "function initials(name) {\n  if (!name) return '?';\n  return name\n    .split(' ')\n    .map((part) => part[0])\n    .slice(0, 2)\n    .join('')\n    .toUpperCase();\n}",
   'pages/birthdays.js': "function initials(name) {\n  return String(name || '')\n    .split(/\\s+/)\n    .filter(Boolean)\n    .slice(0, 2)\n    .map((part) => part[0]?.toUpperCase() || '')\n    .join('') || '?';\n}",
@@ -311,7 +311,7 @@ const NOT_A_PERSON = {
 
 test('unter public/ steht keine eigene Initialen-Regel mehr', () => {
   const files = appSources({ html: true });
-  assert.ok(files.includes('pages/tasks/index.ts') && files.includes('router.js'), 'der Lauf sieht Seiten und Router');
+  assert.ok(files.includes('pages/tasks/index.ts') && files.includes('router.ts'), 'der Lauf sieht Seiten und Router');
   assert.ok(files.length > 100, `der Lauf sieht den ganzen Baum (${files.length} Dateien)`);
 
   const found = [];
@@ -428,7 +428,7 @@ test('Ueberlappungszeichen (utils/seal-pair.js)', async () => {
   assert.ok(SHOWS(whoMark({ display_name: 'Anna Maria Schmidt' }), 'AS'), 'lateinisch: zwei Buchstaben');
 });
 
-test('Kontozeile der Seitenleiste (router.js)', () => {
+test('Kontozeile der Seitenleiste (router.ts)', () => {
   // router.js laesst sich hier nicht laden (der Loader stubt seine Nachbarn),
   // also laeuft die Funktion selbst: ihr Quelltext, mit dem ECHTEN Helfer.
   const router = routerSource();

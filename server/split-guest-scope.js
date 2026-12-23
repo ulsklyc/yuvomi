@@ -31,10 +31,10 @@
 
 /**
  * Konto-Routen, die ein Gast mit Sitzung braucht. Mehr ruft der Gast-Client
- * nicht: die schmale Navigation (public/router.js, `navItems`) fuehrt nur zu
+ * nicht: die schmale Navigation (public/router.ts, `navItems`) fuehrt nur zu
  * den geteilten Ausgaben, Einstellungen erreicht er nicht.
  *
- *   - `GET /auth/me` startet die App: der Auth-Guard in public/router.js fragt
+ *   - `GET /auth/me` startet die App: der Auth-Guard in public/router.ts fragt
  *     sie als erstes. Sie liefert die EIGENE Zeile, die Namensliste des
  *     Haushalts ist fuer einen Gast leer (`initialsRoster`).
  *   - `POST /auth/logout` beendet die eigene Sitzung.

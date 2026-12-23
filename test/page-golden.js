@@ -166,7 +166,7 @@ export function serializeDocument() {
   // own address (a pairing link, a feed URL, an OAuth redirect URI) would draw it into
   // the master. The address is one fixed name instead.
   const unhost = (/** @type {string} */ value) => value.split(location.host).join('golden.host');
-  // The router's error card shows the stack under "technical details" (public/router.js):
+  // The router's error card shows the stack under "technical details" (public/router.ts):
   // function names and columns of the minified bundle, which move with every build of
   // api.js or the page. A text with a frame of this origin keeps its message, the frames
   // become one mark.
@@ -300,7 +300,7 @@ export async function pinFont(regularUrl, boldUrl) {
 }
 
 /**
- * The modules public/router.js imports for their side effect alone, at its
+ * The modules public/router.ts imports for their side effect alone, at its
  * top: they register a custom element every page may draw without importing
  * it. Today `<yuvomi-datepicker>`; without it every date field of a master
  * was an empty element whose `.value` read undefined, and the meal-plan
@@ -349,7 +349,7 @@ export async function prepareRouterContext(apiPath, i18nPath, zonePath, shellPat
 }
 
 /**
- * What the router sets once a page's render resolved (public/router.js
+ * What the router sets once a page's render resolved (public/router.ts
  * applyModuleReadonly(), #467): `html[data-module-readonly]` while the user
  * may only read the page's module. layout.css hides the page FAB under it;
  * without it the masters of every read-only state recorded a FAB the app

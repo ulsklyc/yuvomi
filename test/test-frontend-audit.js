@@ -18210,7 +18210,7 @@ function routerPageRows() {
   // geschrieben wurde, nie gesehen (claude-review, zweite Runde an #995).
   if (!rows.some((r) => !r.auth)) {
     throw new Error('Der Router-Ausdruck liest keine Route mit requiresAuth: false mehr - '
-      + 'hat sich die Routentabelle in public/router.js umformatiert?');
+      + 'hat sich die Routentabelle in public/router.ts umformatiert?');
   }
   return rows;
 }
@@ -20543,12 +20543,12 @@ test('withoutHtmlComments liest Kommentare wie der Browser', () => {
 test('jeder Wechsel des handelnden Kontos leert den API-Cache', () => {
   const WECHSEL = [
     { datei: '../public/api.js', was: 'Abmelden und Sitzungsende' },
-    { datei: '../public/router.js', was: 'der Rueckweg auf die Anmeldeseite' },
+    { datei: '../public/router.ts', was: 'der Rueckweg auf die Anmeldeseite' },
     { datei: '../public/pages/pair-display/index.ts', was: 'die Kopplung eines Wandtabletts' },
   ];
   const fehlend = [];
   for (const { datei, was } of WECHSEL) {
-    const src = withoutCommentsKeepingLines(datei === '../public/router.js' ? routerSource() : read(datei));
+    const src = withoutCommentsKeepingLines(datei === '../public/router.ts' ? routerSource() : read(datei));
     const importiert = /import\s*\{[^}]*\bclearApiCache\b[^}]*\}\s*from\s*'\/sw-register\.ts'/.test(src);
     const ruft = /clearApiCache\s*\(/.test(src);
     if (!importiert || !ruft) fehlend.push(`${datei} (${was})`);
@@ -22481,7 +22481,7 @@ function rawToasts(source) {
 // Wer den Fehlertext als Diagnose liest, nicht als Satz fuer den Nutzer.
 const ERROR_MESSAGE_OWNERS = new Set([
   'utils/friendly-error.ts',      // erkennt am Text des Browsers den Netzfehler
-  'router.js', 'shell/router/error-card.ts', // aufklappbare Details und Konsole
+  'shell/router/error-card.ts', 'shell/router/global-events.ts', // aufklappbare Details und Konsole
   'utils/empty-state.ts',         // aufklappbare Details des Fehlerzustands
   'utils/session-unreachable.ts', // Diagnosezeile der Anmeldeseite
 ]);

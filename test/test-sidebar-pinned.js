@@ -1,6 +1,6 @@
 /**
  * Tests: Der gepinnte Eintrag der Seitenleiste nach dem Neuaufbau (#2324)
- * Modul: /public/utils/sidebar-pinned.ts, Aufrufer in /public/router.js
+ * Modul: /public/utils/sidebar-pinned.ts, Aufrufer in /public/router.ts
  *
  * Gemeldet war: in Einstellungen > Aktive Module ein Modul umschalten, und
  * „Einstellungen" steht zweimal in der Seitenleiste. `rebuildNavigation()`

@@ -1,5 +1,5 @@
 // Globale Typen der Browser-Seite, die kein Import liefert. Gepflegt von Hand,
-// weil die Quelle Objektliterale in public/router.js und public/night-hours.js sind.
+// weil die Quelle Objektliterale in public/router.ts und public/night-hours.js sind.
 
 type YuvomiFn = (...args: any[]) => any;
 
@@ -26,9 +26,9 @@ interface YuvomiApi {
 }
 
 interface Window {
-  /** Definition: public/router.js, Abschnitt "Globale Exporte". */
+  /** Definition: public/router.ts, Abschnitt "Globale Exporte". */
   yuvomi: YuvomiApi;
-  /** Legacy-Alias fuer Drittanbieter-Module (public/router.js). */
+  /** Legacy-Alias fuer Drittanbieter-Module (public/router.ts). */
   oikos: YuvomiApi;
   lucide?: any;
   /** Definition: public/shell/router/more-sheet.ts; navigate() closes the more sheet with it. */
@@ -59,7 +59,7 @@ declare var yuvomiNightHours: {
 };
 
 /**
- * Vite (Phase 1a, Abschnitt D): `import.meta.glob` in public/router.js und
+ * Vite (Phase 1a, Abschnitt D): `import.meta.glob` in public/router.ts und
  * `import.meta.env` in public/sw-register.js. Nur die zwei Stellen, die der
  * Code nutzt, statt `vite/client` mit allen Asset-Modulen.
  */
@@ -68,7 +68,7 @@ interface ImportMeta {
   readonly env?: { readonly DEV: boolean };
 }
 
-/** Definition: public/router.js SHORTCUTS dispatches it on `document`; the calendar page listens. */
+/** Definition: public/router.ts SHORTCUTS dispatches it on `document`; the calendar page listens. */
 interface DocumentEventMap {
   'yuvomi:calendar-command': CustomEvent<{ command?: string; view?: string }>;
 }

@@ -106,7 +106,7 @@ export function deviceRouteGate(req: any, res: any, next: Next) {
     try { device = authenticateDisplayDevice(db.get(), displayToken); } catch { device = null; }
     // `GET /auth/me` ist die eine Ausnahme, und sie ist keine Grosszuegigkeit,
     // sondern die Voraussetzung dafuer, dass die App auf dem Tablett ueberhaupt
-    // startet: der Auth-Guard in public/router.js fragt sie als erstes und
+    // startet: der Auth-Guard in public/router.ts fragt sie als erstes und
     // schickt bei einem Fehler auf die Anmeldeseite (im Browser gemessen).
     // Sie liefert die EIGENE Zeile und keine Haushaltsdaten - dasselbe
     // Zugestaendnis, das der Ausgaben-Gast in server/index.js schon hat.

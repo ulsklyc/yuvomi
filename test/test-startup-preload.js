@@ -62,7 +62,7 @@ function closure(entries, known = new Set()) {
 const moduleScripts = [...html.matchAll(/<script\b[^>]*\btype="module"[^>]*\bsrc="([^"]+)"/g)].map((m) => m[1]);
 
 test('public/index.html traegt keine Vorab-Ladung von Hand: die schreibt der Build', () => {
-  assert.ok(moduleScripts.includes('/router.js') && moduleScripts.includes('/api.js'), 'index.html laedt router.js/api.js nicht mehr als Modul');
+  assert.ok(moduleScripts.includes('/router.ts') && moduleScripts.includes('/api.js'), 'index.html laedt router.ts/api.js nicht mehr als Modul');
   const raw = read('index.html');
   const byHand = raw.split('\n').filter((line) => /modulepreload/i.test(line));
   assert.deepEqual(byHand, [], 'modulepreload in public/index.html - Vite schreibt die Liste aus dem Graphen, eine Hand-Zeile zeigt auf eine ungebaute Datei');

@@ -31,7 +31,7 @@ export function pageSourceFiles(dir = PAGES_DIR) {
 
 /**
  * The entry of each page: `<module>.js` at the top or `<module>/index.ts`, sorted. These are the
- * files the router loads (`import.meta.glob` in public/router.js).
+ * files the router loads (`import.meta.glob` in public/router.ts).
  * @param {string} [dir]
  * @returns {string[]}
  */
@@ -486,7 +486,7 @@ export const ROUTER_PART_ORDER = [
 const routerParts = () => pageSourceFiles(fileURLToPath(new URL('../public/shell/', import.meta.url))).filter((file) => file.startsWith('router/'));
 
 /** The files of the router, relative to public/: its entry, then its parts, sorted. */
-export const routerFiles = () => ['router.js', ...routerParts().map((file) => `shell/${file}`)];
+export const routerFiles = () => ['router.ts', ...routerParts().map((file) => `shell/${file}`)];
 
 /**
  * Files with their text, for a guard that counts per file: the router counts as one file. A
@@ -499,11 +499,11 @@ export function routerAsOne(files, read) {
   const router = new Set(routerFiles().map((file) => `../public/${file}`));
   const rest = files.filter((file) => !router.has(file));
   assert.equal(files.length - rest.length, router.size, 'routerAsOne(): the list names every part of the router');
-  return [...rest.map((file) => /** @type {[string, string]} */ ([file, read(file)])), ['../public/router.js', routerSource()]];
+  return [...rest.map((file) => /** @type {[string, string]} */ ([file, read(file)])), ['../public/router.ts', routerSource()]];
 }
 
 /**
- * TRANSITIONAL: the router as one text, for the suites that read it: public/router.js and its parts
+ * TRANSITIONAL: the router as one text, for the suites that read it: public/router.ts and its parts
  * under public/shell/router/ (phase 4, R4), in ROUTER_PART_ORDER, the heads of all parts (comment,
  * imports) first. The module variables that the parts reassign are fields of `shellState`
  * (router/state.ts); this view drops that prefix, the `export` the cut added, and the types with
@@ -521,9 +521,9 @@ export function routerSource() {
   const files = routerParts().map((file) => file.slice('router/'.length));
   const missing = files.filter((file) => !ROUTER_PART_ORDER.includes(file));
   if (missing.length) throw new Error(`routerSource: parts without a place in ROUTER_PART_ORDER: ${missing.join(', ')}`);
-  const entry = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
+  const entry = readFileSync(new URL('../public/router.ts', import.meta.url), 'utf8');
   const parts = ROUTER_PART_ORDER.filter((file) => file === '' || files.includes(file))
-    .map((file) => partHeadAndBody(file === '' ? entry : typesClosedUp(readFileSync(new URL(`../public/shell/router/${file}`, import.meta.url), 'utf8'))));
+    .map((file) => partHeadAndBody(typesClosedUp(file === '' ? entry : readFileSync(new URL(`../public/shell/router/${file}`, import.meta.url), 'utf8'))));
   return joinRouterParts([...parts.map((part) => part.head), ...parts.map((part) => part.body)])
     .replace(/\bshellState\.(?=[A-Za-z_$])/g, '')
     .replace(/^export /gm, '');
