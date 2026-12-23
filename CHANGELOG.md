@@ -43,6 +43,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (#3553). When a proxy answered with its login page, Settings showed the default menu under
   Navigation and every module as active under Active modules; the next change saved that over the
   stored choice. Both pages now say that the settings could not be loaded.
+- **An update of a birthday over the API that sends an empty birth date no longer erases the stored
+  one** (#3470). An empty date now counts as not sent, and "year unknown" can no longer be switched
+  off without a date that has its year.
 - **A late tap on plus or minus in the pantry no longer overwrites a newer amount** (#3388). On a slow
   connection the tap could reach the server after someone else had already taken from the same
   item, and the older amount won. The server now refuses such a tap: it does not count, and the
