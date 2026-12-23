@@ -8,7 +8,7 @@ import type { Markup } from '/utils/lit-draw.ts';
 import { renderSkeletonList, placeSkeletonUntilContent } from '/utils/skeleton.ts';
 import { createRetryState } from '../components.ts';
 import { watchLeafForms } from '../dirty-guard.ts';
-import { settingsSheetSections, type SettingsDomain, type SettingsLeaf, type SettingsSection, type SettingsUser } from '../registry.ts';
+import { loadSettingsSection, settingsSheetSections, type SettingsDomain, type SettingsLeaf, type SettingsSection, type SettingsUser } from '../registry.ts';
 import { hydrateIcons } from './common.ts';
 import { breadcrumb, leafHeader, moduleStatus } from './leaf-header.ts';
 import { revealSettingsOption, sheetSectionId, revealSheetSection, sheetJump, wireSheetJump, syncJumpLabels } from './reveal.ts';
@@ -47,7 +47,7 @@ export function awaitSections(pending: Promise<unknown>[], onSettled: () => void
 async function renderSheetSection(host: HTMLElement, section: SettingsSection, user: SettingsUser | null | undefined, query: URLSearchParams | undefined): Promise<void> {
   const loadAndRender = async ({ focusRetry = false }: { focusRetry?: boolean } = {}): Promise<void> => {
     try {
-      const module = await section.loader();
+      const module = await loadSettingsSection(section);
       if (typeof module.render !== 'function') throw new TypeError('Settings leaf must export render()');
       host.replaceChildren();
       await module.render(host, { user, query, section: section.scope });
@@ -84,7 +84,14 @@ async function renderSheetSection(host: HTMLElement, section: SettingsSection, u
  * is mine, in the household everything belongs to the household, and the heading
  * only sawed off room there.
  */
-export async function renderLeafContent(content: HTMLElement, leaf: SettingsLeaf, domain: SettingsDomain, user: SettingsUser | null | undefined, query: URLSearchParams | undefined): Promise<void> {
+export async function renderLeafContent(
+  content: HTMLElement,
+  leaf: SettingsLeaf,
+  domain: SettingsDomain,
+  user: SettingsUser | null | undefined,
+  query: URLSearchParams | undefined,
+  { onFirstSection }: { onFirstSection?: (ready: Promise<void>) => void } = {},
+): Promise<void> {
   // Only pull the focus along if it already lay in the settings (click in the
   // sidebar, breadcrumb, search hit, back/forward). A preselection without a
   // gesture (S3) takes it from nobody.
@@ -167,12 +174,32 @@ export async function renderLeafContent(content: HTMLElement, leaf: SettingsLeaf
       if (!leafContainer.contains(document.activeElement)) heading.focus({ preventScroll: true });
     });
   };
+  // Start the first section immediately so header + first screen render inside the
+  // transition callback; on multi-section sheets without a deep-link target, defer
+  // later sections until after the first paint (`rAF` -> next task) so their imports
+  // and API handlers do not merge into the drill-down frame (#2359).
+  const hasDeepLink = Boolean(query?.get?.('section') || query?.get?.('option'));
+  const pending = hosts.map(([host, section], index) => {
+    const run = () => renderSheetSection(host, section, user, query).finally(() => reveal.done(host));
+    if (index === 0 || hasDeepLink) return run();
+    return new Promise<void>((resolve) => {
+      const start = () => {
+        setTimeout(() => {
+          if (!leafContainer.isConnected) {
+            resolve();
+            return;
+          }
+          run().then(resolve, resolve);
+        }, 0);
+      };
+      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(start);
+      else start();
+    });
+  });
+  if (pending.length > 0) onFirstSection?.(pending[0]);
   // Not blocking: a hanging section holds neither the shell nor the router's
   // navigation lock (see SECTION_WAIT_MS).
-  await awaitSections(
-    hosts.map(([host, section]) => renderSheetSection(host, section, user, query).finally(() => reveal.done(host))),
-    finishLeaf,
-  );
+  await awaitSections(pending, finishLeaf);
   // After the wait the marks stand in any case, if need be with the fallback name
   // of a section that is still loading - and every section stands in the flow, a
   // hanging one with its own skeleton.
