@@ -26,7 +26,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 // The registry itself, not SETTINGS_ROUTES of the harness: that module starts a browser
@@ -34,6 +34,7 @@ import { fileURLToPath } from 'node:url';
 import { SETTINGS_LEAVES } from '../public/settings/registry.ts';
 import { SETTINGS_MODULE } from './settings-golden.js';
 import { PAGES, PAGE_FILES, checkNavModules, parseShard, assignShards, pagesOfShard, drawsOf, MAX_DRAWS_PER_SHARD } from './page-golden-pages.js';
+import { readFileSync } from './read-source.js';
 
 // The loader imports the page files by a computed path; test:db-isolation cannot
 // follow it and asks for DB_PATH, though no page file reaches server/db.js.

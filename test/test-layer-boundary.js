@@ -22,11 +22,12 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { SHARED_DIR, SHARED_MODULES } from '../.dependency-cruiser.mjs';
 import { eachRule } from './css-rules.js';
+import { readFileSync } from './read-source.js';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const PUBLIC_DIR = path.join(ROOT, 'public');

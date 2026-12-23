@@ -23,10 +23,10 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { startHarness, openPage, openAnonPage, settle, gotoRoute } from './document-guards-harness.js';
-import { readDist } from './dist-build.js';
+import { distManifest, readDist } from './dist-build.js';
+import { readFileSync } from './read-source.js';
 
 const FIXTURE_URL = '/__fixture__/module-facade/index.js';
 const FIXTURE = readFileSync(new URL('./fixtures/module-facade/index.js', import.meta.url), 'utf8');
@@ -242,6 +242,48 @@ async function landing(page, base, start = '/') {
   await page.waitForSelector('body', { timeout: 15000 });
   return new URL(page.url()).pathname;
 }
+
+test('phone numbers stay as typed when the library chunk does not load, and are formatted when it does (#3604)', async () => {
+  const chunk = `/${distManifest()['utils/phone-lib.ts']?.file}`;
+  assert.match(chunk, /^\/assets\/phone-lib-/, 'utils/phone-lib.ts hat keinen eigenen Chunk');
+  const harness = /** @type {any} */ (await startHarness());
+  try {
+    await harness.reset();
+    const page = await openPage(harness, { device: 'desktop', locale: 'de' });
+    /** @type {string[]} */
+    const errors = [];
+    // Eine nicht gefangene Ablehnung kommt nie als `pageerror` an: der Router faengt sie,
+    // zeigt einen Fehler-Toast und schreibt sie in die Konsole (shell/router/global-events.ts).
+    page.on('console', (/** @type {any} */ msg) => { if (msg.text().includes('Promise-Rejection')) errors.push(msg.text()); });
+    let refused = 0;
+    /** @type {any} */ (page).__yuvomiRequestInterceptor = (/** @type {import('puppeteer').HTTPRequest} */ req) => {
+      if (new URL(req.url()).pathname !== chunk) return false;
+      refused += 1;
+      req.abort();
+      return true;
+    };
+    const numbers = () => page.$$eval('[data-phone-raw]', (/** @type {Element[]} */ els) => els
+      .filter((/** @type {Element} */ el) => /\d/.test(el.textContent ?? ''))
+      .map((/** @type {Element} */ el) => ({ raw: /** @type {HTMLElement} */ (el).dataset.phoneRaw, shown: el.textContent?.trim(), dir: el.getAttribute('dir') })));
+    await gotoRoute(page, '/contacts');
+    await page.waitForSelector('[data-phone-raw]');
+    await settle(page);
+    assert.ok(refused > 0, 'die Kontaktseite hat den Chunk nicht angefordert');
+    const raw = await numbers();
+    assert.ok(raw.length > 0, 'der Demo-Stand hat keine Telefonnummer');
+    assert.deepEqual(raw.filter((/** @type {any} */ n) => n.shown !== n.raw), [], 'ohne Bibliothek steht nicht der Rohwert da');
+    assert.deepEqual(errors, [], 'der fehlende Chunk zeigt einen Fehler-Toast');
+
+    /** @type {any} */ (page).__yuvomiRequestInterceptor = null;
+    await gotoRoute(page, '/contacts');
+    await page.waitForFunction(() => [...document.querySelectorAll('[data-phone-raw][dir="ltr"]')].length > 0, { timeout: 15000 });
+    const formatted = await numbers();
+    assert.ok(formatted.some((/** @type {any} */ n) => n.shown !== n.raw), `keine Nummer wurde formatiert: ${JSON.stringify(formatted)}`);
+    await page.close();
+  } finally {
+    await harness.close();
+  }
+});
 
 test('a browser below the floor lands on /browser-too-old.html in its language, and the page passes axe', async () => {
   const harness = /** @type {any} */ (await startHarness());

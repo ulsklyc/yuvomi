@@ -24,12 +24,13 @@
 
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import puppeteer from 'puppeteer';
 import { launchBrowser } from '../scripts/lib/chrome-executable.js';
 import { tempDir } from './tmp-dir.js';
+import { readFileSync, styleTags } from './read-source.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SHEETS = ['tokens', 'reset', 'layout', 'typography', 'list-row', 'panel', 'settings'];
@@ -53,7 +54,7 @@ const row = (name, i, { readOnly = false } = {}) => `<div class="caldav-reminder
 
 const PAGE = `<!doctype html><html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-${SHEETS.map((name) => `<link rel="stylesheet" href="${pathToFileURL(join(ROOT, 'public/styles', `${name}.css`)).href}">`).join('\n')}
+${styleTags(SHEETS)}
 </head><body>
 <section class="settings-section"><div class="settings-card"><div id="host" class="settings-sync-accounts"><article class="caldav-account-item"><div class="caldav-calendars-list">
 ${NAMES.map((name, i) => row(name, i)).join('\n')}
@@ -140,16 +141,16 @@ function assertReadable(rows, where) {
 
 test('die Sonde misst das Markup, das sync-reminders.ts und createSettingRow() bauen', () => {
   const page = readFileSync(join(ROOT, 'public/settings/pages/sync-reminders.ts'), 'utf8');
-  assert.ok(page.includes("wrapper.className = 'caldav-reminder-item';"), 'die Listenzeile heisst anders');
-  assert.ok(page.includes("select.className = 'form-input caldav-reminder-module';"), 'die Modulwahl heisst anders');
-  assert.ok(page.includes("toggle.className = 'caldav-reminder-checkbox';"), 'der Schalter heisst anders');
+  assert.ok(page.includes('<div class="caldav-reminder-item"></div>'), 'die Listenzeile heisst anders');
+  assert.ok(page.includes('<select class="form-input caldav-reminder-module"'), 'die Modulwahl heisst anders');
+  assert.ok(page.includes('class="caldav-reminder-checkbox"'), 'der Schalter heisst anders');
   // Seit #2316 steht die Personenwahl als dritter Geschwister in der Zeile. Die
-  // Sonde fuehrt Einkaufslisten, und dort ist sie verborgen (`hidden`).
-  assert.ok(page.includes('wrapper.append(row, select, assignees);'), 'Name samt Schalter, Modulwahl und Personenwahl stehen nicht mehr als Geschwister in der Zeile');
+  // Sonde fuehrt Einkaufslisten, und dort ist sie verborgen (`hidden`,
+  // test-settings-sync-browser.js).
+  assert.ok(page.includes('draw(wrapper, html`${row}${select}${assignees}${readOnlyNote'), 'Name samt Schalter, Modulwahl und Personenwahl stehen nicht mehr als Geschwister in der Zeile');
   assert.ok(page.includes("triggerClass: 'form-input caldav-reminder-assignees',"), 'die Personenwahl heisst anders');
-  assert.ok(page.includes("trigger.hidden = list.targetModule !== 'tasks';"), 'die Personenwahl steht auch neben einer Einkaufsliste');
-  assert.ok(page.includes("note.className = 'caldav-calendar-source caldav-reminder-note';"), 'der Nur-lesbar-Hinweis heisst anders');
-  assert.ok(page.includes("list.className = 'caldav-calendars-list';"), 'die Liste heisst anders');
+  assert.ok(page.includes('class="caldav-calendar-source caldav-reminder-note"'), 'der Nur-lesbar-Hinweis heisst anders');
+  assert.ok(page.includes('class="caldav-calendars-list"'), 'die Liste heisst anders');
   // Die Klassen der Zeile aus createSettingRow() haelt test-settings-components-browser.js.
 });
 

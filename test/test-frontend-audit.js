@@ -5,11 +5,11 @@
 import { stripTypeScriptTypes } from 'node:module';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { SETTINGS_DOMAINS, SETTINGS_LEAVES } from '../public/settings/registry.ts';
-import { eachRule } from './css-rules.js';
+import { eachRule, rootBody } from './css-rules.js';
 import { keySetDiff } from './i18n-plural-keys.js';
 import { withoutHtmlComments, withoutBlockComments, withoutCommentsKeepingLines } from './source-text.js';
 import { distPrecache, isPrecachedSource, readDist } from './dist-build.js';
@@ -21,6 +21,7 @@ import { lateModalCalls } from './late-modal-close.js';
 import { reloadsAfterWrite } from './reload-after-write.js';
 import { pageEntries, pageSourceFiles, pageSource, overviewBuildSource, healthSource, formerPageName, settingsLeafSource, settingsShellSource, routerAsOne, routerFiles, routerSource, settingsStyles } from './page-files.js';
 import { appSourceAsJs, appSourceDirs, appSources } from './app-sources.js';
+import { readFileSync } from './read-source.js';
 
 // A page cut into a folder (`public/pages/<module>/`, phase 4 C) still answers to its old
 // name: `read('../public/pages/<module>.js')` returns the whole folder as one text.
@@ -870,7 +871,7 @@ test('Suche und Einklappen der Seitenleiste folgen dem Sprachwechsel', async () 
 
 test('install prompt waits for initial translations before rendering text', () => {
   const i18n = read('../public/i18n.ts');
-  const prompt = read('../public/components/yuvomi-install-prompt.js');
+  const prompt = read('../public/components/yuvomi-install-prompt.ts');
 
   assert.match(i18n, /export function whenI18nReady/);
   assert.match(prompt, /import \{ t,\s*whenI18nReady \} from '\/i18n\.js';/);
@@ -1295,7 +1296,7 @@ test('jede Shadow-DOM-Komponente bringt ihren eigenen reduced-motion-Block mit',
 });
 
 test('das Install-Banner faellt nicht in die abgeloeste Welt zurueck', () => {
-  const source = read('../public/components/yuvomi-install-prompt.js');
+  const source = read('../public/components/yuvomi-install-prompt.ts');
 
   // Acht Token-Fallbacks stammten aus der Vor-Redesign-Palette (#5b2fd4 Violett,
   // #e8e7e2 warmes Beige, ...). Alle acht Token existieren heute, die Fallbacks
@@ -1329,7 +1330,7 @@ test('das Install-Banner faellt nicht in die abgeloeste Welt zurueck', () => {
  */
 test('der Install-Nachlauf haengt am gerenderten Banner, nicht an seiner Existenz', () => {
   const layout = read('../public/styles/layout.css');
-  const source = read('../public/components/yuvomi-install-prompt.js');
+  const source = read('../public/components/yuvomi-install-prompt.ts');
 
   const setzer = layout.match(/:root:has\(yuvomi-install-prompt([^)]*)\)\s*\{[^}]*--install-prompt-tail/);
   assert.ok(setzer, 'die Regel, die --install-prompt-tail setzt, muss ueber :root:has(yuvomi-install-prompt...) laufen');
@@ -2107,9 +2108,9 @@ test('sync-contacts leaf owns CardDAV account management', () => {
   assert.match(source, /withBusy\(checkbox/);
   assert.match(source, /loadingClass: 'btn--loading'/);
   assert.match(source, /btn--danger-outline/);
-  assert.match(source, /function buildUnreachableAccount/);
   assert.match(source, /t\('common\.retry'\)/);
 
+  // Was die Karte zeigt und sendet, haelt test-settings-sync-browser.js.
   // Critique-Nachlauf: Bestätigung nennt das Konto, Passwortfeld ist ein neues
   // (nicht das App-Passwort), Formularfehler sind feldbezogen, und der Sync
   // meldet keinen Erfolg ohne aktiviertes Adressbuch.
@@ -2129,7 +2130,6 @@ test('sync-contacts leaf owns CardDAV account management', () => {
   assert.doesNotMatch(source, /syncBtn\.disabled = /);
   assert.doesNotMatch(source, /syncBtn\.title = /);
   assert.match(source, /aria-disabled'\) === 'true'\) return;/);
-  assert.match(source, /syncBtn\.setAttribute\('aria-describedby'/);
   assert.match(source, /noAddressbookEnabled/);
   assert.match(source, /notSyncedYet/);
   // Genau eine Zahl je Karte: „N von M", kein zweiter Zähler als Aufzählungspunkt.
@@ -7558,7 +7558,7 @@ test('dark-mode token blocks stay in sync between @media and [data-theme="dark"]
 
 test('phase 1 defines synchronized surface roles for readable work areas', () => {
   const tokens = read('../public/styles/tokens.css');
-  const rootBlock = tokens.match(/:root\s*\{([\s\S]*?)\n\}/);
+  const rootBlock = rootBody(tokens);
   const mediaBlock = darkSchemeBlock(tokens);
   const attrBlock = darkAttrBlock(tokens);
 
@@ -7566,7 +7566,7 @@ test('phase 1 defines synchronized surface roles for readable work areas', () =>
   assert.ok(mediaBlock, 'expected a prefers-color-scheme dark block');
   assert.ok(attrBlock, 'expected a [data-theme="dark"] block');
 
-  const root = parseTokenMap(rootBlock[1]);
+  const root = parseTokenMap(rootBlock);
   const media = parseTokenMap(mediaBlock[1]);
   const attr = parseTokenMap(attrBlock[1]);
   // Die beiden `--app-backdrop-*-strength` standen hier bis R18 (2026-10-07):
@@ -7826,13 +7826,13 @@ test('calendar draws its gutter from the shared page token and compacts weekday 
 // einem Modul wuerde die Familienregel unterlaufen, ohne dass es ein Paar gibt.
 test('module accent families stay pairwise distinct and every module draws from one', () => {
   const tokens = read('../public/styles/tokens.css');
-  const rootBlock = tokens.match(/:root\s*\{([\s\S]*?)\n\}/);
+  const rootBlock = rootBody(tokens);
   const darkBlock = darkAttrBlock(tokens);
 
   assert.ok(rootBlock, 'expected a :root token block');
   assert.ok(darkBlock, 'expected a [data-theme="dark"] block');
 
-  for (const [theme, block] of [['light', rootBlock[1]], ['dark', darkBlock[1]]]) {
+  for (const [theme, block] of [['light', rootBlock], ['dark', darkBlock[1]]]) {
     const values = parseTokenMap(block);
     const families = [...values.entries()].filter(([name]) => name.startsWith('--_family-'));
     assert.ok(
@@ -7850,7 +7850,7 @@ test('module accent families stay pairwise distinct and every module draws from 
     }
   }
 
-  const rootValues = parseTokenMap(rootBlock[1]);
+  const rootValues = parseTokenMap(rootBlock);
   for (const [name, value] of rootValues) {
     if (!name.startsWith('--module-')) continue;
     assert.match(
@@ -7942,12 +7942,12 @@ function compositeColor(foreground, background) {
 
 test('text/surface token pairs meet WCAG AA 4.5:1 in both themes', () => {
   const tokens = read('../public/styles/tokens.css');
-  const rootBlock = tokens.match(/:root\s*\{([\s\S]*?)\n\}/);
+  const rootBlock = rootBody(tokens);
   const darkBlock = darkAttrBlock(tokens);
   assert.ok(rootBlock, 'expected a :root token block');
   assert.ok(darkBlock, 'expected a [data-theme="dark"] block');
 
-  const light = parseTokenMap(rootBlock[1]);
+  const light = parseTokenMap(rootBlock);
   const dark = new Map(light);
   for (const [k, v] of parseTokenMap(darkBlock[1])) dark.set(k, v);
 
@@ -8022,10 +8022,10 @@ const COPAIR_CATEGORY = new Map([
 
 test('jede Regel, die Farbe UND Untergrund setzt, haelt ihr eigenes Paar', () => {
   const tokens = read('../public/styles/tokens.css');
-  const rootBlock = tokens.match(/:root\s*\{([\s\S]*?)\n\}/);
+  const rootBlock = rootBody(tokens);
   const darkBlock = darkAttrBlock(tokens);
   assert.ok(rootBlock && darkBlock, 'expected :root and [data-theme="dark"] token blocks');
-  const light = parseTokenMap(rootBlock[1]);
+  const light = parseTokenMap(rootBlock);
   const dark = new Map(light);
   for (const [k, v] of parseTokenMap(darkBlock[1])) dark.set(k, v);
 
@@ -9066,11 +9066,11 @@ test('module accents stay readable as text on the page background in both themes
   // Theme lagen sechs Farben darunter (Settings-Audit 2026-07-27: 4.13:1 bei
   // "Kanal hinzufuegen", 4.20:1 bei "Aus Kontakten importieren").
   const tokens = read('../public/styles/tokens.css');
-  const rootBlock = tokens.match(/:root\s*\{([\s\S]*?)\n\}/);
+  const rootBlock = rootBody(tokens);
   const darkBlock = darkAttrBlock(tokens);
   assert.ok(rootBlock && darkBlock, 'expected :root and [data-theme="dark"] token blocks');
 
-  const light = parseTokenMap(rootBlock[1]);
+  const light = parseTokenMap(rootBlock);
   const dark = new Map(light);
   for (const [k, v] of parseTokenMap(darkBlock[1])) dark.set(k, v);
 
@@ -9111,10 +9111,10 @@ function localModuleAccent(src) {
 
 function themeTokenMaps() {
   const tokens = read('../public/styles/tokens.css');
-  const rootBlock = tokens.match(/:root\s*\{([\s\S]*?)\n\}/);
+  const rootBlock = rootBody(tokens);
   const darkBlock = darkAttrBlock(tokens);
   assert.ok(rootBlock && darkBlock, 'expected :root and [data-theme="dark"] token blocks');
-  const light = parseTokenMap(rootBlock[1]);
+  const light = parseTokenMap(rootBlock);
   const dark = new Map(light);
   for (const [k, v] of parseTokenMap(darkBlock[1])) dark.set(k, v);
   return { light, dark };
@@ -10750,12 +10750,12 @@ test('wireTablist scrolls only its own bar, never via scrollIntoView (#565)', ()
 
 test('priority badges and meal labels meet WCAG AA contrast in both themes', () => {
   const tokens = read('../public/styles/tokens.css');
-  const rootBlock = tokens.match(/:root\s*\{([\s\S]*?)\n\}/);
+  const rootBlock = rootBody(tokens);
   const darkBlock = darkAttrBlock(tokens);
   assert.ok(rootBlock, 'expected a :root token block');
   assert.ok(darkBlock, 'expected a [data-theme="dark"] block');
 
-  const light = parseTokenMap(rootBlock[1]);
+  const light = parseTokenMap(rootBlock);
   const dark = new Map(light);
   for (const [key, value] of parseTokenMap(darkBlock[1])) dark.set(key, value);
 
@@ -10792,8 +10792,8 @@ test('priority badges and meal labels meet WCAG AA contrast in both themes', () 
 // Huerde), und keiner ist der Akzent.
 test('R19: Mahlzeittoene sind vier Toene, und keiner ist der Akzent', () => {
   const tokens = read('../public/styles/tokens.css');
-  const rootBlock = tokens.match(/:root\s*\{([\s\S]*?)\n\}/);
-  const light = parseTokenMap(rootBlock[1]);
+  const rootBlock = rootBody(tokens);
+  const light = parseTokenMap(rootBlock);
   const dark = new Map(light);
   for (const [key, value] of parseTokenMap(darkAttrBlock(tokens)[1])) dark.set(key, value);
   const meals = ['--meal-breakfast', '--meal-lunch', '--meal-dinner', '--meal-snack'];
@@ -16868,7 +16868,7 @@ test('the early screensaver delay in theme-init.js does not drift from utils/scr
   // And the attribute: the one the component reads.
   assert.ok(init.includes("'data-screensaver-idle'"), 'theme-init.js sets the attribute');
   assert.match(mod, /'data-screensaver-idle'/, 'screensaver-idle.js sets the same attribute');
-  assert.match(read('../public/components/photo-screensaver.js'), /dataset\.screensaverIdle/,
+  assert.match(read('../public/components/photo-screensaver.ts'), /dataset\.screensaverIdle/,
     'and the component reads it');
 });
 
@@ -22415,9 +22415,9 @@ test('die offene Auswahlliste traegt Flaeche und Farbschema des Themes (#2022)',
   const tokensCss = readFileSync(new URL('../public/styles/tokens.css', import.meta.url), 'utf8');
   const decl = (body, prop) => body.match(new RegExp(`(?:^|[;{\\s])${prop}\\s*:\\s*([^;]+)`))?.[1].trim();
 
-  const baseRoot = [...eachRule(tokensCss)].find((rule) => rule.at.length === 0 && rule.selector.trim() === ':root');
+  const baseRoot = rootBody(tokensCss);
   assert.ok(baseRoot, 'die Basisregel `:root` in tokens.css wurde nicht gefunden');
-  assert.equal(decl(baseRoot.body, 'color-scheme'), 'light',
+  assert.equal(decl(baseRoot, 'color-scheme'), 'light',
     'die Basis von tokens.css nennt ihr Farbschema nicht (`color-scheme: light`)');
 
   for (const [name, block] of [['System-Dark', darkSchemeBlock(tokensCss)], ['data-theme="dark"', darkAttrBlock(tokensCss)]]) {
@@ -22738,7 +22738,7 @@ test('R20: der Wand-Modus fuehrt den Fokus, benennt den Timer und laesst die Ini
   assert.match(leave, /overviewState\.wallFocusIntent = 'leave'/, 'der Ausstieg merkt sich den Rueckweg');
   assert.match(dash, /takeWallFocusIntent\('leave'\) \? \['#dashboard-wall-enter', '\.dashboard-tools-btn'\]/, 'nach Esc steht er auf dem Knopf, der die Wand wieder oeffnet');
 
-  const timer = read('../public/components/wall-timer.js');
+  const timer = read('../public/components/wall-timer.ts');
   assert.match(timer, /role="group" aria-labelledby="wall-timer-presets-label"/, 'die sichtbare Zeile ist der Name der Gruppe');
   assert.match(timer, /class="wall__timer-presets-label" id="wall-timer-presets-label"/);
 

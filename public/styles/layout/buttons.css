@@ -1,0 +1,387 @@
+/* Part of layout.css, which lists the parts in cascade order. */
+@layer legacy {
+/* --------------------------------------------------------
+ * Buttons
+ * -------------------------------------------------------- */
+/* BUTTONFORM, app-weit EINE (HIG-Rollout Runde 3): die Kapsel. Der Direction
+ * Contract nennt „Kapsel-Controls" ausdrücklich, und die Liquid-Glass-Ära hat
+ * Apples Buttons durchgehend auf capsule gestellt. Bis Runde 3 stand hier
+ * --radius-md, während glass.css .btn--primary/.btn--secondary auf
+ * --radius-full zog (gleiche Spezifität, spätere Datei) - Modul-Aktionen
+ * rendern deshalb als Vollkapsel, Ghost- und Danger-Buttons als 12px-Ecke.
+ * Zwei Sprachen aus einer Ladereihenfolge; jetzt eine aus einer Regel. */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-full);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-medium);
+  min-height: var(--target-lg);
+  transition:
+    background-color var(--transition-fast),
+    box-shadow var(--transition-fast),
+    transform var(--transition-fast);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+/* DIE GLYPHE IM KNOPF HAT EINE GRUNDGROESSE (R22, D8): `--icon-md`. Ohne
+ * Klasse zeichnete Lucide sein `width="24"`, und so standen im selben Kopf
+ * 16px-Glyphen neben 24px-Glyphen - Zeitraum-Pfeile in Kalender, Budget und
+ * Essensplan, "Bonus vergeben" und "Auszahlen" in den Belohnungen, "Kommen"/
+ * "Gehen" der Haushaltshilfe. `:where()` haelt die Regel auf Spezifitaet
+ * (0,0,1): eine Groessenklasse am Zeichen (`.icon-lg`, `.icon-xl`) oder eine
+ * Modulregel gewinnt weiter, nur das Fehlen einer Angabe faellt hierher.
+ * Guard: test:frontend-audit. */
+:where(.btn) > svg {
+  width: var(--icon-md);
+  height: var(--icon-md);
+  flex-shrink: 0;
+}
+
+/* Am Zeiger die Mausgröße - nach der Zeigerfähigkeit, nicht nach der Breite
+ * allein (tokens.css, DESIGN.md). Ein Tablet im Querformat (1180px,
+ * `hover: none`) bekam hier 40px statt der Fingergröße, jeder Knopf im Kopf
+ * und der angedockte Primärknopf mit ihm (test:page-fab-docked-browser). */
+@media (min-width: 1024px) and (hover: hover) {
+  .btn {
+    min-height: var(--target-md);
+  }
+}
+
+.btn:active {
+  transform: scale(var(--press-scale-lg));
+}
+
+/* Der Icon-Knopf ist ein kompaktes Ziel und gibt die kleine Stufe nach
+ * (tokens.css, Druckzustand); der Textknopf daneben die grosse. */
+.btn--icon:active {
+  transform: scale(var(--press-scale-sm));
+}
+
+.btn:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* EINE STIMME: der Primärknopf trägt app-weit Violett, nicht den Modulton.
+ * `--color-accent` IST die Stimme; der Modulton läuft über
+ * `--active-module-accent`, das der Router aufs Dokument setzt, und erreicht
+ * diese Regel nicht.
+ *
+ * Hier stand bis v2.2.0 die umgekehrte Ansage („Modul-Akzent führt, wie FAB und
+ * Fokusringe; Violett bleibt Shell-Flächen vorbehalten"). Die Eine-Stimme-Regel
+ * hat sie abgelöst - der Kommentar hat sie überlebt, die Deklaration darunter
+ * nicht. Die 88%/76%-Abdunklung bleibt: sie reproduziert die
+ * „Action"-Abstufung des bisherigen --color-btn-primary. */
+.btn--primary {
+  /* Abdunklung im Token, Vollton ohne color-mix() (tokens.css, #2184). */
+  background-color: var(--btn-primary-fill);
+  color: var(--color-ink-on-vivid);
+  box-shadow: var(--shadow-sm);
+}
+
+.btn--primary:hover {
+  background-color: var(--btn-primary-fill-hover);
+  box-shadow: var(--shadow-md);
+}
+
+.btn--secondary {
+  background-color: transparent;
+  color: var(--color-accent);
+  border: 1.5px solid var(--color-border);
+}
+
+.btn--secondary:hover {
+  background-color: color-mix(in srgb, var(--color-accent) var(--tint-state), transparent);
+  border-color: var(--color-accent);
+}
+
+.btn--danger {
+  background-color: var(--color-danger);
+  color: var(--color-ink-on-vivid);
+}
+
+.btn--danger:hover {
+  background-color: var(--color-danger-hover);
+}
+
+/* Zerstörende Aktionen mit sekundärem Gewicht (Trennen, Widerrufen, Abmelden).
+   Ohne diese Regel fiel die Klasse auf die UA-Farbe `buttontext` zurück - im
+   Dark Mode schwarz auf Fast-Schwarz (1.32:1). */
+.btn--danger-outline {
+  background-color: transparent;
+  color: var(--color-danger);
+  border: 1.5px solid var(--color-danger);
+}
+
+.btn--danger-outline:hover {
+  background-color: var(--color-danger);
+  color: var(--color-ink-on-vivid);
+  border-color: var(--color-danger);
+}
+
+/* AUSNAHME vom Fokusring-Token: der Knopf verspricht eine destruktive Folge,
+ * und die Gefahrenfarbe trägt er schon in Rand und Text. Über
+ * `--focus-ring-color` statt `outline-color`, damit die Ausnahme dieselbe
+ * Stellschraube benutzt wie die übrigen fünf. */
+.btn--danger-outline:focus-visible {
+  --focus-ring-color: var(--color-danger);
+}
+
+.btn--ghost {
+  background-color: transparent;
+  color: var(--color-text-secondary);
+}
+
+/* EINE Hover-Deklaration. Bis zur Aufräumrunde standen hier --color-surface-2
+ * und in glass.css derselbe Selektor mit dieser Tönung plus backdrop-filter -
+ * zwei Farbwerte für denselben Zustand, von denen faktisch immer der zweite
+ * gewann. Der Blur ist entfallen (Glas gehört dem Chrome), der Farbwert ist
+ * geblieben. */
+.btn--ghost:hover {
+  background-color: color-mix(in srgb, var(--color-text-tertiary) 10%, transparent);
+  color: var(--color-text-primary);
+}
+
+/* EINE LOESCHEN-FORM (R24, G0-Shell-P3-1). Hier stand `.btn--danger-ghost`,
+ * roter Text ohne Kante, fuer Loeschen in Leseblatt, Detailspalte und
+ * Termin-Popover - neben `.btn--danger-outline` in jedem Dialogfuss. Dieselbe
+ * Handlung sah je nach Ort zwei Gewichte; Loeschen ist jetzt ueberall der
+ * umrandete Knopf mit Wort am Anfangsrand, er tritt hinter den gefuellten
+ * Primaerknopf am Ende zurueck (Guard test:control-dialect "R24 Loeschen"). */
+
+/* Eingerasteter Zustand eines Umschalt-Buttons (z. B. Mehrfachauswahl in
+   Aufgaben). Trägt `aria-pressed="true"`; ohne diese Regel war der aktive
+   Zustand nur für Screenreader erkennbar, visuell aber identisch zum Ruhezustand.
+   Steht nach allen Varianten, damit es sie bei gleicher Spezifität überschreibt. */
+.btn--active {
+  background-color: var(--color-accent);
+  color: var(--color-ink-on-vivid);
+  border-color: transparent;
+}
+
+/* DER KLEINE KNOPF fuer dichte Aktionsreihen (Kartenfuss, Zeilenaktion,
+ * Hinzufuegen unter einer Liste). Er stand bis 2026-09-24 in rewards.css,
+ * und das laedt der Router nur auf /rewards: an rund hundert Stellen in
+ * Einstellungen, Aufgaben, Gesundheit, Inventar, Dokumenten und Kalender
+ * trug `btn--sm` nichts, und der Knopf war ein normaler - derselbe Fehler wie
+ * `.form-hint` in settings.css (test-frontend-audit: „global geladen").
+ *
+ * KLEIN HEISST SCHMALER, NICHT UNTER DIE ZIELGROESSE. In rewards.css stand
+ * `min-height: var(--target-sm)` (32px) - ein Token, das tokens.css selbst
+ * „kein Touch-Target" nennt. Solange die Regel nur auf /rewards galt, fiel
+ * das nicht auf; global haette sie die Einnehmen-Knoepfe der Gesundheit, die
+ * in schmalen Karten nur ihr Symbol zeigen, auf 36x32px gedrueckt - ein
+ * freistehendes Ziel unter den 40px am Zeiger (Zielgroessen-Regel). Der
+ * kleine Knopf spart deshalb Polsterung, Luecke und die 48px, die `.btn`
+ * unter 1024px nach der BREITE traegt; die Hoehe haelt die Zielgroesse der
+ * Geraetewelt (`--target-md` am Zeiger, `--target-base` am Finger).
+ *
+ * VOR `.btn--icon`, nicht dahinter: `btn--icon btn--sm` steht an einem
+ * Dutzend Stellen, und der Icon-Knopf behaelt dort seine quadratische
+ * 44px-Flaeche - der kleine Knopf verdichtet Text, kein Symbol. */
+.btn--sm {
+  min-height: var(--target-md);
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--text-sm);
+  gap: var(--space-1);
+}
+
+@media (pointer: coarse), (max-width: 639px) {
+  .btn--sm {
+    min-height: var(--target-base);
+  }
+}
+
+.btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+/* Inaktiv, aber erreichbar. `disabled` nimmt einen Button aus der Tab-Ordnung -
+   wer per Tastatur navigiert, erfährt dann nie, dass es die Aktion gibt, und
+   der Grund für die Sperre bleibt ihm verborgen. `aria-disabled` meldet den
+   Zustand, ohne den Fokus zu verweigern; der Klick wird im Handler verworfen.
+   Statt Opazität (gemessen 1.9:1) eine echte gedeckte Farbe. */
+.btn[aria-disabled='true'] {
+  color: var(--color-text-secondary);
+  border-color: var(--color-border);
+  background-color: transparent;
+  cursor: not-allowed;
+}
+
+.btn[aria-disabled='true']:hover {
+  color: var(--color-text-secondary);
+  border-color: var(--color-border);
+  background-color: transparent;
+}
+
+/* ================================================================
+ * Zeilen-Aktionen — geteilte Grammatik (Audit F1)
+ *
+ * EIN Stil für Bearbeiten/Löschen/Mehr-Aktionen in allen Listen und Karten:
+ * nackter Icon-Button, ruhiger Grundzustand, klare 44px-Touch-Fläche, ohne
+ * Hover-Reveal lesbar (Touch). Ersetzt die zuvor pro Modul gestreuten Stile
+ * (mal Fill-Kreis, mal nacktes Icon, mal zu blass). Delete trägt --danger,
+ * semantische Sonderfälle (z.B. Anrufen) setzen nur die Farbe.
+ * ================================================================ */
+.row-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex-shrink: 0;
+}
+
+.row-action {
+  width: var(--target-lg);
+  height: var(--target-lg);
+  min-width: var(--target-lg);
+  min-height: var(--target-lg);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border: none;
+  background: transparent;
+  color: var(--color-text-tertiary);
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  transition: background-color var(--transition-fast), color var(--transition-fast), transform var(--transition-fast);
+}
+
+.row-action:hover {
+  background: var(--color-surface-hover);
+  color: var(--color-text-primary);
+}
+
+.row-action:active {
+  transform: scale(var(--press-scale-sm));
+}
+
+.row-action:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.row-action--danger:hover {
+  background: var(--color-danger-light);
+  color: var(--color-danger-ink);
+}
+
+/* Die Nadel der Notizkarte ist eine Zeilenaktion in eigener Lage (oben in
+ * der Ecke): sie zeichnet in derselben Groesse wie der Mehr-Knopf daneben
+ * (R19, Critique 2026-10-16 "Notizen-Pin-Gewichte") - vorher 12px gegen 18px,
+ * bei gleicher Strichstaerke also sichtbar fetter und kleiner zugleich. */
+.row-action svg,
+.note-card__pin svg {
+  width: var(--icon-row);
+  height: var(--icon-row);
+}
+
+/* Gesperrte Zeilenaktion - dieselben zwei Zustaende wie beim `.btn`, weil
+ * seit dem Komponenten-Kanon (2026-09-26) die Verwalter (Kategorien, Abo-
+ * Kategorien, Zahlungsarten) ihre Pfeile am Listenrand hier sperren und jede
+ * Stelle die Regel sonst selbst mitbrachte (category-manager.css,
+ * subscriptions.css). `disabled` = nicht erreichbar, blass wie `.btn:disabled`;
+ * `aria-disabled` = fokussierbar, der Klick wird im Handler verworfen, also eine
+ * echte gedeckte Farbe statt Opazitaet und kein Hover-Grund, der eine Wirkung
+ * verspricht. */
+.row-action:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.row-action[aria-disabled='true'],
+.row-action[aria-disabled='true']:hover {
+  color: var(--color-text-disabled);
+  background: transparent;
+  cursor: not-allowed;
+}
+
+.row-action[aria-disabled='true']:active {
+  transform: none;
+}
+
+/* Auch der Icon-Button ist eine Kapsel, hier also ein Kreis - Apples eigene
+ * Icon-Buttons sind rund. Die frühere --radius-sm-Ecke war der letzte Rest der
+ * zwei Buttonformen: sie überschrieb die Basisregel und stand damit neben der
+ * Kapsel, die dieselbe Datei zwei Bildschirme weiter oben setzt. */
+/* EINE Größe, und sie schaltet nach der ZEIGERFÄHIGKEIT: --target-base ist am
+ * Zeiger 44px und am Finger 48px (tokens.css). Vorher stand hier --target-lg
+ * mit einem Wechsel auf --target-md ab 1024px — also nach der Breite, während
+ * tokens.css als Kanon führt „das Kriterium ist die Zeigerfähigkeit, nicht die
+ * Breite". Ein Tablet ab 1024px bekam damit 40px, und die Aufgaben- und die
+ * Abo-Leiste hatten den Shell-Fehler je für sich lokal repariert: derselbe
+ * Kopf-Icon-Knopf mass 40px in Kalender und Kontakten und 44px in Aufgaben und
+ * Dokumenten. Zwei Antworten auf eine Frage, entstanden aus einem Kriterium,
+ * das keines war. */
+.btn--icon {
+  padding: var(--space-2);
+  min-height: var(--target-base);
+  min-width: var(--target-base);
+}
+
+/* EINE STEUERHOEHE IM DESKTOP-KOPF (R14, A1 P3-2). Suche und Werkzeugmenue
+ * standen mit --target-base (44px) neben Segment, Filter und angedockter
+ * Pille mit --target-md (40px, die `.btn`-Regel oben) - zwei Kanten in einer
+ * Zeile, gemessen in 12 Modulen bei 1440. Am Zeiger ist 40px die Regel
+ * (Hit-Test, ignore.md); dieselbe Grenze wie `.btn`.
+ *
+ * DIESELBE GRENZE HEISST AUCH DERSELBE ZEIGER (R22, D8): die Regel schaltete
+ * nur nach der Breite, `.btn` seit 2026-10-22 nach Breite UND Zeiger. Am
+ * Tablet im Querformat (1180px, `hover: none`) standen dadurch 40px-Icon-Knoepfe
+ * und das 40px-Suchfeld neben 48px-Textknoepfen in derselben Kopfzeile. */
+@media (min-width: 1024px) and (hover: hover) {
+  /* Der Abschnittskopf (`.section-toolbar`: Hauptbuch, Abos, Ausgleich) ist
+   * eine Werkzeugzeile wie der Seitenkopf und misst wie er (R22, D8) - Lupe
+   * und Icon-Knopf standen dort mit 44px neben 40er Textknoepfen. */
+  .page-toolbar .btn--icon,
+  .section-toolbar .btn--icon {
+    min-height: var(--target-md);
+    min-width: var(--target-md);
+  }
+
+  /* DER KLEINE ICON-KNOPF IST AM ZEIGER SO GROSS WIE DER KLEINE TEXTKNOPF
+   * (R24, G0-Shell-P3-2). `btn--icon btn--sm` steht als Werkzeug im Kopf
+   * eines Abschnitts (Punktestaende, Ausgleich): freistehend, also
+   * `--target-md` am Zeiger wie `.btn--sm` daneben - er mass 44 neben 40er
+   * Kapseln. Am Finger bleibt `--target-base`. */
+  .btn--icon.btn--sm {
+    min-height: var(--target-md);
+    min-width: var(--target-md);
+  }
+
+  /* `height` dazu: Polster plus Zeilenhoehe ergaben 43px ueber der Untergrenze. */
+  .page-toolbar .page-search__input,
+  .section-toolbar .page-search__input {
+    min-height: var(--target-md);
+    height: var(--target-md);
+  }
+
+  /* Dieselbe Regel im Dialogfuss (R17, E6): ein Icon-Knopf (Archivieren neben
+   * Loeschen, Entsorgung und Konto) stand mit 44px neben Abbrechen und
+   * Speichern mit 40 und streckte seinen Nachbarn mit. */
+  .modal-panel__footer .btn--icon,
+  .detail-view__footer .btn--icon {
+    min-height: var(--target-md);
+    min-width: var(--target-md);
+  }
+}
+
+
+/* FAB und page-fab ausblenden wenn virtuelle Tastatur offen (nur Mobile) */
+@media (max-width: 1023px) {
+  .keyboard-visible .fab,
+  .keyboard-visible .page-fab {
+    visibility: hidden;
+    pointer-events: none;
+  }
+}
+
+}

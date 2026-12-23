@@ -16,7 +16,7 @@
 
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync } from './read-source.js';
 
 // The real Date, taken before anything else runs: page() mocks it, and the
 // tests registered above a top-level await may already have started by the
@@ -174,7 +174,7 @@ async function page() {
   globalThis.__apiStub = {
     get: (path) => new Promise((resolve) => { requests.push({ path, resolve }); }),
   };
-  component = await import('../public/components/photo-screensaver.js');
+  component = await import('../public/components/photo-screensaver.ts');
   // The timer is armed by a session, not by loading (#1919; the session cases
   // are in test-screensaver-idle.js). Every case here is a signed-in device.
   component.armScreensaver();

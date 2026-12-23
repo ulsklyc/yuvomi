@@ -281,11 +281,10 @@ that way has cost more than one request a proper answer. What is true splits in 
 - **In the browser: nothing arrives at runtime, and this half is absolute.** Not because
   third-party code is bad, but because a household's browser should load only what its own
   server ships. Since November 2026 the app is built (Vite), and a frontend dependency enters
-  as an npm package with an exact version that the build bundles, listed in the generated
+  as an npm package with an exact version that the build bundles or copies, listed in the generated
   third-party notices; a load from a CDN or any other host at runtime stays excluded
   permanently. Every new browser dependency needs an issue first, because it ends up in every
-  household's browser (the five guarantees in CONTRIBUTING.md, "Hard Constraints"). The hand
-  copies under `public/vendor/` remain until the roadmap moves them.
+  household's browser (the five guarantees in CONTRIBUTING.md, "Hard Constraints").
 - **On the server: small, deliberate, and emphatically not zero.** See `package.json` for
   the current list - it is all infrastructure, and it is chosen rather than accumulated.
 
@@ -294,7 +293,7 @@ well-audited dependencies with a clear purpose"*. That is accurate, and it is al
 the backend does. Writing every specialist domain in-house would make Yuvomi the maintainer
 of leap-month rules, per-country phone formats and PDF rendering, which is worse than
 depending on the people who do that for a living. `libphonenumber` is exactly that trade,
-already made, and vendored on both sides.
+already made: one pinned npm package for the browser and the server.
 
 So a proposal does not have to argue that a dependency is permitted. It has to answer four
 questions:
@@ -302,8 +301,8 @@ questions:
 1. **Would writing it ourselves make Yuvomi the maintainer of a specialist domain?** If
    yes, a vendored library is usually the cheaper long-term answer, not the more expensive
    one.
-2. **Does it run in the browser?** Then it is hand-copied into `public/vendor/` with its
-   license and update steps, or it does not happen.
+2. **Does it run in the browser?** Then it is an npm package with an exact version, bundled by
+   the build and announced in an issue first, or it does not happen.
 3. **Does it need the network at runtime?** Then it is the CDN rule wearing a different
    coat, whoever is hosting the endpoint. "Just fetch today's value once a day" is the
    usual shape this takes, and it is a no for the same reason as the rest.

@@ -15,7 +15,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { settle, withBirthdays } from './birthdays-harness.js';
+import { birthdayEditor, birthdayRow, settle, withBirthdays } from './birthdays-harness.js';
 
 /** @param {any} el @returns {string[]} */
 const classesOf = (el) => String(el?.className ?? '').split(/\s+/).filter(Boolean);
@@ -161,4 +161,13 @@ test('Loeschen: ist die Seite inzwischen eine andere, zeichnet die alte Liste ni
     assert.deepEqual(page.motion.map(([name]) => name), ['collapseRow'], 'nach dem Ausklappen kein Neuzeichnen in eine fremde Seite');
     assert.equal(next.querySelectorAll('[data-swipe-id]').length, 0, 'die neue Seite bleibt, wie sie ist');
   });
+});
+
+// #2124: a deleted contact clears `contact_id` and leaves the marker behind.
+test('the dialog hint says "follows" only while a contact is linked', async () => {
+  const hint = async (/** @type {Record<string, unknown>} */ over) => (await birthdayEditor({ mode: 'edit', birthday: birthdayRow(over) }))
+    ?.root.querySelector('#bd-contact-hint')?.textContent.trim();
+  assert.equal(await hint({ contact_id: 5, date_follows_contact: 1 }), 'birthdays.contactLinkHintFollows');
+  assert.equal(await hint({ contact_id: null, date_follows_contact: 1 }), 'birthdays.contactLinkHint');
+  assert.equal(await hint({ contact_id: 5, date_follows_contact: 0 }), 'birthdays.contactLinkHint');
 });

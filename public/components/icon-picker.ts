@@ -9,10 +9,10 @@
  * nannte selfh.st/icons: ein paar tausend Marken-SVGs für selbstgehostete
  * Dienste. Eingebaut wären sie ein zweistelliger Megabyte-Zuwachs im Repo für
  * eine Kachelreihe mit höchstens zwei Dutzend Plätzen, jede Marke mit eigener
- * Lizenzlage, und von Hand aktuell zu halten (public/vendor/README.md) - für
+ * Lizenzlage, und von Hand aktuell zu halten - für
  * einen Vorrat, in dem der eine Dienst, den jemand sucht, trotzdem fehlen kann.
  *
- * Lucide dagegen LIEGT SCHON DA: public/lucide.min.js, 1743 Symbole, auf jeder
+ * Lucide dagegen LIEGT SCHON DA: /lucide.min.js, 1743 Symbole, auf jeder
  * Seite geladen, weil die ganze App damit zeichnet. Ein Symbol kostet hier
  * deshalb nichts als die Länge seines Namens - und es bleibt scharf, färbt mit
  * und folgt dem Hell/Dunkel-Wechsel, was ein hochgeladenes Rasterbild nicht kann.

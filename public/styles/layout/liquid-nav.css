@@ -1,0 +1,455 @@
+/* Part of layout.css, which lists the parts in cascade order. */
+@layer legacy {
+/* ============================================================
+ * Liquid Nav — Custom Icons, Indikatoren, Abschnittsbezeichnung
+ * ============================================================ */
+
+/* SVG-Icons füllen ihren Eltern-Container */
+.nav-item__icon svg,
+.more-item__icon svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* ── Sidebar: Indikator-Container braucht position:relative ── */
+.nav-sidebar__items {
+  position: relative;
+}
+
+/* ── Sidebar: Morphende Indikator-Pille (Strukturell) ──
+ * Persistente Aktiv-Pille: verankert am aktiven Item, gleitet nur bei echtem
+ * Routenwechsel (Signature-Moment) — nicht beim Hover. */
+.nav-sidebar__indicator {
+  position: absolute;
+  /* Schwebend zentriert: seitlicher Einzug statt voller Breite */
+  left: var(--space-1);
+  right: var(--space-1);
+  top: 0;
+  height: var(--sidebar-row-height); /* füllt die Sidebar-Zeile (tokens.css) */
+  border-radius: var(--radius-sm);
+  pointer-events: none;
+  /* Die Feder bleibt (Glas-Element, ignore.md), aber in der Dauer der
+   * anderen Auswahl-Bewegungen: hier standen 450ms als Literal, und die Pille
+   * lief noch ~250ms, als der Inhalt laengst stand (Re-Critique 2026-09-27,
+   * A1 P2-2). --duration-xl ist die Obergrenze (300ms). */
+  transition:
+    transform var(--duration-xl) var(--ease-sidebar-glide),
+    opacity var(--duration-lg) var(--ease-out);
+  will-change: transform;
+  z-index: 0;
+}
+
+/* ── Sidebar: Zarte Hover-/Fokus-Vorschau (Strukturell) ──
+ * Entkoppelt vom Aktiv-Marker: eine ruhige Fläche (kein Glas-Blur, kein Akzent),
+ * die dem Hover/Fokus folgt, damit die Aktiv-Pille beim Erkunden stehen bleibt. */
+.nav-sidebar__hover {
+  position: absolute;
+  left: var(--space-1);
+  right: var(--space-1);
+  top: 0;
+  height: var(--sidebar-row-height); /* füllt die Sidebar-Zeile (tokens.css) */
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-3);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    transform var(--duration-lg) var(--ease-sidebar-glide),
+    opacity var(--duration-sm) var(--ease-out),
+    background-color var(--duration-sm) var(--ease-out);
+  will-change: transform, opacity;
+  z-index: 0;
+}
+
+/* ── Sidebar: Sektions-Gruppe (SR-Semantik) ──
+ * role="group" + aria-labelledby macht die visuelle Gruppierung für Screenreader
+ * sichtbar. display:flex bewahrt das Item-Stacking + gemeinsame Lücke. */
+.nav-sidebar__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0h);
+}
+
+/* EIN EINTRAG OHNE SEKTIONSKOPF (R19): eine Sektion mit nur einem Modul
+ * bekommt keinen Namen (navSectionLabelKey, shell/module-order.ts) - Budget
+ * stand allein unter „Finanzen". Der Eintrag behaelt die Luft, die eine
+ * Gruppe vor ihrem Kopf hat, damit er sich nicht an die Gruppe davor haengt,
+ * als gehoere er zu ihr. */
+.nav-sidebar .nav-item--headerless {
+  margin-block-start: var(--space-2);
+}
+
+/* Nav-Items über dem Sidebar-Indikator */
+.nav-sidebar__items--liquid .nav-item {
+  z-index: 1;
+}
+
+/* Kein statischer Hintergrund und kein Shadow-Highlight wenn Indikator aktiv */
+.nav-sidebar__items--liquid .nav-item[aria-current="page"] {
+  background: transparent;
+  box-shadow: none;
+}
+
+/* Kein statischer Hover-Hintergrund wenn Liquid-Indikator aktiv —
+ * das separate .nav-sidebar__hover-Element übernimmt die Vorschau (via shell/router/app-shell.ts). */
+.nav-sidebar__items--liquid .nav-item:hover:not([aria-current="page"]) {
+  background: transparent;
+  box-shadow: none;
+}
+
+/* DIE PILLE DES GEPINNTEN EINTRAGS (Critique 2026-10-16). Dieselbe Klasse wie
+ * die Listenpille, also dasselbe Material (glass.css) und derselbe Uebergang;
+ * nur die Geometrie ist die der Zeile selbst - der Eintrag traegt den Einzug
+ * der Pille schon als Rand (Regel "Geometrie der Pille", oben). Hinter Zeichen
+ * und Wort per eigenem Stapelkontext; aufgerufen und hergeglitten von
+ * positionSidebarIndicator() (shell/router/nav-indicator.ts). */
+.nav-sidebar > .nav-item--pinned-end {
+  isolation: isolate;
+}
+
+.nav-sidebar__indicator--pinned {
+  inset: 0;
+  height: auto;
+  z-index: -1;
+}
+
+/* ── Sidebar: Abschnittsbezeichnung (z.B. "Haushalt") ──
+ * Sentence-Case Gruppierungslabel (Typo-Rolle in typography.css). Tertiär
+ * gefärbt, damit es als ruhige Über-Beschriftung liest und nicht mit den
+ * Nav-Item-Labels (secondary, 14px) um Gewicht konkurriert. #6A6964 auf
+ * --sidebar-bg ≈ 5:1 (AA ✓). */
+.nav-section-label {
+  color: var(--color-text-tertiary);
+  /* 22px Zeile statt 27 (Critique 2026-09-26, P1-2): 6px Luft ueber dem
+   * Label trennt die Gruppe, 2px darunter binden es an seine Zeilen. Die
+   * Textkante steht auf der Kante der Mulde (`--sidebar-icon-inset`, x=24 bei
+   * 1440x900); mit `--space-3` stand sie 3px davor. */
+  padding: var(--space-1h) var(--space-3) var(--space-0h) var(--sidebar-icon-inset);
+  /* Eine Zeile, auch waehrend die eingeklappte Kapsel aufklappt: ein Umbruch
+   * in der 56px-Breite aenderte die Hoehe und schoebe die Zeilen. */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  user-select: none;
+  pointer-events: none;
+  position: relative;
+  z-index: 1;
+}
+
+/* KURZE FENSTER (Nav-Polish 2026-10-15): auf 1024x768 brauchte die Modulliste
+ * 614px und sah 584 - Budget lag hinter dem Fade. In einer kurzen Tafel ruecken
+ * die Sektionslabels an ihre Gruppe (4px Luft darueber statt 6, keine
+ * darunter: 18,5 statt 22,5px), unter der Logo-Zeile und unter der Liste
+ * fallen je 4px Polster weg - zusammen 24px; 1024x768 behaelt 3px Luft.
+ *
+ * Eine CONTAINER-Abfrage an der Tafel, keine Media-Query: die Hoehen-Achse
+ * der Groessenklasse kennt genau eine Grenze (--bp-short, tokens.css §11c),
+ * und eine private Hoehen-Schwelle verbietet `test:frontend-audit`. Die
+ * Abfrage liest die Inhaltshoehe der Tafel; 758px entsprechen einem 800px
+ * hohen Fenster (800 - 2 x 8 Abstand - 2 x 1 Kante - 2 x 12 Polster).
+ * `@container` kann keine Variable lesen, deshalb die Zahl. Darueber bleibt
+ * alles beim Alten (1440x900 unveraendert). Die Rechnung haelt
+ * `SHELL: die Seitenleiste fasst 15 Module` in test-frontend-audit.js. */
+@container nav-sidebar (max-height: 758px) {
+  .nav-sidebar__logo {
+    margin-bottom: 0;
+  }
+
+  .nav-sidebar__items {
+    padding-bottom: var(--space-1);
+  }
+
+  .nav-section-label {
+    padding-block: var(--space-1) 0;
+  }
+}
+
+/* ── Mobile: Tab-Indikator (Strukturell) ──
+ * Kapsel hinter dem Icon, nicht hinter Icon+Label: die bar-hohe Variante
+ * schnitt die Label-Grundlinie an und stieß im ersten/letzten Slot an die
+ * Bar-Kante, wo ihre Rundung gekappt wurde (#569-Nachtrag). Die exakte
+ * Geometrie (Höhe/Breite/Versatz) setzt positionTabIndicator() aus dem
+ * Icon-Well-Rect; die Werte hier sind der Stand vor dem ersten Messen. */
+/* Messfuehler der minimierten Hoehe (utils/nav-minimize.ts, flatCapsuleHeight): loest
+ * `--nav-height-minimized` im Browser auf. Nimmt keinen Platz, malt nichts. */
+.nav-bottom__probe {
+  position: absolute;
+  inline-size: 0;
+  min-height: var(--nav-height-minimized);
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.nav-bottom__indicator {
+  position: absolute;
+  top: 0;
+  bottom: auto;
+  left: 0;
+  height: var(--target-md);
+  border-radius: var(--radius-full);
+  pointer-events: none;
+  /* `--duration-lg` + `--ease-out`: dieselbe Bewegung wie jede gleitende
+   * Kapsel einer Segment-/Tab-Leiste (DESIGN.md, Bedien-Tabelle). Hier stand
+   * --duration-md - die Pille der Leiste war die eine, die schneller lief. */
+  transition:
+    transform var(--duration-lg) var(--ease-out),
+    opacity var(--transition-fast);
+  will-change: transform;
+  z-index: 0;
+}
+
+.nav-bottom__indicator::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline: var(--space-1);
+  border-radius: inherit;
+}
+
+/* Nav-Items im Bottom-Bar über dem Indikator */
+.nav-bottom .nav-item {
+  position: relative;
+  z-index: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-sidebar__indicator,
+  .nav-sidebar__hover,
+  .nav-bottom__indicator {
+    transition: none;
+  }
+
+  /* Die Flyout-Labels standen hier mit `transition: opacity 0.01ms` und dem
+   * Hinweis „sofort sichtbar statt 0.22s Delay". Beides trug nicht: `reset.css`
+   * setzt in diesem Medienzustand `transition-duration: 0s !important`, und
+   * einen `transition-delay` gibt es in der ganzen App an keiner Stelle - die
+   * Basisregeln beider Labels schreiben `transition: opacity var(--duration-xs)
+   * ease`, also eine Dauer ohne Verzögerung. Eine wirkungslose Zeile, die eine
+   * Feinsteuerung behauptet, kostet beim Lesen mehr als sie leistet. */
+
+  .nav-bottom .nav-item:active .nav-item__icon-well {
+    transform: none;
+    opacity: 1;
+  }
+
+  /* More-Sheet: kein vestibulär belastender Slide-up. Der Transform snappt
+   * ohne Bewegung; das Erscheinen trägt ein sanfter Opacity-Fade (die
+   * kanonische Reduced-Motion-Alternative). Backdrop faded weiterhin nur
+   * Opacity (bewegungsfrei) und bleibt daher unverändert. */
+  .more-sheet {
+    transition: opacity var(--transition-fast);
+    opacity: 0;
+    transform: none;
+  }
+
+  /* Der volle Shorthand an DERSELBEN Spezifitaet wie die offene Regel oben
+   * (die Regel `.more-sheet` darueber verloere gegen sie, der Hub kaeme unter
+   * reduzierter Bewegung zurueck). Hier stand `transition-property: opacity`:
+   * damit nahm die Blende Dauer und Kurve vom ERSTEN Eintrag der offenen Liste
+   * - dem Hub mit seiner Feder (gemessen `cubic-bezier(0.34, 1.56, ...)` unter
+   * reduzierter Bewegung, Critique 2026-10-16). */
+  .more-sheet[aria-hidden="false"] {
+    opacity: 1;
+    transform: none;
+    transition: opacity var(--transition-fast);
+  }
+
+  /* Der Backdrop bewegt sich nie, er blendet nur - dieselbe Ersatz-Blende wie
+   * das Blatt (Abmeldung in reset.css). `visibility` laeuft MIT: stand hier nur
+   * `opacity`, kippte sie beim Schliessen im ersten Frame auf hidden, und die
+   * Abdunklung war weg, waehrend das Blatt noch ausblendete - genau der Sprung,
+   * den die Grundregel oben behebt (Codex-Review zu #2025). visibility ist
+   * diskret und bewegt nichts; reset.css gibt beiden Eigenschaften dieselbe
+   * Ersatz-Dauer. */
+  .more-backdrop {
+    transition:
+      opacity var(--transition-fast),
+      visibility var(--transition-fast);
+  }
+
+  .more-backdrop--visible {
+    transition:
+      opacity var(--transition-fast),
+      visibility 0s;
+  }
+
+  .more-sheet__search:active,
+  .more-action:active {
+    transform: none;
+  }
+
+  /* Das aus der More-Sheet-Suche geöffnete Voll-Overlay teilt denselben
+   * translateY-Slide — ebenfalls durch einen bewegungsfreien Fade ersetzen. */
+  .search-overlay {
+    transition: opacity var(--transition-fast);
+    opacity: 0;
+    transform: none;
+  }
+
+  .search-overlay--visible {
+    opacity: 1;
+    transform: none;
+  }
+
+  /* Desktop-Palette: kein Scale-Auftakt — das Panel erscheint ohne Bewegung,
+   * der Scrim übernimmt den (reduzierten) Fade. */
+  .search-overlay__panel {
+    transition: none;
+    transform: none;
+    opacity: 1;
+  }
+}
+
+/* Read-only-Modul-Modus (#467): Bei „Nur lesen"-Rechten die Anlege-Affordance
+   ausblenden und einen erklärenden Hinweis oben in der Seite zeigen. Die
+   verbindliche Sperre liegt am Server; dies ist die ehrliche UI-Entsprechung. */
+/* EIN ANLEGE-WEG, schwebend wie angedockt: der angedockte FAB behaelt
+ * `.page-fab`, also erfasst ihn dieselbe Regel. Bis Runde 7 stand hier ein
+ * zweiter Selektor fuer den handgeschriebenen Kopfknopf der fuenf Module
+ * (#467, Codex-Review zu PR #754) - der Knopf ist weg, der Selektor mit ihm. */
+html[data-module-readonly] .page-fab,
+html[data-module-readonly] .notes-manage-categories {
+  display: none;
+}
+
+/* Und ohne Knopf kein Nachlauf - die Paarung aus Etappe 6 (jede
+   CSS-Ausblendung des FAB nullt --fab-safe-zone). Ein „Nur lesen"-Modul reservierte sonst 96px für eine
+   Anlege-Affordance, die es gerade ausdrücklich nicht anbietet. */
+html[data-module-readonly] {
+  --fab-safe-zone: 0px;
+}
+
+/* `.page-notice` ist dasselbe Band unter einem Namen, der nichts ueber den
+   Anlass sagt: der Zonen-Hinweis (#1607) ist keine Nur-lesen-Auskunft, soll
+   aber genauso aussehen. Eine Regel, zwei Namen - kein zweites Muster. */
+.module-readonly-banner,
+.page-notice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-4);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+/* Der Zonen-Hinweis: ein Satz und seine Handlungen als zweite Haelfte.
+   Reicht die Zeile nicht fuer beide, brechen die Knoepfe als Gruppe um, statt
+   den Satz auf wenige Zeichen zusammenzudruecken. */
+.zone-hint {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+
+.zone-hint__text {
+  min-width: 0;
+  margin: 0;
+}
+
+.zone-hint__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* In einer Karte steht das Band am Ende und haelt Abstand nach oben statt
+   nach unten. */
+.settings-card > .zone-hint {
+  margin: var(--space-3) 0 0;
+}
+
+/* Warn-Variante für Formular-Hinweise (#474 Sichtbarkeits-Guard): hebt einen
+   Hinweis mit überraschender Konsequenz von neutralem Hilfetext ab, ohne zu
+   schreien. Als Zusatzklasse neben .form-hint / .task-field-hint. Der p-Selektor
+   erhöht die Spezifität, damit die später geladene Page-CSS-Hint-Farbe nicht gewinnt.
+   Gegen ein Seitenblatt in `@layer pages` hilft das nicht mehr; dort nimmt die
+   Hinweisregel die Warn-Variante aus (tasks.css `.task-field-hint`). */
+p.field-hint--warn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-warning);
+}
+
+p.field-hint--warn i,
+p.field-hint--warn svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+/* ── Das Ueberlappungszeichen: wer ∩ was ──
+ *
+ * Der dritte Teil der Formfamilie (Block-2-Brief), neben dem Siegel und seiner
+ * Herkunfts-Regel. Zwei Kreise, die sich ueberlappen - das Motiv der
+ * Drei-Kreise-Bildmarke, auf die kleinste Aussage gebracht: einer sagt, aus
+ * welchem Raum das Objekt kommt, der andere, wen es angeht.
+ *
+ * DIE UEBERLAPPUNG IST DAS ZEICHEN, nicht die Nachbarschaft. Zwei Kreise
+ * nebeneinander waeren zwei Angaben; erst der Schnitt macht daraus eine. Der
+ * Versatz betraegt deshalb ein Drittel des Avatars - genug, dass die Kreise
+ * einander sichtbar schneiden, wenig genug, dass beide als ganze Scheibe
+ * lesbar bleiben.
+ *
+ * DER RING IST KEINE ZIERDE, sondern die Trennung: ohne ihn laufen zwei
+ * gesaettigte Flaechen ineinander, und bei aehnlichem Ton (ein violetter
+ * Avatar auf dem Kalender-Siegel) verschwindet die Kante. Seit dem Vollton ist
+ * er noetiger als vorher, nicht weniger.
+ *
+ * SEIN NAME SAGT JETZT, WAS ER IST. Er stand auf --seal-base, dem Parameter,
+ * mit dem das Siegel seinen Mischgrund kannte - und der ist mit der Toenung
+ * entfallen. Der Ring braucht aber weiter einen: er wird in die Flaeche
+ * geschnitten, auf der das PAAR steht, nicht auf der das Siegel mischt. Zwei
+ * verschiedene Fragen, die sich einen Namen geteilt haben; --seal-pair-ground
+ * beantwortet nur noch die zweite.
+ *
+ * Wer wann eines bekommt, steht in utils/seal-pair.ts. */
+.seal-pair {
+  /* Der Grund, in den der Ring geschnitten wird - die Flaeche, auf der das PAAR
+   * steht. Voreinstellung ist die Kartenflaeche; wer es woanders hinsetzt,
+   * ueberschreibt hier und nicht am Ring. */
+  --seal-pair-ground: var(--color-surface);
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  /* Der Avatar ragt aus der Zeile heraus; ohne das ueberlappt er die Nachbarn
+   * statt das Siegel. */
+  position: relative;
+}
+
+.seal-pair__who {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: var(--space-5);
+  height: var(--space-5);
+  margin-inline-start: calc(-1 * var(--space-2));
+  border-radius: var(--radius-full);
+  box-shadow: 0 0 0 2px var(--seal-pair-ground);
+  font-size: var(--text-2xs);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1;
+  overflow: hidden;
+}
+
+.seal-pair__who img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Neben einem Siegel der kleinen Rolle schrumpft auch das Zeichen mit - sonst
+ * waere der Avatar groesser als das, was er ueberlappt. */
+.seal-pair:has(> .module-seal--sm) .seal-pair__who {
+  width: var(--space-4);
+  height: var(--space-4);
+  margin-inline-start: calc(-1 * var(--space-1) - 2px);
+}
+
+}

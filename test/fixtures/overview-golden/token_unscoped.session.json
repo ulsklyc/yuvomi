@@ -2017,7 +2017,8 @@
           "avatar_data": null,
           "family_role": "parent",
           "sort_order": null,
-          "balance": 0
+          "balance": 0,
+          "goal_id": null
         }
       ],
       "participantCount": 2,

@@ -8,7 +8,6 @@ process.env.DB_PATH = ':memory:';
 process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'test-secret';
 
 import { DatabaseSync } from 'node:sqlite';
-import { readFileSync } from 'node:fs';
 import { register } from 'node:module';
 import * as nodeAssert from 'node:assert/strict';
 import { openSchemaDb } from './helpers/schema-db.js';
@@ -17,6 +16,7 @@ import { eachRule } from './css-rules.js';
 import { elementOf, px, select, sheet, token } from './css-cascade.js';
 import { element, gestureSession, gestureStyle, overviewMarkup, overviewSession, withGlobals, withStage } from './overview-harness/index.js';
 import { litDocument, markupOf, nodesMarkup } from './lit-markup.js';
+import { readFileSync } from './read-source.js';
 const DASH = sheet('dashboard.css'); // die Kaskade der Uebersicht; die breite Buehne der Sitzungsfaelle (drei Spalten im Raster):
 const OVERVIEW_STAGE = { width: 1440, computed: () => ({ display: 'flex', gridTemplateColumns: '300px 300px 300px' }) };
 
@@ -2747,7 +2747,7 @@ test('Wand-Modus: Uhrzeit, Datum und Fuss sind Sperrzonen der Toast-Lage, die Ka
  * zeigt das Programm eine Zeile weniger, und „+N weitere" zaehlt sie mit. */
 test('Wand-Modus: ein laufender Timer nimmt dem Programm eine Zeile', async () => {
   const { __test } = await import('../public/pages/dashboard/index.ts');
-  const { startWallTimer, clearWallTimer } = await import('../public/components/wall-timer.js');
+  const { startWallTimer, clearWallTimer } = await import('../public/components/wall-timer.ts');
   const store = new Map();
   const prev = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
   Object.defineProperty(globalThis, 'localStorage', {
@@ -5153,7 +5153,7 @@ test('rebuildWall gibt screensaverEnabled an renderWallSurface weiter (Verdrahtu
 // Hier laeuft deshalb die echte Seite gegen eine Attrappe des Containers, und
 // der Knopf, den `wireWallSurface` findet, ist der aus dem Markup, das die Seite
 // gerade geschrieben hat: ein Handler an einer anderen ID bleibt ungebunden.
-// `preview()` ist das echte aus components/photo-screensaver.js; gesteuert wird
+// `preview()` ist das echte aus components/photo-screensaver.ts; gesteuert wird
 // nur, was die Fotoroute antwortet.
 //
 // Der Fall haelt seine Globals ueber mehrere `await` und wartet deshalb zuerst

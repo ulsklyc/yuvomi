@@ -110,7 +110,7 @@ test('die Rollen-Chips sagen ihren Zustand, und die erste Rolle steht gewaehlt d
 // Widget "Verfuegbar", an einer Faehigkeit "Erlaubt".
 test('jede Stufe nennt das Wort ihres Abschnitts (H7, Codex an #1485)', async () => {
   const { initialSubject } = await import('../public/settings/pages/admin-permissions.ts');
-  const page = (await import('node:fs')).readFileSync(new URL('../public/settings/pages/admin-permissions.ts', import.meta.url), 'utf8');
+  const page = (await import('./read-source.js')).readFileSync(new URL('../public/settings/pages/admin-permissions.ts', import.meta.url), 'utf8');
   // R24 (E11): das Wort ist die Option der Auswahl - am Modul "Nur lesen", am
   // Widget "Verfuegbar", an einer Faehigkeit "Erlaubt".
   assert.match(page, /<option value="\$\{esc\(o\.value\)\}"\$\{o\.value === current \? ' selected' : ''\}>\$\{esc\(o\.label\)\}<\/option>/, 'das Wort steht in der Auswahl');
@@ -381,7 +381,7 @@ test('solange die Rechte des Subjekts laden, speichert eine Wahl nichts', async 
 // Segment-Tests dieser Datei (getoente Pille, klebender Fuss, Wort am Zeiger)
 // sind mit den Segmenten gegenstandslos.
 test('R24 E11: je Modul eine Optionszeile, Widgets und Zusatzrechte aufgeklappt, sofort gespeichert mit Rueckgaengig', async () => {
-  const { readFileSync } = await import('node:fs');
+  const { readFileSync } = await import('./read-source.js');
   const { eachRule } = await import('./css-rules.js');
   const page = readFileSync(new URL('../public/settings/pages/admin-permissions.ts', import.meta.url), 'utf8');
   const css = readFileSync(new URL('../public/styles/settings.css', import.meta.url), 'utf8');
@@ -432,7 +432,7 @@ test('R24 E11: je Modul eine Optionszeile, Widgets und Zusatzrechte aufgeklappt,
  * sind jetzt EINE waagerecht scrollende Zeile wie jede Chipreihe
  * (`.page-chip-row`), mit Fade-Kanten aus wireScrollFade. */
 test('R24 S13: Rollen- und Mitglieder-Chips stehen in EINER scrollenden Zeile', async () => {
-  const { readFileSync } = await import('node:fs');
+  const { readFileSync } = await import('./read-source.js');
   const { eachRule } = await import('./css-rules.js');
   const css = [...eachRule(readFileSync(new URL('../public/styles/settings.css', import.meta.url), 'utf8'))];
   const row = css.find((r) => !r.at.length && r.selector.trim() === '.perm-subjects');

@@ -3,7 +3,7 @@
  * Part of the health page; the entry and the order of the parts: health/index.ts.
  */
 
-import { medicationCountsToday, currentSchedules, scheduledLogs } from '/utils/health-meds.ts';
+import { medicationCountsToday, currentSchedules, courseLogs } from '/utils/health-meds.ts';
 import type { MedsState, MedicationLogRow } from '../types.ts';
 
 // ========================================================
@@ -68,7 +68,7 @@ export function allSchedules() {
 export function allLogsInRange(from: string, to: string) {
   const out: MedicationLogRow[] = [];
   for (const m of meds.list.filter(medicationCountsToday)) {
-    for (const l of scheduledLogs(meds.logsByMed[m.id]) as MedicationLogRow[]) {
+    for (const l of courseLogs(m, meds.logsByMed[m.id]) as MedicationLogRow[]) {
       const key = String(l.scheduled_at || l.taken_at || l.created_at || '').slice(0, 10);
       if (key >= from && key <= to) out.push(l);
     }

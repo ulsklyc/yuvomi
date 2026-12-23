@@ -24,12 +24,14 @@
 
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import puppeteer from 'puppeteer';
 import { launchBrowser } from '../scripts/lib/chrome-executable.js';
 import { publicFileResponse, LIT_IMPORT_MAP } from './serve-public.js';
+import { packageFiles } from '../scripts/build/vite-plugins.ts';
+import { readFileSync } from './read-source.js';
 
 // The page-side `import(path)` calls are browser URLs, but test:db-isolation
 // cannot tell them from a Node import that might reach server/db.js.
@@ -37,6 +39,7 @@ process.env.DB_PATH = process.env.DB_PATH || ':memory:';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PUB = join(ROOT, 'public');
+const PACKAGE_FILES = packageFiles(ROOT);
 const MIME = {
   '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css',
   '.json': 'application/json', '.html': 'text/html', '.svg': 'image/svg+xml',
@@ -102,7 +105,9 @@ before(async () => {
     // Die Seite zeichnet mit lit-html (Einkauf PR 2): die Import-Map im Kopf
     // zeigt den nackten Namen auf /node_modules/lit-html/, und von dort kommt
     // das Browser-Build des Pakets, nicht aus public/.
-    const file = url.pathname.startsWith('/node_modules/lit-html/') ? join(ROOT, url.pathname) : join(PUB, url.pathname);
+    // Das Icon-Buendel kopiert der Build aus seinem Paket.
+    const file = url.pathname.startsWith('/node_modules/lit-html/') ? join(ROOT, url.pathname)
+      : PACKAGE_FILES.get(url.pathname.slice(1)) ?? join(PUB, url.pathname);
     if (!existsSync(file) || statSync(file).isDirectory()) return req.respond({ status: 404, body: '' });
     return req.respond({ status: 200, ...publicFileResponse(file, MIME) });
   });

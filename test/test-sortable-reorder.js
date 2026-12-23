@@ -1,17 +1,17 @@
 /**
  * Tests: SortableJS-Integration (Drag-and-Drop-Sortierung)
  * Läuft im Node-Kontext - kein echtes DOM/Drag verfügbar, daher:
- *   - makeSortable() nur in den Guard-Pfaden geprüft (der lazy Vendor-Import
- *     löst einen absoluten Browser-Pfad auf, den es unter Node nicht gibt).
- *   - Komponente/CSS/Vendor/i18n strukturell geprüft, analog test-category-manager.js.
+ *   - makeSortable() nur in den Guard-Pfaden geprüft (das Ziehen
+ *     selbst messen test:managers-browser und test:quick-links-browser).
+ *   - Komponente/CSS/i18n strukturell geprüft, analog test-category-manager.js.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { getSupportedLocales } from '../public/i18n.js';
-import { readFileSync, existsSync } from 'node:fs';
 import { pageSource } from './page-files.js';
 import { markupOf } from './lit-markup.js';
 import { appSourceAsJs } from './app-sources.js';
+import { readFileSync } from './read-source.js';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
@@ -28,7 +28,7 @@ Object.defineProperty(global, 'navigator', {
 const { makeSortable } = await import('../public/utils/sortable.ts');
 
 // --------------------------------------------------------
-// makeSortable() - Guard-Pfade (kein Vendor-Import ohne DOM/listEl)
+// makeSortable() - Guard-Pfade (kein Import der Bibliothek ohne DOM/listEl)
 // --------------------------------------------------------
 
 test('makeSortable: ohne listEl → null, kein Fehler', async () => {
@@ -45,8 +45,8 @@ test('makeSortable: ohne onEnd-Callback → null (Persistenz-Callback ist Pflich
 
 const wrapperSource = read('../public/utils/sortable.ts');
 
-test('sortable.js: lädt SortableJS lazy aus dem Vendor-Pfad, kein CDN', () => {
-  assert.match(wrapperSource, /import\(\s*'\/vendor\/sortablejs\/sortable\.esm\.min\.js'\s*\)/);
+test('sortable.js: lädt SortableJS lazy als npm-Paket, kein CDN', () => {
+  assert.match(wrapperSource, /import\('sortablejs'\)/);
   assert.doesNotMatch(wrapperSource, /https?:\/\/(?!github\.com)/, 'kein Runtime-CDN-Verweis erlaubt');
 });
 
@@ -69,28 +69,6 @@ test('sortable.js: definiert ghost/chosen/drag-Klassen für modulweites CSS-Styl
   assert.match(wrapperSource, /ghostClass:\s*'sortable-ghost'/);
   assert.match(wrapperSource, /chosenClass:\s*'sortable-chosen'/);
   assert.match(wrapperSource, /dragClass:\s*'sortable-drag'/);
-});
-
-// --------------------------------------------------------
-// Vendor-Datei: self-hosted, gepinnt, dokumentiert
-// --------------------------------------------------------
-
-test('vendor: sortable.esm.min.js liegt self-hosted vor und ist dokumentiert', () => {
-  const path = '../public/vendor/sortablejs/sortable.esm.min.js';
-  assert.ok(existsSync(new URL(path, import.meta.url)));
-  const src = read(path);
-  assert.match(src, /SortableJS 1\.15\.7/);
-  assert.match(src, /MIT License/);
-  assert.match(src, /export default/, 'muss ein valides ESM-Default-Export bleiben');
-  // Grobe Minifizierungs-Prüfung: Header-Kommentar (~9 Zeilen) + eine lange Codezeile.
-  assert.ok(src.split('\n').length < 20, 'sollte minifiziert sein (wenige Zeilen)');
-});
-
-test('vendor: LICENSE und README dokumentieren Version/Quelle', () => {
-  assert.ok(existsSync(new URL('../public/vendor/sortablejs/LICENSE', import.meta.url)));
-  const readme = read('../public/vendor/sortablejs/README.md');
-  assert.match(readme, /1\.15\.7/);
-  assert.match(readme, /sortablejs/);
 });
 
 // --------------------------------------------------------
