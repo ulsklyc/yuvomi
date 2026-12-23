@@ -429,6 +429,11 @@ test('Aufteilung: EIN Werkzeugmenue mit zwei Ausloesern, je Breite einer sichtba
     assert.equal(css.value(kopf, 'position', { env: SCHMAL }), 'absolute');
 
     const menue = q(page, '#split-group-tools-menu');
+    for (const env of [SPALTEN, KNAPP_BREIT, SCHMAL, KNAPP_SCHMAL]) {
+      for (let el = menue.parentNode; el?.classes; el = el.parentNode) {
+        assert.notEqual(css.value(el, 'display', { env }), 'none', `ein verborgener Vorfahr naehme dem offenen Menue die Flaeche: .${[...el.classes].join('.')}`);
+      }
+    }
     for (const [sichtbar, verborgen] of [[unten, oben], [oben, unten]]) {
       verborgen.getClientRects = () => [];
       delete sichtbar.getClientRects;

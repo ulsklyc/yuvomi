@@ -60,6 +60,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Yuvomi now asks for the same changes again, up to three times for each event. After that the
   event no longer holds back the calendar: Yuvomi tries it on its own in every sync, keeps the
   version it already has, and the calendar settings say how many events are missing.
+- **The "..." button of a split expenses group opens its menu on a phone held upright.** On a
+  narrow screen a tap on it showed nothing, so adding a member and editing, archiving or deleting the
+  group could not be reached there. The menu now opens at the button, as on a wide screen.
 
 ## [2.101.1] - 2026-12-23
 
