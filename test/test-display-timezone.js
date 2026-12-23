@@ -295,7 +295,7 @@ const SOURCES = appSources().map((rel) => ({
 
 test('der Guard sieht ueberhaupt Dateien - sonst waere er gruen und blind', () => {
   assert.ok(SOURCES.length > 50, `nur ${SOURCES.length} Dateien gefunden`);
-  assert.ok(SOURCES.some((s) => s.rel === 'i18n.js'));
+  assert.ok(SOURCES.some((s) => s.rel === 'i18n.ts'));
   assert.ok(SOURCES.some((s) => s.rel === path.join('pages', 'calendar', 'index.ts')));
 });
 
@@ -486,7 +486,7 @@ test('/night-hours.js liest dieselbe Stunde wie nowFields() (#2234)', async () =
 });
 
 test('i18n.js formatiert ueber zonedFields, nicht ueber die Browser-Getter', () => {
-  const src = SOURCES.find((s) => s.rel === 'i18n.js').text;
+  const src = SOURCES.find((s) => s.rel === 'i18n.ts').text;
   assert.match(src, /import \{[^}]*zonedFields[^}]*\} from '\.\/shared\/timezone\.(?:js|ts)'/);
   // Die drei Formatierer, die vor Teil 3 auf getFullYear/getHours standen.
   for (const fn of ['formatDateParts', 'formatDayMonth', 'formatTime']) {

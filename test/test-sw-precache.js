@@ -238,7 +238,7 @@ test('jede Locale-Datei ist dem Worker bekannt', () => {
 });
 
 test('vorab gecacht wird nur die Rueckfallsprache von i18n.js', () => {
-  const i18n = readFileSync(PUBLIC_DIR + 'i18n.js', 'utf8');
+  const i18n = readFileSync(PUBLIC_DIR + 'i18n.ts', 'utf8');
   const fallback = i18n.match(/const DEFAULT_LOCALE = '([\w-]+)';/)?.[1];
   assert.ok(fallback, 'DEFAULT_LOCALE in public/i18n.js nicht gefunden');
   assert.deepEqual(PRECACHED_LOCALES, [`/locales/${fallback}.json`]);
