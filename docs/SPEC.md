@@ -7479,7 +7479,7 @@ heading that a bar above it already names is not shown at all; it stays as `.sr-
 document outline survives.
 
 ### Icons
-- Lucide is the single icon family, self-hosted as `public/lucide.min.js`; placeholders are `<i data-lucide="…">` and are replaced by `lucide.createIcons({ el: container })` after insertion.
+- Lucide is the single icon family, self-hosted as `/lucide.min.js`, which the build copies from the pinned npm package `lucide`; placeholders are `<i data-lucide="…">` and are replaced by `lucide.createIcons({ el: container })` after insertion.
 - Four sizes, one name each, declared as `--icon-*` in `tokens.css` and applied through the utility classes in `layout.css`: `icon-sm` 12px (inline markers in running text, chips), `icon-md` 16px (default: buttons, list rows), `icon-lg` 20px (emphasised actions, toolbars), `icon-xl` 24px (FAB, empty state, dialog head).
 - Sizes are never set inline. A `style="width:…"` on an icon bypasses the scale and drifts; `test:frontend-audit` guards both the absence of inline sizing and that no two classes resolve to the same value.
 

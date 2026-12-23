@@ -33,7 +33,8 @@ export const FACADES: readonly string[] = ['api.js', 'i18n.js', 'utils/html.js']
  * TypeScript 7 has no lower lib than that - `es5` resolves the same), and
  * test:static-copy-list holds this list against that project, the HTML pages
  * and the top level of public/. The syntax floor (ES5) is test:browser-floor-page.
- * lucide.min.js is a vendor bundle, not ours, and is not on this list.
+ * lucide.min.js comes from the npm package lucide (PACKAGE_COPIES), not ours,
+ * and is not on this list.
  */
 export const CLASSIC_SCRIPTS: readonly string[] = [
   'browser-floor.js',
@@ -53,7 +54,6 @@ export const COPY_LIST: readonly CopyEntry[] = [
   { path: 'theme-init.js', precache: true, why: 'classic script in <head>, sets the theme before the first paint' },
   { path: 'lang-init.js', precache: true, why: 'classic script in <head>, sets lang before the first paint' },
   { path: 'boot-fetch.js', precache: true, why: 'classic script in <head>, starts the boot requests' },
-  { path: 'lucide.min.js', precache: true, why: 'classic deferred script, the icon bundle (window.lucide)' },
   { path: 'lucide-scope.js', precache: true, why: 'classic deferred script right after the icon bundle' },
   { path: 'favicon.ico', precache: true, why: 'linked from index.html' },
   { path: 'icons/', precache: true, why: 'linked from index.html, manifest.json and the push handler in sw.js' },
@@ -63,7 +63,7 @@ export const COPY_LIST: readonly CopyEntry[] = [
   { path: 'locales/de.json', precache: true, why: 'DEFAULT_LOCALE of i18n.js: the fallback language must be there offline' },
   { path: 'locales/*.json', precache: false, why: 'fetched by i18n.js; the worker caches the device language on demand (CACHE_LOCALE)' },
   { path: 'styles/', precache: true, why: 'linked from index.html (vite-ignore keeps the cascade order) or attached by the router per page' },
-  { path: 'vendor/', precache: false, why: 'license and notes of the lucide hand copy (public/lucide.min.js)' },
+  { path: 'vendor/', precache: false, why: 'license and notes of the one hand-copied glyph (balloon in utils/event-icon.ts)' },
 ];
 
 /**
@@ -82,6 +82,8 @@ export interface PackageCopy {
   to: string;
   precache: boolean;
   why: string;
+  /** The file names a source map that is not shipped: its last line, `//# sourceMappingURL=...`, is left out. */
+  dropSourceMapLine?: true;
 }
 
 export const PACKAGE_COPIES: readonly PackageCopy[] = [
@@ -90,6 +92,8 @@ export const PACKAGE_COPIES: readonly PackageCopy[] = [
   { pkg: 'pdfjs-dist', from: 'legacy/build/pdf.worker.min.mjs', to: 'vendor/pdfjs/pdf.worker.min.mjs', precache: false, why: 'started by pdf.js by its address (GlobalWorkerOptions.workerSrc)' },
   { pkg: 'pdfjs-dist', from: 'standard_fonts/', to: 'vendor/pdfjs/standard_fonts/', precache: false, why: 'fetched by pdf.js by name for PDFs that embed no fonts (standardFontDataUrl), with their licenses' },
   { pkg: 'pdfjs-dist', from: 'LICENSE', to: 'vendor/pdfjs/LICENSE', precache: false, why: 'the license next to the files it covers' },
+  { pkg: 'lucide', from: 'dist/umd/lucide.min.js', to: 'lucide.min.js', precache: true, dropSourceMapLine: true, why: 'classic deferred script in <head>, the icon bundle (window.lucide); lucide-scope.js right after it wraps the global' },
+  { pkg: 'lucide', from: 'LICENSE', to: 'vendor/lucide/LICENSE', precache: false, why: 'the header of lucide.min.js points at a LICENSE file' },
 ];
 
 /**

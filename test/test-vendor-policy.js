@@ -16,7 +16,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { bundledPackages, buildNotices, copiedPackages } from '../scripts/build-third-party-notices.mjs';
-import { packageFiles } from '../scripts/build/vite-plugins.ts';
+import { packageFileContent, packageFiles } from '../scripts/build/vite-plugins.ts';
 import { DIST, distModules, readDist } from './dist-build.js';
 
 const REPO = fileURLToPath(new URL('../', import.meta.url));
@@ -51,9 +51,11 @@ const IMPORTED_PACKAGES = ['@oddbird/popover-polyfill', 'libphonenumber-js', 'li
  * exakter Pin, Eintrag hier. Nur `devDependencies` - der Server braucht sie nie.
  * pdfjs-dist: Dokumentansicht und Vorschaubilder (#3606); Worker und Schriften
  * laedt pdf.js selbst per Adresse.
+ * lucide: das Icon-Buendel als klassisches Skript im Kopf (#3607); lucide-scope.js
+ * umschliesst das Global `lucide`, bevor ein Modul laeuft.
  * @type {string[]}
  */
-const COPIED_PACKAGES = ['pdfjs-dist'];
+const COPIED_PACKAGES = ['lucide', 'pdfjs-dist'];
 
 /**
  * Laufzeit-Helfer, die die Werkzeugkette selbst in die Chunks legt (Preload,
@@ -123,9 +125,16 @@ test('was der Build aus Paketen kopiert, ist bekannt, exakt gepinnt und liegt By
   assert.deepEqual(COPIED_PACKAGES.filter((name) => !(name in pkg.devDependencies)), [], 'ein nur kopiertes Paket gehoert nach devDependencies');
   assert.deepEqual(pinViolations(pkg, COPIED_PACKAGES), [], 'ein kopiertes Paket steht mit ^ oder ~ in package.json');
   const files = packageFiles(REPO);
-  assert.ok(files.size >= 19, `nur ${files.size} kopierte Paketdateien`);
-  const changed = [...files].filter(([rel, source]) => !readFileSync(DIST + rel).equals(readFileSync(source))).map(([rel]) => rel);
+  assert.ok(files.size >= 21, `nur ${files.size} kopierte Paketdateien`);
+  const changed = [...files].filter(([rel, source]) => !readFileSync(DIST + rel).equals(packageFileContent(rel, source))).map(([rel]) => rel);
   assert.deepEqual(changed, [], 'diese Dateien in dist/ sind nicht die des Pakets');
+  // Der einzige Eingriff: die Zeile mit der Sourcemap, die nicht mitkommt (im Browser ein 404).
+  const cut = [...files].flatMap(([rel, source]) => {
+    const all = readFileSync(source, 'utf8');
+    const kept = packageFileContent(rel, source).toString('utf8');
+    return kept === all ? [] : [[rel, all.slice(kept.length).trim()]];
+  }).filter(([rel]) => !/\.(?:pfb|ttf)$/.test(rel));
+  assert.deepEqual(cut, [['lucide.min.js', '//# sourceMappingURL=lucide.min.js.map']]);
 });
 
 test('THIRD-PARTY-NOTICES.txt nennt jedes gebuendelte und kopierte Paket und jede Handkopie', () => {

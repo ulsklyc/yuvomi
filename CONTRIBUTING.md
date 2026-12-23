@@ -24,9 +24,9 @@ the guarantees are what did not change:
    listed in `IMPORTED_PACKAGES` in `test/test-vendor-policy.js`, and its license appears in
    the generated `dist/THIRD-PARTY-NOTICES.txt`. Open an issue before adding one: it ends up
    in every household's browser. A package whose files need an address of their own (PDF.js
-   starts its worker by URL) is copied by the build instead of bundled: `PACKAGE_COPIES` in
+   starts its worker by URL, the Lucide icons are a classic script) is copied by the build instead of bundled: `PACKAGE_COPIES` in
    `scripts/build/static-files.ts`, listed in `COPIED_PACKAGES` in the same test, with the
-   same pin and the same notices. The one remaining hand copy is `public/lucide.min.js`.
+   same pin and the same notices.
 4. **Markup is the DOM.** Pages build their markup with `insertAdjacentHTML`,
    `replaceChildren()` and the DOM API, and user data goes through `esc()`; a page or component may
    instead draw with lit-html templates, which bind values without a markup string

@@ -69,6 +69,15 @@ export function packageFiles(repoRoot: string): Map<string, string> {
   return files;
 }
 
+/** The bytes of a package file as they go to dist/, by its path there. */
+export function packageFileContent(rel: string, source: string): Buffer {
+  const content = readFileSync(source);
+  if (!PACKAGE_COPIES.some((copy) => copy.to === rel && copy.dropSourceMapLine)) return content;
+  const at = content.lastIndexOf('//# sourceMappingURL=');
+  if (at < 0) throw new Error(`[yuvomi:static-copy] ${rel} names no source map any more - drop dropSourceMapLine`);
+  return content.subarray(0, at);
+}
+
 /** Everything the build copies into dist/ - files of public/ and of npm packages -, sorted. */
 export function copiedFiles(publicDir: string): string[] {
   const skip = new Set(NOT_COPIED.map((entry) => entry.path));
@@ -108,7 +117,8 @@ export function staticCopyPlugin(publicDir: string): Plugin {
       for (const rel of copiedFiles(publicDir)) {
         const target = join(outDir, rel);
         mkdirSync(dirname(target), { recursive: true });
-        const source = readFileSync(fromPackages.get(rel) ?? join(publicDir, rel));
+        const packageFile = fromPackages.get(rel);
+        const source = packageFile ? packageFileContent(rel, packageFile) : readFileSync(join(publicDir, rel));
         if (rel.startsWith('styles/') && rel.endsWith('.css')) {
           const name = rel.slice(rel.lastIndexOf('/') + 1);
           // esbuild, not lightningcss (Vite's CSS minifier): lightningcss folds a
@@ -151,10 +161,11 @@ export function packageFilesDevPlugin(repoRoot: string): Plugin {
     configureServer(server) {
       const files = packageFiles(repoRoot);
       server.middlewares.use((req, res, next) => {
-        const file = files.get(decodeURIComponent((req.url ?? '').split(/[?#]/)[0]!).slice(1));
+        const rel = decodeURIComponent((req.url ?? '').split(/[?#]/)[0]!).slice(1);
+        const file = files.get(rel);
         if (!file) return next();
         res.setHeader('Content-Type', DEV_TYPES[extname(file)] ?? 'application/octet-stream');
-        res.end(readFileSync(file));
+        res.end(packageFileContent(rel, file));
       });
     },
   };

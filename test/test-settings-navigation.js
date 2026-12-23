@@ -4009,8 +4009,8 @@ test('R19: der Schichtplan hat eine eigene Glyphe, keine Kalenderform', async ()
   const neighbours = ['calendar', 'tasks', 'rewards', 'notes'].map((id) => MODULE_ICON[id]);
   assert.ok(!neighbours.includes(glyph), 'kein Zeichen eines Nachbarn in Planen');
   const pascal = glyph.replace(/(^|-)(\w)/g, (_m, _d, c) => c.toUpperCase());
-  const lucide = await readFile(new URL('../public/lucide.min.js', import.meta.url), 'utf8');
-  assert.match(lucide, new RegExp(`\\b${pascal}\\b`), `${pascal} fehlt im gebuendelten Lucide (public/lucide.min.js)`);
+  const lucide = await readFile(new URL('../node_modules/lucide/dist/umd/lucide.min.js', import.meta.url), 'utf8');
+  assert.match(lucide, new RegExp(`\\b${pascal}\\b`), `${pascal} fehlt im ausgelieferten Lucide (/lucide.min.js)`);
   const reminders = await readFile(new URL('../public/reminders.ts', import.meta.url), 'utf8');
   assert.match(reminders, new RegExp(`schedule_entry:[^\\n]*icon: '${glyph}'`), 'die Erinnerung des Schichtplans traegt sein Zeichen');
 });

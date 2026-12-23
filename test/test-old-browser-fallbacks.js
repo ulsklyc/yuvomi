@@ -90,6 +90,8 @@ import { moduleSpecifiers, withoutHtmlComments } from './source-text.js';
 import { formatUnit, pickLocale } from '../public/i18n.js';
 import { appSources } from './app-sources.js';
 import { routerSource } from './page-files.js';
+import { packageFiles } from '../scripts/build/vite-plugins.ts';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const REPO = new URL('../', import.meta.url);
 const PUBLIC = new URL('../public/', import.meta.url);
@@ -525,11 +527,16 @@ function packageFile(spec) {
   return typeof target === 'string' ? posix.join('/node_modules', name, target) : null;
 }
 
+/** Was der Build aus einem Paket kopiert (das Icon-Buendel), liegt nicht unter public/. */
+const PACKAGE_FILES = packageFiles(fileURLToPath(REPO));
 /**
  * Wo ein Pfad des Startgraphen auf der Platte liegt: unter public/ oder in einem Paket.
  * @param {string} path
  */
-const startupUrl = (path) => new URL(path.replace(/^\//, ''), path.startsWith('/node_modules/') ? REPO : PUBLIC);
+const startupUrl = (path) => {
+  const packageFile = PACKAGE_FILES.get(path.slice(1));
+  return packageFile ? pathToFileURL(packageFile) : new URL(path.replace(/^\//, ''), path.startsWith('/node_modules/') ? REPO : PUBLIC);
+};
 
 /**
  * Was vor dem ersten Bild laeuft: jedes Skript aus index.html (klassisch und als

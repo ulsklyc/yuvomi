@@ -17,13 +17,13 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
 import { devProxy } from '../scripts/build/dev-proxy.ts';
 import { devEnvironment } from '../scripts/dev.mjs';
-import { packageFiles, packageFilesDevPlugin, sourceFiles } from '../scripts/build/vite-plugins.ts';
+import { packageFileContent, packageFiles, packageFilesDevPlugin, sourceFiles } from '../scripts/build/vite-plugins.ts';
 import { tempDir } from './tmp-dir.js';
 
 const PUBLIC = fileURLToPath(new URL('../public/', import.meta.url));
@@ -94,11 +94,11 @@ test('Vite liefert die Paketdateien unter der Adresse des Builds, der Import ble
     assert.ok(address && typeof address === 'object', 'Vite lauscht nicht');
     const { port } = address;
     const files = packageFiles(fileURLToPath(new URL('../', import.meta.url)));
-    assert.ok(files.size >= 19, `nur ${files.size} Paketdateien`);
+    assert.ok(files.size >= 21, `nur ${files.size} Paketdateien`);
     for (const [rel, source] of files) {
       const res = await fetch(`http://127.0.0.1:${port}/${rel}`);
       assert.equal(res.status, 200, rel);
-      assert.ok(Buffer.from(await res.arrayBuffer()).equals(readFileSync(source)), `${rel}: andere Bytes als im Paket`);
+      assert.ok(Buffer.from(await res.arrayBuffer()).equals(packageFileContent(rel, source)), `${rel}: andere Bytes als im Build`);
       // Ein Modul mit falschem Typ lehnt der Browser ab.
       if (/\.m?js$/.test(rel)) assert.match(res.headers.get('content-type') ?? '', /^text\/javascript/, rel);
     }

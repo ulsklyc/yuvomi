@@ -878,6 +878,7 @@
     "esbuild": "0.28.2",
     "knip": "6.45.0",
     "lit-html": "3.3.3",
+    "lucide": "0.469.0",
     "oxlint": "1.93.0",
     "oxlint-plugin-eslint": "1.93.0",
     "pdfjs-dist": "4.10.38",
