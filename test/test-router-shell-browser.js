@@ -1126,6 +1126,40 @@ test('account: a start from the stored state of one account gives way to the ses
   assert.deepEqual(dialogs, [], 'no question of the browser');
 });
 
+test('account: a dialog the first account left open is gone before the next one could save it', async () => {
+  const { tab, me } = await sharedTab();
+  const asked = /** @type {string[]} */ ([]);
+  tab.page.on('dialog', (dialog) => { asked.push(dialog.type()); void dialog.accept(); });
+  tab.stub('GET', '/api/v1/auth/me', { ...me, offlineSnapshot: true });
+  tab.stub('POST', '/api/v1/notes', { data: { id: 9001 } }, 201);
+  // The offline cache hangs and its deadline waits for the case: the moment before the load stands
+  // still, and the page still answers.
+  await tab.page.evaluateOnNewDocument(() => { CacheStorage.prototype.keys = () => new Promise(() => {}); });
+  const deadline = await holdTimers(tab, 2000);
+  await tab.load('/notes');
+  await mark(tab);
+  await tab.press('n');
+  const title = `${DIALOG} #note-title`;
+  await tab.page.waitForSelector(title, { visible: true });
+  await tab.page.type(`${DIALOG} #note-content`, 'Adawert');
+  await tab.page.type(title, 'Adawert');
+  const save = await centre(tab, `${DIALOG} #note-modal-save`);
+  sessionOf(tab, me, OTHER);
+  await tab.page.evaluate(() => { window.dispatchEvent(new Event('online')); });
+  await tab.until('document.querySelector("#app").inert', 'the old page gives way');
+  tab.takeRequests();
+  const left = await tab.page.$$eval('dialog[open], [popover]:popover-open', (all) => all.length);
+  await tab.page.keyboard.press('Enter');
+  await tab.page.mouse.click(save.x, save.y);
+  await new Promise((r) => { setTimeout(r, 200); });
+  const sent = tab.takeRequests().filter((r) => !r.startsWith('GET '));
+  assert.deepEqual({ left, sent }, { left: 0, sent: [] }, 'nothing open is left, neither click nor Enter saves');
+  await deadline();
+  await tab.until('!window.__sameDocument', 'a fresh load');
+  await tab.arrived('/notes');
+  assert.deepEqual(asked, [], 'no question of the browser');
+});
+
 /** The three ways to sign in on the page; `go` sends, and returns where its button stands. */
 const WAYS = [
   {
