@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **An unreadable answer no longer overwrites the household's time zone or counts as saved** (#3591).
+  When a proxy answered with its login page, taking over the time zone of the browser could replace
+  the zone another admin had chosen, and Settings and the overview said "saved" although nothing had
+  been stored. Nothing is written then, and the page says that saving failed.
 - **Saving another member's account no longer waits for this device's push subscription** (#3311).
   With notifications available, changing a member or signing out their devices could take up to a
   quarter of a second longer than needed. Only changes to your own sign-in need that lookup.
