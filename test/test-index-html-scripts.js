@@ -9,6 +9,8 @@
  *          - Produktions-Build: Vite setzt den Pfad des gehashten Eintrags ein.
  *        Beide Builds laufen hier in ein eigenes Temp-Verzeichnis: das Ergebnis haengt nicht daran,
  *        welcher Build zuletzt in dist/ lag, und dist/ bleibt, wie es ist.
+ *        Dazu: ein Build mit NODE_ENV=development oder test bricht ab, statt die App still ohne
+ *        Service Worker zu bauen (public/sw-register.ts registriert ihn dort nicht).
  *
  * Ausfuehren: npm run test:index-html-scripts
  */
@@ -110,4 +112,18 @@ test('Produktions-Build: jeder Pfad geht auf, die Modul-Skripte sind ein Eintrag
   assert.deepEqual(missing(built.out, built.scripts), []);
   assert.equal(built.scripts.filter((s) => s.module).length, 1, 'ein gebuendelter Eintrag');
   assert.deepEqual(built.scripts.filter((s) => !s.module), source.filter((s) => !s.module), 'die klassischen Skripte unveraendert');
+});
+
+test('ein Build mit NODE_ENV=development oder test bricht ab und nennt den Grund', () => {
+  for (const layout of ['', 'modules']) {
+    for (const value of ['development', 'test']) {
+      const out = tempDir('yuvomi-node-env-');
+      const run = spawnSync(process.execPath, [VITE, 'build', '--outDir', out, '--emptyOutDir', '--logLevel', 'error'], {
+        cwd: ROOT, encoding: 'utf8', env: { ...process.env, YUVOMI_BUILD_LAYOUT: layout, NODE_ENV: value },
+      });
+      assert.notEqual(run.status, 0, `NODE_ENV=${value} (Layout "${layout}") baut durch`);
+      assert.match(run.stderr, new RegExp(`NODE_ENV is "${value}".*service worker`));
+      assert.equal(existsSync(join(out, 'index.html')), false, 'der abgebrochene Build hat geschrieben');
+    }
+  }
 });

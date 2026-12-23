@@ -302,6 +302,8 @@ when the variable only goes to the log.
 `dist/sw.js` with the precache list from the build manifest, and
 `dist/THIRD-PARTY-NOTICES.txt`. `public/` stays the source and the place you edit; `dist/` is
 generated and not committed. The server serves `dist/` and refuses to start without it.
+The build stops when `NODE_ENV` is set to anything but `production`: it would leave out the
+service worker.
 
 Three things about the build are rules, each with a guard:
 
