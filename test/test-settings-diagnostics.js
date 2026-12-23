@@ -55,7 +55,7 @@ function rowsOf(/** @type {any} */ host) {
 function createContainer() {
   const container = litDocument.createElement('div');
   litDocument.body.replaceChildren(container);
-  return Object.assign(container, { host: () => container.querySelector('#system-diagnostics-host') });
+  return Object.assign(container, { host: () => /** @type {any} */ (container.querySelector('#system-diagnostics-host')) });
 }
 
 const DIAGNOSTICS = {
