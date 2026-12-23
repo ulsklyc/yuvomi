@@ -515,6 +515,57 @@ test('in use: a form without a change closes without a question', async () => {
   await noDialog();
 });
 
+for (const changed of [false, true]) {
+  test(`in use: a press inside released on the backdrop keeps a ${changed ? 'changed' : 'clean'} form open, a click on the backdrop does not (#3636)`, async () => {
+    await openForm();
+    if (changed) await components.page.keyboard.type('er');
+    // The panel must stand still: a press on a moving panel can miss it.
+    await components.page.evaluate(() => Promise.all((document.querySelector('.modal-panel')?.getAnimations() ?? []).map((a) => a.finished)));
+    const { mouse } = components.page;
+    const field = await (await components.page.$('#a-field'))?.boundingBox();
+    assert.ok(field);
+    await mouse.move(field.x + 5, field.y + field.height / 2);
+    await mouse.down();
+    await mouse.move(5, 5, { steps: 4 });
+    const under = await components.page.evaluate(() => {
+      const seen = /** @type {any} */ (window);
+      seen.__overlayClicks = 0;
+      const overlay = document.querySelector('dialog.modal-overlay');
+      overlay?.addEventListener('click', (e) => { if (e.target === overlay) seen.__overlayClicks++; });
+      return document.elementFromPoint(5, 5) === overlay;
+    });
+    assert.equal(under, true, 'the release lands on the backdrop');
+    await mouse.up();
+    // Without this click the case would pass without testing anything.
+    await until(() => /** @type {any} */ (window).__overlayClicks === 1);
+    assert.deepEqual(await components.page.evaluate(() => ({
+      dialogs: document.querySelectorAll('dialog.modal-overlay').length,
+      // A closing dialog stays in the document until its exit animation ends.
+      closing: document.querySelectorAll('.modal-overlay--closing').length,
+      question: Boolean(document.querySelector('#confirm-modal-ok')),
+      form: document.querySelector('#a-field')?.closest('dialog')?.inert === false,
+    })), { dialogs: 1, closing: 0, question: false, form: true });
+
+    await mouse.click(5, 5);
+    if (changed) {
+      await question();
+      await answer('confirm-modal-ok');
+    }
+    await noDialog();
+  });
+}
+
+test('in use: a tap on the backdrop still closes the dialog (#3636)', async () => {
+  await openForm();
+  await components.page.evaluate(() => {
+    const overlay = /** @type {HTMLElement} */ (document.querySelector('dialog.modal-overlay'));
+    const touch = new Touch({ identifier: 1, target: overlay, clientX: 5, clientY: 5 });
+    overlay.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, touches: [touch], changedTouches: [touch] }));
+    overlay.dispatchEvent(new TouchEvent('touchend', { bubbles: true, cancelable: true, changedTouches: [touch] }));
+  });
+  await noDialog();
+});
+
 test('in use: going back closes the dialog and stays on the page, a changed form asks first, every time', async () => {
   const path = () => components.page.evaluate(() => window.location.pathname);
   await openForm();

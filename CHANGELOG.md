@@ -48,6 +48,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   runs across the whole row before it closes. Undo is offered as before.
 
 ### Fixed
+- **Selecting text in a dialog and letting go beside it no longer closes the dialog** (#3636). A
+  press that started inside and ended on the dimmed area counted as a click on that area: the
+  dialog closed, or asked whether to discard the changes. Now only a press that starts there does.
 - **An unreadable answer no longer overwrites the household's time zone or counts as saved** (#3591).
   When a proxy answered with its login page, taking over the time zone of the browser could replace
   the zone another admin had chosen, and Settings and the overview said "saved" although nothing had

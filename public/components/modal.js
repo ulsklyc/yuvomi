@@ -2047,9 +2047,18 @@ export function openModal({
   // darunter zu wechseln (#871).
   _syncOverlayRegistration();
 
-  // Overlay-Click schließt Modal
+  // Overlay-Click schließt Modal - nur, wenn schon der Druck auf dem Overlay
+  // begann. Liegen Druck und Loslassen auf verschiedenen Elementen, meldet der
+  // Browser den Klick am gemeinsamen Vorfahren, und das ist hier das Overlay:
+  // Text markieren und daneben loslassen schloss sonst den Dialog (#3636).
+  let pressedInside = false;
+  activeOverlay?.addEventListener('mousedown', (e) => {
+    pressedInside = e.target !== e.currentTarget;
+  }, { capture: true });
   activeOverlay.addEventListener('click', (e) => {
-    if (e.target === activeOverlay) closeModal();
+    const fromInside = pressedInside;
+    pressedInside = false;
+    if (e.target === activeOverlay && !fromInside) closeModal();
   });
 
   // iOS PWA: touchend als Fallback
