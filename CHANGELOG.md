@@ -15,11 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The price summary under a shopping list no longer leaves a separator dot at a line end**
   (#3277). On a phone the line wraps, and a dot stayed behind or started the next line. The
   three amounts are now set apart by space alone.
-- **An unreadable preferences answer no longer overwrites a member's hidden modules and their
-  order** (#3553). A `200` response whose body wasn't JSON (for example a proxy's login page)
-  turned into `{}`, and Settings > Navigation drew the default menu on top of it; hiding or moving
-  a module then saved that invented state over the stored one. Such an answer is now a failed
-  load, like any other - the affected sheets show their retry state instead.
+- **An unreadable preferences answer no longer overwrites which modules are hidden or switched off**
+  (#3553). When a proxy answered with its login page, Settings showed the default menu under
+  Navigation and every module as active under Active modules; the next change saved that over the
+  stored choice. Both pages now say that the settings could not be loaded.
 - **Leaving the shift plan while it is loading no longer shows its error on the way to the next
   page.** If the load failed after you had already chosen another page, "Something went wrong"
   appeared under the address of that page and stayed until it had loaded.

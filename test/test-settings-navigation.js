@@ -4798,12 +4798,21 @@ const walkNodes = (nodes) => nodes.flatMap((node) => [node, ...walkNodes(node.ch
 for (const broken of [null, {}]) {
   test(`#3553: Navigation - eine Praeferenzen-Antwort ohne data (${JSON.stringify(broken)}) zeigt den Fehlerzustand, nicht die Vorgabe`, async () => {
     const { render } = await import('../public/settings/pages/modules-navigation.ts');
-    const { resetPreferencesCache } = await import('../public/settings/preferences-cache.ts');
+    const { getPreferences, resetPreferencesCache } = await import('../public/settings/preferences-cache.ts');
     const g = /** @type {any} */ (globalThis);
     const prev = { window: g.window, document: g.document, api: g.__apiStub };
     g.window = { yuvomi: { showToast() {} } };
     g.document = fakeDocument();
-    g.__apiStub = { get: async (/** @type {string} */ url) => (url === '/preferences' ? broken : { data: [] }) };
+    /** @type {any} */
+    let answer = broken;
+    let asked = 0;
+    g.__apiStub = {
+      get: async (/** @type {string} */ url) => {
+        if (url !== '/preferences') return { data: [] };
+        asked += 1;
+        return answer;
+      },
+    };
     resetPreferencesCache();
     /** @type {any[]} */
     const appended = [];
@@ -4816,9 +4825,15 @@ for (const broken of [null, {}]) {
     };
     try {
       await render(/** @type {any} */ (host), { user: { role: 'member' } });
-      assert.doesNotMatch(host.html, /id="hide-module-/, 'kein Ausblenden-Schalter auf einer erfundenen Vorgabe');
+      assert.doesNotMatch(host.html, /data-module-hide=/, 'kein Ausblenden-Schalter auf einer erfundenen Vorgabe');
       const alert = walkNodes(appended).find((/** @type {any} */ node) => node.getAttribute?.('role') === 'alert');
       assert.ok(alert, `kein Fehler zu sehen: ${host.html}`);
+      assert.doesNotMatch(alert.textContent, /preferences_unreadable/, 'ein Satz, nicht der interne Name');
+
+      // Der Fehler bleibt nicht im Cache: die naechste lesbare Antwort zeichnet die Schalter.
+      answer = { data: { hidden_modules: ['notes'] } };
+      await getPreferences();
+      assert.equal(asked, 2, 'der neue Versuch fragt wieder');
     } finally {
       g.window = prev.window;
       g.document = prev.document;
