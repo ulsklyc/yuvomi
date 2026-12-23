@@ -4049,6 +4049,7 @@
         "remoteErrorStatus": "أجاب الخادم بالحالة {{status}}.",
         "remoteErrorUnreachable": "تعذر الوصول إلى الخادم. تحقق من العنوان ومن أن الخادم يعمل.",
         "remoteErrorFailed": "فشل الطلب إلى الخادم.",
+        "caldavSyncCalendarUnreadable": "تعذّرت قراءة تقويم أو قائمة واحدة. تمت مزامنة باقي الحساب بشكل طبيعي.",
         "caldavErrorAccountChanged": "تغيّر الحساب للتو في مكان آخر. يُرجى الحفظ مرة أخرى.",
         "caldavErrorAccountGone": "حساب CalDAV هذا لم يعد موجودًا.",
         "outlookErrorAccountGone": "حساب Outlook هذا لم يعد موجودًا."

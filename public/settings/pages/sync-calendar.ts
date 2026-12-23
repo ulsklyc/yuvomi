@@ -95,6 +95,8 @@ type CalDAVAccount = {
   caldavUrl?: string | null;
   lastSync?: string | null;
   lastError?: string | null;
+  lastErrorReason?: string | null;
+  lastErrorParams?: unknown;
   eventCount: number;
 };
 
@@ -636,10 +638,10 @@ function renderCalDAVAccount(container: HTMLElement, account: CalDAVAccount, cal
       // '/caldav/sync' läuft über ALLE Konten; nur ein 2xx heisst noch nicht,
       // dass dieses Konto durchkam (#3530) - ein falsches Passwort scheitert
       // weiterhin bei jedem Lauf, zeigte bisher aber trotzdem den grünen Toast.
-      const failed: { id: number; reason: string }[] = res.data?.failedAccounts || [];
+      const failed: { id: number; reason: string | null; params?: unknown }[] = res.data?.failedAccounts || [];
       const ownFailure = failed.find((f) => f.id === account.id);
       if (ownFailure) {
-        showToast(t('settings.syncErrorDetail', { error: ownFailure.reason }), 'danger');
+        showToast(errorSentence({ data: { reason: ownFailure.reason, params: ownFailure.params } }, 'settings.caldavSyncFailed'), 'danger');
       } else {
         showToast(t('settings.caldavSyncSuccess'), 'success');
       }
@@ -660,7 +662,7 @@ function renderCalDAVAccount(container: HTMLElement, account: CalDAVAccount, cal
   });
   card.appendChild(summary);
   const statusEl = summary.querySelector('.settings-status-summary__status');
-  if (statusEl) appendSyncError(statusEl as HTMLElement, account.lastError);
+  if (statusEl) appendSyncError(statusEl as HTMLElement, account.lastError, account.lastErrorReason, account.lastErrorParams);
 
   card.appendChild(buildCalendarList(account, calendars));
 
@@ -1079,15 +1081,25 @@ function buildGoogleDisconnectButton(googleStatus: GoogleStatus) {
  * (sync-contacts.ts) - eine zweite Schreibweise für dieselbe Aussage wäre teurer
  * als der geteilte Text.
  *
+ * CalDAV (#3530) liefert seit Migration 297 auch `reason`/`params`: ein
+ * eingeordneter Fall statt des rohen Servertexts (mit Adresse darin), wie bei
+ * den Rezeptdiensten (modules-kitchen.ts). Google/Apple/Outlook kennen noch
+ * keinen Fall und bleiben beim rohen Text.
+ *
  * @param {HTMLElement} statusEl  die Statuszeile des Providers
  * @param {string|null} lastError
+ * @param {string|null} [reason]
+ * @param {unknown} [params]
  */
-function appendSyncError(statusEl: HTMLElement, lastError: string | null | undefined) {
+function appendSyncError(
+  statusEl: HTMLElement, lastError: string | null | undefined,
+  reason?: string | null, params?: unknown
+) {
   if (!lastError) return;
-  statusEl.insertAdjacentElement(
-    'afterend',
-    createInlineError(t('settings.syncErrorDetail', { error: lastError })),
-  );
+  const message = reason
+    ? errorSentence({ data: { reason, params } }, 'common.errorGeneric')
+    : t('settings.syncErrorDetail', { error: lastError });
+  statusEl.insertAdjacentElement('afterend', createInlineError(message));
 }
 
 // --------------------------------------------------------------------------

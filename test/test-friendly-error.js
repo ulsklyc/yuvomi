@@ -314,6 +314,10 @@ test('jeder Fall hat seinen Satz in jeder Sprache, und der Server nennt ihn', ()
     // eine Pruefung steht im Dienst, die Erinnerungsliste in ihrer Route; die
     // echte Antwort misst test:sync-default-assignees.
     '../server/services/default-assignees.js', '../server/routes/calendar/caldav.js',
+    // Ein einzelner unlesbarer Kalender oder eine Liste (#3530), in
+    // failedAccounts der 200-Antwort von POST .../sync; die echte Antwort
+    // misst test:caldav und test:caldav-reminders.
+    '../server/services/caldav-sync/run.js', '../server/services/caldav-reminders-sync.js',
     // Toasts der Einstellungen (#1909). Abo-Quelle und Stichwort misst
     // test:sync-default-assignees bzw. test:tasks-errors, Outlook
     // test:calendar-routes, Mitglied entfernen test:user-deactivation.

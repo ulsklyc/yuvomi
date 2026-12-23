@@ -547,6 +547,10 @@ export const CASE_MESSAGES: ReasonMap<string> = new Map<string, string>([
   ['remote_http_status', 'settings.remoteErrorStatus'],
   ['remote_unreachable', 'settings.remoteErrorUnreachable'],
   ['remote_failed', 'settings.remoteErrorFailed'],
+  // Ein einzelner CalDAV-Kalender oder eine Erinnerungsliste liess sich nicht
+  // abrufen, waehrend der Rest des Kontos synchronisierte (#3530): kein
+  // remote_* Fall, die Verbindung selbst steht.
+  ['caldav_sync_calendar_unreadable', 'settings.caldavSyncCalendarUnreadable'],
   // A WebDAV backup route failed on this server - the local file or the
   // database, not the WebDAV server (#2622).
   ['backup_local_failed', 'settings.backupLocalFailed'],

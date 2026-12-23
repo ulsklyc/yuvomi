@@ -3953,6 +3953,7 @@
         "remoteErrorStatus": "Serwer odpowiedział statusem {{status}}.",
         "remoteErrorUnreachable": "Serwer jest nieosiągalny. Sprawdź adres i czy serwer działa.",
         "remoteErrorFailed": "Żądanie do serwera nie powiodło się.",
+        "caldavSyncCalendarUnreadable": "Nie można było odczytać jednego kalendarza lub listy. Reszta konta zsynchronizowała się normalnie.",
         "caldavErrorAccountChanged": "Konto zostało właśnie zmienione w innym miejscu. Zapisz ponownie.",
         "caldavErrorAccountGone": "To konto CalDAV już nie istnieje.",
         "outlookErrorAccountGone": "To konto Outlook już nie istnieje."

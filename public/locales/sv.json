@@ -3709,6 +3709,7 @@
         "remoteErrorStatus": "Servern svarade med status {{status}}.",
         "remoteErrorUnreachable": "Servern kan inte nås. Kontrollera adressen och att servern är igång.",
         "remoteErrorFailed": "Begäran till servern misslyckades.",
+        "caldavSyncCalendarUnreadable": "En kalender eller lista kunde inte läsas. Resten av kontot synkroniserades normalt.",
         "caldavErrorAccountChanged": "Kontot ändrades nyss någon annanstans. Spara igen.",
         "caldavErrorAccountGone": "Det här CalDAV-kontot finns inte längre.",
         "outlookErrorAccountGone": "Det här Outlook-kontot finns inte längre."

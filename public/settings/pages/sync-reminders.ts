@@ -19,6 +19,8 @@ type CaldavAccount = {
   caldavUrl: string | null;
   lastSync: string | null;
   lastError?: string | null;
+  lastErrorReason?: string | null;
+  lastErrorParams?: unknown;
 };
 
 type ReminderList = {
@@ -236,11 +238,15 @@ function renderAccount(container: HTMLElement, account: CaldavAccount, reminderL
     tone: account.lastError ? 'danger' : (account.lastSync ? 'success' : 'neutral'),
   });
   card.appendChild(summary);
-  // Derselbe Fehler steht schon am Termin-Sync dieses Kontos (sync-calendar.ts);
-  // beide Sync-Richtungen teilen caldav_accounts.last_error (#3530).
+  // Eigene Spalten seit Migration 297 (#3530): der Fehler DIESER Richtung, nicht
+  // der des Termin-Sync (sync-calendar.ts) - ein eingeordneter Fall statt des
+  // rohen Servertexts (mit Adresse darin), wie bei den Rezeptdiensten.
   if (account.lastError) {
     const statusEl = summary.querySelector('.settings-status-summary__status');
-    const inlineError = createInlineError(t('settings.syncErrorDetail', { error: account.lastError }));
+    const message = account.lastErrorReason
+      ? errorSentence({ data: { reason: account.lastErrorReason, params: account.lastErrorParams } }, 'common.errorGeneric')
+      : t('settings.syncErrorDetail', { error: account.lastError });
+    const inlineError = createInlineError(message);
     if (statusEl) statusEl.insertAdjacentElement('afterend', inlineError);
     else card.appendChild(inlineError);
   }
@@ -307,6 +313,24 @@ async function loadAccounts(container: HTMLElement) {
       onRetry: reload,
     }));
     return;
+  }
+
+  // #3530: eigene Spalten seit Migration 297 - der Fehler DIESER Richtung
+  // steht nicht mehr an /caldav/accounts (das ist der des Termin-Sync).
+  try {
+    const statusRes = await api.get('/calendar/caldav/reminders/status');
+    const byId = new Map<number, CaldavAccount>(
+      (statusRes.data?.accounts || []).map((a: CaldavAccount) => [a.id, a])
+    );
+    for (const account of accounts) {
+      const reminderStatus = byId.get(account.id);
+      account.lastError = reminderStatus?.lastError ?? null;
+      account.lastErrorReason = reminderStatus?.lastErrorReason ?? null;
+      account.lastErrorParams = reminderStatus?.lastErrorParams ?? null;
+    }
+  } catch {
+    // Ohne den Status bleibt lastError leer - besser als der falsche
+    // (der des Termin-Sync, siehe oben).
   }
 
   if (accounts.length === 0) {

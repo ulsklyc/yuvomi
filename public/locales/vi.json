@@ -3709,6 +3709,7 @@
         "remoteErrorStatus": "Máy chủ đã trả lời với trạng thái {{status}}.",
         "remoteErrorUnreachable": "Không thể kết nối tới máy chủ. Hãy kiểm tra địa chỉ và máy chủ có đang chạy không.",
         "remoteErrorFailed": "Yêu cầu tới máy chủ đã thất bại.",
+        "caldavSyncCalendarUnreadable": "Không thể đọc một lịch hoặc danh sách. Phần còn lại của tài khoản đã đồng bộ bình thường.",
         "caldavErrorAccountChanged": "Tài khoản vừa được thay đổi ở nơi khác. Vui lòng lưu lại.",
         "caldavErrorAccountGone": "Tài khoản CalDAV này không còn tồn tại.",
         "outlookErrorAccountGone": "Tài khoản Outlook này không còn tồn tại."

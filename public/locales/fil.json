@@ -3727,6 +3727,7 @@
         "remoteErrorStatus": "Sumagot ang server ng status na {{status}}.",
         "remoteErrorUnreachable": "Hindi maabot ang server. Suriin ang address at kung tumatakbo ang server.",
         "remoteErrorFailed": "Nabigo ang kahilingan sa server.",
+        "caldavSyncCalendarUnreadable": "Isang kalendaryo o listahan ang hindi mabasa. Normal na nag-sync ang iba pang bahagi ng account.",
         "caldavErrorAccountChanged": "Kababago lang ng account sa ibang lugar. Pakisave muli.",
         "caldavErrorAccountGone": "Wala na ang CalDAV account na ito.",
         "outlookErrorAccountGone": "Wala na ang Outlook account na ito."

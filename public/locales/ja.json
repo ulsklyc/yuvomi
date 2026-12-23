@@ -3709,6 +3709,7 @@
         "remoteErrorStatus": "サーバーはステータス {{status}} で応答しました。",
         "remoteErrorUnreachable": "サーバーに接続できません。アドレスとサーバーが稼働しているかを確認してください。",
         "remoteErrorFailed": "サーバーへのリクエストに失敗しました。",
+        "caldavSyncCalendarUnreadable": "1つのカレンダーまたはリストを読み込めませんでした。アカウントの残りは通常どおり同期されました。",
         "caldavErrorAccountChanged": "このアカウントは別の場所で変更されたばかりです。もう一度保存してください。",
         "caldavErrorAccountGone": "この CalDAV アカウントはもう存在しません。",
         "outlookErrorAccountGone": "この Outlook アカウントはもう存在しません。"

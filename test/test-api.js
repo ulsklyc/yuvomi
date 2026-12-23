@@ -1022,7 +1022,7 @@ const REASONS_PASSED_THROUGH = new Map([
   // failed: true, POST .../test mit ok: false) - nie an einer 403. Der Fall
   // `auth_failed` meint die 401/403 des ANBIETERS, nicht eine Antwort hier.
   ['routes/recipe-providers.js: failure?.reason ?? null', { sites: 2, at403: [], why: 'Verbindungstest: gespeichert und in der 200-Antwort' }],
-  ['services/recipe-provider-sync.js: failure?.reason ?? null', { sites: 1, at403: [], why: 'Ergebnis eines Abgleichs: gespeichert und in der 200-Antwort' }],
+  ['services/recipe-provider-sync.js: failure?.reason ?? null', { sites: 1, at403: [], why: 'Ergebnis eines Abgleichs: gespeichert und in der 200-Antwort' }], ['services/caldav-outcome.js: failure.reason', { sites: 1, at403: [], why: '#3530: classifyCaldavFailure, nie an einer 403' }], ['services/caldav-sync/run.js: failure?.reason ?? null', { sites: 1, at403: [], why: '#3530: Kontolauf, nie an einer 403' }], ['services/caldav-sync/run.js: CALDAV_CALENDAR_UNREADABLE', { sites: 1, at403: [], why: '#3530: eine unlesbare Liste' }], ['services/caldav-reminders-sync.js: failure?.reason ?? null', { sites: 1, at403: [], why: '#3530: Kontolauf, nie an einer 403' }], ['services/caldav-reminders-sync.js: CALDAV_CALENDAR_UNREADABLE', { sites: 1, at403: [], why: '#3530: eine unlesbare Liste' }],
   ['services/recipe-providers/failure.js: failure?.reason ?? null', { sites: 1, at403: [], why: 'probeFailure: Feld im Ergebnis des Verbindungstests' }],
   ['services/recipe-providers/failure.js: probe.reason', { sites: 1, at403: [], why: 'classifyProbe: reicht den Fall des Adapters weiter' }],
   ['services/document-deletion-lock.js: err.reason', { sites: 1, at403: [], why: 'feste 409' }],

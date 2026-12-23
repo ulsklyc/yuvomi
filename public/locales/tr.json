@@ -3709,6 +3709,7 @@
         "remoteErrorStatus": "Sunucu {{status}} durumuyla yanıt verdi.",
         "remoteErrorUnreachable": "Sunucuya ulaşılamıyor. Adresi ve sunucunun çalışıp çalışmadığını kontrol edin.",
         "remoteErrorFailed": "Sunucuya yapılan istek başarısız oldu.",
+        "caldavSyncCalendarUnreadable": "Bir takvim veya liste okunamadı. Hesabın geri kalanı normal şekilde senkronize edildi.",
         "caldavErrorAccountChanged": "Hesap az önce başka bir yerde değiştirildi. Lütfen yeniden kaydedin.",
         "caldavErrorAccountGone": "Bu CalDAV hesabı artık yok.",
         "outlookErrorAccountGone": "Bu Outlook hesabı artık yok."

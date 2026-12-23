@@ -3727,6 +3727,7 @@
         "remoteErrorStatus": "سرور با وضعیت {{status}} پاسخ داد.",
         "remoteErrorUnreachable": "سرور در دسترس نیست. نشانی را بررسی کنید و اینکه سرور در حال اجراست.",
         "remoteErrorFailed": "درخواست به سرور ناموفق بود.",
+        "caldavSyncCalendarUnreadable": "یک تقویم یا فهرست خوانده نشد. بقیه حساب به‌طور معمول همگام‌سازی شد.",
         "caldavErrorAccountChanged": "این حساب همین حالا جای دیگری تغییر کرد. لطفاً دوباره ذخیره کنید.",
         "caldavErrorAccountGone": "این حساب CalDAV دیگر وجود ندارد.",
         "outlookErrorAccountGone": "این حساب Outlook دیگر وجود ندارد."

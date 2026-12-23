@@ -3709,6 +3709,7 @@
         "remoteErrorStatus": "A szerver {{status}} állapottal válaszolt.",
         "remoteErrorUnreachable": "A szerver nem érhető el. Ellenőrizd a címet, és hogy fut-e a szerver.",
         "remoteErrorFailed": "A szerverhez intézett kérés sikertelen.",
+        "caldavSyncCalendarUnreadable": "Egy naptárt vagy listát nem sikerült beolvasni. A fiók többi része normálisan szinkronizálódott.",
         "caldavErrorAccountChanged": "A fiókot épp máshol módosították. Mentse újra.",
         "caldavErrorAccountGone": "Ez a CalDAV-fiók már nem létezik.",
         "outlookErrorAccountGone": "Ez az Outlook-fiók már nem létezik."

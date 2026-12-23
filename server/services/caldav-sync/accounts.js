@@ -211,7 +211,8 @@ export async function addAccount(conn, name, caldavUrl, username, password, { cr
 /** @param {Connection} conn */
 export function listAccounts(conn) {
   const accounts = conn.prepare(`
-    SELECT id, name, caldav_url, username, created_at, last_sync, last_error, last_error_at
+    SELECT id, name, caldav_url, username, created_at, last_sync,
+           last_sync_error, last_sync_error_reason, last_sync_error_params, last_sync_error_at
     FROM caldav_accounts
     ORDER BY created_at DESC
   `).all();
@@ -225,9 +226,14 @@ export function listAccounts(conn) {
     createdAt: acc.created_at,
     lastSync: acc.last_sync,
     // #3530: NULL heisst "der letzte Lauf war sauber" - wie bei CardDAV
-    // (carddav_accounts.last_error, Migration 93).
-    lastError: acc.last_error ?? null,
-    lastErrorAt: acc.last_error_at ?? null,
+    // (carddav_accounts.last_error, Migration 93). Eigene Spalte fuer den
+    // Termin-Sync (last_sync_error*): der Reminder-Sync (VTODO) hat seine
+    // eigene (caldav-reminders-sync.js), sonst loescht ein sauberer Lauf der
+    // einen Richtung den noch stehenden Fehler der anderen.
+    lastError: acc.last_sync_error ?? null,
+    lastErrorReason: acc.last_sync_error_reason ?? null,
+    lastErrorParams: acc.last_sync_error_params ? JSON.parse(acc.last_sync_error_params) : null,
+    lastErrorAt: acc.last_sync_error_at ?? null,
     // Für die Rückfrage vor dem Löschen des Kontos (#732) - dieselbe Zahl, die
     // der Nutzer danach vermissen würde.
     eventCount: countAccountEvents(conn, acc.id),

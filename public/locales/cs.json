@@ -3827,6 +3827,7 @@
         "remoteErrorStatus": "Server odpověděl stavem {{status}}.",
         "remoteErrorUnreachable": "Server není dostupný. Zkontrolujte adresu a zda server běží.",
         "remoteErrorFailed": "Požadavek na server selhal.",
+        "caldavSyncCalendarUnreadable": "Jeden kalendář nebo seznam se nepodařilo načíst. Zbytek účtu se synchronizoval normálně.",
         "caldavErrorAccountChanged": "Účet byl právě změněn jinde. Uložte prosím znovu.",
         "caldavErrorAccountGone": "Tento účet CalDAV už neexistuje.",
         "outlookErrorAccountGone": "Tento účet Outlook už neexistuje."

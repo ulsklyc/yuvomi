@@ -3727,6 +3727,7 @@
         "remoteErrorStatus": "Der Server hat mit Status {{status}} geantwortet.",
         "remoteErrorUnreachable": "Der Server ist nicht erreichbar. Die Adresse prüfen und ob der Server läuft.",
         "remoteErrorFailed": "Die Anfrage an den Server ist gescheitert.",
+        "caldavSyncCalendarUnreadable": "Ein Kalender oder eine Liste liess sich nicht lesen. Der Rest des Kontos wurde normal synchronisiert.",
         "caldavErrorAccountChanged": "Das Konto wurde gerade an anderer Stelle geändert. Bitte erneut speichern.",
         "caldavErrorAccountGone": "Dieses CalDAV-Konto gibt es nicht mehr.",
         "outlookErrorAccountGone": "Dieses Outlook-Konto gibt es nicht mehr."

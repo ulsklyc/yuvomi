@@ -3727,6 +3727,7 @@
         "remoteErrorStatus": "Server menjawab dengan status {{status}}.",
         "remoteErrorUnreachable": "Server tidak dapat dijangkau. Periksa alamat dan apakah server sedang berjalan.",
         "remoteErrorFailed": "Permintaan ke server gagal.",
+        "caldavSyncCalendarUnreadable": "Satu kalender atau daftar tidak dapat dibaca. Sisa akun disinkronkan secara normal.",
         "caldavErrorAccountChanged": "Akun baru saja diubah di tempat lain. Silakan simpan lagi.",
         "caldavErrorAccountGone": "Akun CalDAV ini sudah tidak ada.",
         "outlookErrorAccountGone": "Akun Outlook ini sudah tidak ada."
