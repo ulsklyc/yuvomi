@@ -74,6 +74,8 @@ export function categoryLabel(category: string | CategoryItem | null | undefined
   // Schluessel, damit die Maske nicht an einer Sprache klebt.
   if (category === MASKED_CATEGORY) return t('budget.maskedCategory');
   if (category === SAVINGS_CHART_CATEGORY) return t('budget.catSaving');
+  // An imported entry has no category until somebody gives it one (#1000).
+  if (category === '') return t('budget.uncategorized');
   const item = typeof category === 'object'
     ? category
     : [...expenseCategories(), ...incomeCategories()].find((c) => c.key === category);

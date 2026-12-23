@@ -13,6 +13,7 @@ import type { Markup } from '/utils/lit-draw.ts';
 import { render as renderSplitExpenses, canAddSplitExpense } from '/pages/split-expenses/index.ts';
 import { clearSubscriptionFilters, render as renderSubscriptions } from '/pages/subscriptions/index.ts';
 import { renderStats } from '../stats.ts';
+import { openImportDialog } from '../dialogs/import.ts';
 import { renderPlans } from '../plans.ts';
 import { leadCardClass } from '/utils/metric-card.ts';
 import { normalizeLedgerSort } from '/utils/ledger-order.ts';
@@ -385,6 +386,7 @@ function wireOverview(body: Element) {
   budgetMod._container!.querySelector('#budget-categories-more')?.addEventListener('click', toggleCategoryChart);
   budgetMod._container!.querySelector('#budget-balance-more')?.addEventListener('click', toggleBalanceDetails);
   budgetMod._container!.querySelector('#budget-manage-categories')?.addEventListener('click', openCategoryManager);
+  budgetMod._container!.querySelector('#budget-import-csv')?.addEventListener('click', openImportDialog);
   budgetMod._container!.querySelector('#budget-clear-account-filter')?.addEventListener('click', async () => {
     const from = state.accountFilterFrom;
     state.accountFilterId = null;

@@ -664,7 +664,7 @@ test('Nur-lesen: Konten - Bearbeiten weg und gesperrt, Kontoauszug und Archiv-Fi
 
 test('Nur-lesen: jeder schreibende Bedienhaken ohne data-action (WRITE_HOOKS) steht wirklich auf der Seite - und nur mit Schreibrecht', async () => {
   const hooks = String(/** @type {any} */ ((await import('../public/pages/budget/read-only.ts'))).WRITE_HOOKS).split(',').map((s) => s.trim()).sort();
-  assert.deepEqual(hooks, ['#budget-add-account-empty', '#budget-empty-loan', '#budget-manage-categories', '#empty-cta-budget', '[data-edit]'],
+  assert.deepEqual(hooks, ['#budget-add-account-empty', '#budget-empty-loan', '#budget-import-csv', '#budget-manage-categories', '#empty-cta-budget', '[data-edit]'],
     'die Liste selbst: ein Haken, der wegfaellt, waere sonst nur auf der Seite unbewacht');
   /** @type {Set<string>} */
   const seen = new Set();
@@ -1137,6 +1137,16 @@ test('Der Punkt einer Ausgabe traegt Farbe und Schraffur ihrer Kategorie wie der
     const bars = [...page.container.querySelectorAll('[data-subcategory-filter] .budget-bar-row__fill')];
     assert.equal(bars.length, 2);
     for (const bar of bars) assert.equal(css.value(bar, 'background-color', { env: DESKTOP }), want, 'Unterkategorie: der Balken');
+  });
+});
+
+test('#1000: eine importierte Buchung ohne Kategorie heisst "Ohne Kategorie", und ihr Balken filtert die Liste auf sie', async () => {
+  const ohne = entryRow({ id: 401, title: 'Kartenzahlung', amount: -12, category: '', date: '2026-10-03' });
+  await withBudget({ entries: [MIETE, ohne] }, async (page) => {
+    const bar = q(page, '[data-category-filter=""]');
+    assert.equal(String(bar.textContent).includes('budget.uncategorized'), true);
+    await page.tap('[data-category-filter=""]');
+    assert.deepEqual([...page.container.querySelectorAll('#budget-list .budget-entry')].map((row) => row.getAttribute('data-id')), ['401']);
   });
 });
 
