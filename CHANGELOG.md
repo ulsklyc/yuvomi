@@ -75,6 +75,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   before.
 - **"Forgot password" accepts 10 requests per name or address in 15 minutes**, or twice
   `RATE_LIMIT_MAX_ATTEMPTS` where that is more.
+- **SSO: an account remembers the provider address it is linked to.** A later release accepts an SSO
+  sign-in only from that address. If you changed `OIDC_ISSUER` at some point, the log names how many
+  accounts still carry the old one when Yuvomi starts. If it is the same provider and it kept the
+  identifiers of its users, set the new `OIDC_PREVIOUS_ISSUER` to the old address; each account moves
+  at its next sign-in. Nobody is refused in this release.
 
 ### Fixed
 - **Going back out of the document picker no longer shows an error.** In a form with attachments,

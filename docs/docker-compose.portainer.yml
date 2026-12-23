@@ -130,6 +130,9 @@ services:
       # client_secret_post. Empty picks automatically (basic, unless the IdP
       # offers post only). Only change it when the IdP answers invalid_client.
       - OIDC_TOKEN_AUTH_METHOD=${OIDC_TOKEN_AUTH_METHOD:-}
+      # The old address, only after the same provider moved and kept the
+      # identifiers of its users. Linked accounts move at their next sign-in.
+      - OIDC_PREVIOUS_ISSUER=${OIDC_PREVIOUS_ISSUER:-}
       # Set to false when the IdP serves more people than this household: an
       # SSO sign-in then never creates a new account, it only signs in and
       # links accounts that already exist.

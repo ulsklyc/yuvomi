@@ -17,6 +17,7 @@ import {
   OIDC_PASSWORD_SENTINEL,
 } from '../services/oidc.js';
 import { avatarColors, canSignIn, invalidateUserSessions, ssoLinkCandidates, syncFamilyMemberArtifacts } from './users-shared.ts';
+import { recordSsoProvider } from './sso-provider.ts';
 import { recordSignInChange, sendSignInChangePush } from '../services/sign-in-changes.js';
 
 // `Database` aus ../authorize/catalog.ts tippt `.get()` als `unknown` und braeche
@@ -126,7 +127,7 @@ export function findOrCreateOidcUser(database: SqliteConnection, claims: OidcCla
 
   // 1. Bestehenden OIDC-Nutzer über den eindeutigen sub finden
   const existing = database.prepare('SELECT * FROM users WHERE oidc_sub = ?').get(sub);
-  if (existing) return existing;
+  if (existing) return recordSsoProvider(database, existing, provider);
 
   // 2. Linking an bestehenden lokalen Account — ausschließlich bei verifizierter
   //    E-Mail oder explizitem Opt-in via OIDC_TRUST_EMAIL_WITHOUT_VERIFIED_CLAIM.
@@ -267,13 +268,15 @@ export function linkOidcAccount(
   database: SqliteConnection, userId: number,
   { sub, iss, userAgent }: { sub: string; iss?: string; userAgent?: string },
 ) {
-  const user = database.prepare('SELECT id, oidc_sub FROM users WHERE id = ?').get(userId);
+  const user = database.prepare('SELECT id, oidc_sub, oidc_provider FROM users WHERE id = ?').get(userId);
   if (!user) return { ok: false, reason: 'user_gone' };
 
   // Schon verknüpft: denselben sub erneut zu binden ist folgenlos, ein anderer
   // wäre ein stiller Wechsel des Zugangs - der gehört über das Lösen.
   if (user.oidc_sub) {
-    return user.oidc_sub === sub ? { ok: true } : { ok: false, reason: 'already_linked' };
+    if (user.oidc_sub !== sub) return { ok: false, reason: 'already_linked' };
+    recordSsoProvider(database, user, iss || process.env.OIDC_ISSUER || null);
+    return { ok: true };
   }
 
   // Der sub ist der Identitätsanker: hinge er an zwei Konten, entschiede die
