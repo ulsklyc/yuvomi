@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.101.1] - 2026-12-23
+
 ### Changed
 - **The calendar opens faster with long series that end after a number of repetitions.** They are
   now calculated from shortly before the visible range instead of from their first day on every
