@@ -2918,6 +2918,7 @@
         "holidaySyncBtn": "Şimdi senkronize et",
         "holidaySynced": "Tatiller senkronize edildi.",
         "holidaySyncError": "Senkronizasyon başarısız oldu.",
+        "holidaySyncIncomplete": "Tatillerin tümü yüklenemedi. Daha sonra otomatik olarak yeniden denenecek.",
         "holidayLastSync": "Son senkronizasyon: {{date}}",
         "holidayNeverSynced": "Henüz senkronize edilmedi",
         "holidayCountryRequired": "Lütfen önce bir ülke seçin.",

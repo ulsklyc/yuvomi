@@ -822,6 +822,30 @@ test('sync: ein geglueckter LEERER Abruf laesst nichts Altes stehen (#946)', asy
     'und darf deshalb den Merker setzen - es steht ja nichts Fremdsprachiges mehr da');
 });
 
+test('sync: a run that fetched nothing keeps the old sync time, a partial one moves it, both are incomplete (#3621)', async () => {
+  const OLD = '2020-01-01T00:00:00.000Z';
+  const lastSync = () => db.prepare("SELECT value FROM sync_config WHERE key='holiday_last_sync'").get()?.value;
+  setConfig({ holiday_country: 'ES', holiday_show_public: '1', holiday_show_school: '1', holiday_last_sync: OLD });
+
+  __setFetchImpl(async () => { throw new Error('network down'); });
+  /** @type {any} */
+  let none;
+  await captureConsole(async () => { none = await sync(true); });
+  assert.equal(none.incomplete, true);
+  assert.equal(lastSync(), OLD, 'nothing fetched: no fresh time');
+
+  const mock = makeApiMock();
+  __setFetchImpl(async (/** @type {string} */ url) => {
+    if (String(url).includes('SchoolHolidays')) throw new Error('network down');
+    return mock(url);
+  });
+  /** @type {any} */
+  let partial;
+  await captureConsole(async () => { partial = await sync(true); });
+  assert.equal(partial.incomplete, true);
+  assert.notEqual(lastSync(), OLD, 'some dates are new');
+});
+
 test('sync: die Wartemarke bremst keinen NEUEN Bereich (#946)', async () => {
   // GEFUNDEN IN DER PR-DURCHSICHT, nachdem die Marke die Sprache trug: sie
   // bremste immer noch ein inzwischen anderes LAND aus, dessen Abruf noch nie

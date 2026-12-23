@@ -2917,6 +2917,7 @@
         "holidaySyncBtn": "Sincronizar agora",
         "holidaySynced": "Feriados sincronizados.",
         "holidaySyncError": "Falha na sincronização.",
+        "holidaySyncIncomplete": "Não foi possível carregar todos os feriados. Uma nova tentativa será feita automaticamente mais tarde.",
         "holidayLastSync": "Última sincronização: {{date}}",
         "holidayNeverSynced": "Ainda não sincronizado",
         "holidayCountryRequired": "Selecione primeiro um país.",

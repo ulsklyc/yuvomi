@@ -2918,6 +2918,7 @@
         "holidaySyncBtn": "Szinkronizálás most",
         "holidaySynced": "Ünnepek szinkronizálva.",
         "holidaySyncError": "Szinkronizálás sikertelen.",
+        "holidaySyncIncomplete": "Nem sikerült minden ünnepet betölteni. Később automatikusan újra megpróbáljuk.",
         "holidayLastSync": "Utolsó szinkronizálás: {{date}}",
         "holidayNeverSynced": "Még nem szinkronizálva",
         "holidayCountryRequired": "Először válasszon egy országot.",

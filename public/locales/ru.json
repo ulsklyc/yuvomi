@@ -3120,6 +3120,7 @@
         "holidaySyncBtn": "Синхронизировать сейчас",
         "holidaySynced": "Праздники синхронизированы.",
         "holidaySyncError": "Ошибка синхронизации.",
+        "holidaySyncIncomplete": "Не удалось загрузить все праздники. Позже попытка повторится автоматически.",
         "holidayLastSync": "Последняя синхронизация: {{date}}",
         "holidayNeverSynced": "Ещё не синхронизировано",
         "holidayCountryRequired": "Сначала выберите страну.",
