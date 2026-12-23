@@ -4,6 +4,7 @@
  * Abhängigkeiten: api.js, shell/router/ (die Teile des Routers, Phase 4 R4)
  */
 
+import { accountDocument } from '/shell/router/account-document.ts';
 import { registerRouterPorts } from '/shell/router/ports.ts';
 import { initSearch } from '/shell/router/search-palette.ts';
 import { buildMoreSheetBody } from '/shell/router/more-sheet.ts';
@@ -26,7 +27,7 @@ import { init as initReminders, stop as stopReminders } from '/reminders.ts';
 import { armScreensaver, disarmScreensaver } from '/components/photo-screensaver.js';
 import { showSessionUnreachable } from '/utils/session-unreachable.ts';
 import { rememberLeavingPage, scrollTargetFor, updateNavForEntry } from '/shell/router/scroll-ports.ts';
-import { renderPage } from '/shell/router/render-page.ts';
+import { endPage, renderPage } from '/shell/router/render-page.ts';
 import { adoptPageFab, replaceShellPageFab } from '/shell/router/fab-dock.ts';
 import { topLevelSection, updateBranding, setAppVersion, setAppName } from '/shell/router/branding.ts';
 import { syncWallMode } from '/utils/wall-mode.ts';
@@ -57,7 +58,7 @@ import '/shell/router/global-events.ts';
 
 // The parts under shell/router/ import downwards only; what a lower one calls above itself is
 // registered here, before the first page (shell/router/ports.ts).
-registerRouterPorts({ rebuildNavigation, updateNav, refreshCurrentRoute, renderAppShell, renderError, showHelpModal, navItems, syncThirdPartyModules, confirmAndLogout, syncSidebarAccount, syncSidebarTools, refreshModuleCounts, buildMoreSheetBody, initSearch });
+registerRouterPorts({ rebuildNavigation, updateNav, refreshCurrentRoute, renderAppShell, endPage, renderError, showHelpModal, navItems, syncThirdPartyModules, confirmAndLogout, syncSidebarAccount, syncSidebarTools, refreshModuleCounts, buildMoreSheetBody, initSearch });
 
 const navigate = createNavigate(routerState, {
   ROUTES, allRoutes, unknownPathDetour, publicPathDetour, detourPaths, canAccessNavModule,
@@ -65,6 +66,7 @@ const navigate = createNavigate(routerState, {
   hasLeaveGuard, mayLeave, whenHistorySettled, historyStepPending, consumeOverlayMarker, leaveModalRoute,
   auth: startHandoff.auth, syncPreferencesOnce, startSessionPolling, loadReminderStyles, initReminders, initPush: initPushAndReport,
   armScreensaver, forgetSessionState,
+  claimDocument: accountDocument.claim, documentLeft: accountDocument.isLeft,
   holdOfflineSession: () => offlineSession.start(),
   // Nur ein 401 fuehrt zur Anmeldung; jeder andere Fehler der Sitzungspruefung
   // zeichnet diesen Zustand in #app und versucht selbst erneut (Critique R19).

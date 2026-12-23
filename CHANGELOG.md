@@ -38,6 +38,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The wall tablet settings no longer claim there is no tablet when the list cannot be loaded**
   (#3431). After a failed load the page said "No wall tablet created yet.", as in a household
   without one. It now says why the list is missing and offers another try.
+- **On a shared device, the next account starts with a freshly loaded app** (#3585). When someone
+  else signs in, whether after signing out or after a session has ended, Yuvomi now reloads once and
+  shows only what belongs to that account. Signing in again with the same account goes on as before.
 - **A Google Calendar event that fails to save is no longer skipped for good** (#3529). Google only
   sends what changed since the last sync, so an event that could not be saved once never came back.
   Yuvomi now asks for the same changes again, up to three times for each event. After that the

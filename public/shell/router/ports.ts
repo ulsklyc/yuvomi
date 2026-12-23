@@ -13,6 +13,7 @@ export interface RouterPorts {
   updateNav: (path: string | null, opts?: { instant?: boolean }) => void;
   refreshCurrentRoute: () => void;
   renderAppShell: (container: HTMLElement) => void;
+  endPage: () => void;
   renderError: (container: HTMLElement | null, err: unknown, opts?: { page?: string | null; home?: boolean }) => void;
   showHelpModal: () => void;
   navItems: (opts?: { catalog?: boolean }) => NavItem[];
@@ -33,6 +34,7 @@ export const rebuildNavigation: RouterPorts['rebuildNavigation'] = (...args) => 
 export const updateNav: RouterPorts['updateNav'] = (...args) => slot.get().updateNav(...args);
 export const refreshCurrentRoute: RouterPorts['refreshCurrentRoute'] = (...args) => slot.get().refreshCurrentRoute(...args);
 export const renderAppShell: RouterPorts['renderAppShell'] = (...args) => slot.get().renderAppShell(...args);
+export const endPage: RouterPorts['endPage'] = (...args) => slot.get().endPage(...args);
 export const renderError: RouterPorts['renderError'] = (...args) => slot.get().renderError(...args);
 export const showHelpModal: RouterPorts['showHelpModal'] = (...args) => slot.get().showHelpModal(...args);
 export const navItems: RouterPorts['navItems'] = (...args) => slot.get().navItems(...args);

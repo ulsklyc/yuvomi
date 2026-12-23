@@ -479,7 +479,7 @@ export const ROUTER_PART_ORDER = [
   'viewport.ts', 'page-style.ts', 'scroll-ports.ts', 'page-loader.ts', 'branding.ts', 'focus.ts', 'offline.ts', '',
   'session-sync.ts', 'routes.ts', 'sidebar-account.ts', 'nav-counts.ts', 'more-sheet.ts', 'render-page.ts', 'app-shell.ts',
   'fab-dock.ts', 'shortcuts.ts', 'changelog.ts', 'search-palette.ts', 'search-results.ts', 'state.ts', 'nav-elements.ts',
-  'nav-items.ts', 'nav-indicator.ts', 'nav-update.ts', 'error-card.ts', 'global-events.ts', 'ports.ts',
+  'nav-items.ts', 'nav-indicator.ts', 'nav-update.ts', 'error-card.ts', 'global-events.ts', 'account-document.ts', 'ports.ts',
 ];
 
 /** The parts of the router below public/shell/, relative to that folder, sorted; none before the cut. */

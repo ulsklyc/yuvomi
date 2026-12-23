@@ -13,6 +13,7 @@ import { clearBulkPill } from '/utils/bulk-pill.ts';
 import { dismissFilterPopovers } from '/utils/filter-sheet.ts';
 import { moduleSectionOf } from './branding.ts';
 import { endModuleFeedback } from '/utils/toast-show.ts';
+import { accountDocument } from './account-document.ts';
 import { PAGE_LEFT, navigationIdle, settleClosingOverlays } from './scroll-ports.ts';
 import { bindModalsToPage } from '/components/modal.js';
 import { swapPage } from '/utils/view-transition.ts';
@@ -29,6 +30,14 @@ import type { PageContext, ThirdPartyModule } from './state.ts';
 
 /** AbortController des laufenden Seitenaufbaus; abgebrochen, sobald die Route ersetzt wird (#976). */
 let _pageController: AbortController | null = null;
+
+/**
+ * The page that stands ends without a next one (account-document.ts): its requests, and every
+ * dialog it opened or still waits for.
+ */
+export function endPage() {
+  _pageController?.abort(PAGE_LEFT);
+}
 
 /**
  * Lädt und rendert eine Seite dynamisch.
@@ -59,9 +68,10 @@ export async function renderPage(route: ShellRoute, previousPath: string | null 
     // hat jemand ein anderes Ziel angetippt. Dieses Modul rendert nichts mehr;
     // sein Blatt geht wieder, und das der stehenden Seite bleibt. Gewartet
     // wird nur bis zum Abbruch - ein langsames Modul haelt den neueren Tipp
-    // nicht auf (Review #2049).
+    // nicht auf (Review #2049). Ebenso, wenn das Dokument inzwischen fuer ein
+    // anderes Konto aufgegeben ist (account-document.ts).
     const loaded = await unlessAborted(loading, signal);
-    if (!loaded || signal?.aborted) {
+    if (!loaded || signal?.aborted || accountDocument.isLeft()) {
       style.abandon();
       return false;
     }
