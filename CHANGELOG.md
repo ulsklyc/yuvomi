@@ -42,6 +42,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   runs across the whole row before it closes. Undo is offered as before.
 
 ### Fixed
+- **One contact with an impossible date no longer stops the birthday import** (#3596). CardDAV can
+  hand over a date such as `1990-00-00`; then no birthday was imported at all, and `1980-02-31` was
+  stored as it stood. Such a contact is now listed among those without a birthday and skipped, and
+  the others are imported.
 - **An unreadable answer no longer overwrites the household's time zone or counts as saved** (#3591).
   When a proxy answered with its login page, taking over the time zone of the browser could replace
   the zone another admin had chosen, and Settings and the overview said "saved" although nothing had
