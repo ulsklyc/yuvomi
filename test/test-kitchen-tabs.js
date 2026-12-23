@@ -73,8 +73,8 @@ test('isKitchenRoute: lehnt Nicht-Kitchen-Routen ab', () => {
 // 2026-09-27, A1 P2-2): EINE Auswahl-Bewegung fuer jede Segment-Leiste, aus
 // kitchen-tabs.js herausgeloest.
 // --------------------------------------------------------
-import { readFileSync } from 'node:fs';
 import { pageSource } from './page-files.js';
+import { readFileSync } from './read-source.js';
 
 const readSrc = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 const seg = await import('../public/utils/segment-indicator.ts');

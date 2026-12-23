@@ -1,0 +1,363 @@
+/* Part of calendar.css, which lists the parts in cascade order. */
+@layer legacy {
+
+/* --------------------------------------------------------
+ * Modul-Akzent
+ * -------------------------------------------------------- */
+.calendar-page {
+  --module-accent: var(--module-calendar);
+  /* GLEICH BREITE ZIFFERN IM GANZEN KALENDER (R19, Critique 2026-10-16). Sie
+   * standen nur im Zeitraster; im Monat (Tageszahlen), in der Agenda (Zeiten,
+   * Daten) und im Zeitraum-Label sprangen die Spalten mit der Ziffernbreite,
+   * und der Weiter-Pfeil wanderte beim Blaettern. Vererbt an alles darunter -
+   * die einzelnen Regeln weiter unten bleiben als Absicht ihrer Stelle. */
+  font-variant-numeric: tabular-nums;
+}
+
+/* --------------------------------------------------------
+ * Offline-Hinweis (Read-only-Offline: letzter Cache-Stand)
+ * -------------------------------------------------------- */
+.cal-offline-notice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-warning-light);
+  color: var(--color-warning-ink);
+  font-size: var(--text-xs);
+}
+
+/* --------------------------------------------------------
+ * Seiten-Layout
+ * -------------------------------------------------------- */
+.calendar-page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  /* Full-bleed-Root (Issue #577): Content-Spalte über --page-inline-pad auf den
+   * direkten Kindern. Das frühere Seiten-Padding (space-6/space-8 ab 1024px,
+   * space-10 ab 1440px) ist entfallen: es setzte den sticky Kopf 24px vom
+   * oberen Rand ab, obwohl er top:0 klebt, und machte den Kalender mit 1200px
+   * als einziges Modul schmaler als die kanonischen 1280px. */
+  overflow: hidden;
+}
+
+/* Scroll-/Rasterfläche unter der Monats-Nav.
+ *
+ * Mobil bewusst randbündig: das Monatsraster ist ein Vollbreiten-Canvas mit
+ * sieben Spalten, kein Lesespalten-Inhalt. Ein Gutter kostete dort je Tageszelle
+ * spürbare Breite, während .calendar-page mobil noch nie einen hatte. Erst ab
+ * der Desktop-Grenze zieht die gemeinsame Content-Spalte. */
+#cal-body {
+  padding-bottom: var(--space-4);
+  /* Waagerecht gehoert der Kontakt der Zeitraum-Geste (utils/period-swipe.ts),
+   * senkrecht dem Scrollen. `pan-y` haelt die waagerechte Bewegung vom Browser
+   * fern, damit die Geste ihr touchmove abbrechen darf; `pinch-zoom` MUSS
+   * mit, sonst verwirft Chromium das Aufziehen und den Zwei-Finger-Bildlauf
+   * (#1276, test:mobile-scroll-layout). */
+  touch-action: pan-y pinch-zoom;
+}
+
+/* ECHTES UMBLAETTERN (Critique R21, D2). Waehrend des Wischs steht der
+ * vorgeladene Nachbarzeitraum als Bild neben der Ansicht (`.period-swipe-ghost`,
+ * absolut im Traeger) und zieht mit dem Finger herein; Stundenachse, die Ecke
+ * darueber, die Ganztags-Beschriftung und die Wochentage stehen (period-swipe.js
+ * haelt sie gegen den Zug). Der Inhalt gleitet UNTER ihnen durch: sie liegen
+ * eine Ebene hoeher und tragen die Flaeche, auf der sie sonst stehen - die
+ * Seite in der Woche, die Karte im Tag. Waagerecht scrollt das Raster dabei
+ * nicht mit (die gehaltene Achse ragte sonst als Ueberlauf hinaus). */
+#cal-body {
+  position: relative;
+}
+
+/* Ueber allem, was im Raster liegt (Termine bis z-index 3, der Jetzt-Punkt 3):
+ * die Achse klebt, solange geblaettert wird - `--z-sticky`. */
+#cal-body.is-period-paging .week-view__time-gutter,
+#cal-body.is-period-paging .week-view .calendar-all-day-label,
+#cal-body.is-period-paging .week-view__times {
+  position: relative;
+  z-index: var(--z-sticky);
+  background-color: var(--color-bg);
+}
+
+#cal-body.is-period-paging .day-view .calendar-all-day-label,
+#cal-body.is-period-paging .day-view__times {
+  position: relative;
+  z-index: var(--z-sticky);
+  background-color: var(--color-surface);
+}
+
+#cal-body.is-period-paging .week-view__scroll,
+#cal-body.is-period-paging .day-view__scroll {
+  overflow-x: hidden;
+}
+
+/* Das Hereingleiten des neuen Zeitraums (`.period-swipe-in--next/--prev`) steht
+ * in layout.css: der Wisch (utils/period-swipe.ts) blaettert seit R17 auch den
+ * Monat im Budget, und dieses Stylesheet laedt nur mit dem Kalender. */
+
+/* Ansichtswechsel Monat/Woche/Tag/Agenda: raeumlich per View Transition
+ * (R19, calendar.js viewSwapDirection + utils/content-swap.ts swapRegion, die
+ * Regeln stehen als `region-swap` in layout.css). */
+
+/* Mobil liegt unter dem Raster die schwebende Tab-Kapsel mit ihrer eigenen
+ * Luft (8px ueber dem Glas); ein zweiter Abstand von 16px darueber war totes
+ * Band zwischen der letzten Rasterzeile und der Kapsel. */
+@media (max-width: 639px) {
+  #cal-body {
+    padding-bottom: var(--space-2);
+  }
+}
+
+@media (min-width: 1024px) {
+  #cal-body {
+    padding-inline: var(--page-inline-pad);
+  }
+
+  .calendar-page {
+    height: 100%;
+  }
+}
+
+/* --------------------------------------------------------
+ * SEITENLEISTE AB CA. 1600px (Critique R19, Entscheidung Ulas 2026-10-16)
+ *
+ * Bei 1920 stand der Kalender auf der zentrierten Inhaltsspalte (430-1710),
+ * links und rechts blieben 420px leer, und Mini-Monat, Kalenderliste und „Als
+ * Naechstes" gab es nicht. Ab 86.25rem Kalenderflaeche (das 1600er-Fenster
+ * neben der ausgeklappten Seitenleiste: 1380px) wird der Kalender eine Flaeche
+ * mit Seitenleiste wie Apple Kalender: links steht die Leiste (16.25rem, ein
+ * Mini-Monat mit 32px-Tagen), rechts das Raster - beide auf der zentrierten
+ * Inhaltsspalte wie jedes Modul (R23, D13: bis dahin rueckten Kopf und Rahmen
+ * auf den Seitenrand, "die eine Ausnahme von der gemeinsamen linken Kante"
+ * aus R19; der Titel sprang beim Modulwechsel um 178px). Nur die Suche steht
+ * ohne Leiste. Seit R20 behaelt auch die Agenda sie (ohne „Als Naechstes" -
+ * das ist die Agenda selbst): fiel sie weg, sprang der Inhalt beim
+ * Ansichtswechsel von x 536 auf 220 (1920px).
+ *
+ * Die Seite ist dafuer immer Container (`cal-page`); in Agenda und Tag traegt
+ * sie zusaetzlich `module-surface` (layout.css), deshalb beide Namen.
+ * -------------------------------------------------------- */
+.calendar-page {
+  container: cal-page / inline-size;
+  --cal-sidebar-width: 16.25rem;
+}
+
+.calendar-page.app-page--list-detail,
+.calendar-page.app-page--columns {
+  container-name: module-surface cal-page;
+}
+
+.cal-frame {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+#cal-body {
+  min-width: 0;
+}
+
+.cal-sidebar {
+  display: none;
+}
+
+@container cal-page (min-width: 86.25rem) {
+  /* AUF DER INHALTSSPALTE (R23, D13; Critique G0 S-P2-5). Kopf und Rahmen
+   * rueckten hier auf den Seitenrand (`--page-inline-pad: var(--page-gutter)`),
+   * und der Titel stand bei 1920 auf x 252 statt 430 wie in jedem anderen
+   * Modul, bei 2560 auf 252 statt 750 - er sprang beim Modulwechsel. Jetzt
+   * bleiben beide auf der zentrierten Inhaltsspalte (1280px): Leiste und
+   * Raster teilen sie sich (260 + 24 + 996px), und die Titelkante ist in allen
+   * Modulen dieselbe. */
+  .calendar-page.has-cal-sidebar .cal-frame {
+    gap: var(--space-6);
+    padding-inline: var(--page-inline-pad);
+  }
+
+  .calendar-page.has-cal-sidebar #cal-body {
+    padding-inline: 0;
+  }
+
+  .calendar-page.has-cal-sidebar .cal-sidebar:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+    flex: 0 0 var(--cal-sidebar-width);
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    /* Der Platz der Bildlaufleiste steht fest (modern-web-guidance
+     * „css-layout"): „Als Naechstes" kommt nach dem ersten Bild, und mit einer
+     * klassischen Leiste (Windows, 17px) rueckte der Mini-Monat sonst beim
+     * Eintreffen zur Seite. Wo die Eigenschaft fehlt, bleibt es beim alten
+     * Verhalten. */
+    scrollbar-gutter: stable;
+    padding-block: var(--space-2) var(--space-6);
+  }
+}
+
+.cal-sidebar__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.cal-sidebar__title {
+  margin: 0 0 var(--space-1);
+  font-size: var(--type-secondary);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-secondary);
+}
+
+/* Die Schalterzeilen des Filterblatts ohne seinen Kasten: in der Leiste
+ * stehen sie bis an ihre Kanten. */
+.cal-sidebar .toggle-row {
+  padding-inline: var(--space-1);
+}
+
+.cal-sidebar .filter-panel__chips {
+  flex-wrap: wrap;
+}
+
+/* Mini-Monat */
+.cal-mini__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-block-end: var(--space-2);
+}
+
+.cal-mini__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--type-body);
+  font-weight: var(--font-weight-semibold);
+}
+
+.cal-mini__grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  row-gap: var(--space-0h);
+  text-align: center;
+}
+
+.cal-mini__dow {
+  padding-block: var(--space-1);
+  font-size: var(--type-caption);
+  color: var(--color-text-tertiary);
+}
+
+.cal-mini__day {
+  justify-self: center;
+  inline-size: var(--space-8);
+  block-size: var(--space-8);
+  border-radius: var(--radius-full);
+  font-size: var(--type-secondary);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-primary);
+}
+
+.cal-mini__day--other {
+  color: var(--color-text-tertiary);
+}
+
+/* Der gezeigte Zeitraum als ruhiges Band. HEUTE IST EINE FARBE (Re-Kritik
+ * 2026-10-17): der Mini-Monat zeigte heute und den gewaehlten Tag in Azur
+ * (`--module-accent`), das Raster daneben heute in Violett - zwei Farben fuer
+ * "heute" in einem Bild. Jetzt wie im Raster (`.month-day--today`, Apple
+ * Kalender): heute die gefuellte Akzent-Scheibe, der gewaehlte Tag ein Ring in
+ * derselben Farbe. Ist heute gewaehlt, bleibt die Scheibe. */
+.cal-mini__day.is-in-view {
+  background-color: var(--color-fill-well);
+}
+
+.cal-mini__day.is-cursor {
+  box-shadow: inset 0 0 0 var(--space-0h) var(--color-accent);
+  font-weight: var(--font-weight-semibold);
+}
+
+.cal-mini__day[aria-current="date"] {
+  background-color: var(--color-accent);
+  color: var(--color-ink-on-vivid);
+  font-weight: var(--font-weight-bold);
+}
+
+@media (hover: hover) {
+  .cal-mini__day:not(.is-cursor):hover {
+    background-color: var(--color-surface-hover);
+  }
+
+  .cal-upnext__row:hover {
+    background-color: var(--color-surface-hover);
+  }
+}
+
+.cal-mini__day:focus-visible,
+.cal-upnext__row:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* Als Naechstes */
+.cal-upnext__list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cal-upnext__row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  inline-size: 100%;
+  min-block-size: var(--target-md);
+  padding: var(--space-1h) var(--space-2);
+  border-radius: var(--radius-sm);
+  text-align: start;
+  color: inherit;
+}
+
+/* Die Farbe des Termins als Vollton-Punkt (Rangmarke), die Schrift neutral. */
+.cal-upnext__dot {
+  flex: 0 0 auto;
+  inline-size: var(--space-2);
+  block-size: var(--space-2);
+  margin-block-start: var(--space-1h);
+  border-radius: var(--radius-full);
+  background-color: var(--ev-color, var(--module-accent));
+}
+
+.cal-upnext__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.cal-upnext__name {
+  font-size: var(--type-secondary);
+  font-weight: var(--font-weight-medium);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.cal-upnext__when,
+.cal-upnext__empty {
+  font-size: var(--type-caption);
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.cal-upnext__empty {
+  margin: 0;
+}
+
+}

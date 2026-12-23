@@ -16,9 +16,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { withRewards } from './rewards-harness.js';
-import { readFileSync } from 'node:fs';
 import { sheet, stylesheet, hasState, token, PHONE, DESKTOP } from './css-cascade.js';
 import { answerConfirms, hooks } from './overview-harness/stage.js';
+import { readFileSync } from './read-source.js';
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeEl */
 

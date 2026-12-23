@@ -16,9 +16,9 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
 import { componentSource, overviewBuildSource, overviewSyncPart } from './page-files.js';
+import { readFileSync } from './read-source.js';
 
 // Ein localStorage, das sich wie eines verhaelt - der Timer liest und schreibt
 // nichts anderes. Muss VOR dem Import stehen: das Modul greift beim ersten
