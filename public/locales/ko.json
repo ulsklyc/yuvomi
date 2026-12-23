@@ -3958,6 +3958,7 @@
         "contactLinkLabel": "연락처와 연결",
         "contactLinkNone": "없음",
         "contactLinkHint": "두 항목이 서로 이어집니다. 날짜는 따로 유지됩니다.",
+        "contactLinkHintFollows": "여기서 바꾸기 전까지 날짜는 연락처를 따릅니다.",
         "contactSuggestLabel": "연락처",
         "contactSuggestValue": "같은 이름의 연락처가 있지만 연결되어 있지 않습니다.",
         "linkContact": "연결",

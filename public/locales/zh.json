@@ -3999,6 +3999,7 @@
         "contactLinkLabel": "关联联系人",
         "contactLinkNone": "无",
         "contactLinkHint": "两个条目将可以互相跳转。日期仍各自独立。",
+        "contactLinkHintFollows": "在你于此处修改之前，日期会随联系人更新。",
         "contactSuggestLabel": "联系人",
         "contactSuggestValue": "有一位同名联系人，但尚未关联。",
         "linkContact": "关联",

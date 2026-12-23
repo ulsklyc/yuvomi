@@ -174,7 +174,7 @@ async function page() {
   globalThis.__apiStub = {
     get: (path) => new Promise((resolve) => { requests.push({ path, resolve }); }),
   };
-  component = await import('../public/components/photo-screensaver.js');
+  component = await import('../public/components/photo-screensaver.ts');
   // The timer is armed by a session, not by loading (#1919; the session cases
   // are in test-screensaver-idle.js). Every case here is a signed-in device.
   component.armScreensaver();

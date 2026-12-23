@@ -884,6 +884,7 @@ const GUARDED_SWITCH_FORMS = new Map([
   ['admin-displays.ts#${prefix}-form', 'Complete per-tablet configuration: the first save replaces otherwise unknown local options; shared leaf dirty guard protects the pending form'],
   ['admin-api.ts#api-token-form', 'Anlegen: der Schalter ist ein Merkmal des neuen Tokens'],
   ['admin-backup.ts#backup-webdav-form', 'Aktivieren ohne Adresse und Zugang waere ein Sicherungsauftrag ins Leere'],
+  ['documents-storage.ts#document-storage-form', 'Aktivieren ohne Adresse und Zugang waere eine Ablage ins Leere'],
   ['admin-family.ts#add-member-form', 'Anlegen eines Mitglieds'],
   ['admin-family.ts#edit-member-form', 'Dialog mit eigenem Dirty-Schutz (components/modal.js)'],
   ['admin-weather.ts#weather-form', 'Automatisch orten fuellt die Koordinaten desselben Formulars'],
@@ -909,11 +910,11 @@ test('Einstellungen: jeder Schalter in einem Formular mit Speichern speichert so
       const key = `${file.replace(/^pages\//, '')}#${id}`;
       // Der Standort-Baustein bringt seinen Schalter von aussen mit.
       // R19: ein Schalter ist auch die Schalterzeile der Gruppe
-      // (`settingSwitchRowHtml`, immer ein Schalter).
-      const calls = [...body.matchAll(/(?:toggleRowHtml|settingSwitchRowHtml|switchRowHtml)\(\{[\s\S]*?\}\)/g)].map((c) => c[0])
-        .concat(/weatherLocationFieldsHtml\(/.test(body) ? [sources['weather-location.ts']] : []);
+      // (`settingSwitchRowHtml`, `settingSwitchRowTemplate`, immer ein Schalter).
+      const calls = [...body.matchAll(/(?:toggleRowHtml|settingSwitchRowHtml|settingSwitchRowTemplate|switchRowHtml)\(\{[\s\S]*?\}\)/g)].map((c) => c[0])
+        .concat(/weatherLocationFields\(/.test(body) ? [sources['weather-location.ts']] : []);
       for (const call of calls) {
-        if (!/control: 'switch'|settingSwitchRowHtml\(|switchRowHtml\(/.test(call)) continue;
+        if (!/control: 'switch'|settingSwitchRowHtml\(|settingSwitchRowTemplate\(|switchRowHtml\(/.test(call)) continue;
         gefunden.push(key);
         if (/'data-instant-save': true/.test(call)) continue;
         assert.ok(GUARDED_SWITCH_FORMS.has(key),
@@ -1801,13 +1802,13 @@ test('weather geolocation callbacks only update the active leaf', () => {
 // lief auf dem Dashboard, die Seite sagte "Nicht konfiguriert" und bot nichts
 // an. Die Quelle meldet jetzt der Server (`weather_source`), die Seite zeigt sie.
 test('admin weather page shows weather configured by the server', async () => {
-  const { weatherSourceOf, weatherSourceHtml, canRemoveStoredWeather } = await import('/settings/pages/admin-weather.ts');
+  const { weatherSourceOf, weatherSourceLines, canRemoveStoredWeather } = await import('/settings/pages/admin-weather.ts');
 
   const env = weatherSourceOf({
     weather_provider: null,
     weather_source: { source: 'env', provider: 'open-meteo', lat: '52.52', lon: '13.4', city: 'Berlin', units: 'metric' },
   });
-  const envHtml = weatherSourceHtml(env);
+  const envHtml = markupOf(weatherSourceLines(env));
   assert.match(envHtml, /settings\.weatherProviderOpenMeteoEnv/);
   assert.doesNotMatch(envHtml, /settings\.weatherProviderNone/);
   assert.match(envHtml, /Berlin \(52\.52, 13\.4\)/, 'Stadt und Koordinaten stehen schreibgeschuetzt da');
@@ -1817,7 +1818,7 @@ test('admin weather page shows weather configured by the server', async () => {
   const owm = weatherSourceOf({
     weather_source: { source: 'env', provider: 'openweathermap', lat: null, lon: null, city: 'Hamburg', units: 'metric' },
   });
-  const owmHtml = weatherSourceHtml(owm);
+  const owmHtml = markupOf(weatherSourceLines(owm));
   assert.match(owmHtml, /settings\.weatherProviderOwm/);
   assert.match(owmHtml, /settings\.weatherEnvHint\{"vars":"OPENWEATHER_\*"\}/);
 
@@ -1827,12 +1828,12 @@ test('admin weather page shows weather configured by the server', async () => {
     weather_provider: null,
     weather_source: { source: 'db', provider: 'open-meteo', lat: '48.14', lon: '11.58', city: '', units: 'metric' },
   });
-  assert.match(weatherSourceHtml(stored), /settings\.weatherProviderOpenMeteo\b(?!Env)/);
-  assert.doesNotMatch(weatherSourceHtml(stored), /weatherEnvHint/);
+  assert.match(markupOf(weatherSourceLines(stored)), /settings\.weatherProviderOpenMeteo\b(?!Env)/);
+  assert.doesNotMatch(markupOf(weatherSourceLines(stored)), /weatherEnvHint/);
   assert.equal(canRemoveStoredWeather(stored), true);
 
   const none = weatherSourceOf({ weather_source: { source: 'none', provider: null } });
-  assert.match(weatherSourceHtml(none), /settings\.weatherProviderNone/);
+  assert.match(markupOf(weatherSourceLines(none)), /settings\.weatherProviderNone/);
   assert.equal(canRemoveStoredWeather(none), false);
 
   // Die Seite entscheidet den Vorrang nicht selbst: sie liest `weather_source`
@@ -3311,8 +3312,9 @@ test('R17: die gruppierte Zeile - Label links, Bedienelement rechts, der Hinweis
 
 // The sheets move to lit-html one at a time (phase 4, R2). Until the last one is through, both
 // builders stand side by side; the order of the attributes does not count, a browser reads none.
-test('settingRowTemplate and settingSwitchRowTemplate draw the nodes of the string rows', async () => {
-  const { settingRowHtml, settingRowTemplate, settingSwitchRowHtml, settingSwitchRowTemplate } = await import('../public/settings/components.ts');
+test('settingRowTemplate, formRowTemplate and settingSwitchRowTemplate draw the nodes of the string rows', async () => {
+  const { formRowTemplate, settingRowHtml, settingRowTemplate, settingSwitchRowHtml, settingSwitchRowTemplate } = await import('../public/settings/components.ts');
+  const { formRowHtml } = await import('../public/utils/form-row.ts');
   const { foreign } = await import('../public/utils/lit-draw.ts');
   const { REQUIRED_MARK } = await import('../public/utils/html.ts');
   const { parseHtml } = await import('./fake-dom.js');
@@ -3333,11 +3335,15 @@ test('settingRowTemplate and settingSwitchRowTemplate draw the nodes of the stri
     { label: 'Hidden', id: 'x-row', hidden: true },
     { label: 'Required', labelFor: 'x', labelExtra: REQUIRED_MARK },
     { label: 'Plain' },
+    { label: 'Own class', labelFor: 'x', stacked: true, field: true, className: 'weather-place' },
   ];
   for (const { id, hidden, extra: below, labelExtra, ...row } of /** @type {any[]} */ (rows)) {
-    const string = nodes(settingRowHtml({ ...row, labelExtra: labelExtra ?? '', extra: below ?? '', control, attrs: { id, hidden } }));
+    const asString = { ...row, labelExtra: labelExtra ?? '', extra: below ?? '', control, attrs: { id, hidden } };
+    const asTemplate = { ...row, id, hidden, control: foreign(control), ...(below ? { extra: foreign(below) } : {}), ...(labelExtra ? { labelExtra: foreign(labelExtra) } : {}) };
+    const string = nodes(settingRowHtml(asString));
     assert.ok(string.includes('settings-setting-row__control'), 'the string row is drawn');
-    assert.equal(nodes(markupOf(settingRowTemplate({ ...row, id, hidden, control: foreign(control), ...(below ? { extra: foreign(below) } : {}), ...(labelExtra ? { labelExtra: foreign(labelExtra) } : {}) }))), string, row.label);
+    assert.equal(nodes(markupOf(settingRowTemplate(asTemplate))), string, row.label);
+    assert.equal(nodes(markupOf(formRowTemplate(asTemplate))), nodes(formRowHtml(asString)), `${row.label}, in a dialog`);
   }
   const switches = [
     { label: 'Push <b>', checked: true, description: 'Only & here', descriptionId: 'p-hint', attrs: { id: 'p', 'data-instant-save': true } },
@@ -3508,7 +3514,7 @@ test('R19: umgestellte Blaetter sprechen den Zeilen-Dialekt', async () => {
   // Die Kueche bleibt hier aussen vor: ihre Anbieter-Dialoge tragen zu Recht Felder unter Etiketten.
   for (const file of ['admin-email.ts']) {
     const src = await readFile(new URL(`../public/settings/pages/${file}`, import.meta.url), 'utf8');
-    assert.match(src, /settingRowHtml\(/, `${file}: Zeilen im Traeger`);
+    assert.match(src, /settingRow(?:Html|Template)\(/, `${file}: Zeilen im Traeger`);
     assert.doesNotMatch(src, /class="form-group"/, `${file}: keine gestapelten Felder mehr`);
     assert.match(src, /class="row-carrier settings-group/, `${file}: der Traeger der Gruppe`);
   }
@@ -3534,7 +3540,7 @@ test('R19: umgestellte Blaetter sprechen den Zeilen-Dialekt', async () => {
   ];
   for (const file of sheets) {
     const src = await readFile(new URL(`../public/settings/${file}`, import.meta.url), 'utf8');
-    assert.match(src, /settingRowHtml\(/, `${file}: Zeilen im Traeger`);
+    assert.match(src, /settingRow(?:Html|Template)\(/, `${file}: Zeilen im Traeger`);
     assert.doesNotMatch(src, /class="form-group"|className = 'form-group/, `${file}: keine gestapelten Felder mehr`);
     assert.match(src, /class="row-carrier settings-group/, `${file}: der Traeger der Gruppe`);
   }
@@ -4281,7 +4287,6 @@ test('#1909: Rezeptdienst anlegen und Link aendern - der Satz zum Fall, sonst de
 // jeden Aufruf schluckt; die schreibende Anfrage wechselt den Kontext.
 test('#1997: die Synchronisation schliesst nur mit dem Kontext von VOR der Anfrage', async () => {
   const { __test: syncCalendar } = await import('../public/settings/pages/sync-calendar.ts');
-  const { __test: syncContacts } = await import('../public/settings/pages/sync-contacts.ts');
   const vorher = { window: globalThis.window, document: globalThis.document };
   const toasts = [];
   globalThis.window = { ...(vorher.window ?? {}), yuvomi: { showToast: (text, kind) => toasts.push([text, kind]) } };
@@ -4323,18 +4328,12 @@ test('#1997: die Synchronisation schliesst nur mit dem Kontext von VOR der Anfra
     querySelector: (sel) => (sel === '#caldav-add-account-btn' ? { addEventListener(type, fn) { klicks[type] = fn; } } : null),
     querySelectorAll: () => [], replaceChildren() {}, insertAdjacentHTML() {}, appendChild() {},
   };
-  const KONTO = { id: 3, name: 'Nextcloud', cardav_url: 'https://dav.example', username: 'ada' };
-  const CARDDAV = {
-    '#cardav-name': { value: 'Nextcloud' }, '#cardav-url': { value: 'https://dav.example' },
-    '#cardav-username': { value: 'ada' }, '#cardav-password': { value: 'test-passwort' },
-  };
   const WEGE = [
     ['CalDAV-Konto anlegen', () => dialog(() => { syncCalendar.bindCalDAVAddButton(/** @type {any} */ (container), { role: 'admin' }); klicks.click(); }, '#caldav-add-form:submit', {
       '#caldav-name': { value: 'Kalender' }, '#caldav-url': { value: 'https://dav.example' },
       '#caldav-username': { value: 'ada' }, '#caldav-password': { value: 'test-passwort' },
     })],
-    ['CardDAV-Konto anlegen', () => dialog(() => syncContacts.openAccountModal(null, async () => {}), '#cardav-account-form:submit', CARDDAV)],
-    ['CardDAV-Konto aendern', () => dialog(() => syncContacts.openAccountModal(KONTO, async () => {}), '#cardav-account-form:submit', CARDDAV)],
+    // Das CardDAV-Konto haelt test-settings-sync-browser.js am gezeichneten Dialog.
   ];
   try {
     for (const [name, vorbereiten] of WEGE) {
@@ -4599,13 +4598,7 @@ test('R22 D13: lange Erklaerungen vor dem ersten Feld - Kern vorn, der Rest hint
 
 test('R22 D13: Wetter und Wand verweisen gegenseitig auf ihren zweiten Ort (nur Wege, kein Zusammenlegen)', async () => {
   const read = (p) => readFile(new URL(`../public/settings/pages/${p}`, import.meta.url), 'utf8');
-  const personalWeather = await read('personal-weather.ts');
-  assert.match(personalWeather, /\$\{admin \? `<p class="form-hint settings-group__footer" id="pweather-household">\s*\$\{esc\(t\('settings\.weatherHouseholdLinkHint'\)\)\}\s*<a href="\/settings\/admin\/integrations\?section=admin-weather" id="pweather-household-link">\$\{esc\(t\('settings\.pageIntegrations'\)\)\}<\/a>/,
-    'Mein Wetter -> Fotos und Wetter (Abschnitt Wetter), nur fuer Admins');
-  assert.match(personalWeather, /renderPage\(container, prefs, \{ admin: user\?\.role === 'admin' \}\)/);
-  const adminWeather = await read('admin-weather.ts');
-  assert.match(adminWeather, /<a href="\/settings\/personal\/weather" id="weather-personal-link">\$\{esc\(t\('settings\.pageWeather'\)\)\}<\/a>/,
-    'Fotos und Wetter -> Mein Wetter');
+  // Mein Wetter <-> Fotos und Wetter: test-settings-modules-browser.js, am gezeichneten Blatt.
   const appearance = await read('personal-appearance/device-display.ts');
   assert.match(appearance, /\$\{options\.isAdmin \? html`<p class="form-hint settings-group__footer" id="wall-displays">\s*\$\{t\('settings\.wallDisplaysLinkHint'\)\}\s*<a href="\/settings\/admin\/displays" id="wall-displays-link">/,
     'Dieses Geraet (Wand-Modus) -> Wandtabletts, nur fuer Admins');
@@ -4746,6 +4739,27 @@ test('Live-folder settings follow DMS administration and expose personal credent
   assert.match(source, /has_personal_token/);
   assert.doesNotMatch(source, /value="\$\{account\.api_token/);
 });
+
+// #3591: dieselbe Antwort auf ein Speichern ist kein "Gespeichert".
+for (const broken of [null, {}]) {
+  test(`#3591: savePreferences - eine Antwort ohne data (${JSON.stringify(broken)}) ist ein Fehler und verwirft den Cache`, async () => {
+    const { getPreferences, savePreferences, resetPreferencesCache } = await import('../public/settings/preferences-cache.ts');
+    const g = /** @type {any} */ (globalThis);
+    const prev = g.__apiStub;
+    let asked = 0;
+    g.__apiStub = { get: async () => { asked += 1; return { data: {} }; }, put: async () => broken };
+    resetPreferencesCache();
+    try {
+      await getPreferences();
+      await assert.rejects(savePreferences({ week_start: 'monday' }), /preferences_unreadable/);
+      await getPreferences();
+      assert.equal(asked, 2, 'nach dem Fehlschlag wird neu gelesen');
+    } finally {
+      g.__apiStub = prev;
+      resetPreferencesCache();
+    }
+  });
+}
 
 // #3553: eine 200-Antwort ohne lesbaren `data` (z.B. ein unlesbarer Rumpf,
 // etwa die Login-Seite eines Proxys) ist ein Ladefehler der Praeferenzen,

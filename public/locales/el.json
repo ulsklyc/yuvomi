@@ -3999,6 +3999,7 @@
         "contactLinkLabel": "Σύνδεση με επαφή",
         "contactLinkNone": "Καμία",
         "contactLinkHint": "Οι δύο καταχωρίσεις οδηγούν τότε η μία στην άλλη. Η ημερομηνία μένει ξεχωριστή.",
+        "contactLinkHintFollows": "Η ημερομηνία ακολουθεί την επαφή μέχρι να την αλλάξετε εδώ.",
         "contactSuggestLabel": "Επαφή",
         "contactSuggestValue": "Μια επαφή έχει το ίδιο όνομα, αλλά δεν είναι συνδεδεμένη.",
         "linkContact": "Σύνδεση",

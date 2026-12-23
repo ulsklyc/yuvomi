@@ -329,7 +329,7 @@ export async function drawState(spec, state, { systemFonts, styled = false, extr
         .observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
     `;
     if (app) {
-      // The shell's install prompt (components/yuvomi-install-prompt.js) is a dialog
+      // The shell's install prompt (components/yuvomi-install-prompt.ts) is a dialog
       // of its own, like the guides; document-guards-harness.js sets the same mark.
       await page.evaluateOnNewDocument(`(() => {
         ${machine}
@@ -849,6 +849,38 @@ test('normaliser: a random id is named by its order, not by the stream it came f
     assert.notEqual(broken, first, 'a trigger that names another panel is a different master');
     assert.match(broken, /popovertarget="more-rid-1"/);
     assert.match(broken, /<div id="more-rid-2" popover>/);
+  } finally {
+    await context.close();
+  }
+});
+
+test('normaliser: a computed-style label reads a form id from the attribute, not a field named id (#3323)', { skip: !SHARED }, async () => {
+  const context = await browser.createBrowserContext();
+  try {
+    const { page } = await openComponentPage(
+      { baseUrl: golden.baseUrl, context, cookies: [] },
+      { locale: LOCALE, signedIn: false, frozenNow: FROZEN_NOW },
+    );
+    const styles = /** @type {string} */ (await page.evaluate(`(() => {
+      const root = document.getElementById('component-root');
+      root.replaceChildren();
+      const form = document.createElement('form');
+      form.setAttribute('id', 'worker-form');
+      form.className = 'worker-form';
+      const field = document.createElement('input');
+      field.name = 'id';
+      form.append(field);
+      const plain = document.createElement('form');
+      plain.className = 'nameless-form';
+      const plainField = document.createElement('input');
+      plainField.name = 'id';
+      plain.append(plainField);
+      root.append(form, plain);
+      return (${serializeComputedStyle.toString()})(['display'], []);
+    })()`));
+    assert.match(styles, /^ {2}form#worker-form\.worker-form$/m);
+    assert.match(styles, /^ {2}form\.nameless-form$/m);
+    assert.ok(!styles.includes('[object '), 'no clobbered DOM property appears in a label');
   } finally {
     await context.close();
   }

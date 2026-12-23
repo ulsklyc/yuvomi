@@ -3940,6 +3940,7 @@
         "contactLinkLabel": "Összekapcsolás névjeggyel",
         "contactLinkNone": "Nincs",
         "contactLinkHint": "A két bejegyzés ezután egymásra mutat. A dátum külön marad.",
+        "contactLinkHintFollows": "A dátum követi a névjegyet, amíg itt meg nem változtatod.",
         "contactSuggestLabel": "Névjegy",
         "contactSuggestValue": "Egy névjegy ugyanezt a nevet viseli, de nincs összekapcsolva.",
         "linkContact": "Összekapcsolás",

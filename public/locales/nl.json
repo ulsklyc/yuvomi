@@ -3940,6 +3940,7 @@
         "contactLinkLabel": "Koppelen aan contact",
         "contactLinkNone": "Geen",
         "contactLinkHint": "Beide items verwijzen dan naar elkaar. De datum blijft apart.",
+        "contactLinkHintFollows": "De datum volgt het contact totdat je hem hier wijzigt.",
         "contactSuggestLabel": "Contact",
         "contactSuggestValue": "Een contact heeft dezelfde naam, maar is niet gekoppeld.",
         "linkContact": "Koppelen",

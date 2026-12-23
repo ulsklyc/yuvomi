@@ -3940,6 +3940,7 @@
         "contactLinkLabel": "Liên kết với liên hệ",
         "contactLinkNone": "Không",
         "contactLinkHint": "Khi đó hai mục sẽ dẫn đến nhau. Ngày vẫn tách riêng.",
+        "contactLinkHintFollows": "Ngày đi theo liên hệ cho đến khi bạn thay đổi tại đây.",
         "contactSuggestLabel": "Liên hệ",
         "contactSuggestValue": "Có một liên hệ trùng tên nhưng chưa được liên kết.",
         "linkContact": "Liên kết",

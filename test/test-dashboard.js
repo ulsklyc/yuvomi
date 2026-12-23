@@ -2747,7 +2747,7 @@ test('Wand-Modus: Uhrzeit, Datum und Fuss sind Sperrzonen der Toast-Lage, die Ka
  * zeigt das Programm eine Zeile weniger, und „+N weitere" zaehlt sie mit. */
 test('Wand-Modus: ein laufender Timer nimmt dem Programm eine Zeile', async () => {
   const { __test } = await import('../public/pages/dashboard/index.ts');
-  const { startWallTimer, clearWallTimer } = await import('../public/components/wall-timer.js');
+  const { startWallTimer, clearWallTimer } = await import('../public/components/wall-timer.ts');
   const store = new Map();
   const prev = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
   Object.defineProperty(globalThis, 'localStorage', {
@@ -5153,7 +5153,7 @@ test('rebuildWall gibt screensaverEnabled an renderWallSurface weiter (Verdrahtu
 // Hier laeuft deshalb die echte Seite gegen eine Attrappe des Containers, und
 // der Knopf, den `wireWallSurface` findet, ist der aus dem Markup, das die Seite
 // gerade geschrieben hat: ein Handler an einer anderen ID bleibt ungebunden.
-// `preview()` ist das echte aus components/photo-screensaver.js; gesteuert wird
+// `preview()` ist das echte aus components/photo-screensaver.ts; gesteuert wird
 // nur, was die Fotoroute antwortet.
 //
 // Der Fall haelt seine Globals ueber mehrere `await` und wartet deshalb zuerst

@@ -365,6 +365,36 @@ test('So lassen: ein Fehlschlag merkt nichts', async () => {
   assert.equal(hint.knownZonePrefs().timezone_hint_dismissed, false);
 });
 
+// #3591: api.js macht aus einem unlesbaren Rumpf (Login-Seite eines Proxys)
+// ein `null` ohne Fehler. Das ist kein "noch nie gesetzt".
+for (const broken of [null, {}]) {
+  for (const respectDismissed of [false, true]) {
+    test(`Uebernehmen: unlesbarer Stand (${JSON.stringify(broken)}, respectDismissed ${respectDismissed}) schreibt nichts`, async () => {
+      reset();
+      /** @type {unknown[]} */
+      const calls = [];
+      const api = { ...fakeApi(), get: async (/** @type {string} */ url) => { calls.push(['get', url]); return broken; }, put: async () => { calls.push('put'); return broken; } };
+      await assert.rejects(hint.adoptZone('Asia/Seoul', { api, respectDismissed }), /preferences_unreadable/);
+
+      assert.deepEqual(calls, [['get', '/preferences']], 'kein PUT');
+      assert.equal(tz.displayTimeZone(), null);
+      assert.equal(events.length, 0);
+      assert.deepEqual(hint.knownZonePrefs(), UNSET, 'der Hinweis bleibt stehen');
+    });
+  }
+
+  test(`Uebernehmen und So lassen: eine unbestaetigte Speicherung (${JSON.stringify(broken)}) gilt nicht als gespeichert`, async () => {
+    reset();
+    const api = { ...fakeApi(), put: async () => broken };
+    await assert.rejects(hint.adoptZone('Asia/Seoul', { api }), /preferences_unreadable/);
+    await assert.rejects(hint.keepZone({ api }), /preferences_unreadable/);
+
+    assert.equal(tz.displayTimeZone(), null);
+    assert.equal(events.length, 0);
+    assert.deepEqual(hint.knownZonePrefs(), UNSET, 'der Hinweis bleibt stehen');
+  });
+}
+
 // --------------------------------------------------------
 // Die Bauform
 // --------------------------------------------------------

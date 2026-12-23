@@ -215,7 +215,7 @@ async function page() {
   globalThis.__apiStub = {
     get: (path) => new Promise((resolve, reject) => { requests.push({ path, resolve, reject }); }),
   };
-  component = await import('../public/components/photo-screensaver.js');
+  component = await import('../public/components/photo-screensaver.ts');
   return component;
 }
 
@@ -611,6 +611,6 @@ test('the router disarms where every session ends and hands navigate() the armin
   const forget = router.slice(router.indexOf('function forgetSessionState()'));
   const body = forget.slice(0, forget.indexOf('\n}\n'));
   assert.match(body, /^\s*disarmScreensaver\(\);$/m, 'forgetSessionState() disarms the screensaver');
-  assert.match(router, /import \{[^}]*\barmScreensaver\b[^}]*\bdisarmScreensaver\b[^}]*\} from '\/components\/photo-screensaver\.js';/);
+  assert.match(router, /import \{[^}]*\barmScreensaver\b[^}]*\bdisarmScreensaver\b[^}]*\} from '\/components\/photo-screensaver\.ts';/);
   assert.match(router, /createNavigate\(routerState, \{[^}]*\barmScreensaver\b[^}]*\}\)/);
 });

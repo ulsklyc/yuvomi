@@ -24,7 +24,7 @@ import { leaveModalRoute } from '/components/modal.js';
 import { syncPreferencesOnce, startSessionPolling, initPushAndReport, stopThirdPartyModulePolling, displaySettingsSync, syncThirdPartyModules } from '/shell/router/session-sync.ts';
 import { loadReminderStyles, offlineSession } from '/shell/router/offline.ts';
 import { init as initReminders, stop as stopReminders } from '/reminders.ts';
-import { armScreensaver, disarmScreensaver } from '/components/photo-screensaver.js';
+import { armScreensaver, disarmScreensaver } from '/components/photo-screensaver.ts';
 import { showSessionUnreachable } from '/utils/session-unreachable.ts';
 import { rememberLeavingPage, scrollTargetFor, updateNavForEntry } from '/shell/router/scroll-ports.ts';
 import { endPage, renderPage } from '/shell/router/render-page.ts';

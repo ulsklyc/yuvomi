@@ -65,13 +65,23 @@ const SEEN_QUIET_MS = 24 * 60 * 60 * 1000; // 24 Stunden
 const AUTO_HIDE_MS = 15000;
 
 class YuvomiInstallPrompt extends HTMLElement {
+  declare _deferredPrompt: null;
+  declare _shadow: ShadowRoot;
+  declare _currentIsIOS?: boolean;
+  declare _autoHideTimer?: ReturnType<typeof setTimeout>;
+  declare _sizeObserver?: ResizeObserver | null;
+  declare _onLocaleChanged?: () => void;
+  declare _onBeforeInstall?: () => void;
+  declare _offInteraction?: () => void;
+  declare _offInstallState?: () => boolean;
+
   constructor() {
     super();
     this._deferredPrompt = null;
     this._shadow = this.attachShadow({ mode: 'open' });
   }
 
-  connectedCallback() {
+  connectedCallback(): void {
     // Bereits im Standalone-Modus - nichts anzeigen
     if (getPwaInstallState().installed) {
       return;
@@ -122,9 +132,9 @@ class YuvomiInstallPrompt extends HTMLElement {
    * in localStorage hoch, obwohl das Banner laengst weg war. Kein Test konnte
    * das sehen, weil beide Fassungen fuer sich richtig aussahen.
    */
-  disconnectedCallback() {
+  disconnectedCallback(): void {
     clearTimeout(this._autoHideTimer);
-    window.removeEventListener('beforeinstallprompt', this._onBeforeInstall);
+    window.removeEventListener('beforeinstallprompt', this._onBeforeInstall!);
     if (this._offInteraction) this._offInteraction();
     if (this._offInstallState) this._offInstallState();
     if (this._onLocaleChanged) {
@@ -140,8 +150,8 @@ class YuvomiInstallPrompt extends HTMLElement {
     this.removeAttribute(SHOWN_ATTR);
   }
 
-  _waitForInteractions() {
-    const onInteraction = (event) => {
+  _waitForInteractions(): void {
+    const onInteraction = (event: Event & { target: Element | null }) => {
       // DER RUNDGANG ZAEHLT NICHT (R24, Critique G6 P2-1). Seine zwei "Weiter"
       // waren die zwei Interaktionen, und der Hinweis sprang mitten in Schritt
       // 3 ueber die Kapsel, die der Schritt gerade erklaert - zwei
@@ -152,7 +162,7 @@ class YuvomiInstallPrompt extends HTMLElement {
       localStorage.setItem(INTERACTION_KEY, String(count));
 
       if (count >= INTERACTION_THRESHOLD) {
-        document.removeEventListener('click', onInteraction, true);
+        document.removeEventListener('click', onInteraction as EventListener, true);
         if (this._isIOS()) {
           this._showIOSPrompt();
         } else {
@@ -163,27 +173,27 @@ class YuvomiInstallPrompt extends HTMLElement {
     // IN DER CAPTURE-PHASE: der Rundgang baut seinen Schritt im Klick neu auf,
     // und in der Bubble-Phase haengt der "Weiter"-Knopf schon nicht mehr im
     // Dokument - `closest()` fand den Rundgang nicht mehr (im Browser gemessen).
-    document.addEventListener('click', onInteraction, true);
-    this._offInteraction = () => document.removeEventListener('click', onInteraction, true);
+    document.addEventListener('click', onInteraction as EventListener, true);
+    this._offInteraction = () => document.removeEventListener('click', onInteraction as EventListener, true);
   }
 
   /** iOS Safari erkennen (kein beforeinstallprompt-Support) */
-  _isIOS() {
+  _isIOS(): boolean {
     return getPwaInstallState().ios;
   }
 
   /** Chrome/Android: beforeinstallprompt abfangen */
-  _listenForInstallPrompt() {
+  _listenForInstallPrompt(): void {
     this._onBeforeInstall = () => {
       this._showBanner(false);
     };
     this._offInstallState = onPwaInstallStateChanged((state) => {
-      if (state.canPrompt) this._onBeforeInstall();
+      if (state.canPrompt) this._onBeforeInstall!();
     });
   }
 
   /** Banner rendern */
-  async _showBanner(isIOS) {
+  async _showBanner(isIOS: boolean): Promise<void> {
     await whenI18nReady();
     if (!this.isConnected) return;
 
@@ -463,7 +473,7 @@ class YuvomiInstallPrompt extends HTMLElement {
   }
 
   /** iOS Teilen-Icon (Box mit Pfeil nach oben) */
-  _createShareIcon() {
+  _createShareIcon(): SVGSVGElement {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.setAttribute('viewBox', '0 0 24 24');
     svg.setAttribute('fill', 'none');
@@ -490,7 +500,7 @@ class YuvomiInstallPrompt extends HTMLElement {
   }
 
   /** Schließen-Icon */
-  _createDismissIcon() {
+  _createDismissIcon(): SVGSVGElement {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.setAttribute('viewBox', '0 0 24 24');
     svg.setAttribute('fill', 'none');
@@ -518,7 +528,7 @@ class YuvomiInstallPrompt extends HTMLElement {
   }
 
   /** Install-Button geklickt */
-  async _onInstallClick() {
+  async _onInstallClick(): Promise<void> {
     try {
       const result = await promptPwaInstall();
       console.log('[yuvomi-install-prompt] Ergebnis:', result.outcome);
@@ -533,7 +543,7 @@ class YuvomiInstallPrompt extends HTMLElement {
   }
 
   /** Dismiss: 7 Tage merken, Interaction-Counter zurücksetzen, Banner entfernen */
-  _dismiss() {
+  _dismiss(): void {
     localStorage.setItem(DISMISS_KEY, String(Date.now()));
     localStorage.removeItem(INTERACTION_KEY);
     this._remove();
@@ -548,7 +558,7 @@ class YuvomiInstallPrompt extends HTMLElement {
    * Dasselbe gilt fuer eine unterbrochene Transition (Sprachwechsel, Re-Render).
    * Deshalb eine Frist als zweiter Weg hinaus - wer zuerst kommt, gewinnt.
    */
-  _remove() {
+  _remove(): void {
     const banner = this._shadow.querySelector('.banner');
     if (!banner) return;
 
@@ -568,7 +578,7 @@ class YuvomiInstallPrompt extends HTMLElement {
   }
 
   /** iOS: Banner direkt anzeigen */
-  _showIOSPrompt() {
+  _showIOSPrompt(): void {
     this._showBanner(true);
   }
 }

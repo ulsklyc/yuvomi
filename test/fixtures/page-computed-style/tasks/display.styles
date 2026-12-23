@@ -415,7 +415,7 @@ main#component-root
             font-weight: 700
             line-height: 16px
         button.btn.btn--icon.btn--secondary.page-tools-btn.popover-menu__trigger
-          display: flex
+          display: none
           min-width: 40px
           min-height: 40px
           padding-top: 8px
@@ -452,10 +452,7 @@ main#component-root
           white-space: nowrap
           cursor: pointer
           i.icon-md
-            display: block
             box-sizing: border-box
-            min-width: auto
-            min-height: auto
             flex-shrink: 0
             pointer-events: none
             user-select: none

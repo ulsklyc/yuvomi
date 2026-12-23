@@ -3999,6 +3999,7 @@
         "contactLinkLabel": "Collega a un contatto",
         "contactLinkNone": "Nessuno",
         "contactLinkHint": "Le due voci rimandano così l’una all’altra. La data resta separata.",
+        "contactLinkHintFollows": "La data segue il contatto finché non la modifichi qui.",
         "contactSuggestLabel": "Contatto",
         "contactSuggestValue": "Un contatto ha lo stesso nome, ma non è collegato.",
         "linkContact": "Collega",

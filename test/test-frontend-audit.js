@@ -870,7 +870,7 @@ test('Suche und Einklappen der Seitenleiste folgen dem Sprachwechsel', async () 
 
 test('install prompt waits for initial translations before rendering text', () => {
   const i18n = read('../public/i18n.ts');
-  const prompt = read('../public/components/yuvomi-install-prompt.js');
+  const prompt = read('../public/components/yuvomi-install-prompt.ts');
 
   assert.match(i18n, /export function whenI18nReady/);
   assert.match(prompt, /import \{ t,\s*whenI18nReady \} from '\/i18n\.js';/);
@@ -1295,7 +1295,7 @@ test('jede Shadow-DOM-Komponente bringt ihren eigenen reduced-motion-Block mit',
 });
 
 test('das Install-Banner faellt nicht in die abgeloeste Welt zurueck', () => {
-  const source = read('../public/components/yuvomi-install-prompt.js');
+  const source = read('../public/components/yuvomi-install-prompt.ts');
 
   // Acht Token-Fallbacks stammten aus der Vor-Redesign-Palette (#5b2fd4 Violett,
   // #e8e7e2 warmes Beige, ...). Alle acht Token existieren heute, die Fallbacks
@@ -1329,7 +1329,7 @@ test('das Install-Banner faellt nicht in die abgeloeste Welt zurueck', () => {
  */
 test('der Install-Nachlauf haengt am gerenderten Banner, nicht an seiner Existenz', () => {
   const layout = read('../public/styles/layout.css');
-  const source = read('../public/components/yuvomi-install-prompt.js');
+  const source = read('../public/components/yuvomi-install-prompt.ts');
 
   const setzer = layout.match(/:root:has\(yuvomi-install-prompt([^)]*)\)\s*\{[^}]*--install-prompt-tail/);
   assert.ok(setzer, 'die Regel, die --install-prompt-tail setzt, muss ueber :root:has(yuvomi-install-prompt...) laufen');
@@ -1957,7 +1957,7 @@ test('das Kopfband faehrt im selben Anpassen-Zyklus wie die Kacheln (#740)', () 
   // deshalb die KOPPLUNG, nicht die Existenz des Knopfes.
   // JEDER dieser PUTs, nicht irgendeiner: es gibt zwei (Speichern und
   // Ruecknahme), und ein Guard, dem einer genuegt, ist blind fuer den anderen.
-  const widgetPuts = [...source.matchAll(/api\.put\('\/preferences',\s*\{[^}]*dashboard_widgets[^}]*\}/g)]
+  const widgetPuts = [...source.matchAll(/savePreferences\(\{[^}]*dashboard_widgets[^}]*\}/g)]
     .map((m) => m[0]);
   assert.ok(widgetPuts.length >= 2,
     `Nur ${widgetPuts.length} dashboard_widgets-PUTs gefunden - das Muster greift nicht mehr`);
@@ -2107,9 +2107,9 @@ test('sync-contacts leaf owns CardDAV account management', () => {
   assert.match(source, /withBusy\(checkbox/);
   assert.match(source, /loadingClass: 'btn--loading'/);
   assert.match(source, /btn--danger-outline/);
-  assert.match(source, /function buildUnreachableAccount/);
   assert.match(source, /t\('common\.retry'\)/);
 
+  // Was die Karte zeigt und sendet, haelt test-settings-sync-browser.js.
   // Critique-Nachlauf: Bestätigung nennt das Konto, Passwortfeld ist ein neues
   // (nicht das App-Passwort), Formularfehler sind feldbezogen, und der Sync
   // meldet keinen Erfolg ohne aktiviertes Adressbuch.
@@ -2129,7 +2129,6 @@ test('sync-contacts leaf owns CardDAV account management', () => {
   assert.doesNotMatch(source, /syncBtn\.disabled = /);
   assert.doesNotMatch(source, /syncBtn\.title = /);
   assert.match(source, /aria-disabled'\) === 'true'\) return;/);
-  assert.match(source, /syncBtn\.setAttribute\('aria-describedby'/);
   assert.match(source, /noAddressbookEnabled/);
   assert.match(source, /notSyncedYet/);
   // Genau eine Zahl je Karte: „N von M", kein zweiter Zähler als Aufzählungspunkt.
@@ -16868,7 +16867,7 @@ test('the early screensaver delay in theme-init.js does not drift from utils/scr
   // And the attribute: the one the component reads.
   assert.ok(init.includes("'data-screensaver-idle'"), 'theme-init.js sets the attribute');
   assert.match(mod, /'data-screensaver-idle'/, 'screensaver-idle.js sets the same attribute');
-  assert.match(read('../public/components/photo-screensaver.js'), /dataset\.screensaverIdle/,
+  assert.match(read('../public/components/photo-screensaver.ts'), /dataset\.screensaverIdle/,
     'and the component reads it');
 });
 
@@ -22738,7 +22737,7 @@ test('R20: der Wand-Modus fuehrt den Fokus, benennt den Timer und laesst die Ini
   assert.match(leave, /overviewState\.wallFocusIntent = 'leave'/, 'der Ausstieg merkt sich den Rueckweg');
   assert.match(dash, /takeWallFocusIntent\('leave'\) \? \['#dashboard-wall-enter', '\.dashboard-tools-btn'\]/, 'nach Esc steht er auf dem Knopf, der die Wand wieder oeffnet');
 
-  const timer = read('../public/components/wall-timer.js');
+  const timer = read('../public/components/wall-timer.ts');
   assert.match(timer, /role="group" aria-labelledby="wall-timer-presets-label"/, 'die sichtbare Zeile ist der Name der Gruppe');
   assert.match(timer, /class="wall__timer-presets-label" id="wall-timer-presets-label"/);
 
