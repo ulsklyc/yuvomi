@@ -50,7 +50,7 @@ globalThis.localStorage = globalThis.localStorage ?? { getItem: () => null, setI
 const { installMiniDom } = await import('./mini-dom.js');
 const miniDomAbraeumen = installMiniDom();
 
-const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
 const { pathAccess } = await import('../public/utils/module-access.ts');
 const { budgetDoor: budget } = await import('./budget-door.js');
 const { __test: plans } = await import('../public/pages/budget/plans.ts');
@@ -980,7 +980,7 @@ const belegLink = (id, name, art = 'preview') => (node) => (
 test('Buchung: die Leseansicht zeigt jeden Wert des Bearbeiten-Dialogs', async () => {
   const previousFormatLocale = globalThis.__formatLocale;
   globalThis.__formatLocale = 'de-DE';
-  const echt = await import('../public/components/user-multi-select.js');
+  const echt = await import('../public/components/user-multi-select.ts');
   const vorher = { ...budget.state };
   const vorherPicker = globalThis.__renderUserMultiSelect;
   globalThis.__renderUserMultiSelect = echt.renderUserMultiSelect;

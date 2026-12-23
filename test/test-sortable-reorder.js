@@ -9,8 +9,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { getSupportedLocales } from '../public/i18n.js';
 import { readFileSync, existsSync } from 'node:fs';
-import { pageSource } from './page-files.js';
+import { componentSource, pageSource } from './page-files.js';
 import { markupOf } from './lit-markup.js';
+import { appSourceAsJs } from './app-sources.js';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
@@ -24,7 +25,7 @@ Object.defineProperty(global, 'navigator', {
   configurable: true,
 });
 
-const { makeSortable } = await import('../public/utils/sortable.js');
+const { makeSortable } = await import('../public/utils/sortable.ts');
 
 // --------------------------------------------------------
 // makeSortable() - Guard-Pfade (kein Vendor-Import ohne DOM/listEl)
@@ -42,7 +43,7 @@ test('makeSortable: ohne onEnd-Callback → null (Persistenz-Callback ist Pflich
 // sortable.js - touch-sichere, reduced-motion-bewusste Konfiguration
 // --------------------------------------------------------
 
-const wrapperSource = read('../public/utils/sortable.js');
+const wrapperSource = read('../public/utils/sortable.ts');
 
 test('sortable.js: lädt SortableJS lazy aus dem Vendor-Pfad, kein CDN', () => {
   assert.match(wrapperSource, /import\(\s*'\/vendor\/sortablejs\/sortable\.esm\.min\.js'\s*\)/);
@@ -93,10 +94,10 @@ test('vendor: LICENSE und README dokumentieren Version/Quelle', () => {
 });
 
 // --------------------------------------------------------
-// category-manager.js - Drag-Handle, Tastatur-Fallback, geteilter Persistenz-Pfad
+// category-manager.ts - Drag-Handle, Tastatur-Fallback, geteilter Persistenz-Pfad
 // --------------------------------------------------------
 
-const comp = read('../public/components/category-manager.js');
+const comp = componentSource('category-manager');
 
 test('category-manager: importiert den Sortable-Wrapper', () => {
   assert.match(comp, /import \{[^}]*\bmakeSortable\b[^}]*\} from '\/utils\/sortable\.(?:js|ts)'/);
@@ -332,7 +333,7 @@ function callBlockOf(source, needle) {
 
 /** Faengt die Optionen ab, mit denen der Wrapper Sortable.create() ruft. */
 function onEndOf() {
-  const source = read('../public/utils/sortable.js');
+  const source = read('../public/utils/sortable.ts');
   // Der Block der onEnd-Bedingung, ohne dass ein Vendor-Import noetig waere.
   const at = source.indexOf('onEnd(evt) {');
   assert.ok(at > 0, 'Reichweite: der onEnd-Block wurde gefunden');
@@ -353,10 +354,10 @@ test('makeSortable: der Drop verfaellt nur, wenn Liste UND Platz gleich bleiben'
 });
 
 test('makeSortable: reicht group und sort an SortableJS durch', () => {
-  const source = read('../public/utils/sortable.js');
-  assert.match(source, /makeSortable\(listEl, \{[^)]*group[^)]*sort = true/,
+  const source = read('../public/utils/sortable.ts');
+  assert.match(appSourceAsJs('utils/sortable.ts'), /makeSortable\(listEl\s*, \{[^)]*group[^)]*sort = true/,
     'beide sind benannte Optionen mit dokumentiertem Standard');
-  const created = source.slice(source.indexOf('Sortable.create('), source.indexOf('onEnd(evt)'));
+  const created = source.slice(source.indexOf('Sortable.create('), source.indexOf('onEnd(evt'));
   assert.match(created, /^\s*group,\s*$/m, 'group geht an SortableJS');
   assert.match(created, /^\s*sort,\s*$/m, 'sort ebenfalls');
 });
@@ -415,7 +416,7 @@ test('tasks: der Weiterschalt-Knopf wird nicht zum Griff (Review zu #808)', () =
 });
 
 test('sortable.js: Filtern heisst nicht ziehen, nicht: nicht bedienen', () => {
-  const source = read('../public/utils/sortable.js');
+  const source = read('../public/utils/sortable.ts');
   // SortableJS ruft mit seinem Standard ein preventDefault() auf dem
   // Aufsetz-Ereignis; auf Touch nimmt das dem gefilterten Element auch den
   // Klick. Ein Knopf, den man vom Ziehen ausnimmt, waere damit tot statt

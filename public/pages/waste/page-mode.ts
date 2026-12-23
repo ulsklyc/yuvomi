@@ -4,7 +4,7 @@
  */
 
 import { t } from '/i18n.js';
-import { findPageFab, setPageFabAction } from '/utils/fab.js';
+import { findPageFab, setPageFabAction } from '/utils/fab.ts';
 import { state, wasteState, wasteHooks } from './state.ts';
 import { readOnly } from './common.ts';
 import { loadData } from './data.ts';

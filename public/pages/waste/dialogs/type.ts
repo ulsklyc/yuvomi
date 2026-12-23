@@ -11,8 +11,8 @@ import type { Markup } from '/utils/lit-draw.ts';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { openModal, closeModal, captureModalContext, confirmOverModal, refocusAfterRender, dialogInitialFocus } from '/components/modal.js';
 import { colorPickerHtml, setColorPickerValue, wireColorPicker } from '/utils/color-picker.ts';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
-import { showToast } from '/utils/toast-show.js';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
+import { showToast } from '/utils/toast-show.ts';
 import { TYPE_PRESETS, WASTE_TYPE_COLORS } from '../constants.ts';
 import { deleteOrAlreadyGone, reportError } from '../data.ts';
 import { reloadAndRender } from '../page-mode.ts';
@@ -37,7 +37,7 @@ function setTypeIconButtonIcon(button: HTMLElement, iconName: string | null | un
 /**
  * Was ohne Suchbegriff im Symbolraster steht, wenn es um eine ABFALLART geht.
  *
- * Die allgemeine Reihe des Dialogs (components/icon-picker.js, SUGGESTIONS)
+ * Die allgemeine Reihe des Dialogs (components/icon-picker.ts, SUGGESTIONS)
  * stammt vom ersten Aufrufer, den Schnellzugriffen, und zeigt Symbole fuer
  * selbstgehostete Dienste: Filmklappe, Fernseher, Kopfhoerer, Server. Wer hier
  * ein Symbol fuer „Biotonne" sucht, bekam davon keine einzige brauchbare
@@ -76,7 +76,7 @@ async function pickTypeIcon(button: HTMLElement) {
   const form = button.closest('form') || button.closest('.modal-panel');
   const hidden = form?.querySelector<HTMLInputElement>('input[name="icon"]');
   if (!hidden) return;
-  const { openIconPicker } = await import('/components/icon-picker.js');
+  const { openIconPicker } = await import('/components/icon-picker.ts');
   const chosen = await openIconPicker(hidden.value || null, { suggestions: TYPE_ICON_SUGGESTIONS, owner: button });
   if (chosen === undefined) return;
   hidden.value = chosen ?? '';

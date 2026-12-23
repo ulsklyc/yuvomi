@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { eachRule } from './css-rules.js';
-import { healthSource, pageSource } from './page-files.js';
+import { componentSource, healthSource, pageSource, routerSource } from './page-files.js';
 import { appSources } from './app-sources.js';
 
 // /i18n.js wird durch test-browser-loader.mjs gemockt (--loader Flag)
@@ -1071,7 +1071,7 @@ test('refocusAfterRender behaelt seinen Merker fuer weitere Neuaufbauten', () =>
  * dort weiter, wo diese Schicht nicht beteiligt war, und setzt den Fokus in
  * einen fremden Zusammenhang. */
 test('closeDetailView verwirft den Merker, wenn es am Modal vorbei schliesst', () => {
-  const src = readFileSync(new URL('../public/components/detail-view.js', import.meta.url), 'utf8');
+  const src = componentSource('detail-view');
   const fn = src.match(/export function closeDetailView\([\s\S]*?\n\}/)?.[0] ?? '';
   assert.ok(fn, 'closeDetailView nicht gefunden');
   assert.match(fn, /forgetRestore\(\)/,
@@ -1194,7 +1194,7 @@ test('renderKeepingFocus traegt den Fokus ueber einen Neuaufbau ohne Schliessen 
 });
 
 test('das Popover gibt den Fokus nur zurueck, wo niemand woanders hin wollte (#1083)', () => {
-  const src = readFileSync(new URL('../public/components/detail-view.js', import.meta.url), 'utf8');
+  const src = componentSource('detail-view');
   const fn = src.match(/export function closeDetailView\([\s\S]*?\n\}/)?.[0] ?? '';
   assert.match(fn, /if \(fokus && merker\) restoreFocusAfterClose\(merker\);\s*else forgetRestore\(\);/,
     'Rueckgabe mit eigenem Merker, sonst verwerfen - nie einen fremden stehen lassen');
@@ -1281,7 +1281,7 @@ test('_tryRefocus schreibt das tatsaechlich gesetzte Ziel in den Merker zurueck'
 // 1:1 gewichen (vorher `translateY(24px)` fuer 50px Weg, jetzt 40px).
 // --------------------------------------------------------
 const { __test: modalInternals } = await import('../public/components/modal.js');
-const sheetDrag = await import('../public/utils/sheet-drag.js');
+const sheetDrag = await import('../public/utils/sheet-drag.ts');
 
 function fakeSheet({ wire = (panel) => modalInternals.wireSheetSwipe(panel), top = 100 } = {}) {
   const handlers = {};
@@ -1501,7 +1501,7 @@ test('Sheet-Griff: sichtbar im hellen Theme, in der Kopfzone statt ueber einem l
 
 test('Sheet-Grammatik: das Mehr-Blatt zieht ueber denselben Helfer wie der Dialog und federt per translate zurueck', () => {
   const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
-  const router = read('../public/router.js');
+  const router = routerSource();
   const layout = read('../public/styles/layout.css');
   assert.match(router, /wireSheetDrag\(sheet, \{[\s\S]{0,200}resetAfterDismiss: true/);
   assert.doesNotMatch(router, /clientY - _touchStartY > 60/, 'die alte Geste (erst bei touchend, ab 60px) ist weg');
@@ -1928,7 +1928,7 @@ test('M8: mobil ist Loeschen ein Icon-Knopf der Zielgroesse, das Wort nur fuer d
 
 /*
  * F3 (Re-Critique 2026-09-28, A5 P2-4): IN JEDEM FUSS PASST LOESCHEN IN SEINEN
- * KNOPF. Die Detailansicht (components/detail-view.js) baut ihre Knoepfe mit
+ * KNOPF. Die Detailansicht (components/detail-view.ts) baut ihre Knoepfe mit
  * Symbol und einer `.btn__label`-Spanne, nicht mit losem Text. decorateFooterDelete
  * packte nur losen Text in `.modal-panel__delete-label`; das Wort blieb sichtbar
  * und ragte bei 390px aus dem 48px-Quadrat (Kontakt-Detail: Inhalt 72px, der
@@ -1959,7 +1959,7 @@ test('F3: in jedem Fuss liegt das Wort des Loeschen-Knopfs in der ausgeblendeten
   globalThis.window = {};
   try {
     const cases = {
-      // Die Form aus detail-view.js: Symbol + .btn__label.
+      // Die Form aus detail-view.ts: Symbol + .btn__label.
       detailansicht: () => el('button', { cls: ['btn', 'btn--danger-outline'], kids: [
         el('i', { data: { lucide: 'trash-2' } }),
         el('span', { cls: ['btn__label'], text: 'Loeschen' }),

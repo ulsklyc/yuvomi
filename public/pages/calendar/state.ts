@@ -3,7 +3,7 @@
  * Part of the calendar page; the entry and the order of the parts: calendar/index.ts.
  */
 
-import type { wireTablist } from '/utils/tablist.js';
+import type { wireTablist } from '/utils/tablist.ts';
 import type { mountMasterDetail } from '/utils/master-detail.ts';
 import { createCalendarLoadCoordinator } from '/utils/calendar-delete.ts';
 

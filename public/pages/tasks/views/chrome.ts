@@ -2,9 +2,9 @@
  * Part of the tasks page; the entry and the order of the layers: tasks/index.ts.
  */
 
-import { findPageFab } from '/utils/fab.js';
-import { pageToolsActionEl, syncPopoverMenuItem } from '/utils/popover-menu.js';
-import { attachSegmentIndicator } from '/utils/segment-indicator.js';
+import { findPageFab } from '/utils/fab.ts';
+import { pageToolsActionEl, syncPopoverMenuItem } from '/utils/popover-menu.ts';
+import { attachSegmentIndicator } from '/utils/segment-indicator.ts';
 import { taskState, taskHooks, state } from '../state.ts';
 import { readOnly } from '../access.ts';
 import { canReorderTasks, isKanbanMode } from '../common.ts';

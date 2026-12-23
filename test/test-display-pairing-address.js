@@ -16,11 +16,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
+import { routerSource } from './page-files.js';
 
 globalThis.window = { location: { origin: 'https://family.example' } };
 globalThis.__apiStub = { get: async () => ({ data: [] }) };
 
-const page = await import('../public/settings/pages/admin-displays.js');
+const page = await import('../public/settings/pages/admin-displays.ts');
 
 async function pageHtml() {
   let html = '';
@@ -29,7 +30,7 @@ async function pageHtml() {
     insertAdjacentHTML(_where, chunk) { html += chunk; },
     querySelector: () => null,
   };
-  await page.render(container);
+  await page.render(/** @type {any} */ (container));
   return html;
 }
 
@@ -50,7 +51,7 @@ test('with no tablet and no code, the page names the address and both steps', as
 });
 
 test('the address is the router\'s public pairing route', async () => {
-  const router = await readFile(new URL('../public/router.js', import.meta.url), 'utf8');
+  const router = routerSource();
   assert.match(router, /\{ path: '\/pair',\s+page: '\/pages\/pair-display\/index\.ts', requiresAuth: false/);
 });
 

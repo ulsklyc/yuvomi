@@ -4,9 +4,9 @@
  * Abhängigkeiten: ./flip.js (Nachbarn einer ausklappenden Zeile)
  */
 // Relativ (wie flip.js umgekehrt): im Browser dieselbe Modul-URL wie
-// '/utils/flip.js'. Der Kreis ux <-> flip ist harmlos, beide lesen einander
+// '/utils/flip.ts'. Der Kreis ux <-> flip ist harmlos, beide lesen einander
 // erst beim Aufruf.
-import { flipSnapshotElements, flipPlayElements } from './flip.js';
+import { flipSnapshotElements, flipPlayElements } from './flip.ts';
 
 /**
  * Listen, deren erster Aufbau schon eingeblendet hat (Critique 2026-09-26, A3 P1-4).

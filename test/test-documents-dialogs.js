@@ -1049,7 +1049,7 @@ test('Dokument-Dialog: gespeichert wird die eine Person und eine Erinnerung nur 
 });
 
 test('Dokument-Dialog: die Auswahl kommt aus den Mitgliedern, eine gespeicherte Person bleibt, im Solo-Haushalt verborgen', async () => {
-  const { setHouseholdSize, clearHouseholdSize } = await import('../public/utils/household.js');
+  const { setHouseholdSize, clearHouseholdSize } = await import('../public/utils/household.ts');
   const picker = peoplePicker();
   const stored = documentRow({ subject_user_id: 9, subject_name: 'Cem' });
   await withDocuments({ documents: [stored], hooks: picker.hooks }, async (page) => {
@@ -1259,7 +1259,7 @@ test('Rasteransicht: eine Vorschau steht im Bild und nirgends im Speicher des Br
 // nicht gegen den Stub des Testladers.
 test('die Faltungen: fold-markup zeichnet dasselbe wie advancedSection und hintFoldHtml', async () => {
   const { advancedSection } = await import('../public/components/modal.js');
-  const { hintFoldHtml } = await import('../public/utils/hint-fold.js');
+  const { hintFoldHtml } = await import('../public/utils/hint-fold.ts');
   const { advancedSectionMarkup, hintFoldMarkup } = await import('../public/utils/fold-markup.ts');
   const { html } = await import('lit-html');
   const { parseHtml } = await import('./fake-dom.js');

@@ -1,6 +1,6 @@
 /**
  * Modul: Eigene native Dialoge im Bild des geteilten Modals (D7)
- * Zweck: Die Symbolauswahl (components/icon-picker.js) und der Zuschnitt
+ * Zweck: Die Symbolauswahl (components/icon-picker.ts) und der Zuschnitt
  *        (utils/avatar-crop.js) sind seit jeher ein `<dialog>` mit
  *        `showModal()`. Seit das geteilte Modal dieselbe Mechanik nutzt,
  *        tragen sie auch dieselbe Praesentation: `.dialog-surface` (layout.css)
