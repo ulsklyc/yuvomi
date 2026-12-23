@@ -3,7 +3,7 @@
  * Zweck: Zwei Zusagen, die man der App nur im Moment eines Updates ansieht:
  *   1. DER ERSTBESUCH LAEDT NICHT NEU. `controllerchange` feuert auch, wenn der
  *      frisch installierte Service Worker eine Seite uebernimmt, die vorher
- *      keinen hatte. public/sw-register.js lud dann nach 200 ms neu - mitten
+ *      keinen hatte. public/sw-register.ts lud dann nach 200 ms neu - mitten
  *      ins Anmeldeformular (gemessen 1,0 bis 4,5 s nach dem Start).
  *   2. EIN UPDATE-WEG, NIE MITTEN IN DER EINGABE. public/utils/app-update.ts
  *      laedt nur neu, wenn kein Dialog offen ist, kein Verlassen-Schutz greift
@@ -20,6 +20,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createUpdateFlow, isTyping, isUserBusy } from '../public/utils/app-update.ts';
 import { isPrecachedSource } from './dist-build.js';
+import { routerSource } from './page-files.js';
 
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
 
@@ -55,7 +56,7 @@ async function loadSwRegister({ controller }) {
     value: { addEventListener: () => {}, visibilityState: 'visible' },
   });
   importCounter += 1;
-  const mod = await import(`../public/sw-register.js?case=${importCounter}`);
+  const mod = await import(`../public/sw-register.ts?case=${importCounter}`);
   return {
     mod,
     reloads,
@@ -336,7 +337,7 @@ test('busy: an open dialog, a leave guard or typing - each one alone is enough',
 // --------------------------------------------------------
 
 test('the router wires the one update path and owns no timed reload of its own', () => {
-  const router = read('../public/router.js');
+  const router = routerSource();
   assert.match(router, /onServiceWorkerUpdate\(\(\) => updateFlow\.announce\(\)\)/);
   assert.match(router, /reload: reloadOnce,/, 'der Update-Reload laeuft ueber die Schleifenbremse');
   assert.match(router, /isUserBusy\(\{ document, hasLeaveGuard, hasOpenOverlay \}\)/);
@@ -345,7 +346,7 @@ test('the router wires the one update path and owns no timed reload of its own',
 });
 
 test('sw-register.js reloads only as the orphan fallback', () => {
-  const src = read('../public/sw-register.js');
+  const src = read('../public/sw-register.ts');
   assert.equal([...src.matchAll(/location\.reload\(\)/g)].length, 1);
   assert.match(src, /if \(!updateListeners\.size\) window\.location\.reload\(\);/);
 });

@@ -170,7 +170,7 @@ test('a change between sheets keeps the frame, a change of the language draws it
     head: document.querySelector('.settings-toolbar__module-name')?.textContent?.trim() ?? document.querySelector('.page-toolbar h1')?.textContent?.trim(),
   }));
   const keep = () => settings.page.evaluate(() => { /** @type {any} */ (window).__frame = document.querySelector('.settings-shell__navigation'); });
-  const speak = (/** @type {string} */ locale) => settings.page.evaluate(`import('/i18n.js').then((i18n) => i18n.setLocale(${JSON.stringify(locale)}))`);
+  const speak = (/** @type {string} */ locale) => settings.page.evaluate(async (path, to) => { await (await import(path)).setLocale(to); }, '/i18n.js', locale);
   await settings.draw(SHEET, { waitFor: '.settings-leaf' });
   const german = await words();
   assert.equal(german.head, 'Einstellungen');
@@ -413,7 +413,8 @@ test('when the window grows past the split, the list moves aside and a sheet ope
     await settings.update(LONG_SHEET);
     await settings.page.setViewport(DESKTOP);
     await settings.page.waitForFunction((nav) => (document.querySelector(nav)?.getClientRects().length ?? 0) > 0, { polling: 50, timeout: 3000 }, NAV);
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    // What watches the width runs in the frame that lays the page out, and writes the address there.
+    await settings.page.evaluate(() => new Promise((resolve) => { requestAnimationFrame(() => requestAnimationFrame(resolve)); }));
     assert.equal((await place(settings)).address, LONG_SHEET);
   } finally {
     await settings.page.setViewport(DESKTOP);
@@ -448,6 +449,67 @@ test('the sidebar sticks below the head and ends above what the shell keeps at t
     await settings.page.evaluate(() => document.documentElement.style.removeProperty('--shell-tail'));
     await settings.page.setViewport(DESKTOP);
   }
+});
+
+// A list that could not be read ------------------------------------------------
+
+const DISPLAYS_SHEET = '/settings/admin/displays';
+const DISPLAYS = '/api/v1/displays';
+
+/** What the list of wall tablets says: why it is missing, that there is none, or which ones there are. */
+/** @param {Awaited<ReturnType<typeof openSettingsPage>>} frame */
+function displayList(frame) {
+  return frame.page.evaluate(() => {
+    const list = /** @type {HTMLElement} */ (document.querySelector('#display-list'));
+    return {
+      items: [...list.children].map((el) => el.localName),
+      failure: list.querySelector('.settings-retry-state [role="alert"]')?.textContent ?? null,
+      retries: list.querySelectorAll('.settings-retry-state button').length,
+      empty: list.querySelector(':scope > .form-hint')?.textContent ?? null,
+      names: [...list.querySelectorAll('.settings-card__title')].map((el) => el.textContent),
+    };
+  });
+}
+
+test('wall tablets that could not be read show the failure and a retry, not that there are none', async () => {
+  settings.stub('GET', DISPLAYS, { error: 'Internal server error.', code: 500 }, 500);
+  await settings.draw(DISPLAYS_SHEET, { waitFor: '#display-list > li' });
+  const failed = await displayList(settings);
+  assert.equal(failed.empty, null, 'nobody knows yet whether there is one');
+  assert.match(failed.failure ?? '', /Server/, 'the sentence of the cause');
+  assert.deepEqual([failed.items, failed.retries, failed.names], [['li'], 1, []], 'one entry of the list, with its button');
+
+  // Still failing: the same state again, on a new button.
+  await settings.page.evaluate(() => { /** @type {any} */ (window).__button = document.querySelector('#display-list button'); });
+  await settings.page.click('#display-list .settings-retry-state button');
+  await settings.page.waitForFunction(() => {
+    const button = document.querySelector('#display-list .settings-retry-state button');
+    return button && /** @type {any} */ (window).__button !== button;
+  }, { polling: 50, timeout: 5000 });
+  assert.deepEqual(await displayList(settings), failed);
+
+  settings.stub('GET', DISPLAYS, { data: [{ id: 7, display_name: 'Flur', show_screensaver: false, device_settings: null, devices: [] }], area_modules: ['calendar'] });
+  await settings.page.click('#display-list .settings-retry-state button');
+  await settings.page.waitForSelector('#display-list [data-display="7"]', { timeout: 5000 });
+  assert.deepEqual(await displayList(settings), { items: ['li'], failure: null, retries: 0, empty: null, names: ['Flur'] });
+  const errors = settings.takeErrors();
+  assert.ok(errors.every((line) => /status of 500/.test(line)), errors.join('\n'));
+});
+
+test('a 200 that is not the answer of the server is no empty list of wall tablets either', async () => {
+  // The login page of a proxy: `stubScript` sends its source as it is, not as JSON.
+  settings.components.stubScript(DISPLAYS, '<!doctype html><title>Sign in</title>');
+  await settings.draw(DISPLAYS_SHEET, { waitFor: '#display-list > li' });
+  const list = await displayList(settings);
+  assert.deepEqual([list.empty, list.failure !== null, list.retries], [null, true, 1]);
+});
+
+test('a household without a wall tablet is not a failure: the list says so', async () => {
+  settings.stub('GET', DISPLAYS, { data: [], area_modules: ['calendar'] });
+  await settings.draw(DISPLAYS_SHEET, { waitFor: '#display-list > li' });
+  const list = await displayList(settings);
+  assert.deepEqual([list.failure, list.retries], [null, 0]);
+  assert.match(list.empty ?? '', /Noch kein Wandtablett/);
 });
 
 // A section that fails ----------------------------------------------------------
@@ -508,4 +570,87 @@ test('a section that fails says so in its place and leaves the others alone; a r
   const errors = settings.takeErrors();
   assert.equal(errors.filter((line) => line.includes('Failed to render')).length, 2);
   assert.ok(errors.every((line) => /status of 500|\[Settings\] Failed to render options-schedule/.test(line)), errors.join('\n'));
+});
+
+// A sheet whose form would overwrite what it could not read ----------------------
+
+const EMAIL_SHEET = '/settings/admin/email';
+const EMAIL_CONFIG = '/api/v1/email/config';
+
+/** What the mail sheet shows: the failure or the form, and what could be saved. */
+/** @param {Awaited<ReturnType<typeof openSettingsPage>>} frame */
+function mailSheet(frame) {
+  return frame.page.evaluate(() => {
+    const leaf = document.querySelector('.settings-leaf');
+    return {
+      failure: leaf?.querySelector('.settings-retry-state [role="alert"]')?.textContent ?? null,
+      forms: leaf?.querySelectorAll('form, input, select').length ?? -1,
+      saving: leaf?.querySelectorAll('#email-save, #email-test, button[type="submit"]').length ?? -1,
+      values: Object.fromEntries(['host', 'port', 'secure', 'user', 'fromAddress', 'fromName']
+        .map((name) => [name, /** @type {HTMLInputElement | null} */ (leaf?.querySelector(`#email-form [name="${name}"]`))?.value ?? null])),
+    };
+  });
+}
+
+test('mail settings that could not be read show the failure and a retry, never a form to save over them', async () => {
+  settings.stub('GET', EMAIL_CONFIG, { error: 'Internal server error.', code: 500 }, 500);
+  await settings.draw(EMAIL_SHEET, { waitFor: '.settings-leaf :is(.settings-retry-state, #email-form)' });
+  const failed = await mailSheet(settings);
+  assert.deepEqual([failed.forms, failed.saving], [0, 0], 'no field and nothing to save or test with');
+  assert.match(failed.failure ?? '', /Server/, 'the sentence of the cause');
+
+  // Still failing: the same state again, on a new button.
+  await settings.page.evaluate(() => { /** @type {any} */ (window).__button = document.querySelector('.settings-retry-state button'); });
+  await settings.page.click('.settings-retry-state button');
+  await settings.page.waitForFunction(() => {
+    const button = document.querySelector('.settings-retry-state button');
+    return button && /** @type {any} */ (window).__button !== button;
+  }, { polling: 50, timeout: 5000 });
+  const again = await mailSheet(settings);
+  assert.deepEqual([again.forms, again.saving], [0, 0]);
+
+  settings.stub('GET', EMAIL_CONFIG, { data: {
+    host: 'smtp.example.org', port: 465, secure: 'ssl', user: 'mailer',
+    fromAddress: 'home@example.org', fromName: 'Home', passwordSet: true, envControlled: { host: true },
+  } });
+  await settings.page.click('.settings-retry-state button');
+  await settings.page.waitForSelector('#email-form', { timeout: 5000 });
+  const read = await mailSheet(settings);
+  assert.equal(read.failure, null);
+  assert.equal(read.saving, 2);
+  assert.deepEqual(read.values, {
+    host: 'smtp.example.org', port: '465', secure: 'ssl', user: 'mailer',
+    fromAddress: 'home@example.org', fromName: 'Home',
+  });
+  const locks = await settings.page.evaluate(() => ['host', 'port'].map((name) => {
+    const field = /** @type {HTMLInputElement} */ (document.querySelector(`#email-form [name="${name}"]`));
+    const hint = /** @type {HTMLElement} */ (document.querySelector(`#email-form [data-env-hint="${name}"]`));
+    return [name, field.disabled, field.readOnly, !hint.hidden];
+  }));
+  assert.deepEqual(locks, [['host', true, true, true], ['port', false, false, false]], 'the field the environment sets is locked and says why');
+  const errors = settings.takeErrors();
+  assert.ok(errors.every((line) => /status of 500/.test(line)), errors.join('\n'));
+});
+
+test('a 200 that is not the answer of the server is a failure too', async () => {
+  const draw = async () => {
+    await settings.draw(EMAIL_SHEET, { waitFor: '.settings-leaf :is(.settings-retry-state, #email-form)' });
+    const sheet = await mailSheet(settings);
+    return { failed: sheet.failure !== null, forms: sheet.forms, saving: sheet.saving };
+  };
+  const failure = { failed: true, forms: 0, saving: 0 };
+
+  // The login page of a proxy: `stubScript` sends its source as it is, not as JSON.
+  settings.components.stubScript(EMAIL_CONFIG, '<!doctype html><title>Sign in</title>');
+  assert.deepEqual(await draw(), failure, 'a body that is not JSON');
+  settings.stub('GET', EMAIL_CONFIG, {});
+  assert.deepEqual(await draw(), failure, 'JSON without `data`');
+});
+
+test('mail that was never set up is not a failure: the empty form stands', async () => {
+  await settings.draw(EMAIL_SHEET, { waitFor: '.settings-leaf #email-form' });
+  const sheet = await mailSheet(settings);
+  assert.equal(sheet.failure, null);
+  assert.equal(sheet.saving, 2);
+  assert.deepEqual([sheet.values.host, sheet.values.port, sheet.values.fromAddress], ['', '587', '']);
 });

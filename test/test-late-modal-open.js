@@ -5,8 +5,8 @@
  *         public/pages/birthdays.js,
  *         calendar.js, contacts.js, documents.js, inventory.js, pantry.js,
  *         recipes.js, rewards.js, shopping.js, split-expenses.js, waste.js,
- *         public/settings/pages/admin-family.js, modules-health.js,
- *         modules-install.js, modules-rewards.js
+ *         public/settings/pages/admin-family.ts, modules-health.ts,
+ *         modules-install.ts, modules-rewards.ts
  *
  * DAS MUSTER: Viele Dialoge laden erst etwas (den vollen Kontakt, die
  * Kandidaten, den Vorrat, eine Komponente) und oeffnen dann. `openModal()`
@@ -30,7 +30,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mountedMarkup } from './lit-markup.js';
+import { litDocument, mountedMarkup } from './lit-markup.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -54,11 +54,11 @@ const { __test: shopping } = await import('../public/pages/shopping/index.ts');
 const { __test: split } = await import('../public/pages/split-expenses/index.ts');
 // The test hooks take partial rows on purpose, as they did when the page was untyped JS; the parts themselves are typed.
 const { __test: waste } = /** @type {{ __test: any }} */ (await import('../public/pages/waste/index.ts'));
-const { __test: family } = await import('../public/settings/pages/admin-family.js');
-const { __test: health } = await import('../public/settings/pages/modules-health.js');
+const { __test: family } = await import('../public/settings/pages/admin-family.ts');
+const { __test: health } = await import('../public/settings/pages/modules-health.ts');
 const { __test: documents } = await import('../public/pages/documents/index.ts');
-const { __test: install } = await import('../public/settings/pages/modules-install.js');
-const { bindDefaultPoints } = await import('../public/settings/pages/modules-rewards.js');
+const { __test: install } = await import('../public/settings/pages/modules-install.ts');
+const { bindDefaultPoints } = await import('../public/settings/pages/modules-rewards.ts');
 
 /**
  * Faehrt einen Oeffner zweimal: einmal ruhig (er muss genau einmal oeffnen),
@@ -442,7 +442,11 @@ test('#2134: Taschengeld - Plan beenden scheitert spaet', async () => {
   }));
 });
 
-test('#2134: Modul installieren - die Ersetzen-Frage aus der 409 kommt nur im Kontext von vorher', async () => {
+test('#2134: Modul installieren - die Ersetzen-Frage aus der 409 kommt nur im Kontext von vorher', async (t) => {
+  // Die Erfolgsmeldung zeichnet mit lit-html, in dessen Dokument.
+  const vorher = globalThis.document;
+  globalThis.document = /** @type {any} */ (litDocument);
+  t.after(() => { globalThis.document = vorher; });
   await zweimal(async (lauf) => {
     lauf.antwort = true;
     const exists = Object.assign(new Error('exists'), {
@@ -512,7 +516,7 @@ test('#2134: Standard-Punkte - das Nachziehen wird nur im Kontext von vorher ang
     const container = {
       querySelector: (sel) => ({ '#rewards-default-points-form': form, '#rewards-default-points': input, '#rewards-default-points-error': errorEl })[sel] ?? null,
     };
-    bindDefaultPoints(container, { tasks_default_points: 2 });
+    bindDefaultPoints(/** @type {any} */ (container), { tasks_default_points: 2 });
     input.value = '5';
     await handlers.submit({ preventDefault() {} });
     erwarte(lauf, 'Nachziehen', { ruhig: ['settings.rewardsDefaultPointsRebaseConfirm'], spaet: [], toasts: ['success'] });

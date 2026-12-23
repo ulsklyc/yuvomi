@@ -13,7 +13,7 @@ import { withTx } from '../db/tx.ts';
 import { householdMemberSql, nonMemberMessage } from '../services/household-members.js';
 import { HttpError } from '../utils/http-error.js';
 import { sqlInList } from '../utils/sql-in-list.ts';
-import { isAdminRequest, requireAdmin } from '../middleware/require-admin.js';
+import { mayAdminister, requireAdmin } from '../middleware/require-admin.js';
 import { refuseWhileRestoring } from '../middleware/restore-gate.js';
 import { actorFromRequest, visibleWhere, paperlessFolderAudienceWidens, paperlessFolderMembers } from '../authorize/index.ts';
 import { getAdapter } from '../services/dms/index.js';
@@ -139,7 +139,7 @@ router.get('/folders', validateRequest(), (req, res) => {
 
     const rows = db.get().prepare(`SELECT ${COLUMNS} FROM paperless_view_folders f
       WHERE ${visibleWhere('paperless_folders', 'f', '@userId')} ORDER BY name COLLATE NOCASE, id`).all({ userId: actor(req) });
-    res.json({ data: rows.map((/** @type {import("../../types/paperless.d.ts").Folder} */ row) => ({ ...withAccess(row), can_manage: isAdminRequest(req) && row.created_by === actor(req) })) });
+    res.json({ data: rows.map((/** @type {import("../../types/paperless.d.ts").Folder} */ row) => ({ ...withAccess(row), can_manage: mayAdminister(req) && row.created_by === actor(req) })) });
 
 });
 

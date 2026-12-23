@@ -2456,7 +2456,7 @@
         "apiTokenNeverExpires": "Không bao giờ hết hạn",
         "apiTokenLastUsed": "Sử dụng lần cuối",
         "apiTokenNeverUsed": "Chưa từng sử dụng",
-        "apiTokenScopeHint": "Chọn những gì token được đọc hoặc thay đổi. Khi tắt, token được làm mọi việc mà người đã chọn được làm.",
+        "apiTokenScopeHint": "Chọn những gì token được đọc hoặc thay đổi. Khi đó, các cài đặt chỉ dành cho quản trị viên vẫn đóng với token. Khi tắt, token được làm mọi việc mà người đã chọn được làm.",
         "apiTokenScopeFull": "Toàn quyền truy cập (không giới hạn)",
         "apiTokenScopeLimit": "Giới hạn ở các mô-đun đã chọn",
         "apiTokenScopeRead": "Đọc",
@@ -3940,6 +3940,7 @@
         "contactLinkLabel": "Liên kết với liên hệ",
         "contactLinkNone": "Không",
         "contactLinkHint": "Khi đó hai mục sẽ dẫn đến nhau. Ngày vẫn tách riêng.",
+        "contactLinkHintFollows": "Ngày đi theo liên hệ cho đến khi bạn thay đổi tại đây.",
         "contactSuggestLabel": "Liên hệ",
         "contactSuggestValue": "Có một liên hệ trùng tên nhưng chưa được liên kết.",
         "linkContact": "Liên kết",
@@ -5438,6 +5439,7 @@
             "deleteConfirmDetail": "Mọi lần uống đã xác nhận cũng mất theo, và mức độ tuân thủ từ nay được tính mà không có chúng. Không thứ gì khôi phục được.",
             "doseSaved": "Đã cập nhật mục.",
             "doseError": "Không thể lưu mục.",
+            "endDateInvalid": "Nhập ngày hợp lệ hoặc để trống.",
             "nameRequired": "Tên là bắt buộc.",
             "noMeds": "Chưa có thuốc.",
             "logTitle": "Nhật ký uống thuốc",
@@ -5462,6 +5464,7 @@
                 "pending": "Đang chờ"
             },
             "badge": {
+                "ended": "Đã kết thúc",
                 "prn": "Khi cần",
                 "inactive": "Không hoạt động"
             },
@@ -5471,6 +5474,8 @@
                 "out": "Hết"
             },
             "field": {
+                "endDate": "Dùng đến ngày",
+                "endDateHint": "Ngày dùng cuối cùng. Sau đó không còn liều hay lời nhắc.",
                 "name": "Tên",
                 "dosageText": "Liều",
                 "form": "Dạng",

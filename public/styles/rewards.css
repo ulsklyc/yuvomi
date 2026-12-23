@@ -20,7 +20,7 @@
 /* EINE TITELZEILE, EINE HOEHE (wie housekeeping.css): Katalog und Buchungen
  * docken am Desktop ihre Kopf-Pille an, die Uebersicht hat keine - ohne
  * Mindesthoehe ruckte der Inhalt bei jedem Tabwechsel. Nur ab 1024px
- * (dockFabIntoToolbar in router.js). */
+ * (dockFabIntoToolbar in shell/router/fab-dock.ts). */
 @media (min-width: 1024px) {
   .rewards-toolbar > .page-toolbar__actions {
     min-height: var(--target-base);

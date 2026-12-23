@@ -8,7 +8,7 @@
  * DAS MUSTER: Scheitert das Nachladen, landet der Fehler im catch des
  * Speicherns. Der Dialog bleibt offen, der Toast sagt "nicht gespeichert", und
  * ein zweites Speichern legt den Eintrag doppelt an. Die Antwort ist
- * `reloadAfterSave()` aus public/utils/reload-after-save.js: es faengt den
+ * `reloadAfterSave()` aus public/utils/reload-after-save.ts: es faengt den
  * Fehler des Nachladens selbst und meldet ihn als Aktualisierungsproblem.
  *
  * WIE GELESEN WIRD, OHNE PARSER: Kommentare und Literale werden zuerst

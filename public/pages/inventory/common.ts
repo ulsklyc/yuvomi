@@ -8,13 +8,13 @@ import { html } from 'lit-html';
 import { repeat } from 'lit-html/directives/repeat.js';
 import { todayKey } from '/shared/date.ts';
 import { mayWritePath } from '/utils/module-access.ts';
-import { canChangeRecord } from '/permissions.js';
+import { canChangeRecord } from '/permissions.ts';
 import { inventoryState, state } from './state.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import type { InventoryCategory, InventoryItem } from './types.ts';
 
 /**
- * Darf dieses Konto ins Inventar schreiben? Regel 1 in utils/module-access.js.
+ * Darf dieses Konto ins Inventar schreiben? Regel 1 in utils/module-access.ts.
  * Als Funktion, damit jedes Neuzeichnen neu fragt (ein Rechtewechsel kommt
  * ohne Reload an).
  *

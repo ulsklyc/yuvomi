@@ -3,10 +3,10 @@
  */
 
 import { api } from '/api.js';
-import { vibrate } from '/utils/ux.js';
-import { wireSwipeRows } from '/utils/swipe-row.js';
+import { vibrate } from '/utils/tactile.ts';
+import { wireSwipeRows } from '/utils/swipe-row.ts';
 import { t } from '/i18n.js';
-import { makeSortable } from '/utils/sortable.js';
+import { makeSortable } from '/utils/sortable.ts';
 import { shopState, shopHooks, state } from '../state.ts';
 import { categoryOf } from '../model.ts';
 

@@ -339,7 +339,7 @@
 /* DIE KENNZAHLREIHE IST SO HOCH WIE IHRE KACHELN (DW-P2-7, U1 b). Hier stand
  * ein Zeilenminimum (`--dashboard-row-min`, 132px), damit die Reihe genau eine
  * Rasterzeile fuellte statt 21px darunter zu enden. Seit die Kacheln so hoch
- * sind wie ihr Inhalt (`contentSpanRows`, utils/dashboard-widgets.js), gibt es
+ * sind wie ihr Inhalt (`contentSpanRows`, utils/dashboard-widgets.ts), gibt es
  * keine Rasterzeile mehr, an der sie sich messen muesste - die Reihe meldet
  * ihre Kachelzeilen wie jede Liste ihre Zeilen. */
 
@@ -958,7 +958,7 @@
 
 /* BEGONNEN: DAS ZEICHEN AUS DER AUFGABENLISTE (#1251), nicht eine vierte
  * Bauart. Gleiche Klassen wie dort (`.task-status-btn--in_progress
- * --static`), aber tasks.css liegt auf `/` nicht an - router.js laedt pro Route
+ * --static`), aber tasks.css liegt auf `/` nicht an - shell/router/page-style.ts laedt pro Route
  * nur das Stylesheet des eigenen Moduls. Deshalb zeichnet diese Regel den Ring
  * nach, mit denselben Werten wie tasks.css (Groesse --space-5, 2px, Warnfarbe).
  * Ohne Trefflaeche und ohne Hover: das Zeichen ist hier Auskunft, die Zeile
@@ -1345,7 +1345,7 @@
  * Budget-Anteil und -Ziel, Belohnung, Dosen und der Zyklusring trugen eine
  * `transition` (bis zu 400ms, `--transition-slow`), die nie lief: der Endwert
  * steht inline im Markup, und die Flaeche wird neu gezeichnet, nie
- * fortgeschrieben - die gebaute Bewegung, die nie zu sehen ist (ux.js,
+ * fortgeschrieben - die gebaute Bewegung, die nie zu sehen ist (chart-motion.ts,
  * `growBars`). `growBars` haette sie belebt, aber mit einem erzwungenen Layout
  * im Aufbau, also genau im Rueckkehr-Fenster, das p3 gekuerzt hat; die
  * Uebersicht ORIENTIERT, sie inszeniert keine Zahlen. Darum gestrichen. */
@@ -2905,7 +2905,7 @@ svg.weather-forecast__icon {
   gap: var(--space-5);
 }
 
-/* ERSTE SCHRITTE (R23 D14, utils/first-steps.js). Nach dem Rundgang eine
+/* ERSTE SCHRITTE (R23 D14, utils/first-steps.ts). Nach dem Rundgang eine
  * Karte mit drei Wegen: derselbe Traeger wie jede Liste (Flaeche, Radius,
  * leiser Schatten), Zeilen in Zielgroesse, der Abhakkreis als Zeichen
  * (`.check-ring--static`, erledigt in Erfolgsfarbe). Kein Akzent, keine
@@ -4115,7 +4115,7 @@ button.today-cockpit__more--link {
   --today-card-accent: var(--module-meals);
 }
 
-/* Die Quellen des Beitrags-Vertrags (public/utils/today-sheet.js): jede Zeile
+/* Die Quellen des Beitrags-Vertrags (public/utils/today-sheet.ts): jede Zeile
  * spricht im Ton ihres Raums, wie die vier oben. Erinnerungen tragen den Ton
  * ihrer Herkunft (Abo = Budget, Frist = Dokumente), nicht einen eigenen. */
 .today-cockpit-card--health       { --today-card-accent: var(--module-health); }
@@ -4725,7 +4725,7 @@ button.today-cockpit__more--link {
 /* DAS ZIEHBILD IST DIE KACHEL, DECKEND UND GEHOBEN (DW-P2-3, N3). Der Platz
  * an der Zielstelle ist der geteilte leere Schlitz (`.sortable-ghost`); das
  * Abbild unter dem Zeiger bekommt hier Flaeche und Schatten - die Deckkraft
- * gibt ihm utils/sortable.js zurueck (`liftDragImage`). */
+ * gibt ihm utils/sortable.ts zurueck (`liftDragImage`). */
 .widget-wrapper.sortable-drag {
   background: var(--color-surface-elevated);
   border-radius: var(--radius-md);
@@ -4949,7 +4949,7 @@ button.today-cockpit__more--link {
 
 /* Hoch/Runter: am Zeiger tragen Griff und Pfeiltasten das Umordnen, daher
    standardmaessig aus; am Finger stehen sie neben dem Griff - Ziehen ist nie
-   der einzige Weg (WCAG 2.5.7, utils/sortable.js). */
+   der einzige Weg (WCAG 2.5.7, utils/sortable.ts). */
 .widget-edit-controls__move {
   display: none;
   gap: var(--space-1);
@@ -5472,7 +5472,7 @@ button.today-cockpit__more--link {
 /* DIE ZAHL IST DER GRUND, WARUM DIE ZEILE DA STEHT - sie ist die Endzone.
  * DIE FARBE SAGT „WIE BALD", NICHT „WOHER": die Herkunftsfarbe steht auf der
  * Zeichenscheibe, wo sie hingehoert. Vier Raenge aus `countdownRank()`
- * (utils/countdown.js), damit Schwelle und Formulierung dieselbe Vorstellung
+ * (utils/countdown.ts), damit Schwelle und Formulierung dieselbe Vorstellung
  * von „nah" haben. */
 .countdown-more {
   margin: var(--space-2) 0 0;
@@ -6445,7 +6445,7 @@ button.today-cockpit__more--link {
 
 /* Die Resttage sind der Grund, warum die Zeile da steht: die Endzone, ohne
  * Badge-Flaeche - „Laeuft morgen ab" ist ein Satzteil, kein Etikett.
- * Drei Raenge aus pantryExpiryTone() (utils/pantry-status.js): */
+ * Drei Raenge aus pantryExpiryTone() (utils/pantry-status.ts): */
 /* Abgelaufen - das Einzige, das jetzt eine Entscheidung verlangt (essen,
  * pruefen, wegwerfen). Der Gefahrenton steht nur hier, in der Schrift. */
 .pantry-widget-row__days--expired {
@@ -6924,7 +6924,7 @@ button.today-cockpit__more--link {
  * keinen Tipp, aber sie ist das, wofuer die Flaeche da ist, und bis rund 834px
  * Breite lag der Hinweis acht Sekunden auf ihr (390x844: Uhrzeit und Datum zu
  * 100 % verdeckt). Uhr und Fuss tragen deshalb `data-toast-keepout`
- * (pages/dashboard.js), und utils/toast-placement.js schiebt den Stapel von
+ * (pages/dashboard.js), und utils/toast-placement.ts schiebt den Stapel von
  * hier aus an die naechste freie Kante - am Telefon direkt unter das Datum,
  * am Desktop bleibt er stehen, weil er neben der Uhr Platz hat. Gesetzt wird
  * die Lage wie neben einem Dialog ueber `[data-dock]`; diese Regel gilt, solange
@@ -7235,7 +7235,7 @@ button.today-cockpit__more--link {
 .wall-row--event    { --wall-row-accent: var(--module-calendar); }
 .wall-row--shopping { --wall-row-accent: var(--module-shopping); }
 .wall-row--dinner   { --wall-row-accent: var(--module-meals); }
-/* Die Quellen des Beitrags-Vertrags (public/utils/today-sheet.js): derselbe
+/* Die Quellen des Beitrags-Vertrags (public/utils/today-sheet.ts): derselbe
  * Satz Raeume wie im Cockpit, damit Wand und Blatt dieselbe Herkunft zeigen. */
 .wall-row--health       { --wall-row-accent: var(--module-health); }
 .wall-row--rewards      { --wall-row-accent: var(--module-rewards); }
@@ -7629,7 +7629,7 @@ button.today-cockpit__more--link {
  * die Mitte lag damit zwischen Stand und Ausstieg, nicht in der Mitte - und der
  * Ausstieg waechst beim Wecken um seine Beschriftung. Die Startknoepfe rutschten
  * dabei um 91px (gemessen 1440): wer die schlafende Wand auf „5 Min" antippte
- * (das weckt nur, wall-timer.js) und an derselben Stelle nachtippte, startete
+ * (das weckt nur, wall-timer.ts) und an derselben Stelle nachtippte, startete
  * „10 Min". Zwei gleich breite Aussenspalten halten die Mitte unbewegt, egal was
  * rechts oder links waechst. */
 .wall__foot {
@@ -7889,7 +7889,7 @@ button.today-cockpit__more--link {
  * Das ERSTE Bedienelement der Fläche, das nicht wieder hinausführt. Es steht
  * hier, weil es die Zusage des Modus nicht bricht, sondern ihren Rand markiert:
  * die Wand navigiert nicht und ändert nichts am Haushalt - ein Timer tut beides
- * nicht. Die Regel dazu steht im Kopf von `utils/wall-mode.js`.
+ * nicht. Die Regel dazu steht im Kopf von `utils/wall-mode.ts`.
  *
  * Der laufende Timer ist IMMER voll da, anders als der Ausstieg: er ist der
  * Grund, warum jemand ihn gestartet hat. Die Startknöpfe dagegen sind wie der
@@ -7971,7 +7971,7 @@ button.today-cockpit__more--link {
  * „unsichtbare, klickbare Bänder" führt; Ruhe entsteht durch Kontrast, nicht
  * durch Unsichtbarkeit. Die Beschriftung steht deshalb in Tertiärfarbe da, eine
  * Stufe unter dem Zeichen des Ausstiegs (Sekundär), ohne Kapsel. Dass der erste
- * Tipp auf eine schlafende Wand nur weckt, regelt wall-timer.js.
+ * Tipp auf eine schlafende Wand nur weckt, regelt wall-timer.ts.
  *
  * SEIT R24 EINE KAPSEL IN BODY-GROESSE (Critique G1-Wand-P3-1). Als 15px-Text
  * ohne Rand waren „3 Min" ... „30 Min" aus zwei Metern kaum zu lesen und kaum
@@ -8034,7 +8034,7 @@ button.today-cockpit__more--link {
  * LEUCHTDICHTE, nicht der Farbmodus - ein dunkles Theme leuchtet immer noch.
  * Die Absenkung macht deshalb zweierlei: der dunkle Grund wird erzwungen
  * (`data-theme="dark"` an der Wurzel, ohne die Theme-Wahl zu überschreiben -
- * utils/wall-mode.js), und die HELLE FLÄCHE VERSCHWINDET: der einzige gefüllte
+ * utils/wall-mode.ts), und die HELLE FLÄCHE VERSCHWINDET: der einzige gefüllte
  * Träger der Seite wird zur Kante, die Tinte geht eine Stufe zurück. Beides
  * bleibt AA - die Stufen sind gegen ihren echten Grund geeicht (tokens.css).
  * Was NICHT passiert: nichts wird versteckt. Wer um 06:05 vorbeigeht, liest
@@ -8175,7 +8175,7 @@ button.today-cockpit__more--link {
  * der Verwaltungsliste, als Vorschau im Formular und dort noch einmal gross. */
 /* DIE SCHRIFTFARBE IST `--color-ink-on-vivid` UND NICHT `--color-text-on-accent`.
  * Der zweite ist Weiss und traegt auf einem hellen Ton nicht: derselbe Befund,
- * der die Avatar-Initialen einmal gekostet hat (utils/contrast.js), und den der
+ * der die Avatar-Initialen einmal gekostet hat (utils/contrast.ts), und den der
  * Farbpaar-Guard hier beim ersten Anlauf mit gemessenen 2,72:1 gemeldet hat.
  * Wo eine GEWAEHLTE Farbe im Spiel ist, entscheidet ohnehin `prefersInkText`
  * im JS und setzt `--ink`; diese Zeile deckt den Fall ohne Farbe ab, in dem der
