@@ -999,7 +999,7 @@ test('der Aufklapper fuer weitere Felder heisst ueberall gleich (Critique R21, D
     assert.equal(reference.has(key), false, `${key} ist ein zweites Wort fuer "Weitere Angaben"`);
   }
   assert.equal(reference.get('modal.moreDetails'), 'Weitere Angaben');
-  const modal = readFileSync(new URL('../public/components/modal.js', import.meta.url), 'utf8');
+  const modal = readFileSync(new URL('../public/components/modal/advanced-section.ts', import.meta.url), 'utf8');
   assert.match(modal, /label \?\? t\('modal\.moreDetails'\)/, 'der Baustein nennt sich selbst "Weitere Angaben"');
 });
 
