@@ -68,7 +68,7 @@ import {
   buildMobileNavigationPayload,
   buildOrderPayload,
   kitchenGroupHidden,
-} from '../public/settings/pages/modules-navigation.ts';
+} from '../public/settings/pages/modules-navigation/rows.ts';
 import {
   buildActiveModulesPayload,
   persistHouseholdToggle,
@@ -297,10 +297,7 @@ test('das persoenliche Blatt traegt keinen haushaltweiten Schalter mehr', async 
   // genau diese Schluessel, und ein Guard, der Prosa fuer Code haelt, meldet die
   // Begruendung als Verstoss. Genau daran war die erste Fassung rot.
   const stripComments = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
-  const personal = stripComments(await readFile(
-    new URL('../public/settings/pages/modules-navigation.ts', import.meta.url),
-    'utf8',
-  ));
+  const personal = stripComments(settingsSheetSource('modules-navigation'));
   for (const marker of ['data-built-in-module-toggle', 'data-kitchen-child-toggle',
     'data-third-party-module-toggle']) {
     assert.equal(personal.includes(marker), false,
@@ -316,15 +313,8 @@ test('das persoenliche Blatt traegt keinen haushaltweiten Schalter mehr', async 
     'das persoenliche Blatt schreibt disabled_modules - das ist haushaltweit und admin-only');
   assert.match(personal, /preferences\.disabled_modules/,
     'das Blatt liest den Haushaltsstand nicht mehr - dann kann es den gesperrten Knopf nicht begruenden');
-  // Und der Save-Pfad muss die Rolle NICHT mehr kennen: eine Payload, die nicht
-  // weiss, wer sie absendet, kann auch nicht die falsche sein.
-  // Die Regel ist "der Save-Pfad kennt die Rolle nicht", nicht "die Signatur
-  // hat genau ein Argument": sie nahm spaeter die im Blatt nie gerenderten
-  // Order-Ids dazu, und daran war dieser Guard rot, ohne dass sich die
-  // Zusicherung geaendert haette.
-  assert.match(personal, /async function saveNavigationState\(list[,)]/);
-  assert.equal(/saveNavigationState\([^)]*isAdmin/.test(personal), false,
-    'der Save-Pfad kennt wieder die Rolle - dann kann er wieder die falsche Payload schicken');
+  // Dass der Save-Pfad fuer jede Rolle dieselben Schluessel schickt, misst
+  // test:settings-module-lists-browser am abgeschickten Rumpf (Admin und Mitglied).
 
   // Gegenprobe auf der anderen Seite: das adminOnly-Blatt schreibt keine
   // per-user-Schluessel.
@@ -348,26 +338,12 @@ test('das Blatt der aktiven Module liegt adminOnly in der Modul-Domaene', () => 
 });
 
 test('navigation settings leaf reuses the canonical module-order helpers', async () => {
-  const source = await readFile(
-    new URL('../public/settings/pages/modules-navigation.ts', import.meta.url),
-    'utf8',
-  );
+  const source = settingsSheetSource('modules-navigation');
   assert.match(source, /normalizeModuleOrder/);
   assert.match(source, /expandModuleOrder/);
   assert.match(source, /sortNavigationItems/);
   assert.match(source, /resolveMobileNavOrder/);
   assert.match(source, /from\s*'\/shell\/module-order\.ts'/);
-});
-
-test('navigation settings expose separate mobile slots and grouped desktop lists', async () => {
-  const source = await readFile(
-    new URL('../public/settings/pages/modules-navigation.ts', import.meta.url),
-    'utf8',
-  );
-
-  assert.match(source, /data-mobile-nav-slot/);
-  assert.match(source, /data-module-section/);
-  assert.match(source, /window\.yuvomi\?\.setMobileNavOrder/);
 });
 
 test('members only see the account and module settings domains', () => {
@@ -3122,6 +3098,28 @@ test('settingRowTemplate, formRowTemplate and settingSwitchRowTemplate draw the 
   }
 });
 
+// The switch of the navigation sheet is drawn again while it stands and holds the focus, so it is
+// a template of its own; the row it draws is the one of toggleRowHtml().
+test('switchTemplate draws the nodes of toggleRowHtml with a switch', async () => {
+  const { switchTemplate } = await import('../public/settings/components.ts');
+  const { toggleRowHtml } = await import('../public/components/toggle-row.ts');
+  const { foreign } = await import('../public/utils/lit-draw.ts');
+  const { parseHtml } = await import('./fake-dom.js');
+  /** @param {any} node @returns {string} */
+  const plain = (node) => {
+    if (node.nodeType === 3) return String(node.textContent).trim();
+    if (node.nodeType !== 1) return '';
+    return `<${node.tag}${[...node.attrs].map(([k, v]) => ` ${k}="${v}"`).sort().join('')}>${[...node.childNodes].map(plain).join('')}</${node.tag}>`;
+  };
+  const nodes = (/** @type {string} */ markup) => plain(parseHtml(`<div>${markup}</div>`).children[0]);
+  const input = '<input type="checkbox" role="switch" id="x" checked>';
+  for (const row of [{ label: 'Push & <b>' }, { label: 'Quiet', labelVisible: false, className: 'settings-module-hide' }]) {
+    const string = nodes(toggleRowHtml({ ...row, control: 'switch', checked: true, attrs: { id: 'x' } }));
+    assert.ok(string.includes('toggle__track'), 'the string row is drawn');
+    assert.equal(nodes(markupOf(switchTemplate({ ...row, input: foreign(input) }))), string, row.label);
+  }
+});
+
 // --------------------------------------------------------
 // R18 (2026-10-07): die Formularzeile - EIN Baustein fuer Einstellungen und
 // Erfassungsdialoge (utils/form-row.ts, layout.css "Formularzeile")
@@ -4301,9 +4299,9 @@ test('#2166: der Kreditdialog im Budget hat die volle Breite und behaelt "Code -
 // Optionszeilen (Label links, randlose Auswahl rechts) - vorher je Platz eine
 // Karte mit vollbreitem Feld (rund 450px fuer drei Werte).
 test('R24: die Mobil-Plaetze stehen als Optionszeilen in einem Traeger', async () => {
-  const src = await readFile(new URL('../public/settings/pages/modules-navigation.ts', import.meta.url), 'utf8');
-  const slot = src.slice(src.indexOf('function mobileSlotHtml('), src.indexOf('function desktopGroupHtml('));
-  assert.match(slot, /return settingRowHtml\(\{/, 'die Zeile der Einstellungen');
+  const src = await readFile(new URL('../public/settings/pages/modules-navigation/view.ts', import.meta.url), 'utf8');
+  const slot = src.slice(src.indexOf('function mobilePlace('), src.indexOf('function onChange('));
+  assert.match(slot, /return settingRowTemplate\(\{/, 'die Zeile der Einstellungen');
   assert.match(slot, /labelFor: id/, 'das Label benennt die Auswahl (kein aria-label-Ersatz)');
   assert.match(src, /<div class="row-carrier settings-group settings-mobile-nav-slots">/, 'ein Traeger fuer alle drei');
   const css = settingsStyles();
@@ -4347,8 +4345,6 @@ for (const broken of [null, {}]) {
 // etwa die Login-Seite eines Proxys) ist ein Ladefehler der Praeferenzen,
 // kein leeres Objekt - sonst speichert das naechste Haekchen die erfundene
 // Vorgabe ueber die gespeicherten ausgeblendeten Module und ihre Reihenfolge.
-/** @type {(nodes: any[]) => any[]} */
-const walkNodes = (nodes) => nodes.flatMap((node) => [node, ...walkNodes(node.children ?? [])]);
 for (const broken of [null, {}]) {
   test(`#3553: Navigation - eine Praeferenzen-Antwort ohne data (${JSON.stringify(broken)}) zeigt den Fehlerzustand, nicht die Vorgabe`, async () => {
     const { render } = await import('../public/settings/pages/modules-navigation.ts');
@@ -4368,20 +4364,12 @@ for (const broken of [null, {}]) {
       },
     };
     resetPreferencesCache();
-    /** @type {any[]} */
-    const appended = [];
-    let html = '';
-    const host = {
-      get html() { return html; },
-      replaceChildren() { html = ''; appended.length = 0; },
-      insertAdjacentHTML(/** @type {any} */ _pos, /** @type {string} */ markup) { html += markup; },
-      appendChild(/** @type {any} */ node) { appended.push(node); return node; },
-    };
+    const host = /** @type {any} */ (litDocument.createElement('div'));
     try {
-      await render(/** @type {any} */ (host), { user: { role: 'member' } });
-      assert.doesNotMatch(host.html, /data-module-hide=/, 'kein Ausblenden-Schalter auf einer erfundenen Vorgabe');
-      const alert = walkNodes(appended).find((/** @type {any} */ node) => node.getAttribute?.('role') === 'alert');
-      assert.ok(alert, `kein Fehler zu sehen: ${host.html}`);
+      await render(host, { user: { role: 'member' } });
+      assert.equal(host.querySelector('[data-module-hide]'), null, 'kein Ausblenden-Schalter auf einer erfundenen Vorgabe');
+      const alert = host.querySelector('[role="alert"]');
+      assert.ok(alert, `kein Fehler zu sehen: ${host.innerHTML}`);
       assert.doesNotMatch(alert.textContent, /preferences_unreadable/, 'ein Satz, nicht der interne Name');
 
       // Der Fehler bleibt nicht im Cache: die naechste lesbare Antwort zeichnet die Schalter.

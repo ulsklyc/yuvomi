@@ -238,6 +238,19 @@ test('while one change is being saved, a hiding waits its turn and a move is not
   assert.deepEqual(both.body.module_order, order.body.module_order);
 });
 
+test('a place that moves while the order is being saved is stored with the hiding that moved it (#790)', async () => {
+  await openNavigation({ mobile_nav_order: ['calendar', 'tasks', 'kitchen'] });
+  savesAll();
+  await sheet.hold('/preferences');
+  await sheet.page.focus(`${rowOf('tasks')} [data-module-handle]`);
+  await sheet.page.keyboard.press('ArrowDown');
+  await sheet.until('the order is on its way', () => /** @type {any} */ (window).__settingsHeld() === 1);
+  await sheet.click(hides('calendar'));
+  await sheet.release();
+  const [, hiding] = await sheet.writes(2);
+  assert.deepEqual([hiding.body.hidden_modules, hiding.body.mobile_nav_order], [['calendar'], await slots()], 'what the bar shows is what is saved');
+});
+
 test('my three places below: each module once, a change saves all three, a failure keeps them usable', async () => {
   await openNavigation({ mobile_nav_order: ['notes', 'tasks', 'calendar'], hidden_modules: ['contacts'] });
   assert.deepEqual(await slots(), ['notes', 'tasks', 'calendar']);

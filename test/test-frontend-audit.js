@@ -7043,7 +7043,7 @@ test('global navigation derives exactly one Kitchen destination', () => {
 });
 
 test('navigation settings leaf reuses the canonical module-order helpers', () => {
-  const leaf = read('../public/settings/pages/modules-navigation.ts');
+  const leaf = settingsSheetSource('modules-navigation');
 
   assert.match(leaf, /import\s*\{[^}]*normalizeModuleOrder[^}]*\}\s*from\s*'\/shell\/module-order\.ts'/s);
   assert.match(leaf, /import\s*\{[^}]*expandModuleOrder[^}]*\}\s*from\s*'\/shell\/module-order\.ts'/s);
@@ -10182,7 +10182,7 @@ test('Inventar und Kontakte folgen der Kopfregel mobil: ein Werkzeugmenue, Suche
 test('documents and navigation settings use progressive disclosure instead of stacked control cards', () => {
   const documentsPage = pageSource('documents');
   const documentsCss = read('../public/styles/documents.css');
-  const navigationPage = read('../public/settings/pages/modules-navigation.ts');
+  const navigationPage = settingsSheetSource('modules-navigation');
   const settingsCss = settingsStyles();
 
   // Dokumente folgen dem Kontakte-Muster (Issue #506): Filter leben in einer
@@ -10211,7 +10211,7 @@ test('documents and navigation settings use progressive disclosure instead of st
 
 test('birthday and navigation headings keep a sequential hierarchy', () => {
   const birthdays = read('../public/pages/birthdays.js');
-  const navigation = read('../public/settings/pages/modules-navigation.ts');
+  const navigation = settingsSheetSource('modules-navigation');
 
   // pageTitleFrame(): the lit twin of renderPageTitle (utils/page-frame.ts).
   assert.match(birthdays, /<h1 class="page-toolbar__title">|renderPageTitle\s*\(|pageTitleFrame\s*\(/);
@@ -11622,10 +11622,10 @@ test('der neutralisierte Modal-Footer ist eine Klasse, kein Inline-Style', () =>
 // und nackte Checkboxen (Critique 2026-07-27). Ursache war die Lücke im
 // Komponenten-Set - solange `components.js` keinen Schalter anbot, erfand jedes
 // neue Blatt eine weitere Variante.
-test('Settings-Schalter kommen aus createToggleRow, nicht aus handgeschriebenem Markup', () => {
+test('Settings-Schalter kommen aus toggleRowHtml oder switchTemplate, nicht aus handgeschriebenem Markup', () => {
   const components = read('../public/settings/components.ts');
   assert.match(read('../public/components/toggle-row.ts'), /export function toggleRowHtml\(/);
-  assert.match(components, /export function createToggleRow\(/);
+  assert.match(components, /export function switchTemplate\(/);
 
   const offenders = [];
   for (const path of walkFrontendFiles('../public/settings/')) {
@@ -11644,7 +11644,7 @@ test('Settings-Schalter kommen aus createToggleRow, nicht aus handgeschriebenem 
       }
     }
   }
-  assert.deepEqual(offenders, [], 'Schalter über toggleRowHtml()/createToggleRow() bauen');
+  assert.deepEqual(offenders, [], 'Schalter über toggleRowHtml()/switchTemplate() bauen');
 
   // Und die tote Klasse darf nicht zurückkommen: `settings-notice` stand in
   // admin-email im Markup, ohne je in public/styles/ definiert zu sein.
@@ -16460,8 +16460,8 @@ test('ein Modul fuehrt EIN Zeichen, und die Zuordnung steht an einer Stelle', ()
   const moduleOrder = read('../public/shell/module-order.ts');
   assert.doesNotMatch(moduleOrder, /icon:/,
     'BUILT_IN_MODULES/KITCHEN_CHILD_ICONS fuehren wieder eigene Zeichen - das war die vierte Abschrift');
-  for (const leaf of ['modules-active.ts', 'modules-navigation.ts']) {
-    assert.match(read(`../public/settings/pages/${leaf}`), /MODULE_ICON/,
+  for (const leaf of ['modules-active', 'modules-navigation']) {
+    assert.match(settingsSheetSource(leaf), /MODULE_ICON/,
       `${leaf} holt die Modulzeichen aus MODULE_ICON`);
   }
 });
