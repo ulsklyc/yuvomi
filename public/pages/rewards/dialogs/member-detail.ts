@@ -15,8 +15,7 @@ import { openRedeemModal } from './redeem.ts';
 import type { LedgerRow } from '../types.ts';
 
 export async function openMemberDetail(memberId: number) {
-  const member = balances().find((b) => b.id === memberId);
-  if (!member) return;
+  if (!balances().some((b) => b.id === memberId)) return;
   // Kommt die Antwort erst, nachdem der Nutzer einen anderen Dialog geoeffnet
   // oder die Seite verlassen hat, geht dieser Dialog nicht mehr auf (#1997).
   const wish = beginModalOpen();
@@ -26,6 +25,9 @@ export async function openMemberDetail(memberId: number) {
     ledger = res.data || [];
   } catch { /* Historie optional */ }
   if (wish.aborted) return;
+  // Read after the wait: a goal chosen on the card meanwhile is part of it.
+  const member = balances().find((b) => b.id === memberId);
+  if (!member) return;
   const hint = nextRewardHint(member);
   const rows = ledger.length ? ledger.map((row) => {
     const positive = row.delta > 0;

@@ -495,10 +495,12 @@ test('#1359: two quick choices are stored one after the other, the last one wins
 });
 
 test('#1359: the chooser in the dialog has its own label, and after a refusal it shows what is stored', async () => {
+  const options = emmaPage(12, ZOO.id, { ledger: [] });
   await withRewards({
-    ...emmaPage(12, ZOO.id, { ledger: [] }),
+    ...options,
     put: async (_path, body) => {
       if (body.catalog_id === KINO.id) throw Object.assign(new Error('sold out'), { status: 409, data: { reason: 'out_of_stock' } });
+      /** @type {any} */ (options.overview).balances[0].goal_id = body.catalog_id;
       return { data: {} };
     },
   }, async (page) => {
@@ -530,5 +532,57 @@ test('#1359: the chooser in the dialog has its own label, and after a refusal it
     choose(select, '8');
     await later();
     assert.match(one(dialog, '.rw-detail-hint').textContent, /Ice cream/);
+  });
+});
+
+test('#1359: the card and the dialog of one member show the same goal, whoever sent the choice', async () => {
+  const options = emmaPage(12, ZOO.id, { ledger: [] });
+  const row = /** @type {any} */ (options.overview).balances[0];
+  /** @type {(() => void)[]} */
+  const open = [];
+  await withRewards({
+    ...options,
+    put: async (_path, body) => {
+      await new Promise((resolve) => { open.push(() => resolve(undefined)); });
+      if (body.catalog_id === KINO.id) throw Object.assign(new Error('sold out'), { status: 409, data: { reason: 'out_of_stock' } });
+      row.goal_id = body.catalog_id;
+      return { data: {} };
+    },
+  }, async (page) => {
+    /** @type {FakeEl | null} */
+    let panel = null;
+    hooks.__openModal = (/** @type {any} */ opts) => {
+      panel = page.doc.createElement('div');
+      page.doc.body.append(panel);
+      opts.mount(panel);
+      opts.onSave(panel);
+    };
+    const answer = async () => { open.shift()?.(); await later(); };
+    const card = () => one(page.container, '.rw-own select[data-goal-for="2"]');
+    // The dialog opens while the choice made on the card is still on its way.
+    choose(card(), '8');
+    await page.tap('.rw-own__history');
+    const dialog = /** @type {FakeEl} */ (/** @type {unknown} */ (panel));
+    const field = one(dialog, 'select[data-goal-for="2"]');
+    const hint = () => one(dialog, '.rw-detail-hint').textContent;
+    await answer();
+    assert.equal(field.value, '8', 'the dialog follows the choice of the card');
+    assert.match(hint(), /Ice cream/);
+
+    // A choice in the dialog, sent by the run the card started.
+    choose(card(), '9');
+    choose(field, '8');
+    await answer();
+    await answer();
+    assert.deepEqual([card().value, field.value], ['8', '8']);
+    assert.match(hint(), /Ice cream/);
+
+    // The same, refused: both fields go back to what is stored.
+    choose(card(), '9');
+    choose(field, '7');
+    await answer();
+    await answer();
+    assert.deepEqual([card().value, field.value], ['9', '9']);
+    assert.match(hint(), /Zoo/);
   });
 });

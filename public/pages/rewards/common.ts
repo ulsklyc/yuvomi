@@ -292,40 +292,55 @@ export function goalPicker(member: RewardMember, place: 'card' | 'dialog' = 'car
     </div>`;
 }
 
+/** What a place shows besides the field itself (the line above it in the dialog). */
+const goalShown = new WeakMap<HTMLSelectElement, (goalId: number | null) => void>();
+
 /**
- * Stores a choice made in any goalPicker() under `root`, redraws the tab and reports to `saved`.
+ * Every field of this member shows what is stored: the card and the dialog over it
+ * can both be on the page, and the redraw of the tab reaches only the card.
+ */
+function syncGoalPickers(memberId: number) {
+  const stored = balances().find((b) => b.id === memberId)?.goal_id ?? null;
+  document.querySelectorAll<HTMLSelectElement>(`select[data-goal-for="${memberId}"]`).forEach((select) => {
+    // A sold-out goal is no option: the field then says "automatic", as goalPicker() does.
+    select.value = stored !== null && [...select.options].some((o) => o.value === String(stored)) ? String(stored) : '';
+    goalShown.get(select)?.(stored);
+  });
+}
+
+/**
+ * Stores a choice made in any goalPicker() under `root` and redraws the tab; `shown`
+ * hears what is stored, whichever field the choice came from.
  *
  * One write at a time per member: arrow keys on a closed select fire a `change` per
  * step, and of two writes under way the older one could arrive last. A choice made
  * meanwhile waits, and only the latest one is sent.
  */
-export function wireGoalPickers(root: ParentNode, saved: (goalId: number | null) => void = () => {}) {
+export function wireGoalPickers(root: ParentNode, shown: (goalId: number | null) => void = () => {}) {
   root.querySelectorAll<HTMLSelectElement>('select[data-goal-for]').forEach((select) => {
     const memberId = Number(select.dataset.goalFor);
-    let stored = select.value;
+    goalShown.set(select, shown);
     select.addEventListener('change', async () => {
       goalWanted.set(memberId, select.value ? Number(select.value) : null);
       if (goalWriting.has(memberId)) return;
       goalWriting.add(memberId);
       try {
         while (goalWanted.has(memberId)) {
+          const goalId = goalWanted.get(memberId) ?? null;
+          goalWanted.delete(memberId);
           try {
-            while (goalWanted.has(memberId)) {
-              const goalId = goalWanted.get(memberId) ?? null;
-              goalWanted.delete(memberId);
-              await api.put(`/rewards/participants/${memberId}/goal`, { catalog_id: goalId });
-              stored = goalId === null ? '' : String(goalId);
-              saved(goalId);
-            }
+            await api.put(`/rewards/participants/${memberId}/goal`, { catalog_id: goalId });
+            const member = balances().find((b) => b.id === memberId);
+            if (member) member.goal_id = goalId;
           } catch (err) {
-            // The tab is redrawn below, a dialog is not: the field goes back to what is
-            // stored, unless the next choice is already waiting.
-            if (!goalWanted.has(memberId)) select.value = stored;
             toast(rewardsErrorSentence(err), 'danger');
           }
-          const hadFocus = document.activeElement?.id === select.id;
+          if (goalWanted.has(memberId)) continue;
+          const active = document.activeElement as HTMLElement | null;
+          const focused = active?.dataset?.goalFor === String(memberId) ? active.id : '';
           await rewardsHooks.refreshActiveTab();
-          if (hadFocus && document.activeElement?.id !== select.id) document.getElementById(select.id)?.focus({ preventScroll: true });
+          if (focused && document.activeElement?.id !== focused) document.getElementById(focused)?.focus({ preventScroll: true });
+          if (!goalWanted.has(memberId)) syncGoalPickers(memberId);
         }
       } finally {
         goalWriting.delete(memberId);
