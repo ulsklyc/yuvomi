@@ -2918,6 +2918,7 @@
         "holidaySyncBtn": "立即同步",
         "holidaySynced": "節假日已同步。",
         "holidaySyncError": "同步失敗。",
+        "holidaySyncIncomplete": "部分節假日無法載入。稍後會自動重試。",
         "holidayLastSync": "上次同步：{{date}}",
         "holidayNeverSynced": "尚未同步",
         "holidayCountryRequired": "請先選擇一個國家/地區。",

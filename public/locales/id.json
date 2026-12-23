@@ -2936,6 +2936,7 @@
         "holidaySyncBtn": "Sinkronkan sekarang",
         "holidaySynced": "Hari libur disinkronkan.",
         "holidaySyncError": "Sinkronisasi gagal.",
+        "holidaySyncIncomplete": "Tidak semua hari libur dapat dimuat. Nanti akan dicoba lagi secara otomatis.",
         "holidayLastSync": "Terakhir: {{date}}",
         "holidayNeverSynced": "Belum disinkronkan",
         "holidayCountryRequired": "Pilih negara terlebih dahulu.",

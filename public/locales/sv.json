@@ -2918,6 +2918,7 @@
         "holidaySyncBtn": "Synkronisera nu",
         "holidaySynced": "Helgdagar synkroniserade.",
         "holidaySyncError": "Synkronisering misslyckades.",
+        "holidaySyncIncomplete": "Alla helgdagar kunde inte laddas. Ett nytt försök görs automatiskt senare.",
         "holidayLastSync": "Senaste synkronisering: {{date}}",
         "holidayNeverSynced": "Inte synkroniserat ännu",
         "holidayCountryRequired": "Välj ett land först.",
