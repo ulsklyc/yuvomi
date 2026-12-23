@@ -137,3 +137,26 @@ test('every sheet under public/styles joins, and none is left as a list', () => 
   assert.ok(sheets.length >= 40, `only ${sheets.length} sheets read`);
   for (const sheet of sheets) assert.match(readStylesheet(join(STYLES, sheet)), /@layer [\w-]+ \{/, sheet);
 });
+
+// --------------------------------------------------------
+// Ratchets: what the cut won must not grow back
+// --------------------------------------------------------
+
+/** Every .css file of public/styles as it lies in the source: lists, parts and uncut sheets. */
+const SOURCES = readdirSync(STYLES, { recursive: true }).map(String).filter((f) => f.endsWith('.css')).sort()
+  .map((file) => ({ file, css: readFileSync(join(STYLES, file), 'utf8') }));
+
+test('no CSS file reaches 1500 lines', () => {
+  const LIMIT = 1500;
+  /** @type {Record<string, string>} cut later, with the reason; an entry that is short enough goes */
+  const LATER = { 'settings.css': 'the open settings pull requests of R1 and R2 change it; cut with the layers in the next step of R6' };
+  assert.ok(SOURCES.length >= 100, `only ${SOURCES.length} files read`);
+  const lines = (/** @type {string} */ css) => css.split('\n').length - 1;
+  const long = SOURCES.filter(({ css }) => lines(css) >= LIMIT).map(({ file }) => file);
+  assert.deepEqual(long, Object.keys(LATER), 'cut a long sheet into parts (CONTRIBUTING.md), and strike an exemption that is no longer needed');
+});
+
+test('the number of !important only sinks', () => {
+  const found = SOURCES.flatMap(({ file, css }) => (css.replace(/\/\*[\s\S]*?\*\//g, '').match(/!\s*important/g) ?? []).map(() => file));
+  assert.equal(found.length, 15, `a rule wins by its layer, not by !important; if one went, lower the number here: ${found.join(', ')}`);
+});
