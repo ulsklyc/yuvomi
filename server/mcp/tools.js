@@ -572,7 +572,7 @@ function jsonBody(payload) {
 
 // #2744: dieselbe Typkoerzierung wie bei `payload` (#599), hier für `path_params`
 // und `query`. Ein Client, der jedes objektwertige Tool-Argument gleich behandelt,
-// schickt sie als JSON-Text — `renderPath()` suchte dann `"itemId"` auf einem
+// schickt sie als JSON-Text - `renderPath()` suchte dann `"itemId"` auf einem
 // String statt einem Objekt und meldete "Missing path parameter", ohne dass
 // `path_params` wirklich fehlte.
 /**
