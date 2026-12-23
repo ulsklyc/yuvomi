@@ -26,6 +26,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Leaving the shift plan while it is loading no longer shows its error on the way to the next
   page.** If the load failed after you had already chosen another page, "Something went wrong"
   appeared under the address of that page and stayed until it had loaded.
+- **The close button of the fasting settings no longer moves while a change is saved** (#3557). The
+  "Saved" line took up space only once it had text, so the sheet grew when the answer arrived and a
+  click could miss the button. The buttons below the goal on the fasting page stay in place too.
 - **The wall tablet settings no longer claim there is no tablet when the list cannot be loaded**
   (#3431). After a failed load the page said "No wall tablet created yet.", as in a household
   without one. It now says why the list is missing and offers another try.
