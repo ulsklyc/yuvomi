@@ -250,6 +250,61 @@ test('#3339/3: a stock unknown in front of the step: a notice is parked, and the
   }
 });
 
+test('#3594: pagehide with nothing ahead still parks a notice, not just behind a take or an undo', async () => {
+  try {
+    const page = stage(250);
+    const server = stubServer(250);
+    P.setUserForTest(4);
+    P.setQuantityDebounceMsForTest(200);
+    P.adjustQuantity(butter(), -1, page.row);
+    assert.equal(WQ.runningWrite(BUTTER_ID), null, 'nothing sent yet: flush() finds nothing ahead');
+    P.intents.get(BUTTER_ID).flush();
+    const list = parked();
+    assert.equal(list.length, 1, 'a step sent with nothing in front is still at risk of a late answer (#3594)');
+    const { at, ...entry } = list[0];
+    assert.equal(typeof at, 'number');
+    assert.deepEqual(entry, { batch: BUTTER_ID, notice: true, user: 4, page: P.pageInstance });
+    await until(quiet(server), 'the step to settle');
+  } finally {
+    cleanup();
+  }
+});
+
+test('#3594: a notice left by a step sent with nothing ahead is told on the next load, like any other', async () => {
+  try {
+    const page = stage(220, 2);
+    const server = stubServer(250, 3);
+    P.setUserForTest(4);
+    storage.set(OUTBOX, JSON.stringify([{ batch: BUTTER_ID, notice: true, at: 1_000_000, user: 4, page: 'an-earlier-load' }]));
+    await P.loadPantry();
+    P.replayParkedSteps(1_000_000 + 60_000);
+    await drain();
+    assert.deepEqual(server.log, [], 'a notice writes nothing, even where the stock would fit');
+    assert.equal(page.toasts.length, 1);
+    assert.equal(page.toasts[0].msg, 'pantry.parkedStepDropped{"name":"Butter"}');
+    assert.deepEqual(parked(), []);
+  } finally {
+    cleanup();
+  }
+});
+
+test('#3594: pagehide with nothing ahead, answered 200 while the page lives on: the notice is void', async () => {
+  try {
+    const page = stage(250);
+    const server = stubServer(250);
+    P.setUserForTest(4);
+    P.setQuantityDebounceMsForTest(200);
+    P.adjustQuantity(butter(), -1, page.row);
+    P.intents.get(BUTTER_ID).flush();
+    assert.equal(parked().length, 1, 'parked while the answer is outstanding');
+    await until(quiet(server), 'the step to settle');
+    assert.deepEqual(server.log, ['patch 150 keepalive']);
+    assert.deepEqual(parked(), [], 'the answer was read: nothing left for the next load');
+  } finally {
+    cleanup();
+  }
+});
+
 test('#3339/3: render() takes the signed-in user from the router: a step parked by another user is never written', async () => {
   const { litDocument } = await import('./lit-markup.js');
   const pantry = await import('../public/pages/pantry/index.ts');

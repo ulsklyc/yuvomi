@@ -165,10 +165,6 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
       running.expectedVersion = expectedVersion;
       running.keepalive = own.keepalive;
       sentWithKeepalive = own.keepalive;
-      // The step goes out, so the page lives: what it parked for this batch on
-      // a pagehide (outbox.ts) is void, this write decides. Not before: a page
-      // that dies in a return above, or while it reads, keeps the entry.
-      unparkStep(item.id);
       // keepalive once the page is going (flush): the request has to outlive
       // the document, the browser would end it with the page otherwise.
       const patchOpts = own.keepalive ? { keepalive: true, signal } : { signal };
@@ -219,6 +215,11 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
       // A 200 whose body broke off comes out of apiFetch() as `null`: booked
       // or not, nothing was read. An open outcome, as for take and undo (#3417).
       if (!res?.data) throw Object.assign(new Error('The step answered without a readable receipt.'), { status: 0 });
+      // The answer was read, so the page lives: what it parked for this batch
+      // on a pagehide (outbox.ts) is void, this write decided (#3339/3,
+      // #3594). Not earlier: a page that dies before the answer is read keeps
+      // the entry, for the next load to tell the user.
+      unparkStep(item.id);
       // Ueberholt: ein spaeterer Schritt hat die Absicht ersetzt, sein Ausgang
       // entscheidet. Der Server steht trotzdem auf `sending` - das gehoert in den
       // SERVERSTAND, damit ein Fehlschlag des spaeteren nicht daran vorbei
@@ -325,10 +326,16 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
       // step. It is parked for the next load, which decides it against the
       // stock (outbox.ts). Only behind exactly that one booking, with the
       // stock known: then the next load can tell where the booking leaves it.
-      // Anything else in front - more writes, a stock nobody knows, or a step
-      // before this one whose outcome is still open (`sent`, #3417) - and
-      // the next load cannot tell where the step belongs: it parks a notice,
-      // never written, only told (outbox.ts, PantryParkedNotice).
+      // Anything else - more writes, a stock nobody knows, a step before this
+      // one whose outcome is still open (`sent`, #3417), or NOTHING in front
+      // at all - and the next load cannot tell where the step belongs, or
+      // whether it ever landed: it parks a notice, never written, only told
+      // (outbox.ts, PantryParkedNotice). Nothing in front means `send()` below
+      // goes out on its own right away; the keepalive request still has to
+      // reach the server and come back before the page is fully gone, and a
+      // refusal (409) that answers after that would otherwise vanish with no
+      // word to the user (#3594) - the notice is cleared once this page reads
+      // that answer, win or lose (unparkStep above, and in fail()).
       const ahead = runningWrite(item.id);
       if (ahead && (ahead.kind === 'take' || ahead.kind === 'undo') && ahead.amount != null
         && !unknownStock.has(item.id) && !intent.sent.length && writesBehind(item.id) === (queued ? 1 : 0)) {
@@ -342,7 +349,7 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
           at: Date.now(),
           user: pantryMod._userId,
         });
-      } else if (ahead) {
+      } else {
         parkStep({ batch: item.id, notice: true, at: Date.now(), user: pantryMod._userId });
       }
       send();
