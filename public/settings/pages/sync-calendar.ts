@@ -94,6 +94,7 @@ type CalDAVAccount = {
   name: string;
   caldavUrl?: string | null;
   lastSync?: string | null;
+  lastError?: string | null;
   eventCount: number;
 };
 
@@ -631,8 +632,17 @@ function renderCalDAVAccount(container: HTMLElement, account: CalDAVAccount, cal
   syncBtn.addEventListener('click', async () => {
     syncBtn.disabled = true;
     try {
-      await api.post('/calendar/caldav/sync');
-      showToast(t('settings.caldavSyncSuccess'), 'success');
+      const res = await api.post('/calendar/caldav/sync');
+      // '/caldav/sync' läuft über ALLE Konten; nur ein 2xx heisst noch nicht,
+      // dass dieses Konto durchkam (#3530) - ein falsches Passwort scheitert
+      // weiterhin bei jedem Lauf, zeigte bisher aber trotzdem den grünen Toast.
+      const failed: { id: number; reason: string }[] = res.data?.failedAccounts || [];
+      const ownFailure = failed.find((f) => f.id === account.id);
+      if (ownFailure) {
+        showToast(t('settings.syncErrorDetail', { error: ownFailure.reason }), 'danger');
+      } else {
+        showToast(t('settings.caldavSyncSuccess'), 'success');
+      }
       await reloadAfterSave(() => refresh());
     } catch (err) {
       showToast(errorSentence(err, 'settings.caldavSyncFailed'), 'danger');
@@ -640,13 +650,17 @@ function renderCalDAVAccount(container: HTMLElement, account: CalDAVAccount, cal
     }
   });
 
-  card.appendChild(createStatusSummary({
+  const summary = createStatusSummary({
     title: account.name,
-    status: account.lastSync ? t('settings.connected') : t('settings.notConnected'),
+    status: account.lastError ? t('settings.syncPartiallyFailed')
+      : (account.lastSync ? t('settings.connected') : t('settings.notConnected')),
     details,
     action: syncBtn,
-    tone: account.lastSync ? 'success' : 'neutral',
-  }));
+    tone: account.lastError ? 'danger' : (account.lastSync ? 'success' : 'neutral'),
+  });
+  card.appendChild(summary);
+  const statusEl = summary.querySelector('.settings-status-summary__status');
+  if (statusEl) appendSyncError(statusEl as HTMLElement, account.lastError);
 
   card.appendChild(buildCalendarList(account, calendars));
 

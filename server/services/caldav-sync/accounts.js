@@ -211,7 +211,7 @@ export async function addAccount(conn, name, caldavUrl, username, password, { cr
 /** @param {Connection} conn */
 export function listAccounts(conn) {
   const accounts = conn.prepare(`
-    SELECT id, name, caldav_url, username, created_at, last_sync
+    SELECT id, name, caldav_url, username, created_at, last_sync, last_error, last_error_at
     FROM caldav_accounts
     ORDER BY created_at DESC
   `).all();
@@ -224,6 +224,10 @@ export function listAccounts(conn) {
     username: acc.username,
     createdAt: acc.created_at,
     lastSync: acc.last_sync,
+    // #3530: NULL heisst "der letzte Lauf war sauber" - wie bei CardDAV
+    // (carddav_accounts.last_error, Migration 93).
+    lastError: acc.last_error ?? null,
+    lastErrorAt: acc.last_error_at ?? null,
     // Für die Rückfrage vor dem Löschen des Kontos (#732) - dieselbe Zahl, die
     // der Nutzer danach vermissen würde.
     eventCount: countAccountEvents(conn, acc.id),

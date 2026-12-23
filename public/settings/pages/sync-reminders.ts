@@ -18,6 +18,7 @@ type CaldavAccount = {
   name: string;
   caldavUrl: string | null;
   lastSync: string | null;
+  lastError?: string | null;
 };
 
 type ReminderList = {
@@ -227,12 +228,22 @@ function renderAccount(container: HTMLElement, account: CaldavAccount, reminderL
   }));
   details.push(lastSyncDetail(account.lastSync));
 
-  card.appendChild(createStatusSummary({
+  const summary = createStatusSummary({
     title: account.name,
-    status: account.lastSync ? t('settings.connected') : t('settings.notConnected'),
+    status: account.lastError ? t('settings.syncPartiallyFailed')
+      : (account.lastSync ? t('settings.connected') : t('settings.notConnected')),
     details,
-    tone: account.lastSync ? 'success' : 'neutral',
-  }));
+    tone: account.lastError ? 'danger' : (account.lastSync ? 'success' : 'neutral'),
+  });
+  card.appendChild(summary);
+  // Derselbe Fehler steht schon am Termin-Sync dieses Kontos (sync-calendar.ts);
+  // beide Sync-Richtungen teilen caldav_accounts.last_error (#3530).
+  if (account.lastError) {
+    const statusEl = summary.querySelector('.settings-status-summary__status');
+    const inlineError = createInlineError(t('settings.syncErrorDetail', { error: account.lastError }));
+    if (statusEl) statusEl.insertAdjacentElement('afterend', inlineError);
+    else card.appendChild(inlineError);
+  }
 
   if (isICloudAccount(account.caldavUrl)) {
     const note = document.createElement('p');
@@ -337,8 +348,15 @@ function bindSyncButton(container: HTMLElement) {
   syncBtn.addEventListener('click', async () => {
     syncBtn.disabled = true;
     try {
-      await api.post('/calendar/caldav/reminders/sync');
-      showToast(t('settings.reminderSyncSuccess'), 'success');
+      const res = await api.post('/calendar/caldav/reminders/sync');
+      // Ein 2xx heisst noch nicht "alle Konten liefen durch" (#3530) - ein
+      // falsches Passwort scheitert bei jedem Lauf, zeigte bisher aber
+      // trotzdem den gruenen Toast.
+      if (res.data?.failedAccounts?.length) {
+        showToast(t('settings.syncPartiallyFailed'), 'danger');
+      } else {
+        showToast(t('settings.reminderSyncSuccess'), 'success');
+      }
       await reloadAfterSave(() => loadAccounts(container));
     } catch (err) {
       showToast(errorSentence(err, 'settings.reminderSyncFailed'), 'danger');

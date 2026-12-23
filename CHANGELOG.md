@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **A CalDAV account whose sign-in the server refuses no longer looks connected** (#3530). A sync
+  that fails for an account - wrong password after a change on the server, included - used to show
+  only in the server log: the account card kept saying "Connected" (only its last-synced date
+  stopped moving), and "Sync now" still showed a success toast. Both the calendar and the reminders
+  (VTODO) sync now keep the account's last error and when it happened, surfaced on the account card
+  and in `GET /calendar/caldav/accounts` and `GET /calendar/caldav/{sync,reminders}/status`, and
+  `POST /calendar/caldav/{sync,reminders/}sync` names every account that failed in `failedAccounts`
+  so "Sync now" shows the real outcome instead of a blanket success.
+
 ## [2.101.1] - 2026-12-23
 
 ### Changed

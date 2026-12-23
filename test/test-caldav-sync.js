@@ -7,7 +7,7 @@ import { describe, it, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { withTransaction } from './helpers/schema-db.js';
-import { toICSDatetime, sync, getCalendars, updateAccount, updateCalendarSelection, deleteAccount, countAccountEvents, addAccount } from '../server/services/caldav-sync.js';
+import { toICSDatetime, sync, getCalendars, updateAccount, updateCalendarSelection, deleteAccount, countAccountEvents, addAccount, listAccounts, getStatus } from '../server/services/caldav-sync.js';
 import { pruneDeletedEvents } from '../server/services/calendar-prune.js';
 import { _setTestDatabase, _resetTestDatabase, get as getDb } from '../server/db.js';
 
@@ -884,7 +884,7 @@ describe('CalDAV: No-op-Syncs bleiben im Standard-Log-Level still', () => {
     try {
       const lines = await captureConsole(async () => {
         const res = await sync();
-        assert.deepStrictEqual(res, { success: true, syncedAccounts: 0, syncedEvents: 0 });
+        assert.deepStrictEqual(res, { success: true, syncedAccounts: 0, syncedEvents: 0, failedAccounts: [] });
       });
       assert.deepStrictEqual(lines.info, []);
     } finally {
@@ -2825,6 +2825,163 @@ describe('CalDAV: neue Kalender sind opt-in (#732)', () => {
       const refreshed = await getCalendars(getDb(), 1, { refresh: true, createClient: client });
       const state = Object.fromEntries(refreshed.map((c) => [c.calendarName, c.enabled]));
       assert.deepEqual(state, { Privat: true, Arbeit: false, Feiertage: false });
+    } finally {
+      _resetTestDatabase();
+      d.close();
+    }
+  });
+});
+
+// --------------------------------------------------------
+// #3530: ein Konto, dessen Zugangsdaten der Server nicht mehr annimmt (z.B.
+// nach einem Passwortwechsel dort), scheiterte bisher bei jedem Lauf, ohne
+// dass irgendetwas ausser dem Server-Log davon erzaehlte - die Karte zeigte
+// weiter "Connected", "Jetzt synchronisieren" einen gruenen Erfolg.
+// --------------------------------------------------------
+describe('CalDAV: ein gescheitertes Konto bleibt nicht nur im Log stehen (#3530)', () => {
+  const CALENDAR_URL = 'https://dav.example/cal-1/';
+
+  function buildDb() {
+    const d = new DatabaseSync(':memory:');
+    d.exec(`
+      CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT, display_name TEXT);
+      INSERT INTO users (display_name) VALUES ('Owner');
+
+      CREATE TABLE sync_config (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+      CREATE TABLE caldav_accounts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT, caldav_url TEXT, username TEXT, password TEXT,
+        created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+        last_sync TEXT, last_error TEXT, last_error_at TEXT
+      );
+      CREATE TABLE caldav_calendar_selection (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        account_id INTEGER, calendar_url TEXT, calendar_name TEXT,
+        calendar_color TEXT, enabled INTEGER NOT NULL DEFAULT 1,
+        writable INTEGER
+      );
+      CREATE TABLE external_calendars (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        source TEXT NOT NULL, external_id TEXT NOT NULL, name TEXT, color TEXT,
+        default_assignee_user_id INTEGER,
+        UNIQUE(source, external_id)
+      );
+      CREATE TABLE external_calendar_assignees (calendar_id INTEGER NOT NULL, user_id INTEGER NOT NULL, position INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (calendar_id, user_id));
+      CREATE TABLE calendar_events (
+        seen_on_server INTEGER NOT NULL DEFAULT 1,
+        provider_status TEXT,
+        caldav_account_id INTEGER REFERENCES caldav_accounts(id) ON DELETE SET NULL,
+        created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        title TEXT NOT NULL, description TEXT,
+        start_datetime TEXT, end_datetime TEXT, all_day INTEGER NOT NULL DEFAULT 0,
+        location TEXT, color TEXT, recurrence_rule TEXT, tzid TEXT,
+        external_calendar_id TEXT, external_source TEXT,
+        calendar_ref_id INTEGER, created_by INTEGER,
+        user_modified INTEGER NOT NULL DEFAULT 0, assigned_to INTEGER,
+        color_modified INTEGER NOT NULL DEFAULT 0,
+        series_authored INTEGER NOT NULL DEFAULT 0,
+        outbound_snapshot TEXT,
+        target_caldav_account_id INTEGER, target_caldav_calendar_url TEXT,
+        outbound_dirty INTEGER NOT NULL DEFAULT 0,
+        outbound_attempts INTEGER NOT NULL DEFAULT 0,
+        outbound_move_to TEXT,
+        external_object_url TEXT
+      );
+      CREATE TABLE calendar_pending_deletions (
+        caldav_account_id INTEGER REFERENCES caldav_accounts(id) ON DELETE CASCADE,
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        source TEXT NOT NULL,
+        calendar_external_id TEXT NOT NULL,
+        event_external_id TEXT NOT NULL,
+        attempts INTEGER NOT NULL DEFAULT 0,
+        last_error TEXT,
+        created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+        object_url TEXT,
+        etag TEXT,
+        UNIQUE(source, calendar_external_id, event_external_id)
+      );
+      CREATE TABLE caldav_upload_attempts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        source TEXT NOT NULL,
+        account_id INTEGER REFERENCES caldav_accounts(id) ON DELETE CASCADE,
+        kind TEXT NOT NULL, row_id INTEGER NOT NULL,
+        collection_url TEXT NOT NULL, uid TEXT NOT NULL, object_url TEXT NOT NULL,
+        created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+      );
+      CREATE UNIQUE INDEX idx_caldav_upload_attempts_place
+        ON caldav_upload_attempts(source, COALESCE(account_id, 0), kind, row_id, collection_url);
+      CREATE TABLE event_assignments (
+        event_id INTEGER, user_id INTEGER, UNIQUE(event_id, user_id)
+      );
+      CREATE TABLE calendar_event_exceptions (
+        event_id INTEGER NOT NULL, exception_date TEXT NOT NULL,
+        PRIMARY KEY (event_id, exception_date)
+      );
+
+      INSERT INTO caldav_accounts (name, caldav_url, username, password)
+        VALUES ('Radicale', 'https://dav.example/', 'u', 'p');
+      INSERT INTO caldav_calendar_selection
+        (account_id, calendar_url, calendar_name, calendar_color, enabled)
+        VALUES (1, '${CALENDAR_URL}', 'Cal 1', '#4A90E2', 1);
+    `);
+    return d;
+  }
+
+  // Wie ein Server, der die gespeicherten Zugangsdaten nicht mehr annimmt:
+  // fetchCalendars() wirft, bevor irgendetwas abgerufen wird.
+  function unauthorizedClient() {
+    return async () => ({
+      fetchCalendars: async () => { throw new Error('401 Unauthorized'); },
+    });
+  }
+
+  function workingClient() {
+    return async () => ({
+      fetchCalendars:       async () => [{ url: CALENDAR_URL, displayName: 'Cal 1' }],
+      fetchCalendarObjects: async () => [],
+      createCalendarObject: async () => ({}),
+    });
+  }
+
+  it('haelt ein 401 am Konto fest und meldet es aus sync() heraus', async () => {
+    const d = buildDb();
+    _setTestDatabase(d);
+    try {
+      const result = await sync({ createClient: unauthorizedClient() });
+
+      assert.equal(result.syncedAccounts, 0, 'kein Konto lief durch');
+      assert.equal(result.failedAccounts.length, 1, 'das Konto steht in failedAccounts');
+      assert.equal(result.failedAccounts[0].id, 1);
+      assert.match(result.failedAccounts[0].reason, /401/);
+
+      const accounts = await listAccounts(d);
+      assert.equal(accounts[0].lastError, '401 Unauthorized', 'last_error steht am Konto, nicht nur im Log');
+      assert.ok(accounts[0].lastErrorAt, 'last_error_at ist gesetzt');
+      assert.equal(accounts[0].lastSync, null, 'last_sync bleibt unveraendert - dieser Lauf kam nicht durch');
+
+      const status = getStatus(d);
+      assert.equal(status.accounts[0].lastError, '401 Unauthorized', 'GET /caldav/status sieht denselben Fehler');
+    } finally {
+      _resetTestDatabase();
+      d.close();
+    }
+  });
+
+  it('loescht den Fehler wieder, sobald ein Lauf durchkommt', async () => {
+    const d = buildDb();
+    _setTestDatabase(d);
+    try {
+      await sync({ createClient: unauthorizedClient() });
+      assert.ok((await listAccounts(d))[0].lastError, 'Vorbedingung: ein Fehler steht am Konto');
+
+      const result = await sync({ createClient: workingClient() });
+
+      assert.equal(result.failedAccounts.length, 0, 'dieser Lauf kam durch');
+      const accounts = await listAccounts(d);
+      assert.equal(accounts[0].lastError, null, 'ein behobener Fehler bleibt nicht stehen');
+      assert.equal(accounts[0].lastErrorAt, null);
+      assert.ok(accounts[0].lastSync, 'last_sync ist jetzt gesetzt');
     } finally {
       _resetTestDatabase();
       d.close();

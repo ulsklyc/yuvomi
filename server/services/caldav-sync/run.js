@@ -36,6 +36,32 @@ import { getAllAccounts } from './accounts.js';
 
 const log = createLogger('CalDAV');
 
+/** Dieselbe Deckelung wie bei CardDAV (server/services/cardav-sync.js) - ein Stacktrace oder eine HTML-Fehlerseite als Wert wuerde die Statuszeile sprengen. */
+const MAX_SYNC_ERROR_LENGTH = 500;
+
+/**
+ * Haelt fest, wie der letzte Lauf fuer dieses Konto ausging - sonst stand ein
+ * fehlgeschlagener Sync nur im Server-Log, waehrend die Karte weiter
+ * "Connected" zeigte und "Jetzt synchronisieren" einen gruenen Erfolg meldete
+ * (#3530). NULL heisst "zuletzt lief alles durch" und muss deshalb aktiv
+ * gesetzt werden, sonst bliebe ein behobener Fehler stehen.
+ * @param {Connection} conn
+ * @param {number} accountId
+ * @param {Error|string|null} error
+ */
+function recordAccountOutcome(conn, accountId, error) {
+  try {
+    const message = error
+      ? String(error instanceof Error ? error.message : error).slice(0, MAX_SYNC_ERROR_LENGTH)
+      : null;
+    conn.prepare('UPDATE caldav_accounts SET last_error = ?, last_error_at = ? WHERE id = ?')
+      .run(message, message ? new Date().toISOString() : null, accountId);
+  } catch (err) {
+    // Der Sync selbst darf hieran nicht scheitern.
+    log.error(`Failed to record sync outcome for account ${accountId}:`, /** @type {any} */ (err)?.message);
+  }
+}
+
 /**
  * Die Adressen, an die dieses Konto gezielte Anfragen stellen darf: sein Server
  * und die Kalender seiner Auswahl (`withAccountOrigin`, #1860).
@@ -85,7 +111,7 @@ async function runSync(conn, { createClient } = {}) {
 
   if (accounts.length === 0) {
     log.debug('No CalDAV accounts configured.');
-    return { success: true, syncedAccounts: 0, syncedEvents: 0 };
+    return { success: true, syncedAccounts: 0, syncedEvents: 0, failedAccounts: [] };
   }
 
   // Client-Factory injizierbar (Tests), Default = echter tsdav-Client.
@@ -97,6 +123,9 @@ async function runSync(conn, { createClient } = {}) {
   // null geänderte - und nur letzteres ist eine Meldung im Standard-Log wert.
   let totalChangedEvents = 0;
   let successfulAccounts = 0;
+  // #3530: welche Konten gescheitert sind, nicht nur wie viele - die Route und
+  // die Karte brauchen den Namen und den Grund, nicht nur eine Zahl.
+  const failedAccounts = [];
 
   const inbound = prepareInbound(conn);
 
@@ -108,14 +137,17 @@ async function runSync(conn, { createClient } = {}) {
       totalSyncedEvents  += counts.eventCount;
       totalChangedEvents += counts.changedCount;
       successfulAccounts++;
+      recordAccountOutcome(conn, account.id, null);
 
       log.debug(
         `Account ${account.id} sync complete: ${counts.eventCount} events seen, ` +
         `${counts.changedCount} changed` +
         `${counts.deletedCount > 0 ? ` (${counts.deletedCount} deleted)` : ''}.`
       );
-    } catch (err) {
+    } catch (/** @type {any} */ err) {
       log.error(`Sync failed for account ${account.id}:`, err.message);
+      recordAccountOutcome(conn, account.id, err);
+      failedAccounts.push({ id: account.id, name: account.name, reason: err.message });
       // Continue with next account (don't abort entire sync)
     }
   }
@@ -129,7 +161,15 @@ async function runSync(conn, { createClient } = {}) {
   if (totalChangedEvents > 0) log.info(summary);
   else log.debug(summary);
 
-  return { success: true, syncedAccounts: successfulAccounts, syncedEvents: totalSyncedEvents };
+  // `success` bleibt true (keine der aufrufenden Routen behandelt false
+  // anders) - der tatsaechliche Ausgang je Konto steht in `failedAccounts`
+  // (#3530); eine leere Liste ist der Erfolg, den die Karte zeigen darf.
+  return {
+    success: true,
+    syncedAccounts: successfulAccounts,
+    syncedEvents: totalSyncedEvents,
+    failedAccounts,
+  };
 }
 
 /**
@@ -1032,6 +1072,9 @@ export function getStatus(conn) {
       caldavUrl: acc.caldav_url,
       username: acc.username,
       lastSync: acc.last_sync,
+      // #3530: siehe listAccounts() (caldav-sync/accounts.js) - dieselbe Spalte.
+      lastError: acc.last_error ?? null,
+      lastErrorAt: acc.last_error_at ?? null,
       enabledCalendars: calendarCount,
     };
   });

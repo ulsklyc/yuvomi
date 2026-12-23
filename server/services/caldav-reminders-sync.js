@@ -11,6 +11,30 @@
 import { createLogger } from '../logger.js';
 const log = createLogger('CalDAV-Reminders');
 
+/** Dieselbe Deckelung wie beim Termin-Sync (server/services/caldav-sync/run.js). */
+const MAX_SYNC_ERROR_LENGTH = 500;
+
+/**
+ * Haelt fest, wie der letzte Reminders-Lauf fuer dieses Konto ausging - wie
+ * beim Termin-Sync (#3530), in derselben Spalte: `last_sync` wird unten
+ * (runSync) schon von beiden Richtungen geteilt, ihr Fehler ist damit dieselbe
+ * Aussage ueber dasselbe Konto, nicht zwei getrennte.
+ * @param {Connection} conn
+ * @param {number} accountId
+ * @param {Error|string|null} error
+ */
+function recordAccountOutcome(conn, accountId, error) {
+  try {
+    const message = error
+      ? String(error instanceof Error ? error.message : error).slice(0, MAX_SYNC_ERROR_LENGTH)
+      : null;
+    conn.prepare('UPDATE caldav_accounts SET last_error = ?, last_error_at = ? WHERE id = ?')
+      .run(message, message ? new Date().toISOString() : null, accountId);
+  } catch (err) {
+    log.error(`Failed to record sync outcome for account ${accountId}:`, /** @type {any} */ (err)?.message);
+  }
+}
+
 import { withTx } from '../db/tx.ts';
 import { parseVTODO } from './ics-parser.js';
 import { createCalDAVClient, supportsComponent, writableColumn, writableFromColumn, collectionUrlOf, sameDavPath } from '../utils/caldav-client.js';
@@ -906,7 +930,7 @@ function reportWaitingDeletions(conn, account) {
 async function runSync(conn, { createClient: makeClient } = {}) {
   const accounts = getAllAccounts(conn);
   if (accounts.length === 0) {
-    return { success: true, syncedAccounts: 0, syncedItems: 0 };
+    return { success: true, syncedAccounts: 0, syncedItems: 0, failedAccounts: [] };
   }
 
   // Client-Factory injizierbar (Tests), Default = echter tsdav-Client.
@@ -925,6 +949,7 @@ async function runSync(conn, { createClient: makeClient } = {}) {
     tally: { items: 0, pushed: 0 },
   };
   let successfulAccounts = 0;
+  const failedAccounts = [];
 
   for (const account of accounts) {
     try {
@@ -942,9 +967,14 @@ async function runSync(conn, { createClient: makeClient } = {}) {
         || todoOutbound.movesFromAccount(conn, account.id) > 0;
       if (enabledLists.length === 0 && !waitsForSelection) continue;
 
-      if (await syncReminderAccount(conn, account, enabledLists, run)) successfulAccounts++;
-    } catch (err) {
+      if (await syncReminderAccount(conn, account, enabledLists, run)) {
+        successfulAccounts++;
+        recordAccountOutcome(conn, account.id, null);
+      }
+    } catch (/** @type {any} */ err) {
       log.error(`Reminders sync failed for account ${account.id}:`, err.message);
+      recordAccountOutcome(conn, account.id, err);
+      failedAccounts.push({ id: account.id, name: account.name, reason: err.message });
     }
   }
 
@@ -954,6 +984,7 @@ async function runSync(conn, { createClient: makeClient } = {}) {
     syncedAccounts: successfulAccounts,
     syncedItems: run.tally.items,
     pushedItems: run.tally.pushed,
+    failedAccounts,
   };
 }
 
@@ -1441,6 +1472,8 @@ function getStatus(conn) {
       id:           acc.id,
       name:         acc.name,
       lastSync:     acc.last_sync,
+      lastError:    acc.last_error ?? null,
+      lastErrorAt:  acc.last_error_at ?? null,
       enabledLists,
     };
   });
