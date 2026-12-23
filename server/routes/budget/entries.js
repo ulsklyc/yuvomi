@@ -25,12 +25,11 @@ import {
   entryWithLoanMeta, refreshLoanStatus, loanEntryRate, bookingFor,
   RESPONSIBLE_USERS_SQL, replaceResponsibles, withResponsibles, responsibleNonMembers,
   replaceSeriesResponsibles, seedSeriesResponsibles, materializeSeriesStart, freezeSeriesPast,
-  seriesRow, seriesDatesBefore,
   requestLang, localizedSubcategory, localizedCategory,
   refusal, refusals, refuse,
 } from './helpers.js';
 import { gridStartAfterConfirmed, moveSeriesGrid, confirmationTime, keepDueDay, recordCoverage } from './confirmed-entries.js';
-import { applyRestartValues, endedGrid, recordSeriesEnd, refreshDefinition, restartDay, resumeSeries, rhythmDiffers } from './series-restart.js';
+import { applyRestartValues, applySeriesEnd, endedGrid, recordSeriesEnd, refreshDefinition, restartDay, resumeSeries, rhythmDiffers } from './series-restart.js';
 import { nonMemberMessage } from '../../services/household-members.js';
 import {
   expectedSubscriptionEntries, expectedSubscriptionTotals,
@@ -625,57 +624,6 @@ function applySeriesConfirm(database, anchor, confirm, resumed = false) {
     UPDATE budget_entries SET is_pending = ?
      WHERE recurrence_parent_id = ? AND date >= ? AND confirmed_at IS NULL
   `).run(confirm, anchor.id, todayKey(database));
-}
-
-/**
- * Das Enddatum einer Serie setzen oder loeschen (#1742): in die Definition, und
- * was nach dem Ende liegt und noch nicht gebucht ist, faellt weg: ausstehende
- * Vorkommen (is_pending = 1) jeden Datums und die uebrigen ab heute. Hinter
- * einem bestaetigten (`confirmed_at`) steht eine Zahlung - solche Zeilen
- * bleiben immer, wie alles vor heute Gebuchte.
- * Eine beendete Serie hat keine Definition - dann geschieht nichts. Auch ein
- * unveraendert mitgeschicktes Ende raeumt nicht erneut auf: ein Vorkommen kann
- * inzwischen einzeln dahinter verschoben worden sein.
- *
- * Lag das VORHERIGE Ende in der Vergangenheit, war die Zeit dahinter nie
- * geoeffnet; sie gilt genau wie die Pause einer beendeten Serie (skipPause() in
- * series-restart.js, #3493) als uebersprungen, nicht als nie geoeffnet - sonst
- * entstuenden beim naechsten Aufruf dieser Monate rueckwirkend Vorkommen, die
- * geschlossene Monate und Kontostaende aenderten (#3556). Betroffen ist nur die
- * Zeit nach dem alten und vor dem neuen Ende (oder heute, ohne ein neues): ein
- * weiterhin in der Vergangenheit liegendes neues Ende haelt die Zeit dahinter
- * selbst zu (end_date in seriesDatesInMonth()).
- *
- * VOR freezeSeriesPast() aufrufen: es kappt am gespeicherten Ende und buchte
- * mit dem alten Vorkommen nach dem neuen.
- * @param {any} database
- * @param {number} anchorId
- * @param {string|null} endDate  YYYY-MM-DD; null loescht das Enddatum
- */
-function applySeriesEnd(database, anchorId, endDate) {
-  const before = database.prepare('SELECT end_date FROM budget_series WHERE anchor_id = ?').get(anchorId)?.end_date;
-  const { changes } = database.prepare('UPDATE budget_series SET end_date = ? WHERE anchor_id = ? AND end_date IS NOT ?')
-    .run(endDate, anchorId, endDate);
-  if (!changes) return;
-  if (endDate) {
-    database.prepare(`
-      DELETE FROM budget_entries
-       WHERE recurrence_parent_id = ? AND COALESCE(due_date, date) > ? AND confirmed_at IS NULL AND (is_pending = 1 OR date >= ?)
-    `).run(anchorId, endDate, todayKey(database));
-  }
-  const today = todayKey(database);
-  const boundary = endDate && endDate < today ? endDate : today;
-  if (!before || before >= boundary) return;
-  const series = seriesRow(database, anchorId);
-  if (!series) return;
-  const skip = database.prepare(`
-    INSERT OR IGNORE INTO budget_recurrence_skipped (parent_id, date)
-    SELECT @anchorId, @date WHERE NOT EXISTS (
-      SELECT 1 FROM budget_entries WHERE recurrence_parent_id = @anchorId AND COALESCE(due_date, date) = @date)
-  `);
-  for (const date of seriesDatesBefore(series, boundary)) {
-    if (date > before) skip.run({ anchorId, date });
-  }
 }
 
 /**

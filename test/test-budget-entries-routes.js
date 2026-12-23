@@ -2271,7 +2271,7 @@ for (const path of ['/series', '']) {
       'die Pause bleibt leer, nur der naechste Termin nach heute entsteht');
   });
 
-  test(`#3556: PUT /:id${path}: ein vergangenes Enddatum nach hinten verschoben fuellt nur bis zum neuen`, async () => {
+  test(`#3556: PUT /:id${path}: ein vergangenes Enddatum nach hinten verschoben fuellt die Pause bis heute nicht nach`, async () => {
     const now = todayKeyOf1546().slice(0, 7);
     const month = (/** @type {number} */ n) => addMonths1546(now, n);
     const start = `${month(-6)}-01`;
@@ -2284,8 +2284,8 @@ for (const path of ['/series', '']) {
     assert.equal(r.status, 200, JSON.stringify(r.body));
     await openMonths(month(-5), month(-4), month(-3), month(-2), month(-1), now);
     assert.deepEqual(occurrenceDates(anchor),
-      [`${month(-5)}-01`, `${month(-4)}-01`, `${month(-3)}-01`, `${month(-1)}-01`],
-      'die Pause (Monat -2) bleibt leer, das neue Ende (Monat -1) entsteht, der aktuelle Monat nicht mehr (dahinter)');
+      [`${month(-5)}-01`, `${month(-4)}-01`, `${month(-3)}-01`],
+      'die Pause bleibt leer, auch der Faelligkeitstag des neuen Endes nicht (noch in der Vergangenheit)');
   });
 }
 
