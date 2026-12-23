@@ -546,8 +546,11 @@ async function setupShoppingWebhookForm(container: HTMLElement) {
     const webhook = await api.get('/shopping/webhook');
     urlInput.value = webhook?.data?.url ?? '';
   } catch (err) {
+    // KEIN `return` hier (Fund waehrend eines neuen Tests): Save wird unten
+    // wieder frei, aber ohne den Zuhoerer darunter tat ein Tipp darauf
+    // nichts - ein fehlgeschlagenes Laden liess sich nie beheben, ausser mit
+    // einem Neuaufbau der Seite.
     statusEl.textContent = errorSentence(err, 'common.errorGeneric');
-    return;
   } finally {
     if (saveBtn) saveBtn.disabled = false;
   }
@@ -688,3 +691,9 @@ export async function render(container: HTMLElement, { user }: SettingsRenderPar
     throw error;
   }
 }
+
+// Die Sichtbarkeitslogik ist reine Zustandsarbeit auf einem schmalen
+// DOM-Ausschnitt und damit ohne Browser pruefbar. Sie hat zwei Fehler getragen,
+// die ein Textguard nicht gesehen haette: ein verstecktes `type="email"`, das
+// das Absenden blockiert, und einen Hinweis, der beim Anlegen nie erscheint.
+export const __test = { updateProviderVisibility, setBlockActive, providerNotReady, channelDefaults, usesBaseUrl, readChannelForm, renderChannelList, setupChannelControls, setupShoppingWebhookForm };
