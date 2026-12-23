@@ -5440,6 +5440,7 @@
             "deleteConfirmDetail": "Ook alle bevestigde innames verdwijnen, en de therapietrouw wordt voortaan zonder die gegevens berekend. Daarvan is niets te herstellen.",
             "doseSaved": "Vermelding bijgewerkt.",
             "doseError": "Vermelding kon niet worden opgeslagen.",
+            "endDateInvalid": "Voer een geldige datum in of laat het veld leeg.",
             "nameRequired": "Naam is verplicht.",
             "noMeds": "Nog geen medicijnen.",
             "logTitle": "Innamelogboek",
@@ -5464,6 +5465,7 @@
                 "pending": "Openstaand"
             },
             "badge": {
+                "ended": "Beëindigd",
                 "prn": "Indien nodig",
                 "inactive": "Inactief"
             },
@@ -5473,6 +5475,8 @@
                 "out": "Leeg"
             },
             "field": {
+                "endDate": "Innemen tot en met",
+                "endDateHint": "De laatste dag van inname. Daarna zijn er geen doses of herinneringen meer.",
                 "name": "Naam",
                 "dosageText": "Dosis",
                 "form": "Vorm",

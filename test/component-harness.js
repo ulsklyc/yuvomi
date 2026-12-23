@@ -126,13 +126,13 @@ async function pinPageClockAndChance(page, now, locale) {
  * reports, the cookies of the role, the pinned clock and the locale, all set
  * before the first script of the document runs.
  * @param {{ baseUrl: string, context: import('puppeteer').BrowserContext, cookies?: any[], touched?: boolean }} harness
- * @param {{ locale: string, device: keyof typeof DEVICES, signedIn: boolean, frozenNow: number | null }} opts
+ * @param {{ locale: string, device: keyof typeof DEVICES, signedIn: boolean, frozenNow: number | null, ownWindow?: boolean }} opts
  * @param {((req: import('puppeteer').HTTPRequest, path: string) => boolean) | null} servePage
  *   answers a request itself (the empty harness document) and says so
  */
-async function openBarePage(harness, { locale, device, signedIn, frozenNow }, servePage) {
+async function openBarePage(harness, { locale, device, signedIn, frozenNow, ownWindow = false }, servePage) {
   harness.touched = true;
-  const page = await harness.context.newPage();
+  const page = await harness.context.newPage(ownWindow ? { type: 'window' } : {});
   await page.setViewport(DEVICES[device]);
   await page.emulateTimezone('Europe/Berlin');
   await page.setRequestInterception(true);
@@ -170,14 +170,16 @@ async function openBarePage(harness, { locale, device, signedIn, frozenNow }, se
 /**
  * Opens the one page the cases share.
  * @param {{ baseUrl: string, context: import('puppeteer').BrowserContext, cookies?: any[], touched?: boolean }} harness from startHarness()
- * @param {{ locale?: string, styles?: string[], scripts?: string[], device?: keyof typeof DEVICES, signedIn?: boolean, frozenNow?: number | null }} [opts]
+ * @param {{ locale?: string, styles?: string[], scripts?: string[], device?: keyof typeof DEVICES, signedIn?: boolean, frozenNow?: number | null, ownWindow?: boolean }} [opts]
  *   `scripts`: classic scripts of the document, in this order (the icons: /lucide.min.js);
- *   `frozenNow`: pin clock, chance and Intl locale before any script runs (test:page-golden)
+ *   `frozenNow`: pin clock, chance and Intl locale before any script runs (test:page-golden);
+ *   `ownWindow`: a window of its own instead of a tab, for a suite with several pages: only
+ *   the tab in front draws at full pace, and a transition behind it may never arrive
  */
-export async function openComponentPage(harness, { locale = 'en', styles = [], scripts = [], device = 'desktop', signedIn = true, frozenNow = null } = {}) {
+export async function openComponentPage(harness, { locale = 'en', styles = [], scripts = [], device = 'desktop', signedIn = true, frozenNow = null, ownWindow = false } = {}) {
   const csp = (await fetch(`${harness.baseUrl}/`)).headers.get('content-security-policy');
   if (!csp) throw new Error('the server sent no Content-Security-Policy - the harness would test without it');
-  const { page, stubs, errors } = await openBarePage(harness, { locale, device, signedIn, frozenNow }, (req, path) => {
+  const { page, stubs, errors } = await openBarePage(harness, { locale, device, signedIn, frozenNow, ownWindow }, (req, path) => {
     if (path !== PAGE_PATH) return false;
     req.respond({ status: 200, contentType: 'text/html', headers: { 'Content-Security-Policy': csp }, body: pageHtml(locale, styles, scripts) });
     return true;

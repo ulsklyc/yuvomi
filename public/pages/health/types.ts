@@ -50,6 +50,8 @@ export interface MedicationRow {
   dosage_text: string | null;
   form: string | null;
   active: 0 | 1;
+  /** Last day of intake (#1942), YYYY-MM-DD; null: no end. */
+  end_date: string | null;
   prn: 0 | 1;
   stock_qty: number | null;
   stock_unit: string | null;

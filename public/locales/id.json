@@ -5440,6 +5440,7 @@
             "deleteConfirmDetail": "Semua konsumsi yang sudah dikonfirmasi ikut hilang, dan kepatuhan minum obat dihitung tanpa data itu. Tidak ada yang bisa dipulihkan.",
             "doseSaved": "Entri diperbarui.",
             "doseError": "Entri tidak dapat disimpan.",
+            "endDateInvalid": "Masukkan tanggal yang valid atau kosongkan kolom.",
             "nameRequired": "Nama wajib diisi.",
             "noMeds": "Belum ada obat.",
             "logTitle": "Log konsumsi",
@@ -5464,6 +5465,7 @@
                 "pending": "Terbuka"
             },
             "badge": {
+                "ended": "Selesai",
                 "prn": "Jika perlu",
                 "inactive": "Tidak aktif"
             },
@@ -5473,6 +5475,8 @@
                 "out": "Habis"
             },
             "field": {
+                "endDate": "Diminum hingga",
+                "endDateHint": "Hari terakhir diminum. Setelah itu tidak ada dosis atau pengingat.",
                 "name": "Nama",
                 "dosageText": "Dosis",
                 "form": "Bentuk",
