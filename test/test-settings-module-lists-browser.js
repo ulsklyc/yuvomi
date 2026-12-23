@@ -245,10 +245,13 @@ test('while one change is being saved, a hiding waits its turn and a move is not
   assert.deepEqual((await groupOrder('tasks')).slice(0, 3), ['calendar', 'rewards', 'tasks'], 'the second step is not taken');
   await sheet.click(hides('health'));
   assert.equal(await sheet.heldCount(), 1);
+  const busy = () => sheet.page.$$eval('#module-toggles [aria-busy="true"]', (all) => all.map((el) => /** @type {HTMLElement} */ (el).dataset.moduleHide));
+  assert.deepEqual(await busy(), ['health'], 'a screen reader hears which one is being saved');
   await sheet.release();
   const [order, both] = await sheet.writes(2);
   assert.deepEqual([order.body.hidden_modules, both.body.hidden_modules], [[], ['health']]);
   assert.deepEqual(both.body.module_order, order.body.module_order);
+  await sheet.until('nothing is busy any more', () => !document.querySelector('#module-toggles [aria-busy]'));
 });
 
 test('a place that moves while the order is being saved is stored with the hiding that moved it (#790)', async () => {
@@ -413,7 +416,13 @@ test('my three places below: each module once, a change saves all three, a failu
 
   sheet.answer('PUT /preferences', { data: { mobile_nav_order: ['health', 'tasks', 'calendar'] } });
   sheet.answer('GET /preferences', { data: { ...PREFERENCES, mobile_nav_order: ['health', 'tasks', 'calendar'] } });
+  const locked = () => sheet.page.$$eval(SLOTS, (all) => all.map((el) => /** @type {HTMLSelectElement} */ (el).disabled));
+  assert.deepEqual(await locked(), [false, false, false]);
+  await sheet.hold('/preferences');
   await sheet.choose('#mobile-nav-slot-1', 'health');
+  await sheet.until('the place is on its way', () => /** @type {any} */ (window).__settingsHeld() === 1);
+  assert.deepEqual(await locked(), [true, true, true], 'one choice at a time');
+  await sheet.release();
   await hands.saved();
   await hands.told('settings.mobileNavigationSaved');
   assert.deepEqual(await shellHeard(), [['setMobileNavOrder', ['health', 'tasks', 'calendar']]]);
@@ -479,6 +488,10 @@ test('switching a module off for the household sends all that are off, tells the
   await hands.failedToast();
   await hands.usable(switchOf('tasks'));
   assert.deepEqual([(await sheet.see(switchOf('tasks')))?.checked, await shellHeard()], [true, []]);
+  await sheet.click(switchOf('health'));
+  assert.deepEqual((await hands.saved()).disabled_modules.toSorted(), ['health', 'notes', 'pantry'], 'the one that failed does not go off with the next');
+  await hands.failedToast();
+  await hands.usable(switchOf('health'));
 
   sheet.answer('PUT /preferences', { data: { disabled_modules: ['notes', 'pantry', 'tasks'] } });
   sheet.answer('GET /preferences', { data: { ...PREFERENCES, disabled_modules: ['notes', 'pantry', 'tasks'] } });

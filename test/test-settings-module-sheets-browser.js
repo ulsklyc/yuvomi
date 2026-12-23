@@ -141,7 +141,8 @@ for (const { path, field, pref, max, label, toast, invalid } of NUMBERS) {
     const error = `${field}-error`;
     sheet.answer('GET /tasks/points/affected', { data: { count: 0 } });
     await hands.open(path, { [pref]: 7 });
-    assert.equal((await sheet.see(field))?.value, '7');
+    const stored = await sheet.see(field);
+    assert.deepEqual([stored?.value, stored?.attrs.min, stored?.attrs.max], ['7', '0', String(max)], 'the arrows of the field stop where the server does');
     assert.equal(await hands.named(field), await sheet.t(`settings.${label}`));
     assert.equal(await sheet.page.$eval(field, (el) => /** @type {HTMLInputElement} */ (el).form?.querySelectorAll('button').length), 0);
     const calm = await sheet.described(field);
