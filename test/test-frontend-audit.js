@@ -22002,7 +22002,7 @@ const SERVER_TEXT_OWNERS = new Set([
 //
 // EINE ANHEBUNG, einmalig: #1243 (mehrere lokale Kalender) entstand vor #1909
 // und brachte drei Stellen mit - zwei Toasts im Kalender-Manager (Anlegen,
-// Loeschen) und die Fehlerzeile von wireConfirmation in components/modal.js.
+// Loeschen) und die Fehlerzeile von wireConfirmation in components/modal/confirm-answer.ts.
 // Der allgemeine Satz naehme dort z. B. der Namenspruefung (400) die Ursache,
 // deshalb stieg hier die Zahl (pages/calendar.js 5 -> 7, components/modal.js
 // 0 -> 1) statt dass die Stellen blind umgestellt wurden. Die Kalender-Scheibe
@@ -22079,7 +22079,7 @@ test('keine Seite zeigt den Text des Servers ohne Zuordnung, die offenen stehen 
   for (const name of [...shoppingParts, 'pages/waste.js', 'pages/health.js', 'settings/pages/modules-health.ts', 'utils/kitchen-transfer.ts', 'components/category-manager/index.ts',
     'pages/documents.js', 'utils/document-folder-delete.ts', 'pages/subscriptions.js',
     'pages/inventory.js', 'pages/notes.js', 'pages/contacts.js', 'pages/birthdays.js', 'pages/tasks.js',
-    'components/task-detail.ts', 'components/modal.js', 'pages/schedule.js',
+    'components/task-detail.ts', 'components/modal/confirm-answer.ts', 'pages/schedule.js',
     'components/quick-links-manager.ts', 'settings/pages/modules-kitchen.ts', 'pages/calendar.js',
     'settings/pages/admin-immich.ts', 'pages/dashboard.js', 'pages/meals.js', 'pages/pantry.js']) {
     assert.equal(SERVER_TEXT_OPEN.has(name), false, `${name} steht auf 0 und gehoert nicht in die Liste`);
@@ -23153,7 +23153,7 @@ test('every custom aria-modal layer makes its background inert and releases it',
   const offenders = [];
   const files = walkJsFiles('../public/').filter((f) => !f.includes('/vendor/') && !f.endsWith('.min.js'));
   for (const [file, text] of routerAsOne(files, read)) {
-    if (file.endsWith('/background-inert.ts') || file.endsWith('/components/modal.js')) continue;
+    if (file.endsWith('/background-inert.ts')) continue;
     const src = withoutCommentsKeepingLines(text);
     const layers = (src.match(/aria-modal(?:="true"|['"],\s*['"]true['"])/g) ?? []).length;
     if (!layers) continue;
