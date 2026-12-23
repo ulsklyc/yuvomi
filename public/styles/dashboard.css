@@ -7623,7 +7623,7 @@ button.today-cockpit__more--link {
  * die Mitte lag damit zwischen Stand und Ausstieg, nicht in der Mitte - und der
  * Ausstieg waechst beim Wecken um seine Beschriftung. Die Startknoepfe rutschten
  * dabei um 91px (gemessen 1440): wer die schlafende Wand auf „5 Min" antippte
- * (das weckt nur, wall-timer.js) und an derselben Stelle nachtippte, startete
+ * (das weckt nur, wall-timer.ts) und an derselben Stelle nachtippte, startete
  * „10 Min". Zwei gleich breite Aussenspalten halten die Mitte unbewegt, egal was
  * rechts oder links waechst. */
 .wall__foot {
@@ -7965,7 +7965,7 @@ button.today-cockpit__more--link {
  * „unsichtbare, klickbare Bänder" führt; Ruhe entsteht durch Kontrast, nicht
  * durch Unsichtbarkeit. Die Beschriftung steht deshalb in Tertiärfarbe da, eine
  * Stufe unter dem Zeichen des Ausstiegs (Sekundär), ohne Kapsel. Dass der erste
- * Tipp auf eine schlafende Wand nur weckt, regelt wall-timer.js.
+ * Tipp auf eine schlafende Wand nur weckt, regelt wall-timer.ts.
  *
  * SEIT R24 EINE KAPSEL IN BODY-GROESSE (Critique G1-Wand-P3-1). Als 15px-Text
  * ohne Rand waren „3 Min" ... „30 Min" aus zwei Metern kaum zu lesen und kaum

@@ -140,7 +140,7 @@ export const DISPLAY_READ_PATHS = Object.freeze([
 /**
  * Die Fotos des Bildschirmschoners, die ein Display LESEN darf (#1766).
  *
- * WARUM ES SIE BRAUCHT. `components/photo-screensaver.js` laedt auf jeder Seite
+ * WARUM ES SIE BRAUCHT. `components/photo-screensaver.ts` laedt auf jeder Seite
  * aus `index.html`, also auch auf dem Tablett - aber `/screensaver` ist kein
  * Modul, das Scope-Gate in server/index.js lehnte beide Abrufe ab, und `start()`
  * schluckt das 403. Die Wand, fuer die der Schoner gegen Einbrennen gebaut

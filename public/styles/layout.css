@@ -726,7 +726,7 @@ html:active-view-transition-type(region-fade)::view-transition-new(region-swap) 
  * sie 0 und die Regeln rechnen wie bisher.
  *
  * DIE HÖHE KOMMT AUS DEM BAUTEIL (`--install-prompt-height`, gesetzt per
- * ResizeObserver in yuvomi-install-prompt.js): sie hängt am Text, und der
+ * ResizeObserver in yuvomi-install-prompt.ts): sie hängt am Text, und der
  * bricht in 24 Sprachen unterschiedlich um.
  *
  * DER FALLBACK IST GEMESSEN, keine Schätzung: 89px ist die deutsche
@@ -776,7 +776,7 @@ html:active-view-transition-type(region-fade)::view-transition-new(region-swap) 
  * solange seine Flaeche fehlt". Genau das tat der Selektor nicht.
  *
  * `[data-shown]` setzt das Bauteil selbst, wenn das Banner im Shadow-Root
- * steht (yuvomi-install-prompt.js). Spezifitaet bleibt ueber der `:root`-Basis:
+ * steht (yuvomi-install-prompt.ts). Spezifitaet bleibt ueber der `:root`-Basis:
  * `:has()` zaehlt sein staerkstes Argument, hier Typ+Attribut. */
 :root:has(yuvomi-install-prompt[data-shown]) {
   --install-prompt-tail: calc(var(--install-prompt-height, 89px) + var(--space-4));
@@ -1298,7 +1298,7 @@ html:has(.list-bulkbar) yuvomi-install-prompt {
  * Sie ist mit dem Umzug des FAB entfallen: er sitzt in der Nav-Kapsel und damit
  * unter dem Banner, sobald dieser die Nav-Zone freilässt. Genau das tut er
  * jetzt aus EINEM Wert (`--nav-bottom-height + --space-2`, in
- * yuvomi-install-prompt.js). Die alte Formel würde hier sogar schaden: mit dem
+ * yuvomi-install-prompt.ts). Die alte Formel würde hier sogar schaden: mit dem
  * in die Leiste gerückten Offset landete der Banner bei 70px und damit auf der
  * Tab-Bar. */
 

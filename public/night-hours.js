@@ -6,7 +6,7 @@
 //   - theme-init.js, ein klassisches <script> im <head>, vor jedem Modul: es
 //     setzt `data-wall-night` fuer das erste Bild und kann nichts importieren;
 //   - utils/night-hours.ts, das Modul, das Wand (utils/wall-mode.ts,
-//     isWallNight) und Bildschirmschoner (components/photo-screensaver.js)
+//     isWallNight) und Bildschirmschoner (components/photo-screensaver.ts)
 //     fragen.
 // Bis #2234 standen die Stunden deshalb zweimal da, als Konstanten im Modul
 // und als Literale hier im Kopf, und die beiden lasen verschiedene Uhren: der
