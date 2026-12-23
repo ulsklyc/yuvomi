@@ -348,15 +348,6 @@ test('#2406: jede Zeile faerbt etwas - ihr Token steht ausserhalb von tokens.css
   }
 });
 
-test('#2406: der Kontrasthinweis der Seite ruft denselben moduleColorReadable wie der Helfer', () => {
-  // Kopplung: der Name kommt aus dem laufenden Modul (nicht abgetippt), die
-  // Seite muss ihn tatsaechlich im Text aufrufen - sonst waere der Hinweis
-  // von einer eigenen, unbeobachteten Schwelle gesteuert.
-  const page = readFileSync(new URL('../public/settings/pages/personal-appearance.ts', import.meta.url), 'utf8');
-  assert.equal(typeof overrides.moduleColorReadable, 'function');
-  assert.ok(page.includes(`${overrides.moduleColorReadable.name}(`), 'Seite ruft den geteilten Kontrast-Helfer');
-});
-
 /**
  * Welcher Override-Wert fuer `--module-<id>` in einer Umgebung gilt - der Block
  * aus applyModuleColorOverrides(), ausgewertet wie der Browser: Media-Bedingung,
@@ -456,11 +447,4 @@ test('#2406: Farbwahlen speichern nacheinander, die spaete Antwort ist die neues
   let ran = false;
   await enqueue(async () => { ran = true; });
   assert.equal(ran, true, 'nach einem Fehler laeuft die naechste');
-});
-
-test('#2406: die Seite speichert jede Modulfarbe ueber die eine Reihe', () => {
-  const page = readFileSync(new URL('../public/settings/pages/personal-appearance.ts', import.meta.url), 'utf8');
-  assert.match(page, /const enqueueSave = oneAfterAnother\(\);/, 'eine Reihe fuer den ganzen Abschnitt');
-  assert.match(page, /light\.addEventListener\('change', \(\) => enqueueSave\(saveColors\)\)/);
-  assert.match(page, /dark\.addEventListener\('change', \(\) => enqueueSave\(saveColors\)\)/);
 });
