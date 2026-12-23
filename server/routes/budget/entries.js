@@ -582,19 +582,18 @@ router.post('/', validateRequest(), (req, res) => {
 
 /**
  * Die Unterkategorie nach einer Serien-Aenderung; null: sie passt nicht zur
- * Kategorie. Beim Neustart gilt dieselbe Pruefung wie an PUT /:id (#3493), an der
- * laufenden Serie behaelt eine unpassende Angabe die gespeicherte.
+ * Kategorie. Dieselbe Pruefung wie an PUT /:id, beim Neustart (#3493) wie an
+ * der laufenden Serie (#3558): eine Kategorie- oder Unterkategorie-Angabe
+ * prueft das Paar neu, statt eine unpassende still an der gespeicherten
+ * Angabe vorbeizulassen.
  * @param {{ category: string, subcategory: string }} base
  * @param {{ category?: string|null, subcategory?: string|null }} body
- * @param {boolean} resumed
  * @returns {string|null}
  */
-function seriesSubcategory(base, { category, subcategory }, resumed) {
-  if (subcategory === undefined && (category === undefined || !resumed)) return base.subcategory;
+function seriesSubcategory(base, { category, subcategory }) {
+  if (subcategory === undefined && category === undefined) return base.subcategory;
   const next = category ?? base.category;
-  return resumed
-    ? validateSubcategory(next, subcategory ?? base.subcategory)
-    : validateSubcategory(next, subcategory) ?? base.subcategory;
+  return validateSubcategory(next, subcategory ?? base.subcategory);
 }
 
 /**
@@ -735,7 +734,7 @@ router.put('/:id/series', validateRequest(), (req, res) => {
   // Eine beendete Serie, die hier wieder laufen soll, hat ihr Raster noch (#3493).
   const resumed = finalRecurring && !series ? endedGrid(db.get(), parent) : null;
   const finalCategory = category ?? base.category;
-  const finalSubcat   = seriesSubcategory(base, req.body, Boolean(resumed));
+  const finalSubcat   = seriesSubcategory(base, req.body);
   if (finalSubcat === null) return refuse(res, [refusal('entry_subcategory_invalid', 'Invalid subcategory.')]);
   const finalInterval  = req.body.recurrence_interval !== undefined
     ? req.body.recurrence_interval

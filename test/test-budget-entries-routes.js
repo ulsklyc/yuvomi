@@ -366,6 +366,40 @@ test('PUT /:id: ungültige Subkategorie → 400', async () => {
   assert.match(r.body.error, /subcategory/i);
 });
 
+// #3558: an der laufenden Serie liess eine neue Kategorie oder Unterkategorie
+// allein die gespeicherte, nicht mehr passende Gegenseite stehen - PUT /:id
+// weist dasselbe Paar ab.
+test('#3558: PUT /:id/series: eine neue Kategorie prueft die gespeicherte Unterkategorie neu', async () => {
+  const anchor = insertEntry({
+    title: 'mismatch', amount: -10, category: 'subscriptions', subcategory: 'subscription_entertainment',
+    date: '2033-04-10', is_recurring: 1, recurrence_interval: 'monthly',
+  });
+  const r = await call('PUT', `/${anchor}/series`, { body: { category: 'food' } });
+  assert.equal(r.status, 400, JSON.stringify(r.body));
+  assert.match(r.body.error, /subcategory/i);
+});
+
+test('#3558: PUT /:id/series: eine neue Unterkategorie allein prueft sie gegen die gespeicherte Kategorie', async () => {
+  const anchor = insertEntry({
+    title: 'mismatch', amount: -10, category: 'subscriptions', subcategory: 'subscription_entertainment',
+    date: '2033-04-10', is_recurring: 1, recurrence_interval: 'monthly',
+  });
+  const r = await call('PUT', `/${anchor}/series`, { body: { subcategory: 'groceries' } });
+  assert.equal(r.status, 400, JSON.stringify(r.body));
+  assert.match(r.body.error, /subcategory/i);
+});
+
+test('#3558: PUT /:id/series: category: null behaelt die gespeicherte Kategorie, kein 500', async () => {
+  const anchor = insertEntry({
+    title: 'nullcat', amount: -10, category: 'subscriptions', subcategory: 'subscription_entertainment',
+    date: '2033-04-10', is_recurring: 1, recurrence_interval: 'monthly',
+  });
+  const r = await call('PUT', `/${anchor}/series`, { body: { category: null } });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.data.series.category, 'subscriptions');
+  assert.equal(r.body.data.series.subcategory, 'subscription_entertainment');
+});
+
 test('PUT /:id: Konto setzen und wieder entfernen', async () => {
   const acc = db.prepare("INSERT INTO budget_accounts (name, created_by) VALUES ('Spar', ?)").run(A).lastInsertRowid;
   const id = insertEntry({ title: 'acc-toggle', amount: -5, category: 'food', date: '2033-04-10' });
