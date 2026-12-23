@@ -105,8 +105,9 @@ test('the router glob loads page entries only, the folder form among them', () =
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('the router glob loads every page under public/pages/', () => {
+test('the router glob loads every page under public/pages/ and nothing else there', () => {
   const loaded = routerLoads(join(REPO, 'public'));
+  assert.deepEqual(loaded.filter((file) => !pageEntries().includes(file)), [], 'public/shell/router/page-loader.ts loads files that are no page entry');
   assert.deepEqual(pageEntries().filter((file) => !loaded.includes(file)), [], 'no pattern in public/shell/router/page-loader.ts loads these pages');
 });
 
