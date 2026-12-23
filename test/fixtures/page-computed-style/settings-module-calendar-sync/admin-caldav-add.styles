@@ -3346,7 +3346,7 @@ dialog#shared-modal-overlay.modal-overlay
       row-gap: 16px
       column-gap: 16px
       user-select: text
-      form#caldav-add-form
+      form#caldav-account-form
         box-sizing: border-box
         min-width: auto
         min-height: auto
@@ -3696,7 +3696,7 @@ dialog#shared-modal-overlay.modal-overlay
                 user-select: text
                 line-height: 20.8px
                 cursor: text
-        div#caldav-add-error.form-error
+        div#caldav-account-error.form-error
           display: none
           box-sizing: border-box
           margin-bottom: 16px
@@ -3733,7 +3733,7 @@ dialog#shared-modal-overlay.modal-overlay
       row-gap: 12px
       column-gap: 12px
       user-select: text
-      button#caldav-add-cancel.btn.btn--secondary
+      button#caldav-account-cancel.btn.btn--secondary
         display: flex
         min-width: auto
         min-height: 40px
