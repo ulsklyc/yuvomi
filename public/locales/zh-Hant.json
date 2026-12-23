@@ -5462,6 +5462,7 @@
                 "notStarted": "尚未記錄任何服藥"
             },
             "status": {
+                "missed": "漏服",
                 "taken": "已服用",
                 "skipped": "已跳過",
                 "pending": "待處理"
@@ -5520,6 +5521,8 @@
             },
             "allTitle": "所有藥物",
             "log": {
+                "showOlder": "顯示更早的記錄",
+                "empty": "尚無記錄。",
                 "correct": "更正記錄：{{medication}}，{{time}}",
                 "editTitle": "更正記錄",
                 "statusLabel": "狀態",

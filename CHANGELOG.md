@@ -33,6 +33,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the cheapest reward that is not yet affordable, as before, and it does so again while a chosen
   reward is inactive or sold out. In the API it is `PUT /rewards/participants/{userId}/goal`, and
   balances carry `goal_id`.
+- **The intake log on the Medications tab goes back as far as you like** (#2879). It stopped at
+  ten entries; open it and choose "Show older entries" to page further back. A planned dose that
+  is still open after its day now reads "Missed", one for later today stays "Pending", and entries
+  you may correct stay correctable however old they are. Days without any entry are not filled in,
+  and the adherence figure still covers the last seven days. In the API this is
+  `GET /api/v1/health/logs` with `before` and `limit`.
 
 ### Changed
 - **A swiped row follows your finger, and a quick flick is enough** (#1804). The row moves with

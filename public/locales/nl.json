@@ -5462,6 +5462,7 @@
                 "notStarted": "Nog geen inname geregistreerd"
             },
             "status": {
+                "missed": "Gemist",
                 "taken": "Ingenomen",
                 "skipped": "Overgeslagen",
                 "pending": "Openstaand"
@@ -5520,6 +5521,8 @@
             },
             "allTitle": "Alle medicijnen",
             "log": {
+                "showOlder": "Oudere vermeldingen tonen",
+                "empty": "Nog geen vermeldingen.",
                 "correct": "Vermelding corrigeren: {{medication}}, {{time}}",
                 "editTitle": "Vermelding corrigeren",
                 "statusLabel": "Status",

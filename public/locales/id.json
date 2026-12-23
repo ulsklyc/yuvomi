@@ -5462,6 +5462,7 @@
                 "notStarted": "Belum ada konsumsi yang dicatat"
             },
             "status": {
+                "missed": "Terlewat",
                 "taken": "Diminum",
                 "skipped": "Dilewati",
                 "pending": "Terbuka"
@@ -5520,6 +5521,8 @@
             },
             "allTitle": "Semua obat",
             "log": {
+                "showOlder": "Tampilkan entri lebih lama",
+                "empty": "Belum ada entri.",
                 "correct": "Perbaiki entri: {{medication}}, {{time}}",
                 "editTitle": "Perbaiki entri",
                 "statusLabel": "Status",

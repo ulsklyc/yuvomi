@@ -5603,6 +5603,7 @@
                 "notStarted": "Zatím nezaznamenáno žádné užití"
             },
             "status": {
+                "missed": "Zmeškáno",
                 "taken": "Užito",
                 "skipped": "Přeskočeno",
                 "pending": "Nevyřízeno"
@@ -5661,6 +5662,8 @@
             },
             "allTitle": "Všechny léky",
             "log": {
+                "showOlder": "Zobrazit starší záznamy",
+                "empty": "Zatím žádné záznamy.",
                 "correct": "Opravit záznam: {{medication}}, {{time}}",
                 "editTitle": "Opravit záznam",
                 "statusLabel": "Stav",

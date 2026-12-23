@@ -5462,6 +5462,7 @@
                 "notStarted": "هنوز مصرفی ثبت نشده است"
             },
             "status": {
+                "missed": "فراموش‌شده",
                 "taken": "مصرف‌شده",
                 "skipped": "رد‌شده",
                 "pending": "باز"
@@ -5520,6 +5521,8 @@
             },
             "allTitle": "همه داروها",
             "log": {
+                "showOlder": "نمایش موارد قدیمی‌تر",
+                "empty": "هنوز موردی ثبت نشده است.",
                 "correct": "اصلاح رکورد: {{medication}}، {{time}}",
                 "editTitle": "اصلاح رکورد",
                 "statusLabel": "وضعیت",
