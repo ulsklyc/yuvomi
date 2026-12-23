@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **On a shared device, personal choices no longer carry over to the next member** (#3588). The
+  recently used task filters, both "Assigned to me" switches, the person filter and waste types of
+  the calendar and the people in the shift overview are now kept per account. What was stored
+  before goes to the member who is signed in when the update arrives; if nobody is, it starts
+  fresh. A birthday import, tour repeat or settings note that is still pending ends with the
+  session.
 - **AI assistants can read, change and delete entries when they send the path or query as text**
   (#2744). `call_api_operation` took `path_params` and `query` only as an object; a client that
   sends them as a JSON string was told that a path parameter is missing, or its query arrived

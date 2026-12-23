@@ -1,0 +1,64 @@
+/**
+ * Modul: Was dieser Browser je Konto behaelt und was mit der Sitzung endet (#3588)
+ * Zweck: Auf einem geteilten Geraet traegt eine persoenliche Wahl die Konto-ID
+ *        im Schluessel - dieselbe Form wie bei den ausgeblendeten
+ *        Kalenderquellen (#1064). Die Werte, die frueher ohne Konto lagen,
+ *        gehen EINMAL an das Konto, das angemeldet ist, und die einmal
+ *        wirkenden Merker der sessionStorage enden mit der Sitzung.
+ * Abhaengigkeiten: keine
+ */
+
+/** Die Schluessel, die bis #3588 ohne Konto im localStorage lagen. */
+const FORMERLY_DEVICE_KEYS = [
+  'yuvomi:recentTaskFilters',
+  'yuvomi:taskAssignedToMe',
+  'yuvomi:calendar:people',
+  'yuvomi:calendar:assignedToMe',
+  'yuvomi:calendar:waste:visibleTypes',
+  'yuvomi:schedule:overview:people',
+];
+
+/** sessionStorage-Merker, die einmal etwas ausloesen. */
+const SESSION_MARKS = [
+  'yuvomi:birthdays:autoImport',
+  'yuvomi-replay-tour',
+  'yuvomi:settings:notice',
+];
+
+/** Der Speicherschluessel je Nutzer; ohne angemeldeten Nutzer wird nichts gemerkt. */
+export function accountKey(base: string, userId: number | null | undefined): string | null {
+  return userId == null ? null : `${base}:${userId}`;
+}
+
+/**
+ * Die alten Werte an das angemeldete Konto uebergeben. Erst loeschen, dann
+ * schreiben: das macht bei vollem Speicher Platz, und auch ein gescheitertes
+ * Schreiben laesst nichts fuer das naechste Konto liegen.
+ */
+export function adoptDeviceChoices(userId: number | null | undefined): void {
+  if (userId == null) return;
+  for (const base of FORMERLY_DEVICE_KEYS) {
+    try {
+      const old = localStorage.getItem(base);
+      if (old === null) continue;
+      localStorage.removeItem(base);
+      const key = `${base}:${userId}`;
+      if (localStorage.getItem(key) === null) localStorage.setItem(key, old);
+    } catch { /* gesperrt oder voll: dann beginnt die Wahl neu */ }
+  }
+}
+
+/** Niemand ist angemeldet: die alten Werte gehoeren keinem, der jetzt noch kommt. */
+export function dropDeviceChoices(): void {
+  try {
+    for (const base of FORMERLY_DEVICE_KEYS) localStorage.removeItem(base);
+  } catch { /* gesperrter Speicher haelt auch nichts */ }
+}
+
+/** Abmeldung oder 401: was nur fuer diese Sitzung galt, geht mit ihr. */
+export function endSessionChoices(): void {
+  dropDeviceChoices();
+  try {
+    for (const mark of SESSION_MARKS) sessionStorage.removeItem(mark);
+  } catch { /* gesperrter Speicher haelt auch nichts */ }
+}
