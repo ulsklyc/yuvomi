@@ -239,6 +239,7 @@ jobs:
           npm run --ignore-scripts test:settings-modules-browser   # settings: personal module sections, weather, notifications
           npm run --ignore-scripts test:settings-shell-browser     # the settings frame: search, head, jump marks
           npm run --ignore-scripts test:settings-ways-browser      # which page an address of the settings draws
+          npm run --ignore-scripts test:tasks-tools-menu-browser   # "..." in the tasks head of a wall tablet
 
   # Phase 4, ticket 13: the markup and computed style each page draws per seed
   # state. A page is cut only once its master stands here, green. Its own job
