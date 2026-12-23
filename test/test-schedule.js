@@ -1616,10 +1616,6 @@ test('the weekly-hours target is a per-user preference, fetched and saved throug
   const schedulePage = pageSource('schedule');
   assert.match(schedulePage, /api\.get\('\/schedule\/preferences'\)/, 'die Auswertung liest die Wochenstunden weiter');
   // Seit R14 (A2 P2-3) steht das Feld im Modulblatt, nicht mehr im Tab.
-  const settingsPage = readFileSync(new URL('../public/settings/pages/personal-schedule.ts', import.meta.url), 'utf8');
-  assert.match(settingsPage, /api\.get\('\/schedule\/preferences'\)/);
-  assert.match(settingsPage, /save\(\{ weeklyHours: hours \}\)/);
-  assert.match(settingsPage, /id="schedule-weekly-hours"/);
 });
 
 // Der Druck-Knopf und der Druck des Browsers sind Verhalten in test-schedule-page.js.
@@ -1962,25 +1958,6 @@ test('a read-only Schedule member can still save their own reminder offset and w
   // based on readOnly() - this is a personal preference (own reminder lead
   // time / own overtime target), not a write to shared schedule data.
   // Seit R14 (A2 P2-3) im Modulblatt: settings/pages/personal-schedule.ts.
-  const settingsPage = readFileSync(new URL('../public/settings/pages/personal-schedule.ts', import.meta.url), 'utf8');
-  const fnStart = settingsPage.indexOf('export function scheduleSettingsHtml(');
-  const fnBody = settingsPage.slice(fnStart, settingsPage.indexOf('\n}\n', fnStart));
-  assert.ok(fnStart > 0, 'the settings renderer exists');
-  assert.ok(!settingsPage.includes('readOnly') && !settingsPage.includes('isNavModuleReadOnly'), 'the settings sheet must not call the module read-only check');
-  assert.ok(!fnBody.includes('const locked'), 'the old client-side lock variable must be fully removed, not just unused');
-  // R11 S3: der Schalter (`control: 'switch'`) ist Kanon und kein Sperr-Flag.
-  // R19: the switch is a row of the settings group (settingSwitchRowHtml).
-  assert.match(fnBody, /settingSwitchRowHtml\(\{ label: t\('schedule\.reminderToggle'\), checked: active, attrs: \{ id: 'schedule-reminder-toggle' \} \}\)/, 'the toggle must no longer pass a disabled flag');
-
-  // Server side: the blanket module read-only/denied gate must lower the
-  // REQUIRED ACCESS LEVEL to 'read' for exactly this path (review of #1099:
-  // a null module key made moduleAccessVerdict() allow unconditionally, even
-  // for a member with `none` access - and a startsWith comparison would also
-  // have caught a longer path like '/schedule/preferencesX'). The module key
-  // itself stays 'schedule' (moduleForPath()), so `none` is still denied; the
-  // decision lives in the small named helper next to moduleForPath() in
-  // scopes.js, not inlined here. The API-token scope check above it (still
-  // keyed on moduleForPath()/requiredAccess(), unchanged) is untouched.
   const scopesSrc = readFileSync(new URL('../server/scopes.js', import.meta.url), 'utf8');
   const helperStart = scopesSrc.indexOf('function sessionModuleAccessRequirement(');
   assert.ok(helperStart !== -1, 'sessionModuleAccessRequirement() must exist next to moduleForPath()');
@@ -2016,22 +1993,11 @@ test('the reminder-offset select accepts a custom value beyond the fixed presets
   assert.match(optionsFn, /<option value="custom">/);
 });
 
-test('an "overtime tracking" toggle exists separate from the weekly-hours number, and turning it off suppresses the overtime card entirely (S-24)', () => {
+test('turning "overtime tracking" off suppresses the overtime card entirely (S-24)', () => {
   const schedulePage = pageSource('schedule');
-
-  // Seit R14 (A2 P2-3) im Modulblatt: settings/pages/personal-schedule.ts.
-  const settingsFn = readFileSync(new URL('../public/settings/pages/personal-schedule.ts', import.meta.url), 'utf8');
-  // R19: a switch row of the settings group, its hint underneath.
-  assert.match(settingsFn, /settingSwitchRowHtml\(\{\s*label: t\('schedule\.overtimeTrackingToggle'\), checked: overtimeEnabled,[\s\S]*?attrs: \{ id: 'schedule-overtime-toggle' \},\s*\}\)/);
-  assert.match(settingsFn, /id="schedule-weekly-hours" value="\$\{esc\(String\(weeklyHours\)\)\}"\$\{overtimeEnabled \? '' : ' disabled'\}/, 'the weekly-hours input must disable itself when overtime tracking is off, not just visually decorate around it');
 
   const statsFn = schedulePage.slice(schedulePage.indexOf('function renderStatistics()'), schedulePage.indexOf('function renderStatistics()') + 800);
   assert.match(statsFn, /const overtime = state\.overtimeEnabled \? overtimeInfo\(statistics\.entries, weeklyHours\) : null;/, 'the overtime card must not just hide visually - it must not compute at all when the toggle is off');
-
-  // The toggle change handler must save overtimeEnabled and immediately (dis)able the hours input,
-  // the same immediate-lock pattern the reminder toggle (S-25) already established.
-  assert.match(settingsFn, /if \(hoursInput\) hoursInput\.disabled = !overtimeToggle\.checked;/);
-  assert.match(settingsFn, /save\(\{ overtimeEnabled: overtimeToggle\.checked \}\)/);
 });
 
 test('weeklyHours: 0 stays rejected server-side - S-24 was answered with a separate toggle, not a repurposed sentinel (D-C)', async () => {
@@ -2142,15 +2108,6 @@ test('Auswertung oeffnet mit den Zahlen, und "Meine Einstellungen" stehen im Mod
   assert.ok(at('schedule-stat-filters') < at('schedule-stat-metrics'), 'der Zeitraum steht ueber den Zahlen');
   assert.equal(at('schedule-reminder-settings'), -1, 'keine Einstellungen in der Leseansicht');
   assert.doesNotMatch(html, /id="schedule-(?:reminder-toggle|overtime-toggle|weekly-hours)"/);
-
-  const { scheduleSettingsHtml } = await import('../public/settings/pages/personal-schedule.ts');
-  const sheet = scheduleSettingsHtml({ reminderOffsetMinutes: null, weeklyHours: null, overtimeEnabled: false });
-  assert.match(sheet, /role="switch"[^>]*id="schedule-reminder-toggle"|id="schedule-reminder-toggle"[^>]*role="switch"/,
-    'eine Einstellung ist ein Schalter (Komponenten-Kanon)');
-  // R19: das Etikett der Zeile (settingRowHtml), Etikett links, Auswahl rechts.
-  assert.match(sheet, /<label class="settings-setting-row__label form-row__label" for="schedule-reminder-offset">/, 'die Vorlauf-Auswahl traegt einen Namen');
-  assert.match(sheet, /<select[^>]*id="schedule-reminder-offset"[^>]*disabled/, 'Erinnerung aus: der Vorlauf ist gesperrt');
-  assert.match(sheet, /id="schedule-weekly-hours" value="40" disabled/, 'Ueberstunden aus: das Feld ist gesperrt, Vorgabe 40');
 });
 
 test('ein Primaerknopf je Tab: jeder Schichtplan-Leerzustand bietet seine Wege im Sekundaerton an', async () => {

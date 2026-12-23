@@ -278,7 +278,7 @@ export async function openAppPage(harness, { locale = 'en', device = 'desktop', 
   await page.evaluateOnNewDocument(() => {
     // The platform of the machine is part of the master: the router names the search
     // shortcut after it (Meta+K and the command sign on a Mac, Control+K elsewhere), and
-    // public/router.js isApplePlatform() reads exactly these two fields,
+    // public/router.ts isApplePlatform() reads exactly these two fields,
     // `navigator.userAgentData?.platform || navigator.platform`. Masters made on a Mac were
     // red in CI (#3448). Every app state draws on one fixed platform, the CI runner's.
     Object.defineProperty(Navigator.prototype, 'platform', { configurable: true, get: () => 'Linux x86_64' });

@@ -374,5 +374,3 @@ export function bindWeatherLocationEvents(container: HTMLElement, scope: string)
     if (panel) panel.hidden = !next;
   });
 }
-
-export const __test = { searchPlace, pickPlace };

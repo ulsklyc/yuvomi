@@ -2,7 +2,7 @@
  * test:page-folders - a page as one file or as one folder, never both (phase 4, B4, decision E1).
  *
  * A page is `public/pages/<module>.js` or `public/pages/<module>/index.ts`; the router loads
- * both forms (`import.meta.glob` in public/router.js), the folder is private behind its
+ * both forms (`import.meta.glob` in public/router.ts), the folder is private behind its
  * index.ts (depcruise `page-private` and `page-private-across`, hard keys of the lint baseline).
  * This suite holds:
  *   - both depcruise rules fire on an outside or cross-folder import of a private part;
@@ -148,7 +148,7 @@ test('a page folder is reached only through its index.ts, a hard rule (phase 4, 
 });
 
 test('routerSource() reads the entry of the router and its parts, and names a function that left the text or stands in it twice', () => {
-  assert.equal(routerFiles()[0], 'router.js', 'the entry comes first');
+  assert.equal(routerFiles()[0], 'router.ts', 'the entry comes first');
   assert.ok(routerFiles().slice(1).every((file) => file.startsWith('shell/router/')), 'then the parts, nothing else');
   assert.ok(routerSource().length > 100_000, 'the whole router');
 

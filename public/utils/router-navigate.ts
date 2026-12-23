@@ -101,7 +101,7 @@ type NavigateDeps = {
   updateThemeColorForRoute: (route: NavRoute) => unknown;
   updateBranding: (path: string) => unknown;
   focusMainContentAfterNavigation: (path: string) => unknown;
-  showToast: (message: string, tone?: string, duration?: number) => unknown;
+  showToast: (message: string, tone?: 'default' | 'success' | 'danger' | 'warning' | 'info', duration?: number) => unknown;
   t: (key: string) => string;
   [key: string]: unknown;
 };

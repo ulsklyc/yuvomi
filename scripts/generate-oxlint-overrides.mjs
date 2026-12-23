@@ -133,7 +133,9 @@ const looseOrStrict = '[operator=/^[!=]==?$/]';
 // `\b` stands before `scope` only: it keeps `access_scope` out of reach, while a compound
 // visibility column (`default_visibility`) stays in. Matches bare
 // (`scope = 'household'`) and qualified (`nc.scope = 'household'`, `${alias}.scope`).
-const sqlVisibility = "/(visibility|\\bscope)\\s*(=|<>|!=|(NOT\\s+)?IN)\\s*('|\\()/i";
+// SQLite also compares with `==`, `IS`, `IS NOT` and `IS [NOT] DISTINCT FROM` (#3480). The
+// IS forms count only before a string literal, so `IS NULL`, `IS NOT NULL` and `IS ?` stay silent.
+const sqlVisibility = "/(visibility|\\bscope)\\s*((==?|<>|!=|(NOT\\s+)?IN)\\s*('|\\()|IS(\\s+NOT)?(\\s+DISTINCT\\s+FROM)?\\s*')/i";
 const RIGHTS_SELECTORS = [
   // `... t.visibility = 'all' ...`, `scope = 'household'`, `${alias}.visibility IN ('a', 'b')`, `not in (`, also over a line break
   { selector: `TemplateElement[value.raw=${sqlVisibility}]`, message: RIGHTS_SQL },
@@ -531,7 +533,7 @@ const SHELL_GLOBAL_SELECTORS = [
   { selector: `MemberExpression[object.type='Identifier'][object.name=${SHELL_HOSTS}][computed=false][property.name=${SHELL_NAMES}]`, message: SHELL_GLOBAL },
   { selector: `MemberExpression[object.type='Identifier'][object.name=${SHELL_HOSTS}][computed=true][property.value=${SHELL_NAMES}]`, message: SHELL_GLOBAL },
 ];
-const SHELL_HOME = 'public/router.js';
+const SHELL_HOME = 'public/router.ts';
 
 const isSend = ":matches([callee.property.name='send'], [callee.property.value='send'])";
 const CHANNEL_SELECTORS = [

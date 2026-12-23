@@ -8,6 +8,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **AI assistants can read, change and delete entries when they send the path or query as text**
+  (#2744). `call_api_operation` took `path_params` and `query` only as an object; a client that
+  sends them as a JSON string was told that a path parameter is missing, or its query arrived
+  garbled. Both forms now work, as for `payload`.
+- **In Arabic and Persian an event in the calendar no longer covers the shift of the same hours**
+  (#3481). In the week and day view the shift band stood on the right and the free space for it on
+  the left, so the event lay on the band and the shift could not be tapped. Events that overlap each
+  other now also start on the right in these two languages.
+- **The price summary under a shopping list no longer leaves a separator dot at a line end**
+  (#3277). On a phone the line wraps, and a dot stayed behind or started the next line. The
+  three amounts are now set apart by space alone.
+- **An unreadable preferences answer no longer overwrites which modules are hidden or switched off**
+  (#3553). When a proxy answered with its login page, Settings showed the default menu under
+  Navigation and every module as active under Active modules; the next change saved that over the
+  stored choice. Both pages now say that the settings could not be loaded.
+- **Leaving the shift plan while it is loading no longer shows its error on the way to the next
+  page.** If the load failed after you had already chosen another page, "Something went wrong"
+  appeared under the address of that page and stayed until it had loaded.
+- **The close button of the fasting settings no longer moves while a change is saved** (#3557). The
+  "Saved" line took up space only once it had text, so the sheet grew when the answer arrived and a
+  click could miss the button. The buttons below the goal on the fasting page stay in place too.
+- **The wall tablet settings no longer claim there is no tablet when the list cannot be loaded**
+  (#3431). After a failed load the page said "No wall tablet created yet.", as in a household
+  without one. It now says why the list is missing and offers another try.
 - **A Google Calendar event that fails to save is no longer skipped for good** (#3529). Google only
   sends what changed since the last sync, so an event that could not be saved once never came back.
   Yuvomi now asks for the same changes again, up to three times for each event. After that the

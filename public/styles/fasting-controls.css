@@ -35,7 +35,11 @@
 .fasting-rating__choice span { font-size: var(--text-2xl); color: var(--color-accent); }
 .fasting-rating__choice:has(input:focus-visible) { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 [data-fasting-edit-form] textarea { resize: vertical; }
-[data-fasting-error]:empty, [data-fasting-widget-error]:empty, [data-fasting-preferences-status]:empty, [data-fasting-edit-error]:empty { display: none; }
+[data-fasting-error]:empty, [data-fasting-widget-error]:empty, [data-fasting-edit-error]:empty { display: none; }
+/* Diese Zeile gehoert zu Feldern, die von selbst speichern (Blatt und Bereit-Karte), und
+ * behaelt ihren Platz auch leer: sonst waechst das Blatt mit der Antwort, und der
+ * Schliessknopf rueckt weg, waehrend ihn jemand trifft (#3557). */
+[data-fasting-preferences-status] { min-height: 1lh; }
 .fasting-dial--segmented { background: none; }
 .fasting-dial--segmented::after { display: none; }
 [data-fasting-segments] { position: absolute; inset: 0; }

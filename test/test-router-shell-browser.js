@@ -1,5 +1,5 @@
 /**
- * Module: behaviour tests of the router's shell (Phase 4, R4, before the cut of public/router.js)
+ * Module: behaviour tests of the router's shell (Phase 4, R4, before the cut of public/router.ts)
  * Purpose: what the shell around a page promises - addresses and titles, keys, navigation, the
  *          more sheet, the search, focus and scroll, the contract of `window.yuvomi` - checked in
  *          the running app (test/router-harness.js). The groups follow the cut (4a-4d): each cut
@@ -50,6 +50,33 @@ afterEach(async () => {
 });
 
 after(async () => { await harness?.close(); });
+
+/**
+ * Timers of exactly this length wait for the case instead of the clock: a slow machine cannot run
+ * into one between two steps. Before the first load. A cleared one is gone, as with the real clock.
+ * @param {Awaited<ReturnType<typeof app>>} tab
+ * @param {number} length
+ * @returns {Promise<() => Promise<number>>} runs those that are still set, and says how many
+ */
+async function holdTimers(tab, length) {
+  await tab.page.evaluateOnNewDocument((held) => {
+    const win = /** @type {any} */ (window);
+    /** @type {Map<number, () => void>} */
+    const waiting = new Map();
+    const later = window.setTimeout;
+    const clear = window.clearTimeout;
+    let last = 0;
+    win.setTimeout = (/** @type {(...args: unknown[]) => void} */ run, /** @type {number} */ ms, /** @type {unknown[]} */ ...args) => {
+      if (ms !== held) return later(() => run(...args), ms);
+      last -= 1;
+      waiting.set(last, () => run(...args));
+      return last;
+    };
+    win.clearTimeout = (/** @type {number | undefined} */ id) => { if (!waiting.delete(Number(id))) clear(id); };
+    win.__runTimers = () => { const due = [...waiting.values()]; waiting.clear(); for (const run of due) run(); return due.length; };
+  }, length);
+  return async () => Number(await tab.page.evaluate('window.__runTimers()'));
+}
 
 const SIDEBAR = '.nav-sidebar [data-route]';
 const TABBAR = '.nav-bottom [data-route]';
@@ -125,6 +152,8 @@ test('4a: the sheet of the page stands before the page draws, and the one left b
 // Replaces: health-nav "Keyboard-Shortcut g h".
 test('4a: the key chords lead to their pages, and a field keeps its keys', async () => {
   const tab = await app();
+  // A chord waits one second for its next key.
+  await holdTimers(tab, 1000);
   await tab.load('/notes');
   await tab.press('g', 't');
   await tab.arrived('/tasks');
@@ -427,6 +456,8 @@ test('4c: Ctrl+K opens the search once, Escape closes it and gives the focus bac
 //   search-palette "Palette: Kacheln ..." (places before data).
 test('4c: the search finds a page, asks the server for data, leads there, and remembers the place', async () => {
   const tab = await app();
+  // The search asks 300 ms after the last key.
+  const ask = await holdTimers(tab, 300);
   await tab.load('/notes');
   tab.stub('GET', '/api/v1/search', { tasks: [], events: [], notes: [], contacts: [], recipes: [] });
   await openPalette(tab);
@@ -434,6 +465,7 @@ test('4c: the search finds a page, asks the server for data, leads there, and re
   const answered = tab.page.waitForResponse((res) => res.url().includes('/api/v1/search'));
   await tab.page.keyboard.type('Inventar');
   await tab.until('[...document.querySelectorAll("#search-results .search-result__title")].some((e) => e.textContent.trim() === "Inventar")', 'the page as a hit');
+  assert.ok(await ask() > 0, 'the case is real: the search waits after a key');
   await answered;
   const asked = tab.takeRequests().filter((r) => r.includes('/search'));
   assert.deepEqual(asked, ['GET /api/v1/search?q=Inventar'], 'one request for the whole word');
@@ -490,9 +522,9 @@ test('4c: a new page starts at its top with the focus on the content, the way ba
   assert.equal(await tab.page.evaluate(() => document.activeElement?.id), 'main-content');
   const scroller = '(() => { const main = document.querySelector("main#main-content"); return [main, ...main.querySelectorAll("*"), document.scrollingElement].filter((el) => el.scrollHeight > el.clientHeight + 200 && /auto|scroll/.test(getComputedStyle(el).overflowY) || el === document.scrollingElement && el.scrollHeight > el.clientHeight + 200)[0]; })()';
   assert.ok(await tab.page.evaluate(`Boolean(${scroller})`), 'the notes page is long enough to scroll');
-  await tab.page.evaluate(`(${scroller}).scrollTop = 180`);
+  // The router notes the place on the scroll event (captured on the document, so before this one).
+  await tab.page.evaluate(`new Promise((done) => { const port = ${scroller}; port.addEventListener('scroll', done, { once: true }); port.scrollTop = 180; }).then(() => {})`);
   await tab.until(`Math.abs((${scroller}).scrollTop - 180) < 2`, 'the scrolled notes page');
-  await tab.page.evaluate('new Promise((r) => setTimeout(r, 250))');
   await tab.go('/housekeeping');
   // Here `main` itself scrolls and survives the change of page.
   await tab.page.evaluate('document.querySelector("main#main-content").scrollTop = 150');
@@ -548,6 +580,35 @@ const PLAN_RETRY = '.schedule-body .empty-state[role="alert"] .empty-state__cta'
 /** The shift plan with its tab, no longer the error in its place. */
 const PLAN = '.schedule-page .schedule-body:not(:has(.empty-state[role="alert"]))';
 
+/** Holds the answers of these addresses in the page until `__letGo()` or `__letAllGo()`; `__asked` names them. */
+async function holdAnswers(/** @type {Awaited<ReturnType<typeof app>>} */ tab, /** @type {string[]} */ prefixes) {
+  await tab.page.evaluate((starts) => {
+    const w = /** @type {any} */ (window);
+    const real = window.fetch;
+    w.__held = [];
+    w.__asked = [];
+    w.__letGo = () => Promise.allSettled(w.__held.splice(0).map((/** @type {() => Promise<unknown>} */ go) => go()));
+    // An answer can lead to the next question: until nothing is held any more, and then a while.
+    w.__letAllGo = async () => {
+      for (let quiet = 0; quiet < 3; quiet += 1) {
+        if (w.__held.length) { await w.__letGo(); quiet = 0; }
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+    };
+    window.fetch = (input, init) => {
+      const url = String(input instanceof Request ? input.url : input);
+      if (!starts.some((prefix) => url.includes(prefix))) return real(input, init);
+      w.__asked.push(url.replace(/^.*\/api\/v1/, ''));
+      // Asked at once, only the answer is held: letting go does not wait for the network.
+      const answer = real(input, init);
+      answer.catch(() => {});
+      return new Promise((resolve, reject) => {
+        w.__held.push(() => answer.then(resolve, reject));
+      });
+    };
+  }, prefixes);
+}
+
 // Health and the shift plan write their address once their answers are in: a shorter or an old
 // one becomes the one of the open area. The answers come here while the next page is on its way:
 // the address is its own already, the page left behind still stands. Once that one is emptied,
@@ -575,31 +636,7 @@ for (const { path, holds, frame, when } of [
       tab.takeErrors();
       tab.stub('GET', TYPES, types);
     }
-    await tab.page.evaluate((prefixes) => {
-      const w = /** @type {any} */ (window);
-      const real = window.fetch;
-      w.__held = [];
-      w.__asked = [];
-      w.__letGo = () => Promise.allSettled(w.__held.splice(0).map((/** @type {() => Promise<unknown>} */ go) => go()));
-      // An answer can lead to the next question: until nothing is held any more, and then a while.
-      w.__letAllGo = async () => {
-        for (let quiet = 0; quiet < 3; quiet += 1) {
-          if (w.__held.length) { await w.__letGo(); quiet = 0; }
-          await new Promise((resolve) => setTimeout(resolve, 100));
-        }
-      };
-      window.fetch = (input, init) => {
-        const url = String(input instanceof Request ? input.url : input);
-        if (!prefixes.some((prefix) => url.includes(prefix))) return real(input, init);
-        w.__asked.push(url.replace(/^.*\/api\/v1/, ''));
-        // Asked at once, only the answer is held: letting go does not wait for the network.
-        const answer = real(input, init);
-        answer.catch(() => {});
-        return new Promise((resolve, reject) => {
-          w.__held.push(() => answer.then(resolve, reject));
-        });
-      };
-    }, holds);
+    await holdAnswers(tab, holds);
     if (retry) await tab.page.click(PLAN_RETRY);
     else await tab.page.evaluate((to) => { void (/** @type {any} */ (window)).yuvomi.navigate(to); }, path);
     await tab.until('window.__held.length > 0', `${path} to wait for its data`);
@@ -624,6 +661,32 @@ for (const { path, holds, frame, when } of [
     }
   });
 }
+
+// The router empties the page left behind only with the swap. Until then it is on screen, and
+// the next address stands above it.
+test('4c: the shift plan, left before its load fails, shows no error on the way to the next page', async () => {
+  const tab = await app();
+  await tab.load('/notes');
+  const TYPES = '/api/v1/schedule/shift-types';
+  tab.stub('GET', TYPES, { error: 'no' }, 500);
+  await holdAnswers(tab, ['/api/v1/schedule/']);
+  await tab.page.evaluate(() => { void (/** @type {any} */ (window)).yuvomi.navigate('/schedule'); });
+  await tab.until('window.__held.length > 0', 'the shift plan to wait for its data');
+  const asked = /** @type {string[]} */ (await tab.page.evaluate('window.__asked'));
+  assert.ok(asked.includes('/schedule/shift-types'), 'the case is real: the answer that fails is one of them');
+  await tab.page.emulateNetworkConditions({ latency: 1000, download: -1, upload: -1 });
+  await tab.page.evaluate(() => {
+    const w = /** @type {any} */ (window);
+    w.__left = document.querySelector('main#main-content')?.lastElementChild;
+    void w.yuvomi.navigate('/shopping');
+  });
+  await tab.until('location.pathname === "/shopping"', 'the address of the next page');
+  await tab.page.evaluate('window.__letAllGo()');
+  assert.match(tab.takeErrors().join(), /status of 500/, 'the case is real: the load has failed');
+  assert.deepEqual(await tab.page.evaluate('({ stands: window.__left.isConnected, drawn: window.__left.textContent.trim() })'), { stands: true, drawn: '' });
+  await tab.page.emulateNetworkConditions(null);
+  await tab.until('document.querySelector(".shopping-page")', 'the next page');
+});
 
 // Replaces: frontend-audit "ein AbortController je Seitenaufbau ... (#976)".
 // In part: unknown-route "ein Seitenabbruch ..." (the end, not its reason).
@@ -795,7 +858,7 @@ test('4d: window.yuvomi and its old name window.oikos are one contract over the 
 
 /**
  * Puts the shell's own request for the counts into the hand of the case. On the overview the
- * shell leaves /dashboard to the page and looks again after 1500 ms (public/router.js,
+ * shell leaves /dashboard to the page and looks again after 1500 ms (public/router.ts,
  * refreshModuleCountsUnlessPageProvides). The page hands its answer over once the weather and
  * the preferences are there too; on a slow runner that took longer, and the shell asked a
  * second time, as it should (main and #3491 red, 22 Dec 2026). So this timer waits for
@@ -804,17 +867,8 @@ test('4d: window.yuvomi and its old name window.oikos are one contract over the 
  * @param {{ holdAnswer?: boolean }} [opts] `holdAnswer`: the first /dashboard, the one of the page, gets no answer
  */
 async function holdCountsFallback(tab, { holdAnswer = false } = {}) {
+  const run = await holdTimers(tab, 1500);
   await tab.page.evaluateOnNewDocument((hold) => {
-    const win = /** @type {any} */ (window);
-    /** @type {Array<() => void>} */
-    const waiting = [];
-    const later = window.setTimeout;
-    win.setTimeout = (/** @type {(...args: unknown[]) => void} */ run, /** @type {number} */ ms, /** @type {unknown[]} */ ...args) => {
-      if (ms !== 1500) return later(() => run(...args), ms);
-      waiting.push(() => run(...args));
-      return 0;
-    };
-    win.__runFallback = () => { const due = waiting.splice(0); for (const run of due) run(); return due.length; };
     if (!hold) return;
     const real = window.fetch;
     let first = true;
@@ -828,8 +882,7 @@ async function holdCountsFallback(tab, { holdAnswer = false } = {}) {
   }, holdAnswer);
   /** Lets the shell look now, and gives a request time to leave. */
   return async function fallback() {
-    const due = await tab.page.evaluate('window.__runFallback()');
-    assert.ok(Number(due) > 0, 'the case is real: the shell had set its timer');
+    assert.ok(await run() > 0, 'the case is real: the shell had set its timer');
     await tab.page.evaluate('new Promise((r) => setTimeout(r, 300))');
   };
 }

@@ -209,7 +209,7 @@ test('der README-Leser findet die Tabelle wirklich', () => {
 // --------------------------------------------------------------------------
 // Die Navigation: was rechteverwaltet ist, muss auch erreichbar sein
 //
-// `navItems()` in public/router.js speist Seitenleiste, Mobil-Navigation UND
+// `navItems()` in public/router.ts speist Seitenleiste, Mobil-Navigation UND
 // den Modulkatalog. Ein Modul, das dort herausfaellt, ist nur noch ueber die
 // direkt eingetippte Adresse zu erreichen - die Route bleibt ja registriert,
 // deshalb faellt es auch keinem Routing-Test auf. Genau das passierte beim

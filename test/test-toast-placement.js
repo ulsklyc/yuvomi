@@ -320,7 +320,7 @@ const DIALOG_REGISTRY = {
   'public/utils/filter-sheet.ts': [
     { none: true, why: 'Filter-Popover: Haken und Fuss kommen fertig aus dem Filterblatt, ausgezeichnet wird nichts eigenes' },
   ],
-  'public/router.js': [
+  'public/shell/router/app-shell.ts': [
     { none: true, why: 'Mehr-Blatt: Navigation ohne Kopf- und Fusszeile, seine Links sind selbst die Leisten' },
     { none: true, why: 'Suche: Feld und Treffer sind selbst die Leisten' },
     // Der Tastenkuerzel-Dialog (showHelpModal) baut seit R20 (Schritt D) kein
@@ -429,7 +429,7 @@ test('der Tastenkuerzel-Dialog laeuft ueber den geteilten Dialog, nicht ueber ei
   const body = source.slice(start, next < 0 ? undefined : start + 1 + next);
   assert.ok(body.includes('openModal('), 'showHelpModal ruft openModal nicht auf');
   assert.equal((body.match(DIALOG_ROLE) || []).length, 0,
-    'showHelpModal baut wieder eine eigene Dialog-Rolle - im Register als eigener router.js-Dialog eintragen');
+    'showHelpModal baut wieder eine eigene Dialog-Rolle - im Register als eigener Dialog des Routers eintragen');
 });
 
 // --------------------------------------------------------
