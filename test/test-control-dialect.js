@@ -2087,7 +2087,10 @@ const PENDING = {
   // sichtbaren Zeilenaktionen und jede Textkapsel in einer Zeile rot.
   // Leer seit R24 S10: die Leiste des Dokumentbetrachters traegt Knoepfe mit
   // Wort (G4-Dokumente-P3-3), keine geliehenen `.row-action` mehr.
-  'row-action-count': {},
+  // Bestand, erst seit dem Umbau auf lit-html sichtbar (Phase 4, R2): die Zeile eines
+  // Kalender-Abos zeigt Abgleichen, Stift und Papierkorb. Der alte Bau setzte jeden Knopf in
+  // einer eigenen Anweisung zusammen, dort endete fuer den Scanner je eine Zone.
+  'row-action-count': { 'public/settings/pages/personal-calendar-subscriptions.ts': 1 },
   'row-text-capsule': {},
   // --- R21 (Critique 2026-10-21), D10 Zeilen-Endzone, nur nach UNTEN. ---
   // Leer seit #2152: die Verwalter (Abo-Kategorien und Zahlungsarten, Familie)

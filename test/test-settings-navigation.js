@@ -909,11 +909,11 @@ test('Einstellungen: jeder Schalter in einem Formular mit Speichern speichert so
       const key = `${file.replace(/^pages\//, '')}#${id}`;
       // Der Standort-Baustein bringt seinen Schalter von aussen mit.
       // R19: ein Schalter ist auch die Schalterzeile der Gruppe
-      // (`settingSwitchRowHtml`, immer ein Schalter).
-      const calls = [...body.matchAll(/(?:toggleRowHtml|settingSwitchRowHtml|switchRowHtml)\(\{[\s\S]*?\}\)/g)].map((c) => c[0])
-        .concat(/weatherLocationFieldsHtml\(/.test(body) ? [sources['weather-location.ts']] : []);
+      // (`settingSwitchRowHtml`, `settingSwitchRowTemplate`, immer ein Schalter).
+      const calls = [...body.matchAll(/(?:toggleRowHtml|settingSwitchRowHtml|settingSwitchRowTemplate|switchRowHtml)\(\{[\s\S]*?\}\)/g)].map((c) => c[0])
+        .concat(/weatherLocationFields\(/.test(body) ? [sources['weather-location.ts']] : []);
       for (const call of calls) {
-        if (!/control: 'switch'|settingSwitchRowHtml\(|switchRowHtml\(/.test(call)) continue;
+        if (!/control: 'switch'|settingSwitchRowHtml\(|settingSwitchRowTemplate\(|switchRowHtml\(/.test(call)) continue;
         gefunden.push(key);
         if (/'data-instant-save': true/.test(call)) continue;
         assert.ok(GUARDED_SWITCH_FORMS.has(key),
@@ -1750,13 +1750,13 @@ test('weather geolocation callbacks only update the active leaf', () => {
 // lief auf dem Dashboard, die Seite sagte "Nicht konfiguriert" und bot nichts
 // an. Die Quelle meldet jetzt der Server (`weather_source`), die Seite zeigt sie.
 test('admin weather page shows weather configured by the server', async () => {
-  const { weatherSourceOf, weatherSourceHtml, canRemoveStoredWeather } = await import('/settings/pages/admin-weather.ts');
+  const { weatherSourceOf, weatherSourceLines, canRemoveStoredWeather } = await import('/settings/pages/admin-weather.ts');
 
   const env = weatherSourceOf({
     weather_provider: null,
     weather_source: { source: 'env', provider: 'open-meteo', lat: '52.52', lon: '13.4', city: 'Berlin', units: 'metric' },
   });
-  const envHtml = weatherSourceHtml(env);
+  const envHtml = markupOf(weatherSourceLines(env));
   assert.match(envHtml, /settings\.weatherProviderOpenMeteoEnv/);
   assert.doesNotMatch(envHtml, /settings\.weatherProviderNone/);
   assert.match(envHtml, /Berlin \(52\.52, 13\.4\)/, 'Stadt und Koordinaten stehen schreibgeschuetzt da');
@@ -1766,7 +1766,7 @@ test('admin weather page shows weather configured by the server', async () => {
   const owm = weatherSourceOf({
     weather_source: { source: 'env', provider: 'openweathermap', lat: null, lon: null, city: 'Hamburg', units: 'metric' },
   });
-  const owmHtml = weatherSourceHtml(owm);
+  const owmHtml = markupOf(weatherSourceLines(owm));
   assert.match(owmHtml, /settings\.weatherProviderOwm/);
   assert.match(owmHtml, /settings\.weatherEnvHint\{"vars":"OPENWEATHER_\*"\}/);
 
@@ -1776,12 +1776,12 @@ test('admin weather page shows weather configured by the server', async () => {
     weather_provider: null,
     weather_source: { source: 'db', provider: 'open-meteo', lat: '48.14', lon: '11.58', city: '', units: 'metric' },
   });
-  assert.match(weatherSourceHtml(stored), /settings\.weatherProviderOpenMeteo\b(?!Env)/);
-  assert.doesNotMatch(weatherSourceHtml(stored), /weatherEnvHint/);
+  assert.match(markupOf(weatherSourceLines(stored)), /settings\.weatherProviderOpenMeteo\b(?!Env)/);
+  assert.doesNotMatch(markupOf(weatherSourceLines(stored)), /weatherEnvHint/);
   assert.equal(canRemoveStoredWeather(stored), true);
 
   const none = weatherSourceOf({ weather_source: { source: 'none', provider: null } });
-  assert.match(weatherSourceHtml(none), /settings\.weatherProviderNone/);
+  assert.match(markupOf(weatherSourceLines(none)), /settings\.weatherProviderNone/);
   assert.equal(canRemoveStoredWeather(none), false);
 
   // Die Seite entscheidet den Vorrang nicht selbst: sie liest `weather_source`
@@ -4553,13 +4553,7 @@ test('R22 D13: lange Erklaerungen vor dem ersten Feld - Kern vorn, der Rest hint
 
 test('R22 D13: Wetter und Wand verweisen gegenseitig auf ihren zweiten Ort (nur Wege, kein Zusammenlegen)', async () => {
   const read = (p) => readFile(new URL(`../public/settings/pages/${p}`, import.meta.url), 'utf8');
-  const personalWeather = await read('personal-weather.ts');
-  assert.match(personalWeather, /\$\{admin \? `<p class="form-hint settings-group__footer" id="pweather-household">\s*\$\{esc\(t\('settings\.weatherHouseholdLinkHint'\)\)\}\s*<a href="\/settings\/admin\/integrations\?section=admin-weather" id="pweather-household-link">\$\{esc\(t\('settings\.pageIntegrations'\)\)\}<\/a>/,
-    'Mein Wetter -> Fotos und Wetter (Abschnitt Wetter), nur fuer Admins');
-  assert.match(personalWeather, /renderPage\(container, prefs, \{ admin: user\?\.role === 'admin' \}\)/);
-  const adminWeather = await read('admin-weather.ts');
-  assert.match(adminWeather, /<a href="\/settings\/personal\/weather" id="weather-personal-link">\$\{esc\(t\('settings\.pageWeather'\)\)\}<\/a>/,
-    'Fotos und Wetter -> Mein Wetter');
+  // Mein Wetter <-> Fotos und Wetter: test-settings-modules-browser.js, am gezeichneten Blatt.
   const appearance = await read('personal-appearance/device-display.ts');
   assert.match(appearance, /\$\{options\.isAdmin \? html`<p class="form-hint settings-group__footer" id="wall-displays">\s*\$\{t\('settings\.wallDisplaysLinkHint'\)\}\s*<a href="\/settings\/admin\/displays" id="wall-displays-link">/,
     'Dieses Geraet (Wand-Modus) -> Wandtabletts, nur fuer Admins');

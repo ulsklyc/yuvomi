@@ -219,11 +219,12 @@ test('the assignee menu names who applies, offers everyone, and saves a press; a
 test('a place search that fails says so at its field; the next one clears it and offers its hits, and a press takes one', async () => {
   const GEOCODE = '/api/v1/weather/geocode';
   components.stub('GET', GEOCODE, { data: null, reason: 'upstream_error' });
-  await components.render('/settings/weather-location.js', (root, mod) => {
-    root.insertAdjacentHTML('beforeend', mod.weatherLocationFieldsHtml({ scope: 'w', values: {} }));
+  await components.render('/settings/weather-location.js', async (root, mod, litDraw) => {
+    const { draw } = await import(litDraw);
+    draw(root, mod.weatherLocationFields({ scope: 'w', values: {} }));
     mod.bindWeatherLocationEvents(root, 'w');
     /** @type {HTMLInputElement} */ (root.querySelector('#w-place')).value = 'Halle';
-  });
+  }, '/utils/lit-draw.js');
   const read = () => components.page.evaluate(() => {
     const value = (/** @type {string} */ sel) => /** @type {HTMLInputElement} */ (document.querySelector(sel)).value;
     const list = /** @type {HTMLElement} */ (document.querySelector('#w-place-results'));

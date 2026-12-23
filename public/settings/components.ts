@@ -294,7 +294,7 @@ export function groupedOptionsTemplate(options: GroupedOption[], current: string
 /**
  * ONE FILE PICKER (critique R23, D8, G6-2): the drop zone of the backup - a large label over the
  * hidden `input[type=file]`, with dropping by drag and the chosen file underneath. The native field
- * ("choose file, none selected") stood next to it as a second dialect. Texts go through `esc()`.
+ * ("choose file, none selected") stood next to it as a second dialect.
  *
  * @param opts.id
  * @param opts.inputId
@@ -304,7 +304,7 @@ export function groupedOptionsTemplate(options: GroupedOption[], current: string
  * @param opts.hint
  * @param opts.icon Lucide icon name
  */
-export function fileDropzoneHtml({ id, inputId, accept, title, titleTouch = title, hint = '', icon = 'upload-cloud' }: {
+export function fileDropzone({ id, inputId, accept, title, titleTouch = title, hint = '', icon = 'upload-cloud' }: {
   id: string;
   inputId: string;
   accept: string;
@@ -312,18 +312,18 @@ export function fileDropzoneHtml({ id, inputId, accept, title, titleTouch = titl
   titleTouch?: string;
   hint?: string;
   icon?: string;
-}): string {
-  return `<label class="settings-backup-dropzone" id="${esc(id)}" for="${esc(inputId)}">`
-    + `<i data-lucide="${esc(icon)}" aria-hidden="true"></i>`
-    + `<span><span class="u-pointer-only">${esc(title)}</span><span class="u-touch-only">${esc(titleTouch)}</span></span>`
-    + (hint ? `<small>${esc(hint)}</small>` : '')
-    + '</label>'
-    + `<input class="sr-only" type="file" id="${esc(inputId)}" accept="${esc(accept)}" />`
-    + `<div class="settings-backup-file" data-dropzone-file="${esc(inputId)}" hidden></div>`;
+}): Markup {
+  return html`<label class="settings-backup-dropzone" id="${id}" for="${inputId}"
+    ><i data-lucide="${icon}" aria-hidden="true"></i
+    ><span><span class="u-pointer-only">${title}</span><span class="u-touch-only">${titleTouch}</span></span
+    >${hint ? html`<small>${hint}</small>` : nothing
+  }</label
+  ><input class="sr-only" type="file" id="${inputId}" accept="${accept}"
+  ><div class="settings-backup-file" data-dropzone-file="${inputId}" hidden></div>`;
 }
 
 /**
- * Wires `fileDropzoneHtml`: dragging highlights the zone, dropping puts the file into the field,
+ * Wires `fileDropzone`: dragging highlights the zone, dropping puts the file into the field,
  * and the chosen file stands under the zone. `onFile(file|null)` gets every change. Returns
  * `reset()` (call it after `form.reset()`).
  */
