@@ -1287,6 +1287,7 @@
         "localCalendarDeleteDetail": "Afspraken uit deze agenda worden naar de standaardagenda verplaatst en de exportlink werkt daarna niet meer.",
         "localCalendarDeleteDetailIcloud": "Afspraken uit deze agenda worden naar de standaardagenda verplaatst en daarna via Apple Agenda naar iCloud geüpload. De exportlink werkt daarna niet meer.",
         "localCalendarDeleteEventsLabel": "Ook de afspraken verwijderen",
+        "localCalendarDeleteKeptHint": "Afspraken die je niet mag verwijderen, worden in plaats daarvan naar de standaardagenda verplaatst.",
         "localCalendarDeleteMoveLabel": "Verplaats ze naar",
         "localCalendarDeleteExportNote": "De exportlink werkt dan niet meer.",
         "localCalendarDeleteIcloudHint": "Afspraken die naar de standaardagenda worden verplaatst, worden ook via Apple Calendar naar iCloud geüpload.",
@@ -1968,6 +1969,7 @@
         "responsibleHint": "Wie deze boeking regelt. Verplaatst geen geld - afrekenen doe je bij gedeelde uitgaven.",
         "responsibleFilterTo": "Alleen boekingen van {{name}}",
         "clearResponsibleFilter": "Verantwoordelijkfilter wissen",
+        "groupByDay": "Per dag",
         "groupByResponsible": "Op verantwoordelijke",
         "responsibleNobody": "Niemand",
         "handoverToSplit": "Naar gedeelde uitgaven",
@@ -5460,6 +5462,7 @@
                 "notStarted": "Nog geen inname geregistreerd"
             },
             "status": {
+                "missed": "Gemist",
                 "taken": "Ingenomen",
                 "skipped": "Overgeslagen",
                 "pending": "Openstaand"
@@ -5518,6 +5521,8 @@
             },
             "allTitle": "Alle medicijnen",
             "log": {
+                "showOlder": "Oudere vermeldingen tonen",
+                "empty": "Nog geen vermeldingen.",
                 "correct": "Vermelding corrigeren: {{medication}}, {{time}}",
                 "editTitle": "Vermelding corrigeren",
                 "statusLabel": "Status",
@@ -6412,6 +6417,10 @@
         "ledgerLateDecayInsteadOf": "in plaats van {{count}}",
         "ledgerTaskReopenedNamed": "Heropend: {{task}}",
         "progressLabel": "Voortgang naar de volgende beloning",
+        "goalSelectLabel": "Sparen voor",
+        "goalAutomatic": "Volgende beloning (automatisch)",
+        "goalReady": "Genoeg voor “{{reward}}”",
+        "goalProgressLabel": "Voortgang naar het doel",
         "noRewardsYet": "Nog geen beloningen",
         "redeem": "Inwisselen",
         "confirmRedeem": "Inwisselen",

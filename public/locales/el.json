@@ -1287,6 +1287,7 @@
         "localCalendarDeleteDetail": "Τα συμβάντα αυτού του ημερολογίου θα μεταφερθούν στο προεπιλεγμένο ημερολόγιο και ο σύνδεσμος εξαγωγής του θα πάψει να λειτουργεί.",
         "localCalendarDeleteDetailIcloud": "Τα συμβάντα αυτού του ημερολογίου θα μεταφερθούν στο προεπιλεγμένο ημερολόγιο και στη συνέχεια θα μεταφορτωθούν στο iCloud μέσω του Apple Calendar. Ο σύνδεσμος εξαγωγής του θα πάψει να λειτουργεί.",
         "localCalendarDeleteEventsLabel": "Διαγραφή και των συμβάντων",
+        "localCalendarDeleteKeptHint": "Τα συμβάντα που δεν επιτρέπεται να διαγράψετε μετακινούνται στο προεπιλεγμένο ημερολόγιο.",
         "localCalendarDeleteMoveLabel": "Μετακίνησή τους σε",
         "localCalendarDeleteExportNote": "Ο σύνδεσμος εξαγωγής του θα σταματήσει να λειτουργεί.",
         "localCalendarDeleteIcloudHint": "Τα συμβάντα που μετακινούνται στο προεπιλεγμένο ημερολόγιο ανεβαίνουν επίσης στο iCloud μέσω του Apple Calendar.",
@@ -1968,6 +1969,7 @@
         "responsibleHint": "Ποιος αναλαμβάνει αυτή την εγγραφή. Δεν μετακινεί χρήματα - για εξόφληση υπάρχουν τα κοινά έξοδα.",
         "responsibleFilterTo": "Μόνο εγγραφές του/της {{name}}",
         "clearResponsibleFilter": "Καθαρισμός φίλτρου υπευθύνου",
+        "groupByDay": "Ανά ημέρα",
         "groupByResponsible": "Ανά υπεύθυνο",
         "responsibleNobody": "Κανείς",
         "handoverToSplit": "Μεταφορά στα κοινά έξοδα",
@@ -5460,6 +5462,7 @@
                 "notStarted": "Δεν έχει καταγραφεί ακόμη καμία λήψη"
             },
             "status": {
+                "missed": "Χάθηκε",
                 "taken": "Ελήφθη",
                 "skipped": "Παραλείφθηκε",
                 "pending": "Εκκρεμεί"
@@ -5518,6 +5521,8 @@
             },
             "allTitle": "Όλα τα φάρμακα",
             "log": {
+                "showOlder": "Εμφάνιση παλαιότερων καταχωρίσεων",
+                "empty": "Δεν υπάρχουν ακόμα καταχωρίσεις.",
                 "correct": "Διόρθωση καταχώρισης: {{medication}}, {{time}}",
                 "editTitle": "Διόρθωση καταχώρισης",
                 "statusLabel": "Κατάσταση",
@@ -6412,6 +6417,10 @@
         "ledgerLateDecayInsteadOf": "αντί {{count}}",
         "ledgerTaskReopenedNamed": "Άνοιξε ξανά: {{task}}",
         "progressLabel": "Πρόοδος προς την επόμενη ανταμοιβή",
+        "goalSelectLabel": "Μαζεύω για",
+        "goalAutomatic": "Επόμενη ανταμοιβή (αυτόματα)",
+        "goalReady": "Φτάνει για «{{reward}}»",
+        "goalProgressLabel": "Πρόοδος προς τον στόχο",
         "noRewardsYet": "Δεν υπάρχουν ακόμη βραβεία",
         "redeem": "Εξαργύρωση",
         "confirmRedeem": "Εξαργύρωση",

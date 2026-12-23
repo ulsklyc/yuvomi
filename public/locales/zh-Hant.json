@@ -1286,6 +1286,7 @@
         "localCalendarDeleteDetail": "此日曆中的活動將移至預設日曆，其匯出連結也將停止運作。",
         "localCalendarDeleteDetailIcloud": "此日曆中的活動將移至預設日曆，隨後透過 Apple 日曆上傳到 iCloud。其匯出連結也將停止運作。",
         "localCalendarDeleteEventsLabel": "同時刪除這些事件",
+        "localCalendarDeleteKeptHint": "您無權刪除的活動會改為移至預設日曆。",
         "localCalendarDeleteMoveLabel": "移動到",
         "localCalendarDeleteExportNote": "其匯出連結將停止運作。",
         "localCalendarDeleteIcloudHint": "移動到預設行事曆的事件也會透過 Apple Calendar上傳到 iCloud。",
@@ -1968,6 +1969,7 @@
         "responsibleHint": "由誰負責這筆記錄。不會轉移金錢，結算請使用共享支出。",
         "responsibleFilterTo": "僅顯示 {{name}} 的記錄",
         "clearResponsibleFilter": "清除負責人篩選",
+        "groupByDay": "按日期",
         "groupByResponsible": "按負責人",
         "responsibleNobody": "無負責人",
         "handoverToSplit": "轉入共享支出",
@@ -5460,6 +5462,7 @@
                 "notStarted": "尚未記錄任何服藥"
             },
             "status": {
+                "missed": "漏服",
                 "taken": "已服用",
                 "skipped": "已跳過",
                 "pending": "待處理"
@@ -5518,6 +5521,8 @@
             },
             "allTitle": "所有藥物",
             "log": {
+                "showOlder": "顯示更早的記錄",
+                "empty": "尚無記錄。",
                 "correct": "更正記錄：{{medication}}，{{time}}",
                 "editTitle": "更正記錄",
                 "statusLabel": "狀態",
@@ -6412,6 +6417,10 @@
         "ledgerLateDecayInsteadOf": "而非 {{count}}",
         "ledgerTaskReopenedNamed": "已重新開啟：{{task}}",
         "progressLabel": "距下一個獎勵的進度",
+        "goalSelectLabel": "正在存點換",
+        "goalAutomatic": "下一個獎勵（自動）",
+        "goalReady": "已足夠兌換「{{reward}}」",
+        "goalProgressLabel": "距目標的進度",
         "noRewardsYet": "暫無獎品",
         "redeem": "兌換",
         "confirmRedeem": "兌換",

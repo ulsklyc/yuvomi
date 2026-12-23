@@ -1305,6 +1305,7 @@
         "localCalendarDeleteDetail": "Ililipat ang mga kaganapan mula rito sa default na kalendaryo, at hindi na gagana ang export link nito.",
         "localCalendarDeleteDetailIcloud": "Ililipat ang mga kaganapan mula rito sa default na kalendaryo at pagkatapos ay ia-upload sa iCloud sa pamamagitan ng Apple Calendar. Hindi na gagana ang export link nito.",
         "localCalendarDeleteEventsLabel": "Tanggalin din ang mga event",
+        "localCalendarDeleteKeptHint": "Ang mga kaganapang hindi ka pinapayagang burahin ay ililipat na lang sa default na kalendaryo.",
         "localCalendarDeleteMoveLabel": "Ilipat sila sa",
         "localCalendarDeleteExportNote": "Hihinto sa paggana ang export link nito.",
         "localCalendarDeleteIcloudHint": "Ang mga event na inilipat sa default calendar ay ina-upload din sa iCloud gamit ang Apple Calendar.",
@@ -1986,6 +1987,7 @@
         "responsibleHint": "Kung sino ang nag-aasikaso ng entry na ito. Walang perang inililipat - gamitin ang shared expenses para maghatian.",
         "responsibleFilterTo": "Mga entry lang ni {{name}}",
         "clearResponsibleFilter": "Alisin ang filter ng responsable",
+        "groupByDay": "Ayon sa araw",
         "groupByResponsible": "Ayon sa responsable",
         "responsibleNobody": "Walang responsable",
         "handoverToSplit": "Ilipat sa shared expenses",
@@ -5460,6 +5462,7 @@
                 "notStarted": "Wala pang naitalang dosis"
             },
             "status": {
+                "missed": "Nalampasan",
                 "taken": "Nainom",
                 "skipped": "Nilaktawan",
                 "pending": "Bukas"
@@ -5518,6 +5521,8 @@
             },
             "allTitle": "Lahat ng Gamot",
             "log": {
+                "showOlder": "Ipakita ang mas lumang tala",
+                "empty": "Wala pang tala.",
                 "correct": "Itama ang tala: {{medication}}, {{time}}",
                 "editTitle": "Itama ang tala",
                 "statusLabel": "Katayuan",
@@ -6412,6 +6417,10 @@
         "ledgerLateDecayInsteadOf": "sa halip na {{count}}",
         "ledgerTaskReopenedNamed": "Muling binuksan: {{task}}",
         "progressLabel": "Pag-usad patungo sa susunod na gantimpala",
+        "goalSelectLabel": "Nag-iipon para sa",
+        "goalAutomatic": "Susunod na gantimpala (awtomatiko)",
+        "goalReady": "Sapat na para sa \"{{reward}}\"",
+        "goalProgressLabel": "Pag-usad patungo sa layunin",
         "noRewardsYet": "Wala pang gantimpala",
         "redeem": "I-redeem",
         "confirmRedeem": "I-redeem",

@@ -21,6 +21,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   is moved or cleared. Doses of the days in between are not created afterwards. Adherence and the
   streak count the days up to the end date and none after. `POST` and `PATCH
   /api/v1/health/medications` accept `end_date`.
+- **The budget month can be grouped by day** (#1889). Turn on "By day" in the menu of the
+  transaction list: the booked entries stand under one heading per day, each with the income and
+  the expenses of that day. Planned entries stay above the days and count in no day, and transfers
+  between accounts count as neither, as in the month's totals. The choice is remembered on the
+  device; "By day" and "By responsible" are one at a time.
+- **Each child can choose the reward they are saving for, and a small goal can be counted** (#1359).
+  On the Points tab a child picks the reward under their own points, a parent picks it for anybody in
+  that person's details; the bar there and on the overview then measures towards it. Up to 30 points
+  the bar of a chosen goal is one tile per point. Without a choice nothing changes: the bar aims at
+  the cheapest reward that is not yet affordable, as before, and it does so again while a chosen
+  reward is inactive or sold out. In the API it is `PUT /rewards/participants/{userId}/goal`, and
+  balances carry `goal_id`.
+- **The intake log on the Medications tab goes back as far as you like** (#2879). It stopped at
+  ten entries; open it and choose "Show older entries" to page further back. A planned dose that
+  is still open after its day now reads "Missed", one for later today stays "Pending", and entries
+  you may correct stay correctable however old they are. Days without any entry are not filled in,
+  and the adherence figure still covers the last seven days. In the API this is
+  `GET /api/v1/health/logs` with `before` and `limit`.
+
+### Changed
+- **A swiped row follows your finger, and a quick flick is enough** (#1804). The row moves with
+  the finger up to the width of its action and only then resists. A short, fast flick triggers the
+  action as well as a swipe past 80px does; flicking back, scrolling vertically or a second finger
+  leaves the row alone. When the action takes the row away, such as deleting, the coloured surface
+  runs across the whole row before it closes. Undo is offered as before.
 
 ### Fixed
 - **An unreadable answer no longer overwrites the household's time zone or counts as saved** (#3591).
@@ -56,6 +81,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   new order was still being saved, hiding a module that stood in the bar at the bottom of the phone
   moved another one into its place, but that change was not stored: after a reload the bar looked
   different. The places are now saved together with the hidden module.
+- **Deleting a calendar says when events move instead of being deleted** (#3133). "Delete the events too"
+  removes only the events you may delete one by one, and the dialog now says that the others move
+  to the default calendar. The list of target calendars has a name for screen readers, and the
+  iCloud note is hidden while you move the events into a calendar that does not upload there. In the API,
+  `DELETE /api/v1/calendar/calendars/{id}` refuses a `target_calendar_id` below 1 through its schema
+  and refuses fields it does not know, instead of ignoring them.
 - **Undoing the end of a fast also closes its review.** "Undo" let the fast run on, but the form for
   the finished fast stayed open, and saving there was refused.
 - **A form no longer gets stuck when its answer arrives under the question about unsaved changes.**

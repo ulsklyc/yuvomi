@@ -303,6 +303,7 @@ import m0296 from './0296.ts';
 import m0297 from './0297.ts';
 import m0298 from './0298.ts';
 import m0299 from './0299.ts';
+import m0300 from './0300.ts';
 
 export const MIGRATIONS = [
   m0001,
@@ -604,4 +605,5 @@ export const MIGRATIONS = [
   m0297,
   m0298,
   m0299,
+  m0300,
 ];
