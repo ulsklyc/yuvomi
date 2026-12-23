@@ -60,6 +60,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Yuvomi now asks for the same changes again, up to three times for each event. After that the
   event no longer holds back the calendar: Yuvomi tries it on its own in every sync, keeps the
   version it already has, and the calendar settings say how many events are missing.
+- **In Italian, groceries, shared expenses and home help now have names of their own.** "Spesa"
+  means both the groceries and an expense, so the plus menu of the overview now offers "Articolo da
+  comprare" and the button under Budget "Spesa condivisa". The module for the home help was called
+  "Pulizie" (cleaning) and is now "Aiuto domestico". The ticked items of a shopping list are no longer
+  called "selected", and the line above what each person paid makes sense again.
 
 ## [2.101.1] - 2026-12-23
 
