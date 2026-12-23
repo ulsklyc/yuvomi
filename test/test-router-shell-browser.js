@@ -1126,38 +1126,85 @@ test('account: a start from the stored state of one account gives way to the ses
   assert.deepEqual(dialogs, [], 'no question of the browser');
 });
 
-test('account: a dialog the first account left open is gone before the next one could save it', async () => {
+/**
+ * A page of the first account from the stored state, and the moment before the fresh load stands
+ * still once another account is confirmed: the offline cache hangs and its deadline waits for the
+ * case. The page still answers then, which it does not while the new document is on its way.
+ * @param {string} path
+ */
+async function heldHandover(path) {
   const { tab, me } = await sharedTab();
   const asked = /** @type {string[]} */ ([]);
   tab.page.on('dialog', (dialog) => { asked.push(dialog.type()); void dialog.accept(); });
   tab.stub('GET', '/api/v1/auth/me', { ...me, offlineSnapshot: true });
-  tab.stub('POST', '/api/v1/notes', { data: { id: 9001 } }, 201);
-  // The offline cache hangs and its deadline waits for the case: the moment before the load stands
-  // still, and the page still answers.
   await tab.page.evaluateOnNewDocument(() => { CacheStorage.prototype.keys = () => new Promise(() => {}); });
   const deadline = await holdTimers(tab, 2000);
-  await tab.load('/notes');
+  await tab.load(path);
   await mark(tab);
+  return {
+    tab,
+    async confirmOther() {
+      sessionOf(tab, me, OTHER);
+      await tab.page.evaluate(() => { window.dispatchEvent(new Event('online')); });
+      await tab.until('document.querySelector("#app").inert', 'the old page gives way');
+    },
+    openLayers: () => tab.page.$$eval('dialog[open], [popover]:popover-open', (all) => all.length),
+    /** @param {string} lands */
+    async finish(lands) {
+      await deadline();
+      await tab.until('!window.__sameDocument', 'a fresh load');
+      await tab.arrived(lands);
+      assert.deepEqual(asked, [], 'no question of the browser');
+    },
+  };
+}
+
+test('account: a dialog the first account left open is gone before the next one could save it', async () => {
+  const { tab, confirmOther, openLayers, finish } = await heldHandover('/notes');
+  tab.stub('POST', '/api/v1/notes', { data: { id: 9001 } }, 201);
   await tab.press('n');
   const title = `${DIALOG} #note-title`;
   await tab.page.waitForSelector(title, { visible: true });
   await tab.page.type(`${DIALOG} #note-content`, 'Adawert');
   await tab.page.type(title, 'Adawert');
   const save = await centre(tab, `${DIALOG} #note-modal-save`);
-  sessionOf(tab, me, OTHER);
-  await tab.page.evaluate(() => { window.dispatchEvent(new Event('online')); });
-  await tab.until('document.querySelector("#app").inert', 'the old page gives way');
+  await confirmOther();
   tab.takeRequests();
-  const left = await tab.page.$$eval('dialog[open], [popover]:popover-open', (all) => all.length);
+  const left = await openLayers();
   await tab.page.keyboard.press('Enter');
   await tab.page.mouse.click(save.x, save.y);
   await new Promise((r) => { setTimeout(r, 200); });
   const sent = tab.takeRequests().filter((r) => !r.startsWith('GET '));
   assert.deepEqual({ left, sent }, { left: 0, sent: [] }, 'nothing open is left, neither click nor Enter saves');
-  await deadline();
-  await tab.until('!window.__sameDocument', 'a fresh load');
-  await tab.arrived('/notes');
-  assert.deepEqual(asked, [], 'no question of the browser');
+  await finish('/notes');
+});
+
+test('account: a dialog the first account was still waiting for never opens', async () => {
+  const { tab, confirmOther, openLayers, finish } = await heldHandover('/');
+  const categories = tab.hold('GET', '/api/v1/notes/categories');
+  await tab.page.click('#fab-main');
+  await tab.page.waitForSelector('[data-new-route="/notes"]', { visible: true });
+  await tab.page.click('[data-new-route="/notes"]');
+  for (let i = 0; i < 100 && !categories.asked(); i += 1) await new Promise((r) => { setTimeout(r, 50); });
+  assert.ok(categories.asked() > 0, 'the dialog waits for its answer');
+  await confirmOther();
+  assert.ok(await categories.answer({ data: [], meta: {} }) > 0, 'the old page still takes the answer');
+  await new Promise((r) => { setTimeout(r, 500); });
+  assert.equal(await openLayers(), 0);
+  await finish('/');
+});
+
+test('account: a page the first account was on the way to is not drawn any more', async () => {
+  const { tab, confirmOther, finish } = await heldHandover('/notes');
+  const style = tab.hold('GET', '/styles/contacts.css');
+  await tab.page.evaluate(() => { void /** @type {any} */ (window).yuvomi.navigate('/contacts'); });
+  for (let i = 0; i < 100 && !style.asked(); i += 1) await new Promise((r) => { setTimeout(r, 50); });
+  assert.ok(style.asked() > 0, 'the page is loading');
+  await confirmOther();
+  await style.pass();
+  await new Promise((r) => { setTimeout(r, 500); });
+  assert.equal(await tab.page.$eval('#app', (el) => el.children.length), 0, 'nothing of the first account comes back');
+  await finish('/contacts');
 });
 
 /** The three ways to sign in on the page; `go` sends, and returns where its button stands. */

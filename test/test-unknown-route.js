@@ -437,7 +437,7 @@ test('ein Seitenabbruch traegt einen festen Grund statt einer neuen Ausnahme mit
   const router = routerSource();
   assert.match(router, /const PAGE_LEFT = new DOMException\('[^']+', 'AbortError'\);/, 'der Abbruchgrund der Seite fehlt');
   assert.doesNotMatch(router, /_pageController\?\.abort\(\)/, 'ein Seitenabbruch ohne festen Grund');
-  assert.equal((router.match(/_pageController\?\.abort\(PAGE_LEFT\)/g) ?? []).length, 2);
+  assert.equal((router.match(/_pageController\?\.abort\(PAGE_LEFT\)/g) ?? []).length, 3, 'Seitenwechsel, ueberholte Navigation, endPage()');
   assert.doesNotMatch(navigateSrc, /running\?\.abort\(\)/, 'eine ueberholte Navigation bricht ohne festen Grund ab');
   assert.match(navigateSrc, /running\?\.abort\(NAVIGATION_SUPERSEDED\);/);
   assert.match(navigateSrc, /new DOMException\('[^']+', 'AbortError'\)/, 'derselbe Name AbortError - wer err.name prueft, sieht keinen Unterschied');
@@ -814,7 +814,7 @@ test('renderPage: ein ueberholtes Ziel rendert nach dem Laden nichts, sein Blatt
   assert.match(render, /^async function renderPage\(route, previousPath = null, scrollTarget = 0, \{ signal = null, onSwap = null \} = \{\}\)/);
   // Seit Review #2049 endet schon das Warten auf Modul und Blatt mit dem
   // Abbruch (unlessAborted), nicht erst die Frage danach.
-  assert.match(render, /style\.ready,\s*\]\);[\s\S]{0,600}?const loaded = await unlessAborted\(loading, signal\);\s*if \(!loaded \|\| signal\?\.aborted\) \{\s*style\.abandon\(\);\s*return false;\s*\}/,
+  assert.match(render, /style\.ready,\s*\]\);[\s\S]{0,600}?const loaded = await unlessAborted\(loading, signal\);\s*if \(!loaded \|\| signal\?\.aborted \|\| accountDocument\.isLeft\(\)\) \{\s*style\.abandon\(\);\s*return false;\s*\}/,
     'nach importPage/style.ready fragt renderPage nicht, ob es ueberholt ist - oder wartet blank darauf');
   // R20: mit festem Grund (PAGE_LEFT) - sonst haelt der Stapel der Ausnahme den alten Baum.
   assert.match(render, /signal\?\.addEventListener\('abort', \(\) => _pageController\?\.abort\(PAGE_LEFT\), \{ once: true \}\);\s*const \{ transition, finished \} = await swapPage/);

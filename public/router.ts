@@ -27,7 +27,7 @@ import { init as initReminders, stop as stopReminders } from '/reminders.ts';
 import { armScreensaver, disarmScreensaver } from '/components/photo-screensaver.js';
 import { showSessionUnreachable } from '/utils/session-unreachable.ts';
 import { rememberLeavingPage, scrollTargetFor, updateNavForEntry } from '/shell/router/scroll-ports.ts';
-import { renderPage } from '/shell/router/render-page.ts';
+import { endPage, renderPage } from '/shell/router/render-page.ts';
 import { adoptPageFab, replaceShellPageFab } from '/shell/router/fab-dock.ts';
 import { topLevelSection, updateBranding, setAppVersion, setAppName } from '/shell/router/branding.ts';
 import { syncWallMode } from '/utils/wall-mode.ts';
@@ -58,7 +58,7 @@ import '/shell/router/global-events.ts';
 
 // The parts under shell/router/ import downwards only; what a lower one calls above itself is
 // registered here, before the first page (shell/router/ports.ts).
-registerRouterPorts({ rebuildNavigation, updateNav, refreshCurrentRoute, renderAppShell, renderError, showHelpModal, navItems, syncThirdPartyModules, confirmAndLogout, syncSidebarAccount, syncSidebarTools, refreshModuleCounts, buildMoreSheetBody, initSearch });
+registerRouterPorts({ rebuildNavigation, updateNav, refreshCurrentRoute, renderAppShell, endPage, renderError, showHelpModal, navItems, syncThirdPartyModules, confirmAndLogout, syncSidebarAccount, syncSidebarTools, refreshModuleCounts, buildMoreSheetBody, initSearch });
 
 const navigate = createNavigate(routerState, {
   ROUTES, allRoutes, unknownPathDetour, publicPathDetour, detourPaths, canAccessNavModule,
