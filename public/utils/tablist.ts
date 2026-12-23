@@ -1,4 +1,4 @@
-import { wireScrollFade } from '/utils/ux.js';
+import { wireScrollFade } from '/utils/scroll-fade.ts';
 
 interface TablistRect {
   left: number;
@@ -53,7 +53,7 @@ interface TablistHandle {
  * WO DIE LEISTE STEHT, ENTSCHEIDET NICHT DIESE WAHL. Hier stand bis Runde 6
  * „aus Layout-Gründen" - das war eine Beobachtung, kein Kriterium, und weil
  * keines dastand, entschied jedes Modul neu. Das Kriterium ist der
- * `module:`-Wert der Zielroute (ROUTES in router.js):
+ * `module:`-Wert der Zielroute (ROUTES in shell/router/routes.ts):
  *
  *   Wechselt die Leiste ihn, ist SIE die Kopf-Navigation und trägt keinen Titel
  *   über sich - der Tab-Name IST der Modulname (Küche: vier eigenständige
@@ -212,7 +212,7 @@ export function wireTablist(container: TablistContainer | null, { activeId, onCh
     if (!id || id === current) return;
     // Richtung des Wechsels in der Reihenfolge der Leiste: > 0 heisst "zu einem
     // spaeteren Reiter". Der Aufrufer reicht sie an swapContent() weiter
-    // (utils/content-swap.js), damit der neue Inhalt von der Seite kommt, zu
+    // (utils/content-swap.ts), damit der neue Inhalt von der Seite kommt, zu
     // der man gewechselt hat. 0, wenn einer der beiden nicht in der Leiste steht.
     const order = buttons().map((b) => b.dataset!.tabId);
     const from = order.indexOf(current);

@@ -185,7 +185,7 @@ function colorStrip(m: CategoryManagerElement, cat: CategoryItem): Markup {
   if (!m._colors.length) return nothing;
   // EIN FARBWAEHLER (Critique R24, E6; Uebergabe S3): die Kategorietoene
   // sind kuratierte Token-Werte und gehen OHNE "Eigene" durch denselben
-  // Baustein wie jede Farbreihe der App (utils/color-picker.js) - vorher
+  // Baustein wie jede Farbreihe der App (utils/color-picker.ts) - vorher
   // eine eigene Swatch-Klasse mit wireTablist. "Keine Farbe" ist der leere
   // Wert und steht vorn als ruhige Mulde.
   const options = [

@@ -5,7 +5,7 @@
  *        aus test/fake-dom.js, auf der Buehne aus test/overview-harness/stage.js
  *        (Globals, Timer, Speicher, matchMedia nach Breite), mit der
  *        Netzschicht und den Modal-Haken des Loaders (test/test-browser-loader.mjs)
- *        und dem ECHTEN Baustein utils/master-detail.js. Gemessen wird in der
+ *        und dem ECHTEN Baustein utils/master-detail.ts. Gemessen wird in der
  *        Suite: was gezeichnet ist, was ein Tipp oeffnet, welche Adresse
  *        entsteht, wann die Liste neu steht.
  *

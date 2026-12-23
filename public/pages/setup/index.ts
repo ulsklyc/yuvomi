@@ -2,7 +2,7 @@
  * Modul: Setup-Seite (First-Run)
  * Zweck: Anlegen des ersten Admin-Accounts in der Web-GUI beim erstmaligen Start.
  *        Visuell konsistent mit der Login-Seite (gleiche auth.css-Klassen).
- * Abhängigkeiten: /api.js, /i18n.js, /utils/lit-draw.ts, /utils/auth-ui.ts, /shared/timezone.js,
+ * Abhängigkeiten: /api.js, /i18n.js, /utils/lit-draw.ts, /utils/auth-ui.ts, /shared/timezone.ts,
  *                 /shell/navigation.ts
  *
  * Gezeichnet mit lit-html (docs/frontend-templates.md). Kopf, Fehlerfeld und Passwortregel
@@ -83,7 +83,7 @@ export async function render(container: HTMLElement) {
   const passwordInput = form.querySelector<HTMLInputElement>('#password')!;
   const confirmInput = form.querySelector<HTMLInputElement>('#confirm_password')!;
 
-  // Das Auge an BEIDEN Feldern - der geteilte Baustein (utils/auth-ui.js). Bis
+  // Das Auge an BEIDEN Feldern - der geteilte Baustein (utils/auth-ui.ts). Bis
   // R16 trug es nur das erste; die Wiederholung tippte man blind.
   const eye = { show: t('setup.showPassword'), hide: t('setup.hidePassword') };
   wirePasswordToggle(passwordInput, eye);

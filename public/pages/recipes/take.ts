@@ -62,7 +62,7 @@ function takeFromPantryMessage({ taken = [], skipped = [] }: { taken?: PantryTak
 const takeAttempts = new Map<number, TakeAttempt>();
 
 export async function takeRecipeFromPantry(recipe: Recipe, btn: HTMLButtonElement | null) {
-  // Zweite Linie hinter dem Markup (Regel 2 in utils/module-access.js).
+  // Zweite Linie hinter dem Markup (Regel 2 in utils/module-access.ts).
   if (!mayTakeFromPantry(recipe.id)) return;
   if (btn) btn.disabled = true;
   const owner = recipesMod._container;

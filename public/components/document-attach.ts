@@ -313,7 +313,7 @@ export function bindDocumentAttachField(panel: HTMLElement, {
       // Vorschaubar -> /preview, sonst /download. Der feste /preview-Link war
       // fuer eine DOCX oder XLSX ein 415: die Datei war angehaengt, aber nicht
       // mehr zu oeffnen. Welche Typen der Browser inline zeigt, steht einmal in
-      // utils/document-preview.js.
+      // utils/document-preview.ts.
       const href = `/api/v1/documents/${item.id}/${isPreviewable(item.mime) ? 'preview' : 'download'}`;
       const nameHtml = item.kind === 'file'
         ? `<span class="doc-attach__chip-name">${esc(item.name)}</span>`
@@ -521,7 +521,7 @@ function openDocumentPicker(
     // offenen Modal, sonst fiele der Fokus auf <body>.
     const opener = document.activeElement as HTMLElement | null;
     // Das Formular darunter ist gesperrt, solange der Picker offen ist
-    // (utils/background-inert.js). ERST den Ausloeser merken: wird sein
+    // (utils/background-inert.ts). ERST den Ausloeser merken: wird sein
     // Vorfahr inert, gibt der Browser den Fokus ab, und `activeElement` waere
     // danach body. Die Freigabe kommt VOR der Fokus-Rueckgabe, auf ein inertes
     // Element ginge der Fokus nicht.

@@ -9,7 +9,7 @@
  *
  * TOASTS AND NAVIGATION ARE THE APP'S. A sheet reaches them over `window.yuvomi` today and
  * over the modules after its redraw. Both lead to the same place here: `window.yuvomi.showToast`
- * is showToast() of /utils/toast-show.js, which writes into the live regions of index.html,
+ * is showToast() of /utils/toast-show.ts, which writes into the live regions of index.html,
  * and `window.yuvomi.navigate` writes into the log of the shell slot (settings-harness.js).
  *
  * A FAILED ANSWER IS PART OF A CASE. The browser reports every status from 400 up on its

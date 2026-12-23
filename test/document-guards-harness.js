@@ -110,7 +110,7 @@ export const ROUTES = {
  * Backup-Wiederherstellung und jedes Sync-Konto. Elf Sonden massen 16 Module und
  * ein Uebersichtsraster.
  *
- * DIE QUELLE IST DIE REGISTRY, WEIL SIE DIE ROUTEN AUCH ERZEUGT: `router.js:84`
+ * DIE QUELLE IST DIE REGISTRY, WEIL SIE DIE ROUTEN AUCH ERZEUGT: `shell/router/routes.ts`
  * baut die Routentabelle aus genau diesem Array. Eine Handliste hier wuerde beim
  * naechsten IA-Umbau still veralten - und zwar in die falsche Richtung: ein neu
  * dazugekommenes Blatt fiele lautlos aus jeder Messung, so wie es diese 23 zwoelf

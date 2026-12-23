@@ -25,7 +25,7 @@
   if (!lucide?.createIcons || !lucide.createElement || !lucide.icons) return;
 
   const orig = lucide.createIcons;
-  // Dieselbe Zeile wie pascalize() in utils/lucide-icons.js (und im
+  // Dieselbe Zeile wie pascalize() in utils/lucide-icons.ts (und im
   // Vendor-Build): was dort auflöst, löst hier auch auf.
   /** @param {string} name */
   const toPascal = (name) => String(name)

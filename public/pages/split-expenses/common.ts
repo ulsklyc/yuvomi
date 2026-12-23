@@ -54,7 +54,7 @@ export function sectionTitle(tag: 'h3' | 'h4', text: string): Markup {
     : html`<h3 class="split-section-title u-section-title">${text}</h3>`;
 }
 
-// Format aus utils/money.js - EINE Quelle für das ganze Budget-Modul (Critique
+// Format aus utils/money.ts - EINE Quelle für das ganze Budget-Modul (Critique
 // P0). Geteilte Ausgaben tragen die Rolle `plain`: ein Rechnungsposten der
 // Gruppe ist keine Bewegung auf dem Konto des Betrachters, wer ihn ausgelegt
 // hat, hat eine Forderung und kein Minus. Die Rollentabelle steht in money.js.

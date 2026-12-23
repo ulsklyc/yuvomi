@@ -7,7 +7,7 @@
 import { html } from 'lit-html';
 import { t } from '/i18n.js';
 import { draw, foreign } from '/utils/lit-draw.ts';
-import { stagger } from '/utils/ux.js';
+import { stagger } from '/utils/stagger.ts';
 import { redrawList } from '/utils/list-motion.ts';
 import { emptyStateHTML, searchEmptyHTML } from '/utils/empty-state.ts';
 import { state } from '../state.ts';
@@ -27,7 +27,7 @@ const NOTE_CARD = '.note-card[data-id]';
 /* `motion: true` setzt, wer die DATEN geaendert hat (Notiz angelegt,
  * gespeichert, angepinnt, geloescht, per "Rueckgaengig" zurueckgeholt): die
  * neue Karte zieht auf, und was dadurch die Stelle wechselt, gleitet
- * (utils/list-motion.js). Die Karte, die geht, klappt hier NICHT vorher aus:
+ * (utils/list-motion.ts). Die Karte, die geht, klappt hier NICHT vorher aus:
  * im Raster haelt die Nachbarkarte die Zeilenhoehe, das Ausklappen liesse nur
  * ein Loch stehen - die Nachbarn gleiten stattdessen in die Luecke (FLIP).
  * Filter und Suche zeichnen ohne Bewegung neu - dort wechselt die Frage,

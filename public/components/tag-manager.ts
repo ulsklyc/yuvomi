@@ -28,7 +28,7 @@ import { draw, fieldDefault, foreign } from '/utils/lit-draw.ts';
 import { rowMenuHtml } from '/utils/row-action.ts';
 import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { holdUntilStyled } from '/utils/component-style.ts';
-import { isImeComposing } from '/utils/ux.js';
+import { isImeComposing } from '/utils/tactile.ts';
 
 /** Ein Tag aus `GET /tasks/tags`, wie die Liste ihn liest. */
 interface TaskTag {

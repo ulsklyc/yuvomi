@@ -7,7 +7,7 @@ import { updateNav } from './ports.ts';
 /**
  * Loest auf, sobald keine Navigation mehr laeuft - hoechstens nach 2 s, damit
  * ein haengender Seitenaufbau nichts festhaelt. Fuer den nachgereichten Tipp
- * aus utils/view-transition.js.
+ * aus utils/view-transition.ts.
  */
 export function navigationIdle() {
   const until = Date.now() + 2000;

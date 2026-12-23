@@ -219,7 +219,7 @@ export function openMealModal(opts: MealModalOptions) {
         const selectEl = panel.querySelector('#transfer-list-select');
         const listId   = parseInt(selectEl?.value, 10);
         if (!listId || !state.modal?.meal) return;
-        // Zweite Linie hinter dem Markup (Regel 2 in utils/module-access.js):
+        // Zweite Linie hinter dem Markup (Regel 2 in utils/module-access.ts):
         // die Rechte koennen sich aendern, waehrend der Dialog offen steht.
         if (!mayTransferMealToShopping(state.modal.meal.id)) return;
         const btn = panel.querySelector('#transfer-btn');

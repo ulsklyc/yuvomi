@@ -18,7 +18,7 @@ import { draw, foreign } from '../markup.ts';
  * es gab keinen Eintrag und keinen `popstate`-Handler, in der installierten App
  * schloss die Geste die App, und beim naechsten Start stand die Wand wieder da.
  * Sie meldet sich deshalb im Overlay-Register an wie jeder Dialog - derselbe
- * EINE Marker (utils/overlay-history.js), keine zweite Buchhaltung.
+ * EINE Marker (utils/overlay-history.ts), keine zweite Buchhaltung.
  *
  * Angemeldet wird, solange die Flaeche STEHT, nicht beim Einschalten: der Modus
  * ist gemerkt und steht nach einem Neustart ohne jeden Klick wieder da. Auch

@@ -658,7 +658,7 @@ test('Kaltstart ohne Netz und ohne Abzug bleibt beim Zustand "nicht erreichbar"'
 });
 
 // --------------------------------------------------------
-// Die ungepruefte Sitzung (utils/offline-session.js): wann sie endet
+// Die ungepruefte Sitzung (utils/offline-session.ts): wann sie endet
 // --------------------------------------------------------
 function offlineSessionWith(answers) {
   const win = new EventTarget();

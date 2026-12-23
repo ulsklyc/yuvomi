@@ -37,7 +37,7 @@ import type { HousekeepingVisit } from '../types.ts';
  * Einsatz selbst, der danach ungespeichert blieb. `applyModuleReadonly()` sieht
  * das nicht, es urteilt ueber das offene Nav-Modul. Gefragt wird deshalb AM
  * Bedienelement, mit dem Pfad, den die Handlung schreibt (Regel 1 in
- * utils/module-access.js), und in den drei Stufen des Anhangsfelds
+ * utils/module-access.ts), und in den drei Stufen des Anhangsfelds
  * (components/document-attach.ts):
  *   - `write`: die Ablage wie bisher;
  *   - `read`: keine Ablage. Ein schon verknuepfter Beleg bleibt als Angabe

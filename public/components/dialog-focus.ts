@@ -35,7 +35,7 @@ function _dialogOpen(): boolean {
 let _lastRestore: LastRestore | null = null;
 
 // Die Seitenwurzel - letzter Halt fuer den Fokus, wenn der Ausloeser weg ist.
-// `renderAppShell()` in router.js vergibt die id und setzt `tabIndex = -1`; sie
+// `renderAppShell()` in shell/router/app-shell.ts vergibt die id und setzt `tabIndex = -1`; sie
 // ist ausserdem das Ziel des Skip-Links, also per Design die Stelle „hier
 // beginnt der Seiteninhalt".
 const PAGE_ROOT_ID = 'main-content';
@@ -306,7 +306,7 @@ function _kandidaten(memo: FocusMemo, keys: string[], mitKlasse: boolean): HTMLE
  * zurueckgibt, ist ein Knopf oder eine Zeile und damit von Natur aus
  * fokussierbar.
  *
- * `renderAppShell()` in router.js setzt `tabIndex = -1` - aber nur fuer die
+ * `renderAppShell()` in shell/router/app-shell.ts setzt `tabIndex = -1` - aber nur fuer die
  * Routen mit App-Shell. Die fuenf Auth-Seiten (login, setup, join,
  * forgot-password, reset-password) rendern ihr eigenes
  * `<main id="main-content">` ohne das Attribut, und dort ist `.focus()` ein
@@ -473,7 +473,7 @@ export function refocusAfterRender(): void {
  * `refocusAfterRender()` gehoert zu einem Schliessvorgang: sein Merker ist der
  * Ausloeser des letzten Dialogs. Das Loeschen im Kalender rendert aber ein
  * zweites Mal, wenn das Undo-Fenster ablaeuft - Sekunden spaeter und ausserhalb
- * jedes Handlers (`scheduleCalendarDeleteWithUndo` in utils/calendar-delete.js).
+ * jedes Handlers (`scheduleCalendarDeleteWithUndo` in utils/calendar-delete.ts).
  * Bis dahin hat der Nutzer weitergearbeitet: gemessen in der Agenda stand der
  * Fokus auf der naechsten Zeile, `renderView()` tauschte `#cal-body` aus, und er
  * fiel auf BODY. Der Merker des Dialogs zeigte auf die geloeschte Zeile und

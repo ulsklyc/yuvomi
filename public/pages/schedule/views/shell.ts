@@ -88,7 +88,7 @@ export function navigateToView(id: string): void {
 
   // S-10: navigate() statt eines blossen activateView() - haengt Adresse UND
   // Verlaufseintrag an. Da /schedule/<tab> bereits als eigene Route
-  // registriert ist (router.js) und dieses Modul schon gerendert ist, nimmt
+  // registriert ist (shell/router/routes.ts) und dieses Modul schon gerendert ist, nimmt
   // der Router den Soft-Nav-Pfad (update() unten fuehrt dieselbe
   // activateView() dann aus) statt eines vollen Neu-Renderns.
   navigate(scheduleRouteForView(id));
@@ -111,7 +111,7 @@ export function scheduleHeadHtml(current: string = scheduleMod.activeView): Mark
   // bis R21 "Vergleich" (Critique a3: anders benannt als der erste Reiter jedes
   // anderen Moduls) - ist das, wofuer jemand den Schichtplan oeffnet; bis R17 stand er als
   // letzter Reiter hinter drei Reitern Stammdaten und verlangte dort erst eine
-  // Personenwahl. Die Adressen der Reiter bleiben (utils/schedule-tabs.js).
+  // Personenwahl. Die Adressen der Reiter bleiben (utils/schedule-tabs.ts).
   const tabs = [
     ['overview', t('schedule.overview')],
     ['shifts', t('schedule.shiftTypes')],
@@ -123,7 +123,7 @@ export function scheduleHeadHtml(current: string = scheduleMod.activeView): Mark
   // (renderOverviewNav), in jeder Breite - wie im Kalender und im Budget,
   // nicht als klebende Inhaltszeile. Die Seite ist gedeckelt (schedule.css),
   // jeder Reiter scrollt in seinem eigenen Port, und der Kopf klappt beim
-  // Scrollen per Klasse ein (`--period`, die Kopf-Mechanik der Shell in utils/ux.js).
+  // Scrollen per Klasse ein (`--period`, die Kopf-Mechanik der Shell in utils/collapsing-header.ts).
   return html`<header class="page-toolbar page-toolbar--wrap page-toolbar--period page-toolbar--period-inline schedule-toolbar">
       <h1 class="page-toolbar__title">${t('schedule.title')}</h1>
       <div class="page-toolbar__center schedule-nav"></div>
@@ -141,7 +141,7 @@ export function renderShell(): void {
     <div class="schedule-body" id="schedule-body" role="tabpanel" tabindex="0"></div>
   </div>`);
   // Geteilte Tablist-Verhaltensschicht (Klick + Pfeiltasten/Home/End + Roving-
-  // Tabindex + ARIA, utils/tablist.js) statt einer Handnachbildung ohne
+  // Tabindex + ARIA, utils/tablist.ts) statt einer Handnachbildung ohne
   // Tastatursteuerung - dieselbe Grammatik wie Budget/Kalender/Rewards/
   // Haushaltshilfe fuer ihre jeweilige Haupt-Tab-Leiste. wireTablist() malt den
   // aktiven Tab selbst (Klasse/aria-selected/tabindex) und bringt die
@@ -158,11 +158,11 @@ export function renderShell(): void {
     manualActivation: true,
     onChange: (id, { direction = 0 } = {}) => { scheduleMod.pendingTabDirection = direction; navigateToView(id); },
   }) as typeof scheduleMod.scheduleTablist;
-  // Gleitende Auswahl-Kapsel (utils/segment-indicator.js), dieselbe Bewegung
+  // Gleitende Auswahl-Kapsel (utils/segment-indicator.ts), dieselbe Bewegung
   // wie die Gesundheit auf derselben `.sub-tabs-bar` (Kanon, Runde 7 D8). Die
   // Leiste wird hier EINMAL gebaut; die Kapsel folgt sync()/Klick selbst.
   attachSegmentIndicator(scheduleMod.root!.querySelector<HTMLElement>('.schedule-tabs') as HTMLElement);
-  // Links/Rechts blaettern am Stepper im Kopf (utils/period-stepper.js,
+  // Links/Rechts blaettern am Stepper im Kopf (utils/period-stepper.ts,
   // Critique R21) - einmal am Slot, der den Neuaufbau des Steppers ueberlebt.
   wirePeriodArrowKeys(scheduleMod.root!.querySelector('.schedule-nav'));
   scheduleMod.root!.addEventListener('submit', submitForm);

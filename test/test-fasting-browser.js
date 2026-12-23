@@ -13,7 +13,7 @@ async function clickFasting(page, selector) {
 // "Fasten starten" ist seit R23 D14 der FAB der Gesundheit (nur ohne laufendes
 // Fasten und nur bei mir); im Ring steht `[data-fasting-action]` nur noch als
 // "Beenden". Angedockt traegt der FAB seinen Satz in `data-action-label`,
-// schwebend im `aria-label` (utils/fab.js fabActionLabel).
+// schwebend im `aria-label` (utils/fab.ts fabActionLabel).
 const FAB = '#health-fab:not([hidden])';
 const fabLabel = (page) => page.$eval(FAB, (el) => el.dataset.actionLabel || el.getAttribute('aria-label'));
 const MORE = '[popovertarget="fasting-more-menu"]';

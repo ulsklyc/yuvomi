@@ -2,7 +2,7 @@
  * Modul: Eingabe-Bausteine und Dialogregeln (Critique R24, Schritt 3)
  * Zweck: Die Bausteine, die die Critique vom 26.10. app-weit vereinheitlicht
  *        hat, und dass ihre Aufrufer sie benutzen:
- *          - das Intervall als Satz (utils/interval-sentence.js): "Alle [2]
+ *          - das Intervall als Satz (utils/interval-sentence.ts): "Alle [2]
  *            Wochen" in Entsorgung, Abos und Haushaltshilfe, die Wortstellung
  *            aus dem Locale-Text;
  *          - die Zeitspanne Beginn/Ende in EINER Zeile (`.form-pair`) im

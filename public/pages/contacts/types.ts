@@ -66,7 +66,7 @@ export interface Contact {
   suggested_birthday_name?: string | null;
 }
 
-/** A contact as the vCard parser hands it over (utils/vcard.js): camelCase, no id yet. */
+/** A contact as the vCard parser hands it over (utils/vcard.ts): camelCase, no id yet. */
 export interface ParsedContact {
   name: string;
   firstName?: string;

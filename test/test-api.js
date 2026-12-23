@@ -846,7 +846,7 @@ test('jede 403 mit eigener Auskunft traegt ihren reason', () => {
 // ─── #1640: jeder Grund einer Absage ist eingeordnet ────────────────────────
 // Ein `reason` an einer 403 nimmt der Antwort den allgemeinen Satz (oben). Was
 // der Nutzer stattdessen liest, entscheidet sich an genau einer von drei Stellen:
-//   1. REFUSAL_MESSAGES (utils/friendly-error.js): der Satz der App,
+//   1. REFUSAL_MESSAGES (utils/friendly-error.ts): der Satz der App,
 //   2. eine Seite liest den Grund selbst und hat ihren eigenen Satz,
 //   3. noch nichts - der englische Satz des Servers kommt durch.
 // Die dritte Liste ist die offene Rechnung, nicht der Normalfall: ein neuer
@@ -1175,7 +1175,7 @@ test('jeder reason, den der Server an einer 403 schickt, ist eingeordnet', () =>
   const unclassified = [...atServer].filter(([reason]) => classified(reason) === 0).map(([reason, file]) => `${file}: ${reason}`);
   assert.deepEqual(
     unclassified, [],
-    'ein reason an einer 403 ohne Einordnung: er braucht einen Satz in REFUSAL_MESSAGES (utils/friendly-error.js), '
+    'ein reason an einer 403 ohne Einordnung: er braucht einen Satz in REFUSAL_MESSAGES (utils/friendly-error.ts), '
     + 'eine Seite, die ihn liest, oder einen Eintrag in REASONS_WITHOUT_SENTENCE',
   );
   const twice = [...atServer.keys()].filter((reason) => classified(reason) > 1);

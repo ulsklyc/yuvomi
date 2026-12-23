@@ -15,7 +15,7 @@
  * WARUM IM BROWSER. Was als scrollbarer Ueberlauf zaehlt, entscheidet erst die
  * Spurberechnung; im CSS-Text steht der Nachlauf in beiden Fassungen gleich
  * richtig da. Die Sonde braucht weder Server noch Anmeldung: eine statische
- * Seite mit den ECHTEN Stylesheets und dem Geruest aus router.js und recipes.js.
+ * Seite mit den ECHTEN Stylesheets und dem Geruest aus shell/router/app-shell.ts und recipes.js.
  *
  * DIE SONDE PRUEFT ZUERST, DASS SIE ETWAS MISST: die Liste muss ueberlaufen, und
  * der Nachlauf muss die Hoehe der Kapsel haben. Eine kurze Liste faende nichts.

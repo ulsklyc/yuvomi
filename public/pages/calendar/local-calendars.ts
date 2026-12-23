@@ -112,7 +112,7 @@ function renderLocalCalendarsContent() {
 
 /**
  * DAS BEARBEITEN-BLATT EINES KALENDERS (E6): Name und Farbe - die Farbe aus
- * dem EINEN Farbwaehler (utils/color-picker.js), die Familientoene und
+ * dem EINEN Farbwaehler (utils/color-picker.ts), die Familientoene und
  * „Eigene". Dasselbe Blatt legt an (ohne `calendar`). Es liegt UEBER der
  * Verwaltung (askOverModal parkt sie) und loest mit `{ name, color }` oder
  * `null` (abgebrochen) auf.

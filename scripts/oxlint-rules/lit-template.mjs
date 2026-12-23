@@ -112,7 +112,7 @@ const LIT_CORE = /^lit-html$/;
 
 /**
  * Whether an import source names public/utils/safe-url, resolved from the importing file the way
- * the app resolves it: root-absolute (`/utils/safe-url.js`) against the `public/` the file sits
+ * the app resolves it: root-absolute (`/utils/safe-url.ts`) against the `public/` the file sits
  * in, relative against its folder. Another module of the same name is not the checked
  * implementation (Mistral on #3045, #3050).
  * @param {string} source @param {string} filename

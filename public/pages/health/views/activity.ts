@@ -292,7 +292,7 @@ export function activityRowMarkup(row: ActivityRow, own: boolean) {
   const typeLabel = preset ? t(preset.labelKey) : row.type;
   const raw = String(row.performed_at);
   const dateKey = raw.slice(0, 10);
-  // Jahr nur ausserhalb des laufenden (D11, utils/date-format.js).
+  // Jahr nur ausserhalb des laufenden (D11, utils/date-format.ts).
   const whenLabel = raw.includes('T')
     ? `${dateText(dateKey)} · ${formatTime(raw)}`
     : dateText(dateKey);

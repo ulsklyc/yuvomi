@@ -30,7 +30,7 @@ const router = express.Router();
 const log = createLogger('Calendar');
 
 // #1909: die Faelle, die ein Nutzer in der Kalender-Verwaltung erreicht, tragen
-// einen `reason`; die App sagt dazu ihren Satz (utils/friendly-error.js,
+// einen `reason`; die App sagt dazu ihren Satz (utils/friendly-error.ts,
 // pages/calendar.js). `error` bleibt englisch fuer API-Clients und Logs.
 function sendCalendarGone(res) {
   return res.status(404).json({ error: 'Calendar not found.', code: 404, reason: 'calendar_calendar_not_found' });

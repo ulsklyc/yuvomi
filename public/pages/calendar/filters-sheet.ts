@@ -92,7 +92,7 @@ export function availableLayers() {
 type LayerRow = ReturnType<typeof availableLayers>[number];
 
 /**
- * Die Personen des Filterblatts als CHIPS (D2, utils/filter-sheet.js): je
+ * Die Personen des Filterblatts als CHIPS (D2, utils/filter-sheet.ts): je
  * Person ein Chip mit ihrer Scheibe, dahinter „Nicht zugewiesen" (#1064).
  *
  * Leeres Set heisst ALLE - dann ist KEIN Chip an, wie im Aufgabenblatt. Bis
@@ -101,7 +101,7 @@ type LayerRow = ReturnType<typeof availableLayers>[number];
  * Gegenteil und ist damit lesbarer: an ist, wonach gefiltert wird.
  */
 export function personFilterChipsHtml(people: CalendarUser[]) {
-  // EINE PERSONENZEILE (personChipsHtml, utils/filter-sheet.js; Critique R24
+  // EINE PERSONENZEILE (personChipsHtml, utils/filter-sheet.ts; Critique R24
   // G2-Quer-P2-1): Scheibe + Vorname, der geteilte Nachname nur im
   // zugaenglichen Namen (Re-Kritik 2026-10-17: in der Seitenleiste ab 1600px
   // stand jeder volle Name auf einer eigenen Zeile).
@@ -144,7 +144,7 @@ export function buildLayerRowsHtml(layers: LayerRow[]) {
 }
 
 /**
- * Das Filterblatt des Kalenders - der EINE Baustein (utils/filter-sheet.js,
+ * Das Filterblatt des Kalenders - der EINE Baustein (utils/filter-sheet.ts,
  * D2) wie in den Aufgaben: Personen als Chips mit „Mir zugewiesen" als erstem
  * Schalter darueber, Kalender und Ebenen als Schalter, die Darstellung
  * abgesetzt am Ende, „Filter zuruecksetzen" in der Fusszeile. Am Desktop

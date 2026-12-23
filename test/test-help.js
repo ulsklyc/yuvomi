@@ -61,7 +61,7 @@ test('Desktop: eine Zweitbelegung erscheint im Label, ohne Label die Taste selbs
 
 // Critique R21 (Persona Alex): `g s` und `g k s` fuehrten beide in den Einkauf
 // und standen als zwei Zeilen in der Hilfe. Ein Navigationsziel, eine Zeile -
-// gelesen aus der echten Tabelle in router.js.
+// gelesen aus der echten Tabelle in shell/router/shortcuts.ts.
 test('Hilfe: jedes Navigationsziel steht in genau einer Zeile', async () => {
   const src = routerSource();
   const table = src.slice(src.indexOf('const SHORTCUTS = ['), src.indexOf('];', src.indexOf('const SHORTCUTS = [')));
