@@ -22,13 +22,14 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { posix } from 'node:path';
 import { moduleSpecifiers, withoutHtmlComments, withoutCommentsKeepingLines } from './source-text.js';
 import { eachRule } from './css-rules.js';
 import { distManifest, isPrecachedSource, readDist } from './dist-build.js';
 import { appSources } from './app-sources.js';
 import { routerSource } from './page-files.js';
+import { readFileSync } from './read-source.js';
 
 const PUBLIC = new URL('../public/', import.meta.url);
 const read = (rel) => readFileSync(new URL(rel.replace(/^\//, ''), PUBLIC), 'utf8');
@@ -188,7 +189,7 @@ const LAZY = {
   'category-manager': ['/components/category-manager/index.ts', '/components/category-manager/scope-help.ts', '/components/tag-manager.ts'],
   'icon-picker': ['/components/icon-picker.ts'],
   'document-attach': ['/components/document-attach.ts'],
-  screensaver: ['/components/photo-screensaver.js'],
+  screensaver: ['/components/photo-screensaver.ts'],
 };
 
 test('die Blaetter geteilter Komponenten stehen nicht im Start, ihr Platz schon', () => {
@@ -412,7 +413,7 @@ test('die Sprachdateien kommen mit dem Start und gleichzeitig', () => {
   assert.match(readDist('index.html'), /<link rel="preload" href="\/locales\/de\.json" as="fetch" crossorigin\s*\/>/, 'die gebaute Fassung fragt die Rueckfallsprache nicht mehr unter ihrem Pfad an (markNonModuleTags in scripts/build/vite-plugins.ts)');
   const lang = read('lang-init.js');
   assert.match(lang, /hint\.rel = 'preload';[\s\S]*?hint\.as = 'fetch';[\s\S]*?hint\.crossOrigin = 'anonymous';[\s\S]*?'\/locales\/' \+ locale \+ '\.json'/);
-  const i18n = read('i18n.js');
+  const i18n = read('i18n.ts');
   const init = i18n.slice(i18n.indexOf('export async function initI18n'), i18n.indexOf('export function whenI18nReady'));
   assert.ok(init.indexOf('loadLocale(currentLocale)') < init.indexOf('await loadLocale(DEFAULT_LOCALE)'),
     'die eigene Sprache wird erst nach der Rueckfallsprache angefragt - eine Rundreise mehr fuer jede Sprache ausser Deutsch');

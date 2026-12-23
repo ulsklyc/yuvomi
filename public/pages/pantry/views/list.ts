@@ -118,7 +118,7 @@ export function noResultsEl() {
   const placeName = state.locations.find((loc) => loc.id === place)?.name;
   const filters = state.filter === 'all' ? []
     : place != null ? [placeName ? locationLabel(placeName) : t('pantry.unlocated')]
-      : [t({ expired: 'pantry.filterExpired', soon: 'pantry.filterSoon', low: 'pantry.filterLow' }[state.filter])];
+      : [t({ expired: 'pantry.filterExpired', soon: 'pantry.filterSoon', low: 'pantry.filterLow' }[state.filter]!)];
   return searchEmptyEl({
     query: state.query,
     filters,

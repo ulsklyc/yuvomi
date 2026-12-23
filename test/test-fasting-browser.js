@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+// A closed dialog says the server answered, not that the page behind it is drawn again:
+// the button of the next step may come one answer later.
 async function clickFasting(page, selector) {
+  await page.waitForSelector(selector);
   const exposed = await page.$eval(selector, async (el) => {
     el.scrollIntoView({ block: 'center', behavior: 'instant' });
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));

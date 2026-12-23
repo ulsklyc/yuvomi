@@ -19,7 +19,7 @@ import { mountZonePrompt } from '/utils/household-zone-hint.ts';
 import { api } from '/api.js';
 import { errorSentence } from '/utils/friendly-error.ts';
 import { mountFirstSteps, startFirstSteps } from '/utils/first-steps.ts';
-import { wireWallTimer } from '/components/wall-timer.js';
+import { wireWallTimer } from '/components/wall-timer.ts';
 import { announceDashboard } from '../rebuild.ts';
 import { buildDefaultWidgetConfig, normalizeDashboardConfigWithExtensions } from '/utils/extension-widgets.ts';
 import { dashboardQuery, dashboardQueryFiltersCounts, dashboardRequest } from '/utils/dashboard-widgets.ts';

@@ -20,7 +20,7 @@ import { categoryColor, categoryTexture } from '/utils/budget-category-colors.ts
 import { findPageFab, setPageFabAction } from '/utils/fab.ts';
 import { mountLoadError } from '/utils/empty-state.ts';
 import { renderPageSearch, wirePageSearch } from '/utils/page-search.ts';
-import { EXPENSES_ONLY_KEY, LEDGER_SORT_KEY, GROUP_RESPONSIBLE_KEY } from '../constants.ts';
+import { EXPENSES_ONLY_KEY, LEDGER_SORT_KEY, GROUP_RESPONSIBLE_KEY, GROUP_DAY_KEY } from '../constants.ts';
 import { state, budgetMod } from '../state.ts';
 import { writeTabToUrl, tabCaps, TAB_CAPS } from '../tabs.ts';
 import { readOnly, READ_SAFE_ACTIONS } from '../read-only.ts';
@@ -434,15 +434,24 @@ function wireOverview(body: Element) {
     state.responsibleFilterId = null;
     renderBody();
   });
-  budgetMod._container!.querySelector('#budget-group-responsible')?.addEventListener('click', () => {
-    state.groupByResponsible = !state.groupByResponsible;
-    try { localStorage.setItem(GROUP_RESPONSIBLE_KEY, state.groupByResponsible ? '1' : '0'); } catch { /* Private-Mode */ }
+  // Die beiden Gruppierungen schliessen einander aus (#1889): wer eine
+  // einschaltet, schaltet die andere ab.
+  const toggleGrouping = (key: 'groupByResponsible' | 'groupByDay') => () => {
+    const on = !state[key];
+    state.groupByResponsible = key === 'groupByResponsible' && on;
+    state.groupByDay = key === 'groupByDay' && on;
+    try {
+      localStorage.setItem(GROUP_RESPONSIBLE_KEY, state.groupByResponsible ? '1' : '0');
+      localStorage.setItem(GROUP_DAY_KEY, state.groupByDay ? '1' : '0');
+    } catch { /* Private-Mode */ }
     vibrate(10);
     renderBody();
     // Der Eintrag lag im Menue, das mit dem Neuaufbau verschwindet - der Fokus
     // geht an dessen Knopf zurueck statt auf <body>.
     budgetMod._container!.querySelector<HTMLElement>('.budget-list-tools')?.focus();
-  });
+  };
+  budgetMod._container!.querySelector('#budget-group-responsible')?.addEventListener('click', toggleGrouping('groupByResponsible'));
+  budgetMod._container!.querySelector('#budget-group-day')?.addEventListener('click', toggleGrouping('groupByDay'));
   // Traeger ist `#budget-body`: `#budget-list` baut jeder renderBody() neu.
   stagger(budgetMod._container!.querySelector('#budget-list')?.querySelectorAll('.budget-entry') ?? [], { host: budgetMod._container!.querySelector('#budget-body') });
 
@@ -597,7 +606,7 @@ function syncAddAction() {
   setPageFabAction(fab, {
     hidden: !add,
     label: addLabel,
-    dockLabel: add ? t(caps.label) : (fab.dataset.dockLabel || t('newLabel.budget')),
+    dockLabel: add ? t(caps.label!) : (fab.dataset.dockLabel || t('newLabel.budget')),
   });
   // Den Titel mit dem Kuerzel zieht setPageFabAction mit dem aria-label nach.
 }

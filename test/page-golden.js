@@ -21,7 +21,7 @@
  *     FROZEN_NOW, seeded Math.random and randomUUID, Intl locale), zone
  *     Europe/Berlin, the app language from `locale`.
  *   - Font: every element is drawn in Liberation Sans (the copy under
- *     public/vendor/pdfjs/standard_fonts/, same origin, so the app's CSP lets
+ *     /vendor/pdfjs/standard_fonts/, same origin, so the app's CSP lets
  *     it load), see `pinFont`. A page turns some measurements into markup
  *     (the overview's phone stage draws as many rows as fit above the fold),
  *     and the default fonts of macOS and of the Linux runner differ.
@@ -479,9 +479,8 @@ export function serializeComputedStyle(props, inherited) {
   const unrandom = randomIdNames(/** @type {any} */ (window).__goldenRandoms ?? []);
   /** @param {Element} el */
   const label = (el) => {
-    // `el.id` of a form is the field named `id` when it has one (housekeeping's worker
-    // form): that label stays as it was, only a string goes through the namer.
-    const id = el.id ? `#${typeof el.id === 'string' ? unrandom(el.id) : el.id}` : '';
+    const attrId = el.getAttribute('id');
+    const id = attrId ? `#${unrandom(attrId)}` : '';
     const classes = [...el.classList].sort().map((c) => `.${c}`).join('');
     return `${el.localName}${id}${classes}`;
   };

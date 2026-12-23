@@ -346,6 +346,46 @@ test('Kennzahlkachel: offene Geld-Anfragen zaehlen mit - aber nur fuer den, der 
   assert.ok(!family || !/rewardsPending/.test(`${family.value} ${family.note}`), 'die eigene Bitte ist keine Freigabe');
 });
 
+test('#1359: the tile measures to the chosen goal, in tiles up to 30 points', () => {
+  const ZOO = { id: 3, name: 'Zoo', cost: 30, remaining: null };
+  const counted = (/** @type {string} */ html) => ({
+    total: (html.match(/reward-tiles__tile[ "]/g) ?? []).length,
+    filled: (html.match(/reward-tiles__tile--filled/g) ?? []).length,
+  });
+  for (const [view, size] of [['self', '1x2'], ['approver', '2x2'], ['family', '1x1']]) {
+    const html = renderRewardsWidget({ view, me: 7, standings: [{ ...emma(12), goal_id: 3 }], catalog: [EIS, ZOO, KINO] }, size);
+    assert.deepEqual(counted(html), { total: 30, filled: 12 }, view);
+    assert.match(html, /aria-valuemax="30"/, view);
+    assert.match(html, /aria-valuetext="rewards\.remainingToReward\{"points":"18","reward":"Zoo"\}"/, view);
+  }
+  // Two members are drawn as rows of the family: the one with a goal counts, the other keeps the bar.
+  for (const size of ['1x1', '1x2', '2x2']) {
+    const html = renderRewardsWidget({ view: 'approver', me: 1, pending: 0, standings: [{ ...emma(12), goal_id: 3 }, leo(15)], catalog: [EIS, ZOO, KINO] }, size);
+    assert.equal((html.match(/rewards-member__body/g) ?? []).length, 2, `${size}: the family rows`);
+    assert.deepEqual(counted(html), { total: 30, filled: 12 }, `${size}: only the chosen goal`);
+    assert.equal((html.match(/rewards-goal__track/g) ?? []).length, 1, size);
+  }
+  const plain = renderRewardsWidget({ view: 'self', me: 7, standings: [emma(12)], catalog: [EIS, ZOO] }, '1x2');
+  assert.equal(counted(plain).total, 0, 'no chosen goal: the bar as before');
+  assert.equal(progressValue(plain), 60);
+  (/** @type {any} */ (global)).window = { yuvomi: null };
+  const metric = selectMetricTiles(/** @type {any} */ ({ birthdays: [], pinnedNotes: [{ title: 'Zettel', pinned: 1 }], pinnedNotesCount: 1, health: {}, housekeeping: {},
+    rewards: { view: 'self', me: 7, standings: [{ ...emma(12), goal_id: 3 }], catalog: [EIS, ZOO] } }), 'EUR', new Set())
+    .find((t) => t.id === 'rewards');
+  assert.match(metric?.note ?? '', /Zoo/, 'the metric tile names the chosen goal too');
+});
+
+test('#1359: the overview answer carries each member\'s goal', async () => {
+  d.prepare('UPDATE reward_participants SET goal_catalog_id = (SELECT MIN(id) FROM reward_catalog) WHERE user_id = ?').run(EMMA);
+  const first = d.prepare('SELECT MIN(id) AS id FROM reward_catalog').get().id;
+  assert.ok(first, 'the seed has a reward');
+  const kid = await dashboardAs(EMMA, 'member');
+  assert.equal(kid.rewards.standings[0].goal_id, first);
+  const parent = await dashboardAs(PARENT, 'admin');
+  assert.equal(parent.rewards.standings.find((/** @type {any} */ m) => m.id === LEO).goal_id, null);
+  d.prepare('UPDATE reward_participants SET goal_catalog_id = NULL').run();
+});
+
 test('Verdrahtung: das Widget bekommt seine Groesse, und das Ziel kommt aus EINER Regel', () => {
   const data = { rewards: { view: 'self', me: 7, standings: [emma(45)], catalog: [KINO], recent: [1, 2, 3].map((n) => ({ delta: n, reason: `R${n}`, type: 'earn', created_at: '2026-09-01T08:00:00Z' })) } };
   const tiles = __test.dashboardTileRenderers([], /** @type {any} */ (data), null, 'EUR');

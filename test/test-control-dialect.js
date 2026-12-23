@@ -55,7 +55,7 @@
  */
 
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
@@ -63,6 +63,8 @@ import test from 'node:test';
 import { eachRule } from './css-rules.js';
 import { componentSource, pageSourceFiles, pageSource } from './page-files.js';
 import { appSources } from './app-sources.js';
+import { readFileSync } from './read-source.js';
+import { isStylePart } from '../scripts/build/css-parts.ts';
 
 const REPO = fileURLToPath(new URL('..', import.meta.url));
 const PUBLIC = join(REPO, 'public');
@@ -102,8 +104,9 @@ const JS_PAGES = (() => {
   }
   return out;
 })();
+// Ein geschnittenes Blatt zaehlt einmal, als Ganzes: seine Teile stehen in der Quelle seiner Liste.
 const CSS = ALL_FILES
-  .filter((f) => f.endsWith('.css'))
+  .filter((f) => f.endsWith('.css') && !isStylePart(relative(PUBLIC, f).split(sep).join('/')))
   .map((f) => ({ file: relative(REPO, f).split(sep).join('/'), src: readFileSync(f, 'utf8') }));
 
 const lineOf = (src, index) => src.slice(0, index).split('\n').length;
@@ -740,9 +743,13 @@ export function scanFooterIconDelete(src) {
  *    `.filter-chip` mit `aria-pressed` und brauchen keine Ausnahme mehr - eine
  *    16px-Checkbox in einer Pille faellt wieder auf;)
  *  - `backfill-moved__`: Auswahl der verschobenen Termine im Nachtrag-Dialog
- *    samt "alle" (sync-calendar.ts).
+ *    samt "alle" (sync-calendar.ts);
+ *  - `caldav-calendar-item`, `caldav-reminder-checkbox`: welche Adressbuecher und
+ *    Listen eines verbundenen Kontos abgeglichen werden (sync-contacts.ts,
+ *    sync-reminders.ts). Bis zum Umbau auf lit-html baute sie `createElement`, das
+ *    sah der Scanner nicht.
  */
-const SETTINGS_SELECTION = /class="(?:[^"]*\s)?(?:api-token-scopes__cell|backfill-moved__[\w-]+)(?:\s[^"]*)?"[^<]*$/;
+const SETTINGS_SELECTION = /class="(?:[^"]*['\s])?(?:api-token-scopes__cell|caldav-calendar-item|backfill-moved__[\w-]+)(?:['\s][^"]*)?"[^<]*$/;
 export function scanSettingsCheckbox(src, file) {
   const found = [];
   if (!file.startsWith('public/settings/') || file === 'public/settings/components.ts') return found;
@@ -759,7 +766,7 @@ export function scanSettingsCheckbox(src, file) {
     if (inComment(src, m.index)) continue;
     const before = src.slice(Math.max(0, m.index - 160), m.index);
     if (/class="toggle"|class="toggle /.test(before) || /role="switch"/.test(m[0])) continue;
-    if (SETTINGS_SELECTION.test(before)) continue;
+    if (SETTINGS_SELECTION.test(before) || /class="caldav-reminder-checkbox"/.test(m[0])) continue;
     found.push({ line: lineOf(src, m.index), what: (m[0].match(/\b(?:id|name|class)="[^"]*"/) || ['<input type=checkbox>'])[0] });
   }
   return found;
@@ -1567,6 +1574,8 @@ test('Scanner: settings-checkbox gilt nur in den Einstellungen und laesst den Sc
       <input type="checkbox" id="backfill-moved-all" checked>
     </label>
     <label class="backfill-moved__item"><span>x</span></label>
+    <label class="caldav-calendar-item"><input type="checkbox" class="cardav-addressbook-checkbox"></label>
+    <input type="checkbox" class="caldav-reminder-checkbox">
     <input type="checkbox" id="raw-after-selection">`;
   // Die Auswahl-Ausnahme gilt nur fuer die Checkbox IN ihrem Label - die rohe
   // Checkbox danach zaehlt wieder.
@@ -2087,7 +2096,10 @@ const PENDING = {
   // sichtbaren Zeilenaktionen und jede Textkapsel in einer Zeile rot.
   // Leer seit R24 S10: die Leiste des Dokumentbetrachters traegt Knoepfe mit
   // Wort (G4-Dokumente-P3-3), keine geliehenen `.row-action` mehr.
-  'row-action-count': {},
+  // Bestand, erst seit dem Umbau auf lit-html sichtbar (Phase 4, R2): die Zeile eines
+  // Kalender-Abos zeigt Abgleichen, Stift und Papierkorb. Der alte Bau setzte jeden Knopf in
+  // einer eigenen Anweisung zusammen, dort endete fuer den Scanner je eine Zone.
+  'row-action-count': { 'public/settings/pages/personal-calendar-subscriptions.ts': 1 },
   'row-text-capsule': {},
   // --- R21 (Critique 2026-10-21), D10 Zeilen-Endzone, nur nach UNTEN. ---
   // Leer seit #2152: die Verwalter (Abo-Kategorien und Zahlungsarten, Familie)
@@ -2150,7 +2162,9 @@ const PENDING = {
   'body-actions': {},
   'cancel-ghost': {},
   'footer-icon-delete': {},
-  'settings-checkbox': {},
+  // Welche Schlagwoerter in den Live-Ordnern frei sind: Auswahl aus einer Menge in der
+  // Haken-Zeile (`toggleRowHtml` ohne Schalter), bis zum Umbau auf lit-html von Hand gebaut.
+  'settings-checkbox': { 'public/settings/pages/documents-live-folders.ts': 1 },
   // Leer seit Runde 5, Schritt 1: die 38 Regeln sind entfernt (je belegt,
   // dass dort kein <i> gerendert wird). Ab hier ist jede neue rot.
   'dead-i-rule': {},
@@ -2622,7 +2636,7 @@ test('D8: kein Moduldialog baut einen Schalter von Hand (role=switch, keine Syst
 // 40-%-Abbild der Zeile und das mitgefuehrte Abbild SortableJS' 80 % - die Zeile
 // stand zweimal halb da, und die Nachbarn federten mit `--ease-glass`.
 test('N3: der Ziehplatz ist ein leerer Schlitz, das Ziehbild deckend, die Kurve ohne Feder', () => {
-  const cssFiles = ALL_FILES.filter((f) => f.endsWith('.css'));
+  const cssFiles = CSS.map(({ file }) => join(REPO, file));
   const ghostRules = [];
   for (const path of cssFiles) {
     for (const rule of eachRule(readFileSync(path, 'utf8'))) {

@@ -19,7 +19,7 @@ process.env.DB_PATH = ':memory:';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
-import { readFile, readdir } from 'node:fs/promises';
+import { readdir } from 'node:fs/promises';
 import { renderMarkdownLight } from '../public/utils/html.ts';
 import {
   toggleChecklistLine,
@@ -27,6 +27,7 @@ import {
   splitKeepingLineEndings,
 } from '../public/shared/markdown-checklist.ts';
 import { pageSource } from './page-files.js';
+import { readFile } from './read-source.js';
 
 // --------------------------------------------------------------------------
 // Die geteilte Regel

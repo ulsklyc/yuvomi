@@ -14,7 +14,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { getSupportedLocales } from '../public/i18n.js';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { eachRule } from './css-rules.js';
@@ -69,19 +69,7 @@ test('die geteilte Chip-Vokabel steht EINMAL, in filter-chip.css', () => {
 // P3 — Restbefunde
 // --------------------------------------------------------
 
-test('Upload-Ziel nutzt die lesbare gemeinsame Formularsteuerung', () => {
-  const storageSettings = read('../public/settings/pages/documents-storage.ts');
-  assert.match(storageSettings, /select\.className\s*=\s*(['"])form-input\1/);
-  assert.doesNotMatch(storageSettings, /select\.className\s*=\s*(['"])form-select\1/);
-});
-
-test('nicht konfigurierte Upload-Ziele sind nicht auswählbar', () => {
-  const storageSettings = read('../public/settings/pages/documents-storage.ts');
-  assert.match(storageSettings, /const availableBackends\s*=\s*new Set\(\[(['"])local\1\]\)/);
-  assert.match(storageSettings, /data\.enabled\s*&&\s*data\.configured/);
-  assert.match(storageSettings, /drive\.configured\s*&&\s*drive\.connected/);
-  assert.match(storageSettings, /option\.disabled\s*=\s*!availableBackends\.has\(backend\)/);
-});
+// Welche Upload-Ziele zur Wahl stehen, haelt test-settings-sync-browser.js.
 
 test('R24 D4: der Auswahl-Dialog der Belege sperrt "Uebernehmen" nicht, ohne Wahl sagt er, was fehlt', () => {
   const attach = read('../public/components/document-attach.ts');
@@ -190,6 +178,7 @@ test('new folder-upload locale copy does not introduce em or en dashes', () => {
 // --------------------------------------------------------
 import { SHAREABLE_MIME, isShareableMime, fileShareSupport } from '../public/utils/web-share.ts';
 import { allowedPluralVariant } from './i18n-plural-keys.js';
+import { readFileSync } from './read-source.js';
 
 test('die Teilbarkeit eines Typs wohnt in web-share.js und ist eine Teilmenge der Upload-Typen', () => {
   // Die Web Share API kennt keine Office-Formate. Wer die Liste im Viewer ein

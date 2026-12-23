@@ -13,9 +13,10 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
-import { eachRule } from './css-rules.js';
+import { readdirSync } from 'node:fs';
+import { eachRule, rootBody } from './css-rules.js';
 import { routerSource } from './page-files.js';
+import { readFileSync } from './read-source.js';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r/g, '');
 const STYLE_DIR = new URL('../public/styles/', import.meta.url);
@@ -102,7 +103,7 @@ function tokenMap(body) {
   return map;
 }
 
-const LIGHT = tokenMap([...eachRule(TOKENS)].find((r) => r.selector.trim() === ':root' && !r.at.length).body);
+const LIGHT = tokenMap(rootBody(TOKENS));
 const DARK_ATTR = tokenMap([...eachRule(TOKENS)].find((r) => r.selector.trim() === '[data-theme="dark"]').body);
 const DARK_MEDIA = tokenMap([...eachRule(TOKENS)]
   .find((r) => /prefers-color-scheme:\s*dark/.test(r.at.join(' ')) && /:root/.test(r.selector)).body);

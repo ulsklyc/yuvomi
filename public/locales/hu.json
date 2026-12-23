@@ -1287,6 +1287,7 @@
         "localCalendarDeleteDetail": "A naptár eseményei az alapértelmezett naptárba kerülnek, és az exportálási hivatkozása többé nem fog működni.",
         "localCalendarDeleteDetailIcloud": "A naptár eseményei az alapértelmezett naptárba kerülnek, majd az Apple Naptár kapcsolaton keresztül feltöltődnek az iCloudba. Az exportálási hivatkozása többé nem fog működni.",
         "localCalendarDeleteEventsLabel": "Az események törlése is",
+        "localCalendarDeleteKeptHint": "Azok az események, amelyeket nem törölhet, ehelyett az alapértelmezett naptárba kerülnek.",
         "localCalendarDeleteMoveLabel": "Áthelyezés ide",
         "localCalendarDeleteExportNote": "Az exportálási link ezután nem fog működni.",
         "localCalendarDeleteIcloudHint": "Az alapértelmezett naptárba áthelyezett események az Apple Calendaron keresztül az iCloudba is feltöltődnek.",
@@ -1968,6 +1969,7 @@
         "responsibleHint": "Ki intézi ezt a tételt. Nem mozgat pénzt - az elszámoláshoz a közös kiadások vannak.",
         "responsibleFilterTo": "Csak {{name}} tételei",
         "clearResponsibleFilter": "Felelős szűrő törlése",
+        "groupByDay": "Nap szerint",
         "groupByResponsible": "Felelős szerint",
         "responsibleNobody": "Senki",
         "handoverToSplit": "Áthelyezés a közös kiadásokba",
@@ -2918,6 +2920,7 @@
         "holidaySyncBtn": "Szinkronizálás most",
         "holidaySynced": "Ünnepek szinkronizálva.",
         "holidaySyncError": "Szinkronizálás sikertelen.",
+        "holidaySyncIncomplete": "Nem sikerült minden ünnepet betölteni. Később automatikusan újra megpróbáljuk.",
         "holidayLastSync": "Utolsó szinkronizálás: {{date}}",
         "holidayNeverSynced": "Még nem szinkronizálva",
         "holidayCountryRequired": "Először válasszon egy országot.",
@@ -3940,6 +3943,7 @@
         "contactLinkLabel": "Összekapcsolás névjeggyel",
         "contactLinkNone": "Nincs",
         "contactLinkHint": "A két bejegyzés ezután egymásra mutat. A dátum külön marad.",
+        "contactLinkHintFollows": "A dátum követi a névjegyet, amíg itt meg nem változtatod.",
         "contactSuggestLabel": "Névjegy",
         "contactSuggestValue": "Egy névjegy ugyanezt a nevet viseli, de nincs összekapcsolva.",
         "linkContact": "Összekapcsolás",
@@ -5438,6 +5442,7 @@
             "deleteConfirmDetail": "Az összes visszaigazolt bevétel is eltűnik, és a szedési fegyelem ezentúl nélkülük számolódik. Ebből semmi nem állítható vissza.",
             "doseSaved": "Bejegyzés frissítve.",
             "doseError": "A bejegyzés nem menthető.",
+            "endDateInvalid": "Adj meg érvényes dátumot, vagy hagyd üresen a mezőt.",
             "nameRequired": "A név kötelező.",
             "noMeds": "Még nincsenek gyógyszerek.",
             "logTitle": "Bevételi napló",
@@ -5462,6 +5467,7 @@
                 "pending": "Függőben"
             },
             "badge": {
+                "ended": "Lejárt",
                 "prn": "Szükség szerint",
                 "inactive": "Inaktív"
             },
@@ -5471,6 +5477,8 @@
                 "out": "Elfogyott"
             },
             "field": {
+                "endDate": "Szedés vége",
+                "endDateHint": "Az utolsó nap, amikor be kell venni. Utána nincs adag és emlékeztető.",
                 "name": "Név",
                 "dosageText": "Adag",
                 "form": "Forma",
@@ -6406,6 +6414,10 @@
         "ledgerLateDecayInsteadOf": "{{count}} helyett",
         "ledgerTaskReopenedNamed": "Újranyitva: {{task}}",
         "progressLabel": "Haladás a következő jutalom felé",
+        "goalSelectLabel": "Erre gyűjtök",
+        "goalAutomatic": "Következő jutalom (automatikus)",
+        "goalReady": "Elég erre: „{{reward}}”",
+        "goalProgressLabel": "Haladás a cél felé",
         "noRewardsYet": "Még nincsenek jutalmak",
         "redeem": "Beváltás",
         "confirmRedeem": "Beváltás",

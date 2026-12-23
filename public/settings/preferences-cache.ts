@@ -118,7 +118,11 @@ export function getPreferences(): Promise<Preferences> {
  */
 export async function savePreferences(patch: Record<string, unknown>) {
   try {
-    return await api.put('/preferences', patch);
+    const response = await api.put('/preferences', patch);
+    // #3591: a successful PUT always answers with `data`. A 200 without it (the
+    // login page of a proxy) never reached the server, so it is not "saved".
+    if (!response?.data) throw new Error('preferences_unreadable');
+    return response;
   } finally {
     pending = null;
   }

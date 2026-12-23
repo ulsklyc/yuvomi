@@ -1332,7 +1332,7 @@ test('oxlint reaches the source tree, but not vendor code or the fixture', () =>
   // Without this floor the gate would be green over nothing after a broken ignore pattern.
   assert.ok(files.filter((f) => f.startsWith('public/')).length >= 100, 'fewer than 100 files under public/');
   assert.ok(files.filter((f) => f.startsWith('server/')).length >= 100, 'fewer than 100 files under server/');
-  assert.deepEqual(files.filter((f) => f.startsWith('public/vendor/') || f === 'public/lucide.min.js'
+  assert.deepEqual(files.filter((f) => f.startsWith('public/vendor/')
     || f.startsWith('test/fixtures/lint/') || f.startsWith('dist/')), []);
 });
 
