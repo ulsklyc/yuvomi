@@ -4030,7 +4030,13 @@
         "servingsHint": "Voor hoeveel porties de hoeveelheden gelden. Laat leeg als je het niet weet.",
         "servingsInvalid": "Een geheel getal van 1 tot 99.",
         "moreDetailsHint": "Notities, afbeelding, link",
-        "servingsTimes": "× {{value}}"
+        "servingsTimes": "× {{value}}",
+        "cookableReady": "Te koken",
+        "stockInStock": "Op voorraad: {{count}}",
+        "stockOutOfStock": "Op: {{count}}",
+        "stockUnknown": "Voorraad onbekend: {{count}}",
+        "stockBadgeInStock": "Op voorraad",
+        "stockBadgeOutOfStock": "Op"
     },
     "search": {
         "emptyHint": "Typ om naar een onderdeel te gaan of iets aan te maken. Vanaf 2 tekens vind je ook je items, zelfs op delen van woorden.",

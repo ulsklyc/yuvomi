@@ -2,6 +2,7 @@
  * Part of the recipes page; the entry and the order of the layers: recipes/index.ts.
  */
 
+import { computeRecipeCookability } from '/shared/recipe-cookability.ts';
 import { refocusAfterRender } from '/components/modal.js';
 import { showToast } from '/utils/toast-show.ts';
 import { errorSentence, isGone } from '/utils/friendly-error.ts';
@@ -114,6 +115,7 @@ function dropGone(reason: string, { recipeId, recipeRef, ingredientName, listId 
     const before = (recipe.ingredients ?? []).length;
     const key = ingredientMatchKey(ingredientName);
     recipe.ingredients = (recipe.ingredients ?? []).filter((i) => ingredientMatchKey(i.name) !== key);
+    if (recipe.cookability) recipe.cookability = computeRecipeCookability(recipe.ingredients);
     return recipe.ingredients.length !== before;
   }
   if (reason === 'shopping_list_not_found') {

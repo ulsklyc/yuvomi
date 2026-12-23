@@ -69,6 +69,7 @@ export async function render(container: HTMLElement, { signal }: { signal?: Abor
   if (new URLSearchParams(window.location.search).has('open')) {
     state.query = '';
     state.sourceFilter = 'all';
+    state.cookableOnly = false;
   }
 
   // `app-page--list-detail`: Regime „Liste + Detail" der Breitenregel
@@ -144,6 +145,7 @@ export async function render(container: HTMLElement, { signal }: { signal?: Abor
   const [page] = elementsOf(html`<div class="recipes-page app-page app-page--reading app-page--list-detail page-measure--narrow" data-composition="reading">
     <h1 class="sr-only">${t('nav.recipes')}</h1>
     <div class="page-toolbar page-toolbar--in-group">${foreign(search)}<div class="page-toolbar__actions"><div class="recipes-source-filter" id="recipes-source-filter" hidden></div></div></div>
+    <div class="recipes-cookable-filters filter-chips" id="recipes-cookable-filters" hidden></div>
     <div class="split-view"><div class="list-scroller page-scrollport recipes-list split-view__list" data-scroll-port="recipes" id="recipes-list" aria-busy="true">${foreign(renderSkeletonList({ rows: 5, lines: 2 }))}</div>${foreign(splitViewDetailHtml({
       id: 'recipes',
       label: t('recipes.detailPaneLabel'),
@@ -205,6 +207,12 @@ export async function render(container: HTMLElement, { signal }: { signal?: Abor
       state.query = value.trim();
       renderRecipeList();
     },
+  });
+
+  page.querySelector<HTMLElement>('#recipes-cookable-filters')?.addEventListener('click', (e) => {
+    if (!(e.target as HTMLElement | null)?.closest('[data-cookable-filter]')) return;
+    state.cookableOnly = !state.cookableOnly;
+    renderRecipeList();
   });
 
   // An der Huelle, nicht an der Liste: die Kreislauf-Ausgaenge und die

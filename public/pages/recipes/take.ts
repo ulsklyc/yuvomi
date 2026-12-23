@@ -12,6 +12,7 @@ import { showToast } from '/utils/toast-show.ts';
 import { DOSE_RETRY_WINDOW_MS, randomIdempotencyKey, doseOutcomeUnknown as outcomeUnknown } from '/utils/health-meds.ts';
 import { mayTakeFromPantry } from './access.ts';
 import { chosenFactor, recipesMod } from './state.ts';
+import { refreshPantryStock } from './stock-refresh.ts';
 import { reportError } from './errors.ts';
 import { showChangedRecipe } from './transfer.ts';
 import type { PantrySkipped, PantryTaken, Recipe, RecipeIngredient, TakeAttempt } from './types.ts';
@@ -110,12 +111,14 @@ export async function takeRecipeFromPantry(recipe: Recipe, btn: HTMLButtonElemen
     const changes = res.data?.changes ?? [];
     const { message, warn } = takeFromPantryMessage(res.data ?? {});
     refreshKitchenBadges();
+    if (changes.length) void refreshPantryStock(owner);
 
     const undo = changes.length && mayWritePath('/pantry/take/undo')
       ? async () => {
           try {
             await api.post('/pantry/take/undo', { changes });
             refreshKitchenBadges();
+            void refreshPantryStock(owner);
             showToast(t('recipes.takeFromPantryUndone'), 'info');
           } catch (err) {
             showToast(errorSentence(err), 'danger');

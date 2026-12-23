@@ -3912,7 +3912,13 @@
         "servingsHint": "Για πόσες μερίδες ισχύουν οι ποσότητες. Αφήστε κενό αν δεν το ξέρετε.",
         "servingsInvalid": "Ακέραιος αριθμός από 1 έως 99.",
         "moreDetailsHint": "Σημειώσεις, εικόνα, σύνδεσμος",
-        "servingsTimes": "× {{value}}"
+        "servingsTimes": "× {{value}}",
+        "cookableReady": "Μαγειρεύεται",
+        "stockInStock": "Σε απόθεμα: {{count}}",
+        "stockOutOfStock": "Εξαντλημένο: {{count}}",
+        "stockUnknown": "Άγνωστο απόθεμα: {{count}}",
+        "stockBadgeInStock": "Σε απόθεμα",
+        "stockBadgeOutOfStock": "Εξαντλημένο"
     },
     "search": {
         "emptyHint": "Πληκτρολόγησε για να μεταβείς σε μια ενότητα ή να δημιουργήσεις κάτι. Από 2 χαρακτήρες βρίσκεις και τις καταχωρίσεις σου, ακόμη και με μέρος λέξης.",

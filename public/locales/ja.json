@@ -3912,7 +3912,13 @@
         "servingsHint": "分量が何人分か。分からなければ空欄のままにします。",
         "servingsInvalid": "1から99までの整数。",
         "moreDetailsHint": "メモ・画像・リンク",
-        "servingsTimes": "× {{value}}"
+        "servingsTimes": "× {{value}}",
+        "cookableReady": "作れます",
+        "stockInStock": "在庫あり：{{count}}",
+        "stockOutOfStock": "在庫切れ：{{count}}",
+        "stockUnknown": "在庫不明：{{count}}",
+        "stockBadgeInStock": "在庫あり",
+        "stockBadgeOutOfStock": "在庫切れ"
     },
     "search": {
         "emptyHint": "入力すると項目へ移動したり、新しく作成したりできます。2文字以上で登録内容も検索でき、単語の一部でも見つかります。",

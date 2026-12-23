@@ -294,6 +294,10 @@ const PLURAL_EXCEPTIONS = {
   'schedule.overviewPeopleCount': 'PARENTHETICAL',
   // R23 S10: "Freie Tage: 9" - die Notiz der Schicht-Kennzahl.
   'schedule.freeDaysCount': 'PARENTHETICAL',
+  // #1688: "In stock: 2" - label, colon, number; the label does not agree with the number.
+  'recipes.stockInStock': 'PARENTHETICAL',
+  'recipes.stockOutOfStock': 'PARENTHETICAL',
+  'recipes.stockUnknown': 'PARENTHETICAL',
   'documents.paperless.tags.selection': 'PARENTHETICAL', // Neutral count after the label.
 
   // --- numerusneutrale Abkuerzung ----------------------------------------

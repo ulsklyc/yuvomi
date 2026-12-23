@@ -4261,7 +4261,13 @@
         "servingsHint": "عدد الحصص التي تكفيها الكميات. اتركه فارغًا إن لم يكن معروفًا.",
         "servingsInvalid": "رقم صحيح من 1 إلى 99.",
         "moreDetailsHint": "ملاحظات، صورة، رابط",
-        "servingsTimes": "× {{value}}"
+        "servingsTimes": "× {{value}}",
+        "cookableReady": "يمكن طهيه",
+        "stockInStock": "متوفر: {{count}}",
+        "stockOutOfStock": "نفد: {{count}}",
+        "stockUnknown": "المخزون غير معروف: {{count}}",
+        "stockBadgeInStock": "متوفر",
+        "stockBadgeOutOfStock": "نفد"
     },
     "search": {
         "emptyHint": "اكتب للانتقال إلى قسم أو لإنشاء شيء جديد. من حرفين تجد أيضًا إدخالاتك، حتى بأجزاء الكلمات.",

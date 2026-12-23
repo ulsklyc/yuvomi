@@ -3912,7 +3912,13 @@
         "servingsHint": "मात्राएँ कितनी सर्विंग के लिए हैं। पता न हो तो खाली छोड़ें।",
         "servingsInvalid": "1 से 99 तक की पूर्ण संख्या।",
         "moreDetailsHint": "नोट, चित्र, लिंक",
-        "servingsTimes": "× {{value}}"
+        "servingsTimes": "× {{value}}",
+        "cookableReady": "पका सकते हैं",
+        "stockInStock": "स्टॉक में: {{count}}",
+        "stockOutOfStock": "समाप्त: {{count}}",
+        "stockUnknown": "स्टॉक अज्ञात: {{count}}",
+        "stockBadgeInStock": "स्टॉक में",
+        "stockBadgeOutOfStock": "समाप्त"
     },
     "search": {
         "emptyHint": "किसी हिस्से पर जाने या कुछ नया बनाने के लिए लिखें। 2 अक्षरों से आपकी प्रविष्टियाँ भी मिलती हैं, शब्द के हिस्से से भी।",

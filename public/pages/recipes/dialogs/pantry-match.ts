@@ -12,7 +12,7 @@ import { mayMatchIngredient } from '../access.ts';
 import { pantryChoices, pantrySelectOptions, applyHouseholdMatch, offerCurrentPantryItems } from '../pantry-choices.ts';
 import { reportError, stillShown, isSelectedPantryItemGone } from '../errors.ts';
 import { showToast } from '/utils/toast-show.ts';
-import { renderIngredientSections } from '../views/detail.ts';
+import { redrawStock } from '../stock-refresh.ts';
 import { openMatchIngredients } from '../views/pantry-match.ts';
 import { recipesMod } from '../state.ts';
 import type { DialogHandle } from '/components/modal.js';
@@ -91,19 +91,11 @@ export async function openPantryMatchModal(recipe: Recipe, ingredientName: strin
           // Seite verlassen (oder neu betreten): nichts zeichnen, keinen Fokus
           // ziehen - wie reportError.
           if (!stillShown(owner)) return;
-          // NUR DEN ZUTATEN-ABSCHNITT NEU BAUEN, kein renderRecipeList(): das
-          // Zutaten-Detail ist gerade aufgeklappt, und ein Neuaufbau der Liste
-          // klappte es zu - der Nutzer stuende nach dem Speichern vor der
-          // geschlossenen Zeile, aus der er kam.
-          //
-          // Die Zutat steht an ZWEI Stellen - im Aufklapper der Zeile und in
-          // der Detailspalte. Beide ziehen nach, sonst zeigte der Aufklapper
-          // nach dem naechsten Schmalerziehen den alten Stand. Als ganzer
-          // Abschnitt, weil der Sammelknopf darunter seine Zahl mitaendert.
-          // Und jedes andere Rezept mit derselben Schreibweise, das gerade
-          // aufgeklappt steht.
-          renderIngredientSections(recipe);
-          for (const other of touched) if (other !== recipe) renderIngredientSections(other);
+          // Der ganze Zutaten-Abschnitt, weil der Sammelknopf darunter seine
+          // Zahl mitaendert - in Blatt und Detailspalte, auch bei jedem anderen
+          // Rezept mit derselben Schreibweise. Die Liste zieht mit: Zeile,
+          // Chip und "Kochbar"-Filter lesen den Bestand (#1688).
+          redrawStock(new Set([recipe, ...touched]));
           // Der Ausloeser ist mit dem Abschnitt ersetzt: den Fokus auf seinen
           // Nachfolger tragen (gleiches data-action/data-id) - nur, wenn es
           // dieser Dialog war, der eben zuging. Sonst gehoert der Fokus dem,
@@ -204,16 +196,12 @@ export async function openPantryBulkMatchModal(recipe: Recipe) {
           dialog.close({ force: true });
           showToast(t('recipes.ingredientMatchSaved'), 'success');
           if (!stillShown(owner)) return;
-          renderIngredientSections(recipe);
-          for (const other of touched) if (other !== recipe) renderIngredientSections(other);
+          redrawStock(new Set([recipe, ...touched]));
           if (ownDialog) refocusAfterRender();
         } catch (err) {
           // Was bis zum Fehler gespeichert ist, bleibt gespeichert und steht
           // gleich in der Liste; der Dialog bleibt fuer den Rest offen.
-          if (saved && stillShown(owner)) {
-            renderIngredientSections(recipe);
-            for (const other of touched) if (other !== recipe) renderIngredientSections(other);
-          }
+          if (saved && stillShown(owner)) redrawStock(new Set([recipe, ...touched]));
           save.disabled = false;
           if (isSelectedPantryItemGone(err)) {
             showToast(errorSentence(err), 'danger');

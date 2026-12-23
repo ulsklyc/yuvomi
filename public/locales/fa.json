@@ -4048,7 +4048,13 @@
         "servingsHint": "مقدارها برای چند پرس است. اگر نمی‌دانید خالی بگذارید.",
         "servingsInvalid": "عددی صحیح از 1 تا 99.",
         "moreDetailsHint": "یادداشت، تصویر، پیوند",
-        "servingsTimes": "× {{value}}"
+        "servingsTimes": "× {{value}}",
+        "cookableReady": "قابل پخت",
+        "stockInStock": "موجود: {{count}}",
+        "stockOutOfStock": "ناموجود: {{count}}",
+        "stockUnknown": "موجودی نامشخص: {{count}}",
+        "stockBadgeInStock": "موجود",
+        "stockBadgeOutOfStock": "ناموجود"
     },
     "onboarding": {
         "step1Title": "به {{name}} خوش آمدید",

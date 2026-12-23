@@ -44,6 +44,8 @@ export const state: RecipesPageState = {
   // sichtbar, sobald mindestens ein gespiegeltes Rezept existiert (siehe
   // renderSourceFilter).
   sourceFilter: 'all',
+  // "Kochbar": nur Rezepte, deren Zutaten alle bestaetigt vorraetig sind (#1688).
+  cookableOnly: false,
   // Rezept-IDs, die im Wochenplan der AKTUELLEN Woche stehen (loadPlannedRecipes).
   plannedRecipeIds: new Set(),
   // Gewaehlte Portionen je Rezept (R24, E12): der Stepper ueber den Zutaten.

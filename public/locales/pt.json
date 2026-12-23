@@ -3912,7 +3912,13 @@
         "servingsHint": "Para quantas porções valem as quantidades. Deixe vazio se não souber.",
         "servingsInvalid": "Um número inteiro de 1 a 99.",
         "moreDetailsHint": "Notas, imagem, ligação",
-        "servingsTimes": "× {{value}}"
+        "servingsTimes": "× {{value}}",
+        "cookableReady": "Dá para cozinhar",
+        "stockInStock": "Em stock: {{count}}",
+        "stockOutOfStock": "Esgotado: {{count}}",
+        "stockUnknown": "Stock desconhecido: {{count}}",
+        "stockBadgeInStock": "Em stock",
+        "stockBadgeOutOfStock": "Esgotado"
     },
     "search": {
         "emptyHint": "Digita para ir a uma área ou criar algo. A partir de 2 caracteres também encontras os teus registos, até por partes de palavras.",

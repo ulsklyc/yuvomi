@@ -4048,7 +4048,13 @@
         "servingsHint": "Für so viele Portionen gelten die Mengen. Leer lassen, wenn unbekannt.",
         "servingsInvalid": "Eine ganze Zahl von 1 bis 99.",
         "moreDetailsHint": "Notizen, Bild, Link",
-        "servingsTimes": "× {{value}}"
+        "servingsTimes": "× {{value}}",
+        "cookableReady": "Kochbar",
+        "stockInStock": "Vorrätig: {{count}}",
+        "stockOutOfStock": "Aufgebraucht: {{count}}",
+        "stockUnknown": "Bestand unbekannt: {{count}}",
+        "stockBadgeInStock": "Vorrätig",
+        "stockBadgeOutOfStock": "Aufgebraucht"
     },
     "onboarding": {
         "step1Title": "Willkommen bei {{name}}",

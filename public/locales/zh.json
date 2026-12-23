@@ -3912,7 +3912,13 @@
         "servingsHint": "这些用量是几人份。不确定就留空。",
         "servingsInvalid": "1 到 99 之间的整数。",
         "moreDetailsHint": "备注、图片、链接",
-        "servingsTimes": "× {{value}}"
+        "servingsTimes": "× {{value}}",
+        "cookableReady": "可以烹饪",
+        "stockInStock": "有库存：{{count}}",
+        "stockOutOfStock": "已用完：{{count}}",
+        "stockUnknown": "库存未知：{{count}}",
+        "stockBadgeInStock": "有库存",
+        "stockBadgeOutOfStock": "已用完"
     },
     "search": {
         "emptyHint": "输入即可跳转到某个模块或新建内容。输入 2 个字符起还能搜索你的条目，词的一部分也能找到。",

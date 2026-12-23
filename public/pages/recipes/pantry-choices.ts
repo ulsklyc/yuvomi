@@ -7,6 +7,7 @@ import { html } from 'lit-html';
 import { draw } from '/utils/lit-draw.ts';
 import { t, getNumberFormat } from '/i18n.js';
 import { ingredientMatchKey } from '/shared/ingredient-match-key.ts';
+import { computeRecipeCookability } from '/shared/recipe-cookability.ts';
 import { pantryQuantityLabel } from '/shared/pantry-units.ts';
 import { locationLabel } from '/utils/pantry-locations.ts';
 import { state } from './state.ts';
@@ -84,6 +85,7 @@ export function applyHouseholdMatch(data: IngredientMatchAnswer, own: RecipeIngr
     pantry_product_name: data.pantry_product_name ?? null,
     pantry_item_id: data.pantry_item_id ?? null,
     pantry_item_name: data.pantry_item_name ?? null,
+    pantry_stock_status: data.pantry_stock_status ?? null,
   };
   if (own) Object.assign(own, fields);
   const touched: Recipe[] = [];
@@ -94,7 +96,11 @@ export function applyHouseholdMatch(data: IngredientMatchAnswer, own: RecipeIngr
       Object.assign(ing, fields);
       hit = true;
     }
-    if (hit) touched.push(recipe);
+    if (hit) {
+      // `null` heisst: ohne Vorrats-Leserecht geladen.
+      if (recipe.cookability) recipe.cookability = computeRecipeCookability(recipe.ingredients ?? []);
+      touched.push(recipe);
+    }
   }
   return touched;
 }

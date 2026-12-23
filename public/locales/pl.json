@@ -4280,7 +4280,13 @@
         "servingsHint": "Na ile porcji są podane ilości. Zostaw puste, jeśli nie wiesz.",
         "servingsInvalid": "Liczba całkowita od 1 do 99.",
         "moreDetailsHint": "Notatki, obraz, link",
-        "servingsTimes": "× {{value}}"
+        "servingsTimes": "× {{value}}",
+        "cookableReady": "Można ugotować",
+        "stockInStock": "W zapasie: {{count}}",
+        "stockOutOfStock": "Brak: {{count}}",
+        "stockUnknown": "Stan nieznany: {{count}}",
+        "stockBadgeInStock": "W zapasie",
+        "stockBadgeOutOfStock": "Brak"
     },
     "onboarding": {
         "step1Title": "Witaj w {{name}}",

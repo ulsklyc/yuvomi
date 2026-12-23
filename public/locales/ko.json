@@ -4048,7 +4048,13 @@
         "servingsHint": "재료 양이 몇 인분 기준인지 적습니다. 모르면 비워 두세요.",
         "servingsInvalid": "1부터 99까지의 정수입니다.",
         "moreDetailsHint": "메모, 이미지, 링크",
-        "servingsTimes": "× {{value}}"
+        "servingsTimes": "× {{value}}",
+        "cookableReady": "요리 가능",
+        "stockInStock": "재고 있음: {{count}}",
+        "stockOutOfStock": "품절: {{count}}",
+        "stockUnknown": "재고 알 수 없음: {{count}}",
+        "stockBadgeInStock": "재고 있음",
+        "stockBadgeOutOfStock": "품절"
     },
     "onboarding": {
         "step1Title": "{{name}}에 오신 것을 환영합니다",

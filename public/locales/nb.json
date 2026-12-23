@@ -4030,7 +4030,13 @@
         "servingsHint": "Hvor mange porsjoner mengdene gjelder for. La stå tomt hvis du ikke vet.",
         "servingsInvalid": "Et heltall fra 1 til 99.",
         "moreDetailsHint": "Notater, bilde, lenke",
-        "servingsTimes": "× {{value}}"
+        "servingsTimes": "× {{value}}",
+        "cookableReady": "Kan lages",
+        "stockInStock": "På lager: {{count}}",
+        "stockOutOfStock": "Tomt: {{count}}",
+        "stockUnknown": "Ukjent lagerstatus: {{count}}",
+        "stockBadgeInStock": "På lager",
+        "stockBadgeOutOfStock": "Tomt"
     },
     "search": {
         "emptyHint": "Skriv minst 2 tegn for å søke i alle områder, inkludert deler av ord.",

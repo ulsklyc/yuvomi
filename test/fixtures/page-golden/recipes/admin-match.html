@@ -110,6 +110,18 @@
         </div>
       </div>
     </div>
+    <div class="filter-chips recipes-cookable-filters" id="recipes-cookable-filters">
+      <button aria-pressed="false" class="filter-chip filter-chip--sm" data-cookable-filter type="button">
+        <i aria-hidden="true" class="icon-md" data-lucide="chef-hat">
+        </i>
+        <span>
+          Kochbar
+        </span>
+        <span class="filter-chip__count">
+          0
+        </span>
+      </button>
+    </div>
     <div class="split-view">
       <div class="list-scroller page-scrollport recipes-list recipes-list--split split-view__list" data-scroll-port="recipes" id="recipes-list">
         <ul class="row-carrier">
@@ -132,6 +144,9 @@
                   <span class="recipe-row__sub">
                     <span class="list-row__meta">
                       3 Zutaten
+                    </span>
+                    <span class="recipe-row__stock recipe-row__stock--out_of_stock">
+                      Aufgebraucht: 1
                     </span>
                   </span>
                 </button>
@@ -165,6 +180,9 @@
                   <span class="recipe-row__sub">
                     <span class="list-row__meta">
                       3 Zutaten
+                    </span>
+                    <span class="recipe-row__stock recipe-row__stock--unknown">
+                      Bestand unbekannt: 2
                     </span>
                   </span>
                 </button>
@@ -304,6 +322,15 @@
                   </button>
                 </div>
               </div>
+              <p class="recipe-detail__cookability">
+                <span class="recipe-detail__cookability-part--in_stock">
+                  Vorrätig: 1
+                </span>
+                ·
+                <span class="recipe-detail__cookability-part--unknown">
+                  Bestand unbekannt: 2
+                </span>
+              </p>
               <ul class="recipe-detail__ingredients">
                 <li class="recipe-detail__ingredient">
                   <span class="recipe-detail__ingredient-quantity" data-quantity="200 g">
@@ -312,9 +339,14 @@
                   <span class="recipe-detail__ingredient-name">
                     golden.ingredient.rice
                   </span>
-                  <button aria-label="golden.ingredient.rice mit dem Vorrat verknüpfen" class="recipe-detail__ingredient-match" data-action="match-ingredient" data-id="22" data-ingredient="golden.ingredient.rice" type="button">
-                    golden.pantry.rice
-                  </button>
+                  <span class="recipe-detail__ingredient-pantry">
+                    <button aria-label="golden.ingredient.rice mit dem Vorrat verknüpfen" class="recipe-detail__ingredient-match" data-action="match-ingredient" data-id="22" data-ingredient="golden.ingredient.rice" type="button">
+                      golden.pantry.rice
+                    </button>
+                    <span class="recipe-detail__ingredient-stock recipe-detail__ingredient-stock--in_stock">
+                      Vorrätig
+                    </span>
+                  </span>
                 </li>
                 <li class="recipe-detail__ingredient">
                   <span class="recipe-detail__ingredient-quantity" data-quantity="1">

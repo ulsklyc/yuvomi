@@ -4048,7 +4048,13 @@
         "servingsHint": "Untuk berapa porsi jumlah bahan ini. Biarkan kosong jika tidak tahu.",
         "servingsInvalid": "Bilangan bulat dari 1 sampai 99.",
         "moreDetailsHint": "Catatan, gambar, tautan",
-        "servingsTimes": "× {{value}}"
+        "servingsTimes": "× {{value}}",
+        "cookableReady": "Bisa dimasak",
+        "stockInStock": "Tersedia: {{count}}",
+        "stockOutOfStock": "Habis: {{count}}",
+        "stockUnknown": "Stok tidak diketahui: {{count}}",
+        "stockBadgeInStock": "Tersedia",
+        "stockBadgeOutOfStock": "Habis"
     },
     "onboarding": {
         "step1Title": "Selamat datang di {{name}}",

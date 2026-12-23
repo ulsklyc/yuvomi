@@ -4030,7 +4030,13 @@
         "servingsHint": "How many servings the amounts are for. Leave empty if unknown.",
         "servingsInvalid": "A whole number from 1 to 99.",
         "moreDetailsHint": "Notes, image, link",
-        "servingsTimes": "× {{value}}"
+        "servingsTimes": "× {{value}}",
+        "cookableReady": "Can cook",
+        "stockInStock": "In stock: {{count}}",
+        "stockOutOfStock": "Out of stock: {{count}}",
+        "stockUnknown": "Stock unknown: {{count}}",
+        "stockBadgeInStock": "In stock",
+        "stockBadgeOutOfStock": "Out of stock"
     },
     "search": {
         "emptyHint": "Type to jump to an area or create something. From 2 characters you also find your entries, even by parts of words.",
