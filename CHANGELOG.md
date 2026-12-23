@@ -11,11 +11,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A CalDAV account whose sign-in the server refuses no longer looks connected** (#3530). A sync
   that fails for an account - wrong password after a change on the server, included - used to show
   only in the server log: the account card kept saying "Connected" (only its last-synced date
-  stopped moving), and "Sync now" still showed a success toast. Both the calendar and the reminders
-  (VTODO) sync now keep the account's last error and when it happened, surfaced on the account card
-  and in `GET /calendar/caldav/accounts` and `GET /calendar/caldav/{sync,reminders}/status`, and
-  `POST /calendar/caldav/{sync,reminders/}sync` names every account that failed in `failedAccounts`
-  so "Sync now" shows the real outcome instead of a blanket success.
+  stopped moving), and "Sync now" still showed a success toast. The calendar and the reminders
+  (VTODO) sync now each keep their own last error and when it happened (separate columns - a
+  reminders error no longer overwrites or hides a calendar error, or the other way round),
+  surfaced on the account card and in `GET /calendar/caldav/accounts` and
+  `GET /calendar/caldav/{sync,reminders}/status`, and `POST /calendar/caldav/{sync,reminders/}sync`
+  names every account that failed in `failedAccounts` so "Sync now" shows the real outcome instead
+  of a blanket success. A single calendar or reminder list the server stops letting the account
+  read is its own case, surfaced the same way, instead of leaving the account looking clean while
+  only part of it actually synced; disabling every calendar or list for an account also clears a
+  stale error from an earlier run instead of leaving it stuck.
+- **In Arabic and Persian an event in the calendar no longer covers the shift of the same hours**
+  (#3481). In the week and day view the shift band stood on the right and the free space for it on
+  the left, so the event lay on the band and the shift could not be tapped. Events that overlap each
+  other now also start on the right in these two languages.
+- **Leaving the shift plan while it is loading no longer shows its error on the way to the next
+  page.** If the load failed after you had already chosen another page, "Something went wrong"
+  appeared under the address of that page and stayed until it had loaded.
 
 ## [2.101.1] - 2026-12-23
 

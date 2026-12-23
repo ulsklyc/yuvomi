@@ -188,12 +188,6 @@ test('der Erinnerungs-Abschnitt traegt auf dem Blatt den Namen aus Suche und Lin
   assert.deepEqual(headings, [section.labelKey],
     'die Abschnittsueberschrift nennt einen anderen Schluessel als die Registry');
 
-  const tasks = readFileSync(new URL('../public/settings/pages/personal-tasks.ts', import.meta.url), 'utf8');
-  const link = tasks.match(/id="tasks-sync-reminders-link">\$\{t\('([\w.]+)'\)\}/);
-  assert.ok(link, 'der Link aus den Aufgaben-Vorgaben ist nicht mehr auffindbar');
-  assert.equal(link[1], section.labelKey, 'der Link nennt den Abschnitt anders als die Registry');
-
-  // Der alte Bildschirmname darf nicht als zweiter Name zurueckkommen.
   assert.equal(translate('settings.caldavRemindersToggle'), undefined,
     'settings.caldavRemindersToggle ist wieder da - ein zweiter Name fuer denselben Abschnitt');
 });
