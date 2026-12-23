@@ -575,7 +575,8 @@
   -webkit-hyphenate-limit-after: 4;
 }
 
-.meal-card__recurrence {
+.meal-card__recurrence,
+.meal-card__reminder {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -912,7 +913,8 @@
     display: inline;
   }
 
-  .meal-card__title .meal-card__recurrence {
+  .meal-card__title .meal-card__recurrence,
+  .meal-card__title .meal-card__reminder {
     display: inline-flex;
     margin-inline-start: var(--space-1);
     vertical-align: middle;

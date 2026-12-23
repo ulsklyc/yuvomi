@@ -991,7 +991,11 @@
         "viewRecipeNamed": "{{title}} 레시피 보기",
         "recipeIngredientsLabel": "레시피 재료",
         "recipeIngredientsEdit": "조정",
-        "moreDetailsHint": "레시피, 메모, 링크"
+        "moreDetailsHint": "레시피, 메모, 링크",
+        "reminderNoteLabel": "알림 메모",
+        "reminderNotePlaceholder": "예: 소고기 해동하기",
+        "reminderBadge": "알림 설정됨",
+        "reminderSingleInstanceHint": "전체 시리즈가 아니라 이 예정된 식사에만 적용됩니다."
     },
     "calendar": {
         "searchOpen": "일정 검색",

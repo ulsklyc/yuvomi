@@ -973,7 +973,11 @@
         "viewRecipeNamed": "Voir la recette de {{title}}",
         "recipeIngredientsLabel": "Ingrédients de la recette",
         "recipeIngredientsEdit": "Ajuster",
-        "moreDetailsHint": "Recette, notes, lien"
+        "moreDetailsHint": "Recette, notes, lien",
+        "reminderNoteLabel": "Note de rappel",
+        "reminderNotePlaceholder": "ex. décongeler le bœuf",
+        "reminderBadge": "Rappel défini",
+        "reminderSingleInstanceHint": "S’applique uniquement à ce repas planifié, pas à toute la série."
     },
     "calendar": {
         "searchOpen": "Rechercher des événements",

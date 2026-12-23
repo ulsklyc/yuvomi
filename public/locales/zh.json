@@ -973,7 +973,11 @@
         "viewRecipeNamed": "查看{{title}}的食谱",
         "recipeIngredientsLabel": "食谱中的食材",
         "recipeIngredientsEdit": "调整",
-        "moreDetailsHint": "食谱、备注、链接"
+        "moreDetailsHint": "食谱、备注、链接",
+        "reminderNoteLabel": "提醒备注",
+        "reminderNotePlaceholder": "例如：解冻牛肉",
+        "reminderBadge": "已设置提醒",
+        "reminderSingleInstanceHint": "仅适用于本次已安排的餐食，不会应用到整个重复系列。"
     },
     "calendar": {
         "searchOpen": "搜索日程",

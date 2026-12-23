@@ -43,6 +43,7 @@ export const ORIGIN_MODULE = Object.freeze({
   fasting_goal:           'health',
   fasting_next_start:     'health',
   shopping_move_returned: 'shopping',
+  meal:                   'meals',
 });
 
 /* THE SAME QUESTION FOR THE SUBSCRIPTION ADDRESSES (#2615).

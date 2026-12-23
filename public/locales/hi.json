@@ -973,7 +973,11 @@
         "viewRecipeNamed": "{{title}} की रेसिपी देखें",
         "recipeIngredientsLabel": "रेसिपी की सामग्री",
         "recipeIngredientsEdit": "बदलें",
-        "moreDetailsHint": "रेसिपी, नोट, लिंक"
+        "moreDetailsHint": "रेसिपी, नोट, लिंक",
+        "reminderNoteLabel": "रिमाइंडर नोट",
+        "reminderNotePlaceholder": "जैसे: मांस पिघलाना",
+        "reminderBadge": "रिमाइंडर सेट है",
+        "reminderSingleInstanceHint": "यह केवल इस योजनाबद्ध भोजन पर लागू होता है, पूरी श्रृंखला पर नहीं।"
     },
     "calendar": {
         "searchOpen": "इवेंट खोजें",

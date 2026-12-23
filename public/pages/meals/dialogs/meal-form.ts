@@ -15,6 +15,7 @@ import { ingredientRowHTML } from '/utils/ingredient-row.ts';
 import { state } from '../state.ts';
 import { MEAL_TYPES, mealCategories } from '../common.ts';
 import { cookPicker } from './meal-cook.ts';
+import { mealReminderSection } from './meal-reminder.ts';
 import { advancedSectionMarkup } from '/utils/fold-markup.ts';
 import type { Meal, MealIngredient, MealModalOptions, Recipe } from '../types.ts';
 
@@ -296,6 +297,8 @@ export function mealFormMarkup({ mode, date, mealType, meal, recipeId = null }: 
     ${cookPicker(isEdit ? meal : null)}
 
     ${ingredients}
+
+    ${mealReminderSection({ defaultDate: date, meal: isEdit ? meal : null })}
 
     ${advancedSectionMarkup(advancedFields, { open: advancedOpen, hint: t('meals.moreDetailsHint') })}
 

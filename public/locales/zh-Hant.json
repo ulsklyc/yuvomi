@@ -973,7 +973,11 @@
         "viewRecipeNamed": "檢視{{title}}的食譜",
         "recipeIngredientsLabel": "食譜中的食材",
         "recipeIngredientsEdit": "調整",
-        "moreDetailsHint": "食譜、備註、連結"
+        "moreDetailsHint": "食譜、備註、連結",
+        "reminderNoteLabel": "提醒備註",
+        "reminderNotePlaceholder": "例如：退冰牛肉",
+        "reminderBadge": "已設定提醒",
+        "reminderSingleInstanceHint": "僅適用於這次已排定的餐點，不會套用至整個重複系列。"
     },
     "calendar": {
         "searchOpen": "搜尋日程",

@@ -1123,7 +1123,11 @@
         "viewRecipeNamed": "Посмотреть рецепт {{title}}",
         "recipeIngredientsLabel": "Ингредиенты из рецепта",
         "recipeIngredientsEdit": "Изменить",
-        "moreDetailsHint": "Рецепт, заметки, ссылка"
+        "moreDetailsHint": "Рецепт, заметки, ссылка",
+        "reminderNoteLabel": "Примечание к напоминанию",
+        "reminderNotePlaceholder": "напр. разморозить мясо",
+        "reminderBadge": "Напоминание установлено",
+        "reminderSingleInstanceHint": "Действует только для этого запланированного приёма пищи, а не для всей серии."
     },
     "calendar": {
         "searchOpen": "Поиск событий",

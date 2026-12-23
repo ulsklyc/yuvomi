@@ -973,7 +973,11 @@
         "viewRecipeNamed": "Ver a receita de {{title}}",
         "recipeIngredientsLabel": "Ingredientes da receita",
         "recipeIngredientsEdit": "Ajustar",
-        "moreDetailsHint": "Receita, notas, ligação"
+        "moreDetailsHint": "Receita, notas, ligação",
+        "reminderNoteLabel": "Nota do lembrete",
+        "reminderNotePlaceholder": "ex. descongelar a carne",
+        "reminderBadge": "Lembrete definido",
+        "reminderSingleInstanceHint": "Aplica-se apenas a esta refeição planeada, não à série inteira."
     },
     "calendar": {
         "searchOpen": "Pesquisar eventos",

@@ -2805,15 +2805,16 @@ Per-user reminders attached to tasks, calendar events, subscriptions, inventory 
 
 | Column | Type | Constraint |
 |--------|------|-----------|
-| entity_type | TEXT | `task`, `event`, `subscription`, `inventory_item`, `inventory_tracked_date`, `pantry_item` (migration v162), `cycle_period` and `cycle_log_nudge` (migration v177), `schedule_entry` (migration v184), `schedule_extra_entry` (migration v187), `waste_pickup` (migration v203, #1063 Phase 8), `document_expiry` (migration v218), `health_prevention_due` (migration v219), `fasting_goal` and `fasting_next_start` (migration v220), or `shopping_move_returned` (migration v260), NOT NULL. Each widening rebuilds the table because SQLite cannot extend a CHECK in place |
+| entity_type | TEXT | `task`, `event`, `subscription`, `inventory_item`, `inventory_tracked_date`, `pantry_item` (migration v162), `cycle_period` and `cycle_log_nudge` (migration v177), `schedule_entry` (migration v184), `schedule_extra_entry` (migration v187), `waste_pickup` (migration v203, #1063 Phase 8), `document_expiry` (migration v218), `health_prevention_due` (migration v219), `fasting_goal` and `fasting_next_start` (migration v220), `shopping_move_returned` (migration v260), or `meal` (migration v301), NOT NULL. Each widening rebuilds the table because SQLite cannot extend a CHECK in place |
 | entity_id | INTEGER | Entity identifier, NOT NULL |
 | remind_at | TEXT | ISO 8601 datetime, NOT NULL |
 | dismissed | INTEGER | 0/1, default 0 |
+| note | TEXT | nullable (migration v301), only on `meal` rows: the short prompt, at most 200 characters |
 | pushed_at | TEXT | ISO 8601 datetime, nullable — set once all active notification targets have been sent, skipped, or exhausted, so the reminder is not processed indefinitely |
 | created_by | INTEGER | FK → Users (CASCADE delete), NOT NULL — whose reminder this row *is*: who gets notified, and who may change or dismiss it |
 | assigned_from | INTEGER | FK → Users (SET NULL), nullable (migration v169) — whose action the row was derived from. `NULL` means self-set, which is what every pre-v169 row is |
 
-Only `task`, `event`, `subscription`, `inventory_item` and `inventory_tracked_date` can be set and
+Only `task`, `event`, `subscription`, `inventory_item`, `inventory_tracked_date` and `meal` can be set and
 deleted through `POST`/`PUT`/`DELETE /api/v1/reminders` (`SETTABLE_ENTITY_TYPES` in
 `server/routes/reminders.js`). Three of those are **derived** - their module recreates the reminder
 whenever the underlying object is written (renewal date, warranty end, inventory deadline) - but a
@@ -2853,6 +2854,14 @@ deadline the row itself is pruned from its deselected list. Only the person who 
 (`shopping_items.outbound_move_by`), and only while that account is active and may read Shopping; the
 toast carries the module name instead of "Reminder", and push and toast jump to the list the item is
 back on. Household channels never get it (`personal`).
+
+A `meal` reminder (#1702) is per person and belongs to one planned meal, not to its weekly series.
+The meal has no time of day, so the reminder carries its own date and time (the dialog fills in the
+meal's day at 09:00 household time). A meal moved to another day moves every member's reminder by
+the same days at the same household time (`server/services/meal-reminders.js`); a time that is still
+ahead is sent again. A deleted, skipped or replaced meal takes its reminders with it (trigger
+`trg_reminders_meals_ad`). Module origin is `meals`; reading and writing also needs `calendar`, the
+scope of `/api/v1/reminders`.
 
 **A deleted task or event takes its reminders with it (migration v217, #1258).** `entity_type`/`entity_id`
 is a *soft* reference - `created_by` is the table's only foreign key - so nothing in the schema removed a

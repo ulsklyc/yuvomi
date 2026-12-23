@@ -89,6 +89,7 @@ const TARGETS: Readonly<Record<string, ReminderTarget>> = Object.freeze({
   },
   inventory_item: { table: 'inventory_items', visible: () => '1=1' },
   inventory_tracked_date: { table: 'inventory_item_dates', visible: () => '1=1' },
+  meal: { table: 'meals', visible: () => '1=1' },
 });
 
 /** Herkuenfte, deren Ziel diese Datei beurteilt - fuer den Guard im Test. */

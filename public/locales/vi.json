@@ -973,7 +973,11 @@
         "viewRecipeNamed": "Xem công thức {{title}}",
         "recipeIngredientsLabel": "Nguyên liệu từ công thức",
         "recipeIngredientsEdit": "Điều chỉnh",
-        "moreDetailsHint": "Công thức, ghi chú, liên kết"
+        "moreDetailsHint": "Công thức, ghi chú, liên kết",
+        "reminderNoteLabel": "Ghi chú nhắc nhở",
+        "reminderNotePlaceholder": "vd. Rã đông thịt",
+        "reminderBadge": "Đã đặt nhắc nhở",
+        "reminderSingleInstanceHint": "Chỉ áp dụng cho bữa ăn đã lên lịch này, không áp dụng cho cả chuỗi."
     },
     "calendar": {
         "searchOpen": "Tìm sự kiện",

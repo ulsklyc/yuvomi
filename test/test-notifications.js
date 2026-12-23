@@ -14,6 +14,20 @@ function notificationMigration() {
   return MIGRATIONS.find((m) => m.version === 60);
 }
 
+const PREVENTION_AND_MEAL_TABLES = `
+    CREATE TABLE health_prevention_types (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL
+    );
+    CREATE TABLE health_prevention_records (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      type_id INTEGER REFERENCES health_prevention_types(id) ON DELETE SET NULL,
+      name TEXT
+    );
+    CREATE TABLE meals (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, date TEXT);
+`;
+
 function makeDb({ withNotificationTables = true } = {}) {
   const db = new DatabaseSync(':memory:');
   db.exec('PRAGMA foreign_keys = ON;');
@@ -123,16 +137,7 @@ function makeDb({ withNotificationTables = true } = {}) {
     -- processDueNotifications() UND fuer syncAllPreventionReminders() -
     -- ohne diese zwei Tabellen scheitert schon die Sync-Abfrage, bevor die
     -- due-Abfrage ueberhaupt drankommt.
-    CREATE TABLE health_prevention_types (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      name TEXT NOT NULL
-    );
-    CREATE TABLE health_prevention_records (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      type_id INTEGER REFERENCES health_prevention_types(id) ON DELETE SET NULL,
-      name TEXT
-    );
+    ${PREVENTION_AND_MEAL_TABLES}
     -- Minimal, wie inventory_items/pantry_items daneben: nur genug Spalten,
     -- damit die CASE-Zweige in processDueNotifications() und der
     -- Schichtplan-Sync (server/services/schedule-reminders.js) sich preparen
@@ -163,7 +168,7 @@ function makeDb({ withNotificationTables = true } = {}) {
     );
     CREATE TABLE reminders (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
-      entity_type TEXT NOT NULL CHECK(entity_type IN ('task','event','subscription','inventory_item','inventory_tracked_date','pantry_item','cycle_period','cycle_log_nudge','schedule_entry','schedule_extra_entry','waste_pickup','document_expiry','health_prevention_due','fasting_goal','fasting_next_start')),
+      entity_type TEXT NOT NULL CHECK(entity_type IN ('task','event','subscription','inventory_item','inventory_tracked_date','pantry_item','cycle_period','cycle_log_nudge','schedule_entry','schedule_extra_entry','waste_pickup','document_expiry','health_prevention_due','fasting_goal','fasting_next_start','meal')),
       entity_id INTEGER NOT NULL,
       remind_at TEXT NOT NULL,
       dismissed INTEGER NOT NULL DEFAULT 0,
@@ -172,7 +177,8 @@ function makeDb({ withNotificationTables = true } = {}) {
       created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
       -- D6-Betreuungs-Fan-out: processDueNotifications() selektiert
       -- r.assigned_from ungeachtet des entity_type, also muss die Spalte hier stehen.
-      assigned_from INTEGER REFERENCES users(id) ON DELETE SET NULL
+      assigned_from INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      note TEXT
     );
     -- Minimal, wie inventory_items/pantry_items daneben: nur genug Spalten,
     -- damit die CASE-Zweige fuer cycle_period/cycle_log_nudge sich preparen

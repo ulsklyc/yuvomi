@@ -991,7 +991,11 @@
         "viewRecipeNamed": "مشاهده دستور غذای {{title}}",
         "recipeIngredientsLabel": "مواد از دستور پخت",
         "recipeIngredientsEdit": "تنظیم",
-        "moreDetailsHint": "دستور پخت، یادداشت، پیوند"
+        "moreDetailsHint": "دستور پخت، یادداشت، پیوند",
+        "reminderNoteLabel": "یادداشت یادآور",
+        "reminderNotePlaceholder": "مثلاً: یخ‌زدایی گوشت",
+        "reminderBadge": "یادآور تنظیم شده است",
+        "reminderSingleInstanceHint": "فقط برای همین وعده برنامه‌ریزی‌شده اعمال می‌شود، نه کل مجموعه."
     },
     "calendar": {
         "searchOpen": "جستجوی رویدادها",

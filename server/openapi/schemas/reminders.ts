@@ -40,8 +40,9 @@ const reminderProperties = {
   },
   cycle_owner_name: { type: 'string', description: 'Only on a `partner_period` row.' },
   prevention_subject_name: { type: 'string', description: 'Only on an inherited `health_prevention_due` row.' },
+  note: { type: ['string', 'null'], description: 'Only set on `meal` reminders: the short note shown with it.' },
   move_notice: { $ref: '#/components/schemas/ReminderMoveNotice', description: 'Only on `shopping_move_returned`.' },
-  target_url: { type: 'string', description: 'Only on `shopping_move_returned`, while the list still exists.' },
+  target_url: { type: 'string', description: 'On `shopping_move_returned` (while the list still exists) and on `meal` (`/meals?open=<id>&date=<day of the meal>`).' },
 };
 
 export const remindersSchemas = {
@@ -52,7 +53,7 @@ export const remindersSchemas = {
       entity_type: {
         type: 'string',
         enum: Object.keys(ORIGIN_MODULE),
-        description: 'The origin of the entity. Only `task`, `event`, `subscription`, `inventory_item` and `inventory_tracked_date` can be set by hand; the others are rebuilt by their module and answer 400 with a sentence that says so.',
+        description: 'The origin of the entity. Only `task`, `event`, `subscription`, `inventory_item`, `inventory_tracked_date` and `meal` can be set by hand; the others are rebuilt by their module and answer 400 with a sentence that says so.',
       },
       entity_id: {
         // Digit text too: service workers of older app versions send the id as text.
@@ -60,6 +61,11 @@ export const remindersSchemas = {
         description: 'The id of the entity, a positive whole number, as a number or as digit text.',
       },
       remind_at: reminderTime,
+      note: {
+        type: ['string', 'null'],
+        maxLength: 200,
+        description: 'Optional short note on a `meal` reminder (for example "thaw the beef"); ignored for every other type. Trimmed; empty or `null` means none.',
+      },
     },
   },
   ReminderSetInput: {

@@ -1051,7 +1051,11 @@
         "viewRecipeNamed": "Zobrazit recept: {{title}}",
         "recipeIngredientsLabel": "Suroviny z receptu",
         "recipeIngredientsEdit": "Upravit",
-        "moreDetailsHint": "Recept, poznámky, odkaz"
+        "moreDetailsHint": "Recept, poznámky, odkaz",
+        "reminderNoteLabel": "Poznámka k připomenutí",
+        "reminderNotePlaceholder": "např. rozmrazit maso",
+        "reminderBadge": "Připomenutí nastaveno",
+        "reminderSingleInstanceHint": "Platí pouze pro toto naplánované jídlo, ne pro celou sérii."
     },
     "calendar": {
         "searchOpen": "Hledat události",

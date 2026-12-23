@@ -973,7 +973,11 @@
         "viewRecipeNamed": "Προβολή συνταγής για «{{title}}»",
         "recipeIngredientsLabel": "Υλικά από τη συνταγή",
         "recipeIngredientsEdit": "Προσαρμογή",
-        "moreDetailsHint": "Συνταγή, σημειώσεις, σύνδεσμος"
+        "moreDetailsHint": "Συνταγή, σημειώσεις, σύνδεσμος",
+        "reminderNoteLabel": "Σημείωση υπενθύμισης",
+        "reminderNotePlaceholder": "π.χ. ξεπάγωμα κρέατος",
+        "reminderBadge": "Έχει οριστεί υπενθύμιση",
+        "reminderSingleInstanceHint": "Ισχύει μόνο για αυτό το προγραμματισμένο γεύμα, όχι για όλη τη σειρά."
     },
     "calendar": {
         "searchOpen": "Αναζήτηση εκδηλώσεων",

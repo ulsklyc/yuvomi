@@ -991,7 +991,11 @@
         "viewRecipeNamed": "Lihat resep {{title}}",
         "recipeIngredientsLabel": "Bahan dari resep",
         "recipeIngredientsEdit": "Sesuaikan",
-        "moreDetailsHint": "Resep, catatan, tautan"
+        "moreDetailsHint": "Resep, catatan, tautan",
+        "reminderNoteLabel": "Catatan pengingat",
+        "reminderNotePlaceholder": "mis. Cairkan daging",
+        "reminderBadge": "Pengingat diatur",
+        "reminderSingleInstanceHint": "Hanya berlaku untuk jadwal makan ini, bukan seluruh seri."
     },
     "calendar": {
         "searchOpen": "Cari acara",

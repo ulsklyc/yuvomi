@@ -973,7 +973,11 @@
         "viewRecipeNamed": "{{title}} receptjének megtekintése",
         "recipeIngredientsLabel": "Hozzávalók a receptből",
         "recipeIngredientsEdit": "Módosítás",
-        "moreDetailsHint": "Recept, jegyzetek, hivatkozás"
+        "moreDetailsHint": "Recept, jegyzetek, hivatkozás",
+        "reminderNoteLabel": "Emlékeztető megjegyzés",
+        "reminderNotePlaceholder": "pl. hús kiolvasztása",
+        "reminderBadge": "Emlékeztető beállítva",
+        "reminderSingleInstanceHint": "Csak erre a tervezett étkezésre vonatkozik, nem az egész sorozatra."
     },
     "calendar": {
         "searchOpen": "Események keresése",

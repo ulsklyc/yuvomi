@@ -2300,6 +2300,7 @@
       "response 200.data[].dismissed",
       "response 200.data[].entity_title",
       "response 200.data[].move_notice",
+      "response 200.data[].note",
       "response 200.data[].prevention_subject_name",
       "response 200.data[].pushed_at",
       "response 200.data[].target_url"
@@ -2332,6 +2333,7 @@
       "response 200.data[].dismissed",
       "response 200.data[].entity_title",
       "response 200.data[].move_notice",
+      "response 200.data[].note",
       "response 200.data[].prevention_subject_name",
       "response 200.data[].pushed_at",
       "response 200.data[].target_url"

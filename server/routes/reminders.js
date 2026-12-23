@@ -30,7 +30,7 @@ const router = express.Router();
 
 // Exportiert fuer den Guard in test/test-disabled-module-reminders.js: jeder
 // Wert muss in ORIGIN_MODULE stehen, sonst faellt er still aus `/pending`.
-export const VALID_ENTITY_TYPES = ['task', 'event', 'subscription', 'inventory_item', 'inventory_tracked_date', 'pantry_item', 'cycle_period', 'cycle_log_nudge', 'schedule_entry', 'schedule_extra_entry', 'waste_pickup', 'document_expiry', 'health_prevention_due', 'fasting_goal', 'fasting_next_start', 'shopping_move_returned'];
+export const VALID_ENTITY_TYPES = ['task', 'event', 'subscription', 'inventory_item', 'inventory_tracked_date', 'pantry_item', 'cycle_period', 'cycle_log_nudge', 'schedule_entry', 'schedule_extra_entry', 'waste_pickup', 'document_expiry', 'health_prevention_due', 'fasting_goal', 'fasting_next_start', 'shopping_move_returned', 'meal'];
 
 /**
  * Nach jedem Schreibvorgang an den Erinnerungen eines Termins: die Zugewiesenen
@@ -279,6 +279,7 @@ function callerReminders(req, {
           LEFT JOIN health_prevention_types t ON t.id = pr.type_id
           WHERE pr.id = r.entity_id
         )
+        WHEN 'meal' THEN (SELECT title FROM meals WHERE id = r.entity_id)
       END AS entity_title,
       -- Unterscheidet die eigene Perioden-Erinnerung von einer an eine
       -- Partnerperson weitergereichten (gleicher entity_type 'cycle_period',
@@ -331,6 +332,10 @@ function callerReminders(req, {
         r.entity_type != 'event'
         OR EXISTS (SELECT 1 FROM calendar_events WHERE id = r.entity_id)
       )
+      AND (
+        r.entity_type != 'meal'
+        OR EXISTS (SELECT 1 FROM meals WHERE id = r.entity_id)
+      )
       ${OPEN_TASK_REMINDER_SQL}
     ORDER BY ${orderBy}
   `).all(userId, ...window.params, originList.param);
@@ -369,6 +374,10 @@ function callerReminders(req, {
         row.move_notice = notice;
         if (notice.back_list_id) row.target_url = `/shopping?list=${notice.back_list_id}`;
       }
+    }
+    if (row.entity_type === 'meal') {
+      const meal = db.get().prepare('SELECT date FROM meals WHERE id = ?').get(row.entity_id);
+      row.target_url = `/meals?open=${row.entity_id}&date=${meal.date}`;
     }
     if (row.entity_type === 'health_prevention_due' && row.assigned_from != null) {
       row.prevention_subject_name = db.get().prepare(`
@@ -551,16 +560,18 @@ router.get('/', validateRequest(), (req, res) => {
 // --------------------------------------------------------
 router.post('/', validateRequest(), (req, res) => {
   const userId = req.authUserId || req.session.userId;
-  const { entity_type, entity_id, remind_at } = req.body;
+  const { entity_type, entity_id, remind_at, note } = req.body;
   // `remind_at` ist naiv-UTC. Ein `Z` oder Offset wird dorthin umgerechnet
   // und der GEPRUEFTE Wert gespeichert (#1364): roh gespeichert verglich der
   // Scheduler `18:00:00+02:00` als Text gegen die UTC-Zeit und meldete sich
   // zwei Stunden zu spaet.
   const vRemindAt = v.datetime(remind_at, 'remind_at', true, { to: 'utc' });
+  const vNote     = v.str(note, 'note', { max: v.MAX_TITLE, required: false });
 
   const errors = v.collectErrors([
     v.id(entity_id,          'entity_id'),
     vRemindAt,
+    vNote,
   ]);
 
   // `entity_type` ist laut Schema Pflicht und einer der Typen aus
@@ -590,9 +601,9 @@ router.post('/', validateRequest(), (req, res) => {
   `).run(entity_type, entityId, userId);
 
   const result = db.get().prepare(`
-    INSERT INTO reminders (entity_type, entity_id, remind_at, created_by)
-    VALUES (?, ?, ?, ?)
-  `).run(entity_type, entityId, vRemindAt.value, userId);
+    INSERT INTO reminders (entity_type, entity_id, remind_at, created_by, note)
+    VALUES (?, ?, ?, ?, ?)
+  `).run(entity_type, entityId, vRemindAt.value, userId, entity_type === 'meal' ? vNote.value : null);
 
   syncEventFanout(entity_type, entityId, userId);
 

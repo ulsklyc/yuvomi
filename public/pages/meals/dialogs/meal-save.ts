@@ -14,6 +14,7 @@ import { state, mealsHooks } from '../state.ts';
 import { readOnly } from '../access.ts';
 import { loadWeek } from '../data.ts';
 import { selectedCookId } from './meal-cook.ts';
+import { readMealReminderForm, saveMealReminder } from './meal-reminder.ts';
 import type { ModalContext } from '../types.ts';
 
 /**
@@ -58,6 +59,8 @@ export async function saveModal(overlay: HTMLElement) {
   // unterscheidet das ausdrücklich vom fehlenden Feld (Ende bleibt unverändert).
   const repeat_until = repeatUntilRaw ? parseDateInput(repeatUntilRaw) : '';
 
+  const reminderForm = readMealReminderForm(overlay);
+
   // Alle Feldfehler auf einmal, Fokus aufs erste im Bild (Critique R19):
   // der Titel steht oben, wurde aber zuletzt geprueft.
   const dateValid = Boolean(date) && isDateInputValid(dateRaw);
@@ -67,6 +70,8 @@ export async function saveModal(overlay: HTMLElement) {
     !dateValid && [overlay.querySelector('#modal-date'), t('calendar.invalidDate')],
     untilInvalid && [repeatUntilEl, t('calendar.invalidDate')],
     (dateValid && !untilInvalid && repeat_until && repeat_until < date && [repeatUntilEl, t('meals.recurrenceUntilBeforeStart')]) as NonNullable<Parameters<typeof reportFieldErrors>[0]>[number],
+    reminderForm.dateInvalid && [reminderForm.dateEl, t('calendar.invalidDate')],
+    reminderForm.timeInvalid && [reminderForm.timeEl, t('calendar.invalidDate')],
   ])) return;
 
   const ingredients = collectModalIngredients(overlay);
@@ -79,9 +84,15 @@ export async function saveModal(overlay: HTMLElement) {
 
   try {
     const { mode, meal } = state.modal!;
+    // The meal is saved by then, so a reminder that fails only says so: a dialog
+    // left open would add the new ingredients a second time on the next save.
+    let reminderError: unknown = null;
+    const writeReminder = (id: number, movedDays = 0) => saveMealReminder(id, reminderForm, movedDays)
+      .catch((err) => { reminderError = err; return false; });
 
     if (mode === 'create') {
-      const res     = await api.post('/meals', { date, meal_type, title, notes, recipe_url, recipe_id, cook_user_id, ingredients, repeat_weekly, repeat_until });
+      const res = await api.post('/meals', { date, meal_type, title, notes, recipe_url, recipe_id, cook_user_id, ingredients, repeat_weekly, repeat_until });
+      res.data.has_reminder = await writeReminder(res.data.id);
       state.meals.push(res.data);
     } else {
       if (scope === 'series') {
@@ -112,6 +123,10 @@ export async function saveModal(overlay: HTMLElement) {
         }
       }
 
+      // Per-instance reminder stays attached to `meal.id` even when editing the series (#1702).
+      const movedDays = scope === 'series' ? 0 : Math.round((Date.parse(date) - Date.parse(meal.date)) / 86400000);
+      await writeReminder(meal.id, movedDays);
+
       // Aktualisierte Woche laden
       await reloadAfterSave(() => loadWeek(state.currentWeek!));
     }
@@ -120,7 +135,8 @@ export async function saveModal(overlay: HTMLElement) {
     mealsHooks.renderWeekGrid!();
     // Das Ergebnis, nicht der Dialogtitel: „Mahlzeit hinzufügen" als
     // Erfolgsmeldung liest sich wie eine Aufforderung (R16).
-    showToast(mode === 'create' ? t('meals.mealSaved') : t('meals.mealUpdated'), 'success');
+    if (reminderError) showToast(errorSentence(reminderError), 'danger');
+    else showToast(mode === 'create' ? t('meals.mealSaved') : t('meals.mealUpdated'), 'success');
   } catch (err) {
     // Der Satz der App, nie der Text des Servers (#1909): ein inzwischen
     // geloeschtes Rezept nennt der Server `meals_selected_recipe_not_found`.

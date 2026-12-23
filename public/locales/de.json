@@ -991,7 +991,11 @@
         "viewRecipeNamed": "Rezept zu {{title}} ansehen",
         "recipeIngredientsLabel": "Zutaten aus dem Rezept",
         "recipeIngredientsEdit": "Anpassen",
-        "moreDetailsHint": "Rezept, Notizen, Link"
+        "moreDetailsHint": "Rezept, Notizen, Link",
+        "reminderNoteLabel": "Erinnerungshinweis",
+        "reminderNotePlaceholder": "z. B. Fleisch auftauen",
+        "reminderBadge": "Erinnerung gesetzt",
+        "reminderSingleInstanceHint": "Gilt nur für diese geplante Mahlzeit, nicht für die ganze Serie."
     },
     "calendar": {
         "searchOpen": "Termine suchen",
