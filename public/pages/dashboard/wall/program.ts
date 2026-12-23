@@ -4,7 +4,7 @@ import { compareMembers } from '/utils/member-order.ts';
 import { html, nothing } from 'lit-html';
 import { initials } from '/utils/initials.ts';
 import { isSoloHousehold } from '/utils/household.ts';
-import { moduleIconHTML } from '/nav-icons.js';
+import { moduleIconHTML } from '/nav-icons.ts';
 import { WALL_ROW_CAP, WALL_WHO_CAP } from '../clock.ts';
 import { firstName } from '../format.ts';
 import { buildTodayCockpitModel, wallTimelineOptions } from '../today/cockpit-model.ts';

@@ -4,6 +4,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { routerSource } from './page-files.js';
 
 // Browser-Globals für Node-Kontext simulieren
 global.CustomEvent = class CustomEvent {
@@ -856,8 +857,8 @@ const publicSource = (rel) => readFileSync(new URL(`../public/${rel}`, import.me
 
 // Grund -> Datei unter public/, die ihn liest.
 const REASONS_READ_BY_A_PAGE = new Map([
-  ['paperless_personal_token_required', 'components/paperless-folders.js'],
-  ['paperless_dms_forbidden', 'components/paperless-folders.js'],
+  ['paperless_personal_token_required', 'components/paperless-folders.ts'],
+  ['paperless_dms_forbidden', 'components/paperless-folders.ts'],
   ['ATTACHMENT_CHANGE_REFUSED', 'pages/calendar/series-scope.ts'],
   ['ATTACHMENT_UPLOAD_REFUSED', 'pages/calendar/series-scope.ts'],
   // Ein Mitglied loescht einen Kalender, den ein Admin exportiert (#1909): das
@@ -870,7 +871,7 @@ const REASONS_READ_BY_A_PAGE = new Map([
   // Gravatar-Import (#1791): GRAVATAR_REASON_KEYS auf der Kontoseite. Einen
   // Gast erreicht der Knopf gar nicht (gravatarAvailable), der Satz steht fuer
   // einen Aufruf, der an der Oberflaeche vorbei kommt.
-  ['not_a_household_member', 'settings/pages/personal-account.js'],
+  ['not_a_household_member', 'settings/pages/personal-account.ts'],
   // Installieren, Loeschen und Einschalten eines Moduls mit einem API-Token:
   // beide Blaetter (Eigenes Modul hinzufuegen, Aktive Module) nehmen den Satz
   // aus dieser Datei.
@@ -1400,8 +1401,7 @@ test('ohne Signal bleibt ein Netzfehler, was er war', async () => {
 });
 
 test('der Sammelhandler im Router zeigt fuer einen Abbruch keinen Fehler-Toast', async () => {
-  const { readFileSync } = await import('node:fs');
-  const router = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
+  const router = routerSource();
   const handler = router.match(/addEventListener\('unhandledrejection', \(e\) => \{([\s\S]*?)\n\}\);/)?.[1];
   assert.ok(handler, 'Handler nicht gefunden');
   // Als PROGRAMM gefahren, nicht nur gelesen: der Rumpf laeuft mit Attrappen.

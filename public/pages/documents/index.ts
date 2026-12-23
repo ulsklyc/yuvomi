@@ -17,7 +17,7 @@ import { renderPageSearch } from '/utils/page-search.ts';
 import { findPageFab } from '/utils/fab.ts';
 import { createPageController } from '/utils/page-lifecycle.ts';
 import { browserThumbRenderers, createDocumentThumbs } from '/utils/document-thumbs.ts';
-import { mountPaperlessFolders } from '/components/paperless-folders.js';
+import { mountPaperlessFolders } from '/components/paperless-folders.ts';
 import { docState, docHooks, state } from './state.ts';
 import { readOnly } from './access.ts';
 import { stillShown } from './common.ts';

@@ -12,7 +12,7 @@ import { getReadableTextColor, AVATAR_FALLBACK_COLOR } from '/utils/color.ts';
 import { emptyStateHTML } from '/utils/empty-state.ts';
 import { draw, foreign, lazyImage } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
-import { isNavModuleReadOnly } from '/permissions.js';
+import { isNavModuleReadOnly } from '/permissions.ts';
 import { nextRewardGoal } from '/utils/reward-goal.ts';
 import { errorSentence, isAlreadyDeleted } from '/utils/friendly-error.ts';
 import { state } from './state.ts';
@@ -170,7 +170,7 @@ export function avatar(member: AvatarFields | null | undefined, size = 40): Mark
   // Nutzerfarben kommen aus der DB und können beliebig hell sein: fest weißer
   // Text erreichte auf hellen Tönen nur 2.8:1 (gemessen: Orange #F97316).
   // getReadableTextColor wählt den kontraststärkeren Ton — dasselbe Muster wie
-  // in dashboard.js, calendar.js, notes.js und user-multi-select.js.
+  // in dashboard.js, calendar.js, notes.js und user-multi-select.ts.
   const color = member?.avatar_color || member?.user_color || AVATAR_FALLBACK_COLOR;
   const name = member?.display_name || member?.user_name || '';
   // Die Initialen als Zeichnung (`data-initials` + `::before`, rewards.css),

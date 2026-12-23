@@ -884,7 +884,7 @@ async function wordsForThePerson() {
   const placeholder = reports.html.match(/housekeeping\.\w+(?= · )/)?.[0];
 
   // Rolle: die Zeile eines Haushaltshilfe-Kontos in Einstellungen > Familie.
-  const { __test: family } = await import('../public/settings/pages/admin-family.js');
+  const { __test: family } = await import('../public/settings/pages/admin-family.ts');
   const row = family.memberHtml({
     id: 4, username: 'carla', display_name: 'Carla', role: 'member', family_role: 'other',
     avatar_color: '#123456', is_worker: true, is_household_member: false, deactivated_at: null,
@@ -1044,7 +1044,7 @@ test('R17/E16: ab 1024px haengt der Zeitraum in der Titelzeile, darunter unter d
 // ---------------------------------------------------------------------------
 
 test('R20: ohne Betragsrecht keine Euro-Zeile, kein Zahlungsdiagramm, keine Lohnangabe - die Zeiten bleiben', async () => {
-  const perms = await import('../public/permissions.js');
+  const perms = await import('../public/permissions.ts');
   // So kommt ein neues Kind an: Modul nur lesen, Betraege aus - und der Server
   // schickt die Felder als null (test-child-start-permissions.js).
   perms.setPermissions({ admin: false, modules: { housekeeping: 'read' }, widgets: {}, capabilities: { housekeeping_view_amounts: 'none' } });

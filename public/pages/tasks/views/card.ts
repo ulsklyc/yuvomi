@@ -10,7 +10,7 @@ import { foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { deferredReveal } from '/utils/swipe-reveal.ts';
 import { rowMenuHtml } from '/utils/row-action.ts';
-import { renderAvatarStack } from '/components/user-multi-select.js';
+import { renderAvatarStack } from '/components/user-multi-select.ts';
 import { isSoloHousehold } from '/utils/household.ts';
 import { popoverMenuHtml } from '/utils/popover-menu.ts';
 import { todayKey } from '/shared/date.ts';
@@ -345,7 +345,7 @@ export function renderTaskCard(task: Task, opts: TaskCardOptions = {}): Markup {
                   Zustaende der Aufgabe stehen - er las sich als die
                   ZUGEWIESENE Person. Das Zeichen und das Etikett sind dieselben,
                   die die Detailansicht fuer `created_by` fuehrt
-                  (components/task-detail.js: `user-pen` + tasks.createdByLabel),
+                  (components/task-detail.ts: `user-pen` + tasks.createdByLabel),
                   also kostet die Rolle hier ein Symbol statt ~70px Text in der
                   engen Metazeile - die Vorlesehilfe hoert das Etikett ganz. */ nothing}
             ${state.showCreator && task.created_by_name && !isSoloHousehold() ? html`<span class="due-date task-card__creator"><i data-lucide="user-pen" class="icon-sm" aria-hidden="true"></i><span class="sr-only">${t('tasks.createdByLabel')} </span>${task.created_by_name}</span>` : nothing}

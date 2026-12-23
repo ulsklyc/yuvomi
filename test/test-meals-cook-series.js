@@ -51,13 +51,13 @@ await import('../server/auth.js');
 const db = dbmod.get();
 
 // Die ECHTE Personenauswahl hinter den Haken des Loaders.
-const picker = await import('../public/components/user-multi-select.js');
+const picker = await import('../public/components/user-multi-select.ts');
 globalThis.__renderUserMultiSelect = picker.renderUserMultiSelect;
 globalThis.__renderAvatarStack = picker.renderAvatarStack;
 globalThis.__getSelectedUserIds = picker.getSelectedUserIds;
 globalThis.__bindUserMultiSelect = picker.bindUserMultiSelect;
 
-const { setPermissions } = await import('../public/permissions.js');
+const { setPermissions } = await import('../public/permissions.ts');
 const { setHouseholdSize } = await import('../public/utils/household.ts');
 const { __test: meals } = await import('../public/pages/meals/index.ts');
 setPermissions({ admin: false, modules: { meals: 'write', shopping: 'write', pantry: 'write' }, widgets: {}, capabilities: {} });

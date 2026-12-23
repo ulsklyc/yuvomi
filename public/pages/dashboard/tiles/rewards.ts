@@ -1,5 +1,5 @@
 import { html, nothing } from 'lit-html';
-import { navModuleAccess } from '/permissions.js';
+import { navModuleAccess } from '/permissions.ts';
 import { t } from '/i18n.js';
 import { AVATAR_FALLBACK_COLOR, getReadableTextColor } from '/utils/color.ts';
 import { sortMembers } from '/utils/member-order.ts';

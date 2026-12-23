@@ -34,6 +34,7 @@ import { readFileSync } from 'node:fs';
 import { createContext, runInContext } from 'node:vm';
 import { eachRule } from './css-rules.js';
 import { sheet, token, elementOf, PHONE, DESKTOP } from './css-cascade.js';
+import { routerSource } from './page-files.js';
 
 /* ===========================================================================
  * DOM-Doppel
@@ -77,7 +78,7 @@ function functionSource(src, name) {
   return src.slice(start, closingBrace(src, src.indexOf('{', start)));
 }
 
-const ROUTER = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
+const ROUTER = routerSource();
 const ROUTER_FUNCTIONS = ['adoptPageFab', 'dockFabIntoToolbar', 'markFabShortcut', 'isDesktopViewport'];
 
 /**

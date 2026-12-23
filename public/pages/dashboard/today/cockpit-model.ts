@@ -4,10 +4,10 @@ import { relativeDateLabel } from '/utils/day-label.ts';
 import { html, nothing } from 'lit-html';
 import { addLocalDays } from '/shared/date.ts';
 import { zonedDateKey, zonedTimeKey } from '/shared/timezone.ts';
-import { renderAvatarStack } from '/components/user-multi-select.js';
+import { renderAvatarStack } from '/components/user-multi-select.ts';
 import { isSoloHousehold } from '/utils/household.ts';
 import { toggleRegion } from '/utils/ux.js';
-import { moduleIconHTML } from '/nav-icons.js';
+import { moduleIconHTML } from '/nav-icons.ts';
 import { firstStepsActive } from '/utils/first-steps.ts';
 import { isModuleDisabled } from '/shell/modules.ts';
 import { calendarEventRoute, eventOccurrenceDateKey, eventStartDate } from '../events.ts';
@@ -395,7 +395,7 @@ export let todayOverdueOpen = false;
  */
 export function renderTodayOverdueGroup(row: TodayRow, open: boolean) {
   const who: OverviewMember[] = isSoloHousehold() ? [] : (row.people ?? []);
-  // Avatarstapel und Siegelzeichen bauen user-multi-select.js und nav-icons.js als String.
+  // Avatarstapel und Siegelzeichen bauen user-multi-select.ts und nav-icons.js als String.
   const people = who.length ? foreign(renderAvatarStack(who, { size: 24, maxVisible: 3 })) : nothing;
   // Die Avatare sind Bild; wen die Zeile angeht, spricht der Name dahinter.
   const names = who.length ? html`<span class="sr-only">, ${who.map((p) => p.display_name ?? '').join(', ')}</span>` : nothing;

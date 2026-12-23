@@ -12,8 +12,8 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { placeSidebarNavItems, PINNED_CLASS } from '../public/utils/sidebar-pinned.ts';
+import { routerSource } from './page-files.js';
 
 // --------------------------------------------------------
 // DOM-Attrappe: genau die Knotenoperationen, die der Helfer benutzt
@@ -115,7 +115,7 @@ test('der Neuaufbau ersetzt den gepinnten Eintrag, statt den alten stehen zu las
 test('rebuildNavigation und renderAppShell setzen die Seitenleiste ueber den Helfer', () => {
   // Ein Aufrufer am Helfer vorbei baut den Fehler wieder: replaceChildren mit
   // allen Elementen legt den gepinnten Eintrag in den Scroller.
-  const router = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
+  const router = routerSource();
   const rebuild = /function rebuildNavigation\([\s\S]*?\n\}/.exec(router)?.[0] ?? '';
   assert.ok(rebuild, 'rebuildNavigation() ist nicht mehr auffindbar');
   assert.match(rebuild, /placeSidebarNavItems\(\s*navSidebarItems\s*,/,

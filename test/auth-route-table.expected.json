@@ -48,7 +48,7 @@
   "POST /users/:id/devices/sign-out | requireAuth requireAdmin csrfMiddleware rateLimit#7 requireBrowserSessionMiddleware validateRequestMiddleware <anon>",
   "GET /users | requireAuth validateRequestMiddleware <anon>",
   "GET /api-tokens | requireAuth requireAdmin validateRequestMiddleware <anon>",
-  "POST /api-tokens | requireAuth requireAdmin csrfMiddleware validateRequestMiddleware <anon>",
+  "POST /api-tokens | requireAuth requireAdmin csrfMiddleware requireBrowserSessionMiddleware validateRequestMiddleware <anon>",
   "DELETE /api-tokens/:id | requireAuth requireAdmin csrfMiddleware validateRequestMiddleware <anon>",
   "POST /api-tokens/:id/remove | requireAuth requireAdmin csrfMiddleware validateRequestMiddleware <anon>",
   "POST /users | requireAuth requireAdmin csrfMiddleware validateRequestMiddleware <anon>",

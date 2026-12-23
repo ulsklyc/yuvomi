@@ -177,9 +177,9 @@ async function renderSheet({ diagnostics = DIAGNOSTICS, navigator = {}, execComm
     dispatchEvent() {},
     yuvomi: { showToast: (/** @type {string} */ message, /** @type {string} */ tone) => { toasts.push({ message, tone }); } },
   };
-  const { render } = await import('../public/settings/pages/admin-system.js');
+  const { render } = await import('../public/settings/pages/admin-system.ts');
   const container = createContainer();
-  await render(container, { user: { role: 'admin' } });
+  await render(/** @type {any} */ (container), { user: { role: 'admin' } });
   return container;
 }
 

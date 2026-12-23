@@ -30,7 +30,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MiniElement, installMiniDom } from './mini-dom.js';
 import { isPrecachedSource } from './dist-build.js';
-import { overviewBuildSource, overviewSyncPart } from './page-files.js';
+import { overviewBuildSource, overviewSyncPart, routerSource } from './page-files.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const read = (rel) => readFileSync(path.join(HERE, '..', rel), 'utf8');
@@ -431,13 +431,13 @@ test('ein Knopf ist waehrend seines Aufrufs gesperrt und meldet den Fehler', asy
 // Die Verdrahtung
 // --------------------------------------------------------
 
-const code = (rel) => (rel === 'dashboard' ? overviewBuildSource() : read(rel)).split('\n').filter((line) => {
+const code = (rel) => (rel === 'dashboard' ? overviewBuildSource() : rel === 'router' ? routerSource() : read(rel)).split('\n').filter((line) => {
   const s = line.trimStart();
   return !s.startsWith('//') && !s.startsWith('*') && !s.startsWith('/*');
 }).join('\n');
 
 test('router.js fuettert den Stand aus /preferences und vergisst ihn mit der Sitzung', () => {
-  const router = code('public/router.js');
+  const router = code('router');
   const sync = router.slice(router.indexOf('async function syncPreferencesOnce()'), router.indexOf('async function syncThirdPartyModules()'));
   assert.match(sync, /rememberZonePrefs\(res\?\.data\)/, 'syncPreferencesOnce() reicht die Antwort nicht weiter');
   const forget = router.slice(router.indexOf('function forgetSessionState()'));
@@ -450,7 +450,7 @@ test('router.js zieht den Stand bei jedem timezone-changed nach - an EINER Stell
   // Einstellungen, Uebernehmen). Die /preferences-Antwort, die die Uebersicht
   // bei jedem Aufbau holt, bleibt aussen vor: sie kann aelter sein als das
   // Schreiben und stellte das Band wieder hin.
-  const router = code('public/router.js');
+  const router = code('router');
   // assert.ok statt assert.match: ein Fehlschlag druckte sonst ganz router.js.
   assert.ok(/addEventListener\('timezone-changed',\s*\(event\)\s*=>\s*noteZoneDecision\(event\.detail\?\.timezone\)\)/.test(router),
     'router.js zieht den Stand nach einem Zonenwechsel nicht nach');
@@ -462,7 +462,7 @@ test('router.js zieht den Stand bei jedem timezone-changed nach - an EINER Stell
   assert.doesNotMatch(render.slice(mount, mount + 300), /respectDismissed/, 'das Band entscheidet das selbst');
   assert.match(read('public/utils/household-zone-hint.ts'), /adoptZone\(mismatch\.browser, \{ api, respectDismissed: true \}\)/,
     'das Band der Uebersicht achtet ein "So lassen" von anderswo nicht');
-  assert.doesNotMatch(code('public/settings/pages/personal-appearance.js'), /respectDismissed/,
+  assert.doesNotMatch(code('public/settings/pages/personal-appearance.ts'), /respectDismissed/,
     'die Zeile der Einstellungen bleibt nach "So lassen" eine gueltige Handlung');
 });
 
@@ -478,7 +478,7 @@ test('die Uebersicht setzt den Hinweis im synchronen Teil, nicht nach den Daten'
 });
 
 test('die Einstellungen zeigen die Zeile fuer alle und die Handlung nur Admins', () => {
-  const settings = code('public/settings/pages/personal-appearance.js');
+  const settings = code('public/settings/pages/personal-appearance.ts');
   assert.match(settings, /zoneMismatch\(/);
   assert.match(settings, /onAdopt:\s*isAdmin\s*\?/, 'ein Mitglied bekaeme einen Knopf, den der Server mit 403 beantwortet');
   assert.doesNotMatch(settings, /onKeep/, 'in den Einstellungen gibt es keinen Wegklick');

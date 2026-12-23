@@ -31,6 +31,7 @@ import {
 import { PERSISTENT_TOAST_SELECTOR } from '../public/utils/toast-surface.ts';
 import { eachRule } from './css-rules.js';
 import { appSources } from './app-sources.js';
+import { routerSource } from './page-files.js';
 
 const box = (top, left, width, height) => ({
   top, left, width, height, right: left + width, bottom: top + height,
@@ -302,9 +303,9 @@ test('jede Geometrie: im Bild, und keine Bedienleiste verdeckt, wo es eine freie
  */
 const DIALOG_REGISTRY = {
   'public/components/modal.js': [{ panel: ['modal-panel__header'] }],
-  'public/components/detail-view.js': [{ panel: ['modal-panel__footer'], via: 'detailFooterEl(' }],
-  'public/components/document-attach.js': [{ bars: ['doc-attach-picker__header', 'doc-attach-picker__footer'] }],
-  'public/components/datepicker.js': [{ none: true, why: 'Monatsraster ohne Leiste; jeder Tag ist ein Knopf und damit selbst Leiste' }],
+  'public/components/detail-view.ts': [{ panel: ['modal-panel__footer'], via: 'detailFooterEl(' }],
+  'public/components/document-attach.ts': [{ bars: ['doc-attach-picker__header', 'doc-attach-picker__footer'] }],
+  'public/components/datepicker/index.ts': [{ none: true, why: 'Monatsraster ohne Leiste; jeder Tag ist ein Knopf und damit selbst Leiste' }],
   'public/pages/budget/dialogs/entry-form.ts': [{ bars: ['budget-inline-modal__header', 'budget-inline-modal__footer'] }],
   // Das eigene Filter-Popover des Kalenders ist seit D2 (Critique 2026-10-16)
   // weg: der Kalender oeffnet das geteilte Filterblatt (utils/filter-sheet.js).
@@ -342,7 +343,7 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 
 /** Quelltext ohne Kommentare: ein Kommentar baut keinen Dialog und zeichnet nichts aus. */
 function code(file) {
-  return readFileSync(join(ROOT, file), 'utf8')
+  return (file === 'router' ? routerSource() : readFileSync(join(ROOT, file), 'utf8'))
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/^\s*\/\/.*$/gm, '');
 }
@@ -421,7 +422,7 @@ test('jeder Dialog zeichnet genau die Leisten aus, die das Register nennt - nach
 });
 
 test('der Tastenkuerzel-Dialog laeuft ueber den geteilten Dialog, nicht ueber ein eigenes Panel', () => {
-  const source = code('public/router.js');
+  const source = code('router');
   const start = source.indexOf('function showHelpModal(');
   assert.ok(start >= 0, 'showHelpModal fehlt in router.js');
   const next = source.slice(start + 1).search(/\nfunction |\nasync function |\nexport /);
@@ -1052,6 +1053,6 @@ test('R21: vor dem offenen Mehr-Blatt weicht der Stapel ganz und kommt mit dem S
   } finally {
     for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete globalThis[k]; else globalThis[k] = v; }
   }
-  const router = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
+  const router = routerSource();
   assert.match(router, /moreSheet\.dataset\.toastYield = '';/, 'das Mehr-Blatt ist keine Flaeche, vor der der Stapel weicht');
 });

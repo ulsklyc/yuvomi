@@ -4,7 +4,7 @@
 
 import { api } from '/api.js';
 import { openModal as openSharedModal, closeModal, captureModalContext, confirmOverModal, reportFieldErrors, refocusAfterRender } from '/components/modal.js';
-import { openDetailView, closeDetailView, withPrimaryEdit } from '/components/detail-view.js';
+import { openDetailView, closeDetailView, withPrimaryEdit } from '/components/detail-view.ts';
 import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.ts';
 import { t } from '/i18n.js';
 import { html } from 'lit-html';

@@ -5,7 +5,7 @@
 import { api } from '/api.js';
 import { vibrate, scheduleUndoableDelete } from '/utils/ux.js';
 import { t } from '/i18n.js';
-import { refresh as refreshReminders } from '/reminders.js';
+import { refresh as refreshReminders } from '/reminders.ts';
 import { syncPopoverMenuItem } from '/utils/popover-menu.ts';
 import { setSelectionBulk } from '/utils/master-detail.ts';
 import { isArchived } from '/utils/task-fields.ts';
@@ -256,7 +256,7 @@ export function handleBulkDelete(taskIds: Array<number | string>, container: HTM
     message: t('tasks.bulkDeleted'),
     commit: async ({ keepalive }) => {
       // Erinnerungen gehen mit der Aufgabe - serverseitig, siehe
-      // deleteTaskWithUndo() in components/task-detail.js.
+      // deleteTaskWithUndo() in components/task-detail.ts.
       // Je Aufgabe: schon geloescht ist ein Erfolg (#1909).
       await Promise.all(taskIds.map(async (id) => {
         try {

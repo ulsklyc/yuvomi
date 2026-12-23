@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import changelogRouter, { buildRouter, __test } from '../server/routes/changelog.js';
 import { compareVersions, isNewerVersion, displayVersion, releasesNewForMe, changelogReleasesToShow } from '../public/utils/version.ts';
+import { routerSource } from './page-files.js';
 
 test('parseReleaseBody keeps release sections and removes GitHub noise', () => {
   const sections = __test.parseReleaseBody(`
@@ -1002,7 +1003,7 @@ test('pendingUpdateFor: der Update-Hinweis gilt nur fuer Admins', async () => {
   assert.equal(pendingUpdateFor({ ...base, latest: '', isAdmin: true }), '');
   // Der Router fragt nur noch hier - alle drei Einstiege (Konto, Mehr,
   // Aenderungen) lesen pendingUpdateVersion().
-  const router = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
+  const router = routerSource();
   const fn = router.slice(router.indexOf('function pendingUpdateVersion()'), router.indexOf('function toggleUpdateDot'));
   assert.match(fn, /pendingUpdateFor\(\{[\s\S]*isAdmin: routerState\.currentUser\?\.role === 'admin'/);
 });
@@ -1016,7 +1017,7 @@ test('R23: der Aenderungsverlauf zeigt nur die laufende Version, das Update und 
   assert.deepEqual(v(changelogReleasesToShow(RELEASES, '2.60.0', '')), ['v2.61.0', 'v2.60.0'], 'mit anstehendem Update');
   assert.deepEqual(v(changelogReleasesToShow(RELEASES, '2.60.0', '2.58.0')), ['v2.61.0', 'v2.60.0', 'v2.59.0'], 'was seit dem letzten Blick kam');
   assert.deepEqual(v(changelogReleasesToShow(RELEASES, '9.9.9-dev', '')), ['v2.61.0'], 'unbekannte Version: die neueste');
-  const router = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
+  const router = routerSource();
   assert.match(router, /for \(const release of changelogReleasesToShow\(releases, currentVersion, seenInstalled\)\)/, 'der Verlauf nutzt die Auswahl');
   assert.match(router, /link\.textContent = t\('changelog\.allReleases'\);/, 'und verlinkt den ganzen Verlauf');
   const de = JSON.parse(readFileSync(new URL('../public/locales/de.json', import.meta.url), 'utf8'));

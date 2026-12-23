@@ -8,7 +8,7 @@
  *          prefixes, in the order of server/index.js (express.json,
  *          defaultEmptyBody, the routers, the central error handler):
  *            - THE OWN CALLERS: every request public/pages/split-expenses.js,
- *              public/settings/pages/admin-backup.js and admin-system.js send
+ *              public/settings/pages/admin-backup.ts and admin-system.ts send
  *              passes, ids as numbers and as legacy digit text; the body of
  *              the page's `api.put(...expenses/...)` names every `required`
  *              field of its schema, read from the source;

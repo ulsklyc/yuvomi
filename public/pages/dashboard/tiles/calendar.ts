@@ -8,7 +8,7 @@ import { safeUrl } from '/utils/safe-url.ts';
 import { todayKey as householdToday } from '/shared/date.ts';
 import { zonedDateKey } from '/shared/timezone.ts';
 import { localizeBirthdayEvent } from '/utils/birthday-event.ts';
-import { renderAvatarStack } from '/components/user-multi-select.js';
+import { renderAvatarStack } from '/components/user-multi-select.ts';
 import { nearestPreset, TILE_GEOMETRY } from '/utils/dashboard-widgets.ts';
 import { EVENT_LIMIT_DEFAULT, clampEventLimit } from '/shared/dashboard-event-limit.ts';
 import { calendarEventRoute, eventHasEnded, householdNowStamp, overviewEventSpan, overviewEventTime } from '../events.ts';

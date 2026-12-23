@@ -17,7 +17,7 @@ const {
 } = await import('../public/utils/health-vitals.ts');
 
 const { installMiniDom } = await import('./mini-dom.js');
-const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
 const vitalsModule = await import('../public/utils/health-vitals.ts');
 const { __test: health } = await import('../public/pages/health/index.ts');
 

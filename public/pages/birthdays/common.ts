@@ -9,7 +9,7 @@ import { html } from 'lit-html';
 import { draw, imageSource } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { initials } from '/utils/initials.ts';
-import { isNavModuleReadOnly } from '/permissions.js';
+import { isNavModuleReadOnly } from '/permissions.ts';
 import { getReadableTextColor, AVATAR_FALLBACK_COLOR } from '/utils/color.ts';
 
 /**

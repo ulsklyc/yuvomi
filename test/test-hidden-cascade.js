@@ -72,6 +72,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
 import { withoutCommentsKeepingLines } from './source-text.js';
 import { appSources, appSourceAsJs } from './app-sources.js';
+import { routerSource } from './page-files.js';
 
 const STYLES = new URL('../public/styles/', import.meta.url);
 
@@ -818,7 +819,7 @@ function collectTree() {
    * Die Elemente im Index, die ein Selektor meint - oder null, wenn er keines
    * benennt. Traegt die Datei der Schreibstelle selbst passendes Markup, gilt
    * nur dieses: `[data-picker-list]` steht in inventory.js UND in
-   * document-attach.js, und `listEl.hidden` in inventory.js meint das eigene.
+   * document-attach.ts, und `listEl.hidden` in inventory.js meint das eigene.
    * Erst ohne Treffer in der Datei zaehlt der ganze Baum (geteilte Komponenten).
    */
   const nodesFor = (selector, file) => {
@@ -1134,7 +1135,7 @@ const theTree = () => (cachedTree ??= collectTree());
 
 test('jedes ausgeblendete Element, das eine Regel sichtbar haelt, hat eine [hidden]-Regel', () => {
   const tree = theTree();
-  const dockSlot = dockSlotClass(readFileSync(new URL('../public/router.js', import.meta.url), 'utf8'));
+  const dockSlot = dockSlotClass(routerSource());
   const lines = findings(tree.elements, tree.rules).map((f) => report(f, { dockSlot }));
   assert.deepEqual(
     lines, [],
@@ -1204,7 +1205,7 @@ test('Reichweite: der Sammler findet ausgeblendete Elemente und die Regeln, die 
 });
 
 test('der Andock-Slot des Routers wird nie ausgeblendet und nie geleert', () => {
-  const slot = dockSlotClass(readFileSync(new URL('../public/router.js', import.meta.url), 'utf8'));
+  const slot = dockSlotClass(routerSource());
   assert.ok(slot, "dockFabIntoToolbar() in router.js waehlt seinen Slot nicht mehr ueber querySelector('.<klasse>') "
     + '- der Guard weiss nicht mehr, welchen Knoten er schuetzt');
   const tree = theTree();

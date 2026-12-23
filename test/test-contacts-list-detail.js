@@ -157,7 +157,7 @@ test('in die Spalte befoerdert: das offene Blatt DIESES Eintrags geht zu, ein fr
   // Deep-Link unter der Schwelle oeffnet das Blatt; wird das Fenster breiter,
   // zeichnet der Baustein dieselbe Auswahl in die Spalte. Ohne Abgleich stand
   // das Detail doppelt da, und das Overlay blockierte die breite Ansicht.
-  const dv = await import('../public/components/detail-view.js');
+  const dv = await import('../public/components/detail-view.ts');
   let sheet = null;
   let closes = 0;
   globalThis.__openModal = (o) => { sheet = o; };
@@ -191,7 +191,7 @@ test('in die Spalte befoerdert: das offene Blatt DIESES Eintrags geht zu, ein fr
   // Die Leseansichten mit Blatt UND Spalte nennen ihren Schluessel; die der
   // Kontakte misst test:contacts-page am Tipp auf die Zeile.
   for (const [file, pattern] of [
-    ['../public/components/task-detail.js', /openDetailView\(\{[\s\S]{0,200}?key: `task:\$\{task\.id\}`/],
+    ['../public/components/task-detail.ts', /openDetailView\(\{[\s\S]{0,200}?key: `task:\$\{task\.id\}`/],
     ['inventory', /openDetailView\(\{[\s\S]{0,200}?key: `inventory:\$\{item\.id\}`/],
   ]) {
     assert.match(file === 'inventory' ? pageSource(file) : read(file), pattern, `${file}: die Leseansicht nennt ihren Eintrag (key)`);
@@ -202,7 +202,7 @@ test('in die Spalte befoerdert, aber das Verwerfen abgelehnt: das Blatt bleibt v
   // Ungespeicherte Aenderungen im Blatt: closeModal() fragt, und wer „nicht
   // verwerfen" sagt, behaelt das Blatt. Wurde es dabei schon vergessen, schloss
   // die naechste Befoerderung es nie mehr - es stand ungefuehrt ueber der Spalte.
-  const dv = await import('../public/components/detail-view.js');
+  const dv = await import('../public/components/detail-view.ts');
   let sheet = null;
   let answer = false;
   const asked = [];
@@ -425,7 +425,7 @@ test('R21 D7: die Geburtstagszeile eines verknuepften Kontakts fuehrt zum Geburt
   assert.equal(row.action.label, 'contacts.showBirthday');
   assert.equal(contacts.birthdayHref(42), '/birthdays?open=42');
   const lose = contacts.renderContactDetail({ id: 8, name: 'Onkel', birthday: '1968-02-01', birthday_year_unknown: 0, birthday_id: null });
-  const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+  const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
   setPermissions({ admin: false, modules: { calendar: 'read' }, widgets: {}, capabilities: {} });
   try {
     const lose = contacts.renderContactDetail({ id: 8, name: 'Onkel', birthday: '1968-02-01', birthday_year_unknown: 0, birthday_id: null });
@@ -441,7 +441,7 @@ test('R21 D7: die Geburtstagszeile eines verknuepften Kontakts fuehrt zum Geburt
  * Angeboten nur, wo der Server annimmt: `calendar: write` und das Modul
  * nicht abgeschaltet. Ohne Geburtsdatum gibt es nichts anzulegen. */
 test('#2149: unverknuepft bietet die Geburtstagszeile "Zu Geburtstagen hinzufuegen" an - nur mit Schreibrecht', async () => {
-  const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+  const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
   const LOSE = { id: 8, name: 'Onkel', birthday: '1968-02-01', birthday_year_unknown: 0, birthday_id: null };
   const actionOf = (c) => contacts.renderContactDetail(c).find((r) => r.icon === 'cake')?.action ?? null;
   const yuvomi = globalThis.window.yuvomi;
@@ -476,7 +476,7 @@ test('#2149: unverknuepft bietet die Geburtstagszeile "Zu Geburtstagen hinzufueg
  * Geburtstage, und dann ohne "Hinzufuegen" an der Datumszeile: das legte
  * einen zweiten Geburtstag fuer denselben Menschen an. */
 test('R22 D7: gleichnamiger Geburtstag - der Kontakt zeigt den Hinweis mit "Verknuepfen"', async () => {
-  const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+  const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
   const SAME = { id: 9, name: 'Tante', birthday: '1970-05-04', birthday_year_unknown: 0, birthday_id: null, suggested_birthday_id: 31 };
   const hintOf = (c) => contacts.renderContactDetail(c).find((r) => r?.action?.id === 'contact-detail-birthday-link') ?? null;
   const yuvomi = globalThis.window.yuvomi;
@@ -511,7 +511,7 @@ test('R22 D7: gleichnamiger Geburtstag - der Kontakt zeigt den Hinweis mit "Verk
 });
 
 test('R22 D7: Verknuepfen schreibt den Geburtstag und liest den Kontakt neu', async () => {
-  const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+  const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
   const yuvomi = globalThis.window.yuvomi;
   const savedToast = yuvomi.showToast;
   const calls = [];

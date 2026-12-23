@@ -24,7 +24,7 @@ globalThis.customElements = {
 };
 
 const { api } = await import('/api.js');
-await import('../public/components/category-manager.js');
+await import('../public/components/category-manager.ts');
 
 function managerWithCategory(options = {}) {
   const manager = new CategoryManager();

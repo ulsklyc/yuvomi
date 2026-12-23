@@ -3,7 +3,7 @@
  * Part of the calendar page; the entry and the order of the parts: calendar/index.ts.
  */
 
-import { openDetailView, leaveDetailTo } from '/components/detail-view.js';
+import { openDetailView, leaveDetailTo } from '/components/detail-view.ts';
 import { wireScrollFade } from '/utils/ux.js';
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.ts';
@@ -15,7 +15,7 @@ import { filterButtonHtml } from '/utils/filter-sheet.ts';
 import { attachSegmentIndicator, afterGlideStart } from '/utils/segment-indicator.ts';
 import { renderPageSearch, wirePageSearch } from '/utils/page-search.ts';
 import { dateText } from '/utils/date-format.ts';
-import { moduleAccess } from '/permissions.js';
+import { moduleAccess } from '/permissions.ts';
 import { calState, state } from './state.ts';
 import type { CalendarScheduleWarning, CalendarView } from './state.ts';
 import { VIEWS, VIEW_LABELS } from './constants.ts';

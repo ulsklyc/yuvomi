@@ -276,7 +276,7 @@ test('derselbe Filter verdraengt sich weiterhin selbst', () => {
 // Rendern aufs Dokument, und Escape erreichte das Panel nicht mehr.
 // ---------------------------------------------------------------------------
 
-const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
 
 /** Ausgangslage: Liste, zwei Personen, Standardfilter „Offen". */
 function baseState(overrides = {}) {

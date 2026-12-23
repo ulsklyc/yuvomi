@@ -6,12 +6,12 @@
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { readFileSync } from 'node:fs';
 import { buildRouter } from '../server/routes/push.js';
 import { createPreferencesApp, PUSH_PREFIX } from './preferences-app.js';
 import { processDuePushes } from '../server/services/push-scheduler.js';
 import { MIGRATIONS } from '../server/db.js';
 import { fetchRetry } from './fetch-retry.js';
+import { routerSource } from './page-files.js';
 
 // --- Minimal-Schema -------------------------------------------------------
 function makeDb() {
@@ -647,7 +647,6 @@ test('wall-mode: syncWallMode ruft den Hook nur bei Uebergaengen, isWallActive m
 // den Koerper von initPushAndReport sah nicht, ob navigate() sie ueberhaupt
 // bekommt - `initPush: initPushAndReport` -> `initPush` blieb gruen.
 // ---------------------------------------------------------------------------
-const routerSource = () => readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
 
 /** Ab `start` bis zur Klammer, die die erste `open`-Klammer schliesst (Strings und Kommentare uebersprungen). */
 function balancedFrom(src, start, open) {

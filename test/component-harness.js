@@ -66,7 +66,8 @@ function pageHtml(locale, styles, scripts) {
  * Makes a page repeatable before any of its scripts runs (test:page-golden):
  * `Date` without arguments and `Date.now()` answer `now` and do not move;
  * `Math.random()` and `crypto.randomUUID()` follow a fixed sequence (the
- * values `Math.random()` gave stay readable as `__goldenRandoms`); `Intl`
+ * values `Math.random()` gave stay readable as `__goldenRandoms`, and
+ * `__goldenRestartRandom()` starts the sequence over); `Intl`
  * formats in `locale` whatever language the machine runs in. The zone is
  * already pinned to Europe/Berlin for every page.
  * @param {import('puppeteer').Page} page
@@ -93,10 +94,16 @@ async function pinPageClockAndChance(page, now, locale) {
     // Every value drawn is kept in `__goldenRandoms`: the page golden serializer
     // (test/page-golden.js) finds an id built from one by its value, not by its
     // position in the stream, which a module drawing once more at load shifts.
-    let seed = 0x9e3779b9;
+    const SEED = 0x9e3779b9;
+    let seed = SEED;
     /** @type {number[]} */
     const drawn = [];
     Object.defineProperty(globalThis, '__goldenRandoms', { value: drawn });
+    // Called once the modules of a state are loaded, before its page draws: what a module
+    // drew at load no longer decides what the page draws (lit-html takes one value).
+    // An app state (page `shell`) loads its modules and draws in one go; nothing stands
+    // between the two, so its sequence still starts with the document.
+    Object.defineProperty(globalThis, '__goldenRestartRandom', { value: () => { seed = SEED; } });
     Math.random = () => {
       seed = (seed + 0x6d2b79f5) | 0;
       let x = Math.imul(seed ^ (seed >>> 15), 1 | seed);

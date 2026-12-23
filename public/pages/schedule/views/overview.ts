@@ -14,7 +14,7 @@ import { shiftTypeLabel } from '/utils/shift-label.ts';
 import { todayKey, addLocalDays, parseLocalDateKey, weekStartIndex, startOfLocalWeekKey } from '/shared/date.ts';
 import { emptyStateHTML, loadErrorHTML } from '/utils/empty-state.ts';
 import { attachSegmentIndicator } from '/utils/segment-indicator.ts';
-import { renderAvatarStack, sharedSurname } from '/components/user-multi-select.js';
+import { renderAvatarStack, sharedSurname } from '/components/user-multi-select.ts';
 import { openFilterSheet, filterChipsHtml } from '/utils/filter-sheet.ts';
 import { hourOffset, scrollGridToNow, timeGridDayHeadHtml, timeGridHoursHtml, timeGridHourLinesHtml, timeGridNowLineHtml } from '/utils/time-grid.ts';
 import { nowFields } from '/shared/timezone.ts';

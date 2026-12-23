@@ -13,7 +13,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { withoutHtmlComments } from './source-text.js';
 import { eachRule } from './css-rules.js';
 import { installMiniDom } from './mini-dom.js';
-import { pageSourceFiles, pageSource } from './page-files.js';
+import { pageSourceFiles, pageSource, routerSource } from './page-files.js';
 import { appSources } from './app-sources.js';
 // A part of the budget folder as it stands (budget PR 3d: no reconstructed budget.js any more).
 const budgetPartSource = (/** @type {string} */ file) => readFileSync(new URL(`../public/pages/budget/${file}`, import.meta.url), 'utf8');
@@ -41,7 +41,7 @@ const splitCss = read('../public/styles/split-expenses.css');
 // geladen (Browser-Loader, siehe npm-Skript), statt nur als Text gelesen -
 // geprueft werden gerendertes Markup und die echte Sync-Funktion. budget.js
 // zieht am Modulkopf echte Browser-Module (u. a. das Custom Element
-// category-manager.js); der Minimal-Stub deckt genau deren Modul-Ladezeit ab,
+// category-manager.ts); der Minimal-Stub deckt genau deren Modul-Ladezeit ab,
 // dasselbe Muster wie test-waste-ui.js/test-shopping-ux.js. Er steht VOR dem
 // ersten Top-Level-await: unter Node 22 beginnen registrierte Tests dort schon
 // zu laufen, und alles, was sie brauchen, muss dann initialisiert sein.
@@ -404,7 +404,7 @@ test('keine Datenreihe deckt sich mit dem Modulton einer Seite, die Diagramme ze
   );
 
   // 2. Modul je Seite aus der deklarativen Routentabelle.
-  const router = read('../public/router.js');
+  const router = routerSource();
   const moduleOf = new Map();
   for (const m of router.matchAll(/page:\s*'\/pages\/([^']+)'[^}]*?module:\s*'([^']+)'/g)) {
     moduleOf.set(m[1], m[2]);
@@ -3139,10 +3139,10 @@ test('#1668: jeder Grund der Budget-Routen ist eingeordnet, jedes Feld gibt es, 
     assert.ok(atServer.has(probe), `Vorbedingung: der Leser sieht ${probe}`);
   }
   // Wer welchen Grund liest: der Darlehens-Dialog seine, die Verwaltung der
-  // Kategorien ihre (category-manager.js), alles andere diese Seite.
+  // Kategorien ihre (category-manager.ts), alles andere diese Seite.
   const loanForm = new Set(budgetUi.LOAN_REFUSALS.keys());
   const READ_BY_CATEGORY_MANAGER = ['category_in_use', 'category_last', 'subcategory_in_use', 'subcategory_last'];
-  const manager = read('../public/components/category-manager.js');
+  const manager = read('../public/components/category-manager.ts');
   for (const reason of READ_BY_CATEGORY_MANAGER) {
     assert.ok(atServer.has(reason), `${reason} schickt der Server nicht mehr`);
     assert.ok(manager.includes(`'${reason}'`), `${reason} liest die Kategorien-Verwaltung nicht mehr`);
