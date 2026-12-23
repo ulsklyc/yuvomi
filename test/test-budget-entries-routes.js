@@ -2251,6 +2251,44 @@ test('#1742: ein Enddatum falscher Gestalt scheitert auf jedem Weg am Schema mit
   }
 });
 
+// #3556: ein vergangenes Enddatum geloescht oder nach hinten verschoben
+// liess die Monate der Pause als nie geoeffnet stehen; der naechste Aufruf
+// legte dort rueckwirkend Vorkommen an und aenderte geschlossene Monate.
+for (const path of ['/series', '']) {
+  test(`#3556: PUT /:id${path}: ein geloeschtes vergangenes Enddatum fuellt die Pause nicht nach`, async () => {
+    const now = todayKeyOf1546().slice(0, 7);
+    const month = (/** @type {number} */ n) => addMonths1546(now, n);
+    const start = `${month(-6)}-01`;
+    const endDate = `${month(-3)}-01`;
+    const anchor = insertSeries(`cleared end${path}`, start, []);
+    await call('PUT', `/${anchor}/series`, { body: { end_date: endDate } });
+    await openMonths(month(-5), month(-4), month(-3));
+    const r = await call('PUT', `/${anchor}${path}`, { body: { end_date: null } });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    await openMonths(month(-5), month(-4), month(-3), month(-2), month(-1), now, month(1));
+    assert.deepEqual(occurrenceDates(anchor),
+      [`${month(-5)}-01`, `${month(-4)}-01`, `${month(-3)}-01`, `${month(1)}-01`],
+      'die Pause bleibt leer, nur der naechste Termin nach heute entsteht');
+  });
+
+  test(`#3556: PUT /:id${path}: ein vergangenes Enddatum nach hinten verschoben fuellt nur bis zum neuen`, async () => {
+    const now = todayKeyOf1546().slice(0, 7);
+    const month = (/** @type {number} */ n) => addMonths1546(now, n);
+    const start = `${month(-6)}-01`;
+    const oldEnd = `${month(-3)}-01`;
+    const newEnd = `${month(-1)}-01`;
+    const anchor = insertSeries(`moved end${path}`, start, []);
+    await call('PUT', `/${anchor}/series`, { body: { end_date: oldEnd } });
+    await openMonths(month(-5), month(-4), month(-3));
+    const r = await call('PUT', `/${anchor}${path}`, { body: { end_date: newEnd } });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    await openMonths(month(-5), month(-4), month(-3), month(-2), month(-1), now);
+    assert.deepEqual(occurrenceDates(anchor),
+      [`${month(-5)}-01`, `${month(-4)}-01`, `${month(-3)}-01`, `${month(-1)}-01`],
+      'die Pause (Monat -2) bleibt leer, das neue Ende (Monat -1) entsteht, der aktuelle Monat nicht mehr (dahinter)');
+  });
+}
+
 // ── #3489: eine bestaetigte Buchung geht nie verloren und verdoppelt sich nie ─
 
 const occurrenceOn = (/** @type {any} */ anchor, /** @type {string} */ date) => db.prepare(

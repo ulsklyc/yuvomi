@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **Removing or moving back a recurring budget series' past end date no longer fills the months of
+  the break** (#3556). The months between the old end date and today (or a new end date still
+  before today) were never opened while the end date stood, but opening them again after the
+  change created occurrences there, changing closed months and account balances. That break now
+  stays empty, the same as the pause of a series ended and restarted (#3493); only the month after
+  the (new) end, or after today without one, carries on normally.
 - **The email settings no longer show an empty form when they cannot be read** (#3432). After a
   failed load, saving that form replaced the configured server, port and sender with defaults. The
   page now says why the load failed and offers a retry.
