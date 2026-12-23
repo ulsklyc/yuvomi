@@ -18,6 +18,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { packageFiles } from '../scripts/build/vite-plugins.ts';
 import { serveTs } from './serve-public.js';
 import { withoutHtmlComments } from './source-text.js';
 import { tempDir } from './tmp-dir.js';
@@ -81,8 +82,10 @@ test('Reichweite: index.html nennt klassische und Modul-Skripte, darunter eine .
     'ohne .ts-Quelle prueft diese Suite nicht, wofuer sie da ist');
 });
 
-test('roher Baum: jeder Pfad ist eine Quelldatei, eine .ts kommt als JavaScript', () => {
-  assert.deepEqual(missing(PUBLIC, source), []);
+test('roher Baum: jeder Pfad ist eine Quelldatei oder kommt aus einem npm-Paket, eine .ts kommt als JavaScript', () => {
+  // Ein Skript aus einem npm-Paket (lucide) liegt nicht unter public/: der Dev-Server und der Build holen es dort.
+  const packages = packageFiles(ROOT);
+  assert.deepEqual(missing(PUBLIC, source.filter((s) => !packages.has(s.src.slice(1)))), []);
   const serve = serveTs(PUBLIC);
   for (const { src } of source.filter((s) => s.src.endsWith('.ts'))) {
     let type = '';
