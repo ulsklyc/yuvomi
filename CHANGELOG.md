@@ -42,9 +42,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   between** (#3556). If the old end date was already past, opening those months afterwards created
   payments there and changed closed months and account balances. They now stay empty, also when the
   new end date is past as well; from today on the series continues as usual.
+- **Tapping the photo screensaver away no longer presses what lies under it.** On a touch screen the
+  tap that ended it also reached the button below, so waking a wall tablet could start a timer or
+  open a page. That tap now only ends the screensaver.
 - **The price summary under a shopping list no longer leaves a separator dot at a line end**
   (#3277). On a phone the line wraps, and a dot stayed behind or started the next line. The
   three amounts are now set apart by space alone.
+- **Contacts format phone numbers from newer number ranges the way the country writes them** (#3604).
+  The browser used an older copy of the number rules than the server. Turkish numbers starting with
+  056, 057 or 058 now get their usual spacing, and those from newer area codes in the USA, Canada
+  and Russia are recognized as domestic. Moroccan and Faroese numbers are grouped in pairs. For
+  Brazil, the call link for area code 90 no longer drops the area code. What you typed stays saved
+  as it is.
 - **An unreadable preferences answer no longer overwrites which modules are hidden or switched off**
   (#3553). When a proxy answered with its login page, Settings showed the default menu under
   Navigation and every module as active under Active modules; the next change saved that over the
@@ -75,6 +84,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Yuvomi now asks for the same changes again, up to three times for each event. After that the
   event no longer holds back the calendar: Yuvomi tries it on its own in every sync, keeps the
   version it already has, and the calendar settings say how many events are missing.
+- **A wall tablet no longer shows an empty "..." menu on the Tasks page** (#3143). On a tablet,
+  view and filter have buttons of their own in the page head, so for someone who may only read
+  tasks (a paired wall tablet, or a member with read access) nothing was left in the menu and it
+  opened as an empty strip. The button is now only there when the menu has something in it.
 
 ## [2.101.1] - 2026-12-23
 

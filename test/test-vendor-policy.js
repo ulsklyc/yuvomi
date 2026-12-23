@@ -32,9 +32,13 @@ const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url),
  * components/quick-links-manager.ts). Seine einzige Abhaengigkeit
  * @types/trusted-types ist nur ein Typpaket, landet in keinem Chunk und steht
  * deshalb nicht hier.
+ * libphonenumber-js: Telefonnummern im Kontaktmodul (#3604), nur in
+ * utils/phone-lib.ts und erst bei Bedarf geladen. Dasselbe Paket nutzt der Server,
+ * deshalb `dependencies` und EIN Pin fuer beide.
+ * sortablejs: Ziehen in Listen (#3605), nur in utils/sortable.ts und erst bei Bedarf.
  * @type {string[]}
  */
-const IMPORTED_PACKAGES = ['@oddbird/popover-polyfill', 'lit-html'];
+const IMPORTED_PACKAGES = ['@oddbird/popover-polyfill', 'libphonenumber-js', 'lit-html', 'sortablejs'];
 
 /**
  * Laufzeit-Helfer, die die Werkzeugkette selbst in die Chunks legt (Preload,
@@ -104,7 +108,7 @@ test('THIRD-PARTY-NOTICES.txt nennt jedes gebuendelte Paket und jede Handkopie',
     .map((p) => `${p.name} ${p.version}`);
   assert.deepEqual(missing, [], 'diese gebuendelten Pakete fehlen in den Notizen');
   const vendor = readdirSync(new URL('../public/vendor/', import.meta.url)).filter((d) => !d.startsWith('.'));
-  assert.ok(vendor.length >= 4, `nur ${vendor.length} Handkopien gelesen`);
+  assert.ok(vendor.length >= 2, `nur ${vendor.length} Handkopien gelesen`);
   assert.deepEqual(vendor.filter((d) => !notices.includes(`\nvendor/${d}\n`)), [], 'eine Handkopie fehlt in den Notizen');
   // Der Build schreibt genau das, was das Skript aus dem Modulgraphen bildet.
   assert.equal(notices, buildNotices({ rendered: distModules('rendered') }), 'dist/THIRD-PARTY-NOTICES.txt ist nicht die Fassung des Skripts');

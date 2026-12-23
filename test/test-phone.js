@@ -2,26 +2,21 @@
  * Test: Telefon-Anzeige-/Hilfsschicht (Frontend-Wrapper) + Server-E.164 + Phase-2
  * (value_e164-Backfill & format-unabhängiges CardDAV-Matching).
  *
- * Netz-frei: der Frontend-Wrapper wird über die self-gehostete Vendor-Kopie
- * (public/vendor/libphonenumber/) geprimt; der Server nutzt das npm-Paket.
+ * Netz-frei: der Frontend-Wrapper lädt utils/phone-lib.ts auf demselben Weg wie im
+ * Browser (dynamischer Import); Browser und Server nutzen dasselbe npm-Paket (#3604).
  */
 
 import { describe, it, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { registerHooks } from 'node:module';
 import Database from 'better-sqlite3-multiple-ciphers';
 
-import * as core from '../public/vendor/libphonenumber/core.min.mjs';
 import {
-  __primePhoneLib, formatPhoneDisplay, toTelHref, isPlausiblePhone, countryFromRegion,
+  __primePhoneLib, createAsYouType, formatPhoneDisplay, toTelHref, isPlausiblePhone, countryFromRegion,
 } from '../public/utils/phone.ts';
 import { toE164, defaultCountryFromConfig, countryFromRegion as srvCountryFromRegion } from '../server/utils/phone.js';
 import { MIGRATIONS, _setTestDatabase, _resetTestDatabase } from '../server/db.js';
 import { parseAndMergeContact } from '../server/services/cardav-sync.js';
-
-const metadata = JSON.parse(
-  readFileSync(new URL('../public/vendor/libphonenumber/metadata.min.json', import.meta.url), 'utf8')
-);
 
 // Baut eine vollständige In-Memory-DB durch Anwenden ALLER Migrationen (wie die
 // echte migrate()). So bleibt das Test-Schema produktionstreu.
@@ -36,16 +31,24 @@ function buildFullDb() {
 }
 
 // ------------------------------------------------------------------
-// Phase 1 - Frontend-Wrapper (geprimt gegen die Vendor-Kopie, net-frei)
+// Phase 1 - Frontend-Wrapper (lädt das Paket selbst, net-frei)
 // ------------------------------------------------------------------
 describe('phone.js (Frontend-Wrapper)', () => {
-  before(() => {
-    __primePhoneLib({
-      parse: core.parsePhoneNumberFromString,
-      AsYouType: core.AsYouType,
-      isPossible: core.isPossiblePhoneNumber,
-      metadata,
-    });
+  before(() => __primePhoneLib(null));
+
+  it('lädt die Bibliothek über den dynamischen Import: Anzeige und Tipphilfe', async () => {
+    assert.equal(await formatPhoneDisplay('+49 30 12345678', 'DE'), '030 12345678');
+    const typing = await createAsYouType('DE');
+    assert.ok(typing, 'keine Tipphilfe - der Import ist gescheitert');
+    assert.equal(typing.input('03012345678'), '030 12345678');
+  });
+
+  // Vorwahl 90 in Brasilien lasen die Metadaten der alten Handkopie (1.11.20) anders
+  // als der Server (1.13.15): laufen beide wieder auseinander, wird das hier rot.
+  it('Browser und Server lesen eine Nummer gleich (ein gemeinsamer Paketstand)', async () => {
+    for (const [value, country] of [['+5590312345678', 'BR'], ['0650 123456', 'MA'], ['030 12345678', 'DE']]) {
+      assert.equal(await toTelHref(value, country), `tel:${toE164(value, country)}`, value);
+    }
   });
 
   it('formatiert national bei gleichem Land', async () => {
@@ -86,15 +89,26 @@ describe('phone.js (Frontend-Wrapper)', () => {
     assert.equal(countryFromRegion(null), null);
   });
 
-  it('degradiert zum Rohwert, wenn die Lib nicht ladbar ist (offline)', async () => {
-    __primePhoneLib(null); // erzwingt Import-Fehler von /vendor/... in Node → Fallback
-    assert.equal(await formatPhoneDisplay('030 12345678', 'DE'), '030 12345678');
-    assert.equal(await isPlausiblePhone('1', 'DE'), true); // ohne Lib nie warnen
-    // wieder primen für nachfolgende (Reihenfolge-unabhängige) Läufe
-    __primePhoneLib({
-      parse: core.parsePhoneNumberFromString, AsYouType: core.AsYouType,
-      isPossible: core.isPossiblePhoneNumber, metadata,
+  it('der Chunk lädt nicht: Rohwert statt Fehler, und der nächste Aufruf versucht es neu', async () => {
+    __primePhoneLib(null);
+    let refused = 0;
+    const offline = registerHooks({
+      resolve(specifier, context, next) {
+        if (!specifier.includes('phone-lib')) return next(specifier, context);
+        refused += 1;
+        throw new TypeError('Failed to fetch dynamically imported module');
+      },
     });
+    try {
+      assert.equal(await formatPhoneDisplay('+49 30 12345678', 'DE'), '+49 30 12345678');
+      assert.equal(await toTelHref('+49 30 12345678', 'DE'), 'tel:+493012345678');
+      assert.equal(await isPlausiblePhone('1', 'DE'), true); // ohne Lib nie warnen
+      assert.equal(await createAsYouType('DE'), null);
+      assert.equal(refused, 4, 'der Import lief nicht über utils/phone-lib.ts');
+    } finally {
+      offline.deregister();
+    }
+    assert.equal(await formatPhoneDisplay('+49 30 12345678', 'DE'), '030 12345678', 'kein neuer Versuch nach dem Fehlschlag');
   });
 });
 

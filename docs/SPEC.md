@@ -2434,10 +2434,10 @@ Multiple phone numbers per contact with label and primary flag.
 | value_e164 | TEXT | nullable — E.164 normalization of `value`, additive (migration v95) |
 
 **Phone formatting & E.164 matching (v1.42.0).** Phone numbers are parsed and formatted with
-[libphonenumber-js](https://gitlab.com/catamphetamine/libphonenumber-js), shipped self-hosted under
-`public/vendor/libphonenumber/` (a single metadata-free `core.min.mjs` ESM bundle plus a separate
-`metadata.min.json`, lazy-loaded only in the contacts module — no CDN, per the no-external-frontend-
-dependencies constraint; the CSP `script-src 'self'` is unchanged). The stored `value` is **never**
+[libphonenumber-js](https://gitlab.com/catamphetamine/libphonenumber-js), the same pinned npm package
+in the browser and on the server (#3604). The build bundles it with its metadata into one chunk
+(`public/utils/phone-lib.ts`) that loads only in the contacts module - no CDN, the CSP
+`script-src 'self'` is unchanged. The stored `value` is **never**
 altered — formatting is a display/helper layer only: the contact list shows numbers formatted
 (national for the household's own country, international otherwise; non-parsable values fall back to
 the raw string 1:1), `tel:` links prefer a runtime-derived E.164, and the edit form offers a
@@ -6217,6 +6217,7 @@ coupled display (`req.authMethod === 'display'`) before it leaves the server.
 - **Mobile swipe (sides swapped in this release):** swiping towards the row's **start** (right in LTR, left in RTL) marks the task done or reopens it; swiping towards its **end** opens the task. The panels are addressed as `leading`/`trailing` in `public/utils/swipe-row.ts`, not as left/right, so the gesture mirrors correctly in RTL. Existing users are told once via `common.swipeSidesSwapped`.
 - **Sync target on a new task (#695):** the task dialog carries a "sync target" field, the same shape the event dialog has had since #620, listing only the reminder lists the household enabled *for tasks*. Prefilled from `tasks_default_target`. It is absent for subtasks (they carry no target of their own) and replaced by a sentence on a task that is already mirrored — moving a task between lists is deliberately not offered, so a dropdown there would promise something the sync does not do. `GET /api/v1/tasks/sync-targets` serves the options to every logged-in member, with no credentials or server URLs in the payload.
 - **Field order of the task dialog:** title, due date and time, assignee, priority and category, then the note; the countdown switch follows. Recurrence and reminder sit behind "More settings" while they are empty (its hint names them) and stay open at their place once set - nothing set is ever folded away.
+- **The "..." menu when tasks are read-only (#3143):** from 768px wide, view and filter are buttons of their own in the head. Whoever may only read tasks (a paired wall tablet, `tasks: read`) has nothing else in the menu, so the "..." button is not shown.
 - **Filter button and sheet:** below 390px wide the filter button moves into the "..." menu, and the count stands on the "..." button and in the menu entry instead (#2425): three buttons left the title too narrow. The count on the filter button and its active colour mark departures from the default only (status "open" is the resting state and counts as nothing; any other status selection, the empty one included, counts). "Reset filters" in the sheet restores that default. The sheet lists the filters first, folds category and tag while nothing in them is chosen, and ends with a separate "View" section for grouping and "Show scheduled".
 - **The note is a note (#731):** the free-text field is six rows, not two, and the read view renders it as Markdown through the same `renderMarkdownLight()` the notes module and the dashboard use — so a checklist, a heading or a bold word looks the same wherever it appears. The editor carries the same `.md-toolbar` the notes module does — not a copy of it but the shared component both draw from, so a checkbox written in a task is the same characters as one written in a note. The toolbar appears when its field takes the focus and then stays; it is one horizontally scrolling row and a single tab stop (`role="toolbar"` with a roving `tabindex`: Shift+Tab from the field enters it, the arrow keys move, Home/End jump).
 - **Tappable checklists in the description (#917, v2.52.0):** the rendered `- [ ]` boxes are real
