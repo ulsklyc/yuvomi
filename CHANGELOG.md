@@ -15,6 +15,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   they still match the contact. All others keep their date, and so does a birthday you linked by
   hand. It also stops when CardDAV takes over a local contact with the same phone number or email
   and replaces its date with a different one.
+- **A medication can carry an end date, the last day it is taken** (#1942). The medication dialog
+  has a "Take until" field. After that day there are no due doses, reminders or refill note; the
+  medication stays in the list marked "Ended", with its history, and is current again when the date
+  is moved or cleared. Doses of the days in between are not created afterwards. Adherence and the
+  streak count the days up to the end date and none after. `POST` and `PATCH
+  /api/v1/health/medications` accept `end_date`.
 
 ### Fixed
 - **An unreadable answer no longer overwrites the household's time zone or counts as saved** (#3591).
@@ -39,6 +45,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Tapping the photo screensaver away no longer presses what lies under it.** On a touch screen the
   tap that ended it also reached the button below, so waking a wall tablet could start a timer or
   open a page. That tap now only ends the screensaver.
+- **Undoing the end of a fast also closes its review.** "Undo" let the fast run on, but the form for
+  the finished fast stayed open, and saving there was refused.
+- **A form no longer gets stuck when its answer arrives under the question about unsaved changes.**
+  If you closed the form while it was still saving or loading, answered the question with Cancel and
+  the server had replied meanwhile, a fast looked unsaved although it was stored, and the Paperless
+  tags and folder forms stayed locked.
 - **The price summary under a shopping list no longer leaves a separator dot at a line end**
   (#3277). On a phone the line wraps, and a dot stayed behind or started the next line. The
   three amounts are now set apart by space alone.

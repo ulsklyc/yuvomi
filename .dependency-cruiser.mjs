@@ -85,6 +85,10 @@ export const SHARED_MODULES = [
   // route which line may change a tick; two copies would draw a box that answers 409, or let
   // a line without a box be rewritten through the route.
   'markdown-checklist',
+  // #1942: whether a medication is past its last day of intake. The reminder run and the start
+  // page stop its doses with it, the health page marks it as ended; two copies would remind of
+  // a dose the page no longer lists. A comparison of two calendar keys only.
+  'medication-end',
   // #734: how a comment is read against the member list. The browser highlights with it, the
   // server picks the notification recipients; two copies would colour a name nobody notifies.
   'mentions',

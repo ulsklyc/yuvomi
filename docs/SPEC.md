@@ -4873,6 +4873,7 @@ offers to move that area's existing entries too.
 | dosage_text | TEXT | free-text dose |
 | form | TEXT | `pill` \| `liquid` \| `injection` \| … |
 | active | INTEGER | 0/1, default 1 |
+| end_date | TEXT | last day of intake (v299, #1942), household calendar day, NULL = no end |
 | prn | INTEGER | 0/1 "as needed", default 0 |
 | min_interval_hours | REAL | minimum gap between two as-needed doses (v148), NULL = none |
 | prn_dose_qty | REAL | usual amount per as-needed dose (v148) |
@@ -4893,6 +4894,17 @@ offers to move that area's existing entries too.
 | start_date / end_date | TEXT | optional window |
 | active | INTEGER | 0/1, default 1 |
 | created_at / updated_at | TEXT | ISO 8601, default now |
+
+**The end date (#1942).** `medications.end_date` is the last day of intake, inclusive, on the
+household's calendar. After it there are no due doses, no reminders and no refill note, in the
+reminder run, on the start page and on the Health page alike (`public/shared/medication-end.ts`
+is the shared rule). A schedule's own window still applies; the earlier end wins. "Ended" is
+computed when read: the medication keeps `active` as set, stays in the list with an "Ended"
+badge, sorted with the inactive ones, and moving or clearing the date makes it current again
+without creating doses for the days in between. The gap is not recorded, so those days count as
+planned and missed in adherence and streak once the medication is current again. While the end
+date stands, both count its days up to that date and none after; recorded doses stay in the log. An ended as-needed medication leaves
+the "As needed" list. A past date is allowed (it records a finished course).
 
 **A medication and its plan in one request (#2054, v2.79.0).** `POST /api/v1/health/medications`
 takes an optional `schedules` array (at most 48 entries, each validated like
