@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **Leaving the shift plan while it is loading no longer shows its error on the way to the next
+  page.** If the load failed after you had already chosen another page, "Something went wrong"
+  appeared under the address of that page and stayed until it had loaded.
 - **The wall tablet settings no longer claim there is no tablet when the list cannot be loaded**
   (#3431). After a failed load the page said "No wall tablet created yet.", as in a household
   without one. It now says why the list is missing and offers another try.
