@@ -48,6 +48,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   runs across the whole row before it closes. Undo is offered as before.
 
 ### Fixed
+- **The connect button of the older Apple calendar stands at the right** (#3611), as in the other forms
+  in Settings. It took the full width of the form.
 - **An unreadable answer no longer overwrites the household's time zone or counts as saved** (#3591).
   When a proxy answered with its login page, taking over the time zone of the browser could replace
   the zone another admin had chosen, and Settings and the overview said "saved" although nothing had
