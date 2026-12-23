@@ -4257,7 +4257,7 @@ Renameable and sortable like Pantry Locations, but seeded empty rather than pre-
 
 Deleting a location empties it: its items become location-less and its sub-locations become
 parent-less, rather than being reassigned. While items of others are in it, it needs
-`inventory_edit_others` (403 `not_owner`, `refuseTakingFromOthers()`); the same holds for a category.
+`inventory_edit_others` (403 `inventory_holds_items_of_others`, `refuseTakingFromOthers()`); the same holds for a category.
 
 ### Inventory Categories (migrations v136, v142)
 DB-backed, customizable category list for inventory items, seeded with five defaults (Electronics,

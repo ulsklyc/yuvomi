@@ -482,7 +482,7 @@ const LOC_GONE = '`inventory_location_not_found` (404, the location does not exi
 const CAT_EXISTS = '`category_exists` (409, a category with this name already exists)';
 const CAT_GONE = '`inventory_category_not_found` (404, the category does not exist - deleted)';
 const NOT_OWNER = '`not_owner` (403, without the module\'s `*_edit_others` capability only items you created can be changed or deleted - R23)';
-const NOT_ONLY_YOURS = '`not_owner` (403, without the `inventory_edit_others` capability while items of others are in it)';
+const NOT_ONLY_YOURS = '`inventory_holds_items_of_others` (403, without the `inventory_edit_others` capability while items of others are in it)';
 const CASE_REASONS = {
   '/api/v1/inventory/locations': { post: LOC_EXISTS },
   '/api/v1/inventory/locations/{id}': { put: `${LOC_GONE}, ${LOC_EXISTS}`, delete: `${LOC_GONE}, ${NOT_ONLY_YOURS}` },

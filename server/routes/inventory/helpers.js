@@ -7,7 +7,7 @@
  */
 
 import * as db from '../../db.js';
-import { mayChangeRecord, sendNotOwner } from '../../authorize/index.ts';
+import { mayChangeRecord } from '../../authorize/index.ts';
 
 /**
  * Deleting a category or a place takes it off every item in it, so it needs the
@@ -22,7 +22,11 @@ export function refuseTakingFromOthers(req, res, column, value) {
     SELECT 1 FROM inventory_items WHERE ${column === 'category' ? 'category' : 'location_id'} = ? AND created_by IS NOT ? LIMIT 1
   `).get(value, req.authUserId || req.session?.userId);
   if (mayChangeRecord(db.get(), req, 'inventory_edit_others', !foreign)) return false;
-  sendNotOwner(res);
+  res.status(403).json({
+    error: 'You need the right to the items of others in it.',
+    code: 403,
+    reason: 'inventory_holds_items_of_others',
+  });
   return true;
 }
 

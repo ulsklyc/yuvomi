@@ -6845,6 +6845,7 @@
         "errorBookingGone": "这笔账目已不存在。",
         "errorBookingAlreadyLinked": "这笔账目已关联。",
         "errorLocationExists": "此处已有同名位置。请换一个名称。",
+        "errorHoldsItemsOfOthers": "这里有其他人的物品。你没有删除的权限。",
         "errorLocationGone": "这个位置已不存在。",
         "errorCategoryGone": "这个类别已不存在。",
         "editItem": "编辑物品"

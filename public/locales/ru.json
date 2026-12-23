@@ -7187,6 +7187,7 @@
         "errorBookingGone": "Этой операции больше нет.",
         "errorBookingAlreadyLinked": "Эта операция уже связана.",
         "errorLocationExists": "Такое место здесь уже есть. Выберите другое название.",
+        "errorHoldsItemsOfOthers": "Здесь есть предметы других людей. У вас нет прав на удаление.",
         "errorLocationGone": "Этого места больше нет.",
         "errorCategoryGone": "Этой категории больше нет.",
         "editItem": "Изменить предмет"

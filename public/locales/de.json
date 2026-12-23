@@ -6845,6 +6845,7 @@
         "errorBookingGone": "Diese Buchung gibt es nicht mehr.",
         "errorBookingAlreadyLinked": "Diese Buchung ist bereits verknüpft.",
         "errorLocationExists": "Diesen Ort gibt es hier schon. Wähle einen anderen Namen.",
+        "errorHoldsItemsOfOthers": "Hier liegen Gegenstände von anderen. Zum Löschen fehlt dir das Recht.",
         "errorLocationGone": "Diesen Ort gibt es nicht mehr.",
         "errorCategoryGone": "Diese Kategorie gibt es nicht mehr.",
         "editItem": "Gegenstand bearbeiten"

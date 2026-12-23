@@ -111,7 +111,7 @@ test('a category or place that holds items of others is deleted only with the ri
   assert.equal(item.status, 201, JSON.stringify(item.body));
   for (const path of [`/inventory/categories/${cat.key}`, `/inventory/locations/${loc.id}`]) {
     const refused = await KID.call('DELETE', path);
-    assert.deepEqual([refused.status, refused.body.reason], [403, 'not_owner'], path);
+    assert.deepEqual([refused.status, refused.body.reason], [403, 'inventory_holds_items_of_others'], path);
   }
   const row = db.prepare('SELECT category, location_id FROM inventory_items WHERE id = ?').get(item.body.data.id);
   assert.deepEqual([row.category, row.location_id], [cat.key, loc.id]);

@@ -6845,6 +6845,7 @@
         "errorBookingGone": "Este movimiento ya no existe.",
         "errorBookingAlreadyLinked": "Este movimiento ya está vinculado.",
         "errorLocationExists": "Esta ubicación ya existe aquí. Elige otro nombre.",
+        "errorHoldsItemsOfOthers": "Aquí hay objetos de otras personas. No tienes permiso para eliminarlo.",
         "errorLocationGone": "Esta ubicación ya no existe.",
         "errorCategoryGone": "Esta categoría ya no existe.",
         "editItem": "Editar objeto"

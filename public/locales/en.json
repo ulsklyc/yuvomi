@@ -6845,6 +6845,7 @@
         "errorBookingGone": "This booking no longer exists.",
         "errorBookingAlreadyLinked": "This booking is already linked.",
         "errorLocationExists": "This location already exists here. Choose a different name.",
+        "errorHoldsItemsOfOthers": "This holds items of other people. You do not have permission to delete it.",
         "errorLocationGone": "This location no longer exists.",
         "errorCategoryGone": "This category no longer exists.",
         "editItem": "Edit item"

@@ -6845,6 +6845,7 @@
         "errorBookingGone": "این تراکنش دیگر وجود ندارد.",
         "errorBookingAlreadyLinked": "این تراکنش قبلاً مرتبط شده است.",
         "errorLocationExists": "این محل از قبل اینجا وجود دارد. نام دیگری انتخاب کنید.",
+        "errorHoldsItemsOfOthers": "وسایل دیگران در اینجا هست. شما اجازهٔ حذف آن را ندارید.",
         "errorLocationGone": "این محل دیگر وجود ندارد.",
         "errorCategoryGone": "این دسته دیگر وجود ندارد.",
         "editItem": "ویرایش وسیله"

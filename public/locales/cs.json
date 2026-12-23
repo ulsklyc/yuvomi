@@ -7031,6 +7031,7 @@
         "errorBookingGone": "Tato transakce už neexistuje.",
         "errorBookingAlreadyLinked": "Tato transakce už je propojená.",
         "errorLocationExists": "Toto místo tu již existuje. Zvolte jiný název.",
+        "errorHoldsItemsOfOthers": "Jsou zde věci ostatních. K smazání nemáte oprávnění.",
         "errorLocationGone": "Toto místo už neexistuje.",
         "errorCategoryGone": "Tato kategorie už neexistuje.",
         "editItem": "Upravit věc"

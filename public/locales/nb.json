@@ -6845,6 +6845,7 @@
         "errorBookingGone": "Denne bestillingen finnes ikke lenger.",
         "errorBookingAlreadyLinked": "Denne bestillingen er allerede koblet.",
         "errorLocationExists": "Denne lokasjonen finnes allerede her. Velg et annet navn.",
+        "errorHoldsItemsOfOthers": "Her ligger det elementer som tilhører andre. Du har ikke tillatelse til å slette.",
         "errorLocationGone": "Denne lokasjonen finnes ikke lenger.",
         "errorCategoryGone": "Denne kategorien finnes ikke lenger.",
         "editItem": "Rediger element"

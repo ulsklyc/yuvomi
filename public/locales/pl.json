@@ -7187,6 +7187,7 @@
         "errorBookingGone": "Ta transakcja już nie istnieje.",
         "errorBookingAlreadyLinked": "Ta transakcja jest już powiązana.",
         "errorLocationExists": "To miejsce już tu istnieje. Wybierz inną nazwę.",
+        "errorHoldsItemsOfOthers": "Znajdują się tu przedmioty innych osób. Nie masz uprawnień do usunięcia.",
         "errorLocationGone": "To miejsce już nie istnieje.",
         "errorCategoryGone": "Ta kategoria już nie istnieje.",
         "editItem": "Edytuj przedmiot"
