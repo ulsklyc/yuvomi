@@ -69,8 +69,11 @@ const openFastingSettings = async (page) => {
   await page.waitForSelector('.modal-panel [data-fasting-preferences] [data-fasting-preset]');
   await settle(page);
 };
+// Im Dokument geklickt, nicht per Maus: die Einstellungen speichern sofort, und
+// ist die Antwort da, waechst das Blatt - der Knopf rueckte 39px hoch, waehrend
+// die Maus noch auf seine alte Mitte zielte, und das Blatt blieb offen.
 const closeFastingSettings = async (page) => {
-  await page.click('.modal-panel [data-action="close-modal"]');
+  await page.$eval('.modal-panel [data-action="close-modal"]', (/** @type {any} */ el) => el.click());
   await page.waitForFunction(() => !document.querySelector('.modal-panel'));
 };
 

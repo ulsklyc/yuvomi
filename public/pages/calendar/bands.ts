@@ -4,8 +4,8 @@
  */
 
 import { t, getLocale } from '/i18n.js';
-import { packLanes } from '/utils/week-strip.js';
-import { clockText } from '/utils/date-format.js';
+import { packLanes } from '/utils/week-strip.ts';
+import { clockText } from '/utils/date-format.ts';
 import { localDate } from './dates.ts';
 import { daysBetween, eventEndDate, eventsOnDay, isAllDayLike, isMultiDayEvent } from './filters-model.ts';
 import type { CalendarEvent } from './state.ts';

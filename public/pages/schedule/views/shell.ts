@@ -3,17 +3,17 @@
  */
 
 import { t } from '/i18n.js';
-import { dateText } from '/utils/date-format.js';
+import { dateText } from '/utils/date-format.ts';
 import { html, nothing } from 'lit-html';
 import { draw } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
-import { swapPeriod, wirePeriodArrowKeys } from '/utils/period-stepper.js';
-import { swapContent } from '/utils/content-swap.js';
-import { setPageFabAction } from '/utils/fab.js';
-import { installPopoverMenus } from '/utils/popover-menu.js';
-import { wireTablist } from '/utils/tablist.js';
-import { attachSegmentIndicator } from '/utils/segment-indicator.js';
-import { scheduleRouteForView } from '/utils/schedule-tabs.js';
+import { swapPeriod, wirePeriodArrowKeys } from '/utils/period-stepper.ts';
+import { swapContent } from '/utils/content-swap.ts';
+import { setPageFabAction } from '/utils/fab.ts';
+import { installPopoverMenus } from '/utils/popover-menu.ts';
+import { wireTablist } from '/utils/tablist.ts';
+import { attachSegmentIndicator } from '/utils/segment-indicator.ts';
+import { scheduleRouteForView } from '/utils/schedule-tabs.ts';
 import { scheduleMod, scheduleHooks } from '../state.ts';
 import { userName, readOnly } from '../access.ts';
 import { refreshOverview, refreshStatistics } from '../data.ts';

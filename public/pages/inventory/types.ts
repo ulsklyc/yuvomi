@@ -4,7 +4,7 @@
  * Part of the inventory page; the entry and the order of the parts: inventory/index.ts.
  */
 
-import type { mountMasterDetail } from '/utils/master-detail.js';
+import type { mountMasterDetail } from '/utils/master-detail.ts';
 
 /** A location of the first level with its sublocations (GET /inventory/locations). */
 export interface InventoryLocation {

@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { openSchemaDb } from './helpers/schema-db.js';
 import { datesForTemplateInRange, mealWeekday } from '../server/services/meal-recurrence.js';
 import { __test as mealsUi } from '../public/pages/meals/index.ts';
-import { toDecimalString } from '../public/utils/money.js';
+import { toDecimalString } from '../public/utils/money.ts';
 import { todayKey } from '../public/shared/date.ts';
 import { t } from '../public/i18n.js';
 import { setDisplayTimeZone, _resetDisplayTimeZoneCache } from '../public/shared/timezone.ts';
@@ -1879,7 +1879,7 @@ test('R20: die Typ-Chips tragen den Punkt ihres Mahlzeit-Tons, in beiden Dialoge
 // Markup, beide durch denselben Serialisierer (das Original per foreign()).
 // --------------------------------------------------------
 const { readRowTemplate } = await import('../public/pages/meals/dialogs/read-rows.ts');
-const { readRowHtml } = await import('../public/utils/read-row.js');
+const { readRowHtml } = await import('../public/utils/read-row.ts');
 const { html: litHtml } = await import('lit-html');
 const { foreign } = await import('../public/utils/lit-draw.ts');
 /** Markup mit sortierten Attributen: die Vorlage setzt gebundene Attribute nach den festen. */

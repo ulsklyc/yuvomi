@@ -24,7 +24,7 @@
  * Ausfuehren: keine eigene Suite - Helfer der Einkauf-Suiten; sie
  * registrieren test/test-browser-loader.mjs selbst.
  */
-import { setPermissions, clearPermissions } from '../public/permissions.js';
+import { setPermissions, clearPermissions } from '../public/permissions.ts';
 import { installGlobals, settle, stage, frozenDate, PlainEvent } from './overview-harness/stage.js';
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeElement */
@@ -161,7 +161,7 @@ export async function renderShopping({
   const confirms = [];
   /** @type {unknown[]} */
   const trailing = [];
-  const kitchenTabs = await import('../public/utils/kitchen-tabs.js');
+  const kitchenTabs = await import('../public/utils/kitchen-tabs.ts');
   const restoreHooks = installGlobals({
     __apiStub: apiStub,
     __openModal: (/** @type {unknown} */ opts) => { opened.push(opts); },

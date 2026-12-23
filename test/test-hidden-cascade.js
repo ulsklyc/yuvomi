@@ -71,8 +71,9 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
 import { withoutCommentsKeepingLines } from './source-text.js';
+import { appSources, appSourceAsJs } from './app-sources.js';
+import { routerSource } from './page-files.js';
 
-const PUBLIC = new URL('../public/', import.meta.url);
 const STYLES = new URL('../public/styles/', import.meta.url);
 
 /* ===========================================================================
@@ -779,25 +780,16 @@ function findings(elements, rules) {
  * Der Baum
  * ======================================================================== */
 
-const SKIP_DIRS = new Set(['vendor', 'locales', 'icons', 'styles']);
-
 /** HTML-Kommentare durch Leerraum ersetzen - die Zeilennummern bleiben stehen. */
 const blankHtmlComments = (src) => src.replace(/<!--[\s\S]*?-->/g, (m) => m.replace(/[^\n]/g, ' '));
 
-function publicSources(dir = PUBLIC, prefix = '') {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    if (entry.isDirectory()) {
-      return SKIP_DIRS.has(entry.name) ? [] : publicSources(new URL(`${entry.name}/`, dir), `${prefix}${entry.name}/`);
-    }
-    // The shopping, budget, schedule, pantry and recipes folder pages (phase 4, E1) were shopping.js,
-    // budget.js, schedule.js, pantry.js and recipes.js before the cut: their .ts parts stay in the tree.
-    // Opening .ts for every folder page is a measurement change of its own (#3305).
-    // public/shared/ and public/utils/ became TypeScript in phase 4, R5 under the same rule: read on under the new name.
-    const cutPart = /^(?:pages\/(?:shopping|budget|schedule|pantry|recipes)\/|shared\/|utils\/)/.test(prefix) && entry.name.endsWith('.ts');
-    if ((!/\.(?:js|html)$/.test(entry.name) && !cutPart) || entry.name === 'lucide.min.js') return [];
-    const raw = readFileSync(new URL(entry.name, dir), 'utf8');
-    const html = entry.name.endsWith('.html');
-    return [{ file: `${prefix}${entry.name}`, html, src: html ? blankHtmlComments(raw) : withoutCommentsKeepingLines(raw) }];
+function publicSources() {
+  return appSources({ html: true }).map((file) => {
+    // The tracing patterns read JavaScript: `const el: HTMLElement | null = ...` and `(el as X).hidden` hide the
+    // variable from them. appSourceAsJs() puts spaces in place of the types, so lines and offsets stay.
+    const raw = appSourceAsJs(file);
+    const html = file.endsWith('.html');
+    return { file, html, src: html ? blankHtmlComments(raw) : withoutCommentsKeepingLines(raw) };
   });
 }
 
@@ -827,7 +819,7 @@ function collectTree() {
    * Die Elemente im Index, die ein Selektor meint - oder null, wenn er keines
    * benennt. Traegt die Datei der Schreibstelle selbst passendes Markup, gilt
    * nur dieses: `[data-picker-list]` steht in inventory.js UND in
-   * document-attach.js, und `listEl.hidden` in inventory.js meint das eigene.
+   * document-attach.ts, und `listEl.hidden` in inventory.js meint das eigene.
    * Erst ohne Treffer in der Datei zaehlt der ganze Baum (geteilte Komponenten).
    */
   const nodesFor = (selector, file) => {
@@ -1143,7 +1135,7 @@ const theTree = () => (cachedTree ??= collectTree());
 
 test('jedes ausgeblendete Element, das eine Regel sichtbar haelt, hat eine [hidden]-Regel', () => {
   const tree = theTree();
-  const dockSlot = dockSlotClass(readFileSync(new URL('../public/router.js', import.meta.url), 'utf8'));
+  const dockSlot = dockSlotClass(routerSource());
   const lines = findings(tree.elements, tree.rules).map((f) => report(f, { dockSlot }));
   assert.deepEqual(
     lines, [],
@@ -1213,7 +1205,7 @@ test('Reichweite: der Sammler findet ausgeblendete Elemente und die Regeln, die 
 });
 
 test('der Andock-Slot des Routers wird nie ausgeblendet und nie geleert', () => {
-  const slot = dockSlotClass(readFileSync(new URL('../public/router.js', import.meta.url), 'utf8'));
+  const slot = dockSlotClass(routerSource());
   assert.ok(slot, "dockFabIntoToolbar() in router.js waehlt seinen Slot nicht mehr ueber querySelector('.<klasse>') "
     + '- der Guard weiss nicht mehr, welchen Knoten er schuetzt');
   const tree = theTree();

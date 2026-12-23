@@ -34,8 +34,9 @@
  *     (`markModuleReadonly`).
  *     `window.yuvomi` is a stand-in whose methods do nothing: toasts, counts
  *     and navigation are the shell's, not the page's markup.
- *   - Settled: after `render()` resolved, no request in flight, no view
- *     transition running and no DOM change for SETTLE_QUIET_MS; a page that does not settle within
+ *   - Settled (`waitSettled`): after `render()` resolved, no request in flight, no view
+ *     transition and no finite CSS animation or transition running (`runningAnimations`,
+ *     #3447) and no DOM change for SETTLE_QUIET_MS; a page that does not settle within
  *     SETTLE_LIMIT_MS fails instead of being recorded half drawn (the timeout names the requests
  *     still pending). A request that was answered SETTLE_QUIET_MS ago no longer counts as in
  *     flight: a body nobody reads never finishes (the early reads of public/boot-fetch.js that the
@@ -101,6 +102,50 @@ export const SETTLE_LIMIT_MS = 15_000;
 export const SETTLE_STABLE_MS = 1_000;
 
 /**
+ * The animations and transitions that still run and will end, in the document,
+ * its dialogs and its popovers. Runs in the page, so it uses nothing from this
+ * module. Not counted: an endless one (a skeleton pulse, a spinner), a paused
+ * one, and one driven by a scroll position (its end is a percentage, no number of
+ * milliseconds) - none of them ever ends, and a page with one would never settle.
+ * @returns {string[]} what runs, for the message of a state that does not settle
+ */
+export function runningAnimations() {
+  return document.getAnimations()
+    .filter((a) => a.playState === 'running' && Number.isFinite(a.effect?.getComputedTiming().endTime))
+    .map((a) => {
+      const name = /** @type {{ animationName?: string, transitionProperty?: string }} */ (/** @type {unknown} */ (a));
+      const target = /** @type {KeyframeEffect | null} */ (a.effect)?.target;
+      return `${name.animationName ?? name.transitionProperty ?? 'animation'} on ${target?.tagName.toLowerCase() ?? '?'}${target?.id ? `#${target.id}` : ''}`;
+    });
+}
+
+/**
+ * Waits until the page is settled (see the head of this file). The page counts its
+ * changes and view transitions in `__goldenLastChange` and `__goldenTransitions`
+ * (test/test-page-golden.js drawState); a running animation counts as a change, so
+ * the quiet window starts when the last one ended and catches what its end handler draws.
+ * @param {import('puppeteer').Page} page
+ * @param {() => string[]} inFlight the requests still pending, by name
+ */
+export async function waitSettled(page, inFlight) {
+  const started = performance.now();
+  for (;;) {
+    const { quietFor, transitions, animations } = /** @type {{ quietFor: number, transitions: number, animations: string[] }} */ (await page.evaluate(`(() => {
+      const animations = (${runningAnimations.toString()})();
+      if (animations.length > 0) window.__goldenLastChange = performance.now();
+      return { quietFor: performance.now() - window.__goldenLastChange, transitions: window.__goldenTransitions, animations };
+    })()`));
+    const pending = inFlight();
+    if (pending.length === 0 && transitions === 0 && animations.length === 0 && quietFor >= SETTLE_QUIET_MS) return;
+    if (performance.now() - started > SETTLE_LIMIT_MS) {
+      const named = (/** @type {string[]} */ list) => (list.length > 0 ? `: ${list.join(', ')}` : '');
+      throw new Error(`not settled after ${SETTLE_LIMIT_MS} ms (${pending.length} request(s) in flight${named(pending)}, ${transitions} view transition(s) running, ${animations.length} animation(s) running${named(animations)})`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+}
+
+/**
  * Turns the body of the page into the master text. Runs in the page, so it
  * sees nothing of this module but its own source.
  * @returns {string}
@@ -121,7 +166,7 @@ export function serializeDocument() {
   // own address (a pairing link, a feed URL, an OAuth redirect URI) would draw it into
   // the master. The address is one fixed name instead.
   const unhost = (/** @type {string} */ value) => value.split(location.host).join('golden.host');
-  // The router's error card shows the stack under "technical details" (public/router.js):
+  // The router's error card shows the stack under "technical details" (public/shell/router/error-card.ts):
   // function names and columns of the minified bundle, which move with every build of
   // api.js or the page. A text with a frame of this origin keeps its message, the frames
   // become one mark.
@@ -167,7 +212,7 @@ export function serializeDocument() {
         // field before the calendar's filter button is 24 px wider on the
         // Linux runner than on macOS. Where they land under the real sheets
         // is the computed-style master's business.
-        // The detail view's popover (components/detail-view.js) is one too, without
+        // The detail view's popover (components/detail-view.ts) is one too, without
         // the attribute: placed above its card, its `top` follows every box above
         // the card and its own height, and the meal plan's Saturday card landed
         // 1 px higher on the Linux runner (first CI run of #3197).
@@ -255,14 +300,14 @@ export async function pinFont(regularUrl, boldUrl) {
 }
 
 /**
- * The modules public/router.js imports for their side effect alone, at its
+ * The modules public/router.ts imports for their side effect alone, at its
  * top: they register a custom element every page may draw without importing
  * it. Today `<yuvomi-datepicker>`; without it every date field of a master
  * was an empty element whose `.value` read undefined, and the meal-plan
  * import never asked for its preview (#3286). A new `import '/...'` at the
  * top of the router belongs here as well.
  */
-export const ROUTER_COMPONENTS = ['/components/datepicker.js'];
+export const ROUTER_COMPONENTS = ['/components/datepicker/index.js'];
 
 /**
  * Sets in the page what the router sets before a page's first render and
@@ -304,7 +349,7 @@ export async function prepareRouterContext(apiPath, i18nPath, zonePath, shellPat
 }
 
 /**
- * What the router sets once a page's render resolved (public/router.js
+ * What the router sets once a page's render resolved (public/shell/router/render-page.ts
  * applyModuleReadonly(), #467): `html[data-module-readonly]` while the user
  * may only read the page's module. layout.css hides the page FAB under it;
  * without it the masters of every read-only state recorded a FAB the app
@@ -477,7 +522,7 @@ export function serializeComputedStyle(props, inherited) {
   if (root) {
     walk(root, null, 0);
     // Dialogs a state opens live outside the root, and so does the desktop detail view:
-    // components/detail-view.js puts its popover on the body, not in a dialog, and the
+    // components/detail-view.ts puts its popover on the body, not in a dialog, and the
     // detail states drew the style master of the page without it (Codex on #3197).
     for (const dialog of document.querySelectorAll('body > dialog, body > .detail-popover')) walk(dialog, null, 0);
   } else {

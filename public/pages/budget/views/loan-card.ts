@@ -4,11 +4,11 @@
 
 import { html, nothing } from 'lit-html';
 import { t, getNumberFormat } from '/i18n.js';
-import { dateText } from '/utils/date-format.js';
+import { dateText } from '/utils/date-format.ts';
 import { todayKey } from '/shared/date.ts';
 import { foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
-import { rowMenuHtml } from '/utils/row-action.js';
+import { rowMenuHtml } from '/utils/row-action.ts';
 import { state } from '../state.ts';
 import { readOnly } from '../read-only.ts';
 import { formatLoanAmount, formatMonthLabel, isBorrowedLoan, loanBudgetEquivalent } from '../format.ts';

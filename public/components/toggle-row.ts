@@ -8,11 +8,11 @@
  *          use these rows as well, so they are a shared component, not part of the settings.
  *          The rows are strings because their callers still build markup as strings; they
  *          move to lit-html with those callers.
- * Dependencies: /nav-icons.js (module icons), /utils/html.ts, /utils/color.js, /utils/html-attrs.ts.
+ * Dependencies: /nav-icons.js (module icons), /utils/html.ts, /utils/color.ts, /utils/html-attrs.ts.
  */
-import { moduleIconHTML } from '/nav-icons.js';
+import { moduleIconHTML } from '/nav-icons.ts';
 import { esc } from '/utils/html.ts';
-import { getReadableTextColor, safeHexColor } from '/utils/color.js';
+import { getReadableTextColor, safeHexColor } from '/utils/color.ts';
 import { attrsHtml, type AttrValue } from '/utils/html-attrs.ts';
 
 export interface ToggleRowOptions {
@@ -67,7 +67,7 @@ export function toggleRowHtml({
   const iconHtml = icon ? moduleIconHTML(icon) : '';
   // The ink is computed, not set. `--color-ink-on-vivid` holds for CURATED tones whose
   // lightness is known; a freely chosen colour has no guaranteed ink. The avatar stack
-  // (components/user-multi-select.js) does the same computation, and two answers to the same
+  // (components/user-multi-select.ts) does the same computation, and two answers to the same
   // question would be the split that #891 cleaned up in three places.
   const swatchHex = swatchColor ? safeHexColor(swatchColor) : null;
   const swatchHtml = swatchHex

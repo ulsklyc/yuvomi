@@ -13,7 +13,7 @@
 
 import { html, nothing } from 'lit-html';
 import { directive } from 'lit-html/directive.js';
-import { compositionModeClass } from '/utils/page-layout.js';
+import { compositionModeClass } from '/utils/page-layout.ts';
 import { ElementAttributes } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 

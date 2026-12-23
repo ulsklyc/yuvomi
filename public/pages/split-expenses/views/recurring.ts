@@ -6,12 +6,12 @@
 import { api } from '/api.js';
 import { whenModalClosed } from '/components/modal.js';
 import { t } from '/i18n.js';
-import { dateText } from '/utils/date-format.js';
+import { dateText } from '/utils/date-format.ts';
 import { html, nothing } from 'lit-html';
 import { foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
-import { rowActionHtml } from '/utils/row-action.js';
-import { swapContent } from '/utils/content-swap.js';
+import { rowActionHtml } from '/utils/row-action.ts';
+import { swapContent } from '/utils/content-swap.ts';
 import { state, splitState, splitHooks } from '../state.ts';
 import { categoryDot, money } from '../common.ts';
 import { frequencyLabel, mayActOnRecurring, recurringIsFailing } from '../recurring-model.ts';

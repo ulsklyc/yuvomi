@@ -4,8 +4,8 @@
  */
 
 import { t, formatDayMonth, formatMonthYear } from '/i18n.js';
-import { syncPeriodReset } from '/utils/period-stepper.js';
-import { dateText } from '/utils/date-format.js';
+import { syncPeriodReset } from '/utils/period-stepper.ts';
+import { dateText } from '/utils/date-format.ts';
 import { calHooks, calState, state } from './state.ts';
 import type { CalendarView } from './state.ts';
 import { MOBILE_MEDIA_QUERY, MONTH_NAMES, VIEW_LABELS } from './constants.ts';

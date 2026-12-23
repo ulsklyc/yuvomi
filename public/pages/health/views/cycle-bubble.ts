@@ -6,10 +6,10 @@
 import { html, nothing, svg } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
 import { t } from '/i18n.js';
-import { dateText, dateRangeText } from '/utils/date-format.js';
+import { dateText, dateRangeText } from '/utils/date-format.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { todayKey } from '/shared/date.ts';
-import { weekdayIndex } from '/utils/health-meds.js';
+import { weekdayIndex } from '/utils/health-meds.ts';
 import { SYMPTOM_TYPES, symptomType, PHASE, cycleRing, MIN_HISTORY_GAPS, isTypicalCycleLength, predictSymptomLikelihood, peakPainDay, daysBetween } from '/shared/health-cycle.js';
 import { fmtNum } from '../format.ts';
 import { CYCLE_PHASE_COLOR, CYCLE_PHASE_LABEL_KEYS, CYCLE_WEEKDAY_LABEL_KEYS, cycle, cycleOpenPeriod, cycleSettings, isOwnCycleView } from './cycle-model.ts';

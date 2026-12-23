@@ -3,8 +3,8 @@
  */
 
 import { t } from '/i18n.js';
-import { mayTransferPantryToShopping } from '/utils/kitchen-transfer.js';
-import { setBulkPill, clearBulkPill } from '/utils/bulk-pill.js';
+import { mayTransferPantryToShopping } from '/utils/kitchen-transfer.ts';
+import { setBulkPill, clearBulkPill } from '/utils/bulk-pill.ts';
 import { state } from '../state.ts';
 import { lowProducts } from '../products.ts';
 import { sendToShopping } from '../to-shopping.ts';

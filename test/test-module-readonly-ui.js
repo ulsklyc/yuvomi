@@ -77,9 +77,9 @@ globalThis.customElements = globalThis.customElements ?? { define() {}, get() {}
 const { installMiniDom } = await import('./mini-dom.js');
 const miniDomAbraeumen = installMiniDom();
 
-const { setPermissions, clearPermissions } = await import('../public/permissions.js');
-const { canEditTaskDefinition } = await import('../public/utils/task-fields.js');
-const { __test: detail } = await import('../public/components/task-detail.js');
+const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
+const { canEditTaskDefinition } = await import('../public/utils/task-fields.ts');
+const { __test: detail } = await import('../public/components/task-detail.ts');
 const { renderMarkdownLight } = await import('../public/utils/html.ts');
 const { __test: tasks } = await import('../public/pages/tasks/index.ts');
 // The test hooks take partial rows on purpose, as they did when the page was untyped JS; the parts themselves are typed.
@@ -112,7 +112,7 @@ const { healthState: healthPageState } = await import('../public/pages/health/st
 const { handleDose, handlePrnDose } = await import('../public/pages/health/views/meds-doses.ts');
 const { handleOverviewDose } = await import('../public/pages/health/views/overview-tiles.ts');
 const { todayKey } = await import('../public/shared/date.ts');
-const { requireFastingWrite } = await import('../public/components/fasting-controls.js');
+const { requireFastingWrite } = await import('../public/components/fasting-controls.ts');
 
 /** Ein Modul auf 'read' stellen und danach wieder aufräumen. */
 function withAccess(modules, fn) {
@@ -973,7 +973,7 @@ test('eine Geld-Anfrage in der Liste: Betrag in Geld, nicht in Punkten - und nur
 test('Taschengeld: ein Betrag ueberlebt den Rundlauf durch das Feld, in jeder waehlbaren Waehrung', async () => {
   const { CURRENCY_CODES } = await import('../public/shared/currency-codes.ts');
   const { minorUnit, parseMoneyToMinor } = await import('../server/services/split-expenses.js');
-  const { toDecimalString, currencyFractionDigits } = await import('../public/utils/money.js');
+  const { toDecimalString, currencyFractionDigits } = await import('../public/utils/money.ts');
   assert.ok(CURRENCY_CODES.length >= 20, 'die Liste der Waehrungen ist da');
   const vorher = rewards.state.money;
   const abweichend = [];
@@ -5725,7 +5725,7 @@ test('Kanon R5: Aufgabenkarte nennt die Aufgabe an Bearbeiten, Ablegen und Teila
 });
 
 test('Kanon R5: "Teilaufgabe hinzufuegen" traegt kein "+" im Text - beide Knoepfe bringen das Plus-Icon mit', async () => {
-  // In der Detailansicht (task-detail.js) stand das Icon neben einem Text, der
+  // In der Detailansicht (task-detail.ts) stand das Icon neben einem Text, der
   // selbst mit "+ " begann: "+ + Teilaufgabe hinzufuegen".
   const { readdirSync, readFileSync } = await import('node:fs');
   const dir = new URL('../public/locales/', import.meta.url);

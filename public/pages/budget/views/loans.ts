@@ -4,15 +4,15 @@
 
 import { html, nothing } from 'lit-html';
 import { api } from '/api.js';
-import { wireTablist } from '/utils/tablist.js';
-import { attachSegmentIndicator } from '/utils/segment-indicator.js';
+import { wireTablist } from '/utils/tablist.ts';
+import { attachSegmentIndicator } from '/utils/segment-indicator.ts';
 import { t } from '/i18n.js';
 import { foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
-import { LOAN_SORTS, DEFAULT_LOAN_SORT, normalizeLoanSort, sortLoans, groupLoans } from '/utils/loan-order.js';
-import { rowMenuHtml } from '/utils/row-action.js';
-import { metricGlanceHtml } from '/utils/metric-glance.js';
-import { emptyStateHTML } from '/utils/empty-state.js';
+import { LOAN_SORTS, DEFAULT_LOAN_SORT, normalizeLoanSort, sortLoans, groupLoans } from '/utils/loan-order.ts';
+import { rowMenuHtml } from '/utils/row-action.ts';
+import { metricGlanceHtml } from '/utils/metric-glance.ts';
+import { emptyStateHTML } from '/utils/empty-state.ts';
 import { LOAN_SORT_KEY } from '../constants.ts';
 import { state, budgetMod, budgetHooks } from '../state.ts';
 import { readOnly } from '../read-only.ts';
@@ -27,7 +27,7 @@ import { openBudgetModal } from '../dialogs/entry-form.ts';
 import { openLoanReport } from '../dialogs/loan-report.ts';
 import { optionalAttr } from '../attrs.ts';
 import type { BudgetEntry, BudgetLoan, LoanPayment } from '../types.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 type TargetEvent = Event & { target: any; currentTarget: any };
 

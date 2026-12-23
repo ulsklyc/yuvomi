@@ -4,7 +4,7 @@
 
 import type { BudgetPageState, BudgetModuleState, BudgetHooks } from './types.ts';
 import { todayKey } from '/shared/date.ts';
-import { createLatestResponseApplier } from '/utils/document-folder-delete.js';
+import { createLatestResponseApplier } from '/utils/document-folder-delete.ts';
 
 // --------------------------------------------------------
 // State

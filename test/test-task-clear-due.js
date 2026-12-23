@@ -42,10 +42,10 @@ g.document.documentElement.classList = {
   toggle() {}, add() {}, remove() {}, contains() { return false; },
 };
 
-const { dueClearBody, ownRemindAts, sentRemindAts, clearTaskDue } = await import('../public/utils/task-due.js');
-const { openTaskDetail, __test: detail } = await import('../public/components/task-detail.js');
+const { dueClearBody, ownRemindAts, sentRemindAts, clearTaskDue } = await import('../public/utils/task-due.ts');
+const { openTaskDetail, __test: detail } = await import('../public/components/task-detail.ts');
 const { __test: tasks } = await import('../public/pages/tasks/index.ts');
-const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
 
 const TASK = { id: 7, title: 'Stromrechnung bezahlen', status: 'open', visibility: 'all', created_by: 2, subtasks: [],
   due_date: '2026-11-13', due_time: '18:00', countdown: 1 };

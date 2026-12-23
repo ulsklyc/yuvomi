@@ -17,7 +17,7 @@ import {
   accessScopeSql, activeAccountSql, deactivatedAtColumnSql, householdMemberSql, isActiveAccount,
   memberPositionSql,
 } from '../services/household-members.js';
-import { isDisplayAccount } from '../services/display-accounts.js';
+import { endPairingCodesIssuedBy, isDisplayAccount } from '../services/display-accounts.js';
 import { endDevicePairingCodes } from '../services/device-pairing.js';
 import { birthDateInput, deleteBirthdayArtifacts, placeholderBirthDate, syncBirthdayArtifacts, validateYearUnknown } from '../services/birthdays.js';
 import {
@@ -31,6 +31,7 @@ import { accountIdsByEmail } from '../utils/email-match.js';
 import { actorForAccount, authorize } from '../authorize/index.ts';
 import { MAX_AVATAR_DATA_LENGTH } from '../utils/avatar-limits.js';
 import * as passkeys from '../services/passkeys.js';
+import { inviteService } from '../services/invites.js';
 
 type SyncFamilyMemberArtifactsOptions = {
   displayName?: string | null;
@@ -77,7 +78,7 @@ export function householdSize(database: ReturnType<typeof db.get>) {
 
 /**
  * Die Namen, aus denen der Client gleiche Initialen aufloest (#1464,
- * public/utils/initials.js): Linda Johnson und Leo Johnson tragen sonst beide
+ * public/utils/initials.ts): Linda Johnson und Leo Johnson tragen sonst beide
  * "LJ". Die Liste reist an jeder Auth-Antwort mit, wie `householdSize`, damit
  * JEDE Avatar-Scheibe dieselbe Antwort gibt - auch die eines Aufrufers, der nur
  * einen Namen in der Hand hat.
@@ -202,7 +203,7 @@ export function publicUser(row: any) {
     // Position in der Haushaltsreihenfolge (#1644), `null` fuer ein nicht
     // platziertes Mitglied und fuer jedes Konto, das kein Mitglied ist. Kommt
     // aus `memberPositionSql()` und nie als rohe Spalte: der Vergleich im
-    // Browser (public/utils/member-order.js) liest dieses Feld.
+    // Browser (public/utils/member-order.ts) liest dieses Feld.
     sort_order: row.sort_order ?? null,
     // Ob dieses Konto ein Haushaltsmitglied ist - die Menge, die
     // `/family/members` zeigt und die allein eine Position haben kann. Die
@@ -505,6 +506,23 @@ export function invalidateUserSessions(userId: number, exceptSid: string, databa
   // fuenf Minuten in der Welt. Er zaehlt nicht mit: `ended` nennt, was lief.
   endDevicePairingCodes(database, userId);
   return ended;
+}
+
+/**
+ * Widerruft, was nur ein Administrator ausstellen darf und was das Konto noch
+ * in der Hand haelt: Tokens, die als ein ANDERES Konto handeln, offene
+ * Einladungen und offene Kopplungscodes fuer Wandtabletts. Das Gegenstueck zur Herabstufung, in ihrer Transaktion. Das
+ * eigene Token bleibt: es handelt als das Konto selbst, mit dessen Rolle.
+ *
+ * Das Deaktivieren raeumt weiter ab (services/user-removal.js).
+ */
+export function revokeIssuedAccess(database: ReturnType<typeof db.get>, userId: number) {
+  database.prepare(`
+    UPDATE api_tokens SET revoked_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+     WHERE created_by = ? AND COALESCE(subject_user_id, created_by) != ? AND revoked_at IS NULL
+  `).run(userId, userId);
+  inviteService.revokeOpenBy(database, userId);
+  endPairingCodesIssuedBy(database, userId);
 }
 
 /**

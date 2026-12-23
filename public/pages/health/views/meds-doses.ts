@@ -5,17 +5,17 @@
 
 import { api } from '/api.js';
 import { t, formatTime } from '/i18n.js';
-import { dateText } from '/utils/date-format.js';
+import { dateText } from '/utils/date-format.ts';
 import { html, nothing } from 'lit-html';
 import { foreign } from '/utils/lit-draw.ts';
 import { offerUndo } from '/utils/ux.js';
 import { addLocalDays, todayKey } from '/shared/date.ts';
 import { zonedDateKey } from '/shared/timezone.ts';
 import { confirmModal, refocusAfterRender } from '/components/modal.js';
-import { rowMenuHtml } from '/utils/row-action.js';
-import { computeDueDoses, computeAdherence, medicationCountsToday, prnDoseState, splitRemaining, toLocalStamp, parseLogInstant, createDoseAttempts } from '/utils/health-meds.js';
-import { cardEmptyRowHtml } from '/utils/empty-state.js';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { rowMenuHtml } from '/utils/row-action.ts';
+import { computeDueDoses, computeAdherence, medicationCountsToday, prnDoseState, splitRemaining, toLocalStamp, parseLogInstant, createDoseAttempts } from '/utils/health-meds.ts';
+import { cardEmptyRowHtml } from '/utils/empty-state.ts';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { healthState, healthHooks } from '../state.ts';
 import type { MedicationRow, MedicationLogRow } from '../types.ts';
 import { fmtNum } from '../format.ts';
@@ -23,7 +23,7 @@ import { canEditFor, readOnly } from '../access.ts';
 import { allLogsInRange, allSchedules, findLogForDose, meds } from './meds-model.ts';
 import { overview } from './overview-model.ts';
 import { reportError } from '../reload.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 export function dueTodayMarkup() {
   const today = todayKey();

@@ -5,6 +5,7 @@
 import express from 'express';
 import { validateRequest } from '../../api/validate-request.ts';
 import * as db from '../../db.js';
+import { refuseScopedCredential } from '../../middleware/require-admin.js';
 import { withTx } from '../../db/tx.ts';
 import * as icsExport from '../../services/ics-export.js';
 import * as holidays from '../../services/holidays.js';
@@ -13,7 +14,7 @@ import { getUserId, feedUrl } from './helpers.js';
 const router = express.Router();
 
 // GET /api/v1/calendar/feed → aktueller Feed-Status
-router.get('/feed', validateRequest(), (req, res) => {
+router.get('/feed', refuseScopedCredential, validateRequest(), (req, res) => {
   const token = icsExport.getFeedToken(db.get(), getUserId(req));
   if (!token) return res.json({ data: null });
   const showAssignees = icsExport.getFeedShowAssignees(db.get(), getUserId(req));
@@ -22,7 +23,7 @@ router.get('/feed', validateRequest(), (req, res) => {
 });
 
 // PUT /api/v1/calendar/feed → personal feed options (#482, D#1965)
-router.put('/feed', validateRequest(), (req, res) => {
+router.put('/feed', refuseScopedCredential, validateRequest(), (req, res) => {
   // At least one of the two, each a boolean: the schema refuses anything else
   // in front (CalendarFeedOptionsInput, #2810).
   const { showAssignees, includeBirthdays } = req.body;
@@ -38,13 +39,13 @@ router.put('/feed', validateRequest(), (req, res) => {
 });
 
 // POST /api/v1/calendar/feed/regenerate → neuen Token erzeugen
-router.post('/feed/regenerate', validateRequest(), (req, res) => {
+router.post('/feed/regenerate', refuseScopedCredential, validateRequest(), (req, res) => {
   const token = icsExport.regenerateFeedToken(db.get(), getUserId(req));
   res.json({ data: { token, url: feedUrl(req, token) } });
 });
 
 // DELETE /api/v1/calendar/feed → Feed deaktivieren
-router.delete('/feed', validateRequest(), (req, res) => {
+router.delete('/feed', refuseScopedCredential, validateRequest(), (req, res) => {
   icsExport.clearFeedToken(db.get(), getUserId(req));
   res.json({ data: { token: null } });
 });

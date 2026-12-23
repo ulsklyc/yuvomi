@@ -1587,6 +1587,7 @@
         "intervalMonthly": "每月",
         "intervalWeekly": "每週",
         "intervalYearly": "每年",
+        "seriesEndDateLabel": "結束於（選填）",
         "confirmFirstLabel": "確認後再記帳",
         "confirmFirstHint": "每筆生成的記帳都會等待你確認。在此之前它顯示在列表中，但不計入任何合計；確認時可以調整金額和日期。",
         "confirmFirstHintSingle": "這筆記錄會等待你確認。在此之前它會顯示在清單中，但不計入任何總額；確認時可以調整金額和日期。",
@@ -2338,7 +2339,7 @@
         "apiTokenNeverExpires": "不過期",
         "apiTokenLastUsed": "上次使用",
         "apiTokenNeverUsed": "從未使用",
-        "apiTokenScopeHint": "選擇令牌可以讀取或變更的內容。關閉後，它可以做所選的人能做的一切。",
+        "apiTokenScopeHint": "選擇令牌可以讀取或變更的內容。此時，僅限管理員的設定仍不對它開放。關閉後，它可以做所選的人能做的一切。",
         "apiTokenScopeFull": "完全存取（不限制）",
         "apiTokenScopeLimit": "限制為所選模組",
         "apiTokenScopeRead": "讀取",
@@ -3678,6 +3679,8 @@
         "memberErrorGone": "此成員已不存在。",
         "memberErrorSsoEmailRequired": "僅限 SSO 的帳號需要電子郵件地址，首次 SSO 登入才能找到它。",
         "memberErrorSsoEmailAmbiguous": "其他成員已使用此電子郵件地址。SSO 無法區分這些帳號。",
+        "backupSchedulerFailedPushTitle": "備份失敗",
+        "backupSchedulerFailedPushBody": "自動備份未執行。請在{{path}}中查看原因。",
         "twoFactorAlreadyEnabled": "兩步驗證已經啟用。請重新載入頁面查看目前狀態。",
         "twoFactorSetupExpired": "設定已逾時。請取消後重新開始。",
         "oidcLinkErrorNotConfigured": "此伺服器已不再設定 SSO。",
@@ -3691,6 +3694,7 @@
         "icsErrorPrivateAddress": "該網址位於私人網路中，基於安全考量不會取得。請使用可公開存取的網址。",
         "icsErrorHttpStatus": "該網址沒有提供日曆（回應 {{status}}）。請檢查網址或稍後再試。",
         "icsErrorTooLarge": "該網址的日曆超過 {{limit_mb}} MB，無法取得。",
+        "icsErrorTooManyEvents": "日曆包含過多活動或重複項目，未匯入。",
         "backupRestoreErrorFileEmpty": "所選檔案是空的。請選擇 Yuvomi 下載的備份檔案。這裡沒有任何變更。",
         "backupRestoreErrorNotYuvomi": "這個檔案是資料庫，但不是 Yuvomi 的。請選擇 Yuvomi 下載的備份檔案。這裡沒有任何變更。",
         "backupRestoreErrorNewerVersion": "這份備份來自較新版本的 Yuvomi。請先更新 Yuvomi，再進行還原。這裡沒有任何變更。",
@@ -3705,7 +3709,9 @@
         "remoteErrorStatus": "伺服器回應的狀態為 {{status}}。",
         "remoteErrorUnreachable": "無法連線到伺服器。請檢查位址以及伺服器是否正在執行。",
         "remoteErrorFailed": "對伺服器的請求失敗。",
-        "caldavErrorAccountChanged": "此帳戶剛在其他地方被變更。請再儲存一次。"
+        "caldavErrorAccountChanged": "此帳戶剛在其他地方被變更。請再儲存一次。",
+        "caldavErrorAccountGone": "此 CalDAV 帳戶已不存在。",
+        "outlookErrorAccountGone": "此 Outlook 帳戶已不存在。"
     },
     "login": {
         "tagline": "歡迎回來。你的家，盡在一處。",
@@ -3742,7 +3748,8 @@
         "ssoOnlyHint": "登入此家庭僅透過 SSO 進行。",
         "guestPasswordLogin": "以訪客身份用密碼登入",
         "accountCannotSignIn": "此帳戶無法登入，請聯絡您家庭的管理員。",
-        "invalidCredentialsAskAdmin": "使用者名稱或密碼錯誤。忘記密碼了嗎？家庭管理員可以為你設定新密碼。"
+        "invalidCredentialsAskAdmin": "使用者名稱或密碼錯誤。忘記密碼了嗎？家庭管理員可以為你設定新密碼。",
+        "pairWallTablet": "將此裝置配對為壁掛平板"
     },
     "setup": {
         "title": "歡迎使用 Yuvomi",
@@ -3833,6 +3840,8 @@
         "titlePlaceholder": "例如：義大利麵卡邦尼",
         "notesLabel": "備註",
         "notesPlaceholder": "可選...",
+        "preparationLabel": "作法",
+        "preparationPlaceholder": "每行一個步驟",
         "urlLabel": "食譜連結",
         "urlPlaceholder": "https://...",
         "ingredientsLabel": "材料",

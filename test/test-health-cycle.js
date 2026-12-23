@@ -1823,7 +1823,7 @@ test('peakPainDay: null, wenn Schmerz-Symptome nie gradiert wurden', () => {
 // Programm gefahren, nicht als Text gelesen; Mini-DOM und Rechte baut jeder
 // Test selbst und raeumt sie ab.
 const { installMiniDom } = await import('./mini-dom.js');
-const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
 const { __test: healthPage } = await import('../public/pages/health/index.ts');
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeElement */
@@ -2098,7 +2098,7 @@ test('R17 E10: "Weitere Angaben" startet offen, sobald dort ein Wert steht - und
  * Tipps tief in den Einstellungen, ohne Weg aus der Gesundheit. Das Menue der
  * Personenwahl fuehrt in der eigenen Ansicht zur Standard-Sichtbarkeit. */
 test('R21 D7: das Menue der Personenwahl fuehrt zur Frage "Wer sieht das?"', async () => {
-  const { personSwitcherMarkup } = await import('../public/utils/health-person-switcher.js');
+  const { personSwitcherMarkup } = await import('../public/utils/health-person-switcher.ts');
   const members = [{ id: 1, display_name: 'Linda' }, { id: 2, display_name: 'Alex' }];
   const own = personSwitcherMarkup(members, 1, 1, { menuId: 'm', label: 'Person' });
   assert.match(own, /<a role="menuitem" class="popover-menu__item health-person-switcher__who" href="\/settings\/modules\/health\?option=settings\.healthVisibilityTitle" data-health-who>/);

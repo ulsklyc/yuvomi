@@ -5,7 +5,7 @@
 import { api } from '/api.js';
 import { selectModal, refocusAfterRender } from '/components/modal.js';
 import { t } from '/i18n.js';
-import { setBulkPill, clearBulkPill } from '/utils/bulk-pill.js';
+import { setBulkPill, clearBulkPill } from '/utils/bulk-pill.ts';
 import { docState, state } from './state.ts';
 import { readOnly, mayManage } from './access.ts';
 import { stillShown } from './common.ts';
@@ -15,7 +15,7 @@ import { reportError } from './errors.ts';
 import { renderAll } from './views/frame.ts';
 import { renderDocuments, filteredDocuments } from './views/list.ts';
 import { syncToolsMenu } from './views/tools-menu.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 // --------------------------------------------------------
 // Auswahl-Modus (opt-in Bulk) — folgt der Kontakte-Grammatik

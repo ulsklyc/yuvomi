@@ -4,16 +4,16 @@
 
 import type { Birthday } from '../types.ts';
 import { stagger } from '/utils/ux.js';
-import { wireSwipeRows, maybeShowSwipeHint } from '/utils/swipe-row.js';
+import { wireSwipeRows, maybeShowSwipeHint } from '/utils/swipe-row.ts';
 import { t, formatMonthYear } from '/i18n.js';
-import { dateText } from '/utils/date-format.js';
+import { dateText } from '/utils/date-format.ts';
 import { html, nothing } from 'lit-html';
 import { draw, foreign } from '/utils/lit-draw.ts';
-import { rowMenuHtml } from '/utils/row-action.js';
-import { readRowHintHtml } from '/utils/read-row.js';
-import { renderSkeletonList } from '/utils/skeleton.js';
-import { redrawList } from '/utils/list-motion.js';
-import { emptyStateHTML as sharedEmptyStateHTML, searchEmptyHTML } from '/utils/empty-state.js';
+import { rowMenuHtml } from '/utils/row-action.ts';
+import { readRowHintHtml } from '/utils/read-row.ts';
+import { renderSkeletonList } from '/utils/skeleton.ts';
+import { redrawList } from '/utils/list-motion.ts';
+import { emptyStateHTML as sharedEmptyStateHTML, searchEmptyHTML } from '/utils/empty-state.ts';
 import { state, birthdaysHooks } from '../state.ts';
 import { readOnly, CAKE_SVG, ageMeta, countdownLabel, countdownChip, photoAvatar } from '../common.ts';
 import { filteredBirthdays } from '../data.ts';

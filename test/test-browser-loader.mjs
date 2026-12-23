@@ -379,7 +379,7 @@ const STUBS = {
     export const rememberFocus = () => null;
     export const restoreFocusAfterClose = () => {};
   `,
-  '/components/detail-view.js': `
+  '/components/detail-view.ts': `
     // Tests, die pruefen wollen, WELCHE Bedienelemente ein Aufrufer anbietet -
     // die Statusknoepfe der Aufgaben-Leseansicht etwa -, setzen
     // globalThis.__openDetailView und bekommen die Optionen in die Hand,
@@ -492,7 +492,7 @@ const STUBS = {
   // echte statt des Stubs darueber; test:motion faehrt sie ungestubbt.
   // Suiten, die pruefen wollen, OB und WIE eine Seite den Uebergang anfragt,
   // setzen globalThis.__motionStub = (name, ...args) => {}.
-  '/utils/content-swap.js': `
+  '/utils/content-swap.ts': `
     export const SWAP_SHIFT_PX = 8;
     export const SWAP_FROM_OPACITY = 0.4;
     export function swapContent(host, update, opts = {}) {
@@ -509,7 +509,7 @@ const STUBS = {
       return { transition: false, finished: Promise.resolve() };
     }
   `,
-  '/utils/list-motion.js': `
+  '/utils/list-motion.ts': `
     export function redrawList(host, render, opts = {}) {
       globalThis.__motionStub?.('redrawList', host, opts);
       render();
@@ -548,7 +548,7 @@ const STUBS = {
         : String(value ?? '')
     );
   `,
-  '/utils/sortable.js': `
+  '/utils/sortable.ts': `
     // Suiten, die pruefen wollen, WORAUF eine Seite das Ziehen ueberhaupt
     // einhaengt, setzen globalThis.__sortableCalls auf ein Array und bekommen
     // je Aufruf das Element und die Optionen - dasselbe Muster wie __apiStub in
@@ -593,7 +593,7 @@ const STUBS = {
   '/reminders.js': `
     export const refresh = async () => {};
   `,
-  '/components/user-multi-select.js': `
+  '/components/user-multi-select.ts': `
     // Tests, die das Markup einer Personen-Auswahl pruefen, setzen
     // globalThis.__renderUserMultiSelect (etwa auf die echte Komponente).
     export const renderUserMultiSelect = (...args) => globalThis.__renderUserMultiSelect?.(...args) ?? '';
@@ -610,7 +610,7 @@ const STUBS = {
     // setzen globalThis.__sharedSurname auf die echte Funktion; sonst keiner.
     export const sharedSurname = (...args) => globalThis.__sharedSurname?.(...args) ?? '';
   `,
-  '/utils/shopping-categories.js': `
+  '/utils/shopping-categories.ts': `
     export const DEFAULT_CATEGORY_NAME = 'Sonstiges';
     // __categoryLabel: ein Test sieht so, dass die Seite den Namen hierher reicht (test-shopping-page.js).
     export const categoryLabel = (category) => globalThis.__categoryLabel?.(category) ?? category?.name ?? String(category ?? '');
@@ -619,13 +619,13 @@ const STUBS = {
   // ueber __renderKitchenTabsBar die ECHTE Funktion ein; sonst bleibt sie still.
   // __setKitchenTabsTrailing ebenso (der Einkauf-Harness zeichnet mit, was die Seite in die Zone legt)
   // und __mountKitchenSearchTrailing (der Vorrats-Harness).
-  '/utils/kitchen-tabs.js': `
+  '/utils/kitchen-tabs.ts': `
     export const renderKitchenTabsBar = (...args) => globalThis.__renderKitchenTabsBar?.(...args);
     export const refreshKitchenBadges = () => {};
     export const setKitchenTabsTrailing = (...args) => globalThis.__setKitchenTabsTrailing?.(...args);
     export const mountKitchenSearchTrailing = (...args) => globalThis.__mountKitchenSearchTrailing?.(...args);
   `,
-  '/utils/pwa-install.js': `
+  '/utils/pwa-install.ts': `
     export const getPwaInstallState = () => ({
       installed: false,
       ios: false,
@@ -646,8 +646,8 @@ const STUBS = {
   // showToast ist ein Modul (utils/toast-show.js), keine Shell-Funktion; die
   // Suiten pruefen Rueckmeldungen aber am window.yuvomi.showToast-Stub. Der
   // Rest des Moduls bleibt echt (test:toast-show laedt es relativ, ungestubbt).
-  '/utils/toast-show.js': `
-    export * from '${new URL('../public/utils/toast-show.js', import.meta.url).href}';
+  '/utils/toast-show.ts': `
+    export * from '${new URL('../public/utils/toast-show.ts', import.meta.url).href}';
     export const showToast = (...args) => globalThis.window?.yuvomi?.showToast?.(...args);
   `,
   // pdf.js (gevendort) liest im Browser Worker, Canvas und Netz. Ein Test, der

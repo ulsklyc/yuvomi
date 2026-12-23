@@ -1587,6 +1587,7 @@
         "intervalMonthly": "Monthly",
         "intervalWeekly": "Weekly",
         "intervalYearly": "Yearly",
+        "seriesEndDateLabel": "End on (optional)",
         "confirmFirstLabel": "Book only after confirmation",
         "confirmFirstHint": "Every generated booking waits for your confirmation. Until then it shows in the list but counts towards no total - you can adjust amount and date when confirming.",
         "confirmFirstHintSingle": "This booking waits for your confirmation. Until then it shows in the list but counts towards no total - you can adjust amount and date when confirming.",
@@ -2492,7 +2493,7 @@
         "apiTokenNeverExpires": "No expiration",
         "apiTokenLastUsed": "Last used",
         "apiTokenNeverUsed": "Never used",
-        "apiTokenScopeHint": "Choose what the token may read or change. When off, it may do everything the selected person may do.",
+        "apiTokenScopeHint": "Choose what the token may read or change. Settings reserved for administrators then stay closed to it. When off, it may do everything the selected person may do.",
         "apiTokenScopeFull": "Full access (no scoping)",
         "apiTokenScopeLimit": "Limit to selected modules",
         "apiTokenScopeRead": "Read",
@@ -3678,6 +3679,8 @@
         "memberErrorGone": "This member no longer exists.",
         "memberErrorSsoEmailRequired": "An SSO-only account needs an email address so the first SSO sign-in can find it.",
         "memberErrorSsoEmailAmbiguous": "Another member already has this email address. SSO could not tell the accounts apart.",
+        "backupSchedulerFailedPushTitle": "Backup failed",
+        "backupSchedulerFailedPushBody": "The automatic backup did not run. Open {{path}} to see why.",
         "twoFactorAlreadyEnabled": "Two-factor authentication is already enabled. Reload the page to see the current state.",
         "twoFactorSetupExpired": "The setup has expired. Cancel and start it again.",
         "oidcLinkErrorNotConfigured": "SSO is no longer set up on this server.",
@@ -3691,6 +3694,7 @@
         "icsErrorPrivateAddress": "This address is on a private network and is not fetched for security reasons. Use a publicly reachable address.",
         "icsErrorHttpStatus": "The address did not deliver a calendar (response {{status}}). Check the address or try again later.",
         "icsErrorTooLarge": "The calendar at this address is larger than {{limit_mb}} MB and cannot be fetched.",
+        "icsErrorTooManyEvents": "The calendar has too many events or repetitions and is not imported.",
         "backupRestoreErrorFileEmpty": "The selected file is empty. Choose the backup file that Yuvomi downloaded. Nothing was changed here.",
         "backupRestoreErrorNotYuvomi": "The file is a database, but not a Yuvomi one. Choose a backup file that Yuvomi downloaded. Nothing was changed here.",
         "backupRestoreErrorNewerVersion": "This backup comes from a newer version of Yuvomi. Update Yuvomi first, then restore it. Nothing was changed here.",
@@ -3705,7 +3709,9 @@
         "remoteErrorStatus": "The server answered with status {{status}}.",
         "remoteErrorUnreachable": "The server cannot be reached. Check the address and whether the server is running.",
         "remoteErrorFailed": "The request to the server failed.",
-        "caldavErrorAccountChanged": "The account was just changed elsewhere. Please save again."
+        "caldavErrorAccountChanged": "The account was just changed elsewhere. Please save again.",
+        "caldavErrorAccountGone": "This CalDAV account no longer exists.",
+        "outlookErrorAccountGone": "This Outlook account no longer exists."
     },
     "login": {
         "tagline": "Welcome back. Your home in one place.",
@@ -3742,7 +3748,8 @@
         "ssoOnlyHint": "Signing in to this household works exclusively through single sign-on.",
         "guestPasswordLogin": "Guest sign-in with password",
         "accountCannotSignIn": "This account cannot sign in. Please contact your household's administrator.",
-        "invalidCredentialsAskAdmin": "Invalid credentials. Forgot your password? Your household's administrator can set a new one."
+        "invalidCredentialsAskAdmin": "Invalid credentials. Forgot your password? Your household's administrator can set a new one.",
+        "pairWallTablet": "Pair this device as a wall tablet"
     },
     "setup": {
         "title": "Welcome to Yuvomi",
@@ -3951,6 +3958,8 @@
         "titlePlaceholder": "e.g. Pasta Carbonara",
         "notesLabel": "Notes",
         "notesPlaceholder": "Optional...",
+        "preparationLabel": "Preparation",
+        "preparationPlaceholder": "One step per line",
         "urlLabel": "Recipe link",
         "urlPlaceholder": "https://...",
         "ingredientsLabel": "Ingredients",

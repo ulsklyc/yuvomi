@@ -7,11 +7,11 @@ import { t, getLocale } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { draw } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
-import { collapseRow } from '/utils/list-motion.js';
-import { formatMoney } from '/utils/money.js';
-import { isNavModuleReadOnly } from '/permissions.js';
-import { categoryPaint } from '/utils/budget-category-colors.js';
-import { budgetCategoryLabel } from '/utils/category-labels.js';
+import { collapseRow } from '/utils/list-motion.ts';
+import { formatMoney } from '/utils/money.ts';
+import { isNavModuleReadOnly } from '/permissions.ts';
+import { categoryPaint } from '/utils/budget-category-colors.ts';
+import { budgetCategoryLabel } from '/utils/category-labels.ts';
 import { state, splitState } from './state.ts';
 import type { Settlement, SplitDebt, SplitGroup } from './types.ts';
 

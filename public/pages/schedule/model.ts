@@ -3,7 +3,7 @@
  */
 
 import { t, formatDayMonth, getNumberFormat } from '/i18n.js';
-import { shiftTimeText } from '/utils/date-format.js';
+import { shiftTimeText } from '/utils/date-format.ts';
 import { todayKey, addLocalDays, parseLocalDateKey } from '/shared/date.ts';
 import { scheduleMod } from './state.ts';
 import type { ShiftType, SchedulePattern, ScheduleEntry, PatternDay } from './types.ts';

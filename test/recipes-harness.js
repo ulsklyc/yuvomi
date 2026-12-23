@@ -8,7 +8,10 @@
  *
  * GRENZEN: Das Netz kennt genau die Pfade aus `answers`. Ein anderer WIRFT, und
  * weil die Lader der Seite jeden Fehler fangen, merkt sich `unknown` ihn dazu:
- * withRecipes() scheitert daran, auch wenn die Seite weiterlaeuft. Ob die
+ * withRecipes() scheitert daran, auch wenn die Seite weiterlaeuft. Nur die Zahlen
+ * der Kuechen-Leiste kommen von selbst (`summary`): sie fragt 200 ms nach dem
+ * Zeichnen, also nur in einem Fall, der so lange laeuft. Ihr Abruf steht in
+ * `background`, nicht in `asked` - er gehoert nicht zur Seite. Ob die
  * Detailspalte steht, entscheidet `split`. `opened` sammelt, was openModal()
  * bekam, `closed` die Optionen jedes Schliessens samt dem Dialog (`context`), `sheets` jede Leseansicht, `toasts` jeden Toast. Einen Dialog zeichnet
  * `openDialog()`. `disabled` nennt die abgeschalteten Module. Layout gibt es nicht.
@@ -16,7 +19,7 @@
  * Ausfuehren: keine eigene Suite - Helfer von test-recipes-page.js (Loader
  * test/test-browser-loader.mjs).
  */
-import { setPermissions, clearPermissions } from '../public/permissions.js';
+import { setPermissions, clearPermissions } from '../public/permissions.ts';
 import { installGlobals, settle, stage, PlainEvent } from './overview-harness/stage.js';
 
 export { settle };
@@ -91,6 +94,7 @@ export const PANTRY = {
  *   split?: boolean,
  *   access?: { meals?: Access, pantry?: Access, shopping?: Access },
  *   disabled?: string[],
+ *   summary?: { shopping?: { open?: number }, pantry?: { attention?: number } },
  *   preset?: Record<string, unknown>,
  *   answers?: Record<string, unknown | ((path: string, body?: any) => unknown)>,
  * } & StageOptions} RecipesRenderOptions
@@ -111,7 +115,7 @@ const freshState = () => ({
  */
 export async function renderRecipes({
   recipes = RECIPES, meals = [], pantry = PANTRY, lists = [], search = '', split = true,
-  access = {}, disabled = [], preset = {}, answers = {}, ...stageOptions
+  access = {}, disabled = [], summary = {}, preset = {}, answers = {}, ...stageOptions
 } = {}) {
   /** @type {Array<[string, string]>} */
   const toasts = [];
@@ -148,9 +152,15 @@ export async function renderRecipes({
   const bodies = [];
   /** @type {string[]} */
   const unknown = [];
+  /** @type {string[]} */
+  const background = [];
   /** @param {string} method */
   const call = (method) => async (/** @type {string} */ path, /** @type {unknown} */ body) => {
     const name = method === 'GET' ? String(path) : `${method} ${path}`;
+    if (name.startsWith('/kitchen/summary?')) {
+      background.push(name);
+      return { data: structuredClone(summary) };
+    }
     asked.push(name);
     bodies.push(body);
     if (!(name in all)) {
@@ -171,7 +181,7 @@ export async function renderRecipes({
   /** @type {Array<[any, string]>} */
   const fieldErrors = [];
   // Die ECHTE Kuechen-Leiste (relativ geladen, am Stub des Loaders vorbei).
-  const kitchenTabs = await import('../public/utils/kitchen-tabs.js');
+  const kitchenTabs = await import('../public/utils/kitchen-tabs.ts');
   const restoreHooks = installGlobals({
     __renderKitchenTabsBar: kitchenTabs.renderKitchenTabsBar,
     __mountKitchenSearchTrailing: kitchenTabs.mountKitchenSearchTrailing,
@@ -194,7 +204,7 @@ export async function renderRecipes({
   await settle();
 
   return {
-    container, doc: s.doc, asked, bodies, unknown, opened, closed, sheets, docked, fieldErrors, toasts, state, recipes: page.__test,
+    container, doc: s.doc, asked, bodies, background, unknown, opened, closed, sheets, docked, fieldErrors, toasts, state, recipes: page.__test,
     /** Die Titel der Liste in ihrer Reihenfolge. */
     rows: () => container.querySelectorAll('.recipe-row-item .list-row__name').map((/** @type {FakeElement} */ el) => el.textContent),
     /** Die Detailspalte. */

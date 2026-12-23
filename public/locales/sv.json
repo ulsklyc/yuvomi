@@ -1587,6 +1587,7 @@
         "intervalMonthly": "Månadsvis",
         "intervalWeekly": "Varje vecka",
         "intervalYearly": "Årsvis",
+        "seriesEndDateLabel": "Slutar den (valfritt)",
         "confirmFirstLabel": "Bokför först efter bekräftelse",
         "confirmFirstHint": "Varje skapad post väntar på din bekräftelse. Fram till dess syns den i listan men räknas inte in i någon summa - belopp och datum kan justeras vid bekräftelsen.",
         "confirmFirstHintSingle": "Den här posten väntar på din bekräftelse. Tills dess syns den i listan men räknas inte in i någon summa - du kan justera belopp och datum när du bekräftar.",
@@ -2338,7 +2339,7 @@
         "apiTokenNeverExpires": "Inget utgångsdatum",
         "apiTokenLastUsed": "Senast använd",
         "apiTokenNeverUsed": "Aldrig använd",
-        "apiTokenScopeHint": "Välj vad token får läsa eller ändra. När det är av får den göra allt som den valda personen får.",
+        "apiTokenScopeHint": "Välj vad token får läsa eller ändra. Inställningar som är förbehållna administratörer förblir då stängda för den. När det är av får den göra allt som den valda personen får.",
         "apiTokenScopeFull": "Full åtkomst (ingen begränsning)",
         "apiTokenScopeLimit": "Begränsa till valda moduler",
         "apiTokenScopeRead": "Läsa",
@@ -3678,6 +3679,8 @@
         "memberErrorGone": "Den här medlemmen finns inte längre.",
         "memberErrorSsoEmailRequired": "Ett konto med enbart SSO behöver en e-postadress så att den första SSO-inloggningen hittar det.",
         "memberErrorSsoEmailAmbiguous": "En annan medlem har redan den här e-postadressen. SSO skulle inte kunna skilja kontona åt.",
+        "backupSchedulerFailedPushTitle": "Säkerhetskopieringen misslyckades",
+        "backupSchedulerFailedPushBody": "Den automatiska säkerhetskopieringen kördes inte. Orsaken står i {{path}}.",
         "twoFactorAlreadyEnabled": "Tvåfaktorsinloggning är redan aktiverad. Ladda om sidan för att se aktuellt läge.",
         "twoFactorSetupExpired": "Konfigurationen har gått ut. Avbryt och börja om.",
         "oidcLinkErrorNotConfigured": "SSO är inte längre konfigurerat på den här servern.",
@@ -3691,6 +3694,7 @@
         "icsErrorPrivateAddress": "Den här adressen ligger i ett privat nätverk och hämtas inte av säkerhetsskäl. Använd en offentligt nåbar adress.",
         "icsErrorHttpStatus": "Adressen lämnade ingen kalender (svar {{status}}). Kontrollera adressen eller försök igen senare.",
         "icsErrorTooLarge": "Kalendern på den här adressen är större än {{limit_mb}} MB och kan inte hämtas.",
+        "icsErrorTooManyEvents": "Kalendern innehåller för många händelser eller upprepningar och importeras inte.",
         "backupRestoreErrorFileEmpty": "Den valda filen är tom. Välj säkerhetskopian som Yuvomi laddade ner. Inget har ändrats här.",
         "backupRestoreErrorNotYuvomi": "Filen är en databas, men inte från Yuvomi. Välj en säkerhetskopia som Yuvomi laddade ner. Inget har ändrats här.",
         "backupRestoreErrorNewerVersion": "Den här säkerhetskopian kommer från en nyare version av Yuvomi. Uppdatera Yuvomi först och återställ den sedan. Inget har ändrats här.",
@@ -3705,7 +3709,9 @@
         "remoteErrorStatus": "Servern svarade med status {{status}}.",
         "remoteErrorUnreachable": "Servern kan inte nås. Kontrollera adressen och att servern är igång.",
         "remoteErrorFailed": "Begäran till servern misslyckades.",
-        "caldavErrorAccountChanged": "Kontot ändrades nyss någon annanstans. Spara igen."
+        "caldavErrorAccountChanged": "Kontot ändrades nyss någon annanstans. Spara igen.",
+        "caldavErrorAccountGone": "Det här CalDAV-kontot finns inte längre.",
+        "outlookErrorAccountGone": "Det här Outlook-kontot finns inte längre."
     },
     "login": {
         "tagline": "Välkommen tillbaka. Ditt hem samlat på ett ställe.",
@@ -3742,7 +3748,8 @@
         "ssoOnlyHint": "Inloggning till det här hushållet sker uteslutande via SSO.",
         "guestPasswordLogin": "Gästinloggning med lösenord",
         "accountCannotSignIn": "Det här kontot kan inte logga in. Kontakta administratören för ditt hushåll.",
-        "invalidCredentialsAskAdmin": "Ogiltiga användaruppgifter. Glömt lösenordet? Hushållets administratör kan ange ett nytt."
+        "invalidCredentialsAskAdmin": "Ogiltiga användaruppgifter. Glömt lösenordet? Hushållets administratör kan ange ett nytt.",
+        "pairWallTablet": "Parkoppla den här enheten som väggplatta"
     },
     "setup": {
         "title": "Välkommen till Yuvomi",
@@ -3833,6 +3840,8 @@
         "titlePlaceholder": "ex. Pasta Carbonara",
         "notesLabel": "Notering",
         "notesPlaceholder": "Valfritt...",
+        "preparationLabel": "Tillagning",
+        "preparationPlaceholder": "Ett steg per rad",
         "urlLabel": "Receptlänk",
         "urlPlaceholder": "https://...",
         "ingredientsLabel": "Ingredienser",

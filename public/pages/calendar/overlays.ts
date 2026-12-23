@@ -6,11 +6,11 @@
 import { openModal as openSharedModal } from '/components/modal.js';
 import { t, getLocale, formatTime } from '/i18n.js';
 import { esc } from '/utils/html.ts';
-import { initials } from '/utils/initials.js';
-import { shiftTypeLabel } from '/utils/shift-label.js';
-import { hourOffset } from '/utils/time-grid.js';
-import { getReadableTextColor } from '/utils/color.js';
-import { shiftTimeText, dateText } from '/utils/date-format.js';
+import { initials } from '/utils/initials.ts';
+import { shiftTypeLabel } from '/utils/shift-label.ts';
+import { hourOffset } from '/utils/time-grid.ts';
+import { getReadableTextColor } from '/utils/color.ts';
+import { shiftTimeText, dateText } from '/utils/date-format.ts';
 import { state } from './state.ts';
 import { WASTE_VISIBLE_TYPES_KEY } from './constants.ts';
 import { addDays, timeToMinutes } from './dates.ts';
@@ -432,13 +432,15 @@ export function bandInsetStyle(lanes: number): string {
  * Lage und Breite eines Termins hinter Schichtbaendern: dieselbe Spurformel
  * wie ohne Band, nur in der Restspalte hinter `--band-inset` (calendar.css,
  * aus `--band-lanes`). `start`/`total`: die Aussenraender der Ansicht
- * (Woche 2/4px, Tag 4/14px).
+ * (Woche 2/4px, Tag 4/14px). `inset` zaehlt vom Zeilenanfang, wie das
+ * `inset-inline-start` des Bandes: mit `left` lag der Termin in RTL auf
+ * seinem Band (#3481).
  */
-export function bandedEventBox(layout: ColumnLayout | null, start: number, total: number): { left: string; width: string } {
+export function bandedEventBox(layout: ColumnLayout | null, start: number, total: number): { inset: string; width: string } {
   const cols = layout?.totalCols ?? 1;
   const idx = layout?.colIndex ?? 0;
   return {
-    left: `calc(var(--band-inset) + (100% - var(--band-inset)) * ${idx / cols} + ${start}px)`,
+    inset: `calc(var(--band-inset) + (100% - var(--band-inset)) * ${idx / cols} + ${start}px)`,
     width: `calc((100% - var(--band-inset)) / ${cols} - ${total}px)`,
   };
 }

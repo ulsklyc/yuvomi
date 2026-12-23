@@ -2,7 +2,7 @@
  * Vite 8 build of the web app (Phase 1a, section D; docs/plans/2026-11-08-phase-1a-plan.md).
  * public/ stays the source (E9), dist/ is the output the server serves.
  * What is bundled: index.html with its module scripts, the pages behind
- * `import.meta.glob` in router.js and everything they import, plus the three
+ * `import.meta.glob` in shell/router/page-loader.ts and everything they import, plus the three
  * facades. What is copied by name: scripts/build/static-files.ts. The service
  * worker is copied with its precache list filled in: scripts/build/service-worker.ts.
  * Abhaengigkeiten: vite, scripts/build/*.ts
@@ -18,6 +18,8 @@ import {
   noticesPlugin,
   indexHtmlPlugin,
   isExternal,
+  moduleScriptEntries,
+  modulesIndexHtmlPlugin,
   staticCopyPlugin,
 } from './scripts/build/vite-plugins.ts';
 import { serviceWorkerPlugin } from './scripts/build/service-worker.ts';
@@ -36,13 +38,12 @@ const publicDir = fileURLToPath(new URL('./public', import.meta.url));
 // path inside the running app (`await import('/components/modal.js')`) and need
 // the SAME instance the app uses - a bundle has no file at that path. Here every
 // module keeps its path (Rolldown `preserveModules`), the module scripts of
-// index.html are the entries, and index.html is copied as it is, so the app
-// starts in the same order. Same code, same minifier, same server; only the
-// file layout differs. Never shipped: image, tarball and `npm run build` use
-// the default layout.
+// index.html are the entries, and index.html is copied with the built names of
+// its .ts scripts, so the app starts in the same order. Same code, same
+// minifier, same server; only the file layout differs. Never shipped: image,
+// tarball and `npm run build` use the default layout.
 const modulesLayout = process.env.YUVOMI_BUILD_LAYOUT === 'modules';
-const moduleScripts = [...readFileSync(`${publicDir}/index.html`, 'utf8').matchAll(/<script type="module" src="\/([^"]+)"/g)]
-  .map((m) => String(m[1]));
+const moduleScripts = moduleScriptEntries(readFileSync(`${publicDir}/index.html`, 'utf8'));
 
 export default defineConfig(async ({ command }): Promise<UserConfig> => ({
   root: publicDir,
@@ -72,7 +73,8 @@ export default defineConfig(async ({ command }): Promise<UserConfig> => ({
   // every build of the same source byte-identical.
   resolve: { preserveSymlinks: true },
   plugins: modulesLayout ? [
-    staticCopyPlugin(publicDir, ['index.html']),
+    staticCopyPlugin(publicDir),
+    modulesIndexHtmlPlugin(publicDir),
     moduleListPlugin(repoRoot),
     serviceWorkerPlugin(repoRoot, publicDir),
     noticesPlugin(repoRoot),
@@ -99,7 +101,7 @@ export default defineConfig(async ({ command }): Promise<UserConfig> => ({
     chunkSizeWarningLimit: 1024,
     reportCompressedSize: false,
     rolldownOptions: modulesLayout ? {
-      input: Object.fromEntries(moduleScripts.map((file) => [file.replace(/\.js$/, ''), `${publicDir}/${file}`])),
+      input: Object.fromEntries(Object.entries(moduleScripts).map(([name, file]) => [name, `${publicDir}/${file}`])),
       external: isExternal,
       preserveEntrySignatures: 'strict',
       output: { preserveModules: true, preserveModulesRoot: publicDir, entryFileNames: '[name].js' },

@@ -4,13 +4,13 @@
  */
 
 import { t } from '/i18n.js';
-import { dateText } from '/utils/date-format.js';
+import { dateText } from '/utils/date-format.ts';
 import { html, nothing } from 'lit-html';
 import { draw, foreign, type Markup } from '/utils/lit-draw.ts';
 import { safeUrl } from '/utils/safe-url.ts';
-import { categoryLabel } from '/utils/shopping-categories.js';
-import { openDetailView, closeDetailView, withPrimaryEdit } from '/components/detail-view.js';
-import { renderAvatarStack } from '/components/user-multi-select.js';
+import { categoryLabel } from '/utils/shopping-categories.ts';
+import { openDetailView, closeDetailView, withPrimaryEdit } from '/components/detail-view.ts';
+import { renderAvatarStack } from '/components/user-multi-select.ts';
 import { state, mealsHooks } from '../state.ts';
 import { MEAL_TYPES } from '../common.ts';
 import { mealCanTransfer, readOnly } from '../access.ts';

@@ -6,10 +6,10 @@
 
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
-import { pageToolsMenuHtml, pageToolsActionEl } from '/utils/popover-menu.js';
-import { renderSkeletonList } from '/utils/skeleton.js';
-import { renderPageSearch, wirePageSearch } from '/utils/page-search.js';
-import { splitViewDetailHtml } from '/utils/master-detail.js';
+import { pageToolsMenuHtml, pageToolsActionEl } from '/utils/popover-menu.ts';
+import { renderSkeletonList } from '/utils/skeleton.ts';
+import { renderPageSearch, wirePageSearch } from '/utils/page-search.ts';
+import { splitViewDetailHtml } from '/utils/master-detail.ts';
 import { wireScrollFade } from '/utils/ux.js';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';

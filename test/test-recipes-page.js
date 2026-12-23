@@ -105,6 +105,35 @@ test('Das Detail: Zutaten und Notizen stehen je unter einer Ueberschrift, eine S
   });
 });
 
+// ── Zubereitung (#1751) ─────────────────────────────────────────────────────
+
+test('#1751: die Zubereitung steht als eigener Abschnitt direkt unter den Zutaten; leer gibt es keinen', async () => {
+  const steps = 'Zwiebeln hacken.\n<b>Anbraten</b>';
+  const recipes = [recipeRow(12, 'Curry', { ingredients: [ingredient(1, 'Salz')], preparation: steps, notes: 'Scharf' })];
+  await withRecipes({ recipes }, ({ pane }) => {
+    assert.deepEqual(all(pane(), '.recipe-detail__section h3').map((el) => el.textContent),
+      ['recipes.ingredientsLabel', 'recipes.preparationLabel', 'recipes.notesLabel']);
+    // Klartext: Zeilen bleiben Zeilen, Markup bleibt Text.
+    assert.equal(at(pane(), '.recipe-detail__preparation').textContent, steps);
+  });
+  await withRecipes({}, ({ pane }) => {
+    assert.equal(pane().querySelector('.recipe-detail__preparation'), null);
+    assert.doesNotMatch(pane().textContent, /preparationLabel/);
+  });
+});
+
+test('#1751: Suche und Duplizieren nehmen die Zubereitung mit', async () => {
+  const recipes = [recipeRow(12, 'Curry', { preparation: 'Kurz ziehen lassen' }), recipeRow(13, 'Brot', {})];
+  await withRecipes({ recipes, preset: { query: 'ziehen' } }, ({ rows }) => {
+    assert.deepEqual(rows(), ['Curry']);
+  });
+  const answers = { 'POST /recipes': { data: recipeRow(40, 'Curry (Kopie)') } };
+  await withRecipes({ recipes, answers }, async ({ recipes: page, state, bodies }) => {
+    await page.duplicateRecipe(state.recipes.find((/** @type {any} */ r) => r.id === 12));
+    assert.equal(/** @type {any} */ (bodies.at(-1)).preparation, 'Kurz ziehen lassen');
+  });
+});
+
 test('#3385: beide Zuordnungsdialoge sind kleine Dialoge, nennen ihre Reichweite und fragen nach dem Produkt', async () => {
   await withRecipes({}, async ({ pane, tap, openDialog, opened }) => {
     await tap('[data-action="match-ingredient"]', pane());
@@ -267,6 +296,19 @@ test('Die Suche ist ein Feld im Kopf, und die Trailing-Zone der Kuechen-Leiste t
   });
 });
 
+test('Ein Fall ueber 200 ms: die Zahlen der Kuechen-Leiste kommen, ohne zu den Abrufen der Seite zu zaehlen', async () => {
+  await withRecipes({ summary: { shopping: { open: 4 } } }, async ({ container, asked, bodies, background }) => {
+    const badge = at(container, '.kitchen-tabs-bar [data-tab-id="/shopping"] .sub-tab__badge');
+    const [before, bodiesBefore] = [asked.length, bodies.length];
+    // Die Leiste fragt 200 ms nach dem Zeichnen (refreshKitchenBadges).
+    for (let i = 0; i < 100 && !badge.textContent; i += 1) await new Promise((r) => { setTimeout(r, 20); });
+    assert.equal(badge.textContent, '4', 'der Einkauf traegt seine Zahl');
+    assert.equal(background.length, 1);
+    assert.match(background[0], /^\/kitchen\/summary\?today=/);
+    assert.deepEqual([asked.length, bodies.length], [before, bodiesBefore], 'wer den letzten Abruf der Seite liest, liest nicht den der Leiste');
+  });
+});
+
 // ── Portionen und Formular ──────────────────────────────────────────────────
 
 test('Portionen: der Stepper im Kopf der Zutaten rechnet die Mengen um, Einkaufsliste und Essensplan bekommen die Wahl', async () => {
@@ -337,6 +379,22 @@ test('Formular: die Mahlzeiten sind eine benannte Gruppe aus Umschalt-Chips, ges
     assert.equal(asked.at(-1), 'PUT /recipes/12');
     const body = /** @type {any} */ (bodies.at(-1));
     assert.deepEqual([body.meal_types, body.servings], [['dinner', 'snack'], 6]);
+  });
+});
+
+test('#1751: das Formular fuehrt die Zubereitung auf der oberen Ebene und schickt sie mit', async () => {
+  const recipes = [recipeRow(12, 'Curry', { preparation: 'Hacken.\nBraten.' })];
+  const answers = { 'PUT /recipes/12': (/** @type {string} */ _path, /** @type {any} */ body) => ({ data: { ...recipes[0], ...body } }) };
+  await withRecipes({ recipes, answers }, async ({ tap, pane, openDialog, bodies }) => {
+    await tap('#recipes-detail-edit', pane());
+    const { panel } = await openDialog();
+    const field = at(panel, '#recipe-preparation');
+    assert.equal(field.value, 'Hacken.\nBraten.');
+    assert.equal(field.getAttribute('maxlength'), '20000');
+    assert.ok(!at(panel, '.form-advanced').contains(field), 'nicht unter „Weitere Angaben"');
+    field.value = '  Kochen.\nServieren.  ';
+    await tap('#recipe-save', panel);
+    assert.equal(/** @type {any} */ (bodies.at(-1)).preparation, 'Kochen.\nServieren.');
   });
 });
 

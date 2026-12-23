@@ -18,7 +18,7 @@ export function resetState() {
 export const wasteState: WasteModuleState = {
   _container: null,
 
-  // Router-bridged controller (#976/#977, see /utils/page-lifecycle.js) for the
+  // Router-bridged controller (#976/#977, see /utils/page-lifecycle.ts) for the
   // currently active render(): a stale response applied after the page has
   // been navigated away from - or superseded by a newer render() before the
   // first one's fetch resolved - checks `.signal.aborted` and draws nothing.

@@ -1,5 +1,5 @@
 /**
- * Modul: Zeitleiste des Heute-Blatts (public/utils/today-timeline.js)
+ * Modul: Zeitleiste des Heute-Blatts (public/utils/today-timeline.ts)
  * Zweck: Bereich der Achse, Spuren je Person, Ueberlappung und der Zustand
  *        eines Blocks - rein, ohne DOM. Die Minuten kommen in der Wanduhr
  *        des Haushalts an; die Zone rechnet dashboard.js davor.
@@ -13,7 +13,7 @@ import {
   timelineKnee, timelineScale, timelineHourMarks, timelineHourCovered,
   TIMELINE_MIN_START, TIMELINE_MIN_END, TIMELINE_MIN_DURATION, TIMELINE_POINT_SPAN,
   TIMELINE_PAST_SHARE, TIMELINE_HOUR_LABEL_MIN, TIMELINE_NOW_COVER,
-} from '../public/utils/today-timeline.js';
+} from '../public/utils/today-timeline.ts';
 
 const at = (h, m = 0) => h * 60 + m;
 const members = [{ id: 1, display_name: 'Linda' }, { id: 2, display_name: 'Alex' }, { id: 3, display_name: 'Emma' }];

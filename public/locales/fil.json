@@ -1606,6 +1606,7 @@
         "intervalMonthly": "Buwanan",
         "intervalWeekly": "Lingguhan",
         "intervalYearly": "Taunan",
+        "seriesEndDateLabel": "Magtatapos sa (opsyonal)",
         "confirmFirstLabel": "Itala lamang pagkatapos kumpirmahin",
         "confirmFirstHint": "Bawat nabuong tala ay naghihintay ng iyong kumpirmasyon. Hanggang doon ay makikita ito sa listahan ngunit hindi kasama sa anumang kabuuan - maaari mong baguhin ang halaga at petsa kapag kinukumpirma.",
         "confirmFirstHintSingle": "Hinihintay ng entry na ito ang iyong kumpirmasyon. Hanggang doon, nasa listahan ito pero hindi binibilang sa anumang kabuuan - maaari mong ayusin ang halaga at petsa kapag nagkukumpirma.",
@@ -2540,7 +2541,7 @@
         "apiTokenNeverExpires": "Walang pag-expire",
         "apiTokenLastUsed": "Huling ginamit",
         "apiTokenNeverUsed": "Hindi pa nagagamit",
-        "apiTokenScopeHint": "Piliin kung ano ang puwedeng basahin o baguhin ng token. Kapag naka-off, magagawa nito ang lahat ng puwedeng gawin ng napiling tao.",
+        "apiTokenScopeHint": "Piliin kung ano ang puwedeng basahin o baguhin ng token. Mananatiling sarado rito ang mga setting na para lamang sa mga administrator. Kapag naka-off, magagawa nito ang lahat ng puwedeng gawin ng napiling tao.",
         "apiTokenScopeFull": "Buong access (walang limitasyon)",
         "apiTokenScopeLimit": "Limitahan sa mga napiling modyul",
         "apiTokenScopeRead": "Magbasa",
@@ -3696,6 +3697,8 @@
         "memberErrorGone": "Wala na ang miyembrong ito.",
         "memberErrorSsoEmailRequired": "Kailangan ng email address ang account na SSO lang para mahanap ito ng unang pag-sign in gamit ang SSO.",
         "memberErrorSsoEmailAmbiguous": "May ibang miyembro nang may ganitong email address. Hindi mapaghihiwalay ng SSO ang mga account.",
+        "backupSchedulerFailedPushTitle": "Nabigo ang backup",
+        "backupSchedulerFailedPushBody": "Hindi tumakbo ang automatic backup. Buksan ang {{path}} para malaman kung bakit.",
         "twoFactorAlreadyEnabled": "Naka-on na ang two-factor authentication. I-reload ang page para makita ang kasalukuyang estado.",
         "twoFactorSetupExpired": "Nag-expire na ang setup. Kanselahin ito at magsimula ulit.",
         "oidcLinkErrorNotConfigured": "Hindi na naka-set up ang SSO sa server na ito.",
@@ -3709,6 +3712,7 @@
         "icsErrorPrivateAddress": "Nasa pribadong network ang address na ito at hindi kinukuha para sa seguridad. Gumamit ng address na naaabot ng publiko.",
         "icsErrorHttpStatus": "Walang ibinigay na kalendaryo ang address (sagot {{status}}). Tingnan ang address o subukan muli mamaya.",
         "icsErrorTooLarge": "Mas malaki sa {{limit_mb}} MB ang kalendaryo sa address na ito at hindi ito makukuha.",
+        "icsErrorTooManyEvents": "Masyadong maraming kaganapan o pag-uulit ang kalendaryo at hindi ito ii-import.",
         "backupRestoreErrorFileEmpty": "Walang laman ang napiling file. Piliin ang backup file na na-download ng Yuvomi. Walang binago rito.",
         "backupRestoreErrorNotYuvomi": "Database ang file, pero hindi galing sa Yuvomi. Pumili ng backup file na na-download ng Yuvomi. Walang binago rito.",
         "backupRestoreErrorNewerVersion": "Galing ang backup na ito sa mas bagong bersyon ng Yuvomi. I-update muna ang Yuvomi, saka ito i-restore. Walang binago rito.",
@@ -3723,7 +3727,9 @@
         "remoteErrorStatus": "Sumagot ang server ng status na {{status}}.",
         "remoteErrorUnreachable": "Hindi maabot ang server. Suriin ang address at kung tumatakbo ang server.",
         "remoteErrorFailed": "Nabigo ang kahilingan sa server.",
-        "caldavErrorAccountChanged": "Kababago lang ng account sa ibang lugar. Pakisave muli."
+        "caldavErrorAccountChanged": "Kababago lang ng account sa ibang lugar. Pakisave muli.",
+        "caldavErrorAccountGone": "Wala na ang CalDAV account na ito.",
+        "outlookErrorAccountGone": "Wala na ang Outlook account na ito."
     },
     "login": {
         "tagline": "Maligayang pagbabalik. Ang iyong tahanan sa iisang lugar.",
@@ -3760,7 +3766,8 @@
         "ssoOnlyHint": "Ang pag-sign in sa sambahayang ito ay eksklusibong sa pamamagitan ng SSO.",
         "guestPasswordLogin": "Pag-sign in ng bisita gamit ang password",
         "accountCannotSignIn": "Hindi makakapag-sign in ang account na ito. Makipag-ugnayan sa administrador ng iyong sambahayan.",
-        "invalidCredentialsAskAdmin": "Hindi wastong kredensyal. Nakalimutan ang password? Makakapagtakda ng bago ang administrator ng inyong sambahayan."
+        "invalidCredentialsAskAdmin": "Hindi wastong kredensyal. Nakalimutan ang password? Makakapagtakda ng bago ang administrator ng inyong sambahayan.",
+        "pairWallTablet": "Ipares ang device na ito bilang wall tablet"
     },
     "setup": {
         "title": "Maligayang pagdating sa Yuvomi",
@@ -3970,6 +3977,8 @@
         "titlePlaceholder": "hal. Pasta Carbonara",
         "notesLabel": "Mga tala",
         "notesPlaceholder": "Opsyonal...",
+        "preparationLabel": "Paraan ng pagluluto",
+        "preparationPlaceholder": "Isang hakbang bawat linya",
         "urlLabel": "Link ng resipe",
         "urlPlaceholder": "https://...",
         "ingredientsLabel": "Mga sangkap",

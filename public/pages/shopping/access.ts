@@ -2,8 +2,8 @@
  * Part of the shopping page; the entry and the order of the layers: shopping/index.ts.
  */
 
-import { mayWritePath } from '/utils/module-access.js';
-import { mayTransferShoppingToPantry } from '/utils/kitchen-transfer.js';
+import { mayWritePath } from '/utils/module-access.ts';
+import { mayTransferShoppingToPantry } from '/utils/kitchen-transfer.ts';
 import { isModuleDisabled } from '/shell/modules.ts';
 
 // --------------------------------------------------------

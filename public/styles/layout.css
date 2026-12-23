@@ -9206,7 +9206,7 @@ textarea::placeholder {
   text-wrap: pretty;
 }
 
-/* Tonlagen für Hinweistexte. Vorher setzte `admin-backup.js` die Farbe des
+/* Tonlagen für Hinweistexte. Vorher setzte `admin-backup.ts` die Farbe des
    Verbindungstests inline (`style.color = 'var(--color-success)'`), was den
    Wert am Token vorbei ins Markup schrieb. */
 .form-hint--success { color: var(--color-success); }

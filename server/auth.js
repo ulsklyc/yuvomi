@@ -58,6 +58,7 @@ const {
   devicePairing: devicePairingLimiter,
   sessionRevoke: sessionRevokeLimiter,
   gravatar: gravatarLimiter,
+  account: accountLimits,
 } = createAuthLimiters();
 
 // Der Auth-Guard datiert Session-Cookies im Store dieser Ladung nach.
@@ -66,7 +67,7 @@ const { requireAuth } = createRequireAuth({ sessionStore });
 // Reset und Einladungen nehmen den Reset-Limiter dieser Ladung als
 // Voreinstellung, die Einladungen dazu ihren `requireAuth`; Tests ueberschreiben
 // den Limiter wie bisher per Option.
-const { buildResetRoutes } = createResetRoutes({ passwordResetLimiter });
+const { buildResetRoutes } = createResetRoutes({ passwordResetLimiter, accountLimits });
 const { buildInviteRoutes } = createInviteRoutes({ requireAuth, passwordResetLimiter });
 // Der Gravatar-Import nimmt `requireAuth` und den Gravatar-Limiter dieser
 // Ladung als Voreinstellung; Tests reichen Abruf und Limiter per Option.
@@ -94,9 +95,9 @@ router.use(deviceRouteGate);
 // die abgeschlossene Einrichtung und die Anmeldeart. Saetze und `reason`
 // bleiben dieselben wie vorher im Handler.
 
-buildPasskeyRoutes(router, { requireAuth, loginLimiter, passkeyOptionsLimiter });
+buildPasskeyRoutes(router, { requireAuth, loginLimiter, passkeyOptionsLimiter, accountLimits });
 
-buildLoginRoute(router, { loginLimiter });
+buildLoginRoute(router, { loginLimiter, accountLimits });
 
 buildResetRoutes(router);
 
@@ -110,7 +111,7 @@ buildSetupRoute(router, { loginLimiter });
 
 buildMeRoutes(router, { requireAuth });
 
-buildTwoFactorRoutes(router, { requireAuth, twoFactorLimiter });
+buildTwoFactorRoutes(router, { requireAuth, twoFactorLimiter, accountLimits });
 
 buildDeviceRoutes(router, { requireAuth, devicePairingLimiter, sessionRevokeLimiter });
 
@@ -120,13 +121,13 @@ buildApiTokenRoutes(router, { requireAuth });
 
 buildUserCreateRoute(router, { requireAuth });
 
-buildUserUpdateRoute(router, { requireAuth });
+buildUserUpdateRoute(router, { requireAuth, accountLimits });
 
 buildProfileRoute(router, { requireAuth });
 
 buildGravatarRoute(router);
 
-buildPasswordRoute(router, { requireAuth });
+buildPasswordRoute(router, { requireAuth, accountLimits });
 
 buildUserRemovalRoute(router, { requireAuth });
 

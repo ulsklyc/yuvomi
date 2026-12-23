@@ -49,9 +49,9 @@ test('kein Eintrag der Kopierliste ist leer, jede Ausnahme gibt es', () => {
 const BOTH = [
   {
     file: 'night-hours.js',
-    edge: { from: 'utils/night-hours.js', spec: "import '../night-hours.js';" },
+    edge: { from: 'utils/night-hours.ts', spec: "import '../night-hours.js';" },
     why: 'theme-init.js im <head> fragt die Nachtstunden vor dem ersten Bild (klassisch, also kopiert); '
-      + 'utils/night-hours.js importiert dieselbe Datei fuer die Module (gebuendelt). Beide setzen '
+      + 'utils/night-hours.ts importiert dieselbe Datei fuer die Module (gebuendelt). Beide setzen '
       + 'globalThis.yuvomiNightHours auf dasselbe - vor dem Build lief die Datei ebenfalls zweimal, als Skript und als Modul.',
   },
 ];
@@ -100,15 +100,6 @@ test('jeder Verweis von index.html und offline.html ausser Modulen zeigt auf ein
   assert.deepEqual(hashed, [], 'Vite hat Tags aus <head> verarbeitet, die die Kopierliste liefert');
 });
 
-/**
- * Module, die noch auf der obersten Ebene von public/ liegen, bis R4 sie nach
- * TypeScript bringt (docs/plans/2026-12-20-phase-4-rest.md). Die Liste
- * schrumpft nur: ein umgezogenes Modul faellt hier heraus, ein neues .js
- * daneben ist entweder ein klassisches Skript (CLASSIC_SCRIPTS) oder gehoert
- * als .ts in einen Ordner.
- */
-const TOP_LEVEL_JS_PENDING = ['nav-icons.js', 'permissions.js', 'push.js', 'reminders.js', 'router.js', 'rrule-ui.js', 'sw-register.js'];
-
 test('die klassischen Skripte: eine Liste fuer Typpruefung, HTML-Seiten, Kopierliste und die oberste Ebene', () => {
   /** @param {string} rel */
   const json = (rel) => JSON.parse(readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8'));
@@ -144,9 +135,9 @@ test('die klassischen Skripte: eine Liste fuer Typpruefung, HTML-Seiten, Kopierl
   }
   assert.deepEqual([...loaded].sort(), [...CLASSIC_SCRIPTS, 'lucide.min.js'].sort(),
     'die HTML-Seiten laden andere klassische Skripte als CLASSIC_SCRIPTS (plus das Icon-Buendel)');
-  // Die oberste Ebene: klassische Skripte, Fassaden, Worker-Vorlage, Icon-Buendel, und was noch umzieht.
-  for (const file of TOP_LEVEL_JS_PENDING) assert.ok(files.includes(file), `${file} ist umgezogen - aus TOP_LEVEL_JS_PENDING streichen`);
-  const expected = [...CLASSIC_SCRIPTS, ...FACADES.filter((f) => !f.includes('/')), 'sw.js', 'lucide.min.js', ...TOP_LEVEL_JS_PENDING];
+  // Die oberste Ebene: klassische Skripte, Fassaden, Worker-Vorlage, Icon-Buendel. Ein
+  // App-Modul in JavaScript liegt hier nicht mehr (Phase 4, R4).
+  const expected = [...CLASSIC_SCRIPTS, ...FACADES.filter((f) => !f.includes('/')), 'sw.js', 'lucide.min.js'];
   assert.deepEqual(files.filter((rel) => !rel.includes('/') && rel.endsWith('.js')).sort(), expected.sort(),
     'ein neues .js auf der obersten Ebene von public/: ein klassisches Skript gehoert nach CLASSIC_SCRIPTS, ein Modul als .ts in einen Ordner');
 });

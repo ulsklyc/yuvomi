@@ -16,7 +16,7 @@
  *   confirmOverModal(message, opts) → Promise<boolean>   (parkt es und gibt es zurück)
  *   askOverModal(ask) → Promise<Antwort>                 (dasselbe für einen eigenen Dialog)
  *
- * Nachträglich gemountete Panes (Detailansicht → Formular, detail-view.js)
+ * Nachträglich gemountete Panes (Detailansicht → Formular, detail-view.ts)
  *   mountFooter(panel)             → hebt eine neu gerenderte Fußzeile ans Panel
  *   decorateFooterDelete(footer)   → erkennt Löschen im Fuß (mobil Icon-Knopf)
  *   refreshDirtySnapshot()         → Dirty-Basis auf den jetzigen Stand setzen
@@ -28,11 +28,11 @@
 
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.ts';
-import { pushOverlay, dropOverlay, isOverlayOpen } from '/utils/overlay-history.js';
-import { wireSheetDrag } from '/utils/sheet-drag.js';
-import { iconElement } from '/utils/lucide-icons.js';
+import { pushOverlay, dropOverlay, isOverlayOpen } from '/utils/overlay-history.ts';
+import { wireSheetDrag } from '/utils/sheet-drag.ts';
+import { iconElement } from '/utils/lucide-icons.ts';
 import { durationToken, easingToken, isImeComposing } from '/utils/ux.js';
-import { errorSentence } from '/utils/friendly-error.js';
+import { errorSentence } from '/utils/friendly-error.ts';
 import { reportFieldError } from '/components/form-feedback.ts';
 import {
   FOCUSABLE, firstEntryField, focusRestoreTarget, focusWithFallback, forgetRestore,
@@ -1438,7 +1438,7 @@ export const FOOTER_DELETE_SELECTOR = '.btn--danger-outline, [data-footer-delete
  * Der Name des Objekts, das der Knopf löscht: ausdrücklich gesetzt
  * (`data-delete-name`), sonst das erste Textfeld des Formulars - dort steht bei
  * jedem Objekt sein Titel -, und in der Detailansicht der Dialogtitel, denn
- * dort IST er der Objektname (detail-view.js).
+ * dort IST er der Objektname (detail-view.ts).
  */
 function footerDeleteObjectName(btn) {
   const own = btn.dataset?.deleteName?.trim();
@@ -1513,7 +1513,7 @@ export function decorateFooterDelete(footer) {
     if (btn.classList.contains('modal-panel__delete')) continue;
     btn.classList.add('modal-panel__delete');
     // DIE DETAILANSICHT TRAEGT IHR WORT SCHON IN EINER SPANNE (`.btn__label`,
-    // components/detail-view.js), nicht als losen Text. Die blieb sichtbar und
+    // components/detail-view.ts), nicht als losen Text. Die blieb sichtbar und
     // ragte mobil aus dem 48px-Quadrat (Re-Critique 2026-09-28, A5 P2-4) - sie
     // wird deshalb selbst die Wortspanne, statt eine zweite zu bekommen.
     const ownLabel = [...btn.childNodes].find((n) => n.nodeType === 1 && n.classList?.contains('btn__label'));
@@ -2061,7 +2061,7 @@ export function openModal({
   //
   // DELEGIERT, NICHT JE KNOTEN GEBUNDEN: Ein querySelectorAll erreicht nur, was
   // beim Öffnen schon im DOM steht. Der Bearbeiten-Pfad der Detailansicht baut
-  // sein Formular aber erst beim Klick auf „Bearbeiten" (detail-view.js,
+  // sein Formular aber erst beim Klick auf „Bearbeiten" (detail-view.ts,
   // switchToForm → edit.mount), und dessen „Abbrechen" bekam deshalb nie einen
   // Listener - der Klick tat sichtbar nichts (#738). Betroffen war jedes Modul
   // mit Leseansicht: Aufgaben, Einkauf, Vorrat, Haushalt, Rezepte.

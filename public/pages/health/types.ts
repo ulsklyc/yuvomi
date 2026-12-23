@@ -5,8 +5,8 @@
  * Part of the health page; the entry and the order of the parts: health/index.ts.
  */
 
-import type { mountMasterDetail } from '/utils/master-detail.js';
-import type { createPageFab } from '/utils/fab.js';
+import type { mountMasterDetail } from '/utils/master-detail.ts';
+import type { createPageFab } from '/utils/fab.ts';
 
 type Visibility = 'private' | 'family';
 

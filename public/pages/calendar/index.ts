@@ -1,7 +1,7 @@
 /**
  * Modul: Kalender (Calendar)
  * Zweck: Monats-/Wochen-/Tages-/Agenda-Ansicht mit vollem Termin-CRUD
- * Abhängigkeiten: /api.js, /shell/navigation.ts + /shell/modules.ts, /utils/toast-show.js
+ * Abhängigkeiten: /api.js, /shell/navigation.ts + /shell/modules.ts, /utils/toast-show.ts
  *
  * The entry of the calendar page (phase 4, C5). The parts next to this file form layers,
  * listed from the bottom up; a part imports only parts listed before it:
@@ -49,13 +49,13 @@
  */
 
 import { api } from '/api.js';
-import { releaseAddressOnClose } from '/utils/master-detail.js';
+import { releaseAddressOnClose } from '/utils/master-detail.ts';
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.ts';
-import { wirePeriodSwipe } from '/utils/period-swipe.js';
-import { localizeBirthdayEvent } from '/utils/birthday-event.js';
-import { renderSkeletonList } from '/utils/skeleton.js';
-import { findPageFab } from '/utils/fab.js';
+import { wirePeriodSwipe } from '/utils/period-swipe.ts';
+import { localizeBirthdayEvent } from '/utils/birthday-event.ts';
+import { renderSkeletonList } from '/utils/skeleton.ts';
+import { findPageFab } from '/utils/fab.ts';
 import { todayKey } from '/shared/timezone.ts';
 import { calHooks, calState, state } from './state.ts';
 import type { CalendarEvent, CalendarViewer } from './state.ts';

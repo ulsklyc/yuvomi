@@ -55,13 +55,10 @@ export function sourceFiles(dir: string): string[] {
     .sort();
 }
 
-/**
- * Files of public/ the copy list ships, sorted. `also` adds files the default
- * layout does not copy (the test layout copies index.html as it is).
- */
-export function copiedFiles(publicDir: string, also: readonly string[] = []): string[] {
-  const skip = new Set(NOT_COPIED.map((entry) => entry.path).filter((rel) => !also.includes(rel)));
-  return sourceFiles(publicDir).filter((rel) => !skip.has(rel) && (copyEntryFor(rel) !== null || also.includes(rel)));
+/** Files of public/ the copy list ships, sorted. */
+export function copiedFiles(publicDir: string): string[] {
+  const skip = new Set(NOT_COPIED.map((entry) => entry.path));
+  return sourceFiles(publicDir).filter((rel) => !skip.has(rel) && copyEntryFor(rel) !== null);
 }
 
 /**
@@ -83,13 +80,13 @@ export function facadesPlugin(publicDir: string): Plugin {
 }
 
 /** Copies COPY_LIST into the output directory; stylesheets are minified file by file. */
-export function staticCopyPlugin(publicDir: string, also: readonly string[] = []): Plugin {
+export function staticCopyPlugin(publicDir: string): Plugin {
   return {
     name: 'yuvomi:static-copy',
     apply: 'build',
     writeBundle(options) {
       const outDir = String(options.dir);
-      for (const rel of copiedFiles(publicDir, also)) {
+      for (const rel of copiedFiles(publicDir)) {
         const target = join(outDir, rel);
         mkdirSync(dirname(target), { recursive: true });
         const source = readFileSync(join(publicDir, rel));
@@ -145,6 +142,35 @@ export function nonModuleTagsPlugin(): Plugin {
     name: 'yuvomi:non-module-tags',
     apply: 'build',
     transformIndexHtml: { order: 'pre', handler: (html) => markNonModuleTags(html) },
+  };
+}
+
+/** A `<script type="module" src="/...">` of index.html, up to and after its path. */
+const MODULE_SCRIPT = /(<script type="module" src="\/)([^"]+)(")/g;
+
+/**
+ * The module scripts of index.html as entries of the modules layout: name in
+ * the output (without the extension) -> path below public/. index.html names a
+ * script by its source, a `.ts` as well as a `.js`.
+ */
+export function moduleScriptEntries(html: string): Record<string, string> {
+  return Object.fromEntries([...html.matchAll(MODULE_SCRIPT)].map((m) => [m[2]!.replace(/\.(?:js|ts)$/, ''), m[2]!]));
+}
+
+/**
+ * index.html of the modules layout: the page as it is, with the built name of a
+ * `.ts` script. That layout writes every module as `[name].js`, so the source
+ * path would be a 404 and the app would start without the script.
+ */
+export function modulesIndexHtmlPlugin(publicDir: string): Plugin {
+  return {
+    name: 'yuvomi:modules-index-html',
+    apply: 'build',
+    writeBundle(options) {
+      const html = readFileSync(join(publicDir, 'index.html'), 'utf8');
+      writeFileSync(join(String(options.dir), 'index.html'),
+        html.replace(MODULE_SCRIPT, (_tag, before: string, path: string, end: string) => `${before}${path.replace(/\.ts$/, '.js')}${end}`));
+    },
   };
 }
 

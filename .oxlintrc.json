@@ -166,12 +166,12 @@
         "yv/rights-sql": [
           "error",
           {
-            "selector": "TemplateElement[value.raw=/visibility\\s*(=|<>|!=|(NOT\\s+)?IN)\\s*('|\\()/i]",
-            "message": "RIGHTS-SQL: a visibility literal in SQL outside server/authorize/; ask visibleWhere()/filterVisible() or a named rule of server/authorize/index.ts. A write, never a read, stands in lint-baseline-reasons.json with its reason."
+            "selector": "TemplateElement[value.raw=/(visibility|\\bscope)\\s*((==?|<>|!=|(NOT\\s+)?IN)\\s*('|\\()|IS(\\s+NOT)?(\\s+DISTINCT\\s+FROM)?\\s*')/i]",
+            "message": "RIGHTS-SQL: a visibility or scope literal in SQL outside server/authorize/; ask visibleWhere()/filterVisible() or a named rule of server/authorize/index.ts. A write, never a read, stands in lint-baseline-reasons.json with its reason."
           },
           {
-            "selector": "Literal[value=/visibility\\s*(=|<>|!=|(NOT\\s+)?IN)\\s*('|\\()/i]",
-            "message": "RIGHTS-SQL: a visibility literal in SQL outside server/authorize/; ask visibleWhere()/filterVisible() or a named rule of server/authorize/index.ts. A write, never a read, stands in lint-baseline-reasons.json with its reason."
+            "selector": "Literal[value=/(visibility|\\bscope)\\s*((==?|<>|!=|(NOT\\s+)?IN)\\s*('|\\()|IS(\\s+NOT)?(\\s+DISTINCT\\s+FROM)?\\s*')/i]",
+            "message": "RIGHTS-SQL: a visibility or scope literal in SQL outside server/authorize/; ask visibleWhere()/filterVisible() or a named rule of server/authorize/index.ts. A write, never a read, stands in lint-baseline-reasons.json with its reason."
           }
         ],
         "yv/rights-module": [
@@ -766,8 +766,8 @@
       "files": [
         "server/mcp/tools.js",
         "server/utils/upload-limit.js",
-        "public/utils/upload-limit.js",
-        "public/utils/avatar-crop.js"
+        "public/utils/upload-limit.ts",
+        "public/utils/avatar-crop.ts"
       ],
       "rules": {
         "yv/upload-limit": "off"
@@ -793,7 +793,7 @@
     },
     {
       "files": [
-        "public/router.js"
+        "public/router.ts"
       ],
       "rules": {
         "yv/shell-global": "off"
@@ -1109,6 +1109,7 @@
       "files": [
         "server/routes/tasks/comments.ts",
         "server/routes/push.js",
+        "server/services/admin-notices.js",
         "server/services/medication-scheduler.js",
         "server/services/notifications.js",
         "server/services/sign-in-changes.js"

@@ -66,9 +66,9 @@ class LiveElement extends MiniElement {
 }
 /** @type {any} */ (globalThis.document).createElement = (/** @type {string} */ tag) => new LiveElement(tag);
 
-const { backupErrorRow, backupStatusTone, backupSuccessOverdue, render } = await import('../public/settings/pages/admin-backup.js');
+const { backupErrorRow, backupStatusTone, backupSuccessOverdue, render } = await import('../public/settings/pages/admin-backup.ts');
 const { cronScheduleIntervalMs } = await import('../public/settings/cron-label.ts');
-const { dateTimeText } = await import('../public/utils/date-format.js');
+const { dateTimeText } = await import('../public/utils/date-format.ts');
 const { setDisplayTimeZone, zonedTimeKey } = await import('../public/shared/timezone.ts');
 
 const hasClass = (/** @type {any} */ el, /** @type {string} */ name) => el.className.split(/\s+/).includes(name);
@@ -173,7 +173,7 @@ async function renderCard({ statuses, trigger }) {
     yuvomi: { showToast: (/** @type {string} */ message, /** @type {string} */ tone) => { toasts.push({ message, tone }); } },
   };
   const container = createContainer();
-  await render(container, { user: { role: 'admin' } });
+  await render(/** @type {any} */ (container), { user: { role: 'admin' } });
   return container.info;
 }
 

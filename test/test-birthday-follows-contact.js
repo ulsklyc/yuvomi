@@ -4,7 +4,7 @@
  *          `contacts.birthday` (PUT /contacts/:id and the CardDAV sync) carry
  *          the date into the linked birthday, its calendar entry and reminder,
  *          until somebody changed the date in Birthdays. Plus the backfill of
- *          migration 294, which never marks a row a person may have dated.
+ *          migration 298, which never marks a row a person may have dated.
  * Run: node --test test/test-birthday-follows-contact.js
  */
 
@@ -270,6 +270,21 @@ test('CardDAV: adopting a contact whose date it contradicts ends the following',
   assertDate(year.birthday.id, '1980-02-03');
 });
 
+test('CardDAV: a contact without a usable date is measured by the birthday that follows it', async () => {
+  for (const [uid, phone, gone] of [['j', '+49 30 5550105', null], ['k', '+49 30 5550106', '1990-00-00']]) {
+    const { contact, birthday } = await imported('1980-02-03', { phone });
+    db.prepare('UPDATE contacts SET birthday = ? WHERE id = ?').run(gone, contact.id);
+    await sync([[String(uid), '1983-09-10', String(phone)]]);
+    assert.equal(cardContact(String(uid)).id, contact.id, 'adopted by its number');
+    assertDate(birthday.id, '1980-02-03');
+    assert.equal(byId(birthday.id).date_follows_contact, 0);
+  }
+  const same = await imported('1980-02-03', { phone: '+49 30 5550107' });
+  db.prepare('UPDATE contacts SET birthday = NULL WHERE id = ?').run(same.contact.id);
+  await sync([['l', '1980-02-03', '+49 30 5550107']]);
+  assert.equal(byId(same.birthday.id).date_follows_contact, 1, 'its own date comes back');
+});
+
 test('CardDAV: adopting with the same date, or its missing year, keeps the following', async () => {
   const same = await imported('1980-02-03', { phone: '+49 30 5550103' });
   await sync([['h', '1980-02-03', '+49 30 5550103']]);
@@ -281,11 +296,11 @@ test('CardDAV: adopting with the same date, or its missing year, keeps the follo
   assertDate(yearless.birthday.id, '1980-02-03');
 });
 
-// --- Migration 294 -----------------------------------------------------------
+// --- Migration 298 -----------------------------------------------------------
 
-test('migration 294 marks only untouched imports', async (t) => {
-  const { default: migration } = await import('../server/migrations/0294.ts');
-  const old = openSchemaDb({ upTo: 293 });
+test('migration 298 marks only untouched imports', async (t) => {
+  const { default: migration } = await import('../server/migrations/0298.ts');
+  const old = openSchemaDb({ upTo: 297 });
   t.after(() => old.close());
   old.exec(`
     INSERT INTO users (id, username, display_name, password_hash, role) VALUES (1,'o','O','x','admin');

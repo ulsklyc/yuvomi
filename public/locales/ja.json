@@ -1587,6 +1587,7 @@
         "intervalMonthly": "毎月",
         "intervalWeekly": "毎週",
         "intervalYearly": "毎年",
+        "seriesEndDateLabel": "終了日（任意）",
         "confirmFirstLabel": "確認してから記帳する",
         "confirmFirstHint": "生成された記帳はあなたの確認を待ちます。それまでは一覧に表示されますが、どの合計にも含まれません。確認時に金額と日付を修正できます。",
         "confirmFirstHintSingle": "この記帳はあなたの確認を待ちます。それまでは一覧に表示されますが、どの合計にも含まれません。確認時に金額と日付を調整できます。",
@@ -2338,7 +2339,7 @@
         "apiTokenNeverExpires": "有効期限なし",
         "apiTokenLastUsed": "最終使用",
         "apiTokenNeverUsed": "未使用",
-        "apiTokenScopeHint": "トークンが読み取り・変更できる範囲を選びます。オフにすると、選んだ人ができることをすべて行えます。",
+        "apiTokenScopeHint": "トークンが読み取り・変更できる範囲を選びます。その場合、管理者専用の設定は利用できません。オフにすると、選んだ人ができることをすべて行えます。",
         "apiTokenScopeFull": "フルアクセス（制限なし）",
         "apiTokenScopeLimit": "選択したモジュールに制限",
         "apiTokenScopeRead": "読み取り",
@@ -3678,6 +3679,8 @@
         "memberErrorGone": "このメンバーはもう存在しません。",
         "memberErrorSsoEmailRequired": "SSOのみのアカウントには、最初のSSOサインインで見つけられるようにメールアドレスが必要です。",
         "memberErrorSsoEmailAmbiguous": "このメールアドレスは別のメンバーが使用しています。SSOではアカウントを区別できません。",
+        "backupSchedulerFailedPushTitle": "バックアップに失敗しました",
+        "backupSchedulerFailedPushBody": "自動バックアップが実行されませんでした。理由は{{path}}で確認できます。",
         "twoFactorAlreadyEnabled": "二要素認証はすでに有効です。ページを再読み込みして現在の状態を確認してください。",
         "twoFactorSetupExpired": "設定の有効期限が切れました。キャンセルしてやり直してください。",
         "oidcLinkErrorNotConfigured": "このサーバーでは SSO が設定されていません。",
@@ -3691,6 +3694,7 @@
         "icsErrorPrivateAddress": "このアドレスはプライベートネットワーク内にあるため、安全のため取得しません。公開されているアドレスを使用してください。",
         "icsErrorHttpStatus": "このアドレスからカレンダーを取得できませんでした（応答 {{status}}）。アドレスを確認するか、後でもう一度お試しください。",
         "icsErrorTooLarge": "このアドレスのカレンダーは{{limit_mb}}MBを超えているため取得できません。",
+        "icsErrorTooManyEvents": "カレンダーの予定または繰り返しが多すぎるため、取り込みません。",
         "backupRestoreErrorFileEmpty": "選択したファイルは空です。Yuvomi がダウンロードしたバックアップファイルを選んでください。ここでは何も変更されていません。",
         "backupRestoreErrorNotYuvomi": "このファイルはデータベースですが、Yuvomi のものではありません。Yuvomi がダウンロードしたバックアップファイルを選んでください。ここでは何も変更されていません。",
         "backupRestoreErrorNewerVersion": "このバックアップは新しいバージョンの Yuvomi で作成されています。先に Yuvomi を更新してから復元してください。ここでは何も変更されていません。",
@@ -3705,7 +3709,9 @@
         "remoteErrorStatus": "サーバーはステータス {{status}} で応答しました。",
         "remoteErrorUnreachable": "サーバーに接続できません。アドレスとサーバーが稼働しているかを確認してください。",
         "remoteErrorFailed": "サーバーへのリクエストに失敗しました。",
-        "caldavErrorAccountChanged": "このアカウントは別の場所で変更されたばかりです。もう一度保存してください。"
+        "caldavErrorAccountChanged": "このアカウントは別の場所で変更されたばかりです。もう一度保存してください。",
+        "caldavErrorAccountGone": "この CalDAV アカウントはもう存在しません。",
+        "outlookErrorAccountGone": "この Outlook アカウントはもう存在しません。"
     },
     "login": {
         "tagline": "おかえりなさい。暮らしのことを一か所に。",
@@ -3742,7 +3748,8 @@
         "ssoOnlyHint": "この世帯へのサインインは SSO のみです。",
         "guestPasswordLogin": "ゲストとしてパスワードでサインイン",
         "accountCannotSignIn": "このアカウントはサインインできません。世帯の管理者にお問い合わせください。",
-        "invalidCredentialsAskAdmin": "ユーザー名またはパスワードが正しくありません。パスワードを忘れた場合は、世帯の管理者が新しいパスワードを設定できます。"
+        "invalidCredentialsAskAdmin": "ユーザー名またはパスワードが正しくありません。パスワードを忘れた場合は、世帯の管理者が新しいパスワードを設定できます。",
+        "pairWallTablet": "このデバイスを壁掛けタブレットとしてペアリング"
     },
     "setup": {
         "title": "Yuvomi へようこそ",
@@ -3833,6 +3840,8 @@
         "titlePlaceholder": "例：パスタカルボナーラ",
         "notesLabel": "メモ",
         "notesPlaceholder": "オプション...",
+        "preparationLabel": "作り方",
+        "preparationPlaceholder": "1行に1ステップ",
         "urlLabel": "レシピリンク",
         "urlPlaceholder": "https://...",
         "ingredientsLabel": "材料",

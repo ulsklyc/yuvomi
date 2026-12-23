@@ -5,9 +5,9 @@
 
 import { getLocale, t } from '/i18n.js';
 import { todayKey } from '/shared/date.ts';
-import { dateText, daysFromTodayText } from '/utils/date-format.js';
-import { COUNTDOWN_EXACT_DAYS } from '/utils/countdown.js';
-import { UNIT_SENTENCE_KEYS } from '/utils/interval-sentence.js';
+import { dateText, daysFromTodayText } from '/utils/date-format.ts';
+import { COUNTDOWN_EXACT_DAYS } from '/utils/countdown.ts';
+import { UNIT_SENTENCE_KEYS } from '/utils/interval-sentence.ts';
 import type { BillingCycle, Subscription } from './types.ts';
 
 export function addMonths(date: Date, count: number) {

@@ -76,10 +76,10 @@ export const COPY_LIST: readonly CopyEntry[] = [
  * that make no sense offline, and stylesheets that were never precached.
  */
 export const OFFLINE_EXCLUDED: readonly string[] = [
-  'pages/join.js',
-  'pages/forgot-password.js',
-  'pages/reset-password.js',
-  'pages/setup.js',
+  'pages/join/index.ts',
+  'pages/forgot-password/index.ts',
+  'pages/reset-password/index.ts',
+  'pages/setup/index.ts',
   'pages/waste/index.ts',
   'pages/schedule/index.ts',
   'pages/housekeeping/index.ts',
@@ -97,6 +97,7 @@ export const NOT_COPIED: readonly { path: string; why: string }[] = [
   { path: 'sw.js', why: 'written to dist/ by the service-worker plugin with the precache list filled in' },
   { path: 'tsconfig.json', why: 'type checking of the sources, not part of the app' },
   { path: 'tsconfig.classic.json', why: 'type checking of the classic scripts (CLASSIC_SCRIPTS) against lib es2015, not part of the app' },
+  { path: 'components/category-manager/types.ts', why: 'types only (configuration and rows of the category manager); the parts import it with `import type`, which leaves nothing at run time' },
   { path: 'pages/documents/types.ts', why: 'types only (rows and state of the documents page); the parts import it with `import type`, which leaves nothing at run time' },
   { path: 'pages/meals/types.ts', why: 'types only (rows and state of the meals page); the parts import it with `import type`, which leaves nothing at run time' },
   { path: 'pages/health/types.ts', why: 'types only (rows and state of the health page); the parts import it with `import type`, which leaves nothing at run time' },

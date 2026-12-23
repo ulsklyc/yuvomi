@@ -3,11 +3,11 @@
  */
 
 import { api } from '/api.js';
-import { errorSentence, isAlreadyDeleted } from '/utils/friendly-error.js';
+import { errorSentence, isAlreadyDeleted } from '/utils/friendly-error.ts';
 import { vibrate, scheduleUndoableDelete } from '/utils/ux.js';
 import { t } from '/i18n.js';
-import { collapseRow } from '/utils/list-motion.js';
-import { showToast } from '/utils/toast-show.js';
+import { collapseRow } from '/utils/list-motion.ts';
+import { showToast } from '/utils/toast-show.ts';
 import { state } from './state.ts';
 import { byName, readOnly } from './common.ts';
 import { CONTACT_ROW, renderList } from './views/list.ts';

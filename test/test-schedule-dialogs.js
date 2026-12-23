@@ -274,7 +274,7 @@ test('Loeschen einer Schichtart fragt mit ihrem Namen und loescht erst nach dem 
 
 // Der Dialog haengt ausserhalb der Seite: die Delegation der Seite erreicht
 // seinen Symbol-Knopf nicht, er braucht einen eigenen Hoerer. Ohne geladene
-// Lucide-Liste meldet die geteilte Symbolwahl (components/icon-picker.js)
+// Lucide-Liste meldet die geteilte Symbolwahl (components/icon-picker.ts)
 // sich als nicht verfuegbar - die Meldung belegt, dass der Knopf sie oeffnet.
 test('der Symbol-Knopf im Anlegen- und im Bearbeiten-Dialog oeffnet die geteilte Symbolwahl', async () => {
   for (const open of ['#schedule-fab', '[data-action="edit-shift-type"]']) {

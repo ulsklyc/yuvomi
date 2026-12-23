@@ -234,7 +234,7 @@ test('jede Pluralvariante hat einen zählenden Basisschlüssel in allen Locales'
 // Ein Aufrufer darf `count` aber auch nur zur Pluralwahl uebergeben, waehrend der
 // Text andere Platzhalter interpoliert - `settings.addressbooksEnabledOfTotal` macht
 // genau das (`{{enabled}} von {{total}}`, Aufruf mit `count: addressbooks.length`,
-// sync-contacts.js:163). Solche Schluessel sieht dieser Guard nicht; sie zu finden
+// sync-contacts.ts:163). Solche Schluessel sieht dieser Guard nicht; sie zu finden
 // hiesse, jeden `t()`-Aufruf auf ein `count:`-Argument zu lesen. Bewusst offen
 // gelassen: die haeufige Luecke ist die hier gepruefte.
 //
@@ -324,7 +324,7 @@ const PLURAL_EXCEPTIONS = {
   // `planned.length - PLANNED_PREVIEW_ROWS > 0`, also ab vier Zeilen; die Zahl
   // steht in Klammern hinter dem Satz ("Alle anzeigen (11)").
   'budget.showAllPlanned': 'GUARDED',
-  // personal-calendar.js:214 - der Wert ist die Konstante MAX_DEFAULT_REMINDERS.
+  // personal-calendar.ts:214 - der Wert ist die Konstante MAX_DEFAULT_REMINDERS.
   'settings.calendarDefaultRemindersMax': 'GUARDED',
   // subscriptions.js:150-154 - dueLabel() faengt d<0, d===0 und d===1 vorher ab,
   // diese Zeile sieht nur noch d >= 2.
@@ -449,12 +449,12 @@ const ONE_WITHOUT_COUNT = {
   'calendar.prevDays': { counts: [3, 30], where: 'public/pages/calendar/dates.ts periodStepOf' },
   'calendar.nextDays': { counts: [3, 30], where: 'public/pages/calendar/dates.ts periodStepOf' },
   // dashboard.js: count ist die Konstante EXPIRY_SOON_DAYS = 7 (utils/pantry-status.js).
-  'dashboard.pantryExpiringEmpty': { counts: [7], where: 'public/utils/pantry-status.js EXPIRY_SOON_DAYS' },
+  'dashboard.pantryExpiringEmpty': { counts: [7], where: 'public/utils/pantry-status.ts EXPIRY_SOON_DAYS' },
   // cron-label.js formatCronSchedule: `count < 1 || count > 23` -> null.
   'settings.backupSchedulerCronHourly': { min: 1, max: 23, where: 'public/settings/cron-label.ts formatCronSchedule' },
-  // modules-health.js typeIntervalLabel: 0/leer -> healthPreventionOneOff, sonst >= 1.
-  'settings.healthPreventionIntervalMonths': { min: 1, where: 'public/settings/pages/modules-health.js typeIntervalLabel' },
-  'settings.healthPreventionIntervalYears': { min: 1, where: 'public/settings/pages/modules-health.js typeIntervalLabel' },
+  // modules-health.ts typeIntervalLabel: 0/leer -> healthPreventionOneOff, sonst >= 1.
+  'settings.healthPreventionIntervalMonths': { min: 1, where: 'public/settings/pages/modules-health.ts typeIntervalLabel' },
+  'settings.healthPreventionIntervalYears': { min: 1, where: 'public/settings/pages/modules-health.ts typeIntervalLabel' },
   // health-cycle.js: source 'history' erst ab MIN_HISTORY_GAPS Luecken, count = Perioden >= 2.
   'health.cycle.stats.source.history': { min: 2, where: 'public/shared/health-cycle.js source/count' },
   'health.cycle.stats.source.historyOther': { min: 2, where: 'public/shared/health-cycle.js source/count' },

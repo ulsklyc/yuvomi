@@ -14,10 +14,10 @@
 
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { loadErrorSentence } from '/utils/friendly-error.js';
-import { installPopoverMenus } from '/utils/popover-menu.js';
-import { mountMasterDetail } from '/utils/master-detail.js';
-import { showToast } from '/utils/toast-show.js';
+import { loadErrorSentence } from '/utils/friendly-error.ts';
+import { installPopoverMenus } from '/utils/popover-menu.ts';
+import { mountMasterDetail } from '/utils/master-detail.ts';
+import { showToast } from '/utils/toast-show.ts';
 import { inventoryState, inventoryHooks, state } from './state.ts';
 import { mayChangeItem, categoryLabel, itemCategoryLabel, categoryOptions, readOnly } from './common.ts';
 import { loadLocations, loadCategories, loadItems } from './data.ts';

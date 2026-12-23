@@ -5,17 +5,17 @@
 
 import { html, nothing } from 'lit-html';
 import { t, getLocale } from '/i18n.js';
-import { dateText, dateRangeText } from '/utils/date-format.js';
+import { dateText, dateRangeText } from '/utils/date-format.ts';
 import { addLocalDays, todayKey } from '/shared/date.ts';
 import { nowFields } from '/shared/timezone.ts';
 import { openModal } from '/components/modal.js';
-import { pageToolsMenuHtml } from '/utils/popover-menu.js';
-import { computeVitalSeries, VITAL_METRICS } from '/utils/health-vitals.js';
-import { computeDueDoses, computeAdherence } from '/utils/health-meds.js';
-import { upcomingDoses, computeAdherenceStreak } from '/utils/health-overview.js';
+import { pageToolsMenuHtml } from '/utils/popover-menu.ts';
+import { computeVitalSeries, VITAL_METRICS } from '/utils/health-vitals.ts';
+import { computeDueDoses, computeAdherence } from '/utils/health-meds.ts';
+import { upcomingDoses, computeAdherenceStreak } from '/utils/health-overview.ts';
 import { predictCycle } from '/shared/health-cycle.js';
-import { cardEmptyRowHtml } from '/utils/empty-state.js';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { cardEmptyRowHtml } from '/utils/empty-state.ts';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { safeUrl } from '/utils/safe-url.ts';
 import { healthState } from '../state.ts';

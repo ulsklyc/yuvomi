@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fastingHelpHtml } from '../public/components/fasting-help.js';
-import { renderFastingStats } from '../public/components/health-fasting-insights.js';
+import { fastingHelpHtml } from '../public/components/fasting-help.ts';
+import { renderFastingStats } from '../public/components/health-fasting-insights.ts';
 import {
   normalizeGoalHours,
   fastingTimerModel,
@@ -16,7 +16,7 @@ import {
   fastingHistoryQuery,
   fastingStatsQuery,
   shouldLoadFastingStats,
-} from '../public/utils/health-fasting.js';
+} from '../public/utils/health-fasting.ts';
 import { withLocales } from './i18n-env.js';
 
 test('journal filters stay out of stats requests and completion hints name their calendar', () => {
@@ -210,9 +210,13 @@ function clockRoot(dial) {
   return { parts, querySelector: (sel) => parts[sel] ?? null, querySelectorAll: () => [] };
 }
 
+/** The stand-in as the clock takes it: it reads through querySelector(All) only. @param {unknown} root */
+const asRoot = (root) => /** @type {HTMLElement} */ (root);
+const NO_FASTS = { count: 0, totalMinutes: 0, averageMinutes: 0 };
+
 test('the fasting dial is built once and only its trace length moves with the clock', async () => {
   {
-    const { updateFastingClock } = await import('../public/components/fasting-controls.js');
+    const { updateFastingClock } = await import('../public/components/fasting-controls.ts');
     const dial = dialHost();
     const root = clockRoot(dial);
     const start = Date.parse('2026-09-26T00:00:00Z');
@@ -220,13 +224,13 @@ test('the fasting dial is built once and only its trace length moves with the cl
     const RealNow = Date.now;
     try {
       Date.now = () => start + 2 * 3600e3;
-      updateFastingClock(root, active, null, {});
+      updateFastingClock(asRoot(root), active, null, {});
       assert.equal(dial.rebuilds, 1, 'the first tick builds the dial');
       const first = dial.traces[0].getAttribute('stroke-dasharray');
       Date.now = () => start + 2 * 3600e3 + 1000;
-      updateFastingClock(root, active, null, {});
+      updateFastingClock(asRoot(root), active, null, {});
       Date.now = () => start + 3 * 3600e3;
-      updateFastingClock(root, active, null, {});
+      updateFastingClock(asRoot(root), active, null, {});
       assert.equal(dial.rebuilds, 1, 'later ticks of the same shape do not rewrite the SVG');
       assert.notEqual(dial.traces[0].getAttribute('stroke-dasharray'), first, 'the trace length follows the clock');
       assert.match(dial.traces[0].getAttribute('stroke-dasharray'), /^12\.5 87\.5$/, '3 h of a one-day dial');
@@ -236,9 +240,9 @@ test('the fasting dial is built once and only its trace length moves with the cl
 
 test('a resting fasting clock shows no zeros, no day and no elapsed/remaining switch', async () => {
   {
-    const { updateFastingClock } = await import('../public/components/fasting-controls.js');
+    const { updateFastingClock } = await import('../public/components/fasting-controls.ts');
     const root = clockRoot(dialHost());
-    updateFastingClock(root, null, null, {});
+    updateFastingClock(asRoot(root), null, null, {});
     assert.equal(root.parts['[data-fasting-timer]'].hidden, true, 'no fast ever: no 00:00:00');
     assert.equal(root.parts['[data-fasting-days]'].hidden, true, 'no running fast: no "day 0"');
     assert.equal(root.parts['.fasting-clock-switch'].hidden, true, 'nothing to switch while resting');
@@ -246,13 +250,13 @@ test('a resting fasting clock shows no zeros, no day and no elapsed/remaining sw
     assert.ok(!/00:00:00/.test(root.parts['[data-fasting-timer]'].textContent));
     // Gegenprobe: laeuft ein Fasten, ist alles wieder da.
     const running = clockRoot(dialHost());
-    updateFastingClock(running, { start_at: new Date(Date.now() - 3600e3).toISOString(), goal_minutes: 960 }, null, {});
+    updateFastingClock(asRoot(running), { start_at: new Date(Date.now() - 3600e3).toISOString(), goal_minutes: 960 }, null, {});
     assert.equal(running.parts['[data-fasting-timer]'].hidden, false);
     assert.equal(running.parts['[data-fasting-days]'].hidden, false);
     assert.equal(running.parts['.fasting-clock-switch'].hidden, false);
     // Nach einem Fasten zaehlt die Zeit seitdem, aber es gibt keinen Fastentag.
     const since = clockRoot(dialHost());
-    updateFastingClock(since, null, { end_at: new Date(Date.now() - 3600e3).toISOString() }, {});
+    updateFastingClock(asRoot(since), null, { end_at: new Date(Date.now() - 3600e3).toISOString() }, {});
     assert.equal(since.parts['[data-fasting-timer]'].hidden, false);
     assert.match(since.parts['[data-fasting-timer]'].textContent, /^01:00:0\d$/);
     assert.equal(since.parts['[data-fasting-days]'].hidden, true);
@@ -263,14 +267,14 @@ test('the fasting day is an ordinal: the first day of a fast reads "day 1", neve
   // Critique 2026-09-26: eine Stunde nach dem Start stand "Tag 0". Das Modell
   // zaehlt VOLLE Tage (`days`, 0 am ersten Tag) - die Anzeige nennt den
   // laufenden Tag und rechnet deshalb eins drauf.
-  const { updateFastingClock } = await import('../public/components/fasting-controls.js');
+  const { updateFastingClock } = await import('../public/components/fasting-controls.ts');
   const start = Date.parse('2026-09-26T08:00:00Z');
   const active = { start_at: new Date(start).toISOString(), goal_minutes: 2880 };
   const RealNow = Date.now;
   const dayAt = /** @param {number} hours */ (hours) => {
     Date.now = () => start + hours * 3600e3;
     const root = clockRoot(dialHost());
-    updateFastingClock(root, active, null, {});
+    updateFastingClock(asRoot(root), active, null, {});
     return root.parts['[data-fasting-days]'].textContent;
   };
   try {
@@ -286,7 +290,7 @@ test('the fasting day is an ordinal: the first day of a fast reads "day 1", neve
 // Grammatik der Gesundheit - Personen-Pille, Schalter, kein Doppelname.
 // ---------------------------------------------------------------------------
 
-const { fastingPreferencesHtml } = await import('../public/components/fasting-controls.js');
+const { fastingPreferencesHtml } = await import('../public/components/fasting-controls.ts');
 const { withHealth } = await import('./health-harness.js');
 const { sheet } = await import('./css-cascade.js');
 
@@ -332,7 +336,7 @@ function textOf(markup) {
 }
 
 test('a fasting help button never repeats the heading it explains (no "Your goal, button Your goal")', () => {
-  const html = fastingPreferencesHtml({}) + renderFastingStats({ allTime: {}, year: {}, last30Days: {}, weekly: [] });
+  const html = fastingPreferencesHtml({}) + renderFastingStats({ allTime: NO_FASTS, year: NO_FASTS, last30Days: NO_FASTS, currentStreak: 0, longestStreak: 0, weekly: [] });
   const headings = [...html.matchAll(/<(h[1-6])\b[^>]*>([\s\S]*?)<\/\1>/g)];
   assert.ok(headings.length >= 3, 'Ueberschriften nicht gefunden - der Test misst nichts');
   for (const [, tag, inner] of headings) {
@@ -365,7 +369,7 @@ test('fasting picks the person with the shared health pill, not a full-width nat
  * und den rohen tzid je Zeile, der Filter zwei native Datumsfelder und den
  * Hinweis „Zeitzone des Haushalts - Europe/Berlin". */
 test('R14 P3: ohne ein einziges Fasten EIN Leerzustand - keine Statistik, kein Filter', async () => {
-  const { fastingSections } = await import('../public/utils/health-fasting.js');
+  const { fastingSections } = await import('../public/utils/health-fasting.ts');
   const leer = fastingSections({ active: null, stats: { allTime: { count: 0 } }, statsError: false, rows: [], filtered: false });
   assert.deepEqual(leer, { stats: false, history: false, empty: true });
   const laeuft = fastingSections({ active: { id: 1 }, stats: { allTime: { count: 0 } }, statsError: false, rows: [], filtered: false });

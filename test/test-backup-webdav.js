@@ -11,6 +11,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { get as getDb } from '../server/db.js';
+import { remoteFailure } from '../server/utils/http.js';
 
 // Die Verbindung, die das Modul frueher selbst ueber db.get() holte, reicht der
 // Aufrufer seit dem Umbau als erstes Argument hinein.
@@ -64,10 +65,8 @@ function startMockHost() {
  *
  * Port 2 bekommt keine Suite: `listen(0)` vergibt nur ephemere Ports (unter
  * Linux ab 32768, unter macOS ab 49152), und unter Linux darf ein Prozess ohne
- * Root-Rechte ihn gar nicht binden. Port 1 geht NICHT: fetch sperrt ihn als
- * "bad port" der Fetch-Spezifikation, bevor es eine Verbindung versucht - der
- * Fehler hat dort keinen `cause.code` (gemessen 2026-09-15, Port 2 bis 5:
- * ECONNREFUSED in wenigen Millisekunden).
+ * Root-Rechte ihn gar nicht binden (gemessen 2026-09-15: ECONNREFUSED in wenigen
+ * Millisekunden).
  */
 const REFUSED_PORT = 2;
 
@@ -283,11 +282,11 @@ describe('WebDAV Backup — service module', async () => {
       await assert.rejects(
         () => webdav.testConnection(db, { url: `http://127.0.0.1:${REFUSED_PORT}`, username: 'x', password: 'y' }),
         (err) => {
-          // `davFetch` reicht den Fehler von `fetch` unveraendert durch. Die
-          // Ursache muss die abgelehnte Verbindung sein - irgendein Error waere
-          // auch ein Tippfehler in der URL oder eine fehlende Zugangsangabe.
+          // Die Klasse, die der Admin auf der Backup-Seite liest. Sie muss die
+          // abgelehnte Verbindung sein - irgendein Error waere auch ein
+          // Tippfehler in der URL oder eine fehlende Zugangsangabe.
           assert.ok(err instanceof Error, 'should throw Error');
-          assert.equal(err.cause?.code, 'ECONNREFUSED', `unexpected cause: ${err.cause?.code ?? err.message}`);
+          assert.deepEqual(remoteFailure(err), { reason: 'remote_unreachable', detail: 'ECONNREFUSED' });
           return true;
         }
       );
@@ -644,5 +643,154 @@ describe('Zugangsdaten aus der Umgebung', () => {
       if (saved === undefined) delete process.env.WEBDAV_BACKUP_PASSWORD;
       else process.env.WEBDAV_BACKUP_PASSWORD = saved;
     }
+  });
+});
+
+describe('Wohin das Backup gehen darf', () => {
+  const SWITCH = 'WEBDAV_BACKUP_ALLOW_PRIVATE_NETWORK';
+  const ENV = ['WEBDAV_BACKUP_ENABLED', 'WEBDAV_BACKUP_URL', 'WEBDAV_BACKUP_USERNAME',
+    'WEBDAV_BACKUP_PASSWORD', 'WEBDAV_BACKUP_PATH', 'WEBDAV_BACKUP_KEEP', SWITCH];
+  const saved = Object.fromEntries(ENV.map((k) => [k, process.env[k]]));
+  /**
+   * `seen`: jede Anfrage, die den Server erreicht.
+   * @typedef {{
+   *   seen: { method: string | undefined, url: string | undefined, body: string }[],
+   *   server: http.Server, base: string, redirectTo: string | null,
+   * }} Recorder
+   */
+  /** @type {Recorder} */
+  let nas;
+  /** @type {Recorder} */
+  let foreign;
+  /** @type {string} */
+  let dir;
+  /** @type {string} */
+  let file;
+  /**
+   * Das Modul ohne Adresse aus der Umgebung: der Admin traegt sie in den Einstellungen ein.
+   * @type {typeof import('../server/services/backup-webdav.js')}
+   */
+  let ui;
+
+  /**
+   * @param {(req: http.IncomingMessage, res: http.ServerResponse) => void} answer
+   * @returns {Promise<Recorder>}
+   */
+  async function recorder(answer) {
+    /** @type {Recorder['seen']} */
+    const seen = [];
+    const server = http.createServer((req, res) => {
+      /** @type {Buffer[]} */
+      const chunks = [];
+      req.on('data', (c) => chunks.push(c));
+      req.on('end', () => {
+        seen.push({ method: req.method, url: req.url, body: Buffer.concat(chunks).toString('latin1') });
+        answer(req, res);
+      });
+    });
+    await new Promise((r) => { server.listen(0, '127.0.0.1', () => r(undefined)); });
+    const { port } = /** @type {import('node:net').AddressInfo} */ (server.address());
+    return { seen, server, base: `http://127.0.0.1:${port}`, redirectTo: null };
+  }
+
+  const EMPTY = '<?xml version="1.0"?><D:multistatus xmlns:D="DAV:"></D:multistatus>';
+  /**
+   * @param {() => Recorder} host
+   * @returns {(req: http.IncomingMessage, res: http.ServerResponse) => void}
+   */
+  const dav = (host) => (req, res) => {
+    if (req.method === 'PUT' && host().redirectTo) {
+      res.writeHead(307, { Location: `${host().redirectTo}${req.url}` });
+      res.end();
+      return;
+    }
+    res.writeHead(req.method === 'PROPFIND' ? 207 : 201);
+    res.end(req.method === 'PROPFIND' ? EMPTY : '');
+  };
+
+  before(async () => {
+    for (const k of ENV) process.env[k] = '';
+    nas = await recorder(dav(() => nas));
+    foreign = await recorder(dav(() => foreign));
+    dir = await fs.mkdtemp(path.join(os.tmpdir(), 'yuvomi-webdav-target-'));
+    file = path.join(dir, 'yuvomi-backup-2099-01-01T00-00-00-000Z.db');
+    await fs.writeFile(file, 'SQLite format 3 familiendaten');
+    ui = await import(`../server/services/backup-webdav.js?target=${process.pid}`);
+    ui.saveConfig(db, { enabled: true, url: nas.base, username: 'u', password: 'p' });
+  });
+
+  beforeEach(() => {
+    process.env[SWITCH] = '';
+    nas.seen.length = 0;
+    foreign.seen.length = 0;
+    nas.redirectTo = null;
+  });
+
+  after(async () => {
+    for (const [k, v] of Object.entries(saved)) {
+      if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    }
+    db.prepare("DELETE FROM sync_config WHERE key LIKE 'webdav_backup_%'").run();
+    for (const { server } of [nas, foreign]) {
+      server.closeAllConnections();
+      await new Promise((r) => server.close(r));
+    }
+    await fs.rm(dir, { recursive: true, force: true });
+  });
+
+  it('sichert ab Werk auf ein NAS im eigenen Netz', async () => {
+    await ui.uploadBackup(db, file);
+    assert.equal(nas.seen.filter((r) => r.method === 'PUT').length, 1);
+  });
+
+  it('erreicht mit dem Schalter auf false keine private Adresse, und der Admin liest warum', async () => {
+    process.env[SWITCH] = 'false';
+    await assert.rejects(() => ui.uploadBackup(db, file), { name: 'BlockedAddressError' });
+    await assert.rejects(
+      () => ui.testConnection(db, { url: nas.base, username: 'u', password: 'p' }),
+      (err) => { assert.deepEqual(remoteFailure(err), { reason: 'remote_unreachable', detail: 'blocked' }); return true; },
+    );
+    assert.deepEqual(nas.seen, [], 'die Adresse darf keine Anfrage sehen');
+    assert.equal(ui.getStatus(db).lastError, 'blocked');
+  });
+
+  it('laesst die Adresse aus der Umgebung auch mit gesperrtem Heimnetz zu, eine andere nicht', async () => {
+    process.env[SWITCH] = 'false';
+    process.env.WEBDAV_BACKUP_URL = nas.base;
+    try {
+      const env = await import(`../server/services/backup-webdav.js?targetenv=${process.pid}`);
+      assert.equal((await env.testConnection(db, {})).ok, true);
+      await assert.rejects(
+        () => env.testConnection(db, { url: foreign.base, username: 'u', password: 'p' }),
+        { name: 'BlockedAddressError' },
+      );
+      assert.deepEqual(foreign.seen, []);
+    } finally {
+      process.env.WEBDAV_BACKUP_URL = '';
+    }
+  });
+
+  it('fragt die Metadaten-Adresse eines Cloud-Servers nie', async () => {
+    await assert.rejects(
+      () => ui.testConnection(db, { url: 'http://169.254.169.254', username: 'u', password: 'p' }),
+      { name: 'BlockedAddressError' },
+    );
+  });
+
+  it('meldet eine Adresse mit fremdem Schema als gescheiterten Verbindungstest', async () => {
+    await assert.rejects(
+      () => ui.testConnection(db, { url: 'ftp://nas.local', username: 'u', password: 'p' }),
+      (err) => { assert.deepEqual(remoteFailure(err), { reason: 'remote_failed' }); return true; },
+    );
+  });
+
+  it('schickt die Datenbank bei einer Weiterleitung nicht an einen anderen Server', async () => {
+    nas.redirectTo = foreign.base;
+    await assert.rejects(
+      () => ui.uploadBackup(db, file),
+      (err) => { assert.equal(remoteFailure(err)?.detail, 'HTTP 307'); return true; },
+    );
+    assert.equal(nas.seen.filter((r) => r.method === 'PUT').length, 1, 'der eigene Server wurde gefragt');
+    assert.deepEqual(foreign.seen, [], 'der fremde Server darf die Sicherung nie sehen');
   });
 });
