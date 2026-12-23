@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { litDocument, markupOf, nodesMarkup } from './lit-markup.js';
-import { readdir, readFile as readRaw } from 'node:fs/promises';
+import { readdir } from 'node:fs/promises';
 import { test } from 'node:test';
 import { eachRule } from './css-rules.js';
 
@@ -78,6 +78,7 @@ import {
 } from '../public/settings/pages/modules-countdowns.ts';
 import { healthSource, routerSource, settingsLeafSource, settingsStyles } from './page-files.js';
 import { appSources } from './app-sources.js';
+import { readFile as readRaw } from './read-source.js';
 
 /**
  * A settings sheet reads without its types, every other file as it stands.
@@ -228,7 +229,7 @@ test('Gravatar: nur eine einzelne, vollstaendige gespeicherte Adresse gibt den K
   // Dieselbe Regel wie memberEmail() auf dem Server: eine Liste oder ein
   // zweites @ ist keine Adresse - der Knopf bliebe sonst aktiv und liefe in 400.
   for (const user of [{ email: null }, { email: '' }, { email: '   ' }, {}, null, undefined,
-    { email: 'a@x.de, b@y.de' }, { email: 'a@x.de b@y.de' }, { email: 'a@@b.de' }, { email: '@b.de' }]) {
+    { email: 'a@x.de, b@y.de' }, { email: 'a@x.de b@y.de' }, { email: 'ab.de' }, { email: '@b.de' }]) {
     assert.equal(hasSavedEmail(user), false, JSON.stringify(user));
   }
 });

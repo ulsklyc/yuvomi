@@ -13,10 +13,11 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
 import { pageSourceFiles, pageSource, settingsStyles } from './page-files.js';
 import { appSources, readAppSource } from './app-sources.js';
+import { readFileSync } from './read-source.js';
 
 const STYLES_DIR = new URL('../public/styles/', import.meta.url);
 
