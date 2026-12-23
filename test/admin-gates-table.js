@@ -385,7 +385,7 @@ export const MIXED = [
     reason: 'owner or admin may sync a subscription (test:calendar-routes)' },
   { form: 'inline', file: 'server/routes/rewards.js', scoped: 'data rule: a redemption is a record of the module', key: 'PATCH /redemptions/:id',
     reason: 'requester or admin may cancel a redemption (test:rewards-routes)' },
-  { form: 'inline', file: 'server/routes/rewards.js', key: 'PUT /participants/:userId/goal',
+  { form: 'inline', file: 'server/routes/rewards.js', scoped: 'data rule: the goal of a participant is a record of the module', key: 'PUT /participants/:userId/goal',
     reason: 'the member themself or admin may choose a reward goal (test:rewards-routes)' },
 ];
 

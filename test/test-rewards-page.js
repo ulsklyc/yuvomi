@@ -456,3 +456,79 @@ test('#1359: the member dialog carries the chooser for a parent, not for a sibli
   /** @type {object[]} */ (/** @type {Record<string, unknown>} */ (sibling.overview).balances).push({ ...LEO, goal_id: null });
   assert.equal(await offered(sibling, 3), '');
 });
+
+/** Picks `value` in a chooser, as the browser does. @param {FakeEl} select @param {string} value */
+const choose = (select, value) => {
+  select.value = value;
+  select.dispatchEvent(/** @type {any} */ ({ type: 'change' }));
+};
+const later = (ms = 20) => new Promise((resolve) => setTimeout(resolve, ms));
+
+test('#1359: two quick choices are stored one after the other, the last one wins and keeps the focus', async () => {
+  const options = emmaPage(12, null);
+  const row = /** @type {any} */ (options.overview).balances[0];
+  /** @type {(() => void)[]} */
+  const open = [];
+  let running = 0;
+  await withRewards({
+    ...options,
+    put: async (_path, body) => {
+      running += 1;
+      assert.equal(running, 1, 'never two writes at once: the older one could arrive last');
+      await new Promise((resolve) => { open.push(() => resolve(undefined)); });
+      running -= 1;
+      row.goal_id = body.catalog_id;
+      return { data: {} };
+    },
+  }, async (page) => {
+    const select = () => one(page.container, '.rw-own select[data-goal-for="2"]');
+    select().focus();
+    choose(select(), '8');
+    choose(select(), '9');
+    choose(select(), '7');
+    await later();
+    while (open.length) { open.shift()?.(); await later(); }
+    assert.deepEqual(page.sent.map((s) => /** @type {any} */ (s.body).catalog_id), [8, 7], 'what was passed over is not stored');
+    assert.equal(select().value, '7');
+    assert.ok(page.doc.activeElement === select(), 'the focus is on the chooser of the redrawn card');
+  });
+});
+
+test('#1359: the chooser in the dialog has its own label, and after a refusal it shows what is stored', async () => {
+  await withRewards({
+    ...emmaPage(12, ZOO.id, { ledger: [] }),
+    put: async (_path, body) => {
+      if (body.catalog_id === KINO.id) throw Object.assign(new Error('sold out'), { status: 409, data: { reason: 'out_of_stock' } });
+      return { data: {} };
+    },
+  }, async (page) => {
+    /** @type {FakeEl | null} */
+    let panel = null;
+    hooks.__openModal = (/** @type {any} */ opts) => {
+      panel = page.doc.createElement('div');
+      page.doc.body.append(panel);
+      opts.mount(panel);
+      opts.onSave(panel);
+    };
+    await page.tap('.rw-own__history');
+    const dialog = /** @type {FakeEl} */ (/** @type {unknown} */ (panel));
+    const select = one(dialog, 'select[data-goal-for="2"]');
+    const id = String(select.getAttribute('id'));
+    assert.equal(one(dialog, 'label').getAttribute('for'), id);
+    assert.equal(page.doc.querySelectorAll(`[id="${id}"]`).length, 1, 'the card behind the dialog has an id of its own');
+    choose(select, '8');
+    await later();
+    assert.match(one(dialog, '.rw-detail-hint').textContent, /Ice cream/, 'the line above follows a stored choice');
+    choose(select, '7');
+    await later();
+    assert.equal(select.value, '8', 'the refused choice does not stay in the field');
+    choose(select, '7');
+    choose(select, '9');
+    await later();
+    assert.deepEqual(/** @type {any} */ (page.sent.at(-1)).body, { catalog_id: 9 }, 'a refusal does not swallow the choice made meanwhile');
+    assert.equal(select.value, '9');
+    choose(select, '8');
+    await later();
+    assert.match(one(dialog, '.rw-detail-hint').textContent, /Ice cream/);
+  });
+});

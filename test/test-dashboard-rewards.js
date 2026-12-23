@@ -358,6 +358,13 @@ test('#1359: the tile measures to the chosen goal, in tiles up to 30 points', ()
     assert.match(html, /aria-valuemax="30"/, view);
     assert.match(html, /aria-valuetext="rewards\.remainingToReward\{"points":"18","reward":"Zoo"\}"/, view);
   }
+  // Two members are drawn as rows of the family: the one with a goal counts, the other keeps the bar.
+  for (const size of ['1x1', '1x2', '2x2']) {
+    const html = renderRewardsWidget({ view: 'approver', me: 1, pending: 0, standings: [{ ...emma(12), goal_id: 3 }, leo(15)], catalog: [EIS, ZOO, KINO] }, size);
+    assert.equal((html.match(/rewards-member__body/g) ?? []).length, 2, `${size}: the family rows`);
+    assert.deepEqual(counted(html), { total: 30, filled: 12 }, `${size}: only the chosen goal`);
+    assert.equal((html.match(/rewards-goal__track/g) ?? []).length, 1, size);
+  }
   const plain = renderRewardsWidget({ view: 'self', me: 7, standings: [emma(12)], catalog: [EIS, ZOO] }, '1x2');
   assert.equal(counted(plain).total, 0, 'no chosen goal: the bar as before');
   assert.equal(progressValue(plain), 60);

@@ -329,7 +329,7 @@ main#component-root
                       font-size: 14px
                       line-height: 20.58px
                       cursor: default
-                    select#rw-goal-3.form-input.rw-goal-picker__select
+                    select#rw-goal-card-3.form-input.rw-goal-picker__select
                       display: block
                       max-width: 320px
                       min-height: 40px

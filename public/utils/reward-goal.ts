@@ -8,7 +8,7 @@
  * Abhaengigkeiten: keine (reine Funktionen, im Browser und in Node ladbar)
  */
 
-type RewardCatalogItem = {
+export type RewardCatalogItem = {
   id?: number;
   name: string;
   cost: number;
@@ -16,8 +16,11 @@ type RewardCatalogItem = {
   is_active?: number;
   remaining?: number | null;
 };
-/** `target` is missing only where everything is affordable, `missing` where the goal is reached. */
-type RewardGoal = { reached: boolean; pct: number; chosen?: boolean; missing?: number; target?: RewardCatalogItem };
+/** On the way to `target`; the chosen goal reached; or everything affordable, which has no target. */
+export type RewardGoal =
+  | { reached: false; pct: number; chosen?: true; missing: number; target: RewardCatalogItem }
+  | { reached: true; pct: number; chosen: true; target: RewardCatalogItem }
+  | { reached: true; pct: number; chosen?: undefined; target?: undefined };
 
 /*
  * VERGRIFFEN IST SO GUT WIE NICHT DA - fuer alles, was auf eine Einloesung

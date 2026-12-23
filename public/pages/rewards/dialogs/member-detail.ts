@@ -51,7 +51,7 @@ export async function openMemberDetail(memberId: number) {
           ${hint ? html`<p class="rw-detail-hint">${hint.label}</p>` : nothing}
         </div>
       </div>
-      ${goalPicker(member)}
+      ${goalPicker(member, 'dialog')}
       <ul class="rw-ledger rw-ledger--compact row-divided">${rows}</ul>
       ${canRedeem ? html`<div class="modal-panel__footer modal-panel__footer--plain">
         <button type="button" class="btn btn--secondary" data-action="close-modal">${t('common.close')}</button>

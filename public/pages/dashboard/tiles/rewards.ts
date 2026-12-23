@@ -8,32 +8,13 @@ import { initials } from '/utils/initials.ts';
 import { todayKey as householdToday, addLocalDays } from '/shared/date.ts';
 import { zonedDateKey } from '/shared/timezone.ts';
 import { goalTiles, rewardGoal } from '/utils/reward-goal.ts';
+import type { RewardCatalogItem } from '/utils/reward-goal.ts';
 import { rewardTiles } from '/utils/reward-tiles.ts';
 import { formatPoints } from '../format.ts';
 import { TILE_PARTS, fillMore, fillRows, tileSpan } from '../tile-grid.ts';
 import { emptyRouteAction, widgetEmpty, widgetHeader, widgetRows } from '../tile-parts.ts';
 import { lazyImage } from '../markup.ts';
 import type { Member } from './family.ts';
-
-interface RewardCatalogItem {
-  id?: number;
-  name: string;
-  cost: number;
-  is_active?: number;
-  remaining?: number | null;
-}
-
-/** The result of rewardGoal(): the sentence about the goal or the next reward. */
-interface RewardGoal {
-  chosen?: boolean;
-  reached: boolean;
-  pct: number;
-  missing: number;
-  target: RewardCatalogItem;
-}
-
-/** rewardGoal() as it behaves: it reads a missing catalog as empty (its JSDoc asks for an array). */
-type RewardGoalRule = (balance: number, catalog: RewardCatalogItem[] | undefined, goalId?: number | null) => RewardGoal | null;
 
 interface RewardMember extends Member {
   balance: number;
@@ -69,7 +50,7 @@ function sizeSpans(size: string): TileSpans {
 
 /** Der Satz zur naechsten Praemie - fuer Balken und Kennzahlkachel derselbe. */
 export function rewardGoalLabel(balance: number, catalog: RewardCatalogItem[] | undefined, goalId: number | null = null) {
-  const goal = (rewardGoal as RewardGoalRule)(balance, catalog, goalId);
+  const goal = rewardGoal(balance, catalog, goalId);
   // Ein Minus steht nie ohne Satz da (#1607) - derselbe Satz und dieselbe
   // Reihenfolge wie nextRewardHint() auf der Belohnungsseite.
   if (Number(balance) < 0) return t('rewards.balanceBelowZero');
@@ -99,12 +80,12 @@ export function rewardGoalLabel(balance: number, catalog: RewardCatalogItem[] | 
  */
 function rewardGoalHTML(member: RewardMember, catalog: RewardCatalogItem[] | undefined, who = '', { compact = false }: { compact?: boolean } = {}) {
   const { balance, goal_id: goalId } = member;
-  const goal = (rewardGoal as RewardGoalRule)(balance, catalog, goalId);
+  const goal = rewardGoal(balance, catalog, goalId);
   const label = rewardGoalLabel(balance, catalog, goalId);
   if (!goal) return html`<p class="rewards-goal__label rewards-goal__label--muted">${label}</p>`;
   const barName = t(goal.chosen ? 'rewards.goalProgressLabel' : 'rewards.progressLabel');
   const name = who ? `${barName}: ${who}` : barName;
-  const tiles = goalTiles(balance, goal as Parameters<typeof goalTiles>[1]);
+  const tiles = goalTiles(balance, goal);
   const belowZero = compact && Number(balance) < 0;
   const compactHint = belowZero
     ? html`<p class="rewards-goal__label rewards-goal__label--compact" aria-hidden="true">${t('rewards.balanceBelowZeroShort')}</p>`
@@ -272,7 +253,7 @@ export function renderRewardsWidget(rewards: RewardsData | null | undefined, siz
 /** Height the counting tiles add over the bar (#1359): every row of ten after the first. */
 function rewardsTilesHeight(shown: RewardMember[], catalog: RewardCatalogItem[] | undefined) {
   return shown.reduce((sum, m) => {
-    const tiles = goalTiles(m.balance, (rewardGoal as RewardGoalRule)(m.balance, catalog, m.goal_id) as Parameters<typeof goalTiles>[1]);
+    const tiles = goalTiles(m.balance, rewardGoal(m.balance, catalog, m.goal_id));
     return sum + (tiles ? (Math.ceil(tiles.total / 10) - 1) * TILE_PARTS.rewardsTilesRow : 0);
   }, 0);
 }

@@ -267,13 +267,21 @@ function mayChooseGoal(memberId: number) {
   return !actingAsDisplay() && !readOnly() && (isAdmin() || memberId === state.overview?.me);
 }
 
-/** The chooser of the reward a member saves for; `nothing` where it may not or cannot be chosen. */
-export function goalPicker(member: RewardMember): Markup {
+/** Choices not stored yet, per member; `goalWriting` has the members whose choices are on their way. */
+const goalWanted = new Map<number, number | null>();
+const goalWriting = new Set<number>();
+
+/**
+ * The chooser of the reward a member saves for; `nothing` where it may not or cannot be chosen.
+ * `place` keeps the id apart: the dialog opens over the card of the same member.
+ */
+export function goalPicker(member: RewardMember, place: 'card' | 'dialog' = 'card'): Markup {
   const options = (state.catalog || []).filter(isRedeemable) as RewardItem[];
   if (!mayChooseGoal(member.id) || !options.length) return nothing;
+  const wanted = goalWanted.has(member.id) ? goalWanted.get(member.id) : member.goal_id;
   // A sold-out or deactivated goal is not offered: the bar is back on the automatic rule, and the field says so.
-  const chosen = options.some((o) => o.id === member.goal_id) ? member.goal_id : null;
-  const id = `rw-goal-${member.id}`;
+  const chosen = options.some((o) => o.id === wanted) ? wanted : null;
+  const id = `rw-goal-${place}-${member.id}`;
   return html`
     <div class="rw-goal-picker">
       <label class="rw-goal-picker__label" for=${id}>${t('rewards.goalSelectLabel')}</label>
@@ -284,21 +292,44 @@ export function goalPicker(member: RewardMember): Markup {
     </div>`;
 }
 
-/** Stores a choice made in any goalPicker() under `root`, redraws the tab and reports to `saved`. */
+/**
+ * Stores a choice made in any goalPicker() under `root`, redraws the tab and reports to `saved`.
+ *
+ * One write at a time per member: arrow keys on a closed select fire a `change` per
+ * step, and of two writes under way the older one could arrive last. A choice made
+ * meanwhile waits, and only the latest one is sent.
+ */
 export function wireGoalPickers(root: ParentNode, saved: (goalId: number | null) => void = () => {}) {
   root.querySelectorAll<HTMLSelectElement>('select[data-goal-for]').forEach((select) => {
+    const memberId = Number(select.dataset.goalFor);
+    let stored = select.value;
     select.addEventListener('change', async () => {
-      const goalId = select.value ? Number(select.value) : null;
+      goalWanted.set(memberId, select.value ? Number(select.value) : null);
+      if (goalWriting.has(memberId)) return;
+      goalWriting.add(memberId);
       try {
-        await api.put(`/rewards/participants/${select.dataset.goalFor}/goal`, { catalog_id: goalId });
-        saved(goalId);
-      } catch (err) {
-        toast(rewardsErrorSentence(err), 'danger');
+        while (goalWanted.has(memberId)) {
+          try {
+            while (goalWanted.has(memberId)) {
+              const goalId = goalWanted.get(memberId) ?? null;
+              goalWanted.delete(memberId);
+              await api.put(`/rewards/participants/${memberId}/goal`, { catalog_id: goalId });
+              stored = goalId === null ? '' : String(goalId);
+              saved(goalId);
+            }
+          } catch (err) {
+            // The tab is redrawn below, a dialog is not: the field goes back to what is
+            // stored, unless the next choice is already waiting.
+            if (!goalWanted.has(memberId)) select.value = stored;
+            toast(rewardsErrorSentence(err), 'danger');
+          }
+          const hadFocus = document.activeElement?.id === select.id;
+          await rewardsHooks.refreshActiveTab();
+          if (hadFocus && document.activeElement?.id !== select.id) document.getElementById(select.id)?.focus({ preventScroll: true });
+        }
+      } finally {
+        goalWriting.delete(memberId);
       }
-      // Redrawn either way: after a refusal the field has to show what is stored.
-      const hadFocus = document.activeElement === select;
-      await rewardsHooks.refreshActiveTab();
-      if (hadFocus && !select.isConnected) document.getElementById(select.id)?.focus({ preventScroll: true });
     });
   });
 }

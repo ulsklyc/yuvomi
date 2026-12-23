@@ -2,7 +2,7 @@
  * Module: rewards - the bar a child can count (#1359)
  * Purpose: one tile per point towards a chosen goal. One progressbar with one
  *          sentence for screen readers; the tiles themselves are decoration.
- *          Styles: `.reward-tiles` in styles/layout.css (rewards page and dashboard).
+ *          Styles: `.reward-tiles` in styles/layout/selection-and-drag.css (rewards page and dashboard).
  * Dependencies: lit-html
  */
 
