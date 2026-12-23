@@ -229,7 +229,7 @@ test('Gravatar: nur eine einzelne, vollstaendige gespeicherte Adresse gibt den K
   // Dieselbe Regel wie memberEmail() auf dem Server: eine Liste oder ein
   // zweites @ ist keine Adresse - der Knopf bliebe sonst aktiv und liefe in 400.
   for (const user of [{ email: null }, { email: '' }, { email: '   ' }, {}, null, undefined,
-    { email: 'a@x.de, b@y.de' }, { email: 'a@x.de b@y.de' }, { email: 'ab.de' }, { email: '@b.de' }]) {
+    { email: 'a@x.de, b@y.de' }, { email: 'a@x.de b@y.de' }, { email: 'a@@b.de' }, { email: '@b.de' }]) {
     assert.equal(hasSavedEmail(user), false, JSON.stringify(user));
   }
 });
