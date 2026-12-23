@@ -19,7 +19,7 @@ import {
 } from './dialog-grammar.js';
 import { lateModalCalls } from './late-modal-close.js';
 import { reloadsAfterWrite } from './reload-after-write.js';
-import { pageEntries, pageSourceFiles, pageSource, overviewBuildSource, healthSource, formerPageName, settingsLeafSource, settingsShellSource, routerAsOne, routerFiles, routerSource, settingsStyles } from './page-files.js';
+import { pageEntries, pageSourceFiles, pageSource, overviewBuildSource, healthSource, formerPageName, settingsLeafSource, settingsSheetSource, settingsShellSource, routerAsOne, routerFiles, routerSource, settingsStyles } from './page-files.js';
 import { appSourceAsJs, appSourceDirs, appSources } from './app-sources.js';
 import { readFileSync } from './read-source.js';
 
@@ -1758,7 +1758,7 @@ test('module-specific settings leaves only reference their owned preferences and
      * die Datei nichts Neues anfasste. Gemessen, bevor das hier stand: von den
      * drei Blaettern verliert keines einen echten Schluessel durch das
      * Strippen - alle stehen im Code, nicht nur in der Beschreibung. */
-    const source = read(file).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^[ \t]*\/\/.*$/gm, '');
+    const source = settingsSheetSource(file.replace(/^.*\/|\.ts$/g, '')).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^[ \t]*\/\/.*$/gm, '');
     const endpoints = [
       ...source.matchAll(/\bapi\.(?:get|put|post|patch|delete)\(\s*`([^`$]*)/g),
       ...source.matchAll(/\bapi\.(?:get|put|post|patch|delete)\(\s*['"]([^'"]+)/g),
@@ -1834,7 +1834,7 @@ test('module-specific settings leaves preserve their required controls and behav
   assert.match(kitchen, /MEAL_TYPES\.map\(/);
   assert.doesNotMatch(kitchen, /\/(?:recipes|shopping)|shopping\/categories|recipe_settings|shopping_settings/);
 
-  const calendar = read('../public/settings/pages/modules-calendar.ts');
+  const calendar = settingsSheetSource('modules-calendar');
   for (const id of [
     'holiday-country',
     'holiday-subdivision',
@@ -1856,12 +1856,8 @@ test('module-specific settings leaves preserve their required controls and behav
   assert.match(calendar, /\/settings\/modules\/calendar\?section=personal-calendar/);
   assert.doesNotMatch(calendar, /caldav|carddav|google|apple|subscriptions|sync accounts/i);
   assert.doesNotMatch(calendar, /#[0-9a-f]{6}/i);
-  assert.match(calendar, /id="holiday-country" disabled/);
-  assert.ok(
-    calendar.indexOf("form.addEventListener('submit'") <
-      calendar.indexOf('const countriesResult = await runHolidayDiscovery'),
-    'Calendar must bind submit handling before loading holiday discovery data',
-  );
+  // Dass die Auswahlen erst nach der Laenderliste frei sind und ein Speichern bis dahin nichts
+  // verliert: test:settings-module-sheets-browser ("a source that does not answer ...").
 
   // Budget, Gesundheit und Haushaltshilfe hatten je ein Blatt für je eine
   // Checkbox (Critique 2026-07-27). Sie teilen sich jetzt eines - mit genau
@@ -1882,8 +1878,8 @@ test('module-specific settings leaves preserve their required controls and behav
   // deshalb zählt das Blatt keine `<input>`-Literale mehr. Fuenf statt vier
   // Fundstellen im QUELLTEXT, nicht Aufrufe zur Laufzeit: die drei
   // Schichtplan-Vorlagen teilen sich die eine `.map(...)`-Aufrufstelle oben.
-  // Seit R17 (E9) ueber die Schalterzeile der Gruppe (`settingSwitchRowHtml`).
-  assert.equal([...options.matchAll(/settingSwitchRowHtml\(\{/g)].length, 6);
+  // Seit R17 (E9) ueber die Schalterzeile der Gruppe (`settingSwitchRowTemplate`).
+  assert.equal([...options.matchAll(/settingSwitchRowTemplate\(\{/g)].length, 6);
   assert.equal([...options.matchAll(/\btoggleRowHtml\(/g)].length, 0, 'kein Schalter ausserhalb einer gruppierten Zeile');
   assert.equal([...options.matchAll(/<(?:input|select|textarea)\b/g)].length, 0);
   assert.equal([...options.matchAll(/getPreferences\(\)/g)].length, 1);
@@ -6970,7 +6966,7 @@ test('global navigation derives exactly one Kitchen destination', () => {
 });
 
 test('navigation settings leaf reuses the canonical module-order helpers', () => {
-  const leaf = read('../public/settings/pages/modules-navigation.ts');
+  const leaf = settingsSheetSource('modules-navigation');
 
   assert.match(leaf, /import\s*\{[^}]*normalizeModuleOrder[^}]*\}\s*from\s*'\/shell\/module-order\.ts'/s);
   assert.match(leaf, /import\s*\{[^}]*expandModuleOrder[^}]*\}\s*from\s*'\/shell\/module-order\.ts'/s);
@@ -10113,7 +10109,7 @@ test('Inventar und Kontakte folgen der Kopfregel mobil: ein Werkzeugmenue, Suche
 test('documents and navigation settings use progressive disclosure instead of stacked control cards', () => {
   const documentsPage = pageSource('documents');
   const documentsCss = read('../public/styles/documents.css');
-  const navigationPage = read('../public/settings/pages/modules-navigation.ts');
+  const navigationPage = settingsSheetSource('modules-navigation');
   const settingsCss = settingsStyles();
 
   // Dokumente folgen dem Kontakte-Muster (Issue #506): Filter leben in einer
@@ -10142,7 +10138,7 @@ test('documents and navigation settings use progressive disclosure instead of st
 
 test('birthday and navigation headings keep a sequential hierarchy', () => {
   const birthdays = read('../public/pages/birthdays.js');
-  const navigation = read('../public/settings/pages/modules-navigation.ts');
+  const navigation = settingsSheetSource('modules-navigation');
 
   // pageTitleFrame(): the lit twin of renderPageTitle (utils/page-frame.ts).
   assert.match(birthdays, /<h1 class="page-toolbar__title">|renderPageTitle\s*\(|pageTitleFrame\s*\(/);
@@ -11553,10 +11549,10 @@ test('der neutralisierte Modal-Footer ist eine Klasse, kein Inline-Style', () =>
 // und nackte Checkboxen (Critique 2026-07-27). Ursache war die Lücke im
 // Komponenten-Set - solange `components.js` keinen Schalter anbot, erfand jedes
 // neue Blatt eine weitere Variante.
-test('Settings-Schalter kommen aus createToggleRow, nicht aus handgeschriebenem Markup', () => {
+test('Settings-Schalter kommen aus toggleRowHtml oder switchTemplate, nicht aus handgeschriebenem Markup', () => {
   const components = read('../public/settings/components.ts');
   assert.match(read('../public/components/toggle-row.ts'), /export function toggleRowHtml\(/);
-  assert.match(components, /export function createToggleRow\(/);
+  assert.match(components, /export function switchTemplate\(/);
 
   const offenders = [];
   for (const path of walkFrontendFiles('../public/settings/')) {
@@ -11575,7 +11571,7 @@ test('Settings-Schalter kommen aus createToggleRow, nicht aus handgeschriebenem 
       }
     }
   }
-  assert.deepEqual(offenders, [], 'Schalter über toggleRowHtml()/createToggleRow() bauen');
+  assert.deepEqual(offenders, [], 'Schalter über toggleRowHtml()/switchTemplate() bauen');
 
   // Und die tote Klasse darf nicht zurückkommen: `settings-notice` stand in
   // admin-email im Markup, ohne je in public/styles/ definiert zu sein.
@@ -16391,8 +16387,8 @@ test('ein Modul fuehrt EIN Zeichen, und die Zuordnung steht an einer Stelle', ()
   const moduleOrder = read('../public/shell/module-order.ts');
   assert.doesNotMatch(moduleOrder, /icon:/,
     'BUILT_IN_MODULES/KITCHEN_CHILD_ICONS fuehren wieder eigene Zeichen - das war die vierte Abschrift');
-  for (const leaf of ['modules-active.ts', 'modules-navigation.ts']) {
-    assert.match(read(`../public/settings/pages/${leaf}`), /MODULE_ICON/,
+  for (const leaf of ['modules-active', 'modules-navigation']) {
+    assert.match(settingsSheetSource(leaf), /MODULE_ICON/,
       `${leaf} holt die Modulzeichen aus MODULE_ICON`);
   }
 });
@@ -19367,8 +19363,8 @@ function rendererIn(lines) {
 /**
  * Rueckrufe, die als PARAMETER hereinkommen und abgewartet werden (#1083).
  *
- * `renderProviderAccount(container, account, refresh)` in modules-kitchen.ts
- * bekommt `loadProviderAccounts` unter dem Namen `refresh`, und der Link-Dialog
+ * `renderProviderAccount(container, account, refresh)` in modules-kitchen.ts (bis
+ * Phase 4) bekam `loadProviderAccounts` unter dem Namen `refresh`, und der Link-Dialog
  * schliesst und wartet dann `await refresh()` ab - das leert die Kontenliste und
  * baut sie neu. `AWAIT_RUECKRUF` kennt nur `on…`-Namen und `opts.…`, ein
  * gewoehnlicher Name fiel durch (Review zu #1070).

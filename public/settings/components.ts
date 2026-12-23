@@ -91,8 +91,22 @@ export function bindInstantSwitch(
   });
 }
 
-export function createToggleRow(options: ToggleRowOptions): Element | null {
-  return elementsOf(html`${foreign(toggleRowHtml(options))}`)[0] ?? null;
+/**
+ * The switch of `toggleRowHtml({ control: 'switch' })` as a lit-html template, for a row that is
+ * drawn again while its switch stands: the node stays, and with it the focus. The same nodes and
+ * classes (test:settings-navigation holds the two together). The caller writes the `<input>`,
+ * because lit binds no attribute names and the state needs its own bindings.
+ */
+export function switchTemplate({ label, labelVisible = true, className = '', input }: {
+  label: string;
+  labelVisible?: boolean;
+  className?: string;
+  input: Markup;
+}): Markup {
+  return html`<label class="${classes('toggle-row toggle-row--switch', className)}"
+    ><span class="${classes('toggle-row__label', !labelVisible && 'sr-only')}">${label}</span
+    ><span class="toggle">${input}<span class="toggle__track" aria-hidden="true"></span></span
+  ></label>`;
 }
 
 interface SettingRowOptions {
