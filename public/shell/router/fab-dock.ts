@@ -1,6 +1,6 @@
 import { syncFabName, fabActionLabel } from '/utils/fab.ts';
 import { MODULE_ICON, moduleIconEl } from '/nav-icons.ts';
-import { wireCollapsingHeader } from '/utils/ux.js';
+import { wireCollapsingHeader } from '/utils/collapsing-header.ts';
 import { currentRoute } from './routes.ts';
 
 /**

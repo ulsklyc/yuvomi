@@ -170,7 +170,7 @@ test('getLastHealthRoute: ignoriert ungültige gespeicherte Route', () => {
 });
 
 // --------------------------------------------------------
-// Router-Registrierung (Struktur-Assertions gegen router.js)
+// Router-Registrierung (Struktur-Assertions gegen router.ts)
 // --------------------------------------------------------
 test('router.js registriert alle Health-Routen auf das Health-Seitenmodul', () => {
   const src = routerSource();
@@ -510,7 +510,7 @@ test('R24 G5 P3-1: im Personenmenue steht „Ich" zuerst', async () => {
 // Blutdruck + Puls 2 x 270px fuer drei Messungen, Puls in Amber; neun Kacheln
 // in vier Spalten mit drei leeren Zellen, Aktivitaet 170px leer neben vier
 // Kennzahlen; Uebersicht-Kacheln ohne Trendlinie. Nachher: Segment + EIN
-// Stepper (utils/period-stepper.js) in einer Zeile, Diagramme 2 x 200px.
+// Stepper (utils/period-stepper.ts) in einer Zeile, Diagramme 2 x 200px.
 // R24 (Critique G5 P3-4, P3-5). Zyklus vorher: Ring „Nächste Periode: in 22
 // Tagen" + Kachel „Nächste Periode 19.11." nebeneinander. Labor vorher: Verlauf
 // ueber ein natives <select>, Spalte „Bewertung" leer bis auf eine Zeile,
@@ -528,7 +528,7 @@ const { installMiniDom } = await import('./mini-dom.js');
 const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
 const { __test: health } = await import('../public/pages/health/index.ts');
 const { todayKey: heuteKey, addLocalDays } = await import('../public/shared/date.ts');
-const { FLOW_LEVELS } = await import('../public/shared/health-cycle.js');
+const { FLOW_LEVELS } = await import('../public/shared/health-cycle/vocabulary.ts');
 
 /** Ein paar Takte, bis Antworten und Folge-Renders durch sind. */
 const zug = () => settle(20);

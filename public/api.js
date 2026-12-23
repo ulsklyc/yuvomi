@@ -61,7 +61,7 @@ async function apiFetch(path, options = {}, _retried = false) {
   // `withSource` ist KEINE fetch-Option und wird deshalb hier herausgeloest,
   // bevor der Rest weitergereicht wird.
   // `quietExpiry` ebenso: ein 401 feuert dann KEIN `auth:expired`. Nur fuer die
-  // Vorab-Frage des Starts (utils/start-handoff.js) - dort feuert das Ereignis
+  // Vorab-Frage des Starts (utils/start-handoff.ts) - dort feuert das Ereignis
   // spaeter, wenn der Auth-Guard die Antwort abholt.
   const { headers: optionHeaders = {}, withSource = false, quietExpiry = false, ...fetchOptions } = options;
 
@@ -369,7 +369,7 @@ const api = {
   }),
 
   // opts erlaubt fetch-Optionen wie { keepalive: true } — genutzt vom
-  // pagehide-Flush des Undo-Löschmusters (utils/ux.js, Audit F-13), damit der
+  // pagehide-Flush des Undo-Löschmusters (utils/undo-delete.ts, Audit F-13), damit der
   // Request auch beim Schließen/Neuladen des Tabs noch abgesetzt wird.
   delete: (path, opts = {}) => apiFetch(path, { method: 'DELETE', ...opts }),
 };
@@ -439,7 +439,7 @@ const auth = {
     const res = await api.get('/auth/me', opts);
     setPermissions(res?.permissions);
     // Neben den Rechten die zweite Angabe, die JEDE Seite braucht und die
-    // niemand einzeln holen soll: die Haushaltsgroesse (utils/household.js).
+    // niemand einzeln holen soll: die Haushaltsgroesse (utils/household.ts).
     setHouseholdSize(res?.householdSize);
     setOtherReaders(res?.othersCanRead);
     setInitialsRoster(res?.initialsRoster);
@@ -469,7 +469,7 @@ const auth = {
     return res;
   },
   // Der eigene Name steht in der Liste, aus der gleiche Initialen aufgeloest
-  // werden (`initialsRoster`, utils/initials.js, #1464): derselbe Rundweg,
+  // werden (`initialsRoster`, utils/initials.ts, #1464): derselbe Rundweg,
   // sonst truege ein umbenanntes Konto bis zum naechsten Kaltstart die Zeichen
   // seines alten Namens - oder dieselben wie ein anderes.
   updateProfile: async (data) => {

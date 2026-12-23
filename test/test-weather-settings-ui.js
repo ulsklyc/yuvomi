@@ -56,6 +56,8 @@ test('gleichnamige Orte derselben Region tragen ihren Kreis, alle anderen nicht'
   assert.equal(weatherLocation.weatherPlaceMeta(d, [d, e]), 'Niedersachsen, Deutschland, 51.99, 9.40');
 });
 
+// Ein erfolgreicher neuer Versuch raeumt den alten Feldfehler: test-settings-components-browser.js.
+
 test('Standortabfrage: der Satz der App, nie der des Browsers (#1909)', () => {
   // GeolocationPositionError: 1 abgelehnt, 2 nicht verfuegbar, 3 Zeitueberschreitung.
   assert.equal(weatherLocation.geolocationErrorKey({ code: 1, message: 'User denied Geolocation' }), 'settings.weatherLocateDenied');

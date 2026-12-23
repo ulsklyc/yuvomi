@@ -301,7 +301,7 @@ export async function renderBudget({
     },
     /**
      * Haengt die aufgeschobenen Eintraege eines Popover-Menues ein, wie es das Oeffnen tut
-     * (expandPopoverMenu in utils/popover-menu.js), und gibt das Panel zurueck.
+     * (expandPopoverMenu in utils/popover-menu.ts), und gibt das Panel zurueck.
      * @param {string} id die id des Panels
      */
     menu(id) {

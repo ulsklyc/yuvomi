@@ -1,7 +1,7 @@
 /**
  * Modul: Geburtstage als Programm (Phase 4 Strang C, Geburtstage PR 3).
  * Zweck: Die echte Seite laeuft ueber test/birthdays-harness.js (`withBirthdays`,
- *        fake-dom, Loader-Stubs, der echte Baustein utils/master-detail.js).
+ *        fake-dom, Loader-Stubs, der echte Baustein utils/master-detail.ts).
  *        Gemessen wird, was bis PR 3 als Schreibweise der Seite gelesen wurde
  *        (`birthdaysSource()`): die Seitenwurzel ist der Container der
  *        Schwelle und faltet ihren Kopf; die Lupe faltet nur mit Werkzeug;
@@ -9,7 +9,7 @@
  *        Spalte, schmal das Blatt), beide mit demselben Kopf und ohne
  *        Farbstreifen; `?open=` loest unter der Schwelle die Seite ein, genau
  *        einmal, und verlaesst die Adresse; nach Anlegen und Loeschen zeichnet die
- *        Liste ueber utils/list-motion.js und erkennt ihre Zeilen am
+ *        Liste ueber utils/list-motion.ts und erkennt ihre Zeilen am
  *        `data-swipe-id` wieder.
  * Ausfuehren: npm run test:birthdays-page
  */

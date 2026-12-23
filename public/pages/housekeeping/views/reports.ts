@@ -33,7 +33,7 @@ import type { HousekeepingVisit, VisitTotals } from '../types.ts';
  * Label wuchs in den freien Platz, und der Weiter-Pfeil ruckte um die
  * Knopfbreite, sobald man den laufenden Monat verliess. */
 export function reportMonthNavHtml(shownMonth: string, isCurrentMonth: boolean) {
-  // Markup und Reihenfolge kommen aus dem EINEN Baustein (utils/period-stepper.js).
+  // Markup und Reihenfolge kommen aus dem EINEN Baustein (utils/period-stepper.ts).
   const keys = periodArrowKeys();
   return periodStepperHtml({
     prev: { id: 'housekeeping-report-prev', label: t('housekeeping.prevMonth'), keys: keys.prev, attrs: { 'aria-describedby': 'housekeeping-report-month' } },
@@ -44,7 +44,7 @@ export function reportMonthNavHtml(shownMonth: string, isCurrentMonth: boolean) 
 }
 
 /* Ab dieser Breite steht der Zeitraum in der Titelzeile: dieselbe Schwelle,
- * ab der die Kopf-Pille andockt (dockFabIntoToolbar in router.js) und der
+ * ab der die Kopf-Pille andockt (dockFabIntoToolbar in shell/router/fab-dock.ts) und der
  * Aktions-Slot die Titelzeile auf einer Hoehe haelt (housekeeping.css). */
 export const REPORT_PERIOD_HEAD_QUERY = '(min-width: 1024px)';
 
@@ -118,7 +118,7 @@ export function syncReportPeriod(content: HTMLElement) {
     slot.querySelector('#housekeeping-report-current')?.addEventListener('click', () => (
       showReportMonth(content, currentMonthKey(), 'housekeeping-report-current')
     ));
-    // Links/Rechts blaettern am Stepper (utils/period-stepper.js, Critique R21).
+    // Links/Rechts blaettern am Stepper (utils/period-stepper.ts, Critique R21).
     wirePeriodArrowKeys(slot);
     if (window.lucide) window.lucide.createIcons({ el: slot });
   }

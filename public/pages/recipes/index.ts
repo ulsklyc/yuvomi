@@ -73,7 +73,7 @@ export async function render(container: HTMLElement, { signal }: { signal?: Abor
 
   // `app-page--list-detail`: Regime „Liste + Detail" der Breitenregel
   // (DESIGN.md). Unter der Schwelle bleibt es Lesemass, ab 65rem Modulflaeche
-  // steht rechts das ausgewaehlte Rezept (utils/master-detail.js).
+  // steht rechts das ausgewaehlte Rezept (utils/master-detail.ts).
   //
   // sr-only Titel: die geteilte Kitchen-Tabs-Leiste labelt das Modul bereits
   // sichtbar — konsistent mit Mahlzeiten/Einkauf. Der FAB ist die einzige
@@ -92,7 +92,7 @@ export async function render(container: HTMLElement, { signal }: { signal?: Abor
   // sonst sprang die angedockte Primaeraktion beim Tabwechsel zwischen
   // Lesemass (x 865) und Leistenkante (x 1288). Test: test-meals.js (D3).
   //
-  // Geteilter Baustein (utils/page-search.js) statt eines eigenen Inputs. Er
+  // Geteilter Baustein (utils/page-search.ts) statt eines eigenen Inputs. Er
   // bringt Lupe, Leeren-Knopf, `<label for>` und die mobilen Eingabe-Attribute
   // mit; der Nachbau hatte keines davon und ließ den Placeholder die
   // Beschriftung tragen, die beim ersten Zeichen verschwindet.
@@ -119,7 +119,7 @@ export async function render(container: HTMLElement, { signal }: { signal?: Abor
   // dem Laden).
   //
   // SLOT UND FILTER SIND ZWEI KNOTEN. In `.page-toolbar__actions` dockt der
-  // Router auf dem Desktop den FAB an (dockFabIntoToolbar in router.js). Solange
+  // Router auf dem Desktop den FAB an (dockFabIntoToolbar in shell/router/fab-dock.ts). Solange
   // der Slot selbst der Filter war, stand der „Neues Rezept"-Knopf ohne
   // gespiegelte Rezepte in einem `hidden`-Container, und mit ihnen warf
   // renderSourceFilter() ihn per replaceChildren() aus dem DOM. Der Slot wird

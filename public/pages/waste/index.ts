@@ -7,7 +7,7 @@
  *          pickup reminders. Endpoints: /waste/types, /schedules (with
  *          .../overrides), /pickups, /occurrences, /import/preview and
  *          /import/commit, /sources, /reminder-settings. The Dashboard widget
- *          lives in utils/dashboard-widgets.js, the Calendar layer in
+ *          lives in utils/dashboard-widgets.ts, the Calendar layer in
  *          pages/calendar/.
  *
  * Entry of the waste page: render() and __test. The parts are ordered from the bottom up (a
@@ -63,7 +63,7 @@ export async function render(container: HTMLElement, { signal: routeSignal = nul
   // A stale load: the page was left, or a second render() already started,
   // while this one's requests were in flight (M-13 der Auditrunde -
   // `waste.js` ignorierte bisher als einzige Seite ausser dashboard.js den
-  // Lebenszyklus-Vertrag aus router.js; ein spaetes Zurueckkommen liess die
+  // Lebenszyklus-Vertrag aus shell/router/render-page.ts; ein spaetes Zurueckkommen liess die
   // AELTERE Antwort die FRISCHERE ueberschreiben). Draw nothing for it.
   if (signal.aborted) return;
   state.loading = false;

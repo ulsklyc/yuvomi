@@ -213,7 +213,7 @@ const EXTRA_MODULE = '/golden-extra-module.js';
  * Both masters draw with the app's stylesheets and the page's own (the order
  * of public/index.html, then the router's page sheet): a page reads its own
  * layout (the list-detail split asks the detail pane for `display`,
- * utils/master-detail.js isSplit), and without its CSS a phone state drew the
+ * utils/master-detail.ts isSplit), and without its CSS a phone state drew the
  * desktop split instead of the sheet the app opens (#3245).
  * @param {{ systemFonts?: Record<string, string>, styled?: boolean, extraModule?: string }} [opts] `systemFonts`: the
  *   browser's generic font families (CDP Page.setFontFamilies), to stand in
@@ -305,7 +305,7 @@ export async function drawState(spec, state, { systemFonts, styled = false, extr
       } catch { /* opaque origin */ }
       window.__goldenLastChange = performance.now();
       // A view transition changes no DOM while it runs and takes its names off
-      // when it ends (utils/content-swap.js swapRegion): on a slower machine
+      // when it ends (utils/content-swap.ts swapRegion): on a slower machine
       // the quiet window passed in the middle of it and the master caught the
       // name. Settled waits for every transition the page started.
       window.__goldenTransitions = 0;

@@ -11,7 +11,7 @@ import type { Task } from './types.ts';
 // --------------------------------------------------------
 // Die geteilten Regeln, mit dem Blickwinkel DIESER Seite
 //
-// Was ein Feld bedeutet, steht seit #918 in utils/task-fields.js, damit die
+// Was ein Feld bedeutet, steht seit #918 in utils/task-fields.ts, damit die
 // Leseansicht dieselbe Antwort gibt, egal wer sie oeffnet. Zwei dieser Regeln
 // brauchen Kontext, den nur eine Ansicht hat: wer gerade schaut und welche
 // Kategorien der Haushalt fuehrt. Die Wrapper hier setzen ihn ein, damit die

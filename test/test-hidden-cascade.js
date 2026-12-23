@@ -60,7 +60,7 @@
  *   - Markup, das per `+` aus Stuecken zusammengesetzt wird
  *     (`'<fieldset' + (x ? ' hidden' : '') + '>'`), ist fuer den Markup-Leser
  *     kein Tag. Und eine ID, die eine Hilfsfunktion als Parameter einsetzt
- *     (`fabHtml(id)` in utils/fab.js), laesst sich nicht mit der ID an der
+ *     (`fabHtml(id)` in utils/fab.ts), laesst sich nicht mit der ID an der
  *     Aufrufstelle verbinden - deshalb haengt kein `.page-fab`-Element an
  *     diesem Guard. `.page-fab[hidden]` haelt weiter test:budget-ui.
  *   - Inline-`style` und `style.display` aus JS bleiben aussen vor (#1340,
@@ -901,7 +901,7 @@ function collectTree() {
 /**
  * DER SLOT, IN DEN DER ROUTER DEN FAB DOCKT, GEHOERT NICHT DEM MODUL ALLEIN.
  *
- * Auf dem Desktop haengt dockFabIntoToolbar() (router.js) den Page-FAB in den
+ * Auf dem Desktop haengt dockFabIntoToolbar() (shell/router/fab-dock.ts) den Page-FAB in den
  * ersten `.page-toolbar__actions` unter #main-content. Blendet ein Modul diesen
  * Knoten aus, blendet es seine Primaeraktion mit aus; ersetzt es seine Kinder,
  * wirft es den FAB aus dem DOM, und kein spaeterer Router-Schritt holt ihn
@@ -1206,7 +1206,7 @@ test('Reichweite: der Sammler findet ausgeblendete Elemente und die Regeln, die 
 
 test('der Andock-Slot des Routers wird nie ausgeblendet und nie geleert', () => {
   const slot = dockSlotClass(routerSource());
-  assert.ok(slot, "dockFabIntoToolbar() in router.js waehlt seinen Slot nicht mehr ueber querySelector('.<klasse>') "
+  assert.ok(slot, "dockFabIntoToolbar() in shell/router/fab-dock.ts waehlt seinen Slot nicht mehr ueber querySelector('.<klasse>') "
     + '- der Guard weiss nicht mehr, welchen Knoten er schuetzt');
   const tree = theTree();
 
@@ -1222,7 +1222,7 @@ test('der Andock-Slot des Routers wird nie ausgeblendet und nie geleert', () => 
     .map(({ el, site }) => `${describe(el)} (${el.file}:${el.line}) ${what}: ${site}`))];
   const found = [...hits(tree.elements, 'ausgeblendet'), ...hits(tree.cleared, 'geleert')];
   assert.deepEqual(found, [],
-    `In .${slot} dockt der Router auf dem Desktop den FAB an (dockFabIntoToolbar in router.js). `
+    `In .${slot} dockt der Router auf dem Desktop den FAB an (dockFabIntoToolbar in shell/router/fab-dock.ts). `
     + 'Ausgeblendet verschwindet die Primaeraktion der Seite mit, geleert fliegt sie aus dem DOM. '
     + 'Eigenen Inhalt in einen eigenen Container IM Slot legen und nur den schalten '
     + `(wie #recipes-source-filter in recipes.js):\n  ${found.join('\n  ')}`);

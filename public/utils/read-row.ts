@@ -90,7 +90,7 @@ export function readRowHintEl(): HTMLElement {
  * Der Name eines EIGENEN Knopfs zur Leseansicht (Icon-Knopf ohne sichtbaren
  * Text, wie im Einkauf): derselbe Satz, mit dem Objekt dahinter - zwoelf
  * Knoepfe, die alle „Details anzeigen" heissen, waeren eine Zeile (siehe
- * utils/row-action.js). Bauart wie der Warenkorb des Vorrats.
+ * utils/row-action.ts). Bauart wie der Warenkorb des Vorrats.
  *
  * @param name  Name des Datensatzes, roh - der Aufrufer escaped
  */

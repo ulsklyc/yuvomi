@@ -19,7 +19,7 @@ import {
 } from './dialog-grammar.js';
 import { lateModalCalls } from './late-modal-close.js';
 import { reloadsAfterWrite } from './reload-after-write.js';
-import { pageEntries, pageSourceFiles, pageSource, overviewBuildSource, healthSource, formerPageName, settingsLeafSource, settingsShellSource, routerAsOne, routerFiles, routerSource } from './page-files.js';
+import { pageEntries, pageSourceFiles, pageSource, overviewBuildSource, healthSource, formerPageName, settingsLeafSource, settingsShellSource, routerAsOne, routerFiles, routerSource, settingsStyles } from './page-files.js';
 import { appSourceAsJs, appSourceDirs, appSources } from './app-sources.js';
 
 // A page cut into a folder (`public/pages/<module>/`, phase 4 C) still answers to its old
@@ -47,6 +47,8 @@ const topFunction = (src, signature) => {
 };
 /** @param {string} name */
 const pageExists = (name) => existsSync(new URL(`../public/pages/${name}`, import.meta.url)) || folderPage(`../public/pages/${name}`) !== null;
+// A removed module stays removed under either ending.
+const moduleGone = (/** @type {string} */ path) => ['.js', '.ts'].every((ending) => !existsSync(new URL(path + ending, import.meta.url)));
 
 // Control-IDs stehen seit dem Toggle-Primitiv in zwei Formen im Quelltext:
 // literal im Markup (`id="foo"`) und als Option von toggleRowHtml
@@ -472,7 +474,7 @@ test('der Spaet-Dialog-Scanner erkennt das Muster, das er zaehlt', () => {
 // Nachladen, das im selben try wie das Schreiben wartet, macht aus einem
 // Netzwackler beim Nachladen ein "nicht gespeichert" - der Dialog bleibt offen,
 // und das zweite Speichern legt den Eintrag doppelt an. Das Nachladen laeuft
-// deshalb ueber reloadAfterSave() (utils/reload-after-save.js), das seinen
+// deshalb ueber reloadAfterSave() (utils/reload-after-save.ts), das seinen
 // Fehler selbst faengt und als Aktualisierungsproblem meldet. Scanner und
 // Grenzen: reload-after-write.js.
 //
@@ -516,7 +518,7 @@ test('jede Dosis-Buchung traegt einen Idempotency-Key, den ein Wiederholversuch 
   // Seit die Dosis den Bestand in derselben Anfrage abzieht, kostet eine
   // verlorene Antwort mit erneutem Tipp nicht nur einen doppelten Log, sondern
   // einen doppelten Abzug. Der Schluessel laesst die Idempotenz-Middleware die
-  // erste Antwort wiedergeben (Regeln: utils/health-meds.js createDoseAttempts).
+  // erste Antwort wiedergeben (Regeln: utils/health-meds.ts createDoseAttempts).
   const src = withoutCommentsKeepingLines(healthSource());
   const fn = (name) => {
     const at = src.search(new RegExp(`(?:async )?function ${name}\\(`));
@@ -815,7 +817,7 @@ test('runtime locale changes keep language and writing direction synchronized', 
  * 2026-09-26 in der Logo-Zeile - ausserhalb von `.nav-sidebar__items`, das
  * `rebuildNavigation()` neu baut. Ihre Namen wurden nur beim Aufbau der Shell
  * gesetzt, nach einem Sprachwechsel las der Screenreader (und der Tooltip)
- * weiter die alte Sprache. Gefahren wird die echte Funktion aus router.js,
+ * weiter die alte Sprache. Gefahren wird die echte Funktion aus shell/router/sidebar-account.ts,
  * dazu die Zusage, dass der Sprachpfad sie aufruft.
  */
 test('Suche und Einklappen der Seitenleiste folgen dem Sprachwechsel', async () => {
@@ -823,7 +825,7 @@ test('Suche und Einklappen der Seitenleiste folgen dem Sprachwechsel', async () 
   const router = routerSource();
   const fnSource = (name) => {
     const start = router.indexOf(`function ${name}(`);
-    assert.ok(start >= 0, `router.js hat keine Funktion ${name}() mehr`);
+    assert.ok(start >= 0, `router.ts hat keine Funktion ${name}() mehr`);
     let depth = 0;
     for (let i = router.indexOf('{', start); i < router.length; i += 1) {
       if (router[i] === '{') depth += 1;
@@ -2013,7 +2015,7 @@ test('sync-calendar leaf loads CalDAV, Google, and Apple with independent status
   assert.match(source, /account\.caldavUrl/);
   assert.doesNotMatch(source, /account\.last_sync|account\.caldav_url/);
   // Checkbox-Toggles geben den Tastaturfokus zurück.
-  assert.match(source, /import \{ withBusy \} from '\/utils\/ux\.(?:js|ts)'/);
+  assert.match(source, /import \{ withBusy \} from '\/utils\/tactile\.(?:js|ts)'/);
   assert.doesNotMatch(source, /checkbox\.disabled = true/);
   // Gleiche Aufklapp-Grammatik wie Kontakt-Sync (createDisclosure, kein <details>),
   // und die Löschbestätigung nennt das Konto beim Namen.
@@ -2101,7 +2103,7 @@ test('sync-contacts leaf owns CardDAV account management', () => {
   // Audit-Nachlauf: Toggles und Aktionen laufen über withBusy (Fokus-Rückgabe,
   // aria-busy), zerstörende Aktion ist als danger-outline ausgewiesen, und die
   // Fehlerkarte bietet einen Ausweg statt einer Sackgasse.
-  assert.match(source, /import \{ withBusy \} from '\/utils\/ux\.(?:js|ts)'/);
+  assert.match(source, /import \{ withBusy \} from '\/utils\/tactile\.(?:js|ts)'/);
   assert.match(source, /withBusy\(checkbox/);
   assert.match(source, /loadingClass: 'btn--loading'/);
   assert.match(source, /btn--danger-outline/);
@@ -2177,7 +2179,7 @@ test('sync-reminders leaf maps CalDAV reminder lists and syncs without calendars
   assert.match(source, /account\.lastSync/);
   assert.match(source, /account\.caldavUrl/);
   assert.doesNotMatch(source, /account\.last_sync|account\.caldav_url/);
-  assert.match(source, /import \{ withBusy \} from '\/utils\/ux\.(?:js|ts)'/);
+  assert.match(source, /import \{ withBusy \} from '\/utils\/tactile\.(?:js|ts)'/);
 
   // Calendar collections must NOT appear in the reminders leaf.
   assert.doesNotMatch(source, /\/calendars\b/);
@@ -2401,7 +2403,7 @@ test('Shopping uses the shared category manager component (Audit F-15)', () => {
   assert.match(openMgr, /const onCategoriesChanged = async \(\) => \{[\s\S]*?loadCategories\(\)/);
 
   // Die frühere Shopping-Sonderkomponente ist entfernt — kein Duplikat mehr.
-  assert.equal(existsSync(new URL('../public/components/shopping-category-manager.js', import.meta.url)), false);
+  assert.equal(moduleGone('../public/components/shopping-category-manager'), true);
 });
 
 test('Kitchen settings copy directs Recipes and Shopping content settings to their modules', () => {
@@ -2571,7 +2573,7 @@ test('user multi-select option is the containing block of its hidden checkbox (#
 });
 
 test('responsive settings shell defines desktop and mobile navigation layouts', () => {
-  const source = read('../public/styles/settings.css');
+  const source = settingsStyles();
 
   assert.match(
     source,
@@ -2586,28 +2588,7 @@ test('responsive settings shell defines desktop and mobile navigation layouts', 
   );
 });
 
-test('settings disclosure exposes its expanded state and controlled panel', () => {
-  const source = read('../public/settings/components.ts');
-
-  assert.match(source, /aria-expanded/);
-  assert.match(source, /aria-controls/);
-});
-
-test('settings rows programmatically label form controls and preserve descriptions', () => {
-  const source = read('../public/settings/components.ts');
-
-  assert.match(source, /let settingRowIdCounter\s*=\s*0/);
-  assert.match(source, /control\?\.matches\?\.\(['"]input,\s*select,\s*textarea,\s*button['"]\)/);
-  assert.match(source, /control\?\.querySelector\?\.\(['"]input,\s*select,\s*textarea,\s*button['"]\)/);
-  assert.match(source, /if \(formControl && !formControl\.id\)/);
-  assert.match(source, /document\.createElement\(formControl \? 'label' : 'div'\)/);
-  assert.match(source, /title\.htmlFor\s*=\s*formControl\.id/);
-  assert.match(source, /detail\.id\s*=/);
-  assert.match(source, /formControl\.getAttribute\('aria-describedby'\)/);
-  assert.match(source, /describedBy\.push\(detail\.id\)/);
-  assert.match(source, /describedBy\.join\(' '\)/);
-  assert.match(source, /formControl\.setAttribute\('aria-describedby'/);
-});
+// What a disclosure and a setting row say about their control: test-settings-components-browser.js.
 
 test('push client re-registers an orphaned subscription', () => {
   const source = read('../public/push.ts');
@@ -2869,7 +2850,7 @@ test('jede verwendete btn--Variante ist im Stylesheet definiert', () => {
 });
 
 test('Sync-Kontolisten decken die Grid-Spalte, damit mobil nichts abgeschnitten wird', () => {
-  const settings = read('../public/styles/settings.css');
+  const settings = settingsStyles();
   // Ohne minmax(0, 1fr) wächst die implizite Spalte auf max-content: eine lange
   // Konto-URL schob die Aktionsleiste bei 375px aus dem Viewport.
   assert.match(
@@ -4583,11 +4564,11 @@ test('der FAB weicht der Zeile, statt eine Gasse zu reservieren', () => {
   // verbietet die MECHANIK, nicht den einen Klassennamen, unter dem sie stand.
   assert.doesNotMatch(layout.replace(/\/\*[\s\S]*?\*\//g, ''), /\.page-fab--retracted/,
     '.page-fab--retracted ist entfallen (#634) und darf nicht zurückkehren');
-  assert.doesNotMatch(router, /fab-scroll\.js|installFabRetract/,
-    'router.js darf keinen Scroll-Mechanismus mehr am FAB verdrahten (#634)');
-  assert.equal(existsSync(new URL('../public/utils/fab-scroll.js', import.meta.url)), false,
+  assert.doesNotMatch(router, /fab-scroll\.[jt]s|installFabRetract/,
+    'router.ts darf keinen Scroll-Mechanismus mehr am FAB verdrahten (#634)');
+  assert.equal(moduleGone('../public/utils/fab-scroll'), true,
     'utils/fab-scroll.js ist entfallen (#634)');
-  assert.doesNotMatch(read('../public/sw.js'), /fab-scroll\.js/,
+  assert.doesNotMatch(read('../public/sw.js'), /fab-scroll\.[jt]s/,
     'sw.js darf die entfallene Datei nicht precachen - ein 404 lässt die gesamte SW-Installation scheitern');
 
   // Und niemand baut sie unter anderem Namen nach: kein Modul darf dem FAB seine
@@ -5522,7 +5503,7 @@ test('eine destruktive Sammelaktion fragt zurück, bevor sie ausführt', () => {
   //
   // Erkannt wird die Pillen-Kapsel an ihrer FORM: die Pille kennt genau
   // `label`, `ariaLabel`, `count`, `danger`, `confirm` und `onClick`
-  // (utils/bulk-pill.js). Ein Literal mit einem fremden Schluessel gehoert
+  // (utils/bulk-pill.ts). Ein Literal mit einem fremden Schluessel gehoert
   // einer anderen Grammatik und wird hier nicht beurteilt.
   const PILLEN_SCHLUESSEL = new Set(['label', 'ariaLabel', 'count', 'danger', 'confirm', 'onClick']);
   const istPillenKapsel = (lit) => {
@@ -6631,7 +6612,7 @@ test('responsive adaptation keeps all four Kitchen tabs readable on narrow phone
 
 test('responsive adaptation uses tablet space without crowding module toolbars', () => {
   const documents = read('../public/styles/documents.css');
-  const settings = read('../public/styles/settings.css');
+  const settings = settingsStyles();
 
   // Der Dokument-Kopf lehnt sich am kanonischen page-toolbar--wrap-Muster an
   // (Titel + Suche + Aktionen brechen bei Bedarf um), die Filter leben in einer
@@ -6803,12 +6784,12 @@ test('hardening uses logical alignment for RTL-sensitive adapted controls', () =
 test('route failures expose a localized recoverable alert instead of raw technical errors', () => {
   const router = routerSource();
   const notesPage = read('../public/pages/notes.js');
-  // Die Zuordnung Fehler -> Satz steht seit #1640 in utils/friendly-error.js
+  // Die Zuordnung Fehler -> Satz steht seit #1640 in utils/friendly-error.ts
   // und laeuft dort als Programm (test:friendly-error).
   const friendly = read('../public/utils/friendly-error.ts');
 
   // Die Rolle kommt seit der Vereinheitlichung aus der Variante des geteilten
-  // Renderers (`error` -> `role="alert"`, utils/empty-state.js) statt aus einem
+  // Renderers (`error` -> `role="alert"`, utils/empty-state.ts) statt aus einem
   // setAttribute hier. Geprueft wird deshalb die Variante - die Rolle selbst
   // haelt der Renderer-Guard weiter oben fest.
   // Seit der Re-Critique 2026-10-17 nimmt renderError den Seitennamen mit
@@ -7133,11 +7114,11 @@ test('⌘K bei offener Suche: kein zweiter Focus-Trap, und Schliessen gibt den F
   // Suchfeld selbst. Lief openSearch() dann ein zweites Mal, merkte es sich
   // das Suchfeld als Ausloeser und haengte einen zweiten Trap an, den
   // closeSearch() nie mehr abnimmt. Gefahren werden die ECHTEN Funktionen aus
-  // router.js (initSearch), mit Attrappen fuer das, was sie anfassen.
+  // shell/router/search-palette.ts (initSearch), mit Attrappen fuer das, was sie anfassen.
   const routerText = routerSource();
   const fn = (name) => {
     const start = routerText.indexOf(`  function ${name}(`);
-    assert.ok(start > 0, `${name} nicht gefunden - der Test liest router.js nicht mehr`);
+    assert.ok(start > 0, `${name} nicht gefunden - der Test liest shell/router/search-palette.ts nicht mehr`);
     return routerText.slice(start, routerText.indexOf('\n  }\n', start) + 4);
   };
   const listeners = [];
@@ -7212,7 +7193,7 @@ test('settings cutover: the controller is a thin shell delegate without the lega
 });
 
 test('settings cutover: obsolete navigation modules and stylesheet are removed', () => {
-  assert.equal(existsSync(new URL('../public/utils/settings-nav.js', import.meta.url)), false);
+  assert.equal(moduleGone('../public/utils/settings-nav'), true);
   assert.equal(existsSync(new URL('../public/styles/settings-nav.css', import.meta.url)), false);
 });
 
@@ -7437,7 +7418,7 @@ test('R19: die Pfeile jedes Zeitraum-Steppers stehen neutral, kein Modul faerbt 
   }
   assert.deepEqual(offenders, [], 'eigene Pfeilfarbe im Zeitraum-Stepper');
   for (const page of ['meals', 'calendar', 'budget']) {
-    assert.match(read(`../public/pages/${page}.js`), /periodStepperHtml\(\{/, `${page}: der Stepper kommt aus utils/period-stepper.js`);
+    assert.match(read(`../public/pages/${page}.js`), /periodStepperHtml\(\{/, `${page}: der Stepper kommt aus utils/period-stepper.ts`);
   }
 });
 
@@ -9773,7 +9754,7 @@ test('search fields keep visible labels after users enter a query', () => {
   // jemand daran denken muss, es hier einzutragen.
   const documentedExceptions = new Set([
     // Kalender: schwergewichtige Server-FTS-Ergebnisansicht mit eigener
-    // Icon-Reveal-Leiste, kein Client-Filter (siehe utils/page-search.js).
+    // Icon-Reveal-Leiste, kein Client-Filter (siehe utils/page-search.ts).
     'calendar.js',
   ]);
   for (const entry of pageSourceFiles()) {
@@ -9984,7 +9965,7 @@ test('mobile meal actions remain visible and touch-safe after the full cascade',
 });
 
 test('audited profile, birthday, navigation, and budget controls meet mobile touch targets', () => {
-  const settings = read('../public/styles/settings.css');
+  const settings = settingsStyles();
   const layout = read('../public/styles/layout.css');
   const budget = read('../public/styles/budget.css');
   const contacts = read('../public/styles/contacts.css');
@@ -10072,7 +10053,7 @@ test('remaining audited mobile controls use 48px touch targets', () => {
   const tasks = read('../public/styles/tasks.css');
   const calendar = read('../public/styles/calendar.css');
   const budget = read('../public/styles/budget.css');
-  const settings = read('../public/styles/settings.css');
+  const settings = settingsStyles();
 
   // Der Filter-Toggle trägt seine 48px seit der Chip-Zusammenführung nicht mehr
   // selbst: er war eine zeichengleiche Kopie von .filter-chip (vierzehn
@@ -10097,7 +10078,7 @@ test('remaining audited mobile controls use 48px touch targets', () => {
   assertRuleUsesToken(read('../public/styles/panel.css'), '.segmented__item', 'min-height', '--target-base', '../public/styles/panel.css');
   // Der Raten-Filter der Darlehenskarte steht seit D6 (Critique 2026-10-16)
   // als Eintrag im Mehr-Knopf der Karte; dessen Ausloeser traegt `.row-action`
-  // (--target-lg, utils/row-action.js).
+  // (--target-lg, utils/row-action.ts).
   assert.match(read('../public/pages/budget.js'), /rowMenuHtml\(\{\s*id: `budget-loan-menu-\$\{loan\.id\}`[\s\S]{0,300}action: 'loan-filter'/);
   assertRuleUsesToken(read('../public/styles/layout.css'), '.row-action', 'width', '--target-lg', '../public/styles/layout.css');
   assertRuleUsesToken(read('../public/styles/layout.css'), '.row-action', 'height', '--target-lg', '../public/styles/layout.css');
@@ -10120,7 +10101,7 @@ test('contacts keep one primary call action and disclose the rest through a labe
   assert.doesNotMatch(contactsPage, /row-action--success/, 'Anrufen in der Zeile ohne eigene Farbe');
   // Sekundäraktionen leben im „Mehr"-Menü als BESCHRIFTETE Einträge (Icon + Text),
   // identisch auf Desktop und Mobile. Seit R16 (Re-Critique 2026-09-28) ist es
-  // das geteilte Menü aus utils/popover-menu.js - Popover, Pfeiltasten und
+  // das geteilte Menü aus utils/popover-menu.ts - Popover, Pfeiltasten und
   // aria-expanded baut es dort; Verhalten: test-module-readonly-ui.js.
   assert.match(contactsPage, /popoverMenuHtml\(\{[\s\S]*triggerClass: 'row-action contact-more-menu__trigger'/);
   // Löschen ist ein abgesetzter Danger-Eintrag im selben Menü.
@@ -10207,7 +10188,7 @@ test('documents and navigation settings use progressive disclosure instead of st
   const documentsPage = pageSource('documents');
   const documentsCss = read('../public/styles/documents.css');
   const navigationPage = read('../public/settings/pages/modules-navigation.ts');
-  const settingsCss = read('../public/styles/settings.css');
+  const settingsCss = settingsStyles();
 
   // Dokumente folgen dem Kontakte-Muster (Issue #506): Filter leben in einer
   // eigenen, horizontal scrollenden Zeile unter dem Kopf — nicht mehr hinter
@@ -10252,7 +10233,7 @@ test('housekeeping exposes its page title as the primary heading', () => {
   assert.doesNotMatch(housekeeping, /<div class="page-toolbar__title" id="housekeeping-title">/);
 });
 
-// Modulkopf-Familien (R2/F4): Es gibt ZWEI bewusste, in utils/tablist.js
+// Modulkopf-Familien (R2/F4): Es gibt ZWEI bewusste, in utils/tablist.ts
 // dokumentierte Kopf-Muster, kein Ausreißer:
 //   (1) In-Page-Tabs  — Tabs leben im kanonischen `.page-toolbar` mit sichtbarem
 //       `<h1 class="page-toolbar__title">`, verdrahtet via wireTablist. Der Tab-
@@ -11070,7 +11051,7 @@ test('every primary "new" control names its noun from newLabel.* (one register)'
   const fabFactory = stripJs(read('../public/utils/fab.ts'));
   for (const fn of ['pageFabHtml', 'createPageFab', 'setPageFabAction']) {
     const signature = fabFactory.match(new RegExp(`export function ${fn}\\s*\\([^)]*\\)`));
-    assert.ok(signature, `${fn} not found in utils/fab.js`);
+    assert.ok(signature, `${fn} not found in utils/fab.ts`);
     assert.match(signature[0], /dockLabel/, `utils/fab.ts ${fn} muss dockLabel als Parameter annehmen`);
   }
   // Und ein Nomen, das zum vorigen Tab gehoerte, muss weichen statt zu bleiben.
@@ -11762,7 +11743,7 @@ test('Rechtevergabe ist auf dem Telefon beschriftet und mit dem Finger bedienbar
   assert.match(source, /settingRowHtml\(\{\s*label: moduleLabel\(mod\.key\),\s*labelFor: domId\(group\)/, 'das Etikett gehoert zur Auswahl');
   assert.doesNotMatch(source, /perm-seg/, 'keine Segmente mehr');
 
-  const css = read('../public/styles/settings.css');
+  const css = settingsStyles();
   // Die Chips der Subjekt-Auswahl bleiben am Finger ein volles Ziel.
   assert.ok(css.includes('@media (max-width: 1023px), (pointer: coarse)'), 'Touch endet nicht bei 767px');
   assert.match(css, /\.perm-chip \{ min-height: var\(--target-base\); \}/);
@@ -11871,7 +11852,7 @@ test('kein Locale-String traegt einen einfach geklammerten Platzhalter', () => {
 });
 
 test('settings.css haelt Zeilenlaenge, Token-Disziplin und keine toten Regeln', () => {
-  const css = read('../public/styles/settings.css');
+  const css = settingsStyles();
 
   // Fließtext lief ueber die volle Content-Spalte (gemessene 794-896px bei
   // 1440px). Der Wert ist an echtem Satztext kalibriert, siehe Kommentar dort.
@@ -12111,12 +12092,12 @@ test('Avatar-Initialen waehlen die lesbare Textfarbe', async () => {
   assert.equal(contrastRatio('#fff', '#000000'), contrastRatio('#ffffff', '#000000'));
 
   // Und die Blaetter muessen die Utility auch benutzen.
-  for (const leaf of ['admin-family.ts', 'personal-account.ts', 'admin-permissions.ts']) {
+  for (const leaf of ['admin-family.ts', 'personal-account/profile.ts', 'admin-permissions.ts']) {
     const source = read(`../public/settings/pages/${leaf}`);
     assert.match(source, /import \{ prefersInkText \} from '\/utils\/contrast\.(?:js|ts)'/, `${leaf} importiert sie nicht`);
     assert.match(source, /prefersInkText\(/, `${leaf} ruft sie nicht auf`);
   }
-  assert.match(read('../public/styles/settings.css'), /\.settings-avatar--ink,\s*\.perm-chip__avatar--ink \{\s*color: var\(--color-ink-on-bright\);/);
+  assert.match(settingsStyles(), /\.settings-avatar--ink,\s*\.perm-chip__avatar--ink \{\s*color: var\(--color-ink-on-bright\);/);
 });
 
 
@@ -13925,7 +13906,7 @@ test('der Modulkopf gehoert der Shell - kein Modul setzt seine Richtung oder sei
       if (selectorMatchesHead(selector) && /flex-direction:/.test(body)) {
         offenders.push(`${name}: ${selector} setzt flex-direction auf einer Kopf-Klasse`);
       }
-      // (b) Die Lead-Hoehe misst `wireCollapsingHeader` (utils/ux.js). Ein
+      // (b) Die Lead-Hoehe misst `wireCollapsingHeader` (utils/collapsing-header.ts). Ein
       //     geschriebener Wert waere eine zweite Wahrheit ueber dieselbe Zahl.
       //     `the collapsing header is wired once, by the shell` prueft dasselbe
       //     im JS; das CSS war dort nicht abgedeckt.
@@ -13975,12 +13956,12 @@ test('der Modulkopf gehoert der Shell - kein Modul setzt seine Richtung oder sei
  * `wireTablist` ist eine Implementierungswahl, keine Regel. Sie faellt bei der
  * Gesundheit auseinander, deren Tabs echte Routen sind und trotzdem alle
  * `module: 'health'` tragen. Ein Guard auf den Helfernamen waere nach Phase 2
- * entweder verletzt oder falsch. `ROUTES` (router.js) ist deklarativ und damit
+ * entweder verletzt oder falsch. `ROUTES` (shell/router/routes.ts) ist deklarativ und damit
  * die einzige Groesse, die mechanisch pruefbar UND semantisch gemeint ist.
  * Guard-Ebene 2 (Struktur, aus deklarativer Quelle).
  *
  * KEIN DATEINAME UND KEIN HELFERNAME IM TEST: Modulliste, Seitendateien und
- * Sektions-Erkennung kommen alle aus router.js; die Quellen eines Moduls sind
+ * Sektions-Erkennung kommen alle aus router.ts; die Quellen eines Moduls sind
  * seine Seitendatei plus deren eigene Importe.
  *
  * Gemessener Anlass: die Gesundheit war das einzige Modul mit Sichtwechsel ohne
@@ -14029,7 +14010,7 @@ test('ob ein Seitentitel ueber einer Leiste steht, entscheidet der module:-Wert 
 
   assert.ok(
     routes.length >= 15,
-    `Aus router.js kamen nur ${routes.length} Routen - der Guard misst dann nichts. `
+    `Aus shell/router/routes.ts kamen nur ${routes.length} Routen - der Guard misst dann nichts. `
     + 'Hat sich die Schreibweise der ROUTES-Eintraege geaendert?',
   );
   for (const mod of ['health', 'settings', 'shopping']) {
@@ -14040,7 +14021,7 @@ test('ob ein Seitentitel ueber einer Leiste steht, entscheidet der module:-Wert 
     );
   }
 
-  // 2. Sektionen mit eigener Shell: aus router.js abgeleitet (siehe oben).
+  // 2. Sektionen mit eigener Shell: aus shell/router/routes.ts abgeleitet (siehe oben).
   const sectionModules = new Set(
     [...router.matchAll(/\w*LEAVES\.map\([\s\S]{0,300}?module:\s*'([^']+)'/g)].map((m) => m[1]),
   );
@@ -14118,7 +14099,8 @@ test('ob ein Seitentitel ueber einer Leiste steht, entscheidet der module:-Wert 
     const visibleTitle = hasCanonicalHead && hasTitle;
 
     if (isSection) {
-      const ownTitle = sources.some((src) =>
+      // Ohne Kommentare: ein Satz ueber das <h1> ist kein Titel.
+      const ownTitle = sources.map(stripComments).some((src) =>
         /<h1\b(?![^>]*\bsr-only\b)/.test(src) || /createElement\(\s*'h1'\s*\)/.test(src));
       if (!ownTitle) {
         offenders.push(`${mod}: Sektion mit eigener Shell, fuehrt aber keinen eigenen sichtbaren Titel`);
@@ -15437,7 +15419,7 @@ test('theme-init.js pins the color-scheme meta to an explicit theme', () => {
  *
  * `<meta name="theme-color">` nimmt an keiner Kaskade teil - der Wert muss als
  * Literal danebenstehen, und zwar dreimal: in `index.html`, in `offline.html`
- * und in `router.js`, das ihn zur Laufzeit fuer den modullosen Fall neu setzt.
+ * und in `shell/router/page-style.ts`, das ihn zur Laufzeit fuer den modullosen Fall neu setzt.
  * Drei Kopien ohne Guard sind drei Gelegenheiten zum Auseinanderlaufen, und
  * genau das war passiert: alle drei trugen dunkel `#0C0C0E`, waehrend
  * `--color-bg` bei `#0A0A0C` stand. Sichtbar nur im Dark Mode der installierten
@@ -15511,9 +15493,9 @@ test('the status bar colour is the page background, in both themes', () => {
   }
 
   const call = routerSource().match(/setThemeColor\(\s*'(#[0-9A-Fa-f]{6})'\s*,\s*'(#[0-9A-Fa-f]{6})'\s*\)/);
-  assert.ok(call, 'expected router.js to set the route-independent status bar colour from two literals');
-  if (call[1].toUpperCase() !== expected.light) offenders.push(`router.js (light): ${call[1]} statt ${expected.light}`);
-  if (call[2].toUpperCase() !== expected.dark) offenders.push(`router.js (dark): ${call[2]} statt ${expected.dark}`);
+  assert.ok(call, 'expected shell/router/page-style.ts to set the route-independent status bar colour from two literals');
+  if (call[1].toUpperCase() !== expected.light) offenders.push(`shell/router/page-style.ts (light): ${call[1]} statt ${expected.light}`);
+  if (call[2].toUpperCase() !== expected.dark) offenders.push(`shell/router/page-style.ts (dark): ${call[2]} statt ${expected.dark}`);
 
   assert.deepEqual(
     offenders,
@@ -16030,7 +16012,7 @@ test('ein versteckter Datei-Input ohne <label for> ist benannt und ausser Tab-Fo
 // und stand dabei in einer Region, die selbst ansagt - auch in der hoeflichen.
 // Eine Erfolgsmeldung oder Erinnerung unterbrach damit die laufende Vorlesung,
 // und je nach Screenreader kam sie zweimal (einmal fuer die Region, einmal fuer
-// die Rolle). Die Dringlichkeit waehlt die Region (utils/toast-surface.js); ein
+// die Rolle). Die Dringlichkeit waehlt die Region (utils/toast-surface.ts); ein
 // Toast darin traegt keine eigene Live-Rolle.
 // --------------------------------------------------------------------------
 test('ein Toast traegt keine eigene Live-Rolle - die Region sagt an', () => {
@@ -16171,7 +16153,7 @@ test('jedes Push-Ziel zeigt auf eine Route, die es gibt', () => {
   const known = new Set([...routerSrc.matchAll(/path:\s*'([^']+)'/g)].map((m) => m[1]));
   // Sub-Tab-Sektionen (Gesundheit, Schedule S-10) registrieren ihre Routen
   // ueber ein `.map(path => ({ path, ... }))` aus einem importierten Array,
-  // nicht als literales `path: '...'` in router.js selbst - das obige Regex
+  // nicht als literales `path: '...'` in shell/router/routes.ts selbst - das obige Regex
   // sieht sie deshalb nicht. Reiner Text-Read statt eines echten Imports:
   // beide Util-Dateien importieren selbst wieder `/i18n.js` (ein
   // Browser-Pfadalias), das unter Node nicht aufloest.
@@ -16182,7 +16164,7 @@ test('jedes Push-Ziel zeigt auf eine Route, die es gibt', () => {
   }
   // Die Settings-Blätter kommen aus der Registry, nicht aus einem `path:`.
   const settingsLeaf = /^\/settings(\/|$)/;
-  assert.ok(known.size >= 15, `nur ${known.size} Routen aus router.js gelesen - Regex tot?`);
+  assert.ok(known.size >= 15, `nur ${known.size} Routen aus shell/router/routes.ts gelesen - Regex tot?`);
 
   const offenders = [];
   for (const file of ['../server/services/notifications.js', '../public/sw.js']) {
@@ -16221,7 +16203,7 @@ test('das Überlappungszeichen kommt aus einer Hand', () => {
   }
 
   assert.deepEqual(offenders, [],
-    'Überlappungszeichen von Hand gebaut — `whoMark()`/`withWho()` aus utils/seal-pair.js '
+    'Überlappungszeichen von Hand gebaut — `whoMark()`/`withWho()` aus utils/seal-pair.ts '
     + 'nehmen, sonst fehlen die Bedingungen (Person vorhanden, Haushalt > 1)');
 
   // Und die Gegenrichtung: der Baustein muss die Solo-Bedingung tatsächlich
@@ -16811,10 +16793,10 @@ test('der Wand-Modus laesst die Shell abtreten - und versteckt den FAB NICHT per
     'der Wand-Modus raeumt den FAB im JS ab, wie es der Fehlerzustand tut');
 });
 
-test('der Vorab-Wand-Modus in theme-init.js driftet nicht von utils/wall-mode.js', () => {
+test('der Vorab-Wand-Modus in theme-init.js driftet nicht von utils/wall-mode.ts', () => {
   // theme-init.js laeuft als klassisches <script> im <head>, vor jedem Modul -
   // es KANN nicht importieren und traegt Schluessel und Route deshalb als
-  // Literale. Die Quelle der Wahrheit bleibt utils/wall-mode.js; hier steht die Naht.
+  // Literale. Die Quelle der Wahrheit bleibt utils/wall-mode.ts; hier steht die Naht.
   const init = read('../public/theme-init.js');
   const mod = appSourceAsJs('utils/wall-mode.ts');
 
@@ -16831,7 +16813,7 @@ test('die Nacht hat EINE Rechnung: theme-init.js und isWallNight fragen /night-h
   // Bis #2234 standen die Stunden zweimal da (Konstanten im Modul, Literale im
   // Kopf) und lasen zwei Uhren. Jetzt rechnet nur /night-hours.js; der Kopf
   // fragt es mit Stunden und Zone aus dem Storage, die Module ueber
-  // utils/night-hours.js.
+  // utils/night-hours.ts.
   const init = read('../public/theme-init.js');
   const core = read('../public/night-hours.js');
   const mod = read('../public/utils/night-hours.ts');
@@ -16865,10 +16847,10 @@ test('die Nacht hat EINE Rechnung: theme-init.js und isWallNight fragen /night-h
   assert.ok(isPrecachedSource('/utils/night-hours.ts'), 'utils/night-hours.ts liegt in keinem precachten Chunk');
 });
 
-test('the early screensaver delay in theme-init.js does not drift from utils/screensaver-idle.js (#885)', async () => {
+test('the early screensaver delay in theme-init.js does not drift from utils/screensaver-idle.ts (#885)', async () => {
   // Same seam as wall mode above: theme-init.js runs as a classic <script>
   // before any module and carries the key and the steps as literals. The
-  // source of truth is utils/screensaver-idle.js.
+  // source of truth is utils/screensaver-idle.ts.
   const init = read('../public/theme-init.js');
   const mod = read('../public/utils/screensaver-idle.ts');
 
@@ -17247,7 +17229,7 @@ test('jedes modale Overlay meldet sich an der Zurueck-Geste an (#871)', () => {
    *   1. `aria-modal="true"` an einem selbstgebauten Kasten,
    *   2. `showModal()` an einem nativen `<dialog>`. Es traegt kein Attribut -
    *      das setzt der Browser implizit -, ist aber genauso modal und liegt in
-   *      der Top-Layer sogar DARUEBER. Der Bildzuschnitt (utils/avatar-crop.js)
+   *      der Top-Layer sogar DARUEBER. Der Bildzuschnitt (utils/avatar-crop.ts)
    *      ist so gebaut und oeffnet ueber geteilten Modals; ohne Anmeldung nahm
    *      die Zurueck-Geste den Eintrag des Modals darunter. */
   const OPENS_OVERLAY = /aria-modal["']?\s*[,:=]\s*["']?true|\.showModal\s*\(/g;
@@ -17487,7 +17469,7 @@ test('das Mehr-Blatt zeichnet erst aus dem Speicher, dann nach (#868)', () => {
  *
  * Der Server zaehlt sie fuer den Startwert (`birthdaySoonCount` in
  * services/birthdays-slices.ts), der Browser fuer die laufende Aktualisierung
- * (`BIRTHDAY_BADGE_DAYS` in utils/nav-badges.js). Laufen sie auseinander,
+ * (`BIRTHDAY_BADGE_DAYS` in utils/nav-badges.ts). Laufen sie auseinander,
  * springt die Zahl beim ersten Besuch der Geburtstagsseite - dieselbe Frage,
  * zwei Antworten, und keine davon sichtbar falsch.
  *
@@ -17883,7 +17865,7 @@ const COMPOSITION_MODES = ['reading', 'data', 'dashboard', 'form', 'split', 'ful
  * Allowlist deckt die Dateien ab, an die jemand gedacht hat, eine Regel deckt
  * das Problem ab.
  *
- * Der Geltungsbereich kommt deshalb aus `router.js`. Eine Route mit
+ * Der Geltungsbereich kommt deshalb aus `shell/router/routes.ts`. Eine Route mit
  * `requiresAuth: false` zeichnet ohne App-Shell (Login, Setup, Einladung,
  * Passwort-Reset) und kann den Vertrag nicht erfuellen; alles andere steht
  * dahinter und muss ihn erfuellen. Eine morgen angelegte Seite ist an dem Tag
@@ -18172,7 +18154,7 @@ test('PAGE-006b: a page without a measure does not narrow its header', () => {
 
 test('PAGE-007b: a header keeps its slots as direct children, whatever the options', async () => {
   // Das Absender-Siegel und der Dock-Titel suchen `:scope > .page-toolbar__title`
-  // (ux.js), die Large-Title-Regeln `.page-toolbar > .page-toolbar__title`
+  // (head-seal.ts, collapsing-header.ts), die Large-Title-Regeln `.page-toolbar > .page-toolbar__title`
   // (typography.css). Ein Wrapper um die Slots macht beides blind - auf
   // /birthdays fehlten Siegel und Dock-Titel, weil `measured` den Titel eine
   // Ebene tiefer legte. Runde eins an #995 nahm den Rail fuer `narrow` heraus
@@ -18598,7 +18580,7 @@ const usesListDetail = (src) => /app-page--list-detail/.test(src)
  * Die Liste schrumpft nur: haengt eine Seite den Baustein ein, faellt sie raus.
  */
 const OWN_LIST_DETAIL_SHELL = new Map([
-  ['settings.js', { css: 'settings.css', container: 'settings-surface' }],
+  ['settings.js', { css: 'settings-shell.css', container: 'settings-surface' }],
 ]);
 
 test('PAGE-017: jede Seite steht in genau einem der drei Breitenregime', () => {
@@ -18653,7 +18635,7 @@ test('PAGE-017: jede Seite steht in genau einem der drei Breitenregime', () => {
         `PAGE-017 ${name}: eigene Liste-+-Detail-Shell ohne @container ${container} in ${css}`);
     } else if (regime === 'Liste + Detail') {
       assert.ok(usesListDetail(src) || modes.includes('split'),
-        `PAGE-017 ${name}: Liste + Detail verlangt .app-page--list-detail plus utils/master-detail.js (oder split)`);
+        `PAGE-017 ${name}: Liste + Detail verlangt .app-page--list-detail plus utils/master-detail.ts (oder split)`);
     } else {
       assert.ok(!/app-page--list-detail/.test(src),
         `PAGE-017 ${name}: steht als Flaeche in der Tabelle, traegt aber den Liste-+-Detail-Baustein`);
@@ -18745,7 +18727,7 @@ test('PAGE-019: der Liste-+-Detail-Baustein misst die Modulflaeche an der Schwel
   // Breite aus tokens.css - zwei Schreibweisen derselben 320px liefen sonst
   // beim ersten Nachjustieren auseinander.
   assert.match(tokens, /--layout-nav-list:\s*[0-9.]+rem/, 'tokens.css: --layout-nav-list fehlt');
-  assert.match(read('../public/styles/settings.css'), /--settings-list-width:\s*var\(--layout-nav-list\)/,
+  assert.match(settingsStyles(), /--settings-list-width:\s*var\(--layout-nav-list\)/,
     'PAGE-019: die Einstellungs-Liste nimmt --layout-nav-list');
   assert.match(read('../public/styles/health.css'), /\.health-split\s*\{\s*grid-template-columns:\s*var\(--layout-nav-list\)/,
     'PAGE-019: die Gesundheits-Liste nimmt --layout-nav-list');
@@ -18884,7 +18866,7 @@ test('PAGE-012: the router applies what an extension manifest declares', () => {
   // Erklaerung kam bis zur Admin-Liste und nicht bis zur Seite.
   const router = withoutBlockComments(routerSource());
   const mount = router.slice(router.indexOf('function mountExtensionPage('));
-  assert.ok(mount.length > 0, 'PAGE-012: router.js must mount an extension page root');
+  assert.ok(mount.length > 0, 'PAGE-012: shell/router/render-page.ts must mount an extension page root');
   const body = mount.slice(0, mount.indexOf('\n}\n'));
   assert.match(body, /page\.composition/, 'PAGE-012: the mount reads page.composition');
   assert.match(body, /COMPOSITION_MODES\.includes\(/, 'PAGE-012: an unknown mode falls back instead of leaking into a class');
@@ -18968,7 +18950,7 @@ test('PAGE composition: there is no toolbar rail element anywhere under public/'
   // die Doku nannte die Kombination - und jeder, der sie nahm, verlor Siegel
   // und Dock-Titel (PAGE-007b). Rail und Modifier sind weg. Taucht einer der
   // beiden Namen wieder auf, ist das der Wrapper auf dem Rueckweg, und dann
-  // muessen ZUERST ux.js und typography.css den Titel auch als Enkel finden.
+  // muessen ZUERST head-seal.ts, collapsing-header.ts und typography.css den Titel auch als Enkel finden.
   const styleDir = new URL('../public/styles/', import.meta.url);
   const files = [
     ...readdirSync(styleDir).filter((f) => f.endsWith('.css')).map((f) => `../public/styles/${f}`),
@@ -19252,7 +19234,7 @@ test('router: ein AbortController je Seitenaufbau, abgebrochen vor dem naechsten
   const router = withoutBlockComments(routerSource());
   const renderPage = router.slice(router.indexOf('async function renderPage('));
   assert.ok(renderPage.length > 100, 'renderPage() nicht gefunden');
-  // R20: mit festem Grund (PAGE_LEFT, router.js) - derselbe Abbruch an derselben Stelle.
+  // R20: mit festem Grund (PAGE_LEFT, shell/router/scroll-ports.ts) - derselbe Abbruch an derselben Stelle.
   const abortAt = renderPage.indexOf('_pageController?.abort(PAGE_LEFT);');
   const createAt = renderPage.indexOf('_pageController = new AbortController();');
   const renderAt = renderPage.indexOf('module.render(target, context)');
@@ -20713,7 +20695,7 @@ test('.week-nav__today bleibt unter 640px pfeilbreit (icon-only), statt eine eig
 
 /* Die Achsenschrift einer Auswertungsflaeche rendert in EINER Groesse, egal wie
  * breit das Diagramm steht (Critique 2026-09-26). Die geteilte Geometrie
- * (utils/chart.js) skaliert proportional: 12 Einheiten Schrift im viewBox
+ * (utils/chart.ts) skaliert proportional: 12 Einheiten Schrift im viewBox
  * 600x200 waren bei 390px Breite ~6,5px und bei 1440px ~22px - groesser als
  * der Kartentitel. Jedes SVG dieser Geometrie traegt deshalb `.chart`: es ist
  * sein eigener Container, und `.chart__axis` teilt die Schrift durch den
@@ -21142,7 +21124,7 @@ test('R16/R24: das Einstellungsblatt hat eine Stufenleiter - Blatt 22, Abschnitt
   }
   assert.match(gruppe.body, /font-size:\s*var\(--text-xs\)/);
   assert.match(rolle('.settings-card__title'), /font-size:\s*var\(--type-card-title\)/, 'Karte = 17px');
-  const settingsRules = rulesOf(read('../public/styles/settings.css'));
+  const settingsRules = rulesOf(settingsStyles());
   for (const sel of ['.settings-scope__title', '.settings-overview__heading', '.settings-navigation-group__title', '.settings-status-summary__title']) {
     const body = settingsRules.filter((rule) => selectorsOf(rule).includes(sel)).map((rule) => rule.body).join(';');
     assert.doesNotMatch(body, /font-size:|font-weight:/, `settings.css setzt ${sel} keine eigene Groesse entgegen`);
@@ -21455,7 +21437,7 @@ test('R17 E6: die Dialoge der Aufteilung tragen Label, Stern und Betrag des Budg
 // Schalter und Auswahl wirken sofort; ein Text- oder Zahlfeld speichert per
 // Knopf, und der sitzt rechts im Kartenfuss, im Markup als Letzter.
 test('R17 E8: in den Einstellungen steht der Primaerknopf als Letzter in einer Aktionszeile, und sie schliesst rechts ab', () => {
-  const rules = [...eachRule(read('../public/styles/settings.css'))];
+  const rules = [...eachRule(settingsStyles())];
   const right = rules.find((r) => r.selector.trim() === '.settings-form-actions:has(> .btn--primary)');
   assert.match(right?.body ?? '', /justify-content:\s*flex-end/, 'die Aktionszeile mit Primaerknopf schliesst rechts ab');
   const sticky = rules.find((r) => r.selector.trim() === '.perm-actions' && !r.at.length);
@@ -21960,7 +21942,7 @@ test('R18: die Formularzeile haelt in RTL den Platz des Datumsknopfs und die Rei
  *
  * Der Server benennt den Fall (`reason`), die App besitzt den Satz: eine Seite
  * macht aus einem gefangenen Fehler ueber `errorSentence()`
- * (utils/friendly-error.js) den Satz des Falls oder den allgemeinen. Wer
+ * (utils/friendly-error.ts) den Satz des Falls oder den allgemeinen. Wer
  * stattdessen `err.data.error` liest, zeigt den Text des Servers - englisch
  * oder deutsch, in keiner Sprache des Nutzers ("Unbekannte Liste." in einer
  * englischen Sitzung).
@@ -21974,7 +21956,7 @@ test('R18: die Formularzeile haelt in RTL den Platz des Datumsknopfs und die Rei
  * RATCHET: die noch offenen Dateien stehen mit ihrer Zahl hier. Die Zahl darf
  * sinken (dann hier nachziehen), nie steigen; eine Datei, die nicht in der
  * Liste steht, steht auf 0. Der Einkauf (pages/shopping/,
- * utils/kitchen-transfer.js) ist die erste Seite auf 0.
+ * utils/kitchen-transfer.ts) ist die erste Seite auf 0.
  *
  * GRENZE: `err.message` traegt bei einem ApiError denselben Text; das misst die
  * zweite Regel darunter.
@@ -22077,7 +22059,7 @@ test('keine Seite zeigt den Text des Servers ohne Zuordnung, die offenen stehen 
   }
   assert.deepEqual(grown, [],
     'Eine Stelle liest `err.data.error` und zeigt damit den Satz des Servers statt den der App. '
-    + 'errorSentence(err, fallbackKey) aus utils/friendly-error.js nehmen; ein Fall, den ein Nutzer erreicht, '
+    + 'errorSentence(err, fallbackKey) aus utils/friendly-error.ts nehmen; ein Fall, den ein Nutzer erreicht, '
     + 'bekommt am Server einen `reason` und in CASE_MESSAGES einen Schluessel.');
   assert.deepEqual(shrunk, [],
     'Eine Datei liest den Servertext seltener als die Liste sagt - SERVER_TEXT_OPEN auf die neue Zahl senken '
@@ -22270,7 +22252,7 @@ test('kein Toast zeigt den Text eines Fehlers, in keiner Datei (#1909)', () => {
   assert.ok(toasts > 400, `nur ${toasts} Toasts gesehen - der Scan greift nicht mehr`);
   assert.deepEqual(raw, [],
     'Ein Toast zeigt den Text eines Fehlers: englisch vom Server oder vom Browser, in keiner Sprache des Nutzers. '
-    + 'errorSentence(err, fallbackKey) aus utils/friendly-error.js nehmen; ein Fall, den ein Nutzer erreicht, '
+    + 'errorSentence(err, fallbackKey) aus utils/friendly-error.ts nehmen; ein Fall, den ein Nutzer erreicht, '
     + 'bekommt am Server einen `reason` und in CASE_MESSAGES einen Schluessel.');
 });
 
@@ -22939,7 +22921,7 @@ test('Zugangsdaten fremder Dienste bekommen kein Anmelde-Autofill', () => {
     // Die Konto-Seiten sind seit Phase 4 R4 Ordner (pages/login/index.ts).
     'pages/login/', 'pages/setup/', 'pages/join/', 'pages/reset-password/',
     'pages/forgot-password/', 'pages/split-expenses/',
-    'settings/pages/personal-account.', 'settings/pages/admin-family.',
+    'settings/pages/personal-account/', 'settings/pages/admin-family.',
     'settings/passkeys.', // Current Yuvomi password for inline reauthentication.
   ];
   const files = appSources({ dirs: ['pages', 'settings', 'components'] });
@@ -22983,7 +22965,7 @@ test('Esc in Combobox und Logo-Picker des Abo-Formulars schliesst nur das Widget
 });
 
 /* Der Name einer Kachel kann aus dem Manifest eines Erweiterungsmoduls kommen
- * (`widgetDisplayLabel`, utils/extension-i18n.js), und `t()` escaped seine
+ * (`widgetDisplayLabel`, utils/extension-i18n.ts), und `t()` escaped seine
  * Parameter nicht. Fuenf Stellen im Anpassen-Modus und in der Fehlerkachel
  * setzten ihn roh ins Markup, zwei Zeilen darueber stand er in `esc()`.
  */
@@ -23156,7 +23138,7 @@ test('forced colors: switches, active chips, active segments and focused fields 
  * Screenreader; ohne `inert` lief der virtuelle Cursor in die Seite dahinter,
  * und Klick und Tab erreichten sie. Wer eine solche Ebene baut statt
  * `openModal()` (natives <dialog>), ruft `inertOutside()` aus
- * utils/background-inert.js - je Ebene einmal - und gibt frei.
+ * utils/background-inert.ts - je Ebene einmal - und gibt frei.
  */
 test('every custom aria-modal layer makes its background inert and releases it', () => {
   const offenders = [];
@@ -23195,8 +23177,8 @@ test('a starred label marks a required field, and a required field in a mixed fo
   // Die Konto-Seiten sind seit Phase 4 R4 Ordner (pages/login/index.ts).
   const AUTH = /\/pages\/(login|setup|join|reset-password|forgot-password)\/index\.ts$/;
   const SINGLE_FIELD = new Set([
-    'public/settings/pages/personal-account.ts #two-factor-code', // nur der Code
-    'public/settings/pages/personal-account.ts #two-factor-confirm-code', // nur der Code
+    'public/settings/pages/personal-account/two-factor.ts #two-factor-code', // nur der Code
+    'public/settings/pages/personal-account/two-factor.ts #two-factor-confirm-code', // nur der Code
     'public/settings/pages/admin-displays.ts #display-name', // das Koppelformular hat nur den Namen
     'public/pages/pair-display/index.ts #pair-code', // /pair fragt nur den Code (R24: der Stern dort war der einzige auf einer Zugangsseite)
     'public/pages/waste/occurrence-actions.ts #wmm-date', // Abholung verschieben: nur das neue Datum
@@ -23330,7 +23312,7 @@ test('dashboard: returning to the tab refreshes only a stale overview', () => {
  * hoher Prioritaet. Was nur vielleicht gebraucht wird, traegt
  * `fetchpriority="low"`; ein Vorwaermen aus einer Absicht (Zeiger/Fokus auf
  * einem Link) und die Startroute bleiben beim Standard. Gefahren werden die
- * ECHTEN Funktionen aus router.js.
+ * ECHTEN Funktionen aus shell/router/page-loader.ts.
  */
 test('router: idle warm-up preloads at low priority, intent and the start route do not', () => {
   const router = routerSource();
@@ -23344,7 +23326,7 @@ test('router: idle warm-up preloads at low priority, intent and the start route 
     document: { createElement: () => ({}), head: { appendChild: (l) => links.push(l) } },
     allRoutes: () => [{ path: '/tasks', page: '/pages/tasks.js', module: 'tasks' }, { path: '/notes', page: '/pages/notes.js', module: 'notes' }],
     moduleCache: new Map(),
-    // Im Build die gehashte Datei aus #yuvomi-page-urls (router.js).
+    // Im Build die gehashte Datei aus #yuvomi-page-urls (shell/router/page-loader.ts).
     pageModuleUrl: (/** @type {string} */ page) => `/assets${page}`,
     shellStale: false,
     navItems: () => [{ path: '/tasks' }, { path: '/notes' }],
@@ -23384,7 +23366,7 @@ test('router: idle warm-up preloads at low priority, intent and the start route 
 test('router: every page sheet @import is preloaded alongside its sheet', () => {
   const router = routerSource();
   const table = router.match(/const PAGE_STYLE_IMPORTS = Object\.freeze\((\{[\s\S]*?\})\);/)?.[1];
-  assert.ok(table, 'PAGE_STYLE_IMPORTS fehlt in router.js');
+  assert.ok(table, 'PAGE_STYLE_IMPORTS fehlt in shell/router/page-style.ts');
   const declared = new Function(`return ${table};`)();
   const actual = {};
   for (const file of readdirSync(new URL('../public/styles/', import.meta.url))) {
@@ -23472,7 +23454,7 @@ test('R22 D4: zeilenweise erst ab Zeile 20, Platzhalter = Content-Box der Zeile'
 
 /**
  * Critique R22-F (F2.1): LANGE LISTEN ZEICHNEN BEIM ERSTEN AUFBAU NUR, WAS IM
- * BILD STEHT (utils/row-fill.js). Der Wechsel in die Aufgaben (261 Eintraege)
+ * BILD STEHT (utils/row-fill.ts). Der Wechsel in die Aufgaben (261 Eintraege)
  * hielt das alte Bild mobil bei 4x CPU 276 ms, der Einkauf am Laptop 396 ms.
  * Jede andere Zeile steht als Platzhalter in IHRER Hoehe da: dieselbe
  * Content-Box wie der D4-Platzhalter oben, sonst wuerde der Bildlauf beim
@@ -23862,7 +23844,7 @@ test('F4.8: in der schmalen Listenbahn traegt der Aufgaben-Platzhalter die zweiz
  * zog als einzige Stelle der App per HTML5-Drag-and-Drop: `draggable="true"`
  * am Wrapper, die Quelle als `opacity: 0.45`-Abbild, ein Browser-Geisterbild,
  * eine 4-px-Linie als Ziel, die Nachbarn standen still - und per Finger ging
- * es nicht. Seit N3 (R23) zieht jede Liste ueber utils/sortable.js: der Platz
+ * es nicht. Seit N3 (R23) zieht jede Liste ueber utils/sortable.ts: der Platz
  * ist der geteilte Schlitz `.sortable-ghost` (layout.css), das Ziehbild deckend
  * (`liftDragImage`). Das DOM-Attribut `draggable` schaltete natives Ziehen ein
  * und naehme SortableJS die Geste (Lehre draggable/SortableJS). Eine Zieh-
@@ -23875,7 +23857,7 @@ test('DW-P2-3: die Uebersicht zieht ueber den geteilten Baustein - kein natives 
   for (const type of ['dragstart', 'dragover', 'dragleave', 'dragend', 'drop']) {
     assert.doesNotMatch(js, new RegExp(`addEventListener\\('${type}'`), `kein HTML5-Zuhoerer "${type}" mehr`);
   }
-  assert.match(js, /import\('\/utils\/sortable\.(?:js|ts)'\)/, 'gezogen wird ueber utils/sortable.js');
+  assert.match(js, /import\('\/utils\/sortable\.(?:js|ts)'\)/, 'gezogen wird ueber utils/sortable.ts');
 
   const offenders = [];
   let dragRules = 0;
@@ -23932,8 +23914,8 @@ test('R24 G6 P2-1: das Suchfeld hebt sich in beiden Themes von seinem Traeger ab
   // Die Spalte selbst und der klebende Streifen, in dem das Feld am Desktop
   // steht (er malt "im Grund der Leiste" und deckt beim Scrollen die Liste).
   const carriers = [
-    ['.settings-shell__navigation', '../public/styles/settings.css'],
-    ['.settings-shell__navigation-search', '../public/styles/settings.css'],
+    ['.settings-shell__navigation', '../public/styles/settings-shell.css'],
+    ['.settings-shell__navigation-search', '../public/styles/settings-shell.css'],
   ];
   const offenders = [];
   const pairs = [];

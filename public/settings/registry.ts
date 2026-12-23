@@ -3,7 +3,7 @@
  * Purpose: the single list of what the settings show and where. The sidebar and the root read the
  *          sheets, the router the paths, `searchSettings()` the sections and options; the old
  *          addresses (`MOVED_SETTINGS_PATHS` and friends) redirect to today's sheet. Used by
- *          router.js, shell/, pages/settings/index.ts and the settings sheets.
+ *          ../shell/router/, shell/, pages/settings/index.ts and the settings sheets.
  * Dependencies: ../shell/module-order.ts, ../permissions.ts, ../utils/extension-i18n.ts.
  */
 import { sortNavigationItems } from '../shell/module-order.ts';
@@ -903,7 +903,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
 
 /**
  * THE SHEETS - what the sidebar and the root show and what the router knows as a route
- * (`SETTINGS_LEAVES.map(({ path }) => ...)`, router.js). A sheet has no rights of its own: it is
+ * (`SETTINGS_LEAVES.map(({ path }) => ...)`, shell/router/routes.ts). A sheet has no rights of its own: it is
  * visible as soon as one of its sections is. The sections stand in SETTINGS_SECTIONS (their order
  * there = their order in the sheet, "Fuer mich" before "Fuer den Haushalt").
  *

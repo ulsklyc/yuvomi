@@ -63,7 +63,7 @@ export function ageMeta(birthday: BirthdayAgeFields) {
 // / in N Tagen. EINE Weiche fuer Geburtstag UND Namenstag - der Namenstag
 // hatte sie nicht und las „in 0 Tagen" (Critique 2026-09-26). `count` statt
 // `days`, damit t() die Pluralform der Sprache waehlt.
-// Seit R23 (D11) aus utils/date-format.js: dieselbe Stufung wie die
+// Seit R23 (D11) aus utils/date-format.ts: dieselbe Stufung wie die
 // Uebersicht ("in 4 Monaten" statt "in 120 Tagen" jenseits eines Monats).
 export function countdownLabel(days: number | null | undefined) {
   return daysFromTodayText(days);

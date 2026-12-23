@@ -3,7 +3,7 @@
  * Zweck: Der Fehlerzustand der Shell, wenn `/auth/me` beim Start NICHT mit
  *        "nicht angemeldet" (401) antwortet, sondern gar nicht oder mit einer
  *        Bremse (429), einem Serverfehler (5xx) oder ohne Netz.
- * Abhaengigkeiten: i18n.js, utils/empty-state.js, utils/friendly-error.js
+ * Abhaengigkeiten: i18n.js, utils/empty-state.ts, utils/friendly-error.ts
  *
  * Bis hierher fuehrte JEDER Fehler der Sitzungspruefung zur Anmeldung
  * (Critique R19, 2026-10-16): ein Neustart des NAS, ein haengender Proxy oder
@@ -14,7 +14,7 @@
  * gibt es diesen Zustand: ein Satz zur Ursache, "Erneut versuchen" und ein
  * automatischer Versuch mit wachsendem Abstand, der `Retry-After` achtet.
  *
- * Die Entscheidung 401 oder nicht faellt in navigate() (utils/router-navigate.js);
+ * Die Entscheidung 401 oder nicht faellt in navigate() (utils/router-navigate.ts);
  * dieses Modul zeichnet nur und plant den naechsten Versuch.
  */
 import { t } from '/i18n.js';

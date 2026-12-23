@@ -4,7 +4,7 @@
  *        wechsel in einem Modul, Monats- und Zeitraum-Blaettern, Bereichs-
  *        wechsel. Der Traeger blendet seinen neuen Inhalt ein, auf Wunsch mit
  *        8px Versatz in Schrittrichtung.
- * Abhaengigkeiten: /utils/ux.js (Token-Leser), /utils/view-transition.ts
+ * Abhaengigkeiten: /utils/motion-tokens.ts (Token-Leser), /utils/view-transition.ts
  *                  (geteilte Marke `html.page-swapping`)
  *
  * WARUM (Critique R16, P2 Bewegung): die App hatte dafuer zwei Einzelstuecke -
@@ -22,14 +22,14 @@
  *   leerer Frame (dieselbe Zahl wie `period-swipe-in` in layout.css).
  * - Richtung: `direction > 0` heisst "weiter" - der Inhalt kommt von der
  *   Seite, zu der man blaettert (in RTL gespiegelt), derselbe Richtungssinn
- *   wie das Wischen (utils/period-swipe.js).
+ *   wie das Wischen (utils/period-swipe.ts).
  * - Reduzierte Bewegung: kein Versatz, nur eine kurze Blende.
  * - Ein neuer Aufruf am selben Traeger bricht die laufende Blende ab; nichts
  *   sperrt Eingaben, der naechste Tipp trifft schon den neuen Inhalt.
  */
-// Relativ importiert (wie utils/sortable.js): im Browser dieselbe Modul-URL wie
-// '/utils/ux.js', und die Unit-Tests laden die Datei ohne Loader.
-import { durationToken, easingToken } from './ux.js';
+// Relativ importiert (wie utils/sortable.ts): im Browser dieselbe Modul-URL wie
+// '/utils/motion-tokens.ts', und die Unit-Tests laden die Datei ohne Loader.
+import { durationToken, easingToken } from './motion-tokens.ts';
 import { holdPageSwapping, awaitFirstRender, holdRunningAnimations } from './view-transition.ts';
 
 /** Versatz in Schrittrichtung, in px. */
@@ -191,7 +191,7 @@ export async function swapRegion(host: Element | null, update: () => unknown, { 
     return { transition: false, finished: Promise.resolve() };
   }
   // `html.page-swapping` teilt sich dieser Wechsel mit swapPage: er haelt sie
-  // nur, statt sie zu besitzen (holdPageSwapping, utils/view-transition.js).
+  // nur, statt sie zu besitzen (holdPageSwapping, utils/view-transition.ts).
   // Startet waehrenddessen ein Seitenwechsel, nimmt das Ende von diesem ihm
   // die Chrome-Namen nicht mehr weg (Review #2049, Runde 2).
   let releaseSwapping: (() => void) | null = null;
@@ -218,7 +218,7 @@ export async function swapRegion(host: Element | null, update: () => unknown, { 
   });
   transition.ready.catch(() => {});
   // Ein Tipp beendet den Wechsel: solange er laeuft, trifft Chromium nur <html>
-  // (siehe utils/view-transition.js) - der naechste Tipp erreicht die Seite.
+  // (siehe utils/view-transition.ts) - der naechste Tipp erreicht die Seite.
   const skip = () => transition.skipTransition();
   document.addEventListener('pointerdown', skip, { capture: true, once: true });
   const finished = Promise.resolve(transition.finished)

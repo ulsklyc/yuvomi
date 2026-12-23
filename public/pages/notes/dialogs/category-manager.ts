@@ -30,7 +30,7 @@ type CategoryManagerElement = HTMLElement & {
 
 export function openNoteCategoryManager() {
   // Der AUFRUFER haelt die Sperre, nicht die Komponente (Regel 7 im Kopf von
-  // utils/module-access.js): `basePath: '/notes/categories'` gehoert dem Modul
+  // utils/module-access.ts): `basePath: '/notes/categories'` gehoert dem Modul
   // dieser Seite, die Frage ist also dieselbe, die sie fuer ihre anderen
   // Knoepfe stellt.
   if (readOnly()) return;

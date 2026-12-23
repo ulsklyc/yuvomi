@@ -2583,7 +2583,7 @@ Recurring entries are materialised on demand for the month being viewed. **Non-v
 | updated_at | TEXT | NOT NULL, ISO 8601 (UTC); set by `PUT /api/v1/budget/:id/series` |
 | start_date | TEXT | YYYY-MM-DD, the start day the whole grid of occurrences is derived from (migration v229, #1545); filled from the first entry's `date` |
 | grid_from | TEXT | YYYY-MM-DD or NULL (migration v229): the day from which the current grid applies, set by a series edit that moves the start day or changes the rhythm; nothing is generated before it |
-| end_date | TEXT | YYYY-MM-DD or NULL (migration v295, #1742): the last date the series may generate an occurrence; NULL means no end. Set via `PUT /api/v1/budget/:id/series` (omit the key to keep the stored value; `end_date: null` or an empty string both clear it), on the first entry via `PUT /api/v1/budget/:id` (for the whole series, like the rhythm) or when creating via `POST /api/v1/budget`. Occurrences after this date that lie today or later are deleted when the end date is set; booked entries before today are kept even if they are past the end date, and so are confirmed ones (`confirmed_at`), also after the series stopped waiting for confirmation. A series change does not touch a confirmed occurrence either, so it keeps its confirmed amount. The end date must not be before the start date - also checked when only `start_date` moves past a stored end date. `seriesDatesInMonth()` skips months after the end date so no new occurrences are generated past it. |
+| end_date | TEXT | YYYY-MM-DD or NULL (migration v295, #1742): the last date the series may generate an occurrence; NULL means no end. Set via `PUT /api/v1/budget/:id/series` (omit the key to keep the stored value; `end_date: null` or an empty string both clear it), on the first entry via `PUT /api/v1/budget/:id` (for the whole series, like the rhythm) or when creating via `POST /api/v1/budget`. Occurrences after this date that lie today or later are deleted when the end date is set; booked entries before today are kept even if they are past the end date, and so are confirmed ones (`confirmed_at`), also after the series stopped waiting for confirmation. A series change does not touch a confirmed occurrence either, so it keeps its confirmed amount. The end date must not be before the start date - also checked when only `start_date` moves past a stored end date. `seriesDatesInMonth()` skips months after the end date so no new occurrences are generated past it. When an end date already past is cleared or changed, the due days after it and before today count as skipped, so closed months stay as they are (#3556). |
 
 **`budget_series_ended` (migration v296, #3493)** keeps the grid of a series that was ended: `anchor_id` (PRIMARY KEY, FK → Budget Entries, ON DELETE CASCADE), `start_date`, `grid_from`, `recurrence_rule`, `recurrence_interval`, `recurrence_interval_count`, `recurrence_virtual`, `ended_on` (the end date of the series, or the household day it was switched off if that is earlier), `anchor_date` (date of the first entry at the end), `created_at`, `updated_at`. Ending a series deletes its definition; the same trigger writes this row first, with the rhythm from before the change. It holds no amounts, names or accounts: those come from the first entry on a restart. Ending books nothing, so no balance moves. Starting the entry again (`resumeSeries()` in `series-restart.js`) restores the old series, marks the due days after `ended_on` and before today as skipped, deletes the row and then treats what the request changes like any edit of a running series: on the same grid every occurrence stays with its edits, on another one the open occurrences are replaced from the boundary on. A month up to `ended_on` that was never opened appears when it is opened, as it did before the end. What the request changes against the first entry (title, amount, category, subcategory, account unless the series is smoothed, responsible members) also goes to the open occurrences from today on (`applyRestartValues()`), through `PUT /:id` and `PUT /:id/series` alike; a field sent unchanged overwrites no occurrence edited by hand, and past, confirmed and earlier-rhythm ones (`covers_until`) keep their values. A changed visibility applies to every occurrence, as in any series edit; sent unchanged it only narrows occurrences that are more open. The comparison is with the first entry as it stands: a value already changed there while the series was ended counts as unchanged, so occurrences that were open before keep the old one. The start day moves only if the date of the first entry differs from `anchor_date`, so a correction made before the end stays without effect on the series. The migration recognises series that ended before it by their occurrences and leaves `start_date` and `ended_on` NULL: the restart then takes the start day whose grid holds most of the last three occurrences, at least two (otherwise the first entry), and nothing before today is created. Two things about them are lost: whether the series was smoothed, and a series that ended before its second due day, which begins on its own day like a new one.
 
@@ -5076,13 +5076,13 @@ out of the legacy `symptoms` column so each selection can carry its own severity
 | Column | Type | Constraint |
 |--------|------|-----------|
 | day_log_id | INTEGER | FK → `cycle_day_logs` (CASCADE delete), NOT NULL |
-| symptom_key | TEXT | NOT NULL — one of `SYMPTOM_TYPES` (`public/shared/health-cycle.js`, 20 presets) |
+| symptom_key | TEXT | NOT NULL — one of `SYMPTOM_TYPES` (`public/shared/health-cycle/`, 20 presets) |
 | intensity | INTEGER | nullable, 1–3 (mild/moderate/severe) — `NULL` means selected without a grade |
 
 `UNIQUE(day_log_id, symptom_key)`. The API's `symptoms` field on a day log is this table's rows as
 `{key, intensity}[]`, not the legacy column; `POST /health/cycle/logs` fully replaces a log's
 symptom rows on every save (delete + re-insert), same "no diffing" approach as the day log itself.
-`normalizeSymptomEntries()` (`public/shared/health-cycle.js`) is the single normalizer for both the
+`normalizeSymptomEntries()` (`public/shared/health-cycle/`) is the single normalizer for both the
 current array format and, for backward compatibility with pre-migration-178 clients, a comma
 string or plain string array (both yield `intensity: null`).
 
@@ -5125,7 +5125,7 @@ feelings/mood - only when the request actually names one of those two keys. Read
 | Column | Type | Constraint |
 |--------|------|-----------|
 | day_log_id | INTEGER | FK → `cycle_day_logs` (CASCADE delete), NOT NULL |
-| feeling_key | TEXT | NOT NULL - one of `MOOD_TYPES` (`public/shared/health-cycle.js`) |
+| feeling_key | TEXT | NOT NULL - one of `MOOD_TYPES` (`public/shared/health-cycle/`) |
 
 **Partner period reminder** (migration 213) widens `cycle_reminder_anchors.kind` with
 `partner_period`. The owner's opt-in (`notify_partner_user_id` + `notify_partner_days_before`)
@@ -5155,14 +5155,14 @@ household notification channels via `server/services/notifications.js`). Neither
 period date nor "not yet logged today" is a stored row, so both anchor to
 `cycle_reminder_anchors` (`user_id`, `anchor_date`, `kind`) the same way Schedule's pattern days
 anchor to `schedule_reminder_entries` — a stable id for `reminders.entity_id` to reference.
-`server/services/cycle-reminders.js` reuses `predictCycle()` from `public/shared/health-cycle.js`
+`server/services/cycle-reminders.js` reuses `predictCycle()` from `public/shared/health-cycle/`
 directly (imported server-side via a relative path so it resolves in Node without a browser or a
 test loader) rather than a second copy of the prediction math. Both reminder types are derived,
 server-sync-owned entity types (`DERIVED_ENTITY_TYPES` in `server/routes/reminders.js`) — a caller
 cannot hand-set one via the generic reminders API, matching `pantry_item`'s existing precedent.
 
 **Optional basal body temperature (BBT) tracking** (migration 179) lets a day log carry a daily
-temperature reading. `detectTemperatureShift()` (`public/shared/health-cycle.js`) implements a
+temperature reading. `detectTemperatureShift()` (`public/shared/health-cycle/`) implements a
 coverline method: the first reading at least 0.2°C above the mean of the 6 preceding (lower)
 readings, sustained for 3 consecutive readings, confirms ovulation — the same "3-over-6" rule
 fertility-awareness methods use, deliberately without the single-outlier-day exception those
@@ -5301,7 +5301,7 @@ manages), not a new page and not inside the cycle tab's own settings modal - kee
 own data as a link" control in the one place a person already goes to manage the other two.
 
 **Cycle v2 UI behaviors** (no new endpoints beyond the import above; everything below is computed
-client-side in `public/shared/health-cycle.js` / rendered in `public/pages/health/views/cycle-*.ts`):
+client-side in `public/shared/health-cycle/` / rendered in `public/pages/health/views/cycle-*.ts`):
 - **A confirmed ovulation now also moves the month calendar**, not just the ring/stats:
   `buildCycleCalendar()` takes the current cycle's fertile window and ovulation day from
   `predictCycle()` (which prefers the BBT-confirmed date) instead of the raw calendar-method

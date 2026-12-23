@@ -438,7 +438,7 @@ test('R16: ein Werkzeug des Kopfs antwortet als Menue-Eintrag UND als direkter K
   assert.deepEqual(offenders, [],
     'Diese Klick-Handler treffen nur den Menue-Eintrag. Baut das Menue einen einzigen Eintrag '
     + '(von Haus aus oder weil Rechte es kuerzen), steht dort ein Knopf, der nichts tut - '
-    + '`pageToolsActionEl(e.target, name)` aus utils/popover-menu.js nehmen.');
+    + '`pageToolsActionEl(e.target, name)` aus utils/popover-menu.ts nehmen.');
 });
 
 // D1 (Critique 2026-10-16): der Standard-Ausloeser ist die EINE Haut der

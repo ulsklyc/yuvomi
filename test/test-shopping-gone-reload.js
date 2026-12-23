@@ -397,7 +397,7 @@ test('Der offene Dialog bekommt die frische Auswahl: Kategorie, Zielliste und La
  * Einen Artikel loeschen und das Undo-Fenster ablaufen lassen.
  *
  * Der Loader ersetzt `scheduleUndoableDelete` durch einen Stub, der `commit`
- * und `restore` herausgibt. `ablauf` tut damit, was `finish` in utils/ux.js
+ * und `restore` herausgibt. `ablauf` tut damit, was `finish` in utils/undo-delete.ts
  * tut: commit, und bei einem Wurf restore mit dem Fehler - beim Verlassen der
  * Seite (`keepalive`) ohne restore. Die vier Zeilen dort faehrt diese Suite
  * also NICHT selbst.
@@ -605,7 +605,7 @@ function speicherFuellen() {
  * Die aktive Liste ueber den delegierten Klick-Handler der Seite loeschen
  * (`data-action="delete-list"`), samt Rueckfrage (der Loader sagt Ja) und dem
  * Wechsel auf die Nachbarliste. Das Undo-Fenster ist derselbe Stub wie beim
- * Artikel: `ablauf` tut, was `finish` in utils/ux.js tut.
+ * Artikel: `ablauf` tut, was `finish` in utils/undo-delete.ts tut.
  */
 async function listeLoeschen({ keepalive = false } = {}) {
   const handlers = {};

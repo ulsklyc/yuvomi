@@ -6,7 +6,7 @@ import { glideSidebar } from '/utils/sidebar-glide.ts';
 import { applySidebarCollapsed } from './nav-items.ts';
 import { replaceLucideIcon, sidebarNavItems, navItemEl, buildBottomNavItems } from './nav-elements.ts';
 import { splitPinnedNavItems } from '/utils/sidebar-pinned.ts';
-import { wireScrollFade } from '/utils/ux.js';
+import { wireScrollFade } from '/utils/scroll-fade.ts';
 import { wireFabDockingBoundary } from './fab-dock.ts';
 import { positionSidebarIndicator } from './nav-indicator.ts';
 import { searchShortcutLabel, isApplePlatform, initKeyboardShortcuts } from './shortcuts.ts';
@@ -33,7 +33,7 @@ function sidebarLogoEl(isDisplayShell: boolean) {
   const sidebarLogo = document.createElement('div');
   sidebarLogo.className = 'nav-sidebar__logo';
 
-  // Die Bildmarke kommt aus EINER Quelle (utils/brand-mark.js) - dieselbe wie
+  // Die Bildmarke kommt aus EINER Quelle (utils/brand-mark.ts) - dieselbe wie
   // auf den Zugangsseiten, in beiden Themes dieselbe.
   const logomark = document.createElement('div');
   logomark.className = 'nav-sidebar__logomark';
@@ -104,7 +104,7 @@ function sidebarToggleEl() {
   sidebarToggle.addEventListener('click', (event) => {
     const nowCollapsed = !document.documentElement.classList.contains('sidebar-collapsed');
     localStorage.setItem(SIDEBAR_COLLAPSED_KEY, nowCollapsed ? '1' : '0');
-    // Ein Layout, die Kanten gleiten per View Transition (utils/sidebar-glide.js).
+    // Ein Layout, die Kanten gleiten per View Transition (utils/sidebar-glide.ts).
     // Zeigersperre und Blur gehoeren in denselben Wechsel: ohne sie hielten
     // Hover-Ausklappen und `:focus-within` die Tafel im neuen Bild breit.
     glideSidebar(() => {
@@ -187,7 +187,7 @@ function sidebarEl(isDisplayShell: boolean) {
   // Sidebar ist eine Flex-Spalte, und was nicht im Scroller liegt, scrollt
   // nicht weg. Strukturell ist das ohnehin der richtige Ort - die Einstellungen
   // sind Systemebene, kein Modul unter Modulen.
-  // Dieselbe Teilung wie im Neuaufbau (utils/sidebar-pinned.js, #2324).
+  // Dieselbe Teilung wie im Neuaufbau (utils/sidebar-pinned.ts, #2324).
   const { listed: listedSidebarItems, pinned: pinnedSidebarItems } = splitPinnedNavItems(sidebarNavItems());
   sidebarItems.append(...listedSidebarItems);
 
@@ -248,7 +248,7 @@ function moreSheetEls() {
   moreSheet.setAttribute('role', 'dialog');
   moreSheet.setAttribute('aria-modal', 'true');
   moreSheet.setAttribute('aria-label', t('nav.more'));
-  // Der Toast-Stapel weicht dem offenen Blatt ganz (utils/toast-placement.js,
+  // Der Toast-Stapel weicht dem offenen Blatt ganz (utils/toast-placement.ts,
   // YIELD_SELECTOR): er landete sonst auf Griff und Suche.
   moreSheet.dataset.toastYield = '';
   setOverlayInteractive(moreSheet, false);
@@ -352,7 +352,7 @@ function searchOverlayEl() {
   searchPanel.appendChild(searchStatus);
   // Schließen NACH den Treffern im DOM (visuell absolut oben rechts). Die
   // Treffer selbst stehen nicht mehr in der Tab-Folge: das Feld ist eine
-  // Combobox, Pfeile markieren und Enter oeffnet (utils/palette-combobox.js);
+  // Combobox, Pfeile markieren und Enter oeffnet (utils/palette-combobox.ts);
   // Tab fuehrt vom Feld zum Schliessen, Esc bleibt der schnelle Ausstieg.
   searchPanel.appendChild(searchClose);
   searchOverlay.appendChild(searchPanel);
@@ -361,7 +361,7 @@ function searchOverlayEl() {
 
 /** The zone above the bottom bar: the bulk pill and both toast stacks. */
 function bottomStackEl() {
-  // Die Namen kommen aus utils/toast-surface.js - derselbe Ort, an dem sie
+  // Die Namen kommen aus utils/toast-surface.ts - derselbe Ort, an dem sie
   // gesucht werden. Die Begründung steht dort.
   const toastContainerPolite = document.createElement('div');
   toastContainerPolite.className = 'toast-container';
@@ -373,7 +373,7 @@ function bottomStackEl() {
   toastContainerAssertive.id = TOAST_SURFACES.assertive;
   toastContainerAssertive.setAttribute('aria-live', 'assertive');
 
-  // Wohnort der Sammelaktions-Pille (utils/bulk-pill.js). Sie steht ZUERST im
+  // Wohnort der Sammelaktions-Pille (utils/bulk-pill.ts). Sie steht ZUERST im
   // Stapel und damit über den Toasts: die Spalte ist unten verankert, also
   // bleibt der Toast an seinem Platz und die Pille weicht ihm nach oben aus.
   // Der mit der Frist bewegt sich nicht.
@@ -481,7 +481,7 @@ export function renderAppShell(container: HTMLElement) {
   shellNodes.push(searchOverlay, routeAnnouncer);
   container.replaceChildren(...shellNodes);
   // Der Stapel weicht den Knoepfen offener Dialoge aus (#1160, Begruendung in
-  // utils/toast-placement.js). Ein neuer Shell-Aufbau baut einen neuen Stapel,
+  // utils/toast-placement.ts). Ein neuer Shell-Aufbau baut einen neuen Stapel,
   // also geht der Beobachter des alten mit.
   _stopToastPlacement?.();
   _stopToastPlacement = watchToastPlacement(bottomStack);

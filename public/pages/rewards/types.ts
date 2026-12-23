@@ -56,7 +56,7 @@ export interface RewardItem {
   remaining: number | null;
 }
 
-/** The call to action of an empty state (utils/empty-state.js): the hook is `className`, `attrs` or the caller's own wiring. */
+/** The call to action of an empty state (utils/empty-state.ts): the hook is `className`, `attrs` or the caller's own wiring. */
 export interface EmptyStateAction {
   label: string;
   icon: string;

@@ -26,7 +26,7 @@ const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url),
 /**
  * @oddbird/popover-polyfill: die Popover-API fuer Chrome 105-113, Firefox
  * 115-124 und Safari 15.4-16 (Phase 1a E, Entscheidung Ulas 09.11.2026), nur
- * per dynamischem Import hinter der Probe (utils/popover-support.js,
+ * per dynamischem Import hinter der Probe (utils/popover-support.ts,
  * test:old-browser-fallbacks).
  * lit-html: der Renderer der Phase-3-Probe (#3037, Schnellzugriff-Verwaltung,
  * components/quick-links-manager.ts). Seine einzige Abhaengigkeit

@@ -14,7 +14,7 @@ import { removedOverlayState, shiftTypeFieldRow, syncTypeFieldPicker } from '../
 import { dayRowFieldsHtml, dayRowHtml, dayGroupHtml } from '../views/patterns.ts';
 import type { SortableOptions } from '../types.ts';
 
-// Drag ist NIE der einzige Weg (siehe utils/sortable.js) - die Auf/Ab-Knoepfe
+// Drag ist NIE der einzige Weg (siehe utils/sortable.ts) - die Auf/Ab-Knoepfe
 // in shiftTypeFieldRow() bedienen dieselbe lokale Umsortierung tastaturbasiert.
 // `onEnd` bleibt bewusst leer: SortableJS hat das DOM bereits physisch
 // umgestellt, und wie beim Zyklustage-Editor schreibt erst der eigene
@@ -121,7 +121,7 @@ export function editorAction(button: HTMLElement) {
     return;
   }
   // Tastaturbedienbarer Reorder-Pfad neben dem Ziehen ueber makeSortable()
-  // (utils/sortable.js verlangt genau das).
+  // (utils/sortable.ts verlangt genau das).
   if (kind === 'move-type-field') {
     const row = button.closest<HTMLElement>('[data-type-field-row]');
     const sibling = button.dataset.direction === 'up' ? row?.previousElementSibling : row?.nextElementSibling;

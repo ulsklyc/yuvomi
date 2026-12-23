@@ -170,7 +170,7 @@ test('a change between sheets keeps the frame, a change of the language draws it
     head: document.querySelector('.settings-toolbar__module-name')?.textContent?.trim() ?? document.querySelector('.page-toolbar h1')?.textContent?.trim(),
   }));
   const keep = () => settings.page.evaluate(() => { /** @type {any} */ (window).__frame = document.querySelector('.settings-shell__navigation'); });
-  const speak = (/** @type {string} */ locale) => settings.page.evaluate(`import('/i18n.js').then((i18n) => i18n.setLocale(${JSON.stringify(locale)}))`);
+  const speak = (/** @type {string} */ locale) => settings.page.evaluate(async (path, to) => { await (await import(path)).setLocale(to); }, '/i18n.js', locale);
   await settings.draw(SHEET, { waitFor: '.settings-leaf' });
   const german = await words();
   assert.equal(german.head, 'Einstellungen');
@@ -413,7 +413,8 @@ test('when the window grows past the split, the list moves aside and a sheet ope
     await settings.update(LONG_SHEET);
     await settings.page.setViewport(DESKTOP);
     await settings.page.waitForFunction((nav) => (document.querySelector(nav)?.getClientRects().length ?? 0) > 0, { polling: 50, timeout: 3000 }, NAV);
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    // What watches the width runs in the frame that lays the page out, and writes the address there.
+    await settings.page.evaluate(() => new Promise((resolve) => { requestAnimationFrame(() => requestAnimationFrame(resolve)); }));
     assert.equal((await place(settings)).address, LONG_SHEET);
   } finally {
     await settings.page.setViewport(DESKTOP);

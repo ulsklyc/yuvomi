@@ -688,7 +688,7 @@ test('der Kategorie-Hinweis nennt echte Kategorien als Beispiele, in jeder Sprac
 test('die festen Ordnerzeilen fluchten mit dem Baum: die Regel (als Programm)', () => {
   // "Alle Dokumente" und "Kein Ordner" hatten keinen Pfeil-Platz, ihre Symbole
   // standen 32px links von denen der eigenen Ordner (Re-Critique 2026-09-25).
-  assert.equal(typeof facets?.folderRowLead, 'function', 'folderRowLead fehlt in utils/document-facets.js');
+  assert.equal(typeof facets?.folderRowLead, 'function', 'folderRowLead fehlt in utils/document-facets.ts');
   const { folderRowLead } = facets;
   assert.equal(folderRowLead({ managed: false }, true), 'slot', 'feste Zeile neben einem Baum bekommt den Platzhalter');
   assert.equal(folderRowLead({ managed: false }, false), 'none', 'ohne eigene Ordner ruecken die festen Zeilen nicht ein');

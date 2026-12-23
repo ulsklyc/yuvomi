@@ -30,7 +30,7 @@
 import { esc } from '/utils/html.ts';
 import { t } from '/i18n.js';
 import { openModal, closeModal } from '/components/modal.js';
-import { durationToken } from '/utils/ux.js';
+import { durationToken } from '/utils/motion-tokens.ts';
 import { getReadableTextColor, AVATAR_FALLBACK_COLOR, safeHexColor } from '/utils/color.ts';
 import { initials, sharedSurname } from '/utils/initials.ts';
 
@@ -367,7 +367,7 @@ export function openFilterSheet({
 // Das Vokabular ist das des Kalender-Filters (calendar.js,
 // `openFiltersPopover`), der diese Form zuerst hatte: natives `popover`
 // (Top-Layer, Esc und Light-Dismiss vom Browser), Position per JS wie
-// utils/popover-menu.js (rechtsbuendig unter dem Ausloeser, im Fenster
+// utils/popover-menu.ts (rechtsbuendig unter dem Ausloeser, im Fenster
 // gehalten), Ein- und Ausgang in layout.css (`.filter-popover`).
 // --------------------------------------------------------
 
@@ -382,7 +382,7 @@ export function filtersAsPopover(): boolean {
 }
 
 /**
- * Offene Filter-Popover abraeumen - fuer den Seitenwechsel (router.js).
+ * Offene Filter-Popover abraeumen - fuer den Seitenwechsel (shell/router/render-page.ts).
  *
  * Sie haengen an `document.body` und ueberleben den Tausch des Seiteninhalts.
  * Ein Klick auf ein Nav-Ziel schliesst sie per Light-Dismiss, ein Wechsel ohne
