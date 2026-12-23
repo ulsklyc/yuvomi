@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **AI assistants can read, change and delete entries when they send the path or query as text**
+  (#2744). `call_api_operation` took `path_params` and `query` only as an object; a client that
+  sends them as a JSON string was told that a path parameter is missing, or its query arrived
+  garbled. Both forms now work, as for `payload`.
 - **In Arabic and Persian an event in the calendar no longer covers the shift of the same hours**
   (#3481). In the week and day view the shift band stood on the right and the free space for it on
   the left, so the event lay on the band and the shift could not be tapped. Events that overlap each
