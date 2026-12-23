@@ -448,7 +448,8 @@ test('a module colour saves at once, one after the other, and warns where it is 
   assert.equal(await sheet.page.$eval('#module-color-tasks-toggle [data-side="light"]', (el) => /** @type {HTMLElement} */ (el).style.getPropertyValue('--swatch').toUpperCase()), '#FFFF99');
 
   // The first swatch of each side is the standard colour: chosen on both, nothing of one's own is left.
-  await sheet.page.$$eval('#module-color-tasks-panel [role="radiogroup"]', (groups) => groups.forEach((g) => /** @type {HTMLElement} */ (g.querySelector('[role="radio"]')).click()));
+  await sheet.page.evaluate(() => document.querySelectorAll('#module-color-tasks-panel [role="radiogroup"]')
+    .forEach((g) => /** @type {HTMLElement} */ (g.querySelector('[role="radio"]')).click()));
   assert.deepEqual((await sheet.writes(2)).at(-1)?.body, { module_colors: { tasks: null } });
   sheet.answer('PUT /preferences', refusal(undefined, 500), 500);
   await sheet.until('the reads settle', () => /** @type {any} */ (window).__toasts.length > 0);
