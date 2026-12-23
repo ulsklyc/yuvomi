@@ -1833,7 +1833,7 @@ test('module-specific settings leaves preserve their required controls and behav
   assert.match(kitchen, /MEAL_TYPES\.map\(/);
   assert.doesNotMatch(kitchen, /\/(?:recipes|shopping)|shopping\/categories|recipe_settings|shopping_settings/);
 
-  const calendar = read('../public/settings/pages/modules-calendar.ts');
+  const calendar = settingsSheetSource('modules-calendar');
   for (const id of [
     'holiday-country',
     'holiday-subdivision',
@@ -1855,12 +1855,8 @@ test('module-specific settings leaves preserve their required controls and behav
   assert.match(calendar, /\/settings\/modules\/calendar\?section=personal-calendar/);
   assert.doesNotMatch(calendar, /caldav|carddav|google|apple|subscriptions|sync accounts/i);
   assert.doesNotMatch(calendar, /#[0-9a-f]{6}/i);
-  assert.match(calendar, /id="holiday-country" disabled/);
-  assert.ok(
-    calendar.indexOf("form.addEventListener('submit'") <
-      calendar.indexOf('const countriesResult = await runHolidayDiscovery'),
-    'Calendar must bind submit handling before loading holiday discovery data',
-  );
+  // Dass die Auswahlen erst nach der Laenderliste frei sind und ein Speichern bis dahin nichts
+  // verliert: test:settings-module-sheets-browser ("a source that does not answer ...").
 
   // Budget, Gesundheit und Haushaltshilfe hatten je ein Blatt für je eine
   // Checkbox (Critique 2026-07-27). Sie teilen sich jetzt eines - mit genau

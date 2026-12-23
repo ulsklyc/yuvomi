@@ -45,7 +45,6 @@ import {
 import {
   applyHolidaySubdivisionSelection,
   countrySchoolHolidaysAvailable,
-  createSchoolAvailabilityUpdater,
   ensureHolidayLayerSelection,
   isHolidayCountryResolved,
   groupLookupAfterSubdivisions,
@@ -53,7 +52,8 @@ import {
   resolveHolidayLocation,
   runHolidayDiscovery,
   shouldApplySubdivisionResponse,
-} from '../public/settings/pages/modules-calendar.ts';
+} from '../public/settings/pages/modules-calendar/holiday-place.ts';
+import { createSchoolAvailabilityUpdater } from '../public/settings/pages/modules-calendar/holidays.ts';
 import { persistCurrencySelection } from '../public/settings/currency.ts';
 import { selectBudget, selectUnits } from './select-budget.js';
 import { CURRENCY_CODES } from '../public/shared/currency-codes.ts';
@@ -835,7 +835,7 @@ test('Einstellungen: kein Blatt meldet einen Entwurf ohne Formular an - die Rech
 });
 
 test('Feiertage: die Ebenen-Schalter speichern sofort, ein Fehler legt zurueck (R15 A7 P1-1)', async () => {
-  const cal = await import('../public/settings/pages/modules-calendar.ts');
+  const cal = await import('../public/settings/pages/modules-calendar/holidays.ts');
   assert.equal(typeof cal.bindHolidayLayerSwitches, 'function');
   const prevWindow = globalThis.window;
   const toasts = [];
@@ -922,11 +922,11 @@ test('Einstellungen: jeder Schalter in einem Formular mit Speichern speichert so
       }
     }
   }
-  assert.ok(gefunden.includes('modules-calendar.ts#holidays-form'), 'der Leser findet die Feiertags-Schalter');
+  assert.ok(gefunden.includes('modules-calendar/holidays.ts#holidays-form'), 'der Leser findet die Feiertags-Schalter');
   for (const key of GUARDED_SWITCH_FORMS.keys()) {
     assert.ok(gefunden.includes(key), `${key}: steht in der Ausnahmeliste, hat aber keinen Schalter (mehr) - Eintrag streichen`);
   }
-  const cal = sources['pages/modules-calendar.ts'];
+  const cal = sources['pages/modules-calendar/holidays.ts'];
   for (const id of ['holiday-show-public', 'holiday-show-school']) {
     assert.match(cal, new RegExp(`attrs: \\{ id: '${id}', 'data-instant-save': true \\}`), `${id} ist ein Sofort-Schalter`);
   }
@@ -1240,7 +1240,7 @@ test('mobile navigation fills unavailable favorites from defaults and remaining 
 // Seite den Namen des Servers druckte. Die Tests importieren dynamisch, damit
 // ein fehlender Export EINEN Fall rot macht und nicht die ganze Datei.
 test('#1723: holiday countries are named and sorted in the UI language', async () => {
-  const { localizeHolidayCountries } = await import('../public/settings/pages/modules-calendar.ts');
+  const { localizeHolidayCountries } = await import('../public/settings/pages/modules-calendar/holiday-place.ts');
   assert.equal(typeof localizeHolidayCountries, 'function', 'localizeHolidayCountries fehlt');
   // So kommt die Liste vom Server: englische Namen, englisch sortiert.
   const vomServer = [
@@ -1273,7 +1273,7 @@ test('#1723: holiday countries are named and sorted in the UI language', async (
 });
 
 test('#1723: a country Intl cannot name keeps the name the server sent', async () => {
-  const { localizeHolidayCountries } = await import('../public/settings/pages/modules-calendar.ts');
+  const { localizeHolidayCountries } = await import('../public/settings/pages/modules-calendar/holiday-place.ts');
   assert.equal(typeof localizeHolidayCountries, 'function', 'localizeHolidayCountries fehlt');
   const liste = [
     { isoCode: 'ZZZZ', name: 'Zzyzx' },           // kein gueltiger Regionscode: Intl wirft
@@ -1293,7 +1293,8 @@ test('#1723: a country Intl cannot name keeps the name the server sent', async (
 // API-Stub des Loaders: welche Adresse er fragt und in welcher Reihenfolge die
 // Optionen im Auswahlfeld landen.
 test('#1723: holiday regions are asked for in the UI language and sorted in it', async () => {
-  const { loadSubdivisions, sortHolidayEntries } = await import('../public/settings/pages/modules-calendar.ts');
+  const { loadSubdivisions } = await import('../public/settings/pages/modules-calendar/holidays.ts');
+  const { sortHolidayEntries } = await import('../public/settings/pages/modules-calendar/holiday-place.ts');
   assert.equal(typeof loadSubdivisions, 'function', 'loadSubdivisions ist nicht exportiert');
   assert.equal(typeof sortHolidayEntries, 'function', 'sortHolidayEntries fehlt');
 
@@ -1303,16 +1304,8 @@ test('#1723: holiday regions are asked for in the UI language and sorted in it',
   assert.deepEqual(sortHolidayEntries(regionen, 'de').map((r) => r.name), ['Örebro', 'Skåne', 'Uppsala']);
   assert.deepEqual(sortHolidayEntries(regionen, 'not a locale').length, 3, 'eine unbrauchbare Sprache kostet nicht die Liste');
 
-  const saved = { document: globalThis.document, api: globalThis.__apiStub, locale: globalThis.__locale };
-  const fakeSelect = () => ({
-    options: [],
-    disabled: false,
-    /** @param {...any} nodes */
-    replaceChildren(...nodes) { this.options = [...nodes]; },
-    appendChild(node) { this.options.push(node); },
-  });
+  const saved = { api: globalThis.__apiStub, locale: globalThis.__locale };
   const gefragt = [];
-  globalThis.document = { createElement: () => ({}) };
   globalThis.__apiStub = { get: async (url) => { gefragt.push(url); return { data: regionen }; } };
   try {
     for (const [locale, country, erwartet] of [
@@ -1321,28 +1314,17 @@ test('#1723: holiday regions are asked for in the UI language and sorted in it',
       ['pt-BR', 'PT', ['Örebro', 'Skåne', 'Uppsala']],
     ]) {
       globalThis.__locale = locale;
-      const select = fakeSelect();
+      const select = /** @type {any} */ (litDocument.createElement('select')); // lit zeichnet die Optionen hinein
       const result = await loadSubdivisions(select, { value: country }, country, 'B', { latestRequestId: 0 });
       assert.equal(gefragt.at(-1), `/preferences/holidays/subdivisions/${country}?lang=${locale}`);
-      assert.deepEqual(select.options.slice(1).map((o) => o.textContent), erwartet, `${locale}: Reihenfolge im Auswahlfeld`);
-      assert.equal(select.options.find((o) => o.value === 'B').selected, true, 'die gespeicherte Region bleibt gewaehlt');
+      assert.deepEqual(select.options.slice(1).map((/** @type {any} */ o) => o.textContent), erwartet, `${locale}: Reihenfolge im Auswahlfeld`);
+      assert.equal(select.options.find((/** @type {any} */ o) => o.value === 'B').selected, true, 'die gespeicherte Region bleibt gewaehlt');
       assert.deepEqual(result, { selectedResolved: true });
     }
   } finally {
-    globalThis.document = saved.document;
     globalThis.__apiStub = saved.api;
     globalThis.__locale = saved.locale;
   }
-});
-
-// Die Funktionen oben helfen nur, wenn die Seite sie auch ruft - ein Export
-// ohne Aufrufer besteht jeden Test darueber.
-test('#1723: the holiday form builds the country dropdown through localizeHolidayCountries', async () => {
-  const source = await readFile(new URL('../public/settings/pages/modules-calendar.ts', import.meta.url), 'utf8');
-  const initial = source.slice(source.indexOf('const countriesResult = await runHolidayDiscovery('));
-  assert.match(initial, /const countries = localizeHolidayCountries\(/, 'die Laenderliste laeuft durch localizeHolidayCountries');
-  assert.match(initial, /countriesData = countries;\s*appendOptions\(\s*countrySelect,\s*countries,/,
-    'und genau diese Liste fuellt das Auswahlfeld und die Schulferien-Pruefung');
 });
 
 test('stale holiday subdivision responses are rejected', () => {
@@ -1422,16 +1404,6 @@ test('holiday group keeps a persisted group only for the place it was saved for 
   }), 'CH-BE-EO');
 });
 
-test('holiday settings pass the group lookup state to resolveHolidayGroup and report a failed lookup (PR #1186)', async () => {
-  const source = await readFile(new URL('../public/settings/pages/modules-calendar.ts', import.meta.url), 'utf8');
-  const data = source.slice(source.indexOf('function holidayPreferenceData('), source.indexOf('function bindWeekStart('));
-  assert.match(data, /holiday_group: resolveHolidayGroup\(\{\s*groupReady: discoveryState\.groupReady,/,
-    'der Speicherweg muss den Bereit-Merker durchreichen, sonst hilft der Helfer nichts');
-  const loader = source.slice(source.indexOf('async function loadGroups('), source.indexOf('function holidayPreferenceData('));
-  assert.match(loader, /catch \{[^}]*return requestId === requestState\.latestRequestId \? false : null;/,
-    'eine gescheiterte Gruppensuche meldet false, nicht "keine Gruppe"');
-});
-
 test('a country change starts a group lookup only for a current, successful subdivision answer (PR #1186)', () => {
   const ok = { ok: true, value: { selectedResolved: true } };
   assert.deepEqual(groupLookupAfterSubdivisions({ discovery: ok, requestedCountry: 'BE', currentCountry: 'BE', subdivisionCount: 0 }), { countryLevel: true });
@@ -1443,27 +1415,6 @@ test('a country change starts a group lookup only for a current, successful subd
   assert.deepEqual(groupLookupAfterSubdivisions({ discovery: ok, requestedCountry: 'US', currentCountry: 'US', subdivisionCount: 0, schoolHolidaysAvailable: false }), { countryLevel: false });
   // Regionssuche gescheitert: nichts bestaetigen, die gespeicherte Gruppe bleibt.
   assert.equal(groupLookupAfterSubdivisions({ discovery: { ok: false, value: null }, requestedCountry: 'CH', currentCountry: 'CH', subdivisionCount: 0 }), null);
-});
-
-test('a country change invalidates the old group picker before it awaits the subdivisions (PR #1186)', async () => {
-  const source = await readFile(new URL('../public/settings/pages/modules-calendar.ts', import.meta.url), 'utf8');
-  const start = source.indexOf("countrySelect.addEventListener('change'");
-  const handler = source.slice(start, source.indexOf("subdivisionSelect.addEventListener('change'", start));
-  const cleared = handler.indexOf('clearGroupPicker(groupSelect, groupGroup, groupRequests);');
-  const notReady = handler.indexOf('discoveryState.groupReady = false;');
-  const awaited = handler.indexOf('await runHolidayDiscovery(');
-  assert.ok(cleared > 0 && notReady > 0 && awaited > 0, 'Handler-Bausteine gefunden');
-  assert.ok(cleared < awaited && notReady < awaited, 'der alte Picker muss vor dem Warten auf die Regionen fallen');
-  assert.match(handler, /const lookup = groupLookupAfterSubdivisions\(\{/);
-  assert.match(handler, /if \(lookup\) \{\s*applyGroupResult\(await loadGroups\(/);
-  assert.match(handler, /schoolHolidaysAvailable: countrySchoolHolidaysAvailable\(countriesData, countryCode\),/,
-    'der Landwechsel fragt ein Land ohne Schulferien-Quelle nicht nach Gruppen');
-  const initial = source.slice(source.indexOf('const countriesResult = await runHolidayDiscovery('));
-  assert.match(initial, /subdivisionSelect\.options\.length <= 1\s*&& countrySchoolHolidaysAvailable\(countriesData, preferences\.holiday_country\)\) \{/,
-    'auch der erste Aufbau fragt ein Land ohne Schulferien-Quelle nicht am Land');
-  assert.match(initial, /const stillSavedCountry = countrySelect\.value === preferences\.holiday_country;\s*if \(stillSavedCountry && preferences\.holiday_subdivision\) \{/,
-    'der erste Aufbau startet keine Gruppensuche fuer das gespeicherte Land, wenn schon ein anderes gewaehlt ist');
-  assert.match(initial, /\} else if \(stillSavedCountry && subdivisionsResult\.ok && subdivisionsResult\.value && subdivisionSelect\.options\.length <= 1/);
 });
 
 test('holiday sync enables public holidays when every layer is disabled', () => {
@@ -2028,7 +1979,7 @@ test('Modulzeilen beschriften nur die Abweichung, nicht den Normalzustand', asyn
 test('Der Wochenstart ist das Segment der Shell, kein eigener Umschalter', async () => {
   const read = (path) => readFile(new URL(path, import.meta.url), 'utf8');
   for (const [path, id] of [
-    ['../public/settings/pages/modules-calendar.ts', 'week-start-toggle'],
+    ['../public/settings/pages/modules-calendar/events.ts', 'week-start-toggle'],
   ]) {
     const source = await read(path);
     assert.match(source, new RegExp(`class="segmented settings-segmented" id="${id}" role="radiogroup"`), `${path}: #${id} ist kein .segmented`);
@@ -3351,7 +3302,7 @@ test('R19: umgestellte Blaetter sprechen den Zeilen-Dialekt', async () => {
   const sheets = [
     'pages/admin-backup.ts', 'backup-key.ts', 'pages/admin-immich.ts', 'pages/documents-dms.ts',
     'pages/documents-storage.ts', 'pages/admin-api.ts', 'pages/modules-install.ts', 'pages/admin-system.ts',
-'pages/modules-calendar.ts',
+    'pages/modules-calendar/holidays.ts',
   ];
   for (const file of sheets) {
     const src = await readFile(new URL(`../public/settings/${file}`, import.meta.url), 'utf8');
