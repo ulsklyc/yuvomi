@@ -5732,6 +5732,7 @@
                 "notStarted": "Nie zarejestrowano jeszcze przyjęcia"
             },
             "status": {
+                "missed": "Przegapiono",
                 "taken": "Przyjęto",
                 "skipped": "Pominięto",
                 "pending": "Oczekuje"
@@ -5790,6 +5791,8 @@
             },
             "allTitle": "Wszystkie leki",
             "log": {
+                "showOlder": "Pokaż starsze wpisy",
+                "empty": "Nie ma jeszcze wpisów.",
                 "correct": "Popraw wpis: {{medication}}, {{time}}",
                 "editTitle": "Popraw wpis",
                 "statusLabel": "Status",

@@ -5462,6 +5462,7 @@
                 "notStarted": "服用の記録はまだありません"
             },
             "status": {
+                "missed": "飲み忘れ",
                 "taken": "服用済み",
                 "skipped": "スキップ済み",
                 "pending": "未対応"
@@ -5520,6 +5521,8 @@
             },
             "allTitle": "すべての薬",
             "log": {
+                "showOlder": "以前の記録を表示",
+                "empty": "まだ記録はありません。",
                 "correct": "記録を修正: {{medication}}, {{time}}",
                 "editTitle": "記録を修正",
                 "statusLabel": "状態",

@@ -5462,6 +5462,7 @@
                 "notStarted": "Ingen dos loggad ännu"
             },
             "status": {
+                "missed": "Missad",
                 "taken": "Taget",
                 "skipped": "Överhoppat",
                 "pending": "Väntar"
@@ -5520,6 +5521,8 @@
             },
             "allTitle": "Alla mediciner",
             "log": {
+                "showOlder": "Visa äldre poster",
+                "empty": "Inga poster ännu.",
                 "correct": "Rätta post: {{medication}}, {{time}}",
                 "editTitle": "Rätta post",
                 "statusLabel": "Status",

@@ -89,6 +89,26 @@ export interface MedicationLogRow {
   created_at?: string;
 }
 
+/** An entry of GET /health/logs (#2879): the row plus the server's verdict. */
+export interface MedicationHistoryRow extends MedicationLogRow {
+  missed: boolean;
+}
+
+/** The intake log as far back as it has been paged (#2879). */
+export interface MedLogHistory {
+  personId: number | null;
+  rows: MedicationHistoryRow[];
+  /** Cursor of the next older page; null: nothing older. */
+  next: string | null;
+  loaded: boolean;
+  loading: boolean;
+  error: boolean;
+  /** The disclosure is open: every draw makes fresh nodes. */
+  open: boolean;
+  /** Set while a re-read is running: how many entries it has to bring back. */
+  depth?: number;
+}
+
 /** A value of a lab report (health_lab_results). */
 export interface LabResultRow {
   id?: number;
@@ -238,6 +258,7 @@ export interface MedsState extends AreaState {
   schedulesByMed: Record<number, MedicationScheduleRow[]>;
   logsByMed: Record<number, MedicationLogRow[]>;
   adherenceDays: number;
+  history: MedLogHistory;
 }
 
 export interface LabsState extends AreaState {

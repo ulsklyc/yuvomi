@@ -23,7 +23,7 @@
  * registriert test/test-browser-loader.mjs selbst.
  */
 import { setPermissions, clearPermissions } from '../public/permissions.ts';
-import { installGlobals, settle, stage, PlainEvent } from './overview-harness/stage.js';
+import { installGlobals, settle, stage, PlainEvent, orCleanUp } from './overview-harness/stage.js';
 
 // Die Seite zieht Web Components mit, die zur Ladezeit von HTMLElement ableiten.
 globalThis.HTMLElement = globalThis.HTMLElement ?? /** @type {any} */ (class {});
@@ -187,14 +187,27 @@ export async function renderContacts({
   const yuvomi = (s.window.yuvomi ??= {});
   const savedToast = yuvomi.showToast;
   yuvomi.showToast = (/** @type {string} */ message, /** @type {string} */ type) => { toasts.push([message, type]); return true; };
-  setPermissions({ admin: false, modules: { contacts: access }, widgets: {}, capabilities: {} });
-  const page = await import('../public/pages/contacts/index.ts');
-  pageState = page.__test.state;
-  pageStart ??= { ...pageState, contacts: [], categories: [], selected: new Set() };
-  Object.assign(pageState, { ...pageStart, selected: new Set() }, preset);
   const controller = new AbortController();
-  const rendering = page.render(/** @type {any} */ (container), { signal: controller.signal });
-  await settle(40);
+  const restore = async () => {
+    for (const undo of undos.splice(0)) await undo.commit();
+    controller.abort();
+    if (pageState && pageStart) Object.assign(pageState, { ...pageStart, selected: new Set() });
+    if (savedToast === undefined) delete yuvomi.showToast;
+    else yuvomi.showToast = savedToast;
+    clearPermissions();
+    restoreHooks();
+    s.restore();
+  };
+  const { page, rendering } = await orCleanUp(restore, async () => {
+    setPermissions({ admin: false, modules: { contacts: access }, widgets: {}, capabilities: {} });
+    const page = await import('../public/pages/contacts/index.ts');
+    pageState = page.__test.state;
+    pageStart ??= { ...pageState, contacts: [], categories: [], selected: new Set() };
+    Object.assign(pageState, { ...pageStart, selected: new Set() }, preset);
+    const rendering = page.render(/** @type {any} */ (container), { signal: controller.signal });
+    await settle(40);
+    return { page, rendering };
+  });
   return {
     container, doc: s.doc, asked, bodies, opened, sheets, fieldErrors, toasts, faded, stage: s, state: pageState,
     rendering, contacts: page.__test,
@@ -235,16 +248,7 @@ export async function renderContacts({
       await settle(20);
       return { panel, config };
     },
-    async restore() {
-      for (const undo of undos.splice(0)) await undo.commit();
-      controller.abort();
-      if (pageState && pageStart) Object.assign(pageState, { ...pageStart, selected: new Set() });
-      if (savedToast === undefined) delete yuvomi.showToast;
-      else yuvomi.showToast = savedToast;
-      clearPermissions();
-      restoreHooks();
-      s.restore();
-    },
+    restore,
   };
 }
 
