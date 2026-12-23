@@ -139,7 +139,7 @@ test('theme_color folgt dem Rohwert von --_neutral-100 aus tokens.css', () => {
 test('color_scheme_dark folgt dem Rohwert von --_neutral-100 im Dark-Block', () => {
   const tokens = fs.readFileSync(path.join(HERE, '..', 'public', 'styles', 'tokens.css'), 'utf8');
   const darkBlock = tokens.match(/@media screen and \(prefers-color-scheme: dark\)[\s\S]*?--_neutral-100:\s*(#[0-9a-fA-F]{3,8})\s*;/);
-  assert.notEqual(darkBlock, null, '--_neutral-100 nicht im Dark-Media-Block gefunden');
+  assert.ok(darkBlock, '--_neutral-100 nicht im Dark-Media-Block gefunden');
   const darkValue = darkBlock[1].trim().toUpperCase();
 
   /** @type {Array<[string, any]>} */
