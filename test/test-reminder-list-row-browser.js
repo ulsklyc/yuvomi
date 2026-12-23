@@ -140,16 +140,16 @@ function assertReadable(rows, where) {
 
 test('die Sonde misst das Markup, das sync-reminders.ts und createSettingRow() bauen', () => {
   const page = readFileSync(join(ROOT, 'public/settings/pages/sync-reminders.ts'), 'utf8');
-  assert.ok(page.includes("wrapper.className = 'caldav-reminder-item';"), 'die Listenzeile heisst anders');
-  assert.ok(page.includes("select.className = 'form-input caldav-reminder-module';"), 'die Modulwahl heisst anders');
-  assert.ok(page.includes("toggle.className = 'caldav-reminder-checkbox';"), 'der Schalter heisst anders');
+  assert.ok(page.includes('<div class="caldav-reminder-item"></div>'), 'die Listenzeile heisst anders');
+  assert.ok(page.includes('<select class="form-input caldav-reminder-module"'), 'die Modulwahl heisst anders');
+  assert.ok(page.includes('class="caldav-reminder-checkbox"'), 'der Schalter heisst anders');
   // Seit #2316 steht die Personenwahl als dritter Geschwister in der Zeile. Die
-  // Sonde fuehrt Einkaufslisten, und dort ist sie verborgen (`hidden`).
-  assert.ok(page.includes('wrapper.append(row, select, assignees);'), 'Name samt Schalter, Modulwahl und Personenwahl stehen nicht mehr als Geschwister in der Zeile');
+  // Sonde fuehrt Einkaufslisten, und dort ist sie verborgen (`hidden`,
+  // test-settings-sync-browser.js).
+  assert.ok(page.includes('draw(wrapper, html`${row}${select}${assignees}${readOnlyNote'), 'Name samt Schalter, Modulwahl und Personenwahl stehen nicht mehr als Geschwister in der Zeile');
   assert.ok(page.includes("triggerClass: 'form-input caldav-reminder-assignees',"), 'die Personenwahl heisst anders');
-  assert.ok(page.includes("trigger.hidden = list.targetModule !== 'tasks';"), 'die Personenwahl steht auch neben einer Einkaufsliste');
-  assert.ok(page.includes("note.className = 'caldav-calendar-source caldav-reminder-note';"), 'der Nur-lesbar-Hinweis heisst anders');
-  assert.ok(page.includes("list.className = 'caldav-calendars-list';"), 'die Liste heisst anders');
+  assert.ok(page.includes('class="caldav-calendar-source caldav-reminder-note"'), 'der Nur-lesbar-Hinweis heisst anders');
+  assert.ok(page.includes('class="caldav-calendars-list"'), 'die Liste heisst anders');
   // Die Klassen der Zeile aus createSettingRow() haelt test-settings-components-browser.js.
 });
 

@@ -237,6 +237,7 @@ jobs:
           npm run --ignore-scripts test:settings-account-browser   # a settings sheet: the account
           npm run --ignore-scripts test:settings-appearance-browser   # settings sheets: appearance and this device
           npm run --ignore-scripts test:settings-modules-browser   # settings: personal module sections, weather, notifications
+          npm run --ignore-scripts test:settings-sync-browser      # settings: reminder lists, contacts, document storage and archives
           npm run --ignore-scripts test:settings-shell-browser     # the settings frame: search, head, jump marks
           npm run --ignore-scripts test:settings-ways-browser      # which page an address of the settings draws
           npm run --ignore-scripts test:tasks-tools-menu-browser   # "..." in the tasks head of a wall tablet

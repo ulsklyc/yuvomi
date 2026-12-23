@@ -2107,9 +2107,9 @@ test('sync-contacts leaf owns CardDAV account management', () => {
   assert.match(source, /withBusy\(checkbox/);
   assert.match(source, /loadingClass: 'btn--loading'/);
   assert.match(source, /btn--danger-outline/);
-  assert.match(source, /function buildUnreachableAccount/);
   assert.match(source, /t\('common\.retry'\)/);
 
+  // Was die Karte zeigt und sendet, haelt test-settings-sync-browser.js.
   // Critique-Nachlauf: Bestätigung nennt das Konto, Passwortfeld ist ein neues
   // (nicht das App-Passwort), Formularfehler sind feldbezogen, und der Sync
   // meldet keinen Erfolg ohne aktiviertes Adressbuch.
@@ -2129,7 +2129,6 @@ test('sync-contacts leaf owns CardDAV account management', () => {
   assert.doesNotMatch(source, /syncBtn\.disabled = /);
   assert.doesNotMatch(source, /syncBtn\.title = /);
   assert.match(source, /aria-disabled'\) === 'true'\) return;/);
-  assert.match(source, /syncBtn\.setAttribute\('aria-describedby'/);
   assert.match(source, /noAddressbookEnabled/);
   assert.match(source, /notSyncedYet/);
   // Genau eine Zahl je Karte: „N von M", kein zweiter Zähler als Aufzählungspunkt.

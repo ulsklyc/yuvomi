@@ -1,7 +1,10 @@
+import { html, nothing } from "lit-html";
 import { wirePasswordToggle } from "/utils/auth-ui.ts";
 import { api } from "/api.js";
 import { dateTimeText } from '/utils/date-format.ts';
 import { t } from "/i18n.js";
+import { draw, elementsOf, type Markup } from "/utils/lit-draw.ts";
+import { showToast } from "/utils/toast-show.ts";
 import { confirmModal, refocusAfterRender } from "/components/modal.js";
 import {
   createDisclosure,
@@ -9,8 +12,8 @@ import {
   createRetryState,
   createSettingRow,
   createStatusSummary,
-  settingRowHtml,
-  settingSwitchRowHtml
+  settingRowTemplate,
+  settingSwitchRowTemplate
 } from "/settings/components.ts";
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { errorSentenceWithDetail, loadErrorSentence } from "/utils/friendly-error.ts";
@@ -65,10 +68,6 @@ function formatSyncTime(value: string | null | undefined) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return null;
   return dateTimeText(date);
-}
-
-function showToast(message: string, tone = "default") {
-  window.yuvomi?.showToast(message, tone);
 }
 
 function documentStorageTarget(data: DocumentStorageConfig) {
@@ -133,44 +132,41 @@ function buildStatusSummary(data: DocumentStorageConfig) {
   });
 }
 
-function buildConnectionForm() {
-  const form = document.createElement("form");
-  form.className = "settings-form settings-form--compact";
-  form.id = "document-storage-form";
-  form.noValidate = true;
-  form.autocomplete = "off";
-  form.insertAdjacentHTML(
-    "beforeend",
-    `
+/** Der Hinweis unter einem Feld, das die Umgebung setzt; `applyConfigToForm()` zeigt ihn. */
+const envHint = (field: string): Markup =>
+  html`<span class="form-hint" data-env-hint="${field}" hidden>${t("settings.documentStorageEnvHint")}</span>`;
+
+function buildConnectionForm(): HTMLFormElement {
+  const [form] = elementsOf(html`<form id="document-storage-form" class="settings-form settings-form--compact" novalidate autocomplete="off">
     ${/* EIN FORMULAR-DIALEKT (R19, Einstellungen B7): Schalter und vier
          Felder als Zeilen der Gruppe, Etikett links, Feld rechts; der
          Env-Hinweis eines Felds steht unter seiner Zeile. */ ''}
     <div class="row-carrier settings-group">
-      ${settingSwitchRowHtml({
+      ${settingSwitchRowTemplate({
         label: t("settings.documentStorageEnabled"),
         attrs: { id: "document-storage-enabled", name: "enabled" },
       })}
-      ${settingRowHtml({
+      ${settingRowTemplate({
         label: t("settings.documentStorageUrl"), labelFor: "document-storage-url",
-        control: `<input class="form-input" type="url" id="document-storage-url" name="url" placeholder="https://..." />`,
-        extra: `<span class="form-hint" data-env-hint="url" hidden>${t("settings.documentStorageEnvHint")}</span>`,
+        control: html`<input class="form-input" type="url" id="document-storage-url" name="url" placeholder="https://...">`,
+        extra: envHint("url"),
       })}
-      ${settingRowHtml({
+      ${settingRowTemplate({
         label: t("settings.documentStorageUsername"), labelFor: "document-storage-username",
-        control: `<input class="form-input" type="text" id="document-storage-username" name="username" autocomplete="off" />`,
-        extra: `<span class="form-hint" data-env-hint="username" hidden>${t("settings.documentStorageEnvHint")}</span>`,
+        control: html`<input class="form-input" type="text" id="document-storage-username" name="username" autocomplete="off">`,
+        extra: envHint("username"),
       })}
-      ${settingRowHtml({
+      ${settingRowTemplate({
         label: t("settings.documentStoragePassword"), labelFor: "document-storage-password",
         // Das Auge sitzt IM Feld (wirePasswordToggle), wie bei der Sicherung.
-        control: `<input class="form-input" type="password" id="document-storage-password" name="password"
-            autocomplete="new-password" placeholder="${t("settings.documentStoragePasswordPlaceholder")}" />`,
-        extra: `<span class="form-hint" data-env-hint="password" hidden>${t("settings.documentStorageEnvHint")}</span>`,
+        control: html`<input class="form-input" type="password" id="document-storage-password" name="password"
+            autocomplete="new-password" placeholder="${t("settings.documentStoragePasswordPlaceholder")}">`,
+        extra: envHint("password"),
       })}
-      ${settingRowHtml({
+      ${settingRowTemplate({
         label: t("settings.documentStoragePath"), labelFor: "document-storage-path",
-        control: `<input class="form-input" type="text" id="document-storage-path" name="path" />`,
-        extra: `<span class="form-hint" data-env-hint="path" hidden>${t("settings.documentStorageEnvHint")}</span>`,
+        control: html`<input class="form-input" type="text" id="document-storage-path" name="path">`,
+        extra: envHint("path"),
       })}
     </div>
     <div class="form-hint" data-env-hint="enabled" hidden>${t("settings.documentStorageEnvHint")}</div>
@@ -188,16 +184,12 @@ function buildConnectionForm() {
         ${t("settings.documentStorageSave")}
       </button>
     </div>
-  `
-  );
+  </form>`) as HTMLFormElement[];
   return form;
 }
 
 function renderPage(container: HTMLElement) {
-  container.replaceChildren();
-  container.insertAdjacentHTML(
-    "beforeend",
-    `
+  draw(container, html`
     <section class="settings-section">
       <div class="settings-card" id="document-storage-card">
         <div id="document-storage-banner"></div>
@@ -207,8 +199,7 @@ function renderPage(container: HTMLElement) {
         <div id="document-storage-destination-host"></div>
       </div>
     </section>
-  `
-  );
+  `);
 }
 
 function applyConfigToForm(form: DocumentStorageForm, data: DocumentStorageConfig) {
@@ -349,46 +340,14 @@ function bindConnectionForm(container: HTMLElement, form: DocumentStorageForm, r
   });
 }
 
-function buildDestinationForm(data: DocumentStorageConfig, reload: () => Promise<void>) {
-  const form = document.createElement("form");
-  form.className = "settings-form settings-form--compact";
-  form.id = "document-storage-destination-form";
-
-  const select = document.createElement("select");
-  select.className = "form-input";
-  select.id = "document-storage-destination";
-
+function buildDestinationForm(data: DocumentStorageConfig, reload: () => Promise<void>): HTMLElement {
   const availableBackends = new Set(["local"]);
   if (data.enabled && data.configured) availableBackends.add("webdav");
   const drive: GoogleDriveStatus = data.google_drive ?? {};
   if (drive.configured && drive.connected) availableBackends.add("google_drive");
+  const chosen = data.selected_upload_backend ?? (data.enabled ? "webdav" : "local");
 
-  for (const backend of ["local", "webdav", "google_drive"]) {
-    const option = document.createElement("option");
-    option.value = backend;
-    option.textContent = backendLabel(backend);
-    option.disabled = !availableBackends.has(backend);
-    select.appendChild(option);
-  }
-  select.value = data.selected_upload_backend ?? (data.enabled ? "webdav" : "local");
-  form.appendChild(
-    createSettingRow({
-      label: t("settings.documentStorageDestination"),
-      description: t("settings.documentStorageDestinationHint"),
-      control: select
-    })
-  );
-
-  const actions = document.createElement("div");
-  actions.className = "settings-form-actions";
-  const save = document.createElement("button");
-  save.type = "submit";
-  save.className = "btn btn--primary";
-  save.textContent = t("common.save");
-  actions.appendChild(save);
-  form.appendChild(actions);
-
-  form.addEventListener("submit", async (event) => {
+  const submit = async (event: SubmitEvent) => {
     event.preventDefault();
     save.disabled = true;
     try {
@@ -400,7 +359,19 @@ function buildDestinationForm(data: DocumentStorageConfig, reload: () => Promise
     } finally {
       save.disabled = false;
     }
-  });
+  };
+
+  const [select] = elementsOf(html`<select class="form-input" id="document-storage-destination"
+    >${["local", "webdav", "google_drive"].map((backend) => html`<option value="${backend}" ?disabled=${!availableBackends.has(backend)}
+      .selected=${backend === chosen}>${backendLabel(backend)}</option>`)
+  }</select>`) as HTMLSelectElement[];
+  const [form] = elementsOf(html`<form id="document-storage-destination-form" class="settings-form settings-form--compact" @submit=${submit}
+    >${createSettingRow({
+      label: t("settings.documentStorageDestination"),
+      description: t("settings.documentStorageDestinationHint"),
+      control: select
+    })}<div class="settings-form-actions"><button type="submit" class="btn btn--primary">${t("common.save")}</button></div></form>`);
+  const save = form.querySelector<HTMLButtonElement>('[type="submit"]')!;
   return form;
 }
 
@@ -420,78 +391,89 @@ function pickExpandedProvider(data: DocumentStorageConfig) {
   return null;
 }
 
-function providerIcon(name: string) {
-  const icon = document.createElement("i");
-  icon.dataset.lucide = name;
-  icon.setAttribute("aria-hidden", "true");
-  return icon;
-}
-
-// Echte Warnung (amber): der Sachverhalt kann zu Datenverlust führen.
-function buildProviderWarning(text: string) {
-  const warning = document.createElement("p");
-  warning.className = "settings-document-storage-warning";
-  const label = document.createElement("span");
-  label.textContent = text;
-  warning.append(providerIcon("triangle-alert"), label);
-  return warning;
-}
-
-// Information, kein Alarm: ruhiger Ton, damit nicht zwei Warnboxen stapeln.
-function buildProviderNote(text: string, { icon = "info", hint = false }: { icon?: string; hint?: boolean } = {}) {
-  const note = document.createElement("p");
-  note.className = hint ? "settings-provider-note settings-provider-note--hint" : "settings-provider-note";
-  const label = document.createElement("span");
-  label.textContent = text;
-  note.append(providerIcon(icon), label);
-  return note;
-}
-
 // Führung, wenn die OAuth-Zugangsdaten fehlen: der Verbinden-Button ist dann
 // inaktiv - ohne diese Zeile bliebe unklar, wie man ihn aktiviert.
-function buildDriveSetupHint() {
-  const hint = buildProviderNote(t("settings.documentStorageGoogleDriveSetupHint") + " ", {
-    icon: "key-round",
-    hint: true
-  });
-  const link = document.createElement("a");
-  link.href =
-    "https://github.com/ulsklyc/yuvomi/blob/main/docs/installation.md#google-drive-document-storage-optional";
-  link.target = "_blank";
-  link.rel = "noopener noreferrer";
-  link.textContent = t("settings.documentStorageGoogleDriveSetupLink");
-  hint.querySelector("span")?.appendChild(link);
-  return hint;
+function driveSetupHint(): Markup {
+  return html`<p class="settings-provider-note settings-provider-note--hint"
+    ><i data-lucide="key-round" aria-hidden="true"></i
+    ><span>${t("settings.documentStorageGoogleDriveSetupHint")} <a
+      href="https://github.com/ulsklyc/yuvomi/blob/main/docs/installation.md#google-drive-document-storage-optional"
+      target="_blank" rel="noopener noreferrer">${t("settings.documentStorageGoogleDriveSetupLink")}</a></span
+  ></p>`;
 }
 
-function buildGoogleDriveProvider(data: DocumentStorageConfig, reload: () => Promise<void>) {
-  const drive: GoogleDriveStatus = data.google_drive ?? {};
-  const provider = document.createElement("section");
-  provider.className = "settings-provider";
+/**
+ * Verbinden ist die Kernaktion, solange nichts verbunden ist → Primary
+ * (Modul-Akzent). Ohne Zugangsdaten führt der Link nirgends hin und sagt das.
+ */
+function driveConnect(drive: GoogleDriveStatus): Markup {
+  const label = t("settings.documentStorageGoogleDriveConnect");
+  return drive.configured
+    ? html`<a class="btn btn--primary" href="/api/v1/documents/storage/google-drive/auth">${label}</a>`
+    : html`<a class="btn btn--secondary" aria-disabled="true">${label}</a>`;
+}
 
+/** Mit einem verbundenen Konto tritt "Neu verbinden" zurück, daneben Testen und Trennen. */
+function driveAccountActions(drive: GoogleDriveStatus, reload: () => Promise<void>): Markup {
+  const test = async (event: Event) => {
+    // `currentTarget` is gone after the first await.
+    const button = event.currentTarget as HTMLButtonElement;
+    button.disabled = true;
+    try {
+      await api.post("/documents/storage/google-drive/test", {});
+      showToast(t("settings.documentStorageTestSuccess"), "success");
+      await reloadAfterSave(() => reload());
+    } catch (error) {
+      showToast(errorSentenceWithDetail(error, "settings.documentStorageTestFailed"), "danger");
+    } finally {
+      button.disabled = false;
+    }
+  };
+
+  const disconnect = async (event: Event) => {
+    const button = event.currentTarget as HTMLButtonElement;
+    const confirmed = await confirmModal(t("settings.documentStorageGoogleDriveDisconnectConfirm"), {
+      confirmLabel: t("settings.disconnect")
+    });
+    if (!confirmed) return;
+    button.disabled = true;
+    try {
+      await api.delete("/documents/storage/google-drive/disconnect");
+      showToast(
+        t("settings.disconnectedToast", { provider: t("settings.documentStorageGoogleDriveTitle") }),
+        "success"
+      );
+      await reload();
+      refocusAfterRender();
+    } catch (error) {
+      showToast(errorSentenceWithDetail(error, "settings.documentStorageChangeFailed"), "danger");
+      button.disabled = false;
+    }
+  };
+
+  const blocked = drive.can_disconnect ? nothing : t("settings.documentStorageGoogleDriveDisconnectBlocked");
+  return html`<a class="btn btn--secondary" href="/api/v1/documents/storage/google-drive/auth">${t("settings.documentStorageGoogleDriveReconnect")}</a><button type="button"
+      class="btn btn--secondary" @click=${test}>${t("settings.documentStorageTest")}</button><button type="button"
+      class="btn btn--danger" ?disabled=${!drive.can_disconnect} title=${blocked} @click=${disconnect}>${t("settings.disconnect")}</button>`;
+}
+
+function buildGoogleDriveProvider(data: DocumentStorageConfig, reload: () => Promise<void>): HTMLElement {
+  const drive: GoogleDriveStatus = data.google_drive ?? {};
   // Statuszeile statt wiederholter Überschrift: die Disclosure benennt bereits
   // "Google Drive". Nur "Verbunden" trägt einen Success-Ton; die übrigen Zustände
   // bleiben neutral - "noch nicht verbunden" ist kein Fehler.
-  const status = document.createElement("div");
-  status.className = "settings-provider__status";
-  const badge = document.createElement("span");
-  badge.className = drive.connected
-    ? "settings-provider__badge settings-provider__badge--connected"
-    : "settings-provider__badge";
-  badge.textContent = drive.connected
+  const state = drive.connected
     ? t("settings.connected")
     : drive.configured
       ? t("settings.notConnected")
       : t("settings.notConfigured");
-  status.appendChild(badge);
-  provider.appendChild(status);
 
-  const description = document.createElement("p");
-  description.className = "settings-card-description";
-  description.textContent = t("settings.documentStorageGoogleDriveDescription");
-  provider.appendChild(description);
-  provider.appendChild(
-    createInfoList([
+  const [provider] = elementsOf(html`<section class="settings-provider"
+    ><div class="settings-provider__status"
+      ><span class="${drive.connected ? "settings-provider__badge settings-provider__badge--connected" : "settings-provider__badge"}">${state}</span
+    ></div
+    ><p class="settings-card-description">${t("settings.documentStorageGoogleDriveDescription")}</p
+    >${createInfoList([
       { label: t("settings.documentStorageGoogleDriveAccount"), value: drive.account_email || "-" },
       { label: t("settings.documentStorageGoogleDriveFolder"), value: drive.folder_name || "Yuvomi/Documents" },
       { label: t("settings.documentStorageGoogleDriveCount"), value: String(Number(drive.document_count ?? 0)) },
@@ -502,79 +484,19 @@ function buildGoogleDriveProvider(data: DocumentStorageConfig, reload: () => Pro
       drive.last_error
         ? { label: t("settings.documentStorageLastError"), value: drive.last_error, tone: "danger" }
         : null
-    ])
-  );
-
-  // Backup-Hinweis bleibt eine echte Warnung (DB-Backups sichern Drive-Metadaten,
-  // nicht die Binärdateien). Der Datenschutz-Hinweis ist Information, kein Alarm.
-  provider.appendChild(buildProviderWarning(t("settings.documentStorageBackupWarning")));
-  provider.appendChild(buildProviderNote(t("settings.documentStorageGoogleDrivePrivacy")));
-  if (!drive.configured) provider.appendChild(buildDriveSetupHint());
-
-  const actions = document.createElement("div");
-  actions.className = "settings-form-actions";
-  // Verbinden ist die Kernaktion, solange nichts verbunden ist → Primary
-  // (Modul-Akzent). Nach Verbindung tritt "Neu verbinden" als Secondary zurück.
-  const connect = document.createElement("a");
-  connect.className = drive.connected ? "btn btn--secondary" : "btn btn--primary";
-  connect.href = "/api/v1/documents/storage/google-drive/auth";
-  connect.textContent = drive.connected
-    ? t("settings.documentStorageGoogleDriveReconnect")
-    : t("settings.documentStorageGoogleDriveConnect");
-  if (!drive.configured) {
-    connect.className = "btn btn--secondary";
-    connect.removeAttribute("href");
-    connect.setAttribute("aria-disabled", "true");
-  }
-  actions.appendChild(connect);
-
-  if (drive.connected) {
-    const testButton = document.createElement("button");
-    testButton.type = "button";
-    testButton.className = "btn btn--secondary";
-    testButton.textContent = t("settings.documentStorageTest");
-    testButton.addEventListener("click", async () => {
-      testButton.disabled = true;
-      try {
-        await api.post("/documents/storage/google-drive/test", {});
-        showToast(t("settings.documentStorageTestSuccess"), "success");
-        await reloadAfterSave(() => reload());
-      } catch (error) {
-        showToast(errorSentenceWithDetail(error, "settings.documentStorageTestFailed"), "danger");
-      } finally {
-        testButton.disabled = false;
-      }
-    });
-    actions.appendChild(testButton);
-
-    const disconnect = document.createElement("button");
-    disconnect.type = "button";
-    disconnect.className = "btn btn--danger";
-    disconnect.textContent = t("settings.disconnect");
-    disconnect.disabled = !drive.can_disconnect;
-    if (!drive.can_disconnect) disconnect.title = t("settings.documentStorageGoogleDriveDisconnectBlocked");
-    disconnect.addEventListener("click", async () => {
-      const confirmed = await confirmModal(t("settings.documentStorageGoogleDriveDisconnectConfirm"), {
-        confirmLabel: t("settings.disconnect")
-      });
-      if (!confirmed) return;
-      disconnect.disabled = true;
-      try {
-        await api.delete("/documents/storage/google-drive/disconnect");
-        showToast(
-          t("settings.disconnectedToast", { provider: t("settings.documentStorageGoogleDriveTitle") }),
-          "success"
-        );
-        await reload();
-        refocusAfterRender();
-      } catch (error) {
-        showToast(errorSentenceWithDetail(error, "settings.documentStorageChangeFailed"), "danger");
-        disconnect.disabled = false;
-      }
-    });
-    actions.appendChild(disconnect);
-  }
-  provider.appendChild(actions);
+    ])}${/* Backup-Hinweis bleibt eine echte Warnung (DB-Backups sichern Drive-Metadaten,
+            nicht die Binärdateien). Der Datenschutz-Hinweis ist Information, kein
+            Alarm: ruhiger Ton, damit nicht zwei Warnboxen stapeln. */ ''
+    }<p class="settings-document-storage-warning"
+      ><i data-lucide="triangle-alert" aria-hidden="true"></i
+      ><span>${t("settings.documentStorageBackupWarning")}</span
+    ></p
+    ><p class="settings-provider-note"
+      ><i data-lucide="info" aria-hidden="true"></i
+      ><span>${t("settings.documentStorageGoogleDrivePrivacy")}</span
+    ></p
+    >${drive.configured ? nothing : driveSetupHint()
+    }<div class="settings-form-actions">${drive.connected ? driveAccountActions(drive, reload) : driveConnect(drive)}</div></section>`);
   return provider;
 }
 
@@ -583,13 +505,9 @@ function handleDriveOAuthCallback(container: HTMLElement, query?: URLSearchParam
   const ok = params.get("drive_ok");
   const error = params.get("drive_error");
   if (!ok && !error) return;
-  const banner = document.createElement("div");
-  banner.className = `settings-banner ${ok ? "settings-banner--success" : "settings-banner--error"}`;
-  banner.setAttribute("role", ok ? "status" : "alert");
-  banner.textContent = ok
-    ? t("settings.documentStorageGoogleDriveOAuthSuccess")
-    : t("settings.documentStorageGoogleDriveOAuthError");
-  container.querySelector("#document-storage-banner")?.replaceChildren(banner);
+  draw(container.querySelector("#document-storage-banner")!, ok
+    ? html`<div class="settings-banner settings-banner--success" role="status">${t("settings.documentStorageGoogleDriveOAuthSuccess")}</div>`
+    : html`<div class="settings-banner settings-banner--error" role="alert">${t("settings.documentStorageGoogleDriveOAuthError")}</div>`);
   try {
     const url = new URL(location.href);
     url.searchParams.delete("drive_ok");
@@ -647,12 +565,10 @@ async function loadDocumentStorageConfig(container: HTMLElement) {
 
   applyConfigToForm(form, data);
   bindConnectionForm(container, form, reload);
-  window.lucide?.createIcons({ el: container });
 }
 
 export async function render(container: HTMLElement, { query }: SettingsRenderParams = {}) {
   renderPage(container);
   handleDriveOAuthCallback(container, query);
   await loadDocumentStorageConfig(container);
-  window.lucide?.createIcons({ el: container });
 }
