@@ -23,6 +23,7 @@
  * registriert test/test-browser-loader.mjs selbst.
  */
 import { setPermissions, clearPermissions } from '../public/permissions.ts';
+import { clearResourceStore } from '../public/utils/resource-store.ts';
 import { installGlobals, settle, stage, PlainEvent, orCleanUp } from './overview-harness/stage.js';
 
 // Die Seite zieht Web Components mit, die zur Ladezeit von HTMLElement ableiten.
@@ -67,6 +68,7 @@ export const CATEGORIES = [
  *   preset?: Record<string, unknown>,
  *   answers?: Record<string, unknown | ((path: string) => unknown)>,
  *   hold?: boolean,
+ *   keepResourceStore?: boolean,
  * } & StageOptions} ContactsRenderOptions
  */
 
@@ -84,7 +86,7 @@ let pageStart = null;
  */
 export async function renderContacts({
   contacts = CONTACTS, categories = CATEGORIES, search = '', split = true, access = 'write', preset = {},
-  answers = {}, hold = false, ...stageOptions
+  answers = {}, hold = false, keepResourceStore = false, ...stageOptions
 } = {}) {
   const mode = { split };
   /** @type {Array<() => void>} */
@@ -195,6 +197,7 @@ export async function renderContacts({
     if (savedToast === undefined) delete yuvomi.showToast;
     else yuvomi.showToast = savedToast;
     clearPermissions();
+    if (!keepResourceStore) clearResourceStore();
     restoreHooks();
     s.restore();
   };

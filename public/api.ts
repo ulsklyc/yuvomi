@@ -10,6 +10,7 @@ import { setHouseholdSize, setOtherReaders, clearHouseholdSize } from '/utils/ho
 import { setInitialsRoster, clearInitialsRoster } from '/utils/initials.ts';
 import { forgetLayoutHint } from '/utils/dashboard-layout-hint.ts';
 import { forgetParkedSteps } from '/utils/pantry-outbox.ts';
+import { clearResourceStore, invalidateResourcesForWrite, setResourceStoreAccount } from '/utils/resource-store.ts';
 import { t } from '/i18n.js';
 import { REFUSAL_MESSAGES } from '/utils/friendly-error.ts';
 import { currentPushFingerprint, SIGN_IN_CHANGE_PATH } from '/utils/push-fingerprint.ts';
@@ -139,6 +140,7 @@ async function apiFetch(path: string, options: ApiOptions = {}, _retried = false
       // hier endet - auch der stillen des Starts: angemeldet wird danach
       // vielleicht jemand anderes.
       forgetParkedSteps();
+      clearResourceStore();
       _ownUserId = null;
       if (quietExpiry) throw expired;
       window.dispatchEvent(new CustomEvent('auth:expired'));
@@ -188,7 +190,11 @@ async function apiFetch(path: string, options: ApiOptions = {}, _retried = false
 
   // Fallback: CSRF-Token aus Response-Body (fuer /auth/me und /auth/login)
   if (data?.csrfToken) _csrfToken = data.csrfToken;
-  if (response.ok && data?.user?.id && OWN_ACCOUNT_PATH.test(path)) _ownUserId = String(data.user.id);
+  if (response.ok && data?.user?.id && OWN_ACCOUNT_PATH.test(path)) {
+    const nextUserId = String(data.user.id);
+    _ownUserId = nextUserId;
+    setResourceStoreAccount(nextUserId);
+  }
 
   if (!response.ok) {
     // Waehrend ein Backup eingespielt wird, lehnt der Server Schreibzugriffe
@@ -285,6 +291,7 @@ function notifyWrite(path: string) {
   // zwei Pfade, die auch kein `auth:expired` ausloesen).
   const base = path.split('?')[0];
   if (base === '/auth/login' || base === '/auth/2fa/verify') return;
+  invalidateResourcesForWrite(path);
   try {
     window.dispatchEvent(new CustomEvent(WRITE_EVENT, { detail: { path } }));
   } catch { /* ein Leser darf keinen Schreibvorgang scheitern lassen */ }
@@ -445,6 +452,7 @@ const auth = {
       return await api.post('/auth/logout');
     } finally {
       _ownUserId = null;
+      clearResourceStore();
       clearPermissions();
       clearHouseholdSize();
       clearInitialsRoster();
