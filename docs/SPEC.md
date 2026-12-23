@@ -1341,8 +1341,8 @@ non-default calendar uploads nothing, and deleting them uploads only those the c
 delete, which move to the default calendar. `GET /calendar/calendars`
 reports this as `uploads_to_icloud` on the default calendar (`uploadsLocalEvents()` in
 `server/services/apple-calendar.js`, the same condition the sync run starts on), and the delete
-confirmation then names the upload; in the delete-or-move dialog only while "move" into the
-default calendar is chosen. The event form names it too (#1927): while the chosen calendar
+confirmation then names the upload; the delete-or-move dialog hides it only while "move" into
+another calendar is chosen. The event form names it too (#1927): while the chosen calendar
 uploads, a help line under the calendar picker says so, for a new event as for one moved there;
 there is no question on save. With a single local calendar there is no picker, and the same line
 sits under the date and time block while the event stays local (no Google or CalDAV target). The upload goes into the first iCloud calendar that holds events and

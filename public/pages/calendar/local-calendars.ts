@@ -235,7 +235,9 @@ function localCalendarDeleteChoice(calendar: CalendarLocalCalendar) {
         const syncChoice = () => {
           const moves = radios.find((r) => r.checked)?.value === 'move';
           select!.disabled = !moves;
-          if (icloudHint) icloudHint.hidden = !(moves && icloudTargets.has(Number(select!.value)));
+          // Auch „mit loeschen" schiebt Termine in den Standardkalender: die, die
+          // die Person nicht loeschen darf. Nur ein anderes Ziel laedt nichts hoch.
+          if (icloudHint) icloudHint.hidden = moves && !icloudTargets.has(Number(select!.value));
         };
         radios.forEach((radio) => radio.addEventListener('change', syncChoice));
         select!.addEventListener('change', syncChoice);

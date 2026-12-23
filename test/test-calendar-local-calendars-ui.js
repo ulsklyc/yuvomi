@@ -317,9 +317,12 @@ test('the iCloud hint of the delete choice follows the action and the target (#3
     pick(1);
     assert.equal(hint.hidden, false, 'back to the default calendar');
     choose('delete');
-    assert.equal(hint.hidden, true, 'delete moves no chosen events');
+    assert.equal(hint.hidden, false, 'delete still moves the kept events to the default calendar');
     choose('move');
-    assert.equal(hint.hidden, false);
+    pick(3);
+    assert.equal(hint.hidden, true);
+    choose('delete');
+    assert.equal(hint.hidden, false, 'the target picked for "move" does not matter for "delete"');
     assert.match(content, /id="local-calendar-delete-icloud-hint"/);
   });
   await withDeleteChoice({ uploads: false }, ({ content }) => {
