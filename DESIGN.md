@@ -3435,7 +3435,8 @@ Gemessen: `test:child-start-permissions`, `test:edit-others-permissions`, `test:
 - **Die Kapsel minimiert beim Lesen (R19, Entscheidung Ulas 2026-10-16, iOS-26-Muster):**
   abwaerts aus einer Nutzergeste (ab 24px Strecke) blenden die Labels aus und die Kapsel wird
   flacher (`--nav-height-minimized`: Touch 64 -> 56px, Ziel 48px + 4px Luft); aufwaerts
-  (ab 16px), oben und am Seitenende faehrt sie aus, jeder Seitenwechsel beginnt ausgefahren,
+  (ab 16px), oben und am Seitenende faehrt sie aus, mit weniger als 240px Rest minimiert sie
+  nicht mehr (#3577: sonst flattert sie bei kurzen Wischen am Ende), jeder Seitenwechsel beginnt ausgefahren,
   Fokus in der Kapsel holt die Labels sofort zurueck. Die Unterkante steht, der FAB bleibt und
   rueckt per `translate` konzentrisch nach (8 -> 4px rundum). Kein Layout-Shift:
   `--nav-bottom-height` rechnet weiter mit der ausgefahrenen Hoehe (`watchNavCapsuleHeight`
