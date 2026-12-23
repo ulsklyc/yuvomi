@@ -740,9 +740,13 @@ export function scanFooterIconDelete(src) {
  *    `.filter-chip` mit `aria-pressed` und brauchen keine Ausnahme mehr - eine
  *    16px-Checkbox in einer Pille faellt wieder auf;)
  *  - `backfill-moved__`: Auswahl der verschobenen Termine im Nachtrag-Dialog
- *    samt "alle" (sync-calendar.ts).
+ *    samt "alle" (sync-calendar.ts);
+ *  - `caldav-calendar-item`, `caldav-reminder-checkbox`: welche Adressbuecher und
+ *    Listen eines verbundenen Kontos abgeglichen werden (sync-contacts.ts,
+ *    sync-reminders.ts). Bis zum Umbau auf lit-html baute sie `createElement`, das
+ *    sah der Scanner nicht.
  */
-const SETTINGS_SELECTION = /class="(?:[^"]*\s)?(?:api-token-scopes__cell|backfill-moved__[\w-]+)(?:\s[^"]*)?"[^<]*$/;
+const SETTINGS_SELECTION = /class="(?:[^"]*['\s])?(?:api-token-scopes__cell|caldav-calendar-item|backfill-moved__[\w-]+)(?:['\s][^"]*)?"[^<]*$/;
 export function scanSettingsCheckbox(src, file) {
   const found = [];
   if (!file.startsWith('public/settings/') || file === 'public/settings/components.ts') return found;
@@ -759,7 +763,7 @@ export function scanSettingsCheckbox(src, file) {
     if (inComment(src, m.index)) continue;
     const before = src.slice(Math.max(0, m.index - 160), m.index);
     if (/class="toggle"|class="toggle /.test(before) || /role="switch"/.test(m[0])) continue;
-    if (SETTINGS_SELECTION.test(before)) continue;
+    if (SETTINGS_SELECTION.test(before) || /class="caldav-reminder-checkbox"/.test(m[0])) continue;
     found.push({ line: lineOf(src, m.index), what: (m[0].match(/\b(?:id|name|class)="[^"]*"/) || ['<input type=checkbox>'])[0] });
   }
   return found;
@@ -1567,6 +1571,8 @@ test('Scanner: settings-checkbox gilt nur in den Einstellungen und laesst den Sc
       <input type="checkbox" id="backfill-moved-all" checked>
     </label>
     <label class="backfill-moved__item"><span>x</span></label>
+    <label class="caldav-calendar-item"><input type="checkbox" class="cardav-addressbook-checkbox"></label>
+    <input type="checkbox" class="caldav-reminder-checkbox">
     <input type="checkbox" id="raw-after-selection">`;
   // Die Auswahl-Ausnahme gilt nur fuer die Checkbox IN ihrem Label - die rohe
   // Checkbox danach zaehlt wieder.
@@ -2153,7 +2159,9 @@ const PENDING = {
   'body-actions': {},
   'cancel-ghost': {},
   'footer-icon-delete': {},
-  'settings-checkbox': {},
+  // Welche Schlagwoerter in den Live-Ordnern frei sind: Auswahl aus einer Menge in der
+  // Haken-Zeile (`toggleRowHtml` ohne Schalter), bis zum Umbau auf lit-html von Hand gebaut.
+  'settings-checkbox': { 'public/settings/pages/documents-live-folders.ts': 1 },
   // Leer seit Runde 5, Schritt 1: die 38 Regeln sind entfernt (je belegt,
   // dass dort kein <i> gerendert wird). Ab hier ist jede neue rot.
   'dead-i-rule': {},

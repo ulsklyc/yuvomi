@@ -884,6 +884,7 @@ const GUARDED_SWITCH_FORMS = new Map([
   ['admin-displays.ts#${prefix}-form', 'Complete per-tablet configuration: the first save replaces otherwise unknown local options; shared leaf dirty guard protects the pending form'],
   ['admin-api.ts#api-token-form', 'Anlegen: der Schalter ist ein Merkmal des neuen Tokens'],
   ['admin-backup.ts#backup-webdav-form', 'Aktivieren ohne Adresse und Zugang waere ein Sicherungsauftrag ins Leere'],
+  ['documents-storage.ts#document-storage-form', 'Aktivieren ohne Adresse und Zugang waere eine Ablage ins Leere'],
   ['admin-family.ts#add-member-form', 'Anlegen eines Mitglieds'],
   ['admin-family.ts#edit-member-form', 'Dialog mit eigenem Dirty-Schutz (components/modal.js)'],
   ['admin-weather.ts#weather-form', 'Automatisch orten fuellt die Koordinaten desselben Formulars'],
@@ -3462,7 +3463,7 @@ test('R19: umgestellte Blaetter sprechen den Zeilen-Dialekt', async () => {
   // Die Kueche bleibt hier aussen vor: ihre Anbieter-Dialoge tragen zu Recht Felder unter Etiketten.
   for (const file of ['admin-email.ts']) {
     const src = await readFile(new URL(`../public/settings/pages/${file}`, import.meta.url), 'utf8');
-    assert.match(src, /settingRowHtml\(/, `${file}: Zeilen im Traeger`);
+    assert.match(src, /settingRow(?:Html|Template)\(/, `${file}: Zeilen im Traeger`);
     assert.doesNotMatch(src, /class="form-group"/, `${file}: keine gestapelten Felder mehr`);
     assert.match(src, /class="row-carrier settings-group/, `${file}: der Traeger der Gruppe`);
   }
@@ -3488,7 +3489,7 @@ test('R19: umgestellte Blaetter sprechen den Zeilen-Dialekt', async () => {
   ];
   for (const file of sheets) {
     const src = await readFile(new URL(`../public/settings/${file}`, import.meta.url), 'utf8');
-    assert.match(src, /settingRowHtml\(/, `${file}: Zeilen im Traeger`);
+    assert.match(src, /settingRow(?:Html|Template)\(/, `${file}: Zeilen im Traeger`);
     assert.doesNotMatch(src, /class="form-group"|className = 'form-group/, `${file}: keine gestapelten Felder mehr`);
     assert.match(src, /class="row-carrier settings-group/, `${file}: der Traeger der Gruppe`);
   }
@@ -4235,7 +4236,6 @@ test('#1909: Rezeptdienst anlegen und Link aendern - der Satz zum Fall, sonst de
 // jeden Aufruf schluckt; die schreibende Anfrage wechselt den Kontext.
 test('#1997: die Synchronisation schliesst nur mit dem Kontext von VOR der Anfrage', async () => {
   const { __test: syncCalendar } = await import('../public/settings/pages/sync-calendar.ts');
-  const { __test: syncContacts } = await import('../public/settings/pages/sync-contacts.ts');
   const vorher = { window: globalThis.window, document: globalThis.document };
   const toasts = [];
   globalThis.window = { ...(vorher.window ?? {}), yuvomi: { showToast: (text, kind) => toasts.push([text, kind]) } };
@@ -4277,18 +4277,12 @@ test('#1997: die Synchronisation schliesst nur mit dem Kontext von VOR der Anfra
     querySelector: (sel) => (sel === '#caldav-add-account-btn' ? { addEventListener(type, fn) { klicks[type] = fn; } } : null),
     querySelectorAll: () => [], replaceChildren() {}, insertAdjacentHTML() {}, appendChild() {},
   };
-  const KONTO = { id: 3, name: 'Nextcloud', cardav_url: 'https://dav.example', username: 'ada' };
-  const CARDDAV = {
-    '#cardav-name': { value: 'Nextcloud' }, '#cardav-url': { value: 'https://dav.example' },
-    '#cardav-username': { value: 'ada' }, '#cardav-password': { value: 'test-passwort' },
-  };
   const WEGE = [
     ['CalDAV-Konto anlegen', () => dialog(() => { syncCalendar.bindCalDAVAddButton(/** @type {any} */ (container), { role: 'admin' }); klicks.click(); }, '#caldav-add-form:submit', {
       '#caldav-name': { value: 'Kalender' }, '#caldav-url': { value: 'https://dav.example' },
       '#caldav-username': { value: 'ada' }, '#caldav-password': { value: 'test-passwort' },
     })],
-    ['CardDAV-Konto anlegen', () => dialog(() => syncContacts.openAccountModal(null, async () => {}), '#cardav-account-form:submit', CARDDAV)],
-    ['CardDAV-Konto aendern', () => dialog(() => syncContacts.openAccountModal(KONTO, async () => {}), '#cardav-account-form:submit', CARDDAV)],
+    // Das CardDAV-Konto haelt test-settings-sync-browser.js am gezeichneten Dialog.
   ];
   try {
     for (const [name, vorbereiten] of WEGE) {
