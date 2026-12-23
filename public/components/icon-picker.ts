@@ -2,7 +2,7 @@
  * Modul: Symbol auswählen (#873)
  * Zweck: Ein Dialog, der die Symbole zeigt, die die App ohnehin schon mitbringt -
  *        durchsuchbar, tastaturbedienbar, ohne einen einzigen Byte Nachschub.
- * Abhängigkeiten: /i18n.js, /utils/html.ts, /utils/lucide-icons.ts,
+ * Abhängigkeiten: /i18n.js, /utils/lit-draw.ts, /utils/lucide-icons.ts,
  *                 /utils/overlay-history.ts
  *
  * WARUM LUCIDE UND NICHT EINE SAMMLUNG VON DIENST-LOGOS. Der Wunsch in #873
@@ -27,8 +27,9 @@
  * Abtasten des Heimnetzes - der Preis wäre höher als der gesparte Handgriff.
  */
 
+import { html } from 'lit-html';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.ts';
+import { draw, foreign } from '/utils/lit-draw.ts';
 import { renderPageSearch, wirePageSearch } from '/utils/page-search.ts';
 import { iconNames, iconElement } from '/utils/lucide-icons.ts';
 import { attachOverlay, dropOverlay } from '/utils/overlay-history.ts';
@@ -104,26 +105,13 @@ export function searchIcons(term: string | null | undefined, vocabulary: string[
 }
 
 /**
- * Eine Kachel im Raster.
+ * Eine Kachel im Raster. Das `<svg>` darin kommt fertig gebaut von
+ * `iconElement()` und wird als Knoten gebunden.
  *
- * ALS DOM UND NICHT ALS HTML-ZEICHENKETTE, weil das `<svg>` darin von
- * `iconElement()` kommt - fertig gebaut, statt als Markup zusammengesetzt und
- * wieder geparst.
+ * Der Name IST die Beschriftung: „film", „server" - englische Bezeichner aus
+ * dem Vorrat, die es in keiner Locale gibt und die niemand übersetzen sollte.
  */
-function tile(name: string, isCurrent: boolean) {
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.className = `icon-picker__tile${isCurrent ? ' icon-picker__tile--current' : ''}`;
-  btn.dataset.icon = name;
-  btn.title = name;
-  // Der Name IST die Beschriftung: „film", „server" - englische Bezeichner aus
-  // dem Vorrat, die es in keiner Locale gibt und die niemand übersetzen sollte.
-  btn.setAttribute('aria-label', name);
-  btn.setAttribute('aria-pressed', isCurrent ? 'true' : 'false');
-  const svg = iconElement(name);
-  if (svg) btn.appendChild(svg);
-  return btn;
-}
+const tile = (name: string, isCurrent: boolean) => html`<button type="button" class="icon-picker__tile${isCurrent ? ' icon-picker__tile--current' : ''}" data-icon="${name}" title="${name}" aria-label="${name}" aria-pressed="${isCurrent ? 'true' : 'false'}">${iconElement(name)}</button>`;
 
 /** Name, `null` für „kein Symbol", `undefined` bei Abbruch. */
 type IconChoice = string | null | undefined;
@@ -135,27 +123,27 @@ function buildDialog(current: string | null, resolve: ResolveChoice, suggestions
   dialog.className = 'icon-picker dialog-surface';
   dialog.setAttribute('aria-label', t('iconPicker.title'));
 
-  dialog.insertAdjacentHTML('afterbegin', `
+  draw(dialog, html`
     <div class="icon-picker__body">
       <header class="icon-picker__header">
-        <h2 class="icon-picker__title">${esc(t('iconPicker.title'))}</h2>
+        <h2 class="icon-picker__title">${t('iconPicker.title')}</h2>
       </header>
       <div class="icon-picker__search">
-        ${renderPageSearch({
+        ${foreign(renderPageSearch({
           id: 'icon-picker-search',
           label: t('iconPicker.searchLabel'),
           placeholder: t('iconPicker.searchPlaceholder'),
           clearLabel: t('common.searchClear'),
-        })}
+        }))}
       </div>
       <div class="icon-picker__results" id="icon-picker-results" role="group"
-           aria-label="${esc(t('iconPicker.resultsLabel'))}"></div>
-      <p class="icon-picker__empty" id="icon-picker-empty" hidden>${esc(t('iconPicker.noResults'))}</p>
+           aria-label="${t('iconPicker.resultsLabel')}"></div>
+      <p class="icon-picker__empty" id="icon-picker-empty" hidden>${t('iconPicker.noResults')}</p>
       <footer class="icon-picker__footer">
-        <button type="button" class="btn btn--ghost" id="icon-picker-clear">${esc(t('iconPicker.clear'))}</button>
-        <button type="button" class="btn btn--secondary" id="icon-picker-cancel">${esc(t('common.cancel'))}</button>
+        <button type="button" class="btn btn--ghost" id="icon-picker-clear">${t('iconPicker.clear')}</button>
+        <button type="button" class="btn btn--secondary" id="icon-picker-cancel">${t('common.cancel')}</button>
       </footer>
-    </div>`);
+    </div>`, 'afterbegin');
 
   const results = dialog.querySelector<HTMLElement>('#icon-picker-results')!;
   const empty = dialog.querySelector<HTMLElement>('#icon-picker-empty')!;
@@ -178,7 +166,7 @@ function buildDialog(current: string | null, resolve: ResolveChoice, suggestions
    * `searchIcons()` und einmal im Abgleich. */
   const paint = (term: string) => {
     const names = searchIcons(term, iconNames(), suggestions);
-    results.replaceChildren(...names.map((n) => tile(n, n === current)));
+    draw(results, html`${names.map((n) => tile(n, n === current))}`);
     empty.hidden = names.length > 0;
   };
 
@@ -257,9 +245,6 @@ type Presenter = (current: string | null, resolve: ResolveChoice, suggestions: s
 let present: Presenter = (current, resolve, suggestions) => {
   const picker = buildDialog(current, resolve, suggestions);
   document.body.appendChild(picker.dialog);
-  // Lupe und Leeren-Knopf des geteilten Suchfelds sind <i data-lucide>; die
-  // Kacheln baut iconElement() selbst und brauchen das nicht.
-  window.lucide?.createIcons?.({ el: picker.dialog });
   picker.dialog.showModal();
   revealDialog(picker.dialog);
   picker.register();

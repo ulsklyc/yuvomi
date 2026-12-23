@@ -179,7 +179,7 @@ test('markup in a name and a javascript: URL render as text: no element, no scri
 // real vendored SortableJS in a real browser, dragging with the mouse.
 // --------------------------------------------------------
 
-const CATEGORY_MODULE = '/components/category-manager.js';
+const CATEGORY_MODULE = '/components/category-manager/index.js';
 const CATEGORY_LIST = '/api/v1/__test/categories';
 
 /**
