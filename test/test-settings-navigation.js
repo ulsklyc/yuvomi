@@ -76,7 +76,7 @@ import {
 import {
   parseGraceDaysInput,
 } from '../public/settings/pages/modules-countdowns.ts';
-import { healthSource, routerSource, settingsLeafSource, settingsStyles } from './page-files.js';
+import { healthSource, routerSource, settingsLeafSource, settingsSheetSource, settingsStyles } from './page-files.js';
 import { appSources } from './app-sources.js';
 
 /**
@@ -2041,143 +2041,9 @@ test('Der Wochenstart ist das Segment der Shell, kein eigener Umschalter', async
 
 // ── Re-Critique 2026-09-27 (R8, H12): ein Speichermodell auf der Belohnungs-Seite ──
 
-/** Das Blatt mit Fake-Flaechen: jedes per Id gefragte Element merkt sich seine Listener. */
-function rewardsSheet() {
-  const els = new Map();
-  const el = (id) => {
-    if (!els.has(id)) {
-      const listeners = {};
-      const attrs = new Map();
-      els.set(id, {
-        id, value: '', checked: false, disabled: false, readOnly: false, hidden: true, textContent: '', isConnected: true,
-        addEventListener(type, fn) { (listeners[type] ??= []).push(fn); },
-        setAttribute(name, value) { attrs.set(name, String(value)); },
-        removeAttribute(name) { attrs.delete(name); },
-        getAttribute(name) { return attrs.get(name) ?? null; },
-        querySelector: () => null,
-        async fire(type, extra = {}) {
-          for (const fn of listeners[type] ?? []) await fn({ type, preventDefault() {}, ...extra });
-        },
-      });
-    }
-    return els.get(id);
-  };
-  let html = '';
-  return {
-    el,
-    get html() { return html; },
-    replaceChildren() { html = ''; },
-    insertAdjacentHTML(_pos, markup) { html += markup; },
-    querySelector: (sel) => (sel.startsWith('#') ? el(sel.slice(1)) : null),
-  };
-}
 
-test('Belohnungen: das Punktefeld speichert wie die Schalter - ohne eigenen Knopf, beim Verlassen (H12)', async () => {
-  const { render } = await import('/settings/pages/modules-rewards.ts');
-  const { resetPreferencesCache } = await import('/settings/preferences-cache.ts');
-  const puts = [];
-  const toasts = [];
-  const prevWindow = globalThis.window;
-  globalThis.window = { yuvomi: { showToast: (...args) => toasts.push(args) } };
-  globalThis.__apiStub = {
-    get: async (url) => (url === '/preferences' ? { data: { tasks_default_points: 0, disabled_modules: [] } } : { data: { count: 0 } }),
-    put: async (url, body) => { puts.push([url, body]); return { data: body }; },
-  };
-  resetPreferencesCache();
-  try {
-    const sheet = rewardsSheet();
-    await render(sheet, { user: { role: 'admin' } });
-    const form = sheet.html.match(/<form\b[^>]*id="rewards-default-points-form"[\s\S]*?<\/form>/)?.[0] ?? '';
-    assert.match(form, /id="rewards-default-points"/, 'Reichweite: das Punktefeld steht im Formular');
-    assert.doesNotMatch(form, /type="submit"/, 'kein Speichern-Knopf nur fuer dieses Feld');
-
-    const input = sheet.el('rewards-default-points');
-    const error = sheet.el('rewards-default-points-error');
-    input.value = '-3';
-    await input.fire('blur');
-    assert.deepEqual(puts, [], 'ein ungueltiger Wert wird nicht geschrieben');
-    assert.equal(error.hidden, false, 'sondern benannt');
-    assert.equal(input.getAttribute('aria-invalid'), 'true');
-
-    input.value = '5';
-    await input.fire('blur');
-    assert.deepEqual(puts, [['/preferences', { tasks_default_points: 5 }]], 'beim Verlassen gespeichert');
-    assert.equal(error.hidden, true, 'und der Fehler ist weg');
-    assert.equal(input.getAttribute('aria-invalid'), null);
-    assert.ok(toasts.some(([key]) => key === 'settings.rewardsDefaultPointsSaved'), `mit Rueckmeldung: ${JSON.stringify(toasts)}`);
-
-    await input.fire('blur');
-    assert.equal(puts.length, 1, 'derselbe Wert ein zweites Mal ist kein neuer Schreibzugriff');
-
-    input.value = '7';
-    await sheet.el('rewards-default-points-form').fire('submit');
-    assert.deepEqual(puts.at(-1), ['/preferences', { tasks_default_points: 7 }], 'Enter speichert ebenso');
-
-    input.value = '9';
-    await input.fire('keydown', { key: 'Escape' });
-    assert.equal(input.value, '7', 'Escape nimmt die ungespeicherte Eingabe zurueck');
-  } finally {
-    delete globalThis.__apiStub;
-    globalThis.window = prevWindow;
-    resetPreferencesCache();
-  }
-});
-
-// R17 Schritt 5: dieselbe Regel auf dem Blatt "Uebersicht". Das eine Zahlfeld
-// (Nachfrist fuer Countdowns) hatte einen eigenen Speichern-Knopf - ein
-// einzelnes Kurzfeld speichert beim Verlassen und mit Enter, mit derselben
-// Quittung wie das Punktefeld der Belohnungen.
-test('Uebersicht: die Nachfrist speichert beim Verlassen und mit Enter - ohne eigenen Knopf', async () => {
-  const { render } = await import('/settings/pages/modules-countdowns.ts');
-  const { resetPreferencesCache } = await import('/settings/preferences-cache.ts');
-  const puts = [];
-  const toasts = [];
-  const prevWindow = globalThis.window;
-  globalThis.window = { yuvomi: { showToast: (...args) => toasts.push(args) } };
-  globalThis.__apiStub = {
-    get: async () => ({ data: { countdown_grace_days: 7, disabled_modules: [] } }),
-    put: async (url, body) => { puts.push([url, body]); return { data: body }; },
-  };
-  resetPreferencesCache();
-  try {
-    const sheet = rewardsSheet();
-    await render(sheet, { user: { role: 'admin' } });
-    const form = sheet.html.match(/<form\b[^>]*id="countdown-grace-days-form"[\s\S]*?<\/form>/)?.[0] ?? '';
-    assert.match(form, /id="countdown-grace-days"/, 'Reichweite: das Feld steht im Formular');
-    assert.doesNotMatch(form, /type="submit"|settings-form-actions/, 'kein Speichern-Knopf nur fuer dieses Feld');
-
-    const input = sheet.el('countdown-grace-days');
-    const error = sheet.el('countdown-grace-days-error');
-    input.value = '';
-    await input.fire('blur');
-    assert.deepEqual(puts, [], 'ein geleertes Feld wird nicht als 0 geschrieben (#1027)');
-    assert.equal(error.hidden, false, 'sondern benannt');
-    assert.equal(input.getAttribute('aria-invalid'), 'true');
-
-    input.value = '14';
-    await input.fire('blur');
-    assert.deepEqual(puts, [['/preferences', { countdown_grace_days: 14 }]], 'beim Verlassen gespeichert');
-    assert.equal(error.hidden, true);
-    assert.equal(input.getAttribute('aria-invalid'), null);
-    assert.equal(input.readOnly, false, 'das Feld ist nach dem Speichern wieder frei');
-    assert.ok(toasts.some(([key]) => key === 'settings.countdownGraceDaysSaved'), `mit Rueckmeldung: ${JSON.stringify(toasts)}`);
-
-    await input.fire('blur');
-    assert.equal(puts.length, 1, 'derselbe Wert ein zweites Mal ist kein neuer Schreibzugriff');
-
-    input.value = '3';
-    await sheet.el('countdown-grace-days-form').fire('submit');
-    assert.deepEqual(puts.at(-1), ['/preferences', { countdown_grace_days: 3 }], 'Enter speichert ebenso');
-
-    input.value = '30';
-    await input.fire('keydown', { key: 'Escape' });
-    assert.equal(input.value, '3', 'Escape nimmt die ungespeicherte Eingabe zurueck');
-  } finally {
-    delete globalThis.__apiStub;
-    globalThis.window = prevWindow;
-    resetPreferencesCache();
-  }
-});
+// Das eine Zahlfeld je Blatt (Punkte, Nachfrist) speichert beim Verlassen und mit Enter, ohne
+// eigenen Knopf: test:settings-module-sheets-browser, "... has no save button ..." (H12, #1027).
 
 // ── #1516: Die Standard-Erinnerungsliste ohne freigegebene Liste und bei gescheiterter Abfrage ──
 

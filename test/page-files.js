@@ -197,6 +197,13 @@ export function settingsLeafSource(path) {
     .replace(/\basync\(/g, 'async (');
 }
 
+/** One settings sheet read as a whole: `<name>.ts`, then its parts in `<name>/`. @param {string} name @returns {string} */
+export function settingsSheetSource(name) {
+  const parts = join(PAGES_DIR, '../settings/pages', name);
+  const files = existsSync(parts) ? readdirSync(parts).sort().map((file) => `${name}/${file}`) : [];
+  return [`${name}.ts`, ...files].map(settingsLeafSource).join('\n');
+}
+
 /**
  * TRANSITIONAL (goes with healthSource and componentSource): the code as Node runs it, with the room the types
  * took closed up. Node strips a type to blanks of the same length; here each blanked stretch
