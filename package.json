@@ -367,7 +367,7 @@
     "test:health-visibility-defaults": "node --test test/test-health-visibility-defaults.js",
     "test:settings-google-reauth": "node --loader ./test/test-browser-loader.mjs --test test/test-settings-google-reauth.js",
     "test:settings-google-setup": "node --loader ./test/test-browser-loader.mjs --test test/test-settings-google-setup.js",
-    "test:health-meds": "node --loader ./test/test-browser-loader.mjs --test test/test-health-meds.js test/test-health-meds-inactive.js",
+    "test:health-meds": "node --loader ./test/test-browser-loader.mjs --test test/test-health-meds.js test/test-health-meds-inactive.js test/test-health-meds-end-date.js",
     "test:medication-scheduler": "node scripts/with-env.mjs DB_PATH=:memory: node --test test/test-medication-scheduler.js",
     "test:health-labs": "node --loader ./test/test-browser-loader.mjs --test test/test-health-labs.js",
     "test:health-activity": "node --loader ./test/test-browser-loader.mjs --test test/test-health-activity.js",

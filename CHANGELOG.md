@@ -15,6 +15,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   they still match the contact. All others keep their date, and so does a birthday you linked by
   hand. It also stops when CardDAV takes over a local contact with the same phone number or email
   and replaces its date with a different one.
+- **A medication can carry an end date, the last day it is taken** (#1942). The medication dialog
+  has a "Take until" field. After that day there are no due doses, reminders or refill note; the
+  medication stays in the list marked "Ended", with its history, and is current again when the date
+  is moved or cleared. Doses of the days in between are not created afterwards. Adherence and the
+  streak count the days up to the end date and none after. `POST` and `PATCH
+  /api/v1/health/medications` accept `end_date`.
 
 ### Fixed
 - **AI assistants can read, change and delete entries when they send the path or query as text**

@@ -5439,6 +5439,7 @@
             "deleteConfirmDetail": "Kasama nitong mawawala ang bawat nakumpirmang dosis, at kakalkulahin na ang mga bilang ng pagsunod nang wala ang mga ito. Wala sa mga ito ang maibabalik.",
             "doseSaved": "Na-update ang entry.",
             "doseError": "Hindi ma-save ang entry.",
+            "endDateInvalid": "Maglagay ng wastong petsa o iwanang blangko ang patlang.",
             "nameRequired": "Kailangan ang pangalan.",
             "noMeds": "Wala pang gamot.",
             "logTitle": "Talaan ng pag-inom",
@@ -5463,6 +5464,7 @@
                 "pending": "Bukas"
             },
             "badge": {
+                "ended": "Tapos na",
                 "prn": "Kung kinakailangan",
                 "inactive": "Hindi aktibo"
             },
@@ -5472,6 +5474,8 @@
                 "out": "Ubos na"
             },
             "field": {
+                "endDate": "Inumin hanggang",
+                "endDateHint": "Ang huling araw ng pag-inom. Pagkatapos nito, wala nang dosis o paalala.",
                 "name": "Pangalan",
                 "dosageText": "Dosis",
                 "form": "Anyo",
