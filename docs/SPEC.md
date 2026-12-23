@@ -1139,6 +1139,7 @@ The stock page groups the batches under their product.
 | notes | TEXT | |
 | created_by | INTEGER | FK → Users (**SET NULL**, nullable since v109) — the pantry is household property, not private property, so removing a member must not delete the household's stock (v1.55.0) |
 | product_id | INTEGER | FK → Pantry Products (**CASCADE**), nullable (v253) - set in the same transaction by every write of name, unit or category (`assignPantryProduct()` in `server/services/pantry-products.js`); a changed name or unit moves the batch to the matching product. Deleting a product deletes its batches; nothing deletes a product yet. Server-owned: every pantry item response carries it, a `product_id` in a request body is ignored (v2.79.0) |
+| version | INTEGER | NOT NULL (default 1; migration 297, #3388) - raised by every write to the fields of the batch, not by moving it to another product. `PATCH /api/v1/pantry/:id` with `expected_version` compares it in the same transaction and answers 409 (`pantry_item_changed`) with the current batch if it differs |
 
 Expiry and stock status are derived in the client, not stored: "expired" depends on the user's local
 calendar day, and the server reasons in UTC. The threshold for "expiring soon" is seven days.
