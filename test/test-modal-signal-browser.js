@@ -737,3 +737,24 @@ test('fasting: a late save leaves the dialog that replaced the form alone', asyn
   assert.equal(await components.page.$('#b') !== null, true);
   assert.equal(await refreshed(), 0);
 });
+
+test('fasting: undoing the end closes its review', async () => {
+  components.stub('POST', `${FAST_PATH}/finish`, { data: FAST });
+  components.stub('PATCH', FAST_PATH, { data: { ...FAST, end_at: null } });
+  await withFasting((f) => f.finishFasting({ id: 5, revision: 1 }, async () => { /** @type {any} */ (window).__refreshed++; }));
+  assert.equal(await editorOpen(), true);
+  await components.page.evaluate(() => /** @type {any} */ (window).__undo());
+  await noDialog();
+  assert.equal(await refreshed(), 2);
+});
+
+test('fasting: undoing the end leaves a dialog alone that opened after the review', async () => {
+  components.stub('POST', `${FAST_PATH}/finish`, { data: FAST });
+  components.stub('PATCH', FAST_PATH, { data: { ...FAST, end_at: null } });
+  await withFasting(async (f, modal) => {
+    await f.finishFasting({ id: 5, revision: 1 }, async () => {});
+    modal.openModal({ title: 'B', content: '<p id="b">B</p>' });
+    await /** @type {any} */ (window).__undo();
+  });
+  assert.equal(await components.page.$('#b') !== null, true);
+});

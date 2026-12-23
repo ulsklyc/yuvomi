@@ -3,7 +3,7 @@ import { api } from '/api.js';
 import { t, formatTime } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
 import { esc } from '/utils/html.ts';
-import { openModal, closeModal, confirmModal, refocusAfterRender, beginModalOpen, captureModalContext, isModalContextCurrent, reportFieldErrors, constraintErrors } from '/components/modal.js';
+import { openModal, closeModal, confirmModal, refocusAfterRender, beginModalOpen, captureModalContext, isModalContextCurrent, reportFieldErrors, constraintErrors, type DialogHandle } from '/components/modal.js';
 import { FASTING_PRESETS, normalizeGoalHours, fastingDisplayModel, fastingNotificationAvailability, fastingServerDate, fastingServerClock, formatFastingClock } from '/utils/health-fasting.ts';
 import { wallTimeValue, wallTimeInstant, wallTimeCandidates } from '/shared/timezone.ts';
 import { moduleAccess } from '/permissions.ts';
@@ -261,27 +261,25 @@ export async function openFastingCreator(refresh: Refresh, completed = false) {
 /** Stop is persisted first; closing the optional review never resumes the fast. */
 export async function finishFasting(row: { id: number, revision?: number }, refresh: Refresh, isCurrent: () => boolean = () => true) {
   requireFastingWrite();
-  const context = captureModalContext();
+  const wish = beginModalOpen();
+  let review: DialogHandle | undefined;
   const { data } = await api.post(`/health/fasting/${row.id}/finish`, {
     expected_revision: row.revision,
   });
   if (!isCurrent()) return;
-  const canOpenReview = isModalContextCurrent(context);
-  const path = location.pathname;
   await refresh();
   window.yuvomi?.showToast(t('health.fasting.finishedTitle'), 'default', 5000, {
     label: t('health.fasting.undoEnd'), onClick: async () => {
       try {
         requireFastingWrite();
         await api.patch(`/health/fasting/${data.id}`, { end_at: null, expected_revision: data.revision });
-        if (isModalContextCurrent({ ...context, pageRoot: null })) await closeModal({ force: true });
+        await review?.close({ force: true });
         await reloadAfterSave(() => refresh()); refocusAfterRender();
       } catch (error) { window.yuvomi?.showToast(fastingError(error), 'danger'); }
     },
   });
-  // refresh intentionally replaces the dashboard page root, but must not
-  // replace a dialog opened while that refresh was in flight.
-  if (canOpenReview && location.pathname === path && isModalContextCurrent({ ...context, pageRoot: null })) openFastingEditor(data, refresh, true);
+  // The review follows neither a dialog that opened meanwhile nor another page.
+  if (!wish.aborted) review = openFastingEditor(data, refresh, true);
 }
 
 export function openFastingEditor(row: FastingDraft, refresh: Refresh, finished = false) {
@@ -294,7 +292,7 @@ export function openFastingEditor(row: FastingDraft, refresh: Refresh, finished 
   const dateField = (name: EditorDate, label: string) => editableDate(name)
     ? field(name, label, 'datetime-local', inputStamp(row[`${name}_at`]), 'required step="1"')
     : `${field(name, label, 'text', row[`${name}_at`], `readonly aria-describedby="fast-${name}-readonly"`)}<p class="form-hint" id="fast-${name}-readonly" data-fasting-date-readonly>${esc(t('health.fasting.dateReadOnly'))}</p>`;
-  openModal({
+  return openModal({
     title: t(finished ? 'health.fasting.finishedTitle' : creating ? completed ? 'health.fasting.backfill' : 'health.fasting.earlier' : 'health.fasting.editTitle'),
     size: 'lg',
     content: `<form data-fasting-edit-form novalidate>
