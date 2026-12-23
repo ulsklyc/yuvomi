@@ -2541,7 +2541,7 @@
         "apiTokenNeverExpires": "Kein Ablaufdatum",
         "apiTokenLastUsed": "Zuletzt verwendet",
         "apiTokenNeverUsed": "Nie verwendet",
-        "apiTokenScopeHint": "Wähle, was der Token lesen oder ändern darf. Ausgeschaltet darf er alles, was die gewählte Person darf.",
+        "apiTokenScopeHint": "Wähle, was der Token lesen oder ändern darf. Einstellungen, die Administratoren vorbehalten sind, bleiben ihm dann verschlossen. Ausgeschaltet darf er alles, was die gewählte Person darf.",
         "apiTokenScopeFull": "Voller Zugriff (kein Scoping)",
         "apiTokenScopeLimit": "Auf ausgewählte Module beschränken",
         "apiTokenScopeRead": "Lesen",

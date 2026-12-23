@@ -2339,7 +2339,7 @@
         "apiTokenNeverExpires": "Sans expiration",
         "apiTokenLastUsed": "Dernière utilisation",
         "apiTokenNeverUsed": "Jamais utilisé",
-        "apiTokenScopeHint": "Choisissez ce que le jeton peut lire ou modifier. Désactivé, il peut faire tout ce que peut la personne sélectionnée.",
+        "apiTokenScopeHint": "Choisissez ce que le jeton peut lire ou modifier. Les paramètres réservés aux administrateurs lui restent alors fermés. Désactivé, il peut faire tout ce que peut la personne sélectionnée.",
         "apiTokenScopeFull": "Accès complet (sans restriction)",
         "apiTokenScopeLimit": "Limiter aux modules sélectionnés",
         "apiTokenScopeRead": "Lecture",

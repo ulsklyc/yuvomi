@@ -2541,7 +2541,7 @@
         "apiTokenNeverExpires": "Walang pag-expire",
         "apiTokenLastUsed": "Huling ginamit",
         "apiTokenNeverUsed": "Hindi pa nagagamit",
-        "apiTokenScopeHint": "Piliin kung ano ang puwedeng basahin o baguhin ng token. Kapag naka-off, magagawa nito ang lahat ng puwedeng gawin ng napiling tao.",
+        "apiTokenScopeHint": "Piliin kung ano ang puwedeng basahin o baguhin ng token. Mananatiling sarado rito ang mga setting na para lamang sa mga administrator. Kapag naka-off, magagawa nito ang lahat ng puwedeng gawin ng napiling tao.",
         "apiTokenScopeFull": "Buong access (walang limitasyon)",
         "apiTokenScopeLimit": "Limitahan sa mga napiling modyul",
         "apiTokenScopeRead": "Magbasa",

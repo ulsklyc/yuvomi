@@ -2493,7 +2493,7 @@
         "apiTokenNeverExpires": "Ingen utløpsdato",
         "apiTokenLastUsed": "Sist brukt",
         "apiTokenNeverUsed": "Aldri brukt",
-        "apiTokenScopeHint": "Velg hva tokenet kan lese eller endre. Når det er av, kan det gjøre alt den valgte personen kan.",
+        "apiTokenScopeHint": "Velg hva tokenet kan lese eller endre. Innstillinger som er forbeholdt administratorer, forblir da stengt for det. Når det er av, kan det gjøre alt den valgte personen kan.",
         "apiTokenScopeFull": "Full tilgang (uten avgrensning)",
         "apiTokenScopeLimit": "Begrens til valgte moduler",
         "apiTokenScopeRead": "Les",

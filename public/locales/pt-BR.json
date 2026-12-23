@@ -2339,7 +2339,7 @@
         "apiTokenNeverExpires": "Sem validade",
         "apiTokenLastUsed": "Última utilização",
         "apiTokenNeverUsed": "Nunca utilizado",
-        "apiTokenScopeHint": "Escolha o que o token pode ler ou alterar. Desativado, ele pode fazer tudo o que a pessoa selecionada pode.",
+        "apiTokenScopeHint": "Escolha o que o token pode ler ou alterar. As configurações reservadas aos administradores ficam então fora do alcance dele. Desativado, ele pode fazer tudo o que a pessoa selecionada pode.",
         "apiTokenScopeFull": "Acesso total (sem restrições)",
         "apiTokenScopeLimit": "Limitar aos módulos selecionados",
         "apiTokenScopeRead": "Leitura",
