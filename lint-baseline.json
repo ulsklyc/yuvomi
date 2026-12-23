@@ -1,8 +1,7 @@
 {
  "docs/assets/site.js\toxlint/no-unused-vars": 3,
  "public/api.js\toxlint/no-restricted-syntax/SHELL-GLOBAL": 1,
- "public/components/category-manager.ts\toxlint/no-restricted-syntax/MODAL-TOKEN": 1,
- "public/components/category-manager.ts\toxlint/no-restricted-syntax/SHELL-GLOBAL": 8,
+ "public/components/category-manager/mutations.ts\toxlint/no-restricted-syntax/MODAL-TOKEN": 1,
  "public/components/detail-view.ts\toxlint/no-restricted-syntax/SHELL-GLOBAL": 1,
  "public/components/document-attach.ts\toxlint/no-restricted-syntax/SHELL-GLOBAL": 2,
  "public/components/fasting-controls.ts\toxlint/no-restricted-syntax/MODAL-TOKEN": 7,
@@ -16,7 +15,6 @@
  "public/components/paperless-folders.ts\toxlint/no-restricted-syntax/MODAL-TOKEN": 1,
  "public/components/paperless-folders.ts\toxlint/no-restricted-syntax/SHELL-GLOBAL": 1,
  "public/components/paperless-tags.ts\toxlint/no-restricted-syntax/MODAL-TOKEN": 1,
- "public/components/tag-manager.ts\toxlint/no-restricted-syntax/SHELL-GLOBAL": 3,
  "public/components/task-detail.ts\toxlint/max-lines": 1,
  "public/components/task-detail.ts\toxlint/no-restricted-syntax/SHELL-GLOBAL": 14,
  "public/components/yuvomi-install-prompt.js\toxlint/max-lines-per-function": 1,
