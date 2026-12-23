@@ -1047,6 +1047,9 @@ for (const { path, asks, texts, body } of LATE_PAGES) {
     sessionOf(tab, me, OTHER);
     const second = tab.hold('GET', `/api/v1${asks}`);
     await signIn(tab);
+    // The address is '/' before the load begins, with the sign-in page still in sight: until the
+    // document has changed, that counts as an arrival.
+    await tab.until('!window.__sameDocument', 'a fresh load');
     await tab.arrived('/');
     await tab.page.evaluate((target) => { void /** @type {any} */ (window).yuvomi.navigate(target); }, path);
     await tab.until(`location.pathname === ${JSON.stringify(path)}`, `the address ${path}`);
