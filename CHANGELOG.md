@@ -60,6 +60,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Yuvomi now asks for the same changes again, up to three times for each event. After that the
   event no longer holds back the calendar: Yuvomi tries it on its own in every sync, keeps the
   version it already has, and the calendar settings say how many events are missing.
+- **An open balance in shared expenses shows on the overview even when no other figure stands beside
+  it.** The row of figures only appeared with two or more tiles, so a household that uses few modules
+  never saw there who owes whom. Once everything is settled, the tile goes away as before.
 
 ## [2.101.1] - 2026-12-23
 
