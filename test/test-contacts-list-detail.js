@@ -157,7 +157,7 @@ test('in die Spalte befoerdert: das offene Blatt DIESES Eintrags geht zu, ein fr
   // Deep-Link unter der Schwelle oeffnet das Blatt; wird das Fenster breiter,
   // zeichnet der Baustein dieselbe Auswahl in die Spalte. Ohne Abgleich stand
   // das Detail doppelt da, und das Overlay blockierte die breite Ansicht.
-  const dv = await import('../public/components/detail-view.js');
+  const dv = await import('../public/components/detail-view.ts');
   let sheet = null;
   let closes = 0;
   globalThis.__openModal = (o) => { sheet = o; };
@@ -191,7 +191,7 @@ test('in die Spalte befoerdert: das offene Blatt DIESES Eintrags geht zu, ein fr
   // Die Leseansichten mit Blatt UND Spalte nennen ihren Schluessel; die der
   // Kontakte misst test:contacts-page am Tipp auf die Zeile.
   for (const [file, pattern] of [
-    ['../public/components/task-detail.js', /openDetailView\(\{[\s\S]{0,200}?key: `task:\$\{task\.id\}`/],
+    ['../public/components/task-detail.ts', /openDetailView\(\{[\s\S]{0,200}?key: `task:\$\{task\.id\}`/],
     ['inventory', /openDetailView\(\{[\s\S]{0,200}?key: `inventory:\$\{item\.id\}`/],
   ]) {
     assert.match(file === 'inventory' ? pageSource(file) : read(file), pattern, `${file}: die Leseansicht nennt ihren Eintrag (key)`);
@@ -202,7 +202,7 @@ test('in die Spalte befoerdert, aber das Verwerfen abgelehnt: das Blatt bleibt v
   // Ungespeicherte Aenderungen im Blatt: closeModal() fragt, und wer „nicht
   // verwerfen" sagt, behaelt das Blatt. Wurde es dabei schon vergessen, schloss
   // die naechste Befoerderung es nie mehr - es stand ungefuehrt ueber der Spalte.
-  const dv = await import('../public/components/detail-view.js');
+  const dv = await import('../public/components/detail-view.ts');
   let sheet = null;
   let answer = false;
   const asked = [];

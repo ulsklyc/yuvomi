@@ -3,7 +3,7 @@ import { html, nothing } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
 import { safeUrl } from '/utils/safe-url.ts';
 import { zonedTimeKey, zonedDateKey } from '/shared/timezone.ts';
-import { sharedSurname, renderAvatarStack } from '/components/user-multi-select.js';
+import { sharedSurname, renderAvatarStack } from '/components/user-multi-select.ts';
 import { isSoloHousehold } from '/utils/household.ts';
 import { toggleRegion } from '/utils/ux.js';
 import { swapContent } from '/utils/content-swap.ts';
@@ -559,7 +559,7 @@ export function renderTodayTimeline(timeline: TodayTimeline, now: Date = new Dat
       </div>` : nothing;
   const lanes = timeline.lanes.map((lane) => {
     const name = lane.member ? lane.member.display_name ?? '' : everyone;
-    // Den Avatarstapel baut components/user-multi-select.js als String.
+    // Den Avatarstapel baut components/user-multi-select.ts als String.
     const face = lane.member
       ? foreign(renderAvatarStack([lane.member], { size: 28, maxVisible: 1 }))
       : html`<span class="today-timeline__everyone" aria-hidden="true"><i data-lucide="users" class="icon-sm"></i></span>`;
@@ -707,7 +707,7 @@ export function renderTodayMiniTimeline(timeline: TodayTimeline, now: Date = new
   const axis = marks.map((minute) => html`<span class=${covered(minute) ? 'today-timeline__hour--covered' : nothing} style="--tl-at:${linear.x(minute)}">${axisHourLabel(minute)}</span>`);
   const solo = timeline.lanes.length === 1 && timeline.lanes[0].key === 'all' && isSoloHousehold();
   const lanes = ahead.map((lane) => {
-    // Den Avatarstapel baut components/user-multi-select.js als String.
+    // Den Avatarstapel baut components/user-multi-select.ts als String.
     const face = lane.member
       ? foreign(renderAvatarStack([lane.member], { size: 20, maxVisible: 1 }))
       : html`<span class="today-timeline__everyone today-timeline__everyone--sm"><i data-lucide="users" class="icon-sm"></i></span>`;

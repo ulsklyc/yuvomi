@@ -108,7 +108,7 @@ class FakeObserver {
   disconnect() { this.target = null; }
 }
 
-/** Ein Abschnitt wie modules-active.js: leeren, warten, dann HINTEN anhaengen. */
+/** Ein Abschnitt wie modules-active.ts: leeren, warten, dann HINTEN anhaengen. */
 async function sectionThatAppends(host, waitMs) {
   host.replaceChildren();
   await delay(waitMs);

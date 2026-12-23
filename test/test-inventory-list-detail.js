@@ -236,7 +236,7 @@ test('die geteilte Leseansicht zeichnet Gruppen mit Titel und laesst leere ganz 
   const savedHtmlElement = globalThis.HTMLElement;
   globalThis.HTMLElement = MiniElement;
   try {
-    const dv = await import('../public/components/detail-view.js');
+    const dv = await import('../public/components/detail-view.ts');
     const pane = globalThis.document.createElement('div');
     dv.openDetailView({
       title: 'Fernseher',

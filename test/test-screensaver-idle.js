@@ -415,7 +415,7 @@ test('a change while the admin preview is open leaves the preview alone', async 
 test('the select stores the delay, confirms it and re-arms the component', async () => {
   await freshCase();
   pageRoot.setAttribute('data-screensaver-idle', '900');
-  const { bindScreensaverIdleSelect } = await import('../public/settings/pages/personal-appearance.js');
+  const { bindScreensaverIdleSelect } = await import('../public/settings/pages/personal-appearance.ts');
   const select = { value: '60', handlers: {}, addEventListener(name, handler) { this.handlers[name] = handler; } };
   bindScreensaverIdleSelect(select);
   select.handlers.change();
@@ -430,13 +430,13 @@ test('the select stores the delay, confirms it and re-arms the component', async
   gesture();
 
   // bindEvents wires exactly this handler to the rendered select.
-  assert.match(read('../public/settings/pages/personal-appearance.js'),
+  assert.match(read('../public/settings/pages/personal-appearance.ts'),
     /bindScreensaverIdleSelect\(container\.querySelector\('#screensaver-idle-select'\)\)/);
 });
 
 test('the select opens on the delay stored on this device', async () => {
   await page();
-  const { screensaverIdleOptions } = await import('../public/settings/pages/personal-appearance.js');
+  const { screensaverIdleOptions } = await import('../public/settings/pages/personal-appearance.ts');
   pageStorage.setItem(idle.SCREENSAVER_IDLE_KEY, '60');
   const options = screensaverIdleOptions();
   assert.match(options, /<option value="60" selected>/);
@@ -649,11 +649,11 @@ test('the router disarms where every session ends and hands navigate() the armin
 });
 
 test('the setting sits next to wall mode in Appearance, not under the Immich connection', () => {
-  const appearance = read('../public/settings/pages/personal-appearance.js');
+  const appearance = read('../public/settings/pages/personal-appearance.ts');
   assert.match(appearance, /from '\/utils\/screensaver-idle\.(?:js|ts)'/);
   assert.match(appearance, /id="screensaver-idle-select"/);
   assert.ok(appearance.indexOf('wall-mode-toggle') < appearance.indexOf('screensaver-idle-select'),
     'rendered right after the wall mode card');
   // The household part (server, key, album) is untouched by this setting.
-  assert.ok(!/screensaver-idle/.test(read('../public/settings/pages/admin-immich.js')));
+  assert.ok(!/screensaver-idle/.test(read('../public/settings/pages/admin-immich.ts')));
 });

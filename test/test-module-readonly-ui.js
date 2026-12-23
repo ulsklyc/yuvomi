@@ -79,7 +79,7 @@ const miniDomAbraeumen = installMiniDom();
 
 const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
 const { canEditTaskDefinition } = await import('../public/utils/task-fields.ts');
-const { __test: detail } = await import('../public/components/task-detail.js');
+const { __test: detail } = await import('../public/components/task-detail.ts');
 const { renderMarkdownLight } = await import('../public/utils/html.ts');
 const { __test: tasks } = await import('../public/pages/tasks/index.ts');
 // The test hooks take partial rows on purpose, as they did when the page was untyped JS; the parts themselves are typed.
@@ -5695,7 +5695,7 @@ test('Kanon R5: Aufgabenkarte nennt die Aufgabe an Bearbeiten, Ablegen und Teila
 });
 
 test('Kanon R5: "Teilaufgabe hinzufuegen" traegt kein "+" im Text - beide Knoepfe bringen das Plus-Icon mit', async () => {
-  // In der Detailansicht (task-detail.js) stand das Icon neben einem Text, der
+  // In der Detailansicht (task-detail.ts) stand das Icon neben einem Text, der
   // selbst mit "+ " begann: "+ + Teilaufgabe hinzufuegen".
   const { readdirSync, readFileSync } = await import('node:fs');
   const dir = new URL('../public/locales/', import.meta.url);

@@ -13,7 +13,7 @@ import { rowActionHtml } from '/utils/row-action.ts';
 // ein zweites Mitglied dazu, steht es wieder da.
 
 import { hidesPrivacyControls } from '/utils/household.ts';
-import { renderAvatarStack } from '/components/user-multi-select.js';
+import { renderAvatarStack } from '/components/user-multi-select.ts';
 import { expiryChipSpec, expiryViewerSpec } from '/shared/document-expiry.ts';
 import { documentStorageBackend, documentThumbKind } from '/utils/document-thumbs.ts';
 import { showsFolderChip, showsVisibility } from '/utils/document-facets.ts';

@@ -168,7 +168,7 @@ class FakeEl {
 globalThis.document = globalThis.document ?? { createElement: (tag) => new FakeEl(tag) };
 
 // Die Personenauswahl liest im Original die angehakten Kaestchen ihres Widgets
-// (components/user-multi-select.js); der Loader stubt die Komponente, also
+// (components/user-multi-select.ts); der Loader stubt die Komponente, also
 // liest der Test sie hier genauso.
 stubs.__getSelectedUserIds = (root, name) => root
   .querySelectorAll(`[data-ms-input="${name}"]`)
@@ -262,7 +262,7 @@ function openForm(event, { syncTargets = null, attachment = false } = {}) {
     swatch.dataset.color = color;
   }
 
-  // Personenauswahl: je Person ein Kaestchen, wie components/user-multi-select.js.
+  // Personenauswahl: je Person ein Kaestchen, wie components/user-multi-select.ts.
   const ms = add('div', null, { classes: ['user-ms'], attrs: { 'data-ms-name': 'cal_assigned' } });
   const assigned = new Set((event.assigned_users ?? []).map((u) => u.id));
   for (const person of PEOPLE) {

@@ -5,7 +5,7 @@
 import type { Contact, DetailRow, DetailRowAction, OnBirthdayLinked } from './types.ts';
 import { api } from '/api.js';
 import { errorSentence } from '/utils/friendly-error.ts';
-import { leaveDetailTo } from '/components/detail-view.js';
+import { leaveDetailTo } from '/components/detail-view.ts';
 import { t } from '/i18n.js';
 import { mayWritePath, pathAccess } from '/utils/module-access.ts';
 import { showToast } from '/utils/toast-show.ts';

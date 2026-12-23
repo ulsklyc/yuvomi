@@ -384,7 +384,7 @@ test('category hints say that notes in a personal category stay visible to the h
 });
 
 test('permission module rerender keeps capability controls in the editor', () => {
-  const source = readFileSync(new URL('../public/settings/pages/admin-permissions.js', import.meta.url), 'utf8');
+  const source = readFileSync(new URL('../public/settings/pages/admin-permissions.ts', import.meta.url), 'utf8');
   // R24 (E11): die aufgeklappte Zeile eines Moduls baut moduleMoreHtml - Widgets
   // UND Zusatzrechte; rebuildModuleWidgets zeichnet sie neu.
   const rebuild = source.match(/function rebuildModuleWidgets\([\s\S]*?\n\}/)?.[0] || '';
