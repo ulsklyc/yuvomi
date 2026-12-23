@@ -1,6 +1,6 @@
 {
  "docs/assets/site.js\toxlint/no-unused-vars": 3,
- "public/api.js\toxlint/no-restricted-syntax/SHELL-GLOBAL": 1,
+ "public/api.ts\toxlint/no-restricted-syntax/SHELL-GLOBAL": 1,
  "public/components/category-manager/mutations.ts\toxlint/no-restricted-syntax/MODAL-TOKEN": 1,
  "public/components/detail-view.ts\toxlint/no-restricted-syntax/SHELL-GLOBAL": 1,
  "public/components/document-attach.ts\toxlint/no-restricted-syntax/SHELL-GLOBAL": 2,
@@ -18,7 +18,6 @@
  "public/components/task-detail.ts\toxlint/max-lines": 1,
  "public/components/task-detail.ts\toxlint/no-restricted-syntax/SHELL-GLOBAL": 14,
  "public/components/yuvomi-install-prompt.js\toxlint/max-lines-per-function": 1,
- "public/i18n.js\toxlint/no-useless-escape": 4,
  "public/lang-init.js\toxlint/no-unused-vars": 2,
  "public/night-hours.js\toxlint/no-unused-vars": 3,
  "public/pages/budget/dialogs/entry-form.ts\toxlint/max-lines-per-function": 2,

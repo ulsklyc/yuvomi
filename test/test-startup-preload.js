@@ -412,7 +412,7 @@ test('die Sprachdateien kommen mit dem Start und gleichzeitig', () => {
   assert.match(readDist('index.html'), /<link rel="preload" href="\/locales\/de\.json" as="fetch" crossorigin\s*\/>/, 'die gebaute Fassung fragt die Rueckfallsprache nicht mehr unter ihrem Pfad an (markNonModuleTags in scripts/build/vite-plugins.ts)');
   const lang = read('lang-init.js');
   assert.match(lang, /hint\.rel = 'preload';[\s\S]*?hint\.as = 'fetch';[\s\S]*?hint\.crossOrigin = 'anonymous';[\s\S]*?'\/locales\/' \+ locale \+ '\.json'/);
-  const i18n = read('i18n.js');
+  const i18n = read('i18n.ts');
   const init = i18n.slice(i18n.indexOf('export async function initI18n'), i18n.indexOf('export function whenI18nReady'));
   assert.ok(init.indexOf('loadLocale(currentLocale)') < init.indexOf('await loadLocale(DEFAULT_LOCALE)'),
     'die eigene Sprache wird erst nach der Rueckfallsprache angefragt - eine Rundreise mehr fuer jede Sprache ausser Deutsch');

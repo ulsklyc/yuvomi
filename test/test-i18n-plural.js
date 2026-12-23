@@ -638,6 +638,7 @@ test('zaehlende Schluessel tragen in jeder Sprache jede ganzzahlige Pluralkatego
 test('t() waehlt in cs, pl, ru, uk und ar die Form fuer 2, 5 und 11 (#1473)', async () => {
   // Stichproben durch die echte t(): der Guard oben prueft, DASS die Variante da
   // ist, diese Faelle, dass die Auswahl sie auch trifft.
+  /** @type {[string, string, number, string][]} */
   const faelle = [
     ['cs', 'dashboard.daysLeft', 2, 'Za 2 dny'],
     ['cs', 'dashboard.daysLeft', 5, 'Za 5 dní'],
@@ -735,6 +736,7 @@ test('Vorrat: jede Einheit traegt in jeder Sprache einen eigenen Namen', async (
 // durch die echte t(); der Satz im Dialog waehlt dieselbe Variante ueber
 // dieselbe Regel (Intl.PluralRules der UI-Sprache).
 test('R24 F1: der Intervall-Satz waehlt die Form der Zahl - 1, 2, 5, 11, 21', async () => {
+  /** @type {[string, string, number, string][]} */
   const faelle = [
     ['de', 'common.everyNWeeks', 1, 'Alle 1 Woche'],
     ['de', 'common.everyNWeeks', 2, 'Alle 2 Wochen'],

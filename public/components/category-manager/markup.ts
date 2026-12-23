@@ -65,7 +65,7 @@ export function unifiedAddForm(m: CategoryManagerElement): Markup {
     ${hasScopeChoice ? html`<div class="cat-add-form__scope">
       <select class="form-input" name="category-scope" aria-label="${t(m._addScopeLabelKey)}"
               aria-describedby=${help === nothing ? nothing : 'cat-manager-scope-help'}>
-        ${m._groups.map((group) => html`<option value="${group.key}">${t(group.labelKey)}</option>`)}
+        ${m._groups.map((group) => html`<option value="${group.key}">${t(group.labelKey!)}</option>`)}
       </select>${help}
     </div>` : nothing}
     <button type="submit" class="btn btn--primary">${t(m._groups[0]?.addLabelKey || 'common.add')}</button>

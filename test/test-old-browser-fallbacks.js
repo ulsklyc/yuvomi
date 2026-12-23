@@ -767,7 +767,7 @@ test('der Startpfad ruft keine API, die neuer ist als die Mindestversion (#1276,
   // Reichweiten-Nachweis an den Dateien, um die es geht: der Router, der den
   // Start fuehrt, und i18n.js, in dem der Fehler von #1276 stand.
   // Dazu das Paket, mit dem der Datepicker der Shell zeichnet.
-  for (const must of ['/router.ts', '/i18n.js', '/api.js', '/theme-init.js', '/lang-init.js', '/node_modules/lit-html/lit-html.js']) {
+  for (const must of ['/router.ts', '/i18n.js', '/i18n.ts', '/api.js', '/api.ts', '/theme-init.js', '/lang-init.js', '/node_modules/lit-html/lit-html.js']) {
     assert.ok(files.has(must), `Reichweiten-Nachweis: ${must} fehlt im Startpfad - greift der Leser noch?`);
   }
 

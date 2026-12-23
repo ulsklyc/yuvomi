@@ -131,7 +131,7 @@ export function sharePercent(part: unknown, total: unknown): string {
 export function currencyFractionDigits(currency: string | null | undefined): number {
   try {
     // Wirft bei fehlendem oder ungültigem ISO-Code; dann bleibt es bei zwei.
-    return getNumberFormat({ style: 'currency', currency: currency as string }).resolvedOptions().minimumFractionDigits;
+    return getNumberFormat({ style: 'currency', currency: currency as string }).resolvedOptions().minimumFractionDigits!;
   } catch {
     return 2;
   }

@@ -539,7 +539,7 @@ test('403 mit einem Grund, der nichts mit dem Token zu tun hat: genau EINE Anfra
         setup();
         const seen = countingFetch(() => mockResponse(403, { error: serverText, code: 403, reason }, headers));
         await assert.rejects(
-          () => (verb === 'delete' ? api.delete('/tasks/1') : api[verb]('/tasks/1', { title: 'x' })),
+          () => (verb === 'delete' ? api.delete('/tasks/1') : /** @type {any} */ (api)[verb]('/tasks/1', { title: 'x' })),
           (err) => err.status === 403 && err.data.reason === reason,
         );
         assert.deepEqual(
