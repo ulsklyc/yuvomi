@@ -395,6 +395,29 @@ test('die Laufnummern-Abfrage /shopping/versions wird durchgereicht, /shopping/:
   assert.equal(await cache.match(versions), undefined, 'die Laufnummern liegen nicht daneben');
 });
 
+test('die Webhook-Adresse (#2509) wird nie im API-Cache abgelegt, /shopping/:id/items daneben weiterhin', async () => {
+  // GET /shopping/webhook traegt die Adresse selbst - oft der ganze Zugang zu
+  // einem Home-Assistant- oder n8n-Endpunkt, siehe server/routes/shopping/
+  // catalog.ts. Sie faellt unter das Praefix /shopping (API_CACHE_WHITELIST)
+  // wie jede andere Liste - ohne eigene Ausnahme laege das Geheimnis
+  // unverschluesselt in der Cache-API des Geraets, ueber das Abmelden hinaus
+  // (CLEAR_API_CACHE leert nur beim naechsten Vorgang, nicht von selbst).
+  const env = loadSw({ withSession: true,
+    fetchImpl: async () => new MockResponse(JSON.stringify({ data: { url: 'https://example.com/hook' } }), { status: 200 }),
+  });
+  const webhook = new MockRequest(apiUrl('/shopping/webhook'), { method: 'GET' });
+  const { responded } = dispatchFetch(env, webhook);
+  assert.equal(responded, false, 'die Webhook-Adresse darf nicht in den API-Cache');
+
+  const items = new MockRequest(apiUrl('/shopping/1/items'), { method: 'GET' });
+  const itemsFetch = dispatchFetch(env, items);
+  assert.ok(itemsFetch.responded, 'die Artikel einer Liste bleiben offline lesbar');
+  assert.equal((await itemsFetch.result).status, 200);
+  const cache = await env.caches.open(await apiCacheName(env));
+  assert.ok(await cache.match(items), 'die Artikel-Antwort liegt im API-Cache');
+  assert.equal(await cache.match(webhook), undefined, 'die Webhook-Adresse liegt nicht daneben');
+});
+
 test('CLEAR_API_CACHE leert den API-Cache (Nutzerwechsel-Leak-Schutz)', async () => {
   const env = loadSw({ withSession: true,
     fetchImpl: async () => new MockResponse(JSON.stringify({ data: 'geheim' }), { status: 200 }),

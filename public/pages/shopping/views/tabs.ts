@@ -55,6 +55,9 @@ export function listToolsItems() {
       ? [{ action: 'import-meals', label: t('shopping.importMeals'), icon: 'utensils' }]
       : []),
     { action: 'send-list', label: t('shopping.sendList'), icon: 'mail' },
+    ...(state.shoppingWebhookConfigured
+      ? [{ action: 'send-webhook', label: t('shopping.sendWebhook'), icon: 'webhook' }]
+      : []),
     { separator: true },
     // Nur am Finger (layout.css): holt die Griffe der Handsortierung zurueck,
     // die dort sonst neben dem Mehr-Knopf an der Daumenkante lagen (R23, D13,

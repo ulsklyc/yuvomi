@@ -76,6 +76,7 @@ export const REFUSAL_MESSAGES: ReasonMap<string> = new Map<string, string>([
  */
 export const CASE_MESSAGES: ReasonMap<string> = new Map<string, string>([
   ['shopping_list_not_found', 'shopping.errorListGone'],
+  ['shopping_webhook_url_invalid', 'settings.shoppingWebhookUrlInvalid'],
   ['shopping_item_not_found', 'shopping.errorItemGone'],
   ['shopping_store_not_found', 'shopping.errorStoreGone'],
   // Ein Kuechenweg zur Liste, dessen Rueckgaengig nicht in eine Anfrage passt

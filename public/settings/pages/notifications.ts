@@ -157,6 +157,27 @@ function renderPage(container: HTMLElement, user: SettingsUser | null | undefine
       </div>
     </section>
     <section class="settings-section" id="notification-channels-section"></section>
+    ${user?.role === 'admin' ? `
+    <section class="settings-section" id="shopping-webhook-section">
+      <h2 class="settings-section__title">${t('settings.shoppingWebhookTitle')}</h2>
+      <p class="form-hint">${t('settings.shoppingWebhookDescription')}</p>
+      <!-- DER HAEUFIGSTE FALL STEHT HIER, NICHT ERST IM FEHLER-TOAST (Review zu
+           #2502): Home Assistant und ein eigenes n8n stehen im eigenen Netz, und
+           der SSRF-Schutz weist sie ohne NOTIFICATION_ALLOW_PRIVATE_NETWORK ab.
+           Das ist ein Deploy-Schalter, keine App-Einstellung - also eine
+           Vorbedingung, die der Admin VOR dem Eintragen wissen muss. -->
+      <p class="form-hint">${t('settings.shoppingWebhookPrivateNetworkHint')}</p>
+      <form id="shopping-webhook-form" novalidate>
+        <div class="settings-setting-row settings-setting-row--stacked">
+          <label class="settings-setting-row__label form-label" for="shopping-webhook-url">${t('settings.shoppingWebhookUrl')}</label>
+          <div class="settings-setting-row__control settings-form-actions">
+            <input type="url" id="shopping-webhook-url" class="form-input" placeholder="https://n8n.example.com/webhook/…" autocomplete="off">
+            <button type="submit" class="btn btn--primary">${t('common.save')}</button>
+          </div>
+          <p class="form-hint" id="shopping-webhook-status" role="status" aria-live="polite"></p>
+        </div>
+      </form>
+    </section>` : ''}
   `);
   renderChannelShell(container, user);
 }
@@ -502,11 +523,63 @@ async function setupChannelControls(container: HTMLElement, user: SettingsUser |
   }
 }
 
+/**
+ * Shopping webhook (admin only). The URL is a credential (#2502, review) and
+ * lives under its own admin route, not under /preferences.
+ *
+ * Wired up BEFORE the push section's `if (!pushSupported()) return` (#2509-
+ * Review, Punkt 3): this form has nothing to do with push, and the early
+ * return left it dead on any plain http:// home-network page or on iOS
+ * without the installed app - exactly the Home Assistant households this is
+ * for. A failed load also used to stay silent, with Save left enabled: an
+ * empty field submitted from there would have overwritten a stored URL with
+ * nothing. Save now starts disabled and only re-enables once the URL has
+ * loaded (or failed with its own sentence).
+ */
+async function setupShoppingWebhookForm(container: Element) {
+  const webhookForm = container.querySelector('#shopping-webhook-form');
+  if (!webhookForm) return;
+  const urlInput = webhookForm.querySelector('#shopping-webhook-url') as HTMLInputElement;
+  const statusEl = webhookForm.querySelector('#shopping-webhook-status') as HTMLElement;
+  const saveBtn = webhookForm.querySelector('button[type="submit"]') as HTMLButtonElement | null;
+  if (saveBtn) saveBtn.disabled = true;
+  try {
+    const webhook = await api.get('/shopping/webhook');
+    urlInput.value = webhook?.data?.url ?? '';
+  } catch (err) {
+    // KEIN `return` hier (Fund waehrend eines neuen Tests): Save wird unten
+    // wieder frei, aber ohne den Zuhoerer darunter tat ein Tipp darauf
+    // nichts - ein fehlgeschlagenes Laden liess sich nie beheben, ausser mit
+    // einem Neuaufbau der Seite.
+    statusEl.textContent = errorSentence(err, 'common.errorGeneric');
+  } finally {
+    if (saveBtn) saveBtn.disabled = false;
+  }
+  webhookForm.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    statusEl.textContent = '';
+    try {
+      await api.put('/shopping/webhook', { url: urlInput.value.trim() || null });
+      statusEl.textContent = t('settings.shoppingWebhookSaved');
+    } catch (err) {
+      // Hier stand `err?.body?.error`, was immer undefined ist: ApiError
+      // legt die Antwort unter `data` ab (public/api.js). Der Ausweg ist
+      // aber NICHT `err.data.error` - das waere der Text des Servers in
+      // der Oberflaeche (#1909, test:frontend-audit haelt diese Datei auf
+      // 0). Der Server benennt den Fall seit diesem Change mit
+      // `shopping_webhook_url_invalid`, und errorSentence() macht daraus
+      // den Satz der App.
+      statusEl.textContent = errorSentence(err, 'common.errorGeneric');
+    }
+  });
+}
+
 export async function render(container: HTMLElement, { user }: SettingsRenderParams = {}) {
   try {
     renderPage(container, user);
     window.lucide?.createIcons({ el: container });
     await setupChannelControls(container, user);
+    await setupShoppingWebhookForm(container);
 
     const toggle  = container.querySelector<HTMLInputElement>('#push-toggle')!;
     const status  = container.querySelector<HTMLElement>('#push-status')!;
@@ -622,4 +695,4 @@ export async function render(container: HTMLElement, { user }: SettingsRenderPar
 // DOM-Ausschnitt und damit ohne Browser pruefbar. Sie hat zwei Fehler getragen,
 // die ein Textguard nicht gesehen haette: ein verstecktes `type="email"`, das
 // das Absenden blockiert, und einen Hinweis, der beim Anlegen nie erscheint.
-export const __test = { updateProviderVisibility, setBlockActive, providerNotReady, channelDefaults, usesBaseUrl, readChannelForm, renderChannelList, setupChannelControls };
+export const __test = { updateProviderVisibility, setBlockActive, providerNotReady, channelDefaults, usesBaseUrl, readChannelForm, renderChannelList, setupChannelControls, setupShoppingWebhookForm };

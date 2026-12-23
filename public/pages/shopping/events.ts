@@ -8,6 +8,7 @@ import { t } from '/i18n.js';
 import { promptModal, confirmModal, refocusAfterRender } from '/components/modal.js';
 import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { isAlreadyDeleted } from '/utils/friendly-error.ts';
+import { showToast } from '/utils/toast-show.ts';
 import { shopState, state } from './state.ts';
 import { clearItems, checkedOf } from './sync.ts';
 import { tickedOpenStorageKey, collapsedCategoriesStorageKey } from './storage.ts';
@@ -24,6 +25,14 @@ import { reportError, reloadAfterGone } from './errors.ts';
 import { openSendListDialog } from './dialogs/send.ts';
 import { openPantryTransfer } from './dialogs/pantry-transfer.ts';
 import { toggleShoppingItem, deleteItemUndoable } from './item-actions.ts';
+
+// Ein Riegel pro Liste (#2509-Review, Should change), nicht pro Element: das
+// Ueberlaufmenue wird bei jedem Oeffnen neu gezeichnet, ein zweiter Klick nach
+// dem Schliessen und erneuten Oeffnen traefe also ein neues Element, an dem
+// nichts von der laufenden Anfrage stuende. Die bis zu 8 Sekunden, die
+// `send-webhook` braucht, sind sonst ohne jede Rueckmeldung, und ein erneuter
+// Klick in der Zwischenzeit sendet ein zweites Mal.
+const sendingWebhookListIds = new Set<number>();
 
 export function wireListContentEvents(container: HTMLElement) {
   // Delegations-Wurzel ist der Modul-Root, nicht #list-content: die Aktionen der
@@ -143,6 +152,31 @@ export function wireListContentEvents(container: HTMLElement) {
 
     if (action === 'send-list') {
       await openSendListDialog(container);
+    }
+
+    if (action === 'send-webhook') {
+      const listId = state.activeListId;
+      if (listId == null) return;
+      if (sendingWebhookListIds.has(listId)) return;
+      sendingWebhookListIds.add(listId);
+      try {
+        const result = await api.post(`/shopping/${listId}/send-webhook`, {});
+        showToast(t('shopping.sendWebhookSent', { count: result.data?.items ?? 0 }), 'default');
+      } catch (err: any) {
+        // `err.data`, NICHT `err.body` (Review zu #2502): ApiError legt die
+        // Antwort unter `data` ab (public/api.js). Ueber `body` gelesen war der
+        // Grund immer undefined, und "nichts offen" wie "nicht eingerichtet"
+        // bekamen beide den allgemeinen Satz. Gleiche Form wie der
+        // Mail-Versand oben.
+        const byReason: Record<string, string> = {
+          nothing_open: 'shopping.sendListEmpty',
+          shopping_webhook_unconfigured: 'shopping.sendWebhookUnconfigured',
+          shopping_webhook_private_network: 'shopping.sendWebhookPrivateNetwork',
+        };
+        showToast(t(byReason[err.data?.reason] ?? 'shopping.sendWebhookError'), 'warning');
+      } finally {
+        sendingWebhookListIds.delete(listId);
+      }
     }
 
     // ---- Liste duplizieren (#1103) ----
