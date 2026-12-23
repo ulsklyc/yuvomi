@@ -2314,6 +2314,12 @@
   gap: var(--space-3) var(--space-2);
 }
 
+/* The message stands behind its field, also between date and time: the time
+ * still fills its place beside the date instead of the next line. */
+.cal-when.form-field--error {
+  grid-auto-flow: row dense;
+}
+
 .cal-when__label {
   margin-bottom: 0;
 }

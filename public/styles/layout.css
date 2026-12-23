@@ -9296,6 +9296,9 @@ textarea::placeholder {
 
 .form-field--error .form-field__error {
   display: flex;
+  /* In a grid of several fields the message takes a line of its own: in a
+   * column it would widen that column and move the fields after it. */
+  grid-column: 1 / -1;
 }
 
 /* Pulse-Animation bei wiederholtem Fehler */

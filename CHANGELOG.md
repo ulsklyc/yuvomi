@@ -60,6 +60,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Yuvomi now asks for the same changes again, up to three times for each event. After that the
   event no longer holds back the calendar: Yuvomi tries it on its own in every sync, keeps the
   version it already has, and the calendar settings say how many events are missing.
+- **An error message in a form no longer squeezes the fields beside it.** When an event ended before
+  it began, the message pushed the date and time fields together until they could not be read or
+  corrected. When the shares of a split expense did not add up, one person's share moved under the
+  message of another. The message now has a line of its own, and the fields stay where they are.
 
 ## [2.101.1] - 2026-12-23
 
