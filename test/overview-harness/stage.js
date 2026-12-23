@@ -58,6 +58,24 @@ export async function withGlobals(values, fn) {
   }
 }
 
+/**
+ * Der Aufbau eines Harness: scheitert er (schon das erste Zeichnen wirft), raeumt `cleanUp` ab,
+ * bevor der Fehler weitergeht. Ohne das blieben Buehne, Globals und Rechte stehen, die naechsten
+ * Faelle derselben Datei fielen mit, und die Ursache stuende nur im ersten.
+ * @template T
+ * @param {() => void | Promise<void>} cleanUp
+ * @param {() => T | Promise<T>} build
+ * @returns {Promise<T>}
+ */
+export async function orCleanUp(cleanUp, build) {
+  try {
+    return await build();
+  } catch (err) {
+    await cleanUp();
+    throw err;
+  }
+}
+
 /** Ein Ereignis als schlichtes Objekt: `type` und die Angaben aus `init` (die Buehne kennt kein `Event`). */
 export class PlainEvent {
   /** @param {string} type @param {Record<string, unknown>} [init] */

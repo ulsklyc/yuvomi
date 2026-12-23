@@ -21,7 +21,7 @@
  * registrieren test/test-browser-loader.mjs selbst.
  */
 import { setPermissions, clearPermissions } from '../public/permissions.ts';
-import { apiStub, installGlobals, settle, stage } from './overview-harness/stage.js';
+import { apiStub, installGlobals, settle, stage, orCleanUp } from './overview-harness/stage.js';
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeElement */
 /** @typedef {import('./overview-harness/stage.js').StageOptions} StageOptions */
@@ -80,14 +80,22 @@ export async function renderRewards({
     __apiStub: { ...api.stub, delete: async () => ({ data: {} }) },
     __openModal: () => {},
   });
-  setPermissions({ admin: false, modules: { rewards: access }, widgets: {}, capabilities: {} });
-  const { render, update, __test } = /** @type {any} */ (await import('../public/pages/rewards/index.ts'));
-  Object.assign(__test.state, {
-    tab: 'overview', ledgerFilter: null, overview: null, catalog: [], ledger: [], recentLedger: null,
-    redemptions: [], money: null, prevBalances: new Map(), displayPeople: [],
+  const restore = () => {
+    clearPermissions();
+    restoreHooks();
+    s.restore();
+  };
+  const { update, __test } = await orCleanUp(restore, async () => {
+    setPermissions({ admin: false, modules: { rewards: access }, widgets: {}, capabilities: {} });
+    const { render, update, __test } = /** @type {any} */ (await import('../public/pages/rewards/index.ts'));
+    Object.assign(__test.state, {
+      tab: 'overview', ledgerFilter: null, overview: null, catalog: [], ledger: [], recentLedger: null,
+      redemptions: [], money: null, prevBalances: new Map(), displayPeople: [],
+    });
+    await render(/** @type {any} */ (container), { user });
+    await settle(40);
+    return { update, __test };
   });
-  await render(/** @type {any} */ (container), { user });
-  await settle(40);
   return {
     container, doc: s.doc, asked: api.asked, sent, stage: s, state: __test.state, update,
     /** Der Kontext-FAB der Seite (Pflicht). */
@@ -107,11 +115,7 @@ export async function renderRewards({
       await settle(40);
       return /** @type {FakeElement} */ (el);
     },
-    restore() {
-      clearPermissions();
-      restoreHooks();
-      s.restore();
-    },
+    restore,
   };
 }
 
