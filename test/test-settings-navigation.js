@@ -3889,9 +3889,9 @@ test('R19: das Kuechenblatt spricht den Zeilen-Dialekt der Einstellungen', async
   const src = await readFile(new URL('../public/settings/pages/modules-kitchen.ts', import.meta.url), 'utf8');
   const meals = src.slice(src.indexOf("settings.sectionMeals"), src.indexOf("settings.recipeProvidersTitle"));
   assert.match(meals, /class="row-carrier settings-group meal-type-toggles" id="meal-type-toggles"/);
-  assert.match(meals, /settingSwitchRowHtml\(\{/, 'die Schalter als Zeilen der Gruppe');
+  assert.match(meals, /settingSwitchRowTemplate\(\{/, 'die Schalter als Zeilen der Gruppe');
   assert.match(meals, /class="row-carrier settings-group meal-type-names" id="meal-type-names"/);
-  assert.match(meals, /settingRowHtml\(\{\s*label: builtInMealTypeLabel\(mealType\),\s*labelFor: `meal-name-\$\{mealType\}`/, 'Etikett links, Feld rechts');
+  assert.match(meals, /settingRowTemplate\(\{\s*label: builtInMealTypeLabel\(mealType\),\s*labelFor: `meal-name-\$\{mealType\}`/, 'Etikett links, Feld rechts');
   assert.doesNotMatch(meals, /class="settings-card"|class="form-field"|class="form-label"/, 'keine Karte und kein gestapeltes Feld mehr');
   assert.match(meals, /settings-group__footer">\$\{t\('settings\.mealTypesHint'\)\}/, 'der Hinweis als Gruppenfuss');
 });
@@ -3900,195 +3900,11 @@ test('R19: das Kuechenblatt spricht den Zeilen-Dialekt der Einstellungen', async
 // #1997: eine spaete Erfolgsantwort schliesst nur ihren EIGENEN Dialog
 // -------------------------------------------------------------------------
 
-// Kommt die Antwort erst, nachdem der Nutzer den Dialog geschlossen und einen
-// anderen geoeffnet hat, darf das force-Schliessen nur den eigenen treffen. Ob
-// der Slot noch denselben Dialog haelt, entscheidet closeModal({ context }) in
-// components/modal.js (am echten Modul gemessen in test-modal-dead-time.js);
-// hier zaehlt die Verdrahtung: beide Dialoge der Rezeptquellen reichen den
-// Kontext von VOR der Anfrage hinein. Gefahren wird je Weg der echte
-// Submit-Handler an einem Attrappen-Panel; die Anfrage wechselt den Kontext.
-test('#1997: Rezeptquellen - Konto anlegen und Link aendern schliessen nur mit dem Kontext von VOR der Anfrage', async () => {
-  const { __test: kitchen } = await import('../public/settings/pages/modules-kitchen.ts');
-  const { recipeProviders } = await import('/api.js');
-  const vorher = { createAccount: recipeProviders.createAccount, updateAccount: recipeProviders.updateAccount, window: globalThis.window };
-  const toasts = [];
-  globalThis.window = { ...(vorher.window ?? {}), yuvomi: { showToast: (text, kind) => toasts.push([text, kind]) } };
-
-  /** Oeffnet den Dialog ueber den Modal-Stub; liefert den Submit von `formSel`. */
-  const dialog = async (oeffne, formSel, werte) => {
-    let opts = null;
-    globalThis.__openModal = (o) => { opts = o; };
-    try { await oeffne(); } finally { delete globalThis.__openModal; }
-    assert.ok(opts, 'der Dialog wurde geoeffnet');
-    const handlers = {};
-    const els = {};
-    const el = (sel) => {
-      els[sel] ??= {
-        value: '', hidden: false, textContent: '',
-        addEventListener(type, fn) { handlers[`${sel}:${type}`] = fn; },
-        ...werte[sel],
-      };
-      return els[sel];
-    };
-    opts.onSave({ querySelector: el, querySelectorAll: () => [], addEventListener() {} });
-    return () => handlers[`${formSel}:submit`]({ preventDefault() {} });
-  };
-  const klicks = {};
-  const container = {
-    querySelector: (sel) => (sel === '#recipe-provider-add-account-btn'
-      ? { addEventListener(type, fn) { klicks[type] = fn; } }
-      : null),
-    querySelectorAll: () => [],
-  };
-  const WEGE = [
-    ['Konto anlegen', () => dialog(() => { kitchen.bindProviderAddButton(/** @type {any} */ (container)); klicks.click(); }, '#recipe-provider-add-form', {
-      '#recipe-provider-select': { value: 'mealie' }, '#recipe-provider-name': { value: 'Kueche' },
-      '#recipe-provider-url': { value: 'https://mealie.example' }, '#recipe-provider-external-url': { value: '' },
-      '#recipe-provider-token': { value: 'test-token' },
-    })],
-    ['Link aendern', () => dialog(() => kitchen.openProviderLinkModal({ id: 4, provider: 'mealie', externalUrl: '' }, async () => {}),
-      '#recipe-provider-link-form', { '#recipe-provider-link-external-url': { value: 'https://cook.example' } })],
-  ];
-  try {
-    for (const [name, vorbereiten] of WEGE) {
-      const ausloesen = await vorbereiten();
-      toasts.length = 0;
-      let kontext = 'eigener-dialog';
-      const geschlossen = [];
-      const geschrieben = [];
-      globalThis.__modalContextId = () => kontext;
-      globalThis.__closeModal = (opts) => { geschlossen.push(opts); };
-      const schreibe = (verb) => async () => { geschrieben.push(verb); kontext = 'ein-anderer-dialog'; return { data: {} }; };
-      recipeProviders.createAccount = schreibe('createAccount');
-      recipeProviders.updateAccount = schreibe('updateAccount');
-      try {
-        await ausloesen();
-        assert.equal(geschrieben.length, 1, `${name}: der Weg schreibt`);
-        assert.equal(toasts.some(([, art]) => art === 'danger'), false, `${name}: der Erfolg ist kein Fehler (${JSON.stringify(toasts)})`);
-        assert.equal(geschlossen.length, 1, `${name}: genau ein Schliessen (${JSON.stringify(geschlossen)})`);
-        assert.equal(geschlossen[0].force, true, `${name}: force wie bisher`);
-        assert.equal(geschlossen[0].context, 'eigener-dialog',
-          `${name}: geschlossen wird ohne den Kontext von vor der Anfrage - die spaete Antwort traefe den Dialog, der jetzt offen ist`);
-      } finally {
-        delete globalThis.__modalContextId;
-        delete globalThis.__closeModal;
-      }
-    }
-  } finally {
-    recipeProviders.createAccount = vorher.createAccount;
-    recipeProviders.updateAccount = vorher.updateAccount;
-    globalThis.window = vorher.window;
-  }
-});
-
 // -------------------------------------------------------------------------
 // #1909: die Rezeptdienste sagen den Satz der App, nie den des Servers
 // -------------------------------------------------------------------------
 
-// Bis dahin zeigte jeder gescheiterte Weg des Kuechenblatts `err.message` -
-// den englischen Text des Servers ("Base URL must start with http(s)://")
-// oder den des Browsers. Gefahren werden die ECHTEN Handler bis in ihr catch:
-// ein Fall mit `reason` wird sein Satz, alles andere der allgemeine Satz der
-// Stelle. Ein Konto, das ein anderer Admin inzwischen entfernt hat, laesst die
-// Liste frisch kommen, und sein Loeschen gilt als erledigt.
-const SERVER_SATZ = 'English text of the server';
-const absage = (status, reason) => Object.assign(new Error(SERVER_SATZ), {
-  status, data: reason ? { error: SERVER_SATZ, code: status, reason } : { error: SERVER_SATZ, code: status },
-});
-const KONTO_WEG = () => absage(404, 'recipe_providers_account_not_found');
-
-test('#1909: Rezeptdienst anlegen und Link aendern - der Satz zum Fall, sonst der allgemeine, nie der Servertext', async () => {
-  const { __test: kitchen } = await import('../public/settings/pages/modules-kitchen.ts');
-  const { recipeProviders } = await import('/api.js');
-  const vorher = { createAccount: recipeProviders.createAccount, updateAccount: recipeProviders.updateAccount, window: globalThis.window };
-  const toasts = [];
-  globalThis.window = { ...(vorher.window ?? {}), yuvomi: { showToast: (text, kind) => toasts.push([text, kind]) } };
-
-  const dialog = async (oeffne, formSel, fehlerSel, werte) => {
-    let opts = null;
-    globalThis.__openModal = (o) => { opts = o; };
-    try { await oeffne(); } finally { delete globalThis.__openModal; }
-    const handlers = {};
-    const els = {};
-    const el = (sel) => {
-      els[sel] ??= { value: '', hidden: true, textContent: '', addEventListener(type, fn) { handlers[`${sel}:${type}`] = fn; }, ...werte[sel] };
-      return els[sel];
-    };
-    opts.onSave({ querySelector: el, querySelectorAll: () => [], addEventListener() {} });
-    return { senden: () => handlers[`${formSel}:submit`]({ preventDefault() {} }), fehler: el(fehlerSel) };
-  };
-  const klicks = {};
-  const container = {
-    querySelector: (sel) => (sel === '#recipe-provider-add-account-btn' ? { addEventListener(type, fn) { klicks[type] = fn; } } : null),
-    querySelectorAll: () => [],
-  };
-  let nachgeladen = 0;
-  const anlegen = () => dialog(() => { kitchen.bindProviderAddButton(/** @type {any} */ (container)); klicks.click(); }, '#recipe-provider-add-form', '#recipe-provider-add-error', {
-    '#recipe-provider-select': { value: 'mealie' }, '#recipe-provider-name': { value: 'Kueche' },
-    '#recipe-provider-url': { value: 'https://mealie.example' }, '#recipe-provider-external-url': { value: '' },
-    '#recipe-provider-token': { value: 'test-token' },
-  });
-  const link = () => dialog(() => kitchen.openProviderLinkModal({ id: 4, provider: 'mealie', externalUrl: '' }, async () => { nachgeladen += 1; }),
-    '#recipe-provider-link-form', '#recipe-provider-link-error', { '#recipe-provider-link-external-url': { value: 'cook.example' } });
-
-  const FAELLE = [
-    [anlegen, absage(400, 'recipe_providers_url_invalid'), 'settings.recipeProviderErrorUrlInvalid'],
-    [anlegen, absage(400, 'recipe_providers_external_url_invalid'), 'settings.recipeProviderErrorExternalUrlInvalid'],
-    [anlegen, absage(400, 'recipe_providers_private_network'), 'settings.recipeProviderErrorPrivateNetwork'],
-    [anlegen, absage(502, 'recipe_providers_connection_failed'), 'settings.recipeProviderErrorConnectionFailed'],
-    [anlegen, absage(409, 'recipe_providers_account_exists'), 'settings.recipeProviderErrorAccountExists'],
-    [anlegen, absage(400), 'common.errorGeneric'],
-    [anlegen, new TypeError('Failed to fetch'), 'common.errorGeneric'],
-    [link, absage(400, 'recipe_providers_external_url_invalid'), 'settings.recipeProviderErrorExternalUrlInvalid'],
-    [link, absage(400), 'common.errorGeneric'],
-    [link, new TypeError('Failed to fetch'), 'common.errorGeneric'],
-  ];
-  try {
-    for (const [weg, fehler, satz] of FAELLE) {
-      const { senden, fehler: zeile } = await weg();
-      const wurf = async () => { throw fehler; };
-      recipeProviders.createAccount = wurf;
-      recipeProviders.updateAccount = wurf;
-      const geschlossen = [];
-      globalThis.__closeModal = (o) => { geschlossen.push(o); };
-      try {
-        await senden();
-      } finally {
-        delete globalThis.__closeModal;
-      }
-      const name = `${weg === anlegen ? 'Anlegen' : 'Link'} / ${fehler.data?.reason ?? fehler.message}`;
-      assert.equal(zeile.textContent, satz, `${name}: die Fehlerzeile sagt den Satz der App`);
-      assert.equal(zeile.hidden, false, `${name}: die Fehlerzeile steht`);
-      assert.equal(geschlossen.length, 0, `${name}: der Dialog bleibt offen`);
-    }
-
-    // Das Konto ist weg, waehrend sein Link-Dialog offen war: an ihm ist nichts
-    // mehr zu aendern. Der Dialog geht zu (mit seinem Kontext), der Toast sagt
-    // warum, die Liste kommt frisch.
-    const { senden, fehler: zeile } = await link();
-    recipeProviders.updateAccount = async () => { throw KONTO_WEG(); };
-    toasts.length = 0;
-    nachgeladen = 0;
-    const geschlossen = [];
-    globalThis.__modalContextId = () => 'link-dialog';
-    globalThis.__closeModal = (o) => { geschlossen.push(o); };
-    try {
-      await senden();
-    } finally {
-      delete globalThis.__closeModal;
-      delete globalThis.__modalContextId;
-    }
-    assert.deepEqual(toasts, [['settings.recipeProviderErrorAccountGone', 'danger']]);
-    assert.equal(nachgeladen, 1, 'die Liste kommt frisch');
-    assert.equal(geschlossen.length, 1, 'der Dialog geht zu');
-    assert.equal(geschlossen[0].context, 'link-dialog', 'mit dem Kontext von vor der Anfrage (#1997)');
-    assert.equal(zeile.hidden, true, 'keine Fehlerzeile in einem Dialog, der zugeht');
-  } finally {
-    recipeProviders.createAccount = vorher.createAccount;
-    recipeProviders.updateAccount = vorher.updateAccount;
-    globalThis.window = vorher.window;
-  }
-});
+// Die Dialoge der Rezeptdienste (spaete Antwort, Satz zum Fall): test:settings-module-sheets-browser.
 
 // Was die Karte eines Rezeptdienstes sagt, wenn Sync, Schalter oder Loeschen scheitern, und die
 // Ursache des letzten Fehlschlags: test-settings-components-browser.js.

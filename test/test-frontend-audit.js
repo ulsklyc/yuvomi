@@ -19434,8 +19434,8 @@ function rendererIn(lines) {
 /**
  * Rueckrufe, die als PARAMETER hereinkommen und abgewartet werden (#1083).
  *
- * `renderProviderAccount(container, account, refresh)` in modules-kitchen.ts
- * bekommt `loadProviderAccounts` unter dem Namen `refresh`, und der Link-Dialog
+ * `renderProviderAccount(container, account, refresh)` in modules-kitchen.ts (bis
+ * Phase 4) bekam `loadProviderAccounts` unter dem Namen `refresh`, und der Link-Dialog
  * schliesst und wartet dann `await refresh()` ab - das leert die Kontenliste und
  * baut sie neu. `AWAIT_RUECKRUF` kennt nur `on…`-Namen und `opts.…`, ein
  * gewoehnlicher Name fiel durch (Review zu #1070).
