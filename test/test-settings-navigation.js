@@ -4696,6 +4696,27 @@ test('Live-folder settings follow DMS administration and expose personal credent
   assert.doesNotMatch(source, /value="\$\{account\.api_token/);
 });
 
+// #3591: dieselbe Antwort auf ein Speichern ist kein "Gespeichert".
+for (const broken of [null, {}]) {
+  test(`#3591: savePreferences - eine Antwort ohne data (${JSON.stringify(broken)}) ist ein Fehler und verwirft den Cache`, async () => {
+    const { getPreferences, savePreferences, resetPreferencesCache } = await import('../public/settings/preferences-cache.ts');
+    const g = /** @type {any} */ (globalThis);
+    const prev = g.__apiStub;
+    let asked = 0;
+    g.__apiStub = { get: async () => { asked += 1; return { data: {} }; }, put: async () => broken };
+    resetPreferencesCache();
+    try {
+      await getPreferences();
+      await assert.rejects(savePreferences({ week_start: 'monday' }), /preferences_unreadable/);
+      await getPreferences();
+      assert.equal(asked, 2, 'nach dem Fehlschlag wird neu gelesen');
+    } finally {
+      g.__apiStub = prev;
+      resetPreferencesCache();
+    }
+  });
+}
+
 // #3553: eine 200-Antwort ohne lesbaren `data` (z.B. ein unlesbarer Rumpf,
 // etwa die Login-Seite eines Proxys) ist ein Ladefehler der Praeferenzen,
 // kein leeres Objekt - sonst speichert das naechste Haekchen die erfundene

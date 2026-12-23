@@ -746,7 +746,7 @@ test('service worker knows every supported locale file', () => {
   // (CACHE_LOCALE) - und der Worker nimmt nur an, was in APP_LOCALES steht.
   // Seit dem Build (Phase 1a, Abschnitt D) schreibt Vite beide Listen in
   // dist/sw.js (`self.__LOCALES__`, `self.__PRECACHE__`); gelesen wird das Artefakt.
-  const i18n = read('../public/i18n.js');
+  const i18n = read('../public/i18n.ts');
   const sw = readDist('sw.js');
   const supportedLocales = [...i18n.match(/SUPPORTED_LOCALES\s*=\s*\[([^\]]+)\]/)?.[1].matchAll(/'([^']+)'/g)].map((match) => match[1]);
   const localeFiles = readdirSync(new URL('../public/locales/', import.meta.url))
@@ -797,11 +797,11 @@ test('an announced update stops the router from loading further page modules (#6
 });
 
 test('runtime locale changes keep language and writing direction synchronized', () => {
-  const i18n = read('../public/i18n.js');
+  const i18n = read('../public/i18n.ts');
   const router = routerSource();
 
   assert.match(i18n, /const RTL_LOCALES\s*=\s*new Set\(\[['"]ar['"],\s*['"]fa['"]\]\)/);
-  assert.match(i18n, /function applyDocumentLocale\(locale\)/);
+  assert.match(i18n, /function applyDocumentLocale\(locale: string\)/);
   assert.match(i18n, /document\.documentElement\.lang\s*=\s*locale/);
   assert.match(i18n, /document\.documentElement\.dir\s*=\s*RTL_LOCALES\.has\(locale\)\s*\?\s*['"]rtl['"]\s*:\s*['"]ltr['"]/);
   assert.equal((i18n.match(/applyDocumentLocale\(/g) || []).length, 3);
@@ -869,7 +869,7 @@ test('Suche und Einklappen der Seitenleiste folgen dem Sprachwechsel', async () 
 });
 
 test('install prompt waits for initial translations before rendering text', () => {
-  const i18n = read('../public/i18n.js');
+  const i18n = read('../public/i18n.ts');
   const prompt = read('../public/components/yuvomi-install-prompt.js');
 
   assert.match(i18n, /export function whenI18nReady/);
@@ -1957,7 +1957,7 @@ test('das Kopfband faehrt im selben Anpassen-Zyklus wie die Kacheln (#740)', () 
   // deshalb die KOPPLUNG, nicht die Existenz des Knopfes.
   // JEDER dieser PUTs, nicht irgendeiner: es gibt zwei (Speichern und
   // Ruecknahme), und ein Guard, dem einer genuegt, ist blind fuer den anderen.
-  const widgetPuts = [...source.matchAll(/api\.put\('\/preferences',\s*\{[^}]*dashboard_widgets[^}]*\}/g)]
+  const widgetPuts = [...source.matchAll(/savePreferences\(\{[^}]*dashboard_widgets[^}]*\}/g)]
     .map((m) => m[0]);
   assert.ok(widgetPuts.length >= 2,
     `Nur ${widgetPuts.length} dashboard_widgets-PUTs gefunden - das Muster greift nicht mehr`);
@@ -17525,8 +17525,8 @@ test('das Aufgabenmodul zaehlt sein Badge nicht selbst (#868)', () => {
  * Guard-Ebene: Struktur (aus dem Quelltext gelesen).
  */
 test('die Zaehler-Meldung haengt am Schreiben, nicht am Rendern (#868)', () => {
-  const api = read('../public/api.js');
-  const fn = /function notifyCountedMutation\(path\)[\s\S]*?\n\}/.exec(api);
+  const api = read('../public/api.ts');
+  const fn = /function notifyCountedMutation\(path: string\)[\s\S]*?\n\}/.exec(api);
   assert.ok(fn, 'notifyCountedMutation ist nicht mehr auffindbar');
   assert.match(fn[0], /invalidateModuleCounts/,
     'die Meldung erreicht den Zaehlstand nicht');
@@ -20216,7 +20216,7 @@ test('withoutHtmlComments liest Kommentare wie der Browser', () => {
  */
 test('jeder Wechsel des handelnden Kontos leert den API-Cache', () => {
   const WECHSEL = [
-    { datei: '../public/api.js', was: 'Abmelden und Sitzungsende' },
+    { datei: '../public/api.ts', was: 'Abmelden und Sitzungsende' },
     { datei: '../public/router.ts', was: 'der Rueckweg auf die Anmeldeseite' },
     { datei: '../public/pages/pair-display/index.ts', was: 'die Kopplung eines Wandtabletts' },
   ];
@@ -21985,7 +21985,7 @@ function countServerTextReads(source) {
 
 // Wer den Satz BAUT, liest den Text des Servers zu Recht.
 const SERVER_TEXT_OWNERS = new Set([
-  'api.js',                    // setzt `message` und `data.error` des ApiError
+  'api.ts',                    // setzt `message` und `data.error` des ApiError
   'utils/friendly-error.ts',   // isServiceWorkerOffline erkennt am `data.error` das Offline-Signal von sw.js
 ]);
 

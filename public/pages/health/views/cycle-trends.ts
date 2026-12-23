@@ -358,10 +358,10 @@ function symptomIntensityTrendChartMarkup(trend: ReturnType<typeof symptomIntens
   return simpleLineChartMarkup({
     points: trend.map((e) => ({ date: e.date, value: e.intensity })),
     titleText: symptomLabel,
-    formatPointTooltip: (p) => `${dateText(p.date)}: ${t(symptomIntensityLabelKey(p.value))}`,
-    formatTableValue: (v) => t(symptomIntensityLabelKey(v)),
+    formatPointTooltip: (p) => `${dateText(p.date)}: ${t(symptomIntensityLabelKey(p.value)!)}`,
+    formatTableValue: (v) => t(symptomIntensityLabelKey(v)!),
     tableHeader: t('health.cycle.trends.severity'),
-    formatTick: (val) => (Number.isInteger(val) && val >= 1 && val <= 3 ? t(symptomIntensityLabelKey(val)) : ''),
+    formatTick: (val) => (Number.isInteger(val) && val >= 1 && val <= 3 ? t(symptomIntensityLabelKey(val)!) : ''),
     yDomain: [1, 3],
   });
 }

@@ -854,6 +854,38 @@ test('normaliser: a random id is named by its order, not by the stream it came f
   }
 });
 
+test('normaliser: a computed-style label reads a form id from the attribute, not a field named id (#3323)', { skip: !SHARED }, async () => {
+  const context = await browser.createBrowserContext();
+  try {
+    const { page } = await openComponentPage(
+      { baseUrl: golden.baseUrl, context, cookies: [] },
+      { locale: LOCALE, signedIn: false, frozenNow: FROZEN_NOW },
+    );
+    const styles = /** @type {string} */ (await page.evaluate(`(() => {
+      const root = document.getElementById('component-root');
+      root.replaceChildren();
+      const form = document.createElement('form');
+      form.setAttribute('id', 'worker-form');
+      form.className = 'worker-form';
+      const field = document.createElement('input');
+      field.name = 'id';
+      form.append(field);
+      const plain = document.createElement('form');
+      plain.className = 'nameless-form';
+      const plainField = document.createElement('input');
+      plainField.name = 'id';
+      plain.append(plainField);
+      root.append(form, plain);
+      return (${serializeComputedStyle.toString()})(['display'], []);
+    })()`));
+    assert.match(styles, /^ {2}form#worker-form\.worker-form$/m);
+    assert.match(styles, /^ {2}form\.nameless-form$/m);
+    assert.ok(!styles.includes('[object '), 'no clobbered DOM property appears in a label');
+  } finally {
+    await context.close();
+  }
+});
+
 test('widths: the notes masters see every column step of notes.css (#3274)', { skip: UPDATE || !SHARED }, () => {
   // The grid steps by its container (public/styles/notes.css, `@container notes-page`):
   // 2 columns from 520 px, 3 from 720, 4 from 1200. A state per step range, or a mutant on

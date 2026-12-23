@@ -597,7 +597,7 @@ function syncAddAction() {
   setPageFabAction(fab, {
     hidden: !add,
     label: addLabel,
-    dockLabel: add ? t(caps.label) : (fab.dataset.dockLabel || t('newLabel.budget')),
+    dockLabel: add ? t(caps.label!) : (fab.dataset.dockLabel || t('newLabel.budget')),
   });
   // Den Titel mit dem Kuerzel zieht setPageFabAction mit dem aria-label nach.
 }
