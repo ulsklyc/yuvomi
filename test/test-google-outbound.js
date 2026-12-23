@@ -39,6 +39,7 @@ const db = dbmod.get();
 const { __test, disconnect, sync, flushOutbound } = await import('../server/services/google-calendar.js');
 const { default: calendarRouter } = await import('../server/routes/calendar.js');
 const { createCalendarApp } = await import('./calendar-app.js');
+const { writeDefaultAssignees } = await import('../server/services/default-assignees.js');
 const { shiftDateKey, todayKey } = await import('../server/utils/timezone.js');
 
 db.prepare("INSERT INTO users (username, display_name, password_hash, role) VALUES ('admin','Admin','x','admin')").run();
@@ -2393,6 +2394,55 @@ test('#3529: gelingt eine Serie, solange der Token noch auf sie wartet, braucht 
   items[0] = SERIES;
   await sync({ createCalendar: () => calendar });
   assert.equal(__test.getSyncToken(db, 'primary'), 'token-3529');
+});
+
+/** Laesst `during` in der ersten Atempause des Uebernehmens laufen: nach 50 von `count` Terminen. */
+async function inPause(count, during) {
+  selectPrimary();
+  const items = Array.from({ length: count }, (_, i) => inboundItem(`gev-${i}`));
+  const calendar = fakeInboundCalendar([]);
+  let written = null;
+  calendar.events.list = async () => {
+    setImmediate(() => {
+      written = db.prepare("SELECT COUNT(*) FROM calendar_events WHERE external_source = 'google'").pluck().get();
+      during();
+    });
+    return { data: { items, nextSyncToken: 'token-neu' } };
+  };
+  await sync({ createCalendar: () => calendar });
+  assert.equal(written, 50, 'andere Anfragen kommen dazwischen an die Reihe');
+  return db.prepare("SELECT COUNT(*) FROM calendar_events WHERE external_source = 'google'").pluck().get();
+}
+
+test('#3529: ein grosser Abruf gibt dem Server alle 50 Termine Luft und uebernimmt trotzdem alles', async () => {
+  assert.equal(await inPause(120, () => {}), 120);
+  assert.equal(__test.getSyncToken(db, 'primary'), 'token-neu');
+});
+
+test('#3529: was in einer Atempause geloescht wird, legt der Rest des Abrufs nicht wieder an', async () => {
+  await inPause(120, () => __test.queueEventDeletion(db, { external_calendar_id: 'gev-100', external_source: 'google', target_google_calendar_id: 'primary', calendar_ref_id: null }));
+  assert.equal(mirrored('gev-100'), undefined);
+  assert.ok(mirrored('gev-101'));
+});
+
+test('#3529: eine in der Atempause gewaehlte Standard-Person gilt fuer den Rest des Abrufs', async () => {
+  const person = db.prepare('SELECT id FROM users ORDER BY id LIMIT 1').pluck().get();
+  await inPause(120, () => {
+    const ref = db.prepare("SELECT id FROM external_calendars WHERE source = 'google' AND external_id = 'primary'").pluck().get();
+    writeDefaultAssignees(db, 'calendar', ref, [person]);
+  });
+  const assigned = (/** @type {string} */ id) => db.prepare('SELECT user_id FROM event_assignments WHERE event_id = ?').pluck().all(mirrored(id).id);
+  assert.deepEqual([assigned('gev-10'), assigned('gev-60')], [[], [person]]);
+});
+
+test('#3529: in einer Atempause abgewaehlt oder getrennt, kommt nichts mehr dazu und kein Token wird gesetzt', async () => {
+  assert.equal(await inPause(120, () => __test.setCalendarEnabled(db, 'primary', false)), 0);
+  assert.equal(__test.getSyncToken(db, 'primary'), null);
+  assert.equal(failedEvents(), null);
+  await inPause(120, () => db.prepare("INSERT OR REPLACE INTO sync_config (key, value) VALUES ('google_refresh_token', 'andere')").run());
+  assert.equal(mirrored('gev-50'), undefined);
+  assert.equal(__test.getSyncToken(db, 'primary'), null);
+  assert.equal(db.prepare("SELECT value FROM sync_config WHERE key = 'google_last_sync'").pluck().get(), undefined, 'der Lauf zaehlt nicht als gelungen');
 });
 
 test('#3529: ein nachgeholter Einzeltermin laesst den Token stehen und traegt Kalender und Zone', async () => {

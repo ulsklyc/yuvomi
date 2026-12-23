@@ -30,6 +30,10 @@ import { processPendingDeletions, processPendingUpdates, uploadLocalEvents } fro
 
 const log = createLogger('Google');
 
+// better-sqlite3 ist synchron: ein ganzer Abruf mit Tausenden Terminen hielte
+// sonst jede andere Anfrage auf. Wie YIELD_EVERY in caldav-sync/run.js (#519).
+const YIELD_EVERY = 50;
+
 /**
  * Bidirektionaler Sync.
  * Inbound:  Google → lokale DB (Upsert via external_calendar_id)
@@ -151,16 +155,25 @@ async function runSync(conn, createCalendar) {
     // Während des Lesens abgewählt: seine Termine sind schon gelöscht.
     if (!enabledCalendarIds(conn).includes(calendarId)) continue;
 
-    /** @param {any[]} list @param {boolean} [fullResync] */
-    const upsert = (list, fullResync = false) => upsertGoogleEvents(
-      conn, list, calRefId, calColor, eventColorMap, { fullResync, timeMax, calTimeZone },
-    );
     // Google liefert nur Änderungen seit dem Token: ein Termin, dessen Upsert
     // scheitert, käme nach dem Vorrücken nie wieder. Der Token wartet deshalb,
     // aber höchstens MAX_EVENT_ATTEMPTS Läufe je Termin (#3529) - sonst hielte
     // ein nie speicherbarer Termin den Kalender auf Dauer fest.
     const fullRead = !syncToken;
-    const failed = new Set(upsert(items, fullRead).failedIds);
+    const steps = upsertSteps(
+      conn, items, calRefId, calColor, eventColorMap, { fullResync: fullRead, timeMax, calTimeZone },
+    );
+    let step = steps.next();
+    while (!step.done) {
+      await new Promise((resolve) => setImmediate(resolve));
+      // In der Pause kann die Verbindung getrennt oder der Kalender abgewählt worden sein.
+      assertCurrent();
+      if (!enabledCalendarIds(conn).includes(calendarId)) break;
+      step = steps.next();
+    }
+    // Halb übernommen zählt wie nicht gelesen: kein Token, keine Vermerke.
+    if (!step.done) continue;
+    const failed = new Set(step.value.failedIds);
     const seen = new Set(items.map((item) => item.id));
     const { retry, recovered } = recordFailedEvents(conn, calendarId, { seen, failed });
     if (!fullRead && items.some((item) => recovered.has(item.id) && isLiveSeries(item))) {
@@ -173,7 +186,11 @@ async function runSync(conn, createCalendar) {
     }
 
     // Ohne Kalenderzeile träfe eine Löschung den Termin auch in einem anderen Kalender.
-    if (calRefId !== null) await retryFailedEvents(conn, calendar, calendarId, seen, upsert);
+    if (calRefId !== null) {
+      await retryFailedEvents(conn, calendar, calendarId, seen, (list) => upsertGoogleEvents(
+        conn, list, calRefId, calColor, eventColorMap, { calTimeZone },
+      ));
+    }
   }
 
   // --------------------------------------------------------
@@ -251,7 +268,27 @@ async function retryFailedEvents(conn, calendar, calendarId, seen, upsert) {
  * @returns {{ failedIds: string[] }} die IDs der Events, deren Upsert warf
  *   (#3529) - leer, wenn keiner scheiterte.
  */
-export function upsertGoogleEvents(conn, items, calRefId = null, calColor = GOOGLE_COLOR, colorMap = {}, { fullResync = false, timeMax = null, calTimeZone = null } = {}) {
+export function upsertGoogleEvents(conn, items, calRefId = null, calColor = GOOGLE_COLOR, colorMap = {}, options = {}) {
+  const steps = upsertSteps(conn, items, calRefId, calColor, colorMap, options);
+  let step = steps.next();
+  while (!step.done) step = steps.next();
+  return step.value;
+}
+
+/**
+ * upsertGoogleEvents() in Schritten: nach je YIELD_EVERY Terminen und vor jeder
+ * Serie, deren Altbestand es aufräumt, hält es an, damit runSync() dem Event-Loop Luft geben kann.
+ * Was in einer Pause hier geändert oder gelöscht wird, sieht der nächste Termin:
+ * Vormerkungen und Zeilen liest insertOrUpdate() je Termin frisch.
+ * @param {Connection} conn
+ * @param {any[]} items
+ * @param {number|null} calRefId
+ * @param {string} calColor
+ * @param {Record<string, string>} colorMap
+ * @param {{ fullResync?: boolean, timeMax?: string|null, calTimeZone?: string|null }} options
+ * @returns {Generator<void, { failedIds: string[] }, void>}
+ */
+function* upsertSteps(conn, items, calRefId, calColor, colorMap, { fullResync = false, timeMax = null, calTimeZone = null }) {
   // Auf den meldenden Kalender eingegrenzt: wird ein Event in Google von Kalender
   // A nach B verschoben, meldet A es als 'cancelled', während B es als aktiv
   // liefert - bei beiden dieselbe Event-ID. Ein ID-only-DELETE löscht dann je
@@ -266,8 +303,8 @@ export function upsertGoogleEvents(conn, items, calRefId = null, calColor = GOOG
       AND (? IS NULL OR calendar_ref_id IS NULL OR calendar_ref_id = ?)
   `);
 
-  // Standard-Personen dieses Kalenders (#459, #1897) - einmal auflösen.
-  const defaultAssignees = calendarDefaultAssignees(conn, calRefId);
+  // Standard-Personen dieses Kalenders (#459, #1897) - einmal je Abschnitt auflösen.
+  let defaultAssignees = calendarDefaultAssignees(conn, calRefId);
 
   // Ein Event mit offenem Tombstone ist lokal bereits gelöscht und wartet nur
   // noch auf die Löschung bei Google. Solange darf der Inbound es nicht wieder
@@ -290,10 +327,10 @@ export function upsertGoogleEvents(conn, items, calRefId = null, calColor = GOOG
   // den bei der Installation angelegten Nutzer löscht, bekommt seither jeden
   // Insert mit "FOREIGN KEY constraint failed" zurück (#839): der Sync läuft
   // durch, importiert aber nichts. CalDAV und Apple hatten denselben Fehler,
-  // Google wurde damals nicht nachgezogen. Einmal auflösen statt je Event - die
-  // Zeile ist über den ganzen Lauf konstant.
-  const ownerRow  = conn.prepare('SELECT id FROM users ORDER BY id ASC LIMIT 1').get();
-  const createdBy = ownerRow ? ownerRow.id : null;
+  // Google wurde damals nicht nachgezogen. Einmal je Abschnitt auflösen statt je
+  // Event: ändern kann sich die Zeile nur in einer Pause.
+  const ownerId = conn.prepare('SELECT id FROM users ORDER BY id ASC LIMIT 1').pluck();
+  let createdBy = ownerId.get() ?? null;
   if (createdBy === null) log.warn('No user in database - new events are not imported.');
 
   const insertOrUpdate = (item) => withTx(conn, () => {
@@ -461,7 +498,12 @@ export function upsertGoogleEvents(conn, items, calRefId = null, calColor = GOOG
   // Aufrufer weiss, ob er den Token fuer DIESEN Kalender ueberhaupt setzen darf.
   /** @type {Set<string>} */
   const failed = new Set();
-  for (const item of ordered) {
+  for (const [index, item] of ordered.entries()) {
+    if (index && index % YIELD_EVERY === 0) {
+      yield;
+      defaultAssignees = calendarDefaultAssignees(conn, calRefId);
+      createdBy = ownerId.get() ?? null;
+    }
     try {
       insertOrUpdate(item);
       // Steht er zweimal in der Antwort, gilt die letzte Fassung.
@@ -482,6 +524,7 @@ export function upsertGoogleEvents(conn, items, calRefId = null, calColor = GOOG
     for (const item of ordered) {
       // Eine gescheiterte Serie deckt ihre alten Einzelvorkommen nicht ab.
       if (item.recurringEventId || !recurrenceRuleOf(item) || failed.has(item.id)) continue;
+      yield;
       try {
         retireLegacyInstances(conn, item.id, seen, timeMax);
       } catch (err) {
