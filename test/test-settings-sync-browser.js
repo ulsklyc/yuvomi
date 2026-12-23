@@ -163,8 +163,9 @@ test('reminders: syncing reads the accounts again, refreshing asks the remote se
   await sheet.click(refresh);
   await savedToast('settings.reminderListsRefreshed');
   assert.ok(sheet.takeRequests().some(({ path }) => path === '/calendar/caldav/accounts/3/reminder-lists?refresh=true'));
-  sheet.answer('GET /calendar/caldav/accounts/3/reminder-lists', remote('HTTP 401'), 502);
+  // The toast comes before the list is read again: the next answer is set once that has happened.
   await sheet.until('the account stands again', (sel) => document.querySelector(sel), refresh);
+  sheet.answer('GET /calendar/caldav/accounts/3/reminder-lists', remote('HTTP 401'), 502);
   await sheet.click(refresh);
   assert.equal(await failedToast(), await sheet.t('settings.connectionFailedDetail', { error: 'HTTP 401' }));
   assert.equal((await sheet.see(refresh)).disabled, false);

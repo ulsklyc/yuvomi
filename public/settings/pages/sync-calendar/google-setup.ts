@@ -7,6 +7,7 @@
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { type Markup } from '/utils/lit-draw.ts';
+import { safeUrl } from '/utils/safe-url.ts';
 import { showToast } from '/utils/toast-show.ts';
 import { navigate } from '/shell/navigation.ts';
 import { hintLine } from './common.ts';
@@ -88,6 +89,6 @@ export function googleSetupGuide(status: { missingEnv?: string[]; redirectUri?: 
       ><a href="https://github.com/ulsklyc/yuvomi/blob/main/docs/installation.md#google-calendar-sync-optional" target="_blank" rel="noopener noreferrer">${t('settings.googleSetupGuideLink')}</a></p
     >${iconNote('calendar-plus', html`${t('settings.googleSetupWithout')}`)
     }<div class="settings-sync-actions"
-      ><a class="btn btn--secondary" href="/settings/modules/calendar?section=personal-calendar-subscriptions" @click=${toSubscriptions}>${t('settings.googleSetupWithoutAction')}</a></div
+      ><a class="btn btn--secondary" href=${safeUrl(CALENDAR_SUBSCRIPTIONS_HREF)} @click=${toSubscriptions}>${t('settings.googleSetupWithoutAction')}</a></div
   ></div>`;
 }

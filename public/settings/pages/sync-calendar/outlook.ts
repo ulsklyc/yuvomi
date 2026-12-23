@@ -38,7 +38,7 @@ type Calendar = {
   enabled: boolean;
 };
 
-export type OutlookStatus = {
+type OutlookStatus = {
   configured?: boolean;
   accounts?: Account[];
 };

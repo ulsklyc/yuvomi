@@ -19,7 +19,7 @@ import {
   providerConnectionStatus, savesAtOnce, statusLine, syncButton, SYNC_CALENDAR_HREF, type ApiError, type User,
 } from './common.ts';
 
-export type GoogleStatus = {
+type GoogleStatus = {
   configured?: boolean;
   connected?: boolean;
   needsReauth?: boolean;

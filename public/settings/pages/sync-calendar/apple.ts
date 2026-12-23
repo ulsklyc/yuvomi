@@ -18,7 +18,7 @@ import {
   statusLine, syncButton, SYNC_CALENDAR_HREF, type User,
 } from './common.ts';
 
-export type AppleStatus = {
+type AppleStatus = {
   configured?: boolean;
   connected?: boolean;
   lastSync?: string | null;

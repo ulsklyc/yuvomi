@@ -258,12 +258,16 @@ export async function loadCalDAVAccounts(container: HTMLElement, user: User) {
   }
 
   for (const account of accounts) {
+    let calendars: Calendar[];
     try {
-      const { data } = await api.get(`/calendar/caldav/accounts/${account.id}/calendars`);
-      listEl.appendChild(renderAccountCard(account, data || [], reload, user));
+      const res = await api.get(`/calendar/caldav/accounts/${account.id}/calendars`);
+      calendars = res.data || [];
     } catch (err) {
       listEl.appendChild(unreachableCard(account, err));
+      continue;
     }
+    // Outside the try: a card that cannot be drawn is no account that does not answer.
+    listEl.appendChild(renderAccountCard(account, calendars, reload, user));
   }
 }
 

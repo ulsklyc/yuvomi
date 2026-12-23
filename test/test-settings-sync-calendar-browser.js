@@ -208,6 +208,30 @@ test('caldav: a tick saves at once; what a calendar brought along is only delete
   assert.deepEqual(await checked(box), [false, false]);
 });
 
+test('caldav: a tick keeps the keyboard focus once it is saved', async () => {
+  await openSync({ accounts: [DAV], calendars: [HOME] });
+  const box = `${CARD} .caldav-calendar-checkbox`;
+  const path = '/calendar/caldav/accounts/3/calendars';
+  sheet.answer(`PATCH ${path}`, { data: {} });
+  // The address names the section, so the frame first puts the focus on its heading.
+  await sheet.until('the frame has set its focus', () => document.activeElement?.matches('.settings-section__title'));
+  await sheet.click(`${CARD} .settings-disclosure__trigger`);
+  await sheet.page.focus(box);
+  await sheet.hold(path);
+  await sheet.page.keyboard.press('Space');
+  await sheet.until('it waits for the answer', (sel) => document.querySelector(sel).disabled, box);
+  await sheet.release();
+  await savedToast('settings.calendarDisabled');
+  await sheet.until('the focus is back on the tick', (sel) => document.activeElement === document.querySelector(sel), box);
+});
+
+test('caldav: a card that cannot be drawn does not pass for an account without an answer', async () => {
+  sheet.expectError(/Failed to render sync-calendar/);
+  await openSync({ accounts: [DAV], calendars: /** @type {any} */ ({ broken: true }) });
+  assert.equal(await sheet.see(CARD), null, 'it is not shown as "not connected"');
+  assert.ok((await sheet.see('.settings-leaf .settings-retry-state')).text.includes(await sheet.t('settings.loadError')));
+});
+
 test('caldav: a calendar is given to people from its row, without touching its tick', async () => {
   await openSync({ accounts: [DAV], calendars: [{ ...HOME, default_assignee_user_ids: [1] }] });
   const trigger = `${CARD} .caldav-calendar-assignee`;
@@ -331,6 +355,7 @@ test('providers: they stand folded behind one line, each with its state; one tha
   assert.ok(google.includes(await sheet.t('settings.configured')) && google.includes(await sheet.t('settings.googleOnlyAdmin')), google);
   await openSync({ google: { configured: false }, member: true });
   assert.deepEqual(await offers(GOOGLE), []);
+  assert.deepEqual(await texts(`${GOOGLE} .form-hint`), [await sheet.t('settings.notConfigured')], 'the state, and no way to set it up');
 
   sheet.answer('GET /calendar/google/status', refusal(undefined, 500), 500);
   sheet.answer('GET /calendar/outlook/status', { data: { configured: true, accounts: [] } });
