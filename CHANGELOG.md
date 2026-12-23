@@ -23,6 +23,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (#3553). When a proxy answered with its login page, Settings showed the default menu under
   Navigation and every module as active under Active modules; the next change saved that over the
   stored choice. Both pages now say that the settings could not be loaded.
+- **A late tap on plus or minus in the pantry no longer overwrites a newer amount** (#3388). On a slow
+  connection the tap could reach the server after someone else had already taken from the same
+  item, and the older amount won. The server now refuses such a tap: it does not count, and the
+  page says so and shows the current amount. `PATCH /api/v1/pantry/{itemId}` accepts the optional
+  `expected_version` for this and answers 409 with the current item; clients that do not send it
+  work as before.
 - **Leaving the shift plan while it is loading no longer shows its error on the way to the next
   page.** If the load failed after you had already chosen another page, "Something went wrong"
   appeared under the address of that page and stayed until it had loaded.
