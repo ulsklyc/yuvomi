@@ -33,6 +33,7 @@ npm run test:settings-account-browser # Phase 4, R2 T1: das Blatt "Konto" (Profi
 npm run test:settings-appearance-browser # Phase 4, R2 T1: die Blaetter "Darstellung" und "Dieses Geraet" (Theme, Sprache, Region, Waehrung, Zeitzone, Modulfarben, Wand-Modus, Bildschirmschoner, Nachtstunden, Installation): was sie zeigen, auf dem Geraet behalten und an den Server schicken (test/test-settings-appearance-browser.js, eigener Server)
 npm run test:settings-modules-browser # Phase 4, R2 T1: die persoenlichen Abschnitte der Modulblaetter (Kalender-Vorgaben, Abos und Import, Feeds, Aufgaben, Gesundheit, Schichtplan), beide Wetterblaetter und die Benachrichtigungen (Push und Kanaele) (test/test-settings-modules-browser.js, eigener Server)
 npm run test:settings-sync-browser # Phase 4, R2: die Blaetter, die einen anderen Dienst verbinden: Erinnerungslisten, Kontakt-Konten, Dokumentablage (WebDAV, Drive), Dokumentarchive und Live-Ordner (test/test-settings-sync-browser.js, eigener Server)
+npm run test:settings-sync-calendar-browser # Phase 4, R2: das Blatt der Kalender-Synchronisation: CalDAV-Konten, Google, Outlook und Apple hinter "Weitere Anbieter", die Rueckkehr von OAuth, Standard-Personen fuer vorhandene Termine (test/test-settings-sync-calendar-browser.js, eigener Server)
 ```
 
 Die vier fachlichen Node-Suiten sind jeweils einmal in `npm test` registriert.
