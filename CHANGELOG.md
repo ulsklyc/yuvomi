@@ -34,6 +34,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   reward is inactive or sold out. In the API it is `PUT /rewards/participants/{userId}/goal`, and
   balances carry `goal_id`.
 
+### Changed
+- **A swiped row follows your finger, and a quick flick is enough** (#1804). The row moves with
+  the finger up to the width of its action and only then resists. A short, fast flick triggers the
+  action as well as a swipe past 80px does; flicking back, scrolling vertically or a second finger
+  leaves the row alone. When the action takes the row away, such as deleting, the coloured surface
+  runs across the whole row before it closes. Undo is offered as before.
+
 ### Fixed
 - **An unreadable answer no longer overwrites the household's time zone or counts as saved** (#3591).
   When a proxy answered with its login page, taking over the time zone of the browser could replace
