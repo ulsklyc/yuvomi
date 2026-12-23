@@ -5439,6 +5439,7 @@
             "deleteConfirmDetail": "확인된 복용 기록도 모두 사라지며, 복약 순응도는 앞으로 그 기록 없이 계산됩니다. 어느 것도 복구할 수 없습니다.",
             "doseSaved": "기록이 업데이트되었습니다.",
             "doseError": "기록을 저장하지 못했습니다.",
+            "endDateInvalid": "올바른 날짜를 입력하거나 비워 두세요.",
             "nameRequired": "이름은 필수입니다.",
             "noMeds": "아직 약 없음.",
             "logTitle": "복용 기록",
@@ -5463,6 +5464,7 @@
                 "pending": "대기 중"
             },
             "badge": {
+                "ended": "종료됨",
                 "prn": "필요시",
                 "inactive": "비활성"
             },
@@ -5472,6 +5474,8 @@
                 "out": "소진"
             },
             "field": {
+                "endDate": "복용 종료일",
+                "endDateHint": "마지막으로 복용하는 날입니다. 그 이후에는 복용 일정과 알림이 없습니다.",
                 "name": "이름",
                 "dosageText": "용량",
                 "form": "제형",

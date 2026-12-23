@@ -69,13 +69,13 @@ function paintMark(m: CategoryManagerElement, key: string, color: string | null 
 export async function renameCategory(m: CategoryManagerElement, key: string): Promise<void> {
   const cat = m._cats.find((c) => m._keyOf(c) === key);
   if (!cat) return;
-  const { promptModal, captureModalContext, isModalContextCurrent } = await import('/components/modal.js');
+  const { promptModal, beginModalOpen } = await import('/components/modal.js');
   const current = m._labelResolver(cat);
   let promptValue = current;
   while (true) {
     const newName = await promptModal(t('category.renamePrompt'), promptValue);
     if (!newName || newName === current) return;
-    const modalContext = captureModalContext();
+    const again = beginModalOpen();
     try {
       const res = await api.put(`${m._basePath}/${encodeURIComponent(key)}`, { name: newName });
       const idx = m._cats.findIndex((c) => m._keyOf(c) === key);
@@ -91,7 +91,7 @@ export async function renameCategory(m: CategoryManagerElement, key: string): Pr
       // Ein inzwischen geoeffnetes (selbst schon wieder geschlossenes)
       // Modal oder eine neue Seiteninstanz besitzt den Shared-Slot; dort
       // wuerde promptModal() den fremden Dialog sonst mit force wegraeumen.
-      if (!isModalContextCurrent(modalContext)) return;
+      if (again.aborted) return;
       promptValue = newName;
     }
   }
