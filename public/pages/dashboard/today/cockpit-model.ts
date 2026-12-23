@@ -6,7 +6,7 @@ import { addLocalDays } from '/shared/date.ts';
 import { zonedDateKey, zonedTimeKey } from '/shared/timezone.ts';
 import { renderAvatarStack } from '/components/user-multi-select.ts';
 import { isSoloHousehold } from '/utils/household.ts';
-import { toggleRegion } from '/utils/ux.js';
+import { toggleRegion } from '/utils/collapse.ts';
 import { moduleIconHTML } from '/nav-icons.ts';
 import { firstStepsActive } from '/utils/first-steps.ts';
 import { isModuleDisabled } from '/shell/modules.ts';
@@ -184,7 +184,7 @@ export function buildTodayCockpitModel(data: OverviewData | null | undefined, cf
 
   // Die uebrigen Quellen des Blatts (Dosen, Freigaben, Abfuhr, Geburtstag,
   // Schicht, Erinnerungen, Haushaltshilfe) sprechen ueber den Beitrags-Vertrag
-  // in utils/today-sheet.js - mit denselben drei Riegeln wie oben
+  // in utils/today-sheet.ts - mit denselben drei Riegeln wie oben
   // (Modulschalter, Recht, Kein-Echo) und derselben Zeilenform. Cockpit und
   // Wand fragen beide hier; die Wand reicht nur keine Kachel-Konfiguration mit.
   const sheetContext = todaySheetContextFor(cfg, now, program.rows, { isDisplay });

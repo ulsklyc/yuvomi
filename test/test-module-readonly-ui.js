@@ -422,7 +422,7 @@ test('der Kaskadenloeser selbst: Zustands-Suffix und :not() zaehlen mit', () => 
 });
 
 // R18: die Quittung haengt gar nicht mehr am Stylesheet. `acknowledgeCheck`
-// (utils/ux.js) startet sie im Klick-Handler des Knopfs; das Zeichen ist ein
+// (utils/tactile.ts) startet sie im Klick-Handler des Knopfs; das Zeichen ist ein
 // `span` ohne `data-action` und erreicht den Handler nie. KEINE Kombination der
 // Zustandsklassen traegt eine Animation - gemessen an jeder gezeichneten Form
 // (Knopf, Zeichen mit Leserecht und am Display, erledigt und offen) in
@@ -2093,7 +2093,7 @@ const kontakt = (over = {}) => ({
  * erreicht ... nicht"). Das Menue war ein Eigenbau: `role="menu"` ohne
  * `aria-haspopup`/`aria-expanded` am Ausloeser und ohne Pfeiltasten - Sam
  * hoerte "Menue", und nichts davon hielt. Der Kanon-Baustein
- * (utils/popover-menu.js) bringt Semantik UND Bedienung mit; hier wird
+ * (utils/popover-menu.ts) bringt Semantik UND Bedienung mit; hier wird
  * gemessen, dass die Zeile ihn nimmt, und dass die lesenden Eintraege als
  * Aktionen weiter an ihrem Ziel ankommen.
  */
@@ -2512,7 +2512,7 @@ test('Geburtstagszeile mit `calendar: read`: beide Handlungen weg, die Auskunft 
     // Nichts davon war ein Zustand, der ohne die Knoepfe unlesbar wuerde - die
     // Zeile traegt ihre Auskunft selbst, und sie ist wirklich gerendert.
     assert.match(html, /Oma Erna/);
-    assert.match(html, /in 12 Tagen/, 'der Abstand bleibt (R23: utils/date-format.js)');
+    assert.match(html, /in 12 Tagen/, 'der Abstand bleibt (R23: utils/date-format.ts)');
     assert.match(html, /birthdays\.turnsAge/);
     assert.match(html, /Mag Kuchen/);
     assert.match(html, /data-id="9"/);
@@ -2857,7 +2857,7 @@ async function geburtstagSpeichern(eintrag, { mode = 'edit', bedienen = async ()
     '#bd-photo': editorElement(),
     '#bd-remove-photo': editorElement(),
     '#bd-birth-date': editorElement({ value: eintrag.birth_date }),
-    // "Jahr unbekannt" (#2095, utils/birth-date.js): Haken, Monat, Tag.
+    // "Jahr unbekannt" (#2095, utils/birth-date.ts): Haken, Monat, Tag.
     '#bd-birth-date-yearless': editorElement({ hidden: true }),
     '#bd-birth-date-month': editorElement(),
     '#bd-birth-date-day': editorElement(),
@@ -4482,7 +4482,7 @@ const LAYOUT_CSS = readFileSync(new URL('../public/styles/layout.css', import.me
  * ohne diese Spur liefe „bei read haengt nichts" ins Leere.
  */
 // Die Aufgabenliste verdrahtet seit R16 den Wisch; dessen einmaliger Hinweis
-// (`maybeShowSwipeHint`, utils/swipe-row.js) liest den Pfad der Seite.
+// (`maybeShowSwipeHint`, utils/swipe-row.ts) liest den Pfad der Seite.
 globalThis.location = globalThis.location ?? { pathname: '/housekeeping' };
 
 function hkContainer() {
@@ -5823,7 +5823,7 @@ function schalterKnoten(attrs = {}) {
 
 test('R8 H14: Kontakt-Auswahl ist ein Knopf mit Auswahlkreis und Objektnamen, keine native Checkbox', async () => {
   const vorher = { mode: contacts.state.selectMode, sel: new Set(contacts.state.selected) };
-  // Der Tipp malt die Bulk-Pille (utils/bulk-pill.js liest `document`). Ohne
+  // Der Tipp malt die Bulk-Pille (utils/bulk-pill.ts liest `document`). Ohne
   // eigenes document hing der Test davon ab, ob ein frueherer Test eines
   // liegen liess: im vollen Lauf gruen, einzeln und in der CI rot. Ohne
   // Shell-Schicht (getElementById -> null) malt die Pille nichts.

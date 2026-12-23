@@ -137,7 +137,7 @@ export function renderCard(subscription: Subscription) {
   `;
 }
 
-/** A swipe direction of wireSwipeRows() (utils/swipe-row.js, untyped: its defaults read as `null`). */
+/** A swipe direction of wireSwipeRows() (utils/swipe-row.ts, untyped: its defaults read as `null`). */
 type SwipeAction = { reveal: string; run: (row: HTMLElement) => void };
 type WireSwipeRows = (listEl: Element, options: { card: string; leading?: SwipeAction; trailing?: SwipeAction }) => void;
 

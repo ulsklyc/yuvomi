@@ -13,8 +13,8 @@
  *          Measured (15.12.2026): 126 files draw through `draw()`. Two of
  *          them look for the `<i data-lucide>` they drew afterwards, on
  *          purpose: the task and shopping lists draw their icons in sight
- *          order (R20/R22, `drawIconsInSightOrder` in utils/ux.js,
- *          `drawRowIcons` in utils/row-fill.js), so they pass
+ *          order (R20/R22, `drawIconsInSightOrder` in utils/stagger.ts,
+ *          `drawRowIcons` in utils/row-fill.ts), so they pass
  *          `{ icons: false }` (on the list draw: held by test:tasks-page and
  *          test:shopping-readonly-ui; the elementsOf rows of their first
  *          build are reached by no node harness). The three places that set `data-lucide`
@@ -144,7 +144,7 @@ test('draw() without Lucide (no global, as in a node test or before lucide.min.j
 
 test('draw(..., { icons: false }) and elementsOf(..., { icons: false }) leave the placeholders to a caller that draws them in sight order', () => {
   // The task and shopping lists (R20/R22): their rows keep `<i data-lucide>`
-  // for drawIconsInSightOrder (utils/ux.js) and drawRowIcons (utils/row-fill.js).
+  // for drawIconsInSightOrder (utils/stagger.ts) and drawRowIcons (utils/row-fill.ts).
   const host = stage();
   draw(host, html`<li><i data-lucide="check"></i></li>`, 'replace', { icons: false });
   const [row] = elementsOf(html`<li><i data-lucide="grip-vertical"></i></li>`, /** @type {any} */ (new FakeDocument()), { icons: false });
@@ -154,7 +154,7 @@ test('draw(..., { icons: false }) and elementsOf(..., { icons: false }) leave th
 });
 
 // deferredReveal() (public/utils/swipe-reveal.ts, #3338): the lit twin of
-// deferredRevealHtml() in utils/swipe-row.js. A swipe panel's content waits in
+// deferredRevealHtml() in utils/swipe-row.ts. A swipe panel's content waits in
 // a <template data-swipe-reveal> until the first swipe; expandSwipeReveals()
 // materialises its icons then (R22), so the draw must leave them alone.
 

@@ -15,7 +15,7 @@ import { isNightHours } from '/utils/night-hours.ts';
 const STYLE = '/styles/screensaver.css';
 
 // Read on every arming, not once at load: the delay is a per-device choice
-// (utils/screensaver-idle.js, #885) that theme-init.js applies before this
+// (utils/screensaver-idle.ts, #885) that theme-init.js applies before this
 // module loads and the appearance settings change while the page is open.
 function idleMs() {
   return Math.max(30, Number.parseInt(document.documentElement.dataset.screensaverIdle || '300', 10) || 300) * 1000;
@@ -148,7 +148,7 @@ async function start() {
 
     let index = Math.floor(Math.random() * photos.length);
     // NACHTS GEDIMMT, AUCH OHNE WAND (#1901). Die Nachtstunden dieses Geraets
-    // (utils/night-hours.js) - dieselben, in denen die Wand abdunkelt, aber
+    // (utils/night-hours.ts) - dieselben, in denen die Wand abdunkelt, aber
     // nicht an `data-wall-night` gebunden: das gibt es nur im Wand-Modus auf
     // `/`, und ein Tablet ohne Wand-Modus oder auf einer anderen Seite stuende
     // um drei Uhr hell im Flur. Gefragt bei jedem Bildwechsel, so erreicht der

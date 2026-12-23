@@ -766,7 +766,7 @@ button.note-md-box:focus-visible {
   background: var(--color-success);
   border-color: var(--color-success);
   /* Die Quittung des Tipps (#704) startet der Handler (acknowledgeCheck in
-   * utils/ux.js), nicht diese Zustandsregel: hier lief sie bei jedem Zeichnen
+   * utils/tactile.ts), nicht diese Zustandsregel: hier lief sie bei jedem Zeichnen
    * einer Notiz an jedem schon gesetzten Haken (R18, Guard test:motion). */
 }
 .note-md-check.is-checked .note-md-box::after {

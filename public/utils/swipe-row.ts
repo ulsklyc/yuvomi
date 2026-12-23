@@ -2,7 +2,7 @@
  * Modul: Swipe-Zeilen (geteilt)
  * Zweck: Wischgesten auf Listenzeilen - die Geste selbst, das Reveal-Panel
  *        darunter und der einmalige Nudge-Hinweis.
- * Abhängigkeiten: utils/ux.js (vibrate)
+ * Abhängigkeiten: utils/tactile.ts, utils/motion-tokens.ts (vibrate)
  *
  * WARUM GETEILT (Redesign Runde 4, C-2): dieselbe Gestenlogik stand zweimal
  * fast wortgleich in `pages/tasks.js` und `pages/shopping.js` - inklusive der
@@ -15,7 +15,8 @@
  * seit jeher geteilt in layout.css - nur der JS-Teil fehlte.
  */
 
-import { vibrate, durationToken } from '/utils/ux.js';
+import { vibrate } from '/utils/tactile.ts';
+import { durationToken } from '/utils/motion-tokens.ts';
 import { t } from '/i18n.js';
 
 type SwipeSide = {
@@ -173,7 +174,7 @@ export function expandSwipeReveals(row: RevealHost): void {
 
 /**
  * Zeilen, die ihre Geste schon haben. Lange Listen zeichnen beim ersten
- * Aufbau nur, was im Bild steht, und den Rest in Happen (utils/row-fill.js,
+ * Aufbau nur, was im Bild steht, und den Rest in Happen (utils/row-fill.ts,
  * Critique R22-F F2.1) - die Seite verdrahtet nach jedem Happen erneut, und
  * eine Zeile darf ihre Zuhoerer dabei nur einmal bekommen.
  */

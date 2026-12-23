@@ -9,7 +9,7 @@
  *
  * TOASTS AND NAVIGATION ARE THE APP'S. A sheet reaches them over `window.yuvomi` today and
  * over the modules after its redraw. Both lead to the same place here: `window.yuvomi.showToast`
- * is showToast() of /utils/toast-show.js, which writes into the live regions of index.html,
+ * is showToast() of /utils/toast-show.ts, which writes into the live regions of index.html,
  * and `window.yuvomi.navigate` writes into the log of the shell slot (settings-harness.js).
  *
  * A FAILED ANSWER IS PART OF A CASE. The browser reports every status from 400 up on its
@@ -98,6 +98,8 @@ export async function openSheetPage(harness, opts) {
     async open(path, options = {}) {
       requests.length = 0;
       await settings.draw(path, { waitFor: '.settings-leaf', ...options });
+      // As the router does it: the same functions behind `window.yuvomi` and the shell module.
+      await page.evaluate("import('/shell/navigation.js').then((shell) => shell.registerNavigation(window.yuvomi))");
       await sheet.until('the sheet stands', () => !document.querySelector('.settings-leaf[aria-busy]'));
       await sheet.takeToasts();
     },
@@ -121,35 +123,57 @@ export async function openSheetPage(harness, opts) {
       return text;
     },
 
-    /** Clicks as the DOM does it, wherever the element stands. @param {string} selector */
-    async click(selector) {
-      await page.$eval(selector, (el) => /** @type {HTMLElement} */ (el).click());
+    // THE FOUR HANDS FIND AND ACT IN ONE STEP. `page.$eval()` and `page.select()` are two: a
+    // sheet that redraws between them leaves the hand on an element that is gone, no handler
+    // hears it, and the case waits for an answer that never comes.
+
+    /**
+     * Clicks as the DOM does it, wherever the element stands.
+     * @param {string} selector
+     * @param {number | string} [which] of several: its place from 0, or its whole text
+     */
+    async click(selector, which = 0) {
+      await page.evaluate((sel, one) => {
+        const all = /** @type {HTMLElement[]} */ ([...document.querySelectorAll(sel)]);
+        const el = typeof one === 'number' ? all[one] : all.find((each) => each.textContent?.trim() === one);
+        if (!el) throw new Error(`no element for ${sel}${one === 0 ? '' : ` (${one})`}`);
+        el.click();
+      }, selector, which);
     },
 
-    /** Chooses an option of a select. @param {string} selector @param {string} value */
+    /** Chooses an option of a select, with the events a choice gives. @param {string} selector @param {string} value */
     async choose(selector, value) {
-      const [got] = await page.select(selector, value);
-      if (got !== value) throw new Error(`${selector} offers no "${value}"`);
+      await page.evaluate((sel, want) => {
+        const select = /** @type {HTMLSelectElement | null} */ (document.querySelector(sel));
+        if (!select) throw new Error(`no element for ${sel}`);
+        if (![...select.options].some((option) => option.value === want)) throw new Error(`${sel} offers no "${want}"`);
+        select.value = want;
+        select.dispatchEvent(new Event('input', { bubbles: true }));
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+      }, selector, value);
     },
 
     /** Replaces the text of a field, with the events typing gives. @param {string} selector @param {string} text */
     async fill(selector, text) {
-      await page.$eval(selector, (el, value) => {
-        const field = /** @type {HTMLInputElement} */ (el);
+      await page.evaluate((sel, value) => {
+        const field = /** @type {HTMLInputElement | null} */ (document.querySelector(sel));
+        if (!field) throw new Error(`no element for ${sel}`);
         field.value = value;
         field.dispatchEvent(new Event('input', { bubbles: true }));
         field.dispatchEvent(new Event('change', { bubbles: true }));
-      }, text);
+      }, selector, text);
     },
 
     /** Submits a form over its button, as a person would. @param {string} form */
     async submit(form) {
       // A dialog moves the button into its footer and ties it to the form with `form`.
-      await page.$eval(form, (el) => {
-        const button = [.../** @type {HTMLFormElement} */ (el).elements].find((field) => /** @type {HTMLButtonElement} */ (field).type === 'submit');
+      await page.evaluate((sel) => {
+        const el = /** @type {HTMLFormElement | null} */ (document.querySelector(sel));
+        if (!el) throw new Error(`no element for ${sel}`);
+        const button = [...el.elements].find((field) => /** @type {HTMLButtonElement} */ (field).type === 'submit');
         if (!button) throw new Error('the form has no button to send it');
         /** @type {HTMLElement} */ (button).click();
-      });
+      }, form);
     },
 
     /** Answers the question that opens. @param {boolean} yes */

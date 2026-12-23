@@ -145,9 +145,12 @@ export function gate() {
  * GET fail like a lost connection (status 0).
  * @param {number} quantity
  */
-export function stubServer(quantity) {
+export function stubServer(quantity, version = 1) {
   const server = {
     quantity,
+    version,
+    /** When true, omits `version` on responses and skips `expected_version` checks (legacy server). */
+    unversioned: false,
     /** @type {string[]} what reached the server, in order */
     log: /** @type {string[]} */ ([]),
     /** @type {Record<string, { promise: Promise<void>, release: () => void } | undefined>} */
@@ -172,7 +175,12 @@ export function stubServer(quantity) {
   };
   /** @type {Map<string, any>} */
   const seenKeys = new Map();
-  const row = () => ({ ...P.state.items.find((/** @type {any} */ i) => i.id === BUTTER_ID), quantity: server.quantity });
+  const row = () => {
+    const base = { ...P.state.items.find((/** @type {any} */ i) => i.id === BUTTER_ID), quantity: server.quantity };
+    if (server.unversioned) delete base.version;
+    else base.version = server.version;
+    return base;
+  };
   /** @param {string} op */
   const transit = async (op) => {
     const held = server.hold[op];
@@ -194,6 +202,7 @@ export function stubServer(quantity) {
         if (path.endsWith('/take/undo')) {
           await transit('undo');
           server.quantity = Math.min(MAX_PANTRY_QUANTITY, server.quantity + body.amount);
+          server.version += 1;
           server.log.push(`undo +${body.amount} -> ${server.quantity}`);
           return await answerOf('undo', { data: row() });
         }
@@ -211,6 +220,7 @@ export function stubServer(quantity) {
         }
         const taken = Math.min(server.quantity, body.amount);
         server.quantity = Math.round((server.quantity - taken) * 100) / 100;
+        server.version += 1;
         server.log.push(`take -${taken} -> ${server.quantity}`);
         const answer = { data: row(), taken };
         if (key) seenKeys.set(key, answer);
@@ -238,7 +248,15 @@ export function stubServer(quantity) {
           delete server.refuse.patch;
           throw Object.assign(new Error('refused'), { status, data: {} });
         }
+        if (!server.unversioned && body.expected_version !== undefined && body.expected_version !== server.version) {
+          server.log.push(`patch ${body.quantity}${opts?.keepalive ? ' keepalive' : ''} (409)`);
+          throw Object.assign(new Error('The pantry item changed since you last read it.'), {
+            status: 409,
+            data: { error: 'The pantry item changed since you last read it.', code: 409, reason: 'pantry_item_changed', data: row() },
+          });
+        }
         server.quantity = body.quantity;
+        server.version += 1;
         server.log.push(`patch ${body.quantity}${opts?.keepalive ? ' keepalive' : ''}`);
         if (server.cut.patch) {
           server.cut.patch = false;
@@ -303,11 +321,11 @@ export function takeHandle(closed) {
 }
 
 /** Butter, 250 g, one batch on a stub page with its row and live region. */
-export function stage(quantity = 250) {
+export function stage(quantity = 250, version = 1) {
   P.intents.clear();
   P.resetLoadOrderForTest();
   P.state.items = [{
-    id: BUTTER_ID, product_id: 70, name: 'Butter', quantity, unit: 'g',
+    id: BUTTER_ID, product_id: 70, name: 'Butter', quantity, unit: 'g', version,
     min_quantity: null, expires_on: null, category: 'Sonstiges', location_id: null,
   }];
   P.state.products = [{ id: 70, name: 'Butter', unit: 'g', category: 'Sonstiges', min_quantity: null }];

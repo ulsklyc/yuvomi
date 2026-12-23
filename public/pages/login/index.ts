@@ -199,7 +199,7 @@ export async function render(container: HTMLElement): Promise<void> {
     usernameInput.focus();
   });
 
-  // K3: Passwort-Sichtbarkeits-Toggle - der geteilte Baustein (utils/auth-ui.js).
+  // K3: Passwort-Sichtbarkeits-Toggle - der geteilte Baustein (utils/auth-ui.ts).
   wirePasswordToggle(passwordInput, { show: t('login.showPassword'), hide: t('login.hidePassword') });
 
   // Caps-Lock-Hinweis: eine aktive Feststelltaste ist die häufigste Ursache für

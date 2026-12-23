@@ -91,7 +91,7 @@ export function renderWeekView(container: HTMLElement) {
           const dt = new Date(d + 'T00:00:00');
           // Der Kopf fuehrt in den Tag - als Knopf, nicht nur als Klickflaeche.
           // Die Form (Kuerzel, Ziffer, Heute-Kreis) ist die des geteilten
-          // Zeitrasters (utils/time-grid.js), dieselbe wie im Schichtplan.
+          // Zeitrasters (utils/time-grid.ts), dieselbe wie im Schichtplan.
           return timeGridDayHeadHtml({
             dayName: DAY_NAMES_SHORT()[dt.getDay()],
             dayNum: dt.getDate(),

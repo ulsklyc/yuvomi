@@ -20,6 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (#3481). In the week and day view the shift band stood on the right and the free space for it on
   the left, so the event lay on the band and the shift could not be tapped. Events that overlap each
   other now also start on the right in these two languages.
+- **Removing or postponing the end date of a recurring budget entry no longer fills the months in
+  between** (#3556). If the old end date was already past, opening those months afterwards created
+  payments there and changed closed months and account balances. They now stay empty, also when the
+  new end date is past as well; from today on the series continues as usual.
 - **The price summary under a shopping list no longer leaves a separator dot at a line end**
   (#3277). On a phone the line wraps, and a dot stayed behind or started the next line. The
   three amounts are now set apart by space alone.
@@ -27,6 +31,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (#3553). When a proxy answered with its login page, Settings showed the default menu under
   Navigation and every module as active under Active modules; the next change saved that over the
   stored choice. Both pages now say that the settings could not be loaded.
+- **A late tap on plus or minus in the pantry no longer overwrites a newer amount** (#3388). On a slow
+  connection the tap could reach the server after someone else had already taken from the same
+  item, and the older amount won. The server now refuses such a tap: it does not count, and the
+  page says so and shows the current amount. `PATCH /api/v1/pantry/{itemId}` accepts the optional
+  `expected_version` for this and answers 409 with the current item; clients that do not send it
+  work as before.
 - **Leaving the shift plan while it is loading no longer shows its error on the way to the next
   page.** If the load failed after you had already chosen another page, "Something went wrong"
   appeared under the address of that page and stayed until it had loaded.
@@ -36,6 +46,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The wall tablet settings no longer claim there is no tablet when the list cannot be loaded**
   (#3431). After a failed load the page said "No wall tablet created yet.", as in a household
   without one. It now says why the list is missing and offers another try.
+- **On a shared device, the next account starts with a freshly loaded app** (#3585). When someone
+  else signs in, whether after signing out or after a session has ended, Yuvomi now reloads once and
+  shows only what belongs to that account. Signing in again with the same account goes on as before.
 - **A Google Calendar event that fails to save is no longer skipped for good** (#3529). Google only
   sends what changed since the last sync, so an event that could not be saved once never came back.
   Yuvomi now asks for the same changes again, up to three times for each event. After that the

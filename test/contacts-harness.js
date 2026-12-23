@@ -4,7 +4,7 @@
  *        Baum aus test/fake-dom.js, auf der Buehne aus test/overview-harness/stage.js
  *        (Globals, Timer, matchMedia nach Breite), mit der Netzschicht und den
  *        Haken des Loaders (test/test-browser-loader.mjs) und dem ECHTEN Baustein
- *        utils/master-detail.js. Gemessen wird in der Suite: was gezeichnet ist,
+ *        utils/master-detail.ts. Gemessen wird in der Suite: was gezeichnet ist,
  *        was ein Tipp oeffnet, was ein Speichern an den Server schickt.
  *
  * GRENZEN: Das Netz antwortet je Pfad aus `answers` (genauer Pfad zuerst, dann
@@ -172,7 +172,7 @@ export async function renderContacts({
     __apiStub: apiStub,
     __openModal: (/** @type {any} */ opts) => {
       opened.push(opts);
-      // Das Filterblatt (utils/filter-sheet.js) sucht sein Panel gleich nach dem Oeffnen.
+      // Das Filterblatt (utils/filter-sheet.ts) sucht sein Panel gleich nach dem Oeffnen.
       if (typeof opts?.content === 'string') {
         s.doc.querySelector('#shared-modal-overlay')?.remove();
         s.doc.body.insertAdjacentHTML('beforeend', `<div class="modal-overlay" id="shared-modal-overlay"><div class="modal-panel">${opts.content}</div></div>`);

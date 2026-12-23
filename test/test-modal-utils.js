@@ -1274,7 +1274,7 @@ test('_tryRefocus schreibt das tatsaechlich gesetzte Ziel in den Merker zurueck'
 // geoeffneter Dialog steht immer oben, also begann jede Wischgeste so.
 //
 // Seit der Re-Critique 2026-09-27 laeuft die Geste ueber den geteilten Helfer
-// utils/sheet-drag.js (Dialog-Sheet UND Mehr-Blatt) und schreibt `translate`
+// utils/sheet-drag.ts (Dialog-Sheet UND Mehr-Blatt) und schreibt `translate`
 // statt `transform`: die Einfahrt haelt `transform` per `forwards`, und eine
 // gefuellte Animation schlaegt jedes Inline-`transform` - gemessen blieb die
 // Tafel bei `style.transform = 'translateY(100px)'` stehen. Der Faktor 0.6 ist

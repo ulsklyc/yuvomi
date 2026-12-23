@@ -5,7 +5,7 @@ import { secondaryMobileItems } from './nav-items.ts';
 import type { NavItem } from './state.ts';
 import { showHelpModal, confirmAndLogout, refreshModuleCounts } from './ports.ts';
 import { showChangelogModal } from './changelog.ts';
-import { wireScrollFade } from '/utils/ux.js';
+import { wireScrollFade } from '/utils/scroll-fade.ts';
 import { createFocusTrap, setOverlayInteractive, returnFocus } from './focus.ts';
 import { pushOverlay, dropOverlay } from '/utils/overlay-history.ts';
 import { inertOutside } from '/utils/background-inert.ts';
@@ -265,7 +265,7 @@ export function initMoreSheet(container: HTMLElement, openSearch: (() => void) |
   // Der Marker der Zurueck-Geste, solange das Blatt offen ist (#871).
   let sheetOverlayToken: ReturnType<typeof pushOverlay> | null = null;
   // Die Seite hinter dem Blatt ist gesperrt, solange es offen ist
-  // (utils/background-inert.js). Abdunklung und Mehr-Knopf bleiben bedienbar:
+  // (utils/background-inert.ts). Abdunklung und Mehr-Knopf bleiben bedienbar:
   // beide schliessen das Blatt.
   let releaseSheetBackground: (() => void) | null = null;
 
@@ -341,7 +341,7 @@ export function initMoreSheet(container: HTMLElement, openSearch: (() => void) |
    * BEGINN der Geste gemerkt, nicht am Ende.
    *
    * Die Geste selbst ist seit der Re-Critique 2026-09-27 dieselbe wie am
-   * Dialog-Sheet (utils/sheet-drag.js): das Blatt geht 1:1 mit, schliesst ab
+   * Dialog-Sheet (utils/sheet-drag.ts): das Blatt geht 1:1 mit, schliesst ab
    * 80px ODER bei einem Flick, federt sonst zurueck. Vorher entschied erst
    * `touchend` ab 60px, und das Blatt stand waehrenddessen still. */
   wireSheetDrag(sheet, {

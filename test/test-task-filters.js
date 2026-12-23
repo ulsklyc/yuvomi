@@ -268,7 +268,7 @@ test('derselbe Filter verdraengt sich weiterhin selbst', () => {
 // 54px unter einem 176px-Kopf, die erste Aufgabe stand bei y=287 (A3 P1-2);
 // am Desktop lief das Panel 1156px ueber einer 720px-Liste (A3 P2-8). Jetzt
 // traegt der Kopf EINEN Knopf mit der ZAHL der wirkenden Filter, und alles
-// andere steht beschriftet im Filterblatt (utils/filter-sheet.js).
+// andere steht beschriftet im Filterblatt (utils/filter-sheet.ts).
 //
 // Gemessen wird, WAS Knopf und Blatt anbieten und dass ein Filterwechsel ein
 // offenes Blatt nachzieht, ohne seine Knoten zu tauschen - der Fokus bleibt
@@ -770,7 +770,7 @@ test('„Bis heute faellig": Blatt und Adresse ergeben denselben Status und dies
 // Das Blatt ist eine Modal-Schicht (Overlay, Unschaerfe, zentriert) und
 // verdeckte am Desktop die Liste, die ein Chip darin live filtert. Ab 1024px
 // haengen die Filter am Knopf, schmaler bleibt das Blatt. GEFAHREN am echten
-// Baustein (utils/filter-sheet.js), mit einem Popover-Knoten, der mitschreibt.
+// Baustein (utils/filter-sheet.ts), mit einem Popover-Knoten, der mitschreibt.
 
 class PopEl {
   constructor() { this.attrs = {}; this.style = {}; this.listeners = {}; this.html = ''; this.calls = []; this.offsetWidth = 360; this.inside = true; this.isConnected = true; this.resetBtn = new PopEl.Btn(); }

@@ -1187,7 +1187,7 @@ test('Inventar-Formular: verknuepfte Buchungen und ihre Knoepfe nur mit Leserech
   // Ohne `budget: read` liefert der Server keine verknuepften Buchungen, und
   // jedes Nachschlagen einer Buchung antwortet 404. "Keine verknuepften
   // Buchungen" waere dann falsch, und "Buchung hinzufuegen" endete im Fehler -
-  // Abschnitt und Knoepfe fallen weg (Regel 1 in utils/module-access.js).
+  // Abschnitt und Knoepfe fallen weg (Regel 1 in utils/module-access.ts).
   const { __test: inventory } = await import('../public/pages/inventory/index.ts');
   const gegenstand = { id: 7, name: 'Kamera', category: 'other', status: 'active', condition: 'good', linked_entries: [], linked_entries_total: 0, attachments: [] };
   const markup = (modules, mode) => withAccess(modules, () => markupOf(inventory.buildItemForm({ mode, item: mode === 'edit' ? gegenstand : null }).view));

@@ -6,7 +6,8 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { refocusAfterRender } from '/components/modal.js';
-import { vibrate, acknowledgeCheck, scheduleUndoableDelete, offerUndo } from '/utils/ux.js';
+import { vibrate, acknowledgeCheck } from '/utils/tactile.ts';
+import { scheduleUndoableDelete, offerUndo } from '/utils/undo-delete.ts';
 import { collapseRow } from '/utils/list-motion.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { errorSentence } from '/utils/friendly-error.ts';

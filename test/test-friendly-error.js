@@ -93,7 +93,7 @@ test('offline geht vor: ohne Netz ist auch eine 403 keine Absage', async () => {
 test('der Router nimmt die Zuordnung aus dem Modul und hat keine eigene', () => {
   const router = routerSource();
   assert.match(router, /import \{ unhandledErrorSentence \} from '\/utils\/friendly-error\.(?:js|ts)';/);
-  assert.doesNotMatch(router, /function (?:friendlyError|unhandledErrorSentence)\(/, 'router.js hat wieder eine eigene Zuordnung');
+  assert.doesNotMatch(router, /function (?:friendlyError|unhandledErrorSentence)\(/, 'router.ts hat wieder eine eigene Zuordnung');
   assert.ok(isPrecachedSource('/utils/friendly-error.ts'), 'das Modul fehlt in der Shell-Liste des Service Workers (dist/sw.js)');
 });
 

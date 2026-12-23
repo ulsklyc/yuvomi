@@ -155,7 +155,7 @@ export function startOfWeekOf(dateStr: string, weekStart = state.weekStart): str
 }
 
 // Ein Tag mit Wochentag fuer Tageskoepfe und Zellen-Labels ("Samstag, 24.10.").
-// Der Datumsteil kommt aus dateText (utils/date-format.js): das Jahr nur
+// Der Datumsteil kommt aus dateText (utils/date-format.ts): das Jahr nur
 // ausserhalb des laufenden, wie ueberall in der App. Ohne Wochentag schreibt
 // der Kalender direkt dateText. Die Periodenkoepfe (Tag, Woche, Agenda)
 // tragen das Jahr immer, wie "Oktober 2026" im Monat: beim Blaettern ist
@@ -167,7 +167,7 @@ export function dayHeadingText(dateStr: string, { long = false, year = false }: 
 }
 
 // hourGutterLabel()/compactHourLabel(): die Beschriftung der Stundenachse
-// steht im geteilten Zeitraster (utils/time-grid.js).
+// steht im geteilten Zeitraster (utils/time-grid.ts).
 
 export function formatDateTime(datetimeStr: string | null | undefined): string {
   if (!datetimeStr) return '';

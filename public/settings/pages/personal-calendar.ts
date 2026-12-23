@@ -1,10 +1,12 @@
+import { html, nothing } from 'lit-html';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.ts';
+import { draw } from '/utils/lit-draw.ts';
 import { buildSyncTargetOptions, type SyncTargets, type SyncTargetOption } from '/shared/sync-target.ts';
-import { settingRowHtml, settingSwitchRowHtml } from '/settings/components.ts';
+import { groupedOptionsTemplate, settingRowTemplate, settingSwitchRowTemplate } from '/settings/components.ts';
 import { getPreferences, savePreferences, type Preferences } from '/settings/preferences-cache.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
+import { showToast } from '/utils/toast-show.ts';
 import type { SettingsRenderParams } from '/settings/registry.ts';
 
 /**
@@ -37,7 +39,7 @@ function debounce<A extends unknown[]>(fn: (...args: A) => void, ms: number): (.
   };
 }
 
-export function collectDefaultReminders(box: HTMLElement): number[] {
+function collectDefaultReminders(box: HTMLElement): number[] {
   return [...box.querySelectorAll<HTMLElement>('.js-default-reminder[aria-pressed="true"]')]
     .map((el) => Number(el.dataset.value))
     .sort((a, b) => a - b);
@@ -58,27 +60,14 @@ function syncTargetOptions(targets: SyncTargets, current = ''): SyncTargetOption
   }, current);
 }
 
-function syncTargetFieldHtml(options: SyncTargetOption[], current: string) {
-  let html = '';
-  let openGroup: string | null = null;
-  for (const option of options) {
-    if (option.group !== openGroup) {
-      if (openGroup) html += '</optgroup>';
-      openGroup = option.group;
-      if (openGroup) html += `<optgroup label="${esc(openGroup)}">`;
-    }
-    const selected = option.value === current ? ' selected' : '';
-    html += `<option value="${esc(option.value)}"${selected}>${esc(option.label)}</option>`;
-  }
-  if (openGroup) html += '</optgroup>';
-
-  return settingRowHtml({
+function syncTargetField(options: SyncTargetOption[], current: string) {
+  return settingRowTemplate({
     label: t('settings.calendarDefaultTargetLabel'),
     labelFor: 'calendar-default-target',
     description: t('settings.calendarDefaultTargetHint'),
     descriptionId: 'calendar-default-target-hint',
-    extra: `<p class="form-hint" id="calendar-default-target-outlook-hint"${current.startsWith('outlook:') ? '' : ' hidden'}>${t('settings.outlookPushHint')}</p>`,
-    control: `<select id="calendar-default-target" class="form-input" aria-describedby="calendar-default-target-hint calendar-default-target-outlook-hint">${html}</select>`,
+    extra: html`<p class="form-hint" id="calendar-default-target-outlook-hint" ?hidden=${!current.startsWith('outlook:')}>${t('settings.outlookPushHint')}</p>`,
+    control: html`<select id="calendar-default-target" class="form-input" aria-describedby="calendar-default-target-hint calendar-default-target-outlook-hint">${groupedOptionsTemplate(options, current)}</select>`,
   });
 }
 
@@ -101,20 +90,19 @@ function renderPage(container: HTMLElement, preferences: Preferences, syncTarget
     ? syncTargetOptions(syncTargets, currentTarget)
     : [];
   const targetField = targetOptions.length > 1
-    ? syncTargetFieldHtml(targetOptions, currentTarget)
-    : '';
+    ? syncTargetField(targetOptions, currentTarget)
+    : nothing;
   // DER CHIP DES KANONS (R17, E9): bis dahin eine 16px-Checkbox in einer
   // eigenen Pille (`.reminder-preset`), direkt neben `role="switch"`-Schaltern -
   // zwei Formen fuer "an/aus" in einer Karte. Jetzt `.filter-chip` mit
   // `aria-pressed`, wie die Wochentage der Entsorgung (R17, E6).
   const chips = DEFAULT_REMINDER_OPTIONS.map((option) => {
     const on = selected.has(option.value);
-    return `<button type="button" class="filter-chip js-default-reminder${on ? ' filter-chip--active' : ''}"
-      data-value="${option.value}" aria-pressed="${on}">${esc(t(option.labelKey))}</button>`;
-  }).join('');
+    return html`<button type="button" class="filter-chip js-default-reminder${on ? ' filter-chip--active' : ''}"
+      data-value="${option.value}" aria-pressed="${on}">${t(option.labelKey)}</button>`;
+  });
 
-  container.replaceChildren();
-  container.insertAdjacentHTML('beforeend', `
+  draw(container, html`
     <section class="settings-section">
       <!-- "Termin-Vorgaben", nicht mehr "Termine" (R17, E9): so hiess auch der
            Abschnitt des Haushalts weiter unten - zweimal dieselbe Ueberschrift
@@ -122,18 +110,18 @@ function renderPage(container: HTMLElement, preferences: Preferences, syncTarget
            und Verweisen (ein Abschnitt, ein Name; #1524). -->
       <h2 class="settings-section__title">${t('settings.pageCalendarDefaults')}</h2>
       <div class="row-carrier settings-group">
-        ${settingSwitchRowHtml({
+        ${settingSwitchRowTemplate({
           label: t('settings.calendarAssignMeLabel'),
           checked: assignMe,
           attrs: { id: 'calendar-default-assign-me' },
         })}
-${targetField}
-        ${settingRowHtml({
+        ${targetField}
+        ${settingRowTemplate({
           stacked: true,
           label: t('settings.calendarDefaultRemindersLabel'),
           labelId: 'calendar-default-reminders-label',
           description: t('settings.calendarDefaultRemindersHint'),
-          control: `<div id="calendar-default-reminders" class="settings-chip-group" role="group" aria-labelledby="calendar-default-reminders-label">
+          control: html`<div id="calendar-default-reminders" class="settings-chip-group" role="group" aria-labelledby="calendar-default-reminders-label">
             ${chips}
           </div>`,
         })}
@@ -157,10 +145,10 @@ function bindEvents(container: HTMLElement) {
     assignMe.disabled = true;
     try {
       await savePreferences({ calendar_default_assign_me: value });
-      window.yuvomi?.showToast(t('settings.calendarDefaultsSaved'), 'success');
+      showToast(t('settings.calendarDefaultsSaved'), 'success');
     } catch (error) {
       assignMe.checked = !value; // Rollback
-      window.yuvomi?.showToast(errorSentence(error, 'settings.preferenceSaveFailed'), 'danger');
+      showToast(errorSentence(error, 'settings.preferenceSaveFailed'), 'danger');
     } finally {
       if (assignMe.isConnected) assignMe.disabled = false;
     }
@@ -184,11 +172,11 @@ function bindEvents(container: HTMLElement) {
       try {
         await savePreferences({ calendar_default_target: value });
         persistedTarget = value;
-        window.yuvomi?.showToast(t('settings.calendarDefaultsSaved'), 'success');
+        showToast(t('settings.calendarDefaultsSaved'), 'success');
       } catch (error) {
         targetSelect.value = persistedTarget;
         syncOutlookHint();
-        window.yuvomi?.showToast(errorSentence(error, 'settings.preferenceSaveFailed'), 'danger');
+        showToast(errorSentence(error, 'settings.preferenceSaveFailed'), 'danger');
       } finally {
         if (targetSelect.isConnected) targetSelect.disabled = false;
       }
@@ -206,13 +194,13 @@ function bindEvents(container: HTMLElement) {
     try {
       await savePreferences({ calendar_default_reminders: selected });
       persisted = selected;
-      if (remindersBox.isConnected) window.yuvomi?.showToast(t('settings.calendarDefaultsSaved'), 'success');
+      if (remindersBox.isConnected) showToast(t('settings.calendarDefaultsSaved'), 'success');
     } catch (error) {
       const keep = new Set(persisted);
       remindersBox.querySelectorAll<HTMLElement>('.js-default-reminder').forEach((el) => {
         setReminderChip(el, keep.has(Number(el.dataset.value)));
       });
-      window.yuvomi?.showToast(errorSentence(error, 'settings.preferenceSaveFailed'), 'danger');
+      showToast(errorSentence(error, 'settings.preferenceSaveFailed'), 'danger');
     }
   }, 500);
 
@@ -222,7 +210,7 @@ function bindEvents(container: HTMLElement) {
     setReminderChip(box, box.getAttribute('aria-pressed') !== 'true');
     if (collectDefaultReminders(remindersBox).length > MAX_DEFAULT_REMINDERS) {
       setReminderChip(box, false); // Cap: die gerade gesetzte Auswahl zurücknehmen
-      window.yuvomi?.showToast(t('settings.calendarDefaultRemindersMax', { count: MAX_DEFAULT_REMINDERS }), 'warning');
+      showToast(t('settings.calendarDefaultRemindersMax', { count: MAX_DEFAULT_REMINDERS }), 'warning');
       return;
     }
     persistReminders();

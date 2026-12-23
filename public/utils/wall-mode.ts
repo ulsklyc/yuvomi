@@ -29,7 +29,7 @@
  * 3. NACHTABSENKUNG NACH UHRZEIT. Das Tablet haengt im Flur und leuchtet um
  *    drei. Das Problem ist die Leuchtdichte, nicht der Farbmodus: ein dunkles
  *    Theme leuchtet immer noch. In den Nachtstunden des Geraets (Vorgabe 22
- *    bis 6 Uhr, utils/night-hours.js) traegt die Wurzel deshalb
+ *    bis 6 Uhr, utils/night-hours.ts) traegt die Wurzel deshalb
  *    `data-wall-night`, und der dunkle Grund wird ERZWUNGEN, auch wenn das
  *    Theme hell steht. Erzwungen heisst hier nicht gespeichert: die Wahl des
  *    Nutzers in `yuvomi-theme` bleibt unberuehrt, sie ist die Quelle, aus der
@@ -104,7 +104,7 @@ function safeRemove(key: string): void {
 
 /**
  * Callback, der bei jeder Aenderung des Wand-Aktivzustands aufgerufen wird.
- * Wird einmal von router.js mit `reportWallPauseState` aus push.js belegt.
+ * Wird einmal von shell/router/session-sync.ts mit `reportWallPauseState` aus push.js belegt.
  */
 let _wallActiveChangeHook: ((active: boolean) => void) | null = null;
 
@@ -149,7 +149,7 @@ export function wallShowsOn(path = location.pathname) {
 /**
  * Nachtfenster: die Nachtstunden DIESES Geraets (#2234), auf der Uhr des
  * Haushalts (#829 Teil 3). Dieselbe Funktion fragt theme-init.js fuer das
- * erste Bild und der Bildschirmschoner (#1901) - utils/night-hours.js.
+ * erste Bild und der Bildschirmschoner (#1901) - utils/night-hours.ts.
  */
 export function isWallNight(now = new Date()) {
   return isNightHours(now);
@@ -164,7 +164,7 @@ export function isWallActive() {
  * Stellt das Theme auf die WAHL DES NUTZERS zurueck.
  *
  * Dieselbe Drei-Wege-Logik steht in `theme-init.js` (Erstzustand vor dem
- * Rendern) und in `router.js` (`applyTheme`, mit Persistenz). Hier steht sie
+ * Rendern) und in `shell/router/page-style.ts` (`applyChosenTheme`, mit Persistenz). Hier steht sie
  * ein drittes Mal, weil dieser Pfad genau das NICHT tun darf, was die anderen
  * beiden tun: `applyTheme` schriebe den erzwungenen Nachtwert nach
  * `yuvomi-theme` und loeschte damit die Wahl, die wir gerade
@@ -217,7 +217,7 @@ export function syncWallMode(path: string = location.pathname): boolean {
   }
 
   // Die Statusbar der installierten PWA haengt am `data-theme` der Wurzel
-  // (router.js: setThemeColor liest es). Ohne dieses Nachziehen stuende ueber
+  // (shell/router/page-style.ts: setThemeColor liest es). Ohne dieses Nachziehen stuende ueber
   // der abgedunkelten Nachtflaeche eine helle Leiste.
   if (night !== wasNight || root.getAttribute('data-theme') !== themeBefore) {
     window.yuvomi?.restoreThemeColor?.();

@@ -29,8 +29,8 @@ export const PUBLIC_DIR = fileURLToPath(new URL('../public/', import.meta.url));
  * @type {Record<string, number>}
  */
 export const FLOOR = {
-  '': 862, pages: 540, components: 34, 'components/category-manager': 5, 'components/datepicker': 5, settings: 54, 'settings/pages': 33, 'settings/shell': 7,
-  shared: 25, shell: 33, utils: 160,
+  '': 882, pages: 540, components: 34, 'components/category-manager': 5, 'components/datepicker': 5, settings: 66, 'settings/pages': 45, 'settings/pages/personal-account': 6, 'settings/pages/personal-appearance': 7, 'settings/shell': 7,
+  shared: 32, shell: 33, utils: 173,
 };
 
 /** @param {string} dir @returns {string[]} every file below, relative to `dir`, `/` separated, sorted */

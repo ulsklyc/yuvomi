@@ -593,7 +593,7 @@ test('Seed (de): das Inventar zeigt Beleg, Frist, Kilometerstand und Wartung - u
   const soon = new Date(now);
   soon.setDate(soon.getDate() + 30);
   const until = `${soon.getFullYear()}-${pad(soon.getMonth() + 1)}-${pad(soon.getDate())}`;
-  // Die Regel der Kennzahl (utils/inventory-warranty.js) zaehlt eine Frist in
+  // Die Regel der Kennzahl (utils/inventory-warranty.ts) zaehlt eine Frist in
   // den naechsten 30 Tagen; genau ein Gegenstand traegt eine.
   const due = new Set(data.dates.filter((d) => d.date >= today && d.date <= until).map((d) => d.item_id));
   assert.deepEqual([...due], [car.id], '"Braucht Aufmerksamkeit" steht auf 1 - das Auto');

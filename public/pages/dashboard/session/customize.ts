@@ -134,7 +134,7 @@ function installTilePatch(ses: OverviewSession): void {
     }
     ses.drawnTiles = listed;
     arrangeChildren(grid, nodes);
-    // Den Hinweis baut utils/empty-state.js als String: fremdes Markup.
+    // Den Hinweis baut utils/empty-state.ts als String: fremdes Markup.
     if (!nodes.length) draw(grid, html`${foreign(emptyHintHTML(t('dashboard.allWidgetsHidden'), { icon: 'layout-dashboard' }))}`, 'afterbegin');
     nodes.forEach((el, index) => {
       const menu = syncCustomizeControls(el, listed[index], index, nodes.length);
@@ -460,7 +460,7 @@ function installEditMode(ses: OverviewSession): void {
      * der Browser malte sein eigenes durchscheinendes Ziehbild, das Ziel war
      * eine 4-px-Linie, die Nachbarn standen still bis zum Loslassen - und per
      * Finger ging es gar nicht. Jetzt derselbe Baustein wie jede Liste
-     * (utils/sortable.js): Ziehen am Griff, per Maus und per Finger (Halten
+     * (utils/sortable.ts): Ziehen am Griff, per Maus und per Finger (Halten
      * 120 ms), der Platz ist der leere Schlitz `.sortable-ghost`, das Ziehbild
      * die Kachel selbst, deckend, und die Nachbarn weichen in --duration-sm.
      * Geladen erst hier: der Anpassen-Modus ist selten, der Startgraph der

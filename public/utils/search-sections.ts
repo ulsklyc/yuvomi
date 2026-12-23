@@ -4,7 +4,7 @@
  *        welcher Reihenfolge, unter welcher Ueberschrift und mit welchem Ziel
  *        erscheint, dazu die Befehlspalette (Orte, Anlege-Aktionen, Markierung
  *        der Fundstelle; Abschnitt unten). Vorher standen die Sektionen als acht Einzelaufrufe
- *        in router.js und die Kacheln als zweite, von Hand gepflegte Liste
+ *        im Router und die Kacheln als zweite, von Hand gepflegte Liste
  *        daneben; die Kacheln kannten die Entsorgung nicht, obwohl die Suche
  *        sie seit #1063 durchsuchte.
  * Abhaengigkeiten: keine - Uebersetzung und Datumsformat kommen als Helfer
@@ -134,7 +134,7 @@ export const SEARCH_SECTIONS: ReadonlyArray<SearchSection> = Object.freeze([
  * nur die, die der Betrachter hat (`isAvailable(module)`). Bis 2026-09-28 waren
  * das auch die Kacheln im Leerzustand - denen fehlten damit Schichtplan,
  * Haushaltshilfe, Belohnungen und Mahlzeiten (keine Daten in der Suche). Die
- * Kacheln sind jetzt die sichtbaren Navigationsziele (router.js).
+ * Kacheln sind jetzt die sichtbaren Navigationsziele (shell/router/nav-items.ts).
  * @param isAvailable
  * @returns Navigations-Module
  */
@@ -264,7 +264,7 @@ export function markSegments(text: string, query: string): MarkSegment[] {
  * @param query
  * @param input
  * @param input.places
- *        sichtbare Navigationsziele (router.js navItems)
+ *        sichtbare Navigationsziele (shell/router/nav-items.ts navItems)
  * @param [input.settings]
  *        Treffer aus der Einstellungssuche (settings/registry.ts searchSettings)
  * @param [input.actions]

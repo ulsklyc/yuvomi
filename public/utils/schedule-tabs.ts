@@ -1,7 +1,7 @@
 // Schedule ist - wie Settings und Gesundheit - EIN Seitenmodul mit einer
 // Wurzel (/schedule) und je einer exakten Route pro Sub-Tab (S-10). Alle
 // Routen laden dasselbe Seitenmodul; die Soft-Navigation zwischen den Tabs
-// laeuft ueber dessen update()-Funktion (siehe router.js' Registrierung und
+// laeuft ueber dessen update()-Funktion (siehe shell/router/routes.ts' Registrierung und
 // schedule.js#update()). Anders als Gesundheit (renderSubTabs, alle Panels
 // gleichzeitig im DOM) authort Schedule seine Tab-Leiste weiterhin selbst
 // (wireTablist) - diese Datei traegt nur die Routen-Wahrheit, keinen

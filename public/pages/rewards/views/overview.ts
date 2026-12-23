@@ -93,7 +93,7 @@ export function renderStandingRow(member: RewardMember): Markup {
  * Stand reicht. Kein Spiel-Look (rewards.css Kopf): keine Konfetti, keine
  * Sterne, der Modulton nur im Zeichen des Ziels - der Fuellstand traegt wie
  * ueberall die Stimme. Dieselbe Zielwahl wie Zeile und Kachel
- * (`nextRewardHint`, utils/reward-goal.js). */
+ * (`nextRewardHint`, utils/reward-goal.ts). */
 export function renderOwnCard(member: RewardMember): Markup {
   const hint = nextRewardHint(member.balance);
   const goal = Number(member.balance) >= 0 ? nextRewardGoal(member.balance, state.catalog) : null;

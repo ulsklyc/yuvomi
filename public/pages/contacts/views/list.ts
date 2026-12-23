@@ -3,7 +3,7 @@
  */
 
 import type { Contact } from '../types.ts';
-import { stagger } from '/utils/ux.js';
+import { stagger } from '/utils/stagger.ts';
 import { t } from '/i18n.js';
 import { popoverMenuHtml } from '/utils/popover-menu.ts';
 import { emptyStateHTML, searchEmptyHTML } from '/utils/empty-state.ts';
@@ -81,7 +81,7 @@ export const CONTACT_ROW = '.contact-item[data-id]';
 /* `motion: true` setzt, wer die DATEN geaendert hat (Kontakt angelegt,
  * gespeichert, geloescht, per "Rueckgaengig" zurueckgeholt): die neue Zeile
  * zieht auf, und was dadurch die Stelle wechselt, gleitet
- * (utils/list-motion.js). Suche, Filter und Auswahlmodus zeichnen ohne
+ * (utils/list-motion.ts). Suche, Filter und Auswahlmodus zeichnen ohne
  * Bewegung neu - dort wechselt die Frage, nicht die Liste. */
 export function renderList({ animate = false, motion = false } = {}) {
   // Die Zeilen stehen in `#contacts-rows`, damit die Chipreihe davor im Port
@@ -252,7 +252,7 @@ export function renderContactItem(c: Contact) {
 /**
  * Die lesenden Eintraege des Zeilenmenues (Mail, Karte, Export).
  *
- * Kanon-Eintraege sind Knoepfe, keine Links (utils/popover-menu.js); die Ziele
+ * Kanon-Eintraege sind Knoepfe, keine Links (utils/popover-menu.ts); die Ziele
  * sind dieselben wie in der Detailansicht. Liefert `false` fuer alles, was
  * nicht hierher gehoert - Loeschen bleibt im Schreib-Zweig der Liste, hinter
  * dem Riegel fuer `contacts: read`.
