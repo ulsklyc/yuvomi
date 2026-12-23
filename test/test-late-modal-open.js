@@ -30,7 +30,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mountedMarkup } from './lit-markup.js';
+import { litDocument, mountedMarkup } from './lit-markup.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -442,7 +442,11 @@ test('#2134: Taschengeld - Plan beenden scheitert spaet', async () => {
   }));
 });
 
-test('#2134: Modul installieren - die Ersetzen-Frage aus der 409 kommt nur im Kontext von vorher', async () => {
+test('#2134: Modul installieren - die Ersetzen-Frage aus der 409 kommt nur im Kontext von vorher', async (t) => {
+  // Die Erfolgsmeldung zeichnet mit lit-html, in dessen Dokument.
+  const vorher = globalThis.document;
+  globalThis.document = /** @type {any} */ (litDocument);
+  t.after(() => { globalThis.document = vorher; });
   await zweimal(async (lauf) => {
     lauf.antwort = true;
     const exists = Object.assign(new Error('exists'), {

@@ -4709,7 +4709,7 @@ for (const broken of [null, {}]) {
     const g = /** @type {any} */ (globalThis);
     const prev = { window: g.window, document: g.document, api: g.__apiStub };
     g.window = { yuvomi: { showToast() {} } };
-    g.document = fakeDocument();
+    g.document = litDocument; // the retry state draws with lit-html
     /** @type {any} */
     let answer = broken;
     let asked = 0;
