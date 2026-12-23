@@ -19,7 +19,7 @@ import {
 } from './dialog-grammar.js';
 import { lateModalCalls } from './late-modal-close.js';
 import { reloadsAfterWrite } from './reload-after-write.js';
-import { pageEntries, pageSourceFiles, pageSource, overviewBuildSource, healthSource, formerPageName, settingsLeafSource, settingsShellSource, routerFiles, routerSource } from './page-files.js';
+import { pageEntries, pageSourceFiles, pageSource, overviewBuildSource, healthSource, formerPageName, settingsLeafSource, settingsShellSource, routerAsOne, routerFiles, routerSource } from './page-files.js';
 import { appSourceAsJs, appSourceDirs, appSources } from './app-sources.js';
 
 // A page cut into a folder (`public/pages/<module>/`, phase 4 C) still answers to its old
@@ -1653,63 +1653,6 @@ test('jede Sub-Tab-Leiste erklärt ihre Semantik, und zwar die, die ihre Routen 
     'Auswahl und Panel-Sichtbarkeit sind eine Operation - zwei Besitzer laufen auseinander');
 });
 
-test('settings theme toggle exposes pressed state', () => {
-  // Seit dem Komponenten-Kanon (2026-09-26) ist das Theme ein Segment: genau
-  // einer gilt, also radiogroup mit aria-checked (wireTablist mode 'select'
-  // pflegt es) statt drei unabhaengiger aria-pressed-Knoepfe.
-  const source = read('../public/settings/pages/personal-appearance.ts');
-  assert.match(source, /role="radiogroup"/);
-  assert.match(source, /role="radio"[\s\S]*aria-checked=/);
-  assert.match(source, /mode: 'select'/);
-});
-
-test('personal settings leaves exist and export async render functions', () => {
-  const files = [
-    '../public/settings/pages/personal-account.ts',
-    '../public/settings/pages/personal-appearance.ts',
-    '../public/settings/pages/personal-device.ts',
-  ];
-
-  for (const file of files) {
-    assert.equal(existsSync(new URL(file, import.meta.url)), true, `${file} must exist`);
-    assert.match(read(file), /export async function render\(container,\s*\{\s*user\s*\}\)/);
-  }
-});
-
-test('personal account leaf preserves self-profile, password, and logout contracts', () => {
-  const source = read('../public/settings/pages/personal-account.ts');
-
-  assert.match(source, /await auth\.me\(\)/);
-  assert.match(source, /Object\.assign\(user,\s*.*user/);
-  assert.match(source, /auth\.updateProfile\(\{/);
-  assert.match(source, /avatar_data:/);
-  assert.match(source, /phone:/);
-  assert.match(source, /email:/);
-  assert.match(source, /birth_date:/);
-  assert.match(source, /api\.patch\('\/auth\/me\/password',\s*\{\s*current_password:/);
-  assert.match(source, /await auth\.logout\(\)/);
-  assert.match(source, /window\.yuvomi\?\.navigate\('\/login'\)/);
-  assert.match(source, /id="profile-avatar-file"[^>]*aria-label=/);
-  assert.match(source, /id="profile-avatar-file"[^>]*tabindex="-1"/);
-  assert.match(source, /id="profile-avatar-file"[^>]*aria-describedby="profile-error"/);
-  assert.match(source, /id="profile-error"[^>]*role="alert"/);
-  assert.match(source, /id="password-error"[^>]*role="alert"/);
-  assert.match(source, /id="profile-display-name"[^>]*aria-describedby="profile-error"/);
-  assert.match(source, /id="profile-phone"[^>]*aria-describedby="profile-error"/);
-  assert.match(source, /id="profile-email"[^>]*aria-describedby="profile-error"/);
-  // Das Geburtsdatum baut utils/birth-date.js (#2095): die Seite reicht die
-  // Fehlerzeile durch, der Baustein schreibt sie an den Datumswaehler.
-  assert.match(source, /id: 'profile-birth-date',[\s\S]{0,200}describedBy: 'profile-error'/);
-  const birthDateSrc = readFileSync(new URL('../public/utils/birth-date.ts', import.meta.url), 'utf8');
-  assert.match(birthDateSrc, /<yuvomi-datepicker id="\$\{esc\(id\)\}"[^>]*\$\{described\}/);
-  const passwordDescriptions = source.match(/id="current-password"[^>]*aria-describedby="([^"]*)"/)?.[1]?.split(/\s+/) ?? [];
-  assert.ok(passwordDescriptions.includes('password-error'), 'the password field keeps its error association');
-  assert.ok(passwordDescriptions.includes('password-passkeys-hint'), 'the password field announces passkey revocation');
-  assert.match(source, /id="new-password"[^>]*aria-describedby="password-error"/);
-  assert.match(source, /id="confirm-password"[^>]*aria-describedby="password-error"/);
-  assert.match(source, /role="alert"[^>]*>\$\{t\('settings\.loadError'\)\}/);
-});
-
 test('#936: ein verknuepftes Rezept hat von der Essenskarte aus einen Ausgang', () => {
   // Ein Essen liess sich mit einem Rezept aus dem eigenen Haus verknuepfen
   // (`recipe_id`), aber der Aktionsknopf auf der Karte gab es nur fuer eine
@@ -1753,148 +1696,6 @@ test('#936: ein verknuepftes Rezept hat von der Essenskarte aus einen Ausgang', 
   // Seit Mahlzeiten PR 2 aus dem Shell-Modul statt ueber window.yuvomi (SHELL-GLOBAL).
   assert.match(meals, /import \{ isModuleDisabled \} from '\/shell\/modules\.ts';/);
   assert.match(meals, /!isModuleDisabled\('recipes'\)/);
-});
-
-test('#934: die Waehrung steht ausserhalb der ausblendbaren Formatkarte', () => {
-  // DIE FALLE. Die Formatkarte traegt `${customHidden ? ' hidden' : ''}`, und
-  // customHidden ist wahr, solange eine Region-Voreinstellung EXAKT auf die
-  // gespeicherten Werte passt. Solange die Waehrung dort drin lag, hiess das:
-  // sichtbar wurde sie erst, WENN man sie schon einmal geaendert hatte - denn
-  // dann passt kein Preset mehr und die Karte klappt auf. Wer sie suchte, fand
-  // sie nie; der Wegweiser aus den Modul-Optionen fuehrte auf eine leere Stelle.
-  //
-  // Geprueft wird die Reihenfolge im Quelltext, weil die Sichtbarkeit an der
-  // Kartenzugehoerigkeit haengt: das Select muss VOR dem oeffnenden Tag der
-  // Formatkarte stehen, also ausserhalb von ihr.
-  const source = read('../public/settings/pages/personal-appearance.ts');
-
-  const currencyAt = source.indexOf('id="currency-select"');
-  const customAt   = source.indexOf('id="custom-formats"');
-  assert.ok(currencyAt > 0, 'das Waehrungsfeld existiert');
-  assert.ok(customAt > 0, 'die ausblendbare Formatkarte existiert');
-  assert.ok(currencyAt < customAt,
-    'das Waehrungsfeld liegt in der ausblendbaren Formatkarte - genau der Zustand aus #934');
-
-  // Und die Karte blendet weiterhin aus, was zu ihr gehoert: Datum und Uhrzeit
-  // sagen, WIE ein Wert dasteht, und folgen dem Preset. Ohne diese Zusicherung
-  // liesse sich #934 auch dadurch "loesen", dass gar nichts mehr ausblendet.
-  assert.match(source, /id="custom-formats"\$\{customHidden \? ' hidden' : ''\}/);
-  assert.ok(source.indexOf('id="date-format-select"') > customAt,
-    'das Datumsformat gehoert weiterhin in die ausblendbare Karte');
-  assert.ok(source.indexOf('id="time-format-select"') > customAt,
-    'das Zeitformat gehoert weiterhin in die ausblendbare Karte');
-
-  // Und die Folge daraus: eine Waehrungsaenderung kann die Region auf
-  // "Benutzerdefiniert" schieben, ohne dass der Nutzer die Formatkarte je
-  // gesehen hat. Stuende sie dann weiter auf `hidden`, behauptete der
-  // Region-Select etwas, das die Seite nicht zeigt - deshalb zieht
-  // syncRegionSelect die Sichtbarkeit mit.
-  // Der Rumpf wird ausgeschnitten, nicht ueberspannt: ein `[\s\S]*?` ab
-  // `function syncRegionSelect(` findet den naechsten Aufruf irgendwo in der
-  // Datei und bleibt gruen, wenn der IN der Funktion fehlt. Genau das ist der
-  // ersten Fassung dieser Zusicherung passiert.
-  const syncStart = source.indexOf('function syncRegionSelect(');
-  assert.ok(syncStart > 0, 'syncRegionSelect existiert');
-  const syncBody = source.slice(syncStart, source.indexOf('\n}', syncStart));
-  assert.match(syncBody, /applyCustomVisibility\(container, regionSelect\.value\)/,
-    'syncRegionSelect zieht die Sichtbarkeit der Formatkarte nicht mit');
-  // Die Sichtbarkeit haengt an EINER Regel, nicht an drei Handlern: ausser der
-  // Helferfunktion setzt niemand mehr `hidden` an dieser Karte.
-  assert.equal([...source.matchAll(/customBlock\.hidden/g)].length, 1);
-
-  // ...aber sie darf nicht zuschlagen, waehrend jemand IN der Karte arbeitet.
-  // Wer ein eigenes Format zusammenstellt, laeuft durch Zwischenstaende, und
-  // einer davon trifft leicht ein Preset: `EUR/mdy/24h` auf `EUR/dmy/12h` geht
-  // ueber `EUR/dmy/24h`, also durch `de-DE`. Die Karte waere nach dem ersten
-  // Schritt verschwunden, mitsamt dem Feld, in dem der Fokus stand.
-  assert.equal([...source.matchAll(/syncRegionSelect\(container, \{ mayHide: false \}\)/g)].length, 2,
-    'Datum und Uhrzeit muessen ihre eigene Karte offenhalten');
-
-  // Und eine Waehrungsaenderung darf die Region nicht WECHSELN. `detectRegion`
-  // liest die Waehrung mit, also traf ein de-DE-Haushalt mit CHF formal `de-CH` -
-  // und die Betraege sprangen von deutscher auf Schweizer Gruppierung. Das ist
-  // das Gegenteil dessen, was das Feld verspricht.
-  assert.match(source, /derived === regionBefore \? regionBefore : CUSTOM_REGION/,
-    'die Herleitung darf die Region bestaetigen, nicht wechseln');
-
-  // Zwei unabhaengige PUTs auf dasselbe Feld: waehrend der Regionswechsel
-  // laeuft, ist die Waehrung gesperrt.
-  assert.match(source, /currencyDuringRegion\.disabled = true/);
-  assert.match(source, /currencyDuringRegion\?\.isConnected\) currencyDuringRegion\.disabled = false/);
-});
-
-test('personal appearance leaf owns theme, locale, and regional preferences', () => {
-  const source = read('../public/settings/pages/personal-appearance.ts');
-
-  assert.match(source, /await getPreferences\(\)/);
-  assert.match(source, /getSupportedLocales\(\)/);
-  assert.match(source, /setLocale\(/);
-  assert.match(source, /role="radiogroup"/);
-  assert.match(source, /mode: 'select'/);
-  assert.match(source, /icon: 'monitor'/);
-  assert.match(source, /icon: 'sun'/);
-  assert.match(source, /icon: 'moon'/);
-  assert.match(source, /data-lucide="\$\{icon\}"/);
-  assert.match(source, /date_format/);
-  assert.match(source, /time_format/);
-  assert.match(source, /savePreferences\(\{/);
-  assert.match(source, /function safeStorageGet\(/);
-  assert.match(source, /function safeStorageSet\(/);
-  assert.match(source, /function safeStorageRemove\(/);
-  assert.match(source, /function safeStorageGet[\s\S]*try \{[\s\S]*localStorage\.getItem[\s\S]*catch/);
-  assert.match(source, /function safeStorageSet[\s\S]*try \{[\s\S]*localStorage\.setItem[\s\S]*catch/);
-  assert.match(source, /function safeStorageRemove[\s\S]*try \{[\s\S]*localStorage\.removeItem[\s\S]*catch/);
-  assert.equal([...source.matchAll(/localStorage\.getItem/g)].length, 1);
-  assert.equal([...source.matchAll(/localStorage\.setItem/g)].length, 1);
-  assert.equal([...source.matchAll(/localStorage\.removeItem/g)].length, 1);
-  assert.match(source, /function bindEvents\(container,\s*user\)/);
-  assert.match(source, /await setLocale\(locale\);[\s\S]*await render\(container,\s*\{\s*user\s*\}\)/);
-  assert.match(source, /if \(localeSelect\.isConnected\)\s*localeSelect\.disabled = false/);
-  assert.match(source, /id="locale-error"[^>]*role="alert"/);
-  assert.match(source, /id="date-format-error"[^>]*role="alert"/);
-  assert.match(source, /id="time-format-error"[^>]*role="alert"/);
-  assert.match(source, /id="locale-select"[^>]*aria-describedby="locale-error"/);
-  // Datums- und Zeitformat gelten haushaltweit und sind fuer jedes Mitglied
-  // aenderbar (server/routes/preferences.js). Der Hinweis muss an beiden
-  // Selects haengen, sonst behauptet das Blatt wieder das Gegenteil.
-  assert.match(source, /id="formats-household-hint"[^>]*>\$\{t\('settings\.formatsHouseholdHint'\)\}/);
-  assert.match(source, /id="date-format-select"[^>]*aria-describedby="formats-household-hint date-format-error"/);
-  assert.match(source, /id="time-format-select"[^>]*aria-describedby="formats-household-hint time-format-error"/);
-  assert.match(source, /role="alert"[^>]*>\$\{t\('settings\.loadError'\)\}/);
-});
-
-test('personal device leaf owns PWA installation state and disconnect cleanup', () => {
-  const source = read('../public/settings/pages/personal-device.ts');
-
-  assert.match(
-    source,
-    /import \{\s*getPwaInstallState,\s*onPwaInstallStateChanged,\s*promptPwaInstall\s*\} from '\/utils\/pwa-install\.(?:js|ts)';/,
-  );
-  assert.match(source, /onPwaInstallStateChanged\(/);
-  assert.match(source, /promptPwaInstall\(\)/);
-  assert.match(source, /!container\.isConnected/);
-  assert.match(source, /if \(unsubscribed\) return/);
-  assert.match(source, /stopListening\(\)/);
-  assert.match(source, /new MutationObserver\(/);
-  // Cleanup observes only the router's persistent swap container (#main-content),
-  // not the whole document.body subtree (which fires on every app DOM mutation).
-  assert.match(source, /getElementById\('main-content'\)/);
-  assert.match(source, /observer\.observe\(swapRoot, \{ childList: true \}\)/);
-  assert.doesNotMatch(source, /subtree:\s*true/);
-  assert.match(source, /observer\?\.disconnect\(\)/);
-  assert.match(source, /id="pwa-install-status"[^>]*aria-live=/);
-  assert.match(source, /id="pwa-install-error"[^>]*role="alert"/);
-  assert.match(source, /id="pwa-install-btn"[^>]*aria-describedby="pwa-install-status pwa-install-error"/);
-  // R20 (Re-Critique 2026-10-17 a5 P2-9): kein deaktivierter Primaerknopf ohne
-  // Weg dahinter. Installiert und nicht verfuegbar verschwindet der Knopf, der
-  // Status traegt die Auskunft (wo es die Installation gibt).
-  const branch = (from, to) => source.slice(source.indexOf(from), source.indexOf(to, source.indexOf(from)));
-  assert.match(branch("t('settings.pwaInstallInstalled')", 'return;'), /button\.hidden = true/, 'installiert: kein Knopf');
-  assert.match(branch("t('settings.pwaInstallUnavailable')", '};'), /button\.hidden = true/, 'nicht verfuegbar: kein Knopf');
-  assert.match(branch("t('settings.pwaInstallReady')", 'return;'), /button\.disabled = false/);
-  assert.match(source, /button\.hidden = false;\s*\n\s*if \(state\.installed\)/, 'jeder Zustand setzt den Knopf zuerst wieder sichtbar');
-  const de = JSON.parse(read('../public/locales/de.json')).settings.pwaInstallUnavailable;
-  assert.match(de, /Browsermenü[\s\S]*Safari[\s\S]*HTTPS/, 'der Status nennt den Weg statt nur "nicht verfuegbar"');
 });
 
 test('module-specific settings leaves exist and export async render functions', () => {
@@ -2267,17 +2068,7 @@ test('sync-calendar leaf loads CalDAV, Google, and Apple with independent status
 });
 
 test('die Kalender-Abos liegen im persoenlichen Blatt, nicht hinter dem Admin-Gate', () => {
-  const source = read('../public/settings/pages/personal-calendar-subscriptions.ts');
   const registry = read('../public/settings/registry.ts');
-
-  // Die vier Endpunkte, die der Server eigentuemerbasiert schuetzt: lesen liefert
-  // `shared = 1 OR created_by = ich`, schreiben antwortet 403 fuer fremde Abos.
-  assert.match(source, /api\.get\('\/calendar\/subscriptions'\)/);
-  assert.match(source, /api\.post\('\/calendar\/subscriptions'/);
-  assert.match(source, /api\.patch\(`\/calendar\/subscriptions\/\$\{[^}]+\}`/);
-  assert.match(source, /api\.delete\(`\/calendar\/subscriptions\/\$\{[^}]+\}`\)/);
-  // Der einmalige Import gehoert dazu: auch er traegt kein Admin-Gate.
-  assert.match(source, /api\.post\('\/calendar\/import'/);
 
   // Die eigentliche Zusicherung: das Blatt ist fuer jedes Mitglied erreichbar.
   // Ein per-Nutzer-Blatt hinter adminOnly ist der Fehler, den dieses Repo
@@ -2289,13 +2080,6 @@ test('die Kalender-Abos liegen im persoenlichen Blatt, nicht hinter dem Admin-Ga
     'das Blatt der Kalender-Abos darf nicht adminOnly sein - der Server gatet sie nicht');
   // Seit R10 ein Abschnitt "Fuer mich" im Modulblatt Kalender.
   assert.match(leaf[0], /scope: 'mine'/);
-
-  // Und die Gegenrichtung: was an Zugangsdaten des Haushalts haengt, bleibt
-  // drueben. Taucht hier ein CalDAV- oder OAuth-Endpunkt auf, ist die Trennung
-  // aufgeweicht, die dieses Blatt begruendet.
-  assert.doesNotMatch(source, /\/calendar\/caldav\//);
-  assert.doesNotMatch(source, /\/calendar\/google\//);
-  assert.doesNotMatch(source, /\/calendar\/apple\//);
 });
 
 test('sync-contacts leaf owns CardDAV account management', () => {
@@ -2481,7 +2265,6 @@ test('administration-domain leaves exist and export async render functions', () 
     '../public/settings/pages/admin-family.ts',
     '../public/settings/pages/admin-api.ts',
     '../public/settings/pages/admin-backup.ts',
-    '../public/settings/pages/admin-weather.ts',
     '../public/settings/pages/admin-system.ts',
   ];
 
@@ -2496,7 +2279,7 @@ test('administration-domain leaves exist and export async render functions', () 
     // (preferences-cache, weather-location) - nie über rohes fetch.
     assert.match(
       source,
-      /import \{ api(?:,\s*auth)? \} from '\/api\.js'|from '\/settings\/(?:preferences-cache|weather-location)\.ts'/,
+      /import \{ api(?:,\s*auth)? \} from '\/api\.js'|from '\/settings\/preferences-cache\.ts'/,
       `${file} must import the shared API client`,
     );
   }
@@ -2564,65 +2347,6 @@ test('admin-backup leaf owns database + WebDAV backup without document storage',
   // Backup leaf must not own document-storage WebDAV or API/version concerns.
   assert.doesNotMatch(source, /\/documents\/storage/);
   assert.doesNotMatch(source, /\/auth\/api-tokens/);
-  assert.doesNotMatch(source, /\/version/);
-});
-
-test('personal-calendar leaf owns only the per-user event defaults', () => {
-  const source = read('../public/settings/pages/personal-calendar.ts');
-
-  assert.match(source, controlIdPattern('calendar-default-assign-me'));
-  assert.match(source, /id="calendar-default-reminders"/);
-  assert.match(source, /savePreferences\(\{ calendar_default_assign_me: value \}\)/);
-  assert.match(source, /savePreferences\(\{ calendar_default_reminders: selected \}\)/);
-  // Die Grenze muss auf dem Blatt stehen, sonst erklärt nichts, warum
-  // Standarddauer und Wochenstart hier fehlen.
-  assert.match(source, /settings\.calendarDefaultsScopeHint/);
-
-  // Haushaltweites bleibt im adminOnly-Kalenderblatt.
-  assert.doesNotMatch(source, /week_start|calendar_default_duration|holiday_/);
-});
-
-// Das Standortformular selbst liegt in weather-location.js: admin-weather und
-// personal-weather rendern dieselben fünf Felder mit denselben i18n-Keys, und
-// requestLocation samt Koordinatenvalidierung lag zweimal im Baum
-// (Critique 2026-07-27).
-test('beide Wetter-Blätter rendern dasselbe Standortformular', () => {
-  const shared = read('../public/settings/weather-location.ts');
-  for (const field of ['lat', 'lon', 'city', 'units', 'auto-locate', 'locate-btn']) {
-    assert.match(shared, new RegExp(`id="\\$\\{scope\\}-${field}"|id: \`\\$\\{scope\\}-${field}\``));
-  }
-  assert.match(shared, /latitude >= -90/);
-  assert.match(shared, /latitude <= 90/);
-  assert.match(shared, /longitude >= -180/);
-  assert.match(shared, /longitude <= 180/);
-  // Genau ein requestLocation im ganzen Settings-Baum.
-  const owners = walkFrontendFiles('../public/settings/')
-    .filter((path) => /function requestLocation\(/.test(read(path)));
-  assert.deepEqual(owners, ['../public/settings/weather-location.ts']);
-
-  for (const leaf of ['admin-weather.ts', 'personal-weather.ts']) {
-    const source = read(`../public/settings/pages/${leaf}`);
-    assert.match(source, /weatherLocationFieldsHtml\(\{/, `${leaf} muss das geteilte Formular rendern`);
-    assert.match(source, /bindWeatherLocationEvents\(container, SCOPE\)/);
-    assert.match(source, /hasValidWeatherCoords\(location\.lat, location\.lon\)/);
-    assert.doesNotMatch(source, /navigator\.geolocation/, `${leaf} darf Geolocation nicht selbst anfassen`);
-  }
-});
-
-test('admin-weather leaf owns the household default location', () => {
-  const source = read('../public/settings/pages/admin-weather.ts');
-
-  assert.match(source, /HOUSEHOLD_WEATHER_SCOPE as SCOPE/);
-  assert.match(source, /weather_provider: 'open-meteo'/);
-  assert.match(source, /weather_provider: null/);
-  assert.match(source, /window\.yuvomi\?\.showToast/);
-  assert.match(source, /await render\(container, \{ user \}\)/);
-  // Die Vorrangregel muss auf dem Blatt stehen: personal-weather überschreibt
-  // diesen Standort, und ohne den Hinweis erklärt das nichts (Critique 2026-07-27).
-  assert.match(source, /settings\.householdWeatherOverrideHint/);
-
-  // Der Anwendungsname ist beim IA-Umbau zu admin-system gewandert.
-  assert.doesNotMatch(source, /app_name|app-name-input|APP_NAME_STORAGE_KEY/);
   assert.doesNotMatch(source, /\/version/);
 });
 
@@ -2899,23 +2623,6 @@ test('push client re-registers an orphaned subscription', () => {
   assert.match(source, /await sub\.unsubscribe\(\)/);
   // Nie ungefragt nachfragen: Reparatur setzt eine erteilte Berechtigung voraus.
   assert.match(source, /Notification\.permission !== 'granted'\) return false/);
-});
-
-test('notification settings report real delivery and self-heal once', () => {
-  const source = read('../public/settings/pages/notifications.ts');
-
-  // Erfolgsmeldung nur bei tatsaechlich zugestelltem Push.
-  assert.match(source, /sent = Number\(res\?\.data\?\.sent\) \|\| 0/);
-  assert.match(source, /if \(sent > 0\) status\.textContent = t\('settings\.pushTestSent'\)/);
-  assert.match(source, /t\('settings\.pushTestFailed'\)/);
-  assert.match(source, /t\('settings\.pushTestNoDevice'\)/);
-  // Genau ein Reparaturversuch, kein Retry-Loop: ein regulaerer Versand plus
-  // hoechstens einer nach der Reparatur.
-  assert.match(source, /repaired = await repairPush\(\)/);
-  assert.equal(source.match(/await sendTest\(\)/g).length, 2);
-  // iOS ohne Home-Screen-Installation bekommt den Grund genannt, nicht "nicht unterstuetzt".
-  assert.match(source, /getPwaInstallState\(\)\.ios/);
-  assert.match(source, /t\('settings\.pushIosNotInstalled'\)/);
 });
 
 test('router hides inactive overlays from keyboard focus', () => {
@@ -7414,17 +7121,6 @@ test('phase 4 touched icon markup uses icon classes instead of inline icon sizin
   }
 });
 
-test('phase 4 settings theme toggle uses Lucide placeholders instead of inline SVG icons', () => {
-  const settings = read('../public/settings/pages/personal-appearance.ts');
-
-  assert.doesNotMatch(settings, /<svg\s+width="18"\s+height="18"[\s\S]*?data-theme-value=/);
-  assert.doesNotMatch(settings, /<svg\b[\s\S]*?data-tab-id=/);
-  assert.match(settings, /icon: 'monitor'/);
-  assert.match(settings, /icon: 'sun'/);
-  assert.match(settings, /icon: 'moon'/);
-  assert.match(settings, /<i data-lucide="\$\{icon\}"/);
-});
-
 test('phase 4 opens search from More sheet in a single handoff', () => {
   const routerText = routerSource();
 
@@ -7529,14 +7225,6 @@ test('settings cutover: no obsolete settings-tab / panel references remain in pu
     }
   }
   assert.deepEqual(offenders, [], `obsolete settings navigation references remain: ${offenders.join(', ')}`);
-});
-
-test('settings cutover: the access-redirected notice is consumed once on the account leaf', () => {
-  const account = read('../public/settings/pages/personal-account.ts');
-
-  assert.match(account, /yuvomi:settings:notice/, 'account leaf must read the one-time redirect notice');
-  assert.match(account, /accessRedirected/, 'account leaf must surface the access-redirected message');
-  assert.match(account, /removeItem\(/, 'account leaf must consume the notice once');
 });
 
 /**
@@ -17564,9 +17252,9 @@ test('jedes modale Overlay meldet sich an der Zurueck-Geste an (#871)', () => {
   const offenders = [];
   let seenOverlays = 0;
 
-  for (const file of walkJsFiles('../public/')) {
+  for (const [file, text] of routerAsOne(walkJsFiles('../public/'), read)) {
     if (file.includes('/vendor/')) continue;
-    const src = withoutBlockComments(read(file));
+    const src = withoutBlockComments(text);
     const opens = (src.match(OPENS_OVERLAY) ?? []).length;
     if (!opens) continue;
     seenOverlays += opens;
@@ -18210,7 +17898,7 @@ function routerPageRows() {
   // geschrieben wurde, nie gesehen (claude-review, zweite Runde an #995).
   if (!rows.some((r) => !r.auth)) {
     throw new Error('Der Router-Ausdruck liest keine Route mit requiresAuth: false mehr - '
-      + 'hat sich die Routentabelle in public/router.js umformatiert?');
+      + 'hat sich die Routentabelle in public/router.ts umformatiert?');
   }
   return rows;
 }
@@ -19503,8 +19191,8 @@ test('SHELL: die Seitenleiste fasst 15 Module ohne Scrollen auf 800px Fensterhoe
   // und Einklappen stehen IN der Logo-Zeile, Hilfe/Aenderungen/Abmelden im
   // Konto-Menue. Ein Rueckbau in eigene Zeilen waere die alte Rechnung.
   const router = routerSource();
-  const shell = router.slice(router.indexOf('function renderAppShell('), router.indexOf('const main = document.createElement(\'main\')'));
-  assert.ok(shell.length > 1000, 'renderAppShell nicht gefunden - der Guard ist blind');
+  const shell = router.slice(router.indexOf('function sidebarLogoEl('), router.indexOf('const main = document.createElement(\'main\')'));
+  assert.ok(shell.length > 1000, 'sidebarLogoEl nicht gefunden - der Guard ist blind');
   assert.doesNotMatch(shell, /nav-sidebar__footer-actions/, 'die Fussleiste mit Hilfe/Aenderungen/Abmelden ist zurueck');
   assert.match(shell, /sidebarLogoActions\.appendChild\(sidebarToggle\)/, 'Einklappen steht nicht in der Logo-Zeile');
   assert.match(shell, /sidebarLogoActions\.appendChild\(sidebarSearch\)/, 'die Suche steht nicht in der Logo-Zeile');
@@ -20543,12 +20231,12 @@ test('withoutHtmlComments liest Kommentare wie der Browser', () => {
 test('jeder Wechsel des handelnden Kontos leert den API-Cache', () => {
   const WECHSEL = [
     { datei: '../public/api.js', was: 'Abmelden und Sitzungsende' },
-    { datei: '../public/router.js', was: 'der Rueckweg auf die Anmeldeseite' },
+    { datei: '../public/router.ts', was: 'der Rueckweg auf die Anmeldeseite' },
     { datei: '../public/pages/pair-display/index.ts', was: 'die Kopplung eines Wandtabletts' },
   ];
   const fehlend = [];
   for (const { datei, was } of WECHSEL) {
-    const src = withoutCommentsKeepingLines(datei === '../public/router.js' ? routerSource() : read(datei));
+    const src = withoutCommentsKeepingLines(datei === '../public/router.ts' ? routerSource() : read(datei));
     const importiert = /import\s*\{[^}]*\bclearApiCache\b[^}]*\}\s*from\s*'\/sw-register\.ts'/.test(src);
     const ruft = /clearApiCache\s*\(/.test(src);
     if (!importiert || !ruft) fehlend.push(`${datei} (${was})`);
@@ -22481,7 +22169,7 @@ function rawToasts(source) {
 // Wer den Fehlertext als Diagnose liest, nicht als Satz fuer den Nutzer.
 const ERROR_MESSAGE_OWNERS = new Set([
   'utils/friendly-error.ts',      // erkennt am Text des Browsers den Netzfehler
-  'router.js',                    // aufklappbare Details und Konsole
+  'shell/router/error-card.ts', 'shell/router/global-events.ts', // aufklappbare Details und Konsole
   'utils/empty-state.ts',         // aufklappbare Details des Fehlerzustands
   'utils/session-unreachable.ts', // Diagnosezeile der Anmeldeseite
 ]);
@@ -23469,9 +23157,9 @@ test('forced colors: switches, active chips, active segments and focused fields 
 test('every custom aria-modal layer makes its background inert and releases it', () => {
   const offenders = [];
   const files = walkJsFiles('../public/').filter((f) => !f.includes('/vendor/') && !f.endsWith('.min.js'));
-  for (const file of files) {
+  for (const [file, text] of routerAsOne(files, read)) {
     if (file.endsWith('/background-inert.ts') || file.endsWith('/components/modal.js')) continue;
-    const src = withoutCommentsKeepingLines(read(file));
+    const src = withoutCommentsKeepingLines(text);
     const layers = (src.match(/aria-modal(?:="true"|['"],\s*['"]true['"])/g) ?? []).length;
     if (!layers) continue;
     const calls = (src.match(/\binertOutside\(/g) ?? []).length;

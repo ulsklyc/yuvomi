@@ -210,19 +210,19 @@ export function renderDayEvent(ev: CalendarEvent & { location?: string | null },
   const height = `calc(${hourOffset(duration)} - 4px)`;
   const cols   = layout?.totalCols ?? 1;
   const idx    = layout?.colIndex ?? 0;
-  // Links 4px, rechts 10px: der Balken laesst die Zeitachse an beiden Raendern
-  // stehen, damit Stunden- und Now-Linie sichtbar hinter ihm weiterlaufen.
+  // Am Zeilenanfang 4px, am Ende 10px: der Balken laesst die Zeitachse an beiden
+  // Raendern stehen, damit Stunden- und Now-Linie sichtbar hinter ihm weiterlaufen.
   // Hinter den Schichtbaendern, die der Termin beruehrt (E5, wie in der Woche).
-  const { left, width } = bandLanes
+  const { inset, width } = bandLanes
     ? bandedEventBox(layout, 4, 14)
-    : { left: `calc(${(idx / cols) * 100}% + 4px)`, width: `calc(${100 / cols}% - 14px)` };
+    : { inset: `calc(${(idx / cols) * 100}% + 4px)`, width: `calc(${100 / cols}% - 14px)` };
 
   const place = ev.location ? ` · ${esc(fmtLocation(ev.location))}` : '';
   const timeText = gridTimeText(ev, dayStr);
 
   return `
     <div class="day-event${roomy ? '' : ' day-event--tight'}" data-id="${ev.id}"
-         style="top:${top};height:${height};left:${left};width:${width};${bandInsetStyle(bandLanes)}${eventSurfaceStyle(ev)}"
+         style="top:${top};height:${height};inset-inline-start:${inset};width:${width};${bandInsetStyle(bandLanes)}${eventSurfaceStyle(ev)}"
          title="${esc(ev.title)}${ev.location ? ' · ' + esc(fmtLocation(ev.location)) : ''}${chipAssigneeTitleSuffix(ev)}"${eventBlockAttrs(ev, eventTimeText(ev, dayStr), dayStr, { reminder: true })}${occurrenceAttr(ev)}>
       <span class="day-event__text">
         <span class="day-event__title">${eventGlyphsHtml(ev, { reminder: true })}<span class="day-event__name">${esc(ev.title)}</span></span>

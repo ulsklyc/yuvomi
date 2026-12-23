@@ -432,13 +432,15 @@ export function bandInsetStyle(lanes: number): string {
  * Lage und Breite eines Termins hinter Schichtbaendern: dieselbe Spurformel
  * wie ohne Band, nur in der Restspalte hinter `--band-inset` (calendar.css,
  * aus `--band-lanes`). `start`/`total`: die Aussenraender der Ansicht
- * (Woche 2/4px, Tag 4/14px).
+ * (Woche 2/4px, Tag 4/14px). `inset` zaehlt vom Zeilenanfang, wie das
+ * `inset-inline-start` des Bandes: mit `left` lag der Termin in RTL auf
+ * seinem Band (#3481).
  */
-export function bandedEventBox(layout: ColumnLayout | null, start: number, total: number): { left: string; width: string } {
+export function bandedEventBox(layout: ColumnLayout | null, start: number, total: number): { inset: string; width: string } {
   const cols = layout?.totalCols ?? 1;
   const idx = layout?.colIndex ?? 0;
   return {
-    left: `calc(var(--band-inset) + (100% - var(--band-inset)) * ${idx / cols} + ${start}px)`,
+    inset: `calc(var(--band-inset) + (100% - var(--band-inset)) * ${idx / cols} + ${start}px)`,
     width: `calc((100% - var(--band-inset)) / ${cols} - ${total}px)`,
   };
 }

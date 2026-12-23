@@ -347,7 +347,7 @@ server/
   utils/               # Small helpers without business logic (time zone, HTTP client, secrets)
 public/                  # The source of the web app (what you edit)
   index.html           # SPA shell (single entry point)
-  router.js            # Client-side History API router
+  router.ts            # Client-side History API router
   api.js               # Fetch wrapper (auth, CSRF, error handling); a facade, see Build
   styles/
     tokens.css         # Design tokens - all colors, radii, shadows, fonts

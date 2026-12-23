@@ -1867,7 +1867,7 @@ test('Scanner: sheet-drag faengt Touch-Gesten an Blatt und Tafel ausserhalb des 
   const bad = `
     panel.addEventListener('touchstart', (e) => {}, { passive: true });
     sheet.addEventListener("touchend", (e) => {});`;
-  assert.equal(scanSheetDrag(bad, 'public/router.js').length, 2);
+  assert.equal(scanSheetDrag(bad, 'public/router.ts').length, 2);
   assert.deepEqual(scanSheetDrag(bad, 'public/utils/sheet-drag.ts'), [], 'der Helfer selbst zaehlt nicht');
   assert.deepEqual(scanSheetDrag(`rows.addEventListener('touchstart', f);\n// panel.addEventListener('touchmove', g)`, 'public/pages/x.js'), []);
 });
