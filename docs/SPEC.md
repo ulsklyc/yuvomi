@@ -510,6 +510,16 @@ Points-and-rewards system. A member earns a task's `points` when the task is mar
 |--------|------|-----------|
 | user_id | INTEGER | PRIMARY KEY, FK → Users (CASCADE delete) |
 | enabled | INTEGER | 0/1, default 1 |
+| goal_catalog_id | INTEGER | nullable, FK → Reward Catalog (SET NULL) - the reward the member saves for (#1359) |
+
+**A goal per member** (#1359). A member chooses their own goal, an administrator anybody's
+(`PUT /rewards/participants/{userId}/goal`); displays and members without write access to rewards
+cannot. One rule decides what every progress bar measures (`rewardGoal()` in
+`public/utils/reward-goal.ts`): the chosen reward while it is active and has units left, otherwise
+the cheapest reward that is not yet affordable. The choice survives a redemption and an inactive or
+sold-out reward; only deleting the reward clears it. A chosen goal of up to 30 points is drawn as
+tiles, one per point (below zero it stays a bar, because more points are missing than there are
+tiles); every other bar is unchanged.
 
 **Reward Catalog** — household-wide rewards (parent/admin managed).
 
@@ -1318,11 +1328,14 @@ target_calendar_id? }`. With no body, or `mode: 'move'`, its events move to
 `target_calendar_id` - the default calendar when that is omitted, written as a bare
 `local_calendar_id = NULL` for that case so existing callers see the same column as before
 (the resolver treats NULL and the default calendar's own id identically). `mode: 'delete'`
-removes the events with the calendar, through the same per-event cleanup
+removes the events the caller could delete one by one and moves the rest (another member's
+private event, or one the caller may not edit) to the default calendar; the dialog states that
+rule without a count, so it tells nothing about hidden events (#3133). Removal goes through the same per-event cleanup
 (`queueEventDeletion`, then its reminders) the single-event route uses - a defensive no-op
 here, since a local-calendar event can never carry an active sync target (see below).
 `target_calendar_id` equal to the calendar being deleted answers 400 with
-`reason: calendar_move_target_same`. Birthday, name-day and housekeeping events are identified through
+`reason: calendar_move_target_same`. The schema refuses a target below 1 and any other field in
+the body. Birthday, name-day and housekeeping events are identified through
 their source links and have no local-calendar membership. MCP-created events are authored.
 
 A Google or CalDAV target (including Apple through CalDAV) and a local calendar are mutually
@@ -1333,11 +1346,13 @@ or implicit. Only events assigned to another local calendar stay local. Moving a
 local calendars therefore pushes nothing outward, with one exception: while the legacy Apple
 connection is configured, an event that arrives in the default calendar uploads to iCloud on the
 next sync. Deleting a calendar with `mode: 'move'` into the default calendar (the default when
-`target_calendar_id` is omitted) is such a move for all of its events; deleting the events
-instead, or moving them to a non-default calendar, uploads nothing. `GET /calendar/calendars`
+`target_calendar_id` is omitted) is such a move for all of its events. Moving them to a
+non-default calendar uploads nothing, and deleting them uploads only those the caller may not
+delete, which move to the default calendar. `GET /calendar/calendars`
 reports this as `uploads_to_icloud` on the default calendar (`uploadsLocalEvents()` in
 `server/services/apple-calendar.js`, the same condition the sync run starts on), and the delete
-confirmation then names the upload. The event form names it too (#1927): while the chosen calendar
+confirmation then names the upload; the delete-or-move dialog hides it only while "move" into
+another calendar is chosen. The event form names it too (#1927): while the chosen calendar
 uploads, a help line under the calendar picker says so, for a new event as for one moved there;
 there is no question on save. With a single local calendar there is no picker, and the same line
 sits under the date and time block while the event stays local (no Google or CalDAV target). The upload goes into the first iCloud calendar that holds events and
@@ -3435,7 +3450,8 @@ same-origin `<iframe>`, while browsers without one (iOS Safari and most mobile b
 lazily (IntersectionObserver, an LRU cap bounds memory on large PDFs), the modal body is the sole
 scroller, a sticky page indicator shows position, and a screen-reader note points to the
 always-available open-in-tab/download escape (the canvas is graphical, not text). pdf.js plus its
-worker and standard fonts ship self-hosted under `public/vendor/pdfjs/` (no CDN, per the no-external-
+worker and standard fonts ship self-hosted under `/vendor/pdfjs/`, copied by the build from the
+pinned npm package `pdfjs-dist` (no CDN, per the no-external-
 frontend-dependencies constraint); `isEvalSupported` is disabled so the app CSP (`script-src 'self'`)
 is unchanged. (v1.31.0)
 
@@ -6214,7 +6230,7 @@ coupled display (`req.authMethod === 'display'`) before it leaves the server.
 - **Full-text search (v1.36.0):** a search field in the module head filters the list and the Kanban board instantly by title and description (client-side, on top of the server-side status/priority/person filters). A search without hits names the query instead of claiming the module is empty.
 - **Responsive toolbar (v1.36.0):** the toolbar follows the shared Documents/Contacts grammar — a wrapping module head (search, view switch, bulk select, categories) above a permanently visible filter row that carries the filter chips and the grouping choice. The earlier `<details>` overflow panel was removed: it hid the view and grouping controls behind a click without showing their state. Bulk actions remain hidden until at least one task is selected. Checkbox and row actions use the shared touch-target tokens.
 - **Operable controls (v1.36.0):** filter chips are `<button aria-pressed>` (the same markup Documents and Contacts already used for the shared `.filter-chip` class), the task title and the Kanban card title are buttons that open the task, and the subtask progress bar is a button with `aria-expanded`. All of these were previously `<div>`s reachable by pointer only — the subtask list (`display: none`) had no keyboard opener at all.
-- **Mobile swipe (sides swapped in this release):** swiping towards the row's **start** (right in LTR, left in RTL) marks the task done or reopens it; swiping towards its **end** opens the task. The panels are addressed as `leading`/`trailing` in `public/utils/swipe-row.ts`, not as left/right, so the gesture mirrors correctly in RTL. Existing users are told once via `common.swipeSidesSwapped`.
+- **Mobile swipe (sides swapped in this release):** swiping towards the row's **start** (right in LTR, left in RTL) marks the task done or reopens it; swiping towards its **end** opens the task. The panels are addressed as `leading`/`trailing` in `public/utils/swipe-row.ts`, not as left/right, so the gesture mirrors correctly in RTL. Existing users are told once via `common.swipeSidesSwapped`. The row follows the finger 1:1 up to the width of the action (half the row) and resists behind it; it triggers past 80px of travel or by a flick in the swipe direction (at least 40px). When the action removes the row (every swipe delete, the task and shopping check-off), the action surface runs to the full row width first; under reduced motion there is no run-out (#1804).
 - **Sync target on a new task (#695):** the task dialog carries a "sync target" field, the same shape the event dialog has had since #620, listing only the reminder lists the household enabled *for tasks*. Prefilled from `tasks_default_target`. It is absent for subtasks (they carry no target of their own) and replaced by a sentence on a task that is already mirrored — moving a task between lists is deliberately not offered, so a dropdown there would promise something the sync does not do. `GET /api/v1/tasks/sync-targets` serves the options to every logged-in member, with no credentials or server URLs in the payload.
 - **Field order of the task dialog:** title, due date and time, assignee, priority and category, then the note; the countdown switch follows. Recurrence and reminder sit behind "More settings" while they are empty (its hint names them) and stay open at their place once set - nothing set is ever folded away.
 - **The "..." menu when tasks are read-only (#3143):** from 768px wide, view and filter are buttons of their own in the head. Whoever may only read tasks (a paired wall tablet, `tasks: read`) has nothing else in the menu, so the "..." button is not shown.
@@ -7010,6 +7026,15 @@ The shape stays stable in every case - a blocked module yields an empty list, ne
   stand in the secondary colour. A month without planned entries stays one list without
   sub-headings, and so does a future month, which is planned as a whole and says so in the title of
   the balance. Search results and the grouping by responsible person are not sectioned.
+- **By day (#1889):** a switch in the list's tools menu, next to "By responsible" and remembered on
+  the device like it; only one of the two is on at a time. The booked entries then stand under one
+  heading per day, newest day first, each with that day's income and expenses, added up in the
+  browser from the rows shown, so the category, responsible-person and account filters change the
+  sums too. They count what the month's cards count: a transfer is listed under its day but adds to
+  neither sum, a loan payment does. "Planned" stays above the days and is in no sum, so in the
+  running month the days add up to less than the cards while a booked entry is dated after today.
+  Entries keep the chosen order within their day. "Expenses only" leaves the income sum out. Search
+  results and a future month are not grouped, and the switch is not offered without a booked entry.
 - **One time axis for the module (v1.64.0):** the header slot is never emptied, only rewritten. Tabs without a time frame (Accounts, Subscriptions, Loans, Shared expenses) show a quiet context line in place of the stepper ("Current balances", "All active subscriptions", "All loans", "All groups") instead of leaving a gap that read as "the month I picked still applies". The Statistics tab no longer builds a second period picker of its own: it uses the shared header stepper, and its Week/Month/Year switcher now only picks the resolution the stepper moves in. Both ends are reconciled on a tab switch in either direction, so a March picked on the Budget tab no longer reappears as July under Statistics, and a week stepped into August carries that month back. Month and year are formatted exactly as on the Budget tab (`July 2026`, `2026`); week bounds come from the server, so the week logic exists once. `TAB_CAPS` remains the single source and gained two fields for this (`note`, `range`).
 - **One switcher, one behaviour layer (v1.64.0):** the module had four looks for the same question — a tinted capsule, a square accent-filled rectangle inside a rounded container, a white tile and an outlined pill — and two of those bars carried `role="group"`, so the arrow-key navigation learned on Budget and Statistics was silently lost on Loans and Shared expenses. All of them now use the shared segmented control, extracted from the Statistics switcher, at the shared touch size (`--target-base`); since v2.0.0 it is `.segmented` in `panel.css`. `wireTablist` gained a `mode`: `tabs` switches a view (`role="tablist"`, `aria-selected`), `select` picks one value from a filter bar (`role="radiogroup"`, `aria-checked`). Loan status, group status and the account colour picker all run through it, so the colour picker gained arrow-key navigation as a side effect. The guard for this is written as a rule over the whole module — no `role="group"` whose children report a selection state, and every `tablist`/`radiogroup` bar found in the markup must be wired to `wireTablist` — replacing an allow-list of three selectors that had not seen the two offending bars.
 - **Contrast never depends on the data (v1.64.0):** subscription monograms drew text and surface from the *same* brand colour (a solid tone on a lightened version of itself), so the ratio was purely a matter of which brands a household happens to track: ten WCAG AA failures across seven seeded brands, down to 1.83:1, with no way for a user to fix it other than changing the brand colour. The brand now carries the surface and the border while the label comes from the text token (measured 12.9:1 light, 10.7:1 dark). The same mechanism sat unnoticed in the account tile (`--account-accent` as both icon and fill) and was fixed with it. The rule is guarded: a data colour — one fed in from JS via `style="--x:…"`, as opposed to a token from `tokens.css` — may not supply both foreground and background of the same surface.
@@ -7490,7 +7515,7 @@ heading that a bar above it already names is not shown at all; it stays as `.sr-
 document outline survives.
 
 ### Icons
-- Lucide is the single icon family, self-hosted as `public/lucide.min.js`; placeholders are `<i data-lucide="…">` and are replaced by `lucide.createIcons({ el: container })` after insertion.
+- Lucide is the single icon family, self-hosted as `/lucide.min.js`, which the build copies from the pinned npm package `lucide`; placeholders are `<i data-lucide="…">` and are replaced by `lucide.createIcons({ el: container })` after insertion.
 - Four sizes, one name each, declared as `--icon-*` in `tokens.css` and applied through the utility classes in `layout.css`: `icon-sm` 12px (inline markers in running text, chips), `icon-md` 16px (default: buttons, list rows), `icon-lg` 20px (emphasised actions, toolbars), `icon-xl` 24px (FAB, empty state, dialog head).
 - Sizes are never set inline. A `style="width:…"` on an icon bypasses the scale and drifts; `test:frontend-audit` guards both the absence of inline sizing and that no two classes resolve to the same value.
 

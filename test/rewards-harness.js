@@ -37,19 +37,20 @@ import { apiStub, installGlobals, settle, stage } from './overview-harness/stage
  *   money?: Record<string, unknown> | null,
  *   redemptions?: Record<string, unknown>[],
  *   patch?: (path: string, body?: unknown) => unknown,
+ *   put?: (path: string, body?: any) => unknown,
  * } & StageOptions} RewardsRenderOptions
  */
 
 /**
  * Zeichnet die Belohnungen fuer `user` mit Modulrecht `access` unter der Adresse
- * `path`. `asked` schreibt jeden Abruf mit, `sent` jeden PATCH samt Koerper;
- * `patch` antwortet darauf (Vorgabe `{ data: null }`). `restore()` raeumt alles ab.
+ * `path`. `asked` schreibt jeden Abruf mit, `sent` jeden PATCH und PUT samt Koerper;
+ * `patch` und `put` antworten darauf (Vorgabe `{ data: null }` und `{ data: {} }`). `restore()` raeumt alles ab.
  * @param {RewardsRenderOptions} [options]
  */
 export async function renderRewards({
   user = { id: 1, role: 'admin' }, access = 'write', path = '/rewards',
   overview = { me: 1, balances: [], catalog: [] }, catalog = [], ledger = [], money = null, redemptions = [],
-  patch = () => ({ data: null }), ...stageOptions
+  patch = () => ({ data: null }), put = () => ({ data: {} }), ...stageOptions
 } = {}) {
   const s = stage(stageOptions);
   for (const loc of [s.window.location, globalThis.location]) {
@@ -74,7 +75,7 @@ export async function renderRewards({
   };
   /** @type {{ path: string, body: unknown }[]} */
   const sent = [];
-  const api = apiStub({ get: async (p) => answer(p), patch: async (p, body) => { sent.push({ path: p, body }); return patch(p, body); } });
+  const api = apiStub({ get: async (p) => answer(p), patch: async (p, body) => { sent.push({ path: p, body }); return patch(p, body); }, put: async (p, body) => { sent.push({ path: p, body }); return put(p, body); } });
   const restoreHooks = installGlobals({
     __apiStub: { ...api.stub, delete: async () => ({ data: {} }) },
     __openModal: () => {},

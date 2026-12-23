@@ -4588,16 +4588,16 @@ positive Aktion, das Zeilenende das Destruktive oder Sekundaere:
 | Liste | Zeilenanfang (in LTR: Wisch nach rechts) | Zeilenende (in LTR: Wisch nach links) |
 |---|---|---|
 | Aufgaben | erledigt umschalten (`--done`), fliegt hinaus | Detailansicht (`--edit`), federt zurueck |
-| Einkauf | abhaken (`--done`), fliegt hinaus | loeschen (`--delete`), federt zurueck, widerrufbar |
-| Geburtstage | bearbeiten (`--edit`), federt zurueck | loeschen (`--delete`), federt zurueck, widerrufbar |
-| Haushaltshilfe (Aufgaben) | erledigen (`--done`), federt zurueck - die Zeile bleibt, nur ihre Frist setzt zurueck | loeschen (`--delete`), federt zurueck, widerrufbar |
-| Abonnements | Zahlung buchen (`--done`), federt zurueck, fragt nach | loeschen (`--delete`), federt zurueck, fragt nach |
-| Vorrat | - (keine Geste: am Zeilenanfang gibt es nichts Positives zu erledigen, Bearbeiten ist der Zeilenkoerper) | loeschen (`--delete`), federt zurueck, widerrufbar |
+| Einkauf | abhaken (`--done`), fliegt hinaus | loeschen (`--delete`), laeuft aus, widerrufbar |
+| Geburtstage | bearbeiten (`--edit`), federt zurueck | loeschen (`--delete`), laeuft aus, widerrufbar |
+| Haushaltshilfe (Aufgaben) | erledigen (`--done`), federt zurueck - die Zeile bleibt, nur ihre Frist setzt zurueck | loeschen (`--delete`), laeuft aus, widerrufbar |
+| Abonnements | Zahlung buchen (`--done`), federt zurueck, widerrufbar | loeschen (`--delete`), laeuft aus, widerrufbar |
+| Vorrat | - (keine Geste: am Zeilenanfang gibt es nichts Positives zu erledigen, Bearbeiten ist der Zeilenkoerper) | loeschen (`--delete`), laeuft aus, widerrufbar |
 
 Die Abo-Zeile ist die einzige, deren `--done` nicht abhakt, sondern BUCHT: sie schiebt das
 Faelligkeitsdatum und legt einen Budget-Eintrag an. Ein zweiter Wisch nimmt das nicht
-zurueck, anders als bei einer Aufgabe an derselben Kante - deshalb fragt sie nach, und
-deshalb fliegt sie nicht hinaus. Bearbeiten liegt dort auf keiner Wischrichtung, sondern auf
+zurueck, anders als bei einer Aufgabe an derselben Kante - deshalb bietet sie "Rueckgaengig"
+an, und sie fliegt nicht hinaus, denn die Zeile bleibt. Bearbeiten liegt dort auf keiner Wischrichtung, sondern auf
 dem Zeilenkoerper (`.list-row__main--interactive`), und der ist ein echter `<button>`: ein
 blosser Tap-Handler haette den Bearbeiten-Knopf aus der Zeile genommen, ohne einen
 Tastaturweg an seine Stelle zu setzen.
@@ -4616,12 +4616,19 @@ richtig ist, entscheidet die Reichweite der Tat: der Undo-Toast, wo sie sich in 
 zuruecknehmen laesst, die Bestaetigung, wo sie ueber ihr Modul hinaus wirkt (siehe „Die
 Wischsemantik-Regel" bei Cards / Containers).
 
-Die Karte fliegt nur dann hinaus, wenn die Zeile die Liste tatsaechlich verlaesst; ist die
-Aktion widerrufbar oder oeffnet sie nur einen Dialog, federt die Karte zurueck. Eine
-hinausgeflogene Karte behauptet, die Sache sei erledigt, waehrend das Undo-Fenster noch
-offen steht. Die Geste selbst - Schwellwert 80px, Daempfung darueber, Scroll-Erkennung,
-Haptik am Schwellwert, Ausnahme fuer den Sortiergriff, der einmalige Hinweis nach dem
-Seitentausch - liegt geteilt in `utils/swipe-row.ts`.
+**Die Karte folgt dem Finger 1:1 bis zur Breite der Aktionsflaeche** (die halbe Zeile), erst
+dahinter gibt sie gedaempft nach (#1804). Ausgeloest wird ueber den Weg (mehr als 80px) ODER
+mit einem Flick: mindestens 40px, hoechstens 30px senkrecht und schneller als die Schwelle,
+die auch fuer Blaetter gilt (`SHEET_FLICK_PX_PER_MS`).
+Ein Flick zurueck nimmt die Geste zurueck; senkrechtes Ziehen, ein zweiter Finger und ein
+abgebrochener Kontakt lassen die Zeile in Ruhe.
+
+**Verlaesst die Zeile die Liste, laeuft die Flaeche zur vollen Breite** und die Karte hinaus,
+bevor die Zeile zusammenklappt (`flyOut`) - auch beim widerrufbaren Loeschen, "Rueckgaengig"
+bringt die Zeile ganz zurueck. Bleibt die Zeile oder oeffnet die Aktion nur einen Dialog,
+federt die Karte zurueck. Unter reduzierter Bewegung gibt es keinen Auslauf. Die Geste selbst -
+Schwelle, Daempfung, Scroll-Erkennung, Haptik an der Schwelle, Ausnahme fuer den Sortiergriff,
+der einmalige Hinweis nach dem Seitentausch - liegt geteilt in `utils/swipe-row.ts`.
 
 **Der Zeitraum-Wisch ist dieselbe Geste auf einer Flaeche statt einer Zeile** (Critique
 2026-09-24, P1). Waagerecht ueber Monat, Woche oder Tag blaettert einen Zeitraum weiter
