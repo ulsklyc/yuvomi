@@ -693,6 +693,14 @@ test('apple, google and outlook: a late answer does not draw the sheet again onc
   // leaves the document - so any element of it answers `isConnected` with the same "gone" the app checks.
   const leave = () => sheet.page.evaluate(() => { document.querySelector('.settings-leaf')?.remove(); });
 
+  // outlook.ts's accountCard() fires its own calendars refetch unawaited on every draw. The
+  // preceding test redraws that card several times in a row (each `again()`); one of those
+  // fire-and-forget calls can still be in flight when that test's own cleanup clears the stubs,
+  // so it lands on the real, unstubbed backend a moment later - here, as this is the first case
+  // in the file with no status-4xx/5xx `answer()` of its own to blanket-allow "Failed to load
+  // resource" lines the way every neighbouring case already does for its own.
+  sheet.expectError(/Failed to load resource.*409/);
+
   await openSync({ apple: { configured: true, connected: true }, more: true });
   await sheet.hold('/calendar/apple/disconnect');
   sheet.answer('DELETE /calendar/apple/disconnect', { ok: true });
