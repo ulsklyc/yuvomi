@@ -1531,6 +1531,7 @@
         "localCalendarDeleteDetail": "ستنقل أحداث هذا التقويم إلى التقويم الافتراضي، وسيتوقف رابط التصدير الخاص به عن العمل.",
         "localCalendarDeleteDetailIcloud": "ستنقل أحداث هذا التقويم إلى التقويم الافتراضي، ثم ترفع إلى iCloud عبر تقويم Apple. وسيتوقف رابط التصدير الخاص به عن العمل.",
         "localCalendarDeleteEventsLabel": "حذف الأحداث أيضًا",
+        "localCalendarDeleteKeptHint": "الأحداث التي لا يُسمح لك بحذفها تُنقل إلى التقويم الافتراضي بدلاً من ذلك.",
         "localCalendarDeleteMoveLabel": "نقلها إلى",
         "localCalendarDeleteExportNote": "سيتوقف رابط التصدير الخاص به عن العمل.",
         "localCalendarDeleteIcloudHint": "الأحداث المنقولة إلى التقويم الافتراضي تُحمَّل أيضًا إلى iCloud عبر Apple Calendar.",

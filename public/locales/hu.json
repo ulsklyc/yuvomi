@@ -1287,6 +1287,7 @@
         "localCalendarDeleteDetail": "A naptár eseményei az alapértelmezett naptárba kerülnek, és az exportálási hivatkozása többé nem fog működni.",
         "localCalendarDeleteDetailIcloud": "A naptár eseményei az alapértelmezett naptárba kerülnek, majd az Apple Naptár kapcsolaton keresztül feltöltődnek az iCloudba. Az exportálási hivatkozása többé nem fog működni.",
         "localCalendarDeleteEventsLabel": "Az események törlése is",
+        "localCalendarDeleteKeptHint": "Azok az események, amelyeket nem törölhet, ehelyett az alapértelmezett naptárba kerülnek.",
         "localCalendarDeleteMoveLabel": "Áthelyezés ide",
         "localCalendarDeleteExportNote": "Az exportálási link ezután nem fog működni.",
         "localCalendarDeleteIcloudHint": "Az alapértelmezett naptárba áthelyezett események az Apple Calendaron keresztül az iCloudba is feltöltődnek.",

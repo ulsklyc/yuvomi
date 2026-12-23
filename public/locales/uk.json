@@ -1449,6 +1449,7 @@
         "localCalendarDeleteDetail": "Події з цього календаря буде перенесено до стандартного календаря, а його посилання експорту перестане працювати.",
         "localCalendarDeleteDetailIcloud": "Події з цього календаря буде перенесено до стандартного календаря, а потім вивантажено в iCloud через Apple Календар. Його посилання експорту перестане працювати.",
         "localCalendarDeleteEventsLabel": "Видалити події теж",
+        "localCalendarDeleteKeptHint": "Події, які вам не дозволено видаляти, натомість буде перенесено до стандартного календаря.",
         "localCalendarDeleteMoveLabel": "Перенести їх до",
         "localCalendarDeleteExportNote": "Посилання для експорту перестане працювати.",
         "localCalendarDeleteIcloudHint": "Події, перенесені до стандартного календаря, також завантажуються в iCloud через Apple Calendar.",

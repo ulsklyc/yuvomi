@@ -1287,6 +1287,7 @@
         "localCalendarDeleteDetail": "Events from this calendar move to the default calendar, and its export link will stop working.",
         "localCalendarDeleteDetailIcloud": "Events from this calendar move to the default calendar and are then uploaded to iCloud through Apple Calendar. Its export link will stop working.",
         "localCalendarDeleteEventsLabel": "Delete the events too",
+        "localCalendarDeleteKeptHint": "Events you are not allowed to delete move to the default calendar instead.",
         "localCalendarDeleteMoveLabel": "Move them to",
         "localCalendarDeleteExportNote": "Its export link will stop working.",
         "localCalendarDeleteIcloudHint": "Events moved to the default calendar are also uploaded to iCloud through Apple Calendar.",

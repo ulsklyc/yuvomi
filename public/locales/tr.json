@@ -1287,6 +1287,7 @@
         "localCalendarDeleteDetail": "Bu takvimdeki etkinlikler varsayılan takvime taşınır ve dışa aktarma bağlantısı artık çalışmaz.",
         "localCalendarDeleteDetailIcloud": "Bu takvimdeki etkinlikler varsayılan takvime taşınır ve ardından Apple Takvim üzerinden iCloud'a yüklenir. Dışa aktarma bağlantısı artık çalışmaz.",
         "localCalendarDeleteEventsLabel": "Etkinlikleri de sil",
+        "localCalendarDeleteKeptHint": "Silme izniniz olmayan etkinlikler bunun yerine varsayılan takvime taşınır.",
         "localCalendarDeleteMoveLabel": "Şuraya taşı",
         "localCalendarDeleteExportNote": "Dışa aktarma bağlantısı artık çalışmayacak.",
         "localCalendarDeleteIcloudHint": "Varsayılan takvime taşınan etkinlikler, Apple Calendar aracılığıyla iCloud'a da yüklenir.",

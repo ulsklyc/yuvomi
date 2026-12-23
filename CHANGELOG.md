@@ -52,6 +52,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Tapping the photo screensaver away no longer presses what lies under it.** On a touch screen the
   tap that ended it also reached the button below, so waking a wall tablet could start a timer or
   open a page. That tap now only ends the screensaver.
+- **Deleting a calendar says when events move instead of being deleted** (#3133). "Delete the events too"
+  removes only the events you may delete one by one, and the dialog now says that the others move
+  to the default calendar. The list of target calendars has a name for screen readers, and the
+  iCloud note is hidden while you move the events into a calendar that does not upload there. In the API,
+  `DELETE /api/v1/calendar/calendars/{id}` refuses a `target_calendar_id` below 1 through its schema
+  and refuses fields it does not know, instead of ignoring them.
 - **Undoing the end of a fast also closes its review.** "Undo" let the fast run on, but the form for
   the finished fast stayed open, and saving there was refused.
 - **A form no longer gets stuck when its answer arrives under the question about unsaved changes.**
