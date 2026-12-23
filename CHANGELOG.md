@@ -50,6 +50,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Yuvomi now asks for the same changes again, up to three times for each event. After that the
   event no longer holds back the calendar: Yuvomi tries it on its own in every sync, keeps the
   version it already has, and the calendar settings say how many events are missing.
+- **Contacts format phone numbers from newer number ranges the way the country writes them** (#3604).
+  The browser used an older copy of the number rules than the server. Turkish numbers starting with
+  056, 057 or 058 now get their usual spacing, and those from newer area codes in the USA, Canada
+  and Russia are recognized as domestic. Moroccan and Faroese numbers are grouped in pairs. For
+  Brazil, the call link for area code 90 no longer drops the area code. What you typed stays saved
+  as it is.
 
 ## [2.101.1] - 2026-12-23
 

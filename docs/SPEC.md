@@ -2434,10 +2434,10 @@ Multiple phone numbers per contact with label and primary flag.
 | value_e164 | TEXT | nullable — E.164 normalization of `value`, additive (migration v95) |
 
 **Phone formatting & E.164 matching (v1.42.0).** Phone numbers are parsed and formatted with
-[libphonenumber-js](https://gitlab.com/catamphetamine/libphonenumber-js), shipped self-hosted under
-`public/vendor/libphonenumber/` (a single metadata-free `core.min.mjs` ESM bundle plus a separate
-`metadata.min.json`, lazy-loaded only in the contacts module — no CDN, per the no-external-frontend-
-dependencies constraint; the CSP `script-src 'self'` is unchanged). The stored `value` is **never**
+[libphonenumber-js](https://gitlab.com/catamphetamine/libphonenumber-js), the same pinned npm package
+in the browser and on the server (#3604). The build bundles it with its metadata into one chunk
+(`public/utils/phone-lib.ts`) that loads only in the contacts module - no CDN, the CSP
+`script-src 'self'` is unchanged. The stored `value` is **never**
 altered — formatting is a display/helper layer only: the contact list shows numbers formatted
 (national for the household's own country, international otherwise; non-parsable values fall back to
 the raw string 1:1), `tel:` links prefer a runtime-derived E.164, and the edit form offers a
