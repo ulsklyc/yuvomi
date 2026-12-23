@@ -19,6 +19,7 @@
  *            sie per CASCADE mit.
  *        v229 (#1545) gibt der Definition ihren eigenen Starttag, gefuellt aus
  *        dem Datum der ersten Buchung; geprueft an der echten Kette bis v228.
+ *        v296 (#3489) traegt `confirmed_at` fuer den Bestand nach.
  * Ausfuehren: node --test test/test-budget-series-migration.js
  */
 
@@ -340,5 +341,67 @@ test('v229: die Trigger nehmen den Starttag aus der Buchung mit', () => {
   // Ein Update nur des Datums fasst den Starttag nicht an (#1545).
   db.prepare("UPDATE budget_entries SET date = '2026-02-04' WHERE id = ?").run(ids.rent);
   assert.equal(definition(db, ids.rent).start_date, '2026-02-03');
+  db.close();
+});
+
+// ── v296 (#3489): das Merkmal "bestaetigt" fuer den Bestand ─────────────────
+
+test('v296: was bis dahin als bestaetigt galt, bekommt das Merkmal - sonst nichts', () => {
+  const db = new Database(join(tempDir('yuvomi-seriesmig-'), 'db.sqlite'));
+  db.pragma('foreign_keys = ON');
+  migrate(db, MIGRATIONS.filter((m) => m.version < 296));
+  const user = db.prepare("INSERT INTO users (username, display_name, password_hash, role) VALUES ('anna', 'anna', 'x', 'member')").run().lastInsertRowid;
+  const add = db.prepare(`
+    INSERT INTO budget_entries (title, amount, category, subcategory, date, is_recurring, recurrence_confirm,
+      is_pending, recurrence_parent_id, created_by, created_at, updated_at)
+    VALUES (?, -40, 'housing', 'utilities', ?, ?, ?, ?, ?, ?, '2026-01-02T03:04:05Z', '2026-02-03T04:05:06Z')
+  `);
+  const row = (/** @type {string} */ title, /** @type {string} */ date, { recurring = 0, confirm = 0, pending = 0, parent = null } = {}) => (
+    add.run(title, date, recurring, confirm, pending, parent, user).lastInsertRowid);
+  const waiting = row('mit', '2026-01-01', { recurring: 1, confirm: 1 });
+  const plain = row('ohne', '2026-01-01', { recurring: 1 });
+  row('mit bestaetigt', '2026-02-01', { parent: waiting });
+  row('mit offen', '2026-03-01', { parent: waiting, pending: 1 });
+  row('ohne erzeugt', '2026-02-01', { parent: plain });
+  row('einzeln', '2026-02-01');
+  row('einzeln offen', '2026-02-01', { pending: 1 });
+
+  // Beendet: der Schalter ist weg, ein noch offenes Vorkommen verraet ihn.
+  const ended = row('beendet', '2025-01-01');
+  row('beendet bestaetigt', '2025-02-01', { parent: ended });
+  row('beendet offen', '2025-03-01', { parent: ended, pending: 1 });
+  const endedPlain = row('beendet ohne', '2025-01-01');
+  row('beendet erzeugt', '2025-02-01', { parent: endedPlain });
+
+  migrate(db, MIGRATIONS);
+  const marked = db.prepare('SELECT title, confirmed_at FROM budget_entries WHERE confirmed_at IS NOT NULL').all();
+  assert.deepEqual(marked, ['mit bestaetigt', 'beendet bestaetigt'].map((title) => (
+    { title, confirmed_at: '2026-02-03T04:05:06Z' })));
+  db.close();
+});
+
+// ── v296 (#3493): das Raster einer beendeten Serie ──────────────────────────
+
+test('v296: eine beendete Serie behaelt ihr Raster, auch die aus dem Bestand', () => {
+  const { db, ids } = legacyDb();
+  migrate(db, MIGRATIONS);
+  const grid = (/** @type {any} */ id) => db.prepare(`SELECT start_date, grid_from, anchor_date, ended_on, recurrence_rule AS rule,
+    recurrence_interval AS interval, recurrence_interval_count AS count, recurrence_virtual AS virtual
+    FROM budget_series_ended WHERE anchor_id = ?`).get(id);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM budget_series_ended').get().n, 1, 'nur die Zeitung ist beendet');
+  assert.deepEqual(grid(ids.ended), { start_date: null, grid_from: null, anchor_date: '2019-01-03', ended_on: null,
+    rule: null, interval: 'monthly', count: 1, virtual: 0 });
+
+  // Der Rhythmus VOR der Anfrage zaehlt, nicht der, den sie mitbringt; das Datum ist das danach.
+  db.prepare("UPDATE budget_series SET start_date = '2020-01-06', grid_from = '2021-05-01', end_date = '2022-08-15' WHERE anchor_id = ?").run(ids.policy);
+  db.prepare("UPDATE budget_entries SET recurrence_rule = 'FREQ=YEARLY' WHERE id = ?").run(ids.policy);
+  db.prepare(`UPDATE budget_entries SET is_recurring = 0, recurrence_virtual = 0, recurrence_interval = 'weekly',
+    recurrence_rule = NULL, date = '2020-01-07' WHERE id = ?`).run(ids.policy);
+  assert.deepEqual(grid(ids.policy), { start_date: '2020-01-06', grid_from: '2021-05-01', anchor_date: '2020-01-07', ended_on: '2022-08-15',
+    rule: 'FREQ=YEARLY', interval: 'yearly', count: 1, virtual: 1 });
+  assert.equal(definition(db, ids.policy), undefined);
+
+  db.prepare('DELETE FROM budget_entries WHERE id = ?').run(ids.policy);
+  assert.equal(grid(ids.policy), undefined);
   db.close();
 });

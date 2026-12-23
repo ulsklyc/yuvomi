@@ -4,7 +4,7 @@
  */
 
 import { t, formatDayMonth, formatMonthYear } from '/i18n.js';
-import { syncPeriodReset } from '/utils/period-stepper.js';
+import { syncPeriodReset } from '/utils/period-stepper.ts';
 import { dateText } from '/utils/date-format.ts';
 import { calHooks, calState, state } from './state.ts';
 import type { CalendarView } from './state.ts';
@@ -217,7 +217,7 @@ export function updateLabel(): void {
  * Screenreader endete die Beziehung beim Tab, und was er umschaltet, stand
  * nirgends.
  *
- * Der geteilte Helfer `syncTabPanels` (utils/sub-tabs.js) passt hier nicht,
+ * Der geteilte Helfer `syncTabPanels` (utils/sub-tabs.ts) passt hier nicht,
  * und das ist kein Versehen: er verwaltet N Panels und versteckt die
  * inaktiven per `hidden`. Der Kalender hat EIN `#cal-body`, dessen INHALT bei
  * jedem Wechsel ersetzt wird - es gibt kein zweites Panel zum Verstecken. Die

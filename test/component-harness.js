@@ -66,7 +66,8 @@ function pageHtml(locale, styles, scripts) {
  * Makes a page repeatable before any of its scripts runs (test:page-golden):
  * `Date` without arguments and `Date.now()` answer `now` and do not move;
  * `Math.random()` and `crypto.randomUUID()` follow a fixed sequence (the
- * values `Math.random()` gave stay readable as `__goldenRandoms`); `Intl`
+ * values `Math.random()` gave stay readable as `__goldenRandoms`, and
+ * `__goldenRestartRandom()` starts the sequence over); `Intl`
  * formats in `locale` whatever language the machine runs in. The zone is
  * already pinned to Europe/Berlin for every page.
  * @param {import('puppeteer').Page} page
@@ -93,10 +94,16 @@ async function pinPageClockAndChance(page, now, locale) {
     // Every value drawn is kept in `__goldenRandoms`: the page golden serializer
     // (test/page-golden.js) finds an id built from one by its value, not by its
     // position in the stream, which a module drawing once more at load shifts.
-    let seed = 0x9e3779b9;
+    const SEED = 0x9e3779b9;
+    let seed = SEED;
     /** @type {number[]} */
     const drawn = [];
     Object.defineProperty(globalThis, '__goldenRandoms', { value: drawn });
+    // Called once the modules of a state are loaded, before its page draws: what a module
+    // drew at load no longer decides what the page draws (lit-html takes one value).
+    // An app state (page `shell`) loads its modules and draws in one go; nothing stands
+    // between the two, so its sequence still starts with the document.
+    Object.defineProperty(globalThis, '__goldenRestartRandom', { value: () => { seed = SEED; } });
     Math.random = () => {
       seed = (seed + 0x6d2b79f5) | 0;
       let x = Math.imul(seed ^ (seed >>> 15), 1 | seed);
@@ -129,13 +136,17 @@ async function openBarePage(harness, { locale, device, signedIn, frozenNow }, se
   await page.setViewport(DEVICES[device]);
   await page.emulateTimezone('Europe/Berlin');
   await page.setRequestInterception(true);
-  /** Answers instead of the server, keyed `METHOD pathname`; `script`: the body is a module. @type {Map<string, { status: number, body: unknown, script?: boolean }>} */
+  /** Answers instead of the server, keyed `METHOD pathname`; `script`: the body is a module; `held`: waits in the list. @type {Map<string, { status: number, body: unknown, script?: boolean, held?: import('puppeteer').HTTPRequest[] }>} */
   const stubs = new Map();
   page.on('request', (req) => {
     const path = new URL(req.url()).pathname;
     if (servePage?.(req, path)) return;
     const key = `${req.method()} ${path}`;
     const stubbed = stubs.get(key);
+    if (stubbed?.held) {
+      stubbed.held.push(req);
+      return;
+    }
     if (stubbed) {
       if (stubbed.script) req.respond({ status: stubbed.status, contentType: 'text/javascript', body: String(stubbed.body) });
       else req.respond({ status: stubbed.status, contentType: 'application/json', body: JSON.stringify(stubbed.body) });
@@ -271,7 +282,7 @@ export async function openAppPage(harness, { locale = 'en', device = 'desktop', 
   await page.evaluateOnNewDocument(() => {
     // The platform of the machine is part of the master: the router names the search
     // shortcut after it (Meta+K and the command sign on a Mac, Control+K elsewhere), and
-    // public/router.js isApplePlatform() reads exactly these two fields,
+    // public/router.ts isApplePlatform() reads exactly these two fields,
     // `navigator.userAgentData?.platform || navigator.platform`. Masters made on a Mac were
     // red in CI (#3448). Every app state draws on one fixed platform, the CI runner's.
     Object.defineProperty(Navigator.prototype, 'platform', { configurable: true, get: () => 'Linux x86_64' });
@@ -290,6 +301,32 @@ export async function openAppPage(harness, { locale = 'en', device = 'desktop', 
      */
     stub(method, pathname, body, status = 200) {
       stubs.set(`${method} ${pathname}`, { status, body });
+    },
+    /**
+     * Holds the requests of `method pathname` back. `answer(body, status)` answers the ones that wait
+     * and says how many of them the page still took; `asked()` says how many wait.
+     * @param {string} method @param {string} pathname
+     */
+    hold(method, pathname) {
+      /** @type {import('puppeteer').HTTPRequest[]} */
+      const held = [];
+      stubs.set(`${method} ${pathname}`, { status: 0, body: null, held });
+      return {
+        asked: () => held.length,
+        /** @param {unknown} body @param {number} [status] */
+        async answer(body, status = 200) {
+          const taken = await Promise.all(held.splice(0).map(async (req) => {
+            if (req.failure()) return false;
+            return req.respond({ status, contentType: 'application/json', body: JSON.stringify(body) }).then(() => true, () => false);
+          }));
+          return taken.filter(Boolean).length;
+        },
+        /** Lets the waiting ones through to the server. */
+        async pass() {
+          stubs.delete(`${method} ${pathname}`);
+          await Promise.all(held.splice(0).map((req) => req.continue().catch(() => {})));
+        },
+      };
     },
     /** Errors the page reported since the last `takeErrors()`. */
     takeErrors() {

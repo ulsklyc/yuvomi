@@ -12,6 +12,8 @@
  *   google_calendar_id    - ID des zu synchronisierenden Kalenders (Default: 'primary')
  *   google_last_error     - Fehlermeldung des letzten Laufs, fehlt nach einem sauberen (#820)
  *   google_last_error_at  - ISO-8601-Timestamp dieses Fehlers
+ *   google_failed_events  - JSON { [Kalender]: { [Termin]: Versuche } }: Termine, die sich nicht
+ *                           speichern ließen (#3529); fehlt, wenn alle gespeichert sind
  *   google_needs_reauth   - '1', wenn Google das Refresh-Token abgelehnt hat
  *                           (invalid_grant); fällt erst mit einem neuen OAuth (#2019)
  *

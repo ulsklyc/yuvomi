@@ -5,7 +5,7 @@
  *        aus test/fake-dom.js, auf der Buehne aus test/overview-harness/stage.js
  *        (Globals, Timer, Speicher, matchMedia nach Breite), mit der
  *        Netzschicht und den Modal-Haken des Loaders (test/test-browser-loader.mjs)
- *        und dem ECHTEN Baustein utils/master-detail.js. Gemessen wird in der
+ *        und dem ECHTEN Baustein utils/master-detail.ts. Gemessen wird in der
  *        Suite: was gezeichnet ist, was ein Tipp oeffnet, welche Adresse
  *        entsteht, wann die Liste neu steht.
  *
@@ -21,7 +21,7 @@
  * Ausfuehren: keine eigene Suite - Helfer der Inventar-Suiten; sie
  * registrieren test/test-browser-loader.mjs selbst.
  */
-import { setPermissions, clearPermissions } from '../public/permissions.js';
+import { setPermissions, clearPermissions } from '../public/permissions.ts';
 import { installGlobals, settle, stage } from './overview-harness/stage.js';
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeElement */

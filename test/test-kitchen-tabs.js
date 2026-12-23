@@ -69,7 +69,7 @@ test('isKitchenRoute: lehnt Nicht-Kitchen-Routen ab', () => {
 });
 
 // --------------------------------------------------------
-// Der geteilte Auswahl-Indikator (utils/segment-indicator.js, Re-Critique
+// Der geteilte Auswahl-Indikator (utils/segment-indicator.ts, Re-Critique
 // 2026-09-27, A1 P2-2): EINE Auswahl-Bewegung fuer jede Segment-Leiste, aus
 // kitchen-tabs.js herausgeloest.
 // --------------------------------------------------------
@@ -77,7 +77,7 @@ import { readFileSync } from 'node:fs';
 import { pageSource } from './page-files.js';
 
 const readSrc = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
-const seg = await import('../public/utils/segment-indicator.js');
+const seg = await import('../public/utils/segment-indicator.ts');
 
 /** Eine Leiste aus Attrappen: Eintraege mit fester Lage, eine Kapsel mit animate(). */
 function fakeBar(items) {
@@ -344,8 +344,8 @@ test('Indikator: beobachtet die Leiste als BORDER-Box - sonst steht die Kuechen-
   // Gemessen 2026-09-27: nach dem Einklappen Kapsel x=417, Tab x=437. Die
   // Leiste wuchs um ihr Polster (`--page-inline-pad` zentriert die Spalte),
   // ihre Content-Box blieb 1280px, und der ResizeObserver meldete nichts.
-  const src = readSrc('../public/utils/segment-indicator.js');
-  assert.match(src, /\.observe\(bar,\s*\{\s*box:\s*'border-box'\s*\}\)/);
+  const src = readSrc('../public/utils/segment-indicator.ts');
+  assert.match(src, /\.observe\(bar(?: as Element)?,\s*\{\s*box:\s*'border-box'\s*\}\)/);
 });
 
 test('Kueche: nutzt den geteilten Indikator und baut keinen eigenen mehr', () => {
@@ -531,7 +531,7 @@ test('Kueche mobil: die Leiste passt bei 375px in allen vier Tabs ohne Scrollen 
 // --------------------------------------------------------
 test('Kueche D1: die Auswahl wechselt erst mit dem Inhalt - nicht beim Tipp, und dann ohne Gleiten', () => {
   const kitchen = readSrc('../public/utils/kitchen-tabs.ts');
-  const subTabs = readSrc('../public/utils/sub-tabs.js');
+  const subTabs = readSrc('../public/utils/sub-tabs.ts');
   assert.match(kitchen, /markOnNavigate: false,\s*onChange: onTabChosen,/, 'die Kuechen-Leiste markiert den Reiter weiter beim Tipp');
   const chosen = kitchen.slice(kitchen.indexOf('function onTabChosen('), kitchen.indexOf('export function renderKitchenTabsBar('));
   assert.doesNotMatch(chosen.replace(/\/\/.*$/gm, ''), /placeIndicator|applyBadges|_activeRoute =/, 'der Tipp bewegt Kapsel oder Zahlen vor dem Inhalt');

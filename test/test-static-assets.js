@@ -101,7 +101,7 @@ function fixture() {
 const sha = (buffer) => `W/"${createHash('sha1').update(buffer).digest('base64url')}"`;
 // Eine echte Datei der App als Vorlage: an erfundenem, sich wiederholendem
 // Text ist jede Stufe gleich gut, und der Vergleich der Stufen misst nichts.
-const SCRIPT = readFileSync(path.join(PUBLIC_DIR, 'api.js'), 'utf8');
+const SCRIPT = readFileSync(path.join(PUBLIC_DIR, 'api.ts'), 'utf8');
 
 // --------------------------------------------------------
 // 1. ETag aus dem Inhalt

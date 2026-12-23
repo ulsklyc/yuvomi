@@ -1127,7 +1127,7 @@
 }
 
 /* Ohne Einkaufsliste: die geteilte Antwort statt eines toten Auswahlfelds
-   (utils/kitchen-transfer.js, mountMissingShoppingList). Erbt Ausrichtung und
+   (utils/kitchen-transfer.ts, mountMissingShoppingList). Erbt Ausrichtung und
    Abstand vom Container, damit der Ausweg-Knopf genau dort sitzt, wo sonst
    „Jetzt übernehmen" steht. */
 .shopping-transfer__missing {

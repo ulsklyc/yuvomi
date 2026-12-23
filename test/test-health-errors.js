@@ -1,7 +1,7 @@
 /**
  * Tests: die Fehler der Gesundheit (#1909)
  * Module: server/routes/health/*.js, public/pages/health.js,
- *         public/settings/pages/modules-health.js
+ *         public/settings/pages/modules-health.ts
  *
  * Der Server nennt den Fall (`reason`), die Seite sagt den Satz der App - nie
  * den des Servers. Sagt der Grund, dass es das Ziel der Handlung nicht mehr
@@ -36,8 +36,8 @@ globalThis.window.yuvomi = { ...globalThis.window.yuvomi, showToast: (text, kind
 
 const { MIGRATIONS, _setTestDatabase } = await import('../server/db.js');
 const { __test: page } = await import('../public/pages/health/index.ts');
-const { __test: settings } = await import('../public/settings/pages/modules-health.js');
-const { CASE_MESSAGES, GONE_REASONS } = await import('../public/utils/friendly-error.js');
+const { __test: settings } = await import('../public/settings/pages/modules-health.ts');
+const { CASE_MESSAGES, GONE_REASONS } = await import('../public/utils/friendly-error.ts');
 
 // ---------------------------------------------------------------------------
 // Server
@@ -365,7 +365,7 @@ test('Seite: ein Messwert mit Ruecknahme-Toast, dessen Loeschen "nicht gefunden"
       delete globalThis.__undoStub;
     }
     assert.ok(opts, 'der Ruecknahme-Weg wurde gestartet');
-    // Wie utils/ux.js nach Ablauf der Frist: commit, und scheitert er, restore(err).
+    // Wie utils/undo-delete.ts nach Ablauf der Frist: commit, und scheitert er, restore(err).
     const { calls, gets, closed } = await mit({ delete: async () => { throw err; } }, async () => {
       try { await opts.commit({ keepalive: false }); } catch (e) { opts.restore(e); }
     });
@@ -672,10 +672,10 @@ test('Einstellungen: Erfolg nach Dialogwechsel - Vorsorgeart anlegen, aendern, l
   const ART = { id: 12, name: 'Tetanus', kind: 'vaccination', icon: 'syringe' };
   // Die Seite einmal an einen Attrappen-Container haengen: das Loeschen laedt
   // danach die Liste neu und zeichnet dorthin.
-  const healthSettings = await import('../public/settings/pages/modules-health.js');
+  const healthSettings = await import('../public/settings/pages/modules-health.ts');
   globalThis.__apiStub = { get: async () => ({ data: [] }) };
   try {
-    await healthSettings.render({ replaceChildren() {}, insertAdjacentHTML() {}, querySelector: () => null, querySelectorAll: () => [] });
+    await healthSettings.render(/** @type {any} */ ({ replaceChildren() {}, insertAdjacentHTML() {}, querySelector: () => null, querySelectorAll: () => [] }));
   } finally {
     delete globalThis.__apiStub;
   }

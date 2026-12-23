@@ -655,7 +655,7 @@ test('formatWeekLabel() trennt mit Bindestrich, nicht mit Halbgeviertstrich', ()
     try {
       const label = mealsUi.formatWeekLabel('2026-09-14');
       assert(!/[\u2013\u2014]/.test(label), `Wochenlabel (${narrow ? 'schmal' : 'breit'}) enthaelt einen Gedankenstrich: ${label}`);
-      // Breit seit R23 (D11) ueber utils/date-format.js: der Trenner kommt aus
+      // Breit seit R23 (D11) ueber utils/date-format.ts: der Trenner kommt aus
       // calendar.dayRangeLabel ("{{from}} - {{to}}"), im Loader der Schluessel
       // samt Parametern - und das Jahr steht nicht an beiden Enden.
       if (narrow) assert(/ - /.test(label), 'die beiden Enden trennt „ - "');
@@ -1065,7 +1065,7 @@ test('syncTodayButton() schaltet unter 640px wirklich auf ein textloses Icon um 
 });
 
 // Minimales Fake-DOM-Element: genug Oberflaeche fuer `mountEmptyState()`
-// (utils/empty-state.js) - `createElement`/`createTextNode`, `className`,
+// (utils/empty-state.ts) - `createElement`/`createTextNode`, `className`,
 // `setAttribute`, `appendChild`/`append`, `classList`, `replaceChildren`,
 // `removeAttribute`. Kein echtes DOM, keine jsdom-Abhaengigkeit - dieselbe
 // Idee wie `fakeResetButton()` oben, nur fuer den Leerzustands-Zweig.
@@ -1875,11 +1875,11 @@ test('R20: die Typ-Chips tragen den Punkt ihres Mahlzeit-Tons, in beiden Dialoge
 
 // --------------------------------------------------------
 // Zwilling der Lesezeile (dialogs/read-rows.ts): readRowTemplate zeichnet,
-// was utils/read-row.js readRowHtml als String baut - je Fall dasselbe
+// was utils/read-row.ts readRowHtml als String baut - je Fall dasselbe
 // Markup, beide durch denselben Serialisierer (das Original per foreign()).
 // --------------------------------------------------------
 const { readRowTemplate } = await import('../public/pages/meals/dialogs/read-rows.ts');
-const { readRowHtml } = await import('../public/utils/read-row.js');
+const { readRowHtml } = await import('../public/utils/read-row.ts');
 const { html: litHtml } = await import('lit-html');
 const { foreign } = await import('../public/utils/lit-draw.ts');
 /** Markup mit sortierten Attributen: die Vorlage setzt gebundene Attribute nach den festen. */

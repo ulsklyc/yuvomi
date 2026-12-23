@@ -14,7 +14,7 @@ import {
   documentLinksFor, documentLinksOf, documentRefForViewer, documentViewer, loadDocumentLinks,
 } from '../../services/document-links.js';
 import {
-  decorateMoney, insertExpenseLedger, minorToDecimal, parseMoneyToMinor,
+  decorateMoney, insertExpenseLedger, minorToDecimal, parseMoneyToMinor, storedMinor,
 } from '../../services/split-expenses.js';
 import { syncBirthdayArtifacts } from '../../services/birthdays.js';
 import { memberOrderSql } from '../../services/household-members.js';
@@ -486,6 +486,11 @@ export function loadExpense(expenseId: number, req: any) {
 // Belege einer Ausgabe: Tabellen-Adresse für den geteilten Verknüpfungs-Service.
 export const EXPENSE_ATTACHMENTS = { table: 'expense_attachments', ownerColumn: 'expense_id', extraColumns: ['kind'] };
 
+function serializeSplit(row: any) {
+  const amountMinor = storedMinor(row.amount_minor);
+  return { ...row, amount_minor: amountMinor, amount: minorToDecimal(amountMinor, row.currency) };
+}
+
 export function serializeExpense(expense: any, prefetched: any, viewer: any) {
   const splits = prefetched
     ? (prefetched.splits.get(expense.id) || [])
@@ -495,7 +500,7 @@ export function serializeExpense(expense: any, prefetched: any, viewer: any) {
         LEFT JOIN users u ON u.id = s.user_id
         WHERE s.expense_id = ?
         ORDER BY ${memberOrderSql('u')}
-      `).all(expense.id).map((row: any) => ({ ...row, amount: minorToDecimal(row.amount_minor, row.currency) }));
+      `).all(expense.id).map(serializeSplit);
   // Belege laufen über die Sichtbarkeit des Dokumente-Moduls (#583): ein privat
   // abgelegter Beleg bleibt privat, auch wenn die Ausgabe der ganzen Gruppe
   // gehört. Vorher lieferte der Join den Namen an jedes Gruppenmitglied aus.
@@ -534,7 +539,7 @@ export function serializeExpenseList(expenses: any[], viewer: any) {
   `).all(idList.param)) {
     const { expense_id, ...rest } = row;
     if (!splits.has(expense_id)) splits.set(expense_id, []);
-    splits.get(expense_id).push({ ...rest, amount: minorToDecimal(rest.amount_minor, rest.currency) });
+    splits.get(expense_id).push(serializeSplit(rest));
   }
 
   const attachments = loadDocumentLinks(db.get(), { ...EXPENSE_ATTACHMENTS, ownerIds: ids, viewer });

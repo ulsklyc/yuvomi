@@ -294,7 +294,7 @@ well-audited dependencies with a clear purpose"*. That is accurate, and it is al
 the backend does. Writing every specialist domain in-house would make Yuvomi the maintainer
 of leap-month rules, per-country phone formats and PDF rendering, which is worse than
 depending on the people who do that for a living. `libphonenumber` is exactly that trade,
-already made, and vendored on both sides.
+already made: one pinned npm package for the browser and the server.
 
 So a proposal does not have to argue that a dependency is permitted. It has to answer four
 questions:
@@ -302,8 +302,8 @@ questions:
 1. **Would writing it ourselves make Yuvomi the maintainer of a specialist domain?** If
    yes, a vendored library is usually the cheaper long-term answer, not the more expensive
    one.
-2. **Does it run in the browser?** Then it is hand-copied into `public/vendor/` with its
-   license and update steps, or it does not happen.
+2. **Does it run in the browser?** Then it is an npm package with an exact version, bundled by
+   the build and announced in an issue first, or it does not happen.
 3. **Does it need the network at runtime?** Then it is the CDN rule wearing a different
    coat, whoever is hosting the endpoint. "Just fetch today's value once a day" is the
    usual shape this takes, and it is a no for the same reason as the rest.

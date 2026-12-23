@@ -8,6 +8,174 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **An imported birthday now follows the date on its contact** (#2124). Change the date in
+  Contacts, or let CardDAV write one, and the birthday, its calendar entry and its reminder move
+  with it. It stops once you change the date in Birthdays; changes never flow back to the contact.
+  Birthdays imported earlier follow only if nothing about them was changed since the import and
+  they still match the contact. All others keep their date, and so does a birthday you linked by
+  hand. It also stops when CardDAV takes over a local contact with the same phone number or email
+  and replaces its date with a different one.
+
+### Fixed
+- **An unreadable answer no longer overwrites the household's time zone or counts as saved** (#3591).
+  When a proxy answered with its login page, taking over the time zone of the browser could replace
+  the zone another admin had chosen, and Settings and the overview said "saved" although nothing had
+  been stored. Nothing is written then, and the page says that saving failed.
+- **Saving another member's account no longer waits for this device's push subscription** (#3311).
+  With notifications available, changing a member or signing out their devices could take up to a
+  quarter of a second longer than needed. Only changes to your own sign-in need that lookup.
+- **AI assistants can read, change and delete entries when they send the path or query as text**
+  (#2744). `call_api_operation` took `path_params` and `query` only as an object; a client that
+  sends them as a JSON string was told that a path parameter is missing, or its query arrived
+  garbled. Both forms now work, as for `payload`.
+- **In Arabic and Persian an event in the calendar no longer covers the shift of the same hours**
+  (#3481). In the week and day view the shift band stood on the right and the free space for it on
+  the left, so the event lay on the band and the shift could not be tapped. Events that overlap each
+  other now also start on the right in these two languages.
+- **Removing or postponing the end date of a recurring budget entry no longer fills the months in
+  between** (#3556). If the old end date was already past, opening those months afterwards created
+  payments there and changed closed months and account balances. They now stay empty, also when the
+  new end date is past as well; from today on the series continues as usual.
+- **Tapping the photo screensaver away no longer presses what lies under it.** On a touch screen the
+  tap that ended it also reached the button below, so waking a wall tablet could start a timer or
+  open a page. That tap now only ends the screensaver.
+- **Deleting a calendar says when events move instead of being deleted** (#3133). "Delete the events too"
+  removes only the events you may delete one by one, and the dialog now says that the others move
+  to the default calendar. The list of target calendars has a name for screen readers, and the
+  iCloud note shows only while you move the events into the calendar that uploads there. In the API,
+  `DELETE /api/v1/calendar/calendars/{id}` refuses a `target_calendar_id` below 1 through its schema
+  and refuses fields it does not know, instead of ignoring them.
+- **The price summary under a shopping list no longer leaves a separator dot at a line end**
+  (#3277). On a phone the line wraps, and a dot stayed behind or started the next line. The
+  three amounts are now set apart by space alone.
+- **Contacts format phone numbers from newer number ranges the way the country writes them** (#3604).
+  The browser used an older copy of the number rules than the server. Turkish numbers starting with
+  056, 057 or 058 now get their usual spacing, and those from newer area codes in the USA, Canada
+  and Russia are recognized as domestic. Moroccan and Faroese numbers are grouped in pairs. For
+  Brazil, the call link for area code 90 no longer drops the area code. What you typed stays saved
+  as it is.
+- **An unreadable preferences answer no longer overwrites which modules are hidden or switched off**
+  (#3553). When a proxy answered with its login page, Settings showed the default menu under
+  Navigation and every module as active under Active modules; the next change saved that over the
+  stored choice. Both pages now say that the settings could not be loaded.
+- **An update of a birthday over the API that sends an empty birth date no longer erases the stored
+  one** (#3470). An empty date now counts as not sent, and "year unknown" can no longer be switched
+  off without a date that has its year.
+- **A late tap on plus or minus in the pantry no longer overwrites a newer amount** (#3388). On a slow
+  connection the tap could reach the server after someone else had already taken from the same
+  item, and the older amount won. The server now refuses such a tap: it does not count, and the
+  page says so and shows the current amount. `PATCH /api/v1/pantry/{itemId}` accepts the optional
+  `expected_version` for this and answers 409 with the current item; clients that do not send it
+  work as before.
+- **Leaving the shift plan while it is loading no longer shows its error on the way to the next
+  page.** If the load failed after you had already chosen another page, "Something went wrong"
+  appeared under the address of that page and stayed until it had loaded.
+- **The close button of the fasting settings no longer moves while a change is saved** (#3557). The
+  "Saved" line took up space only once it had text, so the sheet grew when the answer arrived and a
+  click could miss the button. The buttons below the goal on the fasting page stay in place too.
+- **The wall tablet settings no longer claim there is no tablet when the list cannot be loaded**
+  (#3431). After a failed load the page said "No wall tablet created yet.", as in a household
+  without one. It now says why the list is missing and offers another try.
+- **On a shared device, the next account starts with a freshly loaded app** (#3585). When someone
+  else signs in, whether after signing out or after a session has ended, Yuvomi now reloads once and
+  shows only what belongs to that account. Signing in again with the same account goes on as before.
+- **A Google Calendar event that fails to save is no longer skipped for good** (#3529). Google only
+  sends what changed since the last sync, so an event that could not be saved once never came back.
+  Yuvomi now asks for the same changes again, up to three times for each event. After that the
+  event no longer holds back the calendar: Yuvomi tries it on its own in every sync, keeps the
+  version it already has, and the calendar settings say how many events are missing.
+- **A wall tablet no longer shows an empty "..." menu on the Tasks page** (#3143). On a tablet,
+  view and filter have buttons of their own in the page head, so for someone who may only read
+  tasks (a paired wall tablet, or a member with read access) nothing was left in the menu and it
+  opened as an empty strip. The button is now only there when the menu has something in it.
+
+## [2.101.1] - 2026-12-23
+
+### Changed
+- **The calendar opens faster with long series that end after a number of repetitions.** They are
+  now calculated from shortly before the visible range instead of from their first day on every
+  load; the dates are the same.
+
+### Fixed
+- **The email settings no longer show an empty form when they cannot be read** (#3432). After a
+  failed load, saving that form replaced the configured server, port and sender with defaults. The
+  page now says why the load failed and offers a retry.
+- **A contact for a former household member can be removed from Contacts** (#3402). Once an account
+  is deactivated, its contact can be deleted like any other, one by one or in the selection. The
+  contact of an active member is still protected. `GET /api/v1/contacts` says which one it is in
+  the new field `family_active`.
+- **A confirmed budget payment is no longer doubled or lost** (#3489). Confirming a payment of a
+  recurring series with another date left its original day free, and the next look at the month
+  created a second payment there. Changing the rhythm of a series deleted payments you had already
+  confirmed for a later day. Both are fixed, also for recurring transfers: the new rhythm now
+  begins after the last payment you confirmed. A payment you still owe from before stays open on
+  its day, and no payment of the new rhythm is added within the period you already paid. An open
+  payment you moved to another day keeps that day and, with a new rhythm, its amount; the new
+  rhythm begins after the period it is for, or at once if you delete it. Yuvomi also remembers that
+  a payment was confirmed, so it stays when you later switch the confirmation off or give the
+  series an end date. Only you can set it back to open or delete it; set back to open after a new
+  rhythm, it keeps its amount. An open payment you move to another day no longer appears a second
+  time on its old day either. A payment you had moved before this update can still appear once more
+  as open on its old day; delete it there and it stays away.
+- **An ended budget series started again goes on where it stopped** (#3493). If you ended a
+  recurring entry and later switched "Recurring" back on, the app treated it as a new series: opening
+  an earlier month added payments there, so closed months and balances changed, and a first entry
+  you had corrected to another day moved every later payment. Now the months of the break stay
+  empty, the due day stays the one the series had, and payments you had edited are kept unless you
+  choose another rhythm or day. If you change the amount, title, category, account or responsible
+  people when you start it again, that value also applies to the open payments from today on in
+  months you had already opened. Confirmed and past payments stay as they are, and so do open ones
+  from an earlier rhythm. For a series that ended before this update, Yuvomi reads the due day from
+  its last payments, or from the first one if they do not agree.
+- **Leaving Health or the shift plan while it still loads no longer changes the address of the
+  next page.** On a slow connection the page left behind wrote its own address over it once its
+  answers came in, so a reload led back to Health or the shift plan instead of the page on screen.
+- **A calendar or reminders sync that cannot read what is still waiting to be sent now stops
+  instead of bringing deleted entries back.** When the calendar events deleted here but not yet
+  removed on the server, or the notes of uploads that were never confirmed, could not be read,
+  the sync treated them as empty: it could restore a deleted event, task or shopping item. That
+  run now stops for the affected account before the unread entry is imported - a calendar sync
+  before it imports anything - logs the error and tries again next time. For iCloud the error
+  also shows in the calendar settings (#3181).
+- **Split expenses: a group stays readable however large its sums are.** Balances, the group list
+  and the statistics by person and category used to stop answering once a sum grew beyond what the
+  database adds up as a whole number. Ordinary amounts are calculated exactly as before; only sums
+  beyond about 90 trillion in a currency with cents are rounded.
+- **Budget: a category can carry any name.** With a few technical words as the name, the
+  category could keep the budget from loading. A category stored under such a name works again. New
+  categories in budget, tasks, contacts and inventory are given a key that avoids those words; the
+  name stays as you typed it.
+- **Shopping: a list loads whatever its category names contain.** For API clients: creating or
+  renaming a shopping category answers 400 when the name contains the NUL character.
+- **Calendar: an imported event whose end is not a valid date no longer keeps the calendar from
+  loading.** Such an event is now stored without an end, and a series that already carries such an
+  end is shown and synced without one. A repetition that would run past the last possible date
+  simply ends there.
+
+### Security
+- **A token limited to modules no longer reaches the settings only administrators may change**, also
+  when an administrator issued it for themselves. Its modules cover the data in them, not the
+  administration behind them. If an integration uses such a token for one of these routes, for
+  example to start a calendar sync, to manage the reward catalog or to load `openapi.json`, give it
+  a token without limits.
+- **The address of a personal calendar feed is only given to a sign-in or a token without
+  limits.** This covers the feeds for calendar, birthdays, cycle, shifts, waste collection and
+  inventory deadlines, and the address of a shared local calendar.
+- **A new API token can only be created while signed in in the browser**, no longer with another
+  token.
+- **A token limited to modules no longer creates guest accounts in split expenses.** Adding someone
+  who already has an account still works.
+- **Finishing the connection to Google Calendar or Outlook needs an administrator**, as starting it
+  already did.
+- **If you gave a token limited to modules to someone else, or no longer trust the service that used
+  it:** revoke it, and generate new links for the calendar feeds of the person it acted for and for
+  shared local calendars. In the settings, check the caregivers, the document storage and the
+  connected calendar, contacts, document and recipe accounts, and in split expenses the guest
+  accounts. The update does not change links, accounts and settings that already exist.
+
+## [2.101.0] - 2026-12-22
+
+### Added
 - **A recipe has a field for the preparation** (#1751). Write one step per line in the recipe
   form; the recipe shows it in its own section under the ingredients, and search finds it.
   Recipes mirrored from Mealie and Tandoor take the instructions of their source after the next
@@ -101,7 +269,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the amount really taken; `POST /api/v1/pantry/{itemId}/take/undo` puts it back. `PATCH` with
   `quantity` works as before.
 - **Shopping: price estimation and cost calculator** (part 2 of #1003). Open items without a
-  typed price show an estimate based on the last purchase of an item with the same name. One
+  typed price show an estimate based on the last purchase of an item with the same name (for API
+  clients `estimated_price_cents` on a list item). One
   quiet line at the end of the list shows what is still to buy, what is in the cart and the
   total, updates as items are ticked off or priced, and stays hidden while no item has a price.
 - **Each member can choose a custom accent colour for any module** (Refs #1115). Open
@@ -114,7 +283,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   A design you leave alone keeps following the app's own colour. The API accepts
   `module_colors` as a PATCH-semantic object of `{light, dark}` entries, either side optional;
   a `null` value removes an entry; keys that are not a module id are silently ignored.
-
+- **Take a cooked recipe's ingredients out of the pantry in one step.** The recipe detail
+  (opened from the meal plan's chef hat, or in Recipes) has a new "Take from pantry" button
+  next to "To shopping list". It reduces every ingredient that is linked to a pantry product by
+  the amount the recipe needs, for the number of servings chosen above the ingredients, taking
+  from the batch that expires first. Amounts
+  in a different but compatible unit are converted (g/kg, ml/l, and written forms such as
+  "Gramm", "Dosen" or "Stück"); a batch never goes below 0. When there is not enough in stock
+  the batches are set to 0 and the message names it; ingredients whose amount or unit cannot be
+  matched ("1 EL", "a pinch") are left alone and named too. "Undo" puts back exactly what was
+  taken. For API clients: `POST /api/v1/recipes/{id}/take-from-pantry` and
+  `POST /api/v1/pantry/take/undo`.
 - **Reward requests name the day they arrived; the points history names the request note.** The
   open-requests list now carries the day the request arrived, and a booking that came from a
   request names that request's text behind its date. Comparing points against what was actually
@@ -180,12 +359,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `pantryProductId` instead.
 
 ### Fixed
-- **Deleting a calendar says when events move instead of being deleted** (#3133). "Delete the events too"
-  removes only the events you may delete one by one, and the dialog now says that the others move
-  to the default calendar. The list of target calendars has a name for screen readers, and the
-  iCloud note shows only while you move the events into the calendar that uploads there. In the API,
-  `DELETE /api/v1/calendar/calendars/{id}` refuses a `target_calendar_id` below 1 through its schema
-  and refuses fields it does not know, instead of ignoring them.
 - **Tapping the menu entry of the page you are on scrolls to the top again.** After switching the
   language, reordering the menu or hiding a module, it loaded the whole page anew instead; the
   kitchen button in the phone's tab bar always did. And when an extension module was switched on
@@ -275,17 +448,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   credit the stored amount whatever `stock_credit` says, so `{}` no longer credits nothing;
   `stock_credit` only counts for entries booked before this release. `POST /logs/{id}/undo` now
   also reports `stock_credited`.
-- **Take a cooked recipe's ingredients out of the pantry in one step.** The recipe detail
-  (opened from the meal plan's chef hat, or in Recipes) has a new "Take from pantry" button
-  next to "To shopping list". It reduces every ingredient that is linked to a pantry product by
-  the amount the recipe needs, for the number of servings chosen above the ingredients, taking
-  from the batch that expires first. Amounts
-  in a different but compatible unit are converted (g/kg, ml/l, and written forms such as
-  "Gramm", "Dosen" or "Stück"); a batch never goes below 0. When there is not enough in stock
-  the batches are set to 0 and the message names it; ingredients whose amount or unit cannot be
-  matched ("1 EL", "a pinch") are left alone and named too. "Undo" puts back exactly what was
-  taken. For API clients: `POST /api/v1/recipes/{id}/take-from-pantry` and
-  `POST /api/v1/pantry/take/undo`.
 - **Saving a contact through the API no longer sends its photo back in the answer** (#3329). The
   answers to `PUT` and `POST /api/v1/contacts` (and `POST /api/v1/contacts/import`) returned the
   stored image bytes in `photo`, although #2128 promised that the column never leaves an answer,
@@ -355,9 +517,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   showed the unscaled amount, and sending a cooked recipe's ingredients to the shopping list sent
   the unscaled amount too. It now reads ½ ⅓ ⅔ ¼ ¾ ⅕ ⅖ ⅗ ⅘ ⅙ ⅚ ⅐ ⅛ ⅜ ⅝ ⅞ ⅑ ⅒, written alone or after
   a whole number with or without a space, the same way it already read `1/2` and `1 1/2`.
+- **The Italian and Russian translations have been reviewed** (#3303), in the app and, for Italian,
+  in the installer: wrong or stiff wording is replaced throughout.
 - **Adding or removing a passkey keeps your place in the settings.** With the keyboard or a screen
   reader the focus jumped to the top of the page, also after a cancelled attempt. It now stays in
   the passkey card, and the message that a passkey was added or removed is announced.
+
+### Security
+- **Access an administrator gave out ends with the administrator role.** Access tokens for other
+  accounts, open invitations and display pairing codes issued by an administrator now end when that
+  person loses the role. Tokens for the person's own account stay and carry their new role.
+- **A single occurrence of a series follows its own visibility** on every route that reads or
+  changes it.
+- **A subtask is never visible to anyone who cannot see its parent task.** Someone who is assigned
+  only to a subtask of a task that is hidden from them no longer sees it; to keep it visible to them,
+  make the parent task visible to them as well.
+- **Share weights in split expenses have an upper limit** of 1,000,000, and a group stays readable
+  even if an unusable share was stored earlier. For API clients: a larger `shares` answers 400.
+- **Reading calendar files takes time in proportion to their size**, so a malformed file no longer
+  holds up the server.
+- **Failed sign-ins are also limited per account**, for passwords and second-factor codes,
+  regardless of the sender address: 25 passwords and 10 codes in 15 minutes. Whoever keeps sending
+  wrong passwords for a name can block password sign-in to that account that way; a passkey, single
+  sign-on, existing sessions and a newly set password work at once, otherwise the block ends after
+  15 minutes at the latest.
+- **Calendar subscriptions, calendar imports and waste calendar imports limit how many entries and
+  repetitions one run accepts**, so an oversized calendar is refused as a whole, with a message that
+  says so, and can no longer exhaust the server's memory. What was already imported stays. For API
+  clients a refused calendar carries the reason `calendar_ics_too_many_events`; the waste import
+  keeps its own reasons.
 
 ## [2.100.0] - 2026-12-13
 
