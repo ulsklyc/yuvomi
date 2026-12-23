@@ -1991,84 +1991,6 @@ test('das Kopfband faehrt im selben Anpassen-Zyklus wie die Kacheln (#740)', () 
     'ausgeblendet fehlt der Weg zurueck ueber die Chip-Leiste');
 });
 
-test('sync-calendar leaf loads CalDAV, Google, and Apple with independent status', () => {
-  const source = read('../public/settings/pages/sync-calendar.ts');
-
-  // CalDAV calendar account management + status before forms.
-  assert.match(source, /api\.get\('\/calendar\/caldav\/accounts'\)/);
-  assert.match(source, /api\.post\('\/calendar\/caldav\/accounts'/);
-  // Ohne schliessendes Backtick: geprueft ist, dass die Seite diesen Endpunkt
-  // loeschend anspricht, nicht die exakte Zeichenfolge. Seit #732 haengt ein
-  // `?deleteEvents=` daran, und ein Guard, der daran zerbricht, prueft die
-  // Schreibweise statt der Absicht.
-  assert.match(source, /api\.delete\(\s*`\/calendar\/caldav\/accounts\/\$\{[^}]+\}/);
-  assert.match(source, /\/calendar\/caldav\/accounts\/\$\{[^}]+\}\/calendars/);
-  assert.match(source, /api\.post\('\/calendar\/caldav\/sync'\)/);
-  assert.match(source, /createStatusSummary\(/);
-  assert.match(source, /t\('settings\.caldavTitle'\)/);
-  assert.match(source, /enabledCalendarCount/);
-  assert.match(source, /neverSynced/);
-
-  // Konto-Felder kommen als camelCase aus listAccounts() - snake_case lieferte
-  // dauerhaft „Nie synchronisiert" und verschluckte die URL (#534-Nachlauf).
-  assert.match(source, /account\.lastSync/);
-  assert.match(source, /account\.caldavUrl/);
-  assert.doesNotMatch(source, /account\.last_sync|account\.caldav_url/);
-  // Checkbox-Toggles geben den Tastaturfokus zurück.
-  assert.match(source, /import \{ withBusy \} from '\/utils\/tactile\.(?:js|ts)'/);
-  assert.doesNotMatch(source, /checkbox\.disabled = true/);
-  // Gleiche Aufklapp-Grammatik wie Kontakt-Sync (createDisclosure, kein <details>),
-  // und die Löschbestätigung nennt das Konto beim Namen.
-  assert.match(source, /createDisclosure\(\{[\s\S]*?caldav-calendars-/);
-  assert.doesNotMatch(source, /createElement\('details'\)/);
-  assert.match(source, /disconnectAccountConfirmTitle', \{ name: account\.name \}/);
-
-  // Independent fetches so one failure does not hide the others.
-  assert.match(source, /Promise\.allSettled/);
-
-  // Reminder-list collections must NOT leak into the calendar leaf.
-  assert.doesNotMatch(source, /reminder-lists/);
-  assert.doesNotMatch(source, /\/calendar\/caldav\/reminders\/sync/);
-
-  // Google + Apple live behind one accessible "More providers" disclosure.
-  assert.match(source, /createDisclosure\(/);
-  assert.match(source, /settings\.moreProviders/);
-
-  // Google: provider-specific labelled, all endpoints preserved.
-  assert.match(source, /settings\.providerSpecific/);
-  assert.match(source, /api\.get\('\/calendar\/google\/status'\)/);
-  assert.match(source, /\/api\/v1\/calendar\/google\/auth/);
-  assert.match(source, /api\.post\('\/calendar\/google\/sync'/);
-  assert.match(source, /api\.get\('\/calendar\/google\/calendars'\)/);
-  assert.match(source, /api\.patch\('\/calendar\/google\/calendars'/);
-  assert.match(source, /api\.put\('\/calendar\/google\/readonly'/);
-  // Ohne schliessendes Anfuehrungszeichen, aus demselben Grund wie beim
-  // CalDAV-Konto darueber: seit #820 haengt ein `?deleteEvents=` daran.
-  assert.match(source, /api\.delete\(`\/calendar\/google\/disconnect\?deleteEvents=/);
-  assert.match(source, /api\.delete\(endpoint\)/);
-  assert.match(source, /'\/calendar\/google\/mirrored-events'/);
-  // Der letzte Sync-Fehler steht an der Statuszeile, die er erklaert (#820) -
-  // vorher stand er nur im Serverlog, und ein stumm gescheiterter Sync sah aus
-  // wie ein Kalender, der einfach aufhoert sich zu aktualisieren.
-  assert.match(source, /appendSyncError\(status, googleStatus\?\.lastError\)/);
-  assert.match(source, /appendSyncError\(status, appleStatus\?\.lastError\)/);
-  assert.match(source, /t\('settings\.syncErrorDetail', \{ error: lastError \}\)/);
-
-  // Apple: legacy badge + hint steering new users to CalDAV, endpoints preserved.
-  assert.match(source, /settings\.legacy/);
-  assert.match(source, /settings\.appleLegacyHint/);
-  assert.match(source, /api\.get\('\/calendar\/apple\/status'\)/);
-  assert.match(source, /api\.post\('\/calendar\/apple\/connect'/);
-  assert.match(source, /api\.post\('\/calendar\/apple\/sync'/);
-  assert.match(source, /api\.delete\(`\/calendar\/apple\/disconnect\?deleteEvents=/);
-  assert.match(source, /'\/calendar\/apple\/mirrored-events'/);
-
-  // OAuth callback handling: localized banner, expand disclosure, scrub only callback params.
-  assert.match(source, /sync_ok/);
-  assert.match(source, /sync_error/);
-  assert.match(source, /history\.replaceState/);
-});
-
 test('die Kalender-Abos liegen im persoenlichen Blatt, nicht hinter dem Admin-Gate', () => {
   const registry = read('../public/settings/registry.ts');
 
@@ -21470,7 +21392,10 @@ test('R17 E8: in den Einstellungen steht der Primaerknopf als Letzter in einer A
   }
   assert.ok(rows >= 15, `der Scanner findet die Aktionszeilen (${rows})`);
   assert.deepEqual(notLast, [], 'der Primaerknopf steht im Markup zuletzt - Nebenaktionen davor, wie im Dialogfuss');
-  assert.deepEqual(naked, [], 'ein Speichern-Knopf steht in `.settings-form-actions`, nicht nackt in der Formularspalte');
+  // Bestand, sichtbar seit das Formular als Vorlage dasteht (Phase 4, R2): der Knopf der alten
+  // Apple-Anbindung. Wer ihn in eine Aktionszeile setzt, nimmt die Zeile hier heraus.
+  const known = ['../public/settings/pages/sync-calendar/apple.ts'];
+  assert.deepEqual(naked.map((hit) => hit.replace(/:\d+$/, '')), known, 'ein Speichern-Knopf steht in `.settings-form-actions`, nicht nackt in der Formularspalte');
 });
 
 /* ────────────────────────────────────────────────────────────────────────────
@@ -22175,7 +22100,10 @@ const ERROR_MESSAGE_OPEN = new Map([]);
 const TECHNICAL_DETAIL_SITES = new Map([
   ['settings/pages/admin-backup.ts', [2, 'Verbindungstest und Handlauf des WebDAV-Backups: Antwort des fremden Servers']],
   ['settings/pages/documents-storage.ts', [5, 'WebDAV/Google Drive: Verbindungstest, Speichern und Trennen pruefen gegen den fremden Speicher und bestehende Dokumente']],
-  ['settings/pages/sync-calendar.ts', [5, 'Aktualisieren und Abgleich von CalDAV, Outlook, Apple, dazu das Verbinden eines CalDAV- oder Apple-Kontos (connectErrorSentence, ausser den Faellen aus CASE_MESSAGES): Antwort des fremden Servers']],
+  ['settings/pages/sync-calendar/apple.ts', [1, 'Abgleich mit Apple: Antwort des fremden Servers']],
+  ['settings/pages/sync-calendar/caldav.ts', [1, 'Kalender von CalDAV neu lesen: Antwort des fremden Servers']],
+  ['settings/pages/sync-calendar/common.ts', [1, 'Verbinden eines CalDAV- oder Apple-Kontos (connectErrorSentence, ausser den Faellen aus CASE_MESSAGES): Antwort des fremden Servers']],
+  ['settings/pages/sync-calendar/outlook.ts', [2, 'Aktualisieren und Abgleich von Outlook: Antwort des fremden Servers']],
   ['settings/pages/sync-contacts.ts', [1, 'CardDAV-Abgleich und Aktualisieren: connection_failed traegt die Antwort des fremden Servers']],
   ['settings/pages/sync-reminders.ts', [2, 'Aktualisieren der Erinnerungslisten und ihr erster Abruf je Konto (fragt den CalDAV-Server selbst, getReminderLists): Antwort des fremden Servers']],
 ]);

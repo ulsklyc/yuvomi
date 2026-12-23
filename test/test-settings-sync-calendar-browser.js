@@ -131,7 +131,9 @@ test('caldav: a card says how the account stands and lists its calendars by name
   sheet.answer('GET /calendar/caldav/accounts/4/calendars', { data: [] });
   await openSync({ accounts: [DAV, { ...DAV, id: 4, name: 'Neu', caldavUrl: null, lastSync: null }], calendars: [HOME, CLUB, { ...CLUB, waitingUploads: 2, calendarName: '' }] });
   const [home, fresh] = await texts(CARD);
-  assert.ok(home.includes('Nextcloud <b>') && home.includes('https://dav.test/') && home.includes('Familie <i>') && home.includes(CLUB.calendarUrl), home);
+  assert.ok(home.includes('Nextcloud <b>') && home.includes('Familie <i>'), home);
+  assert.equal((await texts(`${CARD}:first-child .caldav-calendar-name`))[2], CLUB.calendarUrl + await sheet.t('settings.caldavCalendarReadOnlyWaiting', { count: 2 }), 'without a name it goes by its address');
+  assert.equal((await texts(`${CARD}:first-child .settings-status-summary__details li`))[1], DAV.caldavUrl);
   assert.ok(home.includes(await sheet.t('settings.connected')) && !home.includes(await sheet.t('settings.neverSynced')));
   assert.ok(home.includes(await sheet.t('settings.calendarsEnabledOfTotal', { enabled: 1, total: 3, count: 3 })));
   assert.ok(home.includes(await sheet.t('settings.sync.defaultAssigneesRoutingHint')));
@@ -415,6 +417,9 @@ test('google: calendars are switched, given to people and protected at once, and
 
   await openGoogle({ ...LINKED, readonly: true });
   assert.deepEqual(await checked(G_LOCK), [true]);
+  sheet.answer('PUT /calendar/google/readonly', { data: {} });
+  await sheet.click(G_LOCK);
+  assert.deepEqual((await sheet.writes()).map(({ body }) => body), [{ readonly: false }]);
   sheet.answer('GET /calendar/google/calendars', refusal(undefined, 500), 500);
   await openSync({ google: LINKED, more: true });
   await sheet.until('the list says it failed', (sel, loading) => { const el = document.querySelector(sel); return el && !el.textContent?.includes(loading); }, `${GOOGLE} .google-calendars-list`, await sheet.t('common.loading'));
