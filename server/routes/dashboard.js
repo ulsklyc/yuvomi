@@ -8,6 +8,7 @@ import { createLogger } from '../logger.js';
 import express from 'express';
 import { validateRequest } from '../api/validate-request.ts';
 import * as db from '../db.js';
+import { liveVersions } from '../services/live-versions.js';
 import { resolveCalendarSelection } from '../services/calendar-selection.js';
 import { emptyTasksOverview, tasksOverviewSlice } from '../services/tasks-slices.ts';
 import { emptyShoppingOverview, shoppingOverviewSlice } from '../services/shopping-slices.ts';
@@ -227,6 +228,19 @@ function overviewGates(d, req, householdAudience, currentMonth, result) {
 }
 
 const router = express.Router();
+
+/**
+ * GET /api/v1/dashboard/versions
+ * The change number of each area (#2994), moved by the triggers of migration
+ * 301. The overview, tasks and calendar ask every 10 seconds and load their own
+ * data when a number went up. Under /dashboard so that a paired wall display
+ * reaches it with its dashboard:read scope. An area the caller may not read is
+ * not listed.
+ * Response: { data: [{ area: 'calendar'|'tasks', version }] }
+ */
+router.get('/versions', validateRequest(), (req, res) => {
+  res.json({ data: liveVersions(req) });
+});
 
 /**
  * GET /api/v1/dashboard

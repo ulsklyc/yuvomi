@@ -18,6 +18,26 @@ const POSITIVE_IDS = selection({ type: 'integer', minimum: 1 });
 
 export function dashboardPaths() {
   return {
+    '/api/v1/dashboard/versions': {
+      get: op({
+        summary: 'Change number of the tasks and the calendar',
+        operationId: 'getDashboardVersions',
+        tag: 'Dashboard',
+        description: 'One `{ area, version }` per area (`calendar`, `tasks`). The number says *that* an area changed, never *what*: '
+          + 'database triggers move it on every change to tasks, their assignments, tags, completions and reward bookings, '
+          + 'and to events, their assignments and skipped days, whoever writes (app, API, MCP, CalDAV and calendar syncs). '
+          + 'A client polls it and reloads its own data when a number goes up. An area the caller may not read is not listed. '
+          + 'A successful write may carry the header `X-Live-Receipt` (`area:before:after`, comma separated) with what that '
+          + 'request itself moved, so the writer can tell its own change apart.',
+        responses: {
+          200: {
+            description: 'OK',
+            content: { 'application/json': { schema: { $ref: '#/components/schemas/LiveVersionsResponse' } } },
+          },
+          401: { description: 'Unauthorized' },
+        },
+      }),
+    },
     '/api/v1/dashboard': {
       get: op({
         summary: 'Get dashboard data',

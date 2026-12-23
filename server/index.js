@@ -88,6 +88,7 @@ import displaysRouter from './routes/displays.js';
 import { pairingRouter } from './routes/displays.js';
 import { peopleRouter } from './routes/displays.js';
 import { displayMayAct } from './display-scopes.js';
+import { liveReceipt } from './middleware/live-receipt.js';
 import { splitGuestMayReach } from './split-guest-scope.js';
 import { actorFromRequest } from './authorize/index.ts';
 import { DISPLAY_PASSWORD_SENTINEL } from './services/display-accounts.js';
@@ -720,6 +721,9 @@ app.use('/api/v1', function inlineAvatarsForTokens(req, res, next) {
   res.json = (body) => json(inlineAvatarUrls(body, lookup));
   return next();
 });
+// Behind everything that can refuse or replay a write, and right before the
+// routers: the receipt needs the handler to run in the same tick (#2994).
+app.use('/api/v1', liveReceipt);
 app.use('/api/v1/dashboard', dashboardRouter);
 app.use('/api/v1/tasks', tasksRouter);
 app.use('/api/v1/shopping', shoppingRouter);

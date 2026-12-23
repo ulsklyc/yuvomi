@@ -483,6 +483,23 @@ export const dashboardSchemas = {
     },
     required: ['items', 'todayItems', 'total', 'expiredCount', 'todayCount'],
   },
+  LiveVersionsResponse: {
+    type: 'object',
+    properties: {
+      data: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            area: { type: 'string', enum: ['calendar', 'tasks'] },
+            version: { type: 'integer', minimum: 0 },
+          },
+          required: ['area', 'version'],
+        },
+      },
+    },
+    required: ['data'],
+  },
   DashboardResponse: {
     type: 'object',
     description: 'Every field listed here stays in the response without access to its module, in its empty form; only `shoppingTile` comes and goes. Depending on module access the response can carry further fields that are not listed here (at the moment `budget`, `health` and `fasting`): they are no part of this contract, and a client ignores what it does not know.',
