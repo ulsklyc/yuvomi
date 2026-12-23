@@ -6,6 +6,7 @@ import {
   cents, effectiveMonthly, replaceResponsibles, seedSeriesResponsibles, seriesDatesBefore, seriesDatesInMonth, seriesRow,
   validateSubcategory,
 } from './helpers.js';
+import { todayKey } from '../../utils/timezone.js';
 
 /**
  * Traegt die Anfrage einen anderen Rhythmus als `before`?
@@ -129,6 +130,39 @@ function skipPause(database, anchorId, endedOn, today) {
   for (const date of seriesDatesBefore(seriesRow(database, anchorId), today)) {
     if (!endedOn || date > endedOn) skip.run({ anchorId, date });
   }
+}
+
+/**
+ * Das Enddatum einer Serie setzen oder loeschen (#1742): in die Definition, und
+ * was nach dem Ende liegt und noch nicht gebucht ist, faellt weg: ausstehende
+ * Vorkommen (is_pending = 1) jeden Datums und die uebrigen ab heute. Hinter
+ * einem bestaetigten (`confirmed_at`) steht eine Zahlung - solche Zeilen
+ * bleiben immer, wie alles vor heute Gebuchte.
+ * Eine beendete Serie hat keine Definition - dann geschieht nichts. Auch ein
+ * unveraendert mitgeschicktes Ende raeumt nicht erneut auf: ein Vorkommen kann
+ * inzwischen einzeln dahinter verschoben worden sein.
+ *
+ * Lag das VORHERIGE Ende in der Vergangenheit, war die Zeit dahinter nie
+ * geoeffnet; wie die Pause einer beendeten Serie (skipPause(), #3493) gilt sie
+ * bis vor heute als uebersprungen, auch am neuen Ende - sonst
+ * entstuenden rueckwirkend Vorkommen, die geschlossene Monate aenderten (#3556).
+ *
+ * VOR freezeSeriesPast() aufrufen: es kappt am gespeicherten Ende und buchte
+ * mit dem alten Vorkommen nach dem neuen.
+ * @param {any} database
+ * @param {number} anchorId
+ * @param {string|null} endDate  YYYY-MM-DD; null loescht das Enddatum
+ */
+export function applySeriesEnd(database, anchorId, endDate) {
+  const before = database.prepare('SELECT end_date FROM budget_series WHERE anchor_id = ?').get(anchorId)?.end_date;
+  const { changes } = database.prepare('UPDATE budget_series SET end_date = ? WHERE anchor_id = ? AND end_date IS NOT ?')
+    .run(endDate, anchorId, endDate);
+  if (!changes) return;
+  if (endDate) database.prepare(`
+    DELETE FROM budget_entries
+     WHERE recurrence_parent_id = ? AND COALESCE(due_date, date) > ? AND confirmed_at IS NULL AND (is_pending = 1 OR date >= ?)
+  `).run(anchorId, endDate, todayKey(database));
+  if (before) skipPause(database, anchorId, before, todayKey(database));
 }
 
 /**
