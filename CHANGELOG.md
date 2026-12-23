@@ -8,11 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
-- **`call_api_operation` accepts `path_params` and `query` as a JSON string, not only an
-  object** (#2744). A client that sends them as text - the same way `payload` could already
-  arrive as text (#599) - hit `renderPath()` looking up `itemId` on a string instead of an
-  object, reported as missing, for every write operation with a path parameter
-  (`DELETE`/`PATCH`/`PUT`), even though `path_params` was not actually missing.
+- **An MCP client can send the path and query values of an API call as text** (#2744). Some clients
+  pass `path_params` and `query` of `call_api_operation` as JSON text instead of an object. A path
+  value was then reported as missing, and a query arrived garbled. Both are now read like
+  `payload`, and a value that is not an object is refused with a clear message.
 - **In Arabic and Persian an event in the calendar no longer covers the shift of the same hours**
   (#3481). In the week and day view the shift band stood on the right and the free space for it on
   the left, so the event lay on the band and the shift could not be tapped. Events that overlap each

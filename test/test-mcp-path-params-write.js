@@ -141,3 +141,25 @@ test('call_api_operation: ungueltiges JSON in path_params meldet sich statt eine
     global.fetch = realFetch;
   }
 });
+
+// Lesbares JSON, das kein Objekt ist, geht ebenso wenig hinaus: ein Array in
+// `query` landete sonst als `?0=...` in der Adresse.
+for (const field of ['path_params', 'query']) {
+  for (const value of ['[1]', '45', 'null', JSON.stringify('{"itemId":45}'), [1]]) {
+    test(`call_api_operation: ${field} = ${JSON.stringify(value)} ist kein Objekt und wird abgelehnt`, async () => {
+      const calls = installFetchMock(() => jsonResponse({}));
+      try {
+        const res = await toolCallWithHeaders(
+          'call_api_operation',
+          { operation_key: 'delete_pantry_by_itemid', path_params: { itemId: 45 }, [field]: value },
+          { authorization: 'Bearer test-token' },
+        );
+        assert.equal(res.result.isError, true);
+        assert.match(res.result.content[0].text, new RegExp(`${field} must be a JSON object`));
+        assert.equal(calls.length, 0);
+      } finally {
+        global.fetch = realFetch;
+      }
+    });
+  }
+}
