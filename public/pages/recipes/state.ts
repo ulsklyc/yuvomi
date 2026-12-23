@@ -2,7 +2,7 @@
  * Part of the recipes page; the entry and the order of the layers: recipes/index.ts.
  */
 
-import { servingsFactor } from '/utils/scale-quantity.js';
+import { servingsFactor } from '/utils/scale-quantity.ts';
 import type { Recipe, RecipesHooks, RecipesModuleState, RecipesPageState } from './types.ts';
 
 /** The module lets of recipes.js, as fields: the parts read and write them here. */

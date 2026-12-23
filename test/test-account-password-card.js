@@ -34,7 +34,7 @@ const dbmod = await import('../server/db.js');
 const db = dbmod.get();
 const { OIDC_PASSWORD_SENTINEL } = await import('../server/services/oidc.js');
 const { router: authRouter, sessionMiddleware } = await import('../server/auth.js');
-const { __test: account } = await import('../public/settings/pages/personal-account.js');
+const { __test: account } = await import('../public/settings/pages/personal-account.ts');
 
 // --------------------------------------------------------------------------
 // (1) Der Server, gegen den echten Router und eine echte Sitzung.
@@ -113,7 +113,7 @@ test('ohne Passwort keine Passwort-Karte', () => {
 test('die Seite zeichnet die Karte ueber diese Entscheidung, nicht daneben', () => {
   // Der Helfer kann richtig entscheiden, waehrend renderPage ihn gar nicht
   // fragt - dann stuende die Karte weiter fest im Template.
-  const pageSrc = readFileSync(new URL('../public/settings/pages/personal-account.js', import.meta.url), 'utf8');
+  const pageSrc = readFileSync(new URL('../public/settings/pages/personal-account.ts', import.meta.url), 'utf8');
   const render = pageSrc.slice(pageSrc.indexOf('function renderPage('));
   const tpl = render.slice(0, render.indexOf('\nfunction '));
   assert.match(tpl, /\$\{passwordCardHtml\(user\)\}/);

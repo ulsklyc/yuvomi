@@ -4,6 +4,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { routerSource } from './page-files.js';
 
 // Browser-Globals für Node-Kontext simulieren
 global.CustomEvent = class CustomEvent {
@@ -371,7 +372,7 @@ test('auth.updateUser holt danach /auth/me, damit othersCanRead in derselben Sit
 // ECHTEN Helfer: was `initials()` nach dem Aufruf liefert.
 
 test('auth.me, login und verifyTwoFactor reichen initialsRoster an den Initialen-Helfer; logout nimmt ihn zurueck', async () => {
-  const { initials, clearInitialsRoster } = await import('../public/utils/initials.js');
+  const { initials, clearInitialsRoster } = await import('../public/utils/initials.ts');
   for (const [name, run] of [
     ['me', () => auth.me()],
     ['login', () => auth.login('linda', 'pw')],
@@ -402,7 +403,7 @@ test('auth.me, login und verifyTwoFactor reichen initialsRoster an den Initialen
 });
 
 test('auth.updateProfile holt danach /auth/me: der eigene neue Name steht sofort im Haushalt', async () => {
-  const { initials, clearInitialsRoster } = await import('../public/utils/initials.js');
+  const { initials, clearInitialsRoster } = await import('../public/utils/initials.ts');
   setup();
   clearInitialsRoster();
   const calls = [];
@@ -851,13 +852,13 @@ test('jede 403 mit eigener Auskunft traegt ihren reason', () => {
 // Die dritte Liste ist die offene Rechnung, nicht der Normalfall: ein neuer
 // Grund am Server macht diesen Test rot, bis er in einer der drei steht.
 
-const { REFUSAL_MESSAGES } = await import('../public/utils/friendly-error.js');
+const { REFUSAL_MESSAGES } = await import('../public/utils/friendly-error.ts');
 const publicSource = (rel) => readFileSync(new URL(`../public/${rel}`, import.meta.url), 'utf8');
 
 // Grund -> Datei unter public/, die ihn liest.
 const REASONS_READ_BY_A_PAGE = new Map([
-  ['paperless_personal_token_required', 'components/paperless-folders.js'],
-  ['paperless_dms_forbidden', 'components/paperless-folders.js'],
+  ['paperless_personal_token_required', 'components/paperless-folders.ts'],
+  ['paperless_dms_forbidden', 'components/paperless-folders.ts'],
   ['ATTACHMENT_CHANGE_REFUSED', 'pages/calendar/series-scope.ts'],
   ['ATTACHMENT_UPLOAD_REFUSED', 'pages/calendar/series-scope.ts'],
   // Ein Mitglied loescht einen Kalender, den ein Admin exportiert (#1909): das
@@ -870,7 +871,7 @@ const REASONS_READ_BY_A_PAGE = new Map([
   // Gravatar-Import (#1791): GRAVATAR_REASON_KEYS auf der Kontoseite. Einen
   // Gast erreicht der Knopf gar nicht (gravatarAvailable), der Satz steht fuer
   // einen Aufruf, der an der Oberflaeche vorbei kommt.
-  ['not_a_household_member', 'settings/pages/personal-account.js'],
+  ['not_a_household_member', 'settings/pages/personal-account.ts'],
   // Installieren, Loeschen und Einschalten eines Moduls mit einem API-Token:
   // beide Blaetter (Eigenes Modul hinzufuegen, Aktive Module) nehmen den Satz
   // aus dieser Datei.
@@ -1400,8 +1401,7 @@ test('ohne Signal bleibt ein Netzfehler, was er war', async () => {
 });
 
 test('der Sammelhandler im Router zeigt fuer einen Abbruch keinen Fehler-Toast', async () => {
-  const { readFileSync } = await import('node:fs');
-  const router = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
+  const router = routerSource();
   const handler = router.match(/addEventListener\('unhandledrejection', \(e\) => \{([\s\S]*?)\n\}\);/)?.[1];
   assert.ok(handler, 'Handler nicht gefunden');
   // Als PROGRAMM gefahren, nicht nur gelesen: der Rumpf laeuft mit Attrappen.

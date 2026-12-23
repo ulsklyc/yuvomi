@@ -71,11 +71,63 @@ export function sendNotAuthenticated(res) {
 }
 
 /**
+ * The credential is limited to modules: a scoped token or a paired display.
+ * Asked where a route hands out an access of its own.
+ * @param {{ authScopes?: readonly string[] | null }} req
+ */
+export function isScopedCredential(req) {
+  return req.authScopes != null;
+}
+
+/**
+ * The refusal of the scope gate in server/index.js, for the questions a path cannot answer.
+ * @param {{ status(code: number): { json(body: unknown): unknown } }} res
+ */
+export function sendScopeRefused(res) {
+  return res.status(403).json({ error: 'Token scope does not permit this operation.', code: 403 });
+}
+
+/**
+ * For routes that hand out or create an access of their own (feed addresses,
+ * guest accounts): it would outlive the token and reach further than its
+ * scopes. A sign-in and a token without scopes pass.
+ * @param {{ authScopes?: readonly string[] | null }} req
+ * @param {{ status(code: number): { json(body: unknown): unknown } }} res
+ * @param {() => void} next
+ */
+export function refuseScopedCredential(req, res, next) {
+  if (isScopedCredential(req)) return sendScopeRefused(res);
+  return next();
+}
+
+/**
+ * Whether the request may change the settings of the household: the admin role
+ * and a credential without scopes ('administer' in server/authorize/modules.ts).
+ * @param {object} req
+ */
+function administerVerdict(req) {
+  return authorize(actorFromRequest(req), 'administer', { household: true });
+}
+
+/**
+ * @param {object} req
+ * @returns {boolean}
+ */
+export function mayAdminister(req) {
+  return administerVerdict(req).allowed;
+}
+
+/**
  * Lets only admins through; everyone else gets the one refusal (refuseAdmin).
+ *
+ * A SCOPED TOKEN NEVER PASSES, ALSO NOT AN ADMIN'S. Its scopes name modules and
+ * are checked against the first path segment, so `health:write` reached
+ * `/health/caregivers` as well - administration nobody ticked when the token was
+ * issued. The data rules (isAdminRequest) are untouched: within its modules
+ * the token acts with the role of its subject.
  */
 export function requireAdmin(req, res, next) {
-  if (manageVerdict(req).allowed) {
-    return next();
-  }
-  return refuseAdmin(req, res);
+  const verdict = administerVerdict(req);
+  if (verdict.allowed) return next();
+  return verdict.reason === 'scope' ? sendScopeRefused(res) : refuseAdmin(req, res);
 }

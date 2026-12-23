@@ -5,7 +5,7 @@
 
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
-import { maybeShowSwipeHint } from '/utils/swipe-row.js';
+import { maybeShowSwipeHint } from '/utils/swipe-row.ts';
 import { redrawList } from '/utils/list-motion.ts';
 import { wirePageSearch } from '/utils/page-search.ts';
 import { state, subsState } from './state.ts';

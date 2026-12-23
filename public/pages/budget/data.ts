@@ -9,7 +9,7 @@ import { state, applyLatestMonth, budgetMod, budgetHooks } from './state.ts';
 import { addMonths } from './format.ts';
 import { showBudgetError } from './refusals.ts';
 import type { BudgetAccount, BudgetEntry, BudgetLoans, BudgetSummary } from './types.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 type MonthFlight = { month: string };
 

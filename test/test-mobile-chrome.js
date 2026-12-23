@@ -21,7 +21,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 
 import { eachRule } from './css-rules.js';
-import { pageSourceFiles, pageSource, healthSource } from './page-files.js';
+import { pageSourceFiles, pageSource, healthSource, routerSource } from './page-files.js';
 import { appSources } from './app-sources.js';
 
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
@@ -81,7 +81,7 @@ test('(1) die Kapselzone rechnet mit der GEMESSENEN Kapselhoehe (Review zu #1475
   assert.ok(zone, '--nav-bottom-height fehlt in tokens.css');
   assert.match(zone[1], /var\(--nav-capsule-height,\s*var\(--nav-height-mobile\)\)/,
     'die Zone liest die gemessene Kapselhoehe, mit der Token-Hoehe als Rueckfall');
-  const router = read('../public/router.js');
+  const router = routerSource();
   const body = router.slice(router.indexOf('function observeNavCapsule('));
   assert.match(body.slice(0, body.indexOf('\n}\n')), /watchNavCapsuleHeight\(items\)/,
     'die Shell misst die Kapsel dort, wo sie sie schon fuer den Indikator beobachtet');
@@ -239,11 +239,11 @@ test('(4) die Suche nimmt mobil ihre Icon-Form auch in einem Wrapper-Slot', () =
 });
 
 test('(5) die geteilten Bausteine existieren an einer Stelle', async () => {
-  const menu = read('../public/utils/popover-menu.js');
+  const menu = read('../public/utils/popover-menu.ts');
   assert.match(menu, /export function pageToolsMenuHtml\(/);
   assert.match(menu, /btn btn--secondary btn--icon page-tools-btn/,
     'der Werkzeugknopf traegt die Form des Dokumente-Vorbilds und seine Kennklasse');
-  const sheet = read('../public/utils/filter-sheet.js');
+  const sheet = read('../public/utils/filter-sheet.ts');
   for (const name of ['filterButtonHtml', 'syncFilterButton', 'openFilterSheet', 'defaultFilterLabels']) {
     assert.match(sheet, new RegExp(`export function ${name}\\(`), `${name} fehlt in utils/filter-sheet.js`);
   }
@@ -269,14 +269,14 @@ test('E13: das Filter-Popover hat kein Overlay und keine Unschaerfe, aber Ein- u
   assert.ok(open && /var\(--duration-md\)/.test(open.body), 'Eingang in --duration-md wie das Popover-Menue');
   assert.match(layoutCss, /@starting-style\s*\{\s*\.filter-popover:popover-open\s*\{[^}]*transform:\s*scale\(0\.96\)/,
     'Eingang aus dem verkleinerten Zustand');
-  const sheet = read('../public/utils/filter-sheet.js');
+  const sheet = read('../public/utils/filter-sheet.ts');
   assert.match(sheet, /export function filtersAsPopover\(/);
   assert.match(sheet, /setAttribute\('popover', 'auto'\)/, 'Esc und Tipp daneben schliessen (Browser)');
   // Das Popover haengt an document.body und ueberlebt den Seitentausch: ein
   // Wechsel ohne Zeigerereignis (Zurueck des Browsers) liess es ueber der
   // Zielseite stehen. Der Router raeumt es im synchronen Teil des Wechsels ab.
-  assert.match(sheet, /export function dismissFilterPopovers\(\)\s*\{[\s\S]*?getElementById\(id\)\?\.remove\(\)/);
-  const router = read('../public/router.js').replace(/\/\/.*$/gm, '');
+  assert.match(sheet, /export function dismissFilterPopovers\(\)(?::\s*void)?\s*\{[\s\S]*?getElementById\(id\)\?\.remove\(\)/);
+  const router = routerSource().replace(/\/\/.*$/gm, '');
   const swap = router.slice(router.indexOf('const swap = () => {'), router.indexOf('style.cleanup();'));
   assert.match(swap, /dismissFilterPopovers\(\);/, 'der Seitenwechsel raeumt offene Filter-Popover ab');
 });
@@ -711,7 +711,7 @@ test('D8: die Titelzeile hat eine feste Mindesthoehe', () => {
 // den rohen Pfad herein, zu dem es kein Ziel gibt. Ein Text-Guard; der Lauf im
 // Browser steht im Handoff der Runde (vorher false, nachher aria-current=page).
 test('"Mehr" ist auf einem Einstellungsblatt sofort aktiv, auch nach dem Kaltstart (Critique R19)', () => {
-  const router = read('../public/router.js');
+  const router = routerSource();
   const nav = router.slice(router.indexOf('function updateNav('), router.indexOf('const kitchenDestination = currentKitchenDestination();', router.indexOf('function updateNav(')));
   assert.match(nav, /const path = topLevelSection\(rawPath\);/, 'updateNav kuerzt den Pfad nicht auf seine Sektion');
   const render = router.slice(router.indexOf('async function renderPage('));
@@ -762,7 +762,7 @@ test('R19: die Kapsel minimiert beim Abwaertsscrollen - flacher, ohne Labels, Zi
   const calm = all.filter((r) => r.at.some((a) => /prefers-reduced-motion:\s*reduce/.test(a))
     && r.selector.includes('.nav-bottom__items') && r.selector.includes('.nav-item__label'));
   assert.ok(calm.some((r) => decl(r.body, 'transition') === 'none'), 'reduzierte Bewegung: Zustandswechsel ohne Gleiten');
-  const router = read('../public/router.js');
+  const router = routerSource();
   // Review #2049: an der JEWEILS aktuellen Kapsel - renderAppShell() baut sie neu.
   assert.match(router, /navMinimizer = bindNavMinimize\(navMinimizer, nav\)/, 'der Router verdrahtet die Minimierung an der aktuellen Kapsel');
   assert.doesNotMatch(router, /!navMinimizer\)/, 'ein vorhandener Minimierer darf eine neue Kapsel nicht ausschliessen');
@@ -937,7 +937,7 @@ test('R22 S10: die Systemreihe des Mehr-Blatts gibt ihren Worten die ganze Spalt
 });
 
 test('R21 S7: das Mehr-Blatt hat einen festen Fuss und gruppierten Grund', () => {
-  const router = read('../public/router.js');
+  const router = routerSource();
   const build = router.slice(router.indexOf('function buildMoreSheetBody('), router.indexOf('async function renderPage('));
   assert.match(build, /foot\.className = 'more-sheet__foot'/, 'die Systemreihe hat einen eigenen Abschnitt');
   assert.match(build, /foot\.appendChild\(system\)/, 'die Systemreihe steht im Fuss, nicht im Koerper');

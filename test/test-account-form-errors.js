@@ -14,6 +14,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { settingsLeafSource } from './page-files.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -21,12 +22,11 @@ globalThis.localStorage = globalThis.localStorage ?? { getItem: () => null, setI
 const { installMiniDom } = await import('./mini-dom.js');
 installMiniDom();
 
-const { __test: account } = await import('../public/settings/pages/personal-account.js');
-const { __test: smtp } = await import('../public/settings/pages/admin-email.js');
-const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
-const accountSrc = read('../public/settings/pages/personal-account.js');
-const smtpSrc = read('../public/settings/pages/admin-email.js');
-const de = JSON.parse(read('../public/locales/de.json'));
+const { __test: account } = await import('../public/settings/pages/personal-account.ts');
+const { __test: smtp } = await import('../public/settings/pages/admin-email.ts');
+const accountSrc = settingsLeafSource('../public/settings/pages/personal-account.ts');
+const smtpSrc = settingsLeafSource('../public/settings/pages/admin-email.ts');
+const de = JSON.parse(readFileSync(new URL('../public/locales/de.json', import.meta.url), 'utf8'));
 const keyIn = (key) => key.split('.').reduce((node, part) => node?.[part], de);
 
 test('Passwort: alle Probleme zugleich, je am richtigen Feld', () => {

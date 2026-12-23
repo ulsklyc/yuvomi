@@ -3,7 +3,7 @@
  * Part of the health page; the entry and the order of the parts: health/index.ts.
  */
 
-import { medicationCountsToday, currentSchedules, scheduledLogs } from '/utils/health-meds.js';
+import { medicationCountsToday, currentSchedules, scheduledLogs } from '/utils/health-meds.ts';
 import type { OverviewState, MedicationLogRow } from '../types.ts';
 
 // ========================================================

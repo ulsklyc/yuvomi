@@ -9,7 +9,7 @@ import { draw } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { collapseRow } from '/utils/list-motion.ts';
 import { formatMoney } from '/utils/money.ts';
-import { isNavModuleReadOnly } from '/permissions.js';
+import { isNavModuleReadOnly } from '/permissions.ts';
 import { categoryPaint } from '/utils/budget-category-colors.ts';
 import { budgetCategoryLabel } from '/utils/category-labels.ts';
 import { state, splitState } from './state.ts';

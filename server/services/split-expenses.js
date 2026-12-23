@@ -315,6 +315,13 @@ function simplifyDebts(balanceRows) {
  * keine zweite Quelle. Zeilen einer Ausgabe, die es nicht mehr gibt (#1445),
  * hat Migration v227 einmal entfernt; neue entstehen seit v225 nicht mehr,
  * weil jede Zeile `expenses.created_by` traegt und mit ihrer Ausgabe faellt.
+ *
+ * `TOTAL()`, NICHT `SUM()`, hier und in jeder Summe der geteilten Ausgaben:
+ * `SUM()` ueber ganze Zahlen bricht die ABFRAGE ab, sobald eine Zwischensumme
+ * 64 Bit verlaesst - rund 1025 Buchungen ueber den groessten erlaubten Betrag
+ * reichen, und die Gruppe antwortete nie wieder. `TOTAL()` rechnet in
+ * Gleitkomma: bis 2^53 kleinste Einheiten genau dieselbe Zahl, darueber
+ * gerundet statt gar keiner.
  */
 function groupBalanceRows(database, groupId, memberOrder = 'u.display_name COLLATE NOCASE ASC') {
   // DIE PERSONENFOLGE JE WAEHRUNG WIRD GEREICHT (#1644): die Route der
@@ -325,7 +332,7 @@ function groupBalanceRows(database, groupId, memberOrder = 'u.display_name COLLA
   // sortiert Schuldner und Glaeubiger selbst nach user_id, die Folge hier
   // entscheidet also nie, wer wem zahlt - nur, wie `balances[]` dasteht.
   return database.prepare(`
-    SELECT l.currency, l.user_id, u.display_name, SUM(l.amount_minor) AS net_minor
+    SELECT l.currency, l.user_id, u.display_name, TOTAL(l.amount_minor) AS net_minor
     FROM expense_ledger_entries l
     LEFT JOIN users u ON u.id = l.user_id
     WHERE l.group_id = ? AND ${usableBookingSql('l')}

@@ -1,7 +1,7 @@
 /**
  * Tests: die Google-Karte stellt auf "neu verbinden" um, wenn erst der
  *        Kalenderabruf das abgelehnte Token findet (#2019)
- * Modul: /public/settings/pages/sync-calendar.js  (buildGoogleProvider)
+ * Modul: /public/settings/pages/sync-calendar.ts  (buildGoogleProvider)
  *
  * DIE LAGE: Der Status kam mit `needsReauth: false`, danach lehnt Google beim
  * Laden der Kalenderauswahl das Token ab. Der Server meldet das mit dem Grund
@@ -55,7 +55,7 @@ function findButton(root, text) {
   return null;
 }
 
-const { __test } = await import('../public/settings/pages/sync-calendar.js');
+const { __test } = await import('../public/settings/pages/sync-calendar.ts');
 
 const admin = { id: 1, role: 'admin' };
 const connected = { configured: true, connected: true, needsReauth: false, lastSync: null, mirroredEvents: 0 };
@@ -141,7 +141,7 @@ test('#2019: meldet "Jetzt synchronisieren" das abgelehnte Token, baut sich die 
 // Ausgenommen sind Status und Trennen: beide fragen Google nicht.
 test('#2019: jeder Google-Aufruf der Karte läuft über googleCall (Status und Trennen ausgenommen)', async () => {
   const { readFileSync } = await import('node:fs');
-  const src = readFileSync(new URL('../public/settings/pages/sync-calendar.js', import.meta.url), 'utf8');
+  const src = readFileSync(new URL('../public/settings/pages/sync-calendar.ts', import.meta.url), 'utf8');
   const calls = [...src.matchAll(/api\.(?:get|post|put|patch|delete)\(\s*['`]\/calendar\/google\/([^'`?]*)/g)];
   assert.ok(calls.length >= 5, `zu wenige Google-Aufrufe gefunden (${calls.length})`);
   const unwrapped = calls

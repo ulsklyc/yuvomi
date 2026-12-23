@@ -22,7 +22,7 @@
  * Ausfuehren: keine eigene Suite - Helfer von test-contacts-page.js; sie
  * registriert test/test-browser-loader.mjs selbst.
  */
-import { setPermissions, clearPermissions } from '../public/permissions.js';
+import { setPermissions, clearPermissions } from '../public/permissions.ts';
 import { installGlobals, settle, stage, PlainEvent } from './overview-harness/stage.js';
 
 // Die Seite zieht Web Components mit, die zur Ladezeit von HTMLElement ableiten.
@@ -39,7 +39,7 @@ globalThis.customElements = globalThis.customElements ?? /** @type {any} */ ({ d
 export const contactRow = (over = {}) => ({
   id: 42, name: 'Dr. Anna Weber', first_name: 'Anna', last_name: 'Weber', category: 'doctor',
   phone: '+49 231 4452210', email: 'praxis@example.org', address: null, notes: null,
-  birthday: null, birthday_id: null, family_user_id: null, has_photo: 0,
+  birthday: null, birthday_id: null, family_user_id: null, family_active: 0, has_photo: 0,
   phones: [], emails: [],
   ...over,
 });

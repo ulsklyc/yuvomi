@@ -58,7 +58,7 @@ ${sheets.map((href) => `<link rel="stylesheet" href="${href}">`).join('\n')}
 <div class="sr-only" role="status" aria-live="polite" id="items-reorder-announce"></div>
 </div></div></main></body></html>`;
 
-const TOAST_STUB = `export * from '/utils/toast-show.js?echt';
+const TOAST_STUB = `export * from '/utils/toast-show.ts?echt';
 export const showToast = (...args) => window.yuvomi?.showToast?.(...args);`;
 
 /** Die Pause in den meisten Faellen: kurz genug fuer die Suite, lang genug zum Messen. */
@@ -86,7 +86,7 @@ before(async () => {
     // showToast ist ein Modul (utils/toast-show.js), die Sonde liest
     // Rueckmeldungen aber an ihrem window.yuvomi.showToast-Stub: derselbe Weg
     // wie im Loader (test-browser-loader.mjs), der Rest des Moduls bleibt echt.
-    if (url.pathname === '/utils/toast-show.js' && !url.search) {
+    if (url.pathname === '/utils/toast-show.ts' && !url.search) {
       return req.respond({ status: 200, contentType: 'text/javascript', body: TOAST_STUB });
     }
     if (url.pathname.startsWith('/api/')) {

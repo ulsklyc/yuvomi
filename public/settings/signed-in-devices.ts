@@ -5,16 +5,16 @@
  *          household with SSO only has no password that somebody could type into an
  *          app (docs/SPEC.md, signed-in devices).
  * Dependencies: /api.js, /i18n.js, /components/modal.js, /utils/date-format.ts,
- * /utils/friendly-error.js, /utils/html.ts.
+ * /utils/friendly-error.ts, /utils/html.ts.
  */
 
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { confirmModal, refocusAfterRender } from '/components/modal.js';
 import { clockText, dateTimeText } from '/utils/date-format.ts';
-import { errorSentence } from '/utils/friendly-error.js';
+import { errorSentence } from '/utils/friendly-error.ts';
 import { esc } from '/utils/html.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 type SignedInDevice = { id: number; name: string; platform: string; last_used_at: string | null; current?: boolean };
 

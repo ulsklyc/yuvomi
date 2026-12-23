@@ -3,12 +3,12 @@
  */
 
 import { vibrate, acknowledgeCheck } from '/utils/ux.js';
-import { wireSwipeRows } from '/utils/swipe-row.js';
+import { wireSwipeRows } from '/utils/swipe-row.ts';
 import { t } from '/i18n.js';
-import { installPopoverMenus, showPopoverMenuAt } from '/utils/popover-menu.js';
-import { setTaskArchived, toggleSubtaskStatus } from '/components/task-detail.js';
-import { errorSentence } from '/utils/friendly-error.js';
-import { feedbackScope, showToast } from '/utils/toast-show.js';
+import { installPopoverMenus, showPopoverMenuAt } from '/utils/popover-menu.ts';
+import { setTaskArchived, toggleSubtaskStatus } from '/components/task-detail.ts';
+import { errorSentence } from '/utils/friendly-error.ts';
+import { feedbackScope, showToast } from '/utils/toast-show.ts';
 import { taskState, state } from './state.ts';
 import { readOnly, READ_SAFE_ACTIONS, DISPLAY_WRITE_ACTIONS, actingAsDisplay } from './access.ts';
 import { reloadIfTaskGone } from './common.ts';
@@ -147,7 +147,7 @@ export function wireSwipeGestures(container: HTMLElement) {
  * Raster unter 640px): er nahm dem Titel 44px, und sein Ziel lag 0px neben dem
  * Haken - gemessen 7 von 12 Titeln abgeschnitten, Fehlgriff Haken/Picker
  * (Re-Critique 2026-09-27, A3 P1-1). Die Frage bleibt an drei Stellen offen:
- * in der Detailansicht (task-detail.js), per Long-Press auf die Zeile und per
+ * in der Detailansicht (task-detail.ts), per Long-Press auf die Zeile und per
  * Kontextmenue (Rechtsklick, Menue-Taste, Android-Long-Press). Alle drei
  * oeffnen DASSELBE Panel, das renderDoerPicker schon rendert - kein zweites
  * Menue mit eigener Liste, das auseinanderlaufen koennte.

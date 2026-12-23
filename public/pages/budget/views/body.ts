@@ -15,7 +15,7 @@ import { renderPlans } from '../plans.ts';
 import { leadCardClass } from '/utils/metric-card.ts';
 import { normalizeLedgerSort } from '/utils/ledger-order.ts';
 import { categoryColor, categoryTexture } from '/utils/budget-category-colors.ts';
-import { findPageFab, setPageFabAction } from '/utils/fab.js';
+import { findPageFab, setPageFabAction } from '/utils/fab.ts';
 import { mountLoadError } from '/utils/empty-state.ts';
 import { renderPageSearch, wirePageSearch } from '/utils/page-search.ts';
 import { EXPENSES_ONLY_KEY, LEDGER_SORT_KEY, GROUP_RESPONSIBLE_KEY } from '../constants.ts';

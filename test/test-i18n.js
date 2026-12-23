@@ -11,6 +11,7 @@ import test from 'node:test';
 import { readFileSync, readdirSync } from 'node:fs';
 import { keySetDiff, foreignReferenceVariants } from './i18n-plural-keys.js';
 import { appSources } from './app-sources.js';
+import { routerSource } from './page-files.js';
 
 const LOCALES_DIR = new URL('../public/locales/', import.meta.url);
 const I18N_PATH = new URL('../public/i18n.js', import.meta.url);
@@ -1136,9 +1137,9 @@ test('getWeekStart/setWeekStart: haushaltsweiter Wochenstart fuer Komponenten (#
     else delete globalThis.localStorage;
   }
   const { withoutCommentsKeepingLines } = await import('./source-text.js');
-  const router = withoutCommentsKeepingLines(readFileSync(new URL('../public/router.js', import.meta.url), 'utf8'));
+  const router = withoutCommentsKeepingLines(routerSource());
   const apply = router.slice(router.indexOf('function applyStartPreferences('), router.indexOf('async function syncThirdPartyModules('));
   assert.match(apply, /setWeekStart\(res\.data\.week_start\)/, 'der Router spiegelt week_start beim Start');
-  const settings = withoutCommentsKeepingLines(readFileSync(new URL('../public/settings/pages/modules-calendar.js', import.meta.url), 'utf8'));
+  const settings = withoutCommentsKeepingLines(readFileSync(new URL('../public/settings/pages/modules-calendar.ts', import.meta.url), 'utf8'));
   assert.match(settings, /savePreferences\(\{ week_start: value \}\);\s*setWeekStart\(value\);/, 'die Einstellung spiegelt nach dem Speichern');
 });
