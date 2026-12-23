@@ -51,6 +51,7 @@ async function call(method, path, body) {
   return { status: res.status, body: json };
 }
 
+/** @param {string} name @param {string | null} [birthday] */
 function addContact(name, birthday = null) {
   return db.prepare(
     "INSERT INTO contacts (name, category, birthday) VALUES (?, 'Sonstiges', ?)",
