@@ -178,7 +178,9 @@ export function registerStatusRoute(router: any) {
     // Ablegen ist kein Statuswechsel: kein Punkte-Storno, keine Serien-Bewegung,
     // kein CalDAV-Push. Genau daran hing #688 - die Ablage überschrieb das 'done'
     // und syncTaskRewards nahm die Gutschrift dafür wieder zurück.
+    // Das Recht ist das der Ablage (PATCH /:id/archive).
     if (status === ARCHIVE_STATUS) {
+      if (!mayEditTaskDefinition(prev, req)) return res.status(403).json(LOCKED_ERROR);
       const archivedAt = setArchived(pathId(req), true);
       return res.json({ data: { id: pathId(req), status: prev.status, archived_at: archivedAt } });
     }

@@ -260,7 +260,7 @@ const COMMENT_GONE = `${TASK_GONE}, \`tasks_comment_not_found\` (404, the task i
 const REORDER_DENIED = '`reorder_not_allowed` (403, the caller lacks `tasks_reorder_family` - the hand order belongs to the household, R23)';
 const CAT_EXISTS = '`category_exists` (409, a category with this name already exists)';
 const CAT_GONE = '`tasks_category_not_found` (404, the category does not exist - deleted)';
-const CAT_DELETE = '`category_in_use` (409, tasks still use the category; `count` carries how many), `category_last` (409, the last category cannot be deleted)';
+const CAT_DELETE = '`category_in_use` (409, tasks still use the category; `count` carries how many of them you can see, which may be 0), `category_last` (409, the last category cannot be deleted)';
 const TAG_GONE = '`tasks_tag_not_found` (404, renamed or removed in the meantime)';
 const FOREIGN_SERIES = '`task_foreign_series` (409, the task repeats in another app with a rule Yuvomi cannot follow - it is in `external_rrule` - and is ticked off there, #2506)';
 

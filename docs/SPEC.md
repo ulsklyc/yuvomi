@@ -3372,6 +3372,12 @@ External calendar feeds subscribed by users (read-only, auto-synced).
 | default_assignee_user_id | INTEGER | Legacy (migration v79), no longer read since migration 265 - the default assignees live in `ics_subscription_assignees` (see [External Calendars](#external-calendars)) |
 | created_at | TEXT | ISO timestamp |
 
+**Who sees what.** The list holds the own subscriptions and the shared ones. `url` is in an answer only
+for who manages the subscription: its owner and, for a shared one, the administrators; a credential
+with scopes never gets it. A private subscription of somebody else answers 404 to a member. An
+administrator can still change and remove it by id, without being told its address, and
+only the owner can share it.
+
 **One-time import vs. subscription.** `POST /api/v1/calendar/import` imports events from an
 uploaded `.ics` file (raw text in the request body) or a shared calendar feed URL (same
 SSRF-protected fetch as subscriptions) as **editable local events** (`external_source='local'`,
@@ -4249,9 +4255,9 @@ Renameable and sortable like Pantry Locations, but seeded empty rather than pre-
 | sort_order | INTEGER | NOT NULL (default 0) — reordering only applies within one level (top-level locations, or the children of one parent) |
 | created_at / updated_at | TEXT | ISO 8601 |
 
-Deleting a location is never blocked: its items become location-less and its sub-locations become
-parent-less, rather than being reassigned or blocking the delete — the same "deletion always
-succeeds, references dangle safely" pattern as Pantry Locations.
+Deleting a location empties it: its items become location-less and its sub-locations become
+parent-less, rather than being reassigned. While items of others are in it, it needs
+`inventory_edit_others` (403 `not_owner`, `refuseTakingFromOthers()`); the same holds for a category.
 
 ### Inventory Categories (migrations v136, v142)
 DB-backed, customizable category list for inventory items, seeded with five defaults (Electronics,
@@ -5889,6 +5895,7 @@ stored one; linked bookings follow the Budget rights as before) and `tasks_reord
 it `PATCH /tasks/reorder` and `POST /tasks/reorder/reset` answer 403 `reason: reorder_not_allowed`).
 The rule sits in the routes, so app, API tokens and the MCP bridge (`call_api_operation` loops back
 through REST) share it. Contacts have no such capability: a contact row records no creator.
+`calendar_edit_others` also covers birthdays (own: created by the account, or the birthday of the account itself).
 **Child start permissions (R20):** a new account with family role `child` that is not an admin gets
 member rows from `CHILD_START_PERMISSIONS` when it is created (`POST /auth/users`) or its invitation is
 accepted - `budget` none, `housekeeping` read, `health_use_fasting` and `housekeeping_view_amounts`

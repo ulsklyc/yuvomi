@@ -27,7 +27,7 @@ import {
 } from './write.js';
 import {
   linkedChildren, hasOutboundTarget, orphanConflict, classifyOrphans, slotRekeyer, rekeyChildren,
-  hiddenChildren,
+  hiddenChildren, keepHiddenChildrenClosed,
   updateSeriesWithOverrides,
 } from './series.js';
 
@@ -444,6 +444,9 @@ export function splitSeries(database, {
     successorValues.assigned_to = people.assignedTo;
     assertValidEffectiveInterval(successorValues);
     assertSuccessorHasOccurrence(successorValues, seriesZone);
+    keepHiddenChildrenClosed(database, split.children, master, actorId, {
+      assignments: people.successor, visibility: successorValues.visibility,
+    });
     const orphans = confirmedSplitOrphans(database, master, split, successorValues, people.successor, {
       seriesZone, confirmedOrphanCount,
     });

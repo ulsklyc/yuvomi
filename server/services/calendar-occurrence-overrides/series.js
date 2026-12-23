@@ -12,6 +12,7 @@ import {
   CalendarOccurrenceError, CalendarAttachmentCloneRequiredError, parseOverrideFields,
   occurrencesForKey, baseOccurrenceFor, resolveOccurrence, SCALAR_OVERRIDE_FIELDS, runTransaction,
   normalizeScalar, orderedIds, canonicalIds, canonicalOffsets, assignmentIds, loadProjectedEvent,
+  OVERRIDE_FIELDS, assignmentPrimary, sameNumberSet,
 } from './core.js';
 import { hasConfiguredOutlookAutoSyncTarget, loadSeriesForMutation } from './read.js';
 import {
@@ -48,6 +49,37 @@ export function linkedChildren(database, seriesId, fromDay = null, orderOf = nul
  */
 export function hiddenChildren(database, children, actorId) {
   return children.filter((child) => !rowVisible(database, 'events', child, actorId));
+}
+
+/**
+ * An occurrence somebody closed for others keeps its people and its audience when
+ * a person who does not see it changes them for the series: an inherited half
+ * would open it. What the change touches becomes the occurrence's own value, the
+ * rest is inherited as before. Changes the rows in `children` as well.
+ *
+ * @param {any} database @param {any[]} children @param {any} master @param {any} actorId
+ * @param {{ assignments: any, visibility: any }} change
+ */
+export function keepHiddenChildrenClosed(database, children, master, actorId, { assignments, visibility }) {
+  const people = canonicalIds(assignmentIds(database, master.id));
+  const touched = [
+    ...(sameNumberSet(people, canonicalIds(assignments)) ? [] : ['assignments']),
+    ...(visibility === master.visibility ? [] : ['visibility']),
+  ];
+  if (touched.length === 0) return;
+  for (const child of hiddenChildren(database, children, actorId)) {
+    const own = parseOverrideFields(child.overridden_fields);
+    const kept = touched.filter((field) => !own.includes(field));
+    if (kept.length === 0) continue;
+    if (kept.includes('assignments')) {
+      replaceAssignments(database, child.id, people);
+      child.assigned_to = assignmentPrimary(master, people);
+    }
+    if (kept.includes('visibility')) child.visibility = master.visibility;
+    child.overridden_fields = JSON.stringify(OVERRIDE_FIELDS.filter((field) => own.includes(field) || kept.includes(field)));
+    database.prepare('UPDATE calendar_events SET assigned_to = ?, visibility = ?, overridden_fields = ? WHERE id = ?')
+      .run(child.assigned_to ?? null, child.visibility, child.overridden_fields, child.id);
+  }
 }
 
 const SERIES_UPDATE_FIELDS = Object.freeze([
@@ -318,6 +350,9 @@ export function updateSeriesWithOverrides(database, {
     const proposedAssignments = assignments === undefined
       ? currentAssignments
       : orderedIds(assignments);
+    keepHiddenChildrenClosed(database, children, current, actorId, {
+      assignments: proposedAssignments, visibility: proposed.visibility,
+    });
     const detachAll = (!hasOutboundTarget(current) && hasOutboundTarget(proposed))
       || (!hasConfiguredOutlookAutoSyncTarget(database, current, currentAssignments)
         && hasConfiguredOutlookAutoSyncTarget(database, proposed, proposedAssignments));

@@ -7,6 +7,24 @@
  */
 
 import * as db from '../../db.js';
+import { mayChangeRecord, sendNotOwner } from '../../authorize/index.ts';
+
+/**
+ * Deleting a category or a place takes it off every item in it, so it needs the
+ * right to the items of others as soon as one of them is in there.
+ * @param {any} req
+ * @param {any} res
+ * @param {'category' | 'location_id'} column
+ * @param {string | number} value
+ */
+export function refuseTakingFromOthers(req, res, column, value) {
+  const foreign = db.get().prepare(`
+    SELECT 1 FROM inventory_items WHERE ${column === 'category' ? 'category' : 'location_id'} = ? AND created_by IS NOT ? LIMIT 1
+  `).get(value, req.authUserId || req.session?.userId);
+  if (mayChangeRecord(db.get(), req, 'inventory_edit_others', !foreign)) return false;
+  sendNotOwner(res);
+  return true;
+}
 
 export function slugify(value) {
   return String(value || '')

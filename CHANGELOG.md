@@ -80,6 +80,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   accounts still carry the old one when Yuvomi starts. If it is the same provider and it kept the
   identifiers of its users, set the new `OIDC_PREVIOUS_ISSUER` to the old address; each account moves
   at its next sign-in. Nobody is refused in this release.
+- **Member lists show phone and email only with access to contacts**, and the birth date only with
+  access to the calendar. Your own details are always there, and administrators see all of them.
+- **Birthdays follow the right to events of others.** Without it a member changes and deletes only
+  birthdays they created and their own.
+- **Inventory: a category or place that holds items of others is deleted only with the right to
+  them.** Empty ones and those with your own items as before.
+- **The address of a shared calendar subscription is shown only to its owner and administrators.**
+- **A new Google or Outlook target must be an enabled calendar.** Events that already have another
+  one keep it.
 
 ### Fixed
 - **Going back out of the document picker no longer shows an error.** In a form with attachments,
@@ -277,6 +286,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Tasks: opening a recurring task again keeps the next one if somebody changed it.** Until now
   only its subtasks counted. A next task somebody edited, assigned, commented on or set to private
   now stays, an unchanged one is still removed.
+- **Calendar: changing people or visibility of a series leaves a closed appointment closed.** An
+  appointment of the series that you cannot see keeps its own people and visibility.
+- **Tasks: archiving a locked task asks for the same right everywhere.**
+- **Tasks and rewards: numbers count only the tasks you can see.**
 
 ### Security
 - **A session that was ended stays ended**, also when one of its requests was still running.

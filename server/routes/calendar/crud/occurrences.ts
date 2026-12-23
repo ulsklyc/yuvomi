@@ -41,8 +41,8 @@ import {
   ATTACHMENT_CHANGE_REFUSAL,
   caldavTarget,
   caldavTargetOffered,
-  googleTarget,
-  outlookTarget,
+  googleTargetOffered,
+  outlookTargetOffered,
   serializeEvent,
   sendStorageError,
 } from '../helpers.js';
@@ -396,15 +396,15 @@ function stageOccurrenceAttachment(database: any, parsedAttachment: any, body: a
 }
 
 /** Die Ziele einer Folgeserie, nur wenn mitgeschickt. */
-function followingTargets(body: any) {
+function followingTargets(body: any, master: any) {
   const caldavProvided = body.target_caldav_account_id !== undefined
     || body.target_caldav_calendar_url !== undefined;
   const googleProvided = body.target_google_calendar_id !== undefined;
   const outlookProvided = body.target_outlook_account_id !== undefined
     || body.target_outlook_calendar_id !== undefined;
   const vCaldav: any = caldavProvided ? caldavTarget(body) : null;
-  const vGoogle: any = googleProvided ? googleTarget(body) : null;
-  const vOutlook: any = outlookProvided ? outlookTarget(body) : null;
+  const vGoogle: any = googleProvided ? googleTargetOffered(db.get(), body, master) : null;
+  const vOutlook: any = outlookProvided ? outlookTargetOffered(db.get(), body, master) : null;
   return { caldavProvided, googleProvided, outlookProvided, vCaldav, vGoogle, vOutlook };
 }
 
@@ -590,7 +590,7 @@ function registerFollowingUpdateRoute(router: any) {
 
       const mutation = validateOccurrenceMutationBody(database, req.body, { following: true, master });
       const { values: validated } = mutation;
-      const targets = followingTargets(req.body);
+      const targets = followingTargets(req.body, master);
       const { caldavProvided, googleProvided, vCaldav, vGoogle, vOutlook } = targets;
       // Ein Anhang, den die Route nicht nehmen kann, ist eine 400 vor jedem
       // Hochladen und Schreiben (#2810); bis dahin warf parseAttachment (500).

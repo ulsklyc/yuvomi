@@ -15,6 +15,7 @@ import { withTx } from '../../db/tx.ts';
 import { csrfMiddleware } from '../../middleware/csrf.js';
 import { createLogger } from '../../logger.js';
 import { activeAccountSql, isActiveAccount, memberOrderSql } from '../../services/household-members.js';
+import { memberDetailsFor } from '../../services/member-details.js';
 import { RemovalRefused, removeUser, renewFeedAddresses } from '../../services/user-removal.js';
 import { isDisplayAccount } from '../../services/display-accounts.js';
 import { syncFastingRemindersForUser } from '../../services/fasting-reminders.js';
@@ -152,7 +153,7 @@ export function buildUserListRoute(targetRouter: TargetRouter, { requireAuth }: 
         WHERE NOT EXISTS (SELECT 1 FROM display_accounts da WHERE da.user_id = users.id)
         ORDER BY ${activeAccountSql('users')} DESC, ${memberOrderSql('users')}
       `).all();
-    res.json({ data: users.map(publicUser) });
+    res.json({ data: users.map(publicUser).map(memberDetailsFor(req)) });
   });
 }
 

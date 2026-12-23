@@ -741,6 +741,7 @@ function authUserPaths() {
         tag: 'Auth',
         description: 'Lists every account except wall displays: user administration, and the way clients name a person a record already stores. '
           + 'It is not a picker source: pickers read `GET /api/v1/family/members`. '
+          + '`phone`, `email` and `birth_date` follow the read rights to contacts and calendar, as there. '
           + 'A deactivated account (see `DELETE /api/v1/auth/users/{id}`) stays in this list, sorted after the active ones, '
           + 'with `deactivated_at` set to the moment it was deactivated; the field is `null` for an active account. '
           + 'Within the active and within the deactivated accounts the list follows the household member order (see `GET /api/v1/family/members`): '
