@@ -187,7 +187,7 @@ export function componentSource(name) {
  * @returns {string}
  */
 export function settingsLeafSource(path) {
-  const file = String(path).replace(/^.*\//, '');
+  const file = String(path).replace(/^(?:.*\/)?settings\/pages\//, ''); // a cut sheet keeps its parts in a folder
   const src = readFileSync(join(PAGES_DIR, '../settings/pages', file), 'utf8');
   if (!file.endsWith('.ts')) return src;
   // A type over several lines leaves its line breaks: close them up as well.

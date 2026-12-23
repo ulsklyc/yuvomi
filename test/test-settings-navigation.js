@@ -222,7 +222,7 @@ test('Gravatar: nur eine einzelne, vollstaendige gespeicherte Adresse gibt den K
   // nicht. Darum entscheidet das geladene Profil, nicht die Eingabe - und die
   // Sperre ist aria-disabled, damit der Knopf per Tastatur erreichbar bleibt
   // und die Hinweiszeile sagt, warum er noch nichts tut.
-  const { hasSavedEmail } = await import('/settings/pages/personal-account.ts');
+  const { hasSavedEmail } = await import('/settings/pages/personal-account/profile.ts');
 
   assert.equal(hasSavedEmail({ email: 'a@b.de' }), true);
   // Dieselbe Regel wie memberEmail() auf dem Server: eine Liste oder ein
@@ -234,7 +234,7 @@ test('Gravatar: nur eine einzelne, vollstaendige gespeicherte Adresse gibt den K
 });
 
 test('Gravatar: jeder Grund, den die Route nennen kann, hat seinen Satz, 429 liest sich als zu oft', async () => {
-  const { GRAVATAR_REASON_KEYS, gravatarErrorText } = await import('/settings/pages/personal-account.ts');
+  const { GRAVATAR_REASON_KEYS, gravatarErrorText } = await import('/settings/pages/personal-account/profile.ts');
   // Der Vertrag der Route (POST /auth/me/avatar/gravatar): keiner dieser
   // Gruende darf auf den englischen Servertext zurueckfallen.
   const reasons = [
@@ -888,7 +888,7 @@ const GUARDED_SWITCH_FORMS = new Map([
   ['admin-family.ts#edit-member-form', 'Dialog mit eigenem Dirty-Schutz (components/modal.js)'],
   ['admin-weather.ts#weather-form', 'Automatisch orten fuellt die Koordinaten desselben Formulars'],
   ['personal-weather.ts#pweather-form', 'Automatisch orten fuellt die Koordinaten desselben Formulars'],
-  ['notifications.ts#${esc(channel.id ?? \'\')}', 'Kanal: Aktiv haengt an Adresse und Zugang des Kanals'],
+  ['notifications.ts#${channel.id ?? \'\'}', 'Kanal: Aktiv haengt an Adresse und Zugang des Kanals'],
   ['personal-calendar-subscriptions.ts#ics-add-form', 'Anlegen eines Abos'],
   ['personal-calendar-subscriptions.ts#ics-edit-form', 'Dialog mit eigenem Dirty-Schutz (components/modal.js)'],
 ]);
@@ -896,7 +896,7 @@ const GUARDED_SWITCH_FORMS = new Map([
 test('Einstellungen: jeder Schalter in einem Formular mit Speichern speichert sofort oder steht im Guard mit Grund (R15 A7 P1-1)', async () => {
   const dir = new URL('../public/settings/', import.meta.url);
   const files = [
-    ...(await readdir(new URL('pages/', dir))).map((f) => `pages/${f}`),
+    ...(await readdir(new URL('pages/', dir), { recursive: true })).filter((f) => f.endsWith('.ts')).map((f) => `pages/${f}`),
     'weather-location.ts',
   ];
   const sources = Object.fromEntries(await Promise.all(files.map(async (f) => [f, await readFile(new URL(f, dir), 'utf8')])));
@@ -1306,6 +1306,7 @@ test('#1723: holiday regions are asked for in the UI language and sorted in it',
   const fakeSelect = () => ({
     options: [],
     disabled: false,
+    /** @param {...any} nodes */
     replaceChildren(...nodes) { this.options = [...nodes]; },
     appendChild(node) { this.options.push(node); },
   });
@@ -4554,8 +4555,8 @@ test('R22 D13: Wetter und Wand verweisen gegenseitig auf ihren zweiten Ort (nur 
   const adminWeather = await read('admin-weather.ts');
   assert.match(adminWeather, /<a href="\/settings\/personal\/weather" id="weather-personal-link">\$\{esc\(t\('settings\.pageWeather'\)\)\}<\/a>/,
     'Fotos und Wetter -> Mein Wetter');
-  const appearance = await read('personal-appearance.ts');
-  assert.match(appearance, /\$\{options\.isAdmin \? `<p class="form-hint settings-group__footer" id="wall-displays">\s*\$\{esc\(t\('settings\.wallDisplaysLinkHint'\)\)\}\s*<a href="\/settings\/admin\/displays" id="wall-displays-link">/,
+  const appearance = await read('personal-appearance/device-display.ts');
+  assert.match(appearance, /\$\{options\.isAdmin \? html`<p class="form-hint settings-group__footer" id="wall-displays">\s*\$\{t\('settings\.wallDisplaysLinkHint'\)\}\s*<a href="\/settings\/admin\/displays" id="wall-displays-link">/,
     'Dieses Geraet (Wand-Modus) -> Wandtabletts, nur fuer Admins');
   const displays = await read('admin-displays.ts');
   assert.match(displays, /<a href="\/settings\/personal\/device" id="display-wall-mode-link">\$\{esc\(t\('settings\.pageDevice'\)\)\}<\/a>/,

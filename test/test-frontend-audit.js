@@ -12090,7 +12090,7 @@ test('Avatar-Initialen waehlen die lesbare Textfarbe', async () => {
   assert.equal(contrastRatio('#fff', '#000000'), contrastRatio('#ffffff', '#000000'));
 
   // Und die Blaetter muessen die Utility auch benutzen.
-  for (const leaf of ['admin-family.ts', 'personal-account.ts', 'admin-permissions.ts']) {
+  for (const leaf of ['admin-family.ts', 'personal-account/profile.ts', 'admin-permissions.ts']) {
     const source = read(`../public/settings/pages/${leaf}`);
     assert.match(source, /import \{ prefersInkText \} from '\/utils\/contrast\.(?:js|ts)'/, `${leaf} importiert sie nicht`);
     assert.match(source, /prefersInkText\(/, `${leaf} ruft sie nicht auf`);
@@ -22919,7 +22919,7 @@ test('Zugangsdaten fremder Dienste bekommen kein Anmelde-Autofill', () => {
     // Die Konto-Seiten sind seit Phase 4 R4 Ordner (pages/login/index.ts).
     'pages/login/', 'pages/setup/', 'pages/join/', 'pages/reset-password/',
     'pages/forgot-password/', 'pages/split-expenses/',
-    'settings/pages/personal-account.', 'settings/pages/admin-family.',
+    'settings/pages/personal-account/', 'settings/pages/admin-family.',
     'settings/passkeys.', // Current Yuvomi password for inline reauthentication.
   ];
   const files = appSources({ dirs: ['pages', 'settings', 'components'] });
@@ -23175,8 +23175,8 @@ test('a starred label marks a required field, and a required field in a mixed fo
   // Die Konto-Seiten sind seit Phase 4 R4 Ordner (pages/login/index.ts).
   const AUTH = /\/pages\/(login|setup|join|reset-password|forgot-password)\/index\.ts$/;
   const SINGLE_FIELD = new Set([
-    'public/settings/pages/personal-account.ts #two-factor-code', // nur der Code
-    'public/settings/pages/personal-account.ts #two-factor-confirm-code', // nur der Code
+    'public/settings/pages/personal-account/two-factor.ts #two-factor-code', // nur der Code
+    'public/settings/pages/personal-account/two-factor.ts #two-factor-confirm-code', // nur der Code
     'public/settings/pages/admin-displays.ts #display-name', // das Koppelformular hat nur den Namen
     'public/pages/pair-display/index.ts #pair-code', // /pair fragt nur den Code (R24: der Stern dort war der einzige auf einer Zugangsseite)
     'public/pages/waste/occurrence-actions.ts #wmm-date', // Abholung verschieben: nur das neue Datum

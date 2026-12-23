@@ -98,6 +98,8 @@ export async function openSheetPage(harness, opts) {
     async open(path, options = {}) {
       requests.length = 0;
       await settings.draw(path, { waitFor: '.settings-leaf', ...options });
+      // As the router does it: the same functions behind `window.yuvomi` and the shell module.
+      await page.evaluate("import('/shell/navigation.js').then((shell) => shell.registerNavigation(window.yuvomi))");
       await sheet.until('the sheet stands', () => !document.querySelector('.settings-leaf[aria-busy]'));
       await sheet.takeToasts();
     },

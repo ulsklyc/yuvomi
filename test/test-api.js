@@ -871,7 +871,7 @@ const REASONS_READ_BY_A_PAGE = new Map([
   // Gravatar-Import (#1791): GRAVATAR_REASON_KEYS auf der Kontoseite. Einen
   // Gast erreicht der Knopf gar nicht (gravatarAvailable), der Satz steht fuer
   // einen Aufruf, der an der Oberflaeche vorbei kommt.
-  ['not_a_household_member', 'settings/pages/personal-account.ts'],
+  ['not_a_household_member', 'settings/pages/personal-account/profile.ts'],
   // Installieren, Loeschen und Einschalten eines Moduls mit einem API-Token:
   // beide Blaetter (Eigenes Modul hinzufuegen, Aktive Module) nehmen den Satz
   // aus dieser Datei.
