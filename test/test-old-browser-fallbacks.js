@@ -1335,7 +1335,7 @@ function resolveImportPath(fromFile, target) {
  * fuehren keine neue Schicht auf oberster Ebene ein.
  *
  * Was er falsch einordnen wuerde, wirft: `@layer` unter @media/@supports/... (zaehlt im Browser
- * nur, wenn die Bedingung gilt) und ein @import hinter einem Block (verwirft der Browser).
+ * nur, wenn die Bedingung gilt) und ein `@import` hinter einem Block (verwirft der Browser).
  * @param {string} css
  * @returns {Array<{ kind: 'layer', name: string } | { kind: 'import', target: string }>}
  */
