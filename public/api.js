@@ -4,15 +4,15 @@
  * Abhängigkeiten: sw-register (clearApiCache bei Logout)
  */
 
-import { clearApiCache } from '/sw-register.js';
-import { setPermissions, clearPermissions } from '/permissions.js';
-import { setHouseholdSize, setOtherReaders, clearHouseholdSize } from '/utils/household.js';
-import { setInitialsRoster, clearInitialsRoster } from '/utils/initials.js';
+import { clearApiCache } from '/sw-register.ts';
+import { setPermissions, clearPermissions } from '/permissions.ts';
+import { setHouseholdSize, setOtherReaders, clearHouseholdSize } from '/utils/household.ts';
+import { setInitialsRoster, clearInitialsRoster } from '/utils/initials.ts';
 import { forgetLayoutHint } from '/utils/dashboard-layout-hint.ts';
 import { forgetParkedSteps } from '/utils/pantry-outbox.ts';
 import { t } from '/i18n.js';
-import { REFUSAL_MESSAGES } from '/utils/friendly-error.js';
-import { currentPushFingerprint, SIGN_IN_CHANGE_PATH } from '/utils/push-fingerprint.js';
+import { REFUSAL_MESSAGES } from '/utils/friendly-error.ts';
+import { currentPushFingerprint, SIGN_IN_CHANGE_PATH } from '/utils/push-fingerprint.ts';
 
 const API_BASE = '/api/v1';
 
@@ -178,7 +178,7 @@ async function apiFetch(path, options = {}, _retried = false) {
     // Aufgabe, gespiegeltes Rezept, CSRF): der Satz zum Grund statt des
     // englischen vom Server. Manche Seiten zeigen `err.data.error` statt
     // `err.message` (Gesundheit, deren Einstellungen) - deshalb traegt beides
-    // die Uebersetzung. Die Liste steht in public/utils/friendly-error.js, wo
+    // die Uebersetzung. Die Liste steht in public/utils/friendly-error.ts, wo
     // unhandledErrorSentence denselben Satz zeigt.
     const refusalKey = response.status === 403 ? REFUSAL_MESSAGES.get(data?.reason) : undefined;
     if (refusalKey) {

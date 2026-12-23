@@ -2,8 +2,9 @@
  * test:page-folders - a page as one file or as one folder, never both (phase 4, B4, decision E1).
  *
  * A page is `public/pages/<module>.js` or `public/pages/<module>/index.ts`; the router globs
- * the folder form only, since no flat page is left (`import.meta.glob` in public/router.js).
- * The folder is private behind its index.ts (depcruise `page-private` and `page-private-across`, hard keys of the lint baseline).
+ * the folder form only, since no flat page is left (`import.meta.glob` in
+ * public/shell/router/page-loader.ts). The folder is private behind its index.ts (depcruise
+ * `page-private` and `page-private-across`, hard keys of the lint baseline).
  * This suite holds:
  *   - both depcruise rules fire on an outside or cross-folder import of a private part;
  *   - no module stands in both forms (the route table would load one, the other would be dead
@@ -18,7 +19,9 @@ import assert from 'node:assert/strict';
 import { copyFileSync, globSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { pageEntries, pageSourceFiles, pagesInBothForms } from './page-files.js';
+import {
+  pageEntries, pageSourceFiles, pagesInBothForms, joinRouterParts, ROUTER_LANDMARKS, routerFiles, routerSource,
+} from './page-files.js';
 import { baselineOf, project, run } from './lint-harness.js';
 import { tempDir } from './tmp-dir.js';
 
@@ -64,20 +67,20 @@ test('the built page table names the entries only, not the private parts of a fo
 });
 
 /**
- * The patterns of the one `import.meta.glob()` call in public/router.js. Vite reads them at build
- * time, so they are literals; anything this cannot read fails instead of matching nothing.
+ * The patterns of the one `import.meta.glob()` call in the page loader, relative to public/. Vite reads
+ * them at build time, so they are literals; anything this cannot read fails instead of matching nothing.
  * @returns {string[]}
  */
 function routerGlobPatterns() {
-  const source = readFileSync(join(REPO, 'public', 'router.js'), 'utf8');
+  const source = readFileSync(join(REPO, 'public', 'shell', 'router', 'page-loader.ts'), 'utf8');
   const calls = source.match(/\bimport\.meta\.glob\w*\s*[(<]/g) ?? [];
-  assert.equal(calls.length, 1, `public/router.js: expected one import.meta.glob() call, found ${calls.length}`);
+  assert.equal(calls.length, 1, `public/shell/router/page-loader.ts: expected one import.meta.glob() call, found ${calls.length}`);
   const arg = /\bimport\.meta\.glob\(\s*('[^'\n]*'|\[\s*(?:'[^'\n]*'(?:\s*,\s*'[^'\n]*')*\s*,?\s*)?\])\s*\)/.exec(source)?.[1];
-  assert.ok(arg, 'public/router.js: import.meta.glob() must take quoted patterns and no options');
+  assert.ok(arg, 'public/shell/router/page-loader.ts: import.meta.glob() must take quoted patterns and no options');
   const patterns = [...arg.matchAll(/'([^'\n]*)'/g)].map((m) => m[1]);
   // Vite reads a leading `!` as an exclusion, Node's globSync does not.
-  for (const pattern of patterns) assert.ok(pattern.startsWith('./pages/'), `public/router.js: unsupported glob pattern ${pattern}`);
-  return patterns;
+  for (const pattern of patterns) assert.ok(pattern.startsWith('../../pages/'), `public/shell/router/page-loader.ts: unsupported glob pattern ${pattern}`);
+  return patterns.map((pattern) => pattern.slice('../../'.length));
 }
 
 /** @param {string} root the folder that holds pages/ @returns {string[]} paths below pages/ */
@@ -104,7 +107,7 @@ test('the router glob loads page entries only, the folder form among them', () =
 
 test('the router glob loads every page under public/pages/', () => {
   const loaded = routerLoads(join(REPO, 'public'));
-  assert.deepEqual(pageEntries().filter((file) => !loaded.includes(file)), [], 'no pattern in public/router.js loads these pages');
+  assert.deepEqual(pageEntries().filter((file) => !loaded.includes(file)), [], 'no pattern in public/shell/router/page-loader.ts loads these pages');
 });
 
 /**
@@ -188,4 +191,15 @@ test('a page folder is reached only through its index.ts, a hard rule (phase 4, 
     assert.match(r.out, /Hard rules[\s\S]*public\/pages\/flat2\.js\s+depcruise\/page-private\s+1/);
     assert.match(r.out, /Hard rules[\s\S]*public\/pages\/tasks\/board\.ts\s+depcruise\/page-private-across\s+1/);
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('routerSource() reads the entry of the router and its parts, and names a function that left the text or stands in it twice', () => {
+  assert.equal(routerFiles()[0], 'router.ts', 'the entry comes first');
+  assert.ok(routerFiles().slice(1).every((file) => file.startsWith('shell/router/')), 'then the parts, nothing else');
+  assert.ok(routerSource().length > 100_000, 'the whole router');
+
+  const parts = ROUTER_LANDMARKS.map((name) => `function ${name}() {}`);
+  assert.equal(joinRouterParts(parts), parts.join('\n'));
+  assert.throws(() => joinRouterParts(parts.slice(1)), new RegExp(`${ROUTER_LANDMARKS[0]} \\(0x\\)`));
+  assert.throws(() => joinRouterParts([...parts, `export async function ${ROUTER_LANDMARKS[1]}() {}`]), new RegExp(`${ROUTER_LANDMARKS[1]} \\(2x\\)`));
 });

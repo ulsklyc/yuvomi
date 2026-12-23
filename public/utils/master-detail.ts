@@ -15,7 +15,7 @@
  *     Adresse (`?open=`), Zurueck-Taste, Pfeiltasten, Enter/Esc, Leerzustand.
  *   - Der INHALT gehoert dem Modul: `renderDetail()` zeichnet das Detail in
  *     den Koerper der Spalte - am besten ueber `openDetailView({ pane })` aus
- *     components/detail-view.js, dasselbe Markup wie im Popover und im Sheet.
+ *     components/detail-view.ts, dasselbe Markup wie im Popover und im Sheet.
  *
  * OB DIE SPALTE STEHT, ENTSCHEIDET DAS CSS, NICHT DIESE DATEI. `matchMedia`
  * kennt keine Container Queries, und eine zweite Schwelle hier liefe der im

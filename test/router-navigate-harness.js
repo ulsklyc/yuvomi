@@ -5,7 +5,7 @@
  * registriert es Listener an `window` und zieht die halbe App nach. Bis #1640
  * hielt deshalb nur die REIHENFOLGE im Quelltext fest, was `navigate()` tut.
  *
- * Seit #1657 steht `navigate()` in public/utils/router-navigate.js und wird
+ * Seit #1657 steht `navigate()` in public/utils/router-navigate.ts und wird
  * hier importiert wie jedes andere Modul: `createNavigate(state, deps)` bekommt
  * den Zustand des Routers (`currentUser`, `isNavigating`, ...) als les- und
  * schreibbare Felder und alles andere als Attrappe, die mitschreibt. Die
@@ -16,8 +16,9 @@
  * Fehlt hier einer, wirft createNavigate() beim Erzeugen: der Helfer veraltet
  * laut, nicht still.
  */
-import { unknownPathDetour, publicPathDetour, detourPaths } from '../public/utils/unknown-route.js';
-import { createNavigate, unlessAborted } from '../public/utils/router-navigate.js';
+import { unknownPathDetour, publicPathDetour, detourPaths } from '../public/utils/unknown-route.ts';
+import { createNavigate, unlessAborted } from '../public/utils/router-navigate.ts';
+import { createAccountDocument } from '../public/utils/account-document.ts';
 
 /** Routen wie in der Tabelle des Routers: Pfad, Anmeldepflicht, Modul. */
 export const HARNESS_ROUTES = Object.freeze([
@@ -70,9 +71,16 @@ export function createNavigateHarness({
   failRender = null,
   routes = HARNESS_ROUTES,
 } = {}) {
+  /** Die vollen Laden, die ein anderes Konto ausloest. @type {string[]} */
+  const loaded = [];
   /** Was nach aussen sichtbar wurde, in der Reihenfolge des Geschehens. */
-  const log = { rendered: [], swapped: [], history: [], toasts: [], leaveAsked: [], authCalls: 0, unreachable: [], forgotten: 0, offlineSessions: [], reminders: 0, push: 0, nav: [], renderStarted: [] };
+  const log = { rendered: [], swapped: [], history: [], toasts: [], leaveAsked: [], authCalls: 0, unreachable: [], forgotten: 0, offlineSessions: [], reminders: 0, push: 0, nav: [], renderStarted: [], locked: 0, loaded };
   let shell = false;
+  // Die echte Entscheidung (utils/account-document.ts).
+  const accountDocument = createAccountDocument({
+    clear: async () => {}, lock: () => { log.locked += 1; }, open: (path) => { loaded.push(path); },
+  });
+  accountDocument.claim(user, '/');
 
   const env = {
     // ── Zustand des Routers ──
@@ -94,7 +102,7 @@ export function createNavigateHarness({
     publicPathDetour,
     detourPaths,
     // Wie im Router: die Rechte kommen mit der Anmeldung (`auth.me()` setzt
-    // sie), davor ist alles offen - public/permissions.js gibt ohne Eintrag frei.
+    // sie), davor ist alles offen - public/permissions.ts gibt ohne Eintrag frei.
     canAccessNavModule: (module) => (env.currentUser ? canAccess(module) : true),
     // ── Browser ──
     location: { search: '', hash: '', ...location },
@@ -146,9 +154,15 @@ export function createNavigateHarness({
     initPush: () => { log.push += 1; },
     // Kaltstart aus dem Abzug (#2293): mitschreiben, wer gerade ungeprueft ist.
     holdOfflineSession: () => { log.offlineSessions.push(env.currentUser); },
+    claimDocument: accountDocument.claim,
+    documentLeft: accountDocument.isLeft,
     // ── Seite ──
     rememberScrollPosition: () => {},
     scrollPositionFor: () => 0,
+    /**
+     * @param {any} route @param {string|null} _previousPath @param {number} _scrollTarget
+     * @param {{ signal?: AbortSignal|null, onSwap?: (() => void)|null }} [options]
+     */
     renderPage: async (route, _previousPath, _scrollTarget, { signal = null, onSwap = null } = {}) => {
       // Wie viele Navigationsstaende vor dem Laden schon gesetzt waren (R22, D1).
       log.renderStarted.push({ path: route.path, nav: log.nav.length });

@@ -6,7 +6,7 @@
  */
 
 import type { mountMasterDetail } from '/utils/master-detail.ts';
-import type { createPageFab } from '/utils/fab.js';
+import type { createPageFab } from '/utils/fab.ts';
 
 type Visibility = 'private' | 'family';
 

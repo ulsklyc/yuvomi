@@ -63,7 +63,7 @@
  *    aus: kein `wireSwipeRows()`, kein `makeSortable()`, keine `drop`-Listener.
  *    Ein Riegel im Ende-Handler reicht nicht - dann ist die Zeile schon
  *    verschoben oder weggewischt, bevor jemand fragt. Vorbild ist
- *    `components/document-attach.js`: ohne Hochladen-Recht haengt am Feld kein
+ *    `components/document-attach.ts`: ohne Hochladen-Recht haengt am Feld kein
  *    `drop`.
  *
  * 4. WANDTABLETT: eine Ausnahme, die ERLAUBNIS steuert, kommt nur aus
@@ -88,7 +88,7 @@
  *    hinein. Dieselbe Regel fuer jede weitere Stelle: zwei Bedeutungen unter
  *    einem Namen sind ein Rueckfall, der beim naechsten Umbau passiert.
  *
- * 7. KATEGORIE-VERWALTER (`components/category-manager.js`): der AUFRUFER
+ * 7. KATEGORIE-VERWALTER (`components/category-manager/index.ts`): der AUFRUFER
  *    versteckt den Ausloeser mit seinem `readOnly()`, die Komponente fragt
  *    nicht selbst. Jeder `basePath` gehoert dem Modul der Seite, die ihn
  *    oeffnet (der Guard in der Suite haelt das), also ist die Frage dieselbe,
@@ -146,7 +146,7 @@
  *    in den Gruppenkopf (entschieden am 21.09.2026 fuer #1352).
  */
 
-import { moduleAccess } from '/permissions.js';
+import { moduleAccess } from '/permissions.ts';
 
 /**
  * Kopie von `SCOPE_MODULES` aus server/scopes.js - Reihenfolge und Inhalt

@@ -214,7 +214,7 @@ export async function pickShiftIcon(button: Element): Promise<void> {
   const form = button.closest('form') as (HTMLFormElement & { elements: Record<string, HTMLInputElement> }) | null;
   const hidden = form?.elements?.icon;
   if (!hidden) return;
-  const { openIconPicker } = await import('/components/icon-picker.js');
+  const { openIconPicker } = await import('/components/icon-picker.ts');
   const chosen = await openIconPicker(hidden.value || null, { owner: button });
   if (chosen === undefined) return;
   hidden.value = chosen ?? '';

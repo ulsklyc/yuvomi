@@ -117,7 +117,7 @@ Third-party modules declare intent; they do not implement geometry:
 }
 ```
 
-The router applies the declaration (`mountExtensionPage` in `public/router.js`): the
+The router applies the declaration (`mountExtensionPage` in `public/shell/router/render-page.ts`): the
 `container` handed to the module's `render()` is the `.app-page--<composition>` root,
 `data-page-width` refines `--page-measure` inside the measured modes, and `context.page`
 carries the normalized values. A module renders header and body into that root; it does not
@@ -273,7 +273,7 @@ Enforced in [`test/test-frontend-audit.js`](../test/test-frontend-audit.js):
 | PAGE-020 | One outer edge per module: no tab switches `--page-measure` or a header modifier, and a page using `.page-columns` declares `dashboard` and the container |
 
 **Scope: every page behind the app shell.** The audit derives that set from
-`public/router.js` rather than from a list somebody has to remember: a route with
+`public/shell/router/routes.ts` rather than from a list somebody has to remember: a route with
 `requiresAuth: false` renders without navigation and is outside the contract, and
 everything else is inside it. A page added tomorrow is covered on the day it gets
 a route, without anyone adding it anywhere.

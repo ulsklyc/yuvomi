@@ -16,7 +16,7 @@ import {
   fastingHistoryQuery,
   fastingStatsQuery,
   shouldLoadFastingStats,
-} from '../public/utils/health-fasting.js';
+} from '../public/utils/health-fasting.ts';
 import { withLocales } from './i18n-env.js';
 
 test('journal filters stay out of stats requests and completion hints name their calendar', () => {
@@ -369,7 +369,7 @@ test('fasting picks the person with the shared health pill, not a full-width nat
  * und den rohen tzid je Zeile, der Filter zwei native Datumsfelder und den
  * Hinweis „Zeitzone des Haushalts - Europe/Berlin". */
 test('R14 P3: ohne ein einziges Fasten EIN Leerzustand - keine Statistik, kein Filter', async () => {
-  const { fastingSections } = await import('../public/utils/health-fasting.js');
+  const { fastingSections } = await import('../public/utils/health-fasting.ts');
   const leer = fastingSections({ active: null, stats: { allTime: { count: 0 } }, statsError: false, rows: [], filtered: false });
   assert.deepEqual(leer, { stats: false, history: false, empty: true });
   const laeuft = fastingSections({ active: { id: 1 }, stats: { allTime: { count: 0 } }, statsError: false, rows: [], filtered: false });

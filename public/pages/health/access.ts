@@ -4,7 +4,7 @@
  */
 
 import { api } from '/api.js';
-import { canUseFasting, isNavModuleReadOnly } from '/permissions.js';
+import { canUseFasting, isNavModuleReadOnly } from '/permissions.ts';
 import { healthState } from './state.ts';
 import { isOwnCycleView } from './views/cycle-model.ts';
 import { takeStartPreferences } from '/shell/navigation.ts';

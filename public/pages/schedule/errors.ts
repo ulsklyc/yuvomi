@@ -3,9 +3,9 @@
  */
 
 import { api } from '/api.js';
-import { errorSentence, isAlreadyDeleted, isGone } from '/utils/friendly-error.js';
+import { errorSentence, isAlreadyDeleted, isGone } from '/utils/friendly-error.ts';
 import { scheduleHooks } from './state.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 // DER SATZ DER APP, NIE DER DES SERVERS (#1909). Bis dahin ordnete diese
 // Seite drei Texte des Servers an ihrem WORTLAUT einem Satz zu (S-02) und

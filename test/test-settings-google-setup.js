@@ -1,7 +1,7 @@
 /**
  * Tests: die Google-Karte fuehrt durch die Einrichtung, solange die
  *        OAuth-Zugangsdaten fehlen (#2221)
- * Modul: /public/settings/pages/sync-calendar.js  (buildGoogleProvider,
+ * Modul: /public/settings/pages/sync-calendar.ts  (buildGoogleProvider,
  *        buildGoogleSetupGuide, googleAcceptsRedirect)
  *
  * DIE LAGE: Ohne GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET und GOOGLE_REDIRECT_URI
@@ -26,7 +26,7 @@ Object.defineProperty(MiniElement.prototype, 'childElementCount', {
   get() { return this.childNodes.filter((n) => n instanceof MiniElement).length; },
 });
 
-const { __test } = await import('../public/settings/pages/sync-calendar.js');
+const { __test } = await import('../public/settings/pages/sync-calendar.ts');
 
 const admin = { id: 1, role: 'admin' };
 const member = { id: 2, role: 'member' };
@@ -101,6 +101,7 @@ test('#2221: welche Rueckrufadresse Google annimmt', () => {
 
 test('#2221: Kopieren meldet nur Erfolg, wenn wirklich kopiert wurde (http ohne Zwischenablage)', async () => {
   const copy = __test.copyFieldValue;
+  /** @returns {any} */
   const field = () => ({ value: 'http://192.168.1.20:3000/api/v1/calendar/google/callback', focus() {}, select() { this.selected = true; } });
   const setNavigator = (value) => Object.defineProperty(globalThis, 'navigator', { value, configurable: true, writable: true });
   const savedNavigator = globalThis.navigator;

@@ -13,16 +13,16 @@ import { advancedSectionTemplate } from '../ui-parts.ts';
 import { scheduleUndoableDelete } from '/utils/ux.js';
 import { todayKey } from '/shared/date.ts';
 import { openModal, reportFieldErrors, constraintErrors, refocusAfterRender, dialogInitialFocus, type DialogHandle } from '/components/modal.js';
-import { errorSentence, isGone } from '/utils/friendly-error.js';
-import { intervalMonthsToInput, intervalInputToMonths } from '/utils/health-prevention.js';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { errorSentence, isGone } from '/utils/friendly-error.ts';
+import { intervalMonthsToInput, intervalInputToMonths } from '/utils/health-prevention.ts';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { healthHooks } from '../state.ts';
 import { defaultVisibility, ownerField, readOnly } from '../access.ts';
 import { loadPreventionTypes, prevention } from '../views/prevention-model.ts';
 import { commitPendingDelete, markPendingDelete, pendingDeletes } from '../undo-delete.ts';
 import { reportError, restoreOrReload } from '../reload.ts';
 import type { PreventionRecordRow } from '../types.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 /** Der Fehlerkoerper, den api.js im catch wirft (Envelope aus status/data). */
 interface ApiErrorLike {

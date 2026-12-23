@@ -14,7 +14,7 @@ import Database from 'better-sqlite3-multiple-ciphers';
 import * as core from '../public/vendor/libphonenumber/core.min.mjs';
 import {
   __primePhoneLib, formatPhoneDisplay, toTelHref, isPlausiblePhone, countryFromRegion,
-} from '../public/utils/phone.js';
+} from '../public/utils/phone.ts';
 import { toE164, defaultCountryFromConfig, countryFromRegion as srvCountryFromRegion } from '../server/utils/phone.js';
 import { MIGRATIONS, _setTestDatabase, _resetTestDatabase } from '../server/db.js';
 import { parseAndMergeContact } from '../server/services/cardav-sync.js';

@@ -7,7 +7,7 @@ import * as db from '../../db.js';
 import { withTx } from '../../db/tx.ts';
 import { hashPassword, normalizePassword } from '../../utils/password.js';
 import { collectErrors, date as validateDate, id as validateId, str, MAX_TEXT, MAX_TITLE } from '../../api/formats.ts';
-import { isAdminRequest } from '../../middleware/require-admin.js';
+import { isAdminRequest, isScopedCredential, refuseScopedCredential, sendScopeRefused } from '../../middleware/require-admin.js';
 import { documentViewer } from '../../services/document-links.js';
 import { nextRunNotBefore } from '../../services/split-expenses-scheduler.js';
 import { usableBookingSql } from '../../services/split-expenses.js';
@@ -45,7 +45,7 @@ function registerGroupCrudRoutes(router: any) {
     const restrictedGroupId = guest?.groupId ?? null;
     const isGuest = guest ? 1 : 0;
     const balances = db.get().prepare(`
-    SELECT l.currency, l.user_id, u.display_name, SUM(l.amount_minor) AS net_minor
+    SELECT l.currency, l.user_id, u.display_name, TOTAL(l.amount_minor) AS net_minor
     FROM expense_ledger_entries l
     JOIN expense_group_members gm ON gm.group_id = l.group_id AND gm.user_id = @uid
     JOIN expense_groups g ON g.id = l.group_id AND g.status = 'active'
@@ -342,6 +342,8 @@ function registerGroupMemberRoutes(router: any) {
       const known = db.get().prepare('SELECT family_user_id FROM contacts WHERE id = ?').get(vContactId.value);
       if (!known) return res.status(404).json({ error: 'Contact not found.', code: 404 });
       if (!known.family_user_id) {
+        // Ein neues Konto ueberlebt das Token: nicht mit einem eingeschraenkten.
+        if (isScopedCredential(req)) return sendScopeRefused(res);
         // Ein freier Kontakt bekommt ein Konto: `userFromContact()` setzt
         // `family_user_id` und schreibt Name, Telefon und E-Mail ueber
         // `syncGuestArtifacts()`; ab da spiegelt das Konto den Kontakt. Das
@@ -402,7 +404,7 @@ function registerGroupMemberRoutes(router: any) {
 }
 
 function registerGroupGuestRoutes(router: any) {
-  router.post('/groups/:id/guests', validateRequest(), async (req: any, res: any) => {
+  router.post('/groups/:id/guests', refuseScopedCredential, validateRequest(), async (req: any, res: any) => {
     const groupId = pathId(req);
     if (!requireGroupAccess(groupId, req)) return res.status(404).json({ error: 'Group not found.', code: 404 });
     if (!canManageGroup(groupId, req)) return res.status(403).json({ error: 'Not authorized.', code: 403 });

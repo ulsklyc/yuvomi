@@ -9,20 +9,20 @@ import { t } from '/i18n.js';
 import { esc, REQUIRED_MARK } from '/utils/html.ts';
 import { USER_COLOR_DEFAULT } from '/utils/color.ts';
 import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.ts';
-import { installPopoverMenus } from '/utils/popover-menu.js';
-import { rowMenuHtml } from '/utils/row-action.js';
+import { installPopoverMenus } from '/utils/popover-menu.ts';
+import { rowMenuHtml } from '/utils/row-action.ts';
 import { emptyStateHTML } from '/utils/empty-state.ts';
-import { errorSentence, isAlreadyDeleted, isGone } from '/utils/friendly-error.js';
+import { errorSentence, isAlreadyDeleted, isGone } from '/utils/friendly-error.ts';
 import { overlayHost } from '/utils/overlay-host.ts';
-import { isPermAdmin, moduleAccess } from '/permissions.js';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { isPermAdmin, moduleAccess } from '/permissions.ts';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { calHooks, state } from './state.ts';
 import type { CalendarLocalCalendar } from './state.ts';
 import { sameColor } from './constants.ts';
 import { loadLocalCalendars } from './data.ts';
 import type { ApiErrorLike } from './series-scope.ts';
 import { navigate } from '/shell/navigation.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 import { localCalendarDisplayName } from './filters-model.ts';
 
 /** The answer of the calendar sheet: the name and the colour the user chose. */

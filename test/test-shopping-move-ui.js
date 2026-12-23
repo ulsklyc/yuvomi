@@ -20,7 +20,7 @@ import assert from 'node:assert/strict';
 import { markupOf, mountedMarkup } from './lit-markup.js';
 import { html } from 'lit-html';
 import { foreign } from '../public/utils/lit-draw.ts';
-import { formRowsHtml, formRowHtml } from '../public/utils/form-row.js';
+import { formRowsHtml, formRowHtml } from '../public/utils/form-row.ts';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };

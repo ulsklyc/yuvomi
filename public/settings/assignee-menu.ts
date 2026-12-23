@@ -20,14 +20,14 @@
  * around the sync tick. A click on the padding of a panel inside it would have
  * toggled the calendar.
  *
- * Dependencies: /i18n.js, /utils/popover-menu.js, /settings/family-users.ts,
- * /components/user-multi-select.js.
+ * Dependencies: /i18n.js, /utils/popover-menu.ts, /settings/family-users.ts,
+ * /components/user-multi-select.ts.
  */
 
 import { t } from '/i18n.js';
-import { installPopoverMenus } from '/utils/popover-menu.js';
+import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { loadFamilyUsers } from '/settings/family-users.ts';
-import { sharedSurname } from '/components/user-multi-select.js';
+import { sharedSurname } from '/components/user-multi-select.ts';
 
 type AssigneeMenuOptions = {
   currentIds: number[];

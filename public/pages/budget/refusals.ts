@@ -4,9 +4,9 @@
 
 import { reportFieldError } from '/components/modal.js';
 import { t } from '/i18n.js';
-import { errorSentence, loadErrorSentence } from '/utils/friendly-error.js';
+import { errorSentence, loadErrorSentence } from '/utils/friendly-error.ts';
 import { amountFieldError } from '/utils/amount-field.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 /**
  * Weist einen Betrag zurueck, den der Server nicht annaehme, und nennt den
@@ -36,7 +36,7 @@ const LOAN_SAVE_FAILED = 'budget.loanSaveFailed';
  * (server/routes/budget/loans.js). Hier steht, an welches Feld die Absage
  * gehoert und welcher Satz der Oberflaeche sie sagt - bis dahin kam der
  * englische Satz des Servers als Toast, in jeder Sprache. Dieselbe Mechanik wie
- * in category-manager.js und shopping.js: die Seite liest ihren Grund selbst;
+ * in category-manager.ts und shopping.js: die Seite liest ihren Grund selbst;
  * REFUSAL_MESSAGES fuehrt nur, was fuer jede Seite dasselbe heisst.
  *
  * Mehrere Felder = das erste, das gerade sichtbar ist (ohne Zins die

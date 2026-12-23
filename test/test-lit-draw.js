@@ -35,7 +35,7 @@ import { html } from 'lit-html';
 import { FakeDocument, FakeElement } from './fake-dom.js';
 import { draw, elementsOf } from '../public/utils/lit-draw.ts';
 import { deferredReveal } from '../public/utils/swipe-reveal.ts';
-import { REVEAL_ATTR, deferredRevealHtml } from '../public/utils/swipe-row.js';
+import { REVEAL_ATTR, deferredRevealHtml } from '../public/utils/swipe-row.ts';
 
 /** @type {any[]} */
 let scopes = [];

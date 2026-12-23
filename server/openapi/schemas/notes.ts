@@ -76,7 +76,7 @@ export const notesSchemas = {
     required: ['order'],
     properties: {
       // Ziffern-Text auch: die geteilte Kategorie-Verwaltung
-      // (public/components/category-manager.js) schickt ihre Schluessel als Text.
+      // (public/components/category-manager/index.ts) schickt ihre Schluessel als Text.
       order: {
         type: 'array',
         maxItems: MAX_ORDER_ROWS,

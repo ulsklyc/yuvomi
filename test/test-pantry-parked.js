@@ -49,7 +49,7 @@ async function parkBehindUndo({ debounceOpen = false, user = /** @type {number |
 }
 
 /** The entry a step parked behind the undo of 30 leaves, without its time. */
-const PARKED_BEHIND_UNDO = { batch: BUTTER_ID, base: 220, net: -100, booking: { kind: 'undo', amount: 30 }, unit: 'g', user: 4 };
+const PARKED_BEHIND_UNDO = { batch: BUTTER_ID, base: 220, baseVersion: 2, net: -100, booking: { kind: 'undo', amount: 30 }, unit: 'g', user: 4 };
 
 test('#3339/3: pagehide with an undo in front of the step parks it, with ids, amounts and the unit only', async () => {
   for (const debounceOpen of [false, true]) {
@@ -87,9 +87,9 @@ test('#3339/3: the page lives on (back from the background): the step goes out a
  * @param {number} quantity
  * @param {Record<string, unknown>} [over]
  */
-async function nextLoad(quantity, over = {}) {
-  const page = stage(220);
-  const server = stubServer(quantity);
+async function nextLoad(quantity, over = {}, version = 3) {
+  const page = stage(220, 2);
+  const server = stubServer(quantity, version);
   P.setUserForTest(4);
   storage.set(OUTBOX, JSON.stringify([{ ...PARKED_BEHIND_UNDO, at: 1_000_000, page: 'an-earlier-load', ...over }]));
   await P.loadPantry();
@@ -238,7 +238,7 @@ test('#3339/3: a stock unknown in front of the step: a notice is parked, and the
     assert.deepEqual(parked(), []);
     cleanup();
 
-    const next = await nextLoad(250, { notice: true, base: undefined, net: undefined, booking: undefined, unit: undefined });
+    const next = await nextLoad(250, { notice: true, base: undefined, baseVersion: undefined, net: undefined, booking: undefined, unit: undefined });
     P.replayParkedSteps(1_000_000 + 60_000);
     await drain();
     assert.deepEqual(next.server.log, [], 'a notice writes nothing, even where the stock would fit');
@@ -255,8 +255,8 @@ test('#3339/3: render() takes the signed-in user from the router: a step parked 
   const pantry = await import('../public/pages/pantry/index.ts');
   /** @param {number} userId */
   const openAs = async (userId) => {
-    stage(220);
-    const server = stubServer(250);
+    stage(220, 2);
+    const server = stubServer(250, 3);
     storage.set(OUTBOX, JSON.stringify([{ ...PARKED_BEHIND_UNDO, at: 1_000_000, page: 'an-earlier-load' }]));
     mock.timers.enable({ apis: ['Date'], now: 1_000_000 + 60_000 });
     // The page draws with lit-html: it stands in lit's own document.
@@ -601,5 +601,62 @@ test('#3417: next load, parked steps of several batches fall: the one message th
     } finally {
       cleanup();
     }
+  }
+});
+
+test('#3388: ABA in the outbox: undo landed, another device took 30 and put 30 back (same stock 250, higher version) -> nothing is written, user hears it', async () => {
+  try {
+    // baseVersion was 2 -> undo alone leaves version 3; another device's -30 and +30 leave version 5.
+    const { page, server } = await nextLoad(250, {}, 5);
+    P.replayParkedSteps(1_000_000 + 60_000);
+    await drain();
+    assert.deepEqual(server.log, [], 'ABA is rejected by the version check');
+    assert.equal(butter().quantity, 250);
+    assert.equal(butter().version, 5);
+    assert.deepEqual(parked(), []);
+    assert.equal(page.toasts.length, 1);
+    assert.equal(page.toasts[0].msg, 'pantry.parkedStepDropped{"name":"Butter"}');
+    assert.equal(page.toasts[0].type, 'warning');
+  } finally {
+    cleanup();
+  }
+});
+
+test('#3388: another device changes the batch between GET /pantry and the parked replay PATCH: server answers 409, nothing is overwritten, list reloads and user hears it', async () => {
+  try {
+    const { page, server } = await nextLoad(250, {}, 3);
+    const held = gate();
+    server.hold.patch = held;
+    P.replayParkedSteps(1_000_000 + 60_000);
+    await until(() => server.open === 1, 'the parked replay PATCH to be sent');
+    // Another device took 40 between GET /pantry and the replay PATCH.
+    server.quantity = 210;
+    server.version = 4;
+    held.release();
+    await until(() => page.toasts.length === 1 && server.reads.length === 2 && quiet(server)(), 'the 409 and reload');
+    await drain();
+    assert.deepEqual(server.log, ['patch 150 keepalive (409)'], 'server refused the stale replay');
+    assert.equal(server.quantity, 210);
+    assert.equal(butter().quantity, 210);
+    assert.equal(butter().version, 4);
+    assert.equal(page.toasts[0].msg, 'pantry.parkedStepDropped{"name":"Butter"}');
+    assert.equal(page.toasts[0].type, 'warning');
+    assert.deepEqual(parked(), []);
+  } finally {
+    cleanup();
+  }
+});
+
+test('#3388: a legacy parked entry without baseVersion stays backwards-compatible and still guards its replay PATCH with the loaded version', async () => {
+  try {
+    const { page, server } = await nextLoad(250, { baseVersion: undefined }, 7);
+    P.replayParkedSteps(1_000_000 + 60_000);
+    await until(() => server.log.length === 1 && quiet(server)(), 'the legacy entry to replay');
+    assert.deepEqual(server.log, ['patch 150 keepalive']);
+    assert.equal(butter().quantity, 150);
+    assert.equal(butter().version, 8);
+    assert.deepEqual(page.toasts, []);
+  } finally {
+    cleanup();
   }
 });

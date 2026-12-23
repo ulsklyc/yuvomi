@@ -6,7 +6,7 @@
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { todayKey } from '/shared/date.ts';
-import { ACTIVITY_TYPES } from '/utils/health-activity.js';
+import { ACTIVITY_TYPES } from '/utils/health-activity.ts';
 import type { ActivityState } from '../types.ts';
 
 // ========================================================
