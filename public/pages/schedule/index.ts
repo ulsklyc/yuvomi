@@ -172,7 +172,9 @@ export async function render(container: HTMLElement, { user, signal }: { user?: 
   try {
     await load();
   } catch (error) {
-    if (scheduleMod.root !== container) return;
+    // Left while it waited: the router empties this page only with the swap, so an error drawn
+    // now would stand under the address of the next one until that has loaded.
+    if (scheduleMod.root !== container || signal?.aborted) return;
     scheduleMod.loadFailed = true;
     const shownView = scheduleViewFromPath(window.location?.pathname ?? '') ?? scheduleMod.activeView;
     draw(container, html`<div class="schedule-page app-page app-page--full" data-composition="full">

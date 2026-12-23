@@ -55,7 +55,7 @@ import {
   shouldApplySubdivisionResponse,
 } from '../public/settings/pages/modules-calendar.ts';
 import { persistCurrencySelection } from '../public/settings/currency.ts';
-import { currencyName, currencyShortLabel } from '../public/components/currency-select.ts';
+import { selectBudget, selectUnits } from './select-budget.js';
 import { CURRENCY_CODES } from '../public/shared/currency-codes.ts';
 import {
   hasValidWeatherCoords,
@@ -217,43 +217,12 @@ test('settings registry is immutable', () => {
   assert.equal(SETTINGS_LEAVES.every(Object.isFrozen), true);
 });
 
-test('personal settings leaf modules import without browser globals', async () => {
-  const modules = await Promise.all([
-    import('/settings/pages/personal-account.ts'),
-    import('/settings/pages/personal-appearance.ts'),
-    import('/settings/pages/personal-device.ts'),
-    import('/settings/pages/personal-weather.ts'),
-    import('/settings/pages/personal-calendar.ts'),
-  ]);
-
-  for (const module of modules) {
-    assert.equal(typeof module.render, 'function');
-  }
-});
-
-test('sign out other devices names the rate limit instead of a generic failure (#1354)', async () => {
-  // Review zu #1423: ein 429 las sich wie "fehlgeschlagen", obwohl nur zu
-  // schnell geklickt wurde - die Seite muss sagen, dass Warten hilft.
-  const { logoutOthersErrorText } = await import('/settings/pages/personal-account.ts');
-  assert.equal(typeof logoutOthersErrorText, 'function');
-  assert.equal(logoutOthersErrorText({ status: 429 }), 'settings.otherSessionsTooManyAttempts');
-  assert.equal(logoutOthersErrorText({ status: 500 }), 'settings.otherSessionsError');
-  assert.equal(logoutOthersErrorText(new Error('offline')), 'settings.otherSessionsError');
-
-  // Der Klick-Handler nimmt genau diese Funktion - sonst misst der Fall oben
-  // eine Funktion, die niemand aufruft.
-  const source = await readFile(new URL('../public/settings/pages/personal-account.ts', import.meta.url), 'utf8');
-  assert.match(source, /catch \(error\) \{\s*showError\(errorBox, logoutOthersErrorText\(error\)\);/);
-});
-
-test('Gravatar: der Knopf steht im Bild-Editor, gesperrt ohne gespeicherte Adresse, frei mit ihr', async () => {
+test('Gravatar: nur eine einzelne, vollstaendige gespeicherte Adresse gibt den Knopf frei', async () => {
   // Der Server hasht die GESPEICHERTE Adresse; was im Feld steht, kennt er
   // nicht. Darum entscheidet das geladene Profil, nicht die Eingabe - und die
   // Sperre ist aria-disabled, damit der Knopf per Tastatur erreichbar bleibt
   // und die Hinweiszeile sagt, warum er noch nichts tut.
-  const { __test, hasSavedEmail } = await import('/settings/pages/personal-account.ts');
-  const { avatarEditorHtml, gravatarHintText } = __test;
-  assert.equal(typeof avatarEditorHtml, 'function');
+  const { hasSavedEmail } = await import('/settings/pages/personal-account.ts');
 
   assert.equal(hasSavedEmail({ email: 'a@b.de' }), true);
   // Dieselbe Regel wie memberEmail() auf dem Server: eine Liste oder ein
@@ -262,77 +231,6 @@ test('Gravatar: der Knopf steht im Bild-Editor, gesperrt ohne gespeicherte Adres
     { email: 'a@x.de, b@y.de' }, { email: 'a@x.de b@y.de' }, { email: 'a@@b.de' }, { email: '@b.de' }]) {
     assert.equal(hasSavedEmail(user), false, JSON.stringify(user));
   }
-
-  const buttonOf = (html) => html.match(/<button[^>]*id="profile-avatar-gravatar"[^>]*>/)?.[0] ?? '';
-  // Ohne gravatarAvailable vom Server (Betreiber hat GRAVATAR_BASE_URL nicht
-  // gesetzt, Konto ist kein Mitglied, oder /auth/me schlug fehl) gibt es den
-  // Knopf nicht - auch nicht gesperrt.
-  assert.doesNotMatch(avatarEditorHtml({ display_name: 'Ada', email: 'ada@example.org' }), /profile-avatar-gravatar/);
-  assert.doesNotMatch(avatarEditorHtml({ email: 'ada@example.org' }, { gravatarAvailable: false }), /profile-avatar-gravatar/);
-  const on = { gravatarAvailable: true };
-  const locked = buttonOf(avatarEditorHtml({ display_name: 'Ada', email: null }, on));
-  assert.ok(locked, 'der Knopf existiert');
-  assert.match(locked, /aria-disabled="true"/);
-  assert.match(locked, /aria-describedby="profile-gravatar-hint"/);
-  assert.doesNotMatch(locked, /\sdisabled[\s>]/, 'aria-disabled statt disabled: erreichbar bleiben');
-  assert.equal(gravatarHintText({ email: null }), 'settings.gravatarNeedsEmail');
-
-  const free = buttonOf(avatarEditorHtml({ display_name: 'Ada', email: 'ada@example.org' }, on));
-  assert.ok(free);
-  assert.doesNotMatch(free, /aria-disabled/);
-  // Der Hinweis nennt die Adresse, die gehasht wird (der Stub von t() haengt
-  // die Parameter als JSON an).
-  // Und er nennt den Dienst, den der Betreiber eingetragen hat (#1791-Folge):
-  // der Host kommt vom Server, nie als fester Name aus dem Satz. Ohne Host
-  // (Basis-URL falsch gesetzt) nennt der Satz keinen Dienst.
-  assert.equal(gravatarHintText({ email: ' ada@example.org ' }, 'seccdn.libravatar.org'), 'settings.gravatarHint{"email":"ada@example.org","host":"seccdn.libravatar.org"}');
-  assert.equal(gravatarHintText({ email: ' ada@example.org ' }), 'settings.gravatarHintUnnamed{"email":"ada@example.org"}');
-  assert.equal(gravatarHintText({ email: null }, 'gravatar.com'), 'settings.gravatarNeedsEmail');
-
-  // R24 (`.media-picker`): Gravatar ist ein kleiner Textknopf mit Symbol und
-  // Wort; die Scheibe ist die Bildwahl (Abzeichen), Entfernen steht als Text
-  // nur mit Bild, kein Stift und kein nackter Papierkorb mehr daneben.
-  assert.match(free, /class="btn btn--secondary btn--sm"/);
-  const editor = avatarEditorHtml({ email: 'ada@example.org' }, on);
-  assert.match(editor, /id="profile-avatar-gravatar"[^]*?data-lucide="cloud-download"[^]*?settings\.gravatarUse/);
-  assert.match(editor, /<span class="media-picker">\s*<button type="button" class="settings-avatar-button" id="profile-avatar-preview"[^]*?<\/button>\s*<span class="media-picker__badge"/);
-  assert.doesNotMatch(editor, /profile-avatar-edit|settings-avatar-action(?!s)/);
-  assert.match(editor, /id="profile-avatar-remove" hidden>/, 'ohne Bild kein Entfernen');
-  assert.doesNotMatch(avatarEditorHtml({ email: 'ada@example.org', avatar_data: 'data:image/png;base64,AA' }, on), /id="profile-avatar-remove" hidden/);
-});
-
-test('Gravatar: die Hinweiszeile kommt leer aus dem HTML und wird als Text gefuellt - die Adresse steht woertlich da', async () => {
-  const { __test } = await import('/settings/pages/personal-account.ts');
-  const { gravatarHintHtml, fillGravatarHint } = __test;
-  assert.equal(gravatarHintHtml(false), '', 'ohne Freigabe keine Hinweiszeile');
-  assert.equal(gravatarHintHtml(true), '<p class="form-hint" id="profile-gravatar-hint"></p>', 'leer: gefuellt wird nur ueber textContent');
-
-  // Die Adresse kommt von einer Kontaktkarte, die andere Mitglieder bearbeiten
-  // koennen. Sie darf nie als HTML gelesen werden - und auch nicht doppelt
-  // escapet als "&amp;" im Satz stehen.
-  const element = { textContent: '' };
-  fillGravatarHint(element, { email: '<b>&x@y.de' });
-  assert.ok(element.textContent.includes('<b>&x@y.de'), element.textContent);
-  assert.doesNotMatch(element.textContent, /&amp;|&lt;/);
-  fillGravatarHint(element, { email: null });
-  assert.equal(element.textContent, 'settings.gravatarNeedsEmail');
-  fillGravatarHint(null, { email: 'a@b.de' }); // ohne Element kein Fehler
-
-  // Die Verdrahtung: render() liest gravatarAvailable aus auth.me() und nur
-  // bei true; die Seite schreibt den Hinweis nie per innerHTML, und nach dem
-  // Speichern des Profils zieht er mit (syncGravatarButton).
-  const source = await readFile(new URL('../public/settings/pages/personal-account.ts', import.meta.url), 'utf8');
-  assert.match(source, /gravatarAvailable = response\?\.gravatarAvailable === true;/);
-  // Der Host reist denselben Weg: aus auth.me() in bindEvents() und von dort
-  // in Hinweis und Fehlersatz.
-  assert.match(source, /gravatarHost = gravatarAvailable && typeof response\?\.gravatarHost === 'string' \? response\.gravatarHost : '';/);
-  assert.match(source, /\}, \{ gravatarHost \}\);/);
-  assert.match(source, /\$\{gravatarHintHtml\(gravatarAvailable\)\}/);
-  assert.match(source, /\$\{avatarEditorHtml\(user, \{ gravatarAvailable \}\)\}/);
-  assert.doesNotMatch(source, /gravatarHint[A-Za-z]*\.innerHTML|esc\(gravatarHintText/);
-  const sync = source.slice(source.indexOf('const syncGravatarButton = () => {'), source.indexOf('const labelGravatarButton'));
-  assert.match(sync, /fillGravatarHint\(gravatarHint, user, gravatarHost\)/);
-  assert.match(sync, /\n  syncGravatarButton\(\);/, 'beim Binden einmal gefuellt');
 });
 
 test('Gravatar: jeder Grund, den die Route nennen kann, hat seinen Satz, 429 liest sich als zu oft', async () => {
@@ -368,111 +266,6 @@ test('Gravatar: jeder Grund, den die Route nennen kann, hat seinen Satz, 429 lie
     gravatarErrorText({ status: 502, data: { reason: 'gravatar_unreachable' } }, 'seccdn.libravatar.org'),
     'settings.gravatarErrorUnreachable{"host":"seccdn.libravatar.org"}',
   );
-
-  // Der Klick-Handler: ruft die Route, nimmt genau diese Funktion, uebernimmt
-  // das gespeicherte Bild in Vorschau und Seitenleiste - und speichert NICHT
-  // noch einmal: der Server hat es schon, ein zweites Save waere eine Luege
-  // an den Nutzer ("ungespeichert").
-  const source = await readFile(new URL('../public/settings/pages/personal-account.ts', import.meta.url), 'utf8');
-  const start = source.indexOf("container.querySelector('#profile-avatar-gravatar')");
-  const end = source.indexOf("const profileForm = container.querySelector('#profile-form')");
-  assert.ok(start > 0 && end > start, 'der Handler steht vor dem Formular-Submit');
-  const handler = source.slice(start, end);
-  // Mitgeschickt wird die Adresse, die der Hinweis nennt (gravatarHintText:
-  // user.email.trim()) - die Route sagt 409, wenn der Server inzwischen eine
-  // andere fuehrt.
-  assert.match(handler, /api\.post\('\/auth\/me\/avatar\/gravatar', \{ email: user\.email\.trim\(\) \}\)/);
-  assert.match(source, /const email = user\.email\.trim\(\);\n  return host\n    \? t\('settings\.gravatarHint', \{ email, host \}\)/, 'Hinweis und Anfrage nennen dieselbe Adresse');
-  assert.match(handler, /showError\(profileError, gravatarErrorText\(error, gravatarHost\)\)/);
-  // EINE Ansage: die Fehlerzeile (role="alert") - kein Fehler-Toast daneben,
-  // sonst hoert die Vorlesehilfe den Satz zweimal.
-  assert.doesNotMatch(handler, /showToast\([^)]*'danger'\)/);
-  assert.equal((handler.match(/showToast\(/g) || []).length, 1, 'nur der Erfolgs-Toast');
-  assert.match(handler, /profileState\.avatarData = data\.avatar_data \?\? null/);
-  assert.match(handler, /new CustomEvent\('yuvomi:profile-changed'/);
-  assert.match(handler, /showToast\(t\('settings\.gravatarDone'\), 'success'\)/);
-  assert.match(handler, /t\('settings\.gravatarFetching'\)/);
-  assert.doesNotMatch(handler, /updateProfile|requestSubmit|\.submit\(/);
-  assert.doesNotMatch(handler, /innerHTML/);
-});
-
-test('sign out other devices: hint, status and buttons keep a token gap, an empty status none (#1423)', async () => {
-  // a11y-Audit zu #1423: zwischen Hinweis, Statuszeile und Knopfreihe standen
-  // 0 px. Der Status las sich als vierte Zeile des Hinweises, und der Fokusring
-  // des Knopfes lag auf dem Statustext.
-  const { otherSessionsCardHtml } = await import('/settings/pages/personal-account.ts');
-  assert.equal(typeof otherSessionsCardHtml, 'function', 'die Karte hat einen eigenen Baustein');
-  const html = otherSessionsCardHtml();
-  const classesOf = (id) => html.match(new RegExp(`<[^>]*id="${id}"[^>]*>`))?.[0]?.match(/class="([^"]*)"/)?.[1]?.split(/\s+/) ?? [];
-  assert.ok(classesOf('logout-others-status').includes('settings-sessions__status'), 'Statuszeile traegt ihre Klasse');
-  // Leer im Markup, damit `:not(:empty)` greift - schon ein Zeilenumbruch darin
-  // gaebe der leeren Zeile ihren Abstand.
-  assert.match(html, /id="logout-others-status"[^>]*><\/p>/);
-  const actions = html.match(/<div class="([^"]*)">\s*<button[^>]*id="logout-others-btn"/)?.[1]?.split(/\s+/) ?? [];
-  assert.ok(actions.includes('settings-sessions__actions'), 'Knopfreihe traegt ihre Klasse');
-
-  const css = await readFile(new URL('../public/styles/settings.css', import.meta.url), 'utf8');
-  const rules = [...eachRule(css)];
-  const marginTopOf = (selector) => {
-    const rule = rules.find((r) => r.selector.split(',').map((s) => s.trim()).includes(selector));
-    return rule?.body.match(/(?:^|;)\s*margin-top\s*:\s*([^;]+)/)?.[1]?.trim() ?? null;
-  };
-  assert.match(marginTopOf('.settings-sessions__status:not(:empty)') ?? '', /^var\(--space-\d+\)$/, 'Status: Abstand aus tokens.css');
-  assert.match(marginTopOf('.settings-sessions__actions') ?? '', /^var\(--space-\d+\)$/, 'Knopfreihe: Abstand aus tokens.css');
-  // Die LEERE Statuszeile bekommt keinen: keine Regel auf die blosse Klasse,
-  // die Hoehe oder Abstand setzt.
-  const bare = rules.filter((r) => r.selector.split(',').map((s) => s.trim()).includes('.settings-sessions__status'));
-  for (const rule of bare) assert.doesNotMatch(rule.body, /margin|padding|min-height|height/, rule.body);
-});
-
-test('two-factor card: every line and the button row keep a token gap, in every state (a11y leftovers)', async () => {
-  // a11y-Runde: in der 2FA-Karte standen Hinweis und Knopf mit 0 px
-  // untereinander, der Fokusring des Knopfes lag auf dem Hinweis. Dieselbe
-  // Loesung wie "Andere Geraete" (#1427): jede Zeile nach der ersten und die
-  // Knopfreihe tragen eine Klasse, deren Abstand aus tokens.css kommt.
-  const { twoFactorCardHtml } = await import('/settings/pages/personal-account.ts');
-  const states = [
-    { enabled: false, pending: false, recovery_remaining: 0, required: false },
-    { enabled: false, pending: false, recovery_remaining: 0, required: true },
-    { enabled: true, pending: false, recovery_remaining: 8, required: false },
-    { enabled: true, pending: false, recovery_remaining: 0, required: true },
-  ];
-  for (const state of states) {
-    const html = twoFactorCardHtml(state);
-    // Die Karte selbst, dann ihre Zeilen in Dokumentreihenfolge (p und div).
-    const [, ...lines] = [...html.matchAll(/<(p|div)\b[^>]*>/g)]
-      .map(([tag]) => ({ tag, classes: tag.match(/class="([^"]*)"/)?.[1]?.split(/\s+/) ?? [] }));
-    assert.ok(lines.length >= 3, `zu wenige Zeilen gelesen (${JSON.stringify(state)})`);
-    const [lead, ...rest] = lines;
-    assert.ok(lead.classes.includes('form-hint'), `die erste Zeile ist der Hinweis: ${lead.tag}`);
-    for (const { tag, classes } of rest) {
-      const expected = classes.includes('settings-form-actions') ? 'settings-2fa__actions' : 'settings-2fa__note';
-      assert.ok(classes.includes(expected), `${tag} ohne ${expected} (${JSON.stringify(state)})`);
-    }
-  }
-
-  // Die Codes-Ansicht: die Statuszeile steht NACH der Knopfreihe und ist leer,
-  // bis kopiert wurde; die Rueckfrage: Hinweis und Formular.
-  const source = await readFile(new URL('../public/settings/pages/personal-account.ts', import.meta.url), 'utf8');
-  const recovery = source.slice(source.indexOf('function renderRecoveryCodes'), source.indexOf('function askForCode'));
-  assert.match(recovery, /class="settings-form-actions settings-2fa__actions"/);
-  assert.match(recovery, /class="form-hint settings-2fa__note" id="two-factor-copy-status" role="status"><\/p>/,
-    'Statuszeile traegt ihre Klasse und bleibt leer im Markup');
-  const ask = source.slice(source.indexOf('function askForCode'));
-  // `novalidate` (Re-Critique 2026-10-17): der fehlende Code steht am Feld, nicht in einer Browser-Blase.
-  assert.match(ask, /<form id="two-factor-confirm-form" class="settings-form settings-2fa__form" novalidate>/);
-
-  const css = await readFile(new URL('../public/styles/settings.css', import.meta.url), 'utf8');
-  const rules = [...eachRule(css)];
-  const marginTopOf = (selector) => {
-    const rule = rules.find((r) => !r.at?.length && r.selector.split(',').map((s) => s.trim()).includes(selector));
-    return rule?.body.match(/(?:^|;)\s*margin-top\s*:\s*([^;]+)/)?.[1]?.trim() ?? null;
-  };
-  for (const selector of ['.settings-2fa__note:not(:empty)', '.settings-2fa__actions', '.settings-2fa__form']) {
-    assert.match(marginTopOf(selector) ?? '', /^var\(--space-\d+\)$/, `${selector}: Abstand aus tokens.css`);
-  }
-  const bare = rules.filter((r) => r.selector.split(',').map((s) => s.trim()).includes('.settings-2fa__note'));
-  for (const rule of bare) assert.doesNotMatch(rule.body, /margin|padding|min-height|height/, rule.body);
 });
 
 test('navigation settings leaf imports without browser globals and exports render', async () => {
@@ -2230,10 +2023,9 @@ test('Modulzeilen beschriften nur die Abweichung, nicht den Normalzustand', asyn
  * `.segmented` (panel.css) als radiogroup mit der geteilten Verhaltensschicht
  * (Pfeiltasten, Roving-Tabindex, aria-checked), und die eigene Optik ist weg.
  */
-test('Theme und Wochenstart sind das Segment der Shell, kein eigener Umschalter', async () => {
+test('Der Wochenstart ist das Segment der Shell, kein eigener Umschalter', async () => {
   const read = (path) => readFile(new URL(path, import.meta.url), 'utf8');
   for (const [path, id] of [
-    ['../public/settings/pages/personal-appearance.ts', 'theme-toggle'],
     ['../public/settings/pages/modules-calendar.ts', 'week-start-toggle'],
   ]) {
     const source = await read(path);
@@ -2387,44 +2179,6 @@ test('Uebersicht: die Nachfrist speichert beim Verlassen und mit Enter - ohne ei
 
 // ── #1516: Die Standard-Erinnerungsliste ohne freigegebene Liste und bei gescheiterter Abfrage ──
 
-/**
- * Der Abschnitt `personal-tasks` mit Fake-Flaechen: das Markup kommt als Text
- * an, was `createRetryState` als Knoten in die Karte haengt, landet in
- * `appended`, und jedes per Id gefragte Element merkt sich seine Listener.
- */
-function tasksDefaultsSheet() {
-  let html = '';
-  const appended = [];
-  const els = new Map();
-  const card = { appendChild(node) { appended.push(node); return node; } };
-  const el = (id) => {
-    if (!els.has(id)) {
-      const listeners = {};
-      els.set(id, {
-        id,
-        addEventListener(type, fn) { (listeners[type] ??= []).push(fn); },
-        async fire(type) {
-          const event = { type, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
-          for (const fn of listeners[type] ?? []) await fn(event);
-          return event;
-        },
-      });
-    }
-    return els.get(id);
-  };
-  return {
-    appended,
-    get html() { return html; },
-    replaceChildren() { html = ''; appended.length = 0; els.clear(); },
-    insertAdjacentHTML(_pos, markup) { html += markup; },
-    querySelector(sel) {
-      if (sel === '.settings-card') return html.includes('class="settings-card"') ? card : null;
-      const id = sel.match(/^#([\w-]+)$/)?.[1];
-      return id && html.includes(`id="${id}"`) ? el(id) : null;
-    },
-  };
-}
-
 /** Gerade genug `document` fuer createRetryState (settings/components.ts). */
 function fakeDocument() {
   const createElement = (tag) => {
@@ -2443,189 +2197,21 @@ function fakeDocument() {
   return { createElement, documentElement: { classList: { toggle() {}, remove() {} } } };
 }
 
-const walkNodes = (nodes) => nodes.flatMap((node) => [node, ...walkNodes(node.children ?? [])]);
-
-async function withTasksDefaults({ preferences = {}, syncTargets, householdSize = 2, otherReaders = [] }, run) {
-  const { render } = await import('/settings/pages/personal-tasks.ts');
-  const { resetPreferencesCache } = await import('/settings/preferences-cache.ts');
-  const { setHouseholdSize, setOtherReaders, clearHouseholdSize } = await import('/utils/household.ts');
-  const prev = { window: globalThis.window, document: globalThis.document, error: console.error };
-  const navigations = [];
-  const puts = [];
-  const toasts = [];
-  globalThis.window = { yuvomi: { showToast: (...args) => toasts.push(args), navigate: (href) => navigations.push(href) } };
-  globalThis.document = fakeDocument();
-  clearHouseholdSize();
-  setHouseholdSize(householdSize);
-  setOtherReaders(otherReaders);
-  console.error = () => {};
-  const state = { syncTargets };
-  globalThis.__apiStub = {
-    get: async (url) => {
-      if (url === '/preferences') return { data: preferences };
-      if (url === '/tasks/sync-targets') {
-        if (state.syncTargets instanceof Error) throw state.syncTargets;
-        return { data: { caldav: state.syncTargets } };
-      }
-      return { data: null };
-    },
-    put: async (url, body) => { puts.push([url, body]); return { data: body }; },
-  };
-  resetPreferencesCache();
-  try {
-    await run({ render, state, navigations, puts, toasts });
-  } finally {
-    clearHouseholdSize();
-    delete globalThis.__apiStub;
-    globalThis.window = prev.window;
-    globalThis.document = prev.document;
-    console.error = prev.error;
-    resetPreferencesCache();
-  }
-}
-
-const LIST = { accountId: 1, accountName: 'Nextcloud', listUrl: 'https://dav.example/tasks/', listName: 'Familie' };
-
-test('Standard-Erinnerungsliste: ohne freigegebene Liste sagt der Abschnitt, warum - und der Admin bekommt den Weg zur Freigabe (#1516)', async () => {
+test('Standard-Erinnerungsliste: die Freigabestelle sehen nur Admins, und der Hinweis sagt, wer freigibt (#1516)', async () => {
   const admin = { role: 'admin' };
   const member = { role: 'member' };
   const sheet = findSettingsLeaf('/settings/modules/tasks', admin);
-  const releaseHref = settingsSectionUrl(/** @type {any} */ (sheet), 'sync-reminders');
   assert.ok(settingsSheetSections(sheet, admin).some((section) => section.id === 'sync-reminders'),
     'die Freigabestelle ist ein sichtbarer Abschnitt im Aufgabenblatt des Admins');
   assert.ok(!settingsSheetSections(sheet, member).some((section) => section.id === 'sync-reminders'),
     'fuer Mitglieder gibt es sie nicht - ein Link dorthin liefe ins Leere');
 
-  await withTasksDefaults({ syncTargets: [] }, async ({ render, navigations }) => {
-    const asAdmin = tasksDefaultsSheet();
-    await render(asAdmin, { user: admin });
-    assert.doesNotMatch(asAdmin.html, /id="tasks-default-target"/, 'kein Dropdown mit der einzigen Option "nur lokal"');
-    assert.match(asAdmin.html, /settings\.tasksDefaultTargetEmpty\b/, 'der Leerzustand steht da');
-    assert.ok(asAdmin.html.includes(`href="${releaseHref}"`), `der Admin bekommt den Weg zur Freigabe: ${asAdmin.html}`);
-    const event = await asAdmin.querySelector('#tasks-sync-reminders-link').fire('click');
-    assert.equal(event.defaultPrevented, true, 'der Link bleibt in der App');
-    assert.deepEqual(navigations, [releaseHref]);
-
-    const asMember = tasksDefaultsSheet();
-    await render(asMember, { user: member });
-    assert.match(asMember.html, /settings\.tasksDefaultTargetEmpty\b/);
-    assert.ok(!asMember.html.includes('section=sync-reminders'), 'kein Link auf einen Abschnitt, den das Mitglied nicht sieht');
-  });
-
-  // Der Leerzustand erklaert sich selbst: was eine Erinnerungsliste ist
-  // (CalDAV) und wer sie freigibt (ein Admin). Gemessen am Wortlaut der
-  // Referenz und der englischen Fassung - der Rest folgt ihnen per Uebersetzung.
   for (const code of ['de', 'en']) {
     const locale = JSON.parse(await readFile(new URL(`../public/locales/${code}.json`, import.meta.url), 'utf8'));
     const rendered = `${locale.settings.tasksDefaultsDescription} ${locale.settings.tasksDefaultTargetEmpty}`;
     assert.match(rendered, /CalDAV/, `${code}: sagt nicht, was eine Erinnerungsliste ist: ${rendered}`);
     assert.match(rendered, /\badmin/i, `${code}: sagt nicht, wer sie freigibt: ${rendered}`);
   }
-});
-
-test('Standard-Erinnerungsliste: eine gescheiterte Abfrage ist ein Fehler mit Ausweg, kein Leerzustand (#1516)', async () => {
-  const failure = Object.assign(new Error('Internal server error.'), { status: 500 });
-  // Mit gespeichertem Ziel: gerade dann waere "nichts freigegeben" eine falsche Behauptung.
-  await withTasksDefaults({
-    preferences: { tasks_default_target: 'caldav:1|https://dav.example/tasks/' },
-    syncTargets: failure,
-  }, async ({ render, state }) => {
-    const host = tasksDefaultsSheet();
-    await render(host, { user: { role: 'member' } });
-    assert.doesNotMatch(host.html, /settings\.tasksDefaultTargetEmpty\b/, 'der Leerzustand behauptet, es sei nichts freigegeben');
-    assert.doesNotMatch(host.html, /id="tasks-default-target"/, 'ohne Liste ist unbekannt, was zur Wahl stuende');
-    const nodes = walkNodes(host.appended);
-    const alert = nodes.find((node) => node.getAttribute?.('role') === 'alert');
-    assert.ok(alert, `kein Fehler zu sehen: ${host.html}`);
-    assert.equal(alert.textContent, 'settings.tasksDefaultTargetLoadError');
-    const retry = nodes.find((node) => node.tagName === 'BUTTON');
-    assert.ok(retry, 'und kein Ausweg');
-
-    state.syncTargets = [LIST];
-    await retry.click();
-    assert.match(host.html, /id="tasks-default-target"/, 'Erneut versuchen laedt die Listen und zeigt das Feld');
-    assert.equal(walkNodes(host.appended).some((node) => node.getAttribute?.('role') === 'alert'), false, 'der Fehler ist weg');
-  });
-});
-
-test('task defaults show saved visibility and lock when other members exist (#2125, #2366)', async () => {
-  await withTasksDefaults({
-    preferences: { tasks_default_visibility: 'assignees', tasks_default_locked: true },
-    syncTargets: [],
-  }, async ({ render }) => {
-    const host = tasksDefaultsSheet();
-    await render(host, { user: { role: 'member' } });
-    assert.match(host.html, /id="tasks-default-visibility"/, 'Sichtbarkeitsfeld fehlt');
-    assert.match(host.html, /id="tasks-default-locked"/, 'Sperrfeld fehlt');
-    assert.match(host.html, /value="assignees" selected/, 'gespeicherter Wert "assignees" ist nicht vorbelegt');
-    assert.match(host.html, / checked/, 'gespeicherter Wert "locked" ist nicht angehakt');
-  });
-});
-
-test('solo task defaults hide privacy controls and keep saved values when changing the reminder list (#2366)', async () => {
-  await withTasksDefaults({
-    preferences: { tasks_default_visibility: 'private', tasks_default_locked: true },
-    syncTargets: [LIST], householdSize: 1,
-  }, async ({ render, puts }) => {
-    const host = tasksDefaultsSheet();
-    await render(host, { user: { role: 'member' } });
-    assert.doesNotMatch(host.html, /id="tasks-default-(?:visibility|locked)"/);
-    const target = host.querySelector('#tasks-default-target');
-    assert.ok(target, 'reminder list remains available');
-    target.value = `caldav:${LIST.accountId}|${LIST.listUrl}`;
-    await target.fire('change');
-    assert.deepEqual(puts, [['/preferences', { tasks_default_target: target.value }]], 'hidden defaults are never reset');
-
-    const { setHouseholdSize } = await import('/utils/household.ts');
-    setHouseholdSize(2);
-    await render(host, { user: { role: 'member' } });
-    assert.match(host.html, /value="private" selected/, 'saved visibility returns with another member');
-    assert.match(host.html, /id="tasks-default-locked"[^>]*checked/, 'saved lock returns with another member');
-  });
-});
-
-test('solo task defaults keep privacy controls when another account can read tasks (#2366)', async () => {
-  await withTasksDefaults({ syncTargets: [], householdSize: 1, otherReaders: ['tasks'] }, async ({ render }) => {
-    const host = tasksDefaultsSheet();
-    await render(host);
-    assert.match(host.html, /id="tasks-default-visibility"/);
-    assert.match(host.html, /id="tasks-default-locked"/);
-  });
-});
-
-test('task defaults keep privacy controls when household size is unknown (#2366)', async () => {
-  await withTasksDefaults({ syncTargets: [], householdSize: null }, async ({ render }) => {
-    const host = tasksDefaultsSheet();
-    await render(host);
-    assert.match(host.html, /id="tasks-default-visibility"/);
-    assert.match(host.html, /id="tasks-default-locked"/);
-  });
-});
-
-test('Aufgaben-Standardwerte: Aenderung der Sichtbarkeit speichert per PUT /preferences (#2125)', async () => {
-  await withTasksDefaults({ preferences: { tasks_default_visibility: 'all' }, syncTargets: [] }, async ({ render, puts, toasts }) => {
-    const host = tasksDefaultsSheet();
-    await render(host, { user: { role: 'member' } });
-    const select = host.querySelector('#tasks-default-visibility');
-    assert.ok(select, 'Sichtbarkeitsfeld nicht gefunden');
-    select.value = 'private';
-    await select.fire('change');
-    assert.deepEqual(puts, [['/preferences', { tasks_default_visibility: 'private' }]], 'Wert nicht gespeichert');
-    assert.equal(toasts.length, 1, 'kein Toast nach Speichern');
-  });
-});
-
-test('Aufgaben-Standardwerte: Aenderung der Sperre speichert per PUT /preferences (#2125)', async () => {
-  await withTasksDefaults({ preferences: { tasks_default_locked: false }, syncTargets: [] }, async ({ render, puts, toasts }) => {
-    const host = tasksDefaultsSheet();
-    await render(host, { user: { role: 'member' } });
-    const toggle = host.querySelector('#tasks-default-locked');
-    assert.ok(toggle, 'Sperrfeld nicht gefunden');
-    toggle.checked = true;
-    await toggle.fire('change');
-    assert.deepEqual(puts, [['/preferences', { tasks_default_locked: true }]], 'Wert nicht gespeichert');
-    assert.equal(toasts.length, 1, 'kein Toast nach Speichern');
-  });
 });
 
 test('Aufgaben-Standardwerte: neue Aufgabe belegt Sichtbarkeit und Sperre aus den Einstellungen vor (#2125)', async () => {
@@ -3064,12 +2650,6 @@ test('pushStatus: ein bereiter Service Worker bleibt verfuegbar', async () => {
   }
 });
 
-test('das Blatt Benachrichtigungen nennt "nicht verfuegbar" und sperrt Schalter und Test', async () => {
-  const source = await readFile(new URL('../public/settings/pages/notifications.ts', import.meta.url), 'utf8');
-  assert.match(source, /st\.available !== false[\s\S]{0,300}toggle\.disabled = true;\s*testBtn\.disabled = true;\s*status\.textContent = t\('settings\.pushUnavailable'\)/,
-    'ohne Service Worker stuende "Status wird geprueft ..." fuer immer da');
-});
-
 // Dass der Rahmen diesen Weg geht, haelt test-settings-loading-browser.js.
 test('die Shell wartet hoechstens eine Frist auf ihre Abschnitte', async (t) => {
   const { __test } = await import('/settings/shell/index.ts');
@@ -3181,16 +2761,6 @@ test('R14: jeder Export steht im Blatt seines Moduls', async () => {
     'Mitglieder sehen das Inventar-Blatt (ihr eigener Feed)');
 });
 
-test('R14: ein Feed ist ein Schalter, kein Primaerknopf', async () => {
-  const src = await readFile(new URL('../public/settings/pages/personal-feeds.ts', import.meta.url), 'utf8');
-  assert.doesNotMatch(src, /btn--primary/, 'kein "Feed aktivieren" als Primaerknopf');
-  // Seit R17 (E9) die Schalterzeile der Gruppe; `settingSwitchRowHtml` setzt
-  // `control: 'switch'` selbst (test:control-dialect prueft das Ergebnis).
-  assert.match(src, /settingSwitchRowHtml\(\{\s*label: feed\.text\.title\(\)/, 'An/Aus ist ein Schalter mit dem Namen des Feeds');
-  assert.match(src, /container\.dataset\?\.part/, 'der Abschnitt sagt, welcher Feed');
-  assert.match(src, /!next && !await feed\.confirmDisable\(\)/, 'Ausschalten fragt nach wie der fruehere Knopf');
-});
-
 // R14 P8 (Re-Critique 2026-09-28, A7 P2-4): Familie brach den Kanon - violetter
 // Balken "+ Mitglied hinzufuegen" ueber 720px, 850px Inline-Formular mit
 // [Erstellen][Abbrechen], Zeilen ohne Haarlinien, Namen per Verkettung
@@ -3272,8 +2842,6 @@ test('R14: "Meine Einstellungen" des Schichtplans stehen im Modulblatt, auch fue
   assert.equal(mine.adminOnly, false);
   assert.match(String(mine.loader), /import\('\/settings\/pages\/personal-schedule\.ts'\)/,
     'der Abschnitt laedt die Seite, die z14 aus der Auswertung geholt hat');
-  const src = await readFile(new URL('../public/settings/pages/personal-schedule.ts', import.meta.url), 'utf8');
-  assert.match(src, /export async function render\(container, \{ user \}\)/, 'die Shell ruft render() des Moduls');
 });
 
 // #1607: ein Mitglied mit `health: none` sah das Gesundheitsblatt in den
@@ -3840,10 +3408,6 @@ test('R19: Wand-Modus und Bildschirmschoner stehen im Blatt "Dieses Geraet"', as
     assert.ok(section.options.map(keyOf).includes(key), `${key} im Geraete-Abschnitt`);
     assert.ok(!appearance.options.map(keyOf).includes(key), `${key} nicht mehr unter Darstellung`);
   }
-  const src = await readFile(new URL('../public/settings/pages/personal-appearance.ts', import.meta.url), 'utf8');
-  assert.match(src, /if \(container\.dataset\?\.part === 'device'\) \{[\s\S]{0,400}?renderDeviceDisplay\(container, \{ screensaverOn, isAdmin[^}]*\}\);\s*return;/);
-  const page = src.slice(src.indexOf('function renderPage('), src.indexOf('function deviceDisplayRowsHtml('));
-  assert.doesNotMatch(page, /wall-mode-toggle|screensaver-idle-select/, 'Darstellung zeigt die Geraete-Zeilen nicht mehr');
 });
 
 // R19 (Critique 2026-10-16, Einstellungen B7 "EIN Formular-Dialekt"): ein
@@ -3858,22 +3422,7 @@ test('R19: umgestellte Blaetter sprechen den Zeilen-Dialekt', async () => {
     assert.doesNotMatch(src, /class="form-group"/, `${file}: keine gestapelten Felder mehr`);
     assert.match(src, /class="row-carrier settings-group/, `${file}: der Traeger der Gruppe`);
   }
-  // Konto: Kontaktdaten und Passwort als Zeilen (das Profil oben bleibt der
-  // Kopf mit Bild); in der Karte legt die Gruppe ihre eigene Flaeche ab.
-  const account = await readFile(new URL('../public/settings/pages/personal-account.ts', import.meta.url), 'utf8');
-  // Re-Kritik 2026-10-17: auch Anzeigename und Farbe neben dem Bild (vorher
-  // Felder unter Etiketten, zwei Dialekte in einer Karte).
-  for (const id of ['profile-display-name', 'profile-phone', 'profile-email', 'profile-birth-date', 'current-password', 'new-password', 'confirm-password']) {
-    assert.match(account, new RegExp(`settingRowHtml\\(\\{\\s*label: t\\('settings\\.[a-zA-Z]+'\\), labelFor: '${id}'`), `Konto: ${id} als Zeile`);
-  }
-  // Die Farbe ist eine Gruppe (Farbwaehler, Critique R24 E6): Zeile mit
-  // Etikett-id, die Reihe darunter.
-  assert.match(account, /label: t\('settings\.colorLabel'\), labelId: 'profile-avatar-color-label', stacked: true,\s*control: colorPickerHtml\(\{ id: 'profile-avatar-color'/, 'Konto: Farbe als Zeile mit Farbwaehler');
-  const profile = account.slice(account.indexOf('<div class="settings-profile-editor">'), account.indexOf('id="profile-error"'));
-  assert.ok(profile.length > 0, 'Vorbedingung: das Profil steht im Konto-Blatt');
-  assert.doesNotMatch(profile, /class="form-group/, 'Konto: das Profil fuehrt keine gestapelten Felder mehr');
-  assert.match(profile, /label: t\('settings\.usernameLabel'\)[\s\S]{0,200}class="settings-setting-row__value" id="profile-username"/,
-    'Konto: der Benutzername steht als Wert in seiner Zeile, nicht als gesperrtes Feld');
+  // In der Karte legt die Gruppe ihre eigene Flaeche ab.
   const css = await readFile(new URL('../public/styles/settings.css', import.meta.url), 'utf8');
   assert.match(css, /\.settings-card \.row-carrier\.settings-group \{\s*background: none;\s*box-shadow: none;/, 'keine Karte in der Karte');
   // Ein Textfeld in der Zeile fuellt die Bedienspalte (gemessen: E-Mail am
@@ -3891,7 +3440,7 @@ test('R19: umgestellte Blaetter sprechen den Zeilen-Dialekt', async () => {
   const sheets = [
     'pages/admin-backup.ts', 'backup-key.ts', 'pages/admin-immich.ts', 'pages/documents-dms.ts',
     'pages/documents-storage.ts', 'pages/admin-api.ts', 'pages/modules-install.ts', 'pages/admin-system.ts',
-    'pages/personal-schedule.ts', 'pages/personal-tasks.ts', 'pages/modules-calendar.ts', 'weather-location.ts',
+'pages/modules-calendar.ts',
   ];
   for (const file of sheets) {
     const src = await readFile(new URL(`../public/settings/${file}`, import.meta.url), 'utf8');
@@ -3900,10 +3449,6 @@ test('R19: umgestellte Blaetter sprechen den Zeilen-Dialekt', async () => {
     assert.match(src, /class="row-carrier settings-group/, `${file}: der Traeger der Gruppe`);
   }
   // Blaetter, deren Dialoge noch eigene Felder fuehren: der Blattteil ist umgestellt.
-  const subs = await readFile(new URL('../public/settings/pages/personal-calendar-subscriptions.ts', import.meta.url), 'utf8');
-  const subsPage = subs.slice(subs.indexOf('function renderPage('), subs.indexOf('\n}\n', subs.indexOf('function renderPage(')));
-  assert.doesNotMatch(subsPage, /class="form-group"/, 'Kalender-Abos und -Import: keine gestapelten Felder');
-  assert.equal((subsPage.match(/class="row-carrier settings-group"/g) ?? []).length, 2, 'Abo und Import je eine Gruppe');
   const sync = await readFile(new URL('../public/settings/pages/sync-calendar.ts', import.meta.url), 'utf8');
   for (const fn of ['buildAppleConnectForm', 'buildGoogleReadonlyToggle', 'buildOutlookAutoSyncControls', 'buildGoogleCalendarPicker']) {
     const body = sync.slice(sync.indexOf(`function ${fn}(`), sync.indexOf('\n}\n', sync.indexOf(`function ${fn}(`)));
@@ -3946,7 +3491,7 @@ test('R19: umgestellte Blaetter sprechen den Zeilen-Dialekt', async () => {
   // Die Dialoge der Einstellungen sprechen denselben Dialekt (Dialog-Traeger
   // `.form-rows`): CalDAV, CardDAV, Kalender-Abo, Rezeptdienste, Wandtablett,
   // Familie. Ausgenommen ist nur der Kopf mit Bild (Mitglied bearbeiten).
-  for (const file of ['sync-calendar.ts', 'sync-contacts.ts', 'personal-calendar-subscriptions.ts', 'modules-kitchen.ts', 'admin-displays.ts']) {
+  for (const file of ['sync-calendar.ts', 'sync-contacts.ts', 'modules-kitchen.ts', 'admin-displays.ts']) {
     const src = await readFile(new URL(`../public/settings/pages/${file}`, import.meta.url), 'utf8');
     assert.doesNotMatch(src, /class="form-group/, `${file}: keine gestapelten Felder mehr`);
   }
@@ -3962,19 +3507,6 @@ test('R19: umgestellte Blaetter sprechen den Zeilen-Dialekt', async () => {
   const components = await readFile(new URL('../public/components/toggle-row.ts', import.meta.url), 'utf8');
   assert.match(components, /export function formSwitchRowHtml\(/);
   assert.match(layout, /\.form-rows > \.form-switch > \.toggle-row \{|\.form-rows > \.form-switch > \.toggle-row,?\s*\{?/, 'die Schalterzeile im Dialog-Traeger');
-});
-
-test('R17: die Standard-Erinnerungen sind Chips des Kanons mit aria-pressed, keine Checkbox in einer Pille', async () => {
-  const rendered = await probeSheets();
-  const html = rendered.get('personal-calendar') ?? '';
-  const chips = [...html.matchAll(/<button type="button" class="filter-chip js-default-reminder[^"]*"\s+data-value="(\d+)" aria-pressed="(true|false)">/g)];
-  assert.ok(chips.length >= 5, `nur ${chips.length} Erinnerungs-Chips im gerenderten Abschnitt`);
-  assert.doesNotMatch(html, /reminder-preset/);
-  assert.equal([...html.matchAll(/<input\b[^>]*type="checkbox"/g)].length, 1, 'die einzige Checkbox ist der Schalter "mir zuweisen"');
-  const src = await readFile(new URL('../public/settings/pages/personal-calendar.ts', import.meta.url), 'utf8');
-  assert.match(src, /chip\.setAttribute\('aria-pressed', String\(on\)\);\s*chip\.classList\.toggle\('filter-chip--active', on\)/,
-    'Zustand und Aktiv-Form wechseln zusammen');
-  assert.match(src, /querySelectorAll\('\.js-default-reminder\[aria-pressed="true"\]'\)/, 'gelesen wird der Zustand, den der Chip ansagt');
 });
 
 // Eigenes Modul hinzufuegen (modules-install): ein adminOnly-Blatt am Ende des
@@ -4422,34 +3954,6 @@ test('birthday subscription belongs to calendar settings and explains its househ
   assert.equal(section.adminOnly, false);
 });
 
-
-test('calendar feed birthday switch persists changes and restores its visual state after an API failure', async () => {
-  const { render } = await import('../public/settings/pages/personal-feeds.ts');
-  const previous = globalThis.__apiStub;
-  const previousWindow = globalThis.window;
-  globalThis.window = { yuvomi: { showToast() {} } };
-  const input = { checked: true, disabled: false, addEventListener(_type, listener) { this.change = listener; } };
-  let html = '';
-  const host = { dataset: { part: 'calendar' }, replaceChildren() {}, insertAdjacentHTML(_where, markup) { html = markup; },
-    querySelector(selector) { return selector === '#feed-include-birthdays' ? input : null; } };
-  const writes = [];
-  try {
-    globalThis.__apiStub = { get: async () => ({ data: { url: 'https://example.test/feed/calendar/token.ics', includeBirthdays: true } }),
-      put: async (path, body) => { writes.push([path, body]); } };
-    await render(/** @type {any} */ (host));
-    assert.match(html, /id="feed-include-birthdays"/);
-    input.checked = false;
-    await input.change({ currentTarget: input });
-    assert.deepEqual(writes, [['/calendar/feed', { includeBirthdays: false }]]);
-    assert.equal(input.disabled, false);
-    globalThis.__apiStub.put = async () => { throw new Error('Rejected'); };
-    input.checked = true;
-    await input.change({ currentTarget: input });
-    assert.equal(input.checked, false, 'failed save restores the previous choice');
-    assert.equal(input.disabled, false);
-  } finally { globalThis.__apiStub = previous; globalThis.window = previousWindow; }
-});
-
 // R19 (Critique 2026-10-16): der Schichtplan trug dieselbe Kalender-Glyphe wie
 // der Kalender (`calendar-clock` neben `calendar`, beide blau, Nachbarn in
 // "Planen"). Er bekommt ein eigenes Zeichen aus dem gebuendelten Lucide.
@@ -4817,10 +4321,9 @@ test('#1909: die Karte eines Rezeptdienstes sagt die Ursache des letzten Fehlsch
 // "late answer: a save finishing after a route change ...". Gefahren wird je Weg der echte
 // Submit- oder Klick-Handler an einem Attrappen-Panel, in dem jedes Element
 // jeden Aufruf schluckt; die schreibende Anfrage wechselt den Kontext.
-test('#1997: Synchronisation und Kalender-Abo schliessen nur mit dem Kontext von VOR der Anfrage', async () => {
+test('#1997: die Synchronisation schliesst nur mit dem Kontext von VOR der Anfrage', async () => {
   const { __test: syncCalendar } = await import('../public/settings/pages/sync-calendar.ts');
   const { __test: syncContacts } = await import('../public/settings/pages/sync-contacts.ts');
-  const { __test: icsSubs } = await import('../public/settings/pages/personal-calendar-subscriptions.ts');
   const vorher = { window: globalThis.window, document: globalThis.document };
   const toasts = [];
   globalThis.window = { ...(vorher.window ?? {}), yuvomi: { showToast: (text, kind) => toasts.push([text, kind]) } };
@@ -4867,7 +4370,6 @@ test('#1997: Synchronisation und Kalender-Abo schliessen nur mit dem Kontext von
     '#cardav-name': { value: 'Nextcloud' }, '#cardav-url': { value: 'https://dav.example' },
     '#cardav-username': { value: 'ada' }, '#cardav-password': { value: 'test-passwort' },
   };
-  const ABO = { id: 4, name: 'Feiertage', color: '#123456', shared: 0, default_assignee_user_id: null };
   const WEGE = [
     ['CalDAV-Konto anlegen', () => dialog(() => { syncCalendar.bindCalDAVAddButton(/** @type {any} */ (container), { role: 'admin' }); klicks.click(); }, '#caldav-add-form:submit', {
       '#caldav-name': { value: 'Kalender' }, '#caldav-url': { value: 'https://dav.example' },
@@ -4875,9 +4377,6 @@ test('#1997: Synchronisation und Kalender-Abo schliessen nur mit dem Kontext von
     })],
     ['CardDAV-Konto anlegen', () => dialog(() => syncContacts.openAccountModal(null, async () => {}), '#cardav-account-form:submit', CARDDAV)],
     ['CardDAV-Konto aendern', () => dialog(() => syncContacts.openAccountModal(KONTO, async () => {}), '#cardav-account-form:submit', CARDDAV)],
-    ['Kalender-Abo aendern', () => dialog(() => icsSubs.openIcsEditModal(/** @type {any} */ (container), ABO, [ABO], { id: 1 }), '#ics-edit-form:submit', {
-      '#ics-edit-name': { value: 'Feiertage' }, '#ics-edit-color': { value: '#123456' },
-    })],
   ];
   try {
     for (const [name, vorbereiten] of WEGE) {
@@ -4889,7 +4388,7 @@ test('#1997: Synchronisation und Kalender-Abo schliessen nur mit dem Kontext von
       const geschrieben = [];
       globalThis.__modalContextId = () => kontext;
       globalThis.__closeModal = (opts) => { geschlossen.push(opts); };
-      const schreibe = (verb) => async (path) => { geschrieben.push(`${verb} ${path}`); kontext = 'ein-anderer-dialog'; return { data: { ...ABO } }; };
+      const schreibe = (verb) => async (path) => { geschrieben.push(`${verb} ${path}`); kontext = 'ein-anderer-dialog'; return { data: {} }; };
       globalThis.__apiStub = {
         get: async () => ({ data: [] }), post: schreibe('POST'), put: schreibe('PUT'), patch: schreibe('PATCH'),
       };
@@ -4921,7 +4420,7 @@ test('#1997: Synchronisation und Kalender-Abo schliessen nur mit dem Kontext von
  * Zyklusseite, eine zweite Heimat ohne Weg dorthin. Das Gesundheitsblatt
  * fuehrt jetzt "Zyklus-Einstellungen" als Link in die Zyklusseite, die den
  * Dialog oeffnet, und die Suche findet ihn ueber jede seiner Vorgaben. */
-test('R21 D7: die Suche findet die Zyklusvorgaben, das Blatt fuehrt in den Dialog', async () => {
+test('R21 D7: die Suche findet die Zyklusvorgaben', async () => {
   const de = JSON.parse(await readFile(new URL('../public/locales/de.json', import.meta.url), 'utf8'));
   const translate = (key) => key.split('.').reduce((value, segment) => value?.[segment], de) ?? key;
   const hit = (query) => searchSettings(query, { user: member, translate })
@@ -4930,10 +4429,6 @@ test('R21 D7: die Suche findet die Zyklusvorgaben, das Blatt fuehrt in den Dialo
     assert.ok(hit(q), `"${q}" findet die Zyklus-Einstellungen`);
     assert.equal(hit(q).section.id, 'personal-health');
   }
-  const page = await readFile(new URL('../public/settings/pages/personal-health.ts', import.meta.url), 'utf8');
-  assert.match(page, /const CYCLE_SETTINGS_HREF = '\/health\/cycle\?open=settings';/, 'der Link oeffnet den Dialog auf der Zyklusseite');
-  assert.match(page, /<a href="\$\{CYCLE_SETTINGS_HREF\}" id="health-cycle-settings-link">/);
-  assert.match(page, /\$\{esc\(t\('health\.cycle\.settings\.title'\)\)\}/, 'er heisst wie der Dialog (Beschriftung = Suchschluessel)');
 });
 
 // R21 S7 (Critique a5): die Felder der Konto-Seite begannen bei 1280 an drei
@@ -4956,151 +4451,8 @@ test('R21 S7: Textfelder und Datumsfeld einer Einstellungsseite teilen eine Kant
 // das Detail, das sagt, was gilt. Jetzt ist der Wert kurz ("Automatisch",
 // "Deutschland") und das Detail steht vorn in der Hinweiszeile ("Gerade
 // Englisch."). Die R17-Zeile (zweispaltig, Bedienspalte 50cqi) bleibt, wie sie
-// ist - geloest wird es im Text, nicht im Raster.
-const APPEARANCE_PREFS = {
-  currency: 'EUR', date_format: 'dmy', time_format: '24h', region: 'de-DE',
-  language: null, language_auto: 'en', timezone: null, timezone_effective: 'Europe/Berlin',
-};
-
-/** Rendert das Blatt Darstellung mit diesen Preferences und liefert das Markup. */
-async function renderAppearance(preferences, role = 'admin') {
-  const { render } = await import('/settings/pages/personal-appearance.ts');
-  const { resetPreferencesCache } = await import('/settings/preferences-cache.ts');
-  const prev = { window: globalThis.window, document: globalThis.document, api: globalThis.__apiStub };
-  globalThis.window = { yuvomi: { showToast() {} }, addEventListener() {}, localStorage: { getItem: () => null, setItem() {}, removeItem() {} } };
-  globalThis.document = fakeDocument();
-  globalThis.__apiStub = { get: async () => ({ data: preferences }) };
-  resetPreferencesCache();
-  const host = sheetProbeContainer();
-  try {
-    await render(host, { user: { id: 1, role } });
-  } finally {
-    globalThis.window = prev.window;
-    globalThis.document = prev.document;
-    globalThis.__apiStub = prev.api;
-    resetPreferencesCache();
-  }
-  return stripHtmlComments(host.html);
-}
-
-const unescapeHtml = (text) => text.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
-/** Text der gewaehlten Option der Auswahl `id` (das, was die geschlossene Auswahl zeigt). */
-function selectedOptionText(html, id) {
-  const select = html.match(new RegExp(`<select\\b[^>]*\\bid="${id}"[^>]*>([\\s\\S]*?)</select>`));
-  assert.ok(select, `#${id} fehlt im Markup`);
-  const option = select[1].match(/<option\b[^>]*\bselected[^>]*>([^<]*)<\/option>/);
-  assert.ok(option, `#${id}: keine gewaehlte Option`);
-  return unescapeHtml(option[1]);
-}
-/** Text eines Elements per id (Hinweiszeile, Wert-Span). */
-function textById(html, id, tag = 'p') {
-  const m = html.match(new RegExp(`<${tag}\\b[^>]*\\bid="${id}"[^>]*>([^<]*)</${tag}>`));
-  assert.ok(m, `#${id} fehlt im Markup`);
-  return unescapeHtml(m[1]);
-}
-// Der Stub von t() haengt die Werte als JSON an den Schluessel: ein Wert ohne
-// Anhang ist der kurze, ein Hinweis mit Anhang traegt das Detail.
-const withValues = (key, values) => key + JSON.stringify(values);
-
-test('R21 S9c: Darstellung - der Auswahlwert ist kurz, das Detail steht vorn in der Hinweiszeile', async () => {
-  const html = await renderAppearance(APPEARANCE_PREFS);
-  assert.equal(selectedOptionText(html, 'data-language-select'), 'settings.dataLanguageAuto',
-    'der Wert sagt nur "Automatisch" - die Sprache in Klammern wurde mobil gekappt');
-  assert.equal(selectedOptionText(html, 'timezone-select'), 'settings.timezoneAuto', 'ebenso die Zone');
-  assert.equal(selectedOptionText(html, 'region-select'), new Intl.DisplayNames(['de'], { type: 'region' }).of('DE'),
-    'die Region heisst nach ihrem Land ("Deutschland", nicht "Deutsch (Deutschland)")');
-
-  const english = new Intl.DisplayNames(['de'], { type: 'language' }).of('en');
-  assert.equal(textById(html, 'data-language-hint'),
-    withValues('settings.hintWithCurrent', { value: english, hint: 'settings.dataLanguageHint' }),
-    'die Hinweiszeile beginnt mit der Sprache, die gerade gilt');
-  assert.equal(textById(html, 'timezone-hint'),
-    withValues('settings.hintWithCurrent', { value: 'Europe/Berlin', hint: 'settings.timezoneHint' }),
-    'und mit der Zone, die gerade gilt');
-
-  // Ausdruecklich gewaehlt: der Wert steht vollstaendig in der Auswahl, die
-  // Hinweiszeile wiederholt ihn nicht.
-  const chosen = await renderAppearance({ ...APPEARANCE_PREFS, language: 'en', timezone: 'Europe/Paris' });
-  assert.equal(selectedOptionText(chosen, 'data-language-select'), english);
-  assert.equal(selectedOptionText(chosen, 'timezone-select'), 'Paris');
-  assert.equal(textById(chosen, 'data-language-hint'), 'settings.dataLanguageHint');
-  assert.equal(textById(chosen, 'timezone-hint'), 'settings.timezoneHint');
-
-  // Ein Mitglied sieht die Zone als Wert: dieselbe Aufteilung - und eine
-  // gesetzte Zone heisst nicht mehr "Automatisch (...)".
-  const member = await renderAppearance(APPEARANCE_PREFS, 'member');
-  assert.match(member, /<span class="settings-setting-row__value">settings\.timezoneAuto<\/span>/);
-  assert.match(member, /<p class="settings-setting-row__description form-row__description">settings\.hintWithCurrent\{&quot;value&quot;:&quot;Europe\/Berlin&quot;,&quot;hint&quot;:&quot;settings\.timezoneAdminOnly&quot;\}<\/p>/);
-  const memberSet = await renderAppearance({ ...APPEARANCE_PREFS, timezone: 'America/New_York' }, 'member');
-  assert.match(memberSet, /<span class="settings-setting-row__value">America\/New York<\/span>/);
-  assert.match(memberSet, /<p class="settings-setting-row__description form-row__description">settings\.timezoneAdminOnly<\/p>/);
-});
-
-// C4 (E9): die Waehrung aendern nur Admins - der Server antwortet einem
-// Mitglied mit 403. Das Mitglied sieht sie trotzdem: als Wert, im Muster der
-// Zeitzonen-Zeile daneben, Waehrung vor Zeitzone wie bei Admins. Der Wert ist
-// das Kurzlabel der Auswahl ("EUR €"), der volle Name steht in der
-// Sekundaerzeile (#2166) - ohne eigenen Hinweissatz, den sagt der Fuss
-// `settings.regionAdminOnly`. Kein Select, auch kein gesperrtes.
-test('C4: ein Mitglied sieht die Waehrung nur lesend, ein Admin die Auswahl', async () => {
-  const member = await renderAppearance({ ...APPEARANCE_PREFS, currency: 'CHF' }, 'member');
-  assert.doesNotMatch(member, /id="currency-select"/, 'kein Bedienelement fuer ein Mitglied');
-  const row = member.match(/<div class="settings-setting-row form-row"><div class="settings-setting-row__copy form-row__copy"><span class="settings-setting-row__label form-row__label">settings\.currencyLabel<\/span>([\s\S]*?)<\/div><div class="settings-setting-row__control form-row__control">([\s\S]*?)<\/div><\/div>/);
-  assert.ok(row, 'eine Zeile "Waehrung" mit Label ohne for');
-  assert.equal(row[1], `<p class="settings-setting-row__description form-row__description">${currencyName('CHF')}</p>`,
-    'die Sekundaerzeile nennt nur den vollen Namen, keinen zweiten Hinweissatz');
-  assert.equal(unescapeHtml(row[2]), `<span class="settings-setting-row__value">${currencyShortLabel('CHF')}</span>`);
-  assert.ok(member.indexOf('settings.currencyLabel') < member.indexOf('settings.timezoneTitle'), 'Waehrung vor Zeitzone');
-  assert.match(member, /<p class="form-hint settings-group__footer">settings\.regionAdminOnly<\/p>/, 'der Fuss sagt, wer aendert');
-
-  const admin = await renderAppearance({ ...APPEARANCE_PREFS, currency: 'CHF' }, 'admin');
-  assert.equal(selectedOptionText(admin, 'currency-select'), currencyShortLabel('CHF'), 'der Admin waehlt wie bisher');
-  assert.doesNotMatch(admin, /settings-setting-row__value">[^<]*CHF/, 'und hat keine zweite, nur lesende Zeile');
-});
-
-test('R21 S9c: die Hinweiszeile folgt der Auswahl und der Automatik', async () => {
-  const { refreshDataLanguageOptions, refreshTimezone } = await import('/settings/pages/personal-appearance.ts');
-  const { resetPreferencesCache } = await import('/settings/preferences-cache.ts');
-  const el = () => ({ html: '', textContent: '', replaceChildren() { this.html = ''; }, insertAdjacentHTML(_p, h) { this.html += h; } });
-  const nodes = { '#data-language-select': el(), '#data-language-hint': el(), '#timezone-select': el(), '#timezone-hint': el() };
-  const container = { querySelector: (sel) => nodes[sel] ?? null };
-  const prevApi = globalThis.__apiStub;
-  const names = new Intl.DisplayNames(['de'], { type: 'language' });
-  try {
-    // Regionswechsel: die Automatik ergibt jetzt Deutsch - der Wert bleibt
-    // "Automatisch", die Hinweiszeile nennt die neue Sprache.
-    globalThis.__apiStub = { get: async () => ({ data: { ...APPEARANCE_PREFS, region: 'de-CH', language_auto: 'de' } }) };
-    resetPreferencesCache();
-    await refreshDataLanguageOptions(container);
-    assert.match(nodes['#data-language-select'].html, /<option value="" selected>settings\.dataLanguageAuto<\/option>/);
-    assert.equal(nodes['#data-language-hint'].textContent,
-      withValues('settings.hintWithCurrent', { value: names.of('de'), hint: 'settings.dataLanguageHint' }));
-    // Ausdruecklich gewaehlt: der Vorsatz faellt.
-    globalThis.__apiStub = { get: async () => ({ data: { ...APPEARANCE_PREFS, language: 'en' } }) };
-    resetPreferencesCache();
-    await refreshDataLanguageOptions(container);
-    assert.equal(nodes['#data-language-hint'].textContent, 'settings.dataLanguageHint');
-
-    // Zone: gesetzt (PUT-Antwort oder "Uebernehmen") ohne Vorsatz, zurueck auf
-    // Automatisch mit der Zone, die dann gilt.
-    refreshTimezone(container, { timezone: 'Europe/Paris', timezone_effective: 'Europe/Paris' });
-    assert.match(nodes['#timezone-select'].html, /<option value="Europe\/Paris" selected>Paris<\/option>/);
-    assert.equal(nodes['#timezone-hint'].textContent, 'settings.timezoneHint');
-    refreshTimezone(container, { timezone: null, timezone_effective: 'Asia/Tokyo' });
-    assert.match(nodes['#timezone-select'].html, /<option value="" selected>settings\.timezoneAuto<\/option>/);
-    assert.equal(nodes['#timezone-hint'].textContent,
-      withValues('settings.hintWithCurrent', { value: 'Asia/Tokyo', hint: 'settings.timezoneHint' }));
-  } finally {
-    globalThis.__apiStub = prevApi;
-    resetPreferencesCache();
-  }
-  // Der echte Aufrufer: "Uebernehmen" im Zonen-Hinweis zieht Auswahl und Hinweis nach.
-  const page = await readFile(new URL('../public/settings/pages/personal-appearance.ts', import.meta.url), 'utf8');
-  assert.match(page, /const result = await adoptZone\([\s\S]{0,400}if \(result\.timezone\) refreshTimezone\(container, \{ timezone: result\.timezone/,
-    'nach dem Uebernehmen zeigte die Auswahl bis R21 weiter "Automatisch"');
-  assert.match(page, /const saved = await savePreferences\(\{ timezone: timezoneSelect\.value \|\| null \}\);\s*(?:\/\/[^\n]*\n\s*)*refreshTimezone\(container, saved\?\.data\);/);
-});
-
+// ist - geloest wird es im Text, nicht im Raster. Was das Blatt daraus macht,
+// misst test:settings-appearance-browser.
 test('R21 S9c: in jeder Sprache ist "Automatisch" ein Wort, das in die Zeile passt, und das Detail steht vorn', async () => {
   // 179 px Auswahl bei 390, davon rund 157 px Text bei 17 px Schrift; die
   // breiteste gemessene Schrift (Kyrillisch) braucht rund 10 px je Zeichen.
@@ -5148,28 +4500,7 @@ test('R21 S9c: Regionen heissen nach ihrem Land, mehrsprachige mit Sprache - und
 // (Brasilien) und Norwegisch (Bokmål). Dasselbe Muster wie S9c: der Wert ist
 // kurz ("VAE", "Kanada (FR)", "Portugiesisch (BR)", "Norwegisch"), der volle
 // Name steht vorn in der Hinweiszeile. Die R17-Zeile bleibt, wie sie ist.
-//
-// Das Budget ist eine Messung, kein Wunsch: bei 390 px hat die gedeckelte
-// Auswahl (50cqi = 179 px) 145 px Text. Gemessen in Chrome an allen 26
-// Sprachen, 2839 Regions- und Sprachnamen vor und nach #2151: in
-// Lateinschrift kappte nichts bis 18 Zeichen ("Švýcarsko (němčina)", 19, war
-// gekappt), in Kyrillisch/Griechisch bis 16 ("Саудовская Аравия", 17), in
-// Arabisch/Devanagari bis 22. In Japanisch, Chinesisch und Koreanisch zaehlt
-// ein breites Zeichen voll und ein lateinisches halb - "カナダ（フランス語）"
-// (10) war gekappt, "フィリピン（FIL）" (8,5) nicht. Mit diesen Grenzen rutschte
-// kein gekappter Name durch; einige passende fallen darueber und tragen
-// deshalb ebenfalls eine Kurzform ("Тринідад").
-const WIDE_CHAR = /[ᄀ-ᇿ⺀-鿿가-힯豈-﫿＀-￯]/;
-function selectBudget(text) {
-  if (WIDE_CHAR.test(text)) return 8.5;
-  if (/\p{Script=Cyrillic}|\p{Script=Greek}/u.test(text)) return 16;
-  if (/\p{Script=Arabic}|\p{Script=Devanagari}/u.test(text)) return 22;
-  return 18;
-}
-function selectUnits(text) {
-  if (!WIDE_CHAR.test(text)) return [...text].length;
-  return [...text].reduce((sum, c) => sum + (WIDE_CHAR.test(c) ? 1 : 0.5), 0);
-}
+// Das Zeichenbudget und seine Messung: test/select-budget.js.
 const fillPlaceholders = (template, values) => template.replace(/\{\{(\w+)\}\}/g, (m, name) => values[name] ?? m);
 
 test('#2151: jede Region und jede Sprache passt in jeder Sprache in die geschlossene Auswahl - und keine zwei heissen gleich', async () => {
@@ -5226,43 +4557,6 @@ test('D#1320: beide Chinesisch nennen ihre Schrift, voll und kurz, in jeder Spra
     if (short('zh') === short('zh-Hant')) offenders.push(`${locale}: kurz gleich ("${short('zh')}")`);
   }
   assert.deepEqual(offenders, []);
-});
-
-test('#2151: Darstellung - Region und Datensprache stehen kurz in der Auswahl, voll vorn in der Hinweiszeile', async (t) => {
-  const de = (type, code) => new Intl.DisplayNames(['de'], { type }).of(code);
-  globalThis.__supportedLocales = ['de', 'en', 'nb', 'pt', 'pt-BR'];
-  t.after(() => { delete globalThis.__supportedLocales; });
-  const emirates = await renderAppearance({
-    ...APPEARANCE_PREFS, currency: 'AED', date_format: 'dmy_slash', time_format: '12h', region: 'ar-AE', language: 'pt-BR',
-  });
-  assert.equal(selectedOptionText(emirates, 'region-select'), 'settings.regionShort.AE', 'die Region steht in ihrer Kurzform');
-  assert.equal(textById(emirates, 'region-hint'),
-    withValues('settings.hintWithCurrent', { value: de('region', 'AE'), hint: 'settings.regionHint' }),
-    'der volle Name steht vorn in der Hinweiszeile');
-  assert.equal(selectedOptionText(emirates, 'data-language-select'), 'settings.languageShort.ptBR',
-    'Portugiesisch (Brasilien) steht in der Kurzform');
-  assert.equal(textById(emirates, 'data-language-hint'),
-    withValues('settings.hintWithCurrent', { value: de('language', 'pt-BR'), hint: 'settings.dataLanguageHint' }));
-
-  const canada = await renderAppearance({ ...APPEARANCE_PREFS, currency: 'CAD', date_format: 'ymd', time_format: '24h', region: 'fr-CA', language: 'nb' });
-  assert.equal(selectedOptionText(canada, 'region-select'),
-    withValues('settings.regionWithLanguage', { region: de('region', 'CA'), language: 'FR' }), 'die Sprache einer Region steht als Kuerzel');
-  assert.equal(textById(canada, 'region-hint'), withValues('settings.hintWithCurrent', {
-    value: withValues('settings.regionWithLanguage', { region: de('region', 'CA'), language: de('language', 'fr') }), hint: 'settings.regionHint',
-  }));
-  assert.equal(selectedOptionText(canada, 'data-language-select'), 'settings.languageShort.nb', 'Bokmål in der Kurzform');
-  assert.equal(textById(canada, 'data-language-hint'),
-    withValues('settings.hintWithCurrent', { value: de('language', 'nb'), hint: 'settings.dataLanguageHint' }));
-
-  // Passt der Name, wiederholt der Hinweis ihn nicht.
-  const germany = await renderAppearance(APPEARANCE_PREFS);
-  assert.equal(textById(germany, 'region-hint'), 'settings.regionHint');
-
-  // Die Hinweiszeile folgt der Auswahl: beim Wechsel sofort und wenn die
-  // Region aus den Einzelfeldern hergeleitet wird.
-  const page = await readFile(new URL('../public/settings/pages/personal-appearance.ts', import.meta.url), 'utf8');
-  assert.match(page, /regionSelect\?\.addEventListener\('change', async \(\) => \{\s*(?:\/\/[^\n]*\n\s*)*setHint\(container, 'region-hint', regionHintText\(regionSelect\.value\)\);/);
-  assert.match(page, /function syncRegionSelect\([\s\S]{0,700}setHint\(container, 'region-hint', regionHintText\(regionSelect\.value\)\);/);
 });
 
 // Critique R22 (D4, a5 P1): die Traeger eines Blatts standen leer und fuellten
@@ -5458,87 +4752,16 @@ test('R23: das Rechte-Blatt rutscht nicht und rechnet nur die Gruppen in Sicht',
   assert.match(cv?.body ?? '', /overflow-clip-margin/, 'der Fokusring darf ueber die Gruppenkante');
 });
 
-// #2166 (Rest aus #2151): auf "Darstellung" waren bei 390 px noch zwei
-// Auswahlen gekappt - die Waehrung ("AED - United Arab Emirates Dirham", im
-// gemessenen Fall in 17 von 26 Sprachen) und fuenf Zeitzonen ("North
-// Dakota/New Salem"). Dasselbe Muster wie #2151: der Wert ist kurz, der volle
-// Name steht vorn in der Hinweiszeile, die R17-Zeile bleibt, wie sie ist.
-// Gemessen wird das, was das Blatt rendert, je Sprache, mit dem Zeichenbudget
-// aus #2151 (selectBudget/selectUnits oben).
-function optionTexts(html, id) {
-  const select = html.match(new RegExp(`<select\\b[^>]*\\bid="${id}"[^>]*>([\\s\\S]*?)</select>`));
-  assert.ok(select, `#${id} fehlt im Markup`);
-  const groups = [];
-  const body = select[1].replace(/<optgroup\b[^>]*>([\s\S]*?)<\/optgroup>/g, (_m, inner) => { groups.push(inner); return ''; });
-  const texts = (part) => [...part.matchAll(/<option\b[^>]*>([^<]*)<\/option>/g)].map((m) => unescapeHtml(m[1]));
-  return [texts(body), ...groups.map(texts)];
-}
-
-test('#2166: Waehrung und Zeitzone passen in jeder Sprache in die geschlossene Auswahl - und keine zwei heissen gleich', async (t) => {
-  const dir = new URL('../public/locales/', import.meta.url);
-  const locales = (await readdir(dir)).filter((f) => f.endsWith('.json')).map((f) => f.replace(/\.json$/, ''));
-  assert.ok(locales.length >= 20, 'die Locales sind da');
+test('#2166: der Kreditdialog im Budget hat die volle Breite und behaelt "Code - Name"', async (t) => {
   t.after(() => { delete globalThis.__locale; });
-  const offenders = [];
-  for (const locale of locales) {
-    globalThis.__locale = locale;
-    const html = await renderAppearance({ ...APPEARANCE_PREFS, currency: 'AED', region: 'ar-AE' });
-    const [currencies] = optionTexts(html, 'currency-select');
-    if (currencies.length !== CURRENCY_CODES.length) offenders.push(`${locale}: ${currencies.length} statt ${CURRENCY_CODES.length} Waehrungen im Markup`);
-    const zoneGroups = optionTexts(html, 'timezone-select');
-    assert.ok(zoneGroups.flat().length > 300, `${locale}: die Zonen sind da`);
-    for (const label of [...currencies, ...zoneGroups.flat()]) {
-      if (label.startsWith('settings.')) continue; // "Automatisch" haelt R21 S9c
-      if (selectUnits(label) > selectBudget(label)) offenders.push(`${locale}: "${label}" hat ${selectUnits(label)} Zeichen, Budget ${selectBudget(label)}`);
-    }
-    if (new Set(currencies).size !== currencies.length) offenders.push(`${locale}: zwei Waehrungen heissen gleich`);
-    for (const group of zoneGroups) {
-      const dupes = group.filter((z, i) => group.indexOf(z) !== i);
-      if (dupes.length) offenders.push(`${locale}: zwei Zonen einer Gruppe heissen gleich (${dupes.join(', ')})`);
-    }
-  }
-  assert.deepEqual([...new Set(offenders)], []);
-});
-
-test('#2166: Darstellung - Waehrung und Zone stehen kurz in der Auswahl, voll vorn in der Hinweiszeile', async (t) => {
-  t.after(() => { delete globalThis.__locale; });
-  globalThis.__locale = 'de';
-  const symbol = (locale, code) => new Intl.NumberFormat(locale, { style: 'currency', currency: code, currencyDisplay: 'narrowSymbol' })
-    .formatToParts(0).find((p) => p.type === 'currency').value;
-  const name = (locale, code) => new Intl.DisplayNames([locale], { type: 'currency' }).of(code);
-  const html = await renderAppearance({
-    ...APPEARANCE_PREFS, currency: 'GBP', region: 'en-GB', timezone: 'America/North_Dakota/New_Salem',
-  });
-  assert.equal(selectedOptionText(html, 'currency-select'), `GBP ${symbol('de', 'GBP')}`, 'Code und Symbol, kein Name');
-  assert.equal(textById(html, 'currency-hint'),
-    withValues('settings.hintWithCurrent', { value: name('de', 'GBP'), hint: 'settings.currencyHint' }),
-    'der volle Name steht vorn in der Hinweiszeile');
-  assert.equal(selectedOptionText(html, 'timezone-select'), 'New Salem', 'die Zone heisst nach ihrer Stadt');
-  assert.equal(textById(html, 'timezone-hint'),
-    withValues('settings.hintWithCurrent', { value: 'America/North Dakota/New Salem', hint: 'settings.timezoneHint' }));
-
-  // Ein Code ohne eigenes Symbol steht allein, nicht doppelt ("AED AED").
   globalThis.__locale = 'en';
-  const aed = await renderAppearance({ ...APPEARANCE_PREFS, currency: 'AED', region: 'ar-AE' });
-  assert.equal(selectedOptionText(aed, 'currency-select'), 'AED');
-  assert.equal(textById(aed, 'currency-hint'),
-    withValues('settings.hintWithCurrent', { value: name('en', 'AED'), hint: 'settings.currencyHint' }));
-
-  // Der Kreditdialog im Budget hat die volle Breite und behaelt "Code - Name".
   const { appendCurrencyOptions } = await import('../public/components/currency-select.ts');
   const select = { children: [], appendChild(c) { this.children.push(c); } };
   const prevDoc = globalThis.document;
   globalThis.document = fakeDocument();
   // A stand-in for the select: the test needs only appendChild.
   try { appendCurrencyOptions(/** @type {HTMLSelectElement} */ (/** @type {unknown} */ (select)), 'AED'); } finally { globalThis.document = prevDoc; }
-  assert.equal(/** @type {any} */ (select.children.find((o) => o.value === 'AED')).textContent, `AED - ${name('en', 'AED')}`);
-
-  // Die Hinweiszeile folgt der Auswahl: beim Wechsel sofort, beim
-  // Zuruecksetzen nach einem Fehler und wenn die Region die Waehrung setzt.
-  const page = await readFile(new URL('../public/settings/pages/personal-appearance.ts', import.meta.url), 'utf8');
-  assert.match(page, /currencySelect\?\.addEventListener\('change', async \(\) => \{\s*if \(currencySelect\.disabled\) return;\s*(?:\/\/[^\n]*\n\s*)*syncCurrencyHint\(container\);/);
-  assert.match(page, /\} catch \(error\) \{\s*syncCurrencyHint\(container\);\s*showError\(errorElement, errorSentence\(error, 'settings\.preferenceSaveFailed'\)\);/);
-  assert.match(page, /if \(currencySelect\) currencySelect\.value = preset\.currency;\s*syncCurrencyHint\(container\);/);
+  assert.equal(/** @type {any} */ (select.children.find((o) => o.value === 'AED')).textContent, `AED - ${new Intl.DisplayNames(['en'], { type: 'currency' }).of('AED')}`);
 });
 
 // R24 (Critique G6-Einst-P3-2): die drei Mobil-Plaetze sind EINE Karte mit drei
@@ -5566,38 +4789,12 @@ test('Live-folder settings follow DMS administration and expose personal credent
   assert.doesNotMatch(source, /value="\$\{account\.api_token/);
 });
 
-// Uebernahme #2406 (impeccable): Modulfarben sind eine Zeile je Modul. Der
-// Knopf zeigt beide Toene als Punkt und klappt die Waehler auf; offen standen
-// vorher 18 x 2 volle Waehler (414 Knoepfe, mobil 4400 px), und ein eigener
-// Zuruecksetzen-Knopf stand neben dem Weg ueber "Standardfarbe".
-test('#2406: Modulfarben - eine zugeklappte Zeile je Modul, kein zweiter Zuruecksetzen-Weg', async () => {
-  const html = await renderAppearance({ ...APPEARANCE_PREFS, module_colors: { tasks: { light: '#B91C1C' } } });
-  const toggles = html.match(/class="settings-module-color__toggle"/g) ?? [];
-  assert.equal(toggles.length, 15, 'ein Knopf je eingebautem Modul, die Kueche als eines');
-  const panels = html.match(/<div class="settings-module-color" id="module-color-[a-z]+-panel"[^>]*>/g) ?? [];
-  assert.equal(panels.length, 15);
-  assert.ok(panels.every((p) => /\shidden(\s|>)/.test(p)), 'jedes Feld startet zugeklappt');
-  assert.match(html, /id="module-color-tasks-toggle"[\s\S]*?data-side="light" style="--swatch:#B91C1C"/, 'der Punkt zeigt die eigene Farbe');
-  assert.doesNotMatch(html, /module-color-[a-z]+-reset/, 'kein eigener Zuruecksetzen-Knopf');
-});
-
-// Koordination #2406: ein Modul, das der Haushalt abgeschaltet hat, gibt es
-// nirgends zu sehen - eine Farbwahl dafuer waere eine Zeile ohne Wirkung. Das
-// Muster der Navigation (preferences.disabled_modules; die Kueche ist an,
-// solange eines ihrer vier Module an ist). Eine gespeicherte Wahl bleibt.
-test('#2406: Modulfarben - ein abgeschaltetes Modul steht nicht in der Liste', async () => {
-  const some = await renderAppearance({ ...APPEARANCE_PREFS, disabled_modules: ['waste', 'meals', 'recipes'] });
-  assert.doesNotMatch(some, /id="module-color-waste-toggle"/, 'Abfall ist aus');
-  assert.match(some, /id="module-color-kitchen-toggle"/, 'die Kueche ist an, solange eines ihrer Module an ist');
-  assert.match(some, /id="module-color-tasks-toggle"/);
-  const kitchenOff = await renderAppearance({ ...APPEARANCE_PREFS, disabled_modules: ['meals', 'recipes', 'shopping', 'pantry'] });
-  assert.doesNotMatch(kitchenOff, /id="module-color-kitchen-toggle"/, 'alle vier Kuechenmodule aus');
-});
-
 // #3553: eine 200-Antwort ohne lesbaren `data` (z.B. ein unlesbarer Rumpf,
 // etwa die Login-Seite eines Proxys) ist ein Ladefehler der Praeferenzen,
 // kein leeres Objekt - sonst speichert das naechste Haekchen die erfundene
 // Vorgabe ueber die gespeicherten ausgeblendeten Module und ihre Reihenfolge.
+/** @type {(nodes: any[]) => any[]} */
+const walkNodes = (nodes) => nodes.flatMap((node) => [node, ...walkNodes(node.children ?? [])]);
 for (const broken of [null, {}]) {
   test(`#3553: Navigation - eine Praeferenzen-Antwort ohne data (${JSON.stringify(broken)}) zeigt den Fehlerzustand, nicht die Vorgabe`, async () => {
     const { render } = await import('../public/settings/pages/modules-navigation.ts');
