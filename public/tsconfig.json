@@ -11,6 +11,7 @@
   "include": ["./**/*", "../types/**/*.d.ts"],
   "exclude": [
     "./vendor/**",
+    "./sw.js",
     "./browser-floor.js", "./night-hours.js", "./theme-init.js", "./lang-init.js",
     "./static-page-title.js", "./boot-fetch.js", "./lucide-scope.js"
   ]

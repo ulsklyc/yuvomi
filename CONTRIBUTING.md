@@ -168,8 +168,9 @@ up there, and the `/bin/sh` and process group parts of `test:restore-swap` and
 
 ### Type checking
 
-`npm run typecheck` runs `tsc --build` over four projects (`server/` with `scripts/`,
-`tools/` and `.github/scripts/`, `public/`, its classic scripts in `public/tsconfig.classic.json`, `test/`; the solution file is `tsconfig.json`) with `strict`, `checkJs`,
+`npm run typecheck` runs `tsc --build` over five projects (`server/` with `scripts/`,
+`tools/` and `.github/scripts/`, `public/`, its classic scripts in `public/tsconfig.classic.json`, its service
+worker in `public/tsconfig.sw.json`, `test/`; the solution file is `tsconfig.json`) with `strict`, `checkJs`,
 `erasableSyntaxOnly` and `verbatimModuleSyntax`, and compares the diagnostics with
 `tsc-baseline.json`, one count per file and error code. The baseline only sinks: a count that
 rises or a new key fails the check, in CI as a required job. A change that fixes types runs
