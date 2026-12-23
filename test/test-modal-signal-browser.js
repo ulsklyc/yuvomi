@@ -45,6 +45,12 @@ before(async () => {
   harness = await startHarness();
   components = await openComponentPage(harness);
   home = await components.page.evaluate(() => window.location.pathname);
+  // The app hands every popstate to the overlay register (shell/router/global-events.ts), from the
+  // start: the register counts the steps back it takes itself.
+  await components.page.evaluate(async (module) => {
+    const { handleBackNavigation } = await import(module);
+    window.addEventListener('popstate', () => { void handleBackNavigation(); });
+  }, '/utils/overlay-history.js');
 });
 
 let started = 0;
@@ -463,4 +469,271 @@ test('handle: close() without force asks before it throws away changes, like clo
   });
   assert.equal(seen.pending, true);
   assert.equal(seen.stillOwn, false, 'the dialog is not gone before the answer');
+});
+
+// --------------------------------------------------------
+// The dialog in use (R3, before modal.js is cut into a folder): what a person
+// meets, on real nodes with real keys and a real history.
+// --------------------------------------------------------
+
+/** Waits until `fn(...args)` is true in the page. @param {(...args: any[]) => any} fn @param {...any} args */
+const until = (fn, ...args) => components.page.waitForFunction(fn, { timeout: 5000 }, ...args);
+const noDialog = () => until(() => !document.querySelector('dialog.modal-overlay'));
+/** The question lies above a parked form. */
+const question = () => until(() => document.querySelector('#confirm-modal-ok') !== null);
+/** Presses a button of the question; it takes no pointer for its first 350 ms, a key always. @param {string} id */
+async function answer(id) {
+  await components.page.focus(`#${id}`);
+  await components.page.keyboard.press('Enter');
+}
+/** Opens a form with one field and waits for its dirty base (taken after 150 ms). */
+async function openForm() {
+  await inPage(async (modal) => {
+    modal.openModal({ title: 'A', content: '<form><label>Name <input id="a-field" value="old"></label><div class="modal-panel__footer"><button type="submit" id="a-save">Save</button></div></form>' });
+    await new Promise((r) => { setTimeout(r, 200); });
+  });
+  await components.page.focus('#a-field');
+}
+
+test('in use: a question over a form hands it back with its text, its focus and its dirty base', async () => {
+  await openForm();
+  await components.page.keyboard.type('er');
+  await components.page.keyboard.press('Escape');
+  await question();
+  await answer('confirm-modal-cancel');
+  await until(() => document.querySelectorAll('dialog.modal-overlay').length === 1 && document.activeElement?.id === 'a-field');
+  assert.match(await components.page.$eval('#a-field', (el) => /** @type {HTMLInputElement} */ (el).value), /er/);
+  await components.page.keyboard.press('Escape');
+  await question();
+  await answer('confirm-modal-ok');
+  await noDialog();
+});
+
+test('in use: a form without a change closes without a question', async () => {
+  await openForm();
+  await components.page.keyboard.press('Escape');
+  await noDialog();
+});
+
+test('in use: going back closes the dialog and stays on the page, a changed form asks first, every time', async () => {
+  const path = () => components.page.evaluate(() => window.location.pathname);
+  await openForm();
+  await components.page.keyboard.type('er');
+  for (const id of ['confirm-modal-cancel', 'confirm-modal-ok']) {
+    // The dialog registers its history entry a tick late.
+    await components.page.evaluate(() => new Promise((r) => { setTimeout(r, 100); }));
+    await components.page.evaluate(() => { history.back(); });
+    await question();
+    assert.equal(await path(), home);
+    await answer(id);
+    if (id === 'confirm-modal-cancel') await until(() => !document.querySelector('#confirm-modal-ok') && document.querySelector('#a-field'));
+  }
+  await noDialog();
+  assert.equal(await path(), home);
+});
+
+test('in use: Save in the lifted footer still submits its form, Delete there is named after the entry', async () => {
+  const seen = await inPage(async (modal) => {
+    let sent = 0;
+    modal.openModal({
+      title: 'A',
+      content: `<form><input id="a-field" type="text" value="Milk"><div class="modal-panel__footer">
+        <button type="button" class="btn btn--danger-outline" id="a-delete">Delete</button><button type="submit" id="a-save">Save</button></div></form>`,
+      onSave(/** @type {HTMLElement} */ panel) {
+        panel.querySelector('form')?.addEventListener('submit', (e) => { e.preventDefault(); sent++; });
+      },
+    });
+    const footer = document.querySelector('.modal-panel > .modal-panel__footer');
+    document.getElementById('a-save')?.click();
+    const remove = document.getElementById('a-delete');
+    return { lifted: Boolean(footer), sent, name: remove?.getAttribute('aria-label'), word: remove?.textContent?.trim() };
+  });
+  const named = await components.page.evaluate(async (path) => (await import(path)).t('common.deleteNamed', { name: 'Milk' }), '/i18n.js');
+  assert.deepEqual(seen, { lifted: true, sent: 1, name: named, word: 'Delete' });
+});
+
+test('in use: a question takes no pointer in its first moment, then it does', async () => {
+  await inPage((modal) => { void modal.confirmModal('Really?').then((/** @type {boolean} */ yes) => { /** @type {any} */ (window).__yes = yes; }); });
+  const early = await components.page.evaluate(() => {
+    document.getElementById('confirm-modal-ok')?.dispatchEvent(new PointerEvent('click', { bubbles: true, cancelable: true, detail: 1, pointerType: 'touch' }));
+    return Boolean(document.getElementById('confirm-modal-ok'));
+  });
+  assert.equal(early, true);
+  await components.page.evaluate(() => new Promise((r) => { setTimeout(r, 400); }));
+  await components.page.click('#confirm-modal-ok');
+  await until(() => /** @type {any} */ (window).__yes === true);
+  await noDialog();
+});
+
+test('in use: a staged dialog stands before its form, and closing it first never wires the form', async () => {
+  const seen = await inPage(async (modal) => {
+    const frame = () => new Promise((r) => { setTimeout(r, 250); });
+    let wired = 0;
+    const open = () => modal.openModal({ title: 'A', staged: true, content: () => '<input id="a-field">', onSave: () => { wired++; } });
+    open();
+    const first = [Boolean(document.querySelector('dialog.modal-overlay')), Boolean(document.getElementById('a-field')), wired];
+    await frame();
+    const then = [Boolean(document.getElementById('a-field')), wired];
+    await modal.closeModal({ force: true });
+    // A dialog on its way out counts as open, and over an open one nothing is staged.
+    while (document.querySelector('dialog.modal-overlay')) await frame();
+    const again = open();
+    void again.close({ force: true });
+    await frame();
+    return { first, then, wired };
+  });
+  assert.deepEqual(seen, { first: [true, false, 0], then: [true, 1], wired: 1 });
+});
+
+// --------------------------------------------------------
+// The components that ask whether their dialog or page still stands (K7)
+// --------------------------------------------------------
+
+const FAST_PATH = '/api/v1/health/fasting/5';
+const FAST = { id: 5, revision: 2, start_at: '2026-01-01T06:00:00Z', end_at: '2026-01-01T08:00:00Z', start_tzid: 'UTC', visibility: 'private' };
+const STATE = { acknowledged: true, server_now: '2026-01-01T10:00:00Z', settings: { default_goal_minutes: 960 } };
+
+/** Holds the answer of one path back until `release()`; the page keeps running. @param {string} path */
+async function hold(path) {
+  await components.page.evaluate((p) => {
+    const w = /** @type {any} */ (window);
+    w.__held ??= new Map();
+    if (!w.__fetch) {
+      w.__fetch = window.fetch;
+      window.fetch = async (input, init) => {
+        const url = input instanceof Request ? input.url : String(input);
+        await w.__held.get(new URL(url, window.location.href).pathname)?.promise;
+        return w.__fetch(input, init);
+      };
+    }
+    /** @type {() => void} */
+    let open = () => {};
+    const promise = new Promise((r) => { open = () => r(undefined); });
+    w.__held.set(p, { promise, open });
+  }, path);
+  return () => components.page.evaluate((p) => {
+    const w = /** @type {any} */ (window);
+    w.__held.get(p).open();
+    w.__held.delete(p);
+    return new Promise((r) => { setTimeout(r, 150); });
+  }, path);
+}
+
+/** Runs `fn(fasting, modal)` with a page root in place and every refresh counted. @param {(f: any, modal: any, args: any) => any} fn @param {any} [args] */
+function withFasting(fn, args) {
+  const expression = `(async () => {
+    const w = window;
+    w.__refreshed = 0; w.__undo = null; w.__done = false;
+    w.yuvomi = { showToast: (_m, _t, _d, action) => { w.__undo = action?.onClick ?? null; } };
+    if (!document.getElementById('main-content')) document.body.insertAdjacentHTML('beforeend', '<div id="main-content"><section class="page-a"></section></div>');
+    const modal = await import(${JSON.stringify(MODAL)});
+    const fasting = await import('/components/fasting-controls.js');
+    return (${fn.toString()})(fasting, modal, ${JSON.stringify(args ?? null)});
+  })()`;
+  return components.page.evaluate(expression);
+}
+const editorOpen = () => components.page.evaluate(() => Boolean(document.querySelector('[data-fasting-edit-form]')));
+const refreshed = () => components.page.evaluate(() => /** @type {any} */ (window).__refreshed);
+
+/** What may happen between an answer and the dialog that would follow it. @type {Record<string, (modal: any) => void>} */
+const MEANWHILE = {
+  'another dialog opened': (modal) => { modal.openModal({ title: 'B', content: '<p id="b">B</p>' }); },
+  // As the router does it: one step, the page root and the page signal together.
+  'the page was replaced': (modal) => {
+    document.getElementById('main-content')?.replaceChildren(document.createElement('section'));
+    modal.leaveModalRoute();
+  },
+};
+
+test('fasting: the review opens after finishing although the overview drew itself anew meanwhile', async () => {
+  components.stub('POST', `${FAST_PATH}/finish`, { data: FAST });
+  await withFasting((f) => f.finishFasting({ id: 5, revision: 1 }, async () => {
+    /** @type {any} */ (window).__refreshed++;
+    document.getElementById('main-content')?.replaceChildren(document.createElement('section'));
+  }));
+  assert.deepEqual([await editorOpen(), await refreshed()], [true, 1]);
+});
+
+for (const [name, happen] of Object.entries(MEANWHILE)) {
+  test(`fasting: no review when ${name} while finishing was sent or the page refreshed`, async () => {
+    components.stub('POST', `${FAST_PATH}/finish`, { data: FAST });
+    const release = await hold(`${FAST_PATH}/finish`);
+    await withFasting((f) => { void f.finishFasting({ id: 5, revision: 1 }, async () => { /** @type {any} */ (window).__refreshed++; }); });
+    await inPage(happen);
+    await release();
+    assert.deepEqual([await editorOpen(), await refreshed()], [false, 1], 'while it was sent');
+
+    await inPage((modal) => modal.closeModal({ force: true }));
+    const drop = await hold('/api/v1/__test/refresh');
+    components.stub('GET', '/api/v1/__test/refresh', {});
+    await withFasting((f) => { void f.finishFasting({ id: 5, revision: 1 }, () => fetch('/api/v1/__test/refresh')); });
+    await until(() => /** @type {any} */ (window).__undo !== undefined);
+    await components.page.evaluate(() => new Promise((r) => { setTimeout(r, 100); }));
+    await inPage(happen);
+    await drop();
+    assert.equal(await editorOpen(), false, 'while the page refreshed');
+  });
+
+  for (const way of ['startFasting', 'openFastingCreator']) {
+    test(`fasting: ${way} stops when ${name} before the state answered`, async () => {
+      const release = await begin(way);
+      await inPage(happen);
+      await release();
+      assert.deepEqual(await outcome(), { done: true, sent: 0, editor: false });
+    });
+  }
+}
+
+/** Calls a way into fasting and holds the state it asks for. @param {string} way */
+async function begin(way) {
+  components.stub('GET', '/api/v1/health/fasting/state', { data: STATE });
+  components.stub('GET', '/api/v1/health/visibility-defaults', { data: { defaults: { fasting: 'private' } } });
+  components.stub('POST', '/api/v1/health/fasting', { data: FAST });
+  const release = await hold('/api/v1/health/fasting/state');
+  await withFasting((f, _modal, name) => {
+    const w = /** @type {any} */ (window);
+    performance.clearResourceTimings();
+    void f[name](async () => {}).then(() => { w.__done = true; });
+  }, way);
+  return release;
+}
+const outcome = () => components.page.evaluate(() => ({
+  done: /** @type {any} */ (window).__done,
+  sent: performance.getEntriesByType('resource').filter((e) => new URL(e.name).pathname === '/api/v1/health/fasting').length,
+  editor: Boolean(document.querySelector('[data-fasting-edit-form]')),
+}));
+
+test('fasting: left alone, starting sends the fast and adding opens its form', async () => {
+  let release = await begin('startFasting');
+  await release();
+  assert.deepEqual(await outcome(), { done: true, sent: 1, editor: false });
+  release = await begin('openFastingCreator');
+  await release();
+  assert.deepEqual(await outcome(), { done: true, sent: 0, editor: true });
+});
+
+test('fasting: the choice of a goal gets the focus back after saving', async () => {
+  components.stub('PUT', '/api/v1/health/fasting/settings', { data: { default_goal_minutes: 960 } });
+  await withFasting((f) => {
+    const root = document.querySelector('.page-a');
+    if (!root) throw new Error('no page');
+    root.insertAdjacentHTML('beforeend', f.fastingGoalHtml({}, { compact: true }));
+    f.wireFastingPreferences(root, {});
+  });
+  await components.page.focus('[data-fasting-preset="16"]');
+  await components.page.keyboard.press('Enter');
+  await until(() => document.activeElement?.getAttribute('data-fasting-preset') === '16' && document.activeElement.getAttribute('aria-checked') === 'true');
+});
+
+test('fasting: a late save leaves the dialog that replaced the form alone', async () => {
+  components.stub('PATCH', FAST_PATH, { data: FAST });
+  const release = await hold(FAST_PATH);
+  await withFasting((f, modal, row) => {
+    f.openFastingEditor(row, async () => { /** @type {any} */ (window).__refreshed++; });
+    /** @type {HTMLFormElement | null} */ (document.querySelector('[data-fasting-edit-form]'))?.requestSubmit();
+    modal.openModal({ title: 'B', content: '<p id="b">B</p>' });
+  }, FAST);
+  await release();
+  assert.equal(await components.page.$('#b') !== null, true);
+  assert.equal(await refreshed(), 0);
 });
