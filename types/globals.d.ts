@@ -31,6 +31,8 @@ interface Window {
   /** Legacy-Alias fuer Drittanbieter-Module (public/router.js). */
   oikos: YuvomiApi;
   lucide?: any;
+  /** Definition: public/shell/router/more-sheet.ts; navigate() closes the more sheet with it. */
+  _closeMoreSheet?: (options?: { restoreFocus?: boolean }) => void;
   /** Definition: public/boot-fetch.js (klassisches Skript); api.js holt dort die Vorab-Antworten ab. */
   __yuvomiTakeBoot?: (url: string | null) => Promise<Response> | null;
   /** Nur im Service Worker: vom Build vorangestellt (scripts/build/service-worker.ts). */
@@ -69,4 +71,11 @@ interface ImportMeta {
 /** Definition: public/router.js SHORTCUTS dispatches it on `document`; the calendar page listens. */
 interface DocumentEventMap {
   'yuvomi:calendar-command': CustomEvent<{ command?: string; view?: string }>;
+}
+
+/** Browser fields that lib.dom does not know: iOS home-screen apps, client hints, data saver. */
+interface Navigator {
+  readonly standalone?: boolean;
+  readonly userAgentData?: { readonly platform?: string };
+  readonly connection?: { readonly saveData?: boolean };
 }

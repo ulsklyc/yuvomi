@@ -19,7 +19,7 @@ import {
 } from './dialog-grammar.js';
 import { lateModalCalls } from './late-modal-close.js';
 import { reloadsAfterWrite } from './reload-after-write.js';
-import { pageEntries, pageSourceFiles, pageSource, overviewBuildSource, healthSource, formerPageName, settingsLeafSource, settingsShellSource, routerFiles, routerSource } from './page-files.js';
+import { pageEntries, pageSourceFiles, pageSource, overviewBuildSource, healthSource, formerPageName, settingsLeafSource, settingsShellSource, routerAsOne, routerFiles, routerSource } from './page-files.js';
 import { appSourceAsJs, appSourceDirs, appSources } from './app-sources.js';
 
 // A page cut into a folder (`public/pages/<module>/`, phase 4 C) still answers to its old
@@ -17564,9 +17564,9 @@ test('jedes modale Overlay meldet sich an der Zurueck-Geste an (#871)', () => {
   const offenders = [];
   let seenOverlays = 0;
 
-  for (const file of walkJsFiles('../public/')) {
+  for (const [file, text] of routerAsOne(walkJsFiles('../public/'), read)) {
     if (file.includes('/vendor/')) continue;
-    const src = withoutBlockComments(read(file));
+    const src = withoutBlockComments(text);
     const opens = (src.match(OPENS_OVERLAY) ?? []).length;
     if (!opens) continue;
     seenOverlays += opens;
@@ -22481,7 +22481,7 @@ function rawToasts(source) {
 // Wer den Fehlertext als Diagnose liest, nicht als Satz fuer den Nutzer.
 const ERROR_MESSAGE_OWNERS = new Set([
   'utils/friendly-error.ts',      // erkennt am Text des Browsers den Netzfehler
-  'router.js',                    // aufklappbare Details und Konsole
+  'router.js', 'shell/router/error-card.ts', // aufklappbare Details und Konsole
   'utils/empty-state.ts',         // aufklappbare Details des Fehlerzustands
   'utils/session-unreachable.ts', // Diagnosezeile der Anmeldeseite
 ]);
@@ -23469,9 +23469,9 @@ test('forced colors: switches, active chips, active segments and focused fields 
 test('every custom aria-modal layer makes its background inert and releases it', () => {
   const offenders = [];
   const files = walkJsFiles('../public/').filter((f) => !f.includes('/vendor/') && !f.endsWith('.min.js'));
-  for (const file of files) {
+  for (const [file, text] of routerAsOne(files, read)) {
     if (file.endsWith('/background-inert.ts') || file.endsWith('/components/modal.js')) continue;
-    const src = withoutCommentsKeepingLines(read(file));
+    const src = withoutCommentsKeepingLines(text);
     const layers = (src.match(/aria-modal(?:="true"|['"],\s*['"]true['"])/g) ?? []).length;
     if (!layers) continue;
     const calls = (src.match(/\binertOutside\(/g) ?? []).length;
