@@ -95,7 +95,8 @@ test('reminders: an account says how it stands, its lists by name; only a shared
   sheet.answer('GET /calendar/caldav/accounts/4/reminder-lists', { data: [] });
   await openReminders([ACCOUNT, { ...ACCOUNT, id: 4, name: 'iCloud', caldavUrl: 'https://p01-caldav.icloud.com/', lastSync: null }], [TODO, { ...SHOP, waitingUploads: 2 }, { ...TODO, listUrl: 'https://dav.test/off/', enabled: false }]);
   const [home, apple] = await texts(`${REMINDERS} .caldav-account-item`);
-  assert.ok(home.includes('Nextcloud <b>') && home.includes('https://dav.test/') && home.includes('Haushalt <i>'), 'names are text');
+  assert.ok(home.includes('Nextcloud <b>') && home.includes('Haushalt <i>'), 'names are text');
+  assert.equal((await texts(`${REMINDERS} .caldav-account-item:first-child .settings-status-summary__details li`))[0], ACCOUNT.caldavUrl);
   assert.ok(home.includes(await sheet.t('settings.connected')) && home.includes(await sheet.t('settings.enabledReminderListCount', { count: 1 })));
   assert.ok(!home.includes(await sheet.t('settings.neverSynced')) && !home.includes(await sheet.t('settings.caldavRemindersAppleNote')));
   assert.ok(apple.includes(await sheet.t('settings.notConnected')) && apple.includes(await sheet.t('settings.neverSynced')));
