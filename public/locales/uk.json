@@ -1568,7 +1568,16 @@
         "placeholderText": "Текст",
         "placeholderCode": "Код",
         "placeholderLinkText": "Текст посилання",
-        "placeholderUrl": "адреса"
+        "placeholderUrl": "адреса",
+        "table": "Таблиця",
+        "tableInsertTitle": "Вставити таблицю",
+        "tableColumnsLabel": "Стовпці",
+        "tableRowsLabel": "Рядки даних",
+        "tableRowsHint": "Додатково до рядка заголовка",
+        "tableInsertAction": "Вставити",
+        "tableColumnHeading": "Стовпець {{n}}",
+        "tableColumnsRangeError": "Виберіть від 1 до 12 стовпців.",
+        "tableRowsRangeError": "Виберіть від 1 до 50 рядків даних."
     },
     "contacts": {
         "manageCategories": "Керування категоріями",

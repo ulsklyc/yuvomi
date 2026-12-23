@@ -6,6 +6,8 @@
 
 import { matchChecklistLine } from '../shared/markdown-checklist.ts';
 import { esc } from '../shared/html-escape.ts';
+import { parseMarkdownTableAt } from './markdown-table.ts';
+import type { ParsedMarkdownTable, TableAlign } from './markdown-table.ts';
 
 // esc() wohnt seit #944 nebenan und wird hier weiter angeboten: die rund
 // siebzig Aufrufer im Frontend importieren es unveraendert von hier, waehrend
@@ -91,10 +93,30 @@ function stripInlineMarkdown(segment: string): string {
 }
 
 /**
+ * Renders a parsed GFM Markdown table into safe static HTML.
+ */
+function renderTableHtml(table: ParsedMarkdownTable): string {
+  const alignClass = (align: TableAlign) => (align === 'center' || align === 'right' ? ` note-md-table__cell--${align}` : '');
+  const renderCell = (tag: 'th' | 'td', cell: string, colIndex: number) => {
+    const align = alignClass(table.alignments[colIndex] ?? null);
+    return `<${tag} class="note-md-table__cell${align}">${inlineMarkdown(cell)}</${tag}>`;
+  };
+
+  const headCells = table.headers.map((cell, c) => renderCell('th', cell, c)).join('');
+  const bodyRows = table.rows.map((row) => (
+    `<tr>${row.map((cell, c) => renderCell('td', cell, c)).join('')}</tr>`
+  )).join('');
+  return `<div class="note-md-table-wrap"><table class="note-md-table">`
+    + `<thead><tr>${headCells}</tr></thead>`
+    + (bodyRows ? `<tbody>${bodyRows}</tbody>` : '')
+    + '</table></div>';
+}
+
+/**
  * Rendert die Markdown-Teilmenge des Notiz-Editors zu sicherem HTML — in
  * voller Parität mit der Editor-Toolbar: Überschriften (#–###), ungeordnete
  * und geordnete Listen, Checklisten (- [ ] / - [x]), Zitate (>), Trennlinien
- * (---), Inline-Code, Links sowie **fett** / *kursiv* / ~~strike~~ / <u>.
+ * (---), Tabellen (| a | b |), Inline-Code, Links sowie **fett** / *kursiv* / ~~strike~~ / <u>.
  *
  * Alle Nutzertexte werden über esc()/inlineMarkdown() escaped; nur statische,
  * vertrauenswürdige Block-Tags werden eingeführt. Rückgabe ist für
@@ -148,6 +170,14 @@ export function renderMarkdownLight(text: string | null | undefined, options: Ma
     // Trennlinie
     if (/^ {0,3}(-{3,}|\*{3,}|_{3,})\s*$/.test(line)) {
       flushPara(); closeList(); html.push('<hr class="note-md-hr">'); continue;
+    }
+    // GFM-Tabelle
+    const table = parseMarkdownTableAt(lines, index);
+    if (table) {
+      flushPara(); closeList();
+      html.push(renderTableHtml(table));
+      index = table.endLine;
+      continue;
     }
     // Überschrift (#–###)
     let m = line.match(/^ {0,3}(#{1,3})\s+(.+?)\s*#*\s*$/);

@@ -1402,7 +1402,16 @@
         "placeholderText": "Κείμενο",
         "placeholderCode": "Κώδικας",
         "placeholderLinkText": "Κείμενο συνδέσμου",
-        "placeholderUrl": "διεύθυνση"
+        "placeholderUrl": "διεύθυνση",
+        "table": "Πίνακας",
+        "tableInsertTitle": "Εισαγωγή πίνακα",
+        "tableColumnsLabel": "Στήλες",
+        "tableRowsLabel": "Γραμμές δεδομένων",
+        "tableRowsHint": "Επιπλέον της γραμμής κεφαλίδας",
+        "tableInsertAction": "Εισαγωγή",
+        "tableColumnHeading": "Στήλη {{n}}",
+        "tableColumnsRangeError": "Επιλέξτε από 1 έως 12 στήλες.",
+        "tableRowsRangeError": "Επιλέξτε από 1 έως 50 γραμμές δεδομένων."
     },
     "contacts": {
         "manageCategories": "Διαχείριση κατηγοριών",

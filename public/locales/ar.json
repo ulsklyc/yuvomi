@@ -1652,7 +1652,16 @@
         "placeholderText": "نص",
         "placeholderCode": "شفرة",
         "placeholderLinkText": "نص الرابط",
-        "placeholderUrl": "رابط"
+        "placeholderUrl": "رابط",
+        "table": "جدول",
+        "tableInsertTitle": "إدراج جدول",
+        "tableColumnsLabel": "الأعمدة",
+        "tableRowsLabel": "صفوف البيانات",
+        "tableRowsHint": "بالإضافة إلى صف العنوان",
+        "tableInsertAction": "إدراج",
+        "tableColumnHeading": "العمود {{n}}",
+        "tableColumnsRangeError": "يرجى اختيار من 1 إلى 12 عموداً.",
+        "tableRowsRangeError": "يرجى اختيار من 1 إلى 50 صف بيانات."
     },
     "contacts": {
         "manageCategories": "إدارة الفئات",

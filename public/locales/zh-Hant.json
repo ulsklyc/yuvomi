@@ -1402,7 +1402,16 @@
         "placeholderText": "文字",
         "placeholderCode": "程式碼",
         "placeholderLinkText": "連結文字",
-        "placeholderUrl": "網址"
+        "placeholderUrl": "網址",
+        "table": "表格",
+        "tableInsertTitle": "插入表格",
+        "tableColumnsLabel": "欄數",
+        "tableRowsLabel": "資料列數",
+        "tableRowsHint": "不含標題列",
+        "tableInsertAction": "插入",
+        "tableColumnHeading": "第 {{n}} 欄",
+        "tableColumnsRangeError": "請選擇 1 到 12 欄。",
+        "tableRowsRangeError": "請選擇 1 到 50 列資料。"
     },
     "contacts": {
         "manageCategories": "管理類別",

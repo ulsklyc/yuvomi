@@ -811,6 +811,62 @@ button.note-md-box:focus-visible {
   overflow-wrap: anywhere;
 }
 
+/* GFM-Tabellen in Markdown-Inhalten (Notizen, Aufgaben, Dashboard) */
+.note-md-table-wrap {
+  overflow-x: auto;
+  max-width: 100%;
+  margin: var(--space-2) 0;
+  border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  border-radius: var(--radius-xs);
+}
+
+.note-md-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+  line-height: var(--line-height-snug);
+}
+
+.note-md-table th,
+.note-md-table td {
+  padding: var(--space-1h) var(--space-2);
+  border-bottom: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+  border-inline-end: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+  text-align: start;
+  vertical-align: top;
+}
+
+.note-md-table th:last-child,
+.note-md-table td:last-child {
+  border-inline-end: none;
+}
+
+.note-md-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.note-md-table thead th {
+  font-weight: var(--font-weight-semibold);
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  border-bottom-color: color-mix(in srgb, currentColor 24%, transparent);
+}
+
+.note-md-table__cell--center {
+  text-align: center;
+}
+
+.note-md-table__cell--right {
+  text-align: end;
+}
+
+.note-card__content .note-md-table th,
+.note-card__content .note-md-table td,
+.note-item__content .note-md-table th,
+.note-item__content .note-md-table td {
+  padding: var(--space-1) var(--space-1h);
+  font-size: var(--text-xs);
+}
+
 /* Inline-Emphase (auch verschachtelt in Blöcken) */
 .note-card__content strong,
 .note-item__content strong { font-weight: var(--font-weight-bold); }
