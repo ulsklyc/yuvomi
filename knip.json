@@ -5,7 +5,7 @@
     "server/check-backup.js",
     "server/utils/load-secrets-readonly.js",
     "setup.js",
-    "public/router.js",
+    "public/router.ts",
     "public/sw.js",
     "public/api.js",
     "public/i18n.js",

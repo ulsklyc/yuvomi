@@ -3,7 +3,7 @@
  * Purpose: loads the app itself (public/index.html with the router, browser-test build) at an
  *          address and reads back what a person gets: address, title, focus, navigation, dialogs.
  *          The behaviour tests of the router (test/test-router-shell-browser.js) stand on it.
- *          public/router.js is cut into parts under public/shell/router/ (4a-4d); a case that
+ *          public/router.ts is cut into parts under public/shell/router/ (4a-4d); a case that
  *          has to change for a cut tested the shape, not the behaviour.
  * Dependencies: test/component-harness.js, test/document-guards-harness.js
  *

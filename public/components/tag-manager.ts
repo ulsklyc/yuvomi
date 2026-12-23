@@ -1,7 +1,7 @@
 /**
  * Modul: Tag-Manager Web Component (<yuvomi-tag-manager>)
  * Zweck: Aufgaben-Tags haushaltsweit umbenennen, zusammenführen und entfernen (#586).
- * Abhängigkeiten: /api.js, /i18n.js, /utils/html.ts
+ * Abhängigkeiten: /api.js, /i18n.js, lit-html über /utils/lit-draw.ts (docs/frontend-templates.md)
  *
  * Bewusst NICHT der generische category-manager, obwohl die Zeilen ähnlich
  * aussehen. Der verwaltet eine Registry: er legt an, sortiert und sperrt das
@@ -18,10 +18,13 @@
  *   - Löschen fragt in der Zeile nach, ohne window.confirm
  *   - dispatcht nach jeder Mutation `tag-manager-changed` mit der frischen Liste
  */
+import { html } from 'lit-html';
+import type { TemplateResult } from 'lit-html';
 import { api } from '/api.js';
 import { errorSentence, isGone } from '/utils/friendly-error.ts';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.ts';
+import { showToast } from '/utils/toast-show.ts';
+import { draw, fieldDefault, foreign } from '/utils/lit-draw.ts';
 import { rowMenuHtml } from '/utils/row-action.ts';
 import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { holdUntilStyled } from '/utils/component-style.ts';
@@ -94,12 +97,11 @@ class TagManagerElement extends HTMLElement {
   }
 
   _renderShell() {
-    this.replaceChildren();
     // Kein eigenes <h3>: die Komponente lebt in einem Modal, dessen Kopfzeile
     // den Titel schon trägt (dieselbe Begründung wie im category-manager).
-    this.insertAdjacentHTML('beforeend', `
+    draw(this, html`
       <div class="cat-manager">
-        <p class="cat-manager__hint">${esc(t('tasks.manageTagsHint'))}</p>
+        <p class="cat-manager__hint">${t('tasks.manageTagsHint')}</p>
         <div class="sr-only" role="status" aria-live="polite" id="tag-manager-announce"></div>
         <ul class="cat-list" id="tag-manager-list"></ul>
       </div>`);
@@ -128,18 +130,12 @@ class TagManagerElement extends HTMLElement {
   }
 
   _renderList() {
-    this._listEl.replaceChildren();
-
     if (!this._tags.length) {
-      this._listEl.insertAdjacentHTML('beforeend',
-        `<li class="cat-row"><span class="cat-row__name">${esc(t('tasks.tagsEmpty'))}</span></li>`);
+      draw(this._listEl, html`<li class="cat-row"><span class="cat-row__name">${t('tasks.tagsEmpty')}</span></li>`);
       return;
     }
 
-    this._tags.forEach(({ tag, count }, index) => {
-      this._listEl.insertAdjacentHTML('beforeend', this._rowMarkup(tag, count, index));
-    });
-    if (window.lucide) window.lucide.createIcons({ el: this._listEl });
+    draw(this._listEl, html`${this._tags.map(({ tag, count }, index) => this._rowMarkup(tag, count, index))}`);
 
     // Fokus in die gerade geöffnete Zeile: ohne das landet er nach dem
     // Neuzeichnen am Listenanfang, und wer per Tastatur umbenennt, sucht.
@@ -173,31 +169,31 @@ class TagManagerElement extends HTMLElement {
     (row?.querySelector<HTMLElement>('.row-action--more') ?? this._listEl.querySelector<HTMLElement>('.cat-row__name'))?.focus();
   }
 
-  _rowMarkup(tag: string, count: number, index = 0): string {
+  _rowMarkup(tag: string, count: number, index = 0): TemplateResult {
     const open = this._open?.tag === tag ? this._open.mode : null;
 
     if (open === 'rename') {
-      return `
+      return html`
         <li class="cat-row">
-          <form class="cat-add-form" data-rename="${esc(tag)}" style="flex:1">
+          <form class="cat-add-form" data-rename="${tag}" style="flex:1">
             <input class="input form-input" id="tag-rename-input" type="text" name="name"
-                   value="${esc(tag)}" maxlength="64" autocomplete="off"
-                   aria-label="${esc(t('tasks.tagRenameLabel', { tag }))}">
-            <button type="submit" class="btn btn--primary btn--sm">${esc(t('common.save'))}</button>
-            <button type="button" class="btn btn--secondary btn--sm" data-cancel>${esc(t('common.cancel'))}</button>
+                   ${fieldDefault(tag)} maxlength="64" autocomplete="off"
+                   aria-label="${t('tasks.tagRenameLabel', { tag })}">
+            <button type="submit" class="btn btn--primary btn--sm">${t('common.save')}</button>
+            <button type="button" class="btn btn--secondary btn--sm" data-cancel>${t('common.cancel')}</button>
           </form>
         </li>`;
     }
 
     if (open === 'delete') {
-      return `
+      return html`
         <li class="cat-row">
-          <span class="cat-row__name">${esc(t('tasks.tagDeleteConfirm', { tag, count }))}</span>
+          <span class="cat-row__name">${t('tasks.tagDeleteConfirm', { tag, count })}</span>
           <div class="cat-row__actions">
-            <button type="button" class="btn btn--danger btn--sm" data-delete-confirm="${esc(tag)}">
-              ${esc(t('common.delete'))}
+            <button type="button" class="btn btn--danger btn--sm" data-delete-confirm="${tag}">
+              ${t('common.delete')}
             </button>
-            <button type="button" class="btn btn--secondary btn--sm" data-cancel>${esc(t('common.cancel'))}</button>
+            <button type="button" class="btn btn--secondary btn--sm" data-cancel>${t('common.cancel')}</button>
           </div>
         </li>`;
     }
@@ -206,21 +202,21 @@ class TagManagerElement extends HTMLElement {
     // steht EIN Mehr-Knopf mit Umbenennen und Entfernen. Vorher standen Stift
     // und Papierkorb sichtbar nebeneinander - der Papierkorb dauerhaft rot in
     // jeder Zeile. Sortieren gibt es nicht: die Liste ordnet die Haeufigkeit.
-    return `
-      <li class="cat-row" data-tag="${esc(tag)}">
+    return html`
+      <li class="cat-row" data-tag="${tag}">
         <i data-lucide="tag" class="cat-row__icon" aria-hidden="true"></i>
-        <button type="button" class="cat-row__name" data-rename-start="${esc(tag)}"
-                title="${esc(t('tasks.tagRenameLabel', { tag }))}">${esc(tag)}</button>
-        <span class="cat-row__count">${esc(t('tasks.tagUsageCount', { count }))}</span>
+        <button type="button" class="cat-row__name" data-rename-start="${tag}"
+                title="${t('tasks.tagRenameLabel', { tag })}">${tag}</button>
+        <span class="cat-row__count">${t('tasks.tagUsageCount', { count })}</span>
         <div class="cat-row__actions row-actions">
-          ${rowMenuHtml({
+          ${foreign(rowMenuHtml({
     id: `tag-row-menu-${index}`,
     label: t('common.moreActionsNamed', { name: tag }),
     items: [
       { action: 'tag-rename', icon: 'pencil', label: t('tasks.tagRenameLabel', { tag }), attrs: { 'data-rename-start': tag } },
       { action: 'tag-delete', icon: 'trash-2', danger: true, label: t('tasks.tagDeleteLabel', { tag }), attrs: { 'data-delete-start': tag } },
     ],
-  })}
+  }))}
         </div>
       </li>`;
   }
@@ -303,7 +299,7 @@ class TagManagerElement extends HTMLElement {
       this._open = null;
       const renamedMsg = withSkipped(t('tasks.tagsUpdated', { count: res.data?.updated ?? 0 }), res.data?.skipped);
       this._announce(renamedMsg);
-      window.yuvomi?.showToast?.(renamedMsg, 'success');
+      showToast(renamedMsg, 'success');
       this._renderList();
       this.dispatchEvent(new CustomEvent('tag-manager-changed', { detail: { tags: this._tags } }));
     } catch (err) {
@@ -314,7 +310,7 @@ class TagManagerElement extends HTMLElement {
   // Der Stichwort-Eintrag kann weg sein (ein anderes Geraet hat ihn umbenannt
   // oder geloescht): die Liste holt sich den Stand vom Server.
   _reportError(err: unknown) {
-    window.yuvomi?.showToast?.(errorSentence(err), 'danger');
+    showToast(errorSentence(err), 'danger');
     if (isGone(err)) this.load();
   }
 
@@ -328,7 +324,7 @@ class TagManagerElement extends HTMLElement {
       this._open = null;
       const deletedMsg = withSkipped(t('tasks.tagDeleted', { count: res.data?.updated ?? 0 }), res.data?.skipped);
       this._announce(deletedMsg);
-      window.yuvomi?.showToast?.(deletedMsg, 'success');
+      showToast(deletedMsg, 'success');
       this._renderList();
       this.dispatchEvent(new CustomEvent('tag-manager-changed', { detail: { tags: this._tags } }));
     } catch (err) {

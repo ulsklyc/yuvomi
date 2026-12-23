@@ -767,7 +767,7 @@ test('der Startpfad ruft keine API, die neuer ist als die Mindestversion (#1276,
   // Reichweiten-Nachweis an den Dateien, um die es geht: der Router, der den
   // Start fuehrt, und i18n.js, in dem der Fehler von #1276 stand.
   // Dazu das Paket, mit dem der Datepicker der Shell zeichnet.
-  for (const must of ['/router.js', '/i18n.js', '/api.js', '/theme-init.js', '/lang-init.js', '/node_modules/lit-html/lit-html.js']) {
+  for (const must of ['/router.ts', '/i18n.js', '/api.js', '/theme-init.js', '/lang-init.js', '/node_modules/lit-html/lit-html.js']) {
     assert.ok(files.has(must), `Reichweiten-Nachweis: ${must} fehlt im Startpfad - greift der Leser noch?`);
   }
 
@@ -911,7 +911,7 @@ test('jeder Eintrag der Syntax-Verbotsliste ist neuer als die dokumentierte Mind
 test('kein Modul der App traegt Syntax, die neuer ist als die Mindestversion (#1369)', () => {
   const files = appScripts();
   // Reichweiten-Nachweis: Start, Seiten, Einstellungen und der Service Worker.
-  for (const must of ['public/router.js', 'public/pages/tasks/index.ts', 'public/pages/calendar/index.ts', 'public/pages/dashboard/index.ts', 'public/settings/shell/index.ts', 'public/sw.js']) {
+  for (const must of ['public/router.ts', 'public/pages/tasks/index.ts', 'public/pages/calendar/index.ts', 'public/pages/dashboard/index.ts', 'public/settings/shell/index.ts', 'public/sw.js']) {
     assert.ok(files.includes(must), `Reichweiten-Nachweis: ${must} fehlt in der Dateiliste`);
   }
   assert.ok(files.length >= 150, `Reichweiten-Nachweis: nur ${files.length} Skripte gefunden`);

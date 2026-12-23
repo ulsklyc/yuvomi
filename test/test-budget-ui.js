@@ -3142,7 +3142,7 @@ test('#1668: jeder Grund der Budget-Routen ist eingeordnet, jedes Feld gibt es, 
   // Kategorien ihre (category-manager.ts), alles andere diese Seite.
   const loanForm = new Set(budgetUi.LOAN_REFUSALS.keys());
   const READ_BY_CATEGORY_MANAGER = ['category_in_use', 'category_last', 'subcategory_in_use', 'subcategory_last'];
-  const manager = read('../public/components/category-manager.ts');
+  const manager = read('../public/components/category-manager/index.ts');
   for (const reason of READ_BY_CATEGORY_MANAGER) {
     assert.ok(atServer.has(reason), `${reason} schickt der Server nicht mehr`);
     assert.ok(manager.includes(`'${reason}'`), `${reason} liest die Kategorien-Verwaltung nicht mehr`);

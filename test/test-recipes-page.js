@@ -296,6 +296,19 @@ test('Die Suche ist ein Feld im Kopf, und die Trailing-Zone der Kuechen-Leiste t
   });
 });
 
+test('Ein Fall ueber 200 ms: die Zahlen der Kuechen-Leiste kommen, ohne zu den Abrufen der Seite zu zaehlen', async () => {
+  await withRecipes({ summary: { shopping: { open: 4 } } }, async ({ container, asked, bodies, background }) => {
+    const badge = at(container, '.kitchen-tabs-bar [data-tab-id="/shopping"] .sub-tab__badge');
+    const [before, bodiesBefore] = [asked.length, bodies.length];
+    // Die Leiste fragt 200 ms nach dem Zeichnen (refreshKitchenBadges).
+    for (let i = 0; i < 100 && !badge.textContent; i += 1) await new Promise((r) => { setTimeout(r, 20); });
+    assert.equal(badge.textContent, '4', 'der Einkauf traegt seine Zahl');
+    assert.equal(background.length, 1);
+    assert.match(background[0], /^\/kitchen\/summary\?today=/);
+    assert.deepEqual([asked.length, bodies.length], [before, bodiesBefore], 'wer den letzten Abruf der Seite liest, liest nicht den der Leiste');
+  });
+});
+
 // ── Portionen und Formular ──────────────────────────────────────────────────
 
 test('Portionen: der Stepper im Kopf der Zutaten rechnet die Mengen um, Einkaufsliste und Essensplan bekommen die Wahl', async () => {

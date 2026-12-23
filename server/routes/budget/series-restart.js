@@ -121,7 +121,7 @@ export function resumeSeries(database, anchor, grid, confirm, today) {
  * @param {string|null} endedOn
  * @param {string} today
  */
-export function skipPause(database, anchorId, endedOn, today) {
+function skipPause(database, anchorId, endedOn, today) {
   const skip = database.prepare(`
     INSERT OR IGNORE INTO budget_recurrence_skipped (parent_id, date)
     SELECT @anchorId, @date WHERE NOT EXISTS (

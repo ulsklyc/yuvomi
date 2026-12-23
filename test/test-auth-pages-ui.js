@@ -58,20 +58,19 @@ const AUTH_FORMS = ['login', 'setup', 'join', 'forgot-password', 'reset-password
 const ui = read('../public/utils/auth-ui.ts');
 
 test('R16: jede Seite vor der Anmeldung traegt denselben Kopf mit der Marke', () => {
-  assert.match(ui, /export function authHeroHtml\(/);
-  assert.match(ui, /<span class="auth-hero__mark" aria-hidden="true">\$\{brandMarkSvg\(\)\}<\/span>/, 'der Baustein fuehrt die Marke');
+  assert.match(ui, /export function authHero\(/);
+  assert.match(ui, /<span class="auth-hero__mark" aria-hidden="true">\$\{foreign\(brandMarkSvg\(\)\)\}<\/span>/, 'der Baustein fuehrt die Marke');
   for (const page of AUTH_FORMS) {
     const src = read(`../public/pages/${page}/index.ts`);
     const mains = (src.match(/<main class="auth-page" id="main-content">/g) ?? []).length;
-    // Seit Phase 4 R4 zeichnen die Seiten mit lit-html: der Stringbauer kommt per foreign() hinein.
-    const heroes = (src.match(/<main class="auth-page" id="main-content">\s*\$\{foreign\(authHeroHtml\(/g) ?? []).length;
+    const heroes = (src.match(/<main class="auth-page" id="main-content">\s*\$\{authHero\(/g) ?? []).length;
     assert.ok(mains >= 1, `${page}.js rendert keine Auth-Seite mehr - Test veraltet`);
     assert.equal(heroes, mains, `${page}.js: jede gerenderte Seite beginnt mit dem Kopf (${heroes} von ${mains})`);
     assert.doesNotMatch(src, /class="auth-hero"/, `${page}.js baut keinen eigenen Kopf`);
   }
   // Eine Seite, eine <h1>: ueber einer Karte mit eigenem Titel ist der Name ein Absatz.
   for (const page of ['join', 'forgot-password', 'reset-password']) {
-    assert.doesNotMatch(read(`../public/pages/${page}/index.ts`), /authHeroHtml\(\{(?![^}]*heading: false)/, `${page}.js: Kopf ohne zweite h1`);
+    assert.doesNotMatch(read(`../public/pages/${page}/index.ts`), /authHero\(\{(?![^}]*heading: false)/, `${page}.js: Kopf ohne zweite h1`);
   }
   assert.match(selectors, /\.auth-hero--compact \.auth-hero__title/, 'die leise Fassung hat ihre Regel');
 });
@@ -88,10 +87,10 @@ test('R16: jedes Passwortfeld vor der Anmeldung traegt das Auge aus dem einen Ba
 });
 
 test('R16: das Fehlerfeld der Auth-Seiten steht in EINER Fassung', () => {
-  assert.match(ui, /<div class="form-error" id="\$\{esc\(id\)\}" role="alert" tabindex="-1" hidden><\/div>/);
+  assert.match(ui, /<div class="form-error" id=\$\{id\} role="alert" tabindex="-1" hidden><\/div>/);
   for (const page of AUTH_FORMS) {
     const src = read(`../public/pages/${page}/index.ts`);
-    assert.doesNotMatch(src, /class="form-error"/, `${page}.js nimmt authErrorHtml()`);
+    assert.doesNotMatch(src, /class="form-error"/, `${page}.js nimmt authError()`);
     assert.doesNotMatch(src, /role="alert"[^>]*aria-live|aria-live[^>]*role="alert"/, `${page}.js: alert ist schon assertiv`);
   }
 });
@@ -166,7 +165,7 @@ test('R18: die Bildmarke ist docs/logo.svg - eine Quelle, feste Farben, beide St
  */
 test('Befund 15: jedes neue Passwort nennt die Regel sichtbar und verknuepft', () => {
   const ui = read('../public/utils/auth-ui.ts');
-  assert.match(ui, /export function passwordRuleHtml\(/, 'der eine Hinweis-Baustein');
+  assert.match(ui, /export function passwordRule\(/, 'der eine Hinweis-Baustein');
   for (const [page, field] of [['setup', 'password'], ['join', 'join-password'], ['reset-password', 'password']]) {
     const src = read(`../public/pages/${page}/index.ts`);
     const input = src.match(new RegExp(`<input\\b[^>]*\\bid="${field}"[^>]*>`))?.[0];
@@ -174,7 +173,7 @@ test('Befund 15: jedes neue Passwort nennt die Regel sichtbar und verknuepft', (
     const hintId = input.match(/aria-describedby="([\w-]+)"/)?.[1];
     assert.ok(hintId, `${page}.js: #${field} zeigt auf keinen Hinweis`);
     assert.match(input, /\bminlength="8"/, `${page}.js: #${field} ohne minlength`);
-    assert.match(src, new RegExp(`passwordRuleHtml\\('${hintId}', t\\('common\\.passwordMinLength'\\)\\)`), `${page}.js: der Hinweis #${hintId} kommt nicht aus dem Baustein`);
+    assert.match(src, new RegExp(`passwordRule\\('${hintId}', t\\('common\\.passwordMinLength'\\)\\)`), `${page}.js: der Hinweis #${hintId} kommt nicht aus dem Baustein`);
   }
 });
 
@@ -228,7 +227,7 @@ test('Befund 15: die Pruefungen der Auth-Seiten markieren ihr Feld', () => {
 /** "Passwort vergessen" mit leerem Feld scheiterte stumm: nur der Fokus sprang. */
 test('Befund 15: Passwort vergessen sagt bei leerem Feld, was fehlt', () => {
   const src = read('../public/pages/forgot-password/index.ts');
-  assert.match(src, /authErrorHtml\('forgot-error'\)/, 'die Seite hat ein Fehlerfeld');
+  assert.match(src, /authError\('forgot-error'\)/, 'die Seite hat ein Fehlerfeld');
   assert.match(src, /if \(!identifier\) \{[^}]*t\('forgotPassword\.identifierRequired'\)/, 'leeres Feld: eine Meldung, nicht nur der Fokus');
 });
 
@@ -458,7 +457,7 @@ test('R23: Feldfehler an Einrichtung und Anmeldung stehen am Feld, mit Fokus', a
 // traegt die Marke wie jede Auth-Seite.
 test('R23: /pair prueft die zehn Zeichen vorab und traegt die Marke', () => {
   const src = read('../public/pages/pair-display/index.ts');
-  assert.match(src, /\$\{foreign\(authHeroHtml\(\{ heading: false \}\)\)\}/, 'die Marke ueber der Karte');
+  assert.match(src, /\$\{authHero\(\{ heading: false \}\)\}/, 'die Marke ueber der Karte');
   assert.match(src, /code\.replace\(\/\[\\s-\]\/g, ''\)\.length !== PAIR_CODE_LENGTH/, 'Laenge wie am Server gezaehlt');
   const server = read('../server/services/display-accounts.js');
   const serverLen = Number(/const CODE_LENGTH = (\d+);/.exec(server)?.[1]);

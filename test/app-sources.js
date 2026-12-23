@@ -25,12 +25,12 @@ export const PUBLIC_DIR = fileURLToPath(new URL('../public/', import.meta.url));
 
 /**
  * The least number of `.js` and `.ts` files a scan of each directory has to see, about 95 % of
- * the count on 2026-12-22 (871 in all). Lower a number only when files really went away.
+ * the count on 2026-12-23 (908 in all). Lower a number only when files really went away.
  * @type {Record<string, number>}
  */
 export const FLOOR = {
-  '': 830, pages: 540, components: 29, 'components/datepicker': 5, settings: 54, 'settings/pages': 33, 'settings/shell': 7,
-  shared: 25, shell: 5, utils: 160,
+  '': 862, pages: 540, components: 34, 'components/category-manager': 5, 'components/datepicker': 5, settings: 54, 'settings/pages': 33, 'settings/shell': 7,
+  shared: 25, shell: 33, utils: 160,
 };
 
 /** @param {string} dir @returns {string[]} every file below, relative to `dir`, `/` separated, sorted */
