@@ -32,6 +32,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The wall tablet settings no longer claim there is no tablet when the list cannot be loaded**
   (#3431). After a failed load the page said "No wall tablet created yet.", as in a household
   without one. It now says why the list is missing and offers another try.
+- **A Google Calendar event that fails to save is no longer skipped for good** (#3529). Google only
+  sends what changed since the last sync, so an event that could not be saved once never came back.
+  Yuvomi now asks for the same changes again, up to three times for each event. After that the
+  event no longer holds back the calendar: Yuvomi tries it on its own in every sync, keeps the
+  version it already has, and the calendar settings say how many events are missing.
 
 ## [2.101.1] - 2026-12-23
 
