@@ -115,3 +115,6 @@ export const MAX_BACKFILL_MOVES = 5000;
 
 /** Quick links in one reorder; the route caps creation at 24, older installs may hold more. */
 export const MAX_QUICK_LINK_ORDER = 100;
+
+/** Rows of one bank file import (#1000); the client reads no more (MAX_IMPORT_ROWS in public/utils/bank-csv.ts). */
+export const MAX_BUDGET_IMPORT_ROWS = 3000;

@@ -145,7 +145,7 @@ export function visibleEntries({ ignoreSubcategory = false }: { ignoreSubcategor
         (user) => user.id === state.responsibleFilterId
       );
 
-    const matchesCategory = !state.categoryFilter || budgetChartCategory(entry) === state.categoryFilter;
+    const matchesCategory = state.categoryFilter == null || budgetChartCategory(entry) === state.categoryFilter;
 
     const filter = state.subcategoryFilter;
     const matchesSubcategory = ignoreSubcategory
@@ -192,7 +192,7 @@ export function renderEntries(): Markup {
   const rows = sortLedger(visibleEntries(), ledgerSort()) as BudgetEntry[];
   if (!rows.length) {
     const activeFilters = [];
-    if (state.categoryFilter) {
+    if (state.categoryFilter != null) {
       activeFilters.push(categoryFilterLabel());
     }
     if (state.responsibleFilterId != null) {

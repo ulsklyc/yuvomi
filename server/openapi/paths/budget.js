@@ -5,7 +5,7 @@ import {
   BUDGET_SCOPES, STATS_RANGES, ENTRY_VISIBILITIES, OBJECT_VISIBILITIES, BILLING_CYCLES, END_TYPES,
   SUBSCRIPTION_STATUSES,
 } from '../../services/budget-fields.js';
-import { MAX_ATTACHMENTS, MAX_MEMBER_IDS, MAX_ORDER_ROWS } from '../array-limits.js';
+import { MAX_ATTACHMENTS, MAX_BUDGET_IMPORT_ROWS, MAX_MEMBER_IDS, MAX_ORDER_ROWS } from '../array-limits.js';
 
 // ---------------------------------------------------------------------------
 // Bausteine der Anfrage-Schemata (#2810, Gruppe 9). Das Schema traegt Typ und
@@ -227,6 +227,28 @@ const NAME_BODY = body({ name: TEXT });
 const ORDER_KEYS = { type: 'array', minItems: 1, maxItems: MAX_ORDER_ROWS, items: KEY, description: 'The keys in their new order. An unknown key changes nothing.' };
 const META_ORDER_IDS = { type: 'array', maxItems: MAX_ORDER_ROWS, items: ROW_ID, description: 'Row ids in their new order.' };
 
+/** Bank file import (#1000). */
+function importPaths() {
+  return {
+    '/api/v1/budget/import/mappings': {
+      get: op({ summary: 'List the saved column mappings of bank file imports', tag: 'Budget', description: 'The caller\'s own, one per file format: `header_key` identifies the header row, `mapping` says which column plays which part.', responses: answers(OK) }),
+    },
+    '/api/v1/budget/import': {
+      post: op({
+        summary: 'Import the rows of a bank export file', tag: 'Budget', stateChanging: true,
+        requestBody: body({
+          account_id: { ...ROW_ID_OR_NULL, description: 'The account the file belongs to; optional.' },
+          header_key: TEXT,
+          mapping: { type: 'object', description: 'Saved under `header_key` for the next file of this format.' },
+          rows: { type: 'array', maxItems: MAX_BUDGET_IMPORT_ROWS, items: { type: 'object' } },
+        }, { required: ['rows'], description: 'Rows as `{ line, date (YYYY-MM-DD), amount, title, category?, subcategory?, pending?, key }`. `key` holds the values that make the row the same row on a later import.' }),
+        description: 'Writes plain entries in one transaction. A row that cannot be written is listed in `failed` with `problem` (`date`, `amount`, `title`, `category`, `columns`), the others are written. A row already imported (same `key`; in the given account or without one when `account_id` is set; among the entries whose details the caller may see) is listed in `skipped`; equal rows within one file are all written. Without a category the entry has none.',
+        responses: answers(OK),
+      }),
+    },
+  };
+}
+
 export function budgetPaths() {
   return withCaseReasons('budget', CASE_REASONS, {
     '/api/v1/budget/transfers': {
@@ -259,6 +281,7 @@ export function budgetPaths() {
       put: op({ summary: 'Set planned monthly amount for a category or the savings goal (__savings__)', tag: 'Budget', params: [planKey()], stateChanging: true, requestBody: body({ amount: AMOUNT }), description: 'Body: { amount }, greater than zero. An unknown expense category is refused with 400.', responses: answers(OK) }),
       delete: op({ summary: 'Remove a category budget or the savings goal', tag: 'Budget', params: [planKey()], stateChanging: true, responses: answers(OK) }),
     },
+    ...importPaths(),
     '/api/v1/budget/export': { get: op({ summary: 'Export budget entries as CSV', tag: 'Budget', description: 'Expected bookings and projected subscription payments are included with `Expected` in the `Status` column. Subscription payments are projected for at most 366 days from the later of `from` and the first day of the household\'s current month; a wider range sets the response header `X-Budget-Expected-Until` (`YYYY-MM-DD`, last projected day). `X-Budget-Expected-Omitted: true` is set when the projection hit its limit of 5000 lines and the file contains none.', params: [
       MONTH_QUERY('the current month; ignored when both `from` and `to` are given'),
       query('from', DAY, 'First day `YYYY-MM-DD` of a range; used together with `to`.'),
