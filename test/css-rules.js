@@ -48,7 +48,8 @@
  *    Browser.
  */
 
-import { readFileSync } from 'node:fs';
+import { readFileSync } from './read-source.js';
+
 const AT_RULES_WITH_RULES = /^@(?:media|supports|container|layer|scope)\b/;
 
 /**
@@ -198,4 +199,14 @@ export function globalHiddenRule() {
   const reset = readFileSync(new URL('../public/styles/reset.css', import.meta.url), 'utf8');
   return [...eachRule(reset)].some((r) => r.selector.trim() === '[hidden]:not([hidden="until-found"])'
     && !r.at.length && /display:\s*none\s*!important/.test(r.body));
+}
+
+/**
+ * The declarations at the base level of a sheet's `:root`, one text. tokens.css spells its
+ * `:root` once a part (colors, scale, glass); a reader that takes the first block sees a third.
+ * @param {string} css
+ * @returns {string}
+ */
+export function rootBody(css) {
+  return [...eachRule(css)].filter((rule) => !rule.at.length && rule.selector.trim() === ':root').map((rule) => rule.body).join('\n');
 }

@@ -11,10 +11,11 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { register } from 'node:module';
 import { appSources } from './app-sources.js';
 import { eachRule } from './css-rules.js';
+import { readFileSync } from './read-source.js';
 
 register('./test-browser-loader.mjs', import.meta.url);
 

@@ -5,7 +5,6 @@
  * Ausführen: node test-meals.js
  */
 
-import { readFileSync } from 'node:fs';
 import { openSchemaDb } from './helpers/schema-db.js';
 import { datesForTemplateInRange, mealWeekday } from '../server/services/meal-recurrence.js';
 import { __test as mealsUi } from '../public/pages/meals/index.ts';
@@ -29,6 +28,7 @@ const modalMarkup = (page, opts) => markupOf(page.mealFormMarkup(opts));
 // das Griff-Label wird gegen genau das t()/esc() verglichen, das es erzeugt hat.
 import { t as pageT } from '/i18n.js';
 import { esc as pageEsc } from '/utils/html.ts';
+import { readFileSync } from './read-source.js';
 
 /** A slot of the week grid as the markup the browser shows (renderSlot returns a template). */
 /** @type {(...args: any[]) => any} markup; loose like the `__test` surface it reads */
