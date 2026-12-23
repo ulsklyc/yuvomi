@@ -294,8 +294,11 @@ test('#3339/1: pagehide while the step\'s own PATCH is on its way sends the same
     patch.release();
     await until(quiet(server), 'both PATCHes to settle');
     await drain();
-    assert.deepEqual(server.log.sort(), ['patch 150', 'patch 150 keepalive'], 'the step once, and once more with keepalive');
+    assert.deepEqual(server.log, ['patch 150 keepalive', 'patch 150 (409)'],
+      'the resend landed first; the original PATCH carried the same expected_version and is refused instead of writing twice');
     assert.equal(butter().quantity, 150);
+    assert.equal(butter().version, 2);
+    assert.deepEqual(page.toasts, [], 'the 409 matched our own keepalive resend: no error toast');
   } finally {
     cleanup();
   }
@@ -324,7 +327,7 @@ test('#3339/1: a write queued while the keepalive resend is on its way waits for
     resend.release();
     await took;
     await until(quiet(server), 'everything to settle');
-    assert.deepEqual(server.log, ['patch 150', 'patch 150 keepalive', 'take -30 -> 120']);
+    assert.deepEqual(server.log, ['patch 150', 'patch 150 keepalive (409)', 'take -30 -> 120']);
     assert.equal(butter().quantity, 120);
   } finally {
     cleanup();
@@ -1207,5 +1210,133 @@ test('#3339/8: a step confirmed while a later tap replaced it counts once: a tak
     assert.deepEqual(server.log, ['patch 150', 'take -30 -> 120', 'patch 20'], '250 - 100 - 30 - 100');
   } finally {
     cleanup();
+  }
+});
+
+// --------------------------------------------------------
+// 6. optimistic concurrency for PATCH /pantry/:id (#3388)
+// --------------------------------------------------------
+
+test('#3388: a 409 conflict on a stepper PATCH updates the batch, re-reads as for an unknown stock, warns, and the next step counts from the fresh version', async () => {
+  const page = stage(250);
+  const server = stubServer(250);
+  try {
+    P.setQuantityDebounceMsForTest(0);
+    // Another device took 30 and put 30 back (ABA: stock is 250 again, version is 3).
+    server.version = 3;
+    P.adjustQuantity(butter(), -1, page.row);
+    await until(() => server.reads.length === 1 && quiet(server)(), 'the conflict and reload');
+    await drain();
+    assert.deepEqual(server.log, ['patch 150 (409)'], 'refused on stale expected_version');
+    assert.equal(butter().quantity, 250);
+    assert.equal(butter().version, 3);
+    assert.equal(page.toasts.length, 1);
+    assert.equal(page.toasts[0].type, 'warning');
+    assert.equal(page.toasts[0].msg, 'pantry.stepDropped{"name":"Butter"}');
+    // The next step uses the fresh version 3 and succeeds.
+    P.adjustQuantity(butter(), -1, page.row);
+    await until(() => server.log.length === 2 && quiet(server)(), 'the next step');
+    assert.deepEqual(server.log, ['patch 150 (409)', 'patch 150']);
+    assert.equal(butter().quantity, 150);
+    assert.equal(butter().version, 4);
+  } finally {
+    cleanup();
+  }
+});
+
+test('#3388: a 409 conflict while a newer tap replaced the step drops the newer tap too and re-reads', async () => {
+  const page = stage(250);
+  const server = stubServer(250);
+  try {
+    P.setQuantityDebounceMsForTest(0);
+    const held = gate();
+    server.hold.patch = held;
+    P.adjustQuantity(butter(), -1, page.row);
+    await until(() => server.open === 1, 'the first PATCH to be sent');
+    // Another device took 30 while the PATCH was in transit.
+    server.quantity = 220;
+    server.version = 2;
+    // User taps again before the 409 arrives.
+    P.adjustQuantity(butter(), -1, page.row);
+    held.release();
+    await until(() => server.reads.length === 1 && quiet(server)(), 'the conflict and reload');
+    await drain();
+    assert.deepEqual(server.log, ['patch 150 (409)'], 'the newer tap does not send against stale stock');
+    assert.equal(butter().quantity, 220);
+    assert.equal(butter().version, 2);
+    assert.equal(page.toasts.length, 1);
+    assert.equal(page.toasts[0].msg, 'pantry.stepDropped{"name":"Butter"}');
+  } finally {
+    cleanup();
+  }
+});
+
+test('#3388: a late absolute PATCH arriving after its timeout behind a newer step or a take is refused with 409', async () => {
+  for (const behind of ['step', 'take']) {
+    const page = stage(250);
+    const server = stubServer(250);
+    WQ.setWriteTimeoutMsForTest(25);
+    try {
+      const lateA = gate();
+      server.hold.patch = lateA;
+      P.setQuantityDebounceMsForTest(0);
+      P.adjustQuantity(butter(), -1, page.row);
+      await until(() => server.open === 1 && !server.hold.patch, 'step A to be in transit');
+      if (behind === 'step') {
+        // Tap B replaces A; A times out, B writes 50 (v1 -> v2).
+        P.adjustQuantity(butter(), -1, page.row);
+        await until(() => server.log.includes('patch 50'), 'step B to land');
+      } else {
+        // A times out, then a take of 30 books (250 -> 220, v1 -> v2).
+        await until(() => page.toasts.some((/** @type {any} */ toast) => toast.msg === 'common.errorTimeout'), 'step A to time out');
+        await until(() => server.reads.length === 1, 'the reload after timeout');
+        await take(page, '30');
+      }
+      const expectedQty = behind === 'step' ? 50 : 220;
+      assert.equal(server.quantity, expectedQty);
+      // Now the timed-out PATCH A finally reaches the server from the network buffer.
+      lateA.release();
+      await until(() => server.log.includes('patch 150 (409)'), 'late PATCH A to be refused');
+      await drain();
+      assert.equal(server.quantity, expectedQty, `late PATCH A must not overwrite ${behind}`);
+      assert.equal(butter().quantity, expectedQty);
+    } finally {
+      WQ.setWriteTimeoutMsForTest(null);
+      cleanup();
+    }
+  }
+});
+
+test('#3388/1: open predecessor: step A times out after tap B replaced it, then B fails without a timeout -> batch marked unknown and reloaded', async () => {
+  for (const landed of [true, false]) {
+    for (const status of [500, 429, 0]) {
+      const page = stage(250);
+      const server = stubServer(250);
+      WQ.setWriteTimeoutMsForTest(25);
+      try {
+        P.setQuantityDebounceMsForTest(0);
+        if (landed) {
+          server.holdAnswer.patch = gate();
+        } else {
+          server.hold.patch = gate();
+        }
+        P.adjustQuantity(butter(), -1, page.row);
+        await until(() => server.open === 1, 'step A to be sent');
+        // Tap B replaces A; once A times out, hold B and fail it without a timeout.
+        const holdB = gate();
+        P.adjustQuantity(butter(), -1, page.row);
+        server.hold.patch = holdB;
+        await until(() => server.open === 2 && !server.hold.patch, 'step B to start after A timed out');
+        server.refuse.patch = status;
+        holdB.release();
+        await until(() => server.reads.length === 1 && P.intents.size === 0, 'the reload after B failed');
+        await drain();
+        assert.equal(butter().quantity, landed ? 150 : 250,
+          `landed=${landed}, status=${status}: the row shows the real server stock`);
+      } finally {
+        WQ.setWriteTimeoutMsForTest(null);
+        cleanup();
+      }
+    }
   }
 });

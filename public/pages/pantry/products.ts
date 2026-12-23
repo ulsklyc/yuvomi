@@ -3,7 +3,7 @@
  */
 
 import { t } from '/i18n.js';
-import { DEFAULT_CATEGORY_NAME, categoryLabel } from '/utils/shopping-categories.js';
+import { DEFAULT_CATEGORY_NAME, categoryLabel } from '/utils/shopping-categories.ts';
 import { locationLabel } from '/utils/pantry-locations.ts';
 import { normalizePantryQuantity } from '/shared/pantry-units.ts';
 import { matchesPantryFilter, pantryItemStatus, pantryProductStock, pantryStockStatus } from '/utils/pantry-status.ts';

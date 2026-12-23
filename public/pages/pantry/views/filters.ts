@@ -6,7 +6,7 @@ import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { renderPageSearch, wirePageSearch } from '/utils/page-search.ts';
-import { openFilterSheet } from '/utils/filter-sheet.js';
+import { openFilterSheet } from '/utils/filter-sheet.ts';
 import { locationLabel } from '/utils/pantry-locations.ts';
 import { matchesPantryFilter, pantryItemStatus } from '/utils/pantry-status.ts';
 import { pantryMod, state, pendingProductDeletes } from '../state.ts';

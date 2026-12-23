@@ -23,7 +23,8 @@ export function estimatedPrice(formatted: string): Markup {
 /**
  * Die Huelle der Summenzeile (#1003): drei benannte Werte, ausgeblendet, bis
  * `renderShoppingSummary()` sie fuellt. Jeder Wert hat eine sichtbare und eine
- * gesprochene Fassung (siehe `estimatedPrice`).
+ * gesprochene Fassung (siehe `estimatedPrice`). Zwischen den Paaren steht kein
+ * Trennzeichen: nach einem Umbruch haengt es am Zeilenrand (#3277).
  */
 export function renderShoppingSummaryShell(): Markup {
   /** @param {string} key @param {string} part */
@@ -32,10 +33,8 @@ export function renderShoppingSummaryShell(): Markup {
         <span class="shopping-price-summary__label">${t(key)}</span>
         <span class="shopping-price-summary__value" data-summary="${part}"><span class="shopping-price-summary__shown" aria-hidden="true"></span><span class="sr-only"></span></span>
       </span>`;
-  const dot = html`
-      <span class="shopping-price-summary__dot" aria-hidden="true">${t('shopping.metaSeparator')}</span>`;
   return html`
-    <div class="shopping-price-summary" id="shopping-price-summary" hidden>${item('shopping.summaryRemaining', 'pending')}${dot}${item('shopping.summaryPurchased', 'purchased')}${dot}${item('shopping.summaryTotal', 'total')}
+    <div class="shopping-price-summary" id="shopping-price-summary" hidden>${item('shopping.summaryRemaining', 'pending')}${item('shopping.summaryPurchased', 'purchased')}${item('shopping.summaryTotal', 'total')}
     </div>`;
 }
 

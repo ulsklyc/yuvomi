@@ -67,7 +67,8 @@ function balancesOfEnrolled(d) {
   const rows = d.prepare(`
     SELECT u.id, u.display_name, u.avatar_color, u.avatar_data, u.family_role,
            ${memberPositionSql('u')} AS sort_order,
-           ${ledgerBalanceSql('points', 'u.id')} AS balance
+           ${ledgerBalanceSql('points', 'u.id')} AS balance,
+           p.goal_catalog_id AS goal_id
     FROM users u
     JOIN reward_participants p ON p.user_id = u.id AND p.enabled = 1
     WHERE ${MEMBER_FILTER}
@@ -168,6 +169,32 @@ router.put('/participants/:userId', requireAdmin, validateRequest(), (req, res) 
   `).run(userId, enabled);
 
   res.json({ data: { user_id: userId, enabled: enabled === 1 } });
+});
+
+// --------------------------------------------------------
+// PUT /participants/:userId/goal - the reward a participant saves for (#1359).
+// The own goal, or anybody's for an administrator; `null` clears it. Displays and
+// members without write access never get here (display-scopes.js, module gate).
+// --------------------------------------------------------
+router.put('/participants/:userId/goal', validateRequest(), (/** @type {any} */ req, /** @type {any} */ res) => {
+  const d = db.get();
+  const userId = toInt(req.params.userId);
+  if (userId !== actingUser(req) && !isAdminRequest(req)) return refuseAdmin(req, res);
+  if (!isEnrolled(d, userId))
+    return res.status(400).json({ error: 'User does not participate in the reward system.', code: 400, reason: 'rewards_not_participating' });
+
+  const goalId = req.body.catalog_id;
+  if (goalId !== null) {
+    const item = d.prepare('SELECT * FROM reward_catalog WHERE id = ? AND is_active = 1').get(goalId);
+    if (!item) return res.status(404).json({ error: 'Reward not found.', code: 404, reason: 'rewards_reward_not_found' });
+    if (soldOut(d, item)) return res.status(409).json({ error: 'No units of this reward are left.', code: 409, reason: 'out_of_stock' });
+  }
+
+  d.prepare(`
+    UPDATE reward_participants SET goal_catalog_id = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+    WHERE user_id = ?
+  `).run(goalId, userId);
+  res.json({ data: { user_id: userId, goal_id: goalId } });
 });
 
 // --------------------------------------------------------

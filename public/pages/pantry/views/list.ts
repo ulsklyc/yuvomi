@@ -24,7 +24,7 @@ import type { PantryItem, PantryListSection, PantryProductEntry } from '../types
 
 /* `motion: true` setzt, wer die DATEN geaendert hat (Artikel angelegt,
  * gespeichert, geloescht): dann zieht die neue Zeile auf, und was dadurch die
- * Stelle wechselt, gleitet (utils/list-motion.js). Filter und Suche zeichnen
+ * Stelle wechselt, gleitet (utils/list-motion.ts). Filter und Suche zeichnen
  * ohne Bewegung neu - dort wechselt die Frage, nicht die Liste, und jede
  * hinzukommende Zeile einzeln aufzuziehen waere Unruhe. */
 export function renderList({ motion = false }: { motion?: boolean } = {}): void {

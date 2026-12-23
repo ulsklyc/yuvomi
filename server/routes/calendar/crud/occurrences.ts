@@ -18,6 +18,7 @@ import { documentViewer } from '../../../services/document-links.js';
 import { sendNotOwner } from '../../../authorize/index.ts';
 import { localCalendarProjection, validateCalendarId } from '../../../services/local-calendars.js';
 import {
+  assertSlotChildVisible,
   assertSuccessorHasOccurrence,
   baseOccurrenceFor,
   CalendarOccurrenceError,
@@ -78,6 +79,15 @@ function storedOccurrenceAssignees(database: any, master: any, recurrenceId: any
   const existing = linkedOccurrenceChild(database, master, recurrenceId, householdTimeZone(database));
   const ownsAssignments = existing && parseOverrideFields(existing.overridden_fields).includes('assignments');
   return storedEventAssignees(database, ownsAssignments ? existing.id : master.id);
+}
+
+/**
+ * Sieht die Person dieses Vorkommen? Sonst 404. Der Service fragt beim Schreiben
+ * selbst; hier steht die Frage davor, weil die Pruefungen der Route (Anhang,
+ * Zuweisungen) schon den gespeicherten Stand des Vorkommens lesen.
+ */
+function assertOccurrenceVisible(database: any, master: any, recurrenceId: any, actorId: any) {
+  assertSlotChildVisible(database, linkedOccurrenceChild(database, master, recurrenceId, householdTimeZone(database)), actorId);
 }
 
 /**
@@ -441,7 +451,7 @@ function registerOccurrenceUpdateRoute(router: any) {
       const master = loadEligibleSeries(req, res, db.get(), seriesId, actorId);
       if (!master) return;
       // Beide Schluesselformen (#2034); trifft die alte zwei Vorkommen, 409.
-      baseOccurrenceFor(master, req.params.recurrenceId, householdTimeZone(db.get()) as any, { ambiguous: 'reject' });
+      assertOccurrenceVisible(db.get(), master, req.params.recurrenceId, actorId);
 
       const mutation = validateOccurrenceMutationBody(db.get(), req.body, { master });
       const { values: validated } = mutation;
@@ -480,6 +490,7 @@ function registerOccurrenceUpdateRoute(router: any) {
       // Synchron nach dem letzten await: die Serie, Bestandsliste und Anhang,
       // wie sie JETZT stehen (#1358, #2956) - nicht die Zeile von vor dem Upload.
       const current = seriesAfterUpload(seriesId, req);
+      assertOccurrenceVisible(db.get(), current, req.params.recurrenceId, actorId);
       assertNoNewNonMembers(db.get(), mutation.assignments, storedOccurrenceAssignees(db.get(), current, req.params.recurrenceId));
       assertAttachmentStillChangeable(req, db.get(),
         storedOccurrenceAttachmentDocument(db.get(), current, req.params.recurrenceId),
@@ -574,6 +585,7 @@ function registerFollowingUpdateRoute(router: any) {
       if (!master) return;
       const seriesZone = householdTimeZone(database);
       const selectedBase: any = baseOccurrenceFor(master, req.params.recurrenceId, seriesZone as any, { ambiguous: 'reject' });
+      assertOccurrenceVisible(database, master, req.params.recurrenceId, actorId);
 
       const mutation = validateOccurrenceMutationBody(database, req.body, { following: true, master });
       const { values: validated } = mutation;
@@ -659,6 +671,7 @@ function registerFollowingUpdateRoute(router: any) {
         (cloneOptions: any) => {
           // Je Lauf, synchron nach dem letzten await: alles, wie es JETZT steht (#1358, #2956).
           const run = followingSeriesNow({ seriesId, req, actorId, baseChanges: changes, syncTargetOf }); seriesNow = run.now;
+          assertOccurrenceVisible(database, seriesNow, req.params.recurrenceId, actorId);
           assertNoNewNonMembers(database, mutation.assignments, storedOccurrenceAssignees(database, seriesNow, req.params.recurrenceId));
           assertAttachmentStillChangeable(req, database,
             storedOccurrenceAttachmentDocument(database, seriesNow, req.params.recurrenceId),

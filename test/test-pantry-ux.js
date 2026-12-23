@@ -49,7 +49,7 @@ function makeNode() {
 }
 
 global.window = { matchMedia: () => ({ matches: false }), addEventListener() {}, yuvomi: {} };
-// maybeShowSwipeHint() (utils/swipe-row.js) liest den Pfad: seit R16 2b traegt
+// maybeShowSwipeHint() (utils/swipe-row.ts) liest den Pfad: seit R16 2b traegt
 // auch die Vorratsliste den Wisch, also braucht das Mini-DOM eine Adresse.
 global.location = { pathname: '/pantry' };
 global.document = {
@@ -548,14 +548,14 @@ test('R16: die Vorratszeile liegt auf einer Wisch-Buehne - Zeilenende loescht, S
   assert.equal(optionen.card, '.pantry-row');
   assert.equal(optionen.leading, undefined, 'nur eine Seite: am Zeilenanfang gibt es nichts zu erledigen');
   assert.equal(optionen.trailing.reveal, '.swipe-reveal--delete');
-  assert.notEqual(optionen.trailing.flyOut, true, 'die Karte federt zurueck - removeItem() blendet aus und holt sie beim Undo wieder');
+  assert.equal(optionen.trailing.flyOut, true, 'die Zeile geht - die Flaeche laeuft zur vollen Breite, bevor sie zusammenklappt (#1804)');
   for (const zone of ['.pantry-stepper', '.pantry-row__cart']) {
     assert.ok(optionen.ignore.split(',').map((s) => s.trim()).includes(zone), `${zone} ist Ausnahmezone`);
   }
 });
 
 test('R16: ein Werkzeugmenue mit einem einzigen Eintrag ist ein direkter Knopf', async () => {
-  const { pageToolsMenuHtml } = await import('../public/utils/popover-menu.js');
+  const { pageToolsMenuHtml } = await import('../public/utils/popover-menu.ts');
   const einer = pageToolsMenuHtml({ id: 'x-menu', label: 'Mehr', items: [{ action: 'manage-locations', label: 'Lagerorte verwalten', icon: 'map-pin' }] });
   assert.match(einer, /<button type="button" class="btn btn--secondary btn--icon page-tools-btn page-tools-btn--direct"\s+data-action="manage-locations"\s+aria-label="Lagerorte verwalten" title="Lagerorte verwalten">/);
   assert.match(einer, /data-lucide="map-pin"/, 'das Icon der Handlung, kein Auslassungszeichen');
@@ -1156,7 +1156,7 @@ test('#1448: im Rueckgaengig-Fenster zaehlt die Produktzeile die geloeschte Char
 // product total, and one chip per place
 // --------------------------------------------------------
 
-const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
 
 /** A container whose list and live region are real enough for renderList and announce. */
 function pageStub({ stage = null, extra = {} } = {}) {
@@ -1813,8 +1813,8 @@ function takeHandle(closed = []) {
   };
 }
 
-/** The module mark of utils/toast-show.js: the loader's stub re-exports this very module (only showToast is a stand-in). */
-const toastShow = await import('../public/utils/toast-show.js');
+/** The module mark of utils/toast-show.ts: the loader's stub re-exports this very module (only showToast is a stand-in). */
+const toastShow = await import('../public/utils/toast-show.ts');
 
 test('#1891: the item dialog has "Take an amount" under quantity and unit for a batch with stock, not for an empty one or a new item', () => {
   resetPantry();

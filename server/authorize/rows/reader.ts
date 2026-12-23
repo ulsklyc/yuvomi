@@ -15,12 +15,14 @@
  * The task names (taskReader, taskVisibleWhere, taskRowVisible) are the same reader
  * for the type 'tasks', kept with their signatures for the task reads.
  *
- * Dependencies: rows/index.ts, rows/household.ts, rows/ics-subscriptions.ts. Erasable
+ * Dependencies: rows/index.ts, rows/household.ts, rows/tasks.ts,
+ * rows/ics-subscriptions.ts. Erasable
  * TS syntax only (runs through type stripping, no build).
  */
 
 import type { Database } from '../catalog.ts';
 import { householdVisible, householdVisibleWhere } from './household.ts';
+import { householdTaskVisible, householdTasksVisibleWhere } from './tasks.ts';
 import { icsSubscriptionSharedWhere } from './ics-subscriptions.ts';
 import { rowVisible, visibleWhere } from './index.ts';
 
@@ -46,7 +48,7 @@ type ReaderRequest = {
 
 /** The wall fragment per type: no viewer, nothing bound. */
 const WALL_WHERE: Readonly<Record<ReaderType, (alias: string) => string>> = Object.freeze({
-  tasks: householdVisibleWhere,
+  tasks: householdTasksVisibleWhere,
   events: householdVisibleWhere,
   ics_subscriptions: icsSubscriptionSharedWhere,
 });
@@ -107,7 +109,8 @@ export function readerRowVisible(
 ): boolean {
   if (type !== 'tasks' && type !== 'events') throw new TypeError(`readerRowVisible: no row check for '${String(type)}'`);
   if (row == null) return false;
-  return reader.wall ? householdVisible(row) : rowVisible(database, type, row, reader.userId);
+  if (!reader.wall) return rowVisible(database, type, row, reader.userId);
+  return type === 'tasks' ? householdTaskVisible(database, row) : householdVisible(row);
 }
 
 /** The reader of a task read: rowReader(). */

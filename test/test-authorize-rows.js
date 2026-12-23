@@ -78,10 +78,12 @@ const stranger = seedUser();
 
 // ── 1. The same SQL text as the inner rule ──────────────────────────────────────
 
-test('tasks: the task rule with task_assignments/task_id, default viewer ?', () => {
-  assert.equal(visibleWhere('tasks', 't'), visibilityWhere('t', 'task_assignments', 'task_id'));
-  assert.equal(visibleWhere('tasks', 't', '?'), visibilityWhere('t', 'task_assignments', 'task_id', '?'));
-  assert.equal(visibleWhere('tasks', 's', '@me'), visibilityWhere('s', 'task_assignments', 'task_id', '@me'));
+test('tasks: the task rule with task_assignments/task_id for the row and its parent, default viewer ?', () => {
+  for (const [alias, viewer] of /** @type {[string, string | undefined][]} */ ([['t', undefined], ['t', '?'], ['s', '@me']])) {
+    const sql = visibleWhere('tasks', alias, viewer);
+    assert.ok(sql.includes(visibilityWhere(alias, 'task_assignments', 'task_id', viewer)), `${alias} ${viewer}: the row`);
+    assert.ok(sql.includes(visibilityWhere('tparent', 'task_assignments', 'task_id', viewer)), `${alias} ${viewer}: its parent`);
+  }
 });
 
 test('events: the same rule with event_assignments/event_id, default viewer ?', () => {
@@ -264,7 +266,7 @@ test('filterVisible: notification_channels (household, own user, off-domain scop
 
 // ── 4. The row form of the rules (B8b) ──────────────────────────────────────────
 //
-// rowVisible(), householdVisible() and canEditQuickLink()
+// rowVisible(), householdTaskVisible() and canEditQuickLink()
 // answer for ONE row the routes already loaded. Held against the SQL fragment of
 // the same type over a seed with every level, own, foreign and assigned rows
 // (the row_rules seed of test/visibility-matrix-seed.js is the model), for every
@@ -490,15 +492,57 @@ test('rowVisible: an unknown type or one without a row check throws, a missing r
   assert.equal(rowVisible(db, 'events', undefined, owner), false);
 });
 
-test('householdVisible: the same rows as householdVisibleWhere', () => {
-  const householdVisible = rowApi('householdVisible');
+test('householdTaskVisible: the same rows as householdTasksVisibleWhere', () => {
+  const householdTaskVisible = rowApi('householdTaskVisible');
   const rows = rowsById('tasks', eqTasks);
-  const js = rows.filter((row) => householdVisible(row)).map((row) => row.id);
-  const sql = db.prepare(`SELECT x.id FROM tasks x WHERE x.id IN (${eqTasks.join(',')}) AND ${authorizeApi.householdVisibleWhere('x')} ORDER BY x.id`)
+  const js = rows.filter((row) => householdTaskVisible(db, row)).map((row) => row.id);
+  const sql = db.prepare(`SELECT x.id FROM tasks x WHERE x.id IN (${eqTasks.join(',')}) AND ${authorizeApi.householdTasksVisibleWhere('x')} ORDER BY x.id`)
     .all().map((/** @type {any} */ r) => r.id);
   assert.deepEqual(js, sql);
   assert.ok(js.length > 0 && js.length < rows.length, 'the seed holds both answers');
   assert.ok(rows.some((row) => row.visibility === OFF_DOMAIN), 'the seed holds an off-domain level');
+});
+
+test('a subtask is never more visible than its parent, in the fragment, the row form and the reminder rule', () => {
+  const parents = rowsById('tasks', eqTasks);
+  const mk = db.prepare("INSERT INTO tasks (title, created_by, visibility, parent_task_id) VALUES ('eq.sub', ?, ?, ?)");
+  const assign = db.prepare('INSERT INTO task_assignments (task_id, user_id) VALUES (?, ?)');
+  /** @type {number[]} */
+  const ids = [];
+  for (const parent of parents) {
+    for (const creator of CREATORS) {
+      for (const visibility of ['all', 'assignees', 'private']) {
+        const id = Number(mk.run(creator, visibility, parent.id).lastInsertRowid);
+        ids.push(id);
+        if (visibility === 'assignees') assign.run(id, stranger);
+      }
+    }
+  }
+  const subs = rowsById('tasks', ids);
+  const parentById = new Map(parents.map((row) => [row.id, row]));
+  const where = db.prepare(`SELECT x.id FROM tasks x WHERE x.id IN (${ids.join(',')}) AND ${visibleWhere('tasks', 'x', '@me')} ORDER BY x.id`);
+  let narrowed = 0;
+  for (const viewer of VIEWERS) {
+    /** @param {any} row the row on its own, as if it had no parent */
+    const alone = (row) => authorizeApi.rowVisible(db, 'tasks', { ...row, parent_task_id: null }, viewer);
+    const expected = subs.filter((row) => alone(row) && alone(parentById.get(row.parent_task_id))).map((row) => row.id);
+    narrowed += subs.filter(alone).length - expected.length;
+    assert.deepEqual(where.all({ me: viewer }).map((/** @type {any} */ r) => r.id), expected, `viewer ${viewer}: fragment`);
+    assert.deepEqual(subs.filter((row) => authorizeApi.rowVisible(db, 'tasks', row, viewer)).map((row) => row.id), expected, `viewer ${viewer}: row form`);
+    assert.deepEqual(filterVisible(db, 'tasks', ids, viewer), expected, `viewer ${viewer}: filterVisible`);
+    assert.deepEqual(ids.filter((id) => authorizeApi.reminderTargetVisible(db, 'task', id, viewer)), expected, `viewer ${viewer}: reminder target`);
+  }
+  assert.ok(narrowed > 0, 'the seed holds subtasks that only their parent hides');
+
+  const wall = { userId: display, wall: true };
+  const open = subs.filter((row) => row.visibility === 'all' && parentById.get(row.parent_task_id).visibility === 'all').map((row) => row.id);
+  assert.deepEqual(subs.filter((row) => authorizeApi.taskRowVisible(db, wall, row)).map((row) => row.id), open, 'wall: row form');
+  assert.deepEqual(
+    db.prepare(`SELECT x.id FROM tasks x WHERE x.id IN (${ids.join(',')}) AND ${authorizeApi.taskVisibleWhere(wall, 'x')} ORDER BY x.id`).all().map((/** @type {any} */ r) => r.id),
+    open, 'wall: fragment',
+  );
+  assert.throws(() => authorizeApi.rowVisible(db, 'tasks', { id: 1, visibility: 'all', created_by: owner }, owner), /parent_task_id/,
+    'a row loaded without the column is refused, not taken for a top-level task');
 });
 
 test('task reader: the wall rule for a paired display, the task row rule for everyone else', () => {
@@ -510,7 +554,7 @@ test('task reader: the wall rule for a paired display, the task row rule for eve
   assert.deepEqual({ ...taskReader({ authMethod: 'api_token', authUserId: owner }) }, { userId: owner, wall: false });
 
   const rows = rowsById('tasks', eqTasks);
-  const household = rows.filter((row) => authorizeApi.householdVisible(row)).map((row) => row.id);
+  const household = rows.filter((row) => authorizeApi.householdTaskVisible(db, row)).map((row) => row.id);
   for (const viewer of VIEWERS) {
     for (const wall of [false, true]) {
       const reader = { userId: viewer, wall };
@@ -717,7 +761,7 @@ test('isOwnRow: a viewer given as a string (\'2\') is deliberately not the owner
   // The same through the row form: a private tile is hidden from its creator's id as a string.
   const rowVisible = rowApi('rowVisible');
   assert.equal(rowVisible(db, 'quick_links', { id: 0, created_by: owner, visibility: 'private' }, String(owner)), false);
-  assert.equal(rowVisible(db, 'tasks', { id: 0, created_by: owner, visibility: 'private' }, String(owner)), false);
+  assert.equal(rowVisible(db, 'tasks', { id: 0, created_by: owner, visibility: 'private', parent_task_id: null }, String(owner)), false);
 });
 
 // ── 7. The wall rules of the overview (#1903, #1817) ───────────────────────────

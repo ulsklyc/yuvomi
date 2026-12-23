@@ -7,7 +7,7 @@ import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
-import { filterButtonHtml, syncFilterButton, openFilterSheet, filterChipHtml } from '/utils/filter-sheet.js';
+import { filterButtonHtml, syncFilterButton, openFilterSheet, filterChipHtml } from '/utils/filter-sheet.ts';
 import { state, splitState } from '../state.ts';
 import { categoryLabel, groupCategories } from '../common.ts';
 import { loadGroupData } from '../data.ts';

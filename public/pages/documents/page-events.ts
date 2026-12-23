@@ -2,11 +2,11 @@
  * Part of the documents page; the entry and the order of the layers: documents/index.ts.
  */
 
-import { wireScrollFade } from '/utils/ux.js';
+import { wireScrollFade } from '/utils/scroll-fade.ts';
 import { wirePageSearch } from '/utils/page-search.ts';
-import { findPageFab } from '/utils/fab.js';
-import { wireTablist } from '/utils/tablist.js';
-import { attachSegmentIndicator } from '/utils/segment-indicator.js';
+import { findPageFab } from '/utils/fab.ts';
+import { wireTablist } from '/utils/tablist.ts';
+import { attachSegmentIndicator } from '/utils/segment-indicator.ts';
 import { normalizeDocumentQuery } from '/utils/document-facets.ts';
 import { docState, state, persistExpandedFolders } from './state.ts';
 import { stillShown } from './common.ts';

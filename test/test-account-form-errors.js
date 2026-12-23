@@ -8,12 +8,14 @@
  *           (`required`/`minlength` ohne `novalidate`).
  *        3. Das SMTP-Blatt speicherte Port 99999 und den Absender "keine-mail"
  *           und zeigte den englischen Text von nodemailer.
- *        Gemessen werden die reinen Regeln (als Programm) und ihre Verdrahtung.
+ *        Gemessen werden die reinen Regeln (als Programm), beim SMTP-Blatt auch ihre
+ *        Verdrahtung; das Konto-Blatt selbst faehrt test:settings-account-browser.
  * Ausfuehren: npm run test:account-form-errors
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { settingsLeafSource } from './page-files.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -21,12 +23,13 @@ globalThis.localStorage = globalThis.localStorage ?? { getItem: () => null, setI
 const { installMiniDom } = await import('./mini-dom.js');
 installMiniDom();
 
-const { __test: account } = await import('../public/settings/pages/personal-account.js');
-const { __test: smtp } = await import('../public/settings/pages/admin-email.js');
-const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
-const accountSrc = read('../public/settings/pages/personal-account.js');
-const smtpSrc = read('../public/settings/pages/admin-email.js');
-const de = JSON.parse(read('../public/locales/de.json'));
+const account = {
+  ...await import('../public/settings/pages/personal-account/password.ts'),
+  ...await import('../public/settings/pages/personal-account/profile.ts'),
+};
+const { __test: smtp } = await import('../public/settings/pages/admin-email.ts');
+const smtpSrc = settingsLeafSource('../public/settings/pages/admin-email.ts');
+const de = JSON.parse(readFileSync(new URL('../public/locales/de.json', import.meta.url), 'utf8'));
 const keyIn = (key) => key.split('.').reduce((node, part) => node?.[part], de);
 
 test('Passwort: alle Probleme zugleich, je am richtigen Feld', () => {
@@ -45,29 +48,13 @@ test('Passwort: nur wrong_password gehoert ans Feld, nichts anderes wird dort be
   assert.equal(account.passwordRefusalKey({ status: 400, data: { reason: 'wrong_password' } }), 'settings.currentPasswordWrong');
   assert.equal(account.passwordRefusalKey({ status: 400, data: {} }), null);
   assert.equal(account.passwordRefusalKey({ status: 429 }), null);
-  const handler = accountSrc.slice(accountSrc.indexOf("passwordForm?.addEventListener('submit'"));
-  const body = handler.slice(0, handler.indexOf('\n  });') + 6);
-  assert.doesNotMatch(body, /error\.message/, 'der Text des Servers stand englisch in der Karte');
-  assert.match(body, /reportFieldError\(currentInput, t\(atField\)\)/);
-  assert.match(body, /showError\(passwordError, errorSentence\(error\)\)/);
 });
 
-test('Konto-Blatt: keine Browser-Blasen - novalidate, Zeilen tragen den Feldfehler', () => {
-  for (const id of ['profile-form', 'password-form', 'two-factor-enable-form', 'two-factor-confirm-form']) {
-    assert.match(accountSrc, new RegExp(`<form id="${id}" class="[^"]*" novalidate>`), `${id} ohne novalidate zeigte native Blasen`);
-  }
-  for (const id of ['profile-display-name', 'profile-email', 'profile-birth-date', 'current-password', 'new-password', 'confirm-password']) {
-    // Ein Pflichtfeld traegt dazwischen den Stern (`labelExtra: REQUIRED_MARK`).
-    assert.match(accountSrc, new RegExp(`labelFor: '${id}',(?: labelExtra: REQUIRED_MARK,)? field: true`), `${id}: die Zeile traegt den Feldfehler`);
-  }
-  assert.match(accountSrc, /emailValue && !isEmailAddress\(emailValue\) && \[emailInput, t\('common\.emailInvalid'\)\]/);
+test('Konto: eine Adresse hat genau ein @ mit etwas davor und dahinter', () => {
   assert.ok(account.isEmailAddress('linda@example.org'));
   assert.ok(account.isEmailAddress('yuvomi@nas'));
   assert.equal(account.isEmailAddress('keine-mail'), false);
   assert.equal(account.isEmailAddress('a@b@c'), false);
-  assert.match(accountSrc, /if \(error\?\.data\?\.reason === 'email_in_use'\) reportFieldError\(emailInput, t\('common\.emailInUse'\)\)/);
-  const codeChecks = accountSrc.match(/reportFieldError\(input, t\('settings\.twoFactorCodeMissing'\)\)/g) ?? [];
-  assert.equal(codeChecks.length, 2, 'beide Code-Formulare melden den fehlenden Code am Feld');
 });
 
 test('SMTP: Port 1-65535 und ein Absender mit Adresse, gesperrte Felder bleiben ungeprueft', () => {
@@ -99,65 +86,4 @@ test('SMTP: der Test nennt den Fall in der Sprache der Seite, nie den Text von n
   assert.match(smtpSrc, /const ACCOUNT_PATH = '\/settings\/personal\/account';/);
   // Vor dem Speichern UND vor dem Test geprueft.
   assert.equal((smtpSrc.match(/if \(!validate\(\)\) return;/g) ?? []).length, 2);
-});
-
-/**
- * Eine Attrappe der 2FA-Karte: jedes Element per Selektor, mit seinen Listenern.
- * Mehr braucht der Weg Code -> Server -> Wiederherstellungscodes nicht.
- */
-function fakeTwoFactorCard() {
-  /** @type {Map<string, any>} */
-  const elements = new Map();
-  const element = (/** @type {string} */ selector) => {
-    if (!elements.has(selector)) {
-      /** @type {Record<string, Function>} */
-      const listeners = {};
-      elements.set(selector, {
-        listeners, value: '', disabled: false, hidden: true, textContent: '',
-        addEventListener(/** @type {string} */ type, /** @type {Function} */ fn) { listeners[type] = fn; },
-        dispatchEvent() { return true; }, focus() {}, select() {}, setAttribute() {}, removeAttribute() {},
-        querySelector: (/** @type {string} */ inner) => element(`${selector} ${inner}`),
-      });
-    }
-    return elements.get(selector);
-  };
-  const card = { replaceChildren() {}, insertAdjacentHTML() {}, querySelector: element };
-  const container = { querySelector: (/** @type {string} */ selector) => (selector === '#two-factor-card' ? card : null) };
-  return { card, container, element };
-}
-
-// Review zur Uebernahme von #3002: die Verlaufskarte zeigt eine Aenderung, sobald
-// der Server sie gebucht hat - wie nach einem neuen Passwort. Nach dem
-// Einschalten und nach neuen Codes zeichnete sie sich erst neu, wenn die Codes
-// geschlossen wurden; solange sie offen standen, fehlte der Eintrag.
-test('#3002: der Verlauf zeichnet sich nach neuen Codes und nach dem Einschalten sofort neu', async () => {
-  // Die Seite bekommt `/api.js` vom Stub des Test-Loaders; dessen Antworten
-  // kommen aus globalThis.__apiStub (das Muster der anderen Seiten-Tests).
-  /** @type {any} */ (globalThis).__apiStub = {
-    regenerateRecoveryCodes: async () => ({ data: { recovery_codes: ['aaaa-bbbb'] } }),
-    enableTwoFactor: async () => ({ data: { recovery_codes: ['cccc-dddd'] } }),
-  };
-  try {
-    let changed = 0; let reloaded = 0;
-    const regen = fakeTwoFactorCard();
-    account.bindTwoFactorEvents(/** @type {any} */ (regen.container), async () => { reloaded += 1; }, () => { changed += 1; });
-    regen.element('#two-factor-regenerate').listeners.click();
-    regen.element('#two-factor-confirm-code').value = '123456';
-    await regen.element('#two-factor-confirm-form').listeners.submit({ preventDefault() {} });
-    assert.equal(changed, 1, 'neue Codes: der Verlauf zeichnet sich neu, waehrend die Codes offen sind');
-    assert.equal(reloaded, 0, 'die Karte mit den Codes bleibt stehen');
-
-    const setup = fakeTwoFactorCard();
-    account.bindSetupForm(/** @type {any} */ (setup.card), async () => { reloaded += 1; }, () => { changed += 1; });
-    setup.element('#two-factor-code').value = '654321';
-    await setup.element('#two-factor-enable-form').listeners.submit({ preventDefault() {} });
-    assert.equal(changed, 2, 'eingeschaltet: ebenso');
-    assert.equal(reloaded, 0);
-  } finally {
-    delete /** @type {any} */ (globalThis).__apiStub;
-  }
-});
-
-test('#3002: die Seite reicht das Neuzeichnen des Verlaufs an die 2FA-Karte weiter', () => {
-  assert.match(accountSrc, /bindTwoFactorEvents\(container, \(\) => render\(container, \{ user: currentUser \}\), \(\) => renderSignInChanges\(container\.querySelector\('#sign-in-changes'\)\)\)/);
 });

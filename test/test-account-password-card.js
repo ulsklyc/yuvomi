@@ -34,7 +34,6 @@ const dbmod = await import('../server/db.js');
 const db = dbmod.get();
 const { OIDC_PASSWORD_SENTINEL } = await import('../server/services/oidc.js');
 const { router: authRouter, sessionMiddleware } = await import('../server/auth.js');
-const { __test: account } = await import('../public/settings/pages/personal-account.js');
 
 // --------------------------------------------------------------------------
 // (1) Der Server, gegen den echten Router und eine echte Sitzung.
@@ -103,34 +102,7 @@ test('auch der Token-Weg durch /me liest das Flag mit', async () => {
 });
 
 // --------------------------------------------------------------------------
-// (2) Die Seite.
-// --------------------------------------------------------------------------
-
-test('ohne Passwort keine Passwort-Karte', () => {
-  assert.equal(account.passwordCardHtml({ sso_only: true }), '');
-});
-
-test('die Seite zeichnet die Karte ueber diese Entscheidung, nicht daneben', () => {
-  // Der Helfer kann richtig entscheiden, waehrend renderPage ihn gar nicht
-  // fragt - dann stuende die Karte weiter fest im Template.
-  const pageSrc = readFileSync(new URL('../public/settings/pages/personal-account.js', import.meta.url), 'utf8');
-  const render = pageSrc.slice(pageSrc.indexOf('function renderPage('));
-  const tpl = render.slice(0, render.indexOf('\nfunction '));
-  assert.match(tpl, /\$\{passwordCardHtml\(user\)\}/);
-  assert.equal((pageSrc.match(/<form id="password-form"/g) ?? []).length, 1,
-    'das Formular steht genau einmal in der Datei - im Helfer');
-});
-
-test('mit Passwort bleibt die Karte, samt Formular und aktuellem Passwort', () => {
-  for (const user of [{ sso_only: false }, {}, null, undefined]) {
-    const html = account.passwordCardHtml(user);
-    assert.match(html, /<form id="password-form"/, JSON.stringify(user));
-    assert.match(html, /id="current-password"/, JSON.stringify(user));
-  }
-});
-
-// --------------------------------------------------------------------------
-// (3) Was die Seite sonst noch ueber das Passwort sagt.
+// (2) Was die Seite ueber das Passwort sagt. Die Karte selbst: test:settings-account-browser.
 // --------------------------------------------------------------------------
 
 const { SETTINGS_LEAVES, settingsLeafDescription } = await import('../public/settings/registry.ts');

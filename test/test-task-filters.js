@@ -268,7 +268,7 @@ test('derselbe Filter verdraengt sich weiterhin selbst', () => {
 // 54px unter einem 176px-Kopf, die erste Aufgabe stand bei y=287 (A3 P1-2);
 // am Desktop lief das Panel 1156px ueber einer 720px-Liste (A3 P2-8). Jetzt
 // traegt der Kopf EINEN Knopf mit der ZAHL der wirkenden Filter, und alles
-// andere steht beschriftet im Filterblatt (utils/filter-sheet.js).
+// andere steht beschriftet im Filterblatt (utils/filter-sheet.ts).
 //
 // Gemessen wird, WAS Knopf und Blatt anbieten und dass ein Filterwechsel ein
 // offenes Blatt nachzieht, ohne seine Knoten zu tauschen - der Fokus bleibt
@@ -276,7 +276,7 @@ test('derselbe Filter verdraengt sich weiterhin selbst', () => {
 // Rendern aufs Dokument, und Escape erreichte das Panel nicht mehr.
 // ---------------------------------------------------------------------------
 
-const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
 
 /** Ausgangslage: Liste, zwei Personen, Standardfilter „Offen". */
 function baseState(overrides = {}) {
@@ -770,7 +770,7 @@ test('„Bis heute faellig": Blatt und Adresse ergeben denselben Status und dies
 // Das Blatt ist eine Modal-Schicht (Overlay, Unschaerfe, zentriert) und
 // verdeckte am Desktop die Liste, die ein Chip darin live filtert. Ab 1024px
 // haengen die Filter am Knopf, schmaler bleibt das Blatt. GEFAHREN am echten
-// Baustein (utils/filter-sheet.js), mit einem Popover-Knoten, der mitschreibt.
+// Baustein (utils/filter-sheet.ts), mit einem Popover-Knoten, der mitschreibt.
 
 class PopEl {
   constructor() { this.attrs = {}; this.style = {}; this.listeners = {}; this.html = ''; this.calls = []; this.offsetWidth = 360; this.inside = true; this.isConnected = true; this.resetBtn = new PopEl.Btn(); }
@@ -839,7 +839,7 @@ const filterAnchor = () => {
 };
 
 test('E13: ab 1024px oeffnen die Filter als Popover am Knopf - keine Modal-Schicht, die Liste bleibt frei', async () => {
-  const { openFilterSheet } = await import('/utils/filter-sheet.js');
+  const { openFilterSheet } = await import('/utils/filter-sheet.ts');
   await withFilterEnv({ wide: true }, async (env) => {
     const anchor = filterAnchor();
     const changes = [];
@@ -896,7 +896,7 @@ test('E13: ab 1024px oeffnen die Filter als Popover am Knopf - keine Modal-Schic
  * dem Fenster. Gefahren am echten Baustein: Fenster und Knopf wandern, dann
  * `resize`. */
 test('#1775: das Filter-Popover zieht bei einer Fensteraenderung mit, unter der Schwelle schliesst es', async () => {
-  const { openFilterSheet } = await import('/utils/filter-sheet.js');
+  const { openFilterSheet } = await import('/utils/filter-sheet.ts');
   const groups = [{ heading: 'Status', html: '<button data-filter="status">Offen</button>' }];
   const realNow = Date.now;
   let clock = realNow() + 60_000;
@@ -933,7 +933,7 @@ test('#1775: das Filter-Popover zieht bei einer Fensteraenderung mit, unter der 
     // (Review auf #1779).
     clock += 60_000;
     await withFilterEnv({ wide: true }, async (env) => {
-      const { dismissFilterPopovers } = await import('/utils/filter-sheet.js');
+      const { dismissFilterPopovers } = await import('/utils/filter-sheet.ts');
       const anchor = filterAnchor();
       openFilterSheet({ anchor: () => anchor, groups });
       const before = env.pop.style.left;
@@ -958,7 +958,7 @@ test('#1775: das Filter-Popover zieht bei einer Fensteraenderung mit, unter der 
 });
 
 test('E13: unter der Schwelle, ohne Anker oder ohne Popover-API bleibt es das Blatt', async () => {
-  const { openFilterSheet } = await import('/utils/filter-sheet.js');
+  const { openFilterSheet } = await import('/utils/filter-sheet.ts');
   const groups = [{ heading: 'Status', html: '<button>Offen</button>' }];
   await withFilterEnv({ wide: false }, async (env) => {
     const panel = openFilterSheet({ anchor: () => filterAnchor(), groups });

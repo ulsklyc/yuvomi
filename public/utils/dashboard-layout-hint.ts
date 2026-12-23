@@ -17,7 +17,7 @@
  * Er bleibt eine VORHERSAGE, keine Quelle: die Wahrheit ist die Serverantwort,
  * und ein veralteter oder kaputter Eintrag faellt still auf den Standard zurueck.
  *
- * UND WARUM NICHT IN utils/dashboard-widgets.js, wo die uebrige Widget-Logik
+ * UND WARUM NICHT IN utils/dashboard-widgets.ts, wo die uebrige Widget-Logik
  * liegt: jene Datei ist ausdruecklich die Teilmenge, die OHNE Browser-Umgebung
  * entscheidbar ist, und wird genau deshalb direkt aus node:test importiert.
  * `localStorage` gehoert nicht hinein. Die Standardformen kommen deshalb als
