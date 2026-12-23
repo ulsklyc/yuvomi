@@ -263,6 +263,77 @@ test('a root query without hits shows the app empty state with the term, and its
   assert.ok(after.rows.length > 5, 'the list is back');
 });
 
+/** What a hit says below its name, by the selector of the hits. @param {Awaited<ReturnType<typeof openSettingsPage>>} frame @param {string} hits @param {string} place */
+const placesOf = (frame, hits, place) => frame.page.$$eval(hits, (links, sel) => links.map((a) => ({
+  sheet: (a.getAttribute('href') ?? '').split('?')[0], jumps: (a.getAttribute('href') ?? '').includes('?'), place: (a.querySelector(sel)?.textContent ?? '').trim(),
+})), place);
+
+test('a hit says where it lies: an option its sheet, a sheet its area', async () => {
+  await settings.draw(SHEET, { waitFor: NAV });
+  const names = Object.fromEntries(await settings.page.$$eval(`${NAV} .settings-shell__navigation-group a`, (links) =>
+    links.map((a) => [a.getAttribute('href'), { sheet: a.textContent?.trim(), area: a.closest('section')?.querySelector('h2')?.textContent?.trim() }])));
+  await searchSidebar('passwort');
+  const beside = await placesOf(settings, `${NAV} .settings-shell__navigation-results a`, '.settings-shell__navigation-result-domain');
+  assert.ok(beside.some((hit) => hit.jumps) && beside.some((hit) => !hit.jumps), 'the case is real: hits of both kinds');
+  assert.deepEqual(beside.map((hit) => hit.place), beside.map((hit) => (hit.jumps ? names[hit.sheet].sheet : names[hit.sheet].area)));
+
+  await phone.draw('/settings', { waitFor: '.settings-overview' });
+  await searchRoot(phone, 'passwort');
+  const inList = await placesOf(phone, '.settings-overview__section--options a', '.settings-overview__row-context');
+  assert.ok(inList.length > 0);
+  assert.deepEqual(inList.map((hit) => hit.place), inList.map((hit) => names[hit.sheet].sheet));
+});
+
+test('the open sheet is marked among the hits too, its options are not, and its area stands out', async () => {
+  const ACCOUNT = '/settings/personal/account';
+  await settings.draw(ACCOUNT, { waitFor: NAV });
+  const areas = await settings.page.$$eval(`${NAV} .settings-shell__navigation-group`, (groups) => groups.map((group) => ({
+    open: Boolean(group.querySelector('[aria-current="page"]')), colour: getComputedStyle(/** @type {Element} */ (group.querySelector('h2'))).color,
+  })));
+  const accent = await tokenValue(settings, 'color', '--color-accent');
+  assert.ok(areas.length > 1 && areas.filter((area) => area.open).length === 1, 'the case is real');
+  assert.deepEqual(areas.map((area) => area.colour === accent), areas.map((area) => area.open), 'the one area of the open sheet');
+
+  await searchSidebar('passwort');
+  const hits = await settings.page.$$eval(`${NAV} .settings-shell__navigation-results a`, (links) => links.map((a) => ({ href: a.getAttribute('href'), current: a.getAttribute('aria-current') })));
+  assert.ok(hits.some((hit) => hit.href?.startsWith(`${ACCOUNT}?`)), 'the case is real: an option of the open sheet is a hit');
+  assert.deepEqual(hits.filter((hit) => hit.current).map((hit) => [hit.href, hit.current]), [[ACCOUNT, 'page']]);
+});
+
+test('a member finds no household sheet in the root search, and it counts none', async () => {
+  await phone.draw('/settings', { role: 'member', waitFor: '.settings-overview' });
+  await searchRoot(phone, 'Backup');
+  const { rows, status, empty } = await rootState(phone);
+  assert.deepEqual([rows, status], [[], null]);
+  assert.match(empty ?? '', /Backup/);
+});
+
+test('a press on a link of the settings stays in the app; with a modifier or the middle button it is left to the browser', async () => {
+  await settings.draw(SHEET, { waitFor: NAV });
+  await searchSidebar('Zeitzone');
+  await phone.draw('/settings', { waitFor: '.settings-overview' });
+  await searchRoot(phone, 'passwort');
+  for (const [frame, link] of /** @type {Array<[typeof settings, string]>} */ ([
+    [settings, `${NAV} .settings-shell__navigation-results a`],
+    [phone, '.settings-overview__section:not(.settings-overview__section--options):not([hidden]) .settings-overview__row:not([hidden])'],
+    [phone, '.settings-overview__section--options .settings-overview__row'],
+  ])) {
+    const press = (/** @type {MouseEventInit} */ gesture) => frame.page.$eval(link, (el, init) => {
+      let taken = null;
+      window.addEventListener('click', (event) => { taken = event.defaultPrevented; event.preventDefault(); }, { once: true });
+      el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ...init }));
+      return taken;
+    }, gesture);
+    for (const gesture of [{ metaKey: true }, { ctrlKey: true }, { shiftKey: true }, { altKey: true }, { button: 1 }]) {
+      assert.equal(await press(gesture), false, `${link}: ${JSON.stringify(gesture)}`);
+    }
+    const before = await frame.navigated();
+    assert.equal(await press({}), true, link);
+    const href = await frame.page.$eval(link, (el) => el.getAttribute('href'));
+    assert.deepEqual((await frame.navigated()).slice(before.length).map(([path]) => path), [href], `${link}: one way, to its address`);
+  }
+});
+
 // ---------------------------------------------------------------------------
 // The jump of a search hit into its sheet.
 // Replaces: test-settings-navigation.js "die Suche findet einzelne Optionen,
