@@ -1344,8 +1344,11 @@ too.
 1. **Does it change what the browser loads from where?** A CDN, a font service, an update ping
    with an identifier: no, whatever it saves. Guarantee 1 and 2.
 2. **Does it add third-party code to the browser?** An issue first, then an exact pin, the
-   `IMPORTED_PACKAGES` list and the notices file. Hand copies under `public/vendor/` are the
-   old path and are not extended.
+   `IMPORTED_PACKAGES` list and the notices file. Code that must keep an address of its own
+   (a worker or a classic script loaded by URL) is not bundled but copied from the npm package
+   by the build: an entry in `PACKAGE_COPIES` (`scripts/build/static-files.ts`), the
+   `COPIED_PACKAGES` list, and the same pin and notices. A file copied into the repository by
+   hand is the old path and is not extended.
 3. **Does it change how markup is made?** `insertAdjacentHTML`, `replaceChildren()`, the DOM
    API and `esc()`; no virtual DOM, no component framework. A renderer that writes to the real
    DOM (phase 3 of the roadmap considers lit-html) is a question for that phase, not a loophole
@@ -1360,7 +1363,7 @@ too.
 - `scripts/check-build-determinism.mjs` on every pull request; `.github/workflows/release-assets.yml`
   builds the tarball in a job without a token and attests it in a second job.
 - `npm run test:module-facades` (the three facades and the MODULES.md example),
-  `npm run test:vendor-policy` (exact pins, `IMPORTED_PACKAGES`, notices),
+  `npm run test:vendor-policy` (exact pins, `IMPORTED_PACKAGES`, `COPIED_PACKAGES`, notices),
   `npm run test:static-copy-list` and `npm run test:sw-precache` (every shipped file is reached
   or named), `npm run test:dist-css` (no declaration lost in minification),
   `npm run test:frontend-audit` (no `innerHTML` assignment).

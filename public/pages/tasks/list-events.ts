@@ -83,11 +83,11 @@ export function wireSwipeGestures(container: HTMLElement) {
         const taskId = row.dataset.swipeId!;
         const capturedStatus = row.dataset.swipeStatus!;
         const nextStatus = capturedStatus === 'done' ? 'open' : 'done';
-        // Die Karte ist hinausgeflogen, und `resetCard(false)` hat sie eben
-        // ohne Uebergang zurueckgesetzt: unsichtbar halten, bis die Liste neu
-        // steht - sonst blitzt sie fuer den Roundtrip wieder auf, und der
-        // Austritt klappte eine Zeile zusammen, die gerade zurueckkam. Das
-        // Neuzeichnen (auch im Fehlerfall) bringt eine frische Karte.
+        // Die Karte ist hinausgeflogen oder (reduzierte Bewegung) schon wieder
+        // zurueckgesetzt: unsichtbar halten, bis die Liste neu steht - sonst
+        // blitzt sie fuer den Roundtrip wieder auf, und der Austritt klappte
+        // eine Zeile zusammen, die gerade zurueckkam. Das Neuzeichnen (auch im
+        // Fehlerfall) bringt eine frische Karte.
         const card = row.querySelector<HTMLElement>('.task-card');
         if (card) card.style.visibility = 'hidden';
         const before: any = taskSnapshot(taskId);

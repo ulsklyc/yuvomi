@@ -41,7 +41,7 @@ interface Window {
   __LOCALES__?: string[];
 }
 
-/** Definition: public/lucide.min.js (classic script, sets the global `lucide`); the folder pages call it bare. */
+/** Definition: /lucide.min.js, copied by the build from the npm package lucide (classic script, sets the global `lucide`); the folder pages call it bare. */
 declare var lucide: { createIcons(options?: { el?: Element | null }): void };
 
 /** Definition: public/night-hours.js (klassisches Skript, legt das Objekt auf globalThis). */

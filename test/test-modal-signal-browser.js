@@ -25,7 +25,7 @@
 
 import { test, before, after, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { startHarness } from './document-guards-harness.js';
+import { startHarness, openPage, gotoRoute, closingDialogDone } from './document-guards-harness.js';
 import { openComponentPage } from './component-harness.js';
 
 // The page-side `import(path)` calls are browser URLs, but test:db-isolation
@@ -829,4 +829,55 @@ test('paperless folders: a refusal that arrives under the discard question is sh
   }));
   assert.deepEqual(seen, { error: false, save: false });
   components.takeErrors(); // the browser reports the 500 itself
+});
+
+// --------------------------------------------------------
+// gotoRoute() after a dialog (test/document-guards-harness.js, #3624)
+// --------------------------------------------------------
+// The dialog gives its history entry back once it is gone. The answer of the new page is held
+// here until that step back has long run, so a gotoRoute() that starts too early loses each time.
+
+/**
+ * A signed-in page on /tasks with an open dialog; the document of /notes answers after 1.5 s.
+ * @returns {Promise<import('puppeteer').Page>}
+ */
+async function pageWithDialog() {
+  const page = await openPage(harness, { device: 'desktop', requestInterceptor: (/** @type {import('puppeteer').HTTPRequest} */ request) => {
+    if (!request.isNavigationRequest() || new URL(request.url()).pathname !== '/notes') return false;
+    setTimeout(() => { request.continue().catch(() => {}); }, 1500);
+    return true;
+  } });
+  await gotoRoute(page, '/tasks');
+  await page.evaluate(async (/** @type {string} */ path) => { (await import(path)).openModal({ title: 'Probe', content: '<p>Probe</p>' }); }, MODAL);
+  await page.waitForFunction(() => Boolean(document.querySelector('.modal-overlay') && history.state?.overlay));
+  return page;
+}
+const pathOf = (/** @type {import('puppeteer').Page} */ page) => new URL(page.url()).pathname;
+
+test('gotoRoute: a dialog that is closing gives its history entry back first', async () => {
+  const page = await pageWithDialog();
+  try {
+    await page.evaluate(async (path) => { void (await import(path)).closeModal({ force: true }); }, MODAL);
+    await gotoRoute(page, '/notes');
+    assert.equal(pathOf(page), '/notes');
+  } finally { await page.close(); }
+});
+
+test('gotoRoute: a dialog that stays open does not hold the change up', async () => {
+  const page = await pageWithDialog();
+  try {
+    // A deadline of 0 leaves no time to wait: it passes only if there is nothing to wait for.
+    await closingDialogDone(page, { timeout: 0 });
+    assert.equal(await page.evaluate(() => Boolean(document.querySelector('.modal-overlay'))), true, 'the dialog is still open');
+    await gotoRoute(page, '/notes');
+    assert.equal(pathOf(page), '/notes');
+  } finally { await page.close(); }
+});
+
+test('gotoRoute: a dialog that never finishes closing fails with the address of the page', async () => {
+  const page = await pageWithDialog();
+  try {
+    await page.evaluate(() => { document.querySelector('.modal-overlay')?.classList.add('modal-overlay--closing'); });
+    await assert.rejects(closingDialogDone(page, { timeout: 100 }), /still closing after 100 ms on http:\/\/[^/]+\/tasks/);
+  } finally { await page.close(); }
 });

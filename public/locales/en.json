@@ -1287,6 +1287,7 @@
         "localCalendarDeleteDetail": "Events from this calendar move to the default calendar, and its export link will stop working.",
         "localCalendarDeleteDetailIcloud": "Events from this calendar move to the default calendar and are then uploaded to iCloud through Apple Calendar. Its export link will stop working.",
         "localCalendarDeleteEventsLabel": "Delete the events too",
+        "localCalendarDeleteKeptHint": "Events you are not allowed to delete move to the default calendar instead.",
         "localCalendarDeleteMoveLabel": "Move them to",
         "localCalendarDeleteExportNote": "Its export link will stop working.",
         "localCalendarDeleteIcloudHint": "Events moved to the default calendar are also uploaded to iCloud through Apple Calendar.",
@@ -1968,6 +1969,7 @@
         "responsibleHint": "Who takes care of this entry. Moves no money - use Split Expenses to settle up.",
         "responsibleFilterTo": "Only entries for {{name}}",
         "clearResponsibleFilter": "Clear responsible filter",
+        "groupByDay": "By day",
         "groupByResponsible": "By responsible",
         "responsibleNobody": "Nobody responsible",
         "handoverToSplit": "Move to Split Expenses",
@@ -2955,6 +2957,7 @@
         "holidaySyncBtn": "Sync now",
         "holidaySynced": "Holidays synced.",
         "holidaySyncError": "Sync failed.",
+        "holidaySyncIncomplete": "Not all holidays could be loaded. Another attempt follows automatically later.",
         "holidayLastSync": "Last sync: {{date}}",
         "holidayNeverSynced": "Not yet synced",
         "holidayCountryRequired": "Please select a country first.",
@@ -5459,6 +5462,7 @@
                 "notStarted": "No dose logged yet"
             },
             "status": {
+                "missed": "Missed",
                 "taken": "Taken",
                 "skipped": "Skipped",
                 "pending": "Open"
@@ -5517,6 +5521,8 @@
             },
             "allTitle": "All medications",
             "log": {
+                "showOlder": "Show older entries",
+                "empty": "No entries yet.",
                 "correct": "Correct entry: {{medication}}, {{time}}",
                 "editTitle": "Correct entry",
                 "statusLabel": "Status",
@@ -6411,6 +6417,10 @@
         "ledgerLateDecayInsteadOf": "instead of {{count}}",
         "ledgerTaskReopenedNamed": "Reopened: {{task}}",
         "progressLabel": "Progress toward the next reward",
+        "goalSelectLabel": "Saving for",
+        "goalAutomatic": "Next reward (automatic)",
+        "goalReady": "Enough for “{{reward}}”",
+        "goalProgressLabel": "Progress toward the goal",
         "noRewardsYet": "No rewards yet",
         "redeem": "Redeem",
         "confirmRedeem": "Redeem",

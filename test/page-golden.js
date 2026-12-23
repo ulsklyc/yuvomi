@@ -21,7 +21,7 @@
  *     FROZEN_NOW, seeded Math.random and randomUUID, Intl locale), zone
  *     Europe/Berlin, the app language from `locale`.
  *   - Font: every element is drawn in Liberation Sans (the copy under
- *     public/vendor/pdfjs/standard_fonts/, same origin, so the app's CSP lets
+ *     /vendor/pdfjs/standard_fonts/, same origin, so the app's CSP lets
  *     it load), see `pinFont`. A page turns some measurements into markup
  *     (the overview's phone stage draws as many rows as fit above the fold),
  *     and the default fonts of macOS and of the Linux runner differ.

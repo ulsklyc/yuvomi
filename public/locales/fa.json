@@ -1305,6 +1305,7 @@
         "localCalendarDeleteDetail": "رویدادهای این تقویم به تقویم پیش‌فرض منتقل می‌شوند و پیوند خروجی آن دیگر کار نخواهد کرد.",
         "localCalendarDeleteDetailIcloud": "رویدادهای این تقویم به تقویم پیش‌فرض منتقل می‌شوند و سپس از طریق Apple Calendar در iCloud بارگذاری می‌شوند. پیوند خروجی آن دیگر کار نخواهد کرد.",
         "localCalendarDeleteEventsLabel": "رویدادها را هم حذف کن",
+        "localCalendarDeleteKeptHint": "رویدادهایی که اجازه حذف آن‌ها را ندارید، به‌جای حذف به تقویم پیش‌فرض منتقل می‌شوند.",
         "localCalendarDeleteMoveLabel": "انتقال آن‌ها به",
         "localCalendarDeleteExportNote": "پیوند خروجی آن دیگر کار نخواهد کرد.",
         "localCalendarDeleteIcloudHint": "رویدادهایی که به تقویم پیش‌فرض منتقل می‌شوند، از طریق Apple Calendar در آیکلود هم بارگذاری می‌شوند.",
@@ -1986,6 +1987,7 @@
         "responsibleHint": "چه کسی این مورد را رسیدگی می‌کند. پولی جابه‌جا نمی‌شود - برای تسویه از هزینه‌های مشترک استفاده کنید.",
         "responsibleFilterTo": "فقط موارد {{name}}",
         "clearResponsibleFilter": "پاک کردن صافی مسئول",
+        "groupByDay": "بر اساس روز",
         "groupByResponsible": "بر پایه مسئول",
         "responsibleNobody": "هیچ‌کس",
         "handoverToSplit": "انتقال به هزینه‌های مشترک",
@@ -2936,6 +2938,7 @@
         "holidaySyncBtn": "اکنون همگام‌سازی کن",
         "holidaySynced": "تعطیلات رسمی همگام‌سازی شد.",
         "holidaySyncError": "همگام‌سازی ناموفق بود.",
+        "holidaySyncIncomplete": "همهٔ تعطیلات رسمی بارگذاری نشد. بعداً به‌طور خودکار دوباره تلاش می‌شود.",
         "holidayLastSync": "آخرین: {{date}}",
         "holidayNeverSynced": "هنوز همگام‌سازی نشده",
         "holidayCountryRequired": "لطفاً ابتدا یک کشور انتخاب کنید.",
@@ -5459,6 +5462,7 @@
                 "notStarted": "هنوز مصرفی ثبت نشده است"
             },
             "status": {
+                "missed": "فراموش‌شده",
                 "taken": "مصرف‌شده",
                 "skipped": "رد‌شده",
                 "pending": "باز"
@@ -5517,6 +5521,8 @@
             },
             "allTitle": "همه داروها",
             "log": {
+                "showOlder": "نمایش موارد قدیمی‌تر",
+                "empty": "هنوز موردی ثبت نشده است.",
                 "correct": "اصلاح رکورد: {{medication}}، {{time}}",
                 "editTitle": "اصلاح رکورد",
                 "statusLabel": "وضعیت",
@@ -6411,6 +6417,10 @@
         "ledgerLateDecayInsteadOf": "به‌جای {{count}}",
         "ledgerTaskReopenedNamed": "دوباره باز شد: {{task}}",
         "progressLabel": "پیشرفت به سوی پاداش بعدی",
+        "goalSelectLabel": "پس‌انداز برای",
+        "goalAutomatic": "پاداش بعدی (خودکار)",
+        "goalReady": "برای «{{reward}}» کافی است",
+        "goalProgressLabel": "پیشرفت به سوی هدف",
         "noRewardsYet": "هنوز جایزه‌ای نیست",
         "redeem": "دریافت",
         "confirmRedeem": "دریافت",

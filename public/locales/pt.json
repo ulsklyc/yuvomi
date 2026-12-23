@@ -1287,6 +1287,7 @@
         "localCalendarDeleteDetail": "Os eventos deste calendário serão movidos para o calendário predefinido e a respetiva ligação de exportação deixará de funcionar.",
         "localCalendarDeleteDetailIcloud": "Os eventos deste calendário serão movidos para o calendário predefinido e depois carregados para o iCloud através do Apple Calendar. A respetiva ligação de exportação deixará de funcionar.",
         "localCalendarDeleteEventsLabel": "Excluir também os eventos",
+        "localCalendarDeleteKeptHint": "Os eventos que não tem permissão para excluir são movidos para o calendário predefinido.",
         "localCalendarDeleteMoveLabel": "Movê-los para",
         "localCalendarDeleteExportNote": "O seu link de exportação deixará de funcionar.",
         "localCalendarDeleteIcloudHint": "Os eventos movidos para o calendário padrão também são enviados para o iCloud através do Apple Calendar.",
@@ -1968,6 +1969,7 @@
         "responsibleHint": "Quem trata deste lançamento. Não movimenta dinheiro - para acertar contas use as despesas partilhadas.",
         "responsibleFilterTo": "Apenas lançamentos de {{name}}",
         "clearResponsibleFilter": "Limpar filtro de responsável",
+        "groupByDay": "Por dia",
         "groupByResponsible": "Por responsável",
         "responsibleNobody": "Ninguém",
         "handoverToSplit": "Passar para despesas partilhadas",
@@ -2918,6 +2920,7 @@
         "holidaySyncBtn": "Sincronizar agora",
         "holidaySynced": "Feriados sincronizados.",
         "holidaySyncError": "Falha na sincronização.",
+        "holidaySyncIncomplete": "Não foi possível carregar todos os feriados. Mais tarde será feita automaticamente uma nova tentativa.",
         "holidayLastSync": "Última sincronização: {{date}}",
         "holidayNeverSynced": "Ainda não sincronizado",
         "holidayCountryRequired": "Selecione primeiro um país.",
@@ -5459,6 +5462,7 @@
                 "notStarted": "Nenhuma dose registrada ainda"
             },
             "status": {
+                "missed": "Esquecido",
                 "taken": "Tomado",
                 "skipped": "Ignorado",
                 "pending": "Pendente"
@@ -5517,6 +5521,8 @@
             },
             "allTitle": "Todos os medicamentos",
             "log": {
+                "showOlder": "Mostrar registos mais antigos",
+                "empty": "Ainda não há registos.",
                 "correct": "Corrigir registo: {{medication}}, {{time}}",
                 "editTitle": "Corrigir registo",
                 "statusLabel": "Estado",
@@ -6411,6 +6417,10 @@
         "ledgerLateDecayInsteadOf": "em vez de {{count}}",
         "ledgerTaskReopenedNamed": "Reaberta: {{task}}",
         "progressLabel": "Progresso para a próxima recompensa",
+        "goalSelectLabel": "A juntar para",
+        "goalAutomatic": "Próxima recompensa (automática)",
+        "goalReady": "Suficiente para “{{reward}}”",
+        "goalProgressLabel": "Progresso para o objetivo",
         "noRewardsYet": "Ainda não há prêmios",
         "redeem": "Resgatar",
         "confirmRedeem": "Resgatar",

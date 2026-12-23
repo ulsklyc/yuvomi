@@ -1287,6 +1287,7 @@
         "localCalendarDeleteDetail": "Händelser från den här kalendern flyttas till standardkalendern och exportlänken slutar att fungera.",
         "localCalendarDeleteDetailIcloud": "Händelser från den här kalendern flyttas till standardkalendern och laddas sedan upp till iCloud via Apple Calendar. Exportlänken slutar att fungera.",
         "localCalendarDeleteEventsLabel": "Ta bort händelserna också",
+        "localCalendarDeleteKeptHint": "Händelser som du inte får ta bort flyttas i stället till standardkalendern.",
         "localCalendarDeleteMoveLabel": "Flytta dem till",
         "localCalendarDeleteExportNote": "Exportlänken slutar då att fungera.",
         "localCalendarDeleteIcloudHint": "Händelser som flyttas till standardkalendern laddas också upp till iCloud via Apple Calendar.",
@@ -1968,6 +1969,7 @@
         "responsibleHint": "Vem som sköter den här posten. Flyttar inga pengar - använd delade utgifter för att göra upp.",
         "responsibleFilterTo": "Endast poster för {{name}}",
         "clearResponsibleFilter": "Rensa ansvarsfiltret",
+        "groupByDay": "Per dag",
         "groupByResponsible": "Efter ansvarig",
         "responsibleNobody": "Ingen",
         "handoverToSplit": "Flytta till delade utgifter",
@@ -2918,6 +2920,7 @@
         "holidaySyncBtn": "Synkronisera nu",
         "holidaySynced": "Helgdagar synkroniserade.",
         "holidaySyncError": "Synkronisering misslyckades.",
+        "holidaySyncIncomplete": "Alla helgdagar kunde inte laddas. Ett nytt försök görs automatiskt senare.",
         "holidayLastSync": "Senaste synkronisering: {{date}}",
         "holidayNeverSynced": "Inte synkroniserat ännu",
         "holidayCountryRequired": "Välj ett land först.",
@@ -5459,6 +5462,7 @@
                 "notStarted": "Ingen dos loggad ännu"
             },
             "status": {
+                "missed": "Missad",
                 "taken": "Taget",
                 "skipped": "Överhoppat",
                 "pending": "Väntar"
@@ -5517,6 +5521,8 @@
             },
             "allTitle": "Alla mediciner",
             "log": {
+                "showOlder": "Visa äldre poster",
+                "empty": "Inga poster ännu.",
                 "correct": "Rätta post: {{medication}}, {{time}}",
                 "editTitle": "Rätta post",
                 "statusLabel": "Status",
@@ -6411,6 +6417,10 @@
         "ledgerLateDecayInsteadOf": "i stället för {{count}}",
         "ledgerTaskReopenedNamed": "Öppnad igen: {{task}}",
         "progressLabel": "Framsteg mot nästa belöning",
+        "goalSelectLabel": "Sparar till",
+        "goalAutomatic": "Nästa belöning (automatiskt)",
+        "goalReady": "Räcker till ”{{reward}}”",
+        "goalProgressLabel": "Framsteg mot målet",
         "noRewardsYet": "Inga belöningar ännu",
         "redeem": "Lös in",
         "confirmRedeem": "Lös in",

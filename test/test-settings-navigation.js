@@ -1475,6 +1475,7 @@ test('saving another holiday region fetches its dates at once, saving a colour d
   /** @type {unknown[][]} */
   const toasts = [];
   let syncFails = false;
+  let incomplete = false;
   const api = apiStub({
     get: (/** @type {string} */ path) => {
       if (path === '/preferences') return { data: { ...stored } };
@@ -1483,7 +1484,7 @@ test('saving another holiday region fetches its dates at once, saving a colour d
       return { data: [] };
     },
     put: (/** @type {string} */ _path, /** @type {any} */ body) => ({ data: Object.assign(stored, body) }),
-    post: () => { if (syncFails) throw new Error('down'); return { data: { last_sync: '2026-12-23T07:00:00Z' } }; },
+    post: () => { if (syncFails) throw new Error('down'); return { data: { last_sync: '2026-12-23T07:00:00Z', incomplete } }; },
   });
   await withStage({ globals: { __apiStub: api.stub }, yuvomi: { showToast: (/** @type {unknown[]} */ ...args) => toasts.push(args) } }, async ({ doc }) => {
     resetPreferencesCache();
@@ -1514,6 +1515,24 @@ test('saving another holiday region fetches its dates at once, saving a colour d
     assert.deepEqual(await save(), ['PUT /preferences', 'POST /preferences/holidays/sync']);
     assert.equal(stored.holiday_subdivision, 'FR-ZB', 'the region stays stored');
     assert.equal(toasts.at(-1)?.[1], 'danger', 'and the failed fetch is said');
+
+    syncFails = false;
+    incomplete = true;
+    await choose('FR-ZA');
+    await save();
+    assert.deepEqual(toasts.at(-1)?.slice(0, 2), ['settings.holidaySyncIncomplete', 'warning'], 'a gap in the dates is said after saving (#3621)');
+
+    const syncNow = async () => {
+      const from = toasts.length;
+      const button = sheet.querySelector('#holiday-sync-btn');
+      button.dispatchEvent({ type: 'click' });
+      await Promise.all(button.lastDispatch ?? []);
+      await settle();
+      return toasts.slice(from).map((toast) => toast[1]);
+    };
+    assert.deepEqual(await syncNow(), ['warning'], '"Sync now" does not report success over a gap (#3621)');
+    incomplete = false;
+    assert.deepEqual(await syncNow(), ['success']);
   });
   resetPreferencesCache();
 });
@@ -4061,8 +4080,8 @@ test('R19: der Schichtplan hat eine eigene Glyphe, keine Kalenderform', async ()
   const neighbours = ['calendar', 'tasks', 'rewards', 'notes'].map((id) => MODULE_ICON[id]);
   assert.ok(!neighbours.includes(glyph), 'kein Zeichen eines Nachbarn in Planen');
   const pascal = glyph.replace(/(^|-)(\w)/g, (_m, _d, c) => c.toUpperCase());
-  const lucide = await readFile(new URL('../public/lucide.min.js', import.meta.url), 'utf8');
-  assert.match(lucide, new RegExp(`\\b${pascal}\\b`), `${pascal} fehlt im gebuendelten Lucide (public/lucide.min.js)`);
+  const lucide = await readFile(new URL('../node_modules/lucide/dist/umd/lucide.min.js', import.meta.url), 'utf8');
+  assert.match(lucide, new RegExp(`\\b${pascal}\\b`), `${pascal} fehlt im ausgelieferten Lucide (/lucide.min.js)`);
   const reminders = await readFile(new URL('../public/reminders.ts', import.meta.url), 'utf8');
   assert.match(reminders, new RegExp(`schedule_entry:[^\\n]*icon: '${glyph}'`), 'die Erinnerung des Schichtplans traegt sein Zeichen');
 });

@@ -1467,6 +1467,7 @@
         "localCalendarDeleteDetail": "Wydarzenia z tego kalendarza zostaną przeniesione do kalendarza domyślnego, a jego link eksportu przestanie działać.",
         "localCalendarDeleteDetailIcloud": "Wydarzenia z tego kalendarza zostaną przeniesione do kalendarza domyślnego, a następnie przesłane do iCloud przez Apple Calendar. Jego link eksportu przestanie działać.",
         "localCalendarDeleteEventsLabel": "Usuń też wydarzenia",
+        "localCalendarDeleteKeptHint": "Wydarzenia, których nie możesz usunąć, zostaną przeniesione do kalendarza domyślnego.",
         "localCalendarDeleteMoveLabel": "Przenieś je do",
         "localCalendarDeleteExportNote": "Jego link eksportu przestanie działać.",
         "localCalendarDeleteIcloudHint": "Wydarzenia przeniesione do kalendarza domyślnego są również wysyłane do iCloud przez Apple Calendar.",
@@ -2162,6 +2163,7 @@
         "responsibleHint": "Kto zajmuje się tym wpisem. Nie przenosi pieniędzy - do rozliczeń służą wydatki wspólne.",
         "responsibleFilterTo": "Tylko wpisy: {{name}}",
         "clearResponsibleFilter": "Wyczyść filtr odpowiedzialnego",
+        "groupByDay": "Według dni",
         "groupByResponsible": "Wg odpowiedzialnego",
         "responsibleNobody": "Nikt",
         "handoverToSplit": "Przenieś do wydatków wspólnych",
@@ -3138,6 +3140,7 @@
         "holidaySyncBtn": "Synchronizuj teraz",
         "holidaySynced": "Święta zsynchronizowane.",
         "holidaySyncError": "Synchronizacja nie powiodła się.",
+        "holidaySyncIncomplete": "Nie udało się wczytać wszystkich świąt. Później nastąpi automatycznie kolejna próba.",
         "holidayLastSync": "Ostatnia synchronizacja: {{date}}",
         "holidayNeverSynced": "Jeszcze nie zsynchronizowano",
         "holidayCountryRequired": "Najpierw wybierz kraj.",
@@ -5729,6 +5732,7 @@
                 "notStarted": "Nie zarejestrowano jeszcze przyjęcia"
             },
             "status": {
+                "missed": "Przegapiono",
                 "taken": "Przyjęto",
                 "skipped": "Pominięto",
                 "pending": "Oczekuje"
@@ -5787,6 +5791,8 @@
             },
             "allTitle": "Wszystkie leki",
             "log": {
+                "showOlder": "Pokaż starsze wpisy",
+                "empty": "Nie ma jeszcze wpisów.",
                 "correct": "Popraw wpis: {{medication}}, {{time}}",
                 "editTitle": "Popraw wpis",
                 "statusLabel": "Status",
@@ -6707,6 +6713,10 @@
         "ledgerLateDecayNote_many": "{{count}} dni spóźnienia",
         "ledgerTaskReopenedNamed": "Otwarte ponownie: {{task}}",
         "progressLabel": "Postęp do następnej nagrody",
+        "goalSelectLabel": "Zbieram na",
+        "goalAutomatic": "Następna nagroda (automatycznie)",
+        "goalReady": "Wystarczy na „{{reward}}”",
+        "goalProgressLabel": "Postęp do celu",
         "noRewardsYet": "Brak nagród",
         "redeem": "Wymień",
         "confirmRedeem": "Wymień",

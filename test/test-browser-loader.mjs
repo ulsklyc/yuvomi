@@ -664,7 +664,7 @@ const STUBS = {
     export * from '${new URL('../public/utils/toast-show.ts', import.meta.url).href}';
     export const showToast = (...args) => globalThis.window?.yuvomi?.showToast?.(...args);
   `,
-  // pdf.js (gevendort) liest im Browser Worker, Canvas und Netz. Ein Test, der
+  // pdf.js liest im Browser Worker, Canvas und Netz. Ein Test, der
   // den Seitenstapel des Betrachters faehrt, setzt globalThis.__pdfjs mit
   // getDocument(); ohne das scheitert das Laden wie ein kaputtes PDF.
   '/vendor/pdfjs/pdf.min.mjs': `

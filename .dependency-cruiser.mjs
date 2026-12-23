@@ -295,7 +295,7 @@ export default {
   ],
   options: {
     doNotFollow: { path: 'node_modules' },
-    exclude: { path: ['^public/vendor/', '^public/lucide\\.min\\.js$'] },
+    exclude: { path: ['^public/vendor/'] },
     moduleSystems: ['es6'],
     parser: 'swc',
     // Relative to the working directory: the repository, or a fixture project with its own.

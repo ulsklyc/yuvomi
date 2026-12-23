@@ -1449,6 +1449,7 @@
         "localCalendarDeleteDetail": "События этого календаря будут перенесены в календарь по умолчанию, а его ссылка экспорта перестанет работать.",
         "localCalendarDeleteDetailIcloud": "События этого календаря будут перенесены в календарь по умолчанию, а затем загружены в iCloud через Apple Calendar. Его ссылка экспорта перестанет работать.",
         "localCalendarDeleteEventsLabel": "Удалить события тоже",
+        "localCalendarDeleteKeptHint": "События, которые вам нельзя удалять, будут перенесены в календарь по умолчанию.",
         "localCalendarDeleteMoveLabel": "Перенести их в",
         "localCalendarDeleteExportNote": "Ссылка для экспорта перестанет работать.",
         "localCalendarDeleteIcloudHint": "События, перенесённые в календарь по умолчанию, также загружаются в iCloud через Apple Calendar.",
@@ -2144,6 +2145,7 @@
         "responsibleHint": "Кто занимается этой записью. Деньги не перемещаются - для расчётов есть общие расходы.",
         "responsibleFilterTo": "Только записи: {{name}}",
         "clearResponsibleFilter": "Сбросить фильтр по ответственному",
+        "groupByDay": "По дням",
         "groupByResponsible": "По ответственному",
         "responsibleNobody": "Никто",
         "handoverToSplit": "Перенести в общие расходы",
@@ -3120,6 +3122,7 @@
         "holidaySyncBtn": "Синхронизировать сейчас",
         "holidaySynced": "Праздники синхронизированы.",
         "holidaySyncError": "Ошибка синхронизации.",
+        "holidaySyncIncomplete": "Не удалось загрузить все праздники. Позже попытка повторится автоматически.",
         "holidayLastSync": "Последняя синхронизация: {{date}}",
         "holidayNeverSynced": "Ещё не синхронизировано",
         "holidayCountryRequired": "Сначала выберите страну.",
@@ -5729,6 +5732,7 @@
                 "notStarted": "Приём ещё не отмечен"
             },
             "status": {
+                "missed": "Упущено",
                 "taken": "Принято",
                 "skipped": "Пропущено",
                 "pending": "Ожидает"
@@ -5787,6 +5791,8 @@
             },
             "allTitle": "Все лекарства",
             "log": {
+                "showOlder": "Показать более ранние записи",
+                "empty": "Записей пока нет.",
                 "correct": "Исправить запись: {{medication}}, {{time}}",
                 "editTitle": "Исправить запись",
                 "statusLabel": "Статус",
@@ -6707,6 +6713,10 @@
         "ledgerLateDecayNote_many": "{{count}} дней просрочки",
         "ledgerTaskReopenedNamed": "Снова открыта: {{task}}",
         "progressLabel": "Прогресс к следующей награде",
+        "goalSelectLabel": "Коплю на",
+        "goalAutomatic": "Следующая награда (автоматически)",
+        "goalReady": "Хватает на «{{reward}}»",
+        "goalProgressLabel": "Прогресс к цели",
         "noRewardsYet": "Наград пока нет",
         "redeem": "Обменять",
         "confirmRedeem": "Обменять",
