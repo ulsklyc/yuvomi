@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **A running budget series no longer stores a category and subcategory that do not belong
+  together** (#3558). `PUT /api/v1/budget/{id}/series` accepted a new category while keeping an
+  unrelated stored subcategory, and a new subcategory alone against an unrelated stored category -
+  both silently, where `PUT /api/v1/budget/{id}` already refused the same pair with
+  `entry_subcategory_invalid`. Either route now checks the resulting pair the same way whenever a
+  category or a subcategory is sent, `category: null` included. An entry whose own category comes
+  from "Only this entry" sends both fields together as soon as either changes, so changing only the
+  subcategory of such an entry for a whole series no longer runs into that check with a pair you
+  never chose.
+
 ## [2.101.1] - 2026-12-23
 
 ### Changed
@@ -15,12 +26,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   load; the dates are the same.
 
 ### Fixed
-- **A running budget series no longer stores a category and subcategory that do not belong
-  together** (#3558). `PUT /api/v1/budget/{id}/series` accepted a new category while keeping an
-  unrelated stored subcategory, and a new subcategory alone against an unrelated stored category -
-  both silently, where `PUT /api/v1/budget/{id}` already refused the same pair with
-  `entry_subcategory_invalid`. Either route now checks the resulting pair the same way whenever a
-  category or a subcategory is sent, `category: null` included.
 - **The email settings no longer show an empty form when they cannot be read** (#3432). After a
   failed load, saving that form replaced the configured server, port and sender with defaults. The
   page now says why the load failed and offers a retry.

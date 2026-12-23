@@ -117,6 +117,14 @@ function changedSeriesBody(body: Record<string, any>, entry: BudgetEntry, { amou
     if (key in before && same(key === 'amount' ? Number(value) : value, before[key])) continue;
     out[key] = value;
   }
+  // #3558: der Server prueft category/subcategory als Paar. Ein Vorkommen kann
+  // eine eigene Kategorie tragen ("Nur dieser Eintrag") - geht dann nur das
+  // geaenderte Feld mit, prueft der Server es gegen das andere Feld DIESES
+  // Vorkommens, das der Nutzer im Formular nie gesehen hat. Sobald eines der
+  // beiden Felder geaendert ist, geht deshalb das jeweils andere mit, so wie
+  // das Formular es gerade zeigt.
+  if ('category' in out && !('subcategory' in out)) out.subcategory = body.subcategory;
+  if ('subcategory' in out && !('category' in out)) out.category = body.category;
   return out;
 }
 

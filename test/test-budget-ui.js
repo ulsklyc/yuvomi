@@ -1751,6 +1751,29 @@ test('occurrenceSeriesBody: kein Rhythmus, kein Datum, nur Geaendertes (#1546)',
   }
 });
 
+/**
+ * #3558: ein Vorkommen kann eine eigene Kategorie tragen ("Nur dieser
+ * Eintrag"), abweichend von der Serie. Aendert der Nutzer an so einem
+ * Vorkommen nur die Subcategory, geht die Category mit - sonst prueft der
+ * Server sie gegen die der Serie, die der Nutzer im Formular nie sah, und
+ * lehnt ein gueltiges, nur nie gezeigtes Paar ab.
+ */
+test('occurrenceSeriesBody: eine geaenderte Subcategory nimmt die Category mit (#3558)', () => {
+  const entry = {
+    id: 4, recurrence_parent_id: 1, is_recurring: 0, title: 'Tanken', amount: -60,
+    category: 'transport', subcategory: 'fuel', account_id: 7, visibility: 'shared',
+    responsible_users: [],
+  };
+  const dialogBody = {
+    title: 'Tanken', amount: -60, category: 'transport', subcategory: 'parking', date: '2026-09-05',
+    is_recurring: 0, recurrence_interval: 'monthly', recurrence_interval_count: 1,
+    recurrence_virtual: 0, recurrence_confirm: 0, account_id: 7, responsible_user_ids: [],
+  };
+  const changed = budgetUi.occurrenceSeriesBody(dialogBody, entry);
+  assert.deepEqual(changed, { category: 'transport', subcategory: 'parking' },
+    'category geht mit, obwohl nur subcategory sich geaendert hat');
+});
+
 test('anchorSeriesBody: Rhythmus mit, Werte nur geaendert, Betrag gegen den gezeigten (#1035)', () => {
   // Nach "alle kuenftigen" an einem Vorkommen haelt die Definition andere
   // Werte als die gebuchte erste Buchung, mit deren Werten das Formular
