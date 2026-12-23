@@ -1955,7 +1955,7 @@ test('das Kopfband faehrt im selben Anpassen-Zyklus wie die Kacheln (#740)', () 
   // deshalb die KOPPLUNG, nicht die Existenz des Knopfes.
   // JEDER dieser PUTs, nicht irgendeiner: es gibt zwei (Speichern und
   // Ruecknahme), und ein Guard, dem einer genuegt, ist blind fuer den anderen.
-  const widgetPuts = [...source.matchAll(/api\.put\('\/preferences',\s*\{[^}]*dashboard_widgets[^}]*\}/g)]
+  const widgetPuts = [...source.matchAll(/savePreferences\(\{[^}]*dashboard_widgets[^}]*\}/g)]
     .map((m) => m[0]);
   assert.ok(widgetPuts.length >= 2,
     `Nur ${widgetPuts.length} dashboard_widgets-PUTs gefunden - das Muster greift nicht mehr`);
