@@ -1,79 +1,3 @@
-import { api } from '/api.js';
-import { t } from '/i18n.js';
-import { dateTimeText } from '/utils/date-format.ts';
-import { esc } from '/utils/html.ts';
-import { confirmModal, refocusAfterRender } from '/components/modal.js';
-import { rowMenuHtml } from '/utils/row-action.ts';
-import { installPopoverMenus } from '/utils/popover-menu.ts';
-import { emptyStateEl } from '/utils/empty-state.ts';
-import { getPreferences, savePreferences, type Preferences } from '/settings/preferences-cache.ts';
-import { bindDisclosure, createDisclosure, createInfoList, hintFoldHtml, thirdPartyStatusLabel } from '/settings/components.ts';
-import { toggleRowHtml } from '/components/toggle-row.ts';
-import {
-  BUILT_IN_MODULES,
-  DEFAULT_MODULE_ACCENT,
-  KITCHEN_CHILD_IDS,
-  KITCHEN_CHILD_LABEL_KEYS,
-  NAV_SECTION,
-  NAV_SECTIONS,
-  NAV_SECTION_LABEL_KEYS,
-  moduleSection,
-} from '/shell/module-order.ts';
-import { MODULE_ICON, moduleIconHTML } from '/nav-icons.ts';
-import { moduleAccentVar } from '/utils/module-accent.ts';
-import { moduleDisplayLabel } from '/utils/extension-i18n.ts';
-import { deleteErrorText, installErrorText } from '/settings/module-install-errors.ts';
-import { errorSentence, loadErrorSentence } from '/utils/friendly-error.ts';
-import { showToast } from '/utils/toast-show.ts';
-import type { SettingsRenderParams, SettingsUser } from '/settings/registry.ts';
-
-type ModuleInstallRecord = {
-  source?: string | null;
-  url?: string | null;
-  ref?: string | null;
-  commit?: string | null;
-  previousCommit?: string | null;
-  installedAt?: string | null;
-  installedByName?: string | null;
-};
-
-type ThirdPartyModule = {
-  id: string;
-  name?: string;
-  enabled?: boolean;
-  status?: string;
-  icon?: string;
-  accent?: string;
-  error?: string;
-  description?: string;
-  version?: string;
-  menu?: { icon?: string; show?: boolean; labelKey?: string; label?: string } | null;
-  install?: ModuleInstallRecord | null;
-};
-
-type InstallInfo = { webInstall?: unknown; writable?: unknown; persistent?: unknown } | null | undefined;
-
-type KitchenChild = { id: string; label: string; icon: string; enabled: boolean };
-
-type ModuleRow = {
-  type: 'built-in' | 'kitchen' | 'third-party';
-  id: string;
-  section: number;
-  label: string;
-  icon: string;
-  enabled?: boolean;
-  status?: string;
-  error?: string;
-  toggleDisabled?: boolean;
-  hasError?: boolean;
-  accent?: string;
-  deletable?: boolean;
-  children?: KitchenChild[];
-  enabledChildren?: number;
-};
-
-type CommitLinks = { commit: string; short: string; commitUrl: string };
-
 /**
  * Blatt: Einstellungen -> Module -> Aktive Module (adminOnly)
  *
@@ -105,6 +29,71 @@ type CommitLinks = { commit: string; short: string; commitUrl: string };
  * Checkout mit offener Arbeit sein), und mit ausgeschaltetem
  * MODULES_ALLOW_WEB_INSTALL lehnt er jedes Loeschen ab (deleteOffered).
  */
+
+import { html, nothing } from 'lit-html';
+import { api } from '/api.js';
+import { t } from '/i18n.js';
+import { draw, foreign, type Markup } from '/utils/lit-draw.ts';
+import { confirmModal, refocusAfterRender } from '/components/modal.js';
+import { hintFoldMarkup } from '/utils/fold-markup.ts';
+import { rowMenuHtml } from '/utils/row-action.ts';
+import { installPopoverMenus } from '/utils/popover-menu.ts';
+import { emptyStateEl } from '/utils/empty-state.ts';
+import { getPreferences, savePreferences, type Preferences } from '/settings/preferences-cache.ts';
+import { bindDisclosure, thirdPartyStatusLabel } from '/settings/components.ts';
+import { toggleRowHtml } from '/components/toggle-row.ts';
+import {
+  BUILT_IN_MODULES,
+  DEFAULT_MODULE_ACCENT,
+  KITCHEN_CHILD_IDS,
+  KITCHEN_CHILD_LABEL_KEYS,
+  NAV_SECTION,
+  NAV_SECTIONS,
+  NAV_SECTION_LABEL_KEYS,
+  moduleSection,
+} from '/shell/module-order.ts';
+import { refreshThirdPartyModules, setDisabledModules } from '/shell/modules.ts';
+import { navigate } from '/shell/navigation.ts';
+import { MODULE_ICON, moduleIconHTML } from '/nav-icons.ts';
+import { moduleAccentVar } from '/utils/module-accent.ts';
+import { moduleDisplayLabel } from '/utils/extension-i18n.ts';
+import { deleteErrorText, installErrorText } from '/settings/module-install-errors.ts';
+import { errorSentence, loadErrorSentence } from '/utils/friendly-error.ts';
+import { showToast } from '/utils/toast-show.ts';
+import type { SettingsRenderParams } from '/settings/registry.ts';
+import { moduleDetails, type DetailedModule } from './modules-active/module-details.ts';
+
+type ThirdPartyModule = DetailedModule & {
+  name?: string;
+  enabled?: boolean;
+  status?: string;
+  icon?: string;
+  accent?: string;
+  error?: string;
+  menu?: { icon?: string; show?: boolean; labelKey?: string; label?: string } | null;
+};
+
+type InstallInfo = { webInstall?: unknown; writable?: unknown; persistent?: unknown } | null | undefined;
+
+type KitchenChild = { id: string; label: string; icon: string; enabled: boolean };
+
+type ModuleRow = {
+  type: 'built-in' | 'kitchen' | 'third-party';
+  id: string;
+  section: number;
+  label: string;
+  icon: string;
+  enabled?: boolean;
+  status?: string;
+  error?: string;
+  toggleDisabled?: boolean;
+  hasError?: boolean;
+  accent?: string;
+  deletable?: boolean;
+  module?: ThirdPartyModule;
+  children?: KitchenChild[];
+  enabledChildren?: number;
+};
 
 const INSTALL_MODULE_PATH = '/settings/modules/install';
 
@@ -207,11 +196,15 @@ function buildRows(preferences: Preferences, thirdPartyModules: ThirdPartyModule
       hasError: module.status === 'error',
       accent: module.accent,
       deletable: offerDelete && isDeletableModule(module),
+      module,
     });
   }
 
   return rows;
 }
+
+/** Die Schalter des Blatts: jedes eingebaute Modul, die Kueche mit ihren vier Kindern. */
+const switches = (rows: ModuleRow[]) => rows.flatMap<{ id: string; enabled?: boolean }>((row) => row.children ?? (row.type === 'built-in' ? [row] : []));
 
 /**
  * Das Statuswort einer Modulzeile - nur fuer die ABWEICHUNG (Komponenten-Kanon,
@@ -222,304 +215,104 @@ function buildRows(preferences: Preferences, thirdPartyModules: ThirdPartyModule
  * abgeschaltetes Modul (der Schalter allein ist mobil ein kleiner grauer
  * Strich), ein Fehler oder ein Drittmodul, das an ist, aber nicht im Menue.
  */
-function statusChipHtml(row: ModuleRow) {
-  if (row.type === 'third-party') {
-    if (row.hasError) return `<span class="settings-module-status settings-module-status--error">${esc(row.status)}</span>`;
-    if (row.enabled && row.status === t('settings.thirdPartyModulesStatusEnabled')) return '';
-    return `<span class="settings-module-status settings-module-status--disabled">${esc(row.status)}</span>`;
-  }
-  if (row.enabled) return '';
-  return `<span class="settings-module-status settings-module-status--disabled">${esc(t('settings.thirdPartyModulesStatusDisabled'))}</span>`;
+function statusChip(row: ModuleRow): Markup {
+  const word = row.type === 'third-party' ? row.status : t('settings.thirdPartyModulesStatusDisabled');
+  const running = row.enabled && (row.type !== 'third-party' || word === t('settings.thirdPartyModulesStatusEnabled'));
+  if (running && !row.hasError) return nothing;
+  return html`<span class="settings-module-status ${row.hasError ? 'settings-module-status--error' : 'settings-module-status--disabled'}">${word}</span>`;
 }
 
-function rowHtml(row: ModuleRow) {
-  const stateClass = row.enabled ? 'settings-module-row--enabled' : 'settings-module-row--disabled';
-  // Ein Drittanbieter-Modul bringt seine Farbe als Wert mit, ein eingebautes
-  // holt sie aus dem geteilten Auflöser - beide landen in derselben Property.
-  // Ohne den zweiten Zweig fiel jede eingebaute Zeile auf --color-accent
-  // zurück, siehe utils/module-accent.ts.
-  const accent = row.type === 'third-party'
-    ? (esc(row.accent) || DEFAULT_MODULE_ACCENT)
-    : moduleAccentVar(row.id);
-  const accentStyle = accent ? ` style="--module-row-accent:${accent}"` : '';
-  // Die Kueche traegt keinen eigenen Schalter: sie IST ihre vier Kinder, und ein
-  // fuenfter Schalter darueber koennte nur wiederholen, was sie zusammen sagen.
-  const toggleAttr: Record<string, string> = row.type === 'third-party'
-    ? { 'data-third-party-module-toggle': row.id }
-    : { 'data-built-in-module-toggle': row.id };
-
-  const kitchenPanel = row.type === 'kitchen' ? `
+function kitchenRooms(row: ModuleRow): Markup {
+  return html`
     <button type="button" class="settings-disclosure__trigger settings-module-kitchen__trigger" aria-expanded="false" data-kitchen-expand>
       <span>${t('settings.kitchenActiveCount', { count: row.enabledChildren })}</span>
       <i data-lucide="chevron-down" class="settings-disclosure__icon" aria-hidden="true"></i>
     </button>
     <div class="settings-disclosure__panel settings-module-kitchen__children" data-kitchen-children hidden>
-      ${row.children!.map((child) => toggleRowHtml({
-    control: 'switch',
-    label: child.label,
-    checked: child.enabled,
-    className: 'settings-module-kitchen__child',
-    icon: child.icon,
-    attrs: { 'data-kitchen-child-toggle': child.id },
-  })).join('')}
-    </div>` : '';
+      ${row.children!.map((child) => foreign(toggleRowHtml({
+        control: 'switch',
+        label: child.label,
+        checked: child.enabled,
+        className: 'settings-module-kitchen__child',
+        icon: child.icon,
+        attrs: { 'data-kitchen-child-toggle': child.id },
+      })))}
+    </div>`;
+}
 
-  // Loeschen gibt es nur fuer Drittmodule, die von hier aus installiert wurden
-  // (isDeletableModule), und nur solange der Server es annimmt
-  // (deleteOffered): eingebaute sind Teil der App, von Hand kopierte gehoeren
-  // dem Server.
-  // EIN MEHR-KNOPF (Komponenten-Kanon, row-danger-visible): Loeschen ist ein
-  // Eintrag mit Wort hinter dem Mehr-Knopf der Zeile, kein sichtbarer
-  // Papierkorb - wie Geburtstage. Der Eintrag traegt dieselben Attribute wie
-  // vorher der Knopf; der delegierte Handler in bindEvents bleibt.
-  const deletable = row.type === 'third-party' && row.deletable === true;
-  const rowMenu = deletable ? `
+/**
+ * Loeschen gibt es nur fuer Drittmodule, die von hier aus installiert wurden
+ * (isDeletableModule), und nur solange der Server es annimmt (deleteOffered):
+ * eingebaute sind Teil der App, von Hand kopierte gehoeren dem Server. Es steht
+ * als Eintrag mit Wort hinter dem Mehr-Knopf der Zeile, kein sichtbarer
+ * Papierkorb (Komponenten-Kanon, row-danger-visible).
+ */
+const deleteMenu = (row: ModuleRow): Markup => html`
       <div class="row-actions settings-module-row__actions">
-        ${rowMenuHtml({
-    id: moduleMenuId(row.id),
-    label: t('common.moreActionsNamed', { name: row.label }),
-    items: [
-      {
-        action: 'delete-module',
-        icon: 'trash-2',
-        label: t('common.delete'),
-        danger: true,
-        attrs: { 'data-module-delete': row.id, 'data-module-name': row.label },
-      },
-    ],
-  })}
-      </div>` : '';
-  const menuClass = deletable ? ' settings-module-row--menu' : '';
+        ${foreign(rowMenuHtml({
+          id: moduleMenuId(row.id),
+          label: t('common.moreActionsNamed', { name: row.label }),
+          items: [
+            {
+              action: 'delete-module',
+              icon: 'trash-2',
+              label: t('common.delete'),
+              danger: true,
+              attrs: { 'data-module-delete': row.id, 'data-module-name': row.label },
+            },
+          ],
+        }))}
+      </div>`;
 
-  return `
-    <div class="settings-module-row settings-module-row--fixed${menuClass} ${stateClass}${row.hasError ? ' settings-module-row--error' : ''}" data-module-row-id="${esc(row.id)}">
-      <div class="settings-module-row__icon"${accentStyle}>
-        ${moduleIconHTML(row.icon)}
+function moduleRow(row: ModuleRow): Markup {
+  const custom = row.type === 'third-party';
+  // Ein Drittanbieter-Modul bringt seine Farbe als Wert mit, ein eingebautes
+  // holt sie aus dem geteilten Auflöser - beide landen in derselben Property.
+  // Ohne den zweiten Zweig fiel jede eingebaute Zeile auf --color-accent
+  // zurück, siehe utils/module-accent.ts.
+  const accent = custom ? (row.accent || DEFAULT_MODULE_ACCENT) : moduleAccentVar(row.id);
+  const rowClass = ['settings-module-row', 'settings-module-row--fixed', row.deletable && 'settings-module-row--menu',
+    row.enabled ? 'settings-module-row--enabled' : 'settings-module-row--disabled',
+    row.hasError && 'settings-module-row--error'].filter(Boolean).join(' ');
+
+  return html`
+    <div class="${rowClass}" data-module-row-id="${row.id}">
+      <div class="settings-module-row__icon" style=${accent ? `--module-row-accent:${accent}` : nothing}>
+        ${foreign(moduleIconHTML(row.icon))}
       </div>
       <div class="settings-module-row__body">
         <div class="settings-module-row__title">
-          <strong class="settings-module-row__name">${esc(row.label)}</strong>
-          ${row.type === 'third-party' ? `<span class="settings-module-origin">${esc(t('settings.modulesExternalBadge'))}</span>` : ''}
-          ${statusChipHtml(row)}
+          <strong class="settings-module-row__name">${row.label}</strong>
+          ${custom ? html`<span class="settings-module-origin">${t('settings.modulesExternalBadge')}</span>` : nothing}
+          ${statusChip(row)}
         </div>
-        ${row.error ? `<p class="form-error" role="alert">${esc(row.error)}</p>` : ''}
-        ${kitchenPanel}
+        ${row.error ? html`<p class="form-error" role="alert">${row.error}</p>` : nothing}
+        ${row.type === 'kitchen' ? kitchenRooms(row) : nothing}
       </div>
-      ${row.type === 'kitchen' ? '' : toggleRowHtml({
-    control: 'switch',
-    label: t('settings.modulesEnableForHousehold', { module: row.label }),
-    checked: row.enabled,
-    disabled: row.toggleDisabled,
-    className: 'settings-module-row__toggle',
-    labelVisible: false,
-    attrs: toggleAttr,
-  })}
-      ${rowMenu}
+      ${/* Die Kueche traegt keinen eigenen Schalter: sie IST ihre vier Kinder, und ein
+           fuenfter darueber koennte nur wiederholen, was sie zusammen sagen. */
+      row.type === 'kitchen' ? nothing : foreign(toggleRowHtml({
+        control: 'switch',
+        label: t('settings.modulesEnableForHousehold', { module: row.label }),
+        checked: row.enabled,
+        disabled: row.toggleDisabled,
+        className: 'settings-module-row__toggle',
+        labelVisible: false,
+        attrs: { [custom ? 'data-third-party-module-toggle' : 'data-built-in-module-toggle']: row.id },
+      }))}
+      ${row.deletable ? deleteMenu(row) : nothing}
+      ${row.module ? moduleDetails(row.module) : nothing}
     </div>
   `;
 }
 
-function installedAtText(install: ModuleInstallRecord | null | undefined) {
-  const date = install?.installedAt ? new Date(install!.installedAt!) : null;
-  if (!date || Number.isNaN(date.getTime())) return t('settings.moduleDetailUnknown');
-  return dateTimeText(date);
-}
-
-/**
- * Wer installiert hat - die Spur, die eine Logrotation ueberlebt (Review zu
- * PR #1671). Der Datensatz traegt die Nutzer-Id; der Server loest sie in der
- * Admin-Liste zu `installedByName` auf: ein Name, `null` fuer ein geloeschtes
- * Konto ("Ein ehemaliges Mitglied"). Fehlt das Feld ganz (aelterer Server,
- * kein Datensatz), gibt es keine Zeile.
- * @returns {string|null}
- */
-export function installedByText(install: ModuleInstallRecord | null | undefined) {
-  if (!install || typeof install !== 'object' || install.installedByName === undefined) return null;
-  if (install.installedByName === null) return t('settings.moduleDetailFormerMember');
-  const name = String(install.installedByName).trim();
-  return name || t('settings.moduleDetailFormerMember');
-}
-
-/** Woher ein Drittmodul kommt: GitHub-Adresse, ZIP-Upload oder von Hand kopiert. */
-export function moduleSourceText(install: ModuleInstallRecord | null | undefined) {
-  if (!install || typeof install !== 'object') return t('settings.moduleSourceManual');
-  if (install.source === 'github') {
-    const url = String(install.url || '').trim();
-    const ref = String(install.ref || '').trim();
-    if (!url) return 'GitHub';
-    return t('settings.moduleSourceGithub', { url: ref ? `${url} @ ${ref}` : url });
-  }
-  if (install.source === 'zip') return t('settings.moduleSourceZip');
-  return t('settings.moduleSourceManual');
-}
-
-// Dieselben Regeln wie OWNER_RE und REPO_RE in server/services/module-github.js:
-// die Adresse im Datensatz baut der Server aus genau diesen Teilen. Was nicht so
-// aussieht (ein von Hand verdorbener Datensatz, ein aelterer Server), wird kein
-// Link - keine Zeile ist besser als ein Link an einen falschen Ort.
-const GITHUB_REPO_URL_RE = /^https:\/\/github\.com\/([A-Za-z0-9][A-Za-z0-9-]{0,38})\/([A-Za-z0-9._-]{1,100})$/;
-const COMMIT_SHA_RE = /^[0-9a-f]{40}$/;
-const SHORT_SHA_LENGTH = 7;
-
-/**
- * Der installierte Commit eines Drittmoduls von GitHub und die Links dazu
- * (#2064), oder null. Eine Rangliste gibt es nicht (DECISIONS.md, 15); die
- * eigene Pruefung des Admins ist die Sicherung, und die braucht den Code, der
- * WIRKLICH installiert ist: ref ist ein Zweig oder ein verschiebbarer Tag, der
- * Commit nicht. `compareUrl` steht nur nach einem Ersetzen aus demselben
- * Repository mit anderem Commit (der Server schreibt dann `previousCommit`) -
- * GitHubs Vergleich `alt..neu`, vor dem erneuten Freigeben. Ein ZIP, ein
- * Datensatz ohne Commit und alles, was nicht wie ein Commit aussieht, ergibt
- * null; Links entstehen nur aus geprueften Teilen.
- * @param {{ source?: unknown, url?: unknown, commit?: unknown, previousCommit?: unknown }|null|undefined} install
- * @returns {{ commit: string, short: string, commitUrl: string, compareUrl: string|null }|null}
- */
-export function githubCommitLinks(install: { source?: unknown; url?: unknown; commit?: unknown; previousCommit?: unknown } | null | undefined): { commit: string; short: string; commitUrl: string; compareUrl: string | null } | null {
-  if (!install || typeof install !== 'object' || install.source !== 'github') return null;
-  const match = GITHUB_REPO_URL_RE.exec(typeof install.url === 'string' ? install.url : '');
-  if (!match || match[2] === '.' || match[2] === '..') return null;
-  const commit = typeof install.commit === 'string' && COMMIT_SHA_RE.test(install.commit) ? install.commit : null;
-  if (!commit) return null;
-  const previous = typeof install.previousCommit === 'string' && COMMIT_SHA_RE.test(install.previousCommit)
-    && install.previousCommit !== commit ? install.previousCommit : null;
-  const repo = `https://github.com/${match[1]}/${match[2]}`;
-  return {
-    commit,
-    short: commit.slice(0, SHORT_SHA_LENGTH),
-    commitUrl: `${repo}/commit/${commit}`,
-    // Zwei Punkte: GitHub vergleicht die beiden Fassungen selbst. Drei naehmen
-    // die Merge-Base, und ein Rueckweg auf einen aelteren Tag oder ein Wechsel
-    // des Branches zeigte dann nicht, was sich zwischen ihnen aendert (Codex
-    // auf #2849).
-    compareUrl: previous ? `${repo}/compare/${previous}..${commit}` : null,
-  };
-}
-
-/** @param {string} href */
-function externalLink(href: string) {
-  const link = document.createElement('a');
-  link.href = href;
-  link.target = '_blank';
-  link.rel = 'noopener noreferrer';
-  return link;
-}
-
-/**
- * Kopiert den vollen Commit. Ueber http im Heimnetz gibt es `navigator.clipboard`
- * nicht; dann kommt ein Feld mit dem vollen Commit dazu, `execCommand` kopiert
- * dessen Markierung, und scheitert auch das, bleibt er markiert stehen - dasselbe
- * Muster wie `copyFieldValue` (sync-calendar.ts). Gibt zurueck, ob kopiert wurde.
- * @param {string} commit  der volle Commit
- * @param {() => HTMLInputElement} showField  zeigt das Feld mit dem vollen Commit
- * @returns {Promise<boolean>}
- */
-export async function copyCommit(commit: string, showField: () => HTMLInputElement) {
-  if (navigator.clipboard?.writeText) {
-    try {
-      await navigator.clipboard.writeText(commit);
-      return true;
-    } catch { /* auf den Auswahl-Weg zurueckfallen */ }
-  }
-  try {
-    const field = showField();
-    field.focus();
-    field.select();
-    return document.execCommand('copy') === true;
-  } catch {
-    return false;
-  }
-}
-
-/**
- * Kurzer Commit als Link auf GitHub, daneben "Commit kopieren" (kopiert den vollen).
- * Scheitert das Kopieren, steht der volle Commit in einem eigenen Feld NEBEN dem
- * Link (#3309): im Link oeffnete langes Druecken auf dem Telefon das Link-Menue
- * statt der Textauswahl, genau dort, wo die Zwischenablage fehlt.
- * @param {{ commit: string, short: string, commitUrl: string }} links
- */
-export function commitValueElement(links: CommitLinks | null) {
-  const wrap = document.createElement('span');
-  wrap.className = 'settings-module-commit';
-  const link = externalLink(links!.commitUrl);
-  link.setAttribute('aria-label', t('settings.moduleCommitOpen', { commit: links!.short }));
-  const code = document.createElement('code');
-  code.textContent = links!.short;
-  link.appendChild(code);
-
-  const copy = document.createElement('button');
-  copy.type = 'button';
-  copy.className = 'btn btn--secondary btn--sm';
-  const icon = document.createElement('i');
-  icon.dataset.lucide = 'copy';
-  icon.className = 'icon-sm';
-  icon.setAttribute('aria-hidden', 'true');
-  copy.append(icon, document.createTextNode(` ${t('settings.moduleCommitCopy')}`));
-
-  const field = document.createElement('input');
-  field.type = 'text';
-  field.className = 'form-input settings-module-commit__full';
-  field.readOnly = true;
-  field.value = links!.commit;
-  field.setAttribute('aria-label', t('settings.moduleDetailCommit'));
-
-  copy.addEventListener('click', async () => {
-    const copied = await copyCommit(links!.commit, () => {
-      if (!field.isConnected) wrap.appendChild(field);
-      return field;
-    });
-    if (copied && field.isConnected) {
-      // Das Feld hatte den Fokus; er geht zurueck auf den Knopf statt auf <body>.
-      field.remove();
-      copy.focus();
-    }
-    showToast(t(copied ? 'settings.moduleCommitCopied' : 'settings.moduleCommitCopyFailed'), copied ? 'success' : 'danger');
-  });
-  wrap.append(link, copy);
-  return wrap;
-}
-
-/** @param {string} compareUrl */
-function compareValueElement(compareUrl: string) {
-  const link = externalLink(compareUrl);
-  link.textContent = t('settings.moduleCompareLink');
-  return link;
-}
-
-/**
- * Die Details einer Drittmodul-Zeile, aufklappbar unter ihrer Titelzeile.
- *
- * Ein eigenes Kind der Zeile, nicht Teil des Textblocks: im Textblock bekam das
- * Feld auf dem Telefon nur dessen Spalte (gemessen 127px bei 375px Breite),
- * Werte wurden abgeschnitten, und die Zeile wuchs um rund 700px, waehrend
- * Schalter und Loeschen-Knopf auf halber Hoehe schwebten. Als eigene Rasterzeile
- * (settings.css, `.settings-module-row__details`) nimmt es die Breite unter dem
- * Titel, und die Bedienelemente bleiben neben dem Titel. In der DOM-Reihenfolge
- * steht es damit auch hinter Schalter und Knopf - wie auf dem Bildschirm.
- */
-function moduleDetailsElement(module: ThirdPartyModule) {
-  const install = module.install && typeof module.install === 'object' ? module.install : null;
-  const installedBy = installedByText(install);
-  const commit = githubCommitLinks(install);
-  const content = createInfoList([
-    { label: t('settings.moduleDetailId'), value: module.id, code: true },
-    { label: t('settings.moduleDetailVersion'), value: module.version || t('settings.moduleDetailUnknown') },
-    module.description ? { label: t('settings.moduleDetailDescription'), value: module.description } : null,
-    { label: t('settings.moduleDetailSource'), value: moduleSourceText(install) },
-    commit ? { label: t('settings.moduleDetailCommit'), value: commitValueElement(commit) } : null,
-    commit?.compareUrl ? { label: t('settings.moduleDetailChanges'), value: compareValueElement(commit!.compareUrl) } : null,
-    install ? { label: t('settings.moduleDetailInstalledAt'), value: installedAtText(install) } : null,
-    installedBy ? { label: t('settings.moduleDetailInstalledBy'), value: installedBy } : null,
-    { label: t('settings.moduleDetailFolder'), value: `modules/${module.id}`, code: true },
-    // Kein Fehler-Eintrag hier: die Zeile selbst zeigt ihn schon als Alert, und
-    // ein zweites Mal im aufgeklappten Detail las ein Screenreader ihn doppelt.
-  ]);
-  const disclosure = createDisclosure({
-    id: `module-details-${String(module.id).replace(/[^\w-]/g, '_')}`,
-    summary: t('settings.moduleDetailsToggle'),
-    content,
-  });
-  disclosure.classList.add('settings-module-row__details');
-  return disclosure;
+function moduleGroup(section: number, content: Markup): Markup {
+  return html`
+    <section class="settings-navigation-group" data-module-section="${section}">
+      <h3 class="settings-navigation-group__title">${t(NAV_SECTION_LABEL_KEYS[section])}</h3>
+      ${content}
+    </section>
+  `;
 }
 
 /**
@@ -527,61 +320,27 @@ function moduleDetailsElement(module: ThirdPartyModule) {
  * zum Installieren. Kompakt und ohne eigene Ueberschrift - die Gruppe nennt den
  * Zusammenhang schon ("Eigene Module").
  */
-function emptyCustomModulesElement() {
-  const section = document.createElement('section');
-  section.className = 'settings-navigation-group';
-  section.dataset.moduleSection = String(NAV_SECTION.customModules);
-  const title = document.createElement('h3');
-  title.className = 'settings-navigation-group__title';
-  title.textContent = t(NAV_SECTION_LABEL_KEYS[NAV_SECTION.customModules]);
-  section.append(title, emptyStateEl({
-    compact: true,
-    description: t('settings.installModuleEmptyHint'),
-    action: {
-      label: t('settings.pageInstallModule'),
-      icon: 'package-plus',
-      tone: 'secondary',
-      onClick: () => {
-        if (window.yuvomi?.navigate) window.yuvomi.navigate(INSTALL_MODULE_PATH);
-        else window.location.assign(INSTALL_MODULE_PATH);
-      },
-    },
-  }));
-  return section;
-}
-
-function sectionHtml(section: number, rows: ModuleRow[]) {
-  const inSection = rows.filter((row) => row.section === section);
-  if (!inSection.length) return '';
-  return `
-    <section class="settings-navigation-group" data-module-section="${esc(section)}">
-      <h3 class="settings-navigation-group__title">${t(NAV_SECTION_LABEL_KEYS[section])}</h3>
-      <div class="row-carrier settings-modules-list">${inSection.map(rowHtml).join('')}</div>
-    </section>
-  `;
-}
-
-/** Der komplette Satz abgeschalteter Slugs aus dem gerenderten Blatt. */
-export function collectDisabledModuleIds(list: HTMLElement) {
-  const ids = new Set<string>();
-  for (const input of list.querySelectorAll<HTMLInputElement>('[data-built-in-module-toggle]')) {
-    if (!input.checked) ids.add(input.dataset.builtInModuleToggle as string);
-  }
-  for (const input of list.querySelectorAll<HTMLInputElement>('[data-kitchen-child-toggle]')) {
-    if (!input.checked) ids.add(input.dataset.kitchenChildToggle as string);
-  }
-  return [...ids];
-}
+const noCustomModules = (): Markup => moduleGroup(NAV_SECTION.customModules, html`${emptyStateEl({
+  compact: true,
+  description: t('settings.installModuleEmptyHint'),
+  action: {
+    label: t('settings.pageInstallModule'),
+    icon: 'package-plus',
+    tone: 'secondary',
+    onClick: () => { navigate(INSTALL_MODULE_PATH); },
+  },
+})}`);
 
 /**
- * Save-Payload dieses Blatts: NUR der haushaltweite Schalter.
+ * Save-Payload dieses Blatts: NUR der haushaltweite Schalter, als kompletter Satz
+ * abgeschalteter Slugs.
  *
  * Weder `module_order` noch `hidden_modules` gehoeren hierher - beide sind
  * per-user, und ein adminOnly-Blatt, das sie schreibt, ist genau der Fall, den
  * `test:settings-admin-gate` sucht: jeder darf sie setzen, nur erreicht sie
  * niemand ausser der Adminin.
  */
-export function buildActiveModulesPayload(disabledIds: string[]) {
+export function buildActiveModulesPayload(disabledIds: Iterable<string>) {
   return { disabled_modules: [...new Set(disabledIds)] };
 }
 
@@ -609,51 +368,41 @@ export async function persistHouseholdToggle(input: { checked: boolean; disabled
   await rerender();
 }
 
-async function saveActiveModules(list: HTMLElement) {
-  const payload = buildActiveModulesPayload(collectDisabledModuleIds(list));
-  const response = await savePreferences(payload);
-  const saved = response?.data?.disabled_modules ?? payload.disabled_modules;
-  window.yuvomi?.setDisabledModules?.(saved);
-}
+/** Ein `reason` hat seinen eigenen Satz; ohne ihn der Satz der App, nie der Text des Servers (#1909). */
+const refusalText = (error: unknown, sentence: (error: unknown) => string) => (
+  (error as { data?: { reason?: string } })?.data?.reason ? sentence(error) : errorSentence(error)
+);
 
-function bindEvents(container: HTMLElement, user: SettingsUser | null | undefined) {
-  const list = container.querySelector<HTMLElement>('#module-toggles');
-  if (!list) return;
-  // Mehr-Knopf der Zeile: Position, Esc, Pfeiltasten, Schliessen beim Klick.
-  // Die Wurzel ueberlebt den Neuaufbau; installPopoverMenus ist idempotent.
-  installPopoverMenus(container);
-
-  list.addEventListener('change', async (event) => {
-    const input = (event.target as Element).closest(
-      '[data-built-in-module-toggle], [data-third-party-module-toggle], [data-kitchen-child-toggle]',
-    ) as HTMLInputElement | null;
-    if (!input) return;
-    const enabled = input.checked;
-    try {
-      await persistHouseholdToggle(input, enabled, async () => {
-        if (input.dataset.thirdPartyModuleToggle) {
-          await api.patch(`/modules/${encodeURIComponent(input.dataset.thirdPartyModuleToggle as string)}`, { enabled });
-          await window.yuvomi?.refreshThirdPartyModules?.();
-        }
-        await saveActiveModules(list);
-        window.yuvomi?.showToast(t('settings.thirdPartyModulesSaved'), 'success');
-      }, () => render(container, { user }));
-    } catch (error) {
-      // Einschalten kann mit einem `reason` scheitern, den die Install-Saetze
-      // schon kennen (Review Runde 4 zu PR #1671): 409 `busy`, solange eine
-      // Installation oder ein Loeschen laeuft (die Freigabe nimmt dieselbe
-      // Sperre), 503 `not_writable`, wenn der Datensatz im Modulordner nicht
-      // geschrieben werden kann, 403 `module_session_required` fuer ein Token.
-      // Ohne reason der Satz der App, nie der Text des Servers (#1909).
-      window.yuvomi?.showToast((error as { data?: { reason?: string } })?.data?.reason ? installErrorText(error) : errorSentence(error), 'danger');
-    }
-  });
-
-  list.addEventListener('click', (event) => {
-    const button = (event.target as Element).closest('[data-module-delete]') as HTMLButtonElement | null;
-    if (!button) return;
-    deleteThirdPartyModule(container, user, button);
-  });
+/**
+ * Schaltet ein Modul fuer den Haushalt um. `disabled` ist der Stand, wie ihn das Blatt zeigt: ein
+ * zweiter Schalter, der umgelegt wird, waehrend der erste noch speichert, nimmt ihn mit.
+ *
+ * Einschalten kann mit einem `reason` scheitern, den die Install-Saetze schon kennen (Review Runde 4
+ * zu PR #1671): 409 `busy`, solange eine Installation oder ein Loeschen laeuft (die Freigabe nimmt
+ * dieselbe Sperre), 503 `not_writable`, wenn der Datensatz im Modulordner nicht geschrieben werden
+ * kann, 403 `module_session_required` fuer ein Token.
+ */
+async function switchModule(input: HTMLInputElement, disabled: Set<string>, rerender: () => Promise<void>) {
+  const { builtInModuleToggle, kitchenChildToggle, thirdPartyModuleToggle } = input.dataset;
+  const own = builtInModuleToggle ?? kitchenChildToggle;
+  const enabled = input.checked;
+  const note = (on: boolean) => { if (own) disabled[on ? 'delete' : 'add'](own); };
+  note(enabled);
+  try {
+    await persistHouseholdToggle(input, enabled, async () => {
+      if (thirdPartyModuleToggle) {
+        await api.patch(`/modules/${encodeURIComponent(thirdPartyModuleToggle)}`, { enabled });
+        await refreshThirdPartyModules();
+      }
+      const payload = buildActiveModulesPayload(disabled);
+      const response = await savePreferences(payload);
+      setDisabledModules(response?.data?.disabled_modules ?? payload.disabled_modules);
+      showToast(t('settings.thirdPartyModulesSaved'), 'success');
+    }, rerender);
+  } catch (error) {
+    if (input.checked !== enabled) note(!enabled);
+    showToast(refusalText(error, installErrorText), 'danger');
+  }
 }
 
 /**
@@ -685,11 +434,10 @@ function moduleMenuId(id: string) {
   return `module-menu-${id}`;
 }
 
-/** Die Drittmodule neben `id`, in der Reihenfolge, in der der Fokus sie versucht. */
-function deleteNeighbours(container: HTMLElement, id: string) {
-  const ids = [...container.querySelectorAll<HTMLElement>('[data-module-delete]')].map((el) => el.dataset.moduleDelete as string);
+/** Die loeschbaren Drittmodule neben `id`, in der Reihenfolge, in der der Fokus sie versucht. */
+function deleteNeighbours(rows: ModuleRow[], id: string) {
+  const ids = rows.filter((row) => row.deletable).map((row) => row.id);
   const at = ids.indexOf(id);
-  if (at < 0) return [];
   return [...ids.slice(at + 1, at + 2), ...ids.slice(Math.max(0, at - 1), at)];
 }
 
@@ -702,7 +450,7 @@ function deleteNeighbours(container: HTMLElement, id: string) {
  * Modul, das es nicht mehr gibt. Kein `disabled`: ein deaktivierter Knopf nimmt
  * den Fokus nicht an, den die Rueckfrage beim Abbrechen zurueckgibt.
  */
-async function deleteThirdPartyModule(container: HTMLElement, user: SettingsUser | null | undefined, button: HTMLButtonElement) {
+async function deleteThirdPartyModule(container: HTMLElement, rows: ModuleRow[], button: HTMLButtonElement) {
   if (button.dataset.busy === 'true') return;
   button.dataset.busy = 'true';
   button.setAttribute('aria-disabled', 'true');
@@ -712,7 +460,6 @@ async function deleteThirdPartyModule(container: HTMLElement, user: SettingsUser
   };
   const id = button.dataset.moduleDelete as string;
   const name = button.dataset.moduleName || id;
-  const neighbours = deleteNeighbours(container, id);
   const ok = await confirmModal(t('settings.moduleDeleteConfirm', { name }), {
     danger: true,
     confirmLabel: t('common.delete'),
@@ -730,30 +477,64 @@ async function deleteThirdPartyModule(container: HTMLElement, user: SettingsUser
     // not_web_installed: not_found, not_a_module, not_web_installed,
     // module_session_required und module_web_install_disabled sagen dem Admin
     // etwas, der Servertext nur auf Englisch.
-    window.yuvomi?.showToast((error as { data?: { reason?: string } })?.data?.reason ? deleteErrorText(error) : errorSentence(error), 'danger');
+    showToast(refusalText(error, deleteErrorText), 'danger');
     return;
   }
   try {
-    await window.yuvomi?.refreshThirdPartyModules?.();
+    await refreshThirdPartyModules();
   } catch (error) {
     console.warn('[Settings] Module catalog refresh failed:', error);
   }
   // Der Neuaufbau ersetzt den Knopf; seine Sperre geht mit ihm.
-  await renderActiveModules(container, user);
+  await render(container);
   // Erst das eigene Ziel: der Nachbar ist naeher als alles, was der allgemeine
   // Rueckfall kennt. Danach refocusAfterRender() als Netz - es tut nichts,
   // solange der Fokus sitzt, und faengt nur den Fall, dass er doch auf <body>
   // gelandet ist (keine Ueberschrift, weil das Laden scheiterte).
-  focusAfterModuleDelete(container, neighbours);
+  focusAfterModuleDelete(container, deleteNeighbours(rows, id));
   refocusAfterRender();
-  window.yuvomi?.showToast(t('settings.moduleDeleted', { name }), 'success');
+  showToast(t('settings.moduleDeleted', { name }), 'success');
 }
 
-export async function render(container: HTMLElement, { user }: SettingsRenderParams) {
-  await renderActiveModules(container, user);
+function renderPage(container: HTMLElement, rows: ModuleRow[], noneInstalled: boolean) {
+  const disabled = new Set(switches(rows).filter((entry) => !entry.enabled).map((entry) => entry.id));
+
+  const onChange = (event: Event) => {
+    const input = (event.target as Element).closest<HTMLInputElement>(
+      '[data-built-in-module-toggle], [data-third-party-module-toggle], [data-kitchen-child-toggle]',
+    );
+    if (input) void switchModule(input, disabled, () => render(container));
+  };
+  const onClick = (event: Event) => {
+    const button = (event.target as Element).closest<HTMLButtonElement>('[data-module-delete]');
+    if (button) void deleteThirdPartyModule(container, rows, button);
+  };
+  const groups = NAV_SECTIONS.map((section) => {
+    const inSection = rows.filter((row) => row.section === section);
+    return inSection.length ? moduleGroup(section, html`<div class="row-carrier settings-modules-list">${inSection.map(moduleRow)}</div>`) : nothing;
+  });
+
+  draw(container, html`
+    <section class="settings-section">
+      <section class="settings-navigation-panel">
+        <h2 class="settings-navigation-panel__title">${t('settings.activeModulesTitle')}</h2>
+        ${/* Hoechstens ein Satz vor dem ersten Feld (R23 D14), der Rest hinter "Mehr dazu". */
+        hintFoldMarkup({ lead: t('settings.activeModulesHint'), more: html`<p>${t('settings.activeModulesHintMore')}</p>` })}
+        <div class="settings-navigation-groups" id="module-toggles" @change=${onChange} @click=${onClick}>
+          ${groups}
+          ${noneInstalled ? noCustomModules() : nothing}
+        </div>
+      </section>
+    </section>
+  `);
+
+  bindDisclosure(container, { triggerSelector: '[data-kitchen-expand]', panelSelector: '[data-kitchen-children]', id: 'kitchen-children-active' });
+  // Mehr-Knopf der Zeile: Position, Esc, Pfeiltasten, Schliessen beim Klick.
+  // Die Wurzel ueberlebt den Neuaufbau; installPopoverMenus ist idempotent.
+  installPopoverMenus(container);
 }
 
-async function renderActiveModules(container: HTMLElement, user: SettingsUser | null | undefined) {
+export async function render(container: HTMLElement, _params?: SettingsRenderParams) {
   container.replaceChildren();
 
   let preferences: Preferences = {};
@@ -776,35 +557,9 @@ async function renderActiveModules(container: HTMLElement, user: SettingsUser | 
     thirdPartyModules = modulesLoaded ? modules : [];
     installInfo = info;
   } catch (error) {
-    container.insertAdjacentHTML('beforeend',
-      `<p class="form-error" role="alert">${esc(loadErrorSentence(error) ?? t('common.errorGeneric'))}</p>`);
+    draw(container, html`<p class="form-error" role="alert">${loadErrorSentence(error) ?? t('common.errorGeneric')}</p>`);
     return;
   }
 
-  const rows = buildRows(preferences, thirdPartyModules, installInfo);
-
-  container.insertAdjacentHTML('beforeend', `
-    <section class="settings-section">
-      <section class="settings-navigation-panel">
-        <h2 class="settings-navigation-panel__title">${t('settings.activeModulesTitle')}</h2>
-        ${/* Hoechstens ein Satz vor dem ersten Feld (R23 D14), der Rest hinter "Mehr dazu". */ ''}
-        ${hintFoldHtml({ lead: t('settings.activeModulesHint'), moreHtml: `<p>${esc(t('settings.activeModulesHintMore'))}</p>` })}
-        <div class="settings-navigation-groups" id="module-toggles">
-          ${NAV_SECTIONS.map((section) => sectionHtml(section, rows)).join('')}
-        </div>
-      </section>
-    </section>
-  `);
-
-  const groups = container.querySelector<HTMLElement>('#module-toggles');
-  for (const module of thirdPartyModules) {
-    const row = [...(groups?.querySelectorAll<HTMLElement>('[data-module-row-id]') ?? [])]
-      .find((el) => el.dataset.moduleRowId === module.id);
-    row?.appendChild(moduleDetailsElement(module));
-  }
-  if (modulesLoaded && !thirdPartyModules.length) groups?.appendChild(emptyCustomModulesElement());
-
-  bindDisclosure(container, { triggerSelector: '[data-kitchen-expand]', panelSelector: '[data-kitchen-children]', id: 'kitchen-children-active' });
-  bindEvents(container, user);
-  window.lucide?.createIcons({ el: container });
+  renderPage(container, buildRows(preferences, thirdPartyModules, installInfo), modulesLoaded && !thirdPartyModules.length);
 }

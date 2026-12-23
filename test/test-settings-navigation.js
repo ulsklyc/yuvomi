@@ -318,10 +318,7 @@ test('das persoenliche Blatt traegt keinen haushaltweiten Schalter mehr', async 
 
   // Gegenprobe auf der anderen Seite: das adminOnly-Blatt schreibt keine
   // per-user-Schluessel.
-  const household = stripComments(await readFile(
-    new URL('../public/settings/pages/modules-active.ts', import.meta.url),
-    'utf8',
-  ));
+  const household = stripComments(settingsSheetSource('modules-active'));
   for (const marker of ['hidden_modules', 'module_order', 'mobile_nav_order', 'data-module-hide']) {
     assert.equal(household.includes(marker), false,
       `das Haushalts-Blatt fasst '${marker}' an - das ist per-user`);
@@ -1934,14 +1931,13 @@ const settingsCssRules = async () => [...eachRule(settingsStyles())];
  * ihn wieder zu beschriften.
  */
 test('Modulzeilen beschriften nur die Abweichung, nicht den Normalzustand', async () => {
-  const read = (path) => readFile(new URL(path, import.meta.url), 'utf8');
-  for (const path of ['../public/settings/pages/modules-active.ts', '../public/settings/pages/modules-navigation.ts']) {
-    assert.doesNotMatch(await read(path), /settings-module-status--enabled/, `${path} baut wieder ein Aktiviert-Badge`);
+  for (const name of ['modules-active', 'modules-navigation']) {
+    assert.doesNotMatch(settingsSheetSource(name), /settings-module-status--enabled/, `${name} baut wieder ein Aktiviert-Badge`);
   }
   const rules = await settingsCssRules();
   assert.deepEqual(rules.filter((rule) => rule.selector.includes('settings-module-status--enabled')).map((rule) => rule.selector), []);
   // Die Abweichung behaelt ihr Wort.
-  assert.match(await read('../public/settings/pages/modules-active.ts'), /settings-module-status--disabled[\s\S]*thirdPartyModulesStatusDisabled/);
+  assert.match(settingsSheetSource('modules-active'), /thirdPartyModulesStatusDisabled[\s\S]*settings-module-status--disabled/);
 });
 
 /**
@@ -3417,13 +3413,8 @@ test('Eigenes Modul hinzufuegen: adminOnly, am Ende, Fehler je reason lokalisier
   }
   // Ein unbekannter Grund: der allgemeine Satz, nie der Text des Servers (#1909).
   assert.equal(deleteErrorText({ status: 400, data: { reason: 'new_thing', error: 'Server says' } }), 'settings.installModuleErrorGeneric');
-  // Der Loeschen-Toast in Aktive Module nutzt die Loeschen-Abbildung, der
-  // Schalter-Toast die Install-Abbildung (PATCH enabled:true kann 409 busy und
-  // 503 not_writable nennen, Review Runde 4).
-  const activeSrc = await readFile(new URL('../public/settings/pages/modules-active.ts', import.meta.url), 'utf8');
-  assert.match(activeSrc, /import \{ deleteErrorText, installErrorText \} from '\/settings\/module-install-errors\.ts'/);
-  assert.match(activeSrc, /showToast\(error\?\.data\?\.reason \? deleteErrorText\(error\)/, 'Loeschen-Toast');
-  assert.match(activeSrc, /showToast\(error\?\.data\?\.reason \? installErrorText\(error\)/, 'Schalter-Toast');
+  // Welche Abbildung Schalter und Loeschen in Aktive Module nehmen, misst
+  // test:settings-module-lists-browser an der Meldung (#1671, #1909).
   assert.equal(installErrorText({ status: 400, data: { reason: 'new_thing', error: 'Server says' }, message: 'Server says' }),
     'settings.installModuleErrorGeneric', 'ein unbekannter reason bekommt den allgemeinen Satz, nie den Text des Servers (#1909)');
   assert.equal(installErrorText(Object.assign(new Error('Failed to fetch'), { status: 0 })), 'common.errorOfflineMutation',
@@ -3433,9 +3424,6 @@ test('Eigenes Modul hinzufuegen: adminOnly, am Ende, Fehler je reason lokalisier
   // `bad_manifest` behaelt die Angabe des Loaders - eingesetzt in den eigenen Satz.
   assert.match(installErrorText({ status: 400, data: { reason: 'bad_manifest', error: 'module.json is not a valid JSON object.' } }),
     /^settings\.installModuleErrorBadManifest\{"detail":"module\.json is not a valid JSON object\."\}$/);
-  // Aktive Module: ohne reason der Satz der App statt `error.message`.
-  assert.doesNotMatch(activeSrc, /showToast\(error\?\.data\?\.reason \? (?:install|delete)ErrorText\(error\) : \(error\?\.message/);
-  assert.match(activeSrc, /showToast\(error\?\.data\?\.reason \? deleteErrorText\(error\) : errorSentence\(error\)/);
 
   assert.equal(zipFileProblem({ name: 'm.ZIP', size: 1024 }, 20), null);
   assert.equal(zipFileProblem({ name: 'm.tar.gz', size: 1024 }, 20), 'settings.installModuleFileNotZip');
@@ -3447,7 +3435,7 @@ test('Eigenes Modul hinzufuegen: adminOnly, am Ende, Fehler je reason lokalisier
   assert.equal(installQuery({ path: '' }), '?path=');
   assert.equal(installQuery({ overwrite: true, path: '' }), '?overwrite=1&path=');
 
-  const { moduleSourceText } = await import('/settings/pages/modules-active.ts');
+  const { moduleSourceText } = await import('/settings/pages/modules-active/module-details.ts');
   assert.equal(moduleSourceText(null), 'settings.moduleSourceManual', 'ohne Metadaten: von Hand kopiert');
   assert.equal(moduleSourceText({ source: 'zip' }), 'settings.moduleSourceZip');
   assert.match(moduleSourceText({ source: 'github', url: 'https://github.com/o/r', ref: 'v1' }), /^settings\.moduleSourceGithub.*github\.com\/o\/r @ v1/);
@@ -3547,11 +3535,12 @@ test('Eigenes Modul: Fokus, veraltete Kandidaten, ein Fehler, Persistenz-Hinweis
   assert.deepEqual(candidateInstallOptions({}, { path: '' }), { path: '' });
   assert.deepEqual(candidateInstallOptions({}, undefined), { path: '' });
 
-  const activeSrc = await readFile(new URL('../public/settings/pages/modules-active.ts', import.meta.url), 'utf8');
+  const activeSrc = settingsSheetSource('modules-active');
   assert.doesNotMatch(activeSrc, /moduleDetailError/, 'der Fehler steht in der Zeile, nicht noch einmal in den Details');
 
   // Loeschen nur fuer Kennungen, die DELETE auch annimmt (sonst 400 bad_id).
-  const { isDeletableModuleId, isDeletableModule, deleteOffered, installedByText } = await import('/settings/pages/modules-active.ts');
+  const { isDeletableModuleId, isDeletableModule, deleteOffered } = await import('/settings/pages/modules-active.ts');
+  const { installedByText } = await import('/settings/pages/modules-active/module-details.ts');
   assert.equal(isDeletableModuleId('solar-panel'), true);
   for (const bad of ['Bad_ID', 'ab', '-lead', 'trail-', 'a'.repeat(65), '', null, undefined]) {
     assert.equal(isDeletableModuleId(bad), false, String(bad));
@@ -3584,21 +3573,8 @@ test('Eigenes Modul: Fokus, veraltete Kandidaten, ein Fehler, Persistenz-Hinweis
   assert.equal(deleteOffered({ webInstall: 'true' }), false, 'nur ein echtes true');
   assert.equal(deleteOffered(null), false);
   assert.equal(deleteOffered(undefined), false);
-  // Und die Zeile nimmt genau diese Entscheidung, nicht die Kennung allein.
-  const activeFlat = activeSrc.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
-  assert.match(activeFlat, /api\.get\('\/modules\/install\/info'\)\.then\([^\n]*\)\.catch\(\(\) => null\)/,
-    'das Blatt liest /modules/install/info, und ein Fehler dort ist kein Ladefehler des Blatts');
-  assert.match(activeFlat, /const offerDelete = deleteOffered\(info\)/, 'buildRows fragt den Server-Stand einmal');
-  assert.match(activeFlat, /deletable: offerDelete && isDeletableModule\(module\)/, 'buildRows entscheidet je Modul');
-  assert.match(activeFlat, /row\.type === 'third-party' && row\.deletable === true/, 'rowHtml fragt nur die Entscheidung');
-  // Komponenten-Kanon (row-danger-visible): Loeschen steht als Eintrag mit
-  // Wort im Mehr-Knopf der Zeile, kein sichtbarer Papierkorb.
-  assert.match(activeFlat, /const rowMenu = deletable \? \x60[^\x60]*\$\{rowMenuHtml\(\{/, 'nur eine loeschbare Zeile bekommt den Mehr-Knopf');
-  assert.match(activeFlat, /label: t\('common\.moreActionsNamed', \{ name: row\.label \}\)/, 'der Mehr-Knopf nennt das Modul');
-  assert.match(activeFlat.replace(/\s+/g, ' '), /action: 'delete-module', icon: 'trash-2', label: t\('common\.delete'\), danger: true, attrs: \{ 'data-module-delete': row\.id, 'data-module-name': row\.label \}/,
-    'ein destruktiver Eintrag mit den Attributen, die der Handler liest');
-  assert.doesNotMatch(activeFlat, /rowActionHtml/, 'kein sichtbarer Loeschen-Knopf mehr');
-  assert.match(activeFlat, /installPopoverMenus\(container\)/, 'das Menue ist verdrahtet');
+  // Dass die Zeile genau diese Entscheidung nimmt, das Loeschen als Eintrag im Mehr-Knopf steht und
+  // ein Fehler von /modules/install/info kein Ladefehler ist: test:settings-module-lists-browser.
 
   // Details "Installiert von": der Name aus der Admin-Liste; null ist ein
   // geloeschtes Konto; fehlt das Feld (aelterer Server, kein Datensatz), keine Zeile.
@@ -3608,7 +3584,6 @@ test('Eigenes Modul: Fokus, veraltete Kandidaten, ein Fehler, Persistenz-Hinweis
   assert.equal(installedByText({ ...record, installedByName: '' }), 'settings.moduleDetailFormerMember', 'ein leerer Name ist kein Name');
   assert.equal(installedByText(record), null, 'ohne das Feld keine Zeile');
   assert.equal(installedByText(null), null);
-  assert.match(activeFlat, /installedBy \? \{ label: t\('settings\.moduleDetailInstalledBy'\), value: installedBy \} : null/);
 });
 
 // #2064: die Details nennen den Commit, der WIRKLICH installiert ist (kurz,
@@ -3618,8 +3593,7 @@ test('Eigenes Modul: Fokus, veraltete Kandidaten, ein Fehler, Persistenz-Hinweis
 test('#2064: Commit und Vergleich in den Details eines Moduls von GitHub', async () => {
   // Der Pfad als Wert: tsc loest die Browser-Adresse nicht auf (TS2307), der Loader schon.
   /** @type {string} */
-  const activePage = '/settings/pages/modules-active.ts';
-  const { githubCommitLinks, copyCommit, commitValueElement } = await import(activePage);
+  const { githubCommitLinks, copyCommit, commitValueElement } = await import('/settings/pages/modules-active/module-details.ts');
   const sha = '0123456789abcdef0123456789abcdef01234567';
   const old = 'fedcba9876543210fedcba9876543210fedcba98';
   const gh = { source: 'github', url: 'https://github.com/owner-1/repo.js', ref: 'main', commit: sha, approved: false };
@@ -3669,70 +3643,60 @@ test('#2064: Commit und Vergleich in den Details eines Moduls von GitHub', async
   // Feld steht NEBEN dem Link (#3309): im Link oeffnet langes Druecken auf dem
   // Telefon das Link-Menue statt der Textauswahl. Der Link bleibt, wie er ist.
   const navDesc = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
-  const prevWindow = globalThis.window;
+  const g = /** @type {any} */ (globalThis);
+  const prev = { window: g.window, document: g.document };
+  const doc = /** @type {any} */ (litDocument);
   const setNavigator = (/** @type {unknown} */ value) => Object.defineProperty(globalThis, 'navigator', { value, configurable: true, writable: true });
-  const { installMiniDom } = await import('./mini-dom.js');
-  const restoreDom = installMiniDom();
-  /** @type {any} */
-  const doc = globalThis.document;
-  const { createElement } = doc;
-  /** @type {any[]} */
-  const built = [];
   /** @type {string[]} */
   const steps = [];
   let execResult = true;
-  // Das Mini-DOM kennt weder Fokus noch Markierung noch remove(); hier steht genau, was der Knopf braucht.
-  doc.createElement = (/** @type {string} */ tag) => {
-    const el = createElement.call(doc, tag);
-    el.focus = () => steps.push(`focus ${tag}`);
-    el.select = () => steps.push(`select ${el.value}`);
-    el.addEventListener = (/** @type {string} */ type, /** @type {() => Promise<void>} */ run) => { el[`on${type}`] = run; };
-    Object.defineProperty(el, 'isConnected', { get: () => built[0].childNodes.includes(el) });
-    el.remove = () => { built[0].childNodes = built[0].childNodes.filter((/** @type {unknown} */ n) => n !== el); };
-    built.push(el);
-    return el;
-  };
-  doc.execCommand = (/** @type {string} */ cmd) => { steps.push(cmd); return execResult; };
+  g.document = doc;
+  // Was die Markierung im Moment des Kopierens ist: das Feld mit dem Fokus und sein Wert.
+  doc.execCommand = (/** @type {string} */ cmd) => { steps.push(`${cmd} ${doc.activeElement?.tag} ${doc.activeElement?.value}`); return execResult; };
   /** @type {string[][]} */
   const toasts = [];
-  globalThis.window = /** @type {any} */ ({ yuvomi: { showToast: (/** @type {string[]} */ ...args) => { toasts.push(args); } } });
+  g.window = { yuvomi: { showToast: (/** @type {string[]} */ ...args) => { toasts.push(args); } } };
+  /** @type {any} */
+  let wrap = null;
   try {
     /** @type {string[]} */
     const written = [];
-    const clipboard = { writeText: async (/** @type {string} */ text) => { written.push(text); } };
-    const wrap = commitValueElement(githubCommitLinks(gh));
-    assert.equal(wrap, built[0]);
-    const [link, button] = wrap.childNodes;
+    wrap = commitValueElement(githubCommitLinks(gh));
+    doc.body.appendChild(wrap);
+    const [link, button] = wrap.children;
+    const press = async () => { button.click(); await new Promise((resolve) => { setTimeout(resolve, 0); }); };
     const linkBefore = link.outerHTML;
     assert.equal(link.href, `https://github.com/owner-1/repo.js/commit/${sha}`, 'der kurze Commit fuehrt zum vollen auf GitHub');
-    const shown = () => wrap.childNodes.slice(2);
+    assert.deepEqual([link.textContent, link.getAttribute('aria-label')], ['0123456', 'settings.moduleCommitOpen{"commit":"0123456"}'],
+      'der Name des Links enthaelt den sichtbaren kurzen Commit (WCAG 2.5.3)');
+    const shown = () => wrap.children.slice(2);
 
-    setNavigator({ clipboard });
-    await button.onclick();
+    setNavigator({ clipboard: { writeText: async (/** @type {string} */ text) => { written.push(text); } } });
+    await press();
     assert.deepEqual(written, [sha], 'in die Zwischenablage kommt der volle Commit');
     assert.deepEqual(shown(), [], 'mit der Zwischenablage kommt kein Feld dazu');
-    assert.deepEqual(steps, [], 'und der Fokus bleibt, wo er war');
+    assert.deepEqual(steps, [], 'und nichts wird markiert');
 
     setNavigator({ clipboard: { writeText: async () => { throw new Error('denied'); } } });
     execResult = false;
-    await button.onclick();
-    assert.deepEqual(steps.splice(0), ['focus input', `select ${sha}`, 'copy']);
+    await press();
+    assert.deepEqual(steps.splice(0), [`copy input ${sha}`]);
     const [field] = shown();
     assert.equal(field.value, sha, 'scheitert beides, steht der volle Commit markiert zum Kopieren von Hand');
-    assert.equal(field.readOnly, true);
+    assert.equal(field.hasAttribute('readonly'), true);
     assert.equal(field.className, 'form-input settings-module-commit__full');
     assert.equal(field.getAttribute('aria-label'), 'settings.moduleDetailCommit');
-    assert.equal(link.outerHTML, linkBefore, 'der Link zeigt und nennt weiter den kurzen Commit (WCAG 2.5.3)');
+    assert.equal(link.outerHTML, linkBefore, 'der Link zeigt und nennt weiter den kurzen Commit');
 
-    await button.onclick();
+    await press();
     assert.equal(shown().length, 1, 'ein zweiter Versuch zeigt kein zweites Feld');
     steps.length = 0;
 
     setNavigator({});
     execResult = true;
-    await button.onclick();
-    assert.deepEqual(steps.splice(0), ['focus input', `select ${sha}`, 'copy', 'focus button'],
-      'ohne Zwischenablage ueber die Markierung, danach geht der Fokus zurueck auf den Knopf');
+    await press();
+    assert.deepEqual(steps.splice(0), [`copy input ${sha}`], 'ohne Zwischenablage ueber die Markierung');
+    assert.equal(doc.activeElement, button, 'danach geht der Fokus zurueck auf den Knopf');
     assert.deepEqual(shown(), [], 'kopiert: das Feld wird nicht mehr gebraucht');
     assert.deepEqual(toasts, [
       ['settings.moduleCommitCopied', 'success'],
@@ -3743,20 +3707,14 @@ test('#2064: Commit und Vergleich in den Details eines Moduls von GitHub', async
     assert.equal(await copyCommit(sha, () => { throw new Error('kein Feld'); }), false, 'ohne Feld wird nichts behauptet');
   } finally {
     if (navDesc) Object.defineProperty(globalThis, 'navigator', navDesc);
-    else delete /** @type {any} */ (globalThis).navigator;
-    globalThis.window = prevWindow;
-    restoreDom();
+    else delete g.navigator;
+    g.window = prev.window;
+    g.document = prev.document;
+    delete doc.execCommand;
+    wrap?.remove();
   }
 
-  // Die Zeilen in den Details: Commit nach der Quelle, der Vergleich nur mit
-  // compareUrl, beide als Links in einem neuen Tab ohne Opener und Referrer.
-  const src = await readFile(new URL('../public/settings/pages/modules-active.ts', import.meta.url), 'utf8');
-  const flat = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '').replace(/\s+/g, ' ');
-  assert.ok(flat.includes("{ label: t('settings.moduleDetailSource'), value: moduleSourceText(install) }, commit ? { label: t('settings.moduleDetailCommit'), value: commitValueElement(commit) } : null, commit?.compareUrl ? { label: t('settings.moduleDetailChanges'), value: compareValueElement(commit.compareUrl) } : null,"),
-    'Commit und Vergleich stehen nach der Quelle, und nur wenn es sie gibt');
-  assert.ok(flat.includes("link.target = '_blank'; link.rel = 'noopener noreferrer';"), 'externer Link wie auf dem Install-Blatt');
-  assert.ok(flat.includes("link.setAttribute('aria-label', t('settings.moduleCommitOpen', { commit: links.short }));"),
-    'der Name des Links enthaelt den sichtbaren kurzen Commit');
+  // Welche Zeilen die Details zeigen und wohin ihre Links fuehren: test:settings-module-lists-browser.
 
   // Ein Weg ist als Weg zu sehen (R22, D13): reset.css nimmt Links Farbe und
   // Unterstrich, die Links der Details bekommen beides zurueck wie im Hinweis.
@@ -3772,7 +3730,7 @@ test('#2064: Commit und Vergleich in den Details eines Moduls von GitHub', async
   assert.match(rules.find((r) => !r.at.length && r.selector.trim() === '.settings-module-commit__full')?.body ?? '',
     /flex:\s*1 1 100%;\s*min-width:\s*0/, 'das Feld mit dem vollen Commit nimmt eine eigene Zeile statt ueber den Rand zu ragen');
   // Keine neue Vertrauensaussage: kein "verified" oder "geprueft".
-  assert.doesNotMatch(flat, /verified|moduleCommitVerified/i);
+  assert.doesNotMatch(settingsSheetSource('modules-active'), /verified|moduleCommitVerified/i);
 });
 
 // Review Runde 3 (N4): die Dateigroesse kommt aus dem Locale-Formatter, nicht
@@ -4234,7 +4192,9 @@ test('R23: Kalender-Synchronisation als eigenes Blatt, Prosa hoechstens ein bis 
   assert.equal(sync?.path, '/settings/modules/calendar-sync');
   assert.equal(sync.moduleStatus, false, 'keine zweite Zeile "Kalender ist eingeschaltet"');
   assert.deepEqual(settingsSheetSections(sync, admin).map((s) => s.id), ['sync-calendar']);
-  for (const [file, key] of [['modules-active.ts', 'activeModulesHint'], ['admin-permissions.ts', 'permIntro'], ['sync-calendar.ts', 'sync.backfillDescription']]) {
+  const more = (/** @type {string} */ key) => `t\\('settings\\.${key.replace('.', '\\.')}'\\)`;
+  assert.match(settingsSheetSource('modules-active'), new RegExp(`hintFoldMarkup\\(\\{ lead: ${more('activeModulesHint')}, more: html\`<p>\\$\\{${more('activeModulesHintMore')}\\}</p>\``), 'modules-active: der Rest steht hinter "Mehr dazu"');
+  for (const [file, key] of [['admin-permissions.ts', 'permIntro'], ['sync-calendar.ts', 'sync.backfillDescription']]) {
     const src = await readFile(new URL(`../public/settings/pages/${file}`, import.meta.url), 'utf8');
     assert.match(src, new RegExp(`hintFoldHtml\\(\\{ lead: t\\('settings\\.${key.replace('.', '\\.')}'\\), moreHtml: \`<p>\\$\\{esc\\(t\\('settings\\.${key.replace('.', '\\.')}More'\\)\\)\\}</p>\``), `${file}: der Rest steht hinter "Mehr dazu"`);
   }
