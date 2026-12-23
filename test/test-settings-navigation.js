@@ -3260,8 +3260,9 @@ test('R17: die gruppierte Zeile - Label links, Bedienelement rechts, der Hinweis
 
 // The sheets move to lit-html one at a time (phase 4, R2). Until the last one is through, both
 // builders stand side by side; the order of the attributes does not count, a browser reads none.
-test('settingRowTemplate and settingSwitchRowTemplate draw the nodes of the string rows', async () => {
-  const { settingRowHtml, settingRowTemplate, settingSwitchRowHtml, settingSwitchRowTemplate } = await import('../public/settings/components.ts');
+test('settingRowTemplate, formRowTemplate and settingSwitchRowTemplate draw the nodes of the string rows', async () => {
+  const { formRowTemplate, settingRowHtml, settingRowTemplate, settingSwitchRowHtml, settingSwitchRowTemplate } = await import('../public/settings/components.ts');
+  const { formRowHtml } = await import('../public/utils/form-row.ts');
   const { foreign } = await import('../public/utils/lit-draw.ts');
   const { REQUIRED_MARK } = await import('../public/utils/html.ts');
   const { parseHtml } = await import('./fake-dom.js');
@@ -3282,11 +3283,15 @@ test('settingRowTemplate and settingSwitchRowTemplate draw the nodes of the stri
     { label: 'Hidden', id: 'x-row', hidden: true },
     { label: 'Required', labelFor: 'x', labelExtra: REQUIRED_MARK },
     { label: 'Plain' },
+    { label: 'Own class', labelFor: 'x', stacked: true, field: true, className: 'weather-place' },
   ];
   for (const { id, hidden, extra: below, labelExtra, ...row } of /** @type {any[]} */ (rows)) {
-    const string = nodes(settingRowHtml({ ...row, labelExtra: labelExtra ?? '', extra: below ?? '', control, attrs: { id, hidden } }));
+    const asString = { ...row, labelExtra: labelExtra ?? '', extra: below ?? '', control, attrs: { id, hidden } };
+    const asTemplate = { ...row, id, hidden, control: foreign(control), ...(below ? { extra: foreign(below) } : {}), ...(labelExtra ? { labelExtra: foreign(labelExtra) } : {}) };
+    const string = nodes(settingRowHtml(asString));
     assert.ok(string.includes('settings-setting-row__control'), 'the string row is drawn');
-    assert.equal(nodes(markupOf(settingRowTemplate({ ...row, id, hidden, control: foreign(control), ...(below ? { extra: foreign(below) } : {}), ...(labelExtra ? { labelExtra: foreign(labelExtra) } : {}) }))), string, row.label);
+    assert.equal(nodes(markupOf(settingRowTemplate(asTemplate))), string, row.label);
+    assert.equal(nodes(markupOf(formRowTemplate(asTemplate))), nodes(formRowHtml(asString)), `${row.label}, in a dialog`);
   }
   const switches = [
     { label: 'Push <b>', checked: true, description: 'Only & here', descriptionId: 'p-hint', attrs: { id: 'p', 'data-instant-save': true } },

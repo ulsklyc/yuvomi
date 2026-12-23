@@ -195,7 +195,7 @@ export function settingSwitchRowHtml({ description = '', descriptionId = null, e
 /** What a row template takes as control or extra: a template, or foreign markup. */
 type RowContent = unknown;
 
-interface SettingRowTemplateOptions extends Omit<SettingRowOptions, 'labelExtra' | 'control' | 'extra' | 'attrs' | 'className'> {
+interface SettingRowTemplateOptions extends Omit<SettingRowOptions, 'labelExtra' | 'control' | 'extra' | 'attrs'> {
   labelExtra?: RowContent;
   control?: RowContent;
   extra?: RowContent;
@@ -205,13 +205,8 @@ interface SettingRowTemplateOptions extends Omit<SettingRowOptions, 'labelExtra'
 
 const classes = (...names: Array<string | false>) => names.filter(Boolean).join(' ');
 
-/**
- * `settingRowHtml()` as a lit-html template, for the sheets drawn with lit: the same nodes and
- * classes (test:settings-row-templates holds the two together). Texts are bound, so a caller
- * passes them raw, without `esc()`. lit binds no attribute names, therefore the row takes the
- * attributes the sheets set (`id`, `hidden`) by name instead of a map.
- */
-export function settingRowTemplate({
+/** The row both templates below draw; `base` holds the class of every part, `settings-setting-row` in front in a sheet. */
+function rowTemplate(base: '' | 'settings-setting-row', {
   label,
   labelFor = null,
   labelId = null,
@@ -222,20 +217,37 @@ export function settingRowTemplate({
   extra = nothing,
   stacked = false,
   field = false,
+  className = '',
   id = null,
   hidden = false,
 }: SettingRowTemplateOptions): Markup {
-  const rowClass = classes('settings-setting-row', stacked && 'settings-setting-row--stacked', 'form-row', stacked && 'form-row--stacked', field && 'form-field');
+  const part = (name: string) => classes(base && `${base}${name}`, `form-row${name}`);
+  const rowClass = classes(base, stacked && base && `${base}--stacked`, 'form-row', stacked && 'form-row--stacked', field && 'form-field', className);
   const name = labelFor
-    ? html`<label class="settings-setting-row__label form-row__label" id=${labelId ?? nothing} for="${labelFor}">${label}${labelExtra}</label>`
-    : html`<span class="settings-setting-row__label form-row__label" id=${labelId ?? nothing}>${label}${labelExtra}</span>`;
+    ? html`<label class="${part('__label')}" id=${labelId ?? nothing} for="${labelFor}">${label}${labelExtra}</label>`
+    : html`<span class="${part('__label')}" id=${labelId ?? nothing}>${label}${labelExtra}</span>`;
   const hint = description
-    ? html`<p class="settings-setting-row__description form-row__description" id=${descriptionId ?? nothing}>${description}</p>`
+    ? html`<p class="${part('__description')}" id=${descriptionId ?? nothing}>${description}</p>`
     : nothing;
   return html`<div class="${rowClass}" id=${id ?? nothing} ?hidden=${hidden}
-    ><div class="settings-setting-row__copy form-row__copy">${name}${hint}${extra}</div
-    ><div class="settings-setting-row__control form-row__control">${control}</div
+    ><div class="${part('__copy')}">${name}${hint}${extra}</div
+    ><div class="${part('__control')}">${control}</div
   ></div>`;
+}
+
+/**
+ * `settingRowHtml()` as a lit-html template, for the sheets drawn with lit: the same nodes and
+ * classes (test:settings-navigation holds the two together). Texts are bound, so a caller
+ * passes them raw, without `esc()`. lit binds no attribute names, therefore the row takes the
+ * attributes the sheets set (`id`, `hidden`) by name instead of a map.
+ */
+export function settingRowTemplate({ labelExtra = nothing, ...row }: SettingRowTemplateOptions): Markup {
+  return rowTemplate('settings-setting-row', { labelExtra, ...row });
+}
+
+/** `formRowHtml()` (utils/form-row.ts) as a lit-html template: the same row in a dialog of a sheet. */
+export function formRowTemplate({ labelExtra = nothing, ...row }: SettingRowTemplateOptions): Markup {
+  return rowTemplate('', { labelExtra, ...row });
 }
 
 interface SettingSwitchRowTemplateOptions extends Omit<ToggleRowOptions, 'control'> {
