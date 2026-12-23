@@ -28,6 +28,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   device; "By day" and "By responsible" are one at a time.
 
 ### Fixed
+- **A late answer in Calendar sync no longer takes you back from another page** (#3626). When Apple,
+  Google or Outlook answered slowly and you had moved on, for example to Notes, connecting,
+  disconnecting or syncing an account opened the calendar settings again. The message about the
+  result still appears.
 - **An unreadable answer no longer overwrites the household's time zone or counts as saved** (#3591).
   When a proxy answered with its login page, taking over the time zone of the browser could replace
   the zone another admin had chosen, and Settings and the overview said "saved" although nothing had

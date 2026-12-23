@@ -147,6 +147,18 @@ type BackfillChoice = { action: 'apply'; moves: BackfillMove[] } | { action: 'ne
 // die Alt-Adresse, die erst umleitet.
 const SYNC_CALENDAR_HREF = '/settings/modules/calendar-sync?section=sync-calendar';
 
+/**
+ * Draws the sheet again after an action, but only while it is still open (#3626).
+ * The address decides, not the button: whoever left and came back meanwhile looks
+ * at a new sheet that may have been read before the answer.
+ * @returns whether the sheet was open
+ */
+async function redrawSheet(): Promise<boolean> {
+  if (window.location.pathname !== SYNC_CALENDAR_HREF.split('?')[0]) return false;
+  await window.yuvomi?.navigate(SYNC_CALENDAR_HREF);
+  return true;
+}
+
 const MORE_PROVIDERS_ID = 'sync-more-providers';
 const GOOGLE_PROVIDER_ID = 'sync-provider-google';
 const APPLE_PROVIDER_ID = 'sync-provider-apple';
@@ -1048,7 +1060,7 @@ function buildGoogleDisconnectButton(googleStatus: GoogleStatus) {
           : t('settings.disconnectedToast', { provider: 'Google Calendar' }),
         'default',
       );
-      window.yuvomi?.navigate(SYNC_CALENDAR_HREF);
+      void redrawSheet();
     } catch (err) {
       showToast(errorSentence(err), 'danger');
     }
@@ -1592,7 +1604,7 @@ function buildOutlookAutoSyncControls(account: OutlookAccount, calendars: Outloo
   return wrap;
 }
 
-function buildOutlookAccountCard(account: OutlookAccount, refresh: () => unknown, user: SettingsUser | null | undefined) {
+function buildOutlookAccountCard(account: OutlookAccount, refresh: () => Promise<boolean>, user: SettingsUser | null | undefined) {
   const card = document.createElement('article');
   card.className = 'caldav-account-item';
 
@@ -1687,8 +1699,7 @@ function buildOutlookAccountCard(account: OutlookAccount, refresh: () => unknown
       try {
         await api.delete(`/calendar/outlook/accounts/${account.id}`);
         showToast(t('settings.disconnectedToast', { provider: 'Outlook' }), 'default');
-        await refresh();
-        refocusAfterRender();
+        if (await refresh()) refocusAfterRender();
       } catch (err) {
         showToast(errorSentence(err), 'danger');
       }
@@ -1727,7 +1738,6 @@ function buildOutlookProvider(outlookStatus: OutlookStatus | null | undefined, u
   }
 
   const accounts = outlookStatus!.accounts || [];
-  const refresh = () => window.yuvomi?.navigate(SYNC_CALENDAR_HREF);
 
   if (accounts.length === 0) {
     const empty = document.createElement('p');
@@ -1738,7 +1748,7 @@ function buildOutlookProvider(outlookStatus: OutlookStatus | null | undefined, u
     const list = document.createElement('div');
     list.className = 'settings-sync-accounts';
     for (const account of accounts) {
-      list.appendChild(buildOutlookAccountCard(account, refresh, user));
+      list.appendChild(buildOutlookAccountCard(account, redrawSheet, user));
     }
     section.appendChild(list);
   }
@@ -1828,7 +1838,7 @@ function buildAppleProvider(appleStatus: AppleStatus | null | undefined, user: S
         try {
           await api.delete(`/calendar/apple/disconnect?deleteEvents=${deleteEvents ? 'true' : 'false'}`);
           showToast(t('settings.disconnectedToast', { provider: 'Apple Calendar' }), 'default');
-          window.yuvomi?.navigate(SYNC_CALENDAR_HREF);
+          void redrawSheet();
         } catch (err) {
           showToast(errorSentence(err), 'danger');
         }
@@ -1889,7 +1899,7 @@ function buildAppleConnectForm() {
     try {
       await api.post('/calendar/apple/connect', { url, username, password });
       showToast(t('settings.appleConnectedToast'), 'success');
-      window.yuvomi?.navigate(SYNC_CALENDAR_HREF);
+      void redrawSheet();
     } catch (err) {
       errorEl.textContent = connectErrorSentence(err);
       errorEl.hidden = false;

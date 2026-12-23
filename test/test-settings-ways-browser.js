@@ -654,3 +654,72 @@ test('mail that was never set up is not a failure: the empty form stands', async
   assert.equal(sheet.saving, 2);
   assert.deepEqual([sheet.values.host, sheet.values.port, sheet.values.fromAddress], ['', '587', '']);
 });
+
+const CALENDAR_SYNC_SHEET = '/settings/modules/calendar-sync?section=sync-calendar';
+const CALENDAR_API = '/api/v1/calendar';
+const OUTLOOK_ACCOUNT = { id: 5, name: 'Work', email: 'work@example.org', lastSync: '2026-12-23T08:00:00Z', calendars: [] };
+
+/**
+ * The actions of the sheet that draw it again: the request, the button, and
+ * whether a question comes first (#3626).
+ * @type {Array<{ name: string, request: [string, string], button: string, asks?: boolean, appleConnected?: boolean }>}
+ */
+const REDRAWING_ACTIONS = [
+  { name: 'Apple connect', request: ['POST', '/apple/connect'], button: '#apple-connect-btn', appleConnected: false },
+  { name: 'Apple disconnect', request: ['DELETE', '/apple/disconnect'], button: '#sync-provider-apple-panel .btn--danger-outline', asks: true },
+  { name: 'Google disconnect', request: ['DELETE', '/google/disconnect'], button: '#sync-provider-google-panel .btn--danger-outline', asks: true },
+  { name: 'Outlook sync', request: ['POST', '/outlook/sync'], button: '#sync-provider-outlook-panel button.btn--secondary' },
+  { name: 'Outlook refresh calendars', request: ['GET', '/outlook/accounts/5/calendars'], button: '#sync-provider-outlook-panel button.btn--ghost' },
+  { name: 'Outlook disconnect', request: ['DELETE', '/outlook/accounts/5'], button: '#sync-provider-outlook-panel .btn--danger-outline', asks: true },
+];
+
+/**
+ * Starts the action, holds its answer back until the address is `address`, and
+ * returns the messages and the ways the sheet asked for afterwards.
+ * @param {(typeof REDRAWING_ACTIONS)[number]} action @param {string} address
+ */
+async function answerAt({ request: [method, path], button, asks, appleConnected = true }, address) {
+  settings.stub('GET', `${CALENDAR_API}/google/status`, { configured: true, connected: true });
+  settings.stub('GET', `${CALENDAR_API}/apple/status`, { configured: appleConnected, connected: appleConnected });
+  settings.stub('GET', `${CALENDAR_API}/outlook/status`, { data: { configured: true, accounts: [OUTLOOK_ACCOUNT] } });
+  settings.stub('GET', `${CALENDAR_API}/google/calendars`, { data: [] });
+  settings.stub('GET', `${CALENDAR_API}/outlook/accounts/5/calendars`, { data: [] });
+  settings.stub(method, CALENDAR_API + path, { data: [] });
+  await settings.draw(CALENDAR_SYNC_SHEET, { waitFor: '#sync-more-providers-trigger' });
+  await settings.page.evaluate(() => {
+    const win = /** @type {any} */ (window);
+    win.__after = { ways: [], tones: [] };
+    win.yuvomi = {
+      navigate: (/** @type {string} */ to) => { win.__after.ways.push(to); },
+      showToast: (/** @type {string} */ _message, /** @type {string} */ tone) => { win.__after.tones.push(tone); },
+    };
+    // Only the Apple form has fields.
+    for (const [id, value] of [['apple-caldav-url', 'https://dav.example.org'], ['apple-username', 'a@example.org'], ['apple-password', 'not-a-real-one']]) {
+      const field = /** @type {HTMLInputElement | null} */ (document.getElementById(id));
+      if (field) field.value = value;
+    }
+  });
+  await settings.hold(path);
+  await settings.page.$eval(button, (el) => /** @type {HTMLElement} */ (el).click());
+  if (asks) {
+    await settings.page.waitForSelector('#confirm-modal-ok', { timeout: 5000 });
+    await settings.page.$eval('#confirm-modal-ok', (el) => /** @type {HTMLElement} */ (el).click());
+  }
+  await settings.page.waitForFunction('window.__settingsHeld() === 1', { polling: 50, timeout: 5000 });
+  await settings.page.evaluate((to) => { history.pushState(null, '', to); }, address);
+  await settings.release();
+  await settings.page.waitForFunction('window.__after.tones.length > 0', { polling: 50, timeout: 5000 });
+  // The way comes right after the message, in the same or the next microtasks.
+  return settings.page.evaluate(() => new Promise((resolve) => { setTimeout(() => resolve(/** @type {any} */ (window).__after), 50); }));
+}
+
+for (const action of REDRAWING_ACTIONS) {
+  test(`${action.name}: a late answer draws the calendar sheet again only while it is open`, async () => {
+    const away = await answerAt(action, '/notes');
+    assert.deepEqual([away.ways, away.tones.length], [[], 1], 'on another page: the message alone');
+    assert.notEqual(away.tones[0], 'danger');
+    await settings.clear();
+    const open = await answerAt(action, CALENDAR_SYNC_SHEET);
+    assert.deepEqual([open.ways, open.tones.length], [[CALENDAR_SYNC_SHEET], 1], 'on the sheet: drawn again');
+  });
+}
