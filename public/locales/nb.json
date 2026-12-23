@@ -2955,6 +2955,7 @@
         "holidaySyncBtn": "Synkroniser nå",
         "holidaySynced": "Høytidsdager synkronisert.",
         "holidaySyncError": "Synkronisering feilet.",
+        "holidaySyncIncomplete": "Ikke alle høytidsdager kunne lastes inn. Et nytt forsøk gjøres automatisk senere.",
         "holidayLastSync": "Siste synkronisering: {{date}}",
         "holidayNeverSynced": "Ikke synkronisert ennå",
         "holidayCountryRequired": "Vennligst velg et land først.",

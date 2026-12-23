@@ -2918,6 +2918,7 @@
         "holidaySyncBtn": "Συγχρονισμός τώρα",
         "holidaySynced": "Οι αργίες συγχρονίστηκαν.",
         "holidaySyncError": "Ο συγχρονισμός απέτυχε.",
+        "holidaySyncIncomplete": "Δεν ήταν δυνατή η φόρτωση όλων των αργιών. Θα γίνει αυτόματα νέα προσπάθεια αργότερα.",
         "holidayLastSync": "Τελευταίος συγχρονισμός: {{date}}",
         "holidayNeverSynced": "Δεν έχει συγχρονιστεί ακόμη",
         "holidayCountryRequired": "Επιλέξτε πρώτα μια χώρα.",

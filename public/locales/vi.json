@@ -2918,6 +2918,7 @@
         "holidaySyncBtn": "Đồng bộ ngay",
         "holidaySynced": "Đã đồng bộ ngày lễ.",
         "holidaySyncError": "Đồng bộ thất bại.",
+        "holidaySyncIncomplete": "Không thể tải tất cả ngày lễ. Hệ thống sẽ tự động thử lại sau.",
         "holidayLastSync": "Lần đồng bộ cuối: {{date}}",
         "holidayNeverSynced": "Chưa đồng bộ",
         "holidayCountryRequired": "Vui lòng chọn một quốc gia trước.",

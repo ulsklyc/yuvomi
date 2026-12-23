@@ -2918,6 +2918,7 @@
         "holidaySyncBtn": "今すぐ同期",
         "holidaySynced": "祝日を同期しました。",
         "holidaySyncError": "同期に失敗しました。",
+        "holidaySyncIncomplete": "一部の祝日を読み込めませんでした。後ほど自動的に再試行します。",
         "holidayLastSync": "最終同期: {{date}}",
         "holidayNeverSynced": "まだ同期されていません",
         "holidayCountryRequired": "最初に国を選択してください。",

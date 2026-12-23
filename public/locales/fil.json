@@ -2973,6 +2973,7 @@
         "holidaySyncBtn": "Mag-sync ngayon",
         "holidaySynced": "Na-sync ang mga pista.",
         "holidaySyncError": "Nabigo ang pag-sync.",
+        "holidaySyncIncomplete": "Hindi na-load ang lahat ng pista. Awtomatiko itong susubukang muli mamaya.",
         "holidayLastSync": "Huling pag-sync: {{date}}",
         "holidayNeverSynced": "Hindi pa naisi-sync",
         "holidayCountryRequired": "Pumili muna ng bansa.",

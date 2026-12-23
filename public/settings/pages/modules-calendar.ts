@@ -870,7 +870,7 @@ async function bindEvents(container: HTMLElement, preferences: Preferences) {
       lastSyncLabel.textContent = formatSyncTime(response.data.last_sync);
     }
     const complete = response?.data?.incomplete !== true;
-    if (!complete) showToast(t('settings.syncPartiallyFailed'), 'warning');
+    if (!complete) showToast(t('settings.holidaySyncIncomplete'), 'warning');
     return complete;
   };
 

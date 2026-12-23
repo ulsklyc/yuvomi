@@ -2918,6 +2918,7 @@
         "holidaySyncBtn": "Nu synchroniseren",
         "holidaySynced": "Feestdagen gesynchroniseerd.",
         "holidaySyncError": "Synchronisatie mislukt.",
+        "holidaySyncIncomplete": "Niet alle feestdagen konden worden geladen. Later wordt het automatisch opnieuw geprobeerd.",
         "holidayLastSync": "Laatste synchronisatie: {{date}}",
         "holidayNeverSynced": "Nog niet gesynchroniseerd",
         "holidayCountryRequired": "Selecteer eerst een land.",

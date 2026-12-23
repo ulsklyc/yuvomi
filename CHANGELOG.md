@@ -26,8 +26,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   quarter of a second longer than needed. Only changes to your own sign-in need that lookup.
 - **"Sync now" no longer reports success when holidays could not be fetched** (#3621). When
   OpenHolidays could not be reached, Settings said that the holidays were synced and showed a new
-  sync time. It now says that the run had errors, also after saving a new region, and the time stays
-  as it was when nothing could be fetched.
+  sync time. It now says that not all holidays could be loaded, also after saving a new region, and
+  the time stays as it was when nothing could be fetched.
 - **A newly chosen holiday region shows its dates right after saving** (#3575). "Save" stored the
   region but did not fetch its dates, so until the next sync the calendar kept those of the whole
   country, in France the school holidays of every zone.

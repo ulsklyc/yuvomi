@@ -1519,7 +1519,7 @@ test('saving another holiday region fetches its dates at once, saving a colour d
     incomplete = true;
     await choose('FR-ZA');
     await save();
-    assert.equal(toasts.at(-1)?.[1], 'warning', 'a gap in the dates is said after saving (#3621)');
+    assert.deepEqual(toasts.at(-1)?.slice(0, 2), ['settings.holidaySyncIncomplete', 'warning'], 'a gap in the dates is said after saving (#3621)');
 
     const syncNow = async () => {
       const from = toasts.length;

@@ -3022,6 +3022,7 @@
         "holidaySyncBtn": "Synchronizovat nyní",
         "holidaySynced": "Svátky synchronizovány.",
         "holidaySyncError": "Synchronizace selhala.",
+        "holidaySyncIncomplete": "Některé svátky se nepodařilo načíst. Další pokus proběhne později automaticky.",
         "holidayLastSync": "Poslední synchronizace: {{date}}",
         "holidayNeverSynced": "Dosud nesynchronizováno",
         "holidayCountryRequired": "Nejprve vyberte zemi.",
