@@ -9,7 +9,7 @@ import { whenHistorySettled } from '/utils/overlay-history.ts';
 import { scheduleUndoableDelete } from '/utils/ux.js';
 import { t, parseDateInput, isDateInputValid, parseTimeInput } from '/i18n.js';
 import { refresh as refreshReminders } from '/reminders.ts';
-import { getSelectedUserIds } from '/components/user-multi-select.js';
+import { getSelectedUserIds } from '/components/user-multi-select.ts';
 import { normalizeTagList, seriesDoneText } from '/utils/task-fields.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { errorSentence, isAlreadyDeleted, loadErrorSentence } from '/utils/friendly-error.ts';

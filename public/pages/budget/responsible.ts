@@ -6,7 +6,7 @@ import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
-import { renderUserMultiSelect } from '/components/user-multi-select.js';
+import { renderUserMultiSelect } from '/components/user-multi-select.ts';
 import { withChosenPeople } from '/utils/people-picker.ts';
 import type { BudgetEntry, BudgetMember, BudgetPageState } from './types.ts';
 

@@ -51,7 +51,7 @@ await import('../server/auth.js');
 const db = dbmod.get();
 
 // Die ECHTE Personenauswahl hinter den Haken des Loaders.
-const picker = await import('../public/components/user-multi-select.js');
+const picker = await import('../public/components/user-multi-select.ts');
 globalThis.__renderUserMultiSelect = picker.renderUserMultiSelect;
 globalThis.__renderAvatarStack = picker.renderAvatarStack;
 globalThis.__getSelectedUserIds = picker.getSelectedUserIds;

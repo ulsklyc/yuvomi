@@ -5,6 +5,7 @@
  */
 
 import { readFileSync } from 'node:fs';
+import { componentSource } from './page-files.js';
 import { eachRule } from './css-rules.js';
 import { openSchemaDb } from './helpers/schema-db.js';
 import { url } from '../server/api/formats.ts';
@@ -31,7 +32,7 @@ console.log('\n[Shopping-Test] Listen, Artikel, Sortierung\n');
 // Kategorie-Verwaltung wandert nach Shopping (Task 7)
 // --------------------------------------------------------
 test('Geteilter Category-Manager erfüllt die Web-Component-Verträge (Einkauf, Audit F-15)', () => {
-  const source = readFileSync(new URL('../public/components/category-manager.js', import.meta.url), 'utf8');
+  const source = componentSource('category-manager');
   assert(/customElements\.define\(\s*'yuvomi-category-manager'/.test(source), 'Tag-Name muss yuvomi-category-manager sein');
   assert(/disconnectedCallback/.test(source), 'Lifecycle-Cleanup muss vorhanden sein');
   // Numerische Shopping-IDs und String-Keys (Budget/Tasks/Kontakte) laufen über

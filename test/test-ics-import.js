@@ -355,6 +355,75 @@ test('#513: COUNT counts excluded occurrences (EXDATE does not shift the limit)'
   assert.deepEqual(dates, ['2024-09-30', '2024-10-14']);
 });
 
+/** @param {string[]} lines */
+const oneEvent = (lines) => ['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', ...lines, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+
+test('an end that is no date is imported as no end', async () => {
+  /** @type {[string, string[]][]} */
+  const cases = [
+    ['timed', ['DTSTART:20260101T100000Z', 'DTEND:20269999T999999Z']],
+    ['all day', ['DTSTART;VALUE=DATE:20260101', 'DTEND;VALUE=DATE:20269999']],
+    ['duration past the calendar', ['DTSTART:20260101T100000Z', 'DURATION:P999999999W']],
+    ['all-day duration past the calendar', ['DTSTART;VALUE=DATE:20260101', 'DURATION:P999999999W']],
+    ['duration past the calendar, no zone', ['DTSTART:20260101T100000', 'DURATION:P999999999W']],
+  ];
+  for (const [name, when] of cases) {
+    const key = `no-end-${name}@acme`;
+    await importToLocal(db, uid, /** @type {any} */ ({ ics: oneEvent([`UID:${key}`, `SUMMARY:${name}`, 'RRULE:FREQ=DAILY', ...when]) }));
+    const row = db.prepare('SELECT * FROM calendar_events WHERE external_calendar_id = ?').get(key);
+    assert.ok(row, name);
+    assert.equal(row.end_datetime, null, name);
+    db.prepare('DELETE FROM calendar_events WHERE id = ?').run(row.id);
+  }
+});
+
+test('stored series with values that are no dates leave the calendar readable', () => {
+  const base = { all_day: 0, tzid: null, recurrence_rule: 'FREQ=DAILY' };
+  const rows = [
+    { ...base, id: 1, start_datetime: '2026-01-01T10:00:00Z', end_datetime: '2026-99-99T99:99:99Z' },
+    { ...base, id: 2, start_datetime: '2026-01-01', end_datetime: 'NaN-NaN-NaN', all_day: 1 },
+    { ...base, id: 3, start_datetime: '2026-01-01T10:00:00Z', end_datetime: '2026-99-99T99:99:99Z', tzid: 'Europe/Berlin' },
+    { ...base, id: 4, start_datetime: '2026-01-01T10:00', end_datetime: 'soon' },
+    { ...base, id: 5, start_datetime: '2026-01-01T10:00:00Z', end_datetime: '+275760-09-13T00:00:00Z' },
+  ];
+  for (const row of rows) {
+    for (const resumeAtWindow of [false, true]) {
+      const got = expandRecurringEvents([row], '2026-03-01', '2026-03-02', null, /** @type {any} */ ({ resumeAtWindow }));
+      assert.deepEqual(got.map((/** @type {any} */ e) => [e.start_datetime.slice(0, 10), e.end_datetime]), [['2026-03-01', null], ['2026-03-02', null]], `row ${row.id}`);
+    }
+  }
+  // All day, up to the last day there is: a later occurrence has no end any more,
+  // and the jump to the window does not reach past the calendar either.
+  const endless = { ...base, id: 7, start_datetime: '2026-01-01', end_datetime: '+275760-09-13', all_day: 1 };
+  for (const resumeAtWindow of [false, true]) {
+    /** @type {any[]} */
+    const got = expandRecurringEvents([endless], '2026-03-01', '2026-03-02', null, /** @type {any} */ ({ resumeAtWindow }));
+    assert.equal(got.find((e) => e.start_datetime === '2026-03-01')?.end_datetime, null, `resumeAtWindow ${resumeAtWindow}`);
+  }
+  // Begun long ago, the length alone would carry the jump past the first day there is.
+  /** @type {any[]} */
+  const old = expandRecurringEvents([{ ...endless, start_datetime: '1760-01-01' }], '2026-03-01', '2026-03-02', null, /** @type {any} */ ({ resumeAtWindow: true }));
+  assert.equal(old[0]?.start_datetime, '1760-01-01');
+  // A step past the calendar ends the series instead of failing the read.
+  for (const freq of ['DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY']) {
+    const far = { ...base, id: 6, start_datetime: '2026-03-01T10:00:00Z', end_datetime: null, recurrence_rule: `FREQ=${freq};INTERVAL=99999999999` };
+    assert.equal(expandRecurringEvents([far], '2026-03-01', '2026-03-31').length, 1, freq);
+  }
+});
+
+test('a readable end keeps its length in every stored form', () => {
+  const base = { id: 1, all_day: 0, tzid: null, recurrence_rule: 'FREQ=DAILY' };
+  const second = (/** @type {any} */ row) => {
+    /** @type {any[]} */
+    const got = expandRecurringEvents([{ ...base, ...row }], '2026-01-02', '2026-01-02');
+    return got.find((e) => e.start_datetime.startsWith('2026-01-02')).end_datetime;
+  };
+  assert.equal(second({ start_datetime: '2026-01-01T10:00:00Z', end_datetime: '2026-01-01T11:30:00Z' }), '2026-01-02T11:30:00Z');
+  assert.equal(second({ start_datetime: '2026-01-01T10:00', end_datetime: '2026-01-01T11:30' }), '2026-01-02T11:30');
+  assert.equal(second({ start_datetime: '2026-01-01', end_datetime: '2026-01-03', all_day: 1 }), '2026-01-04');
+  assert.equal(second({ start_datetime: '2026-01-01T10:00:00Z', end_datetime: null }), null);
+});
+
 test.after(() => server.close());
 
 test('importToLocal: more entries than one run takes are refused before anything is stored', async () => {

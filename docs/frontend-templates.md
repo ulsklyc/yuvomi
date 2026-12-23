@@ -87,7 +87,7 @@ After a change the focus goes where the WAI-ARIA Authoring Practices put it for 
 
 ## Sortable lists: `rendererOwned`
 
-SortableJS moves the dragged row in the DOM itself; `repeat()` keeps two markers around each row and moves rows only by them. `makeSortable(list, { rendererOwned: true, onEnd })` (`public/utils/sortable.js`) puts the row back where it was picked up before `onEnd`, and the caller draws the new order from its state (the same pattern as SortableJS' Vue binding). Without it, the next drag moves the wrong rows (`test:quick-links-browser`, counter-checked red without the option).
+SortableJS moves the dragged row in the DOM itself; `repeat()` keeps two markers around each row and moves rows only by them. `makeSortable(list, { rendererOwned: true, onEnd })` (`public/utils/sortable.ts`) puts the row back where it was picked up before `onEnd`, and the caller draws the new order from its state (the same pattern as SortableJS' Vue binding). Without it, the next drag moves the wrong rows (`test:quick-links-browser`, counter-checked red without the option).
 
 ## Tests run in a browser
 

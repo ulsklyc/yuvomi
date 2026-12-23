@@ -12,7 +12,7 @@ import { calendarOccurrenceMutationTarget, canOverrideCalendarOccurrence, canEdi
 import { eventIconName } from '/utils/event-icon.ts';
 import { refresh as refreshReminders } from '/reminders.ts';
 import { naiveUtc } from '/utils/reminder-offset.ts';
-import { getSelectedUserIds } from '/components/user-multi-select.js';
+import { getSelectedUserIds } from '/components/user-multi-select.ts';
 import { maxUploadBytes, maxUploadMb } from '/utils/upload-limit.ts';
 import { isGone } from '/utils/friendly-error.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';

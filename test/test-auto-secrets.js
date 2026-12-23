@@ -387,8 +387,8 @@ function documentedBackupCommand() {
     assert.ok(line, `${where}: kein Backup-Befehl gefunden`);
     return line.replace('docker compose exec yuvomi ', '').replaceAll('&gt;', '>');
   };
-  const ui = pick(readFileSync(join(ROOT, 'public/settings/pages/admin-backup.js'), 'utf8')
-    .replace(/^.*<code>/gm, ''), 'admin-backup.js');
+  const ui = pick(readFileSync(join(ROOT, 'public/settings/pages/admin-backup.ts'), 'utf8')
+    .replace(/^.*<code>/gm, ''), 'admin-backup.ts');
   const doc = pick(readFileSync(join(ROOT, 'docs/installation.md'), 'utf8'), 'docs/installation.md');
   assert.equal(ui, doc, 'UI und Doku zeigen denselben Backup-Befehl');
   return ui;

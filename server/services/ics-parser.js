@@ -9,7 +9,7 @@ import {
   nextOccurrence, matchesRRuleByday, rruleLine, parseRRule, untilInstantMs,
 } from './recurrence.js';
 import { resolveIcalColor } from '../utils/ical-color.js';
-import { hasExplicitZone, localToUTC, localToUTCOccurrence, utcToWall } from '../utils/timezone.js';
+import { hasExplicitZone, isReadableStamp, localToUTC, localToUTCOccurrence, utcToWall } from '../utils/timezone.js';
 import { instantKey, rawOccurrenceKey } from './imported-occurrence-key.js';
 
 function unfoldLines(ics) {
@@ -283,6 +283,9 @@ function parseICS(ics, { onSkip, allowMissingUid = false, maxEntries = Infinity 
       d.setDate(d.getDate() - 1);
       dtend = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     }
+    // Ein Ende, das kein Datum ist (`20269999T999999Z`), ist kein Ende: gespeichert
+    // liesse es jede Rechnung ueber die Dauer der Serie scheitern.
+    if (dtend && !isReadableStamp(dtend)) dtend = null;
     if (!dtend && dtstart) {
       const durMatch = propertyLine('DURATION').exec(block);
       if (durMatch) dtend = applyDuration(dtstart, durMatch[2].trim(), allDay);
@@ -574,11 +577,14 @@ function applyDuration(dtstart, dur, allDay) {
     if (Number.isNaN(wall.getTime())) return null;
     wall.setUTCDate(wall.getUTCDate() + weeks * 7 + days);
     wall.setUTCHours(wall.getUTCHours() + hours, wall.getUTCMinutes() + mins, wall.getUTCSeconds() + secs);
+    if (Number.isNaN(wall.getTime())) return null;
     return wall.toISOString().slice(0, 19);
   }
   const base = new Date(dtstart.includes('T') ? dtstart : dtstart + 'T00:00:00');
   base.setDate(base.getDate() + weeks * 7 + days);
   base.setHours(base.getHours() + hours, base.getMinutes() + mins, base.getSeconds() + secs);
+  // Eine Dauer ueber das Ende des Kalenders hinaus ist keine.
+  if (Number.isNaN(base.getTime())) return null;
   if (allDay) {
     base.setDate(base.getDate() - 1);
     return `${base.getFullYear()}-${String(base.getMonth() + 1).padStart(2, '0')}-${String(base.getDate()).padStart(2, '0')}`;

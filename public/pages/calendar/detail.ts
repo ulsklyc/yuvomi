@@ -6,11 +6,11 @@
 import { api } from '/api.js';
 import { recurrenceRow } from '/rrule-ui.ts';
 import { refocusAfterRender, beginModalOpen } from '/components/modal.js';
-import { openDetailView, visibilityRow, assignedRow } from '/components/detail-view.js';
+import { openDetailView, visibilityRow, assignedRow } from '/components/detail-view.ts';
 import { t, formatTime } from '/i18n.js';
 import { esc, fmtLocation } from '/utils/html.ts';
 import { resolveEventColor } from '/shared/event-color.ts';
-import { renderAvatarStack } from '/components/user-multi-select.js';
+import { renderAvatarStack } from '/components/user-multi-select.ts';
 import { localizeBirthdayEvent } from '/utils/birthday-event.ts';
 import { lendPageStyle } from '/utils/component-style.ts';
 import { todayKey } from '/shared/timezone.ts';
@@ -34,7 +34,7 @@ import type { CalendarReminder } from './reminders.ts';
 import type { CalendarEvent, CalendarViewer } from './state.ts';
 import { navigate } from '/shell/navigation.ts';
 
-/** One action of the detail sheet as openDetailView takes it (components/detail-view.js). */
+/** One action of the detail sheet as openDetailView takes it (components/detail-view.ts). */
 type DetailAction = {
   id: string;
   label: string;
@@ -268,7 +268,7 @@ export function unbreakable(text: string) {
 }
 
 /**
- * Der Kopf der Termin-Leseansicht (components/detail-view.js `detailHeadEl`):
+ * Der Kopf der Termin-Leseansicht (components/detail-view.ts `detailHeadEl`):
  * Farbpunkt des Kalenders, die Zeit in Worten, die Personen als Avatare. Ein
  * frei eingetragener Name ohne Konto (`assigned_name`) hat kein Bild und
  * bleibt deshalb eine Zeile (`renderEventDetail`).
@@ -525,7 +525,7 @@ export async function openEventDetail(ev: CalendarEventDetail, anchor: HTMLEleme
 
   // ICS-Abos: Ein lokal geänderter Termin lässt sich auf das Original
   // zurücksetzen. Die Aktion gehört zum Objekt, also in die Fußzeile - als
-  // seltene Handlung ins Fuß-Mehr (`more: true`, detail-view.js; R24, Übergabe
+  // seltene Handlung ins Fuß-Mehr (`more: true`, detail-view.ts; R24, Übergabe
   // aus S6): als Geisterknopf faltete sie mobil zum bloßen Zeichen neben
   // Löschen und Bearbeiten.
   if (ev.external_source === 'ics' && ev.user_modified === 1 && !locked) {
@@ -556,11 +556,11 @@ export async function openEventDetail(ev: CalendarEventDetail, anchor: HTMLEleme
     ],
     actions,
     // Ohne `edit` baut die geteilte Ansicht keinen Bearbeiten-Knopf
-    // (components/detail-view.js) - dasselbe Muster wie in der Aufgabenansicht.
+    // (components/detail-view.ts) - dasselbe Muster wie in der Aufgabenansicht.
     edit: locked ? undefined : {
       label: t('common.edit'),
       title: t('calendar.editEvent'),
-      // Bearbeiten ist die Hauptaktion unten (detail-view.js,
+      // Bearbeiten ist die Hauptaktion unten (detail-view.ts,
       // withPrimaryEdit); Löschen bleibt zurückgenommen am Anfang (Critique
       // 2026-09-24, Persona Casey).
       // Das Formular wartet auf die Erinnerungen, die Leseansicht nicht. Ohne
