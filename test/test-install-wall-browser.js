@@ -1,21 +1,26 @@
 /**
- * Module: install banner and kitchen timer of the wall in the browser (phase 4, R3)
- * Purpose: what the two shell components do over time - the promises that stood only as source
- *          text or nowhere, written against the old files before both are rebuilt.
- *          Install banner (components/yuvomi-install-prompt.js): it comes after two clicks once
+ * Module: install banner, kitchen timer and photo screensaver in the browser (phase 4, R3)
+ * Purpose: what the three shell components do over time - the promises that stood only as source
+ *          text or nowhere, written against the old files before they are rebuilt.
+ *          Install banner (components/yuvomi-install-prompt.ts): it comes after two clicks once
  *          the browser offers an installation, whichever comes first; the X keeps it away for 30
  *          days, a mere look for 24 hours; it leaves by itself after 15 seconds; iOS gets the
  *          sentence instead of a button; the installed app gets nothing; the space it takes is
  *          reported while it stands and given back when it goes, listeners included.
- *          Kitchen timer (components/wall-timer.js): it rings once although the surface is wired
+ *          Kitchen timer (components/wall-timer.ts): it rings once although the surface is wired
  *          twice and redrawn at the start, `data-wall-timer` on <html> stands exactly while it
  *          runs, and start, cancel and end are announced, the acknowledgement is not.
+ *          Photo screensaver (components/photo-screensaver.ts): nothing before a session, then
+ *          the photo over the whole window with its sheet, clock and caption in opposite corners,
+ *          the next photo in the next corner; the press or tap that ends it stays off the button below;
+ *          signing out takes it down. Its timing rules stand in test:screensaver-idle and
+ *          test:screensaver-device, on stand-in nodes.
  * Run: npm run test:install-wall-browser (no build needed: the raw public/ tree through serveTs())
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { existsSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import puppeteer from 'puppeteer';
@@ -33,7 +38,8 @@ const AUTO_HIDE_MS = 15_000;
 /**
  * What the probe page puts on window.
  * @typedef {Window & { __ready?: boolean, __prompts: number, __choose: (outcome: string) => void, __prevented: boolean,
- *   __tones: number, __said: string[], __renders: number, __leave: () => void, __wire: () => void, __delays: number[] }} ProbeWindow
+ *   __tones: number, __said: string[], __renders: number, __leave: () => void, __wire: () => void, __delays: number[],
+ *   __arm: () => void, __disarm: () => void, __presses: number }} ProbeWindow
  */
 
 const PROBE = `<!doctype html>
@@ -46,8 +52,8 @@ const PROBE = `<!doctype html>
 <script type="module">
   import { initI18n } from '/i18n.js';
   await initI18n();
-  await import('/components/yuvomi-install-prompt.js');
-  const timer = await import('/components/wall-timer.js');
+  await import('/components/yuvomi-install-prompt.ts');
+  const timer = await import('/components/wall-timer.ts');
   window.__said = [];
   window.__renders = 0;
   // The surface as pages/dashboard/wall/surface.ts keeps it: every state change draws it anew
@@ -68,6 +74,32 @@ const PROBE = `<!doctype html>
   window.__ready = true;
 </script></body></html>`;
 
+/** The page of the screensaver: a button in the middle, nobody signed in yet. */
+const SAVER_PROBE = `<!doctype html>
+<html lang="en" data-screensaver-idle="30"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${LIT_IMPORT_MAP}
+<link rel="stylesheet" href="/styles/tokens.css"></head>
+<body>
+  <button id="under" type="button" style="position:fixed;inset:40% 20%">under it</button>
+<script type="module">
+  import { initI18n } from '/i18n.js';
+  await initI18n();
+  const saver = await import('/components/photo-screensaver.ts');
+  window.__arm = saver.armScreensaver;
+  window.__disarm = saver.disarmScreensaver;
+  window.__presses = 0;
+  document.getElementById('under').addEventListener('click', () => { window.__presses += 1; });
+  window.__ready = true;
+</script></body></html>`;
+const PHOTOS = [
+  { id: 'one', city: 'Lisbon', country: 'Portugal', takenAt: null },
+  { id: 'two', city: 'Oslo', country: 'Norway', takenAt: null },
+];
+/** The shortest idle time and the time a photo stands, as the component asks for them. */
+const IDLE_MS = 30_000;
+const SLIDE_MS = 20_000;
+/** @type {string[]} the requests of the screensaver, in order */
+const asked = [];
+
 /** @type {import('node:http').Server | undefined} */
 let server;
 let baseUrl = '';
@@ -81,6 +113,12 @@ before(async () => {
     /** @param {number} status @param {string} type @param {string | Buffer} body */
     const send = (status, type, body) => { res.writeHead(status, { 'content-type': type }); res.end(body); };
     if (path === '/__probe.html') return send(200, 'text/html', PROBE);
+    if (path === '/__saver.html') return send(200, 'text/html', SAVER_PROBE);
+    if (path.startsWith('/api/v1/screensaver/photos')) {
+      asked.push(path);
+      if (path.endsWith('/photos')) return send(200, 'application/json', JSON.stringify({ data: { enabled: true, photos: PHOTOS } }));
+      return send(200, 'image/png', readFileSync(join(PUBLIC, 'icons/icon-192.png')));
+    }
     ts({ method: req.method ?? 'GET', path }, { type: (type) => ({ send: (body) => send(200, type, body) }) }, () => {
       const file = join(PUBLIC, normalize(path));
       if (!file.startsWith(PUBLIC + sep) || !existsSync(file) || !statSync(file).isFile()) return send(404, 'text/plain', '');
@@ -104,10 +142,11 @@ after(async () => {
 /**
  * A fresh probe page with an empty storage except `stored`.
  * @param {(page: import('puppeteer').Page) => Promise<void>} probe
- * @param {{ stored?: Record<string, string>, ios?: boolean, installed?: boolean, reduced?: boolean, autoHide?: number }} [opts]
- *   `autoHide`: how long the 15 seconds of the banner take here
+ * @param {{ stored?: Record<string, string>, ios?: boolean, installed?: boolean, reduced?: boolean, autoHide?: number, probe?: string, touch?: boolean, fast?: Record<number, number> }} [opts]
+ *   `autoHide`: how long the 15 seconds of the banner take here; `probe`: the page;
+ *   `fast`: other waiting times of a component, by their length, and what they take here
  */
-async function withPage(probe, { stored = {}, ios = false, installed = false, reduced = false, autoHide = AUTO_HIDE_MS } = {}) {
+async function withPage(probe, { stored = {}, ios = false, installed = false, reduced = false, autoHide = AUTO_HIDE_MS, probe: address = '/__probe.html', touch = false, fast = {} } = {}) {
   assert.ok(browser);
   const context = await browser.createBrowserContext();
   const page = await context.newPage();
@@ -115,7 +154,7 @@ async function withPage(probe, { stored = {}, ios = false, installed = false, re
   const errors = [];
   page.on('pageerror', (err) => errors.push(String(err)));
   try {
-    await page.setViewport({ width: 390, height: 844 });
+    await page.setViewport({ width: 390, height: 844, hasTouch: touch, isMobile: touch });
     if (ios) await page.setUserAgent({ userAgent: IPHONE });
     if (reduced) await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
     await page.evaluateOnNewDocument((setup) => {
@@ -128,8 +167,10 @@ async function withPage(probe, { stored = {}, ios = false, installed = false, re
       w.__delays = [];
       window.setTimeout = /** @type {typeof setTimeout} */ ((/** @type {TimerHandler} */ fn, /** @type {number} */ ms, /** @type {any[]} */ ...args) => {
         w.__delays.push(ms);
-        return later(fn, ms === setup.own ? setup.autoHide : ms, ...args);
+        return later(fn, setup.waits[ms] ?? ms, ...args);
       });
+      const every = window.setInterval.bind(window);
+      window.setInterval = /** @type {typeof setInterval} */ ((/** @type {TimerHandler} */ fn, /** @type {number} */ ms, /** @type {any[]} */ ...args) => every(fn, setup.waits[ms] ?? ms, ...args));
       w.__tones = 0;
       // A sound card that counts instead of playing.
       class Ctx {
@@ -144,8 +185,8 @@ async function withPage(probe, { stored = {}, ios = false, installed = false, re
         }
       }
       Object.defineProperty(window, 'AudioContext', { value: Ctx });
-    }, { stored, installed, autoHide, own: AUTO_HIDE_MS });
-    await page.goto(`${baseUrl}/__probe.html`);
+    }, { stored, installed, waits: /** @type {Record<number, number>} */ ({ [AUTO_HIDE_MS]: autoHide, ...fast }) });
+    await page.goto(`${baseUrl}${address}`);
     await page.waitForFunction(() => /** @type {ProbeWindow} */ (/** @type {unknown} */ (window)).__ready === true);
     await probe(page);
     assert.deepEqual(errors, []);
@@ -460,4 +501,120 @@ test('timer: leaving the wall takes the mark off <html> and stops the tick, the 
     await new Promise((resolve) => { setTimeout(resolve, 1500); });
     assert.equal((await timerState(page)).tones, 0, 'nothing rings where no wall is');
   });
+});
+
+// ── Photo screensaver ───────────────────────────────────────────────────────
+
+/** @typedef {{ box: number[], photo: string, opacity: string, texts: { text: string, corner: string }[] }} Saver */
+/** What the screensaver shows, or null. @param {import('puppeteer').Page} page @returns {Promise<Saver | null>} */
+const saver = (page) => page.evaluate(() => {
+  const el = document.querySelector('.photo-screensaver');
+  const image = el?.querySelector('img');
+  if (!el || !image) return null;
+  const { x, y, width, height } = el.getBoundingClientRect();
+  return {
+    box: [x, y, width, height],
+    photo: decodeURIComponent(image.src.split('/').pop() ?? ''),
+    opacity: getComputedStyle(image).opacity,
+    texts: [...el.querySelectorAll('p')].map((p) => {
+      const at = p.getBoundingClientRect();
+      const corner = `${at.y + at.height / 2 < height / 2 ? 'top' : 'bottom'} ${at.x + at.width / 2 < width / 2 ? 'left' : 'right'}`;
+      return { text: p.textContent ?? '', corner };
+    }),
+  };
+});
+/** @param {import('puppeteer').Page} page @param {'__arm' | '__disarm'} what */
+const session = (page, what) => page.evaluate((name) => /** @type {ProbeWindow} */ (/** @type {unknown} */ (window))[name](), what);
+/** The photo stands, loaded and faded in. @param {import('puppeteer').Page} page */
+const waitForPhoto = (page) => page.waitForFunction(() => {
+  const image = document.querySelector('.photo-screensaver img');
+  return image && getComputedStyle(image).opacity === '1';
+}, { timeout: 8000 });
+/** From now on the idle time is a quarter of an hour. @param {import('puppeteer').Page} page */
+const idleLong = (page) => page.evaluate(() => { document.documentElement.dataset.screensaverIdle = '900'; });
+const presses = (/** @type {import('puppeteer').Page} */ page) => page.evaluate(() => /** @type {ProbeWindow} */ (/** @type {unknown} */ (window)).__presses);
+
+test('screensaver: nothing before a session, then photo, clock and caption over the whole window', async () => {
+  asked.length = 0;
+  await withPage(async (page) => {
+    await settle(page);
+    assert.equal(asked.length, 0, 'nobody is signed in: no request');
+    await session(page, '__arm');
+    await waitForPhoto(page);
+    const shown = await saver(page);
+    assert.ok(shown);
+    assert.deepEqual(shown.box, [0, 0, 390, 844], 'its own sheet is there: it covers the window');
+    const [caption, clock] = shown.texts;
+    const photo = PHOTOS.find((p) => p.id === shown.photo);
+    assert.equal(caption.text, `${photo?.city}, ${photo?.country}`);
+    assert.match(clock.text, /^\d{1,2}:\d{2}/);
+    const opposite = (/** @type {string} */ corner) => corner.replace(/top|bottom|left|right/g, (w) => ({ top: 'bottom', bottom: 'top', left: 'right', right: 'left' })[w] ?? w);
+    assert.equal(clock.corner, opposite(caption.corner));
+    assert.equal(asked.filter((path) => path.endsWith('/photos')).length, 1);
+  }, { probe: '/__saver.html', fast: { [IDLE_MS]: 150 } });
+});
+
+test('screensaver: the next photo follows, and its caption moves to the next corner', async () => {
+  await withPage(async (page) => {
+    await session(page, '__arm');
+    await waitForPhoto(page);
+    const first = await saver(page);
+    await page.waitForFunction((before) => {
+      const image = document.querySelector('.photo-screensaver img');
+      return image?.getAttribute('src')?.endsWith(`/${before}`) === false;
+    }, { timeout: 8000 }, first?.photo);
+    const next = await saver(page);
+    assert.ok(first && next);
+    assert.notEqual(next.texts[0].text, first.texts[0].text);
+    assert.notEqual(next.texts[0].corner, first.texts[0].corner);
+    assert.notEqual(next.texts[1].corner, first.texts[1].corner);
+  }, { probe: '/__saver.html', fast: { [IDLE_MS]: 150, [SLIDE_MS]: 2500 } });
+});
+
+test('screensaver: the mouse button that ends it stays off the button under it, the next one reaches it', async () => {
+  await withPage(async (page) => {
+    // The mouse rests there already: a move would end the screensaver before the button does.
+    await page.mouse.move(195, 422);
+    await session(page, '__arm');
+    await waitForPhoto(page);
+    await idleLong(page);
+    await page.mouse.down();
+    await page.mouse.up();
+    await settle(page);
+    assert.equal(await saver(page), null, 'the press takes it down');
+    assert.equal(await presses(page), 0);
+    await page.focus('#under');
+    await page.keyboard.press('Enter');
+    assert.equal(await presses(page), 1, 'a key is no part of that press');
+    await page.mouse.down();
+    await page.mouse.up();
+    assert.equal(await presses(page), 2, 'reach: the button lies under that point');
+  }, { probe: '/__saver.html', fast: { [IDLE_MS]: 150 } });
+});
+
+test('screensaver: the tap that ends it stays off the button under it, the next one reaches it', async () => {
+  await withPage(async (page) => {
+    await session(page, '__arm');
+    await waitForPhoto(page);
+    await idleLong(page);
+    await page.touchscreen.tap(195, 422);
+    await settle(page);
+    assert.equal(await saver(page), null, 'the tap takes it down');
+    assert.equal(await presses(page), 0);
+    await page.touchscreen.tap(195, 422);
+    await page.waitForFunction(() => /** @type {ProbeWindow} */ (/** @type {unknown} */ (window)).__presses === 1, { timeout: 3000 });
+  }, { probe: '/__saver.html', touch: true, fast: { [IDLE_MS]: 150 } });
+});
+
+test('screensaver: signing out takes it down, and it stays away', async () => {
+  await withPage(async (page) => {
+    await session(page, '__arm');
+    await waitForPhoto(page);
+    await session(page, '__disarm');
+    assert.equal(await saver(page), null);
+    asked.length = 0;
+    await page.mouse.click(195, 422);
+    await new Promise((resolve) => { setTimeout(resolve, 600); });
+    assert.deepEqual([await saver(page), asked.length], [null, 0], 'four idle times later, after a press');
+  }, { probe: '/__saver.html', fast: { [IDLE_MS]: 150 } });
 });

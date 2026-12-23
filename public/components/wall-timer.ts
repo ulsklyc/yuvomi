@@ -53,7 +53,7 @@ export const WALL_TIMER_PRESETS = [3, 5, 10, 15, 30];
  */
 const RUNNING_ATTR = 'data-wall-timer';
 
-function safeGet(key) {
+function safeGet(key: string): string | null {
   try {
     return localStorage.getItem(key);
   } catch {
@@ -62,25 +62,26 @@ function safeGet(key) {
   }
 }
 
-function safeSet(key, value) {
+function safeSet(key: string, value: string): void {
   try {
     localStorage.setItem(key, value);
   } catch { /* siehe safeGet */ }
 }
 
-function safeRemove(key) {
+function safeRemove(key: string): void {
   try {
     localStorage.removeItem(key);
   } catch { /* siehe safeGet */ }
 }
 
+type WallTimerState = { state: 'idle' | 'running' | 'done'; remainingMs: number };
+
 /**
  * Der Zustand, wie er sich aus der einen gespeicherten Zahl ergibt.
  *
- * @param {number} [now] Millisekunden, injizierbar fuer Tests.
- * @returns {{ state: 'idle'|'running'|'done', remainingMs: number }}
+ * @param now Millisekunden, injizierbar fuer Tests.
  */
-export function readWallTimer(now = Date.now()) {
+export function readWallTimer(now = Date.now()): WallTimerState {
   const raw = safeGet(TIMER_KEY);
   const endsAt = raw === null ? NaN : Number(raw);
   // Ein unlesbarer Eintrag ist kein Timer: lieber keiner als ein NaN, das sich
@@ -92,17 +93,17 @@ export function readWallTimer(now = Date.now()) {
 }
 
 /** Startet einen Timer ueber `minutes` Minuten. */
-export function startWallTimer(minutes, now = Date.now()) {
+export function startWallTimer(minutes: number, now = Date.now()): void {
   safeSet(TIMER_KEY, String(now + minutes * 60_000));
 }
 
 /** Beendet ihn - abgebrochen wie quittiert gehen denselben Weg. */
-export function clearWallTimer() {
+export function clearWallTimer(): void {
   safeRemove(TIMER_KEY);
 }
 
 /** mm:ss, aufgerundet: 0,4 Sekunden Rest sind fuer den Lesenden noch "1". */
-export function formatWallTimer(remainingMs) {
+export function formatWallTimer(remainingMs: number): string {
   const total = Math.max(0, Math.ceil(remainingMs / 1000));
   const minutes = Math.floor(total / 60);
   const seconds = total % 60;
@@ -115,10 +116,8 @@ export function formatWallTimer(remainingMs) {
  * Beide Teile kommen aus EINER Funktion, weil sie einen Zustand zeigen: waeren
  * es zwei, koennte die eine Haelfte "laeuft" behaupten, waehrend die andere
  * noch die Startknoepfe anbietet.
- *
- * @returns {{ display: string, controls: string }}
  */
-export function renderWallTimer({ state, remainingMs } = readWallTimer()) {
+export function renderWallTimer({ state, remainingMs }: WallTimerState = readWallTimer()): { display: string; controls: string } {
   if (state === 'idle') {
     // Die Startknoepfe stehen direkt da, ohne Auswahl-Ebene davor. Ein Menue
     // waere ein zweiter Tipp aus zwei Metern - und sein offener Zustand lebte
@@ -175,7 +174,7 @@ export function renderWallTimer({ state, remainingMs } = readWallTimer()) {
  * aus einer Nutzergeste heraus zu, und die Geste ist der Startknopf, nicht das
  * Ablaufen.
  */
-function chime(ctx) {
+function chime(ctx: AudioContext | null): void {
   if (!ctx) return;
   try {
     const now = ctx.currentTime;
@@ -211,7 +210,7 @@ function chime(ctx) {
  * Seitenwechsel naehme dem naechsten Timer den Kontext, den er nur aus einer
  * Nutzergeste heraus wiederbekommen kann.
  */
-let audioCtx = null;
+let audioCtx: AudioContext | null = null;
 
 /**
  * Der laufende Sekundentakt, modulweit gehalten.
@@ -222,16 +221,16 @@ let audioCtx = null;
  * beide laeuten und beide neu zeichnen. Ein Aufruf raeumt deshalb den
  * vorherigen ab, bevor er seinen eigenen setzt.
  */
-let tick = null;
+let tick: ReturnType<typeof setInterval> | null = null;
 
-function stopTick() {
-  clearInterval(tick);
+function stopTick(): void {
+  clearInterval(tick!);
   tick = null;
 }
 
-function makeAudioContext() {
+function makeAudioContext(): AudioContext | null {
   try {
-    const Ctx = window.AudioContext || window.webkitAudioContext;
+    const Ctx = window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!Ctx) return null;
     const ctx = new Ctx();
     ctx.resume?.();
@@ -244,25 +243,25 @@ function makeAudioContext() {
 /**
  * Verdrahtet Start, Abbruch und den Sekundentakt.
  *
- * @param {HTMLElement} wall     Die `.wall`-Flaeche.
- * @param {() => void}  rerender Baut die Flaeche neu - fuer die Zustandswechsel.
- * @param {AbortSignal} signal   Raeumt Listener und Intervall beim Seitenwechsel ab.
- * @param {{ announce?: (message: string) => void }} [options]
+ * @param wall     Die `.wall`-Flaeche.
+ * @param rerender Baut die Flaeche neu - fuer die Zustandswechsel.
+ * @param signal   Raeumt Listener und Intervall beim Seitenwechsel ab.
+ * @param options
  *   `announce` sagt Start, Abbruch und Ablauf an - ueber eine Live-Region, die
  *   den Neuaufbau der Flaeche ueberlebt. Ohne sie bleibt der Timer stumm wie
  *   bisher.
  */
-export function wireWallTimer(wall, rerender, signal, { announce = () => {} } = {}) {
+export function wireWallTimer(wall: HTMLElement | null | undefined, rerender: () => void, signal: AbortSignal, { announce = () => {} }: { announce?: (message: string) => void } = {}): void {
   // Auch ohne Flaeche: ein Takt aus einem frueheren Aufruf haette sonst
   // weitergezaehlt und in ein DOM geschrieben, das es nicht mehr gibt.
   stopTick();
   if (!wall) return;
 
-  const setRunningAttr = (running) => {
+  const setRunningAttr = (running: boolean) => {
     document.documentElement.toggleAttribute(RUNNING_ATTR, running);
   };
 
-  wall.querySelectorAll('[data-wall-timer-start]').forEach((btn) => {
+  wall.querySelectorAll<HTMLElement>('[data-wall-timer-start]').forEach((btn) => {
     /* DER ERSTE ZEIGER AUF EINER SCHLAFENDEN WAND WECKT NUR (Critique
      * 2026-09-23). Die Wand bringt ihren Betrachtern bei, dass eine Beruehrung
      * sie weckt (`data-wall-awake`, wireWallSurface) - und die Startknoepfe

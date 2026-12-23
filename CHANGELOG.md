@@ -27,6 +27,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   between** (#3556). If the old end date was already past, opening those months afterwards created
   payments there and changed closed months and account balances. They now stay empty, also when the
   new end date is past as well; from today on the series continues as usual.
+- **Tapping the photo screensaver away no longer presses what lies under it.** On a touch screen the
+  tap that ended it also reached the button below, so waking a wall tablet could start a timer or
+  open a page. That tap now only ends the screensaver.
 - **The price summary under a shopping list no longer leaves a separator dot at a line end**
   (#3277). On a phone the line wraps, and a dot stayed behind or started the next line. The
   three amounts are now set apart by space alone.

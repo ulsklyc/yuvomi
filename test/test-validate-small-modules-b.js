@@ -506,9 +506,9 @@ const FRONTEND_CALLS = [
   ['admin-immich.ts save cleared', 'PUT', '/api/v1/screensaver', '/config', { body: { url: '', albumId: '' } }],
   ['admin-immich.ts save all env-locked', 'PUT', '/api/v1/screensaver', '/config', { body: {} }],
   ['admin-immich.ts test', 'POST', '/api/v1/screensaver', '/test', { body: {} }],
-  // photo-screensaver.js
-  ['photo-screensaver.js photos', 'GET', '/api/v1/screensaver', '/photos', {}],
-  ['photo-screensaver.js photo', 'GET', '/api/v1/screensaver', '/photos/:id', { params: { id: PHOTO } }],
+  // photo-screensaver.ts
+  ['photo-screensaver.ts photos', 'GET', '/api/v1/screensaver', '/photos', {}],
+  ['photo-screensaver.ts photo', 'GET', '/api/v1/screensaver', '/photos/:id', { params: { id: PHOTO } }],
   // admin-displays.ts: ids from dataset (digit text)
   ['admin-displays.ts list', 'GET', '/api/v1/displays', '/', {}],
   ['admin-displays.ts create', 'POST', '/api/v1/displays', '/', { body: { display_name: 'Küche' } }],

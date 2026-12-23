@@ -224,7 +224,7 @@ jobs:
           set -e
           npm run --ignore-scripts test:component-harness          # one module in an empty page
           npm run --ignore-scripts test:datepicker-browser         # finger, keys, focus and month change of the date picker
-          npm run --ignore-scripts test:install-wall-browser       # install banner and kitchen timer over time
+          npm run --ignore-scripts test:install-wall-browser       # install banner, kitchen timer and screensaver over time
           npm run --ignore-scripts test:managers-browser           # tag manager and category manager over real nodes
           npm run --ignore-scripts test:modal-signal-browser       # the dialog signal of modal.js
           npm run --ignore-scripts test:paperless-folders-browser  # Paperless folders against a loopback Paperless
