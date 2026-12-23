@@ -758,3 +758,75 @@ test('fasting: undoing the end leaves a dialog alone that opened after the revie
   });
   assert.equal(await components.page.$('#b') !== null, true);
 });
+
+test('fasting: a save that arrives under the discard question closes the form once the question is answered', async () => {
+  components.stub('PATCH', FAST_PATH, { data: FAST });
+  const release = await hold(FAST_PATH);
+  await withFasting(async (f, _modal, row) => {
+    f.openFastingEditor(row, async () => { /** @type {any} */ (window).__refreshed++; });
+    await new Promise((r) => { setTimeout(r, 200); });
+    const note = /** @type {HTMLTextAreaElement} */ (document.getElementById('fast-note'));
+    note.value = 'typed';
+    note.form?.requestSubmit();
+  }, FAST);
+  await components.page.keyboard.press('Escape');
+  await question();
+  await release();
+  await answer('confirm-modal-cancel');
+  await noDialog();
+  await until(() => /** @type {any} */ (window).__refreshed === 1);
+});
+
+const TAG_PATH = '/documents/paperless-test/tags';
+const CATALOGUE = '/api/v1/documents/dms/paperless/tags';
+
+test('paperless tags: an answer that arrives under the discard question leaves the dialog usable', async () => {
+  components.stub('GET', `/api/v1${TAG_PATH}`, { data: { tag_ids: [1], tags: [{ id: 1, name: 'a' }], account_id: 1, can_edit: true } });
+  components.stub('GET', CATALOGUE, { data: [{ id: 1, name: 'a' }, { id: 2, name: 'b' }], meta: { has_more: true } });
+  await components.page.evaluate(async (module, path) => { (await import(module)).openPaperlessTags({ path, title: 'Bill' }); }, '/components/paperless-tags.js', TAG_PATH);
+  await until(() => document.querySelectorAll('[data-pl-tag-list] input').length === 2 && !document.querySelector('.paperless-tags__choices')?.hasAttribute('disabled'));
+  await components.page.evaluate(() => new Promise((r) => { setTimeout(r, 200); }));
+  await components.page.click('[data-pl-tag-list] input[value="2"]');
+  const release = await hold(CATALOGUE);
+  await components.page.click('[data-pl-tag-more]');
+  await components.page.keyboard.press('Escape');
+  await question();
+  await release();
+  await answer('confirm-modal-cancel');
+  await until(() => !document.querySelector('#confirm-modal-ok') && document.querySelector('#paperless-tags-form'));
+  assert.deepEqual(await components.page.$$eval('.paperless-tags__choices, [data-pl-tag-reload], [data-pl-tag-more], .modal-panel [type="submit"]', (els) => els.map((el) => el.hasAttribute('disabled'))), [false, false, false, false]);
+});
+
+test('paperless folders: a refusal that arrives under the discard question is shown, and Save works again', async () => {
+  const folder = { id: 7, name: 'Bills', visibility: 'private', can_manage: true, allowed_member_ids: [] };
+  components.stub('GET', '/api/v1/documents/dms/paperless/folders', { data: [folder] });
+  components.stub('PUT', '/api/v1/documents/dms/paperless/folders/7', { error: 'no', code: 500 }, 500);
+  await components.page.evaluate(async (module) => {
+    document.body.insertAdjacentHTML('beforeend', '<div id="main-content"><section><div class="side"></div><div class="content"></div></section></div>');
+    const mod = await import(module);
+    await mod.mountPaperlessFolders({
+      sidebar: document.querySelector('.side'), content: document.querySelector('.content'),
+      accounts: [{ id: 1, name: 'P' }], members: [], userId: 1, canManage: true, onActiveChange: () => {},
+    });
+  }, '/components/paperless-folders.js');
+  await components.page.click('[data-pl-edit="7"]');
+  await until(() => document.querySelector('#pl-name'));
+  await components.page.evaluate(() => new Promise((r) => { setTimeout(r, 250); }));
+  const release = await hold('/api/v1/documents/dms/paperless/folders/7');
+  await components.page.evaluate(() => {
+    const name = /** @type {HTMLInputElement} */ (document.getElementById('pl-name'));
+    name.value = 'Bills 2';
+    name.form?.requestSubmit();
+  });
+  await components.page.keyboard.press('Escape');
+  await question();
+  await release();
+  await answer('confirm-modal-cancel');
+  await until(() => !document.querySelector('#confirm-modal-ok') && document.querySelector('#paperless-folder-form'));
+  const seen = await components.page.evaluate(() => ({
+    error: document.getElementById('pl-error')?.hidden,
+    save: document.querySelector('.modal-panel [type="submit"]')?.hasAttribute('disabled'),
+  }));
+  assert.deepEqual(seen, { error: false, save: false });
+  components.takeErrors(); // the browser reports the 500 itself
+});

@@ -3,7 +3,7 @@ import { api } from '/api.js';
 import { t, formatTime } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
 import { esc } from '/utils/html.ts';
-import { openModal, closeModal, confirmModal, refocusAfterRender, beginModalOpen, captureModalContext, isModalContextCurrent, reportFieldErrors, constraintErrors, type DialogHandle } from '/components/modal.js';
+import { openModal, confirmModal, refocusAfterRender, beginModalOpen, captureModalContext, reportFieldErrors, constraintErrors, type DialogHandle } from '/components/modal.js';
 import { FASTING_PRESETS, normalizeGoalHours, fastingDisplayModel, fastingNotificationAvailability, fastingServerDate, fastingServerClock, formatFastingClock } from '/utils/health-fasting.ts';
 import { wallTimeValue, wallTimeInstant, wallTimeCandidates } from '/shared/timezone.ts';
 import { moduleAccess } from '/permissions.ts';
@@ -292,7 +292,7 @@ export function openFastingEditor(row: FastingDraft, refresh: Refresh, finished 
   const dateField = (name: EditorDate, label: string) => editableDate(name)
     ? field(name, label, 'datetime-local', inputStamp(row[`${name}_at`]), 'required step="1"')
     : `${field(name, label, 'text', row[`${name}_at`], `readonly aria-describedby="fast-${name}-readonly"`)}<p class="form-hint" id="fast-${name}-readonly" data-fasting-date-readonly>${esc(t('health.fasting.dateReadOnly'))}</p>`;
-  return openModal({
+  const dialog = openModal({
     title: t(finished ? 'health.fasting.finishedTitle' : creating ? completed ? 'health.fasting.backfill' : 'health.fasting.earlier' : 'health.fasting.editTitle'),
     size: 'lg',
     content: `<form data-fasting-edit-form novalidate>
@@ -313,8 +313,7 @@ export function openFastingEditor(row: FastingDraft, refresh: Refresh, finished 
       <p class="form-hint" data-fasting-edit-error role="alert"></p>
       <div class="modal-panel__footer"><button type="button" class="btn btn--secondary" data-action="close-modal">${esc(t('common.cancel'))}</button><button type="submit" class="btn btn--primary">${esc(creating && !finished ? t('common.add') : t('common.save'))}</button></div>
     </form>`,
-    onSave(panel: HTMLElement) {
-      const context = captureModalContext();
+    onSave(panel: HTMLElement, { signal: shown }: { signal: AbortSignal }) {
       const form = panel.querySelector('form') as HTMLFormElement;
       const updateOffsets = () => {
         const root = form.querySelector('[data-fasting-offsets]') as HTMLElement;
@@ -386,14 +385,16 @@ export function openFastingEditor(row: FastingDraft, refresh: Refresh, finished 
           };
           if (creating) await api.post('/health/fasting', { ...payload, acknowledge_safety: row.acknowledge_safety });
           else await api.patch(`/health/fasting/${row.id}`, payload);
-          if (panel.isConnected && isModalContextCurrent({ ...context, pageRoot: null })) {
-            await closeModal({ force: true }); await reloadAfterSave(() => refresh()); refocusAfterRender();
+          // A question above the form parks it: it still stands, and close() reaches it there.
+          if (!shown.aborted) {
+            await dialog.close({ force: true }); await reloadAfterSave(() => refresh()); refocusAfterRender();
           }
         } catch (error) { (form.querySelector('[data-fasting-edit-error]') as HTMLElement).textContent = fastingError(error); }
         finally { saving = false; submit.disabled = false; }
       });
     },
   });
+  return dialog;
 }
 
 export function fastingClockSwitchHtml() {
