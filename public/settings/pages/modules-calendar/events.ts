@@ -87,7 +87,9 @@ function toPersonalCalendar(event: Event) {
 }
 
 export function eventsSection(preferences: Preferences): Markup {
-  const current = Number(preferences.calendar_default_duration) || 60;
+  const stored = Number(preferences.calendar_default_duration) || 60;
+  // Eine Dauer, die nicht zur Wahl steht (ueber die API gespeichert), zeigt die erste - auch nach einem Fehler.
+  const current = DURATION_OPTIONS.includes(stored) ? stored : DURATION_OPTIONS[0];
   return html`
     <section class="settings-section">
       <h2 class="settings-section__title">${t('settings.calendarSectionEvents')}</h2>

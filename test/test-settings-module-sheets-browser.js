@@ -735,6 +735,9 @@ async function savedPlace() {
   return [body.holiday_country, body.holiday_subdivision, body.holiday_group];
 }
 
+/** The groups the sheet asked for since the last look. */
+const groupsAsked = () => sheet.takeRequests().map(({ path }) => path).filter((path) => path.includes('/groups/'));
+
 test('the first day of the week is one of three: it saves at once, tells the open views, and goes back on a failure', async () => {
   const chosen = () => sheet.page.$$eval('#week-start-toggle [role="radio"]', (all) => all.map((el) => [/** @type {HTMLElement} */ (el).dataset.tabId, el.getAttribute('aria-checked'), el.classList.contains('is-active'), el.getAttribute('tabindex')]));
   const on = (/** @type {string} */ id) => ['monday', 'sunday', 'saturday'].map((each) => [each, String(each === id), each === id, each === id ? '0' : '-1']);
@@ -784,6 +787,15 @@ test('the usual length of an event saves at once and goes back on a failure; wha
   await hands.failedToast();
   await hands.usable(LENGTH);
   assert.equal((await sheet.see(LENGTH))?.value, '90', 'back to what was saved last');
+
+  // A length the list does not offer (stored over the API) shows as the first one, also after a failure.
+  await openCalendar({ calendar_default_duration: 75 });
+  assert.equal((await sheet.see(LENGTH))?.value, '15');
+  await sheet.choose(LENGTH, '90');
+  await hands.saved();
+  await hands.failedToast();
+  await hands.usable(LENGTH);
+  assert.equal((await sheet.see(LENGTH))?.value, '15');
 
   await sheet.click('#calendar-personal-link');
   assert.deepEqual((await sheet.navigated()).map(([path]) => path), ['/settings/modules/calendar?section=personal-calendar']);
@@ -883,16 +895,45 @@ test('the answer for a country that is no longer chosen is dropped', async () =>
 });
 
 test('the group of the country before is gone at once, and none is asked for a country that was left (PR #1186)', async () => {
-  const asked = () => sheet.takeRequests().map(({ path }) => path).filter((path) => path.includes('/groups/'));
   await openCalendar({ holiday_country: 'CH', holiday_subdivision: 'CH-BE', holiday_group: 'CH-BE-FR' });
   await sheet.until('the groups of Bern stand', (sel) => document.querySelector(sel)?.checkVisibility(), GROUP);
-  asked();
+  groupsAsked();
   await sheet.hold(`${HOLIDAYS}/subdivisions/DE`);
   await sheet.choose(COUNTRY, 'DE');
   assert.equal((await sheet.see(GROUP))?.shown, false, 'before the regions of Germany came');
   await sheet.release();
   await regionsCame(2);
-  assert.deepEqual(asked(), []);
+  assert.deepEqual(groupsAsked(), []);
+});
+
+test('a stored country that is left while its regions are on their way asks for no groups (PR #1186)', async () => {
+  await sheet.hold(`${HOLIDAYS}/subdivisions/CH`);
+  const opened = openCalendar({ holiday_country: 'CH', holiday_subdivision: 'CH-BE', holiday_group: 'CH-BE-FR' });
+  await sheet.until('the regions of Switzerland are on their way', () => /** @type {any} */ (window).__settingsHeld() === 1);
+  await sheet.choose(COUNTRY, 'DE');
+  await regionsCame(2);
+  await sheet.release();
+  await opened;
+  await hands.quiet();
+  assert.deepEqual([groupsAsked(), (await options(REGION)).slice(1), (await sheet.see(GROUP))?.shown], [[], ['Bayern', 'Hessen'], false]);
+});
+
+test('a stored country without a source for school holidays asks for no groups', async () => {
+  for (const country of ['AU', 'US']) {
+    await openCalendar({ holiday_country: country });
+    await hands.quiet();
+    assert.deepEqual(groupsAsked(), [], country);
+  }
+});
+
+test('the form can be saved before the list of countries is there, and takes nothing that is stored', async () => {
+  await sheet.hold(`${HOLIDAYS}/countries`);
+  const opened = openCalendar({ holiday_country: 'CH', holiday_subdivision: 'CH-BE', holiday_group: 'CH-BE-FR' });
+  await sheet.until('the countries are on their way', () => /** @type {any} */ (window).__settingsHeld() === 1);
+  assert.equal((await sheet.see(COUNTRY))?.disabled, true);
+  assert.deepEqual(await savedPlace(), ['CH', 'CH-BE', 'CH-BE-FR']);
+  await sheet.release();
+  await opened;
 });
 
 test('a country without a source for school holidays locks that switch and gives it back afterwards (#965)', async () => {
