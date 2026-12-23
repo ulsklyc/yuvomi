@@ -862,12 +862,16 @@ async function bindEvents(container: HTMLElement, preferences: Preferences) {
   // Gruppe und Farben bleiben im Formular - sie haengen aneinander.
   bindHolidayLayerSwitches({ showPublic, showSchool, publicColorGroup, schoolColorGroup });
 
+  // True when every date was fetched; a gap is said here, for both callers (#3621).
   const syncHolidays = async () => {
     const response = await api.post('/preferences/holidays/sync', {});
     const lastSyncLabel = container.querySelector('#holiday-last-sync-label');
     if (lastSyncLabel && response?.data?.last_sync) {
       lastSyncLabel.textContent = formatSyncTime(response.data.last_sync);
     }
+    const complete = response?.data?.incomplete !== true;
+    if (!complete) showToast(t('settings.syncPartiallyFailed'), 'warning');
+    return complete;
   };
 
   form.addEventListener('submit', async (event) => {
@@ -935,8 +939,7 @@ async function bindEvents(container: HTMLElement, preferences: Preferences) {
       discoveryState.persistedCountry = preferenceData.holiday_country;
       discoveryState.persistedSubdivision = preferenceData.holiday_subdivision;
       discoveryState.persistedGroup = preferenceData.holiday_group;
-      await syncHolidays();
-      window.yuvomi?.showToast(t('settings.holidaySynced'), 'success');
+      if (await syncHolidays()) window.yuvomi?.showToast(t('settings.holidaySynced'), 'success');
     } catch (error) {
       window.yuvomi?.showToast(errorSentence(error, 'settings.holidaySyncError'), 'danger');
     } finally {
