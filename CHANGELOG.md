@@ -60,6 +60,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Yuvomi now asks for the same changes again, up to three times for each event. After that the
   event no longer holds back the calendar: Yuvomi tries it on its own in every sync, keeps the
   version it already has, and the calendar settings say how many events are missing.
+- **A wall tablet no longer shows an empty "..." menu on the Tasks page** (#3143). On a tablet,
+  view and filter have buttons of their own in the page head, so for someone who may only read
+  tasks (a paired wall tablet, or a member with read access) nothing was left in the menu and it
+  opened as an empty strip. The button is now only there when the menu has something in it.
 
 ## [2.101.1] - 2026-12-23
 
