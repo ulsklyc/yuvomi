@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **An unreadable preferences answer no longer overwrites a member's hidden modules and their
+  order** (#3553). A `200` response whose body wasn't JSON (for example a proxy's login page)
+  turned into `{}`, and Settings > Navigation drew the default menu on top of it; hiding or moving
+  a module then saved that invented state over the stored one. Such an answer is now a failed
+  load, like any other - the affected sheets show their retry state instead.
 - **The email settings no longer show an empty form when they cannot be read** (#3432). After a
   failed load, saving that form replaced the configured server, port and sender with defaults. The
   page now says why the load failed and offers a retry.

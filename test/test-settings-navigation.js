@@ -5593,3 +5593,63 @@ test('#2406: Modulfarben - ein abgeschaltetes Modul steht nicht in der Liste', a
   const kitchenOff = await renderAppearance({ ...APPEARANCE_PREFS, disabled_modules: ['meals', 'recipes', 'shopping', 'pantry'] });
   assert.doesNotMatch(kitchenOff, /id="module-color-kitchen-toggle"/, 'alle vier Kuechenmodule aus');
 });
+
+// #3553: eine 200-Antwort ohne lesbaren `data` (z.B. ein unlesbarer Rumpf,
+// etwa die Login-Seite eines Proxys) ist ein Ladefehler der Praeferenzen,
+// kein leeres Objekt - sonst speichert das naechste Haekchen die erfundene
+// Vorgabe ueber die gespeicherten ausgeblendeten Module und ihre Reihenfolge.
+for (const broken of [null, {}]) {
+  test(`#3553: Navigation - eine Praeferenzen-Antwort ohne data (${JSON.stringify(broken)}) zeigt den Fehlerzustand, nicht die Vorgabe`, async () => {
+    const { render } = await import('../public/settings/pages/modules-navigation.ts');
+    const { resetPreferencesCache } = await import('../public/settings/preferences-cache.ts');
+    const g = /** @type {any} */ (globalThis);
+    const prev = { window: g.window, document: g.document, api: g.__apiStub };
+    g.window = { yuvomi: { showToast() {} } };
+    g.document = fakeDocument();
+    g.__apiStub = { get: async (/** @type {string} */ url) => (url === '/preferences' ? broken : { data: [] }) };
+    resetPreferencesCache();
+    /** @type {any[]} */
+    const appended = [];
+    let html = '';
+    const host = {
+      get html() { return html; },
+      replaceChildren() { html = ''; appended.length = 0; },
+      insertAdjacentHTML(/** @type {any} */ _pos, /** @type {string} */ markup) { html += markup; },
+      appendChild(/** @type {any} */ node) { appended.push(node); return node; },
+    };
+    try {
+      await render(/** @type {any} */ (host), { user: { role: 'member' } });
+      assert.doesNotMatch(host.html, /id="hide-module-/, 'kein Ausblenden-Schalter auf einer erfundenen Vorgabe');
+      const alert = walkNodes(appended).find((/** @type {any} */ node) => node.getAttribute?.('role') === 'alert');
+      assert.ok(alert, `kein Fehler zu sehen: ${host.html}`);
+    } finally {
+      g.window = prev.window;
+      g.document = prev.document;
+      g.__apiStub = prev.api;
+      resetPreferencesCache();
+    }
+  });
+
+  test(`#3553: Aktive Module - eine Praeferenzen-Antwort ohne data (${JSON.stringify(broken)}) zeigt den Fehlerzustand, nicht die Vorgabe`, async () => {
+    const { render } = await import('../public/settings/pages/modules-active.ts');
+    const { resetPreferencesCache } = await import('../public/settings/preferences-cache.ts');
+    const g = /** @type {any} */ (globalThis);
+    const prev = { api: g.__apiStub };
+    g.__apiStub = {
+      get: async (/** @type {string} */ url) => {
+        if (url === '/preferences') return broken;
+        return { data: url === '/modules?admin=1' ? [] : null };
+      },
+    };
+    resetPreferencesCache();
+    const host = sheetProbeContainer();
+    try {
+      await render(/** @type {any} */ (host), { user: { role: 'admin' } });
+      assert.doesNotMatch(host.html, /id="module-toggles"/, 'kein Modul-Schalter auf einer erfundenen Vorgabe');
+      assert.match(host.html, /role="alert"/, `kein Fehler zu sehen: ${host.html}`);
+    } finally {
+      g.__apiStub = prev.api;
+      resetPreferencesCache();
+    }
+  });
+}
