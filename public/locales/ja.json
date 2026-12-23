@@ -4983,6 +4983,7 @@
     },
     "category": {
         "errorInUse": "このカテゴリーはまだ使用されています（{{count}}）。",
+        "errorStillInUse": "このカテゴリーはまだ使用されています。",
         "errorLast": "最後のカテゴリーは削除できません。",
         "errorExists": "このカテゴリーはすでに存在します。",
         "errorSubInUse": "このサブカテゴリーはまだ使用されています（{{count}}）。",

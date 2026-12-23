@@ -4983,6 +4983,7 @@
     },
     "category": {
         "errorInUse": "Deze categorie is nog in gebruik ({{count}}).",
+        "errorStillInUse": "Deze categorie is nog in gebruik.",
         "errorLast": "De laatste categorie kan niet worden verwijderd.",
         "errorExists": "Deze categorie bestaat al.",
         "errorSubInUse": "Deze subcategorie is nog in gebruik ({{count}}).",

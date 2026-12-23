@@ -4983,6 +4983,7 @@
     },
     "category": {
         "errorInUse": "Danh mục này vẫn đang được sử dụng ({{count}}).",
+        "errorStillInUse": "Danh mục này vẫn đang được sử dụng.",
         "errorLast": "Không thể xóa danh mục cuối cùng.",
         "errorExists": "Danh mục này đã tồn tại.",
         "errorSubInUse": "Danh mục con này vẫn đang được sử dụng ({{count}}).",

@@ -4983,6 +4983,7 @@
     },
     "category": {
         "errorInUse": "Kategori ini masih digunakan ({{count}}).",
+        "errorStillInUse": "Kategori ini masih digunakan.",
         "errorLast": "Kategori terakhir tidak dapat dihapus.",
         "errorExists": "Kategori ini sudah ada.",
         "errorSubInUse": "Subkategori ini masih digunakan ({{count}}).",

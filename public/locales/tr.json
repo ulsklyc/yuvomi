@@ -4983,6 +4983,7 @@
     },
     "category": {
         "errorInUse": "Bu kategori hâlâ kullanımda ({{count}}).",
+        "errorStillInUse": "Bu kategori hâlâ kullanımda.",
         "errorLast": "Son kategori silinemez.",
         "errorExists": "Bu kategori zaten var.",
         "errorSubInUse": "Bu alt kategori hâlâ kullanımda ({{count}}).",

@@ -4983,6 +4983,7 @@
     },
     "category": {
         "errorInUse": "이 카테고리는 아직 사용 중입니다 ({{count}}).",
+        "errorStillInUse": "이 카테고리는 아직 사용 중입니다.",
         "errorLast": "마지막 카테고리는 삭제할 수 없습니다.",
         "errorExists": "이 카테고리는 이미 존재합니다.",
         "errorSubInUse": "이 하위 카테고리는 아직 사용 중입니다 ({{count}}).",

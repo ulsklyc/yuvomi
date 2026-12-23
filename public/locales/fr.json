@@ -4983,6 +4983,7 @@
     },
     "category": {
         "errorInUse": "Cette catégorie est encore utilisée ({{count}}).",
+        "errorStillInUse": "Cette catégorie est encore utilisée.",
         "errorLast": "Impossible de supprimer la dernière catégorie.",
         "errorExists": "Cette catégorie existe déjà.",
         "errorSubInUse": "Cette sous-catégorie est encore utilisée ({{count}}).",

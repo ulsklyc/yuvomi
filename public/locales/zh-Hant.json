@@ -4983,6 +4983,7 @@
     },
     "category": {
         "errorInUse": "該類別仍在使用中（{{count}}）。",
+        "errorStillInUse": "該類別仍在使用中。",
         "errorLast": "無法刪除最後一個類別。",
         "errorExists": "該類別已存在。",
         "errorSubInUse": "該子類別仍在使用中（{{count}}）。",

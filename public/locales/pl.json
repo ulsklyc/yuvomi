@@ -5243,6 +5243,7 @@
     },
     "category": {
         "errorInUse": "Ta kategoria jest nadal używana ({{count}}).",
+        "errorStillInUse": "Ta kategoria jest nadal używana.",
         "errorLast": "Nie można usunąć ostatniej kategorii.",
         "errorExists": "Ta kategoria już istnieje.",
         "errorSubInUse": "Ta podkategoria jest nadal używana ({{count}}).",

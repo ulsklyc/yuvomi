@@ -4983,6 +4983,7 @@
     },
     "category": {
         "errorInUse": "Ginagamit pa ang kategoryang ito ({{count}}).",
+        "errorStillInUse": "Ginagamit pa ang kategoryang ito.",
         "errorLast": "Hindi maaaring tanggalin ang huling kategorya.",
         "errorExists": "Umiiral na ang kategoryang ito.",
         "errorSubInUse": "Ginagamit pa ang subkategoryang ito ({{count}}).",

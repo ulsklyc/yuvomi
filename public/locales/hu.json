@@ -4983,6 +4983,7 @@
     },
     "category": {
         "errorInUse": "Ez a kategória még használatban van ({{count}}).",
+        "errorStillInUse": "Ez a kategória még használatban van.",
         "errorLast": "Az utolsó kategória nem törölhető.",
         "errorExists": "Ez a kategória már létezik.",
         "errorSubInUse": "Ez az alkategória még használatban van ({{count}}).",

@@ -4983,6 +4983,7 @@
     },
     "category": {
         "errorInUse": "该类别仍在使用中（{{count}}）。",
+        "errorStillInUse": "该类别仍在使用中。",
         "errorLast": "无法删除最后一个类别。",
         "errorExists": "该类别已存在。",
         "errorSubInUse": "该子类别仍在使用中（{{count}}）。",
