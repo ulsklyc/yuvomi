@@ -115,6 +115,9 @@ function redrawMedLog(root: HTMLElement, focus: (details: HTMLElement) => HTMLEl
 
 const summaryOf = (details: HTMLElement) => details.querySelector<HTMLElement>('summary');
 
+/** The end of the list, or the heading where nothing older is left. */
+const endOf = (details: HTMLElement) => details.querySelector<HTMLElement>('[data-medlog-older]') ?? summaryOf(details);
+
 /** The entry at `index`: its button, or without write access the row itself. */
 function entryAt(details: HTMLElement, index: number) {
   const row = details.querySelectorAll<HTMLElement>('.health-medlog__row')[index];
@@ -125,7 +128,7 @@ function entryAt(details: HTMLElement, index: number) {
 
 /** The step after renderMedsShell(): the open log catches up with what was booked. */
 export function rereadMedLog() {
-  return rereadHistory(() => { if (meds.root) redrawMedLog(meds.root, summaryOf); });
+  return rereadHistory(() => { if (meds.root) redrawMedLog(meds.root, endOf); });
 }
 
 export function wireMedLog(root: HTMLElement) {
@@ -140,8 +143,7 @@ export function wireMedLog(root: HTMLElement) {
   details.querySelector('[data-medlog-older]')?.addEventListener('click', () => {
     const shown = details.querySelectorAll('.health-medlog__row').length;
     // Der Fokus geht zur ersten neuen Zeile; solange sie laedt, bleibt er auf dem Knopf.
-    loadOlder(() => redrawMedLog(root, (next) => entryAt(next, shown)
-      ?? next.querySelector<HTMLElement>('[data-medlog-older]') ?? summaryOf(next)));
+    loadOlder(() => redrawMedLog(root, (next) => entryAt(next, shown) ?? endOf(next)));
   });
   if (readOnly()) return;
   // Eine Zeile im Einnahmeprotokoll korrigieren (#701).

@@ -1084,6 +1084,27 @@ test('#2879: an open intake log is re-read behind the page, not before it', asyn
   });
 });
 
+test('#2879: the focus on "Show older entries" stays there while the log catches up', async () => {
+  const { settle } = await import('./health-harness.js');
+  const { reloadMeds } = await import('../public/pages/health/views/meds.ts');
+  await withLogPage('write', async ({ page, toggle, details, hold, asked }) => {
+    await toggle(true);
+    hold.on = true;
+    await reloadMeds();
+    const before = asked().length;
+    // The browser fires `toggle` for the fresh open disclosure as well.
+    details().dispatchEvent({ type: 'toggle' });
+    details().querySelector('[data-medlog-older]').focus();
+    hold.on = false;
+    hold.open.splice(0).forEach((open) => open());
+    await settle(40);
+    assert.equal(asked().length, before, 'no second request');
+    const active = page.doc.activeElement;
+    assert.ok(active?.hasAttribute('data-medlog-older'), 'not up to the heading');
+    assert.equal(active.getAttribute('aria-disabled'), null);
+  });
+});
+
 test('#2879: paging keeps the focus at the end of the list, then on the first new entry', async () => {
   const { settle } = await import('./health-harness.js');
   for (const access of /** @type {const} */ (['write', 'read'])) {
