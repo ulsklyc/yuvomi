@@ -2052,10 +2052,14 @@ export function openModal({
     if (e.target === activeOverlay) closeModal();
   });
 
-  // iOS PWA: touchend als Fallback
+  // iOS PWA: touchend als Fallback. Der Klick desselben Tipps kommt erst danach,
+  // wenn der Dialog schon offen fuer Zeiger ist - er traefe die Seite dahinter
+  // (im Kalender: einen anderen Tag, #3574). preventDefault nimmt ihn weg.
   activeOverlay.addEventListener('touchend', (e) => {
-    if (e.target === activeOverlay) closeModal();
-  }, { passive: true });
+    if (e.target !== activeOverlay) return;
+    if (e.cancelable) e.preventDefault();
+    closeModal();
+  }, { passive: false });
 
   // Close-Buttons: Header-X und jedes Footer-„Abbrechen" mit data-action="close-modal"
   // (kanonische Abbrechen-API der Modal-Fußzeilen, laeuft durch den Dirty-Guard).

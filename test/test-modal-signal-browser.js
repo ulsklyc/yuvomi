@@ -25,7 +25,7 @@
 
 import { test, before, after, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { startHarness } from './document-guards-harness.js';
+import { DEVICES, startHarness } from './document-guards-harness.js';
 import { openComponentPage } from './component-harness.js';
 
 // The page-side `import(path)` calls are browser URLs, but test:db-isolation
@@ -463,4 +463,40 @@ test('handle: close() without force asks before it throws away changes, like clo
   });
   assert.equal(seen.pending, true);
   assert.equal(seen.stillOwn, false, 'the dialog is not gone before the answer');
+});
+
+// --------------------------------------------------------
+// A tap behind the dialog (#3574)
+// --------------------------------------------------------
+
+test('a tap behind a dialog closes it and does not reach the page under it (#3574)', async () => {
+  const { page } = components;
+  await page.setViewport(DEVICES.mobile);
+  try {
+    await inPage(async (modal) => {
+      const behind = document.createElement('button');
+      behind.id = 'behind';
+      behind.style.cssText = 'position:fixed;inset:0;width:100%;height:100%';
+      behind.dataset.clicks = '0';
+      behind.addEventListener('click', () => { behind.dataset.clicks = String(Number(behind.dataset.clicks) + 1); });
+      document.body.append(behind);
+      modal.openModal({ title: 'A', content: '<p>A</p>' });
+      await new Promise((resolve) => { setTimeout(resolve, 400); });
+    });
+    const state = () => page.evaluate(() => ({
+      open: Boolean(document.querySelector('.modal-overlay')),
+      clicks: document.getElementById('behind')?.dataset.clicks,
+    }));
+    assert.deepEqual(await state(), { open: true, clicks: '0' });
+    const top = await page.evaluate(() => document.querySelector('.modal-panel')?.getBoundingClientRect().top ?? 0);
+    assert.ok(top > 40, `room above the sheet to tap on (${top}px)`);
+    await page.touchscreen.tap(DEVICES.mobile.width / 2, top / 2);
+    await page.waitForFunction(() => !document.querySelector('.modal-overlay'));
+    assert.deepEqual(await state(), { open: false, clicks: '0' });
+    await page.touchscreen.tap(DEVICES.mobile.width / 2, top / 2);
+    await page.waitForFunction(() => document.getElementById('behind')?.dataset.clicks === '1');
+  } finally {
+    await page.evaluate(() => document.getElementById('behind')?.remove());
+    await page.setViewport(DEVICES.desktop);
+  }
 });
