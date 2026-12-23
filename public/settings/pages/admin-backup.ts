@@ -224,8 +224,7 @@ function backupOutcomeRows(scheduler: BackupSchedulerStatus, now: number) {
   const lastBackupText = lastSuccess
     ? t('settings.backupSchedulerLastSuccess', { date: dateTimeText(lastSuccess) })
     : t('settings.backupSchedulerNever');
-  /** @type {string | HTMLElement} */
-  let lastBackupValue = lastBackupText;
+  let lastBackupValue: string | HTMLElement = lastBackupText;
   if (overdue && lastSuccess) {
     const stack = document.createElement('span');
     stack.className = 'settings-info-value__stack';
@@ -1006,7 +1005,7 @@ export function bindRestoreEvents(container: HTMLElement) {
     restoreBtn.textContent = t('settings.backupRestoring');
     // Nur im Header, nie in der URL; nach dem Versuch nicht aufbewahrt.
     const backupKey = keyGroup && !keyGroup.hidden ? keyInput?.value ?? '' : '';
-    const headers = backupKey ? { 'X-Backup-Key': encodeBackupKey(backupKey) } : {};
+    const headers: Record<string, string> = backupKey ? { 'X-Backup-Key': encodeBackupKey(backupKey) } : {};
     try {
       await api.rawPost('/backup/restore', file, headers);
       resetKeyField();

@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **Saving another member's account no longer waits for this device's push subscription** (#3311).
+  With notifications available, changing a member or signing out their devices could take up to a
+  quarter of a second longer than needed. Only changes to your own sign-in need that lookup.
 - **AI assistants can read, change and delete entries when they send the path or query as text**
   (#2744). `call_api_operation` took `path_params` and `query` only as an object; a client that
   sends them as a JSON string was told that a path parameter is missing, or its query arrived
