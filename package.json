@@ -328,7 +328,7 @@
     "test:toast-dialog-browser": "node --test --test-concurrency=1 test/test-toast-dialog-browser.js",
     "test:dialog-a11y-browser": "node --test --test-concurrency=1 test/test-dialog-a11y-browser.js",
     "test:document-guards-harness": "node --test test/test-document-guards-harness.js",
-    "test:dashboard-surface-browser": "node --test --test-concurrency=1 test/test-dashboard-surface-browser.js",
+    "test:dashboard-surface-browser": "node scripts/with-env.mjs DB_PATH=:memory: node --test --test-concurrency=1 test/test-dashboard-surface-browser.js",
     "test:backfill-review-browser": "node --test --test-concurrency=1 test/test-backfill-review-browser.js",
     "test:budget-series-edit-browser": "node --test --test-concurrency=1 test/test-budget-series-edit-browser.js",
     "test:budget-loan-dialogs-browser": "node --test --test-concurrency=1 test/test-budget-loan-dialogs-browser.js",
