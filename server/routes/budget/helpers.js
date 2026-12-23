@@ -709,7 +709,7 @@ export function uniqueKey(table, base) {
   let key = normalized;
   let i = 2;
   const exists = db.get().prepare(`SELECT 1 FROM ${table} WHERE key = ?`);
-  while (exists.get(key)) {
+  while (key in Object.prototype || exists.get(key)) { // `constructor` traegt jedes Objekt schon
     key = `${normalized}_${i}`;
     i += 1;
   }
@@ -759,7 +759,9 @@ export function loadBudgetMeta() {
   // Nach Kategorie gruppiert, über beide Typen: Subkategorien gehören seit
   // #691 auch an Einnahmen-Kategorien. Der Schlüssel ist die Kategorie, nicht
   // ihr Typ - eine Aufteilung nach expense/income hätte hier keinen Leser.
-  const subcategoriesByCategory = {};
+  // Ohne Prototyp: `constructor` ist ein erlaubter Name. Seine Liste gibt es immer, der Client liest sie an einem `{}`.
+  const subcategoriesByCategory = Object.create(null);
+  for (const { key } of categories) if (key in Object.prototype) subcategoriesByCategory[key] = [];
   for (const sub of subcategories) {
     if (!subcategoriesByCategory[sub.category_key]) subcategoriesByCategory[sub.category_key] = [];
     subcategoriesByCategory[sub.category_key].push(sub);

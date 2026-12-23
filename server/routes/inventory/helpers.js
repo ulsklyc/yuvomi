@@ -29,7 +29,7 @@ export function uniqueKey(table, base) {
   let key = normalized;
   let i = 2;
   const exists = db.get().prepare(`SELECT 1 FROM ${table} WHERE key = ?`);
-  while (exists.get(key)) {
+  while (key in Object.prototype || exists.get(key)) {
     key = `${normalized}_${i}`;
     i += 1;
   }
