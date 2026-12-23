@@ -8,9 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **In Arabic and Persian an event in the calendar no longer covers the shift of the same hours**
+  (#3481). In the week and day view the shift band stood on the right and the free space for it on
+  the left, so the event lay on the band and the shift could not be tapped. Events that overlap each
+  other now also start on the right in these two languages.
 - **The price summary under a shopping list no longer leaves a separator dot at a line end**
   (#3277). On a phone the line wraps, and a dot stayed behind or started the next line. The
   three amounts are now set apart by space alone.
+- **Leaving the shift plan while it is loading no longer shows its error on the way to the next
+  page.** If the load failed after you had already chosen another page, "Something went wrong"
+  appeared under the address of that page and stayed until it had loaded.
 
 ## [2.101.1] - 2026-12-23
 
