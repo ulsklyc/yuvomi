@@ -25,7 +25,7 @@ globalThis.window.yuvomi = { showToast: (message, kind) => toasts.push({ message
 
 const replaced = [];
 MiniElement.prototype.replaceWith = function replaceWith(next) { replaced.push({ from: this, to: next }); };
-// Der Schreibschutz-Schalter entsteht aus Markup (createToggleRow) und fragt
+// Der Schreibschutz-Schalter entsteht aus Markup (toggleRowHtml) und fragt
 // sein Eingabefeld ab; der Mini-DOM parst kein Markup.
 Object.defineProperty(MiniElement.prototype, 'firstElementChild', {
   get() { return new MiniElement('div'); },

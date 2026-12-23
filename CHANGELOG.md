@@ -30,6 +30,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Tapping the photo screensaver away no longer presses what lies under it.** On a touch screen the
   tap that ended it also reached the button below, so waking a wall tablet could start a timer or
   open a page. That tap now only ends the screensaver.
+- **Hiding a module right after sorting the navigation keeps the places of the phone bar.** While the
+  new order was still being saved, hiding a module that stood in the bar at the bottom of the phone
+  moved another one into its place, but that change was not stored: after a reload the bar looked
+  different. The places are now saved together with the hidden module.
 - **The price summary under a shopping list no longer leaves a separator dot at a line end**
   (#3277). On a phone the line wraps, and a dot stayed behind or started the next line. The
   three amounts are now set apart by space alone.
