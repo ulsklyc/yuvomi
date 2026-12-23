@@ -105,7 +105,7 @@ export const DISPLAY_AREA_MODULES = Object.freeze(
  * WARUM ES SIE BRAUCHT, gemessen im Browser: die App beantwortet beim Start
  * „wer bin ich" (`/auth/me`), „wie will dieser Haushalt es dargestellt haben"
  * (`/preferences`) und „welche Module gibt es" (`/modules`). Ohne sie faellt der
- * Auth-Guard in `public/router.ts` in seinen catch und schickt das Tablett auf
+ * Auth-Guard in `public/utils/router-navigate.ts` in seinen catch und schickt das Tablett auf
  * die Anmeldeseite - also genau dorthin, wo ein Display nichts zu suchen hat.
  * Das Credential war dabei gueltig, die Kopplung hatte geklappt, und trotzdem
  * blieb die Wand leer. Kein Test haette das gefunden: jeder einzelne Endpunkt

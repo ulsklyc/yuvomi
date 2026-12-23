@@ -59,7 +59,7 @@ declare var yuvomiNightHours: {
 };
 
 /**
- * Vite (Phase 1a, Abschnitt D): `import.meta.glob` in public/router.ts und
+ * Vite (Phase 1a, Abschnitt D): `import.meta.glob` in public/shell/router/page-loader.ts und
  * `import.meta.env` in public/sw-register.js. Nur die zwei Stellen, die der
  * Code nutzt, statt `vite/client` mit allen Asset-Modulen.
  */
@@ -68,7 +68,7 @@ interface ImportMeta {
   readonly env?: { readonly DEV: boolean };
 }
 
-/** Definition: public/router.ts SHORTCUTS dispatches it on `document`; the calendar page listens. */
+/** Definition: public/shell/router/shortcuts.ts dispatches it on `document`; the calendar page listens. */
 interface DocumentEventMap {
   'yuvomi:calendar-command': CustomEvent<{ command?: string; view?: string }>;
 }

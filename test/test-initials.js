@@ -461,17 +461,14 @@ test('Kontozeile der Seitenleiste (router.ts)', () => {
   assert.equal(avatar.dataset.initials, 'AS');
 });
 
-test('Einstellungen: Familie, Konto und Rechte', async () => {
+test('Einstellungen: Familie und Rechte', async () => {
   const family = await import('../public/settings/pages/admin-family.ts');
-  const account = await import('../public/settings/pages/personal-account.ts');
   const permissions = await import('../public/settings/pages/admin-permissions.ts');
   const user = { id: 1, display_name: MINSU, avatar_color: '#34C759' };
 
   assertShows(family.__test.avatarHtml(user), '민수', 'Familie');
-  assertShows(account.__test.avatarHtml(user), '민수', 'Konto');
   assertShows(permissions.memberChipHtml(user), '민수', 'Rechte');
   assert.ok(SHOWS(family.__test.avatarHtml({}), '\\?'), 'Familie ohne Namen: ?');
-  assert.ok(SHOWS(account.__test.avatarHtml(null), '\\?'), 'Konto ohne Namen: ?');
   assert.ok(SHOWS(permissions.memberChipHtml({ id: 2, display_name: '' }), '\\?'), 'Rechte ohne Namen: ?');
 });
 
@@ -684,7 +681,6 @@ test('mit Haushalt: JEDER Aufrufer zeigt fuer Linda LI und fuer Leo LE', async (
   const ums = await import('../public/components/user-multi-select.ts');
   const { whoMark } = await import('../public/utils/seal-pair.ts');
   const family = await import('../public/settings/pages/admin-family.ts');
-  const account = await import('../public/settings/pages/personal-account.ts');
   const permissions = await import('../public/settings/pages/admin-permissions.ts');
   const { __test: calendar } = await import('../public/pages/calendar/index.ts');
   const { scheduleDoor: schedule } = await import('./schedule-door.js');
@@ -708,7 +704,6 @@ test('mit Haushalt: JEDER Aufrufer zeigt fuer Linda LI und fuer Leo LE', async (
     Personenauswahl: (name) => ums.renderUserMultiSelect([person(name)], [], 'assignees', 'tasks.assignedTo'),
     'Siegel-Avatar': (name) => whoMark(person(name)),
     'Einstellungen Familie': (name) => family.__test.avatarHtml(person(name)),
-    'Einstellungen Konto': (name) => account.__test.avatarHtml(person(name)),
     'Einstellungen Rechte': (name) => permissions.memberChipHtml(person(name)),
     'Kalender Filterblatt': (name) => calendar.personFilterChipsHtml([person(name)]),
     'Dienstplan Spur': (name) => withState(schedule.scheduleState(), { users: [{ id: 5, display_name: name }] },

@@ -41,7 +41,7 @@
  * them itself.
  *
  * A page whose `render()` rejects when its main read fails (the router then
- * draws its error card, public/router.ts) names the rejection in `rejects`:
+ * draws its error card, public/shell/router/error-card.ts) names the rejection in `rejects`:
  * the master records it in the trail (`# render rejected: ...`) with the
  * markup the page left behind, so a cut keeps both. A rejection the state
  * does not name fails it, and so does a named one that does not come.
@@ -380,7 +380,7 @@ export async function drawState(spec, state, { systemFonts, styled = false, extr
     const settle = () => waitSettled(page, inFlight);
     await settle();
     // The connection drops after the page stood (`offline`): the shell's banner for it
-    // (public/router.ts initOfflineBanner) answers the browser's `offline` event.
+    // (public/shell/router/offline.ts initOfflineBanner) answers the browser's `offline` event.
     if (state.offline) {
       await page.setOfflineMode(true);
       await page.evaluate('window.__goldenLastChange = performance.now()');
@@ -766,7 +766,7 @@ function styleBlock(styles, label) {
 }
 
 test('router context: a read-only state draws under html[data-module-readonly], the page FAB hidden as in the app (#3284)', { skip: UPDATE || !SHARED }, async () => {
-  // public/router.ts applyModuleReadonly(): `navModuleAccess(module) === 'read'` sets the
+  // public/shell/router/render-page.ts applyModuleReadonly(): `navModuleAccess(module) === 'read'` sets the
   // attribute, and layout.css hides `.page-fab` under it. Without it the masters of every
   // read-only state recorded a FAB the app never shows.
   const read = await drawState(PAGES.notes, PAGES.notes.states['member-read'], { styled: true });
