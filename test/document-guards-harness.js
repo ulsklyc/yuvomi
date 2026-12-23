@@ -81,6 +81,12 @@ function dismissAllReminders(dbPath) {
   }
 }
 
+/**
+ * SortableJS in der Testanordnung: dieselbe Modulinstanz, die utils/sortable.ts laedt.
+ * `Sortable.get(el)` sagt dort, ob an einem Element gerade gezogen werden kann.
+ */
+export const SORTABLE_MODULE = '/node_modules/sortablejs/modular/sortable.esm.js';
+
 /** Die 16 Hauptrouten - dieselbe Liste, die capture.mjs und head-audit belegen. */
 export const ROUTES = {
   dashboard: '/',

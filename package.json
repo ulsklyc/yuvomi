@@ -876,6 +876,7 @@
     "oxlint-plugin-eslint": "1.93.0",
     "puppeteer": "^25.16.0",
     "sharp": "^0.35.5",
+    "sortablejs": "1.15.7",
     "typescript": "7.0.2",
     "vite": "8.3.7"
   },
