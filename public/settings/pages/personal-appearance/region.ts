@@ -155,7 +155,7 @@ export function regionSection(preferences: AppearancePreferences, isAdmin: boole
           labelFor: 'time-format-select',
           extra: html`<div id="time-format-error" class="form-error" role="alert" hidden></div>`,
           control: html`<select class="form-input" id="time-format-select" aria-describedby="formats-household-hint time-format-error">
-            <option value="24h" ?selected=${preferences.time_format === '24h'}>24 ${t('settings.timeFormatHours')}</option>
+            <option value="24h" ?selected=${preferences.time_format === '24h'}>${`24 ${t('settings.timeFormatHours')}`}</option>
             <option value="12h" ?selected=${preferences.time_format === '12h'}>AM/PM</option>
           </select>`,
         })}

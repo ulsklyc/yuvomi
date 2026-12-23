@@ -196,7 +196,7 @@ export function profileCard(user: SettingsUser, gravatarAvailable: boolean): Mar
             ${settingRowTemplate({
               label: t('settings.usernameLabel'), labelId: 'profile-username-label',
               description: t('settings.usernameFixedHint'), descriptionId: 'profile-username-hint',
-              control: html`<span class="settings-setting-row__value" id="profile-username" aria-labelledby="profile-username-label" aria-describedby="profile-username-hint">@${user?.username || ''}</span>`,
+              control: html`<span class="settings-setting-row__value" id="profile-username" aria-labelledby="profile-username-label" aria-describedby="profile-username-hint">${`@${user?.username || ''}`}</span>`,
             })}
           </div>
         </div>
