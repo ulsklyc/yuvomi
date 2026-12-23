@@ -21,9 +21,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { markupOf } from './lit-markup.js';
-import { readFileSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
 import { stylesheet, elementOf, token, DESKTOP, PHONE } from './css-cascade.js';
+import { readFileSync } from './read-source.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };

@@ -5,11 +5,11 @@
 import { stripTypeScriptTypes } from 'node:module';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { SETTINGS_DOMAINS, SETTINGS_LEAVES } from '../public/settings/registry.ts';
-import { eachRule } from './css-rules.js';
+import { eachRule, rootBody } from './css-rules.js';
 import { keySetDiff } from './i18n-plural-keys.js';
 import { withoutHtmlComments, withoutBlockComments, withoutCommentsKeepingLines } from './source-text.js';
 import { distPrecache, isPrecachedSource, readDist } from './dist-build.js';
@@ -21,6 +21,7 @@ import { lateModalCalls } from './late-modal-close.js';
 import { reloadsAfterWrite } from './reload-after-write.js';
 import { pageEntries, pageSourceFiles, pageSource, overviewBuildSource, healthSource, formerPageName, settingsLeafSource, settingsShellSource, routerAsOne, routerFiles, routerSource, settingsStyles } from './page-files.js';
 import { appSourceAsJs, appSourceDirs, appSources } from './app-sources.js';
+import { readFileSync } from './read-source.js';
 
 // A page cut into a folder (`public/pages/<module>/`, phase 4 C) still answers to its old
 // name: `read('../public/pages/<module>.js')` returns the whole folder as one text.
@@ -7557,7 +7558,7 @@ test('dark-mode token blocks stay in sync between @media and [data-theme="dark"]
 
 test('phase 1 defines synchronized surface roles for readable work areas', () => {
   const tokens = read('../public/styles/tokens.css');
-  const rootBlock = tokens.match(/:root\s*\{([\s\S]*?)\n\}/);
+  const rootBlock = rootBody(tokens);
   const mediaBlock = darkSchemeBlock(tokens);
   const attrBlock = darkAttrBlock(tokens);
 
@@ -7565,7 +7566,7 @@ test('phase 1 defines synchronized surface roles for readable work areas', () =>
   assert.ok(mediaBlock, 'expected a prefers-color-scheme dark block');
   assert.ok(attrBlock, 'expected a [data-theme="dark"] block');
 
-  const root = parseTokenMap(rootBlock[1]);
+  const root = parseTokenMap(rootBlock);
   const media = parseTokenMap(mediaBlock[1]);
   const attr = parseTokenMap(attrBlock[1]);
   // Die beiden `--app-backdrop-*-strength` standen hier bis R18 (2026-10-07):
@@ -7825,13 +7826,13 @@ test('calendar draws its gutter from the shared page token and compacts weekday 
 // einem Modul wuerde die Familienregel unterlaufen, ohne dass es ein Paar gibt.
 test('module accent families stay pairwise distinct and every module draws from one', () => {
   const tokens = read('../public/styles/tokens.css');
-  const rootBlock = tokens.match(/:root\s*\{([\s\S]*?)\n\}/);
+  const rootBlock = rootBody(tokens);
   const darkBlock = darkAttrBlock(tokens);
 
   assert.ok(rootBlock, 'expected a :root token block');
   assert.ok(darkBlock, 'expected a [data-theme="dark"] block');
 
-  for (const [theme, block] of [['light', rootBlock[1]], ['dark', darkBlock[1]]]) {
+  for (const [theme, block] of [['light', rootBlock], ['dark', darkBlock[1]]]) {
     const values = parseTokenMap(block);
     const families = [...values.entries()].filter(([name]) => name.startsWith('--_family-'));
     assert.ok(
@@ -7849,7 +7850,7 @@ test('module accent families stay pairwise distinct and every module draws from 
     }
   }
 
-  const rootValues = parseTokenMap(rootBlock[1]);
+  const rootValues = parseTokenMap(rootBlock);
   for (const [name, value] of rootValues) {
     if (!name.startsWith('--module-')) continue;
     assert.match(
@@ -7941,12 +7942,12 @@ function compositeColor(foreground, background) {
 
 test('text/surface token pairs meet WCAG AA 4.5:1 in both themes', () => {
   const tokens = read('../public/styles/tokens.css');
-  const rootBlock = tokens.match(/:root\s*\{([\s\S]*?)\n\}/);
+  const rootBlock = rootBody(tokens);
   const darkBlock = darkAttrBlock(tokens);
   assert.ok(rootBlock, 'expected a :root token block');
   assert.ok(darkBlock, 'expected a [data-theme="dark"] block');
 
-  const light = parseTokenMap(rootBlock[1]);
+  const light = parseTokenMap(rootBlock);
   const dark = new Map(light);
   for (const [k, v] of parseTokenMap(darkBlock[1])) dark.set(k, v);
 
@@ -8021,10 +8022,10 @@ const COPAIR_CATEGORY = new Map([
 
 test('jede Regel, die Farbe UND Untergrund setzt, haelt ihr eigenes Paar', () => {
   const tokens = read('../public/styles/tokens.css');
-  const rootBlock = tokens.match(/:root\s*\{([\s\S]*?)\n\}/);
+  const rootBlock = rootBody(tokens);
   const darkBlock = darkAttrBlock(tokens);
   assert.ok(rootBlock && darkBlock, 'expected :root and [data-theme="dark"] token blocks');
-  const light = parseTokenMap(rootBlock[1]);
+  const light = parseTokenMap(rootBlock);
   const dark = new Map(light);
   for (const [k, v] of parseTokenMap(darkBlock[1])) dark.set(k, v);
 
@@ -9065,11 +9066,11 @@ test('module accents stay readable as text on the page background in both themes
   // Theme lagen sechs Farben darunter (Settings-Audit 2026-07-27: 4.13:1 bei
   // "Kanal hinzufuegen", 4.20:1 bei "Aus Kontakten importieren").
   const tokens = read('../public/styles/tokens.css');
-  const rootBlock = tokens.match(/:root\s*\{([\s\S]*?)\n\}/);
+  const rootBlock = rootBody(tokens);
   const darkBlock = darkAttrBlock(tokens);
   assert.ok(rootBlock && darkBlock, 'expected :root and [data-theme="dark"] token blocks');
 
-  const light = parseTokenMap(rootBlock[1]);
+  const light = parseTokenMap(rootBlock);
   const dark = new Map(light);
   for (const [k, v] of parseTokenMap(darkBlock[1])) dark.set(k, v);
 
@@ -9110,10 +9111,10 @@ function localModuleAccent(src) {
 
 function themeTokenMaps() {
   const tokens = read('../public/styles/tokens.css');
-  const rootBlock = tokens.match(/:root\s*\{([\s\S]*?)\n\}/);
+  const rootBlock = rootBody(tokens);
   const darkBlock = darkAttrBlock(tokens);
   assert.ok(rootBlock && darkBlock, 'expected :root and [data-theme="dark"] token blocks');
-  const light = parseTokenMap(rootBlock[1]);
+  const light = parseTokenMap(rootBlock);
   const dark = new Map(light);
   for (const [k, v] of parseTokenMap(darkBlock[1])) dark.set(k, v);
   return { light, dark };
@@ -10753,12 +10754,12 @@ test('wireTablist scrolls only its own bar, never via scrollIntoView (#565)', ()
 
 test('priority badges and meal labels meet WCAG AA contrast in both themes', () => {
   const tokens = read('../public/styles/tokens.css');
-  const rootBlock = tokens.match(/:root\s*\{([\s\S]*?)\n\}/);
+  const rootBlock = rootBody(tokens);
   const darkBlock = darkAttrBlock(tokens);
   assert.ok(rootBlock, 'expected a :root token block');
   assert.ok(darkBlock, 'expected a [data-theme="dark"] block');
 
-  const light = parseTokenMap(rootBlock[1]);
+  const light = parseTokenMap(rootBlock);
   const dark = new Map(light);
   for (const [key, value] of parseTokenMap(darkBlock[1])) dark.set(key, value);
 
@@ -10795,8 +10796,8 @@ test('priority badges and meal labels meet WCAG AA contrast in both themes', () 
 // Huerde), und keiner ist der Akzent.
 test('R19: Mahlzeittoene sind vier Toene, und keiner ist der Akzent', () => {
   const tokens = read('../public/styles/tokens.css');
-  const rootBlock = tokens.match(/:root\s*\{([\s\S]*?)\n\}/);
-  const light = parseTokenMap(rootBlock[1]);
+  const rootBlock = rootBody(tokens);
+  const light = parseTokenMap(rootBlock);
   const dark = new Map(light);
   for (const [key, value] of parseTokenMap(darkAttrBlock(tokens)[1])) dark.set(key, value);
   const meals = ['--meal-breakfast', '--meal-lunch', '--meal-dinner', '--meal-snack'];
@@ -22424,9 +22425,9 @@ test('die offene Auswahlliste traegt Flaeche und Farbschema des Themes (#2022)',
   const tokensCss = readFileSync(new URL('../public/styles/tokens.css', import.meta.url), 'utf8');
   const decl = (body, prop) => body.match(new RegExp(`(?:^|[;{\\s])${prop}\\s*:\\s*([^;]+)`))?.[1].trim();
 
-  const baseRoot = [...eachRule(tokensCss)].find((rule) => rule.at.length === 0 && rule.selector.trim() === ':root');
+  const baseRoot = rootBody(tokensCss);
   assert.ok(baseRoot, 'die Basisregel `:root` in tokens.css wurde nicht gefunden');
-  assert.equal(decl(baseRoot.body, 'color-scheme'), 'light',
+  assert.equal(decl(baseRoot, 'color-scheme'), 'light',
     'die Basis von tokens.css nennt ihr Farbschema nicht (`color-scheme: light`)');
 
   for (const [name, block] of [['System-Dark', darkSchemeBlock(tokensCss)], ['data-theme="dark"', darkAttrBlock(tokensCss)]]) {

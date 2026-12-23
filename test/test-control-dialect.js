@@ -55,7 +55,7 @@
  */
 
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
@@ -63,6 +63,8 @@ import test from 'node:test';
 import { eachRule } from './css-rules.js';
 import { componentSource, pageSourceFiles, pageSource } from './page-files.js';
 import { appSources } from './app-sources.js';
+import { readFileSync } from './read-source.js';
+import { isStylePart } from '../scripts/build/css-parts.ts';
 
 const REPO = fileURLToPath(new URL('..', import.meta.url));
 const PUBLIC = join(REPO, 'public');
@@ -102,8 +104,9 @@ const JS_PAGES = (() => {
   }
   return out;
 })();
+// Ein geschnittenes Blatt zaehlt einmal, als Ganzes: seine Teile stehen in der Quelle seiner Liste.
 const CSS = ALL_FILES
-  .filter((f) => f.endsWith('.css'))
+  .filter((f) => f.endsWith('.css') && !isStylePart(relative(PUBLIC, f).split(sep).join('/')))
   .map((f) => ({ file: relative(REPO, f).split(sep).join('/'), src: readFileSync(f, 'utf8') }));
 
 const lineOf = (src, index) => src.slice(0, index).split('\n').length;
@@ -2633,7 +2636,7 @@ test('D8: kein Moduldialog baut einen Schalter von Hand (role=switch, keine Syst
 // 40-%-Abbild der Zeile und das mitgefuehrte Abbild SortableJS' 80 % - die Zeile
 // stand zweimal halb da, und die Nachbarn federten mit `--ease-glass`.
 test('N3: der Ziehplatz ist ein leerer Schlitz, das Ziehbild deckend, die Kurve ohne Feder', () => {
-  const cssFiles = ALL_FILES.filter((f) => f.endsWith('.css'));
+  const cssFiles = CSS.map(({ file }) => join(REPO, file));
   const ghostRules = [];
   for (const path of cssFiles) {
     for (const rule of eachRule(readFileSync(path, 'utf8'))) {

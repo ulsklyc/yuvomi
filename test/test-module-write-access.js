@@ -38,11 +38,11 @@
 import { markupOf } from './lit-markup.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
 import { withoutCommentsKeepingLines } from './source-text.js';
 import { appSources } from './app-sources.js';
 import { routerSource } from './page-files.js';
+import { readFileSync } from './read-source.js';
 
 // Die Aufgabenseite zieht Web Components mit, die zur Ladezeit von HTMLElement
 // ableiten (Muster aus test-module-readonly-ui.js).

@@ -13,10 +13,11 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { pageSource } from './page-files.js';
 import { birthdayEditor } from './birthdays-harness.js';
 import { select } from './fake-dom.js';
+import { readFileSync } from './read-source.js';
 
 const read = (f) => readFileSync(new URL(`../public/${f}`, import.meta.url), 'utf8');
 const { intervalSentenceHtml } = await import('../public/utils/interval-sentence.ts');

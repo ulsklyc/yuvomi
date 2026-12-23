@@ -8,7 +8,6 @@ process.env.DB_PATH = ':memory:';
 process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'test-secret';
 
 import { DatabaseSync } from 'node:sqlite';
-import { readFileSync } from 'node:fs';
 import { register } from 'node:module';
 import * as nodeAssert from 'node:assert/strict';
 import { openSchemaDb } from './helpers/schema-db.js';
@@ -17,6 +16,7 @@ import { eachRule } from './css-rules.js';
 import { elementOf, px, select, sheet, token } from './css-cascade.js';
 import { element, gestureSession, gestureStyle, overviewMarkup, overviewSession, withGlobals, withStage } from './overview-harness/index.js';
 import { litDocument, markupOf, nodesMarkup } from './lit-markup.js';
+import { readFileSync } from './read-source.js';
 const DASH = sheet('dashboard.css'); // die Kaskade der Uebersicht; die breite Buehne der Sitzungsfaelle (drei Spalten im Raster):
 const OVERVIEW_STAGE = { width: 1440, computed: () => ({ display: 'flex', gridTemplateColumns: '300px 300px 300px' }) };
 

@@ -1,0 +1,443 @@
+/* Part of layout.css, which lists the parts in cascade order. */
+@layer legacy {
+/* ── Das Markensiegel (Block 2, 2026-08-10; ein Gesicht seit 2026-08-17) ──
+ * Yuvomis Ausweisform, abgeleitet aus der Bildmarke (drei transluzente
+ * Kreise mit Sheen): eine kreisrunde Vollton-Scheibe, die die Herkunft eines
+ * Objekts benennt - Flaeche im Familienton, Tinte --color-ink-on-vivid,
+ * Sheen-Lichtkante als Gradient aus --glass-sheen.
+ * KEIN Glas (kein backdrop-filter): der Sheen-Stop kippt in
+ * prefers-reduced-transparency und prefers-contrast mit dem Token auf
+ * transparent, der Fallback ist die flache Vollton-Scheibe.
+ * Einsatzgesetz (Herkunfts-Regel, .impeccable/block2-brief.md): Siegel
+ * stehen an Mischstellen (Suche, Heute wichtig, Widget-Koepfe, Mehr) und
+ * im eigenen Modul genau einmal im Kopf - nie als Dauer-Dekor in den
+ * Listen eines einzelnen Moduls.
+ * Farbe pro Instanz ueber --seal-accent (moduleAccentVar bzw.
+ * var(--module-*)); ohne Angabe erbt das Siegel den aktiven Modul-Akzent.
+ *
+ * HIER STAND EINE 16-%-TOENUNG AUF EINEM PARAMETRISCHEN GRUND (--seal-base),
+ * UND SIE IST ERSATZLOS ENTFALLEN - mit ihr das --vivid-Gesicht, das es
+ * daneben gab. Der Rueckbau ist die Verallgemeinerung der Widget-Kopf-Kur vom
+ * selben Tag: dark-chroma.mjs hat gemessen, dass eine Beimischung im Dark fast
+ * nur AUFHELLT (Buntheit 4-8 von 24-73 des Volltons), also gerade nicht das
+ * traegt, wofuer das Siegel da ist. Im Light ist der Befund noch schaerfer und
+ * er stand im Mehr-Blatt: Notizen, Dokumente und Inventar teilen sich die
+ * Familie „records", und bei 16 % war ihr Scheibengrund BITWEISE derselbe
+ * (#E1E4EA) - die Toenung loeschte genau den Unterschied, den sie zeigen soll.
+ * Der Kommentar der Kachelreihe hatte den Satz schon: zwei Siegel-Gesichter
+ * auf einem Board waeren zwei Wahrheiten. Es gibt jetzt eines.
+ *
+ * GEMESSEN UEBER ALLE NEUN FAMILIENTOENE, Glyph gegen Scheibe, und zwar an der
+ * UNGUENSTIGSTEN Stelle: unter dem Sheen, wo 16 % Weiss den Ton aufhellen und
+ * eine helle Tinte am wenigsten traegt. Light 3,65-5,18:1, Dark 7,42-12,24:1 -
+ * ueberall ueber der 3:1-Grafikschwelle. Ohne den Sheen liegt der Light-Bereich
+ * bei 5,04-7,17:1; die Spanne dazwischen ist der Preis des Materials, und er
+ * ist bezahlt. */
+.module-seal {
+  --seal-accent: var(--module-accent, var(--color-accent));
+  --seal-icon: var(--icon-md);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: var(--target-sm);
+  height: var(--target-sm);
+  border-radius: var(--radius-full);
+}
+
+/* ── DAS MATERIAL EINER MARKE, EINMAL ──
+ * Die Vollton-Regel (DESIGN.md, Colors) sagt: was eine Identitaet NENNT,
+ * traegt seine Farbe im Vollton. Das Siegel war der erste Traeger dieser
+ * Regel; die Modulseiten hatten daneben sieben eigene Marken in der
+ * zurueckgenommenen BLASSEN Fassung - 16-%-Waschung im Grund, dieselbe Farbe
+ * blass darueber. Genau die Bauart, die `--vivid` und `--seal-base` gekostet
+ * hat, nur unter anderen Klassennamen; der Guard von damals nannte eine
+ * Klasse, nicht die Regel, und hat sie deshalb nie gesehen.
+ *
+ * WARUM ZWEI SELEKTOREN UND NICHT EINE KLASSE: das Siegel besitzt seine
+ * GEOMETRIE (Scheibe, drei Groessenrollen). Die Marken einer Modulseite haben
+ * ihre eigene - 42px-Quadrat auf der Dokumentenkarte, 40px-Scheibe im
+ * Widget - und borgen nur die HAUT. Eine gemeinsame Regel statt zweier Kopien,
+ * damit der Sheen und die Tinte nicht auseinanderlaufen koennen; getrennte
+ * Geometrie, damit keine Flaeche ihre Form aendern muss, um Farbe zu tragen.
+ *
+ * `--seal-accent` ist der einzige Parameter. Wer eine andere Quelle fuehrt
+ * (Kategorie, Termin, Mitglied), setzt sie dort - siehe die Fundstellen in
+ * contacts.css, documents.css, settings.css, split-expenses.css. */
+.module-seal,
+.vivid-mark {
+  background:
+    linear-gradient(to bottom, var(--glass-sheen), transparent 55%),
+    var(--seal-accent);
+  color: var(--color-ink-on-vivid);
+}
+
+.vivid-mark {
+  --seal-accent: var(--module-accent, var(--color-accent));
+}
+
+.module-seal svg {
+  width: var(--seal-icon);
+  height: var(--seal-icon);
+}
+
+/* ── EINE HAND FÜR ALLE MODULZEICHEN ──
+ * Wo ein Modul sich zu erkennen gibt - Siegel, Leiste, Sidebar, Mehr-Blatt,
+ * Modul-Liste in den Einstellungen -, zeichnet dieselbe Strichstärke,
+ * unabhängig davon, ob das Zeichen aus Yuvomis eigenem Satz (nav-icons.js, 1.6
+ * auf viewBox 24) oder aus Lucide (2 auf viewBox 24) kommt. Ohne
+ * `non-scaling-stroke` skaliert der Strich mit der Zeichengröße, und dieselbe
+ * Zahl bedeutete dann in jeder Größe etwas anderes: genau daran hing die
+ * bisherige Übereinstimmung (siehe --icon-stroke). CSS schlägt das
+ * `stroke-width`-Attribut, das beide Bibliotheken setzen - deshalb reicht diese
+ * eine Regel für beide Hände.
+ *
+ * DER SELEKTOR IST EINE MARKE AM ZEICHEN, KEINE LISTE VON ORTEN. Er war eine
+ * Liste (`.module-seal svg, .nav-item__icon, .more-item__icon`), und eine Liste
+ * hätte mit jedem neuen Ort eine Zeile gebraucht - die Modul-Liste der
+ * Einstellungen war der erste, der sie schon nicht mehr hatte. `moduleIconEl`
+ * und `moduleIconHTML` hängen `.module-glyph` an JEDES Zeichen, das sie
+ * ausgeben, den Lucide-Rückfall eingeschlossen (`lucide.createIcons()`
+ * übernimmt die Klassen des Platzhalters auf das erzeugte <svg>). Die beiden
+ * Nav-Selektoren bleiben daneben stehen: die Sidebar-Suche baut ihr Zeichen als
+ * rohen Lucide-Platzhalter, gehört aber in dieselbe Leiste.
+ *
+ * SEIT R21 (Critique 2026-10-21, D4) GILT DIE HAND FUER JEDES ZEICHEN, nicht
+ * nur fuer die Modulzeichen: `.lucide` (jedes von `createIcons()` erzeugte
+ * <svg>) und die eigenen Terminzeichen (`.event-icon--custom`) stehen in
+ * derselben Liste. Gemessen standen vorher 9 (mobil) bis 12 (Laptop)
+ * gerenderte Strichstaerken zwischen 1,0 und 4,7px nebeneinander - Lucide
+ * skaliert seine 2 mit der Groesse, ein 12px-Zeichen zeichnete 1,0px, ein
+ * 24px-Zeichen 2,0px.
+ *
+ * `vector-effect` STEHT AN DEN STRICHEN, NICHT AM <svg>. Die Eigenschaft gilt
+ * fuer Grafikelemente und wird nicht vererbt; am Wurzelelement, wo sie bis
+ * R21 stand, wirkte sie nie (gemessen: `none` auf jedem Pfad). Die
+ * Modulzeichen zeichneten deshalb skaliert - 1.5 auf viewBox 24 sind bei
+ * 16px 1,0px. `stroke-width` dagegen erbt und bleibt am Behaelter.
+ * Guard: test:frontend-audit, "Strich der Modulzeichen". */
+.lucide,
+.module-glyph,
+.nav-item__icon,
+.more-item__icon,
+.event-icon--custom {
+  stroke-width: var(--icon-stroke);
+}
+
+.lucide *,
+.module-glyph *,
+.nav-item__icon *,
+.more-item__icon *,
+.event-icon--custom * {
+  vector-effect: non-scaling-stroke;
+}
+
+/* Kleine Rolle: Inline-Siegel in Koepfen und Sektionszeilen. */
+.module-seal--sm {
+  width: var(--space-6);
+  height: var(--space-6);
+}
+
+/* HIER STAND `.module-seal--vivid`. Die Variante hat die Regel gewonnen, statt
+ * neben ihr zu bestehen: sie war fuer die eine umgekehrte Flaeche der App
+ * gedacht (der Toast, in beiden Themes die Umkehrung der Seite), hat dann den
+ * Widget-Kopf und die Kennzahl-Kacheln bekommen und am Ende gab es zwei
+ * Gesichter fuer eine Rolle. Der Vollton steht jetzt in der Basisregel, die
+ * Variante ist gestrichen - inklusive `--seal-base`, dem Parameter, den nur
+ * die Toenung brauchte. Was bleibt, ist ihre Messung: Glyph auf Scheibe
+ * 5,1-9,8:1 in beiden Themes ueber alle neun Familientoene.
+ * Der Sheen bleibt, er ist der Materialbeweis - dasselbe Licht wie auf dem FAB. */
+
+/* ── Kopfrolle: das Siegel als ABSENDER des Moduls ──
+ * Die zweite der beiden Groessenrollen des Briefs (Listenzeile, Modulkopf).
+ *
+ * WARUM GENAU HIER EINES UND SONST KEINES: die Herkunfts-Regel zeigt Herkunft
+ * nur, wo sie nicht selbstverstaendlich ist. In den Listen eines Moduls ist sie
+ * das - dort spraeche ein wiederholtes Siegel den Modul-Tint ueber die
+ * etablierten Elemente (Gesundheit trug vorher 14 Vorkommen, Dokumente null).
+ * Im Kopf ist es der Absender: einmal, neben dem Seitentitel, wie die Marke auf
+ * einem Briefkopf.
+ *
+ * ES GEHOERT DER SHELL, NICHT DEM MODUL. Angehaengt wird es von
+ * `wireCollapsingHeader` (utils/collapsing-header.ts) - derselbe Ort, der den angedockten
+ * Titel anlegt, und aus demselben Grund: der Kopf ist die eine Komponente, die
+ * alle Module teilen, und ein Opt-in, das jedes Modul selbst setzen muesste,
+ * fehlt beim naechsten.
+ *
+ * HIER STAND SEIN EIGENER GRUND (--seal-base: --color-bg), weil die Toenung
+ * auf dem Seitengrund sonst bei 1,06:1 lag. Mit dem Vollton hat das Siegel
+ * ueberhaupt keinen Grund mehr, gegen den es mischt - der Ton IST die Flaeche,
+ * und die Pro-Hintergrund-Frage stellt sich fuer die Scheibe nicht mehr,
+ * sondern nur noch fuer die Tinte darauf (--color-ink-on-vivid, gemessen).
+ *
+ * DAS SIEGEL NIMMT DEN RANG SEINES TITELS AN. Die beiden Schnitte des
+ * Canonical Page Head (Large Title 34 / Inline 22, typography.css) haben hier
+ * ihre Entsprechung in EINEM Wertepaar am Kopf: --seal-head-size /
+ * --seal-head-icon. Deshalb steht die Groesse nicht am Siegel, sondern an der
+ * Leiste - so entscheidet ueber den Rang genau eine Stelle, und die drei
+ * Zustaende unten sind dieselben drei, die typography.css fuehrt. */
+.module-seal--head {
+  /* Der Rang kommt von der Leiste, in der das Siegel steht. Der Fallback ist
+   * der Inline-Rang und gilt fuer den zweiten Traeger dieser Rolle: die
+   * Kuechen-Leiste, die nach der Leisten-Regel selbst die Kopf-Navigation ist
+   * und deshalb ihren Absender fuehrt (sub-tabs.css). */
+  width: var(--seal-head-size, var(--space-6));
+  height: var(--seal-head-size, var(--space-6));
+  --seal-icon: var(--seal-head-icon, var(--icon-md));
+  transition:
+    width var(--duration-sm) var(--ease-out),
+    height var(--duration-sm) var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .module-seal--head {
+    transition: none;
+  }
+}
+
+/* ── More-Item: Modulzeile (Siegel · Name · Badge · Pfeil) ──
+ * Die Zeile der iOS-Einstellungen: das Vollton-Siegel vorn nennt das Modul,
+ * der Name steht in der Lesegroesse der App auf EINER Zeile, Zaehlbadge und
+ * Pfeil sitzen am Ende. Die ganze Zeile ist das Ziel.
+ *
+ * 44px, NICHT 48 (R23, Entscheidung S8/S9): die Zeilen stehen IN EINER REIHE
+ * (Zielgroessen-Regel, tokens.css §11b: dort gilt WCAG 2.5.8, die Reihe traegt
+ * ihre Dichte gemeinsam) - die 48px von `--target-base` am Finger sind das
+ * Mass fuer ein FREISTEHENDES Ziel. 44 ist das Mass der Listen in Apples
+ * Einstellungen: Mulde (32px) plus 6px Polster je Seite. Mit 48 stand Budget
+ * bei 390x844 61px unter der Falz, jetzt im Bild. */
+.more-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-block-size: calc(var(--target-sm) + 2 * var(--space-1h));
+  padding: var(--space-1h) var(--space-2) var(--space-1h) var(--space-3);
+  color: var(--color-text-primary);
+  text-decoration: none;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background-color var(--transition-fast);
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Die Trennlinie beginnt an der TEXTKANTE, nicht an der Zeilenkante (iOS):
+ * Siegel stehen frei untereinander, die Namen sind getrennt. Polster vorn plus
+ * Siegel plus Fuge. */
+.more-item + .more-item::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: calc(var(--space-3) + var(--target-sm) + var(--space-3)) 0;
+  block-size: 1px;
+  background-color: var(--color-border-subtle);
+}
+
+/* Gedrueckt wird die ZEILE: eine Flaeche, kein Schrumpfen - in einer Liste
+ * stuende eine skalierte Zeile neben ihren Trennlinien. */
+.more-item:active {
+  background-color: var(--color-surface-hover);
+}
+
+/* Nur an einem echten Zeiger. Ohne die Abfrage blieb die zuletzt angetippte
+ * Zeile nach dem Tap auf --color-surface-hover stehen und behauptete "du bist
+ * hier", waehrend aria-current auf einer anderen lag - zwei widersprechende
+ * Ortsangaben, eine davon ein Rest (Critique 2026-08-13). */
+@media (hover: hover) {
+  .more-item:hover {
+    background-color: var(--color-surface-elevated-hover);
+  }
+}
+
+/* Zählbadge: was in diesem Modul wartet - am Zeilenende vor dem Pfeil, wie
+ * die Zahl in den iOS-Einstellungen. */
+.more-item__badge {
+  min-width: 20px;
+  padding-inline: var(--space-1h);
+  border-radius: var(--radius-full);
+  font-size: var(--type-caption);
+  font-weight: var(--font-weight-semibold);
+  line-height: 20px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  /* NEUTRAL, obwohl das Mehr-Blatt eine Mischstelle ist: die Herkunft nennt in
+   * dieser Zeile bereits das Zeichen in der Mulde davor. Die ZAHL nennt keine -
+   * sie zaehlt (Skalen-Regel, Gegenrichtung). */
+  background-color: var(--color-fill-well);
+  color: var(--color-text-secondary);
+}
+
+.more-item__chevron {
+  width: var(--icon-md);
+  height: var(--icon-md);
+  flex-shrink: 0;
+  color: var(--color-text-tertiary);
+}
+
+.more-item[aria-current="page"] {
+  color: var(--color-accent);
+}
+
+/* DAS MODULZEICHEN IN EINER LISTE IST DIE MULDE DER SEITENLEISTE (R23, D9).
+ * Hier stand bis R23 die Vollton-Scheibe des Markensiegels: dasselbe Modul
+ * hatte in der Seitenleiste eine getoente Mulde, im Mehr-Blatt eine Vollton-
+ * Scheibe, in der Kapsel das nackte Zeichen und in den Einstellungen eine
+ * Verlaufskachel - vier Formen fuer eine Bedeutung (Critique S-P2-2, G6-4).
+ * Eine Liste antwortet auf "wohin", nicht auf "woher": der Vollton bleibt den
+ * Absendern (Seitenkopf-Siegel, Widget, Palette), die Listen tragen die Mulde.
+ * Dieselbe Geste wie `.nav-sidebar .nav-item__icon-well`: 8 % Tinte im Grund
+ * (hell vertieft, dunkel gehoben), die Vertiefung eines Felds, das Zeichen im
+ * Modulton. 32px in einer 48px-Zeile - das Verhaeltnis der iOS-Einstellungen
+ * (29 in 44); das Zeichen 20px, wie 18 in der 26px-Mulde der Seitenleiste. */
+.more-item__icon-well {
+  display: grid;
+  place-items: center;
+  width: var(--target-sm);
+  height: var(--target-sm);
+  flex-shrink: 0;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--color-text-primary) var(--tint-wash), transparent);
+  box-shadow: var(--glass-inset-input);
+  color: var(--item-module-accent, var(--color-text-secondary));
+}
+
+/* Aktives Modul (Sheet auf dieser Route geöffnet): Akzent-Ring am Siegel
+ * plus Akzent-Name - zwei Kanaele, keiner davon nur Farbe der Flaeche. */
+.more-item[aria-current="page"] .more-item__icon-well {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.more-item__icon {
+  width: var(--icon-lg);
+  height: var(--icon-lg);
+  flex-shrink: 0;
+}
+
+/* Der Name: Lesegroesse, eine Zeile. In der Zeile hat er die ganze Breite
+ * zwischen Siegel und Pfeil (rund 250px bei 390) - „Haushaltshilfe" bricht
+ * nicht mehr, und ein ueberlanger Name eines Erweiterungsmoduls endet in
+ * einer Ellipse statt die Zeile zu sprengen. */
+.more-item__label {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  font-size: var(--type-body);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--line-height-tight);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.more-item[aria-current="page"] .more-item__label {
+  font-weight: var(--font-weight-semibold);
+}
+
+/* ── More-Sheet Divider: trennt Modul-Raster von der System-Reihe ──
+ * Seit die Bereichskoepfe weg sind, ist diese Haarlinie die EINZIGE Zaesur im
+ * Blatt - vorher lag sie zwischen zwei ohnehin verschiedenen Bloecken und
+ * durfte flach anliegen. Der Abstand ist deshalb ihr Auftrag, nicht ihr Rand:
+ * ohne ihn stossen die Kachelreihe und die Systemreihe im selben Rhythmus
+ * aneinander wie zwei Kachelreihen untereinander. */
+.more-sheet__divider {
+  height: 1px;
+  background-color: var(--color-border-subtle);
+  margin-block: var(--space-2h);
+}
+
+/* Der feste Fuss des Blatts (R21 S7): Trennlinie und Systemreihe stehen
+ * unter dem scrollenden Koerper und schrumpfen nie - sie sind immer zu sehen. */
+.more-sheet__foot {
+  flex-shrink: 0;
+}
+
+/* ── System-Reihe: Einstellungen | Hilfe | Änderungen | Abmelden ──
+ * Dieselben vier Spalten wie das Modul-Raster darueber, damit das Blatt EINE
+ * Matrix ist und nicht zwei Raster mit verschiedenen Massen. Getrennt wird
+ * ueber Material, nicht ueber Geometrie: die Module tragen Kasten und farbiges
+ * Siegel, diese vier stehen monochrom auf blankem Grund.
+ * Die Spaltenzahl kommt aus der Besetzung (shell/router/more-sheet.ts setzt --more-system-cols),
+ * weil Einstellungen ein abschaltbares Modul ist und drei Ziele in vier Spalten
+ * eine Luecke lassen, die wie ein fehlendes Element aussieht. */
+.more-sheet__system {
+  display: grid;
+  grid-template-columns: repeat(var(--more-system-cols, 4), minmax(0, 1fr));
+  gap: var(--space-1h);
+}
+
+/* System-Item: Icon-über-Label, monochrom — leichter als die farbigen
+ * Modul-App-Icons, klar als „Meta/System" lesbar. */
+.more-action {
+  position: relative; /* Anker für den Update-Punkt (.nav-dot, #490) */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  /* Ohne Innenrand in der Breite (R22 S10, aus S9): bei 375px blieben dem
+   * Wort 69px, „Einstellungen" braucht in 11px rund 72 - es brach als
+   * „Einstel-lungen". Die Spalte selbst ist der Abstand (Raster-Gap); die
+   * Druckflaeche bleibt so breit wie die Spalte. Unter ~360px trennt das Wort
+   * weiter an der Silbe, wie die Modulkacheln darueber. */
+  padding: var(--space-1h) 0;
+  /* Konzentrisch zum Blatt: die Systemzeile schliesst es unten ab, dort
+   * stehen 16px Polster - 26px minus 16px. */
+  border-radius: calc(var(--radius-xl) - var(--space-4));
+  background-color: transparent;
+  color: var(--color-text-secondary);
+  text-decoration: none;
+  border: none;
+  cursor: pointer;
+  font-family: inherit;
+  text-align: center;
+  min-height: var(--target-base);
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.more-action:active {
+  background-color: var(--color-surface-hover);
+  transform: scale(var(--press-scale-sm));
+}
+
+/* Aktives System-Ziel (z. B. Einstellungen offen) markieren. */
+.more-action[aria-current="page"] {
+  color: var(--color-accent);
+  font-weight: var(--font-weight-semibold);
+}
+
+.more-action__icon {
+  width: var(--icon-lg);
+  height: var(--icon-lg);
+  flex-shrink: 0;
+  color: var(--color-text-tertiary);
+}
+
+.more-action[aria-current="page"] .more-action__icon {
+  color: var(--color-accent);
+}
+
+/* Wortgleich .more-item__label: dieselbe Spaltenbreite, dieselbe Sprache,
+ * dieselbe Antwort. „Einstellungen" ist mit 13 Zeichen fast so lang wie
+ * „Haushaltshilfe" und braucht dieselbe Trennung, nicht eine zweite Regel.
+ * OHNE die reservierte zweite Zeile: die System-Ziele sind EINE Reihe, und
+ * innerhalb einer Reihe gleicht das Raster die Hoehen ohnehin an. Was die
+ * Kacheln oben brauchen (fluchtende Kanten ueber mehrere Reihen), gaebe hier
+ * nur leere Hoehe. */
+.more-action__label {
+  font-size: var(--type-micro);
+  font-weight: var(--font-weight-medium);
+  line-height: 1.15;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  hyphens: auto;
+  hyphenate-limit-chars: 6 4 4;
+  -webkit-hyphenate-limit-before: 4;
+  -webkit-hyphenate-limit-after: 4;
+  overflow-wrap: anywhere;
+}
+
+}

@@ -22,7 +22,6 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -32,6 +31,7 @@ import { PERSISTENT_TOAST_SELECTOR } from '../public/utils/toast-surface.ts';
 import { eachRule } from './css-rules.js';
 import { appSources } from './app-sources.js';
 import { routerSource } from './page-files.js';
+import { readFileSync } from './read-source.js';
 
 const box = (top, left, width, height) => ({
   top, left, width, height, right: left + width, bottom: top + height,

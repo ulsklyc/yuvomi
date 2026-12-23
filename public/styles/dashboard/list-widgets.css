@@ -1,0 +1,833 @@
+/* Part of dashboard.css, which lists the parts in cascade order. */
+@layer legacy {
+/* --------------------------------------------------------
+ * EIN ZEILENGERUEST FUER ALLE LISTEN-KACHELN (Critique DW 2026-10-26, DW-P1-4)
+ *
+ * Gemessen (1440, Seed) standen in einem Raster neun Zeilen-Dialekte: Titel
+ * 15/600 (Aufgaben, Termine, Geburtstage, Belohnungen), 16/600 (Vorrat),
+ * 16/500 (Schichtplan), 17/600 (Familie), 15/400 (Einkauf); Fuehrung 5 bis
+ * 40px; Trenner als Haarlinie mit Radius (sie bog an beiden Enden hoch,
+ * DW-P3-1), ohne Radius oder gar nicht; Zeilen 44 bis 83px hoch; und keine
+ * antippbare Zeile quittierte den Druck. Das Auge musste je Kachel neu
+ * lernen, wo Name, Zeit und Wer stehen.
+ *
+ * JETZT IST ES DIE GETEILTE ZEILE (`.list-row`, list-row.css), mit ihren
+ * Rollen: Name 16/500, Metazeile 13, eine Fuehrung von 32px, eine Endzone.
+ * Kein Nachbau daneben - die Abweichungen der Kachel stehen hier und nur hier:
+ *
+ * - DER TRAEGER IST DIE KACHEL. `.widget__rows` traegt nur `.row-divided`
+ *   (Haarlinie per `+`-Kombinator) und reicht bis an die Kartenkanten, wie die
+ *   Zeilen des Heute-Blatts: Druck- und Hoverflaeche laufen ueber die ganze
+ *   Breite, die Karte schneidet sie an ihrem Radius. Der Einzug der Zeile ist
+ *   der der Karte (16, `--space-4`): Siegel im Kopf und Fuehrung der Zeilen
+ *   stehen an derselben Kante.
+ * - DICHTER ALS IM MODUL: 4px Polster oben und unten, Mindesthoehe 52px
+ *   (`--target-lg` + `--space-1`) - eine Zeile mit Name und Metazeile misst
+ *   52-53px, eine einzeilige dieselben 52. Im Modul sind es 64; die Kachel
+ *   ist eine Vorschau, und vier Zeilen mehr je Schirm sind ihr Zweck.
+ * - DIE METAZEILE BRICHT NICHT UM: Tag, Zeit und Ort stehen in EINER Zeile
+ *   mit Ellipse ("Heute · 17:00 · Sportplatz West"); ein Termin war am
+ *   Telefon dreizeilig, weil das Tagesetikett eine eigene Zeile nahm.
+ * - DRUCK nur, wo die Zeile ein Ziel ist (`[role="button"]`, `a`): der
+ *   Press-Baustein in list-row.css greift dort von selbst; eine reine
+ *   Auskunftszeile (Familie, Belohnungsstand) zeigt auch keinen Hover.
+ * -------------------------------------------------------- */
+.widget__rows {
+  margin: 0 calc(-1 * var(--space-4));
+  padding: 0;
+  list-style: none;
+}
+
+/* HOEHE WIRD INHALT (U14). Eine Liste bringt die Zeilen mit, die sie geladen,
+ * aber in ihrer Groesse nicht gezeigt hat (`data-fill-row`); sie stehen erst,
+ * wenn die Packung der Kachel die Hoehe dafuer zuteilt (`applyRowFill` setzt
+ * `data-fill-on`). Ohne Bewegung: sie stehen im ersten Bild schon da, wo sie
+ * hingehoeren - ein Ankommen ist es nur nach einem stillen Abgleich, und das
+ * zeigt `expandIn` wie jede neue Zeile. "+N weitere" zaehlt herunter und geht,
+ * wenn alles steht (`data-fill-gone`). */
+.dashboard .widget [data-fill-row]:not([data-fill-on]),
+.dashboard .widget [data-fill-group]:not([data-fill-on]),
+.dashboard .widget [data-fill-more][data-fill-gone] {
+  display: none;
+}
+
+.widget__rows > .list-row {
+  min-height: calc(var(--target-lg) + var(--space-1));
+  padding: var(--space-1) var(--space-4);
+}
+
+.widget__rows > .list-row:is([role="button"], a) {
+  cursor: pointer;
+  touch-action: pan-y pinch-zoom;
+  color: inherit;
+  text-decoration: none;
+}
+
+/* Die Karte clippt (Radius) - der Ring rueckt nach innen, statt an den
+ * Kanten beschnitten zu werden (wie die Zeilen des Heute-Blatts). */
+.widget__rows > .list-row:focus-visible {
+  outline-offset: var(--focus-ring-offset-inset);
+}
+
+@media (hover: hover) {
+  .widget__rows > .list-row:not([role="button"], a):hover {
+    background-color: transparent;
+  }
+}
+
+/* Wer dran ist (Aufgaben, Termine): der Avatar-Stapel steht am Zeilenende und
+ * gibt nicht nach - der Name schrumpft, nicht die Gesichter. */
+.widget__rows > .list-row > .avatar-stack {
+  flex: none;
+  margin-inline-start: auto;
+}
+
+.widget__rows .list-row__meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* MIT SPALTEN IST DIE ZEILE EIN TAKT (U1 b). Die Kachel ist so hoch, wie ihre
+ * Zeilen es sagen (`contentSpanRows`: Zahl der Zeilen mal Zeilenhoehe) - dafuer
+ * muss die Zeile eine Hoehe HABEN, nicht nur eine Mindesthoehe: ein Name, der
+ * in einer 330px-Spalte in die zweite Zeile bricht, machte sie 71 statt 52px
+ * hoch, und die Rechnung ging um die Differenz daneben. Der Name steht darum
+ * in EINER Zeile wie die Metazeile darunter - wie in einem Apple-Widget; die
+ * Zeile oeffnet ihr Objekt, dort steht er ganz. Am Telefon bleibt alles, wie
+ * es ist: dort steht jede Kachel in ihrer eigenen Hoehe untereinander.
+ * Ausgenommen sind die zusammengesetzten Zeilen (Belohnungen mit Balken, die
+ * Einkaufsliste mit Artikeln) - die rechnet ihre Kachel selbst. */
+@media (min-width: 768px) {
+  .widget__rows > .list-row:not(.rewards-member, .shopping-widget-list) {
+    block-size: calc(var(--target-lg) + var(--space-1h));
+    min-height: 0;
+  }
+
+  .widget__rows > .list-row:not(.shopping-widget-list) .list-row__name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Dieselbe Regel fuer die Kacheln, die keine Zeilen sind: was ihre Hoehe
+   * bestimmt, haengt an den Daten und an der GROESSE, nicht an der Breite, in
+   * der die Spalte gerade steht (330 bis gut 500px schmal, 680 bis 1030px
+   * breit). Sonst rechnete `contentSpanRows` je Fenster anders. */
+
+  /* Belohnungen: der Satz zum Ziel in einer Zeile (die Zeile oeffnet die
+   * Seite, dort steht er ganz). */
+  .rewards-member .rewards-goal__label:not(.rewards-goal__label--compact) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Notizen: schmal eine Spalte, breit drei - nach der Groesse, nicht nach
+   * der Breite (die Container-Stufen oben gelten weiter am Telefon). Die
+   * Vorschau steht in genau zwei Zeilen: eine kurze Notiz reserviert sie,
+   * eine Liste in Markdown wird nach ihnen abgeschnitten. */
+  .dashboard__grid > .widget-wrapper .notes-grid-widget {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dashboard__grid > :is(.widget-size--2x1, .widget-size--2x2, .widget-size--2x3, .widget-size--2x4,
+    .widget-size--3x1, .widget-size--3x2, .widget-size--3x3, .widget-size--3x4,
+    .widget-size--4x1, .widget-size--4x2, .widget-size--4x3, .widget-size--4x4) .notes-grid-widget {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .dashboard__grid .note-item__content {
+    block-size: 2lh;
+  }
+
+  /* Mahlzeiten: breit hat der Gerichtname in seinem Slot eine Zeile Platz,
+   * schmal (zwei Slots in 330px) zwei - immer genau so viele. */
+  .dashboard__grid .meal-slot__title {
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+  }
+
+  .dashboard__grid > :is(.widget-size--1x1, .widget-size--1x2, .widget-size--1x3, .widget-size--1x4) .meal-slot__title {
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    block-size: 2lh;
+  }
+
+  /* Schnellzugriffe: drei Kacheln je Reihe schmal, sechs breit. */
+  .dashboard__grid .quick-link-row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .dashboard__grid > :is(.widget-size--2x1, .widget-size--2x2, .widget-size--2x3, .widget-size--2x4,
+    .widget-size--3x1, .widget-size--3x2, .widget-size--3x3, .widget-size--3x4,
+    .widget-size--4x1, .widget-size--4x2, .widget-size--4x3, .widget-size--4x4) .quick-link-row {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .dashboard__grid .quick-link-tile {
+    inline-size: auto;
+  }
+
+  /* Fasten schmal: die Knoepfe (und der Uhr-Schalter eines laufenden
+   * Fastens) untereinander statt je nach Breite mal neben-, mal untereinander. */
+  .dashboard__grid > :is(.widget-size--1x1, .widget-size--1x2, .widget-size--1x3, .widget-size--1x4) :is(.fasting-widget__actions, .fasting-clock-switch) {
+    flex-direction: column;
+    align-items: start;
+  }
+
+  .dashboard__grid > :is(.widget-size--1x1, .widget-size--1x2, .widget-size--1x3, .widget-size--1x4) .fasting-clock-switch {
+    align-items: stretch;
+  }
+}
+
+/* Die Fussnote ("+N weitere") und die Faltzeile der beendeten Termine stehen
+ * an der Kante der Namen, nicht an der Kartenkante: sie gehoeren zur Liste. */
+.widget__rows ~ :is(.widget-list-more, .countdown-more, .pantry-widget-more, .waste-widget-more, .rewards-widget__more),
+.event-list__earlier {
+  padding-inline: calc(var(--target-sm) + var(--space-3)) 0;
+}
+
+/* Der Koerper einer Zeilenkachel: oben nur so viel Luft, dass Kopf und erste
+ * Zeile (die ihr eigenes Polster mitbringt) wie im Heute-Blatt stehen. */
+.dashboard .widget > .widget__body--rows {
+  padding-block: var(--space-2) var(--space-3);
+}
+
+/* Aufgaben: der Prioritaetspunkt bzw. der Ring "Begonnen" in der Fuehrung.
+ * Zweite, farbunabhaengige Kodierung (WCAG 1.4.1): hohe Prioritaet = gefuellt +
+ * groesser, niedrige = hohler Ring + kleiner. So unterscheidet auch eine
+ * farbfehlsichtige sehende Person die Dringlichkeit an Form und Groesse, nicht
+ * nur am Farbton. Screenreader lesen zusaetzlich das sr-only-Label. */
+.task-item__priority {
+  display: block;
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: var(--radius-full);
+  box-sizing: border-box;
+}
+
+.task-item__priority--urgent {
+  background-color: var(--color-priority-urgent);
+  width: 11px;
+  height: 11px;
+}
+.task-item__priority--high {
+  background-color: var(--color-priority-high);
+  width: var(--space-2h);
+  height: var(--space-2h);
+}
+.task-item__priority--medium {
+  background-color: transparent;
+  border: 2px solid var(--color-priority-medium);
+}
+.task-item__priority--low {
+  background-color: transparent;
+  border: 1.5px solid var(--color-priority-low);
+  width: 7px;
+  height: 7px;
+}
+
+/* BEGONNEN: DAS ZEICHEN AUS DER AUFGABENLISTE (#1251), nicht eine vierte
+ * Bauart. Gleiche Klassen wie dort (`.task-status-btn--in_progress
+ * --static`), aber tasks.css liegt auf `/` nicht an - shell/router/page-style.ts laedt pro Route
+ * nur das Stylesheet des eigenen Moduls. Deshalb zeichnet diese Regel den Ring
+ * nach, mit denselben Werten wie tasks.css (Groesse --space-5, 2px, Warnfarbe).
+ * Ohne Trefflaeche und ohne Hover: das Zeichen ist hier Auskunft, die Zeile
+ * selbst ist der Knopf. Die Masse stehen hier selbst: oeffnet man eine Aufgabe
+ * aus der Kachel, haengt `ensureTaskStyles()` tasks.css fuer die Sitzung an,
+ * und dessen `.task-status-btn` braechte 44px Trefflaeche samt negativem Rand
+ * mit. */
+.task-item .task-status-btn--in_progress {
+  display: flex;
+  width: var(--space-5);
+  height: var(--space-5);
+  margin-top: 0;
+}
+
+.task-item .task-status-btn--in_progress::after {
+  content: '';
+  width: var(--space-5);
+  height: var(--space-5);
+  border-radius: var(--radius-full);
+  border: 2px solid var(--color-warning);
+  box-sizing: border-box;
+}
+
+.task-item__meta--overdue {
+  color: var(--color-danger);
+  font-weight: var(--font-weight-medium);
+}
+
+.task-item__meta--soon {
+  color: var(--color-soon);
+  font-weight: var(--font-weight-medium);
+}
+
+/* Termine: die Kalenderfarbe als Punkt in der Fuehrung - dasselbe Vokabular
+ * wie der Prioritaetspunkt der Aufgaben daneben. */
+.event-item__bar {
+  display: block;
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: var(--radius-full);
+  background-color: var(--color-accent);
+}
+
+/* "Heute" ist das erste Wort der Metazeile und traegt dort das Gewicht, das
+ * vorher die Pille trug - in der Schrift, nicht in einer Flaeche. */
+.event-item__when--today {
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-semibold);
+}
+
+/* Beendet heute (#1449): der Termin tritt zurueck, ueber die Farbe und nicht
+ * ueber die Deckung (#1230). Der Titel geht auf die Sekundaerstimme, die
+ * Metazeile sagt „Vorbei" statt „Heute" - der Zustand haengt nicht an der
+ * Farbe allein. Die Zeile bleibt antippbar: der Termin ist vorbei, nicht weg. */
+.event-item--ended .event-item__title {
+  color: var(--color-text-secondary);
+}
+
+/* „+N frühere heute": die gefalteten beendeten Termine als ruhige Zahl ueber
+ * den zwei, die noch einzeln stehen - eine Fussnote wie "+N weitere", ohne
+ * eigene Linie (der Traeger darunter hat keine Kante oben). */
+.event-list__earlier {
+  margin: 0 0 var(--space-1);
+  font-size: var(--type-caption);
+  color: var(--color-text-tertiary);
+}
+
+/* --------------------------------------------------------
+ * „Diese Woche" - das Kalender-Widget in 2x1 (renderWeekStrip)
+ *
+ * Sieben Spalten in EINEM Raster: Kopf (Wochentag + Datum) in Zeile 1, je
+ * Band-Spur eine Zeile, die Punkte in der letzten. Der Tag selbst ist ein
+ * leerer Link, der seine ganze Spalte ueberdeckt - das Sichtbare liegt
+ * darueber und laesst den Tipp mit `pointer-events: none` durch. So ist die
+ * Spalte EIN Ziel (rund 48px breit auf 366px, ganze Hoehe), und ein Band
+ * kann ueber mehrere Spalten laufen, ohne einem Tag zu gehoeren.
+ *
+ * Die Zeilen stehen als Inline-`grid-row` am Markup, nicht als
+ * `grid-template-rows: repeat(var(--week-lanes), …)`: bei null Spuren waere
+ * `repeat(0, …)` ungueltig und risse die ganze Deklaration mit.
+ *
+ * Heute ist wie im Monatsraster NUR die Ziffer im gefuellten Akzent-Kreis -
+ * die Stimme einmal, klein. Punkt und Band tragen die freie Terminfarbe und
+ * deshalb den Ring in `--color-text-tertiary` (DESIGN.md, „Der Punkt braucht
+ * einen Ring"): sie sind hier der einzige Traeger der Auskunft.
+ * -------------------------------------------------------- */
+.week-strip {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  column-gap: var(--space-0h);
+  grid-auto-rows: auto;
+}
+
+.week-strip__day {
+  position: relative;
+  border-radius: var(--radius-md);
+  transition: background-color var(--transition-fast);
+}
+
+@media (hover: hover) {
+  .week-strip__day:hover {
+    background-color: var(--color-surface-hover);
+  }
+}
+
+.week-strip__day:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset-inset);
+}
+
+.week-strip__head,
+.week-strip__dots,
+.week-strip__band {
+  position: relative;
+  pointer-events: none;
+}
+
+.week-strip__head {
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-0h);
+  padding-top: var(--space-1h);
+}
+
+.week-strip__weekday {
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-secondary);
+  line-height: 1.2;
+}
+
+.week-strip__date {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--space-6);
+  height: var(--space-6);
+  border-radius: var(--radius-full);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  /* Wie .month-day__number: sonst sitzt die Ziffer im Kreis zu tief (#569). */
+  line-height: 1;
+  color: var(--color-text-primary);
+}
+
+.week-strip__head--today .week-strip__date {
+  background-color: var(--color-accent);
+  color: var(--color-ink-on-vivid);
+  font-weight: var(--font-weight-bold);
+}
+
+.week-strip__band {
+  align-self: start;
+  height: var(--space-1h);
+  margin: var(--space-1) var(--space-0h) 0;
+  border-radius: var(--radius-full);
+  background: var(--dot-color);
+  box-shadow: inset 0 0 0 var(--space-px) var(--color-text-tertiary);
+}
+
+/* Laeuft ueber den Rand des Streifens: das Ende ist offen - gerade Kante bis
+ * an den Rand statt der Rundung, die „hier hoert es auf" sagen wuerde. */
+.week-strip__band--before {
+  margin-inline-start: 0;
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+
+.week-strip__band--after {
+  margin-inline-end: 0;
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.week-strip__dots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-content: flex-start;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-0h) var(--space-2);
+}
+
+.week-strip__dot {
+  width: var(--space-2h);
+  height: var(--space-2h);
+  border-radius: var(--radius-full);
+  background: var(--dot-color);
+  box-shadow: inset 0 0 0 var(--space-px) var(--color-text-tertiary);
+}
+
+.week-strip__more {
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-secondary);
+  line-height: var(--space-2h);
+  font-variant-numeric: tabular-nums;
+}
+
+.week-strip__empty {
+  margin: var(--space-2) 0 0;
+  font-size: var(--type-caption);
+  color: var(--color-text-tertiary);
+  text-align: center;
+}
+
+/* --------------------------------------------------------
+ * Essen-Widget (Slot-Grid)
+ * -------------------------------------------------------- */
+.meals-widget {
+  padding: var(--space-3) var(--space-4) var(--space-4);
+}
+
+.meal-slots {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+/* DER SLOT IST EINE MULDE IN DER KARTE, NEUTRAL IN HELL UND DUNKEL (DW-P2-8).
+ * Ein gefuellter Slot trug eine Waschung aus `--module-accent` (glass.css) -
+ * auf der Uebersicht ist das ihr eigener violetter Akzent, also stand die
+ * Kuechen-Kachel violett gewaschen unter einem orangefarbenen Siegel: "Den Ton
+ * setzt die Karte, nicht die Seite", und Farbe gehoert in den Vollton eines
+ * kleinen Elements, nicht in die Beimischung einer Flaeche (DESIGN.md). Den
+ * Ton traegt die Glyphe des Mahlzeit-Typs; die Flaeche ist die Mulde
+ * (`--color-fill-well`) wie die Notizzettel daneben, ohne eigene Kante. */
+.meal-slot {
+  min-width: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  border: none;
+  background-color: var(--color-fill-well);
+  cursor: pointer;
+  touch-action: pan-y pinch-zoom;
+  transition: background-color var(--transition-fast);
+  text-align: left;
+}
+
+/* Die Antwort steht dort, wo die Flaeche steht (wie `.dashboard .note-item`,
+ * glass.css): eine Mulde hebt sich nicht per Schatten aus sich heraus. */
+@media (hover: hover) {
+  .meal-slot:hover {
+    background-color: color-mix(in srgb, var(--slot-color, var(--color-accent)) var(--tint-state), var(--color-fill-well));
+  }
+}
+
+/* AUSNAHME vom Fokusring-Token: der Slot trägt die Farbe seines Mahlzeit-Typs,
+ * die ihn auf der Übersicht überhaupt erst unterscheidbar macht. */
+.meal-slot:focus-visible {
+  --focus-ring-color: var(--slot-color, var(--color-accent));
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* Meal-Typ-Farben aus tokens.css */
+.meal-slot[data-type="breakfast"] { --slot-color: var(--meal-breakfast); }
+.meal-slot[data-type="lunch"]     { --slot-color: var(--meal-lunch); }
+.meal-slot[data-type="dinner"]    { --slot-color: var(--meal-dinner); }
+.meal-slot[data-type="snack"]     { --slot-color: var(--meal-snack); }
+
+.meal-slot__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: var(--space-2);
+}
+
+.meal-slot__icon {
+  width: 16px;
+  height: 16px;
+  /* NICHT --color-text-disabled: der ganze Slot ist role=button (dashboard.js),
+   * auch der leere. Der Kuechen-Zwilling .meal-slot__add-btn traegt dieselbe
+   * Regel in meals.css. */
+  color: var(--color-text-tertiary);
+  flex-shrink: 0;
+}
+
+.meal-slot--filled .meal-slot__icon {
+  color: var(--slot-color, var(--color-accent));
+}
+
+/* Wer kocht (#1679). Der Kopf verteilt Label und Symbol mit space-between;
+ * der Avatar gehoert ans Ende neben das Symbol, nicht in die Mitte - die
+ * automatische Marge nimmt den freien Platz vor ihm. Schrumpfen darf nur das
+ * Label (es ellipsiert), nie die Scheibe. */
+.meal-slot__cook {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  margin-inline-start: auto;
+  /* Die Scheibe traegt schon einen Rand in der Flaechenfarbe: mit dem vollen
+   * Kopf-Abstand stuende sie sichtbar weiter vom Symbol weg als das Label von
+   * ihr, und das Label verloere im schmalen Slot (155px am Telefon) die
+   * Breite, die "Abendessen" braucht. Die halbe Luecke geht an das Label. */
+  margin-inline-end: calc(-1 * var(--space-1));
+  /* Die Scheibe ist einen Pixel hoeher als die Label-Zeile; ohne den Ausgleich
+   * stuende der Titel eines Slots mit Koch tiefer als der seines Nachbarn. */
+  margin-block: calc(-1 * var(--space-px));
+}
+
+.meal-slot__type {
+  /* Kategorielabel eine Stufe kleiner als das Gericht (12px), damit „Frühstück"
+   * und der Gerichtname sich in der Hierarchie trennen (Critique Minor). */
+  font-size: var(--type-caption);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Label bleibt neutral: die Slot-Farbe trägt allein das Icon — ein Akzent pro
+ * Slot statt Label + Icon doppelt gefärbt (Critique R3 P2). */
+
+.meal-slot__title {
+  /* Gericht darf auf zwei Zeilen umbrechen statt auf ~1 Wort zu clippen. */
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  margin-top: var(--space-1);
+  font-size: var(--type-secondary);
+  color: var(--color-text-secondary);
+  overflow: hidden;
+  max-width: 100%;
+}
+
+.meal-slot--filled .meal-slot__title {
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-semibold);
+}
+
+/* Leerer Slot: gedämpfter Em-Dash liest als bewusst leer (kein verirrter
+ * Bindestrich). Der ganze Slot ist klickbar (role=button → /meals). */
+.meal-slot__title--empty {
+  color: var(--color-text-tertiary);
+}
+
+/* --------------------------------------------------------
+ * Shopping-Widget
+ * -------------------------------------------------------- */
+/* Eine Liste ist eine Zeile der Kachel (DW-P1-4): Zeichen vorn, der Name
+ * 16/500, rechts die Zahl erledigt/gesamt als Endzone, darunter Balken und die
+ * offenen Artikel. Der Druck liegt auf der ganzen Liste - sie fuehrt in genau
+ * diese Liste. Vorher trug die Liste einen Nachbau der Zeile (eigenes Polster,
+ * negativer Rand, eigene Haarlinie, eigener Hover). */
+.shopping-widget-list {
+  align-items: start;
+  padding-block: var(--space-2);
+}
+
+.shopping-widget-list__icon {
+  border-radius: var(--radius-full);
+  background: var(--color-fill-well);
+  color: var(--color-text-secondary);
+}
+
+.shopping-widget-list__icon svg {
+  width: var(--icon-md);
+  height: var(--icon-md);
+}
+
+.shopping-widget-list__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: var(--target-sm);
+}
+
+.shopping-widget-list__progress {
+  height: 6px;
+  background-color: var(--color-surface-3);
+  border-radius: var(--radius-full);
+  overflow: hidden;
+  margin-bottom: var(--space-2);
+}
+
+/* DIE BALKEN DER UEBERSICHT STEHEN, SIE WACHSEN NICHT (DW-P3-10). Einkauf,
+ * Budget-Anteil und -Ziel, Belohnung, Dosen und der Zyklusring trugen eine
+ * `transition` (bis zu 400ms, `--transition-slow`), die nie lief: der Endwert
+ * steht inline im Markup, und die Flaeche wird neu gezeichnet, nie
+ * fortgeschrieben - die gebaute Bewegung, die nie zu sehen ist (chart-motion.ts,
+ * `growBars`). `growBars` haette sie belebt, aber mit einem erzwungenen Layout
+ * im Aufbau, also genau im Rueckkehr-Fenster, das p3 gekuerzt hat; die
+ * Uebersicht ORIENTIERT, sie inszeniert keine Zahlen. Darum gestrichen. */
+.shopping-widget-list__bar {
+  height: 100%;
+  background-color: var(--color-success);
+  border-radius: var(--radius-full);
+  transform-origin: left;
+  transform: scaleX(var(--progress-scale, 0));
+}
+
+.shopping-widget-list__items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.shopping-widget-item {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  font-size: var(--type-secondary);
+  color: var(--color-text-secondary);
+  line-height: var(--line-height-snug);
+}
+
+.shopping-widget-item__name {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.shopping-widget-item__qty {
+  color: var(--color-text-tertiary);
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+/* "Nichts offen" einer gewaehlten Liste (#1818): ein Zustand der Liste, leise,
+ * aber aufrecht - die Kursive stand neben `.widget-list-more` als zweite Form
+ * fuer eine Fussnote (DW-P3-4). Der Rest einer Liste ("+17 weitere") ist
+ * seither die geteilte Fussnote selbst (`listMoreLine`). */
+.shopping-widget-item--more {
+  color: var(--color-text-tertiary);
+}
+
+/* --------------------------------------------------------
+ * Notizen-Grid-Widget
+ * -------------------------------------------------------- */
+/* DIE KACHELN RICHTEN SICH NACH IHRER KARTE, NICHT NACH DEM FENSTER.
+ *
+ * Die Spaltenzahl haengt an Viewport-Breakpoints: ab 1024px drei Spalten - auch
+ * dann, wenn die Notizkarte selbst nur EINE Rasterspalte breit ist. In der
+ * 1x2-Standardgroesse standen drei Notizen in je ~105px, und uebrig blieb
+ * „Urlaubs-…", „WLAN & …", „Emmas …": drei Ellipsen nebeneinander, kein Inhalt.
+ * Genau davor warnt die Token-Doktrin (§11c): was von der Breite eines
+ * Bausteins abhaengt, fragt seinen Container, nicht das Fenster. Der Container
+ * `dashboard-widget` ist am .widget-wrapper bereits deklariert.
+ *
+ * Die Schwellen sind Kartenbreiten, keine Geraeteklassen, und sie sind aus der
+ * Kachel zurueckgerechnet: eine Notizkachel braucht rund 200px, damit Titel UND
+ * zweizeilige Vorschau beide lesbar bleiben. Zwei davon plus Gap und Polster
+ * ergeben 420px, drei ergeben 620px. */
+.notes-grid-widget {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+}
+
+@container dashboard-widget (min-width: 420px) {
+  .notes-grid-widget {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container dashboard-widget (min-width: 620px) {
+  .notes-grid-widget {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.note-item {
+  border-radius: var(--radius-sm);
+  padding: var(--space-3);
+  cursor: pointer;
+  touch-action: pan-y pinch-zoom;
+  transition: background-color var(--transition-fast);
+  /* HIER STEHT KEINE FLAECHE MEHR, UND ZWAR ABSICHTLICH.
+   *
+   * An dieser Stelle stand ein getoentes Rezept mit `--note-color`, das seit dem
+   * HIG-Rollout nie gegriffen hat: `glass.css` fuehrt `.dashboard .note-item`
+   * (zwei Klassen, also spezifischer) und setzte dort das neutrale Well. Wer die
+   * Notiz-Identitaet hier suchte, fand eine Regel, die das Gegenteil des
+   * Gerenderten behauptete - genau die Sorte Fund, die eine Fehlersuche in die
+   * falsche Datei schickt. Die Flaeche (getoentes Well) und ihr Hover wohnen in
+   * glass.css, Abschnitt 29; hier bleibt nur die Geometrie. */
+}
+
+/* DER ZUSTAND DIMMT NICHT. Die Kachel nahm auf Hover `opacity: 0.8` - sie machte
+ * ihren eigenen Text schlechter lesbar, um zu zeigen, dass man sie anfassen
+ * kann, und hob sich dabei um einen Pixel wie ein Bedienelement. Die Flaeche
+ * steigt jetzt stattdessen eine Sprosse der Toenungsskala (glass.css §29). */
+
+.note-item__title {
+  color: var(--color-text-primary);
+  margin-bottom: var(--space-0h);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.note-item__content {
+  font-size: var(--type-secondary);
+  color: var(--color-text-secondary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.note-item__categories {
+  display: flex;
+  flex-wrap: nowrap;
+  min-width: 0;
+  overflow: hidden;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+}
+
+/* Kategorie und Rest-Knopf sind das geteilte Etikett (`.tag`, list-row.css,
+ * R24). */
+.note-item__category,
+.note-item__categories-more {
+  flex: 0 0 auto;
+}
+
+.note-item__categories-more {
+  min-height: var(--space-6);
+  min-width: var(--target-base);
+  cursor: pointer;
+}
+
+.note-item__categories-more:focus-visible,
+.note-item__body:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset-inset);
+}
+
+.note-category-overflow-tooltip {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  max-width: min(var(--content-max-width-narrow), 100vw);
+  max-height: 50vh;
+  overflow: auto;
+  /* Kategorienamen trennen statt brechen (W1, test:typography). */
+  hyphens: auto;
+  hyphenate-limit-chars: 6 4 4;
+  -webkit-hyphenate-limit-before: 4;
+  -webkit-hyphenate-limit-after: 4;
+  overflow-wrap: anywhere;
+  color: var(--color-text-primary);
+  background: var(--color-surface);
+  border: var(--space-px) solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+}
+
+.note-category-overflow-tooltip ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.note-category-overflow-tooltip li + li { margin-top: var(--space-1); }
+
+.widget-size--1x1 .note-item__categories,
+.widget-size--1x2 .note-item__categories,
+.widget-size--1x3 .note-item__categories,
+.widget-size--1x4 .note-item__categories,
+.widget-size--2x1 .note-item__categories,
+.widget-size--3x1 .note-item__categories,
+.widget-size--4x1 .note-item__categories {
+  display: none;
+}
+
+/* Die Notiz-Vorschau ist eine 2-Zeilen-Zusammenfassung: Markdown-Blöcke auf
+ * kompakte Inline-Darstellung reduzieren, damit Überschriften/Listen/Zitate
+ * den geklammerten Preview nicht sprengen. */
+.note-item__content .note-md-p,
+.note-item__content .note-md-h1,
+.note-item__content .note-md-h2,
+.note-item__content .note-md-h3,
+.note-item__content .note-md-ul,
+.note-item__content .note-md-ol,
+.note-item__content .note-md-checklist,
+.note-item__content .note-md-quote {
+  margin: 0;
+  padding: 0;
+  font-size: inherit;
+  font-weight: inherit;
+  font-style: inherit;
+  background: none;
+}
+.note-item__content .note-md-hr { display: none; }
+
+}

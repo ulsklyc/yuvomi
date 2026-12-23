@@ -17,10 +17,10 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { installMiniDom } from './mini-dom.js';
 import { eachRule } from './css-rules.js';
 import { pageSource, routerSource } from './page-files.js';
+import { readFileSync } from './read-source.js';
 
 // ── Kleinstes DOM ─────────────────────────────────────────────────────────
 

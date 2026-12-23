@@ -345,7 +345,8 @@ test('R24: "Teilaufgabe hinzufuegen" ist eine ruhige Zeile, keine gestrichelte K
  * allen 27 Sprachen 92-225px. Der Guard zaehlt Zeichen als Naeherung - die
  * Breite haengt an der Schrift, die Zahl an der Fassung. */
 test('R24 S13: der Kommentar-Hinweis passt am Telefon in jeder Sprache in die Zeile', async () => {
-  const { readFileSync, readdirSync } = await import('node:fs');
+  const { readdirSync } = await import('node:fs');
+  const { readFileSync } = await import('./read-source.js');
   const dir = new URL('../public/locales/', import.meta.url);
   const zuLang = [];
   for (const file of readdirSync(dir).filter((f) => f.endsWith('.json'))) {

@@ -16,11 +16,12 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { markupOf, nodesMarkup } from './lit-markup.js';
 import { routerSource } from './page-files.js';
+import { readFileSync } from './read-source.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 /** @typedef {import('./fake-dom.js').FakeElement} FakeEl */
@@ -1371,7 +1372,7 @@ test('R18: eine Bereichszeile reserviert ihre Statuszeile - Name mittig, Status 
 });
 
 test('R24 G5 P2-2: der Detailkopf steht ohne eigene Karte auf der Hoehe der Liste, die Uebersicht traegt keinen', async () => {
-  const { readFileSync: lies } = await import('node:fs');
+  const { readFileSync: lies } = await import('./read-source.js');
   const blatt = (/** @type {string} */ f) => lies(new URL(`../public/styles/${f}`, import.meta.url), 'utf8');
   // Der Kopf steht unter layout.css UND health.css, in dieser Reihenfolge.
   const beide = stylesheet('../public/styles/layout.css', `${blatt('layout.css')}\n${blatt('health.css')}`);

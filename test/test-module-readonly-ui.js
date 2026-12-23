@@ -56,13 +56,13 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
 import { parseHtml, select } from './fake-dom.js';
 import { litDocument, markupOf, mountedMarkup, nodesMarkup } from './lit-markup.js';
 import { pageSource } from './page-files.js';
 import { getLocale } from '../public/i18n.js';
 import { stylesheet, elementOf, token, DESKTOP } from './css-cascade.js';
+import { readFileSync } from './read-source.js';
 
 // Die Seiten ziehen Web Components mit, die zur Ladezeit von HTMLElement
 // ableiten. Node kennt das Global nicht; ein leerer Platzhalter reicht, weil
@@ -1856,7 +1856,7 @@ test('R8 H15: der Notiztitel ist eine echte Ueberschrift der passenden Ebene, oh
   }));
   // Die Optik haengt an der Klasse, nicht am Element: die Rolle setzt die
   // Groesse, sonst griffe die UA-Groesse eines h2.
-  const { readFileSync } = await import('node:fs');
+  const { readFileSync } = await import('./read-source.js');
   const typo = readFileSync(new URL('../public/styles/typography.css', import.meta.url), 'utf8');
   assert.ok([...eachRule(typo)].some((r) => r.selector.split(',').map((x) => x.trim()).includes('.note-card__title')
     && /font-size\s*:/.test(r.body)), '.note-card__title bringt seine Schriftgroesse selbst mit');
@@ -2011,7 +2011,7 @@ test('#1821 Notizen: `?open=<id>` oeffnet die Notiz und verlaesst danach die Adr
 
   // Und die Seite ruft es auch: NACH dem Laden der Notizen, sonst suchte der
   // Link in einer leeren Liste.
-  const { readFileSync } = await import('node:fs');
+  const { readFileSync } = await import('./read-source.js');
   const src = readFileSync(new URL('../public/pages/notes/index.ts', import.meta.url), 'utf8');
   const render = src.slice(src.indexOf('export async function render('));
   const loaded = render.indexOf('state.notes = notesRes.data');
@@ -5727,7 +5727,8 @@ test('Kanon R5: Aufgabenkarte nennt die Aufgabe an Bearbeiten, Ablegen und Teila
 test('Kanon R5: "Teilaufgabe hinzufuegen" traegt kein "+" im Text - beide Knoepfe bringen das Plus-Icon mit', async () => {
   // In der Detailansicht (task-detail.ts) stand das Icon neben einem Text, der
   // selbst mit "+ " begann: "+ + Teilaufgabe hinzufuegen".
-  const { readdirSync, readFileSync } = await import('node:fs');
+  const { readdirSync } = await import('node:fs');
+  const { readFileSync } = await import('./read-source.js');
   const dir = new URL('../public/locales/', import.meta.url);
   const mitPlus = readdirSync(dir).filter((f) => f.endsWith('.json'))
     .filter((f) => /^\s*\+/.test(JSON.parse(readFileSync(new URL(f, dir), 'utf8')).tasks.subtaskAdd));
@@ -5809,7 +5810,7 @@ test('Kanon R5: Notizkarte nennt die Notiz an Oeffnen und Loeschen', () => {
 });
 
 test('Kanon R5: die Geburtstagsdialoge tragen den Modulton selbst - sie haengen nicht unter der Seite', async () => {
-  const { readFileSync } = await import('node:fs');
+  const { readFileSync } = await import('./read-source.js');
   const css = readFileSync(new URL('../public/styles/birthdays.css', import.meta.url), 'utf8');
   const setzt = (sel) => [...eachRule(css)].some((r) => r.selector.split(',').map((s) => s.trim()).includes(sel)
     && /--module-accent\s*:\s*var\(--module-birthdays\)/.test(r.body) && r.at.length === 0);

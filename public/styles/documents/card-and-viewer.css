@@ -1,0 +1,1080 @@
+/* Part of documents.css, which lists the parts in cascade order. */
+@layer pages {
+/* --------------------------------------------------------
+ * Document Card / Row – klickbar
+ * -------------------------------------------------------- */
+.document-card {
+  cursor: pointer;
+  transition:
+    box-shadow var(--transition-fast),
+    transform var(--transition-fast);
+}
+
+/* Die Zeile nur noch mit dem Zeiger: ihren Übergang führt `.list-row`, und der
+ * ist auf `background-color` allein - Schatten und Transform hat sie mit dem
+ * Hover abgegeben. */
+.document-row {
+  cursor: pointer;
+}
+
+/* DIE KARTE DARF SICH HEBEN, weil sie etwas tut (DESIGN.md, Cards: „Hover-
+ * Anhebung nur fuer interaktive Karten" - ein Klick oeffnet den Betrachter).
+ * Im Mass der Notizkarte (notes.css): 1px und shadow-md. Vorher 2px plus
+ * Flaechenwechsel plus 6 % Zoom der Vorschau - drei Antworten auf eine Geste,
+ * auf einer Flaeche, die seit der Vorschau halb aus Bild besteht. */
+.document-card:hover {
+  box-shadow: var(--shadow-md);
+  transform: translateY(-1px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .document-card:hover {
+    transform: none;
+  }
+}
+
+/* Die ZEILE bekommt keinen Schatten mehr. Ein Hover-Schatten zieht ihr eine
+ * Karte an, und DESIGN.md schliesst das für eine Zeile in einer Liste
+ * ausdrücklich aus - der Träger ist die Karte, die Zeile liegt darin. Der
+ * Hintergrundwechsel kommt jetzt von `.list-row:hover`. */
+
+/* Buttons innerhalb von Karten/Zeilen: Cursor zurücksetzen */
+.document-card .btn,
+.document-row .btn,
+.document-card a,
+.document-row a {
+  cursor: pointer;
+}
+
+/* --------------------------------------------------------
+ * Document Viewer
+ * -------------------------------------------------------- */
+.document-viewer {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  width: 100%;
+  min-height: 0;
+}
+
+.document-viewer__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) 0 var(--space-4);
+  border-bottom: 1px solid var(--color-border-subtle);
+  color: var(--color-text-tertiary);
+}
+
+.document-viewer__meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.document-viewer__meta svg {
+  width: 13px;
+  height: 13px;
+}
+
+/* VOR UND ZURUECK (Critique R21): ein Paar am Anfang der Leiste, durch
+ * eine Haarlinie von den Handlungen getrennt. Seit R22 (D11) ein eigenes
+ * Kind der Meta-Zeile vor den Handlungen (es schiebt sich selbst an den
+ * Zeilenrand) und am Rand der Liste ein gedimmter Pfeil statt einer Luecke:
+ * das Paar bleibt als Paar lesbar, und keiner springt. */
+.document-viewer__pager {
+  display: inline-flex;
+  align-items: center;
+  margin-inline-start: auto;
+  padding-inline-end: var(--space-2);
+  margin-inline-end: var(--space-1);
+  border-inline-end: 1px solid var(--color-border-subtle);
+  flex-shrink: 0;
+}
+
+.document-viewer__pager-edge {
+  color: var(--color-text-tertiary);
+  opacity: 0.5;
+  cursor: default;
+  pointer-events: none;
+}
+
+.document-viewer__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+  flex-shrink: 0;
+}
+
+.document-viewer__pager + .document-viewer__actions {
+  margin-inline-start: 0;
+}
+
+/* Das Mehr-Menue der Handlungen gibt es nur schmal (S10-F4, unten). Mit dem
+ * Elternteil im Selektor: `.document-viewer__meta span` (oben) schlaegt sonst. */
+.document-viewer__meta > .document-viewer__more {
+  display: none;
+}
+
+/* Eine Zeile unter den Meta-Angaben, die sagt, warum Teilen hier nicht geht
+ * (D#1014): eigener Umbruch in der umbrechenden Meta-Zeile, Schrift und Farbe
+ * erbt sie von dort. Wird nur gerendert, wenn es etwas zu erklaeren gibt. */
+.document-viewer__note {
+  flex-basis: 100%;
+  /* Lesemass (Critique 2026-09-25: 153 Zeichen auf 926px). 50ch wie die
+   * Hinweise der Einstellungen (settings.css, dort nachgemessen: bei Plus
+   * Jakarta Sans ist 1ch breiter als ein Durchschnittszeichen, 50ch tragen
+   * rund 75 Zeichen).
+   *
+   * UEBER DIE POLSTERUNG, NICHT UEBER max-width: die volle Basis ist es, die
+   * den Hinweis in seine eigene Zeile bricht. Ein max-width kappt die Basis
+   * mit, und der Hinweis rueckte als 378px-Kasten neben die Aktionen (gemessen
+   * bei 1280px). Die Polsterung nimmt der Zeile nur die Breite jenseits des
+   * Lesemasses; % bezieht sich auf die Meta-Zeile. */
+  box-sizing: border-box;
+  padding-inline-end: max(0px, calc(100% - 50ch));
+  margin: 0;
+}
+
+/* `safe center`: ist der Rumpf kuerzer als der Inhalt (iframe fest 65vh,
+ * Meta-Zeile mit Ablaufzeile und Teilen-Hinweis hoch), laeuft der Inhalt nur
+ * nach UNTEN ueber und der Modal-Rumpf scrollt. Mit `center` lief er nach
+ * beiden Seiten und deckte am Telefon den Hinweis ab (gemessen 375x812).
+ * `center` davor ist der Rueckfall fuer Browser ohne `safe`. */
+/* Die Leseansicht fuer alle, die das Dokument nicht bearbeiten duerfen
+ * (#1265, viewerDetailsMarkup): was sonst nur der Bearbeiten-Dialog zeigt, als
+ * Zeilen der geteilten Lesegrammatik (.detail-row, detail-view.css). Hier nur
+ * der Abstand und die Trennlinie zur Vorschau darunter. */
+.document-viewer__details {
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.document-viewer__body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  align-items: safe center;
+  justify-content: center;
+  padding-top: var(--space-4);
+}
+
+/* PDF-Canvas-Stapel scrollt über den Modal-Body (einziger Scroller); daher hier nicht
+   vertikal zentrieren, sondern von oben stapeln. */
+.document-viewer__body:has(.document-viewer__pdf-pages) {
+  display: block;
+  padding-top: var(--space-3);
+}
+
+.document-viewer__image {
+  display: block;
+  max-width: 100%;
+  max-height: 65vh;
+  object-fit: contain;
+  border-radius: var(--radius-glass-inner);
+  box-shadow: var(--glass-shadow-md);
+}
+
+/* DIE BUEHNE IST NIE LEER (Critique R21, a4: mobil 300-400 ms ohne Bild und
+ * ohne Ladezeichen). Poster (die Vorschau der Kachel, documents.js
+ * `viewerPoster`), Bild und Ladezeichen teilen EINE Rasterzelle: das Poster
+ * steht sofort da und hat das Seitenverhaeltnis des Bildes, also auch seine
+ * Groesse - das Bild blendet darueber, ohne dass etwas springt. Danach tritt
+ * das Poster zurueck (Deckkraft, damit ein Bild mit Transparenz es nicht
+ * durchscheinen laesst). */
+.document-viewer__stage {
+  display: grid;
+  place-items: center;
+  width: 100%;
+}
+
+.document-viewer__stage > * {
+  grid-area: 1 / 1;
+}
+
+.document-viewer__stage > .document-viewer__image,
+.document-viewer__stage > .document-viewer__poster {
+  transition: opacity var(--duration-sm) var(--ease-out);
+}
+
+.document-viewer__stage[data-stage-loading] > .document-viewer__image:not(.document-viewer__poster),
+.document-viewer__stage:not([data-stage-loading]) > .document-viewer__poster {
+  opacity: 0;
+}
+
+.document-viewer__stage:not([data-stage-loading]) > .document-viewer__stage-status {
+  display: none;
+}
+
+.document-viewer__stage-status {
+  display: inline-flex;
+  padding: var(--space-2);
+  border-radius: var(--radius-full);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+  color: var(--color-text-tertiary);
+}
+
+/* Die erste PDF-Seite als Poster: so breit wie die Seite, die pdf.js gleich
+ * an ihre Stelle zeichnet (`.document-viewer__pdf-canvas`). Mit Poster liegt
+ * das Ladezeichen in seiner Kapsel darueber; ohne bleibt es, wie es war. */
+.document-viewer__poster--page {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.document-viewer__stage--poster > .document-viewer__loading {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-full);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.document-viewer__pdf {
+  width: 100%;
+  height: 65vh;
+  border: none;
+  border-radius: var(--radius-glass-inner);
+  background: var(--color-surface-2);
+}
+
+/* pdf.js-Canvas-Vorschau (mobile Browser ohne nativen Inline-PDF-Viewer): Seitenstapel, der
+   NICHT selbst scrollt (verschachtelte Scroller vermeiden) -> der Modal-Body ist der Scroller. */
+.document-viewer__pdf-pages {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-1);
+  border-radius: var(--radius-glass-inner);
+  background: var(--color-surface-2);
+}
+
+.document-viewer__pdf-pages:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* Sichtbarer Seitenindikator ("n von total"), klebt beim Scrollen oben am Modal-Body.
+   Rein visuell (aria-hidden); die vorlesbare Info liegt in der Live-Region. */
+.document-viewer__pdf-indicator {
+  position: sticky;
+  top: var(--space-2);
+  z-index: 1;
+  align-self: center;
+  margin-bottom: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--color-surface-2) 88%, transparent);
+  box-shadow: var(--glass-shadow-sm);
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+/* Blur nach der Architekturregel aus dem Kopf von glass.css: INNERHALB von
+ * @supports und zweizweigig. Er stand bis 2026-08-09 einzweigig und ohne
+ * Rahmen mitten in der Regel darüber - in Safari < 18 blieb der Indikator
+ * damit ohne Glas, und ausgerechnet dort ist er sticky über laufendem Text. */
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .document-viewer__pdf-indicator {
+    backdrop-filter: var(--blur-xs);
+    -webkit-backdrop-filter: var(--blur-xs);
+  }
+}
+
+.document-viewer__pdf-content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  align-items: center;
+}
+
+/* Seiten-Wrapper: reserviert Höhe via aspect-ratio (inline gesetzt), trägt Rahmen/Schatten,
+   zeigt bis zum Lazy-Render einen dezenten Platzhalter. */
+.document-viewer__pdf-page {
+  width: 100%;
+  line-height: 0;
+  border-radius: var(--radius-glass-inner);
+  box-shadow: var(--glass-shadow-md);
+  background: var(--color-surface-2);
+  overflow: hidden;
+}
+
+.document-viewer__pdf-page:empty {
+  background: var(--color-surface-2);
+  animation: documents-pdf-placeholder 1.4s ease-in-out infinite;
+}
+
+@keyframes documents-pdf-placeholder {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .document-viewer__pdf-page:empty {
+    animation: none;
+  }
+}
+
+.document-viewer__pdf-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* Inline-Fehlerzustand einer einzelnen Seite (statt endlosem Platzhalter-Puls). */
+.document-viewer__pdf-page-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-6) var(--space-4);
+  line-height: 1.4;
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+.document-viewer__pdf-page-error svg {
+  width: 22px;
+  height: 22px;
+  color: var(--color-warning);
+}
+
+.document-viewer__text {
+  width: 100%;
+  max-height: 65vh;
+  overflow: auto;
+  padding: var(--space-4);
+  border-radius: var(--radius-glass-inner);
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border-subtle);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+  color: var(--color-text-primary);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.document-viewer__unsupported {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-8) var(--space-4);
+  text-align: center;
+  color: var(--color-text-secondary);
+}
+
+.document-viewer__unsupported-icon {
+  width: 56px;
+  height: 56px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-glass-inner);
+  /* NENNT NICHTS: ein Platzhalter, kein Absenderzeichen. Er trug den Modulton
+   * als Waschung und sagte damit „Dokumente" auf einer Seite, die das schon
+   * beantwortet. Neutral ist hier die Aussage, nicht der Rückzug - siehe die
+   * Vollton-Regel in DESIGN.md (Colors): entweder es nennt etwas, dann im
+   * Vollton, oder es nennt nichts, dann neutral. */
+  background: var(--color-fill-well);
+  color: var(--color-text-secondary);
+  flex-shrink: 0;
+}
+
+.document-viewer__unsupported-icon svg {
+  width: 28px;
+  height: 28px;
+}
+
+.document-viewer__unsupported-title {
+  color: var(--color-text-primary);
+}
+
+.document-viewer__unsupported-hint {
+  font-size: var(--text-sm);
+  color: var(--color-text-tertiary);
+  max-width: 320px;
+}
+
+.document-viewer__loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-8);
+  color: var(--color-text-tertiary);
+  font-size: var(--text-sm);
+}
+
+.document-viewer__spinner {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  /* Die geteilte Statusdrehung (layout.css); unter reduzierter Bewegung
+   * dreht sie weiter (reset.css, D12). */
+  animation: status-spin var(--spin-period) linear infinite;
+}
+
+/* --------------------------------------------------------
+   DMS Link Modal
+   -------------------------------------------------------- */
+
+.dms-account-select {
+  display: block;
+  width: 100%;
+  margin-bottom: var(--space-3);
+}
+
+/* Der ASN-Hinweis und die „Keine Treffer"-Meldungen im DMS-Modal tragen
+   `.form-hint` (layout.css, global); bis 2026-09-24 stand hier eine Kopie
+   davon, weil die Regel nur in settings.css lebte. */
+.dms-search-hint {
+  margin: var(--space-2) 0 0;
+}
+
+.dms-results {
+  list-style: none;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.dms-result {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+}
+
+/* Seitenformat statt Briefmarke (Issue #536): 40px zeigten nur einen grauen
+   Fleck. 72x96 im Papierverhältnis macht Kopfzeile, Logo und Betreff erkennbar,
+   ohne die Trefferliste aufzublähen. */
+.dms-result__media {
+  position: relative;
+  flex: 0 0 auto;
+  width: 72px;
+  height: 96px;
+  padding: 0;
+  /* KEINE eigene Kante mehr: das Feld traegt seit der Vollton-Regel den
+   * dokumentierten Well-Grund statt einer Modul-Waschung, und ein Well ist eine
+   * Vertiefung, kein umrandeter Kasten (Kasten-in-Kasten-Regel, tokens.css).
+   * Die Kante stand hier, weil die Waschung allein zu schwach trug - der Well
+   * traegt selbst (1.19:1 light, 1.22:1 dark, gemessen). */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  /* NENNT NICHTS: ein Platzhalter, kein Absenderzeichen. Er trug den Modulton
+   * als Waschung und sagte damit „Dokumente" auf einer Seite, die das schon
+   * beantwortet. Neutral ist hier die Aussage, nicht der Rückzug - siehe die
+   * Vollton-Regel in DESIGN.md (Colors): entweder es nennt etwas, dann im
+   * Vollton, oder es nennt nichts, dann neutral. */
+  background: var(--color-fill-well);
+  color: var(--color-text-secondary);
+}
+
+.dms-result__media svg {
+  width: 24px;
+  height: 24px;
+}
+
+/* Dokumente werden von oben gelesen: der Kopf der Seite bleibt sichtbar,
+   abgeschnitten wird unten. */
+.dms-result__thumb {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+  background: var(--color-surface-2);
+}
+
+@media (max-width: 639px) {
+  .dms-result__media {
+    width: 56px;
+    height: 76px;
+  }
+}
+
+/* Ist die Vorschau ein Link ins DMS oder oeffnet sie die grosse Vorschau,
+   sagt ein Zeichen in der Ecke, dass sie mehr kann als zeigen (Issue #533).
+   DAUERHAFT SICHTBAR (R8 H14): bis dahin legte sich das Zeichen erst beim
+   Ueberfahren als Schleier ueber die ganze Kachel - auf Touch und Tablet gab
+   es die Auskunft also nie (ignore.md: Aktionen stehen dauerhaft). Als Marke
+   in der Ecke verdeckt es die Vorschau nicht; das Ziel ist die Kachel selbst,
+   deshalb bleibt das Zeichen ohne eigene Treffflaeche. */
+.dms-result__media--link,
+.dms-result__media--action {
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.dms-result__media--action:disabled {
+  cursor: default;
+}
+
+.dms-result__open {
+  position: absolute;
+  inset-block-end: var(--space-1);
+  inset-inline-end: var(--space-1);
+  width: var(--space-6);
+  height: var(--space-6);
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-full);
+  pointer-events: none;
+  color: var(--color-surface);
+  background: color-mix(in srgb, var(--color-text-primary) 52%, transparent);
+  transition: background-color var(--transition-fast);
+}
+
+.dms-result__open svg {
+  width: var(--space-4);
+  height: var(--space-4);
+}
+
+/* Hover und Fokus verstaerken die Marke, statt sie erst herbeizuholen. */
+.dms-result__media--link:hover .dms-result__open,
+.dms-result__media--link:focus-visible .dms-result__open,
+.dms-result__media--action:not(:disabled):hover .dms-result__open,
+.dms-result__media--action:not(:disabled):focus-visible .dms-result__open {
+  background: color-mix(in srgb, var(--color-text-primary) 76%, transparent);
+}
+
+/* Ohne Vorschau und ohne Link (die Kachel wird zur reinen Anzeige) gibt es
+   nichts zu oeffnen - dann auch kein Zeichen, das es verspricht. */
+.dms-result__media--action:disabled .dms-result__open {
+  display: none;
+}
+
+.dms-result__media--link:focus-visible,
+.dms-result__media--action:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dms-result__open {
+    transition: none;
+  }
+}
+
+/* --------------------------------------------------------
+   Große DMS-Vorschau über dem Auswahl-Modal (Issue #536)
+   -------------------------------------------------------- */
+
+.dms-preview {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-modal) + 1);
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+  background: var(--color-overlay);
+}
+
+.dms-preview__panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: min(560px, 100%);
+  max-height: 90vh;
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-lg);
+}
+
+.dms-preview__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.dms-preview__title {
+  margin: 0;
+  min-width: 0;
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.dms-preview__close {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.dms-preview__close:hover {
+  background: var(--color-surface-2);
+  color: var(--color-text-primary);
+}
+
+.dms-preview__close svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* Die Vorschau darf wachsen, aber nie über das Panel hinaus - deshalb scrollt
+   die Fläche selbst, statt das ganze Panel zu sprengen. */
+.dms-preview__figure {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+}
+
+.dms-preview__img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.dms-preview__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.dms-result__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dms-result__title {
+  display: block;
+  color: var(--color-text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dms-result__sub {
+  color: var(--color-text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* --------------------------------------------------------
+   DMS External Badge
+   -------------------------------------------------------- */
+
+/* Kapsel, Glyphe und die Ablauf-Toene (`--expiring`, `--unavailable`) stehen
+ * in list-row.css: der Chip ist seit der Critique 2026-09-26 auch die Frist
+ * der Inventarzeile, und der Router laedt je Seite nur EIN Modul-Stylesheet.
+ * Hier bleibt, was nur Dokumente hat - Ortsetiketten, Kurz-/Langform. */
+/* ORTSETIKETTEN: NEUTRAL, EIN TON FUER ALLE ORTE (Critique 2026-09-25). DMS
+ * stand in Info-Blau, WebDAV in Erfolgs-Gruen, Google Drive im Violett der
+ * App-Stimme - drei Statusfarben fuer eine Angabe, die keinen Status hat. Der
+ * records-Ton als Waschung waere dieselbe Farbe zweimal blass gewesen, im
+ * Raum, der sie schon beantwortet (DESIGN.md, Colors: die Skalen-Regel; Guard
+ * `was keine Marke ist, nennt seinen Ton auch nicht zweimal blass`). Also die
+ * neutrale Antwort der Zuordnung: Well-Flaeche, Sekundaerschrift. Die Orte
+ * unterscheiden Glyphe und Text (storageBadgeHtml); Farbe tragen nur noch
+ * Zustaende: bald ab, abgelaufen, nicht verfuegbar. */
+.doc-badge--dms,
+.doc-badge--webdav,
+.doc-badge--google-drive,
+.doc-badge--folder {
+  background: var(--color-fill-well);
+  color: var(--color-text-secondary);
+}
+
+/* Kurz- und Langform des Ablauf-Chips (expiryChipHtml). Breit steht die
+ * Langform; die Kurzform ist aria-hidden und nur fuers Auge da. */
+.doc-badge__short {
+  display: none;
+}
+
+/* Schmal steht die Kurzform, die Langform bleibt fuer Screenreader im Text -
+ * visuell weg, nicht display: none. Zwei Anlaesse, derselbe Tausch: die Zeile
+ * unter 30rem (Container list-rows) und die Karte unter 12rem (eigener
+ * Container, .document-card). */
+@container list-rows (max-width: 30rem) {
+  .document-row__meta .doc-badge__short {
+    display: inline;
+  }
+
+  .document-row__meta .doc-badge__full {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* Die Person fiele neben dem Ablauf-Chip als ganzer Eintrag in die unsichtbare
+   * zweite Zeile, und zwei Reisepaesse saehen gleich aus. Sie steht deshalb mit
+   * einer kleinen Basis in Zeile eins und kuerzt ihren Namen; ihre Scheibe
+   * bleibt immer ganz zu sehen. */
+  .document-row__meta > .doc-badge + .document-subject-mark {
+    flex: 1 1 var(--space-6);
+  }
+}
+
+@container document-card (max-width: 20rem) {
+  .document-card__meta > .doc-badge + .document-subject-mark {
+    flex: 1 1 var(--space-6);
+  }
+}
+
+@container document-card (max-width: 12rem) {
+  .document-card__meta .doc-badge__short {
+    display: inline;
+  }
+
+  .document-card__meta .doc-badge__full {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+.document-storage-target {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+  flex-wrap: wrap;
+}
+
+/* Fehlerzeile der DMS-Suche: eigener Zustand mit Retry, klar getrennt von
+ * „keine Treffer" (das ist eine Antwort, kein Fehler). */
+.dms-results__error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-danger-light);
+  color: var(--color-danger-ink);
+  font-size: var(--text-sm);
+}
+
+/* --------------------------------------------------------
+   DMS Viewer Deep-Link
+   -------------------------------------------------------- */
+
+.doc-viewer__dms-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+}
+
+/* SCHMAL: DER BETRACHTER IST VOLLFLAECHIG, DER META-BLOCK EINE ZEILE (R17
+ * Schritt 5, Critique 2026-10-07 A6 P2).
+ *
+ * Gemessen 390x844: das Blatt mass 366x743 mit Rand ringsum, das Dokument
+ * darin 332x460 - 54 % der Hoehe, weil 172px Meta davorstanden (davon 53px
+ * der Dauerhinweis, warum Teilen nicht geht). Ein Dokument liest man; hier
+ * ist die Karte-ueber-dem-Modul-Form des Blatts (88 % der Hoehe, layout.css)
+ * die falsche: der Betrachter nimmt unter 768px - dort, wo Dialoge Blaetter
+ * sind - die ganze Flaeche, das Dokument laeuft von Kante zu Kante.
+ *
+ * Der Knopf `.document-viewer__info-toggle` nennt die Kategorie und klappt
+ * den Rest auf (documents.js). Eingeklappt bleiben die Aktionen und ein
+ * Ablauf in Warnfarbe (`.doc-badge`) stehen. Unter 640px, wo die Meta-Zeile
+ * umbricht; darueber steht alles da wie bisher.
+ *
+ * AM DATEIENDE, weil die Regeln hier die Grundregeln des Betrachters weiter
+ * oben bei gleicher Spezifitaet ueberschreiben. */
+.document-viewer__info-toggle,
+.document-viewer__info-chevron {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .modal-overlay:has(.document-viewer) {
+    padding: 0;
+  }
+
+  .modal-panel:has(.document-viewer) {
+    height: 100%;
+    max-height: none;
+    border: none;
+    border-radius: 0;
+  }
+
+  /* Randlos und eckig hat die Tafel keine Kante, die Licht faengt. */
+  .modal-panel:has(.document-viewer)::after {
+    content: none;
+  }
+
+  .modal-panel:has(.document-viewer) > .modal-panel__header {
+    padding-top: max(var(--space-3), env(safe-area-inset-top));
+  }
+
+  .modal-panel:has(.document-viewer) > .modal-panel__body {
+    padding-inline: 0;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .document-viewer__meta,
+  .document-viewer__details {
+    padding-inline: var(--space-4);
+  }
+
+  /* Vollflaechig fuellt die Vorschau den Rest des Blatts statt fester 65vh:
+   * der Betrachter nimmt die Hoehe des Rumpfs, der eingebettete PDF-Rahmen
+   * die seines Bereichs; ein Bild darf so hoch werden, wie Platz ist. Die
+   * Rundung faellt - sie stiesse an die Bildschirmkante. */
+  .modal-panel__body > .document-viewer {
+    flex: 1 0 auto;
+  }
+
+  .document-viewer__pdf {
+    align-self: stretch;
+    height: auto;
+    min-height: 50vh;
+    border-radius: 0;
+  }
+
+  .document-viewer__image {
+    max-height: none;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  /* Was kein Bild und kein PDF ist (Text, "keine Vorschau"), behaelt seinen Rand. */
+  .document-viewer__body:not(:has(.document-viewer__pdf, .document-viewer__pdf-pages, .document-viewer__image)) {
+    padding-inline: var(--space-4);
+  }
+}
+
+@media (max-width: 639px) {
+  .document-viewer__info-toggle {
+    display: inline-flex;
+    min-height: var(--target-base);
+    gap: var(--space-2);
+    margin-inline-start: calc(-1 * var(--space-3));
+    color: var(--color-text-secondary);
+    font-size: var(--text-sm);
+  }
+
+  .document-viewer__meta .document-viewer__info-chevron {
+    display: block;
+    width: var(--space-4);
+    height: var(--space-4);
+    transition: rotate var(--duration-sm) var(--ease-out);
+  }
+
+  .document-viewer__info-toggle[aria-expanded="true"] .document-viewer__info-chevron {
+    rotate: 180deg;
+  }
+
+  /* Die Kategorie traegt schmal der Knopf. */
+  .document-viewer__meta > .document-viewer__category {
+    display: none;
+  }
+
+  /* Schmal steht das Paar in der Zeile des Kategorie-Knopfs (an deren Ende),
+   * die Handlungen brechen darunter um und stehen rechts (R22, D11). Die
+   * Haarlinie zu den Handlungen faellt: sie stehen nicht mehr daneben. */
+  .document-viewer__pager {
+    padding-inline-end: 0;
+    margin-inline-end: 0;
+    border-inline-end: none;
+  }
+
+  /* EINE ZEILE (Ulas 28.10., S10-F4): Kategorie-Knopf, Blaettern und das
+   * Mehr-Menue mit allen Handlungen (Zeichen + Wort). Die Leiste der breiten
+   * Fassung tritt zurueck - sie bleibt im Dokument, das Menue loest ihre
+   * Knoepfe aus. Bis R24 S12 brach sie in eine zweite Zeile (Vorschau ab
+   * y206 bei 390px). */
+  .document-viewer__meta > .document-viewer__actions {
+    display: none;
+  }
+
+  .document-viewer__meta > .document-viewer__more {
+    display: inline-flex;
+    flex-shrink: 0;
+  }
+
+  /* Ohne Blaettern schiebt sich das Menue selbst an den Zeilenrand. */
+  .document-viewer__meta > .document-viewer__actions + .document-viewer__more {
+    margin-inline-start: auto;
+  }
+
+  .document-viewer__pager ~ .document-viewer__more {
+    margin-inline-start: 0;
+  }
+
+  .document-viewer__meta {
+    padding-block: var(--space-1);
+    gap: var(--space-2);
+  }
+
+  .document-viewer:not(.document-viewer--info-open) .document-viewer__meta > span:not(.document-viewer__actions):not(.document-viewer__pager):not(.document-viewer__more):not(.doc-badge),
+  .document-viewer:not(.document-viewer--info-open) .document-viewer__note,
+  .document-viewer:not(.document-viewer--info-open) .document-viewer__details {
+    display: none;
+  }
+
+  .document-viewer--info-open .document-viewer__meta {
+    padding-bottom: var(--space-3);
+  }
+
+  .document-viewer__body {
+    padding-top: 0;
+  }
+
+  /* Eigene Regel: ein `:has()` in einer Selektorliste verwirft ohne
+   * `:has()`-Unterstuetzung die ganze Liste (F4.2). */
+  .document-viewer__body:has(.document-viewer__pdf-pages) {
+    padding-top: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .document-viewer__meta .document-viewer__info-chevron {
+    transition: none;
+  }
+}
+
+/* Paperless views use their source's ordering and pagination. Local upload,
+ * category and archive controls apply only to Yuvomi's own document list. */
+.documents--paperless-view .documents-local-only {
+  display: none;
+}
+
+.paperless-folder {
+  padding-block: var(--space-3);
+}
+
+.paperless-folder__head,
+.paperless-folder__pagination,
+.paperless-folder__actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.paperless-folder__head {
+  justify-content: space-between;
+  margin-bottom: var(--space-2);
+}
+
+.paperless-folder__title {
+  font-size: var(--text-lg);
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  hyphenate-limit-chars: 6 4 4;
+  -webkit-hyphenate-limit-before: 4;
+  -webkit-hyphenate-limit-after: 4;
+}
+
+.paperless-folder__documents {
+  margin-block: var(--space-3);
+}
+
+.paperless-folder__document {
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+
+.paperless-folder__details {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  hyphenate-limit-chars: 6 4 4;
+  -webkit-hyphenate-limit-before: 4;
+  -webkit-hyphenate-limit-after: 4;
+}
+
+.paperless-folder__metadata {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-sm);
+}
+
+.paperless-folder__field { min-width: 0; max-width: 100%; }
+.paperless-folder__field dt { color: var(--color-text-secondary); }
+.paperless-folder__field dd { margin: 0; }
+
+@media (max-width: 639px) {
+  .paperless-folder__document .paperless-folder__actions {
+    flex-basis: 100%;
+    justify-content: flex-end;
+  }
+  .paperless-folder__metadata { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.paperless-folder__actions {
+  margin-inline-start: auto;
+}
+
+.paperless-folder__pagination {
+  justify-content: space-between;
+}
+
+.paperless-tags__choices { min-width: 0; margin: 0; padding: var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md); }
+.paperless-tags__choices [data-pl-tag-list] { display: grid; gap: var(--space-2); max-height: 40vh; overflow-y: auto; }
+.paperless-tags__choice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--target-base);
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  hyphenate-limit-chars: 6 4 4;
+  -webkit-hyphenate-limit-before: 4;
+  -webkit-hyphenate-limit-after: 4;
+}
+.paperless-tags__choice input { flex-shrink: 0; }
+
+.paperless-tags__filter-list {
+  display: grid;
+  gap: var(--space-2);
+  max-height: 35vh;
+  overflow-y: auto;
+  margin-bottom: var(--space-3);
+}
+}

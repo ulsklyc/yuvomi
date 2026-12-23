@@ -3,7 +3,6 @@ process.env.DB_PATH = ':memory:';
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { register } from 'node:module';
 import express from 'express';
 import { get } from '../server/db.js';
@@ -11,6 +10,7 @@ import scheduleRouter, { isStillReferenced, validateFieldValues, fieldValuesFor 
 import { cyclePosition, resolveEntries } from '../server/services/schedule.js';
 import { pageSource, routerSource } from './page-files.js';
 import { litDocument, nodesMarkup } from './lit-markup.js';
+import { readFileSync } from './read-source.js';
 // Fuer die Verhaltenstests von overrideGroups()/rangeDifference() unten - laedt
 // public/pages/schedule.js als echtes Modul statt nur seinen Quelltext zu lesen.
 register('./test-browser-loader.mjs', import.meta.url);
