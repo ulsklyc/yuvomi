@@ -288,7 +288,12 @@ function openDialog({ openedAt = 0, pointerDeadTime = true } = {}) {
     get chosen() { return chosen; },
     get closed() { return closed; },
     tap(ms, event = pointerClick(button)) { at(ms); dispatch(overlay, button, event); },
-    backdrop(ms) { at(ms); dispatch(overlay, overlay, pointerClick(overlay)); },
+    // Wie im Browser: erst der Druck, dann der Klick (#3636).
+    backdrop(ms) {
+      at(ms);
+      dispatch(overlay, overlay, makeEvent('mousedown', { target: overlay, detail: 1 }));
+      dispatch(overlay, overlay, pointerClick(overlay));
+    },
     escape(ms) { at(ms); document._fire('keydown', makeEvent('keydown', { key: 'Escape' })); },
   };
 }

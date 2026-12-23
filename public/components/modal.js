@@ -2047,9 +2047,15 @@ export function openModal({
   // darunter zu wechseln (#871).
   _syncOverlayRegistration();
 
-  // Overlay-Click schließt Modal
-  activeOverlay.addEventListener('click', (e) => {
-    if (e.target === activeOverlay) closeModal();
+  // Overlay-Click schließt Modal - wenn auch der Druck dort begann (#3636). Drinnen gedrueckt und
+  // draussen losgelassen (Text markieren) meldet der Browser denselben Klick auf das Overlay.
+  let pressedBackdrop = false;
+  const backdrop = /** @type {HTMLElement} */ (activeOverlay);
+  backdrop.addEventListener('mousedown', (e) => { pressedBackdrop = e.target === backdrop; });
+  backdrop.addEventListener('click', (e) => {
+    const meant = pressedBackdrop || !_isPointerActivation(e);
+    pressedBackdrop = false;
+    if (meant && e.target === activeOverlay) closeModal();
   });
 
   // iOS PWA: touchend als Fallback
