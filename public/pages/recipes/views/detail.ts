@@ -30,12 +30,12 @@ export function fillRecipeDetail(detail: HTMLElement, recipe: Recipe) {
   const ingredients = recipe.ingredients ?? [];
   const mealTypes = normalizeRecipeMealTypes(recipe.meal_types as string[] | string | null | undefined);
   // Das eigene Bild als Kopf des Details (R16) - ohne Bild kein Platzhalterblock
-  // (utils/recipe-thumb.js). OHNE BILD BEGINNT DAS DETAIL MIT SEINEM INHALT
+  // (utils/recipe-thumb.ts). OHNE BILD BEGINNT DAS DETAIL MIT SEINEM INHALT
   // (R20, Entscheidung Ulas 2026-10-17): das flache Band im Kuechenton aus R18
   // ist weg - am Desktop stand es als 480px breiter Stummel ueber den Zutaten,
   // und den Titel traegt der Kopf des Rahmens ohnehin. Scheitert ein Bild beim
   // Laden, nimmt es seinen Rahmen mit (keine Luecke, kein Ersatz).
-  // Das Bild baut utils/recipe-thumb.js als Knoten (samt Fehler-Zuhoerer): es
+  // Das Bild baut utils/recipe-thumb.ts als Knoten (samt Fehler-Zuhoerer): es
   // steht vor dem gezeichneten Inhalt, nicht als Wert darin.
   const hero = recipeHeroEl({ recipeId: recipe.id, hasOwnImage: recipe.has_own_image as boolean });
   if (hero) detail.appendChild(hero);
@@ -45,7 +45,7 @@ export function fillRecipeDetail(detail: HTMLElement, recipe: Recipe) {
   // Herkunfts-Badge sitzt jetzt schon in der Zeilenüberschrift (immer sichtbar,
   // nicht erst nach dem Aufklappen) und wird hier nicht noch einmal gezeigt.
   //
-  // BEI `read` IMMER (Regel 9 in utils/module-access.js): im Formular stehen
+  // BEI `read` IMMER (Regel 9 in utils/module-access.ts): im Formular stehen
   // die Mahlzeiten als Chips, und wer es nicht oeffnen darf, saehe „gilt fuer
   // alle" sonst nur daran, dass hier nichts steht.
   const showMealTypeBadges = mealTypes.length && (readOnly() || mealTypes.length < mealTypeOptions().length);
@@ -146,7 +146,7 @@ function ingredientsSectionEl(recipe: Recipe) {
   const ingredients = recipe.ingredients ?? [];
   // PORTIONEN NEBEN DER UEBERSCHRIFT (R24, E12): „Zutaten ... Portionen − 4 +".
   // Der Stepper rechnet die Mengen darunter live um; ohne gespeicherte
-  // Portionen in Vielfachen (utils/servings-stepper.js).
+  // Portionen in Vielfachen (utils/servings-stepper.ts).
   const factor = chosenFactor(recipe);
   const headExtraHtml = servingsStepperHtml({
     id: `recipe-servings-${recipe.id}-${++recipesMod._stepperSeq}`,

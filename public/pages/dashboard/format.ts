@@ -53,7 +53,7 @@ export function mastheadDateLabel(now: Date = new Date()) {
   }).format(zonedUTCProxy(now)!);
 }
 
-// `relativeDateLabel` wohnt in utils/day-label.js: das Heute-Blatt braucht
+// `relativeDateLabel` wohnt in utils/day-label.ts: das Heute-Blatt braucht
 // dieselbe Stufung (#1452), und eine zweite Fassung liefe auseinander.
 
 export function formatDateTime(isoString: string | null | undefined) {
@@ -164,7 +164,7 @@ export function normalizeVisibleMealTypes(visibleMealTypes: unknown) {
   return filtered.length ? filtered : MEAL_ORDER;
 }
 
-// Aus utils/meal-types.js, nicht aus vier eigenen t()-Zeilen: der Haushalt darf
+// Aus utils/meal-types.ts, nicht aus vier eigenen t()-Zeilen: der Haushalt darf
 // die Slots umbenennen (#1058), und die Kachel nennt dieselbe Mahlzeit wie der
 // Planer daneben.
 export const MEAL_LABELS = () => Object.fromEntries(

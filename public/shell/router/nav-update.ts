@@ -104,7 +104,7 @@ export function updateNav(rawPath: string | null, opts?: { instant?: boolean }) 
   });
 }
 
-// Session abgelaufen: der Listener steht in utils/router-navigate.js
+// Session abgelaufen: der Listener steht in utils/router-navigate.ts
 // (createNavigate), der forgetSessionState() oben ruft und entscheidet, ob es
 // zur Anmeldung geht (#1945).
 

@@ -406,11 +406,13 @@ router.put('/:id', validateRequest(), (req, res) => {
     // echten Geburtsjahr.
     const vYearUnknown = validateYearUnknown(req.body.year_unknown, 'year_unknown');
     const yearUnknown = vYearUnknown.value ?? existing.year_unknown === 1;
-    const birthDate = req.body.birth_date !== undefined
-      ? birthDateInput(req.body.birth_date, yearUnknown)
+    // null and '' name no date: they count as left out, the stored one stays.
+    const sentDate = req.body.birth_date || undefined;
+    const birthDate = sentDate !== undefined
+      ? birthDateInput(sentDate, yearUnknown)
       : (yearUnknown && existing.year_unknown !== 1 ? placeholderBirthDate(existing.birth_date) : undefined);
     const checks = [vYearUnknown];
-    if (vYearUnknown.value === false && existing.year_unknown === 1 && req.body.birth_date === undefined) {
+    if (vYearUnknown.value === false && existing.year_unknown === 1 && sentDate === undefined) {
       checks.push({ value: null, error: 'Birth date with its year is required when year_unknown is turned off.' });
     }
     if (req.body.name !== undefined) checks.push(str(req.body.name, 'Name', { max: MAX_TITLE, required: false }));

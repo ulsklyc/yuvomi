@@ -354,7 +354,7 @@ test('Verdrahtung: das Widget bekommt seine Groesse, und das Ziel kommt aus EINE
       `${size}: widgetById reicht die Kachelgroesse an das Belohnungen-Widget durch`);
   }
   assert.notEqual(markupOf(tiles.rewards('1x1')), markupOf(tiles.rewards('1x2')), 'die Groesse aendert, was steht');
-  // Dieselbe Zielwahl auf Kachel und Seite (utils/reward-goal.js): die vergriffene
+  // Dieselbe Zielwahl auf Kachel und Seite (utils/reward-goal.ts): die vergriffene
   // guenstigere Praemie ist kein Ziel, die inaktive auch nicht - beide nennen den Kinoabend.
   const VERGRIFFEN = { id: 3, name: 'Eis', cost: 50, remaining: 0 };
   const INAKTIV = { id: 4, name: 'Pizza', cost: 55, is_active: 0, remaining: null };

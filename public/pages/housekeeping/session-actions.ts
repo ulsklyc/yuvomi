@@ -5,7 +5,7 @@
 
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { offerUndo } from '/utils/ux.js';
+import { offerUndo } from '/utils/undo-delete.ts';
 import { todayKey } from '/shared/date.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { showToast } from '/utils/toast-show.ts';

@@ -32,7 +32,7 @@ export const ORDINAL_LABEL_KEYS: Record<string, string> = {
 export const DAY_INDEX: Record<string, number> = { SU: 0, MO: 1, TU: 2, WE: 3, TH: 4, FR: 5, SA: 6 };
 
 // Die Vorlagen ziehen ihre Farbe aus der geteilten Startpalette
-// (utils/color.js, Re-Critique 2026-09-28): Sperrmuell trug vorher #7C3AED -
+// (utils/color.ts, Re-Critique 2026-09-28): Sperrmuell trug vorher #7C3AED -
 // im Dark exakt die Flaeche des Primaerknopfs -, Restmuell und Wertstoff
 // lagen auf der gehobenen Dark-Karte unter 3:1. Bestehende Abfallarten
 // behalten ihre Farbe; das Raster zeigt sie dann als „Aktuelle Farbe".
@@ -56,7 +56,7 @@ export const TYPE_PRESETS: TypePreset[] = [
  * Dieselbe Antwort, die Notizen, Kalender, Budget und der
  * Kategorie-Verwalter auf dieselbe Frage schon geben: eine kleine feste
  * Auswahl statt eines Regenbogens. Seit der Re-Critique 2026-09-28 ist es die
- * geteilte Startpalette `USER_COLORS` (utils/color.js): jede Farbe dort haelt
+ * geteilte Startpalette `USER_COLORS` (utils/color.ts): jede Farbe dort haelt
  * >= 3:1 auf `--color-surface` und `--color-surface-raised` in BEIDEN Themes
  * - der fruehere Kommentar versprach das, #7C3AED (2.57) und #2563EB (2.84)
  * hielten es auf dem dunklen Kartengrund nicht.

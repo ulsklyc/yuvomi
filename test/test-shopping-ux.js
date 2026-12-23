@@ -98,7 +98,7 @@ function resetShoppingState() {
 /** Kleinstes DOM, das toggleCategoryCollapse bedient: closest + ein Kind je Selektor. */
 function makeCategoryGroup(key, { collapsed = false } = {}) {
   // `style` wie am echten Element: das Einklappen setzt waehrend der Bewegung
-  // overflow und raeumt es danach (collapseOut() in utils/ux.js).
+  // overflow und raeumt es danach (collapseOut() in utils/collapse.ts).
   const rowsEl = { hidden: collapsed, style: {} };
   const chevron = {
     _collapsed: collapsed,

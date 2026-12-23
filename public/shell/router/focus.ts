@@ -13,7 +13,7 @@ export function returnFocus(target: { focus?: () => void } | null | undefined) {
   }
 }
 
-// Die Regel selbst steht in utils/router-navigate.js und laeuft dort als
+// Die Regel selbst steht in utils/router-navigate.ts und laeuft dort als
 // Programm im Test (#1821); hier kommen nur die Browser-Teile dazu.
 export function focusMainContentAfterNavigation(path: string) {
   focusMainAfterNavigation(path, {

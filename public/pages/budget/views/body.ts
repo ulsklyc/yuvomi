@@ -2,7 +2,9 @@
  * Part of the budget page; the entry and the order of the layers: budget/index.ts.
  */
 
-import { stagger, vibrate, growBars } from '/utils/ux.js';
+import { stagger } from '/utils/stagger.ts';
+import { vibrate } from '/utils/tactile.ts';
+import { growBars } from '/utils/chart-motion.ts';
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { dateRangeText } from '/utils/date-format.ts';
@@ -359,7 +361,7 @@ function renderSideTab(body: Element): boolean {
 /** Die Bedienung der Monatsuebersicht, nachdem renderBody() sie gezeichnet hat. */
 function wireOverview(body: Element) {
   // Die Kategorie-Balken wachsen an ihren Wert (vom letzten gezeigten aus) -
-  // ihre Transition lief nie, weil der Endwert schon im Markup steht (ux.js).
+  // ihre Transition lief nie, weil der Endwert schon im Markup steht (chart-motion.ts).
   growBars(body, { selector: '.budget-bar-row__fill', memo: 'budget-categories' });
   watchAsideFit(body.querySelector('.budget-tab-panel--budget'));
   const ledgerSearch = wirePageSearch(body, { id: 'budget-ledger-search', delay: 250, onQuery: runLedgerSearch });
@@ -595,7 +597,7 @@ function syncAddAction() {
   setPageFabAction(fab, {
     hidden: !add,
     label: addLabel,
-    dockLabel: add ? t(caps.label) : (fab.dataset.dockLabel || t('newLabel.budget')),
+    dockLabel: add ? t(caps.label!) : (fab.dataset.dockLabel || t('newLabel.budget')),
   });
   // Den Titel mit dem Kuerzel zieht setPageFabAction mit dem aria-label nach.
 }

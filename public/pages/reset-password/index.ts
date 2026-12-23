@@ -107,7 +107,7 @@ export async function render(container: HTMLElement) {
   const errorEl = container.querySelector<HTMLElement>('#reset-error')!;
   const successEl = container.querySelector<HTMLElement>('#reset-success')!;
   const btn = container.querySelector<HTMLButtonElement>('#reset-btn')!;
-  // Das Auge an beiden Passwortfeldern (utils/auth-ui.js).
+  // Das Auge an beiden Passwortfeldern (utils/auth-ui.ts).
   const eye = { show: t('login.showPassword'), hide: t('login.hidePassword') };
   wirePasswordToggle(passwordField, eye);
   wirePasswordToggle(confirmField, eye);
@@ -139,7 +139,7 @@ export async function render(container: HTMLElement) {
     hideAuthError(form, errorEl);
     const password = passwordField.value;
     const confirm = confirmField.value;
-    // Jede Pruefung markiert das Feld, das sie meint (utils/auth-ui.js, flagField).
+    // Jede Pruefung markiert das Feld, das sie meint (utils/auth-ui.ts, flagField).
     // Gezaehlt wird wie auf dem Server (normalizePassword, NFC): sonst kaeme ein
     // zerlegtes "é" hier durch, der Server antwortete 400, und der Zweig unten
     // erklaerte einen gueltigen Link fuer tot.

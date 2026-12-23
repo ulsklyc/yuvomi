@@ -63,6 +63,7 @@ export const SHARED_MODULES = [
   // Cycle prediction (Health): next period, ovulation, fertile window. The cycle tab draws the
   // ring and calendar with it, services/cycle-reminders.js times the reminder; two copies
   // would name a different day than the ring.
+  // A folder: vocabulary has no import, so the API schema reads the value lists alone.
   'health-cycle',
   // #944: HTML escaping for user text in the HTML part of a reminder mail, the same rule as
   // in the DOM. Kept narrow on purpose: utils/html.js re-exports esc() but carries the note

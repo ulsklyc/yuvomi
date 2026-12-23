@@ -237,7 +237,7 @@ function rowHtml(row: ModuleRow) {
   // Ein Drittanbieter-Modul bringt seine Farbe als Wert mit, ein eingebautes
   // holt sie aus dem geteilten Auflöser - beide landen in derselben Property.
   // Ohne den zweiten Zweig fiel jede eingebaute Zeile auf --color-accent
-  // zurück, siehe utils/module-accent.js.
+  // zurück, siehe utils/module-accent.ts.
   const accent = row.type === 'third-party'
     ? (esc(row.accent) || DEFAULT_MODULE_ACCENT)
     : moduleAccentVar(row.id);
@@ -763,7 +763,7 @@ async function renderActiveModules(container: HTMLElement, user: SettingsUser | 
   // Fehler dort ist kein Ladefehler des Blatts - nur kein Knopf.
   let installInfo: InstallInfo = null;
   // Der Leerzustand "noch kein eigenes Modul" nur nach einer ERFOLGREICHEN,
-  // leeren Antwort - ein Ladefehler ist kein leerer Bestand (utils/empty-state.js).
+  // leeren Antwort - ein Ladefehler ist kein leerer Bestand (utils/empty-state.ts).
   let modulesLoaded = false;
   try {
     const [prefs, modules, info] = await Promise.all([

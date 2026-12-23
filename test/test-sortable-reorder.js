@@ -16,7 +16,7 @@ import { appSourceAsJs } from './app-sources.js';
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
 // Minimales Window/Navigator-Mock, wie in test-ux-utils.js: sortable.js importiert
-// vibrate() aus ux.js, das window.matchMedia + navigator.vibrate anfasst.
+// vibrate() aus tactile.ts, das window.matchMedia + navigator.vibrate anfasst.
 const vibrateCalls = [];
 global.window = { matchMedia: () => ({ matches: false }) };
 Object.defineProperty(global, 'navigator', {
@@ -60,8 +60,8 @@ test('sortable.js: respektiert prefers-reduced-motion', () => {
   assert.match(wrapperSource, /animation:\s*reduced\s*\?\s*0/);
 });
 
-test('sortable.js: nutzt vibrate() aus ux.js als Drop-Feedback', () => {
-  assert.match(wrapperSource, /import \{[^}]*\bvibrate\b[^}]*\} from '\.\/ux\.js'/);
+test('sortable.js: nutzt vibrate() aus tactile.ts als Drop-Feedback', () => {
+  assert.match(wrapperSource, /import \{[^}]*\bvibrate\b[^}]*\} from '\.\/tactile\.(?:js|ts)'/);
   assert.match(wrapperSource, /vibrate\(/);
 });
 

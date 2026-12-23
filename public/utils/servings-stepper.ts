@@ -4,7 +4,7 @@
  * Ein Rezept kennt seit Migration 270, fuer wie viele Portionen seine Mengen
  * gelten (`recipes.servings`). Der Stepper steht ueber den Zutaten im
  * Rezept-Leseblatt, in der Detailspalte und im Mahlzeit-Dialog und rechnet die
- * Mengen live um (`scaleQuantityText`, utils/scale-quantity.js). Er ersetzt das
+ * Mengen live um (`scaleQuantityText`, utils/scale-quantity.ts). Er ersetzt das
  * Faktorfeld „Zutaten skalieren" (`<input type=number step=0.1>` hinter
  * „Weitere Angaben"), das nur mit gewaehltem Rezept wirkte und sonst still blieb.
  *

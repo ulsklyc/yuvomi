@@ -1,7 +1,7 @@
 /**
  * Modul: Unbekannte Adresse
  * Zweck: Wohin ein Pfad ohne Route fuehrt (#1607), und wie die tote Adresse
- *        die History verlaesst. Aus router.js herausgehalten, damit beides ohne
+ *        die History verlaesst. Aus dem Router herausgehalten, damit beides ohne
  *        Browser pruefbar ist: test/test-unknown-route.js. Dort laeuft auch
  *        `navigate()` selbst, in test/router-navigate-harness.js.
  * Abhaengigkeiten: keine

@@ -23,6 +23,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   /api/v1/health/medications` accept `end_date`.
 
 ### Fixed
+- **An unreadable answer no longer overwrites the household's time zone or counts as saved** (#3591).
+  When a proxy answered with its login page, taking over the time zone of the browser could replace
+  the zone another admin had chosen, and Settings and the overview said "saved" although nothing had
+  been stored. Nothing is written then, and the page says that saving failed.
+- **Saving another member's account no longer waits for this device's push subscription** (#3311).
+  With notifications available, changing a member or signing out their devices could take up to a
+  quarter of a second longer than needed. Only changes to your own sign-in need that lookup.
 - **AI assistants can read, change and delete entries when they send the path or query as text**
   (#2744). `call_api_operation` took `path_params` and `query` only as an object; a client that
   sends them as a JSON string was told that a path parameter is missing, or its query arrived
@@ -31,6 +38,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (#3481). In the week and day view the shift band stood on the right and the free space for it on
   the left, so the event lay on the band and the shift could not be tapped. Events that overlap each
   other now also start on the right in these two languages.
+- **Removing or postponing the end date of a recurring budget entry no longer fills the months in
+  between** (#3556). If the old end date was already past, opening those months afterwards created
+  payments there and changed closed months and account balances. They now stay empty, also when the
+  new end date is past as well; from today on the series continues as usual.
 - **The price summary under a shopping list no longer leaves a separator dot at a line end**
   (#3277). On a phone the line wraps, and a dot stayed behind or started the next line. The
   three amounts are now set apart by space alone.
@@ -38,6 +49,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (#3553). When a proxy answered with its login page, Settings showed the default menu under
   Navigation and every module as active under Active modules; the next change saved that over the
   stored choice. Both pages now say that the settings could not be loaded.
+- **An update of a birthday over the API that sends an empty birth date no longer erases the stored
+  one** (#3470). An empty date now counts as not sent, and "year unknown" can no longer be switched
+  off without a date that has its year.
 - **A late tap on plus or minus in the pantry no longer overwrites a newer amount** (#3388). On a slow
   connection the tap could reach the server after someone else had already taken from the same
   item, and the older amount won. The server now refuses such a tap: it does not count, and the
@@ -53,6 +67,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The wall tablet settings no longer claim there is no tablet when the list cannot be loaded**
   (#3431). After a failed load the page said "No wall tablet created yet.", as in a household
   without one. It now says why the list is missing and offers another try.
+- **On a shared device, the next account starts with a freshly loaded app** (#3585). When someone
+  else signs in, whether after signing out or after a session has ended, Yuvomi now reloads once and
+  shows only what belongs to that account. Signing in again with the same account goes on as before.
 - **A Google Calendar event that fails to save is no longer skipped for good** (#3529). Google only
   sends what changed since the last sync, so an event that could not be saved once never came back.
   Yuvomi now asks for the same changes again, up to three times for each event. After that the

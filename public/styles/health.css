@@ -473,7 +473,7 @@
  * die Kopf-Pille (Vitalwerte, Medikamente ...) oder nichts (Uebersicht,
  * Fasten) - gemessen 117 / 104px Kopf, der Inhalt ruckte bei jedem Wechsel.
  * Der Aktions-Slot haelt die Zeile deshalb auch leer auf Bedienhoehe. Nur ab
- * 1024px (dockFabIntoToolbar in router.js): darunter bleibt der Slot leer und
+ * 1024px (dockFabIntoToolbar in shell/router/fab-dock.ts): darunter bleibt der Slot leer und
  * darf keine Zeile oeffnen. */
 @media (min-width: 1024px) {
   .health-toolbar > .page-toolbar__actions {
@@ -515,7 +515,7 @@
 }
 
 /* Ein neuer Bereich blendet ein: seit R16 ueber swapContent()
- * (utils/content-swap.js, health.js markAreaEntering) und in jeder Breite -
+ * (utils/content-swap.ts, health.js markAreaEntering) und in jeder Breite -
  * die eigene Klasse `.health-panel--entering` ist entfallen. */
 
 /* Hier stand `.health-panel__head` - der Traeger des Panel-Titels, den die
@@ -842,7 +842,7 @@
 }
 
 /* DER STEPPER DER ZEITRAUM-ZEILE (R24, G5 P2-6): der geteilte Baustein
- * (utils/period-stepper.js) am Ende der Zeile, der Wert wie im Budget und den
+ * (utils/period-stepper.ts) am Ende der Zeile, der Wert wie im Budget und den
  * Berichten der Haushaltshilfe (16/600, primaer) mit fester Breite, damit kein
  * Pfeil wandert (DESIGN „Zeitraum blaettern"). Vorher 14px sekundaer. */
 .health-vitals__stepper,
@@ -871,7 +871,7 @@
 
 /* `.health-chart__axis` und `--y` STANDEN HIER und sind als `.chart__axis` nach
  * panel.css gezogen: die Geometrie dahinter ist seit der Extraktion geteilt
- * (utils/chart.js), und ein Page-CSS haette sie dem Budget-Trend und dem
+ * (utils/chart.ts), und ein Page-CSS haette sie dem Budget-Trend und dem
  * Abo-Flaechenchart nicht mitgeben koennen. Was hier bleibt, ist, was WIRKLICH
  * diesem Modul gehoert: das Laborband und die Flaechenfuellung. */
 

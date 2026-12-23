@@ -176,7 +176,7 @@ test('Karte: ihre Flaeche ist die Kartenflaeche der App', () => {
   assert.equal(css.value(card, 'background-color'), css.resolve('var(--color-surface)'));
 });
 
-// Die Hilfe bietet den Rundgang erneut an. router.js laesst sich nicht
+// Die Hilfe bietet den Rundgang erneut an. router.ts laesst sich nicht
 // importieren (siehe test/router-navigate-harness.js), showHelpModal() hat
 // keinen Ausgang: bis dahin bleibt hier der Text-Leser. Die Seite der
 // Uebersicht, die den Wunsch einloest, misst der Test oben.

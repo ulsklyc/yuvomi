@@ -6,11 +6,11 @@
  *
  *   `semantics: 'nav'`   Die Einträge sind ZIELORTE. Ein Klick wechselt das
  *                        Modul (Küche: /meals, /recipes, /shopping, /pantry -
- *                        vier eigene `module:`-Werte in router.js, einzeln
+ *                        vier eigene `module:`-Werte in shell/router/routes.ts, einzeln
  *                        abschaltbar). Gebaut als `<nav>` mit echten `<a href>`
  *                        und `aria-current="page"`. Damit funktionieren
  *                        cmd-Klick, Mittelklick und „Link kopieren" - dasselbe
- *                        Hausmuster wie die Shell-Navigation (router.js,
+ *                        Hausmuster wie die Shell-Navigation (shell/router/nav-elements.ts,
  *                        navItemEl).
  *
  *   `semantics: 'tabs'`  Die Einträge sind SICHTEN im selben Dokument
@@ -54,13 +54,13 @@
  *                                               Inhalt nachzieht (selectSubTab) - Kapsel
  *                                               und Inhalt im selben Frame (R22, D1)
  * @param {boolean|{key?: string}} [opts.indicator] - die gleitende Auswahl-Kapsel
- *                                               (utils/segment-indicator.js). `{ key }`
+ *                                               (utils/segment-indicator.ts). `{ key }`
  *                                               fuer Module, die die Leiste bei jedem
  *                                               Wechsel neu bauen: die neue Kapsel gleitet
  *                                               von der Stelle der alten.
  * @returns {HTMLElement} the rendered bar element
  */
-import { wireScrollFade } from '/utils/ux.js';
+import { wireScrollFade } from '/utils/scroll-fade.ts';
 import { attachSegmentIndicator } from '/utils/segment-indicator.ts';
 
 interface SubTabDefinition {
@@ -346,7 +346,7 @@ const selectors = new WeakMap<HTMLElement, (tabId: string) => void>();
  * Setzt den aktiven Tab einer bestehenden Leiste, OHNE `onChange` auszuloesen.
  *
  * Fuer eine Leiste, die einen Seitenwechsel ueberlebt: die Kuechen-Leiste ist
- * vorher und nachher derselbe Knoten (utils/kitchen-tabs.js), und kommt der
+ * vorher und nachher derselbe Knoten (utils/kitchen-tabs.ts), und kommt der
  * Wechsel nicht von ihrem eigenen Klick (Browser-Zurueck, Bottom-Nav), muss
  * sie nachziehen, ohne selbst noch einmal zu navigieren.
  *

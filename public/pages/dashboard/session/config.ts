@@ -2,7 +2,7 @@
 import type { ConfirmModal, OverviewSession } from './types.ts';
 import type { WidgetConfig } from '../widgets.ts';
 import { dashboardQuery, sameWidgetConfig } from '/utils/dashboard-widgets.ts';
-import { api } from '/api.js';
+import { savePreferences } from '/settings/preferences-cache.ts';
 import { buildDefaultWidgetConfig, normalizeDashboardConfigWithExtensions } from '/utils/extension-widgets.ts';
 import { drawnSpanOf, onPhoneStage } from '../tile-grid.ts';
 import { rememberLayoutHint } from '/utils/dashboard-layout-hint.ts';
@@ -27,7 +27,7 @@ export function installConfig(ses: OverviewSession): void {
     // Kacheln, die nur auf dem Telefon sichtbar sind, benoetigen ihren Slice.
     if (ses.desktopWidgetConfig !== null) {
       const phoneSlim = ses.widgetConfig.map(({ id, visible, order }) => ({ id, visible, order }));
-      await api.put('/preferences', { dashboard_widgets_phone: phoneSlim, dashboard_today_glance: ses.glanceVisible });
+      await savePreferences({ dashboard_widgets_phone: phoneSlim, dashboard_today_glance: ses.glanceVisible });
       ses.phoneWidgetConfig = normalizeDashboardConfigWithExtensions(phoneSlim);
       ses.savedPhoneWidgetConfig = ses.phoneWidgetConfig.map((w) => ({ ...w }));
       ses.followsPhoneDefault = false;
@@ -55,7 +55,7 @@ export function installConfig(ses: OverviewSession): void {
       return;
     }
 
-    await api.put('/preferences', { dashboard_widgets: ses.widgetConfig, dashboard_today_glance: ses.glanceVisible });
+    await savePreferences({ dashboard_widgets: ses.widgetConfig, dashboard_today_glance: ses.glanceVisible });
     ses.savedWidgetConfig = ses.widgetConfig.map((w) => ({ ...w }));
     ses.savedGlanceVisible = ses.glanceVisible;
     // Ab jetzt liegt ein eigener Stand vor - die Vorgabe des Haushalts erreicht
@@ -88,7 +88,7 @@ export function installConfig(ses: OverviewSession): void {
           try {
             ses.widgetConfig = previousConfig.map((w) => ({ ...w }));
             ses.glanceVisible = previousGlance;
-            await api.put('/preferences', { dashboard_widgets: ses.widgetConfig, dashboard_today_glance: ses.glanceVisible });
+            await savePreferences({ dashboard_widgets: ses.widgetConfig, dashboard_today_glance: ses.glanceVisible });
             ses.savedWidgetConfig = ses.widgetConfig.map((w) => ({ ...w }));
             ses.savedGlanceVisible = ses.glanceVisible;
             rememberLayoutHint(ses.widgetConfig, dashboardQuery(ses.widgetConfig), drawnSpanOf);
@@ -134,7 +134,7 @@ export function installConfig(ses: OverviewSession): void {
     });
     if (!confirmed) return;
     try {
-      await api.put('/preferences', { dashboard_widgets_phone: null, dashboard_today_glance: ses.glanceVisible });
+      await savePreferences({ dashboard_widgets_phone: null, dashboard_today_glance: ses.glanceVisible });
     } catch {
       showToast(t('common.errorGeneric'), 'danger');
       return;
@@ -191,7 +191,7 @@ function installHouseholdDefault(ses: OverviewSession): void {
     const previousGlance = ses.savedGlanceVisible;
     const previousQuery = dashboardQuery(ses.savedWidgetConfig);
     try {
-      const res = await api.put('/preferences', { dashboard_widgets: null, dashboard_today_glance: null });
+      const res = await savePreferences({ dashboard_widgets: null, dashboard_today_glance: null });
       ses.widgetConfig = childDefaultFor(
         normalizeDashboardConfigWithExtensions(res.data?.dashboard_widgets ?? buildDefaultWidgetConfig()),
         ses.user,
@@ -228,7 +228,7 @@ function installHouseholdDefault(ses: OverviewSession): void {
       try {
         ses.widgetConfig = previousConfig.map((w) => ({ ...w }));
         ses.glanceVisible = previousGlance;
-        await api.put('/preferences', { dashboard_widgets: ses.widgetConfig, dashboard_today_glance: ses.glanceVisible });
+        await savePreferences({ dashboard_widgets: ses.widgetConfig, dashboard_today_glance: ses.glanceVisible });
         ses.savedWidgetConfig = ses.widgetConfig.map((w) => ({ ...w }));
         ses.savedGlanceVisible = ses.glanceVisible;
         ses.followsDefault = false;
@@ -269,7 +269,7 @@ function installHouseholdDefault(ses: OverviewSession): void {
       payload.dashboard_today_glance = ses.glanceVisible;
     }
     try {
-      await api.put('/preferences', payload);
+      await savePreferences(payload);
     } catch {
       showToast(t('common.errorGeneric'), 'danger');
       return;

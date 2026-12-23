@@ -579,7 +579,7 @@ test('Aufgaben-Dialog (fertige Seite): das Feld folgt dem Dokumente-Recht, nicht
 });
 
 // =========================================================================
-// 5. Kuechen-Transfer (utils/kitchen-transfer.js)
+// 5. Kuechen-Transfer (utils/kitchen-transfer.ts)
 // =========================================================================
 
 function toastMitschnitt() {

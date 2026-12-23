@@ -385,7 +385,7 @@
 
   /* DIE LEISTEN-REGEL (HIG-Rollout Runde 6, 2026-08-07).
    * Ob ein Seitentitel ueber einer Leiste steht, entscheidet der `module:`-Wert
-   * der Zielroute (ROUTES in router.js):
+   * der Zielroute (ROUTES in shell/router/routes.ts):
    *   Wechselt die Leiste ihn, ist SIE die Kopf-Navigation und traegt keinen
    *   Titel ueber sich - der Tab-Name IST der Modulname (Kueche: vier
    *   eigenstaendige Module unter einer Leiste).
@@ -399,7 +399,7 @@
    * ist eine Implementierungswahl. Die Gesundheit zeigt, dass beides
    * auseinanderfaellt - ihre Tabs sind echte Routen und tragen trotzdem alle
    * `module: 'health'`. Bis Runde 6 stand an der Stelle, die das haette
-   * beantworten muessen (utils/tablist.js), „aus Layout-Gruenden": eine
+   * beantworten muessen (utils/tablist.ts), „aus Layout-Gruenden": eine
    * Beobachtung, kein Kriterium - und weil keines dastand, entschied jedes
    * Modul neu.
    * Liegt die Leiste IM Kopf, gibt sie dessen Rail-Verhalten ab (Sticky, Grund,
@@ -444,7 +444,7 @@
    * Tageszeit spricht seither allein über den Grusstext. Nach dem Umbau stand
    * die Reihe in drei Blöcken (Light, Dark, forced-dark) ohne einen einzigen
    * Nutzer im CSS oder JS. */
-  /* DIE BILDMARKE (utils/brand-mark.js): der Verlauf ihrer Kachel, von oben
+  /* DIE BILDMARKE (utils/brand-mark.ts): der Verlauf ihrer Kachel, von oben
    * links nach unten rechts - die Werte von docs/logo.svg und den App-Icons.
    * BEWUSST OHNE DARK-ZWILLING: eine Marke kippt nicht mit dem Theme. Solange
    * der Verlauf an --color-accent hing, stand sie im Dark als Weiss auf
@@ -746,7 +746,7 @@
   /* TEXTUR ALS ZWEITE KODIERUNG (R20, Tritanopie: Petrol/Gruen dE 5,6,
    * Orange/Magenta 6,2): Serie 6 und 7 tragen in jedem Kategoriediagramm eine
    * 45-Grad-Schraffur
-   * (utils/budget-category-colors.js, categoryTexture). Die Linien sind die
+   * (utils/budget-category-colors.ts, categoryTexture). Die Linien sind die
    * Kartenflaeche in halber Deckung - im Dunkelmodus damit dunkel auf hellem
    * Gruen, im Hellmodus hell auf dunklem, in beiden sichtbar, ohne eine neue
    * Farbe einzufuehren. Kachel 8px = Hoehe der Balken: eine Linie je Kachel. */
@@ -817,7 +817,7 @@
   --module-pantry:    var(--_family-kitchen);
   /* Akzent der KUECHEN-GRUPPE. Mahlzeiten/Rezepte/Einkaufen/Vorrat sind im
    * ROUTING vier Module mit vier eigenen `module:`-Werten, in NAVIGATION,
-   * AKZENT und STATUSBAR aber eines (router.js: `kitchenGroup: true`). Die
+   * AKZENT und STATUSBAR aber eines (shell/router/nav-items.ts: `kitchenGroup: true`). Die
    * Gruppe war der Praezedenzfall der Familientoene: ein Farbwechsel beim
    * Tabwechsel waere die staerkste "du hast den Kontext verlassen"-Botschaft
    * der App (Critique 2026-07-29). Die vier Einzel-Tokens bleiben bestehen:
@@ -833,7 +833,7 @@
   --module-waste:     var(--_family-work);
   --module-health:    var(--_family-health);
   /* War der "money"-Familie zugeteilt (Budget, Kostenteilung), solange
-   * router.js Inventar unter NAV_SECTION.finance fuehrte. Mit dem Umzug nach
+   * der Router Inventar unter NAV_SECTION.finance fuehrte. Mit dem Umzug nach
    * "Haushalt" (2026-08-11) passt "records" besser: Inventar ist wie
    * Dokumente und Notizen in erster Linie ein Bestand langlebiger
    * Haushaltsunterlagen (was besitzen wir, wo liegt es), Wertverfolgung und
@@ -1606,7 +1606,7 @@
    * Abhaengige (Zone, Nachlauf, Mehr-Blatt, Toasts, Banner) rechnet ueber
    * --nav-bottom-height mit. */
   --nav-height-mobile: 64px;
-  /* Minimiert beim Lesen (R19, iOS-26-Muster, utils/ux.js watchNavMinimize):
+  /* Minimiert beim Lesen (R19, iOS-26-Muster, utils/nav-minimize.ts watchNavMinimize):
    * ohne Labels, ein Ziel hoch plus 4px Luft je Seite. Touch 56px (Ziel 48,
    * der FAB sitzt mit 4px konzentrisch), Zeiger 52px. Die Zone darunter
    * (--nav-bottom-height) rechnet weiter mit der ausgefahrenen Hoehe. */
@@ -1615,7 +1615,7 @@
    * Die Kapsel ist MINDESTENS --nav-height-mobile hoch und waechst mit
    * umbrechenden Labels (lange Sprachen, enge Geraete). Ihre echte Hoehe misst
    * die Shell und setzt sie als --nav-capsule-height an die Wurzel
-   * (watchNavCapsuleHeight() in utils/ux.js, Review zu #1475); ohne Messung
+   * (watchNavCapsuleHeight() in utils/nav-minimize.ts, Review zu #1475); ohne Messung
    * gilt die Token-Hoehe. Guard: test:mobile-chrome. */
   --nav-bottom-height: calc(var(--nav-capsule-height, var(--nav-height-mobile)) + var(--space-4) + var(--safe-area-inset-bottom));
   /* Sichtbare Fensterhoehe (#1276). `dvh` kennt Chrome erst ab 108 und Safari
@@ -1782,7 +1782,7 @@
    * Inhalt. Auf dem Desktop (keine Bottom-Nav) schwebt er weiter frei und
    * behaelt seine Zone. */
   /* Der Weg, nach dem eine Wischzeile ausloest - derselbe Wert wie
-   * SWIPE_THRESHOLD in utils/swipe-row.js (ein Guard haelt beide zusammen).
+   * SWIPE_THRESHOLD in utils/swipe-row.ts (ein Guard haelt beide zusammen).
    * Das Reveal-Panel stellt Icon und Etikett in genau diesen Streifen: was
    * beim Ausloesen aufgedeckt ist, ist dann auch vollstaendig zu lesen. */
   --swipe-threshold: 80px;

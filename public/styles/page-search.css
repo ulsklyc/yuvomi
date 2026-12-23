@@ -1,5 +1,5 @@
 /* --------------------------------------------------------
- * Shared page-toolbar search field (see public/utils/page-search.js).
+ * Shared page-toolbar search field (see public/utils/page-search.ts).
  * Canonical persistent, leading-icon, labeled search affordance for
  * list/filter modules.
  * Seit der Re-Critique 2026-09-27 (A8 P3-2) gehoert auch Breite und Lage im
@@ -42,7 +42,7 @@
  * Apples Suchfeld. Die Kante bleibt als transparente 1.5px da, damit Fokus
  * (Akzentkante) und erhoehter Kontrast (`prefers-contrast: more`, unten) sie
  * einfaerben koennen, ohne dass das Feld springt.
- * Die globale Suche (`.search-overlay__input`, router.js) teilt diese Regel,
+ * Die globale Suche (`.search-overlay__input`, shell/router/app-shell.ts) teilt diese Regel,
  * statt eine sechste Handschrift zu fuehren; sie hat keine Lupe, nur ihr
  * Innenabstand weicht ab (layout.css).
  *

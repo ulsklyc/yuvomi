@@ -77,7 +77,7 @@ export async function render(container: HTMLElement, context: DocumentsRouteCont
     <div class="documents-page app-page app-page--full app-page--fold-head" data-composition="full">
       ${/* SPRUNGMARKE (Re-Critique 2026-09-25, Sam): 33 Tab-Stopps bis zum
            ersten Dokument, 16 davon in der Ordnerliste. Dasselbe Muster wie
-           "Zum Inhalt springen" der Shell (router.js): `.sr-only`, sichtbar
+           "Zum Inhalt springen" der Shell (shell/router/app-shell.ts): `.sr-only`, sichtbar
            nur bei Tastaturfokus (layout.css, .sr-only:focus-visible). */ nothing}
       <a class="sr-only documents-skip" href="#documents-list" data-documents-skip>${t('documents.skipToDocuments')}</a>
       <div class="page-toolbar page-toolbar--wrap page-toolbar--title-tools page-toolbar--fold-search documents-toolbar">

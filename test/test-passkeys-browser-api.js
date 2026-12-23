@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createPasskey, usePasskey, decodeBase64url, encodeBase64url, passkeysSupported } from '../public/utils/passkeys.ts';
 import { stage } from './overview-harness/stage.js';
+import { litDocument, mountedMarkup } from './lit-markup.js';
 
 // These tests deliberately install partial browser and modal doubles at this boundary.
 /** @type {Record<string, any>} */
@@ -70,12 +71,12 @@ async function inlineFixture() {
   const { renderPasskeyCard } = await import('../public/settings/passkeys.ts');
   const name = node({ value:'My Bitwarden key' }); const button = node(); const status = node();
   const form = node({ querySelector: /** @param {string} selector */ selector => selector === 'button' ? button : name });
-  const container = { replaceChildren() {}, insertAdjacentHTML() {}, querySelectorAll: () => [],
+  const container = { ownerDocument: litDocument, replaceChildren() {}, querySelectorAll: () => [],
     querySelector: /** @param {string} selector */ selector => selector === '#passkey-add-form' ? form : status };
   /** @type {any} */
   let modal;
   browser.__openModal = /** @param {any} options */ options => {
-    const password = node({ required:true }); const code = options.content.includes('id="passkey-reauth-code"') ? node({ required:true }) : null; const modalStatus = node();
+    const password = node({ required:true }); const code = mountedMarkup(options).includes('id="passkey-reauth-code"') ? node({ required:true }) : null; const modalStatus = node();
     const modalForm = node(); const confirm = node(); const passkey = node();
     /** @type {Record<string,any>} */ const fields = { '#passkey-reauth-form':modalForm, '#passkey-reauth-password':password,
       '#passkey-reauth-code':code, '#passkey-reauth-status':modalStatus, '#passkey-reauth-use':passkey };
@@ -157,7 +158,7 @@ test('passkey confirmation submits a second-factor code when enabled', async () 
     },
   };
   const ui = await inlineFixture(); const pending = ui.submit(); await ui.settle();
-  assert.match(ui.modal.content, /passkeys.confirmWithPasskey/);
+  assert.match(mountedMarkup(ui.modal), /passkeys.confirmWithPasskey/);
   ui.modal.code.value = '123456';
   browser.__constraintErrors = /** @param {any} form */ form => {
     if (form === ui.modal.form) {
@@ -246,7 +247,7 @@ async function removalFixture(confirm = true) {
   const {installMiniDom}=await import('./mini-dom.js');installMiniDom();
   const {renderPasskeyCard}=await import('../public/settings/passkeys.ts');
   /** @type {{id:number,name:string}[]} */ let keys=[{id:7,name:'Lost phone'}]; const requests = /** @type {any[]} */ ([]); const events = /** @type {CustomEvent[]} */ ([]); const status=node(); const button=node({dataset:{removePasskey:'7'}});
-  const container={replaceChildren(){},insertAdjacentHTML(){},dispatchEvent(/** @type {any} */ event){events.push(event);},
+  const container={ownerDocument:litDocument,replaceChildren(){},dispatchEvent(/** @type {any} */ event){events.push(event);},
     querySelector:/** @param {string} selector */ selector =>selector==='#passkey-status'?status:null,
     querySelectorAll:()=>keys.length?[button]:[]};
   browser.__confirmModal=async(/** @type {any} */ message,/** @type {any} */ options)=>{

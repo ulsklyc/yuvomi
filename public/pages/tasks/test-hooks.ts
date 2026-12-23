@@ -36,7 +36,7 @@ export const __test = {
   groupBy, groupKey, formatDueDate, normalizeFilterSet, taskQuery, state,
   // Critique R21 (D15): der Satz eines zurueckgerollten Hakens.
   toggleFailedSentence,
-  // E13: am Desktop haengen die Filter als Popover am Knopf (utils/filter-sheet.js).
+  // E13: am Desktop haengen die Filter als Popover am Knopf (utils/filter-sheet.ts).
   openTaskFilters,
   // Phase 4 (2c): der Seitenrahmen vor dem ersten Laden - er gilt nur bis dahin,
   // danach zieht views/chrome.ts Ansicht und Spaltenform nach.

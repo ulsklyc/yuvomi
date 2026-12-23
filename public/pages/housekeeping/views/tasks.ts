@@ -97,7 +97,7 @@ function taskRow(task: HousekeepingTask): Markup {
  * Lage davor fest und bewegt danach, was sich geaendert hat: eine erledigte
  * Aufgabe gleitet an ihre neue Stelle (die Frist setzt zurueck, die Zeile
  * bleibt), eine per "Rueckgaengig" zurueckgekehrte zieht auf, der erste Aufbau
- * blendet gestaffelt ein (utils/list-motion.js). */
+ * blendet gestaffelt ein (utils/list-motion.ts). */
 export function renderTasks(content: HTMLElement) {
   redrawList(content, () => drawTasks(content), { selector: TASK_ROW, keyAttr: 'data-swipe-id' });
 }
