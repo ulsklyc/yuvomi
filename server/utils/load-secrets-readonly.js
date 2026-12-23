@@ -3,7 +3,7 @@
  * Zweck: Vorab-Import für Befehle, die `server/db.js` in einem zweiten Prozess
  *        neben dem laufenden Server öffnen - der dokumentierte Backup-Befehl
  *        (`node --import ./server/utils/load-secrets-readonly.js -e ...`, in
- *        docs/installation.md und public/settings/pages/admin-backup.js).
+ *        docs/installation.md und public/settings/pages/admin-backup.ts).
  *        db.js liest DB_ENCRYPTION_KEY beim Laden aus process.env; ohne diesen
  *        Import kennt der Befehl weder `_FILE` noch den beim ersten Start unter
  *        `.secrets/` gespeicherten Schlüssel und bricht ab.

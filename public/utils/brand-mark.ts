@@ -5,7 +5,7 @@
  * Abhaengigkeiten: keine
  *
  * WARUM (R18): die Marke stand zweimal im Code und sah zweimal anders aus.
- * - Die Seitenleiste baute sie per DOM-API in router.js: Verlaufskachel,
+ * - Die Seitenleiste baute sie per DOM-API im Router: Verlaufskachel,
  *   weisse Kreise, aber der Verlauf hing an `--color-accent`, das im Dark
  *   aufhellt - dort also Weiss auf Flieder.
  * - Die Zugangsseiten (auth-ui.js) malten nur die Kreise, in `currentColor`,

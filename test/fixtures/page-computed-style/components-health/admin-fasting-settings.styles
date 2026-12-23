@@ -5303,8 +5303,9 @@ dialog#shared-modal-overlay.modal-overlay
                 column-gap: 8px
                 white-space: nowrap
           p.form-hint
-            display: none
             box-sizing: border-box
+            min-width: auto
+            min-height: 19.1094px
             margin-top: 0px
             margin-bottom: 0px
             user-select: text

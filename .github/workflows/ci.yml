@@ -223,11 +223,20 @@ jobs:
         run: |
           set -e
           npm run --ignore-scripts test:component-harness          # one module in an empty page
+          npm run --ignore-scripts test:datepicker-browser         # finger, keys, focus and month change of the date picker
+          npm run --ignore-scripts test:install-wall-browser       # install banner and kitchen timer over time
+          npm run --ignore-scripts test:managers-browser           # tag manager and category manager over real nodes
           npm run --ignore-scripts test:modal-signal-browser       # the dialog signal of modal.js
+          npm run --ignore-scripts test:paperless-folders-browser  # Paperless folders against a loopback Paperless
+          npm run --ignore-scripts test:paperless-tags-browser     # the live tag editor of Paperless
           npm run --ignore-scripts test:passkey-card-browser       # focus and status line of the passkey card
           npm run --ignore-scripts test:quick-links-browser        # the quick-links manager
           npm run --ignore-scripts test:router-shell-browser       # the shell the router draws around a page
+          npm run --ignore-scripts test:settings-components-browser # the builders the settings sheets draw with
           npm run --ignore-scripts test:settings-loading-browser   # a settings sheet while it comes
+          npm run --ignore-scripts test:settings-account-browser   # a settings sheet: the account
+          npm run --ignore-scripts test:settings-appearance-browser   # settings sheets: appearance and this device
+          npm run --ignore-scripts test:settings-modules-browser   # settings: personal module sections, weather, notifications
           npm run --ignore-scripts test:settings-shell-browser     # the settings frame: search, head, jump marks
           npm run --ignore-scripts test:settings-ways-browser      # which page an address of the settings draws
 

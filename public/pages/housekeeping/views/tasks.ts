@@ -9,7 +9,7 @@ import { draw, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { emptyStateHTML } from '/utils/empty-state.ts';
 import { redrawList } from '/utils/list-motion.ts';
-import { wireSwipeRows, maybeShowSwipeHint } from '/utils/swipe-row.js';
+import { wireSwipeRows, maybeShowSwipeHint } from '/utils/swipe-row.ts';
 import { state, housekeepingHooks } from '../state.ts';
 import { urgencyLabel, TASK_ROW } from '../common.ts';
 import { readOnly } from '../access.ts';
@@ -97,7 +97,7 @@ function taskRow(task: HousekeepingTask): Markup {
  * Lage davor fest und bewegt danach, was sich geaendert hat: eine erledigte
  * Aufgabe gleitet an ihre neue Stelle (die Frist setzt zurueck, die Zeile
  * bleibt), eine per "Rueckgaengig" zurueckgekehrte zieht auf, der erste Aufbau
- * blendet gestaffelt ein (utils/list-motion.js). */
+ * blendet gestaffelt ein (utils/list-motion.ts). */
 export function renderTasks(content: HTMLElement) {
   redrawList(content, () => drawTasks(content), { selector: TASK_ROW, keyAttr: 'data-swipe-id' });
 }

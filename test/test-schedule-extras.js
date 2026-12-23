@@ -239,7 +239,7 @@ test('#1777: a reversed range of extras is refused with reason range_reversed', 
 
 // #1909: every case a user can reach names itself with a `reason` next to the
 // English `error`, and the status stays what it was. The page says the
-// sentence from CASE_MESSAGES (utils/friendly-error.js) instead of the text -
+// sentence from CASE_MESSAGES (utils/friendly-error.ts) instead of the text -
 // test:schedule measures that side.
 test('#1909: the cases a user reaches carry a reason, the status and text stay', async () => {
   const GONE = 999999;

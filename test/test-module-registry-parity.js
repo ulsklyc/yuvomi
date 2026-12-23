@@ -17,7 +17,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { isPrecachedSource } from './dist-build.js';
-import { pageEntries } from './page-files.js';
+import { pageEntries, routerSource } from './page-files.js';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
@@ -39,7 +39,7 @@ function arrayLiteral(source, name) {
 
 /** Liest die Schlüssel eines Objekt-Literals aus einer Frontend-Quelldatei. */
 function objectKeys(source, name) {
-  const match = source.match(new RegExp(`${name}\\s*=\\s*(?:Object\\.freeze\\()?\\{([\\s\\S]*?)\\}`));
+  const match = source.match(new RegExp(`${name}(?::[^=]+)?\\s*=\\s*(?:Object\\.freeze\\()?\\{([\\s\\S]*?)\\}`));
   assert.ok(match, `${name} nicht gefunden`);
   return [...match[1].matchAll(/^\s*([A-Za-z_][\w-]*)\s*:/gm)].map((m) => m[1]);
 }
@@ -47,8 +47,8 @@ function objectKeys(source, name) {
 // --------------------------------------------------------------------------
 // Scopes: die API-Token-Oberfläche muss jeden scopebaren Modulschlüssel kennen
 // --------------------------------------------------------------------------
-test('admin-api.js CORE_SCOPE_MODULE_KEYS deckt jeden Scope-Modulschlüssel ab', () => {
-  const client = arrayLiteral(read('../public/settings/pages/admin-api.js'), 'CORE_SCOPE_MODULE_KEYS');
+test('admin-api.ts CORE_SCOPE_MODULE_KEYS deckt jeden Scope-Modulschlüssel ab', () => {
+  const client = arrayLiteral(read('../public/settings/pages/admin-api.ts'), 'CORE_SCOPE_MODULE_KEYS');
   const missing = MODULE_KEYS.filter((key) => !client.includes(key));
   const extra = client.filter((key) => !MODULE_KEYS.includes(key));
 
@@ -60,7 +60,7 @@ test('admin-api.js CORE_SCOPE_MODULE_KEYS deckt jeden Scope-Modulschlüssel ab',
 // Nav-Gate: jede navId eines gateable Moduls braucht ihre Zuordnung im Client
 // --------------------------------------------------------------------------
 test('permissions.js NAV_TO_MODULE kennt jede navId aus PERMISSION_MODULES', () => {
-  const client = objectKeys(read('../public/permissions.js'), 'NAV_TO_MODULE');
+  const client = objectKeys(read('../public/permissions.ts'), 'NAV_TO_MODULE');
   const navIds = PERMISSION_MODULES.flatMap((m) => m.navIds);
   const missing = navIds.filter((id) => !client.includes(id));
 
@@ -69,8 +69,8 @@ test('permissions.js NAV_TO_MODULE kennt jede navId aus PERMISSION_MODULES', () 
   assert.deepEqual(missing, [], 'ungegatete navIds: das Modul bleibt trotz Recht "none" sichtbar');
 });
 
-test('admin-permissions.js MODULE_ACCENT deckt jedes Permissions-Modul ab', () => {
-  const client = objectKeys(read('../public/settings/pages/admin-permissions.js'), 'MODULE_ACCENT');
+test('admin-permissions.ts MODULE_ACCENT deckt jedes Permissions-Modul ab', () => {
+  const client = objectKeys(read('../public/settings/pages/admin-permissions.ts'), 'MODULE_ACCENT');
   const missing = PERMISSION_MODULES.map((m) => m.key).filter((key) => !client.includes(key));
 
   assert.deepEqual(missing, [], 'Module ohne Akzentpunkt in der Rechte-Verwaltung');
@@ -95,7 +95,7 @@ test('die drei Kitchen-Child-Listen tragen dieselben IDs', () => {
   // vorher an fuenf Stellen stand und auseinandergelaufen war. Die Zusicherung
   // bleibt Wort fuer Wort dieselbe - fehlt eine ID, rendert die Zeile ein
   // `data-lucide="undefined"` und damit gar nichts.
-  const icons = objectKeys(read('../public/nav-icons.js'), 'MODULE_ICON');
+  const icons = objectKeys(read('../public/nav-icons.ts'), 'MODULE_ICON');
   const fehlend = KITCHEN_CHILD_IDS.filter((id) => !icons.includes(id));
   assert.deepEqual(fehlend, [], 'Kitchen-Kind ohne Zeichen in MODULE_ICON');
 });
@@ -209,7 +209,7 @@ test('der README-Leser findet die Tabelle wirklich', () => {
 // --------------------------------------------------------------------------
 // Die Navigation: was rechteverwaltet ist, muss auch erreichbar sein
 //
-// `navItems()` in public/router.js speist Seitenleiste, Mobil-Navigation UND
+// `navItems()` in public/router.ts speist Seitenleiste, Mobil-Navigation UND
 // den Modulkatalog. Ein Modul, das dort herausfaellt, ist nur noch ueber die
 // direkt eingetippte Adresse zu erreichen - die Route bleibt ja registriert,
 // deshalb faellt es auch keinem Routing-Test auf. Genau das passierte beim
@@ -226,7 +226,7 @@ function navModuleKeys(source) {
 }
 
 test('jedes rechteverwaltete Modul hat einen Eintrag in navItems()', () => {
-  const keys = navModuleKeys(read('../public/router.js'));
+  const keys = navModuleKeys(routerSource());
   assert.ok(keys.length >= 15, `nur ${keys.length} Nav-Eintraege gefunden - der Leser greift nicht mehr`);
 
   const missing = PERMISSION_MODULES.map((m) => m.key).filter((key) => !keys.includes(key));

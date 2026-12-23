@@ -60,7 +60,7 @@
  *   - Markup, das per `+` aus Stuecken zusammengesetzt wird
  *     (`'<fieldset' + (x ? ' hidden' : '') + '>'`), ist fuer den Markup-Leser
  *     kein Tag. Und eine ID, die eine Hilfsfunktion als Parameter einsetzt
- *     (`fabHtml(id)` in utils/fab.js), laesst sich nicht mit der ID an der
+ *     (`fabHtml(id)` in utils/fab.ts), laesst sich nicht mit der ID an der
  *     Aufrufstelle verbinden - deshalb haengt kein `.page-fab`-Element an
  *     diesem Guard. `.page-fab[hidden]` haelt weiter test:budget-ui.
  *   - Inline-`style` und `style.display` aus JS bleiben aussen vor (#1340,
@@ -72,6 +72,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
 import { withoutCommentsKeepingLines } from './source-text.js';
 import { appSources, appSourceAsJs } from './app-sources.js';
+import { routerSource } from './page-files.js';
 
 const STYLES = new URL('../public/styles/', import.meta.url);
 
@@ -818,7 +819,7 @@ function collectTree() {
    * Die Elemente im Index, die ein Selektor meint - oder null, wenn er keines
    * benennt. Traegt die Datei der Schreibstelle selbst passendes Markup, gilt
    * nur dieses: `[data-picker-list]` steht in inventory.js UND in
-   * document-attach.js, und `listEl.hidden` in inventory.js meint das eigene.
+   * document-attach.ts, und `listEl.hidden` in inventory.js meint das eigene.
    * Erst ohne Treffer in der Datei zaehlt der ganze Baum (geteilte Komponenten).
    */
   const nodesFor = (selector, file) => {
@@ -900,7 +901,7 @@ function collectTree() {
 /**
  * DER SLOT, IN DEN DER ROUTER DEN FAB DOCKT, GEHOERT NICHT DEM MODUL ALLEIN.
  *
- * Auf dem Desktop haengt dockFabIntoToolbar() (router.js) den Page-FAB in den
+ * Auf dem Desktop haengt dockFabIntoToolbar() (shell/router/fab-dock.ts) den Page-FAB in den
  * ersten `.page-toolbar__actions` unter #main-content. Blendet ein Modul diesen
  * Knoten aus, blendet es seine Primaeraktion mit aus; ersetzt es seine Kinder,
  * wirft es den FAB aus dem DOM, und kein spaeterer Router-Schritt holt ihn
@@ -1134,7 +1135,7 @@ const theTree = () => (cachedTree ??= collectTree());
 
 test('jedes ausgeblendete Element, das eine Regel sichtbar haelt, hat eine [hidden]-Regel', () => {
   const tree = theTree();
-  const dockSlot = dockSlotClass(readFileSync(new URL('../public/router.js', import.meta.url), 'utf8'));
+  const dockSlot = dockSlotClass(routerSource());
   const lines = findings(tree.elements, tree.rules).map((f) => report(f, { dockSlot }));
   assert.deepEqual(
     lines, [],
@@ -1204,8 +1205,8 @@ test('Reichweite: der Sammler findet ausgeblendete Elemente und die Regeln, die 
 });
 
 test('der Andock-Slot des Routers wird nie ausgeblendet und nie geleert', () => {
-  const slot = dockSlotClass(readFileSync(new URL('../public/router.js', import.meta.url), 'utf8'));
-  assert.ok(slot, "dockFabIntoToolbar() in router.js waehlt seinen Slot nicht mehr ueber querySelector('.<klasse>') "
+  const slot = dockSlotClass(routerSource());
+  assert.ok(slot, "dockFabIntoToolbar() in shell/router/fab-dock.ts waehlt seinen Slot nicht mehr ueber querySelector('.<klasse>') "
     + '- der Guard weiss nicht mehr, welchen Knoten er schuetzt');
   const tree = theTree();
 
@@ -1221,7 +1222,7 @@ test('der Andock-Slot des Routers wird nie ausgeblendet und nie geleert', () => 
     .map(({ el, site }) => `${describe(el)} (${el.file}:${el.line}) ${what}: ${site}`))];
   const found = [...hits(tree.elements, 'ausgeblendet'), ...hits(tree.cleared, 'geleert')];
   assert.deepEqual(found, [],
-    `In .${slot} dockt der Router auf dem Desktop den FAB an (dockFabIntoToolbar in router.js). `
+    `In .${slot} dockt der Router auf dem Desktop den FAB an (dockFabIntoToolbar in shell/router/fab-dock.ts). `
     + 'Ausgeblendet verschwindet die Primaeraktion der Seite mit, geleert fliegt sie aus dem DOM. '
     + 'Eigenen Inhalt in einen eigenen Container IM Slot legen und nur den schalten '
     + `(wie #recipes-source-filter in recipes.js):\n  ${found.join('\n  ')}`);

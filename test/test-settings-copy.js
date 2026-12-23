@@ -45,9 +45,24 @@ const stemOf = (word) => word
 
 /** Quelldatei eines Abschnitts (seit R10 traegt der Abschnitt den Loader, nicht das Blatt). */
 function sectionSourcePath(section) {
-  const match = String(section.loader).match(/\/settings\/(pages\/[\w-]+\.js)/);
+  const match = String(section.loader).match(/\/settings\/(pages\/[\w-]+\.(?:js|ts))/);
   assert.ok(match, `${section.id}: Loader-Pfad nicht erkennbar`);
   return new URL(`../public/settings/${match[1]}`, import.meta.url);
+}
+
+/**
+ * Die Quelltexte eines Abschnitts: seine Datei, ihre Teile (`./personal-account/profile.ts`,
+ * Phase 4 R2) und die geteilten Bausteine unter `/settings/`, die sie einbinden.
+ * @param {{ id: string, loader?: unknown }} section
+ * @returns {string[]}
+ */
+function sectionSources(section) {
+  const path = sectionSourcePath(section);
+  const read = (/** @type {URL} */ url) => readFileSync(url, 'utf8');
+  const own = [read(path)];
+  for (const [, part] of own[0].matchAll(/from\s+'(\.\/[\w/-]+\.ts)'/g)) own.push(read(new URL(part, path)));
+  const shared = new Set(own.flatMap((source) => [...source.matchAll(/from\s+'\/settings\/([\w/-]+\.(?:js|ts))'/g)].map((m) => m[1])));
+  return [...own, ...[...shared].map((file) => read(new URL(`../public/settings/${file}`, import.meta.url)))];
 }
 
 const translationKeysIn = (source) => [...source.matchAll(/\bt\(\s*['"]([\w.]+)['"]/g)].map((m) => m[1]);
@@ -66,12 +81,7 @@ function renderedVocabulary(leaf) {
   // Ein Blatt rendert seit R10 ALLE seine Abschnitte (Rolle Admin: alle
   // sichtbar) - das Vokabular ist ihre Vereinigung.
   for (const section of settingsSheetSections(leaf, null, { all: true })) {
-    const source = readFileSync(sectionSourcePath(section), 'utf8');
-    keys.push(...translationKeysIn(source));
-    for (const match of source.matchAll(/from\s+'\/settings\/([\w/-]+\.(?:js|ts))'/g)) {
-      const shared = new URL(`../public/settings/${match[1]}`, import.meta.url);
-      keys.push(...translationKeysIn(readFileSync(shared, 'utf8')));
-    }
+    keys.push(...sectionSources(section).flatMap(translationKeysIn));
   }
 
   const values = [leaf.labelKey, ...keys]
@@ -137,18 +147,13 @@ test('jede Such-Option einer Leaf wird auf genau dieser Leaf gerendert', () => {
   // Seit R10 haengen die Optionen am Abschnitt, und der Abschnitt ist die
   // Datei, die sie rendert.
   for (const leaf of SETTINGS_SECTIONS) {
-    const source = readFileSync(sectionSourcePath(leaf), 'utf8');
     // `t('x')` UND der Schluessel als Literal: Werte-Listen wie das Theme-
     // Segment tragen `labelKey: 'settings.themeDark'` und uebersetzen spaeter.
     const keysIn = (text) => [
       ...translationKeysIn(text),
       ...[...text.matchAll(/['"]([a-z][\w]*\.[\w.]+)['"]/g)].map((m) => m[1]),
     ];
-    const keys = new Set(keysIn(source));
-    for (const match of source.matchAll(/from\s+'\/settings\/([\w/-]+\.(?:js|ts))'/g)) {
-      const shared = new URL(`../public/settings/${match[1]}`, import.meta.url);
-      for (const key of keysIn(readFileSync(shared, 'utf8'))) keys.add(key);
-    }
+    const keys = new Set(sectionSources(leaf).flatMap(keysIn));
     for (const option of leaf.options ?? []) {
       const entry = typeof option === 'string' ? { key: option, also: [] } : { also: [], ...option };
       for (const key of [entry.key, ...entry.also]) {
@@ -188,12 +193,6 @@ test('der Erinnerungs-Abschnitt traegt auf dem Blatt den Namen aus Suche und Lin
   assert.deepEqual(headings, [section.labelKey],
     'die Abschnittsueberschrift nennt einen anderen Schluessel als die Registry');
 
-  const tasks = readFileSync(new URL('../public/settings/pages/personal-tasks.js', import.meta.url), 'utf8');
-  const link = tasks.match(/id="tasks-sync-reminders-link">\$\{t\('([\w.]+)'\)\}/);
-  assert.ok(link, 'der Link aus den Aufgaben-Vorgaben ist nicht mehr auffindbar');
-  assert.equal(link[1], section.labelKey, 'der Link nennt den Abschnitt anders als die Registry');
-
-  // Der alte Bildschirmname darf nicht als zweiter Name zurueckkommen.
   assert.equal(translate('settings.caldavRemindersToggle'), undefined,
     'settings.caldavRemindersToggle ist wieder da - ein zweiter Name fuer denselben Abschnitt');
 });

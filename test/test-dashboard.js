@@ -54,7 +54,7 @@ register(`data:text/javascript,${encodeURIComponent(`
   export async function resolve(spec, ctx, next) {
     if (!ctx.parentURL?.endsWith('/pages/dashboard/session/customize.ts')) return next(spec, ctx);
     if (spec === '../dialogs/widget-options.ts') return { shortCircuit: true, url: 'data:text/javascript,' + encodeURIComponent('import * as real from ' + JSON.stringify(options) + '; export const openWidgetOptions = (...a) => (globalThis.__openWidgetOptionsStub ?? real.openWidgetOptions)(...a);') };
-    if (spec === '/utils/sortable.js') return { shortCircuit: true, url: 'data:text/javascript,' + encodeURIComponent('export const makeSortable = async (...a) => (globalThis.__makeSortableStub ?? (await import("/utils/sortable.js")).makeSortable)(...a);') };
+    if (spec === '/utils/sortable.ts') return { shortCircuit: true, url: 'data:text/javascript,' + encodeURIComponent('export const makeSortable = async (...a) => (globalThis.__makeSortableStub ?? (await import("/utils/sortable.ts")).makeSortable)(...a);') };
     return next(spec, ctx);
   }`)}`);
 
@@ -176,7 +176,7 @@ test('Der Speed-Dial bietet nur an, was der Betrachter anlegen darf (#1208)', as
   // Wandtablett, wo ALLE vier Eintraege ins Leere fuehren - dessen Module stehen
   // samt und sonders auf `read`.
   const { __test } = await import('../public/pages/dashboard/index.ts');
-  const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+  const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
 
   setPermissions({ admin: false, modules: {}, widgets: {}, capabilities: {} });
   const voll = markupOf(__test.renderFab());
@@ -845,7 +845,7 @@ function todayAt(hour, minute = 0) {
  */
 async function withSheetEnv({ perms = { admin: true }, disabled = [] } = {}, fn) {
   const { __test } = await import('../public/pages/dashboard/index.ts');
-  const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+  const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
   const prevWindow = global.window;
   global.window = /** @type {Window & typeof globalThis} */ (/** @type {unknown} */ ({ yuvomi: { isModuleDisabled: (m) => disabled.includes(m) } }));
   setPermissions({ admin: false, modules: {}, widgets: {}, capabilities: {}, ...perms });
@@ -2719,7 +2719,7 @@ test('Wand-Modus: der Fehlerzustand trägt keinen Retry-Knopf, aber die Uhr', as
  * am Fuss. Der Name kommt aus dem Modul, das ihn liest, nicht aus dem Test. */
 test('Wand-Modus: Uhrzeit, Datum und Fuss sind Sperrzonen der Toast-Lage, die Kachel-Uhr nicht (#1917)', async () => {
   const { __test } = await import('../public/pages/dashboard/index.ts');
-  const { KEEPOUT_SELECTOR } = await import('../public/utils/toast-placement.js');
+  const { KEEPOUT_SELECTOR } = await import('../public/utils/toast-placement.ts');
   const attr = KEEPOUT_SELECTOR.replace(/^\[|\]$/g, '');
   nodeAssert.match(attr, /^data-[\w-]+$/, 'Reichweite: die Lage liest ein Attribut');
   await withWallWindow(() => {
@@ -2825,7 +2825,7 @@ test('Wand-Modus: „Wer heute dran ist" zählt den ganzen Tag, nicht nur die si
 
 test('Wand-Modus: „Wer heute dran ist" entfällt im Solo-Haushalt', async () => {
   const { __test } = await import('../public/pages/dashboard/index.ts');
-  const { setHouseholdSize, clearHouseholdSize } = await import('../public/utils/household.js');
+  const { setHouseholdSize, clearHouseholdSize } = await import('../public/utils/household.ts');
   const prevDocument = global.document;
   global.document = { documentElement: { classList: { toggle() {}, add() {}, remove() {} } } };
   try {
@@ -2870,7 +2870,7 @@ test('Wand-Modus und Cockpit erzählen denselben Tag (ein Modell, zwei Formen)',
 });
 
 test('Wand-Modus: das Nachtfenster läuft über Mitternacht (22:00 bis 06:00)', async () => {
-  const { isWallNight, isWallRoute } = await import('../public/utils/wall-mode.js');
+  const { isWallNight, isWallRoute } = await import('../public/utils/wall-mode.ts');
   // Die Vorgabe der Nachtstunden; je Geraet waehlbar seit #2234 (test:screensaver-device).
   const { NIGHT_FROM_DEFAULT, NIGHT_TO_DEFAULT } = await import('../public/utils/night-hours.ts');
   const at = (h, m = 0) => new Date(2026, 7, 11, h, m);
@@ -2898,11 +2898,11 @@ test('Wand-Modus: das Nachtfenster läuft über Mitternacht (22:00 bis 06:00)', 
  * „Hell" setzt `light`), und `syncWallMode` las `wasNight` aus dem Attribut -
  * Nacht und schon Nacht, also kein Zweig, und die helle Flaeche blieb bis
  * 06:00. Nachgespielt wird die Reihenfolge mit einer Stub-Wurzel: theme-init
- * als echtes Skript, die Router-Init als ihre Drei-Wege-Logik (router.js,
+ * als echtes Skript, die Router-Init als ihre Drei-Wege-Logik (router.ts,
  * Initialisierung), dann der echte `syncWallMode` samt Minutentakt.
  */
 test('Wand-Modus: nach einem Reload in der Nacht ist die Wand dunkel (#1453)', async () => {
-  const wall = await import('../public/utils/wall-mode.js');
+  const wall = await import('../public/utils/wall-mode.ts');
   const tz = await import('/shared/timezone.ts');
   const themeInit = readFileSync(new URL('../public/theme-init.js', import.meta.url), 'utf8');
 
@@ -2974,7 +2974,7 @@ test('Wand-Modus: nach einem Reload in der Nacht ist die Wand dunkel (#1453)', a
         storage, makeStorage({}), globalThis.document, globalThis.location, deviceNight,
       );
       nodeAssert.ok(root.hasAttribute('data-wall-night'), 'Vorbedingung: theme-init setzt nachts data-wall-night');
-      // 2. Router-Init: das gespeicherte Theme noch einmal (router.js, Initialisierung)
+      // 2. Router-Init: das gespeicherte Theme noch einmal (router.ts, Initialisierung)
       if (stored === 'dark' || stored === 'light') root.setAttribute('data-theme', stored);
       else root.removeAttribute('data-theme');
       // 3. syncWallMode aus der Navigation, danach ein Minutentakt in der Nacht
@@ -3294,7 +3294,7 @@ const DEMO_ALLE = [['tasks', 1, 93], ['calendar', 1, 86], ['meals', 2, 58], ['sh
   ['notes', 1, 153], ['weather', 2, 45], ['clock', 2, 42], ['quicklinks', 2, 42]].map(span);
 
 test('U1 b: rowFillSpans - nach rechts waechst nur, was Breite in Inhalt umsetzt', () => {
-  nodeAssert.equal(typeof widgets.rowFillSpans, 'function', 'rowFillSpans fehlt in utils/dashboard-widgets.js');
+  nodeAssert.equal(typeof widgets.rowFillSpans, 'function', 'rowFillSpans fehlt in utils/dashboard-widgets.ts');
   // Notizen (2 Spalten) neben einem freien Rest: ohne `wide` waechst nichts.
   const items = [kachel('notes', 2, 20), kachel('weather', 2, 30)];
   nodeAssert.deepEqual([...widgets.rowFillSpans(items, 3)], [], 'Breite ohne Inhalt ist Leere quer (DW-P2-6)');
@@ -3317,7 +3317,7 @@ test('U1 b, F9: rowFillSpans holes - schmal und breit in ein Loch, auch in ein l
 });
 
 test('U1 b: columnFillSpans fuellt nur ein echtes Loch, kein Spaltenende', () => {
-  nodeAssert.equal(typeof widgets.columnFillSpans, 'function', 'columnFillSpans fehlt in utils/dashboard-widgets.js');
+  nodeAssert.equal(typeof widgets.columnFillSpans, 'function', 'columnFillSpans fehlt in utils/dashboard-widgets.ts');
   // a ist hoeher als b, darunter c ueber beide: b waechst bis an c.
   nodeAssert.deepEqual([...widgets.columnFillSpans([kachel('a', 1, 10), kachel('b', 1, 4), kachel('c', 2, 3)], 2)], [['b', 10]]);
   // Ohne c ist es das Ende der Spalte: keine Hoehe ohne Inhalt.
@@ -3327,7 +3327,7 @@ test('U1 b: columnFillSpans fuellt nur ein echtes Loch, kein Spaltenende', () =>
 });
 
 test('U1 b: fillGridSpans - kein Loch im Demo-Haushalt (Erwachsene, Kind, alle Kacheln) bei 2, 3 und 4 Spalten', () => {
-  nodeAssert.equal(typeof widgets.fillGridSpans, 'function', 'fillGridSpans fehlt in utils/dashboard-widgets.js');
+  nodeAssert.equal(typeof widgets.fillGridSpans, 'function', 'fillGridSpans fehlt in utils/dashboard-widgets.ts');
   for (const [name, items] of [['Seed', DEMO_SEED], ['Kind', DEMO_KIND], ['alle', DEMO_ALLE]]) {
     for (const cols of [2, 3, 4]) {
       const filled = widgets.fillGridSpans(items, cols);
@@ -3714,7 +3714,7 @@ test('das Fuellen ist verdrahtet: CSS liest Spannen und Spalte, der Aufbau ruft 
 // --------------------------------------------------------
 
 test('U1 b: contentSpanRows - Zeilen aus den Daten, die Groesse ist die Obergrenze, leer ist eine Zeile', () => {
-  nodeAssert.equal(typeof widgets.contentSpanRows, 'function', 'contentSpanRows fehlt in utils/dashboard-widgets.js');
+  nodeAssert.equal(typeof widgets.contentSpanRows, 'function', 'contentSpanRows fehlt in utils/dashboard-widgets.ts');
   const g = widgets.TILE_GEOMETRY;
   const spurenFuer = (px) => Math.ceil(px / g.unit - 1e-6);
   // Aequivalenz gegen die Datenzeilen: fuer jede Zahl an Eintraegen, jede
@@ -3823,7 +3823,7 @@ test('U1 b: jede Listenkachel meldet die Spuren ihrer gezeichneten Zeilen (data-
  * weitere geladene Zeilen - und "+N weitere" zaehlt herunter. Die Spanne bleibt
  * die ohne Zusatzzeilen (keine Rueckkopplung in die Packung). */
 test('U14: fillRowCount - so viele Zusatzzeilen, wie ganz in die zugeteilten Spuren passen', () => {
-  nodeAssert.equal(typeof widgets.fillRowCount, 'function', 'fillRowCount fehlt in utils/dashboard-widgets.js');
+  nodeAssert.equal(typeof widgets.fillRowCount, 'function', 'fillRowCount fehlt in utils/dashboard-widgets.ts');
   nodeAssert.equal(widgets.fillRowCount([60, 74, 81], 59), 0, 'nicht gestreckt: keine');
   nodeAssert.equal(widgets.fillRowCount([60, 74, 81], 60), 1);
   nodeAssert.equal(widgets.fillRowCount([60, 74, 81], 80), 2, 'eine angeschnittene Zeile steht nicht');
@@ -5298,7 +5298,7 @@ test('Wand-Modus: render() reicht screensaver_enabled bis zum Knopf, der Klick r
     asked.length = 0;
     await clicks[0]({ detail: 1 });
     nodeAssert.ok(asked.includes('/screensaver/photos'), 'der Klick ruft preview() - die Fotoroute wurde gefragt');
-    nodeAssert.deepEqual(toasts, [['dashboard.wallScreensaverNone', 'default']], 'false: der Toast sagt es (info ist kein Toast-Typ von utils/toast-show.js)');
+    nodeAssert.deepEqual(toasts, [['dashboard.wallScreensaverNone', 'default']], 'false: der Toast sagt es (info ist kein Toast-Typ von utils/toast-show.ts)');
 
     // preview() meldet true (ein Foto): kein zweiter Toast.
     photos = { data: { enabled: true, photos: [{ id: 'p1', takenAt: null }] } };
@@ -6238,7 +6238,7 @@ test('Review p11 (B4): eine Erweiterungs-Kachel wird nach Groesse oder Option ne
   // Der echte Aufrufer: eine Groessen-Geste zeichnet die Erweiterungs-Kachel
   // neu, haengt sie ueber wireFreshTiles ein, und ihr Modul zeichnet in der
   // neuen Groesse. Die Uhr daneben bleibt stehen.
-  const { setExtensionModules, getExtensionModules } = await import('../public/utils/extension-widgets.js');
+  const { setExtensionModules, getExtensionModules } = await import('../public/utils/extension-widgets.ts');
   const modulesBefore = getExtensionModules();
   /** @type {string[]} */
   const drawnAs = [];
@@ -6641,7 +6641,7 @@ test('2c: lazyImage() setzt src nur fuer eine data:image/...-URL, sonst gar kein
 test('2c: jede Kachel zeichnet bei gleichen Daten dieselbe Vorlage (sameMarkup), bei anderen nicht', async () => {
   const { __test } = await import('../public/pages/dashboard/index.ts');
   const { sameMarkup } = await import('../public/utils/lit-draw.ts');
-  const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+  const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
   const { nowFields } = await import('../public/shared/timezone.ts');
   const savedWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
   Object.defineProperty(globalThis, 'window', { configurable: true, writable: true, value: { yuvomi: { isModuleDisabled: () => false } } });

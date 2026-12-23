@@ -9,8 +9,8 @@ import { REQUIRED_MARK } from '/utils/html.ts';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { advancedSectionMarkup } from '/utils/fold-markup.ts';
 import { openModal as openSharedModal, wireBlurValidation, reportFieldError } from '/components/modal.js';
-import { DEFAULT_CATEGORY_NAME } from '/utils/shopping-categories.js';
-import { ingredientRowHTML } from '/utils/ingredient-row.js';
+import { DEFAULT_CATEGORY_NAME } from '/utils/shopping-categories.ts';
+import { ingredientRowHTML } from '/utils/ingredient-row.ts';
 import { normalizeRecipeMealTypes, RECIPE_MEAL_TYPE_KEYS } from '/shared/recipe-meal-types.ts';
 import { readOnly } from '../access.ts';
 import { mealTypeOptions, mealCategories } from '../data.ts';
@@ -21,7 +21,7 @@ import { selectOwnRecipe } from '../views/select.ts';
 import { reportError } from '../errors.ts';
 import type { DialogHandle } from '/components/modal.js';
 import type { Recipe, RecipeIngredient } from '../types.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 /* ENTFERNT: openRecipeReadModal (Nur-Lese-Modal fürs Kochen, Audit A1-21).
  *

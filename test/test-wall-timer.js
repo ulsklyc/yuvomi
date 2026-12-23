@@ -2,7 +2,7 @@
  * Modul: Guard - Kuechentimer der Wandflaeche (#844)
  * Zweck: Der Timer ist das erste Bedienelement auf einer Flaeche, die als
  *        "reine Anzeige" angelegt wurde. Er bricht die Zusage nicht, aber er
- *        markiert ihren Rand - und der Kopfkommentar von `utils/wall-mode.js`
+ *        markiert ihren Rand - und der Kopfkommentar von `utils/wall-mode.ts`
  *        haelt seit #844 eine AUFNAHMEREGEL statt einer Ausnahme fest. Diese
  *        Suite prueft die vier Bedingungen dieser Regel am gebauten Markup und
  *        am Modul, nicht am Vorsatz:
@@ -36,7 +36,7 @@ const {
 } = await import('../public/components/wall-timer.js');
 
 const SOURCE = readFileSync(new URL('../public/components/wall-timer.js', import.meta.url), 'utf8');
-const WALL_MODE = readFileSync(new URL('../public/utils/wall-mode.js', import.meta.url), 'utf8');
+const WALL_MODE = readFileSync(new URL('../public/utils/wall-mode.ts', import.meta.url), 'utf8');
 
 test.beforeEach(() => store.clear());
 

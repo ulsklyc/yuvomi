@@ -1,8 +1,10 @@
 import { api } from '/api.js';
 import { getLocale, t } from '/i18n.js';
+import { html, nothing } from 'lit-html';
+import { draw } from '/utils/lit-draw.ts';
 import { esc } from '/utils/html.ts';
-import { isImeComposing } from '/utils/ux.js';
-import { showToast } from '/utils/toast-show.js';
+import { isImeComposing } from '/utils/tactile.ts';
+import { showToast } from '/utils/toast-show.ts';
 import { settingRowHtml, settingSwitchRowHtml } from '/settings/components.ts';
 import { clearFieldError, reportFieldError } from '/components/modal.js';
 
@@ -19,7 +21,7 @@ export const HOUSEHOLD_WEATHER_SCOPE = 'weather';
 export const PERSONAL_WEATHER_SCOPE = 'pweather';
 
 type WeatherCoord = number | string;
-type WeatherValues = { lat?: WeatherCoord | null; lon?: WeatherCoord | null; city?: string | null; units?: string; auto_locate?: boolean };
+type WeatherValues = { lat?: WeatherCoord | null; lon?: WeatherCoord | null; city?: string | null; units?: string | null; auto_locate?: boolean | null };
 type WeatherPlace = { name: string; admin1?: string | null; admin2?: string | null; country?: string | null; latitude?: number; longitude?: number };
 type WeatherSearchState = { seq: number; controller: AbortController | null };
 // What the search and pick helpers need of their container (a fake in the tests has only these).
@@ -301,26 +303,15 @@ async function searchPlace(container: WeatherContainer, scope: string, state: We
     reportFieldError(input, t('settings.weatherPlaceNotFound'), { focus: false });
     return;
   }
-  for (const place of places!) {
-    const item = document.createElement('li');
-    const option = document.createElement('button');
-    option.type = 'button';
-    option.className = 'weather-place__option';
-    const label = document.createElement('span');
-    label.className = 'weather-place__name';
-    label.textContent = place.name;
-    option.append(label);
+  draw(list, html`${places!.map((place) => {
     const meta = weatherPlaceMeta(place, places!);
-    if (meta) {
-      const sub = document.createElement('span');
-      sub.className = 'weather-place__meta';
-      sub.textContent = meta;
-      option.append(sub);
-    }
-    option.addEventListener('click', () => pickPlace(container, scope, place));
-    item.append(option);
-    list.append(item);
-  }
+    return html`<li
+      ><button type="button" class="weather-place__option" @click=${() => pickPlace(container, scope, place)}
+        ><span class="weather-place__name">${place.name}</span
+        >${meta ? html`<span class="weather-place__meta">${meta}</span>` : nothing
+      }</button
+    ></li>`;
+  })}`);
   list.hidden = false;
   if (status) status.textContent = t('settings.weatherPlacePick');
 }
@@ -374,5 +365,3 @@ export function bindWeatherLocationEvents(container: HTMLElement, scope: string)
     if (panel) panel.hidden = !next;
   });
 }
-
-export const __test = { searchPlace, pickPlace };

@@ -727,7 +727,7 @@ test('Raster: Ziehen und Ablegen ordnet im dichten Raster weiter um', async () =
   await saveLayout(page, REORDERED);
   await gotoRoute(page, '/');
   await enterEditMode(page);
-  // Gezogen wird am Griff ueber SortableJS (DW-P2-3, utils/sortable.js) - mit
+  // Gezogen wird am Griff ueber SortableJS (DW-P2-3, utils/sortable.ts) - mit
   // echter Maus, denn der Baustein simuliert das Ziehen selbst (forceFallback)
   // und hoert auf Zeiger-, nicht auf HTML5-Drag-Ereignisse. Er wird erst im
   // Anpassen-Modus geladen: erst warten, bis er am Raster haengt.

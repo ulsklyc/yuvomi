@@ -1,7 +1,7 @@
 /**
  * Modul: Der angedockte Primaerknopf im Kopf ("+ Nomen") - Browser-Sonde
  * Zweck: Am Desktop dockt die Shell den FAB in `.page-toolbar__actions`
- *        (dockFabIntoToolbar in router.js) und haengt ihm `btn btn--primary
+ *        (dockFabIntoToolbar in shell/router/fab-dock.ts) und haengt ihm `btn btn--primary
  *        page-fab--docked` an; `.page-fab` bleibt am Element. Was er dann
  *        ist, entscheidet die Kaskade, und die sieht nur ein Browser:
  *          1. Seine Hoehe ist die Zielgroesse der Geraetewelt wie bei jedem
@@ -20,7 +20,7 @@
  * Ausfuehren: npm run test:page-fab-docked-browser (haengt an test:document-guards)
  *
  * OHNE SERVER UND OHNE PORT: eine statische Seite mit den Stylesheets aus
- * index.html in derselben Reihenfolge und dem Markup, das router.js beim
+ * index.html in derselben Reihenfolge und dem Markup, das shell/router/fab-dock.ts beim
  * Andocken schreibt. Jede Anfrage wird abgefangen, Dateien kommen aus
  * `public/`.
  */
@@ -40,7 +40,7 @@ const MIME = { '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+
 const sheets = [...readFileSync(join(PUB, 'index.html'), 'utf8').matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map((m) => m[1]);
 
 /* Der Kopf mit einem gewoehnlichen Knopf daneben und dem angedockten FAB, wie
- * dockFabIntoToolbar ihn hinterlaesst (Klassen und Label-Span aus router.js). */
+ * dockFabIntoToolbar ihn hinterlaesst (Klassen und Label-Span aus shell/router/fab-dock.ts). */
 const HTML = `<!doctype html><html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 ${sheets.map((href) => `<link rel="stylesheet" href="${href}">`).join('\n')}
