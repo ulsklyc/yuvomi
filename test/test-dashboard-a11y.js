@@ -1111,7 +1111,7 @@ test('R22-F: ein Termin wird ueber der Uebersicht bearbeitet und geloescht, die 
     globalThis.__apiStub = {
       get: async (path) => { calls.push(`GET ${path}`); return { data: [] }; },
       post: async (path, body) => { calls.push(`POST ${path}`); return { data: { id: 9, ...body } }; },
-      put: async (path) => { calls.push(`PUT ${path}`); return { data: null }; },
+      put: async (path) => { calls.push(`PUT ${path}`); return { data: {} }; },
       delete: async (path) => { calls.push(`DELETE ${path}`); return { data: null }; },
     };
     globalThis.__rruleValues = { recurrence_rule: 'FREQ=WEEKLY', valid_until: true };
