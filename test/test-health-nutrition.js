@@ -591,7 +591,7 @@ test('die Bilanz zaehlt nur, was die lesende Person sehen darf', async () => {
 
 test('nutrientProgress unterscheidet "kein Ziel", "Ziel 0" und den gewoehnlichen Anteil', async () => {
   const { nutrientProgress, NUTRIENTS, NUTRIENT_KEYS: CLIENT_KEYS } =
-    await import('../public/utils/health-nutrition.js');
+    await import('../public/utils/health-nutrition.ts');
 
   // Die Oberflaeche fuehrt DIESELBEN acht wie der Server. Zwei Listen, die
   // auseinanderlaufen, faenden sonst erst die Nutzer.

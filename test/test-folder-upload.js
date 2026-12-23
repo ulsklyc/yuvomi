@@ -16,7 +16,7 @@ import {
   folderUploadOutcome,
   runRateLimitedOperation,
   supportsDirectoryUpload,
-} from '../public/utils/folder-upload.js';
+} from '../public/utils/folder-upload.ts';
 
 function file(path, {
   size = 128,
@@ -564,7 +564,7 @@ test('does not retry errors other than rate limiting', async () => {
   // #1909: der Code des Falls, nie der Text des Fehlers; der Fehler selbst
   // reist mit, damit die Seite den Satz der App sagt.
   assert.deepEqual(result.failed.map((failure) => failure.reason), ['request-failed']);
-  assert.equal(result.failed[0].error.status, 503);
+  assert.equal(/** @type {{ status: number }} */ (result.failed[0].error).status, 503);
 });
 
 test('retries a rate-limited refresh after the final upload write succeeded', async () => {

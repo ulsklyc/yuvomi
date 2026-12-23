@@ -11,8 +11,8 @@ import { t } from '/i18n.js';
 import { amountPlaceholder, amountToInput, parseAmountInput } from '/utils/money.ts';
 import { setAmountCurrency, amountFieldError } from '/utils/amount-field.ts';
 import { ElementAttributes } from '/utils/lit-draw.ts';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
-import { showToast } from '/utils/toast-show.js';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
+import { showToast } from '/utils/toast-show.ts';
 import { pageOwner, state } from '../state.ts';
 import { dialogBody, readOnly } from '../common.ts';
 import { reload } from '../data.ts';
@@ -29,7 +29,7 @@ class AmountInput extends ElementAttributes {
 }
 
 /**
- * The attributes of an amount field (`amountInputAttrs()` of utils/amount-field.js, a run of
+ * The attributes of an amount field (`amountInputAttrs()` of utils/amount-field.ts, a run of
  * attributes as a string) on a template's `<input>`: the same six, in the same order.
  */
 export const amountInput = directive(AmountInput);

@@ -740,7 +740,8 @@ const ICS_URL = '`calendar_ics_url_invalid` (400, `url` is not an address), '
   + '`calendar_ics_url_scheme` (400, only https:// and webcal:// - with ICS_SUBSCRIPTION_ALLOW_PRIVATE_NETWORK also http://)';
 const ICS_FETCH = '`calendar_ics_private_address` (400, the address resolves to a private network), '
   + '`calendar_ics_http_status` (400, the feed answered with a status that is not a success; `params.status`), '
-  + '`calendar_ics_too_large` (400, the feed is larger than the limit; `params.limit_mb`)';
+  + '`calendar_ics_too_large` (400, the feed is larger than the limit; `params.limit_mb`), '
+  + '`calendar_ics_too_many_events` (400, the calendar has more events or repetitions than one run takes; nothing is changed)';
 const ICS_NAME = '`calendar_subscription_name_invalid` (400, `name` is empty or longer than 100 characters)';
 
 // A refusal of the foreign server comes as its class, never its text (Phase 0

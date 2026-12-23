@@ -393,3 +393,16 @@ test('eine Zeile ohne Marke bekommt durch den Abruf keine', () => {
   assert.equal(authoredAfterInbound(eigene({ series_authored: undefined }), gleich), 0, 'unbekannt heisst wie eingelesen');
   assert.equal(authoredAfterInbound(null, gleich), 0);
 });
+
+test('a stored end that is no date does not go out', () => {
+  for (const all_day of [0, 1]) {
+    for (const recurrence_rule of [null, 'FREQ=DAILY', MONATSLETZTER]) {
+      const event = eigene({ start_datetime: all_day ? '2035-01-15' : '2035-01-15T14:00', all_day, recurrence_rule });
+      for (const end of ['2035-99-99T99:99:99Z', 'NaN-NaN-NaN', '']) {
+        assert.equal(outboundDateRange({ ...event, end_datetime: end }).end_datetime, null, `${recurrence_rule} ${end}`);
+      }
+      const readable = all_day ? '2035-01-16' : '2035-01-15T15:00';
+      assert.notEqual(outboundDateRange({ ...event, end_datetime: readable }).end_datetime, null);
+    }
+  }
+});

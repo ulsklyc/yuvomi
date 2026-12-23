@@ -77,12 +77,12 @@
 // diesen Block laedt ein Wandtablet sichtbar erst das normale Dashboard und
 // klappt die Navigation dann weg - genau das Flackern, gegen das der Theme-Block
 // darueber existiert, nur eine Etage groesser. Der Router haelt es danach beim
-// Routenwechsel nach (utils/wall-mode.js, syncWallMode), das hier ist der
+// Routenwechsel nach (utils/wall-mode.ts, syncWallMode), das hier ist der
 // Anfangszustand.
 //
 // Schluessel und Route stehen als Literale da und nicht als Import: dieses
 // Skript laeuft als klassisches <script> im <head>, vor jedem Modul. Die eine
-// Quelle bleibt `utils/wall-mode.js`; dass die beiden nicht auseinanderlaufen,
+// Quelle bleibt `utils/wall-mode.ts`; dass die beiden nicht auseinanderlaufen,
 // haelt ein Guard in test-frontend-audit.js.
 //
 // DIE NACHT FRAGT DIESELBE FUNKTION WIE DER ROUTER (#2234). Bis dahin stand
@@ -127,7 +127,7 @@
 // signed in (#1919), from `data-screensaver-idle`. On a page that loads into a
 // running session that is the first answer of /auth/me. Set here, before any
 // module, so the first idle period already uses the delay chosen on this device. Only a step from
-// utils/screensaver-idle.js is applied; anything else leaves the attribute off
+// utils/screensaver-idle.ts is applied; anything else leaves the attribute off
 // and the component keeps its five-minute default. The key and the steps are
 // literals because this classic script cannot import - a guard in
 // test-frontend-audit.js keeps them in step with the module.

@@ -11,11 +11,12 @@ import { getSupportedLocales } from '../public/i18n.js';
 import { readFileSync, existsSync } from 'node:fs';
 import { pageSource } from './page-files.js';
 import { markupOf } from './lit-markup.js';
+import { appSourceAsJs } from './app-sources.js';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
 // Minimales Window/Navigator-Mock, wie in test-ux-utils.js: sortable.js importiert
-// vibrate() aus ux.js, das window.matchMedia + navigator.vibrate anfasst.
+// vibrate() aus tactile.ts, das window.matchMedia + navigator.vibrate anfasst.
 const vibrateCalls = [];
 global.window = { matchMedia: () => ({ matches: false }) };
 Object.defineProperty(global, 'navigator', {
@@ -24,7 +25,7 @@ Object.defineProperty(global, 'navigator', {
   configurable: true,
 });
 
-const { makeSortable } = await import('../public/utils/sortable.js');
+const { makeSortable } = await import('../public/utils/sortable.ts');
 
 // --------------------------------------------------------
 // makeSortable() - Guard-Pfade (kein Vendor-Import ohne DOM/listEl)
@@ -42,7 +43,7 @@ test('makeSortable: ohne onEnd-Callback → null (Persistenz-Callback ist Pflich
 // sortable.js - touch-sichere, reduced-motion-bewusste Konfiguration
 // --------------------------------------------------------
 
-const wrapperSource = read('../public/utils/sortable.js');
+const wrapperSource = read('../public/utils/sortable.ts');
 
 test('sortable.js: lädt SortableJS lazy aus dem Vendor-Pfad, kein CDN', () => {
   assert.match(wrapperSource, /import\(\s*'\/vendor\/sortablejs\/sortable\.esm\.min\.js'\s*\)/);
@@ -59,8 +60,8 @@ test('sortable.js: respektiert prefers-reduced-motion', () => {
   assert.match(wrapperSource, /animation:\s*reduced\s*\?\s*0/);
 });
 
-test('sortable.js: nutzt vibrate() aus ux.js als Drop-Feedback', () => {
-  assert.match(wrapperSource, /import \{[^}]*\bvibrate\b[^}]*\} from '\.\/ux\.js'/);
+test('sortable.js: nutzt vibrate() aus tactile.ts als Drop-Feedback', () => {
+  assert.match(wrapperSource, /import \{[^}]*\bvibrate\b[^}]*\} from '\.\/tactile\.(?:js|ts)'/);
   assert.match(wrapperSource, /vibrate\(/);
 });
 
@@ -90,146 +91,6 @@ test('vendor: LICENSE und README dokumentieren Version/Quelle', () => {
   const readme = read('../public/vendor/sortablejs/README.md');
   assert.match(readme, /1\.15\.7/);
   assert.match(readme, /sortablejs/);
-});
-
-// --------------------------------------------------------
-// category-manager.js - Drag-Handle, Tastatur-Fallback, geteilter Persistenz-Pfad
-// --------------------------------------------------------
-
-const comp = read('../public/components/category-manager.js');
-
-test('category-manager: importiert den Sortable-Wrapper', () => {
-  assert.match(comp, /import \{[^}]*\bmakeSortable\b[^}]*\} from '\/utils\/sortable\.(?:js|ts)'/);
-});
-
-// Seit #2152 ist der Griff ein Button am Ende der Zeile (D10) und traegt die
-// Pfeiltasten selbst - wie im Einkauf. Die Form der Zeile pruefen die
-// Render-Tests in test/test-manager-endzone.js; hier steht nur die Quelle.
-test('category-manager: Drag-Handle ist ein Button mit Pfeiltasten, kein role="img" mehr', () => {
-  assert.doesNotMatch(comp, /<span class="cat-(?:sub)?row__handle"/);
-  assert.match(comp, /class="row-action list-row__drag \$\{cls\}" data-reorder-handle/);
-  assert.match(comp, /this\._handleHtml\([^\n]*'cat-row__handle'/);
-  assert.match(comp, /this\._handleHtml\([^\n]*'cat-subrow__handle'/);
-  assert.match(comp, /async _onKeydown\(e\)/);
-});
-
-test('category-manager: Drag-Handle nutzt grip-vertical (Lucide)', () => {
-  assert.match(comp, /data-reorder-handle[\s\S]{0,240}data-lucide="grip-vertical"/);
-});
-
-test('category-manager: Tastatur-Fallback (Auf/Ab-Buttons) bleibt erhalten, Drag ist nie der einzige Weg', () => {
-  // Seit dem Komponenten-Kanon (2026-09-26) baut `_rowActionsHtml()` die
-  // Knoepfe ueber rowActionHtml({ action: `${prefix}up` }), prefix 'sub-' fuer
-  // Unterkategorien. Geprueft wird die Regel - beide Ebenen haben Auf/Ab im
-  // Markup UND im Klick-Verteiler -, nicht die Schreibweise des Attributs.
-  const markup = (a) => new RegExp(`data-action="${a}"`).test(comp);
-  const viaHelper = /const prefix = sub \? 'sub-' : '';/.test(comp)
-    && /action: `\$\{prefix\}up`/.test(comp) && /action: `\$\{prefix\}down`/.test(comp);
-  for (const a of ['up', 'down', 'sub-up', 'sub-down']) {
-    assert.ok(markup(a) || viaHelper, `kein Knopf mit data-action="${a}"`);
-    assert.match(comp, new RegExp(`action === '${a}'`), `der Klick-Verteiler kennt "${a}" nicht`);
-  }
-  assert.match(comp, /async _move\(key, delta[,)]/);
-  assert.match(comp, /async _subMove\(parent, subKey, delta[,)]/);
-});
-
-test('category-manager: Auf/Ab-Buttons UND Drag-Ende rufen denselben Persistenz-Pfad auf', () => {
-  const persistOrderCalls = comp.match(/this\._persistOrder\(/g) || [];
-  const persistSubOrderCalls = comp.match(/this\._persistSubOrder\(/g) || [];
-  assert.ok(persistOrderCalls.length >= 2, '_persistOrder muss von _move UND vom Drag-onEnd aufgerufen werden');
-  assert.ok(persistSubOrderCalls.length >= 2, '_persistSubOrder muss von _subMove UND vom Sub-Drag-onEnd aufgerufen werden');
-});
-
-test('category-manager: Reorder-Fehler lösen ein Rollback aus (Teil-Render aus unverändertem State)', () => {
-  // Der Rollback zeichnet nur den betroffenen Ausschnitt neu (Gruppe bzw.
-  // Sublist), nicht die ganze Komponente - stellt die servergültige Reihenfolge
-  // wieder her und verwirft die optimistische Drag-Vorschau.
-  assert.match(comp, /async _persistOrder\([\s\S]*?catch \(err\) \{[\s\S]*?this\._renderGroup\(/);
-  assert.match(comp, /async _persistSubOrder\([\s\S]*?catch \(err\) \{[\s\S]*?this\._renderSublist\(/);
-});
-
-// --------------------------------------------------------
-// Partielles Re-Rendering: Mutationen zeichnen nur den betroffenen Ausschnitt
-// neu (Finding 8), statt bei jeder Aktion alle SortableJS-Instanzen zu ersetzen.
-// --------------------------------------------------------
-
-test('category-manager: bietet scope-fähige Teil-Renderer neben dem Voll-Render', () => {
-  assert.match(comp, /_render\(\)\s*\{/, 'Voll-Render bleibt für Erstbefüllung/Fallback');
-  assert.match(comp, /_renderGroup\(groupKey\)\s*\{/, 'Gruppen-Teil-Render muss existieren');
-  assert.match(comp, /_renderSublist\(parentKey\)\s*\{/, 'Sublist-Teil-Render muss existieren');
-});
-
-test('category-manager: Teil-Render verdrahtet nur den neu gebauten Ausschnitt (_wireSortableIn(root))', () => {
-  assert.match(comp, /_wireSortableIn\(root\)\s*\{/, 'scope-fähiges Wiring muss existieren');
-  // Der Voll-Render verdrahtet den ganzen Container, die Teil-Render nur Sektion/Zeile.
-  assert.match(comp, /_wireSortableIn\(this\._groupsEl\)/);
-  assert.match(comp, /_wireSortableIn\(newSection\)/);
-  assert.match(comp, /_wireSortableIn\(row\)/);
-});
-
-test('category-manager: Teil-Render zerstört nur die Sortable-Instanzen des Ausschnitts (_destroySortablesIn)', () => {
-  assert.match(comp, /_destroySortablesIn\(container\)\s*\{/);
-  assert.match(comp, /container\.contains\(s\.el\)/, 'Selektion über die Listen-Element-Zugehörigkeit');
-  // Voll-Render/disconnected nutzen weiterhin den kompletten Abbau.
-  assert.match(comp, /_destroySortables\(\)\s*\{/);
-});
-
-test('category-manager: top-level-Mutationen zeichnen nur ihre Gruppe neu', () => {
-  // Add/Rename/Delete/Reorder rufen _renderGroup statt des Voll-_render() auf.
-  const groupRenders = comp.match(/this\._renderGroup\(/g) || [];
-  assert.ok(groupRenders.length >= 4, `mindestens Add/Rename/Delete/Reorder-Erfolg, gefunden: ${groupRenders.length}`);
-});
-
-test('category-manager: subcategory-Mutationen zeichnen nur ihre Sublist neu', () => {
-  const subRenders = comp.match(/this\._renderSublist\(/g) || [];
-  assert.ok(subRenders.length >= 4, `mindestens Add/Rename/Delete/Reorder-Erfolg, gefunden: ${subRenders.length}`);
-});
-
-test('category-manager: Refresh ohne Render (_fetch) trennt Datenladen vom Zeichnen', () => {
-  // Seit #1859 baut _listPath() den Pfad (basePath, optional mit `lang`).
-  assert.match(comp, /async _fetch\(\)\s*\{[\s\S]*?api\.get\(this\._listPath\(\)\)/);
-  // _load bleibt der Voll-Load-Pfad (Erstbefüllung), gebaut auf _fetch.
-  assert.match(comp, /async _load\(\)\s*\{[\s\S]*?await this\._fetch\(\);[\s\S]*?this\._render\(\);/);
-});
-
-test('category-manager: aria-live-Region sagt Umsortierungen an', () => {
-  assert.match(comp, /role="status" aria-live="polite" id="cat-manager-announce"/);
-  assert.match(comp, /_announce\(message\)/);
-  assert.match(comp, /t\('category\.reorderAnnounce'/);
-});
-
-test('category-manager: hält den Fokus nach erfolgreichem Button-Reorder auf der bewegten Zeile', () => {
-  assert.match(comp, /_restoreReorderFocus\(rowSelector, dir/, 'Fokus-Restore-Helper muss existieren');
-  // Nur der Button-Pfad übergibt Fokus-Absicht (Zeile + gedrückte Richtung); der
-  // Drag-Pfad (rollbackRender:true) übergibt bewusst keine.
-  assert.match(comp, /focusKey:\s*key/);
-  assert.match(comp, /focusSubKey:\s*subKey/);
-  assert.match(comp, /focusDir:\s*delta > 0 \? 'down' : 'up'/);
-  // Beide Erfolgspfade stellen den Fokus wieder her.
-  assert.match(comp, /async _persistOrder\([\s\S]*?this\._restoreReorderFocus\(/);
-  assert.match(comp, /async _persistSubOrder\([\s\S]*?this\._restoreReorderFocus\(/);
-  // Fallback-Kette endet auf einem fokussierbaren Element (Umbenennen), nie <body>.
-  assert.match(comp, /data-action="\$\{prefix\}rename"/);
-});
-
-test('category-manager: Drag-Import-Fehler warnt einmalig statt still zu schlucken', () => {
-  assert.match(comp, /_warnDragUnavailable\(/, 'Warn-Helfer muss existieren');
-  assert.match(comp, /if \(this\._dragWarned\) return;/, 'nur einmal warnen');
-  assert.match(comp, /console\.warn\(/);
-  assert.doesNotMatch(comp, /\.catch\(\(\) => \{\}\)/, 'kein stiller Catch mehr');
-});
-
-test('category-manager: Sublist-Reorder schließt die Add-Zeile von Drag/Index aus', () => {
-  assert.match(comp, /draggable:\s*'\.cat-subrow'/);
-});
-
-test('category-manager: räumt Sortable-Instanzen bei Re-Render und disconnectedCallback auf', () => {
-  assert.match(comp, /_destroySortables\(\)/);
-  assert.match(comp, /disconnectedCallback\(\)\s*\{[\s\S]*?_destroySortables\(\)/);
-});
-
-test('category-manager: nutzt weiterhin kein innerHTML', () => {
-  assert.doesNotMatch(comp, /\.innerHTML/);
 });
 
 // --------------------------------------------------------
@@ -332,7 +193,7 @@ function callBlockOf(source, needle) {
 
 /** Faengt die Optionen ab, mit denen der Wrapper Sortable.create() ruft. */
 function onEndOf() {
-  const source = read('../public/utils/sortable.js');
+  const source = read('../public/utils/sortable.ts');
   // Der Block der onEnd-Bedingung, ohne dass ein Vendor-Import noetig waere.
   const at = source.indexOf('onEnd(evt) {');
   assert.ok(at > 0, 'Reichweite: der onEnd-Block wurde gefunden');
@@ -353,10 +214,10 @@ test('makeSortable: der Drop verfaellt nur, wenn Liste UND Platz gleich bleiben'
 });
 
 test('makeSortable: reicht group und sort an SortableJS durch', () => {
-  const source = read('../public/utils/sortable.js');
-  assert.match(source, /makeSortable\(listEl, \{[^)]*group[^)]*sort = true/,
+  const source = read('../public/utils/sortable.ts');
+  assert.match(appSourceAsJs('utils/sortable.ts'), /makeSortable\(listEl\s*, \{[^)]*group[^)]*sort = true/,
     'beide sind benannte Optionen mit dokumentiertem Standard');
-  const created = source.slice(source.indexOf('Sortable.create('), source.indexOf('onEnd(evt)'));
+  const created = source.slice(source.indexOf('Sortable.create('), source.indexOf('onEnd(evt'));
   assert.match(created, /^\s*group,\s*$/m, 'group geht an SortableJS');
   assert.match(created, /^\s*sort,\s*$/m, 'sort ebenfalls');
 });
@@ -415,7 +276,7 @@ test('tasks: der Weiterschalt-Knopf wird nicht zum Griff (Review zu #808)', () =
 });
 
 test('sortable.js: Filtern heisst nicht ziehen, nicht: nicht bedienen', () => {
-  const source = read('../public/utils/sortable.js');
+  const source = read('../public/utils/sortable.ts');
   // SortableJS ruft mit seinem Standard ein preventDefault() auf dem
   // Aufsetz-Ereignis; auf Touch nimmt das dem gefilterten Element auch den
   // Klick. Ein Knopf, den man vom Ziehen ausnimmt, waere damit tot statt

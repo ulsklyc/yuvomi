@@ -450,7 +450,7 @@ const choices = (content) => [...content.matchAll(/<input type="checkbox" name="
 const CATALOG = [{ id: 1, name: 'Wocheneinkauf' }, { id: 7, name: 'Drogerie & "Bad"' }, { id: 9, name: 'Baumarkt' }];
 
 test('die Einkaufs-Kachel hat Optionen', async () => {
-  const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+  const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
   const prevWindow = globalThis.window;
   globalThis.window = { yuvomi: { isModuleDisabled: () => false }, matchMedia: () => ({ matches: false }) };
   setPermissions({ admin: true, modules: {}, widgets: {}, capabilities: {} });
@@ -646,7 +646,7 @@ test('Kachel: ohne Auswahl liest sie die geteilten Felder, und "+n weitere Liste
 
 /** Die Einkaufszeile des Blatts, wie Heute-Blatt (Layout ohne Kachel) und Wand (immer leeres Layout) sie bauen. */
 async function sheetShoppingRow(data, cap) {
-  const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+  const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
   const prevWindow = globalThis.window;
   globalThis.window = { yuvomi: { isModuleDisabled: () => false }, matchMedia: () => ({ matches: false }) };
   setPermissions({ admin: true, modules: {}, widgets: {}, capabilities: {} });

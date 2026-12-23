@@ -52,8 +52,8 @@ before(async () => {
 ${['layout', 'typography', 'list-row', 'panel', 'budget'].map(name => `<link rel="stylesheet" href="/styles/${name}.css">`).join('')}</head>
 <body><main id="c"></main><script type="module">
   import { initI18n } from '/i18n.js';
-  import { setPermissions } from '/permissions.js';
-  import '/components/datepicker.js';
+  import { setPermissions } from '/permissions.ts';
+  import '/components/datepicker/index.ts';
   await initI18n();
   setPermissions({ admin: false, modules: { budget: 'write' }, widgets: {}, capabilities: {} });
   const { render } = await import('/pages/budget/index.ts');

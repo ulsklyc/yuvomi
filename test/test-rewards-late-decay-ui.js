@@ -33,7 +33,7 @@ const localeFile = (locale) => JSON.parse(readFileSync(new URL(`${locale}.json`,
 /* ------------------------------------------------------------------ Schalter */
 
 test('das Belohnungen-Blatt zeigt den Spaetabzug-Schalter und schreibt das richtige Feld', () => {
-  const page = read('public/settings/pages/modules-rewards.js');
+  const page = read('public/settings/pages/modules-rewards.ts');
   // Der Schalter folgt dem Muster des Nachbarn: settingSwitchRowHtml mit ID und
   // aria-describedby auf den Beschreibungstext.
   assert.match(page, /settingSwitchRowHtml\(\{[^}]*label: t\('settings\.rewardsLateDecayLabel'\)/s,

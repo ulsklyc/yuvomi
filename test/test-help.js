@@ -1,13 +1,14 @@
 /**
- * Tests: Help overlay row builder (public/utils/help.js)
+ * Tests: Help overlay row builder (public/utils/help.ts)
  * Fokus: Desktop liefert Tastenkürzel-Zeilen, Touch/Mobile liefert
  *        Klartext-Zeilen mit Icons. Pure Funktion, kein DOM.
  * Ausführen: node test/test-help.js
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { routerSource } from './page-files.js';
 
-const { buildHelpRows } = await import('../public/utils/help.js');
+const { buildHelpRows } = await import('../public/utils/help.ts');
 
 // Minimaler t-Stub: gibt den Key zurück (Vollständigkeit über Key-Präsenz prüfbar)
 const t = (key) => key;
@@ -60,10 +61,9 @@ test('Desktop: eine Zweitbelegung erscheint im Label, ohne Label die Taste selbs
 
 // Critique R21 (Persona Alex): `g s` und `g k s` fuehrten beide in den Einkauf
 // und standen als zwei Zeilen in der Hilfe. Ein Navigationsziel, eine Zeile -
-// gelesen aus der echten Tabelle in router.js.
+// gelesen aus der echten Tabelle in shell/router/shortcuts.ts.
 test('Hilfe: jedes Navigationsziel steht in genau einer Zeile', async () => {
-  const { readFileSync } = await import('node:fs');
-  const src = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
+  const src = routerSource();
   const table = src.slice(src.indexOf('const SHORTCUTS = ['), src.indexOf('];', src.indexOf('const SHORTCUTS = [')));
   const seen = new Map();
   const doppelt = [];
@@ -88,7 +88,7 @@ test('Hilfe: jedes Navigationsziel steht in genau einer Zeile', async () => {
 test('Palette: die Fusszeile nennt die Tasten, nur mit feinem Zeiger', async () => {
   const { readFileSync } = await import('node:fs');
   const { eachRule } = await import('./css-rules.js');
-  const src = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
+  const src = routerSource();
   assert.match(src, /searchHints\.className = 'search-overlay__hints';/);
   assert.match(src, /\[\['\\u2191', '\\u2193'\], t\('search\.hintMove'\)\], \[\['\\u21b5'\], t\('search\.hintOpen'\)\], \[\['Esc'\], t\('common\.close'\)\]/);
   assert.match(src, /searchPanel\.appendChild\(searchHints\);/);

@@ -407,7 +407,7 @@ tasks move into them, and Housekeeping keeps the helper side (#787). The first s
   switch off; it does not own the rows.
 - **The same move elsewhere:** cycle reminders (migration 177) anchor to
   `cycle_reminder_anchors` for a stable reminder id, but reuse `predictCycle()` from
-  `public/shared/health-cycle.js` rather than keeping a second copy of the prediction maths.
+  `public/shared/health-cycle/` rather than keeping a second copy of the prediction maths.
 
 ### What counts as undoing it
 
@@ -643,7 +643,7 @@ which nothing would bound.
   84), `inventory_categories` (143), `subscription_categories` and `subscription_payment_methods`
   (170). A rename clears `label_key` in `server/routes/tasks/categories.ts`, `server/routes/contacts.js`,
   `server/routes/inventory/categories.js` and `server/routes/subscriptions.js`, and the pages read
-  `label_key ? t(label_key) : name`, for instance `public/utils/task-fields.js`.
+  `label_key ? t(label_key) : name`, for instance `public/utils/task-fields.ts`.
 - The fixed key beside the pair, where there is one: `key` in the three category tables,
   `budget_subcategory_key` on the subscription categories. The payment methods have none.
 - The identity half alone: `family_document_folders.module_key`, resolved by `ensureModuleFolder()`
@@ -695,7 +695,7 @@ other:
 
 That last reason is the whole line. An explicit transfer names its target on its control - "to
 shopping list", "import meal plan" - so the page can ask the target's right there and leave the
-control out (rule 1 in the header of `public/utils/module-access.js`), and a refusal matches
+control out (rule 1 in the header of `public/utils/module-access.ts`), and a refusal matches
 something the person can see. A follow-on entry has no control of its own. Asking its module's
 right would make an action fail for a reason that, seen from the page it stands on, does not exist.
 
@@ -747,7 +747,7 @@ forgot to ask about.
 - The same shape, older than the question: a task's status change books its points and takes them
   back through `syncTaskRewards()` in `server/services/rewards.js`, called from
   `server/routes/tasks/`, and asks nothing of `rewards`.
-- On the page: rule 8 in the header of `public/utils/module-access.js`.
+- On the page: rule 8 in the header of `public/utils/module-access.ts`.
 
 ### What counts as undoing it
 
@@ -1105,7 +1105,7 @@ it before the data arrives.
 
 ### Where the rule lives
 
-- `contentSpanRows` and `TILE_GEOMETRY` in `public/utils/dashboard-widgets.js`: rows times row
+- `contentSpanRows` and `TILE_GEOMETRY` in `public/utils/dashboard-widgets.ts`: rows times row
   height plus header and padding, in tracks of `--dashboard-row-unit` (4px). Each renderer under
   `public/pages/dashboard/` describes its content as a function of size (`tileSpanAttrs`,
   `TILE_PARTS` for tiles that are not lists) and writes `data-span-rows`; `dashboard.css` turns
@@ -1183,7 +1183,7 @@ grids, and the problem D6 solved - a head that never moved - is solved by the he
   architecture (`public/utils/ux.js`). On a phone the tools are the last head row, under the tabs:
   next to the large title the name kept 125 of 184px, and above the tabs they would have moved the
   tabs on every switch to a tab without tools.
-- `scrollGridToNow()` in `public/utils/time-grid.js` aligns both grids to the current hour, from
+- `scrollGridToNow()` in `public/utils/time-grid.ts` aligns both grids to the current hour, from
   the earliest block in the morning, without counting the area behind the tab bar; the calendar's
   week and day and the shift overview call it.
 - `npm run test:schedule` ("Compare/Overview tab", "R22 D6", "R22-F", "R24 S7b") and
