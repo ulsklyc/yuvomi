@@ -4,7 +4,9 @@
  *   - facades: /api.js, /i18n.js and /utils/html.js stay at their path,
  *     ungehashed and with every export (third-party module contract);
  *   - static copy: the files the app loads by URL, from COPY_LIST, with
- *     stylesheets minified one by one (the cascade order stays index.html's);
+ *     stylesheets minified one by one (the cascade order stays index.html's),
+ *     and the files of npm packages from PACKAGE_COPIES - `npm run dev` serves
+ *     those at the same addresses;
  *   - index.html: the router's modulepreload needs the hashed file of a page,
  *     and the start page is preloaded at low priority behind the shell;
  *   - module list: dist/.vite/modules.json names every source module in the
@@ -14,15 +16,15 @@
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative, sep } from 'node:path';
+import { dirname, extname, join, relative, sep } from 'node:path';
 import { transformSync as transformWithEsbuild } from 'esbuild';
 import type { Plugin } from 'vite';
 import { writeNotices } from '../build-third-party-notices.mjs';
-import { FACADES, NOT_COPIED, copyEntryFor } from './static-files.ts';
+import { FACADES, NOT_COPIED, PACKAGE_COPIES, copyEntryFor } from './static-files.ts';
 
 const toPosix = (p: string): string => p.split(sep).join('/');
 
-/** Hand copies under public/vendor/ are loaded at runtime, not bundled (E12). */
+/** Files of PACKAGE_COPIES under /vendor/ are loaded at runtime, not bundled. */
 export const isExternal = (id: string): boolean => id.startsWith('/vendor/');
 
 /** Every file under `dir`, relative and with `/`, sorted. */
@@ -55,10 +57,26 @@ export function sourceFiles(dir: string): string[] {
     .sort();
 }
 
-/** Files of public/ the copy list ships, sorted. */
+/** The files PACKAGE_COPIES ships: path in dist/ -> file in node_modules. Throws when a package or file is missing. */
+export function packageFiles(repoRoot: string): Map<string, string> {
+  const files = new Map<string, string>();
+  for (const { pkg, from, to } of PACKAGE_COPIES) {
+    const source = join(repoRoot, 'node_modules', pkg, from);
+    if (!existsSync(source)) throw new Error(`[yuvomi:static-copy] ${pkg}/${from} is missing - run npm ci`);
+    if (from.endsWith('/')) for (const rel of listFiles(source)) files.set(to + rel, join(source, rel));
+    else files.set(to, source);
+  }
+  return files;
+}
+
+/** Everything the build copies into dist/ - files of public/ and of npm packages -, sorted. */
 export function copiedFiles(publicDir: string): string[] {
   const skip = new Set(NOT_COPIED.map((entry) => entry.path));
-  return sourceFiles(publicDir).filter((rel) => !skip.has(rel) && copyEntryFor(rel) !== null);
+  const own = sourceFiles(publicDir).filter((rel) => !skip.has(rel) && copyEntryFor(rel) !== null);
+  const foreign = [...packageFiles(join(publicDir, '..')).keys()];
+  const twice = foreign.filter((rel) => own.includes(rel));
+  if (twice.length) throw new Error(`[yuvomi:static-copy] in public/ and in PACKAGE_COPIES: ${twice.join(', ')}`);
+  return [...own, ...foreign].sort();
 }
 
 /**
@@ -79,17 +97,18 @@ export function facadesPlugin(publicDir: string): Plugin {
   };
 }
 
-/** Copies COPY_LIST into the output directory; stylesheets are minified file by file. */
+/** Copies COPY_LIST and PACKAGE_COPIES into the output directory; stylesheets are minified file by file. */
 export function staticCopyPlugin(publicDir: string): Plugin {
   return {
     name: 'yuvomi:static-copy',
     apply: 'build',
     writeBundle(options) {
       const outDir = String(options.dir);
+      const fromPackages = packageFiles(join(publicDir, '..'));
       for (const rel of copiedFiles(publicDir)) {
         const target = join(outDir, rel);
         mkdirSync(dirname(target), { recursive: true });
-        const source = readFileSync(join(publicDir, rel));
+        const source = readFileSync(fromPackages.get(rel) ?? join(publicDir, rel));
         if (rel.startsWith('styles/') && rel.endsWith('.css')) {
           const name = rel.slice(rel.lastIndexOf('/') + 1);
           // esbuild, not lightningcss (Vite's CSS minifier): lightningcss folds a
@@ -112,6 +131,31 @@ export function staticCopyPlugin(publicDir: string): Plugin {
           writeFileSync(target, source);
         }
       }
+    },
+  };
+}
+
+const DEV_TYPES: Record<string, string> = { '.js': 'text/javascript', '.mjs': 'text/javascript' };
+
+/**
+ * `npm run dev`: the files of PACKAGE_COPIES at the addresses they have in
+ * dist/. Vite serves public/, and they are not there. The import of such an
+ * address stays as written, as in the build (`isExternal`).
+ */
+export function packageFilesDevPlugin(repoRoot: string): Plugin {
+  return {
+    name: 'yuvomi:package-files-dev',
+    apply: 'serve',
+    enforce: 'pre',
+    resolveId: (id) => (isExternal(id) ? { id, external: true } : null),
+    configureServer(server) {
+      const files = packageFiles(repoRoot);
+      server.middlewares.use((req, res, next) => {
+        const file = files.get(decodeURIComponent((req.url ?? '').split(/[?#]/)[0]!).slice(1));
+        if (!file) return next();
+        res.setHeader('Content-Type', DEV_TYPES[extname(file)] ?? 'application/octet-stream');
+        res.end(readFileSync(file));
+      });
     },
   };
 }
@@ -274,7 +318,7 @@ function repoPath(repoRoot: string, id: string): string {
  *     no module behind in a chunk) - the copy-list guard reads this;
  *   - `rendered`: the modules whose code is in a chunk - the third-party notices
  *     read this, it is what ships;
- *   - `external`: runtime imports left as they are (the hand copies in vendor/);
+ *   - `external`: runtime imports left as they are (package files under /vendor/);
  *   - `chunks`: which modules each output chunk carries (guards that ask "is
  *     this source module in the precache" read it).
  */

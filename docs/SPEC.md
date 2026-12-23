@@ -3435,7 +3435,8 @@ same-origin `<iframe>`, while browsers without one (iOS Safari and most mobile b
 lazily (IntersectionObserver, an LRU cap bounds memory on large PDFs), the modal body is the sole
 scroller, a sticky page indicator shows position, and a screen-reader note points to the
 always-available open-in-tab/download escape (the canvas is graphical, not text). pdf.js plus its
-worker and standard fonts ship self-hosted under `public/vendor/pdfjs/` (no CDN, per the no-external-
+worker and standard fonts ship self-hosted under `/vendor/pdfjs/`, copied by the build from the
+pinned npm package `pdfjs-dist` (no CDN, per the no-external-
 frontend-dependencies constraint); `isEvalSupported` is disabled so the app CSP (`script-src 'self'`)
 is unchanged. (v1.31.0)
 

@@ -880,6 +880,7 @@
     "lit-html": "3.3.3",
     "oxlint": "1.93.0",
     "oxlint-plugin-eslint": "1.93.0",
+    "pdfjs-dist": "4.10.38",
     "puppeteer": "^25.16.0",
     "sharp": "^0.35.5",
     "sortablejs": "1.15.7",

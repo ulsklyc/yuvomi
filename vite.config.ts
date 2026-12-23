@@ -16,6 +16,7 @@ import {
   moduleListPlugin,
   nonModuleTagsPlugin,
   noticesPlugin,
+  packageFilesDevPlugin,
   indexHtmlPlugin,
   isExternal,
   moduleScriptEntries,
@@ -79,6 +80,7 @@ export default defineConfig(async ({ command }): Promise<UserConfig> => ({
     serviceWorkerPlugin(repoRoot, publicDir),
     noticesPlugin(repoRoot),
   ] : [
+    packageFilesDevPlugin(repoRoot),
     nonModuleTagsPlugin(),
     facadesPlugin(publicDir),
     staticCopyPlugin(publicDir),

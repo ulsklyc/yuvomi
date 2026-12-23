@@ -10,17 +10,20 @@
  *      (Ausnahme mit Grund: /sw.js, die ungebaute Quelle soll nicht ausgeliefert werden).
  *   2. PORT aus .env kam nur beim Server an (`--import dotenv/config`), nicht
  *      bei Vite - der Proxy zielte auf 3000, der Server lief woanders.
+ *   3. Dateien aus npm-Paketen (PACKAGE_COPIES) liegen nicht unter public/: Vite
+ *      muss sie unter derselben Adresse ausliefern wie der Build.
  * Ausfuehren: node --test test/test-dev-server.js
  * Abhaengigkeiten: scripts/build/dev-proxy.ts, scripts/dev.mjs, scripts/build/vite-plugins.ts, test/tmp-dir.js
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { rmSync, writeFileSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createServer } from 'vite';
 import { devProxy } from '../scripts/build/dev-proxy.ts';
 import { devEnvironment } from '../scripts/dev.mjs';
-import { sourceFiles } from '../scripts/build/vite-plugins.ts';
+import { packageFiles, packageFilesDevPlugin, sourceFiles } from '../scripts/build/vite-plugins.ts';
 import { tempDir } from './tmp-dir.js';
 
 const PUBLIC = fileURLToPath(new URL('../public/', import.meta.url));
@@ -75,5 +78,34 @@ test('PORT aus .env erreicht beide Prozesse, eine gesetzte Umgebung gewinnt', ()
     assert.equal(devEnvironment(dir, {}).PORT, '3000', 'ohne .env der Standard des Servers');
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('Vite liefert die Paketdateien unter der Adresse des Builds, der Import bleibt stehen', async () => {
+  const cacheDir = tempDir('yuvomi-dev-vite-');
+  const vite = await createServer({
+    configFile: false, root: PUBLIC, publicDir: false, cacheDir, logLevel: 'silent', appType: 'custom',
+    optimizeDeps: { noDiscovery: true }, server: { port: 0, host: '127.0.0.1', watch: null, ws: false },
+    plugins: [packageFilesDevPlugin(fileURLToPath(new URL('../', import.meta.url)))],
+  });
+  try {
+    await vite.listen();
+    const address = vite.httpServer?.address();
+    assert.ok(address && typeof address === 'object', 'Vite lauscht nicht');
+    const { port } = address;
+    const files = packageFiles(fileURLToPath(new URL('../', import.meta.url)));
+    assert.ok(files.size >= 19, `nur ${files.size} Paketdateien`);
+    for (const [rel, source] of files) {
+      const res = await fetch(`http://127.0.0.1:${port}/${rel}`);
+      assert.equal(res.status, 200, rel);
+      assert.ok(Buffer.from(await res.arrayBuffer()).equals(readFileSync(source)), `${rel}: andere Bytes als im Paket`);
+      // Ein Modul mit falschem Typ lehnt der Browser ab.
+      if (/\.m?js$/.test(rel)) assert.match(res.headers.get('content-type') ?? '', /^text\/javascript/, rel);
+    }
+    const viewer = await (await fetch(`http://127.0.0.1:${port}/pages/documents/dialogs/viewer-pdf.ts`)).text();
+    assert.match(viewer, /import\(\s*["']\/vendor\/pdfjs\/pdf\.min\.mjs["']\s*\)/, 'Vite hat die Adresse von pdf.js umgeschrieben');
+  } finally {
+    await vite.close();
+    rmSync(cacheDir, { recursive: true, force: true });
   }
 });

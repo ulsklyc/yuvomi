@@ -18,6 +18,13 @@ updates:
         dependency-type: production
       development-dependencies:
         dependency-type: development
+    # Dateien, die der Build aus dem Paket kopiert (PACKAGE_COPIES in
+    # scripts/build/static-files.ts): ein pdf.js-Major kann die Browser-
+    # Untergrenze aus docs/installation.md anheben und ist eine eigene Entscheidung.
+    ignore:
+      - dependency-name: pdfjs-dist
+        update-types:
+          - version-update:semver-major
   - package-ecosystem: github-actions
     directory: /
     schedule:

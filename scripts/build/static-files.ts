@@ -3,8 +3,8 @@
  * Purpose: Vite bundles what `index.html` and the facades reach through `import`.
  *          Everything else the app loads by URL - classic scripts in <head>, the
  *          stylesheets the router attaches per page, locale files fetched by
- *          i18n.js, icons, the hand-copied vendor packages - is copied from
- *          public/ to dist/ by name from this list. `publicDir` is off on
+ *          i18n.js, icons - is copied from public/ to dist/ by name from this
+ *          list, and files of npm packages from PACKAGE_COPIES. `publicDir` is off on
  *          purpose: it copies whatever someone drops in, this list makes every
  *          shipped file a decision (`test:static-copy-list` holds it against the
  *          directory). Plain data, no imports: the tests read it natively.
@@ -63,7 +63,33 @@ export const COPY_LIST: readonly CopyEntry[] = [
   { path: 'locales/de.json', precache: true, why: 'DEFAULT_LOCALE of i18n.js: the fallback language must be there offline' },
   { path: 'locales/*.json', precache: false, why: 'fetched by i18n.js; the worker caches the device language on demand (CACHE_LOCALE)' },
   { path: 'styles/', precache: true, why: 'linked from index.html (vite-ignore keeps the cascade order) or attached by the router per page' },
-  { path: 'vendor/', precache: false, why: 'hand copies with LICENSE and README; pdf.js is never cached at all: documents are not offline, and public/sw.js lets /vendor/pdfjs/ pass to the browser (#2634)' },
+  { path: 'vendor/', precache: false, why: 'license and notes of the lucide hand copy (public/lucide.min.js)' },
+];
+
+/**
+ * Files of an npm package that the build copies as they are, instead of
+ * bundling them. The exact pin in package.json and the hash in the lockfile say
+ * where they come from; test:vendor-policy holds the list (COPIED_PACKAGES) and
+ * the notices. Only for what must keep an address of its own - everything else
+ * is imported and bundled.
+ */
+export interface PackageCopy {
+  /** Package name in package.json, pinned exactly. */
+  pkg: string;
+  /** File in the package, or a directory ending in `/` (all files below it). */
+  from: string;
+  /** Path in dist/; for a directory the target directory. */
+  to: string;
+  precache: boolean;
+  why: string;
+}
+
+export const PACKAGE_COPIES: readonly PackageCopy[] = [
+  // legacy/build, not build/: build/ is untranspiled and drops the older browsers of docs/installation.md.
+  { pkg: 'pdfjs-dist', from: 'legacy/build/pdf.min.mjs', to: 'vendor/pdfjs/pdf.min.mjs', precache: false, why: 'imported by the document viewer and the thumbnails at runtime; a bundled chunk would land in the precache, and documents are not offline (#2634)' },
+  { pkg: 'pdfjs-dist', from: 'legacy/build/pdf.worker.min.mjs', to: 'vendor/pdfjs/pdf.worker.min.mjs', precache: false, why: 'started by pdf.js by its address (GlobalWorkerOptions.workerSrc)' },
+  { pkg: 'pdfjs-dist', from: 'standard_fonts/', to: 'vendor/pdfjs/standard_fonts/', precache: false, why: 'fetched by pdf.js by name for PDFs that embed no fonts (standardFontDataUrl), with their licenses' },
+  { pkg: 'pdfjs-dist', from: 'LICENSE', to: 'vendor/pdfjs/LICENSE', precache: false, why: 'the license next to the files it covers' },
 ];
 
 /**
@@ -128,7 +154,8 @@ export function matchesEntry(entry: CopyEntry, rel: string): boolean {
   return rel === entry.path;
 }
 
-/** The first entry of COPY_LIST that matches, or null. */
+/** The entry that puts `rel` into dist/: a package file by its target, else the first match in COPY_LIST, or null. */
 export function copyEntryFor(rel: string): CopyEntry | null {
-  return COPY_LIST.find((entry) => matchesEntry(entry, rel)) ?? null;
+  const fromPackage = PACKAGE_COPIES.map(({ to, precache, why }) => ({ path: to, precache, why }));
+  return [...fromPackage, ...COPY_LIST].find((entry) => matchesEntry(entry, rel)) ?? null;
 }

@@ -23,9 +23,10 @@ the guarantees are what did not change:
    an exact version in `package.json` and `package-lock.json` (`.npmrc` sets `save-exact`),
    listed in `IMPORTED_PACKAGES` in `test/test-vendor-policy.js`, and its license appears in
    the generated `dist/THIRD-PARTY-NOTICES.txt`. Open an issue before adding one: it ends up
-   in every household's browser. The two remaining hand copies, PDF.js under
-   `public/vendor/` and `public/lucide.min.js`, stay until phase 4 of the architecture
-   roadmap moves them.
+   in every household's browser. A package whose files need an address of their own (PDF.js
+   starts its worker by URL) is copied by the build instead of bundled: `PACKAGE_COPIES` in
+   `scripts/build/static-files.ts`, listed in `COPIED_PACKAGES` in the same test, with the
+   same pin and the same notices. The one remaining hand copy is `public/lucide.min.js`.
 4. **Markup is the DOM.** Pages build their markup with `insertAdjacentHTML`,
    `replaceChildren()` and the DOM API, and user data goes through `esc()`; a page or component may
    instead draw with lit-html templates, which bind values without a markup string
@@ -309,8 +310,9 @@ Three things about the build are rules, each with a guard:
   (see [MODULES.md](MODULES.md)); everything else ships under a hashed name and may be imported
   only from inside the app. `npm run test:module-facades` holds the list.
 - **The copy list.** A file under `public/` that no `import` reaches (a classic script in
-  `<head>`, an icon, a locale file, a hand copy under `vendor/`) is named in
-  `scripts/build/static-files.ts`, with whether the service worker precaches it and why.
+  `<head>`, an icon, a locale file) is named in `scripts/build/static-files.ts`,
+  and so is a file the build copies from an npm package (`PACKAGE_COPIES`), with whether the
+  service worker precaches it and why.
   `npm run test:static-copy-list` and `npm run test:sw-precache` fail on a file that is
   neither reached nor listed.
 - **Determinism.** Two builds of the same source give the same bytes, and the build in the

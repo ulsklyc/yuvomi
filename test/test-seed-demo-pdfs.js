@@ -7,7 +7,7 @@
  *        (`readDocumentContent`) und prüft die Datei strukturell: Kopf,
  *        `startxref` zeigt auf `xref`, jeder xref-Offset zeigt auf sein
  *        `n 0 obj`, `/Length` trifft `endstream`, genau eine Seite. Dazu lädt
- *        sie jede Datei mit dem mitgelieferten PDF.js (`public/vendor/pdfjs`),
+ *        sie jede Datei mit dem mitgelieferten PDF.js (`pdfjs-dist`),
  *        demselben Parser, den die Vorschau der App benutzt, und liest den Text
  *        der Seite zurück - Umlaute, Klammern und Backslash eingeschlossen.
  *        Dazu der Seed gegen eine VERSCHLÜSSELTE Datenbank (#2114): der
@@ -32,7 +32,7 @@ import { CHILD_START_PERMISSIONS, CHILD_START_PREFERENCES } from '../server/auth
 import { tempDir } from './tmp-dir.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const VENDOR = resolve(ROOT, 'public/vendor/pdfjs');
+const VENDOR = resolve(ROOT, 'node_modules/pdfjs-dist/legacy/build');
 
 // ── Migrierte Wegwerf-DB: der Seed verlangt das aktuelle Schema ───────────────
 // In einem EIGENEN Ordner, nicht direkt im Temp-Ordner wie `freshTestDbPath`:
