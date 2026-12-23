@@ -10,6 +10,7 @@ import { LEDGER_SORTS, DEFAULT_LEDGER_SORT, normalizeLedgerSort } from '/utils/l
 import { LEDGER_SORT_KEY } from '../constants.ts';
 import { state } from '../state.ts';
 import { readOnly } from '../read-only.ts';
+import { isForecastMonth, isUpcomingEntry } from '../format.ts';
 import { namedAttr } from '../attrs.ts';
 
 /* EIN WERKZEUG-MENUE FUER DIE BUCHUNGSLISTE (Critique 2026-09-25, P1; Muster
@@ -66,6 +67,16 @@ export function menuRadio({ on, attr, value, label }: {
         </button>`;
 }
 
+/** Ein Umschalter im Werkzeug-Menue, mit Haken. */
+function menuToggle(id: string, on: boolean, label: string): Markup {
+  return html`
+      <button type="button" role="menuitemcheckbox" aria-checked="${on ? 'true' : 'false'}"
+              class="popover-menu__item" id="${id}">
+        <i data-lucide="check" class="icon-md popover-menu__item-check${on ? '' : ' popover-menu__item-check--hidden'}" aria-hidden="true"></i>
+        <span>${label}</span>
+      </button>`;
+}
+
 /**
  * SORTIEREN UND KONTO IM KOPF DER LISTE (Critique R19, Persona Alex: "Das
  * Hauptbuch hat weder Sortierung noch Kontofilter"). Beides steht im
@@ -98,13 +109,11 @@ function ledgerViewMenu(): Markup[] {
 export function listToolsMenu(): Markup {
   const items: Array<Markup | Markup[]> = [ledgerViewMenu()];
   if (state.entries.some((e) => e.responsible_users?.length)) {
-    const on = state.groupByResponsible;
-    items.push(html`
-      <button type="button" role="menuitemcheckbox" aria-checked="${on ? 'true' : 'false'}"
-              class="popover-menu__item" id="budget-group-responsible">
-        <i data-lucide="check" class="icon-md popover-menu__item-check${on ? '' : ' popover-menu__item-check--hidden'}" aria-hidden="true"></i>
-        <span>${t('budget.groupByResponsible')}</span>
-      </button>`);
+    items.push(menuToggle('budget-group-responsible', state.groupByResponsible, t('budget.groupByResponsible')));
+  }
+  // Gruppiert wird nur Gebuchtes (#1889): ein Monat ohne das bietet es nicht an.
+  if (!isForecastMonth(state.month) && state.entries.some((e) => !e.is_pending && !isUpcomingEntry(e))) {
+    items.push(menuToggle('budget-group-day', state.groupByDay, t('budget.groupByDay')));
   }
   if (!readOnly()) {
     items.push(html`

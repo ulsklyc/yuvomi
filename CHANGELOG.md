@@ -21,6 +21,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   is moved or cleared. Doses of the days in between are not created afterwards. Adherence and the
   streak count the days up to the end date and none after. `POST` and `PATCH
   /api/v1/health/medications` accept `end_date`.
+- **The budget month can be grouped by day** (#1889). Turn on "By day" in the menu of the
+  transaction list: the booked entries stand under one heading per day, each with the income and
+  the expenses of that day. Planned entries stay above the days and count in no day, and transfers
+  between accounts count as neither, as in the month's totals. The choice is remembered on the
+  device; "By day" and "By responsible" are one at a time.
 - **Each child can choose the reward they are saving for, and a small goal can be counted** (#1359).
   On the Points tab a child picks the reward under their own points, a parent picks it for anybody in
   that person's details; the bar there and on the overview then measures towards it. Up to 30 points
@@ -37,6 +42,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Saving another member's account no longer waits for this device's push subscription** (#3311).
   With notifications available, changing a member or signing out their devices could take up to a
   quarter of a second longer than needed. Only changes to your own sign-in need that lookup.
+- **"Sync now" no longer reports success when holidays could not be fetched** (#3621). When
+  OpenHolidays could not be reached, Settings said that the holidays were synced and showed a new
+  sync time. It now says that not all holidays could be loaded, also after saving a new region, and
+  the time stays as it was when nothing could be fetched.
 - **A newly chosen holiday region shows its dates right after saving** (#3575). "Save" stored the
   region but did not fetch its dates, so until the next sync the calendar kept those of the whole
   country, in France the school holidays of every zone.
@@ -55,6 +64,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Tapping the photo screensaver away no longer presses what lies under it.** On a touch screen the
   tap that ended it also reached the button below, so waking a wall tablet could start a timer or
   open a page. That tap now only ends the screensaver.
+- **Deleting a calendar says when events move instead of being deleted** (#3133). "Delete the events too"
+  removes only the events you may delete one by one, and the dialog now says that the others move
+  to the default calendar. The list of target calendars has a name for screen readers, and the
+  iCloud note is hidden while you move the events into a calendar that does not upload there. In the API,
+  `DELETE /api/v1/calendar/calendars/{id}` refuses a `target_calendar_id` below 1 through its schema
+  and refuses fields it does not know, instead of ignoring them.
 - **Undoing the end of a fast also closes its review.** "Undo" let the fast run on, but the form for
   the finished fast stayed open, and saving there was refused.
 - **A form no longer gets stuck when its answer arrives under the question about unsaved changes.**
