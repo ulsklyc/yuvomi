@@ -331,12 +331,13 @@ function requireShoppingRead(req, res, next) {
 // --------------------------------------------------------
 // POST /api/v1/pantry/import-shopping
 // Übernimmt abgehakte Artikel einer Einkaufsliste in den Vorrat.
-// Body: { list_id, items: [{ shopping_item_id, quantity?, unit?, location_id?, expires_on? }] }
+// Body: { list_id, items: [{ shopping_item_id, quantity?, unit?, location_id?, expires_on?, target_item_id?, create_new? }] }
 //
 // Löscht bewusst NICHTS in der Einkaufsliste: das erledigt der Client danach
-// über das bestehende DELETE /shopping/:listId/items/checked. So bleibt ein
-// `pantry:write`-Token auf den Vorrat beschränkt und kann keine Einkaufsdaten
-// entfernen.
+// über das bestehende DELETE /shopping/:listId/items/checked (bzw. einzeln
+// über DELETE /shopping/items/:itemId im Schritt-für-Schritt-Modus). So bleibt
+// ein `pantry:write`-Token auf den Vorrat beschränkt und kann keine
+// Einkaufsdaten entfernen.
 //
 // LESEN BRAUCHT DAS LESERECHT DER QUELLE. Der Pfad-Guard misst diese Route als
 // `pantry`; Name und Kategorie der Einkaufsartikel stehen danach im Vorrat.
@@ -352,6 +353,14 @@ function requireShoppingRead(req, res, next) {
 // Schreiben und antwortet wie POST /pantry mit `Location not found.`; nichts
 // wird teilweise uebernommen.
 // Response: { data: { added, merged, skipped, changes } }
+//
+// ZIELZEILE (#1630). Mit `target_item_id` geht die Menge direkt in genau diese
+// Vorratszeile, ohne Namensabgleich und ohne Einheiten-Umrechnung: weicht die
+// Einheit ab, antwortet die Route mit 400 (`pantry_unit_mismatch`); fehlt die
+// Zeile, mit 400 (`pantry_target_not_found`). Mit `create_new: true` wird
+// bewusst eine neue Zeile angelegt, selbst wenn eine passende Charge existiert.
+// Beide duerfen nicht kombiniert werden (400). Ohne beides gilt unveraendert
+// der bestehende Abgleich (R23, D3).
 //
 // ZUSAMMENFUEHREN (R23, D3). Eine Zeile wandert in eine bestehende Charge, wenn
 // Name (normalisiert wie das Produkt: productKey), Lagerort und Einheit passen -
@@ -384,12 +393,30 @@ router.post('/import-shopping', requireShoppingRead, validateRequest(), (req, re
     .all(vList.value);
   const checkedById = new Map(checked.map((i) => [i.id, i]));
 
-  // Jeder Ort einer Zeile, die geschrieben wird, muss es geben - vor der
-  // Transaktion, damit ein unbekannter keinen Teilimport hinterlaesst.
+  // Jeder Ort und jede Zielzeile einer Zeile, die geschrieben wird, muss es
+  // geben (und bei target_item_id muss die Einheit exakt uebereinstimmen) - vor
+  // der Transaktion, damit ein Fehler keinen Teilimport hinterlaesst.
   const locationOf = (/** @type {any} */ entry) => (entry.location_id ? Number(entry.location_id) || null : null);
+  const targetIdOf = (/** @type {any} */ entry) => (entry.target_item_id != null ? Number(entry.target_item_id) : null);
   const locationExists = db.get().prepare('SELECT id FROM pantry_locations WHERE id = ?');
+  const findTarget = db.get().prepare('SELECT id, quantity, unit, expires_on FROM pantry_items WHERE id = ?');
   for (const entry of entries) {
     if (!checkedById.has(Number(entry?.shopping_item_id))) continue;
+    const targetId = targetIdOf(entry);
+    const createNew = entry?.create_new === true;
+    if (targetId !== null && createNew) {
+      return res.status(400).json({ error: 'Cannot combine target_item_id and create_new.', code: 400, reason: 'pantry_target_conflict' });
+    }
+    if (targetId !== null) {
+      const target = findTarget.get(targetId);
+      if (!target) {
+        return res.status(400).json({ error: 'Target pantry item not found.', code: 400, reason: 'pantry_target_not_found' });
+      }
+      const entryUnit = normalizePantryUnit(entry.unit);
+      if (target.unit !== entryUnit) {
+        return res.status(400).json({ error: 'Unit does not match the target pantry item.', code: 400, reason: 'pantry_unit_mismatch' });
+      }
+    }
     const locationId = locationOf(entry);
     if (locationId !== null && !locationExists.get(locationId)) {
       return res.status(400).json({ error: 'Location not found.', code: 400 });
@@ -448,6 +475,8 @@ router.post('/import-shopping', requireShoppingRead, validateRequest(), (req, re
       const quantity = normalizePantryQuantity(entry.quantity, { fallback: 1 });
       const unit = normalizePantryUnit(entry.unit);
       const locationId = locationOf(entry);
+      const targetId = targetIdOf(entry);
+      const createNew = entry?.create_new === true;
       // KALENDARISCH prüfen, nicht nur die Form: `date()` ist dieselbe
       // Funktion, die POST/PUT/PATCH benutzen. Die rohe Regex liess ein
       // '2027-02-30' durch - vorher nur eine unsinnige Zeile, seit die
@@ -467,7 +496,11 @@ router.post('/import-shopping', requireShoppingRead, validateRequest(), (req, re
       // Gleicher Name, gleicher Ort, vertraegliche Einheit, MHD gleich oder
       // eins leer → dieselbe Charge, also aufaddieren (Regel im Kopf). Zwei
       // VERSCHIEDENE MHDs sind zwei Chargen und bekommen eigene Zeilen.
-      const match = findMatch(source.name, unit, locationId, expiresOn);
+      // Eine gewaehlte Zielzeile (#1630) ersetzt die Suche; ihre Einheit ist
+      // oben geprueft, die Umrechnung unten laesst die Menge also wie sie ist.
+      let match = null;
+      if (targetId !== null) match = findTarget.get(targetId);
+      else if (!createNew) match = findMatch(source.name, unit, locationId, expiresOn);
       if (match) {
         const added = normalizePantryQuantity(convertPantryQuantity(quantity, unit, match.unit), { fallback: quantity });
         const expiresSet = !match.expires_on && Boolean(expiresOn);

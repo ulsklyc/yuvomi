@@ -333,6 +333,8 @@ export const CASE_MESSAGES: ReasonMap<string> = new Map<string, string>([
   ['pantry_location_not_found', 'pantry.errorLocationGone'],
   ['pantry_location_exists', 'pantry.errorLocationExists'],
   ['pantry_location_last', 'pantry.errorLocationLast'],
+  // Schritt-Uebernahme Einkauf -> Vorrat (#1630): die gewaehlte Zeile ist weg.
+  ['pantry_target_not_found', 'recipes.errorSelectedPantryItemGone'],
   // Formular "DMS verbinden" (#1909): es prueft selbst nichts.
   ['dms_field_required', 'common.requiredFields'],
   ['dms_url_invalid', 'settings.dmsErrorUrlInvalid'],
@@ -668,6 +670,7 @@ export const GONE_REASONS: ReasonSet = new Set<string>([
   'recipes_recipe_not_found',
   'recipes_ingredient_not_found',
   'recipes_selected_pantry_item_not_found',
+  'pantry_target_not_found',
   'meals_selected_recipe_not_found',
   'subscriptions_subscription_not_found',
   'subscriptions_category_not_found',

@@ -231,9 +231,184 @@
  * Übernahme-Dialog „Einkauf → Vorrat"
  * -------------------------------------------------------- */
 
+.pantry-transfer__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  margin: 0 0 var(--space-4);
+}
+
 .pantry-transfer__intro {
+  flex: 1 1 16rem;
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+
+.pantry-transfer__mode-btn {
+  flex: 0 0 auto;
+}
+
+.pantry-step {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.pantry-step__header {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.pantry-step__progress {
+  font-size: var(--type-secondary);
+  color: var(--color-text-secondary);
+}
+
+.pantry-step__item-name {
+  font-size: var(--text-lg);
+  font-weight: var(--font-weight-semibold);
+}
+
+.pantry-step__item-raw {
+  font-weight: var(--font-weight-regular);
+  color: var(--color-text-secondary);
+}
+
+.pantry-step__split-status {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-fill-well);
+  color: var(--color-text-primary);
+  font-size: var(--type-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.pantry-step__fields {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.pantry-step__qty {
+  font-variant-numeric: tabular-nums;
+}
+
+.pantry-step__candidates {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  max-height: min(38vh, 300px);
+  overflow-y: auto;
+}
+
+.pantry-step__option {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  cursor: pointer;
+  transition: border-color var(--transition-fast), background-color var(--transition-fast);
+}
+
+@media (hover: hover) {
+  .pantry-step__option:hover {
+    background: var(--color-surface-hover);
+  }
+}
+
+.pantry-step__option--selected {
+  border-color: var(--color-accent);
+  background: var(--color-surface-raised);
+}
+
+.pantry-step__option--mismatch {
+  border-style: dashed;
+}
+
+.pantry-step__radio {
+  margin-top: 0.25rem;
+  flex-shrink: 0;
+  accent-color: var(--color-accent);
+}
+
+.pantry-step__option-main {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  flex: 1;
+}
+
+.pantry-step__option-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.pantry-step__option-name {
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-primary);
+}
+
+.pantry-step__option-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.pantry-step__badge {
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--color-fill-well);
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-medium);
+}
+
+.pantry-step__badge--warn {
+  background: var(--color-danger-light);
+  color: var(--color-danger-ink);
+}
+
+.pantry-step__empty {
+  margin: 0;
+  padding: var(--space-2) 0;
+  color: var(--color-text-secondary);
+  font-size: var(--type-secondary);
+}
+
+.pantry-step__rows {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.pantry-step__location-group,
+.pantry-step__expires-field {
+  margin: 0;
+}
+
+.pantry-step__error {
+  margin: 0;
+  color: var(--color-danger);
+  font-size: var(--type-secondary);
+}
+
+.pantry-step__midsplit-body {
   margin: 0 0 var(--space-4);
   color: var(--color-text-secondary);
+}
+
+.pantry-step__midsplit-footer {
+  flex-wrap: wrap;
 }
 
 .pantry-transfer__list {

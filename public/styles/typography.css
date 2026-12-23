@@ -506,6 +506,7 @@
 /* Kueche (R24): die Metazeile des Vorrats (Menge, Status, MHD, Ort) und die
    Zutatenzahl der Rezeptkachel unter dem Essensplan */
 .pantry-row__meta,
+.pantry-step__option-meta,
 .recipe-sidebar__card-meta,
 /* Kalender, Kontakte, Geburtstage */
 .agenda-event__meta,

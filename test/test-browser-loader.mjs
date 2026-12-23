@@ -297,7 +297,7 @@ const STUBS = {
     export const constraintErrors = (...args) => (
       typeof globalThis.__constraintErrors === 'function' ? globalThis.__constraintErrors(...args) : []
     );
-    export const mountFooter = () => null;
+    export const mountFooter = (...args) => globalThis.__mountFooter?.(...args) ?? null;
     export const decorateFooterDelete = () => [];
     // Wer sehen will, WOHIN ein Formular sich legt (R19, Bearbeiten in der
     // Detailspalte), setzt globalThis.__dockNextModal.
