@@ -3999,6 +3999,7 @@
         "contactLinkLabel": "संपर्क से जोड़ें",
         "contactLinkNone": "कोई नहीं",
         "contactLinkHint": "तब दोनों प्रविष्टियाँ एक-दूसरे तक ले जाती हैं। तारीख अलग रहती है।",
+        "contactLinkHintFollows": "जब तक आप तारीख यहाँ नहीं बदलते, वह संपर्क के अनुसार रहती है।",
         "contactSuggestLabel": "संपर्क",
         "contactSuggestValue": "इसी नाम का एक संपर्क है, पर जुड़ा नहीं है।",
         "linkContact": "जोड़ें",

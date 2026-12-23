@@ -3958,6 +3958,7 @@
         "contactLinkLabel": "Tautkan ke kontak",
         "contactLinkNone": "Tidak ada",
         "contactLinkHint": "Kedua entri lalu saling mengarah. Tanggalnya tetap terpisah.",
+        "contactLinkHintFollows": "Tanggal mengikuti kontak sampai Anda mengubahnya di sini.",
         "contactSuggestLabel": "Kontak",
         "contactSuggestValue": "Ada kontak dengan nama yang sama, tetapi belum ditautkan.",
         "linkContact": "Tautkan",

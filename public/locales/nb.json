@@ -3940,6 +3940,7 @@
         "contactLinkLabel": "Koble til kontakt",
         "contactLinkNone": "Ingen",
         "contactLinkHint": "Da leder begge oppføringene til hverandre. Datoen holdes atskilt.",
+        "contactLinkHintFollows": "Datoen følger kontakten til du endrer den her.",
         "contactSuggestLabel": "Kontakt",
         "contactSuggestValue": "En kontakt har samme navn, men er ikke koblet.",
         "linkContact": "Koble",

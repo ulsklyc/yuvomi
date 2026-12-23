@@ -3958,6 +3958,7 @@
         "contactLinkLabel": "Mit Kontakt verknüpfen",
         "contactLinkNone": "Keiner",
         "contactLinkHint": "Beide Einträge führen dann zueinander. Das Datum bleibt getrennt.",
+        "contactLinkHintFollows": "Das Datum folgt dem Kontakt, bis du es hier änderst.",
         "contactSuggestLabel": "Kontakt",
         "contactSuggestValue": "Ein Kontakt heißt genauso, ist aber nicht verknüpft.",
         "linkContact": "Verknüpfen",

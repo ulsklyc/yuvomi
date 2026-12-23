@@ -3940,6 +3940,7 @@
         "contactLinkLabel": "Link to contact",
         "contactLinkNone": "None",
         "contactLinkHint": "Both entries then lead to each other. The date stays separate.",
+        "contactLinkHintFollows": "The date follows the contact until you change it here.",
         "contactSuggestLabel": "Contact",
         "contactSuggestValue": "A contact has the same name but is not linked.",
         "linkContact": "Link",

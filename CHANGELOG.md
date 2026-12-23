@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **An imported birthday now follows the date on its contact** (#2124). Change the date in
+  Contacts, or let CardDAV write one, and the birthday, its calendar entry and its reminder move
+  with it. It stops once you change the date in Birthdays; changes never flow back to the contact.
+  Birthdays imported earlier follow only if nothing about them was changed since the import and
+  they still match the contact. All others keep their date, and so does a birthday you linked by
+  hand. It also stops when CardDAV takes over a local contact with the same phone number or email
+  and replaces its date with a different one.
+
 ### Fixed
 - **An unreadable answer no longer overwrites the household's time zone or counts as saved** (#3591).
   When a proxy answered with its login page, taking over the time zone of the browser could replace
@@ -37,6 +46,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (#3553). When a proxy answered with its login page, Settings showed the default menu under
   Navigation and every module as active under Active modules; the next change saved that over the
   stored choice. Both pages now say that the settings could not be loaded.
+- **An update of a birthday over the API that sends an empty birth date no longer erases the stored
+  one** (#3470). An empty date now counts as not sent, and "year unknown" can no longer be switched
+  off without a date that has its year.
 - **A late tap on plus or minus in the pantry no longer overwrites a newer amount** (#3388). On a slow
   connection the tap could reach the server after someone else had already taken from the same
   item, and the older amount won. The server now refuses such a tap: it does not count, and the

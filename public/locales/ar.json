@@ -4348,6 +4348,7 @@
         "contactLinkLabel": "ربط بجهة اتصال",
         "contactLinkNone": "لا شيء",
         "contactLinkHint": "عندها يقود كل من الإدخالين إلى الآخر. يبقى التاريخ منفصلًا.",
+        "contactLinkHintFollows": "يتبع التاريخ جهة الاتصال إلى أن تغيّره هنا.",
         "contactSuggestLabel": "جهة الاتصال",
         "contactSuggestValue": "توجد جهة اتصال بالاسم نفسه لكنها غير مرتبطة.",
         "linkContact": "ربط",
