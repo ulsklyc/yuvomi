@@ -17,9 +17,10 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { createContext, runInContext } from 'node:vm';
 import { renderServiceWorker } from '../scripts/build/service-worker.ts';
+import { readFileSync } from './read-source.js';
 
 // Wie der Build ihn schreibt (scripts/build/service-worker.ts): Listen vorne,
 // Version und Revision eingesetzt. Die Seiten liegen gebaut unter /assets/.

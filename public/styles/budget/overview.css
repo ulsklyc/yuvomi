@@ -1,0 +1,628 @@
+/* Part of budget.css, which lists the parts in cascade order. */
+@layer pages {
+/* --------------------------------------------------------
+ * Uebersicht: Buchungen als Hauptinhalt
+ *
+ * Einspaltig (schmaler Container) stehen Bilanz, Kategorien und Buchungen
+ * untereinander auf dem Lesemass. Ab 960px Container ZWEI Spalten: links die
+ * Buchungsliste auf dem Lesemass - ihre rechte Kante ist die des Kopfes -,
+ * rechts Bilanz und Kategorien als Seitenleiste. Vorher lag rechts der 720px-
+ * Bahn 436px (1440) bzw. 276px (1280) leere Flaeche, waehrend die Liste in
+ * einem 220px-Guckloch scrollte.
+ *
+ * Container- statt Viewport-Query: die ausgeklappte Sidebar zieht rund 220px
+ * ab, gemessen wird die echte Inhaltsbreite (`#budget-body`, budget-page).
+ * 960px ist die Breite, ab der neben einer ~640px-Liste die Seitenleiste in
+ * ihrer Mindestbreite Platz hat; 1280er-Fenster (996px Container) sind damit
+ * dabei. Die Seitenleiste steht im Markup VORN (Lese- und Tab-Reihenfolge wie
+ * einspaltig) und wird hier nur in die zweite Spalte gesetzt.
+ * -------------------------------------------------------- */
+@container budget-page (min-width: 960px) {
+  .budget-overview {
+    display: grid;
+    /* Rechts: so breit, wie neben dem vollen Lesemass bleibt - zwischen
+     * Mindest- und Hoechstbreite. Links: der Rest, hoechstens das Lesemass. */
+    grid-template-columns:
+      minmax(0, var(--page-measure, var(--layout-reading)))
+      clamp(
+        var(--budget-rail-min),
+        calc(100% - var(--page-measure, var(--layout-reading)) - var(--budget-column-gap)),
+        var(--budget-rail-max)
+      );
+    column-gap: var(--budget-column-gap);
+    align-items: start;
+  }
+
+  .budget-overview__aside {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .budget-overview .budget-list-section {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  /* Sticky nur mit Klasse: budget.js setzt sie, solange die Leiste ganz in den
+   * Scrollport passt (watchAsideFit). Hoeher als der Scrollport angeheftet,
+   * zeigte sie ihr Ende erst am Listenende. */
+  .budget-overview__aside--pinned {
+    position: sticky;
+    top: 0;
+  }
+
+  /* In der Seitenleiste EINE Karte je Zeile, im Grad der Kennzahl-Zeilen der
+   * Nachbarreiter (panel.css, "Eine Karte je Zeile traegt Title 1"). Bis R16
+   * standen hier zwei 144px-Karten nebeneinander und der Saldo darunter: in
+   * 144px passt kein Betrag in Title 1, also stand die Leitzahl des Moduls in
+   * 20px, waehrend Konten, Abos und Aufteilung 28px zeigten. Der Trend steht
+   * in der Labelzeile statt unter dem Wert: der Betrag behaelt die volle
+   * Kartenbreite (auch "24.503,00 EUR" in 190px), und drei Karten bleiben bei
+   * 76px statt 104px (gemessen 1280: Kennzahl-Zeile 216 -> 287px samt Bandpolster). */
+  .budget-overview__aside .metric-grid {
+    --summary-cards: 1;
+    --metric-value-size: var(--text-3xl);
+    grid-auto-rows: auto;
+  }
+
+  /* DER SALDO FUEHRT DIE SPALTE (Critique R18, 2026-10-07): er steht oben auf
+   * einer Display-Stufe, Einnahmen und Ausgaben darunter als seine Herleitung
+   * als Nebenzahlen in Headline (panel.css, R24). Nur die Sicht-Reihenfolge
+   * wechselt - im Markup bleibt die Rechnung (Einnahmen, Ausgaben, Saldo),
+   * mobil steht er schon seit 2026-09-25 vorn. */
+  .budget-overview__aside .metric-grid--led {
+    --metric-rail: ;
+  }
+
+  .budget-overview__aside .metric-grid > .metric-card--lead {
+    order: -1;
+  }
+
+  .budget-overview__aside .metric-grid > .metric-card:has(> .metric-card__trend) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "label trend"
+      "value value";
+    align-items: baseline;
+    column-gap: var(--space-3);
+  }
+
+  .budget-overview__aside .metric-grid > .metric-card > .metric-card__label { grid-area: label; }
+  .budget-overview__aside .metric-grid > .metric-card > .metric-card__value { grid-area: value; }
+  .budget-overview__aside .metric-grid > .metric-card > .metric-card__trend { grid-area: trend; }
+
+  /* Die Kategoriezeilen stapeln in der Seitenleiste wieder (Name und Betrag
+   * oben, Bahn darunter ueber die volle Breite). Die Dreispalten-Stufe fragt
+   * den SEITEN-Container, und der ist hier breit - nebeneinander blieben in
+   * ~380px nur ~86px Bahn, auf denen kein Vergleich stattfindet. */
+  .budget-overview__aside .budget-bar-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    /* Eine Stufe enger als gestapelt einspaltig: die Leiste traegt seit den
+     * getrennten Bloecken zwei Gruppenlabel mehr und soll angeheftet bleiben. */
+    row-gap: var(--space-1);
+  }
+
+  .budget-overview__aside .budget-bar-row__label  { grid-area: 1 / 1; }
+  .budget-overview__aside .budget-bar-row__amount { grid-area: 1 / 2; }
+  .budget-overview__aside .budget-bar-row__track  { grid-area: 2 / 1 / 3 / 3; }
+
+  /* Die Kopfzeile der Liste steht auf derselben Hoehe wie die der Bilanz. */
+  .budget-overview .budget-list-header {
+    min-height: var(--target-base);
+    padding-block-start: 0;
+  }
+}
+
+/* EINSPALTIG ZAEHLT JEDE ZEILE UEBER DEM FALZ (Critique 2026-09-25, P1): dort
+ * stehen Bilanz und Diagramm VOR den Buchungen. Die Kopfzeilen von Bilanz und
+ * Diagramm sind so hoch wie ein volles Ziel und bringen ihre Luft damit schon
+ * mit - die Kennzahl-Zeile braucht darueber keine eigene mehr. Der Listenkopf
+ * traegt nur noch den Titel und EINEN Menueknopf, also keine Umbruch-Reserve. */
+@container budget-page (width < 960px) {
+  /* EINSPALTIG ENDET JEDER REITER AN DER KANTE DES KOPFS (Re-Critique
+   * 2026-10-17, A4). Unter der Zweispalte stand der Inhalt von Uebersicht,
+   * Konten, Plan, Darlehen und Statistik auf dem Lesemass (bei 834 bis x 736),
+   * Kopf, Abonnements und Aufteilung liefen bis 818 - der Monats-Stepper endete
+   * 70px rechts der Liste, und jeder Reiterwechsel versetzte die rechte Kante.
+   * Am Telefon (unter 720px) aendert das nichts. Plan und Statistik sind
+   * eigene `.app-page`-Wurzeln mit Lesemass - sie bekommen es mit. */
+  .budget-tab-panel,
+  .budget-tab-panel .app-page {
+    --page-measure: 100%;
+  }
+
+  .budget-overview .metric-grid {
+    padding-block: 0 var(--space-2);
+  }
+
+  .budget-overview .budget-list-header {
+    padding-block: var(--space-2) var(--space-1);
+  }
+}
+
+/* --------------------------------------------------------
+ * Konten (#495)
+ * -------------------------------------------------------- */
+
+.budget-accounts__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: color var(--transition-fast), background var(--transition-fast);
+}
+
+.budget-accounts__toggle:hover { color: var(--color-text-primary); background: var(--color-surface-hover); }
+.budget-accounts__toggle:focus-visible { outline: var(--focus-ring-width) solid var(--focus-ring-color); outline-offset: var(--focus-ring-offset); }
+
+/* .budget-networth ist entfallen: das Nettovermögen ist jetzt eine
+ * .metric-card wie jede andere Kennzahl im Modul. */
+
+/* DAS NETTOVERMOEGEN STEHT OBEN, IN JEDER BREITE (R24, E2; bis dahin seit
+ * R17 E14 eine Leistenkarte neben den Konten). Kurzzeile und Konten bilden
+ * EINE Spalte auf dem Lesemass der Budget-Bahn, ohne Seitenspalte; den
+ * Abstand zwischen Zahl und Liste traegt die Spalte. */
+.budget-accounts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-inline-size: var(--page-measure, var(--layout-reading));
+}
+
+/* EIN TRAEGER, FLACHE ZEILEN (Zeilenlisten-Regel, Sonde 7). Die Konten sind
+ * eine Folge gleichartiger Zeilen: sie liegen in genau einer Karte und trennen
+ * sich ueber `> * + *`. Vorher trug jedes Konto Flaeche, Radius und Schatten
+ * und die Liste trennte ueber `gap` - neben der Leiste (657px bei 1280) stand
+ * damit eine Spalte aus sechs Karten. Zwei Karten je Zeile sind dort keine
+ * Antwort: bei 325px brachen „Gemeinsames Konto" und „Wertpapierdepot" mitten
+ * im Wort. Eine Spalte in jeder Breite, auf dem Lesemass der Hauptspalte. */
+.budget-accounts__list {
+  display: flex;
+  flex-direction: column;
+  max-width: var(--page-measure, var(--layout-reading));
+  background: var(--color-surface);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+.budget-accounts__list > * + * {
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+/* Zeile mit primärem Drilldown-Button + separatem Bearbeiten-Icon.
+ * --account-accent kommt inline je Konto (Fallback: Modul-Akzent) und faerbt
+ * Kachel und Fokusring; die Zeile selbst ist flaechenlos. */
+.budget-account {
+  --account-accent: var(--module-accent);
+  display: flex;
+  align-items: stretch;
+}
+
+/* Zurücknehmen-Muster (tokens.css, #1230) statt `opacity: 0.62`, die Badge,
+ * Saldo und Metazeile auf 2,5 bis 3,8:1 zog. Das „Archiviert"-Badge und der
+ * Saldo bleiben voll; die Zeile nimmt die zurueckgenommene Flaeche. Die Zeile
+ * darin (`__main:hover`) antwortet weiter auf den Zeiger. */
+.budget-account--archived {
+  background: var(--color-surface-receded);
+}
+
+.budget-account--archived .budget-account__type {
+  color: var(--color-text-receded);
+}
+
+.budget-account__main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  background: transparent;
+  border: none;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--transition-fast);
+}
+
+/* DIE GANZE ZEILE ANTWORTET, nicht nur der Drilldown-Knopf: seit die Zeile
+ * flaechenlos im Traeger liegt, endete die Hover-Flaeche des Knopfs 44px vor
+ * der Zeilenkante, und die Stift-Zelle blieb als weisser Block stehen. Der
+ * Stift behaelt seinen eigenen Zustand darueber. */
+.budget-account:has(> .budget-account__main:hover),
+.budget-account:has(> .budget-account__main:active) {
+  background: var(--color-surface-hover);
+}
+/* AUSNAHME vom Fokusring-Token: die Zeile trägt die Farbe IHRES Kontos, nicht
+ * die des Moduls - das ist die Information, die sie transportiert. Nur die
+ * Farbe weicht ab, Breite und Offset kommen aus den Tokens. */
+.budget-account__main:focus-visible {
+  --focus-ring-color: var(--account-accent);
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset-inset);
+}
+
+/* DIE LEAD-KACHEL: EINE BAUFORM FUER DEN ZEILENANFANG IM BUDGET (R22, D9).
+ * Konten (Kontofarbe + Kontoart-Zeichen), Abos (Marken- oder Kategoriefarbe,
+ * Logo oder Initialen als FUELLUNG der Kachel) und Ausgaben der Aufteilung
+ * (Kategorie-Zeichen) trugen drei Kacheln: 40px mit Rand und 14/45 % als
+ * Literal, 40px auf deckender Flaeche, 42px grau ohne Rand. Jetzt eine Regel:
+ * die Farbe (`--tile-color`) traegt Flaeche und Kante in den Toenungsstufen
+ * aus tokens.css, Zeichen und Schrift kommen aus dem Text-Token - so haengt der
+ * Kontrast nie an der Datenlage (helle Kontofarben fielen sonst unter 3:1).
+ * Ohne Farbe steht die Kachel neutral. Der Journal-Punkt bleibt Punkt (D9). */
+.budget-tile {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  inline-size: var(--target-md);
+  block-size: var(--target-md);
+  overflow: hidden;
+  border: var(--space-px) solid color-mix(in srgb, var(--tile-color, var(--color-text-tertiary)) var(--tint-hint), transparent);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--tile-color, var(--color-text-tertiary)) var(--tint-surface), transparent);
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-bold);
+}
+
+.budget-tile > svg {
+  inline-size: var(--icon-md);
+  block-size: var(--icon-md);
+}
+
+.budget-tile > img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+}
+
+.budget-account__icon {
+  --tile-color: var(--account-accent);
+}
+
+.budget-account__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0h);
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.budget-account__name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: var(--font-weight-medium);
+  min-width: 0;
+}
+
+/* ZWEI ZEILEN STATT ELLIPSE (Critique 2026-10-05, R16). Bei 390px blieben dem
+ * Namen 118px, und vier von sechs Konten hiessen "Gemeinsames Gi...". Der Name
+ * ist die Identitaet der Zeile; er bricht jetzt einmal um und kuerzt erst
+ * danach. `overflow-wrap: anywhere`, damit ein langes Wort ohne Leerzeichen
+ * nicht unter den (unzerbrechlichen) Saldo laeuft. */
+.budget-account__name-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  /* Nach der zweiten Zeile kuerzt weiter der NAME, nie der Saldo. */
+  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
+  /* Ein Wort, das allein breiter ist als die Spalte ("Wertpapierdepot"),
+   * trennt an der Silbe statt vor dem letzten Buchstaben. Mindestens vier
+   * Zeichen vor und nach der Trennung (wie die uebrigen Textbloecke,
+   * layout.css `hyphenate-limit-chars`): ohne Grenze steht "Wertpapierde-pot"
+   * oder "Gemeinsa-mes" in der schmalen Spalte (#1774). */
+  hyphens: auto;
+  hyphenate-limit-chars: 6 4 4;
+  -webkit-hyphenate-limit-before: 4;
+  -webkit-hyphenate-limit-after: 4;
+  min-width: 0;
+}
+
+.budget-account__badge {
+  flex: 0 0 auto;
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-secondary);
+  background: var(--color-surface-3);
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-full);
+}
+
+.budget-account__type {
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+/* Bank und verfügbarer Rahmen einer Kreditkarte (#541). Einzeilig mit Ellipse:
+   ein langer Herausgebername darf die Karte nicht in die Höhe ziehen. */
+.budget-account__meta {
+  color: var(--color-text-tertiary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+/* Die Saldo-Spalte gibt nach, aber nie unter ihren Betrag (Re-Critique
+ * 2026-09-28 P1-2, #1774). Mit `flex: 0 1 auto; min-width: 0` lief sie bei
+ * 390px unter den `nowrap`-Betrag, und der lief nach links in den Namen
+ * ("Gemeinsames Gi.8.544,47 €"). Ohne `min-width: 0` bleibt der automatische
+ * Mindestwert der Spalte die Breite des Betrags: sie schrumpft nie in den
+ * Saldo hinein (die Startzeile darunter ist seit R24 aus der Zeile). Der Name bekommt so die Breite, die er braucht, bevor er mitten im
+ * Wort umbricht ("Housekeepin" und "g cash"); gekuerzt wird erst danach, und zwar
+ * der Name (`.budget-account__name-text` ellipsiert). */
+.budget-account__figures {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-0h);
+  flex: 0 1 auto;
+}
+
+/* DIE BETRAGSREGEL (Critique 2026-10-05, R16): ein Betrag in einer Zeile oder
+ * Karte steht semibold und in Tabellenziffern - Buchung, Rate, Kontosaldo,
+ * Planwert, geteilte Ausgabe. Gemessen standen 600 (Buchung), 700 (Konto,
+ * Plan) und 900 (Aufteilung) nebeneinander. Die KENNZAHL (`.metric-card__value`,
+ * Title 1) ist seit 2026-10-26 ebenfalls semibold und hebt sich durch ihre
+ * Groesse ab, nicht durch ihr Gewicht. Guard: test-budget-ui.js.
+ *
+ * UND EINE GROESSE (R24, Critique G4-Budget-P3-6): der Betrag einer Zeile
+ * steht in der Groesse ihres Namens, 16 - Buchung, Konto, Planwert, Rate,
+ * geteilte Ausgabe, Inventarwert. Gemessen standen 14 (Plan), 16 (Buchung,
+ * Aufteilung) und 18 (Konto) nebeneinander, die Rate fett (ein nacktes
+ * `<strong>`). Die Balken der Diagramme sind keine Zeilen: ihr Betrag folgt
+ * dem Label des Diagramms (13 bzw. 15), traegt aber dasselbe Gewicht. */
+.budget-account__balance {
+  font-size: var(--text-base);
+  font-weight: var(--font-weight-semibold);
+  white-space: nowrap;
+}
+
+/* EIN STAND IST KEINE NACHRICHT (Critique R18, 2026-10-07). Jeder Kontostand
+ * ueber null stand in Erfolgsgruen - auf dem Reiter Konten also fast jede Zahl,
+ * dazu das Nettovermoegen darueber. Gruen sagt im Budget "es ist mehr geworden"
+ * (Einnahme, Veraenderung gegenueber dem Vormonat, Monatssaldo); ein Stand ist
+ * weder gut noch schlecht, er IST. Er steht deshalb in Textfarbe, und nur das
+ * Minus traegt Rot - dort meldet die Farbe etwas, das Handeln verlangt
+ * (ueberzogenes Konto). Die Klasse `--positive` bleibt am Markup, ohne Farbe.
+ * Dasselbe gilt fuer das Nettovermoegen (budget.js `renderAccountsPage`). */
+.budget-account__balance--negative { color: var(--color-danger); }
+
+/* EINE ZEILE FUER DEN NAMEN, EINE FUER DIE ART (Re-Critique 2026-10-17, A4;
+ * seit R24 ohne Startsaldo, Critique G4-Budget-P3-1): unter 640px stehen Name
+ * und Saldo in der ersten Zeile, die Kontoart darunter ueber die volle Breite
+ * bis unter den Saldo. */
+@media (max-width: 639px) {
+  .budget-account__main {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+    column-gap: var(--space-3);
+    row-gap: var(--space-0h);
+  }
+
+  .budget-account__icon {
+    grid-row: 1 / span 3;
+    align-self: center;
+  }
+
+  .budget-account__body,
+  .budget-account__figures {
+    display: contents;
+  }
+
+  .budget-account__name {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: center;
+  }
+
+  .budget-account__balance {
+    grid-column: 3;
+    grid-row: 1;
+    align-self: center;
+  }
+
+  .budget-account__type,
+  .budget-account__meta {
+    grid-column: 2 / 4;
+  }
+}
+
+/* Bei 320px blieben dem Namen neben dem Saldo 53px ("Gemei-nsa..."): dort
+ * steht alles in einer Spalte - Name, Saldo, Art und Start. Container statt
+ * Viewport (keine eigene Viewport-Schwelle, PAGE-005): unter 340px Inhalt,
+ * also bei 320er und 360er Telefonen, nicht mehr bei 390. */
+@container budget-page (width < 340px) {
+  .budget-account__name,
+  .budget-account__balance {
+    grid-column: 2 / 4;
+  }
+
+  .budget-account__balance {
+    grid-row: 2;
+    justify-self: start;
+  }
+}
+
+/* Der Chevron ist entfallen (Redesign Runde 6, Phase 1) - dieselbe Bauart wie
+ * bei den Kontaktzeilen: letztes Kind des Öffnen-Knopfes, Bearbeiten-Knopf als
+ * Geschwister daneben. Regel und Guard stehen bei den Kontakten. */
+
+/* Bearbeiten ist die geteilte Zeilenaktion (`.row-action`, Komponenten-Kanon
+ * DESIGN.md), keine eigene Stiftzelle mehr: vorher eine 44px-Spalte ueber die
+ * volle Kartenhoehe mit Trennlinie und Kontofarbe im Hover - der vierte
+ * Zeilenaktions-Stil des Budgets (Critique 2026-09-26 P1). Die Karte streckt
+ * ihre Kinder (align-items: stretch fuer die Zeile davor), die Aktion sitzt
+ * mittig. Sie greift um --space-2 in das Endpolster der Zeile davor und haelt
+ * --space-1 zum Kartenrand: zusammen dieselben 60px wie die alte Stiftzelle
+ * (16 Polster + 44 Zelle), damit Name und Saldo mobil nicht enger werden -
+ * der Kreis der Aktion bringt seinen Abstand selbst mit. */
+.budget-account__actions {
+  align-self: center;
+  margin-inline-start: calc(var(--space-2) * -1);
+  padding-inline-end: var(--space-1);
+}
+
+.budget-entry__account {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  /* DAS LEERZEICHEN VOR DEM TRENNPUNKT, das `inline-flex` verschluckt.
+   * budget.js setzt den Knoten als `<span> · <i…>Sparkonto</span>`, und in
+   * einem Flex-Container wird der fuehrende Whitespace des ersten anonymen
+   * Items getilgt: gerendert stand „…Unterhaltung· Sparkonto". Der Fix gegen
+   * den haengenden Separator (das „·" gehoert IN den Knoten, sonst bleibt es
+   * beim Weglassen allein zurueck) hat den Wortabstand mitgenommen. */
+  margin-inline-start: var(--space-1);
+}
+
+/* Konto-Filter-Chip in der Transaktionsliste (Drilldown-Kontext) */
+.budget-account-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+  padding: 2px var(--space-2);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-medium);
+  color: color-mix(in srgb, var(--module-accent, var(--color-accent)) var(--tint-ink), var(--color-text-primary));
+  background: color-mix(in srgb, var(--module-accent) var(--tint-surface), transparent);
+  border: none;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  transition: background var(--transition-fast);
+}
+
+.budget-account-chip:hover { background: color-mix(in srgb, var(--module-accent) var(--tint-raised), transparent); }
+.budget-account-chip:focus-visible { outline: var(--focus-ring-width) solid var(--focus-ring-color); outline-offset: var(--focus-ring-offset); }
+
+/* --------------------------------------------------------
+ * Kompaktstufen der geteilten Kennzahl-Bauteile
+ *
+ * Die Basisregeln von .metric-grid und .metric-card stehen in panel.css; hier
+ * stehen nur die Stufen, die am Container DIESER Seite hängen. Der Container
+ * ist eine Eigenschaft der Seite, die das Bauteil einsetzt - eine unbenannte
+ * Query in der geteilten Datei hätte im Aufteilen-Tab den näheren Container
+ * `split-page` gemessen. panel.css kommt aus index.html und damit vor diesem
+ * Stylesheet: bei gleicher Spezifität gewinnen die Stufen hier, wie es sein
+ * muss (Container-Queries erhöhen die Spezifität nicht, Audit A2-06).
+ * -------------------------------------------------------- */
+
+/* Vier Karten passen auf schmalen Containern nicht nebeneinander (unter ~170px
+ * je Karte bricht jedes Label). Zwei mal zwei statt einer gequetschten Zeile.
+ * Container- statt Viewport-Query: die ausgeklappte Sidebar zieht rund 345px ab,
+ * eine Media-Query bei 720px hielte die Zeile dort fälschlich vierspaltig. */
+@container budget-page (max-width: 719px) {
+  .metric-grid--quad { --summary-cards: 2; }
+}
+
+/* EINE LANGE LEITZAHL BRICHT DIE VIERERZEILE FRUEHER (R22 S10, aus S7). Am
+ * Tablet (834px) stand die Restschuld „174.644,93 €" mit 182px in einer
+ * 166px-Karte und lief in die Nachbarkarte (768px: 149px). Eine Leitzahl mit
+ * Laengenstufe (`leadStep`, ab 11 Zeichen) braucht in Title 1 bis ~200px; vier
+ * Karten geben das erst ab ~928px Zeile her. Darunter zwei mal zwei - die Zahl
+ * bleibt in ihrem Grad, statt in der Zeile zu schrumpfen. Ab 960px steht die
+ * Reihe ohnehin als Seitenspalte (unten, `.budget-loans`). */
+@container budget-page (max-width: 927px) {
+  .metric-grid--quad.metric-grid--long-lead { --summary-cards: 2; }
+}
+
+/* Kopfzeile der Monatsbilanz: Titel links, „Nur Ausgaben" rechts.
+ *
+ * Der Umschalter stand vorher in einer eigenen 40px-Zeile rechtsbuendig ueber
+ * der ganzen Seite - gemessen 312px rechts neben der Bahn, mit 28px Treffhoehe.
+ * Er wirkt nur auf die Karten darunter und gehoert deshalb in deren Kopf. Die
+ * Zeile ist so hoch wie ein volles Ziel, damit dessen Treffflaeche (::before
+ * unten) nicht in die Karten ragt. */
+.budget-summary-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--target-base);
+  max-width: var(--page-measure, none);
+}
+
+/* "Nur Ausgaben" ist seit R22 (D9) der geteilte Chip (`.filter-chip--sm`,
+ * filter-chip.css): 40px am Zeiger wie die Werkzeugzeile daneben, 48px am
+ * Finger - die eigene 32px-Pille mit ihrer per ::before gedehnten
+ * Treffflaeche ist entfallen. Hier bleibt nur, dass er nicht schrumpft. */
+.budget-expenses-toggle {
+  flex-shrink: 0;
+}
+
+@container budget-page (min-width: 480px) {
+  .metric-grid {
+    gap: var(--space-3);
+  }
+}
+
+/* Kompaktzeile auf schmalen Containern: kleinere Beträge, Trend entfällt
+ * (der Monatsvergleich bleibt über den Statistik-Tab erreichbar).
+ * MUSS nach den Basisregeln der Karte stehen: Container-Queries erhöhen die
+ * Spezifität nicht, bei gleicher Spezifität gewinnt sonst die spätere
+ * Basisdeklaration und die Kompaktstufe bleibt wirkungslos (Audit A2-06). */
+@container budget-page (max-width: 479px) {
+  /* Der SCHRIFTGRAD stand hier auch (`--text-base`, 16px) und ist entfallen:
+   * die Kennzahl-Zeile klemmt ihn seit 2026-08-19 selbst, gestuft und mit
+   * Title 3 als Untergrenze (panel.css). Zwei Hosts unterboten sie lokal
+   * auf Fussnotengroesse - genau die Drift, gegen die das geteilte Bauteil
+   * gebaut wurde. Die Polsterung bleibt: sie ist eine Platzfrage, keine
+   * Typo-Entscheidung.
+   *
+   * Der Vormonats-Trend stand hier bis 2026-09-25 auf `display: none` - auf
+   * dem Telefon fehlte damit die einzige Einordnung der Zahlen. Er bleibt
+   * jetzt stehen: in einer halben Zeile (Einnahmen, Ausgaben) passt er, im
+   * Saldo-Kopfwert unten steht er unter dem Label. */
+  .metric-card { padding: var(--space-2); }
+}
+
+/* SALDO ALS KOPFWERT, EINNAHMEN UND AUSGABEN DARUNTER (Critique 2026-09-25,
+ * P1). Unter 640px bricht die Dreierreihe in zwei Spalten (panel.css), und
+ * die Saldo-Karte bekam eine volle Zeile fuer sich - 149px Kennzahlen, ohne
+ * Trends. Drei Karten in EINER Zeile gehen nicht: bei 390px bleiben je Karte
+ * 98px, „5.550,00 €" braucht in Title 3 schon 104px, und kleiner darf die
+ * Kennzahl nicht werden (Untergrenze, panel.css). Also wird die volle Zeile
+ * zum Kopfwert: Label und Trend links, der Betrag rechts auf derselben Hoehe,
+ * und sie steht VOR den beiden Karten, weil der Saldo die Aussage des Monats
+ * ist und die beiden anderen seine Herleitung. Vorlesereihenfolge und Desktop
+ * (Saldo als Summe darunter) bleiben unberuehrt.
+ *
+ * `grid-auto-rows: auto`: die geteilte Zeile macht alle Rasterzeilen gleich
+ * hoch (1fr) - der flache Kopfwert zoege sonst auf Kartenhoehe auf. Gleich
+ * hoch bleiben die Karten INNERHALB einer Zeile (stretch). */
+@media (max-width: 639px) {
+  .budget-overview .metric-grid:not(.metric-grid--expenses-only) {
+    grid-auto-rows: auto;
+  }
+
+  .budget-overview .metric-grid:not(.metric-grid--expenses-only) > .budget-balance-card {
+    order: -1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "label value"
+      "trend value";
+    align-items: center;
+    column-gap: var(--space-3);
+    row-gap: var(--space-0h);
+  }
+
+  .budget-overview .metric-grid:not(.metric-grid--expenses-only) > .budget-balance-card > .metric-card__label { grid-area: label; }
+  .budget-overview .metric-grid:not(.metric-grid--expenses-only) > .budget-balance-card > .metric-card__value { grid-area: value; }
+  .budget-overview .metric-grid:not(.metric-grid--expenses-only) > .budget-balance-card > .metric-card__trend { grid-area: trend; }
+}
+
+}

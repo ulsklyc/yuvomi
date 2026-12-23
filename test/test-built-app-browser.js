@@ -23,10 +23,10 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { startHarness, openPage, openAnonPage, settle, gotoRoute } from './document-guards-harness.js';
 import { distManifest, readDist } from './dist-build.js';
+import { readFileSync } from './read-source.js';
 
 const FIXTURE_URL = '/__fixture__/module-facade/index.js';
 const FIXTURE = readFileSync(new URL('./fixtures/module-facade/index.js', import.meta.url), 'utf8');

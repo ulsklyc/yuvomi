@@ -14,12 +14,13 @@ function withLitDocument(fn) {
 }
 import assert from 'node:assert/strict';
 import { getSupportedLocales } from '../public/i18n.js';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { globalHiddenRule } from './css-rules.js';
 import { birthdayEditor } from './birthdays-harness.js';
 import { select } from './fake-dom.js';
 import { pageSource } from './page-files.js';
 import { BIRTHDAY_BADGE_DAYS } from '../public/utils/nav-badges.ts';
+import { readFileSync } from './read-source.js';
 
 const birthdays = await import('../public/pages/birthdays/index.ts');
 const { __test: calendar } = await import('../public/pages/calendar/index.ts');
@@ -390,7 +391,7 @@ test('Mitglied ohne Geburtsjahr: Liste ohne 2000, Editoren mit "Jahr unbekannt"'
   const control = birthDateControlHtml({ id: 'profile-birth-date', value: '2000-03-15', yearUnknown: true, describedBy: 'profile-error' });
   assert.match(control, /id="profile-birth-date-year-unknown" checked/);
   assert.match(control, /aria-describedby="profile-error"/);
-  const { readFileSync } = await import('node:fs');
+  const { readFileSync } = await import('./read-source.js');
   const hk = pageSource('housekeeping');
   assert.match(hk, /birthDateText\(worker\.birth_date, worker\.birth_year_unknown(?: as [\w |]+)?\)/, 'Hausprofil zeigt kein Platzhalterjahr');
   assert.match(hk, /yearUnknown: item\.birth_year_unknown/);

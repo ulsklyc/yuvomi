@@ -1,0 +1,729 @@
+/* Part of dashboard.css, which lists the parts in cascade order. */
+@layer legacy {
+
+/**
+ * Modul: Dashboard
+ * Zweck: Styles für das Dashboard - Begrüßung, Widget-Grid, alle Widget-Typen, FAB-Speed-Dial
+ * Abhängigkeiten: tokens.css, layout.css
+ */
+
+/* --------------------------------------------------------
+ * Modul-Akzent
+ * -------------------------------------------------------- */
+.dashboard {
+  --module-accent: var(--module-dashboard);
+}
+
+/* --------------------------------------------------------
+ * Dashboard-Layout
+ * -------------------------------------------------------- */
+/* HIER STAND DIE EIGENE FAB-CLEARANCE des Dashboards (52px mobil, 48px am
+ * Desktop, beides von Hand). Seit sein Speed-Dial ein `.page-fab` ist, trägt
+ * `--fab-safe-zone` den Freiraum an `.app-content` - für alle 17 Module aus
+ * einer Quelle. Eine zweite Reserve daneben stapelte sich zu totem Raum am
+ * Seitenende (Audit A1-16), und die Handschrift kannte die Touch-Stufe von
+ * --fab-size ohnehin nicht. */
+.dashboard {
+  padding: var(--space-4);
+  max-width: var(--content-max-width);
+  margin: 0 auto;
+}
+
+/* EINE LINKE KANTE FUER ALLE SEITEN (Critique R19). Die Uebersicht stand bis
+ * 1680px breit mit eigenem Polster (32px, ab 1440 40px): bei 1920 begann sie
+ * bei x 270, jedes Modul bei x 430 - beim Wechsel sprang der Blick um 160px,
+ * bei 1440 um 8px. Jetzt polstert sie wie jeder Modulkopf mit
+ * `--page-inline-pad` (tokens.css) und steht damit auf derselben
+ * Inhaltsspalte (`--content-max-width`): 252 / 252 / 430 bei 1280 / 1440 /
+ * 1920, rechts bis zur Kopfkante der Module. Bei 1920 stehen darin drei
+ * Kachelspalten zu rund 413px (Spaltenminimum 330px, DW-P2-12). */
+@media (min-width: 1024px) {
+  .dashboard {
+    padding: var(--space-6) var(--page-inline-pad);
+    /* DIE WERKZEUGE STEHEN AUF DER HOEHE JEDES MODULKOPFS (R24, Critique
+     * G0 Inv-1): oben 12px wie das Polster der Titelzeile (`.page-toolbar`),
+     * die Werkzeugzeile ein Ziel hoch (unten) - Suche, Wand, Anpassen und
+     * „+ Neu" stehen bei y14 wie jedes „+ Nomen". Vorher 24 + 8 Kopfband:
+     * y32, und beim Wechsel Uebersicht -> Modul sprang die Pille um 18px. */
+    padding-block-start: var(--space-3);
+  }
+}
+
+/* --------------------------------------------------------
+ * Widget-Grid
+ *
+ * Mobile:  1 Spalte
+ * Tablet:  2 Spalten
+ * Desktop: 3 Spalten
+ * Wide:    4 Spalten (ab 1440px)
+ * -------------------------------------------------------- */
+.dashboard__grid {
+  display: grid;
+  /* Die Rasterluecke als Wert, nicht nur als Deklaration: die Kennzahlreihe
+   * stellt ihre Kacheln mit derselben Luecke nebeneinander (DW-P2-7). */
+  --dashboard-grid-gap: var(--space-4);
+  gap: var(--dashboard-grid-gap);
+  grid-template-columns: 1fr;
+  /* IMMER DICHT, AUCH MIT EIGENER REIHENFOLGE UND IM BEARBEITEN-MODUS
+   * (Critique 2026-09-23, Entscheidung Ulas) - und in jeder Breite mit mehr
+   * als einer Spalte; bei 768px liess die Quellordnung zwei Loecher. Ab 1024px
+   * stand hier `.dashboard__grid--preserve-order` mit `grid-auto-flow: row`:
+   * wer seine Kacheln umsortiert hatte oder gerade bearbeitete, bekam die
+   * Quellordnung statt der Lueckenfuellung. Der Zweck war richtig - eine
+   * Kachel, die man nach hinten gestellt hat, soll nicht vorn auftauchen -,
+   * der Preis war zu hoch: gemessen 18 % leere Flaeche bei 1440px, und beim
+   * Umschalten in den Bearbeiten-Modus sprangen die Karten auf andere Plaetze.
+   *
+   * Was vom Zweck bleibt, traegt `dense` selbst: die gespeicherte Reihenfolge
+   * ist die RANGFOLGE, in der jede Kachel ihren fruehesten freien Platz
+   * bekommt. Nach vorn wandert nur, was in ein Loch passt, das sonst leer
+   * bliebe. Bleibt trotzdem eines, liegt es an den Groessen, und dafuer hat
+   * der Bearbeiten-Modus seinen Hinweis (`.dashboard-grid-hint`). */
+  grid-auto-flow: row dense;
+}
+
+/* Widgets füllen die gesamte Gridzeilen-Höhe, so dass alle Widgets
+ * einer Zeile gleich hoch sind und keine Lücken entstehen. */
+.widget-wrapper {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  min-width: 0;
+  container: dashboard-widget / inline-size;
+  /* row-fill: Widgets füllen die volle Höhe ihrer Grid-Zelle, damit alle Kacheln
+   * einer Reihe bündig gleich hoch abschließen. Der frühere content-fit
+   * (align-self:start) ließ kurze Widgets oben „kleben" und erzeugte genau die
+   * ausgefransten Unterkanten + toten Lücken, die als „unschöne Verteilung"
+   * gelesen wurden. Der Inhalt bleibt oben ausgerichtet (Widget-Body flex:1),
+   * überschüssige Höhe wird zu ruhigem Innenraum statt zum Zeilen-Void. */
+  align-self: stretch;
+}
+
+/* AUSSER die Kennzahlreihe (Critique 2026-08-13, zweite Runde).
+ *
+ * Die Begruendung darueber gilt fuer WIDGETS: ein kurzes Widget, das oben
+ * klebt, franst die Unterkante seiner Rasterzeile aus. Die Kennzahlreihe ist
+ * kein Widget - sie hat keinen Kopf, kein Absenderband, keinen eigenen Ton und
+ * sie ist so hoch wie ihr Inhalt. Mit `stretch` beanspruchte ihre Zelle die
+ * Hoehe der hoechsten Karte derselben Rasterzeile: gemessen 753,3x360,5px fuer
+ * eine 105px hohe Reihe, also 255,5px leere Buehne mitten im Board, direkt
+ * neben der vollhohen Familienkarte.
+ *
+ * Der Fix davor hat die Reihe repariert und die ZELLE stehen lassen - die
+ * Leere ist damals nicht verschwunden, sondern aus der getoenten Kachel auf
+ * den Grund gewandert. Und der Guard, der ihn begleitete, prueft dieselbe
+ * Ebene wie der Fix: die Reihe, nicht die Zelle. */
+.widget-wrapper:has(> .metric-tiles) {
+  align-self: start;
+}
+
+.widget-wrapper > .widget {
+  flex: 1;
+  min-height: 0;
+}
+
+/* KACHELN AUSSER SICHT RECHNET DER BROWSER ERST, WENN SIE KOMMEN (DW-P2-4,
+ * PLAN H9; Guide defer-rendering-heavy-content). Die Rueckkehr zur Uebersicht
+ * legte im Seitenwechsel jede Kachel aus, auch die zwanzig unter der Falz -
+ * gemessen 25 ms Layout bei 4x CPU am Telefon, wo das Heute-Blatt den ganzen
+ * ersten Schirm fuellt. Aufgeschoben wird ab der zweiten Kachelreihe (je
+ * Spaltenzahl), die erste steht in der Falz.
+ *
+ * Zulaessig, weil das Raster nicht nach Hoehe in Spalten verteilt (anders als
+ * die Notizen): Reihenfolge und Spannen stehen vor jeder Hoehe fest, und eine
+ * Platzhalterhoehe verschiebt keine Kachel in eine andere Spalte.
+ *
+ * DIE HOEHE KOMMT AUS DEM LETZTEN BILD (`--tile-block-size`, dashboard.js
+ * `rememberTileSizes`): `auto` merkt sich nur die Hoehe DIESES Knotens, und
+ * jeder Neuaufbau (Rueckkehr, stiller Abgleich) zeichnet neue. Ohne die
+ * mitgenommene Hoehe stuenden die Kacheln UEBER der Sicht beim
+ * wiederhergestellten Scrollstand mit dem Schaetzwert da, und der Inhalt
+ * rutschte unter dem Finger. Der Schaetzwert gilt nur beim allerersten Bild.
+ *
+ * Nicht im Anpassen-Modus: dort ragen Leisten und Menues ueber die Kachel.
+ * `overflow-clip-margin` laesst den Schatten der Karte (shadow-md dunkel:
+ * 4px + 14px) ueber die Kante, die die Paint-Containment sonst abschnitte. */
+@supports (content-visibility: auto) and (contain-intrinsic-size: auto none auto 1px) {
+  .dashboard__grid:not(.dashboard__grid--editing) > .widget-wrapper:nth-child(n+2) {
+    content-visibility: auto;
+    contain-intrinsic-size: auto none auto var(--tile-block-size, var(--dashboard-tile-estimate));
+    overflow-clip-margin: var(--space-5);
+  }
+
+  /* Die erste Reihe hat so viele Kacheln, wie das Raster Spalten hat. */
+  @media (min-width: 768px) {
+    .dashboard__grid:not(.dashboard__grid--editing) > .widget-wrapper:nth-child(2) {
+      content-visibility: visible;
+    }
+
+    /* MIT SPALTEN KENNT DAS RASTER DIE HOEHE SCHON (U1 b): sie kommt aus den
+     * Daten (`--tile-rows`), nicht aus dem letzten Bild. Ohne `auto` - eine
+     * Kachel, die nach einem stillen Abgleich kuerzer ist, braechte sonst ihre
+     * alte Hoehe als Platzhalter mit und streckte die Spuren ihrer Nachbarn. */
+    .dashboard__grid:not(.dashboard__grid--editing) > .widget-wrapper:nth-child(n+2) {
+      contain-intrinsic-size: auto none calc(var(--tile-rows, var(--tile-size-rows)) * var(--dashboard-row-unit));
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .dashboard__grid:not(.dashboard__grid--editing) > .widget-wrapper:nth-child(3) {
+      content-visibility: visible;
+    }
+  }
+}
+
+/* DIE KACHELWERTE ERBEN NICHT (DW-P2-4). Ein geerbter Wert, den
+ * `applyRowFill` nach dem Zeichnen an eine Kachel schreibt, verlangte den Stil
+ * jedes Knotens darin neu - gemessen 865 Elemente, 14-20 ms bei 4x CPU im
+ * Seitenwechsel. Gelesen werden sie nur an der Kachel selbst. */
+@property --widget-fill-span {
+  syntax: '<integer>';
+  inherits: false;
+  initial-value: 1;
+}
+
+@property --widget-fill-rows {
+  syntax: '<integer>';
+  inherits: false;
+  initial-value: 1;
+}
+
+.dashboard__grid {
+  /* Gemessen: Median der Kachelhoehen im Seed, 390 und 1440px. */
+  --dashboard-tile-estimate: 240px;
+}
+
+/* ── Kennzahlreihe: vier Sprungziele in der Hoehe einer Widget-Kopfzeile ──
+ *
+ * KEIN .widget DRUMHERUM. Die vier Kacheln sind selbst Karten; eine fuenfte
+ * Flaeche darunter waeren verschachtelte Karten - der Traeger ist hier das
+ * Raster, nicht eine Kachel. Deshalb erbt .metric-tiles die flex-Rolle, die
+ * sonst .widget im Wrapper haelt.
+ *
+ * Die Spaltenzahl fragt den WRAPPER (@container dashboard-widget), nicht das
+ * Fenster: dieselbe Kachel steht mobil ueber die volle Breite und auf dem
+ * Desktop in einer 1/3-Spalte, und nur der Baustein weiss, wie breit er
+ * gerade wirklich ist. */
+/* `flex: 0 0 auto` und NICHT `flex: 1` (Critique 2026-08-13, zweite Runde).
+ *
+ * Mit `flex: 1` erbte die Reihe die Hoehe ihres Wrappers, und der ist so hoch
+ * wie die hoechste Karte SEINER Rasterzeile. Gemessen bei 1440x900: die Reihe
+ * stand auf 753x361px und ihre zwei Kacheln auf je 372x361px - fuer rund 80px
+ * Inhalt, also 140px Leerflaeche ueber und unter jeder Zahl. Mobil fiel es nicht
+ * auf (105px), und genau deshalb ist es durch die erste Korrektur gekommen: die
+ * wurde an dem Viewport geprueft, an dem der Defekt nicht lebt.
+ *
+ * Die Reihe ist kein Fuellmaterial. Sie ist so hoch wie ihre Kacheln, und was
+ * daneben hoeher ist, bleibt hoeher. */
+.widget-wrapper > .metric-tiles {
+  flex: 0 0 auto;
+  min-height: 0;
+}
+
+/* DIE SPALTENZAHL FOLGT DER BREITE, NICHT EINER ZAHL (Critique 2026-08-13, P1).
+ *
+ * Hier standen zwei feste Spalten - richtig, solange die Reihe als 2x2-Block
+ * gedacht war. Als Zeile (der neue Default, siehe defaultWidgetSize) ergaben
+ * vier Kacheln damit weiter zwei Zeilen: gemessen 753x220px auf dem Desktop,
+ * wo vier Kacheln zu je 178px nebeneinander in eine Zeile von 105px passen.
+ *
+ * `auto-fit` fragt dieselbe Breite, die der Container-Block darunter abgefragt
+ * hat, nur ohne die Zahl dazwischen - und deckt dessen Fall mit ab: unter 260px
+ * Wrapper passen zwei Spalten a 160px nicht mehr, also bleibt eine. Der
+ * @container-Block dafuer ist damit entfallen, nicht vergessen.
+ *
+ * 160px ist die gemessene Untergrenze der Kachel: darunter bricht
+ * „Haushaltshilfe" ueber dem Siegel um und die Kachel wird hoeher als ihre
+ * Zahl. Auf dem Telefon stehen damit zwei Kacheln zu 178px, auf 753px vier. */
+.metric-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  /* DIE LUECKE DES RASTERS, NICHT EINE EIGENE (DW-P2-7). Mit 10px standen die
+   * Kacheln enger beieinander als jede andere Karte auf dem Board und lasen
+   * als ein Block in einem zweiten Kartensystem. */
+  gap: var(--dashboard-grid-gap);
+  /* `start` und nicht `stretch`: `stretch` verteilt ueberschuessige Hoehe auf
+   * die Zeilen des Rasters, und bei einer einzigen Zeile heisst das, sie nimmt
+   * alles. Zusammen mit dem `flex` darueber war das die zweite Haelfte der
+   * 361px-Kachel. Die Reihe waechst auf ihren Inhalt, mehr will sie nicht. */
+  align-content: start;
+  /* DIE REIHE IST DER CONTAINER `metric-grid` (DW-P2-7, R23 offen). Die
+   * Wertstufen der Kennzahlkarte (panel.css, Title 1 -> 2 -> 3) fragen genau
+   * diesen Namen; ohne ihn stand der Wert in jeder Breite auf 28px, und mobil
+   * lief "10 im Monat" 6px ueber die Kachel. Am Raster, nicht an der Karte:
+   * Containment an einem Grid-Item nimmt ihm seine Breite (panel.css). Was
+   * auch auf der Stufe nicht passt, verkleinert `fitMetricLeads()`. */
+  container: metric-grid / inline-size;
+}
+
+/* AUS DEMSELBEN MATERIAL WIE DIE WIDGETS (DW-P2-7, H7).
+ *
+ * Die Kacheln trugen das Material der Kennzahlkarte des Budgets - Radius 16,
+ * shadow-sm, Polster 12 - und standen damit als zweites Kartensystem mitten
+ * zwischen Widgets mit Radius 12 und shadow-md. Flaeche, Radius und Schatten
+ * kommen jetzt aus der EINEN Materialregel der Uebersicht (`.dashboard
+ * .widget`, unten), das Polster ist das des Widget-Koerpers.
+ *
+ * Und der Kopf spricht den Widget-Dialekt: Siegel, dann der Modulname in
+ * Label-Farbe und semibold - die Dichte-Stufe der Headline (15px), weil die
+ * Kachel ein halbes Widget ist und ihr Kopf neben dem 17px-Titel der
+ * Nachbarkarte eine Stufe zuruecktritt. Das Caption-Label (12/500 sekundaer)
+ * gehoert der Kennzahl einer Flaeche; hier nennt es den Absender.
+ *
+ * DIE KOEPFE TEILEN IHRE ZEILE (Subgrid): bricht ein Modulname um
+ * ("Gemeinsame / Ausgaben" auf dem Telefon), waechst die Kopfzeile fuer alle
+ * Kacheln der Reihe, und die Werte stehen weiter auf einer Linie - gemessen
+ * vorher 46 gegen 53px. Ohne Subgrid bleibt die Kachel eine Spalte. */
+.metric-tiles > .metric-card {
+  padding: var(--space-4);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  row-gap: var(--space-1);
+}
+
+@supports (grid-template-rows: subgrid) {
+  .metric-tiles {
+    /* Kopf, Wert, Fuss je Kachelzeile. Nur der Fuss darf wachsen - siehe
+     * das Zeilenminimum unten. */
+    grid-auto-rows: auto auto minmax(auto, 1fr);
+  }
+
+  /* Die Fussnote bleibt am Wert (Spurstart); ueberschuessige Hoehe liegt
+   * unten in der Kachel - der Inhalt steht oben wie in jedem Widget. */
+  .metric-tiles > .metric-card {
+    grid-row: span 3;
+    grid-template-rows: subgrid;
+    align-items: start;
+  }
+}
+
+.metric-tiles .metric-card__label {
+  font-size: var(--type-secondary);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-tight);
+  color: var(--color-text-primary);
+}
+
+/* AB 768px HAT DIE REIHE EINE HOEHE (U15, Ulas 2026-10-27; Review p11). Dort
+ * ist jede Kachel so hoch, wie ihr Modell sagt (`contentSpanRows`), und die
+ * Kennzahlreihe rechnet eine Kachelzeile von 119px je Reihe. Zwei Dinge
+ * hielten sich nicht daran:
+ *   - die Spaltenzahl kam aus der Breite (`auto-fit` oben): eine 684px breite
+ *     Reihe (1320px-Fenster, drei Rasterspalten) stand in drei Spalten und
+ *     zwei Kachelreihen, 308 statt 120px;
+ *   - bei vier Kacheln (156-190px) brachen "Gemeinsame Ausgaben" und
+ *     "Du schuldest Alex Johnson · +1" um, jede Kachel 150 statt 119px.
+ * Im Anpassen-Modus (`contain: size`) war beides abgeschnitten, ausserhalb
+ * zogen die Spuren die Nachbarn mit. Jetzt kommt die Spaltenzahl aus
+ * derselben Rechnung wie die Hoehe (`--metric-cols`, renderMetricTiles), und
+ * Modulname und Notiz stehen in EINER Zeile - dieselbe Regel wie fuer die
+ * Kachelzeilen (U13): die Kachel ist eine Vorschau, das Siegel nennt das
+ * Modul, der Tipp fuehrt hin, und der Link traegt den vollen Text als Namen.
+ * Die Zahl selbst verkleinert weiter `fitMetricLeads()`. Unter 768px rechnet
+ * niemand Spuren: dort bleibt die Spaltenzahl der Breite, und Texte brechen. */
+@media (min-width: 768px) {
+  .metric-tiles {
+    grid-template-columns: repeat(var(--metric-cols), minmax(0, 1fr));
+  }
+
+  .metric-tiles .metric-card__label,
+  .metric-tiles .metric-card__note {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+/* DIE KENNZAHLREIHE IST SO HOCH WIE IHRE KACHELN (DW-P2-7, U1 b). Hier stand
+ * ein Zeilenminimum (`--dashboard-row-min`, 132px), damit die Reihe genau eine
+ * Rasterzeile fuellte statt 21px darunter zu enden. Seit die Kacheln so hoch
+ * sind wie ihr Inhalt (`contentSpanRows`, utils/dashboard-widgets.ts), gibt es
+ * keine Rasterzeile mehr, an der sie sich messen muesste - die Reihe meldet
+ * ihre Kachelzeilen wie jede Liste ihre Zeilen. */
+
+@media (min-width: 768px) {
+  .dashboard__grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .widget-size--2x1,
+  .widget-size--2x2,
+  .widget-size--2x3,
+  .widget-size--2x4,
+  .widget-size--3x1,
+  .widget-size--3x2,
+  .widget-size--3x3,
+  .widget-size--3x4,
+  .widget-size--4x1,
+  .widget-size--4x2,
+  .widget-size--4x3,
+  .widget-size--4x4 {
+    grid-column: span 2;
+  }
+}
+
+@media (min-width: 1024px) {
+  .dashboard__grid {
+    /* Auto-fill-Bento (Critique P0 „tote Spalte"): die Spaltenzahl folgt der
+     * TATSÄCHLICHEN Grid-Breite (sidebar-bewusst) statt einer starren 3/4-Stufe.
+     * So springt das Raster nicht bei genau 3 Spalten in eine halb-leere rechte
+     * Spalte, sondern atmet mit der Fensterbreite. */
+    /* 280px, NICHT 240px: bei 240 legte ein 1440er-Fenster vier 270px-Spalten
+     * an, und in denen kuerzte die Ellipse reihenweise echte Inhalte weg -
+     * gemessen „Familienmitg…", „Tante Claire Bec…", „Leo John…". Eine Spalte,
+     * in der Namen nicht ganz stehen, ist keine Spalte, sondern eine Kachel mit
+     * Platznot; drei ruhige Spalten tragen dieselben fuenf Karten besser als
+     * vier gedraengte.
+     *
+     * 330px, NICHT 280px (DW-P2-12, H5): die vierte Spalte kam bei 1920px
+     * zurueck - mit 305px schmaler als die drei bei 1440px (372px), und die
+     * Metazeilen kuerzten wieder ("17:00 Fussballtraining - Leo · 1 Aufg…").
+     * Bei der Kappe der Inhaltsspalte (1280px) passen vier Spalten zu 330px
+     * nicht mehr; es bleiben drei zu rund 413px. */
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr));
+    --dashboard-grid-gap: var(--space-5);
+  }
+
+  .widget-size--2x1,
+  .widget-size--2x2 {
+    grid-column: span 2;
+  }
+
+  .widget-size--1x2,
+  .widget-size--1x3,
+  .widget-size--1x4 {
+    grid-column: span 1;
+  }
+
+  .widget-size--3x1,
+  .widget-size--3x2,
+  .widget-size--3x3,
+  .widget-size--3x4,
+  .widget-size--4x1,
+  .widget-size--4x2,
+  .widget-size--4x3,
+  .widget-size--4x4 {
+    grid-column: span 3;
+  }
+}
+
+/* DIE HOEHE KOMMT AUS DEN DATEN (DW-P1-3, U1 b, Entscheidung Ulas 2026-10-26;
+ * revidiert R10 L9 und R21 D5, docs/DECISIONS.md).
+ *
+ * Bis hierher belegte eine Kachel so viele 132px-Zeilen, wie ihre Groesse
+ * sagte, und jede Zeile war so hoch wie ihre hoechste Kachel - der Rest wurde
+ * "Atem" in der Karte. Gemessen mit allen Kacheln: 1440px 19 %, 1920px 27 %
+ * der Kachelflaeche leer, die leere Entsorgung 629 von 759px.
+ *
+ * Jetzt rechnet das Raster in feinen Spuren (`--dashboard-row-unit`, 4px), und
+ * jede Kachel belegt so viele, wie ihr Inhalt hoch ist: `--tile-rows` setzt
+ * die Kachel selbst aus ihren Daten (`contentSpanRows`, utils/
+ * dashboard-widgets.js; `data-span-rows` am Rahmen). Die gewaehlte Groesse ist
+ * die Obergrenze (so viele Zeilen zeigt die Liste hoechstens) und die Breite.
+ * Dicht gepackt wie bisher: jede Kachel nimmt ihren fruehesten freien Platz,
+ * und weil die Spuren fein sind, setzt sie sich unter die kuerzeste Spalte -
+ * ohne Luecke und ohne Streckung.
+ *
+ * DIE LUECKE ZWISCHEN ZWEI KACHELN TRAEGT DER RAHMEN, NICHT DAS RASTER: eine
+ * Zeilenluecke zwischen 4px-Spuren stuende hunderte Male zwischen EINER
+ * Kachel. Der Rahmen haelt sie als Aussenabstand unten und belegt dafuer
+ * `--tile-gap-rows` Spuren mehr (16px = 4, ab 1024px 20px = 5); das Raster
+ * nimmt den letzten Abstand mit einem negativen Rand zurueck.
+ *
+ * `minmax(Spur, auto)`: steht ein Inhalt doch hoeher als gerechnet (eine
+ * groessere Grundschrift im Browser), waechst die Spur mit, statt dass die
+ * Kachel in ihre Nachbarin ragt.
+ *
+ * Ohne Angabe der Kachel (Skelett ohne Hinweis) gilt die Hoehe ihrer Groesse
+ * wie vorher: 132px je Zeile plus Luecke (`--tile-size-rows`). */
+@media (min-width: 768px) {
+  .dashboard__grid {
+    --dashboard-row-unit: var(--space-1);
+    --tile-gap-rows: 4;
+    row-gap: 0;
+    grid-auto-rows: minmax(var(--dashboard-row-unit), auto);
+    margin-block-end: calc(var(--dashboard-grid-gap) * -1);
+  }
+
+  .dashboard__grid > .widget-wrapper {
+    --tile-size-rows: 33;
+    margin-block-end: var(--dashboard-grid-gap);
+    grid-row-end: span calc(var(--tile-rows, var(--tile-size-rows)) + var(--tile-gap-rows));
+  }
+
+  .dashboard__grid > :is(.widget-size--1x2, .widget-size--2x2, .widget-size--3x2, .widget-size--4x2) {
+    --tile-size-rows: 71;
+  }
+
+  .dashboard__grid > :is(.widget-size--1x3, .widget-size--2x3, .widget-size--3x3, .widget-size--4x3) {
+    --tile-size-rows: 109;
+  }
+
+  .dashboard__grid > :is(.widget-size--1x4, .widget-size--2x4, .widget-size--3x4, .widget-size--4x4) {
+    --tile-size-rows: 147;
+  }
+}
+
+@media (min-width: 1024px) {
+  .dashboard__grid {
+    --tile-gap-rows: 5;
+  }
+}
+
+/* WAS DANACH NOCH FREI IST, IST EIN ECHTES LOCH - UND NUR DAS WIRD GEFUELLT
+ * (R10 L9, R21 D5, neu gefasst mit U1 b). `applyRowFill()` (dashboard.js)
+ * rechnet es nach der Packung aus und setzt es als Darstellung, nicht als
+ * Groesse: gespeichert bleibt, was der Nutzer gewaehlt hat.
+ *
+ * Nach rechts waechst zuerst, was Breite in Inhalt umsetzt (das Wetter zeigt
+ * mehr Tage, `rowFillSpans`); nach unten in ein Loch, unter dem noch eine
+ * Kachel steht (`columnFillSpans`). Ein Spaltenende bis zu einem Kachelabstand
+ * laeuft ruhig aus; ein laengeres ist ein Loch (F9) und nimmt eine Kachel
+ * daneben in die Breite oder die letzte der Spalte in die Hoehe
+ * (`fillGridSpans`). Nur ab zwei Spalten - einspaltig gibt es keinen Rest. */
+@media (min-width: 768px) {
+  .dashboard__grid > [data-row-fill] {
+    grid-column: span var(--widget-fill-span);
+  }
+
+  .dashboard__grid > [data-col-fill] {
+    grid-row: span var(--widget-fill-rows);
+  }
+
+  /* GLEICH FRUEH, WENIGER LOCH (`packGrid`): passt eine breite Kachel an zwei
+   * Stellen fast gleich frueh (hoechstens ein Kachelabstand), nimmt sie die mit
+   * dem kleineren Loch darueber - CSS `dense` naehme immer die frueheste. Auch
+   * wer zum Fuellen in die Breite waechst, bekommt seine Spalte fest (nach
+   * links gewachsen beginnt er dort). Die Spalte setzt `applyRowFill`, die
+   * Zeile sucht das Raster wie jede andere selbst. */
+  .dashboard__grid > [data-col-lock] {
+    grid-column: var(--tile-col) / span var(--tile-span-cols);
+  }
+
+  .dashboard__grid > [data-col-lock][data-row-fill] {
+    grid-column-end: span var(--widget-fill-span);
+  }
+}
+
+/* Kein eigener 1440px-Block mehr: `repeat(auto-fill, minmax(240px, 1fr))` ab 1024px
+ * leitet die Spaltenzahl aus der Breite ab und deckt Wide-Screens (4–6 Spalten)
+ * stufenlos ab — die frühere feste 3-→4-Spalten-Stufe war die Quelle der starren
+ * halbleeren Spalte. Breite Widgets kappen bei span 3 (siehe 1024px-Block). */
+
+/* HIER STAND DIE 2px-MODUL-HAARLINIE AN DER OBERKANTE JEDER KARTE - entfallen
+ * mit der Widget-Kopf-Kur (2026-08-17, Etappe 2 der Modernisierung). Sie war
+ * die dritte von drei gestapelten Farbaussagen im Kopfbereich (Linie + Band +
+ * getoente Trennlinie) und zugleich die schwaechste: eine 50-%-Toenung auf
+ * zwei Pixeln traegt im Dark fast keine Buntheit (dark-chroma.mjs). Der
+ * Absender der Karte ist jetzt GENAU EINES: das Vollton-Siegel im Kopf
+ * (.module-seal--sm, siehe den Kopf-Abschnitt unten). Der zugehoerige
+ * ignore.md-Eintrag `border-accent-on-rounded` ist mit dieser Regel gegangen. */
+
+/* --------------------------------------------------------
+ * Widget-Modul-Akzentfarben
+ * Jedes Widget nutzt seine eigene Modulfarbe für Icon, Badge und Link.
+ * -------------------------------------------------------- */
+.widget--tasks    { --widget-accent: var(--module-tasks); }
+.widget--calendar { --widget-accent: var(--module-calendar); }
+.widget--shopping { --widget-accent: var(--module-shopping); }
+.widget--meals    { --widget-accent: var(--module-meals); }
+.widget--notes    { --widget-accent: var(--module-notes); }
+.widget--budget   { --widget-accent: var(--module-budget); }
+.widget--contacts { --widget-accent: var(--module-contacts); }
+.widget--weather  { --widget-accent: var(--module-dashboard); }
+.widget--birthdays { --widget-accent: var(--module-birthdays); }
+.widget--family   { --widget-accent: var(--module-contacts); }
+.widget--rewards  { --widget-accent: var(--module-rewards); }
+.widget--health   { --widget-accent: var(--module-health); }
+.widget--fasting  { --widget-accent: var(--module-health); }
+.widget--nutrition { --widget-accent: var(--module-health); }
+.widget--housekeeping { --widget-accent: var(--module-housekeeping); }
+.widget--schedule { --widget-accent: var(--module-schedule); }
+.widget--waste    { --widget-accent: var(--module-waste); }
+.widget--pantry   { --widget-accent: var(--module-pantry); }
+/* Wie das Wetter: eine Kachel, die keinem Modul gehoert, traegt den Ton der
+ * Seite. Der Countdown (#647) sammelt aus Kalender UND Aufgaben ein - jeder
+ * der beiden Toene waere fuer die andere Haelfte der Liste falsch. Ohne diese
+ * Zeile fiel das Kopfband auf den App-Akzent zurueck und stand violett um ein
+ * teal Siegel, das `sealSlug` gesetzt hatte. */
+.widget--countdown { --widget-accent: var(--module-dashboard); }
+
+/* --------------------------------------------------------
+ * Basis-Widget (Card)
+ *
+ * Kompaktes Padding: 12px Header, 12px Body.
+ * Internes Spacing: 8–12px (enger als vorher 16–24px).
+ * -------------------------------------------------------- */
+.widget {
+  /* HIG-Karte: randlos auf dem Grouped Background, weiche Rundung (16px),
+   * subtiler Schatten. Der transparente Rahmen bleibt als Träger für
+   * .widget--error (Danger-Tint) bestehen. */
+  background-color: var(--color-surface);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  border: 1px solid transparent;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+
+.widget__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  /* Ein gekürzter Titel endet sonst genau an der Kante des Links: gemessen 0px
+   * Abstand zwischen der Ellipse von „Familienmitglieder" und „Verwalten".
+   * `space-between` verteilt nur ÜBERSCHUSS - wo keiner ist, verteilt es
+   * nichts, und der Mindestabstand muss selbst dastehen. */
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4) var(--space-2);
+  position: relative;
+  z-index: 2;
+}
+
+.widget__title {
+  color: var(--color-text-primary);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  /* DIE TITELZEILE IST DAS MASS DES KOPFES, und sie ist es an EINER Stelle.
+   * Vorher setzte `.dashboard .widget__header` dafuer `min-height:
+   * var(--target-base)` - eine Zielgroesse als Kopfhoehe, und dazu eine, die
+   * die tatsaechliche Hoehe gar nicht bestimmte: die kam aus der 48px-Box des
+   * „Alle"-Links und ergab 73px (12 + 48 + 12 + 1). Mit 32px hier landen BEIDE
+   * Bauformen auf derselben Kopfhoehe: die Karte mit Link (Link 32px) und die
+   * Fehlerkachel ohne ihn (Siegel 24px, renderWidgetError). Das Band, das
+   * diese Zeile frueher mass, ist 2026-08-17 zurueckgebaut (siehe den
+   * Kopf-Abschnitt unten); das Mass selbst gilt unveraendert. */
+  min-height: var(--target-sm);
+}
+
+/* Das Widget-Titel-Icon sitzt seit Block 2 in einem Markensiegel
+ * (.module-seal--sm, layout.css); Groesse und Farbe kommen von dort. */
+
+.widget__link {
+  font-size: var(--type-secondary);
+  /* Neutral im Ruhezustand (Critique R3 P3): die „Alle"-Links trugen alle volle
+   * Modulfarbe → ~5–6 Töne board-weit. Identität lebt in Icon + getöntem Badge;
+   * der Akzent kommt erst beim Hover. */
+  color: var(--color-text-secondary);
+  font-weight: var(--font-weight-medium);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-0h);
+  transition: opacity var(--transition-fast), color var(--transition-fast), background-color var(--transition-fast);
+  /* KOMPAKT AUSSEHEN, VOLL TREFFEN - das Rezept der Zielgroessen-Regel
+   * (tokens.css §11b), hier zum zweiten Mal angewandt.
+   *
+   * Hier stand `min-height: var(--target-base)`, also 48px am Finger, und damit
+   * bestimmte ein 15px-Textlink die Hoehe des ganzen Kopfbandes: gemessen 73px
+   * (12 Polster + 48 Box + 12 + 1 Kante) fuer einen 17px-Titel und ein
+   * 24px-Siegel. Der Kopfanteil einer Karte lag dadurch zwischen 18 % und
+   * 29,9 % (Belohnungen, 390x844).
+   *
+   * Die Regel verlangt das nicht. Ein FREISTEHENDES Ziel - und mehr als einen
+   * `.widget__link` gibt es je Kopf nicht - haelt die Zielgroesse „in
+   * MINDESTENS EINER Achse" und in der anderen WCAG 2.5.8 (24px). Die Achse ist
+   * jetzt die BREITE: `--target-sm` ist ausdruecklich die visuelle Groesse und
+   * kein Touch-Mass, `min-width: var(--target-lg)` hebt die kurzen Labels
+   * („Alle", 42,2px gemessen) auf die volle Zielbreite, und die 32px Hoehe
+   * liegen ueber den 24px der zweiten Achse.
+   *
+   * Die TREFFERflaeche bleibt trotzdem 48px hoch: das `::before` unten dehnt
+   * sie in das Kopfpolster, wo kein zweites Ziel liegt. Gemessen nach der
+   * Aenderung, getastet wie Sonde 4 es tut: Box 32px, Treffer 49px. */
+  min-height: var(--target-sm);
+  min-width: var(--target-lg);
+  position: relative;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-full);
+  margin-right: calc(-1 * var(--space-2));
+}
+
+/* Die Trefferflaeche, die die Box nicht mehr traegt: 32px Box plus zwei Mal
+ * --space-2 ergeben die 48px des Fingers. NUR vertikal - horizontal bleibt die
+ * Flaeche in der Box, weil die Zeile daneben den Titel fuehrt und ein
+ * ueberlappendes Ziel dort dessen Kuerzung anfassen wuerde. Nach unten und oben
+ * liegt das 8px-Polster des Kopfes und sonst nichts. */
+.widget__link::before {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--space-2)) 0;
+}
+
+/* Nur am echten Zeiger (R18) - auf Touch blieb "Alle" nach dem Tipp getoent. */
+@media (hover: hover) {
+  .widget__link:hover {
+    opacity: 1;
+    color: var(--widget-accent, var(--color-accent));
+    background-color: color-mix(in srgb, var(--widget-accent, var(--color-accent)) var(--tint-state), transparent);
+  }
+}
+
+.widget__badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  /* NEUTRAL, UND ZWAR SEIT DER KOPF EIN SIEGEL HAT.
+   *
+   * Hier stand eine Modultönung mit modulgemischter Schrift darauf, begründet
+   * als „ruhiger Zähler; die Identität tragen Icon + Haarlinie". Beide Träger
+   * dieser Begründung sind seit v2.19.0 weg: das Kopfband ist gestrichen, und
+   * die Herkunft nennt jetzt genau EIN Element, das Vollton-Siegel neben dem
+   * Titel. Was blieb, war die zurückgenommene Fassung derselben Aussage - die
+   * Farbe zweimal blass, an einem Element, das gar keine Identität nennt,
+   * sondern ZÄHLT (Skalen-Regel, Gegenrichtung). */
+  background-color: var(--color-fill-well);
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-bold);
+  min-width: 16px;
+  height: 16px;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-full);
+  line-height: 1;
+}
+
+.widget__body {
+  flex: 1;
+  padding: var(--space-2) var(--space-4) var(--space-4);
+  min-height: 0;
+  /* overflow:auto removed — created up to 4 nested scroll containers inside .app-content
+   * (one per task/event/birthday/shopping widget), which is dashboard-specific. iOS WebKit
+   * and Android Blink promote each overflow:auto child to its own compositor layer; multiple
+   * such nested vertical scroll containers in one viewport trigger the blank-screen-on-scroll
+   * symptom (Issue #166) even with prefers-reduced-transparency:reduce active, ruling out
+   * the earlier backdrop-filter/color-mix theories. Widget content (3–7 list items) fits
+   * naturally; .widget already has overflow:hidden for rounded-corner clipping. */
+  overflow: visible;
+}
+
+/* Der Traeger der ruhigen Zeile in einer Kachel (`.card-empty-row`, layout.css;
+ * DW-P2-11): hier steht nur noch das Polster der Kachel. Die Zeile selbst -
+ * Satz in Subheadline, Aktion am Ende, kein Umbruch der Aktion - gehoert dem
+ * geteilten Baustein; die eigene Fassung hier (Caption, Glyphe 60 %,
+ * `flex-wrap: wrap`) war der dritte Dialekt. */
+.widget__empty {
+  padding: var(--space-3) var(--space-4);
+}
+
+/* Fehlerkachel eines einzelnen Widgets: dezent danger-getönter Rahmen, damit
+ * „kaputt" auf einen Blick von „leer" unterscheidbar ist, ohne zu schreien.
+ * Kopf und Zeile sind die jeder Kachel (DW-P3-2): `widgetHeader` und die ruhige
+ * Zeile mit dem Wiederholen am Ende. */
+.widget--error {
+  border-color: color-mix(in srgb, var(--color-danger) var(--tint-hint), var(--color-border));
+}
+
+/* KEIN HOVER-LIFT AUF DER KARTE (Critique R1, A10). Ein Widget hob sich beim
+ * Überfahren um 2px und nahm einen größeren Schatten - die Bewegung eines
+ * Bedienelements. Klickbar ist die Karte aber nie: das sind ihre Zeilen, ihr
+ * Kopf-Link und ihr Leerzustands-Einstieg, und die haben ihren eigenen Hover.
+ * Der Lift versprach also ein Ziel, das unter dem Zeiger nicht existiert, und
+ * überdeckte dabei die echten Ziele, die sich mitbewegten. Die Karte ist ein
+ * Behälter; sie reagiert nicht, ihr Inhalt tut es. */
+
+}
