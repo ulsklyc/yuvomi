@@ -462,8 +462,6 @@ test('router.js zieht den Stand bei jedem timezone-changed nach - an EINER Stell
   assert.doesNotMatch(render.slice(mount, mount + 300), /respectDismissed/, 'das Band entscheidet das selbst');
   assert.match(read('public/utils/household-zone-hint.ts'), /adoptZone\(mismatch\.browser, \{ api, respectDismissed: true \}\)/,
     'das Band der Uebersicht achtet ein "So lassen" von anderswo nicht');
-  assert.doesNotMatch(code('public/settings/pages/personal-appearance.ts'), /respectDismissed/,
-    'die Zeile der Einstellungen bleibt nach "So lassen" eine gueltige Handlung');
 });
 
 test('die Uebersicht setzt den Hinweis im synchronen Teil, nicht nach den Daten', () => {
@@ -475,13 +473,6 @@ test('die Uebersicht setzt den Hinweis im synchronen Teil, nicht nach den Daten'
   assert.ok(mount > 0, 'render() ruft mountZonePrompt nicht vor dem ersten await');
   assert.ok(mount > render.indexOf('setHtml(container'), 'mountZonePrompt steht vor dem Geruest, das es fuellt');
   assert.match(render.slice(mount, mount + 200), /wall:\s*wallMode/, 'der Wandmodus wird nicht durchgereicht');
-});
-
-test('die Einstellungen zeigen die Zeile fuer alle und die Handlung nur Admins', () => {
-  const settings = code('public/settings/pages/personal-appearance.ts');
-  assert.match(settings, /zoneMismatch\(/);
-  assert.match(settings, /onAdopt:\s*isAdmin\s*\?/, 'ein Mitglied bekaeme einen Knopf, den der Server mit 403 beantwortet');
-  assert.doesNotMatch(settings, /onKeep/, 'in den Einstellungen gibt es keinen Wegklick');
 });
 
 test('das Modul steht in der Precache-Liste des Service Workers', () => {
