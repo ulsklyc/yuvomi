@@ -2340,7 +2340,7 @@
         "apiTokenNeverExpires": "有効期限なし",
         "apiTokenLastUsed": "最終使用",
         "apiTokenNeverUsed": "未使用",
-        "apiTokenScopeHint": "トークンが読み取り・変更できる範囲を選びます。オフにすると、選んだ人ができることをすべて行えます。",
+        "apiTokenScopeHint": "トークンが読み取り・変更できる範囲を選びます。その場合、管理者専用の設定は利用できません。オフにすると、選んだ人ができることをすべて行えます。",
         "apiTokenScopeFull": "フルアクセス（制限なし）",
         "apiTokenScopeLimit": "選択したモジュールに制限",
         "apiTokenScopeRead": "読み取り",
@@ -4000,6 +4000,7 @@
         "contactLinkLabel": "連絡先とリンク",
         "contactLinkNone": "なし",
         "contactLinkHint": "2つの項目が互いにたどれるようになります。日付は別々のままです。",
+        "contactLinkHintFollows": "ここで変更するまで、日付は連絡先に合わせて更新されます。",
         "contactSuggestLabel": "連絡先",
         "contactSuggestValue": "同じ名前の連絡先がありますが、リンクされていません。",
         "linkContact": "リンク",
@@ -5439,6 +5440,7 @@
             "deleteConfirmDetail": "確認済みの服用記録もすべて消え、服薬遵守の集計は今後それらを含めずに計算されます。いずれも復元できません。",
             "doseSaved": "記録を更新しました。",
             "doseError": "記録を保存できませんでした。",
+            "endDateInvalid": "有効な日付を入力するか、空欄にしてください。",
             "nameRequired": "名前は必須です。",
             "noMeds": "薬はまだありません。",
             "logTitle": "服用記録",
@@ -5463,6 +5465,7 @@
                 "pending": "未対応"
             },
             "badge": {
+                "ended": "終了",
                 "prn": "必要時",
                 "inactive": "無効"
             },
@@ -5472,6 +5475,8 @@
                 "out": "残りなし"
             },
             "field": {
+                "endDate": "服用終了日",
+                "endDateHint": "服用する最後の日です。それ以降は服用予定もリマインダーもありません。",
                 "name": "名前",
                 "dosageText": "用量",
                 "form": "剤形",

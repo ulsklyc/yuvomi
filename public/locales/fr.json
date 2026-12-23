@@ -2340,7 +2340,7 @@
         "apiTokenNeverExpires": "Sans expiration",
         "apiTokenLastUsed": "Dernière utilisation",
         "apiTokenNeverUsed": "Jamais utilisé",
-        "apiTokenScopeHint": "Choisissez ce que le jeton peut lire ou modifier. Désactivé, il peut faire tout ce que peut la personne sélectionnée.",
+        "apiTokenScopeHint": "Choisissez ce que le jeton peut lire ou modifier. Les paramètres réservés aux administrateurs lui restent alors fermés. Désactivé, il peut faire tout ce que peut la personne sélectionnée.",
         "apiTokenScopeFull": "Accès complet (sans restriction)",
         "apiTokenScopeLimit": "Limiter aux modules sélectionnés",
         "apiTokenScopeRead": "Lecture",
@@ -4000,6 +4000,7 @@
         "contactLinkLabel": "Lier à un contact",
         "contactLinkNone": "Aucun",
         "contactLinkHint": "Les deux fiches renvoient alors l’une à l’autre. La date reste distincte.",
+        "contactLinkHintFollows": "La date suit le contact jusqu’à ce que vous la modifiiez ici.",
         "contactSuggestLabel": "Contact",
         "contactSuggestValue": "Un contact porte le même nom, mais n’est pas lié.",
         "linkContact": "Lier",
@@ -5439,6 +5440,7 @@
             "deleteConfirmDetail": "Toutes les prises confirmées disparaissent aussi, et le suivi de l'observance sera calculé sans elles. Rien de tout cela ne peut être récupéré.",
             "doseSaved": "Entrée mise à jour.",
             "doseError": "Impossible d'enregistrer l'entrée.",
+            "endDateInvalid": "Saisissez une date valide ou laissez le champ vide.",
             "nameRequired": "Le nom est obligatoire.",
             "noMeds": "Aucun médicament pour l'instant.",
             "logTitle": "Journal des prises",
@@ -5463,6 +5465,7 @@
                 "pending": "En attente"
             },
             "badge": {
+                "ended": "Terminé",
                 "prn": "Au besoin",
                 "inactive": "Inactif"
             },
@@ -5472,6 +5475,8 @@
                 "out": "Épuisé"
             },
             "field": {
+                "endDate": "À prendre jusqu’au",
+                "endDateHint": "Le dernier jour de prise. Ensuite, plus de doses ni de rappels.",
                 "name": "Nom",
                 "dosageText": "Dose",
                 "form": "Forme",

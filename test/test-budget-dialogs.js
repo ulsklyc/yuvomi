@@ -16,7 +16,7 @@ import assert from 'node:assert/strict';
 import { withBudget, entryRow, accountRow, settle, META, barsOf, arrowRight } from './budget-harness.js';
 import { stylesheet, token, DESKTOP, PHONE } from './css-cascade.js';
 import { PlainEvent } from './overview-harness/stage.js';
-import { setPermissions } from '../public/permissions.js';
+import { setPermissions } from '../public/permissions.ts';
 import { nodesMarkup } from './lit-markup.js';
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeEl */

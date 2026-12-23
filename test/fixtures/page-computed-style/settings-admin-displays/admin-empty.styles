@@ -1,0 +1,2510 @@
+main#component-root
+  box-sizing: border-box
+  color: rgb(29, 27, 23)
+  font-family: yuvomi-golden-pin
+  line-height: 23.52px
+  color-scheme: light
+  div.settings-page.settings-page--leaf
+    box-sizing: border-box
+    div.page-toolbar.page-toolbar--title-tools.settings-shell-header
+      display: flex
+      position: sticky
+      box-sizing: border-box
+      z-index: 10
+      min-height: 69px
+      padding-top: 12px
+      padding-right: max(32px, 50% - 640px)
+      padding-bottom: 12px
+      padding-left: max(32px, 50% - 640px)
+      border-bottom-width: 1px
+      border-bottom-style: solid
+      border-bottom-color: rgb(228, 224, 215)
+      background-color: rgb(245, 243, 237)
+      flex-shrink: 0
+      align-items: center
+      row-gap: 8px
+      column-gap: 8px
+      user-select: none
+      a.settings-toolbar__back
+        display: none
+        box-sizing: border-box
+        min-height: 44px
+        margin-left: -8px
+        padding-right: 8px
+        padding-left: 8px
+        border-top-left-radius: 9999px
+        border-top-right-radius: 9999px
+        border-bottom-right-radius: 9999px
+        border-bottom-left-radius: 9999px
+        align-items: center
+        row-gap: 4px
+        column-gap: 4px
+        user-select: none
+        color: rgb(108, 58, 237)
+        font-weight: 500
+        cursor: pointer
+        i.settings-toolbar__back-icon
+          box-sizing: border-box
+          flex-shrink: 0
+          user-select: none
+          font-style: italic
+        span.settings-toolbar__back-label
+          box-sizing: border-box
+          user-select: none
+      p.page-toolbar__title.settings-toolbar__module-title
+        box-sizing: border-box
+        min-height: auto
+        margin-top: 0px
+        margin-bottom: 0px
+        overflow-x: hidden
+        overflow-y: hidden
+        text-overflow: ellipsis
+        user-select: none
+        font-size: 22px
+        font-weight: 700
+        line-height: 26.62px
+        letter-spacing: -0.33px
+        span.settings-toolbar__module-name
+          box-sizing: border-box
+          user-select: none
+        span.settings-toolbar__leaf-name
+          display: none
+          box-sizing: border-box
+          user-select: none
+          span.settings-toolbar__leaf-seal.vivid-mark
+            display: inline-grid
+            box-sizing: border-box
+            border-top-left-radius: 9999px
+            border-top-right-radius: 9999px
+            border-bottom-right-radius: 9999px
+            border-bottom-left-radius: 9999px
+            background-color: rgb(103, 112, 121)
+            background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
+            background-size: auto, auto
+            background-position: 0% 0%, 0% 0%
+            background-repeat: repeat, repeat
+            flex-shrink: 0
+            align-items: center
+            justify-items: center
+            user-select: none
+            color: rgb(255, 255, 255)
+            i.settings-toolbar__leaf-seal-glyph
+              display: block
+              box-sizing: border-box
+              user-select: none
+              font-style: italic
+          span.settings-toolbar__leaf-label
+            box-sizing: border-box
+            user-select: none
+    div.settings-page__body
+      box-sizing: border-box
+      padding-top: 32px
+      padding-right: max(32px, 50% - 640px)
+      padding-bottom: 32px
+      padding-left: max(32px, 50% - 640px)
+      div.settings-shell
+        display: grid
+        box-sizing: border-box
+        max-width: 1280px
+        margin-right: auto
+        margin-left: auto
+        align-items: start
+        row-gap: 24px
+        column-gap: 24px
+        grid-template-columns: 320px minmax(0px, 1fr)
+        grid-column-start: 1
+        grid-column-end: -1
+        nav.settings-shell__navigation.settings-shell__navigation--overflowing
+          position: sticky
+          box-sizing: border-box
+          min-height: auto
+          max-height: 799px
+          padding-top: 12px
+          padding-right: 12px
+          padding-bottom: 12px
+          padding-left: 12px
+          border-top-left-radius: 16px
+          border-top-right-radius: 16px
+          border-bottom-right-radius: 16px
+          border-bottom-left-radius: 16px
+          background-color: rgb(255, 255, 255)
+          box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px
+          overflow-x: auto
+          overflow-y: auto
+          align-self: start
+          user-select: none
+          a.settings-shell__skip.sr-only
+            display: block
+            position: absolute
+            box-sizing: border-box
+            margin-top: -1px
+            margin-right: -1px
+            margin-bottom: -1px
+            margin-left: -1px
+            overflow-x: hidden
+            overflow-y: hidden
+            user-select: none
+            white-space: nowrap
+            cursor: pointer
+          label.page-search.settings-shell__navigation-search
+            display: grid
+            position: sticky
+            box-sizing: border-box
+            z-index: 1
+            margin-top: -12px
+            margin-right: -12px
+            margin-bottom: 12px
+            margin-left: -12px
+            padding-top: 12px
+            padding-right: 12px
+            padding-bottom: 12px
+            padding-left: 12px
+            background-color: rgb(255, 255, 255)
+            row-gap: 4px
+            column-gap: 4px
+            user-select: none
+            cursor: default
+            span.page-search__label.sr-only
+              display: block
+              position: absolute
+              box-sizing: border-box
+              margin-top: -1px
+              margin-right: -1px
+              margin-bottom: -1px
+              margin-left: -1px
+              overflow-x: hidden
+              overflow-y: hidden
+              user-select: none
+              white-space: nowrap
+            span.page-search__control
+              display: block
+              position: relative
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              user-select: none
+              i.page-search__icon
+                display: block
+                position: absolute
+                box-sizing: border-box
+                pointer-events: none
+                user-select: none
+                color: rgb(99, 97, 91)
+                font-style: italic
+              input#settings-navigation-search.page-search__input
+                min-height: 44px
+                padding-top: 8px
+                padding-right: 32px
+                padding-bottom: 8px
+                padding-left: 36px
+                border-top-width: 1px
+                border-right-width: 1px
+                border-bottom-width: 1px
+                border-left-width: 1px
+                border-top-style: solid
+                border-right-style: solid
+                border-bottom-style: solid
+                border-left-style: solid
+                border-top-color: rgba(0, 0, 0, 0)
+                border-right-color: rgba(0, 0, 0, 0)
+                border-bottom-color: rgba(0, 0, 0, 0)
+                border-left-color: rgba(0, 0, 0, 0)
+                border-top-left-radius: 9999px
+                border-top-right-radius: 9999px
+                border-bottom-right-radius: 9999px
+                border-bottom-left-radius: 9999px
+                background-color: rgb(228, 224, 215)
+                user-select: none
+                appearance: none
+                cursor: text
+              button.page-search__clear
+                display: none
+                position: absolute
+                padding-top: 0px
+                padding-right: 0px
+                padding-bottom: 0px
+                padding-left: 0px
+                border-top-width: 0px
+                border-right-width: 0px
+                border-bottom-width: 0px
+                border-left-width: 0px
+                border-top-style: none
+                border-right-style: none
+                border-bottom-style: none
+                border-left-style: none
+                border-top-left-radius: 9999px
+                border-top-right-radius: 9999px
+                border-bottom-right-radius: 9999px
+                border-bottom-left-radius: 9999px
+                background-color: rgba(0, 0, 0, 0)
+                justify-content: center
+                align-items: center
+                user-select: none
+                color: rgb(99, 97, 91)
+                text-align: center
+                cursor: pointer
+                ::before content: ""
+                  display: block
+                  position: absolute
+                  padding-top: 0px
+                  padding-right: 0px
+                  padding-bottom: 0px
+                  padding-left: 0px
+                  border-top-width: 0px
+                  border-right-width: 0px
+                  border-bottom-width: 0px
+                  border-left-width: 0px
+                  border-top-style: none
+                  border-right-style: none
+                  border-bottom-style: none
+                  border-left-style: none
+                  background-color: rgba(0, 0, 0, 0)
+                  user-select: none
+                  appearance: none
+                i
+                  box-sizing: border-box
+                  pointer-events: none
+                  user-select: none
+                  font-style: italic
+          p.settings-shell__navigation-status
+            display: none
+            box-sizing: border-box
+            margin-top: 0px
+            margin-right: 8px
+            margin-bottom: 8px
+            margin-left: 8px
+            user-select: none
+            color: rgb(99, 97, 91)
+            font-size: 14px
+            line-height: 20.58px
+          ul.settings-shell__navigation-list.settings-shell__navigation-results
+            display: none
+            box-sizing: border-box
+            margin-top: 0px
+            margin-bottom: 0px
+            padding-left: 0px
+            row-gap: 4px
+            column-gap: 4px
+            grid-template-columns: minmax(0px, 1fr)
+            user-select: none
+            list-style-type: none
+          div.settings-shell__navigation-empty
+            display: none
+            box-sizing: border-box
+            user-select: none
+          section.settings-shell__navigation-group
+            box-sizing: border-box
+            user-select: none
+            h2#settings-navigation-personal.settings-shell__navigation-heading
+              display: flex
+              box-sizing: border-box
+              margin-top: 0px
+              margin-right: 8px
+              margin-bottom: 4px
+              margin-left: 8px
+              align-items: center
+              row-gap: 8px
+              column-gap: 8px
+              user-select: none
+              color: rgb(99, 97, 91)
+              font-size: 12px
+              font-weight: 600
+              line-height: 14.52px
+            ul.settings-shell__navigation-list
+              display: grid
+              box-sizing: border-box
+              margin-top: 0px
+              margin-bottom: 0px
+              padding-left: 0px
+              row-gap: 4px
+              column-gap: 4px
+              grid-template-columns: minmax(0px, 1fr)
+              user-select: none
+              list-style-type: none
+              li
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                user-select: none
+                a.settings-shell__navigation-link
+                  display: flex
+                  box-sizing: border-box
+                  min-height: 40px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-left-radius: 10px
+                  border-top-right-radius: 10px
+                  border-bottom-right-radius: 10px
+                  border-bottom-left-radius: 10px
+                  align-items: center
+                  row-gap: 8px
+                  column-gap: 8px
+                  user-select: none
+                  color: rgb(99, 97, 91)
+                  font-size: 14px
+                  font-weight: 500
+                  line-height: 20.58px
+                  overflow-wrap: anywhere
+                  hyphens: auto
+                  cursor: pointer
+                  span.settings-shell__navigation-link-icon.vivid-mark
+                    display: grid
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 4px
+                    border-top-right-radius: 4px
+                    border-bottom-right-radius: 4px
+                    border-bottom-left-radius: 4px
+                    background-color: rgb(103, 112, 121)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
+                    background-size: auto, auto
+                    background-position: 0% 0%, 0% 0%
+                    background-repeat: repeat, repeat
+                    flex-shrink: 0
+                    align-items: center
+                    justify-items: center
+                    user-select: none
+                    color: rgb(255, 255, 255)
+                    i.settings-shell__navigation-link-icon-glyph
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      user-select: none
+                      font-style: italic
+              li
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                user-select: none
+                a.settings-shell__navigation-link
+                  display: flex
+                  box-sizing: border-box
+                  min-height: 40px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-left-radius: 10px
+                  border-top-right-radius: 10px
+                  border-bottom-right-radius: 10px
+                  border-bottom-left-radius: 10px
+                  align-items: center
+                  row-gap: 8px
+                  column-gap: 8px
+                  user-select: none
+                  color: rgb(99, 97, 91)
+                  font-size: 14px
+                  font-weight: 500
+                  line-height: 20.58px
+                  overflow-wrap: anywhere
+                  hyphens: auto
+                  cursor: pointer
+                  span.settings-shell__navigation-link-icon.vivid-mark
+                    display: grid
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 4px
+                    border-top-right-radius: 4px
+                    border-bottom-right-radius: 4px
+                    border-bottom-left-radius: 4px
+                    background-color: rgb(103, 112, 121)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
+                    background-size: auto, auto
+                    background-position: 0% 0%, 0% 0%
+                    background-repeat: repeat, repeat
+                    flex-shrink: 0
+                    align-items: center
+                    justify-items: center
+                    user-select: none
+                    color: rgb(255, 255, 255)
+                    i.settings-shell__navigation-link-icon-glyph
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      user-select: none
+                      font-style: italic
+              li
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                user-select: none
+                a.settings-shell__navigation-link
+                  display: flex
+                  box-sizing: border-box
+                  min-height: 40px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-left-radius: 10px
+                  border-top-right-radius: 10px
+                  border-bottom-right-radius: 10px
+                  border-bottom-left-radius: 10px
+                  align-items: center
+                  row-gap: 8px
+                  column-gap: 8px
+                  user-select: none
+                  color: rgb(99, 97, 91)
+                  font-size: 14px
+                  font-weight: 500
+                  line-height: 20.58px
+                  overflow-wrap: anywhere
+                  hyphens: auto
+                  cursor: pointer
+                  span.settings-shell__navigation-link-icon.vivid-mark
+                    display: grid
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 4px
+                    border-top-right-radius: 4px
+                    border-bottom-right-radius: 4px
+                    border-bottom-left-radius: 4px
+                    background-color: rgb(103, 112, 121)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
+                    background-size: auto, auto
+                    background-position: 0% 0%, 0% 0%
+                    background-repeat: repeat, repeat
+                    flex-shrink: 0
+                    align-items: center
+                    justify-items: center
+                    user-select: none
+                    color: rgb(255, 255, 255)
+                    i.settings-shell__navigation-link-icon-glyph
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      user-select: none
+                      font-style: italic
+              li
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                user-select: none
+                a.settings-shell__navigation-link
+                  display: flex
+                  box-sizing: border-box
+                  min-height: 40px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-left-radius: 10px
+                  border-top-right-radius: 10px
+                  border-bottom-right-radius: 10px
+                  border-bottom-left-radius: 10px
+                  align-items: center
+                  row-gap: 8px
+                  column-gap: 8px
+                  user-select: none
+                  color: rgb(99, 97, 91)
+                  font-size: 14px
+                  font-weight: 500
+                  line-height: 20.58px
+                  overflow-wrap: anywhere
+                  hyphens: auto
+                  cursor: pointer
+                  span.settings-shell__navigation-link-icon.vivid-mark
+                    display: grid
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 4px
+                    border-top-right-radius: 4px
+                    border-bottom-right-radius: 4px
+                    border-bottom-left-radius: 4px
+                    background-color: rgb(103, 112, 121)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
+                    background-size: auto, auto
+                    background-position: 0% 0%, 0% 0%
+                    background-repeat: repeat, repeat
+                    flex-shrink: 0
+                    align-items: center
+                    justify-items: center
+                    user-select: none
+                    color: rgb(255, 255, 255)
+                    i.settings-shell__navigation-link-icon-glyph
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      user-select: none
+                      font-style: italic
+              li
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                user-select: none
+                a.settings-shell__navigation-link
+                  display: flex
+                  box-sizing: border-box
+                  min-height: 40px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-left-radius: 10px
+                  border-top-right-radius: 10px
+                  border-bottom-right-radius: 10px
+                  border-bottom-left-radius: 10px
+                  align-items: center
+                  row-gap: 8px
+                  column-gap: 8px
+                  user-select: none
+                  color: rgb(99, 97, 91)
+                  font-size: 14px
+                  font-weight: 500
+                  line-height: 20.58px
+                  overflow-wrap: anywhere
+                  hyphens: auto
+                  cursor: pointer
+                  span.settings-shell__navigation-link-icon.vivid-mark
+                    display: grid
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 4px
+                    border-top-right-radius: 4px
+                    border-bottom-right-radius: 4px
+                    border-bottom-left-radius: 4px
+                    background-color: rgb(103, 112, 121)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
+                    background-size: auto, auto
+                    background-position: 0% 0%, 0% 0%
+                    background-repeat: repeat, repeat
+                    flex-shrink: 0
+                    align-items: center
+                    justify-items: center
+                    user-select: none
+                    color: rgb(255, 255, 255)
+                    i.settings-shell__navigation-link-icon-glyph
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      user-select: none
+                      font-style: italic
+          section.settings-shell__navigation-group.settings-shell__navigation-group--active
+            box-sizing: border-box
+            margin-top: 20px
+            user-select: none
+            h2#settings-navigation-admin.settings-shell__navigation-heading
+              display: flex
+              box-sizing: border-box
+              margin-top: 0px
+              margin-right: 8px
+              margin-bottom: 4px
+              margin-left: 8px
+              align-items: center
+              row-gap: 8px
+              column-gap: 8px
+              user-select: none
+              color: rgb(108, 58, 237)
+              font-size: 12px
+              font-weight: 600
+              line-height: 14.52px
+            ul.settings-shell__navigation-list
+              display: grid
+              box-sizing: border-box
+              margin-top: 0px
+              margin-bottom: 0px
+              padding-left: 0px
+              row-gap: 4px
+              column-gap: 4px
+              grid-template-columns: minmax(0px, 1fr)
+              user-select: none
+              list-style-type: none
+              li
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                user-select: none
+                a.settings-shell__navigation-link
+                  display: flex
+                  box-sizing: border-box
+                  min-height: 40px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-left-radius: 10px
+                  border-top-right-radius: 10px
+                  border-bottom-right-radius: 10px
+                  border-bottom-left-radius: 10px
+                  align-items: center
+                  row-gap: 8px
+                  column-gap: 8px
+                  user-select: none
+                  color: rgb(99, 97, 91)
+                  font-size: 14px
+                  font-weight: 500
+                  line-height: 20.58px
+                  overflow-wrap: anywhere
+                  hyphens: auto
+                  cursor: pointer
+                  span.settings-shell__navigation-link-icon.vivid-mark
+                    display: grid
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 4px
+                    border-top-right-radius: 4px
+                    border-bottom-right-radius: 4px
+                    border-bottom-left-radius: 4px
+                    background-color: rgb(103, 112, 121)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
+                    background-size: auto, auto
+                    background-position: 0% 0%, 0% 0%
+                    background-repeat: repeat, repeat
+                    flex-shrink: 0
+                    align-items: center
+                    justify-items: center
+                    user-select: none
+                    color: rgb(255, 255, 255)
+                    i.settings-shell__navigation-link-icon-glyph
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      user-select: none
+                      font-style: italic
+              li
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                user-select: none
+                a.settings-shell__navigation-link
+                  display: flex
+                  box-sizing: border-box
+                  min-height: 40px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-left-radius: 10px
+                  border-top-right-radius: 10px
+                  border-bottom-right-radius: 10px
+                  border-bottom-left-radius: 10px
+                  align-items: center
+                  row-gap: 8px
+                  column-gap: 8px
+                  user-select: none
+                  color: rgb(99, 97, 91)
+                  font-size: 14px
+                  font-weight: 500
+                  line-height: 20.58px
+                  overflow-wrap: anywhere
+                  hyphens: auto
+                  cursor: pointer
+                  span.settings-shell__navigation-link-icon.vivid-mark
+                    display: grid
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 4px
+                    border-top-right-radius: 4px
+                    border-bottom-right-radius: 4px
+                    border-bottom-left-radius: 4px
+                    background-color: rgb(103, 112, 121)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
+                    background-size: auto, auto
+                    background-position: 0% 0%, 0% 0%
+                    background-repeat: repeat, repeat
+                    flex-shrink: 0
+                    align-items: center
+                    justify-items: center
+                    user-select: none
+                    color: rgb(255, 255, 255)
+                    i.settings-shell__navigation-link-icon-glyph
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      user-select: none
+                      font-style: italic
+              li
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                user-select: none
+                a.settings-shell__navigation-link.settings-shell__navigation-link--active
+                  display: flex
+                  box-sizing: border-box
+                  min-height: 40px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-left-radius: 10px
+                  border-top-right-radius: 10px
+                  border-bottom-right-radius: 10px
+                  border-bottom-left-radius: 10px
+                  background-color: rgb(243, 239, 254)
+                  align-items: center
+                  row-gap: 8px
+                  column-gap: 8px
+                  user-select: none
+                  color: rgb(108, 58, 237)
+                  font-size: 14px
+                  font-weight: 600
+                  line-height: 20.58px
+                  overflow-wrap: anywhere
+                  hyphens: auto
+                  cursor: pointer
+                  span.settings-shell__navigation-link-icon.vivid-mark
+                    display: grid
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 4px
+                    border-top-right-radius: 4px
+                    border-bottom-right-radius: 4px
+                    border-bottom-left-radius: 4px
+                    background-color: rgb(103, 112, 121)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
+                    background-size: auto, auto
+                    background-position: 0% 0%, 0% 0%
+                    background-repeat: repeat, repeat
+                    flex-shrink: 0
+                    align-items: center
+                    justify-items: center
+                    user-select: none
+                    color: rgb(255, 255, 255)
+                    i.settings-shell__navigation-link-icon-glyph
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      user-select: none
+                      font-style: italic
+              li
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                user-select: none
+                a.settings-shell__navigation-link
+                  display: flex
+                  box-sizing: border-box
+                  min-height: 40px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-left-radius: 10px
+                  border-top-right-radius: 10px
+                  border-bottom-right-radius: 10px
+                  border-bottom-left-radius: 10px
+                  align-items: center
+                  row-gap: 8px
+                  column-gap: 8px
+                  user-select: none
+                  color: rgb(99, 97, 91)
+                  font-size: 14px
+                  font-weight: 500
+                  line-height: 20.58px
+                  overflow-wrap: anywhere
+                  hyphens: auto
+                  cursor: pointer
+                  span.settings-shell__navigation-link-icon.vivid-mark
+                    display: grid
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 4px
+                    border-top-right-radius: 4px
+                    border-bottom-right-radius: 4px
+                    border-bottom-left-radius: 4px
+                    background-color: rgb(103, 112, 121)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
+                    background-size: auto, auto
+                    background-position: 0% 0%, 0% 0%
+                    background-repeat: repeat, repeat
+                    flex-shrink: 0
+                    align-items: center
+                    justify-items: center
+                    user-select: none
+                    color: rgb(255, 255, 255)
+                    i.settings-shell__navigation-link-icon-glyph
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      user-select: none
+                      font-style: italic
+              li
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                user-select: none
+                a.settings-shell__navigation-link
+                  display: flex
+                  box-sizing: border-box
+                  min-height: 40px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-left-radius: 10px
+                  border-top-right-radius: 10px
+                  border-bottom-right-radius: 10px
+                  border-bottom-left-radius: 10px
+                  align-items: center
+                  row-gap: 8px
+                  column-gap: 8px
+                  user-select: none
+                  color: rgb(99, 97, 91)
+                  font-size: 14px
+                  font-weight: 500
+                  line-height: 20.58px
+                  overflow-wrap: anywhere
+                  hyphens: auto
+                  cursor: pointer
+                  span.settings-shell__navigation-link-icon.vivid-mark
+                    display: grid
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 4px
+                    border-top-right-radius: 4px
+                    border-bottom-right-radius: 4px
+                    border-bottom-left-radius: 4px
+                    background-color: rgb(103, 112, 121)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
+                    background-size: auto, auto
+                    background-position: 0% 0%, 0% 0%
+                    background-repeat: repeat, repeat
+                    flex-shrink: 0
+                    align-items: center
+                    justify-items: center
+                    user-select: none
+                    color: rgb(255, 255, 255)
+                    i.settings-shell__navigation-link-icon-glyph
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      user-select: none
+                      font-style: italic
+              li
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                user-select: none
+                a.settings-shell__navigation-link
+                  display: flex
+                  box-sizing: border-box
+                  min-height: 40px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-left-radius: 10px
+                  border-top-right-radius: 10px
+                  border-bottom-right-radius: 10px
+                  border-bottom-left-radius: 10px
+                  align-items: center
+                  row-gap: 8px
+                  column-gap: 8px
+                  user-select: none
+                  color: rgb(99, 97, 91)
+                  font-size: 14px
+                  font-weight: 500
+                  line-height: 20.58px
+                  overflow-wrap: anywhere
+                  hyphens: auto
+                  cursor: pointer
+                  span.settings-shell__navigation-link-icon.vivid-mark
+                    display: grid
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 4px
+                    border-top-right-radius: 4px
+                    border-bottom-right-radius: 4px
+                    border-bottom-left-radius: 4px
+                    background-color: rgb(103, 112, 121)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
+                    background-size: auto, auto
+                    background-position: 0% 0%, 0% 0%
+                    background-repeat: repeat, repeat
+                    flex-shrink: 0
+                    align-items: center
+                    justify-items: center
+                    user-select: none
+                    color: rgb(255, 255, 255)
+                    i.settings-shell__navigation-link-icon-glyph
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      user-select: none
+                      font-style: italic
+              li
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                user-select: none
+                a.settings-shell__navigation-link
+                  display: flex
+                  box-sizing: border-box
+                  min-height: 40px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-left-radius: 10px
+                  border-top-right-radius: 10px
+                  border-bottom-right-radius: 10px
+                  border-bottom-left-radius: 10px
+                  align-items: center
+                  row-gap: 8px
+                  column-gap: 8px
+                  user-select: none
+                  color: rgb(99, 97, 91)
+                  font-size: 14px
+                  font-weight: 500
+                  line-height: 20.58px
+                  overflow-wrap: anywhere
+                  hyphens: auto
+                  cursor: pointer
+                  span.settings-shell__navigation-link-icon.vivid-mark
+                    display: grid
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 4px
+                    border-top-right-radius: 4px
+                    border-bottom-right-radius: 4px
+                    border-bottom-left-radius: 4px
+                    background-color: rgb(103, 112, 121)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
+                    background-size: auto, auto
+                    background-position: 0% 0%, 0% 0%
+                    background-repeat: repeat, repeat
+                    flex-shrink: 0
+                    align-items: center
+                    justify-items: center
+                    user-select: none
+                    color: rgb(255, 255, 255)
+                    i.settings-shell__navigation-link-icon-glyph
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      user-select: none
+                      font-style: italic
+              li
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                user-select: none
+                a.settings-shell__navigation-link
+                  display: flex
+                  box-sizing: border-box
+                  min-height: 40px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-left-radius: 10px
+                  border-top-right-radius: 10px
+                  border-bottom-right-radius: 10px
+                  border-bottom-left-radius: 10px
+                  align-items: center
+                  row-gap: 8px
+                  column-gap: 8px
+                  user-select: none
+                  color: rgb(99, 97, 91)
+                  font-size: 14px
+                  font-weight: 500
+                  line-height: 20.58px
+                  overflow-wrap: anywhere
+                  hyphens: auto
+                  cursor: pointer
+                  span.settings-shell__navigation-link-icon.vivid-mark
+                    display: grid
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 4px
+                    border-top-right-radius: 4px
+                    border-bottom-right-radius: 4px
+                    border-bottom-left-radius: 4px
+                    background-color: rgb(103, 112, 121)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
+                    background-size: auto, auto
+                    background-position: 0% 0%, 0% 0%
+                    background-repeat: repeat, repeat
+                    flex-shrink: 0
+                    align-items: center
+                    justify-items: center
+                    user-select: none
+                    color: rgb(255, 255, 255)
+                    i.settings-shell__navigation-link-icon-glyph
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      user-select: none
+                      font-style: italic
+          section.settings-shell__navigation-group
+            box-sizing: border-box
+            margin-top: 20px
+            user-select: none
+            h2#settings-navigation-modules.settings-shell__navigation-heading
+              display: flex
+              box-sizing: border-box
+              margin-top: 0px
+              margin-right: 8px
+              margin-bottom: 4px
+              margin-left: 8px
+              align-items: center
+              row-gap: 8px
+              column-gap: 8px
+              user-select: none
+              color: rgb(99, 97, 91)
+              font-size: 12px
+              font-weight: 600
+              line-height: 14.52px
+            ul.settings-shell__navigation-list
+              display: grid
+              box-sizing: border-box
+              margin-top: 0px
+              margin-bottom: 0px
+              padding-left: 0px
+              row-gap: 4px
+              column-gap: 4px
+              grid-template-columns: minmax(0px, 1fr)
+              user-select: none
+              list-style-type: none
+              li
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                user-select: none
+                a.settings-shell__navigation-link
+                  display: flex
+                  box-sizing: border-box
+                  min-height: 40px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-left-radius: 10px
+                  border-top-right-radius: 10px
+                  border-bottom-right-radius: 10px
+                  border-bottom-left-radius: 10px
+                  align-items: center
+                  row-gap: 8px
+                  column-gap: 8px
+                  user-select: none
+                  color: rgb(99, 97, 91)
+                  font-size: 14px
+                  font-weight: 500
+                  line-height: 20.58px
+                  overflow-wrap: anywhere
+                  hyphens: auto
+                  cursor: pointer
+                  span.settings-shell__navigation-link-icon.vivid-mark
+                    display: grid
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 4px
+                    border-top-right-radius: 4px
+                    border-bottom-right-radius: 4px
+                    border-bottom-left-radius: 4px
+                    background-color: rgb(103, 112, 121)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
+                    background-size: auto, auto
+                    background-position: 0% 0%, 0% 0%
+                    background-repeat: repeat, repeat
+                    flex-shrink: 0
+                    align-items: center
+                    justify-items: center
+                    user-select: none
+                    color: rgb(255, 255, 255)
+                    i.settings-shell__navigation-link-icon-glyph
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      user-select: none
+                      font-style: italic
+              li
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                user-select: none
+                a.settings-shell__navigation-link
+                  display: flex
+                  box-sizing: border-box
+                  min-height: 40px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-left-radius: 10px
+                  border-top-right-radius: 10px
+                  border-bottom-right-radius: 10px
+                  border-bottom-left-radius: 10px
+                  align-items: center
+                  row-gap: 8px
+                  column-gap: 8px
+                  user-select: none
+                  color: rgb(99, 97, 91)
+                  font-size: 14px
+                  font-weight: 500
+                  line-height: 20.58px
+                  overflow-wrap: anywhere
+                  hyphens: auto
+                  cursor: pointer
+                  span.settings-shell__navigation-link-icon.vivid-mark
+                    display: grid
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 4px
+                    border-top-right-radius: 4px
+                    border-bottom-right-radius: 4px
+                    border-bottom-left-radius: 4px
+                    background-color: rgb(103, 112, 121)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
+                    background-size: auto, auto
+                    background-position: 0% 0%, 0% 0%
+                    background-repeat: repeat, repeat
+                    flex-shrink: 0
+                    align-items: center
+                    justify-items: center
+                    user-select: none
+                    color: rgb(255, 255, 255)
+                    i.settings-shell__navigation-link-icon-glyph
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      user-select: none
+                      font-style: italic
+              li
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                user-select: none
+                a.settings-shell__navigation-link
+                  display: flex
+                  box-sizing: border-box
+                  min-height: 40px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-left-radius: 10px
+                  border-top-right-radius: 10px
+                  border-bottom-right-radius: 10px
+                  border-bottom-left-radius: 10px
+                  align-items: center
+                  row-gap: 8px
+                  column-gap: 8px
+                  user-select: none
+                  color: rgb(99, 97, 91)
+                  font-size: 14px
+                  font-weight: 500
+                  line-height: 20.58px
+                  overflow-wrap: anywhere
+                  hyphens: auto
+                  cursor: pointer
+                  span.settings-shell__navigation-link-icon.vivid-mark
+                    display: grid
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 4px
+                    border-top-right-radius: 4px
+                    border-bottom-right-radius: 4px
+                    border-bottom-left-radius: 4px
+                    background-color: rgb(108, 58, 237)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
+                    background-size: auto, auto
+                    background-position: 0% 0%, 0% 0%
+                    background-repeat: repeat, repeat
+                    flex-shrink: 0
+                    align-items: center
+                    justify-items: center
+                    user-select: none
+                    color: rgb(255, 255, 255)
+                    i.settings-shell__navigation-link-icon-glyph
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      user-select: none
+                      font-style: italic
+              li
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                user-select: none
+                a.settings-shell__navigation-link
+                  display: flex
+                  box-sizing: border-box
+                  min-height: 40px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-left-radius: 10px
+                  border-top-right-radius: 10px
+                  border-bottom-right-radius: 10px
+                  border-bottom-left-radius: 10px
+                  align-items: center
+                  row-gap: 8px
+                  column-gap: 8px
+                  user-select: none
+                  color: rgb(99, 97, 91)
+                  font-size: 14px
+                  font-weight: 500
+                  line-height: 20.58px
+                  overflow-wrap: anywhere
+                  hyphens: auto
+                  cursor: pointer
+                  span.settings-shell__navigation-link-icon.vivid-mark
+                    display: grid
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 4px
+                    border-top-right-radius: 4px
+                    border-bottom-right-radius: 4px
+                    border-bottom-left-radius: 4px
+                    background-color: rgb(0, 102, 143)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
+                    background-size: auto, auto
+                    background-position: 0% 0%, 0% 0%
+                    background-repeat: repeat, repeat
+                    flex-shrink: 0
+                    align-items: center
+                    justify-items: center
+                    user-select: none
+                    color: rgb(255, 255, 255)
+                    i.settings-shell__navigation-link-icon-glyph
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      user-select: none
+                      font-style: italic
+              li
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                user-select: none
+                a.settings-shell__navigation-link
+                  display: flex
+                  box-sizing: border-box
+                  min-height: 40px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-left-radius: 10px
+                  border-top-right-radius: 10px
+                  border-bottom-right-radius: 10px
+                  border-bottom-left-radius: 10px
+                  align-items: center
+                  row-gap: 8px
+                  column-gap: 8px
+                  user-select: none
+                  color: rgb(99, 97, 91)
+                  font-size: 14px
+                  font-weight: 500
+                  line-height: 20.58px
+                  overflow-wrap: anywhere
+                  hyphens: auto
+                  cursor: pointer
+                  span.settings-shell__navigation-link-icon.vivid-mark
+                    display: grid
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 4px
+                    border-top-right-radius: 4px
+                    border-bottom-right-radius: 4px
+                    border-bottom-left-radius: 4px
+                    background-color: rgb(0, 102, 143)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
+                    background-size: auto, auto
+                    background-position: 0% 0%, 0% 0%
+                    background-repeat: repeat, repeat
+                    flex-shrink: 0
+                    align-items: center
+                    justify-items: center
+                    user-select: none
+                    color: rgb(255, 255, 255)
+                    i.settings-shell__navigation-link-icon-glyph
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      user-select: none
+                      font-style: italic
+              li
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                user-select: none
+                a.settings-shell__navigation-link
+                  display: flex
+                  box-sizing: border-box
+                  min-height: 40px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-left-radius: 10px
+                  border-top-right-radius: 10px
+                  border-bottom-right-radius: 10px
+                  border-bottom-left-radius: 10px
+                  align-items: center
+                  row-gap: 8px
+                  column-gap: 8px
+                  user-select: none
+                  color: rgb(99, 97, 91)
+                  font-size: 14px
+                  font-weight: 500
+                  line-height: 20.58px
+                  overflow-wrap: anywhere
+                  hyphens: auto
+                  cursor: pointer
+                  span.settings-shell__navigation-link-icon.vivid-mark
+                    display: grid
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 4px
+                    border-top-right-radius: 4px
+                    border-bottom-right-radius: 4px
+                    border-bottom-left-radius: 4px
+                    background-color: rgb(21, 127, 61)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
+                    background-size: auto, auto
+                    background-position: 0% 0%, 0% 0%
+                    background-repeat: repeat, repeat
+                    flex-shrink: 0
+                    align-items: center
+                    justify-items: center
+                    user-select: none
+                    color: rgb(255, 255, 255)
+                    i.settings-shell__navigation-link-icon-glyph
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      user-select: none
+                      font-style: italic
+              li
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                user-select: none
+                a.settings-shell__navigation-link
+                  display: flex
+                  box-sizing: border-box
+                  min-height: 40px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-left-radius: 10px
+                  border-top-right-radius: 10px
+                  border-bottom-right-radius: 10px
+                  border-bottom-left-radius: 10px
+                  align-items: center
+                  row-gap: 8px
+                  column-gap: 8px
+                  user-select: none
+                  color: rgb(99, 97, 91)
+                  font-size: 14px
+                  font-weight: 500
+                  line-height: 20.58px
+                  overflow-wrap: anywhere
+                  hyphens: auto
+                  cursor: pointer
+                  span.settings-shell__navigation-link-icon.vivid-mark
+                    display: grid
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 4px
+                    border-top-right-radius: 4px
+                    border-bottom-right-radius: 4px
+                    border-bottom-left-radius: 4px
+                    background-color: rgb(21, 127, 61)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
+                    background-size: auto, auto
+                    background-position: 0% 0%, 0% 0%
+                    background-repeat: repeat, repeat
+                    flex-shrink: 0
+                    align-items: center
+                    justify-items: center
+                    user-select: none
+                    color: rgb(255, 255, 255)
+                    i.settings-shell__navigation-link-icon-glyph
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      user-select: none
+                      font-style: italic
+              li
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                user-select: none
+                a.settings-shell__navigation-link
+                  display: flex
+                  box-sizing: border-box
+                  min-height: 40px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-left-radius: 10px
+                  border-top-right-radius: 10px
+                  border-bottom-right-radius: 10px
+                  border-bottom-left-radius: 10px
+                  align-items: center
+                  row-gap: 8px
+                  column-gap: 8px
+                  user-select: none
+                  color: rgb(99, 97, 91)
+                  font-size: 14px
+                  font-weight: 500
+                  line-height: 20.58px
+                  overflow-wrap: anywhere
+                  hyphens: auto
+                  cursor: pointer
+                  span.settings-shell__navigation-link-icon.vivid-mark
+                    display: grid
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 4px
+                    border-top-right-radius: 4px
+                    border-bottom-right-radius: 4px
+                    border-bottom-left-radius: 4px
+                    background-color: rgb(0, 102, 143)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
+                    background-size: auto, auto
+                    background-position: 0% 0%, 0% 0%
+                    background-repeat: repeat, repeat
+                    flex-shrink: 0
+                    align-items: center
+                    justify-items: center
+                    user-select: none
+                    color: rgb(255, 255, 255)
+                    i.settings-shell__navigation-link-icon-glyph
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      user-select: none
+                      font-style: italic
+              li
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                user-select: none
+                a.settings-shell__navigation-link
+                  display: flex
+                  box-sizing: border-box
+                  min-height: 40px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-left-radius: 10px
+                  border-top-right-radius: 10px
+                  border-bottom-right-radius: 10px
+                  border-bottom-left-radius: 10px
+                  align-items: center
+                  row-gap: 8px
+                  column-gap: 8px
+                  user-select: none
+                  color: rgb(99, 97, 91)
+                  font-size: 14px
+                  font-weight: 500
+                  line-height: 20.58px
+                  overflow-wrap: anywhere
+                  hyphens: auto
+                  cursor: pointer
+                  span.settings-shell__navigation-link-icon.vivid-mark
+                    display: grid
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 4px
+                    border-top-right-radius: 4px
+                    border-bottom-right-radius: 4px
+                    border-bottom-left-radius: 4px
+                    background-color: rgb(194, 65, 12)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
+                    background-size: auto, auto
+                    background-position: 0% 0%, 0% 0%
+                    background-repeat: repeat, repeat
+                    flex-shrink: 0
+                    align-items: center
+                    justify-items: center
+                    user-select: none
+                    color: rgb(255, 255, 255)
+                    i.settings-shell__navigation-link-icon-glyph
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      user-select: none
+                      font-style: italic
+              li
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                user-select: none
+                a.settings-shell__navigation-link
+                  display: flex
+                  box-sizing: border-box
+                  min-height: 40px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-left-radius: 10px
+                  border-top-right-radius: 10px
+                  border-bottom-right-radius: 10px
+                  border-bottom-left-radius: 10px
+                  align-items: center
+                  row-gap: 8px
+                  column-gap: 8px
+                  user-select: none
+                  color: rgb(99, 97, 91)
+                  font-size: 14px
+                  font-weight: 500
+                  line-height: 20.58px
+                  overflow-wrap: anywhere
+                  hyphens: auto
+                  cursor: pointer
+                  span.settings-shell__navigation-link-icon.vivid-mark
+                    display: grid
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 4px
+                    border-top-right-radius: 4px
+                    border-bottom-right-radius: 4px
+                    border-bottom-left-radius: 4px
+                    background-color: rgb(21, 127, 61)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
+                    background-size: auto, auto
+                    background-position: 0% 0%, 0% 0%
+                    background-repeat: repeat, repeat
+                    flex-shrink: 0
+                    align-items: center
+                    justify-items: center
+                    user-select: none
+                    color: rgb(255, 255, 255)
+                    i.settings-shell__navigation-link-icon-glyph
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      user-select: none
+                      font-style: italic
+              li
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                user-select: none
+                a.settings-shell__navigation-link
+                  display: flex
+                  box-sizing: border-box
+                  min-height: 40px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-left-radius: 10px
+                  border-top-right-radius: 10px
+                  border-bottom-right-radius: 10px
+                  border-bottom-left-radius: 10px
+                  align-items: center
+                  row-gap: 8px
+                  column-gap: 8px
+                  user-select: none
+                  color: rgb(99, 97, 91)
+                  font-size: 14px
+                  font-weight: 500
+                  line-height: 20.58px
+                  overflow-wrap: anywhere
+                  hyphens: auto
+                  cursor: pointer
+                  span.settings-shell__navigation-link-icon.vivid-mark
+                    display: grid
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 4px
+                    border-top-right-radius: 4px
+                    border-bottom-right-radius: 4px
+                    border-bottom-left-radius: 4px
+                    background-color: rgb(21, 127, 61)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
+                    background-size: auto, auto
+                    background-position: 0% 0%, 0% 0%
+                    background-repeat: repeat, repeat
+                    flex-shrink: 0
+                    align-items: center
+                    justify-items: center
+                    user-select: none
+                    color: rgb(255, 255, 255)
+                    i.settings-shell__navigation-link-icon-glyph
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      user-select: none
+                      font-style: italic
+              li
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                user-select: none
+                a.settings-shell__navigation-link
+                  display: flex
+                  box-sizing: border-box
+                  min-height: 40px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-left-radius: 10px
+                  border-top-right-radius: 10px
+                  border-bottom-right-radius: 10px
+                  border-bottom-left-radius: 10px
+                  align-items: center
+                  row-gap: 8px
+                  column-gap: 8px
+                  user-select: none
+                  color: rgb(99, 97, 91)
+                  font-size: 14px
+                  font-weight: 500
+                  line-height: 20.58px
+                  overflow-wrap: anywhere
+                  hyphens: auto
+                  cursor: pointer
+                  span.settings-shell__navigation-link-icon.vivid-mark
+                    display: grid
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 4px
+                    border-top-right-radius: 4px
+                    border-bottom-right-radius: 4px
+                    border-bottom-left-radius: 4px
+                    background-color: rgb(66, 88, 126)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
+                    background-size: auto, auto
+                    background-position: 0% 0%, 0% 0%
+                    background-repeat: repeat, repeat
+                    flex-shrink: 0
+                    align-items: center
+                    justify-items: center
+                    user-select: none
+                    color: rgb(255, 255, 255)
+                    i.settings-shell__navigation-link-icon-glyph
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      user-select: none
+                      font-style: italic
+              li
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                user-select: none
+                a.settings-shell__navigation-link
+                  display: flex
+                  box-sizing: border-box
+                  min-height: 40px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-left-radius: 10px
+                  border-top-right-radius: 10px
+                  border-bottom-right-radius: 10px
+                  border-bottom-left-radius: 10px
+                  align-items: center
+                  row-gap: 8px
+                  column-gap: 8px
+                  user-select: none
+                  color: rgb(99, 97, 91)
+                  font-size: 14px
+                  font-weight: 500
+                  line-height: 20.58px
+                  overflow-wrap: anywhere
+                  hyphens: auto
+                  cursor: pointer
+                  span.settings-shell__navigation-link-icon.vivid-mark
+                    display: grid
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 4px
+                    border-top-right-radius: 4px
+                    border-bottom-right-radius: 4px
+                    border-bottom-left-radius: 4px
+                    background-color: rgb(66, 88, 126)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
+                    background-size: auto, auto
+                    background-position: 0% 0%, 0% 0%
+                    background-repeat: repeat, repeat
+                    flex-shrink: 0
+                    align-items: center
+                    justify-items: center
+                    user-select: none
+                    color: rgb(255, 255, 255)
+                    i.settings-shell__navigation-link-icon-glyph
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      user-select: none
+                      font-style: italic
+              li
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                user-select: none
+                a.settings-shell__navigation-link
+                  display: flex
+                  box-sizing: border-box
+                  min-height: 40px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-left-radius: 10px
+                  border-top-right-radius: 10px
+                  border-bottom-right-radius: 10px
+                  border-bottom-left-radius: 10px
+                  align-items: center
+                  row-gap: 8px
+                  column-gap: 8px
+                  user-select: none
+                  color: rgb(99, 97, 91)
+                  font-size: 14px
+                  font-weight: 500
+                  line-height: 20.58px
+                  overflow-wrap: anywhere
+                  hyphens: auto
+                  cursor: pointer
+                  span.settings-shell__navigation-link-icon.vivid-mark
+                    display: grid
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 4px
+                    border-top-right-radius: 4px
+                    border-bottom-right-radius: 4px
+                    border-bottom-left-radius: 4px
+                    background-color: rgb(206, 42, 99)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
+                    background-size: auto, auto
+                    background-position: 0% 0%, 0% 0%
+                    background-repeat: repeat, repeat
+                    flex-shrink: 0
+                    align-items: center
+                    justify-items: center
+                    user-select: none
+                    color: rgb(255, 255, 255)
+                    i.settings-shell__navigation-link-icon-glyph
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      user-select: none
+                      font-style: italic
+              li
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                user-select: none
+                a.settings-shell__navigation-link
+                  display: flex
+                  box-sizing: border-box
+                  min-height: 40px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-left-radius: 10px
+                  border-top-right-radius: 10px
+                  border-bottom-right-radius: 10px
+                  border-bottom-left-radius: 10px
+                  align-items: center
+                  row-gap: 8px
+                  column-gap: 8px
+                  user-select: none
+                  color: rgb(99, 97, 91)
+                  font-size: 14px
+                  font-weight: 500
+                  line-height: 20.58px
+                  overflow-wrap: anywhere
+                  hyphens: auto
+                  cursor: pointer
+                  span.settings-shell__navigation-link-icon.vivid-mark
+                    display: grid
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 4px
+                    border-top-right-radius: 4px
+                    border-bottom-right-radius: 4px
+                    border-bottom-left-radius: 4px
+                    background-color: rgb(158, 30, 136)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
+                    background-size: auto, auto
+                    background-position: 0% 0%, 0% 0%
+                    background-repeat: repeat, repeat
+                    flex-shrink: 0
+                    align-items: center
+                    justify-items: center
+                    user-select: none
+                    color: rgb(255, 255, 255)
+                    i.settings-shell__navigation-link-icon-glyph
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      user-select: none
+                      font-style: italic
+              li
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                user-select: none
+                a.settings-shell__navigation-link
+                  display: flex
+                  box-sizing: border-box
+                  min-height: 40px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-left-radius: 10px
+                  border-top-right-radius: 10px
+                  border-bottom-right-radius: 10px
+                  border-bottom-left-radius: 10px
+                  align-items: center
+                  row-gap: 8px
+                  column-gap: 8px
+                  user-select: none
+                  color: rgb(99, 97, 91)
+                  font-size: 14px
+                  font-weight: 500
+                  line-height: 20.58px
+                  overflow-wrap: anywhere
+                  hyphens: auto
+                  cursor: pointer
+                  span.settings-shell__navigation-link-icon.vivid-mark
+                    display: grid
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 4px
+                    border-top-right-radius: 4px
+                    border-bottom-right-radius: 4px
+                    border-bottom-left-radius: 4px
+                    background-color: rgb(15, 118, 110)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
+                    background-size: auto, auto
+                    background-position: 0% 0%, 0% 0%
+                    background-repeat: repeat, repeat
+                    flex-shrink: 0
+                    align-items: center
+                    justify-items: center
+                    user-select: none
+                    color: rgb(255, 255, 255)
+                    i.settings-shell__navigation-link-icon-glyph
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      user-select: none
+                      font-style: italic
+              li
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                user-select: none
+                a.settings-shell__navigation-link
+                  display: flex
+                  box-sizing: border-box
+                  min-height: 40px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-left-radius: 10px
+                  border-top-right-radius: 10px
+                  border-bottom-right-radius: 10px
+                  border-bottom-left-radius: 10px
+                  align-items: center
+                  row-gap: 8px
+                  column-gap: 8px
+                  user-select: none
+                  color: rgb(99, 97, 91)
+                  font-size: 14px
+                  font-weight: 500
+                  line-height: 20.58px
+                  overflow-wrap: anywhere
+                  hyphens: auto
+                  cursor: pointer
+                  span.settings-shell__navigation-link-icon.vivid-mark
+                    display: grid
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 4px
+                    border-top-right-radius: 4px
+                    border-bottom-right-radius: 4px
+                    border-bottom-left-radius: 4px
+                    background-color: rgb(103, 112, 121)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
+                    background-size: auto, auto
+                    background-position: 0% 0%, 0% 0%
+                    background-repeat: repeat, repeat
+                    flex-shrink: 0
+                    align-items: center
+                    justify-items: center
+                    user-select: none
+                    color: rgb(255, 255, 255)
+                    i.settings-shell__navigation-link-icon-glyph
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      user-select: none
+                      font-style: italic
+          div.settings-shell__navigation-index
+            display: flex
+            position: sticky
+            box-sizing: border-box
+            z-index: 1
+            margin-top: 12px
+            margin-right: -12px
+            margin-bottom: -12px
+            margin-left: -12px
+            padding-top: 4px
+            padding-right: 12px
+            padding-bottom: 4px
+            padding-left: 12px
+            border-top-width: 1px
+            border-top-style: solid
+            border-top-color: rgb(237, 234, 227)
+            background-color: rgb(255, 255, 255)
+            row-gap: 4px
+            column-gap: 4px
+            user-select: none
+            button.settings-shell__navigation-index-item
+              display: block
+              min-width: auto
+              min-height: 40px
+              padding-top: 0px
+              padding-right: 8px
+              padding-bottom: 0px
+              padding-left: 8px
+              border-top-width: 0px
+              border-right-width: 0px
+              border-bottom-width: 0px
+              border-left-width: 0px
+              border-top-style: none
+              border-right-style: none
+              border-bottom-style: none
+              border-left-style: none
+              border-top-left-radius: 9999px
+              border-top-right-radius: 9999px
+              border-bottom-right-radius: 9999px
+              border-bottom-left-radius: 9999px
+              background-color: rgba(0, 0, 0, 0)
+              user-select: none
+              color: rgb(99, 97, 91)
+              font-size: 14px
+              font-weight: 500
+              line-height: 20.58px
+              text-align: center
+              cursor: pointer
+            button.is-current.settings-shell__navigation-index-item
+              display: block
+              min-width: auto
+              min-height: 40px
+              padding-top: 0px
+              padding-right: 8px
+              padding-bottom: 0px
+              padding-left: 8px
+              border-top-width: 0px
+              border-right-width: 0px
+              border-bottom-width: 0px
+              border-left-width: 0px
+              border-top-style: none
+              border-right-style: none
+              border-bottom-style: none
+              border-left-style: none
+              border-top-left-radius: 9999px
+              border-top-right-radius: 9999px
+              border-bottom-right-radius: 9999px
+              border-bottom-left-radius: 9999px
+              background-color: rgba(0, 0, 0, 0)
+              user-select: none
+              color: rgb(108, 58, 237)
+              font-size: 14px
+              font-weight: 500
+              line-height: 20.58px
+              text-align: center
+              cursor: pointer
+            button.settings-shell__navigation-index-item
+              display: block
+              min-width: auto
+              min-height: 40px
+              padding-top: 0px
+              padding-right: 8px
+              padding-bottom: 0px
+              padding-left: 8px
+              border-top-width: 0px
+              border-right-width: 0px
+              border-bottom-width: 0px
+              border-left-width: 0px
+              border-top-style: none
+              border-right-style: none
+              border-bottom-style: none
+              border-left-style: none
+              border-top-left-radius: 9999px
+              border-top-right-radius: 9999px
+              border-bottom-right-radius: 9999px
+              border-bottom-left-radius: 9999px
+              background-color: rgba(0, 0, 0, 0)
+              user-select: none
+              color: rgb(99, 97, 91)
+              font-size: 14px
+              font-weight: 500
+              line-height: 20.58px
+              text-align: center
+              cursor: pointer
+        div#settings-sheet.settings-shell__content
+          box-sizing: border-box
+          max-width: 720px
+          min-height: auto
+          nav.settings-breadcrumb
+            display: none
+            box-sizing: border-box
+            margin-bottom: 16px
+            padding-bottom: 12px
+            border-bottom-width: 1px
+            border-bottom-style: solid
+            border-bottom-color: rgb(228, 224, 215)
+            user-select: none
+            color: rgb(99, 97, 91)
+            font-size: 14px
+            line-height: 20.58px
+            ol.settings-breadcrumb__list
+              display: flex
+              box-sizing: border-box
+              margin-top: 0px
+              margin-bottom: 0px
+              padding-left: 0px
+              flex-wrap: wrap
+              align-items: center
+              row-gap: 8px
+              column-gap: 8px
+              user-select: none
+              list-style-type: none
+              li.settings-breadcrumb__item
+                box-sizing: border-box
+                user-select: none
+                a.settings-breadcrumb__link
+                  display: inline-flex
+                  box-sizing: border-box
+                  min-height: 40px
+                  margin-right: -4px
+                  margin-left: -4px
+                  padding-right: 4px
+                  padding-left: 4px
+                  border-top-left-radius: 9999px
+                  border-top-right-radius: 9999px
+                  border-bottom-right-radius: 9999px
+                  border-bottom-left-radius: 9999px
+                  align-items: center
+                  user-select: none
+                  cursor: pointer
+              li.settings-breadcrumb__separator
+                box-sizing: border-box
+                user-select: none
+              li.settings-breadcrumb__item
+                box-sizing: border-box
+                user-select: none
+                a.settings-breadcrumb__link
+                  display: inline-flex
+                  box-sizing: border-box
+                  min-height: 40px
+                  margin-right: -4px
+                  margin-left: -4px
+                  padding-right: 4px
+                  padding-left: 4px
+                  border-top-left-radius: 9999px
+                  border-top-right-radius: 9999px
+                  border-bottom-right-radius: 9999px
+                  border-bottom-left-radius: 9999px
+                  align-items: center
+                  user-select: none
+                  cursor: pointer
+              li.settings-breadcrumb__separator
+                box-sizing: border-box
+                user-select: none
+              li.settings-breadcrumb__item.settings-breadcrumb__item--current
+                box-sizing: border-box
+                user-select: none
+                color: rgb(29, 27, 23)
+                font-weight: 600
+          header.settings-leaf-header
+            display: grid
+            box-sizing: border-box
+            margin-bottom: 24px
+            row-gap: 8px
+            column-gap: 8px
+            h1#settings-sheet-title-admin-displays.settings-leaf-header__title
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              margin-top: 0px
+              margin-bottom: 0px
+              font-size: 22px
+              font-weight: 700
+              line-height: 26.62px
+              letter-spacing: -0.33px
+              span.module-seal.settings-leaf-header__seal
+                display: none
+                box-sizing: border-box
+                border-top-left-radius: 9999px
+                border-top-right-radius: 9999px
+                border-bottom-right-radius: 9999px
+                border-bottom-left-radius: 9999px
+                background-color: rgb(103, 112, 121)
+                background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
+                background-size: auto, auto
+                background-position: 0% 0%, 0% 0%
+                background-repeat: repeat, repeat
+                flex-shrink: 0
+                justify-content: center
+                align-items: center
+                color: rgb(255, 255, 255)
+                svg.module-glyph
+                  display: block
+                  box-sizing: border-box
+                  max-width: 100%
+                  fill: none
+                  stroke: rgb(255, 255, 255)
+                  stroke-width: 1.5px
+                  path
+                    box-sizing: border-box
+                  circle
+                    box-sizing: border-box
+            p.settings-leaf-header__description
+              box-sizing: border-box
+              min-width: auto
+              max-width: 444.922px
+              min-height: auto
+              margin-top: 0px
+              margin-bottom: 0px
+              color: rgb(99, 97, 91)
+              line-height: 25.6px
+          div.settings-leaf
+            position: relative
+            box-sizing: border-box
+            div#settings-section-admin-displays.settings-sheet-section
+              box-sizing: border-box
+              section.settings-section
+                box-sizing: border-box
+                margin-bottom: 24px
+                div.settings-card
+                  position: relative
+                  box-sizing: border-box
+                  margin-bottom: 12px
+                  padding-top: 20px
+                  padding-right: 20px
+                  padding-bottom: 20px
+                  padding-left: 20px
+                  border-top-left-radius: 16px
+                  border-top-right-radius: 16px
+                  border-bottom-right-radius: 16px
+                  border-bottom-left-radius: 16px
+                  background-color: rgb(255, 255, 255)
+                  box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px
+                  div.settings-hint-fold
+                    box-sizing: border-box
+                    margin-bottom: 12px
+                    p.form-hint
+                      box-sizing: border-box
+                      max-width: 361.499px
+                      margin-top: 0px
+                      margin-bottom: 0px
+                      color: rgb(99, 97, 91)
+                      font-size: 13px
+                      line-height: 19.11px
+                    details.settings-hint-fold__more
+                      box-sizing: border-box
+                      summary.settings-hint-fold__summary
+                        display: inline-flex
+                        box-sizing: border-box
+                        min-height: 44px
+                        align-items: center
+                        row-gap: 4px
+                        column-gap: 4px
+                        color: rgb(108, 58, 237)
+                        font-size: 13px
+                        font-weight: 500
+                        line-height: 19.11px
+                        cursor: pointer
+                        list-style-type: none
+                        i.settings-hint-fold__icon
+                          display: block
+                          box-sizing: border-box
+                          min-width: auto
+                          min-height: auto
+                          flex-shrink: 0
+                          font-style: italic
+                      div.settings-hint-fold__body
+                        display: grid
+                        box-sizing: border-box
+                        row-gap: 8px
+                        column-gap: 8px
+                        p.form-hint
+                          box-sizing: border-box
+                          min-width: auto
+                          max-width: 361.499px
+                          min-height: auto
+                          margin-top: 0px
+                          margin-bottom: 0px
+                          color: rgb(99, 97, 91)
+                          font-size: 13px
+                          line-height: 19.11px
+                        p#display-areas-hint.form-hint
+                          box-sizing: border-box
+                          min-width: auto
+                          max-width: 361.499px
+                          min-height: auto
+                          margin-top: 0px
+                          margin-bottom: 0px
+                          color: rgb(99, 97, 91)
+                          font-size: 13px
+                          line-height: 19.11px
+                        p#display-wall-mode.form-hint
+                          box-sizing: border-box
+                          min-width: auto
+                          max-width: 361.499px
+                          min-height: auto
+                          margin-top: 0px
+                          margin-bottom: 0px
+                          color: rgb(99, 97, 91)
+                          font-size: 13px
+                          line-height: 19.11px
+                          a#display-wall-mode-link
+                            box-sizing: border-box
+                            color: rgb(108, 58, 237)
+                            font-weight: 500
+                            cursor: pointer
+                  ol#display-pair-steps.settings-provider__steps
+                    box-sizing: border-box
+                    max-width: 389.307px
+                    margin-top: 12px
+                    margin-bottom: 0px
+                    padding-left: 20px
+                    color: rgb(99, 97, 91)
+                    font-size: 14px
+                    line-height: 22.4px
+                    list-style-type: decimal
+                    li
+                      box-sizing: border-box
+                    li
+                      box-sizing: border-box
+                      margin-top: 8px
+                      code#display-pair-address
+                        box-sizing: border-box
+                        overflow-wrap: anywhere
+                  ul#display-list.settings-cards
+                    box-sizing: border-box
+                    margin-top: 0px
+                    margin-bottom: 0px
+                    padding-left: 0px
+                    list-style-type: none
+                    li.form-hint
+                      box-sizing: border-box
+                      max-width: 361.499px
+                      color: rgb(99, 97, 91)
+                      font-size: 13px
+                      line-height: 19.11px
+                  form#display-form.settings-form
+                    display: flex
+                    box-sizing: border-box
+                    margin-bottom: 0px
+                    flex-direction: column
+                    row-gap: 12px
+                    column-gap: 12px
+                    div.row-carrier.settings-group
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      margin-bottom: 12px
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      align-self: start
+                      div.form-row.settings-setting-row
+                        display: grid
+                        box-sizing: border-box
+                        min-height: 48px
+                        padding-top: 8px
+                        padding-bottom: 8px
+                        align-items: center
+                        row-gap: 4px
+                        column-gap: 16px
+                        grid-template-columns: minmax(0px, 1fr) auto
+                        div.form-row__copy.settings-setting-row__copy
+                          display: contents
+                          box-sizing: border-box
+                          row-gap: 4px
+                          column-gap: 4px
+                          label.form-row__label.settings-setting-row__label
+                            display: block
+                            box-sizing: border-box
+                            min-width: auto
+                            min-height: auto
+                            align-self: center
+                            grid-column-start: 1
+                            grid-row-start: 1
+                            font-weight: 500
+                            overflow-wrap: anywhere
+                            hyphens: auto
+                            cursor: default
+                          p#display-name-hint.form-row__description.settings-setting-row__description
+                            box-sizing: border-box
+                            min-width: auto
+                            max-width: 361.499px
+                            min-height: auto
+                            margin-top: 0px
+                            margin-bottom: 0px
+                            padding-bottom: 4px
+                            grid-column-start: 1
+                            grid-column-end: -1
+                            color: rgb(99, 97, 91)
+                            font-size: 13px
+                            line-height: 16.9px
+                        div.form-row__control.settings-setting-row__control
+                          display: flex
+                          box-sizing: border-box
+                          max-width: 340px
+                          min-height: auto
+                          justify-content: flex-end
+                          align-items: center
+                          row-gap: 8px
+                          column-gap: 8px
+                          grid-column-start: 2
+                          grid-row-start: 1
+                          input#display-name.form-input
+                            display: block
+                            max-width: 100%
+                            min-height: 40px
+                            padding-top: 8px
+                            padding-right: 12px
+                            padding-bottom: 8px
+                            padding-left: 12px
+                            border-top-width: 1px
+                            border-right-width: 1px
+                            border-bottom-width: 1px
+                            border-left-width: 1px
+                            border-top-style: solid
+                            border-right-style: solid
+                            border-bottom-style: solid
+                            border-left-style: solid
+                            border-top-color: rgb(140, 136, 128)
+                            border-right-color: rgb(140, 136, 128)
+                            border-bottom-color: rgb(140, 136, 128)
+                            border-left-color: rgb(140, 136, 128)
+                            border-top-left-radius: 10px
+                            border-top-right-radius: 10px
+                            border-bottom-right-radius: 10px
+                            border-bottom-left-radius: 10px
+                            line-height: 20.8px
+                            cursor: text
+                    div#display-error.form-error
+                      display: none
+                      box-sizing: border-box
+                      margin-bottom: 16px
+                      padding-top: 8px
+                      padding-right: 12px
+                      padding-bottom: 8px
+                      padding-left: 12px
+                      border-top-left-radius: 10px
+                      border-top-right-radius: 10px
+                      border-bottom-right-radius: 10px
+                      border-bottom-left-radius: 10px
+                      background-color: rgb(255, 227, 227)
+                      color: rgb(184, 0, 18)
+                      font-size: 14px
+                      line-height: 20.58px
+                    div.settings-form-actions
+                      display: flex
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      flex-wrap: wrap
+                      justify-content: flex-end
+                      row-gap: 8px
+                      column-gap: 8px
+                      button.btn.btn--primary
+                        display: flex
+                        min-width: auto
+                        min-height: 40px
+                        padding-top: 8px
+                        padding-right: 16px
+                        padding-bottom: 8px
+                        padding-left: 16px
+                        border-top-width: 0px
+                        border-right-width: 0px
+                        border-bottom-width: 0px
+                        border-left-width: 0px
+                        border-top-style: none
+                        border-right-style: none
+                        border-bottom-style: none
+                        border-left-style: none
+                        border-top-left-radius: 9999px
+                        border-top-right-radius: 9999px
+                        border-bottom-right-radius: 9999px
+                        border-bottom-left-radius: 9999px
+                        background-color: color(srgb 0.379294 0.206275 0.823059)
+                        box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px, rgba(255, 255, 255, 0.22) 0px 1px 0px 0px inset
+                        justify-content: center
+                        align-items: center
+                        row-gap: 8px
+                        column-gap: 8px
+                        color: rgb(255, 255, 255)
+                        font-size: 14px
+                        font-weight: 500
+                        line-height: 20.58px
+                        text-align: center
+                        white-space: nowrap
+                        cursor: pointer

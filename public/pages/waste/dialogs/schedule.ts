@@ -12,9 +12,9 @@ import { REQUIRED_MARK } from '/utils/html.ts';
 import { formSwitchRowHtml } from '/components/toggle-row.ts';
 import { todayKey } from '/shared/date.ts';
 import { openModal, closeModal, captureModalContext, confirmOverModal, refocusAfterRender, reportFieldError, dialogInitialFocus } from '/components/modal.js';
-import { sentenceParts, setIntervalSentenceKey } from '/utils/interval-sentence.js';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
-import { showToast } from '/utils/toast-show.js';
+import { sentenceParts, setIntervalSentenceKey } from '/utils/interval-sentence.ts';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
+import { showToast } from '/utils/toast-show.ts';
 import { ORDINAL_LABEL_KEYS, ORDINAL_WEEKDAY_VALUES, WEEKDAY_CODES, WEEKDAY_LABEL_KEYS } from '../constants.ts';
 import { nearestOrdinalAnchorDateKey, weekdayCodeOf } from '../dates.ts';
 import { dialogBody, scheduleSavedSentence, typeById } from '../common.ts';
@@ -47,7 +47,7 @@ export function intervalStepperHtml(value: number | string | null | undefined): 
 }
 
 /* DER INTERVALL-SATZ ALS LIT-ZWILLING von intervalSentenceHtml()
- * (utils/interval-sentence.js) fuer den Fall dieses Dialogs: ein Satzschluessel,
+ * (utils/interval-sentence.ts) fuer den Fall dieses Dialogs: ein Satzschluessel,
  * kein Einheitenwahl-Feld. Die Woerter kommen aus demselben sentenceParts(),
  * setIntervalSentenceKey() schreibt sie wie gehabt um. Der String-Helfer nimmt
  * das Zahlfeld als Markup-Text; hier ist es eine Vorlage. Paritaetstest:

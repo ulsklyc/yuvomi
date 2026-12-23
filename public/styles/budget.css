@@ -41,7 +41,7 @@
 #budget-body {
   padding-inline: var(--page-inline-pad);
   container: budget-page / inline-size;
-  /* Waagerecht gehoert der Kontakt dem Zeitraum-Wisch (utils/period-swipe.js,
+  /* Waagerecht gehoert der Kontakt dem Zeitraum-Wisch (utils/period-swipe.ts,
    * auf den Reitern mit Monat), senkrecht dem Scrollen - dieselbe Abgrenzung
    * wie `#cal-body`. `pinch-zoom` MUSS mit (#1276, test:mobile-scroll-layout). */
   touch-action: pan-y pinch-zoom;
@@ -161,7 +161,7 @@
 }
 
 /* Der neue Reiter blendet ein: seit R16 ueber swapContent()
- * (utils/content-swap.js) am Traeger `#budget-body`, wie in jedem Modul - die
+ * (utils/content-swap.ts) am Traeger `#budget-body`, wie in jedem Modul - die
  * eigene Klasse `.budget-tab-panel--entering` ist entfallen. */
 
 /* DER KOPF SPRINGT NICHT (Re-Critique 2026-09-28, A5 P2-9). Die Notiz ist 21px
@@ -457,11 +457,11 @@
  * 2026-08-27 in die Shell gewandert (.page-toolbar__bar in layout.css): die
  * Bauart aus Audit P2 (schmaler, schaerferer End-Fade, der den Anschnitt zeigt
  * statt ihn zu schlucken) war Budget-privat, waehrend dieselbe Leiste in sechs
- * Moduldateien lebt. wireScrollFade (utils/ux.js) setzt die has-fade-*-Klassen
+ * Moduldateien lebt. wireScrollFade (utils/scroll-fade.ts) setzt die has-fade-*-Klassen
  * weiterhin hier im Modul.
  *
  * Tab-Buttons nutzen die geteilte .sub-tab-Pillen-Grammatik (sub-tabs.css) und
- * das wireTablist-Verhalten (utils/tablist.js) — wie Belohnungen/Haushaltshilfe.
+ * das wireTablist-Verhalten (utils/tablist.ts) — wie Belohnungen/Haushaltshilfe.
  * Der Default (.sub-tab--active) folgt bereits dem Modul-Akzent
  * (--active-module-accent = --module-budget). Nur Tabs, die eine ANDERE
  * Modul-Identität tragen, überschreiben den Tint. */
@@ -1535,7 +1535,7 @@ button.budget-bar-row:focus-visible {
   transform: scaleX(var(--bar-scale, 0));
   transform-origin: left center;
   /* 300ms, nicht 400: die Obergrenze im Arbeitsfluss. Den Startwert setzt
-   * growBars() (utils/ux.js) - ohne ihn entsteht der Balken am Endwert und
+   * growBars() (utils/chart-motion.ts) - ohne ihn entsteht der Balken am Endwert und
    * diese Transition liefe nie. */
   transition: transform var(--duration-xl) var(--ease-out);
 }
@@ -1830,7 +1830,7 @@ button.budget-bar-row:focus-visible {
   transform: scaleX(var(--bar-scale, 0));
   transform-origin: left center;
   /* 300ms, nicht 400: die Obergrenze im Arbeitsfluss. Den Startwert setzt
-   * growBars() (utils/ux.js) - ohne ihn entsteht der Balken am Endwert und
+   * growBars() (utils/chart-motion.ts) - ohne ihn entsteht der Balken am Endwert und
    * diese Transition liefe nie. */
   transition: transform var(--duration-xl) var(--ease-out);
 }
@@ -2898,7 +2898,7 @@ button.budget-entry__title {
  * horizontal verzerren wuerde" - und sie las die Kausalitaet verkehrt herum:
  * das `none` war die Ursache, nicht die Randbedingung.
  *
- * Seit der Extraktion (utils/chart.js) bringt die geteilte Geometrie ihren
+ * Seit der Extraktion (utils/chart.ts) bringt die geteilte Geometrie ihren
  * linken Gutter mit, die Achse steht im Bild und traegt `.chart__axis` aus
  * panel.css - dieselbe wie die drei Charts der Gesundheit. Ein Halbwert-Label
  * mit halbtransparenter Hinterlegung, damit es die Gitterlinie ueberdeckt,

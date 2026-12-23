@@ -2581,7 +2581,7 @@
         "apiTokenNeverExpires": "Bez data vypršení",
         "apiTokenLastUsed": "Naposledy použito",
         "apiTokenNeverUsed": "Nikdy nepoužito",
-        "apiTokenScopeHint": "Zvolte, co smí token číst nebo měnit. Když je vypnuto, smí vše, co smí vybraná osoba.",
+        "apiTokenScopeHint": "Zvolte, co smí token číst nebo měnit. Nastavení vyhrazená administrátorům mu zůstanou uzavřená. Když je vypnuto, smí vše, co smí vybraná osoba.",
         "apiTokenScopeFull": "Plný přístup (bez omezení)",
         "apiTokenScopeLimit": "Omezit na vybrané moduly",
         "apiTokenScopeRead": "Číst",
@@ -4859,6 +4859,7 @@
         "contactLinkLabel": "Propojit s kontaktem",
         "contactLinkNone": "Žádný",
         "contactLinkHint": "Oba záznamy pak vedou jeden k druhému. Datum zůstává oddělené.",
+        "contactLinkHintFollows": "Datum se řídí kontaktem, dokud ho tady nezměníte.",
         "contactSuggestLabel": "Kontakt",
         "contactSuggestValue": "Kontakt se stejným jménem není propojený.",
         "linkContact": "Propojit",
@@ -5580,6 +5581,7 @@
             "deleteConfirmDetail": "Zmizí i všechny potvrzené dávky a vyhodnocení adherence se nadále počítá bez nich. Nic z toho se nedá obnovit.",
             "doseSaved": "Záznam aktualizován.",
             "doseError": "Záznam se nepodařilo uložit.",
+            "endDateInvalid": "Zadejte platné datum, nebo nechte pole prázdné.",
             "nameRequired": "Název je povinný.",
             "noMeds": "Zatím žádné léky.",
             "logTitle": "Protokol užívání",
@@ -5604,6 +5606,7 @@
                 "pending": "Nevyřízeno"
             },
             "badge": {
+                "ended": "Ukončeno",
                 "prn": "Dle potřeby",
                 "inactive": "Neaktivní"
             },
@@ -5613,6 +5616,8 @@
                 "out": "Prázdné"
             },
             "field": {
+                "endDate": "Užívat do",
+                "endDateHint": "Poslední den užívání. Potom už žádné dávky ani připomínky.",
                 "name": "Název",
                 "dosageText": "Dávka",
                 "form": "Forma",

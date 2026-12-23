@@ -2340,7 +2340,7 @@
         "apiTokenNeverExpires": "不過期",
         "apiTokenLastUsed": "上次使用",
         "apiTokenNeverUsed": "從未使用",
-        "apiTokenScopeHint": "選擇令牌可以讀取或變更的內容。關閉後，它可以做所選的人能做的一切。",
+        "apiTokenScopeHint": "選擇令牌可以讀取或變更的內容。此時，僅限管理員的設定仍不對它開放。關閉後，它可以做所選的人能做的一切。",
         "apiTokenScopeFull": "完全存取（不限制）",
         "apiTokenScopeLimit": "限制為所選模組",
         "apiTokenScopeRead": "讀取",
@@ -4000,6 +4000,7 @@
         "contactLinkLabel": "連結聯絡人",
         "contactLinkNone": "無",
         "contactLinkHint": "兩個項目將可互相跳轉。日期仍各自獨立。",
+        "contactLinkHintFollows": "在你於此處修改之前，日期會隨聯絡人更新。",
         "contactSuggestLabel": "聯絡人",
         "contactSuggestValue": "有一位同名聯絡人，但尚未連結。",
         "linkContact": "連結",
@@ -5439,6 +5440,7 @@
             "deleteConfirmDetail": "所有已確認的服藥記錄也會一併消失，依從性統計今後將不再計入這些資料。這些內容都無法恢復。",
             "doseSaved": "記錄已更新。",
             "doseError": "無法儲存記錄。",
+            "endDateInvalid": "請輸入有效日期或留空。",
             "nameRequired": "名稱為必填項。",
             "noMeds": "暫無藥物。",
             "logTitle": "服藥記錄",
@@ -5463,6 +5465,7 @@
                 "pending": "待處理"
             },
             "badge": {
+                "ended": "已結束",
                 "prn": "按需",
                 "inactive": "已停用"
             },
@@ -5472,6 +5475,8 @@
                 "out": "已用完"
             },
             "field": {
+                "endDate": "服用至",
+                "endDateHint": "服用的最後一天。之後不再有劑量或提醒。",
                 "name": "名稱",
                 "dosageText": "劑量",
                 "form": "劑型",

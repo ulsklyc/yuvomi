@@ -2340,7 +2340,7 @@
         "apiTokenNeverExpires": "Nessuna scadenza",
         "apiTokenLastUsed": "Ultimo utilizzo",
         "apiTokenNeverUsed": "Mai usato",
-        "apiTokenScopeHint": "Scegli cosa può leggere o modificare il token. Se disattivato, può fare tutto ciò che può la persona selezionata.",
+        "apiTokenScopeHint": "Scegli cosa può leggere o modificare il token. Le impostazioni riservate agli amministratori gli restano allora precluse. Se disattivato, può fare tutto ciò che può la persona selezionata.",
         "apiTokenScopeFull": "Accesso completo (nessuna restrizione)",
         "apiTokenScopeLimit": "Limita ai moduli selezionati",
         "apiTokenScopeRead": "Lettura",
@@ -4000,6 +4000,7 @@
         "contactLinkLabel": "Collega a un contatto",
         "contactLinkNone": "Nessuno",
         "contactLinkHint": "Le due voci rimandano così l’una all’altra. La data resta separata.",
+        "contactLinkHintFollows": "La data segue il contatto finché non la modifichi qui.",
         "contactSuggestLabel": "Contatto",
         "contactSuggestValue": "Un contatto ha lo stesso nome, ma non è collegato.",
         "linkContact": "Collega",
@@ -5439,6 +5440,7 @@
             "deleteConfirmDetail": "Spariscono anche tutte le assunzioni confermate e l'aderenza verrà calcolata senza di esse. Nulla di tutto questo può essere recuperato.",
             "doseSaved": "Voce aggiornata.",
             "doseError": "Impossibile salvare la voce.",
+            "endDateInvalid": "Inserisci una data valida o lascia il campo vuoto.",
             "nameRequired": "Il nome è obbligatorio.",
             "noMeds": "Ancora nessun farmaco.",
             "logTitle": "Registro assunzioni",
@@ -5463,6 +5465,7 @@
                 "pending": "In sospeso"
             },
             "badge": {
+                "ended": "Terminato",
                 "prn": "Al bisogno",
                 "inactive": "Inattivo"
             },
@@ -5472,6 +5475,8 @@
                 "out": "Esaurito"
             },
             "field": {
+                "endDate": "Assumere fino al",
+                "endDateHint": "L’ultimo giorno di assunzione. Dopo non ci sono più dosi né promemoria.",
                 "name": "Nome",
                 "dosageText": "Dose",
                 "form": "Forma",

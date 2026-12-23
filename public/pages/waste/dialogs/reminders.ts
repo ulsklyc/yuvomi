@@ -10,7 +10,7 @@ import { fieldDefault, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { formSwitchRowHtml } from '/components/toggle-row.ts';
 import { openModal, closeModal, captureModalContext, beginModalOpen, btnLoading } from '/components/modal.js';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 import { reportError } from '../data.ts';
 import type { ReminderSetting } from '../types.ts';
 import { dialogBody } from '../common.ts';

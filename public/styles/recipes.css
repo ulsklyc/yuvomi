@@ -222,7 +222,7 @@
  * Zwei Züge, beide mit derselben Container-Query wie der Vorrats-Stepper - die
  * maßgebliche Breite ist die der Zeile, nicht die des Fensters:
  *   1. Die drei Sekundäraktionen wandern in das geteilte Überlaufmenü
- *      (utils/popover-menu.js), MIT Labels. 152px → 48px.
+ *      (utils/popover-menu.ts), MIT Labels. 152px → 48px.
  *   2. Die Zutatenzahl rückt unter den Namen, damit er die Zeile allein hat.
  *
  * Danach: Textspalte 202px statt 98px, Namensbreite 186px statt 8px.
@@ -354,7 +354,7 @@
  * traegt das Verhaeltnis, das Bild fuellt ihn per `object-fit: cover` - es wird
  * beschnitten, nie gestaucht (ein Hochformat-Foto verliert oben und unten,
  * statt breitgezogen zu werden). Ohne Bild gibt es den Rahmen nicht
- * (utils/recipe-thumb.js), also auch keinen grauen Block. Auf breiter Flaeche
+ * (utils/recipe-thumb.ts), also auch keinen grauen Block. Auf breiter Flaeche
  * begrenzt, damit das Bild die Zutaten nicht aus dem ersten Bildschirm schiebt. */
 .recipe-detail__hero {
   aspect-ratio: 3 / 2;
@@ -536,7 +536,7 @@ button.recipe-detail__ingredient-match:hover {
 
 /* Herkunfts-Filter (Alle/Nativ/Mealie): Trigger im __actions-Slot des Kopfs
  * (nur sichtbar, wenn Mirror-Rezepte existieren, siehe renderSourceFilter()),
- * Panel über das geteilte .popover-menu (utils/popover-menu.js) - dieselbe
+ * Panel über das geteilte .popover-menu (utils/popover-menu.ts) - dieselbe
  * Behandlung wie „Lagerorte verwalten" im Vorrat, statt einer eigenen
  * Chip-Reihe, die auf schmalen Bildschirmen für drei Optionen eine ganze
  * Kopf-Zeile kostete (fast immer nur "Alle" aktiv). */
@@ -672,7 +672,7 @@ button.recipe-detail__ingredient-match:hover {
  * Liste + Detail (Breitenregel, Regime 2 - DESIGN.md)
  *
  * Ab der Schwelle steht das ausgewaehlte Rezept rechts in der Detailspalte
- * (utils/master-detail.js, Geometrie in layout.css `.split-view`). Die Zeile
+ * (utils/master-detail.ts, Geometrie in layout.css `.split-view`). Die Zeile
  * waehlt dort aus, statt aufzuklappen - also fallen Aufklapper und Chevron in
  * der Liste weg.
  *

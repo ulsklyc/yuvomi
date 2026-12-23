@@ -4,7 +4,7 @@
  *        Baum aus test/fake-dom.js, auf der Buehne aus test/overview-harness/stage.js
  *        (Globals, Timer, matchMedia nach Breite), mit der Netzschicht und den
  *        Haken des Loaders (test/test-browser-loader.mjs) und dem ECHTEN Baustein
- *        utils/master-detail.js. Gemessen wird in der Suite: was gezeichnet ist,
+ *        utils/master-detail.ts. Gemessen wird in der Suite: was gezeichnet ist,
  *        was ein Tipp oeffnet, was ein Speichern an den Server schickt.
  *
  * GRENZEN: Das Netz antwortet je Pfad aus `answers` (genauer Pfad zuerst, dann
@@ -22,7 +22,7 @@
  * Ausfuehren: keine eigene Suite - Helfer von test-contacts-page.js; sie
  * registriert test/test-browser-loader.mjs selbst.
  */
-import { setPermissions, clearPermissions } from '../public/permissions.js';
+import { setPermissions, clearPermissions } from '../public/permissions.ts';
 import { installGlobals, settle, stage, PlainEvent } from './overview-harness/stage.js';
 
 // Die Seite zieht Web Components mit, die zur Ladezeit von HTMLElement ableiten.
@@ -39,7 +39,7 @@ globalThis.customElements = globalThis.customElements ?? /** @type {any} */ ({ d
 export const contactRow = (over = {}) => ({
   id: 42, name: 'Dr. Anna Weber', first_name: 'Anna', last_name: 'Weber', category: 'doctor',
   phone: '+49 231 4452210', email: 'praxis@example.org', address: null, notes: null,
-  birthday: null, birthday_id: null, family_user_id: null, has_photo: 0,
+  birthday: null, birthday_id: null, family_user_id: null, family_active: 0, has_photo: 0,
   phones: [], emails: [],
   ...over,
 });
@@ -172,7 +172,7 @@ export async function renderContacts({
     __apiStub: apiStub,
     __openModal: (/** @type {any} */ opts) => {
       opened.push(opts);
-      // Das Filterblatt (utils/filter-sheet.js) sucht sein Panel gleich nach dem Oeffnen.
+      // Das Filterblatt (utils/filter-sheet.ts) sucht sein Panel gleich nach dem Oeffnen.
       if (typeof opts?.content === 'string') {
         s.doc.querySelector('#shared-modal-overlay')?.remove();
         s.doc.body.insertAdjacentHTML('beforeend', `<div class="modal-overlay" id="shared-modal-overlay"><div class="modal-panel">${opts.content}</div></div>`);

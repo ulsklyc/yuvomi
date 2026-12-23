@@ -23,9 +23,9 @@ the guarantees are what did not change:
    an exact version in `package.json` and `package-lock.json` (`.npmrc` sets `save-exact`),
    listed in `IMPORTED_PACKAGES` in `test/test-vendor-policy.js`, and its license appears in
    the generated `dist/THIRD-PARTY-NOTICES.txt`. Open an issue before adding one: it ends up
-   in every household's browser. The four hand copies under `public/vendor/` (PDF.js,
-   SortableJS, libphonenumber) and `public/lucide.min.js` stay until phase 4 of the
-   architecture roadmap moves them.
+   in every household's browser. The two remaining hand copies, PDF.js under
+   `public/vendor/` and `public/lucide.min.js`, stay until phase 4 of the architecture
+   roadmap moves them.
 4. **Markup is the DOM.** Pages build their markup with `insertAdjacentHTML`,
    `replaceChildren()` and the DOM API, and user data goes through `esc()`; a page or component may
    instead draw with lit-html templates, which bind values without a markup string
@@ -347,7 +347,7 @@ server/
   utils/               # Small helpers without business logic (time zone, HTTP client, secrets)
 public/                  # The source of the web app (what you edit)
   index.html           # SPA shell (single entry point)
-  router.js            # Client-side History API router
+  router.ts            # Client-side History API router
   api.js               # Fetch wrapper (auth, CSRF, error handling); a facade, see Build
   styles/
     tokens.css         # Design tokens - all colors, radii, shadows, fonts

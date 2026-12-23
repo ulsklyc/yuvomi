@@ -172,15 +172,7 @@ test('ein zu grosser Diff wird an einer Zeilengrenze gekuerzt, nie mitten in ein
   // Rest ging als ungueltiges UTF-8 an `jq --rawfile`.
   const gefangen = workflow.match(/# KUERZUNG-ANFANG\n([\s\S]*?)\n\s*# KUERZUNG-ENDE/)?.[1];
   assert.ok(gefangen, 'Kuerzung nicht gefunden');
-  // Das Zitat kommt aus dem rohen YAML, die Zeilen tragen also den Einzug, den der
-  // `run: |`-Block in der Datei hat. bash lasst ihn durch, `python3 -c` nicht: es
-  // lehnt Code mit eingerueckter erster Anweisung mit `IndentationError` ab. Mit dem
-  // kleinsten gemeinsamen Einzug streicht, fuehrt bash denselben Schnipsel aus (vor
-  // dem Streichen exit != 0, danach exit 0.) Der Block-Einzug ist YAML-Form, nicht
-  // Teil des Befehls; hier ist er der Grund, warum das Zitat an pythons Syntax scheitert.
-  const zeilen = gefangen.split('\n');
-  const einzug = Math.min(...zeilen.filter((z) => z.trim() !== '').map((z) => z.length - z.trimStart().length));
-  const kuerzung = zeilen.map((z) => z.slice(einzug)).join('\n');
+  const kuerzung = dedent(gefangen);
   try {
     execFileSync('bash', ['--version'], { stdio: 'ignore' });
   } catch {
@@ -300,6 +292,17 @@ test('die Antwort kommt gestreamt, eine lange Denkphase laeuft nicht ins Zeitlim
 });
 
 /**
+ * Removes the common leading indentation of a YAML `run: |` slice so embedded
+ * `python3 -c` snippets parse cleanly outside the workflow file.
+ * @param {string} text
+ */
+function dedent(text) {
+  const zeilen = text.split('\n');
+  const einzug = Math.min(...zeilen.filter((z) => z.trim() !== '').map((z) => z.length - z.trimStart().length));
+  return zeilen.map((z) => z.slice(einzug)).join('\n');
+}
+
+/**
  * Fuehrt den Diff-Schritt (DIFF-ANFANG..DIFF-ENDE) mit einem gestellten `gh`
  * aus: `gh pr diff` liefert `diff` oder scheitert mit `diffFehler`, `gh api`
  * liefert die Dateiliste als JSON-Zeilen, `gh api .../compare/...` die
@@ -340,7 +343,7 @@ function diffSchritt({ diff = '', diffFehler = '', dateien = [], geaendert = dat
   }`;
   let ok = true;
   try {
-    execFileSync('bash', ['-euo', 'pipefail', '-c', `${gh}\n${skript}`], {
+    execFileSync('bash', ['-euo', 'pipefail', '-c', `${gh}\n${dedent(skript)}`], {
       env: { ...process.env, RUNNER_TEMP: dir, GITHUB_OUTPUT: join(dir, 'out'), REPO: 'o/r', PR: '7' },
       stdio: 'ignore',
     });
@@ -478,4 +481,183 @@ test('ein teilweise geprueftes Review sagt es im Prompt und in der Kopfzeile (#3
   assert.match(gekuerzt, /geprueft sind 2 von 7 Dateien/);
   assert.doesNotMatch(gekuerzt, /test\/fixtures/);
   assert.match(review('yes', 'yes'), /196 Dateien nicht im Diff\nDer Diff ist nach 200000 Bytes abgeschnitten/);
+});
+
+test('ein grosser Diff ueber 200000 Bytes ohne 406 filtert test/fixtures/ vor dem Schnitt (#3287)', (t) => {
+  try {
+    execFileSync('bash', ['--version'], { stdio: 'ignore' });
+    execFileSync('jq', ['--version'], { stdio: 'ignore' });
+    execFileSync('python3', ['--version'], { stdio: 'ignore' });
+  } catch {
+    t.skip('bash, jq oder python3 ist nicht installiert');
+    return;
+  }
+  const bigLine = (/** @type {string} */ tag) => `+${tag}${'x'.repeat(120_000)}\n`;
+  const fixtureDiff = [
+    'diff --git a/test/fixtures/page-computed-style/contacts.styles b/test/fixtures/page-computed-style/contacts.styles',
+    'new file mode 100644',
+    '--- /dev/null',
+    '+++ b/test/fixtures/page-computed-style/contacts.styles',
+    '@@ -0,0 +1 @@',
+    bigLine('STYLE_FIXTURE_'),
+    'diff --git a/test/fixtures/page-golden/contacts.html b/test/fixtures/page-golden/contacts.html',
+    'new file mode 100644',
+    '--- /dev/null',
+    '+++ b/test/fixtures/page-golden/contacts.html',
+    '@@ -0,0 +1 @@',
+    bigLine('HTML_FIXTURE_'),
+    'diff --git a/test/page-golden/contacts.js b/test/page-golden/contacts.js',
+    'new file mode 100644',
+    '--- /dev/null',
+    '+++ b/test/page-golden/contacts.js',
+    '@@ -0,0 +1 @@',
+    '+CODE_FILE_MARKER\n',
+  ].join('\n');
+
+  const gefiltert = diffSchritt({ diff: fixtureDiff, geaendert: 3 });
+  assert.equal(gefiltert.ok, true);
+  assert.match(gefiltert.out, /^teilweise=yes$/m);
+  assert.match(gefiltert.patch, /CODE_FILE_MARKER/);
+  assert.doesNotMatch(gefiltert.patch, /STYLE_FIXTURE_|HTML_FIXTURE_/);
+  assert.ok(Buffer.byteLength(gefiltert.patch) <= 200_000);
+  assert.match(gefiltert.teil, /200000 Bytes/);
+  assert.match(gefiltert.teil, /test\/fixtures\/: 2 Datei\(en\) nicht im Diff \(erzeugte Fixtures\)\./);
+
+  const kleinDiff = [
+    'diff --git a/test/fixtures/lint/sample.js b/test/fixtures/lint/sample.js',
+    '--- a/test/fixtures/lint/sample.js',
+    '+++ b/test/fixtures/lint/sample.js',
+    '@@ -1 +1 @@',
+    '-old\n+new',
+    'diff --git a/server/a.js b/server/a.js',
+    '--- a/server/a.js',
+    '+++ b/server/a.js',
+    '@@ -1 +1 @@',
+    '-a\n+b\n',
+  ].join('\n');
+  const klein = diffSchritt({ diff: kleinDiff, geaendert: 2 });
+  assert.equal(klein.ok, true);
+  assert.match(klein.out, /^teilweise=no$/m);
+  assert.equal(klein.patch, kleinDiff);
+  assert.equal(klein.teil, '');
+
+  const kantenDiff = [
+    'diff --git a/test/fixtures/deleted.json b/test/fixtures/deleted.json',
+    'deleted file mode 100644',
+    '--- a/test/fixtures/deleted.json',
+    '+++ /dev/null',
+    '@@ -1 +0,0 @@',
+    `-${'d'.repeat(210_000)}`,
+    'diff --git a/server/old.json b/test/fixtures/moved-in.json',
+    'similarity index 90%',
+    'rename from server/old.json',
+    'rename to test/fixtures/moved-in.json',
+    '--- a/server/old.json',
+    '+++ b/test/fixtures/moved-in.json',
+    '@@ -1 +1 @@',
+    '-OLD\n+MOVED_IN',
+    'diff --git a/test/fixtures/src.js b/server/src.js',
+    'similarity index 90%',
+    'rename from test/fixtures/src.js',
+    'rename to server/src.js',
+    '--- a/test/fixtures/src.js',
+    '+++ b/server/src.js',
+    '@@ -1 +1 @@',
+    '-OLD\n+MOVED_OUT_KEPT',
+    'diff --git a/test/fixtures-extra/keep.js b/test/fixtures-extra/keep.js',
+    '--- a/test/fixtures-extra/keep.js',
+    '+++ b/test/fixtures-extra/keep.js',
+    '@@ -1 +1 @@',
+    '-x\n+EXTRA_KEPT',
+    'diff --git a/test/fixtures/img.png b/test/fixtures/img.png',
+    'Binary files a/test/fixtures/img.png and b/test/fixtures/img.png differ',
+    'diff --git a/server/a b/test/fixtures/fake.png b/server/a b/test/fixtures/fake.png',
+    'Binary files a/server/a b/test/fixtures/fake.png and b/server/a b/test/fixtures/fake.png differ',
+    'diff --git "a/test/fixtures/\\303\\244.json" "b/test/fixtures/\\303\\244.json"',
+    'new file mode 100644',
+    '--- /dev/null',
+    '+++ "b/test/fixtures/\\303\\244.json"',
+    '@@ -0,0 +1 @@',
+    '+QUOTED_FIXTURE',
+    'diff --git a/server/p.json b/test/fixtures/pure.json',
+    'similarity index 100%',
+    'rename from server/p.json',
+    'rename to test/fixtures/pure.json',
+    'diff --git a/test/fixtures/out.js b/server/out.js',
+    'similarity index 100%',
+    'rename from test/fixtures/out.js',
+    'rename to server/out.js\n',
+  ].join('\n');
+  const kanten = diffSchritt({ diff: kantenDiff, geaendert: 9 });
+  assert.equal(kanten.ok, true);
+  assert.match(kanten.out, /^teilweise=yes$/m);
+  assert.match(kanten.teil, /test\/fixtures\/: 5 Datei\(en\) nicht im Diff/);
+  assert.doesNotMatch(kanten.patch, /MOVED_IN|QUOTED_FIXTURE|deleted\.json|img\.png|pure\.json/);
+  assert.match(kanten.patch, /MOVED_OUT_KEPT/);
+  assert.match(kanten.patch, /EXTRA_KEPT/);
+  assert.match(kanten.patch, /server\/a b\/test\/fixtures\/fake\.png/);
+  assert.match(kanten.patch, /rename to server\/out\.js/);
+
+  const nurCodeGross = [
+    'diff --git a/server/big.js b/server/big.js',
+    '--- a/server/big.js',
+    '+++ b/server/big.js',
+    '@@ -1 +1 @@',
+    `+${'c'.repeat(210_000)}\n`,
+  ].join('\n');
+  const ohneFixtures = diffSchritt({ diff: nurCodeGross, geaendert: 1 });
+  assert.equal(ohneFixtures.ok, true);
+  assert.match(ohneFixtures.out, /^teilweise=no$/m);
+  assert.equal(ohneFixtures.patch, nurCodeGross);
+
+  const nurFixturesGross = [
+    'diff --git a/test/fixtures/only.html b/test/fixtures/only.html',
+    'new file mode 100644',
+    '--- /dev/null',
+    '+++ b/test/fixtures/only.html',
+    '@@ -0,0 +1 @@',
+    `+${'f'.repeat(210_000)}\n`,
+  ].join('\n');
+  const nurFixtures = diffSchritt({ diff: nurFixturesGross, geaendert: 1 });
+  assert.equal(nurFixtures.ok, true);
+  assert.match(nurFixtures.out, /^teilweise=yes$/m);
+  assert.equal(nurFixtures.patch, '');
+  assert.match(nurFixtures.teil, /test\/fixtures\/: 1 Datei\(en\) nicht im Diff/);
+
+  const diffBlock = dedent(workflow.match(/# DIFF-ANFANG\n([\s\S]*?)\n\s*# DIFF-ENDE/)?.[1] ?? '');
+  const kuerzungBlock = dedent(workflow.match(/# KUERZUNG-ANFANG\n([\s\S]*?)\n\s*# KUERZUNG-ENDE/)?.[1] ?? '');
+  const kopfBlock = dedent(workflow.match(/# KOPF-ANFANG\n([\s\S]*?)\n\s*# KOPF-ENDE/)?.[1] ?? '');
+  const runPipe = (/** @type {string} */ diff, /** @type {number} */ changedFiles) => {
+    const dir = tempDir('yuvomi-mistral-pipe-');
+    writeFileSync(join(dir, 'pr.json'), JSON.stringify({ changedFiles, headRefOid: '0123456789abcdef', baseRefOid: 'main1' }));
+    writeFileSync(join(dir, 'diff.ok'), diff);
+    writeFileSync(join(dir, 'out'), '');
+    const gh = `gh() { cat "$RUNNER_TEMP/diff.ok"; }`;
+    execFileSync('bash', ['-euo', 'pipefail', '-c', `${gh}\n${diffBlock}\n${kuerzungBlock}\nTEILWEISE="$teilweise" ABGESCHNITTEN="$abgeschnitten" text='Befund A'\n${kopfBlock}\nprintf 'abgeschnitten=%s\\nteilweise=%s\\n' "$abgeschnitten" "$teilweise" >> "$GITHUB_OUTPUT"`], {
+      env: { ...process.env, RUNNER_TEMP: dir, GITHUB_OUTPUT: join(dir, 'out'), REPO: 'o/r', PR: '7', MISTRAL_MODELL: 'm' },
+      stdio: 'ignore',
+    });
+    return {
+      review: readFileSync(join(dir, 'review.md'), 'utf8'),
+      out: readFileSync(join(dir, 'out'), 'utf8'),
+      patch: readFileSync(join(dir, 'diff.patch'), 'utf8'),
+    };
+  };
+
+  const e2eFixtures = runPipe(fixtureDiff, 3);
+  assert.match(e2eFixtures.out, /^abgeschnitten=no$/m);
+  assert.match(e2eFixtures.out, /^teilweise=yes$/m);
+  assert.match(e2eFixtures.patch, /CODE_FILE_MARKER/);
+  assert.match(e2eFixtures.review, /^#### Mistral Code Review \(m, Commit `0123456789ab`\) - teilweise geprueft\n/);
+  assert.match(e2eFixtures.review, /test\/fixtures\/: 2 Datei\(en\) nicht im Diff \(erzeugte Fixtures\)\./);
+
+  const beideGross = `${fixtureDiff}${nurCodeGross}`;
+  const e2eBeide = runPipe(beideGross, 4);
+  assert.match(e2eBeide.out, /^abgeschnitten=yes$/m);
+  assert.match(e2eBeide.out, /^teilweise=yes$/m);
+  assert.match(e2eBeide.patch, /CODE_FILE_MARKER/);
+  assert.doesNotMatch(e2eBeide.patch, /STYLE_FIXTURE_|HTML_FIXTURE_/);
+  assert.match(e2eBeide.review, /^#### Mistral Code Review \(m, Commit `0123456789ab`\) - teilweise geprueft\n/);
+  assert.match(e2eBeide.review, /test\/fixtures\/: 2 Datei\(en\) nicht im Diff \(erzeugte Fixtures\)\./);
+  assert.match(e2eBeide.review, /Der Diff ist nach 200000 Bytes abgeschnitten; geprueft sind 2 von 4 Dateien/);
 });

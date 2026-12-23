@@ -17,7 +17,7 @@ import assert from 'node:assert/strict';
 import { withBudget, entryRow, accountRow, settle, typeSearch, META } from './budget-harness.js';
 import { FakeElement } from './fake-dom.js';
 import { stylesheet, token, hasState, DESKTOP, PHONE } from './css-cascade.js';
-import { setPermissions } from '../public/permissions.js';
+import { setPermissions } from '../public/permissions.ts';
 import { mountedMarkup } from './lit-markup.js';
 import { fitMetricLeads } from '../public/utils/metric-card.ts';
 

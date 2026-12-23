@@ -7,13 +7,13 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { register } from 'node:module';
 import {
   FIRST_STEPS, startFirstSteps, markFirstStep, dismissFirstSteps, firstStepsModel, firstStepsHtml, firstStepsActive,
-} from '../public/utils/first-steps.js';
+} from '../public/utils/first-steps.ts';
 import { parseHtml, select, sheet } from './css-cascade.js';
 import { renderOverview } from './overview-harness/index.js';
+import { routerSource } from './page-files.js';
 
 register('./test-browser-loader.mjs', import.meta.url);
 
@@ -176,12 +176,12 @@ test('Karte: ihre Flaeche ist die Kartenflaeche der App', () => {
   assert.equal(css.value(card, 'background-color'), css.resolve('var(--color-surface)'));
 });
 
-// Die Hilfe bietet den Rundgang erneut an. router.js laesst sich nicht
+// Die Hilfe bietet den Rundgang erneut an. router.ts laesst sich nicht
 // importieren (siehe test/router-navigate-harness.js), showHelpModal() hat
 // keinen Ausgang: bis dahin bleibt hier der Text-Leser. Die Seite der
 // Uebersicht, die den Wunsch einloest, misst der Test oben.
 test('Hilfe: der Knopf merkt den Wunsch zum Rundgang und fuehrt zur Uebersicht', () => {
-  const router = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
+  const router = routerSource();
   const help = router.slice(router.indexOf('function showHelpModal()'), router.indexOf('function showHelpModal()') + 6000);
   assert.match(help, /data-help-tour/);
   assert.match(help, /sessionStorage\.setItem\('yuvomi-replay-tour', '1'\)/);

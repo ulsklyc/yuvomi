@@ -50,7 +50,7 @@ if (!globalThis.navigator?.pdfViewerEnabled) {
   Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { pdfViewerEnabled: true, onLine: true } });
 }
 
-const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
 const { __test: inventory } = await import('../public/pages/inventory/index.ts');
 const { __test: documents, render: renderDocuments } = await import('../public/pages/documents/index.ts');
 /** @typedef {Parameters<typeof documents.saveDocument>[2]} FolderUploadPanel */

@@ -77,9 +77,9 @@ globalThis.customElements = globalThis.customElements ?? { define() {}, get() {}
 const { installMiniDom } = await import('./mini-dom.js');
 const miniDomAbraeumen = installMiniDom();
 
-const { setPermissions, clearPermissions } = await import('../public/permissions.js');
-const { canEditTaskDefinition } = await import('../public/utils/task-fields.js');
-const { __test: detail } = await import('../public/components/task-detail.js');
+const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
+const { canEditTaskDefinition } = await import('../public/utils/task-fields.ts');
+const { __test: detail } = await import('../public/components/task-detail.ts');
 const { renderMarkdownLight } = await import('../public/utils/html.ts');
 const { __test: tasks } = await import('../public/pages/tasks/index.ts');
 // The test hooks take partial rows on purpose, as they did when the page was untyped JS; the parts themselves are typed.
@@ -422,7 +422,7 @@ test('der Kaskadenloeser selbst: Zustands-Suffix und :not() zaehlen mit', () => 
 });
 
 // R18: die Quittung haengt gar nicht mehr am Stylesheet. `acknowledgeCheck`
-// (utils/ux.js) startet sie im Klick-Handler des Knopfs; das Zeichen ist ein
+// (utils/tactile.ts) startet sie im Klick-Handler des Knopfs; das Zeichen ist ein
 // `span` ohne `data-action` und erreicht den Handler nie. KEINE Kombination der
 // Zustandsklassen traegt eine Animation - gemessen an jeder gezeichneten Form
 // (Knopf, Zeichen mit Leserecht und am Display, erledigt und offen) in
@@ -2093,7 +2093,7 @@ const kontakt = (over = {}) => ({
  * erreicht ... nicht"). Das Menue war ein Eigenbau: `role="menu"` ohne
  * `aria-haspopup`/`aria-expanded` am Ausloeser und ohne Pfeiltasten - Sam
  * hoerte "Menue", und nichts davon hielt. Der Kanon-Baustein
- * (utils/popover-menu.js) bringt Semantik UND Bedienung mit; hier wird
+ * (utils/popover-menu.ts) bringt Semantik UND Bedienung mit; hier wird
  * gemessen, dass die Zeile ihn nimmt, und dass die lesenden Eintraege als
  * Aktionen weiter an ihrem Ziel ankommen.
  */
@@ -2512,7 +2512,7 @@ test('Geburtstagszeile mit `calendar: read`: beide Handlungen weg, die Auskunft 
     // Nichts davon war ein Zustand, der ohne die Knoepfe unlesbar wuerde - die
     // Zeile traegt ihre Auskunft selbst, und sie ist wirklich gerendert.
     assert.match(html, /Oma Erna/);
-    assert.match(html, /in 12 Tagen/, 'der Abstand bleibt (R23: utils/date-format.js)');
+    assert.match(html, /in 12 Tagen/, 'der Abstand bleibt (R23: utils/date-format.ts)');
     assert.match(html, /birthdays\.turnsAge/);
     assert.match(html, /Mag Kuchen/);
     assert.match(html, /data-id="9"/);
@@ -2857,7 +2857,7 @@ async function geburtstagSpeichern(eintrag, { mode = 'edit', bedienen = async ()
     '#bd-photo': editorElement(),
     '#bd-remove-photo': editorElement(),
     '#bd-birth-date': editorElement({ value: eintrag.birth_date }),
-    // "Jahr unbekannt" (#2095, utils/birth-date.js): Haken, Monat, Tag.
+    // "Jahr unbekannt" (#2095, utils/birth-date.ts): Haken, Monat, Tag.
     '#bd-birth-date-yearless': editorElement({ hidden: true }),
     '#bd-birth-date-month': editorElement(),
     '#bd-birth-date-day': editorElement(),
@@ -2961,9 +2961,11 @@ test('Jahr unbekannt: der Editor schickt Monat, Tag und die Marke (#2095)', asyn
   assert.equal(ohneJahr.body.year_unknown, true);
   assert.equal(ohneJahr.body.birth_date, '2000-07-18');
 
-  const mitJahr = await geburtstagSpeichern(geburtstag());
+  const mitJahr = await geburtstagSpeichern(geburtstag(), {
+    bedienen: /** @type {any} */ (async (/** @type {any} */ el) => { el['#bd-birth-date'].value = '1950-04-04'; }),
+  });
   assert.equal(mitJahr.body.year_unknown, false);
-  assert.equal(mitJahr.body.birth_date, '1950-04-03');
+  assert.equal(mitJahr.body.birth_date, '1950-04-04');
 
   const { gesendet, toasts, felder } = await geburtstagSpeichern(geburtstag(), {
     roh: true,
@@ -2976,6 +2978,34 @@ test('Jahr unbekannt: der Editor schickt Monat, Tag und die Marke (#2095)', asyn
   // R23 (D8): der Fehler steht am Feld, nicht als Toast.
   assert.deepEqual(felder, [{ feld: '#bd-birth-date-month', text: 'birthdays.yearlessIncomplete' }], JSON.stringify({ felder, toasts }));
   assert.deepEqual(toasts, []);
+});
+
+// #2124: aendert sich das Datum am Kontakt, waehrend der Dialog offen ist, darf
+// eine Notiz es nicht zuruecksetzen - der Server saehe ein von Hand gesetztes
+// Datum und beendete das Folgen.
+test('#2124: das Datum geht nur mit, wenn es im Dialog geaendert wurde', async () => {
+  const notiz = await geburtstagSpeichern(geburtstag(), {
+    bedienen: /** @type {any} */ (async (/** @type {any} */ el) => { el['#bd-notes'].value = 'Kuchen'; }),
+  });
+  assert.equal(notiz.body.notes, 'Kuchen');
+  assert.equal('birth_date' in notiz.body, false);
+  assert.equal('year_unknown' in notiz.body, false);
+
+  const ohneJahr = /** @type {any} */ (geburtstag({ birth_date: '2000-04-03', year_unknown: 1 }));
+  const haken = async (/** @type {any} */ el) => {
+    el['#bd-birth-date-year-unknown'].checked = true;
+    el['#bd-birth-date-month'].value = '04';
+    el['#bd-birth-date-day'].value = '03';
+  };
+  const gleich = await geburtstagSpeichern(ohneJahr, { bedienen: /** @type {any} */ (haken) });
+  assert.equal('birth_date' in gleich.body || 'year_unknown' in gleich.body, false, 'ohne Jahr, unveraendert');
+
+  // Nur der Haken: beide Felder zusammen, der Server braucht das Jahr dazu.
+  const { body } = await geburtstagSpeichern(ohneJahr);
+  assert.deepEqual([body.birth_date, body.year_unknown], ['2000-04-03', false]);
+
+  const neu = await geburtstagSpeichern(geburtstag(), { mode: 'create' });
+  assert.deepEqual([neu.body.birth_date, neu.body.year_unknown], ['1950-04-03', false], 'ein neuer schickt beides immer');
 });
 
 test('Geburtstag: Name und Datum sind Pflicht, der Fehler steht am Feld (R23, D8)', async () => {
@@ -4482,7 +4512,7 @@ const LAYOUT_CSS = readFileSync(new URL('../public/styles/layout.css', import.me
  * ohne diese Spur liefe „bei read haengt nichts" ins Leere.
  */
 // Die Aufgabenliste verdrahtet seit R16 den Wisch; dessen einmaliger Hinweis
-// (`maybeShowSwipeHint`, utils/swipe-row.js) liest den Pfad der Seite.
+// (`maybeShowSwipeHint`, utils/swipe-row.ts) liest den Pfad der Seite.
 globalThis.location = globalThis.location ?? { pathname: '/housekeeping' };
 
 function hkContainer() {
@@ -5695,7 +5725,7 @@ test('Kanon R5: Aufgabenkarte nennt die Aufgabe an Bearbeiten, Ablegen und Teila
 });
 
 test('Kanon R5: "Teilaufgabe hinzufuegen" traegt kein "+" im Text - beide Knoepfe bringen das Plus-Icon mit', async () => {
-  // In der Detailansicht (task-detail.js) stand das Icon neben einem Text, der
+  // In der Detailansicht (task-detail.ts) stand das Icon neben einem Text, der
   // selbst mit "+ " begann: "+ + Teilaufgabe hinzufuegen".
   const { readdirSync, readFileSync } = await import('node:fs');
   const dir = new URL('../public/locales/', import.meta.url);
@@ -5823,7 +5853,7 @@ function schalterKnoten(attrs = {}) {
 
 test('R8 H14: Kontakt-Auswahl ist ein Knopf mit Auswahlkreis und Objektnamen, keine native Checkbox', async () => {
   const vorher = { mode: contacts.state.selectMode, sel: new Set(contacts.state.selected) };
-  // Der Tipp malt die Bulk-Pille (utils/bulk-pill.js liest `document`). Ohne
+  // Der Tipp malt die Bulk-Pille (utils/bulk-pill.ts liest `document`). Ohne
   // eigenes document hing der Test davon ab, ob ein frueherer Test eines
   // liegen liess: im vollen Lauf gruen, einzeln und in der CI rot. Ohne
   // Shell-Schicht (getElementById -> null) malt die Pille nichts.

@@ -2,7 +2,7 @@
  * Modul: Kontakte als Programm (Phase 4, Kontakte PR 3).
  * Zweck: Die echte `render()` aus public/pages/contacts/index.ts zeichnet in den
  *        Baum aus test/fake-dom.js (test/contacts-harness.js), mit dem ECHTEN
- *        Baustein utils/master-detail.js. Gemessen wird, was die Seite tut:
+ *        Baustein utils/master-detail.ts. Gemessen wird, was die Seite tut:
  *        welche Zeile die Spalte fuellt und was ein Neuaufbau der Liste mit
  *        ihr macht, was ein Deep-Link mit einem gemerkten Filter macht, wann die
  *        Chipreihe zum Filterknopf wird, was ein Speichern an den Server schickt
@@ -227,6 +227,38 @@ test('Auswahlmodus: das Menue tritt ab und bekommt beim Verlassen den Fokus - er
     await tap('#contacts-select-cancel');
     assert.deepEqual(selectingAtFocus, [false], 'erst die Klasse, dann der Fokus - ein ausgeblendeter Knopf nimmt keinen');
     assert.equal(doc.activeElement, tools);
+  });
+});
+
+test('Loeschen: der Kontakt eines Ehemaligen bietet es ueberall an, der eines aktiven Mitglieds nirgends (#3402)', async () => {
+  const contacts = [
+    contactRow({ id: 1, name: 'Aktiv', category: 'family', family_user_id: 11, family_active: 1 }),
+    contactRow({ id: 2, name: 'Ehemalig', category: 'family', family_user_id: 12, family_active: 0 }),
+    contactRow({ id: 3, name: 'Ohne Angabe', category: 'family', family_user_id: 13, family_active: undefined }),
+    contactRow({ id: 4, name: 'Ohne Konto', category: 'family' }),
+  ];
+  const deletable = ['2', '4'];
+  await withContacts({ contacts }, async ({ container, sheets, tap }) => {
+    const { buildContactForm } = await import('../public/pages/contacts/dialogs/contact-form.ts');
+    for (const c of contacts) {
+      const may = deletable.includes(String(c.id));
+      const row = at(container, `.contact-item[data-id="${c.id}"]`);
+      assert.equal(Boolean(row.querySelector('[data-action="delete"]')), may, `Zeilenmenue: ${c.name}`);
+      // Die erste Zeile kann schon ausgewaehlt sein, darum ueber den Schluessel.
+      await tap(`.contact-item[data-id="${c.id}"] [data-open]`);
+      const shown = sheets.findLast((s) => s.key === `contact:${c.id}`);
+      const actions = /** @type {{ id: string }[]} */ (shown?.actions ?? []);
+      assert.ok(actions.length > 0, 'die Leseansicht hat Aktionen');
+      assert.equal(actions.some((a) => a.id === 'contact-detail-delete'), may, `Leseansicht: ${c.name}`);
+      const form = markupOf(buildContactForm({ mode: 'edit', contact: /** @type {any} */ (c) }).content);
+      assert.equal(form.includes('id="cm-delete"'), may, `Formular: ${c.name}`);
+    }
+    await tap('#contacts-tools-menu [data-action="select-mode"]');
+    const free = [...container.querySelectorAll('[data-select]')].filter((b) => !b.hasAttribute('disabled'));
+    assert.deepEqual(free.map((b) => b.getAttribute('data-select')).sort(), deletable, 'waehlbar');
+    await tap('.selection-pane__action');
+    const on = [...container.querySelectorAll('.select-circle--on')].map((b) => b.getAttribute('data-select')).sort();
+    assert.deepEqual(on, deletable, 'Alle auswaehlen');
   });
 });
 

@@ -2494,7 +2494,7 @@
         "apiTokenNeverExpires": "Ingen utløpsdato",
         "apiTokenLastUsed": "Sist brukt",
         "apiTokenNeverUsed": "Aldri brukt",
-        "apiTokenScopeHint": "Velg hva tokenet kan lese eller endre. Når det er av, kan det gjøre alt den valgte personen kan.",
+        "apiTokenScopeHint": "Velg hva tokenet kan lese eller endre. Innstillinger som er forbeholdt administratorer, forblir da stengt for det. Når det er av, kan det gjøre alt den valgte personen kan.",
         "apiTokenScopeFull": "Full tilgang (uten avgrensning)",
         "apiTokenScopeLimit": "Begrens til valgte moduler",
         "apiTokenScopeRead": "Les",
@@ -3941,6 +3941,7 @@
         "contactLinkLabel": "Koble til kontakt",
         "contactLinkNone": "Ingen",
         "contactLinkHint": "Da leder begge oppføringene til hverandre. Datoen holdes atskilt.",
+        "contactLinkHintFollows": "Datoen følger kontakten til du endrer den her.",
         "contactSuggestLabel": "Kontakt",
         "contactSuggestValue": "En kontakt har samme navn, men er ikke koblet.",
         "linkContact": "Koble",
@@ -5439,6 +5440,7 @@
             "deleteConfirmDetail": "Alle bekreftede doser vil bli fjernet, og etterlevelsesdata vil bli beregnet uten disse fra nå av. Ingenting kan gjenopprettes.",
             "doseSaved": "Oppføring oppdatert.",
             "doseError": "Oppføring kunne ikke lagres.",
+            "endDateInvalid": "Skriv inn en gyldig dato, eller la feltet stå tomt.",
             "nameRequired": "Navn er påkrevd.",
             "noMeds": "Ingen medisiner ennå.",
             "logTitle": "Inntakslogg",
@@ -5463,6 +5465,7 @@
                 "pending": "Åpen"
             },
             "badge": {
+                "ended": "Avsluttet",
                 "prn": "Ved behov",
                 "inactive": "Inaktiv"
             },
@@ -5472,6 +5475,8 @@
                 "out": "Tom"
             },
             "field": {
+                "endDate": "Tas til og med",
+                "endDateHint": "Siste dag den tas. Deretter ingen doser eller påminnelser.",
                 "name": "Navn",
                 "dosageText": "Dosering",
                 "form": "Form",

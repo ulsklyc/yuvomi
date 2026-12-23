@@ -407,7 +407,7 @@ tasks move into them, and Housekeeping keeps the helper side (#787). The first s
   switch off; it does not own the rows.
 - **The same move elsewhere:** cycle reminders (migration 177) anchor to
   `cycle_reminder_anchors` for a stable reminder id, but reuse `predictCycle()` from
-  `public/shared/health-cycle.js` rather than keeping a second copy of the prediction maths.
+  `public/shared/health-cycle/` rather than keeping a second copy of the prediction maths.
 
 ### What counts as undoing it
 
@@ -643,7 +643,7 @@ which nothing would bound.
   84), `inventory_categories` (143), `subscription_categories` and `subscription_payment_methods`
   (170). A rename clears `label_key` in `server/routes/tasks/categories.ts`, `server/routes/contacts.js`,
   `server/routes/inventory/categories.js` and `server/routes/subscriptions.js`, and the pages read
-  `label_key ? t(label_key) : name`, for instance `public/utils/task-fields.js`.
+  `label_key ? t(label_key) : name`, for instance `public/utils/task-fields.ts`.
 - The fixed key beside the pair, where there is one: `key` in the three category tables,
   `budget_subcategory_key` on the subscription categories. The payment methods have none.
 - The identity half alone: `family_document_folders.module_key`, resolved by `ensureModuleFolder()`
@@ -1183,7 +1183,7 @@ grids, and the problem D6 solved - a head that never moved - is solved by the he
   architecture (`public/utils/ux.js`). On a phone the tools are the last head row, under the tabs:
   next to the large title the name kept 125 of 184px, and above the tabs they would have moved the
   tabs on every switch to a tab without tools.
-- `scrollGridToNow()` in `public/utils/time-grid.js` aligns both grids to the current hour, from
+- `scrollGridToNow()` in `public/utils/time-grid.ts` aligns both grids to the current hour, from
   the earliest block in the morning, without counting the area behind the tab bar; the calendar's
   week and day and the shift overview call it.
 - `npm run test:schedule` ("Compare/Overview tab", "R22 D6", "R22-F", "R24 S7b") and

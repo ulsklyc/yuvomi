@@ -16,7 +16,7 @@
  * schon der Rest des Moduls tut (#584) - eine Freigabe bliebe `visibility:
  * 'family'`, nicht ein Feed-Abo für eine andere Person.
  *
- * Vorhersage-Mathematik kommt aus public/shared/health-cycle.js (dieselbe
+ * Vorhersage-Mathematik kommt aus public/shared/health-cycle/ (dieselbe
  * Quelle wie der Zyklus-Tab selbst und server/services/cycle-reminders.js) -
  * kein zweites Rechenmodell hier.
  */
@@ -25,7 +25,7 @@ import { randomBytes } from 'node:crypto';
 import { resolveHouseholdFormats, translate } from '../utils/i18n.js';
 import { escapeICSText, foldLine, emptyFeed } from './ics-export.js';
 import { activeAccountSql } from './account-state.js';
-import { projectFutureCycles, suppressesFertility } from '../../public/shared/health-cycle.js';
+import { projectFutureCycles, suppressesFertility } from '../../public/shared/health-cycle/prediction.ts';
 import { todayKey } from '../utils/timezone.js';
 
 function pad(n) { return String(n).padStart(2, '0'); }
@@ -41,7 +41,7 @@ function formatDateValue(dateKey) {
 
 // Wie inventory-deadlines-ics.js#addDaysDateKey: DTEND ist exklusiv (RFC 5545),
 // ein eigenständiger Ein-Zeilen-Helfer statt eines Imports aus date.js - dieses
-// Modul braucht sonst keine weitere Datumsarithmetik aus health-cycle.js.
+// Modul braucht sonst keine weitere Datumsarithmetik aus health-cycle/.
 function addDaysDateKey(dateKey, days) {
   const d = new Date(`${dateKey}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);
@@ -120,7 +120,7 @@ function buildCycleFeed(conn, userId, now = new Date()) {
       summary: translate(locale, 'health.cycle.ics.predictedPeriodSummary'),
     }, dtstamp));
 
-    // Dieselbe Bedingung wie predictCycle() (public/shared/health-cycle.js):
+    // Dieselbe Bedingung wie predictCycle() (public/shared/health-cycle/):
     // eine hormonelle Verhuetungsmethode pausiert Eisprung/fruchtbares Fenster
     // genauso wie ein manuell abgeschaltetes track_fertility - der abonnierte
     // Feed darf diese Termine sonst weiter verschicken, waehrend der Zyklus-Tab
