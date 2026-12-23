@@ -1043,10 +1043,10 @@ test('the DB-SINGLETON fixture gives exactly its four marked lines, and nothing 
   assert.deepEqual(found, marked);
 });
 
-test('the MODAL-TOKEN fixture gives exactly its four marked calls, nothing in modal.js or outside public/ (Phase 3, E4)', () => {
+test('the MODAL-TOKEN fixture gives exactly its four marked calls, nothing in modal/lifecycle.ts or outside public/ (Phase 3, E4)', () => {
   const { marked, found } = markedFixture('modal-token', 'token', 'MODAL-TOKEN');
   assert.equal(marked.length, 4, 'the fixture marks both names, called bare and as a member');
-  // Silent: modal.js (the home), beginModalOpen(), captureModalContext(), signal.aborted, the
+  // Silent: modal/lifecycle.ts (the home), beginModalOpen(), captureModalContext(), signal.aborted, the
   // names as strings, and the same names under server/.
   assert.deepEqual(found, marked);
 });

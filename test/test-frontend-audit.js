@@ -364,7 +364,7 @@ test('kein neues closeModal()/openModal()/confirmModal() mit einer Antwort ohne 
   const ist = { close: {}, open: {}, confirm: {} };
   let gescannt = 0;
   for (const path of walkJsFiles('../public/')) {
-    if (path.includes('/vendor/') || path.endsWith('/components/modal.js')) continue;
+    if (path.includes('/vendor/') || path.includes('/components/modal/')) continue;
     gescannt += 1;
     for (const call of lateModalCalls(read(path))) {
       if (call.guarded) continue;
@@ -6157,7 +6157,7 @@ test('die Küche animiert benannte Properties und sagt Abbrechen überall gleich
   // EINE Abbrechen-Optik. Sie war `btn--secondary` in den Seiten-Modalen und
   // `btn--ghost` in den drei geteilten Helfern - also genau im Löschen-Confirm,
   // wo sie am wichtigsten ist, am unauffälligsten.
-  const modal = read('../public/components/modal.js');
+  const modal = ['questions', 'dialog'].map((part) => read(`../public/components/modal/${part}.ts`)).join('\n');
   for (const which of ['prompt', 'select', 'confirm']) {
     assert.match(modal, new RegExp(`class="btn btn--secondary" id="${which}-modal-cancel"`),
       `${which}Modal: Abbrechen muss dieselbe Optik tragen wie in den Seiten-Modalen`);
@@ -9567,7 +9567,7 @@ test('die Statusbar folgt der ausdruecklichen Theme-Wahl, nicht nur dem System',
 });
 
 test('modal Enter submits the form instead of advancing to the next field (audit 1.4)', () => {
-  const src = read('../public/components/modal.js');
+  const src = read('../public/components/modal/focus-trap.ts');
   // Waehrend einer IME-Umwandlung gehoert Enter der Komposition (test:ux-utils).
   const enterBlock = src.match(/if \(e\.key === 'Enter'(?: && !isImeComposing\(e\))?\) \{[\s\S]*?\n {4}\}/);
   assert.ok(enterBlock, 'expected an Enter keydown handler');
@@ -9576,14 +9576,15 @@ test('modal Enter submits the form instead of advancing to the next field (audit
 });
 
 test('shared modal centrally escapes title and select labels (audit 1.8)', () => {
-  const src = read('../public/components/modal.js');
+  const src = read('../public/components/modal/dialog.ts');
   assert.match(src, /id="shared-modal-title">\$\{esc\(title\)\}/, 'modal title must be escaped');
-  assert.match(src, /<option value="\$\{esc\(o\.value\)\}">\$\{esc\(o\.label\)\}/, 'select options must be escaped');
-  assert.match(src, /import \{ esc \} from '\/utils\/html\.(?:js|ts)'/, 'modal must import esc');
+  const questions = read('../public/components/modal/questions.ts');
+  assert.match(questions, /<option value="\$\{esc\(o\.value\)\}">\$\{esc\(o\.label\)\}/, 'select options must be escaped');
+  for (const part of [src, questions]) assert.match(part, /import \{ esc \} from '\/utils\/html\.(?:js|ts)'/, 'modal must import esc');
 });
 
 test('shared prompt and select dialogs expose persistent form labels', () => {
-  const src = read('../public/components/modal.js');
+  const src = read('../public/components/modal/questions.ts');
 
   assert.match(
     src,
@@ -9598,10 +9599,13 @@ test('shared prompt and select dialogs expose persistent form labels', () => {
 });
 
 test('modal lifecycle uses an explicit state machine, not the old _isClosing flag (audit 1.5)', () => {
-  const src = read('../public/components/modal.js');
-  assert.match(src, /let modalState = 'idle';/, 'expected an explicit modalState variable');
-  assert.match(src, /modalState === 'closing'/, 'close guard must key off modalState');
-  assert.doesNotMatch(src, /_isClosing/, 'legacy _isClosing flag must be removed');
+  const src = read('../public/components/modal/state.ts');
+  assert.match(src, /type ModalPhase = 'idle' \| 'open' \| 'confirming' \| 'closing';/, 'expected the phases as a type');
+  assert.match(src, /^  phase: 'idle',$/m, 'expected an explicit phase in the state');
+  assert.match(read('../public/components/modal/dialog.ts'), /modal\.phase === 'closing'/, 'close guard must key off the phase');
+  const parts = appSources({ dirs: ['components/modal'] }).map((file) => read(`../public/${file}`));
+  assert.ok(parts.length >= 15, 'the parts of the dialog must be found');
+  for (const part of parts) assert.doesNotMatch(part, /_isClosing/, 'legacy _isClosing flag must be removed');
 });
 
 test('budget chart exposes a screen-reader summary (audit 1.7)', () => {
@@ -12677,7 +12681,7 @@ test('ein Dialog ueber einem offenen Modal nutzt confirmOverModal', () => {
   const violations = [];
 
   for (const file of walkJsFiles('../public/')) {
-    if (file.endsWith('components/modal.js')) continue; // definiert beide
+    if (file.includes('/components/modal/')) continue; // definiert beide
     const lines = read(file).split('\n');
 
     lines.forEach((line, index) => {
@@ -17160,7 +17164,13 @@ test('jedes modale Overlay meldet sich an der Zurueck-Geste an (#871)', () => {
   const offenders = [];
   let seenOverlays = 0;
 
-  for (const [file, text] of routerAsOne(walkJsFiles('../public/'), read)) {
+  // The shared dialog is one overlay cut into parts: top-layer.ts shows it, dialog.ts registers it.
+  const files = walkJsFiles('../public/');
+  const dialogParts = files.filter((file) => file.includes('/components/modal/'));
+  assert.ok(dialogParts.length >= 15, 'the parts of the shared dialog must be found');
+  const scanned = [...routerAsOne(files.filter((file) => !dialogParts.includes(file)), read),
+    ['../public/components/modal/', dialogParts.map(read).join('\n')]];
+  for (const [file, text] of scanned) {
     if (file.includes('/vendor/')) continue;
     const src = withoutBlockComments(text);
     const opens = (src.match(OPENS_OVERLAY) ?? []).length;
@@ -17218,7 +17228,7 @@ test('der popstate-Handler fragt zuerst die offenen Overlays (#871)', () => {
  * Guard-Ebene: Struktur (aus dem Quelltext gelesen).
  */
 test('erzwungenes Schliessen raeumt auch geparkte Modals weg (#871)', () => {
-  const modal = read('../public/components/modal.js');
+  const modal = read('../public/components/modal/dialog.ts');
   const fn = /async function _closeFromBackNavigation\([\s\S]*?\n\}/.exec(modal);
   assert.ok(fn, '_closeFromBackNavigation ist nicht mehr auffindbar');
   assert.match(fn[0], /if \(force\)/,
@@ -17228,7 +17238,7 @@ test('erzwungenes Schliessen raeumt auch geparkte Modals weg (#871)', () => {
   // die sonst mit ihm verschwaenden.
   assert.match(fn[0], /querySelectorAll\('\.modal-overlay'\)[\s\S]{0,80}(?:\.remove\(\)|_removeOverlay\(el\))/,
     'der Zwangspfad entfernt die geparkten Kaesten nicht');
-  assert.match(modal, /function _removeOverlay\(overlay\) \{[\s\S]{0,200}overlay\?\.remove\?\.\(\)/,
+  assert.match(read('../public/components/modal/top-layer.ts'), /function _removeOverlay\(overlay: [^)]*\): void \{[\s\S]{0,200}overlay\?\.remove\?\.\(\)/,
     '_removeOverlay entfernt den Kasten nicht mehr');
 
   /* UND DAS ZURUECKHOLEN ERKENNT DEN ENTFERNTEN KNOTEN. Der
@@ -17260,7 +17270,7 @@ test('erzwungenes Schliessen raeumt auch geparkte Modals weg (#871)', () => {
  * Guard-Ebene: Struktur (aus dem Quelltext gelesen).
  */
 test('die Registrierung des Modal-Systems folgt dem Zustand (#871)', () => {
-  const modal = read('../public/components/modal.js');
+  const modal = read('../public/components/modal/dialog.ts');
   const fn = /function _syncOverlayRegistration\(\)[\s\S]*?\n\}/.exec(modal);
   assert.ok(fn, '_syncOverlayRegistration ist nicht mehr auffindbar');
   assert.match(fn[0], /querySelector\('\.modal-overlay'\)/,
@@ -21918,7 +21928,7 @@ const SERVER_TEXT_OWNERS = new Set([
 //
 // EINE ANHEBUNG, einmalig: #1243 (mehrere lokale Kalender) entstand vor #1909
 // und brachte drei Stellen mit - zwei Toasts im Kalender-Manager (Anlegen,
-// Loeschen) und die Fehlerzeile von wireConfirmation in components/modal.js.
+// Loeschen) und die Fehlerzeile von wireConfirmation in components/modal/confirm-answer.ts.
 // Der allgemeine Satz naehme dort z. B. der Namenspruefung (400) die Ursache,
 // deshalb stieg hier die Zahl (pages/calendar.js 5 -> 7, components/modal.js
 // 0 -> 1) statt dass die Stellen blind umgestellt wurden. Die Kalender-Scheibe
@@ -21995,7 +22005,7 @@ test('keine Seite zeigt den Text des Servers ohne Zuordnung, die offenen stehen 
   for (const name of [...shoppingParts, 'pages/waste.js', 'pages/health.js', 'settings/pages/modules-health.ts', 'utils/kitchen-transfer.ts', 'components/category-manager/index.ts',
     'pages/documents.js', 'utils/document-folder-delete.ts', 'pages/subscriptions.js',
     'pages/inventory.js', 'pages/notes.js', 'pages/contacts.js', 'pages/birthdays.js', 'pages/tasks.js',
-    'components/task-detail.ts', 'components/modal.js', 'pages/schedule.js',
+    'components/task-detail.ts', 'components/modal/confirm-answer.ts', 'pages/schedule.js',
     'components/quick-links-manager.ts', 'settings/pages/modules-kitchen.ts', 'pages/calendar.js',
     'settings/pages/admin-immich.ts', 'pages/dashboard.js', 'pages/meals.js', 'pages/pantry.js']) {
     assert.equal(SERVER_TEXT_OPEN.has(name), false, `${name} steht auf 0 und gehoert nicht in die Liste`);
@@ -23006,8 +23016,8 @@ test('der Logo-Picker gibt den Fokus beim Schliessen an seinen Oeffner zurueck',
  * ein solches Esc ignorieren und den close-Request des <dialog> zurueckhalten.
  */
 test('Esc waehrend einer IME-Umwandlung schliesst kein Modal', () => {
-  const src = read('../public/components/modal.js');
-  const start = src.indexOf('function onEscape(e) {');
+  const src = read('../public/components/modal/dialog.ts');
+  const start = src.indexOf('function onEscape(e: KeyboardEvent): void {');
   assert.ok(start > 0, 'onEscape gefunden');
   const body = src.slice(start, src.indexOf('\n}\n', start));
   const ime = body.indexOf('isImeComposing(e)');
@@ -23072,7 +23082,7 @@ test('every custom aria-modal layer makes its background inert and releases it',
   const offenders = [];
   const files = walkJsFiles('../public/').filter((f) => !f.includes('/vendor/') && !f.endsWith('.min.js'));
   for (const [file, text] of routerAsOne(files, read)) {
-    if (file.endsWith('/background-inert.ts') || file.endsWith('/components/modal.js')) continue;
+    if (file.endsWith('/background-inert.ts')) continue;
     const src = withoutCommentsKeepingLines(text);
     const layers = (src.match(/aria-modal(?:="true"|['"],\s*['"]true['"])/g) ?? []).length;
     if (!layers) continue;

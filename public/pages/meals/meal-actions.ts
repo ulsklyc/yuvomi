@@ -126,7 +126,7 @@ export async function moveMeal(
  * Einzeltermin, alles ab hier oder ganze Serie. Der Editor stellt sie ueber
  * sich selbst (askOverModal), die Karte direkt.
  */
-export function mealDeleteScopeQuestion() {
+export function mealDeleteScopeQuestion(): Parameters<typeof selectModal> {
   return [t('meals.deleteRecurringTitle'), [
     { value: 'single', label: t('meals.deleteScopeSingle') },
     { value: 'future', label: t('meals.deleteScopeFuture') },
