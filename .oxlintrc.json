@@ -793,7 +793,7 @@
     },
     {
       "files": [
-        "public/router.js"
+        "public/router.ts"
       ],
       "rules": {
         "yv/shell-global": "off"

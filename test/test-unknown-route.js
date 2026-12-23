@@ -525,7 +525,7 @@ test('eine Zeile im Seiteninhalt mit data-route gehoert der Seite, nicht der Lei
 test('der Router verdrahtet die Leisten einmal ueber wireNavLinks und bindet keine Klicks an [data-route]', () => {
   const router = routerSource();
   assert.equal(router.match(/wireNavLinks\(/g)?.length, 1);
-  assert.match(router, /wireNavLinks\(\[sidebar, bottomNav, moreSheet\], navLinkActions\);/);
+  assert.match(router, /wireNavLinks\(\[sidebar, bottomNav, sheet\?\.moreSheet\], navLinkActions\);/);
   const loops = [...router.matchAll(/querySelectorAll\('\[data-route\]'\)\.forEach\(\(el\) => \{([\s\S]*?)\n {2}\}\);/g)].map((m) => m[1]);
   assert.ok(loops.length > 0, 'Reichweite: die Schleife in updateNav() ist lesbar');
   assert.ok(loops.every((body) => !body.includes('addEventListener')), 'ein Neuaufbau bindet wieder Klicks, auch an Zeilen der Seite');

@@ -654,7 +654,7 @@ test('every width shows one main heading and one way back: head, breadcrumb or s
   try {
     await settings.page.setViewport(NARROW);
     await settings.draw(LONG_SHEET, { waitFor: '.settings-leaf' });
-    // The router puts the module's seal into the head (public/router.js wireToolbar).
+    // The router puts the module's seal into the head (public/router.ts wireToolbar).
     await settings.page.evaluate(`(async () => {
       const { wireCollapsingHeader } = await import('/utils/ux.js');
       wireCollapsingHeader(document.querySelector('.page-toolbar'), {
