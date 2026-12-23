@@ -197,6 +197,41 @@ test('openModal legt den Dialog per showModal() in die Top-Layer', async () => {
   await closeModal({ force: true });
 });
 
+test('Backdrop-Press schliesst; ein Press im Panel, auf dem Overlay losgelassen, nicht (#3636)', async () => {
+  await fresh();
+  const overlay = open();
+  let closed = false;
+  overlay._onCloseCallback = () => { closed = true; };
+
+  // Press beginnt im Panel (Textauswahl ueber den Rand hinaus): der Browser
+  // feuert `click` danach auf dem naechsten gemeinsamen Vorfahren - dem
+  // Overlay - obwohl niemand den Hintergrund angeklickt hat. `mousedown`
+  // bleibt beim Panel, also darf das nicht schliessen.
+  overlay._fire('mousedown', makeEvent('mousedown', { target: overlay._panel }));
+  overlay._fire('click', makeEvent('click', { target: overlay }));
+  assert.equal(overlay.open, true, 'ein Press im Panel, auf dem Overlay losgelassen, hat den Dialog geschlossen');
+  assert.equal(closed, false);
+
+  // Press und Release beide auf dem Backdrop: schliesst wie gehabt.
+  overlay._fire('mousedown', makeEvent('mousedown', { target: overlay }));
+  assert.equal(overlay.open, false, 'ein Press, der auf dem Backdrop beginnt, hat nicht geschlossen');
+
+  await closeModal({ force: true });
+});
+
+test('Backdrop-touchend schliesst weiterhin (iOS-PWA-Fallback)', async () => {
+  await fresh();
+  const overlay = open();
+
+  overlay._fire('touchend', makeEvent('touchend', { target: overlay._panel }));
+  assert.equal(overlay.open, true, 'ein touchend im Panel hat den Dialog geschlossen');
+
+  overlay._fire('touchend', makeEvent('touchend', { target: overlay }));
+  assert.equal(overlay.open, false, 'ein touchend auf dem Backdrop hat nicht geschlossen');
+
+  await closeModal({ force: true });
+});
+
 test('Esc: der eigene Handler schliesst und unterdrueckt den Close-Request des Browsers', async () => {
   await fresh();
   const overlay = open({ onClose: () => { overlay.closedVia = 'onClose'; } });

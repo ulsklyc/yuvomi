@@ -236,8 +236,13 @@ export function openModal({
   // darunter zu wechseln (#871).
   _syncOverlayRegistration();
 
-  // Overlay-Click schließt Modal
-  modal.overlay.addEventListener('click', (e) => {
+  // Overlay-Press schließt Modal. `mousedown` statt `click` (#3636): bei
+  // `click` nimmt der Browser den naechsten gemeinsamen Vorfahren von Press-
+  // und Release-Ziel - ein Press im Panel mit Release ausserhalb (Textauswahl
+  // ueber den Rand hinaus) trifft dann den Overlay, obwohl niemand den
+  // Hintergrund angeklickt hat. `mousedown` hat ein eindeutiges Ziel: wo der
+  // Press beginnt.
+  modal.overlay.addEventListener('mousedown', (e) => {
     if (e.target === modal.overlay) closeModal();
   });
 
