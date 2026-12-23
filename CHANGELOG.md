@@ -42,6 +42,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The price summary under a shopping list no longer leaves a separator dot at a line end**
   (#3277). On a phone the line wraps, and a dot stayed behind or started the next line. The
   three amounts are now set apart by space alone.
+- **Contacts format phone numbers from newer number ranges the way the country writes them** (#3604).
+  The browser used an older copy of the number rules than the server. Turkish numbers starting with
+  056, 057 or 058 now get their usual spacing, and those from newer area codes in the USA, Canada
+  and Russia are recognized as domestic. Moroccan and Faroese numbers are grouped in pairs. For
+  Brazil, the call link for area code 90 no longer drops the area code. What you typed stays saved
+  as it is.
 - **An unreadable preferences answer no longer overwrites which modules are hidden or switched off**
   (#3553). When a proxy answered with its login page, Settings showed the default menu under
   Navigation and every module as active under Active modules; the next change saved that over the
