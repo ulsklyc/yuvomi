@@ -178,6 +178,26 @@ export function phase1(ses: OverviewSession): typeof STOP | void {
   ses.savedPhoneWidgetConfig = null;
   ses.desktopWidgetConfig = null;
   ses.followsPhoneDefault = true;
+  // Blieb `/preferences` aus, steht die Vorgabe da, ohne dass jemand sie gewaehlt
+  // hat: sie darf weder gespeichert noch fuer den Rueckweg gemerkt werden (#3599).
+  ses.arrangementUnknown = false;
+  ses.takeArrangement = (prefs) => {
+    ses.followsDefault = prefs?.dashboard_follows_default !== false;
+    ses.widgetConfig = childDefaultFor(
+      normalizeDashboardConfigWithExtensions(prefs?.dashboard_widgets ?? buildDefaultWidgetConfig()),
+      ses.user,
+      ses.followsDefault,
+    );
+    ses.savedWidgetConfig = ses.widgetConfig.map((w) => ({ ...w }));
+    ses.glanceVisible = prefs?.dashboard_today_glance !== false;
+    ses.savedGlanceVisible = ses.glanceVisible;
+    // Telefonansicht (#2109): eigene Anordnung laden, null bleibt null ("folgt Desktop").
+    if (Array.isArray(prefs?.dashboard_widgets_phone)) {
+      ses.phoneWidgetConfig = normalizeDashboardConfigWithExtensions(prefs.dashboard_widgets_phone);
+      ses.savedPhoneWidgetConfig = ses.phoneWidgetConfig.map((w) => ({ ...w }));
+      ses.followsPhoneDefault = false;
+    }
+  };
   ses.canPublish = ses.user?.role === 'admin';
   // Die Wand fragt die Haushaltsfassung der Uebersicht ab (#1817,
   // `dashboardRequest`). JEDER Abruf dieser Seite geht hier durch - auch der
@@ -221,7 +241,7 @@ export async function phase2(ses: OverviewSession): Promise<typeof STOP | void> 
         // Beim Start hat der Router dieselbe Antwort schon unterwegs und reicht
         // sie herein (utils/start-handoff.ts) - sonst zwei `/preferences` je
         // Kaltstart. Danach gibt es nichts mehr abzuholen, und die Seite fragt selbst.
-        (takeStartPreferences() ?? api.get('/preferences')).catch(() => ({ data: {} })),
+        (takeStartPreferences() ?? api.get('/preferences')).catch(() => { ses.arrangementUnknown = true; return { data: {} }; }),
         loadPendingReminders(ses.overviewRequest),
       ]);
     // Ueberholt oder verlassen, waehrend die Antworten unterwegs waren (#977):
@@ -250,12 +270,7 @@ export async function phase2(ses: OverviewSession): Promise<typeof STOP | void> 
     ses.weatherPrefs = prefsRes.data ?? null;
     setWeatherAvailability(weatherRes, ses.weatherPrefs);
     ses.weatherAutoLocate = Boolean(prefsRes.data?.weather_user?.auto_locate ?? prefsRes.data?.weather_auto_locate);
-    ses.widgetConfig = childDefaultFor(
-      normalizeDashboardConfigWithExtensions(prefsRes.data?.dashboard_widgets ?? buildDefaultWidgetConfig()),
-      ses.user,
-      prefsRes.data?.dashboard_follows_default !== false,
-    );
-    ses.savedWidgetConfig = ses.widgetConfig.map((w) => ({ ...w }));
+    ses.takeArrangement(prefsRes.data);
     /* WIDGET-OPTIONEN KOMMEN EINEN SCHRITT ZU SPAET (#814): die Uebersicht und
      * die Praeferenzen laufen absichtlich parallel los, aber welche Filter
      * gelten, steht erst in der Antwort der zweiten. Die erste Abfrage nimmt
@@ -277,16 +292,6 @@ export async function phase2(ses: OverviewSession): Promise<typeof STOP | void> 
       } catch { /* die ungefilterte Antwort steht bereits - lieber mehr als nichts */ }
     }
     ses.data.pendingReminders = remindersRes;
-    ses.glanceVisible = prefsRes.data?.dashboard_today_glance !== false;
-    ses.savedGlanceVisible = ses.glanceVisible;
-    ses.followsDefault = prefsRes.data?.dashboard_follows_default !== false;
-    // Telefonansicht (#2109): eigene Anordnung laden, null bleibt null ("folgt Desktop").
-    const ownPhoneWidgets = prefsRes.data?.dashboard_widgets_phone;
-    if (Array.isArray(ownPhoneWidgets)) {
-      ses.phoneWidgetConfig = normalizeDashboardConfigWithExtensions(ownPhoneWidgets);
-      ses.savedPhoneWidgetConfig = ses.phoneWidgetConfig.map((w) => ({ ...w }));
-      ses.followsPhoneDefault = false;
-    }
     // Das Skelett des NAECHSTEN Aufrufs lernt hier seine Kachelform.
     // Auf dem Telefon mit eigener Anordnung die Telefon-Kacheln merken (#2109),
     // damit das Skelett den Phone-Aufriss voraussagt statt den Desktop-Aufriss.
@@ -336,7 +341,7 @@ export async function phase2(ses: OverviewSession): Promise<typeof STOP | void> 
   // Den vollen Stand fuer den Rueckweg merken (`_overviewMemo`, oben): mit den
   // Slices, damit ein Aufbau daraus nichts mehr fragen muss.
   ses.rememberOverview = () => {
-    if (ses.wallMode || ses.loadFailed || !ses.freshAt) return;
+    if (ses.wallMode || ses.loadFailed || ses.arrangementUnknown || !ses.freshAt) return;
     overviewState.overviewMemo = {
       key: overviewMemoKey(ses.user),
       at: ses.freshAt,

@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **The overview no longer saves its default arrangement over your own when the settings could not be
+  read** (#3599). "Customize" now reads them again first and stays closed if that fails. An "Undo"
+  that does not reach the server no longer shows the old arrangement as if it were stored.
 - **AI assistants can read, change and delete entries when they send the path or query as text**
   (#2744). `call_api_operation` took `path_params` and `query` only as an object; a client that
   sends them as a JSON string was told that a path parameter is missing, or its query arrived
