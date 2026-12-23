@@ -404,6 +404,22 @@ test('overview: failing cycle settings stay harmless, any other failure aborts t
   assert.equal(hard.gemeldet.length, 1, 'und meldet es');
 });
 
+// #3552: Abmelden und ein anderes Konto anmelden laedt die Seite nicht neu -
+// eine Antwort, die erst danach eintrifft, darf nicht mehr in die Uebersicht
+// des jetzt angemeldeten Kontos geschrieben werden.
+test('#3552: eine Antwort, die nach dem Kontowechsel eintrifft, bleibt draussen', async () => {
+  healthState.healthUser = { id: 4, display_name: 'Ada' };
+  const h = await loadOverviewHarness({ cycleEnabled: false, personId: 4, meId: 4 });
+  await h.settle();
+  assert.deepEqual(paths(h.open), ['/health/medications', '/health/vitals'], 'Vorbedingung: die Abfragen laufen');
+  // Konto B meldet sich an, OHNE dass die Seite neu laedt - genau der Fall aus #3552.
+  healthState.healthUser = { id: 9, display_name: 'Bo' };
+  h.answer((req) => (req.path.startsWith('/health/vitals') ? req.resolve({ data: [{ id: 1, weight: 95 }] }) : req.resolve({ data: [] })));
+  await h.finished();
+  assert.equal(h.overview.vitals, null, 'die Antwort fuer Ada landet nicht in der Uebersicht, die jetzt Bo zeigt');
+  assert.equal(h.overview.error, false, 'kein Fehlerzustand - die Antwort wird nur verworfen');
+});
+
 // R23 (D4): die Person kommt aus der Sitzung (utils/health-person.js). Steht
 // dort eine fremde und ist die Liste noch nicht da, erst die Liste - sonst
 // laufen beide nebeneinander wie bisher.

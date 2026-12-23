@@ -15,7 +15,7 @@ import { predictCycle, pmsWindow } from '/shared/health-cycle.js';
 import { emptyStateHTML } from '/utils/empty-state.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { healthState } from '../state.ts';
-import { mountAreaLoadError } from '../common.ts';
+import { mountAreaLoadError, signedInHealthUserId } from '../common.ts';
 import { cycle, cycleOpenPeriod, cycleSettings, isOwnCycleView } from './cycle-model.ts';
 import type { CyclePrediction } from './cycle-model.ts';
 import type { CycleSettingsRow } from '../types.ts';
@@ -102,18 +102,24 @@ function openCycleSettingsFromQuery({ loc = window.location } = {}) {
 }
 
 async function loadCycle() {
+  const signedInAs = signedInHealthUserId();
   const query = cycle.personId ? `?user_id=${encodeURIComponent(cycle.personId)}` : '';
   const [periodsRes, logsRes] = await Promise.all([
     api.get(`/health/cycle/periods${query}`),
     api.get(`/health/cycle/logs${query}`),
   ]);
+  // #3552: a signed-out account's answer must never land in the next account's area.
+  if (signedInHealthUserId() !== signedInAs) return;
   cycle.periods = visibleRows('cyclePeriods', periodsRes.data);
   cycle.logs = visibleRows('cycleLogs', logsRes.data);
   // Einstellungen (und damit persönliche Vorhersage-Parameter) nur in der eigenen
   // Ansicht; für fremde Personen greifen die aus deren Historie abgeleiteten Werte.
   if (isOwnCycleView()) {
-    try { cycle.settings = (await api.get('/health/cycle/settings')).data || {}; }
-    catch { cycle.settings = {} as CycleSettingsRow; }
+    let settings: CycleSettingsRow;
+    try { settings = (await api.get('/health/cycle/settings')).data || {} as CycleSettingsRow; }
+    catch { settings = {} as CycleSettingsRow; }
+    if (signedInHealthUserId() !== signedInAs) return;
+    cycle.settings = settings;
   } else {
     cycle.settings = null;
   }

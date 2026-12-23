@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **A Health area load that outlives a sign-out never lands in the next account's page** (#3552).
+  Signing out and a different account signing in on the same device does not reload the page; an
+  answer that arrived afterwards was still written into the overview, vitals, medications, cycle,
+  activity, nutrition, prevention or labs area, showing the first account's values as the second
+  account's own. Every area loader now drops an answer for an account that is no longer signed in,
+  the same way the status lines already guard against it.
 - **The email settings no longer show an empty form when they cannot be read** (#3432). After a
   failed load, saving that form replaced the configured server, port and sender with defaults. The
   page now says why the load failed and offers a retry.

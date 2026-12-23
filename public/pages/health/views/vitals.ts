@@ -18,7 +18,7 @@ import { periodStepperHtml } from '/utils/period-stepper.ts';
 import { pickHealthPerson, readHealthPerson } from '/utils/health-person.ts';
 import { healthState } from '../state.ts';
 import type { AreaState, HealthMember, HealthUser } from '../types.ts';
-import { areaLoadingMarkup, mountAreaLoadError } from '../common.ts';
+import { areaLoadingMarkup, mountAreaLoadError, signedInHealthUserId } from '../common.ts';
 import { RANGE_LABELS, VITAL_RANGES, type VitalRange, type VitalSeries } from '../charts.ts';
 import { canEditFor } from '../access.ts';
 import { readOnlyBannerMarkup, wirePersonSwitcher, wireTablistKeys } from '../ui-parts.ts';
@@ -89,9 +89,12 @@ async function mountVitals() {
 }
 
 async function loadVitals() {
+  const signedInAs = signedInHealthUserId();
   const query = vitals.personId ? `?user_id=${encodeURIComponent(vitals.personId)}` : '';
   const load = beginLoad('vitals');
   const res = await api.get(`/health/vitals${query}`);
+  // #3552: a signed-out account's answer must never land in the next account's area.
+  if (signedInHealthUserId() !== signedInAs) return;
   vitals.rows = withoutPendingDeletes('vitals', res.data || [], load);
 }
 

@@ -21,7 +21,7 @@ type PreventionDueRow = PreventionRecordRow & {
   due_on: string;
   days_left: number;
 };
-import { areaEmptyHtml, areaLoadingMarkup, mountAreaLoadError } from '../common.ts';
+import { areaEmptyHtml, areaLoadingMarkup, mountAreaLoadError, signedInHealthUserId } from '../common.ts';
 import { canEditFor, readOnly } from '../access.ts';
 import { loadPreventionTypes, prevention } from './prevention-model.ts';
 import { readOnlyBannerMarkup, wirePersonSwitcher } from '../ui-parts.ts';
@@ -57,12 +57,15 @@ async function mountPrevention() {
 }
 
 async function loadPreventionData() {
+  const signedInAs = signedInHealthUserId();
   const query = prevention.personId ? `?user_id=${encodeURIComponent(prevention.personId)}` : '';
   const load = beginLoad('prevention');
   const [records, due] = await Promise.all([
     api.get(`/health/prevention/records${query}`),
     api.get(`/health/prevention/due${query}`),
   ]);
+  // #3552: a signed-out account's answer must never land in the next account's area.
+  if (signedInHealthUserId() !== signedInAs) return;
   prevention.records = withoutPendingDeletes('prevention', records.data || [], load);
   prevention.due = due.data || [];
 }

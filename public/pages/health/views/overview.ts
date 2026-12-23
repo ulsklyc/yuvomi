@@ -13,7 +13,7 @@ import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { personSwitcherMarkup } from '/utils/health-person-switcher.ts';
 import { pickHealthPerson, readHealthPerson } from '/utils/health-person.ts';
 import { healthState } from '../state.ts';
-import { areaLoadingMarkup, mountAreaLoadError } from '../common.ts';
+import { areaLoadingMarkup, mountAreaLoadError, signedInHealthUserId } from '../common.ts';
 import { isPhone } from '../charts.ts';
 import { canEditFor, readOnly } from '../access.ts';
 import { OVERVIEW_ADHERENCE_DAYS, OVERVIEW_EXPORT_DAYS, overview } from './overview-model.ts';
@@ -77,6 +77,7 @@ async function mountOverview() {
 
 async function loadOverview() {
   const startedAt = Date.now();
+  const signedInAs = signedInHealthUserId();
   const query = overview.personId ? `?user_id=${encodeURIComponent(overview.personId)}` : '';
 
   // Nur laden, wenn der Zyklus-Tab fuer DIESEN Betrachter ueberhaupt
@@ -104,6 +105,10 @@ async function loadOverview() {
       ? api.get('/health/cycle/settings').then((res) => res.data || {}, () => ({}))
       : null,
   ]);
+  // #3552: signing out and in again on the same device does not reload the
+  // page - an answer for the account that was signed in when this request
+  // started must never land in the overview of whoever is signed in now.
+  if (signedInHealthUserId() !== signedInAs) return;
   overview.vitals = vRes.data || [];
   const medPlans = splitMedPlans(mRes.data, OVERVIEW_ADHERENCE_DAYS);
   overview.meds = medPlans.list;

@@ -9,7 +9,18 @@ import { foreign } from '/utils/lit-draw.ts';
 import { renderSkeletonList, renderSkeletonChart } from '/utils/skeleton.ts';
 import { emptyStateHTML, mountLoadError } from '/utils/empty-state.ts';
 import { PANELS } from './panels.ts';
+import { healthState } from './state.ts';
 import type { AreaState } from './types.ts';
+
+/**
+ * The signed-in account's id. An area loader captures it before its own
+ * requests and compares again once they resolve: signing out and a different
+ * account signing in on the same device does not reload the page, and an
+ * answer that arrives after that change must never land in the next
+ * account's area (#3552) - the status lines already guard the same race with
+ * `healthState._statusGen`.
+ */
+export const signedInHealthUserId = () => healthState.healthUser?.id;
 
 /**
  * Ladefehler eines Gesundheits-Bereichs.

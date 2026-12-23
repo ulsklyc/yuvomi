@@ -14,7 +14,7 @@ import { refillState } from '/utils/health-meds.ts';
 import { emptyHintHTML } from '/utils/empty-state.ts';
 import { healthState, healthHooks } from '../state.ts';
 import type { MedicationRow, MedicationScheduleRow, MedicationLogRow } from '../types.ts';
-import { areaEmptyHtml, areaLoadingMarkup, mountAreaLoadError } from '../common.ts';
+import { areaEmptyHtml, areaLoadingMarkup, mountAreaLoadError, signedInHealthUserId } from '../common.ts';
 import { fmtNum } from '../format.ts';
 import { canEditFor, readOnly } from '../access.ts';
 import { meds } from './meds-model.ts';
@@ -54,8 +54,11 @@ async function mountMeds() {
 
 async function loadMeds() {
   const startedAt = Date.now();
+  const signedInAs = signedInHealthUserId();
   const query = meds.personId ? `?user_id=${encodeURIComponent(meds.personId)}` : '';
   const res = await api.get(medsWithPlansPath(query, meds.adherenceDays));
+  // #3552: a signed-out account's answer must never land in the next account's area.
+  if (signedInHealthUserId() !== signedInAs) return;
   const plans = splitMedPlans(res.data, meds.adherenceDays);
   meds.list = plans.list;
   meds.schedulesByMed = plans.schedulesByMed;

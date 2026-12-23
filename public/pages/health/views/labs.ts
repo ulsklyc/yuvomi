@@ -15,7 +15,7 @@ import { summarizeReport, analyteNames, analyteTrend, defaultTrendAnalyte, LAB_F
 import { emptyHintHTML } from '/utils/empty-state.ts';
 import type { LabReportRow, LabResultRow } from '../types.ts';
 import { healthState } from '../state.ts';
-import { areaEmptyHtml, areaLoadingMarkup, mountAreaLoadError } from '../common.ts';
+import { areaEmptyHtml, areaLoadingMarkup, mountAreaLoadError, signedInHealthUserId } from '../common.ts';
 import { fmtNum } from '../format.ts';
 import { chartGridFor, chartXLabels } from '../charts.ts';
 import { canEditFor, readOnly } from '../access.ts';
@@ -52,8 +52,11 @@ async function mountLabs() {
 }
 
 async function loadLabs() {
+  const signedInAs = signedInHealthUserId();
   const query = labs.personId ? `?user_id=${encodeURIComponent(labs.personId)}` : '';
   const res = await api.get(`/health/labs${query}`);
+  // #3552: a signed-out account's answer must never land in the next account's area.
+  if (signedInHealthUserId() !== signedInAs) return;
   labs.reports = res.data || [];
   // Auswahl/Trend-Analyt an die neue Liste angleichen.
   if (!labs.reports.some((r) => r.id === labs.selectedReportId)) {

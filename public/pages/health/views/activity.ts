@@ -17,7 +17,7 @@ import { emptyHintHTML, cardEmptyRowHtml } from '/utils/empty-state.ts';
 import { periodStepperHtml } from '/utils/period-stepper.ts';
 import { healthState } from '../state.ts';
 import type { ActivityRow } from '../types.ts';
-import { areaEmptyHtml, areaLoadingMarkup, mountAreaLoadError } from '../common.ts';
+import { areaEmptyHtml, areaLoadingMarkup, mountAreaLoadError, signedInHealthUserId } from '../common.ts';
 import { fmtNum } from '../format.ts';
 import { chartRatioStyle, isPhone } from '../charts.ts';
 import { canEditFor, readOnly } from '../access.ts';
@@ -61,8 +61,11 @@ async function mountActivity() {
 }
 
 async function loadActivity() {
+  const signedInAs = signedInHealthUserId();
   const query = activity.personId ? `?user_id=${encodeURIComponent(activity.personId)}` : '';
   const res = await api.get(`/health/activities${query}`);
+  // #3552: a signed-out account's answer must never land in the next account's area.
+  if (signedInHealthUserId() !== signedInAs) return;
   activity.rows = visibleRows('activity', res.data);
 }
 

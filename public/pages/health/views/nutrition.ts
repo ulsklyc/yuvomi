@@ -22,7 +22,7 @@ type NutritionSummary = {
   totals?: Record<string, number | null>;
   target?: Record<string, number | null> | null;
 };
-import { areaEmptyHtml, areaLoadingMarkup, mountAreaLoadError } from '../common.ts';
+import { areaEmptyHtml, areaLoadingMarkup, mountAreaLoadError, signedInHealthUserId } from '../common.ts';
 import { fmtNum } from '../format.ts';
 import { canEditFor, readOnly } from '../access.ts';
 import { nutrition } from './nutrition-model.ts';
@@ -58,6 +58,7 @@ async function mountNutrition() {
 }
 
 async function loadNutritionData() {
+  const signedInAs = signedInHealthUserId();
   const query = nutrition.personId ? `?user_id=${encodeURIComponent(nutrition.personId)}` : '';
   // Der Tag fuer die Bilanz wird NICHT hier bestimmt: `todayKey()` im Browser
   // folgt der Geraetezone, der Server folgt der Haushaltszone - und die Zeile
@@ -68,6 +69,8 @@ async function loadNutritionData() {
     api.get(`/health/nutrition/entries${query}`),
     api.get(`/health/nutrition/summary${query}`),
   ]);
+  // #3552: a signed-out account's answer must never land in the next account's area.
+  if (signedInHealthUserId() !== signedInAs) return;
   nutrition.entries = withoutPendingDeletes('nutrition', entries.data || [], load);
   nutrition.summary = summary.data || null;
 }
