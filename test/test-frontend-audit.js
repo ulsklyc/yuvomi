@@ -19,7 +19,7 @@ import {
 } from './dialog-grammar.js';
 import { lateModalCalls } from './late-modal-close.js';
 import { reloadsAfterWrite } from './reload-after-write.js';
-import { pageEntries, pageSourceFiles, pageSource, overviewBuildSource, healthSource, formerPageName, settingsLeafSource, settingsShellSource, routerFiles, routerSource } from './page-files.js';
+import { pageEntries, pageSourceFiles, pageSource, overviewBuildSource, healthSource, formerPageName, settingsLeafSource, settingsShellSource, routerAsOne, routerFiles, routerSource } from './page-files.js';
 import { appSourceAsJs, appSourceDirs, appSources } from './app-sources.js';
 
 // A page cut into a folder (`public/pages/<module>/`, phase 4 C) still answers to its old
@@ -17252,9 +17252,9 @@ test('jedes modale Overlay meldet sich an der Zurueck-Geste an (#871)', () => {
   const offenders = [];
   let seenOverlays = 0;
 
-  for (const file of walkJsFiles('../public/')) {
+  for (const [file, text] of routerAsOne(walkJsFiles('../public/'), read)) {
     if (file.includes('/vendor/')) continue;
-    const src = withoutBlockComments(read(file));
+    const src = withoutBlockComments(text);
     const opens = (src.match(OPENS_OVERLAY) ?? []).length;
     if (!opens) continue;
     seenOverlays += opens;
@@ -17898,7 +17898,7 @@ function routerPageRows() {
   // geschrieben wurde, nie gesehen (claude-review, zweite Runde an #995).
   if (!rows.some((r) => !r.auth)) {
     throw new Error('Der Router-Ausdruck liest keine Route mit requiresAuth: false mehr - '
-      + 'hat sich die Routentabelle in public/router.js umformatiert?');
+      + 'hat sich die Routentabelle in public/router.ts umformatiert?');
   }
   return rows;
 }
@@ -19191,8 +19191,8 @@ test('SHELL: die Seitenleiste fasst 15 Module ohne Scrollen auf 800px Fensterhoe
   // und Einklappen stehen IN der Logo-Zeile, Hilfe/Aenderungen/Abmelden im
   // Konto-Menue. Ein Rueckbau in eigene Zeilen waere die alte Rechnung.
   const router = routerSource();
-  const shell = router.slice(router.indexOf('function renderAppShell('), router.indexOf('const main = document.createElement(\'main\')'));
-  assert.ok(shell.length > 1000, 'renderAppShell nicht gefunden - der Guard ist blind');
+  const shell = router.slice(router.indexOf('function sidebarLogoEl('), router.indexOf('const main = document.createElement(\'main\')'));
+  assert.ok(shell.length > 1000, 'sidebarLogoEl nicht gefunden - der Guard ist blind');
   assert.doesNotMatch(shell, /nav-sidebar__footer-actions/, 'die Fussleiste mit Hilfe/Aenderungen/Abmelden ist zurueck');
   assert.match(shell, /sidebarLogoActions\.appendChild\(sidebarToggle\)/, 'Einklappen steht nicht in der Logo-Zeile');
   assert.match(shell, /sidebarLogoActions\.appendChild\(sidebarSearch\)/, 'die Suche steht nicht in der Logo-Zeile');
@@ -20231,12 +20231,12 @@ test('withoutHtmlComments liest Kommentare wie der Browser', () => {
 test('jeder Wechsel des handelnden Kontos leert den API-Cache', () => {
   const WECHSEL = [
     { datei: '../public/api.js', was: 'Abmelden und Sitzungsende' },
-    { datei: '../public/router.js', was: 'der Rueckweg auf die Anmeldeseite' },
+    { datei: '../public/router.ts', was: 'der Rueckweg auf die Anmeldeseite' },
     { datei: '../public/pages/pair-display/index.ts', was: 'die Kopplung eines Wandtabletts' },
   ];
   const fehlend = [];
   for (const { datei, was } of WECHSEL) {
-    const src = withoutCommentsKeepingLines(datei === '../public/router.js' ? routerSource() : read(datei));
+    const src = withoutCommentsKeepingLines(datei === '../public/router.ts' ? routerSource() : read(datei));
     const importiert = /import\s*\{[^}]*\bclearApiCache\b[^}]*\}\s*from\s*'\/sw-register\.ts'/.test(src);
     const ruft = /clearApiCache\s*\(/.test(src);
     if (!importiert || !ruft) fehlend.push(`${datei} (${was})`);
@@ -22169,7 +22169,7 @@ function rawToasts(source) {
 // Wer den Fehlertext als Diagnose liest, nicht als Satz fuer den Nutzer.
 const ERROR_MESSAGE_OWNERS = new Set([
   'utils/friendly-error.ts',      // erkennt am Text des Browsers den Netzfehler
-  'router.js',                    // aufklappbare Details und Konsole
+  'shell/router/error-card.ts', 'shell/router/global-events.ts', // aufklappbare Details und Konsole
   'utils/empty-state.ts',         // aufklappbare Details des Fehlerzustands
   'utils/session-unreachable.ts', // Diagnosezeile der Anmeldeseite
 ]);
@@ -23157,9 +23157,9 @@ test('forced colors: switches, active chips, active segments and focused fields 
 test('every custom aria-modal layer makes its background inert and releases it', () => {
   const offenders = [];
   const files = walkJsFiles('../public/').filter((f) => !f.includes('/vendor/') && !f.endsWith('.min.js'));
-  for (const file of files) {
+  for (const [file, text] of routerAsOne(files, read)) {
     if (file.endsWith('/background-inert.ts') || file.endsWith('/components/modal.js')) continue;
-    const src = withoutCommentsKeepingLines(read(file));
+    const src = withoutCommentsKeepingLines(text);
     const layers = (src.match(/aria-modal(?:="true"|['"],\s*['"]true['"])/g) ?? []).length;
     if (!layers) continue;
     const calls = (src.match(/\binertOutside\(/g) ?? []).length;

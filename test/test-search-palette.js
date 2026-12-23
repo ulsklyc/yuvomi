@@ -45,7 +45,7 @@ test('ein Termin-Treffer oeffnet den Kalender an SEINEM Tag (#1607)', async () =
   assert.ok(/import \{[^}]*\bzonedDateKey\b[^}]*\} from '\/shared\/timezone\.(?:js|ts)'/.test(router),
     'router.js holt den Tagesschluessel der Anzeigezone nicht');
   assert.ok(/const fmt = \{[^}]*\bdateKey: zonedDateKey\b[^}]*\}/.test(router), 'fmt traegt keinen dateKey');
-  assert.ok(router.includes('route: (item) => section.route(item, fmt)'),
+  assert.ok(router.includes('go: (item) => navigate(section.route(item, fmt))'),
     'die Sektion bekommt die Helfer nicht, wenn ihr Ziel gebaut wird');
 });
 
@@ -413,7 +413,7 @@ test('R19/R22: die leere Palette zeigt "Zuletzt besucht", gemerkt werden nur Ort
   assert.match(hint, /paletteRowsSection\(t\(recent\.length \? 'search\.recentLabel' : 'search\.goTo'\)/, 'eine benannte Gruppe in der Bauart der Treffer');
   assert.equal(de.search.recentLabel, 'Zuletzt besucht');
   for (const call of router.match(/rememberRecent\([^;]*\);/g) ?? []) {
-    assert.match(call, /\{ route: item\.route, module: item\.module \}/, `nur Ziel und Modul: ${call}`);
+    assert.match(call, /\{ route: (item|place)\.route, module: \1\.module \}/, `nur Ziel und Modul: ${call}`);
   }
   const make = router.slice(router.indexOf('function makeSection('), router.indexOf('// 1. GEHE ZU'));
   assert.match(make, /remember = false/, 'Datentreffer merken sich nicht (Standard aus)');
