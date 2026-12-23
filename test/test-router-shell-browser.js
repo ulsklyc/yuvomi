@@ -919,3 +919,277 @@ test('4d: an overview without an answer leaves the shell to ask for its counts i
   await fallback();
   assert.equal(countsAsked(tab.takeRequests()), 1, 'now the shell asks, once');
 });
+
+// ---------------------------------------------------------------------------
+// One document belongs to one account: another one starts with a fresh page load
+// ---------------------------------------------------------------------------
+
+const LOGOUT = '.nav-account__logout';
+
+/** Another member of the household, as the server answers for it. */
+const OTHER = { id: 9902, username: 'bea', display_name: 'Bea Muster', role: 'member', access_scope: 'household' };
+
+/** @param {Awaited<ReturnType<typeof app>>} tab @param {string} path */
+const answerOf = (tab, path) => tab.page.evaluate(async (p) => (await fetch(`/api/v1${p}`)).json(), path);
+
+/**
+ * A tab of the signed-in account on the overview, marked so that a fresh load shows. The sessions
+ * are stubs: the one of the suite lives on.
+ */
+async function sharedTab() {
+  const tab = await app();
+  // The tour would open over the overview.
+  await tab.page.evaluateOnNewDocument(() => { try { localStorage.setItem('yuvomi-onboarded', '1'); } catch { /* opaque origin */ } });
+  await tab.load('/');
+  const me = await answerOf(tab, '/auth/me');
+  await mark(tab);
+  return { tab, me };
+}
+
+/** @param {Awaited<ReturnType<typeof app>>} tab */
+const mark = (tab) => tab.page.evaluate(() => { /** @type {any} */ (window).__sameDocument = true; });
+/** @param {Awaited<ReturnType<typeof app>>} tab */
+const sameDocument = (tab) => tab.page.evaluate(() => /** @type {any} */ (window).__sameDocument === true);
+
+/** @param {Awaited<ReturnType<typeof app>>} tab */
+function noSession(tab) {
+  tab.stub('GET', '/api/v1/auth/me', { error: 'Not authenticated.', code: 401 }, 401);
+}
+
+/** The form of the sign-in page stands. @param {Awaited<ReturnType<typeof app>>} tab */
+async function onSignIn(tab) {
+  await tab.until("location.pathname === '/login' && document.querySelector('#username')?.checkVisibility()", 'the sign-in page');
+}
+
+/** @param {Awaited<ReturnType<typeof app>>} tab */
+async function signOut(tab) {
+  tab.stub('POST', '/api/v1/auth/logout', { ok: true });
+  await tab.page.waitForSelector('.nav-sidebar__account-trigger', { visible: true });
+  await tab.page.click('.nav-sidebar__account-trigger');
+  await tab.page.waitForSelector(LOGOUT, { visible: true });
+  await tab.page.click(LOGOUT);
+  await tab.until(`document.querySelector('${DIALOG}')`, 'the question');
+  noSession(tab);
+  await clickPastDeadTime(tab.page, `${DIALOG} #confirm-modal-ok`);
+  await onSignIn(tab);
+}
+
+/** The session ends by itself: the next request of the page is refused. @param {Awaited<ReturnType<typeof app>>} tab */
+async function sessionEnds(tab) {
+  noSession(tab);
+  tab.stub('GET', '/api/v1/notes', { error: 'Not authenticated.', code: 401 }, 401);
+  await tab.page.evaluate(() => { void /** @type {any} */ (window).yuvomi.navigate('/notes'); });
+  await onSignIn(tab);
+  tab.takeErrors(); // the refused request, as the browser logs it
+  tab.stub('GET', '/api/v1/notes', { data: [] }); // refused once, not for whoever signs in next
+}
+
+/**
+ * Whose session the server knows from here on.
+ * @param {Awaited<ReturnType<typeof app>>} tab @param {any} me the answer of `/auth/me` @param {object} [user]
+ */
+function sessionOf(tab, me, user) {
+  const answer = user ? { ...me, user: { ...me.user, ...user } } : me;
+  tab.stub('GET', '/api/v1/auth/me', answer);
+  tab.stub('POST', '/api/v1/auth/login', answer);
+  return answer;
+}
+
+/** Types name and password. @param {Awaited<ReturnType<typeof app>>} tab */
+async function fillIn(tab) {
+  await tab.page.waitForSelector('#username', { visible: true });
+  await tab.page.type('#username', 'bea');
+  await tab.page.type('#password', 'a-password');
+}
+
+/** Types name and password and sends the form. @param {Awaited<ReturnType<typeof app>>} tab */
+async function signIn(tab) {
+  await fillIn(tab);
+  await tab.page.keyboard.press('Enter');
+}
+
+/**
+ * Where a button stands. Asked before the form is sent: while a document is on its way, the browser
+ * answers no question about the page, but clicks and keys still reach it.
+ * @param {Awaited<ReturnType<typeof app>>} tab @param {string} selector
+ */
+const centre = (tab, selector) => tab.page.$eval(selector, (el) => { const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+
+/** The text of the page. @param {Awaited<ReturnType<typeof app>>} tab */
+const pageText = (tab) => tab.page.$eval('main#main-content', (main) => main.textContent ?? '');
+
+/** The two pages that write a late answer into what is on screen: what they ask, and one value per account. */
+const LATE_PAGES = [
+  {
+    path: '/health', asks: '/health/vitals', texts: ['95,5', '72,5'],
+    /** @param {any} real @param {number} which */
+    body: (real, which) => ({ ...real, data: [{ ...real.data.find((/** @type {any} */ v) => v.type === 'weight'), id: 9000 + which, measured_at: new Date().toISOString(), value: [95.5, 72.5][which], value_num: [95.5, 72.5][which] }] }),
+  },
+  {
+    path: '/contacts', asks: '/contacts', texts: ['Adawert', 'Beawert'],
+    /** @param {any} real @param {number} which */
+    body: (real, which) => ({ ...real, data: [{ ...real.data[0], id: 9000 + which, has_photo: false, family_avatar_data: null, name: ['Adawert', 'Beawert'][which], first_name: '', last_name: ['Adawert', 'Beawert'][which] }] }),
+  },
+];
+
+for (const { path, asks, texts, body } of LATE_PAGES) {
+  test(`account: what was still loading on ${path} for one account never shows for the next`, async () => {
+    const { tab, me } = await sharedTab();
+    const real = await answerOf(tab, asks);
+    // Contacts opens the first one beside the list on a wide screen, and asks for it by itself.
+    for (const which of [0, 1]) tab.stub('GET', `/api/v1${asks}/${9000 + which}`, { data: body(real, which).data[0] });
+    const first = tab.hold('GET', `/api/v1${asks}`);
+    await tab.page.evaluate((target) => { void /** @type {any} */ (window).yuvomi.navigate(target); }, path);
+    await tab.until(`location.pathname === ${JSON.stringify(path)}`, `the address ${path}`);
+    for (let i = 0; i < 100 && !first.asked(); i += 1) await new Promise((r) => { setTimeout(r, 50); });
+    assert.ok(first.asked() > 0, 'the page of the first account asks');
+    await signOut(tab);
+    sessionOf(tab, me, OTHER);
+    const second = tab.hold('GET', `/api/v1${asks}`);
+    await signIn(tab);
+    await tab.arrived('/');
+    await tab.page.evaluate((target) => { void /** @type {any} */ (window).yuvomi.navigate(target); }, path);
+    await tab.until(`location.pathname === ${JSON.stringify(path)}`, `the address ${path}`);
+    for (let i = 0; i < 100 && !second.asked(); i += 1) await new Promise((r) => { setTimeout(r, 50); });
+    assert.ok(second.asked() > 0, 'the page of the second account asks');
+    await second.answer(body(real, 1));
+    await tab.until(`document.querySelector('main#main-content')?.textContent.includes(${JSON.stringify(texts[1])})`, 'the value of the second account');
+    // Asked in the document of the first account: a fresh load cancelled it, nobody takes it.
+    await first.answer(body(real, 0));
+    await new Promise((r) => { setTimeout(r, 500); });
+    const text = await pageText(tab);
+    assert.ok(!text.includes(texts[0]), 'nothing of the first account');
+    assert.ok(text.includes(texts[1]), 'the second account keeps its own');
+  });
+}
+
+for (const [way, leave, before] of /** @type {const} */ ([['signing out', signOut, '/'], ['the end of the session', sessionEnds, '/notes']])) {
+  test(`account: after ${way} another account starts with a fresh load, the same one does not`, async () => {
+    const { tab, me } = await sharedTab();
+    await leave(tab);
+    sessionOf(tab, me);
+    await signIn(tab);
+    await tab.arrived('/');
+    assert.equal(await sameDocument(tab), true, 'the same account goes on in the page it had');
+    await leave(tab);
+    sessionOf(tab, me, OTHER);
+    await signIn(tab);
+    await tab.until('!window.__sameDocument', 'a fresh load');
+    await tab.arrived('/');
+    assert.ok((await tab.read('.nav-sidebar__account-trigger')).some((el) => /Bea Muster/.test(`${el.text} ${el.label}`)), 'the account row names the new account');
+    // The addresses of the first account are still behind Back. They belong to the new document as
+    // well: no browser brings the old one back from its cache.
+    await mark(tab);
+    await tab.page.goBack();
+    await tab.arrived(before);
+    assert.equal(await sameDocument(tab), true, 'Back stays in the new document');
+    assert.ok((await tab.read('.nav-sidebar__account-trigger')).some((el) => /Bea Muster/.test(`${el.text} ${el.label}`)), 'Back stays with the new account');
+  });
+}
+
+test('account: signed in elsewhere as another account, the tab left on the sign-in page starts afresh', async () => {
+  const { tab, me } = await sharedTab();
+  await sessionEnds(tab);
+  sessionOf(tab, me, OTHER);
+  await tab.page.evaluate(() => { void /** @type {any} */ (window).yuvomi.navigate('/tasks'); });
+  await tab.until('!window.__sameDocument', 'a fresh load');
+  await tab.arrived('/tasks');
+});
+
+test('account: the first sign-in of a page loads nothing twice', async () => {
+  const { tab, me } = await sharedTab();
+  noSession(tab);
+  await tab.load('/login');
+  await mark(tab);
+  sessionOf(tab, me, OTHER);
+  await signIn(tab);
+  await tab.arrived('/');
+  assert.equal(await sameDocument(tab), true);
+});
+
+test('account: a start from the stored state of one account gives way to the session of another', async () => {
+  const { tab, me } = await sharedTab();
+  const dialogs = /** @type {string[]} */ ([]);
+  tab.page.on('dialog', (dialog) => { dialogs.push(dialog.type()); void dialog.accept(); });
+  tab.stub('GET', '/api/v1/auth/me', { ...me, offlineSnapshot: true });
+  await tab.load('/settings/personal/account?from=menu');
+  await mark(tab);
+  // Unsaved input of the first account: neither kept nor asked about.
+  const field = 'main#main-content form input[type="text"]:not([readonly]):not([disabled])';
+  await tab.page.waitForSelector(field, { visible: true });
+  await tab.page.type(field, 'x');
+  sessionOf(tab, me, OTHER);
+  await tab.page.evaluate(() => { window.dispatchEvent(new Event('online')); });
+  await tab.until('!window.__sameDocument', 'a fresh load');
+  await tab.arrived('/settings/personal/account');
+  assert.equal(await tab.page.evaluate('location.search'), '?from=menu', 'the address keeps its query');
+  assert.deepEqual(dialogs, [], 'no question of the browser');
+});
+
+/** The three ways to sign in on the page; `go` sends, and returns where its button stands. */
+const WAYS = [
+  {
+    name: 'password', sends: '/api/v1/auth/login',
+    /** @param {Awaited<ReturnType<typeof app>>} tab */
+    async go(tab) {
+      await fillIn(tab);
+      const at = await centre(tab, '#auth-btn');
+      await tab.page.keyboard.press('Enter');
+      return at;
+    },
+  },
+  {
+    name: 'second factor', sends: '/api/v1/auth/2fa/verify',
+    /** @param {Awaited<ReturnType<typeof app>>} tab @param {object} answer */
+    async go(tab, answer) {
+      tab.stub('POST', '/api/v1/auth/login', { twoFactorRequired: true, recoveryAvailable: false });
+      tab.stub('POST', '/api/v1/auth/2fa/verify', answer);
+      await signIn(tab);
+      await tab.page.waitForSelector('#two-factor-code');
+      await tab.page.type('#two-factor-code', '123456');
+      const at = await centre(tab, '#two-factor-btn');
+      await tab.page.keyboard.press('Enter');
+      return at;
+    },
+  },
+  {
+    name: 'passkey', sends: '/api/v1/auth/passkeys/login/verify',
+    /** @param {Awaited<ReturnType<typeof app>>} tab @param {object} answer */
+    async go(tab, answer) {
+      tab.stub('POST', '/api/v1/auth/passkeys/login/options', { data: { challenge: 'AAAA' } });
+      tab.stub('POST', '/api/v1/auth/passkeys/login/verify', answer);
+      await tab.page.evaluate(() => {
+        const bytes = new Uint8Array([1]).buffer;
+        navigator.credentials.get = async () => /** @type {any} */ ({
+          id: 'AQ', rawId: bytes, type: 'public-key', getClientExtensionResults: () => ({}),
+          response: { clientDataJSON: bytes, authenticatorData: bytes, signature: bytes, userHandle: null },
+        });
+      });
+      await tab.page.waitForSelector('#passkey-login:not([disabled])', { visible: true });
+      const at = await centre(tab, '#passkey-login');
+      await tab.page.click('#passkey-login');
+      return at;
+    },
+  },
+];
+
+for (const { name, sends, go } of WAYS) {
+  test(`account: until the fresh page stands, the sign-in page sends nothing again (${name})`, async () => {
+    const { tab, me } = await sharedTab();
+    if (name === 'passkey') tab.stub('GET', '/api/v1/auth/passkeys/config', { data: { enabled: true, login_enabled: true } });
+    await signOut(tab);
+    const answer = sessionOf(tab, me, OTHER);
+    const page = tab.hold('GET', '/');
+    const at = await go(tab, answer);
+    for (let i = 0; i < 100 && !page.asked(); i += 1) await new Promise((r) => { setTimeout(r, 50); });
+    assert.equal(page.asked(), 1, 'the fresh page is asked for');
+    tab.takeRequests();
+    await tab.page.mouse.click(at.x, at.y);
+    await tab.page.keyboard.press('Enter');
+    await new Promise((r) => { setTimeout(r, 200); });
+    assert.deepEqual(tab.takeRequests().filter((r) => r === `POST ${sends}` || r.startsWith('POST /api/v1/auth/')), [], 'neither click nor Enter sends');
+    await page.pass();
+    await tab.until('!window.__sameDocument', 'the fresh page');
+    await tab.arrived('/');
+  });
+}

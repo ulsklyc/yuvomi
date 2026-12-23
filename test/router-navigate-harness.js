@@ -18,6 +18,7 @@
  */
 import { unknownPathDetour, publicPathDetour, detourPaths } from '../public/utils/unknown-route.ts';
 import { createNavigate, unlessAborted } from '../public/utils/router-navigate.ts';
+import { createAccountDocument } from '../public/utils/account-document.ts';
 
 /** Routen wie in der Tabelle des Routers: Pfad, Anmeldepflicht, Modul. */
 export const HARNESS_ROUTES = Object.freeze([
@@ -70,9 +71,16 @@ export function createNavigateHarness({
   failRender = null,
   routes = HARNESS_ROUTES,
 } = {}) {
+  /** Die vollen Laden, die ein anderes Konto ausloest. @type {string[]} */
+  const loaded = [];
   /** Was nach aussen sichtbar wurde, in der Reihenfolge des Geschehens. */
-  const log = { rendered: [], swapped: [], history: [], toasts: [], leaveAsked: [], authCalls: 0, unreachable: [], forgotten: 0, offlineSessions: [], reminders: 0, push: 0, nav: [], renderStarted: [] };
+  const log = { rendered: [], swapped: [], history: [], toasts: [], leaveAsked: [], authCalls: 0, unreachable: [], forgotten: 0, offlineSessions: [], reminders: 0, push: 0, nav: [], renderStarted: [], locked: 0, loaded };
   let shell = false;
+  // Die echte Entscheidung (utils/account-document.ts).
+  const accountDocument = createAccountDocument({
+    clear: async () => {}, lock: () => { log.locked += 1; }, open: (path) => { loaded.push(path); },
+  });
+  accountDocument.claim(user, '/');
 
   const env = {
     // ── Zustand des Routers ──
@@ -146,6 +154,8 @@ export function createNavigateHarness({
     initPush: () => { log.push += 1; },
     // Kaltstart aus dem Abzug (#2293): mitschreiben, wer gerade ungeprueft ist.
     holdOfflineSession: () => { log.offlineSessions.push(env.currentUser); },
+    claimDocument: accountDocument.claim,
+    documentLeft: accountDocument.isLeft,
     // ── Seite ──
     rememberScrollPosition: () => {},
     scrollPositionFor: () => 0,

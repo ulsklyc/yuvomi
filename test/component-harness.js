@@ -136,13 +136,17 @@ async function openBarePage(harness, { locale, device, signedIn, frozenNow }, se
   await page.setViewport(DEVICES[device]);
   await page.emulateTimezone('Europe/Berlin');
   await page.setRequestInterception(true);
-  /** Answers instead of the server, keyed `METHOD pathname`; `script`: the body is a module. @type {Map<string, { status: number, body: unknown, script?: boolean }>} */
+  /** Answers instead of the server, keyed `METHOD pathname`; `script`: the body is a module; `held`: waits in the list. @type {Map<string, { status: number, body: unknown, script?: boolean, held?: import('puppeteer').HTTPRequest[] }>} */
   const stubs = new Map();
   page.on('request', (req) => {
     const path = new URL(req.url()).pathname;
     if (servePage?.(req, path)) return;
     const key = `${req.method()} ${path}`;
     const stubbed = stubs.get(key);
+    if (stubbed?.held) {
+      stubbed.held.push(req);
+      return;
+    }
     if (stubbed) {
       if (stubbed.script) req.respond({ status: stubbed.status, contentType: 'text/javascript', body: String(stubbed.body) });
       else req.respond({ status: stubbed.status, contentType: 'application/json', body: JSON.stringify(stubbed.body) });
@@ -297,6 +301,32 @@ export async function openAppPage(harness, { locale = 'en', device = 'desktop', 
      */
     stub(method, pathname, body, status = 200) {
       stubs.set(`${method} ${pathname}`, { status, body });
+    },
+    /**
+     * Holds the requests of `method pathname` back. `answer(body, status)` answers the ones that wait
+     * and says how many of them the page still took; `asked()` says how many wait.
+     * @param {string} method @param {string} pathname
+     */
+    hold(method, pathname) {
+      /** @type {import('puppeteer').HTTPRequest[]} */
+      const held = [];
+      stubs.set(`${method} ${pathname}`, { status: 0, body: null, held });
+      return {
+        asked: () => held.length,
+        /** @param {unknown} body @param {number} [status] */
+        async answer(body, status = 200) {
+          const taken = await Promise.all(held.splice(0).map(async (req) => {
+            if (req.failure()) return false;
+            return req.respond({ status, contentType: 'application/json', body: JSON.stringify(body) }).then(() => true, () => false);
+          }));
+          return taken.filter(Boolean).length;
+        },
+        /** Lets the waiting ones through to the server. */
+        async pass() {
+          stubs.delete(`${method} ${pathname}`);
+          await Promise.all(held.splice(0).map((req) => req.continue().catch(() => {})));
+        },
+      };
     },
     /** Errors the page reported since the last `takeErrors()`. */
     takeErrors() {

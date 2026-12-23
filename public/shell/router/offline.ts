@@ -1,6 +1,7 @@
 import { createOfflineSession } from '/utils/offline-session.ts';
 import { auth } from '/api.js';
 import { routerState } from './state.ts';
+import { accountDocument } from './account-document.ts';
 import { syncPreferencesOnce, startSessionPolling, initPushAndReport } from './session-sync.ts';
 import { init as initReminders } from '/reminders.ts';
 import { rebuildNavigation, refreshCurrentRoute } from './ports.ts';
@@ -23,6 +24,8 @@ export const offlineSession = createOfflineSession({
   verify: () => auth.me(),
   onChange: () => refreshOfflineBanner(),
   onVerified: async (result) => {
+    // The stored state may be another account's than the session the server now confirms.
+    if (!accountDocument.claim(result.user, location.pathname)) return;
     routerState.currentUser = result.user;
     routerState._preferencesLoaded = false;
     await syncPreferencesOnce();

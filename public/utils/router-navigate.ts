@@ -85,6 +85,8 @@ type NavigateDeps = {
   showSessionUnreachable: (error: unknown, retry: () => unknown) => unknown;
   forgetSessionState: () => unknown;
   holdOfflineSession: () => unknown;
+  claimDocument: (user: object | null, path: string) => boolean;
+  documentLeft: () => boolean;
   rememberScrollPosition: (path: string, scrollTop: number) => unknown;
   scrollPositionFor: (path: string, options: { restore: boolean }) => number;
   renderPage: (
@@ -139,6 +141,7 @@ export const NAVIGATE_DEPS = Object.freeze([
   // Sitzung
   'auth', 'syncPreferencesOnce', 'startSessionPolling', 'loadReminderStyles', 'initReminders', 'initPush',
   'armScreensaver', 'showSessionUnreachable', 'forgetSessionState', 'holdOfflineSession',
+  'claimDocument', 'documentLeft',
   // Seite
   'rememberScrollPosition', 'scrollPositionFor', 'renderPage', 'adoptPageFab', 'updateNav', 'topLevelSection',
   'syncWallMode', 'applyModuleAccentForRoute', 'updateThemeColorForRoute', 'updateBranding',
@@ -302,7 +305,7 @@ export function createNavigate(state: NavigateState, deps: NavigateDeps): (path:
     location, history, window, document,
     hasLeaveGuard, mayLeave, whenHistorySettled, historyStepPending, consumeOverlayMarker, leaveModalRoute,
     auth, syncPreferencesOnce, startSessionPolling, loadReminderStyles, initReminders, initPush,
-    armScreensaver, showSessionUnreachable, forgetSessionState, holdOfflineSession,
+    armScreensaver, showSessionUnreachable, forgetSessionState, holdOfflineSession, claimDocument, documentLeft,
     rememberScrollPosition, scrollPositionFor, renderPage, adoptPageFab, updateNav, topLevelSection,
     syncWallMode, applyModuleAccentForRoute, updateThemeColorForRoute, updateBranding,
     focusMainContentAfterNavigation, showToast, t,
@@ -374,6 +377,8 @@ export function createNavigate(state: NavigateState, deps: NavigateDeps): (path:
   }
 
   async function navigate(path: string, userOrPushState: object | boolean = true, pushState = true): Promise<void> {
+    // Das Dokument ist fuer ein anderes Konto aufgegeben: hier zeichnet nichts mehr.
+    if (documentLeft()) return;
     if (state.isNavigating) {
       queued?.resolve();
       // Ein fester Grund statt einer neuen Ausnahme je Abbruch (deren Stapel
@@ -444,6 +449,9 @@ export function createNavigate(state: NavigateState, deps: NavigateDeps): (path:
     try {
       // Überlastung: navigate(path, user) nach Login vs navigate(path, false) beim Init
       if (typeof userOrPushState === 'object' && userOrPushState !== null) {
+        // EIN DOKUMENT GEHOERT EINEM KONTO (utils/account-document.ts): meldet sich ein anderes
+        // an, oeffnet ein volles Laden das Ziel, und diese Navigation endet hier.
+        if (!claimDocument(userOrPushState, path)) return;
         state.currentUser = userOrPushState;
         state._setupRequired = false;
         // EINMAL DIE SITZUNG ABFRAGEN, BEVOR DIE SEITE LAEDT (#2293). Nur die
@@ -552,6 +560,8 @@ export function createNavigate(state: NavigateState, deps: NavigateDeps): (path:
       if (route.requiresAuth && !state.currentUser) {
         try {
           const result = await auth.me() as AuthResult;
+          // Wie beim Anmelden oben: die Sitzung kann in einem anderen Tab gewechselt haben.
+          if (!claimDocument(result.user, path)) return;
           state.currentUser = result.user;
           // Wie beim Anmelden oben (#1919). Hier wird auch ein gekoppeltes
           // Wanddisplay scharf: es hat keine Nutzersitzung, aber `/auth/me`

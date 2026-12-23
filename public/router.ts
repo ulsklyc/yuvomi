@@ -4,6 +4,7 @@
  * Abhängigkeiten: api.js, shell/router/ (die Teile des Routers, Phase 4 R4)
  */
 
+import { accountDocument } from '/shell/router/account-document.ts';
 import { registerRouterPorts } from '/shell/router/ports.ts';
 import { initSearch } from '/shell/router/search-palette.ts';
 import { buildMoreSheetBody } from '/shell/router/more-sheet.ts';
@@ -65,6 +66,7 @@ const navigate = createNavigate(routerState, {
   hasLeaveGuard, mayLeave, whenHistorySettled, historyStepPending, consumeOverlayMarker, leaveModalRoute,
   auth: startHandoff.auth, syncPreferencesOnce, startSessionPolling, loadReminderStyles, initReminders, initPush: initPushAndReport,
   armScreensaver, forgetSessionState,
+  claimDocument: accountDocument.claim, documentLeft: accountDocument.isLeft,
   holdOfflineSession: () => offlineSession.start(),
   // Nur ein 401 fuehrt zur Anmeldung; jeder andere Fehler der Sitzungspruefung
   // zeichnet diesen Zustand in #app und versucht selbst erneut (Critique R19).
