@@ -2254,38 +2254,32 @@ test('#1742: ein Enddatum falscher Gestalt scheitert auf jedem Weg am Schema mit
 // #3556: ein vergangenes Enddatum geloescht oder nach hinten verschoben
 // liess die Monate der Pause als nie geoeffnet stehen; der naechste Aufruf
 // legte dort rueckwirkend Vorkommen an und aenderte geschlossene Monate.
+// Woechentlich seit 98 Tagen, zu Ende vor 42, kein Monat je geoeffnet. Tage
+// relativ zu heute: heute ist ein Faelligkeitstag, an jedem Tag des Laufs. Der
+// Monat der ersten Buchung liegt vor dem gemessenen Zeitraum.
+const DUE_BEFORE_THE_END = [-63, -56, -49, -42];
+const endedLongAgo = (/** @type {string} */ title) => {
+  const anchor = seriesSince(title, dayFromNow(-98), 'weekly');
+  db.prepare('UPDATE budget_series SET end_date = ? WHERE anchor_id = ?').run(dayFromNow(-42), anchor);
+  return anchor;
+};
 for (const path of ['/series', '']) {
-  test(`#3556: PUT /:id${path}: ein geloeschtes vergangenes Enddatum fuellt die Pause nicht nach`, async () => {
-    const now = todayKeyOf1546().slice(0, 7);
-    const month = (/** @type {number} */ n) => addMonths1546(now, n);
-    const start = `${month(-6)}-01`;
-    const endDate = `${month(-3)}-01`;
-    const anchor = insertSeries(`cleared end${path}`, start, []);
-    await call('PUT', `/${anchor}/series`, { body: { end_date: endDate } });
-    await openMonths(month(-5), month(-4), month(-3));
-    const r = await call('PUT', `/${anchor}${path}`, { body: { end_date: null } });
-    assert.equal(r.status, 200, JSON.stringify(r.body));
-    await openMonths(month(-5), month(-4), month(-3), month(-2), month(-1), now, month(1));
-    assert.deepEqual(occurrenceDates(anchor),
-      [`${month(-5)}-01`, `${month(-4)}-01`, `${month(-3)}-01`, `${month(1)}-01`],
-      'die Pause bleibt leer, nur der naechste Termin nach heute entsteht');
+  test(`#3556: PUT /:id${path}: ein geloeschtes vergangenes Enddatum fuellt die Pause nicht nach, ab heute geht es weiter`, async () => {
+    const anchor = endedLongAgo(`cleared end${path}`);
+    await seriesPut(anchor, { end_date: null }, path);
+    assert.deepEqual(await datesBetween(anchor, dayFromNow(-66), dayFromNow(7)), [...DUE_BEFORE_THE_END, 0, 7].map(dayFromNow));
   });
 
-  test(`#3556: PUT /:id${path}: ein vergangenes Enddatum nach hinten verschoben fuellt die Pause bis heute nicht nach`, async () => {
-    const now = todayKeyOf1546().slice(0, 7);
-    const month = (/** @type {number} */ n) => addMonths1546(now, n);
-    const start = `${month(-6)}-01`;
-    const oldEnd = `${month(-3)}-01`;
-    const newEnd = `${month(-1)}-01`;
-    const anchor = insertSeries(`moved end${path}`, start, []);
-    await call('PUT', `/${anchor}/series`, { body: { end_date: oldEnd } });
-    await openMonths(month(-5), month(-4), month(-3));
-    const r = await call('PUT', `/${anchor}${path}`, { body: { end_date: newEnd } });
-    assert.equal(r.status, 200, JSON.stringify(r.body));
-    await openMonths(month(-5), month(-4), month(-3), month(-2), month(-1), now);
-    assert.deepEqual(occurrenceDates(anchor),
-      [`${month(-5)}-01`, `${month(-4)}-01`, `${month(-3)}-01`],
-      'die Pause bleibt leer, auch der Faelligkeitstag des neuen Endes nicht (noch in der Vergangenheit)');
+  test(`#3556: PUT /:id${path}: ein neues, auch schon vergangenes Enddatum bucht nichts nach, selbst am neuen Ende nicht`, async () => {
+    const anchor = endedLongAgo(`moved end${path}`);
+    await seriesPut(anchor, { end_date: dayFromNow(-14) }, path);
+    assert.deepEqual(await datesBetween(anchor, dayFromNow(-66), dayFromNow(7)), DUE_BEFORE_THE_END.map(dayFromNow));
+  });
+
+  test(`#3556: PUT /:id${path}: auch mit einem neuen Rhythmus bleibt die Pause leer`, async () => {
+    const anchor = endedLongAgo(`cleared end, new rhythm${path}`);
+    await seriesPut(anchor, { end_date: null, recurrence_interval: 'monthly' }, path);
+    assert.deepEqual(await datesBetween(anchor, dayFromNow(-66), dayFromNow(-1)), DUE_BEFORE_THE_END.map(dayFromNow));
   });
 }
 

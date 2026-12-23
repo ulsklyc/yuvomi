@@ -144,7 +144,7 @@ function skipPause(database, anchorId, endedOn, today) {
  *
  * Lag das VORHERIGE Ende in der Vergangenheit, war die Zeit dahinter nie
  * geoeffnet; wie die Pause einer beendeten Serie (skipPause(), #3493) gilt sie
- * als uebersprungen statt als nie geoeffnet, ohne Ausnahme bis heute - sonst
+ * bis vor heute als uebersprungen, auch am neuen Ende - sonst
  * entstuenden rueckwirkend Vorkommen, die geschlossene Monate aenderten (#3556).
  *
  * VOR freezeSeriesPast() aufrufen: es kappt am gespeicherten Ende und buchte
