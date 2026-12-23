@@ -6,9 +6,9 @@
  * Dependencies: /i18n.js, /utils/html.ts, /components/toggle-row.ts, /utils/html-attrs.ts,
  *          /utils/form-row.ts, /utils/friendly-error.ts, /utils/hint-fold.ts (re-export).
  */
-import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
-import { elementsOf, foreign } from '/utils/lit-draw.ts';
+import { t } from '/i18n.js';
+import { elementsOf, foreign, type Markup } from '/utils/lit-draw.ts';
 import { esc } from '/utils/html.ts';
 import { toggleRowHtml, type ToggleRowOptions } from '/components/toggle-row.ts';
 import { attrsHtml, type AttrValue } from '/utils/html-attrs.ts';
@@ -190,6 +190,93 @@ export function settingSwitchRowHtml({ description = '', descriptionId = null, e
     + descriptionHtml
     + extra
     + '</div>';
+}
+
+/** What a row template takes as control or extra: a template, or foreign markup. */
+type RowContent = unknown;
+
+interface SettingRowTemplateOptions extends Omit<SettingRowOptions, 'labelExtra' | 'control' | 'extra' | 'attrs' | 'className'> {
+  labelExtra?: RowContent;
+  control?: RowContent;
+  extra?: RowContent;
+  id?: string | null;
+  hidden?: boolean;
+}
+
+const classes = (...names: Array<string | false>) => names.filter(Boolean).join(' ');
+
+/**
+ * `settingRowHtml()` as a lit-html template, for the sheets drawn with lit: the same nodes and
+ * classes (test:settings-row-templates holds the two together). Texts are bound, so a caller
+ * passes them raw, without `esc()`. lit binds no attribute names, therefore the row takes the
+ * attributes the sheets set (`id`, `hidden`) by name instead of a map.
+ */
+export function settingRowTemplate({
+  label,
+  labelFor = null,
+  labelId = null,
+  labelExtra = nothing,
+  description = '',
+  descriptionId = null,
+  control = nothing,
+  extra = nothing,
+  stacked = false,
+  field = false,
+  id = null,
+  hidden = false,
+}: SettingRowTemplateOptions): Markup {
+  const rowClass = classes('settings-setting-row', stacked && 'settings-setting-row--stacked', 'form-row', stacked && 'form-row--stacked', field && 'form-field');
+  const name = labelFor
+    ? html`<label class="settings-setting-row__label form-row__label" id=${labelId ?? nothing} for="${labelFor}">${label}${labelExtra}</label>`
+    : html`<span class="settings-setting-row__label form-row__label" id=${labelId ?? nothing}>${label}${labelExtra}</span>`;
+  const hint = description
+    ? html`<p class="settings-setting-row__description form-row__description" id=${descriptionId ?? nothing}>${description}</p>`
+    : nothing;
+  return html`<div class="${rowClass}" id=${id ?? nothing} ?hidden=${hidden}
+    ><div class="settings-setting-row__copy form-row__copy">${name}${hint}${extra}</div
+    ><div class="settings-setting-row__control form-row__control">${control}</div
+  ></div>`;
+}
+
+interface SettingSwitchRowTemplateOptions extends Omit<ToggleRowOptions, 'control'> {
+  description?: string;
+  descriptionId?: string | null;
+  extra?: RowContent;
+}
+
+/**
+ * `settingSwitchRowHtml()` as a lit-html template. The switch itself is the shared string row
+ * (components/toggle-row.ts) and enters as foreign markup: a sheet draws it once and changes it
+ * through its properties (`checked`, `disabled`), as before.
+ */
+export function settingSwitchRowTemplate({ description = '', descriptionId = null, extra = nothing, ...toggle }: SettingSwitchRowTemplateOptions): Markup {
+  const attrs = { ...(toggle.attrs ?? {}) };
+  if (description && descriptionId && !attrs['aria-describedby']) attrs['aria-describedby'] = descriptionId;
+  return html`<div class="settings-setting-row settings-setting-row--switch"
+    >${foreign(toggleRowHtml({ ...toggle, control: 'switch', attrs }))}${description
+      ? html`<p class="settings-setting-row__description" id=${descriptionId ?? nothing}>${description}</p>`
+      : nothing}${extra}</div>`;
+}
+
+/** An option of a `<select>` that may stand under an account or provider. */
+export interface GroupedOption {
+  value: string;
+  label: string;
+  group?: string | null;
+}
+
+/** The options of a target select; neighbours with the same group share one `<optgroup>`. */
+export function groupedOptionsTemplate(options: GroupedOption[], current: string): Markup {
+  const runs: Array<{ group: string | null; options: GroupedOption[] }> = [];
+  for (const option of options) {
+    const group = option.group || null;
+    if (!runs.length || runs[runs.length - 1].group !== group) runs.push({ group, options: [] });
+    runs[runs.length - 1].options.push(option);
+  }
+  return html`${runs.map((run) => {
+    const items = run.options.map((option) => html`<option value="${option.value}" ?selected=${option.value === current}>${option.label}</option>`);
+    return run.group ? html`<optgroup label="${run.group}">${items}</optgroup>` : items;
+  })}`;
 }
 
 /**

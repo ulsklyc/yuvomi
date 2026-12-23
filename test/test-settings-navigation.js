@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { markupOf } from './lit-markup.js';
+import { litDocument, markupOf, nodesMarkup } from './lit-markup.js';
 import { readdir, readFile as readRaw } from 'node:fs/promises';
 import { test } from 'node:test';
 import { eachRule } from './css-rules.js';
@@ -3058,7 +3058,8 @@ function sheetProbeContainer(part) {
     // Ein Abschnitt, der NACH dem Zeichnen an einer Attrappe scheitert, ersetzt
     // sein Markup durch den Fehlerzustand - beurteilt wird der laengste Stand.
     get html() { return longest; },
-    replaceChildren() { html = ''; },
+    ownerDocument: litDocument, // a sheet drawn with lit-html hands over nodes, not a string
+    replaceChildren(...nodes) { html = nodesMarkup(nodes); if (html.length > longest.length) longest = html; },
     insertAdjacentHTML(_pos, markup) { html += markup; if (html.length > longest.length) longest = html; },
     appendChild() {}, append() {}, addEventListener() {},
     querySelector: () => null,
@@ -3254,6 +3255,47 @@ test('R17: die gruppierte Zeile - Label links, Bedienelement rechts, der Hinweis
     'keine Breitenabfrage stapelt die Zeile wieder: gestapelt war ein Auswahlfeld mit "5 Minuten" mobil vollbreit');
   const control = rules.find((r) => r.selector.trim() === '.settings-group .settings-setting-row__control' && !r.at.length);
   assert.match(control?.body ?? '', /max-inline-size:\s*50cqi/, 'das Bedienelement nimmt hoechstens die halbe Zeile, das Label bricht um');
+});
+
+// The sheets move to lit-html one at a time (phase 4, R2). Until the last one is through, both
+// builders stand side by side; the order of the attributes does not count, a browser reads none.
+test('settingRowTemplate and settingSwitchRowTemplate draw the nodes of the string rows', async () => {
+  const { settingRowHtml, settingRowTemplate, settingSwitchRowHtml, settingSwitchRowTemplate } = await import('../public/settings/components.ts');
+  const { foreign } = await import('../public/utils/lit-draw.ts');
+  const { REQUIRED_MARK } = await import('../public/utils/html.ts');
+  const { parseHtml } = await import('./fake-dom.js');
+  /** @param {any} node @returns {string} */
+  const plain = (node) => {
+    if (node.nodeType === 3) return String(node.textContent).replace(/\s+/g, ' ').trim();
+    if (node.nodeType !== 1) return '';
+    const attrs = [...node.attrs].sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => ` ${k}="${v}"`).join('');
+    return `<${node.tag}${attrs}>${[...node.childNodes].map(plain).join('')}</${node.tag}>`;
+  };
+  const nodes = (/** @type {string} */ markup) => plain(parseHtml(`<div>${markup}</div>`).children[0]);
+  const control = '<input class="form-input" id="x">';
+  const extra = '<p class="form-hint">y</p>';
+  const rows = [
+    { label: 'Name & <b>', labelFor: 'x', description: 'Hint "of" the row', descriptionId: 'x-hint' },
+    { label: 'Group', labelId: 'x-label', stacked: true },
+    { label: 'Field', labelFor: 'x', labelId: 'x-label', field: true, extra },
+    { label: 'Hidden', id: 'x-row', hidden: true },
+    { label: 'Required', labelFor: 'x', labelExtra: REQUIRED_MARK },
+    { label: 'Plain' },
+  ];
+  for (const { id, hidden, extra: below, labelExtra, ...row } of /** @type {any[]} */ (rows)) {
+    const string = nodes(settingRowHtml({ ...row, labelExtra: labelExtra ?? '', extra: below ?? '', control, attrs: { id, hidden } }));
+    assert.ok(string.includes('settings-setting-row__control'), 'the string row is drawn');
+    assert.equal(nodes(markupOf(settingRowTemplate({ ...row, id, hidden, control: foreign(control), ...(below ? { extra: foreign(below) } : {}), ...(labelExtra ? { labelExtra: foreign(labelExtra) } : {}) }))), string, row.label);
+  }
+  const switches = [
+    { label: 'Push <b>', checked: true, description: 'Only & here', descriptionId: 'p-hint', attrs: { id: 'p', 'data-instant-save': true } },
+    { label: 'Off', disabled: true, attrs: { id: 'p', 'aria-describedby': 'other' }, description: 'z', descriptionId: 'p-hint' },
+    { label: 'Extra', extra },
+  ];
+  for (const { extra: below, ...row } of /** @type {any[]} */ (switches)) {
+    assert.equal(nodes(markupOf(settingSwitchRowTemplate({ ...row, ...(below ? { extra: foreign(below) } : {}) }))),
+      nodes(settingSwitchRowHtml({ ...row, extra: below ?? '' })), row.label);
+  }
 });
 
 // --------------------------------------------------------
