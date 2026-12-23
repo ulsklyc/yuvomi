@@ -34,7 +34,7 @@ import { activity, archivedRefusal, mayChangeGroupRecord, memberRole, pathId, re
 function groupMemberTotals(groupId: number) {
   return db.get().prepare(`
     SELECT t.currency, t.user_id, u.display_name,
-           SUM(t.paid_minor) AS paid_minor, SUM(t.share_minor) AS share_minor
+           TOTAL(t.paid_minor) AS paid_minor, TOTAL(t.share_minor) AS share_minor
     FROM (
       SELECT e.converted_currency AS currency, e.payer_id AS user_id,
              e.converted_amount_minor AS paid_minor, 0 AS share_minor
@@ -67,7 +67,7 @@ function groupMemberTotals(groupId: number) {
  */
 function groupCategoryTotals(groupId: number) {
   return db.get().prepare(`
-    SELECT e.category, e.converted_currency AS currency, SUM(e.converted_amount_minor) AS total_minor
+    SELECT e.category, e.converted_currency AS currency, TOTAL(e.converted_amount_minor) AS total_minor
     FROM expenses e
     WHERE e.group_id = ? AND e.status = 'active'
     GROUP BY e.converted_currency, e.category
@@ -82,7 +82,7 @@ function groupCategoryTotals(groupId: number) {
  */
 function groupBudgetCategoryTotals(groupId: number) {
   return db.get().prepare(`
-    SELECT e.budget_category, e.converted_currency AS currency, SUM(e.converted_amount_minor) AS total_minor
+    SELECT e.budget_category, e.converted_currency AS currency, TOTAL(e.converted_amount_minor) AS total_minor
     FROM expenses e
     WHERE e.group_id = ? AND e.status = 'active'
     GROUP BY e.converted_currency, e.budget_category

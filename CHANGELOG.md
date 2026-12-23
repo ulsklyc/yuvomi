@@ -9,11 +9,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - **Removing or moving back a recurring budget series' past end date no longer fills the months of
-  the break** (#3556). The months between the old end date and today (or a new end date still
-  before today) were never opened while the end date stood, but opening them again after the
-  change created occurrences there, changing closed months and account balances. That break now
-  stays empty, the same as the pause of a series ended and restarted (#3493); only the month after
-  the (new) end, or after today without one, carries on normally.
+  the break** (#3556). The months between the old end date and today were never opened while the
+  end date stood, but opening them again after the change created occurrences there, changing
+  closed months and account balances. That break now stays empty, the same as the pause of a
+  series ended and restarted (#3493), without exception for a new end date still before today;
+  only the month after today, or after a new end date still ahead of it, carries on normally.
+- **In Arabic and Persian an event in the calendar no longer covers the shift of the same hours**
+  (#3481). In the week and day view the shift band stood on the right and the free space for it on
+  the left, so the event lay on the band and the shift could not be tapped. Events that overlap each
+  other now also start on the right in these two languages.
+- **Leaving the shift plan while it is loading no longer shows its error on the way to the next
+  page.** If the load failed after you had already chosen another page, "Something went wrong"
+  appeared under the address of that page and stayed until it had loaded.
+
+## [2.101.1] - 2026-12-23
+
+### Changed
+- **The calendar opens faster with long series that end after a number of repetitions.** They are
+  now calculated from shortly before the visible range instead of from their first day on every
+  load; the dates are the same.
+
+### Fixed
 - **The email settings no longer show an empty form when they cannot be read** (#3432). After a
   failed load, saving that form replaced the configured server, port and sender with defaults. The
   page now says why the load failed and offers a retry.
@@ -54,6 +70,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   run now stops for the affected account before the unread entry is imported - a calendar sync
   before it imports anything - logs the error and tries again next time. For iCloud the error
   also shows in the calendar settings (#3181).
+- **Split expenses: a group stays readable however large its sums are.** Balances, the group list
+  and the statistics by person and category used to stop answering once a sum grew beyond what the
+  database adds up as a whole number. Ordinary amounts are calculated exactly as before; only sums
+  beyond about 90 trillion in a currency with cents are rounded.
+- **Budget: a category can carry any name.** With a few technical words as the name, the
+  category could keep the budget from loading. A category stored under such a name works again. New
+  categories in budget, tasks, contacts and inventory are given a key that avoids those words; the
+  name stays as you typed it.
+- **Shopping: a list loads whatever its category names contain.** For API clients: creating or
+  renaming a shopping category answers 400 when the name contains the NUL character.
+- **Calendar: an imported event whose end is not a valid date no longer keeps the calendar from
+  loading.** Such an event is now stored without an end, and a series that already carries such an
+  end is shown and synced without one. A repetition that would run past the last possible date
+  simply ends there.
+
+### Security
+- **A token limited to modules no longer reaches the settings only administrators may change**, also
+  when an administrator issued it for themselves. Its modules cover the data in them, not the
+  administration behind them. If an integration uses such a token for one of these routes, for
+  example to start a calendar sync, to manage the reward catalog or to load `openapi.json`, give it
+  a token without limits.
+- **The address of a personal calendar feed is only given to a sign-in or a token without
+  limits.** This covers the feeds for calendar, birthdays, cycle, shifts, waste collection and
+  inventory deadlines, and the address of a shared local calendar.
+- **A new API token can only be created while signed in in the browser**, no longer with another
+  token.
+- **A token limited to modules no longer creates guest accounts in split expenses.** Adding someone
+  who already has an account still works.
+- **Finishing the connection to Google Calendar or Outlook needs an administrator**, as starting it
+  already did.
+- **If you gave a token limited to modules to someone else, or no longer trust the service that used
+  it:** revoke it, and generate new links for the calendar feeds of the person it acted for and for
+  shared local calendars. In the settings, check the caregivers, the document storage and the
+  connected calendar, contacts, document and recipe accounts, and in split expenses the guest
+  accounts. The update does not change links, accounts and settings that already exist.
 
 ## [2.101.0] - 2026-12-22
 
