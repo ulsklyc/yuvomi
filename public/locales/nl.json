@@ -7213,5 +7213,13 @@
         "oidc_linked": "SSO-aanmelding gekoppeld.",
         "oidc_unlinked": "SSO-koppeling verwijderd.",
         "byAdmin": "Door een beheerder"
+    },
+    "quickAdd": {
+        "eventHint": "Tip: bijv. \"Dentist Tuesday at four\" vult datum en tijd vooraf in.",
+        "taskHint": "Tip: bijv. \"Pay taxes tomorrow at 9\" vult vervaldatum en tijd vooraf in.",
+        "unsupportedHint": "Gewoon titelveld - automatische datum- en tijdherkenning is momenteel alleen beschikbaar in het Duits en Engels.",
+        "apply": "Toepassen",
+        "applied": "Velden ingevuld - controleer voor het opslaan.",
+        "shoppingPrefilled": "Ingevuld: {{qty}} · {{name}} - druk opnieuw op Toevoegen om op te slaan."
     }
 }

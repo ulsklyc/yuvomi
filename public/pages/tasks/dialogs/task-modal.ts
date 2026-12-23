@@ -4,7 +4,7 @@
 
 import { bindRRuleEvents } from '/rrule-ui.ts';
 import { openModal as openSharedModal, wireBlurValidation, dialogInitialFocus } from '/components/modal.js';
-import { t } from '/i18n.js';
+import { t, formatDateInput, formatTimeInput } from '/i18n.js';
 import { draw } from '/utils/lit-draw.ts';
 import { wireMarkdownToolbar } from '/utils/markdown-toolbar.ts';
 import { getSelectedUserIds, bindUserMultiSelect } from '/components/user-multi-select.ts';
@@ -22,6 +22,7 @@ import { wireDueClear, wireReminderArrival } from './due-clear.ts';
 import { wireRotationGate, wireRotationOrder } from './rotation.ts';
 import { renderModalContent } from './task-form.ts';
 import { handleFormSubmit } from './task-save.ts';
+import { wireQuickAddProposal } from '/utils/quick-add/ui.ts';
 
 export function openTaskModal({ task = null, users = [], reminder = null, onChanged }: { task?: Task | null; users?: TaskUser[]; reminder?: any; onChanged?: () => unknown } = {}, container: HTMLElement | null) {
   // Der letzte Riegel vor dem Formular - hinter FAB, Kopfknopf und
@@ -162,9 +163,41 @@ export function wireTaskForm(panel: HTMLElement, { task = null, container = null
   });
   wireReminderAfterDue(panel);
   wireReminderArrival(panel);
+  const quickAdd = !task
+    ? wireQuickAddProposal({
+        titleInput: panel.querySelector<HTMLInputElement>('#task-title'),
+        proposalEl: panel.querySelector<HTMLElement>('#task-quick-add-proposal'),
+        focusAfterApply: panel.querySelector<HTMLElement>('#task-submit-btn'),
+        applyResult(result) {
+          const titleInput = panel.querySelector<HTMLInputElement>('#task-title');
+          if (titleInput) titleInput.value = result.title;
+          if (result.date) {
+            const dueDate = panel.querySelector<HTMLElement & { value: string }>('#task-due-date');
+            if (dueDate) {
+              dueDate.value = formatDateInput(result.date);
+              dueDate.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+          }
+          if (result.time) {
+            const dueTime = panel.querySelector<HTMLElement & { value: string }>('#task-due-time');
+            if (dueTime) {
+              dueTime.value = formatTimeInput(result.time);
+              dueTime.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+          }
+        },
+      })
+    : null;
+
   // Form-Events
   panel.querySelector('#task-form')
-    ?.addEventListener('submit', (e: Event) => handleFormSubmit(e, { container, onChanged }));
+    ?.addEventListener('submit', (e: Event) => {
+      if (quickAdd?.tryApplyOnSubmit()) {
+        e.preventDefault();
+        return;
+      }
+      handleFormSubmit(e, { container, onChanged });
+    });
 
   panel.querySelector('[data-action="delete-task"]')
     ?.addEventListener('click', (e: Event) => deleteTaskWithUndo((e.currentTarget as HTMLElement).dataset.id!, {

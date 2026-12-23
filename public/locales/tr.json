@@ -7213,5 +7213,13 @@
         "oidc_linked": "SSO girişi bağlandı.",
         "oidc_unlinked": "SSO bağlantısı kaldırıldı.",
         "byAdmin": "Bir yönetici tarafından"
+    },
+    "quickAdd": {
+        "eventHint": "İpucu: örn. \"Dentist Tuesday at four\" tarih ve saati önceden doldurur.",
+        "taskHint": "İpucu: örn. \"Pay taxes tomorrow at 9\" son tarih ve saati önceden doldurur.",
+        "unsupportedHint": "Düz başlık alanı - otomatik tarih ve saat ayrıştırma şu anda yalnızca Almanca ve İngilizce için kullanılabilir.",
+        "apply": "Uygula",
+        "applied": "Alanlar dolduruldu - kaydetmeden önce kontrol edin.",
+        "shoppingPrefilled": "Dolduruldu: {{qty}} · {{name}} - kaydetmek için tekrar Ekle’ye basın."
     }
 }

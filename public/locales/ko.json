@@ -7213,5 +7213,13 @@
         "oidc_linked": "SSO 로그인을 연결했습니다.",
         "oidc_unlinked": "SSO 연결을 해제했습니다.",
         "byAdmin": "관리자에 의해"
+    },
+    "quickAdd": {
+        "eventHint": "팁: 예) \"Dentist Tuesday at four\"로 날짜와 시간을 미리 채울 수 있습니다.",
+        "taskHint": "팁: 예) \"Pay taxes tomorrow at 9\"로 기한과 시간을 미리 채울 수 있습니다.",
+        "unsupportedHint": "일반 제목 입력란입니다. 자동 날짜 및 시간 인식은 현재 독일어와 영어에서만 지원됩니다.",
+        "apply": "적용",
+        "applied": "항목이 채워졌습니다 - 저장하기 전에 확인하세요.",
+        "shoppingPrefilled": "채워짐: {{qty}} · {{name}} - 저장하려면 추가를 다시 누르세요."
     }
 }

@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Quick-add fills the event, task and shopping forms from free text, offline** (#1410). A
+  zero-dependency deterministic parser under `public/utils/quick-add/` proposes date and time for
+  calendar events and tasks (starting with German and English; other languages stay plain title
+  inputs with a clear hint) using household date keys (`todayKey()`). Parsed values are proposed
+  under the title with an "Apply" button or paused on the first submit so nothing saves straight
+  from free text. On Shopping, leading or trailing quantities and units using the existing pantry
+  unit vocabulary split into the quantity field on blur or first submit.
 - **An imported birthday now follows the date on its contact** (#2124). Change the date in
   Contacts, or let CardDAV write one, and the birthday, its calendar entry and its reminder move
   with it. It stops once you change the date in Birthdays; changes never flow back to the contact.

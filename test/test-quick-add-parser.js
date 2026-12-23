@@ -1,0 +1,244 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import {
+  isQuickAddSupported,
+  parseQuickDateTime,
+  parseQuickShopping,
+} from '../public/utils/quick-add/index.ts';
+
+const ROOT = fileURLToPath(new URL('../', import.meta.url));
+// Tuesday, 2026-03-10
+const TODAY = '2026-03-10';
+
+const SAMPLE_UNITS = new Map([
+  ['g', 'g'],
+  ['kg', 'kg'],
+  ['ml', 'ml'],
+  ['l', 'l'],
+  ['pcs', 'pcs'],
+  ['pc', 'pcs'],
+  ['stück', 'pcs'],
+  ['box', 'box'],
+  ['boxes', 'box'],
+  ['karton', 'box'],
+  ['kartons', 'box'],
+  ['can', 'can'],
+  ['cans', 'can'],
+  ['dose', 'can'],
+  ['dosen', 'can'],
+  ['pkg', 'pkg'],
+  ['pack', 'pkg'],
+  ['packs', 'pkg'],
+  ['packung', 'pkg'],
+  ['packungen', 'pkg'],
+  ['bottle', 'bottle'],
+  ['bottles', 'bottle'],
+  ['flasche', 'bottle'],
+  ['flaschen', 'bottle'],
+]);
+
+test('supported locales: de and en (with region tags) are supported; others degrade honestly', () => {
+  assert.equal(isQuickAddSupported('de'), true);
+  assert.equal(isQuickAddSupported('de-DE'), true);
+  assert.equal(isQuickAddSupported('de_AT'), true);
+  assert.equal(isQuickAddSupported('en'), true);
+  assert.equal(isQuickAddSupported('en-US'), true);
+  assert.equal(isQuickAddSupported('en-GB'), true);
+  for (const loc of ['fr', 'es', 'it', 'ja', 'zh', 'zh-Hant', 'ar', 'ru', 'pl', '']) {
+    assert.equal(isQuickAddSupported(loc), false, loc);
+    const res = parseQuickDateTime('Dentist tuesday at four', { locale: loc, today: TODAY });
+    assert.deepEqual(res, {
+      supported: false,
+      title: 'Dentist tuesday at four',
+      date: null,
+      time: null,
+      changed: false,
+    });
+  }
+});
+
+test('en: ticket example "Dentist tuesday at four" resolves to next Tuesday 16:00', () => {
+  // TODAY is Tuesday 2026-03-10, so "tuesday" -> next future occurrence 2026-03-17
+  const res = parseQuickDateTime('Dentist tuesday at four', { locale: 'en', today: TODAY });
+  assert.equal(res.supported, true);
+  assert.equal(res.changed, true);
+  assert.equal(res.title, 'Dentist');
+  assert.equal(res.date, '2026-03-17');
+  assert.equal(res.time, '16:00');
+});
+
+test('de: weekday matching today resolves to next future occurrence (+7 days)', () => {
+  const res = parseQuickDateTime('Zahnarzt Dienstag 16 Uhr', { locale: 'de', today: TODAY });
+  assert.equal(res.supported, true);
+  assert.equal(res.changed, true);
+  assert.equal(res.title, 'Zahnarzt');
+  assert.equal(res.date, '2026-03-17');
+  assert.equal(res.time, '16:00');
+});
+
+test('weekday ahead in the same week picks the upcoming occurrence', () => {
+  assert.equal(parseQuickDateTime('Yoga thursday', { locale: 'en', today: TODAY }).date, '2026-03-12');
+  assert.equal(parseQuickDateTime('Yoga Donnerstag', { locale: 'de', today: TODAY }).date, '2026-03-12');
+  assert.equal(parseQuickDateTime('Brunch Sunday', { locale: 'en', today: TODAY }).date, '2026-03-15');
+  assert.equal(parseQuickDateTime('Brunch Sonntag', { locale: 'de', today: TODAY }).date, '2026-03-15');
+  assert.equal(parseQuickDateTime('Standup monday', { locale: 'en', today: TODAY }).date, '2026-03-16');
+  assert.equal(parseQuickDateTime('Standup am Montag', { locale: 'de', today: TODAY }).date, '2026-03-16');
+});
+
+test('ambiguity rule: bare hours 1-7 default to afternoon (13:00-19:00); 8-12 stay morning/noon', () => {
+  assert.equal(parseQuickDateTime('Call at 1', { locale: 'en', today: TODAY }).time, '13:00');
+  assert.equal(parseQuickDateTime('Call at 4', { locale: 'en', today: TODAY }).time, '16:00');
+  assert.equal(parseQuickDateTime('Call at 7', { locale: 'en', today: TODAY }).time, '19:00');
+  assert.equal(parseQuickDateTime('Call at 8', { locale: 'en', today: TODAY }).time, '08:00');
+  assert.equal(parseQuickDateTime('Call at 9', { locale: 'en', today: TODAY }).time, '09:00');
+  assert.equal(parseQuickDateTime('Call at 12', { locale: 'en', today: TODAY }).time, '12:00');
+
+  assert.equal(parseQuickDateTime('Anruf um 4', { locale: 'de', today: TODAY }).time, '16:00');
+  assert.equal(parseQuickDateTime('Anruf um vier', { locale: 'de', today: TODAY }).time, '16:00');
+  assert.equal(parseQuickDateTime('Anruf um 7 Uhr', { locale: 'de', today: TODAY }).time, '19:00');
+  assert.equal(parseQuickDateTime('Anruf um 8 Uhr', { locale: 'de', today: TODAY }).time, '08:00');
+  assert.equal(parseQuickDateTime('Anruf um 4:30', { locale: 'de', today: TODAY }).time, '16:30');
+});
+
+test('explicit am/pm, leading zero, 24h times, German Uhr markers, and halb X', () => {
+  assert.equal(parseQuickDateTime('Flight 4am', { locale: 'en', today: TODAY }).time, '04:00');
+  assert.equal(parseQuickDateTime('Dinner 8pm', { locale: 'en', today: TODAY }).time, '20:00');
+  assert.equal(parseQuickDateTime('Reset 12am', { locale: 'en', today: TODAY }).time, '00:00');
+  assert.equal(parseQuickDateTime('Lunch 12pm', { locale: 'en', today: TODAY }).time, '12:00');
+  assert.equal(parseQuickDateTime('Sync 3:15 pm', { locale: 'en', today: TODAY }).time, '15:15');
+  assert.equal(parseQuickDateTime('Backup 04:00', { locale: 'en', today: TODAY }).time, '04:00');
+  assert.equal(parseQuickDateTime('Backup 04:00', { locale: 'de', today: TODAY }).time, '04:00');
+  assert.equal(parseQuickDateTime('Meeting 15:30', { locale: 'de', today: TODAY }).time, '15:30');
+  assert.equal(parseQuickDateTime('Treffen 15 Uhr', { locale: 'de', today: TODAY }).time, '15:00');
+  assert.equal(parseQuickDateTime('Joggen 6 Uhr morgens', { locale: 'de', today: TODAY }).time, '06:00');
+  assert.equal(parseQuickDateTime('Kino 8 Uhr abends', { locale: 'de', today: TODAY }).time, '20:00');
+  assert.equal(parseQuickDateTime('Kaffee halb vier', { locale: 'de', today: TODAY }).time, '15:30');
+  assert.equal(parseQuickDateTime('Arzt um halb 10', { locale: 'de', today: TODAY }).time, '09:30');
+  assert.equal(parseQuickDateTime('Lunch at noon', { locale: 'en', today: TODAY }).time, '12:00');
+  assert.equal(parseQuickDateTime('Backup midnight', { locale: 'en', today: TODAY }).time, '00:00');
+});
+
+test('relative days and explicit calendar dates with rollover and invalid-date rejection', () => {
+  assert.equal(parseQuickDateTime('Pay rent today', { locale: 'en', today: TODAY }).date, '2026-03-10');
+  assert.equal(parseQuickDateTime('Submit taxes tomorrow', { locale: 'en', today: TODAY }).date, '2026-03-11');
+  assert.equal(parseQuickDateTime('Miete heute', { locale: 'de', today: TODAY }).date, '2026-03-10');
+  assert.equal(parseQuickDateTime('Steuer morgen', { locale: 'de', today: TODAY }).date, '2026-03-11');
+  assert.equal(parseQuickDateTime('Paket übermorgen', { locale: 'de', today: TODAY }).date, '2026-03-12');
+
+  // Explicit dates
+  assert.equal(parseQuickDateTime('Party 15. Mai', { locale: 'de', today: TODAY }).date, '2026-05-15');
+  assert.equal(parseQuickDateTime('Urlaub 05.01.', { locale: 'de', today: TODAY }).date, '2027-01-05');
+  assert.equal(parseQuickDateTime('Steuer 15.04.2027', { locale: 'de', today: TODAY }).date, '2027-04-15');
+  assert.equal(parseQuickDateTime('Party May 15', { locale: 'en', today: TODAY }).date, '2026-05-15');
+  assert.equal(parseQuickDateTime('Trip Jan 5', { locale: 'en', today: TODAY }).date, '2027-01-05');
+  assert.equal(parseQuickDateTime('Deadline 2027-05-15', { locale: 'en', today: TODAY }).date, '2027-05-15');
+  assert.equal(parseQuickDateTime('Frist 2027-05-15', { locale: 'de', today: TODAY }).date, '2027-05-15');
+
+  // Invalid dates stay in the title instead of rolling over to March 3
+  const badDe = parseQuickDateTime('Treffen 31. Feb', { locale: 'de', today: TODAY });
+  assert.equal(badDe.date, null);
+  assert.equal(badDe.title, 'Treffen 31. Feb');
+  const badEn = parseQuickDateTime('Meet Feb 31', { locale: 'en', today: TODAY });
+  assert.equal(badEn.date, null);
+  assert.equal(badEn.title, 'Meet Feb 31');
+});
+
+test('recurrence cues, plain titles, and short German words are NOT falsely parsed', () => {
+  for (const [locale, text] of [
+    ['en', 'Dentist every other Tuesday'],
+    ['en', 'Standup every Monday'],
+    ['en', 'Buy milk'],
+    ['en', 'Read chapter 4'],
+    ['en', 'Report 2026'],
+    ['en', 'Call Mom so she knows'],
+    ['en', 'Do it'],
+    ['de', 'Putzen jeden Dienstag'],
+    ['de', 'Gießen jeden zweiten Freitag'],
+    ['de', 'Zahnarzt'],
+    ['de', 'Meeting so bald wie möglich'],
+    ['de', 'Kapitel 4 lesen'],
+  ]) {
+    const res = parseQuickDateTime(text, { locale, today: TODAY });
+    assert.equal(res.changed, false, `${locale}: ${text} -> ${JSON.stringify(res)}`);
+    assert.equal(res.date, null, `${locale}: ${text}`);
+    assert.equal(res.time, null, `${locale}: ${text}`);
+    assert.equal(res.title, text, `${locale}: ${text}`);
+  }
+
+  // But explicit preposition / dot works for German 2-letter weekday abbreviations
+  assert.equal(parseQuickDateTime('Zahnarzt am Di', { locale: 'de', today: TODAY }).date, '2026-03-17');
+  assert.equal(parseQuickDateTime('Arzt Fr. 14 Uhr', { locale: 'de', today: TODAY }).date, '2026-03-13');
+  assert.equal(parseQuickDateTime('Arzt Fr. 14 Uhr', { locale: 'de', today: TODAY }).time, '14:00');
+});
+
+test('shopping parser reuses pantry unit vocabulary for leading and trailing quantities', () => {
+  assert.deepEqual(
+    parseQuickShopping('2kg potatoes', { unitWords: SAMPLE_UNITS }),
+    { name: 'potatoes', quantity: '2 kg', changed: true },
+  );
+  assert.deepEqual(
+    parseQuickShopping('2 kg Kartoffeln', { unitWords: SAMPLE_UNITS }),
+    { name: 'Kartoffeln', quantity: '2 kg', changed: true },
+  );
+  assert.deepEqual(
+    parseQuickShopping('3 boxes cereal', { unitWords: SAMPLE_UNITS }),
+    { name: 'cereal', quantity: '3 boxes', changed: true },
+  );
+  assert.deepEqual(
+    parseQuickShopping('2 Dosen Tomaten', { unitWords: SAMPLE_UNITS }),
+    { name: 'Tomaten', quantity: '2 Dosen', changed: true },
+  );
+  assert.deepEqual(
+    parseQuickShopping('1,5 l Milch', { unitWords: SAMPLE_UNITS }),
+    { name: 'Milch', quantity: '1,5 l', changed: true },
+  );
+  assert.deepEqual(
+    parseQuickShopping('6 eggs', { unitWords: SAMPLE_UNITS }),
+    { name: 'eggs', quantity: '6', changed: true },
+  );
+  assert.deepEqual(
+    parseQuickShopping('2x milk', { unitWords: SAMPLE_UNITS }),
+    { name: 'milk', quantity: '2', changed: true },
+  );
+  assert.deepEqual(
+    parseQuickShopping('Kartoffeln 2 kg', { unitWords: SAMPLE_UNITS }),
+    { name: 'Kartoffeln', quantity: '2 kg', changed: true },
+  );
+  assert.deepEqual(
+    parseQuickShopping('potatoes 2kg', { unitWords: SAMPLE_UNITS }),
+    { name: 'potatoes', quantity: '2 kg', changed: true },
+  );
+
+  // Non-matches stay untouched
+  for (const text of ['milk', '7up', '2-in-1 shampoo', '100% juice', 'iPhone 15', '2 kg']) {
+    assert.deepEqual(
+      parseQuickShopping(text, { unitWords: SAMPLE_UNITS }),
+      { name: text, quantity: null, changed: false },
+      text,
+    );
+  }
+});
+
+test('quick-add parser avoids toISOString and external dependencies', () => {
+  const dir = join(ROOT, 'public/utils/quick-add');
+  /**
+   * @param {string} d
+   * @returns {string[]}
+   */
+  const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((entry) => {
+    const p = join(d, entry.name);
+    return entry.isDirectory() ? walk(p) : [p];
+  });
+  for (const file of walk(dir).filter((f) => f.endsWith('.ts'))) {
+    const src = readFileSync(file, 'utf8');
+    assert.doesNotMatch(src, /toISOString\s*\(/, `${file} must not call toISOString()`);
+    const imports = [...src.matchAll(/from\s+['"]([^'"]+)['"]/g)].map((m) => m[1]);
+    for (const spec of imports) {
+      assert.ok(spec.startsWith('.') || spec.startsWith('/'), `${file} must not import external package ${spec}`);
+    }
+  }
+});

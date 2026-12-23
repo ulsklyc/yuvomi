@@ -7213,5 +7213,13 @@
         "oidc_linked": "Connexion SSO associée.",
         "oidc_unlinked": "Association SSO supprimée.",
         "byAdmin": "Par un administrateur"
+    },
+    "quickAdd": {
+        "eventHint": "Astuce : par ex. « Dentist Tuesday at four » préremplit la date et l’heure.",
+        "taskHint": "Astuce : par ex. « Pay taxes tomorrow at 9 » préremplit l’échéance et l’heure.",
+        "unsupportedHint": "Champ de titre simple - la détection automatique de la date et de l’heure n’est disponible qu’en allemand et en anglais pour le moment.",
+        "apply": "Appliquer",
+        "applied": "Champs préremplis - vérifiez avant d’enregistrer.",
+        "shoppingPrefilled": "Prérempli : {{qty}} · {{name}} - appuyez sur Ajouter pour enregistrer."
     }
 }

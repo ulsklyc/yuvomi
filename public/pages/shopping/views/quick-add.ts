@@ -17,6 +17,9 @@ import { byRank } from '../model.ts';
 import { shown } from '../access.ts';
 import { renderTabs } from './tabs.ts';
 import type { ShoppingItem } from '../types.ts';
+import { PANTRY_UNITS } from '/shared/pantry-units.ts';
+import { parseQuickShopping } from '/utils/quick-add/index.ts';
+import { pantryUnitWords } from '../quantity.ts';
 
 // --------------------------------------------------------
 // Autocomplete
@@ -377,6 +380,22 @@ export function wireQuickAdd(container: HTMLElement) {
 
   container.querySelector<HTMLElement>('#item-cat-select')?.addEventListener?.('change', () => { shopState.quickAddCategoryChosen = true; });
 
+  const tryPrefillShopping = (nameInput: HTMLInputElement | null, qtyInput: HTMLInputElement | null): boolean => {
+    if (!nameInput || !qtyInput) return false;
+    if (qtyInput.value.trim()) return false;
+    const parsed = parseQuickShopping(nameInput.value, { unitWords: pantryUnitWords(PANTRY_UNITS) });
+    if (!parsed.changed || !parsed.quantity) return false;
+    nameInput.value = parsed.name;
+    qtyInput.value = parsed.quantity;
+    return true;
+  };
+
+  container.querySelector<HTMLInputElement>('#item-name-input')?.addEventListener?.('blur', () => {
+    const nameInput = container.querySelector<HTMLInputElement>('#item-name-input');
+    const qtyInput = container.querySelector<HTMLInputElement>('#item-qty-input');
+    tryPrefillShopping(nameInput, qtyInput);
+  });
+
   // EIN ABSENDEN ZUR ZEIT. Enter zweimal schnell hintereinander schickte sonst
   // zweimal: das erste holt die abgehakte Zeile zurueck, das zweite findet sie
   // schon offen und legt eine zweite an.
@@ -388,6 +407,14 @@ export function wireQuickAdd(container: HTMLElement) {
     const nameInput = container.querySelector<HTMLInputElement>('#item-name-input');
     const qtyInput  = container.querySelector<HTMLInputElement>('#item-qty-input');
     const catSelect = container.querySelector<HTMLSelectElement>('#item-cat-select');
+
+    // The parser proposes, the form decides: split quantity+unit into the form
+    // fields and pause this submit once so the person sees both before saving.
+    if (tryPrefillShopping(nameInput, qtyInput)) {
+      showToast(t('quickAdd.shoppingPrefilled', { qty: qtyInput!.value, name: nameInput!.value }), 'info');
+      form.querySelector<HTMLButtonElement>('.quick-add__btn')?.focus();
+      return;
+    }
 
     const name     = nameInput!.value.trim();
     const quantity = qtyInput!.value.trim() || null;

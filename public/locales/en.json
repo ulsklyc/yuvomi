@@ -7213,5 +7213,13 @@
         "oidc_linked": "SSO sign-in linked.",
         "oidc_unlinked": "SSO link removed.",
         "byAdmin": "By an administrator"
+    },
+    "quickAdd": {
+        "eventHint": "Tip: e.g. \"Dentist Tuesday at four\" pre-fills date and time.",
+        "taskHint": "Tip: e.g. \"Pay taxes tomorrow at 9\" pre-fills due date and time.",
+        "unsupportedHint": "Plain title field - automatic date and time parsing is currently available in German and English.",
+        "apply": "Apply",
+        "applied": "Fields filled - review before saving.",
+        "shoppingPrefilled": "Filled: {{qty}} · {{name}} - press Add to save."
     }
 }

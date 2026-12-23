@@ -1,0 +1,452 @@
+/**
+ * Deterministic offline quick-add parser for calendar events, tasks and shopping items.
+ * Zero external dependencies; dates always go through household date keys (todayKey()).
+ */
+import { todayKey } from '../../shared/date.ts';
+import { DE_QUICK_ADD } from './locales/de.ts';
+import { EN_QUICK_ADD } from './locales/en.ts';
+import type { QuickAddLocaleVocab, QuickDateTimeResult, QuickShoppingResult } from './types.ts';
+
+const VOCABS: Readonly<Record<string, QuickAddLocaleVocab>> = {
+  de: DE_QUICK_ADD,
+  en: EN_QUICK_ADD,
+};
+
+interface Span {
+  start: number;
+  end: number;
+}
+
+const KEY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+function baseLang(locale: string | null | undefined): string {
+  return String(locale ?? '').trim().toLowerCase().split(/[-_]/)[0];
+}
+
+function quickAddVocab(locale: string | null | undefined): QuickAddLocaleVocab | null {
+  return VOCABS[baseLang(locale)] ?? null;
+}
+
+export function isQuickAddSupported(locale: string | null | undefined): boolean {
+  return quickAddVocab(locale) !== null;
+}
+
+function escapeRe(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function altRe(words: readonly string[]): string {
+  return [...words].sort((a, b) => b.length - a.length).map(escapeRe).join('|');
+}
+
+function pad2(n: number): string {
+  return String(n).padStart(2, '0');
+}
+
+function parseKeyParts(key: string): [number, number, number] | null {
+  const m = KEY_RE.exec(key);
+  return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
+}
+
+function isValidCalendarDate(y: number, m: number, d: number): boolean {
+  if (y < 1900 || y > 2100 || m < 1 || m > 12 || d < 1 || d > 31) return false;
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+}
+
+function formatKey(y: number, m: number, d: number): string {
+  return `${String(y).padStart(4, '0')}-${pad2(m)}-${pad2(d)}`;
+}
+
+function addDaysToKey(key: string, days: number): string {
+  const parts = parseKeyParts(key);
+  if (!parts) return key;
+  const dt = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + days));
+  return formatKey(dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate());
+}
+
+function weekdayOfKey(key: string): number {
+  const parts = parseKeyParts(key);
+  if (!parts) return 0;
+  return new Date(Date.UTC(parts[0], parts[1] - 1, parts[2])).getUTCDay();
+}
+
+function nextFutureWeekday(today: string, targetDow: number): string {
+  let diff = (targetDow - weekdayOfKey(today) + 7) % 7;
+  // Ambiguity default: weekday matching today resolves to next week's occurrence.
+  if (diff === 0) diff = 7;
+  return addDaysToKey(today, diff);
+}
+
+function resolveMonthDay(today: string, month: number, day: number, explicitYear?: number): string | null {
+  if (explicitYear !== undefined) {
+    return isValidCalendarDate(explicitYear, month, day) ? formatKey(explicitYear, month, day) : null;
+  }
+  const parts = parseKeyParts(today);
+  if (!parts) return null;
+  const year = parts[0];
+  if (!isValidCalendarDate(year, month, day)) return null;
+  const candidate = formatKey(year, month, day);
+  if (candidate < today) {
+    return isValidCalendarDate(year + 1, month, day) ? formatKey(year + 1, month, day) : null;
+  }
+  return candidate;
+}
+
+function overlaps(spans: readonly Span[], start: number, end: number): boolean {
+  return spans.some((s) => start < s.end && end > s.start);
+}
+
+function isWordChar(ch: string | undefined): boolean {
+  return Boolean(ch && /[\p{L}\p{N}_]/u.test(ch));
+}
+
+function hasWordBounds(text: string, start: number, end: number): boolean {
+  return !isWordChar(text[start - 1]) && !isWordChar(text[end]);
+}
+
+function hasRecurrenceBefore(text: string, start: number, vocab: QuickAddLocaleVocab): boolean {
+  const before = text.slice(0, start).trimEnd().toLocaleLowerCase();
+  if (!before) return false;
+  const tokens = before.split(/\s+/);
+  const last = tokens[tokens.length - 1];
+  const prev = tokens[tokens.length - 2];
+  return vocab.recurrenceWords.includes(last) || (prev !== undefined && vocab.recurrenceWords.includes(prev));
+}
+
+function stripSpans(text: string, spans: readonly Span[]): string {
+  const sorted = [...spans].sort((a, b) => a.start - b.start);
+  let out = '';
+  let cursor = 0;
+  for (const s of sorted) {
+    out += text.slice(cursor, s.start);
+    if (cursor < s.start && s.end < text.length) out += ' ';
+    cursor = s.end;
+  }
+  out += text.slice(cursor);
+  return out
+    .replace(/\s+/g, ' ')
+    .replace(/^[\s,;\-\u2013\u2014]+|[\s,;\-\u2013\u2014]+$/g, '')
+    .trim();
+}
+
+function expandPrepBefore(text: string, start: number, preps: readonly string[]): number {
+  if (!preps.length) return start;
+  const prefix = text.slice(0, start);
+  const re = new RegExp(`(?:^|(?<=\\s))(?:${altRe(preps)})\\s+$`, 'iu');
+  const m = re.exec(prefix);
+  return m ? start - m[0].length : start;
+}
+
+function resolveHour(
+  rawHour: string | number,
+  marker: string | null,
+  hasLeadingZero: boolean,
+  vocab: QuickAddLocaleVocab,
+): number | null {
+  const hour = typeof rawHour === 'number' ? rawHour : Number(rawHour);
+  if (!Number.isInteger(hour) || hour < 0 || hour > 23) return null;
+  const m = marker ? marker.toLocaleLowerCase() : '';
+  const isAm = m ? vocab.amMarkers.includes(m) : false;
+  const isPm = m ? vocab.pmMarkers.includes(m) : false;
+
+  if (isAm) {
+    if (hour > 12) return null;
+    return hour === 12 ? 0 : hour;
+  }
+  if (isPm) {
+    if (hour > 12) return null;
+    return hour === 12 ? 12 : hour + 12;
+  }
+  // Ambiguity default: bare hour 1..7 without am/pm or leading zero -> afternoon (13:00..19:00).
+  if (!hasLeadingZero && hour >= 1 && hour <= 7) {
+    return hour + 12;
+  }
+  return hour;
+}
+
+function matchDate(text: string, vocab: QuickAddLocaleVocab, today: string): { date: string; span: Span } | null {
+  // 1. ISO date YYYY-MM-DD
+  const isoRe = /(\d{4})-(\d{2})-(\d{2})/g;
+  for (const m of text.matchAll(isoRe)) {
+    const start = m.index!;
+    const end = start + m[0].length;
+    if (!hasWordBounds(text, start, end)) continue;
+    const y = Number(m[1]);
+    const mo = Number(m[2]);
+    const d = Number(m[3]);
+    if (isValidCalendarDate(y, mo, d)) {
+      return {
+        date: formatKey(y, mo, d),
+        span: { start: expandPrepBefore(text, start, vocab.datePrepositions), end },
+      };
+    }
+  }
+
+  // 2. Month name dates: "15. Mai [2027]" / "15 May [2027]" / "May 15[, 2027]"
+  const monthsAlt = altRe(Object.keys(vocab.months));
+  const dayMonthRe = new RegExp(`(\\d{1,2})\\.?\\s+(${monthsAlt})(?:\\s+(\\d{4}))?`, 'giu');
+  for (const m of text.matchAll(dayMonthRe)) {
+    const start = m.index!;
+    const end = start + m[0].length;
+    if (!hasWordBounds(text, start, end)) continue;
+    const day = Number(m[1]);
+    const month = vocab.months[m[2].toLocaleLowerCase()];
+    const year = m[3] ? Number(m[3]) : undefined;
+    const date = resolveMonthDay(today, month, day, year);
+    if (date) {
+      return { date, span: { start: expandPrepBefore(text, start, vocab.datePrepositions), end } };
+    }
+  }
+  const monthDayRe = new RegExp(`(${monthsAlt})\\s+(\\d{1,2})(?:,?\\s+(\\d{4}))?`, 'giu');
+  for (const m of text.matchAll(monthDayRe)) {
+    const start = m.index!;
+    const end = start + m[0].length;
+    if (!hasWordBounds(text, start, end)) continue;
+    const month = vocab.months[m[1].toLocaleLowerCase()];
+    const day = Number(m[2]);
+    const year = m[3] ? Number(m[3]) : undefined;
+    const date = resolveMonthDay(today, month, day, year);
+    if (date) {
+      return { date, span: { start: expandPrepBefore(text, start, vocab.datePrepositions), end } };
+    }
+  }
+
+  // 3. Numeric dates: DMY ("15.05." / "15.05.2027") or MDY ("5/15" / "05/15/2027")
+  const numRe = vocab.numericDateOrder === 'dmy'
+    ? /(\d{1,2})\.(\d{1,2})\.(?:(\d{4}))?/g
+    : /(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?/g;
+  for (const m of text.matchAll(numRe)) {
+    const start = m.index!;
+    const end = start + m[0].length;
+    if (isWordChar(text[start - 1]) || isWordChar(text[end])) continue;
+    const a = Number(m[1]);
+    const b = Number(m[2]);
+    const day = vocab.numericDateOrder === 'dmy' ? a : b;
+    const month = vocab.numericDateOrder === 'dmy' ? b : a;
+    const year = m[3] ? Number(m[3]) : undefined;
+    const date = resolveMonthDay(today, month, day, year);
+    if (date) {
+      return { date, span: { start: expandPrepBefore(text, start, vocab.datePrepositions), end } };
+    }
+  }
+
+  // 4. Relative day words (today, tomorrow, ...)
+  const relAlt = altRe(Object.keys(vocab.relativeDays));
+  const relRe = new RegExp(`(${relAlt})`, 'giu');
+  for (const m of text.matchAll(relRe)) {
+    const start = m.index!;
+    const end = start + m[0].length;
+    if (!hasWordBounds(text, start, end)) continue;
+    const offset = vocab.relativeDays[m[1].toLocaleLowerCase()];
+    return {
+      date: addDaysToKey(today, offset),
+      span: { start: expandPrepBefore(text, start, vocab.datePrepositions), end },
+    };
+  }
+
+  // 5. Weekdays (with optional modifier/preposition, guarded against recurrence cues)
+  const dayAlt = altRe(Object.keys(vocab.weekdays));
+  const modPart = vocab.weekdayModifiers.length ? `(?:(?:${altRe(vocab.weekdayModifiers)})\\s+)?` : '';
+  const prepPart = vocab.datePrepositions.length ? `(?:(?:${altRe(vocab.datePrepositions)})\\s+)?` : '';
+  const dayRe = new RegExp(`(${prepPart}${modPart})(${dayAlt})(\\.)?`, 'giu');
+  for (const m of text.matchAll(dayRe)) {
+    const lead = m[1];
+    const word = m[2].toLocaleLowerCase();
+    const dot = m[3] ?? '';
+    const start = m.index!;
+    const end = start + m[0].length;
+    if (!hasWordBounds(text, start, end)) continue;
+    if (vocab.shortWeekdays.has(word) && !dot && !lead.trim()) continue;
+    if (hasRecurrenceBefore(text, start, vocab)) continue;
+    const dow = vocab.weekdays[word];
+    return { date: nextFutureWeekday(today, dow), span: { start, end } };
+  }
+
+  return null;
+}
+
+function matchTime(text: string, vocab: QuickAddLocaleVocab, used: readonly Span[]): { time: string; span: Span } | null {
+  const prepAlt = altRe(vocab.timePrepositions);
+  const markerWords = [...vocab.amMarkers, ...vocab.pmMarkers];
+  const markerAlt = altRe(markerWords);
+  const suffixAlt = altRe(vocab.hourSuffixes);
+  const numWordAlt = altRe(Object.keys(vocab.numberWords));
+
+  // 1. German-style "halb vier" / "halb 4" -> 15:30
+  if (vocab.halfBeforeHour && vocab.halfWord) {
+    const halfRe = new RegExp(
+      `(?:(${prepAlt})\\s+)?${escapeRe(vocab.halfWord)}\\s+(\\d{1,2}|${numWordAlt})(?:\\s+(${markerAlt}))?`,
+      'giu',
+    );
+    for (const m of text.matchAll(halfRe)) {
+      const start = m.index!;
+      const end = start + m[0].length;
+      if (!hasWordBounds(text, start, end) || overlaps(used, start, end)) continue;
+      const raw = m[2].toLocaleLowerCase();
+      const isDigits = /^\d+$/.test(raw);
+      const rawVal = isDigits ? Number(raw) : vocab.numberWords[raw];
+      const hasLeadingZero = isDigits && raw.length === 2 && raw.startsWith('0');
+      const hour = resolveHour(rawVal, m[3] ?? null, hasLeadingZero, vocab);
+      if (hour === null) continue;
+      const prevHour = (hour + 23) % 24;
+      return { time: `${pad2(prevHour)}:30`, span: { start, end } };
+    }
+  }
+
+  // 2. Colon time: "16:00", "9:30", "3:15 pm", "14:30 Uhr", "04:00"
+  const colonRe = new RegExp(
+    `(?:(${prepAlt})\\s+)?(\\d{1,2}):(\\d{2})(?:\\s*(?:(${suffixAlt})(?:\\s+(${markerAlt}))?|(${markerAlt})))?`,
+    'giu',
+  );
+  for (const m of text.matchAll(colonRe)) {
+    const start = m.index!;
+    const end = start + m[0].length;
+    if (!hasWordBounds(text, start, end) || overlaps(used, start, end)) continue;
+    const hourStr = m[2];
+    const minute = Number(m[3]);
+    if (minute < 0 || minute > 59) continue;
+    const marker = m[5] ?? m[6] ?? null;
+    const hour = resolveHour(hourStr, marker, hourStr.length === 2 && hourStr.startsWith('0'), vocab);
+    if (hour === null) continue;
+    return { time: `${pad2(hour)}:${pad2(minute)}`, span: { start, end } };
+  }
+
+  // 3. Hour + explicit suffix or marker: "15 Uhr", "4 Uhr morgens", "3pm", "8 pm", "four pm"
+  const markedRe = new RegExp(
+    `(?:(${prepAlt})\\s+)?(\\d{1,2}|${numWordAlt})\\s*(?:(${suffixAlt})(?:\\s+(${markerAlt}))?|(${markerAlt}))`,
+    'giu',
+  );
+  for (const m of text.matchAll(markedRe)) {
+    const start = m.index!;
+    const end = start + m[0].length;
+    if (!hasWordBounds(text, start, end) || overlaps(used, start, end)) continue;
+    const raw = m[2].toLocaleLowerCase();
+    const isDigits = /^\d+$/.test(raw);
+    const val = isDigits ? Number(raw) : vocab.numberWords[raw];
+    const hasLeadingZero = isDigits && raw.length === 2 && raw.startsWith('0');
+    const marker = m[4] ?? m[5] ?? null;
+    const hour = resolveHour(val, marker, hasLeadingZero, vocab);
+    if (hour === null) continue;
+    return { time: `${pad2(hour)}:00`, span: { start, end } };
+  }
+
+  // 4. Bare hour with required preposition: "at four", "at 4", "um vier", "um 16"
+  if (vocab.timePrepositions.length) {
+    const prepRe = new RegExp(`(${prepAlt})\\s+(\\d{1,2}|${numWordAlt})`, 'giu');
+    for (const m of text.matchAll(prepRe)) {
+      const start = m.index!;
+      const end = start + m[0].length;
+      if (!hasWordBounds(text, start, end) || overlaps(used, start, end)) continue;
+      const raw = m[2].toLocaleLowerCase();
+      const isDigits = /^\d+$/.test(raw);
+      const val = isDigits ? Number(raw) : vocab.numberWords[raw];
+      const hasLeadingZero = isDigits && raw.length === 2 && raw.startsWith('0');
+      const hour = resolveHour(val, null, hasLeadingZero, vocab);
+      if (hour === null) continue;
+      return { time: `${pad2(hour)}:00`, span: { start, end } };
+    }
+  }
+
+  // 5. Day-part keywords: "noon", "midnight", "mittag", "mitternacht"
+  const partAlt = altRe(Object.keys(vocab.dayParts));
+  const partRe = new RegExp(`(?:(${prepAlt})\\s+)?(${partAlt})`, 'giu');
+  for (const m of text.matchAll(partRe)) {
+    const start = m.index!;
+    const end = start + m[0].length;
+    if (!hasWordBounds(text, start, end) || overlaps(used, start, end)) continue;
+    return { time: vocab.dayParts[m[2].toLocaleLowerCase()], span: { start, end } };
+  }
+
+  return null;
+}
+
+/**
+ * Parse a free-text calendar event or task entry into { title, date, time }.
+ * Dates and times are resolved deterministically against `today` (household zone).
+ */
+export function parseQuickDateTime(
+  raw: string | null | undefined,
+  { locale = 'de', today = todayKey() }: { locale?: string; today?: string } = {},
+): QuickDateTimeResult {
+  const input = String(raw ?? '').trim();
+  const vocab = quickAddVocab(locale);
+  if (!vocab || !input) {
+    return { supported: vocab !== null, title: input, date: null, time: null, changed: false };
+  }
+
+  const spans: Span[] = [];
+  const dateHit = matchDate(input, vocab, today);
+  if (dateHit) spans.push(dateHit.span);
+  const timeHit = matchTime(input, vocab, spans);
+  if (timeHit) spans.push(timeHit.span);
+
+  if (!dateHit && !timeHit) {
+    return { supported: true, title: input, date: null, time: null, changed: false };
+  }
+
+  return {
+    supported: true,
+    title: stripSpans(input, spans),
+    date: dateHit?.date ?? null,
+    time: timeHit?.time ?? null,
+    changed: true,
+  };
+}
+
+/**
+ * Parse a free-text shopping entry into { name, quantity } using the caller's
+ * existing pantry unit vocabulary (`pantryUnitWords(PANTRY_UNITS)`).
+ */
+export function parseQuickShopping(
+  raw: string | null | undefined,
+  { unitWords = new Map<string, string>() }: { unitWords?: ReadonlyMap<string, string> } = {},
+): QuickShoppingResult {
+  const input = String(raw ?? '').trim();
+  const unchanged: QuickShoppingResult = { name: input, quantity: null, changed: false };
+  if (!input) return unchanged;
+
+  const isUnit = (word: string): boolean => {
+    const key = word.toLocaleLowerCase().replace(/\.$/, '');
+    return Boolean(key && unitWords.has(key));
+  };
+
+  // 1. Leading "<number>[ ]<known-unit> <item>"
+  const leadUnit = input.match(/^(\d+(?:[.,]\d+)?)\s*([\p{L}]+\.?)\s+(.+)$/u);
+  if (leadUnit && isUnit(leadUnit[2])) {
+    const name = leadUnit[3].trim();
+    if (name && Number(leadUnit[1].replace(',', '.')) > 0) {
+      return { name, quantity: `${leadUnit[1]} ${leadUnit[2]}`, changed: true };
+    }
+  }
+
+  // 2. Leading "<number>[ ]x <item>" (multiplier shorthand)
+  const leadTimes = input.match(/^(\d+(?:[.,]\d+)?)\s*[x×]\s+(.+)$/iu);
+  if (leadTimes) {
+    const name = leadTimes[2].trim();
+    if (name && Number(leadTimes[1].replace(',', '.')) > 0) {
+      return { name, quantity: leadTimes[1], changed: true };
+    }
+  }
+
+  // 3. Leading bare positive number + whitespace + item starting with a letter
+  const leadCount = input.match(/^(\d+(?:[.,]\d+)?)\s+([\p{L}].*)$/u);
+  if (leadCount) {
+    const name = leadCount[2].trim();
+    // Do not treat a lone unit ("2 kg") as an item named "kg".
+    if (name && !isUnit(name) && Number(leadCount[1].replace(',', '.')) > 0) {
+      return { name, quantity: leadCount[1], changed: true };
+    }
+  }
+
+  // 4. Trailing "<item> <number>[ ]<known-unit>" (requires known unit to avoid "iPhone 15")
+  const trailUnit = input.match(/^(.+?)\s+(\d+(?:[.,]\d+)?)\s*([\p{L}]+\.?)$/u);
+  if (trailUnit && isUnit(trailUnit[3])) {
+    const name = trailUnit[1].trim();
+    if (name && Number(trailUnit[2].replace(',', '.')) > 0) {
+      return { name, quantity: `${trailUnit[2]} ${trailUnit[3]}`, changed: true };
+    }
+  }
+
+  return unchanged;
+}

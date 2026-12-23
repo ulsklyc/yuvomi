@@ -23,6 +23,7 @@ import { syncTargetField } from './sync-target.ts';
 import { renderReminderSection } from './reminder.ts';
 import { renderDueClear } from './due-clear.ts';
 import { renderRotationSection } from './rotation.ts';
+import { quickAddHintText } from '/utils/quick-add/ui.ts';
 
 /**
  * Was hinter „Weitere Einstellungen" des Aufgabendialogs liegt, als Hinweis
@@ -218,6 +219,10 @@ export function renderModalContent({ task = null, users = [], reminder = null }:
             ${t('common.required')}
           </div>
         </div>
+        ${isEdit ? nothing : html`
+          <p class="form-hint" id="task-quick-add-hint">${quickAddHintText('task')}</p>
+          <div class="quick-add-proposal" id="task-quick-add-proposal" role="status" aria-live="polite" hidden></div>
+        `}
       </div>
 
       ${/* FAELLIGKEIT UND UHRZEIT IN EINER ZEILE, AUCH AM TELEFON (R22 D17).

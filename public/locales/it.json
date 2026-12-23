@@ -7213,5 +7213,13 @@
         "oidc_linked": "Accesso SSO collegato.",
         "oidc_unlinked": "Collegamento SSO rimosso.",
         "byAdmin": "Da un amministratore"
+    },
+    "quickAdd": {
+        "eventHint": "Suggerimento: es. «Dentist Tuesday at four» compila data e ora.",
+        "taskHint": "Suggerimento: es. «Pay taxes tomorrow at 9» compila scadenza e ora.",
+        "unsupportedHint": "Campo titolo semplice - il riconoscimento automatico di data e ora è attualmente disponibile solo in tedesco e inglese.",
+        "apply": "Applica",
+        "applied": "Campi compilati - controlla prima di salvare.",
+        "shoppingPrefilled": "Compilato: {{qty}} · {{name}} - premi Aggiungi per salvare."
     }
 }

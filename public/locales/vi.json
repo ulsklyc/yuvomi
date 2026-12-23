@@ -7213,5 +7213,13 @@
         "oidc_linked": "Đã liên kết đăng nhập SSO.",
         "oidc_unlinked": "Đã hủy liên kết SSO.",
         "byAdmin": "Bởi quản trị viên"
+    },
+    "quickAdd": {
+        "eventHint": "Mẹo: ví dụ \"Dentist Tuesday at four\" sẽ tự điền ngày và giờ.",
+        "taskHint": "Mẹo: ví dụ \"Pay taxes tomorrow at 9\" sẽ tự điền hạn và giờ.",
+        "unsupportedHint": "Ô tiêu đề thông thường - tự động nhận diện ngày và giờ hiện chỉ hỗ trợ tiếng Đức và tiếng Anh.",
+        "apply": "Áp dụng",
+        "applied": "Đã điền các trường - vui lòng kiểm tra trước khi lưu.",
+        "shoppingPrefilled": "Đã điền: {{qty}} · {{name}} - nhấn Thêm lần nữa để lưu."
     }
 }

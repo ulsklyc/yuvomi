@@ -1092,6 +1092,10 @@ Stand der Messung: 11.11.2026, nach dem Abbau von `test-background-sender-guard.
 
 **Was der Guard nicht sieht.** `class` und `sBlocks` sind Urteile, keine Messung: ein neuer Schreibweise-Block in einer Suite, die schon im Inventar steht, hebt keine Zahl von allein. Mechanisch gehalten sind die neue Suite, die verschwundene Zieldatei, die Vollständigkeit der Ziele und die Summen der eingetragenen Werte. Die Erstklassifikation ist Block für Block gelesen, an 140 Blöcken und zweimal 40 Suiten nachgeprüft. An der Grenze zwischen S und `coupling` (eine Konstante aus dem Quelltext gegen eine zweite Quelle) war sie unscharf; die Zeile zum Schnitt an einer Stelle oben entscheidet sie, und alle 531 Blöcke, die Quelltext anfassen und nicht S waren, sind am 11.11.2026 gegen sie nachgeprüft: 43 davon in 23 Suiten sind seitdem S (2.397 auf 2.440). Und der Detektor liest die Suiten als Text: einem Pfad, der erst zur Laufzeit entsteht (ein Lauf über die Router, ein Importgraph), folgt er nicht. Dafür gibt es die Nachmessung.
 
+```bash
+npm run test:quick-add-parser      # Deterministischer Offline-Quick-Add-Parser (de/en, Haushaltszone via todayKey(), kein toISOString, keine externen Abhaengigkeiten, Shopping-Einheiten aus pantryUnitWords)
+```
+
 **Nachmessung zur Laufzeit.** `scripts/trace-test-reads.mjs` ist ein Preload, der während eines Laufs der Kette aufzeichnet, was Testcode unter `public/` und `server/` wirklich liest (`readFileSync`, `readFile`, `readdirSync` und ihre Verwandten, aufgerufen aus einer Datei unter `test/`; was die App beim Testen selbst liest, zählt nicht, ebenso wenig der Browser-Loader):
 
 ```bash
