@@ -2041,6 +2041,22 @@ test('DW-P1-1: jedes "+ Neu"-Ziel nennt eine Id, die seine Zielseite traegt', as
   }
 });
 
+test('"+ Neu" bietet kein Modul an, das der Haushalt abgeschaltet hat', async () => {
+  await withNewTargets(async () => {
+    /** @type {string[]} */
+    let off = ['tasks', 'notes'];
+    globalThis.window.yuvomi.isModuleDisabled = (name) => off.includes(name);
+    const routes = (/** @type {unknown} */ tpl, /** @type {string} */ attr) => [...markupOf(tpl).matchAll(new RegExp(`${attr}="([^"]+)"`, 'g'))].map((m) => m[1]);
+    assert.deepEqual(routes(__test.renderFab(), 'data-route'), ['/calendar', '/shopping'], 'Speed-Dial');
+    assert.deepEqual(routes(__test.renderNewPill(), 'data-new-route'), ['/calendar', '/shopping'], 'Pille');
+    // Alle vier aus: kein Knopf, der sich auf eine leere Liste oeffnet - und
+    // damit auch kein `.page-fab`, den der Kurzbefehl `n` faende.
+    off = ['tasks', 'calendar', 'shopping', 'notes'];
+    assert.doesNotMatch(markupOf(__test.renderFab()), /page-fab/);
+    assert.doesNotMatch(markupOf(__test.renderNewPill()), /page-fab/);
+  });
+});
+
 test('Router (falls mit router.js): jedes "+ Neu"-Ziel oeffnet die Seite pages/<modul>.js (DW-P1-1)', async () => {
   // Der Fall darueber sucht die Id in pages/<modul>.js. Dass der Router das
   // Ziel auf genau diese Seite legt, steht nur in seiner Routentabelle.

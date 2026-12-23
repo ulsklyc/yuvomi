@@ -60,6 +60,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Yuvomi now asks for the same changes again, up to three times for each event. After that the
   event no longer holds back the calendar: Yuvomi tries it on its own in every sync, keeps the
   version it already has, and the calendar settings say how many events are missing.
+- **The plus menu of the overview only offers modules that are switched on.** It also offered Task,
+  Event, Shopping and Note when the household had switched the module off: a new task or note was
+  saved and then nowhere to be seen. If all four are off, there is no plus button.
 
 ## [2.101.1] - 2026-12-23
 

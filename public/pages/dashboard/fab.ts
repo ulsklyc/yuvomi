@@ -3,6 +3,7 @@ import { html, nothing } from 'lit-html';
 import { findPageFab } from '/utils/fab.ts';
 import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { navModuleAccess } from '/permissions.ts';
+import { isModuleDisabled } from '/shell/modules.ts';
 import { navigate } from '/shell/navigation.ts';
 import type { DashboardRefresh, DashboardUser } from './widgets.ts';
 
@@ -268,13 +269,17 @@ export function initFab(signal: AbortSignal, host: OpenTargetHost = {}) {
  * NAVIGATIONS-Routen, und die Zuordnung auf den Rechte-Schluessel steht in
  * permissions.js (`/shopping` haengt etwa am Kuechen-Modul). Eine eigene
  * Uebersetzung hier waere die zweite Tabelle dafuer.
+ *
+ * Das Recht allein reicht nicht: ein fuer den Haushalt abgeschaltetes Modul
+ * bleibt beschreibbar (DECISIONS 11), der neue Eintrag waere aber nirgends zu
+ * sehen.
  */
 export const FAB_ACTIONS = () => [
   { route: '/tasks',    label: t('dashboard.fabTask'),     icon: 'check-square'   },
   { route: '/calendar', label: t('dashboard.fabCalendar'), icon: 'calendar-plus'  },
   { route: '/shopping', label: t('dashboard.fabShopping'), icon: 'shopping-cart'  },
   { route: '/notes',    label: t('dashboard.fabNote'),     icon: 'sticky-note'    },
-].filter((a) => navModuleAccess(a.route.slice(1)) === 'write');
+].filter((a) => !isModuleDisabled(a.route.slice(1)) && navModuleAccess(a.route.slice(1)) === 'write');
 
 /* AM DESKTOP IST ANLEGEN EINE ANGEDOCKTE PILLE (R14, A8 P3-2). Die Uebersicht
  * war der einzige schwebende FAB am Desktop - 48x48 unten rechts, nur
