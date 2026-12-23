@@ -128,7 +128,11 @@ function entryAt(details: HTMLElement, index: number) {
 
 /** The step after renderMedsShell(): the open log catches up with what was booked. */
 export function rereadMedLog() {
-  return rereadHistory(() => { if (meds.root) redrawMedLog(meds.root, endOf); });
+  return rereadHistory(() => {
+    if (!meds.root) return;
+    const onHeading = Boolean(document.activeElement?.closest('details.health-medlog > summary'));
+    redrawMedLog(meds.root, onHeading ? summaryOf : endOf);
+  });
 }
 
 export function wireMedLog(root: HTMLElement) {

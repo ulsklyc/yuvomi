@@ -1105,6 +1105,24 @@ test('#2879: the focus on "Show older entries" stays there while the log catches
   });
 });
 
+test('#2879: the focus on the heading stays there while the log catches up, open or closed meanwhile', async () => {
+  const { settle } = await import('./health-harness.js');
+  const { reloadMeds } = await import('../public/pages/health/views/meds.ts');
+  for (const close of [false, true]) {
+    await withLogPage('write', async ({ page, toggle, details, hold }) => {
+      await toggle(true);
+      hold.on = true;
+      await reloadMeds();
+      details().querySelector('summary').focus();
+      if (close) await toggle(false);
+      hold.on = false;
+      hold.open.splice(0).forEach((open) => open());
+      await settle(40);
+      assert.ok(page.doc.activeElement === details().querySelector('summary'), close ? 'closed' : 'open');
+    });
+  }
+});
+
 test('#2879: paging keeps the focus at the end of the list, then on the first new entry', async () => {
   const { settle } = await import('./health-harness.js');
   for (const access of /** @type {const} */ (['write', 'read'])) {
