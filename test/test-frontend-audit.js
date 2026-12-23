@@ -16086,6 +16086,12 @@ test('die Herkuenfte des Erinnerungs-Toasts sind die entity_type des Servers', (
     .map(([, type]) => type);
   assert.deepEqual(withoutTarget, [],
     'Herkunft ohne Ziel - der Titel nennt das Modul und der Tipp landet woanders.');
+
+  // Der Toast fuehrt auf dieselbe Seite wie die Push-Meldung.
+  const targets = (/** @type {string} */ body) => Object.fromEntries(
+    [...body.matchAll(/^\s{2}([a-z_]+):\s*\{.*\burl:\s*'([^']+)'/gm)].map(([, type, url]) => [type, url]));
+  assert.deepEqual(targets(map[1]), targets(titleMap[1]),
+    'Toast und Push einer Herkunft zeigen auf verschiedene Seiten - oder der Toast hat gar keine.');
 });
 
 // --------------------------------------------------------------------------

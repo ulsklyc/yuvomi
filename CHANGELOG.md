@@ -60,6 +60,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Yuvomi now asks for the same changes again, up to three times for each event. After that the
   event no longer holds back the calendar: Yuvomi tries it on its own in every sync, keeps the
   version it already has, and the calendar settings say how many events are missing.
+- **Tapping a reminder in the app opens the page it is about.** For most reminders, among them events,
+  tasks and subscriptions, a tap on the text opened nothing and dismissed the reminder for good. It now
+  leads to the same page as the push notification. A subscription reminder opens the subscriptions,
+  from the push notification too, instead of the budget tab used last.
+  If a form with unsaved input is open, Yuvomi asks first; keeping the form keeps the reminder.
 
 ## [2.101.1] - 2026-12-23
 

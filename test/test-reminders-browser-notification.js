@@ -35,7 +35,7 @@ test('reminder toast text follows the document direction in RTL locales', () => 
   assert.doesNotMatch(rule, /text-align:\s*left/);
 });
 
-test('polling localizes fasting reminders on the device and exposes a keyboard link', async () => {
+test('polling localizes fasting reminders on the device, and a tap opens the page of the origin', async () => {
   const container = new Element('div');
   const notifications = [];
   const navigated = [];
@@ -74,6 +74,8 @@ test('polling localizes fasting reminders on the device and exposes a keyboard l
     get: async () => ({ data: pending }),
     patch: async (path) => { dismissed.push(path); return {}; },
   };
+  let keepsForm = false;
+  Object.assign(globalThis, { __closeModal: async () => !keepsForm });
   const realSetTimeout = globalThis.setTimeout;
   const realSetInterval = globalThis.setInterval;
   const realClearInterval = globalThis.clearInterval;
@@ -94,6 +96,7 @@ test('polling localizes fasting reminders on the device and exposes a keyboard l
     assert.equal(notifications.at(-1).title, 'health.fasting.title');
     assert.equal(notifications.at(-1).options.body, 'health.fasting.goalReached');
     goalAction.listeners.click();
+    await settle();
     assert.deepEqual(navigated, ['/health/fasting']);
     assert.deepEqual(dismissed, ['/reminders/101/dismiss']);
 
@@ -116,19 +119,44 @@ test('polling localizes fasting reminders on the device and exposes a keyboard l
     assert.equal(taskAction.tag, 'button');
     assert.equal(taskAction.type, 'button');
     assert.equal(taskAction.children[1].textContent, 'Buy milk');
-    assert.equal(notifications.at(-1).options.body, 'Buy milk');
-    assert.equal(notifications.at(-1).onclick, undefined);
+    const taskNotification = notifications.at(-1);
+    assert.equal(taskNotification.options.body, 'Buy milk');
+    assert.equal(typeof taskNotification.onclick, 'function');
+    // An open form with unsaved input asks first: whoever keeps it keeps the reminder.
+    keepsForm = true;
+    taskAction.listeners.click();
+    await settle();
+    assert.notEqual(taskToast.removed, true);
+    assert.equal(dismissed.length, 1);
+    assert.equal(navigated.length, 2);
+    keepsForm = false;
     taskAction.listeners.click();
     await settle();
     assert.equal(taskToast.removed, true);
     assert.deepEqual(dismissed, ['/reminders/101/dismiss', '/reminders/103/dismiss']);
-    assert.deepEqual(navigated, ['/health/fasting', '/health/fasting']);
+
+    // An origin this client does not know has no page: a tap keeps the reminder.
+    pending = [{ id: 104, entity_type: 'from_a_newer_server', entity_id: 7, entity_title: null }];
+    refresh();
+    await settle();
+    const unknownToast = container.children.at(-1);
+    assert.equal(notifications.at(-1).onclick, undefined);
+    unknownToast.children[1].listeners.click();
+    await settle();
+    assert.notEqual(unknownToast.removed, true);
+    assert.equal(dismissed.length, 2);
+    assert.deepEqual(navigated, ['/health/fasting', '/health/fasting', '/tasks']);
+    unknownToast.children[2].listeners.click();
+    await settle();
+    assert.equal(unknownToast.removed, true);
+    assert.equal(dismissed.at(-1), '/reminders/104/dismiss');
   } finally {
     stop();
     globalThis.setTimeout = realSetTimeout;
     globalThis.setInterval = realSetInterval;
     globalThis.clearInterval = realClearInterval;
     delete globalThis.__apiStub;
+    Reflect.deleteProperty(globalThis, '__closeModal');
     if (hadLocation) Object.defineProperty(globalThis, 'location', hadLocation);
     else delete globalThis.location;
     delete globalThis.Notification;
