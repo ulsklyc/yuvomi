@@ -290,7 +290,7 @@ test('GET /: include_future blendet zukünftige Startdaten ein/aus', async () =>
 // vom Prozesstag abweicht; von +14 und -11 ist das immer mindestens eine.
 test('GET /: Startdatum-Riegel rechnet "heute" in der Haushaltszone', async (t) => {
   const { todayKey } = await import('../server/utils/timezone.js');
-  const { toLocalDateKey } = await import('../public/shared/date.js');
+  const { toLocalDateKey } = await import('../public/shared/date.ts');
   const zone = ['Pacific/Kiritimati', 'Pacific/Pago_Pago'].find((z) => {
     db.prepare("INSERT INTO sync_config (key, value) VALUES ('household_timezone', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(z);
     return todayKey(db) !== toLocalDateKey();
@@ -1261,7 +1261,7 @@ test('Kommentare: erwähnt wird gegen dieselbe Personenliste wie im Browser', as
   const sichtbar = options.body.users.map((u) => u.id);
   assert.ok(!sichtbar.includes(WORKER), 'Vorbedingung: die Haushaltskraft steht nicht in meta/options');
 
-  const { mentionedUserIds } = await import('../public/shared/mentions.js');
+  const { mentionedUserIds } = await import('../public/shared/mentions.ts');
   const alleNutzer = db.prepare('SELECT id, display_name FROM users').all();
   const wieDerServer = db.prepare(`
     SELECT id, display_name FROM users u
@@ -1288,7 +1288,7 @@ test('Kommentare: eine beim Bearbeiten dazugekommene Erwähnung wird gemeldet', 
 
   // Die Route liest die Empfänger aus dem Text und nur die NEUEN: eine zweite
   // Korrektur an derselben Erwähnung darf nicht noch einmal melden.
-  const { mentionedUserIds } = await import('../public/shared/mentions.js');
+  const { mentionedUserIds } = await import('../public/shared/mentions.ts');
   const users = db.prepare('SELECT id, display_name FROM users').all();
   const vorher = mentionedUserIds('Wer macht das?', users);
   const nachher = mentionedUserIds('@bob machst du das?', users);
@@ -2183,4 +2183,59 @@ test('#2705 Review: ein VTODO, dem die andere App DUE genommen hat, nimmt die Er
   upsertTask(db, vtodoOf('clear-due-1', null), CALDAV_ACCOUNT, ALICE, OBJECT_URL);
   assert.deepEqual(taskReminderOwners(id), [Number(BOB)]);
   db.prepare("DELETE FROM reminders WHERE entity_type = 'task' AND entity_id = ?").run(id);
+});
+
+// Eine Teilaufgabe steht mit eigener `visibility` in der Tabelle (Vorgabe 'all').
+// Sie ist trotzdem nie sichtbarer als ihre Elternaufgabe - auf keinem Weg, der
+// eine Aufgabe ueber ihre Kennung nimmt, und auch fuer Zeilen von vor der Regel.
+test('eine Teilaufgabe unter einer verborgenen Elternaufgabe ist fuer andere nicht da', async () => {
+  const alice = { id: ALICE, role: 'admin' };
+  const bob = { id: BOB, role: 'member' };
+  for (const visibility of ['private', 'assignees']) {
+    const parent = (await call('POST', '/', { as: alice, body: { title: `Verborgen ${visibility}`, visibility } })).body.data.id;
+    const made = await call('POST', '/', { as: alice, body: { title: `Verborgener Schritt ${visibility}`, parent_task_id: parent } });
+    assert.equal(made.status, 201);
+    const sub = made.body.data.id;
+    // Eine Bestandszeile, wie sie frueher entstand: 'all' und Bob zugewiesen.
+    db.prepare("UPDATE tasks SET visibility = 'all' WHERE id = ?").run(sub);
+    db.prepare('INSERT OR IGNORE INTO task_assignments (task_id, user_id) VALUES (?, ?)').run(sub, BOB);
+    const comment = await call('POST', `/${sub}/comments`, { as: alice, body: { comment: 'Notiz' } });
+    assert.equal(comment.status, 201);
+    const before = JSON.stringify(db.prepare('SELECT * FROM tasks WHERE id IN (?, ?)').all(parent, sub));
+
+    for (const [method, path, body] of [
+      ['PUT', `/${sub}`, {}],
+      ['PUT', `/${sub}`, { title: 'geaendert' }],
+      ['PATCH', `/${sub}/status`, { status: 'done' }],
+      ['PATCH', `/${sub}/status`, { status: 'archived' }],
+      ['PATCH', `/${sub}/archive`, { archived: true }],
+      ['DELETE', `/${sub}`, undefined],
+      ['GET', `/${sub}/comments`, undefined],
+      ['POST', `/${sub}/comments`, { comment: 'von Bob' }],
+      ['PATCH', `/${sub}/comments/${comment.body.data.id}`, { comment: 'von Bob' }],
+      ['DELETE', `/${sub}/comments/${comment.body.data.id}`, undefined],
+      ['GET', `/${sub}/documents`, undefined],
+      ['PUT', `/${sub}/documents`, { document_ids: [] }],
+      ['PATCH', `/${sub}/check`, { line: 0, checked: true }],
+      ['GET', `/${sub}/completions`, undefined],
+      ['POST', '/', { title: 'Enkel', parent_task_id: sub }],
+    ]) {
+      const res = await call(method, path, { as: bob, body });
+      assert.equal(res.status, 404, `${visibility}: ${method} ${path} -> ${JSON.stringify(res.body)}`);
+      assert.doesNotMatch(JSON.stringify(res.body), /Verborgen/);
+    }
+    assert.equal(JSON.stringify(db.prepare('SELECT * FROM tasks WHERE id IN (?, ?)').all(parent, sub)), before, 'nichts geaendert');
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM task_comments WHERE task_id = ?').get(sub).n, 1);
+    const reminder = await fetch(remindersBase, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ entity_type: 'task', entity_id: sub, remind_at: '2099-01-01T08:00:00Z' }),
+    });
+    assert.equal(reminder.status, 404, 'keine Erinnerung auf die verborgene Teilaufgabe');
+
+    // Gegenprobe: fuer die Eigentuemerin gilt sie wie bisher, und sobald die
+    // Elternaufgabe offen ist, auch fuer Bob.
+    assert.equal((await call('PUT', `/${sub}`, { as: alice, body: { title: 'Schritt' } })).status, 200);
+    assert.equal((await call('PUT', `/${parent}`, { as: alice, body: { visibility: 'all' } })).status, 200);
+    assert.equal((await call('PATCH', `/${sub}/status`, { as: bob, body: { status: 'done' } })).status, 200);
+  }
 });

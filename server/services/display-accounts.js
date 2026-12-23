@@ -31,7 +31,7 @@
  * in der Antwort, die ihn erzeugt hat.
  */
 
-import { parseDisplayDeviceSettings } from '../../public/shared/display-device-settings.js';
+import { parseDisplayDeviceSettings } from '../../public/shared/display-device-settings.ts';
 import crypto from 'node:crypto';
 import * as dbModule from '../db.js';
 import { withTx } from '../db/tx.ts';
@@ -196,6 +196,19 @@ function hash(value) {
 
 function nowIso() {
   return new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
+}
+
+/**
+ * Beendet alle offenen Kopplungscodes, die dieses Konto ausgestellt hat (nur ein
+ * Administrator darf das): beim Entfernen des Kontos und bei der Herabstufung.
+ *
+ * @param {any} db
+ * @param {number} createdBy
+ */
+export function endPairingCodesIssuedBy(db, createdBy) {
+  db.prepare(`
+    UPDATE display_pairing_codes SET used_at = ? WHERE created_by = ? AND used_at IS NULL
+  `).run(nowIso(), createdBy);
 }
 
 /**

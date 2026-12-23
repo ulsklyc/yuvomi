@@ -3,15 +3,15 @@
  */
 
 import { api } from '/api.js';
-import { errorSentence, isAlreadyDeleted } from '/utils/friendly-error.js';
+import { errorSentence, isAlreadyDeleted } from '/utils/friendly-error.ts';
 import { scheduleUndoableDelete } from '/utils/ux.js';
 import { t } from '/i18n.js';
-import { collapseRow } from '/utils/list-motion.js';
+import { collapseRow } from '/utils/list-motion.ts';
 import { state } from './state.ts';
 import { readOnly } from './common.ts';
 import { updateBirthdayBadge } from './data.ts';
 import { renderList } from './views/list.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 // Löschen mit Undo statt Bestätigungsdialog: ein Geburtstag ist ein Datum ohne
 // Verlauf und hängt an nichts, was mitgelöscht würde. Damit folgt das Modul

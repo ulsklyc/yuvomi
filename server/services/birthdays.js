@@ -50,7 +50,7 @@ function differsIn(existing, payload, fields) {
  * Datum, damit Sortierung, naechster Geburtstag und Erinnerung dieselbe Spalte
  * lesen; `year_unknown` sagt, dass dieses Jahr nur Platzhalter ist. 2000 ist ein
  * Schaltjahr, der 29.02. bleibt gueltig - wie beim Namenstag (`2000-MM-DD`).
- * Spiegel im Browser: YEAR_UNKNOWN_PLACEHOLDER in public/utils/vcard.js.
+ * Spiegel im Browser: YEAR_UNKNOWN_PLACEHOLDER in public/utils/vcard.ts.
  */
 const YEAR_UNKNOWN_PLACEHOLDER = 2000;
 
@@ -187,7 +187,7 @@ function birthdayReminderAt(birthDate, offsetMin = 0, today = todayKey(null), tz
 // clientseitige Übersetzung (#631, #632). Vorher stand hier ein fest englischer
 // Titel, den nur die Web-UI über birthday_name übersetzt hat (#524).
 //
-// Die clientseitige Übersetzung in public/utils/birthday-event.js bleibt: sie ist
+// Die clientseitige Übersetzung in public/utils/birthday-event.ts bleibt: sie ist
 // jetzt der Override für Nutzer, deren Anzeigesprache von der Datensprache des
 // Haushalts abweicht.
 function eventTitle(name, locale) {

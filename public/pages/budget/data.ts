@@ -9,7 +9,7 @@ import { state, applyLatestMonth, budgetMod, budgetHooks } from './state.ts';
 import { addMonths } from './format.ts';
 import { showBudgetError } from './refusals.ts';
 import type { BudgetAccount, BudgetEntry, BudgetLoans, BudgetSummary } from './types.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 type MonthFlight = { month: string };
 
@@ -67,7 +67,7 @@ export async function loadMonth(month: string): Promise<boolean> {
     }
   };
   try {
-    return await applyLatestMonth(request, async (result: MonthResult) => {
+    return await applyLatestMonth(request as () => Promise<MonthResult>, async (result: MonthResult) => {
       // Ohne Yield zwischen den Feldern: Liste und Summen stammen aus EINER Ladung.
       if (result.err) {
         console.error('[Budget] loadMonth Fehler:', result.err);

@@ -5,10 +5,10 @@
 import { api } from '/api.js';
 import { vibrate } from '/utils/ux.js';
 import { t } from '/i18n.js';
-import { makeSortable } from '/utils/sortable.js';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
-import { errorSentence } from '/utils/friendly-error.js';
-import { showToast } from '/utils/toast-show.js';
+import { makeSortable } from '/utils/sortable.ts';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
+import { errorSentence } from '/utils/friendly-error.ts';
+import { showToast } from '/utils/toast-show.ts';
 import { taskState, state } from './state.ts';
 import { reloadIfTaskGone, canReorderTasks } from './common.ts';
 import { loadTasks } from './data.ts';
@@ -32,7 +32,7 @@ function taskRows(rowsEl: HTMLElement): HTMLElement[] {
  * bei der Tastaturbedienung ist der Griff das fokussierte Element, und seine
  * Beschriftung die einzige Rueckmeldung darueber, wo die Aufgabe jetzt steht.
  */
-function refreshTaskHandleLabels(rowsEl: HTMLElement | null) {
+export function refreshTaskHandleLabels(rowsEl: HTMLElement | null) {
   if (!rowsEl) return;
   const rows = taskRows(rowsEl);
   rows.forEach((row, idx) => {

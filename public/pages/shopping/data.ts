@@ -4,8 +4,8 @@
 
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { clearBulkPill } from '/utils/bulk-pill.js';
-import { showToast } from '/utils/toast-show.js';
+import { clearBulkPill } from '/utils/bulk-pill.ts';
+import { showToast } from '/utils/toast-show.ts';
 import { shopState, shopHooks, state } from './state.ts';
 import { intents, pendingRemovals, settledAt, _appliedLoad, beginLoad, endLoad, removalHides, clearItems, checkedOf, settleIntents } from './sync.ts';
 import { loadTickedOpen, loadCollapsedCategories } from './storage.ts';

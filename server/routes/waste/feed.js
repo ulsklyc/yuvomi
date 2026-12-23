@@ -16,11 +16,14 @@
 import express from 'express';
 import { validateRequest } from '../../api/validate-request.ts';
 import * as db from '../../db.js';
+import { refuseScopedCredential } from '../../middleware/require-admin.js';
 import * as wasteIcs from '../../services/waste-ics.js';
 import * as store from '../../services/waste-store.js';
 import { currentUserId } from './helpers.js';
 
 const router = express.Router();
+// The address reads without the token that asked for it.
+router.use(refuseScopedCredential);
 
 function feedUrl(req, token) {
   const base = process.env.BASE_URL?.replace(/\/+$/, '')

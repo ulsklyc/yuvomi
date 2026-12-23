@@ -9,8 +9,8 @@ import { withTx } from '../../db/tx.ts';
 import { syncTaskRewards } from '../../services/rewards.js';
 import { syncTaskCompletion } from '../../services/task-completions.js';
 import { markTodoOutbound } from '../../services/caldav-todo-outbound.js';
-import { toggleChecklistLine } from '../../../public/shared/markdown-checklist.js';
-import { householdVisible, rowVisible } from '../../authorize/index.ts';
+import { toggleChecklistLine } from '../../../public/shared/markdown-checklist.ts';
+import { householdTaskVisible, rowVisible } from '../../authorize/index.ts';
 import { isAdminRequest, refuseAdmin } from '../../middleware/require-admin.js';
 import { isHouseholdMember, nonMemberMessage } from '../../services/household-members.js';
 import { displayActingPerson, isDisplayRequest } from '../../services/display-acting.js';
@@ -157,7 +157,7 @@ export function registerStatusRoute(router: any) {
     // derselben 404 wie fuer eine, die es nie gab.
     let displayDoneBy = null;
     if (isDisplayRequest(req)) {
-      if (!householdVisible(prev)) {
+      if (!householdTaskVisible(db.get(), prev)) {
         return res.status(404).json({ error: 'Task not found.', code: 404, reason: 'tasks_task_not_found' });
       }
       if (status !== 'done') {
@@ -301,7 +301,7 @@ export function registerArchiveCheckRoutes(router: any) {
    * Rest des Textes zu berühren (#917).
    *
    * DIESELBE REGEL WIE BEI DEN NOTIZEN, NICHT EINE ZWEITE. `toggleChecklistLine`
-   * kommt aus public/shared/markdown-checklist.js - derselben Datei, nach der der
+   * kommt aus public/shared/markdown-checklist.ts - derselben Datei, nach der der
    * Renderer im Browser entscheidet, welche Zeile überhaupt ein Kästchen bekommt.
    * Wären das zwei Regeln, gäbe es eine Zeile, die gezeichnet, aber nicht
    * geschrieben wird (#704 hat das für die Notizen schon entschieden).

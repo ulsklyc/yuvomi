@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { markupOf } from './lit-markup.js';
 import test from 'node:test';
 
-const { upcomingDoses, computeAdherenceStreak } = await import('../public/utils/health-overview.js');
+const { upcomingDoses, computeAdherenceStreak } = await import('../public/utils/health-overview.ts');
 const {
   csvCell, toCsv, vitalsToCsv, activitiesToCsv, labsToCsv, medLogsToCsv,
 } = await import('../server/services/health-export.js');
@@ -236,7 +236,7 @@ const { maybeMountOverview, reloadOverview } = await import('../public/pages/hea
 const { overview: overviewState } = await import('../public/pages/health/views/overview-model.ts');
 const { healthState } = await import('../public/pages/health/state.ts');
 const { deleteRowWithUndo } = await import('../public/pages/health/undo-delete.ts');
-const { todayKey, addLocalDays } = await import('../public/shared/date.js');
+const { todayKey, addLocalDays } = await import('../public/shared/date.ts');
 const { stage } = await import('./overview-harness/stage.js');
 
 /** @typedef {{ path: string, resolve: (value: unknown) => void, reject: (reason: unknown) => void }} OpenReq */
@@ -295,7 +295,7 @@ const paths = /** @param {OpenReq[]} open */ (open) => open.map((req) => req.pat
 test('overview: vitals, medications and all three cycle requests are one wave', async (t) => {
   // Kurz nach Mitternacht im Haushalt (Berlin), in UTC noch der Vortag: das
   // Fenster endet am Ende des HAUSHALTStags, nicht des UTC-Tags.
-  const { setDisplayTimeZone } = await import('../public/shared/timezone.js');
+  const { setDisplayTimeZone } = await import('../public/shared/timezone.ts');
   setDisplayTimeZone('Europe/Berlin');
   t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-10-06T22:30:00Z') });
   t.after(() => setDisplayTimeZone(null));

@@ -4,19 +4,19 @@
 
 import { api } from '/api.js';
 import { openModal as openSharedModal, closeModal, captureModalContext, beginModalOpen, isOwnModalOpen, refocusAfterRender } from '/components/modal.js';
-import { errorSentence, loadErrorSentence } from '/utils/friendly-error.js';
+import { errorSentence, loadErrorSentence } from '/utils/friendly-error.ts';
 import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { draw, foreign, fieldDefault } from '/utils/lit-draw.ts';
-import { emptyHintHTML } from '/utils/empty-state.js';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
-import { birthDateShort } from '/utils/birth-date.js';
+import { emptyHintHTML } from '/utils/empty-state.ts';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
+import { birthDateShort } from '/utils/birth-date.ts';
 import { state } from '../state.ts';
 import { readOnly, dialogBody } from '../common.ts';
 import { loadData } from '../data.ts';
 import { renderList } from '../views/list.ts';
 import type { ImportCandidate, ImportCandidates } from '../types.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 export function importCandidateRowHtml(c: ImportCandidate) {
   if (c.already_imported) {

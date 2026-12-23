@@ -5,21 +5,21 @@
 
 import { api } from '/api.js';
 import { t, getNumberFormat } from '/i18n.js';
-import { dateText } from '/utils/date-format.js';
+import { dateText } from '/utils/date-format.ts';
 import { html, nothing } from 'lit-html';
 import { fieldDefault } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { openModal, closeModal, captureModalContext, reportFieldErrors, constraintErrors } from '/components/modal.js';
-import { parseAmountInput } from '/utils/money.js';
-import { amountFieldError } from '/utils/amount-field.js';
+import { parseAmountInput } from '/utils/money.ts';
+import { amountFieldError } from '/utils/amount-field.ts';
 import { amountAttrs } from '/utils/amount-attrs.ts';
-import { maxUploadBytes, maxUploadMb } from '/utils/upload-limit.js';
-import { holdDocumentAttachStyle } from '/components/document-attach.js';
-import { pathAccess, mayWritePath } from '/utils/module-access.js';
-import { zonedDateKey } from '/shared/timezone.js';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
-import { errorSentence } from '/utils/friendly-error.js';
-import { showToast } from '/utils/toast-show.js';
+import { maxUploadBytes, maxUploadMb } from '/utils/upload-limit.ts';
+import { holdDocumentAttachStyle } from '/components/document-attach.ts';
+import { pathAccess, mayWritePath } from '/utils/module-access.ts';
+import { zonedDateKey } from '/shared/timezone.ts';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
+import { errorSentence } from '/utils/friendly-error.ts';
+import { showToast } from '/utils/toast-show.ts';
 import { housekeepingHooks, state } from '../state.ts';
 import { amountsHidden, dialogBody, money, readFileAsDataUrl, visitTextPayload } from '../common.ts';
 import { readOnly } from '../access.ts';
@@ -38,7 +38,7 @@ import type { HousekeepingVisit } from '../types.ts';
  * das nicht, es urteilt ueber das offene Nav-Modul. Gefragt wird deshalb AM
  * Bedienelement, mit dem Pfad, den die Handlung schreibt (Regel 1 in
  * utils/module-access.js), und in den drei Stufen des Anhangsfelds
- * (components/document-attach.js):
+ * (components/document-attach.ts):
  *   - `write`: die Ablage wie bisher;
  *   - `read`: keine Ablage. Ein schon verknuepfter Beleg bleibt als Angabe
  *     stehen - gesetzt heisst sichtbar -, ohne Beleg faellt die Stelle weg;

@@ -10,19 +10,19 @@
  *          The parity of the pair is held by test:inventory-list-detail
  *          ("Betragsfeld-Zwilling"). housekeeping/frames.ts still keeps its
  *          own copy of this directive until it moves onto this one.
- * Dependencies: lit-html, /utils/lit-draw.ts, /utils/money.js
+ * Dependencies: lit-html, /utils/lit-draw.ts, /utils/money.ts
  */
 import { nothing } from 'lit-html';
 import { directive } from 'lit-html/directive.js';
 import { ElementAttributes } from '/utils/lit-draw.ts';
-import { amountPlaceholder, amountToInput } from '/utils/money.js';
+import { amountPlaceholder, amountToInput } from '/utils/money.ts';
 
 class AmountAttributes extends ElementAttributes {
   override render(_currency: string, _value?: number | string | null): unknown {
     return nothing;
   }
 
-  protected attributes([currency, value]: unknown[]) {
+  protected attributes([currency, value]: [string | null | undefined, unknown?]) {
     return {
       type: 'text',
       inputmode: 'decimal',

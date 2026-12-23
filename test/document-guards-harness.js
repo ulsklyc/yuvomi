@@ -422,10 +422,24 @@ export async function startHarness() {
         harness.touched = false;
       },
 
+      /**
+       * AUCH NACH EINEM HAENGENDEN BROWSER (22.12.2026): antwortete er nicht mehr,
+       * wartete `browser.close()` ohne Ende, der Server lief weiter, und beide
+       * hielten den Testprozess offen - 16 Minuten statt eines roten Laufs. Nach
+       * der Frist wird der Browser beendet, und der Server geht in jedem Fall.
+       */
       async close() {
-        await browser.close();
-        await stopServer(server);
-        if (tmpDir) rmSync(tmpDir, { recursive: true, force: true });
+        const lid = setTimeout(() => {
+          console.error('[document-guards-harness] Der Browser schloss nicht binnen 20 s und wurde beendet.');
+          harness.browser.process()?.kill('SIGKILL');
+        }, 20_000);
+        try {
+          await browser.close();
+        } finally {
+          clearTimeout(lid);
+          await stopServer(server);
+          if (tmpDir) rmSync(tmpDir, { recursive: true, force: true });
+        }
       },
     };
     return harness;

@@ -62,7 +62,7 @@ let harness;
  * ──────────────────────────────────────────────────────────────────────────── */
 const LEAVES_SKIPPED = new Map([
   ['Sonde 1', 'misst `.page-toolbar`. Ein Settings-Blatt traegt keine - sein Kopf ist '
-    + '`.settings-leaf-header` (settings/shell.js:509), und das ist die Leisten-Regel (§2) '
+    + '`.settings-leaf-header` (settings/shell/leaf-header.ts:142), und das ist die Leisten-Regel (§2) '
     + 'und keine Auslassung: `/settings` fuehrt der Router als EINE Route mit einem '
     + 'Modulkopf, die Blaetter darunter sind Detailseiten. Die Sonde faende dort null '
     + 'Leisten und meldete 69 gruene Zustaende, die nie gemessen wurden. Den '
@@ -117,10 +117,10 @@ function sweep(probe) {
  * `visitViews` faehrt jede exklusive Auswahl, die eine Seite deklariert - in den
  * Modulen ist das ein Sichtwechsel. In `public/settings/**` sind es drei
  * Gruppen, und zwei davon SCHREIBEN: der Themenschalter
- * (personal-appearance.js:165, setzt die Farbwelt fuer alles danach) und der
- * Wochenstart (modules-calendar.js:88, eine haushaltweite Einstellung in der
+ * (personal-appearance.ts:165, setzt die Farbwelt fuer alles danach) und der
+ * Wochenstart (modules-calendar.ts:88, eine haushaltweite Einstellung in der
  * Datenbank). Nur der Modus-Umschalter der Rechtevergabe
- * (admin-permissions.js:547) ist ein reiner Sichtwechsel.
+ * (admin-permissions.ts:547) ist ein reiner Sichtwechsel.
  *
  * Eine Sonde, die zwei von drei Gruppen umstellt, schreibt in den Seed und misst
  * beim naechsten Lauf eine andere App - genau die Grenze, die `visitViews` fuer

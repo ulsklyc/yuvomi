@@ -3,9 +3,9 @@
  */
 
 import { t } from '/i18n.js';
-import { toDecimalString, breaksOffAtSeparator } from '/utils/money.js';
-import { PANTRY_UNITS } from '/shared/pantry-units.js';
-import { ingredientMatchKey } from '/shared/ingredient-match-key.js';
+import { toDecimalString, breaksOffAtSeparator } from '/utils/money.ts';
+import { PANTRY_UNITS } from '/shared/pantry-units.ts';
+import { ingredientMatchKey } from '/shared/ingredient-match-key.ts';
 import type { ShoppingItem } from './types.ts';
 
 /**

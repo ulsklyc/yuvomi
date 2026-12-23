@@ -15,6 +15,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
+import { routerSource } from './page-files.js';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r/g, '');
 const STYLE_DIR = new URL('../public/styles/', import.meta.url);
@@ -54,7 +55,7 @@ test('R18: die Shell traegt keinen Backdrop und keinen Verlauf hinter dem opaken
   }
   assert.deepEqual(namedLeftovers, [], 'Reste des gestrichenen Backdrops');
 
-  const router = read('../public/router.js');
+  const router = routerSource();
   assert.doesNotMatch(router, /lg-blob|lg-backdrop|lgBackdrop/, 'router.js baut den Backdrop nicht mehr');
 
   let shellRules = 0;
@@ -532,7 +533,7 @@ test('R18: auf der Zugangstafel halten Text und Feldkante ihre Schwelle, direkt 
   // `main.auth-page` (test:auth-pages-ui haelt, dass jede Seite so beginnt),
   // und die Versionszeile steht vor dem schliessenden </main>.
   for (const page of ['login', 'setup']) {
-    assert.match(read(`../public/pages/${page}.js`), /<p class="auth-version"[^>]*><\/p>\s*<\/main>/, `${page}.js: Versionszeile in der Tafel`);
+    assert.match(read(`../public/pages/${page}/index.ts`), /<p class="auth-version"[^>]*><\/p>\s*<\/main>/, `${page}.js: Versionszeile in der Tafel`);
   }
 });
 

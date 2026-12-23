@@ -100,7 +100,7 @@ test('breiter gezogen mit `?open=` aus dem Telefon: die Suche faellt, die Zeile 
 // der Baustein `?category=` fuer eine fremde Adresse, und der Router zeichnete
 // bei jedem Zurueck die ganze Seite neu.
 test('E3: der Baustein liest die Auswahl neben dem Chip - Zurueck/Vor bleibt eine Geste derselben Seite', async () => {
-  const { handleMasterDetailPopstate } = await import('../public/utils/master-detail.js');
+  const { handleMasterDetailPopstate } = await import('../public/utils/master-detail.ts');
   await withInventory({}, async (page) => {
     await page.tap('#inventory-filters [data-category="vehicles"]');
     assert.equal(location.search, '?category=vehicles&open=7', 'die Auswahl steht neben dem Chip');
@@ -223,7 +223,7 @@ test('R24 E2: Kurzzeile und Fristen-Chip auf dem Lesemass der Seite', async () =
 // `?open=` ohne den geloeschten Gegenstand auf dem MARKER-Eintrag, und das
 // `back()` trug die alte Adresse wieder herein.
 test('R17: nach dem Loeschen steht die Liste erst neu, wenn die History den Marker zurueck hat', async () => {
-  const overlays = await import('../public/utils/overlay-history.js');
+  const overlays = await import('../public/utils/overlay-history.ts');
   await withInventory({}, async (page) => {
     const token = overlays.pushOverlay(() => true);
     await settle(10);
@@ -343,7 +343,7 @@ test('E3: das Detail setzt kurze Angaben zweispaltig, wenn die SPALTE es traegt'
     const savedHtmlElement = globalThis.HTMLElement;
     globalThis.HTMLElement = /** @type {any} */ (MiniElement);
     try {
-      const dv = await import('../public/components/detail-view.js');
+      const dv = await import('../public/components/detail-view.ts');
       const pane = globalThis.document.createElement('div');
       const item = { ...itemRow(), notes: 'Ecke links' };
       dv.openDetailView({ title: 'Fernseher', pane, rowLayout: 'inline', sections: inventory.renderItemDetail(item, { timeline: [] }, () => {}, false) });

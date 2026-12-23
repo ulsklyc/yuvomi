@@ -785,7 +785,7 @@ test('Haushaltshilfe spricht EINEN Namen: die Reiter heissen nicht wie die Kapse
 // die Zone, in der sie anzeigt; den Tag rechnet der Server (test-housekeeping-
 // routes.js misst die Serverseite).
 test('#1556 Tagesabfrage und Check-in lesen den Tag des Haushalts, nicht Tag und Offset des Geraets', async () => {
-  const tz = await import('/shared/timezone.js');
+  const tz = await import('/shared/timezone.ts');
   const prevTz = process.env.TZ;
   const gets = [];
   const posts = [];
@@ -884,7 +884,7 @@ async function wordsForThePerson() {
   const placeholder = reports.html.match(/housekeeping\.\w+(?= · )/)?.[0];
 
   // Rolle: die Zeile eines Haushaltshilfe-Kontos in Einstellungen > Familie.
-  const { __test: family } = await import('../public/settings/pages/admin-family.js');
+  const { __test: family } = await import('../public/settings/pages/admin-family.ts');
   const row = family.memberHtml({
     id: 4, username: 'carla', display_name: 'Carla', role: 'member', family_role: 'other',
     avatar_color: '#123456', is_worker: true, is_household_member: false, deactivated_at: null,
@@ -1044,7 +1044,7 @@ test('R17/E16: ab 1024px haengt der Zeitraum in der Titelzeile, darunter unter d
 // ---------------------------------------------------------------------------
 
 test('R20: ohne Betragsrecht keine Euro-Zeile, kein Zahlungsdiagramm, keine Lohnangabe - die Zeiten bleiben', async () => {
-  const perms = await import('../public/permissions.js');
+  const perms = await import('../public/permissions.ts');
   // So kommt ein neues Kind an: Modul nur lesen, Betraege aus - und der Server
   // schickt die Felder als null (test-child-start-permissions.js).
   perms.setPermissions({ admin: false, modules: { housekeeping: 'read' }, widgets: {}, capabilities: { housekeeping_view_amounts: 'none' } });
@@ -1127,7 +1127,7 @@ test('R24: der Bereich schlaegt die vorhandenen Bereiche vor, ohne Dubletten in 
 // R24 (E2): die Kurzzeile "in jeder Breite" ist EIN Baustein mit der mobilen
 // Zeile, keine zweite Bauart fuer den Desktop.
 test('R24 E2: metricGlanceHtml({ everywhere }) zeigt die Kurzzeile in jeder Breite', async () => {
-  const { metricGlanceHtml } = await import('../public/utils/metric-glance.js');
+  const { metricGlanceHtml } = await import('../public/utils/metric-glance.ts');
   assert.match(metricGlanceHtml({ label: 'L', value: '1', everywhere: true }), /class="row-carrier budget-glance budget-glance--everywhere"/);
   assert.doesNotMatch(metricGlanceHtml({ id: 'x', controls: 'y', label: 'L', value: '1', everywhere: true }), /budget-glance--everywhere/,
     'mit Aufklapper nicht - es gaebe keine Karten, die er zeigt');
@@ -1156,7 +1156,7 @@ function canonical(markup) {
 // renderPageColumns() (ohne Spur, `rail: nothing`, mit Spur) haelt test:page-columns-frame.
 
 test('Intervall-Satz-Zwilling: intervalSentenceFrame zeichnet, was intervalSentenceHtml baut', async () => {
-  const { intervalSentenceHtml } = await import('../public/utils/interval-sentence.js');
+  const { intervalSentenceHtml } = await import('../public/utils/interval-sentence.ts');
   const { intervalSentenceFrame } = await import('../public/pages/housekeeping/frames.ts');
   const { html } = await import('lit-html');
   // Echte Saetze mit allen drei Teilen und einem Zeichen, das maskiert werden muss.
@@ -1194,7 +1194,7 @@ test('Gesicht einer Person: das Bild traegt den Namen als alt und kein loading -
   assert.doesNotMatch(bild, /loading=/, 'das Profilbild laedt sofort, wie vorher');
   assert.equal(markupOf(hk.__avatarFace(null, 'Ana Silva')), 'AS', 'ohne Bild die Initialen');
   // Ohne Namen die Initialen des Ersatzes - wie vorher `initials(name || 'HK')`.
-  const { initials } = await import('../public/utils/initials.js');
+  const { initials } = await import('../public/utils/initials.ts');
   assert.equal(markupOf(hk.__avatarFace('', '', 'HK')), initials('HK'), 'ohne Namen die Ersatzinitialen');
 });
 

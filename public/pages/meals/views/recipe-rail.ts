@@ -5,12 +5,12 @@
 
 import { wireScrollFade } from '/utils/ux.js';
 import { t } from '/i18n.js';
-import { todayKey } from '/shared/date.js';
-import { normalizeRecipeMealTypes } from '/shared/recipe-meal-types.js';
-import { emptyStateEl } from '/utils/empty-state.js';
-import { syncPopoverMenuItem } from '/utils/popover-menu.js';
-import { nowFields } from '/shared/timezone.js';
-import { recipeThumbHtml, wireRecipeThumbs } from '/utils/recipe-thumb.js';
+import { todayKey } from '/shared/date.ts';
+import { normalizeRecipeMealTypes } from '/shared/recipe-meal-types.ts';
+import { emptyStateEl } from '/utils/empty-state.ts';
+import { syncPopoverMenuItem } from '/utils/popover-menu.ts';
+import { nowFields } from '/shared/timezone.ts';
+import { recipeThumbHtml, wireRecipeThumbs } from '/utils/recipe-thumb.ts';
 import { navigate } from '/shell/navigation.ts';
 import { state, mealsState } from '../state.ts';
 import { recipeMealTypeOptions } from '../common.ts';

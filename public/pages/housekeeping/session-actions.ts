@@ -6,9 +6,9 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { offerUndo } from '/utils/ux.js';
-import { todayKey } from '/shared/date.js';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
-import { showToast } from '/utils/toast-show.js';
+import { todayKey } from '/shared/date.ts';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
+import { showToast } from '/utils/toast-show.ts';
 import { state, housekeepingHooks } from './state.ts';
 import { dayTimeZone, visitTextPayload } from './common.ts';
 import { readOnly } from './access.ts';

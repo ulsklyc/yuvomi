@@ -115,6 +115,7 @@ test('GET /workers: can_manage folgt derselben Grenze wie POST /worker (#1976-Ne
     [MEM, false, 'Mitglied mit Schreibrecht am Modul'],
     [MEM_READ, false, 'Mitglied mit Leserecht'],
     [TOKEN_READ, false, 'Admin-Token mit nur housekeeping:read'],
+    [{ ...TOKEN_READ, authScopes: ['housekeeping:write'] }, false, 'Admin-Token mit housekeeping:write'],
     [{ id: ADMIN, role: 'admin', moduleAccess: { housekeeping: 'read' } }, false, 'Admin, dem das Modul nur lesend zusteht'],
   ];
   for (const [as, erwartet, wer] of faelle) {
@@ -1956,7 +1957,7 @@ test('Umstellnacht: zwei zonenlose Besuche bleiben zwei Zeitpunkte - der spaeter
 ));
 
 test('Sekundenbruchteile: eine zonenlose Zeile behaelt ihren Zeitpunkt auf die Millisekunde (Review)', () => atHouseholdClock(
-  // Die Umrechner in shared/timezone.js rechneten den Bruchteil einer zonenlosen
+  // Die Umrechner in shared/timezone.ts rechneten den Bruchteil einer zonenlosen
   // Zeile doppelt (#1658): '…T23:59:59.900' kam im UTC-Haushalt als 00:00:00.800 des
   // Folgetags heraus - nicht mehr heute, nicht mehr in diesem Monat, und
   // '…T10:00:00.600' galt als spaeter als '…T10:00:01.000Z'.

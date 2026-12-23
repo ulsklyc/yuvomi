@@ -21,7 +21,7 @@
 
 import { installMiniDom } from './mini-dom.js';
 const { __test: calendarHelpers } = await import('../public/pages/calendar/index.ts');
-const permissions = await import('../public/permissions.js');
+const permissions = await import('../public/permissions.ts');
 /** @typedef {import('../public/pages/calendar/state.ts').CalendarWasteOccurrence} CalendarWasteOccurrence */
 
 let passed = 0;

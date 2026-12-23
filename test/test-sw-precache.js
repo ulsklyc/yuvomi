@@ -178,7 +178,9 @@ test('der Graph ab den Eintraegen ist vollstaendig precacht (#616)', () => {
   const expired = IMPORT_EXCEPTIONS.filter((ex) => !ex.stillValid());
   assert.deepEqual(expired.map((ex) => ex.dep), [], 'Der Anlass dieser Ausnahme ist weg - die Datei gehoert in den Precache');
   // Jede ausgenommene Seite wird ueberhaupt noch erreicht, sonst ist die Ausnahme tot.
-  const pages = OFFLINE_EXCLUDED.filter((rel) => rel.endsWith('.js'));
+  // Seiten als .js oder .ts (Ordnerseiten und, nach R4, die Zugangsseiten); ein reiner
+  // .js-Filter liess die .ts-Seiten still aus.
+  const pages = OFFLINE_EXCLUDED.filter((rel) => /\.(?:js|ts)$/.test(rel));
   assert.deepEqual(pages.filter((rel) => !skipped.has(rel)), [], 'OFFLINE_EXCLUDED nennt Seiten, die der Graph nicht mehr erreicht');
 });
 

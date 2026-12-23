@@ -4,9 +4,9 @@
  */
 
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
-import { hourGutterLabel, timeGridDayHeadHtml, timeGridHoursHtml, timeGridHourLinesHtml, timeGridNowLineHtml } from '/utils/time-grid.js';
-import { getReadableTextColor } from '/utils/color.js';
+import { esc } from '/utils/html.ts';
+import { hourGutterLabel, timeGridDayHeadHtml, timeGridHoursHtml, timeGridHourLinesHtml, timeGridNowLineHtml } from '/utils/time-grid.ts';
+import { getReadableTextColor } from '/utils/color.ts';
 import { state } from '../state.ts';
 import type { CalendarEvent } from '../state.ts';
 import { DAY_NAMES_SHORT, MOBILE_MEDIA_QUERY } from '../constants.ts';

@@ -4,7 +4,7 @@
  */
 
 import { t, getNumberFormat } from '/i18n.js';
-import { moodStep, splitDuration } from '/utils/health-vitals.js';
+import { moodStep, splitDuration } from '/utils/health-vitals.ts';
 
 /**
  * Eine Messart aus VITAL_METRICS (utils/health-vitals.js), so weit die

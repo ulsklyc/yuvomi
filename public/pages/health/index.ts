@@ -13,11 +13,11 @@
 import { html } from 'lit-html';
 import { t } from '/i18n.js';
 import { draw, foreign } from '/utils/lit-draw.ts';
-import { createPageFab } from '/utils/fab.js';
-import { installPopoverMenus } from '/utils/popover-menu.js';
-import { HEALTH_OVERVIEW_ID, healthAddress, healthAreaId, healthAreaRoute, legacyHealthTabPath } from '/utils/health-tabs.js';
-import { mountMasterDetail, splitViewDetailHtml } from '/utils/master-detail.js';
-import { HEALTH_PERSON_EVENT } from '/utils/health-person.js';
+import { createPageFab } from '/utils/fab.ts';
+import { installPopoverMenus } from '/utils/popover-menu.ts';
+import { HEALTH_OVERVIEW_ID, healthAddress, healthAreaId, healthAreaRoute, legacyHealthTabPath } from '/utils/health-tabs.ts';
+import { mountMasterDetail, splitViewDetailHtml } from '/utils/master-detail.ts';
+import { HEALTH_PERSON_EVENT } from '/utils/health-person.ts';
 import { healthState, healthHooks } from './state.ts';
 import type { HealthUser } from './types.ts';
 import { PANELS, normalizeHealthPath, panelMarkup } from './panels.ts';
@@ -107,6 +107,8 @@ export async function render(container: HTMLElement, ctx: { user?: HealthUser | 
   nutrition.root = null;
   nutrition.loaded = false;
   await Promise.all([loadHealthPrefs(), loadCareGrants(), loadVisibilityDefaults()]);
+  // Left while it waited: `location` and the history entry already belong to the next page.
+  if (ctx.signal?.aborted) return;
 
   // ALTE ADRESSEN LEBEN WEITER. `/health?tab=<bereich>` (Lesezeichen aus der
   // Tab-Zeit) und ein Bereich, den es für dieses Konto nicht gibt (Zyklus aus,

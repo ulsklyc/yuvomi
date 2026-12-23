@@ -10,13 +10,14 @@ import {
   BASAL_TEMP_UNITS, CERVIX_MUCUS_VALUES, CONTRACEPTION_VALUES, FLOW_VALUES, INTENSITY_LEVELS, INTIMACY_VALUES, MOOD_VALUES,
   TEST_RESULT_VALUES,
 } from '../../../public/shared/health-cycle.js';
+import { VITAL_UNITS } from '../../../public/shared/vital-units.ts';
 import { MAX_KEYS, MAX_LAB_RESULTS, MAX_MEMBER_IDS, MAX_RAW_ENTRIES } from '../array-limits.js';
 
 // ---------------------------------------------------------------------------
 // Bausteine der Anfrage-Schemata (#2810, Gruppe 6). Die Wertelisten und
 // Grenzen kommen aus derselben Quelle, aus der die Route prueft
-// (server/services/health-fields.js, public/shared/health-cycle.js), nie als
-// Abschrift.
+// (server/services/health-fields.js, public/shared/health-cycle.js,
+// public/shared/vital-units.ts), nie als Abschrift.
 // ---------------------------------------------------------------------------
 
 /**
@@ -174,7 +175,7 @@ const SUBJECT_ID = idParam('subjectId', 'The person being cared for, plain decim
 // ---------------------------------------------------------------------------
 
 const VITAL_FIELDS = {
-  type: text(MAX_TYPE, 'The metric (`bp`, `weight`, `temp`, ...; free text, not a list).', { nullable: false }),
+  type: text(MAX_TYPE, 'The metric: `bp`, `glucose`, `weight`, `height`, `head_circumference`, `spo2`, `temp`, `sleep` or `mood`; anything else is refused. An older row keeps its own on a PATCH that does not change it.', { nullable: false }),
   value_num: number('The value; for blood pressure the systolic one.'),
   value_num2: number('Second value (blood pressure: diastolic).'),
   value_num3: number('Third value (blood pressure: pulse).'),
@@ -183,6 +184,9 @@ const VITAL_FIELDS = {
   note: NOTE,
   visibility: VISIBILITY,
 };
+// Nur beim Anlegen im Schema (#2429): beim PATCH kennt erst die Route den Typ,
+// den eine Altzeile schon traegt und behalten darf.
+const VITAL_TYPE = oneOf(Object.keys(VITAL_UNITS), 'The metric.');
 
 const MED_FIELDS = {
   name: text(MAX_TITLE, 'The name; empty after trimming is refused.', { nullable: false }),
@@ -408,7 +412,7 @@ const WALL_CLOCK_INPUT = ' Timestamps (`measured_at`, `performed_at`, `consumed_
 // (Pfad mit `{id}`), siehe withNotFoundReasons() am Ende.
 const NOT_FOUND = 'A 404 for a row that does not exist or is not writable for the caller carries a `reason` naming the row: `health_vital_not_found`, `health_medication_not_found`, `health_schedule_not_found`, `health_dose_not_found`, `health_lab_report_not_found`, `health_lab_result_not_found`, `health_activity_not_found`, `health_prevention_type_not_found`, `health_prevention_record_not_found`, `health_nutrition_entry_not_found`, `health_cycle_period_not_found` or `health_cycle_log_not_found` (#1909).';
 // Critique R19: unmoegliche Vitalwerte (server/routes/health/vital-limits.js).
-const VITAL_LIMITS = ' A measurement no person can have is refused with 400 and a `reason`: `health_vital_bp_order` when systolic is not above diastolic, `health_vital_out_of_range` outside the possible range of its type and unit (weight 0.2-700 kg / 0.4-1550 lb, SpO2 at most 100 %, temperature 10-46 °C / 50-115 °F, glucose 10-2000 mg/dL / 0.5-111 mmol/L, blood pressure 40-300 / 20-200 mmHg, pulse 20-300). A PATCH is checked as the row would stand afterwards, and only when it changes the measurement. `unit` is optional and case-insensitive; other units a type can convert are checked after conversion (700001 g is refused like 700.001 kg). Accepted: bp mmHg; glucose mg/dL, mmol/L; weight kg, lb, g, lbs, stone; height and head_circumference cm, in, m, mm; spo2 %; temp °C, °F, C, F; sleep h; mood none. Anything else is refused with 400 and `health_vital_unit_invalid`. A PATCH that changes neither `unit` nor `type` keeps the stored unit, even one from before this rule.';
+const VITAL_LIMITS = ' A measurement no person can have is refused with 400 and a `reason`: `health_vital_bp_order` when systolic is not above diastolic, `health_vital_out_of_range` outside the possible range of its type and unit (weight 0.2-700 kg / 0.4-1550 lb, SpO2 at most 100 %, temperature 10-46 °C / 50-115 °F, glucose 10-2000 mg/dL / 0.5-111 mmol/L, blood pressure 40-300 / 20-200 mmHg, pulse 20-300). A PATCH is checked as the row would stand afterwards, and only when it changes the measurement. `unit` is optional and case-insensitive; without one the limits are checked in the first unit of the type (glucose mg/dL, weight kg, temp °C) and the row is stored without a unit, so send `unit` for mmol/L, lb or °F. Other units a type can convert are checked after conversion (700001 g is refused like 700.001 kg). Accepted: bp mmHg; glucose mg/dL, mmol/L; weight kg, lb, g, lbs, stone; height and head_circumference cm, in, m, mm; spo2 %; temp °C, °F, C, F; sleep h; mood none. Anything else is refused with 400 and `health_vital_unit_invalid`. A PATCH that changes neither `unit` nor `type` keeps the stored unit, even one from before this rule.';
 const TAKEN_NOW = ' A dose that ends up `taken` without a `taken_at` gets the current minute in household wall-clock time, so no path stores `taken` without a time.';
 const PARTIAL = 'Only the fields present are changed; `{}` changes nothing, a call without a body is 400.';
 
@@ -452,7 +456,7 @@ function healthRecordPaths() {
   return {
     '/api/v1/health/vitals': {
       get: checked({ summary: 'List vital measurements', tag: 'Health', params: [PERSON_QUERY, typeQuery('measurements'), ...boundQueries('measured_at')], description: 'Scoped to the viewer; `?user_id=` filters to a family member (only their `family`-visible rows).' }),
-      post: checked({ summary: 'Create a vital measurement', tag: 'Health', stateChanging: true, requestBody: body({ required: ['type', 'measured_at'], properties: { ...VITAL_FIELDS, user_id: OWNER } }), description: (WALL_CLOCK_INPUT + VITAL_LIMITS).trim() }),
+      post: checked({ summary: 'Create a vital measurement', tag: 'Health', stateChanging: true, requestBody: body({ required: ['type', 'measured_at'], properties: { ...VITAL_FIELDS, type: VITAL_TYPE, user_id: OWNER } }), description: (WALL_CLOCK_INPUT + VITAL_LIMITS).trim() }),
     },
     '/api/v1/health/vitals/{id}': {
       patch: checked({ summary: 'Update a vital measurement', tag: 'Health', params: [VITAL_ID], stateChanging: true, requestBody: body({ properties: VITAL_FIELDS }), description: `${PARTIAL} \`null\` or \`""\` clears a value, the unit or the note; \`type\` and \`measured_at\` cannot be cleared.${WALL_CLOCK_INPUT}${VITAL_LIMITS}` }),

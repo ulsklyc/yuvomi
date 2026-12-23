@@ -9,6 +9,9 @@
  *          from the full-representation rule (group 6 step c): the three
  *          `... missing` rows and `c settings put empty` are the 400 of a
  *          left-out required field; every other row sends the whole body.
+ *          Three more changed with #2429: creating a vital takes `type` from the
+ *          list in the schema, so `v create type spaces`, `... empty` and
+ *          `... long` are refused there (rule `enum`) and no longer in the route.
  * Run: imported by test/test-health-answers.js, no suite of its own.
  */
 
@@ -28,10 +31,10 @@ export const EXPECTED = {
   "v create user negative": {"status":403,"body":{"error":"You cannot record entries for this person.","code":403}},
   "v create user null": {"status":201,"body":{"data":{"id":7,"user_id":2,"type":"weight","value_num":69,"value_num2":null,"value_num3":null,"unit":"kg","measured_at":"2026-11-10T08:00","note":null,"visibility":"private","created_at":"2026-11-18T12:00:00Z","updated_at":"<volatile>"}}},
   "v create user letters": {"status":400,"body":{"error":"The request does not match the documented schema.","code":400,"reason":"validation","fields":[{"path":"body/user_id","rule":"type"},{"path":"body/user_id","rule":"pattern"},{"path":"body/user_id","rule":"anyOf"}]}},
-  "v create type spaces": {"status":400,"body":{"error":"type must not be empty.","code":400}},
-  "v create type empty": {"status":400,"body":{"error":"type is required.","code":400}},
+  "v create type spaces": {"status":400,"body":{"error":"The request does not match the documented schema.","code":400,"reason":"validation","fields":[{"path":"body/type","rule":"enum"}]}},
+  "v create type empty": {"status":400,"body":{"error":"The request does not match the documented schema.","code":400,"reason":"validation","fields":[{"path":"body/type","rule":"enum"}]}},
   "v create type missing": {"status":400,"body":{"error":"The request does not match the documented schema.","code":400,"reason":"validation","fields":[{"path":"body/type","rule":"required"}]}},
-  "v create type long": {"status":400,"body":{"error":"The request does not match the documented schema.","code":400,"reason":"validation","fields":[{"path":"body/type","rule":"maxLength"}]}},
+  "v create type long": {"status":400,"body":{"error":"The request does not match the documented schema.","code":400,"reason":"validation","fields":[{"path":"body/type","rule":"enum"}]}},
   "v create type number": {"status":400,"body":{"error":"The request does not match the documented schema.","code":400,"reason":"validation","fields":[{"path":"body/type","rule":"type"}]}},
   "v create value text": {"status":400,"body":{"error":"The request does not match the documented schema.","code":400,"reason":"validation","fields":[{"path":"body/value_num","rule":"type"}]}},
   "v create value hex": {"status":400,"body":{"error":"The request does not match the documented schema.","code":400,"reason":"validation","fields":[{"path":"body/value_num","rule":"type"}]}},

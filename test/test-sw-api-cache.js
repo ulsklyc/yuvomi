@@ -21,7 +21,7 @@ import { readFileSync } from 'node:fs';
 import { createContext, runInContext } from 'node:vm';
 import { renderServiceWorker } from '../scripts/build/service-worker.ts';
 import { createNavigateHarness, HARNESS_ROUTES } from './router-navigate-harness.js';
-import { createOfflineSession } from '../public/utils/offline-session.js';
+import { createOfflineSession } from '../public/utils/offline-session.ts';
 
 const TEST_BUILD_REVISION = 'sw-api-cache-test';
 // Wie der Build ihn schreibt (scripts/build/service-worker.ts): Version aus
@@ -597,7 +597,7 @@ test('clearApiCache leert den API-Cache auch ohne steuernden Service Worker', as
   globalThis.window ??= { addEventListener() {} };
   globalThis.document ??= { addEventListener() {} };
   try {
-    const { clearApiCache } = await import(`../public/sw-register.js?logout=${Date.now()}`);
+    const { clearApiCache } = await import(`../public/sw-register.ts?logout=${Date.now()}`);
     await clearApiCache({ timeoutMs: 50 });
     assert.deepEqual((await storage.keys()).sort(), ['yuvomi-shell-2.81.0-x'], 'nur die API-Caches gehen, die Shell bleibt');
   } finally {

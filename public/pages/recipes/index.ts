@@ -6,12 +6,12 @@
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { elementsOf, foreign } from '/utils/lit-draw.ts';
-import { renderKitchenTabsBar, mountKitchenSearchTrailing } from '/utils/kitchen-tabs.js';
-import { installPopoverMenus } from '/utils/popover-menu.js';
-import { renderSkeletonList } from '/utils/skeleton.js';
-import { renderPageSearch, wirePageSearch } from '/utils/page-search.js';
-import { ensureMealTypeNames } from '/utils/meal-types.js';
-import { releaseAddressOnClose, splitViewDetailHtml } from '/utils/master-detail.js';
+import { renderKitchenTabsBar, mountKitchenSearchTrailing } from '/utils/kitchen-tabs.ts';
+import { installPopoverMenus } from '/utils/popover-menu.ts';
+import { renderSkeletonList } from '/utils/skeleton.ts';
+import { renderPageSearch, wirePageSearch } from '/utils/page-search.ts';
+import { ensureMealTypeNames } from '/utils/meal-types.ts';
+import { releaseAddressOnClose, splitViewDetailHtml } from '/utils/master-detail.ts';
 import { state, recipesMod, recipesHooks } from './state.ts';
 import { openRecipeSheet, mountRecipeDetail } from './views/master-detail.ts';
 import { loadRecipes, loadCategories, loadShoppingLists, loadPlannedRecipes } from './data.ts';

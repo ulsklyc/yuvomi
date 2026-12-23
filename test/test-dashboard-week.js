@@ -46,12 +46,12 @@ const HOUSEHOLD = 'Europe/Berlin';
 
 /* Ueber DENSELBEN Spezifizierer, den dashboard.js benutzt - nur so trifft
  * `setDisplayTimeZone` den Zonen-Cache, aus dem die Seite liest. */
-const tz = await import('/shared/timezone.js');
+const tz = await import('/shared/timezone.ts');
 const { __test: dash } = await import('../public/pages/dashboard/index.ts');
 // Tolerant geladen: fehlt das Modul, sollen die Tests EINZELN rot werden und
 // nicht die ganze Datei beim Import - sonst waere Teil 1 nie gegen den
 // unveraenderten Stand gelaufen.
-const { buildWeekStrip } = await import('/utils/week-strip.js').catch(() => ({}));
+const { buildWeekStrip } = await import('/utils/week-strip.ts').catch(() => ({}));
 
 function withHouseholdZone(fn) {
   tz.setDisplayTimeZone(HOUSEHOLD);

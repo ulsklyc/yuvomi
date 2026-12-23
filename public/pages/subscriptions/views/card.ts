@@ -6,10 +6,10 @@
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { foreign, imageSource } from '/utils/lit-draw.ts';
-import { emptyStateHTML, searchEmptyHTML } from '/utils/empty-state.js';
-import { dateText } from '/utils/date-format.js';
-import { wireSwipeRows } from '/utils/swipe-row.js';
-import { rowActionHtml, rowMenuHtml } from '/utils/row-action.js';
+import { emptyStateHTML, searchEmptyHTML } from '/utils/empty-state.ts';
+import { dateText } from '/utils/date-format.ts';
+import { wireSwipeRows } from '/utils/swipe-row.ts';
+import { rowActionHtml, rowMenuHtml } from '/utils/row-action.ts';
 import { state } from '../state.ts';
 import type { Subscription } from '../types.ts';
 import { SUBSCRIPTION_COLOR_DEFAULT, money, readOnly, rowCategoryLabel } from '../common.ts';

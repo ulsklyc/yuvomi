@@ -21,7 +21,7 @@
  * Ausfuehren: keine eigene Suite - Helfer der Vorrats-Suiten; sie registrieren
  * test/test-browser-loader.mjs selbst.
  */
-import { setPermissions, clearPermissions } from '../public/permissions.js';
+import { setPermissions, clearPermissions } from '../public/permissions.ts';
 import { installGlobals, settle, stage, frozenDate, PlainEvent } from './overview-harness/stage.js';
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeElement */
@@ -115,7 +115,7 @@ export async function renderPantry({
   const undos = [];
   /** @type {FakeElement[]} */
   const collapsed = [];
-  const kitchenTabs = await import('../public/utils/kitchen-tabs.js');
+  const kitchenTabs = await import('../public/utils/kitchen-tabs.ts');
   const restoreHooks = installGlobals({
     __apiStub: { get, post: writer('POST'), patch: writer('PATCH'), put: writer('PUT'), delete: writer('DELETE') },
     __openModal: (/** @type {unknown} */ opts) => { opened.push(opts); },

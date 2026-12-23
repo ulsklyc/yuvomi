@@ -5,11 +5,11 @@
 
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
-import { dateText } from '/utils/date-format.js';
+import { dateText } from '/utils/date-format.ts';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { pageColumnsFrame } from '/utils/page-columns-frame.ts';
-import { personChipsHtml } from '/utils/filter-sheet.js';
+import { personChipsHtml } from '/utils/filter-sheet.ts';
 import { state } from '../state.ts';
 import { closeLedgerRoute } from '../route.ts';
 import { fmtPoints, emptyState, icons, balances } from '../common.ts';

@@ -10,7 +10,7 @@ import { openSchemaDb } from './helpers/schema-db.js';
 import { eachRule } from './css-rules.js';
 import { installMiniDom } from './mini-dom.js';
 import { createHarness } from './plain-harness.js';
-import { calendarSource, pageSource } from './page-files.js';
+import { calendarSource, pageSource, routerSource } from './page-files.js';
 
 /** Typen der Kalender-Seite fuer die JSDoc-Casts in diesem Test. */
 /** @typedef {import('../public/pages/calendar/state.ts').CalendarEvent} CalendarEvent */
@@ -26,7 +26,7 @@ import { calendarSource, pageSource } from './page-files.js';
 /** @typedef {NonNullable<import('../public/pages/calendar/state.ts').CalendarEvent['assigned_users']>[number]} CalendarPerson */
 /** @typedef {Parameters<typeof import('../public/pages/calendar/filters-model.ts').passesPersonFilters>[0]} PersonFilterItem */
 const { __test: calendarHelpers } = await import('../public/pages/calendar/index.ts');
-const periodSwipe = await import('../public/utils/period-swipe.js');
+const periodSwipe = await import('../public/utils/period-swipe.ts');
 
 // Ein synchroner Rumpf laeuft sofort, ein async-Rumpf wird abgewartet (#1783):
 // siehe test/plain-harness.js. Wer geteilten Zustand anfasst (window,
@@ -871,9 +871,9 @@ test('eventWhenText: mehrtägiges Zeit-Event nennt Enddatum und Enduhrzeit', () 
 // R18: der Kopf der Leseansicht nennt die Zeit in Worten. Relativ wird nur der
 // EINTAEGIGE Termin; eine Spanne behaelt die Fassung von eventWhenText.
 // (`test()` dieser Datei wartet nicht - die Importe stehen deshalb davor.)
-const { dayHeading, dayHeadingLabel } = await import('/utils/day-label.js');
-const { todayKey: headToday } = await import('/shared/timezone.js');
-const { addLocalDays: headAddDays } = await import('/shared/date.js');
+const { dayHeading, dayHeadingLabel } = await import('/utils/day-label.ts');
+const { todayKey: headToday } = await import('/shared/timezone.ts');
+const { addLocalDays: headAddDays } = await import('/shared/date.ts');
 test('eventWhenRelative: der eintägige Termin nennt den Tag in Worten, die Spanne bleibt absolut', () => {
   const { eventWhenRelative, eventDetailHead, agendaDayHeadHtml } = calendarHelpers;
   const addLocalDays = headAddDays;
@@ -2390,7 +2390,7 @@ test('Filterblatt (D2): Kalender und Aufgaben fahren EINEN Baustein - Personen a
   const de = JSON.parse(readFileSync(new URL('../public/locales/de.json', import.meta.url), 'utf8'));
   assert(de.common.filtersReset === undefined, 'common.filtersReset ist durch common.filtersResetDefault ersetzt');
   assert(de.calendar.filtersReset === undefined, 'calendar.filtersReset ist durch common.filtersResetDefault ersetzt');
-  const sheet = readFileSync(new URL('../public/utils/filter-sheet.js', import.meta.url), 'utf8');
+  const sheet = readFileSync(new URL('../public/utils/filter-sheet.ts', import.meta.url), 'utf8');
   assert(/resetLabel = t\('common\.filtersResetDefault'\)/.test(sheet), 'der Baustein traegt den einen Text als Vorgabe');
 });
 
@@ -2890,7 +2890,7 @@ test('R24 E5: renderWeekView reicht die Baender an den Termin weiter, der sie be
     calendarHelpers.renderWeekView(/** @type {HTMLElement} */ (/** @type {unknown} */ (container)));
     const block = (id) => container.html.match(new RegExp(`class="week-event" data-id="${id}"[\\s\\S]*?style="([^"]*)"`))?.[1] ?? '';
     assert(/--band-lanes:2;/.test(block(901)), `09:00 liegt in beiden Schichten: ${block(901)}`);
-    assert(/left:calc\(var\(--band-inset\)/.test(block(901)), `und beginnt hinter den Baendern: ${block(901)}`);
+    assert(/inset-inline-start:calc\(var\(--band-inset\)/.test(block(901)), `und beginnt hinter den Baendern: ${block(901)}`);
     assert(!/--band-lanes/.test(block(902)) && /width:calc\(100% - 4px\)/.test(block(902)),
       `15:00 beruehrt keine Schicht und behaelt die volle Spalte: ${block(902)}`);
   });
@@ -2992,7 +2992,7 @@ test('Tagesansicht: die Seitenspalte gibt es erst ab der Split-Schwelle der Modu
 // Vorher nagelte das npm-Skript `TZ=Europe/Berlin` fuer die GANZE Suite fest.
 // Der Pin trug den einen Fall, der ihn braucht, deckte aber jede kuenftige
 // Zonenabhaengigkeit der uebrigen Tests dieser Datei mit zu.
-const { setDisplayTimeZone, displayTimeZone } = await import('/shared/timezone.js');
+const { setDisplayTimeZone, displayTimeZone } = await import('/shared/timezone.ts');
 
 function withDisplayTimeZone(zone, fn) {
   const zuvor = displayTimeZone();
@@ -3158,7 +3158,7 @@ function weekColumnHtml(html, dayStr) {
   return html.slice(from, next === -1 ? undefined : next);
 }
 
-const TIMED_BLOCK_RE = /class="(week|day)-event[^"]*" data-id="(\d+)"\s+style="top:([^;]+);height:([^;]+);left:([^;]+);width:([^;"]+);/g;
+const TIMED_BLOCK_RE = /class="(week|day)-event[^"]*" data-id="(\d+)"\s+style="top:([^;]+);height:([^;]+);inset-inline-start:([^;]+);width:([^;"]+);/g;
 
 function timedBlocks(html) {
   return [...html.matchAll(TIMED_BLOCK_RE)].map((m) => ({
@@ -3617,7 +3617,7 @@ test('layoutScheduleBlocks: Schichtplan-Bloecke bleiben nach Zeit gepackt, die P
 // --------------------------------------------------------
 
 const { t: tStub, formatTime: formatTimeStub } = await import('/i18n.js');
-const { esc: escStub } = await import('/utils/html.js');
+const { esc: escStub } = await import('/utils/html.ts');
 
 // Der Text der Zeit-Zeile eines Zeitblocks, je Spalte/Ansicht.
 function weekEventTimeTexts(html) {
@@ -4237,7 +4237,7 @@ test('scheduleEnabled() verlangt zusaetzlich moduleAccess(\'schedule\') !== \'no
   const src = calendarSource();
   // Gleich, ob allein oder mit anderen Namen aus demselben Modul importiert:
   // die Regel ist "moduleAccess kommt aus /permissions.js", nicht die Schreibweise der Zeile.
-  assert(/import \{[^}]*\bmoduleAccess\b[^}]*\} from '\/permissions\.js';/.test(src), 'moduleAccess muss importiert sein');
+  assert(/import \{[^}]*\bmoduleAccess\b[^}]*\} from '\/permissions\.ts';/.test(src), 'moduleAccess muss importiert sein');
   const fnBody = src.slice(src.indexOf('function scheduleEnabled()'), src.indexOf('function wasteEnabled()'));
   assert(/isModuleDisabled\('schedule'\)/.test(fnBody), 'die bestehende Abschaltungs-Pruefung darf nicht verschwinden');
   assert(/moduleAccess\('schedule'\) !== 'none'/.test(fnBody),
@@ -4761,7 +4761,7 @@ test('Kopf: die Tablist heisst „Ansicht", die Knoepfe nennen ihre Kuerzel', ()
 });
 
 test('Kuerzel: t, j/k und m/w/d/a gelten nur auf /calendar und gehen an die Seite, nicht an den DOM', () => {
-  const router = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
+  const router = routerSource();
   const { CAL_SHORTCUT_KEYS } = calendarHelpers;
   const keys = [CAL_SHORTCUT_KEYS.today, CAL_SHORTCUT_KEYS.prev, CAL_SHORTCUT_KEYS.next, ...Object.values(CAL_SHORTCUT_KEYS.views)];
   for (const key of keys) {
@@ -4784,7 +4784,7 @@ test('Kuerzel: t, j/k und m/w/d/a gelten nur auf /calendar und gehen an die Seit
  * „Unerwarteter Fehler"-Toasts, denn der Dispatcher rief `e.key.toLowerCase()`.
  * Gefahren wird der echte Listener aus initKeyboardShortcuts() gegen Attrappen. */
 test('Kuerzel: ein keydown ohne key (Autofill) wirft nicht und loest nichts aus', () => {
-  const router = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
+  const router = routerSource();
   const src = router.slice(router.indexOf('function initKeyboardShortcuts('), router.indexOf('function showHelpModal('));
   const listeners = [];
   const ran = [];
@@ -5226,7 +5226,7 @@ test('Termin-Dialog: jede Klasse im Markup hat eine Regel in einem Blatt, das /c
 // utils/week-strip.js, dieselbe Packung wie die Uebersichtskachel), mit
 // offenem Ende, wo der Termin ueber die Zeile hinauslaeuft.
 // --------------------------------------------------------
-const { packLanes } = await import('../public/utils/week-strip.js');
+const { packLanes } = await import('../public/utils/week-strip.ts');
 const bandDays = (from, n = 7) => Array.from({ length: n }, (_, i) => {
   const d = new Date(`${from}T12:00:00Z`);
   d.setUTCDate(d.getUTCDate() + i);
@@ -6673,7 +6673,7 @@ test('Seitenleiste: Kalender und Personen sind dieselben Bausteine und Zustaende
 // Chip-Zeile, "Als Naechstes" lag unter der Falz (Scroll 1123/831 bei
 // 1600x900). Und der Mini-Monat zeigte heute in Azur, das Raster in Violett.
 await test('Re-Kritik: Personen-Chips ohne geteilten Nachnamen; heute ist im Mini-Monat und im Raster dieselbe Farbe', async () => {
-  const echt = await import('../public/components/user-multi-select.js');
+  const echt = await import('../public/components/user-multi-select.ts');
   const vorherSurname = globalThis.__sharedSurname;
   globalThis.__sharedSurname = echt.sharedSurname;
   const st = calendarHelpers.state;
@@ -7405,7 +7405,7 @@ await test('R22-F: die kompakte Kalendersuche wird auch ohne :has() zur Lupe', a
   assert(fallback.every((r) => !/:has\(/.test(r.selector)), 'der Rueckfall selbst kommt ohne :has() aus');
 
   // Der Stand kommt aus dem Feld: Markup mit Wert und jede Eingabe.
-  const { renderPageSearch, wirePageSearch } = await import('../public/utils/page-search.js');
+  const { renderPageSearch, wirePageSearch } = await import('../public/utils/page-search.ts');
   assert(/class="page-search cal-toolbar__search is-filled"/.test(renderPageSearch(/** @type {{ className?: string | undefined; clearLabel?: string | undefined; value?: string | undefined; }} */ (/** @type {unknown} */ ({ id: 's', label: 'Suchen', value: 'Arzt', className: 'cal-toolbar__search' })))),
     'ein Begriff aus der Adresse steht schon im ersten Markup');
   assert(!/is-filled/.test(renderPageSearch(/** @type {{ className?: string | undefined; clearLabel?: string | undefined; value?: string | undefined; }} */ (/** @type {unknown} */ ({ id: 's', label: 'Suchen', className: 'cal-toolbar__search' })))), 'leer ohne Klasse');

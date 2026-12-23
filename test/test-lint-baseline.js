@@ -342,6 +342,14 @@ test('each of the other layer rules fires, and an unresolved local import is key
     const hard = run(dir);
     assert.equal(hard.code, 1, hard.out);
     assert.match(hard.out, /Hard rules[\s\S]*server\/services\/w\.js\s+depcruise\/web-push-only-in-push-service\s+1/);
+    // Phase 4, R5: the html facade shim is for third-party modules; an app module importing it
+    // puts two files on utils/html.js in the modules build. Hard, the app stands at zero.
+    writeFileSync(join(dir, 'public', 'utils', 'html.js'), "export { u as esc } from './u.js';\n");
+    writeFileSync(join(dir, 'public', 'pages', 'shim-user.js'), "import { esc } from '../utils/html.js';\nexport const e = esc;\n");
+    const shim = run(dir);
+    assert.equal(shim.code, 1, shim.out);
+    assert.match(shim.out, /Hard rules[\s\S]*public\/pages\/shim-user\.js\s+depcruise\/app-not-to-facade-shim\s+1/);
+    assert.doesNotMatch(shim.out, /public\/utils\/html\.js\s+depcruise\/app-not-to-facade-shim/, 'the shim itself imports its source, not itself');
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
@@ -779,7 +787,7 @@ const GENERATOR = join(REPO, 'scripts', 'generate-oxlint-overrides.mjs');
 
 test('the push senders are read from push-service-importers', () => {
   assert.deepEqual([...PUSH_SENDERS].sort(), [
-    'server/routes/push.js', 'server/routes/tasks/comments.ts',
+    'server/routes/push.js', 'server/routes/tasks/comments.ts', 'server/services/admin-notices.js',
     'server/services/medication-scheduler.js', 'server/services/notifications.js',
     'server/services/sign-in-changes.js',
   ]);
@@ -915,14 +923,15 @@ test('the rights fixture gives exactly its marked lint lines, and nothing where 
         return m ? [`${file}:${i + 1} ${m[1]}`] : [];
       }));
     assert.deepEqual(marked.map((l) => l.split(' ')[1]), [
-      ...Array(8).fill('RIGHTS-SQL'), ...Array(4).fill('RIGHTS-MODULE'), ...Array(21).fill('RIGHTS-ROW'),
-    ], 'the fixture marks eight SQL, four module and twenty-one row lines');
+      ...Array(19).fill('RIGHTS-SQL'), ...Array(4).fill('RIGHTS-MODULE'), ...Array(21).fill('RIGHTS-ROW'),
+    ], 'the fixture marks nineteen SQL, four module and twenty-one row lines');
     const r = spawnSync(process.execPath, [OXLINT, '--format', 'json', '.'], { cwd: dir, encoding: 'utf8' });
     const found = JSON.parse(r.stdout).diagnostics
       .map((/** @type {{ filename: string, message: string, labels: { span: { line: number } }[] }} */ d) => `${d.filename}:${d.labels[0].span.line} ${d.message.split(':')[0]}`)
       .sort();
     // Silent: server/authorize/rows/inside.ts (the rule itself, every spelling of rows.js
-    // too), server/db.js (migrations), server/openapi/ (the docs), and the lines without a mark.
+    // too), server/db.js and server/migrations/ (migrations), server/openapi/ (the docs),
+    // and the lines without a mark.
     assert.deepEqual(found, [...marked].sort());
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
@@ -932,7 +941,7 @@ test('the rights fixture gives exactly its two imports past server/authorize/ind
     cwd: RIGHTS, encoding: 'utf8',
   });
   const report = JSON.parse(r.stdout);
-  assert.equal(report.summary.totalCruised, 11, 'dependency-cruiser does not read the whole rights fixture');
+  assert.equal(report.summary.totalCruised, 12, 'dependency-cruiser does not read the whole rights fixture');
   const found = report.summary.violations
     .map((/** @type {{ rule: { name: string }, from: string, to: string }} */ v) => `${v.rule.name} ${v.from} -> ${v.to}`)
     .sort();

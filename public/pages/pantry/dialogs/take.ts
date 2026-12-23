@@ -7,13 +7,13 @@ import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { openModal as openSharedModal, closeModal as closeSharedModal, reportFieldError, reportFieldErrors, constraintErrors, whenModalClosed, beginModalOpen, type DialogHandle } from '/components/modal.js';
-import { formRowsHtml, formRowHtml, formCompositeHtml } from '/utils/form-row.js';
-import { showToast, feedbackScope } from '/utils/toast-show.js';
+import { formRowsHtml, formRowHtml, formCompositeHtml } from '/utils/form-row.ts';
+import { showToast, feedbackScope } from '/utils/toast-show.ts';
 import { offerUndo } from '/utils/ux.js';
-import { parseAmountInput } from '/utils/money.js';
+import { parseAmountInput } from '/utils/money.ts';
 // The rule of a dose (#2069): a key per action, kept when the outcome is open.
-import { randomIdempotencyKey, doseOutcomeUnknown as outcomeUnknown } from '/utils/health-meds.js';
-import { MAX_PANTRY_QUANTITY, normalizePantryQuantity } from '/shared/pantry-units.js';
+import { randomIdempotencyKey, doseOutcomeUnknown as outcomeUnknown } from '/utils/health-meds.ts';
+import { MAX_PANTRY_QUANTITY, normalizePantryQuantity } from '/shared/pantry-units.ts';
 import { quantityOf, withIntent, formatQuantity, quantityText } from '../format.ts';
 import { readOnly, stateItem } from '../common.ts';
 import { applyServerQuantity, reloadList, stockOutcomeOpen, markStockUnknown, writeErrorSentence } from '../stock.ts';

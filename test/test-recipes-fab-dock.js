@@ -34,6 +34,7 @@ import { readFileSync } from 'node:fs';
 import { createContext, runInContext } from 'node:vm';
 import { eachRule } from './css-rules.js';
 import { sheet, token, elementOf, PHONE, DESKTOP } from './css-cascade.js';
+import { routerSource } from './page-files.js';
 
 /* ===========================================================================
  * DOM-Doppel
@@ -77,7 +78,7 @@ function functionSource(src, name) {
   return src.slice(start, closingBrace(src, src.indexOf('{', start)));
 }
 
-const ROUTER = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
+const ROUTER = routerSource();
 const ROUTER_FUNCTIONS = ['adoptPageFab', 'dockFabIntoToolbar', 'markFabShortcut', 'isDesktopViewport'];
 
 /**
@@ -85,7 +86,7 @@ const ROUTER_FUNCTIONS = ['adoptPageFab', 'dockFabIntoToolbar', 'markFabShortcut
  * vm-Sandbox wie sw.js in test-sw-precache.js. Der Quelltext ist router.js aus
  * diesem Baum, keine Fremdeingabe.
  */
-const { syncFabName, fabActionLabel } = await import('../public/utils/fab.js');
+const { syncFabName, fabActionLabel } = await import('../public/utils/fab.ts');
 
 function routerFabFunctions(doc, win) {
   // Die Namensregel des FAB (angedockt vs. schwebend) lebt in utils/fab.js und
@@ -247,7 +248,7 @@ for (const [label, recipes] of [
     assertButtonUsable(doc, 'nach dem Rendern');
 
     // Der `n`-Kurzbefehl erreicht denselben Knopf (utils/fab.js, wie im Router).
-    const { triggerPageFab } = await import('../public/utils/fab.js');
+    const { triggerPageFab } = await import('../public/utils/fab.ts');
     let reached = false;
     newRecipeButton(doc).click = () => { reached = true; };
     assert.equal(triggerPageFab(doc), true, 'der n-Kurzbefehl findet keinen .page-fab');
@@ -494,7 +495,7 @@ test('Liste + Detail, unter der Schwelle: Zurueck/Vor auf ?open= oeffnet das Rez
     const doc = await renderFresh(DISHES, { split: false, path: '/recipes' });
     await settle();
     assert.deepEqual(opened, [], 'vorher zu - sonst misst der Test nichts');
-    const { handleMasterDetailPopstate } = await import('../public/utils/master-detail.js');
+    const { handleMasterDetailPopstate } = await import('../public/utils/master-detail.ts');
     history.pushState(null, '', '/recipes?open=2');
     assert.equal(handleMasterDetailPopstate(), true, 'die Geste gehoert dem Baustein - sonst misst der Test den Seitenneubau');
     await settle();
@@ -572,7 +573,7 @@ test('Auswahl weg: Zurueck auf einen Eintrag ohne ?open= - die Zuordnung geht ni
   await renderFresh(DISHES, { split: true, path: '/recipes' });
   await settle();
   history.pushState(null, '', '/recipes?open=2');
-  const { handleMasterDetailPopstate } = await import('../public/utils/master-detail.js');
+  const { handleMasterDetailPopstate } = await import('../public/utils/master-detail.ts');
   assert.equal(handleMasterDetailPopstate(), true);
   await settle();
   const match = await pendingMatch(2);
@@ -699,7 +700,7 @@ test('Router: ein FAB, dessen Kopf erst nach dem ersten Umzug entsteht, dockt be
 test('setPageFabAction: der Titel mit dem Kuerzel zieht mit dem aria-label mit, ohne Kuerzel entsteht keiner', async () => {
   const doc = new FakeDocument();
   globalThis.document = doc;
-  const { setPageFabAction } = await import('../public/utils/fab.js');
+  const { setPageFabAction } = await import('../public/utils/fab.ts');
   const fab = doc.createElement('button');
   fab.setAttribute('aria-label', 'Eintrag hinzufuegen');
   fab.setAttribute('aria-keyshortcuts', 'n');

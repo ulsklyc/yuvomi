@@ -2,20 +2,20 @@
  * Part of the budget page; the entry and the order of the layers: budget/index.ts.
  */
 
-import { wireTablist } from '/utils/tablist.js';
-import { attachSegmentIndicator } from '/utils/segment-indicator.js';
+import { wireTablist } from '/utils/tablist.ts';
+import { attachSegmentIndicator } from '/utils/segment-indicator.ts';
 import { t, formatMonthYear } from '/i18n.js';
 import { html } from 'lit-html';
 import { foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
-import { periodStepperHtml, syncPeriodReset, swapPeriod, periodArrowKeys, wirePeriodArrowKeys } from '/utils/period-stepper.js';
-import { swapContent } from '/utils/content-swap.js';
-import { wirePeriodSwipe } from '/utils/period-swipe.js';
+import { periodStepperHtml, syncPeriodReset, swapPeriod, periodArrowKeys, wirePeriodArrowKeys } from '/utils/period-stepper.ts';
+import { swapContent } from '/utils/content-swap.ts';
+import { wirePeriodSwipe } from '/utils/period-swipe.ts';
 import { openNewSplitExpense } from '/pages/split-expenses/index.ts';
 import { openSubscriptionModal } from '/pages/subscriptions/index.ts';
 import { openAddPlan } from '../plans.ts';
-import { parseLocalDateKey, todayKey } from '/shared/date.js';
-import { findPageFab } from '/utils/fab.js';
+import { parseLocalDateKey, todayKey } from '/shared/date.ts';
+import { findPageFab } from '/utils/fab.ts';
 import { state, budgetMod, budgetHooks } from '../state.ts';
 import { tabCaps, writeTabToUrl } from '../tabs.ts';
 import { readOnly } from '../read-only.ts';

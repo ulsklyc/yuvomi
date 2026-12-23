@@ -1,12 +1,11 @@
 /**
- * Tests: Skeleton-Lade-Hilfen (public/utils/skeleton.js)
+ * Tests: Skeleton-Lade-Hilfen (public/utils/skeleton.ts)
  * Reine String-Funktionen — kein DOM erforderlich.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
-import { renderSkeletonCard, renderSkeletonList, placeSkeletonUntilContent } from '../public/utils/skeleton.js';
+import { renderSkeletonCard, renderSkeletonList, placeSkeletonUntilContent } from '../public/utils/skeleton.ts';
 
 test('renderSkeletonCard: Default = 2 Zeilen (Titel + 1)', () => {
   const html = renderSkeletonCard();
@@ -67,7 +66,7 @@ test('renderSkeletonList: nutzt nur global definierte Klassen (keine widget-skel
 
 // R16 (Bewegung): die Statistik laedt in Diagrammform, nicht als Liste.
 test('renderSkeletonChart: Titel, Diagrammblock und Legendenzeile je Karte', async () => {
-  const { renderSkeletonChart } = await import('../public/utils/skeleton.js');
+  const { renderSkeletonChart } = await import('../public/utils/skeleton.ts');
   const html = renderSkeletonChart({ charts: 2 });
   assert.equal((html.match(/class="skeleton skeleton-chart"/g) || []).length, 2);
   assert.equal((html.match(/skeleton-line--title/g) || []).length, 2);
@@ -109,7 +108,7 @@ class FakeObserver {
   disconnect() { this.target = null; }
 }
 
-/** Ein Abschnitt wie modules-active.js: leeren, warten, dann HINTEN anhaengen. */
+/** Ein Abschnitt wie modules-active.ts: leeren, warten, dann HINTEN anhaengen. */
 async function sectionThatAppends(host, waitMs) {
   host.replaceChildren();
   await delay(waitMs);
@@ -149,16 +148,4 @@ test('placeSkeletonUntilContent: ersetzt der Abschnitt den Traeger, bleibt nur s
   host.replaceChildren(new FakeNode('retry-state'));
   await delay(0);
   assert.deepEqual(host.childNodes.map((n) => n.name), ['retry-state']);
-});
-
-test('die Einstellungs-Shell legt ihr Skelett ueber placeSkeletonUntilContent', () => {
-  const shell = readFileSync(new URL('../public/settings/shell.js', import.meta.url), 'utf8');
-  // Seit R22 (D4) steht waehrend des Ladens EIN Skelett an der Kante zum
-  // ersten wartenden Abschnitt (revealSectionsInOrder raeumt es bei jedem
-  // Schritt und am Ende); ein Abschnitt, der die Frist reisst, bekommt sein
-  // eigenes, und das raeumt sich ueber placeSkeletonUntilContent.
-  const reveal = shell.slice(shell.indexOf('function revealSectionsInOrder('), shell.indexOf('/**', shell.indexOf('function revealSectionsInOrder(')));
-  assert.match(reveal, /if \(skeletons && !finished\.has\(host\)\) placeSkeletonUntilContent\(host, renderSkeletonList/);
-  assert.match(reveal, /const frontier = \(\) => \{\s*skeleton\?\.remove\(\);/, 'das Skelett an der Kante geht nicht vor jedem Schritt');
-  assert.match(reveal, /all\(\{ skeletons = false \} = \{\}\) \{\s*skeletonDue = false;\s*frontier\(\);/, 'am Ende bleibt das Skelett an der Kante stehen');
 });

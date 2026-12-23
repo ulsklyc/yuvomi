@@ -7,7 +7,7 @@
  */
 
 import type { action } from './actions.ts';
-import type { makeSortable } from '/utils/sortable.js';
+import type { makeSortable } from '/utils/sortable.ts';
 
 /** The options of `makeSortable`: the JSDoc there hangs on the parameter `opts`, not on the pattern (as tasks/types.ts). */
 export type SortableOptions = Parameters<typeof makeSortable>[1] & {

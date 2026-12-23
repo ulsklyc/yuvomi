@@ -6,7 +6,7 @@
  * 1. Kalender-Read (#524): Der Read MUSS bei Geburtstags-Terminen birthday_name
  *    (+ birthday_date) über den LEFT JOIN auf birthdays mitliefern - und bei
  *    Nicht-Geburtstagen NICHT. Darauf sitzt die clientseitige Übersetzung in
- *    public/utils/birthday-event.js.
+ *    public/utils/birthday-event.ts.
  *
  * 2. Gespeicherter Titel (#631, #632): Der Titel in calendar_events ist das, was
  *    REST-API, ICS-Feed, CalDAV-/Google-Outbound und der FTS-Index zu sehen

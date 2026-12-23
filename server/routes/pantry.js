@@ -1,7 +1,7 @@
 /**
  * Modul: Vorrat (Pantry)
  * Zweck: REST-API für Vorratsartikel und Lagerorte (#596)
- * Abhängigkeiten: express, server/db.js, public/shared/pantry-units.js (isomorph)
+ * Abhängigkeiten: express, server/db.js, public/shared/pantry-units.ts (isomorph)
  *
  * Routen-Reihenfolge: statische Pfade (/locations, /import-shopping) stehen vor
  * dynamischen (/:itemId), damit Express korrekt matcht - dasselbe Muster wie im
@@ -33,7 +33,7 @@ import express from 'express';
 import * as db from '../db.js';
 import { withTx } from '../db/tx.ts';
 import { str, oneOf, date, id as idParam, collectErrors, MAX_TITLE, MAX_TEXT, MAX_SHORT } from '../api/formats.ts';
-import { normalizePantryUnit, normalizePantryQuantity, convertPantryQuantity, MAX_PANTRY_QUANTITY } from '../../public/shared/pantry-units.js';
+import { normalizePantryUnit, normalizePantryQuantity, convertPantryQuantity, MAX_PANTRY_QUANTITY } from '../../public/shared/pantry-units.ts';
 import { syncPantryExpiryReminder, resolvePantryAccess } from '../services/pantry-reminders.js';
 import { assignPantryProduct, productKey, writeMinimumThrough } from '../services/pantry-products.js';
 import { restoreTakenFromPantry } from '../services/pantry-take.js';
@@ -60,7 +60,7 @@ function loadLocations() {
  * the two numbers low and out are read from (step 3), and `match_count`, the
  * number of ingredient wordings the household has confirmed for it (step 4):
  * deleting the product deletes them, and the undo toast says so. The status
- * itself is not sent: its rule lives in public/utils/pantry-status.js and in
+ * itself is not sent: its rule lives in public/utils/pantry-status.ts and in
  * the kitchen count, and a third copy would be one more to keep equal.
  */
 function loadProducts() {

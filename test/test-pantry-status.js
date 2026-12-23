@@ -14,12 +14,12 @@ const {
   EXPIRY_SOON_DAYS, PANTRY_FILTERS,
   pantryItemStatus, daysUntil, matchesPantryFilter, pantryFilterCounts,
   pantryStockStatus, pantryProductStock, hasPantryMinimum,
-} = await import('../public/utils/pantry-status.js');
+} = await import('../public/utils/pantry-status.ts');
 
 const {
   PANTRY_UNITS, DEFAULT_PANTRY_UNIT, MAX_PANTRY_QUANTITY,
   normalizePantryUnit, normalizePantryQuantity, pantryUnitStep, convertPantryQuantity,
-} = await import('../public/shared/pantry-units.js');
+} = await import('../public/shared/pantry-units.ts');
 
 const TODAY = '2026-07-29';
 const item = (over = {}) => ({ name: 'X', quantity: 1, unit: 'pcs', min_quantity: null, expires_on: null, ...over });

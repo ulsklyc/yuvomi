@@ -1,3 +1,4 @@
+// @ts-check
 // Einmalige, idempotente Migration aller Legacy-„oikos"-Storage-Keys → „yuvomi".
 // Läuft als ALLERERSTES (im <head>, vor jeder Seite/Komponente), damit
 // migrierte Werte (Theme, Locale, Ansichten …) ohne Flackern verfügbar sind.
@@ -21,7 +22,8 @@
         var oldKey = keys[j];
         var newKey = 'yuvomi' + oldKey.slice('oikos'.length);
         if (store.getItem(newKey) === null) {
-          store.setItem(newKey, store.getItem(oldKey));
+          // oldKey kam eben aus store.key(): der Wert steht da.
+          store.setItem(newKey, /** @type {string} */ (store.getItem(oldKey)));
         }
         store.removeItem(oldKey);
       }
@@ -61,7 +63,8 @@
   try {
     var metas = document.querySelectorAll('meta[name="theme-color"]');
     if (metas.length >= 2 && (stored === 'dark' || stored === 'light')) {
-      var active = metas[stored === 'dark' ? 1 : 0].getAttribute('content');
+      // Beide Metas tragen `content` (index.html, offline.html).
+      var active = /** @type {string} */ (metas[stored === 'dark' ? 1 : 0].getAttribute('content'));
       metas[0].setAttribute('content', active);
       metas[1].setAttribute('content', active);
     }
@@ -79,7 +82,7 @@
 //
 // Schluessel und Route stehen als Literale da und nicht als Import: dieses
 // Skript laeuft als klassisches <script> im <head>, vor jedem Modul. Die eine
-// Quelle bleibt `utils/wall-mode.js`; dass die beiden nicht auseinanderlaufen,
+// Quelle bleibt `utils/wall-mode.ts`; dass die beiden nicht auseinanderlaufen,
 // haelt ein Guard in test-frontend-audit.js.
 //
 // DIE NACHT FRAGT DIESELBE FUNKTION WIE DER ROUTER (#2234). Bis dahin stand

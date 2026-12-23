@@ -13,7 +13,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { withoutHtmlComments } from './source-text.js';
 import { eachRule } from './css-rules.js';
 import { installMiniDom } from './mini-dom.js';
-import { pageSourceFiles, pageSource } from './page-files.js';
+import { pageSourceFiles, pageSource, routerSource } from './page-files.js';
+import { appSources } from './app-sources.js';
 // A part of the budget folder as it stands (budget PR 3d: no reconstructed budget.js any more).
 const budgetPartSource = (/** @type {string} */ file) => readFileSync(new URL(`../public/pages/budget/${file}`, import.meta.url), 'utf8');
 
@@ -25,7 +26,7 @@ const plans = budgetPartSource('plans.ts');
 const subscriptions = pageSource('subscriptions');
 const splitExpenses = pageSource('split-expenses');
 const housekeeping = pageSource('housekeeping');
-const money = read('../public/utils/money.js');
+const money = read('../public/utils/money.ts');
 const tokensCss = read('../public/styles/tokens.css');
 const budgetCss = read('../public/styles/budget.css');
 // Die geteilten Auswertungs-Bauteile (.panel-head, .segmented, .metric-grid,
@@ -40,7 +41,7 @@ const splitCss = read('../public/styles/split-expenses.css');
 // geladen (Browser-Loader, siehe npm-Skript), statt nur als Text gelesen -
 // geprueft werden gerendertes Markup und die echte Sync-Funktion. budget.js
 // zieht am Modulkopf echte Browser-Module (u. a. das Custom Element
-// category-manager.js); der Minimal-Stub deckt genau deren Modul-Ladezeit ab,
+// category-manager.ts); der Minimal-Stub deckt genau deren Modul-Ladezeit ab,
 // dasselbe Muster wie test-waste-ui.js/test-shopping-ux.js. Er steht VOR dem
 // ersten Top-Level-await: unter Node 22 beginnen registrierte Tests dort schon
 // zu laufen, und alles, was sie brauchen, muss dann initialisiert sein.
@@ -58,7 +59,7 @@ global.document = {
 };
 global.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 const { budgetDoor: budgetUi } = await import('./budget-door.js');
-const { todayKey } = await import('../public/shared/date.js');
+const { todayKey } = await import('../public/shared/date.ts');
 
 // --------------------------------------------------------
 // Monatsnavigation und Neu-Aktion je Untertab
@@ -329,7 +330,7 @@ test('R19: die Datenreihen bleiben bei Rot-Gruen-Schwaeche unterscheidbar', asyn
   // (2/7, dE 5,6) und Orange/Magenta (3/6, 6,2) unter 8. Keine neuen Farben -
   // jedes solche Paar hat genau eine schraffierte Seite (TEXTURED_SERIES).
   const trit = [[1.255528, -0.076749, -0.178779], [-0.078411, 0.930809, 0.147602], [0.004733, 0.691367, 0.303900]];
-  const { TEXTURED_SERIES } = await import('../public/utils/budget-category-colors.js');
+  const { TEXTURED_SERIES } = await import('../public/utils/budget-category-colors.ts');
   assert.ok(Array.isArray(TEXTURED_SERIES), 'TEXTURED_SERIES fehlt');
   const close = [];
   for (const [name, pal] of Object.entries(themes)) {
@@ -346,7 +347,7 @@ test('R19: die Datenreihen bleiben bei Rot-Gruen-Schwaeche unterscheidbar', asyn
 });
 
 test('R20: die Schraffur folgt der Kategorie in Ring, Balken und Plan', async () => {
-  const { categoryTexture, TEXTURED_SERIES } = await import('../public/utils/budget-category-colors.js');
+  const { categoryTexture, TEXTURED_SERIES } = await import('../public/utils/budget-category-colors.ts');
   const index = new Map([['a', 1], ['b', 6], ['c', -1]]);
   assert.equal(categoryTexture(index, 'b'), TEXTURED_SERIES.includes(6) ? 'hatch' : null);
   assert.equal(categoryTexture(index, 'a'), null);
@@ -394,7 +395,7 @@ test('keine Datenreihe deckt sich mit dem Modulton einer Seite, die Diagramme ze
     // utils/budget-category-colors.js: wer sie importiert, bezieht sie.
     .filter((f) => {
       const src = read(`../public/pages/${f}`);
-      return src.includes('--chart-series-') || src.includes('/utils/budget-category-colors.js');
+      return src.includes('--chart-series-') || src.includes('/utils/budget-category-colors.ts');
     });
   assert.ok(
     users.length >= 2,
@@ -403,7 +404,7 @@ test('keine Datenreihe deckt sich mit dem Modulton einer Seite, die Diagramme ze
   );
 
   // 2. Modul je Seite aus der deklarativen Routentabelle.
-  const router = read('../public/router.js');
+  const router = routerSource();
   const moduleOf = new Map();
   for (const m of router.matchAll(/page:\s*'\/pages\/([^']+)'[^}]*?module:\s*'([^']+)'/g)) {
     moduleOf.set(m[1], m[2]);
@@ -601,17 +602,7 @@ const MONEY_INPUT_PAGES = [...BUDGET_PAGES, ['housekeeping.js', housekeeping], [
 
 /** Alle .js- und .ts-Dateien unter public/, ohne vendor - die ganze App, keine Liste. */
 function publicSources() {
-  const out = [];
-  const walk = (dir) => {
-    for (const entry of readdirSync(new URL(dir, import.meta.url), { withFileTypes: true })) {
-      if (entry.name === 'vendor') continue;
-      const rel = `${dir}${entry.name}`;
-      if (entry.isDirectory()) walk(`${rel}/`);
-      else if (/\.(js|ts)$/.test(entry.name)) out.push([rel.replace('../public/', ''), read(rel)]);
-    }
-  };
-  walk('../public/');
-  return out;
+  return appSources().map((file) => [file, read(`../public/${file}`)]);
 }
 
 // Critique R23 P1 (D1): Chrome liest "1.200" in einem `type="number"`-Feld
@@ -638,7 +629,7 @@ test('kein Geldfeld ist ein type="number" (D1)', () => {
 });
 
 test('jedes Betragsfeld ist der D1-Baustein: Textfeld, Grund am Feld, Wert ueber parseAmountInput', () => {
-  const field = read('../public/utils/amount-field.js');
+  const field = read('../public/utils/amount-field.ts');
   assert.match(field, /type="text" inputmode="decimal"/, 'der Baustein ist ein Textfeld mit Dezimaltastatur');
   assert.match(field, /amountToInput\(/, 'der Bestand in der Schreibweise der Region');
   for (const [file, src] of MONEY_INPUT_PAGES) {
@@ -793,7 +784,7 @@ test('keine Seite schreibt einen Dezimaltrenner von Hand um', () => {
   // Ausgabe schaute sich den Trenner vorher aus der Eingabe ab (`useComma`) - eine
   // aus Mealie gespiegelte "1.5" blieb damit auch in einer deutschen Oberflaeche
   // eine "1.5". Verhalten in test-meals.js.
-  const rezept = withoutComments(read('../public/utils/scale-quantity.js'));
+  const rezept = withoutComments(read('../public/utils/scale-quantity.ts'));
   const skalieren = rezept.match(/function scaleQuantityText[\s\S]*?\n\}/);
   assert.ok(skalieren, 'scaleQuantityText nicht gefunden');
   assert.match(skalieren[0], /toDecimalString\(/,
@@ -809,7 +800,7 @@ test('keine Seite schreibt einen Dezimaltrenner von Hand um', () => {
   //    deutsche Oberflaeche "4.5");
   //  - KEIN `numberingSystem`-Zwang mehr: bis v2.65 stand hier `latn`, weil der
   //    Server nur ASCII lesen konnte und eine Menge in persischen Ziffern aus der
-  //    Summierung fiel. Seit er dieselbe Umschrift benutzt (shared/digits.js), ist
+  //    Summierung fiel. Seit er dieselbe Umschrift benutzt (shared/digits.ts), ist
   //    der Grund entfallen - und eine skalierte Zeile mischt nicht mehr zwei
   //    Schriften. Gemessen wird das in test-money-utils.js gegen den ECHTEN
   //    parseQuantity statt gegen einen Nachbau seiner Regex;
@@ -1808,6 +1799,36 @@ test('anchorSeriesBody: ein geaendertes Datum geht als start_date mit, nie als d
   assert.ok(!('start_date' in budgetUi.occurrenceSeriesBody({ ...dialogBody, date: '2026-09-09' }, occurrence)));
 });
 
+test('#1742: der Dialog zeigt das gespeicherte Enddatum vorbelegt, und changedSeriesBody laesst es unveraendert aus dem Body', () => {
+  // Review-Befund: der API-Test prueft, dass eine Zeile mit series_end_date
+  // ausgeliefert wird - nicht, dass der Dialog sie damit vorbelegt und ein
+  // unveraendertes Enddatum beim Speichern aussen vor laesst (wie Titel,
+  // Betrag und jedes andere Feld in changedSeriesBody).
+  const anchor = {
+    id: 1, recurrence_parent_id: null, is_recurring: 1, title: 'Mitgliedschaft', amount: -30,
+    category: 'subscriptions', subcategory: '', account_id: null, visibility: 'shared',
+    responsible_users: [], date: '2099-02-01', series_end_date: '2099-12-01',
+  };
+  const { content } = buchungsDialog({ mode: 'edit', entry: anchor }, { month: '2099-12' });
+  assert.match(content, /<yuvomi-datepicker type="date" id="bm-end-date" value="2099-12-01">/,
+    'das gespeicherte Enddatum steht im Feld, nicht leer');
+
+  // changedSeriesBody() (ueber occurrenceSeriesBody) liest `entry.series_end_date`
+  // als Vergleichswert - ein unveraendertes Enddatum geht nicht mit, wie jedes
+  // andere Feld, das im Formular dem Bestand gleicht.
+  const occurrence = { ...anchor, id: 4, recurrence_parent_id: 1, is_recurring: 0 };
+  const dialogBody = {
+    title: 'Mitgliedschaft', amount: -30, category: 'subscriptions', subcategory: '', date: '2099-03-01',
+    is_recurring: 0, recurrence_interval: 'monthly', recurrence_interval_count: 1,
+    recurrence_virtual: 0, recurrence_confirm: 0, account_id: null, responsible_user_ids: [],
+    end_date: '2099-12-01',
+  };
+  assert.deepEqual(budgetUi.occurrenceSeriesBody(dialogBody, occurrence), {},
+    'ein unveraendertes end_date geht nicht mit');
+  const changed = budgetUi.occurrenceSeriesBody({ ...dialogBody, end_date: '2099-06-01' }, occurrence);
+  assert.deepEqual(changed, { end_date: '2099-06-01' }, 'ein geaendertes end_date geht mit');
+});
+
 // --------------------------------------------------------
 // Mobil: Inhalt ueber den Falz (Critique 2026-09-25, Schritt 2)
 // --------------------------------------------------------
@@ -2249,7 +2270,7 @@ test('Abo-Zeile: ein abgeschlossenes Abo zeigt keine naechste Zahlung', async ()
 });
 
 test('R16: der unterste Achsenwert sitzt auf seiner Linie statt in der Zeile der X-Beschriftung', async () => {
-  const { chartGridMarkup, CHART } = await import('../public/utils/chart.js');
+  const { chartGridMarkup, CHART } = await import('../public/utils/chart.ts');
   const ticks = [...chartGridMarkup(0, 6000, (v) => String(v), CHART, 3).matchAll(/<text[^>]*class="chart__axis chart__axis--y"[^>]*>/g)].map((m) => m[0]);
   assert.equal(ticks.length, 4);
   assert.match(ticks.at(-1), /dy="-0\.6em"/, 'der Grundwert ist um eine halbe Schrifthoehe gehoben');
@@ -3118,17 +3139,17 @@ test('#1668: jeder Grund der Budget-Routen ist eingeordnet, jedes Feld gibt es, 
     assert.ok(atServer.has(probe), `Vorbedingung: der Leser sieht ${probe}`);
   }
   // Wer welchen Grund liest: der Darlehens-Dialog seine, die Verwaltung der
-  // Kategorien ihre (category-manager.js), alles andere diese Seite.
+  // Kategorien ihre (category-manager.ts), alles andere diese Seite.
   const loanForm = new Set(budgetUi.LOAN_REFUSALS.keys());
   const READ_BY_CATEGORY_MANAGER = ['category_in_use', 'category_last', 'subcategory_in_use', 'subcategory_last'];
-  const manager = read('../public/components/category-manager.js');
+  const manager = read('../public/components/category-manager.ts');
   for (const reason of READ_BY_CATEGORY_MANAGER) {
     assert.ok(atServer.has(reason), `${reason} schickt der Server nicht mehr`);
     assert.ok(manager.includes(`'${reason}'`), `${reason} liest die Kategorien-Verwaltung nicht mehr`);
   }
   // "Gibt es nicht mehr" sagt die Verwaltung ueber CASE_MESSAGES (#1909).
   const READ_VIA_CASE_MESSAGES = ['budget_category_not_found', 'budget_subcategory_not_found'];
-  const caseMessages = read('../public/utils/friendly-error.js');
+  const caseMessages = read('../public/utils/friendly-error.ts');
   for (const reason of READ_VIA_CASE_MESSAGES) {
     assert.ok(atServer.has(reason), `${reason} schickt der Server nicht mehr`);
     assert.ok(caseMessages.includes(`['${reason}',`), `${reason} hat keinen Satz in CASE_MESSAGES`);
@@ -3304,7 +3325,7 @@ test('R16 Budget: Gewichte kommen aus den Tokens, ohne !important - und der Betr
  * Schichtplan hatte sie nicht. Verhalten am Baustein, nicht am Quelltext.
  * Gegen den Stand davor rot gelaufen (Baustein fehlte). */
 test('R16: der Zeitraum-Stepper ist ein Baustein - Reihenfolge, Namen, Reset-Regel', async () => {
-  const { periodStepperHtml, syncPeriodReset } = await import('../public/utils/period-stepper.js');
+  const { periodStepperHtml, syncPeriodReset } = await import('../public/utils/period-stepper.ts');
   const html = periodStepperHtml({
     prev: { id: 'p', label: 'Vorheriger Monat' },
     value: { id: 'v', className: 'x__label', text: 'Mai <2026>', live: true },
@@ -3361,7 +3382,7 @@ test('R16: Kalender, Essensplan, Haushaltshilfe und Schichtplan bauen ihren Step
 // Faelligkeitstag am Darlehen (#1631)
 // --------------------------------------------------------
 
-const { setDisplayTimeZone } = await import('../public/shared/timezone.js');
+const { setDisplayTimeZone } = await import('../public/shared/timezone.ts');
 
 /** Uhr und Haushaltszone der SEITE fuer die Dauer von `fn` stellen. */
 async function seiteAm(iso, zone, fn) {
@@ -3746,7 +3767,7 @@ test('Anteil hinter dem Betrag: Ausgabenkategorien rechnen gegen die Summe der A
 });
 
 test('Anteil hinter dem Betrag: sharePercent ist eine Stelle fuer Uebersicht und Statistik', async () => {
-  const { sharePercent } = await import('../public/utils/money.js');
+  const { sharePercent } = await import('../public/utils/money.ts');
   assert.match(sharePercent(25, 100), /^25\s?%$/);
   assert.match(sharePercent(-25, -100), /^25\s?%$/, 'das Vorzeichen spielt keine Rolle');
   assert.match(sharePercent(1, 999), /^<1\s?%$/, 'unter einem halben Prozent steht "<1 %", nicht "0 %"');
@@ -4004,8 +4025,8 @@ test('transfer category changes replace subcategory options and deletion delegat
  * damit "175.444,93 €" und "CHF 175'444.93" bei 390px nicht umbrechen (im
  * Browser gemessen: 252 bzw. 251px Textende vor dem Pfeil bei 346px). */
 test('R18: je Geld-Reiter fuehrt EINE Zahl, mobil in der Kurzzeile und in der Kennzahl-Reihe', async () => {
-  const { leadStep, leadCardClass } = await import('../public/utils/metric-card.js');
-  const { glanceLeadClass, metricGlanceHtml } = await import('../public/utils/metric-glance.js');
+  const { leadStep, leadCardClass } = await import('../public/utils/metric-card.ts');
+  const { glanceLeadClass, metricGlanceHtml } = await import('../public/utils/metric-glance.ts');
   // Die Stufe folgt der Zeichenzahl des fertigen Werts.
   assert.equal(leadStep('2.503,89 €'), '');
   assert.equal(leadStep('175.444,93 €'), 'long');
@@ -4106,7 +4127,7 @@ test('R18: je Geld-Reiter fuehrt EINE Zahl, mobil in der Kurzzeile und in der Ke
 });
 
 test('R23 D12: die Leitzahl wird nur kleiner, wenn sie nicht passt (fitMetricLeads)', async () => {
-  const { fitMetricLeads } = await import('../public/utils/metric-card.js');
+  const { fitMetricLeads } = await import('../public/utils/metric-card.ts');
   // Attrappe: eine Karte, deren Inhalt bei Title 1 (28) 40px, bei Title 2
   // (22) 10px ueberlaeuft und bei Title 3 passt - und eine, die gleich passt.
   const card = (overflowBySteps) => {
@@ -4462,7 +4483,7 @@ test('#1781: der Reiterwechsel nimmt den angefragten Monat mit, nicht den noch g
 /* Der Wisch (utils/period-swipe.js) blendet nach onStep das erste Kind des
  * Traegers ein. Hat der Schritt nicht gezeichnet, ist das noch das ALTE Panel.
  * Gemessen an der echten Geste: Finger auf, Finger weiter, Finger ab. */
-const periodSwipe = await import('../public/utils/period-swipe.js');
+const periodSwipe = await import('../public/utils/period-swipe.ts');
 
 async function wischVor(onStep) {
   const klassen = [];
@@ -5106,7 +5127,7 @@ test('R21 S7 / R24 E2: die Abos stehen in der Bahn - Kurzzeile und Liste links, 
 // Taste, die auf den Knopf zeigt (RTL gespiegelt). Ausgeloest wird der Knopf.
 // --------------------------------------------------------
 test('Zeitraum-Stepper: Links/Rechts loesen den Pfeil aus, RTL gespiegelt, mit Modifikator nichts', async () => {
-  const { wirePeriodArrowKeys, periodArrowKeys } = await import('../public/utils/period-stepper.js');
+  const { wirePeriodArrowKeys, periodArrowKeys } = await import('../public/utils/period-stepper.ts');
   assert.deepEqual(periodArrowKeys(false), { prev: 'ArrowLeft', next: 'ArrowRight' });
   assert.deepEqual(periodArrowKeys(true), { prev: 'ArrowRight', next: 'ArrowLeft' });
   const clicks = [];
@@ -5260,7 +5281,7 @@ test('Umbuchung: ein leerer Dialog meldet Kategorie, Betrag und Konten zugleich 
 // fuer Geldfehler (moneyAmountProblemText), weil ihr kleinster Schritt den
 // Stellen des SERVERS folgt. Jetzt nimmt der EINE Baustein diese Stellen an.
 test('R23: ein Satzbaustein fuer Geldfehler, auch mit den Stellen des Servers', async () => {
-  const { amountProblemText } = await import('/utils/amount-field.js');
+  const { amountProblemText } = await import('/utils/amount-field.ts');
   const precision = (digits) => amountProblemText('precision', 'EUR', { digits });
   assert.notEqual(precision(3), precision(2), 'die Stellen des Servers bestimmen den Schritt');
   assert.equal(amountProblemText('precision', 'EUR'), amountProblemText('precision', 'EUR', {}), 'ohne Stellen die der Waehrung');
@@ -5273,9 +5294,9 @@ test('R23: ein Satzbaustein fuer Geldfehler, auch mit den Stellen des Servers', 
 // Bis 30 Tage genau, darueber die grobe Stufe wie jeder Abstand der App.
 test('R23: die Abo-Faelligkeit nennt ueber einen Monat Wochen, Monate oder Jahre', async () => {
   const { __test: abos } = /** @type {any} */ (await import('../public/pages/subscriptions/index.ts'));
-  const { todayKey } = await import('/shared/date.js');
-  const { addLocalDays } = await import('/shared/date.js');
-  const { daysFromTodayText } = await import('/utils/date-format.js');
+  const { todayKey } = await import('/shared/date.ts');
+  const { addLocalDays } = await import('/shared/date.ts');
+  const { daysFromTodayText } = await import('/utils/date-format.ts');
   const due = (/** @type {any} */ days) => abos.dueLabel({ next_payment_date: addLocalDays(todayKey(), days) });
   assert.match(due(6), /subscriptions\.dueInDays/, 'bis 30 Tage genau');
   assert.match(due(30), /subscriptions\.dueInDays/);
@@ -5350,8 +5371,8 @@ test('R24: die Umbuchung - Betrag mit Waehrungszeichen, Von -> Auf in einer Zeil
 
 test('Budget-Trendzeile: trendTemplate zeichnet dasselbe Markup wie trendMarkup (Paritaet)', async () => {
   const { trendTemplate } = await import('../public/pages/budget/format.ts');
-  const { trendMarkup } = await import('../public/utils/metric-card.js');
-  const { esc } = await import('../public/utils/html.js');
+  const { trendMarkup } = await import('../public/utils/metric-card.ts');
+  const { esc } = await import('../public/utils/html.ts');
   // Attribute in fester Reihenfolge: lit setzt gebundene Attribute hinter die statischen.
   const sorted = (/** @type {string} */ markup) => markup.replace(/<(\w+)((?:\s+[\w-]+="[^"]*")+)\s*>/g, (/** @type {string} */ _m, /** @type {string} */ tag, /** @type {string} */ attrs) =>
     `<${tag} ${[...attrs.matchAll(/[\w-]+="[^"]*"/g)].map((a) => a[0]).sort().join(' ')}>`);

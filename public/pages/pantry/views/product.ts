@@ -5,10 +5,10 @@
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { draw, elementsOf, foreign, type Markup } from '/utils/lit-draw.ts';
-import { mayTransferPantryToShopping } from '/utils/kitchen-transfer.js';
-import { rowMenuHtml } from '/utils/row-action.js';
+import { mayTransferPantryToShopping } from '/utils/kitchen-transfer.ts';
+import { rowMenuHtml } from '/utils/row-action.ts';
 import { toggleRegion } from '/utils/ux.js';
-import { hasPantryMinimum } from '/utils/pantry-status.js';
+import { hasPantryMinimum } from '/utils/pantry-status.ts';
 import { pantryMod, state, expandedProducts, pendingDeletes } from '../state.ts';
 import { quantityText } from '../format.ts';
 import { productStock, productKeyOf, batchesByProduct, productTotal, productTotalText, productWhereText, productBadges } from '../products.ts';

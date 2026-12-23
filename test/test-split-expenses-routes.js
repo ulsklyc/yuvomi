@@ -2042,7 +2042,9 @@ test('archivierte Gruppe: jede Schreibroute antwortet 409 group_archived und aen
   for (const [wer, actor] of [['Owner', OWNER_ACTOR], ['Manager', MGR_ACTOR], ['Mitglied', MEM_ACTOR], ['Token', TOKEN_ACTOR]]) {
     for (const [name, method, path, body, regel] of routen(actor)) {
       const r = await call(method, path, { actor, body });
-      const erwartet = actor.id === MEM && regel === 'manage' ? 403 : 409;
+      // Ein eingeschraenktes Token legt kein Gastkonto an, in keiner Gruppe.
+      const verwehrt = (actor.id === MEM && regel === 'manage') || (actor === TOKEN_ACTOR && name === 'POST guests');
+      const erwartet = verwehrt ? 403 : 409;
       assert.equal(r.status, erwartet, `${wer}: ${name} -> ${JSON.stringify(r.body)}`);
       if (erwartet === 409) {
         assert.equal(r.body.reason, 'group_archived', `${wer}: ${name}`);
@@ -2516,6 +2518,125 @@ test('POST expense: a database error is a 500 with a fixed sentence, never a 400
   } finally {
     db.exec('DROP TRIGGER IF EXISTS h_guard_broken');
   }
+});
+
+// Share weights have an upper bound in the schema, and the allocation knows no
+// intermediate value that is not finite: a weight near the end of the number
+// range turned a share into Infinity, and every list of the group failed on it.
+test('shares: the schema bounds the weight on every way that takes one', async () => {
+  const OWNER_A = { id: OWNER, role: 'member' };
+  const gid = (await call('POST', '/groups', { actor: OWNER_A, body: { name: 'Weights', default_currency: 'EUR' } })).body.data.id;
+  await call('POST', `/groups/${gid}/members`, { actor: OWNER_A, body: { user_id: MGR, role: 'guest' } });
+  const count = () => db.prepare('SELECT COUNT(*) AS n FROM expenses').get().n;
+  const before = count();
+  const base = { title: 'Weight', amount: '1.00', currency: 'EUR', split_method: 'shares', payer_id: OWNER, participants: [MGR] };
+  const ok = await call('POST', `/groups/${gid}/expenses`, { actor: OWNER_A, body: { ...base, splits: [{ user_id: MGR, shares: 1_000_000 }] } });
+  assert.equal(ok.status, 201, JSON.stringify(ok.body));
+  for (const shares of [1_000_001, 1e308]) {
+    const splits = [{ user_id: MGR, shares }];
+    const refused = {
+      'POST expense': await call('POST', `/groups/${gid}/expenses`, { actor: OWNER_A, body: { ...base, splits } }),
+      'PUT expense': await call('PUT', `/expenses/${ok.body.data.id}`, { actor: OWNER_A, body: whole({ ...base, splits }) }),
+      'POST recurring': await call('POST', `/groups/${gid}/recurring`, { actor: OWNER_A, body: { ...base, frequency: 'monthly', splits } }),
+      'PATCH group': await call('PATCH', `/groups/${gid}`, { actor: OWNER_A, body: { default_split_method: 'shares', default_split_config: splits } }),
+    };
+    for (const [way, r] of Object.entries(refused)) {
+      assert.equal(r.status, 400, `${way} with ${shares}: ${JSON.stringify(r.body)}`);
+      assert.equal(r.body.fields?.[0]?.rule, 'maximum', way);
+    }
+  }
+  assert.equal(count(), before + 1, 'only the allowed one is stored');
+  await call('DELETE', `/expenses/${ok.body.data.id}`, { actor: OWNER_A });
+});
+
+test('a stored share that is not a number of cents leaves the lists of the group readable, and editing repairs it', async () => {
+  const OWNER_A = { id: OWNER, role: 'member' };
+  const group = await call('POST', '/groups', { actor: OWNER_A, body: { name: 'Stored', default_currency: 'EUR' } });
+  const gid = group.body.data.id;
+  await call('POST', `/groups/${gid}/members`, { actor: OWNER_A, body: { user_id: MGR, role: 'guest' } });
+  /** @param {string} title @param {string} amount */
+  const book = async (title, amount) => (await call('POST', `/groups/${gid}/expenses`, {
+    actor: OWNER_A, body: { title, amount, payer_id: OWNER, participants: [MGR] },
+  })).body.data.id;
+  await book('Good', '10.00');
+  const bad = await book('Bad', '1.00');
+  // What the allocation stored before the bound existed.
+  const damage = () => {
+    db.prepare('UPDATE expense_splits SET amount_minor = ? WHERE expense_id = ?').run(Infinity, bad);
+    db.prepare("UPDATE expense_ledger_entries SET amount_minor = ? WHERE source_type = 'expense' AND source_id = ? AND user_id = ?").run(-Infinity, bad, MGR);
+  };
+  damage();
+  /** @param {any[]} a @param {any[]} b */
+  const byUser = (a, b) => a[0] - b[0];
+  const net = async () => {
+    const r = await call('GET', `/groups/${gid}/balances`, { actor: OWNER_A });
+    assert.equal(r.status, 200, `balances: ${JSON.stringify(r.body)}`);
+    return r.body.data;
+  };
+  const list = await call('GET', `/groups/${gid}/expenses`, { actor: OWNER_A });
+  assert.equal(list.status, 200, `list: ${JSON.stringify(list.body)}`);
+  const row = list.body.data.find((/** @type {any} */ e) => e.id === bad);
+  assert.deepEqual([row.amount, row.splits[0].amount_minor, row.splits[0].amount], ['1.00', 0, '0.00']);
+  const dashboard = await call('GET', '/dashboard', { actor: { id: MGR, role: 'member' } });
+  assert.equal(dashboard.status, 200, `dashboard: ${JSON.stringify(dashboard.body)}`);
+  // The expense counts for nobody until it is corrected, so the group stays balanced.
+  const damaged = await net();
+  assert.deepEqual(damaged.balances.map((/** @type {any} */ b) => [b.user_id, b.net]).sort(byUser), [[OWNER, '10.00'], [MGR, '-10.00']]);
+  assert.deepEqual(damaged.member_totals.map((/** @type {any} */ t) => [t.user_id, t.paid, t.share]).sort(byUser), [[OWNER, '10.00', '0.00'], [MGR, '0.00', '10.00']]);
+  const { openBalancesForUser } = await import('../server/services/split-expenses.js');
+  assert.equal(openBalancesForUser(db, MGR).positions.find((/** @type {any} */ p) => p.groupId === gid)?.amount, '10.00');
+
+  const edited = await call('PUT', `/expenses/${bad}`, { actor: OWNER_A, body: whole({ title: 'Bad', amount: '1.00', currency: 'EUR', payer_id: OWNER, participants: [MGR] }) });
+  assert.equal(edited.status, 200, JSON.stringify(edited.body));
+  assert.deepEqual((await net()).balances.map((/** @type {any} */ b) => b.net).sort(), ['-11.00', '11.00']);
+
+  damage();
+  const removed = await call('DELETE', `/expenses/${bad}`, { actor: OWNER_A });
+  assert.ok(removed.status < 300, JSON.stringify(removed.body));
+  assert.deepEqual((await net()).balances.map((/** @type {any} */ b) => b.net).sort(), ['-10.00', '10.00']);
+});
+
+test('a group whose bookings add up past 2^63 still answers with its balances', async () => {
+  const OWNER_A = { id: OWNER, role: 'member' };
+  const created = await call('POST', '/groups', { actor: OWNER_A, body: { name: 'Huge', type: 'household', default_currency: 'EUR' } });
+  assert.equal(created.status, 201, JSON.stringify(created.body));
+  const groupId = created.body.data.id;
+  const joined = await call('POST', `/groups/${groupId}/members`, { actor: OWNER_A, body: { user_id: MEM } });
+  assert.ok(joined.status < 300, JSON.stringify(joined.body));
+  const max = '90071992547409.91';
+  const one = await call('POST', `/groups/${groupId}/expenses`, {
+    actor: OWNER_A, body: { title: 'Max', amount: max, payer_id: OWNER, participants: [MEM], split_method: 'equal' },
+  });
+  assert.equal(one.status, 201, JSON.stringify(one.body));
+  // The same expense 1 100 times: each amount is allowed, the sum leaves the 64-bit range.
+  const copies = 1_099;
+  db.prepare(`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?)
+    INSERT INTO expense_ledger_entries (group_id, source_type, source_id, user_id, counterparty_id, amount_minor, currency, memo, created_by)
+    SELECT group_id, source_type, source_id, user_id, counterparty_id, amount_minor, currency, memo, created_by
+    FROM expense_ledger_entries, n WHERE group_id = ?`).run(copies, groupId);
+  const cols = db.prepare("SELECT name FROM pragma_table_info('expenses') WHERE name <> 'id'").all().map((/** @type {any} */ c) => c.name).join(', ');
+  db.prepare(`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?)
+    INSERT INTO expenses (${cols}) SELECT ${cols} FROM expenses, n WHERE id = ?`).run(copies, one.body.data.id);
+  // Each copy with the share of the first: the shares add up past the range as well.
+  const splitCols = db.prepare("SELECT name FROM pragma_table_info('expense_splits') WHERE name NOT IN ('id', 'expense_id')").all().map((/** @type {any} */ c) => c.name).join(', ');
+  db.prepare(`INSERT INTO expense_splits (expense_id, ${splitCols})
+    SELECT e.id, ${splitCols.split(', ').map((/** @type {string} */ name) => `s.${name}`).join(', ')} FROM expenses e JOIN expense_splits s ON s.expense_id = @first
+    WHERE e.group_id = @groupId AND e.id <> @first`).run({ first: one.body.data.id, groupId });
+
+  const balances = await call('GET', `/groups/${groupId}/balances`, { actor: OWNER_A });
+  assert.equal(balances.status, 200, JSON.stringify(balances.body));
+  const net = new Map(balances.body.data.balances.map((/** @type {any} */ b) => [b.user_id, b.net_minor]));
+  const expected = 1_100 * Number.MAX_SAFE_INTEGER;
+  assert.ok(Math.abs(net.get(OWNER) - expected) < expected / 1e12, String(net.get(OWNER)));
+  assert.equal(net.get(OWNER), -net.get(MEM));
+  assert.equal(balances.body.data.simplified_debts.length, 1);
+  assert.equal(balances.body.data.category_totals.length, 1);
+  const totals = new Map(balances.body.data.member_totals.map((/** @type {any} */ t) => [t.user_id, t]));
+  assert.ok(Math.abs(totals.get(OWNER).paid_minor - expected) < expected / 1e12, String(totals.get(OWNER).paid_minor));
+  assert.ok(Math.abs(totals.get(MEM).share_minor - expected) < expected / 1e12, String(totals.get(MEM).share_minor));
+  const dashboard = await call('GET', '/dashboard', { actor: OWNER_A });
+  assert.equal(dashboard.status, 200, JSON.stringify(dashboard.body));
+  db.prepare('DELETE FROM expense_groups WHERE id = ?').run(groupId);
 });
 
 test('teardown: Server schließen', async () => {

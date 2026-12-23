@@ -3,9 +3,9 @@
  */
 
 import { api } from '/api.js';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 import { vibrate } from '/utils/ux.js';
-import { normalizePantryQuantity } from '/shared/pantry-units.js';
+import { normalizePantryQuantity } from '/shared/pantry-units.ts';
 import { pantryMod, pantryHooks, state, intents, unknownStock, QUANTITY_DEBOUNCE_MS, settledAt } from './state.ts';
 import { quantityOf, withIntent } from './format.ts';
 import { readOnly, liveRow, stateItem } from './common.ts';

@@ -5,13 +5,13 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { stagger } from '/utils/ux.js';
-import { redrawList } from '/utils/list-motion.js';
-import { renderSkeletonList } from '/utils/skeleton.js';
+import { redrawList } from '/utils/list-motion.ts';
+import { renderSkeletonList } from '/utils/skeleton.ts';
 import { html } from 'lit-html';
 import { draw, foreign } from '/utils/lit-draw.ts';
-import { mountEmptyState, mountSearchEmpty } from '/utils/empty-state.js';
-import { repairRovingStops, wireRovingToolbars } from '/utils/roving-toolbar.js';
-import { matchesDocumentQuery } from '/utils/document-facets.js';
+import { mountEmptyState, mountSearchEmpty } from '/utils/empty-state.ts';
+import { repairRovingStops, wireRovingToolbars } from '/utils/roving-toolbar.ts';
+import { matchesDocumentQuery } from '/utils/document-facets.ts';
 import { docState, docHooks, state } from '../state.ts';
 import { readOnly } from '../access.ts';
 import { closeContextMenu } from '../context-menu.ts';

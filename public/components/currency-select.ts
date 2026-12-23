@@ -5,10 +5,10 @@
  *          of settings/currency.ts: the budget's loan form fills its select from here as well,
  *          so the list is a shared component; only the saving of the household currency stays
  *          in the settings.
- * Dependencies: /i18n.js (getLocale), /shared/currency-codes.js.
+ * Dependencies: /i18n.js (getLocale), /shared/currency-codes.ts.
  */
 import { getLocale } from '/i18n.js';
-import { CURRENCY_CODES } from '/shared/currency-codes.js';
+import { CURRENCY_CODES } from '/shared/currency-codes.ts';
 
 const displayNamesByLocale = new Map<string, Intl.DisplayNames | null>();
 

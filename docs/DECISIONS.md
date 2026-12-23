@@ -156,7 +156,7 @@ document visibility SQL into one file, and that file's header records why.
 
 Since phase 2 (B1 to B4) the SQL visibility rules and the module verdict stand in
 `server/authorize/`, and `server/authorize/index.ts` is its one door. Three guards in
-`npm run lint` keep them there (B5): `RIGHTS-SQL` reports a visibility literal in SQL anywhere
+`npm run lint` keep them there (B5): `RIGHTS-SQL` reports a visibility or scope literal in SQL anywhere
 else under `server/`, and the few that stay - a write, never a read - are listed in
 `lint-baseline-reasons.json` with their reason; `RIGHTS-MODULE` fails on a module level
 (`x.modules.y`) compared with `'none'` outside the permission module; and the import rule
@@ -643,7 +643,7 @@ which nothing would bound.
   84), `inventory_categories` (143), `subscription_categories` and `subscription_payment_methods`
   (170). A rename clears `label_key` in `server/routes/tasks/categories.ts`, `server/routes/contacts.js`,
   `server/routes/inventory/categories.js` and `server/routes/subscriptions.js`, and the pages read
-  `label_key ? t(label_key) : name`, for instance `public/utils/task-fields.js`.
+  `label_key ? t(label_key) : name`, for instance `public/utils/task-fields.ts`.
 - The fixed key beside the pair, where there is one: `key` in the three category tables,
   `budget_subcategory_key` on the subscription categories. The payment methods have none.
 - The identity half alone: `family_document_folders.module_key`, resolved by `ensureModuleFolder()`
@@ -695,7 +695,7 @@ other:
 
 That last reason is the whole line. An explicit transfer names its target on its control - "to
 shopping list", "import meal plan" - so the page can ask the target's right there and leave the
-control out (rule 1 in the header of `public/utils/module-access.js`), and a refusal matches
+control out (rule 1 in the header of `public/utils/module-access.ts`), and a refusal matches
 something the person can see. A follow-on entry has no control of its own. Asking its module's
 right would make an action fail for a reason that, seen from the page it stands on, does not exist.
 
@@ -747,7 +747,7 @@ forgot to ask about.
 - The same shape, older than the question: a task's status change books its points and takes them
   back through `syncTaskRewards()` in `server/services/rewards.js`, called from
   `server/routes/tasks/`, and asks nothing of `rewards`.
-- On the page: rule 8 in the header of `public/utils/module-access.js`.
+- On the page: rule 8 in the header of `public/utils/module-access.ts`.
 
 ### What counts as undoing it
 
@@ -932,6 +932,11 @@ The three parts of the rule answer the three ways the gate could leak once it is
   `not_writable` with no server path in the message. `setModuleEnabled(id, false)` takes the
   same lock without waiting: free, it writes `approved: false` under it; held, the household
   switch alone turns the module off and the record write is skipped with a warning in the log.
+  For a module from GitHub an approval also writes the commit as `approvedCommit`. On a
+  replace from the same repository, `installFilesUnlocked()` reads the commit last approved
+  from the old record before staging and writes it as `previousCommit` when the incoming
+  commit differs (#2064, entry 15): the base of the compare link. Neither binds the approval
+  to the commit.
 - The delete and the replace: `deleteModule()` and the record check in `installFilesUnlocked()`
   in `server/services/module-install.js`, 409 `not_web_installed` without a record, checked
   before the overwrite question. An unreadable record counts as none for both; `readModule()`
@@ -1100,7 +1105,7 @@ it before the data arrives.
 
 ### Where the rule lives
 
-- `contentSpanRows` and `TILE_GEOMETRY` in `public/utils/dashboard-widgets.js`: rows times row
+- `contentSpanRows` and `TILE_GEOMETRY` in `public/utils/dashboard-widgets.ts`: rows times row
   height plus header and padding, in tracks of `--dashboard-row-unit` (4px). Each renderer under
   `public/pages/dashboard/` describes its content as a function of size (`tileSpanAttrs`,
   `TILE_PARTS` for tiles that are not lists) and writes `data-span-rows`; `dashboard.css` turns
@@ -1170,7 +1175,7 @@ grids, and the problem D6 solved - a head that never moved - is solved by the he
 
 ### Where the rule lives
 
-- `public/pages/schedule.js`: the head carries `page-toolbar--period page-toolbar--period-inline`
+- `public/pages/schedule/`: the head carries `page-toolbar--period page-toolbar--period-inline`
   and an empty center slot `.schedule-nav` that `renderOverviewNav()` fills on the overview;
   `renderOverview()` puts the grid in `#schedule-week-scroll` (`.page-scrollport`), every other
   tab scrolls in `.schedule-content.page-scrollport`. `public/styles/schedule.css` caps
@@ -1178,7 +1183,7 @@ grids, and the problem D6 solved - a head that never moved - is solved by the he
   architecture (`public/utils/ux.js`). On a phone the tools are the last head row, under the tabs:
   next to the large title the name kept 125 of 184px, and above the tabs they would have moved the
   tabs on every switch to a tab without tools.
-- `scrollGridToNow()` in `public/utils/time-grid.js` aligns both grids to the current hour, from
+- `scrollGridToNow()` in `public/utils/time-grid.ts` aligns both grids to the current hour, from
   the earliest block in the morning, without counting the area behind the tab bar; the calendar's
   week and day and the shift overview call it.
 - `npm run test:schedule` ("Compare/Overview tab", "R22 D6", "R22-F", "R24 S7b") and

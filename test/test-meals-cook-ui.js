@@ -7,7 +7,7 @@
  *        Karte und als Wert in der Leseansicht; eine Wahl gibt es dort nicht.
  *
  *        Gemessen am echten Markup und an den echten Handlern. Der Test-Loader
- *        stubt die Personenauswahl (`/components/user-multi-select.js`) fuer
+ *        stubt die Personenauswahl (`/components/user-multi-select.ts`) fuer
  *        alle Suiten auf leeres Markup - hier haengt ueber seine Haken die
  *        ECHTE Komponente, sonst waere "der Avatar steht da" eine Aussage ueber
  *        den Stub.
@@ -47,15 +47,15 @@ globalThis.document.documentElement.classList = globalThis.document.documentElem
   ?? { add() {}, remove() {}, toggle() {}, contains: () => false };
 
 // Die ECHTE Komponente hinter den Haken des Loaders (siehe Kopf).
-const picker = await import('../public/components/user-multi-select.js');
+const picker = await import('../public/components/user-multi-select.ts');
 globalThis.__renderUserMultiSelect = picker.renderUserMultiSelect;
 globalThis.__renderAvatarStack = picker.renderAvatarStack;
 globalThis.__getSelectedUserIds = picker.getSelectedUserIds;
 globalThis.__bindUserMultiSelect = picker.bindUserMultiSelect;
 
-const { setPermissions, clearPermissions } = await import('../public/permissions.js');
-const { setHouseholdSize, clearHouseholdSize } = await import('../public/utils/household.js');
-const { toLocalDateKey } = await import('../public/shared/date.js');
+const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
+const { setHouseholdSize, clearHouseholdSize } = await import('../public/utils/household.ts');
+const { toLocalDateKey } = await import('../public/shared/date.ts');
 const { __test: meals } = await import('../public/pages/meals/index.ts');
 const { __test: dashboard } = await import('../public/pages/dashboard/index.ts');
 

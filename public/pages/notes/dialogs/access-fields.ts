@@ -8,8 +8,8 @@ import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { foreign } from '/utils/lit-draw.ts';
 import { formSwitchRowHtml } from '/components/toggle-row.ts';
-import { mayChangeNoteLock, mayChangeNoteVisibility } from '/shared/note-access.js';
-import { hidesPrivacyControls } from '/utils/household.js';
+import { mayChangeNoteLock, mayChangeNoteVisibility } from '/shared/note-access.ts';
+import { hidesPrivacyControls } from '/utils/household.ts';
 import { viewer } from '../common.ts';
 import type { Note } from '../types.ts';
 

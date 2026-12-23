@@ -89,7 +89,7 @@ export function registerFeedRoutes(router: any) {
   // „completions" als :id.
   //
   // Kein Datumsbereich in der Abfrage: welcher Kalendertag ein Zeitpunkt ist,
-  // entscheidet die Anzeigezone (public/shared/timezone.js), und die liest die
+  // entscheidet die Anzeigezone (public/shared/timezone.ts), und die liest die
   // Oberfläche. Der Server liefert Zeitpunkte und blättert über einen Cursor;
   // gruppiert wird dort, wo die Uhr steht.
   // --------------------------------------------------------

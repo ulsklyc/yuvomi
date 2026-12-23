@@ -8,7 +8,7 @@
  *        Verschieben sprang zurueck, das Loeschen kam nach dem
  *        Rueckgaengig-Fenster als Fehler wieder.
  *
- *        Die Regel (Kopf von public/utils/module-access.js):
+ *        Die Regel (Kopf von public/utils/module-access.ts):
  *          - Handlungen verschwinden, der Zustand bleibt (Regel 2). Ziehen hat
  *            kein Markup und bleibt deshalb UNVERDRAHTET (Regel 3).
  *          - Eine Mahlzeit oeffnet bei `read` eine Leseansicht mit allem, was
@@ -61,7 +61,7 @@ Object.defineProperty(MiniElement.prototype, 'classList', {
   },
 });
 
-const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
 const { __test: meals } = await import('../public/pages/meals/index.ts');
 const { __test: recipes } = await import('../public/pages/recipes/index.ts');
 // Der Stub des Loaders: nur der Pfad der App fuehrt zu ihm, und den kennt tsc nicht.

@@ -16,7 +16,7 @@
  * Ausfuehren: keine eigene Suite - Helfer von test-recipes-page.js (Loader
  * test/test-browser-loader.mjs).
  */
-import { setPermissions, clearPermissions } from '../public/permissions.js';
+import { setPermissions, clearPermissions } from '../public/permissions.ts';
 import { installGlobals, settle, stage, PlainEvent } from './overview-harness/stage.js';
 
 export { settle };
@@ -171,7 +171,7 @@ export async function renderRecipes({
   /** @type {Array<[any, string]>} */
   const fieldErrors = [];
   // Die ECHTE Kuechen-Leiste (relativ geladen, am Stub des Loaders vorbei).
-  const kitchenTabs = await import('../public/utils/kitchen-tabs.js');
+  const kitchenTabs = await import('../public/utils/kitchen-tabs.ts');
   const restoreHooks = installGlobals({
     __renderKitchenTabsBar: kitchenTabs.renderKitchenTabsBar,
     __mountKitchenSearchTrailing: kitchenTabs.mountKitchenSearchTrailing,

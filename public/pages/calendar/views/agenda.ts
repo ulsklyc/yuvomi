@@ -3,13 +3,13 @@
  * Part of the calendar page; the entry and the order of the parts: calendar/index.ts.
  */
 
-import { mountMasterDetail, splitViewDetailHtml } from '/utils/master-detail.js';
-import { beginRowFill, drawRowIcons } from '/utils/row-fill.js';
+import { mountMasterDetail, splitViewDetailHtml } from '/utils/master-detail.ts';
+import { beginRowFill, drawRowIcons } from '/utils/row-fill.ts';
 import { stagger } from '/utils/ux.js';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
-import { dayHeading } from '/utils/day-label.js';
-import { emptyStateHTML } from '/utils/empty-state.js';
+import { esc } from '/utils/html.ts';
+import { dayHeading } from '/utils/day-label.ts';
+import { emptyStateHTML } from '/utils/empty-state.ts';
 import { calState, state } from '../state.ts';
 import type { CalendarHoliday, CalendarScheduleEntry, CalendarTask, CalendarWasteOccurrence, CalendarEvent } from '../state.ts';
 import { readOnly } from '../constants.ts';

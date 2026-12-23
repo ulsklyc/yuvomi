@@ -5,11 +5,11 @@
 
 import { api } from '/api.js';
 import { t, formatDayMonth } from '/i18n.js';
-import { dateText } from '/utils/date-format.js';
+import { dateText } from '/utils/date-format.ts';
 import { html } from 'lit-html';
 import { draw, foreign } from '/utils/lit-draw.ts';
-import { periodStepperHtml, syncPeriodReset, swapPeriod, periodArrowKeys, wirePeriodArrowKeys } from '/utils/period-stepper.js';
-import { metricGlanceHtml } from '/utils/metric-glance.js';
+import { periodStepperHtml, syncPeriodReset, swapPeriod, periodArrowKeys, wirePeriodArrowKeys } from '/utils/period-stepper.ts';
+import { metricGlanceHtml } from '/utils/metric-glance.ts';
 import { housekeepingState, state, housekeepingHooks } from '../state.ts';
 import { formatMonthLabel, currentMonthKey, shiftMonth, amountsHidden, money } from '../common.ts';
 import { reportVisitsPath, applyVisitReport, reportLoadError, loadData } from '../data.ts';

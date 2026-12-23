@@ -18,7 +18,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { register } from 'node:module';
 import { existsSync } from 'node:fs';
-import { pageSource } from './page-files.js';
+import { pageSource, routerSource } from './page-files.js';
 import { elementOf, parseHtml, px, select, sheet, token } from './css-cascade.js';
 import { asAdmin, walkTour, withStage } from './overview-harness/index.js';
 import { drawnOverview, layoutAcrossRebuild, overviewCarrierMarkup, refreshSlices, visitOverview } from './dashboard-clarity-fixtures.js';
@@ -26,7 +26,7 @@ import { markupOf } from './lit-markup.js';
 
 register('./test-browser-loader.mjs', import.meta.url);
 
-const tz = await import('/shared/timezone.js');
+const tz = await import('/shared/timezone.ts');
 const { __test, renderUpcomingBirthdays } = await import('../public/pages/dashboard/index.ts');
 const { renderBudgetWidget } = await import('../public/pages/dashboard/tiles/budget.ts');
 
@@ -145,7 +145,7 @@ test('Aufgaben: die Kachel folgt ihrer Groesse wie jede Liste (#2087)', () => {
 });
 
 test('Aufgaben: das Raster reicht der Kachel ihre Groesse durch (#2087)', async () => {
-  const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+  const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
   const tasks = Array.from({ length: 5 }, (_, i) => ({ id: i + 1, title: `Aufgabe ${i}`, priority: 'none', status: 'open' }));
   const layout = (size) => markupOf(__test.renderDashboardLayout(
     [{ id: 'tasks', visible: true, order: 0, size }], { urgentTasks: /** @type {Task[]} */ (tasks), openTaskCount: 12 }, null, 'EUR',
@@ -328,7 +328,7 @@ test('#1821 Einkauf im Heute-Blatt: eine einzige Liste mit Offenem ist das Ziel,
 // --------------------------------------------------------
 
 test('#1821 Prefetch: die Query faellt auch von `data-route` ab', async () => {
-  const { prefetchPathOf } = await import('../public/utils/router-navigate.js');
+  const { prefetchPathOf } = await import('../public/utils/router-navigate.ts');
   // Bis #1821 fiel sie nur von `data-nav-href` ab: diese Ziele fanden keine Route.
   assert.equal(prefetchPathOf({ route: '/shopping?list=7' }), '/shopping');
   assert.equal(prefetchPathOf({ route: '/calendar?open=3&date=2026-10-08' }), '/calendar');
@@ -348,8 +348,7 @@ test('Router (falls mit router.js): der Hover-/Press-Handler der Shell waermt mi
   // router.js laesst sich nicht importieren (es verdrahtet beim Laden die
   // Shell); was prefetchPathOf tut, misst der Fall darueber. Hier steht nur,
   // dass der Handler genau das weiterreicht - bis der Router geschnitten ist.
-  const { readFileSync } = await import('node:fs');
-  const router = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
+  const router = routerSource();
   const handler = router.slice(router.indexOf('const prefetchFromEvent = (e) => {'));
   const body = handler.slice(0, handler.indexOf('};')).replace(/^\s*\/\/.*$/gm, '');
   assert.match(body, /prefetchRoute\(prefetchPathOf\(el\.dataset\)\)/);
@@ -357,7 +356,7 @@ test('Router (falls mit router.js): der Hover-/Press-Handler der Shell waermt mi
 });
 
 test('#1821 Suche: ein Geburtstags-Treffer fuehrt zu SEINEM Anlass', async () => {
-  const { SEARCH_SECTIONS } = await import('../public/utils/search-sections.js');
+  const { SEARCH_SECTIONS } = await import('../public/utils/search-sections.ts');
   const route = (bucket, item) => /** @type {(typeof SEARCH_SECTIONS)[number]} */ (SEARCH_SECTIONS.find((s) => s.bucket === bucket)).route(item, {});
   assert.equal(route('birthdays', { id: 4 }), '/birthdays?open=4');
   // Derselbe Parameter wie bei den Nachbarn mit Tiefenlink.
@@ -374,7 +373,7 @@ test('#1821 Suche: ein Geburtstags-Treffer fuehrt zu SEINEM Anlass', async () =>
  * @param {{ path?: string, active?: unknown, overlayOpen?: boolean, inMain?: unknown[], atFrame?: ((ctx: { doc: { activeElement: unknown }, main: unknown, openOverlay: () => void }) => void) | null }} opts
  */
 async function navigateFocus({ path = '/', active, overlayOpen = false, inMain = [], atFrame = null }) {
-  const { focusMainAfterNavigation } = await import('../public/utils/router-navigate.js');
+  const { focusMainAfterNavigation } = await import('../public/utils/router-navigate.ts');
   const frames = [];
   const focused = [];
   const doc = { activeElement: active };
@@ -450,7 +449,7 @@ test('#1821 Router-Fokus: Anmeldung und Einrichtung bleiben unberuehrt, und navi
   // ruft den Fokus-Schritt einmal je Navigation, mit dem Pfad, NACHDEM die
   // Seite gezeichnet ist - sonst faende er die neue <main> nicht.
   const { createNavigateHarness } = await import('./router-navigate-harness.js');
-  const { createNavigate } = await import('../public/utils/router-navigate.js');
+  const { createNavigate } = await import('../public/utils/router-navigate.ts');
   const { env, log } = createNavigateHarness({ user: { id: 1, role: 'admin' } });
   /** @type {Array<{ path: string, rendered: string[] }>} */
   const focused = [];
@@ -464,8 +463,7 @@ test('#1821 Router-Fokus: Anmeldung und Einrichtung bleiben unberuehrt, und navi
 
 test('Router (falls mit router.js): der Fokus-Schritt ist genau focusMainAfterNavigation und geht an navigate() (#1821)', async () => {
   // router.js laesst sich nicht importieren; sein Anteil ist das Hereinreichen.
-  const { readFileSync } = await import('node:fs');
-  const router = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
+  const router = routerSource();
   const fn = router.slice(router.indexOf('function focusMainContentAfterNavigation('));
   const body = fn.slice(0, fn.indexOf('\n}\n') + 2).replace(/\s+/g, ' ');
   assert.equal(body,
@@ -1135,7 +1133,7 @@ test('Anpassen-Modus: das Raster traegt eine Kante, keine Toenung ueber allen Ka
 // tragen zwei waehlbare Groessen denselben Namen.
 test('die Groessennamen der Uebersicht sagen die Form, in jeder Sprache verschieden', async () => {
   const { readFileSync, readdirSync } = await import('node:fs');
-  const { WIDGET_SIZE_PRESETS } = await import('../public/utils/dashboard-widgets.js');
+  const { WIDGET_SIZE_PRESETS } = await import('../public/utils/dashboard-widgets.ts');
   const dir = new URL('../public/locales/', import.meta.url);
   // Umbenannt ist nur der Name, nie der gespeicherte Wert: Nutzer- und
   // Haushalts-Layouts (DB, Layout-Hinweis im Geraet) tragen '2x1' - wanderte der
@@ -1161,7 +1159,7 @@ test('die Groessennamen der Uebersicht sagen die Form, in jeder Sprache verschie
 // nicht gibt, ist dieselbe Sorte Fehler wie „Schmal" fuer zwei Spalten.
 test('2×2 heisst nach seiner Form, nicht „Standard" - keine Kachel beginnt in dieser Groesse', async () => {
   const { readFileSync, readdirSync } = await import('node:fs');
-  const { WIDGET_SIZE_PRESETS, WIDGET_IDS, defaultWidgetSize } = await import('../public/utils/dashboard-widgets.js');
+  const { WIDGET_SIZE_PRESETS, WIDGET_IDS, defaultWidgetSize } = await import('../public/utils/dashboard-widgets.ts');
   const square = WIDGET_SIZE_PRESETS.find((p) => p.value === '2x2');
   assert.ok(square, '2x2 ist keine waehlbare Groesse mehr - der Test prueft dann nichts');
   // Die Voraussetzung des Namens, gemessen statt behauptet: sobald ein Widget
@@ -1352,7 +1350,7 @@ test('#1454: der naechste Zyklusbeginn sagt den Wochentag', () => {
 // lesen jetzt EINEN Helfer (utils/day-label.js), und ein Beginn vor heute
 // steht oben bei den ganztaegigen Zeilen.
 async function withSheet(fn) {
-  const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+  const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
   const prevWindow = global.window;
   global.window = /** @type {Window & typeof globalThis} */ ({ yuvomi: /** @type {YuvomiApi} */ (/** @type {Partial<YuvomiApi>} */ ({ isModuleDisabled: () => false })) });
   setPermissions({ admin: true, modules: {}, widgets: {}, capabilities: {} });
@@ -1586,8 +1584,7 @@ test('Router (falls mit router.js): der Plus-Knopf dockt ab der Breite der Seite
   // Der Rundgang nennt ab der Seitenleiste den Knopf oben rechts (Fall
   // darueber); dort dockt der Router den FAB in den Modulkopf. Seine Grenze
   // steht nur in router.js (isDesktopViewport) und muss die der Leiste sein.
-  const { readFileSync } = await import('node:fs');
-  const router = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
+  const router = routerSource();
   const dock = Number(/function isDesktopViewport\(\) \{\s*return window\.matchMedia\('\(min-width: (\d+)px\)'\)/.exec(router)?.[1]);
   assert.ok(dock > 0, 'die Grenze von isDesktopViewport() nicht gefunden');
   assert.equal(dock, sidebarBreakpoint(), 'der Plus-Knopf dockt an einer anderen Breite an, als die Seitenleiste erscheint');
@@ -1600,7 +1597,7 @@ test('Router (falls mit router.js): der Plus-Knopf dockt ab der Breite der Seite
 // Anzeige: das Overlay faengt weiter die Klicks, und die Tafel liegt ueber
 // seinem Abdunkler (positioniert), sonst stuende sie selbst im Grau.
 test('Onboarding: Bildmarke im ersten Schritt, Lichtring auf Leiste und Plus-Knopf (Re-Critique 2026-10-17)', async () => {
-  const { brandMarkSvg } = await import('../public/utils/brand-mark.js');
+  const { brandMarkSvg } = await import('../public/utils/brand-mark.ts');
   const markBox = /viewBox="([^"]+)"/.exec(brandMarkSvg())?.[1];
   assert.ok(markBox, 'Vorbedingung: die Bildmarke ist ein SVG mit viewBox');
   const desktop = await walkTour(1280);
@@ -1758,7 +1755,7 @@ test('R24 E7: die Wetterzeile steht im Masthead auch neben der Karte, in jeder B
   // Durch den echten Neuaufbau: das Wetter geht immer in den Kopf, die Karte
   // im Raster nur als Merkmal der Zeile (`--card`).
   const { setWeatherAvailability } = await import('../public/pages/dashboard/widgets.ts');
-  const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+  const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
   setPermissions({ admin: true, modules: {}, widgets: {}, capabilities: {} });
   setWeatherAvailability(/** @type {any} */ ({ data: weather }), null);
   try {
@@ -1890,7 +1887,7 @@ test('R21 Rueckweg: die Nachfrage vergleicht den Inhalt, nicht die Reihenfolge d
   const list = (/** @type {string} */ name) => ({ id: 7, name, open_count: 1, total_count: 1, items: [{ id: 70, name: 'Zahnpasta' }] });
   const stored = { shoppingLists: [list('Drogerie')], shoppingOpenCount: 1, users: [{ id: 1 }], pendingReminders: [] };
   const prefs = { dashboard_widgets: [{ id: 'shopping', visible: true, order: 0, size: '1x2' }] };
-  const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+  const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
   setPermissions({ admin: true, modules: {}, widgets: {}, capabilities: {} });
   try {
     const same = await visitOverview({ memo: true, stored, answer: stored, prefs, user });
@@ -1982,7 +1979,7 @@ function stubEl(extra = {}) {
 }
 
 async function withNewTargets(fn) {
-  const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+  const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
   const prevWindow = globalThis.window;
   const prevDocument = globalThis.document;
   const visited = [];
@@ -2047,8 +2044,7 @@ test('DW-P1-1: jedes "+ Neu"-Ziel nennt eine Id, die seine Zielseite traegt', as
 test('Router (falls mit router.js): jedes "+ Neu"-Ziel oeffnet die Seite pages/<modul>.js (DW-P1-1)', async () => {
   // Der Fall darueber sucht die Id in pages/<modul>.js. Dass der Router das
   // Ziel auf genau diese Seite legt, steht nur in seiner Routentabelle.
-  const { readFileSync } = await import('node:fs');
-  const router = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
+  const router = routerSource();
   for (const route of Object.keys(__test.FAB_NEW_BTN)) {
     const page = new RegExp(`\\{ path: '${route}',\\s*page: '([^']+)'`).exec(router)?.[1];
     assert.equal(page, pageFile(route), `${route}: die Routentabelle legt das Ziel auf ${page}`);

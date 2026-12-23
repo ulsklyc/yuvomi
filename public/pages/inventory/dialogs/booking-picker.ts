@@ -5,14 +5,14 @@
 
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { dateText } from '/utils/date-format.js';
+import { dateText } from '/utils/date-format.ts';
 import { html } from 'lit-html';
 import { repeat } from 'lit-html/directives/repeat.js';
 import { draw } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
-import { formatMoney } from '/utils/money.js';
-import { attachOverlay } from '/utils/overlay-history.js';
-import { inertOutside } from '/utils/background-inert.js';
+import { formatMoney } from '/utils/money.ts';
+import { attachOverlay } from '/utils/overlay-history.ts';
+import { inertOutside } from '/utils/background-inert.ts';
 import { inventoryState } from '../state.ts';
 import { currentMonthStr, ROLES, roleLabel, formatMonthLabel, addMonths } from '../common.ts';
 import type { BudgetEntry, InventoryItem, PickedBooking } from '../types.ts';
@@ -24,7 +24,7 @@ function pickerStatus(text: string): Markup {
 
 // --------------------------------------------------------
 // Buchungs-Auswahl (Overlay im Modal-Panel, wie openDocumentPicker in
-// document-attach.js - ein zweites Modal wuerde das Formular darunter
+// document-attach.ts - ein zweites Modal wuerde das Formular darunter
 // schliessen). Monatsweise geblaettert wie die Budget-Seite selbst statt
 // Volltextsuche - es gibt keine bestehende Suche ueber Buchungen im Projekt.
 //

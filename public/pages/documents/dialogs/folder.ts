@@ -3,7 +3,7 @@
  */
 
 import { api } from '/api.js';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 import {
   openModal as openSharedModal,
   closeModal,
@@ -13,9 +13,9 @@ import {
 } from '/components/modal.js';
 import { html } from 'lit-html';
 import { t } from '/i18n.js';
-import { REQUIRED_MARK } from '/utils/html.js';
+import { REQUIRED_MARK } from '/utils/html.ts';
 import { draw, foreign } from '/utils/lit-draw.ts';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { docState, state, persistExpandedFolders } from '../state.ts';
 import { readOnly } from '../access.ts';
 import { stillShown, errorText, isSelectedFolderGone } from '../common.ts';

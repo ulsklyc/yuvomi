@@ -8,7 +8,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { pageMountTarget } from '../public/utils/page-mount.js';
+import { pageMountTarget } from '../public/utils/page-mount.ts';
+import { routerSource } from './page-files.js';
 
 /** Ein Dokument, in dem `#main-content` das ist, was gerade im DOM steht. */
 function docWith(mainContent) {
@@ -34,7 +35,7 @@ test('ohne Shell faellt eine Seite mit Anmeldung auf die App-Wurzel zurueck', ()
 });
 
 test('renderPage() nimmt den Platz aus pageMountTarget() und sucht ihn nicht selbst', () => {
-  const src = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
+  const src = routerSource();
   const start = src.indexOf('async function renderPage(');
   const end = src.indexOf('\nasync function ', start + 1);
   assert.ok(start > 0 && end > start, 'renderPage() in router.js nicht gefunden');
@@ -47,7 +48,7 @@ test('jede Seite ohne Shell bringt ihr eigenes main#main-content mit', () => {
   // Die Voraussetzung der Regel: gaebe es eine solche Seite OHNE eigenes main,
   // fehlte ihr an der App-Wurzel die Landmarke.
   for (const page of ['login', 'setup', 'join', 'forgot-password', 'reset-password', 'pair-display']) {
-    const src = readFileSync(new URL(`../public/pages/${page}.js`, import.meta.url), 'utf8');
+    const src = readFileSync(new URL(`../public/pages/${page}/index.ts`, import.meta.url), 'utf8');
     assert.match(src, /<main class="auth-page" id="main-content">/, `${page}.js`);
   }
 });

@@ -16,6 +16,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
 import { pageSourceFiles, pageSource } from './page-files.js';
+import { appSources, readAppSource } from './app-sources.js';
 
 const STYLES_DIR = new URL('../public/styles/', import.meta.url);
 
@@ -239,17 +240,7 @@ test('die Typografie-Rollen-Schicht steht als Regel, und der Eyebrow bleibt entf
  * „fehlt" ihr Stil.
  */
 test('kein Markup greift die entfallene Eyebrow-Klasse wieder auf', () => {
-  const roots = ['../public/pages/', '../public/components/', '../public/settings/', '../public/utils/'];
-  const offenders = [];
-  const walk = (dir) => {
-    for (const entry of readdirSync(new URL(dir, import.meta.url), { withFileTypes: true })) {
-      const path = `${dir}${entry.name}`;
-      if (entry.isDirectory()) { walk(`${path}/`); continue; }
-      if (!/\.(js|ts)$/.test(entry.name)) continue;
-      if (/\bu-eyebrow\b/.test(readFileSync(new URL(path, import.meta.url), 'utf8'))) offenders.push(path);
-    }
-  };
-  for (const root of roots) walk(root);
+  const offenders = appSources().filter((file) => /\bu-eyebrow\b/.test(readAppSource(file)));
   assert.deepEqual(offenders, [], `u-eyebrow ist entfallen und steht wieder im Markup:\n${offenders.join('\n')}`);
 });
 
@@ -277,20 +268,7 @@ test('die Kopf-Titelrolle ist nicht frei adressierbar (u-toolbar-title bleibt en
     );
   }
 
-  const roots = ['../public/pages/', '../public/components/', '../public/settings/', '../public/utils/'];
-  const offenders = [];
-  const walk = (dir) => {
-    for (const entry of readdirSync(new URL(dir, import.meta.url), { withFileTypes: true })) {
-      const path = `${dir}${entry.name}`;
-      if (entry.isDirectory()) { walk(`${path}/`); continue; }
-      if (!/\.(js|ts)$/.test(entry.name)) continue;
-      if (/\bu-toolbar-title\b/.test(readFileSync(new URL(path, import.meta.url), 'utf8'))) offenders.push(path);
-    }
-  };
-  for (const root of roots) walk(root);
-  for (const single of ['../public/router.js', '../public/index.html', '../public/offline.html']) {
-    if (/\bu-toolbar-title\b/.test(readFileSync(new URL(single, import.meta.url), 'utf8'))) offenders.push(single);
-  }
+  const offenders = appSources({ html: true }).filter((file) => /\bu-toolbar-title\b/.test(readAppSource(file)));
   assert.deepEqual(
     offenders,
     [],
@@ -364,30 +342,10 @@ test('sichtbare Split-Expense-Überschriften besitzen explizite Rollen', () => {
   assert.doesNotMatch(typography, /\.split-card-title/, 'die Kartentitel-Rolle der Aufteilung ist entfallen');
 });
 
-test('Settings zeigen auf Leaf-Seiten nur den Leaf-Titel als sichtbare Hauptüberschrift', () => {
-  const shell = readFileSync(new URL('../public/settings/shell.js', import.meta.url), 'utf8');
-  const settingsCss = readFileSync(new URL('../public/styles/settings.css', import.meta.url), 'utf8');
-
-  assert.match(
-    shell,
-    /classList\.toggle\('settings-page--leaf',\s*Boolean\(activeLeaf\)\)/,
-    'die Settings-Shell muss Leaf-Seiten für die eindeutige Titelhierarchie markieren',
-  );
-  assert.match(
-    settingsCss,
-    /\.settings-page--leaf\s+\.settings-shell-header\s*\{\s*display:\s*none;/,
-    'der globale Settings-Titel muss auf Leaf-Seiten visuell entfallen',
-  );
-  assert.doesNotMatch(
-    shell,
-    /renderDomainsOverview[\s\S]*?settings\.mobileOverviewTitle[\s\S]*?content\.replaceChildren/,
-    'die mobile Root-Übersicht darf den sichtbaren Titel Einstellungen nicht duplizieren',
-  );
-});
-
 test('Settings-Blätter wiederholen ihren eigenen Titel nicht als Unterüberschrift', async () => {
-  // Der Test darüber prüft nur, dass die Shell ihren globalen Titel versteckt.
-  // Er hat nie gesehen, dass ein Blatt seinen EIGENEN Titel direkt darunter als
+  // Dass die Shell auf einem Blatt nur einen Titel zeigt, hält
+  // test-settings-shell-browser.js am gezeichneten Rahmen.
+  // Der frühere Textleser dazu sah nie, dass ein Blatt seinen EIGENEN Titel direkt darunter als
   // h2 wiederholt - fünf taten es, eines sogar mit demselben i18n-Key. Die Suite
   // war grün und der Defekt drei Critique-Läufe lang vorhanden (2026-07-27).
   // Seit R10 besteht ein Blatt aus Abschnitten (fruehere Blaetter, je ein
@@ -402,7 +360,7 @@ test('Settings-Blätter wiederholen ihren eigenen Titel nicht als Unterüberschr
   for (const leaf of SETTINGS_LEAVES) {
     const label = normalize(translate(leaf.labelKey));
     for (const section of settingsSheetSections(leaf, null, { all: true })) {
-      const file = String(section.loader).match(/\/settings\/(pages\/[\w-]+\.js)/)?.[1];
+      const file = String(section.loader).match(/\/settings\/(pages\/[\w-]+\.(?:js|ts))/)?.[1];
       assert.ok(file, `${section.id}: Loader-Pfad nicht erkennbar`);
       seen += 1;
       const source = readFileSync(new URL(`../public/settings/${file}`, import.meta.url), 'utf8');
@@ -1072,11 +1030,7 @@ test('R21: die Metazeile ist eine Rolle - Footnote 13, kein Modul setzt eine eig
     }
   }
   const PUBLIC = new URL('../', STYLES_DIR);
-  const jsFiles = (dir) => readdirSync(new URL(dir, PUBLIC), { withFileTypes: true }).flatMap((e) => {
-    if (e.isDirectory()) return e.name === 'vendor' ? [] : jsFiles(`${dir}${e.name}/`);
-    return /\.(js|ts)$/.test(e.name) ? [`${dir}${e.name}`] : [];
-  });
-  for (const file of jsFiles('')) {
+  for (const file of appSources()) {
     const src = readFileSync(new URL(file, PUBLIC), 'utf8');
     for (const m of src.matchAll(/class(?:Name)?\s*[=:]\s*["'`]([^"'`]*)["'`]/g)) {
       for (const k of m[1].matchAll(META)) merke(k[1], file);
