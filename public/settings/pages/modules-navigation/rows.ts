@@ -163,6 +163,9 @@ export function kitchenGroupHidden(children: Array<Pick<KitchenChild, 'enabled' 
   return relevant.every((child) => child.hidden);
 }
 
+/** Was ich in einer Zeile ausblenden kann: das Modul selbst, bei der Kueche ihre Kinder, bei gesperrten und fremden nichts. */
+const hideable = (row: NavigationRow) => row.children ?? (row.type === 'built-in' && !row.locked ? [row] : []);
+
 /** Legt ein Modul fuer mich um; die Kueche nimmt ihre aktiven Kinder mit, vier einzelne sind die Gruppe. */
 export function setHidden(rows: NavigationRow[], id: string, hidden: boolean) {
   for (const row of rows) {
@@ -172,6 +175,14 @@ export function setHidden(rows: NavigationRow[], id: string, hidden: boolean) {
       if (child.id === id || (id === row.id && child.enabled)) child.hidden = hidden;
     }
     row.hidden = kitchenGroupHidden(row.children);
+  }
+}
+
+/** Stellt meine Ausblendungen auf genau diese Ids (hiddenModuleIds), nach einem Speichern, das scheiterte. */
+export function restoreHidden(rows: NavigationRow[], ids: string[]) {
+  for (const row of rows) {
+    for (const entry of hideable(row)) entry.hidden = ids.includes(entry.id);
+    if (row.children) row.hidden = kitchenGroupHidden(row.children);
   }
 }
 
@@ -211,7 +222,7 @@ export function shownOrder(rows: NavigationRow[]) {
  * Wahl gespeichert werden (#790).
  */
 export function hiddenModuleIds(rows: NavigationRow[]) {
-  return rows.flatMap((row) => row.children ?? (row.type === 'built-in' && !row.locked ? [row] : []))
+  return rows.flatMap<KitchenChild | NavigationRow>(hideable)
     .filter((entry) => entry.hidden)
     .map((entry) => entry.id);
 }

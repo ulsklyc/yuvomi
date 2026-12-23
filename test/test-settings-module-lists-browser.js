@@ -32,6 +32,8 @@ before(async () => {
   harness = await startHarness();
   sheet = await openSheetPage(harness);
   hands = handsOf(sheet);
+  // The frame brings no icons of its own; whether a sheet draws them is a case here.
+  for (const url of ['/lucide.min.js', '/lucide-scope.js']) await sheet.page.addScriptTag({ url });
 }, { timeout: 120_000 });
 
 afterEach(async () => {
@@ -87,9 +89,19 @@ const slots = () => sheet.page.$$eval(SLOTS, (all) => all.map((el) => /** @type 
 const savesAll = () => hands.savesAs();
 const allFree = () => sheet.until('nothing is being saved', () => !document.querySelector('#module-toggles [aria-busy], [data-mobile-nav-slot]:disabled:not(:has(option[value=""]))'));
 
+/** Every icon of the rows is drawn. The shell does it for a sheet it opened, not for one that draws itself anew. */
+async function iconsStand() {
+  const icons = await sheet.page.$eval('#module-toggles', (list) => {
+    const holders = [...list.querySelectorAll('.settings-module-row__handle, [data-kitchen-expand]')];
+    return { holders: holders.length > 5, empty: holders.filter((el) => !el.querySelector('svg')).length, left: list.querySelectorAll('i[data-lucide]').length };
+  });
+  assert.deepEqual(icons, { holders: true, empty: 0, left: 0 });
+}
+
 test('the navigation in its groups: my modules with a switch, the fixed ones without, one that is off for all says so', async () => {
   await openNavigation({ disabled_modules: ['notes'], hidden_modules: ['contacts'] }, { extras: [EXTRA, { ...EXTRA, id: 'quiet', name: 'Leise', menu: { show: false } }, { ...EXTRA, id: 'broken', name: 'Kaputt', status: 'error', error: 'module.json fehlt', enabled: false }] });
   assert.deepEqual((await groupOrder('calendar')), ['calendar', 'tasks', 'rewards', 'notes', 'schedule']);
+  await iconsStand();
   for (const id of ['dashboard', 'settings']) assert.equal(await sheet.see(hides(id)), null, `${id} always stands`);
 
   const state = async (/** @type {string} */ id) => {
@@ -186,6 +198,7 @@ test('a hiding that fails draws the sheet as it is stored', async () => {
   await hands.failedToast();
   await sheet.until('the switch is back', (sel) => /** @type {HTMLInputElement} */ (document.querySelector(sel))?.checked, hides('health'));
   assert.deepEqual([(await sheet.see(hides('contacts')))?.checked, await shellHeard()], [false, []]);
+  await iconsStand();
 });
 
 test('a row moves by the arrow keys and by its menu, keeps the focus and tells its new place (#2180)', async () => {
@@ -251,6 +264,138 @@ test('a place that moves while the order is being saved is stored with the hidin
   assert.deepEqual([hiding.body.hidden_modules, hiding.body.mobile_nav_order], [['calendar'], await slots()], 'what the bar shows is what is saved');
 });
 
+/** The next save waits for `refuse()` and is turned down then; every save after it goes to the server. */
+async function refusesNext() {
+  await sheet.page.evaluate(() => {
+    const win = /** @type {any} */ (window);
+    const real = window.fetch;
+    window.fetch = (input, init) => {
+      if ((init?.method ?? 'GET') !== 'PUT') return real(input, init);
+      window.fetch = real;
+      return new Promise((resolve) => {
+        win.__refuse = () => resolve(new Response(JSON.stringify({ error: 'SERVER TEXT', code: 500 }), { status: 500, headers: { 'Content-Type': 'application/json' } }));
+      });
+    };
+    win.__refuse = null;
+  });
+  const underWay = () => sheet.until('the save is on its way', () => /** @type {any} */ (window).__refuse);
+  return { underWay, refuse: () => sheet.page.evaluate('window.__refuse()') };
+}
+
+test('a place chosen while a hiding is being saved is what the sheet shows and stores when the hiding fails', async () => {
+  await openNavigation({ mobile_nav_order: ['calendar', 'tasks', 'kitchen'] });
+  savesAll();
+  const next = await refusesNext();
+  await sheet.click(hides('calendar'));
+  await next.underWay();
+  await sheet.choose('#mobile-nav-slot-1', 'health');
+  await next.refuse();
+  assert.deepEqual(await hands.saved(), { mobile_nav_order: ['health', 'tasks', 'kitchen'] });
+  await hands.usable('#mobile-nav-slot-1');
+  await allFree();
+  assert.deepEqual([await slots(), (await sheet.see(hides('calendar')))?.checked], [['health', 'tasks', 'kitchen'], true]);
+});
+
+test('a hiding that fails shows the places that are stored, not a choice that failed before', async () => {
+  await openNavigation({ mobile_nav_order: ['calendar', 'tasks', 'kitchen'] });
+  savesAll();
+  await sheet.choose('#mobile-nav-slot-2', 'birthdays');
+  await hands.saved();
+  await hands.told('settings.mobileNavigationSaved');
+  await hands.usable('#mobile-nav-slot-1');
+  hands.refuses();
+  await sheet.choose('#mobile-nav-slot-1', 'health');
+  await hands.saved();
+  await hands.failedToast();
+  await hands.usable('#mobile-nav-slot-1');
+  for (const id of ['notes', 'kitchen']) {
+    await sheet.click(hides(id));
+    await hands.saved();
+    await hands.failedToast();
+    await allFree();
+    assert.deepEqual([await slots(), (await sheet.see(hides(id)))?.checked, (await sheet.see(hides('meals')))?.checked], [['calendar', 'birthdays', 'kitchen'], true, true], id);
+  }
+});
+
+test('a module that is hidden while its place still waits does not come back into the bar', async () => {
+  await openNavigation({ mobile_nav_order: ['calendar', 'tasks', 'kitchen'] });
+  savesAll();
+  await sheet.hold('/preferences');
+  await sheet.page.focus(`${rowOf('tasks')} [data-module-handle]`);
+  await sheet.page.keyboard.press('ArrowDown');
+  await sheet.until('the order is on its way', () => /** @type {any} */ (window).__settingsHeld() === 1);
+  await sheet.choose('#mobile-nav-slot-1', 'health');
+  await sheet.click(hides('health'));
+  await sheet.release();
+  const [, place, hiding] = await sheet.writes(3);
+  await allFree();
+  assert.deepEqual([place.body.mobile_nav_order.includes('health'), hiding.body.hidden_modules, hiding.body.mobile_nav_order, (await slots()).includes('health')],
+    [false, ['health'], await slots(), false]);
+});
+
+test('a hiding that waited for a move is saved with the stored order when the move fails', async () => {
+  const START = ['calendar', 'tasks', 'rewards', 'notes', 'schedule'];
+  await openNavigation({ module_order: START });
+  savesAll();
+  const next = await refusesNext();
+  await sheet.page.focus(`${rowOf('tasks')} [data-module-handle]`);
+  await sheet.page.keyboard.press('ArrowDown');
+  await next.underWay();
+  await sheet.click(hides('health'));
+  await next.refuse();
+  const body = await hands.saved();
+  assert.deepEqual([body.hidden_modules, body.module_order.filter((/** @type {string} */ id) => START.includes(id))], [['health'], START]);
+  await allFree();
+  assert.deepEqual([await groupOrder('tasks'), (await sheet.see(hides('health')))?.checked], [START, false]);
+});
+
+/** Drags a row by its handle over another one. @param {string} from @param {string} to */
+async function drag(from, to) {
+  const { page } = sheet;
+  await sheet.until('the rows can be dragged', (sel) => Object.keys(document.querySelector(sel)?.parentElement ?? {}).some((key) => key.startsWith('Sortable')), rowOf(from));
+  const [start, end] = await page.evaluate((a, b) => {
+    document.querySelector(a)?.scrollIntoView({ block: 'center', behavior: 'instant' });
+    return [`${a} [data-module-handle]`, b].map((sel) => {
+      const { x, y, width, height } = /** @type {Element} */ (document.querySelector(sel)).getBoundingClientRect();
+      return { x: x + width / 2, y: y + height / 2, height };
+    });
+  }, rowOf(from), rowOf(to));
+  const goal = end.y + (end.y > start.y ? 1 : -1) * end.height * 0.3;
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  for (let i = 1; i <= 15; i += 1) {
+    await page.mouse.move(start.x, start.y + ((goal - start.y) * i) / 15);
+    await new Promise((resolve) => { setTimeout(resolve, 30); });
+  }
+  await new Promise((resolve) => { setTimeout(resolve, 250); });
+  await page.mouse.up();
+}
+
+test('a dragged row is saved where it was dropped, twice in a row; while a save runs a drag is not taken', async () => {
+  await openNavigation({ module_order: ['calendar', 'tasks', 'rewards', 'notes', 'schedule'] });
+  const inGroup = (/** @type {any} */ body) => body.module_order.filter((/** @type {string} */ id) => ['calendar', 'tasks', 'rewards', 'notes', 'schedule'].includes(id));
+  savesAll();
+  await drag('calendar', 'rewards');
+  const first = ['tasks', 'rewards', 'calendar', 'notes', 'schedule'];
+  assert.deepEqual([inGroup(await hands.saved()), await groupOrder('tasks')], [first, first]);
+  await hands.told('settings.modulesOrderSaved');
+  await drag('schedule', 'rewards');
+  const second = ['tasks', 'schedule', 'rewards', 'calendar', 'notes'];
+  assert.deepEqual([inGroup(await hands.saved()), await groupOrder('tasks')], [second, second]);
+  await hands.told('settings.modulesOrderSaved');
+
+  await sheet.hold('/preferences');
+  await sheet.click(hides('health'));
+  await sheet.until('the hiding is on its way', () => /** @type {any} */ (window).__settingsHeld() === 1);
+  await drag('tasks', 'rewards');
+  assert.deepEqual([await groupOrder('tasks'), await sheet.heldCount()], [second, 1]);
+  await sheet.release();
+  assert.deepEqual(inGroup(await hands.saved()), second);
+  await hands.told('settings.modulesSaved');
+  await hands.quiet();
+  assert.deepEqual(sheet.takeWrites(), []);
+});
+
 test('my three places below: each module once, a change saves all three, a failure keeps them usable', async () => {
   await openNavigation({ mobile_nav_order: ['notes', 'tasks', 'calendar'], hidden_modules: ['contacts'] });
   assert.deepEqual(await slots(), ['notes', 'tasks', 'calendar']);
@@ -298,6 +443,7 @@ test('without my settings the navigation shows no rows, only a retry (#790)', as
   sheet.answer('GET /preferences', { data: PREFERENCES });
   await sheet.click('.settings-leaf [role="alert"] button, .settings-retry-state button');
   await sheet.until('the rows came', () => document.querySelector('#module-toggles'));
+  await iconsStand();
 });
 
 // ------------------------------------------------------------------ active: what the household has

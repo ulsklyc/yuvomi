@@ -28,6 +28,7 @@ import {
   hiddenModuleIds,
   mobilePlaces,
   moveRow,
+  restoreHidden,
   setHidden,
   shownOrder,
   stepRow,
@@ -45,9 +46,8 @@ const saveFailed = (error: unknown) => showToast(errorSentence(error, 'settings.
  * Zeichnet das Blatt und haelt es am Leben, bis es neu geladen wird.
  *
  * @param unrendered Order-Ids, die gespeichert sind, hier aber keine Zeile haben (buildOrderPayload)
- * @param reload laedt den gespeicherten Stand und baut das Blatt neu
  */
-function showNavigation(container: HTMLElement, preferences: Preferences, rows: NavigationRow[], unrendered: string[], reload: () => Promise<void>) {
+function showNavigation(container: HTMLElement, preferences: Preferences, rows: NavigationRow[], unrendered: string[]) {
   const state: NavigationState = {
     rows,
     mobile: mobilePlaces(preferences.mobile_nav_order, rows),
@@ -79,6 +79,14 @@ function showNavigation(container: HTMLElement, preferences: Preferences, rows: 
     await saving;
   };
 
+  /** Die Plaetze, wie sie gespeichert sind, und die eine Wahl, die noch auf ihr Speichern wartet. */
+  let storedPlaces = state.mobile;
+  let chosen: { index: number; orderId: string } | null = null;
+  const placesStored = (order: string[]) => {
+    storedPlaces = order;
+    setMobileNavOrder(order);
+  };
+
   /**
    * Speichert Reihenfolge und Ausblendungen, wie sie dastehen. Die drei Plaetze fahren mit, wenn ein
    * Ausblenden sie verschoben hat: was die Leiste zeigt, ist, was gespeichert wird.
@@ -92,7 +100,7 @@ function showNavigation(container: HTMLElement, preferences: Preferences, rows: 
     const saved = (await savePreferences(payload))?.data;
     setHiddenModules(saved?.hidden_modules ?? payload.hidden_modules);
     setModuleOrder(saved?.module_order ?? payload.module_order);
-    if ('mobile_nav_order' in payload) setMobileNavOrder(saved?.mobile_nav_order ?? payload.mobile_nav_order);
+    if ('mobile_nav_order' in payload) placesStored(saved?.mobile_nav_order ?? payload.mobile_nav_order);
   };
 
   /**
@@ -132,10 +140,14 @@ function showNavigation(container: HTMLElement, preferences: Preferences, rows: 
    *
    * Der Schalter wird waehrend des Speicherns NICHT `disabled`: ein deaktiviertes Element gibt den
    * Fokus ab. `aria-busy` sagt der Hilfstechnik, dass geschrieben wird; ein zweiter Tipp geht zurueck.
+   *
+   * Scheitert das Speichern, geht der Stand zurueck wie beim Sortieren, ohne dass das Blatt neu gebaut
+   * wird: wer inzwischen einen Platz gewaehlt hat, wartet mit seiner Wahl an DIESEM Blatt.
    */
   function hide(id: string, shown: boolean) {
     if (state.busyId) { paint(); return; }
     const before = state.mobile;
+    const hiddenBefore = hiddenModuleIds(state.rows);
     setHidden(state.rows, id, !shown);
     state.mobile = mobilePlaces(state.mobile, state.rows);
     state.busyId = id;
@@ -151,8 +163,11 @@ function showNavigation(container: HTMLElement, preferences: Preferences, rows: 
           module: state.rows.find((row) => row.orderId === state.mobile[moved])?.label ?? t('settings.mobileNavigationEmptyOption'),
         }), 'success');
       } catch (error) {
+        restoreHidden(state.rows, hiddenBefore);
+        state.mobile = mobilePlaces(storedPlaces.map((stored, slot) => (chosen?.index === slot ? chosen.orderId : stored)), state.rows);
+        state.busyId = null;
+        paint();
         saveFailed(error);
-        await reload();
       }
     });
   }
@@ -160,18 +175,20 @@ function showNavigation(container: HTMLElement, preferences: Preferences, rows: 
   function place(index: number, orderId: string) {
     state.mobile = state.mobile.map((id, slot) => (slot === index ? orderId : id));
     state.savingPlaces = true;
+    chosen = { index, orderId };
     paint();
     void inTurn(async () => {
       const payload = buildMobileNavigationPayload(state.mobile);
       try {
         const saved = (await savePreferences(payload))?.data?.mobile_nav_order ?? payload.mobile_nav_order;
-        setMobileNavOrder(saved);
+        placesStored(saved);
         state.mobile = mobilePlaces(saved, state.rows);
         showToast(t('settings.mobileNavigationSaved'), 'success');
       } catch (error) {
         saveFailed(error);
       }
       state.savingPlaces = false;
+      chosen = null;
       paint();
     });
   }
@@ -199,7 +216,6 @@ export async function render(container: HTMLElement, { user }: SettingsRenderPar
     getPreferences(),
     user?.role === 'admin' ? api.get('/modules?admin=1') : Promise.resolve({ data: [] }),
   ]);
-  const reload = () => render(container, { user });
   navSortables.clear();
 
   /* OHNE PRAEFERENZEN WIRD HIER NICHT GERENDERT (Codex-Review zu PR #790).
@@ -214,7 +230,7 @@ export async function render(container: HTMLElement, { user }: SettingsRenderPar
   if (preferencesResult.status !== 'fulfilled' || !preferencesResult.value) {
     draw(container, html`${createRetryState({
       message: loadErrorSentence((preferencesResult as PromiseRejectedResult).reason) ?? t('common.errorGeneric'),
-      onRetry: reload,
+      onRetry: () => render(container, { user }),
     })}`);
     return;
   }
@@ -227,5 +243,5 @@ export async function render(container: HTMLElement, { user }: SettingsRenderPar
    * duerfte sie deshalb erst recht nicht aus seiner Reihenfolge streichen. */
   const known = new Set(expandModuleOrder(rows.map((row) => row.orderId)));
   const unrendered = (Array.isArray(preferences.module_order) ? preferences.module_order : []).filter((id) => !known.has(id));
-  showNavigation(container, preferences, rows, unrendered, reload);
+  showNavigation(container, preferences, rows, unrendered);
 }

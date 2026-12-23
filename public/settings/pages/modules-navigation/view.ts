@@ -40,6 +40,10 @@ type RowPosition = { index: number; total: number } | null;
 /** Ein String-Baustein als Knoten, die stehen bleiben, solange sich `key` nicht aendert. */
 const kept = (key: unknown[], markup: () => string) => guard(key, () => elementsOf(html`${foreign(markup())}`));
 const moduleIcon = (icon: string) => kept([icon], () => moduleIconHTML(icon));
+/* Die festen Zeichen auf demselben Weg: `render()` von lit zeichnet keine Lucide-Platzhalter aus, das tut
+ * erst die Shell nach dem Oeffnen. Nach "Erneut versuchen" kommt sie nicht vorbei, und Griff wie Pfeil blieben leer. */
+const grip = () => kept([], () => '<i data-lucide="grip-vertical" class="icon-md" aria-hidden="true"></i>');
+const chevron = () => kept([], () => '<i data-lucide="chevron-down" class="settings-disclosure__icon" aria-hidden="true"></i>');
 
 /** Das Label des Griffs: Objekt und Position, wie im Einkauf und in den Verwaltern. */
 function handleLabel(name: string, index: number, total: number) {
@@ -66,7 +70,7 @@ function rowEnd(row: NavigationRow, position: RowPosition): Markup {
     return html`
       <span class="row-action settings-module-row__slot" aria-hidden="true"></span>
       <span class="row-action list-row__drag settings-module-row__handle settings-module-row__slot" aria-hidden="true">
-        <i data-lucide="grip-vertical" class="icon-md"></i>
+        ${kept([], () => '<i data-lucide="grip-vertical" class="icon-md"></i>')}
       </span>`;
   }
   const { index, total } = position;
@@ -82,7 +86,7 @@ function rowEnd(row: NavigationRow, position: RowPosition): Markup {
       <button type="button" class="row-action list-row__drag settings-module-row__handle" data-module-handle
               aria-label="${handleLabel(row.label, index, total)}" title="${t('shopping.reorderHandleHint')}"
               aria-keyshortcuts="ArrowUp ArrowDown">
-        <i data-lucide="grip-vertical" class="icon-md" aria-hidden="true"></i>
+        ${grip()}
       </button>`;
 }
 
@@ -180,7 +184,7 @@ function kitchenRow(row: NavigationRow, position: RowPosition, state: Navigation
         </div>
         <button type="button" class="settings-disclosure__trigger settings-module-kitchen__trigger" aria-expanded="false" data-kitchen-expand>
           <span>${t('settings.kitchenActiveCount', { count: row.enabledChildren })}</span>
-          <i data-lucide="chevron-down" class="settings-disclosure__icon" aria-hidden="true"></i>
+          ${chevron()}
         </button>
         <div class="settings-disclosure__panel settings-module-kitchen__children" data-kitchen-children hidden>
           ${row.children!.map((child) => html`
