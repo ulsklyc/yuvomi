@@ -8,7 +8,7 @@ import { html, nothing } from 'lit-html';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { appPageFrame, listSectionFrame, pageActionsFrame, pageBodyFrame, pageHeaderFrame, pageTitleFrame } from '/utils/page-frame.ts';
 import { pageColumnsFrame } from '/utils/page-columns-frame.ts';
-import { pageToolsMenuHtml, installPopoverMenus } from '/utils/popover-menu.js';
+import { pageToolsMenuHtml, installPopoverMenus } from '/utils/popover-menu.ts';
 import { state, wasteState } from './state.ts';
 import { READ_SAFE_ACTIONS, readOnly, typeById } from './common.ts';
 import { renderUpcoming } from './views/upcoming.ts';

@@ -451,6 +451,7 @@ const SIGN_IN_SESSION_REFUSALS = {
 const BROWSER_SESSION_REFUSALS = {
   signInChanges: { error: 'Only a signed-in browser session can read sign-in changes.', code: 403, reason: 'browser_session_required' },
   logoutOthers: { error: 'Only a signed-in browser session can sign out other sessions.', code: 403, reason: 'browser_session_required' },
+  createApiToken: { error: 'Only a signed-in browser session can create API tokens.', code: 403, reason: 'browser_session_required' },
   signOutMember: { error: 'Only a signed-in browser session can sign out a member.', code: 403, reason: 'browser_session_required' },
 };
 

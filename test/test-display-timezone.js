@@ -36,8 +36,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { pageSource } from './page-files.js';
-import { appSources } from './app-sources.js';
+import { pageSource, routerSource } from './page-files.js';
+import { appSourceAsJs, appSources } from './app-sources.js';
 
 const tz = await import('../public/shared/timezone.ts');
 test('explicit recorded zone retains fold offset and rejects a missing local hour', () => {
@@ -285,10 +285,13 @@ function withoutComments(text) {
     .join('\n');
 }
 
-const SOURCES = appSources().map((file) => path.join(PUBLIC, file)).map((file) => {
-  const text = readFileSync(file, 'utf8');
-  return { file, rel: path.relative(PUBLIC, file), text, code: withoutComments(text) };
-});
+const SOURCES = appSources().map((rel) => ({
+  file: path.join(PUBLIC, rel),
+  rel: rel.split('/').join(path.sep),
+  text: readFileSync(path.join(PUBLIC, rel), 'utf8'),
+  // Ohne Typen: ein Parameter `timeZone: string | null` ist kein Formatter.
+  code: withoutComments(appSourceAsJs(rel)),
+}));
 
 test('der Guard sieht ueberhaupt Dateien - sonst waere er gruen und blind', () => {
   assert.ok(SOURCES.length > 50, `nur ${SOURCES.length} Dateien gefunden`);
@@ -509,7 +512,7 @@ test('der Kalender liest Tag und Uhrzeit eines Termins ueber die Anzeigezone', (
 });
 
 test('die Haushaltszone wird beim Laden und beim Umstellen gespiegelt', () => {
-  const router = SOURCES.find((s) => s.rel === 'router.js').text;
+  const router = routerSource();
   assert.match(router, /setDisplayTimeZone\(res\?\.data\?\.timezone/,
     'router.js spiegelt die Zone nicht aus /preferences');
   // Bewusst `timezone`, nicht `timezone_effective`: letzteres ist nie leer und
@@ -520,7 +523,7 @@ test('die Haushaltszone wird beim Laden und beim Umstellen gespiegelt', () => {
   assert.match(router, /addEventListener\('timezone-changed'/,
     'router.js zeichnet nach einem Zonenwechsel nicht neu');
 
-  const settings = SOURCES.find((s) => s.rel === path.join('settings', 'pages', 'personal-appearance.js')).text;
+  const settings = SOURCES.find((s) => s.rel === path.join('settings', 'pages', 'personal-appearance.ts')).text;
   assert.match(settings, /setDisplayTimeZone\(/, 'die Settings-Seite spiegelt die Zone nicht');
   assert.match(settings, /dispatchEvent\(new CustomEvent\('timezone-changed'/,
     'ein Zonenwechsel loest kein Neuzeichnen aus');

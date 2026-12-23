@@ -1,7 +1,7 @@
 /** The same interval and toggle controls for ordinary entries and transfers. */
 import { t } from '/i18n.js';
 import { formSwitchRowHtml } from '/components/toggle-row.ts';
-import { intervalUnitLabel } from '/rrule-ui.js';
+import { intervalUnitLabel } from '/rrule-ui.ts';
 import { MAX_INTERVAL_COUNT } from '/shared/budget-recurrence.ts';
 
 /** Ein Schalter der Budget-Dialoge: die Schalterzeile der Moduldialoge (R23, D8). */

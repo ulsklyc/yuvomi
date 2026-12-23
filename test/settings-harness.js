@@ -22,6 +22,11 @@
  * fields of the account (`sso_only`). The server still answers as the admin: a
  * case about what a member may READ belongs to the server tests.
  *
+ * THE SOFT WAY (`update`) does what the router does inside one module
+ * (public/utils/router-navigate.js): write the history entry, await update(),
+ * and if it took the change, set the scroll port: to the top, or on the way back
+ * to where the entry was left.
+ *
  * AN ANSWER CAN BE HELD BACK (`hold`), so that a case sees the frame while a
  * sheet loads: the request waits in the page until `release()`.
  */
@@ -30,6 +35,12 @@ import { openComponentPage } from './component-harness.js';
 
 export const SETTINGS_PAGE = '/pages/settings/index.js';
 const ROOT_ID = 'component-root';
+
+/** The window of the desktop frame, and the same one too low for the whole sidebar. */
+export const DESKTOP = { width: 1280, height: 900, deviceScaleFactor: 1, isMobile: false, hasTouch: false };
+export const SHORT = { ...DESKTOP, height: 560 };
+/** Between the phone and the split: the head is off, the breadcrumb leads back. */
+export const NARROW = { ...DESKTOP, width: 900 };
 
 /**
  * Opens the one page the cases of a suite share.
@@ -43,6 +54,22 @@ export async function openSettingsPage(harness, { device = 'desktop', locale = '
   const styles = [...await appStylesheets(harness.baseUrl), '/styles/settings.css'];
   const components = await openComponentPage(harness, { device, locale, styles });
   const { page } = components;
+  // Two pages stand side by side (desktop, phone), and a page behind another runs no
+  // animation frames: the frame's reveal and every waitForFunction (polling 'raf' by
+  // default) would stand still. Bringing the page to the front for each draw left it
+  // hidden now and then, and the suite hung (22 Dec 2026). So both count as in front.
+  await page.emulateFocusedPage(true);
+  // Under everything a case puts over fetch (hold), so that no release() takes it away.
+  await page.evaluate(() => {
+    const win = /** @type {any} */ (window);
+    win.__settingsReads = [];
+    const real = window.fetch;
+    window.fetch = (input, init) => {
+      const url = new URL(input instanceof Request ? input.url : String(input), location.origin);
+      win.__settingsReads.push(`${init?.method ?? 'GET'} ${url.pathname}`);
+      return real(input, init);
+    };
+  });
 
   return {
     page,
@@ -51,13 +78,13 @@ export async function openSettingsPage(harness, { device = 'desktop', locale = '
     /**
      * Draws the settings page at `path` and waits until the frame stands.
      * @param {string} path e.g. '/settings' or '/settings/personal/appearance?option=...'
-     * @param {{ role?: string, user?: Record<string, unknown>, disabledModules?: string[], waitFor?: string }} [opts]
-     *   `waitFor`: a selector the draw waits for (default: the frame itself)
+     * @param {{ role?: string, user?: Record<string, unknown> | null, disabledModules?: string[], state?: unknown, waitFor?: string | null }} [opts]
+     *   `user`: fields to override, or null for a render without an account;
+     *   `state`: the history entry the page finds;
+     *   `waitFor`: a selector the draw waits for (default: the frame itself), or null
+     *   for an address that draws nothing because it leads on
      */
-    async draw(path, { role, user = {}, disabledModules = [], waitFor = '.settings-shell' } = {}) {
-      // A background tab runs no animation frames: the frame's reveal and every
-      // waitForFunction (polling 'raf' by default) would stand still there.
-      await page.bringToFront();
+    async draw(path, { role, user = {}, disabledModules = [], state = null, waitFor = '.settings-shell' } = {}) {
       const rejected = await page.evaluate(`(async () => {
         const root = document.getElementById(${JSON.stringify(ROOT_ID)});
         root.replaceChildren();
@@ -72,11 +99,16 @@ export async function openSettingsPage(harness, { device = 'desktop', locale = '
           for (const [name, register] of Object.entries(shell)) if (/^register[A-Z]/.test(name)) register(standIn);
         }
         const { auth } = await import('/api.js');
-        const user = { ...((await auth.me())?.user ?? {}), ...${JSON.stringify(user)} };
+        const given = ${JSON.stringify(user)};
+        // Asked once per page: the server allows 300 requests a minute, and a suite draws often.
+        window.__settingsMe ??= given && await auth.me();
+        const user = given && { ...(window.__settingsMe?.user ?? {}), ...given };
         const role = ${JSON.stringify(role ?? null)};
-        if (role) user.role = role;
-        history.replaceState(history.state, '', ${JSON.stringify(path)});
+        if (user && role) user.role = role;
+        window.__settingsUser = user;
+        history.replaceState(${JSON.stringify(state)}, '', ${JSON.stringify(path)});
         const mod = await import(${JSON.stringify(SETTINGS_PAGE)});
+        window.__settingsReads = [];
         try {
           await mod.render(root, { user });
           return null;
@@ -85,7 +117,41 @@ export async function openSettingsPage(harness, { device = 'desktop', locale = '
         }
       })()`);
       if (rejected !== null) throw new Error(`render() rejected: ${rejected}`);
-      await page.waitForSelector(`#${ROOT_ID} ${waitFor}`, { timeout: 10_000 });
+      // A redirect hands over to the router in the next macrotask.
+      if (waitFor === null) await page.evaluate(() => new Promise((resolve) => { setTimeout(resolve, 0); }));
+      else await page.waitForSelector(`#${ROOT_ID} ${waitFor}`, { timeout: 10_000 });
+    },
+
+    /**
+     * Changes the address inside the settings the way the router does it. Returns
+     * what update() answered: false hands the address back for a full render.
+     * @param {string} path
+     * @param {{ scrollTo?: number }} [opts] the height the router restores on the
+     *   way back; a new entry starts at the top
+     */
+    async update(path, { scrollTo = 0 } = {}) {
+      return /** @type {Promise<unknown>} */ (page.evaluate(`(async () => {
+        const target = ${JSON.stringify(path)};
+        const mod = await import(${JSON.stringify(SETTINGS_PAGE)});
+        history.pushState({ path: target }, '', target);
+        const [base, search] = target.split('?');
+        const handled = await mod.update({ user: window.__settingsUser, path: base, query: new URLSearchParams(search ?? '') });
+        if (handled) window.scrollTo({ top: ${JSON.stringify(scrollTo)}, behavior: 'instant' });
+        return handled;
+      })()`));
+    },
+
+    /** The API requests that left since render() began, as `METHOD /api/v1/...`. */
+    async reads() {
+      return /** @type {Promise<string[]>} */ (page.evaluate('window.__settingsReads ?? []'));
+    },
+
+    /**
+     * Answers `method pathname` with `body` until `clear()` (test/component-harness.js).
+     * @param {string} method @param {string} pathname @param {unknown} body @param {number} [status]
+     */
+    stub(method, pathname, body, status) {
+      components.stub(method, pathname, body, status);
     },
 
     /** The navigate() calls since the last draw, as `[path, pushState]`. */
@@ -160,4 +226,36 @@ export async function openSettingsPage(harness, { device = 'desktop', locale = '
 async function appStylesheets(baseUrl) {
   const html = await (await fetch(`${baseUrl}/`)).text();
   return [...html.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map((m) => m[1]);
+}
+
+/** What a custom property of the app resolves to where it is used, e.g. '--color-accent' as a colour. */
+/** @param {Awaited<ReturnType<typeof openSettingsPage>>} frame @param {'color' | 'fontSize' | 'width'} property @param {string} token */
+export function tokenValue(frame, property, token) {
+  return frame.page.evaluate((prop, name) => {
+    const probe = document.createElement('span');
+    probe.style.display = 'inline-block';
+    probe.style[/** @type {'color'} */ (prop)] = `var(${name})`;
+    document.querySelector('.settings-page')?.append(probe);
+    const value = getComputedStyle(probe)[/** @type {'color'} */ (prop)];
+    probe.remove();
+    return value;
+  }, property, token);
+}
+
+/**
+ * Where `selector` comes to rest after a jump. The page scrolls smoothly (reset.css), and
+ * on a loaded machine the motion pauses: standing still is no sign that it is over. So this
+ * waits for the place a jump leads to, right below the head, and reads what there is.
+ * @param {Awaited<ReturnType<typeof openSettingsPage>>} frame @param {string} selector
+ */
+export async function restBelowHead(frame, selector) {
+  await frame.page.waitForFunction((sel) => {
+    const top = document.querySelector(sel)?.getBoundingClientRect().top ?? NaN;
+    const head = document.querySelector('.page-toolbar')?.getBoundingClientRect().bottom ?? NaN;
+    return top >= head && top < head + 60;
+  }, { polling: 50, timeout: 5000 }, selector).catch(() => {});
+  return frame.page.evaluate((sel) => ({
+    top: document.querySelector(sel)?.getBoundingClientRect().top ?? NaN,
+    head: document.querySelector('.page-toolbar')?.getBoundingClientRect().bottom ?? NaN,
+  }), selector);
 }

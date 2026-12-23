@@ -56,7 +56,7 @@ import { api } from '/api.js';
 import { selectModal } from '/components/modal.js';
 import { refreshKitchenBadges } from '/utils/kitchen-tabs.ts';
 import { mayWritePath } from '/utils/module-access.ts';
-import { errorSentence } from '/utils/friendly-error.js';
+import { errorSentence } from '/utils/friendly-error.ts';
 
 type MissingShoppingListOptions = { beforeLeave?: (() => void) | null };
 

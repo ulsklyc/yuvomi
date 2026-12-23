@@ -2,9 +2,9 @@
  * Part of the tasks page; the entry and the order of the layers: tasks/index.ts.
  */
 
-import { navModuleAccess } from '/permissions.js';
-import { isNavModuleReadOnly } from '/permissions.js';
-import { canEditTaskDefinition as canEditTaskDefinitionFor } from '/utils/task-fields.js';
+import { navModuleAccess } from '/permissions.ts';
+import { isNavModuleReadOnly } from '/permissions.ts';
+import { canEditTaskDefinition as canEditTaskDefinitionFor } from '/utils/task-fields.ts';
 import { state } from './state.ts';
 import type { Task } from './types.ts';
 

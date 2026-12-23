@@ -82,7 +82,7 @@
 //
 // Schluessel und Route stehen als Literale da und nicht als Import: dieses
 // Skript laeuft als klassisches <script> im <head>, vor jedem Modul. Die eine
-// Quelle bleibt `utils/wall-mode.js`; dass die beiden nicht auseinanderlaufen,
+// Quelle bleibt `utils/wall-mode.ts`; dass die beiden nicht auseinanderlaufen,
 // haelt ein Guard in test-frontend-audit.js.
 //
 // DIE NACHT FRAGT DIESELBE FUNKTION WIE DER ROUTER (#2234). Bis dahin stand

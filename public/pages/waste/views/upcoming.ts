@@ -9,7 +9,7 @@ import { html, nothing } from 'lit-html';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { todayKey } from '/shared/date.ts';
-import { renderSkeletonList } from '/utils/skeleton.js';
+import { renderSkeletonList } from '/utils/skeleton.ts';
 import { emptyStateHTML } from '/utils/empty-state.ts';
 import { redrawList } from '/utils/list-motion.ts';
 import { pickupWhenLabel } from '../dates.ts';

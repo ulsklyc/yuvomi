@@ -2,7 +2,7 @@
  * Part of the pantry page; the entry and the order of the layers: pantry/index.ts.
  */
 
-import { wireSwipeRows, maybeShowSwipeHint } from '/utils/swipe-row.js';
+import { wireSwipeRows, maybeShowSwipeHint } from '/utils/swipe-row.ts';
 import { state } from './state.ts';
 import { readOnly, READ_SAFE_ACTIONS } from './common.ts';
 import { sendToShopping } from './to-shopping.ts';

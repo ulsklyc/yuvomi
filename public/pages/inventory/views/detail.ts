@@ -6,7 +6,7 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { refocusAfterRender } from '/components/modal.js';
-import { openDetailView, closeDetailView } from '/components/detail-view.js';
+import { openDetailView, closeDetailView } from '/components/detail-view.ts';
 import { draw } from '/utils/lit-draw.ts';
 import { state } from '../state.ts';
 import { mayChangeItem } from '../common.ts';
@@ -97,7 +97,7 @@ export async function openItemDetail(item: InventoryItem, { pane = null, signal 
     pane: pane ?? undefined,
     sections: renderItemDetail(item, history, onDoneTrackedDate, historyLoadFailed),
     // OHNE SCHREIBRECHT WEDER „LOESCHEN" NOCH „BEARBEITEN": `openDetailView`
-    // baut beide nur, wenn der Schluessel steht (detail-view.js) - weglassen
+    // baut beide nur, wenn der Schluessel steht (detail-view.ts) - weglassen
     // ist die ganze Antwort, die Leseansicht bleibt vollstaendig.
     actions: ro ? [] : [{
       id: 'inventory-detail-delete',
@@ -114,7 +114,7 @@ export async function openItemDetail(item: InventoryItem, { pane = null, signal 
     edit: ro ? undefined : {
       label: t('common.edit'),
       title: t('inventory.editItem'),
-      // Bearbeiten steht als Hauptaktion unten (detail-view.js,
+      // Bearbeiten steht als Hauptaktion unten (detail-view.ts,
       // withPrimaryEdit); Loeschen bleibt zurueckgenommen am Anfang und fragt
       // weiter nach (removeItem), wie im Kalender (#1460, #1463).
       mount: (panel: HTMLElement, editPane: HTMLElement) => {
@@ -122,7 +122,7 @@ export async function openItemDetail(item: InventoryItem, { pane = null, signal 
         draw(editPane, form.view, 'beforeend');
         form.wire(panel);
       },
-      // Aus der Detailspalte: das regulaere Formular-Modal (detail-view.js,
+      // Aus der Detailspalte: das regulaere Formular-Modal (detail-view.ts,
       // openInPane) - dasselbe Formular, das „Neu" oeffnet.
       standalone: () => openItemModal('edit', item),
     },

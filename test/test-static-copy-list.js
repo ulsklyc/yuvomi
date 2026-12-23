@@ -107,7 +107,7 @@ test('jeder Verweis von index.html und offline.html ausser Modulen zeigt auf ein
  * daneben ist entweder ein klassisches Skript (CLASSIC_SCRIPTS) oder gehoert
  * als .ts in einen Ordner.
  */
-const TOP_LEVEL_JS_PENDING = ['nav-icons.js', 'permissions.js', 'push.js', 'reminders.js', 'router.js', 'rrule-ui.js', 'sw-register.js'];
+const TOP_LEVEL_JS_PENDING = ['router.js'];
 
 test('die klassischen Skripte: eine Liste fuer Typpruefung, HTML-Seiten, Kopierliste und die oberste Ebene', () => {
   /** @param {string} rel */

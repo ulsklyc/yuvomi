@@ -60,8 +60,8 @@ before(async () => {
 <html lang="en"><head><meta charset="utf-8">${LIT_IMPORT_MAP}<link rel="stylesheet" href="/styles/tokens.css"></head>
 <body><main id="c"></main><script type="module">
   import { initI18n } from '/i18n.js';
-  import { setPermissions } from '/permissions.js';
-  import '/components/datepicker.js';
+  import { setPermissions } from '/permissions.ts';
+  import '/components/datepicker/index.ts';
   await initI18n();
   setPermissions({ admin: false, modules: { budget: 'write' }, widgets: {}, capabilities: {} });
   const { render } = await import('/pages/budget/index.ts');
@@ -71,8 +71,8 @@ before(async () => {
   // showToast ist ein Modul (utils/toast-show.js); die Sonde liest Rueckmeldungen
   // aber an ihrem window.yuvomi.showToast-Stub - derselbe Weg wie im Loader
   // (test-browser-loader.mjs), der Rest des Moduls bleibt echt (?echt).
-  app.get('/utils/toast-show.js', (/** @type {any} */ req, /** @type {any} */ res, /** @type {any} */ next) => (req.query.echt === undefined
-    ? res.type('text/javascript').send(`export * from '/utils/toast-show.js?echt';
+  app.get('/utils/toast-show.ts', (/** @type {any} */ req, /** @type {any} */ res, /** @type {any} */ next) => (req.query.echt === undefined
+    ? res.type('text/javascript').send(`export * from '/utils/toast-show.ts?echt';
 export const showToast = (...args) => window.yuvomi?.showToast?.(...args);`)
     : next()));
   app.use(serveTs(PUBLIC));

@@ -61,7 +61,7 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
 import { eachRule } from './css-rules.js';
-import { pageSourceFiles, pageSource } from './page-files.js';
+import { componentSource, pageSourceFiles, pageSource } from './page-files.js';
 import { appSources } from './app-sources.js';
 
 const REPO = fileURLToPath(new URL('..', import.meta.url));
@@ -735,12 +735,12 @@ export function scanFooterIconDelete(src) {
  * Benannte Ausnahmen (AUSWAHL aus einer Menge, keine Einstellung - dieselbe
  * Grenze wie bei den Filterblaettern, Entscheidung 2026-09-26):
  *  - `api-token-scopes__cell`: Lesen/Schreiben je Modul in der Scope-Matrix
- *    eines API-Tokens (admin-api.js);
+ *    eines API-Tokens (admin-api.ts);
  *  - (bis R17 auch `reminder-preset`: die Standard-Erinnerungen sind seit E9
  *    `.filter-chip` mit `aria-pressed` und brauchen keine Ausnahme mehr - eine
  *    16px-Checkbox in einer Pille faellt wieder auf;)
  *  - `backfill-moved__`: Auswahl der verschobenen Termine im Nachtrag-Dialog
- *    samt "alle" (sync-calendar.js).
+ *    samt "alle" (sync-calendar.ts).
  */
 const SETTINGS_SELECTION = /class="(?:[^"]*\s)?(?:api-token-scopes__cell|backfill-moved__[\w-]+)(?:\s[^"]*)?"[^<]*$/;
 export function scanSettingsCheckbox(src, file) {
@@ -891,7 +891,7 @@ export function scanRowCheckbox(src) {
  * `indicator`). Die Bausteine selbst (sub-tabs.js, tablist.js, der Indikator)
  * zaehlen nicht. Kanon: utils/segment-indicator.js.
  */
-const SEGMENT_KIT = new Set(['public/utils/sub-tabs.js', 'public/utils/tablist.js', 'public/utils/segment-indicator.js']);
+const SEGMENT_KIT = new Set(['public/utils/sub-tabs.ts', 'public/utils/tablist.ts', 'public/utils/segment-indicator.ts']);
 const SEGMENT_CLASS = /(?:^|\s)(?:segmented|sub-tabs-bar|group-toggle|documents-view-toggle)(?=\s|$)/;
 export function scanSegmentIndicator(src, file = '') {
   if (SEGMENT_KIT.has(file)) return [];
@@ -971,7 +971,7 @@ export function scanSearchWidth(css, classes) {
  * utils/sheet-drag.js.
  */
 export function scanSheetDrag(src, file = '') {
-  if (file === 'public/utils/sheet-drag.js') return [];
+  if (file === 'public/utils/sheet-drag.ts') return [];
   const found = [];
   const re = /\b(\w*(?:[Ss]heet|[Pp]anel))\.addEventListener\(\s*['"](touch(?:start|move|end|cancel))['"]/g;
   let m;
@@ -990,10 +990,10 @@ export function scanSheetDrag(src, file = '') {
  * noch Datumsformat der Einstellungen. Gezaehlt wird das Template
  * (`<input ... type="date">`) und die DOM-API (`.type = 'date'`,
  * `setAttribute('type', 'date')`). Kanon: `<yuvomi-datepicker type="date">`
- * (components/datepicker.js), der das native Feld intern selbst verwaltet.
+ * (components/datepicker/), der das native Feld intern selbst verwaltet.
  */
 export function scanNativeDate(src, file = '') {
-  if (file === 'public/components/datepicker.js') return [];
+  if (file.startsWith('public/components/datepicker/')) return [];
   const found = [];
   const re = /<input\b[^>]*\btype=(["'])date\1[^>]*>|\.type\s*=\s*(["'])date\2|setAttribute\(\s*(["'])type\3\s*,\s*(["'])date\4\s*\)/g;
   let m;
@@ -1115,7 +1115,7 @@ export function scanPrimaryDisabled(src) {
  * einem rohen `<fieldset>` (Aufteilung-Teilnehmende bis R24).
  */
 export function scanPeopleCheckbox(src, file = '') {
-  if (file === 'public/components/user-multi-select.js') return [];
+  if (file === 'public/components/user-multi-select.ts') return [];
   const found = [];
   const re = /<input\b[^>]*\btype="checkbox"[^>]*>/g;
   let m;
@@ -1570,7 +1570,7 @@ test('Scanner: settings-checkbox gilt nur in den Einstellungen und laesst den Sc
     <input type="checkbox" id="raw-after-selection">`;
   // Die Auswahl-Ausnahme gilt nur fuer die Checkbox IN ihrem Label - die rohe
   // Checkbox danach zaehlt wieder.
-  assert.deepEqual(scanSettingsCheckbox(src, 'public/settings/pages/x.js').map((f) => f.what),
+  assert.deepEqual(scanSettingsCheckbox(src, 'public/settings/pages/x.ts').map((f) => f.what),
     ["toggleRowHtml ohne control: 'switch'", 'id="raw"', 'class="js-default-reminder"', 'id="raw-after-selection"']);
   assert.deepEqual(scanSettingsCheckbox(src, 'public/pages/calendar.js'), []);
 });
@@ -1643,9 +1643,9 @@ test('Scanner: segment-indicator zaehlt Leisten minus Anschluesse und laesst die
     <div class="segmented__item is-active"></div>
     <div class="fasting-dial fasting-dial--segmented"></div>
     renderSubTabs(container, { semantics: 'nav', tabs, indicator: { key: 'health' } });
-    import { attachSegmentIndicator } from '/utils/segment-indicator.js';`;
+    import { attachSegmentIndicator } from '/utils/segment-indicator.ts';`;
   assert.deepEqual(scanSegmentIndicator(good, 'public/pages/x.js'), []);
-  assert.deepEqual(scanSegmentIndicator(bad, 'public/utils/sub-tabs.js'), [], 'der Baustein selbst zaehlt nicht');
+  assert.deepEqual(scanSegmentIndicator(bad, 'public/utils/sub-tabs.ts'), [], 'der Baustein selbst zaehlt nicht');
 });
 
 test('Scanner: search-width faengt Modulbreiten der Kopfsuche, nicht Aussehen und nicht Suchen ausserhalb des Kopfes', () => {
@@ -1678,7 +1678,7 @@ test('Scanner: native-date faengt das native Datumsfeld (Template und DOM) und l
     // <input type="date"> stand hier bis R14
     el.dataset.type = 'dates';`;
   assert.deepEqual(scanNativeDate(good, 'public/pages/x.js'), []);
-  assert.deepEqual(scanNativeDate(bad, 'public/components/datepicker.js'), [], 'der Baustein selbst zaehlt nicht');
+  assert.deepEqual(scanNativeDate(bad, 'public/components/datepicker/index.ts'), [], 'der Baustein selbst zaehlt nicht');
 });
 
 test('Scanner: native-color faengt das native Farbfeld (Template und DOM) und laesst den Baustein durch', () => {
@@ -1868,7 +1868,7 @@ test('Scanner: sheet-drag faengt Touch-Gesten an Blatt und Tafel ausserhalb des 
     panel.addEventListener('touchstart', (e) => {}, { passive: true });
     sheet.addEventListener("touchend", (e) => {});`;
   assert.equal(scanSheetDrag(bad, 'public/router.js').length, 2);
-  assert.deepEqual(scanSheetDrag(bad, 'public/utils/sheet-drag.js'), [], 'der Helfer selbst zaehlt nicht');
+  assert.deepEqual(scanSheetDrag(bad, 'public/utils/sheet-drag.ts'), [], 'der Helfer selbst zaehlt nicht');
   assert.deepEqual(scanSheetDrag(`rows.addEventListener('touchstart', f);\n// panel.addEventListener('touchmove', g)`, 'public/pages/x.js'), []);
 });
 
@@ -1876,7 +1876,7 @@ test('Scanner: sheet-drag faengt Touch-Gesten an Blatt und Tafel ausserhalb des 
 // Der Helfer der Zeilenaktion (utils/row-action.js)
 // ---------------------------------------------------------------------------
 
-const { rowActionHtml } = await import('../public/utils/row-action.js');
+const { rowActionHtml } = await import('../public/utils/row-action.ts');
 
 test('Scanner: row-endzone-order faengt den Griff vor dem Mehr-Knopf und die Aktion dahinter, laesst [Aktion][Mehr][Griff] durch', () => {
   const griffZuerst = '<div class="list-row__actions"><button class="row-action list-row__drag" aria-label="x"><i data-lucide="grip-vertical"></i></button>${rowMenuHtml({ id: \'m\', label: l, items })}</div>';
@@ -2106,12 +2106,12 @@ const PENDING = {
   // #2152: Tag-Verwalter und Abo-Verwalter fuehren Umbenennen und Loeschen im
   // Mehr-Knopf.
   'row-primary-count': {
-    'public/components/task-detail.js': 1,
+    'public/components/task-detail.ts': 1,
     'public/pages/documents/dialogs/viewer.ts': 1,
     'public/pages/documents/views/card.ts': 1,
     'public/pages/health/views/fasting.ts': 1,
     'public/pages/housekeeping/views/staff.ts': 1,
-    'public/settings/pages/personal-calendar-subscriptions.js': 1,
+    'public/settings/pages/personal-calendar-subscriptions.ts': 1,
   },
   // Leer seit R21: gegen den Stand davor rot gesehen (Rezeptzeile).
   'row-chevron-with-menu': {},
@@ -2129,14 +2129,14 @@ const PENDING = {
   // #2152: Tag-Verwalter, Abo-Verwalter, Familie (Mitglied entfernen,
   // Einladung widerrufen) ebenso.
   'row-danger-visible': {
-    'public/components/task-detail.js': 1,
+    'public/components/task-detail.ts': 1,
     'public/pages/contacts/dialogs/form-parts.ts': 1,
     'public/pages/health/dialogs/lab.ts': 1,
     'public/pages/health/dialogs/med.ts': 1,
     'public/pages/health/views/fasting.ts': 1,
-    'public/settings/pages/admin-api.js': 1,
-    'public/settings/pages/personal-calendar-subscriptions.js': 1,
-    'public/utils/ingredient-row.js': 1,
+    'public/settings/pages/admin-api.ts': 1,
+    'public/settings/pages/personal-calendar-subscriptions.ts': 1,
+    'public/utils/ingredient-row.ts': 1,
   },
   'search-field': {},
   'list-rows': {
@@ -2236,7 +2236,7 @@ const RULES = {
   'segment-indicator': { files: JS_PAGES, scan: (s, f) => scanSegmentIndicator(s, f), canon: '`attachSegmentIndicator(bar)` bzw. `renderSubTabs({ indicator })` (utils/segment-indicator.js)' },
   'search-width': { files: CSS.filter((f) => f.file !== 'public/styles/page-search.css'), scan: (s) => scanSearchWidth(s, HEAD_SEARCH), canon: '`--page-search-width` + Center-Slot (page-search.css), keine Modulbreite' },
   'sheet-drag': { files: JS, scan: (s, f) => scanSheetDrag(s, f), canon: '`wireSheetDrag()` (utils/sheet-drag.js)' },
-  'native-date': { files: JS, scan: (s, f) => scanNativeDate(s, f), canon: '`<yuvomi-datepicker type="date">` (components/datepicker.js)' },
+  'native-date': { files: JS, scan: (s, f) => scanNativeDate(s, f), canon: '`<yuvomi-datepicker type="date">` (components/datepicker/)' },
   'section-action': { files: JS, scan: (s) => scanSectionAction(s), canon: 'genau EINE `btn--secondary btn--sm` (Icon + Wort) im Abschnittskopf; Nebenaktionen hinter `popover-menu__trigger` mit `<modul>-section-tools` (DESIGN.md D5)' },
   'section-toolbar-create': { files: JS, scan: (s) => scanSectionToolbarCreate(s), canon: 'Erstell-Aktion im Abschnittskopf hinter `popover-menu__trigger`, kein nackter `btn--icon` mit Plus-Icon (DESIGN.md D5)' },
   'action-hook': { files: JS, scan: (s, f) => scanActionHook(s, importedSources(s, f, JS_BY_FILE)), canon: 'jedes `[data-action="x"]` im Listener hat ein `x` im Markup derselben Datei oder eines importierten Moduls (#2119)' },
@@ -2244,7 +2244,7 @@ const RULES = {
   'edit-autofocus': { files: JS, scan: (s) => scanEditAutofocus(s), canon: '`initialFocus: \'edit\'` an jedem Dialog, der auch bearbeitet (components/modal.js, R23 D13)' },
   'advanced-hint': { files: JS, scan: (s, f) => scanAdvancedHint(s, f), canon: '`advancedSection(html, { hint })` - "Weitere Angaben" nennt, was dahinter liegt (Inventar-Muster)' },
   'primary-disabled': { files: JS, scan: (s) => scanPrimaryDisabled(s), canon: 'Primaerknopf immer aktiv, Pruefung beim Absenden (`reportFieldErrors(constraintErrors(form))`)' },
-  'people-checkbox': { files: JS, scan: (s, f) => scanPeopleCheckbox(s, f), canon: '`renderUserMultiSelect()` (components/user-multi-select.js) statt nativer Kaestchen je Person' },
+  'people-checkbox': { files: JS, scan: (s, f) => scanPeopleCheckbox(s, f), canon: '`renderUserMultiSelect()` (components/user-multi-select.ts) statt nativer Kaestchen je Person' },
   'swatch-dialect': { files: JS, scan: (s, f) => scanSwatchDialect(s, f), canon: '`.color-swatch` aus `colorPickerHtml()` (utils/color-picker.js), keine eigene Swatch-Klasse je Modul' },
   // JS_PAGES: the action and its binding can stand in two parts of a folder page.
   'cta-hook': { files: JS_PAGES, scan: (s) => scanCtaHook(s), canon: 'eine Leerzustand-Aktion ohne `onClick` traegt einen Haken (`attrs: { \'data-action\' }`, `id`, Klasse), den die Datei bindet (#2210)' },
@@ -2428,7 +2428,7 @@ test('R22 D12: die Dialog-Fuesse der Gesundheit und ihres Einstellungsblatts tra
   // Gesundheit (Messung, Einnahme, Medikament, Befund, Training, Vorsorge,
   // Naehrwerte, Periode, Tag) und die Vorsorge-Art im Einstellungsblatt
   // schoben ihn noch je selbst weg.
-  const PAGES = /(pages\/health\/.+\.ts|settings\/pages\/modules-health\.js)$/;
+  const PAGES = /(pages\/health\/.+\.ts|settings\/pages\/modules-health\.ts)$/;
   const offenders = [];
   for (const { file, src } of JS) {
     if (!PAGES.test(file)) continue;
@@ -2439,7 +2439,7 @@ test('R22 D12: die Dialog-Fuesse der Gesundheit und ihres Einstellungsblatts tra
   }
   // The page is a folder since phase 4: its parts plus the settings sheet.
   assert.ok(JS.filter(({ file }) => PAGES.test(file)).length > 40, 'Vorbedingung: der Scanner sieht die Seite und das Einstellungsblatt');
-  assert.ok(JS.some(({ file }) => file.endsWith('settings/pages/modules-health.js')), 'Vorbedingung: das Einstellungsblatt');
+  assert.ok(JS.some(({ file }) => file.endsWith('settings/pages/modules-health.ts')), 'Vorbedingung: das Einstellungsblatt');
   assert.deepEqual(offenders, []);
 });
 
@@ -2637,7 +2637,7 @@ test('N3: der Ziehplatz ist ein leerer Schlitz, das Ziehbild deckend, die Kurve 
   const ghost = layout.find((r) => r.selector.trim() === '.sortable-ghost' && !r.at.length);
   assert.match(ghost.body, /opacity:\s*1\b/);
   assert.ok(layout.some((r) => r.selector.trim() === '.sortable-ghost > *' && /visibility:\s*hidden/.test(r.body)), 'der Inhalt des Platzes ist unsichtbar');
-  const sortable = readFileSync(join(PUBLIC, 'utils/sortable.js'), 'utf8');
+  const sortable = readFileSync(join(PUBLIC, 'utils/sortable.ts'), 'utf8');
   // onStart takes the event since Phase 3, P2 (rendererOwned records where the row was picked up).
   assert.match(sortable, /onStart\([^)]*\) \{\s*liftDragImage\(\);/, 'die Inline-0.8 von SortableJS wird zurueckgenommen');
   assert.match(sortable, /clone\.style\.opacity = ''/);
@@ -2916,7 +2916,7 @@ test('R24 G2-Belohnungen-P2-1: eine Anfrage traegt EINE sichtbare Handlung, nie 
 });
 
 test('R24 G5-Kontakte-P3-2 / G3-Rezepte-P3-3: Seltenes steht im Mehr-Menue des Fusses, mit Wort', () => {
-  const view = jsOf('public/components/detail-view.js');
+  const view = componentSource('detail-view');
   assert.match(view, /function footerMoreMenuEl\(actions, close\)/);
   assert.match(view, /if \(action\.more && folds\)/, 'nur falten, wenn daneben noch etwas steht');
   assert.match(pageSource('contacts'), /id: 'contact-detail-export',[\s\S]{0,200}more: true/);

@@ -360,7 +360,7 @@ test('Settings-Blätter wiederholen ihren eigenen Titel nicht als Unterüberschr
   for (const leaf of SETTINGS_LEAVES) {
     const label = normalize(translate(leaf.labelKey));
     for (const section of settingsSheetSections(leaf, null, { all: true })) {
-      const file = String(section.loader).match(/\/settings\/(pages\/[\w-]+\.js)/)?.[1];
+      const file = String(section.loader).match(/\/settings\/(pages\/[\w-]+\.(?:js|ts))/)?.[1];
       assert.ok(file, `${section.id}: Loader-Pfad nicht erkennbar`);
       seen += 1;
       const source = readFileSync(new URL(`../public/settings/${file}`, import.meta.url), 'utf8');

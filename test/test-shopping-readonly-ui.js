@@ -79,7 +79,7 @@ Object.defineProperty(MiniElement.prototype, 'classList', {
 const pillenSchicht = Object.assign(new MiniElement('div'), { dataset: {} });
 globalThis.document.getElementById = (id) => (id === 'bulk-pill-layer' ? pillenSchicht : null);
 
-const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
 const { __test: shopping } = await import('../public/pages/shopping/index.ts');
 const { __test: pantry } = await import('../public/pages/pantry/index.ts');
 

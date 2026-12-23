@@ -9,7 +9,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 
 import { eachRule } from './css-rules.js';
-import { pageSourceFiles } from './page-files.js';
+import { pageSourceFiles, routerSource } from './page-files.js';
 import {
   rememberScrollPosition,
   scrollPositionFor,
@@ -18,9 +18,9 @@ import {
   adoptEntryKey,
   captureScrollPorts,
   restoreScrollPorts,
-} from '../public/utils/scroll-restore.js';
+} from '../public/utils/scroll-restore.ts';
 
-const routerJs = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
+const routerJs = routerSource();
 const layoutCss = readFileSync(new URL('../public/styles/layout.css', import.meta.url), 'utf8');
 const glassCss = readFileSync(new URL('../public/styles/glass.css', import.meta.url), 'utf8');
 const tokensCss = readFileSync(new URL('../public/styles/tokens.css', import.meta.url), 'utf8');
@@ -324,7 +324,7 @@ test('the router resets the surviving scrollport on every navigation', () => {
   // navigate() steht seit #1657 in utils/router-navigate.js - dort faellt die
   // Entscheidung ueber das Scrollziel, renderPage() im Router setzt es um.
   assert.match(
-    readFileSync(new URL('../public/utils/router-navigate.js', import.meta.url), 'utf8'),
+    readFileSync(new URL('../public/utils/router-navigate.ts', import.meta.url), 'utf8'),
     /scrollPositionFor\(basePath, \{ restore: !pushState \}\)/,
     'die Richtung kommt aus pushState, nicht aus getDirection() - das ist die '
     + 'Slide-Richtung nach ROUTE_ORDER und auch bei Vorwärts-Taps oft "left"',

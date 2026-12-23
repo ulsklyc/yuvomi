@@ -107,7 +107,7 @@ export const REMINDER_ORIGINS = {
   cycle_period:           { titleKey: 'health.cycle.title',     url: '/health' },
   cycle_log_nudge:        { titleKey: 'health.cycle.title',     url: '/health' },
   // '/schedule/patterns', nicht bloss '/schedule' (S-10, UX-Audit): Schedule
-  // hat inzwischen einen Tab-Deep-Link (public/utils/schedule-tabs.js), anders
+  // hat inzwischen einen Tab-Deep-Link (public/utils/schedule-tabs.ts), anders
   // als die obige Budget-Begruendung das fuer Abonnements noch feststellt -
   // die Planung ist der Tab, auf dem sowohl die eigene Schicht (Heute-Karte)
   // als auch ihre Ausnahmen/Zusatzschichten stehen.

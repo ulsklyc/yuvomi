@@ -70,13 +70,13 @@ test('die geteilte Chip-Vokabel steht EINMAL, in filter-chip.css', () => {
 // --------------------------------------------------------
 
 test('Upload-Ziel nutzt die lesbare gemeinsame Formularsteuerung', () => {
-  const storageSettings = read('../public/settings/pages/documents-storage.js');
+  const storageSettings = read('../public/settings/pages/documents-storage.ts');
   assert.match(storageSettings, /select\.className\s*=\s*(['"])form-input\1/);
   assert.doesNotMatch(storageSettings, /select\.className\s*=\s*(['"])form-select\1/);
 });
 
 test('nicht konfigurierte Upload-Ziele sind nicht auswählbar', () => {
-  const storageSettings = read('../public/settings/pages/documents-storage.js');
+  const storageSettings = read('../public/settings/pages/documents-storage.ts');
   assert.match(storageSettings, /const availableBackends\s*=\s*new Set\(\[(['"])local\1\]\)/);
   assert.match(storageSettings, /data\.enabled\s*&&\s*data\.configured/);
   assert.match(storageSettings, /drive\.configured\s*&&\s*drive\.connected/);
@@ -84,7 +84,7 @@ test('nicht konfigurierte Upload-Ziele sind nicht auswählbar', () => {
 });
 
 test('R24 D4: der Auswahl-Dialog der Belege sperrt "Uebernehmen" nicht, ohne Wahl sagt er, was fehlt', () => {
-  const attach = read('../public/components/document-attach.js');
+  const attach = read('../public/components/document-attach.ts');
   assert.match(attach, /<button class="btn btn--primary" type="button" data-picker-confirm>/, 'nie gesperrt');
   assert.doesNotMatch(attach, /confirmEl\.disabled/);
   assert.match(attach, /if \(!selected\.size\) \{\s*reasonEl\.textContent = t\('documentAttach\.pickNone'\);\s*reasonEl\.hidden = false;/);
@@ -188,7 +188,7 @@ test('new folder-upload locale copy does not introduce em or en dashes', () => {
 // --------------------------------------------------------
 // Teilen ueber das Teilen-Menue des Geraets (D#1014)
 // --------------------------------------------------------
-import { SHAREABLE_MIME, isShareableMime, fileShareSupport } from '../public/utils/web-share.js';
+import { SHAREABLE_MIME, isShareableMime, fileShareSupport } from '../public/utils/web-share.ts';
 import { allowedPluralVariant } from './i18n-plural-keys.js';
 
 test('die Teilbarkeit eines Typs wohnt in web-share.js und ist eine Teilmenge der Upload-Typen', () => {
@@ -518,7 +518,7 @@ test('kaputte und geschuetzte Dateien enden in der Glyphe, Programmierfehler nic
 // Critique 2026-09-25, Entscheidungen 4 und 5 - Rollen, Kanon, Polish
 // --------------------------------------------------------
 
-const roving = await import('../public/utils/roving-toolbar.js').catch(() => null);
+const roving = await import('../public/utils/roving-toolbar.ts').catch(() => null);
 const LOCALES = readdirSync(resolve(HERE, '../public/locales')).filter((f) => f.endsWith('.json'));
 
 test('Kategorie und Ordner sagen in de.json, wofuer sie stehen', () => {
@@ -557,7 +557,7 @@ test('die rovende Symbolleiste: ein Einstieg, Pfeile laufen nur ueber sichtbare 
   // Sam: 3 Tab-Stopps je Dokument, 27 bei neun Dokumenten. Die Aktionsleiste
   // ist eine Symbolleiste mit rovingem tabindex (APG toolbar); dass die
   // Dokumentzeile sie traegt, misst test:documents-list.
-  assert.ok(roving, 'public/utils/roving-toolbar.js fehlt');
+  assert.ok(roving, 'public/utils/roving-toolbar.ts fehlt');
   const { rovingIndex } = roving;
   assert.equal(rovingIndex('ArrowRight', 0, 3), 1);
   assert.equal(rovingIndex('ArrowRight', 2, 3), 0, 'am Ende zurueck an den Anfang');
@@ -768,8 +768,8 @@ test('die andere Ansicht der leeren Suche ist in jeder Sprache benannt', () => {
 test('jede Ablage sagt auf Touch "tippen" statt "ablegen" - zwei Fassungen, eine Medienabfrage (Critique R21)', () => {
   const sites = [
     ['../public/pages/calendar/event-form.ts', 'documents.dropzoneTitle'],
-    ['../public/settings/pages/admin-backup.js', 'settings.backupDropzoneTitle'],
-    ['../public/settings/pages/modules-install.js', 'settings.installModuleDropzoneTitle'],
+    ['../public/settings/pages/admin-backup.ts', 'settings.backupDropzoneTitle'],
+    ['../public/settings/pages/modules-install.ts', 'settings.installModuleDropzoneTitle'],
   ];
   for (const [file, key] of sites) {
     const src = read(file);

@@ -24,7 +24,7 @@ function pickerStatus(text: string): Markup {
 
 // --------------------------------------------------------
 // Buchungs-Auswahl (Overlay im Modal-Panel, wie openDocumentPicker in
-// document-attach.js - ein zweites Modal wuerde das Formular darunter
+// document-attach.ts - ein zweites Modal wuerde das Formular darunter
 // schliessen). Monatsweise geblaettert wie die Budget-Seite selbst statt
 // Volltextsuche - es gibt keine bestehende Suche ueber Buchungen im Projekt.
 //

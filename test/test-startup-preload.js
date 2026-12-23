@@ -28,6 +28,7 @@ import { moduleSpecifiers, withoutHtmlComments, withoutCommentsKeepingLines } fr
 import { eachRule } from './css-rules.js';
 import { distManifest, isPrecachedSource, readDist } from './dist-build.js';
 import { appSources } from './app-sources.js';
+import { routerSource } from './page-files.js';
 
 const PUBLIC = new URL('../public/', import.meta.url);
 const read = (rel) => readFileSync(new URL(rel.replace(/^\//, ''), PUBLIC), 'utf8');
@@ -114,7 +115,7 @@ test('die gebaute index.html laedt genau den Startgraphen vor: Eintrag und Ueber
  * alles andere faellt auf den Quellpfad der Route zurueck (CodeQL auf #2631).
  */
 test('pageModuleUrl nimmt aus der Liste nur gebaute Chunks, nie eine fremde Adresse', () => {
-  const router = read('router.js');
+  const router = routerSource();
   const start = router.indexOf('function pageModuleUrl(');
   assert.ok(start > 0, 'pageModuleUrl fehlt in router.js');
   const fn = router.slice(start, router.indexOf('\n}\n', start) + 2);
@@ -183,10 +184,10 @@ test('die defer-Skripte im Kopf laden mit hoher Prioritaet - die Modulskripte wa
 // --------------------------------------------------------
 
 const LAZY = {
-  datepicker: ['/components/datepicker.js'],
-  'category-manager': ['/components/category-manager.js', '/components/tag-manager.js'],
-  'icon-picker': ['/components/icon-picker.js'],
-  'document-attach': ['/components/document-attach.js'],
+  datepicker: ['/components/datepicker/index.ts'],
+  'category-manager': ['/components/category-manager.ts', '/components/tag-manager.ts'],
+  'icon-picker': ['/components/icon-picker.ts'],
+  'document-attach': ['/components/document-attach.ts'],
   screensaver: ['/components/photo-screensaver.js'],
 };
 
@@ -256,12 +257,17 @@ test('wer Klassen eines nachgeladenen Blatts rendert, stellt das Blatt sicher', 
 
   const missing = [];
   for (const [name, owners] of Object.entries(LAZY)) {
+    // A component that is a folder (an owner index.ts plus its parts): the parts draw only
+    // inside the element, and the element holds itself until its sheet is there. Only the
+    // direct siblings of an owner index.ts count; a file in a subfolder or outside does not.
+    const folders = owners.filter((f) => f.endsWith('/index.ts')).map((f) => f.slice(0, -'index.ts'.length));
+    const part = (/** @type {string} */ file) => folders.some((dir) => file.startsWith(dir) && !file.slice(dir.length).includes('/'));
     const own = new Set();
     for (const { selector } of eachRule(read(`styles/${name}.css`))) {
       for (const m of selector.matchAll(/\.([\w-]+)/g)) if (!always.has(m[1])) own.add(m[1]);
     }
     for (const [file, src] of code) {
-      if (owners.includes(file) || file === '/utils/component-style.ts') continue;
+      if (owners.includes(file) || part(file) || file === '/utils/component-style.ts') continue;
       const used = [...own].filter((cls) => new RegExp(`['"\`\\s.]${cls}(?![\\w-])`).test(src));
       if (!used.length) continue;
       const ensures = src.includes(`/styles/${name}.css`) && /\b(ensureStyle|holdUntilStyled)\(/.test(src);
@@ -273,7 +279,7 @@ test('wer Klassen eines nachgeladenen Blatts rendert, stellt das Blatt sicher', 
 });
 
 test('auth.css ist das Seitenblatt jeder Zugangsseite', () => {
-  const router = read('router.js');
+  const router = routerSource();
   assert.match(router, /const AUTH_STYLE = '\/styles\/auth\.css';/);
   for (const path of ['/login', '/setup', '/forgot-password', '/reset-password', '/join', '/pair']) {
     const row = router.match(new RegExp(`\\{ path: '${path}',[^}]*\\}`))?.[0] ?? '';

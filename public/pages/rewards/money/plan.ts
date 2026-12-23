@@ -9,7 +9,7 @@ import { html, nothing } from 'lit-html';
 import { foreign, type Markup } from '/utils/lit-draw.ts';
 import { formSwitchRowHtml } from '/components/toggle-row.ts';
 import { openModal, closeModal, captureModalContext, beginModalOpen, confirmModal, confirmOverModal, refocusAfterRender } from '/components/modal.js';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { rewardsHooks } from '../state.ts';
 import { rewardsErrorSentence, deleteUnlessGone, toast, isAdmin, readOnly, dialogBody } from '../common.ts';
 import { minorToAmountInput, moneyAccount, readMoneyAmount, moneyAmountField } from './format.ts';

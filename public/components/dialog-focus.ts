@@ -174,7 +174,7 @@ export function focusFirstField(panel: HTMLElement | null): HTMLElement | null {
  * `document.body` ist dagegen kein Fokusziel, sondern das Fehlen eines Fokus.
  *
  * EIN VERSTECKTER POPOVER-EINTRAG IST KEIN FALL DAVON, obwohl er danach
- * aussieht: `utils/popover-menu.js` blendet sein Menue nur aus, ein Eintrag
+ * aussieht: `utils/popover-menu.ts` blendet sein Menue nur aus, ein Eintrag
  * meldet also weiter `isConnected === true`. Gemessen (Chrome 152, Maus wie
  * Tastatur) gibt `hidePopover()` den Fokus aber schon in der Capture-Phase des
  * Klicks an den TRIGGER zurueck - also bevor der Seiten-Handler das Modal
@@ -400,7 +400,7 @@ function _tryRefocus(memo: FocusMemo, ziel: HTMLElement): void {
   // NICHT `isConnected` FRAGEN, SONDERN OB DAS ZIEL DEN FOKUS NOCH HAELT. Ein
   // Knoten kann im Dokument haengen und trotzdem unbedienbar sein: der
   // Loesch-Weg der Aufgaben setzt die Zeile auf `display: none`, statt sie zu
-  // entfernen (`deleteTaskWithUndo` in components/task-detail.js), und der Fokus
+  // entfernen (`deleteTaskWithUndo` in components/task-detail.ts), und der Fokus
   // faellt dabei auf `body`, waehrend der Knoten verbunden bleibt. Dieselbe
   // Familie wie ein `disabled` gewordener Ersatz - beide melden Anwesenheit und
   // nehmen keinen Fokus (Review zu #1070).

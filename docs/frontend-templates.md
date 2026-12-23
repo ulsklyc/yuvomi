@@ -63,7 +63,7 @@ A `style` binding takes only values the schema already restricts (the quick-link
 
 ## Foreign markup
 
-Code that only exists as a markup string (the shared colour picker, `utils/color-picker.js`) enters a template in child position through `foreign(markup)` (`public/utils/lit-draw.ts`), inside an `<svg>` through `foreignSvg(markup)`. Both parse the string into nodes, so the escaping rules of string markup still hold inside the helper that built it. lit owns the slot, the helper owns its subtree. Icons are nodes as well, bound inside `guard()` so they are created once.
+Code that only exists as a markup string (the shared colour picker, `utils/color-picker.ts`) enters a template in child position through `foreign(markup)` (`public/utils/lit-draw.ts`), inside an `<svg>` through `foreignSvg(markup)`. Both parse the string into nodes, so the escaping rules of string markup still hold inside the helper that built it. lit owns the slot, the helper owns its subtree. Icons are nodes as well, bound inside `guard()` so they are created once.
 
 ## Icons arrive with the draw
 
@@ -87,11 +87,11 @@ After a change the focus goes where the WAI-ARIA Authoring Practices put it for 
 
 ## Sortable lists: `rendererOwned`
 
-SortableJS moves the dragged row in the DOM itself; `repeat()` keeps two markers around each row and moves rows only by them. `makeSortable(list, { rendererOwned: true, onEnd })` (`public/utils/sortable.js`) puts the row back where it was picked up before `onEnd`, and the caller draws the new order from its state (the same pattern as SortableJS' Vue binding). Without it, the next drag moves the wrong rows (`test:quick-links-browser`, counter-checked red without the option).
+SortableJS moves the dragged row in the DOM itself; `repeat()` keeps two markers around each row and moves rows only by them. `makeSortable(list, { rendererOwned: true, onEnd })` (`public/utils/sortable.ts`) puts the row back where it was picked up before `onEnd`, and the caller draws the new order from its state (the same pattern as SortableJS' Vue binding). Without it, the next drag moves the wrong rows (`test:quick-links-browser`, counter-checked red without the option).
 
 ## Tests run in a browser
 
-lit-html needs a real DOM; `test/mini-dom.js` is not one. A component drawn by lit is tested in a browser suite on the built app (`test:quick-links-browser`, `test:modal-signal-browser`, `test:dialog-a11y-browser`, all in `test:document-guards`; the first two also in the CI job `fasting-browser`) or in the component harness (`test:component-harness`, in both as well). A page drawn by lit is held by its golden master (`test:page-golden`, CI job `page-golden`: markup and computed style per seed state) and by behaviour suites that run the page. Node suites that read markup strings do not cover it.
+lit-html needs a real DOM; `test/mini-dom.js` is not one. A component drawn by lit is tested in a browser suite on the built app (`test:quick-links-browser`, `test:modal-signal-browser`, `test:dialog-a11y-browser`, all in `test:document-guards`; the first two also in the CI job `renderer-browser`) or in the component harness (`test:component-harness`, in both as well). A page drawn by lit is held by its golden master (`test:page-golden`, CI job `page-golden`: markup and computed style per seed state) and by behaviour suites that run the page. Node suites that read markup strings do not cover it.
 
 ## Not covered by a rule
 

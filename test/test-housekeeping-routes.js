@@ -115,6 +115,7 @@ test('GET /workers: can_manage folgt derselben Grenze wie POST /worker (#1976-Ne
     [MEM, false, 'Mitglied mit Schreibrecht am Modul'],
     [MEM_READ, false, 'Mitglied mit Leserecht'],
     [TOKEN_READ, false, 'Admin-Token mit nur housekeeping:read'],
+    [{ ...TOKEN_READ, authScopes: ['housekeeping:write'] }, false, 'Admin-Token mit housekeeping:write'],
     [{ id: ADMIN, role: 'admin', moduleAccess: { housekeeping: 'read' } }, false, 'Admin, dem das Modul nur lesend zusteht'],
   ];
   for (const [as, erwartet, wer] of faelle) {

@@ -9,7 +9,7 @@
  */
 
 import crypto from 'node:crypto';
-import { parseICS, normalizeRecurrenceOverrides, expandRRULE } from './ics-parser.js';
+import { parseICS, normalizeRecurrenceOverrides, expandRRULE, createExpansionBudget, IcsLimitError } from './ics-parser.js';
 import { shiftDateKey, utcToWall } from '../utils/timezone.js';
 import { MAX_UPLOAD_BYTES } from '../utils/upload-limit.js';
 
@@ -167,6 +167,18 @@ function tzNoteFor(event) {
   return 'floating (no timezone in source)';
 }
 
+/**
+ * Answers an IcsLimitError of the parser with the refusal of this importer.
+ * @template T
+ * @param {() => T} read @param {() => WasteImportError} refusal
+ * @returns {T}
+ */
+function withinIcsLimits(read, refusal) {
+  try { return read(); } catch (err) {
+    throw err instanceof IcsLimitError ? refusal() : err;
+  }
+}
+
 function isUnboundedRecurrence(rrule) {
   // (^|;) not just ';' - an RRULE beginning with UNTIL=/COUNT= (RFC 5545 does
   // not mandate FREQ first, only that it appear exactly once) had no leading
@@ -235,7 +247,11 @@ export function buildImportPreview(icsText, {
   }
 
   const skipped = [];
-  const rawEvents = parseICS(icsText, { allowMissingUid: true, onSkip: (info) => skipped.push(info) });
+  const tooManyEvents = () => new WasteImportError(`The file contains more than ${MAX_VEVENTS} calendar entries; split it into smaller files.`, 'event_cap_exceeded', { limit: MAX_VEVENTS });
+  const tooManyInstances = () => new WasteImportError(`The file expands to more than ${MAX_CANDIDATE_INSTANCES} pickup dates; split it into smaller files.`, 'instance_cap_exceeded', { limit: MAX_CANDIDATE_INSTANCES });
+  const rawEvents = withinIcsLimits(
+    () => parseICS(icsText, { allowMissingUid: true, maxEntries: MAX_VEVENTS, onSkip: (info) => skipped.push(info) }), tooManyEvents,
+  );
 
   // Zero calendar entries is never a calendar (#1938). Text without a single
   // VEVENT parses to an empty list without an error - a maintenance or login
@@ -250,10 +266,6 @@ export function buildImportPreview(icsText, {
   // path - file, re-import, URL source - can reach a commit with it.
   if (rawEvents.length === 0) {
     throw new WasteImportError('The file contains no calendar entries.', 'no_events');
-  }
-
-  if (rawEvents.length > MAX_VEVENTS) {
-    throw new WasteImportError(`The file contains more than ${MAX_VEVENTS} calendar entries; split it into smaller files.`, 'event_cap_exceeded', { limit: MAX_VEVENTS });
   }
 
   // Correlate UID-based recurrence overrides (RECURRENCE-ID) the same way
@@ -281,6 +293,9 @@ export function buildImportPreview(icsText, {
 
   const candidatesByIdentity = new Map();
   let duplicateInstanceCount = 0;
+  // One allowance for the whole file, and the number of pickups checked while they
+  // are counted: both caps have to hold before the dates exist, not after.
+  const budget = createExpansionBudget();
 
   allEvents.forEach((event, index) => {
     const eventKey = event.uid ? `uid:${event.uid}` : `noUid:${index}`;
@@ -319,6 +334,7 @@ export function buildImportPreview(icsText, {
       if (dateKey < windowStart || dateKey > windowEnd) return;
       const identityKey = event.uid ? `uid:${event.uid}::${dateKey}` : fingerprintIdentity(normalizedLabel, dateKey);
       if (candidatesByIdentity.has(identityKey)) { duplicateInstanceCount++; return; }
+      if (candidatesByIdentity.size >= MAX_CANDIDATE_INSTANCES) throw tooManyInstances();
       candidatesByIdentity.set(identityKey, {
         identity_key: identityKey,
         external_uid: event.uid || null,
@@ -331,16 +347,13 @@ export function buildImportPreview(icsText, {
     };
 
     if (event.rrule) {
-      for (const inst of expandRRULE(event, windowStart, windowEnd)) pushInstance(pickupDateKey(inst.dtstart, timeZone));
+      for (const inst of withinIcsLimits(() => expandRRULE(event, windowStart, windowEnd, budget), tooManyInstances)) pushInstance(pickupDateKey(inst.dtstart, timeZone));
     } else if (event.dtstart) {
       pushInstance(pickupDateKey(event.dtstart, timeZone));
     }
   });
 
   const candidates = [...candidatesByIdentity.values()];
-  if (candidates.length > MAX_CANDIDATE_INSTANCES) {
-    throw new WasteImportError(`The file expands to more than ${MAX_CANDIDATE_INSTANCES} pickup dates; split it into smaller files.`, 'instance_cap_exceeded', { limit: MAX_CANDIDATE_INSTANCES });
-  }
 
   if (skipped.length) {
     diagnostics.push({ severity: 'info', code: 'skipped_unparsable', count: skipped.length, message: `${skipped.length} calendar entries were skipped (missing or unparsable start date).` });

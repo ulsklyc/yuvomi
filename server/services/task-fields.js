@@ -18,7 +18,7 @@
  *          and statuses equal to the CHECK constraints of `tasks` in
  *          server/db.js. The categories are not here: they are rows of
  *          `task_categories`, a list each household keeps itself.
- *          public/utils/task-fields.js (the labels of the page) is not read
+ *          public/utils/task-fields.ts (the labels of the page) is not read
  *          from here either: it imports the translations.
  *
  *          This file imports nothing: server/openapi.js must load without
