@@ -7,7 +7,7 @@
 import * as db from '../../db.js';
 import { str, collectErrors, MAX_SHORT } from '../../api/formats.ts';
 import { validateRequest } from '../../api/validate-request.ts';
-import { requireAdmin, refuseAdmin } from '../../middleware/require-admin.js';
+import { requireAdmin } from '../../middleware/require-admin.js';
 import {
   pathId,
   bodyId,
@@ -185,16 +185,15 @@ export function registerCatalogRoutes(router: any) {
   // (integrationDetailsVisible() in server/scopes.js) - ein `shopping:write`-
   // Token koennte sonst die Adresse umbiegen, ein `shopping:read`-Token sie
   // lesen, obwohl beide fuer eine fremde Integration ausgestellt sind, nicht
-  // fuer die Verwaltung des Haushalts. Anders als dort gibt es hier kein
-  // Feld, das man stattdessen zeigen koennte - die ganze Antwort IST das
-  // Zugangsdatum -, darum die volle Absage statt einer gekuerzten Antwort.
+  // fuer die Verwaltung des Haushalts. Das traegt inzwischen requireAdmin
+  // selbst: es laesst seit der administer-Scope-Pruefung (server/authorize/)
+  // KEIN gescoptes Token mehr durch, auch kein Admin-Token - der eigene Check
+  // hier war dieselbe Regel ein zweites Mal und ist entfallen.
   router.get('/webhook', requireAdmin, validateRequest(), (req: any, res: any) => {
-    if (req.authScopes != null) return refuseAdmin(req, res);
     res.json({ data: { url: cfgGet('shopping_webhook_url') || null } });
   });
 
   router.put('/webhook', requireAdmin, validateRequest(), (req: any, res: any) => {
-    if (req.authScopes != null) return refuseAdmin(req, res);
     const { url: rawUrl } = req.body;
     if (rawUrl === null || rawUrl === undefined || rawUrl === '') {
       cfgSet('shopping_webhook_url', '');

@@ -2462,7 +2462,7 @@
         "apiTokenNeverExpires": "Nincs lejárat",
         "apiTokenLastUsed": "Utolsó használat",
         "apiTokenNeverUsed": "Sosem használt",
-        "apiTokenScopeHint": "Válassza ki, mit olvashat vagy módosíthat a token. Kikapcsolva mindent megtehet, amit a kiválasztott személy.",
+        "apiTokenScopeHint": "Válassza ki, mit olvashat vagy módosíthat a token. Az adminisztrátoroknak fenntartott beállítások ilyenkor zárva maradnak előtte. Kikapcsolva mindent megtehet, amit a kiválasztott személy.",
         "apiTokenScopeFull": "Teljes hozzáférés (korlátozás nélkül)",
         "apiTokenScopeLimit": "Korlátozás a kijelölt modulokra",
         "apiTokenScopeRead": "Olvasás",

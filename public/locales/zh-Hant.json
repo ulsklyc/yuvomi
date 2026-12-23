@@ -2345,7 +2345,7 @@
         "apiTokenNeverExpires": "不過期",
         "apiTokenLastUsed": "上次使用",
         "apiTokenNeverUsed": "從未使用",
-        "apiTokenScopeHint": "選擇令牌可以讀取或變更的內容。關閉後，它可以做所選的人能做的一切。",
+        "apiTokenScopeHint": "選擇令牌可以讀取或變更的內容。此時，僅限管理員的設定仍不對它開放。關閉後，它可以做所選的人能做的一切。",
         "apiTokenScopeFull": "完全存取（不限制）",
         "apiTokenScopeLimit": "限制為所選模組",
         "apiTokenScopeRead": "讀取",

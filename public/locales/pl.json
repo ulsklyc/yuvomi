@@ -2694,7 +2694,7 @@
         "apiTokenNeverExpires": "Bez daty wygaśnięcia",
         "apiTokenLastUsed": "Ostatnio użyty",
         "apiTokenNeverUsed": "Nigdy nie użyty",
-        "apiTokenScopeHint": "Wybierz, co token może odczytywać lub zmieniać. Po wyłączeniu może wszystko, co może wybrana osoba.",
+        "apiTokenScopeHint": "Wybierz, co token może odczytywać lub zmieniać. Ustawienia zastrzeżone dla administratorów pozostają wtedy dla niego zamknięte. Po wyłączeniu może wszystko, co może wybrana osoba.",
         "apiTokenScopeFull": "Pełny dostęp (bez ograniczeń)",
         "apiTokenScopeLimit": "Ogranicz do wybranych modułów",
         "apiTokenScopeRead": "Odczyt",

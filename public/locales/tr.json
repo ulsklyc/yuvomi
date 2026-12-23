@@ -2345,7 +2345,7 @@
         "apiTokenNeverExpires": "Son kullanma tarihi yok",
         "apiTokenLastUsed": "Son kullanım",
         "apiTokenNeverUsed": "Hiç kullanılmadı",
-        "apiTokenScopeHint": "Belirtecin neyi okuyup değiştirebileceğini seçin. Kapalıyken seçilen kişinin yapabildiği her şeyi yapabilir.",
+        "apiTokenScopeHint": "Belirtecin neyi okuyup değiştirebileceğini seçin. Yalnızca yöneticilere ayrılmış ayarlar bu durumda ona kapalı kalır. Kapalıyken seçilen kişinin yapabildiği her şeyi yapabilir.",
         "apiTokenScopeFull": "Tam erişim (sınırlama yok)",
         "apiTokenScopeLimit": "Seçili modüllerle sınırla",
         "apiTokenScopeRead": "Okuma",

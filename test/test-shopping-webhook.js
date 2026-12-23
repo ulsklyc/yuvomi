@@ -211,17 +211,18 @@ test('ein auf shopping:write beschraenktes Token der Adminperson erreicht die Ad
   // Artikel abhakt - nicht fuer die Verwaltung des Haushalts. Es soll die
   // Home-Assistant- oder n8n-Adresse weder lesen noch umbiegen koennen, auch
   // wenn das Token auf die Adminperson lautet. Dieselbe Luecke wie bei den
-  // Abo-Quell-URLs (integrationDetailsVisible() in server/scopes.js) - nur
-  // dass es hier kein Feld gibt, das man stattdessen zeigen koennte, darum
-  // die volle Absage statt einer gekuerzten Antwort.
+  // Abo-Quell-URLs (integrationDetailsVisible() in server/scopes.js). Die
+  // Absage ist inzwischen die von requireAdmin selbst fuer jedes gescopte
+  // Token (sendScopeRefused, server/middleware/require-admin.js), nicht mehr
+  // ein eigener admin_required-Check dieser Route.
   const credential = mintToken('shopping-admin-token', { subject: ADMIN, scopes: ['shopping:write'] });
   const putR = await callWithToken('PUT', '/api/v1/shopping/webhook', credential, { url: 'https://example.com/hook' });
   assert.equal(putR.status, 403);
-  assert.equal(putR.body.reason, 'admin_required');
+  assert.equal(putR.body.error, 'Token scope does not permit this operation.');
 
   const getR = await callWithToken('GET', '/api/v1/shopping/webhook', credential);
   assert.equal(getR.status, 403);
-  assert.equal(getR.body.reason, 'admin_required');
+  assert.equal(getR.body.error, 'Token scope does not permit this operation.');
 });
 
 test('ein auf shopping:read beschraenktes Token der Adminperson liest die Adresse trotzdem nicht', async () => {
@@ -231,7 +232,7 @@ test('ein auf shopping:read beschraenktes Token der Adminperson liest die Adress
   const credential = mintToken('shopping-read-admin-token', { subject: ADMIN, scopes: ['shopping:read'] });
   const getR = await callWithToken('GET', '/api/v1/shopping/webhook', credential);
   assert.equal(getR.status, 403);
-  assert.equal(getR.body.reason, 'admin_required');
+  assert.equal(getR.body.error, 'Token scope does not permit this operation.');
 });
 
 test('ein auf health:write beschraenktes Token der Adminperson erreicht die Adresse gar nicht erst', async () => {

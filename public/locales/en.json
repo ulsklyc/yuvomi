@@ -2499,7 +2499,7 @@
         "apiTokenNeverExpires": "No expiration",
         "apiTokenLastUsed": "Last used",
         "apiTokenNeverUsed": "Never used",
-        "apiTokenScopeHint": "Choose what the token may read or change. When off, it may do everything the selected person may do.",
+        "apiTokenScopeHint": "Choose what the token may read or change. Settings reserved for administrators then stay closed to it. When off, it may do everything the selected person may do.",
         "apiTokenScopeFull": "Full access (no scoping)",
         "apiTokenScopeLimit": "Limit to selected modules",
         "apiTokenScopeRead": "Read",

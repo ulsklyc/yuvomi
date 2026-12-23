@@ -2462,7 +2462,7 @@
         "apiTokenNeverExpires": "Không bao giờ hết hạn",
         "apiTokenLastUsed": "Sử dụng lần cuối",
         "apiTokenNeverUsed": "Chưa từng sử dụng",
-        "apiTokenScopeHint": "Chọn những gì token được đọc hoặc thay đổi. Khi tắt, token được làm mọi việc mà người đã chọn được làm.",
+        "apiTokenScopeHint": "Chọn những gì token được đọc hoặc thay đổi. Khi đó, các cài đặt chỉ dành cho quản trị viên vẫn đóng với token. Khi tắt, token được làm mọi việc mà người đã chọn được làm.",
         "apiTokenScopeFull": "Toàn quyền truy cập (không giới hạn)",
         "apiTokenScopeLimit": "Giới hạn ở các mô-đun đã chọn",
         "apiTokenScopeRead": "Đọc",

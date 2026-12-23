@@ -116,7 +116,9 @@ export const ESTIMATED_PRICE_SQL = `(
  * was das nächste Laden liefert.
  */
 export function loadListItems(listId: number, categories: any[]) {
-  const categoryOrder = categories.map((c, i) => `WHEN '${c.name.replace(/'/g, "''")}' THEN ${i}`).join(' ');
+  // Die Namen werden gebunden, nie in den SQL-Text gesetzt: ein NUL-Zeichen
+  // beendet ihn, und dann antwortete keine Liste mehr.
+  const categoryOrder = categories.map((_c, i) => `WHEN ? THEN ${i}`).join(' ');
   const items = db.get().prepare(`
     SELECT *, ${ESTIMATED_PRICE_SQL} FROM shopping_items
     WHERE list_id = ?
@@ -125,7 +127,7 @@ export function loadListItems(listId: number, categories: any[]) {
       is_checked ASC,
       sort_order ASC,
       created_at ASC
-  `).all(listId);
+  `).all(listId, ...categories.map((c) => c.name));
 
   // Gespiegelte CATEGORIES der Quellliste (#586). Eine Abfrage für die ganze
   // Liste, nicht eine pro Zeile.
