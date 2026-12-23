@@ -4788,3 +4788,80 @@ test('Live-folder settings follow DMS administration and expose personal credent
   assert.match(source, /has_personal_token/);
   assert.doesNotMatch(source, /value="\$\{account\.api_token/);
 });
+
+// #3553: eine 200-Antwort ohne lesbaren `data` (z.B. ein unlesbarer Rumpf,
+// etwa die Login-Seite eines Proxys) ist ein Ladefehler der Praeferenzen,
+// kein leeres Objekt - sonst speichert das naechste Haekchen die erfundene
+// Vorgabe ueber die gespeicherten ausgeblendeten Module und ihre Reihenfolge.
+/** @type {(nodes: any[]) => any[]} */
+const walkNodes = (nodes) => nodes.flatMap((node) => [node, ...walkNodes(node.children ?? [])]);
+for (const broken of [null, {}]) {
+  test(`#3553: Navigation - eine Praeferenzen-Antwort ohne data (${JSON.stringify(broken)}) zeigt den Fehlerzustand, nicht die Vorgabe`, async () => {
+    const { render } = await import('../public/settings/pages/modules-navigation.ts');
+    const { getPreferences, resetPreferencesCache } = await import('../public/settings/preferences-cache.ts');
+    const g = /** @type {any} */ (globalThis);
+    const prev = { window: g.window, document: g.document, api: g.__apiStub };
+    g.window = { yuvomi: { showToast() {} } };
+    g.document = fakeDocument();
+    /** @type {any} */
+    let answer = broken;
+    let asked = 0;
+    g.__apiStub = {
+      get: async (/** @type {string} */ url) => {
+        if (url !== '/preferences') return { data: [] };
+        asked += 1;
+        return answer;
+      },
+    };
+    resetPreferencesCache();
+    /** @type {any[]} */
+    const appended = [];
+    let html = '';
+    const host = {
+      get html() { return html; },
+      replaceChildren() { html = ''; appended.length = 0; },
+      insertAdjacentHTML(/** @type {any} */ _pos, /** @type {string} */ markup) { html += markup; },
+      appendChild(/** @type {any} */ node) { appended.push(node); return node; },
+    };
+    try {
+      await render(/** @type {any} */ (host), { user: { role: 'member' } });
+      assert.doesNotMatch(host.html, /data-module-hide=/, 'kein Ausblenden-Schalter auf einer erfundenen Vorgabe');
+      const alert = walkNodes(appended).find((/** @type {any} */ node) => node.getAttribute?.('role') === 'alert');
+      assert.ok(alert, `kein Fehler zu sehen: ${host.html}`);
+      assert.doesNotMatch(alert.textContent, /preferences_unreadable/, 'ein Satz, nicht der interne Name');
+
+      // Der Fehler bleibt nicht im Cache: die naechste lesbare Antwort zeichnet die Schalter.
+      answer = { data: { hidden_modules: ['notes'] } };
+      await getPreferences();
+      assert.equal(asked, 2, 'der neue Versuch fragt wieder');
+    } finally {
+      g.window = prev.window;
+      g.document = prev.document;
+      g.__apiStub = prev.api;
+      resetPreferencesCache();
+    }
+  });
+
+  test(`#3553: Aktive Module - eine Praeferenzen-Antwort ohne data (${JSON.stringify(broken)}) zeigt den Fehlerzustand, nicht die Vorgabe`, async () => {
+    const { render } = await import('../public/settings/pages/modules-active.ts');
+    const { resetPreferencesCache } = await import('../public/settings/preferences-cache.ts');
+    const g = /** @type {any} */ (globalThis);
+    const prev = { api: g.__apiStub };
+    g.__apiStub = {
+      get: async (/** @type {string} */ url) => {
+        if (url === '/preferences') return broken;
+        return { data: url === '/modules?admin=1' ? [] : null };
+      },
+    };
+    resetPreferencesCache();
+    const host = sheetProbeContainer();
+    try {
+      await render(/** @type {any} */ (host), { user: { role: 'admin' } });
+      assert.doesNotMatch(host.html, /id="module-toggles"/, 'kein Modul-Schalter auf einer erfundenen Vorgabe');
+      assert.match(host.html, /role="alert"/, `kein Fehler zu sehen: ${host.html}`);
+    } finally {
+      g.__apiStub = prev.api;
+      resetPreferencesCache();
+    }
+  });
+}
