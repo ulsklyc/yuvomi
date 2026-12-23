@@ -948,7 +948,7 @@ test('a mark jumps inside the standing sheet: focus on the heading, the address 
   assert.ok(after.standing, 'the sheet was not built anew');
   assert.deepEqual(await settings.navigated(), [], 'nor asked for from the router');
   assert.equal(after.address, address, 'a reload lands here');
-  // Back reads the entry before the address (router.js, popstate).
+  // Back reads the entry before the address (shell/router/global-events.ts, popstate).
   assert.deepEqual(after.state, { path: address, kept: 'yes' });
 });
 

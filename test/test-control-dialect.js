@@ -560,7 +560,7 @@ export function scanRowActionName(src) {
 
 /**
  * Punkt 2: ein Suchfeld, das nicht die geteilte Komponente ist. Die globale
- * Suche (`search-overlay__input`, router.js) zaehlt als Kanon: sie teilt die
+ * Suche (`search-overlay__input`, shell/router/app-shell.ts) zaehlt als Kanon: sie teilt die
  * Regel in page-search.css per Selektorliste, nur ohne Lupe. Template:
  * `<input ... type="search">` ohne `page-search__input`; DOM-API:
  * `x.type = 'search'` ohne `x.className = '...page-search__input...'`.
@@ -820,7 +820,7 @@ function codeLines(src) {
 /**
  * Punkt D3: der eigene Kopfknopf `.toolbar-new-btn` (Klasse im Markup, als
  * Selektor im JS oder im CSS). `toolbar-new-btn__label` ist die Beschriftung
- * des ANGEDOCKTEN FAB (router.js `dockFabIntoToolbar`) und zaehlt nicht.
+ * des ANGEDOCKTEN FAB (shell/router/fab-dock.ts `dockFabIntoToolbar`) und zaehlt nicht.
  * Kanon: `createPageFab({ dockLabel })` - die Shell dockt ihn am Desktop an.
  */
 export function scanToolbarNewBtn(src) {

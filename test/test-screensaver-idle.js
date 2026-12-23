@@ -224,7 +224,7 @@ async function page() {
 // page, a page load with a running session is the auth guard answering
 // `/auth/me` - the real utils/router-navigate.ts both times, with the real
 // component as its `armScreensaver`. Only the two ways out are played by hand,
-// because router.js cannot be imported: `auth:expired` as api.js fires it, and
+// because router.ts cannot be imported: `auth:expired` as api.js fires it, and
 // `disarmScreensaver()` as forgetSessionState() calls it.
 const MEMBER = { id: 1, username: 'anna', role: 'member' };
 const DISPLAY = { id: 9, username: 'kitchen', role: 'member', access_scope: 'display' };
@@ -603,7 +603,7 @@ test('signing out takes a showing screensaver down and disarms', async () => {
   gesture();
 });
 
-// router.js cannot be imported (it hangs on the browser), so its half is read:
+// router.ts cannot be imported (it hangs on the browser), so its half is read:
 // forgetSessionState() is the one function both ways out run through, and the
 // router hands the component's own arming to navigate().
 test('the router disarms where every session ends and hands navigate() the arming', () => {

@@ -385,7 +385,7 @@ test('die Datenreihen-Tokens existieren in beiden Themes', () => {
  * dort folgenlos. Das ist die Ausnahme MIT Verfallsdatum an beiden Enden:
  * bekommt eine Küchen- oder Aufgabenseite ein Diagramm, findet dieser Guard die
  * Serie im selben Lauf, ohne dass jemand daran denken muss. Guard-Ebene 2
- * (Struktur, aus deklarativer Quelle: router.js + tokens.css).
+ * (Struktur, aus deklarativer Quelle: shell/router/routes.ts + tokens.css).
  */
 test('keine Datenreihe deckt sich mit dem Modulton einer Seite, die Diagramme zeigt', () => {
   // 1. Welche Seiten beziehen die Palette überhaupt? Aus dem Quelltext, nicht
@@ -413,7 +413,7 @@ test('keine Datenreihe deckt sich mit dem Modulton einer Seite, die Diagramme ze
   const modules = [...new Set(users.map((f) => moduleOf.get(f) ?? moduleOf.get(`${f.split('/')[0]}/index.ts`)).filter(Boolean))];
   assert.ok(
     modules.length >= 1,
-    `Keine der Chart-Seiten (${users.join(', ')}) fand ein Modul in router.js - der Guard misst dann nichts.`,
+    `Keine der Chart-Seiten (${users.join(', ')}) fand ein Modul in shell/router/routes.ts - der Guard misst dann nichts.`,
   );
 
   // 3. Modulton auflösen: --module-<name> zeigt auf eine Familie, die Familie

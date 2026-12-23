@@ -817,7 +817,7 @@ test('runtime locale changes keep language and writing direction synchronized', 
  * 2026-09-26 in der Logo-Zeile - ausserhalb von `.nav-sidebar__items`, das
  * `rebuildNavigation()` neu baut. Ihre Namen wurden nur beim Aufbau der Shell
  * gesetzt, nach einem Sprachwechsel las der Screenreader (und der Tooltip)
- * weiter die alte Sprache. Gefahren wird die echte Funktion aus router.js,
+ * weiter die alte Sprache. Gefahren wird die echte Funktion aus shell/router/sidebar-account.ts,
  * dazu die Zusage, dass der Sprachpfad sie aufruft.
  */
 test('Suche und Einklappen der Seitenleiste folgen dem Sprachwechsel', async () => {
@@ -825,7 +825,7 @@ test('Suche und Einklappen der Seitenleiste folgen dem Sprachwechsel', async () 
   const router = routerSource();
   const fnSource = (name) => {
     const start = router.indexOf(`function ${name}(`);
-    assert.ok(start >= 0, `router.js hat keine Funktion ${name}() mehr`);
+    assert.ok(start >= 0, `router.ts hat keine Funktion ${name}() mehr`);
     let depth = 0;
     for (let i = router.indexOf('{', start); i < router.length; i += 1) {
       if (router[i] === '{') depth += 1;
@@ -4565,7 +4565,7 @@ test('der FAB weicht der Zeile, statt eine Gasse zu reservieren', () => {
   assert.doesNotMatch(layout.replace(/\/\*[\s\S]*?\*\//g, ''), /\.page-fab--retracted/,
     '.page-fab--retracted ist entfallen (#634) und darf nicht zurückkehren');
   assert.doesNotMatch(router, /fab-scroll\.[jt]s|installFabRetract/,
-    'router.js darf keinen Scroll-Mechanismus mehr am FAB verdrahten (#634)');
+    'router.ts darf keinen Scroll-Mechanismus mehr am FAB verdrahten (#634)');
   assert.equal(moduleGone('../public/utils/fab-scroll'), true,
     'utils/fab-scroll.js ist entfallen (#634)');
   assert.doesNotMatch(read('../public/sw.js'), /fab-scroll\.[jt]s/,
@@ -7114,11 +7114,11 @@ test('⌘K bei offener Suche: kein zweiter Focus-Trap, und Schliessen gibt den F
   // Suchfeld selbst. Lief openSearch() dann ein zweites Mal, merkte es sich
   // das Suchfeld als Ausloeser und haengte einen zweiten Trap an, den
   // closeSearch() nie mehr abnimmt. Gefahren werden die ECHTEN Funktionen aus
-  // router.js (initSearch), mit Attrappen fuer das, was sie anfassen.
+  // shell/router/search-palette.ts (initSearch), mit Attrappen fuer das, was sie anfassen.
   const routerText = routerSource();
   const fn = (name) => {
     const start = routerText.indexOf(`  function ${name}(`);
-    assert.ok(start > 0, `${name} nicht gefunden - der Test liest router.js nicht mehr`);
+    assert.ok(start > 0, `${name} nicht gefunden - der Test liest shell/router/search-palette.ts nicht mehr`);
     return routerText.slice(start, routerText.indexOf('\n  }\n', start) + 4);
   };
   const listeners = [];
@@ -13956,12 +13956,12 @@ test('der Modulkopf gehoert der Shell - kein Modul setzt seine Richtung oder sei
  * `wireTablist` ist eine Implementierungswahl, keine Regel. Sie faellt bei der
  * Gesundheit auseinander, deren Tabs echte Routen sind und trotzdem alle
  * `module: 'health'` tragen. Ein Guard auf den Helfernamen waere nach Phase 2
- * entweder verletzt oder falsch. `ROUTES` (router.js) ist deklarativ und damit
+ * entweder verletzt oder falsch. `ROUTES` (shell/router/routes.ts) ist deklarativ und damit
  * die einzige Groesse, die mechanisch pruefbar UND semantisch gemeint ist.
  * Guard-Ebene 2 (Struktur, aus deklarativer Quelle).
  *
  * KEIN DATEINAME UND KEIN HELFERNAME IM TEST: Modulliste, Seitendateien und
- * Sektions-Erkennung kommen alle aus router.js; die Quellen eines Moduls sind
+ * Sektions-Erkennung kommen alle aus router.ts; die Quellen eines Moduls sind
  * seine Seitendatei plus deren eigene Importe.
  *
  * Gemessener Anlass: die Gesundheit war das einzige Modul mit Sichtwechsel ohne
@@ -14010,7 +14010,7 @@ test('ob ein Seitentitel ueber einer Leiste steht, entscheidet der module:-Wert 
 
   assert.ok(
     routes.length >= 15,
-    `Aus router.js kamen nur ${routes.length} Routen - der Guard misst dann nichts. `
+    `Aus shell/router/routes.ts kamen nur ${routes.length} Routen - der Guard misst dann nichts. `
     + 'Hat sich die Schreibweise der ROUTES-Eintraege geaendert?',
   );
   for (const mod of ['health', 'settings', 'shopping']) {
@@ -14021,7 +14021,7 @@ test('ob ein Seitentitel ueber einer Leiste steht, entscheidet der module:-Wert 
     );
   }
 
-  // 2. Sektionen mit eigener Shell: aus router.js abgeleitet (siehe oben).
+  // 2. Sektionen mit eigener Shell: aus shell/router/routes.ts abgeleitet (siehe oben).
   const sectionModules = new Set(
     [...router.matchAll(/\w*LEAVES\.map\([\s\S]{0,300}?module:\s*'([^']+)'/g)].map((m) => m[1]),
   );
@@ -15419,7 +15419,7 @@ test('theme-init.js pins the color-scheme meta to an explicit theme', () => {
  *
  * `<meta name="theme-color">` nimmt an keiner Kaskade teil - der Wert muss als
  * Literal danebenstehen, und zwar dreimal: in `index.html`, in `offline.html`
- * und in `router.js`, das ihn zur Laufzeit fuer den modullosen Fall neu setzt.
+ * und in `shell/router/page-style.ts`, das ihn zur Laufzeit fuer den modullosen Fall neu setzt.
  * Drei Kopien ohne Guard sind drei Gelegenheiten zum Auseinanderlaufen, und
  * genau das war passiert: alle drei trugen dunkel `#0C0C0E`, waehrend
  * `--color-bg` bei `#0A0A0C` stand. Sichtbar nur im Dark Mode der installierten
@@ -15493,9 +15493,9 @@ test('the status bar colour is the page background, in both themes', () => {
   }
 
   const call = routerSource().match(/setThemeColor\(\s*'(#[0-9A-Fa-f]{6})'\s*,\s*'(#[0-9A-Fa-f]{6})'\s*\)/);
-  assert.ok(call, 'expected router.js to set the route-independent status bar colour from two literals');
-  if (call[1].toUpperCase() !== expected.light) offenders.push(`router.js (light): ${call[1]} statt ${expected.light}`);
-  if (call[2].toUpperCase() !== expected.dark) offenders.push(`router.js (dark): ${call[2]} statt ${expected.dark}`);
+  assert.ok(call, 'expected shell/router/page-style.ts to set the route-independent status bar colour from two literals');
+  if (call[1].toUpperCase() !== expected.light) offenders.push(`shell/router/page-style.ts (light): ${call[1]} statt ${expected.light}`);
+  if (call[2].toUpperCase() !== expected.dark) offenders.push(`shell/router/page-style.ts (dark): ${call[2]} statt ${expected.dark}`);
 
   assert.deepEqual(
     offenders,
@@ -16153,7 +16153,7 @@ test('jedes Push-Ziel zeigt auf eine Route, die es gibt', () => {
   const known = new Set([...routerSrc.matchAll(/path:\s*'([^']+)'/g)].map((m) => m[1]));
   // Sub-Tab-Sektionen (Gesundheit, Schedule S-10) registrieren ihre Routen
   // ueber ein `.map(path => ({ path, ... }))` aus einem importierten Array,
-  // nicht als literales `path: '...'` in router.js selbst - das obige Regex
+  // nicht als literales `path: '...'` in shell/router/routes.ts selbst - das obige Regex
   // sieht sie deshalb nicht. Reiner Text-Read statt eines echten Imports:
   // beide Util-Dateien importieren selbst wieder `/i18n.js` (ein
   // Browser-Pfadalias), das unter Node nicht aufloest.
@@ -16164,7 +16164,7 @@ test('jedes Push-Ziel zeigt auf eine Route, die es gibt', () => {
   }
   // Die Settings-Blätter kommen aus der Registry, nicht aus einem `path:`.
   const settingsLeaf = /^\/settings(\/|$)/;
-  assert.ok(known.size >= 15, `nur ${known.size} Routen aus router.js gelesen - Regex tot?`);
+  assert.ok(known.size >= 15, `nur ${known.size} Routen aus shell/router/routes.ts gelesen - Regex tot?`);
 
   const offenders = [];
   for (const file of ['../server/services/notifications.js', '../public/sw.js']) {
@@ -17865,7 +17865,7 @@ const COMPOSITION_MODES = ['reading', 'data', 'dashboard', 'form', 'split', 'ful
  * Allowlist deckt die Dateien ab, an die jemand gedacht hat, eine Regel deckt
  * das Problem ab.
  *
- * Der Geltungsbereich kommt deshalb aus `router.js`. Eine Route mit
+ * Der Geltungsbereich kommt deshalb aus `shell/router/routes.ts`. Eine Route mit
  * `requiresAuth: false` zeichnet ohne App-Shell (Login, Setup, Einladung,
  * Passwort-Reset) und kann den Vertrag nicht erfuellen; alles andere steht
  * dahinter und muss ihn erfuellen. Eine morgen angelegte Seite ist an dem Tag
@@ -18866,7 +18866,7 @@ test('PAGE-012: the router applies what an extension manifest declares', () => {
   // Erklaerung kam bis zur Admin-Liste und nicht bis zur Seite.
   const router = withoutBlockComments(routerSource());
   const mount = router.slice(router.indexOf('function mountExtensionPage('));
-  assert.ok(mount.length > 0, 'PAGE-012: router.js must mount an extension page root');
+  assert.ok(mount.length > 0, 'PAGE-012: shell/router/render-page.ts must mount an extension page root');
   const body = mount.slice(0, mount.indexOf('\n}\n'));
   assert.match(body, /page\.composition/, 'PAGE-012: the mount reads page.composition');
   assert.match(body, /COMPOSITION_MODES\.includes\(/, 'PAGE-012: an unknown mode falls back instead of leaking into a class');
@@ -19234,7 +19234,7 @@ test('router: ein AbortController je Seitenaufbau, abgebrochen vor dem naechsten
   const router = withoutBlockComments(routerSource());
   const renderPage = router.slice(router.indexOf('async function renderPage('));
   assert.ok(renderPage.length > 100, 'renderPage() nicht gefunden');
-  // R20: mit festem Grund (PAGE_LEFT, router.js) - derselbe Abbruch an derselben Stelle.
+  // R20: mit festem Grund (PAGE_LEFT, shell/router/scroll-ports.ts) - derselbe Abbruch an derselben Stelle.
   const abortAt = renderPage.indexOf('_pageController?.abort(PAGE_LEFT);');
   const createAt = renderPage.indexOf('_pageController = new AbortController();');
   const renderAt = renderPage.indexOf('module.render(target, context)');
@@ -23312,7 +23312,7 @@ test('dashboard: returning to the tab refreshes only a stale overview', () => {
  * hoher Prioritaet. Was nur vielleicht gebraucht wird, traegt
  * `fetchpriority="low"`; ein Vorwaermen aus einer Absicht (Zeiger/Fokus auf
  * einem Link) und die Startroute bleiben beim Standard. Gefahren werden die
- * ECHTEN Funktionen aus router.js.
+ * ECHTEN Funktionen aus shell/router/page-loader.ts.
  */
 test('router: idle warm-up preloads at low priority, intent and the start route do not', () => {
   const router = routerSource();
@@ -23326,7 +23326,7 @@ test('router: idle warm-up preloads at low priority, intent and the start route 
     document: { createElement: () => ({}), head: { appendChild: (l) => links.push(l) } },
     allRoutes: () => [{ path: '/tasks', page: '/pages/tasks.js', module: 'tasks' }, { path: '/notes', page: '/pages/notes.js', module: 'notes' }],
     moduleCache: new Map(),
-    // Im Build die gehashte Datei aus #yuvomi-page-urls (router.js).
+    // Im Build die gehashte Datei aus #yuvomi-page-urls (shell/router/page-loader.ts).
     pageModuleUrl: (/** @type {string} */ page) => `/assets${page}`,
     shellStale: false,
     navItems: () => [{ path: '/tasks' }, { path: '/notes' }],
@@ -23366,7 +23366,7 @@ test('router: idle warm-up preloads at low priority, intent and the start route 
 test('router: every page sheet @import is preloaded alongside its sheet', () => {
   const router = routerSource();
   const table = router.match(/const PAGE_STYLE_IMPORTS = Object\.freeze\((\{[\s\S]*?\})\);/)?.[1];
-  assert.ok(table, 'PAGE_STYLE_IMPORTS fehlt in router.js');
+  assert.ok(table, 'PAGE_STYLE_IMPORTS fehlt in shell/router/page-style.ts');
   const declared = new Function(`return ${table};`)();
   const actual = {};
   for (const file of readdirSync(new URL('../public/styles/', import.meta.url))) {

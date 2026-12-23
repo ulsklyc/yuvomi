@@ -1411,7 +1411,7 @@ test('der Popover-Polyfill laedt nur dynamisch und nur hinter der Probe', () => 
   const ready = router.indexOf('const popoverReady = ensurePopoverApi();');
   const awaited = router.indexOf('await popoverReady;');
   assert.ok(ready > 0 && awaited > ready && awaited < router.indexOf('navigate(location.pathname, false)', awaited),
-    'router.js setzt den Polyfill vor der ersten Navigation');
+    'router.ts setzt den Polyfill vor der ersten Navigation');
 });
 
 test('ensurePopoverApi() als Programm: laedt nur ohne die API, und ein Ladefehler haelt den Start nicht auf', async () => {

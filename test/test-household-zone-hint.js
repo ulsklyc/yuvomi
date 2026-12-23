@@ -451,9 +451,9 @@ test('router.js zieht den Stand bei jedem timezone-changed nach - an EINER Stell
   // bei jedem Aufbau holt, bleibt aussen vor: sie kann aelter sein als das
   // Schreiben und stellte das Band wieder hin.
   const router = code('router');
-  // assert.ok statt assert.match: ein Fehlschlag druckte sonst ganz router.js.
+  // assert.ok statt assert.match: ein Fehlschlag druckte sonst ganz router.ts.
   assert.ok(/addEventListener\('timezone-changed',\s*\(event\)\s*=>\s*noteZoneDecision\(event\.detail\?\.timezone\)\)/.test(router),
-    'router.js zieht den Stand nach einem Zonenwechsel nicht nach');
+    'shell/router/nav-update.ts zieht den Stand nach einem Zonenwechsel nicht nach');
   const dashboard = code('dashboard');
   assert.doesNotMatch(dashboard, /rememberZonePrefs|noteZoneDecision/,
     'die Uebersicht darf den Stand nicht aus ihrer eigenen Antwort fuettern');

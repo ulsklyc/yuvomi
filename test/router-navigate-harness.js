@@ -1,7 +1,7 @@
 /**
  * Testhelfer: `navigate()` des Routers als Programm (#1640, #1657)
  *
- * router.js haengt am Browser und laesst sich nicht importieren: beim Laden
+ * router.ts haengt am Browser und laesst sich nicht importieren: beim Laden
  * registriert es Listener an `window` und zieht die halbe App nach. Bis #1640
  * hielt deshalb nur die REIHENFOLGE im Quelltext fest, was `navigate()` tut.
  *
@@ -136,7 +136,7 @@ export function createNavigateHarness({
     // der Test ruft `retry` selbst.
     sessionError,
     showSessionUnreachable: (error, retry) => { log.unreachable.push({ error, retry }); },
-    // Wie forgetSessionState() in router.js, soweit navigate() es liest.
+    // Wie forgetSessionState() in router.ts, soweit navigate() es liest.
     forgetSessionState: () => {
       log.forgotten += 1;
       env.currentUser = null;

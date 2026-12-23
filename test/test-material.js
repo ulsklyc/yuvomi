@@ -56,7 +56,7 @@ test('R18: die Shell traegt keinen Backdrop und keinen Verlauf hinter dem opaken
   assert.deepEqual(namedLeftovers, [], 'Reste des gestrichenen Backdrops');
 
   const router = routerSource();
-  assert.doesNotMatch(router, /lg-blob|lg-backdrop|lgBackdrop/, 'router.js baut den Backdrop nicht mehr');
+  assert.doesNotMatch(router, /lg-blob|lg-backdrop|lgBackdrop/, 'router.ts baut den Backdrop nicht mehr');
 
   let shellRules = 0;
   for (const file of ['layout.css', 'glass.css']) {

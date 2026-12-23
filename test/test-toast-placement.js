@@ -424,7 +424,7 @@ test('jeder Dialog zeichnet genau die Leisten aus, die das Register nennt - nach
 test('der Tastenkuerzel-Dialog laeuft ueber den geteilten Dialog, nicht ueber ein eigenes Panel', () => {
   const source = code('router');
   const start = source.indexOf('function showHelpModal(');
-  assert.ok(start >= 0, 'showHelpModal fehlt in router.js');
+  assert.ok(start >= 0, 'showHelpModal fehlt in shell/router/shortcuts.ts');
   const next = source.slice(start + 1).search(/\nfunction |\nasync function |\nexport /);
   const body = source.slice(start, next < 0 ? undefined : start + 1 + next);
   assert.ok(body.includes('openModal('), 'showHelpModal ruft openModal nicht auf');

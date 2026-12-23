@@ -399,7 +399,7 @@ test('D18: ein neuer Toast ersetzt den stehenden, dessen Handlung gilt; Erinneru
       'genau eine Rueckmeldung steht da - auch ueber beide Live-Regionen');
     assert.deepEqual(ended, ['erledigt', 'geloescht'], 'die Ersetzten enden wie nach ihrer Frist, ihr Rueckgaengig nie');
     assert.ok(polite.children.includes(reminder), 'die dauerhafte Erinnerung bleibt');
-    // Modulwechsel (router.js): alles, was eine Rueckmeldung ist, endet.
+    // Modulwechsel (shell/router/render-page.ts): alles, was eine Rueckmeldung ist, endet.
     showToast('Gespeichert', 'default', 5000, () => {}, { onExpire: () => ended.push('gespeichert') });
     endFeedbackToasts();
     assert.equal([...toastsIn(polite), ...toastsIn(assertive)].filter((x) => !x.classList.contains('toast--reminder')).length, 0);

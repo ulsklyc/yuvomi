@@ -1,7 +1,7 @@
 /**
  * Modul: Test - der "Neues Rezept"-Knopf bleibt nach dem Andocken sichtbar und im DOM.
  * Zweck: Auf dem Desktop dockt der Router den Page-FAB in den Aktions-Slot des
- *        Modulkopfs (`dockFabIntoToolbar()` in router.js: der ERSTE
+ *        Modulkopfs (`dockFabIntoToolbar()` in shell/router/fab-dock.ts: der ERSTE
  *        `.page-toolbar__actions` unter #main-content). Auf der Rezepte-Seite war
  *        dieser Slot zugleich der Container des Quellenfilters - und der wird
  *        per `hidden` geschaltet und per `replaceChildren()` neu befuellt.
@@ -14,7 +14,7 @@
  *
  *        GEMESSEN WIRD DAS PROGRAMM, NICHT EIN NACHBAU. Die Seite laeuft durch ihr
  *        echtes `render()` (Browser-Loader), und das Andocken durch die echten
- *        Funktionen aus router.js - sie werden aus dem Quelltext geschnitten und
+ *        Funktionen aus shell/router/fab-dock.ts - sie werden aus dem Quelltext geschnitten und
  *        ausgefuehrt, in derselben Reihenfolge wie `renderPage()`: einmal nach dem
  *        synchronen Teil von `render()`, einmal nach dessen Ende. Ein Nachbau des
  *        Andockens wuerde weiter gruen melden, wenn der Router seinen Slot anders
@@ -74,7 +74,7 @@ function closingBrace(src, open) {
 
 function functionSource(src, name) {
   const start = src.indexOf(`function ${name}(`);
-  assert.ok(start >= 0, `router.js hat keine Funktion ${name}() mehr - der Test misst nichts`);
+  assert.ok(start >= 0, `shell/router/fab-dock.ts hat keine Funktion ${name}() mehr - der Test misst nichts`);
   return src.slice(start, closingBrace(src, src.indexOf('{', start)));
 }
 
@@ -83,7 +83,7 @@ const ROUTER_FUNCTIONS = ['adoptPageFab', 'dockFabIntoToolbar', 'markFabShortcut
 
 /**
  * Die echten Router-Funktionen, gebunden an das DOM-Doppel - ausgefuehrt in einer
- * vm-Sandbox wie sw.js in test-sw-precache.js. Der Quelltext ist router.js aus
+ * vm-Sandbox wie sw.js in test-sw-precache.js. Der Quelltext ist shell/router/fab-dock.ts aus
  * diesem Baum, keine Fremdeingabe.
  */
 const { syncFabName, fabActionLabel } = await import('../public/utils/fab.ts');

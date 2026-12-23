@@ -2898,7 +2898,7 @@ test('Wand-Modus: das Nachtfenster läuft über Mitternacht (22:00 bis 06:00)', 
  * „Hell" setzt `light`), und `syncWallMode` las `wasNight` aus dem Attribut -
  * Nacht und schon Nacht, also kein Zweig, und die helle Flaeche blieb bis
  * 06:00. Nachgespielt wird die Reihenfolge mit einer Stub-Wurzel: theme-init
- * als echtes Skript, die Router-Init als ihre Drei-Wege-Logik (router.js,
+ * als echtes Skript, die Router-Init als ihre Drei-Wege-Logik (router.ts,
  * Initialisierung), dann der echte `syncWallMode` samt Minutentakt.
  */
 test('Wand-Modus: nach einem Reload in der Nacht ist die Wand dunkel (#1453)', async () => {
@@ -2974,7 +2974,7 @@ test('Wand-Modus: nach einem Reload in der Nacht ist die Wand dunkel (#1453)', a
         storage, makeStorage({}), globalThis.document, globalThis.location, deviceNight,
       );
       nodeAssert.ok(root.hasAttribute('data-wall-night'), 'Vorbedingung: theme-init setzt nachts data-wall-night');
-      // 2. Router-Init: das gespeicherte Theme noch einmal (router.js, Initialisierung)
+      // 2. Router-Init: das gespeicherte Theme noch einmal (router.ts, Initialisierung)
       if (stored === 'dark' || stored === 'light') root.setAttribute('data-theme', stored);
       else root.removeAttribute('data-theme');
       // 3. syncWallMode aus der Navigation, danach ein Minutentakt in der Nacht

@@ -117,7 +117,7 @@ test('die gebaute index.html laedt genau den Startgraphen vor: Eintrag und Ueber
 test('pageModuleUrl nimmt aus der Liste nur gebaute Chunks, nie eine fremde Adresse', () => {
   const router = routerSource();
   const start = router.indexOf('function pageModuleUrl(');
-  assert.ok(start > 0, 'pageModuleUrl fehlt in router.js');
+  assert.ok(start > 0, 'pageModuleUrl fehlt in shell/router/page-loader.ts');
   const fn = router.slice(start, router.indexOf('\n}\n', start) + 2);
   /**
    * @param {Record<string, string>} table

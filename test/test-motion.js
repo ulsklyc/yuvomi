@@ -1085,14 +1085,14 @@ test('reduzierte Bewegung: die globale Sperre laesst Blenden durch, Bewegung nic
  *    Element mit `view-transition-name`, `opacity < 1`, `filter` oder `mask`.
  *    Der Guard sucht jedes Glas-Element (Regel mit `backdrop-filter`), leitet
  *    seine Vorfahren ab (Shell-Wurzeln, BEM-Block, Nachfahren-Selektor und die
- *    Schichten, in die router.js es haengt) und verlangt: keine dauerhafte Regel
+ *    Schichten, in die router.ts es haengt) und verlangt: keine dauerhafte Regel
  *    gibt einem Vorfahren eine dieser Eigenschaften. Waehrend eines
  *    Seitenwechsels (`html.page-swapping`, gesetzt von swapPage) ist der Name
  *    erlaubt - dort steht die Kapsel als eigenes Bild ohnehin still.
  *    `opacity: 0` ist ein versteckter Zustand und kein Befund.
  */
 const SHELL_ROOTS = ['html', 'body', 'app', 'app-shell'];
-// Schichten, in die router.js (und dashboard.js fuer den Speed-Dial) die
+// Schichten, in die router.ts (und dashboard.js fuer den Speed-Dial) die
 // Glas-Elemente haengt - nicht aus dem Klassennamen ablesbar.
 const SHELL_PARENTS = {
   'page-fab': ['fab-layer', 'page-fab-group'],

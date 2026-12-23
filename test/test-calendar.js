@@ -5178,7 +5178,7 @@ test('Termin-Dialog: die Sichtbarkeitswarnung klappt ihren Abschnitt auf', () =>
  * ein Seiten-Blatt - im Dialog standen sieben Hinweise in 16px Primaertinte,
  * und `.form-help` (Anhang) hatte nirgends eine Regel. Geprueft wird das
  * gerenderte Markup gegen die Blaetter, die auf /calendar wirklich geladen
- * sind: index.html, calendar.css und reminders.css (router.js laedt es fuer
+ * sind: index.html, calendar.css und reminders.css (shell/router/offline.ts laedt es fuer
  * jede angemeldete Sitzung) und document-attach.css, das der Dialog selbst
  * nachlaedt (utils/component-style.ts).
  */

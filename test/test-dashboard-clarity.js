@@ -345,7 +345,7 @@ test('#1821 Prefetch: die Query faellt auch von `data-route` ab', async () => {
 });
 
 test('Router (falls mit router.js): der Hover-/Press-Handler der Shell waermt mit prefetchPathOf(el.dataset) vor (#1821)', async () => {
-  // router.js laesst sich nicht importieren (es verdrahtet beim Laden die
+  // router.ts laesst sich nicht importieren (es verdrahtet beim Laden die
   // Shell); was prefetchPathOf tut, misst der Fall darueber. Hier steht nur,
   // dass der Handler genau das weiterreicht - bis der Router geschnitten ist.
   const router = routerSource();
@@ -462,7 +462,7 @@ test('#1821 Router-Fokus: Anmeldung und Einrichtung bleiben unberuehrt, und navi
 });
 
 test('Router (falls mit router.js): der Fokus-Schritt ist genau focusMainAfterNavigation und geht an navigate() (#1821)', async () => {
-  // router.js laesst sich nicht importieren; sein Anteil ist das Hereinreichen.
+  // router.ts laesst sich nicht importieren; sein Anteil ist das Hereinreichen.
   const router = routerSource();
   const fn = router.slice(router.indexOf('function focusMainContentAfterNavigation('));
   const body = fn.slice(0, fn.indexOf('\n}\n') + 2).replace(/\s+/g, ' ');
@@ -1583,7 +1583,7 @@ test('Onboarding Schritt 3 nennt am Desktop den Knopf oben rechts, nicht unten (
 test('Router (falls mit router.js): der Plus-Knopf dockt ab der Breite der Seitenleiste oben rechts an (Critique R19)', async () => {
   // Der Rundgang nennt ab der Seitenleiste den Knopf oben rechts (Fall
   // darueber); dort dockt der Router den FAB in den Modulkopf. Seine Grenze
-  // steht nur in router.js (isDesktopViewport) und muss die der Leiste sein.
+  // steht nur in shell/router/fab-dock.ts (isDesktopViewport) und muss die der Leiste sein.
   const router = routerSource();
   const dock = Number(/function isDesktopViewport\(\) \{\s*return window\.matchMedia\('\(min-width: (\d+)px\)'\)/.exec(router)?.[1]);
   assert.ok(dock > 0, 'die Grenze von isDesktopViewport() nicht gefunden');

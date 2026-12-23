@@ -429,7 +429,7 @@ test('Ueberlappungszeichen (utils/seal-pair.ts)', async () => {
 });
 
 test('Kontozeile der Seitenleiste (router.ts)', () => {
-  // router.js laesst sich hier nicht laden (der Loader stubt seine Nachbarn),
+  // shell/router/sidebar-account.ts laesst sich hier nicht laden (der Loader stubt seine Nachbarn),
   // also laeuft die Funktion selbst: ihr Quelltext, mit dem ECHTEN Helfer.
   const router = routerSource();
   assert.match(router, /^import \{ initials \} from '\/utils\/initials\.(?:js|ts)';$/m, 'der Router laedt den Helfer');
