@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **A pantry step sent while the page closes is no longer lost without a word** (#3594). If the
+  server refused it, nobody was there to read the answer. The next visit to the pantry now says
+  so, unless the stock already shows the change.
 - **AI assistants can read, change and delete entries when they send the path or query as text**
   (#2744). `call_api_operation` took `path_params` and `query` only as an object; a client that
   sends them as a JSON string was told that a path parameter is missing, or its query arrived
