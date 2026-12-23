@@ -160,6 +160,7 @@ export function phase1(ses: OverviewSession): typeof STOP | void {
   ses.weatherAutoLocate = false;
   ses.widgetConfig = buildDefaultWidgetConfig();
   ses.savedWidgetConfig = buildDefaultWidgetConfig();
+  ses.preferencesLoadFailed = false;
   // Das Kopfband „Heute auf einen Blick" ist kein Rasterkachel, folgt aber
   // derselben Anpassen-Grammatik wie die Widgets: ausblenden am Block, zurueck
   // ueber die Chip-Leiste, und es faehrt in denselben Speicher-, Abbruch- und
@@ -213,6 +214,7 @@ export async function phase2(ses: OverviewSession): Promise<typeof STOP | void> 
     // Aus dem gemerkten Stand dieselben vier Antworten - samt der Slices, die
     // er schon traegt (die ensure*-Aufrufe unten fragen dann nichts; die
     // stille Nachfrage danach holt sie neu, siehe refreshDashboardData).
+    let preferencesLoadFailed = false;
     const [dashRes, weatherRes, prefsRes, remindersRes] = ses.memo
       ? [ses.memo.data, ses.memo.weatherRes, { data: ses.memo.prefs }, ses.memo.data.pendingReminders]
       : await Promise.all([
@@ -221,9 +223,14 @@ export async function phase2(ses: OverviewSession): Promise<typeof STOP | void> 
         // Beim Start hat der Router dieselbe Antwort schon unterwegs und reicht
         // sie herein (utils/start-handoff.ts) - sonst zwei `/preferences` je
         // Kaltstart. Danach gibt es nichts mehr abzuholen, und die Seite fragt selbst.
-        (takeStartPreferences() ?? api.get('/preferences')).catch(() => ({ data: {} })),
+        //
+        // Ein Fehlschlag hier darf nicht wie ein Haushalt ohne eigene Anordnung
+        // aussehen (#3599): `preferencesLoadFailed` haelt fest, dass der
+        // Standard unten nur gezeichnet, nicht als gespeichert bestaetigt ist.
+        (takeStartPreferences() ?? api.get('/preferences')).catch(() => { preferencesLoadFailed = true; return { data: {} }; }),
         loadPendingReminders(ses.overviewRequest),
       ]);
+    ses.preferencesLoadFailed = preferencesLoadFailed;
     // Ueberholt oder verlassen, waehrend die Antworten unterwegs waren (#977):
     // dieser Aufbau gehoert niemandem mehr und faesst die Flaeche nicht an.
     if (ses.signal.aborted) return STOP;

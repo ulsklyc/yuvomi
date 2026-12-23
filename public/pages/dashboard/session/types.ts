@@ -97,6 +97,10 @@ export interface OverviewSession {
   visibleMealTypes: readonly string[];
   loadFailed: boolean;
   loadErrorStatus: number | null;
+  // Whether GET /preferences itself failed at load time (start.ts phase2): the
+  // widget arrangement then drew as the factory default without ever confirming
+  // it against the household's real stored one (#3599).
+  preferencesLoadFailed: boolean;
   lastLoadedAt: Date | null;
   freshAt: Date | null;
   freshDay: string | null;
@@ -119,6 +123,7 @@ export interface OverviewSession {
   followsPhoneDefault: boolean;
   persistWidgetConfig: (nextConfig: WidgetConfig[]) => Promise<void>;
   saveDashboardConfig: () => Promise<void>;
+  ensurePreferencesForCustomize: () => Promise<boolean>;
   cancelDashboardConfig: () => void;
   resetPhoneConfig: () => Promise<void>;
   requestCancelDashboardConfig: () => Promise<void>;

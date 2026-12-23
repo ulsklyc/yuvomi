@@ -199,7 +199,13 @@ export function installDraw(ses: OverviewSession): void {
       }), 'default', 8000);
       ses.rerender();
     }, { signal: ses.signal });
-    ses.container.querySelector('#dashboard-customize-btn')?.addEventListener('click', () => {
+    ses.container.querySelector('#dashboard-customize-btn')?.addEventListener('click', async () => {
+      // #3599: ein fehlgeschlagener Praeferenzen-Abruf beim Laden darf hier
+      // nicht als bestaetigter Stand weiterlaufen - erst erneut lesen, und bei
+      // einem zweiten Fehlschlag gar nicht erst ins Anpassen gehen (sonst
+      // schriebe "Speichern" die eigene Anordnung ueber die des Haushalts, ohne
+      // dass es ein Zurueck gaebe).
+      if ((await ses.ensurePreferencesForCustomize?.()) === false) return;
       // Nur noch der Einstieg: im Anpassen-Modus gibt es diesen Knopf nicht.
       // Der Fokus geht in die Leiste, die ihn abloest.
       ses.isCustomizing = true;

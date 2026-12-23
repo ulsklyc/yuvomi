@@ -13,6 +13,7 @@ import { confirmModal } from '/components/modal.js';
 import { showToast } from '/utils/toast-show.ts';
 import { customizeHasChanges } from '../customize/overview.ts';
 import { childDefaultFor } from '../today/program.ts';
+import { api } from '/api.js';
 
 export function installConfig(ses: OverviewSession): void {
 
@@ -96,6 +97,13 @@ export function installConfig(ses: OverviewSession): void {
             if (ses.widgetConfig.some((w) => w.id === 'waste' && w.visible)) await ses.ensureWasteSlice();
             await reloadAfterSave(() => ses.reloadIfQueryChanged(queryBeforeUndo));
           } catch {
+            // #3599: a failed undo must not leave the screen showing the
+            // pre-undo arrangement as if it were restored - the server still
+            // has the state from the save this undo was reverting. savedWidgetConfig/
+            // savedGlanceVisible were never touched above (the PUT above threw before
+            // reaching them), so they still hold that actually-stored state.
+            ses.widgetConfig = ses.savedWidgetConfig.map((w) => ({ ...w }));
+            ses.glanceVisible = ses.savedGlanceVisible;
             showToast(t('common.errorGeneric'), 'danger');
           }
           ses.isCustomizing = false;
@@ -110,6 +118,34 @@ export function installConfig(ses: OverviewSession): void {
       await ses.persistWidgetConfig(ses.widgetConfig);
     } catch {
       showToast(t('common.errorGeneric'), 'danger');
+    }
+  };
+
+  /* #3599: a failed GET /preferences at load time (start.ts phase2) left the page
+   * drawing the factory default while quietly treating it as the stored
+   * arrangement - "Save" from Customize then overwrote the household's real
+   * arrangement with nothing to undo back to. Entering Customize must read the
+   * preferences again first when the initial load never actually confirmed
+   * them, and must refuse to open the editor if that read fails too. */
+  ses.ensurePreferencesForCustomize = async function ensurePreferencesForCustomize() {
+    if (!ses.preferencesLoadFailed) return true;
+    try {
+      const res = await api.get('/preferences');
+      if (!res?.data) throw new Error('preferences_unreadable');
+      ses.widgetConfig = childDefaultFor(
+        normalizeDashboardConfigWithExtensions(res.data?.dashboard_widgets ?? buildDefaultWidgetConfig()),
+        ses.user,
+        res.data?.dashboard_follows_default !== false,
+      );
+      ses.savedWidgetConfig = ses.widgetConfig.map((w) => ({ ...w }));
+      ses.glanceVisible = res.data?.dashboard_today_glance !== false;
+      ses.savedGlanceVisible = ses.glanceVisible;
+      ses.followsDefault = res.data?.dashboard_follows_default !== false;
+      ses.preferencesLoadFailed = false;
+      return true;
+    } catch {
+      showToast(t('common.errorGeneric'), 'danger');
+      return false;
     }
   };
 
@@ -237,6 +273,12 @@ function installHouseholdDefault(ses: OverviewSession): void {
         if (ses.widgetConfig.some((w) => w.id === 'waste' && w.visible)) await ses.ensureWasteSlice();
         await reloadAfterSave(() => ses.reloadIfQueryChanged(queryBeforeUndo));
       } catch {
+        // #3599: same as the undo in persistWidgetConfig() above - a failed
+        // undo must fall back to the actually-stored state, not the optimistic
+        // pre-undo one. savedWidgetConfig/savedGlanceVisible still hold the
+        // reset's own result, since the failed PUT above never overwrote them.
+        ses.widgetConfig = ses.savedWidgetConfig.map((w) => ({ ...w }));
+        ses.glanceVisible = ses.savedGlanceVisible;
         showToast(t('common.errorGeneric'), 'danger');
       }
       ses.isCustomizing = false;

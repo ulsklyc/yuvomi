@@ -870,3 +870,137 @@ for (const broken of [null, {}]) {
     }
   });
 }
+
+// #3599: zwei Luecken, in denen der Bildschirm einen Stand zeigt, der nicht
+// gespeichert ist - gefunden bei der Durchsicht von #3595, das die Nachbarfaelle
+// aus #3591 behebt.
+{
+  /** @param {{ id: string, visible: boolean }} [opts] */
+  const calTile = ({ visible = true } = {}) => [{ id: 'calendar', visible, order: 0, size: '1x2' }];
+  /** Die calendar-Kachel aus einem (ggf. von normalizeDashboardConfigWithExtensions aufgefuellten) Config-Array. @param {Array<{ id: string, visible: boolean }>} config */
+  const calVisible = (config) => config.find((w) => w.id === 'calendar')?.visible;
+
+  test('ein fehlgeschlagenes Rueckgaengig nach dem Speichern bleibt beim tatsaechlich gespeicherten Stand, nicht beim Stand davor (#3599)', async () => {
+    /** @type {unknown[][]} */
+    const toasts = [];
+    let putCalls = 0;
+    const s = stage({
+      yuvomi: { showToast: (/** @type {unknown[]} */ ...args) => toasts.push(args) },
+      globals: {
+        __apiStub: {
+          get: async () => ({ data: null }),
+          // Das Speichern gelingt, das Rueckgaengig danach (der zweite PUT) schlaegt fehl.
+          put: async () => { putCalls += 1; if (putCalls > 1) throw new Error('network'); return { data: {} }; },
+        },
+      },
+    });
+    try {
+      const { ses } = await overviewSession({
+        steps: ['slices', 'config'], savedWidgetConfig: calTile({ visible: true }), widgetConfig: calTile({ visible: true }),
+        glanceVisible: true, savedGlanceVisible: true, overviewRequest: (/** @type {string} */ q) => q, rebuildDashboard: () => {},
+      });
+      const justSaved = calTile({ visible: false });
+      await ses.persistWidgetConfig(justSaved);
+      assert.deepEqual(ses.widgetConfig, justSaved, 'Vorbedingung: das Speichern ist angekommen');
+      const onUndo = /** @type {() => Promise<void>} */ (toasts.map((args) => args[3]).find((fn) => typeof fn === 'function'));
+      assert.ok(onUndo, 'das Speichern bietet Rueckgaengig an');
+      await onUndo();
+      assert.deepEqual(ses.widgetConfig, justSaved, 'der Bildschirm bleibt beim Stand, den der Server wirklich hat');
+      assert.deepEqual(ses.savedWidgetConfig, justSaved);
+    } finally {
+      s.restore();
+    }
+  });
+
+  test('ein fehlgeschlagenes Rueckgaengig nach "Auf Standard zuruecksetzen" bleibt beim zurueckgesetzten Stand (#3599)', async () => {
+    /** @type {unknown[][]} */
+    const toasts = [];
+    let putCalls = 0;
+    const defaultConfig = calTile({ visible: false });
+    const ownConfig = calTile({ visible: true });
+    const s = stage({
+      yuvomi: { showToast: (/** @type {unknown[]} */ ...args) => toasts.push(args) },
+      globals: {
+        __confirmModal: async () => true,
+        __apiStub: {
+          get: async () => ({ data: null }),
+          // Das Zuruecksetzen gelingt (liefert die Vorgabe zurueck), das
+          // Rueckgaengig danach schlaegt fehl.
+          put: async () => { putCalls += 1; if (putCalls > 1) throw new Error('network'); return { data: { dashboard_widgets: defaultConfig, dashboard_today_glance: true } }; },
+        },
+      },
+    });
+    try {
+      const { ses } = await overviewSession({
+        steps: ['slices', 'config'], savedWidgetConfig: ownConfig.map((w) => ({ ...w })), widgetConfig: ownConfig.map((w) => ({ ...w })),
+        glanceVisible: true, savedGlanceVisible: true, overviewRequest: (/** @type {string} */ q) => q, rebuildDashboard: () => {},
+      });
+      await ses.resetDashboardConfig();
+      assert.equal(calVisible(ses.widgetConfig), false, 'Vorbedingung: das Zuruecksetzen ist angekommen');
+      const onUndo = /** @type {() => Promise<void>} */ (toasts.map((args) => args[3]).find((fn) => typeof fn === 'function'));
+      assert.ok(onUndo, 'das Zuruecksetzen bietet Rueckgaengig an');
+      await onUndo();
+      assert.equal(calVisible(ses.widgetConfig), false, 'der Bildschirm bleibt beim Stand, den der Server wirklich hat');
+      assert.deepEqual(ses.savedWidgetConfig, ses.widgetConfig);
+    } finally {
+      s.restore();
+    }
+  });
+
+  test('Anpassen liest die Praeferenzen neu, wenn der erste Abruf fehlschlug, und oeffnet nicht, wenn das auch fehlschlaegt (#3599)', async () => {
+    const freshPrefs = { dashboard_widgets: calTile({ visible: false }), dashboard_today_glance: false, dashboard_follows_default: false };
+
+    // (a) kein vorheriger Fehlschlag: kein erneuter Abruf, sofort true.
+    {
+      let getCalls = 0;
+      const s = stage({ globals: { __apiStub: { get: async () => { getCalls += 1; return { data: freshPrefs }; } } } });
+      try {
+        const { ses } = await overviewSession({ steps: ['config'], preferencesLoadFailed: false, overviewRequest: (/** @type {string} */ q) => q });
+        assert.equal(await ses.ensurePreferencesForCustomize(), true);
+        assert.equal(getCalls, 0, 'ohne vorherigen Fehlschlag wird nicht nachgefragt');
+      } finally {
+        s.restore();
+      }
+    }
+
+    // (b) vorheriger Fehlschlag, der erneute Abruf gelingt: der echte Stand ersetzt den Default.
+    {
+      const s = stage({ globals: { __apiStub: { get: async () => ({ data: freshPrefs }) } } });
+      try {
+        const { ses } = await overviewSession({
+          steps: ['config'], preferencesLoadFailed: true, overviewRequest: (/** @type {string} */ q) => q,
+          widgetConfig: calTile({ visible: true }), savedWidgetConfig: calTile({ visible: true }),
+          glanceVisible: true, savedGlanceVisible: true, followsDefault: true,
+        });
+        assert.equal(await ses.ensurePreferencesForCustomize(), true);
+        assert.equal(ses.preferencesLoadFailed, false);
+        assert.equal(ses.glanceVisible, false, 'der echte Stand ersetzt den Default');
+        // normalizeDashboardConfigWithExtensions() fuellt die Kacheln auf, die
+        // freshPrefs nicht nennt, mit ihrem eigenen Default auf - hier zaehlt
+        // nur, dass die EINE genannte Kachel (calendar) den echten Stand traegt.
+        assert.equal(ses.widgetConfig.find((/** @type {{ id: string }} */ w) => w.id === 'calendar')?.visible, false);
+        assert.deepEqual(ses.savedWidgetConfig, ses.widgetConfig);
+      } finally {
+        s.restore();
+      }
+    }
+
+    // (c) vorheriger Fehlschlag, der erneute Abruf scheitert auch: false, bleibt gesperrt.
+    {
+      /** @type {unknown[][]} */
+      const toasts = [];
+      const s = stage({
+        yuvomi: { showToast: (/** @type {unknown[]} */ ...args) => toasts.push(args) },
+        globals: { __apiStub: { get: async () => { throw new Error('network'); } } },
+      });
+      try {
+        const { ses } = await overviewSession({ steps: ['config'], preferencesLoadFailed: true, overviewRequest: (/** @type {string} */ q) => q });
+        assert.equal(await ses.ensurePreferencesForCustomize(), false);
+        assert.equal(ses.preferencesLoadFailed, true, 'bleibt gesperrt - Anpassen darf nicht oeffnen, "Speichern" wuerde sonst ueberschreiben');
+        assert.ok(toasts.length > 0, 'ein Fehler wird gemeldet');
+      } finally {
+        s.restore();
+      }
+    }
+  });
+}
