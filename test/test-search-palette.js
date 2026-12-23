@@ -15,13 +15,13 @@
  */
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import {
   NEW_ACTIONS, markSegments, paletteCommands, paletteMatches,
 } from '../public/utils/search-sections.ts';
 import { routerSource } from './page-files.js';
+import { readFileSync } from './read-source.js';
 
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
 const router = routerSource();

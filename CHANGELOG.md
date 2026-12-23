@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **An imported birthday now follows the date on its contact** (#2124). Change the date in
+  Contacts, or let CardDAV write one, and the birthday, its calendar entry and its reminder move
+  with it. It stops once you change the date in Birthdays; changes never flow back to the contact.
+  Birthdays imported earlier follow only if nothing about them was changed since the import and
+  they still match the contact. All others keep their date, and so does a birthday you linked by
+  hand. It also stops when CardDAV takes over a local contact with the same phone number or email
+  and replaces its date with a different one.
+- **A medication can carry an end date, the last day it is taken** (#1942). The medication dialog
+  has a "Take until" field. After that day there are no due doses, reminders or refill note; the
+  medication stays in the list marked "Ended", with its history, and is current again when the date
+  is moved or cleared. Doses of the days in between are not created afterwards. Adherence and the
+  streak count the days up to the end date and none after. `POST` and `PATCH
+  /api/v1/health/medications` accept `end_date`.
+
 ### Fixed
 - **An unreadable answer no longer overwrites the household's time zone or counts as saved** (#3591).
   When a proxy answered with its login page, taking over the time zone of the browser could replace
@@ -15,6 +30,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Saving another member's account no longer waits for this device's push subscription** (#3311).
   With notifications available, changing a member or signing out their devices could take up to a
   quarter of a second longer than needed. Only changes to your own sign-in need that lookup.
+- **A newly chosen holiday region shows its dates right after saving** (#3575). "Save" stored the
+  region but did not fetch its dates, so until the next sync the calendar kept those of the whole
+  country, in France the school holidays of every zone.
 - **AI assistants can read, change and delete entries when they send the path or query as text**
   (#2744). `call_api_operation` took `path_params` and `query` only as an object; a client that
   sends them as a JSON string was told that a path parameter is missing, or its query arrived
@@ -30,13 +48,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Tapping the photo screensaver away no longer presses what lies under it.** On a touch screen the
   tap that ended it also reached the button below, so waking a wall tablet could start a timer or
   open a page. That tap now only ends the screensaver.
+- **Undoing the end of a fast also closes its review.** "Undo" let the fast run on, but the form for
+  the finished fast stayed open, and saving there was refused.
+- **A form no longer gets stuck when its answer arrives under the question about unsaved changes.**
+  If you closed the form while it was still saving or loading, answered the question with Cancel and
+  the server had replied meanwhile, a fast looked unsaved although it was stored, and the Paperless
+  tags and folder forms stayed locked.
 - **The price summary under a shopping list no longer leaves a separator dot at a line end**
   (#3277). On a phone the line wraps, and a dot stayed behind or started the next line. The
   three amounts are now set apart by space alone.
+- **Contacts format phone numbers from newer number ranges the way the country writes them** (#3604).
+  The browser used an older copy of the number rules than the server. Turkish numbers starting with
+  056, 057 or 058 now get their usual spacing, and those from newer area codes in the USA, Canada
+  and Russia are recognized as domestic. Moroccan and Faroese numbers are grouped in pairs. For
+  Brazil, the call link for area code 90 no longer drops the area code. What you typed stays saved
+  as it is.
 - **An unreadable preferences answer no longer overwrites which modules are hidden or switched off**
   (#3553). When a proxy answered with its login page, Settings showed the default menu under
   Navigation and every module as active under Active modules; the next change saved that over the
   stored choice. Both pages now say that the settings could not be loaded.
+- **An update of a birthday over the API that sends an empty birth date no longer erases the stored
+  one** (#3470). An empty date now counts as not sent, and "year unknown" can no longer be switched
+  off without a date that has its year.
 - **A late tap on plus or minus in the pantry no longer overwrites a newer amount** (#3388). On a slow
   connection the tap could reach the server after someone else had already taken from the same
   item, and the older amount won. The server now refuses such a tap: it does not count, and the

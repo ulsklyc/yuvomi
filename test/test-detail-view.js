@@ -17,10 +17,10 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile, readdir } from 'node:fs/promises';
-import { readFileSync } from 'node:fs';
+import { readdir } from 'node:fs/promises';
 import { isPrecachedSource } from './dist-build.js';
 import { pageSourceFiles, overviewBuildSource, pageSource, componentSource } from './page-files.js';
+import { readFile, readFileSync } from './read-source.js';
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 
@@ -1350,7 +1350,7 @@ test('Kontakt-Website und Rezept-URL laufen durch externalHref', async () => {
  * verspraeche eine Bedienung, die es nicht gibt. Tab fuehrt in die Knoepfe,
  * die ihren Ring tragen. */
 test('R24 S13: das Detail-Popover traegt als Fokusziel keinen Ring - Mahlzeit wie Termin', async () => {
-  const { readFileSync } = await import('node:fs');
+  const { readFileSync } = await import('./read-source.js');
   const { eachRule } = await import('./css-rules.js');
   const rules = [...eachRule(readFileSync(new URL('../public/styles/detail-view.css', import.meta.url), 'utf8'))];
   const quiet = rules.find((r) => !r.at.length && r.selector.trim() === '.detail-popover:focus');

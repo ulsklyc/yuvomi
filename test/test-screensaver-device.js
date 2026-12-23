@@ -16,7 +16,7 @@
 
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync } from './read-source.js';
 
 // The real Date, taken before anything else runs: page() mocks it, and the
 // tests registered above a top-level await may already have started by the

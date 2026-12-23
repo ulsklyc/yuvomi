@@ -3940,6 +3940,7 @@
         "contactLinkLabel": "Link to contact",
         "contactLinkNone": "None",
         "contactLinkHint": "Both entries then lead to each other. The date stays separate.",
+        "contactLinkHintFollows": "The date follows the contact until you change it here.",
         "contactSuggestLabel": "Contact",
         "contactSuggestValue": "A contact has the same name but is not linked.",
         "linkContact": "Link",
@@ -5438,6 +5439,7 @@
             "deleteConfirmDetail": "Every confirmed dose goes with it, and the adherence figures will be calculated without them from now on. None of it can be restored.",
             "doseSaved": "Entry updated.",
             "doseError": "Entry could not be saved.",
+            "endDateInvalid": "Enter a valid date or leave the field empty.",
             "nameRequired": "Name is required.",
             "noMeds": "No medications yet.",
             "logTitle": "Intake log",
@@ -5462,6 +5464,7 @@
                 "pending": "Open"
             },
             "badge": {
+                "ended": "Ended",
                 "prn": "As needed",
                 "inactive": "Inactive"
             },
@@ -5471,6 +5474,8 @@
                 "out": "Empty"
             },
             "field": {
+                "endDate": "Take until",
+                "endDateHint": "The last day it is taken. After that there are no doses or reminders.",
                 "name": "Name",
                 "dosageText": "Dosage",
                 "form": "Form",

@@ -9,12 +9,13 @@
 import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { litDocument, markupOf, mountedMarkup, nodesMarkup } from './lit-markup.js';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { withoutHtmlComments } from './source-text.js';
 import { eachRule } from './css-rules.js';
 import { installMiniDom } from './mini-dom.js';
 import { pageSourceFiles, pageSource, routerSource } from './page-files.js';
 import { appSources } from './app-sources.js';
+import { readFileSync } from './read-source.js';
 // A part of the budget folder as it stands (budget PR 3d: no reconstructed budget.js any more).
 const budgetPartSource = (/** @type {string} */ file) => readFileSync(new URL(`../public/pages/budget/${file}`, import.meta.url), 'utf8');
 
@@ -5312,7 +5313,8 @@ test('R23: die Abo-Faelligkeit nennt ueber einen Monat Wochen, Monate oder Jahre
 // Ansage sagt dasselbe Nomen - in jeder Sprache ist die Pille nicht der
 // Modulname.
 test('R24: die Plan-Pille nennt das Kategoriebudget, nicht das Modul', async () => {
-  const { readFileSync, readdirSync } = await import('node:fs');
+  const { readdirSync } = await import('node:fs');
+  const { readFileSync } = await import('./read-source.js');
   const dir = new URL('../public/locales/', import.meta.url);
   const de = JSON.parse(readFileSync(new URL('de.json', dir), 'utf8'));
   assert.equal(de.newLabel.budgetPlan, 'Kategoriebudget');

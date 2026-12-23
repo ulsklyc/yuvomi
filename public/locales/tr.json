@@ -3999,6 +3999,7 @@
         "contactLinkLabel": "Kişiye bağla",
         "contactLinkNone": "Hiçbiri",
         "contactLinkHint": "İki kayıt böylece birbirine yönlendirir. Tarih ayrı kalır.",
+        "contactLinkHintFollows": "Burada değiştirene kadar tarih kişiyi takip eder.",
         "contactSuggestLabel": "Kişi",
         "contactSuggestValue": "Aynı ada sahip bir kişi var ama bağlı değil.",
         "linkContact": "Bağla",
@@ -5438,6 +5439,7 @@
             "deleteConfirmDetail": "Onaylanmış tüm alımlar da silinir ve uyum değerlendirmesi bundan sonra onlarsız hesaplanır. Bunların hiçbiri geri getirilemez.",
             "doseSaved": "Kayıt güncellendi.",
             "doseError": "Kayıt kaydedilemedi.",
+            "endDateInvalid": "Geçerli bir tarih girin veya alanı boş bırakın.",
             "nameRequired": "Ad zorunludur.",
             "noMeds": "Henüz ilaç yok.",
             "logTitle": "Alım kaydı",
@@ -5462,6 +5464,7 @@
                 "pending": "Bekliyor"
             },
             "badge": {
+                "ended": "Sona erdi",
                 "prn": "Gerektiğinde",
                 "inactive": "Pasif"
             },
@@ -5471,6 +5474,8 @@
                 "out": "Bitti"
             },
             "field": {
+                "endDate": "Şu tarihe kadar al",
+                "endDateHint": "Alınacağı son gün. Sonrasında doz ve hatırlatma olmaz.",
                 "name": "Ad",
                 "dosageText": "Doz",
                 "form": "Form",

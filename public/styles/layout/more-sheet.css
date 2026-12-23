@@ -1,0 +1,174 @@
+/* Part of layout.css, which lists the parts in cascade order. */
+@layer legacy {
+/* Der Deckel gehoert dem Blatt, das Scrollen dem Koerper: Griff und Suche
+ * bleiben stehen, wo die Hand sie sucht, und nur die Gruppen wandern.
+ * `min-block-size: 0` ist Pflicht - ein Flex-Kind schrumpft sonst nicht unter
+ * seinen Inhalt, und die Grenze oben bliebe wirkungslos. */
+.more-sheet__body {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* Der Sichtbarkeitsbeweis am Rand: die zwei Pixel Luft verhindern, dass der
+   * Fokusring der obersten Kachel am Scrollport abgeschnitten wird. */
+  padding-block: var(--space-0h);
+  margin-block: calc(-1 * var(--space-0h));
+}
+
+/* Die Module als GRUPPIERTE ZEILENLISTE (R19, Ulas 2026-10-16) - das Muster
+ * der iOS-Einstellungen: je Sektion der Seitenleiste eine eingelassene Liste
+ * mit Namen darueber. Vorher je Sektion ein Vierer-Raster; mit ein bis zwei
+ * Kacheln je Gruppe stand mehr Luecke als Ziel im Blatt (724px bei 390x844).
+ * Eine Liste ist so hoch, wie sie Eintraege hat, und braucht keine
+ * Silbentrennung im Namen.
+ *
+ * Die Luft zwischen zwei Gruppen ist groesser als die zwischen Name und
+ * Liste (--space-3 gegen --space-1): der Name gehoert zu SEINER Liste. Eine
+ * Gruppe ohne Namen (eine Sektion mit nur einem Eintrag, navSectionLabelKey)
+ * steht mit derselben Luft da, nur ohne Kopf. */
+/* DIE KANTE SAGT „ES GEHT WEITER" (R22 D14): wireScrollFade (shell/router/more-sheet.ts,
+ * buildMoreSheetBody) setzt has-fade-start/-end, solange ueber oder unter dem
+ * Sichtfenster Module liegen. Dieselbe Blende wie die Seitenleiste, eine
+ * Stufe kuerzer (--space-6): die Zeilen sind 44px hoch, und eine Blende ueber
+ * zwei Drittel der letzten sichtbaren Zeile nimmt ihr den Namen. */
+.more-sheet__body.has-fade-end {
+  mask-image: linear-gradient(to bottom, var(--mask-opaque) calc(100% - var(--space-6)), transparent);
+  -webkit-mask-image: linear-gradient(to bottom, var(--mask-opaque) calc(100% - var(--space-6)), transparent);
+}
+
+.more-sheet__body.has-fade-start {
+  mask-image: linear-gradient(to bottom, transparent, var(--mask-opaque) var(--space-6));
+  -webkit-mask-image: linear-gradient(to bottom, transparent, var(--mask-opaque) var(--space-6));
+}
+
+.more-sheet__body.has-fade-start.has-fade-end {
+  mask-image: linear-gradient(to bottom, transparent, var(--mask-opaque) var(--space-6), var(--mask-opaque) calc(100% - var(--space-6)), transparent);
+  -webkit-mask-image: linear-gradient(to bottom, transparent, var(--mask-opaque) var(--space-6), var(--mask-opaque) calc(100% - var(--space-6)), transparent);
+}
+
+/* 6px ZWISCHEN DEN GRUPPEN (R23): mit 12px und 48px-Zeilen stand Budget bei
+ * 390x844 61px unter der Falz des Blatts - siehe die Zeilenhoehe unten. Die
+ * Gruppen trennt ihr Kopf und ihre eigene Flaeche, nicht die Luft dazwischen;
+ * mit 8px fehlten der letzten Zeile noch 5px. */
+.more-sheet__group + .more-sheet__group {
+  margin-block-start: var(--space-1h);
+}
+
+.more-sheet__section-label {
+  color: var(--color-text-tertiary);
+  /* Die Textkante steht auf der Textkante der Zeilen darunter (Polster der
+   * Zeile), 4px binden das Label an seine Liste. */
+  padding-inline: var(--space-3);
+  margin-block-end: var(--space-1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Der Traeger der Zeilen: EINE Flaeche je Gruppe, nicht eine je Zeile
+ * (Zeilenlisten-Regel). Hell Surface wie das Blatt mit dem leisesten
+ * Schatten, dunkel eine Stufe darueber (--sheet-tile-bg, tokens.css).
+ * Konzentrisch zum Blatt: 26px aussen minus 12px Seitenpolster.
+ * `overflow: clip` haelt den Druckzustand der ersten und letzten Zeile in
+ * der Rundung. */
+.more-sheet__list {
+  display: flex;
+  flex-direction: column;
+  background-color: var(--sheet-tile-bg);
+  border-radius: calc(var(--radius-xl) - var(--space-3));
+  overflow: clip;
+}
+
+.more-sheet[aria-hidden="false"] {
+  transform: translateY(0);
+  opacity: 1;
+  pointer-events: auto;
+  /* Der Hub federt, die Blende nicht (`--sheet-fade-in`, tokens.css). */
+  transition:
+    transform var(--sheet-in),
+    opacity var(--sheet-fade-in),
+    translate var(--duration-lg) var(--ease-out);
+}
+
+/* ── More-Sheet Drag-Handle ── */
+.more-sheet__handle {
+  grid-column: 1 / -1;
+  /* flex-shrink: 0, weil das Blatt seit der Obergrenze ein schrumpfender
+   * Flex-Container ist: bei 320px war der Griff auf 2,3px zusammengedrueckt. */
+  flex-shrink: 0;
+  /* Derselbe Griff wie am Dialog-Sheet (layout.css, Mobile-Block der
+   * `.modal-panel`): 36x5, 8px unter der Oberkante, Farbe `--sheet-grabber`. */
+  width: 36px;
+  height: 5px;
+  border-radius: var(--radius-full);
+  background-color: var(--sheet-grabber);
+  margin: 0 auto var(--space-2);
+}
+
+/* ── More-Sheet Suchleiste ── */
+.more-sheet__search {
+  grid-column: 1 / -1;
+  flex-shrink: 0;
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  /* Sieht aus wie das EINE Suchfeld (page-search.css), weil es sich wie eins
+   * anfuehlt: gefuellte Kapsel statt 16px-Ecke mit Kante (Komponenten-Kanon,
+   * 2026-09-26). Es ist ein Knopf, der die globale Suche oeffnet. */
+  border-radius: var(--radius-full);
+  background-color: var(--color-fill-field);
+  border: 1.5px solid transparent;
+  color: var(--color-text-secondary);
+  cursor: text;
+  font-family: inherit;
+  text-align: left;
+  margin-bottom: var(--space-1);
+  -webkit-tap-highlight-color: transparent;
+  transition: border-color var(--transition-fast), background-color var(--transition-fast), transform var(--duration-xs) var(--ease-out);
+  user-select: none;
+}
+
+/* Der Hover eines FELDES lebt an seiner Kante, nicht an seiner Flaeche
+ * (Dark-Kur 2026-08-17): ein Flaechenschritt drueckte den Platzhalter im Dark
+ * unter AA (gemessen 3.82:1). Seit dem Komponenten-Kanon (2026-09-26) ist die
+ * Kante in Ruhe transparent und der Hover faerbt sie ein - dieselbe Regel wie
+ * am EINEN Suchfeld (page-search.css); der Platzhalter steht in
+ * Sekundaertext auf --color-fill-field. */
+.more-sheet__search:hover {
+  border-color: var(--color-border-control);
+}
+
+.more-sheet__search:active {
+  border-color: var(--color-accent);
+  transform: scale(var(--press-scale-lg));
+}
+
+.more-sheet__search:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-accent) var(--tint-shadow), transparent);
+}
+
+.more-sheet__search-icon {
+  width: var(--space-4);
+  height: var(--space-4);
+  flex-shrink: 0;
+  transition: color var(--transition-fast);
+}
+
+.more-sheet__search:hover .more-sheet__search-icon,
+.more-sheet__search:active .more-sheet__search-icon {
+  color: var(--color-accent);
+}
+
+.more-sheet__search-placeholder {
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+  flex: 1;
+}
+
+}

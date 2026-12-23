@@ -24,7 +24,7 @@ class Node {
   addEventListener(/** @type {string} */ type, /** @type {(event: any) => unknown} */ listener) { this.events.set(type, listener); }
   async fire(/** @type {string} */ type) { await this.events.get(type)?.({ target: this, currentTarget: this, preventDefault() {} }); }
 }
-/** @type {typeof globalThis & {__apiStub?: Record<string, (...args: any[]) => Promise<any>>, __openModal?: (options: {onSave: (panel: Node) => void}) => void}} */
+/** @type {typeof globalThis & {__apiStub?: Record<string, (...args: any[]) => Promise<any>>, __openModal?: (options: {onSave: (panel: Node, lifecycle: { signal: AbortSignal }) => void}) => void}} */
 const fixtureGlobals = globalThis;
 const previous = { document: globalThis.document, window: globalThis.window };
 afterEach(() => {
@@ -32,13 +32,15 @@ afterEach(() => {
   delete fixtureGlobals.__apiStub; delete fixtureGlobals.__openModal;
 });
 const flush = () => new Promise((resolve) => setImmediate(resolve));
+/** What the real openModal() hands to onSave: the signal of this one dialog. */
+const lifecycle = () => ({ signal: new AbortController().signal });
 
 // The tag catalogue of the settings sheet (documents-live-folders) is held by
 // test-settings-sync-browser.js, on the drawn sheet.
 
 test('active-folder tag dialog shows names plus IDs and searches by ID', async () => {
   const panel = new Node();
-  fixtureGlobals.__openModal = ({ onSave }) => onSave(panel);
+  fixtureGlobals.__openModal = ({ onSave }) => onSave(panel, lifecycle());
   fixtureGlobals.__apiStub = { get: async () => ({ data: { tags: [{ id: 7, name: 'House' }, { id: 150, name: 'Insurance' }],
     tag_ids: [7, 150], can_edit: false } }) };
   openPaperlessTags({ path: '/documents/dms/paperless/folders/1/documents/99/tags', title: 'Receipt' });
@@ -53,7 +55,7 @@ test('active-folder tag dialog shows names plus IDs and searches by ID', async (
 
 test('unreadable tag names keep the assigned ID and show an actionable explanation', async () => {
   const panel = new Node();
-  fixtureGlobals.__openModal = ({ onSave }) => onSave(panel);
+  fixtureGlobals.__openModal = ({ onSave }) => onSave(panel, lifecycle());
   fixtureGlobals.__apiStub = { get: async () => ({ data: { tags: [{ id: 150, name: '#150' }],
     tag_ids: [150], unresolved_tag_ids: [150], can_edit: false } }) };
   openPaperlessTags({ path: '/documents/dms/paperless/folders/1/documents/99/tags', title: 'Receipt' });
@@ -65,7 +67,7 @@ test('unreadable tag names keep the assigned ID and show an actionable explanati
 test('Save retries an incomplete tag load without writing an unverified selection', async () => {
   const panel = new Node();
   let catalogues = 0, writes = 0;
-  fixtureGlobals.__openModal = ({ onSave }) => onSave(panel);
+  fixtureGlobals.__openModal = ({ onSave }) => onSave(panel, lifecycle());
   fixtureGlobals.__apiStub = {
     get: async (path) => {
       if (path.includes('/tags?account_id=')) {

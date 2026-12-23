@@ -13,7 +13,7 @@ import { addLocalDays, todayKey } from '/shared/date.ts';
 import { zonedDateKey } from '/shared/timezone.ts';
 import { confirmModal, refocusAfterRender } from '/components/modal.js';
 import { rowMenuHtml } from '/utils/row-action.ts';
-import { computeDueDoses, computeAdherence, medicationCountsToday, prnDoseState, splitRemaining, toLocalStamp, parseLogInstant, createDoseAttempts } from '/utils/health-meds.ts';
+import { computeDueDoses, computeAdherence, medicationCurrentOn, prnDoseState, splitRemaining, toLocalStamp, parseLogInstant, createDoseAttempts } from '/utils/health-meds.ts';
 import { cardEmptyRowHtml } from '/utils/empty-state.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { healthState, healthHooks } from '../state.ts';
@@ -173,7 +173,8 @@ function prnScope(scope: string) {
 
 /** Die aktiven Bedarfsmedikamente eines Tabs. */
 export function prnMeds(scope: string) {
-  return prnScope(scope).list.filter((m) => m.prn && medicationCountsToday(m));
+  const today = todayKey();
+  return prnScope(scope).list.filter((m) => m.prn && medicationCurrentOn(m, today));
 }
 
 /** Zeitpunkt lesbar: die Uhrzeit allein nur, wenn sie noch heute liegt. */

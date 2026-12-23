@@ -7,6 +7,7 @@ import { bindInstantSwitch, settingRowHtml, settingSwitchRowHtml } from '/settin
 import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.ts';
 import { wireTablist } from '/utils/tablist.ts';
 import { attachSegmentIndicator } from '/utils/segment-indicator.ts';
+import { showToast } from '/utils/toast-show.ts';
 import { getPreferences, savePreferences, type Preferences } from '/settings/preferences-cache.ts';
 import { errorSentence, loadErrorSentence } from '/utils/friendly-error.ts';
 import type { SettingsRenderParams } from '/settings/registry.ts';
@@ -293,6 +294,19 @@ export function ensureHolidayLayerSelection({ showPublic, showSchool }: { showPu
     return { showPublic: true, showSchool: false };
   }
   return { showPublic, showSchool };
+}
+
+/**
+ * Ob "Speichern" die Termine gleich holen muss (#3575): nur ein anderer Ort hat
+ * andere, und ohne Land oder ohne Ebene gibt es nichts zu holen.
+ */
+export function holidayPlaceNeedsSync(
+  next: { holiday_country: string | null; holiday_subdivision: string | null; holiday_show_public: boolean; holiday_show_school: boolean },
+  saved: { persistedCountry: string | null; persistedSubdivision: string | null },
+) {
+  if (!next.holiday_country || (!next.holiday_show_public && !next.holiday_show_school)) return false;
+  return next.holiday_country !== saved.persistedCountry
+    || (next.holiday_subdivision || null) !== (saved.persistedSubdivision || null);
 }
 
 /**
@@ -848,11 +862,21 @@ async function bindEvents(container: HTMLElement, preferences: Preferences) {
   // Gruppe und Farben bleiben im Formular - sie haengen aneinander.
   bindHolidayLayerSwitches({ showPublic, showSchool, publicColorGroup, schoolColorGroup });
 
+  const syncHolidays = async () => {
+    const response = await api.post('/preferences/holidays/sync', {});
+    const lastSyncLabel = container.querySelector('#holiday-last-sync-label');
+    if (lastSyncLabel && response?.data?.last_sync) {
+      lastSyncLabel.textContent = formatSyncTime(response.data.last_sync);
+    }
+  };
+
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     errorElement.hidden = true;
+    let needsSync = false;
     try {
       const preferenceData = holidayPreferenceData(container, discoveryState);
+      needsSync = holidayPlaceNeedsSync(preferenceData, discoveryState);
       await savePreferences({
         holiday_country: preferenceData.holiday_country,
         holiday_subdivision: preferenceData.holiday_subdivision,
@@ -869,6 +893,14 @@ async function bindEvents(container: HTMLElement, preferences: Preferences) {
     } catch (error) {
       errorElement.textContent = errorSentence(error, 'settings.preferenceSaveFailed');
       errorElement.hidden = false;
+      return;
+    }
+    if (!needsSync) return;
+    // Gespeichert ist der Ort schon; scheitert der Abruf, holt ihn der naechste Lauf nach.
+    try {
+      await syncHolidays();
+    } catch (error) {
+      showToast(errorSentence(error, 'settings.holidaySyncError'), 'danger');
     }
   });
 
@@ -903,11 +935,7 @@ async function bindEvents(container: HTMLElement, preferences: Preferences) {
       discoveryState.persistedCountry = preferenceData.holiday_country;
       discoveryState.persistedSubdivision = preferenceData.holiday_subdivision;
       discoveryState.persistedGroup = preferenceData.holiday_group;
-      const response = await api.post('/preferences/holidays/sync', {});
-      const lastSyncLabel = container.querySelector('#holiday-last-sync-label');
-      if (lastSyncLabel && response?.data?.last_sync) {
-        lastSyncLabel.textContent = formatSyncTime(response.data.last_sync);
-      }
+      await syncHolidays();
       window.yuvomi?.showToast(t('settings.holidaySynced'), 'success');
     } catch (error) {
       window.yuvomi?.showToast(errorSentence(error, 'settings.holidaySyncError'), 'danger');

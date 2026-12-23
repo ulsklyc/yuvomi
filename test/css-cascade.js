@@ -44,9 +44,9 @@
  */
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
 import { matchesComplex, parseComplex, parseCompound, parseHtml, select, splitTop } from './fake-dom.js';
+import { readFileSync } from './read-source.js';
 
 export { parseHtml, select, splitTop };
 

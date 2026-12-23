@@ -63,9 +63,6 @@ export const COPY_LIST: readonly CopyEntry[] = [
   { path: 'locales/de.json', precache: true, why: 'DEFAULT_LOCALE of i18n.js: the fallback language must be there offline' },
   { path: 'locales/*.json', precache: false, why: 'fetched by i18n.js; the worker caches the device language on demand (CACHE_LOCALE)' },
   { path: 'styles/', precache: true, why: 'linked from index.html (vite-ignore keeps the cascade order) or attached by the router per page' },
-  { path: 'vendor/sortablejs/sortable.esm.min.js', precache: true, why: 'hand copy, imported by utils/sortable.ts at runtime (external)' },
-  { path: 'vendor/libphonenumber/core.min.mjs', precache: true, why: 'hand copy, imported by utils/phone.ts at runtime, offline phone formatting' },
-  { path: 'vendor/libphonenumber/metadata.min.json', precache: true, why: 'fetched by utils/phone.ts next to core.min.mjs' },
   { path: 'vendor/', precache: false, why: 'hand copies with LICENSE and README; pdf.js is never cached at all: documents are not offline, and public/sw.js lets /vendor/pdfjs/ pass to the browser (#2634)' },
 ];
 

@@ -1,0 +1,588 @@
+/* Part of dashboard.css, which lists the parts in cascade order. */
+@layer legacy {
+/* --------------------------------------------------------
+ * FAB Speed-Dial
+ *
+ * Der Knopf IST der geteilte `.page-fab` (layout.css): dadurch zieht ihn
+ * `adoptPageFab()` aus dem Scrollport in die Shell-Layer (#634), er erbt Grösse,
+ * Position, Glas, Fokusring, Tastatur- und Nur-Lesen-Zustand, und `--fab-safe-zone`
+ * hält den Freiraum unter der letzten Widget-Reihe frei. Hier steht nur noch,
+ * was ihn zum Speed-Dial macht: die Aktionsliste und das Backdrop.
+ * -------------------------------------------------------- */
+
+/* Die Liste hängt absolut über dem Knopf statt ihn in einen Flex-Kasten zu
+ * setzen. So bleibt die Gruppe genau so gross wie der FAB (siehe
+ * `.page-fab-group` in layout.css) und braucht kein `pointer-events: none`,
+ * um beim Scrollen nicht die halbe rechte Seite abzufangen. */
+.fab-actions {
+  position: absolute;
+  /* LOGISCHE Kanten, nicht `right`. Hier stand `right: 0`, waehrend der Knopf
+   * selbst seit PR #719 auf der logischen Achse sitzt: in `ar` und `fa` steht er
+   * am linken Kapselende, seine Aktionsliste haette sich aber weiter rechts
+   * ausgerichtet. Dieselbe Falle, nur eine Ebene tiefer. */
+  inset-block-end: calc(100% + var(--space-3));
+  inset-inline-end: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-2);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(8px);
+  /* AUSTRITT KUERZER ALS EINTRITT (DW-P3-11, DESIGN.md Motion): die Regel des
+   * geschlossenen Zustands fuehrt den Weg HINEIN in ihn, also das Schliessen -
+   * `--duration-xs` wie das Backdrop dahinter. Das Oeffnen steht an
+   * `.fab-actions--visible`. Bis hier liefen beide Wege 250ms. */
+  transition: opacity var(--duration-xs) var(--ease-out), transform var(--duration-xs) var(--ease-out);
+}
+
+/* Plus wird zum X. Der Zustand steht schon im `aria-expanded`, das der
+ * Speed-Dial ohnehin pflegen muss - eine Klasse daneben wäre eine zweite
+ * Wahrheit über denselben Zustand, und die beiden liefen bisher schon
+ * auseinander, wenn eine von ihnen vergessen wurde.
+ *
+ * ES DREHT DAS ICON, NIE DER KNOPF (R18). Die Drehung stand am `.page-fab`
+ * selbst, und derselbe Selektor trifft am Desktop die beschriftete Kapsel
+ * `.page-fab--docked` ("+ Neu", Popover-Auslöser): sie kippte samt Wort um
+ * 45 Grad (gemessen `matrix(0.707, 0.707, ...)`, Bounding-Box 92x92 statt
+ * 92x40). Am runden FAB sieht die Icon-Drehung aus wie die alte - ein Kreis
+ * in einer Farbe hat keine Lage -, nur der Schatten wandert nicht mehr mit.
+ * Guard in test-motion.js: keine Drehung auf einem Knoten, der Text trägt. */
+.page-fab[aria-expanded="true"] > svg,
+.page-fab[aria-expanded="true"] > i {
+  transform: rotate(45deg);
+}
+
+/* Hier ist das Nachfedern die Aussage, nicht Zierrat - es quittiert den
+ * Zustandswechsel. Über das Token statt als Literal, damit die Kurve eine
+ * benannte Entscheidung bleibt (tokens.css §g). Am Icon in BEIDEN Zuständen,
+ * damit auch der Rückweg federt. */
+.page-fab[aria-expanded] > svg,
+.page-fab[aria-expanded] > i {
+  transition: transform var(--transition-glass);
+}
+
+/* Das Grau gehört dem schwebenden Speed-Dial: sein offener Zustand heisst
+ * "Schliessen", und das Backdrop dahinter nimmt der Seite die Farbe. Die
+ * angedockte Kapsel bleibt die violette Primäraktion - ihr Menü ist ein
+ * Popover ohne Backdrop, und ein ergrauter Primärknopf läse sich dort als
+ * deaktiviert. */
+.page-fab[aria-expanded="true"]:not(.page-fab--docked) {
+  background-color: var(--neutral-600);
+}
+
+.fab-backdrop {
+  /* display:none bis sichtbar, damit kein fixed-positioniertes Viewport-Overlay
+   * permanent im Dashboard liegt. Vorher (opacity:0 + position:fixed inset:0) bot der
+   * Browser-Compositor das Backdrop bei jedem Scroll-Frame als eigene Layer an, was
+   * auf iOS PWA + mobilem Chrome zu sporadischem Blank-Screen führt (Issue #166).
+   * Andere Modul-Seiten haben kein Backdrop und sind nicht betroffen. */
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: var(--color-backdrop-fab);
+  /* Negativ statt `--z-nav - 10`: das Backdrop liegt jetzt IN der Gruppe, und
+   * die ist ein eigener Stapelkontext. Ein positiver Wert darin hätte es über
+   * den FAB und seine Aktionen gehoben, statt unter sie. Gegenüber Bottom-Nav
+   * und Modal bleibt die Reihenfolge, die die Gruppe selbst hat. */
+  z-index: -1;
+  pointer-events: none;
+  /* EIN- UND AUSGANG (Critique R18): das Backdrop sprang in einem Frame, samt
+   * seinem Blur (glass.css). Jetzt das Muster des Popover-Menues: `display`
+   * geht diskret mit (`allow-discrete`), `@starting-style` gibt der Einfahrt
+   * ihren Start. In RUHE bleibt es `display: none` - #166 gilt weiter, es liegt
+   * nur fuer die Dauer des Ausgangs (--duration-xs) noch im Baum.
+   * ZWEI DEKLARATIONEN: ein Browser ohne `allow-discrete` verwirft die zweite
+   * und behaelt die erste - dort schliesst es hart wie bisher. */
+  opacity: 0;
+  transition: opacity var(--duration-xs) var(--ease-out);
+  transition:
+    opacity var(--duration-xs) var(--ease-out),
+    display var(--duration-xs) allow-discrete;
+}
+
+.fab-backdrop--visible {
+  display: block;
+  opacity: 1;
+  pointer-events: auto;
+  transition: opacity var(--duration-md) var(--ease-out);
+  transition:
+    opacity var(--duration-md) var(--ease-out),
+    display var(--duration-md) allow-discrete;
+}
+
+@starting-style {
+  .fab-backdrop--visible {
+    opacity: 0;
+  }
+}
+
+.fab-actions--visible {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
+  transition: opacity var(--transition-base), transform var(--transition-base);
+}
+
+.fab-action {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.fab-action__label {
+  background-color: var(--color-surface);
+  color: var(--color-text-primary);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-medium);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-md);
+  white-space: nowrap;
+}
+
+.fab-action__btn {
+  /* Die Mini-FABs der Liste sind Zielgrössen, keine Zeichnung: --target-md am
+     Zeiger, darunter --target-base am Finger (das die Coarse-Regel in
+     tokens.css ohnehin auf --target-lg hebt). */
+  width: var(--target-md);
+  height: var(--target-md);
+  border-radius: var(--radius-full);
+  background-color: var(--color-surface);
+  color: var(--color-accent);
+  box-shadow: var(--shadow-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color var(--transition-fast);
+}
+
+.fab-action:focus-visible .fab-action__btn {
+  background-color: var(--color-accent-light);
+}
+
+@media (hover: hover) {
+  .fab-action:hover .fab-action__btn {
+    background-color: var(--color-accent-light);
+  }
+}
+
+@media (pointer: coarse) {
+  .fab-action__btn {
+    width: var(--target-base);
+    height: var(--target-base);
+  }
+}
+
+.fab-action:focus-visible {
+  outline: none;
+}
+
+.fab-action:focus-visible .fab-action__btn {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* Der Loch-Hinweis im Bearbeiten-Modus (dashboard.js, `gridHoleSuggestion`).
+ * Eine Zeile Sekundaertext mit ihrem einen Knopf, ohne eigene Flaeche: er
+ * steht ueber einem Raster, das im Bearbeiten-Modus schon getoent und
+ * gestrichelt ist, und eine dritte Rahmung darueber waere Laerm. */
+.dashboard-grid-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  margin-bottom: var(--space-3);
+  color: var(--color-text-secondary);
+  font-size: var(--type-secondary);
+}
+
+/* Der Knopf folgt dem Satz, statt am anderen Ende der Zeile zu stehen: er ist
+ * dessen zweite Haelfte, nicht eine Aktion der Seite. */
+.dashboard-grid-hint__text {
+  min-width: 0;
+  margin: 0;
+}
+
+/* --------------------------------------------------------
+ * Wieder-Einblenden-Leiste (Inline-Edit-Modus)
+ * Löst die Einbahnstraße des früheren Nur-Ausblenden-Inline-Modus ab; ersetzt
+ * zugleich das entfernte zweite Editor-Modal.
+ * -------------------------------------------------------- */
+.widget-restore {
+  margin-bottom: var(--space-4);
+  padding: var(--space-4);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+}
+
+.widget-restore__title {
+  margin: 0 0 var(--space-3);
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.widget-restore__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* Die Chips stehen in einer Reihe und duerften nach der Zielgroessen-Regel
+ * dicht sein - aber ihr Nachbar in derselben Gruppe, der Optionen-Kreis, misst
+ * --target-md, und jedes andere Bedienelement des Anpassen-Modus auch. 38,6px
+ * (gemessen 1440) waren kein Entschluss, sondern Innenabstand plus Zeilenhoehe.
+ * Am Finger hebt die (pointer: coarse)-Regel unten weiter auf --target-base. */
+.widget-restore-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--target-md);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-surface-elevated);
+  color: var(--color-text-primary);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+  transition: background var(--transition-fast), border-color var(--transition-fast);
+}
+
+/* Der Chip liegt im Ruhezustand auf --color-surface-elevated und braucht
+ * deshalb die Stufe ueber DIESER Flaeche, nicht die ueber --color-surface. */
+@media (hover: hover) {
+  .widget-restore-chip:hover {
+    background: var(--color-surface-elevated-hover);
+    border-color: var(--color-accent);
+  }
+}
+
+.widget-restore-chip:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.widget-restore-chip__icon {
+  width: var(--space-4);
+  height: var(--space-4);
+  color: var(--color-text-secondary);
+}
+
+.widget-restore-chip__add {
+  width: var(--space-4);
+  height: var(--space-4);
+  color: var(--color-accent);
+}
+
+/* Chip plus Menue (#814, seit R22 D16 ein geteilter Knopf): zwei Knoepfe, die
+ * zusammengehoeren, aber nicht ineinander liegen duerfen. Die Gruppe haelt sie
+ * im Umbruch beisammen; geteilt teilen sie EINE Pille - links einblenden, rechts
+ * der Pfeil ins Menue mit „einblenden" und „Optionen fuer ...", getrennt durch
+ * die gemeinsame Kante. Vorher stand der Regler als freier Kreis daneben. */
+.widget-restore-chip-group {
+  display: inline-flex;
+  align-items: stretch;
+}
+
+.widget-restore-chip-group--split > .widget-restore-chip {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+  padding-inline-end: var(--space-2);
+}
+
+.widget-restore-chip__more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--target-md);
+  min-height: var(--target-md);
+  padding-inline: var(--space-2);
+  margin-inline-start: -1px;
+  border: 1px solid var(--color-border);
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+  border-start-end-radius: var(--radius-full);
+  border-end-end-radius: var(--radius-full);
+  background: var(--color-surface-elevated);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition: background var(--transition-fast), border-color var(--transition-fast);
+}
+
+.widget-restore-chip__more > svg {
+  width: var(--space-4);
+  height: var(--space-4);
+}
+
+.widget-restore-chip__more[aria-expanded="true"] {
+  background: var(--color-surface-elevated-hover);
+  border-color: var(--color-accent);
+}
+
+@media (hover: hover) {
+  .widget-restore-chip__more:hover {
+    background: var(--color-surface-elevated-hover);
+    border-color: var(--color-accent);
+  }
+}
+
+.widget-restore-chip__more:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.widget-restore-chip__more:active {
+  transform: scale(var(--press-scale-sm));
+}
+
+@media (pointer: coarse) {
+  .widget-restore-chip__more {
+    min-width: var(--target-base);
+    min-height: var(--target-base);
+  }
+}
+
+/* Auf Touch-Eingabe (Finger) müssen die kompakten Anpassen-/Edit-Controls das
+ * 44px-iOS-Minimum erreichen; auf dem Desktop (Maus) bleiben sie schlank bei
+ * --target-md (Assessment B: Touch-Target < 44px). */
+@media (pointer: coarse) {
+  .widget-edit-controls__handle,
+  .widget-edit-controls__hide,
+  .widget-edit-controls__options,
+  .widget-edit-controls__move-btn {
+    min-width: var(--target-base);
+    min-height: var(--target-base);
+  }
+}
+
+/* ── Onboarding Overlay ── */
+.onboarding-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  background: color-mix(in srgb, var(--color-bg) 70%, transparent);
+  backdrop-filter: var(--blur-lg);
+  -webkit-backdrop-filter: var(--blur-lg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-6);
+  animation: onboarding-in var(--duration-xl) var(--ease-out);
+  transition: background-color var(--duration-lg) var(--ease-out),
+    backdrop-filter var(--duration-lg) var(--ease-out),
+    -webkit-backdrop-filter var(--duration-lg) var(--ease-out);
+}
+
+/* Ein Schritt zeigt auf ein echtes Bedienelement (dashboard.js,
+ * placeSpotlight): das Overlay wird klar, den Abdunkler traegt der Ring als
+ * Schatten nach aussen - der Ausschnitt um das Element bleibt scharf. */
+.onboarding-overlay--spot {
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.onboarding-spotlight {
+  position: fixed;
+  left: var(--spot-x, 50%);
+  top: var(--spot-y, 50%);
+  inline-size: var(--spot-w, 0);
+  block-size: var(--spot-h, 0);
+  border-radius: var(--spot-r, var(--radius-lg));
+  box-shadow: 0 0 0 2px var(--color-accent),
+    0 0 0 100vmax color-mix(in srgb, var(--color-bg) 78%, transparent);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--duration-lg) var(--ease-out),
+    left var(--duration-lg) var(--ease-glass),
+    top var(--duration-lg) var(--ease-glass),
+    inline-size var(--duration-lg) var(--ease-glass),
+    block-size var(--duration-lg) var(--ease-glass),
+    border-radius var(--duration-lg) var(--ease-glass);
+}
+
+.onboarding-overlay--spot .onboarding-spotlight {
+  opacity: 1;
+}
+
+/* DIE KARTE AM ERKLAERTEN ELEMENT (Critique R24, G6-Rundgang-P3-1;
+ * dashboard.js onboardingCardPlacement): steht ein Ring, haengt die Karte an
+ * der Seite, die Platz hat - neben der Seitenleiste, ueber der Leiste und dem
+ * Plus-Knopf. Vorher blieb sie mittig, 306 px neben der Seitenleiste, die sie
+ * erklaerte. Der Ortswechsel gleitet in Dauer und Kurve des Rings (FLIP im
+ * Skript, die Werte an `.onboarding-card`). */
+.onboarding-overlay--anchored .onboarding-card {
+  position: fixed;
+  /* Physisch wie der Ring: die Werte sind Fensterkoordinaten
+   * (getBoundingClientRect), keine Leserichtung. */
+  left: var(--card-x);
+  top: var(--card-y);
+  margin: 0;
+}
+
+/* Die Bildmarke statt eines Lucide-Zeichens im ersten Schritt - dieselbe
+ * Kachel wie auf der Anmeldeseite (.auth-hero__mark). */
+.onboarding-mark {
+  display: inline-block;
+  inline-size: var(--space-16);
+  block-size: var(--space-16);
+  border-radius: 22.5%;
+  box-shadow: var(--shadow-md);
+}
+
+.onboarding-mark > .brand-mark {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.onboarding-overlay--out {
+  animation: onboarding-out var(--duration-lg) var(--ease-out) forwards;
+}
+
+@keyframes onboarding-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes onboarding-out {
+  from { opacity: 1; }
+  to   { opacity: 0; }
+}
+
+/* DIE SCHWEBENDE TAFEL, NICHT KARTE MIT RAND (Critique 2026-10-16; Detektor
+ * `gpt-thin-border-wide-shadow`). Die Karte trug eine 1px-Haarlinie UND den
+ * 28px-Schatten `--shadow-lg` - zwei Kanten fuer eine Flaeche. Sie schwebt
+ * ueber dem verschwommenen Grund wie Dialog und Mehr-Blatt und nimmt deren
+ * Material: `--glass-shadow-lg` bringt Tiefe und den feinen Lichtring in
+ * einem, `--glass-inset-elevated` die Lichtkante oben (glass.css, R18). Keine
+ * eigene Linie mehr. */
+.onboarding-card {
+  /* Dauer und Kurve, mit denen die Karte dem Ring folgt (dashboard.js
+   * placeCard, FLIP) - dieselben wie die des Rings. */
+  --onboarding-move-ms: var(--duration-lg);
+  --onboarding-move-ease: var(--ease-glass);
+  /* positioniert, damit die Tafel ueber dem Abdunkler des Lichtrings liegt
+   * (.onboarding-spotlight ist fixed und malte sonst darueber). */
+  position: relative;
+  background: var(--color-surface);
+  border: none;
+  border-radius: var(--radius-xl);
+  padding: var(--space-8);
+  max-width: 360px;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  text-align: center;
+  box-shadow: var(--glass-shadow-lg), var(--glass-inset-elevated);
+}
+
+/* Der Schritt in der stehenden Karte (dashboard.js, showOnboarding): er traegt
+ * die Spalte, die frueher die Karte selbst trug, und wechselt ueber
+ * swapContent(). Seine Mindesthoehe ist die des hoechsten Schritts (gemessen);
+ * der Text nimmt den Rest, damit Punkte und Knoepfe ueber alle Schritte an
+ * derselben Stelle stehen. */
+.onboarding-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  inline-size: 100%;
+}
+
+.onboarding-step > .onboarding-body {
+  flex: 1 0 auto;
+}
+
+.onboarding-icon {
+  width: 48px;
+  height: 48px;
+  color: var(--color-accent);
+}
+
+/* Der Titel nimmt nach einem Tipp den Fokus (dashboard.js focusStep) - ohne
+ * Ring, wie der Dialogtitel (`.modal-panel__title[tabindex="-1"]:focus`): er
+ * ist kein Steuerelement, ein Ring verspraeche eine Bedienung. Mit Tastatur
+ * geht der Fokus an den Knopf und traegt dort seinen Ring. */
+.onboarding-title[tabindex="-1"]:focus {
+  outline: none;
+}
+
+.onboarding-title {
+  font-size: var(--text-xl);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+  margin: 0;
+}
+
+.onboarding-body {
+  font-size: var(--text-base);
+  color: var(--color-text-secondary);
+  line-height: var(--line-height-relaxed);
+  margin: 0;
+}
+
+.onboarding-dots {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.onboarding-dot {
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--color-border);
+  transition: background var(--transition-fast);
+}
+
+.onboarding-dot--active {
+  background: var(--color-accent);
+}
+
+.onboarding-actions {
+  display: flex;
+  gap: var(--space-3);
+  width: 100%;
+  justify-content: flex-end;
+  /* Umbruch statt Quetschen - Begruendung an `.modal-panel__footer`
+   * (layout.css, #872). */
+  flex-wrap: wrap;
+  margin-top: var(--space-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .onboarding-overlay,
+  .onboarding-overlay--out { animation: none; }
+  .onboarding-overlay,
+  .onboarding-spotlight,
+  .onboarding-dot { transition: none; }
+}
+
+@media (max-width: 639px) {
+  .onboarding-overlay {
+    align-items: flex-start;
+    padding: var(--space-4);
+    padding-top: var(--space-16);
+  }
+
+  .onboarding-card {
+    max-width: calc(var(--space-16) * 5);
+    padding: var(--space-6);
+  }
+}
+
+}

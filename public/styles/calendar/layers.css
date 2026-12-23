@@ -1,0 +1,190 @@
+/* Part of calendar.css, which lists the parts in cascade order. */
+@layer legacy {
+/* --------------------------------------------------------
+ * Task-Chips im Kalender (read-only)
+ * -------------------------------------------------------- */
+
+.cal-task-chip {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  /* 4px vertikal statt 2px (Etappe 3, 2026-08-17): in Agenda und
+   * Ganztages-Zeile stand der Text buendig an der Toenungskante (Sonde
+   * cramped-padding, 7 Fundstellen). Das Monatsraster behaelt seine dichte
+   * Fassung ueber den .month-day-Override weiter unten. */
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-xs);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  line-height: 1.3;
+  user-select: none;
+  margin-bottom: var(--space-0h);
+  /* FLACHE BAR, WIE .month-day__event - und ihre Fläche sagt nichts mehr.
+   *
+   * Hier stand eine 13-%-Tönung aus `currentColor`, also aus dem Prioritätston,
+   * mit demselben Ton als Schrift darauf. Der Kommentar, der die 13 % gegen die
+   * dokumentierten 16 % begründete, war korrekt und ist trotzdem hinfällig: er
+   * argumentierte gegen die alte Tönungsregel („wieviel Prozent verträgt die
+   * Fläche"), während die Skalen-Regel aus v2.23.0 die Fläche für eine Rangmarke
+   * ganz abgeschafft hat. Sie war schon damals eine Warnung - bei nicht
+   * kuratierten Tönen sei „die Reserve schon weg".
+   *
+   * GEMESSEN, warum das mehr als eine Formfrage war: die vier getönten Felder
+   * lagen wahrnehmungsnah 6,61 (medium↔high) und 6,77 (high↔urgent) auseinander,
+   * bei 11,3 für die Diagrammserien dieses Projekts - und in der Aufgabenliste
+   * stand dieselbe Stufe längst als 8px-Vollton-Punkt. Dieselbe Aufgabe sprach
+   * zwei Sprachen, je nachdem in welchem Modul man sie ansah.
+   *
+   * Die Bar bleibt eine Bar (das Monatsraster stellt sie neben die Event-Bars),
+   * ihre Fläche ist jetzt neutral, und die Stufe trägt der Punkt davor. */
+  background: var(--color-fill-well);
+  color: var(--color-text-primary);
+}
+
+.cal-task-chip:hover,
+.cal-task-chip:focus-visible {
+  filter: brightness(0.9);
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.cal-task-chip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Die vier Prioritätsvarianten standen hier als TEXTFARBEN - der zweite Kanal
+ * neben der getönten Fläche. Die Skalen-Regel gibt einer Rangmarke genau einen,
+ * und der ist der Punkt (`.priority-dot`, list-row.css). Was die Klassen jetzt
+ * tun, ist ihren Ton zu BENENNEN, ohne ihn selbst zu malen: die kompakte
+ * Monatsansicht am Finger schrumpft den ganzen Chip auf 8px, und dann IST der
+ * Chip der Punkt und braucht die Farbe an sich (siehe den Block ganz unten,
+ * derselbe Weg, den die Termin-Bars über `--ev-color` gehen).
+ *
+ * „Ohne Priorität" benennt bewusst nichts - der Fallback dort unten ist
+ * neutral, und eine Marke für eine Abwesenheit wäre eine fünfte Stufe. */
+.cal-task-chip--urgent { --prio-color: var(--color-priority-urgent); }
+.cal-task-chip--high   { --prio-color: var(--color-priority-high); }
+.cal-task-chip--medium { --prio-color: var(--color-priority-medium); }
+.cal-task-chip--low    { --prio-color: var(--color-priority-low); }
+
+/* Im Monatsgrid werden auch Aufgaben-Chips zu flachen Bars nach Kanon: die
+ * currentColor-Tönung bleibt, Border und Schatten entfallen; das check-square-
+ * Icon rendert calendar.js dort gar nicht erst (renderTaskChip icon:false).
+ * Padding fluchtet mit den Event-Bars. Die mobilen Punkt-Overrides weiter
+ * unten gewinnen per Quellreihenfolge bei gleicher Spezifität. */
+.month-day .cal-task-chip {
+  border: none;
+  box-shadow: none;
+  padding: var(--cal-chip-pad-block) var(--space-1);
+}
+
+/* TABLET: EINE ZEILE MIT ELLIPSE (R23, D14 - Entscheidung Ulas 2026-10-24).
+ * R21 (D4) liess den Titel zwischen 640 und 1023px zwei Zeilen nehmen und an
+ * der Silbe trennen; gemessen hiess das "Fussball- / training", Zellen mit
+ * halb so vielen Chips und ein Raster, das je Woche anders hoch war. Der Chip
+ * ist am Tablet wie am Desktop eine Zeile mit Ellipse; den ganzen Titel
+ * nennt der Tag (Antippen) und der Screenreader. Hier stand der Zweizeilen-
+ * Block; `.month-day__event` und `.cal-task-chip` tragen ihre einzeilige
+ * Grundregel (white-space: nowrap, text-overflow: ellipsis) wieder allein. */
+
+/* Aufgaben-Sektion in Agenda-Ansicht (und in der Tagesliste des
+ * Telefon-Monats, die dieselben Zeilen baut).
+ *
+ * DIE TREFFERFLAECHE WAECHST, DER CHIP NICHT (Critique 2026-09-24, P1). Der
+ * Chip war 23,6px hoch und in der Liste das einzige Ziel seiner Zeile - ein
+ * freistehendes Ziel, das seine Zielgroesse halten muss (Zielgroessen-Regel,
+ * tokens.css). Sichtbar bleibt er die flache Bar neben den Termin-Balken; die
+ * Flaeche dehnt ein ::before senkrecht auf --target-base (44px am Zeiger,
+ * 48px am Finger). Die Polsterung oben und unten ist die Dehnung eines
+ * Chips - ein Treffer knapp neben der Aufgabe landet nie im Termin darueber.
+ * `overflow: visible`, weil der Chip sein eigenes Pseudo sonst abschnitte; die
+ * Ellipse traegt ohnehin der Titel-span.
+ *
+ * ZWISCHEN ZWEI AUFGABEN DUERFEN SICH DIE DEHNUNGEN UEBERLAPPEN (2026-09-24).
+ * Der Zeilenabstand war die Dehnung zweier Chips, 20-24px Luft zwischen 24px-
+ * Bars - eine Liste mit 48px Takt, die luftiger stand als die Terminzeilen
+ * darueber. Jetzt 8px. Dass ein Tipp in der Luecke dann der unteren Aufgabe
+ * gehoert, ist hinnehmbar; dass er die SICHTBARE Bar der oberen trifft, nicht.
+ * Deshalb liegen die Dehnungen unter den Chips (`z-index: -1` im eigenen
+ * Stapelkontext, `isolation`): gemalt und getroffen wird zuerst der Chip,
+ * seine Flaeche gehoert immer ihm, die Dehnung nur die Luft daneben. Je Bar
+ * bleiben 24px Ziel mit 8px Abstand - die Spacing-Ausnahme von WCAG 2.5.8
+ * haelt auch ohne die Dehnung. */
+.agenda-tasks {
+  --task-hit-grow: calc((var(--target-base) - var(--space-6)) / 2);
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-1);
+  row-gap: var(--space-2);
+  /* Keine eigene Einrueckung (2026-09-24): Datum, Terminkarte und Chips
+   * stehen an EINER Kante. Mit 12px Einzug lagen die Chips auf einer dritten
+   * Fluchtlinie - weder an der Karte noch an deren Text. */
+  padding: var(--task-hit-grow) 0;
+  isolation: isolate;
+}
+
+.agenda-tasks .cal-task-chip {
+  margin-bottom: 0;
+  position: relative;
+  min-height: var(--space-6);
+  overflow: visible;
+  /* In der Liste ist der Chip eine Aufgabenzeile, kein Etikett: sein Titel
+   * steht in der Metazeilen-Stufe (Footnote 13) neben den Terminzeilen, nicht
+   * in der 12px-Caption der Badges (R21, D4). Das Raster behaelt seine 12. */
+  font-size: var(--type-caption);
+}
+
+.agenda-tasks .cal-task-chip::before {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  inset-block: calc(-1 * var(--task-hit-grow));
+  z-index: -1;
+}
+
+/* In der Ganztags-Zeile von Woche und Tag stehen Aufgaben als STAPEL - eine
+ * Reihe, die ihre Dichte gemeinsam traegt (WCAG 2.5.8, Spacing-Ausnahme).
+ * Wachsen kann dort keiner, ohne den Nachbarn zu verdecken; die 24px halten
+ * sie trotzdem, statt 23,6. */
+.allday-cell .cal-task-chip {
+  min-height: var(--space-6);
+}
+
+/* --------------------------------------------------------
+ * Holiday layer – month, week/day all-day row, agenda
+ * -------------------------------------------------------- */
+
+/* Month view: slim colored band below day number */
+.month-day__holiday {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-medium);
+  padding: 1px var(--space-1);
+  border-radius: var(--radius-xs);
+  margin-bottom: var(--space-0h);
+  color: var(--holi-ink, var(--color-text-on-accent));
+  background: color-mix(in srgb, var(--holi-color) 90%, transparent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  user-select: none;
+}
+
+.month-day__holiday span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+}

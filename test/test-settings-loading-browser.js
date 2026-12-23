@@ -193,8 +193,8 @@ test('a section that fails counts as done', async () => {
 
 test('a change between sheets fades the new one in, the first sheet comes without', async () => {
   // Read the animations in the tick that builds the sheet, not at `animationstart`: that
-  // event waits for a frame, and this page, behind the phone's, may get one a second only.
-  // The fade is over by then, so getAnimations() has nothing left to say about it.
+  // event waits for a frame, and on a loaded machine the fade is over by
+  // then, so getAnimations() has nothing left to say about it.
   await settings.page.evaluate(() => {
     const win = /** @type {any} */ (window);
     win.__fades = [];

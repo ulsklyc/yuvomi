@@ -1,0 +1,525 @@
+/* Part of layout.css, which lists the parts in cascade order. */
+@layer legacy {
+/* --------------------------------------------------------
+ * Skeleton-Loading
+ *
+ * ERST NACH EINEM AUGENBLICK, UND NUR MIT TRANSFORM (Critique R19).
+ * - Ein Platzhalter, der fuer 80ms aufblitzt, ist Flackern, kein Status: die
+ *   Linien blenden erst nach `--duration-sm` ein (`fill: backwards` haelt sie
+ *   bis dahin unsichtbar). Kommt der Inhalt schneller, sieht man sie nie;
+ *   die Kartenflaechen darunter stehen sofort und halten das Layout.
+ * - Der Schimmer lief ueber `background-position` - das ist Paint in jedem
+ *   Frame, auf jeder Linie, am gedrosselten Telefon genau dann, wenn die CPU
+ *   mit dem Start beschaeftigt ist. Jetzt gleitet ein Band als `::after` per
+ *   `transform` darueber: Compositor, kein Paint.
+ * -------------------------------------------------------- */
+.skeleton {
+  /* Linienfarbe aus Surface + Ink gemischt: garantierter Kontrast in beiden
+   * Themes mit EINER Definition (zuvor border-subtle/surface-2 — im Dark Mode
+   * deckungsgleich mit der Kartenfläche #222220, dadurch unsichtbar). */
+  position: relative;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--color-text-primary) 18%, var(--color-surface));
+  border-radius: var(--radius-sm);
+  animation: skeleton-in var(--duration-md) var(--ease-out) var(--duration-sm) backwards;
+}
+
+.skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 25%,
+    color-mix(in srgb, var(--color-text-primary) 30%, var(--color-surface)) 50%,
+    transparent 75%
+  );
+  transform: translateX(-100%);
+  animation: skeleton-shimmer var(--shimmer-period) var(--ease-in-out) var(--duration-sm) infinite;
+}
+
+@keyframes skeleton-in {
+  from { opacity: 0; }
+}
+
+@keyframes skeleton-shimmer {
+  to { transform: translateX(100%); }
+}
+
+/* Reduced-Motion: Schimmer aus, statische Fläche bleibt sichtbar - sie blendet
+ * nur verzoegert ein (Deckkraft, keine Bewegung). */
+@media (prefers-reduced-motion: reduce) {
+  .skeleton::after { animation: none; display: none; }
+}
+
+/* ── Geteilte Skeleton-Liste (alle Module) ──
+ * EINE Lade-Sprache statt modul-eigener „Lädt…"-Texte. Global definiert,
+ * damit die Breiten-Varianten auf JEDER Seite greifen (zuvor lagen sie nur
+ * in dashboard.css und waren außerhalb des Dashboards wirkungslos).
+ * Markup-Hilfe: public/utils/skeleton.ts → renderSkeletonList(). */
+.skeleton-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.skeleton-card {
+  background-color: var(--color-surface);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.skeleton-line {
+  height: 14px;
+  border-radius: var(--radius-xs);
+}
+
+/* Platzhaltertext in der Form des echten Markups (R22, D4; metric-glance.js):
+ * die Zeile behaelt ihre Hoehe aus Schrift und Zeilenhoehe, der Text ist
+ * unsichtbar, die Flaeche schimmert. Inline, damit die Zeilenbox dieselbe
+ * bleibt wie mit echtem Text. */
+.skeleton-text {
+  color: transparent;
+  user-select: none;
+}
+
+.skeleton-line--title  { height: 18px; width: 45%; }
+.skeleton-line--short  { width: 35%; }
+.skeleton-line--medium { width: 60%; }
+.skeleton-line--full   { width: 100%; }
+
+/* Diagramm-Block (renderSkeletonChart): die Hoehe einer Diagrammflaeche, damit
+ * die Seite beim Eintreffen der Daten nicht in eine andere Gliederung springt. */
+.skeleton-chart {
+  height: calc(var(--space-12) * 3);
+  border-radius: var(--radius-sm);
+}
+
+/* --------------------------------------------------------
+ * Leer-Zustände (Empty States)
+ * -------------------------------------------------------- */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-12) var(--space-6);
+  text-align: center;
+  /* 250ms, und der Knopf kommt MIT dem Zustand (Critique R18): hier standen
+   * 400ms, und `.empty-state__cta` fuhr danach noch einmal 300ms mit 300ms
+   * Verzoegerung ein - der Weg aus dem Leerzustand war erst nach 600ms da. Im
+   * Arbeitsfluss dauert nichts ueber 300ms (DESIGN.md, Motion). */
+  animation: empty-state-in var(--duration-lg) var(--ease-out) both;
+  /* Immer oben ansetzen, nie in der Restfläche zentriert.
+   *
+   * In einem Grid-Elternteil mit `align-content: start` (Rezepte, Vorrat) saß der
+   * Leerzustand oben, in einer gestreckten Flex-Spalte (Einkaufen) zentrierte
+   * ihn `justify-content: center` in der ganzen Resthöhe: gemessen lag der Titel
+   * bei y=174 / 242 / 482, also drei Achsen für denselben Zustand (Critique
+   * 2026-07-29). `flex: 0 0 auto` verhindert das Strecken; in Grid-Eltern ist es
+   * ein No-op. Die 48px Innenabstand oben geben den Abstand zum Kopf. */
+  flex: 0 0 auto;
+}
+
+@keyframes empty-state-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .empty-state { animation: none; }
+}
+
+.empty-state__icon {
+  width: 56px;
+  height: 56px;
+  color: color-mix(in srgb, var(--module-accent, var(--color-accent)) var(--tint-hint), var(--color-text-disabled));
+}
+
+/* Kreis-Ikonografie (Block 2): im Flächen-Leerzustand sitzt das Icon in einem
+ * getönten Kreis-Well - das Kreis-Motiv der Bildmarke, gedimmt auf
+ * Leerzustands-Lautstärke. Die Fläche nimmt die Objekt-Stufe (--tint-surface:
+ * „die Tönung IST das Element - Icon-Well"), die Tinte bleibt die
+ * Leerzustands-Stufe --tint-hint (oben). Eingewandert aus
+ * .health-empty__icon, dem einzigen Modul, das den Kreis schon hatte.
+ * NUR im .empty-state-Träger: Inline-Hinweise (z. B. die Widget-Leerzeile)
+ * tragen weiter das nackte Icon - ein Kreis-Well braucht die zentrierte
+ * Fläche, um nicht als Button zu lesen. */
+.empty-state .empty-state__icon {
+  padding: var(--space-4);
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--module-accent, var(--color-accent)) var(--tint-surface), transparent);
+}
+
+.empty-state__title {
+  font-size: var(--text-base);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+  /* Der Titel ist seit dem Audit ein <h2> (Überschriften-Semantik für
+   * Screenreader). Der UA-Margin einer Überschrift würde die gap-basierte
+   * Abstandsfolge des Leerzustands verdoppeln. */
+  margin: 0;
+}
+
+.empty-state__description {
+  color: var(--color-text-secondary);
+  max-width: 280px;
+  line-height: var(--line-height-base);
+}
+
+/* Die Begriffe einer leeren Suche (searchEmptyOptions, utils/empty-state.ts):
+ * der Suchbegriff und gesetzte Filter als Chips - der Gegenstand der Suche
+ * steht als Ding da, nicht in Anfuehrungszeichen im Satz. Ein Chip ist eine
+ * Auskunft, kein Knopf: Fuellung `--color-fill-well`, keine Kante, kein
+ * Zeiger. Ein langer Begriff endet in einer Ellipse statt die Spalte zu
+ * sprengen. */
+.empty-state__terms {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-1h);
+  max-width: min(100%, 360px);
+}
+
+.empty-state__term {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  padding: var(--space-1) var(--space-2h);
+  border-radius: var(--radius-full);
+  background-color: var(--color-fill-well);
+  color: var(--color-text-primary);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-tight);
+}
+
+.empty-state__term-icon {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  flex-shrink: 0;
+  color: var(--color-text-tertiary);
+}
+
+.empty-state__term-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.empty-state__hint {
+  font-size: var(--text-xs);
+  color: var(--color-text-tertiary);
+  max-width: 280px;
+  line-height: var(--line-height-relaxed);
+  padding: var(--space-2) var(--space-3);
+  background-color: var(--color-surface-2);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border-subtle);
+  text-align: center;
+}
+
+.empty-state__cta {
+  margin-top: var(--space-2);
+}
+
+/* Zwei Wege aus demselben Zustand (Dokumente: „Suche löschen" neben „Filter
+ * zurücksetzen"). Sie stehen in einer Reihe, weil zwei Blöcke untereinander
+ * gleich stark läsen und damit die Rangfolge verlören - die Tonwerte tragen
+ * sie, nicht die Position. Auf schmalen Schirmen bricht die Reihe um.
+ * Die Regel ersetzt .documents-empty-state__actions, das dasselbe für ein
+ * einzelnes Modul tat. */
+.empty-state__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+/* Der Eigenabstand der Buttons entfällt in der Reihe: ihn trägt dort der
+ * gemeinsame margin-top oben. */
+.empty-state__actions > .empty-state__cta {
+  margin-top: 0;
+}
+
+/* Technische Fehlerdetails: zugeklappt unauffällig, aufgeklappt lesbar und
+ * kopierbar. Der Stack darf nicht die Seite horizontal schieben - er scrollt
+ * in seinem eigenen Kasten. */
+.empty-state__details {
+  max-width: min(100%, 560px);
+  width: 100%;
+  margin-top: var(--space-2);
+  text-align: left;
+}
+
+.empty-state__details > summary {
+  font-size: var(--text-xs);
+  color: var(--color-text-tertiary);
+  cursor: pointer;
+  text-align: center;
+  padding: var(--space-1);
+  border-radius: var(--radius-sm);
+}
+
+.empty-state__details > summary:hover {
+  color: var(--color-text-secondary);
+}
+
+.empty-state__details > summary:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.empty-state__details > pre {
+  margin-top: var(--space-2);
+  padding: var(--space-3);
+  background-color: var(--color-surface-2);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  line-height: var(--line-height-relaxed);
+  white-space: pre;
+  overflow-x: auto;
+  user-select: text;
+}
+
+.empty-state--compact {
+  padding: var(--space-4) var(--space-3);
+  gap: var(--space-2);
+}
+/* Kompakt (Widgets, Seitenspalten): eine Stufe tiefer als die Rolle, auf
+ * die Footnote - nach UNTEN umgestellt, damit kein neuer Umbruch entsteht
+ * (R21, D4; vorher 14, die Stufe der Bedienelemente). */
+.empty-state--compact .empty-state__description {
+  font-size: var(--type-caption);
+}
+
+/* EINE RUHIGE ZEILE STATT LEERER KACHELN (R21 D6, R22 D12, DW p7):
+ * `cardEmptyRowHtml` (utils/empty-state.ts). Ein leerer Abschnitt in einer
+ * Karte ist ein Satz und hoechstens eine Aktion - die Gesundheit und die
+ * Kacheln der Uebersicht sprechen dieselbe Zeile.
+ *
+ * DIE AKTION STEHT IMMER AM ZEILENENDE. Hier stand `flex-wrap: wrap`, und auf
+ * der Uebersicht brach "Abfallart anlegen" am Telefon und bei 1440 unter den
+ * Satz (gemessen: Entsorgung 104-108px statt einer Zeile). Jetzt gibt der
+ * SATZ nach: er schrumpft und bricht in sich um, der Knopf behaelt seine
+ * Breite. */
+.card-empty-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-block-size: var(--target-base);
+}
+
+.card-empty-row__text {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  font-size: var(--type-secondary);
+  color: var(--color-text-secondary);
+  text-wrap: pretty;
+}
+
+.card-empty-row__action {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* DIESELBE ZEILE AUF EIGENER FLAECHE (R22, D12): wo sie nicht in einer
+ * Karte steht ("Heute faellig" im Medikamentenbereich, eine leere Woche der
+ * Aktivitaet), traegt sie die Flaeche einer Karte selbst. */
+.card-empty-row--surface {
+  padding: var(--space-2) var(--space-4);
+  background-color: var(--color-surface);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+/* --------------------------------------------------------
+ * Responsive Grid (Utility)
+ * -------------------------------------------------------- */
+.grid {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 640px) {
+  .grid--2 { grid-template-columns: repeat(2, 1fr); }
+}
+
+@media (min-width: 1024px) {
+  .grid--3 { grid-template-columns: repeat(3, 1fr); }
+}
+
+@media (min-width: 1440px) {
+  .grid--4 { grid-template-columns: repeat(4, 1fr); }
+}
+
+/* --------------------------------------------------------
+ * Layout-Primitives
+ *
+ * Wiederverwendbare Content-Area-Patterns für Desktop.
+ * Mobile: immer single-column (Stacking).
+ *
+ * .layout-master-detail  - Liste links, Detail rechts (Aufgaben, Einkauf)
+ * .layout-content-aside  - Hauptinhalt + schmale Seitenleiste (Kalender)
+ * .layout-center         - Zentrierter schmaler Content (Settings, Login)
+ * .layout-wide           - Volle Breite mit max-width (Dashboard)
+ * -------------------------------------------------------- */
+
+/* ── Master-Detail ──
+ * Mobile: gestapelt (Detail wird programmatisch ein-/ausgeblendet).
+ * Desktop: 2 Spalten - Liste ~40%, Detail ~60%.
+ */
+.layout-master-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: var(--content-max-width);
+  margin: 0 auto;
+}
+
+.layout-master-detail__master {
+  flex: 1;
+  min-width: 0;
+}
+
+.layout-master-detail__detail {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (min-width: 1024px) {
+  .layout-master-detail {
+    flex-direction: row;
+    gap: var(--space-6);
+  }
+
+  .layout-master-detail__master {
+    flex: 0 0 380px;
+    max-width: 420px;
+    overflow-y: auto;
+    max-height: calc(var(--viewport-height) - var(--space-16));
+    position: sticky;
+    top: var(--space-8);
+  }
+
+  .layout-master-detail__detail {
+    flex: 1;
+  }
+}
+
+@media (min-width: 1440px) {
+  .layout-master-detail__master {
+    flex: 0 0 420px;
+    max-width: 460px;
+  }
+}
+
+/* ── Content + Aside ──
+ * Mobile: gestapelt.
+ * Desktop: Hauptinhalt nimmt Platz ein, Aside ist 280–320px.
+ */
+.layout-content-aside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: var(--content-max-width);
+  margin: 0 auto;
+}
+
+.layout-content-aside__main {
+  flex: 1;
+  min-width: 0;
+}
+
+.layout-content-aside__aside {
+  min-width: 0;
+}
+
+@media (min-width: 1024px) {
+  .layout-content-aside {
+    flex-direction: row;
+    gap: var(--space-6);
+  }
+
+  .layout-content-aside__main {
+    flex: 1;
+  }
+
+  .layout-content-aside__aside {
+    flex: 0 0 280px;
+    overflow-y: auto;
+    max-height: calc(var(--viewport-height) - var(--space-16));
+    position: sticky;
+    top: var(--space-8);
+  }
+}
+
+@media (min-width: 1440px) {
+  .layout-content-aside__aside {
+    flex: 0 0 320px;
+  }
+}
+
+/* ── Center ──
+ * Schmaler, zentrierter Content-Bereich (max. 720px).
+ * Ideal für Settings, Formulare, Einzelansichten.
+ */
+.layout-center {
+  max-width: var(--layout-reading);
+  margin: 0 auto;
+}
+
+/* ── Wide ──
+ * Volle verfügbare Breite mit max-width.
+ * Für Dashboard und andere Multi-Column-Ansichten.
+ */
+.layout-wide {
+  max-width: var(--content-max-width);
+  margin: 0 auto;
+}
+
+/* ── Prose ──
+ * Text-Content mit optimaler Lesebreite.
+ */
+.prose {
+  max-width: var(--layout-reading);
+}
+
+/* ── Sticky-Header (Modul-Toolbars) ──
+ * Klebt am oberen Rand beim Scrollen.
+ */
+.sticky-header {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
+  /* Opaque background required: backdrop-filter on position:sticky inside overflow:auto
+   * triggers a WebKit compositor bug that blanks the entire scroll container (iOS 26+). */
+  background-color: var(--color-bg);
+  padding-bottom: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+/* Hier stand ein prefers-reduced-transparency-Fallback für fünf Modul-Köpfe -
+ * der letzte Rest einer Annahme, die seit Issue #577 nicht mehr gilt. Er
+ * schaltete ein `backdrop-filter` ab, das keiner von ihnen mehr trägt (der
+ * Vier-Modul-Override entfiel mit dem Canonical Page Head, glass.css Sektion 28),
+ * und färbte sie dabei auf `--color-surface` um, während `.page-toolbar`
+ * überall sonst auf `--color-bg` steht. Ein Fallback für eine Eigenschaft, die
+ * niemand setzt, ist keine Absicherung, sondern eine zweite Antwort auf eine
+ * Frage, die die Regel darüber schon beantwortet: der Modulkopf ist opak, in
+ * jedem Medienzustand. */
+
+}

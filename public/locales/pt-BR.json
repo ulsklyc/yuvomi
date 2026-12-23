@@ -3999,6 +3999,7 @@
         "contactLinkLabel": "Vincular a um contato",
         "contactLinkNone": "Nenhum",
         "contactLinkHint": "Assim as duas entradas levam uma à outra. A data continua separada.",
+        "contactLinkHintFollows": "A data acompanha o contato até você alterá-la aqui.",
         "contactSuggestLabel": "Contato",
         "contactSuggestValue": "Um contato tem o mesmo nome, mas não está vinculado.",
         "linkContact": "Vincular",
@@ -5438,6 +5439,7 @@
             "deleteConfirmDetail": "Desaparecem também todas as doses confirmadas, e a adesão passa a ser calculada sem elas. Nada disto pode ser recuperado.",
             "doseSaved": "Registro atualizado.",
             "doseError": "Não foi possível salvar o registro.",
+            "endDateInvalid": "Insira uma data válida ou deixe o campo vazio.",
             "nameRequired": "O nome é obrigatório.",
             "noMeds": "Ainda sem medicamentos.",
             "logTitle": "Registro de doses",
@@ -5462,6 +5464,7 @@
                 "pending": "Pendente"
             },
             "badge": {
+                "ended": "Encerrado",
                 "prn": "Se necessário",
                 "inactive": "Inativo"
             },
@@ -5471,6 +5474,8 @@
                 "out": "Esgotado"
             },
             "field": {
+                "endDate": "Tomar até",
+                "endDateHint": "O último dia de uso. Depois disso, não há doses nem lembretes.",
                 "name": "Nome",
                 "dosageText": "Dose",
                 "form": "Forma",
