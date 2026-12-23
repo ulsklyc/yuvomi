@@ -281,11 +281,10 @@ that way has cost more than one request a proper answer. What is true splits in 
 - **In the browser: nothing arrives at runtime, and this half is absolute.** Not because
   third-party code is bad, but because a household's browser should load only what its own
   server ships. Since November 2026 the app is built (Vite), and a frontend dependency enters
-  as an npm package with an exact version that the build bundles, listed in the generated
+  as an npm package with an exact version that the build bundles or copies, listed in the generated
   third-party notices; a load from a CDN or any other host at runtime stays excluded
   permanently. Every new browser dependency needs an issue first, because it ends up in every
-  household's browser (the five guarantees in CONTRIBUTING.md, "Hard Constraints"). The hand
-  copies under `public/vendor/` remain until the roadmap moves them.
+  household's browser (the five guarantees in CONTRIBUTING.md, "Hard Constraints").
 - **On the server: small, deliberate, and emphatically not zero.** See `package.json` for
   the current list - it is all infrastructure, and it is chosen rather than accumulated.
 

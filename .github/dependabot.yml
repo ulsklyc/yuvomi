@@ -18,6 +18,19 @@ updates:
         dependency-type: production
       development-dependencies:
         dependency-type: development
+    # Dateien, die der Build aus dem Paket kopiert (PACKAGE_COPIES in
+    # scripts/build/static-files.ts): ein pdf.js-Major kann die Browser-
+    # Untergrenze aus docs/installation.md anheben und ist eine eigene Entscheidung.
+    ignore:
+      - dependency-name: pdfjs-dist
+        update-types:
+          - version-update:semver-major
+      # Vor 1.0 zaehlt jedes Minor: Symbole aendern Namen und Form, und ein
+      # unbekannter Name zeichnet nichts.
+      - dependency-name: lucide
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
   - package-ecosystem: github-actions
     directory: /
     schedule:

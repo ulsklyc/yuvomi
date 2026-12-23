@@ -3440,7 +3440,8 @@ same-origin `<iframe>`, while browsers without one (iOS Safari and most mobile b
 lazily (IntersectionObserver, an LRU cap bounds memory on large PDFs), the modal body is the sole
 scroller, a sticky page indicator shows position, and a screen-reader note points to the
 always-available open-in-tab/download escape (the canvas is graphical, not text). pdf.js plus its
-worker and standard fonts ship self-hosted under `public/vendor/pdfjs/` (no CDN, per the no-external-
+worker and standard fonts ship self-hosted under `/vendor/pdfjs/`, copied by the build from the
+pinned npm package `pdfjs-dist` (no CDN, per the no-external-
 frontend-dependencies constraint); `isEvalSupported` is disabled so the app CSP (`script-src 'self'`)
 is unchanged. (v1.31.0)
 
@@ -7504,7 +7505,7 @@ heading that a bar above it already names is not shown at all; it stays as `.sr-
 document outline survives.
 
 ### Icons
-- Lucide is the single icon family, self-hosted as `public/lucide.min.js`; placeholders are `<i data-lucide="…">` and are replaced by `lucide.createIcons({ el: container })` after insertion.
+- Lucide is the single icon family, self-hosted as `/lucide.min.js`, which the build copies from the pinned npm package `lucide`; placeholders are `<i data-lucide="…">` and are replaced by `lucide.createIcons({ el: container })` after insertion.
 - Four sizes, one name each, declared as `--icon-*` in `tokens.css` and applied through the utility classes in `layout.css`: `icon-sm` 12px (inline markers in running text, chips), `icon-md` 16px (default: buttons, list rows), `icon-lg` 20px (emphasised actions, toolbars), `icon-xl` 24px (FAB, empty state, dialog head).
 - Sizes are never set inline. A `style="width:…"` on an icon bypasses the scale and drifts; `test:frontend-audit` guards both the absence of inline sizing and that no two classes resolve to the same value.
 
