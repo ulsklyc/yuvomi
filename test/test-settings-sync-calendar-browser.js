@@ -688,6 +688,44 @@ test('outlook: syncing, reading the calendars again and disconnecting draw the s
   await again();
 });
 
+test('apple, google and outlook: a late answer does not draw the sheet again once the person has left it (#3626)', async () => {
+  // As real navigation does it (public/settings/shell/leaf.ts): the whole leaf, actions and all,
+  // leaves the document - so any element of it answers `isConnected` with the same "gone" the app checks.
+  const leave = () => sheet.page.evaluate(() => { document.querySelector('.settings-leaf')?.remove(); });
+
+  await openSync({ apple: { configured: true, connected: true }, more: true });
+  await sheet.hold('/calendar/apple/disconnect');
+  sheet.answer('DELETE /calendar/apple/disconnect', { ok: true });
+  await press(APPLE, 'settings.disconnect');
+  await sheet.answerQuestion(true);
+  await sheet.until('the request is held', () => /** @type {any} */ (window).__settingsHeld() === 1);
+  await leave();
+  await sheet.release();
+  assert.deepEqual(await sheet.toast(), ['default', await sheet.t('settings.disconnectedToast', { provider: 'Apple Calendar' })]);
+  assert.deepEqual(await sheet.navigated(), []);
+
+  await openSync({ google: { ...LINKED }, more: true });
+  await sheet.hold('/calendar/google/disconnect');
+  sheet.answer('DELETE /calendar/google/disconnect', { ok: true, removed: 0 });
+  await press(GOOGLE, 'settings.disconnect');
+  await sheet.answerQuestion(true);
+  await sheet.until('the request is held', () => /** @type {any} */ (window).__settingsHeld() === 1);
+  await leave();
+  await sheet.release();
+  assert.deepEqual(await sheet.toast(), ['default', await sheet.t('settings.disconnectedToast', { provider: 'Google Calendar' })]);
+  assert.deepEqual(await sheet.navigated(), []);
+
+  await openOutlook();
+  await sheet.hold('/calendar/outlook/sync');
+  sheet.answer('POST /calendar/outlook/sync', { ok: true });
+  await press(O_CARD, 'settings.syncNow');
+  await sheet.until('the request is held', () => /** @type {any} */ (window).__settingsHeld() === 1);
+  await leave();
+  await sheet.release();
+  await savedToast('settings.syncSuccess', { provider: 'Outlook' });
+  assert.deepEqual(await sheet.navigated(), []);
+});
+
 // ------------------------------------------------------------------------- Apple
 
 test('apple: the form checks its fields, says what the server answered and draws the sheet again', async () => {

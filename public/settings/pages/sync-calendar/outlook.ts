@@ -9,14 +9,13 @@ import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { draw, elementsOf, type Markup } from '/utils/lit-draw.ts';
 import { showToast } from '/utils/toast-show.ts';
-import { navigate } from '/shell/navigation.ts';
 import { confirmModal, refocusAfterRender } from '/components/modal.js';
 import { createDisclosure, createInlineError, createSettingRow, createStatusSummary } from '/settings/components.ts';
 import { loadFamilyUsers } from '/settings/family-users.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { errorSentence, errorSentenceWithDetail, loadErrorSentence } from '/utils/friendly-error.ts';
 import {
-  calendarListId, calendarSwitched, colorDot, enabledOfTotal, hintLine, isAdmin, lastSyncDetail, providerCard, savesAtOnce, SYNC_CALENDAR_HREF, type User,
+  calendarListId, calendarSwitched, colorDot, enabledOfTotal, hintLine, isAdmin, lastSyncDetail, providerCard, redrawSheetIfOpen, savesAtOnce, type User,
 } from './common.ts';
 
 type Account = {
@@ -113,7 +112,7 @@ function autoSyncControls(account: Account, calendars: Calendar[]): Markup {
   ></div>`;
 }
 
-function accountCard(account: Account, refresh: () => unknown, user: User): HTMLElement {
+function accountCard(account: Account, refresh: (anchor: Element) => unknown, user: User): HTMLElement {
   const admin = isAdmin(user);
 
   const sync = async (event: Event) => {
@@ -122,7 +121,7 @@ function accountCard(account: Account, refresh: () => unknown, user: User): HTML
     try {
       await api.post('/calendar/outlook/sync');
       showToast(t('settings.syncSuccess', { provider: 'Outlook' }), 'success');
-      await reloadAfterSave(() => refresh());
+      await reloadAfterSave(() => refresh(button));
     } catch (err) {
       showToast(errorSentenceWithDetail(err, 'settings.connectionFailedDetail'), 'danger');
       button.disabled = false;
@@ -135,14 +134,16 @@ function accountCard(account: Account, refresh: () => unknown, user: User): HTML
     try {
       await api.get(`/calendar/outlook/accounts/${account.id}/calendars?refresh=true`);
       showToast(t('settings.calendarsRefreshed'), 'success');
-      await refresh();
+      await refresh(button);
     } catch (err) {
       showToast(errorSentenceWithDetail(err, 'settings.connectionFailedDetail'), 'danger');
       button.disabled = false;
     }
   };
 
-  const disconnect = async () => {
+  const disconnect = async (event: Event) => {
+    // `currentTarget` is gone after the first await (see common.ts savesAtOnce).
+    const button = event.currentTarget as HTMLButtonElement;
     const confirmed = await confirmModal(
       t('settings.disconnectAccountConfirmTitle', { name: account.name }),
       {
@@ -155,7 +156,7 @@ function accountCard(account: Account, refresh: () => unknown, user: User): HTML
     try {
       await api.delete(`/calendar/outlook/accounts/${account.id}`);
       showToast(t('settings.disconnectedToast', { provider: 'Outlook' }), 'default');
-      await refresh();
+      await refresh(button);
       refocusAfterRender();
     } catch (err) {
       showToast(errorSentence(err), 'danger');
@@ -203,7 +204,7 @@ function accountCard(account: Account, refresh: () => unknown, user: User): HTML
 
 export function outlookProvider(status: OutlookStatus | null | undefined, user: User): HTMLElement {
   const accounts = status?.accounts || [];
-  const refresh = () => navigate(SYNC_CALENDAR_HREF);
+  const refresh = (anchor: Element) => redrawSheetIfOpen(anchor);
 
   const connect = (): Markup => {
     if (isAdmin(user)) {

@@ -9,14 +9,13 @@ import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { draw, elementsOf, type Markup } from '/utils/lit-draw.ts';
 import { showToast } from '/utils/toast-show.ts';
-import { navigate } from '/shell/navigation.ts';
 import { confirmModal } from '/components/modal.js';
 import { settingSwitchRowTemplate } from '/settings/components.ts';
 import { errorSentence, loadErrorSentence } from '/utils/friendly-error.ts';
 import { googleSetupGuide } from './google-setup.ts';
 import {
   askDeleteMirrored, buildCalendarAssigneeMenu, calendarNameId, calendarSwitched, colorDot, hintLine, isAdmin, mirroredCleanup, providerCard,
-  providerConnectionStatus, savesAtOnce, statusLine, syncButton, SYNC_CALENDAR_HREF, type ApiError, type User,
+  providerConnectionStatus, redrawSheetIfOpen, savesAtOnce, statusLine, syncButton, type ApiError, type User,
 } from './common.ts';
 
 type GoogleStatus = {
@@ -132,7 +131,9 @@ export function googleProvider(status: GoogleStatus | null | undefined, user: Us
 
 /** Trennen-Knopf der Google-Karte: im verbundenen wie im abgelehnten Zustand. */
 function disconnectButton(status: GoogleStatus): Markup {
-  const disconnect = async () => {
+  const disconnect = async (event: Event) => {
+    // `currentTarget` is gone after the first await (see common.ts savesAtOnce).
+    const button = event.currentTarget as HTMLButtonElement;
     if (!await confirmModal(t('settings.googleDisconnectConfirm'),
       { danger: true, detail: t('settings.googleDisconnectConfirmDetail') })) return;
     const deleteEvents = await askDeleteMirrored(status.mirroredEvents);
@@ -147,7 +148,7 @@ function disconnectButton(status: GoogleStatus): Markup {
           : t('settings.disconnectedToast', { provider: 'Google Calendar' }),
         'default',
       );
-      navigate(SYNC_CALENDAR_HREF);
+      redrawSheetIfOpen(button);
     } catch (err) {
       showToast(errorSentence(err), 'danger');
     }

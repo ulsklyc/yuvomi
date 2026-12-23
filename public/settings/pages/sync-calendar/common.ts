@@ -13,6 +13,7 @@ import { showToast } from '/utils/toast-show.ts';
 import { dateTimeText } from '/utils/date-format.ts';
 import { confirmModal } from '/components/modal.js';
 import { withBusy } from '/utils/tactile.ts';
+import { navigate } from '/shell/navigation.ts';
 import { buildAssigneeMenu } from '/settings/assignee-menu.ts';
 import { createInlineError } from '/settings/components.ts';
 import { CASE_MESSAGES, errorSentence, errorSentenceWithDetail } from '/utils/friendly-error.ts';
@@ -38,6 +39,20 @@ type ProviderStatus = {
 // Blatt Kalender). Neu laden heisst, das Blatt neu zu zeichnen - nicht ueber
 // die Alt-Adresse, die erst umleitet.
 export const SYNC_CALENDAR_HREF = '/settings/modules/calendar-sync?section=sync-calendar';
+
+/**
+ * Redraws the sheet after a provider action answers - but only while the sheet
+ * is still open (#3626). Connect, disconnect, sync and refresh all take their
+ * time, and a person who has moved on to another page by the time the answer
+ * arrives must not be pulled back to this one. `anchor` is a element of the
+ * card the action started from: once the sheet is left, the whole page -
+ * cards included - leaves the document, so `anchor.isConnected` says whether
+ * the sheet is still the one on screen, the same check `utils/*.ts` uses
+ * everywhere else for "is this still here".
+ */
+export function redrawSheetIfOpen(anchor: Element) {
+  if (anchor.isConnected) navigate(SYNC_CALENDAR_HREF);
+}
 
 function formatSyncTime(value: string | null | undefined): string | null {
   if (!value) return null;
