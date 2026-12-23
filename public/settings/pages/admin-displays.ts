@@ -316,9 +316,21 @@ function renderAreasHint(container: HTMLElement, modules: string[] | null | unde
   hint.hidden = !text;
 }
 
-async function reload(container: HTMLElement) {
+/**
+ * Jedes Laden bekommt eine Nummer, `drawnGeneration` ist die juengste, die schon
+ * gezeichnet hat. Ein aelteres zeichnet danach nichts mehr, weder seine Liste noch
+ * seinen Fehler: sonst nimmt ein spaeter neuer Versuch das eben angelegte Tablett
+ * samt Kopplungscode wieder weg. Verglichen wird mit dem GEZEICHNETEN Stand, nicht
+ * mit dem zuletzt begonnenen Laden: scheitert dieses, gilt das aeltere weiter.
+ */
+let loadGeneration = 0;
+let drawnGeneration = 0;
+
+async function reload(container: HTMLElement, generation = ++loadGeneration) {
   const res = await api.get('/displays');
   const displays: Display[] = res.data ?? [];
+  if (generation < drawnGeneration) return displays;
+  drawnGeneration = generation;
   renderAreasHint(container, res.area_modules);
   renderList(container, displays);
   window.lucide?.createIcons({ el: container });
@@ -331,9 +343,11 @@ async function reload(container: HTMLElement) {
  * die niemand hat (#3431).
  */
 async function load(container: HTMLElement): Promise<void> {
+  const generation = ++loadGeneration;
   try {
-    await reload(container);
+    await reload(container, generation);
   } catch (err) {
+    if (generation < drawnGeneration) return;
     // Die Liste ist ein <ul>, der Kasten steht deshalb in einem Eintrag.
     const item = document.createElement('li');
     item.append(createRetryState({
