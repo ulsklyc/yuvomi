@@ -1,5 +1,5 @@
 /**
- * Modul: Swipe-Zeilen (utils/swipe-row.js), Verhalten der Geste (#1804)
+ * Modul: Swipe-Zeilen (utils/swipe-row.ts), Verhalten der Geste (#1804)
  * Zweck: Mitgehen 1:1 bis zur Aktionsbreite, Ausloesen per Weg ODER Flick,
  *        Auslauf der Aktionsflaeche - und alles, was eine Zeile in Ruhe
  *        lassen muss. Die Ereignisse tragen ihre Zeitstempel selbst, das Tempo
@@ -19,7 +19,7 @@ g.window = {
   matchMedia: (/** @type {string} */ q) => ({ matches: q.includes('reduced-motion') ? reduced : false }),
 };
 
-const { wireSwipeRows, SWIPE_THRESHOLD } = await import('../public/utils/swipe-row.js');
+const { wireSwipeRows, SWIPE_THRESHOLD } = await import('../public/utils/swipe-row.ts');
 
 const PANEL = 195;
 
