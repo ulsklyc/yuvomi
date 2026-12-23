@@ -548,6 +548,35 @@ const PLAN_RETRY = '.schedule-body .empty-state[role="alert"] .empty-state__cta'
 /** The shift plan with its tab, no longer the error in its place. */
 const PLAN = '.schedule-page .schedule-body:not(:has(.empty-state[role="alert"]))';
 
+/** Holds the answers of these addresses in the page until `__letGo()` or `__letAllGo()`; `__asked` names them. */
+async function holdAnswers(/** @type {Awaited<ReturnType<typeof app>>} */ tab, /** @type {string[]} */ prefixes) {
+  await tab.page.evaluate((starts) => {
+    const w = /** @type {any} */ (window);
+    const real = window.fetch;
+    w.__held = [];
+    w.__asked = [];
+    w.__letGo = () => Promise.allSettled(w.__held.splice(0).map((/** @type {() => Promise<unknown>} */ go) => go()));
+    // An answer can lead to the next question: until nothing is held any more, and then a while.
+    w.__letAllGo = async () => {
+      for (let quiet = 0; quiet < 3; quiet += 1) {
+        if (w.__held.length) { await w.__letGo(); quiet = 0; }
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+    };
+    window.fetch = (input, init) => {
+      const url = String(input instanceof Request ? input.url : input);
+      if (!starts.some((prefix) => url.includes(prefix))) return real(input, init);
+      w.__asked.push(url.replace(/^.*\/api\/v1/, ''));
+      // Asked at once, only the answer is held: letting go does not wait for the network.
+      const answer = real(input, init);
+      answer.catch(() => {});
+      return new Promise((resolve, reject) => {
+        w.__held.push(() => answer.then(resolve, reject));
+      });
+    };
+  }, prefixes);
+}
+
 // Health and the shift plan write their address once their answers are in: a shorter or an old
 // one becomes the one of the open area. The answers come here while the next page is on its way:
 // the address is its own already, the page left behind still stands. Once that one is emptied,
@@ -575,31 +604,7 @@ for (const { path, holds, frame, when } of [
       tab.takeErrors();
       tab.stub('GET', TYPES, types);
     }
-    await tab.page.evaluate((prefixes) => {
-      const w = /** @type {any} */ (window);
-      const real = window.fetch;
-      w.__held = [];
-      w.__asked = [];
-      w.__letGo = () => Promise.allSettled(w.__held.splice(0).map((/** @type {() => Promise<unknown>} */ go) => go()));
-      // An answer can lead to the next question: until nothing is held any more, and then a while.
-      w.__letAllGo = async () => {
-        for (let quiet = 0; quiet < 3; quiet += 1) {
-          if (w.__held.length) { await w.__letGo(); quiet = 0; }
-          await new Promise((resolve) => setTimeout(resolve, 100));
-        }
-      };
-      window.fetch = (input, init) => {
-        const url = String(input instanceof Request ? input.url : input);
-        if (!prefixes.some((prefix) => url.includes(prefix))) return real(input, init);
-        w.__asked.push(url.replace(/^.*\/api\/v1/, ''));
-        // Asked at once, only the answer is held: letting go does not wait for the network.
-        const answer = real(input, init);
-        answer.catch(() => {});
-        return new Promise((resolve, reject) => {
-          w.__held.push(() => answer.then(resolve, reject));
-        });
-      };
-    }, holds);
+    await holdAnswers(tab, holds);
     if (retry) await tab.page.click(PLAN_RETRY);
     else await tab.page.evaluate((to) => { void (/** @type {any} */ (window)).yuvomi.navigate(to); }, path);
     await tab.until('window.__held.length > 0', `${path} to wait for its data`);
@@ -624,6 +629,32 @@ for (const { path, holds, frame, when } of [
     }
   });
 }
+
+// The router empties the page left behind only with the swap. Until then it is on screen, and
+// the next address stands above it.
+test('4c: the shift plan, left before its load fails, shows no error on the way to the next page', async () => {
+  const tab = await app();
+  await tab.load('/notes');
+  const TYPES = '/api/v1/schedule/shift-types';
+  tab.stub('GET', TYPES, { error: 'no' }, 500);
+  await holdAnswers(tab, ['/api/v1/schedule/']);
+  await tab.page.evaluate(() => { void (/** @type {any} */ (window)).yuvomi.navigate('/schedule'); });
+  await tab.until('window.__held.length > 0', 'the shift plan to wait for its data');
+  const asked = /** @type {string[]} */ (await tab.page.evaluate('window.__asked'));
+  assert.ok(asked.includes('/schedule/shift-types'), 'the case is real: the answer that fails is one of them');
+  await tab.page.emulateNetworkConditions({ latency: 1000, download: -1, upload: -1 });
+  await tab.page.evaluate(() => {
+    const w = /** @type {any} */ (window);
+    w.__left = document.querySelector('main#main-content')?.lastElementChild;
+    void w.yuvomi.navigate('/shopping');
+  });
+  await tab.until('location.pathname === "/shopping"', 'the address of the next page');
+  await tab.page.evaluate('window.__letAllGo()');
+  assert.match(tab.takeErrors().join(), /status of 500/, 'the case is real: the load has failed');
+  assert.deepEqual(await tab.page.evaluate('({ stands: window.__left.isConnected, drawn: window.__left.textContent.trim() })'), { stands: true, drawn: '' });
+  await tab.page.emulateNetworkConditions(null);
+  await tab.until('document.querySelector(".shopping-page")', 'the next page');
+});
 
 // Replaces: frontend-audit "ein AbortController je Seitenaufbau ... (#976)".
 // In part: unknown-route "ein Seitenabbruch ..." (the end, not its reason).
