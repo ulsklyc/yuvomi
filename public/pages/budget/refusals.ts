@@ -162,6 +162,7 @@ export const BUDGET_REFUSALS = new Map([
   ['entry_end_date_invalid', ['#bm-end-date', 'calendar.invalidDate']],
   ['entry_account_invalid', ['#bm-account', 'budget.accountNotFound']],
   ['entry_responsible_invalid', [null, 'budget.responsibleNotMember']],
+  ['entry_split_invalid', ['#bm-split-group', 'budget.splitFailed']],
   ['series_start_too_early', ['#bm-date', 'budget.seriesStartTooEarly']],
   ['series_end_before_start', ['#bm-end-date', 'calendar.endBeforeStart']],
   ['entry_recurrence_invalid', ['#bm-interval', BUDGET_SAVE_FAILED]],

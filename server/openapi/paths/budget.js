@@ -6,6 +6,8 @@ import {
   SUBSCRIPTION_STATUSES,
 } from '../../services/budget-fields.js';
 import { MAX_ATTACHMENTS, MAX_MEMBER_IDS, MAX_ORDER_ROWS } from '../array-limits.js';
+import { SPLIT_ENTRY } from './splitexpenses.js';
+import { SPLIT_METHODS } from '../../services/split-expense-fields.js';
 
 // ---------------------------------------------------------------------------
 // Bausteine der Anfrage-Schemata (#2810, Gruppe 9). Das Schema traegt Typ und
@@ -139,6 +141,19 @@ const ENTRY_FIELDS = {
   responsible_user_ids: { ...ROW_IDS, maxItems: MAX_MEMBER_IDS, description: 'Household members responsible for the entry.' },
   visibility: ENTRY_VISIBILITY,
   attachment_document_ids: { ...ROW_IDS, maxItems: MAX_ATTACHMENTS, description: 'Receipts from the documents module.' },
+};
+/** `split` of POST /budget (#2592): who the new expense is shared with. */
+const CREATE_SPLIT = {
+  type: ['object', 'null'],
+  required: ['group_id'],
+  properties: {
+    group_id: { ...ROW_ID, description: 'The split group; the caller needs access to it.' },
+    payer_id: { ...ROW_ID, description: 'A member of the group who paid; left out: the caller.' },
+    split_method: { type: 'string', enum: [...SPLIT_METHODS], description: 'How the amount is split; left out: `equal`.' },
+    participants: { type: 'array', maxItems: MAX_MEMBER_IDS, items: ROW_ID, description: 'Members of the group who share the amount; left out: the payer.' },
+    splits: { type: 'array', maxItems: MAX_MEMBER_IDS, items: SPLIT_ENTRY, description: 'The value per participant for `exact`, `percentage` and `shares`, as for a split expense.' },
+  },
+  description: 'Also create a split expense from the new entry, in the same transaction. Title, amount, date, currency (the account\'s), category and subcategory come from the entry. Only for a single booked expense (negative `amount`, not recurring, not pending). If the split cannot be saved, nothing is saved (`entry_split_invalid`).',
 };
 // Datum, Status und Belege gehoeren der einzelnen Buchung, nicht der Serie.
 const { date: _date, is_pending: _pending, attachment_document_ids: _receipts, ...SERIES_BASE } = ENTRY_FIELDS;
@@ -345,7 +360,7 @@ export function budgetPaths() {
         ],
         responses: answers(OK),
       }),
-      post: op({ summary: 'Create budget entry (optional `visibility`: private|shared|shared_amount; owner is the creator; optional `attachment_document_ids`: receipts from the documents module)', tag: 'Budget', description: DOCUMENT_LINKS_READ_NOTE, stateChanging: true, documentDeleteConflict: true, documentLinkRefusal: true, requestBody: body(ENTRY_FIELDS), responses: answers(CREATED) }),
+      post: op({ summary: 'Create budget entry (optional `visibility`: private|shared|shared_amount; owner is the creator; optional `attachment_document_ids`: receipts from the documents module)', tag: 'Budget', description: DOCUMENT_LINKS_READ_NOTE, stateChanging: true, documentDeleteConflict: true, documentLinkRefusal: true, requestBody: body({ ...ENTRY_FIELDS, split: CREATE_SPLIT }), responses: answers(CREATED) }),
     },
     '/api/v1/budget/{id}': {
       put: op({ summary: 'Update budget entry (`attachment_document_ids` replaces the receipt links; omit the field to leave them untouched)', tag: 'Budget', params: [entryId()], description: `${DOCUMENT_LINKS_READ_NOTE} On the first entry of a running series, a changed rhythm (\`recurrence_interval\`, \`recurrence_interval_count\`, \`recurrence_virtual\`, \`recurrence_rule\`) applies to the whole series: missing past occurrences are created on the old grid, occurrences from today on are rebuilt, and none is generated before today on the new grid. The entry's \`date\` is that booking's date only; the series keeps its start day. Setting \`is_recurring\` again on the first entry of an ended series lets it go on: a title, amount, category, subcategory, account or \`responsible_user_ids\` that differs from this first entry also applies to its open entries dated today or later (the account not if the series is smoothed). Confirmed entries and open ones from an earlier rhythm keep their values. A changed visibility applies to every entry of the series; sent unchanged, it only narrows entries that are more open. An amount is in the currency of the entry's account (the budget currency without one); changing the amount of a loan repayment converts it back to the loan currency the same way the repayment was booked, and is refused with 409 and \`reason: loan_payment_rate_unavailable\` when no rate is known. ${KEEP_RULE} A body outside the schema is a 400 with reason validation before the entry is looked up.`, stateChanging: true, documentDeleteConflict: true, documentLinkRefusal: true, requestBody: body(ENTRY_FIELDS), responses: answers({ ...OK, 403: NO_RIGHT, 404: ENTRY_NOT_FOUND }) }),

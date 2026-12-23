@@ -8,7 +8,7 @@ import { state, splitState } from './state.ts';
 import { isSplitGuest } from './common.ts';
 import type { ActivityCursor, ActivityItem, ExpenseCursor, PagedAnswer, SplitExpense, SplitGroup } from './types.ts';
 
-export async function loadInitial() {
+export async function loadInitial(preferredGroupId: number | null = null) {
   const calls = [
     api.get('/split-expenses/meta'),
     api.get('/split-expenses/dashboard'),
@@ -20,14 +20,17 @@ export async function loadInitial() {
   // wird trotzdem, und das Laden der Seite scheitert nicht daran.
   const budgetMeta = api.get('/budget/meta').catch(() => null);
   const [meta, dashboard, groups, members] = await Promise.all(calls);
-  state.budgetCategories = (await budgetMeta)?.data?.expenseCategories ?? [];
+  const budget = (await budgetMeta)?.data;
+  state.budgetCategories = budget?.expenseCategories ?? [];
+  state.budgetSubcategories = budget?.subcategories ?? {};
   state.meta = meta.data;
   state.dashboard = dashboard.data;
   state.groups = groups.data || [];
   state.members = members?.data || [];
   // Sprungziel von aussen (Dashboard-Kachel „Ausgleich offen"): ?group= oeffnet
   // die Gruppe, in der die genannte Position steht - sonst die erste wie bisher.
-  state.activeGroupId = groupFromQuery(window.location.search, state.groups) ?? state.groups[0]?.id ?? null;
+  const preferred = state.groups.find((g) => g.id === preferredGroupId)?.id;
+  state.activeGroupId = preferred ?? groupFromQuery(window.location.search, state.groups) ?? state.groups[0]?.id ?? null;
   // IMMER, auch ohne Gruppe: der Zustand lebt auf Modulebene und ueberlebt den
   // Seitenwechsel. Ohne aktive Gruppe leert loadGroupData() Ausgaben und
   // Salden - sonst stuende der Saldo der zuletzt gesehenen Gruppe ueber dem

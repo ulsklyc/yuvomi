@@ -1,0 +1,352 @@
+/**
+ * Test: split an expense while creating it, in the browser (#2592)
+ * Purpose: the switch in the new-entry dialog, the group field of the handover,
+ *          and that a repeated submit creates nothing twice. The real budget
+ *          page in real Chrome with the real routers, like
+ *          test-budget-refusals-browser.js.
+ * Run: npm run test:split-while-creating-browser
+ */
+
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+// @ts-expect-error express 5 ships no type declarations (TS7016)
+import express from 'express';
+import puppeteer from 'puppeteer';
+import { launchBrowser } from '../scripts/lib/chrome-executable.js';
+import { fileURLToPath } from 'node:url';
+import { serveTs, LIT_IMPORT_MAP } from './serve-public.js';
+
+process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'test-secret';
+process.env.DB_PATH = ':memory:';
+
+const PUBLIC = fileURLToPath(new URL('../public', import.meta.url));
+const dbmod = await import('../server/db.js');
+const { default: splitRouter } = await import('../server/routes/split-expenses/index.ts');
+const { default: idempotency } = await import('../server/middleware/idempotency.js');
+const { default: budgetRouter } = await import('../server/routes/budget.js');
+const { createErrorHandler } = await import('../server/middleware/error-handler.js');
+const { todayKey } = await import('../server/utils/timezone.js');
+const db = dbmod.get();
+const A = db.prepare("INSERT INTO users (username, display_name, password_hash, role) VALUES ('a','Anna','x','admin')").run().lastInsertRowid;
+const TODAY = todayKey(db);
+
+const B = db.prepare("INSERT INTO users (username, display_name, password_hash, role) VALUES ('b','Ben','x','member')").run().lastInsertRowid;
+const C = db.prepare("INSERT INTO users (username, display_name, password_hash, role) VALUES ('c','Cem','x','member')").run().lastInsertRowid;
+/**
+ * @param {string} name
+ * @param {(number | bigint)[]} members
+ */
+function group(name, members) {
+  const id = Number(db.prepare("INSERT INTO expense_groups (name, type, default_currency, status, created_by) VALUES (?, 'general', 'EUR', 'active', ?)").run(name, A).lastInsertRowid);
+  members.forEach((/** @type {number | bigint} */ uid, /** @type {number} */ i) => db.prepare('INSERT INTO expense_group_members (group_id, user_id, role) VALUES (?, ?, ?)').run(id, uid, i ? 'guest' : 'owner'));
+  return id;
+}
+const HOME = group('Home', [A, B]);
+const TRIP = group('Trip', [A, C]);
+// The answer to the next POST of this path is lost after the server has saved.
+let loseNextAnswer = '';
+// The next member list of a split group fails.
+let failMembers = false;
+
+/** @type {any} */
+let server;
+/** @type {string} */
+let baseUrl;
+/** @type {any} */
+let browser;
+
+before(async () => {
+  const app = express();
+  app.use(express.json());
+  app.use('/api/v1', (/** @type {any} */ req, /** @type {any} */ _res, /** @type {any} */ next) => {
+    req.authUserId = A; req.authRole = 'admin'; req.session = { userId: A };
+    next();
+  });
+  app.use('/api/v1', (/** @type {any} */ req, /** @type {any} */ res, /** @type {any} */ next) => {
+    if (failMembers && req.method === 'GET' && /^\/split-expenses\/groups\/\d+\/members$/.test(req.path)) {
+      failMembers = false;
+      return res.status(500).json({ error: 'boom', code: 500 });
+    }
+    if (req.method === 'POST' && loseNextAnswer && req.path.startsWith(loseNextAnswer)) {
+      loseNextAnswer = '';
+      res.json = () => res.status(502).type('text').send('Bad Gateway');
+    }
+    next();
+  });
+  // Before the routers, as in server/index.js.
+  app.use('/api/v1', idempotency);
+  app.get('/api/v1/preferences', (/** @type {any} */ _req, /** @type {any} */ res) => res.json({ data: { currency: 'EUR', budget_mode: 'shared' } }));
+  app.get('/api/v1/family/members', (/** @type {any} */ _req, /** @type {any} */ res) => res.json({ data: [{ id: A, display_name: 'Anna' }, { id: B, display_name: 'Ben' }, { id: C, display_name: 'Cem' }] }));
+  // The central error handler answers the 400 of validateRequest() as JSON (#2810).
+  app.use('/api/v1/budget', budgetRouter, createErrorHandler({ warn: () => {}, error: () => {} }));
+  app.use('/api/v1/split-expenses', splitRouter, createErrorHandler({ warn: () => {}, error: () => {} }));
+  app.use('/api/v1', (/** @type {any} */ _req, /** @type {any} */ res) => res.json({ data: [] }));
+  app.get('/__budget-probe.html', (/** @type {any} */ _req, /** @type {any} */ res) => res.type('html').send(`<!doctype html>
+<html lang="en"><head><meta charset="utf-8">${LIT_IMPORT_MAP}<link rel="stylesheet" href="/styles/tokens.css"></head>
+<body><main id="c"></main><script type="module">
+  import { initI18n } from '/i18n.js';
+  import { setPermissions } from '/permissions.ts';
+  import '/components/datepicker/index.ts';
+  await initI18n();
+  setPermissions({ admin: true, modules: { budget: 'write' }, widgets: {}, capabilities: {} });
+  const { render } = await import('/pages/budget/index.ts');
+  // Die Seite betreten - und, fuer #1593, noch einmal: das Modul bleibt geladen,
+  // sein Zustand auch, genau wie beim Wechsel zu einer anderen Seite und zurueck.
+  window.__enter = () => render(document.getElementById('c'), { user: { id: ${A}, role: 'admin' } });
+  window.__toasts = [];
+  window.yuvomi = { ...(window.yuvomi ?? {}), showToast: (message, kind) => window.__toasts.push({ message, kind }) };
+  await window.__enter();
+  window.__ready = true;
+</script></body></html>`));
+  // showToast ist ein Modul (utils/toast-show.ts); die Sonde liest Rueckmeldungen
+  // aber an ihrem window.yuvomi.showToast-Stub - derselbe Weg wie im Loader
+  // (test-browser-loader.mjs), der Rest des Moduls bleibt echt (?echt).
+  app.get('/utils/toast-show.ts', (/** @type {any} */ req, /** @type {any} */ res, /** @type {any} */ next) => (req.query.echt === undefined
+    ? res.type('text/javascript').send(`export * from '/utils/toast-show.ts?echt';
+export const showToast = (...args) => window.yuvomi?.showToast?.(...args);`)
+    : next()));
+  app.use(serveTs(PUBLIC));
+  app.use(express.static(PUBLIC));
+  server = app.listen(0, '127.0.0.1');
+  await new Promise((resolve) => server.on('listening', () => resolve(undefined)));
+  baseUrl = `http://127.0.0.1:${server.address().port}`;
+  browser = await launchBrowser(puppeteer, { headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
+});
+
+after(async () => {
+  await browser?.close();
+  server?.close();
+});
+
+const waitToast = (/** @type {any} */ page) => page.waitForFunction(() => /** @type {any} */ (window).__toasts.length > 0, { timeout: 5000 });
+const setValue = (/** @type {any} */ page, /** @type {string} */ selector, /** @type {string} */ value, event = 'input') => page.$eval(selector, (/** @type {HTMLInputElement} */ el, /** @type {string} */ v, /** @type {string} */ ev) => {
+  el.value = v;
+  el.dispatchEvent(new Event(ev, { bubbles: true }));
+}, value, event);
+
+/**
+ * @param {(page: any) => Promise<any>} probe
+ * @param {{ lastGroup?: number | null }} [options]
+ */
+async function withPage(probe, { lastGroup = null } = {}) {
+  const page = await browser.newPage();
+  /** @type {string[]} */
+  const errors = [];
+  page.on('pageerror', (/** @type {Error} */ e) => errors.push(e.message));
+  try {
+    await page.evaluateOnNewDocument((/** @type {number | null} */ id) => {
+      localStorage.clear();
+      if (id) localStorage.setItem('yuvomi-split-last-group', String(id));
+    }, lastGroup);
+    await page.goto(`${baseUrl}/__budget-probe.html`);
+    await page.waitForFunction(() => /** @type {any} */ (window).__ready === true, { timeout: 20000 });
+    const result = await probe(page);
+    assert.deepEqual(errors, [], 'no errors in the page');
+    return result;
+  } finally {
+    await page.close();
+  }
+}
+
+const count = (/** @type {string} */ table) => db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n;
+const counts = () => [count('budget_entries'), count('expenses')];
+const wipe = () => db.exec('DELETE FROM expenses; DELETE FROM budget_entries; DELETE FROM idempotency_keys');
+const press = (/** @type {any} */ page, /** @type {string} */ selector) => page.$eval(selector, (/** @type {HTMLElement} */ el) => el.click());
+const value = (/** @type {any} */ page, /** @type {string} */ selector) => page.$eval(selector, (/** @type {HTMLInputElement} */ el) => el.value);
+const hidden = (/** @type {any} */ page, /** @type {string} */ selector) => page.$eval(selector, (/** @type {HTMLElement} */ el) => el.hidden);
+/** The names of the ticked participants of the dialog. */
+const sharers = (/** @type {any} */ page, /** @type {string} */ root) => page.$$eval(`${root} input[name="participants"]`, (/** @type {HTMLInputElement[]} */ inputs) => inputs
+  .filter((i) => i.checked).map((i) => Number(i.value)).sort((x, y) => x - y));
+const waitRows = (/** @type {any} */ page, /** @type {string} */ root, /** @type {number | bigint} */ userId) => page.waitForFunction(
+  (/** @type {string} */ sel) => Boolean(document.querySelector(sel)), { timeout: 5000 }, `${root} input[name="participants"][value="${userId}"]`,
+);
+
+async function openNewExpense(/** @type {any} */ page) {
+  await press(page, '#fab-new-budget');
+  await page.waitForSelector('#bm-split:not([hidden])', { timeout: 5000 });
+  await setValue(page, '#bm-title', 'Dinner');
+  await setValue(page, '#bm-amount', '10');
+  await setValue(page, '#bm-category', 'food', 'change');
+  await setValue(page, '#bm-subcategory', 'restaurants_bars', 'change');
+}
+
+test('the switch preselects the group used last, saves both and remembers the chosen group', async () => {
+  wipe();
+  const seen = await withPage(async (page) => {
+    await openNewExpense(page);
+    const closed = await hidden(page, '#bm-split-fields');
+    await press(page, '#bm-split-on');
+    await waitRows(page, '#bm-split', C);
+    const preselected = await value(page, '#bm-split-group');
+    await setValue(page, '#bm-split-group', String(HOME), 'change');
+    await waitRows(page, '#bm-split', B);
+    const beforeSave = counts();
+    await press(page, '#bm-save');
+    await waitToast(page);
+    return {
+      closed, preselected, beforeSave,
+      remembered: await page.evaluate(() => localStorage.getItem('yuvomi-split-last-group')),
+    };
+  }, { lastGroup: TRIP });
+  assert.deepEqual(seen, { closed: true, preselected: String(TRIP), beforeSave: [0, 0], remembered: String(HOME) });
+  assert.deepEqual(counts(), [1, 1]);
+  const expense = db.prepare('SELECT group_id, budget_category, budget_subcategory, amount_minor FROM expenses').get();
+  assert.deepEqual({ ...expense }, { group_id: HOME, budget_category: 'food', budget_subcategory: 'restaurants_bars', amount_minor: 1000 });
+});
+
+test('income and recurring entries offer no split, and a switched-on split does not travel with them', async () => {
+  wipe();
+  const seen = await withPage(async (page) => {
+    await openNewExpense(page);
+    await press(page, '#bm-split-on');
+    await waitRows(page, '#bm-split', B);
+    await press(page, '#bm-recurring');
+    const recurring = await hidden(page, '#bm-split');
+    await press(page, '#bm-recurring');
+    const back = await hidden(page, '#bm-split');
+    await press(page, '[data-tab-id="income"]');
+    const income = await hidden(page, '#bm-split');
+    await setValue(page, '#bm-category', await page.$eval('#bm-category', (/** @type {HTMLSelectElement} */ el) => [...el.options].find((/** @type {HTMLOptionElement} */ o) => o.value)?.value ?? ''), 'change');
+    await setValue(page, '#bm-subcategory', await page.$eval('#bm-subcategory', (/** @type {HTMLSelectElement} */ el) => [...el.options].find((/** @type {HTMLOptionElement} */ o) => o.value)?.value ?? ''), 'change');
+    await press(page, '#bm-save');
+    await waitToast(page);
+    return { recurring, back, income };
+  });
+  assert.deepEqual(seen, { recurring: true, back: false, income: true });
+  assert.deepEqual(counts(), [1, 0]);
+});
+
+test('a second tap after a lost answer creates nothing twice', async () => {
+  wipe();
+  await withPage(async (page) => {
+    await openNewExpense(page);
+    await press(page, '#bm-split-on');
+    await waitRows(page, '#bm-split', B);
+    loseNextAnswer = '/budget';
+    await press(page, '#bm-save');
+    await page.waitForFunction(() => !(/** @type {HTMLButtonElement} */ (document.querySelector('#bm-save')).disabled), { timeout: 5000 });
+    assert.deepEqual(counts(), [1, 1], 'precondition: the first request saved both');
+    await press(page, '#bm-save');
+    await page.waitForFunction(() => !document.querySelector('#bm-save'), { timeout: 5000 });
+  });
+  assert.deepEqual(counts(), [1, 1]);
+});
+
+test('the handover of a saved entry asks for the group, carries both categories and waits for the confirmation', async () => {
+  wipe();
+  const id = db.prepare(`INSERT INTO budget_entries (title, amount, category, subcategory, date, created_by, owner_id, visibility)
+    VALUES ('Fuel', -30, 'food', 'groceries', ?, ?, ?, 'shared')`).run(TODAY, A, A).lastInsertRowid;
+  db.prepare('INSERT INTO budget_entry_responsibles (entry_id, user_id) VALUES (?, ?)').run(id, A);
+  const seen = await withPage(async (page) => {
+    await press(page, `#budget-list .budget-entry[data-id="${id}"]`);
+    await page.waitForSelector('#bm-to-split, #budget-read-edit', { timeout: 5000 });
+    if (!await page.$('#bm-to-split')) await press(page, '#budget-read-edit');
+    await page.waitForSelector('#bm-to-split', { timeout: 5000 });
+    await press(page, '#bm-to-split');
+    await page.waitForSelector('#split-handover-group', { timeout: 5000 });
+    const start = {
+      group: await value(page, '#split-handover-group'),
+      category: await value(page, '#split-expense-form [name="budget_category"]'),
+      subcategory: await value(page, '#split-expense-form [name="budget_subcategory"]'),
+    };
+    await setValue(page, '#split-handover-group', String(HOME), 'change');
+    await waitRows(page, '#split-expense-form', B);
+    await page.waitForFunction(() => !(/** @type {HTMLButtonElement} */ (document.querySelector('#split-save-expense')).disabled), { timeout: 5000 });
+    const afterChange = await sharers(page, '#split-expense-form');
+    const beforeSave = count('expenses');
+    await press(page, '#split-save-expense');
+    await page.waitForFunction(() => !document.querySelector('#split-expense-form'), { timeout: 5000 });
+    return { start, afterChange, beforeSave };
+  }, { lastGroup: TRIP });
+  assert.deepEqual(seen, {
+    start: { group: String(TRIP), category: 'food', subcategory: 'groceries' },
+    afterChange: [Number(A)],
+    beforeSave: 0,
+  });
+  const expense = db.prepare('SELECT group_id, budget_category, budget_subcategory FROM expenses').get();
+  assert.deepEqual({ ...expense }, { group_id: HOME, budget_category: 'food', budget_subcategory: 'groceries' });
+});
+
+test('without the members of the group nothing is saved, and choosing again loads them', async () => {
+  wipe();
+  await withPage(async (page) => {
+    await openNewExpense(page);
+    failMembers = true;
+    await press(page, '#bm-split-on');
+    await waitToast(page);
+    await press(page, '#bm-save');
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    assert.deepEqual(counts(), [0, 0]);
+    assert.equal(await page.$eval('#bm-save', (/** @type {HTMLButtonElement} */ el) => el.disabled), false);
+    assert.equal(await page.$eval('#bm-split-group', (/** @type {HTMLElement} */ el) => el.getAttribute('aria-invalid')), 'true');
+    await setValue(page, '#bm-split-group', String(HOME), 'change');
+    await waitRows(page, '#bm-split', B);
+    await press(page, '#bm-save');
+    await page.waitForFunction(() => !document.querySelector('#bm-save'), { timeout: 5000 });
+  });
+  assert.deepEqual(counts(), [1, 1]);
+});
+
+test('a last-used group that is gone is not preselected', async () => {
+  wipe();
+  const preselected = await withPage(async (page) => {
+    await openNewExpense(page);
+    await press(page, '#bm-split-on');
+    await waitRows(page, '#bm-split', A);
+    return value(page, '#bm-split-group');
+  }, { lastGroup: 999 });
+  assert.ok([String(HOME), String(TRIP)].includes(preselected), preselected);
+});
+
+/** Opens the handover dialog of a new saved entry that Anna is responsible for. */
+async function openHandover(/** @type {any} */ page) {
+  await press(page, `#budget-list .budget-entry[data-id="${savedEntry}"]`);
+  await page.waitForSelector('#budget-read-edit', { timeout: 5000 });
+  await press(page, '#budget-read-edit');
+  await page.waitForSelector('#bm-to-split', { timeout: 5000 });
+  await press(page, '#bm-to-split');
+  await page.waitForSelector('#split-handover-group', { timeout: 5000 });
+}
+
+let savedEntry = 0;
+function saveEntry() {
+  savedEntry = Number(db.prepare(`INSERT INTO budget_entries (title, amount, category, subcategory, date, created_by, owner_id, visibility)
+    VALUES ('Fuel', -30, 'food', 'groceries', ?, ?, ?, 'shared')`).run(TODAY, A, A).lastInsertRowid);
+  db.prepare('INSERT INTO budget_entry_responsibles (entry_id, user_id) VALUES (?, ?)').run(savedEntry, A);
+}
+
+test('the handover creates one split expense on a double submit', async () => {
+  wipe();
+  saveEntry();
+  await withPage(async (page) => {
+    await openHandover(page);
+    await page.$eval('#split-save-expense', (/** @type {HTMLButtonElement} */ el) => { el.click(); el.click(); });
+    await page.waitForFunction(() => !document.querySelector('#split-expense-form'), { timeout: 5000 });
+  });
+  assert.equal(count('expenses'), 1);
+});
+
+test('the handover creates one split expense when the answer is lost and it is sent again', async () => {
+  wipe();
+  saveEntry();
+  await withPage(async (page) => {
+    await openHandover(page);
+    loseNextAnswer = '/split-expenses/groups/';
+    await press(page, '#split-save-expense');
+    await waitToast(page);
+    assert.equal(count('expenses'), 1, 'precondition: the first request saved it');
+    await press(page, '#split-save-expense');
+    await page.waitForFunction(() => !document.querySelector('#split-expense-form'), { timeout: 5000 });
+  });
+  assert.equal(count('expenses'), 1);
+});
+
+test('the handover lists the members of the preselected group, not the household', async () => {
+  wipe();
+  saveEntry();
+  const rows = await withPage(async (page) => {
+    await openHandover(page);
+    return page.$$eval('#split-expense-form input[name="participants"]', (/** @type {HTMLInputElement[]} */ inputs) => inputs.map((i) => Number(i.value)));
+  }, { lastGroup: TRIP });
+  assert.deepEqual(rows, [Number(A), Number(C)]);
+});

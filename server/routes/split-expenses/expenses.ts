@@ -10,7 +10,7 @@ import { documentViewer, replaceDocumentLinks, sendDocumentLinkRefusal } from '.
 import { sendDocumentDeletionConflict } from '../../services/document-deletion-lock.js';
 import { buildSplits, membershipRefusal } from '../../services/split-expenses.js';
 import { validateRequest } from '../../api/validate-request.ts';
-import { EXPENSE_ATTACHMENTS, activity, archivedRefusal, expenseSnapshot, loadExpense, mayChangeGroupRecord, parseBudgetCategory, parseExpenseBody, pathId, replaceExpenseSplits, requireGroupAccess, sendRefusal, sendWriteFailure, serializeExpense, serializeExpenseList, storedSnapshot, userId } from './core.ts';
+import { EXPENSE_ATTACHMENTS, activity, archivedRefusal, createExpense, expenseSnapshot, loadExpense, mayChangeGroupRecord, parseBudgetCategory, parseBudgetSubcategory, parseExpenseBody, pathId, replaceExpenseSplits, requireGroupAccess, sendRefusal, sendWriteFailure, serializeExpense, serializeExpenseList, storedSnapshot, userId } from './core.ts';
 
 /**
  * Cursor der Ausgabenliste (#2108): die Sortierschluessel der letzten Zeile
@@ -83,45 +83,7 @@ export function registerExpenseRoutes(router: any) {
 
   router.post('/groups/:id/expenses', validateRequest(), (req: any, res: any) => {
     try {
-      const groupId = pathId(req);
-      const group = requireGroupAccess(groupId, req);
-      if (!group) return res.status(404).json({ error: 'Group not found.', code: 404 });
-      const archived = archivedRefusal(groupId);
-      if (archived) return sendRefusal(res, archived);
-      const parsed = parseExpenseBody(req.body, group.default_currency);
-      const budgetCategory = parseBudgetCategory(req.body.budget_category);
-      const payerId = Number(req.body.payer_id || userId(req));
-      // Eine Liste oder nichts (Schema, #2810).
-      const participants = req.body.participants ?? [payerId];
-      const refusal = membershipRefusal(db.get(), groupId, payerId, participants);
-      if (refusal) return res.status(400).json({ error: refusal, code: 400 });
-      const splits = buildSplits({
-        method: parsed.method,
-        amountMinor: parsed.convertedAmountMinor,
-        currency: parsed.convertedCurrency,
-        participants,
-        splits: req.body.splits,
-      });
-      const createdId = withTx(db.get(), () => {
-        const result = db.get().prepare(`
-        INSERT INTO expenses
-          (group_id, title, description, amount_minor, currency, converted_amount_minor, converted_currency, exchange_snapshot, payer_id, category, budget_category, split_method, expense_date, created_by)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `).run(groupId, parsed.title, parsed.description, parsed.amountMinor, parsed.currency, parsed.convertedAmountMinor, parsed.convertedCurrency, storedSnapshot(req.body.exchange_snapshot), payerId, parsed.category, budgetCategory, parsed.method, parsed.expenseDate, userId(req));
-        const expense = db.get().prepare('SELECT * FROM expenses WHERE id = ?').get(result.lastInsertRowid);
-        replaceExpenseSplits(db.get(), expense, splits);
-        // Belege (#583): nur sichtbare Dokumente, sonst liesse sich über geratene
-        // IDs der Name eines fremden Dokuments auslesen.
-        replaceDocumentLinks(db.get(), {
-          ...EXPENSE_ATTACHMENTS,
-          ownerId: expense.id,
-          documentIds: req.body.attachment_document_ids,
-          viewer: documentViewer(req),
-          extraValues: { kind: 'receipt' },
-        });
-        activity(groupId, userId(req), 'expense_created', 'expense', expense.id, expenseSnapshot(parsed.title, parsed.amountMinor, parsed.currency));
-        return expense.id;
-      });
+      const createdId = withTx(db.get(), () => createExpense(req, pathId(req), req.body));
       res.status(201).json({ data: serializeExpense(loadExpense(createdId, req), null, documentViewer(req)) });
     } catch (err) {
       if (sendDocumentDeletionConflict(res, err)) return;
@@ -150,6 +112,7 @@ export function registerExpenseRoutes(router: any) {
       // jedes PUT, das nur den Betrag korrigiert, sie still auf `general`.
       if (req.body.category === undefined || req.body.category === null) parsed.category = existing.category;
       const budgetCategory = parseBudgetCategory(req.body.budget_category, existing.budget_category ?? null);
+      const budgetSubcategory = parseBudgetSubcategory(req.body.budget_subcategory, budgetCategory, existing);
       const payerId = Number(req.body.payer_id || existing.payer_id);
       const participants = req.body.participants ?? db.get().prepare('SELECT user_id FROM expense_splits WHERE expense_id = ?').all(existing.id).map((r: any) => r.user_id);
       const refusal = membershipRefusal(db.get(), existing.group_id, payerId, participants);
@@ -159,9 +122,9 @@ export function registerExpenseRoutes(router: any) {
         db.get().prepare(`
         UPDATE expenses
         SET title = ?, description = ?, amount_minor = ?, currency = ?, converted_amount_minor = ?, converted_currency = ?,
-            exchange_snapshot = ?, payer_id = ?, category = ?, budget_category = ?, split_method = ?, expense_date = ?
+            exchange_snapshot = ?, payer_id = ?, category = ?, budget_category = ?, budget_subcategory = ?, split_method = ?, expense_date = ?
         WHERE id = ?
-      `).run(parsed.title, parsed.description, parsed.amountMinor, parsed.currency, parsed.convertedAmountMinor, parsed.convertedCurrency, storedSnapshot(req.body.exchange_snapshot), payerId, parsed.category, budgetCategory, parsed.method, parsed.expenseDate, existing.id);
+      `).run(parsed.title, parsed.description, parsed.amountMinor, parsed.currency, parsed.convertedAmountMinor, parsed.convertedCurrency, storedSnapshot(req.body.exchange_snapshot), payerId, parsed.category, budgetCategory, budgetSubcategory, parsed.method, parsed.expenseDate, existing.id);
         const expense = db.get().prepare('SELECT * FROM expenses WHERE id = ?').get(existing.id);
         replaceExpenseSplits(db.get(), expense, splits);
         // Belege nur anfassen, wenn das Feld mitkommt - ein PUT, das nur den

@@ -39,6 +39,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   you may correct stay correctable however old they are. Days without any entry are not filled in,
   and the adherence figure still covers the last seven days. In the API this is
   `GET /api/v1/health/logs` with `before` and `limit`.
+- **A new expense can be split while you add it** (#2592). The dialog of a new budget expense has a
+  "Split this expense" switch with group, payer and shares; the entry and the split expense are saved
+  together, or neither is. The group used last is preselected, also when you move a saved entry to
+  Split Expenses, which now asks for the group. Split expenses can carry a budget subcategory, and
+  category and subcategory travel with the handover.
 
 ### Changed
 - **A swiped row follows your finger, and a quick flick is enough** (#1804). The row moves with
@@ -48,6 +53,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   runs across the whole row before it closes. Undo is offered as before.
 
 ### Fixed
+- **Moving a budget entry to Split Expenses offers the group's members** (#2592). The dialog could
+  open before the members were loaded and then tick the whole household. A double tap or a retry in
+  it now creates one split expense, and a failed save says so.
 - **An unreadable answer no longer overwrites the household's time zone or counts as saved** (#3591).
   When a proxy answered with its login page, taking over the time zone of the browser could replace
   the zone another admin had chosen, and Settings and the overview said "saved" although nothing had

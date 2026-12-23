@@ -15,6 +15,8 @@ import { todayKey } from '../../utils/timezone.js';
 import { foldSearchText } from '../../services/search.js';
 import { sendDocumentDeletionConflict } from '../../services/document-deletion-lock.js';
 import { assertDocumentLinkTargetsAvailable, documentViewer, sendDocumentLinkRefusal } from '../../services/document-links.js';
+import { fallbackTitle, refusedSplit, splitNewEntry } from './entry-create.js';
+import { sendSplitFailure } from '../split-expenses/core.ts';
 import { attachmentsFor, replaceAttachments, withAttachments } from './attachments.js';
 import {
   budgetFilter, expectedSubscriptionFilter, budgetCategoryExpr, budgetChartCategorySql, maskEntries, getBudgetMode, mayEdit, bookedOnly,
@@ -25,7 +27,6 @@ import {
   entryWithLoanMeta, refreshLoanStatus, loanEntryRate, bookingFor,
   RESPONSIBLE_USERS_SQL, replaceResponsibles, withResponsibles, responsibleNonMembers,
   replaceSeriesResponsibles, seedSeriesResponsibles, materializeSeriesStart, freezeSeriesPast,
-  requestLang, localizedSubcategory, localizedCategory,
   refusal, refusals, refuse,
 } from './helpers.js';
 import { gridStartAfterConfirmed, moveSeriesGrid, confirmationTime, keepDueDay, recordCoverage } from './confirmed-entries.js';
@@ -503,22 +504,7 @@ router.post('/', validateRequest(), (req, res) => {
     const strangers = responsibleNonMembers(db.get(), null, req.body.responsible_user_ids);
     if (strangers.length) return refuse(res, [refusal('entry_responsible_invalid', nonMemberMessage(strangers))]);
 
-    // Blank title falls back to the localized subcategory or category name (#2403).
-    // API callers without a title get the household-language label, matching what
-    // the dialog sends when the field is left blank.
-    let effectiveTitle = vTitle.value;
-    if (!effectiveTitle) {
-      const lang = requestLang(req.query.lang);
-      const catKey = vCat.value || fallbackCategory;
-      if (subcategory) {
-        const subRow = db.get().prepare('SELECT key, name FROM budget_subcategories WHERE key = ?').get(subcategory);
-        effectiveTitle = subRow ? localizedSubcategory(subRow, lang).label : subcategory;
-      }
-      if (!effectiveTitle) {
-        const catRow = db.get().prepare('SELECT key, name FROM budget_categories WHERE key = ?').get(catKey);
-        effectiveTitle = catRow ? localizedCategory(catRow, lang).label : catKey;
-      }
-    }
+    const effectiveTitle = vTitle.value || fallbackTitle(req.query.lang, vCat.value || fallbackCategory, subcategory);
 
     // Intervall + virtuelles Budget nur für wiederkehrende Einträge.
     const isRecurring = req.body.is_recurring ? 1 : 0;
@@ -542,40 +528,54 @@ router.post('/', validateRequest(), (req, res) => {
     );
     assertDocumentLinkTargetsAvailable(db.get(), req.body.attachment_document_ids, documentViewer(req));
 
-    const result = db.get().prepare(`
-      INSERT INTO budget_entries
-        (title, amount, category, subcategory, date, is_recurring, recurrence_rule,
-         recurrence_interval, recurrence_interval_count, recurrence_virtual,
-         recurrence_confirm, is_pending, recurrence_full_amount, account_id, created_by, owner_id, visibility)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(
-      effectiveTitle, storeAmount, vCat.value || fallbackCategory, subcategory, vDate.value,
-      isRecurring, vRrule.value,
-      interval, intervalCount, isVirtual, confirmFirst, isPending, fullAmount, accountRef.value,
-      me, me, visibility
-    );
+    // Aufteilen beim Anlegen (#2592): Buchung und Ausgabe in EINER Transaktion.
+    const split = /** @type {any} */ (req.body.split ?? null);
+    if (refusedSplit(res, split, { amount: storeAmount, isRecurring, isPending })) return;
+    let splitExpense = /** @type {{ id: number, group_id: number } | null} */ (null);
 
-    // Belege (#583): optional, deshalb erst nach dem Insert - der Eintrag steht
-    // auch ohne sie, ein unbekanntes Dokument darf ihn nicht scheitern lassen.
-    replaceAttachments(result.lastInsertRowid, req.body.attachment_document_ids, documentViewer(req));
-    // Zustaendige (#1057) - ein Etikett neben der Buchung, keine Forderung.
-    replaceResponsibles(result.lastInsertRowid, req.body.responsible_user_ids);
-    // Eine neue Serie ist ihre eigene Vorlage (#1035): die Werte legt der
-    // Trigger aus v228 an, die Zustaendigen kommen erst hier dazu.
-    if (isRecurring) {
-      seedSeriesResponsibles(result.lastInsertRowid);
-      if (vEndDate.value) {
-        db.get().prepare('UPDATE budget_series SET end_date = ? WHERE anchor_id = ?')
-          .run(vEndDate.value, result.lastInsertRowid);
+    const createdId = withTx(db.get(), () => {
+      const result = db.get().prepare(`
+        INSERT INTO budget_entries
+          (title, amount, category, subcategory, date, is_recurring, recurrence_rule,
+           recurrence_interval, recurrence_interval_count, recurrence_virtual,
+           recurrence_confirm, is_pending, recurrence_full_amount, account_id, created_by, owner_id, visibility)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        effectiveTitle, storeAmount, vCat.value || fallbackCategory, subcategory, vDate.value,
+        isRecurring, vRrule.value,
+        interval, intervalCount, isVirtual, confirmFirst, isPending, fullAmount, accountRef.value,
+        me, me, visibility
+      );
+
+      // Belege (#583): optional, deshalb erst nach dem Insert - der Eintrag steht
+      // auch ohne sie, ein unbekanntes Dokument darf ihn nicht scheitern lassen.
+      replaceAttachments(result.lastInsertRowid, req.body.attachment_document_ids, documentViewer(req));
+      // Zustaendige (#1057) - ein Etikett neben der Buchung, keine Forderung.
+      replaceResponsibles(result.lastInsertRowid, req.body.responsible_user_ids);
+      // Eine neue Serie ist ihre eigene Vorlage (#1035): die Werte legt der
+      // Trigger aus v228 an, die Zustaendigen kommen erst hier dazu.
+      if (isRecurring) {
+        seedSeriesResponsibles(result.lastInsertRowid);
+        if (vEndDate.value) {
+          db.get().prepare('UPDATE budget_series SET end_date = ? WHERE anchor_id = ?')
+            .run(vEndDate.value, result.lastInsertRowid);
+        }
       }
-    }
 
-    const entry = entryWithLoanMeta(result.lastInsertRowid);
+      splitExpense = splitNewEntry(req, split, {
+        title: effectiveTitle, amount: Number(storeAmount), date: /** @type {any} */ (vDate).value,
+        accountId: /** @type {any} */ (accountRef).value, category: vCat.value || fallbackCategory, subcategory,
+      });
+      return result.lastInsertRowid;
+    });
 
-    res.status(201).json({ data: { ...entry, attachments: attachmentsFor(entry.id, documentViewer(req)) } });
+    const entry = entryWithLoanMeta(createdId);
+
+    res.status(201).json({ data: { ...entry, attachments: attachmentsFor(entry.id, documentViewer(req)), ...(splitExpense ? { split_expense: splitExpense } : {}) } });
   } catch (err) {
     if (sendDocumentDeletionConflict(res, err)) return;
     if (sendDocumentLinkRefusal(res, err)) return;
+    if (sendSplitFailure(res, err)) return;
     throw err;
   }
 });

@@ -10,7 +10,7 @@ import { TEXT } from '../lenient-query.js';
 
 // Betraege im Request (#1607): eine Regel fuer Ausgabe, Genau-Anteil und Zahlung,
 // durchgesetzt in parseMoneyToMinor().
-const BUDGET_CATEGORY_NOTE = '`budget_category` is a key from `GET /api/v1/budget/categories` of type `expense`, or `null` for none; an unknown key answers 400. On an update an omitted `budget_category` stays as it is, and so does the key the row already carries even when that category no longer exists. A budget category that split expenses or series still use cannot be deleted. `category` is the older split-expense category and is kept as it was.';
+const BUDGET_CATEGORY_NOTE = '`budget_category` is a key from `GET /api/v1/budget/categories` of type `expense`, or `null` for none; an unknown key answers 400. On an update an omitted `budget_category` stays as it is, and so does the key the row already carries even when that category no longer exists. A budget category that split expenses or series still use, and a subcategory that split expenses still use, cannot be deleted. A single expense may also carry `budget_subcategory`, a subcategory of that category; recurring expenses have none. `category` is the older split-expense category and is kept as it was.';
 const AMOUNT_NOTE = 'Amounts are decimal strings with a dot (`"12.50"`, not a number), with at most the currency\'s decimal places, and must be greater than zero: `0`, `-0` and negative values are answered with `400`.';
 const EXACT_SPLIT_NOTE = 'With `split_method: "exact"`, every participant needs a `splits[].amount` under the same rule, and the shares must add up to the expense amount.';
 const RECURRING_SPLIT_NOTE = 'The split is checked when the recurring expense is created, by the same rule as a single expense: `payer_id` and every entry of `participants` must be members of the group, `exact` amounts must add up to the amount, `percentage` values to 100, and `shares` must be positive integers up to 1000000. Anything else is answered with `400` and nothing is stored.';
@@ -270,11 +270,16 @@ const BUDGET_CATEGORY = {
   description: 'A key from `GET /api/v1/budget/categories` of type `expense`, `null` or `""` for none. An unknown key answers 400 with `reason: "unknown_budget_category"`.',
 };
 
+const BUDGET_SUBCATEGORY = {
+  type: ['string', 'null'],
+  description: 'A subcategory key of `budget_category` (`GET /api/v1/budget/meta`), `null` or `""` for none. A key that does not belong to the category, or one without a category, answers 400 with `reason: "unknown_budget_subcategory"`.',
+};
+
 /** The largest weight of one person with `split_method: "shares"`. */
 const MAX_SHARES = 1_000_000;
 
 /** One entry of `splits`: the person and the one value its split method reads. */
-const SPLIT_ENTRY = {
+export const SPLIT_ENTRY = {
   type: 'object',
   properties: {
     user_id: bodyId('The participant.'),
@@ -347,6 +352,7 @@ function expenseProperties({ update = false } = {}) {
       ? oneOf(CATEGORIES, 'The older split-expense category. Left out or `null`: the stored one.', { nullable: true })
       : oneOf(CATEGORIES, 'The older split-expense category; left out: `general`.'),
     budget_category: update ? { ...BUDGET_CATEGORY, description: `${BUDGET_CATEGORY.description} Left out: the stored one.` } : BUDGET_CATEGORY,
+    budget_subcategory: update ? { ...BUDGET_SUBCATEGORY, description: `${BUDGET_SUBCATEGORY.description} Left out: the stored one while the category stays, otherwise none.` } : BUDGET_SUBCATEGORY,
     expense_date: {
       type: 'string',
       description: update

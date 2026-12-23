@@ -100,6 +100,7 @@ export interface SplitExpense {
   split_method?: SplitMethod;
   splits?: ExpenseSplit[];
   budget_category?: string | null;
+  budget_subcategory?: string | null;
   attachments?: ExpenseAttachment[];
   converted_amount?: string | null;
   converted_currency?: string | null;
@@ -117,6 +118,8 @@ export interface SplitPrefill {
   currency?: string;
   date?: string | null;
   participantIds?: (number | string)[];
+  category?: string | null;
+  subcategory?: string | null;
 }
 
 /** The stored input of one person in a series. */
@@ -292,6 +295,8 @@ export interface SplitPageState {
   query: string;
   category: string;
   budgetCategories: BudgetCategory[];
+  /** Subcategories of the budget, per category key (#2592). */
+  budgetSubcategories: Record<string, Array<{ key: string, name: string }>>;
   groupStatus: GroupStatus;
   user: SplitUser | null;
 }

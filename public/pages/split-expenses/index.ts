@@ -1,5 +1,5 @@
 /**
- * Entry of the split expenses page: render() and the three names budget.js uses.
+ * Entry of the split expenses page: render() and the names the budget page uses.
  * The parts are ordered from the bottom up (a part imports only parts before it):
  * state, shared helpers, loading, dialogs, actions, views, the shell, this entry.
  * A lower part redraws the page through `splitHooks.renderAll`.
@@ -15,6 +15,7 @@ import { metricGlanceSkeletonHtml, metricCardsSkeletonHtml } from '/utils/metric
 import { state, splitState, splitHooks } from './state.ts';
 import { readOnly } from './common.ts';
 import { loadInitial } from './data.ts';
+import { lastGroupId } from './last-group.ts';
 import { openExpenseModal } from './dialogs/expense.ts';
 import { groupsPanelHead } from './views/groups.ts';
 import { bindShell, renderAll } from './shell.ts';
@@ -26,16 +27,24 @@ splitHooks.renderAll = renderAll;
 export { __test } from './test-hooks.ts';
 export { canAddSplitExpense, openNewSplitExpense } from './shell.ts';
 export { debtSentence } from './common.ts';
+export { entrySplitFields, wireEntrySplit } from './dialogs/entry-split.ts';
+export { rememberGroup } from './last-group.ts';
 
 export function prefillSplitExpense(data: SplitPrefill | null | undefined) {
   splitState._pendingPrefill = data ?? null;
 }
 
+// The budget draws this tab twice on a tab switch: only the latest render goes on.
+let latestRender = 0;
+
 export async function render(container: HTMLElement, { user, embedded = false, onAddableChange = null }: SplitRenderOptions = {}) {
+  const own = ++latestRender;
   splitState._container = container;
   splitState._embedded = embedded;
   splitState._onAddableChange = onAddableChange;
   state.user = user || null;
+  // Eine Uebergabe aus dem Budget waehlt unter allen aktiven Gruppen (#2592).
+  if (splitState._pendingPrefill) Object.assign(state, { groupStatus: 'active', query: '' });
   // `split`, nicht `reading`: Kopf und Kennzahlenband stehen ueber einem
   // zweispaltigen .split-layout (Gruppen links, Detail rechts) - das IST die
   // Bauart des Modus. Das Raster selbst traegt die Seite noch in eigenem CSS
@@ -130,7 +139,9 @@ export async function render(container: HTMLElement, { user, embedded = false, o
   if (window.lucide) lucide.createIcons({ el: splitState._container });
   // Eingebettet verdrahtet budget.js die Menues an seiner Seitenwurzel.
   if (!embedded) installPopoverMenus(splitState._container!);
-  await loadInitial();
+  await loadInitial(splitState._pendingPrefill ? lastGroupId() : null);
+  // The later render loads the members; this one would open the handover without them (#2592).
+  if (own !== latestRender) return;
   bindShell();
   renderAll();
 
