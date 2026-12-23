@@ -138,9 +138,9 @@ test('die klassischen Skripte: eine Liste fuer Typpruefung, HTML-Seiten, Kopierl
   }
   assert.deepEqual([...loaded].sort(), [...CLASSIC_SCRIPTS, 'lucide.min.js'].sort(),
     'die HTML-Seiten laden andere klassische Skripte als CLASSIC_SCRIPTS (plus das Icon-Buendel)');
-  // Die oberste Ebene: klassische Skripte, Fassaden, Worker-Vorlage, Icon-Buendel. Ein
+  // Die oberste Ebene: klassische Skripte, Fassaden, Worker-Vorlage. Ein
   // App-Modul in JavaScript liegt hier nicht mehr (Phase 4, R4).
-  const expected = [...CLASSIC_SCRIPTS, ...FACADES.filter((f) => !f.includes('/')), 'sw.js', 'lucide.min.js'];
+  const expected = [...CLASSIC_SCRIPTS, ...FACADES.filter((f) => !f.includes('/')), 'sw.js'];
   assert.deepEqual(files.filter((rel) => !rel.includes('/') && rel.endsWith('.js')).sort(), expected.sort(),
     'ein neues .js auf der obersten Ebene von public/: ein klassisches Skript gehoert nach CLASSIC_SCRIPTS, ein Modul als .ts in einen Ordner');
 });

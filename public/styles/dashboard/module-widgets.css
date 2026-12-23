@@ -41,6 +41,12 @@
 }
 
 
+/* The counting tiles on the tile (#1359): lower than on the page, in the module tone. */
+.dashboard .rewards-widget .reward-tiles {
+  --reward-tile-size: var(--space-2);
+  --reward-tile-fill: var(--widget-accent);
+}
+
 .rewards-goal__label {
   margin: 0;
   color: var(--color-text-secondary);
