@@ -5462,6 +5462,7 @@
                 "notStarted": "Még nincs bevétel rögzítve"
             },
             "status": {
+                "missed": "Kimaradt",
                 "taken": "Bevéve",
                 "skipped": "Kihagyva",
                 "pending": "Függőben"
@@ -5520,6 +5521,8 @@
             },
             "allTitle": "Összes gyógyszer",
             "log": {
+                "showOlder": "Régebbi bejegyzések megjelenítése",
+                "empty": "Még nincsenek bejegyzések.",
                 "correct": "Bejegyzés javítása: {{medication}}, {{time}}",
                 "editTitle": "Bejegyzés javítása",
                 "statusLabel": "Állapot",

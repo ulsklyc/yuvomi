@@ -24,7 +24,7 @@ import { PANELS, normalizeHealthPath, panelMarkup } from './panels.ts';
 import { isPhone } from './charts.ts';
 import { cycle } from './views/cycle-model.ts';
 import { loadCareGrants, loadHealthPrefs, loadVisibilityDefaults, readOnlyLatch } from './access.ts';
-import { meds } from './views/meds-model.ts';
+import { emptyHistory, meds } from './views/meds-model.ts';
 import { overview } from './views/overview-model.ts';
 import { activity } from './views/activity-model.ts';
 import { labs } from './views/labs-model.ts';
@@ -88,6 +88,7 @@ export async function render(container: HTMLElement, ctx: { user?: HealthUser | 
   meds.meId = ctx.user?.id ?? meds.meId;
   meds.root = null;
   meds.loaded = false;
+  meds.history = emptyHistory(meds.personId);
   labs.meId = ctx.user?.id ?? labs.meId;
   labs.root = null;
   labs.loaded = false;

@@ -784,6 +784,23 @@
   color: var(--color-text-tertiary);
 }
 
+/* Verpasst (#2879): Wort und Zeichen, die Farbe ist nur der Zweitkanal. */
+.health-medlog__row.is-missed svg,
+.health-medlog__row.is-missed .health-medlog__status {
+  color: var(--color-warning-ink);
+}
+
+.health-medlog__note {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+.health-medlog__more {
+  width: 100%;
+  margin-top: var(--space-2);
+}
+
 .health-medlog__med {
   flex: 1;
   min-width: 0;

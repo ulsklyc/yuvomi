@@ -20,7 +20,7 @@
  * test/test-browser-loader.mjs).
  */
 import { setPermissions, clearPermissions } from '../public/permissions.ts';
-import { installGlobals, settle, stage, PlainEvent } from './overview-harness/stage.js';
+import { installGlobals, settle, stage, PlainEvent, orCleanUp } from './overview-harness/stage.js';
 
 export { settle };
 
@@ -192,16 +192,28 @@ export async function renderRecipes({
     __dockNextModal: (/** @type {unknown} */ el) => { docked.push(el); },
     __reportFieldError: (/** @type {unknown} */ el, /** @type {string} */ message) => { fieldErrors.push([el, message]); },
   });
-  setPermissions({ admin: false, modules: { meals: 'write', pantry: 'write', shopping: 'write', ...access }, widgets: {}, capabilities: {} });
-  const page = await import('../public/pages/recipes/index.ts');
-  const state = /** @type {any} */ (page.__test.state);
-  Object.assign(state, freshState(), preset);
-  // Ein Loeschen, dessen Frist kein Fall abwartet, verbirgt sein Rezept sonst im naechsten.
-  const { _pendingDeleteIds } = await import('../public/pages/recipes/state.ts');
-  _pendingDeleteIds.clear();
+  /** @type {any} */
+  let state = null;
   const controller = new AbortController();
-  await page.render(/** @type {any} */ (container), { signal: controller.signal });
-  await settle();
+  const restore = () => {
+    controller.abort();
+    if (state) Object.assign(state, freshState());
+    clearPermissions();
+    restoreHooks();
+    s.restore();
+  };
+  const page = await orCleanUp(restore, async () => {
+    setPermissions({ admin: false, modules: { meals: 'write', pantry: 'write', shopping: 'write', ...access }, widgets: {}, capabilities: {} });
+    const page = await import('../public/pages/recipes/index.ts');
+    state = page.__test.state;
+    Object.assign(state, freshState(), preset);
+    // Ein Loeschen, dessen Frist kein Fall abwartet, verbirgt sein Rezept sonst im naechsten.
+    const { _pendingDeleteIds } = await import('../public/pages/recipes/state.ts');
+    _pendingDeleteIds.clear();
+    await page.render(/** @type {any} */ (container), { signal: controller.signal });
+    await settle();
+    return page;
+  });
 
   return {
     container, doc: s.doc, asked, bodies, background, unknown, opened, closed, sheets, docked, fieldErrors, toasts, state, recipes: page.__test,
@@ -233,13 +245,7 @@ export async function renderRecipes({
       await settle();
       return { panel, config };
     },
-    restore() {
-      controller.abort();
-      Object.assign(state, freshState());
-      clearPermissions();
-      restoreHooks();
-      s.restore();
-    },
+    restore,
   };
 }
 

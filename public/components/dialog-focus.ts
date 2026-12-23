@@ -21,7 +21,7 @@ interface LastRestore {
 
 let _dialogOpenProbe: () => boolean = () => false;
 
-/** Called once by components/modal.js: is a shared dialog open right now? */
+/** Called once by components/modal/index.ts: is a shared dialog open right now? */
 export function registerDialogOpenProbe(probe: () => boolean) {
   _dialogOpenProbe = probe;
 }
