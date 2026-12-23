@@ -2703,3 +2703,150 @@ test('B9: caregivers - whole answers and the table after each write', async () =
     for (const id of [d, e, f, g]) db.prepare('DELETE FROM users WHERE id = ?').run(id);
   }
 });
+
+// --------------------------------------------------------
+// Einnahmeprotokoll: zurueckblaettern (#2879)
+// --------------------------------------------------------
+
+const logUser = (/** @type {string} */ name) => Number(db.prepare(`INSERT INTO users (username, display_name, password_hash, role)
+  VALUES (?, ?, '$2b$12$x', 'member')`).run(name, name).lastInsertRowid);
+const logMed = (/** @type {number} */ userId, /** @type {string} */ visibility, createdAt = '2020-01-01T00:00:00Z') => Number(db.prepare(
+  'INSERT INTO medications (user_id, name, visibility, created_at) VALUES (?, ?, ?, ?)',
+).run(userId, `med-${visibility}`, visibility, createdAt).lastInsertRowid);
+/** @type {(medId: number, at: string | null, status?: string, scheduleId?: number | null) => number} */
+const logRow = (medId, at, status = 'pending', scheduleId = null) => Number(db.prepare(
+  'INSERT INTO medication_logs (medication_id, schedule_id, scheduled_at, status) VALUES (?, ?, ?, ?)',
+).run(medId, scheduleId, at, status).lastInsertRowid);
+const as = (/** @type {number} */ userId) => { session = { userId, role: 'member' }; };
+
+/** Alle Seiten ab `before`, wie "Aeltere Eintraege anzeigen" sie holt. */
+/** @param {string} query @param {number} [limit] @param {string | null} [before] @returns {Promise<any[]>} */
+async function allPages(query, limit = 4, before = null) {
+  const rows = [];
+  let cursor = before;
+  do {
+    const res = await call('GET', `/logs?limit=${limit}${query}${cursor ? `&before=${encodeURIComponent(cursor)}` : ''}`);
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.ok(res.body.data.length <= limit, 'nie mehr als eine Seite');
+    rows.push(...res.body.data);
+    cursor = res.body.next_cursor;
+  } while (cursor);
+  return rows;
+}
+
+test('#2879: das Protokoll laesst sich ohne Grenze und ohne Luecken zurueckblaettern', async () => {
+  const owner = logUser('pager');
+  const med = logMed(owner, 'private');
+  const other = logMed(owner, 'private');
+  const ids = [];
+  // Zwei Eintraege je Zeitpunkt: die Seitengrenze faellt mitten in einen Gleichstand.
+  for (let day = 1; day <= 15; day += 1) {
+    const at = `2025-03-${String(day).padStart(2, '0')}T08:00`;
+    ids.push(logRow(med, at, 'taken'), logRow(other, at, 'skipped'));
+  }
+  as(owner);
+  const rows = await allPages(`&user_id=${owner}`, 5);
+  assert.deepEqual(rows.map((r) => r.id), [...ids].reverse(), 'neueste zuerst, jeder genau einmal');
+
+  const first = await call('GET', `/logs?user_id=${owner}`);
+  assert.equal(first.body.data.length, 20, 'ohne limit eine Seite von 20');
+
+  // Ein neuer Eintrag zwischen zwei Seiten verschiebt nichts.
+  const page = await call('GET', `/logs?user_id=${owner}&limit=5`);
+  logRow(med, '2025-04-01T08:00', 'taken');
+  const rest = await allPages(`&user_id=${owner}`, 5, page.body.next_cursor);
+  assert.deepEqual([...page.body.data, ...rest].map((r) => r.id), [...ids].reverse());
+
+  assert.equal((await call('GET', '/logs?limit=101')).status, 400);
+  assert.equal((await call('GET', '/logs?before=gestern')).status, 400);
+});
+
+test('#2879: keine Seite zeigt, was der Betrachter nicht lesen darf', async () => {
+  const owner = logUser('owner-2879');
+  const member = logUser('member-2879');
+  const carer = logUser('carer-2879');
+  const open = logMed(owner, 'family');
+  const secret = logMed(owner, 'private');
+  /** @type {number[]} */
+  const openIds = [];
+  /** @type {number[]} */
+  const secretIds = [];
+  for (let day = 1; day <= 9; day += 1) {
+    openIds.push(logRow(open, `2025-05-0${day}T08:00`));
+    secretIds.push(logRow(secret, `2025-05-0${day}T09:00`));
+  }
+  const sorted = (/** @type {any[]} */ rows) => rows.map((r) => r.id).sort((a, b) => a - b);
+
+  as(member);
+  assert.deepEqual(sorted(await allPages(`&user_id=${owner}`, 2)), openIds);
+  const unfiltered = sorted(await allPages('', 2));
+  assert.equal(unfiltered.filter((id) => secretIds.includes(id)).length, 0, 'auch ohne user_id nichts Privates');
+  // Ein Cursor ist nur eine Stelle: von einem privaten Eintrag aus gibt es trotzdem nur Offenes.
+  const forged = await allPages(`&user_id=${owner}`, 2, `2025-05-09T09:00_${secretIds.at(-1)}`);
+  assert.deepEqual(sorted(forged), openIds);
+
+  db.prepare('INSERT INTO health_care_grants (subject_id, caregiver_id) VALUES (?, ?)').run(owner, carer);
+  as(carer);
+  const page = await call('GET', `/logs?user_id=${owner}&limit=4`);
+  assert.ok(page.body.data.some((/** @type {any} */ r) => secretIds.includes(r.id)), 'die Betreuung sieht auch Privates');
+  // Entzogen zwischen zwei Seiten: die naechste kennt das Recht nicht mehr.
+  db.prepare('DELETE FROM health_care_grants WHERE caregiver_id = ?').run(carer);
+  const after = await allPages(`&user_id=${owner}`, 4, page.body.next_cursor);
+  assert.ok(after.length > 0);
+  assert.equal(after.filter((r) => secretIds.includes(r.id)).length, 0);
+});
+
+test('#2879: verpasst ist nur eine geplante Dosis, die nach ihrem Tag noch offen ist', async () => {
+  const { todayKey } = await import('../server/utils/timezone.js');
+  const { addLocalDays } = await import('../public/shared/date.ts');
+  const owner = logUser('missed-2879');
+  const med = logMed(owner, 'private');
+  as(owner);
+  const setZone = db.prepare("INSERT OR REPLACE INTO sync_config (key, value) VALUES ('household_timezone', ?)");
+  const missed = async () => new Map((await allPages(`&user_id=${owner}`, 100)).map((r) => [r.id, r.missed]));
+  try {
+    // 25 Stunden auseinander: was "heute" ist, sagt allein die Haushaltszone.
+    for (const zone of ['Pacific/Kiritimati', 'Pacific/Pago_Pago']) {
+      setZone.run(zone);
+      db.prepare('DELETE FROM medication_logs WHERE medication_id = ?').run(med);
+      const today = todayKey(db);
+      const stillDue = logRow(med, `${today}T00:00`);
+      const yesterday = logRow(med, `${addLocalDays(today, -1)}T23:59`);
+      const result = await missed();
+      assert.equal(result.get(stillDue), false, `${zone}: heute steht noch aus`);
+      assert.equal(result.get(yesterday), true, `${zone}: gestern ist verpasst`);
+    }
+
+    setZone.run('Europe/Berlin');
+    db.prepare('DELETE FROM medication_logs WHERE medication_id = ?').run(med);
+    const taken = logRow(med, '2025-06-01T08:00', 'taken');
+    const skipped = logRow(med, '2025-06-02T08:00', 'skipped');
+    const asNeeded = logRow(med, null);
+    // Angelegt am 10.06. um 15:00 Berlin: die Zeile fuer 08:00 desselben Tages war nie faellig.
+    const late = logMed(owner, 'private', '2025-06-10T13:00:00Z');
+    const beforeStart = logRow(late, '2025-06-10T08:00');
+    const afterStart = logRow(late, '2025-06-10T20:00');
+    const schedule = Number(db.prepare(`INSERT INTO medication_schedules
+      (medication_id, time_of_day, start_date, end_date, created_at)
+      VALUES (?, '08:00', '2025-06-05', '2025-06-20', '2020-01-01T00:00:00Z')`).run(med).lastInsertRowid);
+    const beforeSchedule = logRow(med, '2025-06-04T08:00', 'pending', schedule);
+    const inSchedule = logRow(med, '2025-06-05T08:00', 'pending', schedule);
+    const afterSchedule = logRow(med, '2025-06-21T08:00', 'pending', schedule);
+
+    const result = await missed();
+    assert.deepEqual(
+      [taken, skipped, asNeeded, beforeStart, afterStart, beforeSchedule, inSchedule, afterSchedule].map((id) => result.get(id)),
+      [false, false, false, false, true, false, true, false],
+    );
+  } finally {
+    db.prepare("DELETE FROM sync_config WHERE key = 'household_timezone'").run();
+  }
+});
+
+test('#2879: nach dem letzten Einnahmetag des Medikaments ist nichts verpasst (#1942)', async () => {
+  const { isMissedDose } = await import('../server/services/medication-missed.ts');
+  const context = { todayKey: '2026-10-05', timeZone: 'Europe/Berlin', medication: { end_date: '2026-09-30' } };
+  const at = (/** @type {string} */ scheduled_at) => isMissedDose({ status: 'pending', scheduled_at }, context);
+  assert.equal(at('2026-09-30T08:00'), true);
+  assert.equal(at('2026-10-01T08:00'), false);
+});

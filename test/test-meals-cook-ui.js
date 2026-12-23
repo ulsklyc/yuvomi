@@ -17,6 +17,7 @@
  *        nicht die Regel erfuellt. Die Serverseite steht in test-meals-cook.js.
  * Ausfuehren: npm run test:meals-cook
  */
+import { takesFakes } from './takes-fakes.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { sheet, elementOf } from './css-cascade.js';
@@ -878,7 +879,7 @@ test('Stylesheets: die Koch-Zeichen schrumpfen nicht, und der Avatar der Kachel 
  * Attrappe entstehen aus dem ECHTEN Markup (Dialoginhalt und cookPicker()
  * ueber die echte Personenauswahl), und die Antwort auf `/family/members`
  * kommt, wann der Test es sagt. */
-const echtesModal = await import('../public/components/modal.js');
+const echtesModal = takesFakes(await import('../public/components/modal.js'));
 
 /** Die Koch-Checkboxen eines Markups als Felder, wie der Waechter sie liest. */
 function kochFelder(html) {

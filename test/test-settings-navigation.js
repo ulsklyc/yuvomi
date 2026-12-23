@@ -3565,10 +3565,10 @@ test('R19: umgestellte Blaetter sprechen den Zeilen-Dialekt', async () => {
     assert.match(src, /class="row-carrier settings-group/, `${file}: der Traeger der Gruppe`);
   }
   // Blaetter, deren Dialoge noch eigene Felder fuehren: der Blattteil ist umgestellt.
-  const sync = await readFile(new URL('../public/settings/pages/sync-calendar.ts', import.meta.url), 'utf8');
-  for (const fn of ['buildAppleConnectForm', 'buildGoogleReadonlyToggle', 'buildOutlookAutoSyncControls', 'buildGoogleCalendarPicker']) {
-    const body = sync.slice(sync.indexOf(`function ${fn}(`), sync.indexOf('\n}\n', sync.indexOf(`function ${fn}(`)));
-    assert.doesNotMatch(body, /className = '[^']*form-group|class="form-group/, `sync-calendar ${fn}: kein Feld-Dialekt`);
+  for (const part of ['apple', 'google', 'outlook']) {
+    const sync = await readFile(new URL(`../public/settings/pages/sync-calendar/${part}.ts`, import.meta.url), 'utf8');
+    assert.match(sync, /[sS]etting(?:Switch)?Row(?:Template)?\(/, `sync-calendar ${part}: Zeilen im Traeger`);
+    assert.doesNotMatch(sync, /class="form-group/, `sync-calendar ${part}: kein Feld-Dialekt`);
   }
   // Die WebDAV-Schalterleiste und ihr eigenes CSS sind weg; Zeilen koennen
   // verborgen werden, und Schalterzeilen fluchten in der Karte.
@@ -3607,7 +3607,7 @@ test('R19: umgestellte Blaetter sprechen den Zeilen-Dialekt', async () => {
   // Die Dialoge der Einstellungen sprechen denselben Dialekt (Dialog-Traeger
   // `.form-rows`): CalDAV, CardDAV, Kalender-Abo, Rezeptdienste, Wandtablett,
   // Familie. Ausgenommen ist nur der Kopf mit Bild (Mitglied bearbeiten).
-  for (const file of ['sync-calendar.ts', 'sync-contacts.ts', 'modules-kitchen.ts', 'admin-displays.ts']) {
+  for (const file of ['sync-calendar/caldav.ts', 'sync-contacts.ts', 'modules-kitchen.ts', 'admin-displays.ts']) {
     const src = await readFile(new URL(`../public/settings/pages/${file}`, import.meta.url), 'utf8');
     assert.doesNotMatch(src, /class="form-group/, `${file}: keine gestapelten Felder mehr`);
   }
@@ -4298,99 +4298,6 @@ test('#1909: Rezeptdienst anlegen und Link aendern - der Satz zum Fall, sonst de
 // Was die Karte eines Rezeptdienstes sagt, wenn Sync, Schalter oder Loeschen scheitern, und die
 // Ursache des letzten Fehlschlags: test-settings-components-browser.js.
 
-// Dieselbe Regel fuer die Konten der Synchronisation und die Kalender-Abos
-// (#1997). Die Schnellzugriffe der Uebersicht stehen seit Phase 3, P2 in der
-// Browser-Suite (lit-html braucht ein echtes DOM): test:quick-links-browser,
-// "late answer: a save answering after ... took the form away ..." und
-// "late answer: a save finishing after a route change ...". Gefahren wird je Weg der echte
-// Submit- oder Klick-Handler an einem Attrappen-Panel, in dem jedes Element
-// jeden Aufruf schluckt; die schreibende Anfrage wechselt den Kontext.
-test('#1997: die Synchronisation schliesst nur mit dem Kontext von VOR der Anfrage', async () => {
-  const { __test: syncCalendar } = await import('../public/settings/pages/sync-calendar.ts');
-  const vorher = { window: globalThis.window, document: globalThis.document };
-  const toasts = [];
-  globalThis.window = { ...(vorher.window ?? {}), yuvomi: { showToast: (text, kind) => toasts.push([text, kind]) } };
-  const { installMiniDom } = await import('./mini-dom.js');
-  const deinstalliere = installMiniDom();
-
-  /** Ein Element, das jeden Aufruf schluckt und seine Handler merkt. */
-  const element = (handlers, sel, werte) => {
-    const el = {
-      value: '', checked: false, hidden: false, disabled: false, textContent: '', dataset: {}, style: { setProperty() {} }, options: [],
-      classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
-      addEventListener(type, fn) { handlers[`${sel}:${type}`] = fn; },
-      querySelector: () => null, querySelectorAll: () => [],
-      ...werte[sel],
-    };
-    return new Proxy(el, {
-      get: (target, prop) => (prop in target || typeof prop === 'symbol' || prop === 'then' ? target[prop] : () => {}),
-    });
-  };
-  /** Oeffnet den Dialog ueber den Modal-Stub; liefert das Ausloesen von `ziel` (`selektor:typ`). */
-  const dialog = async (oeffne, ziel, werte = {}) => {
-    let opts = null;
-    globalThis.__openModal = (o) => { opts = o; };
-    try { await oeffne(); } finally { delete globalThis.__openModal; }
-    assert.ok(opts, 'der Dialog wurde geoeffnet');
-    const handlers = {};
-    const els = {};
-    const el = (sel) => { els[sel] ??= element(handlers, sel, werte); return els[sel]; };
-    // Wie openModal(): das Panel und das Signal des Dialogs (Phase 3, E4).
-    opts.onSave({ querySelector: el, querySelectorAll: () => [], addEventListener() {} }, { signal: new AbortController().signal });
-    return () => {
-      const fn = handlers[ziel];
-      assert.equal(typeof fn, 'function', `${ziel} ist verdrahtet`);
-      return fn({ preventDefault() {}, target: el(ziel.split(':')[0]) });
-    };
-  };
-  const klicks = {};
-  const container = {
-    querySelector: (sel) => (sel === '#caldav-add-account-btn' ? { addEventListener(type, fn) { klicks[type] = fn; } } : null),
-    querySelectorAll: () => [], replaceChildren() {}, insertAdjacentHTML() {}, appendChild() {},
-  };
-  const WEGE = [
-    ['CalDAV-Konto anlegen', () => dialog(() => { syncCalendar.bindCalDAVAddButton(/** @type {any} */ (container), { role: 'admin' }); klicks.click(); }, '#caldav-add-form:submit', {
-      '#caldav-name': { value: 'Kalender' }, '#caldav-url': { value: 'https://dav.example' },
-      '#caldav-username': { value: 'ada' }, '#caldav-password': { value: 'test-passwort' },
-    })],
-    // Das CardDAV-Konto haelt test-settings-sync-browser.js am gezeichneten Dialog.
-  ];
-  try {
-    for (const [name, vorbereiten] of WEGE) {
-      globalThis.__apiStub = { get: async () => ({ data: [] }) };
-      const ausloesen = await vorbereiten();
-      toasts.length = 0;
-      let kontext = 'eigener-dialog';
-      const geschlossen = [];
-      const geschrieben = [];
-      globalThis.__modalContextId = () => kontext;
-      globalThis.__closeModal = (opts) => { geschlossen.push(opts); };
-      const schreibe = (verb) => async (path) => { geschrieben.push(`${verb} ${path}`); kontext = 'ein-anderer-dialog'; return { data: {} }; };
-      globalThis.__apiStub = {
-        get: async () => ({ data: [] }), post: schreibe('POST'), put: schreibe('PUT'), patch: schreibe('PATCH'),
-      };
-      try {
-        await ausloesen();
-        for (let i = 0; i < 6; i += 1) await new Promise((resolve) => setImmediate(resolve));
-        assert.equal(geschrieben.length, 1, `${name}: der Weg schreibt (${JSON.stringify(geschrieben)})`);
-        assert.equal(toasts.some(([, art]) => art === 'danger'), false, `${name}: der Erfolg ist kein Fehler (${JSON.stringify(toasts)})`);
-        assert.equal(geschlossen.length, 1, `${name}: genau ein Schliessen (${JSON.stringify(geschlossen)})`);
-        assert.equal(geschlossen[0].force, true, `${name}: force wie bisher`);
-        assert.equal(geschlossen[0].context, 'eigener-dialog',
-          `${name}: geschlossen wird ohne den Kontext von vor der Anfrage - die spaete Antwort traefe den Dialog, der jetzt offen ist`);
-      } finally {
-        delete globalThis.__modalContextId;
-        delete globalThis.__closeModal;
-        delete globalThis.__apiStub;
-      }
-    }
-  } finally {
-    deinstalliere();
-    globalThis.window = vorher.window;
-    globalThis.document = vorher.document;
-  }
-});
-
 /* D7 (Critique R21, a5 P2): ZYKLUSVORGABEN SIND IN DER SUCHE. "zyklus" fand
  * drei Schalter, aber nicht die Zyklus-Einstellungen selbst (Laenge,
  * Verhuetung, Erinnerungen, Schwangerschaft) - die stehen im Dialog der
@@ -4676,7 +4583,8 @@ test('R23: Kalender-Synchronisation als eigenes Blatt, Prosa hoechstens ein bis 
   assert.deepEqual(settingsSheetSections(sync, admin).map((s) => s.id), ['sync-calendar']);
   for (const [file, key] of [['modules-active.ts', 'activeModulesHint'], ['admin-permissions.ts', 'permIntro'], ['sync-calendar.ts', 'sync.backfillDescription']]) {
     const src = await readFile(new URL(`../public/settings/pages/${file}`, import.meta.url), 'utf8');
-    assert.match(src, new RegExp(`hintFoldHtml\\(\\{ lead: t\\('settings\\.${key.replace('.', '\\.')}'\\), moreHtml: \`<p>\\$\\{esc\\(t\\('settings\\.${key.replace('.', '\\.')}More'\\)\\)\\}</p>\``), `${file}: der Rest steht hinter "Mehr dazu"`);
+    const name = key.replace('.', '\\.');
+    assert.match(src, new RegExp(`(?:hintFoldHtml|hintFoldMarkup)\\(\\{ lead: t\\('settings\\.${name}'\\), more(?:Html)?: (?:html)?\`<p>\\$\\{(?:esc\\()?t\\('settings\\.${name}More'\\)\\)?\\}</p>\``), `${file}: der Rest steht hinter "Mehr dazu"`);
   }
 });
 

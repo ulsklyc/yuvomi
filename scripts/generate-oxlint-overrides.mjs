@@ -511,7 +511,7 @@ const DB_HOME = ['server/services/**', 'server/authorize/**'];
 // for what hangs on an open dialog, `beginModalOpen()` for a dialog that opens after an
 // answer. The token API it replaced, `captureOpenContext()` + `isModalContextCurrent()`, stays
 // a thin view of the same signal for the files of the baseline until Phase 4 moves them page
-// by page; a new call is red. modal.js, where both are defined, is the exception.
+// by page; a new call is red. components/modal/lifecycle.ts, where both are defined, is the exception.
 // Blind: a call through an alias that is not one of the two names (`const current =
 // isModalContextCurrent`), a computed member (`modal['captureOpenContext']`).
 const MODAL_TOKEN = 'MODAL-TOKEN: a dialog that opens or closes after an answer takes the dialog handle of components/modal.js (openModal() returns { signal, close(), isOpen() }; onSave(panel, { signal }); beginModalOpen() before it opens), not the token captureOpenContext()/isModalContextCurrent(). The baseline only sinks: Phase 4 migrates pages to the dialog handle.';
@@ -520,7 +520,7 @@ const MODAL_TOKEN_SELECTORS = [
   { selector: `CallExpression[callee.type='Identifier'][callee.name=${MODAL_TOKEN_NAMES}]`, message: MODAL_TOKEN },
   { selector: `CallExpression[callee.type='MemberExpression'][callee.computed=false][callee.property.name=${MODAL_TOKEN_NAMES}]`, message: MODAL_TOKEN },
 ];
-const MODAL_HOME = 'public/components/modal.js';
+const MODAL_HOME = 'public/components/modal/lifecycle.ts';
 
 // SHELL-GLOBAL (phase 4, B2, decision E2; a baseline that only sinks, ends with Phase 4): a page
 // imports the shell from public/shell/ instead of reading window.yuvomi (or its alias oikos). An
