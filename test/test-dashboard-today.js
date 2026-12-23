@@ -29,9 +29,10 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import http from 'node:http';
 import { register } from 'node:module';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import Database from 'better-sqlite3-multiple-ciphers';
 import { parseHtml, select, splitTop, sheet, px } from './css-cascade.js';
+import { readFileSync } from './read-source.js';
 
 register('./test-browser-loader.mjs', import.meta.url);
 

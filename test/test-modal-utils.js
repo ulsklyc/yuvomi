@@ -6,11 +6,11 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { eachRule } from './css-rules.js';
 import { componentSource, healthSource, pageSource, routerSource } from './page-files.js';
 import { appSources } from './app-sources.js';
+import { readFileSync } from './read-source.js';
 
 // /i18n.js wird durch test-browser-loader.mjs gemockt (--loader Flag)
 const {

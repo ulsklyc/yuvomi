@@ -138,7 +138,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { dictBlock, dictValue, decodeEntities, stripTags, unescapeJs } from './docs-dict.js';
@@ -147,6 +147,7 @@ import { probeAuth } from './helpers/auth-probe.js';
 import { PLACEHOLDER_PREFIX } from '../tools/installer/field-checks.js';
 import { appSourceAsJs } from './app-sources.js';
 import { routerSource } from './page-files.js';
+import { readFileSync } from './read-source.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DOCS = resolve(ROOT, 'docs');

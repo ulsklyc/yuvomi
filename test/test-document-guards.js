@@ -21,7 +21,7 @@
 import { test, before, beforeEach, after, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import {
   ROUTES,
   ANON_ROUTES,
@@ -39,6 +39,7 @@ import {
 } from './document-guards-harness.js';
 import { eachRule } from './css-rules.js';
 import { evaluateSample } from './text-contrast.js';
+import { readFileSync } from './read-source.js';
 
 const ROUTE_NAMES = Object.keys(ROUTES);
 const SETTINGS_NAMES = Object.keys(SETTINGS_ROUTES);

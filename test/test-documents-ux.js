@@ -14,7 +14,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { getSupportedLocales } from '../public/i18n.js';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { eachRule } from './css-rules.js';
@@ -178,6 +178,7 @@ test('new folder-upload locale copy does not introduce em or en dashes', () => {
 // --------------------------------------------------------
 import { SHAREABLE_MIME, isShareableMime, fileShareSupport } from '../public/utils/web-share.ts';
 import { allowedPluralVariant } from './i18n-plural-keys.js';
+import { readFileSync } from './read-source.js';
 
 test('die Teilbarkeit eines Typs wohnt in web-share.js und ist eine Teilmenge der Upload-Typen', () => {
   // Die Web Share API kennt keine Office-Formate. Wer die Liste im Viewer ein

@@ -8,10 +8,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { getSupportedLocales } from '../public/i18n.js';
-import { readFileSync } from 'node:fs';
 import { pageSource } from './page-files.js';
 import { markupOf } from './lit-markup.js';
 import { appSourceAsJs } from './app-sources.js';
+import { readFileSync } from './read-source.js';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
