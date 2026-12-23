@@ -16,7 +16,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { copyFileSync, globSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, globSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -24,6 +24,7 @@ import {
 } from './page-files.js';
 import { baselineOf, project, run } from './lint-harness.js';
 import { tempDir } from './tmp-dir.js';
+import { readFileSync } from './read-source.js';
 
 const REPO = fileURLToPath(new URL('..', import.meta.url));
 const DEPCRUISE_CONFIG = join(REPO, '.dependency-cruiser.mjs');

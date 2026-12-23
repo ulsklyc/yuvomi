@@ -5,7 +5,7 @@
  */
 
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import test from 'node:test';
 
 import { eachRule } from './css-rules.js';
@@ -19,6 +19,7 @@ import {
   captureScrollPorts,
   restoreScrollPorts,
 } from '../public/utils/scroll-restore.ts';
+import { readFileSync } from './read-source.js';
 
 const routerJs = routerSource();
 const layoutCss = readFileSync(new URL('../public/styles/layout.css', import.meta.url), 'utf8');

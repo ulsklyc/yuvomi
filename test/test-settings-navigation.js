@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { litDocument, markupOf, nodesMarkup } from './lit-markup.js';
-import { readdir, readFile as readRaw } from 'node:fs/promises';
+import { readdir } from 'node:fs/promises';
 import { test } from 'node:test';
 import { eachRule } from './css-rules.js';
 
@@ -78,6 +78,7 @@ import {
 } from '../public/settings/pages/modules-countdowns.ts';
 import { healthSource, routerSource, settingsLeafSource, settingsStyles } from './page-files.js';
 import { appSources } from './app-sources.js';
+import { readFile as readRaw } from './read-source.js';
 
 /**
  * A settings sheet reads without its types, every other file as it stands.
@@ -1464,6 +1465,76 @@ test('a country change invalidates the old group picker before it awaits the sub
   assert.match(initial, /const stillSavedCountry = countrySelect\.value === preferences\.holiday_country;\s*if \(stillSavedCountry && preferences\.holiday_subdivision\) \{/,
     'der erste Aufbau startet keine Gruppensuche fuer das gespeicherte Land, wenn schon ein anderes gewaehlt ist');
   assert.match(initial, /\} else if \(stillSavedCountry && subdivisionsResult\.ok && subdivisionsResult\.value && subdivisionSelect\.options\.length <= 1/);
+});
+
+test('saving another holiday region fetches its dates at once, saving a colour does not (#3575)', async () => {
+  const { render } = await import('../public/settings/pages/modules-calendar.ts');
+  const { resetPreferencesCache } = await import('../public/settings/preferences-cache.ts');
+  const { apiStub, settle, withStage } = await import('./overview-harness/index.js');
+  const stored = { holiday_country: 'FR', holiday_subdivision: null, holiday_show_public: false, holiday_show_school: true, holiday_public_color: '#FF3B30', holiday_school_color: '#34C759' };
+  /** @type {unknown[][]} */
+  const toasts = [];
+  let syncFails = false;
+  let incomplete = false;
+  const api = apiStub({
+    get: (/** @type {string} */ path) => {
+      if (path === '/preferences') return { data: { ...stored } };
+      if (path.includes('/countries')) return { data: [{ isoCode: 'FR', name: 'France' }] };
+      if (path.includes('/subdivisions/')) return { data: [{ isoCode: 'FR-ZA', name: 'Zone A' }, { isoCode: 'FR-ZB', name: 'Zone B' }] };
+      return { data: [] };
+    },
+    put: (/** @type {string} */ _path, /** @type {any} */ body) => ({ data: Object.assign(stored, body) }),
+    post: () => { if (syncFails) throw new Error('down'); return { data: { last_sync: '2026-12-23T07:00:00Z', incomplete } }; },
+  });
+  await withStage({ globals: { __apiStub: api.stub }, yuvomi: { showToast: (/** @type {unknown[]} */ ...args) => toasts.push(args) } }, async ({ doc }) => {
+    resetPreferencesCache();
+    doc.body.insertAdjacentHTML('beforeend', '<main id="sheet"></main>');
+    const sheet = /** @type {any} */ (doc.getElementById('sheet'));
+    await render(sheet, { user: { role: 'admin' } });
+    await settle();
+    const save = async () => {
+      const from = api.asked.length;
+      const form = sheet.querySelector('#holidays-form');
+      form.dispatchEvent({ type: 'submit', preventDefault() {} });
+      await Promise.all(form.lastDispatch ?? []);
+      await settle();
+      return api.asked.slice(from).filter((/** @type {string} */ path) => !path.startsWith('/'));
+    };
+    const region = sheet.querySelector('#holiday-subdivision');
+    const choose = async (/** @type {string} */ code) => { region.value = code; region.dispatchEvent({ type: 'change' }); await settle(); };
+
+    await choose('FR-ZA');
+    assert.deepEqual(await save(), ['PUT /preferences', 'POST /preferences/holidays/sync'], 'a new region: stored, then fetched');
+    assert.equal(stored.holiday_subdivision, 'FR-ZA');
+
+    sheet.querySelector('#holiday-school-color').value = '#000000';
+    assert.deepEqual(await save(), ['PUT /preferences'], 'the same region: nothing to fetch');
+
+    syncFails = true;
+    await choose('FR-ZB');
+    assert.deepEqual(await save(), ['PUT /preferences', 'POST /preferences/holidays/sync']);
+    assert.equal(stored.holiday_subdivision, 'FR-ZB', 'the region stays stored');
+    assert.equal(toasts.at(-1)?.[1], 'danger', 'and the failed fetch is said');
+
+    syncFails = false;
+    incomplete = true;
+    await choose('FR-ZA');
+    await save();
+    assert.deepEqual(toasts.at(-1)?.slice(0, 2), ['settings.holidaySyncIncomplete', 'warning'], 'a gap in the dates is said after saving (#3621)');
+
+    const syncNow = async () => {
+      const from = toasts.length;
+      const button = sheet.querySelector('#holiday-sync-btn');
+      button.dispatchEvent({ type: 'click' });
+      await Promise.all(button.lastDispatch ?? []);
+      await settle();
+      return toasts.slice(from).map((toast) => toast[1]);
+    };
+    assert.deepEqual(await syncNow(), ['warning'], '"Sync now" does not report success over a gap (#3621)');
+    incomplete = false;
+    assert.deepEqual(await syncNow(), ['success']);
+  });
+  resetPreferencesCache();
 });
 
 test('holiday sync enables public holidays when every layer is disabled', () => {

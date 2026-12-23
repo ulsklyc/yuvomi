@@ -355,6 +355,7 @@ public/                  # The source of the web app (what you edit)
   api.js               # Fetch wrapper (auth, CSRF, error handling); a facade, see Build
   styles/
     tokens.css         # Design tokens - all colors, radii, shadows, fonts
+    <name>/            # The parts of a large sheet; <name>.css lists them in cascade order
   components/          # Reusable UI building blocks (modal, pickers, detail views); the Web Components among them use the yuvomi-* prefix
   pages/               # One folder per page - its index.ts exports a render() function
   shell/               # Navigation, module list and theme, registered by the router
@@ -595,6 +596,7 @@ without this repository's private tooling.
 - Date format: `DD.MM.YYYY` - Time format: `HH:MM` (24h)
 - CSS uses design tokens from `public/styles/tokens.css` - never hardcode values
 - Every stylesheet in `public/styles/` stands in a cascade layer; the order is declared once, as the first rule of `tokens.css`. Until a page moves its rules into their layer, a sheet keeps its rules in `@layer legacy { ... }` after its `@import` lines - an unlayered rule would beat every layered one (`npm run test:layer-boundary`)
+- A large sheet is a list of its parts: `public/styles/layout.css` only imports `public/styles/layout/*.css`, and the build joins them into one file. A new rule goes into the part it belongs to, never into the list; a new part gets its line in the list, at its place in the cascade. No CSS file reaches 1,500 lines, and the number of `!important` only sinks (`npm run test:css-parts`)
 - Pages export a `render()` function, no side effects on import
 
 ### Page layout

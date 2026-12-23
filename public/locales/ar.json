@@ -3222,6 +3222,7 @@
         "holidaySyncBtn": "المزامنة الآن",
         "holidaySynced": "تمت مزامنة العطلات.",
         "holidaySyncError": "فشلت المزامنة.",
+        "holidaySyncIncomplete": "تعذّر تحميل بعض العطلات. ستُعاد المحاولة تلقائيًا لاحقًا.",
         "holidayLastSync": "آخر مزامنة: {{date}}",
         "holidayNeverSynced": "لم تتم المزامنة بعد",
         "holidayCountryRequired": "يرجى اختيار دولة أولاً.",

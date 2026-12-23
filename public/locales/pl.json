@@ -3138,6 +3138,7 @@
         "holidaySyncBtn": "Synchronizuj teraz",
         "holidaySynced": "Święta zsynchronizowane.",
         "holidaySyncError": "Synchronizacja nie powiodła się.",
+        "holidaySyncIncomplete": "Nie udało się wczytać wszystkich świąt. Później nastąpi automatycznie kolejna próba.",
         "holidayLastSync": "Ostatnia synchronizacja: {{date}}",
         "holidayNeverSynced": "Jeszcze nie zsynchronizowano",
         "holidayCountryRequired": "Najpierw wybierz kraj.",

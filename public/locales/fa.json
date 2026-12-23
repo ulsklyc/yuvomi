@@ -2936,6 +2936,7 @@
         "holidaySyncBtn": "اکنون همگام‌سازی کن",
         "holidaySynced": "تعطیلات رسمی همگام‌سازی شد.",
         "holidaySyncError": "همگام‌سازی ناموفق بود.",
+        "holidaySyncIncomplete": "همهٔ تعطیلات رسمی بارگذاری نشد. بعداً به‌طور خودکار دوباره تلاش می‌شود.",
         "holidayLastSync": "آخرین: {{date}}",
         "holidayNeverSynced": "هنوز همگام‌سازی نشده",
         "holidayCountryRequired": "لطفاً ابتدا یک کشور انتخاب کنید.",

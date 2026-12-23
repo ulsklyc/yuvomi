@@ -2918,6 +2918,7 @@
         "holidaySyncBtn": "अभी सिंक करें",
         "holidaySynced": "अवकाश सिंक हो गए।",
         "holidaySyncError": "सिंक विफल रहा।",
+        "holidaySyncIncomplete": "सभी अवकाश लोड नहीं हो सके। बाद में अपने आप फिर से कोशिश की जाएगी।",
         "holidayLastSync": "अंतिम सिंक: {{date}}",
         "holidayNeverSynced": "अभी तक सिंक नहीं हुआ",
         "holidayCountryRequired": "कृपया पहले एक देश चुनें।",

@@ -20,6 +20,7 @@ import { dirname, extname, join, relative, sep } from 'node:path';
 import { transformSync as transformWithEsbuild } from 'esbuild';
 import type { Plugin } from 'vite';
 import { writeNotices } from '../build-third-party-notices.mjs';
+import { assertPartsHaveSheet, isStylePart, readStylesheet } from './css-parts.ts';
 import { FACADES, NOT_COPIED, PACKAGE_COPIES, copyEntryFor } from './static-files.ts';
 
 const toPosix = (p: string): string => p.split(sep).join('/');
@@ -78,10 +79,15 @@ export function packageFileContent(rel: string, source: string): Buffer {
   return content.subarray(0, at);
 }
 
-/** Everything the build copies into dist/ - files of public/ and of npm packages -, sorted. */
+/**
+ * Everything the build copies into dist/ - files of public/ and of npm packages -, sorted. The parts
+ * of a cut stylesheet are not among them: they ship joined (css-parts.ts).
+ */
 export function copiedFiles(publicDir: string): string[] {
   const skip = new Set(NOT_COPIED.map((entry) => entry.path));
-  const own = sourceFiles(publicDir).filter((rel) => !skip.has(rel) && copyEntryFor(rel) !== null);
+  const files = sourceFiles(publicDir);
+  assertPartsHaveSheet(files);
+  const own = files.filter((rel) => !skip.has(rel) && !isStylePart(rel) && copyEntryFor(rel) !== null);
   const foreign = [...packageFiles(join(publicDir, '..')).keys()];
   const twice = foreign.filter((rel) => own.includes(rel));
   if (twice.length) throw new Error(`[yuvomi:static-copy] in public/ and in PACKAGE_COPIES: ${twice.join(', ')}`);
@@ -106,7 +112,7 @@ export function facadesPlugin(publicDir: string): Plugin {
   };
 }
 
-/** Copies COPY_LIST and PACKAGE_COPIES into the output directory; stylesheets are minified file by file. */
+/** Copies COPY_LIST and PACKAGE_COPIES into the output directory; stylesheets are minified file by file, a cut one joined first. */
 export function staticCopyPlugin(publicDir: string): Plugin {
   return {
     name: 'yuvomi:static-copy',
@@ -117,8 +123,6 @@ export function staticCopyPlugin(publicDir: string): Plugin {
       for (const rel of copiedFiles(publicDir)) {
         const target = join(outDir, rel);
         mkdirSync(dirname(target), { recursive: true });
-        const packageFile = fromPackages.get(rel);
-        const source = packageFile ? packageFileContent(rel, packageFile) : readFileSync(join(publicDir, rel));
         if (rel.startsWith('styles/') && rel.endsWith('.css')) {
           const name = rel.slice(rel.lastIndexOf('/') + 1);
           // esbuild, not lightningcss (Vite's CSS minifier): lightningcss folds a
@@ -132,13 +136,14 @@ export function staticCopyPlugin(publicDir: string): Plugin {
           // minifier would still merge adjacent rules with equal bodies) drops
           // comments and whitespace and nothing else; test:dist-css holds every
           // declaration and @supports condition against the source.
-          const result = transformWithEsbuild(source.toString('utf8'), {
+          const result = transformWithEsbuild(readStylesheet(join(publicDir, rel)), {
             loader: 'css', minifyWhitespace: true, minifySyntax: false, charset: 'utf8', sourcemap: 'external', sourcefile: name,
           });
           writeFileSync(target, `${result.code.trimEnd()}\n/*# sourceMappingURL=${name}.map */\n`);
           if (result.map) writeFileSync(`${target}.map`, result.map);
         } else {
-          writeFileSync(target, source);
+          const packageFile = fromPackages.get(rel);
+          writeFileSync(target, packageFile ? packageFileContent(rel, packageFile) : readFileSync(join(publicDir, rel)));
         }
       }
     },

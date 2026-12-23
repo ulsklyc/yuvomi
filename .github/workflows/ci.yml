@@ -193,14 +193,15 @@ jobs:
   # The suites that draw one module or one page of the built app in an empty document
   # (test/component-harness.js) or ask the router for it. Out of the fasting job since
   # 22.12.2026: that took up to 1033 s, 276 to 328 of them these suites, and more
-  # are on their way. 20 minutes: about 9 expected with the next ones, and the slower
-  # runner pool takes longer.
+  # are on their way. 30 minutes: green runs took 11 to 14 (23.12.2026), and since
+  # a red suite no longer ends the step, several of them add up their time limits; the job
+  # must not stop before it names them.
   # A NEW SUITE IS ONE LINE, in alphabetical order: while they all stood in one line,
   # nearly every pull request with a suite collided there.
   renderer-browser:
     name: Renderer browser suites (Node.js 24.x)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

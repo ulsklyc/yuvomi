@@ -1,0 +1,306 @@
+/* Part of calendar.css, which lists the parts in cascade order. */
+@layer legacy {
+/* --------------------------------------------------------
+ * Agenda-Ansicht
+ * -------------------------------------------------------- */
+/* --------------------------------------------------------
+ * Termin-Suche (#471)
+ * -------------------------------------------------------- */
+
+/* Das Feld steht seit D1 (Critique 2026-10-16) im Kopf (`.cal-toolbar__search`,
+ * renderPageSearch); die aufgedeckte Leiste unter dem Kopf mit eigenem
+ * Schliessen-Knopf ist entfallen. Hier bleiben die Zustaende, die die Treffer
+ * an die Stelle der Ansicht setzen. */
+
+/* Statuszustände (Hinweis / leer / Fehler): zentrierte, ruhige Mitteilung. */
+.cal-search-status {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  text-align: center;
+  padding: var(--space-12) var(--space-6);
+  color: var(--color-text-secondary);
+}
+
+.cal-search-status__icon {
+  width: 40px;
+  height: 40px;
+  color: var(--color-text-tertiary);
+  opacity: 0.75;
+}
+
+.cal-search-status__icon--error {
+  color: var(--color-danger, var(--color-accent));
+  opacity: 1;
+}
+
+.cal-search-status__text {
+  max-width: 34ch;
+  font-size: var(--text-base);
+  line-height: var(--line-height-base);
+}
+
+.cal-search-results__count {
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-secondary);
+  padding: var(--space-1) 0 var(--space-2);
+}
+
+.agenda-view {
+  flex: 1;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: var(--space-2) var(--space-4);
+  /* Das eigene Bodenpolster - den Freiraum für die fixierten Shell-Flächen legt
+   * `.page-scrollport` darauf (layout.css).
+   *
+   * HIER STAND `calc(var(--space-16) + var(--space-4))` mit der Begründung
+   * „Bottom-Freiraum für den schwebenden FAB". Das ist die achte Kopie jener
+   * sieben `padding-bottom: *-fab-clearance`, die 2026-08-12 abgeschafft
+   * wurden - sie hat den Umbau überlebt, weil sie im `padding`-Shorthand
+   * steckte und kein Token beim Namen nannte. Der Guard, der Eigenbau-Tokens
+   * sucht, konnte sie deshalb nicht sehen. Sie reservierte 80px, unabhängig
+   * davon, ob überhaupt ein FAB da war - am Zeiger ist er in der Agenda
+   * ausgeblendet (`.toolbar-new-btn`), dort waren es 80px für nichts. */
+  --scrollport-pad: var(--space-2);
+}
+
+/* Liste + Detail der Agenda (R10 L5; Baustein utils/master-detail.ts). Die
+ * Geometrie gehoert der Shell (layout.css `.split-view`); #cal-body polstert
+ * ab 1024px schon selbst, die Detailspalte braucht deshalb kein zweites
+ * Seitenpolster an ihrer rechten Kante. */
+.calendar-agenda-split {
+  --split-view-end-pad: 0;
+}
+
+.agenda-day {
+  margin-bottom: var(--space-4);
+}
+
+/* LANGE LISTEN RECHNEN NUR, WAS IN SICHT IST - wie Aufgaben, Kontakte und
+ * Rezepte (Critique R21 S8; Guide defer-rendering-heavy-content). Die Agenda
+ * ist die laengste Liste der App: im Seed 26 Tage, rund 800 Knoten unter der
+ * Falz, und jeder Dialog (Inertheit des Hintergrunds) berechnete ihren Stil
+ * mit. Ab dem zweiten Tag - der erste steht immer in der Falz - ueberspringt
+ * der Browser Tage ausser Sicht; `auto` merkt sich danach die echte Hoehe.
+ * `overflow-clip-margin` laesst Schatten und Fokusring des Traegers ueber die
+ * Gruppenkante, die die Paint-Containment sonst abschnitte (im Browser
+ * geprueft). Der klebende Tageskopf bleibt in seinem Tag, wie bisher. */
+@supports (content-visibility: auto) and (contain-intrinsic-size: auto none auto 1px) {
+  .agenda-day + .agenda-day {
+    content-visibility: auto;
+    contain-intrinsic-size: auto none auto var(--agenda-day-estimate);
+    overflow-clip-margin: var(--space-2);
+  }
+}
+
+/* Die Schaetzhoehe eines Tages ausser Sicht - EINE Zahl fuer zwei Stellen:
+ * `contain-intrinsic-size` oben und den Platzhalter eines Tages, der im
+ * ersten Aufbau erst nachkommt (R23 S11, utils/row-fill.ts). So hat der
+ * Bildlauf vom ersten Bild an dieselbe Laenge wie danach. */
+.agenda-view {
+  --agenda-day-estimate: 160px;
+}
+
+.agenda-view > .row-pending {
+  block-size: var(--agenda-day-estimate);
+  margin-bottom: var(--space-4);
+}
+
+
+/* Der Kopf fluchtet mit dem Träger der Tageszeilen (.row-carrier aus
+ * list-row.css, mit dem app-weit einen Lesemaß) - sonst stünde das Datum
+ * breiter als die Zeilen, die es benennt. */
+/* Der freie Tag sagt, dass er frei ist.
+ *
+ * Die Agenda listet nur Tage mit Inhalt - richtig fuer die kommenden Wochen,
+ * falsch fuer heute: der Kopf kuendigt „Ab <heute>" an, und die erste Zeile
+ * war der Folgetag. Ein Tag, der genau dann fehlt, wenn die Antwort „nichts"
+ * lautet, sieht aus wie ein Ladefehler. Die Zeile ist bewusst leise - sie
+ * traegt Sekundaertinte und keine eigene Flaeche; sie beantwortet eine Frage,
+ * sie stellt keine. */
+.agenda-day__empty {
+  margin: 0;
+  padding: var(--space-2) 0;
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+}
+
+/* DER TAGESKOPF DER AGENDA IST EINE EIGENE STUFE, BEGRUENDET (D8, Critique
+ * 2026-10-16). Listen-Gruppenkoepfe sind sonst EIN Stil: das Versal-Mikro-
+ * Label `.list-group__title` (Aufgaben, Kontakte, Notizen, Einkauf). Dieser
+ * Kopf ist keiner davon: er ist der Anker einer ZEITACHSE - klebt beim
+ * Scrollen oben, nennt einen relativen Tag und das volle Datum („Heute ·
+ * Freitag, 16. Oktober") und traegt die Heute-Farbe. Ein Datum in Versalien
+ * mit Tracking liest sich als Ruf, und der Wochentag wuerde zur Abkuerzung
+ * gezwungen. Darum Satzschreibung in Subheadline 15, halbfett - das relative
+ * Wort in der Textfarbe, der volle Tag sekundaer -, eine Stufe ueber dem Mikro-Label und der
+ * Metazeile (13), unter dem Abschnittstitel (20px). Bis R21 stand er bei
+ * 14/700: 14 ist die Stufe der Bedienelemente, 700 die der Titel (D4, S9b).
+ *
+ * Die Schriftgroesse steht auch am Kopf selbst, nicht nur an seinen zwei
+ * Spans: er ist ein h2/h3, und dessen Rolle (24px) bestimmte die Hoehe der
+ * Zeilenbox - gemessen 24px am Kopf bei 14px Text darin. */
+.agenda-day__header {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  font-size: var(--type-secondary);
+  padding: var(--space-2) 0 var(--space-1);
+  /* 1px, nicht 2: der Tageskopf war die einzige 2px-Trennung neben lauter
+   * 1px-Linien, und über einem randlosen Träger las sie als zweite Trennung.
+   * Die Farbe bleibt --color-border (nicht -subtle): der Kopf ist sticky und
+   * braucht seine Grenze beim Andocken, wo er über den Zeilen schwebt. */
+  border-bottom: 1px solid var(--color-border);
+  margin-bottom: var(--space-2);
+  max-width: var(--page-measure, var(--layout-reading));
+  position: sticky;
+  top: 0;
+  background-color: var(--color-bg);
+  z-index: var(--z-sticky);
+}
+
+/* DIE LUECKE UEBER DEM ANGEDOCKTEN KOPF IST DECKEND (R19, Critique 2026-10-16).
+ * Der Port (`.agenda-view`) traegt oben --space-2 Polster, und ein klebendes
+ * Element haelt an der Polsterkante, nicht an der Portkante: zwischen Kopf
+ * (Bildschirm y 65) und Tageskopf (y 73) lief die halb gescrollte Karte
+ * darueber durch, ihre Textzeilen angeschnitten. Die Flaeche des Kopfs reicht
+ * deshalb um genau dieses Polster nach oben - Malerei, kein Layout: die Zeile
+ * steht, wo sie stand, und ungedockt faellt das Band in den Abstand zum Tag
+ * davor (mindestens --space-3). */
+.agenda-day__header::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: 100%;
+  block-size: var(--space-2);
+  background-color: inherit;
+  pointer-events: none;
+}
+
+.agenda-day__date {
+  font-size: var(--type-secondary);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+}
+
+.agenda-day__weekday {
+  font-size: var(--type-secondary);
+  color: var(--color-text-secondary);
+}
+
+.agenda-day__header--today .agenda-day__date {
+  color: var(--color-accent);
+}
+
+/* Zeile, keine Karte: KEINE eigene Fläche, KEINE Kante, KEIN Radius, KEIN
+ * Schatten, KEIN eigener Abstand. Das leistet der Träger (.row-carrier seit
+ * Runde 5, 2026-09-26; vorher .list-rows), die Trennung seine Haarlinie
+ * `.row-carrier > * + *`.
+ *
+ * Die abgelegte Fläche war `--color-surface-work` - der generische
+ * Arbeitsflächen-Token, den damals `.list-rows` als Trägerfläche trug. Er
+ * trug hier KEINE Semantik (kein Zustand, keine Kalenderfarbe),
+ * deshalb braucht das Entkarten keinen Zweitkanal: die Kalenderfarbe hängt
+ * an der Kante des Textes (.agenda-event__body), nicht an der Zeile. */
+/* SIE TRAEGT `.list-row` (Critique 2026-08-13, P2). Hier standen sieben
+ * Deklarationen, die zeichengleich in list-row.css stehen - dieselbe
+ * Anzeigeart, dieselbe Polsterung, derselbe Uebergang, derselbe Hover, derselbe
+ * Fokusring. Gemessen war das Ergebnis identisch; der Unterschied war nur, dass
+ * die naechste Korrektur an der geteilten Zeile diese hier nicht erreicht
+ * haette. Genau die Form, in der `.filter-toggle-btn` dreimal unentdeckt neben
+ * `.filter-chip` stand.
+ *
+ * Was BLEIBT, ist die Abweichung und nur sie: die Zeile richtet ihre Kinder
+ * gestreckt aus, damit die Farbkante am Text die volle Hoehe nimmt, und ihr
+ * Abstand ist kleiner, weil links kein Bedienelement steht. */
+.agenda-event {
+  align-items: stretch;
+  gap: var(--space-2);
+  cursor: pointer;
+}
+
+/* DER KALENDERNAME IST ZURUECK, MIT DEM RANG DES ORTES (Critique 2026-08-13, P1).
+ *
+ * Er war beim Zeilenschnitt gegangen, mit der Begruendung, die Farbspur an der
+ * linken Kante sage dasselbe. Das tut sie nur fuer den, der die Zuordnung
+ * auswendig kann: ein Haushalt mit Familien-, Arbeits-, Schul- und
+ * Feiertagskalender hat vier Farben, zwei davon in der Demo-Agenda blau und
+ * nicht auseinanderzuhalten - und farbfehlsichtig ist die Aussage gar nicht
+ * abrufbar (WCAG 1.4.1). Der Vergleich mit der Aufgaben-Kategorie traegt nicht:
+ * die stand als Gruppen-Ueberschrift ueber der Liste, sie war nie ersatzlos weg.
+ *
+ * ER WEICHT ALS ERSTER, und das ist der ganze Unterschied zu vorher: die
+ * Metazeile bleibt einzeilig, weil der Name unter der Schwelle verschwindet,
+ * statt die Zeile zu brechen. Dieselbe Mechanik, die Vorrat und Budget fuer
+ * MHD, Tag und Konto schon fahren - der Traeger wird gefragt, nicht das Fenster.
+ *
+ * FUER DAS OHR IST ER IMMER DA: der Kalendername steht im `aria-label` der
+ * Zeile, unabhaengig von jeder Breite. Was unter der Schwelle bleibt, ist die
+ * Grenze dieser Loesung und sie ist benannt: am schmalen Telefon traegt die
+ * Zuordnung wieder die Farbe allein, wie in Apples Kalender. */
+/* MIT DER ZEILE IM SELEKTOR, und das ist keine Schoenheitsfrage: eine
+ * Container-Query erhoeht die Spezifitaet nicht. `.calendar-meta-item--cal`
+ * allein steht mit (0,1,0) gegen `.calendar-meta-item { display: inline-flex }`
+ * weiter unten in derselben Datei - gleiche Spezifitaet, spaeter im Quelltext,
+ * also gewinnt die Basisregel. Gemessen: Container 366px, Bedingung erfuellt,
+ * Regel im CSSOM, `display` trotzdem `flex`.
+ *
+ * 35rem IST GEMESSEN, NICHT GERUNDET. Der Name wieder eingeblendet und die
+ * Traegerbreite durchgefahren: bei 24,8rem brechen 16 von 37 Metazeilen, bei
+ * 27,3rem elf, bei 29,8rem sieben, bei 32,3rem noch genau eine, ab 34,8rem
+ * keine. Eine erste Fassung stand auf 30rem - dort waeren zwischen 480 und
+ * 556px Traegerbreite sieben Zeilen zweizeilig geworden, also genau der
+ * Zustand, den der Zeilenschnitt abgeschafft hat. */
+@container list-rows (max-width: 35rem) {
+  .agenda-event .calendar-meta-item--cal {
+    display: none;
+  }
+}
+
+/* Die Notbremse fuer einen Namen, den keine Schwelle vorhersieht: die Messung
+ * oben lief gegen „Feiertage Nordrhein-Westfalen" (30 Zeichen), und ein
+ * CalDAV-Kalender darf laenger heissen. Gekuerzt ist er noch erkennbar - anders
+ * als der Artikelname im Laden, denn der volle Name steht im `aria-label` der
+ * Zeile und in der Detailflaeche. */
+.agenda-event .calendar-meta-item--cal > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 12rem;
+}
+
+/* DIE ZEILE TRAEGT DIESELBE KANTE WIE DER BLOCK (Critique 2026-09-24, P2).
+ *
+ * Hier stand ein 8px-Punkt vor dem Text - die vierte Form, in der ein Termin
+ * seine Farbe nannte (Balken mit Kante im Monat, Block mit Kante in der Woche,
+ * Karte mit eigenem Spine im Tag, Punkt in der Liste). Jetzt spricht die Zeile
+ * die Grammatik der Bloecke: die Vollton-Kante an der Inline-Start-Seite des
+ * TEXTES, so hoch wie Titel und Metazeile. Die Flaeche bleibt die des Traegers
+ * (`.row-carrier`, Zeilen-Regel oben) - eine getoente Zeile in einer Liste waere
+ * eine Karte in der Karte. Die Zugehoerigkeit traegt die Kante, nicht ein Punkt.
+ *
+ * Craft-Floor-Verbot „farbige Seitenkante an Listenzeilen" bewusst gebrochen:
+ * die Kante ist hier keine Dekoration, sondern DIE Kalenderfarbe, dieselbe wie
+ * am Block, und sie steht neben dem Inhalt statt darunter (Vollton-Regel). */
+.agenda-event__body {
+  flex: 1;
+  min-width: 0;
+  border-inline-start: var(--cal-event-edge) solid var(--ev-color, var(--color-accent));
+  padding-inline-start: var(--space-2);
+}
+
+.agenda-event__title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  /* Der TEXT folgt der Titelregel (hoechstens zwei Zeilen, typography.css,
+   * R19), die Glyphen davor stehen auf seiner Mitte. Vorher am Desktop
+   * einzeilig, mobil unbegrenzt - zwei Regeln fuer denselben Titel. */
+  min-width: 0;
+}
+
+}

@@ -354,7 +354,7 @@ test('R18 Aktivitaet: der getoente Balken haelt 3:1 gegen die Karte, hell und du
 // „high". Jetzt eine Auswahl mit uebersetzten Stufen; ein freier Altwert
 // bleibt als eigene Option erhalten und wird wie geschrieben gezeigt.
 test('Aktivitaet: Intensitaet ist eine uebersetzte Auswahl, kein Freitext (Critique 2026-10-16)', async () => {
-  const { readFileSync } = await import('node:fs');
+  const { readFileSync } = await import('./read-source.js');
   /** Das Intensitaetsfeld des Dialogs, wie openActivityModal() es zeichnet. */
   const feld = /** @param {Parameters<typeof health.openActivityModal>[0]} row */ async (row) => {
     /** @typedef {{ content?: string, mount?: (body: any, lifecycle: { signal: AbortSignal }) => unknown }} AktivitaetsDialog */

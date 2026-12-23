@@ -2955,6 +2955,7 @@
         "holidaySyncBtn": "Sync now",
         "holidaySynced": "Holidays synced.",
         "holidaySyncError": "Sync failed.",
+        "holidaySyncIncomplete": "Not all holidays could be loaded. Another attempt follows automatically later.",
         "holidayLastSync": "Last sync: {{date}}",
         "holidayNeverSynced": "Not yet synced",
         "holidayCountryRequired": "Please select a country first.",
