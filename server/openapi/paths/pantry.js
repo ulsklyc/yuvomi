@@ -152,6 +152,55 @@ export function pantryPaths() {
   return withCaseReasons('pantry', CASE_REASONS, { ...stockPaths(), ...itemPaths(), ...takePaths(), '/api/v1/pantry/take/undo': takeUndoPath() });
 }
 
+/**
+ * POST /pantry/import-shopping: takes checked shopping items into the pantry.
+ * Its own builder like takeUndoPath(), so stockPaths() keeps its length.
+ */
+function importShoppingPath() {
+  return {
+    post: withValidationRefusal(op({
+      summary: 'Take checked shopping items into the pantry',
+      description: 'Creates or increments pantry items from the checked items of a shopping list. Does not modify the shopping list itself - clear it separately via DELETE /api/v1/shopping/{listId}/items/checked (or DELETE /api/v1/shopping/items/{itemId} per finished item). '
+        + 'With `target_item_id`, the quantity is added directly to that specific pantry row with no name matching and no unit conversion: if the row does not exist it answers 400 (`pantry_target_not_found`), and if its unit differs from `unit` it answers 400 (`pantry_unit_mismatch`). '
+        + 'With `create_new: true`, a new pantry row is always inserted without matching an existing batch. Combining `target_item_id` and `create_new: true` answers 400 (`pantry_target_conflict`). '
+        + 'Without either field, an item joins an existing batch when the name (trimmed, whitespace collapsed, case-insensitive), the storage location and the unit fit - the same unit, or one that converts (g/kg, ml/l; the amount is converted into the unit of the batch) - and the best-before dates are equal or one of them is empty. '
+        + 'The response lists `changes` per item (`added`, or `merged` with `quantity_added` and `expires_set`), which `POST /api/v1/pantry/import-shopping/undo` takes back. '
+        + 'Reads the shopping list, so it requires read access to the `shopping` module in addition to `pantry` - a credential without it is refused with 403 and `reason: "cross_module_access"`, for any body. '
+        + 'Then the body is checked against the schema. A row whose shopping item is not checked (or gone) is skipped and counted in `skipped`; a row with a storage location that does not exist answers 400 `Location not found.` and nothing is taken over. '
+        + 'An `expires_on` that is not a real day is dropped and the item still arrives.',
+      tag: 'Pantry',
+      stateChanging: true,
+      requestBody: body({
+        type: 'object',
+        required: ['list_id'],
+        properties: {
+          list_id: { type: 'integer', description: 'The shopping list the checked items come from.' },
+          items: {
+            type: 'array', maxItems: MAX_SHOPPING_ITEMS,
+            items: {
+              type: 'object',
+              properties: {
+                shopping_item_id: { type: 'integer' },
+                quantity: { type: 'number', description: 'Rounded to two decimals, below 0 is 0; left out, 1.' },
+                unit: { type: 'string', enum: [...PANTRY_UNITS], description: 'Left out, `pcs`.' },
+                location_id: LOCATION_ID,
+                expires_on: { type: ['string', 'null'], description: 'Best-before day `YYYY-MM-DD`; anything else is dropped, the item still arrives.' },
+                target_item_id: { type: ['integer', 'null'], minimum: 1, description: 'Specific pantry row ID to add into directly. Requires an exact unit match (no conversion).' },
+                create_new: { type: 'boolean', description: 'When `true`, always insert a new pantry row instead of matching an existing batch.' },
+              },
+            },
+            description: 'One entry per shopping item to take over; left out or empty, nothing happens.',
+          },
+        },
+      }),
+      responses: answers(200, 'Successful response', {
+        403: apiError('No read access to the shopping list (`cross_module_access`)'),
+        404: apiError('No such shopping list'),
+      }),
+    })),
+  };
+}
+
 /** The pantry items, locations, products and the take-over from Shopping. */
 function stockPaths() {
   return {
@@ -240,44 +289,7 @@ function stockPaths() {
         }),
       }),
     },
-    '/api/v1/pantry/import-shopping': {
-      post: withValidationRefusal(op({
-        summary: 'Take checked shopping items into the pantry',
-        description: 'Creates or increments pantry items from the checked items of a shopping list. Does not modify the shopping list itself - clear it separately via DELETE /api/v1/shopping/{listId}/items/checked. '
-          + 'An item joins an existing batch when the name (trimmed, whitespace collapsed, case-insensitive), the storage location and the unit fit - the same unit, or one that converts (g/kg, ml/l; the amount is converted into the unit of the batch) - and the best-before dates are equal or one of them is empty. '
-          + 'The response lists `changes` per item (`added`, or `merged` with `quantity_added` and `expires_set`), which `POST /api/v1/pantry/import-shopping/undo` takes back. '
-          + 'Reads the shopping list, so it requires read access to the `shopping` module in addition to `pantry` - a credential without it is refused with 403 and `reason: "cross_module_access"`, for any body. '
-          + 'Then the body is checked against the schema. A row whose shopping item is not checked (or gone) is skipped and counted in `skipped`; a row with a storage location that does not exist answers 400 `Location not found.` and nothing is taken over. '
-          + 'An `expires_on` that is not a real day is dropped and the item still arrives.',
-        tag: 'Pantry',
-        stateChanging: true,
-        requestBody: body({
-          type: 'object',
-          required: ['list_id'],
-          properties: {
-            list_id: { type: 'integer', description: 'The shopping list the checked items come from.' },
-            items: {
-              type: 'array', maxItems: MAX_SHOPPING_ITEMS,
-              items: {
-                type: 'object',
-                properties: {
-                  shopping_item_id: { type: 'integer' },
-                  quantity: { type: 'number', description: 'Rounded to two decimals, below 0 is 0; left out, 1.' },
-                  unit: { type: 'string', enum: [...PANTRY_UNITS], description: 'Left out, `pcs`.' },
-                  location_id: LOCATION_ID,
-                  expires_on: { type: ['string', 'null'], description: 'Best-before day `YYYY-MM-DD`; anything else is dropped, the item still arrives.' },
-                },
-              },
-              description: 'One entry per shopping item to take over; left out or empty, nothing happens.',
-            },
-          },
-        }),
-        responses: answers(200, 'Successful response', {
-          403: apiError('No read access to the shopping list (`cross_module_access`)'),
-          404: apiError('No such shopping list'),
-        }),
-      })),
-    },
+    '/api/v1/pantry/import-shopping': importShoppingPath(),
     '/api/v1/pantry/import-shopping/undo': {
       post: withValidationRefusal(op({
         summary: 'Undo a take-over from a shopping list',
@@ -450,6 +462,9 @@ const LOCATION_EXISTS = '`pantry_location_exists` (409, a storage location with 
 const LOCATION_GONE = '`pantry_location_not_found` (404, the storage location does not exist - deleted)';
 const ITEM_CHANGED = '`pantry_item_changed` (409, the pantry item changed since `expected_version` was read; `data` carries the current batch)';
 const CASE_REASONS = {
+  '/api/v1/pantry/import-shopping': {
+    post: '`pantry_target_not_found` (400, the target pantry row does not exist), `pantry_unit_mismatch` (400, `unit` differs from the target row\'s unit), `pantry_target_conflict` (400, `target_item_id` and `create_new: true` combined)',
+  },
   '/api/v1/pantry/locations': { post: LOCATION_EXISTS },
   '/api/v1/pantry/locations/{locId}': {
     put: `${LOCATION_GONE}, ${LOCATION_EXISTS}`,

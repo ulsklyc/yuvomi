@@ -10,6 +10,7 @@ import type { FocusMemo } from '/components/dialog-focus.ts';
 export interface ModalOverlay extends HTMLDialogElement {
   _dialogController?: AbortController;
   _onCloseCallback?: (() => unknown) | undefined;
+  _beforeCloseCallback?: (() => boolean | Promise<boolean>) | undefined;
   _openedByKeyboard?: boolean;
   _closingByModal?: boolean;
   _restacking?: number;

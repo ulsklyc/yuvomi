@@ -53,7 +53,7 @@ interface CloseOptions { force?: boolean; context?: OwnDialog | null }
  *   selbst aufgemacht hat, bekommt das NICHT: dort ist der erste Klick Absicht.
  */
 export function openModal({
-  title, content = '', mount, onSave, onDelete, onClose, size = 'md',
+  title, content = '', mount, onSave, onDelete, onClose, beforeClose, size = 'md',
   initialFocus = 'first-field', headerAction = null, dirtyGuard = true,
   pointerDeadTime = false, staged = false,
 }: ModalOptions = {}): DialogHandle {
@@ -153,6 +153,7 @@ export function openModal({
   const ownOverlay = modal.overlay;
   modal.overlay._dialogController = dialogController;
   modal.overlay._onCloseCallback = onClose;
+  modal.overlay._beforeCloseCallback = beforeClose;
   modal.overlay.addEventListener('cancel', _onCancel);
   modal.overlay.addEventListener('close', _onNativeClose);
 
@@ -422,7 +423,13 @@ export async function closeModal({ force = false, context = null }: CloseOptions
   if (!modal.overlay || modal.phase === 'closing') return true;
 
   if (!force) {
-    const panel = modal.overlay.querySelector('.modal-panel');
+    const asked = modal.overlay;
+    if (asked._beforeCloseCallback) {
+      if (!await asked._beforeCloseCallback()) return false;
+      // Closed or replaced while the answer was open: nothing left to do here.
+      if (modal.overlay !== asked || (modal.phase as string) === 'closing') return true;
+    }
+    const panel = asked.querySelector('.modal-panel');
     if (panel && isFormDirty(panel)) {
       // Dirty Modal in den Confirm-Slot parken (modal.phase → 'confirming').
       const suspended = _suspendActiveModal();
@@ -910,9 +917,11 @@ export function _wireSheetSwipe(panel: HTMLElement): ReturnType<typeof wireSheet
     scroller: () => panel.querySelector('.modal-panel__body') ?? panel,
     dim: () => panel.parentElement?.querySelector<HTMLElement>(':scope > .modal-overlay__scrim') ?? null,
     onDismiss: () => {
-      const dirty = isFormDirty(panel);
+      // beforeClose (#1630) may refuse, and it answers too late for this return
+      // value: spring back, closeModal() runs the exit if it is allowed.
+      const held = isFormDirty(panel) || Boolean((panel.parentElement as ModalOverlay | null)?._beforeCloseCallback);
       closeModal();
-      return !dirty;
+      return !held;
     },
   });
 }
