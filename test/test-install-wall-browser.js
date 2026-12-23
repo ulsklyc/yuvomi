@@ -12,7 +12,7 @@
  *          runs, and start, cancel and end are announced, the acknowledgement is not.
  *          Photo screensaver (components/photo-screensaver.ts): nothing before a session, then
  *          the photo over the whole window with its sheet, clock and caption in opposite corners,
- *          the next photo in the next corner; the mouse button that ends it stays off the button below;
+ *          the next photo in the next corner; the press or tap that ends it stays off the button below;
  *          signing out takes it down. Its timing rules stand in test:screensaver-idle and
  *          test:screensaver-device, on stand-in nodes.
  * Run: npm run test:install-wall-browser (no build needed: the raw public/ tree through serveTs())
@@ -142,11 +142,11 @@ after(async () => {
 /**
  * A fresh probe page with an empty storage except `stored`.
  * @param {(page: import('puppeteer').Page) => Promise<void>} probe
- * @param {{ stored?: Record<string, string>, ios?: boolean, installed?: boolean, reduced?: boolean, autoHide?: number, probe?: string, fast?: Record<number, number> }} [opts]
+ * @param {{ stored?: Record<string, string>, ios?: boolean, installed?: boolean, reduced?: boolean, autoHide?: number, probe?: string, touch?: boolean, fast?: Record<number, number> }} [opts]
  *   `autoHide`: how long the 15 seconds of the banner take here; `probe`: the page;
  *   `fast`: other waiting times of a component, by their length, and what they take here
  */
-async function withPage(probe, { stored = {}, ios = false, installed = false, reduced = false, autoHide = AUTO_HIDE_MS, probe: address = '/__probe.html', fast = {} } = {}) {
+async function withPage(probe, { stored = {}, ios = false, installed = false, reduced = false, autoHide = AUTO_HIDE_MS, probe: address = '/__probe.html', touch = false, fast = {} } = {}) {
   assert.ok(browser);
   const context = await browser.createBrowserContext();
   const page = await context.newPage();
@@ -154,7 +154,7 @@ async function withPage(probe, { stored = {}, ios = false, installed = false, re
   const errors = [];
   page.on('pageerror', (err) => errors.push(String(err)));
   try {
-    await page.setViewport({ width: 390, height: 844 });
+    await page.setViewport({ width: 390, height: 844, hasTouch: touch, isMobile: touch });
     if (ios) await page.setUserAgent({ userAgent: IPHONE });
     if (reduced) await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
     await page.evaluateOnNewDocument((setup) => {
@@ -583,10 +583,27 @@ test('screensaver: the mouse button that ends it stays off the button under it, 
     await settle(page);
     assert.equal(await saver(page), null, 'the press takes it down');
     assert.equal(await presses(page), 0);
+    await page.focus('#under');
+    await page.keyboard.press('Enter');
+    assert.equal(await presses(page), 1, 'a key is no part of that press');
     await page.mouse.down();
     await page.mouse.up();
-    assert.equal(await presses(page), 1, 'reach: the button lies under that point');
+    assert.equal(await presses(page), 2, 'reach: the button lies under that point');
   }, { probe: '/__saver.html', fast: { [IDLE_MS]: 150 } });
+});
+
+test('screensaver: the tap that ends it stays off the button under it, the next one reaches it', async () => {
+  await withPage(async (page) => {
+    await session(page, '__arm');
+    await waitForPhoto(page);
+    await idleLong(page);
+    await page.touchscreen.tap(195, 422);
+    await settle(page);
+    assert.equal(await saver(page), null, 'the tap takes it down');
+    assert.equal(await presses(page), 0);
+    await page.touchscreen.tap(195, 422);
+    await page.waitForFunction(() => /** @type {ProbeWindow} */ (/** @type {unknown} */ (window)).__presses === 1, { timeout: 3000 });
+  }, { probe: '/__saver.html', touch: true, fast: { [IDLE_MS]: 150 } });
 });
 
 test('screensaver: signing out takes it down, and it stays away', async () => {

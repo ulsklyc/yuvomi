@@ -32,6 +32,10 @@ let overlay: HTMLDivElement | undefined;
 let run = 0;
 // When the last counted pointermove was; see the listener and preview().
 let lastMove = 0;
+// THE PRESS THAT ENDED THE SCREENSAVER, until the next one begins. Its pointerdown
+// takes the overlay down; preventing that event does not stop the click of a tap,
+// and the click lands on whatever lies under the finger by then.
+let endedByPress = false;
 // SOMEBODY IS SIGNED IN ON THIS PAGE (#1919). This module loads from index.html
 // on every page, the sign-in and setup pages included, and there is nobody
 // there whose screensaver it could be: the photo request would answer 401,
@@ -59,6 +63,7 @@ function stop(): void {
 
 function resetIdle(event?: Event): void {
   const wasVisible = Boolean(overlay);
+  if (event?.type === 'pointerdown') endedByPress = wasVisible;
   stop();
   clearTimeout(idleTimer);
   if (armed) idleTimer = setTimeout(start, idleMs());
@@ -242,6 +247,15 @@ export async function preview(): Promise<boolean> {
 for (const eventName of ['pointerdown', 'keydown', 'touchstart', 'wheel']) {
   window.addEventListener(eventName, resetIdle, { passive: false, capture: true });
 }
+// The click of that press. A mouse sends none, so the mark may still stand when
+// the next click comes from the keyboard or a screen reader (detail 0, no press
+// before it): that one always counts.
+window.addEventListener('click', (event) => {
+  if (!endedByPress || event.detail === 0) return;
+  endedByPress = false;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+}, { capture: true });
 window.addEventListener('pointermove', () => {
   const now = Date.now();
   if (now - lastMove > 1000) { lastMove = now; resetIdle(); }
