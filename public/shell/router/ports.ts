@@ -12,6 +12,8 @@ export interface RouterPorts {
   rebuildNavigation: (opts?: { updateLabels?: boolean }) => void;
   updateNav: (path: string | null, opts?: { instant?: boolean }) => void;
   refreshCurrentRoute: () => void;
+  renderAppShell: (container: HTMLElement) => void;
+  renderError: (container: HTMLElement | null, err: unknown, opts?: { page?: string | null; home?: boolean }) => void;
   showHelpModal: () => void;
   navItems: (opts?: { catalog?: boolean }) => NavItem[];
   syncThirdPartyModules: (opts?: { forceLocales?: boolean }) => Promise<void>;
@@ -20,6 +22,7 @@ export interface RouterPorts {
   syncSidebarTools: () => void;
   refreshModuleCounts: () => Promise<boolean>;
   buildMoreSheetBody: () => HTMLElement[];
+  initSearch: (container: HTMLElement) => (() => void) | null;
 }
 
 const slot = shellSlot<RouterPorts>('router/ports');
@@ -29,6 +32,8 @@ export const registerRouterPorts = slot.register;
 export const rebuildNavigation: RouterPorts['rebuildNavigation'] = (...args) => slot.get().rebuildNavigation(...args);
 export const updateNav: RouterPorts['updateNav'] = (...args) => slot.get().updateNav(...args);
 export const refreshCurrentRoute: RouterPorts['refreshCurrentRoute'] = (...args) => slot.get().refreshCurrentRoute(...args);
+export const renderAppShell: RouterPorts['renderAppShell'] = (...args) => slot.get().renderAppShell(...args);
+export const renderError: RouterPorts['renderError'] = (...args) => slot.get().renderError(...args);
 export const showHelpModal: RouterPorts['showHelpModal'] = (...args) => slot.get().showHelpModal(...args);
 export const navItems: RouterPorts['navItems'] = (...args) => slot.get().navItems(...args);
 export const syncThirdPartyModules: RouterPorts['syncThirdPartyModules'] = (...args) => slot.get().syncThirdPartyModules(...args);
@@ -37,3 +42,4 @@ export const syncSidebarAccount: RouterPorts['syncSidebarAccount'] = (...args) =
 export const syncSidebarTools: RouterPorts['syncSidebarTools'] = (...args) => slot.get().syncSidebarTools(...args);
 export const refreshModuleCounts: RouterPorts['refreshModuleCounts'] = (...args) => slot.get().refreshModuleCounts(...args);
 export const buildMoreSheetBody: RouterPorts['buildMoreSheetBody'] = (...args) => slot.get().buildMoreSheetBody(...args);
+export const initSearch: RouterPorts['initSearch'] = (...args) => slot.get().initSearch(...args);
