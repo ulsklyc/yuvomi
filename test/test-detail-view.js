@@ -37,7 +37,7 @@ const reLiteral = (s) => s.replace(/[.*+?^${}()|[\]\\-]/g, (ch) => `\\${ch}`);
 
 const detailJs   = async () => componentSource('detail-view');
 const detailCss  = () => read('public/styles/detail-view.css');
-const modalJs    = () => read('public/components/modal.js');
+const modalPart  = (/** @type {string} */ name) => read(`public/components/modal/${name}.ts`);
 // Since phase 4, B3 the focus helpers live here; modal.js re-exports them.
 const dialogFocusTs = () => read('public/components/dialog-focus.ts');
 const calendarJs = async () => pageSource('calendar');
@@ -115,8 +115,9 @@ test('das nachgeladene Formular bekommt seine Lucide-Icons (#1141)', async () =>
 });
 
 test('„Abbrechen" wirkt auch in einem nachträglich gebauten Formular (#738)', async () => {
-  const src = await modalJs();
-  const open = src.slice(src.indexOf('export function openModal'), src.indexOf('export async function closeModal'));
+  const src = await modalPart('dialog');
+  const open = src.slice(src.indexOf('export function openModal'), src.indexOf('function _handleOf('));
+  assert.ok(open.startsWith('export function openModal'));
 
   // Der Anlassfall: Das Bearbeiten-Formular entsteht erst beim Klick auf
   // „Bearbeiten" (switchToForm → edit.mount, siehe Test oben). Wer die
@@ -265,22 +266,23 @@ test('die Detailansicht öffnet ohne Autofokus', async () => {
 // --------------------------------------------------------
 
 test('modal.js exportiert die Bausteine des Pane-Wechsels', async () => {
-  const src = await modalJs();
-  assert.match(src, /export function refreshDirtySnapshot\(/);
-  assert.match(src, /export function mountFooter\(/);
-  assert.match(src, /^export \{[^}]*\bfocusFirstField,[^}]*\} from '\/components\/dialog-focus\.ts';/m, 'modal.js reicht focusFirstField weiter');
+  assert.match(await modalPart('dirty'), /export function refreshDirtySnapshot\(/);
+  assert.match(await modalPart('footer'), /export function mountFooter\(/);
+  const door = await modalPart('index');
+  for (const name of ['refreshDirtySnapshot', 'mountFooter', 'updateHeaderAction']) assert.match(door, new RegExp(`^export \\{[^}]*\\b${name}\\b`, 'm'), name);
+  assert.match(door, /^export \{[^}]*\bfocusFirstField,[^}]*\} from '\/components\/dialog-focus\.ts';/m, 'modal.js reicht focusFirstField weiter');
   assert.match(await dialogFocusTs(), /export function focusFirstField\(/);
-  assert.match(src, /export function updateHeaderAction\(/);
+  assert.match(await modalPart('footer'), /export function updateHeaderAction\(/);
 });
 
 test('initialFocus ist rückwärtskompatibel voreingestellt', async () => {
-  const src = await modalJs();
+  const src = await modalPart('dialog');
   assert.match(
     src,
     /initialFocus\s*=\s*'first-field'/,
     "Default bleibt 'first-field', damit bestehende Modals unverändert öffnen",
   );
-  assert.match(src, /if \(initialFocus === 'none'\) return;/, "'none' unterdrückt den Autofokus");
+  assert.match(await modalPart('focus-trap'), /if \(initialFocus === 'none'\) return;/, "'none' unterdrückt den Autofokus");
 });
 
 test('nach dem Wechsel entscheidet die Zeigerfähigkeit über den Fokus', async () => {
@@ -291,7 +293,7 @@ test('nach dem Wechsel entscheidet die Zeigerfähigkeit über den Fokus', async 
 });
 
 test('mountFooter räumt eine bereits gehobene Fußzeile weg', async () => {
-  const src = await modalJs();
+  const src = await modalPart('footer');
   const fn = src.slice(src.indexOf('export function mountFooter'), src.indexOf('export function updateHeaderAction'));
   assert.match(fn, /modal-panel__footer/, 'sucht die Fußzeile im Body');
   assert.match(fn, /setAttribute\('form'/, 'verankert Submit-Buttons am Formular (#543)');

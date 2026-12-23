@@ -302,7 +302,7 @@ test('jede Geometrie: im Bild, und keine Bedienleiste verdeckt, wo es eine freie
  * Diese Liste sagt NEIN, bis er hier steht.
  */
 const DIALOG_REGISTRY = {
-  'public/components/modal.js': [{ panel: ['modal-panel__header'] }],
+  'public/components/modal/dialog.ts': [{ panel: ['modal-panel__header'] }],
   'public/components/detail-view.ts': [{ panel: ['modal-panel__footer'], via: 'detailFooterEl(' }],
   'public/components/document-attach.ts': [{ bars: ['doc-attach-picker__header', 'doc-attach-picker__footer'] }],
   'public/components/datepicker/index.ts': [{ none: true, why: 'Monatsraster ohne Leiste; jeder Tag ist ein Knopf und damit selbst Leiste' }],

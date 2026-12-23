@@ -661,21 +661,20 @@ export { parseColor, luminance, contrastRatio, composite, toHex } from './text-c
 // --------------------------------------------------------
 
 /**
- * Wie lange `armPointerDeadTime` (public/components/modal.js) einen frisch
+ * Wie lange `armPointerDeadTime` (public/components/modal/dead-time.ts) einen frisch
  * geoeffneten Dialog taub stellt - gelesen aus der Quelle, damit ein dort
  * geaenderter Wert hier nicht stillschweigend danebenliegt.
  *
- * Gelesen wird der Text, nicht das Modul: modal.js importiert ueber absolute
- * Browser-Pfade (`/i18n.js`) und laesst sich in Node nicht laden. Trifft das
+ * Gelesen wird der Text, nicht das Modul: die Konstante ist dort nicht exportiert. Trifft das
  * Muster nicht mehr, faellt das hier laut aus - ein Vorgabewert waere still
  * falsch, und still falsch heisst hier: drei Minuten Timeout ohne Hinweis.
  */
 const POINTER_DEAD_TIME_MS = (() => {
-  const quelle = readFileSync(join(REPO, 'public/components/modal.js'), 'utf8');
+  const quelle = readFileSync(join(REPO, 'public/components/modal/dead-time.ts'), 'utf8');
   const treffer = /^const POINTER_DEAD_TIME_MS = (\d+);$/m.exec(quelle);
   if (!treffer) {
     throw new Error(
-      'POINTER_DEAD_TIME_MS ist in public/components/modal.js nicht mehr zu finden. '
+      'POINTER_DEAD_TIME_MS ist in public/components/modal/dead-time.ts nicht mehr zu finden. '
       + 'Ohne die Dauer klicken die Sonden in die Totzeit und laufen ins Timeout.',
     );
   }

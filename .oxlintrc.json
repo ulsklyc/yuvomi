@@ -785,7 +785,7 @@
     },
     {
       "files": [
-        "public/components/modal.js"
+        "public/components/modal/lifecycle.ts"
       ],
       "rules": {
         "yv/modal-token": "off"

@@ -2086,7 +2086,7 @@ test('R18: der Aufgaben-Dialog schliesst mit dem Speichern - die aufziehende Zei
   // btnSuccess bleibt als Baustein fuer Formulare, die OFFEN bleiben.
   // Since phase 4, B3 it lives in form-feedback.ts; modal.js re-exports it.
   assert.match(publicSource('components/form-feedback.ts'), /export function btnSuccess\(/);
-  assert.match(publicSource('components/modal.js'), /^export \{[^}]*\bbtnSuccess,[^}]*\} from '\/components\/form-feedback\.ts';/m);
+  assert.match(publicSource('components/modal/index.ts'), /^export \{[^}]*\bbtnSuccess,[^}]*\} from '\/components\/form-feedback\.ts';/m);
 });
 
 // --------------------------------------------------------------------------
@@ -3236,10 +3236,11 @@ test('R23: Lade-Schimmer und Wisch-Hinweis lesen ihre Zeiten aus Tokens', () => 
  * wie der Backdrop des Mehr-Blatts.
  */
 test('Dialog-Blatt #1801: der Grund ist ein eigener Knoten unter der Tafel, seine Deckkraft folgt dem Zug', () => {
-  const modal = stripComments(publicSource('components/modal.js'));
+  const modal = stripComments(publicSource('components/modal/dialog.ts'));
   assert.match(modal, /<dialog class="modal-overlay"[^>]*>\s*<div class="modal-overlay__scrim" aria-hidden="true"><\/div>\s*<div class="modal-panel/,
     'der Grund steht als erstes Kind VOR der Tafel - kein Pseudo-Element, nicht ihr Elternknoten');
-  const wire = modal.slice(modal.indexOf('function _wireSheetSwipe('), modal.indexOf('function _awaitOverlayRemoval('));
+  assert.ok(modal.includes('function _wireSheetSwipe('));
+  const wire = modal.slice(modal.indexOf('function _wireSheetSwipe('));
   assert.match(wire, /dim: \(\) => [\s\S]{0,80}\.modal-overlay__scrim/, 'das Dialog-Blatt reicht seinen Grund an die Geste durch');
 
   const scrim = ruleBodies('layout.css', '.modal-overlay__scrim').join(';');
@@ -3260,8 +3261,9 @@ test('Dialog-Blatt #1801: der Grund ist ein eigener Knoten unter der Tafel, sein
   for (const sel of ['dialog.modal-overlay', 'dialog.modal-overlay.modal-overlay--closing']) {
     assert.match(ruleBodies('layout.css', sel).join(';'), /animation:\s*none/, `${sel}: keine Blende am Elternknoten des Grunds`);
   }
-  const reduced = stripComments(publicSource('components/modal.js'));
-  const fade = reduced.slice(reduced.indexOf('function _fade('), reduced.indexOf('function _onCancel('));
+  const reduced = stripComments(publicSource('components/modal/top-layer.ts'));
+  assert.ok(reduced.includes('function _fade('));
+  const fade = reduced.slice(reduced.indexOf('function _fade('));
   assert.match(fade, /\.modal-overlay__scrim/, 'unter reduzierter Bewegung blenden Grund und Tafel, nicht der Dialog');
   assert.match(fade, /\.modal-panel/);
   assert.doesNotMatch(fade, /overlay\.animate\(/, 'kein _fade auf dem ganzen Dialog');

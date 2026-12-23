@@ -19,6 +19,7 @@
  *
  * Ausfuehren: npm run test:subtask-compose
  */
+import { takesFakes } from './takes-fakes.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseHtml, select } from './fake-dom.js';
@@ -40,7 +41,7 @@ globalThis.document.documentElement.classList = {
   toggle() {}, add() {}, remove() {}, contains() { return false; },
 };
 
-const { __test: modalTest } = await import('../public/components/modal.js');
+const { __test: modalTest } = takesFakes(await import('../public/components/modal.js'));
 const { openTaskDetail } = await import('../public/components/task-detail.ts');
 
 // --------------------------------------------------------
