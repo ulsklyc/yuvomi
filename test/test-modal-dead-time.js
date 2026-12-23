@@ -119,6 +119,8 @@ function dispatch(root, target, event) {
 const pointerClick = (target, pointerType = 'mouse') => makeEvent('click', { target, pointerType, detail: 1 });
 /** Ein per Tastatur ausgeloester Klick: leere Zeigerart, detail 0. */
 const keyboardClick = (target) => makeEvent('click', { target, pointerType: '', detail: 0 });
+/** Ein Zeiger-Press, wie Chrome ihn vor dem Klick schickt (#3636: schliesst den Hintergrund). */
+const pointerMousedown = (target, pointerType = 'mouse') => makeEvent('mousedown', { target, pointerType, detail: 1 });
 
 const { armPointerDeadTime, openModal, closeModal, whenModalClosed, captureModalContext, captureOpenContext, isModalContextCurrent, askOverModal, isOwnModalOpen } = await import('../public/components/modal.js');
 
@@ -288,7 +290,7 @@ function openDialog({ openedAt = 0, pointerDeadTime = true } = {}) {
     get chosen() { return chosen; },
     get closed() { return closed; },
     tap(ms, event = pointerClick(button)) { at(ms); dispatch(overlay, button, event); },
-    backdrop(ms) { at(ms); dispatch(overlay, overlay, pointerClick(overlay)); },
+    backdrop(ms) { at(ms); dispatch(overlay, overlay, pointerMousedown(overlay)); },
     escape(ms) { at(ms); document._fire('keydown', makeEvent('keydown', { key: 'Escape' })); },
   };
 }
