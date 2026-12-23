@@ -1301,20 +1301,14 @@ function polyfillTwins(css) {
 /** @typedef {{ value: string, layer: string }} TwinValue */
 
 /**
- * Parst eine @import-Anweisung (ohne Kommentar, Leerraum normalisiert).
+ * Das Ziel einer @import-Anweisung (ohne Kommentar, Leerraum normalisiert). Mit `layer(...)`,
+ * `supports(...)` oder einer Medienangabe hinge die Schichtfolge am Kontext: das liest er nicht.
  * @param {string} stmt
- * @returns {{ kind: 'import', target: string, layer: string | null, anonymousLayer: boolean } | null}
  */
-function parseImportStatement(stmt) {
-  const m = /^@import\s+(?:url\(\s*(?:"([^"]*)"|'([^']*)'|([^)\s]+))\s*\)|"([^"]*)"|'([^']*)')([\s\S]*)$/i.exec(stmt);
-  if (!m) return null;
-  const target = (m[1] ?? m[2] ?? m[3] ?? m[4] ?? m[5] ?? '').trim();
-  if (!target) return null;
-  const rest = m[6] ?? '';
-  const namedLayer = /^\s*layer\s*\(\s*([^)]+?)\s*\)/i.exec(rest);
-  const anonymousLayer = !namedLayer && /^\s*layer(?:\s|$)/i.test(rest);
-  const layer = namedLayer ? namedLayer[1].trim().split('.')[0].trim() || null : null;
-  return { kind: 'import', target, layer, anonymousLayer };
+function importTarget(stmt) {
+  const m = /^@import\s+(?:url\(\s*(?:"([^"]*)"|'([^']*)'|([^)\s]+))\s*\)|"([^"]*)"|'([^']*)')$/i.exec(stmt);
+  if (!m) throw new Error(`Schichtfolge: nur "@import url(...);" ohne Zusatz ist lesbar, nicht "${stmt}"`);
+  return (m[1] ?? m[2] ?? m[3] ?? m[4] ?? m[5] ?? '').trim();
 }
 
 /**
@@ -1339,18 +1333,25 @@ function resolveImportPath(fromFile, target) {
  * eines Blatts in Quellreihenfolge. Kommentare, Strings und url(...) zaehlen nicht;
  * verschachtelte @layer-Regeln innerhalb einer Schicht sind Unter-Schichten und
  * fuehren keine neue Schicht auf oberster Ebene ein.
+ *
+ * Was er falsch einordnen wuerde, wirft: `@layer` unter @media/@supports/... (zaehlt im Browser
+ * nur, wenn die Bedingung gilt) und ein @import hinter einem Block (verwirft der Browser).
  * @param {string} css
- * @returns {Array<{ kind: 'layer', name: string } | { kind: 'import', target: string, layer: string | null, anonymousLayer: boolean }>}
+ * @returns {Array<{ kind: 'layer', name: string } | { kind: 'import', target: string }>}
  */
 function scanLayerEvents(css) {
   const src = stripComments(css);
-  /** @type {Array<{ kind: 'layer', name: string } | { kind: 'import', target: string, layer: string | null, anonymousLayer: boolean }>} */
+  /** @type {Array<{ kind: 'layer', name: string } | { kind: 'import', target: string }>} */
   const events = [];
   /** @type {boolean[]} */
   const blockIsLayer = [];
   let layerDepth = 0;
   let index = 0;
   let start = 0;
+  let blockSeen = false;
+  const unconditional = (/** @type {string} */ rule) => {
+    if (layerDepth === 0 && blockIsLayer.length) throw new Error(`Schichtfolge: "${rule}" steht unter einer Bedingung`);
+  };
 
   while (index < src.length) {
     const literal = literalEnd(src, index);
@@ -1361,16 +1362,17 @@ function scanLayerEvents(css) {
 
     const ch = src[index];
     if (ch === ';') {
-      if (layerDepth === 0) {
-        const stmt = src.slice(start, index).trim().replace(/\s+/g, ' ');
+      const stmt = src.slice(start, index).trim().replace(/\s+/g, ' ');
+      if (/^@import\b/i.test(stmt)) {
+        if (blockSeen) throw new Error(`Schichtfolge: "${stmt}" steht hinter oder in einem Block`);
+        events.push({ kind: 'import', target: importTarget(stmt) });
+      } else if (layerDepth === 0) {
         if (/^@layer\s+/i.test(stmt)) {
+          unconditional(stmt);
           for (const raw of stmt.slice(6).split(',')) {
             const top = raw.trim().split('.')[0].trim();
             if (top) events.push({ kind: 'layer', name: top });
           }
-        } else if (/^@import\s+/i.test(stmt)) {
-          const parsed = parseImportStatement(stmt);
-          if (parsed) events.push(parsed);
         }
       }
       index += 1;
@@ -1390,8 +1392,10 @@ function scanLayerEvents(css) {
       continue;
     }
 
+    blockSeen = true;
     const preamble = src.slice(start, index).trim().replace(/\s+/g, ' ');
     if (/^@layer\b/i.test(preamble)) {
+      unconditional(preamble);
       const name = preamble.slice(6).trim();
       if (layerDepth === 0 && name) {
         const top = name.split('.')[0].trim();
@@ -1454,21 +1458,20 @@ function layerOrderFromSheets(files, readSheet) {
     order.push(name);
   };
 
-  const visit = (/** @type {string} */ file, /** @type {boolean} */ nested) => {
+  const visit = (/** @type {string} */ file) => {
     if (visited.has(file)) return;
     visited.add(file);
     for (const event of scanLayerEvents(readSheet(file))) {
       if (event.kind === 'layer') {
-        if (!nested) addLayer(event.name);
+        addLayer(event.name);
         continue;
       }
-      if (event.layer && !nested) addLayer(event.layer);
       const next = resolveImportPath(file, event.target);
-      if (next) visit(next, nested || event.layer !== null || event.anonymousLayer);
+      if (next) visit(next);
     }
   };
 
-  for (const file of files) visit(file, false);
+  for (const file of files) visit(file);
   order.push('');
   return order;
 }
@@ -1532,22 +1535,21 @@ test('Leser: Schichtfolge aus @layer-Anweisungen, Bloecken, @import und Kommenta
   );
 
   // @layer-Block vor der Anweisung und in einem anderen geladenen Blatt;
-  // @layer innerhalb von @media zaehlt, verschachtelte Unter-Schichten nicht.
+  // verschachtelte Unter-Schichten zaehlen nicht.
   assert.deepEqual(
     order(['public/styles/early.css', 'public/styles/tokens.css', 'public/styles/late.css'], {
       'public/styles/early.css': '@layer extra { .a { color: red; } }',
       'public/styles/tokens.css': [
         '@layer pre { @layer nested { .b { color: blue; } } }',
         '@layer base, pre, components;',
-        '@media (min-width: 768px) { @layer responsive { .c { display: grid; } } }',
         '@layer { .anon { color: green; } }',
       ].join('\n'),
       'public/styles/late.css': '@layer pages { .d { color: black; } }',
     }),
-    ['extra', 'pre', 'base', 'components', 'responsive', 'pages', ''],
+    ['extra', 'pre', 'base', 'components', 'pages', ''],
   );
 
-  // @import wirkt an seiner Stelle, zyklisch und doppelt bricht ab, layer(...) kapselt das importierte Blatt.
+  // @import wirkt an seiner Stelle, zyklisch und doppelt bricht ab.
   assert.deepEqual(
     order(['public/styles/tokens.css', 'public/styles/app.css'], {
       'public/styles/tokens.css': '@import url("/styles/imported.css");\n@layer after-import;',
@@ -1555,14 +1557,10 @@ test('Leser: Schichtfolge aus @layer-Anweisungen, Bloecken, @import und Kommenta
       'public/styles/deep.css': '@import "/styles/tokens.css";\n@layer deep;',
       'public/styles/app.css': [
         '@import url("https://example.com/ignored.css");',
-        '@import url("/styles/wrapped.css") layer(ext.sub);',
-        '@import url("/styles/anon-wrapped.css") layer;',
         '@layer tail;',
       ].join('\n'),
-      'public/styles/wrapped.css': '@layer inner { .w { color: red; } }',
-      'public/styles/anon-wrapped.css': '@layer hidden { .h { color: red; } }',
     }),
-    ['deep', 'mid', 'after-import', 'ext', 'tail', ''],
+    ['deep', 'mid', 'after-import', 'tail', ''],
   );
 
   // Block-Kommentare, /* in einem Block-Kommentar und Strings mit falschem @layer-Text zaehlen nicht.
@@ -1582,6 +1580,23 @@ test('Leser: Schichtfolge aus @layer-Anweisungen, Bloecken, @import und Kommenta
     }),
     ['real', ''],
   );
+
+  // Was von Bedingung, Kontext oder Platz abhaengt, wirft, statt eine falsche Folge zu nennen.
+  for (const [css, message] of /** @type {Array<[string, RegExp]>} */ ([
+    ['@media not all { @layer pages; }', /unter einer Bedingung/],
+    ['@supports (zz: 1) { @layer pages { .a { color: red; } } }', /unter einer Bedingung/],
+    ['@import url("/styles/x.css") layer(ext);', /ohne Zusatz/],
+    ['@import url("/styles/x.css") layer;', /ohne Zusatz/],
+    ['@import url("/styles/x.css") print;', /ohne Zusatz/],
+    ['@layer first { } @import url("/styles/x.css");', /hinter oder in einem Block/],
+    ['.a { color: red; } @import url("/styles/x.css");', /hinter oder in einem Block/],
+    ['@media print { @import url("/styles/x.css"); }', /hinter oder in einem Block/],
+  ])) {
+    assert.throws(() => order(['public/styles/a.css'], { 'public/styles/a.css': css, 'public/styles/x.css': '' }), message, css);
+  }
+  assert.deepEqual(order(['public/styles/a.css'], {
+    'public/styles/a.css': '@layer a { @media print { @layer sub { .a { color: red; } } } }',
+  }), ['a', ''], 'eine Bedingung in einer Schicht bleibt erlaubt');
 });
 
 test('Leser: Polyfill-Importe und Zwillinge des offenen Zustands (erfundene Faelle)', () => {
