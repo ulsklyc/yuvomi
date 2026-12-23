@@ -7,6 +7,7 @@ import { bindInstantSwitch, settingRowHtml, settingSwitchRowHtml } from '/settin
 import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.ts';
 import { wireTablist } from '/utils/tablist.ts';
 import { attachSegmentIndicator } from '/utils/segment-indicator.ts';
+import { showToast } from '/utils/toast-show.ts';
 import { getPreferences, savePreferences, type Preferences } from '/settings/preferences-cache.ts';
 import { errorSentence, loadErrorSentence } from '/utils/friendly-error.ts';
 import type { SettingsRenderParams } from '/settings/registry.ts';
@@ -899,7 +900,7 @@ async function bindEvents(container: HTMLElement, preferences: Preferences) {
     try {
       await syncHolidays();
     } catch (error) {
-      window.yuvomi?.showToast(errorSentence(error, 'settings.holidaySyncError'), 'danger');
+      showToast(errorSentence(error, 'settings.holidaySyncError'), 'danger');
     }
   });
 
