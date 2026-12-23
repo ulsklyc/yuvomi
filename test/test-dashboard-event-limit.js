@@ -875,7 +875,7 @@ for (const broken of [null, {}]) {
 // gespeichert ist - gefunden bei der Durchsicht von #3595, das die Nachbarfaelle
 // aus #3591 behebt.
 {
-  /** @param {{ id: string, visible: boolean }} [opts] */
+  /** @param {{ visible?: boolean }} [opts] */
   const calTile = ({ visible = true } = {}) => [{ id: 'calendar', visible, order: 0, size: '1x2' }];
   /** Die calendar-Kachel aus einem (ggf. von normalizeDashboardConfigWithExtensions aufgefuellten) Config-Array. @param {Array<{ id: string, visible: boolean }>} config */
   const calVisible = (config) => config.find((w) => w.id === 'calendar')?.visible;
