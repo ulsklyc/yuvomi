@@ -17,15 +17,18 @@ const STYLE = '/styles/screensaver.css';
 // Read on every arming, not once at load: the delay is a per-device choice
 // (utils/screensaver-idle.ts, #885) that theme-init.js applies before this
 // module loads and the appearance settings change while the page is open.
-function idleMs() {
+function idleMs(): number {
   return Math.max(30, Number.parseInt(document.documentElement.dataset.screensaverIdle || '300', 10) || 300) * 1000;
 }
 const SLIDE_MS = 20_000;
 
-let idleTimer;
-let slideTimer;
-let clockTimer;
-let overlay;
+type Timer = ReturnType<typeof setTimeout> | undefined;
+type Photo = { id: string; takenAt?: string | null; city?: string | null; country?: string | null };
+
+let idleTimer: Timer;
+let slideTimer: Timer;
+let clockTimer: Timer;
+let overlay: HTMLDivElement | undefined;
 let run = 0;
 // When the last counted pointermove was; see the listener and preview().
 let lastMove = 0;
@@ -40,7 +43,7 @@ let lastMove = 0;
 // but /auth/me answers it with an account of scope `display` (#1793).
 let armed = false;
 
-function stop() {
+function stop(): void {
   run += 1;
   // A start by hand retired here (preview()) holds moves back no longer. Its
   // request may stay open for as long as it likes; the hand on the mouse must
@@ -54,7 +57,7 @@ function stop() {
   overlay = undefined;
 }
 
-function resetIdle(event) {
+function resetIdle(event?: Event): void {
   const wasVisible = Boolean(overlay);
   stop();
   clearTimeout(idleTimer);
@@ -67,7 +70,7 @@ function resetIdle(event) {
   }
 }
 
-function caption(photo) {
+function caption(photo: Photo): string {
   const place = [photo.city, photo.country].filter(Boolean).join(', ');
   if (!photo.takenAt) return place;
   const date = new Date(photo.takenAt);
@@ -79,7 +82,7 @@ function caption(photo) {
 // The household's time in the household's format and zone (formatTime), on the
 // full minute like the clock on the overview (dashboard.js, startClockTicker),
 // so it turns when every other clock in the room does.
-function tickClock(clock) {
+function tickClock(clock: HTMLElement): void {
   const now = new Date();
   clock.textContent = formatTime(now);
   clockTimer = setTimeout(() => tickClock(clock), 60_000 - (now.getSeconds() * 1000 + now.getMilliseconds()));
@@ -89,16 +92,16 @@ function tickClock(clock) {
 // runs from a one-shot idle timeout, and on a wall tablet "the next pointer,
 // key or visibility event" can be hours away - the same trap the kitchen-timer
 // branch in `start()` avoids with the same two lines.
-function rearm() {
+function rearm(): void {
   clearTimeout(idleTimer);
   idleTimer = setTimeout(start, idleMs());
 }
 
-async function start() {
+async function start(): Promise<boolean> {
   // A running kitchen timer (#844) keeps the screensaver away. A countdown that
   // disappears behind a photo is not a timer, and the wall tablet is exactly
   // where both of these live. The attribute is the one source, set by
-  // components/wall-timer.js; it is dropped the moment the timer rings, so a
+  // components/wall-timer.ts; it is dropped the moment the timer rings, so a
   // finished timer nobody acknowledged does not block the screensaver forever.
   if (document.documentElement.hasAttribute('data-wall-timer')) {
     // Knock again instead of consuming the only scheduled attempt. `start()` is
@@ -115,7 +118,7 @@ async function start() {
   try {
     const [payload] = await Promise.all([api.get('/screensaver/photos'), ensureStyle(STYLE)]);
     if (currentRun !== run) return false;
-    const photos = payload?.data?.photos || [];
+    const photos: Photo[] = payload?.data?.photos || [];
     if (!payload?.data?.enabled || !photos.length) return false;
 
     overlay = document.createElement('div');
@@ -137,7 +140,7 @@ async function start() {
     };
     const label = document.createElement('p');
     overlay.append(image, label);
-    let clock = null;
+    let clock: HTMLParagraphElement | null = null;
     if (isScreensaverClockOn()) {
       clock = document.createElement('p');
       clock.className = 'photo-screensaver__clock';
@@ -195,7 +198,7 @@ async function start() {
  * session did. Does nothing while already armed, so a second call neither
  * pushes a running timer back nor takes a showing screensaver down.
  */
-export function armScreensaver() {
+export function armScreensaver(): void {
   if (armed) return;
   armed = true;
   resetIdle();
@@ -206,7 +209,7 @@ export function armScreensaver() {
  * retire a start still waiting for its photos (so its catch arms nothing) and
  * stay quiet until the next session.
  */
-export function disarmScreensaver() {
+export function disarmScreensaver(): void {
   armed = false;
   stop();
   clearTimeout(idleTimer);
@@ -226,7 +229,7 @@ export function disarmScreensaver() {
  * and stop() ends the wait for moves with it. The press of the click itself
  * comes before this call and finds nothing to dismiss.
  */
-export async function preview() {
+export async function preview(): Promise<boolean> {
   stop();
   clearTimeout(idleTimer);
   lastMove = Infinity;

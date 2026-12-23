@@ -329,7 +329,7 @@ export async function drawState(spec, state, { systemFonts, styled = false, extr
         .observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
     `;
     if (app) {
-      // The shell's install prompt (components/yuvomi-install-prompt.js) is a dialog
+      // The shell's install prompt (components/yuvomi-install-prompt.ts) is a dialog
       // of its own, like the guides; document-guards-harness.js sets the same mark.
       await page.evaluateOnNewDocument(`(() => {
         ${machine}

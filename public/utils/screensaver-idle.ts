@@ -10,7 +10,7 @@ import { getDisplayDeviceSettings } from './display-device-state.ts';
  * same delay, so the choice lives in `localStorage` next to `yuvomi-wall-mode`,
  * and the Immich connection (server, key, album) stays the household's part.
  *
- * ONE ATTRIBUTE, TWO WRITERS. `components/photo-screensaver.js` reads
+ * ONE ATTRIBUTE, TWO WRITERS. `components/photo-screensaver.ts` reads
  * `data-screensaver-idle` on `<html>`. `theme-init.js` sets it before any
  * module loads, so the value is there before the first idle period, and
  * `setScreensaverIdleSeconds()` sets it again when the choice changes. The

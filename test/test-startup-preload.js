@@ -188,7 +188,7 @@ const LAZY = {
   'category-manager': ['/components/category-manager/index.ts', '/components/category-manager/scope-help.ts', '/components/tag-manager.ts'],
   'icon-picker': ['/components/icon-picker.ts'],
   'document-attach': ['/components/document-attach.ts'],
-  screensaver: ['/components/photo-screensaver.js'],
+  screensaver: ['/components/photo-screensaver.ts'],
 };
 
 test('die Blaetter geteilter Komponenten stehen nicht im Start, ihr Platz schon', () => {

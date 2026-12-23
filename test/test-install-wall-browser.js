@@ -2,15 +2,15 @@
  * Module: install banner, kitchen timer and photo screensaver in the browser (phase 4, R3)
  * Purpose: what the three shell components do over time - the promises that stood only as source
  *          text or nowhere, written against the old files before they are rebuilt.
- *          Install banner (components/yuvomi-install-prompt.js): it comes after two clicks once
+ *          Install banner (components/yuvomi-install-prompt.ts): it comes after two clicks once
  *          the browser offers an installation, whichever comes first; the X keeps it away for 30
  *          days, a mere look for 24 hours; it leaves by itself after 15 seconds; iOS gets the
  *          sentence instead of a button; the installed app gets nothing; the space it takes is
  *          reported while it stands and given back when it goes, listeners included.
- *          Kitchen timer (components/wall-timer.js): it rings once although the surface is wired
+ *          Kitchen timer (components/wall-timer.ts): it rings once although the surface is wired
  *          twice and redrawn at the start, `data-wall-timer` on <html> stands exactly while it
  *          runs, and start, cancel and end are announced, the acknowledgement is not.
- *          Photo screensaver (components/photo-screensaver.js): nothing before a session, then
+ *          Photo screensaver (components/photo-screensaver.ts): nothing before a session, then
  *          the photo over the whole window with its sheet, clock and caption in opposite corners,
  *          the next photo in the next corner; the mouse button that ends it stays off the button below;
  *          signing out takes it down. Its timing rules stand in test:screensaver-idle and
@@ -52,8 +52,8 @@ const PROBE = `<!doctype html>
 <script type="module">
   import { initI18n } from '/i18n.js';
   await initI18n();
-  await import('/components/yuvomi-install-prompt.js');
-  const timer = await import('/components/wall-timer.js');
+  await import('/components/yuvomi-install-prompt.ts');
+  const timer = await import('/components/wall-timer.ts');
   window.__said = [];
   window.__renders = 0;
   // The surface as pages/dashboard/wall/surface.ts keeps it: every state change draws it anew
@@ -83,7 +83,7 @@ const SAVER_PROBE = `<!doctype html>
 <script type="module">
   import { initI18n } from '/i18n.js';
   await initI18n();
-  const saver = await import('/components/photo-screensaver.js');
+  const saver = await import('/components/photo-screensaver.ts');
   window.__arm = saver.armScreensaver;
   window.__disarm = saver.disarmScreensaver;
   window.__presses = 0;
@@ -538,7 +538,7 @@ test('screensaver: nothing before a session, then photo, clock and caption over 
   asked.length = 0;
   await withPage(async (page) => {
     await settle(page);
-    assert.deepEqual(asked, [], 'nobody is signed in: no request');
+    assert.equal(asked.length, 0, 'nobody is signed in: no request');
     await session(page, '__arm');
     await waitForPhoto(page);
     const shown = await saver(page);
@@ -561,7 +561,7 @@ test('screensaver: the next photo follows, and its caption moves to the next cor
     const first = await saver(page);
     await page.waitForFunction((before) => {
       const image = document.querySelector('.photo-screensaver img');
-      return image instanceof HTMLImageElement && !image.src.endsWith(`/${before}`);
+      return image?.getAttribute('src')?.endsWith(`/${before}`) === false;
     }, { timeout: 8000 }, first?.photo);
     const next = await saver(page);
     assert.ok(first && next);

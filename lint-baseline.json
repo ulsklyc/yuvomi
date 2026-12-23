@@ -17,7 +17,7 @@
  "public/components/paperless-tags.ts\toxlint/no-restricted-syntax/MODAL-TOKEN": 1,
  "public/components/task-detail.ts\toxlint/max-lines": 1,
  "public/components/task-detail.ts\toxlint/no-restricted-syntax/SHELL-GLOBAL": 14,
- "public/components/yuvomi-install-prompt.js\toxlint/max-lines-per-function": 1,
+ "public/components/yuvomi-install-prompt.ts\toxlint/max-lines-per-function": 1,
  "public/lang-init.js\toxlint/no-unused-vars": 2,
  "public/night-hours.js\toxlint/no-unused-vars": 3,
  "public/pages/budget/dialogs/entry-form.ts\toxlint/max-lines-per-function": 2,

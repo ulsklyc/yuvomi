@@ -123,7 +123,7 @@
 
 // THE SCREENSAVER DELAY BELONGS TO THE INITIAL STATE TOO (#885).
 //
-// components/photo-screensaver.js arms its idle timer as soon as somebody is
+// components/photo-screensaver.ts arms its idle timer as soon as somebody is
 // signed in (#1919), from `data-screensaver-idle`. On a page that loads into a
 // running session that is the first answer of /auth/me. Set here, before any
 // module, so the first idle period already uses the delay chosen on this device. Only a step from
