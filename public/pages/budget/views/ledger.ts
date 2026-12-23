@@ -85,11 +85,15 @@ export function redrawEntries(): void {
   redrawList(body, budgetHooks.renderBody!, { selector: BUDGET_ENTRY, keyAttr: 'data-id' });
 }
 
-/** Die Zeile einer Buchung klappt aus, bevor die Liste ohne sie neu steht. */
+/**
+ * Die Zeile einer Buchung klappt aus, bevor die Liste ohne sie neu steht; mit
+ * der letzten ihres Tages oder ihrer Person geht deren Kopf mit.
+ */
 export function collapseEntryThenRedraw(id: number | string): void {
   const owner = budgetMod._container;
   const row = owner?.querySelector(`#budget-list .budget-entry[data-id="${id}"]`) ?? null;
-  collapseRow(row).then(() => { if (budgetMod._container === owner) redrawEntries(); });
+  const group = row?.closest('.budget-day-group, .budget-responsible-group');
+  collapseRow(row, { group, selector: '.budget-entry' }).then(() => { if (budgetMod._container === owner) redrawEntries(); });
 }
 
 // Der leere Schluessel ist die Zeile "Ohne Unterkategorie" und hat kein eigenes Label.

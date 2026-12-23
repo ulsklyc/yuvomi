@@ -1314,6 +1314,7 @@ const OFFEN = entryRow({ id: 209, title: 'Bonus', amount: 500, category: 'Erwerb
 const dayGroups = (/** @type {any} */ page) => [...page.container.querySelectorAll('#budget-list .budget-day-group')].map((g) => ({
   day: g.getAttribute('data-day'),
   level: g.querySelector('.budget-day-group__title')?.tagName,
+  title: String(g.querySelector('.budget-day-group__title')?.textContent).trim(),
   sums: Object.fromEntries([...g.querySelectorAll('.budget-day-group__sum')].map((s) => [
     String(s.querySelector('dt')?.textContent).trim(), String(s.querySelector('dd')?.textContent).replace(/\s+/g, ' ').trim(),
   ])),
@@ -1331,6 +1332,9 @@ test('Nach Tagen (#1889): je Tag ein Kopf mit Einnahmen und Ausgaben, neuester z
     ]);
     assert.deepEqual(groups.map((g) => g.level), ['H3', 'H3', 'H3'], 'ohne "Gebucht" direkt unter "Transaktionen"');
     assert.deepEqual(groups.map((g) => g.rows.length), [2, 3, 2], 'die Umbuchung steht in der Liste ihres Tages');
+    assert.equal(groups[0].title, 'common.today', 'der heutige Tag heisst Heute');
+    assert.match(groups[1].title, /5/, 'ein aelterer Tag nennt sein Datum');
+    assert.match(groups[2].title, /1/);
     // Ueber alle Tage dieselben Zahlen wie die Karten des Monats.
     const card = (/** @type {string} */ kind) => String(q(page, `.metric-card--${kind} .metric-card__value`).textContent).replace(/\s+/g, ' ').trim();
     assert.deepEqual([card('income'), card('expenses')], ['2.400,30 €', '1.120,30 €']);
@@ -1414,5 +1418,26 @@ test('Nach Tagen (#1889): weder in den Suchtreffern noch in einem Prognose-Monat
     assert.deepEqual(dayGroups(page), []);
     assert.equal(page.container.querySelectorAll('#budget-list .budget-entry').length, 1);
     assert.ok(!page.menu('budget-list-tools-menu').querySelector('#budget-group-day'), 'nichts Gebuchtes: kein Schalter');
+  });
+});
+
+test('Nach Tagen (#1889): beim Loeschen kennt die Zeile ihren Tag - mit der letzten Buchung klappt auch sein Kopf aus', async () => {
+  const { deleteEntry } = await import('../public/pages/budget/entry-actions.ts');
+  const g = /** @type {any} */ (globalThis);
+  await withBudget({ entries: TAGE, local: BY_DAY }, async (page) => {
+    /** @type {any[]} */
+    const rows = [];
+    g.__motionStub = (/** @type {string} */ name, /** @type {any} */ row, /** @type {any} */ opts) => {
+      // Gezaehlt wird jetzt: das Neuzeichnen danach leert die Gruppe.
+      if (name === 'collapseRow') rows.push([row?.getAttribute('data-id'), opts.group?.getAttribute('data-day'), opts.group?.querySelectorAll(opts.selector).length]);
+    };
+    try {
+      await deleteEntry(202);
+      await page.quiet();
+      await deleteEntry(201);
+      await page.quiet();
+    } finally { delete g.__motionStub; }
+    assert.deepEqual(rows, [['202', '2026-10-01', 2], ['201', '2026-10-01', 1]], 'bei 1 klappt collapseRow() die Gruppe aus');
+    assert.deepEqual(dayGroups(page).map((d) => d.day), ['2026-10-14', '2026-10-05'], 'der leere Tag ist weg');
   });
 });
