@@ -4048,7 +4048,13 @@
         "servingsHint": "Ilang serving ang saklaw ng mga dami. Iwanang blangko kung hindi alam.",
         "servingsInvalid": "Buong numero mula 1 hanggang 99.",
         "moreDetailsHint": "Mga tala, larawan, link",
-        "servingsTimes": "× {{value}}"
+        "servingsTimes": "× {{value}}",
+        "cookableReady": "Maaaring lutuin",
+        "stockInStock": "May stock: {{count}}",
+        "stockOutOfStock": "Ubos na: {{count}}",
+        "stockUnknown": "Hindi alam ang stock: {{count}}",
+        "stockBadgeInStock": "May stock",
+        "stockBadgeOutOfStock": "Ubos na"
     },
     "onboarding": {
         "step1Title": "Maligayang pagdating sa {{name}}",

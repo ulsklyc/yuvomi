@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **What can I cook?** (#1688) Recipes now read your pantry through the matches you have
+  confirmed. A row says "Can cook" when every ingredient is in stock, or how many are out of
+  stock or unknown, and the "Can cook" chip shows only the recipes you can. An ingredient without
+  a match is unknown, never missing, and nothing is guessed by name. "In stock" means there is
+  some left; the amount in the recipe is not compared. Without pantry access you see none of this.
+  In the API, ingredients gain `pantry_stock_status` and recipes gain `cookability`.
 - **An imported birthday now follows the date on its contact** (#2124). Change the date in
   Contacts, or let CardDAV write one, and the birthday, its calendar entry and its reminder move
   with it. It stops once you change the date in Birthdays; changes never flow back to the contact.

@@ -3912,7 +3912,13 @@
         "servingsHint": "Miktarların kaç porsiyon için olduğu. Bilmiyorsan boş bırak.",
         "servingsInvalid": "1 ile 99 arasında bir tam sayı.",
         "moreDetailsHint": "Notlar, görsel, bağlantı",
-        "servingsTimes": "× {{value}}"
+        "servingsTimes": "× {{value}}",
+        "cookableReady": "Pişirilebilir",
+        "stockInStock": "Stokta: {{count}}",
+        "stockOutOfStock": "Tükendi: {{count}}",
+        "stockUnknown": "Stok bilinmiyor: {{count}}",
+        "stockBadgeInStock": "Stokta",
+        "stockBadgeOutOfStock": "Tükendi"
     },
     "search": {
         "emptyHint": "Bir bölüme gitmek ya da yeni bir şey oluşturmak için yaz. 2 karakterden itibaren kayıtlarını da bulursun, kelimenin bir kısmıyla bile.",

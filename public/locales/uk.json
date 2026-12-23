@@ -4185,7 +4185,13 @@
         "servingsHint": "На скільки порцій розраховано кількості. Залиште порожнім, якщо не знаєте.",
         "servingsInvalid": "Ціле число від 1 до 99.",
         "moreDetailsHint": "Нотатки, зображення, посилання",
-        "servingsTimes": "× {{value}}"
+        "servingsTimes": "× {{value}}",
+        "cookableReady": "Можна приготувати",
+        "stockInStock": "В наявності: {{count}}",
+        "stockOutOfStock": "Закінчилось: {{count}}",
+        "stockUnknown": "Наявність невідома: {{count}}",
+        "stockBadgeInStock": "В наявності",
+        "stockBadgeOutOfStock": "Закінчилось"
     },
     "search": {
         "emptyHint": "Друкуйте, щоб перейти до розділу або щось створити. Від 2 символів знаходяться й ваші записи, навіть за частиною слова.",

@@ -31,17 +31,24 @@ export function pantryMatchEl(recipe: Recipe, ing: RecipeIngredient) {
   const matched = Boolean(ing.pantry_product_id);
   if (!matched) return nothing;
   const text = ing.pantry_product_name as string | null;
+  const stockStatus = ing.pantry_stock_status === 'in_stock' || ing.pantry_stock_status === 'out_of_stock'
+    ? ing.pantry_stock_status
+    : null;
+  const stockBadge = stockStatus
+    ? html`<span class="recipe-detail__ingredient-stock recipe-detail__ingredient-stock--${stockStatus}">${t(stockStatus === 'in_stock' ? 'recipes.stockBadgeInStock' : 'recipes.stockBadgeOutOfStock')}</span>`
+    : nothing;
 
-  if (!mayMatchIngredient(recipe.id)) {
-    return html`<span class="recipe-detail__ingredient-match">${text}</span>`;
-  }
-
-  // Der sichtbare Text ist der Zustand, nicht die Handlung - deshalb sagt das
-  // Zugaengliche-Name-Feld, was der Knopf TUT, und nennt die Zutat dazu: in
-  // einer Liste aus acht Zutaten waere „Zuordnen" achtmal derselbe Name.
-  return html`<button type="button" class="recipe-detail__ingredient-match" data-action="match-ingredient"
+  const control = !mayMatchIngredient(recipe.id)
+    ? html`<span class="recipe-detail__ingredient-match">${text}</span>`
+    // Der sichtbare Text ist der Zustand, nicht die Handlung - deshalb sagt das
+    // Zugaengliche-Name-Feld, was der Knopf TUT, und nennt die Zutat dazu: in
+    // einer Liste aus acht Zutaten waere „Zuordnen" achtmal derselbe Name.
+    : html`<button type="button" class="recipe-detail__ingredient-match" data-action="match-ingredient"
     data-id="${recipe.id}" data-ingredient="${ing.name}"
     aria-label="${t('recipes.ingredientMatchAction', { name: ing.name })}">${text}</button>`;
+
+  if (!stockStatus) return control;
+  return html`<span class="recipe-detail__ingredient-pantry">${control}${stockBadge}</span>`;
 }
 
 /**

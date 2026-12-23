@@ -4996,7 +4996,13 @@
         "servingsHint": "Pro kolik porcí platí množství. Nechte prázdné, pokud nevíte.",
         "servingsInvalid": "Celé číslo od 1 do 99.",
         "moreDetailsHint": "Poznámky, obrázek, odkaz",
-        "servingsTimes": "× {{value}}"
+        "servingsTimes": "× {{value}}",
+        "cookableReady": "Lze uvařit",
+        "stockInStock": "Skladem: {{count}}",
+        "stockOutOfStock": "Vyprodáno: {{count}}",
+        "stockUnknown": "Stav neznámý: {{count}}",
+        "stockBadgeInStock": "Skladem",
+        "stockBadgeOutOfStock": "Vyprodáno"
     },
     "wmo": {
         "0": "Jasno",

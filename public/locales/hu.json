@@ -4030,7 +4030,13 @@
         "servingsHint": "Hány adagra szólnak a mennyiségek. Hagyd üresen, ha nem tudod.",
         "servingsInvalid": "Egész szám 1 és 99 között.",
         "moreDetailsHint": "Jegyzetek, kép, hivatkozás",
-        "servingsTimes": "× {{value}}"
+        "servingsTimes": "× {{value}}",
+        "cookableReady": "Megfőzhető",
+        "stockInStock": "Készleten: {{count}}",
+        "stockOutOfStock": "Elfogyott: {{count}}",
+        "stockUnknown": "Ismeretlen készlet: {{count}}",
+        "stockBadgeInStock": "Készleten",
+        "stockBadgeOutOfStock": "Elfogyott"
     },
     "search": {
         "emptyHint": "Gépelj, hogy egy területre ugorj vagy létrehozz valamit. 2 karaktertől a bejegyzéseidet is megtalálod, akár szórészlettel is.",

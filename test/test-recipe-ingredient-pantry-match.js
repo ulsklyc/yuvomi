@@ -181,6 +181,7 @@ test('Vorbedingung: mit vollem Recht laesst sich eine Zuordnung auf ein Produkt 
     name: 'Mehl', ingredient_key: 'mehl',
     pantry_product_id: mehl.product, pantry_product_name: 'Weizenmehl 405',
     pantry_item_id: mehl.item, pantry_item_name: 'Weizenmehl 405',
+    pantry_stock_status: 'in_stock',
   });
 
   const gelesen = ingredientOf((await readRecipe(recipeId)).body, 'Mehl');

@@ -4030,7 +4030,13 @@
         "servingsHint": "Lượng nguyên liệu dành cho bao nhiêu khẩu phần. Để trống nếu không biết.",
         "servingsInvalid": "Một số nguyên từ 1 đến 99.",
         "moreDetailsHint": "Ghi chú, hình ảnh, liên kết",
-        "servingsTimes": "× {{value}}"
+        "servingsTimes": "× {{value}}",
+        "cookableReady": "Có thể nấu",
+        "stockInStock": "Còn hàng: {{count}}",
+        "stockOutOfStock": "Hết hàng: {{count}}",
+        "stockUnknown": "Chưa rõ tồn kho: {{count}}",
+        "stockBadgeInStock": "Còn hàng",
+        "stockBadgeOutOfStock": "Hết hàng"
     },
     "search": {
         "emptyHint": "Nhập để chuyển đến một mục hoặc tạo mới. Từ 2 ký tự, bạn cũng tìm được các mục của mình, kể cả bằng một phần của từ.",

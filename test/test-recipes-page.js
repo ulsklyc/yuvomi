@@ -454,6 +454,188 @@ test('Loeschen im Formular und ein Sammeldialog ohne Auswahl schliessen MIT forc
   });
 });
 
+// ── What can I cook? (#1688) ────────────────────────────────────────────────
+
+/** @param {string} status @param {number} i @param {number} o @param {number} u */
+const reading = (status, i, o, u) => ({ status, in_stock_count: i, out_of_stock_count: o, unknown_count: u });
+/** @param {number} id @param {string} name @param {'in_stock' | 'out_of_stock' | 'unknown'} stock */
+const stocked = (id, name, stock) => ingredient(id, name, stock === 'unknown'
+  ? { pantry_stock_status: stock }
+  : { pantry_product_id: id, pantry_product_name: name, pantry_stock_status: stock });
+
+const cookRecipes = () => [
+  recipeRow(1, 'Ready Dish', { ingredients: [stocked(11, 'Oats', 'in_stock')], cookability: reading('ready', 1, 0, 0) }),
+  recipeRow(2, 'Open Dish', {
+    ingredients: [stocked(21, 'Rice', 'in_stock'), stocked(22, 'Spice', 'unknown')], cookability: reading('unknown', 1, 0, 1),
+  }),
+  recipeRow(3, 'Missing Dish', {
+    ingredients: [stocked(31, 'Milk', 'out_of_stock'), stocked(32, 'Sugar', 'unknown')], cookability: reading('missing', 0, 1, 1),
+  }),
+  recipeRow(4, 'Blank Dish', { ingredients: [stocked(41, 'Beans', 'unknown')], cookability: reading('unknown', 0, 0, 1) }),
+];
+/** @param {any} container @param {number} id */
+const stockLine = (container, id) => container.querySelector(`.recipe-row-item[data-id="${id}"] .recipe-row__stock`)?.textContent ?? null;
+
+test('#1688: "Can cook" keeps only the confirmed recipes; unknown is never worded as out of stock', async () => {
+  await withRecipes({ recipes: cookRecipes(), search: '?open=2' }, async ({ container, pane, rows, tap }) => {
+    assert.equal(stockLine(container, 1), 'recipes.cookableReady');
+    assert.equal(stockLine(container, 2), 'recipes.stockUnknown{"count":1}');
+    assert.equal(stockLine(container, 3), 'recipes.stockOutOfStock{"count":1}');
+    assert.equal(stockLine(container, 4), null, 'nothing confirmed, nothing said');
+    assert.equal(at(pane(), '.recipe-detail__cookability').textContent, 'recipes.stockInStock{"count":1} · recipes.stockUnknown{"count":1}');
+    assert.deepEqual(all(pane(), '.recipe-detail__ingredient-stock').map((el) => el.textContent), ['recipes.stockBadgeInStock']);
+
+    const bar = at(container, '#recipes-cookable-filters');
+    assert.equal(at(bar, '.filter-chip__count').textContent, '1');
+    await tap('[data-cookable-filter]', bar);
+    assert.deepEqual(rows(), ['Ready Dish']);
+    assert.equal(at(bar, '[data-cookable-filter]').getAttribute('aria-pressed'), 'true');
+    await tap('[data-cookable-filter]', bar);
+    assert.equal(rows().length, 4);
+  });
+});
+
+test('#1688: no pantry access, or nothing confirmed, leaves no chip and no stock line', async () => {
+  const PARTS = '.recipe-row__stock, .recipe-detail__cookability, .recipe-detail__ingredient-stock';
+  // Even with stale readings in the loaded answer.
+  await withRecipes({ recipes: cookRecipes(), access: { pantry: 'none' }, search: '?open=2' }, ({ container }) => {
+    assert.equal(all(container, PARTS).length, 0);
+  });
+  await withRecipes({ recipes: cookRecipes(), access: { pantry: 'none' }, preset: { cookableOnly: true } }, ({ container, rows }) => {
+    assert.equal(at(container, '#recipes-cookable-filters').hidden, true);
+    assert.equal(rows().length, 4, 'a filter left from before hides nothing');
+  });
+  await withRecipes({ recipes: [cookRecipes()[3]] }, ({ container }) => {
+    assert.equal(at(container, '#recipes-cookable-filters').hidden, true);
+  });
+});
+
+test('#1688: clearing a match redraws the row, the chip and the pressed filter', async () => {
+  const recipes = cookRecipes();
+  const cleared = {
+    data: { name: 'Oats', ingredient_key: 'oats', pantry_product_id: null, pantry_product_name: null, pantry_stock_status: 'unknown' },
+  };
+  await withRecipes({ recipes, preset: { cookableOnly: true }, answers: { 'PUT /recipes/1/ingredient-match': cleared } }, async ({ container, pane, rows, tap, openDialog }) => {
+    assert.deepEqual(rows(), ['Ready Dish']);
+    await tap('[data-action="match-ingredient"]', pane());
+    const { panel } = await openDialog();
+    at(panel, '#pantry-match-select').value = '';
+    await tap('#pantry-match-save', panel);
+    assert.deepEqual(rows(), [], 'no longer cookable, so the pressed filter drops it');
+    assert.equal(at(container, '#recipes-cookable-filters').hidden, false, 'the switch stays with the empty list');
+    assert.equal(at(container, '#recipes-cookable-filters .filter-chip__count').textContent, '0');
+  });
+});
+
+test('#1688: an ingredient the server no longer has leaves the reading too', async () => {
+  const gone = () => { throw Object.assign(new Error('gone'), { status: 404, data: { reason: 'recipes_ingredient_not_found' } }); };
+  const answers = { 'PUT /recipes/3/ingredient-match': gone };
+  await withRecipes({ recipes: cookRecipes(), search: '?open=3', answers }, async ({ container, pane, tap, openDialog }) => {
+    assert.equal(stockLine(container, 3), 'recipes.stockOutOfStock{"count":1}');
+    await tap('[data-action="match-ingredient"]', pane());
+    const { panel } = await openDialog();
+    await tap('#pantry-match-save', panel);
+    assert.equal(stockLine(container, 3), null, 'Milk is gone, nothing confirmed is left');
+  });
+});
+
+test('#1688: a new recipe that "Can cook" would hide drops the filter and is shown', async () => {
+  const answers = { 'POST /recipes': { data: recipeRow(40, 'Copy', { cookability: reading('unknown', 0, 0, 0) }) } };
+  await withRecipes({ recipes: cookRecipes(), answers, preset: { cookableOnly: true } }, async ({ recipes: page, state, rows }) => {
+    await page.duplicateRecipe(state.recipes[0]);
+    assert.equal(state.cookableOnly, false);
+    assert.ok(rows().includes('Copy'));
+  });
+});
+
+test('#1688: after a take the new readings are drawn; a failed read keeps the list', async () => {
+  const take = { data: { taken: [], skipped: [], changes: [{ pantry_item_id: 1, quantity_taken: 1 }] } };
+  const after = cookRecipes();
+  after[0] = recipeRow(1, 'Ready Dish', { ingredients: [stocked(11, 'Oats', 'out_of_stock')], cookability: reading('missing', 0, 1, 0) });
+  for (const fails of [false, true]) {
+    let reads = 0;
+    const answers = {
+      'POST /recipes/1/take-from-pantry': take,
+      '/recipes': () => {
+        reads += 1;
+        if (reads === 1) return { data: cookRecipes() };
+        if (fails) throw Object.assign(new Error('offline'), { status: 0 });
+        return { data: structuredClone(after) };
+      },
+    };
+    await withRecipes({ answers }, async ({ container, pane, rows, tap }) => {
+      await tap('[data-action="take-from-pantry"]', pane());
+      await settle();
+      assert.equal(reads, 2);
+      assert.equal(rows().length, 4);
+      assert.equal(stockLine(container, 1), fails ? 'recipes.cookableReady' : 'recipes.stockOutOfStock{"count":1}');
+    });
+  }
+});
+
+test('#1688: an open link and the empty search result both let go of "Can cook"', async () => {
+  await withRecipes({ recipes: cookRecipes(), search: '?open=2', preset: { cookableOnly: true } }, ({ state, rows }) => {
+    assert.equal(state.cookableOnly, false);
+    assert.equal(rows().length, 4);
+  });
+  await withRecipes({ recipes: cookRecipes().slice(1), preset: { cookableOnly: true } }, async ({ container, state, rows, tap }) => {
+    assert.deepEqual(rows(), []);
+    await tap('button', at(container, '#recipes-list'));
+    assert.equal(state.cookableOnly, false);
+    assert.equal(rows().length, 3);
+  });
+});
+
+test('#1688: undoing a take reads the stock again', async () => {
+  const after = cookRecipes();
+  after[0] = recipeRow(1, 'Ready Dish', { ingredients: [stocked(11, 'Oats', 'out_of_stock')], cookability: reading('missing', 0, 1, 0) });
+  let out = false;
+  /** @type {Array<() => unknown>} */
+  const undos = [];
+  const answers = {
+    '/recipes': () => ({ data: structuredClone(out ? after : cookRecipes()) }),
+    'POST /recipes/1/take-from-pantry': () => {
+      out = true;
+      return { data: { taken: [], skipped: [], changes: [{ pantry_item_id: 1, quantity_taken: 1 }] } };
+    },
+    'POST /pantry/take/undo': () => { out = false; return { data: {} }; },
+  };
+  const yuvomi = { showToast: (/** @type {string} */ _m, /** @type {string} */ _t, /** @type {number} */ _d, /** @type {any} */ undo) => { if (undo) undos.push(undo); return true; } };
+  await withRecipes({ answers, yuvomi }, async ({ container, pane, tap }) => {
+    await tap('[data-action="take-from-pantry"]', pane());
+    await settle();
+    assert.equal(stockLine(container, 1), 'recipes.stockOutOfStock{"count":1}');
+    await undos[0]();
+    await settle();
+    assert.equal(stockLine(container, 1), 'recipes.cookableReady');
+  });
+});
+
+test('#1688: a stock read that answers after the page was left changes nothing', async () => {
+  const after = cookRecipes();
+  after[0] = recipeRow(1, 'Ready Dish', { ingredients: [stocked(11, 'Oats', 'out_of_stock')], cookability: reading('missing', 0, 1, 0) });
+  let release = () => {};
+  const gate = new Promise((resolve) => { release = () => resolve(undefined); });
+  let reads = 0;
+  const answers = {
+    'POST /recipes/1/take-from-pantry': { data: { taken: [], skipped: [], changes: [{ pantry_item_id: 1, quantity_taken: 1 }] } },
+    '/recipes': async () => {
+      reads += 1;
+      if (reads === 1) return { data: cookRecipes() };
+      await gate;
+      return { data: structuredClone(after) };
+    },
+  };
+  await withRecipes({ answers }, async ({ container, state, pane, tap }) => {
+    await tap('[data-action="take-from-pantry"]', pane());
+    container.remove();
+    assert.equal(container.isConnected, false, 'precondition: the page is gone');
+    release();
+    await settle();
+    assert.equal(state.recipes[0].cookability.status, 'ready');
+  });
+});
+
 // ── Die Harness selbst ──────────────────────────────────────────────────────
 
 test('Harness: ein Pfad ohne Antwort laesst den Fall scheitern, auch wenn die Seite den Fehler faengt', async () => {
