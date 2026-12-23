@@ -417,6 +417,7 @@ test('one folded row for each module that is on, with its two tones and one way 
   assert.ok(all.every(({ open, shown }) => open === 'false' && shown === false));
   const dot = async (/** @type {string} */ side) => sheet.page.$eval(`#module-color-tasks-toggle [data-side="${side}"]`, (el) => /** @type {HTMLElement} */ (el).style.getPropertyValue('--swatch').toUpperCase());
   assert.equal(await dot('light'), '#B91C1C');
+  assert.ok(await dot('dark') && await dot('dark') !== '#B91C1C', 'the dark tone keeps its own colour');
   await sheet.click('#module-color-tasks-toggle');
   assert.deepEqual((await rows()).filter(({ shown }) => shown).map(({ id, open }) => [id, open]), [['tasks', 'true']]);
   assert.deepEqual(await sheet.page.$$eval('#module-color-tasks-panel button', (buttons) => buttons.filter((b) => b.getAttribute('role') !== 'radio').length), 0, 'the standard colour is the way back, no second button');
