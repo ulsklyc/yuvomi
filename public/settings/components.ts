@@ -1,12 +1,14 @@
 /**
  * Module: settings components - the row, switch, dropzone, status and disclosure builders
  * Purpose: the markup helpers of the settings sheets (public/settings/pages/*.js). The `*Html()`
- *          helpers return strings, `createSettingRow()` and the `create*()` helpers return DOM
- *          nodes; `bindInstantSwitch()`, `wireFileDropzone()` and `bindDisclosure()` attach behaviour.
+ *          helpers return strings; the `create*()` helpers draw a template (lit-html) and return
+ *          its DOM node; `bindInstantSwitch()`, `wireFileDropzone()` and `bindDisclosure()` attach behaviour.
  * Dependencies: /i18n.js, /utils/html.ts, /components/toggle-row.ts, /utils/html-attrs.ts,
  *          /utils/form-row.ts, /utils/friendly-error.ts, /utils/hint-fold.ts (re-export).
  */
+import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
+import { elementsOf, foreign, type Markup } from '/utils/lit-draw.ts';
 import { esc } from '/utils/html.ts';
 import { toggleRowHtml, type ToggleRowOptions } from '/components/toggle-row.ts';
 import { attrsHtml, type AttrValue } from '/utils/html-attrs.ts';
@@ -14,19 +16,10 @@ import { formRowHtml } from '/utils/form-row.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
 import { showToast } from '/utils/toast-show.ts';
 
-/** Anything `appendContent()` writes into a container: a node, or a value that becomes text. */
+/** What a template binds as content: a node, or a value that becomes text. */
 type ContentValue = Node | string | number | boolean | null | undefined;
 
 let settingRowIdCounter = 0;
-
-function appendContent(container: HTMLElement, content: ContentValue): void {
-  if (content == null) return;
-  if (typeof content === 'object' && typeof content.nodeType === 'number') {
-    container.appendChild(content);
-    return;
-  }
-  container.appendChild(document.createTextNode(String(content)));
-}
 
 interface DisclosureOptions {
   id: string;
@@ -41,37 +34,18 @@ export function createDisclosure({
   expanded = false,
   content,
 }: DisclosureOptions): HTMLElement {
-  const section = document.createElement('section');
-  section.className = 'settings-disclosure';
-
-  const trigger = document.createElement('button');
-  trigger.type = 'button';
-  trigger.id = `${id}-trigger`;
-  trigger.className = 'settings-disclosure__trigger';
-  trigger.setAttribute('aria-controls', `${id}-panel`);
-  trigger.setAttribute('aria-expanded', String(expanded));
-  appendContent(trigger, summary);
-
-  const icon = document.createElement('i');
-  icon.className = 'settings-disclosure__icon';
-  icon.dataset.lucide = 'chevron-down';
-  icon.setAttribute('aria-hidden', 'true');
-  trigger.appendChild(icon);
-
-  const panel = document.createElement('div');
-  panel.id = `${id}-panel`;
-  panel.className = 'settings-disclosure__panel';
-  panel.setAttribute('aria-labelledby', trigger.id);
-  panel.hidden = !expanded;
-  appendContent(panel, content);
-
-  trigger.addEventListener('click', () => {
+  const toggle = (event: Event) => {
+    const trigger = event.currentTarget as HTMLElement;
     const nextExpanded = trigger.getAttribute('aria-expanded') !== 'true';
     trigger.setAttribute('aria-expanded', String(nextExpanded));
-    panel.hidden = !nextExpanded;
-  });
-
-  section.append(trigger, panel);
+    (trigger.nextElementSibling as HTMLElement).hidden = !nextExpanded;
+  };
+  const [section] = elementsOf(html`<section class="settings-disclosure"
+    ><button type="button" class="settings-disclosure__trigger" id="${id}-trigger" aria-controls="${id}-panel" aria-expanded="${String(expanded)}" @click=${toggle}
+      >${summary}<i class="settings-disclosure__icon" data-lucide="chevron-down" aria-hidden="true"></i
+    ></button
+    ><div class="settings-disclosure__panel" id="${id}-panel" aria-labelledby="${id}-trigger" ?hidden=${!expanded}>${content}</div
+  ></section>`);
   return section;
 }
 
@@ -118,9 +92,7 @@ export function bindInstantSwitch(
 }
 
 export function createToggleRow(options: ToggleRowOptions): Element | null {
-  const host = document.createElement('div');
-  host.insertAdjacentHTML('afterbegin', toggleRowHtml(options));
-  return host.firstElementChild;
+  return elementsOf(html`${foreign(toggleRowHtml(options))}`)[0] ?? null;
 }
 
 interface SettingRowOptions {
@@ -220,6 +192,93 @@ export function settingSwitchRowHtml({ description = '', descriptionId = null, e
     + '</div>';
 }
 
+/** What a row template takes as control or extra: a template, or foreign markup. */
+type RowContent = unknown;
+
+interface SettingRowTemplateOptions extends Omit<SettingRowOptions, 'labelExtra' | 'control' | 'extra' | 'attrs' | 'className'> {
+  labelExtra?: RowContent;
+  control?: RowContent;
+  extra?: RowContent;
+  id?: string | null;
+  hidden?: boolean;
+}
+
+const classes = (...names: Array<string | false>) => names.filter(Boolean).join(' ');
+
+/**
+ * `settingRowHtml()` as a lit-html template, for the sheets drawn with lit: the same nodes and
+ * classes (test:settings-row-templates holds the two together). Texts are bound, so a caller
+ * passes them raw, without `esc()`. lit binds no attribute names, therefore the row takes the
+ * attributes the sheets set (`id`, `hidden`) by name instead of a map.
+ */
+export function settingRowTemplate({
+  label,
+  labelFor = null,
+  labelId = null,
+  labelExtra = nothing,
+  description = '',
+  descriptionId = null,
+  control = nothing,
+  extra = nothing,
+  stacked = false,
+  field = false,
+  id = null,
+  hidden = false,
+}: SettingRowTemplateOptions): Markup {
+  const rowClass = classes('settings-setting-row', stacked && 'settings-setting-row--stacked', 'form-row', stacked && 'form-row--stacked', field && 'form-field');
+  const name = labelFor
+    ? html`<label class="settings-setting-row__label form-row__label" id=${labelId ?? nothing} for="${labelFor}">${label}${labelExtra}</label>`
+    : html`<span class="settings-setting-row__label form-row__label" id=${labelId ?? nothing}>${label}${labelExtra}</span>`;
+  const hint = description
+    ? html`<p class="settings-setting-row__description form-row__description" id=${descriptionId ?? nothing}>${description}</p>`
+    : nothing;
+  return html`<div class="${rowClass}" id=${id ?? nothing} ?hidden=${hidden}
+    ><div class="settings-setting-row__copy form-row__copy">${name}${hint}${extra}</div
+    ><div class="settings-setting-row__control form-row__control">${control}</div
+  ></div>`;
+}
+
+interface SettingSwitchRowTemplateOptions extends Omit<ToggleRowOptions, 'control'> {
+  description?: string;
+  descriptionId?: string | null;
+  extra?: RowContent;
+}
+
+/**
+ * `settingSwitchRowHtml()` as a lit-html template. The switch itself is the shared string row
+ * (components/toggle-row.ts) and enters as foreign markup: a sheet draws it once and changes it
+ * through its properties (`checked`, `disabled`), as before.
+ */
+export function settingSwitchRowTemplate({ description = '', descriptionId = null, extra = nothing, ...toggle }: SettingSwitchRowTemplateOptions): Markup {
+  const attrs = { ...(toggle.attrs ?? {}) };
+  if (description && descriptionId && !attrs['aria-describedby']) attrs['aria-describedby'] = descriptionId;
+  return html`<div class="settings-setting-row settings-setting-row--switch"
+    >${foreign(toggleRowHtml({ ...toggle, control: 'switch', attrs }))}${description
+      ? html`<p class="settings-setting-row__description" id=${descriptionId ?? nothing}>${description}</p>`
+      : nothing}${extra}</div>`;
+}
+
+/** An option of a `<select>` that may stand under an account or provider. */
+export interface GroupedOption {
+  value: string;
+  label: string;
+  group?: string | null;
+}
+
+/** The options of a target select; neighbours with the same group share one `<optgroup>`. */
+export function groupedOptionsTemplate(options: GroupedOption[], current: string): Markup {
+  const runs: Array<{ group: string | null; options: GroupedOption[] }> = [];
+  for (const option of options) {
+    const group = option.group || null;
+    if (!runs.length || runs[runs.length - 1].group !== group) runs.push({ group, options: [] });
+    runs[runs.length - 1].options.push(option);
+  }
+  return html`${runs.map((run) => {
+    const items = run.options.map((option) => html`<option value="${option.value}" ?selected=${option.value === current}>${option.label}</option>`);
+    return run.group ? html`<optgroup label="${run.group}">${items}</optgroup>` : items;
+  })}`;
+}
+
 /**
  * ONE FILE PICKER (critique R23, D8, G6-2): the drop zone of the backup - a large label over the
  * hidden `input[type=file]`, with dropping by drag and the chosen file underneath. The native field
@@ -304,40 +363,27 @@ export function createSettingRow({ label, description, control }: {
     formControl.id = `${rowId}-control`;
   }
 
-  // The same class pairs as `settingRowHtml()` (utils/form-row.js).
-  const row = document.createElement('div');
-  row.className = 'settings-setting-row form-row';
-
-  const copy = document.createElement('div');
-  copy.className = 'settings-setting-row__copy form-row__copy';
-
-  const title = document.createElement(formControl ? 'label' : 'div') as HTMLLabelElement;
-  title.className = 'settings-setting-row__label form-row__label';
-  title.textContent = String(label ?? '');
-  if (formControl) title.htmlFor = formControl.id;
-  copy.appendChild(title);
-
-  if (description) {
-    const detail = document.createElement('p');
-    detail.id = `${rowId}-description`;
-    detail.className = 'settings-setting-row__description form-row__description';
-    detail.textContent = String(description);
-    copy.appendChild(detail);
-
-    if (formControl) {
-      const describedBy = (formControl.getAttribute('aria-describedby') ?? '')
-        .split(/\s+/)
-        .filter(Boolean);
-      if (!describedBy.includes(detail.id)) describedBy.push(detail.id);
-      formControl.setAttribute('aria-describedby', describedBy.join(' '));
-    }
+  const descriptionId = `${rowId}-description`;
+  if (description && formControl) {
+    const describedBy = (formControl.getAttribute('aria-describedby') ?? '')
+      .split(/\s+/)
+      .filter(Boolean);
+    if (!describedBy.includes(descriptionId)) describedBy.push(descriptionId);
+    formControl.setAttribute('aria-describedby', describedBy.join(' '));
   }
 
-  const controlContainer = document.createElement('div');
-  controlContainer.className = 'settings-setting-row__control form-row__control';
-  appendContent(controlContainer, control);
-
-  row.append(copy, controlContainer);
+  // The same class pairs as `settingRowHtml()` (utils/form-row.js).
+  const title = String(label ?? '');
+  const [row] = elementsOf(html`<div class="settings-setting-row form-row"
+    ><div class="settings-setting-row__copy form-row__copy"
+      >${formControl
+        ? html`<label class="settings-setting-row__label form-row__label" for="${formControl.id}">${title}</label>`
+        : html`<div class="settings-setting-row__label form-row__label">${title}</div>`
+      }${description
+        ? html`<p class="settings-setting-row__description form-row__description" id="${descriptionId}">${String(description)}</p>`
+        : nothing}</div
+    ><div class="settings-setting-row__control form-row__control">${control}</div
+  ></div>`);
   return row;
 }
 
@@ -360,44 +406,24 @@ export function createStatusSummary({
 }): HTMLElement {
   const allowedTones = new Set(['neutral', 'success', 'warning', 'danger']);
   const resolvedTone = allowedTones.has(tone) ? tone : 'neutral';
-  const summary = document.createElement('section');
-  summary.className = `settings-status-summary settings-status-summary--${resolvedTone}`;
-
-  const heading = document.createElement(level === 2 ? 'h2' : 'h3');
-  heading.className = 'settings-status-summary__title';
-  heading.textContent = String(title ?? '');
-
-  const statusText = document.createElement('p');
-  statusText.className = 'settings-status-summary__status';
-  statusText.textContent = String(status ?? '');
-
-  summary.append(heading, statusText);
-
-  if (details.length) {
-    const list = document.createElement('ul');
-    list.className = 'settings-status-summary__details';
-    for (const detail of details) {
-      const item = document.createElement('li');
-      // Details are either a string or { text, key }. The key makes a row addressable, so callers
-      // can update it later without rebuilding the card.
-      if (detail && typeof detail === 'object') {
-        item.textContent = String(detail.text ?? '');
-        if (detail.key) item.dataset.key = detail.key;
-      } else {
-        item.textContent = String(detail);
-      }
-      list.appendChild(item);
-    }
-    summary.appendChild(list);
-  }
-
-  if (action && typeof action.nodeType === 'number') {
-    const actionContainer = document.createElement('div');
-    actionContainer.className = 'settings-status-summary__action';
-    actionContainer.appendChild(action);
-    summary.appendChild(actionContainer);
-  }
-
+  const name = String(title ?? '');
+  // Details are either a string or { text, key }. The key makes a row addressable, so callers
+  // can update it later without rebuilding the card.
+  const lines = details.map((detail) => (detail && typeof detail === 'object'
+    ? { text: String(detail.text ?? ''), key: detail.key }
+    : { text: String(detail), key: undefined }));
+  const [summary] = elementsOf(html`<section class="settings-status-summary settings-status-summary--${resolvedTone}"
+    >${level === 2
+      ? html`<h2 class="settings-status-summary__title">${name}</h2>`
+      : html`<h3 class="settings-status-summary__title">${name}</h3>`
+    }<p class="settings-status-summary__status">${String(status ?? '')}</p
+    >${lines.length
+      ? html`<ul class="settings-status-summary__details">${lines.map(({ text, key }) => html`<li data-key=${key || nothing}>${text}</li>`)}</ul>`
+      : nothing
+    }${action && typeof action.nodeType === 'number'
+      ? html`<div class="settings-status-summary__action">${action}</div>`
+      : nothing
+  }</section>`);
   return summary;
 }
 
@@ -410,48 +436,27 @@ interface InfoRowOptions {
 }
 
 export function createInfoRow({ label, value, tone = null, code = false }: InfoRowOptions): HTMLDivElement {
-  const row = document.createElement('div');
-  row.className = 'settings-info-row';
-
-  const labelEl = document.createElement('span');
-  labelEl.className = 'settings-info-label';
-  labelEl.textContent = String(label ?? '');
-
-  const valueEl = document.createElement('span');
-  valueEl.className = 'settings-info-value';
-  const allowedTones = new Set(['success', 'danger', 'warning']);
-  if (tone != null && allowedTones.has(tone)) valueEl.classList.add(`settings-info-value--${tone}`);
-
+  const toned = tone != null && ['success', 'danger', 'warning'].includes(tone) ? ` settings-info-value--${tone}` : '';
   const maybeNode = value as { nodeType?: unknown } | null;
-  if (maybeNode != null && typeof maybeNode === 'object' && typeof maybeNode.nodeType === 'number') {
-    valueEl.appendChild(value as Node);
-  } else if (code) {
-    const codeEl = document.createElement('code');
-    codeEl.textContent = String(value ?? '');
-    valueEl.appendChild(codeEl);
-  } else {
-    valueEl.textContent = String(value ?? '');
-  }
-
-  row.append(labelEl, valueEl);
-  return row;
+  const isNode = maybeNode != null && typeof maybeNode === 'object' && typeof maybeNode.nodeType === 'number';
+  const text = String(value ?? '');
+  const shown = isNode ? value as Node : code ? html`<code>${text}</code>` : text;
+  const [row] = elementsOf(html`<div class="settings-info-row"
+    ><span class="settings-info-label">${String(label ?? '')}</span
+    ><span class="settings-info-value${toned}">${shown}</span
+  ></div>`);
+  return row as HTMLDivElement;
 }
 
 export function createInfoList(rows: Array<InfoRowOptions | Node | null | undefined> = []): HTMLElement {
-  const grid = document.createElement('div');
-  grid.className = 'settings-info-grid';
-  for (const row of rows) {
-    if (row == null) continue;
-    grid.appendChild(typeof (row as Node).nodeType === 'number' ? (row as Node) : createInfoRow(row as InfoRowOptions));
-  }
+  const [grid] = elementsOf(html`<div class="settings-info-grid">${rows
+    .filter((row) => row != null)
+    .map((row) => (typeof (row as Node).nodeType === 'number' ? row as Node : createInfoRow(row as InfoRowOptions)))}</div>`);
   return grid;
 }
 
 export function createInlineError(message: string | null | undefined): HTMLElement {
-  const error = document.createElement('p');
-  error.className = 'settings-inline-error';
-  error.setAttribute('role', 'alert');
-  error.textContent = String(message ?? '');
+  const [error] = elementsOf(html`<p class="settings-inline-error" role="alert">${String(message ?? '')}</p>`);
   return error;
 }
 
@@ -459,15 +464,9 @@ export function createRetryState({ message, onRetry }: {
   message: string | null | undefined;
   onRetry?: () => unknown;
 }): HTMLElement {
-  const state = document.createElement('div');
-  state.className = 'settings-retry-state';
-  state.appendChild(createInlineError(message));
-
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.className = 'btn btn--secondary settings-retry-state__button';
-  button.textContent = t('settings.retry');
-  button.addEventListener('click', async () => {
+  const retry = async (event: Event) => {
+    // `currentTarget` is gone after the first await.
+    const button = event.currentTarget as HTMLButtonElement;
     button.disabled = true;
     try {
       await onRetry?.();
@@ -476,9 +475,11 @@ export function createRetryState({ message, onRetry }: {
     } finally {
       button.disabled = false;
     }
-  });
-
-  state.appendChild(button);
+  };
+  const [state] = elementsOf(html`<div class="settings-retry-state"
+    >${createInlineError(message)
+    }<button type="button" class="btn btn--secondary settings-retry-state__button" @click=${retry}>${t('settings.retry')}</button
+  ></div>`);
   return state;
 }
 

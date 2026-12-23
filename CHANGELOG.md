@@ -19,6 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (#3481). In the week and day view the shift band stood on the right and the free space for it on
   the left, so the event lay on the band and the shift could not be tapped. Events that overlap each
   other now also start on the right in these two languages.
+- **Removing or postponing the end date of a recurring budget entry no longer fills the months in
+  between** (#3556). If the old end date was already past, opening those months afterwards created
+  payments there and changed closed months and account balances. They now stay empty, also when the
+  new end date is past as well; from today on the series continues as usual.
 - **The price summary under a shopping list no longer leaves a separator dot at a line end**
   (#3277). On a phone the line wraps, and a dot stayed behind or started the next line. The
   three amounts are now set apart by space alone.

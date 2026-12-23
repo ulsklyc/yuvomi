@@ -49,7 +49,7 @@ export const NARROW = { ...DESKTOP, width: 900 };
  */
 export async function openSettingsPage(harness, { device = 'desktop', locale = 'de' } = {}) {
   // The frame's layout (split threshold, sticky head) needs the app's sheets and
-  // the page's own, which the router adds per route (router.js, `/styles/<module>.css`):
+  // the page's own, which the router adds per route (shell/router/page-style.ts, `/styles/<module>.css`):
   // without settings.css the sidebar never hides and a phone draws the split.
   const styles = [...await appStylesheets(harness.baseUrl), '/styles/settings.css'];
   const components = await openComponentPage(harness, { device, locale, styles });
@@ -229,7 +229,7 @@ async function appStylesheets(baseUrl) {
 }
 
 /** What a custom property of the app resolves to where it is used, e.g. '--color-accent' as a colour. */
-/** @param {Awaited<ReturnType<typeof openSettingsPage>>} frame @param {'color' | 'fontSize' | 'width'} property @param {string} token */
+/** @param {Awaited<ReturnType<typeof openSettingsPage>>} frame @param {'color' | 'fontSize' | 'width' | 'backgroundColor' | 'transitionDuration'} property @param {string} token */
 export function tokenValue(frame, property, token) {
   return frame.page.evaluate((prop, name) => {
     const probe = document.createElement('span');

@@ -232,6 +232,7 @@ jobs:
           npm run --ignore-scripts test:passkey-card-browser       # focus and status line of the passkey card
           npm run --ignore-scripts test:quick-links-browser        # the quick-links manager
           npm run --ignore-scripts test:router-shell-browser       # the shell the router draws around a page
+          npm run --ignore-scripts test:settings-components-browser # the builders the settings sheets draw with
           npm run --ignore-scripts test:settings-loading-browser   # a settings sheet while it comes
           npm run --ignore-scripts test:settings-account-browser   # a settings sheet: the account
           npm run --ignore-scripts test:settings-appearance-browser   # settings sheets: appearance and this device

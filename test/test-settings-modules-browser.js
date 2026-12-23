@@ -178,7 +178,7 @@ test('a subscription is synced, renamed and removed from its row; a removal asks
   assert.ok((await sheet.see(ROW)).text.includes('Feiertage <b>'), 'the name is text');
   const buttons = await sheet.page.$$eval(`${ROW} button`, (all) => all.map((b) => b.getAttribute('aria-label') ?? b.textContent?.trim()));
   assert.deepEqual(buttons, [await sheet.t('settings.ics.actions.syncNamed', { name: HOLIDAYS.name }), await sheet.t('common.editNamed', { name: HOLIDAYS.name }), await sheet.t('common.deleteNamed', { name: HOLIDAYS.name })]);
-  const action = (/** @type {number} */ n) => sheet.page.$$eval(`${ROW} button`, (all, i) => /** @type {HTMLElement} */ (all[i]).click(), n);
+  const action = (/** @type {number} */ n) => sheet.click(`${ROW} button`, n);
   sheet.answer('POST /calendar/subscriptions/4/sync', { data: { ...HOLIDAYS, last_sync: '2026-10-01T10:00:00Z' } });
   await action(0);
   assert.deepEqual(await sheet.toast(), ['success', await sheet.t('settings.ics.syncedToast')]);
@@ -213,7 +213,7 @@ test('a subscription is synced, renamed and removed from its row; a removal asks
 
 test('a late answer to an edit closes its own dialog, not the one that is open by then (#1997)', async () => {
   await openSubscriptions([HOLIDAYS]);
-  await sheet.page.$$eval(`${ROW} button`, (all) => /** @type {HTMLElement} */ (all[1]).click());
+  await sheet.click(`${ROW} button`, 1);
   await sheet.until('the dialog opens', () => document.querySelector('dialog[open] #ics-edit-form'));
   sheet.answer('PATCH /calendar/subscriptions/4', { data: HOLIDAYS });
   await sheet.hold('/calendar/subscriptions/4');
@@ -298,7 +298,7 @@ test('a feed is one switch until it is on; switching it off and a new address as
 
   sheet.takeWrites();
   const regenerate = await sheet.t('settings.feedExportRegenerate');
-  await sheet.page.$$eval(`${HOST} button`, (all, text) => /** @type {HTMLElement} */ (all.find((b) => b.textContent?.trim() === text)).click(), regenerate);
+  await sheet.click(`${HOST} button`, regenerate);
   assert.ok((await sheet.answerQuestion(false)).includes(await sheet.t('settings.feedExportRegenerateConfirmDetail')));
   await sheet.click(toggle);
   assert.ok((await sheet.answerQuestion(false)).includes(await sheet.t('settings.feedExportDisableConfirmDetail')));
@@ -361,7 +361,7 @@ test('a feed that cannot be copied is selected instead, and one that does not lo
   sheet.answer('GET /calendar/feed', { data: { url: FEED } });
   await open(CALENDAR);
   const copy = await sheet.t('settings.feedExportCopy');
-  const press = () => sheet.page.$$eval('#settings-section-personal-feeds button', (all, text) => /** @type {HTMLElement} */ (all.find((b) => b.textContent?.trim() === text)).click(), copy);
+  const press = () => sheet.click('#settings-section-personal-feeds button', copy);
   await sheet.page.evaluate(() => {
     const win = /** @type {any} */ (window);
     win.__copied = [];
@@ -1006,4 +1006,63 @@ test('a saved channel keeps its secret, is tested and removed; a private target 
   await sheet.answerQuestion(true);
   await sheet.says('#notification-channel-status', await sheet.t('settings.notificationChannelDeleted'));
   assert.equal(await sheet.see(CHANNEL), null);
+});
+
+// ------------------------------------------------------------------ the hands of the harness
+
+test('click, fill, choose and submit act on the element that stands, on a sheet that redraws all the time', async () => {
+  // A sheet may redraw a list after it said "saved". Finding an element and acting on it in
+  // two steps then acts on one that has left: no handler of the sheet hears it, no form sends.
+  await sheet.page.evaluate(() => {
+    const host = document.createElement('div');
+    host.id = 'redrawn';
+    document.body.append(host);
+    /** @type {string[]} */
+    const heard = /** @type {any} */ (window).__heardByHost = [];
+    for (const type of ['click', 'input', 'change', 'submit']) {
+      host.addEventListener(type, (event) => {
+        if (type === 'submit') event.preventDefault();
+        const el = /** @type {HTMLInputElement} */ (event.target);
+        heard.push(`${type} ${el.localName} ${el.value ?? ''}`.trim());
+      });
+    }
+    const draw = () => {
+      const form = document.createElement('form');
+      const [field, choice, plain, send] = ['input', 'select', 'button', 'button'].map((tag) => document.createElement(tag));
+      choice.append(new Option('A', 'a'), new Option('B', 'b'));
+      Object.assign(plain, { type: 'button', value: 'plain', textContent: 'Press' });
+      Object.assign(send, { type: 'submit', value: 'send' });
+      form.append(field, choice, plain, send);
+      host.replaceChildren(form);
+    };
+    // One redraw per turn of the page: one falls between any two steps of the test.
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = () => { if (host.isConnected) { draw(); port2.postMessage(0); } };
+    draw();
+    port2.postMessage(0);
+  });
+  const heard = () => sheet.page.evaluate(() => /** @type {any} */ (window).__heardByHost.splice(0));
+  try {
+    await sheet.fill('#redrawn input', 'Text');
+    assert.deepEqual(await heard(), ['input input Text', 'change input Text']);
+    await sheet.choose('#redrawn select', 'b');
+    assert.deepEqual(await heard(), ['input select b', 'change select b']);
+    await sheet.click('#redrawn button');
+    assert.deepEqual(await heard(), ['click button plain']);
+    await sheet.click('#redrawn button', 1);
+    assert.deepEqual(await heard(), ['click button send', 'submit form']);
+    await sheet.click('#redrawn button', 'Press');
+    assert.deepEqual(await heard(), ['click button plain']);
+    await sheet.submit('#redrawn form');
+    assert.deepEqual(await heard(), ['click button send', 'submit form']);
+
+    await assert.rejects(sheet.click('#redrawn a'), /no element for #redrawn a/);
+    await assert.rejects(sheet.click('#redrawn button', 'Pres'), /no element for #redrawn button \(Pres\)/);
+    await assert.rejects(sheet.fill('#redrawn textarea', 'x'), /no element for #redrawn textarea/);
+    await assert.rejects(sheet.submit('#redrawn fieldset'), /no element for #redrawn fieldset/);
+    await assert.rejects(sheet.choose('#redrawn select', 'c'), /offers no "c"/);
+    assert.deepEqual(await heard(), [], 'a value the select lacks changes nothing');
+  } finally {
+    await sheet.page.evaluate(() => document.getElementById('redrawn')?.remove());
+  }
 });
