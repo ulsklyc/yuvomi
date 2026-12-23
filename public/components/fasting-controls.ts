@@ -3,7 +3,7 @@ import { api } from '/api.js';
 import { t, formatTime } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
 import { esc } from '/utils/html.ts';
-import { openModal, closeModal, confirmModal, refocusAfterRender, captureModalContext, isModalContextCurrent, reportFieldErrors, constraintErrors } from '/components/modal.js';
+import { openModal, closeModal, confirmModal, refocusAfterRender, beginModalOpen, captureModalContext, isModalContextCurrent, reportFieldErrors, constraintErrors } from '/components/modal.js';
 import { FASTING_PRESETS, normalizeGoalHours, fastingDisplayModel, fastingNotificationAvailability, fastingServerDate, fastingServerClock, formatFastingClock } from '/utils/health-fasting.ts';
 import { wallTimeValue, wallTimeInstant, wallTimeCandidates } from '/shared/timezone.ts';
 import { moduleAccess } from '/permissions.ts';
@@ -142,7 +142,7 @@ export function wireFastingPreferences(root: HTMLElement, initial: FastingSettin
   async function save(patch: FastingSettings) {
     if (pending) return;
     const focused = document.activeElement as HTMLElement | null;
-    const context = captureModalContext();
+    const { signal: place } = captureModalContext();
     const focusSelector = focused?.id ? `#${CSS.escape(focused.id)}` : focused?.hasAttribute('data-fasting-preset') ? `[data-fasting-preset="${CSS.escape(focused.dataset.fastingPreset as string)}"]` : focused?.hasAttribute('data-fasting-remind-goal') ? '[data-fasting-remind-goal]' : focused?.hasAttribute('data-fasting-remind-next') ? '[data-fasting-remind-next]' : null;
     pending = true;
     // Den Fokus erst NACH dem Freigeben zurueckgeben: ein gesperrter Knopf
@@ -166,7 +166,7 @@ export function wireFastingPreferences(root: HTMLElement, initial: FastingSettin
         const savedStatus = savedRoot.querySelector('[data-fasting-preferences-status]');
         if (savedStatus) savedStatus.textContent = t('settings.feedExportSaved');
         const focusUnchanged = document.activeElement === focused || document.activeElement === document.body;
-        if (restoreFocus && focusUnchanged && focusSelector && isModalContextCurrent(context)) refocus = savedRoot.querySelector<HTMLElement>(focusSelector);
+        if (restoreFocus && focusUnchanged && focusSelector && !place.aborted) refocus = savedRoot.querySelector<HTMLElement>(focusSelector);
       }
     } catch (error) {
       if (status) status.textContent = fastingError(error);
@@ -223,9 +223,9 @@ export function wireFastingPreferences(root: HTMLElement, initial: FastingSettin
 /** Reads acknowledgement from the server so all entry points share the same gate. */
 export async function startFasting() {
   requireFastingWrite();
-  const context = captureModalContext();
+  const wish = beginModalOpen();
   const state = (await api.get('/health/fasting/state')).data;
-  if (!isModalContextCurrent(context)) return false;
+  if (wish.aborted) return false;
   if (!state.acknowledged && !await confirmModal(t('health.fasting.safetyTitle'), {
     detail: t('health.fasting.safetyDialog'), confirmLabel: t('common.confirm'),
   })) return false;
@@ -239,10 +239,10 @@ export async function startFasting() {
 
 export async function openFastingCreator(refresh: Refresh, completed = false) {
   requireFastingWrite();
-  const context = captureModalContext();
+  const wish = beginModalOpen();
   const state = (await api.get('/health/fasting/state')).data;
   const visibility = (await api.get('/health/visibility-defaults')).data.defaults.fasting;
-  if (!isModalContextCurrent(context)) return;
+  if (wish.aborted) return;
   if (!state.acknowledged && !await confirmModal(t('health.fasting.safetyTitle'), {
     detail: t('health.fasting.safetyDialog'), confirmLabel: t('common.confirm'),
   })) return;
