@@ -10,7 +10,7 @@ import { errorSentence } from '/utils/friendly-error.ts';
 import { parseAmountInput } from '/utils/money.ts';
 import { amountFieldError } from '/utils/amount-field.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
-import type { bindDocumentAttachField } from '/components/document-attach.js';
+import type { bindDocumentAttachField } from '/components/document-attach.ts';
 import { draw } from '/utils/lit-draw.ts';
 import { showToast } from '/utils/toast-show.ts';
 import { inventoryState } from '../state.ts';
@@ -20,7 +20,7 @@ import { renderList, updateAttentionBadge, applyGone } from '../views/list.ts';
 import { collectTrackedDates } from './tracked-dates.ts';
 import type { InventoryItem, PickedBooking } from '../types.ts';
 
-/** The attachment field of the form (components/document-attach.js#bindDocumentAttachField). */
+/** The attachment field of the form (components/document-attach.ts#bindDocumentAttachField). */
 type AttachmentField = NonNullable<ReturnType<typeof bindDocumentAttachField>>;
 
 /** The value of a field of the form. */

@@ -13,7 +13,7 @@ import {
   constraintErrors,
 } from '/components/modal.js';
 import { t } from '/i18n.js';
-import { getSelectedUserIds } from '/components/user-multi-select.js';
+import { getSelectedUserIds } from '/components/user-multi-select.ts';
 import { maxUploadBytes } from '/utils/upload-limit.ts';
 import { isGone } from '/utils/friendly-error.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';

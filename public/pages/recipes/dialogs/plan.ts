@@ -12,7 +12,7 @@ import { normalizeRecipeMealTypes, RECIPE_MEAL_TYPE_KEYS } from '/shared/recipe-
 import { mealPayloadFromRecipe } from '/utils/recipe-to-meal.ts';
 import { scaledIngredients } from '/utils/scale-quantity.ts';
 import { todayKey } from '/shared/date.ts';
-import '/components/datepicker.js';
+import '/components/datepicker/index.ts';
 import { mayPlanRecipe } from '../access.ts';
 import { mealTypeOptions } from '../data.ts';
 import { chosenFactor, recipesMod } from '../state.ts';

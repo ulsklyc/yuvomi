@@ -24,6 +24,58 @@ import { withChosenPeople } from '/utils/people-picker.ts';
 
 export type FamilyUser = { id: number; display_name: string };
 
+// What the family sheet (settings/pages/admin-family.ts) reads from the server.
+export type AvatarFields = {
+  display_name?: string | null;
+  avatar_color?: string | null;
+  avatar_data?: string | null;
+};
+
+export type FamilyMember = AvatarFields & {
+  id: number;
+  display_name: string;
+  username?: string | null;
+  role?: string | null;
+  family_role?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  birth_date?: string | null;
+  birth_year_unknown?: boolean | number;
+  sso_only?: boolean | null;
+  is_worker?: boolean | number;
+  is_household_member?: boolean | number;
+  deactivated_at?: string | null;
+  sort_order?: number | null;
+  homeassistant_user_id?: string | null;
+};
+
+export type FamilyInvite = {
+  id: number;
+  family_role?: string | null;
+  display_name?: string | null;
+  username?: string | null;
+  email?: string | null;
+  role?: string | null;
+  expires_at?: string | null;
+};
+
+type PermissionCatalogEntry = { key: string; labelKey: string; default?: string };
+
+export type PermissionCatalog = {
+  modules?: PermissionCatalogEntry[];
+  capabilities?: PermissionCatalogEntry[];
+  defaults?: { capability?: string };
+  invitePresets?: { restrictedModules?: string[] };
+};
+
+export type RoleProfile = {
+  modules?: Record<string, string>;
+  capabilities?: Record<string, string>;
+};
+
+type TwoFactorMember = { enabled?: boolean; display_name?: string };
+export type TwoFactorOverview = { required?: boolean; data: TwoFactorMember[] };
+
 let cachedMembers: FamilyUser[] | null = null;
 let cachedDirectory: FamilyUser[] | null = null;
 

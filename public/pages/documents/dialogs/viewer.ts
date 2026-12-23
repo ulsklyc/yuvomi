@@ -16,7 +16,7 @@ import { installPopoverMenus, popoverMenuHtml } from '/utils/popover-menu.ts';
 import { documentStorageBackend } from '/utils/document-thumbs.ts';
 import { readRowHtml } from '/utils/read-row.ts';
 import { DOCUMENT_DEFAULT_VISIBILITY, folderRepeatsCategory } from '/utils/document-facets.ts';
-import { openPaperlessTags } from '/components/paperless-tags.js';
+import { openPaperlessTags } from '/components/paperless-tags.ts';
 import { docState, docHooks, state } from '../state.ts';
 import { mayManage } from '../access.ts';
 import { categoryLabels, CATEGORY_ICONS, formatFileSize, SHARE_NOTE_KEYS } from '../common.ts';

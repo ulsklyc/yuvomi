@@ -523,7 +523,7 @@ test('die Haushaltszone wird beim Laden und beim Umstellen gespiegelt', () => {
   assert.match(router, /addEventListener\('timezone-changed'/,
     'router.js zeichnet nach einem Zonenwechsel nicht neu');
 
-  const settings = SOURCES.find((s) => s.rel === path.join('settings', 'pages', 'personal-appearance.js')).text;
+  const settings = SOURCES.find((s) => s.rel === path.join('settings', 'pages', 'personal-appearance.ts')).text;
   assert.match(settings, /setDisplayTimeZone\(/, 'die Settings-Seite spiegelt die Zone nicht');
   assert.match(settings, /dispatchEvent\(new CustomEvent\('timezone-changed'/,
     'ein Zonenwechsel loest kein Neuzeichnen aus');

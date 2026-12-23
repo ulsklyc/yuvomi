@@ -27,7 +27,7 @@ globalThis.__apiStub = {
   patch: (path, body) => { patches.push({ path, body }); return patchResult(path, body); },
 };
 
-const page = await import('../public/settings/pages/admin-displays.js');
+const page = await import('../public/settings/pages/admin-displays.ts');
 
 function makeToggle({ id = '7', name = 'Kitchen', checked = true } = {}) {
   return { checked, disabled: false, dataset: { displayScreensaver: id, name } };
@@ -79,7 +79,7 @@ test('the real page wires the switch to the list', async () => {
     insertAdjacentHTML() {},
     querySelector: (selector) => nodes[selector] ?? null,
   };
-  await page.render(container);
+  await page.render(/** @type {any} */ (container));
   assert.equal(list.handlers.change?.length, 1, 'render() binds exactly one change handler on the list');
 
   patches.length = 0;

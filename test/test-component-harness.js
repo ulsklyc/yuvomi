@@ -171,7 +171,7 @@ test('markup in a name and a javascript: URL render as text: no element, no scri
 
 // --------------------------------------------------------
 // sortable.js (#3325): a caller that gives makeSortable() no `draggable` -
-// category-manager.js's own top-level `.cat-list` is one of three - must
+// category-manager.ts's own top-level `.cat-list` is one of three - must
 // still be able to drag. A present-but-`undefined` option key replaces
 // SortableJS' own default instead of leaving it unset, so a Node-context
 // test that stubs makeSortable() entirely (as the rest of this suite's
@@ -196,7 +196,7 @@ async function openCategoryManager() {
     });
   });
   await components.page.waitForSelector('.cat-list .cat-row');
-  // _wireSortableIn() (category-manager.js) starts makeSortable() without
+  // _wireSortableIn() (category-manager.ts) starts makeSortable() without
   // awaiting its lazy import - on a cold vendor module the rows can render
   // before SortableJS is attached, so the drag below would land on nothing.
   const list = await components.page.$('.cat-list');

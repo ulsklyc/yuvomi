@@ -490,7 +490,7 @@ test('die installierte App rechnet ihre Hoehe passend zur Statusleiste (#2417, #
  *
  * Der Leser ist `moduleSpecifiers()` aus source-text.js - derselbe, mit dem
  * test-sw-precache.js den Modulgraph liest. Dort kannte eine eigene Kopie nur
- * einfache Anfuehrungszeichen und sah documents-storage.js als importfrei.
+ * einfache Anfuehrungszeichen und sah documents-storage.ts als importfrei.
  * HTML-Kommentare schneidet `withoutHtmlComments()` von dort; ein Kommentar,
  * der nicht geschlossen wird, gilt wie im Browser bis zum Dateiende.
  */
@@ -505,10 +505,38 @@ function scriptEntries(html) {
   }));
 }
 
+const { dependencies, devDependencies } = JSON.parse(read('package.json'));
+const DEPENDENCIES = { ...dependencies, ...devDependencies };
+
+/**
+ * Die Datei eines Pakets, die der Build fuer einen nackten Specifier nimmt: der
+ * `exports`-Eintrag des Pakets fuer den Browser, ohne die Entwicklungsfassung.
+ * `null` fuer alles, was package.json nicht nennt (gebuendelter Fremdcode steht
+ * dort unter devDependencies) oder das
+ * Paket nicht freigibt - das bleibt ein unaufgeloester Rest.
+ * @param {string} spec
+ * @returns {string | null}
+ */
+function packageFile(spec) {
+  const [, name, sub] = spec.match(/^((?:@[^/]+\/)?[^/]+)(?:\/(.+))?$/) ?? [];
+  if (!name || !Object.hasOwn(DEPENDENCIES, name)) return null;
+  const entry = JSON.parse(read(`node_modules/${name}/package.json`)).exports?.[sub ? `./${sub}` : '.'];
+  const target = typeof entry === 'string' ? entry : entry?.browser?.default ?? entry?.default;
+  return typeof target === 'string' ? posix.join('/node_modules', name, target) : null;
+}
+
+/**
+ * Wo ein Pfad des Startgraphen auf der Platte liegt: unter public/ oder in einem Paket.
+ * @param {string} path
+ */
+const startupUrl = (path) => new URL(path.replace(/^\//, ''), path.startsWith('/node_modules/') ? REPO : PUBLIC);
+
 /**
  * Was vor dem ersten Bild laeuft: jedes Skript aus index.html (klassisch und als
  * Modul) und transitiv alles, was die Module statisch importieren. modulepreload
- * zaehlt nicht - es laedt, fuehrt aber nichts aus.
+ * zaehlt nicht - es laedt, fuehrt aber nichts aus. Fremdcode aus einem Paket
+ * gehoert dazu (lit-html, seit der Datepicker damit zeichnet): er laeuft auf
+ * demselben alten Browser.
  */
 function startupFiles() {
   const entries = scriptEntries(read('public/index.html'));
@@ -522,14 +550,12 @@ function startupFiles() {
   }
   while (queue.length) {
     const current = queue.shift();
-    const file = new URL(current.replace(/^\//, ''), PUBLIC);
+    const file = startupUrl(current);
     if (!existsSync(file)) { unresolved.push(`${current} existiert nicht`); continue; }
     for (const spec of staticImports(readFileSync(file, 'utf8'))) {
-      if (!spec.startsWith('/') && !spec.startsWith('.')) {
-        unresolved.push(`${current}: nackter Specifier '${spec}'`);
-        continue;
-      }
-      const dep = spec.startsWith('/') ? spec : posix.resolve(posix.dirname(current), spec);
+      const bare = !spec.startsWith('/') && !spec.startsWith('.');
+      const dep = bare ? packageFile(spec) : posix.resolve(posix.dirname(current), spec);
+      if (!dep) { unresolved.push(`${current}: nackter Specifier '${spec}'`); continue; }
       if (files.has(dep)) continue;
       files.set(dep, current);
       queue.push(dep);
@@ -730,7 +756,7 @@ function startupSources() {
   const sources = [...files].map(([path, via]) => ({
     path,
     via,
-    source: readFileSync(new URL(path.replace(/^\//, ''), PUBLIC), 'utf8'),
+    source: readFileSync(startupUrl(path), 'utf8'),
   }));
   return { files, unresolved, sources };
 }
@@ -740,7 +766,8 @@ test('der Startpfad ruft keine API, die neuer ist als die Mindestversion (#1276,
   assert.deepEqual(unresolved, [], 'Der Startpfad liess sich nicht vollstaendig aufloesen');
   // Reichweiten-Nachweis an den Dateien, um die es geht: der Router, der den
   // Start fuehrt, und i18n.js, in dem der Fehler von #1276 stand.
-  for (const must of ['/router.js', '/i18n.js', '/api.js', '/theme-init.js', '/lang-init.js']) {
+  // Dazu das Paket, mit dem der Datepicker der Shell zeichnet.
+  for (const must of ['/router.js', '/i18n.js', '/api.js', '/theme-init.js', '/lang-init.js', '/node_modules/lit-html/lit-html.js']) {
     assert.ok(files.has(must), `Reichweiten-Nachweis: ${must} fehlt im Startpfad - greift der Leser noch?`);
   }
 
@@ -762,6 +789,20 @@ test('der Startpfad ruft keine API, die neuer ist als die Mindestversion (#1276,
   const stale = STARTUP_EXCEPTIONS.filter((ex) => !matchedExceptions.has(ex));
   assert.deepEqual(stale.map((ex) => `${ex.path}: ${ex.api}`), [],
     'Diese Ausnahme trifft keinen Aufruf mehr - aus STARTUP_EXCEPTIONS streichen');
+});
+
+test('ein Paket im Startpfad traegt keine Syntax, die neuer ist als die Mindestversion', () => {
+  // Teil 3 liest nur public/. Den Lookbehind senkt auch der Build nicht.
+  const packages = startupSources().sources.filter(({ path }) => path.startsWith('/node_modules/'));
+  assert.ok(packages.length >= 1, 'Reichweiten-Nachweis: kein Paket im Startpfad gelesen');
+  assert.deepEqual(packages.flatMap(({ path, source }) => syntaxHits(source).map((hit) => `${path}: ${hit.rule.syntax}`)), []);
+});
+
+test('Leser: ein nackter Specifier fuehrt zur Browserfassung des Pakets, ein fremder nirgendwohin', () => {
+  assert.equal(packageFile('lit-html'), '/node_modules/lit-html/lit-html.js');
+  assert.equal(packageFile('lit-html/directives/repeat.js'), '/node_modules/lit-html/directives/repeat.js');
+  assert.equal(packageFile('lit-html/nirgends.js'), null, 'nicht im exports-Eintrag');
+  assert.equal(packageFile('left-pad'), null, 'nicht in package.json');
 });
 
 test('die Ausnahmen des Startpfads haben ihren Anlass noch', () => {

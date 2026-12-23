@@ -60,7 +60,7 @@ const REASON_KEYS: Record<string, string> = Object.freeze({
   // the replace prompt. The sentence here says what to do in order to install
   // after all; for the delete toast see DELETE_REASON_KEYS.
   not_web_installed: 'settings.installModuleErrorNotWebInstalled',
-  // Only on delete (modules-active.js, deleteErrorText). The page does not offer
+  // Only on delete (modules-active.ts, deleteErrorText). The page does not offer
   // `bad_id` and `not_web_installed` in the first place (isDeletableModule); should
   // they arrive anyway, e.g. from an older open page, they must be readable.
   not_found: 'settings.moduleDeleteErrorNotFound',
@@ -110,7 +110,7 @@ function errorText(error: ApiError, keys: Record<string, string>): string {
  * installing). Known `reason` values are localized; `bad_manifest` adds the
  * reason from the loader (English, but concrete: which field is missing). Unknown
  * ones get the app's sentence (#1909), never the server's text. Exported for the
- * tests and for modules-active.js.
+ * tests and for modules-active.ts.
  */
 export function installErrorText(error: unknown): string {
   return errorText(error as ApiError, REASON_KEYS);

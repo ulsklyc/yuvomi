@@ -5,6 +5,7 @@
  * Part of the split expenses page; the entry and the order of the parts: split-expenses/index.ts.
  */
 
+import type { LinkedAttachment } from '/components/document-attach.ts';
 import type { wirePageSearch } from '/utils/page-search.ts';
 import type { wireTablist } from '/utils/tablist.ts';
 
@@ -81,9 +82,8 @@ export interface ExpenseSplit {
 }
 
 /** A document attached to an expense. */
-interface ExpenseAttachment {
+interface ExpenseAttachment extends LinkedAttachment {
   id: number;
-  [key: string]: unknown;
 }
 
 /** An expense of a group (/groups/:id/expenses). */

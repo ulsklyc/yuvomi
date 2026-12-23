@@ -70,13 +70,13 @@ test('die geteilte Chip-Vokabel steht EINMAL, in filter-chip.css', () => {
 // --------------------------------------------------------
 
 test('Upload-Ziel nutzt die lesbare gemeinsame Formularsteuerung', () => {
-  const storageSettings = read('../public/settings/pages/documents-storage.js');
+  const storageSettings = read('../public/settings/pages/documents-storage.ts');
   assert.match(storageSettings, /select\.className\s*=\s*(['"])form-input\1/);
   assert.doesNotMatch(storageSettings, /select\.className\s*=\s*(['"])form-select\1/);
 });
 
 test('nicht konfigurierte Upload-Ziele sind nicht auswählbar', () => {
-  const storageSettings = read('../public/settings/pages/documents-storage.js');
+  const storageSettings = read('../public/settings/pages/documents-storage.ts');
   assert.match(storageSettings, /const availableBackends\s*=\s*new Set\(\[(['"])local\1\]\)/);
   assert.match(storageSettings, /data\.enabled\s*&&\s*data\.configured/);
   assert.match(storageSettings, /drive\.configured\s*&&\s*drive\.connected/);
@@ -84,7 +84,7 @@ test('nicht konfigurierte Upload-Ziele sind nicht auswählbar', () => {
 });
 
 test('R24 D4: der Auswahl-Dialog der Belege sperrt "Uebernehmen" nicht, ohne Wahl sagt er, was fehlt', () => {
-  const attach = read('../public/components/document-attach.js');
+  const attach = read('../public/components/document-attach.ts');
   assert.match(attach, /<button class="btn btn--primary" type="button" data-picker-confirm>/, 'nie gesperrt');
   assert.doesNotMatch(attach, /confirmEl\.disabled/);
   assert.match(attach, /if \(!selected\.size\) \{\s*reasonEl\.textContent = t\('documentAttach\.pickNone'\);\s*reasonEl\.hidden = false;/);
@@ -768,8 +768,8 @@ test('die andere Ansicht der leeren Suche ist in jeder Sprache benannt', () => {
 test('jede Ablage sagt auf Touch "tippen" statt "ablegen" - zwei Fassungen, eine Medienabfrage (Critique R21)', () => {
   const sites = [
     ['../public/pages/calendar/event-form.ts', 'documents.dropzoneTitle'],
-    ['../public/settings/pages/admin-backup.js', 'settings.backupDropzoneTitle'],
-    ['../public/settings/pages/modules-install.js', 'settings.installModuleDropzoneTitle'],
+    ['../public/settings/pages/admin-backup.ts', 'settings.backupDropzoneTitle'],
+    ['../public/settings/pages/modules-install.ts', 'settings.installModuleDropzoneTitle'],
   ];
   for (const [file, key] of sites) {
     const src = read(file);
