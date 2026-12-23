@@ -262,7 +262,7 @@ test('parsePermissionGroup trennt am ersten Doppelpunkt, nicht an allen (#1009)'
 
 test('die Rechtematrix zerlegt dataset.group nicht mehr selbst (#1009)', () => {
   const src = fs.readFileSync(
-    new URL('../public/settings/pages/admin-permissions.js', import.meta.url),
+    new URL('../public/settings/pages/admin-permissions.ts', import.meta.url),
     'utf8',
   );
 

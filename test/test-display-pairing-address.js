@@ -21,7 +21,7 @@ import { routerSource } from './page-files.js';
 globalThis.window = { location: { origin: 'https://family.example' } };
 globalThis.__apiStub = { get: async () => ({ data: [] }) };
 
-const page = await import('../public/settings/pages/admin-displays.js');
+const page = await import('../public/settings/pages/admin-displays.ts');
 
 async function pageHtml() {
   let html = '';
@@ -30,7 +30,7 @@ async function pageHtml() {
     insertAdjacentHTML(_where, chunk) { html += chunk; },
     querySelector: () => null,
   };
-  await page.render(container);
+  await page.render(/** @type {any} */ (container));
   return html;
 }
 

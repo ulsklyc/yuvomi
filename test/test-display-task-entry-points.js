@@ -211,7 +211,7 @@ test('kein Abhak-Zeichen animiert aus dem Stylesheet heraus', () => {
 // #1808: der Hinweis in den Einstellungen zaehlt die Bereiche auf
 // --------------------------------------------------------
 test('der Bereichssatz entsteht aus der Liste des Servers, in der Sprache der App verbunden', async () => {
-  const { __test: seite } = await import('../public/settings/pages/admin-displays.js');
+  const { __test: seite } = await import('../public/settings/pages/admin-displays.ts');
   const vorher = globalThis.__locale;
   try {
     // Der i18n-Stub gibt Schluessel zurueck: sichtbar wird also, WELCHE Namen

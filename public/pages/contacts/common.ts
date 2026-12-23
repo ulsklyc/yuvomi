@@ -159,6 +159,17 @@ export function emailsLockedFor(contact: Contact | null | undefined) {
   return Number(state.user?.id) !== Number(contact.family_user_id);
 }
 
+/**
+ * Gehoert dieser Kontakt einem AKTIVEN Haushaltsmitglied? Dann laesst er sich
+ * hier nicht loeschen, der Server weist es mit 403 ab. Der Kontakt eines
+ * deaktivierten Kontos ist loeschbar wie jeder andere (#3402). Fehlt das Feld,
+ * gilt der Kontakt als geschuetzt.
+ */
+export function isMemberContact(contact: Contact) {
+  if (!contact.family_user_id) return false;
+  return contact.family_active == null || Boolean(contact.family_active);
+}
+
 /** Kontakt zu einer ID aus Adresse oder Markup (dort ist sie ein String). */
 export function contactById(id: string | number | null | undefined) {
   const n = parseInt(String(id), 10);

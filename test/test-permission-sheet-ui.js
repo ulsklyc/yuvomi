@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { capabilityDeviationHtml, capabilityRowHtml } from '../public/settings/pages/admin-permissions.js';
+import { capabilityDeviationHtml, capabilityRowHtml } from '../public/settings/pages/admin-permissions.ts';
 
 // R24 (E11): die Stufe ist eine Auswahl je Zeile - gewaehlt ist die <option selected>.
 function selectedValue(html) {
@@ -36,6 +36,7 @@ test('sparse role capability defaults do not render a deviation marker', () => {
  * Gerade genug Container fuer `render()`: jede per Id gefragte Flaeche ist ein
  * Stueck Markup, das mitschreibt. Die Umschaltung (`.perm-modeswitch`) fehlt
  * absichtlich - ihre gleitende Kapsel misst Layout, das es hier nicht gibt.
+ * @returns {any}
  */
 function fakeSheet() {
   const parts = new Map();
@@ -70,7 +71,7 @@ const CATALOG = {
 };
 
 test('die Rollen-Chips sagen ihren Zustand, und die erste Rolle steht gewaehlt da (H7)', async () => {
-  const { render } = await import('../public/settings/pages/admin-permissions.js');
+  const { render } = await import('../public/settings/pages/admin-permissions.ts');
   globalThis.window ??= {};
   const asked = [];
   globalThis.__apiStub = {
@@ -107,8 +108,8 @@ test('die Rollen-Chips sagen ihren Zustand, und die erste Rolle steht gewaehlt d
 // (moduleOptions/widgetOptions/capabilityOptions) - am Modul "Lesen", am
 // Widget "Verfuegbar", an einer Faehigkeit "Erlaubt".
 test('jede Stufe nennt das Wort ihres Abschnitts (H7, Codex an #1485)', async () => {
-  const { initialSubject } = await import('../public/settings/pages/admin-permissions.js');
-  const page = (await import('node:fs')).readFileSync(new URL('../public/settings/pages/admin-permissions.js', import.meta.url), 'utf8');
+  const { initialSubject } = await import('../public/settings/pages/admin-permissions.ts');
+  const page = (await import('node:fs')).readFileSync(new URL('../public/settings/pages/admin-permissions.ts', import.meta.url), 'utf8');
   // R24 (E11): das Wort ist die Option der Auswahl - am Modul "Nur lesen", am
   // Widget "Verfuegbar", an einer Faehigkeit "Erlaubt".
   assert.match(page, /<option value="\$\{esc\(o\.value\)\}"\$\{o\.value === current \? ' selected' : ''\}>\$\{esc\(o\.label\)\}<\/option>/, 'das Wort steht in der Auswahl');
@@ -131,7 +132,7 @@ function fakeDocument() {
 }
 
 test('Codex an #1485: scheitert das Laden der Rechte, zeigt das Blatt Meldung und „Erneut versuchen" statt einer Voreinstellung', async () => {
-  const { render } = await import('../public/settings/pages/admin-permissions.js');
+  const { render } = await import('../public/settings/pages/admin-permissions.ts');
   const had = { window: 'window' in globalThis, document: 'document' in globalThis };
   const prev = { window: globalThis.window, document: globalThis.document, confirm: globalThis.__confirmModal };
   globalThis.window = {};
@@ -182,7 +183,7 @@ test('Codex an #1485: scheitert das Laden der Rechte, zeigt das Blatt Meldung un
 });
 
 test('Codex an #1485: waehrend die Rechte eines Subjekts laden, sind die stehenden Auswahlen gesperrt', async () => {
-  const { render } = await import('../public/settings/pages/admin-permissions.js');
+  const { render } = await import('../public/settings/pages/admin-permissions.ts');
   const hadWindow = 'window' in globalThis;
   const prevWindow = globalThis.window;
   globalThis.window = {};
@@ -246,7 +247,7 @@ function wiredSheet() {
     setAttribute() {},
     addEventListener(type, fn) { if (type === 'click') this.onclick = fn; },
   }));
-  sheet.querySelectorAll = (sel) => (sel === '[data-mode]' ? modeButtons : []);
+  sheet.querySelectorAll = (/** @type {string} */ sel) => (sel === '[data-mode]' ? modeButtons : []);
   const target = (matches) => ({ closest: (sel) => matches[sel] ?? null });
   return {
     sheet,
@@ -264,7 +265,7 @@ function wiredSheet() {
 }
 
 test('eine spaet eintreffende Rollen-Antwort landet nicht in den Overrides des inzwischen gewaehlten Mitglieds', async () => {
-  const { render } = await import('../public/settings/pages/admin-permissions.js');
+  const { render } = await import('../public/settings/pages/admin-permissions.ts');
   const hadWindow = 'window' in globalThis;
   const prevWindow = globalThis.window;
   globalThis.window = {};
@@ -328,7 +329,7 @@ test('eine spaet eintreffende Rollen-Antwort landet nicht in den Overrides des i
 });
 
 test('solange die Rechte des Subjekts laden, speichert eine Wahl nichts', async () => {
-  const { render } = await import('../public/settings/pages/admin-permissions.js');
+  const { render } = await import('../public/settings/pages/admin-permissions.ts');
   const hadWindow = 'window' in globalThis;
   const prevWindow = globalThis.window;
   globalThis.window = {};
@@ -391,7 +392,7 @@ test('solange die Rechte des Subjekts laden, speichert eine Wahl nichts', async 
 test('R24 E11: je Modul eine Optionszeile, Widgets und Zusatzrechte aufgeklappt, sofort gespeichert mit Rueckgaengig', async () => {
   const { readFileSync } = await import('node:fs');
   const { eachRule } = await import('./css-rules.js');
-  const page = readFileSync(new URL('../public/settings/pages/admin-permissions.js', import.meta.url), 'utf8');
+  const page = readFileSync(new URL('../public/settings/pages/admin-permissions.ts', import.meta.url), 'utf8');
   const css = readFileSync(new URL('../public/styles/settings.css', import.meta.url), 'utf8');
   assert.doesNotMatch(page, /perm-seg|perm-save|state\.dirty|confirmDiscardIfDirty/, 'keine Segmente, kein Speichern, kein Entwurf');
   const group = page.slice(page.indexOf('function moduleGroupHtml('), page.indexOf('// ── Abweichungs'));
@@ -404,7 +405,7 @@ test('R24 E11: je Modul eine Optionszeile, Widgets und Zusatzrechte aufgeklappt,
   assert.ok(!rules.some((r) => /\.perm-actions/.test(r.selector) && /position:\s*sticky/.test(r.body)), 'kein klebender Fuss mehr');
 
   // Gefahren: aendern -> PUT, Rueckgaengig -> PUT mit dem alten Stand.
-  const { render } = await import('../public/settings/pages/admin-permissions.js');
+  const { render } = await import('../public/settings/pages/admin-permissions.ts');
   const hadWindow = 'window' in globalThis;
   const prevWindow = globalThis.window;
   const toasts = [];
@@ -451,7 +452,7 @@ test('R24 S13: Rollen- und Mitglieder-Chips stehen in EINER scrollenden Zeile', 
     'kein Chip wird gestaucht');
   assert.ok(!css.some((r) => r.at.length && r.selector.trim() === '.perm-subjects' && /flex-wrap:\s*wrap/.test(r.body)),
     'auch keine Breite bricht wieder um');
-  const js = readFileSync(new URL('../public/settings/pages/admin-permissions.js', import.meta.url), 'utf8');
+  const js = readFileSync(new URL('../public/settings/pages/admin-permissions.ts', import.meta.url), 'utf8');
   assert.match(js, /wireScrollFade\(container\.querySelector\('#perm-subjects'\)\)/, 'die Kanten sagen, dass es weitergeht');
 });
 
@@ -462,7 +463,7 @@ test('R24 S13: Rollen- und Mitglieder-Chips stehen in EINER scrollenden Zeile', 
 // sobald nur IRGENDEIN Entwurf geladen war: die Rechte der alten Rolle standen
 // unter der neuen, und die naechste Wahl speicherte sie dort.
 test('ein Zuruecksetzen, das erst nach dem Subjektwechsel fertig wird, laesst den Entwurf des neuen Subjekts stehen', async () => {
-  const { render } = await import('../public/settings/pages/admin-permissions.js');
+  const { render } = await import('../public/settings/pages/admin-permissions.ts');
   const had = { window: 'window' in globalThis, document: 'document' in globalThis };
   const prev = { window: globalThis.window, document: globalThis.document, confirm: globalThis.__confirmModal };
   globalThis.window = {};
@@ -551,7 +552,7 @@ const settle = async () => { for (let i = 0; i < 8; i += 1) await new Promise((r
 const TWO_MODULES = { ...CATALOG, modules: [...CATALOG.modules, { key: 'notes', icon: 'sticky-note', labelKey: 'nav.notes' }] };
 
 test('scheitert der erste PUT, waehrend die zweite Wahl derselben Zeile wartet, bleibt die neuere Wahl im Entwurf', async () => {
-  const { render } = await import('../public/settings/pages/admin-permissions.js');
+  const { render } = await import('../public/settings/pages/admin-permissions.ts');
   await withPermissionWindow(async () => {
     const { puts, held } = queuedPutStub(TWO_MODULES);
     const ui = wiredSheet();
@@ -576,7 +577,7 @@ test('scheitert der erste PUT, waehrend die zweite Wahl derselben Zeile wartet, 
 });
 
 test('scheitert ein PUT, schickt der wartende PUT einer anderen Zeile die gescheiterte Wahl nicht mehr mit', async () => {
-  const { render } = await import('../public/settings/pages/admin-permissions.js');
+  const { render } = await import('../public/settings/pages/admin-permissions.ts');
   await withPermissionWindow(async () => {
     const { puts, held } = queuedPutStub(TWO_MODULES);
     const ui = wiredSheet();
@@ -597,7 +598,7 @@ test('scheitert ein PUT, schickt der wartende PUT einer anderen Zeile die gesche
 });
 
 test('Rueckgaengig einer aelteren Wahl ueberschreibt keine neuere derselben Zeile', async () => {
-  const { render } = await import('../public/settings/pages/admin-permissions.js');
+  const { render } = await import('../public/settings/pages/admin-permissions.ts');
   await withPermissionWindow(async (toasts) => {
     const { puts, held } = queuedPutStub(TWO_MODULES);
     const ui = wiredSheet();

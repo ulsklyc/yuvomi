@@ -14,7 +14,7 @@
  * WARUM IM BROWSER. Wie breit "Einkaufsliste" in der Auswahl steht und ob eine
  * Flex-Reihe umbricht, weiss nur der Browser. Die Sonde braucht dafuer weder
  * Server noch Anmeldung: eine statische Seite mit den ECHTEN Stylesheets und
- * dem Markup, das `buildReminderRow()` (public/settings/pages/sync-reminders.js)
+ * dem Markup, das `buildReminderRow()` (public/settings/pages/sync-reminders.ts)
  * und `createSettingRow()` (public/settings/components.ts) bauen. Dass dieses
  * Markup noch das der Seite ist, haelt der erste Test.
  *
@@ -138,8 +138,8 @@ function assertReadable(rows, where) {
   assert.equal(bad.length, 0, `${where}: ${bad.length} von ${rows.length} Messungen mit gequetschter Auswahl oder Ueberlauf\n  ${sample.join('\n  ')}`);
 }
 
-test('die Sonde misst das Markup, das sync-reminders.js und createSettingRow() bauen', () => {
-  const page = readFileSync(join(ROOT, 'public/settings/pages/sync-reminders.js'), 'utf8');
+test('die Sonde misst das Markup, das sync-reminders.ts und createSettingRow() bauen', () => {
+  const page = readFileSync(join(ROOT, 'public/settings/pages/sync-reminders.ts'), 'utf8');
   assert.ok(page.includes("wrapper.className = 'caldav-reminder-item';"), 'die Listenzeile heisst anders');
   assert.ok(page.includes("select.className = 'form-input caldav-reminder-module';"), 'die Modulwahl heisst anders');
   assert.ok(page.includes("toggle.className = 'caldav-reminder-checkbox';"), 'der Schalter heisst anders');

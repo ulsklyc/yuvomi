@@ -44,6 +44,8 @@ export interface Contact {
   name_prefix?: string | null;
   name_suffix?: string | null;
   family_user_id?: number | null;
+  /** 0 when the account behind `family_user_id` is deactivated. */
+  family_active?: boolean | number | null;
   family_display_name?: string | null;
   family_avatar_color?: string | null;
   family_avatar_data?: string | null;
@@ -123,7 +125,7 @@ export interface DetailRow {
   action?: DetailRowAction | null;
 }
 
-/** The follow-up action of a detail row (detail-view.js). */
+/** The follow-up action of a detail row (detail-view.ts). */
 export interface DetailRowAction {
   id: string;
   label: string;

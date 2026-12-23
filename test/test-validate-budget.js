@@ -11,7 +11,7 @@
  *          test/budget-app.js):
  *            - THE OWN CALLERS: the requests public/pages/budget.js,
  *              budget-plans.js, budget-stats.js, inventory.js,
- *              components/budget-transfer-dialog.js, category-manager.js and
+ *              components/budget-transfer-dialog.js, category-manager.ts and
  *              pages/subscriptions.js send pass - switches as 0/1 on entries
  *              and as booleans on transfers, `null` where the page sends it;
  *            - REFUSED: garbage per field is a 400 with `reason: 'validation'`

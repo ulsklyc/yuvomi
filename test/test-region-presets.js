@@ -41,7 +41,7 @@ test('every region preset maps to backend-valid currency, date and time values',
 
 test('every preset date_format is selectable in the appearance UI', async () => {
   const src = await readFile(
-    new URL('../public/settings/pages/personal-appearance.js', import.meta.url),
+    new URL('../public/settings/pages/personal-appearance.ts', import.meta.url),
     'utf8',
   );
   const block = src.match(/const DATE_FORMATS = \[([\s\S]*?)\n\];/);

@@ -2,7 +2,7 @@ import express from 'express';
 import { validateRequest } from '../../api/validate-request.ts';
 import * as db from '../../db.js';
 import { withTx } from '../../db/tx.ts';
-import { isAdminRequest, requireAdmin } from '../../middleware/require-admin.js';
+import { isAdminRequest, mayAdminister, requireAdmin } from '../../middleware/require-admin.js';
 import { mayWriteModule, readerVisibleWhere, rowReader } from '../../authorize/index.ts';
 import {
   clearCalendarFeedToken,
@@ -99,9 +99,10 @@ router.get('/calendars', validateRequest(), (req, res) => {
   // `sub:N`). Der Optionen-Dialog der Kalender-Kachel liest sie; dieselbe
   // Liste prueft die Auswahl in `GET /dashboard`. Wie `area_modules` bei den
   // Displays steht sie neben `data`, damit `data` die eigenen Kalender bleibt.
+  // Die Feed-Adresse liest auch ohne das Token weiter, das sie erfragt hat: nie an ein eingeschraenktes.
   res.json({
     data: rows.map((row) => ({
-      ...serializeCalendar(req, row, feedUrl, { includeFeedToken: isAdminRequest(req) }),
+      ...serializeCalendar(req, row, feedUrl, { includeFeedToken: mayAdminister(req) }),
       event_count: row.event_count ?? 0,
       uploads_to_icloud: icloudUpload && !!row.is_default,
     })),
@@ -188,7 +189,7 @@ router.put('/calendars/:id', requireCalendarWrite, validateRequest(), (req, res)
       sort_order: changes.sort_order ?? null,
     });
   }
-  res.json({ data: serializeCalendar(req, localCalendarById(database, id), feedUrl, { includeFeedToken: isAdminRequest(req) }) });
+  res.json({ data: serializeCalendar(req, localCalendarById(database, id), feedUrl, { includeFeedToken: mayAdminister(req) }) });
 });
 
 /**

@@ -1,6 +1,6 @@
 /**
  * Tests: die Fehler der Aufgaben-Leseansicht (#1909)
- * Module: server/routes/tasks/; public/components/task-detail.js
+ * Module: server/routes/tasks/; public/components/task-detail.ts
  *
  * Die Leseansicht zeigte bei jedem gescheiterten Schreibweg `err.message` oder
  * `err.data.error` - den Text des Servers ("Parent task not found.", "Comment
@@ -51,7 +51,7 @@ Element.prototype.focus = Element.prototype.focus ?? function focus() {};
 const { MIGRATIONS, get, _setTestDatabase } = await import('../server/db.js');
 const { createTasksApp } = await import('./tasks-app.js');
 const { setPermissions } = await import('../public/permissions.ts');
-const taskDetail = await import('../public/components/task-detail.js');
+const taskDetail = await import('../public/components/task-detail.ts');
 const { __test: detail } = taskDetail;
 const { CASE_MESSAGES, GONE_REASONS } = await import('../public/utils/friendly-error.ts');
 
