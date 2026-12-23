@@ -8,8 +8,9 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { markupOf, mountedMarkup } from './lit-markup.js';
+import { readFileSync } from './read-source.js';
 
 const { FLOW_LEVELS, FLOW_VALUES, flowLevel, SYMPTOM_TYPES, SYMPTOM_VALUES, symptomType, INTENSITY_LEVELS, symptomIntensityLabelKey, normalizeSymptomEntries, MOOD_TYPES, MOOD_VALUES, moodType, PHASE, TYPICAL_CYCLE_RANGE, CERVIX_MUCUS_TYPES, CERVIX_MUCUS_VALUES, TEST_RESULT_VALUES, INTIMACY_TYPES, INTIMACY_VALUES, CONTRACEPTION_TYPES, CONTRACEPTION_VALUES, HORMONAL_CONTRACEPTION_VALUES } = await import('../public/shared/health-cycle/vocabulary.ts');
 const { daysBetween, sortPeriodsAsc, cycleGaps, periodLengths, cycleStats, pregnancyInfo, cycleLengthTrend, isTypicalCycleLength } = await import('../public/shared/health-cycle/stats.ts');

@@ -19,10 +19,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FakeDocument } from './fake-dom.js';
-import { readFileSync } from 'node:fs';
 import { createNavigateHarness, HARNESS_ROUTES } from './router-navigate-harness.js';
 import { appSources } from './app-sources.js';
 import { routerSource } from './page-files.js';
+import { readFileSync } from './read-source.js';
 
 const load = () => import('../public/utils/unknown-route.ts');
 // navigate() steht seit #1657 in einem eigenen Modul. Der Verdrahtungsteil liest

@@ -6,7 +6,7 @@ import puppeteer from 'puppeteer';
 import { launchBrowser } from '../scripts/lib/chrome-executable.js';
 import { fileURLToPath } from 'node:url';
 import { serveTs, LIT_IMPORT_MAP } from './serve-public.js';
-import { readFileSync } from 'node:fs';
+import { readFileSync } from './read-source.js';
 
 process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'test-secret';
 process.env.DB_PATH = ':memory:';

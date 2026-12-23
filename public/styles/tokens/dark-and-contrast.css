@@ -1,0 +1,656 @@
+/* Part of tokens.css, which lists the parts in cascade order. */
+@layer legacy {
+/* ================================================================
+ * Dark Mode — private Tokens überschreiben, öffentliche API bleibt stabil.
+ *
+ * Apple-Dark: Near-Black-Grund (#0A0A0C), Flächen #1C1C1E / #2C2C2E,
+ * vivide Dark-Varianten der Systemfarben.
+ *
+ * Zwei Selektoren aktivieren Dark Mode:
+ *   1. @media (prefers-color-scheme: dark) — System-Präferenz
+ *   2. [data-theme="dark"] — expliziter Override durch den Nutzer
+ *
+ * BEIDE gelten nur am BILDSCHIRM (`@media screen`). Papier leuchtet nicht: eine
+ * Farbwelt für dunkle Displays wird auf ihm unlesbar, und das galt hier bis
+ * 2026-08-09 in voller Breite. Der Druckblock in layout.css färbte nur den
+ * `body` ein - seine Textfarbe griff app-weit, sein Grund aber nur auf ihm
+ * selbst, während jede Fläche darunter ihren Dark-Token behielt. Gemessen kam
+ * schwarze Tinte auf schwarzem Grund aus dem Drucker (1.06:1 am Modultitel,
+ * 1.23:1 auf Karten, 11 von 16 Modulen); nach dem Neutralisieren der Flächen
+ * standen die vividen Dark-Akzente auf weißem Papier bei 1.4-2.8:1 (78
+ * Paarungen auf 37 Routenzuständen).
+ *
+ * DIE BEDINGUNG STATT DER WERTE: der Druck könnte auch die Light-Werte
+ * wiederholen, aber das wären über fünfzig - Neutrale, Semantik, 17 Modul-Tints,
+ * sieben Chart-Serien - und jeder neue Token liefe still daneben. `screen` sagt
+ * dasselbe einmal, und ein Token, den es morgen gibt, ist von selbst mitgemeint.
+ * ================================================================ */
+@media screen and (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    /* Native Teile im Dark - Begruendung an der Basis `:root` oben (#2022). */
+    color-scheme: dark;
+
+    /* Neutral-Skala — Apple Dark.
+     *
+     * DIE FLAECHEN SIND 2026-08-17 GESTIEGEN, DIE BUEHNE NICHT (Dark-Kur,
+     * Etappe 1). Der Anlass war gemessen, nicht gefuehlt: Buehne->Surface lag
+     * bei 1.15:1 (dE2000 3.9), und die Dark-Schatten (rgba 0,0,0) sind auf
+     * dieser Buehne physikalisch wirkungslos - die Karte trennte sich nicht,
+     * das Board las als Wand gleich dunkler Rechtecke. Die Buehne #191816
+     * bleibt, wo ihre dokumentierte Entscheidung sie hingestellt hat (dreifach
+     * ueber dem OLED-Near-Black #0A0A0C); gestiegen ist die KARTE: jede
+     * Flaechenstufe rueckt eine knappe halbe Rampenstufe nach oben, und die
+     * Leiter behaelt ihre Sprossenabstaende (1.21 / 1.17 / 1.19:1). Messlauf:
+     * .impeccable/redesign-tools/dark-ramp-final.mjs */
+    --_neutral-50:  #0F0E0D;
+    --_neutral-100: #191816;   /* Buehne — warme Kohle, L=0.0092 (dreifach ueber #0A0A0C) */
+    --_neutral-150: #2B2825;   /* Surface — 1.21:1 ueber der Buehne (vorher 1.15:1) */
+    --_neutral-200: #37332E;
+    --_neutral-250: #443E37;
+    --_neutral-300: #514B45;
+    --_neutral-400: #6B665E;
+    --_neutral-500: #948E85;
+    --_neutral-600: #B4AEA5;   /* WCAG AA: 6.66:1 auf --color-surface, 5.69:1 auf -raised */
+    --_neutral-700: #CBC5BC;
+    --_neutral-800: #E7E2DA;
+    --_neutral-900: #F5F3ED;
+    --_neutral-950: #FBFAF7;
+
+    --_color-surface:          #2B2825;
+    --_color-surface-3:        #37332E;
+    --_color-surface-elevated: #37332E;
+    /* EINE STUFE, NICHT ZWEI (Critique R1, A10). Der Hover stand auf
+     * --_neutral-250 und damit zwei Rampenstufen ueber der Flaeche
+     * (--_neutral-150), waehrend er im Light genau eine unter Weiss liegt.
+     * Gemessen an der Cockpit-Zeile: dark 1.414:1, light 1.201:1 - derselbe
+     * Zeiger, zwei verschieden laute Antworten, und die lautere gehoerte
+     * ausgerechnet dem Theme, in dem ein Helligkeitssprung mehr auffaellt.
+     * Mit --_neutral-200 sind es 1.17:1, also die luminanzgleiche
+     * Entsprechung. Dass der Wert damit auf --_color-surface-3 faellt, ist
+     * kein Zufall und kein Fehler: im Light tut er dasselbe (beide
+     * --_neutral-150). Der Hover ist in beiden Themes die naechste
+     * Flaechenstufe, nicht eine eigene Farbe. */
+    --_color-surface-hover:    #37332E;
+    /* Die Stufe ueber der erhoehten Flaeche - im Dark der Wert, den
+     * --_color-surface-hover bis 2026-08-11 fuer ALLE Flaechen trug. */
+    --_color-surface-elevated-hover: #443E37;
+    --_color-surface-work:     #2B2825;
+    --_color-surface-raised:   #37332E;
+    --_color-surface-glass:    rgba(43, 40, 37, 0.66);
+
+    /* Kanten: im Dark eigenständig gesetzt statt aus der Neutral-Rampe
+     * abgeleitet — die Rampe liegt zu dicht an --color-surface, eine
+     * Kartenkante in der Farbe ihrer eigenen Fläche wäre unsichtbar
+     * (Critique 2026-07-29). Mit der Flaechen-Kur eine knappe Stufe
+     * mitgerueckt, damit die Sichtbarkeit auf der helleren Surface haelt
+     * (subtle 1.28:1, border 1.47:1 gegen #2B2825 - vorher 1.23 / 1.51).
+     * Die Standardkante bleibt dabei unter #48423C: eine Bestandsstelle
+     * fuellt mit --color-border eine Flaeche UNTER Sekundaertext
+     * (.md-toolbar__sep:hover; der zweite Fall, der Avatar von „Niemand",
+     * ist 2026-09-24 entfallen), und der Guard verlangt dort zu Recht 4.5 -
+     * #47423B traegt 4.52. */
+    --color-border-subtle: #3E3933;  /* Trenner, ruhige Kartenkante */
+    --color-border:        #47423B;  /* Standardkante (Karten, Gruppen); Feldkanten: --color-border-control */
+    --color-border-strong: #6F6A61;  /* Hover, betonte Rahmen (~2.7:1) */
+    /* Feldkante und Feldmulde (R18, Rechnung im :root-Block bei --color-field-bg). */
+    --color-border-control: #857F76;
+    --_color-field-bg:      #37332E;  /* = Stufe von --color-fill-well */
+    --_media-sheet-opacity: 0.82;
+    --_color-board-well:    #0F0E0D;  /* = --_neutral-50, unter der Buehne */
+    --_field-chevron:       url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23B4AEA5' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    /* Bahn des ausgeschalteten Schalters (#1572, Werte im :root-Block). Als Hex,
+     * nicht als var(): die Naht zum Installer-Fallback vergleicht Wert fuer Wert. */
+    --_color-switch-off:   #948E85;  /* = --_neutral-500 */
+    /* Der Segmentdaumen: eine Stufe UEBER der Bahn (#37332E), Begruendung im :root-Block. */
+    --_seg-active-bg:      #443E37;  /* = --_neutral-250 */
+    /* Und seine Kante (R23, G6-1): 3,16:1 gegen die Bahn. Als Hex = --color-border-control. */
+    --_seg-active-ring:    #857F76;
+
+    --_sidebar-bg:           #221F1D;
+    --_sidebar-shadow-light: rgba(255, 255, 255, 0.04);
+    --_sidebar-shadow-dark:  rgba(0, 0, 0, 0.5);
+
+    /* Akzent — Violett Dark
+     *
+     * DIE ZUSAGE GILT FUER DIE HELLSTE FLAECHE, AUF DER DER AKZENT ALS TEXT
+     * STEHT, nicht fuer eine ausgesuchte. Die App setzt Akzent-Text auch auf
+     * --color-surface-raised (#37332E), nicht nur auf --color-surface - eine
+     * Zusage, die nur eine der drei Flaechen nennt, gilt fuer drei und haelt
+     * fuer eine. Gefunden am aktiven Domaenenkopf der Settings-Navigation
+     * (zwei Regeln, 23 Blaetter).
+     *
+     * Der Lift ist der Weg und NICHT der Ink-Mix aus Abschnitt 4: der gilt
+     * ausdruecklich fuer akzent-getoenten Grund, hier ist der Grund neutral.
+     * Die FLAECHEN-Rolle bleibt unberuehrt - sie haengt an --_color-btn-primary,
+     * das weisses Label traegt und darum nicht mitwandern darf. */
+    --_color-accent:            #A78BFA;   /* Text: 4.61 auf #37332E, 5.39 auf #2B2825, 6.52 auf #191816 */
+    /* Zieht mit, und im Dark geht die Leiter NACH OBEN: eine abgedunkelte
+     * Hellfarbe auf warmer Kohle liest niemand als Hover. Abstand 1.19 wie
+     * zuvor - die Leiter wandert, ihre Sprosse nicht. */
+    --_color-accent-hover:      #BCA6FC;
+    --_color-accent-light:      #241A45;  /* >=4.5:1 unter --color-accent (5.87) */
+    --_color-accent-subtle:     #1D1438;
+    --_color-btn-primary:       #7C3AED;   /* Weißes Label 5.70:1 */
+    --_color-btn-primary-hover: #6D28D9;
+    --_color-accent-secondary:  #C4B5FD;
+
+    /* Semantik — Apple Dark-Varianten */
+    --_color-success:       #30D158;
+    --_color-warning:       #FF9F0A;
+    --_color-danger:        #FF6961;   /* heller als FF453A: ~5.6:1 auf #1C1C1E */
+    --_color-info:          #409CFF;
+    /* WARM STATT KUEHL (Dark-Kur 2026-08-17). #98989F stand bei Hue 291
+     * (Lab), ein kuehl-violetter Rest der abgeloesten Apple-Rampe, waehrend
+     * jede andere Neutralstufe beider Themes bei Hue 74-97 laeuft - der
+     * Placeholder war die eine kalte Stimme im warmen Raum. Der Warm-Tausch
+     * loest zugleich einen Alt-Riss: auf der gestiegenen Well-Flaeche #37332E
+     * haette der alte Wert nur noch 4.37:1 getragen, der neue haelt 5.01:1
+     * (bg 7.09, surface 5.86). Abstand zu secondary bleibt 1.16x. */
+    --_color-text-tertiary: #A9A39A;
+    --_color-success-light: #0E2E17;
+    --_color-warning-light: #33230A;
+    --_color-danger-light:  #3A1210;
+    --_color-info-light:    #10263E;
+
+    /* Die Hover-Stufe der Semantik geht im Dark Mode NACH OBEN, nicht nach
+     * unten. Sie fehlte hier zwölf Sessions lang, und damit galt der
+     * Light-Wert weiter - eine abgedunkelte Hellfarbe auf einem Near-Black-
+     * Grund. Gemessen war das kein Schönheitsfehler, sondern drei AA-Brüche
+     * aus EINER Ursache:
+     *   .btn--danger:hover        #0A0A0C auf #B80012   2,87:1
+     *   .btn--danger-ghost:hover  #B80012 auf #050507   2,95:1
+     *   .settings-module-status--enabled
+     *                             #186A2C auf 14%-Grün  1,97:1
+     * Der Bestand wusste die Antwort schon: --_color-accent-hover (#9B98FF)
+     * steht oben HELLER als --_color-accent (#8A87FF). Die Semantik ist beim
+     * Dark-Rollout einfach nicht mitgekommen.
+     *
+     * Die Werte sind auf die SCHRITTWEITE eingestellt, nicht geraten: das
+     * Verhältnis Basis zu Hover liegt im Light bei 1,26-1,31 und beim
+     * Dark-Akzent bei 1,195. Diese vier treffen 1,19-1,20 (+17 bis +28 %
+     * Weiß, je nach Ausgangshelligkeit - Orange braucht mehr als Blau).
+     * Danach: 8,39:1 / 8,64:1 / 7,78:1 an denselben drei Stellen. */
+    --_color-success-hover: #6ADE87;
+    --_color-warning-hover: #FFB84A;
+    --_color-danger-hover:  #FF857E;
+    --_color-info-hover:    #60ACFF;
+
+    /* Die lesbare Stufe geht im Dark Mode aus demselben Grund nach oben wie die
+     * Hover-Stufe: die Füllung ist hier die DUNKLE Variante, die Tinte darauf
+     * muss heller sein als die Vollfarbe, nicht dunkler. Ohne diese vier stünde
+     * auf `#3A1210` ein `#B80012` - der Light-Wert, wieder. */
+    --_color-success-ink:   #6ADE87;
+    --_color-warning-ink:   #FFB84A;
+    --_color-danger-ink:    #FF857E;
+    --_color-info-ink:      #60ACFF;
+
+    /* Toast: dunkler Text auf vividen Farben */
+    --_toast-warning-text: #2B1A00;   /* auf #FF9F0A */
+    --_toast-danger-text:  #330606;   /* auf #FF6961 */
+
+    /* Shell-Material: gehobenes dunkles Glas statt des hellen --neutral-800
+     * (Begruendung und Messwerte im :root-Block). Die Shell-Tinten brauchen
+     * hier keinen eigenen Wert mehr - das Material dreht sich nicht mit. */
+    --_toast-bg:             var(--_color-surface-raised);
+    --_toast-text:           var(--_neutral-900);
+    --_toast-text-secondary: var(--_neutral-700);
+
+    /* Dunkle Tinte auf den vividen Hell-Füllungen des Dark Mode (FAB, Badges, aktive Chips) */
+    --_color-ink-on-vivid: #0A0A0C;
+
+    /* Datenreihen: aufgehellte Varianten, damit die Segmente auf dunkler
+     * Kartenfläche ≥3:1 tragen (Grafik-Kontrast, WCAG 1.4.11). */
+    --_chart-series-1: #7D7AFF;
+    /* Cyan statt Teal-400: der Dark-Wert deckte sich ebenso mit --_family-money
+     * (beide #2DD4BF). Getauscht wie der Light-Wert - dE 16.2 zu money, 12.5 zu
+     * time, 22.4 zur nächsten Serie, und mit 8.56:1 praktisch luminanzgleich
+     * zum abgelösten Wert (8.31:1). Begründung am Light-Block. */
+    --_chart-series-2: #22D3EE;
+    --_chart-series-3: #FB923C;
+    --_chart-series-4: #60A5FA;
+    --_chart-series-5: #FCD34D;
+    --_chart-series-6: #F472B6;
+    --_chart-series-7: #4ADE80;
+
+    /* Modul-Akzente — Dark-Varianten der Familientoene (Bestandswerte der
+     * Spender-Module, verifiziert; Feld unter --color-ink-on-vivid 6,17-11,35) */
+    --_family-overview: #A78BFA;   /* Violett Dark = Akzent: zieht mit --_color-accent MIT.
+                                    * Der Share ist die Zusage, nicht der Wert - stuende hier
+                                    * ein eigener Ton, loeste der Router auf /dashboard einen
+                                    * anderen Wert in --active-module-accent auf als den, den
+                                    * der Akzent als geprueft abgelegt hat. Traegt beide Rollen:
+                                    * als Text 4,96 auf --color-surface-raised, als Flaeche
+                                    * unter --color-ink-on-vivid 6,50 - im Feld der uebrigen
+                                    * Dark-Tints (6,17 bis 11,35). */
+    --_family-time:     #4CB8F0;   /* Azur hell - zog mit dem Light-Wert um (siehe dort);
+                                    * 6,00:1 als Text auf -raised, 7,86 unter der dunklen Tinte */
+    --_family-work:     #4ADE80;
+    --_family-kitchen:  #FB923C;
+    --_family-money:    #2DD4BF;
+    --_family-people:   #FB7185;
+    --_family-health:   #DB60CB;
+    --_family-records:  #7E9BCC;
+    --_family-neutral:  #94A3B8;
+    --cycle-period:    #F871A0;
+    --cycle-fertile:   #34D3B0;
+    --cycle-ovulation: #56C7F5;
+
+    --_meal-breakfast:       #FF9F0A;
+    --_meal-breakfast-light: #33230A;
+    --_meal-lunch:           #4ADE80;
+    --_meal-lunch-light:     #0E2E17;
+    --_meal-dinner:          #8C9EFF;
+    --_meal-dinner-light:    #1A1F45;
+    --_meal-snack:           #F472B6;
+    --_meal-snack-light:     #3D1426;
+    /* Die lesbare Stufe geht im Dark nach oben, wie bei der Semantik. */
+    --_meal-breakfast-ink:   #FFB84A;
+    --_meal-lunch-ink:       #89EAAC;
+    --_meal-dinner-ink:      #AEBBFF;
+    --_meal-snack-ink:       #F9A8D4;
+
+    --_source-mealie:        #2DD4BF;
+    --_source-mealie-light:  #0F2E2A;
+    --_source-tandoor:        #60A5FA;
+    --_source-tandoor-light:  #172554;
+
+    /* Wetterlagen (5b) - dieselben sechs Rollen, auf der Kohle-Buehne
+     * aufgehellt. Gemessen gegen #2B2825 / #37332E / #191816, schlechtester
+     * Grund: 7,51 / 6,29 / 6,35 / 6,60 / 7,75 / 6,38:1. */
+    --_weather-clear:  #FBBF24;
+    --_weather-night:  #A5B4FC;
+    --_weather-cloud:  #A8BBCC;
+    --_weather-rain:   #7FC4F0;
+    --_weather-snow:   #5EDDE8;
+    --_weather-storm:  #D8A6F5;
+    --weather-glow-strength: 0.5;
+    --_weather-band-icy:  #67E8F9;
+    --_weather-band-cold: #7FB8FF;
+    --_weather-band-mild: #5EEAD4;
+    --_weather-band-warm: #FBBF24;
+    --_weather-band-hot:  #FB923C;
+
+    --_color-priority-low:       #C7C7CC;
+    --_color-priority-medium:    #FBBF24;
+    --_color-priority-high:      #FB923C;
+    --_color-priority-urgent:    #FCA5A5;
+    --_color-priority-none-bg:   rgba(142, 142, 147, 0.12);
+    --_color-priority-low-bg:    rgba(142, 142, 147, 0.18);
+    --_color-priority-medium-bg: rgba(230, 147, 10, 0.18);
+    --_color-priority-high-bg:   rgba(212, 81, 30, 0.18);
+    --_color-priority-urgent-bg: rgba(229, 83, 75, 0.18);
+
+    --_color-overlay:       rgba(0, 0, 0, 0.6);
+    --_color-overlay-light: rgba(0, 0, 0, 0.35);
+
+    /* DER RING IST IM DARK DIE TRENNUNG, DIE DER SCHATTEN NICHT LEISTEN KANN
+     * (Dark-Kur 2026-08-17). "Die Trennung leistet der Schatten, nicht eine
+     * Kante" (DESIGN.md) ist auf der Kohle-Buehne gemessen falsch herum: ein
+     * rgba(0,0,0)-Wurf auf #191816 ist unsichtbar, die Karte hing allein an
+     * 1.15:1 Flaechenkontrast. Die Glas-Schatten dieses Blocks kennen die
+     * Antwort seit jeher - ein eingebauter 1px-Weiss-Ring. Die opaken
+     * Elevation-Stufen uebernehmen ihn jetzt in leiserer Dosierung
+     * (0.05-0.06 statt 0.05-0.07); im Light bleibt alles unveraendert, dort
+     * traegt der Schatten wirklich. xs bleibt ohne Ring: die kleinste Stufe
+     * sitzt auf Elementen, denen eine Kontur mehr Laerm als Halt gaebe. */
+    --_shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.30), 0 0 0 1px rgba(255, 255, 255, 0.06);
+    --_shadow-md: 0 4px 14px rgba(0, 0, 0, 0.40), 0 0 0 1px rgba(255, 255, 255, 0.06);
+    --_shadow-lg: 0 8px 28px rgba(0, 0, 0, 0.50), 0 0 0 1px rgba(255, 255, 255, 0.05);
+    --_shadow-xl: 0 18px 56px rgba(0, 0, 0, 0.65), 0 4px 12px rgba(0, 0, 0, 0.28), 0 0 0 1px rgba(255, 255, 255, 0.05);
+    --_shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.35);
+
+    /* WARMES GLAS (Dark-Kur 2026-08-17): rgba(44,44,46) war iOS-Neutralgrau -
+     * die Tab-Bar stand als kuehle Scheibe auf der warmen Buehne. Jetzt die
+     * Glas-Fassung der eigenen Surface (#2D2A27-Basis), gleiche Deckung. */
+    --_glass-bg-elevated:      rgba(45, 42, 39, 0.88);
+    /* Kapsel (a1 im Light-Block): gleiche Toenung wie oben, duenner; der
+     * Ton-Filter dunkelt statt aufzuhellen, weil die Zeichen hier hell sind. */
+    --_glass-bg-capsule:       rgba(45, 42, 39, 0.50);
+    --_glass-capsule-tone:     contrast(0.65) brightness(0.4);
+    --_glass-sheen-capsule:    rgba(255, 255, 255, 0.07);
+    --_glass-capsule-rim-top:  0.18;
+    --_glass-capsule-rim-edge: 0.10;
+    --_glass-border:           rgba(255, 255, 255, 0.12);
+    --_sheet-grabber:         var(--glass-border);
+    --_sheet-tile-bg:         var(--_color-surface-raised);
+    --_nav-indicator-tint:    calc(var(--tint-surface) + 8%);
+    --_sidebar-indicator-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+    --_glass-border-subtle:    rgba(255, 255, 255, 0.14);
+    --_glass-highlight:        rgba(255, 255, 255, 0.09);
+    --_glass-highlight-subtle: rgba(255, 255, 255, 0.05);
+    --_glass-sheen: rgba(255, 255, 255, 0.16);
+    --_glass-shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.07);
+    --_glass-shadow-md: 0 6px 24px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.06);
+    --_glass-shadow-lg: 0 10px 44px rgba(0, 0, 0, 0.60), 0 0 0 1px rgba(255, 255, 255, 0.05);
+    --_glass-bg-card:          var(--_color-surface-glass);
+    --_glass-bg-card-hover:    rgba(43, 40, 37, 0.80);
+    --_glass-tint-strength:    6%;
+    --_brand-field-opacity:    0.26;
+  }
+}
+
+/* `screen` aus demselben Grund wie oben beim System-Dark: die ausdrückliche
+ * Wahl des Nutzers gilt für sein Display, nicht für seinen Drucker. */
+@media screen {
+  [data-theme="dark"] {
+    /* Zwilling des System-Dark-Blocks (#2022). */
+    color-scheme: dark;
+
+    /* Neutral-Skala — Apple Dark. Flaechen-Kur 2026-08-17: Werte und
+     * Begruendung im Media-Block oben. */
+    --_neutral-50:  #0F0E0D;
+    --_neutral-100: #191816;   /* Buehne — warme Kohle, L=0.0092 (dreifach ueber #0A0A0C) */
+    --_neutral-150: #2B2825;   /* Surface — 1.21:1 ueber der Buehne (vorher 1.15:1) */
+    --_neutral-200: #37332E;
+    --_neutral-250: #443E37;
+    --_neutral-300: #514B45;
+    --_neutral-400: #6B665E;
+    --_neutral-500: #948E85;
+    --_neutral-600: #B4AEA5;   /* WCAG AA: 6.66:1 auf --color-surface, 5.69:1 auf -raised */
+    --_neutral-700: #CBC5BC;
+    --_neutral-800: #E7E2DA;
+    --_neutral-900: #F5F3ED;
+    --_neutral-950: #FBFAF7;
+
+    /* Semantische Aliase folgen automatisch via var(--neutral-*) */
+    --_color-surface:          #2B2825;
+    --_color-surface-3:        #37332E;
+    --_color-surface-elevated: #37332E;
+    /* EINE STUFE, NICHT ZWEI (Critique R1, A10). Der Hover stand auf
+     * --_neutral-250 und damit zwei Rampenstufen ueber der Flaeche
+     * (--_neutral-150), waehrend er im Light genau eine unter Weiss liegt.
+     * Gemessen an der Cockpit-Zeile: dark 1.414:1, light 1.201:1 - derselbe
+     * Zeiger, zwei verschieden laute Antworten, und die lautere gehoerte
+     * ausgerechnet dem Theme, in dem ein Helligkeitssprung mehr auffaellt.
+     * Mit --_neutral-200 sind es 1.17:1, also die luminanzgleiche
+     * Entsprechung. Dass der Wert damit auf --_color-surface-3 faellt, ist
+     * kein Zufall und kein Fehler: im Light tut er dasselbe (beide
+     * --_neutral-150). Der Hover ist in beiden Themes die naechste
+     * Flaechenstufe, nicht eine eigene Farbe. */
+    --_color-surface-hover:    #37332E;
+    /* Die Stufe ueber der erhoehten Flaeche - im Dark der Wert, den
+     * --_color-surface-hover bis 2026-08-11 fuer ALLE Flaechen trug. */
+    --_color-surface-elevated-hover: #443E37;
+    --_color-surface-work:     #2B2825;
+    --_color-surface-raised:   #37332E;
+    --_color-surface-glass:    rgba(43, 40, 37, 0.66);
+
+    /* Kanten: eigenständig gesetzt (siehe Media-Block oben) */
+    --color-border-subtle: #3E3933;
+    --color-border:        #47423B;
+    --color-border-strong: #6F6A61;
+    /* Feldkante und Feldmulde (R18, Rechnung im :root-Block bei --color-field-bg). */
+    --color-border-control: #857F76;
+    --_color-field-bg:      #37332E;  /* = Stufe von --color-fill-well */
+    --_media-sheet-opacity: 0.82;
+    --_color-board-well:    #0F0E0D;  /* = --_neutral-50, unter der Buehne */
+    --_field-chevron:       url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23B4AEA5' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    --_color-switch-off:   #948E85;  /* = --_neutral-500 */
+    /* Der Segmentdaumen: eine Stufe UEBER der Bahn (#37332E), Begruendung im :root-Block. */
+    --_seg-active-bg:      #443E37;  /* = --_neutral-250 */
+    /* Und seine Kante (R23, G6-1): 3,16:1 gegen die Bahn. Als Hex = --color-border-control. */
+    --_seg-active-ring:    #857F76;
+
+    /* Sidebar */
+    --_sidebar-bg:           #221F1D;
+    --_sidebar-shadow-light: rgba(255, 255, 255, 0.04);
+    --_sidebar-shadow-dark:  rgba(0, 0, 0, 0.5);
+
+    /* Akzent — Violett Dark (Werte und Begruendung: Dark-Block oben) */
+    --_color-accent:            #A78BFA;
+    --_color-accent-hover:      #BCA6FC;
+    --_color-accent-light:      #241A45;  /* >=4.5:1 unter --color-accent (5.87) */
+    --_color-accent-subtle:     #1D1438;
+    --_color-btn-primary:       #7C3AED;
+    --_color-btn-primary-hover: #6D28D9;
+    --_color-accent-secondary:  #C4B5FD;
+
+    /* Semantische Farben */
+    --_color-success:       #30D158;
+    --_color-warning:       #FF9F0A;
+    --_color-danger:        #FF6961;
+    --_color-info:          #409CFF;
+    /* Warm statt kuehl - Begruendung im Media-Block oben (Dark-Kur 2026-08-17). */
+    --_color-text-tertiary: #A9A39A;
+    --_color-success-light: #0E2E17;
+    --_color-warning-light: #33230A;
+    --_color-danger-light:  #3A1210;
+    --_color-info-light:    #10263E;
+
+    /* Die Hover-Stufe der Semantik geht im Dark Mode NACH OBEN, nicht nach
+     * unten. Sie fehlte hier zwölf Sessions lang, und damit galt der
+     * Light-Wert weiter - eine abgedunkelte Hellfarbe auf einem Near-Black-
+     * Grund. Gemessen war das kein Schönheitsfehler, sondern drei AA-Brüche
+     * aus EINER Ursache:
+     *   .btn--danger:hover        #0A0A0C auf #B80012   2,87:1
+     *   .btn--danger-ghost:hover  #B80012 auf #050507   2,95:1
+     *   .settings-module-status--enabled
+     *                             #186A2C auf 14%-Grün  1,97:1
+     * Der Bestand wusste die Antwort schon: --_color-accent-hover (#9B98FF)
+     * steht oben HELLER als --_color-accent (#8A87FF). Die Semantik ist beim
+     * Dark-Rollout einfach nicht mitgekommen.
+     *
+     * Die Werte sind auf die SCHRITTWEITE eingestellt, nicht geraten: das
+     * Verhältnis Basis zu Hover liegt im Light bei 1,26-1,31 und beim
+     * Dark-Akzent bei 1,195. Diese vier treffen 1,19-1,20 (+17 bis +28 %
+     * Weiß, je nach Ausgangshelligkeit - Orange braucht mehr als Blau).
+     * Danach: 8,39:1 / 8,64:1 / 7,78:1 an denselben drei Stellen. */
+    --_color-success-hover: #6ADE87;
+    --_color-warning-hover: #FFB84A;
+    --_color-danger-hover:  #FF857E;
+    --_color-info-hover:    #60ACFF;
+
+    /* Die lesbare Stufe geht im Dark Mode aus demselben Grund nach oben wie die
+     * Hover-Stufe: die Füllung ist hier die DUNKLE Variante, die Tinte darauf
+     * muss heller sein als die Vollfarbe, nicht dunkler. Ohne diese vier stünde
+     * auf `#3A1210` ein `#B80012` - der Light-Wert, wieder. */
+    --_color-success-ink:   #6ADE87;
+    --_color-warning-ink:   #FFB84A;
+    --_color-danger-ink:    #FF857E;
+    --_color-info-ink:      #60ACFF;
+
+    /* Toast: dunkler Text auf vividen Farben */
+    --_toast-warning-text: #2B1A00;
+    --_toast-danger-text:  #330606;
+
+    /* Shell-Material, siehe den Zwilling im prefers-color-scheme-Block. */
+    --_toast-bg:             var(--_color-surface-raised);
+    --_toast-text:           var(--_neutral-900);
+    --_toast-text-secondary: var(--_neutral-700);
+
+    /* Dunkle Tinte auf den vividen Hell-Füllungen des Dark Mode (FAB, Badges, aktive Chips) */
+    --_color-ink-on-vivid: #0A0A0C;
+
+    /* Datenreihen */
+    --_chart-series-1: #7D7AFF;
+    --_chart-series-2: #22D3EE;   /* Cyan - siehe Dark-Block oben */
+    --_chart-series-3: #FB923C;
+    --_chart-series-4: #60A5FA;
+    --_chart-series-5: #FCD34D;
+    --_chart-series-6: #F472B6;
+    --_chart-series-7: #4ADE80;
+
+    /* Modul-Akzente (Familientoene) */
+    --_family-overview: #A78BFA;   /* zieht mit --_color-accent MIT, siehe Dark-Block oben */
+    --_family-time:     #4CB8F0;
+    --_family-work:     #4ADE80;
+    --_family-kitchen:  #FB923C;
+    --_family-money:    #2DD4BF;
+    --_family-people:   #FB7185;
+    --_family-health:   #DB60CB;
+    --_family-records:  #7E9BCC;
+    --_family-neutral:  #94A3B8;
+    --cycle-period:    #F871A0;
+    --cycle-fertile:   #34D3B0;
+    --cycle-ovulation: #56C7F5;
+
+    /* Mahlzeit-Typ */
+    --_meal-breakfast:       #FF9F0A;
+    --_meal-breakfast-light: #33230A;
+    --_meal-lunch:           #4ADE80;
+    --_meal-lunch-light:     #0E2E17;
+    --_meal-dinner:          #8C9EFF;
+    --_meal-dinner-light:    #1A1F45;
+    --_meal-snack:           #F472B6;
+    --_meal-snack-light:     #3D1426;
+    /* Die lesbare Stufe geht im Dark nach oben, wie bei der Semantik. */
+    --_meal-breakfast-ink:   #FFB84A;
+    --_meal-lunch-ink:       #89EAAC;
+    --_meal-dinner-ink:      #AEBBFF;
+    --_meal-snack-ink:       #F9A8D4;
+
+    --_source-mealie:        #2DD4BF;
+    --_source-mealie-light:  #0F2E2A;
+    --_source-tandoor:        #60A5FA;
+    --_source-tandoor-light:  #172554;
+
+    /* Wetterlagen (5b) - Zwilling des prefers-color-scheme-Blocks. */
+    --_weather-clear:  #FBBF24;
+    --_weather-night:  #A5B4FC;
+    --_weather-cloud:  #A8BBCC;
+    --_weather-rain:   #7FC4F0;
+    --_weather-snow:   #5EDDE8;
+    --_weather-storm:  #D8A6F5;
+    --weather-glow-strength: 0.5;
+    --_weather-band-icy:  #67E8F9;
+    --_weather-band-cold: #7FB8FF;
+    --_weather-band-mild: #5EEAD4;
+    --_weather-band-warm: #FBBF24;
+    --_weather-band-hot:  #FB923C;
+
+    /* Priority-Badge Hintergründe */
+    --_color-priority-low:       #C7C7CC;
+    --_color-priority-medium:    #FBBF24;
+    --_color-priority-high:      #FB923C;
+    --_color-priority-urgent:    #FCA5A5;
+    --_color-priority-none-bg:   rgba(142, 142, 147, 0.12);
+    --_color-priority-low-bg:    rgba(142, 142, 147, 0.18);
+    --_color-priority-medium-bg: rgba(230, 147, 10, 0.18);
+    --_color-priority-high-bg:   rgba(212, 81, 30, 0.18);
+    --_color-priority-urgent-bg: rgba(229, 83, 75, 0.18);
+
+    /* Overlay */
+    --_color-overlay:       rgba(0, 0, 0, 0.6);
+    --_color-overlay-light: rgba(0, 0, 0, 0.35);
+
+    /* Schatten stärker im Dark Mode; der 1px-Weiss-Ring ist die Trennung,
+     * die der Schwarz-Wurf auf der Kohle nicht leisten kann (Media-Block oben). */
+    --_shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.30), 0 0 0 1px rgba(255, 255, 255, 0.06);
+    --_shadow-md: 0 4px 14px rgba(0, 0, 0, 0.40), 0 0 0 1px rgba(255, 255, 255, 0.06);
+    --_shadow-lg: 0 8px 28px rgba(0, 0, 0, 0.50), 0 0 0 1px rgba(255, 255, 255, 0.05);
+    --_shadow-xl: 0 18px 56px rgba(0, 0, 0, 0.65), 0 4px 12px rgba(0, 0, 0, 0.28), 0 0 0 1px rgba(255, 255, 255, 0.05);
+    --_shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.35);
+
+    /* Glass — warm statt iOS-Neutralgrau (Media-Block oben) */
+    --_glass-bg-elevated:     rgba(45, 42, 39, 0.88);
+    /* Kapsel - Zwilling des prefers-color-scheme-Blocks. */
+    --_glass-bg-capsule:      rgba(45, 42, 39, 0.50);
+    --_glass-capsule-tone:    contrast(0.65) brightness(0.4);
+    --_glass-sheen-capsule:   rgba(255, 255, 255, 0.07);
+    --_glass-capsule-rim-top:  0.18;
+    --_glass-capsule-rim-edge: 0.10;
+    --_glass-border:          rgba(255, 255, 255, 0.12);
+    --_sheet-grabber:         var(--glass-border);
+    --_sheet-tile-bg:         var(--_color-surface-raised);
+    --_nav-indicator-tint:    calc(var(--tint-surface) + 8%);
+    --_sidebar-indicator-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+    --_glass-border-subtle:   rgba(255, 255, 255, 0.14);
+    --_glass-highlight:       rgba(255, 255, 255, 0.09);
+    --_glass-highlight-subtle: rgba(255, 255, 255, 0.05);
+    --_glass-sheen: rgba(255, 255, 255, 0.16);
+    --_glass-shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.07);
+    --_glass-shadow-md: 0 6px 24px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.06);
+    --_glass-shadow-lg: 0 10px 44px rgba(0, 0, 0, 0.60), 0 0 0 1px rgba(255, 255, 255, 0.05);
+    --_glass-bg-card:         var(--_color-surface-glass);
+    --_glass-bg-card-hover:   rgba(43, 40, 37, 0.80);
+    --_glass-tint-strength:   6%;
+    --_brand-field-opacity:   0.26;
+  }
+}
+
+/* ================================================================
+ * Accessibility: prefers-reduced-transparency
+ * Glass-Effekte abschalten - opake Fallbacks.
+ * ================================================================ */
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass-bg-elevated: var(--color-surface);
+    --glass-bg-capsule:  var(--color-surface);
+    --glass-bg-card:     var(--color-surface);
+    --glass-bg-card-hover: var(--color-surface-2);
+    --glass-border:      var(--color-border);
+    --glass-border-subtle: var(--color-border-subtle);
+    --glass-highlight:        transparent;
+    --glass-highlight-subtle: transparent;
+    --glass-sheen:            transparent;
+    --glass-sheen-capsule:    transparent;
+    --glass-tint-strength: 0%;
+    --blur-2xs: blur(0px);
+    --blur-xs:  blur(0px);
+    --blur-sm:  blur(0px);
+    --blur-md:  blur(0px);
+    --blur-lg:  blur(0px);
+    --opacity-glass-elevated: 1;
+    --weather-glow-opacity: 0; /* Wetter-Lichthauch aus (5b) */
+    --brand-field-opacity: 0;  /* Marken-Lichtfeld aus - gleiche Gattung */
+    /* Specular aus: --glass-inset-strength ist der Faktor aller abgestuften
+     * Inset-Tokens (d2). */
+    --glass-inset-strength: 0;
+  }
+}
+
+/* ================================================================
+ * Accessibility: prefers-contrast: more
+ * Kontrast erhöhen, Blur reduzieren.
+ * ================================================================ */
+@media (prefers-contrast: more) {
+  :root {
+    /* Muss dem Theme folgen, wie im Schwesterblock prefers-reduced-transparency
+     * darueber. Als Literal #ffffff ueberschrieb es das OEFFENTLICHE Token und
+     * gewann damit auch im Dark (die Dark-Bloecke setzen nur die private
+     * --_-Haelfte und stehen weiter oben): weisses Glas unter --color-text-primary
+     * #F2F2F7 ist 1,12:1 - unlesbar, ausgerechnet im Modus fuer Menschen, die
+     * mehr Kontrast brauchen. */
+    --glass-bg-elevated: var(--color-surface);
+    --glass-bg-capsule:  var(--color-surface);
+    --glass-border:      var(--color-text-primary);
+    --glass-border-subtle: var(--color-text-secondary);
+    --sidebar-indicator-rim-tint: 100%; /* Sidebar-Pille: voller Akzent-Rand */
+    --glass-highlight:        transparent;
+    --glass-highlight-subtle: transparent;
+    --glass-sheen:            transparent;
+    --glass-sheen-capsule:    transparent;
+    --blur-2xs: blur(0px);
+    --blur-xs:  blur(0px);
+    --blur-sm:  blur(0px);
+    --blur-md:  blur(0px);
+    --blur-lg:  blur(0px);
+
+    /* Hier stand `--module-notes: #A16207` mit der Notiz "voll AA-tauglich
+     * (6.3:1)". Nachgemessen traegt der Wert 6,3 auf keiner Flaeche der App und
+     * ist ueberall SCHLECHTER als der Normalwert, den er anheben sollte:
+     *   auf #FFFFFF  4,92 statt 5,11      auf #F2F2F7  4,41 statt 4,58
+     *   auf #1C1C1E  3,46 statt 11,80  (Dark: das oeffentliche Token
+     *                                   ueberschrieb den hellen Dark-Wert)
+     * Ein Hochkontrast-Block, der den Kontrast senkt, ist schlimmer als keiner.
+     * Ohne Eintrag gilt der regulaere Modul-Tint, und der haelt seine Zusage. */
+
+    --weather-glow-opacity: 0; /* Wetter-Lichthauch aus (5b) */
+    --brand-field-opacity: 0;  /* Marken-Lichtfeld aus - gleiche Gattung */
+    /* Specular aus, siehe der Schwesterblock oben. */
+    --glass-inset-strength: 0;
+
+    /* METATEXT HEBT SICH MIT (R21, Critique 2026-10-21, D4). Glas, Kanten
+     * und Blur wurden hier gehaertet, die Metazeile - die kleinste Schrift
+     * des Schirms - blieb in derselben Farbe (gemessen hell #63615B, dunkel
+     * #B4AEA5). Sekundaer- und Tertiaertext stehen eine Rampenstufe naeher an
+     * der Textfarbe: hell #4A4741 (9,3:1 auf Weiss statt 6,2), dunkel #CBC5BC
+     * (8,6:1 auf der Karte #2B2825 statt 6,7).
+     * Ueber die Rampe, nicht als Literal: die Dark-Bloecke setzen nur die
+     * private Haelfte (--_neutral-700), der Wert folgt so dem Theme.
+     * Guard: test:typography "prefers-contrast: more hebt". */
+    --color-text-secondary: var(--neutral-700);
+    --color-text-tertiary:  var(--neutral-700);
+  }
+}
+}

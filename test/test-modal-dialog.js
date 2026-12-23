@@ -31,7 +31,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { pageSource } from './page-files.js';
-import { readFileSync } from 'node:fs';
+import { readFileSync } from './read-source.js';
 // A part of the budget folder as it stands (budget PR 3d: no reconstructed budget.js any more).
 const budgetPartSource = (/** @type {string} */ file) => readFileSync(new URL(`../public/pages/budget/${file}`, import.meta.url), 'utf8');
 
@@ -404,7 +404,7 @@ test('dockNextModal: keine Spalte (unter der Schwelle), keine Anmeldung oder ein
 test('der gedockte Dialog zeigt mit einem Hauch, dass die Liste daneben gerade nicht bedienbar ist', async () => {
   // R19-Nachlese (modern-web-guidance „light-dismiss-a-dialog"): ein ganz
   // durchsichtiger Grund liess die inerte Liste bedienbar aussehen.
-  const { readFileSync } = await import('node:fs');
+  const { readFileSync } = await import('./read-source.js');
   const { eachRule } = await import('./css-rules.js');
   const css = readFileSync(new URL('../public/styles/layout.css', import.meta.url), 'utf8');
   const rule = [...eachRule(css)].find((r) => r.selector.trim() === '.modal-overlay--docked > .modal-overlay__scrim');
@@ -512,7 +512,7 @@ test('openModal liest die Breite vor dem Einfuegen - danach erzwaenge sie Stil u
 });
 
 test('die wartende Tafel ist unsichtbar und faehrt erst ein, wenn das Formular steht', async () => {
-  const { readFileSync } = await import('node:fs');
+  const { readFileSync } = await import('./read-source.js');
   const { eachRule } = await import('./css-rules.js');
   const css = readFileSync(new URL('../public/styles/layout.css', import.meta.url), 'utf8');
   const rules = [...eachRule(css)];

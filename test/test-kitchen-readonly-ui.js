@@ -1044,7 +1044,7 @@ test('R18: die Menge einer Zutat steht in ihrer eigenen rechtsbuendigen Spalte',
   assert.equal(zellen(rows[1])[0].className, 'recipe-detail__ingredient-quantity', 'ohne Menge bleibt die Zelle stehen, damit der Name seine Spalte haelt');
   assert.equal(zellen(rows[1])[0].textContent, '');
   const { eachRule } = await import('./css-rules.js');
-  const css = (await import('node:fs')).readFileSync(new URL('../public/styles/recipes.css', import.meta.url), 'utf8');
+  const css = (await import('./read-source.js')).readFileSync(new URL('../public/styles/recipes.css', import.meta.url), 'utf8');
   const rules = [...eachRule(css)];
   const body = (sel, at = (r) => r.at.length === 0) => rules.filter((r) => r.selector.trim() === sel && at(r)).map((r) => r.body).join(';');
   assert.match(body('.recipe-detail__ingredient-quantity'), /text-align:\s*end/, 'rechtsbuendig');

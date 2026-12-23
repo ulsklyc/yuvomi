@@ -114,7 +114,7 @@ test('am Display faellt nur die SCHREIB-Seite der Wischgeste weg, die Lese-Seite
 // Die Darstellung dahinter - ein Guard, weil CSS still versagt
 // --------------------------------------------------------
 
-const { readFileSync } = await import('node:fs');
+const { readFileSync } = await import('./read-source.js');
 const { stylesheet, elementOf, select, parseHtml, token, DESKTOP } = await import('./css-cascade.js');
 const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
 const blatt = (/** @type {string} */ name) => readFileSync(new URL(`../public/styles/${name}`, import.meta.url), 'utf8');

@@ -35,7 +35,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createContext, runInContext } from 'node:vm';
 import { parseSync } from 'rolldown/utils';
@@ -43,6 +43,7 @@ import { withoutHtmlComments } from './source-text.js';
 import { DIST, distManifest, readDist } from './dist-build.js';
 import { FACADES, OFFLINE_EXCLUDED, copyEntryFor } from '../scripts/build/static-files.ts';
 import { copiedFiles } from '../scripts/build/vite-plugins.ts';
+import { readFileSync } from './read-source.js';
 
 const PUBLIC_DIR = fileURLToPath(new URL('../public/', import.meta.url));
 

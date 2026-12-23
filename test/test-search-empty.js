@@ -12,9 +12,9 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { installMiniDom, MiniElement } from './mini-dom.js';
 import { pageSource } from './page-files.js';
+import { readFileSync } from './read-source.js';
 
 installMiniDom();
 const { searchEmptyOptions, searchEmptyHTML, mountSearchEmpty } = await import('../public/utils/empty-state.ts');
