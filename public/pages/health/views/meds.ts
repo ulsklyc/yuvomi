@@ -23,7 +23,7 @@ import { overview } from './overview-model.ts';
 import { readOnlyBannerMarkup, wirePersonSwitcher, wireTablistKeys } from '../ui-parts.ts';
 import { visibleRows } from '../undo-delete.ts';
 import { openMedModal } from '../dialogs/med.ts';
-import { refreshHistory, wireMedLog } from './meds-history.ts';
+import { carryHistory, rereadMedLog, wireMedLog } from './meds-history.ts';
 import { refreshHealthFab } from '../fab.ts';
 import { adoptSessionPerson, loadHealthMembers } from './vitals.ts';
 import { adherenceMarkup, doseAttempts, doseInFlight, dueTodayMarkup, ensurePrnTicker, handleDose, handlePrnDose, medLogHistoryMarkup, prnListMarkup, prnMeds } from './meds-doses.ts';
@@ -51,6 +51,7 @@ async function mountMeds() {
   }
   meds.loaded = true;
   renderMedsShell();
+  void rereadMedLog();
 }
 
 async function loadMeds() {
@@ -62,7 +63,7 @@ async function loadMeds() {
   meds.schedulesByMed = plans.schedulesByMed;
   meds.logsByMed = Object.fromEntries(Object.entries(plans.logsByMed)
     .map(([id, rows]) => [id, visibleRows('medLogs', rows)]));
-  await refreshHistory();
+  carryHistory();
   // Der Stand ist da: offene Dosis-Versuche fuer diese Medikamente sind geklaert (#2069).
   doseAttempts.confirmedBy(startedAt, meds.list.map((m) => m.id));
 }
@@ -264,9 +265,6 @@ export function wireMeds() {
   installPopoverMenus(meds.root!);
   wirePersonSwitcher(meds, switchMedsPerson);
 
-  // Der Riegel vor der ersten schreibenden Verdrahtung (#1265): Tastatur,
-  // Menues und Personenwechsel darueber lesen, alles darunter bucht oder
-  // oeffnet einen Dialog.
   // Das Einnahmeprotokoll verdrahtet sich selbst, weil es allein neu zeichnet:
   // Blaettern liest nur, das Korrigieren (#701) sperrt dort derselbe Riegel.
   wireMedLog(meds.root!);
@@ -280,6 +278,9 @@ export function wireMeds() {
   // ohne Knopf findet `[data-prn-take]` nichts zu verdrahten.
   wirePrn(meds.root!);
 
+  // Der Riegel vor der ersten schreibenden Verdrahtung (#1265): Tastatur,
+  // Menues und Personenwechsel darueber lesen, alles darunter bucht oder
+  // oeffnet einen Dialog.
   if (readOnly()) return;
 
   meds.root!.querySelectorAll<HTMLElement>('[data-med-edit]').forEach((card) =>
@@ -304,6 +305,7 @@ async function switchMedsPerson() {
     meds.error = err;
   }
   renderMedsShell();
+  void rereadMedLog();
 }
 
 export async function reloadMeds() {
@@ -315,4 +317,5 @@ export async function reloadMeds() {
     meds.error = err;
   }
   renderMedsShell();
+  void rereadMedLog();
 }

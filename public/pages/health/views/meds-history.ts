@@ -50,38 +50,48 @@ export async function loadOlder(redraw: () => void) {
 }
 
 /**
- * Teil von loadMeds(): nach einer Korrektur oder einem neuen Eintrag so weit
- * zurueck neu lesen, wie schon geblaettert war. Eine andere Person faengt vorn
- * an. Scheitert es, faellt der alte Stand weg - Rechte koennen sich geaendert
- * haben.
+ * Part of loadMeds(): the state of the log after a new answer. A closed log and
+ * another person start empty, opening it reads the first page. An open one keeps
+ * its entries on the page until rereadHistory() has brought the new state.
  */
-export async function refreshHistory() {
+export function carryHistory() {
   const old = meds.history;
-  const samePerson = old.personId === meds.personId;
-  const history = { ...emptyHistory(meds.personId), open: samePerson && old.open };
+  const history = emptyHistory(meds.personId);
   meds.history = history;
-  // Laeuft schon ein Nachlesen (zwei Dosen kurz hintereinander), gilt dessen Ziel.
-  const depth = old.loaded ? old.rows.length : old.depth;
-  if (!samePerson || depth === undefined) return;
-  history.depth = depth;
-  // Waehrenddessen blaettert niemand: sonst haengte sich eine Seite doppelt an.
-  history.loading = true;
-  const wanted = Math.max(PAGE_SIZE, depth);
+  if (old.personId !== meds.personId || !old.open) return;
+  history.open = true;
+  // A re-read under way (two doses in quick succession): its goal still holds.
+  const depth = old.depth ?? (old.loaded ? old.rows.length : undefined);
+  if (depth === undefined) return;
+  Object.assign(history, { depth, rows: old.rows, next: old.next, loaded: old.loaded, loading: true });
+}
+
+/**
+ * Reads the open log again as far back as it was paged, after the page itself is
+ * drawn. If that fails, the old state goes: rights may have changed.
+ */
+export async function rereadHistory(redraw: () => void) {
+  const history = meds.history;
+  if (history.depth === undefined) return;
+  const wanted = Math.max(PAGE_SIZE, history.depth);
+  let rows: MedicationHistoryRow[] = [];
+  let next: string | null = null;
   try {
-    let next: string | null = null;
     do {
-      const page: LogPage = await fetchPage(history, next, Math.min(MAX_PAGE_SIZE, wanted - history.rows.length));
-      history.rows = [...history.rows, ...page.data];
+      const page: LogPage = await fetchPage(history, next, Math.min(MAX_PAGE_SIZE, wanted - rows.length));
+      if (meds.history !== history) return;
+      rows = [...rows, ...page.data];
       next = page.next_cursor;
-    } while (next && history.rows.length < wanted);
-    history.next = next;
-    history.loaded = true;
+    } while (next && rows.length < wanted);
+    Object.assign(history, { rows, next, loaded: true });
   } catch (err) {
     console.error('[Health] med log history refresh error:', err);
-    history.rows = [];
-    history.error = true;
+    if (meds.history !== history) return;
+    Object.assign(history, { rows: [], next: null, loaded: false, error: true });
   }
+  history.depth = undefined;
   history.loading = false;
+  redraw();
 }
 
 /**
@@ -92,14 +102,31 @@ function redrawMedLog(root: HTMLElement, focus: (details: HTMLElement) => HTMLEl
   const old = root.querySelector('details.health-medlog');
   if (!old) return;
   const hadFocus = old.contains(document.activeElement);
+  const entry = document.activeElement?.closest<HTMLElement>('[data-medlog-edit]')?.dataset.medlogEdit;
   draw(old, medLogHistoryMarkup(), 'afterend');
   old.remove();
   wireMedLog(root);
   const next = root.querySelector<HTMLElement>('details.health-medlog');
-  if (hadFocus && next) focus(next)?.focus();
+  if (!hadFocus || !next) return;
+  const same = entry ? next.querySelector<HTMLElement>(`[data-medlog-edit="${entry}"]`) : null;
+  // Without `preventScroll` the page would jump: the target takes the place of the old one.
+  (same ?? focus(next))?.focus({ preventScroll: true });
 }
 
 const summaryOf = (details: HTMLElement) => details.querySelector<HTMLElement>('summary');
+
+/** The entry at `index`: its button, or without write access the row itself. */
+function entryAt(details: HTMLElement, index: number) {
+  const row = details.querySelectorAll<HTMLElement>('.health-medlog__row')[index];
+  const button = row?.querySelector<HTMLElement>('button');
+  if (row && !button) row.tabIndex = -1;
+  return button ?? row ?? null;
+}
+
+/** The step after renderMedsShell(): the open log catches up with what was booked. */
+export function rereadMedLog() {
+  return rereadHistory(() => { if (meds.root) redrawMedLog(meds.root, summaryOf); });
+}
 
 export function wireMedLog(root: HTMLElement) {
   const details = root.querySelector<HTMLDetailsElement>('details.health-medlog');
@@ -112,9 +139,8 @@ export function wireMedLog(root: HTMLElement) {
   });
   details.querySelector('[data-medlog-older]')?.addEventListener('click', () => {
     const shown = details.querySelectorAll('.health-medlog__row').length;
-    // Der Fokus geht zur ersten neuen Zeile, ohne Schreibrecht (oder am Ende)
-    // zum Knopf oder zur Ueberschrift.
-    loadOlder(() => redrawMedLog(root, (next) => next.querySelectorAll('.health-medlog__row')[shown]?.querySelector('button')
+    // Der Fokus geht zur ersten neuen Zeile; solange sie laedt, bleibt er auf dem Knopf.
+    loadOlder(() => redrawMedLog(root, (next) => entryAt(next, shown)
       ?? next.querySelector<HTMLElement>('[data-medlog-older]') ?? summaryOf(next)));
   });
   if (readOnly()) return;

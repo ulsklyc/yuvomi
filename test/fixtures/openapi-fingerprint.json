@@ -452,7 +452,7 @@
 ["paths /api/v1/health/medications/{id}/schedules","023952572f11ec1d836916fa69482ae5eb0353ffd39dac25300e770e5c94daf2"],
 ["paths /api/v1/health/schedules/{id}","269cca0db60cd4856b6f7e21a0aa9bb7b6f02ec578696a78211a4ad36b1eaf59"],
 ["paths /api/v1/health/medications/{id}/logs","e61149a056646be875f65d9e59fe74fdf6048863597043d4d16531fe24f8f58e"],
-["paths /api/v1/health/logs","35d284b3fe504beaf920d4aa27a7e21fe84af9bd5da0ce0bef0073dae9b741c8"],
+["paths /api/v1/health/logs","7361aaf6b700a6aedf2575a13d74404d9aeda93f26b66dadf3287db364577ad2"],
 ["paths /api/v1/health/logs/{id}","e45e9e48cd4fe047e1b8f78d530a34712025ec64247cb7bbeaa904b918025b69"],
 ["paths /api/v1/health/logs/{id}/take","be93837dcccab81d923cda3e6b966de3985cd0085b8581f094db3f9610245be6"],
 ["paths /api/v1/health/logs/{id}/skip","c5210e9598cc255ea6cd42930dbd61942a9f296f3ba6ce06234026e7d1cd5f6b"],

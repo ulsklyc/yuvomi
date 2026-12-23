@@ -517,7 +517,7 @@ function healthRecordPaths() {
           { name: 'before', in: 'query', required: false, schema: { type: 'string', pattern: '^[0-9T :-]{1,16}_[0-9]+$' }, description: `The \`next_cursor\` of the page before: entries older than it. ${QUERY_NOTE}` },
           { name: 'limit', in: 'query', required: false, schema: { type: 'integer', minimum: 1, maximum: 100 }, description: `Entries per page, 20 without it. ${QUERY_NOTE}` },
         ],
-        description: 'Newest first, by the time of the entry (planned, else taken, else created), over the medications the caller may read (same scope as `GET /medications`, applied to every page). Answers `{ data, next_cursor }`; `next_cursor` is `null` on the last page (#2879). Each entry carries `missed`: true for a planned dose still `pending` after its day in the household time zone, false for today\'s, for entries without a planned time and for a time before the medication or schedule existed or outside the schedule\'s dates.',
+        description: 'Newest first, by the time of the entry (planned, else taken, else created), over the medications the caller may read (same scope as `GET /medications`, applied to every page). Answers `{ data, next_cursor }`; `next_cursor` is `null` on the last page (#2879). Each entry carries `missed`: true for a planned dose still `pending` after its day in the household time zone, false for today\'s, for entries without a planned time and for a time before the medication or schedule existed after the medication\'s `end_date` or outside the schedule\'s dates.',
       }),
     },
     '/api/v1/health/logs/{id}': {

@@ -530,7 +530,10 @@ export function medLogHistoryMarkup() {
   });
 
   let foot: ReturnType<typeof html> | typeof nothing = nothing;
-  if (history.loading) {
+  if (history.loading && history.loaded && history.next) {
+    // The button stays while the next page loads: it holds the focus and the place in the list.
+    foot = html`<button type="button" class="btn btn--secondary health-medlog__more" aria-disabled="true" data-medlog-older>${t('common.loading')}</button>`;
+  } else if (history.loading) {
     foot = html`<p class="health-medlog__note" role="status">${t('common.loading')}</p>`;
   } else if (history.error) {
     foot = html`<p class="health-medlog__note" role="alert">${t('health.meds.loadError')}</p>
