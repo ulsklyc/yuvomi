@@ -59,10 +59,10 @@ globalThis.window.matchMedia = globalThis.window.matchMedia
 
 const dbmod = await import('../server/db.js');
 const routes = await import('../server/routes/subscriptions.js');
-const { setPermissions } = await import('../public/permissions.js');
+const { setPermissions } = await import('../public/permissions.ts');
 // The test hooks take partial rows and fake nodes on purpose, as they did when the page was untyped JS; the parts themselves are typed.
 const { __test: page, render: renderPage } = /** @type {any} */ (await import('../public/pages/subscriptions/index.ts'));
-const { CASE_MESSAGES, GONE_REASONS } = await import('../public/utils/friendly-error.js');
+const { CASE_MESSAGES, GONE_REASONS } = await import('../public/utils/friendly-error.ts');
 const { markupOf, mountedMarkup, nodesMarkup, litDocument } = await import('./lit-markup.js');
 
 // ---------------------------------------------------------------------------

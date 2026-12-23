@@ -66,7 +66,8 @@ function pageHtml(locale, styles, scripts) {
  * Makes a page repeatable before any of its scripts runs (test:page-golden):
  * `Date` without arguments and `Date.now()` answer `now` and do not move;
  * `Math.random()` and `crypto.randomUUID()` follow a fixed sequence (the
- * values `Math.random()` gave stay readable as `__goldenRandoms`); `Intl`
+ * values `Math.random()` gave stay readable as `__goldenRandoms`, and
+ * `__goldenRestartRandom()` starts the sequence over); `Intl`
  * formats in `locale` whatever language the machine runs in. The zone is
  * already pinned to Europe/Berlin for every page.
  * @param {import('puppeteer').Page} page
@@ -93,10 +94,16 @@ async function pinPageClockAndChance(page, now, locale) {
     // Every value drawn is kept in `__goldenRandoms`: the page golden serializer
     // (test/page-golden.js) finds an id built from one by its value, not by its
     // position in the stream, which a module drawing once more at load shifts.
-    let seed = 0x9e3779b9;
+    const SEED = 0x9e3779b9;
+    let seed = SEED;
     /** @type {number[]} */
     const drawn = [];
     Object.defineProperty(globalThis, '__goldenRandoms', { value: drawn });
+    // Called once the modules of a state are loaded, before its page draws: what a module
+    // drew at load no longer decides what the page draws (lit-html takes one value).
+    // An app state (page `shell`) loads its modules and draws in one go; nothing stands
+    // between the two, so its sequence still starts with the document.
+    Object.defineProperty(globalThis, '__goldenRestartRandom', { value: () => { seed = SEED; } });
     Math.random = () => {
       seed = (seed + 0x6d2b79f5) | 0;
       let x = Math.imul(seed ^ (seed >>> 15), 1 | seed);
@@ -129,7 +136,7 @@ async function openBarePage(harness, { locale, device, signedIn, frozenNow }, se
   await page.setViewport(DEVICES[device]);
   await page.emulateTimezone('Europe/Berlin');
   await page.setRequestInterception(true);
-  /** Answers instead of the server, keyed `METHOD pathname`. @type {Map<string, { status: number, body: unknown }>} */
+  /** Answers instead of the server, keyed `METHOD pathname`; `script`: the body is a module. @type {Map<string, { status: number, body: unknown, script?: boolean }>} */
   const stubs = new Map();
   page.on('request', (req) => {
     const path = new URL(req.url()).pathname;
@@ -137,7 +144,8 @@ async function openBarePage(harness, { locale, device, signedIn, frozenNow }, se
     const key = `${req.method()} ${path}`;
     const stubbed = stubs.get(key);
     if (stubbed) {
-      req.respond({ status: stubbed.status, contentType: 'application/json', body: JSON.stringify(stubbed.body) });
+      if (stubbed.script) req.respond({ status: stubbed.status, contentType: 'text/javascript', body: String(stubbed.body) });
+      else req.respond({ status: stubbed.status, contentType: 'application/json', body: JSON.stringify(stubbed.body) });
       return;
     }
     req.continue();
@@ -185,6 +193,16 @@ export async function openComponentPage(harness, { locale = 'en', styles = [], s
      */
     stub(method, pathname, body, status = 200) {
       stubs.set(`${method} ${pathname}`, { status, body });
+    },
+
+    /**
+     * Serves `source` as the script at `pathname` until `clear()`, as the server serves
+     * the asset of an extension module. The browser keeps a module it has loaded: a case
+     * takes an address of its own.
+     * @param {string} pathname e.g. '/api/v1/modules/assets/x/settings.js' @param {string} source
+     */
+    stubScript(pathname, source) {
+      stubs.set(`GET ${pathname}`, { status: 200, body: source, script: true });
     },
 
     /** Errors the page reported since the last `takeErrors()`. */

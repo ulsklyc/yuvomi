@@ -975,7 +975,7 @@ function canonical(markup) {
 // with the waste shell's options is test:page-frame.
 
 test('interval sentence twin: der Satz des Termin-Dialogs zeichnet, was intervalSentenceHtml baut', async () => {
-  const { intervalSentenceHtml } = await import('../public/utils/interval-sentence.js');
+  const { intervalSentenceHtml } = await import('../public/utils/interval-sentence.ts');
   const { intervalSentenceTemplate } = await import('../public/pages/waste/dialogs/schedule.ts');
   const { html } = await import('lit-html');
   // Echte Saetze mit allen drei Teilen (vor, Satzzeichen, nach) und einem Zeichen,

@@ -42,6 +42,7 @@ function icsFetchCase(err) {
   if (err?.code === 'calendar_ics_url_scheme') return { reason: 'calendar_ics_url_scheme' };
   if (err?.code === 'calendar_ics_http_status') return { reason: 'calendar_ics_http_status', params: { status: err.params.status } };
   if (err?.code === 'calendar_ics_too_large') return { reason: 'calendar_ics_too_large', params: { limit_mb: err.params.limit_mb } };
+  if (err?.code === 'calendar_ics_too_many_events') return { reason: 'calendar_ics_too_many_events' };
   return null;
 }
 

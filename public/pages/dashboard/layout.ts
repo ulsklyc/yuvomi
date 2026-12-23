@@ -1,6 +1,6 @@
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
-import { getExtensionWidgetMeta, isExtensionWidget, buildDefaultWidgetConfig } from '/utils/extension-widgets.js';
+import { getExtensionWidgetMeta, isExtensionWidget, buildDefaultWidgetConfig } from '/utils/extension-widgets.ts';
 import { layoutHintTiles } from '/utils/dashboard-layout-hint.ts';
 import { emptyHintHTML } from '/utils/empty-state.ts';
 import { renderClockWidget } from './clock.ts';

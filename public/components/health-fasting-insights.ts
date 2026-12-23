@@ -1,7 +1,7 @@
 /** Completed-record insights, shared by the Health fasting view. */
 import { t, formatDayMonth } from '/i18n.js';
 import { esc } from '/utils/html.ts';
-import { formatFastingDuration } from '/utils/health-fasting.js';
+import { formatFastingDuration } from '/utils/health-fasting.ts';
 import { fastingHelpHtml } from '/components/fasting-help.ts';
 
 /** A day of the week chart in `/health/fasting/stats`. */

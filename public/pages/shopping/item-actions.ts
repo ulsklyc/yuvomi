@@ -5,7 +5,7 @@
 import { api } from '/api.js';
 import { vibrate, scheduleUndoableDelete, acknowledgeCheck } from '/utils/ux.js';
 import { t } from '/i18n.js';
-import { isAlreadyDeleted } from '/utils/friendly-error.js';
+import { isAlreadyDeleted } from '/utils/friendly-error.ts';
 import { shopState, state } from './state.ts';
 import { intents, pendingRemovals, settledAt, confirmRemovals, checkedOf } from './sync.ts';
 import { readOnly } from './access.ts';

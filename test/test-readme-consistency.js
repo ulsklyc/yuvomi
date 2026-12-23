@@ -40,6 +40,7 @@ import { dirname, resolve } from 'node:path';
 import { dictBlock, dictKeysMatching, dictValue, stripTags, unescapeJs } from './docs-dict.js';
 import { TOGGLEABLE_MODULES } from '../server/settings/values.ts';
 import { probeAuth } from './helpers/auth-probe.js';
+import { routerSource } from './page-files.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const READMES = { en: 'README.md', de: 'README.de.md' };
@@ -391,7 +392,7 @@ function groupFindings(md, html, lang) {
   return found;
 }
 
-const ROUTER_SRC = () => read('public/router.js');
+const ROUTER_SRC = () => routerSource();
 const NAV = (lang) => JSON.parse(read(`public/locales/${lang}.json`)).nav;
 
 for (const lang of Object.keys(READMES)) {
@@ -835,4 +836,26 @@ test('der Guard aus (6) erkennt den Schaden, gegen den er gebaut ist', () => {
   assert.ok(hit(f9, /README\.de\.md: haengt an andere Sitzungen beenden/), f9.join(' | '));
   const f10 = factFindings(withReadme('en', 'with swipe gestures and an import from the meal plan', 'with swipe gestures and one-tap import from the meal plan'));
   assert.ok(hit(f10, /README\.md sagt wieder \/one-tap import/), f10.join(' | '));
+});
+
+// (9) docs/README.md ist der Index der Dokumentation. Er nuetzt nur, wenn er
+// vollstaendig ist: ein neues Dokument, das dort fehlt, findet niemand. Geprueft
+// wird in beide Richtungen, Datei ohne Eintrag und Eintrag ohne Datei.
+/** @param {string} index @param {string[]} files */
+const docsIndexFindings = (index, files) => {
+  const linked = new Set([...index.matchAll(/\]\(([^)#\s]+)(?:#[^)]*)?\)/g)].map((m) => m[1]).filter((href) => !/^https?:/.test(href)));
+  return [
+    ...files.filter((f) => !linked.has(f)).map((f) => `docs/${f} fehlt im Index`),
+    ...[...linked].filter((href) => !existsSync(resolve(ROOT, 'docs', href))).map((href) => `toter Link: ${href}`),
+    ...(/[–—]/.test(index) ? ['Em- oder En-Dash im Index'] : []),
+  ];
+};
+
+test('docs/README.md: jedes Dokument unter docs/ steht im Index, kein Link ist tot', () => {
+  const files = readdirSync(resolve(ROOT, 'docs')).filter((f) => f.endsWith('.md') && f !== 'README.md').sort();
+  assert.ok(files.length >= 10, `nur ${files.length} Dokumente gefunden - Pfad veraltet?`);
+  const index = readFileSync(resolve(ROOT, 'docs/README.md'), 'utf8');
+  assert.deepEqual(docsIndexFindings(index, files), []);
+  // Gegenprobe: der Pruefer sieht ein fehlendes Dokument und einen toten Link.
+  assert.deepEqual(docsIndexFindings('[x](GIBTESNICHT.md)', ['SPEC.md']), ['docs/SPEC.md fehlt im Index', 'toter Link: GIBTESNICHT.md']);
 });

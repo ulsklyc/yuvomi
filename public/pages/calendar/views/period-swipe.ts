@@ -4,7 +4,7 @@
  */
 
 import { api } from '/api.js';
-import { parkPeriodGhost } from '/utils/period-swipe.js';
+import { parkPeriodGhost } from '/utils/period-swipe.ts';
 import { localizeBirthdayEvent } from '/utils/birthday-event.ts';
 import { applyPendingCalendarDeleteOverlay } from '/utils/calendar-delete.ts';
 import { calState, state } from '../state.ts';

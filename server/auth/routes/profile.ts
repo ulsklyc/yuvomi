@@ -36,6 +36,7 @@ import {
   othersCanRead, publicUser, syncFamilyMemberArtifacts, USER_PUBLIC_COLUMNS, validateMemberProfileFields,
 } from '../users-shared.ts';
 import { requireBrowserSession, sessionExpiresAtFor } from '../require-auth.ts';
+import type { AccountLimits } from '../limits.ts';
 
 const log = createLogger('Auth');
 
@@ -428,14 +429,14 @@ export function createGravatarRoute({ requireAuth, gravatarLimiter }: { requireA
   return { buildGravatarRoute };
 }
 
-export function buildPasswordRoute(targetRouter: TargetRouter, { requireAuth }: { requireAuth: Middleware }) {
+export function buildPasswordRoute(targetRouter: TargetRouter, { requireAuth, accountLimits }: { requireAuth: Middleware, accountLimits: AccountLimits }) {
   /**
    * PATCH /api/v1/auth/me/password
    * Ändert das eigene Passwort.
    * Body: { current_password: string, new_password: string }
    * Response: { ok: true }
    */
-  targetRouter.patch('/me/password', requireAuth, csrfMiddleware, validateRequest(), async (req: any, res: any) => {
+  targetRouter.patch('/me/password', requireAuth, csrfMiddleware, validateRequest(), accountLimits.ownPassword, async (req: any, res: any) => {
     const { current_password, new_password } = req.body;
 
     if (!current_password || !new_password) {
@@ -445,7 +446,7 @@ export function buildPasswordRoute(targetRouter: TargetRouter, { requireAuth }: 
       return res.status(400).json({ error: 'New password must be at least 8 characters long.', code: 400 });
     }
 
-    const user = db.get().prepare('SELECT password_hash FROM users WHERE id = ?').get(req.authUserId);
+    const user = db.get().prepare('SELECT username, password_hash FROM users WHERE id = ?').get(req.authUserId);
     if (!user) return res.status(404).json({ error: 'User not found.', code: 404 });
 
     const { valid } = await verifyPassword(current_password, user.password_hash);
@@ -476,6 +477,8 @@ export function buildPasswordRoute(targetRouter: TargetRouter, { requireAuth }: 
       return true;
     });
     if (!written) return wrongPassword();
+    accountLimits.clearOwnPassword(req.authUserId);
+    accountLimits.clearSignInPassword(user.username);
 
     res.json({ ok: true });
     sendSignInChangePush(database, req.authUserId, 'password_changed', req.get('X-Push-Subscription-Fingerprint'));

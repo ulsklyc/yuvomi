@@ -339,7 +339,7 @@ test('dashboardQuery: die Stufe reist nur, wenn sie von der Vorgabe abweicht', (
 
 const tz = await import('/shared/timezone.ts');
 const { __test: dash } = await import('../public/pages/dashboard/index.ts');
-const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
 
 function inBrowser(iso, zone, fn, { phone = false } = {}) {
   return async () => {

@@ -4,16 +4,16 @@
 
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { DEFAULT_CATEGORY_NAME } from '/utils/shopping-categories.js';
+import { DEFAULT_CATEGORY_NAME } from '/utils/shopping-categories.ts';
 import { scheduleUndoableDelete } from '/utils/ux.js';
-import { isAlreadyDeleted, errorSentence } from '/utils/friendly-error.js';
+import { isAlreadyDeleted, errorSentence } from '/utils/friendly-error.ts';
 import { readOnly } from './access.ts';
 import { _pendingDeleteIds, state, recipesMod } from './state.ts';
 import { renderRecipeList } from './views/list.ts';
 import { stillShown, reportError } from './errors.ts';
 import { selectOwnRecipe } from './views/select.ts';
 import type { Recipe } from './types.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 export async function removeRecipe(recipe: Recipe) {
   // Vor dem Ausblenden der Zeile: sonst verschwaende sie, und das

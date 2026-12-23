@@ -7,27 +7,27 @@ import { t } from '/i18n.js';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { foreign, fieldDefault } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
-import { renderSkeletonList } from '/utils/skeleton.js';
-import { shiftTypeLabel } from '/utils/shift-label.js';
+import { renderSkeletonList } from '/utils/skeleton.ts';
+import { shiftTypeLabel } from '/utils/shift-label.ts';
 import { todayKey } from '/shared/date.ts';
 import { advancedSectionMarkup } from '/utils/fold-markup.ts';
-import { rowMenuHtml } from '/utils/row-action.js';
+import { rowMenuHtml } from '/utils/row-action.ts';
 import { formSwitchRowHtml } from '/components/toggle-row.ts';
 import { colorPickerHtml } from '/utils/color-picker.ts';
-import { reminderOffsetOptions } from '/utils/schedule-reminder-offset.js';
+import { reminderOffsetOptions } from '/utils/schedule-reminder-offset.ts';
 import { scheduleMod } from './state.ts';
 import { option } from './form-values.ts';
 import { SHIFT_COLOR_FALLBACK } from './presets.ts';
 import type { ShiftType, SchedulePattern, SchedulePerson, ScheduleOverride, ScheduleExtra } from './types.ts';
 
 // Vorlauf-Auswahl (Presets, eigene Eingabe): utils/schedule-reminder-offset.js,
-// geteilt mit dem Einstellungsblatt des Moduls (settings/pages/personal-schedule.js).
+// geteilt mit dem Einstellungsblatt des Moduls (settings/pages/personal-schedule.ts).
 
 // Ein eigener Vorlauf je Extra, unabhaengig vom haushaltweiten Feld unten -
 // eine Bereitschaft will vielleicht einen laengeren Vorlauf als die eigene
 // regulaere Schicht (server/services/schedule-reminders.js#syncExtraRemindersForUser).
 // Gleiches Umschalter-plus-Auswahl-Muster wie der eigene Vorlauf im Modulblatt
-// (settings/pages/personal-schedule.js),
+// (settings/pages/personal-schedule.ts),
 // damit sich beide Stellen gleich bedienen, auch wenn diese hier in einem
 // Formular statt einer Karte lebt.
 export function reminderOffsetField(selectedMinutes: number | null | undefined): Markup {

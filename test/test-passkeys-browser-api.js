@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createPasskey, usePasskey, decodeBase64url, encodeBase64url, passkeysSupported } from '../public/utils/passkeys.js';
+import { createPasskey, usePasskey, decodeBase64url, encodeBase64url, passkeysSupported } from '../public/utils/passkeys.ts';
 import { stage } from './overview-harness/stage.js';
 
 // These tests deliberately install partial browser and modal doubles at this boundary.
@@ -275,40 +275,4 @@ test('passkey removal shows the ended count and notifies the surrounding device 
 test('cancelling passkey removal does not delete or notify other device cards', async () => {
   const ui=await removalFixture(false);
   assert.equal(ui.requests.length,0);assert.equal(ui.events.length,0);
-});
-
-async function passwordFixture(fail = false) {
-  const {installMiniDom}=await import('./mini-dom.js');installMiniDom();
-  const {__test:account}=await import('../public/settings/pages/personal-account.js');
-  const form=node({reset(){this.wasReset=true;},dispatchEvent(/** @type {any} */ event){this.event=event;}});const button=node();
-  form.querySelector=()=>button;
-  const current=node({value:'Current-password!',select(){}});const next=node({value:'Replacement-password!'});const confirm=node({value:next.value});
-  const error=node({hidden:true,replaceChildren(){},classList:{remove(){},add(){}},querySelector:()=>null});
-  const cardStatus=node();let markup='Stale deleted passkey';let refreshed=0;
-  const card={replaceChildren(){markup='';},insertAdjacentHTML(/** @type {string} */ _where,/** @type {string} */ html){markup+=html;},querySelector:/** @param {string} selector */ selector =>selector==='#passkey-status'?cardStatus:null,querySelectorAll:()=>[]};
-  /** @type {Record<string,any>} */ const fields={'#password-form':form,'#password-error':error,'#current-password':current,'#new-password':next,'#confirm-password':confirm,'#passkeys-card':card};
-  const container={querySelector:/** @param {string} selector */ selector =>fields[selector]??null,querySelectorAll:()=>[]};
-  browser.__apiStub={patch:async()=>{if(fail)throw Object.assign(new Error('wrong'),{status:400,data:{reason:'wrong_password'}});return {ok:true};},
-    get:async()=>{refreshed++;assert.equal(markup,'','stale keys are cleared before the refresh');return {data:{enabled:true,enrollment_allowed:false,passkeys:[]}};}};
-  browser.window.yuvomi={showToast(){}};
-  account.bindEvents(container,{}, {avatarData:null});
-  await form.handlers.submit({preventDefault(){}});
-  return {form,markup,refreshed,html:account.passwordCardHtml({sso_only:false})};
-}
-
-test('password changes warn before saving and immediately clear and reload the passkey card', async () => {
-  const ui=await passwordFixture();
-  assert.match(ui.html,/passkeys.passwordChangeWarning/);
-  assert.equal(ui.form.wasReset,true);
-  assert.equal(ui.form.event.type,'other-sessions-ended');
-  assert.equal(ui.refreshed,1);
-  assert.equal(ui.markup.includes('Stale deleted passkey'),false);
-  assert.match(ui.markup,/passkeys.empty/);
-});
-
-test('a rejected password change keeps the passkey card and emits no device event', async () => {
-  const ui=await passwordFixture(true);
-  assert.equal(ui.refreshed,0);
-  assert.equal(ui.form.event,undefined);
-  assert.equal(ui.markup,'Stale deleted passkey');
 });

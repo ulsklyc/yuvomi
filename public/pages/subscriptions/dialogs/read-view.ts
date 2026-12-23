@@ -5,7 +5,7 @@
 
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
-import { openDetailView, closeDetailView, withPrimaryEdit } from '/components/detail-view.js';
+import { openDetailView, closeDetailView, withPrimaryEdit } from '/components/detail-view.ts';
 import { subsHooks } from '../state.ts';
 import { money, rowCategoryLabel, rowPaymentMethodLabel } from '../common.ts';
 import { cycleLabel, dueLabel, endInfoLabel, isCompleted, statusMeta } from '../dates.ts';

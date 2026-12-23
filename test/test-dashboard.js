@@ -54,7 +54,7 @@ register(`data:text/javascript,${encodeURIComponent(`
   export async function resolve(spec, ctx, next) {
     if (!ctx.parentURL?.endsWith('/pages/dashboard/session/customize.ts')) return next(spec, ctx);
     if (spec === '../dialogs/widget-options.ts') return { shortCircuit: true, url: 'data:text/javascript,' + encodeURIComponent('import * as real from ' + JSON.stringify(options) + '; export const openWidgetOptions = (...a) => (globalThis.__openWidgetOptionsStub ?? real.openWidgetOptions)(...a);') };
-    if (spec === '/utils/sortable.js') return { shortCircuit: true, url: 'data:text/javascript,' + encodeURIComponent('export const makeSortable = async (...a) => (globalThis.__makeSortableStub ?? (await import("/utils/sortable.js")).makeSortable)(...a);') };
+    if (spec === '/utils/sortable.ts') return { shortCircuit: true, url: 'data:text/javascript,' + encodeURIComponent('export const makeSortable = async (...a) => (globalThis.__makeSortableStub ?? (await import("/utils/sortable.ts")).makeSortable)(...a);') };
     return next(spec, ctx);
   }`)}`);
 
@@ -176,7 +176,7 @@ test('Der Speed-Dial bietet nur an, was der Betrachter anlegen darf (#1208)', as
   // Wandtablett, wo ALLE vier Eintraege ins Leere fuehren - dessen Module stehen
   // samt und sonders auf `read`.
   const { __test } = await import('../public/pages/dashboard/index.ts');
-  const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+  const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
 
   setPermissions({ admin: false, modules: {}, widgets: {}, capabilities: {} });
   const voll = markupOf(__test.renderFab());
@@ -845,7 +845,7 @@ function todayAt(hour, minute = 0) {
  */
 async function withSheetEnv({ perms = { admin: true }, disabled = [] } = {}, fn) {
   const { __test } = await import('../public/pages/dashboard/index.ts');
-  const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+  const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
   const prevWindow = global.window;
   global.window = /** @type {Window & typeof globalThis} */ (/** @type {unknown} */ ({ yuvomi: { isModuleDisabled: (m) => disabled.includes(m) } }));
   setPermissions({ admin: false, modules: {}, widgets: {}, capabilities: {}, ...perms });
@@ -2719,7 +2719,7 @@ test('Wand-Modus: der Fehlerzustand trägt keinen Retry-Knopf, aber die Uhr', as
  * am Fuss. Der Name kommt aus dem Modul, das ihn liest, nicht aus dem Test. */
 test('Wand-Modus: Uhrzeit, Datum und Fuss sind Sperrzonen der Toast-Lage, die Kachel-Uhr nicht (#1917)', async () => {
   const { __test } = await import('../public/pages/dashboard/index.ts');
-  const { KEEPOUT_SELECTOR } = await import('../public/utils/toast-placement.js');
+  const { KEEPOUT_SELECTOR } = await import('../public/utils/toast-placement.ts');
   const attr = KEEPOUT_SELECTOR.replace(/^\[|\]$/g, '');
   nodeAssert.match(attr, /^data-[\w-]+$/, 'Reichweite: die Lage liest ein Attribut');
   await withWallWindow(() => {
@@ -2825,7 +2825,7 @@ test('Wand-Modus: „Wer heute dran ist" zählt den ganzen Tag, nicht nur die si
 
 test('Wand-Modus: „Wer heute dran ist" entfällt im Solo-Haushalt', async () => {
   const { __test } = await import('../public/pages/dashboard/index.ts');
-  const { setHouseholdSize, clearHouseholdSize } = await import('../public/utils/household.js');
+  const { setHouseholdSize, clearHouseholdSize } = await import('../public/utils/household.ts');
   const prevDocument = global.document;
   global.document = { documentElement: { classList: { toggle() {}, add() {}, remove() {} } } };
   try {
@@ -2870,7 +2870,7 @@ test('Wand-Modus und Cockpit erzählen denselben Tag (ein Modell, zwei Formen)',
 });
 
 test('Wand-Modus: das Nachtfenster läuft über Mitternacht (22:00 bis 06:00)', async () => {
-  const { isWallNight, isWallRoute } = await import('../public/utils/wall-mode.js');
+  const { isWallNight, isWallRoute } = await import('../public/utils/wall-mode.ts');
   // Die Vorgabe der Nachtstunden; je Geraet waehlbar seit #2234 (test:screensaver-device).
   const { NIGHT_FROM_DEFAULT, NIGHT_TO_DEFAULT } = await import('../public/utils/night-hours.ts');
   const at = (h, m = 0) => new Date(2026, 7, 11, h, m);
@@ -2902,7 +2902,7 @@ test('Wand-Modus: das Nachtfenster läuft über Mitternacht (22:00 bis 06:00)', 
  * Initialisierung), dann der echte `syncWallMode` samt Minutentakt.
  */
 test('Wand-Modus: nach einem Reload in der Nacht ist die Wand dunkel (#1453)', async () => {
-  const wall = await import('../public/utils/wall-mode.js');
+  const wall = await import('../public/utils/wall-mode.ts');
   const tz = await import('/shared/timezone.ts');
   const themeInit = readFileSync(new URL('../public/theme-init.js', import.meta.url), 'utf8');
 
@@ -6238,7 +6238,7 @@ test('Review p11 (B4): eine Erweiterungs-Kachel wird nach Groesse oder Option ne
   // Der echte Aufrufer: eine Groessen-Geste zeichnet die Erweiterungs-Kachel
   // neu, haengt sie ueber wireFreshTiles ein, und ihr Modul zeichnet in der
   // neuen Groesse. Die Uhr daneben bleibt stehen.
-  const { setExtensionModules, getExtensionModules } = await import('../public/utils/extension-widgets.js');
+  const { setExtensionModules, getExtensionModules } = await import('../public/utils/extension-widgets.ts');
   const modulesBefore = getExtensionModules();
   /** @type {string[]} */
   const drawnAs = [];
@@ -6641,7 +6641,7 @@ test('2c: lazyImage() setzt src nur fuer eine data:image/...-URL, sonst gar kein
 test('2c: jede Kachel zeichnet bei gleichen Daten dieselbe Vorlage (sameMarkup), bei anderen nicht', async () => {
   const { __test } = await import('../public/pages/dashboard/index.ts');
   const { sameMarkup } = await import('../public/utils/lit-draw.ts');
-  const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+  const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
   const { nowFields } = await import('../public/shared/timezone.ts');
   const savedWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
   Object.defineProperty(globalThis, 'window', { configurable: true, writable: true, value: { yuvomi: { isModuleDisabled: () => false } } });

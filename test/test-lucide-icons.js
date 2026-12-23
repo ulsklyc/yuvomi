@@ -54,7 +54,7 @@ const toPascal = (kebab) => kebab.split('-').map((s) => s[0].toUpperCase() + s.s
  * der Symbolauswahl (#873).
  *
  * DIE DRITTE STEHT HIER, WEIL DER GUARD SIE SONST NICHT SAEHE. `SUGGESTIONS`
- * in components/icon-picker.js ist eine nackte Liste von Zeichenketten: kein
+ * in components/icon-picker.ts ist eine nackte Liste von Zeichenketten: kein
  * `data-lucide`, kein `icon:`, also fuer die beiden Muster darueber unsichtbar.
  * Ein Lucide-Update, das einen dieser Namen fallen laesst, haette eine leere
  * Kachel im Raster hinterlassen - und der Guard waere gruen geblieben, weil er

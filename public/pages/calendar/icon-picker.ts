@@ -7,7 +7,7 @@ import { attachOverlay } from '/utils/overlay-history.ts';
 import { inertOutside } from '/utils/background-inert.ts';
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.ts';
-import { EVENT_ICON_CATEGORIES, eventIconHtml } from '/utils/event-icon.js';
+import { EVENT_ICON_CATEGORIES, eventIconHtml } from '/utils/event-icon.ts';
 import { renderPageSearch, wirePageSearch } from '/utils/page-search.ts';
 import { emptyHintHTML } from '/utils/empty-state.ts';
 import { overlayHost } from '/utils/overlay-host.ts';
