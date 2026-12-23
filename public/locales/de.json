@@ -5440,6 +5440,7 @@
             "deleteConfirmDetail": "Damit sind auch alle bestätigten Einnahmen weg, und die Auswertung der Einnahmetreue rechnet ohne sie weiter. Wiederherstellen lässt sich davon nichts.",
             "doseSaved": "Eintrag aktualisiert.",
             "doseError": "Eintrag konnte nicht gespeichert werden.",
+            "endDateInvalid": "Gib ein gültiges Datum ein oder lass das Feld leer.",
             "nameRequired": "Name ist erforderlich.",
             "noMeds": "Noch keine Medikamente.",
             "logTitle": "Einnahmeprotokoll",
@@ -5464,6 +5465,7 @@
                 "pending": "Offen"
             },
             "badge": {
+                "ended": "Beendet",
                 "prn": "Bei Bedarf",
                 "inactive": "Inaktiv"
             },
@@ -5473,6 +5475,8 @@
                 "out": "Leer"
             },
             "field": {
+                "endDate": "Einnehmen bis",
+                "endDateHint": "Der letzte Tag der Einnahme. Danach keine Dosen und keine Erinnerungen mehr.",
                 "name": "Name",
                 "dosageText": "Dosis",
                 "form": "Form",

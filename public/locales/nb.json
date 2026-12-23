@@ -5440,6 +5440,7 @@
             "deleteConfirmDetail": "Alle bekreftede doser vil bli fjernet, og etterlevelsesdata vil bli beregnet uten disse fra nå av. Ingenting kan gjenopprettes.",
             "doseSaved": "Oppføring oppdatert.",
             "doseError": "Oppføring kunne ikke lagres.",
+            "endDateInvalid": "Skriv inn en gyldig dato, eller la feltet stå tomt.",
             "nameRequired": "Navn er påkrevd.",
             "noMeds": "Ingen medisiner ennå.",
             "logTitle": "Inntakslogg",
@@ -5464,6 +5465,7 @@
                 "pending": "Åpen"
             },
             "badge": {
+                "ended": "Avsluttet",
                 "prn": "Ved behov",
                 "inactive": "Inaktiv"
             },
@@ -5473,6 +5475,8 @@
                 "out": "Tom"
             },
             "field": {
+                "endDate": "Tas til og med",
+                "endDateHint": "Siste dag den tas. Deretter ingen doser eller påminnelser.",
                 "name": "Navn",
                 "dosageText": "Dosering",
                 "form": "Form",

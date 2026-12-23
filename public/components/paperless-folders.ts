@@ -10,7 +10,7 @@ import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { popoverMenuHtml, installPopoverMenus } from '/utils/popover-menu.ts';
 import { renderUserMultiSelect, bindUserMultiSelect, getSelectedUserIds } from '/components/user-multi-select.ts';
 import { rowActionHtml } from '/utils/row-action.ts';
-import { openModal, closeModal, confirmOverModal, captureModalContext, isModalContextCurrent, refocusAfterRender, reportFieldErrors, constraintErrors } from '/components/modal.js';
+import { openModal, closeModal, confirmOverModal, captureModalContext, refocusAfterRender, reportFieldErrors, constraintErrors } from '/components/modal.js';
 
 type ConfirmFolderRemoval = (message: string, options: { closeOnConfirm: boolean, confirmLabel: string }) => Promise<boolean>;
 const confirmFolderRemoval = confirmOverModal as unknown as ConfirmFolderRemoval;
@@ -247,9 +247,9 @@ function createFolderEditor({ canManage, alive, accounts, members, userId, signa
           <button type="submit" class="btn btn--primary" ${folder ? '' : 'disabled'}>${esc(t('common.save'))}</button>
         </div>
       </form>`,
-      onSave(panel: HTMLElement) {
+      onSave(panel: HTMLElement, { signal: shown }: { signal: AbortSignal }) {
         const modalContext = captureModalContext();
-        const current = () => alive() && isModalContextCurrent(modalContext);
+        const current = () => alive() && !shown.aborted;
         const error = paperlessControl<HTMLElement>(panel, '#pl-error');
         const submit = paperlessControl<HTMLButtonElement>(panel, '[type="submit"]');
         bindUserMultiSelect(panel, 'pl-members');
