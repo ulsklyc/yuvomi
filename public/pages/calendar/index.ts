@@ -82,6 +82,17 @@ calHooks.renderToolbar = renderToolbar;
 // Entry Point
 // --------------------------------------------------------
 
+/** The range on screen again because another device changed it (#2994). False: ask again. */
+async function refreshVisibleRange(container: HTMLElement, interrupted: () => boolean): Promise<boolean> {
+  const { from, to } = getRangeForView(state.view, state.cursor!);
+  // A step to another range is still loading: that load is newer.
+  if (from !== state.rangeFrom || to !== state.rangeTo) return false;
+  if (!await reloadRangeQuietly(from, to, interrupted)) return false;
+  _neighborData.clear();
+  await keepPlace(container, renderView);
+  return true;
+}
+
 export async function render(container: HTMLElement, { user, signal }: { user?: CalendarViewer | null; signal?: AbortSignal } = {}): Promise<void> {
   calState._container = container;
   calState._renderedView = null;
@@ -165,15 +176,7 @@ export async function render(container: HTMLElement, { user, signal }: { user?: 
       areas: ['calendar', 'tasks'],
       signal,
       isBusy: () => !ready || calState.searchActive,
-      refresh: async (interrupted) => {
-        const { from, to } = getRangeForView(state.view, state.cursor!);
-        // A step to another range is still loading: that load is newer.
-        if (from !== state.rangeFrom || to !== state.rangeTo) return false;
-        if (!await reloadRangeQuietly(from, to, interrupted)) return false;
-        _neighborData.clear();
-        await keepPlace(container, renderView);
-        return true;
-      },
+      refresh: (interrupted) => refreshVisibleRange(container, interrupted),
     });
   }
   const toolbarEl = container.querySelector<HTMLElement>('#cal-toolbar')!;
