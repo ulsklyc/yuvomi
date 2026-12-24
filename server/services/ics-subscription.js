@@ -7,6 +7,7 @@
  *                  server/utils/http.js (node-nativer Safe-HTTP-Client)
  */
 
+import { parseRRule } from './recurrence.js';
 import { localCalendarIdSql, defaultCalendarId, validateCalendarId, importedEventColor } from './local-calendars.js';
 
 import { runDbJob } from '../utils/db-job.ts';
@@ -415,9 +416,9 @@ function getAll(database, userId) {
 
 /**
  * Reduziert eine ICS-RRULE auf das lokal unterstützte Subset
- * (FREQ / INTERVAL / BYDAY / UNTIL / COUNT) und gibt sie ohne "RRULE:"-Präfix
+ * (FREQ / INTERVAL / BYDAY, monatlich auch mit Ordnungszahl / UNTIL / COUNT) und gibt sie ohne "RRULE:"-Präfix
  * zurück – passend zum rrule()-Validator und zur Recurrence-Engine. Nicht
- * abbildbare Regeln (BYMONTHDAY, Ordinal-BYDAY …) ergeben null → Einzeltermin.
+ * abbildbare Angaben (BYMONTHDAY ausser -1, andere Ordinalzahlen …) fallen weg.
  * COUNT begrenzt endliche Serien; ohne Erhalt würde aus einer 10-fachen
  * Wiederholung eine unendliche Serie (#513). COUNT und UNTIL schließen sich
  * laut RFC 5545 aus – bei beidem gewinnt COUNT (die konkrete Anzahl).
@@ -436,7 +437,12 @@ function toLocalRRule(raw) {
   let rule = `FREQ=${freq}`;
   const interval = parseInt(parts.INTERVAL ?? '1', 10);
   if (Number.isInteger(interval) && interval > 1 && interval < 100) rule += `;INTERVAL=${interval}`;
-  if (parts.BYDAY) {
+  // Monatlich am n-ten Wochentag (#2876), auch als BYDAY + BYSETPOS geschrieben:
+  // gelesen wird mit derselben Funktion, die spaeter rechnet.
+  const nth = parseRRule(body.toUpperCase())?.bydayOrdinal;
+  if (nth) {
+    rule += `;BYDAY=${nth.ordinal}${['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'][nth.weekday]}`;
+  } else if (parts.BYDAY) {
     const days = parts.BYDAY.split(',')
       .map((d) => d.trim())
       .filter((d) => /^(MO|TU|WE|TH|FR|SA|SU)$/.test(d));

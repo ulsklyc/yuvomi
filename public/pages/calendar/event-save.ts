@@ -395,7 +395,7 @@ export async function saveEvent(overlay: HTMLElement, mode: 'create' | 'edit', e
           const target = calendarOccurrenceMutationTarget(event, 'series');
           const master  = (await api.get(target.path)).data;
           const allDay  = !!body.all_day;
-          const newStart = shiftSeriesStart(master.start_datetime, event!.start_datetime, start_datetime, allDay);
+          const newStart = shiftSeriesStart(master.start_datetime, event!.start_datetime, start_datetime, allDay, rrule.recurrence_rule);
           const newEnd   = shiftEndForStart(newStart, start_datetime, end_datetime, allDay);
           seriesBody = { ...body, start_datetime: newStart, end_datetime: newEnd };
           savePath = target.path;

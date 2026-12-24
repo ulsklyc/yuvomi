@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **A calendar event can repeat monthly on a weekday, such as the third Sunday** (#2876). In the
+  event dialog, choose "Monthly" and turn on "On a weekday of the month", then pick first to fourth
+  or last. The choice is suggested from the start date and follows it until you choose another.
+  Series from other calendars written as `BYDAY=SU;BYSETPOS=3` now repeat on that Sunday, ICS file
+  import keeps such rules instead of turning them into a day of the month, and Outlook receives
+  them as a weekday pattern.
 - **An imported birthday now follows the date on its contact** (#2124). Change the date in
   Contacts, or let CardDAV write one, and the birthday, its calendar entry and its reminder move
   with it. It stops once you change the date in Birthdays; changes never flow back to the contact.

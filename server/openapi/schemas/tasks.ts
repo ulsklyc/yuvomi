@@ -55,7 +55,7 @@ const taskInputProperties = {
   recurrence_rule: {
     type: ['string', 'null'],
     maxLength: 300,
-    description: 'RRULE without the `RRULE:` prefix: `FREQ=DAILY|WEEKLY|MONTHLY|YEARLY`, optional `INTERVAL`, `BYDAY`, for MONTHLY `BYMONTHDAY=-1`, and either `UNTIL` or `COUNT`. A value equal to the stored rule is accepted unchecked on update.',
+    description: 'RRULE without the `RRULE:` prefix: `FREQ=DAILY|WEEKLY|MONTHLY|YEARLY`, optional `INTERVAL`, `BYDAY`, for MONTHLY `BYMONTHDAY=-1` or instead of both one ordinal `BYDAY` (`3SU`, `-1FR`; 1 to 4 or -1), and either `UNTIL` or `COUNT`. A value equal to the stored rule is accepted unchecked on update.',
   },
   recurrence_from_completion: taskFlag('Whether the next occurrence counts from the day of completion.'),
   points: {

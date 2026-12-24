@@ -700,3 +700,24 @@ test('Ein Schnitt am ersten Vorkommen wuerde die Serie leeren - deshalb die Rege
   );
   assert.equal(uebrig.length, 0, `der Schnitt liesse nichts stehen: ${gekuerzt}`);
 });
+
+// --- #2876: am n-ten Wochentag behaelt die Serie ihre Monate ------------------
+
+test('shiftSeriesStart: monatlich am n-ten Wochentag bleibt der Master in seinem Monat (#2876)', () => {
+  // Alle 2 Monate ab Januar. Die Maerz-Instanz (3. Sonntag) wird auf den letzten
+  // Dienstag im Maerz gezogen: +16 Tage schoeben den Master in den Februar, und
+  // die Serie liefe Feb, Apr, Jun - ohne den eben bearbeiteten Termin.
+  const rule = 'FREQ=MONTHLY;INTERVAL=2;BYDAY=-1TU';
+  // Nur der Tag: die Uhrzeit folgt dem Versatz wie bei jeder Serie.
+  assert.equal(shiftSeriesStart('2026-01-18T09:00', '2026-03-15T09:00', '2026-03-31T09:00', false, rule).slice(0, 10), '2026-01-27');
+  assert.equal(shiftSeriesStart('2026-01-18', '2026-03-15', '2026-03-31', true, rule), '2026-01-27');
+});
+
+test('shiftSeriesStart: eine in den Nachbarmonat gezogene Instanz nimmt die Serie mit (#2876)', () => {
+  assert.equal(shiftSeriesStart('2026-01-18', '2026-03-15', '2026-04-05', true, 'FREQ=MONTHLY;BYDAY=1SU'), '2026-02-01');
+});
+
+test('shiftSeriesStart: ohne Datumswechsel oder ohne Wochentagsregel bleibt es beim Versatz (#2876)', () => {
+  assert.equal(shiftSeriesStart('2026-01-05', '2026-03-15', '2026-03-15', true, 'FREQ=MONTHLY;BYDAY=3SU'), '2026-01-05');
+  assert.equal(shiftSeriesStart('2026-01-18', '2026-03-15', '2026-03-31', true, 'FREQ=MONTHLY'), '2026-02-03');
+});
