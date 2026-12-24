@@ -9,6 +9,7 @@
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import test from 'node:test';
+// @ts-expect-error no types ship with the driver
 import Database from 'better-sqlite3-multiple-ciphers';
 
 process.env.DB_PATH = ':memory:';
@@ -21,6 +22,7 @@ const { moveRoutinesOn, routineGate } = await import('../server/services/routine
 const { routineMovesOn, routinePeriodDays } = await import('../public/shared/routine.ts');
 const { filterTasksForCalendar } = await import('../public/pages/calendar/day-items.ts');
 const { createCalendarApp } = await import('./calendar-app.js');
+const { shiftDateKey, todayKey } = await import('../server/utils/timezone.js');
 const { getCountdowns } = await import('../server/services/countdowns.js');
 const { tasksSearchSlice } = await import('../server/services/tasks-slices.ts');
 
@@ -37,6 +39,7 @@ for (const migration of MIGRATIONS) {
 _setTestDatabase(db);
 moduleDatabase.close();
 
+/** @param {string} name @param {string} role */
 const addUser = (name, role) => Number(db.prepare(
   "INSERT INTO users (username, display_name, password_hash, avatar_color, role) VALUES (?, ?, 'hash', '#007AFF', ?)",
 ).run(name, name, role).lastInsertRowid);
@@ -46,7 +49,7 @@ db.prepare('INSERT INTO reward_participants (user_id, enabled) VALUES (?, 1)').r
 
 const app = await createCalendarApp({
   mount: ['dashboard'],
-  auth: (req, _res, next) => {
+  auth: (/** @type {any} */ req, /** @type {any} */ _res, /** @type {() => void} */ next) => {
     const id = Number(req.headers['x-user'] || ALICE);
     const role = id === ALICE ? 'admin' : 'member';
     req.authUserId = id;
@@ -58,10 +61,11 @@ const app = await createCalendarApp({
   before: [['/api/v1/tasks', tasksRouter]],
 });
 const server = http.createServer(app);
-await new Promise((r) => server.listen(0, '127.0.0.1', r));
-const base = `http://127.0.0.1:${server.address().port}/api/v1`;
+await new Promise((r) => server.listen(0, '127.0.0.1', () => r(undefined)));
+const base = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}/api/v1`;
 test.after(() => { server.close(); db.close(); });
 
+/** @param {string} method @param {string} path @param {unknown} [body] */
 async function call(method, path, body, user = ALICE) {
   const res = await fetch(`${base}${path}`, {
     method,
@@ -72,12 +76,14 @@ async function call(method, path, body, user = ALICE) {
   return { status: res.status, data: json.data, body: json };
 }
 
-const DAY = 86_400_000;
-const day = (offset = 0) => new Date(Date.now() + offset * DAY).toISOString().slice(0, 10);
+const day = (offset = 0) => shiftDateKey(todayKey(db), offset);
+/** @param {number} id */
 const row = (id) => db.prepare('SELECT * FROM tasks WHERE id = ?').get(id);
+/** @param {string} sql @param {unknown[]} args */
 const count = (sql, ...args) => db.prepare(sql).get(...args).n;
 
 /** A routine whose stored turn lies `behind` days back, as time would leave it. */
+/** @param {string} title @param {string} rule */
 async function routine(title, rule, behind = 0, extra = {}) {
   const made = await call('POST', '/tasks', {
     title, is_recurring: 1, recurrence_rule: rule, is_routine: 1, due_date: day(), ...extra,
@@ -161,6 +167,20 @@ test('a missed turn moves on without a row or a history entry, reminders and che
   assert.equal(moveRoutinesOn(db, day()), 0, 'a second look changes nothing');
 });
 
+test('a checklist step with points is paid again on the next turn, the first payment stays', async () => {
+  const id = await routine('Kitchen', 'FREQ=DAILY', 0, { assigned_to: [BEN] });
+  const step = await call('POST', '/tasks', { title: 'Wipe', parent_task_id: id, points: 4, assigned_to: [BEN] });
+  const paid = () => db.prepare("SELECT COALESCE(SUM(delta), 0) AS n FROM reward_ledger WHERE user_id = ? AND reason = 'Wipe'").get(BEN).n;
+  await call('PATCH', `/tasks/${step.data.id}/status`, { status: 'done' }, BEN);
+  assert.equal(paid(), 4);
+  db.prepare('UPDATE tasks SET due_date = ? WHERE id = ?').run(day(-1), id);
+  db.prepare("UPDATE reward_ledger SET created_at = strftime('%Y-%m-%d %H:%M:%S', created_at, '-1 day') WHERE reason = 'Wipe'").run();
+  moveRoutinesOn(db, day());
+  await call('PATCH', `/tasks/${step.data.id}/status`, { status: 'done' }, BEN);
+  assert.equal(paid(), 8);
+  db.prepare('DELETE FROM tasks WHERE id = ?').run(id);
+});
+
 test('a weekly routine keeps its weekday, longer and ordinary ones stay where they are', async () => {
   const weekly = await routine('Bins', 'FREQ=WEEKLY', 10);
   const monthly = await routine('Descale', 'FREQ=MONTHLY', 40);
@@ -174,7 +194,6 @@ test('a weekly routine keeps its weekday, longer and ordinary ones stay where th
 test('the day is the household day, and a reminder keeps its wall time across DST', async () => {
   db.prepare("INSERT OR REPLACE INTO sync_config (key, value) VALUES ('household_timezone', 'Europe/Berlin')").run();
   try {
-    const { todayKey } = await import('../server/utils/timezone.js');
     // 23:30 UTC on the 28th is already the 29th in Berlin (summer time starts that night).
     assert.equal(todayKey(db, new Date('2026-03-28T23:30:00Z')), '2026-03-29');
     const id = await routine('Lights', 'FREQ=DAILY');
@@ -208,7 +227,7 @@ test('completing keeps who did it, spawns the next turn as a routine and reads b
 
   const seen = await call('GET', `/tasks/${next.id}`);
   assert.equal(seen.data.last_completion.person_name, 'Ben');
-  const listed = (await call('GET', '/tasks')).data.find((task) => task.id === next.id);
+  const listed = (await call('GET', '/tasks')).data.find((/** @type {any} */ task) => task.id === next.id);
   assert.equal(listed.last_completion.person_name, 'Ben');
 
   const toggled = await call('PUT', `/tasks/${next.id}`, { is_routine: 0 }, BEN);
@@ -240,7 +259,7 @@ test('a private routine stays private, its history too', async () => {
   await call('PATCH', `/tasks/${id}/status`, { status: 'done' });
   const next = db.prepare('SELECT id FROM tasks WHERE recurrence_origin_id = ?').get(id);
   assert.equal((await call('GET', `/tasks/${next.id}`, undefined, BEN)).status, 404);
-  assert.ok(!(await call('GET', '/tasks', undefined, BEN)).data.some((task) => task.title === 'Secret'));
+  assert.ok(!(await call('GET', '/tasks', undefined, BEN)).data.some((/** @type {any} */ task) => task.title === 'Secret'));
 });
 
 test('turning a task into a routine and back loses no setting, reminder, sub-step or history', async () => {
@@ -260,8 +279,8 @@ test('turning a task into a routine and back loses no setting, reminder, sub-ste
     assert.equal((await call('PUT', `/tasks/${id}`, { is_routine: 0 })).status, 200);
 
     const after = [row(id), row(sub.data.id), db.prepare("SELECT * FROM reminders WHERE entity_type = 'task' AND entity_id = ?").all(id)];
-    const bare = (rows) => JSON.parse(JSON.stringify(rows, (key, value) => (key === 'updated_at' ? undefined : value)));
-    assert.deepEqual(bare(after), bare(before), rule);
+    const bare = (/** @type {unknown} */ rows) => JSON.parse(JSON.stringify(rows, (key, value) => (key === 'updated_at' ? undefined : value)));
+    assert.deepEqual(bare(after), bare(before), String(rule));
   }
 });
 
@@ -289,7 +308,7 @@ test('the list and the board leave routines out, their own view holds only them'
     { id: 2, title: 'Routine', status: 'open', is_routine: 1 },
     { id: 3, title: 'Done routine', status: 'done', is_routine: 1 },
   ];
-  const ids = (mode) => { state.viewMode = mode; return filteredTasks().map((task) => task.id); };
+  const ids = (/** @type {'list' | 'kanban' | 'routines'} */ mode) => { state.viewMode = mode; return filteredTasks().map((/** @type {any} */ task) => task.id); };
   assert.deepEqual(ids('list'), [1]);
   assert.deepEqual(ids('kanban'), [1]);
   assert.deepEqual(ids('routines'), [2]);
@@ -301,8 +320,8 @@ test('the list and the board leave routines out, their own view holds only them'
 test('search still finds a routine, and only for who may see it', async () => {
   await routine('Zebrafish feeding', 'FREQ=DAILY');
   await routine('Zebrafish secret', 'FREQ=DAILY', 0, { visibility: 'private' });
-  const titles = (userId) => tasksSearchSlice(db, { userId }, { text: 'Zebrafish', match: '"Zebrafish"*' })
-    .map((hit) => hit.title).sort();
+  const titles = (/** @type {number} */ userId) => tasksSearchSlice(db, { userId }, { text: 'Zebrafish', match: '"Zebrafish"*' })
+    .map((/** @type {any} */ hit) => hit.title).sort();
   assert.deepEqual(titles(ALICE), ['Zebrafish feeding', 'Zebrafish secret']);
   assert.deepEqual(titles(BEN), ['Zebrafish feeding']);
 });
@@ -312,7 +331,7 @@ test('a recurring task from before the migration stays an ordinary task', () => 
   old.pragma('foreign_keys = ON');
   old.exec(`CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, description TEXT NOT NULL,
     applied_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')))`);
-  const apply = (migration) => {
+  const apply = (/** @type {any} */ migration) => {
     if (typeof migration.up === 'function') migration.up(old);
     else old.exec(migration.up);
     if (typeof migration.afterUp === 'function') migration.afterUp(old);
@@ -327,10 +346,22 @@ test('a recurring task from before the migration stays an ordinary task', () => 
   old.close();
 });
 
+test('Today on the overview names a waiting routine and does not call it overdue', async () => {
+  const { buildTodayProgram } = await import('../public/pages/dashboard/today/program.ts');
+  const { renderUrgentTasks } = await import('../public/pages/dashboard/tiles/tasks.ts');
+  /** @type {any[]} */
+  const tasks = [{ id: 1, title: 'Waiting', status: 'open', priority: 'none', due_date: day(-2), is_routine: 1 }];
+  const rows = buildTodayProgram({ urgentTasks: tasks }).rows.filter((entry) => entry.kind === 'task');
+  assert.deepEqual(rows.map((entry) => [entry.title, entry.overdue]), [['Waiting', false]]);
+  assert.ok(rows[0].timeLabel);
+  assert.doesNotThrow(() => renderUrgentTasks(tasks, 1));
+});
+
 test('the calendar shows the recurring task and not the routine', () => {
+  /** @type {any[]} */
   const tasks = [
     { id: 1, status: 'open', due_date: day(), is_routine: 0 },
     { id: 2, status: 'open', due_date: day(), is_routine: 1 },
   ];
-  assert.deepEqual(filterTasksForCalendar(tasks).map((task) => task.id), [1]);
+  assert.deepEqual(filterTasksForCalendar(tasks).map((/** @type {any} */ task) => task.id), [1]);
 });

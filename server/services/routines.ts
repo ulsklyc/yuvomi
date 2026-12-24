@@ -19,6 +19,7 @@ import type { Database as ReadDatabase } from '../authorize/index.ts';
 import type { TxDatabase } from '../db/tx.ts';
 import { withTx } from '../db/tx.ts';
 import { nextDueAfterCompletion } from './recurrence.js';
+import { releaseTaskEarnings } from './rewards.js';
 import { syncTaskCompletion } from './task-completions.js';
 import {
   daysBetweenDateKeys,
@@ -114,6 +115,7 @@ function carryChecklist(d: Database, taskId: number, later: (date: string | null
     d.prepare("UPDATE tasks SET status = 'open', start_date = ?, due_date = ? WHERE id = ?")
       .run(later(sub.start_date), later(sub.due_date), sub.id);
     syncTaskCompletion(d, sub.id, sub.status, 'open', null);
+    if (sub.status === 'done') releaseTaskEarnings(d, sub.id);
   }
 }
 

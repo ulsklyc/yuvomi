@@ -2,6 +2,7 @@ import { t, formatTime } from '/i18n.js';
 import { hasEventIcon, eventIconHtml } from '/utils/event-icon.ts';
 import { html, nothing } from 'lit-html';
 import { safeUrl } from '/utils/safe-url.ts';
+import { routineDueText } from '/utils/task-fields.ts';
 import { todayKey as householdToday } from '/shared/date.ts';
 import { nowFields, zonedTimeKey, zonedDateKey } from '/shared/timezone.ts';
 import { childDefaultWidgetConfig } from '/utils/dashboard-widgets.ts';

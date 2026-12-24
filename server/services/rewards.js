@@ -373,6 +373,17 @@ export function reverseTaskEarnings(d, taskId, actingUserId = null) {
 }
 
 /**
+ * A task row starts a new turn (a routine's checklist step, #1713): what was
+ * paid for it stays paid, and no longer counts against the row's next tick.
+ * The entries lose their task, as they do when a task is deleted.
+ * @param {import('../db/tx.ts').TxDatabase & import('../authorize/index.ts').Database} d
+ * @param {number} taskId
+ */
+export function releaseTaskEarnings(d, taskId) {
+  d.prepare('UPDATE reward_ledger SET task_id = NULL WHERE task_id = ?').run(taskId);
+}
+
+/**
  * Zentrale Kopplung an den Aufgaben-Statuswechsel. Vergibt beim Übergang nach
  * 'done' und bucht beim Verlassen von 'done' gegen. Alles andere ist ein No-op.
  */
