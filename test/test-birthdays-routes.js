@@ -979,3 +979,15 @@ test('POST/PUT/GET birthdays: person_ids syncs people and calendar event_assignm
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM birthday_people WHERE birthday_id = ?').get(id).n, 0);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM event_assignments WHERE event_id = ?').get(eventId).n, 0);
 });
+
+test('a birthday that names nobody keeps the assignees set on its calendar event (#2233)', async () => {
+  const created = await call('POST', '/', { name: 'Hand Assigned', birth_date: '1975-03-02' });
+  const { id, calendar_event_id: eventId } = created.body.data;
+  db.prepare('INSERT INTO event_assignments (event_id, user_id) VALUES (?, ?)').run(eventId, Number(USER));
+  const assigned = () => db.prepare('SELECT user_id FROM event_assignments WHERE event_id = ?').pluck().all(eventId);
+
+  await call('GET', '/');
+  assert.deepEqual(assigned(), [Number(USER)], 'the sync on GET leaves them alone');
+  await call('PUT', `/${id}`, { name: 'Hand Assigned Edited', person_ids: [] });
+  assert.deepEqual(assigned(), [Number(USER)], 'saving without ever naming anybody leaves them alone');
+});

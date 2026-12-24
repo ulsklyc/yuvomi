@@ -318,8 +318,11 @@ function deleteCalendarEvent(database, eventId) {
  *
  * Does NOT call `setEventAssignments()`: that also fans out event reminders to
  * assignees, and birthday reminder ownership stays with the creator.
- */
-/**
+ *
+ * A birthday that names nobody leaves the event alone: this runs on every
+ * GET /birthdays, and assignees set in the calendar must survive it. Clearing
+ * the named people is the route's job.
+ *
  * @param {any} database
  * @param {any} birthdayId
  * @param {any} eventId
@@ -329,6 +332,7 @@ function syncBirthdayEventAssignments(database, birthdayId, eventId) {
   const wanted = database.prepare(
     'SELECT user_id FROM birthday_people WHERE birthday_id = ? ORDER BY user_id ASC'
   ).all(birthdayId).map((/** @type {{ user_id: number }} */ r) => r.user_id);
+  if (!wanted.length) return;
   const have = database.prepare(
     'SELECT user_id FROM event_assignments WHERE event_id = ? ORDER BY user_id ASC'
   ).all(eventId).map((/** @type {{ user_id: number }} */ r) => r.user_id);

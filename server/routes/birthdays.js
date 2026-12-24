@@ -189,30 +189,46 @@ function storedPersonIds(database, birthdayId) {
     .all(birthdayId).map((/** @type {{ user_id: number }} */ r) => Number(r.user_id));
 }
 
-/** @param {any} database @param {unknown} raw @param {number[]} [stored] */
+/**
+ * `{ value }`, or `{ refusal }`: the body of the 400. The reasons stay literals,
+ * so the reason registry (test-api.js) reads them where they are written.
+ * @param {any} database @param {unknown} raw @param {number[]} [stored]
+ */
 function checkPersonIds(database, raw, stored = []) {
   if (raw === undefined) return { value: undefined };
   if (raw === null) return { value: [] };
-  if (!Array.isArray(raw)) return { error: 'person_ids must be an array of user ids or null.' };
+  if (!Array.isArray(raw)) return { refusal: { error: 'person_ids must be an array of user ids or null.', code: 400 } };
   const ids = [];
   const seen = new Set();
   for (const item of raw) {
     const id = typeof item === 'number' && Number.isSafeInteger(item) && item > 0 ? item : null;
-    if (id === null) return { error: 'person_ids must contain positive integer user ids.' };
+    if (id === null) return { refusal: { error: 'person_ids must contain positive integer user ids.', code: 400 } };
     if (!seen.has(id)) { seen.add(id); ids.push(id); }
   }
   const exists = database.prepare('SELECT 1 FROM users WHERE id = ?');
   const unknown = ids.filter((id) => !exists.get(id));
-  if (unknown.length) return { error: `Unknown user id: ${unknown.join(', ')}.`, reason: 'birthday_person_not_found' };
+  if (unknown.length) {
+    return { refusal: { error: `Unknown user id: ${unknown.join(', ')}.`, code: 400, reason: 'birthday_person_not_found' } };
+  }
   const strangers = newNonMembers(database, ids, { stored });
-  if (strangers.length) return { error: nonMemberMessage(strangers), reason: 'birthday_person_not_member' };
+  if (strangers.length) {
+    return { refusal: { error: nonMemberMessage(strangers), code: 400, reason: 'birthday_person_not_member' } };
+  }
   return { value: ids };
 }
 
 /** @param {any} database @param {any} birthdayId @param {number[] | undefined} ids */
 function replaceBirthdayPeople(database, birthdayId, ids) {
   if (ids === undefined) return;
-  database.prepare('DELETE FROM birthday_people WHERE birthday_id = ?').run(birthdayId);
+  const removed = database.prepare('DELETE FROM birthday_people WHERE birthday_id = ?').run(birthdayId).changes;
+  // The sync mirrors named people only, so taking the last one away empties the events here.
+  if (removed && !ids.length) {
+    database.prepare(`
+      DELETE FROM event_assignments WHERE event_id IN (
+        SELECT calendar_event_id FROM birthdays WHERE id = ?
+        UNION SELECT name_day_calendar_event_id FROM birthdays WHERE id = ?)
+    `).run(birthdayId, birthdayId);
+  }
   const ins = database.prepare('INSERT OR IGNORE INTO birthday_people (birthday_id, user_id) VALUES (?, ?)');
   for (const userId of ids) ins.run(birthdayId, userId);
 }
@@ -382,9 +398,7 @@ router.post('/', validateRequest(), (req, res) => {
     const link = checkContactLink(req, req.body.contact_id);
     if (link.refused) return refuseContactLink(res, link.refused);
     const people = checkPersonIds(db.get(), req.body.person_ids);
-    if (people.error) {
-      return res.status(400).json({ error: people.error, code: 400, ...(people.reason ? { reason: people.reason } : {}) });
-    }
+    if (people.refusal) return res.status(400).json(people.refusal);
 
     const synced = withTx(db.get(), () => {
       const result = db.get().prepare(`
@@ -492,9 +506,7 @@ router.put('/:id', validateRequest(), (req, res) => {
     const link = checkContactLink(req, req.body.contact_id, existing);
     if (link.refused) return refuseContactLink(res, link.refused);
     const people = checkPersonIds(db.get(), req.body.person_ids, storedPersonIds(db.get(), id));
-    if (people.error) {
-      return res.status(400).json({ error: people.error, code: 400, ...(people.reason ? { reason: people.reason } : {}) });
-    }
+    if (people.refusal) return res.status(400).json(people.refusal);
 
     const vPhoto = req.body.photo_data !== undefined ? validatePhotoData(req.body.photo_data) : { value: undefined };
     const vNameDay = req.body.name_day !== undefined ? validateNameDay(req.body.name_day) : { value: undefined };
