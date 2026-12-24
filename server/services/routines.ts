@@ -45,26 +45,25 @@ export function shiftRemindAt(stored: string, days: number, zone: string): strin
 }
 
 /**
- * The fields a routine fixes by itself, or why the task cannot be one.
- * `due_date` defaults to today. The other fields stay as stored, so that the
- * way back to an ordinary task loses nothing.
+ * Whether the task can be a routine: the one field a routine fills by itself
+ * (`due_date`, today without one), or the body of the refusal. The other fields
+ * stay as stored, so that the way back to an ordinary task loses nothing.
  */
 export function routineFields(task: {
   parent_task_id?: unknown; is_recurring?: unknown; recurrence_rule?: string | null;
   external_source?: string | null; due_date?: string | null;
-}, today: string):
-  | { ok: true; due_date: string }
-  | { ok: false; error: string; reason: string } {
+}, today: string) {
+  const refuse = (body: { error: string; code: 400; reason: string }) => ({ ok: false as const, refusal: body });
   if (task.parent_task_id) {
-    return { ok: false, error: 'A subtask cannot be a routine.', reason: 'tasks_routine_subtask' };
+    return refuse({ error: 'A subtask cannot be a routine.', code: 400, reason: 'tasks_routine_subtask' });
   }
   if (!task.is_recurring || !task.recurrence_rule) {
-    return { ok: false, error: 'A routine needs an interval.', reason: 'tasks_routine_needs_interval' };
+    return refuse({ error: 'A routine needs an interval.', code: 400, reason: 'tasks_routine_needs_interval' });
   }
   if (task.external_source === 'caldav') {
-    return { ok: false, error: 'A task kept in a CalDAV list cannot be a routine.', reason: 'tasks_routine_synced' };
+    return refuse({ error: 'A task kept in a CalDAV list cannot be a routine.', code: 400, reason: 'tasks_routine_synced' });
   }
-  return { ok: true, due_date: task.due_date || today };
+  return { ok: true as const, due_date: task.due_date || today };
 }
 
 /**

@@ -650,7 +650,7 @@ export function registerTaskCreateRoute(router: any) {
     const isRoutine = !!req.body.is_routine;
     if (isRoutine) {
       const routine = routineFields({ parent_task_id, is_recurring, recurrence_rule, due_date }, todayInHouseholdZone());
-      if (!routine.ok) return res.status(400).json({ error: routine.error, code: 400, reason: routine.reason });
+      if (!routine.ok) return res.status(400).json(routine.refusal);
       ({ due_date } = routine);
     }
     // Ohne expliziten Wert greift der Haushalt-Standard (#578) — aber nur für
@@ -864,7 +864,7 @@ export function registerTaskUpdateRoute(router: any) {
         parent_task_id: task.parent_task_id, is_recurring, recurrence_rule, due_date,
         external_source: task.external_source,
       }, todayInHouseholdZone());
-      if (!routine.ok) return res.status(400).json({ error: routine.error, code: 400, reason: routine.reason });
+      if (!routine.ok) return res.status(400).json(routine.refusal);
       ({ due_date } = routine);
     }
 
