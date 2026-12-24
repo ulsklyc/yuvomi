@@ -635,6 +635,24 @@ function writeBackupStatus(database: SqliteDatabase, carried: Record<string, str
   }
 }
 
+/**
+ * A restore turns the health change feed (#1002) back in time: rows written
+ * since the backup are gone without a trace, and the sequence is given out
+ * again. A new epoch sends every bridge to a full sweep. A failure is logged
+ * and never fails the restore.
+ */
+function resetHealthFeed(database: SqliteDatabase): void {
+  try {
+    database.prepare(`
+      INSERT INTO health_feed_state (id, epoch, secret, restored_at)
+      VALUES (1, lower(hex(randomblob(8))), lower(hex(randomblob(32))), strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+      ON CONFLICT(id) DO UPDATE SET epoch = excluded.epoch, restored_at = excluded.restored_at
+    `).run();
+  } catch (err) {
+    log.warn(`Could not reset the health change feed in the restored database: ${(err as { code?: unknown } | null)?.code ?? 'unknown error'}`);
+  }
+}
+
 async function restoreValidatedFile(handle: DbHandle, sourcePath: string): Promise<RestoreResult> {
   const backupVersion = validateBackupFile(handle, sourcePath);
   const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
@@ -738,6 +756,7 @@ async function restoreValidatedFile(handle: DbHandle, sourcePath: string): Promi
     // unterlaufen, ohne dass die Backup-UI davon berichtet.
     handle.init({ plaintextBackup: false });
     writeBackupStatus(handle.get(), carriedBackupStatus);
+    resetHealthFeed(handle.get());
     log.info(`Database restored from backup. Schema v${backupVersion}${rollbackCreated ? ` | rollback: ${rollbackPath}` : ''}`);
 
     return {

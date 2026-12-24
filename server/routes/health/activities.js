@@ -12,6 +12,7 @@ import {
   viewerId, pathId, applyUpdate, badRequest,
   resolveOwner, wallClockInput,
 } from './helpers.js';
+import { answerFeed, wantsFeed } from './change-feed.js';
 import { careAwareClause, writableClause } from '../../authorize/index.ts';
 import { validateRequest } from '../../api/validate-request.ts';
 import { MAX_TYPE } from '../../services/health-fields.js';
@@ -19,7 +20,9 @@ import { MAX_TYPE } from '../../services/health-fields.js';
 const router = express.Router();
 
 // GET /activities?user_id=&type=&from=&to=
+// GET /activities?user_id=&updated_since=|cursor=&limit=  (change feed, #1002)
 router.get('/activities', validateRequest(), (req, res) => {
+  if (wantsFeed(req)) return answerFeed(req, res, 'activity');
   const viewer   = viewerId(req);
   const personId = req.query.user_id ? parseInt(req.query.user_id, 10) : null;
   const clause   = careAwareClause('a', viewer, personId);
