@@ -112,6 +112,7 @@
  "GET /api/v1/tasks/categories [validateRequestMiddleware, <anonymous>]",
  "GET /api/v1/tasks/sync-targets [validateRequestMiddleware, <anonymous>]",
  "GET /api/v1/tasks/completions [validateRequestMiddleware, <anonymous>]",
+ "GET /api/v1/tasks/stats [validateRequestMiddleware, <anonymous>]",
  "GET /api/v1/tasks/tags [validateRequestMiddleware, <anonymous>]",
  "POST /api/v1/tasks/tags/apply [validateRequestMiddleware, <anonymous>]",
  "POST /api/v1/tasks/archive [validateRequestMiddleware, <anonymous>]",

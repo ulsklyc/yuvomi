@@ -11,6 +11,8 @@ import { taskReader, taskRowVisible } from '../../authorize/index.ts';
 import { requireAdmin } from '../../middleware/require-admin.js';
 import { householdMemberSql, memberOrderSql, memberPositionSql } from '../../services/household-members.js';
 import { allTags } from '../../utils/task-tags.js';
+import { completionsPerDay } from '../../services/task-stats.js';
+import { householdTimeZone } from '../../utils/timezone.js';
 import { validateRequest } from '../../api/validate-request.ts';
 import {
   TASK_PRIORITIES as VALID_PRIORITIES,
@@ -20,6 +22,7 @@ import {
   pathId,
   loadTaskCategories,
   defaultTaskPoints,
+  taskListWhere,
 } from './core.ts';
 
 // Erledigte Aufgaben dürfen nicht umbepunktet werden: genau für 'done' hält der
@@ -109,6 +112,34 @@ export function registerFeedRoutes(router: any) {
       // Der Cursor kommt vom Server, damit die Oberfläche nicht wissen muss,
       // woraus er sich zusammensetzt - er ist ein Paar, kein Zeitstempel.
       next_cursor: hasMore && last ? { before_at: last.completed_at, before_id: last.id } : null,
+    });
+  });
+}
+
+export function registerStatsRoute(router: any) {
+  // GET /api/v1/tasks/stats (#1753), before the /:id routes.
+  // Query: days? (7|30|90, default 30), created_by?, plus the filters of GET /.
+  // Response: { data: { counts: { open, in_progress, done }, days: [{ date, count }] } }
+  router.get('/stats', validateRequest(), (req: any, res: any) => {
+    const reader = taskReader(req);
+    // Status and archive are not filters here: every status is counted, and the
+    // archive stays out, as in the list.
+    const filter = taskListWhere(reader, { ...req.query, status: undefined, archived: undefined });
+    const counts: Record<string, number> = { open: 0, in_progress: 0, done: 0 };
+    // The list filters by creator in the browser; a count has to do it here.
+    const creator = req.query.created_by ? ' AND t.created_by = ?' : '';
+    const rows = db.get().prepare(`SELECT t.status, COUNT(*) AS n FROM tasks t WHERE ${filter.sql}${creator} GROUP BY t.status`)
+      .all(...filter.params, ...(creator ? [Number(req.query.created_by)] : []), { me: reader.userId });
+    for (const row of rows) counts[row.status as string] = Number(row.n);
+    res.json({
+      data: {
+        counts,
+        days: completionsPerDay(db.get(), {
+          reader,
+          days: Number(req.query.days ?? 30),
+          zone: householdTimeZone(db.get()),
+        }),
+      },
     });
   });
 }

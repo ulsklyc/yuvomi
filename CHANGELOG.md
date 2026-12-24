@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Task statistics** (#1753). The history view in Tasks shows how many tasks are open, in
+  progress and done, and how many were completed on each of the last 7, 30 or 90 days, counted in
+  the household time zone. Everyone sees only the numbers of tasks they may see.
 - **An imported birthday now follows the date on its contact** (#2124). Change the date in
   Contacts, or let CardDAV write one, and the birthday, its calendar entry and its reminder move
   with it. It stops once you change the date in Birthdays; changes never flow back to the contact.

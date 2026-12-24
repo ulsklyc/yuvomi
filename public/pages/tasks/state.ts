@@ -71,7 +71,7 @@ export const state: TaskPageState = {
   // Der Verlauf (#791) hat einen eigenen Bestand, weil er etwas anderes zeigt
   // als `tasks`: nicht Aufgaben, sondern Vorgänge. Er wird geblättert statt
   // gefiltert - deshalb ein Cursor und kein Seitenindex.
-  history:         { entries: [], hasMore: false, cursor: null, userId: null, loading: null, error: null },
+  history:         { entries: [], hasMore: false, cursor: null, userId: null, loading: null, error: null, days: 30, stats: null, statsError: null },
   showFuture:      false,
   subtasksExpandedByDefault: false,
   showCreator:     false,

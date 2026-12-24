@@ -18,6 +18,7 @@ import { zonedDateKey } from '/shared/timezone.ts';
 import { historyDayLabel } from '/utils/day-label.ts';
 import { taskState, taskHooks, state } from '../state.ts';
 import { mdRowIds, syncHistoryPane } from '../pane-sync.ts';
+import { loadStats, renderStats, wireStats } from './stats.ts';
 
 // --------------------------------------------------------
 // Verlauf (#791)
@@ -164,7 +165,7 @@ function renderHistory(container: HTMLElement, { afterWrite = false, quiet = fal
     // aktiven Personenfilter eine Sackgasse: „Erneut versuchen" schickte
     // dieselbe scheiternde Abfrage los, und es gab kein „Alle", auf das man
     // haette ausweichen koennen.
-    draw(listEl, renderHistoryPeople());
+    draw(listEl, html`${renderStats()}${renderHistoryPeople()}`);
     const errorBox = document.createElement('div');
     listEl.appendChild(errorBox);
     mountLoadError(errorBox, {
@@ -174,6 +175,7 @@ function renderHistory(container: HTMLElement, { afterWrite = false, quiet = fal
       retryLabel: t('common.retry'),
       onRetry: () => loadHistory(container),
     });
+    wireStats(listEl, () => renderHistory(container));
     wireHistoryPeople(listEl, container);
     if (window.lucide) window.lucide.createIcons({ el: listEl });
     syncHistoryPane(listEl, orderBefore, { afterWrite, quiet });
@@ -205,6 +207,7 @@ function renderHistory(container: HTMLElement, { afterWrite = false, quiet = fal
     }));
 
   draw(listEl, html`
+    ${renderStats()}
     ${renderHistoryPeople()}
     ${body}
     ${hasMore ? html`<div class="history-more">
@@ -213,6 +216,7 @@ function renderHistory(container: HTMLElement, { afterWrite = false, quiet = fal
   `);
   stagger(listEl.querySelectorAll('.history-row'), { host: listEl });
 
+  wireStats(listEl, () => renderHistory(container));
   wireHistoryPeople(listEl, container);
   listEl.querySelector<HTMLElement>('#history-more')?.addEventListener('click', (e) => {
     // Kein Zuruecksetzen noetig und keins moeglich: `loadHistory` faengt seinen
@@ -266,6 +270,8 @@ export async function loadHistory(container: HTMLElement, { append = false, afte
     params.set('before_at', state.history.cursor.before_at);
     params.set('before_id', String(state.history.cursor.before_id));
   }
+  // The numbers above the feed (#1753). `append` only pages the feed.
+  const stats = append ? null : loadStats();
   try {
     const res = await api.get(`/tasks/completions?${params}`);
     state.history.entries = append ? [...state.history.entries, ...(res.data ?? [])] : (res.data ?? []);
@@ -277,6 +283,7 @@ export async function loadHistory(container: HTMLElement, { append = false, afte
     state.history.error = err;
     if (!append) { state.history.entries = []; state.history.hasMore = false; state.history.cursor = null; }
   } finally {
+    await stats;
     state.history.loading = null;
     release();
     // `beforeRender` (setViewMode): stellt den Kopf im selben Task um, in dem

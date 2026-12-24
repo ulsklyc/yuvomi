@@ -124,6 +124,24 @@ export function tasksPaths() {
         ],
       }),
     },
+    '/api/v1/tasks/stats': {
+      get: op({
+        summary: 'Get task counts by status and completions per day',
+        operationId: 'getTaskStats',
+        tag: 'Tasks',
+        responses: answers(200, 'Successful response'),
+        description: 'Read-only statistics (#1753). `counts` are the tasks `GET /api/v1/tasks` returns the caller under the same filters, by status: top-level tasks, without the archive, without tasks that start later unless `include_future` is set. `days` has one entry per calendar day of the household time zone, oldest first, ending today, with the number of completions recorded that day (0 included) for tasks the caller may see. The filters narrow `counts` only. Each completed occurrence of a series counts once; a completion taken back or a deleted task is no longer counted; sub-steps are never recorded.',
+        params: [
+          { name: 'days', in: 'query', required: false, schema: { type: 'integer', enum: [7, 30, 90], default: 30 }, description: 'Length of the range in days.' },
+          { name: 'created_by', in: 'query', required: false, schema: { type: 'integer', minimum: 1 }, description: 'Only count tasks this member created. The task list applies this filter in the browser.' },
+          repeatable('priority', { type: 'string', enum: [...TASK_PRIORITIES] }, 'As on `GET /api/v1/tasks`.', TEXTS),
+          repeatable('assigned_to', { type: 'integer', minimum: 1 }, 'As on `GET /api/v1/tasks`.'),
+          repeatable('category', { type: 'string' }, 'As on `GET /api/v1/tasks`.'),
+          repeatable('tag', { type: 'string' }, 'As on `GET /api/v1/tasks`.'),
+          { name: 'include_future', in: 'query', required: false, schema: { type: 'string' }, description: 'As on `GET /api/v1/tasks`.' },
+        ],
+      }),
+    },
     '/api/v1/tasks/points/affected': {
       get: op({
         summary: 'Count unfinished tasks on a given point value',
