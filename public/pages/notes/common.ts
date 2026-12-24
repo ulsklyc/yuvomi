@@ -5,7 +5,7 @@
  */
 
 import { t } from '/i18n.js';
-import { canChangeRecord, isNavModuleReadOnly } from '/permissions.js';
+import { canChangeRecord, isNavModuleReadOnly } from '/permissions.ts';
 import { noteLockedFor } from '/shared/note-access.ts';
 import { state } from './state.ts';
 import type { Note, NoteCategory } from './types.ts';

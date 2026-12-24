@@ -6,7 +6,7 @@
 import { api } from '/api.js';
 import { t, parseTimeInput } from '/i18n.js';
 import { esc } from '/utils/html.ts';
-import { parseRemindAtAsUtc, naiveUtc } from '/utils/reminder-offset.js';
+import { parseRemindAtAsUtc, naiveUtc } from '/utils/reminder-offset.ts';
 // EINE Schalterform, auch hier. Das Primitiv liegt unter `/settings/`, weil
 // dort sein Anlass lag (vier Schalterformen nebeneinander, Critique
 // 2026-07-27) - die Funktion selbst ist geteiltes UI-Vokabular und kein

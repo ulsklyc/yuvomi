@@ -88,16 +88,12 @@ export const EXPECTED = {
   "groups 503": {"status":502,"body":{"error":"The school holiday groups could not be loaded.","code":502}},
   "groups shape": {"status":502,"body":{"error":"The school holiday groups could not be loaded.","code":502}},
   "region groups shape": {"status":502,"body":{"error":"The school holiday groups could not be loaded.","code":502}},
-  "sync without country": {"status":200,"body":{"data":{"last_sync":null}}},
-  "sync without body": {"status":200,"body":{"data":{"last_sync":null}}},
   "sync mem": {"status":403,"body":{"error":"Admin access required.","code":403,"reason":"admin_required"}},
   "sync mem with body": {"status":403,"body":{"error":"Admin access required.","code":403,"reason":"admin_required"}},
   "sync mem with list": {"status":403,"body":{"error":"Admin access required.","code":403,"reason":"admin_required"}},
   "sync kid": {"status":403,"body":{"error":"Admin access required.","code":403,"reason":"admin_required"}},
   "sync display": {"status":403,"body":{"error":"Admin access required.","code":403,"reason":"admin_required"}},
-  "sync": {"status":200,"body":{"data":{"last_sync":"2026-11-18T12:00:00.000Z"}}},
   "sync stored": {"probe":{"holiday_last_sync":"2026-11-18T12:00:00.000Z","holiday_last_sync_scope":"EN|DE||P|","holiday_retry_scope":null,"rows":4}},
-  "sync down": {"status":200,"body":{"data":{"last_sync":"2026-11-18T12:00:00.000Z"}}},
   "sync down stored": {"probe":{"holiday_last_sync_scope":null,"holiday_retry_scope":"EN|DE||P|"}},
   "sync failing answer": {"status":502,"body":{"error":"Holiday sync failed.","code":502,"reason":"remote_failed"}},
   "vapid key": {"status":200,"body":{"data":{"key":"PUBLIC_KEY"}}},
@@ -194,6 +190,26 @@ export const EXPECTED = {
  * @type {Record<string, { before: unknown, now: unknown, log: string | null }>}
  */
 export const CHANGED = {
+  "sync without country": {
+    before: {"status":200,"body":{"data":{"last_sync":null}}},
+    now: {"status":200,"body":{"data":{"last_sync":null,"incomplete":false}}},
+    log: null,
+  },
+  "sync without body": {
+    before: {"status":200,"body":{"data":{"last_sync":null}}},
+    now: {"status":200,"body":{"data":{"last_sync":null,"incomplete":false}}},
+    log: null,
+  },
+  "sync": {
+    before: {"status":200,"body":{"data":{"last_sync":"2026-11-18T12:00:00.000Z"}}},
+    now: {"status":200,"body":{"data":{"last_sync":"2026-11-18T12:00:00.000Z","incomplete":false}}},
+    log: null,
+  },
+  "sync down": {
+    before: {"status":200,"body":{"data":{"last_sync":"2026-11-18T12:00:00.000Z"}}},
+    now: {"status":200,"body":{"data":{"last_sync":"2026-11-18T12:00:00.000Z","incomplete":true}}},
+    log: null,
+  },
   "subscribe empty endpoint": {
     before: {"status":400,"body":{"error":"endpoint and keys (p256dh, auth) are required.","code":400}},
     now: {"status":400,"body":{"error":"The request does not match the documented schema.","code":400,"reason":"validation","fields":[{"path":"body/endpoint","rule":"minLength"}]}},

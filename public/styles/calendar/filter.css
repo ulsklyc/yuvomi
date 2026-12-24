@@ -1,0 +1,429 @@
+/* Part of calendar.css, which lists the parts in cascade order. */
+@layer legacy {
+/* --------------------------------------------------------
+ * Waste-Ebene (#1063 Phase 5)
+ *
+ * Der Chip erbt die Balkenform seiner Basisklasse (.month-day__holiday /
+ * .allday-holiday / .agenda-holiday), MUSS aber anders als Feiertag und
+ * Schichtplan tatsaechlich klickbar sein - er fuehrt direkt in die
+ * Waste-Seite. Die Basisklassen setzen `pointer-events: none` (sie sind
+ * dekorative Baender, deren Klick zur Zelle/Spalte durchfallen soll), diese
+ * Regel nimmt das fuer die Waste-Bar gezielt zurueck.
+ * -------------------------------------------------------- */
+.waste-occurrence-chip {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.waste-occurrence-chip:hover,
+.waste-occurrence-chip:focus-visible {
+  filter: brightness(0.92);
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.waste-occurrence-chip__flag {
+  width: 12px;
+  height: 12px;
+  flex: 0 0 auto;
+  opacity: .82;
+}
+
+/* --------------------------------------------------------
+ * Filter-Knopf und Filter-Blatt
+ *
+ * HIER STANDEN BIS ZU FUENF EBENEN-CHIPS, und sie sind aus drei gemessenen
+ * Gruenden gegangen (Critique 2026-08-28):
+ *
+ *   1. Sie belegten eine eigene Kopfzeile - 56px auf 390px, also 6,6% der
+ *      Viewporthoehe fuer Bedienelemente, die niemand im Blick behalten muss.
+ *   2. Unter 640px fiel ihr Label (die Label-Verlust-Regel), und uebrig
+ *      blieben 48px-Kreise; der Geburtstags-Schalter enthielt danach nur noch
+ *      einen 8px-Punkt und war sehend nicht mehr identifizierbar.
+ *   3. Ihr An/Aus-Zustand war eine Flaeche von 1,085:1 in Light. Die Regel
+ *      `--active`, die ihn tragen sollte, setzte dieselbe `border-color` wie
+ *      der Ruhezustand und war damit ein No-op - der Kommentar daneben
+ *      behauptete das Gegenteil.
+ *
+ * Was bleibt, ist ein Knopf in der Kopf-Icon-Form (`.btn--secondary.btn--icon`,
+ * wie Lupe und „...") mit einer Zahl. Der Zustand ist damit kein
+ * Farbunterschied mehr, sondern ein Zaehler - lesbar auch dort, wo eine
+ * Waschung keine Farbe tragen kann.
+ * -------------------------------------------------------- */
+
+/* Der Knopf selbst ist seit R17 (Z1) der geteilte `filterButtonHtml`
+ * (utils/filter-sheet.ts, Regeln `.page-filter-btn*` in layout.css): Zahl als
+ * Badge, Modulton als Tinte, dieselbe Kopf-Icon-Form wie Lupe und „...". Hier
+ * stand bis dahin eine Kopie mit eigener Badge-Klasse - das Vorbild, von dem
+ * der Baustein abgeschrieben war, lief neben ihm her. */
+
+/* --- Das Blatt ------------------------------------------------------- */
+
+/* Gruppen, Ueberschriften, Fusszeile und Desktop-Popover sind seit dem
+ * EINEN Filterblatt-Baustein (Critique 2026-10-16, D2) die geteilten
+ * `.filter-sheet*` / `.filter-popover*` aus layout.css. Hier bleibt nur, was
+ * nur der Kalender hat: die Unterliste der Entsorgungsebene. */
+
+/* Per-Typ-Unterliste unter der Waste-Ebene (#1063 Phase 10) - die einzige
+   echte Verschachtelung in diesem Blatt, siehe buildLayerRowsHtml. Einrueckung
+   traegt die Beziehung, keine eigene Umrandung - sonst saehe es aus wie eine
+   zweite eigene Gruppe statt einer Unterliste EINER Zeile. */
+.cal-filters__nested {
+  margin-inline-start: var(--space-5);
+  margin-top: var(--space-1);
+  display: flex;
+  flex-direction: column;
+}
+
+/* Legende der Schichtstriche (R23 D14): derselbe Strich wie am Tageskopf,
+   davor das Kuerzel, dann der Name - eine Zeile je Schichtart. */
+.cal-shift-legend {
+  list-style: none;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1h);
+}
+
+.cal-shift-legend__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-primary);
+}
+
+.cal-shift-legend__item > .month-day__shift {
+  flex: none;
+}
+
+.cal-shift-legend__code {
+  flex: none;
+  min-inline-size: var(--space-6);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.cal-shift-legend__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-text-secondary);
+}
+
+.cal-calendar-manager {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* KALENDER VERWALTEN IST EINE ZEILENLISTE (R24, Entscheidung E6): die
+ * geteilte Zeile (list-row.css) mit dem Farbpunkt als Fuehrung, Name und
+ * Terminzahl, am Ende das „..." - Bearbeiten ist der Tipp auf die Zeile.
+ * Darueber „+ Kalender" (klein, sekundaer, an der Startkante), darunter der
+ * Weg zu Abos und Synchronisation. */
+.cal-calendar-manager__add {
+  align-self: flex-start;
+}
+
+.cal-calendar-list {
+  max-width: none;
+}
+
+.cal-calendar-row__swatch {
+  width: var(--space-4);
+  height: var(--space-4);
+  border-radius: var(--radius-full);
+  box-shadow: 0 0 0 1px var(--color-border) inset;
+}
+
+.cal-calendar-manager__link {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: var(--space-1);
+  min-height: var(--target-base);
+  color: var(--color-accent);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-medium);
+  text-decoration: none;
+}
+
+.cal-calendar-manager__link:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+  border-radius: var(--radius-xs);
+}
+
+/* Die Feiertags- und Schul-Layer tragen eine NUTZERFARBE und bekommen sie
+   deshalb als Inline-Style aus den Einstellungen. Der Schichtplan hat keine -
+   seine Farbe ist eine Designentscheidung und gehoert damit hierher und nicht
+   ins Markup. */
+/* DIE SCHICHT IST EIN BAND AN DER SPALTENKANTE (R24, Entscheidung E5 a,
+ * Critique G1-Kalender-P1-1 c; calendar.js renderScheduleTimeBlock).
+ *
+ * Bis R24 stand sie als spaltenbreiter Block HINTER den Terminen
+ * (`pointer-events: none`, z-index 0): eine Fruehschicht 06-14 tuenchte jede
+ * Spalte Mo-Fr, die Termine lagen in voller Breite darueber, und keine der
+ * beiden Flaechen las sich. Jetzt ein schmales Band vorn in der Spalte, in der
+ * Zeitspanne der Schicht - Zeitblock im Sinn von R23 D14, aber der Termin
+ * bleibt das Lesbare. Ein Termin, der die Schicht beruehrt, beginnt hinter
+ * ihren Baendern (`--band-inset`, aus `--band-lanes` am Termin); einer
+ * ausserhalb behaelt die volle Spalte. Ueberlappende Schichten liegen Spur an
+ * Spur (`--band-lane`).
+ *
+ * Form und Farbe wie ein Termin, nur schmal: die 16-%-Toenung der Nutzerfarbe
+ * auf der Arbeitsflaeche, die Vollton-Kante, die 35-%-Tinte (Begruendung an
+ * `.week-event`). Das Etikett steht senkrecht, klebt an der sichtbaren
+ * Oberkante und kuerzt mit Ellipse - eine Zeile in Caption 1. */
+.week-view__col,
+.day-view__col {
+  --cal-shift-band: var(--space-5);
+  --cal-shift-lane: calc(var(--cal-shift-band) + var(--space-0h));
+}
+
+.week-event,
+.day-event {
+  --band-inset: calc(var(--band-lanes, 0) * var(--cal-shift-lane));
+}
+
+.schedule-time-block {
+  --ev-color: var(--color-accent);
+  position: absolute;
+  z-index: 1;
+  inset-inline-start: calc(var(--space-0h) + var(--band-lane, 0) * var(--cal-shift-lane));
+  inline-size: var(--cal-shift-band);
+  box-sizing: border-box;
+  border-radius: var(--radius-xs);
+  border-inline-start: var(--cal-event-edge) solid var(--ev-color);
+  background: color-mix(in srgb, var(--ev-color) var(--tint-surface), var(--color-surface-work));
+  color: color-mix(in srgb, var(--ev-color) 35%, var(--color-text-primary));
+  /* `clip` statt `hidden`: das Etikett klebt sonst am Band statt am Raster
+   * (dieselbe Begruendung wie an `.week-event`). */
+  overflow: clip;
+  cursor: pointer;
+  transition: background-color var(--transition-fast);
+}
+
+@media (hover: hover) {
+  .schedule-time-block:hover {
+    background: color-mix(in srgb, var(--ev-color) var(--tint-raised), var(--color-surface-work));
+  }
+}
+
+.schedule-time-block:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+  z-index: 3;
+}
+
+/* DAS ETIKETT BLEIBT IM BILD (R24, Critique G1 P1-1 b): eine Fruehschicht
+ * 06:00-14:00 ist 444px hoch; beginnt das Bild spaeter, klebt ihr Name an der
+ * SICHTBAREN Oberkante. Senkrecht gesetzt, weil das Band 20px breit ist;
+ * Groesse und Gewicht gibt die Rolle Blocktitel (typography.css). */
+.schedule-time-block__title {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-0h);
+  /* Senkrecht ist die Zeilenrichtung die Hoehe: das Band begrenzt sie. */
+  max-inline-size: 100%;
+  padding-inline: var(--space-1);
+  writing-mode: vertical-rl;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+.schedule-time-block__title .schedule-entry__extra-badge {
+  inline-size: var(--icon-sm);
+  block-size: var(--icon-sm);
+  flex: 0 0 auto;
+}
+
+/* Form und Farbe gibt der Status-Slot der Shell (layout.css, #1462). */
+.cal-toolbar__schedule-warning {
+  font-size: var(--text-sm);
+}
+
+
+/* DER SCHICHT-CHIP IST GETOENT, NICHT VOLLFARBIG (Critique R17).
+ *
+ * Er erbte die Balkenform des Feiertags samt dessen Vollton-Flaeche, aber
+ * nicht dessen Tinte: der Feiertag bekommt `--holi-ink` aus
+ * getReadableTextColor(), der Schicht-Chip nicht, und fiel damit auf Weiss
+ * zurueck - gemessen 3,26:1 fuer 12px-Schrift auf der Fruehschicht (#0891B2),
+ * 2,9:1 auf "Ganztags" (#D97706).
+ *
+ * Die Antwort ist die des Schichtplans selbst (schedule.css,
+ * `.schedule-overview__block`, Reiter "Vergleich"), damit dieselbe Schicht in
+ * beiden Modulen dieselbe Sprache spricht: die Flaeche ist die 16-%-Toenung
+ * (`--tint-surface`, Objekt-Sprosse), den Vollton traegt ein Punkt vor dem
+ * Namen, und die Schrift ist NEUTRAL (DESIGN.md, "Rangmarke -> Vollton-Punkt,
+ * Schrift neutral"). `--tint-ink` waere hier falsch: die Farbe einer
+ * Schichtart ist frei gewaehlt, und die 70-%-Tinte ist nur fuer die neun
+ * Familientoene geeicht (Begruendung an `.day-event` weiter oben).
+ *
+ * Gilt in Monat, Ganztagszeile (Woche/Tag) und Agenda. Der Guard rechnet den
+ * Kontrast fuer jede Farbe der Startpalette in beiden Themes nach
+ * (test-frontend-audit.js, "Schicht-Chips im Kalender").
+ *
+ * Die Punktfassung des mobilen Monats (`.month-view:not(.month-view--titles)
+ * .month-day__holiday`) schlaegt diese Regel ueber ihre Spezifitaet und bleibt
+ * ein Vollton-Punkt mit Ring: dort IST der Chip der Punkt. */
+.month-day__holiday.schedule-entry,
+.allday-holiday.schedule-entry,
+.agenda-holiday.schedule-entry {
+  background: color-mix(in srgb, var(--holi-color) var(--tint-surface), var(--color-surface-work));
+  color: var(--color-text-primary);
+}
+
+.month-day__holiday.schedule-entry > span:first-child::before,
+.allday-holiday.schedule-entry > span:first-child::before,
+.agenda-holiday.schedule-entry > span:first-child::before {
+  content: '';
+  display: inline-block;
+  inline-size: var(--space-1h);
+  block-size: var(--space-1h);
+  margin-inline-end: var(--space-1);
+  border-radius: var(--radius-full);
+  background: var(--holi-color);
+  vertical-align: middle;
+}
+
+/* DIE SCHICHT IM MONAT: STRICHE AM TAGESKOPF (Critique R22, a3 P1, D5).
+ * Bis zu drei kurze Striche in der Farbe der Schicht und „+N" stehen am Ende
+ * der Ziffernzeile (absolut in der Zelle: die Ziffer und die Zeilen darunter
+ * bleiben, wo sie waren), statt einer Zeile „F · Linda Johnson" ueber den
+ * Terminen. Der Strich ist Strich und kein Punkt: Punkte sind am Telefon die
+ * Termine. Der Ring haelt die 3:1 gegen die Zellflaeche in jeder Farbe - die
+ * Begruendung der Punktfassung unten gilt hier genauso. Wer welche Schicht
+ * hat, nennen der Name der Zelle, die Tagesliste und der Tag.
+ * Den Bezugsrahmen gibt eine Klasse des Renderers (calendar.js renderMonthDay),
+ * kein `:has()`: ohne `:has()` verloere die Zelle ihn, und alle Striche
+ * stuenden an derselben Ecke (Firefox 115 an der Untergrenze kennt `:has()`
+ * nicht, erst ab 121; R22 S10). */
+.month-day--shifts {
+  position: relative;
+}
+
+.month-day__shifts {
+  position: absolute;
+  inset-block-start: var(--space-1);
+  inset-inline-end: var(--space-1h);
+  display: flex;
+  align-items: center;
+  gap: var(--space-0h);
+  block-size: var(--space-6);
+  pointer-events: none;
+}
+
+.month-day__shift {
+  inline-size: var(--space-3);
+  block-size: var(--space-1);
+  border-radius: var(--radius-full);
+  background: var(--holi-color);
+  box-shadow: inset 0 0 0 var(--space-px) var(--color-text-tertiary);
+}
+
+.month-day__shifts-more {
+  font-size: var(--text-2xs);
+  line-height: 1;
+  color: var(--color-text-secondary);
+}
+
+/* Ganztagszeile (Woche/Tag): „F · LJ" steht vor der Uhrzeit und gibt nie
+ * nach. Die Uhrzeit steht ganz oder gar nicht: der Chip ist eine Zeile hoch
+ * und bricht um, was nicht mehr daneben passt - die Uhrzeit landet in einer
+ * zweiten Zeile, die der Chip abschneidet. Gemessen an der Breite, nicht an
+ * einer Zahl: in einer Sprache mit langer Uhrzeit faellt sie frueher weg. */
+.allday-holiday.schedule-entry {
+  flex-wrap: wrap;
+  row-gap: 0;
+  align-content: flex-start;
+  block-size: calc(var(--text-xs) * var(--line-height-tight) + 2 * var(--space-px));
+  line-height: var(--line-height-tight);
+}
+
+.allday-holiday.schedule-entry > .schedule-entry__label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-0h);
+  flex: 0 1 auto;
+}
+
+/* Zeit und Zusatz-Marke treten ueber die Sekundaertinte zurueck, nicht ueber
+ * `opacity`: auf der getoenten Flaeche liesse eine 82-%-Deckung den Kontrast
+ * mit der Schichtfarbe schwanken, die Sekundaertinte ist gemessen.
+ *
+ * JEDER CHIP, NICHT NUR DER IM RASTER (R23, Detektor undersized-ui-text): die
+ * Regel hing an `.allday-holiday`. In der Agenda traegt der Chip
+ * `.agenda-holiday`, und das `<small>` fiel dort auf die Vorgabe des Browsers
+ * zurueck - "14:00" in 10px unter der 11px-Grenze. Die Uhrzeit erbt jetzt in
+ * jeder Bauform die Schrift ihres Chips. */
+.schedule-entry__start {
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-secondary);
+}
+
+.allday-holiday .schedule-entry__start {
+  flex: 0 0 auto;
+}
+
+.schedule-entry__extra-badge {
+  width: 12px;
+  height: 12px;
+  flex: 0 0 auto;
+  color: var(--color-text-secondary);
+}
+
+/* S-17: Woche/Tag machen den Chip zu einem Detail-Ausloeser (role="button",
+ * siehe renderScheduleChip()) - der Zeiger zeigt das an, der Fokusring kommt
+ * bereits app-weit aus reset.css. Monat/Agenda tragen die Rolle nicht und
+ * bleiben unveraendert. */
+.schedule-entry[role='button'] {
+  cursor: pointer;
+}
+
+/* S-17: read-only Detail-Modal-Inhalt (renderScheduleEntryDetailContent) -
+ * dieselbe Kopfzeile wie ein Termin-Chip (Farbpunkt + Titel + kleine
+ * Uhrzeit), darunter Label/Wert-Zeilen. Eigenstaendige Kopie der Klassen aus
+ * schedule.css (dieselbe Begruendung wie scheduleEntryMatchKey() oben). */
+.schedule-entry-detail__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.schedule-entry-detail__rows {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.schedule-entry-detail__row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.schedule-entry-detail__row dt {
+  color: var(--color-text-secondary);
+  flex: 0 0 auto;
+}
+
+.schedule-entry-detail__row dd {
+  margin: 0;
+  min-width: 0;
+  text-align: end;
+}
+}

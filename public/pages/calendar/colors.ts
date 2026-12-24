@@ -7,7 +7,7 @@ import { t } from '/i18n.js';
 import { esc } from '/utils/html.ts';
 import { EVENT_FALLBACK_COLOR, resolveEventColor } from '/shared/event-color.ts';
 import { safeHexColor } from '/utils/color.ts';
-import { renderAvatarStack } from '/components/user-multi-select.js';
+import { renderAvatarStack } from '/components/user-multi-select.ts';
 import type { CalendarEvent } from './state.ts';
 
 // --------------------------------------------------------

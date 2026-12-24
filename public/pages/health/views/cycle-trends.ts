@@ -9,7 +9,11 @@ import { dateText } from '/utils/date-format.ts';
 import { foreignSvg } from '/utils/lit-draw.ts';
 import { CHART, chartScales, chartGridMarkup, chartXLabelsMarkup, chartX, chartY, niceDomain } from '/utils/chart.ts';
 import { todayKey } from '/shared/date.ts';
-import { SYMPTOM_TYPES, symptomType, moodType, PHASE, cycleStats, MIN_HISTORY_GAPS, symptomIntensityLabelKey, cycleLengthTrend, symptomFrequencyByPhase, feelingFrequencyByPhase, bbtSeries, symptomIntensityTrend, symptomCyclePattern, TYPICAL_CYCLE_RANGE, isTypicalCycleLength, sortPeriodsAsc, periodFlowLoad, heavyBleedingSignal, painSummary, daysBetween } from '/shared/health-cycle.js';
+import { SYMPTOM_TYPES, symptomType, moodType, PHASE, symptomIntensityLabelKey, TYPICAL_CYCLE_RANGE } from '/shared/health-cycle/vocabulary.ts';
+import { cycleStats, MIN_HISTORY_GAPS, cycleLengthTrend, isTypicalCycleLength, sortPeriodsAsc, daysBetween } from '/shared/health-cycle/stats.ts';
+import { symptomFrequencyByPhase, feelingFrequencyByPhase, symptomIntensityTrend, symptomCyclePattern } from '/shared/health-cycle/symptoms.ts';
+import { bbtSeries } from '/shared/health-cycle/temperature.ts';
+import { periodFlowLoad, heavyBleedingSignal, painSummary } from '/shared/health-cycle/bleeding-pain.ts';
 import { fmtNum } from '../format.ts';
 import { CYCLE_TREND_CHART, chartRatioStyle, type ChartGeo } from '../charts.ts';
 import { cycle, cycleSettings } from './cycle-model.ts';
@@ -111,7 +115,7 @@ function dateScaledXLabelsMarkup(points: Array<{ date: string }>, xFor: (index: 
 
 /**
  * Ein einzelnes, unaufgefülltes Liniendiagramm (Zykluslänge, BBT) - dieselbe
- * Geometrie wie die Vitalwerte-Charts (utils/chart.js), aber ohne deren
+ * Geometrie wie die Vitalwerte-Charts (utils/chart.ts), aber ohne deren
  * Mehrkanal-/Zeitraum-Maschinerie, die hier keine Entsprechung hat: ein Trend
  * zeigt die GESAMTE Historie, keinen gewählten Ausschnitt.
  *
@@ -348,16 +352,16 @@ function bbtTrendChartMarkup(series: ReturnType<typeof bbtSeries>) {
  * nackten Zahl 1-3 - eine ordinale Skala ohne Einheit ist als Wort auf Anhieb
  * lesbar, eine Zahl bräuchte eine zusätzliche Legende dafür. Wie breit die
  * Wörter sind, entscheidet die Sprache ("Mäßig" 36px, "Umiarkowane" 78px):
- * den Platz dafür misst `watchChartGutters()` (utils/chart.js, #1722).
+ * den Platz dafür misst `watchChartGutters()` (utils/chart.ts, #1722).
  */
 function symptomIntensityTrendChartMarkup(trend: ReturnType<typeof symptomIntensityTrend>, symptomLabel: string) {
   return simpleLineChartMarkup({
     points: trend.map((e) => ({ date: e.date, value: e.intensity })),
     titleText: symptomLabel,
-    formatPointTooltip: (p) => `${dateText(p.date)}: ${t(symptomIntensityLabelKey(p.value))}`,
-    formatTableValue: (v) => t(symptomIntensityLabelKey(v)),
+    formatPointTooltip: (p) => `${dateText(p.date)}: ${t(symptomIntensityLabelKey(p.value)!)}`,
+    formatTableValue: (v) => t(symptomIntensityLabelKey(v)!),
     tableHeader: t('health.cycle.trends.severity'),
-    formatTick: (val) => (Number.isInteger(val) && val >= 1 && val <= 3 ? t(symptomIntensityLabelKey(val)) : ''),
+    formatTick: (val) => (Number.isInteger(val) && val >= 1 && val <= 3 ? t(symptomIntensityLabelKey(val)!) : ''),
     yDomain: [1, 3],
   });
 }
@@ -513,7 +517,7 @@ function feelingFrequencyChartMarkup(freq: PhaseFrequencyRow[]) {
  * dessen Typisch/Atypisch-Referenzband: es gibt keinen "allgemein üblichen"
  * Blutungslast-Bereich wie TYPICAL_CYCLE_RANGE bei der Zykluslänge - eine
  * erfundene Referenz wäre unbegründet. `trend` kommt aus periodFlowLoad()
- * (health-cycle.js), nur für Perioden mit mindestens einem Flow-Log.
+ * (health-cycle/), nur für Perioden mit mindestens einem Flow-Log.
  */
 function flowLoadTrendChartMarkup(trend: FlowLoadPoint[]) {
   const geo = CYCLE_TREND_CHART;
@@ -572,7 +576,7 @@ function flowLoadTrendChartMarkup(trend: FlowLoadPoint[]) {
 
 /**
  * B-4: ruhiger, nicht-alarmistischer Hinweis, wenn heavyBleedingSignal()
- * (health-cycle.js) ein wiederholtes Muster findet - Ton/Optik wie der
+ * (health-cycle/) ein wiederholtes Muster findet - Ton/Optik wie der
  * bestehende Disclaimer (.health-disclaimer, kein Warnfarbton), Mustersprache
  * statt Diagnose. Der allgemeine "kein Medizinprodukt"-Disclaimer steht schon
  * im Footer der Seite (cycleFooterMarkup(), außerhalb dieses Bereichs) - kein
@@ -586,7 +590,7 @@ function heavyBleedingHintMarkup(signal: false | 'heavy' | 'long') {
 
 /**
  * Kompakte Schmerz-Kachel am ANFANG des Trends-Bereichs (eine Kachel,
- * kein Chart) - painSummary() (health-cycle.js) liefert die drei Zahlen
+ * kein Chart) - painSummary() (health-cycle/) liefert die drei Zahlen
  * bereits fertig gerechnet, hier nur Layout/i18n. `avgPainDaysPerCycle`/
  * `avgIntensity` können `null` sein (noch keine abgeschlossenen Zyklen bzw.
  * keine gradierte Auswahl) - dann steht ein "-" statt einer erfundenen Zahl.

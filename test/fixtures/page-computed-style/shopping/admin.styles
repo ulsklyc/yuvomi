@@ -3532,7 +3532,7 @@ main#component-root.has-kitchen-tabs
           justify-content: center
           align-items: center
           row-gap: 8px
-          column-gap: 8px
+          column-gap: 16px
           color: rgb(99, 97, 91)
           font-size: 12px
           font-variant-numeric: tabular-nums
@@ -3564,10 +3564,6 @@ main#component-root.has-kitchen-tabs
                 overflow-x: hidden
                 overflow-y: hidden
                 white-space: nowrap
-          span.shopping-price-summary__dot
-            box-sizing: border-box
-            user-select: none
-            color: rgb(107, 103, 95)
           span.shopping-price-summary__item
             display: inline-flex
             box-sizing: border-box
@@ -3595,10 +3591,6 @@ main#component-root.has-kitchen-tabs
                 overflow-x: hidden
                 overflow-y: hidden
                 white-space: nowrap
-          span.shopping-price-summary__dot
-            box-sizing: border-box
-            user-select: none
-            color: rgb(107, 103, 95)
           span.shopping-price-summary__item
             display: inline-flex
             box-sizing: border-box

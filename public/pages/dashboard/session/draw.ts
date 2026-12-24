@@ -16,13 +16,13 @@ import { swapContent } from '/utils/content-swap.ts';
 import { createPendingIcons, measurePhoneProgram, replaceProgramSheet } from '../today/program.ts';
 import { wireLinks } from '../links.ts';
 import { wireFastingWidget } from '../tiles/health.ts';
-import { wireRecipeThumbs } from '/utils/recipe-thumb.js';
+import { wireRecipeThumbs } from '/utils/recipe-thumb.ts';
 import { wireNoteCategoryOverflow } from '/utils/note-category-overflow.ts';
 import { getNumberFormat, t } from '/i18n.js';
 import { wireWeatherRefresh } from '../weather.ts';
-import { enterWallMode } from '/utils/wall-mode.js';
+import { enterWallMode } from '/utils/wall-mode.ts';
 import { openSearch } from '/shell/navigation.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 import { overviewState } from '../state.ts';
 import { html, nothing } from 'lit-html';
 

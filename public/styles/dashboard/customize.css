@@ -1,0 +1,651 @@
+/* Part of dashboard.css, which lists the parts in cascade order. */
+@layer legacy {
+/* DER ANPASSEN-KOPF MOBIL: EINE ZEILE [Abbrechen] Titel [Fertig] (R9 M7).
+ *
+ * Gemessen vorher bei 390px: Reichweiten-Satz, "Als Vorgabe fuer alle",
+ * Abbrechen und Speichern brachen rechtsbuendig in drei Zeilen um (y 123-284),
+ * der Kopf war 248px hoch, und das erste Widget begann bei y 946 von 844
+ * (A7 P1-2). Das iOS-Muster fuer einen Bearbeiten-Modus ist die Leiste mit
+ * Abbrechen links, Titel in der Mitte und "Fertig" rechts - sie steht jetzt
+ * ueber Datum und Gruss. Der Reichweiten-Satz und die zwei Knoepfe, die die
+ * Reichweite aendern, stehen als Fussnote unter dem Raster
+ * (`.dashboard-customize-footnote`, dashboard.js).
+ *
+ * 639px am Fenster, nicht am Kopf-Container: die Fussnote steht ausserhalb
+ * des Kopfes, und beide muessen dieselbe Frage gleich beantworten. Zwischen
+ * 640px Fenster und 640px Kopfbreite bleibt die bisherige schmale Fassung
+ * stehen (Leiste unter dem Gruss) - mit allen Knoepfen an ihrem Ort. */
+.dashboard-customize-toolbar__title,
+.dashboard-customize-footnote {
+  display: none;
+}
+
+@media (max-width: 639px) {
+  .dashboard-overview__header--editing {
+    grid-template-areas:
+      "tools   tools"
+      "date    date"
+      "title   title"
+      "weather weather";
+  }
+
+  .dashboard-overview__header--editing .dashboard-customize-scope,
+  .dashboard-overview__header--editing .dashboard-customize-scope-action {
+    display: none;
+  }
+
+  .dashboard-overview__header--editing > .dashboard-overview__tools {
+    display: block;
+  }
+
+  .dashboard-customize-toolbar {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  /* Abbrechen links, auch wenn es im Markup hinter dem Titel steht: die
+   * Reihenfolge der Leiste bleibt fuer die breite Buehne, wo der Titel fehlt. */
+  .dashboard-customize-toolbar > .btn--secondary {
+    order: -1;
+  }
+
+  .dashboard-customize-toolbar__title {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: center;
+    font-weight: var(--font-weight-semibold);
+    color: var(--color-text-primary);
+  }
+
+  .dashboard-customize-footnote {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-1);
+    padding: var(--space-2) var(--space-4) 0;
+    text-align: center;
+    color: var(--color-text-secondary);
+    font-size: var(--text-sm);
+  }
+
+  .dashboard-customize-footnote p {
+    margin: 0;
+  }
+
+  .dashboard-customize-footnote__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
+  }
+
+  /* "Heute wichtig" wird beim Anpassen nicht angeordnet - es klappt auf seine
+   * Kopfzeile mit dem Ausblenden-Knopf zusammen. Offen war das Band bei 390px
+   * 613px hoch und schob das erste Rasterwidget auf y 833 von 844; die
+   * Kacheln, um die es in diesem Modus geht, lagen unter dem Bildschirm.
+   * Breit steht das Band neben dem Raster nicht im Weg und bleibt offen. */
+  .today-cockpit--editing .today-cockpit__grid {
+    display: none;
+  }
+}
+
+/* Kein min-height-Override hier: der Basis-.btn ist bereits 48px (mobil) / 40px
+ * (Desktop). Der frühere Override auf --target-md (40px) schrumpfte die Toolbar-
+ * Buttons auch mobil unter das 44px-iOS-Minimum (Assessment B). */
+
+/* Der Modus zeigt sich an der KANTE, nicht an einer Flaeche: die violette
+ * Toenung ueber dem ganzen Raster (Critique 2026-09-26) faerbte jede Kachel
+ * mit ein und machte den Bearbeiten-Zustand lauter als den Inhalt. Die
+ * gestrichelte Kante und die Leiste je Kachel sagen dasselbe leiser. */
+.dashboard__grid--editing {
+  padding: var(--space-2);
+  border: 1px dashed color-mix(in srgb, var(--module-accent) var(--tint-hint), var(--color-border));
+  border-radius: var(--radius-sm);
+}
+
+.widget-wrapper--editing {
+  /* Controls laufen im Fluss (nicht mehr absolut) oben in der Spalte; ein festes
+     padding-top reservierte genau 42px und wurde überlappt, sobald die Leiste auf
+     schmalen Kacheln in eine zweite Zeile umbrach (#569). Jetzt schiebt die Leiste
+     den Inhalt exakt um ihre echte Höhe nach unten. */
+  padding: 6px;
+  gap: var(--space-2);
+}
+
+/* Die Kante gehoert der Kachel, nicht ihrem Platz beim Ziehen: der leere
+ * Schlitz (`.sortable-ghost`, layout.css) traegt seine eigene, gestrichelte. */
+.widget-wrapper--editing:not(.sortable-ghost) {
+  outline: 1px solid color-mix(in srgb, var(--module-accent) var(--tint-hint), var(--color-border));
+  outline-offset: -1px;
+  border-radius: var(--radius-sm);
+}
+
+/* DAS ZIEHBILD IST DIE KACHEL, DECKEND UND GEHOBEN (DW-P2-3, N3). Der Platz
+ * an der Zielstelle ist der geteilte leere Schlitz (`.sortable-ghost`); das
+ * Abbild unter dem Zeiger bekommt hier Flaeche und Schatten - die Deckkraft
+ * gibt ihm utils/sortable.ts zurueck (`liftDragImage`). */
+.widget-wrapper.sortable-drag {
+  background: var(--color-surface-elevated);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+}
+
+/* ANPASSEN ZEIGT DAS RASTER, DAS GLEICH STEHT (DW-P2-9, WYSIWYG; U1 b).
+ *
+ * Die Leiste stand im Fluss ueber der Kachel (#569) und machte jede Kachel um
+ * ihre Hoehe groesser - das Raster im Anpassen-Modus war ein anderes als das
+ * danach, und der Lueckenhinweis sprach von Luecken, die ausserhalb nie
+ * standen. Jetzt hat der Rahmen genau die Flaeche, die seine Daten ihm geben
+ * (`contain: size`, die Spuren kommen aus `--tile-rows` wie im Normalmodus),
+ * die Kachel steht darin wie ausserhalb, und die Leiste schwebt oben ueber
+ * ihrem Kopf (#569 bleibt geloest: sie bricht um, ohne etwas zu verschieben).
+ * Am Telefon ist Anpassen eine Liste ohne Inhalt (unten) - dort gilt das
+ * nicht. */
+@media (min-width: 768px) {
+  /* Die Kante des Rasters liegt AUSSERHALB (outline), nicht als Polster: das
+   * Polster machte jede Spalte im Anpassen-Modus 6px schmaler als danach. */
+  .dashboard__grid--editing {
+    padding: 0;
+    border: none;
+    outline: var(--space-px) dashed color-mix(in srgb, var(--module-accent) var(--tint-hint), var(--color-border));
+    outline-offset: var(--space-2);
+  }
+
+  .dashboard__grid--editing > .widget-wrapper--editing {
+    contain: size;
+    padding: 0;
+    /* Auch die Kennzahlreihe (`align-self: start`): ohne Inhaltshoehe
+     * (`contain: size`) stuende sie sonst 0px hoch. */
+    align-self: stretch;
+  }
+
+  .dashboard__grid--editing > .widget-wrapper > :is(.widget, .metric-tiles) {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  /* DIE LEISTE LIEGT UEBER DER KACHEL, NICHT VOR IHR. Sie traegt den Namen
+   * (der Kopf darunter ist verdeckt) und schwebt auf ihrer eigenen Flaeche:
+   * schmal in zwei Zeilen (Name und Knoepfe, darunter die Groessen), breit in
+   * einer. */
+  .dashboard__grid--editing > .widget-wrapper--editing > .widget-edit-controls {
+    position: absolute;
+    inset-block-start: var(--space-1h);
+    inset-inline: var(--space-1h);
+    /* Ueber dem Kopf der Kachel (der steht selbst auf Ebene 2). */
+    z-index: 3;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "name actions"
+      "size size";
+    align-items: center;
+    background: var(--color-surface);
+    box-shadow: var(--shadow-md);
+  }
+
+  .dashboard__grid--editing .widget-edit-controls__caption {
+    display: block;
+    grid-area: name;
+    min-width: 0;
+    padding-inline-start: var(--space-2);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: var(--font-weight-semibold);
+    color: var(--color-text-primary);
+  }
+
+  .dashboard__grid--editing .widget-edit-controls__size {
+    grid-area: size;
+    justify-self: start;
+  }
+
+  .dashboard__grid--editing .widget-edit-controls__actions {
+    grid-area: actions;
+  }
+
+  @container dashboard-widget (min-width: 640px) {
+    .dashboard__grid--editing > .widget-wrapper--editing > .widget-edit-controls {
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      grid-template-areas: "name size actions";
+    }
+  }
+
+  /* DER GEIST: die Hoehe, die eine Kachel nur bekommt, um ein Loch zu
+   * schliessen (`applyRowFill`, `--tile-ghost-rows`), steht hier als leerer
+   * Schlitz unter dem Inhalt - dieselbe gestrichelte Form wie der Platz beim
+   * Ziehen (`.sortable-ghost`, layout.css). So sieht man, welche Hoehe Inhalt
+   * ist und welche Platz. Fuer Breite gibt es keinen Geist (F9): eine
+   * verbreiterte Kachel laesst ihren Inhalt ueber die ganze Breite laufen, ein
+   * Schlitz an ihrem Rand laege ueber Zeilen, Kennzahlen und Notizen. */
+  .dashboard__grid--editing > .widget-wrapper[data-ghost-block]::after {
+    content: '';
+    position: absolute;
+    inset-block-end: var(--space-1h);
+    inset-inline: var(--space-1h);
+    z-index: 1;
+    block-size: calc(var(--tile-ghost-rows) * var(--dashboard-row-unit) - var(--space-1h));
+    border-radius: var(--radius-sm);
+    background-color: color-mix(in srgb, var(--module-accent, var(--color-accent)) var(--tint-state), var(--color-surface));
+    outline: var(--space-px) dashed var(--module-accent, var(--color-accent));
+    outline-offset: calc(var(--space-px) * -1);
+    pointer-events: none;
+  }
+}
+
+.widget-edit-controls {
+  /* Im Fluss (erstes Spalten-Kind des Wrappers) statt absolut überlagernd:
+     so kann die umbrechende Leiste den Widget-Inhalt nicht mehr verdecken (#569).
+     Der 6px-Einzug kommt jetzt aus dem padding des .widget-wrapper--editing. */
+  position: static;
+  display: flex;
+  align-items: center;
+  /* Umbrechen statt Überlaufen: auf schmalen 1×1-Kacheln weichen die Segmente in
+   * eine zweite Zeile aus, statt sich zu quetschen (Critique P1). */
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--color-surface) 96%, transparent);
+  box-shadow: var(--shadow-xs);
+}
+
+/* DIE LEISTEN KOMMEN, STATT DAZUSTEHEN (DW-P3-12). Beim Betreten des
+ * Anpassen-Modus glitt das Raster an seine neue Lage (playGridShift), waehrend
+ * Ablage und Kachelleisten im ersten Frame schon standen - der Modus sprang
+ * halb. Jetzt blenden sie ein, ebenso ein Chip, der mit einem Ausblenden in die
+ * Ablage kommt, und die Leiste einer wieder eingeblendeten Kachel. Nur
+ * Deckkraft, darum auch unter reduzierter Bewegung; ohne `@starting-style`
+ * stehen sie wie bisher. */
+.widget-restore,
+.widget-restore-chip-group,
+.widget-edit-controls {
+  transition: opacity var(--duration-md) var(--ease-out);
+}
+
+/* Der Kopfband-Chip ist ein blanker Knopf: seine eigenen Uebergaenge bleiben. */
+.widget-restore__chips > .widget-restore-chip {
+  transition:
+    background var(--transition-fast),
+    border-color var(--transition-fast),
+    opacity var(--duration-md) var(--ease-out);
+}
+
+@starting-style {
+  .widget-restore,
+  .widget-restore-chip-group,
+  .widget-restore__chips > .widget-restore-chip,
+  .widget-edit-controls {
+    opacity: 0;
+  }
+}
+
+.widget-edit-controls__handle,
+/* Der Optionen-Knopf (#814) traegt dieselbe Form wie das Ausblenden daneben:
+ * beide sind Einzelaktionen am Rand der Leiste, und eine zweite Formsprache
+ * fuer denselben Rang waere nur Unruhe. */
+.widget-edit-controls__hide,
+.widget-edit-controls__options {
+  width: var(--target-md);
+  height: var(--target-md);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+}
+
+/* Der Griff nimmt die Geste selbst: ohne `touch-action: none` uebernaehme
+ * der Browser den Zug am Finger als Seiten-Scroll (wie `.list-row__drag`). */
+.widget-edit-controls__handle {
+  cursor: grab;
+  touch-action: none;
+}
+
+.widget-wrapper.sortable-chosen .widget-edit-controls__handle {
+  cursor: grabbing;
+}
+
+.widget-edit-controls__hide,
+.widget-edit-controls__options {
+  cursor: pointer;
+}
+
+/* DAS MENUE DER KACHEL (U7): Nach vorn, Nach hinten und - wo vorhanden - die
+ * Optionen. Sein Ausloeser ist der Kreis `.widget-edit-controls__options`.
+ *
+ * NUR AM ZEIGER (U10, Ulas 2026-10-27). Am Finger stehen Hoch und Runter
+ * schon in der Leiste; das Menue wiederholte sie und machte aus den Optionen
+ * zwei Tipps (Menue, dann Eintrag). Dort steht statt seiner wieder der
+ * direkte Optionen-Knopf (`--direct`, nur an Kacheln mit Optionen): ein Tipp.
+ * Am Zeiger ist es umgekehrt - der direkte Knopf fehlt, das Menue traegt die
+ * Optionen mit. Nie beide: zwei Kreise fuer dieselbe Handlung. */
+.widget-edit-controls__menu {
+  display: inline-flex;
+  flex: 0 0 auto;
+}
+
+.widget-edit-controls__options--direct {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .widget-edit-controls__menu {
+    display: none;
+  }
+
+  .widget-edit-controls__options--direct {
+    display: inline-flex;
+  }
+}
+
+/* Hoch/Runter: am Zeiger tragen Griff und Pfeiltasten das Umordnen, daher
+   standardmaessig aus; am Finger stehen sie neben dem Griff - Ziehen ist nie
+   der einzige Weg (WCAG 2.5.7, utils/sortable.ts). */
+.widget-edit-controls__move {
+  display: none;
+  gap: var(--space-1);
+  flex: 0 0 auto;
+}
+
+.widget-edit-controls__move-btn {
+  width: var(--target-md);
+  height: var(--target-md);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  cursor: pointer;
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+@media (hover: hover) {
+  .widget-edit-controls__move-btn:hover:not(:disabled) {
+    background: var(--color-surface-hover);
+    color: var(--color-text-primary);
+  }
+}
+
+.widget-edit-controls__move-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.widget-edit-controls__handle svg,
+.widget-edit-controls__hide svg,
+.widget-edit-controls__move-btn svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* DIE GROESSE IST DAS SEGMENT DER SHELL (DW-P2-9; `.segmented`, panel.css):
+ * vier beschriftete Werte im Well statt vier unbeschrifteter Mini-Raster in
+ * Rahmenknoepfen. Es steht vorn, Optionen, Auge und Griff am Ende der Leiste.
+ * Aussen so hoch wie die Kreise daneben (Rechnung wie `.page-toolbar
+ * .segmented`): am Finger 44px je Segment, am Zeiger 36 in der 40er-Leiste. */
+.widget-edit-controls__size {
+  flex: 0 1 auto;
+  padding: var(--space-px);
+}
+
+/* Die Handlungen der Kachel (Hoch/Runter, Optionen, Auge, Griff) als EINE
+ * Gruppe am Ende: wird die Kachel zu schmal, bricht sie als Ganzes unter das
+ * Segment - zwei Zeilen statt drei, und der Griff bleibt bei seinen Nachbarn. */
+.widget-edit-controls__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 0 0 auto;
+  margin-inline-start: auto;
+}
+
+.widget-edit-controls__size > .segmented__item {
+  min-height: calc(var(--target-base) - 4 * var(--space-px));
+  padding-inline: var(--space-2);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .widget-edit-controls__size > .segmented__item {
+    min-height: calc(var(--target-md) - 4 * var(--space-px));
+  }
+}
+
+/* DAS GROESSEN-MENUE DER EINSPALTIGEN BUEHNE (R9 M7, dashboard.js
+ * `renderWidgetSizeMenu`). Dieselbe Grenze wie das Raster: unter 768px ist es
+ * eine Spalte, und dort wirkt nur die Hoehe. Der Knopf zeigt die aktuelle
+ * Form und hat die Gestalt seiner Nachbarn (Ausblenden, Verschieben). Mit ihm
+ * passt die Leiste einer Kachel in EINE Zeile. */
+.widget-edit-controls__size-menu {
+  display: none;
+}
+
+.widget-edit-controls__size-trigger {
+  width: var(--target-md);
+  height: var(--target-md);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  cursor: pointer;
+}
+
+.widget-edit-controls__size-trigger .widget-size-mini,
+.widget-size-menu__item .widget-size-mini {
+  border: none;
+  background: none;
+  padding: 0;
+}
+
+/* Der Name in der Leiste gilt nur fuer die kompakte Liste auf dem Telefon
+ * (unten); breit traegt der Kachelkopf darunter den Namen. Fuer den
+ * Screenreader nennt ihn die Gruppe (`aria-label`) - der Text ist Bild. */
+.widget-edit-controls__caption {
+  display: none;
+}
+
+/* ANPASSEN AUF DEM TELEFON IST EINE LISTE (R14, A7 P2-2), wie „Widgets
+ * bearbeiten" in iOS: je Kachel eine Zeile mit Name, Verschieben, Groesse,
+ * Optionen und Auge - ohne den Kachelinhalt. Gemessen vorher 3924px Seite im
+ * Anpassen-Modus; angeordnet wird die Reihenfolge, und die liest man an den
+ * Namen, nicht an den Inhalten. */
+@media (max-width: 639px) {
+  /* Alles ausser der Leiste: auch die Kennzahlreihe, die kein `.widget` ist. */
+  .widget-wrapper--editing > :not(.widget-edit-controls) {
+    display: none;
+  }
+
+  /* Der Vorrat oben ist EINE wischbare Zeile, keine Wand aus 14 Chips
+   * (gemessen 503px hoch) - sonst stuende er dort, wo er die Liste verdeckt. */
+  .widget-restore__chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    margin-inline: calc(var(--space-4) * -1);
+    padding-inline: var(--space-4);
+  }
+
+  .widget-restore-chip,
+  .widget-restore-chip-group {
+    flex: 0 0 auto;
+  }
+
+  .widget-wrapper--editing {
+    padding: 0;
+  }
+
+  .widget-wrapper--editing:not(.sortable-ghost) {
+    outline: none;
+  }
+
+  /* Die Liste ist hier selbst das Zeichen des Modus (Zeilen statt Kacheln):
+   * die gestrichelte Kante faellt weg und gibt ihre 18px den Namen. */
+  .dashboard__grid--editing {
+    gap: var(--space-2);
+    padding: 0;
+    border: none;
+  }
+
+  /* Die ringlosen Zeichen am Ende stehen ohne Luecke: jedes ist schon 48px
+   * breit und traegt seinen Abstand in sich. Mit dem Griff (DW-P2-3) kamen
+   * ~31px dazu - die Luecken zahlen sie, nicht der Name. */
+  .widget-wrapper--editing > .widget-edit-controls {
+    flex-wrap: nowrap;
+    gap: 0;
+    min-height: var(--target-base);
+    padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+  }
+
+  .widget-wrapper--editing > .widget-edit-controls .widget-edit-controls__actions {
+    gap: 0;
+  }
+
+  .widget-wrapper--editing > .widget-edit-controls .widget-edit-controls__move {
+    margin-inline: var(--space-2);
+  }
+
+  .widget-edit-controls__caption {
+    display: block;
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: var(--font-weight-semibold);
+    color: var(--color-text-primary);
+  }
+
+  /* EINE KAPSEL STATT VIER KREISE (Re-Critique 2026-10-17, A1). Jede Zeile
+   * trug vier umrandete 48px-Kreise - bei sieben Kacheln 28 Ringe, mehr Rahmen
+   * als Namen. Wie die Stepper in iOS liegen Hoch und Runter jetzt in EINER
+   * Kapsel auf der Mulde (eine Haarlinie trennt die Haelften), Groesse und
+   * Ausblenden stehen als blosse Zeichen daneben. Die Ziele bleiben 48px. */
+  .widget-wrapper--editing > .widget-edit-controls :is(
+    .widget-edit-controls__hide,
+    .widget-edit-controls__options,
+    .widget-edit-controls__size-trigger
+  ) {
+    border-color: transparent;
+    background: transparent;
+  }
+
+  .widget-wrapper--editing > .widget-edit-controls .widget-edit-controls__move {
+    gap: 0;
+    border-radius: var(--radius-full);
+    background: var(--color-fill-well);
+  }
+
+  .widget-wrapper--editing > .widget-edit-controls .widget-edit-controls__move-btn {
+    border: none;
+    background: transparent;
+  }
+
+  .widget-wrapper--editing > .widget-edit-controls .widget-edit-controls__move-btn + .widget-edit-controls__move-btn {
+    box-shadow: inset 1px 0 0 var(--color-border);
+    border-radius: 0 var(--radius-full) var(--radius-full) 0;
+  }
+
+  .widget-wrapper--editing > .widget-edit-controls .widget-edit-controls__move-btn:first-child {
+    border-radius: var(--radius-full) 0 0 var(--radius-full);
+  }
+
+  /* DER GRIFF AM ZEILENENDE, SCHMAL ABER HOCH (DW-P2-3) - wie `.list-row__drag`
+   * in jeder sortierbaren Liste: die Zieh-Achse ist senkrecht, also nimmt er
+   * die Hoehe der Zeile als Greifzone und laesst dem Namen die Breite. */
+  .widget-wrapper--editing > .widget-edit-controls .widget-edit-controls__handle {
+    width: auto;
+    height: auto;
+    min-width: 0;
+    align-self: stretch;
+    padding-inline: var(--space-1h);
+    border-color: transparent;
+    background: transparent;
+  }
+
+  .widget-wrapper--editing > .widget-edit-controls :is(.widget-edit-controls__hide, .widget-edit-controls__move-btn) svg {
+    width: var(--icon-md);
+    height: var(--icon-md);
+  }
+}
+
+@media (max-width: 767px) {
+  .widget-edit-controls__size {
+    display: none;
+  }
+
+  .widget-edit-controls__size-menu {
+    display: inline-flex;
+    margin-inline-start: auto;
+  }
+}
+
+/* Edit-Mode-Controls sind auf dem Desktop bewusst kompakt (40px = --target-md,
+   Maus-Minimum), müssen auf Fingereingabe aber das 44px-Minimum erreichen. */
+@media (pointer: coarse) {
+  .widget-restore-chip,
+  .dashboard-customize-toolbar .btn {
+    min-height: var(--target-base);
+  }
+
+  .widget-edit-controls__handle,
+  .widget-edit-controls__hide,
+  .widget-edit-controls__options,
+  .widget-edit-controls__size-trigger,
+  .widget-edit-controls__move-btn {
+    min-width: var(--target-base);
+    min-height: var(--target-base);
+  }
+
+  /* Am Finger zieht der Griff (SortableJS, Halten 120 ms); Hoch und Runter
+   * stehen daneben als Weg ohne Ziehen. */
+  .widget-edit-controls__move {
+    display: inline-flex;
+  }
+}
+
+.widget-size-mini {
+  display: grid;
+  /* 2x2-Basisraster (siehe renderSizeMiniGridCells): größere Zellen machen
+   * die vier Formen auf einen Blick unterscheidbar (Audit A1-17). */
+  grid-template-columns: repeat(2, 9px);
+  grid-template-rows: repeat(2, 9px);
+  gap: var(--space-0h);
+  padding: var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xs);
+  background: var(--color-surface-2);
+  flex: 0 0 auto;
+}
+
+.widget-size-mini span {
+  display: block;
+  border-radius: var(--radius-2xs);
+  background: var(--color-border);
+}
+
+.widget-size-mini .is-active {
+  background: var(--module-accent);
+}
+
+}

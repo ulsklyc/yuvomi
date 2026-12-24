@@ -409,7 +409,7 @@ const FRONTEND_CALLS = [
   ['notes.js pin', 'PATCH', '/api/v1/notes', '/:id/pin', { params: { id: '4' }, body: {} }],
   ['notes.js delete', 'DELETE', '/api/v1/notes', '/:id', { params: { id: '4' } }],
   ['notes.js new category', 'POST', '/api/v1/notes', '/categories', { body: { name: 'Haushalt', scope: 'household' } }],
-  // public/components/category-manager.js with basePath /notes/categories (keys are text)
+  // public/components/category-manager/index.ts with basePath /notes/categories (keys are text)
   ['category-manager add', 'POST', '/api/v1/notes', '/categories', { body: { name: 'Privat', scope: 'personal' } }],
   ['category-manager rename', 'PUT', '/api/v1/notes', '/categories/:id', { params: { id: '3' }, body: { name: 'Neu' } }],
   ['category-manager reorder', 'PATCH', '/api/v1/notes', '/categories/reorder', { body: { order: ['3', '1', '2'], scope: 'personal' } }],

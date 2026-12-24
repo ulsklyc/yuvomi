@@ -229,7 +229,7 @@ test('das Display erreicht keine Auth-Route ausser der eigenen Zeile', async () 
 
 test('das Display darf genau die drei Geruestpfade LESEN, und nur lesend', async () => {
   // Ohne sie startet die App auf dem Tablett nicht: der Auth-Guard in
-  // public/router.js fragt `/auth/me` als erstes und wirft bei einem Fehler auf
+  // public/router.ts fragt `/auth/me` als erstes und wirft bei einem Fehler auf
   // die Anmeldeseite. Im Browser gemessen - jeder Endpunkt fuer sich verhielt
   // sich richtig, und die Wand blieb trotzdem leer.
   //
@@ -545,7 +545,7 @@ test('das Display liest keine Abo-URLs, ein Mensch schon', async () => {
 
 test('die eigene Zeile nennt das Display als das, was es ist', async () => {
   // `access_scope` traegt die dritte Auspraegung, und das Frontend haengt daran:
-  // die schmale Navigation in public/router.js entscheidet danach, ob sie vier
+  // die schmale Navigation in public/router.ts entscheidet danach, ob sie vier
   // Eintraege zeigt oder die volle Mitglieder-Leiste.
   const me = await asDisplay(displayToken)('GET', '/auth/me');
   assert.equal(me.status, 200);

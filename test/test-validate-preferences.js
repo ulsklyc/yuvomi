@@ -9,7 +9,7 @@
  *            - THE OWN CALLERS: the patches of the settings pages
  *              (savePreferences, one field each), of the overview and of the
  *              zone hint; the subscription the browser hands to
- *              public/push.js (`PushSubscription.toJSON()` with
+ *              public/push.ts (`PushSubscription.toJSON()` with
  *              `expirationTime`), its unsubscribe and wall pause, the test
  *              push of the notification settings; the holiday lists and the
  *              holiday sync of the calendar settings - all pass;
@@ -144,7 +144,7 @@ function assertRefused(res, path, label) {
 
 const PREFS = PREFERENCES_PREFIX;
 const ENDPOINT = 'https://fcm.googleapis.com/fcm/send/device-11b';
-/** PushSubscription.toJSON() as public/push.js sends it. */
+/** PushSubscription.toJSON() as public/push.ts sends it. */
 const SUBSCRIPTION = { endpoint: ENDPOINT, expirationTime: null, keys: { p256dh: 'BPublicKeyOfTheDevice', auth: 'AuthSecret' } };
 
 // ── PUT /preferences ─────────────────────────────────────────────────────────
@@ -283,7 +283,7 @@ test('POST /holidays/sync: the call of the calendar settings passes, a member me
 
 // ── Push ────────────────────────────────────────────────────────────────────
 
-test('push: the requests of public/push.js and the notification settings pass', async () => {
+test('push: the requests of public/push.ts and the notification settings pass', async () => {
   const key = await call('GET', `${PUSH_PREFIX}/vapid-public-key`);
   assert.equal(key.status, 200);
   assert.equal(key.body.data.key, 'PUBLIC_KEY');

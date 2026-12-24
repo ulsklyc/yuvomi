@@ -1626,7 +1626,8 @@
           "avatar_data": null,
           "family_role": "child",
           "sort_order": null,
-          "balance": 68
+          "balance": 68,
+          "goal_id": null
         },
         {
           "id": 2,
@@ -1635,7 +1636,8 @@
           "avatar_data": null,
           "family_role": "parent",
           "sort_order": null,
-          "balance": 0
+          "balance": 0,
+          "goal_id": null
         }
       ],
       "participantCount": 2,
