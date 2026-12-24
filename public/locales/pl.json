@@ -7565,5 +7565,13 @@
         "oidc_linked": "Powiązano logowanie przez SSO.",
         "oidc_unlinked": "Usunięto powiązanie SSO.",
         "byAdmin": "Przez administratora"
+    },
+    "quickAdd": {
+        "eventHint": "Wskazówka: np. „Dentist Tuesday at four” wstępnie wypełnia datę i godzinę.",
+        "taskHint": "Wskazówka: np. „Pay taxes tomorrow at 9” wstępnie wypełnia termin i godzinę.",
+        "unsupportedHint": "Zwykłe pole tytułu - automatyczne rozpoznawanie daty i godziny jest obecnie dostępne tylko po niemiecku i angielsku.",
+        "apply": "Zastosuj",
+        "applied": "Pola wypełnione - sprawdź przed zapisaniem.",
+        "shoppingPrefilled": "Wypełniono: {{qty}} · {{name}} - naciśnij Dodaj ponownie, aby zapisać."
     }
 }

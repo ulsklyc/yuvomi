@@ -7213,5 +7213,13 @@
         "oidc_linked": "SSO-Anmeldung verknüpft.",
         "oidc_unlinked": "SSO-Verknüpfung gelöst.",
         "byAdmin": "Durch einen Administrator"
+    },
+    "quickAdd": {
+        "eventHint": "Tipp: z. B. „Zahnarzt Dienstag 16 Uhr“ füllt Datum und Uhrzeit vorab aus.",
+        "taskHint": "Tipp: z. B. „Steuer morgen 9 Uhr“ füllt Fälligkeit und Uhrzeit vorab aus.",
+        "unsupportedHint": "Normales Titelfeld - die automatische Datums- und Zeiterkennung ist derzeit für Deutsch und Englisch verfügbar.",
+        "apply": "Übernehmen",
+        "applied": "Felder vorausgefüllt - bitte vor dem Speichern prüfen.",
+        "shoppingPrefilled": "Vorausgefüllt: {{qty}} · {{name}} - zum Speichern erneut hinzufügen."
     }
 }

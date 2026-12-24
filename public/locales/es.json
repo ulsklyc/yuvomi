@@ -7213,5 +7213,13 @@
         "oidc_linked": "Inicio de sesión con SSO vinculado.",
         "oidc_unlinked": "Vínculo de SSO eliminado.",
         "byAdmin": "Por un administrador"
+    },
+    "quickAdd": {
+        "eventHint": "Consejo: p. ej. «Dentist Tuesday at four» rellena la fecha y la hora.",
+        "taskHint": "Consejo: p. ej. «Pay taxes tomorrow at 9» rellena la fecha límite y la hora.",
+        "unsupportedHint": "Campo de título normal: la detección automática de fecha y hora solo está disponible en alemán e inglés por ahora.",
+        "apply": "Aplicar",
+        "applied": "Campos rellenados: revísalos antes de guardar.",
+        "shoppingPrefilled": "Rellenado: {{qty}} · {{name}}: pulsa Añadir para guardar."
     }
 }

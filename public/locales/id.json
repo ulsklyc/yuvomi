@@ -7213,5 +7213,13 @@
         "oidc_linked": "Masuk dengan SSO ditautkan.",
         "oidc_unlinked": "Tautan SSO diputuskan.",
         "byAdmin": "Oleh administrator"
+    },
+    "quickAdd": {
+        "eventHint": "Tips: mis. \"Dentist Tuesday at four\" mengisi tanggal dan waktu otomatis.",
+        "taskHint": "Tips: mis. \"Pay taxes tomorrow at 9\" mengisi tenggat dan waktu otomatis.",
+        "unsupportedHint": "Kolom judul biasa - pengenalan tanggal dan waktu otomatis saat ini hanya tersedia dalam bahasa Jerman dan Inggris.",
+        "apply": "Terapkan",
+        "applied": "Kolom telah diisi - periksa sebelum menyimpan.",
+        "shoppingPrefilled": "Diisi: {{qty}} · {{name}} - tekan Tambah lagi untuk menyimpan."
     }
 }

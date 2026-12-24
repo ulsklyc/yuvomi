@@ -345,6 +345,27 @@ test('Schnellfeld: der Vorschlag zeigt den Namen des Vorschlags, nicht das Objek
   });
 });
 
+test('Schnellfeld: Freitext mit Menge und Einheit fuellt zuerst die Felder vor, statt direkt zu speichern (#1410)', async () => {
+  await withShopping({
+    items: [BROT],
+    write: (m, path, body) => (m === 'POST' && path === '/shopping/1/items' ? { data: itemRow({ id: 31, .../** @type {any} */ (body) }) } : { data: {} }),
+  }, async (page) => {
+    const c = page.container;
+    const input = /** @type {any} */ (c.querySelector('#item-name-input'));
+    const qty = /** @type {any} */ (c.querySelector('#item-qty-input'));
+    input.value = '2 kg Kartoffeln';
+    submit(c.querySelector('#quick-add-form'));
+    await page.quiet();
+    assert.deepEqual(sent(page.bodies, 'POST', '/shopping/1/items'), [], 'erster Submit speichert noch nicht direkt');
+    assert.equal(input.value, 'Kartoffeln');
+    assert.equal(qty.value, '2 kg');
+
+    submit(c.querySelector('#quick-add-form'));
+    await page.quiet();
+    assert.deepEqual(sent(page.bodies, 'POST', '/shopping/1/items'), [{ name: 'Kartoffeln', quantity: '2 kg', category: 'Sonstiges' }]);
+  });
+});
+
 test('Schnellfeld: nach dem Anlegen fallen Name, Menge und Kategorie auf den Anfang zurueck (#548)', async () => {
   await withShopping({
     items: [BROT],

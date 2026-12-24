@@ -7213,5 +7213,13 @@
         "oidc_linked": "SSO-pålogging koblet til.",
         "oidc_unlinked": "SSO-kobling fjernet.",
         "byAdmin": "Av en administrator"
+    },
+    "quickAdd": {
+        "eventHint": "Tips: f.eks. «Dentist Tuesday at four» fyller ut dato og klokkeslett.",
+        "taskHint": "Tips: f.eks. «Pay taxes tomorrow at 9» fyller ut frist og klokkeslett.",
+        "unsupportedHint": "Vanlig tittelfelt - automatisk gjenkjenning av dato og klokkeslett er foreløpig bare tilgjengelig på tysk og engelsk.",
+        "apply": "Bruk",
+        "applied": "Feltene er fylt ut - kontroller før du lagrer.",
+        "shoppingPrefilled": "Fylt ut: {{qty}} · {{name}} - trykk Legg til for å lagre."
     }
 }

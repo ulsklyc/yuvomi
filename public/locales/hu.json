@@ -7213,5 +7213,13 @@
         "oidc_linked": "SSO-bejelentkezés összekötve.",
         "oidc_unlinked": "SSO-összekötés megszüntetve.",
         "byAdmin": "Rendszergazda által"
+    },
+    "quickAdd": {
+        "eventHint": "Tipp: pl. „Dentist Tuesday at four” előre kitölti a dátumot és az időt.",
+        "taskHint": "Tipp: pl. „Pay taxes tomorrow at 9” előre kitölti a határidőt és az időt.",
+        "unsupportedHint": "Egyszerű címmező - az automatikus dátum- és időfelismerés jelenleg csak németül és angolul érhető el.",
+        "apply": "Alkalmaz",
+        "applied": "A mezők kitöltve - mentés előtt ellenőrizd őket.",
+        "shoppingPrefilled": "Kitöltve: {{qty}} · {{name}} - a mentéshez nyomd meg újra a Hozzáadás gombot."
     }
 }

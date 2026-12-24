@@ -7213,5 +7213,13 @@
         "oidc_linked": "SSO サインインを連携しました。",
         "oidc_unlinked": "SSO の連携を解除しました。",
         "byAdmin": "管理者による"
+    },
+    "quickAdd": {
+        "eventHint": "ヒント：例「Dentist Tuesday at four」で日時を自動入力できます。",
+        "taskHint": "ヒント：例「Pay taxes tomorrow at 9」で期限と時刻を自動入力できます。",
+        "unsupportedHint": "通常のタイトル欄です。日時の自動解析は現在ドイツ語と英語のみ対応しています。",
+        "apply": "適用",
+        "applied": "項目を入力しました - 保存前に確認してください。",
+        "shoppingPrefilled": "入力しました: {{qty}} · {{name}} - 保存するにはもう一度追加を押してください。"
     }
 }

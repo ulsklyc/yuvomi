@@ -281,6 +281,33 @@ textarea::placeholder {
  * speicherbar. Die Tinte der Warnung haelt AA auf jeder Flaeche (tokens.css). */
 .form-hint--warning { color: var(--color-warning-ink); }
 
+.quick-add-proposal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background-color: var(--color-fill-well);
+  font-size: var(--type-caption);
+  color: var(--color-text-secondary);
+}
+
+.quick-add-proposal__text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  hyphenate-limit-chars: 6 4 4;
+  -webkit-hyphenate-limit-before: 4;
+  -webkit-hyphenate-limit-after: 4;
+}
+
+.quick-add-proposal__btn {
+  flex-shrink: 0;
+}
+
 .required-marker {
   color: var(--color-danger);
   margin-left: var(--space-0h);

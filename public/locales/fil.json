@@ -7213,5 +7213,13 @@
         "oidc_linked": "Naka-link ang pag-sign in sa SSO.",
         "oidc_unlinked": "Naalis ang link ng SSO.",
         "byAdmin": "Ng isang administrator"
+    },
+    "quickAdd": {
+        "eventHint": "Tip: hal. \"Dentist Tuesday at four\" ay pumupuno ng petsa at oras.",
+        "taskHint": "Tip: hal. \"Pay taxes tomorrow at 9\" ay pumupuno ng takdang petsa at oras.",
+        "unsupportedHint": "Simpleng pamagat lang - ang awtomatikong pagbasa ng petsa at oras ay nasa German at English pa lamang.",
+        "apply": "Ilapat",
+        "applied": "Napunan na ang mga field - suriin bago i-save.",
+        "shoppingPrefilled": "Napunan: {{qty}} · {{name}} - pindutin ang Idagdag para i-save."
     }
 }

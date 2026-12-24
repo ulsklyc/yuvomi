@@ -7213,5 +7213,13 @@
         "oidc_linked": "SSO-inloggning kopplad.",
         "oidc_unlinked": "SSO-koppling borttagen.",
         "byAdmin": "Av en administratör"
+    },
+    "quickAdd": {
+        "eventHint": "Tips: t.ex. ”Dentist Tuesday at four” fyller i datum och tid.",
+        "taskHint": "Tips: t.ex. ”Pay taxes tomorrow at 9” fyller i förfallodatum och tid.",
+        "unsupportedHint": "Vanligt titelfält - automatisk tolkning av datum och tid finns för närvarande bara på tyska och engelska.",
+        "apply": "Använd",
+        "applied": "Fälten har fyllts i - granska innan du sparar.",
+        "shoppingPrefilled": "Ifyllt: {{qty}} · {{name}} - tryck på Lägg till igen för att spara."
     }
 }

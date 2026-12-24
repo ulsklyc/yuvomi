@@ -7404,5 +7404,13 @@
         "oidc_linked": "Přihlášení přes SSO propojeno.",
         "oidc_unlinked": "Propojení SSO zrušeno.",
         "byAdmin": "Správcem"
+    },
+    "quickAdd": {
+        "eventHint": "Tip: např. „Dentist Tuesday at four“ předvyplní datum a čas.",
+        "taskHint": "Tip: např. „Pay taxes tomorrow at 9“ předvyplní termín a čas.",
+        "unsupportedHint": "Běžné pole názvu - automatické rozpoznávání data a času je zatím dostupné v němčině a angličtině.",
+        "apply": "Použít",
+        "applied": "Pole předvyplněna - před uložením je zkontrolujte.",
+        "shoppingPrefilled": "Předvyplněno: {{qty}} · {{name}} - uložte dalším přidáním."
     }
 }

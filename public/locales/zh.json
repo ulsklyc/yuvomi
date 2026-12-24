@@ -7213,5 +7213,13 @@
         "oidc_linked": "已关联 SSO 登录。",
         "oidc_unlinked": "已解除 SSO 关联。",
         "byAdmin": "由管理员"
+    },
+    "quickAdd": {
+        "eventHint": "提示：例如“Dentist Tuesday at four”可预填日期和时间。",
+        "taskHint": "提示：例如“Pay taxes tomorrow at 9”可预填截止日期和时间。",
+        "unsupportedHint": "普通标题输入框 - 自动识别日期和时间目前仅支持德语和英语。",
+        "apply": "应用",
+        "applied": "已填入字段 - 保存前请检查。",
+        "shoppingPrefilled": "已填入：{{qty}} · {{name}} - 再次点击添加以保存。"
     }
 }
