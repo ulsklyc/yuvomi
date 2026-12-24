@@ -45,6 +45,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   income" action on active unlinked settlements in the activity feed) with amount, date, title,
   category, owner (defaulting to the receiver), and account (defaulting to the receiver's last
   visible manual income entry account, or their first active budget account) prefilled and editable.
+  The amount is in the currency of the chosen account; the dialog says so when it differs from the
+  settlement.
   Reversing a settlement never silently changes the budget: it offers the option to remove the
   linked income, and if that income was edited after creation it warns and requires explicit
   confirmation before removing it (otherwise returning `409` with `reason: "budget_income_edited"`

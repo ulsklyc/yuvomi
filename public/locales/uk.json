@@ -5109,7 +5109,7 @@
         "incomeOwner": "Власник",
         "incomeAccount": "Рахунок",
         "noAccount": "Без рахунку",
-        "incomeCurrencyMismatch": "Обраний рахунок використовує іншу валюту, ніж {{currency}}. За потреби змініть суму.",
+        "incomeCurrencyMismatch": "Цей дохід буде записано у валюті, відмінній від {{currency}}. За потреби змініть суму.",
         "settlementIncomeLinked": "У бюджеті",
         "settlementIncomeLinkedEdited": "У бюджеті (змінено)",
         "reverseLinkedIncomeEditedWarning": "Пов’язаний дохід у бюджеті «{{title}}» ({{amount}}, {{date}}) було змінено після створення.",

@@ -4851,7 +4851,7 @@
         "incomeOwner": "Chủ sở hữu",
         "incomeAccount": "Tài khoản",
         "noAccount": "Không có tài khoản",
-        "incomeCurrencyMismatch": "Tài khoản đã chọn dùng đơn vị tiền tệ khác với {{currency}}. Hãy điều chỉnh số tiền nếu cần.",
+        "incomeCurrencyMismatch": "Khoản thu này được ghi bằng loại tiền khác {{currency}}. Hãy điều chỉnh số tiền nếu cần.",
         "settlementIncomeLinked": "Trong Ngân sách",
         "settlementIncomeLinkedEdited": "Trong Ngân sách (đã sửa)",
         "reverseLinkedIncomeEditedWarning": "Khoản thu nhập liên kết trong Ngân sách \"{{title}}\" ({{amount}}, {{date}}) đã được chỉnh sửa sau khi tạo.",

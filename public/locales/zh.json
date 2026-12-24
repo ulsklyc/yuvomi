@@ -4851,7 +4851,7 @@
         "incomeOwner": "归属人",
         "incomeAccount": "账户",
         "noAccount": "无账户",
-        "incomeCurrencyMismatch": "所选账户的币种与 {{currency}} 不同。如有需要请调整金额。",
+        "incomeCurrencyMismatch": "这笔收入将以 {{currency}} 以外的货币入账。如有需要，请调整金额。",
         "settlementIncomeLinked": "已入预算",
         "settlementIncomeLinkedEdited": "已入预算（已编辑）",
         "reverseLinkedIncomeEditedWarning": "关联的预算收入“{{title}}”（{{amount}}，{{date}}）在创建后已被修改。",

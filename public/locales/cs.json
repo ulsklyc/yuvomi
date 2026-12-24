@@ -4391,7 +4391,7 @@
         "incomeOwner": "Vlastník",
         "incomeAccount": "Účet",
         "noAccount": "Bez účtu",
-        "incomeCurrencyMismatch": "Vybraný účet používá jinou měnu než {{currency}}. V případě potřeby upravte částku.",
+        "incomeCurrencyMismatch": "Tento příjem se zaúčtuje v jiné měně než {{currency}}. V případě potřeby upravte částku.",
         "settlementIncomeLinked": "V rozpočtu",
         "settlementIncomeLinkedEdited": "V rozpočtu (upraveno)",
         "reverseLinkedIncomeEditedWarning": "Propojený příjem v rozpočtu „{{title}}\" ({{amount}}, {{date}}) byl po vytvoření upraven.",

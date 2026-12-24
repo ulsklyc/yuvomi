@@ -4851,7 +4851,7 @@
         "incomeOwner": "स्वामी",
         "incomeAccount": "खाता",
         "noAccount": "कोई खाता नहीं",
-        "incomeCurrencyMismatch": "चुने गए खाते की मुद्रा {{currency}} से अलग है। आवश्यकता हो तो राशि बदलें।",
+        "incomeCurrencyMismatch": "यह आय {{currency}} से अलग मुद्रा में दर्ज होगी। ज़रूरत हो तो राशि बदलें।",
         "settlementIncomeLinked": "बजट में",
         "settlementIncomeLinkedEdited": "बजट में (संपादित)",
         "reverseLinkedIncomeEditedWarning": "लिंक की गई बजट आय \"{{title}}\" ({{amount}}, {{date}}) बनाए जाने के बाद बदली गई है।",

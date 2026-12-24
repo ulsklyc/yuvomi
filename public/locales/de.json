@@ -4851,7 +4851,7 @@
         "incomeOwner": "Person",
         "incomeAccount": "Konto",
         "noAccount": "Kein Konto",
-        "incomeCurrencyMismatch": "Das gewählte Konto führt eine andere Währung als {{currency}}. Passe den Betrag bei Bedarf an.",
+        "incomeCurrencyMismatch": "Diese Einnahme wird in einer anderen Währung als {{currency}} gebucht. Passe den Betrag bei Bedarf an.",
         "settlementIncomeLinked": "Im Budget",
         "settlementIncomeLinkedEdited": "Im Budget (bearbeitet)",
         "reverseLinkedIncomeEditedWarning": "Die verknüpfte Budget-Einnahme „{{title}}\" ({{amount}}, {{date}}) wurde nach dem Anlegen geändert.",

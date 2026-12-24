@@ -4851,7 +4851,7 @@
         "incomeOwner": "Eigenaar",
         "incomeAccount": "Rekening",
         "noAccount": "Geen rekening",
-        "incomeCurrencyMismatch": "De gekozen rekening gebruikt een andere valuta dan {{currency}}. Pas het bedrag zo nodig aan.",
+        "incomeCurrencyMismatch": "Deze inkomsten worden in een andere valuta dan {{currency}} geboekt. Pas het bedrag zo nodig aan.",
         "settlementIncomeLinked": "In budget",
         "settlementIncomeLinkedEdited": "In budget (bewerkt)",
         "reverseLinkedIncomeEditedWarning": "De gekoppelde budgetinkomst \"{{title}}\" ({{amount}}, {{date}}) is na het aanmaken gewijzigd.",

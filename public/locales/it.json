@@ -4851,7 +4851,7 @@
         "incomeOwner": "Intestatario",
         "incomeAccount": "Conto",
         "noAccount": "Nessun conto",
-        "incomeCurrencyMismatch": "Il conto selezionato usa una valuta diversa da {{currency}}. Modifica l’importo se necessario.",
+        "incomeCurrencyMismatch": "Questa entrata viene registrata in una valuta diversa da {{currency}}. Se necessario, modifica l’importo.",
         "settlementIncomeLinked": "Nel budget",
         "settlementIncomeLinkedEdited": "Nel budget (modificata)",
         "reverseLinkedIncomeEditedWarning": "L’entrata di budget collegata \"{{title}}\" ({{amount}}, {{date}}) è stata modificata dopo la creazione.",

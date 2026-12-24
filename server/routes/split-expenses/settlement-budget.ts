@@ -7,6 +7,7 @@
 
 import { str, date as validateDate, MAX_TITLE } from '../../api/formats.ts';
 import {
+  budgetDetailsVisibleWhere,
   canEditEntry,
   normalizeBudgetVisibility,
   resolveBudgetMode,
@@ -16,6 +17,7 @@ import { cents, accountGoneFor, listAccounts, budgetFilter } from '../budget/hel
 import { householdMemberSql, memberOrderSql } from '../../services/household-members.js';
 import { minorToDecimal, parseMoneyToMinor } from '../../services/split-expenses.js';
 import { todayKey } from '../../utils/timezone.js';
+import { householdCurrency } from '../../utils/household-currency.js';
 import { Refusal, isSplitGuest, userId } from './core.ts';
 
 type Db = ReturnType<typeof import('../../db.js').get>;
@@ -34,6 +36,8 @@ interface BudgetEntryRow {
   created_by: number;
   visibility: string;
   transfer_entry_id?: number | null;
+  is_recurring?: number;
+  is_pending?: number;
 }
 
 function incomeEntrySnapshot(entry: {
@@ -70,6 +74,8 @@ function isLinkedIncomeEdited(
     return true;
   }
   if (!snap || typeof snap !== 'object') return true;
+  // Created as a single booked entry: a series or a planned one is a later change.
+  if (entry.is_recurring || entry.is_pending) return true;
   return snap.title !== entry.title
     || Number(snap.amount) !== Number(entry.amount)
     || snap.category !== entry.category
@@ -95,6 +101,14 @@ function isHouseholdMember(database: Db, id: number): boolean {
   return Boolean(
     database.prepare(`SELECT 1 FROM users u WHERE u.id = ? AND ${householdMemberSql('u')}`).get(id),
   );
+}
+
+/** The currency an entry on this account is booked in; without an own one, the household's. */
+function bookingCurrency(database: Db, accountId: number | null | undefined): string {
+  const account = accountId
+    ? database.prepare('SELECT currency FROM budget_accounts WHERE id = ?').get(accountId) as { currency?: string | null } | undefined
+    : undefined;
+  return account?.currency || householdCurrency(database);
 }
 
 function defaultIncomeAccount(
@@ -165,6 +179,7 @@ export function settlementIncomeDefaults(database: Db, req: any, rawPayeeId: unk
     account_source: source,
     category: defaultIncomeCategory(database),
     date: todayKey(database),
+    currency: householdCurrency(database),
     owners,
     accounts,
     categories,
@@ -179,11 +194,11 @@ function canSeeLinkedIncome(
   if (!entry || isSplitGuest(req)) return false;
   const me = userId(req);
   const mode = resolveBudgetMode(database);
-  if (mode !== 'personal') return true;
-  const visible = Boolean(database.prepare(
-    `SELECT 1 FROM budget_entries e WHERE e.id = ? AND ${visibleWhere('budget', 'e', '?', { mode })}`,
+  if (mode !== 'personal' || canEditEntry(entry, { id: me })) return true;
+  // Details, not mere visibility: an amount-only entry keeps its title and category.
+  return Boolean(database.prepare(
+    `SELECT 1 FROM budget_entries e WHERE e.id = ? AND ${budgetDetailsVisibleWhere('e', '?', { mode })}`,
   ).get(entry.id, me));
-  return visible || canEditEntry(entry, { id: me });
 }
 
 export function budgetIncomeMeta(
@@ -202,6 +217,7 @@ export function budgetIncomeMeta(
     id: entry.id,
     title: entry.title,
     amount: entry.amount,
+    currency: bookingCurrency(database, entry.account_id),
     date: entry.date,
     account_id: entry.account_id ?? null,
     owner_id: entry.owner_id ?? null,
@@ -253,7 +269,7 @@ export function createLinkedSettlementIncome(
   }
 
   const amount = body.amount !== undefined && body.amount !== null && body.amount !== ''
-    ? parsePositiveAmount(body.amount, settlement.currency)
+    ? parsePositiveAmount(body.amount, bookingCurrency(database, accountId))
     : cents(Number(minorToDecimal(settlement.amount_minor, settlement.currency)));
 
   let category: string;
@@ -322,7 +338,7 @@ export function removeLinkedIncomeOnReversal(
 
   const mode = resolveBudgetMode(database);
   if (mode === 'personal' && !canEditEntry(entry, { id: userId(req) })) {
-    throw new Refusal(403, 'Not authorized to remove this budget entry.', 'budget_entry_forbidden');
+    throw new Refusal(403, 'Not authorized.', 'budget_entry_forbidden');
   }
   if (entry.transfer_entry_id != null) {
     throw new Refusal(409, 'The linked budget entry is a transfer and cannot be removed here.', 'budget_entry_transfer');

@@ -6,8 +6,10 @@
 import { api } from '/api.js';
 import { closeModal, confirmModal, openModal as openSharedModal, refocusAfterRender } from '/components/modal.js';
 import { t } from '/i18n.js';
+import { formSwitchRowHtml } from '/components/toggle-row.ts';
 import { dateText } from '/utils/date-format.ts';
 import { html, nothing } from 'lit-html';
+import { foreign } from '/utils/lit-draw.ts';
 import { state, splitHooks } from './state.ts';
 import { dialogBody, money, paymentParams, readOnly } from './common.ts';
 import { loadGroupData, loadGroups, refreshDashboard } from './data.ts';
@@ -17,7 +19,7 @@ function confirmReverseWithLinkedIncome(settlement: Settlement): Promise<{ confi
   const income = settlement.budget_income!;
   const incomeParams = {
     title: income.title,
-    amount: money(income.amount, settlement.currency),
+    amount: money(income.amount, income.currency),
     date: dateText(income.date),
   };
   return new Promise((resolve) => {
@@ -40,10 +42,10 @@ function confirmReverseWithLinkedIncome(settlement: Settlement): Promise<{ confi
             </p>
           ` : nothing}
           ${income.can_remove ? html`
-            <label class="form-check">
-              <input type="checkbox" name="remove_budget_income">
-              <span>${t(income.edited ? 'splitExpenses.reverseRemoveEditedIncome' : 'splitExpenses.reverseRemoveIncome', incomeParams)}</span>
-            </label>
+            ${foreign(formSwitchRowHtml({
+              label: t(income.edited ? 'splitExpenses.reverseRemoveEditedIncome' : 'splitExpenses.reverseRemoveIncome', incomeParams),
+              attrs: { name: 'remove_budget_income' },
+            }))}
           ` : html`
             <p class="form-hint">${t('splitExpenses.reverseLinkedIncomeReadOnly', incomeParams)}</p>
           `}

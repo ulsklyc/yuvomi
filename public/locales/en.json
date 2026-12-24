@@ -4851,7 +4851,7 @@
         "incomeOwner": "Owner",
         "incomeAccount": "Account",
         "noAccount": "No account",
-        "incomeCurrencyMismatch": "Selected account uses a different currency than {{currency}}. Adjust the amount if needed.",
+        "incomeCurrencyMismatch": "This income is booked in a different currency than {{currency}}. Adjust the amount if needed.",
         "settlementIncomeLinked": "In Budget",
         "settlementIncomeLinkedEdited": "In Budget (edited)",
         "reverseLinkedIncomeEditedWarning": "The linked Budget income \"{{title}}\" ({{amount}}, {{date}}) was edited after it was created.",

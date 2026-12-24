@@ -5109,7 +5109,7 @@
         "incomeOwner": "Właściciel",
         "incomeAccount": "Konto",
         "noAccount": "Bez konta",
-        "incomeCurrencyMismatch": "Wybrane konto ma inną walutę niż {{currency}}. W razie potrzeby dostosuj kwotę.",
+        "incomeCurrencyMismatch": "Ten przychód zostanie zaksięgowany w innej walucie niż {{currency}}. W razie potrzeby popraw kwotę.",
         "settlementIncomeLinked": "W budżecie",
         "settlementIncomeLinkedEdited": "W budżecie (edytowano)",
         "reverseLinkedIncomeEditedWarning": "Powiązany przychód w budżecie „{{title}}\" ({{amount}}, {{date}}) został zmieniony po utworzeniu.",

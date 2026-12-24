@@ -4851,7 +4851,7 @@
         "incomeOwner": "May-ari",
         "incomeAccount": "Account",
         "noAccount": "Walang account",
-        "incomeCurrencyMismatch": "Iba ang currency ng napiling account kaysa {{currency}}. Ayusin ang halaga kung kailangan.",
+        "incomeCurrencyMismatch": "Itatala ang kitang ito sa ibang pera kaysa {{currency}}. Ayusin ang halaga kung kailangan.",
         "settlementIncomeLinked": "Nasa Badyet",
         "settlementIncomeLinkedEdited": "Nasa Badyet (binago)",
         "reverseLinkedIncomeEditedWarning": "Binago ang naka-link na kita sa Badyet na \"{{title}}\" ({{amount}}, {{date}}) pagkatapos itong gawin.",

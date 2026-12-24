@@ -4851,7 +4851,7 @@
         "incomeOwner": "Κάτοχος",
         "incomeAccount": "Λογαριασμός",
         "noAccount": "Χωρίς λογαριασμό",
-        "incomeCurrencyMismatch": "Ο επιλεγμένος λογαριασμός χρησιμοποιεί διαφορετικό νόμισμα από {{currency}}. Προσαρμόστε το ποσό αν χρειάζεται.",
+        "incomeCurrencyMismatch": "Αυτό το έσοδο καταχωρείται σε διαφορετικό νόμισμα από {{currency}}. Προσαρμόστε το ποσό αν χρειάζεται.",
         "settlementIncomeLinked": "Στον προϋπολογισμό",
         "settlementIncomeLinkedEdited": "Στον προϋπολογισμό (τροποποιημένο)",
         "reverseLinkedIncomeEditedWarning": "Το συνδεδεμένο έσοδο προϋπολογισμού \"{{title}}\" ({{amount}}, {{date}}) τροποποιήθηκε μετά τη δημιουργία του.",

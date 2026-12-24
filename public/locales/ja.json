@@ -4851,7 +4851,7 @@
         "incomeOwner": "所有者",
         "incomeAccount": "口座",
         "noAccount": "口座なし",
-        "incomeCurrencyMismatch": "選択した口座の通貨は{{currency}}と異なります。必要に応じて金額を調整してください。",
+        "incomeCurrencyMismatch": "この収入は {{currency}} 以外の通貨で記帳されます。必要に応じて金額を調整してください。",
         "settlementIncomeLinked": "予算に登録済み",
         "settlementIncomeLinkedEdited": "予算に登録済み（編集済み）",
         "reverseLinkedIncomeEditedWarning": "関連する予算収入「{{title}}」（{{amount}}、{{date}}）は作成後に編集されています。",

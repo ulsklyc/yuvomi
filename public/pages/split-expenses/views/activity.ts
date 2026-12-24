@@ -156,7 +156,8 @@ function activityItem(item: ActivityItem, actionable: boolean): Markup {
     reversed = html`<span class="split-activity-reversed">${t('splitExpenses.expenseDeleted')}</span>`;
   }
   const incomeBadge: Markup = settlement && !isSplitGuest() ? renderLinkedIncomeBadge(settlement) : nothing;
-  const canAddIncome = Boolean(settlement && !settlement.reversed_at && !settlement.budget_income && !isSplitGuest() && actionable);
+  const canAddIncome = Boolean(settlement && !settlement.reversed_at && !settlement.budget_income
+    && !settlement.budget_income_recorded && !isSplitGuest() && actionable);
   const canReverse = Boolean(settlement?.can_reverse && !settlement.reversed_at && actionable);
   let action: Markup = nothing;
   if (canAddIncome && canReverse) {

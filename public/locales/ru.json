@@ -5109,7 +5109,7 @@
         "incomeOwner": "Владелец",
         "incomeAccount": "Счёт",
         "noAccount": "Без счёта",
-        "incomeCurrencyMismatch": "Выбранный счёт использует валюту, отличную от {{currency}}. При необходимости измените сумму.",
+        "incomeCurrencyMismatch": "Этот доход будет записан в валюте, отличной от {{currency}}. При необходимости измените сумму.",
         "settlementIncomeLinked": "В бюджете",
         "settlementIncomeLinkedEdited": "В бюджете (изменено)",
         "reverseLinkedIncomeEditedWarning": "Связанный доход в бюджете «{{title}}» ({{amount}}, {{date}}) был изменён после создания.",

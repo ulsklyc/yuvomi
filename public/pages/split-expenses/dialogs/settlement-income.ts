@@ -32,6 +32,7 @@ interface IncomeDefaults {
   account_source: 'last_income' | 'default_account' | 'none';
   category: string;
   date: string;
+  currency: string;
   owners: Array<{ id: number; display_name: string }>;
   accounts: Array<{ id: number; name: string; currency: string | null }>;
   categories: Array<{ key: string; name: string }>;
@@ -49,11 +50,9 @@ export async function openSettlementIncomeModal(settlement: Settlement) {
 
   const defaultTitle = t('splitExpenses.settlementIncomeDefaultTitle', { payer: settlement.payer_name || '' }).trim();
   const initialAmount = amountToInput(settlement.amount, settlement.currency);
-  const currencyMismatch = (accountId: string) => {
-    if (!accountId) return false;
-    const acc = defaults.accounts.find((a) => String(a.id) === accountId);
-    return Boolean(acc?.currency && acc.currency !== settlement.currency);
-  };
+  const bookingCurrency = (accountId: string) =>
+    defaults.accounts.find((a) => String(a.id) === accountId)?.currency || defaults.currency;
+  const currencyMismatch = (accountId: string) => bookingCurrency(accountId) !== settlement.currency;
 
   openSharedModal({
     title: t('splitExpenses.addSettlementIncomeTitle'),
@@ -95,7 +94,7 @@ export async function openSettlementIncomeModal(settlement: Settlement) {
         if (readOnly() || isSplitGuest()) return;
         if (reportFieldErrors(constraintErrors(form))) return;
         const amountInput = form.querySelector<HTMLInputElement>('[name="amount"]')!;
-        if (rejectSplitAmount(amountInput, settlement.currency, { required: true })) return;
+        if (rejectSplitAmount(amountInput, bookingCurrency(accountSel.value), { required: true })) return;
         const raw = Object.fromEntries(new FormData(form)) as Record<string, string>;
         const payload = {
           title: raw.title?.trim() || defaultTitle,

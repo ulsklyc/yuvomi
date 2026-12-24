@@ -350,6 +350,50 @@ test('personal budget mode hides private linked income and blocks unauthorized d
   }
 });
 
+test('an income booked in another currency is read in that currency, not the settlement one', async () => {
+  const acc = (await ALICE.call('POST', '/budget/accounts', { name: 'Alice Euro', type: 'checking', currency: 'EUR' })).body.data.id;
+  const s = await recordSettlement(BOB.id, ALICE.id, '5000', { currency: 'JPY' });
+  const defs = await ALICE.call('GET', `/split-expenses/groups/${GROUP}/settlement-income-defaults?payee_id=${ALICE.id}`);
+  assert.equal(defs.body.data.currency, 'EUR', 'the household currency, for a booking without an account');
+
+  // The converted amount carries cents, which the yen settlement itself cannot.
+  const linked = await ALICE.call('POST', `/split-expenses/groups/${GROUP}/settlements/${s.id}/budget-income`, {
+    amount: '30.50', owner_id: ALICE.id, account_id: acc,
+  });
+  assert.equal(linked.status, 201, JSON.stringify(linked.body));
+  assert.equal(linked.body.data.budget_entry.amount, 30.5);
+  assert.equal((await activityItemFor(ALICE, s.id)).settlement.budget_income.currency, 'EUR');
+});
+
+test('a linked income turned into a series or a planned entry counts as edited', async () => {
+  for (const change of [{ is_recurring: true, recurrence_interval: 'monthly' }, { is_pending: true }]) {
+    const s = await recordSettlement(BOB.id, ALICE.id, '8.00');
+    const linked = await ALICE.call('POST', `/split-expenses/groups/${GROUP}/settlements/${s.id}/budget-income`, { owner_id: ALICE.id });
+    const entryId = linked.body.data.budget_entry.id;
+    assert.equal((await ALICE.call('PUT', `/budget/${entryId}`, change)).status, 200);
+    assert.equal((await activityItemFor(ALICE, s.id)).settlement.budget_income.edited, true, JSON.stringify(change));
+    const refused = await ALICE.call('POST', `/split-expenses/groups/${GROUP}/settlements/${s.id}/reverse`, { remove_budget_income: true });
+    assert.equal(refused.body.reason, 'budget_income_edited', JSON.stringify(change));
+  }
+});
+
+test('an amount-only income shows nobody else its title, and still reads as recorded', async () => {
+  db.prepare("INSERT OR REPLACE INTO sync_config (key, value) VALUES ('budget_mode', 'personal')").run();
+  try {
+    const s = await recordSettlement(CAROL.id, BOB.id, '7.00');
+    const linked = await BOB.call('POST', `/split-expenses/groups/${GROUP}/settlements/${s.id}/budget-income`, {
+      title: 'Purpose Bob keeps to himself', owner_id: BOB.id, visibility: 'shared_amount',
+    });
+    assert.equal(linked.status, 201);
+    const carol = (await activityItemFor(CAROL, s.id)).settlement;
+    assert.equal(carol.budget_income, undefined);
+    assert.equal(carol.budget_income_recorded, true, 'no second "add as income" that could only answer 409');
+    assert.equal((await activityItemFor(BOB, s.id)).settlement.budget_income.title, 'Purpose Bob keeps to himself');
+  } finally {
+    db.prepare("INSERT OR REPLACE INTO sync_config (key, value) VALUES ('budget_mode', 'shared')").run();
+  }
+});
+
 test('deleting the linked budget entry manually clears the link cleanly', async () => {
   const s = await recordSettlement(BOB.id, ALICE.id, '12.00');
   const linked = await ALICE.call('POST', `/split-expenses/groups/${GROUP}/settlements/${s.id}/budget-income`, {

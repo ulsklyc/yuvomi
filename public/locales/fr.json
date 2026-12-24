@@ -4851,7 +4851,7 @@
         "incomeOwner": "Titulaire",
         "incomeAccount": "Compte",
         "noAccount": "Aucun compte",
-        "incomeCurrencyMismatch": "Le compte choisi utilise une devise différente de {{currency}}. Ajustez le montant si besoin.",
+        "incomeCurrencyMismatch": "Ce revenu est enregistré dans une autre devise que {{currency}}. Ajustez le montant si nécessaire.",
         "settlementIncomeLinked": "Dans le budget",
         "settlementIncomeLinkedEdited": "Dans le budget (modifié)",
         "reverseLinkedIncomeEditedWarning": "Le revenu lié dans le budget « {{title}} » ({{amount}}, {{date}}) a été modifié après sa création.",

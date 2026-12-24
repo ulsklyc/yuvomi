@@ -4851,7 +4851,7 @@
         "incomeOwner": "Ägare",
         "incomeAccount": "Konto",
         "noAccount": "Inget konto",
-        "incomeCurrencyMismatch": "Det valda kontot använder en annan valuta än {{currency}}. Justera beloppet vid behov.",
+        "incomeCurrencyMismatch": "Den här inkomsten bokförs i en annan valuta än {{currency}}. Justera beloppet vid behov.",
         "settlementIncomeLinked": "I budget",
         "settlementIncomeLinkedEdited": "I budget (redigerad)",
         "reverseLinkedIncomeEditedWarning": "Den kopplade budgetinkomsten \"{{title}}\" ({{amount}}, {{date}}) ändrades efter att den skapades.",

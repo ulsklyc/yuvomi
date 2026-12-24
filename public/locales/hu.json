@@ -4851,7 +4851,7 @@
         "incomeOwner": "Tulajdonos",
         "incomeAccount": "Számla",
         "noAccount": "Nincs számla",
-        "incomeCurrencyMismatch": "A kiválasztott számla pénzneme eltér ettől: {{currency}}. Szükség esetén módosítsd az összeget.",
+        "incomeCurrencyMismatch": "Ez a bevétel nem {{currency}} pénznemben kerül könyvelésre. Szükség esetén módosítsa az összeget.",
         "settlementIncomeLinked": "A költségvetésben",
         "settlementIncomeLinkedEdited": "A költségvetésben (módosítva)",
         "reverseLinkedIncomeEditedWarning": "A kapcsolódó költségvetési bevétel („{{title}}”, {{amount}}, {{date}}) a létrehozás után módosult.",

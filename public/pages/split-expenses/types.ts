@@ -219,6 +219,7 @@ interface SettlementBudgetIncome {
   id: number;
   title: string;
   amount: number;
+  currency: string;
   date: string;
   account_id: number | null;
   owner_id: number | null;
@@ -239,6 +240,7 @@ export interface Settlement {
   reversed_at?: string | null;
   can_reverse?: boolean;
   budget_income?: SettlementBudgetIncome | null;
+  budget_income_recorded?: boolean;
 }
 
 /** An entry of the group activity (/groups/:id/activity). */

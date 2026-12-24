@@ -4851,7 +4851,7 @@
         "incomeOwner": "擁有者",
         "incomeAccount": "帳戶",
         "noAccount": "無帳戶",
-        "incomeCurrencyMismatch": "所選帳戶的幣別與 {{currency}} 不同。如有需要請調整金額。",
+        "incomeCurrencyMismatch": "這筆收入將以 {{currency}} 以外的貨幣入帳。如有需要，請調整金額。",
         "settlementIncomeLinked": "已記入預算",
         "settlementIncomeLinkedEdited": "已記入預算（已編輯）",
         "reverseLinkedIncomeEditedWarning": "關聯的預算收入「{{title}}」（{{amount}}，{{date}}）在建立後已被修改。",

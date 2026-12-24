@@ -4851,7 +4851,7 @@
         "incomeOwner": "Pemilik",
         "incomeAccount": "Akun",
         "noAccount": "Tanpa akun",
-        "incomeCurrencyMismatch": "Akun yang dipilih menggunakan mata uang berbeda dari {{currency}}. Sesuaikan jumlah bila perlu.",
+        "incomeCurrencyMismatch": "Pemasukan ini dicatat dalam mata uang selain {{currency}}. Sesuaikan jumlahnya jika perlu.",
         "settlementIncomeLinked": "Di Anggaran",
         "settlementIncomeLinkedEdited": "Di Anggaran (diedit)",
         "reverseLinkedIncomeEditedWarning": "Pemasukan Anggaran terkait \"{{title}}\" ({{amount}}, {{date}}) telah diubah setelah dibuat.",

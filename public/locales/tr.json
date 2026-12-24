@@ -4851,7 +4851,7 @@
         "incomeOwner": "Sahip",
         "incomeAccount": "Hesap",
         "noAccount": "Hesap yok",
-        "incomeCurrencyMismatch": "Seçilen hesap {{currency}} dışında bir para birimi kullanıyor. Gerekirse tutarı güncelleyin.",
+        "incomeCurrencyMismatch": "Bu gelir {{currency}} dışında bir para birimiyle kaydedilir. Gerekirse tutarı düzenleyin.",
         "settlementIncomeLinked": "Bütçede",
         "settlementIncomeLinkedEdited": "Bütçede (düzenlendi)",
         "reverseLinkedIncomeEditedWarning": "Bağlı bütçe geliri \"{{title}}\" ({{amount}}, {{date}}) oluşturulduktan sonra düzenlendi.",

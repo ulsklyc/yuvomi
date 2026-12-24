@@ -4851,7 +4851,7 @@
         "incomeOwner": "Eier",
         "incomeAccount": "Konto",
         "noAccount": "Ingen konto",
-        "incomeCurrencyMismatch": "Valgt konto bruker en annen valuta enn {{currency}}. Juster beløpet ved behov.",
+        "incomeCurrencyMismatch": "Denne inntekten bokføres i en annen valuta enn {{currency}}. Juster beløpet ved behov.",
         "settlementIncomeLinked": "I budsjett",
         "settlementIncomeLinkedEdited": "I budsjett (redigert)",
         "reverseLinkedIncomeEditedWarning": "Den tilknyttede budsjettinntekten «{{title}}» ({{amount}}, {{date}}) ble endret etter opprettelse.",

@@ -4851,7 +4851,7 @@
         "incomeOwner": "Titular",
         "incomeAccount": "Conta",
         "noAccount": "Sem conta",
-        "incomeCurrencyMismatch": "A conta selecionada usa uma moeda diferente de {{currency}}. Ajuste o valor se necessário.",
+        "incomeCurrencyMismatch": "Esta receita é registada numa moeda diferente de {{currency}}. Ajuste o valor se necessário.",
         "settlementIncomeLinked": "No Orçamento",
         "settlementIncomeLinkedEdited": "No Orçamento (editado)",
         "reverseLinkedIncomeEditedWarning": "O rendimento associado no Orçamento \"{{title}}\" ({{amount}}, {{date}}) foi editado após a criação.",

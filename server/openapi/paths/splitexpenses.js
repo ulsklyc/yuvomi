@@ -658,7 +658,7 @@ function settlementIncomePaths() {
         requestBody: body({
           properties: {
             title: { type: 'string', maxLength: MAX_TITLE, description: 'Optional title; defaults to the payer name or group name.' },
-            amount: { anyOf: [AMOUNT, { type: 'number', exclusiveMinimum: 0 }], description: 'Positive income amount; defaults to the settlement amount.' },
+            amount: { anyOf: [AMOUNT, { type: 'number', exclusiveMinimum: 0 }], description: 'Positive income amount in the currency of the chosen account (the household currency without one); defaults to the number of the settlement amount.' },
             owner_id: bodyId('Owner of the Budget income entry; defaults to the settlement payee.'),
             account_id: { anyOf: [{ type: 'integer' }, DIGIT_TEXT, { type: 'null' }], description: 'Optional active Budget account ID.' },
             category: { type: 'string', maxLength: MAX_TITLE, description: 'Optional income category key; defaults to `Geschenke & Transfers` or the first income category.' },

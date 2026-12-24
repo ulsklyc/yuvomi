@@ -79,7 +79,8 @@ function attachSettlementState(rows: any[], groupId: number, req: any) {
   if (entryIds.length) {
     const entryList = sqlInList(entryIds);
     for (const entry of database.prepare(`
-      SELECT id, title, amount, category, subcategory, date, account_id, owner_id, created_by, visibility
+      SELECT id, title, amount, category, subcategory, date, account_id, owner_id, created_by, visibility,
+             is_recurring, is_pending
       FROM budget_entries
       WHERE id IN (${entryList.sql})
     `).all(entryList.param)) {
@@ -106,6 +107,8 @@ function attachSettlementState(rows: any[], groupId: number, req: any) {
       reversed_at: s.reversed_at ?? null,
       can_reverse: !s.reversed_at && mayChangeGroupRecord(s, req, manages),
       ...(linkedIncome ? { budget_income: linkedIncome } : {}),
+      // Linked, but not for this viewer to read: the page offers no second income.
+      ...(!linkedIncome && s.budget_entry_id != null && !isSplitGuest(req) ? { budget_income_recorded: true } : {}),
     };
   }
 }

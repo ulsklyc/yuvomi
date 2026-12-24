@@ -4851,7 +4851,7 @@
         "incomeOwner": "소유자",
         "incomeAccount": "계좌",
         "noAccount": "계좌 없음",
-        "incomeCurrencyMismatch": "선택한 계좌의 통화가 {{currency}}와 다릅니다. 필요하면 금액을 조정하세요.",
+        "incomeCurrencyMismatch": "이 수입은 {{currency}}이(가) 아닌 통화로 기록됩니다. 필요하면 금액을 조정하세요.",
         "settlementIncomeLinked": "예산에 반영됨",
         "settlementIncomeLinkedEdited": "예산에 반영됨(수정됨)",
         "reverseLinkedIncomeEditedWarning": "연결된 예산 수입 \"{{title}}\"({{amount}}, {{date}})이(가) 생성 후 수정되었습니다.",

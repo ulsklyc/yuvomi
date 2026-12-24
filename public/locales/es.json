@@ -4851,7 +4851,7 @@
         "incomeOwner": "Titular",
         "incomeAccount": "Cuenta",
         "noAccount": "Sin cuenta",
-        "incomeCurrencyMismatch": "La cuenta seleccionada usa una moneda distinta a {{currency}}. Ajusta el importe si hace falta.",
+        "incomeCurrencyMismatch": "Este ingreso se registra en una moneda distinta de {{currency}}. Ajusta el importe si es necesario.",
         "settlementIncomeLinked": "En Presupuesto",
         "settlementIncomeLinkedEdited": "En Presupuesto (editado)",
         "reverseLinkedIncomeEditedWarning": "El ingreso vinculado en Presupuesto \"{{title}}\" ({{amount}}, {{date}}) se editó después de crearse.",
