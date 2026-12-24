@@ -74,7 +74,7 @@ export type DashboardRefresh = () => void | Promise<void>;
 // die geteilten Ausgaben haengen am Budget-Modul (server/scopes.js).
 export const MODULE_FOR_WIDGET: Record<string, string> = { tasks: 'tasks', calendar: 'calendar', shopping: 'shopping', meals: 'meals', notes: 'notes', birthdays: 'birthdays', budget: 'budget', 'split-expenses': 'budget', rewards: 'rewards', health: 'health', cycle: 'health', fasting: 'health', nutrition: 'health', housekeeping: 'housekeeping', schedule: 'schedule', waste: 'waste', pantry: 'pantry' };
 
-const WIDGETS_WITH_OPTIONS = new Set(['calendar', 'tasks', 'notes', 'waste', 'shopping']);
+const WIDGETS_WITH_OPTIONS = new Set(['calendar', 'tasks', 'notes', 'waste', 'shopping', 'health']);
 
 export function widgetHasOptions(id: string) {
   if (WIDGETS_WITH_OPTIONS.has(id)) return true;

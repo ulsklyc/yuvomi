@@ -39,6 +39,15 @@ export function wirePersonSwitcher(view: AreaState, onSwitch: () => void | Promi
       view.personId = id;
       // Die Wahl gilt fuer das ganze Modul (R23, D4).
       writeHealthPerson(view.meId, id);
+      if (globalThis.location?.search) {
+        const params = new URLSearchParams(globalThis.location.search);
+        if (params.has('person')) {
+          params.delete('person');
+          const nextSearch = params.toString();
+          const nextUrl = `${globalThis.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${globalThis.location.hash}`;
+          globalThis.history?.replaceState?.({ ...(globalThis.history.state ?? {}), path: nextUrl }, '', nextUrl);
+        }
+      }
       await onSwitch();
       // Die neue Pille steht womoeglich schon im Kopf (health-hoist.js):
       // ueber ihr Menue finden, nicht nur im Panel.

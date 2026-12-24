@@ -101,6 +101,7 @@ interface SkeletonHead {
  * DENSELBEN drei Teilen, damit Geste und Aufbau nie zwei Fassungen einer Kachel
  * zeichnen: die Renderer je Widget, der Koerper einer Kachel, ihr Rahmen. */
 export function dashboardTileRenderers(cfg: WidgetConfig[], data: DashboardData, weather: WeatherData | null, currency: string, { visibleMealTypes = MEAL_ORDER, glanceHidden = false, familyManage = null, now }: { visibleMealTypes?: readonly string[]; glanceHidden?: boolean; familyManage?: string | null; now?: Date } = {}): TileRenderers {
+  const healthOptions = cfg.find((w) => w.id === 'health')?.options;
   return {
     tasks: (size) => renderUrgentTasks(data.urgentTasks ?? [], data.openTaskCount as null, size),
     calendar: (size, options) => renderCalendarWidget(data, size, options),
@@ -108,7 +109,7 @@ export function dashboardTileRenderers(cfg: WidgetConfig[], data: DashboardData,
     countdown: (size) => renderCountdowns(data.countdowns ?? [], size, data.countdownTotal as null),
     budget: (size) => renderBudgetWidget(data.budget ?? {}, currency, size),
     rewards: (size) => renderRewardsWidget(data.rewards ?? {}, size),
-    health: (size) => renderHealthWidget(data.health ?? {}, size),
+    health: (size, options) => renderHealthWidget(data.health ?? {}, size, options),
     cycle: (size) => renderCycleWidget(data.cycle, size),
     fasting: (size) => renderFastingWidget(data.fasting, size),
     nutrition: (size) => renderNutritionWidget(data.nutrition, size),
@@ -135,7 +136,7 @@ export function dashboardTileRenderers(cfg: WidgetConfig[], data: DashboardData,
     // Blatt nennt nichts.
     metrics: (size) => renderMetricTiles(data, currency, new Set(
       cfg.filter((w) => w.visible && w.id !== 'metrics' && isWidgetModuleEnabled(w.id)).map((w) => w.id),
-    ), glanceHidden ? new Set() : todaySheetSpeaks(data, cfg), size),
+    ), glanceHidden ? new Set() : todaySheetSpeaks(data, cfg), size, healthOptions),
   };
 }
 

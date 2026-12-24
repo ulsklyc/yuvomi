@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Health overview tile shows open doses for cared-for people** (#1951). A caregiver now sees
+  one row per cared-for household member with at least one open dose today below their own Health
+  block (showing name, open count, and next dose time and medication), and in the Today sheet and
+  Health metric tile. Each row links directly to `/health/meds?person=<id>`, which selects that
+  person only when present in the loaded member list. The viewer's own counts remain strictly
+  their own, wall tablets and `audience=household` never receive cared-for data, family-visible
+  medications of non-cared-for members stay excluded, and a caregiver without own medications still
+  sees the tile. An "Only mine" option in the Health tile's Customize dialog hides cared-for rows.
 - **An imported birthday now follows the date on its contact** (#2124). Change the date in
   Contacts, or let CardDAV write one, and the birthday, its calendar entry and its reminder move
   with it. It stops once you change the date in Birthdays; changes never flow back to the contact.

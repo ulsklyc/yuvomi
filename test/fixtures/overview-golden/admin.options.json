@@ -1981,7 +1981,8 @@
         "name": "medication.admin.private mxmedadmin",
         "time": "20:00"
       },
-      "lowStockCount": 0
+      "lowStockCount": 0,
+      "caredFor": []
     },
     "fasting": {
       "settings": {

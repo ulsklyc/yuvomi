@@ -344,7 +344,8 @@ router.get('/', validateRequest(), (req, res) => {
   }
 
   // Die Haushaltsmitglieder (services/members-slices.ts), auch fuer die Familienkarte.
-  Object.assign(result, membersOverviewSlice(d, rowsReader, overviewCtx, {}, runSlice));
+  const membersSlice = membersOverviewSlice(d, rowsReader, overviewCtx, {}, runSlice);
+  Object.assign(result, membersSlice);
 
   // Die Familienkarte (#1449): ohne „nur meine" und ohne die Kalender-Auswahl.
   if (allows('calendar')) {
@@ -391,7 +392,7 @@ router.get('/', validateRequest(), (req, res) => {
 
   // Gesundheit (services/health-slices.ts): die EIGENEN Dosen, Fasten, Naehrwerte.
   if (allows('health')) {
-    Object.assign(result, healthOverviewSlice(d, rowsReader, overviewCtx, {}, runSlice));
+    Object.assign(result, healthOverviewSlice(d, rowsReader, overviewCtx, { members: membersSlice.users }, runSlice));
   }
 
   // Haushaltshilfe (services/housekeeping-slices.ts): ob Betraege sichtbar sind, weiss nur die Anfrage.
