@@ -7348,6 +7348,325 @@ dialog#shared-modal-overlay.modal-overlay
                 color: rgb(99, 97, 91)
                 font-size: 13px
                 line-height: 19.11px
+              div.form-switch
+                box-sizing: border-box
+                user-select: text
+                label.toggle-row.toggle-row--switch
+                  display: flex
+                  box-sizing: border-box
+                  min-height: 48px
+                  padding-top: 8px
+                  padding-bottom: 8px
+                  align-items: center
+                  row-gap: 12px
+                  column-gap: 12px
+                  user-select: text
+                  cursor: pointer
+                  span.toggle-row__label
+                    display: block
+                    box-sizing: border-box
+                    flex-grow: 1
+                    flex-basis: 0%
+                    user-select: text
+                    font-size: 14px
+                    font-weight: 500
+                    line-height: 20.58px
+                  span.toggle
+                    display: flex
+                    position: relative
+                    box-sizing: border-box
+                    margin-left: auto
+                    align-items: center
+                    row-gap: 12px
+                    column-gap: 12px
+                    user-select: text
+                    font-size: 14px
+                    font-weight: 500
+                    line-height: 20.58px
+                    input#event-rrule-nth
+                      display: block
+                      position: absolute
+                      padding-top: 0px
+                      padding-right: 0px
+                      padding-bottom: 0px
+                      padding-left: 0px
+                      border-top-width: 0px
+                      border-right-width: 0px
+                      border-bottom-width: 0px
+                      border-left-width: 0px
+                      border-top-style: none
+                      border-right-style: none
+                      border-bottom-style: none
+                      border-left-style: none
+                      background-color: rgba(0, 0, 0, 0)
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      flex-shrink: 0
+                      user-select: text
+                      accent-color: rgb(108, 58, 237)
+                    span.toggle__track
+                      display: block
+                      position: relative
+                      box-sizing: border-box
+                      border-top-left-radius: 9999px
+                      border-top-right-radius: 9999px
+                      border-bottom-right-radius: 9999px
+                      border-bottom-left-radius: 9999px
+                      background-color: rgb(136, 132, 124)
+                      flex-shrink: 0
+                      user-select: text
+                      ::after content: ""
+                        display: block
+                        position: absolute
+                        box-sizing: border-box
+                        border-top-left-radius: 9999px
+                        border-top-right-radius: 9999px
+                        border-bottom-right-radius: 9999px
+                        border-bottom-left-radius: 9999px
+                        background-color: rgb(255, 255, 255)
+                        box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px, rgba(255, 255, 255, 0.9) 0px 1px 0px 0px inset, rgba(0, 0, 0, 0.08) 0px -1px 0px 0px inset
+                        user-select: text
+              div#event-rrule-nth-fields.rrule-row
+                display: none
+                box-sizing: border-box
+                flex-wrap: wrap
+                align-items: flex-end
+                row-gap: 12px
+                column-gap: 12px
+                user-select: text
+                div.form-group
+                  display: flex
+                  box-sizing: border-box
+                  flex-direction: column
+                  row-gap: 4px
+                  column-gap: 4px
+                  user-select: text
+                  label.form-label.label
+                    display: block
+                    box-sizing: border-box
+                    margin-bottom: 4px
+                    user-select: text
+                    color: rgb(99, 97, 91)
+                    font-size: 13px
+                    font-weight: 500
+                    line-height: 19.11px
+                  select#event-rrule-nth-ordinal.form-input.input
+                    display: block
+                    min-height: 40px
+                    padding-top: 8px
+                    padding-right: 32px
+                    padding-bottom: 8px
+                    padding-left: 12px
+                    border-top-color: rgb(140, 136, 128)
+                    border-right-color: rgb(140, 136, 128)
+                    border-bottom-color: rgb(140, 136, 128)
+                    border-left-color: rgb(140, 136, 128)
+                    border-top-left-radius: 10px
+                    border-top-right-radius: 10px
+                    border-bottom-right-radius: 10px
+                    border-bottom-left-radius: 10px
+                    background-color: rgb(255, 255, 255)
+                    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2363615B' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+                    background-size: 16px 16px
+                    background-position: calc(100% - 12px) 50%
+                    background-repeat: no-repeat
+                    text-overflow: ellipsis
+                    appearance: none
+                    line-height: 20.8px
+                    white-space: pre
+                    option
+                      box-sizing: border-box
+                      min-width: 24px
+                      min-height: 24px
+                      padding-right: 0px
+                      padding-bottom: 0px
+                      padding-left: 0px
+                      background-color: rgb(255, 255, 255)
+                      align-items: center
+                      row-gap: 8px
+                      column-gap: 8px
+                      white-space: nowrap
+                    option
+                      box-sizing: border-box
+                      min-width: 24px
+                      min-height: 24px
+                      padding-right: 0px
+                      padding-bottom: 0px
+                      padding-left: 0px
+                      background-color: rgb(255, 255, 255)
+                      align-items: center
+                      row-gap: 8px
+                      column-gap: 8px
+                      white-space: nowrap
+                    option
+                      box-sizing: border-box
+                      min-width: 24px
+                      min-height: 24px
+                      padding-right: 0px
+                      padding-bottom: 0px
+                      padding-left: 0px
+                      background-color: rgb(255, 255, 255)
+                      align-items: center
+                      row-gap: 8px
+                      column-gap: 8px
+                      white-space: nowrap
+                    option
+                      box-sizing: border-box
+                      min-width: 24px
+                      min-height: 24px
+                      padding-right: 0px
+                      padding-bottom: 0px
+                      padding-left: 0px
+                      background-color: rgb(255, 255, 255)
+                      align-items: center
+                      row-gap: 8px
+                      column-gap: 8px
+                      white-space: nowrap
+                    option
+                      box-sizing: border-box
+                      min-width: 24px
+                      min-height: 24px
+                      padding-right: 0px
+                      padding-bottom: 0px
+                      padding-left: 0px
+                      background-color: rgb(255, 255, 255)
+                      align-items: center
+                      row-gap: 8px
+                      column-gap: 8px
+                      white-space: nowrap
+                div.form-group
+                  display: flex
+                  box-sizing: border-box
+                  flex-direction: column
+                  row-gap: 4px
+                  column-gap: 4px
+                  user-select: text
+                  label.form-label.label
+                    display: block
+                    box-sizing: border-box
+                    margin-bottom: 4px
+                    user-select: text
+                    color: rgb(99, 97, 91)
+                    font-size: 13px
+                    font-weight: 500
+                    line-height: 19.11px
+                  select#event-rrule-nth-weekday.form-input.input
+                    display: block
+                    min-height: 40px
+                    padding-top: 8px
+                    padding-right: 32px
+                    padding-bottom: 8px
+                    padding-left: 12px
+                    border-top-color: rgb(140, 136, 128)
+                    border-right-color: rgb(140, 136, 128)
+                    border-bottom-color: rgb(140, 136, 128)
+                    border-left-color: rgb(140, 136, 128)
+                    border-top-left-radius: 10px
+                    border-top-right-radius: 10px
+                    border-bottom-right-radius: 10px
+                    border-bottom-left-radius: 10px
+                    background-color: rgb(255, 255, 255)
+                    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2363615B' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+                    background-size: 16px 16px
+                    background-position: calc(100% - 12px) 50%
+                    background-repeat: no-repeat
+                    text-overflow: ellipsis
+                    appearance: none
+                    line-height: 20.8px
+                    white-space: pre
+                    option
+                      box-sizing: border-box
+                      min-width: 24px
+                      min-height: 24px
+                      padding-right: 0px
+                      padding-bottom: 0px
+                      padding-left: 0px
+                      background-color: rgb(255, 255, 255)
+                      align-items: center
+                      row-gap: 8px
+                      column-gap: 8px
+                      white-space: nowrap
+                    option
+                      box-sizing: border-box
+                      min-width: 24px
+                      min-height: 24px
+                      padding-right: 0px
+                      padding-bottom: 0px
+                      padding-left: 0px
+                      background-color: rgb(255, 255, 255)
+                      align-items: center
+                      row-gap: 8px
+                      column-gap: 8px
+                      white-space: nowrap
+                    option
+                      box-sizing: border-box
+                      min-width: 24px
+                      min-height: 24px
+                      padding-right: 0px
+                      padding-bottom: 0px
+                      padding-left: 0px
+                      background-color: rgb(255, 255, 255)
+                      align-items: center
+                      row-gap: 8px
+                      column-gap: 8px
+                      white-space: nowrap
+                    option
+                      box-sizing: border-box
+                      min-width: 24px
+                      min-height: 24px
+                      padding-right: 0px
+                      padding-bottom: 0px
+                      padding-left: 0px
+                      background-color: rgb(255, 255, 255)
+                      align-items: center
+                      row-gap: 8px
+                      column-gap: 8px
+                      white-space: nowrap
+                    option
+                      box-sizing: border-box
+                      min-width: 24px
+                      min-height: 24px
+                      padding-right: 0px
+                      padding-bottom: 0px
+                      padding-left: 0px
+                      background-color: rgb(255, 255, 255)
+                      align-items: center
+                      row-gap: 8px
+                      column-gap: 8px
+                      white-space: nowrap
+                    option
+                      box-sizing: border-box
+                      min-width: 24px
+                      min-height: 24px
+                      padding-right: 0px
+                      padding-bottom: 0px
+                      padding-left: 0px
+                      background-color: rgb(255, 255, 255)
+                      align-items: center
+                      row-gap: 8px
+                      column-gap: 8px
+                      white-space: nowrap
+                    option
+                      box-sizing: border-box
+                      min-width: 24px
+                      min-height: 24px
+                      padding-right: 0px
+                      padding-bottom: 0px
+                      padding-left: 0px
+                      background-color: rgb(255, 255, 255)
+                      align-items: center
+                      row-gap: 8px
+                      column-gap: 8px
+                      white-space: nowrap
+              p#event-rrule-nth-hint.rrule-anchor__hint
+                display: none
+                box-sizing: border-box
+                margin-top: 4px
+                margin-bottom: 0px
+                user-select: text
+                color: rgb(99, 97, 91)
+                font-size: 13px
+                line-height: 19.11px
         div.reminder-section
           display: flex
           box-sizing: border-box
