@@ -265,6 +265,14 @@ test('die Statistik wiederholt die Uebersicht nicht: Vergleich je Kategorie gege
   });
 });
 
+test('#2063: off the calendar month the comparison note names the previous period with its days', async () => {
+  const answers = { '/preferences': { data: { currency: 'EUR', budget_month_start: 27 } } };
+  const months = { '2026-10': { ...OKTOBER, from: '2026-09-27', to: '2026-10-26' }, '2026-09': { ...SEPTEMBER, from: '2026-08-27', to: '2026-09-26' } };
+  await withStats(months, async (page) => {
+    assert.match(text($(page, '.budget-stats__compare-note')), /September 2026 \([^)]*27[^)]*-[^)]*26[^)]*\)/);
+  }, { answers });
+});
+
 test('jeder Block misst nach seinem eigenen Maximum; Betraege stehen ohne Vorzeichen', async () => {
   await withStats(MONATE, async (page) => {
     for (const kind of ['expenses', 'income']) {

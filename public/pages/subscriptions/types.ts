@@ -132,6 +132,8 @@ export interface SubscriptionsPageState {
   status: StatusFilter;
   sort: SortKey;
   user: { id: number; role?: string } | null;
+  /** Day the budget month starts on (#2063), handed in by the budget page. */
+  budgetMonthStart: number;
 }
 
 /** The handle of the open dialog (captureModalContext() of components/modal.js). */

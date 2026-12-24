@@ -5387,3 +5387,89 @@ test('Budget-Trendzeile: trendTemplate zeichnet dasselbe Markup wie trendMarkup 
     );
   }
 });
+
+/** What the loader prints for a day range: the translated key with both days. */
+const dayRange = (/** @type {string} */ from, /** @type {string} */ to) => `calendar.dayRangeLabel{"from":"${from}","to":"${to}"}`;
+
+test('#2063: with a start day the page counts days into budget months, not calendar months', async () => {
+  const format = await import('../public/pages/budget/format.ts');
+  const { state } = budgetUi;
+  const before = { startDay: state.budgetMonthStart, range: state.range, anchor: state.reportAnchor };
+  state.budgetMonthStart = 27;
+  try {
+    assert.equal(format.monthOfDay('2026-09-27'), '2026-10');
+    const summary = { month: '2026-10', income: 0, expenses: 0, balance: 0, byCategory: [], pending: { count: 0, income: 0, expenses: 0 } };
+    const entry = { id: 1, amount: -5, category: 'food', date: '2026-09-27', is_pending: 0 };
+    assert.equal(budgetUi.summaryWith(summary, [entry], 1).expenses, -5, 'an undo counts a day of the period');
+    assert.equal(budgetUi.summaryWith(summary, [{ ...entry, date: '2026-10-27' }], 1).expenses, 0, 'and not one of the next');
+
+    assert.equal(format.anchorForMonth('2026-03'), '2026-02-27', 'the first day of the period');
+    assert.equal(format.stepAnchor('2026-02-27', 'month', 1), '2026-03-27');
+    assert.equal(format.stepAnchor('2026-12-28', 'year', -1), '2025-12-27', '28 Dec 2026 is in January 2027');
+    assert.equal(format.periodRangeText('2026-10'), dayRange('2026-09-27', '2026-10-26'));
+    state.range = 'month';
+    state.reportAnchor = '2026-09-27';
+    assert.match(format.reportPeriodLabel(), /Oktober|October/);
+    state.range = 'year';
+    state.reportAnchor = '2026-12-28';
+    assert.equal(format.reportPeriodLabel(), '2027');
+
+    assert.equal(budgetUi.newEntryDefaultDate(null, '2026-03', '2026-10-07', 27), '2026-02-27');
+    assert.equal(budgetUi.newEntryDefaultDate(null, '2026-10', '2026-10-07', 27), '2026-10-07');
+
+    state.budgetMonthStart = 1;
+    assert.equal(format.periodRangeText('2026-10'), '', 'the calendar month needs no range');
+  } finally {
+    state.budgetMonthStart = before.startDay;
+    state.range = before.range;
+    state.reportAnchor = before.anchor;
+  }
+});
+
+test('#2063: the renewal forecast sums subscriptions per budget month', async () => {
+  const { state } = await import('../public/pages/subscriptions/state.ts');
+  const { renderAnalytics } = await import('../public/pages/subscriptions/views/analytics.ts');
+  const before = { subscriptions: state.subscriptions, summary: state.summary, startDay: state.budgetMonthStart };
+  mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-10-28T12:00:00Z') });
+  try {
+    state.summary = null;
+    state.budgetMonthStart = 27;
+    state.subscriptions = /** @type {any} */ ([{ id: 1, enabled: true, amount: 7, currency: 'EUR', billing_cycle: 'monthly', cycle_interval: 1, next_payment_date: '2026-10-27', end_type: 'never' }]);
+    const withStart = markupOf(renderAnalytics());
+    state.budgetMonthStart = 1;
+    const calendar = markupOf(renderAnalytics());
+    assert.equal(withStart === calendar, false);
+    // 27 Oct is paid in November: the six months run from November on.
+    assert.match(withStart, /Nov/);
+    assert.equal(/Okt|Oct/.test(withStart), false, 'October is over on the 28th');
+    assert.match(calendar, /Okt|Oct/);
+    // The month named in the peak sentence and the list carries its days.
+    assert.match(withStart, /2026-10-27.{1,20}2026-11-26/);
+    assert.equal(calendar.includes('dayRangeLabel'), false);
+  } finally {
+    mock.timers.reset();
+    state.subscriptions = before.subscriptions;
+    state.summary = before.summary;
+    state.budgetMonthStart = before.startDay;
+  }
+});
+
+test('#2063: a loan month is named together with its days', () => {
+  const { state } = budgetUi;
+  const before = state.budgetMonthStart;
+  const loan = tagesDarlehen({
+    due_day: null, next_due_date: null, projected_end_month: '2027-09',
+    interest: { mode: 'fixed_then_variable', monthly_payment: 100, fixed_rate: 3, followup_rate: 4, remaining_after_binding: 500, binding_end_month: '2027-01' },
+  });
+  state.budgetMonthStart = 27;
+  try {
+    assert.equal(budgetUi.loanNextDueLabel(loan), `Oktober 2026 (${dayRange('2026-09-27', '2026-10-26')})`);
+    const card = budgetUi.renderLoanCard(loan);
+    assert.match(card, /September 2027 \(.{1,40}2027-08-27.{1,20}2027-09-26/, 'the last installment');
+    assert.match(card, /Januar 2027 \(.{1,40}2026-12-27.{1,20}2027-01-26/, 'the end of the fixed rate');
+    state.budgetMonthStart = 1;
+    assert.equal(budgetUi.loanNextDueLabel(loan), 'Oktober 2026', 'the calendar month needs no range');
+  } finally {
+    state.budgetMonthStart = before;
+  }
+});

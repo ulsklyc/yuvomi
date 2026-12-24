@@ -41,6 +41,8 @@ import type { SearchActor, SearchRow, TableSearchQuery } from './search-text.ts'
 import { SEARCH_LIMIT, firstMatches, pick } from './search-text.ts';
 import type { OverviewContext, SliceGuard } from './tasks-slices.ts';
 import * as splitExpenses from './split-expenses.js';
+import { budgetPeriod } from '../../public/shared/budget-period.ts';
+import { budgetMonthStart } from './budget-month-start.js';
 
 // The JS reader infers its option types from its defaults; this is the shape the
 // overview calls it with. Same function, same call.
@@ -134,8 +136,8 @@ export function budgetOverviewSlice(
   const userId = actor.userId;
   const currentMonth = options.month;
   return guard('budget', (): BudgetOverview => {
-    const from = `${currentMonth}-01`;
-    const to = `${currentMonth}-31`;
+    const startDay = budgetMonthStart(db);
+    const { from, to, end } = budgetPeriod(currentMonth, startDay);
     // Personal or shared (#476/#505): in personal mode the dashboard widget shows
     // the own budget (owner_id = me), otherwise the whole household budget.
     const ownerClause = resolveBudgetMode(db) === 'personal' ? ' AND owner_id = ?' : '';
@@ -181,6 +183,8 @@ export function budgetOverviewSlice(
     return {
       budget: {
         month: currentMonth,
+        // Only off the calendar month: the tile shows the days it sums (#2063).
+        ...(startDay === 1 ? {} : { period: { from, to: end } }),
         income: totals?.income || 0,
         expenses: Math.abs(totals?.expenses || 0),
         balance: totals?.balance || 0,

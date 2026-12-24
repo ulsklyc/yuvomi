@@ -1746,7 +1746,7 @@ test('module-specific settings leaves only reference their owned preferences and
     },
     '../public/settings/pages/modules-options.ts': {
       endpoints: ['/preferences'],
-      preferences: ['budget_mode', 'health_cycle_enabled', 'housekeeping_payment_tasks', 'tasks_subtasks_expanded', 'tasks_show_creator', 'schedule_hidden_templates'],
+      preferences: ['budget_mode', 'budget_month_start', 'health_cycle_enabled', 'housekeeping_payment_tasks', 'tasks_subtasks_expanded', 'tasks_show_creator', 'schedule_hidden_templates'],
     },
   };
 
@@ -1881,7 +1881,10 @@ test('module-specific settings leaves preserve their required controls and behav
   // Seit R17 (E9) ueber die Schalterzeile der Gruppe (`settingSwitchRowTemplate`).
   assert.equal([...options.matchAll(/settingSwitchRowTemplate\(\{/g)].length, 6);
   assert.equal([...options.matchAll(/\btoggleRowHtml\(/g)].length, 0, 'kein Schalter ausserhalb einer gruppierten Zeile');
-  assert.equal([...options.matchAll(/<(?:input|select|textarea)\b/g)].length, 0);
+  // One choice list beside the switches: the day the budget month starts (#2063).
+  assert.equal([...options.matchAll(/<(?:input|textarea)\b/g)].length, 0);
+  assert.equal([...options.matchAll(/<select\b/g)].length, 1);
+  assert.match(options, /<select class="form-input" id="budget-month-start"/);
   assert.equal([...options.matchAll(/getPreferences\(\)/g)].length, 1);
   assert.match(options, /budget_mode: checked \? 'personal' : 'shared'/);
   // Die Währung sitzt in der vereinheitlichten Region/Format-Karte; das Blatt

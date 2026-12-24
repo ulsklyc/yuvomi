@@ -310,6 +310,7 @@ export const ROWS = [
     ['timezone_hint_dismissed', 'x'],
     ['currency', 'x'],
     ['budget_mode', 'x'],
+    ['budget_month_start', 'x'],
     ['region', 1],
     ['timezone', 'No/Such_Zone'],
     ['language', 1],

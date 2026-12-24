@@ -329,7 +329,7 @@ function renderSideTab(body: Element): boolean {
   }
   if (state.activeTab === 'subscriptions') {
     setHtml(body, html`<div class="budget-tab-panel page-scrollport budget-tab-panel--subscriptions" data-scroll-port="budget" id="budget-subscriptions-panel"></div>`);
-    renderSubscriptions(body.querySelector<HTMLElement>('#budget-subscriptions-panel')!, { user: budgetMod._user }).catch((err) => {
+    renderSubscriptions(body.querySelector<HTMLElement>('#budget-subscriptions-panel')!, { user: budgetMod._user, budgetMonthStart: state.budgetMonthStart }).catch((err) => {
       console.error('[Budget] subscriptions render error:', err);
     });
     return true;

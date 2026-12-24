@@ -94,6 +94,7 @@ import { parseSyncTargetValue } from '../../public/shared/sync-target.ts';
 // The selectable currencies - one list for server and browser (#841, allowlist
 // in test/test-layer-boundary.js).
 import { CURRENCY_CODES } from '../../public/shared/currency-codes.ts';
+import { normalizeBudgetMonthStart, MAX_BUDGET_MONTH_START } from '../../public/shared/budget-period.ts';
 import { withTx, type TxDatabase } from '../db/tx.ts';
 
 // --------------------------------------------------------------------------
@@ -413,6 +414,22 @@ const ENTRIES: readonly Entry[] = [
   householdChoice('week_start', 'member', VALID_WEEK_STARTS, DEFAULT_WEEK_START, 'week start'),
   // Budget mode - a household-wide decision of principle, admin only (#476/#505).
   householdChoice('budget_mode', 'admin', VALID_BUDGET_MODES, DEFAULT_BUDGET_MODE, 'budget mode'),
+  // The day the budget month starts on (#2063). It only decides how bookings are
+  // grouped (public/shared/budget-period.ts): nothing stored changes with it.
+  {
+    field: 'budget_month_start',
+    storage: ['budget_month_start'],
+    scope: 'household',
+    write: 'admin',
+    read: (ctx) => normalizeBudgetMonthStart(ctx.get('budget_month_start')),
+    apply(input, ctx) {
+      if (typeof input !== 'number' || normalizeBudgetMonthStart(input) !== input) {
+        return invalid(`budget_month_start must be a whole number from 1 to ${MAX_BUDGET_MONTH_START}.`);
+      }
+      ctx.set('budget_month_start', String(input));
+      return null;
+    },
+  },
   // Which region preset the user chose. Needed because several regions share the
   // same currency/date/time triple, and the dropdown would jump to the wrong
   // region after saving otherwise (#486).
@@ -1253,7 +1270,7 @@ const ANSWER_ORDER = [
   'dashboard_widgets', 'dashboard_today_glance', 'dashboard_widgets_default', 'dashboard_today_glance_default',
   'dashboard_follows_default', 'dashboard_widgets_phone', 'dashboard_follows_phone_default',
   'disabled_modules', 'hidden_modules', 'module_order', 'module_colors', 'mobile_nav_order',
-  'housekeeping_payment_tasks', 'budget_mode', 'calendar_default_duration',
+  'housekeeping_payment_tasks', 'budget_mode', 'budget_month_start', 'calendar_default_duration',
   'calendar_default_reminders', 'calendar_default_assign_me', 'calendar_default_target',
   'health_cycle_enabled', 'health_cycle_enabled_user', 'health_cycle_effective',
   'health_prevention_notify_caregivers', 'rewards_require_approval', 'tasks_subtasks_expanded',

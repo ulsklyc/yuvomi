@@ -11,7 +11,7 @@ import type { Markup } from '/utils/lit-draw.ts';
 import { rowMenuHtml } from '/utils/row-action.ts';
 import { state } from '../state.ts';
 import { readOnly } from '../read-only.ts';
-import { formatLoanAmount, formatMonthLabel, isBorrowedLoan, loanBudgetEquivalent } from '../format.ts';
+import { formatLoanAmount, formatBudgetMonth, isBorrowedLoan, loanBudgetEquivalent } from '../format.ts';
 import type { BudgetLoan } from '../types.ts';
 
 interface LoanInterest {
@@ -42,7 +42,7 @@ export function loanInterestMeta(it: LoanInterest, loan: BudgetLoan) {
   if (hasVariablePhase) {
     phase = t('budget.loanRateFixedThenVariable', {
       fixed: formatRate(it.fixed_rate),
-      until: it.binding_end_month ? formatMonthLabel(it.binding_end_month) : '',
+      until: it.binding_end_month ? formatBudgetMonth(it.binding_end_month) : '',
       variable: formatRate(it.followup_rate),
     });
   } else if (it.mode === 'variable') {
@@ -66,7 +66,7 @@ export function loanInterestMeta(it: LoanInterest, loan: BudgetLoan) {
  */
 export function loanNextDueLabel(loan: BudgetLoan) {
   if (loan.due_day != null && loan.next_due_date) return dateText(loan.next_due_date);
-  return loan.next_due_month ? formatMonthLabel(loan.next_due_month) : t('budget.loanPaidStatus');
+  return loan.next_due_month ? formatBudgetMonth(loan.next_due_month) : t('budget.loanPaidStatus');
 }
 
 /**
@@ -148,7 +148,7 @@ export function renderLoanCard(loan: BudgetLoan): Markup {
             * Endzone. Jetzt ein Satz; der Monat der letzten Rate (#1706)
             * faellt weg, wenn ihn der Server nicht kennt. */ nothing}
         <div class="budget-loan-card__dates">
-          <span>${t('budget.loanNextDue', { month: nextDue })}${loan.projected_end_month ? html`<span class="budget-loan-card__end"> · ${t('budget.loanProjectedEnd', { month: formatMonthLabel(loan.projected_end_month) })}</span>` : nothing}</span>
+          <span>${t('budget.loanNextDue', { month: nextDue })}${loan.projected_end_month ? html`<span class="budget-loan-card__end"> · ${t('budget.loanProjectedEnd', { month: formatBudgetMonth(loan.projected_end_month) })}</span>` : nothing}</span>
         </div>
         ${/* Bei `budget: read` gehen alle drei: Bearbeiten, Loeschen und das
             * Buchen einer Rate schreiben. Faelligkeit, Fortschritt und der

@@ -27,6 +27,9 @@ export const SHARED_DIR = 'public/shared/';
 export const SHARED_MODULES = [
   // The Savings chart bucket must identify the same stored category/subcategory in API and UI.
   'budget-chart-category',
+  // #2063: which days a budget month covers. The server sums them, the page names and steps
+  // them; a second definition would show a range other than the one that was summed.
+  'budget-period',
   // One recurrence maximum for the API validation and both budget dialogs; a constant only.
   'budget-recurrence',
   // #1909: how long a phone number may be. The route checks `phone` and `phones` against it,
