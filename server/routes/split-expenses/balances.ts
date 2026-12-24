@@ -230,6 +230,12 @@ export function registerBalanceRoutes(router: any) {
         INSERT INTO expense_ledger_entries (group_id, source_type, source_id, user_id, counterparty_id, amount_minor, currency, memo, created_by)
         VALUES (?, 'settlement_reversal', ?, ?, ?, ?, ?, ?, ?)
       `);
+        // `created_by` kommt aus der Originalzeile, nicht von der stornierenden
+        // Person: beide Zeilen haengen per ON DELETE CASCADE an diesem Konto und
+        // fallen so nur gemeinsam. Mit dem Konto der stornierenden Person
+        // verschwaende sonst nur die Gegenbuchung, und die stornierte Zahlung
+        // zaehlte still wieder im Saldo. Wer storniert hat, steht in
+        // `payment_reversed` (expense_activity.actor_id).
         for (const row of booked) {
           insert.run(groupId, current.id, row.user_id, row.counterparty_id, -row.amount_minor, row.currency, 'Settlement reversal', row.created_by);
         }
