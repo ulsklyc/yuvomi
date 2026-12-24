@@ -1,0 +1,717 @@
+/* Part of tokens.css, which lists the parts in cascade order. */
+@layer legacy {
+:root {
+  /* --------------------------------------------------------
+   * 7. Overlay / Backdrop
+   * -------------------------------------------------------- */
+  --_color-overlay:       rgba(0, 0, 0, 0.4);
+  --color-overlay:        var(--_color-overlay);
+  --_color-overlay-light: rgba(0, 0, 0, 0.2);
+  --color-overlay-light:  var(--_color-overlay-light);
+  --color-overlay-glass:  rgba(0, 0, 0, 0.28);  /* Glass-Modal-Overlay (zwischen overlay-light und overlay) */
+  --color-backdrop-fab:   rgba(0, 0, 0, 0.25);
+  --color-backdrop-glass: rgba(0, 0, 0, 0.16);  /* Subtiler FAB-Backdrop hinter Glass */
+
+  /* Glass-Overlays (fuer Elemente auf farbigen Hintergruenden) */
+  --color-glass:       rgba(255, 255, 255, 0.18);
+  --color-glass-hover: rgba(255, 255, 255, 0.3);
+  --color-glass-border: rgba(255, 255, 255, 0.15);
+  --color-danger-translucent:  rgba(255, 59, 48, 0.35);
+  --color-warning-translucent: rgba(255, 159, 10, 0.28);
+  --color-soon: var(--color-warning);
+
+  /* --------------------------------------------------------
+   * 7b. Fokusring
+   *
+   * Drei Tokens, kein Shorthand: custom properties werden dort aufgelöst, wo
+   * sie DEKLARIERT sind — ein Shorthand auf :root bäckt die Farbe ein und
+   * lokale Überschreibungen (Konto-Farbe im Budget, Slot-Farbe im Dashboard,
+   * Kontrastring auf dem FAB) blieben wirkungslos. Komponenten schreiben die
+   * zwei Zeilen aus; eine begründete Ausnahme setzt NUR --focus-ring-color.
+   *
+   * FARBE: die STIMME der App (Eine-Stimme-Regel, DESIGN.md). Hier stand
+   * --active-module-accent - der Ring wechselte damit pro Modul die Farbe und
+   * war die groesste einzelne Fundstelle des Modultons im Chrome: jedes
+   * fokussierbare Element der App haengt an diesem Token.
+   * OFFSET: --focus-ring-offset-inset ist für Elemente an einer geclippten
+   * Kante — der einzige legitime Grund abzuweichen.
+   * -------------------------------------------------------- */
+  --focus-ring-width:        2px;
+  --focus-ring-color:        var(--color-accent);
+  --focus-ring-offset:       2px;
+  --focus-ring-offset-inset: -2px;
+
+  /* --------------------------------------------------------
+   * 8. Schatten
+   *    iOS-artig: kühl, diffus, zurückhaltend. 3 Hauptstufen:
+   *    subtle (Karten), medium (Dropdowns, Hover), elevated (Modals, FAB).
+   * -------------------------------------------------------- */
+  --shadow-drop-icon: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.14));
+  --_shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04), 0 2px 6px rgba(0, 0, 0, 0.04);
+  --shadow-sm:  var(--_shadow-sm);
+  --_shadow-md: 0 2px 10px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(0, 0, 0, 0.04);
+  --shadow-md:  var(--_shadow-md);
+  --_shadow-lg: 0 8px 28px rgba(0, 0, 0, 0.12), 0 2px 6px rgba(0, 0, 0, 0.04);
+  --shadow-lg:  var(--_shadow-lg);
+  --_shadow-xl: 0 18px 56px rgba(0, 0, 0, 0.18), 0 4px 12px rgba(0, 0, 0, 0.06);
+  --shadow-xl:  var(--_shadow-xl);
+  --_shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.08);
+  --shadow-xs:  var(--_shadow-xs);
+
+  /* --------------------------------------------------------
+   * 9. Border-Radien
+   *    Apple-Kurvatur: Formfelder/Zellen 10, Karten 12–16,
+   *    Grouped-Inset 10, Sheets/Glass-Chrome 26+.
+   *
+   *    DIE BUTTONFORM (Runde 6, Phase 3 — positiv formuliert)
+   *
+   *    Es gibt EINE Buttonform: die Kapsel (--radius-full). Sie gilt für
+   *    jedes Element, das eine Aktion auslöst und eine eigene Fläche oder
+   *    Kante trägt. Bei einem quadratischen Icon-Knopf ist die Kapsel ein
+   *    Kreis — Apples eigene Icon-Buttons sind rund.
+   *
+   *    Ausgenommen sind VIER Kategorien:
+   *      1. Zustandsschalter (Checkbox, Toggle, Segment, Wochentagswähler)
+   *      2. Drop-Ziele
+   *      3. Zellen eines Rasters
+   *      4. ZEILEN einer Zeilenliste
+   *
+   *    Die vierte kam mit Phase 3 dazu und ist keine neue Idee, sondern
+   *    dasselbe Vokabular wie beim Kasten-in-Kasten (Sektion oben) und bei
+   *    der Zeilenlisten-Regel: eine ZEILE ist kein Kasten. Ihre
+   *    Hervorhebung — Hover, Auswahl, Rang — folgt der Form ihres Trägers,
+   *    nicht der eines Knopfes. Ein Knopf IN einer Zeile ist davon nicht
+   *    gedeckt; .row-action ist rund.
+   *
+   *    Die Ausnahme ist eine Liste von KATEGORIEN, keine Liste von
+   *    Selektoren. Wer einen fünften Fall findet, nennt seine Kategorie
+   *    oder trägt die Kapsel.
+   *
+   *    Innerhalb eines Trägers gilt die Konzentrik-Formel:
+   *    calc(var(--radius-*) - Npx) mit N = Innenabstand des Trägers
+   *    (.group-toggle__btn, .cal-toolbar__view-btn — beide 2px).
+   *
+   *    Geprüft auf Ebene 3 (Signatur, statisch: `one button shape
+   *    app-wide` in test-frontend-audit.js) und Ebene 4 (Dokument,
+   *    gerendert: Sonde „Buttonform" in test-document-guards.js).
+   * -------------------------------------------------------- */
+  --radius-2xs: 2px;
+  --radius-xs: 4px;
+  --radius-sm: 10px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 26px;
+  --radius-full: 9999px;
+
+  /* --------------------------------------------------------
+   * 10. Typografie
+   *     System-Font-Stack: SF Pro auf Apple-Geräten, ehrliche
+   *     Plattform-Grotesk überall sonst. Apple-Typo-Skala.
+   * -------------------------------------------------------- */
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", "Segoe UI", Roboto, Arial, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', 'Fira Code', 'Fira Mono', 'Roboto Mono', monospace;
+
+  /* Größen-Skala (Kompatibilitäts- und Layout-Tokens) */
+  --text-2xs:  0.625rem;   /* 10px - Sehr kleine Badges (z.B. Erinnerungs-Zähler) */
+  --text-xs:   0.75rem;    /* 12px - Caption 1: Badges, Nav-Labels */
+  --text-sm:   0.875rem;   /* 14px - Kompakte Interaktion */
+  --text-base: 1rem;       /* 16px - Callout, Inputs (iOS-Zoom-Schwelle) */
+  --text-lg:   1.125rem;   /* 18px */
+  --text-xl:   1.25rem;    /* 20px - Title 3 */
+  --text-2xl:  1.375rem;   /* 22px - Title 2 */
+  --text-3xl:  1.75rem;    /* 28px - Title 1 */
+  --text-4xl:  2.125rem;   /* 34px - Large Title */
+  /* Display-Stufen. Anzeigewerte, die aus mehreren Metern Abstand lesbar sein
+     müssen - eingeführt für die Uhr auf dem Wandtablet (#651). Nicht für
+     Überschriften verwenden: dort endet die Skala bewusst bei --text-4xl. */
+  --text-5xl:  3rem;       /* 48px - Display auf einzeiliger Kachel */
+  --text-6xl:  4.5rem;     /* 72px - Display auf hoher Kachel */
+
+  /* Semantische Rollen — Apple-Skala:
+     Large Title 34 · Title2 22 · Title3 20 · Headline 17 (semibold) ·
+     Body 17 · Subheadline 15 · Footnote 13 · Caption2 11 */
+  --type-hero-mobile:          2.125rem;   /* 34px — Large Title */
+  --type-hero-desktop:         2.125rem;   /* 34px — Large Title bleibt stabil */
+  --type-page-title-mobile:    2.125rem;   /* 34px — Large Title */
+  --type-page-title-desktop:   2.125rem;   /* 34px */
+  --type-toolbar-title:        1.375rem;   /* 22px — Modul-Kopf-Titel (Canonical Page Head), Title-2-Schnitt */
+  --type-section-title:        1.25rem;    /* 20px — Title 3 */
+  --type-card-title:           1.0625rem;  /* 17px — Headline (semibold) */
+  --type-body:                 1.0625rem;  /* 17px — Body */
+  --type-secondary:            0.9375rem;  /* 15px — Subheadline */
+  --type-caption:              0.8125rem;  /* 13px — Footnote */
+  --type-micro:                0.6875rem;  /* 11px — Caption 2 */
+
+  /* --type-login-hero-size ist mit Runde 3 entfallen. Es wuchs auf 48px und
+   * riss damit die Obergrenze der Ueberschriften-Skala (34px, DESIGN.md: die
+   * Display-Stufen sind exklusiv fuer Anzeigewerte auf dem Wandtablet). Die
+   * Anmeldeseite ist keine Ausnahme von der Skala, sondern die erste Seite der
+   * App - sie traegt jetzt --type-page-title wie jede andere. */
+
+  /* Line-Heights */
+  --line-height-tight:   1.21;   /* Large Title 34/41 */
+  --line-height-snug:    1.3;
+  --line-height-base:    1.47;   /* Body 17/25 */
+  --line-height-relaxed: 1.6;
+
+  /* Letter-Spacing (Tracking) — SF Pro bringt sein eigenes optisches Tracking;
+     große Titel minimal enger, Labels dezent gesperrt. */
+  --tracking-tight:  -0.015em;  /* Große Titel (≥ 28px) */
+  --tracking-normal:  0;        /* Standard */
+  --tracking-label:   0.05em;   /* Uppercase-Mikro-Labels — der EINE Wert */
+
+  /* Font-Weights */
+  --font-weight-regular:  400;
+  --font-weight-medium:   500;
+  --font-weight-semibold: 600;
+  --font-weight-bold:     700;
+
+  /* --------------------------------------------------------
+   * 11. Abstände - 4px-Raster
+   *
+   * Die `h`-Stufen sind die HALBEN Schritte des Rasters (2/6/10px). Sie sind
+   * Teil der Skala, keine Ausnahme: `--space-0h` trägt sie seit jeher durch 21
+   * Stylesheets. `--space-1h` und `--space-2h` fehlten trotzdem - das Dashboard
+   * schrieb sie an sieben Stellen mit einem Fallback hin, der die Rechnung des
+   * Namens vorwegnahm (`var(--space-1h, 6px)`), und weil der Fallback griff,
+   * fiel nie auf, dass die Stufe nicht existierte (Audit 2026-08-08, P3-3).
+   * -------------------------------------------------------- */
+  --space-px: 1px;
+  --space-0h: 2px;
+  --space-1:  4px;
+  --space-1h: 6px;
+  --space-2:  8px;
+  --space-2h: 10px;
+  --space-3:  12px;
+  --space-4:  16px;
+  --space-5:  20px;
+  --space-6:  24px;
+  --space-8:  32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  /* --------------------------------------------------------
+   * 11b. Touch-Target Sizes
+   *
+   *    DIE LABEL-VERLUST-REGEL (Runde 6, Phase 3b)
+   *
+   *    Verliert ein beschriftetes Bedienelement sein Label — weil der
+   *    Viewport schmal wird oder weil es in seiner Icon-only-Variante
+   *    steht —, dann
+   *      (a) wechselt es in die Icon-Form seiner Familie (quadratisch,
+   *          damit die Kapsel ein Kreis wird — siehe Sektion 9),
+   *      (b) behält es die Zielgröße --target-base, und
+   *      (c) trägt es seinen Zustand über getönte Fläche PLUS gefülltes
+   *          Icon — nie über die Kante allein.
+   *
+   *    (b) ist der Kern: EIN LABEL ZU VERLIEREN DARF EIN ZIEL NIE
+   *    VERKLEINERN. Genau das war der Bestand — .cal-toolbar__mine-btn
+   *    schrumpfte unter 640px von einem beschrifteten Chip auf 28x28,
+   *    .perm-seg__opt stand als Icon-Segment auf 34x30. Beides sind
+   *    Reste eines Elements, das sein Label mitgerechnet hatte.
+   *
+   *    (c) schließt die Lücke, dass es für Icon-Knöpfe gar keine
+   *    Zustandssprache gab: eine Kante liest niemand als „eingeschaltet".
+   *    Das gefüllte Icon ist dieselbe Filled-Variant-Regel, die jeder
+   *    ausgewählte Zustand trägt (layout.css) — ein zweiter Kanal, kein
+   *    Ersatz für die Fläche.
+   *
+   *    NICHT geregelt ist, WANN ein Label fällt: das entscheidet die
+   *    Leiste, in der das Element steht, denn es hängt daran, was sonst
+   *    noch in ihr liegt. Geregelt ist nur, was dann passiert.
+   *
+   *    Geprüft auf Ebene 3 (Signatur, statisch: `wer sein Label verliert,
+   *    bleibt ein volles Ziel` in test-frontend-audit.js) — der Guard
+   *    findet jede Regel, die ein Label ausblendet, und verlangt im selben
+   *    At-Block die Zielgröße.
+   *
+   *
+   *    DIE ZIELGRÖSSEN-REGEL (Runde 6, Phase 3c)
+   *
+   *    EINE REIHE TRÄGT IHRE DICHTE GEMEINSAM, EIN EINZELZIEL MUSS ALLEIN
+   *    TREFFBAR SEIN. Daraus folgen genau zwei Fälle:
+   *
+   *      FREISTEHEND — kein gleichartiges Ziel engt es ein. Es hält die
+   *      Zielgröße seiner Gerätewelt (--target-md am Zeiger, --target-lg am
+   *      Finger; --target-base liefert beides) in MINDESTENS EINER Achse und
+   *      erfüllt in der anderen WCAG 2.5.8.
+   *
+   *      IN EINER REIHE — ein anderes Ziel, das mindestens eine Klasse mit
+   *      ihm teilt, steht weniger als 16px entfernt. Für es gilt allein
+   *      WCAG 2.5.8: 24x24 CSS-Pixel, oder kein anderes Zielzentrum näher
+   *      als 24px (die Spacing-Ausnahme des Standards).
+   *
+   *    DAS KRITERIUM IST DIE EINENGUNG, NICHT DIE ANZAHL. Ein Ziel in einer
+   *    Reihe kann nicht wachsen, ohne seinen Nachbarn zu verdrängen — genau
+   *    deshalb darf es dicht sein. Ein freistehendes Ziel hat den Platz und
+   *    keine Ausrede. Dieselbe Antwort gibt Fitts: ein isoliertes Ziel wird
+   *    einzeln angesteuert und braucht seine Fläche; ein Ziel in einer Reihe
+   *    wird im Kontext angesteuert, und Vergrößern kostet dort die Übersicht,
+   *    ohne Treffsicherheit zu bringen.
+   *
+   *    UND SIE IST EINE EIGENSCHAFT DES BAUTEILS, NICHT DER INSTANZ. Ein
+   *    Tagfilter an einer Aufgabe mit nur einem Tag steht allein da und bleibt
+   *    trotzdem ein Reihen-Bauteil. Wer je Instanz urteilt, misst den Seed.
+   *
+   *    WARUM NICHT „WIE OFT KOMMT DIE KLASSE VOR": auch das misst den Seed,
+   *    nur eine Ebene höher — bei einer einzigen Aufgabe wäre
+   *    .task-card__title ein Einzelziel und bei zweien eine Reihe. Die
+   *    Einengung steht dagegen im Layout.
+   *
+   *    KEINE NAMENSLISTE FÜR DICHTE. Die Spacing-Ausnahme deckt jeden
+   *    bewusst dichten Fall mechanisch ab — gemessen: Monatsraster-Chips
+   *    (Zentrumsabstand 31,5), Aufgaben-Tagfilter (29,3), Sidebar-Umschalter
+   *    (31,5). Wer eine Ausnahme braucht, braucht in Wahrheit Abstand.
+   *
+   *    GEMESSEN WIRD DIE TREFFERFLÄCHE, NICHT DIE BOX. Der „Alle"-Link im
+   *    Widget-Kopf (.widget__link) ist 32px hoch und dehnt seine Fläche per
+   *    ::before auf 48px aus; eine Box-Messung meldet ihn als Verstoß, obwohl
+   *    der Finger 48px findet (ebenso der Wetter-Knopf: 40px am Zeiger, 44px Fläche). Das ist zugleich das Rezept für „kompakt aussehen, voll
+   *    treffen".
+   *
+   *    Geprüft auf Ebene 4 (Dokument, Puppeteer: `Sonde 4` in
+   *    test-document-guards.js). Im Stylesheet ist die Regel nicht prüfbar —
+   *    dort steht weder, wer neben wem liegt, noch was ein Pseudo-Element zur
+   *    Fläche beiträgt.
+   * -------------------------------------------------------- */
+  --target-sm: 32px;    /* Visuelle Größe (z.B. Logos) — kein Touch-Target */
+  --target-md: 40px;    /* Desktop Touch-Target (Maus) */
+  --target-lg: 48px;    /* Mobile Touch-Target (Finger) */
+  /* Standardgröße für Bedienelemente, die nicht selbst zwischen md und lg
+   * unterscheiden (111 Fundstellen in 18 Modulen). Auf Zeigergeräten 44px
+   * (über der 40px-Untergrenze); auf Touch wächst sie via @media (hover:none)
+   * auf --target-lg. Die 44pt der iOS-HIG sind ein Minimum, kein Ziel. */
+  --target-base: 44px;
+
+  /* --------------------------------------------------------
+   * 11b2. Icon-Größen — VIER Stufen, je Stufe genau ein Name.
+   * Utility-Klassen dazu in layout.css.
+   * -------------------------------------------------------- */
+  --icon-sm: 12px;   /* Inline-Marker in Fließtext */
+  --icon-md: 16px;   /* Standard: Glyphe jedes `.btn` (Grundregel), Filter-Chips, Listenzeilen */
+  --icon-lg: 20px;   /* Betonte Aktionen, Toolbar */
+  --icon-xl: 24px;   /* FAB, Empty-State, Dialog-Kopf */
+
+  /* DIE ZEILENGLYPHE (R22, D8): die Zeichen der Zeilenaktionen am Zeilenende
+   * (`.row-action`: Mehr, Abhaken, Warenkorb), der Notiz-Nadel und des
+   * Ordner-Menues. Sie liegen eine Stufe ueber `--icon-md`, weil sie allein in
+   * einem 48px-Kreis ohne Wort stehen und neben der 15px-Zeilenschrift mit
+   * 16px duenner wirkten als der Text. Kein Groessenschritt der Skala oben
+   * (keine `.icon-*`-Klasse), sondern die Rolle EINES Bauteils - deshalb ein
+   * eigener Name statt des 18px-Literals, das bis R22 in layout.css stand. */
+  --icon-row: 18px;
+
+  /* Die STRICHSTÄRKE der Modulzeichen, in gerenderten Pixeln (das Zeichen
+   * trägt dazu `vector-effect: non-scaling-stroke`, sonst skalierte der Strich
+   * mit der Größe mit).
+   *
+   * SIE IST DIE HANDSCHRIFT, und sie war bisher ein Zufall: Yuvomis eigener
+   * Satz zeichnet mit 1.6 auf viewBox 24, Lucide mit 2 - bei 20px bzw. 16px
+   * ergaben beide gerenderte 1,333px, und genau deshalb ist nie aufgefallen,
+   * dass die Übereinstimmung an den GRÖSSEN hing und nicht an einer Regel.
+   * Sobald ein Zeichen des eigenen Satzes bei 16px stand (Widget-Kopf), fiel
+   * es auf 1,07px und wurde neben seinen Nachbarn dünn. Der Wert hält den
+   * gemessenen Bestand fest, jetzt als Zusicherung statt als Koinzidenz.
+   *
+   * 1.35 -> 1.5 (Entscheidung Ulas 2026-10-15, A/B-Probe am Demo-Haushalt):
+   * Lucide zeichnet bei --icon-md..--icon-lg (16-20px) 1,33-1,67px, und die
+   * Modulzeichen standen mit 1,35 als duennste Linie der Oberflaeche neben
+   * ihnen - im Mehr-Blatt 1,35er Kacheln ueber 1,67er Icons, im Kopf das
+   * Siegel neben 2,0er Werkzeugen, auf 1x im Dunkel blass. 1.5 ist die MITTE
+   * dieser Spanne; der Guard prueft die Mitte, nicht die Zahl. */
+  --icon-stroke: 1.5;
+
+  /* --------------------------------------------------------
+   * 11c. Breakpoints — verbindlicher Kontrakt
+   *
+   * Die Größenklasse hat ZWEI ACHSEN, so wie UIKit sie führt (horizontal/
+   * verticalSizeClass). Media-Queries können keine Variablen lesen; diese
+   * Tokens dienen Doku und JS (matchMedia). Die px-Werte in @media-Queries
+   * MÜSSEN einer dieser Grenzen entsprechen.
+   *
+   * BREITE — vier kanonische, strukturelle Grenzen:
+   *
+   *   ≤ 640px            Mobile  — eine Spalte, Bottom-Nav
+   *   641–767px          Tablet  hoch (min-width: 768px Komplement: max 767px)
+   *   ≥ 1024px           Desktop — Sidebar, mehrspaltig (Komplement: max 1023px)
+   *   ≥ 1440px           Wide    — breite Desktop-Optimierung (optional)
+   *
+   * HÖHE — eine Grenze, und sie hat genau eine Aufgabe:
+   *
+   *   < 500px            Kompakte Höhe — der Kopf trägt EINE Zeile
+   *
+   * WARUM DIE ZWEITE ACHSE (Critique 2026-08-10, Frage 4). Die Breite allein
+   * beantwortet nicht, wieviel Chrome über dem Inhalt stehen darf. Bei 640×400
+   * — einem 1280×800-Laptop bei 200 % Browserzoom, also WCAG 1.4.4 — maß der
+   * Scrollport von /tasks 231px, und die erste Aufgabenzeile begann bei y=334:
+   * Kopf (162) und Filterreihe (110) waren zusammen anderthalb Fensterhöhen.
+   * Nach der Breite ist dieser Viewport „Mobile" und damit von einem 375×812-
+   * Telefon nicht zu unterscheiden, auf dem dieselben 296px unauffällig sind.
+   * Dieselbe Lage haben Splitscreen-Tablets, kleine Fenster und jedes Telefon
+   * im Querformat.
+   *
+   * DIE REGEL, DIE DARAN HÄNGT, steht in DESIGN.md („Die Chrome-Regel"): über
+   * dem Inhalt stehen der Kopf und höchstens EINE Bedienzeile. In der
+   * kompakten Höhe wird daraus eine Zwangsläufigkeit — der Kopf fällt auf
+   * seine Bar-Zeile, die Suche in ihre Icon-Form, und --fab-safe-zone gibt
+   * ihren Streifen frei. Gehalten wird sie über eine Route-Sonde (Ebene 4),
+   * nicht über eine Liste von Modulen.
+   *
+   * REGEL: Komponenten-interne Umbrüche gehören in @container-Queries,
+   * NICHT in neue Viewport-Breakpoints.
+   * -------------------------------------------------------- */
+  /* Paarungs-Konvention: die Grenze GEHÖRT der grossen Seite. Aufwärts heisst
+   * `min-width: 640px`, abwärts `max-width: 639px` - bei `max-width: 640px`
+   * gälten bei exakt 640px BEIDE Seiten zugleich (gemessen: mobile
+   * Kompaktregeln UND 3-Spalten-Kanban, Audit 2026-08-31). Gilt für alle vier
+   * Grenzen; test-typography.js wacht darüber. */
+  --bp-mobile:  640px;
+  --bp-tablet:  768px;
+  --bp-desktop: 1024px;
+  --bp-wide:    1440px;
+  --bp-short:   500px;
+
+  /* --------------------------------------------------------
+   * 12. Layout
+   * -------------------------------------------------------- */
+  /* 64 statt 60 (Entscheidung Ulas 2026-10-15): zwischen Kapselkante und
+   * Icon-Pille oben bzw. Label unten standen 3px (1px Rand + 2px Polster), die
+   * Inhalte lasen an die Kante gedrueckt. 64px geben 5/5px, und der Touch-FAB
+   * (48px) sitzt mit 8px rundum konzentrisch (--nav-fab-inset). Alles
+   * Abhaengige (Zone, Nachlauf, Mehr-Blatt, Toasts, Banner) rechnet ueber
+   * --nav-bottom-height mit. */
+  --nav-height-mobile: 64px;
+  /* Minimiert beim Lesen (R19, iOS-26-Muster, utils/nav-minimize.ts watchNavMinimize):
+   * ohne Labels, ein Ziel hoch plus 4px Luft je Seite. Touch 56px (Ziel 48,
+   * der FAB sitzt mit 4px konzentrisch), Zeiger 52px. Die Zone darunter
+   * (--nav-bottom-height) rechnet weiter mit der ausgefahrenen Hoehe. */
+  --nav-height-minimized: calc(var(--target-base) + var(--space-2));
+  /* Schwebende Kapsel (Liquid Glass): Zone = Kapsel + 8px Luft oben und unten.
+   * Die Kapsel ist MINDESTENS --nav-height-mobile hoch und waechst mit
+   * umbrechenden Labels (lange Sprachen, enge Geraete). Ihre echte Hoehe misst
+   * die Shell und setzt sie als --nav-capsule-height an die Wurzel
+   * (watchNavCapsuleHeight() in utils/nav-minimize.ts, Review zu #1475); ohne Messung
+   * gilt die Token-Hoehe. Guard: test:mobile-chrome. */
+  --nav-bottom-height: calc(var(--nav-capsule-height, var(--nav-height-mobile)) + var(--space-4) + var(--safe-area-inset-bottom));
+  /* Sichtbare Fensterhoehe (#1276). `dvh` kennt Chrome erst ab 108 und Safari
+   * ab 15.4; aeltere Browser verwerfen jede Deklaration damit. Ein vh-Zwilling
+   * davor (`height: 100vh; height: 100dvh`) rettet nur eine Deklaration OHNE
+   * var() oder env(): mit var() gilt sie beim Parsen als gueltig, verdraengt den
+   * Zwilling in der Kaskade und wird erst beim Berechnen ungueltig - dann faellt
+   * der Wert auf den Anfangswert (`none`, `auto`), nicht auf 100vh. Wer die
+   * Fensterhoehe in einer Rechnung mit Tokens braucht, nimmt deshalb diesen
+   * Token. Die Weiche auf dvh steht in @supports hinter diesem Block; Guard:
+   * test/test-old-browser-fallbacks.js. */
+  --viewport-height: 100vh;
+  --sidebar-width: 56px;             /* Fallback (mobile: sidebar hidden) */
+  --sidebar-width-expanded: 220px;   /* full sidebar (≥1024px), max 240px laut Spec */
+  /* DIE SEITENLEISTE SCHWEBT (R18, 2026-10-07): Abstand der Tafel zur
+   * Fensterkante, oben, unten und an der Startkante - derselbe Wert wie die
+   * Luft um die mobile Tab-Kapsel (`--nav-bottom-height`, darueber).
+   * --sidebar-width bleibt die Breite der TAFEL und zugleich der Rand, den
+   * `.app-content` freihaelt: die Tafel ragt um diesen Abstand in den
+   * Seitenrand des Inhalts (32px Gutter, es bleiben 24px Luft). Die
+   * Inhaltsbreite aendert sich dadurch nicht - jede Schwelle, die gegen
+   * "Fenster minus 220px" gerechnet ist (`--layout-split-threshold`,
+   * `--layout-rail-min`), gilt unveraendert. */
+  --sidebar-float-gap: var(--space-2);
+  /* Zeilenhoehe der Seitenleiste (Critique 2026-09-26, P1-2): 15 Module,
+   * vier Sektionslabels, Einstellungen und das Konto muessen auf 1280x800
+   * ohne Scrollen stehen - mit 40px-Zeilen fehlten dort ~270px. Die Zeilen
+   * sind ein REIHEN-Bauteil (gleichartige Ziele im 2px-Abstand), fuer das die
+   * Zielgroessen-Regel (DESIGN.md) WCAG 2.5.8 ansetzt, nicht --target-md;
+   * Apples Mac-Seitenleiste fuehrt dieselbe Dichte. */
+  --sidebar-row-height: 32px;
+  /* Die Icon-Flucht der Seitenleiste (Nav-Polish 2026-10-15): die Mulde ist
+   * 26px breit und beginnt 15px hinter der Innenkante der Tafel, ihre Mitte
+   * steht damit 28px hinter der Kante - dieselbe Mitte wie die 28px-Bildmarke
+   * (14px Polster). Krumm, weil exakte Zentrierung neben der 4px-Skala liegt.
+   * Zeilen, Sektionslabels und die Haarlinie der eingeklappten Labels rechnen
+   * damit; die Labelkante stand vorher 3px davor (x=21 statt 24 bei 1440x900). */
+  --sidebar-icon-inset: 15px;
+  --sidebar-icon-well: 26px;
+  --content-max-width: 1280px;
+  --content-max-width-narrow: 720px;
+  /* Page Composition System width tokens (PAGE-COMPOSITION.md) */
+  --layout-reading: var(--content-max-width-narrow);
+  --layout-content: 60rem;
+  --layout-wide: 75rem;
+  /* Regime „Liste + Detail" (DESIGN.md, Breitenregel): die Liste steht auf
+   * einer schmaleren Bahn als das Lesemass, weil rechts das Detail liest. Die
+   * Bahn waechst zwischen den beiden Grenzen mit der Flaeche mit. Die Schwelle,
+   * ab der die Detailspalte erscheint, steht als Wert hier, damit sie einen
+   * Namen hat - `@container` kann keine Variable lesen, die Regel in
+   * layout.css schreibt sie deshalb aus, und test:frontend-audit (PAGE-019)
+   * haelt beide gleich.
+   * 65rem = 1040px Modulflaeche: ein 1280er-Laptop (1060px neben der
+   * Seitenleiste) bekommt Liste + Detail (420 + 24 + ~560), auch mit einer
+   * klassischen 15-17px-Bildlaufleiste an #main-content. Bis R10 stand hier
+   * 75rem, und 1280 fiel auf den Einspalter mit Modal zurueck (A3 P2-2).
+   * MINDESTENS 480px LISTE (R23, D13): mit 420px blieben dem Aufgabentitel bei
+   * 1280 194px, und 11 von 11 Titeln brachen um (Critique G2). Das Detail
+   * behaelt bei 1280 rund 500px; ab 1220px Flaeche traegt die 40-%-Formel. */
+  --layout-list-min: 30rem;
+  --layout-list-max: 32.5rem;
+  /* Listenbahn, sobald der Baustein auf der Content-Spalte steht (Modulflaeche
+   * ab 84rem = 1280 + 2 x 32px Gutter, layout.css): dann waechst er nicht
+   * mehr, und die 40 % der Formel oben blieben bei 520px stehen - die Kontakte
+   * kuerzten bei 1920 neun E-Mails und brachen die Filterchips auf zwei
+   * Zeilen, waehrend rechts im Detail 768px fuer kurze Felder standen
+   * (Re-Critique 2026-10-17, A1 P2-8). 640px Liste tragen die fuenf
+   * Kategorie-Chips der Kontakte in einer Zeile; das Detail behaelt 680px. */
+  --layout-list-wide: 40rem;
+  --layout-split-threshold: 65rem;
+  /* Navigationsliste im Split (Einstellungen, Gesundheit): ihre Zeilen sind
+   * Ziele, keine zweizeiligen Datensaetze - sie nimmt die Breite einer
+   * Seitenleiste (320px, Apples Systemeinstellungen), nicht die Listenbahn
+   * oben. EIN Wert fuer beide, damit sie nicht auseinanderlaufen (R10). */
+  --layout-nav-list: 20rem;
+  /* Breite eines Textfelds in einer Formularzeile der Einstellungen (R21 S7,
+   * Critique a5): die Bedienspalte ist die halbe Zeile (50cqi), aber hoechstens
+   * so breit. Ohne Obergrenze standen die Felder einer Seite an drei Kanten
+   * (Konto bei 1280: 972 / 922 / 999px), weil Profil, Kontaktdaten und
+   * Datumsfeld verschieden breite Zeilen haben. */
+  --layout-field-max: 16rem;
+  /* Seitenspalte der Flaechen mit Spalten (`.page-columns`, layout.css;
+   * DESIGN.md, Breitenregel, R16 2026-10-05): links die Liste auf dem
+   * Lesemass, rechts eine Spalte, die den Rest bis zur Modulkante nimmt und
+   * nie schmaler wird als dieser Wert. 22.5rem = 360px, die Inhaltsbreite eines
+   * 390er-Telefons - was mobil in die Spalte passt, passt auch hier. Bei 1280
+   * (Flaeche 1060,
+   * Inhalt 996) bleiben der Liste 612px, bei 1440 steht sie voll auf 720px
+   * und die Seitenspalte nimmt 412px. */
+  --layout-rail-min: 22.5rem;
+  /* Kanonisches horizontales Seiten-Padding. Ein Wert für den Gutter aller
+   * Modul-Roots. Ab 1024px auf --space-8 angehoben (siehe Media-Query unter
+   * :root), damit Kopf und Inhalt dieselbe Fluchtlinie haben (Issue #577). */
+  --page-gutter: var(--space-4);
+  /* Canonical Page Head — Bleed-Einrückung.
+   *
+   * Zieht den INHALT eines full-bleed Seiten-Kindes auf die zentrierte
+   * Content-Spalte (--content-max-width), während Hintergrund, Akzentstreifen
+   * und Trennlinien bis an die Shell-Kante laufen (Issue #577).
+   *
+   * ZWEI Bedingungen, beide zwingend:
+   * 1. BEZUG: kein Vorfahre bis .page-transition darf Inline-Padding, -Border,
+   *    -Margin oder eine Breitenbegrenzung beisteuern.
+   * 2. GENAU EINMAL PRO AHNENKETTE: wer darunter noch einmal horizontal
+   *    polstert, addiert die Ränder (16px-Versatz im Budget, #577).
+   * Guard: `page-inline-pad contract` in test/test-frontend-audit.js. */
+  --page-inline-pad: max(
+    var(--page-gutter),
+    calc((100% - var(--content-max-width)) / 2)
+  );
+  --cal-hour-height: 56px;
+  /* Die Tagesansicht ist dichter: EINE Spalte über die volle Breite trägt Titel
+   * und Zeit nebeneinander, wo die Wochenansicht sie in ~46px schmalen Spalten
+   * stapeln muss. `.day-view` überschreibt damit --cal-hour-height für alles in
+   * seinem Träger; die Zahl steht deshalb genau hier und nirgends sonst. */
+  --cal-hour-height-day: 40px;
+  /* Breite der Zeitspalte in Wochen-/Tagesansicht. Header-Gutter +
+   * Body-Zeitspalte teilen diesen Wert, damit die Spalten fluchten. Die
+   * Stundenleiste beschriftet volle Stunden („08:00", im 12-Stunden-Format
+   * „12 PM", siehe hourGutterLabel in pages/calendar/); 64px sind die
+   * Breite mit Luft, die schmale Stufe darunter ist das Mass fuer 375px. */
+  --cal-gutter-width: 64px;
+  /* Mobil (<640px) 44px (Critique 2026-09-24): 64px von 375 waren ein
+   * Sechstel der Breite fuer eine Beschriftung, bei nur drei Tagesspalten. */
+  --cal-gutter-width-compact: 44px;
+  /* Die Vollton-Kante eines Termins (DESIGN.md „Event-Bloecke"): Monat, Woche,
+   * Tag, Ganztag und Listenzeile tragen sie gleich breit. Die Titelfassung des
+   * Telefon-Monats nimmt 2px (--space-0h), eine Geometrie, keine zweite Kante. */
+  --cal-event-edge: 3px;
+  /* Das Polster ueber und unter dem Titel eines Monatschips (R21 S9b): 3px
+   * statt 2px, damit die Zeile nicht buendig an Kante und Flaeche liegt
+   * (Detektor cramped-padding ab 3px). Die Spurhoehe der Monatsbaender
+   * (--month-band-h, calendar.css) rechnet mit demselben Wert. */
+  --cal-chip-pad-block: 3px;
+  --sub-tabs-height: 52px;
+  --kitchen-tabs-height: 56px;
+
+  /* Floating Action Button - Geometrie und Freiraum.
+   *
+   * --fab-gap ist die gemeinsame Quelle: er bestimmt, wie weit der FAB über der
+   * Scrollport-Unterkante schwebt, und daraus folgen BEIDE anderen Werte.
+   * --fab-safe-zone ist der NACHLAUF am Inhaltsende (padding-block-end an
+   * .app-content, layout.css): am Scroll-Ende liegt damit leerer Raum unter dem
+   * Knopf statt einer Zeilenaktion, und der Scrollport bleibt fensterhoch.
+   *
+   * HIER STAND „verkürzt den SCROLLPORT (Marge) statt Padding am Inhaltsende:
+   * der Streifen gehört ihm allein, bei jedem Scrollstand" - und genau diese
+   * Strenge war der Fehler. Sie kostete 96px Sichtfläche über die volle Breite
+   * und schnitt das Dashboard-Raster mitten in einer Widget-Reihe ab. Nötig ist
+   * nicht „nie verdeckt", sondern „nie unerreichbar"; die Begründung samt
+   * Messung steht an der Regel in layout.css. ENTFALLEN bleibt --fab-lane
+   * (Guard in test-frontend-audit.js).
+   *
+   * AUF DEM TELEFON GIBT ES DIESE ZONE NICHT MEHR (2026-08-10).
+   * Der FAB sass dort ueber der Bottom-Nav und hielt sich einen Streifen ueber
+   * die volle Breite frei - gemessen 92px, plus 77px Nav-Zone: 169px von 812,
+   * also 21 % des Geraets fuer einen Knopf, der 52px breit ist. Auf /tasks
+   * blieben dadurch 210px Inhalt (26 % des Viewports).
+   *
+   * Er sitzt jetzt IN der Nav-Zeile, am hinteren Ende der Kapsel: dieselbe
+   * Zeile, die die Navigation ohnehin kostet, und damit kein eigener Preis
+   * mehr. Die Ueberlappungsfrage aus #634, die die Zone urspruenglich
+   * begruendet hat, stellt sich dort nicht - unter ihm liegt Chrome, kein
+   * Inhalt. Auf dem Desktop (keine Bottom-Nav) schwebt er weiter frei und
+   * behaelt seine Zone. */
+  /* Der Weg, nach dem eine Wischzeile ausloest - derselbe Wert wie
+   * SWIPE_THRESHOLD in utils/swipe-row.ts (ein Guard haelt beide zusammen).
+   * Das Reveal-Panel stellt Icon und Etikett in genau diesen Streifen: was
+   * beim Ausloesen aufgedeckt ist, ist dann auch vollstaendig zu lesen. */
+  --swipe-threshold: 80px;
+  /* Der Fastenring als Begleiter eines Satzes (Uebersicht, DW-P3-5): die
+   * Viewbox des Rings (components/fasting-dial.ts) in Pixeln - groesser
+   * fuehrt er, kleiner wird der Ring zur Glyphe. */
+  --fasting-widget-dial: 120px;
+  --fab-size: 52px;
+  --fab-gap: var(--space-6);
+  /* Mitte der Nav-Kapsel: safe-area + Bar-Polster + halbe Resthoehe. Die
+   * Hoehe ist die GEMESSENE (--nav-capsule-height, wie --nav-bottom-height):
+   * mit zweizeiligen Labels (el, fil) waechst die Kapsel auf 72px, und der
+   * Knopf sass mit der Sollhoehe 16/8px statt mittig (Nav-Polish 2026-10-15). */
+  --fab-offset-bottom: calc(
+    var(--safe-area-inset-bottom) + var(--space-2) +
+    (var(--nav-capsule-height, var(--nav-height-mobile)) - var(--fab-size)) / 2
+  );
+  /* Basis ist der SCHWEBENDE Fall (Desktop, keine Bottom-Nav). Wo die Leiste
+   * existiert, faellt die Zone auf 0 - siehe den Block unter --bp-desktop.
+   * Das Kriterium ist die Leiste, nicht die Breite und nicht die Hoehe: nur
+   * mit ihr sitzt der Knopf ueber Chrome statt ueber Inhalt. */
+  --fab-safe-zone: calc(var(--fab-gap) + var(--fab-size) + var(--space-4));
+  /* Der Nachlauf unter der Sammelaktions-Pille, nach demselben Rezept: eigene
+   * Hoehe plus der Abstand, mit dem sie ueber dem Chrome steht.
+   *
+   * Die Hoehe ist NICHT aus Schriftgroesse und Polsterung nachgerechnet -
+   * genau so driftet ein Token von dem weg, was es beschreibt, sobald jemand
+   * eine Zeilenhoehe aendert. `.list-bulkbar` traegt sie als `min-height`,
+   * damit der Wert die Wahrheit ERZWINGT statt sie zu behaupten. Und es ist
+   * die Zielgroesse der Geraetewelt, weil die Pille eine Bedienflaeche ist:
+   * 44px am Zeiger, 48px am Finger, ohne zweite Schreibweise. */
+  --bulk-pill-height: var(--target-base);
+  /* Der Nachlauf rechnet die Hoehe der Pille PLUS ihren Abstand zur Kante des
+   * Scrollports, nicht die Hoehe allein (Critique 2026-08-13, zweite Runde).
+   * Mit `--space-4` als Zuschlag ergaben sich 64px, gemessen noetig waren
+   * 74,1px: die Pille sitzt 26,1px ueber der Portkante, weil `.shell-bottom-
+   * stack` ueber der Nav haengt. In den Kontakten ging es mit 6,2px Rest
+   * gerade auf, im Einkauf fehlten 9,2px und die letzte Zeile blieb zu
+   * 3.276px2 verdeckt - derselbe Defekt, den die Zone verhindern soll, nur
+   * knapp genug, um in einem von zwei Modulen unsichtbar zu bleiben.
+   * `--space-8` deckt den gemessenen Abstand mit Reserve. */
+  --bulk-pill-safe-zone: calc(var(--bulk-pill-height) + var(--space-8));
+  /* Innenkante der Nav-Kapsel, von der Viewport-Kante aus gemessen. EINE
+   * Quelle fuer die Kapsel (margin-inline: auto + max-width) und fuer den
+   * FAB, der an ihrem hinteren Ende sitzt - liefen die auseinander, stuende
+   * der Knopf halb daneben. */
+  --nav-capsule-max: 560px;
+  /* Der seitliche Rand der Bar-Zone. Er steht hier und nicht als Literal in
+   * layout.css, weil ZWEI Dinge ihn brauchen: die Zone selbst und der Inset
+   * unten, aus dem der eingesetzte FAB seine Position rechnet. Sie liefen
+   * einmal auseinander (Zone --space-2, Inset --space-3) - der Knopf sass
+   * daraufhin 8 statt 4px von der Kapselkante und ragte links in den letzten
+   * Tab. */
+  --nav-bar-gutter: var(--space-2);
+  --nav-capsule-inset: max(var(--nav-bar-gutter), calc((100% - var(--nav-capsule-max)) / 2));
+  /* Abstand des FAB zur Kapselkante, an allen drei Seiten derselbe: die halbe
+   * Differenz aus Kapselhoehe und Knopf - dieselbe Rechnung, die
+   * --fab-offset-bottom fuer oben und unten macht. Hinten stand ein festes
+   * --space-1, gemessen 4px gegen 6px oben/unten (Touch, --fab-size 48px);
+   * der Knopf sass nicht konzentrisch in der Rundung (Nav-Polish 2026-10-15). */
+  --nav-fab-inset: calc((var(--nav-capsule-height, var(--nav-height-mobile)) - var(--fab-size)) / 2);
+
+  /* --------------------------------------------------------
+   * 13. Sidebar
+   * -------------------------------------------------------- */
+  --_sidebar-bg:           var(--_neutral-100);
+  --sidebar-bg:            var(--_sidebar-bg);
+  --_sidebar-shadow-light: rgba(255, 255, 255, 0.6);
+  --sidebar-shadow-light:  var(--_sidebar-shadow-light);
+  --_sidebar-shadow-dark:  rgba(0, 0, 0, 0.08);
+  --sidebar-shadow-dark:   var(--_sidebar-shadow-dark);
+  --safe-area-inset-top:    env(safe-area-inset-top, 0px);
+  --safe-area-inset-bottom: env(safe-area-inset-bottom, 0px);
+
+  /* --------------------------------------------------------
+   * 14. Übergänge
+   *     fast=150ms, base=250ms, slow=400ms
+   *     EINE Kurvenfamilie: die Shorthands tragen dieselbe `--ease-out` wie
+   *     Seiten, Dialoge und Listen. Sie fuehrten bis R16 das Keyword `ease`,
+   *     also eine zweite Kurve fuer Hover und Press (307 Nutzungen gegen 69) -
+   *     dieselbe Oberflaeche fuehlte sich je nach Deklaration anders an.
+   *     Ein Shorthand ist Dauer + Kurve: dahinter steht NIE eine zweite Kurve
+   *     (macht die Deklaration ungueltig, `test:motion` haelt das).
+   * -------------------------------------------------------- */
+  --transition-fast: var(--duration-sm) var(--ease-out);
+  --transition-base: var(--duration-lg) var(--ease-out);
+  --transition-slow: var(--duration-2xl) var(--ease-out);
+
+  /* Motion-Dauern: kanonische Stufen für nackte Dauern in transition-/
+   * animation-Werten, wo die --transition-*-Shorthands nicht passen.
+   * Konvention: Zeiten in ms, nie in s. */
+  --duration-2xs: 80ms;    /* Press-Feedback (Toast-Undo u. ä.) */
+  --duration-xs:  120ms;   /* Icon-/Well-Presses, Label-Fades */
+  --duration-sm:  150ms;   /* = fast (Hover, Farben) */
+  --duration-md:  200ms;   /* Seiten-/Panel-Einblendungen */
+  --duration-lg:  250ms;   /* = base (Sheets, Overlays) */
+  --duration-xl:  300ms;   /* betonte Einblendungen */
+  --duration-2xl: 400ms;   /* = slow (Layout-Umbauten, Sidebar) */
+  /* Hover-Absicht der eingeklappten Seitenleiste: so lange muss der Zeiger
+   * auf ihr ruhen, bevor sie ausklappt (150-250ms, A1 P3-1 der Re-Critique
+   * 2026-09-27). Eine Wartezeit, keine Bewegungsdauer. */
+  --sidebar-hover-intent: 200ms;
+  /* EIN TEMPO FUER JEDEN SPINNER (Critique R21, D12): eine Umdrehung der
+   * Statusdrehung. Vorher drehten drei Spinner in drei Tempi (Knopf 550ms,
+   * Anmeldung 700ms, Dokumentvorschau 800ms) - dieselbe Aussage "es laeuft
+   * noch" in drei Stimmen. Eine Schleife, kein Uebergang: deshalb ausserhalb
+   * der --duration-Stufen. Unter reduzierter Bewegung dreht er weiter (reset.css). */
+  --spin-period: 700ms;
+  /* DIE ANDEREN BEIDEN ZEITEN AUSSERHALB DER STUFEN (R23 S11, Critique G0
+   * S-P3-3): sie standen als Literale in layout.css. Der Lade-Schimmer ist
+   * eine Schleife wie der Spinner (eine Bahn ueber das Skelett); der
+   * Wisch-Hinweis ist ein einmaliger Stups an einer neuen Zeile - seine
+   * Dauer und die Wartezeit davor, damit er erst nach dem Aufbau kommt. */
+  --shimmer-period: 1.5s;
+  --hint-nudge: 800ms;
+  --hint-delay: 1200ms;
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  /* Symmetrische Kurve fuer Hoehenwechsel (Einklappen/Aufziehen von Zeilen und
+   * Gruppen): `--ease-out` nimmt 80 % der Hoehe in den ersten 60ms und wirkt
+   * dort wie ein Ruck; eine Hoehe, der die Nachbarn folgen, braucht Anlauf
+   * UND Auslauf (Critique 2026-09-26, Runde 3). */
+  --ease-in-out: cubic-bezier(0.42, 0, 0.58, 1);
+
+  /* DRUCKZUSTAND: ZWEI STUFEN (R22, D8). Was gedrueckt wird, gibt um eine
+   * von zwei Stufen nach - vorher standen sechs Literale (0.92 FAB, 0.94
+   * Zeilenaktion, 0.96 Reiter, 0.98 Knopf, 0.985 Suchfeld), und Chips,
+   * Segmente, Menueeintraege und Karten quittierten den Druck gar nicht.
+   *   sm: kleine, kompakte Ziele - Chips, Segmente, Reiter, Icon-Knoepfe,
+   *       Zeilenaktionen, Menueeintraege, FAB. 5 % sind an 40px zwei Pixel.
+   *   lg: breite Flaechen - Textknoepfe, Karten, Zeilen, Suchfeld. Auf 300px
+   *       waeren 5 % ein Sprung von 15px; 2 % sind dieselben sechs.
+   * Listenzeilen des Press-Bausteins (list-row.css) druecken bewusst ohne
+   * Bewegung (R18) - fuer sie gilt die Flaeche, nicht die Stufe.
+   * `test:motion` haelt: kein :active setzt eine Skala ausser ueber diese zwei. */
+  --press-scale-sm: 0.95;
+  --press-scale-lg: 0.98;
+
+  /* --------------------------------------------------------
+   * 15. Z-Indizes
+   * -------------------------------------------------------- */
+  --z-sticky:  10;
+  --z-dropdown: 50;
+  --z-nav:     100;
+  --z-modal:   200;
+  --z-drag:    250;   /* Drag-Ghost (z.B. Kanban) — über Modal, unter Toast */
+  --z-toast:   300;
+  --z-skip-link: 400; /* Skip-Link im Keyboard-Fokus — bewusst über allem */
+  /* Steht fuer die Top Layer, wo es sie nicht gibt: ein offenes Popover unter
+   * dem Popover-Polyfill (reset.css) liegt in der Seite und muss trotzdem ueber
+   * Dialogen, Meldungen und dem Skip-Link stehen wie ein echtes. Der groesste
+   * 32-Bit-Wert, den ein Browser fuer z-index annimmt (#2650). */
+  --z-top-layer: 2147483647;
+
+}
+}

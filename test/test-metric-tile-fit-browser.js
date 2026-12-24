@@ -27,19 +27,19 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import puppeteer from 'puppeteer';
 import { launchBrowser } from '../scripts/lib/chrome-executable.js';
 import { tempDir } from './tmp-dir.js';
 import { HEALTH_HOSTS } from './metric-tile-fixture.js';
+import { styleTags } from './read-source.js';
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SHEETS = ['tokens', 'reset', 'layout', 'typography', 'panel', 'health'];
 
 const PAGE = `<!doctype html><html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-${SHEETS.map((name) => `<link rel="stylesheet" href="${pathToFileURL(join(ROOT, 'public/styles', `${name}.css`)).href}">`).join('\n')}
+${styleTags(SHEETS)}
 </head><body>
 ${HEALTH_HOSTS}<div id="host-plain"><div class="metric-grid"><article class="metric-card"><div class="metric-card__label">Einnahmen</div><div class="metric-card__value">24.503,00 €</div></article><article class="metric-card"><div class="metric-card__label">Ausgaben</div><div class="metric-card__value">1.200,00 €</div></article><article class="metric-card"><div class="metric-card__label">Saldo</div><div class="metric-card__value">23.303,00 €</div></article></div></div>
 </body></html>`;

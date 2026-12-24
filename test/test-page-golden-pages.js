@@ -6,7 +6,7 @@
  *            (375) and the desktop (1280) lie the width steps of the page sheets, and a
  *            page without the state leaves them unseen;
  *          - every `navModule` names a page (test/page-golden-pages.js checkNavModules):
- *            public/permissions.js answers an unknown module with `write`, so a typo
+ *            public/permissions.ts answers an unknown module with `write`, so a typo
  *            draws the read-only states without `html[data-module-readonly]` (#3284);
  *          - the CI parts (`page-golden` in .github/workflows/ci.yml, its matrix
  *            `shard`) draw every page in exactly one part: a part missing from the
@@ -26,7 +26,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 // The registry itself, not SETTINGS_ROUTES of the harness: that module starts a browser
@@ -34,6 +34,7 @@ import { fileURLToPath } from 'node:url';
 import { SETTINGS_LEAVES } from '../public/settings/registry.ts';
 import { SETTINGS_MODULE } from './settings-golden.js';
 import { PAGES, PAGE_FILES, checkNavModules, parseShard, assignShards, pagesOfShard, drawsOf, MAX_DRAWS_PER_SHARD } from './page-golden-pages.js';
+import { readFileSync } from './read-source.js';
 
 // The loader imports the page files by a computed path; test:db-isolation cannot
 // follow it and asks for DB_PATH, though no page file reaches server/db.js.

@@ -312,6 +312,7 @@ export const dashboardSchemas = {
             family_role: { type: 'string' },
             sort_order: { type: ['integer', 'null'] },
             balance: { type: 'integer' },
+            goal_id: { type: ['integer', 'null'], description: 'The reward the member saves for; null without a chosen goal.' },
           },
           required: ['id', 'display_name', 'avatar_color', 'avatar_data', 'family_role', 'sort_order', 'balance'],
         },

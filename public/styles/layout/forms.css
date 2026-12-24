@@ -1,0 +1,803 @@
+/* Part of layout.css, which lists the parts in cascade order. */
+@layer legacy {
+/* --------------------------------------------------------
+ * Form-Elemente
+ *
+ * `.input` und `.form-input` sind derselbe Alias auf dieselbe Regel (~308 vs.
+ * ~155 Fundstellen, Polish-Audit PLAN.md #7) - ohne dass bisher irgendwo
+ * stand, welcher Name fuer NEUEN Code gilt. Kanonisch ist `.form-input`: es
+ * ist der Name, den DESIGN.md ("Inputs / Fields") und `.form-group`/
+ * `.form-field`/`.form-label` schon fuehren. Bestehende `.input`-Stellen
+ * bleiben unangetastet (Umbenennen aller ~308 Fundstellen kostet mehr Review
+ * als es traegt) - neuer Code schreibt `.form-input`.
+ * -------------------------------------------------------- */
+/* DIE EINE FELDHAUT (R18, 2026-10-07; Rechnung an --color-field-bg in
+ * tokens.css). Kante 1 px auf dem 3:1-Minimum, die Fuellung traegt, und jedes
+ * einzeilige Feld ist gleich hoch: bis dahin war ein `input` 42,5px (Polster +
+ * Zeilenhoehe 1,47 + 1,5px-Kante lagen UEBER der Mindesthoehe) und ein `select`
+ * daneben 40px (native Zeilenhoehe). Mit der engen Zeilenhoehe bleibt der
+ * Inhalt unter der Mindesthoehe, also bestimmt sie allein: 48px am Finger,
+ * 40px an der Maus - fuer input und select dieselbe Zahl. Ein mehrzeiliges
+ * Feld (textarea) behaelt die Lesezeile. */
+.input,
+.form-input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border-control);
+  background-color: var(--color-field-bg);
+  color: var(--color-text-primary);
+  font-size: var(--text-base);
+  line-height: var(--line-height-snug);
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+  min-height: var(--target-lg);
+}
+
+textarea.input,
+textarea.form-input {
+  line-height: var(--line-height-base);
+}
+
+@media (min-width: 1024px) {
+  .input,
+  .form-input {
+    min-height: var(--target-md);
+    font-size: var(--text-base);
+  }
+}
+
+/* DIE AUSWAHL TRAEGT IHR EIGENES ZEICHEN. Das native Chevron sass am Rand der
+ * Box, je Browser anders gezeichnet und im Dark hell auf Fast-Schwarz. Mit
+ * `appearance: none` bleibt nur die Haut des Feldes; das Zeichen ist
+ * --field-chevron (Lucide chevron-down, tokens.css), 16px, mit dem
+ * Feld-Polster vom Rand eingerueckt. Das AUSWAHLBLATT bleibt das native - die
+ * Regel nimmt dem Feld nur sein Kleid. Das Polster am Ende haelt einen langen
+ * Optionstext vor dem Zeichen ("Naechstes Faelligkei|" lief sonst darunter).
+ *
+ * RTL: `background-position` kennt keine logische Seite, deshalb der
+ * Zwilling - das Polster ist logisch und wandert von selbst.
+ *
+ * `[multiple]` und `[size]` sind Listen, keine Aufklapper: sie behalten ihr
+ * natives Bild. */
+select.input:not([multiple]):not([size]),
+select.form-input:not([multiple]):not([size]) {
+  -webkit-appearance: none;
+  appearance: none;
+  padding-inline-end: var(--space-8);
+  text-overflow: ellipsis;
+  background-image: var(--field-chevron);
+  background-repeat: no-repeat;
+  background-position: right var(--space-3) center;
+  background-size: var(--icon-md) var(--icon-md);
+}
+
+[dir="rtl"] select.input:not([multiple]):not([size]),
+[dir="rtl"] select.form-input:not([multiple]):not([size]) {
+  background-position: left var(--space-3) center;
+}
+
+/* DIE OFFENE LISTE TRAEGT IHRE FLAECHE SELBST (#2022). Chrome unter Windows
+ * und Linux malt das Auswahlblatt mit der Flaeche des `select` - und wo die
+ * durchsichtig ist (die randlose Auswahl der Formularzeile, unten), mit der
+ * Vorgabe des Farbschemas. Die Optionen erben dagegen die Schrift der
+ * Auswahl. Bis v2.77 stand so helle Dark-Schrift auf weissem Blatt, sobald die
+ * Maus die Zeile verliess und die Hover-Flaeche wegfiel. `color-scheme`
+ * (tokens.css) stellt die Vorgabe richtig; diese Regel macht das Blatt
+ * unabhaengig davon, welche Flaeche die Auswahl in Ruhe gerade hat: die
+ * Feldhaut, die jede umrandete Auswahl schon zeigt, und die Primaerschrift
+ * statt der Sekundaerfarbe des Zeilenwerts. Eine gesperrte Option (der
+ * Platzhalter "Bitte waehlen") bleibt als solche lesbar zurueckgenommen.
+ * Systeme mit eigenem Menue (macOS, iOS) ignorieren beides und folgen dem
+ * Farbschema. Guard: test-frontend-audit.js, "#2022". */
+select.form-input option,
+select.input option {
+  background-color: var(--color-field-bg);
+  color: var(--color-text-primary);
+}
+
+select.form-input option:disabled,
+select.input option:disabled {
+  color: var(--color-text-tertiary);
+}
+
+/* ZAHLFELDER OHNE SPIN-PFEILE. Die zwei nativen Pfeile sind 7px hoch, liegen
+ * in jedem Browser anders, nehmen dem Wert am Ende der Zeile den Platz und
+ * verstellen ihn beim Scrollen ueber dem Feld. Tastatur (Pfeil hoch/runter)
+ * und Zifferntastatur (inputmode) bleiben. */
+input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.input:focus,
+.form-input:focus {
+  outline: none;
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px var(--color-accent-light);
+}
+
+/* EIN GESPERRTES FELD SIEHT GESPERRT AUS - ueberall, nicht je Dialog.
+ *
+ * Bis 2026-10-08 trug die Feldhaut keinen gesperrten Zustand: im Browser
+ * gemessen lieferte `disabled` an einem Zahlenfeld im Dialog dieselbe Schrift,
+ * Flaeche und Kante wie das bedienbare Feld daneben, nur der Zeiger wechselte.
+ * Zwei Stellen halfen sich selbst (Einstellungen und der Erinnerungs-Abschnitt,
+ * beide mit `opacity: 0.6`), der Datepicker nahm --color-text-disabled
+ * (2,24:1 dunkel - der Wert war nicht mehr zu lesen), alle anderen nichts.
+ *
+ * DIE DREI ROLLEN, KEINE DECKUNG (dieselbe Entscheidung wie bei
+ * --color-surface-receded in tokens.css: Deckung multipliziert den Kontrast
+ * von allem herunter, 0.6 hielt hell nur 4,52:1):
+ *   Flaeche  die Fuellung faellt weg. Sie ist seit R18 das, was ein Feld
+ *            traegt ("die Fuellung traegt") - ohne sie ist es keine Mulde
+ *            mehr, in die man schreibt. --color-surface-2 waere dunkel das
+ *            Fast-Schwarz #0F0E0D gewesen: ein Loch, lauter als das Feld.
+ *   Kante    die Kartenkante statt der Feldkante. Die 3:1 von WCAG 1.4.11
+ *            gelten der Grenze eines BEDIENBAREN Elements.
+ *   Schrift  sekundaer. Der Wert bleibt lesbar - das ist der Grund, ein Feld
+ *            zu sperren statt es zu entfernen: gemessen 6,19:1 hell und
+ *            6,66:1 dunkel im Dialog, und nicht unter 4,5:1 auf einem der
+ *            Gruende, auf denen Felder stehen.
+ *   Platzhalter  keiner. Er ist tertiaer, und sekundaer gegen tertiaer sind
+ *            1,10:1 (hell) / 1,14:1 (dunkel) - das sieht niemand. Ein leeres
+ *            gesperrtes Anteilsfeld des Ausgleichs zeigte so ein graues "30",
+ *            das sich wie ein gesperrter WERT 30 las. Ein Platzhalter ist
+ *            eine Eingabehilfe, und einzugeben gibt es hier nichts: was in
+ *            einem gesperrten Feld steht, ist immer sein Wert.
+ *   Zeichen  eine gesperrte Auswahl legt ihren Pfeil ab (--field-chevron).
+ *            Er ist ein Bild, das die Regel nicht umfaerben kann, und ohne
+ *            Chromes Deckung stuende er in voller Staerke da - das eine
+ *            Merkmal "laesst sich oeffnen" an einem Feld, das es nicht tut.
+ *
+ * `-webkit-text-fill-color` und `opacity` nehmen WebKit seine eigene
+ * Daempfung: Safari faerbt gesperrte Felder ueber die Fuellfarbe und senkt am
+ * iPhone die Deckung zusaetzlich - beides laege UNTER der Rechnung hier.
+ *
+ * Die Feldhaut hat keinen Hover. FOKUS braucht die Regel nicht abzuschalten,
+ * auch nicht fuer ein Feld, das IM Fokus gesperrt wird (Login sperrt das
+ * Passwortfeld bei Enter, Einstellungen die gerade geaenderte Auswahl): in
+ * Chrome gemessen verliert es den Fokus mit dem naechsten Frame -
+ * `document.activeElement` wird `body`, `:focus` passt nicht mehr,
+ * Akzentkante und Ring (glass.css) fallen weg. In Safari nicht gemessen.
+ *
+ * WER SCHON ETWAS EIGENES SAGT: die randlose Auswahl der Formularzeile
+ * (`.form-row__control > select`, weiter unten) hat weder Kante noch Flaeche
+ * und steht in Ruhe schon sekundaer - sie nimmt gesperrt tertiaer. Schalter und Knoepfe tragen keinen Wert und dimmen weiter ueber
+ * die Deckung. `readonly` ist KEIN gesperrtes Feld (kopierbar, fokussierbar)
+ * und bleibt unberuehrt.
+ * Guard: test-frontend-audit.js, "ein gesperrtes Feld sieht gesperrt aus". */
+.input:disabled,
+.form-input:disabled {
+  border-color: var(--color-border);
+  background-color: transparent;
+  color: var(--color-text-secondary);
+  -webkit-text-fill-color: currentColor;
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+.input:disabled::placeholder,
+.form-input:disabled::placeholder {
+  color: transparent;
+}
+
+/* Dieselbe Kette wie an der Regel, die das Zeichen setzt - sonst gewinnt
+ * deren Spezifitaet und der Pfeil bleibt stehen. Das Polster bleibt, das Feld
+ * springt also nicht. */
+select.input:not([multiple]):not([size]):disabled,
+select.form-input:not([multiple]):not([size]):disabled {
+  background-image: none;
+}
+
+/* Mehr Kontrast: die Kartenkante auf blankem Grund waere dort fast nichts
+ * (1,3 bis 1,5:1). Die Kante geht auf die Sekundaerfarbe - sichtbar, und
+ * weiter leiser als die Primaerkante des bedienbaren Feldes (glass.css). */
+@media (prefers-contrast: more) {
+  .input:disabled,
+  .form-input:disabled {
+    border-color: var(--color-text-secondary);
+  }
+}
+
+/* Auf ALLE Textfelder, nicht nur auf .input/.form-input.
+ *
+ * Vorher griff die Regel nur über die zwei Klassen. Jedes Feld ohne sie fiel auf
+ * Chromes UA-Default #757575 zurück, der im Dark Mode nicht mitkippt: gemessen
+ * 3.46:1 an den beiden Quick-Add-Feldern der Einkaufsliste und 3.12:1 am
+ * globalen Suchfeld - unter den 4.5:1, die WCAG 1.4.3 auch für Platzhaltertext
+ * fordert (Critique 2026-07-29). Der Elementselektor deckt jedes künftige Feld
+ * mit ab, statt auf die richtige Klasse zu hoffen. */
+input::placeholder,
+textarea::placeholder {
+  color: var(--color-text-placeholder);
+  opacity: 1; /* Firefox setzt ::placeholder sonst auf opacity < 1 und senkt den Kontrast erneut */
+}
+
+/* DAS FELD SPRICHT IN FOOTNOTE 13 (R21 S9b, D4; DESIGN.md "Footnote ... in
+ * medium das Label ueber Feldern"). Label, Hinweis darunter und Feldfehler
+ * standen bei 14 bzw. 12 - 14 ist die Stufe der Bedienelemente, 12 die der
+ * Badges; das Feld selbst traegt 16 (iOS-Zoom-Schwelle). Guard
+ * test:typography "R21 S9b: Label, Hinweis und Fehler am Feld sind Footnote 13". */
+.label, .form-label {
+  display: block;
+  font-size: var(--type-caption);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-secondary);
+  margin-bottom: var(--space-1);
+}
+
+/* Nebensatz IM Label - der Hinweis, der zum Feld gehoert, aber nicht sein Name
+ * ist („(Markdown-Formatierung moeglich)"). Eine Stufe leiser als das Label:
+ * eine Groesse kleiner, regulaeres Gewicht, tertiaerer Text.
+ *
+ * WARUM ALS KLASSE: die Stelle trug ihre drei Werte inline im
+ * JS-Template-String (`font-weight:400;color:var(--text-tertiary);
+ * font-size:.85em`) - mit einem Token, das es nie gab (es heisst
+ * `--color-text-tertiary`), also erbte der Hinweis die Label-Farbe und stufte
+ * gar nicht ab. Der Typo-Guard sieht Stylesheets, keine Template-Strings; die
+ * Werte kamen so aus dem System heraus (Audit 2026-08-08, P3-1). */
+.form-label__hint {
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-regular);
+  color: var(--color-text-tertiary);
+}
+
+/* DIE HINWEISZEILE UNTER EINEM FELD - global, weil sie global benutzt wird.
+ *
+ * Die Regel lebte bis 2026-09-24 in settings.css. Der Router laedt aber genau
+ * EIN Seiten-Blatt pro Route, und `.form-hint` steht in fast jedem Modul:
+ * ueberall ausser in den Einstellungen fiel sie auf den geerbten Koerpertext
+ * zurueck (16px, volle Primaertinte) - lauter als das Label und das Feld, zu
+ * denen sie gehoert (Critique 2026-09-24, P2, gemessen im Termin-Dialog).
+ * Kalender, Budget, Kontakte, Dokumente, Inventar und die Fasten-Bausteine
+ * trugen dafuer eine eigene Kopie oder eine Ersatzklasse. Die Regel
+ * steht deshalb hier; `test:frontend-audit` haelt sie in einem Blatt, das
+ * index.html fuer jede Route verlinkt. Nur die Zeilenlaenge der
+ * Einstellungen (`.settings-page .form-hint`) bleibt in settings.css. */
+.form-hint {
+  font-size: var(--type-caption);
+  color: var(--color-text-secondary);
+  /* Hinweise brechen ueber zwei, drei Zeilen um, und ein einzelnes Wort in
+   * der letzten Zeile las sich wie ein abgerissener Rest (Detektor
+   * `straggler`, R22: Fuss der Konto-Seite). `pretty` verteilt die letzten
+   * Zeilen; ohne Unterstuetzung bricht der Text wie bisher. */
+  text-wrap: pretty;
+}
+
+/* Tonlagen für Hinweistexte. Vorher setzte `admin-backup.ts` die Farbe des
+   Verbindungstests inline (`style.color = 'var(--color-success)'`), was den
+   Wert am Token vorbei ins Markup schrieb. */
+.form-hint--success { color: var(--color-success); }
+.form-hint--danger { color: var(--color-danger); }
+/* Nachfrage ohne Sperre (Vitalwerte, Critique R19): ungewoehnlich, aber
+ * speicherbar. Die Tinte der Warnung haelt AA auf jeder Flaeche (tokens.css). */
+.form-hint--warning { color: var(--color-warning-ink); }
+
+.required-marker {
+  color: var(--color-danger);
+  margin-left: var(--space-0h);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-bold);
+  line-height: 1;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-bottom: var(--space-4);
+}
+
+/* EIN FELDTAKT IM DIALOG (Sammel-Ticket R22-F, F4.1). Die Marge der
+ * Feldgruppe ist der Takt im BLOCK-Fluss (Einstellungsseiten, Anmeldung, ein
+ * schlichter Block im Dialog). Steht das Feld in einem Behaelter, der seinen
+ * Takt selbst per `gap` setzt - Dialog-Rumpf, "Weitere Angaben", Feldpaar,
+ * Modal-Raster -, addierten sich beide: gemessen mobil 32px zwischen zwei
+ * Feldern im Mahlzeiten-, Budget-, Kontakt-, Vorrat- und Abfall-Dialog, 16px
+ * im Aufgaben-Dialog, 28px im Inventar und im Abo-Dialog. Eine Regel, ein
+ * Abstand (--space-4): im Gap-Behaelter traegt das Feld keine Marge.
+ *
+ * Dazu das Ende eines Blocks, der selbst Kind einer Gap-Spalte ist: als
+ * Flex-Item haelt er die Marge seines letzten Feldes fest, sie stand VOR der
+ * Luecke zum naechsten Geschwister (48px im Aufgaben-Dialog). NUR dort - im
+ * Block-Fluss tiefer drinnen ist dieselbe Marge der Abstand zum naechsten
+ * Geschwister des Blocks ("Erinnerungstage" klebte sonst an "Ende" im
+ * Abo-Dialog).
+ *
+ * Ersetzt sieben `style="margin-top"` und neun `style="margin:0"` an
+ * einzelnen Feldern. Ein neuer Gap-Behaelter fuer Felder gehoert in diese
+ * Liste, nie eine Inline-Marge ans Feld. Raster mit `align-items: end`
+ * (Abo-Abrechnung, Name + Farbe) brauchen es doppelt: eine Marge an einem
+ * Feld der Zeile verschiebt dessen Unterkante gegen die Nachbarn.
+ * Guard: test-frontend-audit.js "Dialog-Feldtakt". */
+
+/* Ein <form> im Rumpf, das Felder, Paare und Raster mischt, setzt den Takt
+ * mit `.form-stack` statt mit Inline-Margen vor jedem Raster (Aufgaben). */
+.form-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+:is(.modal-panel__body, .form-advanced__body, .form-stack, .form-pair, .modal-grid,
+    .rrule-row, .reminder-fields, .reminder-section,
+    .subscription-form__identity-fields, .subscription-form__billing-grid,
+    .shopping-import-meals-form) > .form-group,
+:is(.modal-panel__body, .form-advanced__body, .form-stack, .birthday-modal__identity) > * > .form-group:last-child {
+  margin-bottom: 0;
+}
+
+/* ── Inline-Validierung ── */
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.form-field--error .input,
+.form-field--error .form-input {
+  border-color: var(--color-danger);
+}
+
+.form-field--valid .input,
+.form-field--valid .form-input {
+  border-color: var(--color-success);
+}
+
+.form-field__error {
+  display: none;
+  font-size: var(--type-caption);
+  color: var(--color-danger);
+  gap: var(--space-1);
+  align-items: center;
+}
+
+.form-field--error .form-field__error {
+  display: flex;
+}
+
+/* Pulse-Animation bei wiederholtem Fehler */
+@keyframes field-error-pulse {
+  0%, 100% { box-shadow: none; }
+  40%       { box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-danger) 35%, transparent); }
+}
+
+.form-field--error-repeat .input,
+.form-field--error-repeat .form-input {
+  animation: field-error-pulse var(--duration-2xl) var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .form-field--error-repeat .input,
+  .form-field--error-repeat .form-input { animation: none; }
+}
+
+/* --------------------------------------------------------
+ * Formularzeile (utils/form-row.ts; Entscheidung Ulas 2026-10-07,
+ * DESIGN.md "Formularzeile")
+ *
+ * EIN Baustein fuer gruppierte Formularzeilen: Traeger mit Haarlinien, Etikett
+ * links, Wert rechts. Er steht HIER und nicht in einem Seitenblatt, weil
+ * Dialoge im geteilten Overlay rendern und der Router je Route EIN Seitenblatt
+ * laedt - eine Zeile, deren Regeln in settings.css wohnen, ist nur in den
+ * Einstellungen eine Zeile.
+ *
+ * ZWEI EBENEN:
+ *   1. Die Geometrie der Zeile gilt im Traeger `.form-rows` (Dialoge). Die
+ *      Einstellungen fuehren ihre Zeile als `.settings-setting-row.form-row`
+ *      im Traeger `.row-carrier.settings-group`; deren Masse stehen in
+ *      settings.css (Kartenpolster, 50cqi) und bleiben dort.
+ *   2. Was IN der Zeile steht (randlose Auswahl, Datum als Wert, Paar), gilt
+ *      ueber `.form-row__control` fuer BEIDE - eine Regel, zwei Orte.
+ *
+ * IM DIALOG OHNE EIGENE FLAECHE: nach dem Kasten-in-Kasten-Vokabular
+ * (tokens.css) ist eine Zeile IN einer Karte eine Haarlinie, kein Kasten - der
+ * Traeger hat weder Flaeche noch Kante noch Radius.
+ * -------------------------------------------------------- */
+.form-rows {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  /* Die Zeile stapelt nach der Breite ihres TRAEGERS, nicht des Fensters:
+   * derselbe Dialog ist am Telefon ein Blatt und am Desktop 400 bis 680px. */
+  container: form-rows / inline-size;
+}
+
+.form-rows > * + * {
+  border-top: var(--space-px) solid var(--color-border-subtle);
+}
+
+.form-rows > .form-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-1) var(--space-4);
+  align-items: center;
+  min-width: 0;
+  /* Ein Fingerziel hoch; das Polster haelt ein Feld in der Zeile (40px am
+   * Desktop) von den Haarlinien frei. */
+  min-height: var(--target-lg);
+  padding-block: var(--space-1);
+}
+
+/* Die Fehlergruppe eines Feldes ist die Zeile selbst (`.form-field`,
+ * components/modal.js): ihr Raster bleibt, die Meldung laeuft darunter. */
+.form-rows > .form-row.form-field {
+  display: grid;
+}
+
+/* DIE SEKUNDAERZEILE LAEUFT UNTER BEIDEN SPALTEN (wie in den Einstellungen,
+ * settings.css): der Textblock gibt seine Kinder ans Raster der Zeile ab -
+ * Etikett und Bedienelement in Zeile 1, Hinweis und Fehlerzeile darunter ueber
+ * die volle Breite. In der Etikett-Spalte allein stuende ein Hinweis mobil auf
+ * 160px. */
+.form-rows > .form-row:not(.form-row--stacked) > .form-row__copy {
+  display: contents;
+}
+
+.form-rows > .form-row > .form-row__copy > *,
+.form-rows > .form-row > .form-field__error {
+  grid-column: 1 / -1;
+}
+
+.form-rows > .form-row:not(.form-row--stacked) > .form-row__copy > .form-row__label {
+  grid-area: 1 / 1;
+  align-self: center;
+}
+
+.form-rows > .form-row:not(.form-row--stacked) > .form-row__control {
+  grid-area: 1 / 2;
+}
+
+/* LANGE ETIKETTEN BRECHEN, DER WERT BLEIBT EINZEILIG (24 Sprachen). Das
+ * Etikett trennt an der Silbe, statt das Bedienelement zu quetschen; das
+ * Bedienelement ist bei 62 % des Traegers gedeckelt, damit dem Etikett immer
+ * mehr als ein Drittel bleibt. */
+.form-rows .form-row__label {
+  color: var(--color-text-primary);
+  font-size: var(--text-base);
+  font-weight: var(--font-weight-medium);
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  hyphenate-limit-chars: 6 4 4;
+  -webkit-hyphenate-limit-before: 4;
+  -webkit-hyphenate-limit-after: 4;
+}
+
+.form-rows .form-row__description {
+  max-width: 50ch;
+  margin: 0;
+  padding-bottom: var(--space-1);
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+  line-height: var(--line-height-snug);
+}
+
+.form-rows > .form-row > .form-row__control {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  min-width: 0;
+  max-inline-size: 62cqi;
+  white-space: nowrap;
+}
+
+/* GESTAPELT: ein Segment, eine Chip-Gruppe oder eine Skala steht neben keinem
+ * Etikett. Das Bedienelement nimmt die Zeile unter dem Text. */
+.form-rows > .form-row--stacked {
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: var(--space-2);
+  padding-block: var(--space-3);
+}
+
+.form-rows > .form-row--stacked > .form-row__control {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  max-inline-size: none;
+  white-space: normal;
+}
+
+/* AB EINER MINDESTBREITE STAPELN. Unter 20rem Traegerbreite (ein sm-Dialog am
+ * schmalsten Telefon, eine lange Sprache bei 200 % Schrift) passt neben dem
+ * Wert kein Etikett mehr: jede Zeile stapelt. Eine Zeile mit BREITEM
+ * Bedienelement (Datum mit Uhrzeit, `--wide`) tut das schon unter 26rem.
+ * Ohne Container Queries (untere Browser-Stufe) bleibt die Zeile zweispaltig. */
+@container form-rows (max-width: 26rem) {
+  .form-rows > .form-row--wide:not(.form-row--stacked) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .form-rows > .form-row--wide:not(.form-row--stacked) > .form-row__copy > .form-row__label,
+  .form-rows > .form-row--wide:not(.form-row--stacked) > .form-row__control {
+    grid-area: auto;
+  }
+
+  .form-rows > .form-row--wide:not(.form-row--stacked) > .form-row__control {
+    justify-content: flex-start;
+    max-inline-size: none;
+  }
+
+  /* Gestapelt steht der Wert UNTER dem Etikett und beginnt in dessen Flucht -
+   * rechtsbuendig in seinem Teilfeld stuende er eingerueckt im Raum. */
+  .form-rows > .form-row--wide:not(.form-row--stacked) > .form-row__control > yuvomi-datepicker .ydp__fields {
+    justify-content: flex-start;
+  }
+
+  /* (Hier fiel das linke Polster des Datumsfelds, damit der randlose Wert in
+   * der Flucht des Etiketts begann. Seit das Feld seinen Kasten traegt
+   * (Critique 2026-10-16), behaelt es sein Polster.) */
+}
+
+@container form-rows (max-width: 20rem) {
+  .form-rows > .form-row:not(.form-row--stacked) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .form-rows > .form-row:not(.form-row--stacked) > .form-row__copy > .form-row__label,
+  .form-rows > .form-row:not(.form-row--stacked) > .form-row__control {
+    grid-area: auto;
+  }
+
+  .form-rows > .form-row:not(.form-row--stacked) > .form-row__control {
+    justify-content: flex-start;
+    max-inline-size: none;
+  }
+}
+
+/* Die Schalterzeile (`label.toggle-row--switch`) IST eine Zeile des Traegers:
+ * ihr eigenes Polster und ihre Rundung gehoeren der freistehenden Form. Mit
+ * Hinweis steht sie in `.form-switch` (formSwitchRowHtml, settings/
+ * components.js, R19) - Schalter oben, Hinweis darunter, eine Zeile. */
+/* Seit R23 (D8) traegt jeder Moduldialog seine Schalter als `.form-switch`,
+ * auch ausserhalb von `.form-rows` (in `.form-group`): dort gilt dasselbe -
+ * das Label fluchtet mit den Feldlabels, kein Polster, keine Hover-Flaeche. */
+.form-rows > .toggle-row,
+.form-switch > .toggle-row {
+  padding-inline: 0;
+  border-radius: 0;
+}
+
+.form-rows > .toggle-row:hover,
+.form-switch > .toggle-row:hover {
+  background-color: transparent;
+}
+
+.form-switch__hint {
+  margin: calc(-1 * var(--space-1)) 0 var(--space-2);
+}
+
+/* Im Zeilentraeger (`.form-rows`) steht das Label in Zeilengroesse; in einem
+ * Dialog mit Labels UEBER den Feldern (`.form-group`) bleibt es bei der
+ * Groesse der Schalterzeile (text-sm) - eine Stufe ueber den Feldlabels, nicht
+ * zwei (R23, D8, im Browser verglichen). */
+.form-rows > .toggle-row--switch .toggle-row__label,
+.form-rows > .form-switch > .toggle-row--switch .toggle-row__label {
+  font-size: var(--text-base);
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  hyphenate-limit-chars: 6 4 4;
+  -webkit-hyphenate-limit-before: 4;
+  -webkit-hyphenate-limit-after: 4;
+}
+
+/* ── In der Zeile: die randlose Auswahl ──
+ *
+ * WCAG 1.4.11 VORAB GEKLAERT (R18): die Grenze eines Bedienelements braucht
+ * 3:1 - ODER ein anderes Zeichen, das es als bedienbar ausweist. Die Auswahl
+ * in der Zeile traegt keine Kante; ihr Erkennungsmerkmal ist das Zeichen
+ * dahinter (--field-chevron: hell #63615B 6,19:1 auf Weiss, 5,89:1 im Dialog;
+ * dunkel #B4AEA5 6,66:1 auf -surface), dazu der Wert in Sekundaerfarbe am
+ * Zeilenende. Der Fokus zeichnet die Akzentkante und den Glow des Feldkanons.
+ *
+ * Das Zeichen sitzt an der Zeilenkante (Position 0), der Wert davor und
+ * rechtsbuendig. Am Finger fuellt die Auswahl die Zeilenhoehe (48px, das
+ * negative Aussenmass hebt das Zeilenpolster auf), an der Maus 40px. */
+.form-row__control > select.form-input,
+.form-row__control > select.input {
+  inline-size: auto;
+  max-inline-size: 100%;
+  min-height: var(--target-md);
+  border-color: transparent;
+  background-color: transparent;
+  color: var(--color-text-secondary);
+  text-align-last: end;
+  cursor: pointer;
+}
+
+/* Polster und Lage des Zeichens stehen am Feldkanon unter
+ * `:not([multiple]):not([size])` - dieselbe Kette hier, sonst gewinnt dessen
+ * Spezifitaet und das Zeichen sitzt 12px vor der Zeilenkante. */
+.form-row__control > select.form-input:not([multiple]):not([size]),
+.form-row__control > select.input:not([multiple]):not([size]),
+.form-composite > select.form-input:not([multiple]):not([size]) {
+  padding-inline: var(--space-2) var(--space-6);
+  background-position: right 0 center;
+}
+
+/* Die Einheiten-Auswahl IM zusammengesetzten Feld spiegelt nicht mit: das
+ * Feld ist eine LTR-Insel (siehe `.form-composite`), ihr Zeichen bleibt
+ * rechts, wo auch ihr Polster liegt. */
+[dir="rtl"] .form-row__control > select.form-input:not([multiple]):not([size]),
+[dir="rtl"] .form-row__control > select.input:not([multiple]):not([size]) {
+  background-position: left 0 center;
+}
+
+@media (hover: none) {
+  .form-row__control > select.form-input,
+  .form-row__control > select.input {
+    min-height: var(--target-lg);
+  }
+
+  .form-rows > .form-row > .form-row__control > select.form-input,
+  .form-rows > .form-row > .form-row__control > select.input {
+    margin-block: calc(-1 * var(--space-1));
+  }
+}
+
+@media (hover: hover) {
+  .form-row__control > select.form-input:not(:disabled):hover,
+  .form-row__control > select.input:not(:disabled):hover {
+    color: var(--color-text-primary);
+    background-color: var(--color-surface-hover);
+  }
+}
+
+.form-row__control > select.form-input:focus,
+.form-row__control > select.input:focus {
+  border-color: var(--color-accent);
+  color: var(--color-text-primary);
+}
+
+/* Die randlose Auswahl hat weder Kante noch Flaeche, an denen die allgemeine
+ * Regel (`.form-input:disabled`, oben) etwas zuruecknehmen koennte, und ihr
+ * Wert steht in Ruhe schon sekundaer. Was sie bis 2026-10-08 sichtbar
+ * daempfte, war Chromes eigene `opacity: 0.7` an `select:disabled` - eine
+ * Browser-Vorgabe, die den Wert hell auf rund 3:1 drueckte und die die
+ * allgemeine Regel jetzt aufhebt. Ihr Zeichen legt sie wie jede gesperrte
+ * Auswahl ab (allgemeine Regel); es ist laut dem Kommentar oben ihr einziges
+ * Merkmal "bedienbar", und ohne es bleibt ein Wert am Zeilenende, der sich
+ * liest und nicht oeffnen laesst. HIER steht nur, was sie zusaetzlich braucht:
+ * die Stufe auf tertiaer (die eine Stufe allein sieht niemand - hell #63615B
+ * zu #6B675F -, sie begleitet das fehlende Zeichen) und der Zeiger, den ihre
+ * Ruheregel auf `pointer` stellt. Tertiaer ist die Farbe des Platzhalters;
+ * ein gesperrtes Feld zeigt aber keinen, die Verwechslung gibt es hier nicht.
+ * Die Einheiten-Auswahl im zusammengesetzten Feld (`.form-composite >
+ * select`, weiter unten) ist dieselbe randlose Auswahl und steht mit drin. */
+.form-row__control > select.form-input:disabled,
+.form-row__control > select.input:disabled,
+.form-composite > select.form-input:disabled {
+  color: var(--color-text-tertiary);
+  cursor: not-allowed;
+}
+
+.form-field--error .form-row__control > select.form-input,
+.form-field--error .form-row__control > select.input {
+  border-color: var(--color-danger);
+}
+
+/* ── In der Zeile: Datum und Uhrzeit als FELD ──
+ * Der Datepicker bleibt, was er ist (getipptes Feld + Kalender-Knopf), und
+ * seit der Critique 2026-10-16 (D4) auch MIT Kasten: „Gemessen am" stand als
+ * nackter Text in der Zeile und las sich wie eine Angabe, nicht wie ein Feld.
+ * Datum und Uhrzeit sehen in beiden Formular-Dialekten wie ein Eingabefeld
+ * aus; nur die randlose Auswahl (select) traegt ihr Zeichen statt einer Kante.
+ * Die Breite ist die des Werts, nicht die der Zeile. */
+.form-row__control > yuvomi-datepicker {
+  flex: 0 1 auto;
+  inline-size: 10rem;
+  min-width: 0;
+}
+
+.form-row__control > yuvomi-datepicker[type="time"] {
+  inline-size: 7.5rem;
+}
+
+/* Datum MIT Uhrzeit: die zwei Teilfelder teilen sich sonst die Breite 58:42
+ * (datepicker.css) und stuenden als Werte mit einem Loch dazwischen. In der
+ * Zeile sind sie so breit wie ihr Wert und ruecken zusammen ans Zeilenende. */
+.form-row__control > yuvomi-datepicker[type="datetime"] {
+  inline-size: auto;
+  max-inline-size: 100%;
+}
+
+.form-row__control > yuvomi-datepicker[type="datetime"] .ydp__fields {
+  justify-content: flex-end;
+  gap: var(--space-1);
+}
+
+.form-row__control > yuvomi-datepicker[type="datetime"] .ydp__sub--date {
+  flex: 0 1 10rem;
+}
+
+.form-row__control > yuvomi-datepicker[type="datetime"] .ydp__sub--time {
+  flex: 0 1 7rem;
+}
+
+.form-row__control > yuvomi-datepicker .ydp__input {
+  min-height: var(--target-md);
+}
+
+/* Gesperrt wie die randlose Auswahl darueber, aus demselben Grund: in Ruhe
+ * schon sekundaer, ohne Kante und Flaeche. Eine Stufe leiser, und das Zeichen
+ * dimmt der Datepicker selbst (`.ydp__trigger:disabled`). Tertiaer ist hier
+ * kein Platzhalter - der ist im gesperrten Feld unsichtbar. */
+.form-row__control > yuvomi-datepicker .ydp__input:disabled {
+  color: var(--color-text-tertiary);
+}
+
+.form-row__control > yuvomi-datepicker .ydp__sub.is-invalid .ydp__input,
+.form-field--error .form-row__control > yuvomi-datepicker .ydp__input {
+  border-color: var(--color-danger);
+}
+
+/* ── In der Zeile: das zusammengesetzte Feld ("120 / 80 mmHg") ──
+ * Teilfelder bleiben FELDER (Kante 3:1, Fuellung): eine leere Zahl ohne Kasten
+ * waere nur ein Platzhalter im Raum. Sie sind so breit wie ihr Wert, die
+ * Ziffern tabellarisch und rechtsbuendig; Trenner und Einheit stehen in
+ * Sekundaerfarbe auf der Grundlinie des Werts.
+ *
+ * EINE LTR-INSEL (R18, Schritt 7): ein Messwert mit Trenner und Einheit ist
+ * eine Zahlenfolge, kein Satz - "120/80" steht auch in arabischem Text von
+ * links nach rechts. Ohne die feste Richtung kippte die Flex-Reihenfolge das
+ * Paar in `ar` zu "mmHg 80 / 120", und der Bidi-Algorithmus drehte "/min" an
+ * seinem Schraegstrich zu "min/". Die Zeile selbst spiegelt weiter: das Feld
+ * steht in RTL am linken Zeilenende. */
+.form-composite {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+  direction: ltr;
+}
+
+.form-composite__part {
+  inline-size: 4.5rem;
+  min-height: var(--target-md);
+  padding-inline: var(--space-2);
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (hover: none) {
+  .form-composite__part {
+    min-height: var(--target-base);
+  }
+}
+
+/* Ein einzelner Messwert (Gewicht "72,5") braucht zwei Stellen mehr als eine
+ * Haelfte des Paars. */
+.form-composite__part--wide {
+  inline-size: 6rem;
+}
+
+.form-composite__sep,
+.form-composite__unit {
+  color: var(--color-text-secondary);
+  font-size: var(--text-base);
+  white-space: nowrap;
+}
+
+/* Die Einheit einer AUSWAHL (kg / lb) ist selbst eine randlose Auswahl hinter
+ * dem Wert. */
+.form-composite > select.form-input {
+  inline-size: auto;
+  min-height: var(--target-md);
+  border-color: transparent;
+  background-color: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.form-composite > select.form-input:focus {
+  border-color: var(--color-accent);
+}
+
+}

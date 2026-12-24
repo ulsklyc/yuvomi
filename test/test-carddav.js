@@ -2625,7 +2625,8 @@ describe('Contacts API - Multi-Value Fields', () => {
         username TEXT NOT NULL,
         display_name TEXT,
         avatar_color TEXT,
-        avatar_data  TEXT
+        avatar_data  TEXT,
+        deactivated_at TEXT
       );
 
       CREATE TABLE contacts (
@@ -2694,7 +2695,8 @@ describe('Contacts API - Multi-Value Fields', () => {
         birth_date   TEXT NOT NULL,
         year_unknown INTEGER NOT NULL DEFAULT 0,
         family_user_id INTEGER,
-        contact_id   INTEGER REFERENCES contacts(id) ON DELETE SET NULL
+        contact_id   INTEGER REFERENCES contacts(id) ON DELETE SET NULL,
+        date_follows_contact INTEGER NOT NULL DEFAULT 0 -- Migration 298 (#2124)
       );
       CREATE UNIQUE INDEX idx_birthdays_contact_id ON birthdays(contact_id) WHERE contact_id IS NOT NULL;
     `);

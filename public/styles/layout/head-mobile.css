@@ -1,0 +1,415 @@
+/* Part of layout.css, which lists the parts in cascade order. */
+@layer legacy {
+/* --------------------------------------------------------
+ * KOPFREGEL MOBIL - DIE GETEILTEN BAUSTEINE (2026-09-26)
+ *
+ * Die Regel steht in DESIGN.md („Kopfregel mobil"): hoechstens zwei
+ * Kopfzeilen, keine losen Verwaltungs-Icons, Filter nicht fest ueber dem
+ * Port, Suche als Icon, Inhalt unter der Kapsel. Was die Module dafuer
+ * brauchen, steht hier und nicht im Modul-Stylesheet - der Router laedt je
+ * Seite genau eines, und eine Form, deren Regeln dort wohnen, gilt nur in
+ * diesem einen Modul (Lehre von `.toggle-row`, oben).
+ *
+ *   `.page-tools-btn`  das EINE Werkzeugmenue („..."), utils/popover-menu.ts
+ *                      `pageToolsMenuHtml()`. Braucht keine eigene Geometrie:
+ *                      `.btn--secondary.btn--icon` wie `documents-tools-btn`.
+ *   `.page-filter-btn` „Filter (n)", utils/filter-sheet.ts. Vorbild ist der
+ *                      Filterknopf des Kalenders (calendar.css).
+ *   `.filter-sheet`    das Blatt dazu: benannte Gruppen.
+ *   `.page-chip-row`   eine Chipreihe IM Scrollport - sie scrollt mit weg.
+ * -------------------------------------------------------- */
+
+/* Der aktive Knopf traegt den Modulton als Tinte; die Zahl ist der Zustand
+ * (Begruendung am Kalender-Vorbild). */
+.page-filter-btn {
+  position: relative;
+}
+
+.page-filter-btn--active {
+  color: var(--module-accent, var(--color-accent));
+}
+
+.page-filter-btn--labeled {
+  gap: var(--space-1);
+}
+
+.page-filter-btn__count {
+  position: absolute;
+  top: var(--space-1);
+  inset-inline-end: var(--space-1);
+  min-width: var(--space-4);
+  height: var(--space-4);
+  padding-inline: var(--space-0h);
+  border-radius: var(--radius-full);
+  background: var(--module-accent, var(--color-accent));
+  color: var(--color-ink-on-vivid);
+  font-size: var(--text-2xs);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--space-4);
+  text-align: center;
+  pointer-events: none;
+}
+
+/* Mit Wort steht die Zahl IN der Zeile statt als Ecke - eine Ecke ueber
+ * Text liest sich als Fussnote, nicht als Zustand. */
+.page-filter-btn--labeled .page-filter-btn__count {
+  position: static;
+}
+
+.filter-sheet__group + .filter-sheet__group {
+  margin-top: var(--space-5);
+}
+
+/* Die Chipreihe EINER Achse (utils/filter-sheet.ts, filterChipsHtml). Sie
+ * stand in tasks.css und galt damit nur dort - der Kalender, der dasselbe
+ * Blatt seit D2 traegt, bekam Chips ohne Abstand. Folgt sie einem Schalter
+ * („Mir zugewiesen" ueber den Personen), haelt sie Abstand zu ihm. */
+.filter-panel__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.toggle-row + .filter-panel__chips {
+  margin-top: var(--space-2);
+}
+
+.filter-sheet__heading {
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--color-text-tertiary);
+  margin: 0 0 var(--space-2);
+}
+
+/* Eingeklappte Achse (R16): lange, seltene Gruppen - Kategorie, Tag - stehen
+ * als Aufklapper da, bis darin etwas gewaehlt ist. Die Zeile ist das Ziel
+ * (--target-base), die Ueberschrift behaelt ihre Rolle und ihr Aussehen. */
+.filter-sheet__summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: var(--target-base);
+  cursor: pointer;
+  list-style: none;
+  border-radius: var(--radius-sm);
+}
+
+.filter-sheet__summary::-webkit-details-marker {
+  display: none;
+}
+
+.filter-sheet__summary .filter-sheet__heading {
+  margin: 0;
+}
+
+.filter-sheet__chevron {
+  flex: 0 0 auto;
+  color: var(--color-text-tertiary);
+  /* Dasselbe Tempo wie jeder Aufklapp-Winkel (list-row.css); er sprang hier. */
+  transition: transform var(--duration-lg) var(--ease-in-out);
+}
+
+.filter-sheet__fold[open] > .filter-sheet__summary .filter-sheet__chevron {
+  transform: rotate(180deg);
+}
+
+.filter-sheet__fold[open] > .filter-sheet__summary {
+  margin-bottom: var(--space-1);
+}
+
+/* Ansichtsoptionen, abgesetzt: sie filtern nicht, sie ordnen und weiten. Eine
+ * Haarlinie und mehr Luft trennen sie von den Achsen darueber. */
+.filter-sheet__group--view {
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--color-border);
+}
+
+.filter-sheet__group--view > * + * {
+  margin-top: var(--space-3);
+}
+
+/* Eine Aktion am Ende einer Gruppe, die zu ihrer Liste gehoert („Kalender
+ * verwalten" unter den Kalendern): dieselbe Geometrie wie die Schalterzeilen
+ * darueber - Einzug, Hoehe, Hover - aber in der Akzentstimme und ohne
+ * Schalter, wie eine Verweiszeile in Apples Einstellungen. Kein `.btn`: dessen
+ * Pille und Zentrierung stuenden als Fremdkoerper unter den Zeilen. */
+.filter-sheet__action {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--target-lg);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-accent);
+  text-align: start;
+  cursor: pointer;
+  transition: background-color var(--transition-fast);
+}
+
+@media (hover: hover) {
+  .filter-sheet__action:hover {
+    background-color: var(--color-surface-hover);
+  }
+}
+
+/* Das Zeichen steht mittig in der Spalte der Farbscheiben darueber
+ * (`.toggle-row__swatch`, --space-6), damit Zeichen und Text auf deren
+ * Fluchtlinien liegen statt um die Differenz eingerueckt. */
+.filter-sheet__action > .icon-md {
+  margin-inline: calc((var(--space-6) - var(--icon-md)) / 2);
+}
+
+/* --------------------------------------------------------
+ * Filter am Desktop als Popover am Knopf (Critique R17, E13;
+ * utils/filter-sheet.ts `openFilterPopover`, ab 1024px).
+ *
+ * Dasselbe Blatt ohne Overlay und ohne Unschaerfe: die Liste dahinter bleibt
+ * sichtbar und filtert live. Flaeche, Kante, Schatten und Radius wie
+ * `.popover-menu` - dasselbe Material fuer alles, was an einem Knopf aufgeht;
+ * die Form hatte zuerst der Kalender-Filter (`.cal-filters-popover`,
+ * calendar.css). Breite = `--layout-rail-min`, die Inhaltsbreite eines
+ * Telefons: die Gruppen sind fuer genau diese Breite gebaut.
+ *
+ * EIN- UND AUSGANG WIE DAS POPOVER-MENUE: es waechst aus der Ecke am Knopf
+ * (96 % -> 100 %) und blendet, der Ausgang ist kuerzer. Den Ursprung setzt
+ * positionFilterPopover() mit der Position. ZWEI DEKLARATIONEN, die
+ * Reihenfolge ist der Rueckfall: ohne `allow-discrete` verwirft der Browser
+ * die zweite, und das Popover schliesst hart. Unter reduzierter Bewegung
+ * nimmt reset.css die Dauer auf 0s.
+ * -------------------------------------------------------- */
+.filter-popover {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  z-index: var(--z-dropdown);
+  inline-size: min(var(--layout-rail-min), calc(100vw - 2 * var(--space-2)));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-3) var(--space-3) 0;
+  border: var(--space-px) solid var(--color-border);
+  border-radius: var(--radius-glass-inner);
+  background-color: var(--color-surface);
+  color: var(--color-text-primary);
+  box-shadow: var(--shadow-md);
+  opacity: 0;
+  transform: scale(0.96);
+  transition:
+    opacity var(--duration-xs) var(--ease-out),
+    transform var(--duration-xs) var(--ease-out);
+  transition:
+    opacity var(--duration-xs) var(--ease-out),
+    transform var(--duration-xs) var(--ease-out),
+    overlay var(--duration-xs) allow-discrete,
+    display var(--duration-xs) allow-discrete;
+}
+
+.filter-popover:popover-open {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity var(--duration-md) var(--ease-out),
+    transform var(--duration-md) var(--ease-out);
+  transition:
+    opacity var(--duration-md) var(--ease-out),
+    transform var(--duration-md) var(--ease-out),
+    overlay var(--duration-md) allow-discrete,
+    display var(--duration-md) allow-discrete;
+}
+
+@starting-style {
+  .filter-popover:popover-open {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+/* Kein Abdunkeln, keine Unschaerfe: das ist der Sinn der Form. */
+.filter-popover::backdrop {
+  background: transparent;
+}
+
+.filter-popover__title {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-base);
+  font-weight: var(--font-weight-semibold);
+}
+
+/* Das Zuruecksetzen bleibt ohne Scrollen im Blick - wie mountFooter() es im
+ * Blatt an den Rand hebt, klebt es hier am unteren Rand des Popovers. */
+.filter-popover .modal-panel__footer {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  margin-block-start: var(--space-3);
+  margin-inline: calc(-1 * var(--space-3));
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  border-block-start: var(--space-px) solid var(--color-border-subtle);
+  background-color: var(--color-surface);
+}
+
+/* DIE CHIPREIHE IM SCROLLPORT.
+ *
+ * Sie ist das ERSTE Kind des `.page-scrollport` (oder, wo die Seite selbst
+ * scrollt, das erste Kind nach dem Kopf) und scrollt senkrecht mit dem
+ * Inhalt weg - Apples Suchleiste in einer Liste. Fest ueber dem Port kostete
+ * sie in Notizen, Kontakten und Vorrat dauerhaft 60-65px, die kein
+ * Kopf-Kollaps zurueckholte (A8). Deshalb hier bewusst KEIN `position:
+ * sticky`: eine klebende Reihe waere dieselbe feste Zeile mit einem Umweg,
+ * und der Guard (test:mobile-chrome) sagt nein dazu.
+ *
+ * Waagerecht scrollt sie selbst; `wireScrollFade(row)` (utils/scroll-fade.ts) setzt
+ * die Fade-Klassen aus filter-chip.css. Der Kopf-Kollaps ignoriert ihren
+ * waagerechten Scroll (head-fold.ts `onInnerScroll`: kein senkrechter Ueberlauf,
+ * also nicht der Port der Seite). Seitenrand: keiner - sie steht in der
+ * Inhaltsspalte ihres Ports, die das Polster schon traegt (#577, genau
+ * einmal pro Ahnenkette). */
+.page-chip-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  /* Luft fuer den Fokusring: ein waagerechter Scroller clippt senkrecht mit. */
+  padding-block: var(--space-2);
+  /* DIE HOEHE STEHT ALS ZAHL, weil ein Port auch ein Grid sein kann, das hoeher
+   * waechst als er selbst (`.list-scroller`, Vorrat): eine Spur ohne Groesse
+   * bekommt dort nur den Mindestbeitrag ihres Elements, und der ist bei einem
+   * Scroll-Container (die Reihe scrollt waagerecht) NULL. Gemessen stand die
+   * Reihe 16px hoch - nur ihr Polster -, die Chips ragten in die erste Gruppe;
+   * `min-content`/`fit-content` aendern daran in Chrome nichts. Chiphoehe
+   * (`.filter-chip`, filter-chip.css) plus Polster schon. `flex-shrink: 0`
+   * gilt fuer Ports, die Flex-Spalten sind. */
+  flex-shrink: 0;
+  min-height: calc(var(--target-lg) + 2 * var(--space-2));
+}
+
+/* Dieselben Stufen wie `.filter-chip` im Querformat (filter-chip.css): die
+ * Reihe folgt ihrer Chiphoehe, sonst stuende im flachen Fenster ein leerer
+ * Streifen unter den Chips. */
+@media (max-height: 499px) {
+  .page-chip-row {
+    min-height: calc(var(--target-md) + 2 * var(--space-2));
+  }
+}
+
+@media (max-height: 499px) and (hover: none) {
+  .page-chip-row {
+    min-height: calc(var(--target-base) + 2 * var(--space-2));
+  }
+}
+
+.page-chip-row::-webkit-scrollbar {
+  display: none;
+}
+
+.page-chip-row > * {
+  flex-shrink: 0;
+}
+
+/* Anlegen im Kopf: auf dem Handy schwebt der FAB, auf dem Zeigergerät dockt
+ * die Shell DENSELBEN Knopf in `.page-toolbar__actions` (dockFabIntoToolbar in
+ * shell/router/fab-dock.ts). Einen eigenen Kopfknopf je Modul gibt es seit Runde 7 nicht mehr
+ * (D3, `toolbar-new-btn` im Ratchet von test-control-dialect.js steht auf 0):
+ * zwei Wege zur selben Aktion brauchten eine Weiche, die entscheidet, wer
+ * gewinnt, und eine Nur-lesen-Regel für jeden der beiden. */
+@media (min-width: 1024px) {
+  /* Der angedockte FAB IST der Toolbar-Knopf (siehe dockFabIntoToolbar in
+   * shell/router/fab-dock.ts): dieselbe Node, dieselbe Verdrahtung, nur ohne die schwebende
+   * Geometrie. Die Kapsel und die Stimme kommen von `.btn--primary`.
+   *
+   * NUR, WAS `.btn` NICHT SETZT. Höhe, Polster, Lücke und Schatten gehören
+   * `.btn`/`.btn--primary` - gleiche Spezifität, später in der Datei. Die
+   * eigenen Werte (44px, 4px Lücke) standen hier seit dem Andocken und griffen
+   * nie (gemessen 2026-10-22). So misst der Knopf, was jeder Knopf im Kopf
+   * misst: `--target-md` am Zeiger, `--target-lg` am Finger.
+   *
+   * `animation: none`, weil `fab-in` an `.page-fab` hängt und die Klasse
+   * bleibt. Der Kopf steht beim Seitenwechsel still (R18); die Pille darin fuhr
+   * beim Kaltstart trotzdem von halber Größe herein. */
+  .page-fab--docked {
+    position: static;
+    width: auto;
+    height: auto;
+    animation: none;
+  }
+
+  /* Angedockt ist er ein Textknopf, und dessen Glyphe misst `--icon-md`
+   * (siehe `.btn > svg`). Das Plus trug sonst die 24px des schwebenden
+   * Kreises in die 40px-Kapsel neben "Neu" - als einziger Knopf im Kopf. */
+  .page-fab--docked > svg {
+    width: var(--icon-md);
+    height: var(--icon-md);
+  }
+}
+
+/* [hidden] durchsetzen: Klassen wie `.page-fab`/`.btn` setzen `display: flex`
+ * bzw. `inline-flex` und schlagen damit das UA-`[hidden] { display: none }` bei
+ * gleicher Spezifität — das Element bleibt sichtbar, obwohl es ausgeblendet
+ * wurde. Bisher wurde dieselbe Falle punktuell in documents.css, contacts.css
+ * und budget.css entschärft; hier steht sie einmal für alle geteilten
+ * Bedienelemente. `hidden` heißt versteckt, ausnahmslos. */
+/* Seit 2026-07-30 auch `.page-toolbar`: ohne aktive Liste versteckt die
+ * Einkaufsliste ihren #list-head, und dessen `display: flex` schlug das
+ * UA-`[hidden]`. Übrig blieb ein 25px hoher leerer Streifen über dem
+ * Leerzustand. Die Selektorliste bleibt bewusst lückenlos - der Guard in
+ * test-budget-ui.js prüft die Nähe von Selektor und Deklaration. */
+/* Und `.recipe-detail`: das Aufklapp-Panel der Rezeptzeile trägt `display: grid`
+ * und war deshalb dauerhaft offen, obwohl `hidden` gesetzt war und das Chevron
+ * „zu" zeigte - dieselbe Falle, drittes Mal. Ein Prüfskript, das nur die
+ * DOM-Property `hidden` liest, sieht sie NICHT; es braucht das berechnete
+ * `display`. */
+/* `.list-bulkbar` stand hier als vierte Fundstelle derselben Falle, solange sie
+ * ein dauerhafter, leerer Knoten im Seitenfluss war. Seit Etappe 5 wird sie
+ * ANGELEGT und ENTFERNT (utils/bulk-pill.ts) und trägt nie `hidden` - und ein
+ * Eintrag für einen Zustand, den niemand setzt, ist keine Absicherung, sondern
+ * eine Behauptung über den Bestand. */
+/* Seit #1340 haelt test:hidden-cascade die Regel fuer den ganzen Baum. Der erste
+ * Lauf fand zwei weitere geteilte Klassen: `.form-field` (Freitextfeld der
+ * Aktivitaet und Name der Vorsorge in health.js) und `.row-action` (der
+ * Entfernen-Knopf der ersten Telefon-/Mail-Zeile im Kontakt).
+ *
+ * `.page-toolbar__actions` steht hier BEWUSST NICHT. In diesen Slot dockt der
+ * Router auf dem Desktop den FAB (dockFabIntoToolbar); wer ihn ausblendet,
+ * blendet die Primaeraktion der Seite mit aus. Die Rezepte taten genau das mit
+ * ihrem Quellenfilter, und nur `display: flex` hier hielt den Knopf sichtbar -
+ * eine Rettungsregel an dieser Stelle haette ihn versteckt (Review zu #1347).
+ * Der Slot wird deshalb nie `hidden`; test:hidden-cascade verbietet es. */
+/* Die Liste darueber ist Geschichte: seit D13 (Critique R21) holt EINE Regel
+ * in reset.css jedes `[hidden]` zurueck, `!important` und ohne Klasse. Die
+ * Kommentare bleiben als Fundliste der Falle stehen. */
+
+/* DER RESET DER ZEITRAUM-NAVIGATION (Kalender „Heute", Essensplan „Heute",
+ * Budget „Aktuell") BRAUCHT `hidden` GERADE NICHT - er braucht das Gegenteil.
+ *
+ * `hidden` loest oben in `display: none` auf und entfernt die Box komplett aus
+ * dem Fluss. Der Nachbar in der Zeile ist aber ein flexibles Label
+ * (`flex: 1`/`flex: 1 1 auto`): faellt die Box weg, waechst das Label in genau
+ * den frei gewordenen Platz - und "›" ruckt um exakt die Breite des Knopfes
+ * nach links. Ein Klick auf "›", der den aktuellen Zeitraum verlaesst, laesst
+ * den Reset an GENAU DER STELLE erscheinen, an der eben noch "›" stand: ein
+ * zweiter Klick ohne Mausbewegung trifft den Reset statt des Pfeils (PR #1200
+ * Review, gemessen 11/11 im Budget, 7/11 im Kalender, 5/11 im Essensplan ueber
+ * 33 Layouts).
+ *
+ * `.is-current` reserviert die Box stattdessen dauerhaft: `visibility: hidden`
+ * blendet nur die MALEREI aus, die Breite bleibt im Fluss und "›" bewegt sich
+ * nie. Die Zeiger-, Fokus- und Barrierefreiheits-Seite uebernimmt das
+ * `inert`-Attribut, das dieselben drei Module am Element setzen (siehe
+ * calendar.js/meals.js/budget.js `syncTodayButton`/`syncCurrentButton`) -
+ * dieselbe Kombination, die shell/router/focus.ts und modal.js fuer geparkte Elemente
+ * schon nutzen. */
+.btn.is-current {
+  visibility: hidden;
+}
+
+}

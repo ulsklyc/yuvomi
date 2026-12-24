@@ -491,8 +491,8 @@ const FRONTEND_CALLS = [
   // family-users.js, split-expenses.js, documents.js, health.js, health-fasting.js,
   // meals.js, budget.js, calendar.js: the member list without parameters
   ['family-users.ts members', 'GET', '/api/v1/family', '/members', {}],
-  // admin-family.js: Number(row.dataset.id), filtered to integers
-  ['admin-family.js reorder', 'PATCH', '/api/v1/family', '/members/reorder', { body: { order: [3, 1, 2] } }],
+  // admin-family.ts: Number(row.dataset.id), filtered to integers
+  ['admin-family.ts reorder', 'PATCH', '/api/v1/family', '/members/reorder', { body: { order: [3, 1, 2] } }],
   // the address in a list row (services/person-avatar.js), an <img> and sw.js
   ['list row avatar', 'GET', '/api/v1/people', '/:id/avatar', { params: { id: '12' }, query: { v: '0123456789abcdef0123456789abcdef' } }],
   // router.js: the trimmed text, at least 2 characters
@@ -500,24 +500,24 @@ const FRONTEND_CALLS = [
   // kitchen-tabs.js: todayKey(), which is '' when the zone is unreadable
   ['kitchen-tabs.js summary', 'GET', '/api/v1/kitchen', '/summary', { query: { today: '2026-11-18' } }],
   ['kitchen-tabs.js summary without a day', 'GET', '/api/v1/kitchen', '/summary', { query: { today: '' } }],
-  // admin-immich.js: collect(), trimmed text, env-locked fields left out, the key only when typed
-  ['admin-immich.js load', 'GET', '/api/v1/screensaver', '/config', {}],
-  ['admin-immich.js save', 'PUT', '/api/v1/screensaver', '/config', { body: { url: 'https://photos.example', albumId: ALBUM, apiKey: 'secret-key' } }],
-  ['admin-immich.js save cleared', 'PUT', '/api/v1/screensaver', '/config', { body: { url: '', albumId: '' } }],
-  ['admin-immich.js save all env-locked', 'PUT', '/api/v1/screensaver', '/config', { body: {} }],
-  ['admin-immich.js test', 'POST', '/api/v1/screensaver', '/test', { body: {} }],
-  // photo-screensaver.js
-  ['photo-screensaver.js photos', 'GET', '/api/v1/screensaver', '/photos', {}],
-  ['photo-screensaver.js photo', 'GET', '/api/v1/screensaver', '/photos/:id', { params: { id: PHOTO } }],
-  // admin-displays.js: ids from dataset (digit text)
-  ['admin-displays.js list', 'GET', '/api/v1/displays', '/', {}],
-  ['admin-displays.js create', 'POST', '/api/v1/displays', '/', { body: { display_name: 'Küche' } }],
-  ['admin-displays.js screensaver', 'PATCH', '/api/v1/displays', '/:id', { params: { id: '7' }, body: { show_screensaver: true } }],
-  ['admin-displays.js device settings', 'PATCH', '/api/v1/displays', '/:id', { params: { id: '7' }, body: { device_settings: DEVICE_SETTINGS } }],
-  ['admin-displays.js pairing code', 'POST', '/api/v1/displays', '/:id/pairing-code', { params: { id: '7' }, body: {} }],
-  ['admin-displays.js revoke', 'POST', '/api/v1/displays', '/:id/devices/:deviceId/revoke', { params: { id: '7', deviceId: '3' }, body: {} }],
-  ['admin-displays.js remove', 'POST', '/api/v1/displays', '/:id/devices/:deviceId/remove', { params: { id: '7', deviceId: '3' }, body: {} }],
-  ['admin-displays.js delete', 'DELETE', '/api/v1/displays', '/:id', { params: { id: '7' } }],
+  // admin-immich.ts: collect(), trimmed text, env-locked fields left out, the key only when typed
+  ['admin-immich.ts load', 'GET', '/api/v1/screensaver', '/config', {}],
+  ['admin-immich.ts save', 'PUT', '/api/v1/screensaver', '/config', { body: { url: 'https://photos.example', albumId: ALBUM, apiKey: 'secret-key' } }],
+  ['admin-immich.ts save cleared', 'PUT', '/api/v1/screensaver', '/config', { body: { url: '', albumId: '' } }],
+  ['admin-immich.ts save all env-locked', 'PUT', '/api/v1/screensaver', '/config', { body: {} }],
+  ['admin-immich.ts test', 'POST', '/api/v1/screensaver', '/test', { body: {} }],
+  // photo-screensaver.ts
+  ['photo-screensaver.ts photos', 'GET', '/api/v1/screensaver', '/photos', {}],
+  ['photo-screensaver.ts photo', 'GET', '/api/v1/screensaver', '/photos/:id', { params: { id: PHOTO } }],
+  // admin-displays.ts: ids from dataset (digit text)
+  ['admin-displays.ts list', 'GET', '/api/v1/displays', '/', {}],
+  ['admin-displays.ts create', 'POST', '/api/v1/displays', '/', { body: { display_name: 'Küche' } }],
+  ['admin-displays.ts screensaver', 'PATCH', '/api/v1/displays', '/:id', { params: { id: '7' }, body: { show_screensaver: true } }],
+  ['admin-displays.ts device settings', 'PATCH', '/api/v1/displays', '/:id', { params: { id: '7' }, body: { device_settings: DEVICE_SETTINGS } }],
+  ['admin-displays.ts pairing code', 'POST', '/api/v1/displays', '/:id/pairing-code', { params: { id: '7' }, body: {} }],
+  ['admin-displays.ts revoke', 'POST', '/api/v1/displays', '/:id/devices/:deviceId/revoke', { params: { id: '7', deviceId: '3' }, body: {} }],
+  ['admin-displays.ts remove', 'POST', '/api/v1/displays', '/:id/devices/:deviceId/remove', { params: { id: '7', deviceId: '3' }, body: {} }],
+  ['admin-displays.ts delete', 'DELETE', '/api/v1/displays', '/:id', { params: { id: '7' } }],
   // pair-display.js: the trimmed code with grouping, label || null (maxlength 120 on the field)
   ['pair-display.js pair', 'POST', '/api/v1/displays', '/pair', { body: { code: 'ABCDE-FGHJK', label: null } }],
   ['pair-display.js pair with label', 'POST', '/api/v1/displays', '/pair', { body: { code: 'ABCDE FGHJK', label: 'Küche' } }],

@@ -11,7 +11,7 @@
  *          This file imports nothing: server/openapi.js must load without
  *          node_modules (the packaging contract), and the route files reach
  *          the database. The lists of the cycle tab live in
- *          public/shared/health-cycle.js (the page builds its choices from
+ *          public/shared/health-cycle/ (the page builds its choices from
  *          them; it is on the frozen list of public files the server may
  *          import), the nutrient keys and meal types stay exported from
  *          server/services/health-nutrition.js as well.
@@ -30,7 +30,7 @@ export const NUTRITION_VISIBILITIES = ['private', 'all'];
 /** Status of a dose-log entry. */
 export const LOG_STATUS = ['taken', 'skipped', 'pending'];
 
-/** Flag of a lab result against its reference range (the page keeps its own in public/utils/health-labs.js). */
+/** Flag of a lab result against its reference range (the page keeps its own in public/utils/health-labs.ts). */
 export const LAB_FLAGS = ['low', 'normal', 'high'];
 
 /** Kind of a preventive-care type. */

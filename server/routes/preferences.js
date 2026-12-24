@@ -305,8 +305,9 @@ router.post('/holidays/sync', validateRequest(), async (req, res) => {
     return refuseAdmin(req, res);
   }
   try {
-    await holidays.sync(true);
-    res.json({ data: { last_sync: readSetting(db.get(), 'holiday_last_sync') } });
+    const result = await holidays.sync(true);
+    const incomplete = 'incomplete' in result && result.incomplete === true;
+    res.json({ data: { last_sync: readSetting(db.get(), 'holiday_last_sync'), incomplete } });
   } catch (err) {
     // Phase 0 section H: the class of the failure, never the text of the
     // holiday service or of the network stack. A database error is no

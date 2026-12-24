@@ -5,7 +5,7 @@
 import { t, getLocale } from '/i18n.js';
 import { html } from 'lit-html';
 import { imageSource } from '/utils/lit-draw.ts';
-import { initials } from '/utils/initials.js';
+import { initials } from '/utils/initials.ts';
 
 // Ohne Bild und ohne Namen stand hier das "?" aus initials() - es las sich
 // wie ein Hilfe-Knopf (Critique 2026-09-26). Die Kamera sagt, was ein Tipp
@@ -26,7 +26,7 @@ export function birthdayAdvancedTopics(withContact: boolean) {
     t('reminders.sectionTitle'),
   ].filter(Boolean);
   try {
-    return new Intl.ListFormat(getLocale(), { style: 'long', type: 'conjunction' }).format(topics);
+    return new Intl.ListFormat(getLocale(), { style: 'long', type: 'conjunction' }).format(topics as string[]);
   } catch {
     return topics.join(', ');
   }

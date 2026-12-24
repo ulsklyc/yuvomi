@@ -1065,7 +1065,7 @@ test(
  * Diese Faelle laufen durch die ECHTE Route (`server/routes/backup.js`): das
  * Backup kommt aus `GET /database`, der Restore geht ueber `POST /restore`,
  * und die Meldung ist der Text, den der Dialog wortgleich anzeigt
- * (`admin-backup.js` setzt `err.message` als textContent). Die Route bindet an
+ * (`admin-backup.ts` setzt `err.message` als textContent). Die Route bindet an
  * die ungebuste `server/db.js`, also gibt es in diesem Prozess GENAU EINE
  * Instanz dahinter, mit `ROUTE_KEY`. Die Rechte-Faelle koennen ueber die Route
  * nicht entstehen - sie schreibt die Datei selbst -, sie laufen deshalb ueber

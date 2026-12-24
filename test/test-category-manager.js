@@ -1,11 +1,12 @@
 /**
  * Modul: Category-Manager-Test
- * Zweck: Sichert Struktur und API-Nutzung der generischen Komponente + Budget-Verdrahtung
+ * Zweck: Verdrahtung der Seiten mit der generischen Komponente (Budget, Notizen) und ihr Blatt.
+ *        Was die Komponente tut, messen test:managers-browser und test-category-manager-lifecycle.js
  * Ausführen: node test/test-category-manager.js
  */
-import { readFileSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
 import { pageSource } from './page-files.js';
+import { readFileSync } from './read-source.js';
 
 let passed = 0, failed = 0;
 function test(name, fn) {
@@ -16,33 +17,11 @@ function assert(cond, msg) { if (!cond) throw new Error(msg || 'Assertion fehlge
 
 console.log('\n[Category-Manager-Test]\n');
 
-const comp = readFileSync(new URL('../public/components/category-manager.js', import.meta.url), 'utf8');
 const compCss = readFileSync(new URL('../public/styles/category-manager.css', import.meta.url), 'utf8');
 const settingsCss = readFileSync(new URL('../public/styles/settings.css', import.meta.url), 'utf8');
 // The page as one text: notes.js until phase 4, the folder notes/ since (page-files.js).
 const notesPage = pageSource('notes');
 
-test('Definiert das Custom Element yuvomi-category-manager', () => {
-  assert(/customElements\.define\(\s*'yuvomi-category-manager'/.test(comp), 'Tag-Name muss yuvomi-category-manager sein');
-});
-test('Bietet eine configure()-Methode für Properties', () => {
-  assert(/configure\s*\(/.test(comp), 'configure() muss existieren');
-});
-test('Lädt Kategorien relativ zu basePath via api.get', () => {
-  // Der Pfad laeuft seit #1859 ueber _listPath(), das basePath nur um ein
-  // `lang` ergaenzen darf; das Verhalten prueft test-category-manager-lifecycle.js.
-  assert(/api\.get\(\s*this\._listPath\(\)/.test(comp), 'Muss die Liste ueber _listPath() laden');
-  assert(/_listPath\(\)\s*\{[\s\S]*?return this\._basePath;/.test(comp), '_listPath() muss ohne Option den nackten basePath liefern');
-});
-test('Mutiert über post/put/patch/delete relativ zu basePath', () => {
-  assert(/api\.post\(/.test(comp), 'POST zum Hinzufügen');
-  assert(/api\.put\(/.test(comp), 'PUT zum Umbenennen');
-  assert(/api\.patch\(/.test(comp), 'PATCH zum Reorder');
-  assert(/api\.delete\(/.test(comp), 'DELETE zum Löschen');
-});
-test('Dispatcht category-manager-changed nach Mutationen', () => {
-  assert(/category-manager-changed/.test(comp), 'Event muss dispatcht werden');
-});
 test('Notizen aktualisieren sich nach Manager-Mutationen über das Aenderungs-Ereignis', () => {
   // Ein Weg, nicht zwei: die Notizen haengen wie die sechs uebrigen Aufrufer am
   // Ereignis. Das `detail` traegt dabei, was der Refresh fuer sein optimistisches
@@ -56,35 +35,14 @@ test('Notizen aktualisieren sich nach Manager-Mutationen über das Aenderungs-Er
   assert(!/removeEventListener\('category-manager-changed'/.test(managerFn),
     'der Notes-Refresh darf nicht mit dem vor DELETE laufenden Modal-Cleanup verschwinden');
 });
-test('Räumt Listener in disconnectedCallback auf', () => {
-  assert(/disconnectedCallback\s*\(\)\s*\{[\s\S]*removeEventListener/.test(comp), 'Listener-Cleanup nötig');
-});
-test('Nutzt kein innerHTML', () => {
-  assert(!/\.innerHTML/.test(comp), 'innerHTML ist verboten');
-});
-test('Escaped Nutzerdaten via esc()', () => {
-  assert(/import \{[^}]*esc[^}]*\} from '\/utils\/html\.(?:js|ts)'/.test(comp), 'esc muss importiert werden');
-});
-test('Zeigt lokalisierte Server-Guard-Fehler (reason → t()) mit Fallback', () => {
-  assert(/showToast\(\s*this\._errMsg\(err\)/.test(comp), 'Fehler müssen über _errMsg (lokalisiert) statt roher err.message angezeigt werden');
-  assert(/err\?\.data\?\.reason/.test(comp), '_errMsg muss den stabilen reason-Code aus err.data lesen');
-  assert(/'category_in_use'/.test(comp) && /'category_last'/.test(comp) && /'category_exists'/.test(comp), 'Kategorie-reason-Codes müssen gemappt werden');
-  assert(/t\('category\.errorInUse'/.test(comp), 'auf lokalisierte category.error*-Keys mappen');
-  // #1909: ein unbekannter Grund sagt den Satz der App, nie die Server-Meldung.
-  assert(!/\.message\b/.test(comp.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')), 'kein Rueckfall auf err.message');
-});
-test('Unterstützt Subkategorien unter basePath/:key/subcategories', () => {
-  assert(/subcategories/.test(comp), 'Subkategorie-Pfad muss vorkommen');
-  assert(/this\._supportsSub/.test(comp), 'supportsSubcategories muss ausgewertet werden');
-});
 
 const budgetPage = pageSource('budget');
 test('Budget importiert die generische Komponente', () => {
-  assert(/components\/category-manager\.js/.test(budgetPage), 'budget.js muss die Komponente importieren');
+  assert(/components\/category-manager\/index\.ts/.test(budgetPage), 'budget.js muss die Komponente importieren');
   assert(/yuvomi-category-manager/.test(budgetPage), 'budget.js muss das Element verwenden');
 });
 test('Notizen importieren die generische Komponente auch beim direkten Seitenaufruf', () => {
-  assert(/components\/category-manager\.js/.test(notesPage), 'notes.js muss die Komponente importieren');
+  assert(/components\/category-manager\/index\.ts/.test(notesPage), 'notes.js muss die Komponente importieren');
   assert(/yuvomi-category-manager/.test(notesPage), 'notes.js muss das Element verwenden');
 });
 test('Notiz-Kategorien nutzen eine gemeinsame scope-fähige Eingabe und Scope-Icons', () => {
@@ -92,8 +50,6 @@ test('Notiz-Kategorien nutzen eine gemeinsame scope-fähige Eingabe und Scope-Ic
   assert(/groupField:\s*'scope'/.test(notesPage), 'Notizen müssen scope als Gruppen- und Request-Feld konfigurieren');
   assert(/rowIconResolver/.test(notesPage), 'Notizen müssen persönliche und Haushaltskategorien per Icon unterscheiden');
   assert(/addScopeHelpKey/.test(notesPage), 'Die Scope-Wahl braucht einen erklärenden Tooltip');
-  assert(/this\._unifiedAdd/.test(comp), 'Category Manager muss den gemeinsamen Add-Modus unterstützen');
-  assert(/this\._rowIconResolver/.test(comp), 'Category Manager muss opt-in Scope-Icons unterstützen');
 });
 test('Notiz-Kategorie-Picker und Manager verwenden den gemeinsamen Namensvertrag', () => {
   assert(
