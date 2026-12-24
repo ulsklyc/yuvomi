@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **A recipe can carry nutrition per portion, and you can log it as eaten** (#1327). Type the eight
+  values of one portion into the recipe; an empty field means unknown, 0 means none. "Log as eaten"
+  on the recipe asks how many portions, for whom, which day and meal, and writes the multiplied
+  numbers into the nutrition log. The entry keeps them when the recipe changes. Nothing is computed
+  from ingredients. `POST` and `PUT /api/v1/recipes` accept `nutrition_*`; new:
+  `POST /api/v1/health/nutrition/entries/from-recipe`.
 - **An imported birthday now follows the date on its contact** (#2124). Change the date in
   Contacts, or let CardDAV write one, and the birthday, its calendar entry and its reminder move
   with it. It stops once you change the date in Birthdays; changes never flow back to the contact.

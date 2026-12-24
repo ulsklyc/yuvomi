@@ -11,6 +11,7 @@ import { recipeThumbEl } from '/utils/recipe-thumb.ts';
 import { readOnly } from '../access.ts';
 import { state, recipesMod } from '../state.ts';
 import { loadRecipes, listedRecipes, filteredRecipes } from '../data.ts';
+import { statedNutrients } from './nutrition.ts';
 import type { Recipe } from '../types.ts';
 
 // Kleines Badge für gespiegelte Rezepte (source: 'mealie'/'tandoor'/...). Der
@@ -212,7 +213,7 @@ function recipeRow(recipe: Recipe, allPlanned: boolean) {
   // Bei `read` hat JEDE Zeile ein Detail: dort stehen dann immer die
   // Mahlzeiten (fillRecipeDetail), und der Weg „ohne Detail direkt ins
   // Formular" ist zu - die Zeile waere sonst ein Knopf, der nichts tut.
-  const hasDetail = ro || Boolean(ingredients.length || recipe.preparation || recipe.notes || recipe.recipe_url);
+  const hasDetail = ro || Boolean(ingredients.length || recipe.preparation || recipe.notes || recipe.recipe_url || statedNutrients(recipe).length);
 
   // Hat die Zeile ein Detail, oeffnet sie das Rezept. KEIN Chevron (R21, D10
   // Zeilen-Endzone): ein Wegweiser steht nur an reiner Navigation (Bereiche der

@@ -5,6 +5,7 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { DEFAULT_CATEGORY_NAME } from '/utils/shopping-categories.ts';
+import { NUTRIENT_KEYS } from '/utils/health-nutrition.ts';
 import { scheduleUndoableDelete } from '/utils/undo-delete.ts';
 import { isAlreadyDeleted, errorSentence } from '/utils/friendly-error.ts';
 import { readOnly } from './access.ts';
@@ -79,7 +80,9 @@ export async function duplicateRecipe(recipe: Recipe) {
   const owner = recipesMod._container;
   try {
     // Die Kopie nimmt die Portionen mit: ihre Mengen gelten fuer dieselbe Zahl.
-    const res = await api.post('/recipes', { title, notes, preparation, recipe_url, servings: recipe.servings ?? null, ingredients });
+    const res = await api.post('/recipes', { title, notes, preparation, recipe_url, servings: recipe.servings ?? null, ingredients,
+      // Und die Werte je Portion (#1327), `null` wie 0 unveraendert.
+      ...Object.fromEntries(NUTRIENT_KEYS.map((key) => [`nutrition_${key}`, recipe[`nutrition_${key}`] ?? null])) });
     state.recipes.push(res.data);
     renderRecipeList();
     // Die Kopie ist das, was man als Naechstes bearbeitet: in der Spalte steht
