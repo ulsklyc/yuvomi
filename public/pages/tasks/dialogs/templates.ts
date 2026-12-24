@@ -7,7 +7,7 @@
 
 import { html } from 'lit-html';
 import { api } from '/api.js';
-import { openModal as openSharedModal, closeModal, whenModalClosed, captureModalContext, refocusAfterRender } from '/components/modal.js';
+import { openModal as openSharedModal, closeModal, whenModalClosed, captureModalContext, refocusAfterRender, constraintErrors, reportFieldErrors } from '/components/modal.js';
 import { whenHistorySettled } from '/utils/overlay-history.ts';
 import { t } from '/i18n.js';
 import { draw } from '/utils/lit-draw.ts';
@@ -93,7 +93,9 @@ function fillPicker(root: HTMLElement, onCreated: (taskId: number) => unknown) {
 
   const rename = async (event: Event, template: Template) => {
     event.preventDefault();
-    const name = (event.target as HTMLFormElement).querySelector('input')!.value.trim();
+    const form = event.target as HTMLFormElement;
+    if (reportFieldErrors(constraintErrors(form))) return;
+    const name = form.querySelector('input')!.value.trim();
     if (!name) return;
     if (!await write(() => api.put(`/tasks/templates/${template.id}`, { name }))) return;
     asking = null;
@@ -111,7 +113,7 @@ function fillPicker(root: HTMLElement, onCreated: (taskId: number) => unknown) {
   function row(template: Template) {
     if (asking?.id === template.id && asking.what === 'rename') {
       return html`<li class="task-templates__row" data-template-id=${template.id}>
-        <form class="task-templates__ask" @submit=${(event: Event) => rename(event, template)}>
+        <form class="task-templates__ask" novalidate @submit=${(event: Event) => rename(event, template)}>
           <input class="form-input" name="name" data-autofocus required maxlength="200" autocomplete="off"
                  aria-label=${t('tasks.templateNamePrompt')} .value=${template.name}>
           ${cancel}

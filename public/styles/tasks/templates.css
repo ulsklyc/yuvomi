@@ -32,11 +32,13 @@
     justify-content: flex-end;
   }
 
-  .task-templates__ask > .form-input,
+  .task-templates__ask > .form-input {
+    flex: 1 1 100%;
+  }
+
   .task-templates__question {
     flex: 1 1 100%;
     margin: 0;
-    overflow-wrap: anywhere;
   }
 
   .task-templates__use {
@@ -56,13 +58,17 @@
     cursor: pointer;
   }
 
+  .task-templates__question,
   .task-templates__name {
     overflow-wrap: anywhere;
+    hyphens: auto;
+    hyphenate-limit-chars: 6 4 4;
+    -webkit-hyphenate-limit-before: 4;
+    -webkit-hyphenate-limit-after: 4;
   }
 
   .task-templates__meta {
     color: var(--color-text-secondary);
-    font-size: var(--text-sm);
   }
 
 }

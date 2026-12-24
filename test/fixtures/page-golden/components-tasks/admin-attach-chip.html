@@ -3161,6 +3161,13 @@
                     Fälligkeit entfernen
                   </span>
                 </button>
+                <button class="btn btn--ghost task-detail__overflow" id="task-detail-template" title="Als Vorlage speichern" type="button">
+                  <i aria-hidden="true" class="icon-md" data-lucide="copy">
+                  </i>
+                  <span class="btn__label">
+                    Als Vorlage speichern
+                  </span>
+                </button>
                 <button class="btn btn--ghost task-detail__overflow" id="task-detail-archive" title="Aufgabe archivieren" type="button">
                   <i aria-hidden="true" class="icon-md" data-lucide="archive">
                   </i>
@@ -3264,6 +3271,13 @@
                     </span>
                   </button>
                   <button class="popover-menu__item" role="menuitem" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="copy">
+                    </i>
+                    <span>
+                      Als Vorlage speichern
+                    </span>
+                  </button>
+                  <button class="popover-menu__item" role="menuitem" type="button">
                     <i aria-hidden="true" class="icon-md" data-lucide="archive">
                     </i>
                     <span>
@@ -3308,6 +3322,11 @@
     <div class="modal-panel__body modal-panel__body--tasks-fit">
       <form class="form-stack" id="task-form" novalidate>
         <input id="task-id" type="hidden" value>
+        <button class="btn btn--ghost task-form__from-template" data-action="from-template" type="button">
+          <i aria-hidden="true" class="icon-md" data-lucide="copy">
+          </i>
+          Neu aus Vorlage
+        </button>
         <div class="form-group">
           <div class="form-field">
             <label class="label" for="task-title">
