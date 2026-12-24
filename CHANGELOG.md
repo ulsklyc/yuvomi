@@ -48,6 +48,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   runs across the whole row before it closes. Undo is offered as before.
 
 ### Fixed
+- **A reminder that already rang is delivered again when its event is moved to a later time.**
+  Moved in Google, CalDAV, Apple or an ICS feed, the reminder for the new time was set but no push
+  or channel message ever came. The same held for a target already served when another was still
+  being retried.
 - **An unreadable answer no longer overwrites the household's time zone or counts as saved** (#3591).
   When a proxy answered with its login page, taking over the time zone of the browser could replace
   the zone another admin had chosen, and Settings and the overview said "saved" although nothing had
