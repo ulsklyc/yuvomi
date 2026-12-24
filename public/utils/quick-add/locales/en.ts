@@ -21,7 +21,8 @@ export const EN_QUICK_ADD: QuickAddLocaleVocab = {
     friday: 5, fri: 5,
     saturday: 6, sat: 6,
   },
-  shortWeekdays: new Set(),
+  // Ordinary words too ("sun cream"): a date only with a preposition, "next" or a dot.
+  shortWeekdays: new Set(['sun', 'sat', 'wed']),
   months: {
     january: 1, jan: 1,
     february: 2, feb: 2,

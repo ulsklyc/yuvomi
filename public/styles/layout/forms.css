@@ -295,13 +295,13 @@ textarea::placeholder {
   color: var(--color-text-secondary);
 }
 
-.quick-add-proposal[hidden] {
-  display: none;
-}
-
 .quick-add-proposal__text {
   min-width: 0;
   overflow-wrap: anywhere;
+  hyphens: auto;
+  hyphenate-limit-chars: 6 4 4;
+  -webkit-hyphenate-limit-before: 4;
+  -webkit-hyphenate-limit-after: 4;
 }
 
 .quick-add-proposal__btn {

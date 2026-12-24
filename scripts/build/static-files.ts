@@ -127,6 +127,7 @@ export const NOT_COPIED: readonly { path: string; why: string }[] = [
   { path: 'tsconfig.sw.json', why: 'type checking of sw.js against lib webworker, not part of the app' },
   { path: 'components/category-manager/types.ts', why: 'types only (configuration and rows of the category manager); the parts import it with `import type`, which leaves nothing at run time' },
   { path: 'components/modal/types.ts', why: 'types only (options and handle of the shared dialog); the parts import it with `import type`, which leaves nothing at run time' },
+  { path: 'utils/quick-add/types.ts', why: 'types only (vocabulary and results of the quick-add parser); the parser imports it with `import type`, which leaves nothing at run time' },
   { path: 'pages/documents/types.ts', why: 'types only (rows and state of the documents page); the parts import it with `import type`, which leaves nothing at run time' },
   { path: 'pages/meals/types.ts', why: 'types only (rows and state of the meals page); the parts import it with `import type`, which leaves nothing at run time' },
   { path: 'pages/health/types.ts', why: 'types only (rows and state of the health page); the parts import it with `import type`, which leaves nothing at run time' },

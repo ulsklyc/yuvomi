@@ -116,6 +116,7 @@ const STUBS = {
     // genau das pruefen (utils/money.ts und alles, was dessen Umschrift nutzt),
     // setzen globalThis.__formatLocale; ohne das bleibt es bei 'de' wie bisher.
     export const getFormatLocale = () => globalThis.__formatLocale ?? 'de';
+    export const getDateFormat = () => globalThis.__dateFormat ?? 'mdy';
     export const getNumberFormat = (options = {}) =>
       new Intl.NumberFormat(globalThis.__formatLocale ?? 'de', options);
     // Wert mit Einheit: das Wort aus der UI-Sprache (__locale), die Zahl aus der

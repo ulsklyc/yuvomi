@@ -3,7 +3,7 @@
  * The parser proposes, the form decides: fields are only filled when the user
  * clicks Apply or submits once to review them before saving.
  */
-import { t, getLocale, formatTime } from '/i18n.js';
+import { t, getLocale, getDateFormat, formatTime } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
 import { todayKey } from '/shared/date.ts';
 import { isQuickAddSupported, parseQuickDateTime } from './index.ts';
@@ -32,22 +32,38 @@ export function wireQuickAddProposal({
   proposalEl,
   applyResult,
   focusAfterApply,
+  fields = [],
 }: {
   titleInput: HTMLInputElement | null;
   proposalEl: HTMLElement | null;
   applyResult: (result: QuickDateTimeResult) => void;
   focusAfterApply?: HTMLElement | null;
+  /** The controls a proposal writes to: once the person sets one, only Apply overwrites it. */
+  fields?: readonly (HTMLElement | null)[];
 }): QuickAddProposalHandle {
   if (!titleInput || !proposalEl || !isQuickAddSupported(getLocale())) {
     if (proposalEl) proposalEl.hidden = true;
     return { tryApplyOnSubmit: () => false };
   }
 
-  let pending: { raw: string; result: QuickDateTimeResult } | null = null;
+  let pending: string | null = null;
   let lastAppliedTitle: string | null = null;
+  // A text already applied once: typing it back means "keep it as typed".
+  const applied = new Set<string>();
+  let fieldsSetByPerson = false;
+  for (const field of fields) field?.addEventListener('change', () => { fieldsSetByPerson = true; });
 
-  const commit = (result: QuickDateTimeResult) => {
+  // Parsed afresh on every use: "tomorrow" means another day after midnight.
+  const parse = (raw: string) => parseQuickDateTime(raw, {
+    locale: getLocale(), today: todayKey(), dayFirst: getDateFormat().startsWith('dmy'),
+  });
+
+  const commit = (raw: string) => {
+    const result = parse(raw);
     applyResult(result);
+    applied.add(raw);
+    // applyResult fires change events of its own; those are not the person's.
+    fieldsSetByPerson = false;
     lastAppliedTitle = result.title;
     pending = null;
     const msg = document.createElement('span');
@@ -63,7 +79,7 @@ export function wireQuickAddProposal({
     if (lastAppliedTitle !== null && raw === lastAppliedTitle) return;
     lastAppliedTitle = null;
 
-    const result = parseQuickDateTime(raw, { locale: getLocale(), today: todayKey() });
+    const result = parse(raw);
     if (!result.changed || !result.title) {
       pending = null;
       proposalEl.hidden = true;
@@ -71,7 +87,7 @@ export function wireQuickAddProposal({
       return;
     }
 
-    pending = { raw, result };
+    pending = raw;
     const text = document.createElement('span');
     text.className = 'quick-add-proposal__text';
     text.textContent = summarizeProposal(result);
@@ -80,7 +96,7 @@ export function wireQuickAddProposal({
     btn.type = 'button';
     btn.className = 'btn btn--secondary btn--sm quick-add-proposal__btn';
     btn.textContent = t('quickAdd.apply');
-    btn.addEventListener('click', () => commit(result));
+    btn.addEventListener('click', () => commit(raw));
 
     proposalEl.replaceChildren(text, btn);
     proposalEl.hidden = false;
@@ -90,8 +106,8 @@ export function wireQuickAddProposal({
 
   return {
     tryApplyOnSubmit() {
-      if (!pending || pending.raw !== titleInput.value) return false;
-      commit(pending.result);
+      if (pending !== titleInput.value || applied.has(pending) || fieldsSetByPerson) return false;
+      commit(pending);
       return true;
     },
   };

@@ -380,11 +380,14 @@ export function wireQuickAdd(container: HTMLElement) {
 
   container.querySelector<HTMLElement>('#item-cat-select')?.addEventListener?.('change', () => { shopState.quickAddCategoryChosen = true; });
 
+  // A name already split once: typing it back means "keep it as typed" ("7 Up").
+  let splitName: string | null = null;
   const tryPrefillShopping = (nameInput: HTMLInputElement | null, qtyInput: HTMLInputElement | null): boolean => {
     if (!nameInput || !qtyInput) return false;
-    if (qtyInput.value.trim()) return false;
+    if (qtyInput.value.trim() || nameInput.value === splitName) return false;
     const parsed = parseQuickShopping(nameInput.value, { unitWords: pantryUnitWords(PANTRY_UNITS) });
     if (!parsed.changed || !parsed.quantity) return false;
+    splitName = nameInput.value;
     nameInput.value = parsed.name;
     qtyInput.value = parsed.quantity;
     return true;
@@ -395,6 +398,10 @@ export function wireQuickAdd(container: HTMLElement) {
     const qtyInput = container.querySelector<HTMLInputElement>('#item-qty-input');
     tryPrefillShopping(nameInput, qtyInput);
   });
+
+  // Pressing "+" must not blur the name first: the blur would split it and the
+  // click would save at once, before anyone saw the two fields.
+  form.querySelector<HTMLButtonElement>('.quick-add__btn')?.addEventListener?.('mousedown', (e) => e.preventDefault());
 
   // EIN ABSENDEN ZUR ZEIT. Enter zweimal schnell hintereinander schickte sonst
   // zweimal: das erste holt die abgehakte Zeile zurueck, das zweite findet sie
@@ -451,6 +458,7 @@ export function wireQuickAdd(container: HTMLElement) {
       }
       nameInput!.value = '';
       qtyInput!.value  = '';
+      splitName = null;
       resetQuickAddCategory(catSelect!);
       // Erfolgs-Feedback auf dem +-Button (DOM-API, kein innerHTML)
       _flashAddBtn(form.querySelector<HTMLButtonElement>('.quick-add__btn'));

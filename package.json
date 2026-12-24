@@ -117,7 +117,7 @@
     "test:shopping": "node test/test-shopping.js",
     "test:server-digits": "node --test test/test-server-digits.js",
     "test:shopping-ux": "node --loader ./test/test-browser-loader.mjs --test test/test-shopping-ux.js",
-    "test:quick-add-parser": "node --test test/test-quick-add-parser.js",
+    "test:quick-add-parser": "node --loader ./test/test-browser-loader.mjs --test test/test-quick-add-parser.js",
     "test:swipe-row": "node --loader ./test/test-browser-loader.mjs --test test/test-swipe-row.js",
     "pretest:swipe-row-browser": "npm run build:browser-tests",
     "test:swipe-row-browser": "node --test --test-concurrency=1 test/test-swipe-row-browser.js",

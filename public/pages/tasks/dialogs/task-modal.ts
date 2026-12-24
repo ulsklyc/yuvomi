@@ -168,6 +168,7 @@ export function wireTaskForm(panel: HTMLElement, { task = null, container = null
         titleInput: panel.querySelector<HTMLInputElement>('#task-title'),
         proposalEl: panel.querySelector<HTMLElement>('#task-quick-add-proposal'),
         focusAfterApply: panel.querySelector<HTMLElement>('#task-submit-btn'),
+        fields: ['#task-due-date', '#task-due-time'].map((sel) => panel.querySelector<HTMLElement>(sel)),
         applyResult(result) {
           const titleInput = panel.querySelector<HTMLInputElement>('#task-title');
           if (titleInput) titleInput.value = result.title;
@@ -196,7 +197,7 @@ export function wireTaskForm(panel: HTMLElement, { task = null, container = null
         e.preventDefault();
         return;
       }
-      handleFormSubmit(e, { container, onChanged });
+      return handleFormSubmit(e, { container, onChanged });
     });
 
   panel.querySelector('[data-action="delete-task"]')

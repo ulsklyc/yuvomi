@@ -242,3 +242,94 @@ test('quick-add parser avoids toISOString and external dependencies', () => {
     }
   }
 });
+
+test('en: slash dates follow the household date format', () => {
+  const at = (/** @type {boolean} */ dayFirst) => parseQuickDateTime('Fees 5/12', { locale: 'en', today: TODAY, dayFirst }).date;
+  assert.equal(at(false), '2026-05-12');
+  assert.equal(at(true), '2026-12-05');
+});
+
+test('en: sun, sat and wed are ordinary words without a preposition', () => {
+  for (const text of ['Buy sun cream', 'Cat sat on the mat', 'Wed Anna and Tom']) {
+    assert.equal(parseQuickDateTime(text, { locale: 'en', today: TODAY }).changed, false, text);
+  }
+  assert.equal(parseQuickDateTime('Picnic on sat', { locale: 'en', today: TODAY }).date, '2026-03-14');
+});
+
+/** Just enough of an element for the two wiring functions. */
+/** @returns {any} */
+function fakeElement(value = '') {
+  /** @type {Record<string, ((event: any) => unknown)[]>} */
+  const listeners = {};
+  return {
+    value,
+    hidden: false,
+    children: /** @type {unknown[]} */ ([]),
+    addEventListener(/** @type {string} */ type, /** @type {(event: any) => unknown} */ fn) { (listeners[type] ??= []).push(fn); },
+    fire(/** @type {string} */ type, event = {}) { return Promise.all((listeners[type] ?? []).map((fn) => fn(event))); },
+    replaceChildren(/** @type {unknown[]} */ ...nodes) { this.children = nodes; },
+    focus() {},
+  };
+}
+
+async function wiredProposal(/** @type {any[]} */ fields = []) {
+  /** @type {any} */ (globalThis).__locale = 'en';
+  globalThis.document = /** @type {any} */ ({ createElement: () => fakeElement() });
+  const { wireQuickAddProposal } = await import('../public/utils/quick-add/ui.ts');
+  const title = fakeElement();
+  /** @type {unknown[]} */
+  const written = [];
+  const handle = wireQuickAddProposal({
+    titleInput: title,
+    proposalEl: fakeElement(),
+    fields,
+    applyResult(result) {
+      written.push(result);
+      title.value = result.title;
+    },
+  });
+  const type = async (/** @type {string} */ text) => { title.value = text; await title.fire('input'); };
+  return { handle, type, written };
+}
+
+test('a text typed back after applying is kept as typed', async () => {
+  const { handle, type, written } = await wiredProposal();
+  await type('Tomorrow party planning');
+  assert.equal(handle.tryApplyOnSubmit(), true);
+  await type('Tomorrow party planning');
+  assert.equal(handle.tryApplyOnSubmit(), false);
+  assert.equal(written.length, 1);
+});
+
+test('a date the person set is not overwritten on save', async () => {
+  const due = fakeElement();
+  const { handle, type, written } = await wiredProposal([due]);
+  await type('Report tomorrow');
+  await due.fire('change');
+  assert.equal(handle.tryApplyOnSubmit(), false);
+  assert.equal(written.length, 0);
+});
+
+test('shopping: a split name typed back is added as typed, and "+" does not blur first', async () => {
+  const { wireQuickAdd } = await import('../public/pages/shopping/views/quick-add.ts');
+  const name = fakeElement();
+  const qty = fakeElement();
+  const button = fakeElement();
+  const form = fakeElement();
+  form.querySelector = () => button;
+  /** @type {Record<string, any>} */
+  const elements = { '#quick-add-form': form, '#item-name-input': name, '#item-qty-input': qty };
+  wireQuickAdd(/** @type {any} */ ({ querySelector: (/** @type {string} */ sel) => elements[sel] ?? null }));
+
+  let prevented = false;
+  await button.fire('mousedown', { preventDefault() { prevented = true; } });
+  assert.equal(prevented, true);
+
+  name.value = '7 Up';
+  await name.fire('blur');
+  assert.deepEqual([name.value, qty.value], ['Up', '7']);
+  name.value = '7 Up';
+  qty.value = '';
+  await name.fire('blur');
+  assert.deepEqual([name.value, qty.value], ['7 Up', '']);
+});

@@ -133,9 +133,9 @@ function stripSpans(text: string, spans: readonly Span[]): string {
 function expandPrepBefore(text: string, start: number, preps: readonly string[]): number {
   if (!preps.length) return start;
   const prefix = text.slice(0, start);
-  const re = new RegExp(`(?:^|(?<=\\s))(?:${altRe(preps)})\\s+$`, 'iu');
+  const re = new RegExp(`(^|\\s)(?:${altRe(preps)})\\s+$`, 'iu');
   const m = re.exec(prefix);
-  return m ? start - m[0].length : start;
+  return m ? start - (m[0].length - m[1].length) : start;
 }
 
 function resolveHour(
@@ -165,7 +165,12 @@ function resolveHour(
   return hour;
 }
 
-function matchDate(text: string, vocab: QuickAddLocaleVocab, today: string): { date: string; span: Span } | null {
+function matchDate(
+  text: string,
+  vocab: QuickAddLocaleVocab,
+  today: string,
+  dayFirst: boolean,
+): { date: string; span: Span } | null {
   // 1. ISO date YYYY-MM-DD
   const isoRe = /(\d{4})-(\d{2})-(\d{2})/g;
   for (const m of text.matchAll(isoRe)) {
@@ -222,8 +227,10 @@ function matchDate(text: string, vocab: QuickAddLocaleVocab, today: string): { d
     if (isWordChar(text[start - 1]) || isWordChar(text[end])) continue;
     const a = Number(m[1]);
     const b = Number(m[2]);
-    const day = vocab.numericDateOrder === 'dmy' ? a : b;
-    const month = vocab.numericDateOrder === 'dmy' ? b : a;
+    // Dotted dates are day-first; slash dates follow the household's date format.
+    const isDayFirst = vocab.numericDateOrder === 'dmy' || dayFirst;
+    const day = isDayFirst ? a : b;
+    const month = isDayFirst ? b : a;
     const year = m[3] ? Number(m[3]) : undefined;
     const date = resolveMonthDay(today, month, day, year);
     if (date) {
@@ -367,7 +374,7 @@ function matchTime(text: string, vocab: QuickAddLocaleVocab, used: readonly Span
  */
 export function parseQuickDateTime(
   raw: string | null | undefined,
-  { locale = 'de', today = todayKey() }: { locale?: string; today?: string } = {},
+  { locale = 'de', today = todayKey(), dayFirst = false }: { locale?: string; today?: string; dayFirst?: boolean } = {},
 ): QuickDateTimeResult {
   const input = String(raw ?? '').trim();
   const vocab = quickAddVocab(locale);
@@ -376,7 +383,7 @@ export function parseQuickDateTime(
   }
 
   const spans: Span[] = [];
-  const dateHit = matchDate(input, vocab, today);
+  const dateHit = matchDate(input, vocab, today, dayFirst);
   if (dateHit) spans.push(dateHit.span);
   const timeHit = matchTime(input, vocab, spans);
   if (timeHit) spans.push(timeHit.span);

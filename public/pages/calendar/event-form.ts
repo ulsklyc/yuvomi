@@ -434,6 +434,8 @@ export function wireEventForm(panel: HTMLElement, { mode, event = null, reminder
         titleInput: panel.querySelector<HTMLInputElement>('#modal-title'),
         proposalEl: panel.querySelector<HTMLElement>('#modal-quick-add-proposal'),
         focusAfterApply: panel.querySelector<HTMLElement>('#modal-save'),
+        fields: ['#modal-allday', '#modal-start-date', '#modal-allday-start', '#modal-start-time',
+          '#modal-end-date', '#modal-allday-end', '#modal-end-time'].map((sel) => panel.querySelector<HTMLElement>(sel)),
         applyResult(result) {
           const titleInput = panel.querySelector<HTMLInputElement>('#modal-title');
           if (titleInput) titleInput.value = result.title;
@@ -464,7 +466,7 @@ export function wireEventForm(panel: HTMLElement, { mode, event = null, reminder
 
   panel.querySelector('#modal-save')!.addEventListener('click', () => {
     if (quickAdd?.tryApplyOnSubmit()) return;
-    saveEvent(panel, mode, event, reminder, attachmentState);
+    return saveEvent(panel, mode, event, reminder, attachmentState);
   });
   // Pflichtfelder melden sich beim Verlassen inline statt erst beim
   // Speichern als ortloser Toast (Critique P1).
