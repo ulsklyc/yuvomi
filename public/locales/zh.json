@@ -812,6 +812,7 @@
         "importMealsPreviewSkipped": "{{count}} 件已在清单中。",
         "importMealsPreviewSkipped_one": "{{count}} 件已在清单中。",
         "importMealsPreviewSkipped_other": "{{count}} 件已在清单中。",
+        "importMealsPreviewUpdated": "已在清单中，将增加数量：{{number}} 件。",
         "importMealsEmpty": "在所选范围内未找到餐食配料。",
         "manageCategories": "管理分类",
         "categoryDeleteConfirmDetail": "该分类下的商品不会丢失，它们会移到剩下的第一个分类。原有归类会消失，最后一个分类无法删除。",

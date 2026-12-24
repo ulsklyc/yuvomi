@@ -812,6 +812,7 @@
         "importMealsPreviewSkipped": "{{count}}件はすでにリストにあります。",
         "importMealsPreviewSkipped_one": "{{count}}件はすでにリストにあります。",
         "importMealsPreviewSkipped_other": "{{count}}件はすでにリストにあります。",
+        "importMealsPreviewUpdated": "すでにリストにあり、数量が増えるもの：{{number}}件。",
         "importMealsEmpty": "選択した期間内に献立の材料が見つかりませんでした。",
         "manageCategories": "カテゴリを管理",
         "categoryDeleteConfirmDetail": "このカテゴリの品目は失われず、残っている最初のカテゴリへ移ります。振り分けは失われ、最後のカテゴリは削除できません。",

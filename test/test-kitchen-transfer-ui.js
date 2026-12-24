@@ -355,6 +355,24 @@ test('Import-Dialog im Einkauf: gehen die Rechte verloren, waehrend er offen ste
   }
 });
 
+test('#2877: the import preview says what will happen to the amounts, not that it has', async () => {
+  const stubs = /** @type {any} */ (globalThis);
+  const api = stubs.__apiStub;
+  const zuvorId = shopping.state.activeListId;
+  shopping.state.activeListId = LISTE.id;
+  stubs.__apiStub = { get: async () => ({ data: [] }), post: async () => ({ data: { transferred: 1, added: 0, updated: 1, skipped: 0, meals: 1 } }) };
+  try {
+    await withAccess(BEIDE, async () => {
+      const panel = await oeffne(() => shopping.openMealPlanImport({}), { '#shopping-import-from': '2026-09-21', '#shopping-import-to': '2026-09-27' });
+      await panel.element('#shopping-import-from').listeners.change();
+      assert.equal(panel.element('#shopping-import-preview').textContent, 'shopping.importMealsPreviewUpdated{"number":1}');
+    });
+  } finally {
+    stubs.__apiStub = api;
+    shopping.state.activeListId = zuvorId;
+  }
+});
+
 // -------------------------------------------------------------------------
 // Dialogfuss nach dem Kanon (R8 H10): [Loeschen links] ... [Abbrechen] [Primaer]
 // -------------------------------------------------------------------------

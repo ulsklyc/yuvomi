@@ -812,6 +812,7 @@
         "importMealsPreviewSkipped": "{{count}} már a listán van.",
         "importMealsPreviewSkipped_one": "{{count}} már a listán van.",
         "importMealsPreviewSkipped_other": "{{count}} már a listán van.",
+        "importMealsPreviewUpdated": "Már a listán, a mennyiség nőni fog: {{number}}.",
         "importMealsEmpty": "A kiválasztott időszakban nem találhatók étkezési hozzávalók.",
         "manageCategories": "Kategóriák kezelése",
         "categoryDeleteConfirmDetail": "A kategória tételei nem vesznek el, átkerülnek az első megmaradó kategóriába. A besorolás eltűnik, az utolsó kategóriát pedig nem lehet törölni.",

@@ -812,6 +812,7 @@
         "importMealsPreviewSkipped": "{{count}} zaten listede.",
         "importMealsPreviewSkipped_one": "{{count}} zaten listede.",
         "importMealsPreviewSkipped_other": "{{count}} zaten listede.",
+        "importMealsPreviewUpdated": "Zaten listede, miktarı artırılacak: {{number}}.",
         "importMealsEmpty": "Seçilen aralıkta yemek malzemesi bulunamadı.",
         "manageCategories": "Kategorileri yönet",
         "categoryDeleteConfirmDetail": "Bu kategorideki ürünler kaybolmaz, kalan ilk kategoriye taşınır. Atama kaybolur ve son kategori silinemez.",

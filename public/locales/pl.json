@@ -965,6 +965,7 @@
         "importMealsPreviewSkipped_few": "{{count}} są już na liście.",
         "importMealsPreviewSkipped_many": "{{count}} jest już na liście.",
         "importMealsPreviewSkipped_other": "{{count}} jest już na liście.",
+        "importMealsPreviewUpdated": "Już na liście, ilość zostanie zwiększona: {{number}}.",
         "importMealsPreviewMeals_many": "{{count}} posiłków",
         "importMealsEmpty": "Nie znaleziono składników posiłków w wybranym zakresie dat.",
         "manageCategories": "Zarządzaj kategoriami",

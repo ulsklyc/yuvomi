@@ -812,6 +812,7 @@
         "importMealsPreviewSkipped": "{{count}} står allerede på listen.",
         "importMealsPreviewSkipped_one": "{{count}} står allerede på listen.",
         "importMealsPreviewSkipped_other": "{{count}} står allerede på listen.",
+        "importMealsPreviewUpdated": "Allerede på listen, mengden økes: {{number}}.",
         "importMealsEmpty": "Ingen måltidsingredienser ble funnet i det valgte området.",
         "manageCategories": "Administrer kategorier",
         "categoryDeleteConfirmDetail": "Varer i denne kategorien går ikke tapt, de flyttes til den første gjenværende kategorien. Tildelingen forsvinner etterpå, og den siste kategorien kan ikke slettes.",

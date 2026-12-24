@@ -1010,6 +1010,7 @@
         "importMealsPreviewSkipped_few": "{{count}} موجودة بالفعل في القائمة.",
         "importMealsPreviewSkipped_many": "{{count}} موجودة بالفعل في القائمة.",
         "importMealsPreviewSkipped_other": "{{count}} موجودة بالفعل في القائمة.",
+        "importMealsPreviewUpdated": "موجودة بالفعل في القائمة، ستُزاد الكمية: {{number}}.",
         "importMealsPreviewMeals_two": "وجبتين",
         "importMealsPreviewMeals_many": "{{count}} وجبة",
         "importMealsPreview_few": "ستتم إضافة {{count}} مكونات من {{mealsText}}.",

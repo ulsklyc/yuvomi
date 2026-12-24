@@ -830,6 +830,7 @@
         "importMealsPreviewSkipped": "{{count}} ang nasa listahan na.",
         "importMealsPreviewSkipped_one": "{{count}} ang nasa listahan na.",
         "importMealsPreviewSkipped_other": "{{count}} ang nasa listahan na.",
+        "importMealsPreviewUpdated": "Nasa listahan na, dadagdagan ang dami: {{number}}.",
         "importMealsEmpty": "Walang natagpuang sangkap ng pagkain sa napiling saklaw.",
         "manageCategories": "Pamahalaan ang mga kategorya",
         "categoryDeleteConfirmDetail": "Hindi nawawala ang mga item sa kategoryang ito, lilipat sila sa unang natitirang kategorya. Wala na ang talaga pagkatapos, at hindi maaaring tanggalin ang huling kategorya.",

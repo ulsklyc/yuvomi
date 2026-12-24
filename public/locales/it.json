@@ -812,6 +812,7 @@
         "importMealsPreviewSkipped": "{{count}} sono già nella lista.",
         "importMealsPreviewSkipped_one": "{{count}} è già nella lista.",
         "importMealsPreviewSkipped_other": "{{count}} sono già nella lista.",
+        "importMealsPreviewUpdated": "Già nella lista, la quantità aumenterà: {{number}}.",
         "importMealsEmpty": "Nell'intervallo selezionato non sono stati trovati ingredienti dei pasti.",
         "manageCategories": "Gestisci categorie",
         "categoryDeleteConfirmDetail": "Gli articoli di questa categoria non vanno persi, passano alla prima categoria rimanente. L'assegnazione sparisce e l'ultima categoria non è eliminabile.",

@@ -812,6 +812,7 @@
         "importMealsPreviewSkipped": "{{count}} món đã có trong danh sách.",
         "importMealsPreviewSkipped_one": "{{count}} món đã có trong danh sách.",
         "importMealsPreviewSkipped_other": "{{count}} món đã có trong danh sách.",
+        "importMealsPreviewUpdated": "Đã có trong danh sách, số lượng sẽ tăng: {{number}}.",
         "importMealsEmpty": "Không tìm thấy nguyên liệu bữa ăn nào trong phạm vi đã chọn.",
         "manageCategories": "Quản lý danh mục",
         "categoryDeleteConfirmDetail": "Các món trong danh mục này không mất, chúng chuyển sang danh mục còn lại đầu tiên. Phần gán biến mất, và danh mục cuối cùng thì không xoá được.",

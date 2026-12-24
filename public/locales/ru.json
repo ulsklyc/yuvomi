@@ -947,6 +947,7 @@
         "importMealsPreviewSkipped_few": "{{count}} уже есть в списке.",
         "importMealsPreviewSkipped_many": "{{count}} уже есть в списке.",
         "importMealsPreviewSkipped_other": "{{count}} уже есть в списке.",
+        "importMealsPreviewUpdated": "Уже в списке, количество будет увеличено: {{number}}.",
         "importMealsPreviewMeals_many": "{{count}} приёмов пищи",
         "importMealsEmpty": "В выбранном диапазоне не найдено ингредиентов блюд.",
         "manageCategories": "Управление категориями",

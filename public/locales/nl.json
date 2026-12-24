@@ -812,6 +812,7 @@
         "importMealsPreviewSkipped": "{{count}} staan al op de lijst.",
         "importMealsPreviewSkipped_one": "{{count}} staat al op de lijst.",
         "importMealsPreviewSkipped_other": "{{count}} staan al op de lijst.",
+        "importMealsPreviewUpdated": "Al op de lijst, hoeveelheid wordt verhoogd: {{number}}.",
         "importMealsEmpty": "Er zijn geen maaltijdingrediënten gevonden in de geselecteerde periode.",
         "manageCategories": "Categorieën beheren",
         "categoryDeleteConfirmDetail": "Artikelen in deze categorie gaan niet verloren, ze verhuizen naar de eerste overgebleven categorie. De toewijzing is weg en de laatste categorie kan niet weg.",

@@ -812,6 +812,7 @@
         "importMealsPreviewSkipped": "{{count}} पहले से सूची में हैं।",
         "importMealsPreviewSkipped_one": "{{count}} पहले से सूची में है।",
         "importMealsPreviewSkipped_other": "{{count}} पहले से सूची में हैं।",
+        "importMealsPreviewUpdated": "सूची में पहले से, मात्रा बढ़ाई जाएगी: {{number}}।",
         "importMealsEmpty": "चयनित अवधि में भोजन योजना की कोई सामग्री नहीं मिली।",
         "manageCategories": "श्रेणियाँ प्रबंधित करें",
         "categoryDeleteConfirmDetail": "इस श्रेणी की वस्तुएँ खोती नहीं, वे पहली बची श्रेणी में चली जाती हैं। असाइनमेंट मिट जाती है और अंतिम श्रेणी हटाई नहीं जा सकती।",

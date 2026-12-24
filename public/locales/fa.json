@@ -830,6 +830,7 @@
         "importMealsPreviewSkipped": "{{count}} از قبل در فهرست است.",
         "importMealsPreviewSkipped_one": "{{count}} از قبل در فهرست است.",
         "importMealsPreviewSkipped_other": "{{count}} از قبل در فهرست است.",
+        "importMealsPreviewUpdated": "از قبل در فهرست، مقدار افزایش می‌یابد: {{number}}.",
         "importMealsEmpty": "هیچ ماده غذایی از برنامه غذایی در بازه انتخاب‌شده پیدا نشد.",
         "manageCategories": "مدیریت دسته‌ها",
         "categoryDeleteConfirmDetail": "اقلام این دسته از بین نمی‌روند و به نخستین دسته باقی‌مانده منتقل می‌شوند. اختصاص از بین می‌رود و آخرین دسته را نمی‌توان حذف کرد.",

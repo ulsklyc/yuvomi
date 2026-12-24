@@ -947,6 +947,7 @@
         "importMealsPreviewSkipped_few": "{{count}} вже є у списку.",
         "importMealsPreviewSkipped_many": "{{count}} вже є у списку.",
         "importMealsPreviewSkipped_other": "{{count}} вже є у списку.",
+        "importMealsPreviewUpdated": "Уже в списку, кількість буде збільшено: {{number}}.",
         "importMealsPreviewMeals_many": "{{count}} прийомів їжі",
         "importMealsEmpty": "У вибраному діапазоні не знайдено інгредієнтів страв.",
         "manageCategories": "Керувати категоріями",

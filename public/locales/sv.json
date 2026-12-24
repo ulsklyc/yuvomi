@@ -812,6 +812,7 @@
         "importMealsPreviewSkipped": "{{count}} finns redan på listan.",
         "importMealsPreviewSkipped_one": "{{count}} finns redan på listan.",
         "importMealsPreviewSkipped_other": "{{count}} finns redan på listan.",
+        "importMealsPreviewUpdated": "Redan på listan, mängden ökas: {{number}}.",
         "importMealsEmpty": "Inga måltidsingredienser hittades i det valda intervallet.",
         "manageCategories": "Hantera kategorier",
         "categoryDeleteConfirmDetail": "Varorna i kategorin går inte förlorade, de flyttas till den första kvarvarande kategorin. Kopplingen är borta, och den sista kategorin går inte att radera.",

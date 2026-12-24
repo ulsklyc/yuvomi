@@ -87,7 +87,7 @@ export function openMealPlanImport(container: HTMLElement) {
               mealsText: t('shopping.importMealsPreviewMeals', { count: meals }),
             }));
           }
-          if (updated) parts.push(t('kitchen.transferUpdated', { number: updated }));
+          if (updated) parts.push(t('shopping.importMealsPreviewUpdated', { number: updated }));
           if (skipped) parts.push(t(added || updated ? 'shopping.importMealsPreviewSkipped' : 'kitchen.transferAllPresent', { count: skipped }));
           previewEl.textContent = transferred ? parts.join(' ') : t('shopping.importMealsEmpty');
         } catch (err) {

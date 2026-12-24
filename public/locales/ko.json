@@ -830,6 +830,7 @@
         "importMealsPreviewSkipped": "{{count}}개는 이미 목록에 있습니다.",
         "importMealsPreviewSkipped_one": "{{count}}개는 이미 목록에 있습니다.",
         "importMealsPreviewSkipped_other": "{{count}}개는 이미 목록에 있습니다.",
+        "importMealsPreviewUpdated": "이미 목록에 있어 수량이 늘어남: {{number}}개.",
         "importMealsEmpty": "선택한 기간에 식단 재료가 없습니다.",
         "manageCategories": "카테고리 관리",
         "categoryDeleteConfirmDetail": "이 분류의 품목은 사라지지 않고 남아 있는 첫 번째 분류로 옮겨집니다. 분류 지정은 없어지며, 마지막 분류는 삭제할 수 없습니다.",
