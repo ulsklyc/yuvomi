@@ -57,6 +57,7 @@ import {
   isArchived, canEditTaskDefinition, catLabel, normalizeTagList,
   docMime, docHref, docIcon, formatDueDate, routineDueText, seriesDoneText, repeatsElsewhere,
 } from '/utils/task-fields.ts';
+import { routineMovesOn } from '/shared/routine.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import type { DetailAction, DetailClose, DetailHead, DetailRow, DetailSection } from '/components/detail-view.ts';
 
@@ -1264,7 +1265,9 @@ function renderTaskDetail(task: DetailTask, reminders: TaskReminders = [], ctx: 
     // FAELLIGKEIT und PERSONEN stehen seit R18 im Kopf (taskDetailHead): "Heute
     // faellig" als die eine Angabe ueber den Zeilen, die Personen als Avatare.
     { icon: 'calendar-clock', label: t('tasks.startDateLabel'), value: task.start_date ? dateText(task.start_date) : '' },
-    recurrenceRow(task.recurrence_rule, { fromCompletion: !!task.recurrence_from_completion }),
+    recurrenceRow(task.recurrence_rule, {
+      fromCompletion: task.is_routine ? !routineMovesOn(task.recurrence_rule ?? '') : !!task.recurrence_from_completion,
+    }),
     { icon: 'rotate-cw', label: t('tasks.routineToggle'), value: task.is_routine ? t('tasks.routineHint') : '' },
     // Eine Serie, deren Regel eine andere App fuehrt (#2506): abhaken nur dort,
     // die Zeile sagt warum, bevor jemand es hier versucht.

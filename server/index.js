@@ -577,11 +577,11 @@ app.use('/mcp', apiLimiter, requireAuth, trackAdmittedWrite, mcpRouter);
 // im Administrator-Router hinter requireAuth.
 app.use('/api/v1/displays', pairingRouter);
 app.use('/api/v1', requireAuth);
+// Ab hier steht die Identitaet fest: schreibende Anfragen wartet ein Restore ab (#1431).
+app.use('/api/v1', trackAdmittedWrite);
 // Routines whose turn has passed move on before anything reads or writes a task
 // (#1713). One indexed query when there is nothing to do.
 app.use('/api/v1', routineGate(() => db.get()));
-// Ab hier steht die Identitaet fest: schreibende Anfragen wartet ein Restore ab (#1431).
-app.use('/api/v1', trackAdmittedWrite);
 // System-Metadaten: authentifiziert, aber bewusst vor Guest-/Token-Scope-Gates
 // wie /version behandelt. Keine Haushaltsdaten, nur upstream Release Notes.
 app.use('/api/v1/changelog', changelogRouter);

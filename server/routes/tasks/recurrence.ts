@@ -18,7 +18,7 @@ import {
 } from '../../services/caldav-todo-outbound.js';
 import { taskReader, taskRowVisible } from '../../authorize/index.ts';
 import { daysBetweenDateKeys, householdTimeZone } from '../../utils/timezone.js';
-import { shiftRemindAt } from '../../services/routines.ts';
+import { countsFromCompletion, shiftRemindAt } from '../../services/routines.ts';
 import { loadTags, setTags } from '../../utils/task-tags.js';
 import {
   todayInHouseholdZone,
@@ -362,7 +362,7 @@ export function spawnRecurrenceFollowup(task: any) {
     anchorDate: task.due_date,
     rule: task.recurrence_rule,
     completedOn,
-    fromCompletion: !!task.recurrence_from_completion,
+    fromCompletion: countsFromCompletion(task),
   });
   if (!nextDate) return false;
 

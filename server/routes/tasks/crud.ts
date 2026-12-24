@@ -651,8 +651,7 @@ export function registerTaskCreateRoute(router: any) {
     if (isRoutine) {
       const routine = routineFields({ parent_task_id, is_recurring, recurrence_rule, due_date }, todayInHouseholdZone());
       if (!routine.ok) return res.status(400).json({ error: routine.error, code: 400, reason: routine.reason });
-      ({ due_date, recurrence_from_completion } = routine);
-      countdown = 0;
+      ({ due_date } = routine);
     }
     // Ohne expliziten Wert greift der Haushalt-Standard (#578) — aber nur für
     // Hauptaufgaben: Subtasks sind Checklisten-Punkte der Elternaufgabe und
@@ -866,8 +865,7 @@ export function registerTaskUpdateRoute(router: any) {
         external_source: task.external_source,
       }, todayInHouseholdZone());
       if (!routine.ok) return res.status(400).json({ error: routine.error, code: 400, reason: routine.reason });
-      ({ due_date, recurrence_from_completion } = routine);
-      countdown = 0;
+      ({ due_date } = routine);
     }
 
     // `status: 'archived'` aus einem Bestandsclient legt ab, statt den Status zu

@@ -45,13 +45,14 @@ export function shiftRemindAt(stored: string, days: number, zone: string): strin
 
 /**
  * The fields a routine fixes by itself, or why the task cannot be one.
- * `due_date` defaults to today; a routine never counts down on the overview.
+ * `due_date` defaults to today. The other fields stay as stored, so that the
+ * way back to an ordinary task loses nothing.
  */
 export function routineFields(task: {
   parent_task_id?: unknown; is_recurring?: unknown; recurrence_rule?: string | null;
   external_source?: string | null; due_date?: string | null;
 }, today: string):
-  | { ok: true; due_date: string; recurrence_from_completion: 0 | 1 }
+  | { ok: true; due_date: string }
   | { ok: false; error: string; reason: string } {
   if (task.parent_task_id) {
     return { ok: false, error: 'A subtask cannot be a routine.', reason: 'tasks_routine_subtask' };
@@ -62,11 +63,17 @@ export function routineFields(task: {
   if (task.external_source === 'caldav') {
     return { ok: false, error: 'A task kept in a CalDAV list cannot be a routine.', reason: 'tasks_routine_synced' };
   }
-  return {
-    ok: true,
-    due_date: task.due_date || today,
-    recurrence_from_completion: routineMovesOn(task.recurrence_rule) ? 0 : 1,
-  };
+  return { ok: true, due_date: task.due_date || today };
+}
+
+/**
+ * Where the next turn counts from. A routine follows its interval; an ordinary
+ * task follows its own switch (`recurrence_from_completion`, #658).
+ */
+export function countsFromCompletion(task: {
+  is_routine?: unknown; recurrence_rule: string; recurrence_from_completion?: unknown;
+}): boolean {
+  return task.is_routine ? !routineMovesOn(task.recurrence_rule) : !!task.recurrence_from_completion;
 }
 
 /**

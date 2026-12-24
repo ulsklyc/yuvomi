@@ -21,6 +21,8 @@ const { moveRoutinesOn, routineGate } = await import('../server/services/routine
 const { routineMovesOn, routinePeriodDays } = await import('../public/shared/routine.ts');
 const { filterTasksForCalendar } = await import('../public/pages/calendar/day-items.ts');
 const { createCalendarApp } = await import('./calendar-app.js');
+const { getCountdowns } = await import('../server/services/countdowns.js');
+const { tasksSearchSlice } = await import('../server/services/tasks-slices.ts');
 
 const moduleDatabase = get();
 const db = new Database(':memory:');
@@ -112,7 +114,7 @@ test('a routine needs an interval, is no subtask, and the choice can be undone',
   assert.equal(on.status, 200);
   assert.deepEqual(
     [on.data.is_routine, on.data.recurrence_from_completion, on.data.countdown],
-    [1, 1, 0], 'a long interval counts from completion, and a routine has no countdown',
+    [1, 0, 1], 'the stored switches stay as they were, for the way back',
   );
   const off = await call('PUT', `/tasks/${plain.data.id}`, { is_routine: 0 });
   assert.equal(off.data.is_routine, 0);
@@ -136,7 +138,6 @@ test('a task kept in a CalDAV list cannot become a routine, and a routine takes 
 test('a daily routine without a due date starts today', async () => {
   const made = await call('POST', '/tasks', { title: 'Feed the dog', is_recurring: 1, recurrence_rule: 'FREQ=DAILY', is_routine: 1 });
   assert.equal(made.data.due_date, day());
-  assert.equal(made.data.recurrence_from_completion, 0);
 });
 
 test('a missed turn moves on without a row or a history entry, reminders and checklist with it', async () => {
@@ -240,6 +241,90 @@ test('a private routine stays private, its history too', async () => {
   const next = db.prepare('SELECT id FROM tasks WHERE recurrence_origin_id = ?').get(id);
   assert.equal((await call('GET', `/tasks/${next.id}`, undefined, BEN)).status, 404);
   assert.ok(!(await call('GET', '/tasks', undefined, BEN)).data.some((task) => task.title === 'Secret'));
+});
+
+test('turning a task into a routine and back loses no setting, reminder, sub-step or history', async () => {
+  for (const [rule, fromCompletion] of [['FREQ=DAILY', 1], ['FREQ=MONTHLY', 0]]) {
+    const made = await call('POST', '/tasks', {
+      title: `Back and forth ${rule}`, is_recurring: 1, recurrence_rule: rule, due_date: day(1),
+      recurrence_from_completion: fromCompletion, countdown: 1, points: 3,
+    });
+    const id = made.data.id;
+    const sub = await call('POST', '/tasks', { title: 'Step', parent_task_id: id });
+    db.prepare("UPDATE tasks SET status = 'done' WHERE id = ?").run(sub.data.id);
+    db.prepare("INSERT INTO reminders (entity_type, entity_id, remind_at, created_by) VALUES ('task', ?, ?, ?)")
+      .run(id, `${day(1)}T18:00:00`, ALICE);
+    const before = [row(id), row(sub.data.id), db.prepare("SELECT * FROM reminders WHERE entity_type = 'task' AND entity_id = ?").all(id)];
+
+    assert.equal((await call('PUT', `/tasks/${id}`, { is_routine: 1 })).status, 200);
+    assert.equal((await call('PUT', `/tasks/${id}`, { is_routine: 0 })).status, 200);
+
+    const after = [row(id), row(sub.data.id), db.prepare("SELECT * FROM reminders WHERE entity_type = 'task' AND entity_id = ?").all(id)];
+    const bare = (rows) => JSON.parse(JSON.stringify(rows, (key, value) => (key === 'updated_at' ? undefined : value)));
+    assert.deepEqual(bare(after), bare(before), rule);
+  }
+});
+
+test('the interval, not the stored switch, decides where a routine counts its next turn from', async () => {
+  const id = await routine('Short, was from completion', 'FREQ=DAILY;INTERVAL=3', 0, { recurrence_from_completion: 1 });
+  db.prepare('UPDATE tasks SET due_date = ? WHERE id = ?').run(day(2), id);
+  assert.equal((await call('PATCH', `/tasks/${id}/status`, { status: 'done' })).data.next_due_date, day(5));
+});
+
+test('a routine never counts down, and counts down again once it is ordinary', async () => {
+  const made = await call('POST', '/tasks', { title: 'Countdown', is_recurring: 1, recurrence_rule: 'FREQ=MONTHLY', due_date: day(3), countdown: 1 });
+  const counting = () => getCountdowns(db, { userId: ALICE, todayKey: day() }).items.some((item) => item.id === made.data.id && item.source === 'task');
+  assert.equal(counting(), true);
+  await call('PUT', `/tasks/${made.data.id}`, { is_routine: 1 });
+  assert.equal(counting(), false);
+  await call('PUT', `/tasks/${made.data.id}`, { is_routine: 0 });
+  assert.equal(counting(), true);
+});
+
+test('the list and the board leave routines out, their own view holds only them', async () => {
+  const { state } = await import('../public/pages/tasks/state.ts');
+  const { filteredTasks, taskQuery } = await import('../public/pages/tasks/data.ts');
+  state.tasks = [
+    { id: 1, title: 'Ordinary', status: 'open', is_routine: 0 },
+    { id: 2, title: 'Routine', status: 'open', is_routine: 1 },
+    { id: 3, title: 'Done routine', status: 'done', is_routine: 1 },
+  ];
+  const ids = (mode) => { state.viewMode = mode; return filteredTasks().map((task) => task.id); };
+  assert.deepEqual(ids('list'), [1]);
+  assert.deepEqual(ids('kanban'), [1]);
+  assert.deepEqual(ids('routines'), [2]);
+  assert.match(taskQuery(), /include_future=1/);
+  assert.doesNotMatch(taskQuery(), /status=/);
+  state.viewMode = 'list';
+});
+
+test('search still finds a routine, and only for who may see it', async () => {
+  await routine('Zebrafish feeding', 'FREQ=DAILY');
+  await routine('Zebrafish secret', 'FREQ=DAILY', 0, { visibility: 'private' });
+  const titles = (userId) => tasksSearchSlice(db, { userId }, { text: 'Zebrafish', match: '"Zebrafish"*' })
+    .map((hit) => hit.title).sort();
+  assert.deepEqual(titles(ALICE), ['Zebrafish feeding', 'Zebrafish secret']);
+  assert.deepEqual(titles(BEN), ['Zebrafish feeding']);
+});
+
+test('a recurring task from before the migration stays an ordinary task', () => {
+  const old = new Database(':memory:');
+  old.pragma('foreign_keys = ON');
+  old.exec(`CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, description TEXT NOT NULL,
+    applied_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')))`);
+  const apply = (migration) => {
+    if (typeof migration.up === 'function') migration.up(old);
+    else old.exec(migration.up);
+    if (typeof migration.afterUp === 'function') migration.afterUp(old);
+  };
+  MIGRATIONS.filter((m) => m.version < 301).forEach(apply);
+  old.prepare("INSERT INTO users (username, display_name, password_hash, avatar_color, role) VALUES ('a', 'a', 'h', '#007AFF', 'admin')").run();
+  old.prepare(`INSERT INTO tasks (title, created_by, is_recurring, recurrence_rule, due_date)
+    VALUES ('Old', 1, 1, 'FREQ=DAILY', '2020-01-01')`).run();
+  MIGRATIONS.filter((m) => m.version >= 301).forEach(apply);
+  assert.equal(moveRoutinesOn(old, day()), 0);
+  assert.deepEqual(old.prepare('SELECT is_routine, due_date FROM tasks').get(), { is_routine: 0, due_date: '2020-01-01' });
+  old.close();
 });
 
 test('the calendar shows the recurring task and not the routine', () => {
