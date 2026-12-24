@@ -67,7 +67,7 @@ function renewalForecast() {
   return months.map((row) => ({ ...row, amount: Number(row.amount.toFixed(2)) }));
 }
 
-// KEINE geteilte Chart-Geometrie (utils/chart.js), und das ist Absicht: die
+// KEINE geteilte Chart-Geometrie (utils/chart.ts), und das ist Absicht: die
 // traegt einen 40px-Gutter fuer eine Werteachse, und diese Flaeche hat keine.
 // Sie ist 72px flach, beschriftet alle sechs Monate statt drei Marken und liegt
 // damit naeher an der Sparkline der Kennzahlkarte als am Trend-Chart. Eine

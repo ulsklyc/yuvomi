@@ -7,15 +7,15 @@ import { api } from '/api.js';
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { draw, foreign } from '/utils/lit-draw.ts';
-import { scheduleUndoableDelete } from '/utils/ux.js';
+import { scheduleUndoableDelete } from '/utils/undo-delete.ts';
 import { todayKey } from '/shared/date.ts';
-import { installPopoverMenus } from '/utils/popover-menu.js';
-import { personSwitcherMarkup } from '/utils/health-person-switcher.js';
-import { attachSegmentIndicator } from '/utils/segment-indicator.js';
-import { computeVitalSeries, VITAL_METRICS } from '/utils/health-vitals.js';
-import { withChosenPeople } from '/utils/people-picker.js';
-import { periodStepperHtml } from '/utils/period-stepper.js';
-import { pickHealthPerson, readHealthPerson } from '/utils/health-person.js';
+import { installPopoverMenus } from '/utils/popover-menu.ts';
+import { personSwitcherMarkup } from '/utils/health-person-switcher.ts';
+import { attachSegmentIndicator } from '/utils/segment-indicator.ts';
+import { computeVitalSeries, VITAL_METRICS } from '/utils/health-vitals.ts';
+import { withChosenPeople } from '/utils/people-picker.ts';
+import { periodStepperHtml } from '/utils/period-stepper.ts';
+import { pickHealthPerson, readHealthPerson } from '/utils/health-person.ts';
 import { healthState } from '../state.ts';
 import type { AreaState, HealthMember, HealthUser } from '../types.ts';
 import { areaLoadingMarkup, mountAreaLoadError } from '../common.ts';
@@ -98,7 +98,7 @@ async function loadVitals() {
 /** Der eine Zeitraum-Stepper der Vitalwerte (R24 G5 P2-6): blaettert Kacheln und Diagramm. */
 function vitalStepperMarkup() {
   const series = computeVitalSeries(vitals.rows, { type: vitals.selectedType || VITAL_METRICS[0].type, range: vitals.range as VitalRange, anchor: vitals.anchor }) as unknown as VitalSeries;
-  // Markup und Reihenfolge aus dem EINEN Baustein (utils/period-stepper.js).
+  // Markup und Reihenfolge aus dem EINEN Baustein (utils/period-stepper.ts).
   return html`
       <div class="health-vitals__stepper">${foreign(periodStepperHtml({
         prev: { label: t('health.vitals.prevPeriod'), attrs: { 'data-step': '-1' } },

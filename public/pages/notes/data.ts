@@ -5,7 +5,7 @@
  */
 
 import { api } from '/api.js';
-import { isAlreadyDeleted } from '/utils/friendly-error.js';
+import { isAlreadyDeleted } from '/utils/friendly-error.ts';
 import { state } from './state.ts';
 import { hostedHere } from './common.ts';
 import { renderNotesAndFilters } from './views/grid.ts';

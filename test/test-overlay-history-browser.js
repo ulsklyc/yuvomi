@@ -7,7 +7,7 @@
  *
  * ANLASS (04.10.2026). In der Tages-, Wochen- und Monatsansicht ist die
  * Leseansicht eines Termins am Desktop ein Popover mit eigenem Eintrag im
- * Register (`components/detail-view.js`). "Bearbeiten" schliesst es und
+ * Register (`components/detail-view.ts`). "Bearbeiten" schliesst es und
  * oeffnet das Formular erst, wenn die Erinnerungen da sind; "Loeschen" wartet
  * das Schliessen ab und fragt bei einer Serie dann nach der Reichweite.
  * Zwischen Abmelden und Anmelden liegt ein Tick - der Abgleich in
@@ -34,6 +34,7 @@ import assert from 'node:assert/strict';
 import { startHarness, openPage, gotoRoute, clickPastDeadTime } from './document-guards-harness.js';
 
 let harness;
+/** @type {import('puppeteer').Page} */
 let page;
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -131,7 +132,7 @@ async function openOccurrence() {
   );
   const start = await measure();
   assert.equal(start.path, '/calendar');
-  await chip.asElement().click();
+  await /** @type {import('puppeteer').ElementHandle<Element>} */ (chip.asElement()).click();
   await page.waitForSelector('#detail-view-popover', { timeout: 8000 });
   const opened = await measure();
   assert.equal(opened.marker, true, 'Vorbedingung: die Leseansicht haelt den Marker');
@@ -159,6 +160,25 @@ async function reachScopeDialog(action) {
   assert.equal(dialog.path, '/calendar');
 }
 
+/**
+ * Der Router hat die Seite davor gezeichnet. NUR HIER wird gewartet: die Adresse wechselt
+ * sofort, das Zeichnen kommt danach, unter Last spaeter als jede feste Pause. Adresse und
+ * Marker prueft der Aufrufer VORHER und ohne Warten - ein Schritt zu viel fiele sonst nicht auf.
+ * @param {string} path
+ * @param {{ timeout?: number }} [options]
+ */
+async function routerDrew(path, { timeout = 15000 } = {}) {
+  const drawn = () => page.waitForFunction(
+    (/** @type {string} */ p) => location.pathname === p && !document.querySelector('#cal-body'), { timeout }, path);
+  await drawn().catch(async (/** @type {Error} */ err) => {
+    const now = await page.evaluate(() => {
+      const { __historyLog: log } = /** @type {{ __historyLog: string[] }} */ (/** @type {unknown} */ (window));
+      return `Adresse ${location.pathname}, Kalender ${document.querySelector('#cal-body') ? 'steht noch' : 'ist weg'} (${log.join(' | ')})`;
+    });
+    assert.fail(`der Router hat ${path} nach ${timeout} ms nicht gezeichnet: ${now} - ${err.message}`);
+  });
+}
+
 /** Nach dem letzten Dialog: auf der Seite, ohne Marker, und EIN Zurueck fuehrt auf die Seite davor. */
 async function assertBackOnThePage(start) {
   const end = await measure();
@@ -171,7 +191,7 @@ async function assertBackOnThePage(start) {
   await page.evaluate(() => history.back());
   const before = await measure();
   assert.equal(before.path, '/tasks', `ein Zurueck danach fuehrt auf die Seite davor - nicht daran vorbei (${before.log})`);
-  assert.equal(before.calendar, false, 'und der Router hat sie gezeichnet');
+  await routerDrew('/tasks');
 }
 
 for (const action of ['edit', 'delete']) {

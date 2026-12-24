@@ -11,7 +11,8 @@
  *          them (#2602), and never through a channel the household shares
  *          (#2598).
  * Dependencies: server/utils/db-job.ts, push.js, notification-channels.js, channel-delivery.js,
- *               household-modules.js, server/authorize/, utils/timezone.js.
+ *               household-modules.js, server/authorize/, utils/timezone.js,
+ *               public/shared/medication-end.ts.
  */
 import { runDbJob } from '../utils/db-job.ts';
 import { createLogger } from '../logger.js';
@@ -21,6 +22,7 @@ import { defaultProviders, sendToChannel } from './channel-delivery.js';
 import { householdDisabledModules } from './household-modules.js';
 import { actorForUser, authorize, caregiversOf } from '../authorize/index.ts';
 import { resolveHouseholdLocale, translate } from '../utils/i18n.js';
+import { medicationEndedOn } from '../../public/shared/medication-end.ts';
 import { householdTimeZone, utcToWall } from '../utils/timezone.js';
 
 const log = createLogger('MedicationScheduler');
@@ -129,7 +131,8 @@ export async function processDueMedications(database, {
   const { dateKey, time: nowTime } = householdWallClock(database, now);
 
   const schedules = database.prepare(`
-    SELECT s.*, m.user_id AS owner_id, m.name AS med_name, u.display_name AS owner_name
+    SELECT s.*, m.user_id AS owner_id, m.name AS med_name, m.end_date AS med_end_date,
+           u.display_name AS owner_name
     FROM medication_schedules s
     JOIN medications m ON m.id = s.medication_id
     JOIN users u ON u.id = m.user_id
@@ -147,6 +150,8 @@ export async function processDueMedications(database, {
   const newlyDue = [];
 
   for (const s of schedules) {
+    // After the last day of intake the course creates no dose (#1942).
+    if (medicationEndedOn({ end_date: s.med_end_date }, dateKey)) continue;
     if (!scheduleDueOnDate(s, dateKey)) continue;
     if (s.time_of_day > nowTime) continue; // not due yet today
     const scheduledAt = `${dateKey}T${s.time_of_day}`;

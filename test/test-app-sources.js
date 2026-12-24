@@ -11,11 +11,12 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FLOOR, appSourceAsJs, appSourceDirs, appSources, readAppSource } from './app-sources.js';
 import { tempDir } from './tmp-dir.js';
+import { readFileSync } from './read-source.js';
 
 const REPO = fileURLToPath(new URL('..', import.meta.url));
 
@@ -57,7 +58,7 @@ test('each floor stands close to the tree and bites', () => {
 });
 
 test('the directories are derived, and a new folder is among them', () => {
-  assert.deepEqual(appSourceDirs('settings'), ['settings', 'settings/pages', 'settings/shell']);
+  assert.deepEqual(appSourceDirs('settings'), ['settings', 'settings/pages', 'settings/pages/modules-active', 'settings/pages/modules-calendar', 'settings/pages/modules-navigation', 'settings/pages/personal-account', 'settings/pages/personal-appearance', 'settings/pages/sync-calendar', 'settings/shell']);
 });
 
 test('TypeScript without its types keeps every line where it was', () => {
@@ -185,6 +186,7 @@ const EXEMPT = {
   'test/page-golden-pages.js': [1, 'loads the page specs in test/page-golden/, which stay JavaScript'],
   'test/serve-public.js': [1, 'reads the lit-html package in node_modules'],
   'test/test-browser-specifiers.js': [1, 'lists the suites in test/, which stay JavaScript'],
+  'test/test-css-parts.js': [1, 'lists the suites and helpers in test/'],
   'test/test-docs-landing.js': [1, 'walks server/, with .ts'],
   'test/test-frontend-audit.js': [1, 'lists tools/installer/, with .ts and .html, next to appSources()'],
   'test/test-language-lists.js': [1, 'walks server/, public/ and tools/ in one go, with .ts'],

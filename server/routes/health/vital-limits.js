@@ -10,7 +10,7 @@
  * keine echte, wenn auch dramatische Messung abgewiesen wird (ein Neugeborenes,
  * eine Unterkuehlung, eine entgleiste Diabetes-Einstellung). Was nur
  * ungewoehnlich ist, meldet das Formular als weichen Hinweis
- * (public/utils/health-vitals.js, VITAL_SOFT_RANGES) - gespeichert wird es.
+ * (public/utils/health-vitals.ts, VITAL_SOFT_RANGES) - gespeichert wird es.
  *
  * Belege fuer die Raender, je Zeile:
  *   - Blutdruck: systolisch 40-300, diastolisch 20-200 mmHg. Gemessene

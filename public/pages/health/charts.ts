@@ -7,7 +7,7 @@ import { formatMonthYear } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
 import { nothing } from 'lit-html';
 import { CHART, chartGridMarkup, chartXLabelsMarkup } from '/utils/chart.ts';
-import { splitDuration } from '/utils/health-vitals.js';
+import { splitDuration } from '/utils/health-vitals.ts';
 import { fmtNum, type VitalMetric } from './format.ts';
 import type { VitalRow } from './types.ts';
 
@@ -49,7 +49,7 @@ export interface VitalSeriesMark extends ChannelValues {
   max?: ChannelValues;
 }
 
-/** Die Serie einer Messart, wie `computeVitalSeries` (utils/health-vitals.js) sie liefert. */
+/** Die Serie einer Messart, wie `computeVitalSeries` (utils/health-vitals.ts) sie liefert. */
 export interface VitalSeries {
   type: string;
   range: string;

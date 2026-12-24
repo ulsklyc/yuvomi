@@ -1,5 +1,5 @@
 /**
- * applyModuleColorOverrides — shared between router.js (on login/session-start)
+ * applyModuleColorOverrides — shared between shell/router/session-sync.ts (on login/session-start)
  * and the personal-appearance settings page (immediate preview on colour change).
  *
  * Injects or updates a <style id="module-color-overrides"> block in <head>

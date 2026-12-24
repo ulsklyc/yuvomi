@@ -3,8 +3,8 @@
  */
 
 import { closeModal, captureModalContext } from '/components/modal.js';
-import { errorSentence, isGone } from '/utils/friendly-error.js';
-import { showToast } from '/utils/toast-show.js';
+import { errorSentence, isGone } from '/utils/friendly-error.ts';
+import { showToast } from '/utils/toast-show.ts';
 import { shopState, state } from './state.ts';
 import { refreshQuickAddChoices, refreshItemDialogChoices } from './choices.ts';
 import { loadCategories, loadStores } from './data.ts';

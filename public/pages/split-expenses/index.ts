@@ -9,8 +9,8 @@
 import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { draw, foreign } from '/utils/lit-draw.ts';
-import { installPopoverMenus } from '/utils/popover-menu.js';
-import { renderSkeletonList } from '/utils/skeleton.js';
+import { installPopoverMenus } from '/utils/popover-menu.ts';
+import { renderSkeletonList } from '/utils/skeleton.ts';
 import { metricGlanceSkeletonHtml, metricCardsSkeletonHtml } from '/utils/metric-glance.ts';
 import { state, splitState, splitHooks } from './state.ts';
 import { readOnly } from './common.ts';

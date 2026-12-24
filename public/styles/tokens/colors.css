@@ -1,0 +1,1189 @@
+/* Part of tokens.css, which lists the parts in cascade order. */
+@layer legacy {
+
+:root {
+  /* DAS FARBSCHEMA GEHT MIT DEN TOKENS (#2022). Was der Browser selbst malt -
+   * die offene Liste einer Auswahl, Scrollbalken, Datums- und Zeitwaehler,
+   * Fuellungen ohne eigene Farbe - fragt nicht nach den Tokens, sondern nach
+   * `color-scheme`. Ohne die Angabe blieb das alles hell, auch im Dark: Chrome
+   * unter Windows malte die offene Liste der randlosen Zeilen-Auswahl weiss,
+   * waehrend ihre Optionen die helle Dark-Schrift erbten. Beide Dark-Bloecke
+   * unten setzen `dark`, genau dort, wo auch die Dark-Werte greifen - also nie
+   * ein dunkles Schema unter hellen Tokens (data-theme="light" am dunklen
+   * System) und auf Papier nie (beide stehen unter `@media screen`). */
+  color-scheme: light;
+
+  /* --------------------------------------------------------
+   * 1. Farben - Neutral-Skala
+   *    Yuvomis WARME Neutral-Rampe. Private --_neutral-* für
+   *    Dark-Mode-Überschreibungen; öffentliche --neutral-* sind die stabile API.
+   *
+   * WARUM WARM, UND WARUM DAS EINE KORREKTUR IST (2026-08-10).
+   * Bis v2.1.0 stand hier Apples kuehle System-Grau-Rampe (#F2F2F7 systemGray6
+   * hell, #0A0A0C dunkel). Sie war der Preis dafuer, den Plattform-Kanon
+   * woertlich zu nehmen - und sie war die eine Uebernahme, die Yuvomi nicht
+   * gutgetan hat: die App stand ab da auf Apples Buehne statt auf ihrer
+   * eigenen. Die Rampe ist deshalb warm zurueckgeholt (Hue ~40°, Chroma
+   * niedrig), die STRUKTUR aber unveraendert: Grouped-Grund plus Surface,
+   * dieselben Stufen, dieselben Rollen.
+   *
+   * DIE LUMINANZ IST GEHALTEN, NICHT GESCHAETZT. Der neue Grund #F5F3ED liegt
+   * bei L=0.8962, der alte #F2F2F7 bei L=0.8910 - 0,6 % HELLER. Damit kann
+   * kein dokumentierter AA-Wert der App durch den Tausch fallen; alle
+   * Text/Grund-Kontraste steigen minimal. Das war die Bedingung, unter der die
+   * Rampe ueberhaupt tauschbar war: die Pro-Hintergrund-Regel misst gegen den
+   * REALEN Grund, und sieben Modultoene liegen bei 4,55:1 - ein dunklerer
+   * Grund haette sie unter AA gezogen.
+   * -------------------------------------------------------- */
+  --_neutral-50:  #FBFAF7;
+  --neutral-50:   var(--_neutral-50);
+  --_neutral-100: #F5F3ED;   /* Grouped Background — warmes Papier, L=0.8962 */
+  --neutral-100:  var(--_neutral-100);
+  --_neutral-150: #EDEAE3;   /* Inset-Well — 1.20:1 unter Weiß */
+  --neutral-150:  var(--_neutral-150);
+  --_neutral-200: #E4E0D7;
+  --neutral-200:  var(--_neutral-200);
+  --_neutral-250: #D9D4C9;
+  --neutral-250:  var(--_neutral-250);
+  --_neutral-300: #CFC9BC;
+  --neutral-300:  var(--_neutral-300);
+  --_neutral-400: #AEAAA0;
+  --neutral-400:  var(--_neutral-400);
+  --_neutral-500: #8C8880;
+  --neutral-500:  var(--_neutral-500);
+  --_neutral-600: #63615B;   /* WCAG AA: 6.19:1 auf weiß, 5.58:1 auf --color-bg */
+  --neutral-600:  var(--_neutral-600);
+  --_neutral-700: #4A4741;
+  --neutral-700:  var(--_neutral-700);
+  --_neutral-800: #2D2A25;
+  --neutral-800:  var(--_neutral-800);
+  --_neutral-900: #1D1B17;   /* Label — 17.3:1 auf weiß */
+  --neutral-900:  var(--_neutral-900);
+  --_neutral-950: #0E0D0B;
+  --neutral-950:  var(--_neutral-950);
+
+  /* Semantische Aliase (abwärtskompatibel) */
+  --color-bg:             var(--neutral-100);
+  --_color-surface:       #FFFFFF;
+  --color-surface:        var(--_color-surface);
+  /* surface-2: recessed/vertieft (dunkler als bg in dark mode — kein Elevations-Token) */
+  --color-surface-2:      var(--neutral-50);
+  --_color-surface-3:     var(--_neutral-150);
+  --color-surface-3:      var(--_color-surface-3);
+  /* DIE KANTE EINES EINGABEFELDS HAT EIN EIGENES TOKEN (Entscheidung Ulas,
+   * 2026-09-15, #1230 - Option A). Bis dahin zogen Felder ihre Ruhekante aus
+   * --color-border, derselben Stufe wie jede Karten- und Gruppenkante, und
+   * lagen gerendert bei 1,19 bis 1,47:1 in beiden Themes - unter den 3:1, die
+   * WCAG 1.4.11 fuer die Grenze eines Bedienelements verlangt (die Entscheidung
+   * vom 2026-07-30 hatte das bewusst offen gelassen).
+   *
+   * --color-border-control ist die vorhandene Rampenstufe --neutral-500 und
+   * haelt 3:1 auf jedem Grund, auf dem ein Feld gemessen stand: light 3,53 auf
+   * Weiss, 3,38 auf -raised, 3,18 auf der Buehne; dark 4,51 auf -surface, 3,86
+   * auf -raised, 5,46 auf der Buehne (die Dark-Bloecke setzen --_neutral-500,
+   * das Token zieht mit). Die knappere Alternative (#938E85 / #7A746B) fiel auf
+   * der hellen Buehne auf 2,93 und auf dem dunklen -raised auf 2,71.
+   *
+   * NUR FELDKANTEN (input, select, textarea, .input, .form-input, Such-Huellen).
+   * Trennlinien, Karten- und Gruppenkanten behalten --color-border - sie global
+   * anzuheben haette jede Kartenkante der App mitgehaertet. Der Fokusrand bleibt
+   * der Akzent. Guard: test-frontend-audit.js, "Feldkanten tragen
+   * --color-border-control". */
+  --color-border:         var(--neutral-200);
+  --color-border-subtle:  var(--neutral-150);
+  --color-border-strong:  var(--neutral-300);  /* kräftigere Trennlinie (Hover, betonte Rahmen) */
+  --color-border-control: var(--neutral-500);  /* Ruhekante von Eingabefeldern, 3:1 (WCAG 1.4.11) */
+  /* DIE BAHN EINES AUSGESCHALTETEN SCHALTERS (#1572). Die `.toggle`-Bahn stand
+   * auf --neutral-300 und lag gerendert bei 1,65:1 auf Weiss und 1,46:1 auf
+   * dem dunklen -raised - ein Schalter, der aus war, verschwand in seiner
+   * Zeile. WCAG 1.4.11 verlangt fuer die Grenze eines Bedienelements 3:1.
+   *
+   * Die Bahn selbst traegt die Grenze, keine zusaetzliche Kante: die Form
+   * bleibt Apples randlose Kapsel, und der Knopf (--color-surface) steht auf
+   * der dunkleren Bahn mit demselben Abstand, der Zustand bleibt also auch am
+   * Knopf ablesbar. Light liegt eine Spur unter --neutral-500, weil die
+   * Schalterzeile im Hover auf --color-surface-hover wechselt und die
+   * Rampenstufe dort 2,94 truege; #88847C haelt 3,72 auf Weiss, 3,36 auf der
+   * Buehne, 3,10 auf dem Hover. Dark ist die Rampenstufe --_neutral-500:
+   * 4,51 auf -surface, 3,86 auf -raised und dem Hover, 3,25 auf dem Hover
+   * der erhoehten Flaeche. Guard: test-frontend-audit.js, "die ausgeschaltete
+   * Schalterbahn haelt 3:1". Der Installer traegt dieselben Werte inline. */
+  --_color-switch-off:    #88847C;
+  --color-switch-off:     var(--_color-switch-off);
+  /* DER KNOPF IST HELL, IN BEIDEN THEMES (R18). Er trug --color-surface und
+   * war damit im Dark ein dunkler Punkt (#2B2825) auf heller Bahn - der
+   * Schalter las sich invertiert, und sein Glanz (--glass-inset-thumb) lag auf
+   * Kohle. Ein Knopf ist kein Stueck Flaeche, das mit dem Theme kippt: Weiss,
+   * immer. Gegen die Aus-Bahn 3,72:1 hell und 3,25:1 dunkel. Die An-Bahn
+   * traegt die FLAECHEN-Rolle der Stimme (--color-btn-primary, dieselbe wie
+   * der Primaerknopf, weil beide Weiss tragen): 6,06:1 hell, 5,70:1 dunkel.
+   * Der Text-Akzent (dunkel #A78BFA) truege den weissen Knopf nur mit 2,72. */
+  --color-switch-knob:    #FFFFFF;
+  /* ZURUECKGENOMMEN IST EIN MUSTER, KEINE DECKUNG (#1230, Entscheidung Ulas
+   * 2026-09-15). Erledigte und abgelegte Aufgaben, archivierte Konten,
+   * pausierte und abgeschlossene Abos, inaktive Medikamente und Praemien,
+   * archivierte Abfallarten und bereits importierte Zeilen nahmen sich ueber
+   * `opacity: 0.55` bis `0.78` zurueck. Die Deckung multipliziert den Kontrast
+   * JEDES Textes mit herunter, Badges und Avatar-Initialen eingeschlossen:
+   * gerendert 1,65 bis 3,86:1 light, 2,40 bis 4,23:1 dark.
+   *
+   * Die drei Rollen stattdessen: die Flaeche sinkt auf die vertiefte Stufe,
+   * die Kante wird die ruhigste, der Sekundaertext geht eine Stufe leiser.
+   * Titel bleiben secondary, Badges, Prioritaets-Chips und Initialen voll -
+   * sie tragen die Aussage des Zustands. Alle Werte sind Aliase: die
+   * Dark-Bloecke setzen die Stufen darunter, das Muster zieht mit. Guard:
+   * test-frontend-audit.js, "zurueckgenommene Karten und Zeilen". */
+  --color-surface-receded: var(--color-surface-2);
+  --color-border-receded:  var(--color-border-subtle);
+  --color-text-receded:    var(--color-text-tertiary);   /* 5,39 / 7,71:1 auf --color-surface-receded */
+  --color-text-primary:   var(--neutral-900);
+  --color-text-secondary: var(--neutral-600);  /* WCAG AA: 6.19:1 auf weiß, 5.58:1 auf --color-bg - dieselben Werte wie an --_neutral-600 oben; hier standen die der alten kühlen Rampe (5.75 / 5.2) */
+  /* WARM STATT KUEHL (Dark-Kur 2026-08-17, gilt fuer BEIDE Themes). #68686F
+   * stand bei Hue 291 (Lab) - ein kuehl-violetter Rest der abgeloesten
+   * Apple-Rampe, waehrend jede andere Neutralstufe bei Hue 74-97 laeuft. Der
+   * Placeholder war damit die eine kalte Stimme auf dem warmen Papier. Der
+   * neue Wert haelt dieselben Zusagen mit Luft: 5.63 auf Weiss (vorher 5.53),
+   * 5.07 auf --color-bg (vorher 4.98), 4.69 auf dem Well (vorher 4.60). */
+  --_color-text-tertiary: #6B675F;
+  --color-text-tertiary:  var(--_color-text-tertiary);  /* WCAG AA: ≥4.6:1 auf --color-bg, ≥5.2:1 auf weiß */
+  --color-text-quaternary: var(--neutral-500);  /* nur dekorativ (z.B. Kbd-Hint), nie für Fließtext */
+  /* NUR für wirklich Deaktiviertes. Der Wert trägt auf KEINER Fläche der App
+     3:1 (gemessen 1.36 bis 2.17) - das ist beabsichtigt, denn WCAG 1.4.3 und
+     1.4.11 nehmen Deaktiviertes aus. Ein bedienbares Element darf ihn deshalb
+     nie tragen, auch wenn es zurückgenommen aussehen soll; dafür ist
+     --color-text-tertiary da (4.86 bis 6.90 auf allen Flächen beider Themes,
+     und gegen --color-text-primary mit 12 bis 17 immer noch sichtbar leiser).
+     Die Unterscheidung galt zuerst nur für den Placeholder (Zeile darunter) und
+     hatte für ICONS keinen Guard: vier Icon-Knöpfe der Küche und der
+     Einkaufsliste standen bis Sonde 14 auf `disabled`, obwohl jeder von ihnen
+     klickbar war. Sieht-deaktiviert-aus ist kein Zustand, sondern eine Farbe. */
+  --color-text-disabled:  var(--neutral-300);
+  /* Placeholder-Führungstext: folgt --color-text-tertiary (gethemt, WCAG AA in Light
+     UND Dark) — NICHT --color-text-disabled verwenden. */
+  --color-text-placeholder: var(--color-text-tertiary);
+  --color-text-on-accent: #ffffff;  /* Weißer Text auf farbigen Hintergründen */
+  --color-ink-on-bright:  #000000;  /* Maximalkontrast auf frei wählbaren hellen Flächen */
+
+  /* Tinte für VIVIDE Füllungen (Akzent/Semantik/Modul), die im Dark Mode auf helle
+   * Töne kippen. Light: weiß auf dunkler Füllung. Dark: dunkle Tinte auf heller Füllung. */
+  --_color-ink-on-vivid: #ffffff;
+  --color-ink-on-vivid:  var(--_color-ink-on-vivid);
+
+  /* Elevation-Stufen für interaktive Listen-Elemente (More-Sheet, Search) */
+  --_color-surface-elevated: var(--_neutral-50);
+  --color-surface-elevated:  var(--_color-surface-elevated);
+  --_color-surface-hover:    var(--_neutral-150);
+  --color-surface-hover:     var(--_color-surface-hover);
+  /* HOVER FUER ERHOEHTE FLAECHEN, und warum es ihn braucht. `--color-surface-hover`
+   * ist der Schritt von `--color-surface` aus; ein Element, das im Ruhezustand
+   * schon `--color-surface-elevated` traegt (Suchfeld im Mehr-Blatt,
+   * Suchbereich-Chip, Wieder-einblenden-Chip des Dashboards), landete damit im
+   * Dark auf seiner EIGENEN Farbe - der Hover war dort unsichtbar, gemessen
+   * 1:1. Dass es vorher trotzdem ging, war Zufall: der alte Dark-Wert sprang
+   * zwei Rampenstufen und traf so gerade noch ueber die erhoehte Flaeche.
+   * Diese Stufe ist also nicht neu, sie war nur nie benannt. Im Light faellt
+   * sie mit `--color-surface-hover` zusammen, weil die helle Rampe dort dicht
+   * liegt - das ist kein Versehen, sondern die Rampe. */
+  --_color-surface-elevated-hover: var(--_neutral-150);
+  --color-surface-elevated-hover:  var(--_color-surface-elevated-hover);
+  /* Surface-Rollen für Glass-Disziplin:
+   * work = lesbare Arbeitsflächen, raised = subtile Erhöhung,
+   * glass = rein dekorative/leichte Glass-Bereiche. */
+  --_color-surface-work:      #FFFFFF;
+  --color-surface-work:       var(--_color-surface-work);
+  /* raised und glass tragen den Ton von --neutral-50 (#FBFAF7), nicht mehr
+   * Apples kuehles #FBFBFD / rgb(250,250,252) - Begruendung und Rechnung am
+   * Glas, Abschnitt 16 a). Auf -raised gemessen: Sekundaertext 5,93:1 (vorher
+   * 5,99), Tertiaertext 5,39 (5,45), Akzent 5,81 (5,86), Feldkante 3,38
+   * (3,42). */
+  --_color-surface-raised:    #FBFAF7;
+  --color-surface-raised:     var(--_color-surface-raised);
+  --_color-surface-glass:     rgba(251, 250, 247, 0.62);
+
+  /* KASTEN-IN-KASTEN-VOKABULAR (HIG-Rollout Runde 2, 2026-08-06).
+   * Karten sind randlos auf dem Grouped-Grund. Was IN einer Karte liegt, bekommt
+   * deshalb NIE eine eigene Kante — sonst steht ein umrandeter Kasten in einer
+   * kantenlosen Karte, genau die Form, die DESIGN.md ausschliesst. Es gibt genau
+   * zwei erlaubte Antworten, app-weit dieselben:
+   *   ZEILE  → Haarlinie: keine Flaeche, kein Radius, Trennung ueber
+   *            `+ selector { border-top: 1px solid var(--color-border-subtle) }`.
+   *   KACHEL → Inset-Well: `background: var(--color-fill-well)`, KEINE border,
+   *            Radius bleibt. Der Well liegt bewusst auf der Surface-3-Rolle und
+   *            nicht auf dem Grouped-Grund - gemessen hebt er sich so in BEIDEN
+   *            Themes gleich weit ab (light 1.19:1 unter Weiss, dark 1.22:1 ueber
+   *            #1C1C1E), waehrend der Grouped-Grund im Dark ein Loch zur Buehne
+   *            risse (1.16:1 nach unten) und im Light zu schwach traegt
+   *            (1.12:1). Text auf dem
+   *            Well haelt AA in beiden Themes: primary 14.3/12.5, secondary
+   *            5.04/6.30, tertiary 4.65/4.86:1. Messskript:
+   *            .impeccable/redesign-tools/contrast.mjs
+   * Echte BEDIENELEMENTE (Inputs, Buttons, Chips, Checkboxen, Stepper) behalten
+   * ihre Kante — sie sind keine Kaesten, sondern Griffe.
+   * DER TRAEGER ENTSCHEIDET: der Well gilt nur INNERHALB einer Karte. Dieselbe
+   * Kachel auf dem Grouped-Grund ist eine randlose Karte (--color-surface +
+   * shadow-sm); ein Well auf dem Grund waere fast unsichtbar (#EBEBF0 auf
+   * #F2F2F7). Traegt eine Komponente beide Kontexte, steht der Well im
+   * Kontextselektor der Karte oder in einem Modifier, den der Erzeuger nur im
+   * Kartenkontext setzt - nie in der Basisregel (Muster:
+   * `.metric-card--inset` in panel.css).
+   * LEERZUSTAENDE bekommen gar keine Flaeche: zentrierter Sekundaertext, kein
+   * Rahmen, kein Well - sonst muesste jeder Leerzustand seinen Traeger kennen. */
+  --color-fill-well:          var(--color-surface-3);
+
+  /* DAS GEFUELLTE FELD (Komponenten-Kanon, 2026-09-26): die Flaeche des EINEN
+   * Suchfelds (`.page-search__input`, gefuellte Kapsel wie Apples Suchfeld).
+   * Nicht der Well: der liegt fuer Kacheln IN einer Karte und haelt auf dem
+   * Grouped-Grund nur 1.06:1 (#EDEAE3 auf #F5F3ED) - ein Suchfeld im Kopf steht
+   * aber auf dem Grund. neutral-200 haelt dort 1.19:1 hell / 1.42:1 dunkel
+   * (Apples tertiaere Fuellung liegt bei rund 1.13:1), und die Kennung als Feld
+   * tragen Lupe und Platzhalter. Der Platzhalter steht darauf in
+   * --color-text-secondary (tertiaer faellt hell auf 4.27:1). */
+  --color-fill-field:         var(--neutral-200);
+
+  /* DIE EINE FELDHAUT (R18, Entscheidung Ulas 2026-10-07: "leiser - 1 px, auf
+   * das 3:1-Minimum, die Fuellung traegt"). Bis dahin gab es zwei Fuellungen
+   * (--color-surface-work auf der Seite, --color-surface-2 im Dialog) und eine
+   * 1,5-px-Kante. Im Dark war --color-surface-2 das Fast-Schwarz #0F0E0D mit
+   * der hellen Kante #948E85 darum (4,51:1 gegen den Dialog #2B2825): ein
+   * Drahtgitter, in dem die Kante lauter war als der Inhalt.
+   *
+   * Hell bleibt die Arbeitsflaeche (Weiss): sie traegt auf der Buehne (1,12:1)
+   * und im Glas des Dialogs. Dunkel ist das Feld eine MULDE in der Stufe von
+   * --color-fill-well (#37332E): 1,17:1 UEBER dem Dialog und der Karte
+   * (#2B2825), 1,42:1 ueber der Buehne; Text darauf primaer 11,3:1, sekundaer
+   * 5,69:1, Platzhalter (tertiaer) 5,01:1.
+   *
+   * Die Kante ist 1 px in --color-border-control. Gerechnet gegen die UMGEBUNG
+   * (WCAG 1.4.11, die Grenze des Bedienelements gegen das, was daneben liegt):
+   *   hell   #8C8880: 3,53 auf Weiss, 3,38 auf -raised/-2, 3,18 auf der Buehne
+   *   dunkel #857F76: 3,69 auf -surface, 3,16 auf -raised, 4,47 auf der Buehne
+   * Hell steht das Token seit #1230 auf dem Minimum (3,18). Dunkel lag es mit
+   * der Rampenstufe #948E85 bei 3,86 bis 5,46 - die Dark-Bloecke setzen es
+   * deshalb selbst (#857F76; #807A71 fiele auf -raised auf 2,95).
+   *
+   * --field-chevron ist das Zeichen eines select mit appearance: none - der
+   * Lucide-Pfad chevron-down als Bild, weil ein select kein Pseudo-Element
+   * traegt, an dem eine Maske haengen koennte. Die Farbe steht deshalb IM Bild
+   * und hat einen Dark-Zwilling: hell #63615B (6,19:1 auf Weiss), dunkel
+   * #B4AEA5 (5,69:1 auf der Mulde, 6,66:1 auf -surface) - das Zeichen traegt
+   * die 3:1 als Erkennungsmerkmal auch dort, wo die Auswahl selbst keine Kante
+   * hat (die randlose Auswahl der Formularzeile, .form-row in layout.css).
+   * Guard: test-frontend-audit.js, "R18: eine Feldhaut". */
+  --_color-field-bg:          var(--_color-surface-work);
+  --color-field-bg:           var(--_color-field-bg);
+
+  /* DAS BLATT IN DER VORSCHAU (R18, 2026-10-07; documents.css
+   * `.document-thumb__img`). Ein gescanntes Dokument ist reinweiss. Hell liegt
+   * es voll auf der Mulde; dunkel scheint die Mulde (#37332E) zu 18 % durch:
+   * Weiss wird #DBDAD9 (L 0,70) und liegt damit unter der Primaertinte
+   * #F5F3ED (L 0,89) - das Blatt ist nicht mehr die hellste Flaeche des
+   * Bildschirms. Schwarzer Text darauf haelt 15,0:1 (statt 21). */
+  --_media-sheet-opacity:     1;
+  --media-sheet-opacity:      var(--_media-sheet-opacity);
+
+  /* DIE MULDE EINER BRETTSPALTE (R18, 2026-10-07; tasks.css `.kanban-col`).
+   * Eine Spalte steht auf der BUEHNE und traegt Karten (--color-surface) - sie
+   * braucht eine Stufe, die in beiden Themes UNTER der Karte liegt. Der
+   * Inset-Well (--color-fill-well) kann das nur hell: dunkel ist er #37332E
+   * und damit heller als die Karte (#2B2825), die Karten laegen als Loecher
+   * darin. Hell deshalb die Stufe des Wells (#EDEAE3: Karte 1,20:1 darueber,
+   * Buehne 1,08:1 darueber), dunkel die Stufe unter der Buehne (#0F0E0D:
+   * Karte 1,32:1 darueber, Buehne 1,09:1 darueber). Text auf der Spalte:
+   * sekundaer 5,15 / 8,76, tertiaer 4,69 / 7,71:1. */
+  --_color-board-well:        var(--_neutral-150);
+  --color-board-well:         var(--_color-board-well);
+  --_field-chevron:           url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2363615B' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --field-chevron:            var(--_field-chevron);
+
+  /* DIE ZEILENLISTEN-REGEL (HIG-Rollout Runde 3, 2026-08-06).
+   * Die Kasten-in-Kasten-Regel sagt, wie eine Zeile INNEN aussieht. Diese hier
+   * sagt, worauf sie liegt - drei Vokabulare koexistierten (Zeile-in-Karte,
+   * Zeile traeglos auf dem Grund, eine Karte pro Zeile), DESIGN.md kennt nur
+   * eine Kernform. Ab jetzt app-weit:
+   *   Eine Folge gleichartiger Zeilen liegt in GENAU EINEM Traeger: einer
+   *   randlosen Karte (`background: var(--color-surface)`, `--radius-lg`,
+   *   `box-shadow: var(--shadow-sm)`, `overflow: hidden`). Die Zeilen darin
+   *   sind flaechen- und kantenlos; getrennt wird ueber den +-Kombinator
+   *   (`+ selector { border-top: 1px solid var(--color-border-subtle) }`),
+   *   NIE per `border-bottom` auf jeder Zeile - das zieht eine Linie unter die
+   *   letzte und macht den Traegerrand doppelt.
+   *   Der Kopf steht UEBER dem Traeger auf dem Grund, nie in ihm. Welche der
+   *   beiden Kopfrollen er traegt, entscheidet nicht der Traeger, sondern was
+   *   er benennt: einen BEREICH der Seite (Ueberschrift, Satzschreibung) oder
+   *   eine GRUPPE, die sich mit wechselndem Wert ueber eine Liste wiederholt
+   *   (Versal-Mikro-Label). Abgrenzung ausgeschrieben in typography.css.
+   * Es gibt damit weder eine traegerlose Zeilenfolge auf dem Grouped-Grund noch
+   * eine Karte pro Zeile - und „eine Karte pro Zeile" hat ZWEI Bauarten, die
+   * derselbe Satz meint: die Zeile bringt ihren Stapelabstand selbst mit, ODER
+   * sie ueberlaesst ihn dem `gap` ihres Traegers. Die zweite sieht im
+   * Stylesheet harmlos aus (der Traeger ist eine JS-Variable, siehe unten) und
+   * ist dieselbe Aussage an den Nutzer: „jedes davon ist ein eigenes Objekt",
+   * wo die Gruppe gemeint war.
+   * Einzige Ausnahme: ein RASTER aus Objekten mit eigenem Medium (Foto,
+   * Dokumentvorschau) - dort ist jede Kachel eine eigene Karte, weil sie
+   * nebeneinander steht statt untereinander. UND EIN RASTER BLEIBT EINES, WENN
+   * ES MOBIL AUF EINE SPALTE UMBRICHT: bei 375px steht jedes Raster der App
+   * untereinander (gemessen: 16 Kandidaten mobil, 6 auf dem Desktop). Wer nur
+   * dort misst, haelt die Kennzahlraster der Gesundheit, die Notiz-Masonry und
+   * die Dashboard-Widgets fuer Zeilenlisten. Eine Kartenspalte ist eine Spalte
+   * in JEDER Groessenklasse.
+   * Warum ueberhaupt ein Traeger: eine Zeilenfolge direkt auf dem Grund hat
+   * keinen linken Rand, an dem das Auge die Liste als EIN Objekt fasst; eine
+   * Karte pro Zeile hat N Raender und damit N Objekte - und N Schatten
+   * untereinander lesen als Streifen. Apples Grouped-Listen loesen beides mit
+   * demselben Griff.
+   * Die Traegergrammatik steht geteilt als `.row-carrier` (list-row.css), samt
+   * der Ausnahme fuer Leerzustaende; `.list-rows` ist dieselbe Grammatik plus
+   * dem Lesemass der Kuechenlisten.
+   * ZWEI GUARDS AUF ZWEI EBENEN, weil die Regel auf beiden etwas anderes
+   * zeigt: `row lists sit in exactly one carrier` (test-frontend-audit.js)
+   * prueft die Zeile, die ihren Abstand selbst mitbringt - im Stylesheet
+   * sichtbar. „Sonde 7" (test-document-guards.js) prueft die gap-Variante, und
+   * die kann nur das Dokument beantworten: `list.insertAdjacentHTML(...)`
+   * bindet den Traeger an eine JS-Variable, wo das `gap` steht weiss kein
+   * Stylesheet. */
+
+  /* DIE LEISTEN-REGEL (HIG-Rollout Runde 6, 2026-08-07).
+   * Ob ein Seitentitel ueber einer Leiste steht, entscheidet der `module:`-Wert
+   * der Zielroute (ROUTES in shell/router/routes.ts):
+   *   Wechselt die Leiste ihn, ist SIE die Kopf-Navigation und traegt keinen
+   *   Titel ueber sich - der Tab-Name IST der Modulname (Kueche: vier
+   *   eigenstaendige Module unter einer Leiste).
+   *   Wechselt sie ihn nicht, oder wechselt sie gar keine Route, gehoert sie
+   *   unter den Large Title in den kanonischen `page-toolbar`-Kopf
+   *   (Gesundheit, Budget, Belohnungen, Haushaltshilfe).
+   *   Sektionen mit eigener Shell (Einstellungen) fuehren ihren Titel in ihrem
+   *   eigenen Kopf. Das ist der DRITTE FALL der Regel, keine Ausnahme von ihr:
+   *   waere er eine Ausnahme, stuende er beim achtzehnten Modul wieder offen.
+   * WARUM DIE ROUTE UND NICHT DIE BAUART: `renderSubTabs` gegen `wireTablist`
+   * ist eine Implementierungswahl. Die Gesundheit zeigt, dass beides
+   * auseinanderfaellt - ihre Tabs sind echte Routen und tragen trotzdem alle
+   * `module: 'health'`. Bis Runde 6 stand an der Stelle, die das haette
+   * beantworten muessen (utils/tablist.ts), „aus Layout-Gruenden": eine
+   * Beobachtung, kein Kriterium - und weil keines dastand, entschied jedes
+   * Modul neu.
+   * Liegt die Leiste IM Kopf, gibt sie dessen Rail-Verhalten ab (Sticky, Grund,
+   * Trennlinie, Hoehe); die Traegerregel dazu steht in sub-tabs.css - derselbe
+   * Satz wie beim Well: der Traeger entscheidet.
+   * Zweite Haelfte derselben Frage: unter der Leiste wiederholt kein sichtbarer
+   * Titel den Namen eines ihrer Tabs. Guards:
+   * `ob ein Seitentitel ueber einer Leiste steht, entscheidet der module:-Wert
+   * der Zielroute` (test-frontend-audit.js, Ebene 2) und
+   * `kein sichtbarer Titel wiederholt den Namen eines Tabs seiner eigenen
+   * Leiste` (test-typography.js). */
+
+  /* --------------------------------------------------------
+   * 2. Farben - Akzent: DIE STIMME DER APP
+   *
+   *    Das Violett der Bildmarke (#6C3AED). 6.10:1 auf weiß, 5.49:1 auf
+   *    --color-bg — WCAG AA auf beiden Gruenden.
+   *
+   * WARUM ZURUECK ZUM VIOLETT (2026-08-10). Hier stand Apple Indigo #4F4DC9.
+   * Es war korrekt gemessen und trotzdem die falsche Farbe: die Bildmarke ist
+   * violett und laut PRODUCT.md als Marke gesetzt, die App war es nicht mehr.
+   * Logo und Oberflaeche sprachen zwei Farben - und weil zusaetzlich jedes
+   * Modul das Chrome umfaerbte (siehe Die-Eine-Stimme-Regel, Abschnitt 4),
+   * kam das Indigo ohnehin nur auf dem Dashboard vor. Es gab damit KEINE
+   * Farbe, die app-weit "Yuvomi" hiess.
+   *
+   * Der Ton ist der Marken-Ton, nicht der alte Token: geprueft gegen die neue
+   * warme Buehne, nicht gegen die alte kuehle. Auf dem Grouped-Grund #F5F3ED
+   * liegt er bei 5.49:1.
+   * -------------------------------------------------------- */
+  --_color-accent:            #6C3AED;
+  --color-accent:             var(--_color-accent);
+  --_color-accent-hover:      #5B2FD4;
+  --color-accent-hover:       var(--_color-accent-hover);
+  /* --color-accent-deep ist mit dem Wetter-Widget entfallen (Runde 3): es hatte
+   * genau einen Nutzer, den Verlauf dieses Widgets, und Verläufe auf Inhalt
+   * kennt diese Welt nicht mehr. */
+
+  /* Die --greeting-*-Gradiententokens sind mit dem HIG-Rollout entfallen.
+   * Sie speisten den Tageszeit-Verlauf des Dashboard-Grusses; DESIGN.md
+   * verbietet Gradient-Text („Large Titles tragen immer Label-Farbe"), und die
+   * Tageszeit spricht seither allein über den Grusstext. Nach dem Umbau stand
+   * die Reihe in drei Blöcken (Light, Dark, forced-dark) ohne einen einzigen
+   * Nutzer im CSS oder JS. */
+  /* DIE BILDMARKE (utils/brand-mark.ts): der Verlauf ihrer Kachel, von oben
+   * links nach unten rechts - die Werte von docs/logo.svg und den App-Icons.
+   * BEWUSST OHNE DARK-ZWILLING: eine Marke kippt nicht mit dem Theme. Solange
+   * der Verlauf an --color-accent hing, stand sie im Dark als Weiss auf
+   * Flieder (#A78BFA nach #C4B5FD) in der Seitenleiste und als dunkle Punkte
+   * auf Flieder auf den Zugangsseiten (R18). Die Kreise sind Weiss mit 0,82
+   * Deckung; auf dem dunkleren Ende 4,6:1, auf dem helleren 3,4:1 - ein
+   * Zeichen, kein Text. */
+  --brand-mark-from:   #8B5CF6;
+  --brand-mark-to:     #6C3AED;
+  --brand-mark-ink:    #FFFFFF;
+
+  /* DAS MARKEN-LICHTFELD (R18, 2026-10-07): drei weiche Kreise in den beiden
+   * Farben der Bildmarke, in der Anordnung ihrer drei Kreise (zwei oben, einer
+   * unten). Es steht als Raumlicht HINTER der Glastafel der Zugangsseiten und
+   * im Ladebild - den beiden Orten, an denen nichts Opakes darueber liegt. In
+   * der App gibt es kein Lichtfeld hinter dem Inhalt mehr (glass.css,
+   * Abschnitt 40).
+   *
+   * STEHEND UND OHNE FILTER: drei radiale Verlaeufe, kein blur(), keine
+   * Animation - der Browser malt sie einmal. Die Weichheit kommt aus der
+   * Stoppfolge, nicht aus einer Unschaerfe: elf Stuetzen auf cos² (100, 98,
+   * 90, 79, 65, 50, 35, 21, 10, 2, 0 % der Staerke), also ohne Steigung im
+   * Kern und am Rand. Weniger reicht nicht: zwei Stopps haben in der Mitte
+   * eine Spitze (im Dark ein heller Punkt), sechs zeichnen im Ladebild, wo
+   * keine Tafel davor blurrt, sichtbare Ringe an jedem Knick.
+   *
+   * KEIN TEXT STEHT DIREKT DARAUF. Schon bei 10 % Staerke faellt
+   * Sekundaertext auf der getoenten Buehne unter AA (3,99:1 im Kern); deshalb
+   * steht auf den Zugangsseiten ALLES auf der Tafel (auth.css), auch Marke,
+   * Name und Versionszeile, und der Zustand "Sitzung nicht pruefbar" auf
+   * derselben Tafel (layout.css, `.app-shell > .session-unreachable`). Die
+   * einzige Ausnahme ist der Schriftzug des Ladebilds in Tinte. Gerechnet ist der schlechteste denkbare Grund
+   * unter der Tafel - alle drei Kreise mit vollem Kern uebereinander, ohne den
+   * Blur der Tafel - und darauf jede Tinte, die sie traegt:
+   *   hell  (0,20): Label/Sekundaertext 5,43:1, Tertiaer 4,93, Akzent-Link
+   *                 5,31, Feldkante 3,09 (Grenze 3:1); direkt auf dem Feld
+   *                 stuende Sekundaertext bei 2,96
+   *   dunkel (0,26): Sekundaertext 6,20:1, Tertiaer 5,46, Akzent 5,02,
+   *                 Feldkante 4,21
+   * Die Rechnung laeuft in test:material aus diesen Tokens mit.
+   *
+   * Der Schalter ist die Staerke: prefers-reduced-transparency und
+   * prefers-contrast setzen sie auf 0, dann sind alle Stopps transparent -
+   * dieselbe Kopplung wie beim Wetter-Lichthauch (--weather-glow-opacity). */
+  --_brand-field-opacity: 0.20;
+  --brand-field-opacity:  var(--_brand-field-opacity);
+  --brand-field:
+    radial-gradient(circle 24rem at calc(50% - 13rem) calc(50% - 12rem),
+      color-mix(in srgb, var(--brand-mark-from) calc(var(--brand-field-opacity) * 100%), transparent) 0%,
+      color-mix(in srgb, var(--brand-mark-from) calc(var(--brand-field-opacity) * 98%), transparent) 10%,
+      color-mix(in srgb, var(--brand-mark-from) calc(var(--brand-field-opacity) * 90%), transparent) 20%,
+      color-mix(in srgb, var(--brand-mark-from) calc(var(--brand-field-opacity) * 79%), transparent) 30%,
+      color-mix(in srgb, var(--brand-mark-from) calc(var(--brand-field-opacity) * 65%), transparent) 40%,
+      color-mix(in srgb, var(--brand-mark-from) calc(var(--brand-field-opacity) * 50%), transparent) 50%,
+      color-mix(in srgb, var(--brand-mark-from) calc(var(--brand-field-opacity) * 35%), transparent) 60%,
+      color-mix(in srgb, var(--brand-mark-from) calc(var(--brand-field-opacity) * 21%), transparent) 70%,
+      color-mix(in srgb, var(--brand-mark-from) calc(var(--brand-field-opacity) * 10%), transparent) 80%,
+      color-mix(in srgb, var(--brand-mark-from) calc(var(--brand-field-opacity) * 2%), transparent) 90%,
+      transparent 100%),
+    radial-gradient(circle 22rem at calc(50% + 15rem) calc(50% - 1rem),
+      color-mix(in srgb, var(--brand-mark-to) calc(var(--brand-field-opacity) * 100%), transparent) 0%,
+      color-mix(in srgb, var(--brand-mark-to) calc(var(--brand-field-opacity) * 98%), transparent) 10%,
+      color-mix(in srgb, var(--brand-mark-to) calc(var(--brand-field-opacity) * 90%), transparent) 20%,
+      color-mix(in srgb, var(--brand-mark-to) calc(var(--brand-field-opacity) * 79%), transparent) 30%,
+      color-mix(in srgb, var(--brand-mark-to) calc(var(--brand-field-opacity) * 65%), transparent) 40%,
+      color-mix(in srgb, var(--brand-mark-to) calc(var(--brand-field-opacity) * 50%), transparent) 50%,
+      color-mix(in srgb, var(--brand-mark-to) calc(var(--brand-field-opacity) * 35%), transparent) 60%,
+      color-mix(in srgb, var(--brand-mark-to) calc(var(--brand-field-opacity) * 21%), transparent) 70%,
+      color-mix(in srgb, var(--brand-mark-to) calc(var(--brand-field-opacity) * 10%), transparent) 80%,
+      color-mix(in srgb, var(--brand-mark-to) calc(var(--brand-field-opacity) * 2%), transparent) 90%,
+      transparent 100%),
+    radial-gradient(circle 23rem at calc(50% - 1rem) calc(50% + 17rem),
+      color-mix(in srgb, var(--brand-mark-from) calc(var(--brand-field-opacity) * 80%), transparent) 0%,
+      color-mix(in srgb, var(--brand-mark-from) calc(var(--brand-field-opacity) * 78%), transparent) 10%,
+      color-mix(in srgb, var(--brand-mark-from) calc(var(--brand-field-opacity) * 72%), transparent) 20%,
+      color-mix(in srgb, var(--brand-mark-from) calc(var(--brand-field-opacity) * 64%), transparent) 30%,
+      color-mix(in srgb, var(--brand-mark-from) calc(var(--brand-field-opacity) * 52%), transparent) 40%,
+      color-mix(in srgb, var(--brand-mark-from) calc(var(--brand-field-opacity) * 40%), transparent) 50%,
+      color-mix(in srgb, var(--brand-mark-from) calc(var(--brand-field-opacity) * 28%), transparent) 60%,
+      color-mix(in srgb, var(--brand-mark-from) calc(var(--brand-field-opacity) * 16%), transparent) 70%,
+      color-mix(in srgb, var(--brand-mark-from) calc(var(--brand-field-opacity) * 8%), transparent) 80%,
+      color-mix(in srgb, var(--brand-mark-from) calc(var(--brand-field-opacity) * 2%), transparent) 90%,
+      transparent 100%);
+  --_color-accent-secondary:  #8B5CF6;
+  --color-accent-secondary:   var(--_color-accent-secondary);  /* Violett-hell — Sekundärer Akzent für Logo-Gradient */
+  --_color-accent-light:      #F3EFFE;
+  --color-accent-light:       var(--_color-accent-light);   /* Violett-Tint 50 — Fokus-Glow, Heute-Chip */
+  --_color-accent-subtle:     #E7DDFD;
+  --color-accent-subtle:      var(--_color-accent-subtle);  /* Violett-Tint 100 */
+  --_color-btn-primary:       #6C3AED;
+  --color-btn-primary:        var(--_color-btn-primary);    /* Weißes Label 6.1:1 — WCAG AA */
+  --_color-btn-primary-hover: #5B2FD4;
+  --color-btn-primary-hover:  var(--_color-btn-primary-hover);
+  /* Fuellung von `.btn--primary` (#2184). Hier der Vollton der Stimme fuer
+   * Browser ohne color-mix() (Chrome < 111, Safari < 16.2): mit color-mix()
+   * direkt an der Regel war die Flaeche dort durchsichtig und die Beschriftung
+   * (--color-ink-on-vivid) verschwand - Speichern, Anmelden, Koppeln. Die
+   * Abdunklung 88 %/76 % setzt der @supports-Block "Primaerknopf" weiter
+   * unten, wie --viewport-height. Kontrast des Rueckfalls: Weiss auf #6C3AED
+   * 5.9:1, Dunkel auf #A78BFA 7.6:1. Als Token und nicht als Rueckfall in
+   * reset.css, weil der Hover sonst ueber die Rueckmelde-Zustaende der Knoepfe
+   * stiege (test:frontend-audit, #2180). */
+  --btn-primary-fill:         var(--color-accent);
+  --btn-primary-fill-hover:   var(--color-accent-hover);
+
+  /* --------------------------------------------------------
+   * 3. Farben - Semantisch (Apple-Vokabular, AA-vertieft)
+   * -------------------------------------------------------- */
+  /* Die vier `-hover` standen hier als LITERAL, während jeder Nachbar über die
+   * `--_`-Indirektion läuft. Das war kein Schreibstil, sondern der Grund, aus
+   * dem der Dark-Block sie nicht erreichen konnte: ein Theme überschreibt die
+   * privaten Werte, und wo keiner steht, gilt der Light-Wert weiter. Drei
+   * AA-Brüche hingen daran (Messwerte im Dark-Block). Wer hier eine Farbe
+   * ergänzt, ergänzt beide Zeilen - das ist die Bauart, an der das Theming
+   * hängt. */
+  --_color-success:       #1E7B35;
+  --color-success:        var(--_color-success);   /* Apple Green, accessible: 5.1:1 auf weiß */
+  --_color-success-hover: #186A2C;
+  --color-success-hover:  var(--_color-success-hover);
+  --_color-success-light: #DFF6E4;
+  --color-success-light:  var(--_color-success-light);
+  --_color-warning:       #A85D00;
+  --color-warning:        var(--_color-warning);   /* Amber-Braun: klar von Danger-Rot getrennt (Farbfehlsicht), 4.9:1 auf weiß */
+  --_color-warning-hover: #8F4F00;
+  --color-warning-hover:  var(--_color-warning-hover);
+  --_color-warning-light: #FFF0D9;
+  --color-warning-light:  var(--_color-warning-light);
+  --_color-danger:        #D70015;
+  --color-danger:         var(--_color-danger);    /* Apple Red, accessible: 5.4:1 auf weiß */
+  --_color-danger-hover:  #B80012;
+  --color-danger-hover:   var(--_color-danger-hover);
+  --_color-danger-light:  #FFE3E3;
+  --color-danger-light:   var(--_color-danger-light);
+  --_color-info:          #0663C7;
+  --color-info:           var(--_color-info);  /* Apple Blue, AA-vertieft: 5.4:1 auf weiß; getrennt von --module-contacts */
+  --_color-info-hover:    #0552A6;
+  --color-info-hover:     var(--_color-info-hover);
+  --_color-info-light:    #E0EFFF;
+  --color-info-light:     var(--_color-info-light);
+
+  /* Die LESBARE STUFE einer Semantikfarbe auf ihrer EIGENEN hellen Füllung.
+   *
+   * 21 Regeln bauen dieses Paar (Badge, Banner, Zeilenaktion, Feldfehler) - und
+   * 15 davon lagen mit der ungedimmten Farbe unter AA: Warnung 4,42:1, Gefahr
+   * 4,45:1 auf ihrer Füllung. Das ist keine Reihe von Einzelfällen, sondern ein
+   * fehlendes Wort: die Füllung ist so blass, dass die Vollfarbe darauf keine
+   * 4,5 mehr trägt, und die Antwort darauf hatte das Repo an genau EINER Stelle
+   * schon gefunden (settings.css: „--color-success-hover ist die dunklere Stufe
+   * derselben Farbe; auf dem eigenen 14%-Grund ergibt sie 5,90:1, das
+   * ungedimmte Grün nur 4,15:1"). Jetzt heißt sie so, wie sie gemeint ist.
+   *
+   * Warum nicht die Füllung aufhellen: Warnung käme damit auf 1,071 gegen die
+   * weiße Karte - unter die 1,12, die als „kommt nicht an" vermessen ist. Man
+   * tauschte den Textkontrast gegen die Sichtbarkeit der Fläche.
+   *
+   * Warum eigene Tokens neben `-hover`: der Wert ist heute derselbe Schritt,
+   * die ABSICHT ist eine andere. `-hover` beantwortet „was passiert unter dem
+   * Zeiger", `-ink` beantwortet „was ist hier lesbar". Wer eines von beiden
+   * später verschiebt, soll das andere nicht mitziehen.
+   *
+   * Gemessen auf der eigenen Füllung: 5,88 / 5,70 / 5,69 / 6,50 (light),
+   * 8,73 / 8,81 / 6,99 / 6,46 (dark). */
+  --_color-success-ink:   #186A2C;
+  --color-success-ink:    var(--_color-success-ink);
+  --_color-warning-ink:   #8F4F00;
+  --color-warning-ink:    var(--_color-warning-ink);
+  --_color-danger-ink:    #B80012;
+  --color-danger-ink:     var(--_color-danger-ink);
+  --_color-info-ink:      #0552A6;
+  --color-info-ink:       var(--_color-info-ink);
+
+  /* Toast-Textfarben: weiß auf dunklen semantischen Bg (light mode).
+   * Dark mode überschreibt auf dunkel, weil --color-warning/danger dort
+   * vivid/hell sind und weißen Text unleserlich machen würden. Erfolg steht
+   * seit R11 auf dem Shell-Glas (glass.css, --shell-success-ink). */
+  --_toast-warning-text: var(--color-text-on-accent);
+  --toast-warning-text:  var(--_toast-warning-text);
+  --_toast-danger-text:  var(--color-text-on-accent);
+  --toast-danger-text:   var(--_toast-danger-text);
+
+  /* DAS SHELL-MATERIAL: Toast und Sammelaktions-Pille (eine Schicht, ein
+   * Material - Entscheidung vom 2026-08-12, glass.css Abschnitt 9).
+   *
+   * ES IST IN BEIDEN THEMES DUNKEL (Re-Critique 2026-09-28, A1 P2-2). Bis
+   * dahin stand es auf --neutral-800 mit --neutral-50 als Schrift, und dieses
+   * Paar dreht sich mit dem Thema: im Dunkelmodus wurde --neutral-800 hell
+   * (#E7E2DA). Der leiseste Hinweis der App ("Gespeichert") war dort die
+   * hellste Flaeche im Bild, gemessen rgba(231,226,218,.9) auf rgb(25,24,22).
+   * Apple fuehrt Toasts und HUDs im Dunkeln als gehobenes dunkles Material mit
+   * heller Schrift. Dunkel steht es deshalb auf --color-surface-raised (#37332E,
+   * die hoechste Flaechenstufe - nie heller, test:toast-placement), hell
+   * bleibt es, was es war.
+   *
+   * Gerechnet mit der 90-%-Deckung aus glass.css, also gegen den ECHTEN Grund
+   * (Buehne / Karte / reines Weiss darunter) und gegen den opaken Token:
+   *   hell   #FBFAF7 auf #413E39 = 10,2:1  |  auf #2D2A25 = 13,7:1
+   *   dunkel #F5F3ED auf #34302C = 11,8:1  |  auf #36322D = 11,5:1
+   *          auf #4B4743 (Weiss darunter) = 8,3:1  |  opak #37332E = 11,3:1
+   * Die Zweitschrift der Pille (`.list-bulkbar__detail`) dunkel #CBC5BC:
+   *   7,6 / 7,4 / 5,4 / 7,3:1. */
+  --_toast-bg:             var(--_neutral-800);
+  --toast-bg:              var(--_toast-bg);
+  --_toast-text:           var(--_neutral-50);
+  --toast-text:            var(--_toast-text);
+  --_toast-text-secondary: var(--_neutral-300);
+  --toast-text-secondary:  var(--_toast-text-secondary);
+
+  /* DIE GEFAHR AUF SHELL-MATERIAL.
+   *
+   * Das Material ist in beiden Themes dunkel (oben), die semantischen Farben
+   * drehen sich aber mit dem Thema: `var(--color-danger)` waere als Tinte hier
+   * falsch - gerechnet #D70015 auf #2D2A25 = 2,69:1. Die Gefahr bekommt
+   * deshalb eine eigene, helle Tinte, die in BEIDEN Themes gilt. Bis R16 lief
+   * sie der Themenlage entgegen (dunkel #9B000F auf dem damals hellen Grund);
+   * mit dem dunklen Material ist diese Gegendrehung entfallen.
+   *
+   * UND DER GRUND IST NICHT DER TOKEN, SONDERN DAS, WAS DARAUS WIRD.
+   * glass.css mischt die Fläche mit 90 % Deckung (`color-mix(… 90%,
+   * transparent)` plus backdrop-filter), also scheint ein Zehntel der Seite
+   * durch. Gegen den puren Token gerechnet hielt #FF6961 mit 5,13:1 - gegen
+   * den echten Grund sind es 3,78:1. Genau diese Differenz ist der Grund, aus
+   * dem die Pro-Hintergrund-Regel den ECHTEN Hintergrund meint und nicht den
+   * deklarierten.
+   *
+   * Gerechnet gegen beide Fassungen, weil beide vorkommen (ohne
+   * backdrop-filter-Unterstützung bleibt der opake Token stehen):
+   *   hell   #FF9A91 auf #413E39 = 4,67:1  |  auf #2D2A25 = 6,35:1
+   *   dunkel #FF9A91 auf #34302C = 6,41:1  |  auf #4B4743 = 4,51:1
+   *          opak #37332E = 6,14:1
+   *
+   * WARUM NICHT ÜBER --color-danger-ink: das ist die Tinte auf der eigenen
+   * hellen Füllung (--color-danger-light) und dreht mit dem Thema. Zwei
+   * Tokens, die im hellen Modus verwandt aussehen, sind hier kein Duplikat,
+   * sondern zwei Aussagen, die im dunklen auseinanderlaufen. */
+  --_shell-danger-ink:   #FF9A91;
+  --shell-danger-ink:    var(--_shell-danger-ink);
+
+  /* DER ERFOLG AUF SHELL-MATERIAL (Re-Critique 2026-09-27, C2). Der
+   * Erfolgs-Toast war eine gruene Vollflaeche - 118 Aufrufe, jeder ein kleiner
+   * Alarm. Er steht jetzt auf demselben Glas wie jeder Toast; das Gruen
+   * wandert ins Haekchen. Es ist ein Icon, also 3:1 (WCAG 1.4.11), und es
+   * gilt wie die Gefahr in beiden Themes, weil das Material in beiden dunkel
+   * ist. Gegen den komponierten Glasgrund und den opaken Token:
+   *   hell   #6ADE87 auf #413E39 = 6,29:1  |  auf #2D2A25 = 8,45:1
+   *   dunkel #6ADE87 auf #34302C = 7,73:1  |  auf #4B4743 = 5,44:1
+   *          opak #37332E = 7,41:1 */
+  --_shell-success-ink:  #6ADE87;
+  --shell-success-ink:   var(--_shell-success-ink);
+
+  /* Datenreihen-Palette für Diagramme (Donut, Kategorie-Segmente).
+   * Bewusst eigene Tokens statt geborgter Modul-Akzente: Modulfarben tragen
+   * eine Bedeutung ("das ist Einkauf"), die in einem Ausgaben-Donut falsch ist.
+   * Sieben klar getrennte Farbtöne — mehr Segmente sind ohnehin nicht mehr
+   * unterscheidbar, die Views fassen den Rest zu „Sonstige" zusammen.
+   *
+   * WO DIESE PALETTE LÄUFT, entscheidet, welche Deckung ein Verstoß ist: nur
+   * budget/accounts.ts, budget/stats.ts und subscriptions beziehen --chart-series-*,
+   * und alle drei liegen in der Familie money. Küche und Aufgaben haben keine
+   * Diagramme. Gemessen (CIEDE2000, 2026-08-11) deckten sich DREI Serien mit
+   * Familientönen: Serie 2 mit money (dE 0.0), Serie 3 mit kitchen (dE 0.0) und
+   * Serie 7 mit work (dE 1.9, unter der Wahrnehmungsschwelle 2.3). Bewegt wurde
+   * nur Serie 2 - sie ist die einzige, die ihr Spender-Chrome je trifft: die
+   * Serien sind zugleich die nutzerwählbaren Kontofarben (ACCOUNT_COLORS in
+   * budget.js), und ein Konto in „Türkis" war im Budget nicht vom Modulton des
+   * umgebenden Chrome zu unterscheiden.
+   *
+   * Serie 3 und 7 bleiben bewusst auf ihren Familienwerten: sichtbar wird die
+   * Deckung erst, wenn Küche oder Aufgaben ein Diagramm bekommen - DANN müssen
+   * sie weichen. Ihr Preis wäre sonst zwei Namensänderungen über 18 Locales
+   * (die Serien tragen Namen: colorOrange, colorGreen), denn der freie Farbraum
+   * liegt bei Oliv (~58 Grad) und Rot (~355 Grad), und Rot ist im Finanzkontext
+   * mit --color-danger vorbelastet. Serie 1 (Indigo) steht mit dE 7.5 zum
+   * Akzent-Violett am weitesten von allen dreien entfernt und heißt in der
+   * Farbwahl ohnehin „Violett" - dort ist die Nähe die Zusage, nicht der Fehler. */
+  --_chart-series-1: #4F4DC9;   /* Indigo   */
+  /* Petrol statt Teal-700: dE 11.3 zu --_family-money, 11.5 zu --_family-time,
+   * 20.6 zur nächsten Serie (S4); 5.01:1 auf der Karte, im Band der Geschwister
+   * (4.92-6.49:1). Trägt weiter den Namen budget.colorTeal. */
+  --_chart-series-2: #297989;   /* Petrol   */
+  --_chart-series-3: #C2410C;   /* Orange   */
+  /* FARBFEHLSICHT (R19, Critique 2026-10-16). Simuliert (Machado 2009,
+   * Schwere 1,0) lagen Orange/Ocker bei Deuteranopie dE2000 0,9 auseinander,
+   * Indigo/Blau bei 1,9 - im Donut nebeneinander nicht zu trennen. Blau wird
+   * heller (Sky, 3,66:1 auf der Karte, Grafikkontrast >= 3), Ocker dunkler
+   * (Umbra), Magenta heller; das schlechteste Paar liegt jetzt bei dE 8,4
+   * (Protanopie, Orange/Gruen), normalsichtig bei >= 15. Dunkel unveraendert
+   * (dort war das schlechteste Paar schon 8,1). */
+  --_chart-series-4: #0284C7;   /* Blau     */
+  --_chart-series-5: #713F12;   /* Ocker    */
+  --_chart-series-6: #DB2777;   /* Magenta  */
+  --_chart-series-7: #1E7B35;   /* Grün     */
+  --chart-series-1: var(--_chart-series-1);
+  --chart-series-2: var(--_chart-series-2);
+  --chart-series-3: var(--_chart-series-3);
+  --chart-series-4: var(--_chart-series-4);
+  --chart-series-5: var(--_chart-series-5);
+  --chart-series-6: var(--_chart-series-6);
+  --chart-series-7: var(--_chart-series-7);
+  /* TEXTUR ALS ZWEITE KODIERUNG (R20, Tritanopie: Petrol/Gruen dE 5,6,
+   * Orange/Magenta 6,2): Serie 6 und 7 tragen in jedem Kategoriediagramm eine
+   * 45-Grad-Schraffur
+   * (utils/budget-category-colors.ts, categoryTexture). Die Linien sind die
+   * Kartenflaeche in halber Deckung - im Dunkelmodus damit dunkel auf hellem
+   * Gruen, im Hellmodus hell auf dunklem, in beiden sichtbar, ohne eine neue
+   * Farbe einzufuehren. Kachel 8px = Hoehe der Balken: eine Linie je Kachel. */
+  --chart-texture-ink: color-mix(in srgb, var(--color-surface) 55%, transparent);
+  --chart-texture-tile: 8px;
+
+  /* --------------------------------------------------------
+   * 4. Farben - Modul-Akzente (Familientoene, Block 2 2026-08-10)
+   *    Jedes Modul hat einen Akzent (Apple-Systemapp-Muster: jede App
+   *    ihr Tint), aber die WERTE kommen aus acht Farbfamilien plus
+   *    Neutral: Module desselben Lebensbereichs teilen einen Ton,
+   *    innerhalb einer Familie unterscheidet das Modul-Icon
+   *    (Markensiegel, .impeccable/block2-brief.md). Vorher trugen 18
+   *    Einzeltoene zwei gemessene Kollisionspaare (Kalender/
+   *    Haushaltshilfe zwei Violetts, Budget/Rezepte zwei Teals) und
+   *    drei Beinahe-Paare (drei Pinks, drei Blaus, Cyan neben Teal).
+   *    17-fach unterscheidbar war nie noetig: gemischt treten Module
+   *    nur an den Mischstellen auf (Suche, Heute wichtig, Mehr), und
+   *    dort arbeitet das Siegel, nicht der Farbwert allein.
+   *
+   *    Die Familientoene SIND die verifizierten Bestandswerte ihrer
+   *    Spender-Module; die AA-Messlage ist unveraendert. Aus der
+   *    Nachvertiefung gegen den Grouped-Grund (2026-08-06) leben zwei
+   *    Werte als Familientoene weiter (tasks #15803D->#157F3D,
+   *    birthdays #D02A64->#CE2A63); die uebrigen fuenf vertieften
+   *    Toene sind mit Block 2 in ihren Familien aufgegangen.
+   *
+   *    Oeffentliche API unveraendert: JEDES --module-* bleibt bestehen
+   *    (Dashboard-Widgets und Nav-Icons referenzieren einzeln); nur
+   *    die private Wert-Ebene wechselt von 18 Toenen auf 9 Familien.
+   *    Die Dark-Bloecke ueberschreiben ausschliesslich --_family-*.
+   * -------------------------------------------------------- */
+  --_family-overview: #6C3AED;  /* Violett - Uebersicht (= --color-accent, bewusster Share) */
+  --_family-time:     #00668F;  /* Azur - Kalender, Erinnerungen; 6.37:1 auf weiss,
+                                 * 5.74:1 auf --color-bg.
+                                 * ZOG UM, ALS DER AKZENT VIOLETT WURDE (2026-08-10).
+                                 * Hier stand Violett-700 #6D28D9 - neben dem Indigo-Akzent
+                                 * eine gebilligte 20-Grad-Trennung, neben dem Violett-Akzent
+                                 * #6C3AED aber derselbe Ton (Kontrast der beiden zueinander:
+                                 * 1.08). Der Kalender haette ausgesehen wie "das Modul der
+                                 * Marke", genau da, wo die Eine-Stimme-Regel Stimme und Ton
+                                 * gerade trennt. Azur 197 Grad ist die einzige Luecke, die
+                                 * zu BEIDEN Nachbarn >=20 Grad haelt (money 175, records 218)
+                                 * und dazu in der Saettigung klar von beiden absteht. */
+  --_family-work:     #157F3D;  /* Gruen - Aufgaben, Haushaltshilfe, Belohnungen (der
+                                 * Verbund Erledigen -> Punkte -> Belohnung). 1 G-Stufe
+                                 * unter Bestand #15803D: der kuehle Grouped-Grund
+                                 * drueckte das Bestandsgruen auf 4.49:1 (AA-Riss);
+                                 * #157F3D: 4.55:1 auf bg, 5.08:1 auf Weiss. */
+  --_family-kitchen:  #C2410C;  /* Orange-700 - Mahlzeiten, Rezepte, Einkaufen, Vorrat */
+  --_family-money:    #0F766E;  /* Teal-700 - Budget, Kostenteilung */
+  --_family-people:   #CE2A63;  /* Rose - Kontakte, Geburtstage; 5.01:1 auf weiss */
+  --_family-health:   #9E1E88;  /* Beeren-Fuchsia (310 Grad) - Gesundheit; 7.0:1 auf
+                                 * weiss (AAA), kein Rot (Trennung von Danger) */
+  --_family-records:  #42587E;  /* Stahlblau - Dokumente, Notizen, Inventar
+                                 * (Inventar kam 2026-08-11 dazu, Begruendung
+                                 * unten an --module-inventory) */
+  --_family-neutral:  #677079;  /* Grau - Einstellungen: Konfiguration gehoert keinem
+                                 * Lebensbereich; 5.03:1 auf weiss */
+
+  --module-dashboard: var(--_family-overview);
+  --module-tasks:     var(--_family-work);
+  --module-calendar:  var(--_family-time);
+  --module-schedule:  var(--_family-time);
+  --module-meals:     var(--_family-kitchen);
+  --module-recipes:   var(--_family-kitchen);
+  --module-shopping:  var(--_family-kitchen);
+  --module-pantry:    var(--_family-kitchen);
+  /* Akzent der KUECHEN-GRUPPE. Mahlzeiten/Rezepte/Einkaufen/Vorrat sind im
+   * ROUTING vier Module mit vier eigenen `module:`-Werten, in NAVIGATION,
+   * AKZENT und STATUSBAR aber eines (shell/router/nav-items.ts: `kitchenGroup: true`). Die
+   * Gruppe war der Praezedenzfall der Familientoene: ein Farbwechsel beim
+   * Tabwechsel waere die staerkste "du hast den Kontext verlassen"-Botschaft
+   * der App (Critique 2026-07-29). Die vier Einzel-Tokens bleiben bestehen:
+   * Dashboard-Widgets und Nav-Icons referenzieren sie einzeln. */
+  --module-kitchen:   var(--_family-kitchen);
+  --module-notes:     var(--_family-records);
+  --module-contacts:  var(--_family-people);
+  --module-birthdays: var(--_family-people);
+  --module-budget:    var(--_family-money);
+  --module-split-expenses: var(--_family-money);
+  --module-documents: var(--_family-records);
+  --module-housekeeping: var(--_family-work);
+  --module-waste:     var(--_family-work);
+  --module-health:    var(--_family-health);
+  /* War der "money"-Familie zugeteilt (Budget, Kostenteilung), solange
+   * der Router Inventar unter NAV_SECTION.finance fuehrte. Mit dem Umzug nach
+   * "Haushalt" (2026-08-11) passt "records" besser: Inventar ist wie
+   * Dokumente und Notizen in erster Linie ein Bestand langlebiger
+   * Haushaltsunterlagen (was besitzen wir, wo liegt es), Wertverfolgung und
+   * Budget-Verknuepfung sind zusaetzliche, nicht die tragende Eigenschaft.
+   * Unterscheidung ueber das Siegel-Icon, nicht ueber den Ton (wie jede
+   * andere Familie). */
+  --module-inventory: var(--_family-records);
+  /* Zyklus-Phasenfarben — nur im Zyklus-Tab (/health/cycle). Getrennt vom Modul-
+     Akzent und vom semantischen --color-danger der Lab-Flags. */
+  --cycle-period:    #C81E5A;   /* Menstruation/Blutung — Rosé-Rot (~5.0:1 auf weiß) */
+  --cycle-fertile:   #0E8C74;   /* Fruchtbares Fenster — Teal-Grün (~4.5:1 auf weiß) */
+  --cycle-ovulation: #0E7FB0;   /* Eisprung-Spitzentag — Cyan-Blau (~4.8:1 auf weiß) */
+  --module-settings:  var(--_family-neutral);
+  --module-reminders: var(--_family-time);
+  --module-rewards:   var(--_family-work);
+
+  /* KONVENTION "Akzent-Text auf akzent-getöntem Grund" (Chips, Badges,
+   * Initialen-Avatare): der rohe Akzent scheitert dort, weil der Grund eine
+   * Tönung derselben Farbe ist. Es gilt:
+   *
+   *   color: color-mix(in srgb, var(--module-accent) var(--tint-ink), var(--color-text-primary));
+   *
+   * BEWUSST KEIN Token FÜR DIE FORMEL: ein hier definiertes --accent-on-tint
+   * würde bereits in :root ausgewertet, wo --module-accent noch nicht gesetzt
+   * ist. Die Formel muss dort stehen, wo --module-accent gilt.
+   *
+   * DIE ZAHL DAGEGEN IST EIN TOKEN (--tint-ink, Abschnitt 6b). Der Satz oben
+   * galt zwölf Sessions lang für beides und war für die Zahl nie gemeint -
+   * genau daraus wurden 37 Prozentstufen. Formel und Wert sind zwei Fragen.
+   * Fundstellen: `grep -rn "var(--tint-ink)" public/styles`.
+   *
+   * NUR für Text. Icons tragen weiter den vollen Akzent — dort gilt 3:1.
+   * Dieser Satz stand zwölf Sessions ohne Guard, weil er auf JEDER Ebene aus
+   * einem anderen guten Grund herausfiel: `.btn` bildete kein Farbpaar (es
+   * setzte gar keine `color`), der Tönungs-Guard prüft Prozentwerte statt
+   * Kontraste, Sonde 2 misst Textknoten und ein Icon hat keinen, und die
+   * Farbpaar-Ebene überspringt `color-mix`-Untergründe ausdrücklich. Jede Ebene
+   * sah für sich vollständig aus. Seit Sonde 14 (test-document-guards.js) ist
+   * der Satz gemessen — über jedes Icon der App, nicht an einer Fundstelle.
+   *
+   * DER GRUND IST AUCH EINE ZUSAGE: ein Akzentwert nennt die Fläche, auf der er
+   * trägt, und muss für die HELLSTE gelten, auf der er als Text vorkommt — nicht
+   * für eine ausgesuchte. Siehe --_color-accent im Dark-Block. */
+
+  /* --------------------------------------------------------
+   * 5. Farben - Mahlzeit-Typen
+   * -------------------------------------------------------- */
+  --_meal-breakfast:       #A85D00;
+  --meal-breakfast:        var(--_meal-breakfast);       /* Morgensonne-Amber (= --color-warning, bewusster Share) */
+  --_meal-breakfast-light: #FFF0D9;
+  --meal-breakfast-light:  var(--_meal-breakfast-light);
+  --_meal-lunch:           #1F7A3A;
+  --meal-lunch:            var(--_meal-lunch);
+  --_meal-lunch-light:     #DFF6E4;
+  --meal-lunch-light:      var(--_meal-lunch-light);
+  /* ABENDESSEN IST INDIGO, SNACK IST BEERE (R19, Critique 2026-10-16).
+   * Abendessen trug das Markenviolett (= --color-accent) und las sich wie eine
+   * Aktion; Fruehstueck #A85D00 und Snack #C2410C lagen normalsichtig nur
+   * dE2000 13 auseinander, bei Deuteranopie 0,4 (Machado 2009). Jetzt Abend-
+   * Indigo und Beere: das schlechteste Paar der vier ist Fruehstueck/Mittag
+   * (Protanopie 6,6, unveraendert), dunkel 12,3. */
+  --_meal-dinner:          #3949AB;
+  --meal-dinner:           var(--_meal-dinner);          /* Indigo — Abend */
+  --_meal-dinner-light:    #ECEEFB;
+  --meal-dinner-light:     var(--_meal-dinner-light);
+  --_meal-snack:           #BE185D;
+  --meal-snack:            var(--_meal-snack);           /* Beere — zwischendurch */
+  --_meal-snack-light:     #FCE7F0;
+  --meal-snack-light:      var(--_meal-snack-light);
+
+  /* Dieselbe lesbare Stufe wie bei der Semantik oben - die Mahlzeitenfarben
+   * sind eine PARALLELE Familie mit derselben Bauart (Vollfarbe + blasse
+   * Füllung) und hatten deshalb dieselbe Lücke: `.meal-type-badge--breakfast`
+   * lag bei 4,42:1 (light), `--dinner` bei 4,46:1 (dark). Breakfast teilt sich
+   * seinen Ton mit `--color-warning` und landet folgerichtig auf demselben
+   * Ink-Wert; Lunch und Snack haben kein semantisches Gegenstück und bekommen
+   * denselben SCHRITT (Verhältnis 1,28 light / 1,195 dark).
+   * Gemessen auf der eigenen Füllung: 5,70 / 6,01 / 7,22 / 5,83 (light),
+   * 8,81 / 10,15 / 5,33 / 7,85 (dark). */
+  --_meal-breakfast-ink:   #8F4F00;
+  --meal-breakfast-ink:    var(--_meal-breakfast-ink);
+  --_meal-lunch-ink:       #1A6831;
+  --meal-lunch-ink:        var(--_meal-lunch-ink);
+  --_meal-dinner-ink:      #2F3C93;
+  --meal-dinner-ink:       var(--_meal-dinner-ink);
+  --_meal-snack-ink:       #9D174D;
+  --meal-snack-ink:        var(--_meal-snack-ink);
+
+  /* GEPRÜFT UND BEWUSST SO GELASSEN (2026-07-30, gilt fort): drei der vier
+   * Mahlzeit-Farben teilen den Wert eines semantischen/strukturellen Tokens
+   * (breakfast=warning; dinner=accent und snack=kitchen bis R19). Die Farbe erscheint
+   * ausschließlich als 8px-Punkt NEBEN dem ausgeschriebenen Wort — Scanhilfe,
+   * nie alleiniger Bedeutungsträger. Die Zeitmetapher (Morgen-Amber,
+   * Mittag-Grün, Abend-Indigo) bleibt erhalten. */
+
+  /* Badge für gespiegelte Rezepte, je nach Herkunfts-Provider (source: 'mealie'/
+   * 'tandoor') - eigene Töne statt einer der vier Mahlzeit-Farben, damit
+   * "gespiegelt" nicht wie ein fünfter Mahlzeit-Typ aussieht. */
+  --_source-mealie:        #0F766E;
+  --source-mealie:         var(--_source-mealie);
+  --_source-mealie-light:  #D9F5EE;
+  --source-mealie-light:   var(--_source-mealie-light);
+  --_source-tandoor:        #1D4ED8;
+  --source-tandoor:         var(--_source-tandoor);
+  --_source-tandoor-light:  #DBEAFE;
+  --source-tandoor-light:   var(--_source-tandoor-light);
+
+  /* --------------------------------------------------------
+   * 5b. Farben - Wetterlagen
+   *
+   * WOFÜR: das Wetter ist der einzige Inhalt der App, den niemand im Haushalt
+   * eingegeben hat - er kommt von draußen und ändert sich von selbst. Bis
+   * hierher trug seine Glyphe `--module-dashboard`, also das Violett der
+   * Übersicht: die Karte sagte damit, WO sie steht, aber nichts darüber, WAS
+   * sie zeigt. Sechs Lagen bekommen deshalb einen eigenen Ton.
+   *
+   * SIE SIND KEINE ZEHNTE FAMILIE. Die Familientöne (Abschnitt 4) beantworten
+   * „welches Modul", und dieses Vokabular gehört den Modulen allein - deshalb
+   * teilt keine Lage hier den WERT einer Familie. Die Wetterlage beantwortet
+   * eine andere Frage, und sie erscheint ausschließlich in Wetter-Flächen:
+   * Karte, Masthead-Zeile, Wand-Modus. Die Bauart ist dieselbe wie bei den
+   * Mahlzeit-Typen darüber - eine parallele Domänenfamilie mit eigenen
+   * `--_`-Privaten, damit der Dark-Block sie erreicht.
+   *
+   * FARBE IST HIER NIE DER ALLEINIGE TRÄGER: neben jedem Ton steht die Glyphe
+   * der Lage und der ausgeschriebene Beschreibungstext (`wmo.*`). Wer die
+   * Töne nicht unterscheiden kann, verliert nichts.
+   *
+   * ALLE ZWÖLF WERTE SIND GEMESSEN, Ziel 4,5:1 (nicht 3:1) - der Ton trägt in
+   * der Verlaufszeile auch die Höchsttemperatur, und das ist Kleintext. Light
+   * gegen #FFFFFF / #FBFAF7 / #F5F3ED, Dark gegen #2B2825 / #37332E / #191816;
+   * der jeweils schlechteste Grund steht daneben. Kleinster Abstand im Paar
+   * cloud/snow (dE 18,5) - Schiefer ist entsättigt, Petrol nicht.
+   * -------------------------------------------------------- */
+  --_weather-clear:  #B45309;   /* Bernstein  - Sonne, klarer Tag; 4,53:1 */
+  --weather-clear:   var(--_weather-clear);
+  --_weather-night:  #4C4FBF;   /* Indigo     - klare Nacht, Mond;  5,96:1 */
+  --weather-night:   var(--_weather-night);
+  --_weather-cloud:  #4F6478;   /* Schiefer   - bewölkt, Nebel;     5,52:1 */
+  --weather-cloud:   var(--_weather-cloud);
+  --_weather-rain:   #0A5C9E;   /* Azur       - Regen, Niesel;      6,23:1 */
+  --weather-rain:    var(--_weather-rain);
+  --_weather-snow:   #00768C;   /* Petrol     - Schnee, Graupel;    4,77:1 */
+  --weather-snow:    var(--_weather-snow);
+  --_weather-storm:  #8B2FC9;   /* Purpur     - Gewitter;           5,65:1 */
+  --weather-storm:   var(--_weather-storm);
+
+  /* Die Temperaturbänder der Verlaufszeile: FÜNF Stufen, keine Interpolation.
+   * Eine stufenlose Rampe hätte ihren Mischwert als Zahl am Element gebraucht
+   * (`calc(var(--x) * 100%)`), und genau diese Bauart sieht der Tönungs-Guard
+   * (6b) nicht - sie wäre die achtunddreißigste Prozentstufe gewesen, nur
+   * unsichtbar. Fünf benannte Bänder lesen sich außerdem wie eine Wetterkarte
+   * statt wie ein Farbverlauf, und der Balken bleibt neben der ausgeschriebenen
+   * Zahl eine Zweitkodierung. Schwellen und Einheitenumrechnung: dashboard.js,
+   * `weatherTempBand()`. */
+  --_weather-band-icy:  #0E7490;   /* unter 0 °C   */
+  --weather-band-icy:   var(--_weather-band-icy);
+  --_weather-band-cold: #0663C7;   /* 0 bis 9 °C   */
+  --weather-band-cold:  var(--_weather-band-cold);
+  --_weather-band-mild: #0F766E;   /* 10 bis 19 °C */
+  --weather-band-mild:  var(--_weather-band-mild);
+  --_weather-band-warm: #9F5700;   /* 20 bis 27 °C */
+  --weather-band-warm:  var(--_weather-band-warm);
+  --_weather-band-hot:  #C2410C;   /* ab 28 °C     */
+  --weather-band-hot:   var(--_weather-band-hot);
+
+  /* Der Lichthauch hinter der Glyphe - und der Grund, warum er ein TOKEN ist
+   * und keine Zahl in dashboard.css: er ist ein Lichtfeld, also
+   * eine weiche Atmosphäre HINTER dem Inhalt, kein chromatischer Verlauf AUF
+   * ihm - dieselbe Gattung wie das Marken-Lichtfeld der Zugangsseiten
+   * (`--brand-field-opacity`, bei der Bildmarke). Weil es dieselbe Gattung ist,
+   * hat es dieselben Ausschalter: in prefers-reduced-transparency und
+   * prefers-contrast stehen beide auf 0. Ein Wert in der Komponente hätte
+   * diese Kopplung nicht mitgebracht. */
+  /* Die Staerke des Lichthauchs je Buehne. Auf der Kohle-Buehne (unten) die
+   * Haelfte: die aufgehellten Lagen (Schiefer #A8BBCC) standen dort in voller
+   * Staerke als grauer Fleck neben der Wolke, nicht als Licht (DW-P3-8). Die
+   * Ausschalter der Gattung setzen weiter `--weather-glow-opacity` auf 0. */
+  --weather-glow-strength: 1;
+  --weather-glow-opacity: var(--weather-glow-strength);
+
+  /* --------------------------------------------------------
+   * 6. Farben - Prioritäten
+   *    Unverändert aus dem Bestand: die Helligkeits-Trennung
+   *    (High ~1,8x Urgent) ist farbfehlsicht-verifiziert.
+   * -------------------------------------------------------- */
+  --color-priority-none:     var(--neutral-400);
+  --_color-priority-low:     #5F5E5A;
+  --color-priority-low:      var(--_color-priority-low);
+  --_color-priority-medium:  #854D0E;
+  --color-priority-medium:   var(--_color-priority-medium);
+  --_color-priority-high:    #B4400E;
+  --color-priority-high:     var(--_color-priority-high);
+  --_color-priority-urgent:  #991B1B;
+  --color-priority-urgent:   var(--_color-priority-urgent);
+
+  /* Hintergrundfarben für Priority-Badges */
+  --_color-priority-none-bg:   rgba(142, 142, 147, 0.08);
+  --color-priority-none-bg:    var(--_color-priority-none-bg);
+  --_color-priority-low-bg:    rgba(142, 142, 147, 0.12);
+  --color-priority-low-bg:     var(--_color-priority-low-bg);
+  --_color-priority-medium-bg: rgba(161, 98, 7, 0.12);
+  --color-priority-medium-bg:  var(--_color-priority-medium-bg);
+  --_color-priority-high-bg:   rgba(194, 65, 12, 0.12);
+  --color-priority-high-bg:    var(--_color-priority-high-bg);
+  --_color-priority-urgent-bg: rgba(185, 28, 28, 0.12);
+  --color-priority-urgent-bg:  var(--_color-priority-urgent-bg);
+
+  /* --------------------------------------------------------
+   * 6b. Tönungsskala
+   *
+   * WOFÜR: eine Fläche, eine Kante, ein Text oder ein Schatten, der aus einer
+   * Modul-, Semantik- oder Nutzerfarbe gemischt wird. Immer als
+   * `color-mix(in srgb, <farbe> var(--tint-*), <ziel>)`.
+   *
+   * WARUM SIE ES GIBT: gemessen tönte die App an 214 Stellen in 37
+   * Prozentstufen (`.impeccable/redesign-tools/tint-inventory.mjs`). Die Regel
+   * davor sagte „16 %, EIN Rezept, app-weit" und beschrieb damit 23 davon.
+   * Sie hat den Bestand nie beschrieben - jede neue Fläche schrieb ihren Wert
+   * selbst hin, weil es keinen gab, den sie hätte greifen können.
+   *
+   * FORMEL UND WERT SIND ZWEI FRAGEN. Der Satz „BEWUSST KEIN Token" weiter
+   * oben gilt für die FORMEL des Ink-Mix - sie muss dort ausgewertet werden,
+   * wo `--module-accent` gilt, und ein in `:root` definiertes
+   * `--accent-on-tint` wäre dort schon aufgelöst. Für die ZAHL gilt er nicht:
+   * `color-mix()` nimmt eine Custom Property als Prozentwert und liefert
+   * bitgleich dasselbe wie das Literal (am gerenderten Pixel gegengeprüft,
+   * `.impeccable/redesign-tools/mixprobe.mjs`). Zwölf Sessions lang wurde der
+   * Satz für die Zahl gelesen, und genau daher kommen die 37 Stufen.
+   *
+   * KEINE `--_`-INDIREKTION, anders als bei jeder Farbe hier: die Indirektion
+   * existiert, damit der Dark-Block einen Wert erreichen kann. Ein
+   * Prozentwert ist in beiden Farbwelten derselbe - er beschreibt, WIE VIEL
+   * Farbe einfließt, nicht welche. Beide Themes sind gemessen (siehe unten),
+   * und keine Stufe braucht dort eine andere Zahl.
+   *
+   * DIE VIER FLÄCHENSTUFEN SIND EINE LEITER, und ein Zustand steigt EINE
+   * Sprosse: wash → state → surface → raised. Genau so rechnete der Bestand,
+   * nur jedes Mal von Hand: `.month-day__event` 16→24, `.allday-event` 16→24,
+   * `.week-event` 18→26, `.budget-account-chip` 12→20. Der Schritt war viermal
+   * derselbe, die Basis viermal eine andere Zahl - deshalb sah die Verteilung
+   * wie Streuung aus. Wer eine Fläche tönt und ihren Zustand braucht, nimmt
+   * die nächste Sprosse, nicht die nächste Zahl.
+   *
+   *   --tint-wash     8%  Waschung: die Tönung untergreift FREMDEN Inhalt -
+   *                       Leisten, Banner, ganze Zeilen, Kalenderfelder. Ihre
+   *                       17 Fundstellen sind im Dokument im Median
+   *                       47.520 px² groß, die der Objekt-Stufe 1.764 px² -
+   *                       Faktor 27 (`tint-correlate.mjs`). Auf dieser Fläche
+   *                       trägt 1,07-1,17:1 gegen den Grund; dasselbe
+   *                       Verhältnis verschwindet auf einem 24px-Badge. DAS
+   *                       war die Zweigipfligkeit: nicht 19 Meinungen, sondern
+   *                       zwei Rollen mit einem gemessenen Unterschied.
+   *   --tint-state   12%  Zustand auf einer ungetönten Fläche - Hover ODER
+   *                       stehend. EINE Stufe, weil die Messung nur eine
+   *                       hergibt: 32 Hover-Regeln und 19 stehende haben
+   *                       denselben Median (12 %) und dieselbe Häufung. Die
+   *                       naheliegende Zweiteilung „flüchtig schwächer als
+   *                       stehend" steht nicht in den Daten - was den
+   *                       Unterschied trägt, ist die Sprosse unter dem
+   *                       Zustand, nicht seine Flüchtigkeit.
+   *   --tint-surface 16%  Objekt: die Tönung IST das Element - Chip, Badge,
+   *                       Icon-Well, Notizkarte, Event-Bar. Trägt in beiden
+   *                       Themes (1,19-1,41:1 gegen den jeweiligen Grund).
+   *   --tint-raised  24%  Die oberste Sprosse: ein Zustand auf einer Fläche,
+   *                       die bereits als OBJEKT tönt.
+   *   --tint-hint    50%  Andeutung: Kante, Linie, Scrollbar-Daumen,
+   *                       Unterstreichung, Leerzustands-Icon. SIE TRÄGT NIE
+   *                       ALLEIN - gemessen hält keine getönte Kante 3:1 im
+   *                       Light, auch bei 70 % nicht (2,77-3,39 je nach Ton,
+   *                       `tint-edge-probe.mjs`). Das ist kein Mangel der
+   *                       Stufe, sondern dieselbe Aussage, die die
+   *                       Label-Verlust-Regel macht: eine Kante liest niemand
+   *                       als „eingeschaltet". Wo sie steht, steht die Fläche
+   *                       daneben. Sie heißt deshalb nach ihrer ROLLE und
+   *                       nicht nach `border` - dieselbe Andeutung ist an vier
+   *                       weiteren Stellen keine Kante.
+   *   --tint-ink     70%  Text auf getönter Fläche - die lesbare Stufe einer
+   *                       Farbe auf ihrer eigenen blassen Füllung. Siehe die
+   *                       Konvention bei den Modul-Akzenten; dort steht auch,
+   *                       warum sie nur für kuratierte Töne gilt.
+   *   --tint-shadow  20%  Schatten aus einer Tönung (Fokusring, Drop-Marker).
+   *                       Der Bestand hatte hier bereits praktisch eine Stufe:
+   *                       11 Stellen auf 18/20/22 %.
+   *
+   * EINE ABWEICHUNG SCHREIBT SICH ALS `calc()` AUF IHRE STUFE, nie als neue
+   * Zahl. Der Navigations-Indikator ist der eine Fall: sein Grund wechselt
+   * dreimal (Glas, opak, reduzierte Transparenz), und 12 % auf
+   * `--glass-bg-card` liefern gemessen dasselbe wie 16 % auf
+   * `--color-surface-elevated` (1,306/1,261 gegen 1,267/1,236). Als
+   * `calc(var(--tint-surface) - 4%)` steht der Bezug da und die Kompensation
+   * ist beziffert; als `12%` stünde die dreizehnte Meinung da. `calc()` ist am
+   * gerenderten Pixel gegengeprüft und bitgleich mit dem Literal.
+   *
+   * WAS KEINE TÖNUNG IST und deshalb nicht über die Skala läuft - beides über
+   * eine Signatur erkennbar, nicht über eine Liste von Selektoren:
+   *   - DECKWERTE ab 45 % (`.btn--primary` 88 %, `.page-fab:hover` 85 %,
+   *     `.month-day__holiday` 90 %). Das ist eine Abdunkelungs-Geste, keine
+   *     Tönung: die Farbe IST dort die Fläche und wird verdunkelt, statt einer
+   *     Fläche beigemischt zu werden. Zwischen der höchsten Stufe (24 %) und
+   *     dem niedrigsten Deckwert (72 %) liegt im Bestand nichts mehr.
+   *   - NUTZERFARBEN ALS TEXT (`.month-day__event`, `.allday-event`,
+   *     `.week-event`; 35/38 %). Für sie gilt die User-Farben-Regel, nicht die
+   *     Ink-Stufe - die Formel bricht an den Enden der Helligkeitsachse, und
+   *     eine frei gewählte Farbe hat keine kuratierte Mitte.
+   *   - ANIMATIONSSTUFEN in `@keyframes`. Ein Puls-Ring läuft von 45 % auf 0 %;
+   *     eine Stufe der Skala hat dort keine Bedeutung. Der Guard sieht sie gar
+   *     nicht erst, weil `eachRule()` `@keyframes` überspringt - keine
+   *     Ausnahme, sondern die Reichweite des Scanners.
+   *
+   * Gehalten von `jede Toenung nimmt eine Stufe der Toenungsskala` in
+   * test/test-frontend-audit.js.
+   * -------------------------------------------------------- */
+  --tint-wash:     8%;
+  --tint-state:   12%;
+  --tint-surface: 16%;
+  --tint-raised:  24%;
+  --tint-hint:    50%;
+  --tint-ink:     70%;
+  --tint-shadow:  20%;
+
+  /* --------------------------------------------------------
+   * 6c. Das aktive Segment - EIN Rezept, sieben Fundstellen
+   *
+   * Ein segmentierter Umschalter zeigt seinen aktiven Zustand als erhabene
+   * Surface-Pille im Well; den Modulton trägt er nur noch in der TINTE. Bis
+   * hierher war er eine deckend gefüllte Fläche im Modulton - die Sprache stand
+   * gleichlautend in sechs Stylesheets, und auf /aufgaben standen dadurch vier
+   * Grün-Behandlungen gleichzeitig im Bild: gefüllter Ansichtsumschalter,
+   * gefülltes Gruppen-Segment, getönter Filter-Chip und ein Chip mit grüner
+   * Kante. Der Ton erscheint jetzt genau einmal als FÜLLUNG (der Chip) und
+   * einmal als TINTE (das Segment) - eine Behandlung pro Kontrolltyp -, und
+   * Mehrfachfilter und exklusiver Umschalter bleiben unterscheidbar.
+   *
+   * DIE ALTE GEGENMESSUNG IST ABGELAUFEN. `sub-tabs.css` begründete die
+   * Füllung damit, dass der Modulton als Text auf Hell nur ~3.5:1 erreicht.
+   * Das galt vor den Familientönen (v2.1.0): heute hält selbst der rohe Ton
+   * 5.04:1 hell / 4.82:1 dunkel, und die Mischung hier 7.37:1 / 6.61:1 über
+   * alle neun Familien.
+   *
+   * WARUM DIE TINTE HIER NICHT STEHT, obwohl sie zum Rezept gehört: ein
+   * Custom Property, das `var(--module-accent)` enthält, wird an DER STELLE
+   * aufgelöst, an der es DEKLARIERT ist - hier also an `:root`, wo es keinen
+   * Modul-Akzent gibt. Nachkommen erben dann den bereits eingesetzten Wert.
+   * Ein `--seg-active-ink` an dieser Stelle war in jedem Modul violett; im
+   * selben Zug wurde der Filter-Chip mitgerissen, der seine Tönung vorher
+   * korrekt am Element auflöste. Gemessen, nicht vermutet.
+   *
+   * Die Tinte steht deshalb ausgeschrieben an jeder Fundstelle, IMMER so:
+   *   color: color-mix(in srgb, <Akzent> var(--tint-ink), var(--color-text-primary));
+   * mit <Akzent> = `var(--module-accent, var(--color-accent))`, in der
+   * Sub-Tab-Leiste `var(--active-module-accent, var(--color-accent))`. Dass
+   * alle Fundstellen dieselbe Zeile führen, hält der Guard „das aktive Segment
+   * ist überall dieselbe Pille" in test/test-frontend-audit.js - eine geteilte
+   * Regel ohne Guard ist eine wandernde Annahme.
+   * -------------------------------------------------------- */
+  /* DER DAUMEN IST DIE HELLERE FLAECHE, IN BEIDEN THEMES (R18). Hier stand
+   * `var(--color-surface)`. Hell stimmt das: Weiss auf der Bahn #EDEAE3,
+   * 1,20:1. Dunkel ist --color-surface (#2B2825) aber die Stufe UNTER der
+   * Bahn (--color-fill-well / --color-surface-3, #37332E) - der gewaehlte
+   * Daumen lag als Mulde in seiner Bahn (gemessen Bahn rgb(55,51,46), Daumen
+   * rgb(43,40,37)), und der Schatten darunter ist auf Kohle wirkungslos.
+   * Dunkel traegt er deshalb die Stufe UEBER der Bahn (--_neutral-250,
+   * #443E37): 1,19:1, derselbe Abstand wie hell, nur nach oben. Tinte darauf:
+   * Text 9,51:1; die Modulton-Tinte (70 % Ton in --color-text-primary) haelt
+   * AA ueber alle neun Familien, knappster Wert Gesundheit 4,51:1, Kontakte
+   * 5,05, Dokumente 5,08, Uebersicht 5,16. Heller geht nicht: --_neutral-300
+   * druckte Gesundheit auf 3,68. Guard: test-frontend-audit.js, "der
+   * Segmentdaumen ist heller als seine Bahn".
+   *
+   * DUNKEL TRAEGT DER DAUMEN EINE KANTE (R23, Critique G6-1). 1,19:1 ist ein
+   * Abstand, kein Zustand: die Grenze des gewaehlten Segments muss als Grafik
+   * 3:1 halten (WCAG 1.4.11), und der Schatten, der hell die Kante zeichnet,
+   * ist auf Kohle wirkungslos. Die Kante ist die Feldkante
+   * (--color-border-control, #857F76): 3,16:1 gegen die Bahn #37332E. Heller
+   * fuellen geht nicht (siehe oben, die Tinte darauf), also zeichnet ein 1px-
+   * Innenring die Form.
+   *
+   * HELL TRAEGT ER DIESELBE KANTE (R23 S11). Weiss auf der Bahn #EDEAE3 ist
+   * 1,20:1, und der Schatten zeichnet die Form nur optisch - als Grenze eines
+   * Zustands zaehlt er nicht (WCAG 1.4.11 gilt fuer beide Themes). Die helle
+   * Feldkante (--color-border-control, #8C8880) haelt gegen die Bahn nur
+   * 2,94:1 - sie ist gegen Weiss gerechnet. Der Ring nimmt deshalb in beiden
+   * Themes dieselbe Farbe #857F76: hell 3,30:1 gegen die Bahn, 3,97:1 gegen
+   * den Daumen; der Schatten bleibt als Tiefe. Guard: test-frontend-audit.js,
+   * "der Segmentdaumen hat in jedem Theme eine 3:1-Kante". */
+  --_seg-active-ring:  #857F76;
+  --_seg-active-bg:    var(--_color-surface);
+  --seg-active-bg:     var(--_seg-active-bg);
+  --seg-active-shadow: inset 0 0 0 1px var(--_seg-active-ring), var(--shadow-xs);
+
+}
+}

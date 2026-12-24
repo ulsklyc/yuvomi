@@ -12,8 +12,8 @@
  *          keeps its fast. A new page is a new file here plus its masters; see the
  *          head of test/test-page-golden.js.
  */
+import { readFileSync } from '../read-source.js';
 
-import { readFileSync } from 'node:fs';
 
 /** Position in the Phase 4 plan: the suite draws and the seeds run in this order. */
 export const order = 63;
@@ -36,7 +36,7 @@ const LONG = [NO_SUMMARY, ['GET', '/api/v1/health/fasting/state', FASTING.long.s
 /**
  * The same fast started 16 days and 4 hours before the frozen clock, without a goal: the dial
  * draws fourteen days and names the two completed days beyond them (`additionalDays` in
- * public/utils/health-fasting.js). Only the start and the goal of the captured row differ.
+ * public/utils/health-fasting.ts). Only the start and the goal of the captured row differ.
  * @type {Array<[string, string, unknown, number]>}
  */
 const WEEKS = [NO_SUMMARY, ['GET', '/api/v1/health/fasting/state', {
