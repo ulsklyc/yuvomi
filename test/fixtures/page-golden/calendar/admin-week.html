@@ -54,6 +54,9 @@
               Woche
             </span>
             <span class="cal-toolbar__view-menu-sizer">
+              Blöcke
+            </span>
+            <span class="cal-toolbar__view-menu-sizer">
               Tag
             </span>
             <span class="cal-toolbar__view-menu-sizer">
@@ -80,6 +83,15 @@
               Woche
             </span>
             <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-trail" data-lucide="check">
+            </i>
+          </button>
+          <button aria-checked="false" aria-keyshortcuts="b" class="popover-menu__item" data-cal-view="blocks" role="menuitemradio" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="layout-grid">
+            </i>
+            <span>
+              Blöcke
+            </span>
+            <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden popover-menu__item-trail" data-lucide="check">
             </i>
           </button>
           <button aria-checked="false" aria-keyshortcuts="d" class="popover-menu__item" data-cal-view="day" role="menuitemradio" type="button">
@@ -117,6 +129,9 @@
           </button>
           <button aria-controls="cal-body" aria-current="page" aria-keyshortcuts="w" aria-selected="true" class="cal-toolbar__view-btn is-active segmented__item" data-seg-active data-tab-id="week" id="cal-view-tab-week" role="tab" tabindex="0">
             Woche
+          </button>
+          <button aria-keyshortcuts="b" aria-selected="false" class="cal-toolbar__view-btn segmented__item" data-tab-id="blocks" id="cal-view-tab-blocks" role="tab" tabindex="-1">
+            Blöcke
           </button>
           <button aria-keyshortcuts="d" aria-selected="false" class="cal-toolbar__view-btn segmented__item" data-tab-id="day" id="cal-view-tab-day" role="tab" tabindex="-1">
             Tag
