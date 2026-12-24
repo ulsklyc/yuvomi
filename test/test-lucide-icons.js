@@ -26,11 +26,10 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { appSources, readAppSource } from './app-sources.js';
 import { FakeDocument } from './fake-dom.js';
-import { createPageFab, setPageFabAction } from '../public/utils/fab.js';
+import { createPageFab, setPageFabAction } from '../public/utils/fab.ts';
 
 const ROOT       = fileURLToPath(new URL('../', import.meta.url));
-const PUBLIC_DIR = path.join(ROOT, 'public');
-const BUNDLE     = path.join(PUBLIC_DIR, 'lucide.min.js');
+const BUNDLE     = path.join(ROOT, 'node_modules/lucide/dist/umd/lucide.min.js');
 
 /**
  * Die Icons, die das Bundle kennt.
@@ -57,7 +56,7 @@ const toPascal = (kebab) => kebab.split('-').map((s) => s[0].toUpperCase() + s.s
  * der Symbolauswahl (#873).
  *
  * DIE DRITTE STEHT HIER, WEIL DER GUARD SIE SONST NICHT SAEHE. `SUGGESTIONS`
- * in components/icon-picker.js ist eine nackte Liste von Zeichenketten: kein
+ * in components/icon-picker.ts ist eine nackte Liste von Zeichenketten: kein
  * `data-lucide`, kein `icon:`, also fuer die beiden Muster darueber unsichtbar.
  * Ein Lucide-Update, das einen dieser Namen fallen laesst, haette eine leere
  * Kachel im Raster hinterlassen - und der Guard waere gruen geblieben, weil er
@@ -130,8 +129,8 @@ function withLucide(run) {
   const before = { window: globalThis.window, document: globalThis.document, lucide: globalThis.lucide };
   Object.assign(globalThis, { window: globalThis, document: new FakeDocument() });
   try {
-    for (const file of ['lucide.min.js', 'lucide-scope.js']) {
-      vm.runInThisContext(readFileSync(path.join(PUBLIC_DIR, file), 'utf8'), { filename: file });
+    for (const file of [BUNDLE, path.join(ROOT, 'public/lucide-scope.js')]) {
+      vm.runInThisContext(readFileSync(file, 'utf8'), { filename: file });
     }
     run();
   } finally {

@@ -9,9 +9,9 @@ import { repeat } from 'lit-html/directives/repeat.js';
 import { t } from '/i18n.js';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { openModal as openSharedModal, closeModal as closeSharedModal, wireBlurValidation, refocusAfterRender, captureModalContext } from '/components/modal.js';
-import { renderDocumentAttachField, bindDocumentAttachField } from '/components/document-attach.js';
+import { renderDocumentAttachField, bindDocumentAttachField } from '/components/document-attach.ts';
 import { pathAccess } from '/utils/module-access.ts';
-import { canSeeInventoryPrices } from '/permissions.js';
+import { canSeeInventoryPrices } from '/permissions.ts';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { advancedSectionMarkup } from '/utils/fold-markup.ts';
@@ -22,10 +22,10 @@ import { trackedDateRow, updateWarrantyStatus, wireTrackedDateRows } from './tra
 import { photoField, wirePhoto } from './item-photo.ts';
 import type { InventoryItem, PickedBooking } from '../types.ts';
 import { api } from '/api.js';
-import { errorSentence } from '/utils/friendly-error.js';
+import { errorSentence } from '/utils/friendly-error.ts';
 import { amountToInput } from '/utils/money.ts';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
-import { showToast } from '/utils/toast-show.js';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
+import { showToast } from '/utils/toast-show.ts';
 import { loadItems } from '../data.ts';
 import { renderList, removeItem } from '../views/list.ts';
 import { renderLinkedEntries, openBookingPicker } from './booking-picker.ts';
@@ -206,7 +206,7 @@ export function buildItemForm({ mode, item = null }: { mode: 'create' | 'edit'; 
   // der Server keine und antwortet auf jedes Nachschlagen mit 404. Abschnitt
   // und Knoepfe fallen dann weg - "keine verknuepften Buchungen" waere falsch,
   // und "Buchung hinzufuegen" endete im Fehler (Regel 1 in
-  // utils/module-access.js, Muster wie attachmentDetailEntries()).
+  // utils/module-access.ts, Muster wie attachmentDetailEntries()).
   const showsBookings = pathAccess('/budget') !== 'none';
   const photoData = isEdit && edited.photo_data ? edited.photo_data : null;
 

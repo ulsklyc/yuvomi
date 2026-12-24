@@ -8,7 +8,7 @@
  *          Held here against the real routers at their real prefix, in the
  *          order of server/index.js (test/calendar-app.js):
  *            - THE OWN CALLERS: the requests public/settings/pages/
- *              sync-calendar.js and sync-reminders.js send pass - booleans
+ *              sync-calendar.ts and sync-reminders.ts send pass - booleans
  *              for the switches, numbers for people, `null` where the
  *              Outlook controls clear a field, `deleteEvents=true|false`;
  *            - REFUSED: garbage per field is a 400 with `reason: 'validation'`
@@ -40,7 +40,7 @@
  *            - FULL REPRESENTATION (step c): `PATCH /external-calendars`
  *              requires `default_assignee_user_ids` or
  *              `default_assignee_user_id` (left out, the stored set was
- *              emptied); the PATCH of sync-calendar.js sends the list.
+ *              emptied); the PATCH of sync-calendar.ts sends the list.
  *          No network: no Google, Microsoft, iCloud or CalDAV server is asked.
  *          Every request either stops at the check, at a handler check before
  *          the service, or reaches a service path that only reads and writes
@@ -181,7 +181,7 @@ test('the own callers: every request of the settings pages reaches the handler',
   const ol = outlookAccount('Own');
   db.prepare("INSERT INTO external_calendars (source, external_id, name, color) VALUES ('google', 'g-1', 'Google', NULL)").run();
 
-  // Google (sync-calendar.js).
+  // Google (sync-calendar.ts).
   assertPassed(await call('POST', '/calendar/google/sync', { json: {} }), 'POST google/sync {}');
   assertPassed(await call('GET', '/calendar/google/status'), 'GET google/status');
   const toggle = await call('PATCH', '/calendar/google/calendars', { json: { calendarId: 'g-1', enabled: true } });
@@ -493,7 +493,7 @@ test('full representation: PATCH /external-calendars requires one of the two ass
   assert.deepEqual(storedAssignees(cal), []);
 });
 
-test('the own caller: the body sync-calendar.js builds sets exactly the people it sends', async () => {
+test('the own caller: the body sync-calendar.ts builds sets exactly the people it sends', async () => {
   const cal = assignedCalendar('full-2', [ADMIN, MEM]);
   // buildCalendarAssigneeMenu(): { source, external_id, default_assignee_user_ids } after one tick.
   const res = await call('PATCH', '/calendar/external-calendars', { json: { source: 'google', external_id: 'full-2', default_assignee_user_ids: [ADMIN] } });
@@ -505,7 +505,7 @@ test('the own caller: the body sync-calendar.js builds sets exactly the people i
 /**
  * The top-level keys of every `api.patch('/calendar/external-calendars', {...})`
  * of the page.
- * @param {string} source public/settings/pages/sync-calendar.js
+ * @param {string} source public/settings/pages/sync-calendar/common.ts
  * @returns {string[][]}
  */
 function externalCalendarPatches(source) {
@@ -535,11 +535,11 @@ function externalCalendarPatches(source) {
   return found;
 }
 
-test('the own caller: the PATCH of sync-calendar.js sends a field of every anyOf branch it needs', () => {
+test('the own caller: the PATCH of sync-calendar.ts sends a field of every anyOf branch it needs', () => {
   const spec = /** @type {any} */ (buildOpenApiSpec(null, '0.0.0-test'));
   const schema = spec.components.schemas.ExternalCalendarAssigneesInput;
   assert.deepEqual(schema.anyOf.map((/** @type {any} */ b) => b.required), [['default_assignee_user_ids'], ['default_assignee_user_id']]);
-  const calls = externalCalendarPatches(readFileSync(new URL('../public/settings/pages/sync-calendar.js', import.meta.url), 'utf8'));
+  const calls = externalCalendarPatches(readFileSync(new URL('../public/settings/pages/sync-calendar/common.ts', import.meta.url), 'utf8'));
   assert.equal(calls.length, 1, `the PATCHes found ${JSON.stringify(calls)}`);
   for (const keys of calls) {
     for (const key of schema.required) assert.ok(keys.includes(key), `sends ${key}: ${JSON.stringify(keys)}`);

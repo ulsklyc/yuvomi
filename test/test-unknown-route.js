@@ -6,10 +6,10 @@
  * "App-Name · App-Name". Jetzt fuehrt er auf den naechsten bekannten Vorfahren,
  * die tote Adresse verlaesst die History, und ein Hinweis sagt es einmal.
  *
- * router.js ist browser-gekoppelt und nicht importierbar. Die Entscheidung und
- * ihre Wirkung stehen deshalb in `public/utils/unknown-route.js` und laufen
+ * router.ts ist browser-gekoppelt und nicht importierbar. Die Entscheidung und
+ * ihre Wirkung stehen deshalb in `public/utils/unknown-route.ts` und laufen
  * hier als Programm. Seit #1640 laeuft auch `navigate()` selbst, seit #1657
- * als importiertes Modul (public/utils/router-navigate.js): der Helfer
+ * als importiertes Modul (public/utils/router-navigate.ts): der Helfer
  * test/router-navigate-harness.js gibt ihm aufzeichnende Stellvertreter, und
  * der Teil "navigate() als Programm" misst, wo eine Navigation ENDET. Der
  * aeltere Verdrahtungsteil am Quelltext bleibt daneben stehen.
@@ -19,16 +19,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FakeDocument } from './fake-dom.js';
-import { readFileSync } from 'node:fs';
 import { createNavigateHarness, HARNESS_ROUTES } from './router-navigate-harness.js';
 import { appSources } from './app-sources.js';
+import { routerSource } from './page-files.js';
+import { readFileSync } from './read-source.js';
 
-const load = () => import('../public/utils/unknown-route.js');
+const load = () => import('../public/utils/unknown-route.ts');
 // navigate() steht seit #1657 in einem eigenen Modul. Der Verdrahtungsteil liest
 // BEIDE Dateien als einen Text: "genau ein Aufrufer" und "Hinweis genau einmal"
 // gelten ueber den Router samt Modul, nicht nur ueber die Datei, die uebrig blieb.
-const navigateSrc = readFileSync(new URL('../public/utils/router-navigate.js', import.meta.url), 'utf8');
-const routerSrc = `${readFileSync(new URL('../public/router.js', import.meta.url), 'utf8')}\n${navigateSrc}`;
+const navigateSrc = readFileSync(new URL('../public/utils/router-navigate.ts', import.meta.url), 'utf8');
+const routerSrc = `${routerSource()}\n${navigateSrc}`;
 
 const KNOWN = [
   '/login', '/setup', '/pair', '/', '/tasks', '/budget', '/health', '/health/vitals',
@@ -433,17 +434,17 @@ test('laufende Sitzung: dieselbe Adresse ersetzt den Eintrag, eine andere Query 
 // altem Seitenbaum festhielt - Module tragen ihr letztes Signal in einer
 // Variablen. Nach 44 Wechseln hielt die Uebersicht 52.522 Knoten (live 1.130).
 test('ein Seitenabbruch traegt einen festen Grund statt einer neuen Ausnahme mit Stapel', async () => {
-  const router = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
+  const router = routerSource();
   assert.match(router, /const PAGE_LEFT = new DOMException\('[^']+', 'AbortError'\);/, 'der Abbruchgrund der Seite fehlt');
   assert.doesNotMatch(router, /_pageController\?\.abort\(\)/, 'ein Seitenabbruch ohne festen Grund');
-  assert.equal((router.match(/_pageController\?\.abort\(PAGE_LEFT\)/g) ?? []).length, 2);
+  assert.equal((router.match(/_pageController\?\.abort\(PAGE_LEFT\)/g) ?? []).length, 3, 'Seitenwechsel, ueberholte Navigation, endPage()');
   assert.doesNotMatch(navigateSrc, /running\?\.abort\(\)/, 'eine ueberholte Navigation bricht ohne festen Grund ab');
   assert.match(navigateSrc, /running\?\.abort\(NAVIGATION_SUPERSEDED\);/);
   assert.match(navigateSrc, /new DOMException\('[^']+', 'AbortError'\)/, 'derselbe Name AbortError - wer err.name prueft, sieht keinen Unterschied');
   // Wer die alte Seite noch haelt, haelt nur ihre leere Huelle.
   assert.match(router, /const oldPages = \[\.\.\.content\.children\];[\s\S]{0,200}?content\.replaceChildren\(pageWrapper\);[\s\S]{0,1600}?content\.scrollTop = 0;\s*for \(const old of oldPages\) old\.replaceChildren\(\);/,
     'die alte Seite bleibt als ganzer Baum haengen');
-  const vt = readFileSync(new URL('../public/utils/view-transition.js', import.meta.url), 'utf8');
+  const vt = readFileSync(new URL('../public/utils/view-transition.ts', import.meta.url), 'utf8');
   assert.match(vt, /oldToolbar\.style\.viewTransitionName = '';\s*oldToolbar = null;/, 'der Tausch-Rueckruf haelt den alten Kopf (und mit ihm den alten Baum)');
   // Einkauf: dass die Zieh-Instanzen mit der Seite gehen, misst test:shopping-page am Abbruch.
   for (const [file, destroy] of [['pages/tasks/index.ts', /signal\?\.addEventListener\('abort', \(\) => \{ destroyTaskSortables\(\); destroyKanbanSortables\(\); \}/]]) {
@@ -452,7 +453,7 @@ test('ein Seitenabbruch traegt einen festen Grund statt einer neuen Ausnahme mit
 });
 
 test('isCurrentAddress: Pfad und Query zaehlen, der Hash nicht', async () => {
-  const { isCurrentAddress } = await import('../public/utils/router-navigate.js');
+  const { isCurrentAddress } = await import('../public/utils/router-navigate.ts');
   assert.equal(isCurrentAddress('/tasks', { pathname: '/tasks', search: '' }), true);
   assert.equal(isCurrentAddress('/tasks#x', { pathname: '/tasks', search: '' }), true);
   assert.equal(isCurrentAddress('/tasks?open=3', { pathname: '/tasks', search: '?open=3' }), true);
@@ -522,9 +523,9 @@ test('eine Zeile im Seiteninhalt mit data-route gehoert der Seite, nicht der Lei
 });
 
 test('der Router verdrahtet die Leisten einmal ueber wireNavLinks und bindet keine Klicks an [data-route]', () => {
-  const router = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
+  const router = routerSource();
   assert.equal(router.match(/wireNavLinks\(/g)?.length, 1);
-  assert.match(router, /wireNavLinks\(\[sidebar, bottomNav, moreSheet\], navLinkActions\);/);
+  assert.match(router, /wireNavLinks\(\[sidebar, bottomNav, sheet\?\.moreSheet\], navLinkActions\);/);
   const loops = [...router.matchAll(/querySelectorAll\('\[data-route\]'\)\.forEach\(\(el\) => \{([\s\S]*?)\n {2}\}\);/g)].map((m) => m[1]);
   assert.ok(loops.length > 0, 'Reichweite: die Schleife in updateNav() ist lesbar');
   assert.ok(loops.every((body) => !body.includes('addEventListener')), 'ein Neuaufbau bindet wieder Klicks, auch an Zeilen der Seite');
@@ -659,7 +660,7 @@ test('laufende Sitzung: ein ueberholtes update() faellt danach nicht aufs volle 
 });
 
 test('unlessAborted: endet mit dem Abbruch, gibt sonst Wert und Fehler weiter', async () => {
-  const { unlessAborted } = await import('../public/utils/router-navigate.js');
+  const { unlessAborted } = await import('../public/utils/router-navigate.ts');
   assert.equal(await unlessAborted(Promise.resolve(1), null), true, 'ohne Signal: wie await');
   assert.equal(await unlessAborted(Promise.resolve(1), new AbortController().signal), true);
   await assert.rejects(unlessAborted(Promise.reject(new Error('kaputt')), new AbortController().signal), /kaputt/,
@@ -777,8 +778,8 @@ test('ein eingeschaltetes Modul bleibt beim Kaltstart erreichbar', async () => {
 // war so eines - die Route heisst `/health/meds`.
 
 test('jedes woertliche navigate()-Ziel in public/ ist eine Route', async () => {
-  const { HEALTH_ROUTES } = await import('../public/utils/health-tabs.js');
-  const { SCHEDULE_ROUTES } = await import('../public/utils/schedule-tabs.js');
+  const { HEALTH_ROUTES } = await import('../public/utils/health-tabs.ts');
+  const { SCHEDULE_ROUTES } = await import('../public/utils/schedule-tabs.ts');
 
   const tableStart = routerSrc.indexOf('const ROUTES = [');
   const tableEnd = routerSrc.indexOf('ROUTES.push(...SETTINGS_ROUTES);');
@@ -804,16 +805,16 @@ test('jedes woertliche navigate()-Ziel in public/ ist eine Route', async () => {
   assert.deepEqual(dead, [], 'navigate() auf eine Adresse, die es nicht gibt');
 });
 
-// Die Gegenseite im Router (router.js laesst sich nicht importieren): ein
+// Die Gegenseite im Router (router.ts laesst sich nicht importieren): ein
 // ueberholtes Seitenmodul rendert nach seinem Laden nichts, sein Blatt geht
 // wieder, und eine schon getauschte Seite verliert ihr Signal.
 test('renderPage: ein ueberholtes Ziel rendert nach dem Laden nichts, sein Blatt geht wieder', () => {
-  const router = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
+  const router = routerSource();
   const render = router.slice(router.indexOf('async function renderPage('));
   assert.match(render, /^async function renderPage\(route, previousPath = null, scrollTarget = 0, \{ signal = null, onSwap = null \} = \{\}\)/);
   // Seit Review #2049 endet schon das Warten auf Modul und Blatt mit dem
   // Abbruch (unlessAborted), nicht erst die Frage danach.
-  assert.match(render, /style\.ready,\s*\]\);[\s\S]{0,600}?const loaded = await unlessAborted\(loading, signal\);\s*if \(!loaded \|\| signal\?\.aborted\) \{\s*style\.abandon\(\);\s*return false;\s*\}/,
+  assert.match(render, /style\.ready,\s*\]\);[\s\S]{0,600}?const loaded = await unlessAborted\(loading, signal\);\s*if \(!loaded \|\| signal\?\.aborted \|\| accountDocument\.isLeft\(\)\) \{\s*style\.abandon\(\);\s*return false;\s*\}/,
     'nach importPage/style.ready fragt renderPage nicht, ob es ueberholt ist - oder wartet blank darauf');
   // R20: mit festem Grund (PAGE_LEFT) - sonst haelt der Stapel der Ausnahme den alten Baum.
   assert.match(render, /signal\?\.addEventListener\('abort', \(\) => _pageController\?\.abort\(PAGE_LEFT\), \{ once: true \}\);\s*const \{ transition, finished \} = await swapPage/);

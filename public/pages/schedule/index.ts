@@ -3,12 +3,12 @@ import { html, nothing } from 'lit-html';
 import { draw } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { todayKey } from '/shared/date.ts';
-import { createPageFab } from '/utils/fab.js';
+import { createPageFab } from '/utils/fab.ts';
 import { mountLoadError } from '/utils/empty-state.ts';
-import { wireScrollFade } from '/utils/ux.js';
-import { wireTablist } from '/utils/tablist.js';
-import { attachSegmentIndicator } from '/utils/segment-indicator.js';
-import { scheduleViewFromPath, scheduleRouteForView } from '/utils/schedule-tabs.js';
+import { wireScrollFade } from '/utils/scroll-fade.ts';
+import { wireTablist } from '/utils/tablist.ts';
+import { attachSegmentIndicator } from '/utils/segment-indicator.ts';
+import { scheduleViewFromPath, scheduleRouteForView } from '/utils/schedule-tabs.ts';
 import { scheduleMod, scheduleHooks } from './state.ts';
 import { monthKey } from './model.ts';
 import { readOnly } from './access.ts';
@@ -151,7 +151,7 @@ async function reloadAfterWrite() {
   }
 }
 
-export async function render(container: HTMLElement, { user }: { user?: { id?: number | null; role?: string } | null } = {}) {
+export async function render(container: HTMLElement, { user, signal }: { user?: { id?: number | null; role?: string } | null; signal?: AbortSignal } = {}) {
   scheduleMod.root = container;
   scheduleMod.currentUserId = user?.id ?? null;
   scheduleMod.canManageOthers = user?.role === 'admin';
@@ -172,7 +172,9 @@ export async function render(container: HTMLElement, { user }: { user?: { id?: n
   try {
     await load();
   } catch (error) {
-    if (scheduleMod.root !== container) return;
+    // Left while it waited: the router empties this page only with the swap, so an error drawn
+    // now would stand under the address of the next one until that has loaded.
+    if (scheduleMod.root !== container || signal?.aborted) return;
     scheduleMod.loadFailed = true;
     const shownView = scheduleViewFromPath(window.location?.pathname ?? '') ?? scheduleMod.activeView;
     draw(container, html`<div class="schedule-page app-page app-page--full" data-composition="full">
@@ -190,10 +192,13 @@ export async function render(container: HTMLElement, { user }: { user?: { id?: n
       title: t('common.errorOccurred'),
       error,
       retryLabel: t('common.retry'),
-      onRetry: () => render(container, { user }),
+      onRetry: () => render(container, { user, signal }),
     });
     return;
   }
+  // Left while it waited: `location` already names the next page, which says nothing about
+  // the tab to open here, and there is no page left to fill.
+  if (signal?.aborted) return;
   // S-10: ein ausdruecklicher Tab-Deep-Link (Dashboard-Kachel, Erinnerung,
   // ein gemerkter Browser-Verlaufseintrag) gewinnt IMMER - er ist eine
   // explizite Anfrage, keine geerbte Sitzungsvorgabe. Nur die nackte Wurzel
@@ -245,6 +250,10 @@ export async function render(container: HTMLElement, { user }: { user?: { id?: n
   // ueber die nackte Wurzel (Seitenleiste, alter Bookmark) zeigt danach genau
   // den Tab, auf dem die Person tatsaechlich steht (Neuladen/Zurueck landen
   // dann direkt dort, statt wieder auf der Wurzel zu entscheiden).
+  // Only an address of the shift plan is ours to write: the tab waited for its answers, and by
+  // now it may be that of the next page. The signal does not say so yet after a retry - its
+  // navigation is over, so it ends with the page, and the address changes before that.
+  if (!/^\/schedule(?:\/|$)/.test(window.location.pathname)) return;
   const resolvedRoute = scheduleRouteForView(scheduleMod.activeView);
   if (window.location.pathname !== resolvedRoute) {
     history.replaceState({ path: resolvedRoute }, '', resolvedRoute);
@@ -253,7 +262,7 @@ export async function render(container: HTMLElement, { user }: { user?: { id?: n
 
 /**
  * S-10: Soft-Navigation zwischen Schedule-Tabs (vom Router aufgerufen, wenn
- * dieses Modul bereits gerendert ist - siehe router.js' SCHEDULE_PAGE_ROUTES).
+ * dieses Modul bereits gerendert ist - siehe shell/router/routes.ts' SCHEDULE_PAGE_ROUTES).
  * Tauscht nur `.schedule-body` aus (ueber activateView(), dieselbe Funktion
  * wie ein Tab-Klick), kein Full-Reload. Rueckgabe false erzwingt volles
  * Rendern (hier nur, wenn der Container bereits verschwunden ist).
@@ -270,7 +279,7 @@ export async function update({ path }: { path?: string } = {}) {
     await activateView(nextView);
     // Den Stand des neuen Reiters hat renderPage() in dessen eigenem Port
     // gesetzt (oben, die Uebersicht auf der laufenden Stunde) - der Router
-    // fasst den Seitenport nicht noch einmal an (utils/router-navigate.js).
+    // fasst den Seitenport nicht noch einmal an (utils/router-navigate.ts).
     return 'own-scroll';
   }
   return true;

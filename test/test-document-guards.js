@@ -21,7 +21,7 @@
 import { test, before, beforeEach, after, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import {
   ROUTES,
   ANON_ROUTES,
@@ -39,6 +39,7 @@ import {
 } from './document-guards-harness.js';
 import { eachRule } from './css-rules.js';
 import { evaluateSample } from './text-contrast.js';
+import { readFileSync } from './read-source.js';
 
 const ROUTE_NAMES = Object.keys(ROUTES);
 const SETTINGS_NAMES = Object.keys(SETTINGS_ROUTES);
@@ -117,10 +118,10 @@ function sweep(probe) {
  * `visitViews` faehrt jede exklusive Auswahl, die eine Seite deklariert - in den
  * Modulen ist das ein Sichtwechsel. In `public/settings/**` sind es drei
  * Gruppen, und zwei davon SCHREIBEN: der Themenschalter
- * (personal-appearance.js:165, setzt die Farbwelt fuer alles danach) und der
- * Wochenstart (modules-calendar.js:88, eine haushaltweite Einstellung in der
+ * (personal-appearance.ts:165, setzt die Farbwelt fuer alles danach) und der
+ * Wochenstart (modules-calendar.ts:88, eine haushaltweite Einstellung in der
  * Datenbank). Nur der Modus-Umschalter der Rechtevergabe
- * (admin-permissions.js:547) ist ein reiner Sichtwechsel.
+ * (admin-permissions.ts:547) ist ein reiner Sichtwechsel.
  *
  * Eine Sonde, die zwei von drei Gruppen umstellt, schreibt in den Seed und misst
  * beim naechsten Lauf eine andere App - genau die Grenze, die `visitViews` fuer
@@ -629,7 +630,7 @@ async function openCalendarSaveGateEditor(page, { wholeSeriesOnly = false } = {}
   // ein sofortiger Klick schloss das Popover als Aussenklick, und der Editor kam
   // nie. Das Fenster ist kuerzer als eine menschliche Reaktion, und die Sonde
   // misst das Speichern-Tor, nicht den Seitenwechsel. `navigating` faellt mit
-  // `finished` der Transition (router.js).
+  // `finished` der Transition (shell/router/render-page.ts).
   await page.waitForFunction(() => !document.documentElement.classList.contains('navigating'));
   await page.click('#detail-popover-edit, #detail-view-edit');
   await page.waitForSelector('#modal-title');
@@ -883,7 +884,7 @@ for (const [name, answer] of [
       await page.click('#cal-view-tab-day');
       await page.waitForSelector('#cal-view-tab-day[aria-selected="true"]');
       // DER WECHSEL MUSS DURCH SEIN (R19): die Ansicht gleitet seither per
-      // View Transition herein (swapRegion, utils/content-swap.js), und
+      // View Transition herein (swapRegion, utils/content-swap.ts), und
       // solange sie laeuft, trifft Chromium nur <html> - ein Tipp beendet sie
       // bloss, der naechste erreicht die Seite. `aria-selected` steht schon,
       // bevor die Daten der Tagesansicht geladen sind und der Wechsel beginnt;
@@ -2448,7 +2449,7 @@ async function headDocking(page) {
  * MIT DER GESTE DAVOR: seit der Re-Kritik 2026-09-25 klappt ein gedeckelter
  * Kopf (Budget, Kalender, Notizen, Kontakte) nur auf einen Scroll ein, dem
  * eine Nutzergeste im selben Port vorausging (`wireCollapsingHeader`,
- * utils/ux.js) - sonst klappte der Sprung der Woche auf „jetzt" ihn ein. Ein
+ * utils/collapsing-header.ts) - sonst klappte der Sprung der Woche auf „jetzt" ihn ein. Ein
  * blosses `scrollTop` ist fuer die Shell genau so ein Sprung; das Rad-Ereignis
  * davor macht daraus den Nutzer-Scroll, den diese Sonde nachstellen will.
  */
@@ -3095,7 +3096,7 @@ test('Sonde 11 - was einen Klick annimmt, nimmt auch eine Taste an', async () =>
  *     deklarierten Glas und lagen in `#main-content`. Sie waren kein verirrtes
  *     Glas im Inhalt - sie waren CHROME AM FALSCHEN ORT. Das Dashboard baute
  *     seinen Speed-Dial als eigenen `.fab-container` und hatte gar keine
- *     `.page-fab`; `adoptPageFab()` in router.js sucht aber genau die, um den
+ *     `.page-fab`; `adoptPageFab()` in shell/router/fab-dock.ts sucht aber genau die, um den
  *     FAB in die Shell-Layer `#fab-layer` zu ziehen. Die Haertung aus #634
  *     griff auf der Startseite also nicht.
  *
@@ -3491,7 +3492,7 @@ async function openFabModal(page) {
 
     // DIE BOX IST NICHT DIE TREFFERFLAECHE - Falle 1 aus Sonde 4, hier erst
     // seit R24 S15 gebraucht. Bis dahin stand in keinem Dialog ein Knopf, der
-    // seine Flaeche per `::before` dehnt; der Farbwaehler (utils/color-picker.js)
+    // seine Flaeche per `::before` dehnt; der Farbwaehler (utils/color-picker.ts)
     // ist seit R24 eine radiogroup aus echten <button>s - vorher waren es
     // `div[role=radio]`, die diese Sonde gar nicht fragte - und ist 28px gross
     // bei 44/48px Trefferflaeche. Getastet wird wie in Sonde 4 mit
@@ -4019,11 +4020,11 @@ describe('Sonde 16 - kein dauerlaufendes Element rastert pro Frame einen Filter'
  * notifications" - eine Zustellnotiz der Spezifikation, die der globale
  * `error`-Handler wie einen Anwendungsfehler behandelte. Instrumentiert man
  * die Observer der Shell, feuert keiner mehr als einmal je Frame; es gab also
- * nichts zu reparieren ausser der Meldung selbst (router.js,
+ * nichts zu reparieren ausser der Meldung selbst (shell/router/global-events.ts,
  * RESIZE_OBSERVER_NOTICE).
  *
  * WARUM AM DOKUMENT UND NICHT AM QUELLTEXT. Ein Test, der das Filtermuster in
- * router.js sucht, ist gruen, sobald die Zeile dasteht - auch wenn ein
+ * shell/router/global-events.ts sucht, ist gruen, sobald die Zeile dasteht - auch wenn ein
  * Handler davor schon getoastet hat oder der Toast aus einer ganz anderen
  * Quelle kommt. Gefragt ist nicht, ob der Filter im Code steht, sondern ob am
  * Ende ein roter Balken auf dem Bildschirm liegt.
@@ -4045,7 +4046,7 @@ describe('Sonde 16 - kein dauerlaufendes Element rastert pro Frame einen Filter'
  * und das waere der schlimmere Fehler von beiden.
  *
  * EINE ROUTE GENUEGT HIER, und das ist keine Auslassung: der Handler haengt an
- * `window` und wird in router.js genau einmal registriert. Er ist auf jeder
+ * `window` und wird in shell/router/global-events.ts genau einmal registriert. Er ist auf jeder
  * Route derselbe Code - ein Sweep wuerde sechzehnmal dasselbe messen. Deshalb
  * steht die Sonde auch nicht in LEAVES_SKIPPED: sie faehrt keinen Sweep.
  * ──────────────────────────────────────────────────────────────────────────── */
@@ -4095,7 +4096,7 @@ describe('Sonde 17 - die Zustellnotiz des ResizeObservers ist kein Anwendungsfeh
     assert.equal(seen.afterNotice, seen.start,
       'Die ResizeObserver-Zustellnotiz hat einen Fehler-Toast erzeugt. Sie ist kein '
       + 'Fehler, sondern die spezifikationsgemaesse Meldung, dass eine weitere '
-      + 'Observer-Runde einen Frame spaeter zugestellt wird (router.js, '
+      + 'Observer-Runde einen Frame spaeter zugestellt wird (shell/router/global-events.ts, '
       + 'RESIZE_OBSERVER_NOTICE).');
     assert.equal(seen.afterOldNotice, seen.start,
       'Die aeltere Schreibweise „ResizeObserver loop limit exceeded" kommt noch durch.');
@@ -4367,7 +4368,7 @@ describe('Sonde 18 - am Scroll-Ende liegt nichts Bedienbares unter dem FAB', () 
          * Inhalt, jeder dockt an. Wer wieder schwebt, steht hier mit Namen -
          * und die Ueberlappungsfrage oben misst ihn trotzdem weiter.
          *
-         * Gegengeprueft: mit einem Riegel in `dockFabIntoToolbar` (router.js),
+         * Gegengeprueft: mit einem Riegel in `dockFabIntoToolbar` (shell/router/fab-dock.ts),
          * der /tasks nicht andocken laesst, wird diese Zeile rot und nennt
          * `tasks`. */
         assert.deepEqual(schwebend, [],

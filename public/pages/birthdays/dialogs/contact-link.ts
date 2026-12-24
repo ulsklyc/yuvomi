@@ -4,17 +4,17 @@
 
 import { api } from '/api.js';
 import { swapFieldsKeepingDirtyBase } from '/components/modal.js';
-import { errorSentence } from '/utils/friendly-error.js';
+import { errorSentence } from '/utils/friendly-error.ts';
 import { t, getLocale } from '/i18n.js';
 import { html, nothing } from 'lit-html';
-import { moduleAccess } from '/permissions.js';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { moduleAccess } from '/permissions.ts';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { state } from '../state.ts';
 import { readOnly } from '../common.ts';
 import { loadData } from '../data.ts';
 import { renderList } from '../views/list.ts';
 import type { Birthday } from '../types.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 import { isModuleDisabled } from '/shell/modules.ts';
 
 /**
@@ -38,8 +38,8 @@ export function mayLinkContacts(birthday: Partial<Birthday> | null) {
  * "Mit Kontakt verknuepfen": eine Auswahl wie die Erinnerung darunter. Sie
  * steht sofort mit dem verknuepften Kontakt (`contact_name` liefert der
  * Server mit), die freien Kontakte reicht `fillContactLinkOptions` nach.
- * Der Hinweis sagt, was die Verknuepfung tut und was nicht: das Datum folgt
- * dem Kontakt NICHT (#2124 bleibt eigenstaendig).
+ * The hint says whether the date follows the contact: only an imported entry
+ * nobody re-dated does (#2124), a link made here never does.
  */
 export function contactLinkFieldHtml(birthday: Partial<Birthday> | null) {
   const current = birthday?.contact_id
@@ -52,7 +52,7 @@ export function contactLinkFieldHtml(birthday: Partial<Birthday> | null) {
         <option value="">${t('birthdays.contactLinkNone')}</option>
         ${current}
       </select>
-      <p class="form-hint" id="bd-contact-hint">${t('birthdays.contactLinkHint')}</p>
+      <p class="form-hint" id="bd-contact-hint">${t(birthday?.contact_id && birthday.date_follows_contact ? 'birthdays.contactLinkHintFollows' : 'birthdays.contactLinkHint')}</p>
     </div>`;
 }
 

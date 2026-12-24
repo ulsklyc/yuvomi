@@ -1,0 +1,471 @@
+/* Part of budget.css, which lists the parts in cascade order. */
+@layer pages {
+/* --------------------------------------------------------
+ * Kategorien-Diagramm (Canvas)
+ * -------------------------------------------------------- */
+.budget-chart-section {
+  padding-block: 0 var(--space-3);
+  flex-shrink: 0;
+}
+
+/* Bereichs-Überschrift, nicht Gruppenkopf: „Nach Kategorie" benennt einen
+ * eigenen Bereich der Seite und wiederholt sich nicht über eine Liste - damit
+ * Satzschreibung und Label-Farbe (Abgrenzung in typography.css). */
+.budget-chart-section__title {
+  color: var(--color-text-primary);
+}
+
+/* Kopfzeile des Diagramms: Titel links, „Alle Kategorien (N)" rechts (nur
+ * einspaltig, siehe unten) - dieselbe Bauart wie `.budget-summary-head`. */
+.budget-chart-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-1);
+}
+
+/* ZWEI BLOECKE, ZWEI SKALEN (Critique 2026-09-25, P2; budget.js
+ * `categoryBlocks`). Jeder Block ist ein Traeger fuer seine Kategoriezeilen
+ * (Zeilenlisten-Regel, tokens.css) mit einem Gruppenlabel darueber: Name und
+ * Summe des Blocks, Versal wie die Kennzahl-Labels - ein Gruppenlabel UNTER der
+ * Bereichs-Ueberschrift „Nach Kategorie", nicht ihr Ersatz. */
+/* Knapp gesetzt, weil die Seitenleiste nur angeheftet bleibt, solange sie in
+ * den Scrollport passt (budget.js `watchAsideFit`): die zwei Gruppenlabel
+ * kosten zusammen nicht mehr als die eine Mittelachse vorher. */
+.budget-chart {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.budget-chart-block__title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-1h);
+  padding-inline: var(--space-4);
+  color: var(--color-text-secondary);
+}
+
+.budget-chart-block__total {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.budget-chart-block__rows {
+  display: flex;
+  flex-direction: column;
+  background: var(--color-surface);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+/* Titel und die Summe des eingeklappten Einnahmen-Blocks teilen sich die
+ * Titelzeile: 26px Titel + 16px Summe passen in die Zielhoehe, die die Zeile
+ * fuer „Alle Kategorien" ohnehin hat - die Summe kostet keine eigene Zeile.
+ * Sichtbar nur, solange der Block selbst verborgen ist (einspaltig, unten). */
+.budget-chart-head__text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.budget-chart-head__income {
+  display: none;
+  gap: var(--space-1);
+  margin: 0;
+  line-height: var(--line-height-tight);
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+.budget-chart-head__income-amount {
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-primary);
+}
+
+/* TOP 3 SOLANGE EINSPALTIG, VOLL IN DER SEITENLEISTE (Critique 2026-09-25,
+ * P1; budget.js `chartLeadIndexes`). Einspaltig stand das Diagramm mit allen
+ * Kategorien VOR den Buchungen: 483px bei 390x844, die erste Buchung bei
+ * y=986; auf 1024x768 mit Sidebar (740px Container) keine einzige ueber dem
+ * Falz. Die Grenze ist dieselbe wie die des Zweispalters - daneben hat das
+ * Diagramm seine eigene Spalte und nimmt den Buchungen nichts weg.
+ *
+ * Die Zeilen bleiben im Markup; ausgeblendet werden nur die unmarkierten.
+ * Die erste sichtbare Zeile verliert ihre Haarlinie: vor ihr steht eine
+ * ausgeblendete Geschwisterzeile, und `+` fragt den Baum, nicht das Bild. */
+.budget-chart-more {
+  display: none;
+}
+
+@container budget-page (width < 960px) {
+  /* Nur die Uebersicht kuerzt: die Statistik baut dieselben Bloecke ohne
+   * Markierung und zeigt sie immer ganz. */
+  .budget-overview .budget-chart-section:not(.is-expanded) .budget-chart-block:not(.budget-chart-block--lead),
+  .budget-overview .budget-chart-section:not(.is-expanded) .budget-bar-row:not(.budget-bar-row--lead) {
+    display: none;
+  }
+
+  /* Eingeklappt benennt der Titel „Nach Kategorie" die drei Zeilen schon; das
+   * Gruppenlabel „Ausgaben" bleibt fuer Screenreader stehen, kostet aber keine
+   * Zeile. Die Einnahmen stehen als Summe unter dem Titel. */
+  .budget-overview .budget-chart-section:not(.is-expanded) .budget-chart-block__title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .budget-overview .budget-chart-section:not(.is-expanded) .budget-chart-head__income {
+    display: flex;
+  }
+
+  /* „Alle Kategorien (N)" steht in der Titelzeile, die der Titel ohnehin
+   * belegt - als Fusszeile unter den Balken kostete er eine eigene Zeile
+   * (47px). Die Zeile ist so hoch wie ein volles Ziel, damit die
+   * Treffflaeche (::before) nicht in die Balken ragt; die Luft ueber den
+   * Balken bringt sie damit selbst mit. */
+  .budget-chart-head:has(> .budget-chart-more) {
+    min-height: var(--target-base);
+    margin-bottom: 0;
+  }
+
+  .budget-chart-more {
+    position: relative;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-height: var(--target-sm);
+    /* Ohne Polster an den Seiten: der Text schliesst an der Kante der Karten
+     * darunter ab wie der Titel links. Ein negativer Rand dafuer liess den
+     * Knopf 8px aus dem Scrollport ragen (waagerechter Ueberlauf). */
+    padding: var(--space-1) 0;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: none;
+    font: inherit;
+    font-size: var(--text-sm);
+    font-weight: var(--font-weight-medium);
+    color: color-mix(in srgb, var(--module-accent, var(--color-accent)) var(--tint-ink), var(--color-text-primary));
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .budget-chart-more::before {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    top: 50%;
+    height: var(--target-base);
+    transform: translateY(-50%);
+  }
+
+  .budget-chart-more:hover .budget-chart-more__label {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  .budget-chart-more:focus-visible {
+    outline: var(--focus-ring-width) solid var(--focus-ring-color);
+    outline-offset: var(--focus-ring-offset);
+  }
+
+  .budget-chart-more__icon {
+    flex-shrink: 0;
+    transition: transform var(--transition-fast);
+  }
+
+  .budget-chart-more[aria-expanded="true"] .budget-chart-more__icon {
+    transform: rotate(180deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .budget-chart-more__icon {
+    transition: none;
+  }
+}
+
+/* --------------------------------------------------------
+ * Mobil: EINE Kopfzeile statt Bilanz und Diagramm vor dem Hauptbuch
+ * (Re-Critique 2026-09-27, A5 P2-5; budget.js `balanceGlance`)
+ *
+ * Unter 640px standen Bilanz-Titel, drei Kennzahl-Karten und das Diagramm vor
+ * den Buchungen - erste Buchung bei y=634 von 844. Jetzt: ein Zeilentraeger
+ * mit dem Saldo (Ein/Aus daneben) und „Alle Kategorien (N)", beide Zeilen
+ * klappen ihren Bereich auf. Ab 640px gibt es den Traeger nicht, dort bleibt
+ * alles beim Alten (Karten, Top 3, Zweispalter ab 960px Container).
+ *
+ * Viewport-, nicht Container-Query: dieselbe 640px-Grenze wie der Saldo-
+ * Kopfwert oben, der aufgeklappt hier weiter gilt - unter 640px gibt es keine
+ * Seitenleiste, die den Container schmaler machte als das Fenster.
+ * -------------------------------------------------------- */
+/* Der Traeger selbst (`.budget-glance*`) und der aufklappbare Bereich
+ * (`.budget-glance-details`) stehen seit R16 in panel.css: Inventar und
+ * Haushaltshilfe nutzen dieselbe Zeile, und budget.css laedt nur im Budget.
+ * Hier bleibt, was nur die Budget-Uebersicht betrifft. */
+@media (max-width: 639px) {
+  /* Eingeklappt: weder Karten noch Diagramm. Aufgeklappt stehen sie in
+   * ihrer bisherigen Form unter dem Traeger, die Karten mit Trend und
+   * „Nur Ausgaben", das Diagramm voll (is-expanded hebt die Top-3-Kuerzung
+   * ohnehin auf). Den Knopf im Diagrammkopf braucht es dann nicht - die
+   * Zeile im Traeger steuert denselben Zustand. */
+  .budget-balance-details:not(.is-expanded),
+  .budget-overview .budget-chart-section:not(.is-expanded),
+  .budget-overview .budget-chart-more {
+    display: none;
+  }
+
+  .budget-balance-details.is-expanded {
+    margin-block-end: var(--space-2);
+  }
+}
+
+/* SCHMAL ZWEI ZEILEN, BREIT DREI SPALTEN.
+ * Als eine Zeile mit fester Namensspalte ging die Rechnung auf dem Telefon
+ * nicht auf: bei 320px teilten sich 288px auf 104 Name + 58 Bahn + 78 Betrag,
+ * der Name bekam das 1,79-Fache der Bahn und BEIDE reichten nicht - fuenf
+ * Namen gekappt, sieben von neun Balken unter 3px (Critique 2026-08-13).
+ * Der Name aufgeweitet loeste die Kappung und nahm der Bahn den Rest.
+ * Gestapelt bekommt jedes Element die Breite, die es braucht: Name und Betrag
+ * teilen die erste Zeile (der Betrag ist kurz und rechtsbuendig), die Bahn
+ * bekommt die zweite ueber die volle Breite - und damit rund die vierfache
+ * Laenge, auf der ein Vergleich ueberhaupt erst stattfindet. */
+.budget-bar-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--space-2);
+  row-gap: var(--space-1h);
+  padding: var(--space-2) var(--space-4);
+}
+
+button.budget-bar-row {
+  min-block-size: var(--target-base);
+  background: transparent;
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+
+/* Der Balken ist ein Knopf und antwortet dem Zeiger wie die Planzeile
+ * darunter (`.budget-plan-row`). Nicht am gedrueckten: dessen Toenung ist der
+ * Zustand, und die neutrale Hover-Flaeche wuerde ihn beim Ueberfahren loeschen.
+ * Unter (hover: hover): auf Touch klebt :hover nach dem Tipp - der eben
+ * abgewaehlte Balken saehe dort weiter getoent aus. */
+@media (hover: hover) {
+  button.budget-bar-row:not(.is-category-selected):hover {
+    background: var(--color-surface-hover);
+  }
+}
+
+/* Die Zeilen liegen in einer Karte mit `overflow: hidden` (die runden Ecken):
+ * ein Ring mit dem ueblichen Abstand nach aussen wird dort an allen vier
+ * Seiten abgeschnitten - der Balken hatte den Fokus, und man sah ihn nicht.
+ * Deshalb der Innen-Abstand, den tokens.css fuer geclippte Kanten fuehrt. */
+button.budget-bar-row:focus-visible {
+  outline-offset: var(--focus-ring-offset-inset);
+}
+
+.budget-bar-row.is-category-selected {
+  background: color-mix(in srgb, var(--module-accent, var(--color-accent)) var(--tint-state), var(--color-surface));
+  color: var(--color-text-primary);
+}
+
+.budget-subcategory-breakdown {
+  width: 100%;
+  margin-block-end: var(--space-2);
+}
+
+.budget-subcategory-breakdown-row {
+  width: 100%;
+  margin-block-start: var(--space-3);
+}
+
+.budget-bar-row__label  { grid-area: 1 / 1; }
+.budget-bar-row__amount { grid-area: 1 / 2; }
+.budget-bar-row__track  { grid-area: 2 / 1 / 3 / 3; }
+
+.budget-bar-row + .budget-bar-row {
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+/* UMBRECHEN, NICHT ABSCHNEIDEN - dieselbe Regel, die list-row.css:311 fuer
+ * `.list-row__name` aufschreibt, und aus demselben Grund. Sie stand dort als
+ * Regel an EINER Klasse, und weil `.budget-bar-row` keine `.list-row` ist,
+ * galt sie hier formal nicht: gemessen kappte die Ellipse 5 von 9
+ * Kategoriennamen ("Koerperpflege / G…", "Freizeit und Unt…") zugunsten einer
+ * Balkenbahn, die bei sieben Zeilen zu ueber 94 % leer war (Critique
+ * 2026-08-13). Ein gekappter Kategoriename ist wertlos, genau wie ein
+ * gekappter Artikelname im Einkauf. */
+/* Kompakt (Telefon, Seitenleiste der Uebersicht): Name und Betrag in der
+ * Metazeile, Footnote 13 statt 12 (R21, D4 - 12 ist Badges vorbehalten). */
+.budget-bar-row__label {
+  font-size: var(--type-caption);
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  text-align: start;
+}
+
+/* Ab hier ist Platz fuer alle drei nebeneinander: 168px fassen jeden der neun
+ * deutschen Kategoriennamen einzeilig (gemessen), und die Bahn behaelt mehr
+ * als 400px. Darunter gilt der gestapelte Fall oben. */
+@container budget-page (min-width: 480px) {
+  .budget-bar-row {
+    grid-template-columns: 168px minmax(0, 1fr) auto;
+    row-gap: 0;
+  }
+
+  .budget-bar-row__label  { grid-area: 1 / 1; }
+  .budget-bar-row__track  { grid-area: 1 / 2; }
+  .budget-bar-row__amount { grid-area: 1 / 3; }
+}
+
+/* EINE BAHN JE BLOCK (Re-Critique 2026-10-17, P1). Jede Zeile war ihr eigenes
+ * Raster mit `auto` als Betragsspalte; die Spalte wuchs mit der Differenz
+ * darunter ("von 1.700 €  +120,00 €", nowrap), und die Bahnen derselben
+ * Liste liefen gemessen 171 bis 191px - Balken und Zielmarken standen bis zu
+ * 12 % versetzt, ein Vergleich nach Laenge war keiner mehr. Mit subgrid teilen
+ * sich alle Zeilen eines Blocks die Spalten des Blocks: die breiteste
+ * Betragsspalte gilt fuer alle, jede Bahn beginnt und endet an derselben x.
+ * Ohne subgrid bleibt es beim Zeilenraster oben. Die Seitenleiste der
+ * Uebersicht stapelt ihre Zeilen (Name ueber Bahn) und bleibt aussen vor. */
+@container budget-page (min-width: 480px) {
+  @supports (grid-template-columns: subgrid) {
+    .budget-chart-block__rows:not(.budget-overview__aside .budget-chart-block__rows) {
+      display: grid;
+      grid-template-columns: 168px minmax(0, 1fr) auto;
+      column-gap: var(--space-2);
+    }
+
+    .budget-chart-block__rows:not(.budget-overview__aside .budget-chart-block__rows) > .budget-bar-row {
+      grid-column: 1 / -1;
+      grid-template-columns: subgrid;
+    }
+  }
+}
+
+.budget-bar-row__track,
+.subscriptions-chart-row__track {
+  display: block;
+  height: var(--space-2);
+  /* Fill-Well statt Surface-2: der Track lag bei 1.02:1 auf der weißen Karte
+   * und war als Bezugsgröße unsichtbar (Critique 2026-08-10). Der Well ist die
+   * kanonische Kachel-Fassung in einer Karte (1.19:1 light / 1.22:1 dark). */
+  background-color: var(--color-fill-well);
+  border-radius: var(--radius-full);
+  overflow: hidden;
+}
+
+.budget-bar-row__fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--radius-full);
+  transform: scaleX(var(--bar-scale, 0));
+  transform-origin: left center;
+  /* 300ms, nicht 400: die Obergrenze im Arbeitsfluss. Den Startwert setzt
+   * growBars() (utils/chart-motion.ts) - ohne ihn entsteht der Balken am Endwert und
+   * diese Transition liefe nie. */
+  transition: transform var(--duration-xl) var(--ease-out);
+}
+
+/* AUSGABEN TRAGEN DEN MODULTON, NICHT DAS ROT (Re-Critique 2026-09-27, C1).
+ * Rot ist in der Grammatik Gefahr - sieben rote Balken fuer ein normales
+ * Einkaufen liessen den echten Alarm (Plan ueberschritten) untergehen. Die
+ * Richtung benennt der Blocktitel, nicht der Farbton. */
+.budget-bar-row__fill--income   { background-color: var(--color-success); }
+.budget-bar-row__fill--transfers { background-color: var(--module-accent); }
+.budget-bar-row__fill--expenses { background-color: var(--bar-fill, var(--module-accent)); }
+
+/* SCHRAFFUR STATT NUR FARBE (R20, Tritanopie): Serie 6 und 7 tragen im Balken
+ * dasselbe Muster wie ihr Donut-Segment (categoryTexture). Der Balken waechst
+ * per scaleX - die Kachel wird deshalb um 1/Skala breiter gezeichnet, damit sie
+ * nach dem Stauchen quadratisch steht. Die Richtung ist deshalb das Eckwort
+ * `to bottom right`, kein Winkel: es legt die Linien auf die Diagonale der
+ * KACHEL, die nach dem Stauchen bei 45 Grad steht. Ein fester Winkel (bis
+ * #2084 135deg) blieb in der breiten Kachel 45 Grad und wurde vom scaleX in
+ * die Senkrechte gedrueckt - bei kleinen Balken standen die Linien fast
+ * aufrecht. Bei Skala 0 ist die Breite ungueltig, das Muster faellt weg; der
+ * Balken ist dann ohnehin nicht zu sehen. */
+.budget-bar-row__fill[data-texture="hatch"],
+.budget-plan-row[data-texture="hatch"] .budget-plan-row__fill {
+  background-image: linear-gradient(to bottom right,
+    var(--chart-texture-ink) 25%, transparent 25% 50%,
+    var(--chart-texture-ink) 50% 75%, transparent 75%);
+}
+.budget-bar-row__fill[data-texture="hatch"] {
+  background-size: calc(var(--chart-texture-tile) / var(--bar-scale)) var(--chart-texture-tile);
+}
+.budget-plan-row[data-texture="hatch"] .budget-plan-row__fill {
+  background-size: calc(var(--chart-texture-tile) / var(--plan-scale)) var(--chart-texture-tile);
+}
+
+/* Der Anteil einer Ausgabe steht hinter ihrem Betrag, in der Statistik und in
+ * der Uebersicht gleich (R14 P8) - leiser, er erklaert den Betrag. */
+.budget-bar-row__share {
+  margin-inline-start: var(--space-1);
+  color: var(--color-text-secondary);
+  font-weight: var(--font-weight-regular);
+}
+
+/* Die Richtung steht im Namen des Blocks, nicht in der Achse. Bis 2026-09-25
+ * spiegelten Einnahmen und Ausgaben um eine gemeinsame Mittelachse (Critique
+ * 2026-08-10, P0: die Richtung steckte sonst allein im Farbton) - auf EINER
+ * Skala, die das Gehalt setzte. Seit den getrennten Bloecken benennen
+ * Gruppenlabel und Vorzeichen die Richtung als Text, und jede Bahn gehoert
+ * ganz dem Vergleich innerhalb ihres Blocks.
+ *
+ * Der Mindestbalken ist eine LAENGE, kein Anteil: ein Stummel am Bahnanfang
+ * in der Farbe des Blocks (der Fuell-Balken skaliert per transform und kennt
+ * keine Mindestbreite). Er stand bis 2026-08-13 als `Math.max(6, …)` im JS
+ * und machte vier Kategorien mit dem 9,4-Fachen Abstand gleich lang. */
+.budget-chart-block--expenses { --bar-stub-color: var(--module-accent); }
+.budget-chart-block--income   { --bar-stub-color: var(--color-success); }
+
+/* `--bar-visible` setzt das JS am Track: 0 fuer eine Kategorie ohne Betrag
+ * im Zeitraum (Statistik: nur im Vorzeitraum gebucht) - die bekommt keinen
+ * Stummel, sonst behauptete er Bewegung, wo keine war.
+ *
+ * Die Kategoriefarbe (`--bar-fill`) steht ebenfalls am Track: das
+ * Fuell-Element erbt sie, und der Stummel liest dieselbe Eigenschaft. Sass
+ * sie nur am Fuell-Element, begann jeder Ausgabenbalken mit einem Strich im
+ * Modulton (#2084). Der Blockton bleibt Rueckfall fuer Einnahmen. */
+.budget-chart-block .budget-bar-row__track::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 0;
+  min-inline-size: calc(var(--bar-visible, 0) * var(--space-0h));
+  border-radius: var(--radius-full);
+  background-color: var(--bar-fill, var(--bar-stub-color));
+}
+
+/* Breite in ch statt px: 64px fassten den formatierten Betrag nicht — gemessen
+ * brauchten alle Zeilen 75–91px ("+5.050,00 €" = 91,4px), der Text lief aus
+ * seiner Box. ch koppelt die Spalte an die Ziffernbreite (tabular-nums macht
+ * sie deterministisch) und bleibt für alle Zeilen gleich, damit die
+ * flex:1-Balkenspuren gleich breit bleiben und die Balken vergleichbar sind. */
+.budget-bar-row__amount {
+  font-size: var(--type-caption);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  /* Label-Farbe statt Rot/Gruen je Zeile (Critique 2026-09-25): neun farbige
+   * Betraege untereinander waren konkurrierender Alarm. Die Richtung steht im
+   * Vorzeichen und im Gruppenlabel, die Farbe traegt der Balken. */
+  color: var(--color-text-primary);
+  width: 10ch;
+  text-align: right;
+}
+
+}

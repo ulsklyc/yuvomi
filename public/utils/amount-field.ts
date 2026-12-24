@@ -15,7 +15,7 @@
  *   Platzhalter und Bestandswert in der Schreibweise der Region.
  * - `amountFieldError()` beim Speichern: der benannte Grund (gruppiert, keine
  *   Zahl, nicht positiv, zu viele Stellen) als Eintrag fuer `reportFieldErrors`.
- * - `parseAmountInput()` (utils/money.js) fuer den Wert, der gesendet wird.
+ * - `parseAmountInput()` (utils/money.ts) fuer den Wert, der gesendet wird.
  *
  * Ein `type="number"` an einem Geldfeld haelt `test:budget-ui` auf.
  */

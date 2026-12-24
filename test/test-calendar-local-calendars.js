@@ -235,6 +235,22 @@ test('deleting a non-default calendar refuses a target that does not exist (#257
   assert.equal(del.body.reason, 'calendar_selected_calendar_not_found');
 });
 
+test('the schema refuses a move target that is no calendar id, and an unknown field (#3133)', async () => {
+  const temp = await createCalendar('Schema target', '#8844AA');
+  for (const target_calendar_id of [0, -3]) {
+    const del = await call('DELETE', `/calendars/${temp.id}`, { body: { mode: 'move', target_calendar_id } });
+    assert.equal(del.status, 400);
+    assert.equal(del.body.reason, 'validation', `target ${target_calendar_id}`);
+    assert.deepEqual(del.body.fields, [{ path: 'body/target_calendar_id', rule: 'minimum' }]);
+  }
+  // A misspelled key used to be dropped, and the events went to the default calendar.
+  const typo = await call('DELETE', `/calendars/${temp.id}`, { body: { targetCalendarId: 999999 } });
+  assert.equal(typo.status, 400);
+  assert.equal(typo.body.fields?.[0]?.rule, 'additionalProperties');
+  assert.ok(db.prepare('SELECT 1 FROM local_calendars WHERE id = ?').get(temp.id), 'calendar is not deleted');
+  assert.equal((await call('DELETE', `/calendars/${temp.id}`, { body: {} })).status, 204);
+});
+
 test('deleting a non-default calendar with mode "delete" removes its events, their reminders, and itself (#2570)', async () => {
   const temp = await createCalendar('To be emptied', '#8844AA');
   const kept = await createCalendar('Untouched', '#223344');

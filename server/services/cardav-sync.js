@@ -4,6 +4,7 @@
  * Abhängigkeiten: tsdav, server/db.js
  */
 
+import { endFollowOnContradictingDate, followContactBirthday } from './birthdays.js';
 import { runExternalJob, SKIPPED_FOR_RESTORE } from '../utils/restore-state.js';
 import { runSerialized } from '../utils/sync-lock.js';
 import { createLogger } from '../logger.js';
@@ -65,7 +66,7 @@ function splitVCardValue(value, separator) {
 
 /**
  * Erkennt Quoted-Printable-Transfer-Encoding (vCard 2.1) in den Property-
- * Parametern. Spiegelt public/utils/vcard.js#isQuotedPrintable.
+ * Parametern. Spiegelt public/utils/vcard.ts#isQuotedPrintable.
  * @param {Array<string>} params
  */
 function isQuotedPrintableParams(params) {
@@ -74,7 +75,7 @@ function isQuotedPrintableParams(params) {
 
 /**
  * Liest den CHARSET-Parameter (Default 'utf-8').
- * Spiegelt public/utils/vcard.js#charsetOf.
+ * Spiegelt public/utils/vcard.ts#charsetOf.
  * @param {Array<string>} params
  */
 function charsetOfParams(params) {
@@ -90,7 +91,7 @@ function charsetOfParams(params) {
  * "ş" (C5 9F) korrekt, statt buchstaeblich als "=C4=B1" zu erscheinen.
  * Soft-Line-Breaks (`=` am Zeilenende) werden zuvor entfernt; unbekanntes
  * Charset faellt auf UTF-8 zurueck. Spiegelt
- * public/utils/vcard.js#decodeQuotedPrintable.
+ * public/utils/vcard.ts#decodeQuotedPrintable.
  */
 function decodeQuotedPrintable(value, charset) {
   const joined = String(value == null ? '' : value).replace(/=\r?\n/g, '');
@@ -364,7 +365,7 @@ function yearlessBirthday(month, day) {
  * MIT UHRZEIT: vCard 3.0 erlaubt `VALUE=date-time` (RFC 2426 3.1.5,
  * `1953-10-15T23:10:00Z`), vCard 4 `date-and-or-time` (RFC 6350 6.2.5,
  * `19531015T231000Z`). Es zaehlt das Datum, wie es dasteht.
- * Spiegel: public/utils/vcard.js#parseBirthdayValue.
+ * Spiegel: public/utils/vcard.ts#parseBirthdayValue.
  * @param {string} value - Birthday value from vCard
  * @param {Array<string>} [params] - Property parameters
  * @returns {{ date: string, yearUnknown: boolean }|null} ISO date (YYYY-MM-DD) or null
@@ -1508,13 +1509,17 @@ function updateContact(contactId, vcard, fillAll = false) {
   maybeUpdate('notes', 'notes', vcard.notes);
   maybeUpdate('categories', 'category', resolvedCategory);
 
-  if (updates.length === 0) return;
+  const conn = db.get();
+  if (fillAll) endFollowOnContradictingDate(conn, contactId, vcard);
+  if (updates.length > 0) {
+    values.push(contactId);
+    conn.prepare(`
+      UPDATE contacts SET ${updates.join(', ')} WHERE id = ?
+    `).run(...values);
+  }
 
-  values.push(contactId);
-
-  db.get().prepare(`
-    UPDATE contacts SET ${updates.join(', ')} WHERE id = ?
-  `).run(...values);
+  // Whatever date the contact holds now reaches its imported birthday (#2124).
+  followContactBirthday(conn, contactId);
 }
 
 /**

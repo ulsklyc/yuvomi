@@ -96,6 +96,21 @@ const LIST_QUERY = [
 const BODY_ORDER_NOTE = ' A body outside the schema (a value that is not of its type, a number as text, a value outside its list) answers 400 '
   + 'with `fields` before anything is looked up, so it comes before the 404, 403 and 409 of the route.';
 
+/** The reward a member saves for (#1359). */
+const goalPath = () => ({
+  put: withValidationRefusal(op({
+    summary: 'Choose the reward a member saves for',
+    tag: 'Rewards',
+    params: [pathId('userId', 'User ID')],
+    stateChanging: true,
+    requestBody: body({
+      required: ['catalog_id'],
+      properties: { catalog_id: { type: ['integer', 'null'], description: 'The reward; `null` clears the goal.' } },
+    }),
+    description: `Body: { catalog_id }. A member sets their own goal, an administrator anybody's (otherwise 403); paired displays and members without write access to rewards are refused. The person has to take part in rewards (400 \`rewards_not_participating\`), the reward has to be active (404 \`rewards_reward_not_found\`) and to have units left (409 \`out_of_stock\`). The goal is answered as \`goal_id\` in the balances of the overview. It only decides what the progress bar measures: deleting the reward clears it, and while the reward is inactive or sold out the apps measure to the next affordable step instead.${BODY_ORDER_NOTE}`,
+  })),
+});
+
 export function rewardsPaths() {
   return withCaseReasons('rewards', CASE_REASONS, {
     '/api/v1/rewards/overview': {
@@ -118,6 +133,7 @@ export function rewardsPaths() {
         description: `Body: { enabled }.${BODY_ORDER_NOTE}`,
       })),
     },
+    '/api/v1/rewards/participants/{userId}/goal': goalPath(),
     '/api/v1/rewards/catalog': {
       get: withValidationRefusal(op({
         summary: 'List rewards (admin sees inactive with ?all=1)',
