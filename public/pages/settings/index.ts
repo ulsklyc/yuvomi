@@ -10,10 +10,7 @@
 import { auth } from '/api.js';
 import { getLocale } from '/i18n.js';
 import {
-  SETTINGS_STORAGE_KEY,
-  filterSettingsDomains,
-  findSettingsLeaf,
-  movedSettingsUrl,
+  SETTINGS_STORAGE_KEY, filterSettingsDomains, findSettingsLeaf, movedSettingsUrl,
   readStoredSettingsDestination, settingsOverviewShown, markSettingsOverviewEntry, type SettingsUser,
 } from '/settings/registry.ts';
 import { renderSettingsShell } from '/settings/shell/index.ts';

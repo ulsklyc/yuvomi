@@ -25,6 +25,9 @@ const BROWSER_PATHS = 'public/tsconfig.json';
 // without node_modules (iOS spec update, .claude/rules/deploy-targets.md).
 export const SHARED_DIR = 'public/shared/';
 export const SHARED_MODULES = [
+  // #3588: the per-account storage key and legacy-key migration, shared by every module keeping
+  // a personal choice on a device several accounts sign into.
+  'account-scoped-storage',
   // The Savings chart bucket must identify the same stored category/subcategory in API and UI.
   'budget-chart-category',
   // One recurrence maximum for the API validation and both budget dialogs; a constant only.

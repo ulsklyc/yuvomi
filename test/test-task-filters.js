@@ -1196,6 +1196,8 @@ test('am Display: kein Schalter „Mir zugewiesen", und ein gespeicherter Wert w
   // Koppeln, und die Seite fragte danach `assigned_to=<Display-Id>` - eine leere
   // Liste bei fuenfzehn offenen Aufgaben.
   const KEY = 'yuvomi:taskAssignedToMe';
+  // #3588: der Schluessel ist pro Konto, nicht mehr geraeteweit.
+  const keyFor = (/** @type {number} */ id) => `${KEY}:${id}`;
   const vorher = tasks.state.user;
   const showHtml = () => tasks.filterSheetGroups().find((g) => g.heading === 'tasks.filterGroupPerson')?.html ?? '';
   try {
@@ -1203,28 +1205,28 @@ test('am Display: kein Schalter „Mir zugewiesen", und ein gespeicherter Wert w
     // gruen, wenn der Schalter oder das Wiederherstellen ganz verschwunden ist.
     baseState();
     tasks.state.user = { id: 1 };
-    store.set(KEY, '1');
+    store.set(keyFor(1), '1');
     assert.match(showHtml(), /data-filter-mine/, 'der Mensch behaelt den Schalter');
     tasks.restoreAssignedToMe();
     assert.deepEqual(tasks.state.filters.assigned_to, ['1'], 'und seine gespeicherte Wahl gilt');
 
     baseState({ currentUserId: 9 });
     tasks.state.user = { id: 9, access_scope: 'display' };
-    store.set(KEY, '1');
+    store.set(keyFor(9), '1');
     assert.doesNotMatch(showHtml(), /data-filter-mine/, 'am Display wird der Schalter nicht angeboten');
     tasks.restoreAssignedToMe();
     assert.deepEqual(tasks.state.filters.assigned_to, [], 'der gespeicherte Wert filtert nicht auf das Display-Konto');
     assert.equal(tasks.taskQuery().includes('assigned_to'), false, 'und die Abfrage traegt keine Person');
-    assert.equal(store.get(KEY), '1', 'der Speicher bleibt stehen - die Wahl gehoert dem Menschen an diesem Geraet');
+    assert.equal(store.get(keyFor(9)), '1', 'der Speicher bleibt stehen - die Wahl gehoert dem Menschen an diesem Geraet');
     // Der Bestandsabruf schreibt den Schalter bei jedem Laden zurueck. Am Display
     // ist er nie gesetzt - ohne Riegel stuende nach dem ersten Laden '0' im Speicher.
     tasks.persistAssignedToMe();
-    assert.equal(store.get(KEY), '1', 'auch das Zurueckschreiben beim Laden laesst die Wahl des Menschen stehen');
+    assert.equal(store.get(keyFor(9)), '1', 'auch das Zurueckschreiben beim Laden laesst die Wahl des Menschen stehen');
     // Gegenstueck: beim Menschen schreibt derselbe Aufruf weiter.
     baseState();
     tasks.state.user = { id: 1 };
     tasks.persistAssignedToMe();
-    assert.equal(store.get(KEY), '0', 'der Mensch ohne Filter schreibt seine Abwahl');
+    assert.equal(store.get(keyFor(1)), '0', 'der Mensch ohne Filter schreibt seine Abwahl');
   } finally {
     tasks.state.user = vorher;
     store.clear();
