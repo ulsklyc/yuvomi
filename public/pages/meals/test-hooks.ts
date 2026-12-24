@@ -3,8 +3,8 @@
  * Part of the meals page; the entry and the order of the parts: meals/index.ts.
  */
 
-import { mealPayloadFromRecipe } from '/utils/recipe-to-meal.js';
-import { scaleQuantityText } from '/utils/scale-quantity.js';
+import { mealPayloadFromRecipe } from '/utils/recipe-to-meal.ts';
+import { scaleQuantityText } from '/utils/scale-quantity.ts';
 import { state, mealsState } from './state.ts';
 import { getWeekStartOf } from './common.ts';
 import { READ_SAFE_ACTIONS } from './access.ts';

@@ -7,15 +7,15 @@ import { api } from '/api.js';
 import { openModal as openSharedModal, selectModal, askOverModal, wireBlurValidation, reportFieldError, refocusAfterRender, captureModalContext } from '/components/modal.js';
 import { t } from '/i18n.js';
 import { draw } from '/utils/lit-draw.ts';
-import { DEFAULT_CATEGORY_NAME } from '/utils/shopping-categories.js';
+import { DEFAULT_CATEGORY_NAME } from '/utils/shopping-categories.ts';
 import { announceTransfer, transferMessage, mountMissingShoppingList, mayTransferMealToShopping } from '/utils/kitchen-transfer.ts';
-import { ingredientRowHTML } from '/utils/ingredient-row.js';
-import { scaleQuantityText } from '/utils/scale-quantity.js';
-import { servingsStepperHtml, wireServingsSteppers } from '/utils/servings-stepper.js';
+import { ingredientRowHTML } from '/utils/ingredient-row.ts';
+import { scaleQuantityText } from '/utils/scale-quantity.ts';
+import { servingsStepperHtml, wireServingsSteppers } from '/utils/servings-stepper.ts';
 import { mayWritePath } from '/utils/module-access.ts';
-import { errorSentence } from '/utils/friendly-error.js';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
-import { showToast } from '/utils/toast-show.js';
+import { errorSentence } from '/utils/friendly-error.ts';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
+import { showToast } from '/utils/toast-show.ts';
 import { state, mealsHooks } from '../state.ts';
 import { mealCategories } from '../common.ts';
 import { readOnly } from '../access.ts';
@@ -219,7 +219,7 @@ export function openMealModal(opts: MealModalOptions) {
         const selectEl = panel.querySelector('#transfer-list-select');
         const listId   = parseInt(selectEl?.value, 10);
         if (!listId || !state.modal?.meal) return;
-        // Zweite Linie hinter dem Markup (Regel 2 in utils/module-access.js):
+        // Zweite Linie hinter dem Markup (Regel 2 in utils/module-access.ts):
         // die Rechte koennen sich aendern, waehrend der Dialog offen steht.
         if (!mayTransferMealToShopping(state.modal.meal.id)) return;
         const btn = panel.querySelector('#transfer-btn');

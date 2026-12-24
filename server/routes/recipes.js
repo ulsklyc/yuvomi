@@ -567,7 +567,7 @@ router.post('/:id/to-shopping-list', requireShoppingWrite, validateRequest(), (r
 
   // UMGERECHNETE MENGEN (R24, E12). Wer das Rezept fuer mehr oder weniger
   // Portionen ansieht, uebernimmt auch diese Mengen. Gerechnet wird im
-  // Browser (scaleQuantityText, utils/scale-quantity.js - dieselbe Rechnung
+  // Browser (scaleQuantityText, utils/scale-quantity.ts - dieselbe Rechnung
   // wie im Mahlzeit-Dialog); hierher kommt nur der Text je Zutat. Namen und
   // Kategorien bleiben die des Rezepts: die Liste ersetzt die Menge, sie
   // legt keine Zutat an.

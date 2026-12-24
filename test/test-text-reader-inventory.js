@@ -14,13 +14,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { tempDir } from './tmp-dir.js';
 import {
   INVENTORY_FILE, analyzeSuite, entryLine, formatInventory, phases, readInventory, readTrace, readersOf, scan, sums, traceGaps, verify,
 } from '../scripts/test-inventory.mjs';
+import { readFileSync } from './read-source.js';
 
 const REPO = fileURLToPath(new URL('..', import.meta.url));
 const SCRIPT = join(REPO, 'scripts', 'test-inventory.mjs');

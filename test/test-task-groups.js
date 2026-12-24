@@ -17,7 +17,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { markupOf } from './lit-markup.js';
 import { parseHtml, select } from './fake-dom.js';
-import { readFileSync } from 'node:fs';
+import { readFileSync } from './read-source.js';
 
 // /pages/tasks.js zieht zwei Web Components mit (Kategorie- und Tag-Verwalter),
 // die zur Ladezeit von HTMLElement ableiten. Node kennt das Global nicht; ein
@@ -433,7 +433,7 @@ test('Teilaufgabe: der Knopf wird zur Eingabezeile, Enter legt an und behaelt de
   const posts = [];
   globalThis.__apiStub = { post: async (url, body) => { posts.push([url, body]); return { data: { id: 90 + posts.length, title: body.title, status: 'open' } }; } };
   try {
-    const { __test: detail } = await import('../public/components/task-detail.js');
+    const { __test: detail } = await import('../public/components/task-detail.ts');
     let changed = 0;
     const task = { id: 7, title: 'Umzug', status: 'open', subtasks: [] };
     const wrap = detail.subtaskListNode(task, { onChanged: () => { changed += 1; } });
@@ -483,8 +483,8 @@ test('Teilaufgabe: der Knopf wird zur Eingabezeile, Enter legt an und behaelt de
 });
 
 test('Teilaufgabe: kein modaler Prompt mehr in der Leseansicht', () => {
-  const detail = readFileSync(new URL('../public/components/task-detail.js', import.meta.url), 'utf8');
-  assert.ok(!/promptModal\(/.test(detail), 'task-detail.js fragt den Titel nicht mehr per Dialog ab');
+  const detail = readFileSync(new URL('../public/components/task-detail.ts', import.meta.url), 'utf8');
+  assert.ok(!/promptModal\(/.test(detail), 'task-detail.ts fragt den Titel nicht mehr per Dialog ab');
   // Die Aktion der Liste (kein Dialog, Leseansicht mit offener Eingabezeile)
   // misst test:tasks-page an der gezeichneten Seite.
 });

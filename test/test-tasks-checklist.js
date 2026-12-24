@@ -23,7 +23,7 @@ process.env.DB_PATH = ':memory:';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
-import { pageSource } from './page-files.js';
+import { componentSource, pageSource } from './page-files.js';
 
 const dbmod = await import('../server/db.js');
 const { createTasksApp } = await import('./tasks-app.js');
@@ -256,14 +256,14 @@ test('ein folgenloser Tap merkt nichts vor', async () => {
 test('die Aufgaben-Detailansicht schaltet die Kaestchen frei', async () => {
   // Die Ansicht wohnt seit #918 in der geteilten Komponente - und damit gelten
   // die Kaestchen ueberall, wo eine Aufgabe geoeffnet wird, nicht nur im Modul.
-  const src = await readFile(new URL('../public/components/task-detail.js', import.meta.url), 'utf8');
+  const src = componentSource('task-detail');
   assert.match(src, /interactive:\s*true/, 'die Kaestchen sind Bedienelemente');
   assert.match(src, /tasks\/\$\{task\.id\}\/check/, 'sie schreiben ueber die schmale Route zurueck');
   assert.match(src, /note-md-box\[data-md-line\]/, 'ein Klick auf das Kaestchen wird erkannt');
 });
 
 test('der Zeilenindex wird gegen den GESEHENEN Text geprueft', async () => {
-  const src = await readFile(new URL('../public/components/task-detail.js', import.meta.url), 'utf8');
+  const src = componentSource('task-detail');
   assert.match(src, /splitKeepingLineEndings\(task\.description\)\[line \* 2\]/,
     'expect ist die Gegenprobe zum Index - ohne sie landet ein Haken in der falschen Zeile');
   assert.match(src, /task\.description = res\.data\.description/,

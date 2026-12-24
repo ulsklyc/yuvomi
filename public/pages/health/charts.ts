@@ -7,7 +7,7 @@ import { formatMonthYear } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
 import { nothing } from 'lit-html';
 import { CHART, chartGridMarkup, chartXLabelsMarkup } from '/utils/chart.ts';
-import { splitDuration, type ChannelKey, type VitalSeries as SeriesOf, type VitalSeriesPoint } from '/utils/health-vitals.js';
+import { splitDuration, type VitalChannelKey, type VitalSeries as SeriesOf, type VitalSeriesPoint } from '/utils/health-vitals.ts';
 import { fmtNum, type VitalMetric } from './format.ts';
 import type { VitalRow } from './types.ts';
 
@@ -34,7 +34,7 @@ export interface ChartGeo {
 /** Ein Zeitraum der Vitalwerte; `RANGE_LABELS` fuehrt sie. */
 export type VitalRange = keyof typeof RANGE_LABELS;
 
-export type { ChannelKey };
+export type ChannelKey = VitalChannelKey;
 
 /** Was das Diagramm zeichnet: eine Messung der Serie, oder ein Bucket, dem es
  *  selbst `index` und `bucket` mitgibt. */
@@ -48,7 +48,7 @@ export interface VitalSeriesMark extends Record<ChannelKey, number | null> {
   max?: VitalSeriesPoint['max'];
 }
 
-/** Die Serie einer Messart ueber den Zeilen der Seite (utils/health-vitals.js). */
+/** Die Serie einer Messart ueber den Zeilen der Seite (utils/health-vitals.ts). */
 export type VitalSeries = SeriesOf<VitalRow>;
 
 /* Das Diagramm im Blatt steht in voller Breite und MINDESTENS 200px hoch -
