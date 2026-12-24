@@ -1,6 +1,6 @@
 # Frontend templates with lit-html
 
-How Yuvomi draws a component with [lit-html](https://lit.dev/docs/libraries/standalone-templates/) instead of markup strings. The first user was the quick-links manager (`public/components/quick-links-manager.ts`); since Phase 4 the pages (`public/pages/<name>/`) draw with it too, except the calendar and the settings, which still build markup strings. The settings sheets and the remaining components follow one at a time. Most conventions below are held by a lint rule (seen red against a fixture) or by a browser test, named with the convention. Two are prose only, marked as such: no free text in `style`, and no `value=` attribute on a field.
+How Yuvomi draws a component with [lit-html](https://lit.dev/docs/libraries/standalone-templates/) instead of markup strings. The first user was the quick-links manager (`public/components/quick-links-manager.ts`); since Phase 4 the pages (`public/pages/<name>/`) draw with it too, except the calendar, which still builds markup strings. In the settings the frame (`public/settings/shell/`) and the builders the sheets share (`public/settings/components.ts`) draw with it; the sheets themselves (`public/settings/pages/`) and the remaining components follow one at a time. Most conventions below are held by a lint rule (seen red against a fixture) or by a browser test, named with the convention. Two are prose only, marked as such: no free text in `style`, and no `value=` attribute on a field.
 
 lit-html is a template library, not a framework: no virtual DOM, no components, no build step of its own. It is pinned exactly (`package.json`, `IMPORTED_PACKAGES` in `test/test-vendor-policy.js`) and bundled by Vite like any other import.
 
@@ -24,7 +24,7 @@ The `innerHTML`/`outerHTML` ban (hook, `HTML-STRING-WRITE`, `test:frontend-audit
 
 lit sets an attribute value as it is and does not filter `javascript:`. `safeUrl()` (`public/utils/safe-url.ts`) parses with the WHATWG URL parser and lets through `http:`, `https:`, `mailto:`, `tel:` and relative URLs; everything else becomes `about:blank`. The server stores quick-link URLs normalized to http(s); `safeUrl()` is the gate at the binding all the same, so a value from an older version, an import or another field cannot run script.
 
-A value whose static start decides the scheme needs no `safeUrl()`. The rule reads that as an allowlist, not as a list of bad schemes: `http:`, `https:`, `mailto:`, `tel:`, or a relative start whose first `/`, `?` or `#` follows nothing but scheme characters (`href="/links/${id}"`, `href="?q=${q}"`). Everything else is red, because the browser drops tab and newline in a URL and decodes character references: `java${x}`, `jav\tascript:` and `&#106;ava` all end up as `javascript`. Write a static URL out plainly. The rules find a binding's place the way lit does, with a small state machine over the template's static text, so `href=` in running text, in a comment or inside another attribute's value is text.
+A value whose static start decides the scheme needs no `safeUrl()`. The rule reads that as an allowlist, not as a list of bad schemes: `http:`, `https:`, `mailto:`, `tel:`, `webcal:` (a calendar feed), or a relative start whose first `/`, `?` or `#` follows nothing but scheme characters (`href="/links/${id}"`, `href="?q=${q}"`). Everything else is red, because the browser drops tab and newline in a URL and decodes character references: `java${x}`, `jav\tascript:` and `&#106;ava` all end up as `javascript`. Write a static URL out plainly. The rules find a binding's place the way lit does, with a small state machine over the template's static text, so `href=` in running text, in a comment or inside another attribute's value is text.
 
 ## Who owns a container
 
@@ -87,7 +87,7 @@ After a change the focus goes where the WAI-ARIA Authoring Practices put it for 
 
 ## Sortable lists: `rendererOwned`
 
-SortableJS moves the dragged row in the DOM itself; `repeat()` keeps two markers around each row and moves rows only by them. `makeSortable(list, { rendererOwned: true, onEnd })` (`public/utils/sortable.js`) puts the row back where it was picked up before `onEnd`, and the caller draws the new order from its state (the same pattern as SortableJS' Vue binding). Without it, the next drag moves the wrong rows (`test:quick-links-browser`, counter-checked red without the option).
+SortableJS moves the dragged row in the DOM itself; `repeat()` keeps two markers around each row and moves rows only by them. `makeSortable(list, { rendererOwned: true, onEnd })` (`public/utils/sortable.ts`) puts the row back where it was picked up before `onEnd`, and the caller draws the new order from its state (the same pattern as SortableJS' Vue binding). Without it, the next drag moves the wrong rows (`test:quick-links-browser`, counter-checked red without the option).
 
 ## Tests run in a browser
 

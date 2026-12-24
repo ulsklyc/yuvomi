@@ -1,8 +1,8 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { confirmModal } from '/components/modal.js';
-import { errorSentence } from '/utils/friendly-error.js';
-import { showToast } from '/utils/toast-show.js';
+import { errorSentence } from '/utils/friendly-error.ts';
+import { showToast } from '/utils/toast-show.ts';
 import { setHiddenModules, setModuleOrder, setMobileNavOrder } from '/shell/modules.ts';
 import { resetPreferencesCache } from '/settings/preferences-cache.ts';
 

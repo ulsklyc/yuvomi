@@ -31,7 +31,7 @@ function matchesAttentionFilter(item: InventoryItem) {
 // das Detail als Blatt.
 //
 // Die Adresse bleibt, wie sie war: `?category=<key>` waehlt den Chip vor,
-// `?open=<id>` die Auswahl (utils/master-detail.js). Ein Chip ist ein Filter
+// `?open=<id>` die Auswahl (utils/master-detail.ts). Ein Chip ist ein Filter
 // und kein Schritt fuer die Zurueck-Taste - er ERSETZT die Adresse. Der
 // Baustein bekommt ueber `mdAddress` gesagt, dass jeder Filterstand dieselbe
 // Seite ist - sonst hielte er eine andere Kategorie fuer eine fremde Adresse,
@@ -89,7 +89,7 @@ export function syncCategoryFromAddress() {
   return true;
 }
 
-/** Gleicher Scroll-Container wie router.js bei echten Routenwechseln
+/** Gleicher Scroll-Container wie shell/router/render-page.ts bei echten Routenwechseln
  *  (#main-content) - ein anderer Filter beginnt oben. */
 export function scrollListToTop() {
   const main = globalThis.document?.getElementById('main-content');

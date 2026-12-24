@@ -1,0 +1,13 @@
+{
+  "compilerOptions": {
+    "target": "esnext",
+    "module": "esnext",
+    "lib": ["esnext", "webworker"],
+    "types": [],
+    "allowJs": true, "checkJs": true, "strict": true, "noEmit": true, "incremental": false, "skipLibCheck": true
+  },
+  "files": [
+    "./sw.js",
+    "../types/service-worker.d.mts"
+  ]
+}

@@ -1,6 +1,6 @@
 /**
  * Test: Admin reset member layout UI in member settings (#1560)
- * Purpose: Verifies public/settings/pages/admin-family.js:
+ * Purpose: Verifies public/settings/pages/admin-family.ts:
  *            - renders the reset layout menu item for active members (including self)
  *              and omits it for former (deactivated) members;
  *            - clicking opens confirmModal naming the person and explaining what is reset;
@@ -15,7 +15,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-const { __test: family } = await import('../public/settings/pages/admin-family.js');
+const { __test: family } = await import('../public/settings/pages/admin-family.ts');
 const { getPreferences, resetPreferencesCache } = await import('../public/settings/preferences-cache.ts');
 
 /** @type {any} */

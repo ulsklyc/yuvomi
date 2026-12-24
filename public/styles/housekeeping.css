@@ -307,7 +307,7 @@
  * (Uebersicht, Berichte). Gemessen 116 / 129 / 133px Kopf
  * - der Inhalt ruckte bei jedem Tabwechsel. Der Aktions-Slot haelt die Zeile
  * deshalb auf der Hoehe eines Kopf-Bedienelements, auch wenn er leer ist.
- * Nur mit angedocktem Knopf (ab 1024px, dockFabIntoToolbar in router.js):
+ * Nur mit angedocktem Knopf (ab 1024px, dockFabIntoToolbar in shell/router/fab-dock.ts):
  * darunter steht der Slot leer und darf keine Zeile oeffnen. */
 @media (min-width: 1024px) {
   .housekeeping-toolbar > .page-toolbar__actions {
@@ -495,7 +495,7 @@
   background-position: left var(--space-3) center;
 }
 
-/* Der Schalter "Jahr unbekannt" (utils/birth-date.js, #2095, seit R22 eine
+/* Der Schalter "Jahr unbekannt" (utils/birth-date.ts, #2095, seit R22 eine
  * `.toggle`-Bahn) ist kein Textfeld: das Label erbt sonst das Feldgewicht. */
 .housekeeping-field .birth-date-field__toggle {
   font-weight: var(--font-weight-regular);
@@ -753,7 +753,7 @@
 
 /* Die Quittung des Tipps (completeTask()), dieselbe wie beim Abhaken einer
  * Aufgabe (`.task-status-btn--done`, tasks.css): der Ring fuellt sich in der
- * Erfolgsfarbe, der Haken steht darauf, und `acknowledgeCheck` (utils/ux.js)
+ * Erfolgsfarbe, der Haken steht darauf, und `acknowledgeCheck` (utils/tactile.ts)
  * quittiert die Beruehrung aus dem Handler. Kein Zustand - das Neuzeichnen nach dem Roundtrip nimmt die
  * Klasse wieder weg, der Kreis heisst weiter „jetzt erledigt".
  *

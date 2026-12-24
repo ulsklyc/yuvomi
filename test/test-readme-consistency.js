@@ -40,6 +40,7 @@ import { dirname, resolve } from 'node:path';
 import { dictBlock, dictKeysMatching, dictValue, stripTags, unescapeJs } from './docs-dict.js';
 import { TOGGLEABLE_MODULES } from '../server/settings/values.ts';
 import { probeAuth } from './helpers/auth-probe.js';
+import { routerSource } from './page-files.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const READMES = { en: 'README.md', de: 'README.de.md' };
@@ -291,7 +292,7 @@ test('jeder Modulname der Homepage steht in der README-Modultabelle', () => {
  * standen mit der Tauschtabelle dreimal auf der Seite. Eine Gruppenliste
  * AUSSERHALB des <summary> zaehlt deshalb nicht mehr als Gruppenzeile - sie
  * waere genau die Doppelung, die der Umbau entfernt hat. Die Homepage (#modules) zeigt dieselben
- * Gruppen, und `test-docs-landing.js` haelt sie gegen `public/router.js`. Hier:
+ * Gruppen, und `test-docs-landing.js` haelt sie gegen `public/router.ts`. Hier:
  * README-Gruppen == Homepage-Gruppen (Name, Reihenfolge, Mitglieder), je
  * Sprache, und die Gruppenzeilen nennen genau die Module der Tabelle.
  *
@@ -307,7 +308,7 @@ test('jeder Modulname der Homepage steht in der README-Modultabelle', () => {
  * Seit der Re-Critique R3 (2026-10-24) traegt die Haushaltszeile die
  * Kuechen-Gruppe der App: `Kitchen (Meals · Recipes · Shopping · Pantry)`.
  * Am Telefon und in der Seitenleiste stehen diese vier als EIN Eintrag
- * "Kueche" (public/router.js `kitchenGroup`). Die Klammer ist eine
+ * "Kueche" (public/router.ts `kitchenGroup`). Die Klammer ist eine
  * Beschriftung, kein Modul: die Namen darin zaehlen wie jeder andere, die
  * Unterlabel stehen in `subgroups` und werden unten gegen Router und Locale
  * geprueft.
@@ -329,7 +330,7 @@ function readmeGroups(md) {
 function kitchenFindings(md, lang, routerSrc, nav) {
   const subs = readmeGroups(md).flatMap((g) => g.subgroups.map((sg) => ({ ...sg, group: g.label })));
   const kitchen = [...routerSrc.matchAll(/module: '(\w+)',[^\n]*kitchenGroup: true/g)].map((x) => nav[x[1]]);
-  if (kitchen.length < 2) return ['public/router.js: keine kitchenGroup-Eintraege gefunden - Muster veraltet?'];
+  if (kitchen.length < 2) return ['public/router.ts: keine kitchenGroup-Eintraege gefunden - Muster veraltet?'];
   const found = [];
   if (subs.length !== 1) found.push(`${subs.length} Unterklammern in den Gruppenzeilen, erwartet genau die Kueche`);
   for (const sg of subs) {
@@ -391,7 +392,7 @@ function groupFindings(md, html, lang) {
   return found;
 }
 
-const ROUTER_SRC = () => read('public/router.js');
+const ROUTER_SRC = () => routerSource();
 const NAV = (lang) => JSON.parse(read(`public/locales/${lang}.json`)).nav;
 
 for (const lang of Object.keys(READMES)) {

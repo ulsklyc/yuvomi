@@ -29,7 +29,7 @@ interface CategorySummaryRow {
 
 // currency-Override für Darlehen in Fremdwährung (#582); ohne Argument gilt
 // unverändert die haushaltweite Budget-Währung.
-// Format und Vorzeichen kommen aus utils/money.js - EINE Quelle für das ganze
+// Format und Vorzeichen kommen aus utils/money.ts - EINE Quelle für das ganze
 // Modul, damit dieselbe Zahl nicht in zwei Untertabs verschieden geschrieben ist.
 export function formatAmount(n: number, currency = state.currency): string {
   return formatMoney(n, currency);
@@ -59,7 +59,7 @@ export function transferSummary(s: BudgetSummary): Markup {
 
 /**
  * Die Trend-Zeile einer Kennzahl als Vorlage: dasselbe Markup wie
- * `trendMarkup()` (utils/metric-card.js), Valenz und Pfeil aus denselben
+ * `trendMarkup()` (utils/metric-card.ts), Valenz und Pfeil aus denselben
  * Funktionen, der Text gebunden statt escaped. Budget setzt kein `betterWhen`
  * (die Farbe bleibt neutral); ein Paritaetstest (test:budget-ui) haelt beide gleich.
  */
@@ -70,7 +70,7 @@ export function trendTemplate({ delta, text, icon = true }: { delta: number; tex
 }
 
 // Betrag mit Rolle: die Rolle entscheidet Vorzeichen und Farbe gemeinsam.
-// Siehe die Rollentabelle in utils/money.js.
+// Siehe die Rollentabelle in utils/money.ts.
 export function amountByRole(
   n: number,
   role: 'flow' | 'total' | 'balance' | 'plain',

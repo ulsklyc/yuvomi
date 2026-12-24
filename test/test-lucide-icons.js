@@ -26,8 +26,7 @@ import path from 'node:path';
 import { appSources, readAppSource } from './app-sources.js';
 
 const ROOT       = fileURLToPath(new URL('../', import.meta.url));
-const PUBLIC_DIR = path.join(ROOT, 'public');
-const BUNDLE     = path.join(PUBLIC_DIR, 'lucide.min.js');
+const BUNDLE     = path.join(ROOT, 'node_modules/lucide/dist/umd/lucide.min.js');
 
 /**
  * Die Icons, die das Bundle kennt.
@@ -54,7 +53,7 @@ const toPascal = (kebab) => kebab.split('-').map((s) => s[0].toUpperCase() + s.s
  * der Symbolauswahl (#873).
  *
  * DIE DRITTE STEHT HIER, WEIL DER GUARD SIE SONST NICHT SAEHE. `SUGGESTIONS`
- * in components/icon-picker.js ist eine nackte Liste von Zeichenketten: kein
+ * in components/icon-picker.ts ist eine nackte Liste von Zeichenketten: kein
  * `data-lucide`, kein `icon:`, also fuer die beiden Muster darueber unsichtbar.
  * Ein Lucide-Update, das einen dieser Namen fallen laesst, haette eine leere
  * Kachel im Raster hinterlassen - und der Guard waere gruen geblieben, weil er

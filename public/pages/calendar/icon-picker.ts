@@ -7,7 +7,7 @@ import { attachOverlay } from '/utils/overlay-history.ts';
 import { inertOutside } from '/utils/background-inert.ts';
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.ts';
-import { EVENT_ICON_CATEGORIES, eventIconHtml } from '/utils/event-icon.js';
+import { EVENT_ICON_CATEGORIES, eventIconHtml } from '/utils/event-icon.ts';
 import { renderPageSearch, wirePageSearch } from '/utils/page-search.ts';
 import { emptyHintHTML } from '/utils/empty-state.ts';
 import { overlayHost } from '/utils/overlay-host.ts';
@@ -112,10 +112,10 @@ export function openIconPickerDialog(selectedIcon: string | null | undefined, on
 
   overlay.appendChild(panel);
   // In den Termin-Dialog, aus dem die Wahl aufgeht: ausserhalb des modalen
-  // <dialog> waere sie inert und laege darunter (D7, utils/overlay-host.js).
+  // <dialog> waere sie inert und laege darunter (D7, utils/overlay-host.ts).
   overlayHost().appendChild(overlay);
   // Das Termin-Formular darunter ist gesperrt, solange die Wahl offen ist
-  // (utils/background-inert.js); freigegeben, bevor onClose() den Fokus zurueckgibt.
+  // (utils/background-inert.ts); freigegeben, bevor onClose() den Fokus zurueckgibt.
   releaseBackground = inertOutside(overlay);
   document.addEventListener('keydown', onKeydown);
   panel.querySelector<HTMLElement>('#event-icon-dialog-search')?.focus();

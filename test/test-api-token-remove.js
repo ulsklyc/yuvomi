@@ -22,6 +22,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
+import { settingsLeafSource } from './page-files.js';
 
 import { startTestServer, cookieHeader } from './server-ready.js';
 import { installMiniDom, MiniElement } from './mini-dom.js';
@@ -305,7 +306,7 @@ test('der Katalog nennt beide Routen mit ihrer Absage, und DELETE bleibt der Wid
 // --------------------------------------------------------
 const restoreDom = installMiniDom();
 test.after(restoreDom);
-const page = await import('../public/settings/pages/admin-api.js');
+const page = await import('../public/settings/pages/admin-api.ts');
 
 const NOW = Date.parse('2026-10-06T12:00:00Z');
 const TOKENS = [
@@ -317,7 +318,10 @@ const TOKENS = [
   { id: 5, name: 'Beides', token_prefix: 'yuvomi_eeee', scopes: null, expires_at: '2999-01-01T00:00:00Z', revoked_at: '2026-10-01T08:00:00Z', last_used_at: null },
 ];
 
-/** Ein Container, der genau die Knoten kennt, die der Renderer anfasst. */
+/**
+ * Ein Container, der genau die Knoten kennt, die der Renderer anfasst.
+ * @returns {any}
+ */
 function fakeContainer({ withInactive = true } = {}) {
   const nodes = {
     '#api-token-list': new MiniElement('ul'),
@@ -356,7 +360,7 @@ test('die Liste teilt sich: aktive oben mit Widerrufen, tote im zweiten Abschnit
     assert.deepEqual(ids(inactive, 'data-revoke-api-token'), [], 'kein Widerrufen an einem toten Token');
     assert.doesNotMatch(active + inactive, /<button[^>]*\sdisabled/, 'kein gesperrter Knopf mehr als Platzhalter');
 
-    // Der Kanon der Zeilenaktion (utils/row-action.js), und der Name nennt das Token.
+    // Der Kanon der Zeilenaktion (utils/row-action.ts), und der Name nennt das Token.
     assert.match(inactive, /<button type="button" class="row-action row-action--danger" aria-label="common\.removeNamed\{&quot;name&quot;:&quot;Widerrufen&quot;\}" data-remove-api-token="3"/);
     assert.match(active, /aria-label="settings\.apiTokenRevoke"/);
     // Der Zustand steht weiter in der Zeile: der Abschnitt sagt "nicht mehr", die Zeile sagt warum.
@@ -433,10 +437,10 @@ test('ein Tokenname mit Markup bleibt Text, auch am Entfernen-Knopf', () => {
   assert.match(html, /data-remove-api-token="3"/);
 });
 
-const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
+const read = (rel) => settingsLeafSource(rel);
 
 test('die Seite: zwei Abschnitte mit Titel, Entfernen fragt vorher und liest den Grund der Absage', () => {
-  const source = read('../public/settings/pages/admin-api.js');
+  const source = read('../public/settings/pages/admin-api.ts');
   const section = source.slice(source.indexOf('id="api-token-inactive-section"'));
   assert.match(section, /^id="api-token-inactive-section" hidden>\s*<h2 class="settings-section__title">\$\{t\('settings\.apiTokensInactiveTitle'\)\}<\/h2>/,
     'der zweite Abschnitt traegt den Abschnittstitel der Einstellungsseiten und startet verborgen');
@@ -455,7 +459,7 @@ test('die Seite: zwei Abschnitte mit Titel, Entfernen fragt vorher und liest den
 });
 
 test('die Wandtablett-Seite: Entfernen nur an der widerrufenen Zeile, mit Rueckfrage und Grund', () => {
-  const source = read('../public/settings/pages/admin-displays.js');
+  const source = read('../public/settings/pages/admin-displays.ts');
   const row = source.slice(source.indexOf('function renderDevice'), source.indexOf('function renderDisplay('));
   const [whenRevoked, whenPaired] = row.slice(row.indexOf('${revoked ? `')).split('` : `');
   assert.match(whenRevoked, /data-display-remove-device=/);

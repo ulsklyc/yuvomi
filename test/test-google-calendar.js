@@ -621,6 +621,45 @@ test('Re-Sync mit geändertem Titel kommt weiterhin an', () => {
 });
 
 // --------------------------------------------------------
+// Ein scheiternder Upsert wird gemeldet, nicht nur geloggt (#3529)
+//
+// Ohne start_datetime (hier: ein Eintrag ohne start/end) scheitert der INSERT
+// an der NOT-NULL-Spalte - ein realistischer Fall eines kaputten Google-
+// Eintrags, nicht ein künstlich geworfener Fehler. runSync() braucht die ID
+// zurück, um den syncToken dieses Kalenders nicht weiterzurücken (#3529),
+// sonst holt der nächste Lauf dasselbe Event nie wieder.
+// --------------------------------------------------------
+test('upsertGoogleEvents meldet die ID eines Events, dessen Insert scheitert', () => {
+  const calRefId = upsertExternalCalendar(db, 'google', 'primary', 'Mein Kalender', '#FF0000');
+  const broken = { id: 'evt-3529-broken', summary: 'Kaputter Eintrag', status: 'confirmed' };
+  const ok      = { ...gEvent, id: 'evt-3529-ok' };
+
+  /** @type {string[]} */
+  const errors = [];
+  const realError = console.error;
+  console.error = (...args) => errors.push(args.join(' '));
+  /** @type {{ failedIds: Array<string|undefined> }} */
+  let result;
+  try { result = upsertGoogleEvents(db, [broken, ok], calRefId, '#FF0000', COLOR_MAP); }
+  finally { console.error = realError; }
+
+  assertEqual(result.failedIds.length, 1, 'genau ein Event scheitert');
+  assertEqual(result.failedIds[0], 'evt-3529-broken');
+  assert(errors.some((line) => line.includes('evt-3529-broken')), 'der Fehlschlag bleibt zusätzlich geloggt');
+
+  const okRow = db.prepare('SELECT id FROM calendar_events WHERE external_calendar_id = ?').get('evt-3529-ok');
+  assert(okRow, 'ein anderes Event in derselben Antwort wird trotzdem übernommen');
+  const brokenRow = db.prepare('SELECT id FROM calendar_events WHERE external_calendar_id = ?').get('evt-3529-broken');
+  assertEqual(brokenRow, undefined, 'das kaputte Event selbst steht nicht in der DB');
+});
+
+test('upsertGoogleEvents ohne Fehlschlag meldet eine leere failedIds-Liste', () => {
+  const calRefId = upsertExternalCalendar(db, 'google', 'primary', 'Mein Kalender', '#FF0000');
+  const result = upsertGoogleEvents(db, [{ ...gEvent, id: 'evt-3529-clean' }], calRefId, '#FF0000', COLOR_MAP);
+  assertEqual(result.failedIds.length, 0);
+});
+
+// --------------------------------------------------------
 // Zeitzone einer Google-Serie (#829)
 //
 // Google liefert die IANA-Zone neben der Zeit (start.timeZone), Yuvomi hat sie
