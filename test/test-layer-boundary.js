@@ -425,7 +425,7 @@ function checkStylesheetGraph({ publicDir, htmlFiles, cssFiles, layerOrder }) {
 }
 
 /**
- * Checks whether a CSS string (possibly containing `__EXPR__` comment placeholders from
+ * Checks whether a CSS string (possibly containing `EXPR` for
  * template/concat expressions) keeps every rule and `@import` inside declared layers.
  * @param {string} css
  * @param {Set<string>} validLayers
@@ -451,7 +451,7 @@ function checkCssFragment(css, validLayers) {
   if (!hasLayerBlock) return { ok: false, reason: `unlayered CSS: ${withoutImports.slice(0, 60).replace(/\s+/g, ' ')}` };
 
   // Walk top-level blocks with brace depth so rules before/after `@layer` are rejected
-  // and dynamic-only `@layer declared { /*__expr__*/ }` bodies are accepted.
+  // and dynamic-only `@layer declared { __EXPR__ }` bodies are accepted.
   let i = 0;
   let seenBlock = false;
   while (i < withoutImports.length) {
@@ -599,9 +599,13 @@ function walkAst(node, visitor, parent = null) {
   }
 }
 
+// Stands for a value the check cannot read. Not a comment, so it survives the comment
+// stripping and counts as CSS: outside a `@layer` block it may be an unlayered rule.
+const EXPR = '__EXPR__';
+
 /**
  * Evaluates a JS string expression to one or more candidate CSS fragments, replacing
- * unknown dynamic sub-expressions with `/*__expr__*\/` placeholders.
+ * unknown dynamic sub-expressions with `EXPR`.
  * @param {any} node
  * @param {Map<string, any>} constEnv
  * @returns {string[] | null}
@@ -613,7 +617,7 @@ function evalCssExpr(node, constEnv) {
     let out = '';
     for (let i = 0; i < node.quasis.length; i += 1) {
       out += node.quasis[i].value.cooked ?? node.quasis[i].value.raw ?? '';
-      if (i < node.expressions.length) out += '/*__expr__*/';
+      if (i < node.expressions.length) out += EXPR;
     }
     return [out];
   }
@@ -621,8 +625,8 @@ function evalCssExpr(node, constEnv) {
     const left = evalCssExpr(node.left, constEnv);
     const right = evalCssExpr(node.right, constEnv);
     if (left === null && right === null) return null;
-    const lVals = left ?? ['/*__expr__*/'];
-    const rVals = right ?? ['/*__expr__*/'];
+    const lVals = left ?? [EXPR];
+    const rVals = right ?? [EXPR];
     return lVals.flatMap((l) => rVals.map((r) => l + r));
   }
   if (node.type === 'Identifier' && constEnv.has(node.name)) {
@@ -993,6 +997,18 @@ test('layer-boundary self-test: catches createTextNode, concat, innerText, inser
     layers,
   );
   assert.deepEqual(layeredTextNode.offenders, []);
+});
+
+test('layer-boundary self-test: a dynamic value stands only inside a @layer block', () => {
+  const check = (/** @type {string} */ template) => checkInjectedStyles(
+    `const s = document.createElement('style'); s.textContent = ${template}; document.head.appendChild(s);`,
+    'dynamic-next-to-layer.js',
+    ['legacy', 'extensions'],
+  ).offenders.length;
+  assert.equal(check('`${extra}\\n@layer legacy { .a { color: red; } }`'), 1, 'before the block');
+  assert.equal(check('`@layer legacy { .a { color: red; } }\\n${extra}`'), 1, 'after the block');
+  assert.equal(check("'@layer legacy { .a { color: red; } }' + extra"), 1, 'appended');
+  assert.equal(check('`@layer legacy {\\n${extra}\\n}`'), 0, 'inside the block');
 });
 
 test('layer-boundary self-test: checks light-DOM <style> even in a file that also calls attachShadow()', () => {
