@@ -1,0 +1,406 @@
+/* Part of layout.css, which lists the parts in cascade order. */
+@layer legacy {
+/* --------------------------------------------------------
+ * Reduced Transparency — layout.css Fallbacks
+ * glass.css deckt Glass-Komponenten ab; diese drei Elemente
+ * nutzen backdrop-filter außerhalb von @supports und brauchen
+ * eigene Fallbacks.
+ * -------------------------------------------------------- */
+@media (prefers-reduced-transparency: reduce) {
+  .nav-bottom {
+    background-color: var(--color-surface);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .more-backdrop {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  /* Ohne Blur braucht der Modal-Backdrop wieder volle Deckkraft, damit das
+   * dahinterliegende Modul nicht unscharf-frei durchscheint. Dasselbe fuer
+   * den Grund des nativen Dialogs (`.modal-overlay__scrim`, #1801). */
+  .modal-overlay,
+  .modal-overlay__scrim,
+  dialog.dialog-surface::backdrop {
+    background-color: var(--color-overlay);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+/* --------------------------------------------------------
+ * Keyboard Shortcut Modal
+ * -------------------------------------------------------- */
+.shortcuts-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+/* ZWEI SPALTEN AM ZEIGER (R20). Zwanzig Kuerzel untereinander fuellten den
+ * Dialog bis unter die Falz (1440x900: 852px Einzelspalte). Gelesen wird
+ * spaltenweise - links die Wege, rechts die Kalenderkuerzel -, deshalb
+ * `grid-auto-flow: column` mit der halben Zeilenzahl aus `--help-rows`
+ * (shell/router/shortcuts.ts showHelpModal). Ohne Trennlinien: eine Linie unter der letzten
+ * Zeile der linken Spalte stuende neben der Mitte der rechten. */
+.shortcuts-list--columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(var(--help-rows, 10), auto);
+  grid-auto-flow: column;
+  column-gap: var(--space-6);
+  row-gap: 0;
+}
+
+.shortcuts-list--columns > .help-row {
+  border-bottom: none;
+}
+
+.shortcuts-row,
+.help-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.shortcuts-row:last-child,
+.help-row:last-child {
+  border-bottom: none;
+}
+
+/* Mobile-Hilfe-Zeilen tragen ein Lucide-Icon statt einer Taste. */
+.help-row__icon {
+  flex-shrink: 0;
+  color: var(--color-text-secondary);
+}
+
+.shortcut-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  padding: var(--space-0h) var(--space-2);
+  background: var(--color-surface-3);
+  border: 1px solid var(--color-border);
+  border-bottom: 2px solid var(--color-border);
+  border-radius: var(--radius-xs);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--color-text-primary);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.shortcut-desc {
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+/* --------------------------------------------------------
+ * Offline-Banner
+ * -------------------------------------------------------- */
+.offline-banner {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: calc(var(--z-toast) + 1);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  /* Die Oberkante liegt unter der Statusleiste (viewport-fit=cover): ohne den
+   * Inset stand der Text als installierte App hinter Uhr und Notch (Critique
+   * 2026-09-26, Minor). Dieselbe Formel wie der Kopf des Such-Overlays; die
+   * gemessene Hoehe (shell/router/offline.ts, --offline-banner-height) schliesst ihn ein. */
+  padding: calc(var(--space-2) + var(--safe-area-inset-top)) var(--space-4) var(--space-2);
+  background-color: var(--color-warning-light);
+  color: var(--color-warning-ink);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-medium);
+  border-bottom: 1px solid color-mix(in srgb, var(--color-warning) var(--tint-hint), transparent);
+  animation: offline-banner-in var(--duration-md) var(--ease-out);
+}
+
+/* AM DESKTOP UEBER DEM INHALT, NICHT UEBER DER SEITENLEISTE (Re-Critique
+ * 2026-10-17): volle Breite verdeckte Logo, Suche und Einklappen der
+ * schwebenden Tafel. Das Banner beginnt rechts der Tafel und folgt dem
+ * Einklappen ueber dieselbe Variable wie der Inhalt (`.app-content`
+ * margin-left); der Inhalt rueckt weiter um `--offline-banner-height` nach unten. */
+@media (min-width: 1024px) {
+  .offline-banner {
+    /* Die Tafel steht um `--sidebar-float-gap` von der Kante ab und ragt
+     * damit um denselben Abstand in die Spalte (gemessen: Tafel endet bei
+     * 228px, der Inhalt beginnt bei 220px). */
+    left: calc(var(--sidebar-width) + var(--sidebar-float-gap));
+  }
+}
+
+@keyframes offline-banner-in {
+  from { opacity: 0; transform: translateY(-100%); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .offline-banner { animation: none; }
+}
+
+/* --------------------------------------------------------
+ * Print-Styles
+ * -------------------------------------------------------- */
+@media print {
+  .nav-sidebar,
+  .nav-bottom,
+  .fab,
+  .toast-container,
+  /* Der ganze Stapel, nicht nur die Toasts darin: seit die Sammelpille dort
+   * wohnt, druckte eine laufende Auswahl (Kontakte im Auswahlmodus, abgehakte
+   * Artikel, knapper Vorrat) ihre dunkle Kapsel mit aufs Blatt, am Fuss jeder
+   * Seite (Codex-Review zu PR #754). Chrome gehoert nicht auf Papier. */
+  .shell-bottom-stack,
+  .modal-overlay,
+  .modal-backdrop {
+    display: none !important;
+  }
+
+  .app-content {
+    margin-left: 0 !important;
+    padding-bottom: 0 !important;
+  }
+
+  .app-shell {
+    display: block;
+  }
+
+  /* Gedruckt wird hell. Die Farbwelt regelt das nicht hier, sondern an der
+   * Quelle: beide Dark-Blöcke in tokens.css stehen unter `@media screen` und
+   * greifen auf Papier gar nicht erst (die Begründung und die Messung stehen
+   * dort). Bis 2026-08-09 färbte dieser Block nur den `body`, während jede
+   * Fläche darunter ihren Dark-Token behielt - schwarze Tinte auf schwarzem
+   * Grund.
+   *
+   * Hier bleibt allein, was Papier-Eigenheit ist und keine Theme-Frage: der
+   * Bogen ist weiß, nicht der Grouped-Grund. */
+  :root {
+    color-scheme: light;
+    --color-bg: #ffffff;
+  }
+
+  .card {
+    box-shadow: none;
+    /* Die Kante trägt hier die Trennung, die der Schatten nicht mehr leistet -
+     * und dafür ist jedes Kanten-Token zu hell: sie sind für feine Linien auf
+     * einem leuchtenden Display gebaut und drucken als nichts. Der Wert steht
+     * deshalb lokal statt als Token-Override. `--color-border-subtle` global
+     * anzuheben war der erste Versuch und ein Regress: es ist an vier Stellen
+     * auch FLÄCHE (Kalenderraster, Dokument-Trenner), und der dunklere Wert
+     * drückte den Text darauf auf 3.73:1. */
+    border: 1px solid #c9c9c9;
+    break-inside: avoid;
+  }
+
+  a[href]::after {
+    content: " (" attr(href) ")";
+    font-size: var(--text-sm);
+    color: var(--color-text-secondary);
+  }
+
+  .nav-item,
+  a[data-route]::after {
+    content: none;
+  }
+}
+
+/* --------------------------------------------------------
+ * Komponente wartet auf ihr Blatt (Critique R19)
+ * Das Datumsfeld, der Dokumentanhang und die Verwalter laden ihr Blatt selbst
+ * (utils/component-style.ts). Erscheinen sie davor, halten sie ihren Platz,
+ * zeigen aber nichts - kein Bild aus Browser-Standards, das gleich umspringt.
+ * -------------------------------------------------------- */
+[data-style-pending] {
+  visibility: hidden;
+}
+
+/* --------------------------------------------------------
+ * Skip-Link (sichtbar bei Keyboard-Focus)
+ * -------------------------------------------------------- */
+.sr-only:focus-visible {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: var(--z-skip-link);
+  width: auto;
+  height: auto;
+  padding: var(--space-2) var(--space-4);
+  margin: 0;
+  clip: auto;
+  white-space: normal;
+  overflow: visible;
+  background: var(--color-accent);
+  color: var(--color-ink-on-vivid);
+  font-size: var(--text-sm);
+  border-radius: 0 0 var(--radius-sm) 0;
+}
+
+/* --------------------------------------------------------
+ * Icon-Größen-Utilities
+ * Größen für Lucide-Icons (<i data-lucide>). Klassen werden
+ * vom Lucide-Renderer auf das erzeugte <svg> übertragen.
+ *
+ * Genau ein Name pro Stufe — die Werte stehen als --icon-* in
+ * tokens.css. Die früheren Aliase (.icon-xs, .icon-11, .icon-base,
+ * .icon-2xl) trugen dieselben Werte wie sm/md/xl und sind entfernt;
+ * Icon-Größen niemals inline per style="width:…" setzen.
+ * -------------------------------------------------------- */
+.icon-sm { width: var(--icon-sm); height: var(--icon-sm); flex-shrink: 0; }
+.icon-md { width: var(--icon-md); height: var(--icon-md); flex-shrink: 0; }
+.icon-lg { width: var(--icon-lg); height: var(--icon-lg); flex-shrink: 0; }
+.icon-xl { width: var(--icon-xl); height: var(--icon-xl); flex-shrink: 0; }
+
+/* Icons innerhalb von Buttons sollen keine Pointer-Events fangen */
+button i[data-lucide],
+button svg { pointer-events: none; }
+
+/* Tabular numbers: gleichbreite Ziffern für Zahlen/Beträge */
+.tabular-nums { font-variant-numeric: tabular-nums; }
+
+/* Kompakter Icon-Button: 44px Klickfläche, optisch kompakt durch geringes
+ * Padding. Die Form kommt aus der .btn-Basisregel (Kapsel), nicht von hier -
+ * eine eigene Ecke waere die zweite Buttonsprache. */
+.btn--icon-sm {
+  padding: var(--space-1);
+  min-height: var(--target-base);
+  min-width: var(--target-base);
+}
+
+/* DER SCHMALE ICON-KNOPF IN EINER VOLLEN LEISTE (#2043).
+ *
+ * `.btn--icon` setzt `min-width` und `min-height` auf --target-base, und in
+ * CSS gewinnt `min-width` gegen `max-width`: die Kuechen-Tab-Leiste wollte
+ * ihren Suchschalter mit `max-width: 24px` deckeln und bekam weiter die
+ * vollen 48px am Finger - die Leiste brauchte 398px von 375. Der Guard
+ * „die Groesse des Icon-Knopfs gehoert der Shell" sah das nicht, weil er
+ * `width`/`height`/`min-*` prueft und `max-*` keine Zielgroesse setzt.
+ *
+ * Die Antwort gehoert deshalb hierher und traegt einen eigenen Namen, wie
+ * `.btn--icon-sm` darueber. 24px ist der WCAG-2.5.8-Boden, NICHT der
+ * Komfortwert: diese Variante darf nur dort stehen, wo die Trefferflaeche
+ * ueber ein ::before wieder auf --target-base waechst. Heute ist das die
+ * Trailing-Zone der Kuechenleiste, die ab 640px ausgeblendet ist - darum
+ * braucht die Variante keine Breiten-Abfrage und macht die Viewport-Breite
+ * nicht erneut zum Kriterium. */
+.btn--icon.btn--icon-tight {
+  padding: 0;
+  min-width: var(--space-6);
+  min-height: var(--space-6);
+}
+
+/* Textarea: vertikale Größenänderung ist nutzbar */
+textarea.input { resize: vertical; }
+
+/* --------------------------------------------------------
+ * High Contrast (prefers-contrast: more)
+ * Tokens in tokens.css stellen bereits opake Glass-Werte bereit.
+ * Hier kommen komponentenspezifische Korrekturen hinzu.
+ * -------------------------------------------------------- */
+@media (prefers-contrast: more) {
+  /* Fokus: dicker und weiter versetzt.
+   *
+   * Über die Tokens, nicht über die Properties. `outline-width` auf
+   * `:focus-visible` (0,1,0) verliert gegen jede Komponentenregel wie
+   * `.page-fab:focus-visible` (0,2,0) - die Verstärkung griff deshalb nur beim
+   * Basisring und ausgerechnet nicht bei den rund 45 Komponenten, auf denen
+   * tatsächlich bedient wird. Als Token-Neudefinition ziehen alle mit, auch die
+   * begründeten Ausnahmen, die Breite und Offset ohnehin aus den Tokens lesen. */
+  :root {
+    --focus-ring-width: 3px;
+    --focus-ring-offset: 4px;
+    --focus-ring-offset-inset: -3px;
+  }
+
+  /* Ghost- und Secondary-Buttons: explizite Umrandung */
+  .btn--ghost,
+  .btn--secondary {
+    border: 1.5px solid currentColor;
+  }
+
+  .btn--ghost:hover {
+    background-color: var(--color-surface-3);
+  }
+
+  /* Karten: Schatten entfernen, Border verstärken */
+  .card {
+    box-shadow: none;
+    border: 1px solid var(--color-border);
+  }
+
+  .card--flat {
+    border-color: var(--color-text-secondary);
+  }
+
+  /* Formulareingaben: kräftigere Border */
+  .input,
+  .form-input {
+    border-color: var(--color-text-primary);
+    border-width: 2px;
+  }
+
+  /* Aktiver Nav-Eintrag: zusätzliche Unterstreichung als farb-unabhängiger Indikator */
+  .nav-item[aria-current="page"],
+  .nav-item--active {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+/* --------------------------------------------------------
+ * Signature Moment: Eingabefeld-Glow nach erfolgreichem Item-Add
+ * -------------------------------------------------------- */
+@keyframes input-add-flash {
+  0%   { box-shadow: none; }
+  25%  { box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 45%, transparent); }
+  100% { box-shadow: none; }
+}
+
+.quick-add__input--flash {
+  animation: input-add-flash var(--duration-2xl) var(--ease-out) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .quick-add__input--flash { animation: none; }
+}
+
+/* --------------------------------------------------------
+ * Windows High Contrast / Forced Colors
+ * -------------------------------------------------------- */
+@media (forced-colors: active) {
+  .btn,
+  .page-fab,
+  .fab          { border: 1px solid ButtonText; }
+  .card         { border: 1px solid CanvasText; }
+  .modal-panel  { border: 2px solid CanvasText; }
+  .nav-item[aria-current="page"],
+  .nav-item--active { border-bottom: 2px solid Highlight; }
+
+  /* DER SCHALTER. Bahn und Knopf tragen nur Flaeche - der Modus macht beide
+   * zu Canvas, und vom Schalter blieb nichts. Die Bahn bekommt einen Umriss
+   * (`outline`, nicht `border`: eine Kante schoebe den Knopf aus seiner
+   * Mitte), der Knopf eine Systemfarbe, "an" die Hervorhebungsfarbe. */
+  .toggle__track { outline: 1px solid ButtonText; }
+  .toggle__track::after { background-color: ButtonText; box-shadow: none; }
+  .toggle input:checked + .toggle__track { background-color: Highlight; outline-color: Highlight; }
+  .toggle input:checked + .toggle__track::after { background-color: HighlightText; }
+  .toggle input:disabled + .toggle__track { outline-color: GrayText; }
+  .toggle input:disabled + .toggle__track::after { background-color: GrayText; }
+  .toggle input:focus-visible + .toggle__track { outline-color: Highlight; }
+
+  /* DER FOKUS IM FELD war nur Kante + Schatten: die Kante zwingt der Modus auf
+   * dieselbe Systemfarbe wie in Ruhe, den Schatten streicht er. */
+  .input:focus,
+  .form-input:focus { outline: 2px solid Highlight; outline-offset: 0; }
+}
+
+}

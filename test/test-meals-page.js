@@ -144,6 +144,10 @@ test('Dialog aus dem Slot: Tag und Mahlzeitart stehen, die Chips sind verdrahtet
     for (const env of [PHONE, DESKTOP]) {
       assert.equal(css.value(add, 'color', { env }), null, 'meals.css faerbt ihn nicht als Modulton-Textlink');
     }
+    assert.equal(panel.querySelector('#modal-delete'), null, 'eine neue Mahlzeit hat nichts zu loeschen');
+    const { mealsHooks } = await import('../public/pages/meals/state.ts');
+    mealsHooks.openMealModal?.({ mode: 'edit', meal: /** @type {any} */ (WEEK[0]), date: MONDAY, mealType: 'lunch' });
+    assert.ok(one(page.openDialog().panel, '#modal-delete').classList.contains('btn--danger-outline'));
   });
 });
 
@@ -236,7 +240,7 @@ test('Kartenaktionen: schmal tragen die Zeichen --icon-lg, und sie sind dauerhaf
 
 test('A4 P1: bei 1440px passen sieben Tage ohne Querscroll in die Hauptspalte (1156px)', async () => {
   await withMeals({ width: 1440, meals: WEEK }, (page) => {
-    const env = at(DESKTOP, { width: 1440 });
+    const env = { ...at(DESKTOP, { width: 1440 }), containers: { 'meals-board': 1156 } };
     const grid = one(page.container, '.week-grid');
     const columns = String(css.value(grid, 'grid-template-columns', { env }));
     const m = /^(\d+(?:\.\d+)?)px repeat\(7, minmax\((\d+(?:\.\d+)?)px, 1fr\)\)$/.exec(columns);

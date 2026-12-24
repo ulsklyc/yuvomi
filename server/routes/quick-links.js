@@ -42,7 +42,7 @@ const VISIBILITY_VALUES = ['all', 'private'];
  * So groß darf ein Kachelbild werden.
  *
  * 128 KB, und die Zahl kommt aus einer Messung statt aus Vorsicht: der
- * Zuschnitt (utils/avatar-crop.js) liefert 256x256 als JPEG bei Qualität 0.88,
+ * Zuschnitt (utils/avatar-crop.ts) liefert 256x256 als JPEG bei Qualität 0.88,
  * also 20 bis 40 KB als Data-URL. Hier stand zuerst der Wert des
  * Mitglieder-Fotos - 512 KB, das Fünfzehnfache dessen, was je ankommt.
  *

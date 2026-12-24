@@ -2,7 +2,7 @@
  * Part of the pantry page; the entry and the order of the layers: pantry/index.ts.
  */
 
-import { wireSwipeRows, maybeShowSwipeHint } from '/utils/swipe-row.js';
+import { wireSwipeRows, maybeShowSwipeHint } from '/utils/swipe-row.ts';
 import { state } from './state.ts';
 import { readOnly, READ_SAFE_ACTIONS } from './common.ts';
 import { sendToShopping } from './to-shopping.ts';
@@ -13,11 +13,11 @@ import { openItemReadModal, openItemModal } from './dialogs/item.ts';
 
 /**
  * Wisch zum Zeilenende loescht - mit dem Rueckweg, den removeItem() schon hat
- * (Undo-Toast). Die Karte federt zurueck statt hinauszufliegen: removeItem()
- * blendet die Zeile selbst aus und holt sie bei "Rueckgaengig" wieder.
+ * (Undo-Toast). Die Zeile verlaesst die Liste, also laeuft die Flaeche zur
+ * vollen Breite (#1804); "Rueckgaengig" holt die Zeile wieder.
  */
 export function wirePantrySwipe(list: HTMLElement) {
-  // Regel 3 in utils/module-access.js: bei Nur-lesen bleibt die VERDRAHTUNG
+  // Regel 3 in utils/module-access.ts: bei Nur-lesen bleibt die VERDRAHTUNG
   // aus, samt Wisch-Hinweis. Ein Riegel in `run` kaeme zu spaet - die Zeile
   // waere schon weggewischt, bevor jemand fragt.
   if (readOnly()) return null;
@@ -26,6 +26,7 @@ export function wirePantrySwipe(list: HTMLElement) {
     ignore: '.pantry-stepper, .pantry-row__cart, .popover-menu__trigger',
     trailing: {
       reveal: '.swipe-reveal--delete',
+      flyOut: true,
       run: (row: HTMLElement) => {
         // A product without batches carries `product-<id>` (emptyProductMarkup).
         const product = state.products.find((p) => `product-${p.id}` === row.dataset.swipeId);

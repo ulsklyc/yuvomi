@@ -4,7 +4,7 @@
 
 import { t, getLocale } from '/i18n.js';
 import { todayKey, parseLocalDateKey } from '/shared/date.ts';
-import { FALLBACK_CATEGORY } from '/utils/task-fields.js';
+import { FALLBACK_CATEGORY } from '/utils/task-fields.ts';
 import { state, COLLAPSED_GROUPS_KEY, COLLAPSED_KANBAN_KEY } from './state.ts';
 import { catLabel, catSortIndex } from './common.ts';
 import type { Task, TaskCategory } from './types.ts';

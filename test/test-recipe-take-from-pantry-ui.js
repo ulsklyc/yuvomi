@@ -28,7 +28,7 @@ const { litDocument } = await import('./lit-markup.js');
 const { installMiniDom } = await import('./mini-dom.js');
 installMiniDom();
 
-const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
 const { __test: recipes } = await import('../public/pages/recipes/index.ts');
 
 const RECIPE = {

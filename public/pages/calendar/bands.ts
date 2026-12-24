@@ -4,7 +4,7 @@
  */
 
 import { t, getLocale } from '/i18n.js';
-import { packLanes } from '/utils/week-strip.js';
+import { packLanes } from '/utils/week-strip.ts';
 import { clockText } from '/utils/date-format.ts';
 import { localDate } from './dates.ts';
 import { daysBetween, eventEndDate, eventsOnDay, isAllDayLike, isMultiDayEvent } from './filters-model.ts';
@@ -16,7 +16,7 @@ import type { CalendarEvent } from './state.ts';
 // „Städtereise" 13.-15.10. stand im Monat als drei gleiche Chips und in der
 // Ganztagszeile der Woche als drei Chips a 128px, jeder mit Icon und Avataren,
 // ohne Anschluss; der Screenreader hoerte dreimal „Ganztaegig". Die
-// Uebersichtskachel (utils/week-strip.js) zeichnete dieselben Termine laengst
+// Uebersichtskachel (utils/week-strip.ts) zeichnete dieselben Termine laengst
 // als Baender. Jetzt tut es der Kalender auch, mit derselben Spurpackung
 // (packLanes()): EIN Balken je Wochenzeile, Titel und Glyphen einmal, am echten
 // Anfang die Kante, ueber die Zeile hinaus ein offenes Ende.

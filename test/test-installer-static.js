@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import http from 'node:http';
 import { brotliDecompressSync, gunzipSync } from 'node:zlib';
 
 import { createInstallerServer, negotiateEncoding, SECURITY_HEADERS } from '../tools/installer/install-server.js';
+import { readFileSync } from './read-source.js';
 
 // Repo-Root = Verzeichnis dieser Testdatei. Die statischen Routen liefern aus
 // public/ relativ zu PROJECT_ROOT, daher zeigt OIKOS_INSTALLER_ROOT dorthin.
@@ -33,8 +33,9 @@ test('GET /tokens.css liefert 200 + text/css aus public/styles', async () => {
     const r = await fetch(`${base}/tokens.css`);
     assert.equal(r.status, 200);
     assert.match(r.headers.get('content-type'), /text\/css/);
-    const body = await r.text();
-    assert.match(body, /--color-accent/, 'tokens.css enthält die App-Akzent-Variable nicht');
+    assert.match(await r.text(), /^@import url\('\/styles\/tokens\/colors\.css'\);$/m, 'tokens.css bindet die Farben der App nicht ein');
+    const colors = await (await fetch(`${base}/styles/tokens/colors.css`)).text();
+    assert.match(colors, /--color-accent/, 'die Farben enthalten die App-Akzent-Variable nicht');
   });
 });
 
@@ -283,6 +284,24 @@ test('jede Antwort traegt die Sicherheits-Header, aber keine Skript-CSP', async 
   });
   assert.doesNotMatch(SECURITY_HEADERS['Content-Security-Policy'], /script-src|default-src/,
     'eine Skript-CSP braeche das Inline-Skript von install.html');
+});
+
+// tokens.css ist in der Quelle die Liste ihrer Teile. Fehlt dem Installer die Route
+// auf ein Teil, faellt der Wizard still auf seine Ersatzwerte zurueck.
+test('GET /tokens.css: jedes Teil, das die Liste einbindet, kommt an, und sonst nichts aus public/styles', async () => {
+  await withServer(async (/** @type {string} */ base) => {
+    const list = await (await fetch(`${base}/tokens.css`)).text();
+    const parts = [...list.matchAll(/@import url\('([^']+)'\);/g)].map((m) => m[1]);
+    assert.ok(parts.length >= 4, `nur ${parts.length} Teile in tokens.css`);
+    for (const path of parts) {
+      const r = await rawGet(`${base}${path}`);
+      assert.equal(r.status, 200, path);
+      assert.match(String(r.headers['content-type']), /^text\/css/, path);
+    }
+    for (const path of ['/styles/layout.css', '/styles/tokens/', '/styles/tokens/..%2flayout.css', '/styles/tokens/fehlt.css']) {
+      assert.equal((await rawGet(`${base}${path}`)).status, 404, path);
+    }
+  });
 });
 
 test('GET /favicon.ico liefert das App-Icon, und die Seite verweist darauf', async () => {

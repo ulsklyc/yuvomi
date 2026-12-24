@@ -2,6 +2,8 @@ import { op, jsonBody, idParam, withCaseReasons } from '../helpers.js';
 import { PASSWORD_MAX } from '../../services/auth-fields.js';
 
 const TOO_MANY = { description: 'Too many attempts' };
+/** Counted per address and, across addresses, per account (server/auth/limits.ts). */
+const TOO_MANY_ACCOUNT = { description: 'Too many attempts from this address, or for this account from any address. The limit of an account ends after 15 minutes at the latest.' };
 const SCHEMA_REFUSAL = 'or the request does not match the documented schema (`reason: "validation"` with the fields)';
 
 /**
@@ -36,7 +38,7 @@ function authPasskeyPaths() {
       post: passkeyOp({ summary: "Confirm identity without leaving account settings", tag: 'Auth', auth: true, stateChanging: true,
         description: "Refreshes authenticatedAt and, after MFA, mfaVerifiedAt while preserving identity, session ID and CSRF. Accepts a password or passkey proof. Enter a TOTP or recovery code as well when two-factor authentication is enabled. Origin or credential restriction; browser_session_required, passkey_reauth_required or passkey_policy (403), passkey_unavailable (409), passkey_failed (400 or 403).",
         requestBody: jsonBody('#/components/schemas/PasskeyReauthenticationRequest'),
-        responses: { 200: { description: "Confirmation accepted" }, 400: { description: "Invalid proof or second factor" }, 401: { description: "Not signed in" }, 403: { description: "Origin, browser, account or policy refusal" }, 409: { description: "Passkeys unavailable" }, 429: { description: "Too many attempts" }, 500: { description: "Unexpected authentication failure" } },
+        responses: { 200: { description: "Confirmation accepted" }, 400: { description: "Invalid proof or second factor" }, 401: { description: "Not signed in" }, 403: { description: "Origin, browser, account or policy refusal" }, 409: { description: "Passkeys unavailable" }, 429: TOO_MANY_ACCOUNT, 500: { description: "Unexpected authentication failure" } },
       }),
     },
     '/api/v1/auth/passkeys/register/options': {
@@ -110,7 +112,7 @@ function authSignInPaths() {
           400: { $ref: '#/components/responses/BadRequest' },
           401: { $ref: '#/components/responses/Unauthorized' },
           403: { $ref: '#/components/responses/Forbidden' },
-          429: { description: 'Too many attempts' },
+          429: TOO_MANY_ACCOUNT,
           500: { $ref: '#/components/responses/InternalServerError' },
         },
       }),
@@ -133,7 +135,7 @@ function authSignInPaths() {
           400: { description: 'The body does not match the documented schema, for example a code that is not text or longer than 64 characters (`reason: "validation"`)' },
           401: { description: 'Invalid code, or no pending sign-in' },
           403: { description: 'The account may no longer sign in, for example because it was deactivated in the meantime (`reason: "account_cannot_sign_in"`). No recovery code is spent.' },
-          429: { description: 'Too many attempts' },
+          429: TOO_MANY_ACCOUNT,
           500: { $ref: '#/components/responses/InternalServerError' },
         },
       }),
@@ -187,7 +189,7 @@ function authSignInPaths() {
         responses: {
           200: { description: 'New two-factor state' },
           400: { description: `Invalid code, ${SCHEMA_REFUSAL}` },
-          429: TOO_MANY,
+          429: TOO_MANY_ACCOUNT,
           403: { description: 'The household requires two-factor authentication' },
           409: { description: 'Two-factor authentication is not enabled' },
         },
@@ -204,7 +206,7 @@ function authSignInPaths() {
         responses: {
           200: { description: 'New recovery codes' },
           400: { description: `Invalid code, ${SCHEMA_REFUSAL}` },
-          429: TOO_MANY,
+          429: TOO_MANY_ACCOUNT,
           409: { description: 'Two-factor authentication is not enabled' },
         },
       }),
@@ -647,6 +649,7 @@ function authOwnAccountPaths() {
           200: { description: 'Password changed; the other sessions and signed-in devices of the account are ended, the calling one stays.' },
           400: { description: `A wrong \`current_password\` (\`reason: "wrong_password"\`), a new password shorter than 8 characters, ${SCHEMA_REFUSAL}` },
           401: { $ref: '#/components/responses/Unauthorized' },
+          429: { description: 'Too many attempts with a wrong `current_password` for this account; free again after 15 minutes at the latest' },
           500: { $ref: '#/components/responses/InternalServerError' },
         },
       }),
@@ -980,7 +983,7 @@ function authApiTokenPaths() {
       get: op({ summary: 'List API tokens', tag: 'Auth', admin: true }),
       post: op({
         summary: 'Create API token',
-        description: 'Creates a credential whose creator remains the audit owner. An administrator may select a non-guest family member as its subject; token requests then use that member identity and permissions.',
+        description: 'Needs a signed-in browser session, not a token. Creates a credential whose creator remains the audit owner. An administrator may select a non-guest family member as its subject; token requests then use that member identity and permissions.',
         tag: 'Auth',
         admin: true,
         stateChanging: true,

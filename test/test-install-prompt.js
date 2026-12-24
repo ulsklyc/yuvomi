@@ -31,7 +31,7 @@ let Prompt = null;
 globalThis.HTMLElement = class {};
 globalThis.customElements = { define: (_name, cls) => { Prompt = cls; }, get: () => undefined };
 
-await import('../public/components/yuvomi-install-prompt.js');
+await import('../public/components/yuvomi-install-prompt.ts');
 
 /** Ein Klick an einem Ziel, das in (oder nicht in) einem Rundgang liegt. */
 const clickAt = (insideTour) => ({ target: { closest: (sel) => (insideTour && sel === '.onboarding-overlay' ? {} : null) } });

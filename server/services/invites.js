@@ -2,11 +2,12 @@
  * Modul: Einladungs-Service
  * Zweck: Einladungs-Tokens erzeugen (nur Hash gespeichert), prüfen, als eingelöst
  *        markieren, widerrufen, offene auflisten und abgelaufene aufräumen.
- * Abhängigkeiten: node:crypto. Die Verbindung kommt pro Aufruf als erster
+ * Abhängigkeiten: node:crypto, account-state.js (reiner SQL-Text). Die Verbindung kommt pro Aufruf als erster
  *        Parameter vom Aufrufer; der Service merkt sich keine.
  */
 import crypto from 'node:crypto';
 import { createLogger } from '../logger.js';
+import { activeAccountSql } from './account-state.js';
 
 const log = createLogger('Invites');
 const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
@@ -18,6 +19,15 @@ const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 const PUBLIC_COLUMNS = `id, email, username, display_name, role, family_role,
   permissions, created_by, expires_at, accepted_at, accepted_user_id, revoked_at,
   created_at`;
+
+// Eine Einladung gilt nur, solange die Person, die sie ausgestellt hat, das noch
+// duerfte: ein aktives Konto mit Administratorrolle. Herabstufen und
+// Deaktivieren widerrufen sie; diese Bedingung haelt es auch fuer eine Zeile aus
+// einer Sicherung. Ohne Aussteller (geloeschtes Konto) gilt sie nicht.
+const ISSUER_STILL_ADMIN = `EXISTS (
+    SELECT 1 FROM users issuer
+     WHERE issuer.id = invites.created_by AND issuer.role = 'admin' AND ${activeAccountSql('issuer')}
+  )`;
 
 export function createInviteService({ now = () => Date.now() } = {}) {
   function hash(token) {
@@ -63,9 +73,9 @@ export function createInviteService({ now = () => Date.now() } = {}) {
   function verifyToken(db, token) {
     if (!token) return null;
     const row = db.prepare(
-      `SELECT ${PUBLIC_COLUMNS} FROM invites WHERE token_hash = ?`
+      `SELECT ${PUBLIC_COLUMNS} FROM invites WHERE token_hash = ? AND ${ISSUER_STILL_ADMIN}`
     ).get(hash(token));
-    if (!row) return null;                    // unbekannt
+    if (!row) return null;                    // unbekannt, oder der Aussteller duerfte es nicht mehr
     if (row.expires_at <= now()) return null; // abgelaufen
     if (row.accepted_at) return null;         // bereits eingelöst
     if (row.revoked_at) return null;          // widerrufen
@@ -89,7 +99,7 @@ export function createInviteService({ now = () => Date.now() } = {}) {
     const info = db.prepare(`
       UPDATE invites SET accepted_at = ?, accepted_user_id = ?
       WHERE token_hash = ? AND accepted_at IS NULL AND revoked_at IS NULL
-        AND expires_at > ?
+        AND expires_at > ? AND ${ISSUER_STILL_ADMIN}
     `).run(stamp(), userId, hash(token), now());
     return info.changes;
   }
@@ -109,6 +119,19 @@ export function createInviteService({ now = () => Date.now() } = {}) {
   }
 
   /**
+   * Widerruft alle offenen Einladungen, die dieses Konto ausgestellt hat.
+   *
+   * @param {ReturnType<typeof import('../db.js').get>} db
+   * @param {number} userId
+   */
+  function revokeOpenBy(db, userId) {
+    return db.prepare(`
+      UPDATE invites SET revoked_at = ?
+      WHERE created_by = ? AND accepted_at IS NULL AND revoked_at IS NULL
+    `).run(stamp(), userId).changes;
+  }
+
+  /**
    * Offene (nicht eingelöste, nicht widerrufene, nicht abgelaufene) Einladungen.
    *
    * @param {ReturnType<typeof import('../db.js').get>} db
@@ -117,6 +140,7 @@ export function createInviteService({ now = () => Date.now() } = {}) {
     return db.prepare(`
       SELECT ${PUBLIC_COLUMNS} FROM invites
       WHERE accepted_at IS NULL AND revoked_at IS NULL AND expires_at > ?
+        AND ${ISSUER_STILL_ADMIN}
       ORDER BY created_at DESC, id DESC
     `).all(now());
   }
@@ -138,7 +162,7 @@ export function createInviteService({ now = () => Date.now() } = {}) {
     return info.changes;
   }
 
-  return { createInvite, verifyToken, markAccepted, revoke, listOpen, cleanupExpired };
+  return { createInvite, verifyToken, markAccepted, revoke, revokeOpenBy, listOpen, cleanupExpired };
 }
 
 export const inviteService = createInviteService();

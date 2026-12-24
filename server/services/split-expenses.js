@@ -65,6 +65,31 @@ function parseMoneyToMinor(value, currency = 'EUR', field = 'amount') {
   return Number(minor);
 }
 
+/**
+ * A stored amount as a number of minor units. An allocation used to store
+ * `Infinity` for an oversized share weight; such a row counts as 0 here, so that
+ * one expense never takes the lists of its group down.
+ * @param {unknown} value
+ * @returns {number}
+ */
+function storedMinor(value) {
+  return typeof value === 'number' && Number.isFinite(value) ? value : 0;
+}
+
+/**
+ * SQL condition: the ledger row `alias` belongs to a booking whose rows all
+ * carry a whole number. A booking with an unusable amount (see storedMinor)
+ * counts for nobody until the expense is saved again - counting only its other
+ * rows would leave the group out of balance.
+ * @param {string} alias
+ */
+function usableBookingSql(alias) {
+  return `NOT EXISTS (
+      SELECT 1 FROM expense_ledger_entries broken
+      WHERE broken.source_type = ${alias}.source_type AND broken.source_id = ${alias}.source_id
+        AND typeof(broken.amount_minor) <> 'integer')`;
+}
+
 function minorToDecimal(value, currency = 'EUR') {
   const scale = minorUnit(currency);
   const n = BigInt(value ?? 0);
@@ -94,6 +119,17 @@ function allocateRemainder(totalMinor, baseRows) {
     remainder += remainder > 0 ? -1 : 1;
   }
   return rows;
+}
+
+/**
+ * `amountMinor * part / whole`, cut to whole minor units. In BigInt: the
+ * product of two numbers can lose digits or leave the number range.
+ * @param {number} amountMinor
+ * @param {bigint} part
+ * @param {bigint} whole
+ */
+function proportion(amountMinor, part, whole) {
+  return Number((BigInt(amountMinor) * part) / whole);
 }
 
 function withCurrency(rows, currency) {
@@ -140,7 +176,7 @@ function buildSplits({ method, amountMinor, currency, participants, splits = [] 
     if (totalBps !== 10000) throw new SplitInputError('Percentages must add up to 100.');
     return withCurrency(allocateRemainder(amountMinor, rows.map((row) => ({
       user_id: row.user_id,
-      amount_minor: Math.trunc((amountMinor * row.bps) / 10000),
+      amount_minor: proportion(amountMinor, BigInt(row.bps), 10000n),
     }))), currency);
   }
 
@@ -148,12 +184,12 @@ function buildSplits({ method, amountMinor, currency, participants, splits = [] 
     const rows = participantIds.map((userId) => {
       const shares = Number(splitMap.get(userId)?.shares);
       if (!Number.isInteger(shares) || shares <= 0) throw new SplitInputError('Shares must be positive integers.');
-      return { user_id: userId, shares };
+      return { user_id: userId, shares: BigInt(shares) };
     });
-    const totalShares = rows.reduce((acc, row) => acc + row.shares, 0);
+    const totalShares = rows.reduce((acc, row) => acc + row.shares, 0n);
     return withCurrency(allocateRemainder(amountMinor, rows.map((row) => ({
       user_id: row.user_id,
-      amount_minor: Math.trunc((amountMinor * row.shares) / totalShares),
+      amount_minor: proportion(amountMinor, row.shares, totalShares),
     }))), currency);
   }
 
@@ -279,6 +315,13 @@ function simplifyDebts(balanceRows) {
  * keine zweite Quelle. Zeilen einer Ausgabe, die es nicht mehr gibt (#1445),
  * hat Migration v227 einmal entfernt; neue entstehen seit v225 nicht mehr,
  * weil jede Zeile `expenses.created_by` traegt und mit ihrer Ausgabe faellt.
+ *
+ * `TOTAL()`, NICHT `SUM()`, hier und in jeder Summe der geteilten Ausgaben:
+ * `SUM()` ueber ganze Zahlen bricht die ABFRAGE ab, sobald eine Zwischensumme
+ * 64 Bit verlaesst - rund 1025 Buchungen ueber den groessten erlaubten Betrag
+ * reichen, und die Gruppe antwortete nie wieder. `TOTAL()` rechnet in
+ * Gleitkomma: bis 2^53 kleinste Einheiten genau dieselbe Zahl, darueber
+ * gerundet statt gar keiner.
  */
 function groupBalanceRows(database, groupId, memberOrder = 'u.display_name COLLATE NOCASE ASC') {
   // DIE PERSONENFOLGE JE WAEHRUNG WIRD GEREICHT (#1644): die Route der
@@ -289,10 +332,10 @@ function groupBalanceRows(database, groupId, memberOrder = 'u.display_name COLLA
   // sortiert Schuldner und Glaeubiger selbst nach user_id, die Folge hier
   // entscheidet also nie, wer wem zahlt - nur, wie `balances[]` dasteht.
   return database.prepare(`
-    SELECT l.currency, l.user_id, u.display_name, SUM(l.amount_minor) AS net_minor
+    SELECT l.currency, l.user_id, u.display_name, TOTAL(l.amount_minor) AS net_minor
     FROM expense_ledger_entries l
     LEFT JOIN users u ON u.id = l.user_id
-    WHERE l.group_id = ?
+    WHERE l.group_id = ? AND ${usableBookingSql('l')}
     GROUP BY l.currency, l.user_id
     HAVING net_minor != 0
     ORDER BY l.currency ASC, ${memberOrder}
@@ -381,4 +424,6 @@ export {
   openBalancesForUser,
   parseMoneyToMinor,
   simplifyDebts,
+  storedMinor,
+  usableBookingSql,
 };
