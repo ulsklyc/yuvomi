@@ -481,7 +481,7 @@
         "templatesEmptyTitle": "Nenhum modelo ainda",
         "templatesEmptyHint": "Abra uma tarefa e escolha \"Salvar como modelo\".",
         "templateSteps": "{{count}} subetapas",
-        "templateSteps_one": "1 subetapa",
+        "templateSteps_one": "{{count}} subetapa",
         "templateDeleteConfirm": "Excluir o modelo \"{{name}}\"?",
         "errorTemplateGone": "Este modelo não existe mais.",
         "errorTemplateTooLarge": "Esta tarefa é grande demais para um modelo: no máximo 100 subetapas e 200 caracteres por título.",

@@ -499,7 +499,7 @@
         "templatesEmptyTitle": "هنوز الگویی نیست",
         "templatesEmptyHint": "یک کار را باز کنید و \"ذخیره به‌عنوان الگو\" را انتخاب کنید.",
         "templateSteps": "{{count}} زیرمرحله",
-        "templateSteps_one": "1 زیرمرحله",
+        "templateSteps_one": "{{count}} زیرمرحله",
         "templateDeleteConfirm": "الگوی \"{{name}}\" حذف شود؟",
         "errorTemplateGone": "این الگو دیگر وجود ندارد.",
         "errorTemplateTooLarge": "این کار برای الگو بیش از حد بزرگ است: حداکثر 100 زیرمرحله و هر عنوان حداکثر 200 نویسه.",

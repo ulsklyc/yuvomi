@@ -530,6 +530,7 @@
         "templatesEmptyHint": "Otevřete úkol a zvolte \"Uložit jako šablonu\".",
         "templateSteps": "Dílčí kroky: {{count}}",
         "templateSteps_one": "1 dílčí krok",
+        "templateSteps_few": "{{count}} dílčí kroky",
         "templateDeleteConfirm": "Smazat šablonu \"{{name}}\"?",
         "errorTemplateGone": "Tato šablona už neexistuje.",
         "errorTemplateTooLarge": "Tento úkol je na šablonu příliš velký: nejvýše 100 dílčích kroků a každý název nejvýše 200 znaků.",

@@ -481,7 +481,7 @@
         "templatesEmptyTitle": "Aucun modèle pour l'instant",
         "templatesEmptyHint": "Ouvrez une tâche et choisissez \"Enregistrer comme modèle\".",
         "templateSteps": "{{count}} sous-étapes",
-        "templateSteps_one": "1 sous-étape",
+        "templateSteps_one": "{{count}} sous-étape",
         "templateDeleteConfirm": "Supprimer le modèle \"{{name}}\" ?",
         "errorTemplateGone": "Ce modèle n'existe plus.",
         "errorTemplateTooLarge": "Cette tâche est trop grande pour un modèle : 100 sous-étapes au maximum et 200 caractères par titre.",

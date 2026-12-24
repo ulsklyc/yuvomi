@@ -499,7 +499,7 @@
         "templatesEmptyTitle": "Wala pang template",
         "templatesEmptyHint": "Magbukas ng gawain at piliin ang \"I-save bilang template\".",
         "templateSteps": "{{count}} na sub-step",
-        "templateSteps_one": "1 sub-step",
+        "templateSteps_one": "{{count}} sub-step",
         "templateDeleteConfirm": "Burahin ang template na \"{{name}}\"?",
         "errorTemplateGone": "Wala na ang template na ito.",
         "errorTemplateTooLarge": "Masyadong malaki ang gawaing ito para sa template: hanggang 100 sub-step, at hanggang 200 character bawat pamagat.",

@@ -481,7 +481,7 @@
         "templatesEmptyTitle": "अभी कोई टेम्पलेट नहीं",
         "templatesEmptyHint": "कोई कार्य खोलें और \"टेम्पलेट के रूप में सहेजें\" चुनें।",
         "templateSteps": "{{count}} उप-चरण",
-        "templateSteps_one": "1 उप-चरण",
+        "templateSteps_one": "{{count}} उप-चरण",
         "templateDeleteConfirm": "टेम्पलेट \"{{name}}\" हटाएँ?",
         "errorTemplateGone": "यह टेम्पलेट अब मौजूद नहीं है।",
         "errorTemplateTooLarge": "यह कार्य टेम्पलेट के लिए बहुत बड़ा है: अधिकतम 100 उप-चरण, और हर शीर्षक अधिकतम 200 अक्षर।",

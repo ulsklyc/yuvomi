@@ -592,6 +592,8 @@
         "templatesEmptyHint": "Otwórz zadanie i wybierz \"Zapisz jako szablon\".",
         "templateSteps": "Podkroki: {{count}}",
         "templateSteps_one": "1 podkrok",
+        "templateSteps_few": "{{count}} podkroki",
+        "templateSteps_many": "{{count}} podkroków",
         "templateDeleteConfirm": "Usunąć szablon \"{{name}}\"?",
         "errorTemplateGone": "Ten szablon już nie istnieje.",
         "errorTemplateTooLarge": "To zadanie jest za duże na szablon: najwyżej 100 podkroków, a każdy tytuł najwyżej 200 znaków.",
