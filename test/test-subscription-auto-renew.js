@@ -237,3 +237,13 @@ test('with the budget module switched off nothing is booked; switched on, the da
   }
   assert.equal((await bookDueSubscriptions(at('2030-02-15T12:00:00Z'))).booked, 2);
 });
+
+test('a long backlog is booked in portions and leaves the server answering', async () => {
+  const { id } = await create({ billing_cycle: 'daily', next_payment_date: '2028-01-01' });
+  let timerRan = false;
+  setTimeout(() => { timerRan = true; }, 0);
+  assert.equal((await bookDueSubscriptions(at('2030-01-15T12:00:00Z'))).booked, 400);
+  assert.ok(timerRan, 'other work ran while it was booking');
+  assert.equal(row(id).next_payment_date, '2029-02-04');
+  assert.equal((await bookDueSubscriptions(at('2030-01-15T13:00:00Z'))).booked, 346, 'the next run goes on');
+});

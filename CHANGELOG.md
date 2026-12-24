@@ -13,7 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   as with "Mark as renewed". Days missed while the server was off are added, and an end date or a
   number of payments still completes the subscription. While it is paused nothing is booked, and
   switched on again it continues from today. The payment reminder keeps its own switch. A due date
-  is never booked twice. With the budget module switched off nothing is booked. Existing subscriptions stay as they are.
+  is never booked twice. A long backlog is booked in portions of up to 400 payments an hour, and
+  with the budget module switched off nothing is booked. Existing subscriptions stay as they are.
 - **An imported birthday now follows the date on its contact** (#2124). Change the date in
   Contacts, or let CardDAV write one, and the birthday, its calendar entry and its reminder move
   with it. It stops once you change the date in Birthdays; changes never flow back to the contact.

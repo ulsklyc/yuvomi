@@ -676,9 +676,11 @@ export async function bookDueSubscriptions(now = new Date()) {
   for (const id of ids) {
     try {
       // Asked again before every step: somebody may pause, edit or renew meanwhile.
-      while (nextDue(id)) {
+      for (let step = 0; step < MAX_BOOKINGS_PER_RUN && nextDue(id); step += 1) {
         await renewOnce(loadSubscription(id));
         booked += 1;
+        // The driver is synchronous: without this, a long backlog holds every request.
+        await new Promise((resolve) => setImmediate(resolve));
       }
     } catch (err) {
       if (err instanceof SubscriptionGoneError) continue;
@@ -688,6 +690,9 @@ export async function bookDueSubscriptions(now = new Date()) {
   }
   return { booked, failed };
 }
+
+/** Per subscription and run, more than a year of daily payments; the next run goes on. */
+const MAX_BOOKINGS_PER_RUN = 400;
 
 /** The reminder run goes every minute; this leaves it room before the due day is booked. */
 const DUE_DAY_REMINDER_GRACE_MS = 5 * 60_000;
