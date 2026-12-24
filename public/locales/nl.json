@@ -4030,7 +4030,20 @@
         "servingsHint": "Voor hoeveel porties de hoeveelheden gelden. Laat leeg als je het niet weet.",
         "servingsInvalid": "Een geheel getal van 1 tot 99.",
         "moreDetailsHint": "Notities, afbeelding, link",
-        "servingsTimes": "× {{value}}"
+        "servingsTimes": "× {{value}}",
+        "importUrlLabel": "Importeren van URL",
+        "importButton": "Importeren",
+        "importLoading": "Recept laden…",
+        "importSuccess": "Recept geladen. Controleer de gegevens voordat je opslaat.",
+        "importDuplicateWarning": "Er bestaat al een recept met deze link: \"{{title}}\".",
+        "importErrorInvalidUrl": "Voer een geldig http://- of https://-adres in.",
+        "importErrorBlocked": "Dit adres verwijst naar een privé- of geblokkeerd netwerk en kan niet worden opgehaald.",
+        "importErrorNoRecipe": "Geen recept gevonden op deze pagina.",
+        "importErrorNotHtml": "Deze pagina is geen HTML-document.",
+        "importErrorTooLarge": "Deze pagina is te groot om te importeren.",
+        "importErrorHttpStatus": "De website antwoordde met HTTP {{status}}.",
+        "importErrorTimeout": "De website deed er te lang over om te reageren.",
+        "importErrorUnreachable": "De website kon niet worden bereikt."
     },
     "search": {
         "emptyHint": "Typ om naar een onderdeel te gaan of iets aan te maken. Vanaf 2 tekens vind je ook je items, zelfs op delen van woorden.",

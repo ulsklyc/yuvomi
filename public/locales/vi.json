@@ -4030,7 +4030,20 @@
         "servingsHint": "Lượng nguyên liệu dành cho bao nhiêu khẩu phần. Để trống nếu không biết.",
         "servingsInvalid": "Một số nguyên từ 1 đến 99.",
         "moreDetailsHint": "Ghi chú, hình ảnh, liên kết",
-        "servingsTimes": "× {{value}}"
+        "servingsTimes": "× {{value}}",
+        "importUrlLabel": "Nhập từ URL",
+        "importButton": "Nhập",
+        "importLoading": "Đang tải công thức…",
+        "importSuccess": "Đã tải công thức. Vui lòng kiểm tra lại trước khi lưu.",
+        "importDuplicateWarning": "Đã có công thức từ liên kết này: \"{{title}}\".",
+        "importErrorInvalidUrl": "Nhập địa chỉ http:// hoặc https:// hợp lệ.",
+        "importErrorBlocked": "Địa chỉ này trỏ tới mạng riêng hoặc bị chặn nên không thể tải.",
+        "importErrorNoRecipe": "Không tìm thấy công thức trên trang này.",
+        "importErrorNotHtml": "Trang này không phải là tài liệu HTML.",
+        "importErrorTooLarge": "Trang này quá lớn để nhập.",
+        "importErrorHttpStatus": "Trang web phản hồi với mã HTTP {{status}}.",
+        "importErrorTimeout": "Trang web phản hồi quá lâu.",
+        "importErrorUnreachable": "Không thể kết nối tới trang web."
     },
     "search": {
         "emptyHint": "Nhập để chuyển đến một mục hoặc tạo mới. Từ 2 ký tự, bạn cũng tìm được các mục của mình, kể cả bằng một phần của từ.",

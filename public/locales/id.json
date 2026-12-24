@@ -4048,7 +4048,20 @@
         "servingsHint": "Untuk berapa porsi jumlah bahan ini. Biarkan kosong jika tidak tahu.",
         "servingsInvalid": "Bilangan bulat dari 1 sampai 99.",
         "moreDetailsHint": "Catatan, gambar, tautan",
-        "servingsTimes": "× {{value}}"
+        "servingsTimes": "× {{value}}",
+        "importUrlLabel": "Impor dari URL",
+        "importButton": "Impor",
+        "importLoading": "Memuat resep…",
+        "importSuccess": "Resep dimuat. Periksa detailnya sebelum menyimpan.",
+        "importDuplicateWarning": "Resep dari tautan ini sudah ada: \"{{title}}\".",
+        "importErrorInvalidUrl": "Masukkan alamat http:// atau https:// yang valid.",
+        "importErrorBlocked": "Alamat ini mengarah ke jaringan pribadi atau yang diblokir dan tidak dapat diambil.",
+        "importErrorNoRecipe": "Tidak ada resep yang ditemukan di halaman ini.",
+        "importErrorNotHtml": "Halaman ini bukan dokumen HTML.",
+        "importErrorTooLarge": "Halaman ini terlalu besar untuk diimpor.",
+        "importErrorHttpStatus": "Situs web merespons dengan HTTP {{status}}.",
+        "importErrorTimeout": "Situs web terlalu lama merespons.",
+        "importErrorUnreachable": "Situs web tidak dapat dijangkau."
     },
     "onboarding": {
         "step1Title": "Selamat datang di {{name}}",

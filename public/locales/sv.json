@@ -3912,7 +3912,20 @@
         "servingsHint": "Hur många portioner mängderna gäller för. Lämna tomt om du inte vet.",
         "servingsInvalid": "Ett heltal från 1 till 99.",
         "moreDetailsHint": "Anteckningar, bild, länk",
-        "servingsTimes": "× {{value}}"
+        "servingsTimes": "× {{value}}",
+        "importUrlLabel": "Importera från URL",
+        "importButton": "Importera",
+        "importLoading": "Läser in recept…",
+        "importSuccess": "Recept inläst. Granska uppgifterna innan du sparar.",
+        "importDuplicateWarning": "Ett recept från den här länken finns redan: \"{{title}}\".",
+        "importErrorInvalidUrl": "Ange en giltig http://- eller https://-adress.",
+        "importErrorBlocked": "Den här adressen pekar på ett privat eller blockerat nätverk och kan inte hämtas.",
+        "importErrorNoRecipe": "Inget recept hittades på den här sidan.",
+        "importErrorNotHtml": "Den här sidan är inte ett HTML-dokument.",
+        "importErrorTooLarge": "Den här sidan är för stor för att importeras.",
+        "importErrorHttpStatus": "Webbplatsen svarade med HTTP {{status}}.",
+        "importErrorTimeout": "Webbplatsen tog för lång tid på sig att svara.",
+        "importErrorUnreachable": "Webbplatsen kunde inte nås."
     },
     "search": {
         "emptyHint": "Skriv för att gå till en del eller skapa något. Från 2 tecken hittar du även dina poster, också på delar av ord.",

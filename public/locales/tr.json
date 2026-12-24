@@ -3912,7 +3912,20 @@
         "servingsHint": "Miktarların kaç porsiyon için olduğu. Bilmiyorsan boş bırak.",
         "servingsInvalid": "1 ile 99 arasında bir tam sayı.",
         "moreDetailsHint": "Notlar, görsel, bağlantı",
-        "servingsTimes": "× {{value}}"
+        "servingsTimes": "× {{value}}",
+        "importUrlLabel": "URL’den içe aktar",
+        "importButton": "İçe aktar",
+        "importLoading": "Tarif yükleniyor…",
+        "importSuccess": "Tarif yüklendi. Kaydetmeden önce bilgileri kontrol edin.",
+        "importDuplicateWarning": "Bu bağlantıdan bir tarif zaten var: \"{{title}}\".",
+        "importErrorInvalidUrl": "Geçerli bir http:// veya https:// adresi girin.",
+        "importErrorBlocked": "Bu adres özel veya engellenmiş bir ağa işaret ediyor ve alınamıyor.",
+        "importErrorNoRecipe": "Bu sayfada tarif bulunamadı.",
+        "importErrorNotHtml": "Bu sayfa bir HTML belgesi değil.",
+        "importErrorTooLarge": "Bu sayfa içe aktarmak için çok büyük.",
+        "importErrorHttpStatus": "Web sitesi HTTP {{status}} yanıtı verdi.",
+        "importErrorTimeout": "Web sitesinin yanıt vermesi çok uzun sürdü.",
+        "importErrorUnreachable": "Web sitesine ulaşılamadı."
     },
     "search": {
         "emptyHint": "Bir bölüme gitmek ya da yeni bir şey oluşturmak için yaz. 2 karakterden itibaren kayıtlarını da bulursun, kelimenin bir kısmıyla bile.",

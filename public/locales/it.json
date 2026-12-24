@@ -3912,7 +3912,20 @@
         "servingsHint": "Per quante porzioni valgono le quantità. Lascia vuoto se non lo sai.",
         "servingsInvalid": "Un numero intero da 1 a 99.",
         "moreDetailsHint": "Note, immagine, link",
-        "servingsTimes": "× {{value}}"
+        "servingsTimes": "× {{value}}",
+        "importUrlLabel": "Importa da URL",
+        "importButton": "Importa",
+        "importLoading": "Caricamento ricetta…",
+        "importSuccess": "Ricetta caricata. Controlla i dettagli prima di salvare.",
+        "importDuplicateWarning": "Esiste già una ricetta da questo link: \"{{title}}\".",
+        "importErrorInvalidUrl": "Inserisci un indirizzo http:// o https:// valido.",
+        "importErrorBlocked": "Questo indirizzo punta a una rete privata o bloccata e non può essere recuperato.",
+        "importErrorNoRecipe": "Nessuna ricetta trovata in questa pagina.",
+        "importErrorNotHtml": "Questa pagina non è un documento HTML.",
+        "importErrorTooLarge": "Questa pagina è troppo grande per essere importata.",
+        "importErrorHttpStatus": "Il sito web ha risposto con HTTP {{status}}.",
+        "importErrorTimeout": "Il sito web ha impiegato troppo tempo a rispondere.",
+        "importErrorUnreachable": "Impossibile raggiungere il sito web."
     },
     "search": {
         "emptyHint": "Digita per andare a una sezione o creare qualcosa. Da 2 caratteri trovi anche le tue voci, pure per parti di parola.",

@@ -4048,7 +4048,20 @@
         "servingsHint": "مقدارها برای چند پرس است. اگر نمی‌دانید خالی بگذارید.",
         "servingsInvalid": "عددی صحیح از 1 تا 99.",
         "moreDetailsHint": "یادداشت، تصویر، پیوند",
-        "servingsTimes": "× {{value}}"
+        "servingsTimes": "× {{value}}",
+        "importUrlLabel": "درون‌ریزی از نشانی وب",
+        "importButton": "درون‌ریزی",
+        "importLoading": "در حال بارگذاری دستور پخت…",
+        "importSuccess": "دستور پخت بارگذاری شد. پیش از ذخیره جزئیات را بررسی کنید.",
+        "importDuplicateWarning": "دستور پختی با این پیوند از قبل وجود دارد: «{{title}}».",
+        "importErrorInvalidUrl": "یک نشانی معتبر http:// یا https:// وارد کنید.",
+        "importErrorBlocked": "این نشانی به یک شبکه خصوصی یا مسدود اشاره دارد و قابل دریافت نیست.",
+        "importErrorNoRecipe": "هیچ دستور پختی در این صفحه پیدا نشد.",
+        "importErrorNotHtml": "این صفحه یک سند HTML نیست.",
+        "importErrorTooLarge": "این صفحه برای درون‌ریزی بیش از حد بزرگ است.",
+        "importErrorHttpStatus": "وب‌سایت با کد HTTP {{status}} پاسخ داد.",
+        "importErrorTimeout": "پاسخ وب‌سایت بیش از حد طول کشید.",
+        "importErrorUnreachable": "دسترسی به وب‌سایت ممکن نشد."
     },
     "onboarding": {
         "step1Title": "به {{name}} خوش آمدید",

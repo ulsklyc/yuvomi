@@ -3912,7 +3912,20 @@
         "servingsHint": "मात्राएँ कितनी सर्विंग के लिए हैं। पता न हो तो खाली छोड़ें।",
         "servingsInvalid": "1 से 99 तक की पूर्ण संख्या।",
         "moreDetailsHint": "नोट, चित्र, लिंक",
-        "servingsTimes": "× {{value}}"
+        "servingsTimes": "× {{value}}",
+        "importUrlLabel": "URL से आयात करें",
+        "importButton": "आयात करें",
+        "importLoading": "रेसिपी लोड हो रही है…",
+        "importSuccess": "रेसिपी लोड हो गई। सहेजने से पहले विवरण जांच लें।",
+        "importDuplicateWarning": "इस लिंक की रेसिपी पहले से मौजूद है: \"{{title}}\"।",
+        "importErrorInvalidUrl": "एक मान्य http:// या https:// पता दर्ज करें।",
+        "importErrorBlocked": "यह पता किसी निजी या अवरुद्ध नेटवर्क की ओर संकेत करता है और इसे प्राप्त नहीं किया जा सकता।",
+        "importErrorNoRecipe": "इस पृष्ठ पर कोई रेसिपी नहीं मिली।",
+        "importErrorNotHtml": "यह पृष्ठ HTML दस्तावेज़ नहीं है।",
+        "importErrorTooLarge": "यह पृष्ठ आयात करने के लिए बहुत बड़ा है।",
+        "importErrorHttpStatus": "वेबसाइट ने HTTP {{status}} उत्तर दिया।",
+        "importErrorTimeout": "वेबसाइट को उत्तर देने में बहुत समय लगा।",
+        "importErrorUnreachable": "वेबसाइट तक पहुँचा नहीं जा सका।"
     },
     "search": {
         "emptyHint": "किसी हिस्से पर जाने या कुछ नया बनाने के लिए लिखें। 2 अक्षरों से आपकी प्रविष्टियाँ भी मिलती हैं, शब्द के हिस्से से भी।",

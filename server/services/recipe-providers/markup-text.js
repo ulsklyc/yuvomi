@@ -23,6 +23,8 @@
 
 const NAMED_ENTITIES = {
   amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ',
+  auml: 'ä', ouml: 'ö', uuml: 'ü', Auml: 'Ä', Ouml: 'Ö', Uuml: 'Ü', szlig: 'ß',
+  eacute: 'é', egrave: 'è', agrave: 'à', ccedil: 'ç',
   ndash: '-', mdash: '-', hellip: '...', deg: '°', frac12: '½', frac14: '¼', frac34: '¾',
   times: '×', middot: '·', laquo: '«', raquo: '»', bdquo: '„', ldquo: '“', rdquo: '”', lsquo: '‘', rsquo: '’',
 };
@@ -34,7 +36,10 @@ function decodeEntities(text) {
       if (!Number.isFinite(code) || code <= 0 || code > 0x10ffff) return match;
       return code === 0xa0 ? ' ' : String.fromCodePoint(code);
     }
-    const named = NAMED_ENTITIES[body.toLowerCase()];
+    // Own keys only: `&constructor;` is text, not a property of Object. The
+    // exact spelling first, since `&Auml;` and `&auml;` are two letters.
+    const key = Object.hasOwn(NAMED_ENTITIES, body) ? body : body.toLowerCase();
+    const named = Object.hasOwn(NAMED_ENTITIES, key) ? NAMED_ENTITIES[key] : undefined;
     return named ?? match;
   });
 }

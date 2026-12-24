@@ -4048,7 +4048,20 @@
         "servingsHint": "재료 양이 몇 인분 기준인지 적습니다. 모르면 비워 두세요.",
         "servingsInvalid": "1부터 99까지의 정수입니다.",
         "moreDetailsHint": "메모, 이미지, 링크",
-        "servingsTimes": "× {{value}}"
+        "servingsTimes": "× {{value}}",
+        "importUrlLabel": "URL에서 가져오기",
+        "importButton": "가져오기",
+        "importLoading": "레시피 불러오는 중…",
+        "importSuccess": "레시피를 불러왔습니다. 저장하기 전에 내용을 확인하세요.",
+        "importDuplicateWarning": "이 링크의 레시피가 이미 있습니다: \"{{title}}\".",
+        "importErrorInvalidUrl": "올바른 http:// 또는 https:// 주소를 입력하세요.",
+        "importErrorBlocked": "이 주소는 사설 또는 차단된 네트워크를 가리키므로 가져올 수 없습니다.",
+        "importErrorNoRecipe": "이 페이지에서 레시피를 찾을 수 없습니다.",
+        "importErrorNotHtml": "이 페이지는 HTML 문서가 아닙니다.",
+        "importErrorTooLarge": "이 페이지는 가져오기에 너무 큽니다.",
+        "importErrorHttpStatus": "웹사이트가 HTTP {{status}} 응답을 반환했습니다.",
+        "importErrorTimeout": "웹사이트 응답 시간이 초과되었습니다.",
+        "importErrorUnreachable": "웹사이트에 연결할 수 없습니다."
     },
     "onboarding": {
         "step1Title": "{{name}}에 오신 것을 환영합니다",

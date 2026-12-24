@@ -39,6 +39,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   you may correct stay correctable however old they are. Days without any entry are not filled in,
   and the adherence figure still covers the last seven days. In the API this is
   `GET /api/v1/health/logs` with `before` and `limit`.
+- **Import a recipe from a web page** (#1890). Paste the address of a page into the new recipe
+  dialog and press "Import": the name, the ingredients, the preparation, the picture and the link
+  are filled in from the recipe data the page publishes (schema.org). Nothing is saved until you
+  save, and a recipe with the same link is named first. Pages that publish no such data, pages
+  behind a login and addresses in your own network are not imported.
 
 ### Changed
 - **A swiped row follows your finger, and a quick flick is enough** (#1804). The row moves with

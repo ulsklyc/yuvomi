@@ -4280,7 +4280,20 @@
         "servingsHint": "Na ile porcji są podane ilości. Zostaw puste, jeśli nie wiesz.",
         "servingsInvalid": "Liczba całkowita od 1 do 99.",
         "moreDetailsHint": "Notatki, obraz, link",
-        "servingsTimes": "× {{value}}"
+        "servingsTimes": "× {{value}}",
+        "importUrlLabel": "Importuj z URL",
+        "importButton": "Importuj",
+        "importLoading": "Ładowanie przepisu…",
+        "importSuccess": "Przepis wczytany. Sprawdź szczegóły przed zapisaniem.",
+        "importDuplicateWarning": "Przepis z tego linku już istnieje: „{{title}}”.",
+        "importErrorInvalidUrl": "Wpisz prawidłowy adres http:// lub https://.",
+        "importErrorBlocked": "Ten adres wskazuje na sieć prywatną lub zablokowaną i nie może zostać pobrany.",
+        "importErrorNoRecipe": "Nie znaleziono przepisu na tej stronie.",
+        "importErrorNotHtml": "Ta strona nie jest dokumentem HTML.",
+        "importErrorTooLarge": "Ta strona jest zbyt duża do zaimportowania.",
+        "importErrorHttpStatus": "Strona odpowiedziała kodem HTTP {{status}}.",
+        "importErrorTimeout": "Strona odpowiadała zbyt długo.",
+        "importErrorUnreachable": "Nie udało się połączyć ze stroną."
     },
     "onboarding": {
         "step1Title": "Witaj w {{name}}",

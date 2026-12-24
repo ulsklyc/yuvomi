@@ -4030,7 +4030,20 @@
         "servingsHint": "Hány adagra szólnak a mennyiségek. Hagyd üresen, ha nem tudod.",
         "servingsInvalid": "Egész szám 1 és 99 között.",
         "moreDetailsHint": "Jegyzetek, kép, hivatkozás",
-        "servingsTimes": "× {{value}}"
+        "servingsTimes": "× {{value}}",
+        "importUrlLabel": "Importálás URL-ből",
+        "importButton": "Importálás",
+        "importLoading": "Recept betöltése…",
+        "importSuccess": "A recept betöltődött. Mentés előtt ellenőrizd az adatokat.",
+        "importDuplicateWarning": "Már létezik recept ezzel a hivatkozással: „{{title}}”.",
+        "importErrorInvalidUrl": "Adj meg egy érvényes http:// vagy https:// címet.",
+        "importErrorBlocked": "Ez a cím privát vagy tiltott hálózatra mutat, ezért nem tölthető le.",
+        "importErrorNoRecipe": "Nem található recept ezen az oldalon.",
+        "importErrorNotHtml": "Ez az oldal nem HTML-dokumentum.",
+        "importErrorTooLarge": "Ez az oldal túl nagy az importáláshoz.",
+        "importErrorHttpStatus": "A weboldal HTTP {{status}} válasszal tért vissza.",
+        "importErrorTimeout": "A weboldal túl lassan válaszolt.",
+        "importErrorUnreachable": "A weboldal nem érhető el."
     },
     "search": {
         "emptyHint": "Gépelj, hogy egy területre ugorj vagy létrehozz valamit. 2 karaktertől a bejegyzéseidet is megtalálod, akár szórészlettel is.",

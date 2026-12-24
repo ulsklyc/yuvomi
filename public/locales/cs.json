@@ -4996,7 +4996,20 @@
         "servingsHint": "Pro kolik porcí platí množství. Nechte prázdné, pokud nevíte.",
         "servingsInvalid": "Celé číslo od 1 do 99.",
         "moreDetailsHint": "Poznámky, obrázek, odkaz",
-        "servingsTimes": "× {{value}}"
+        "servingsTimes": "× {{value}}",
+        "importUrlLabel": "Importovat z URL",
+        "importButton": "Importovat",
+        "importLoading": "Načítání receptu…",
+        "importSuccess": "Recept načten. Před uložením zkontrolujte údaje.",
+        "importDuplicateWarning": "Recept z tohoto odkazu již existuje: „{{title}}“.",
+        "importErrorInvalidUrl": "Zadejte platnou adresu http:// nebo https://.",
+        "importErrorBlocked": "Tato adresa směřuje do soukromé nebo blokované sítě a nelze ji načíst.",
+        "importErrorNoRecipe": "Na této stránce nebyl nalezen žádný recept.",
+        "importErrorNotHtml": "Tato stránka není dokument HTML.",
+        "importErrorTooLarge": "Tato stránka je pro import příliš velká.",
+        "importErrorHttpStatus": "Web odpověděl stavem HTTP {{status}}.",
+        "importErrorTimeout": "Web odpovídal příliš dlouho.",
+        "importErrorUnreachable": "Web se nepodařilo kontaktovat."
     },
     "wmo": {
         "0": "Jasno",

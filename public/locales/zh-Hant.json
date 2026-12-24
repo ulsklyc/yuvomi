@@ -3912,7 +3912,20 @@
         "servingsHint": "這些用量是幾人份。不確定就留空。",
         "servingsInvalid": "1 到 99 之間的整數。",
         "moreDetailsHint": "備註、圖片、連結",
-        "servingsTimes": "× {{value}}"
+        "servingsTimes": "× {{value}}",
+        "importUrlLabel": "從網址匯入",
+        "importButton": "匯入",
+        "importLoading": "正在載入食譜…",
+        "importSuccess": "食譜已載入，請在儲存前檢查內容。",
+        "importDuplicateWarning": "此連結對應的食譜已存在：「{{title}}」。",
+        "importErrorInvalidUrl": "請輸入有效的 http:// 或 https:// 位址。",
+        "importErrorBlocked": "此位址指向私人或受阻擋的網路，無法取得。",
+        "importErrorNoRecipe": "此頁面上找不到食譜。",
+        "importErrorNotHtml": "此頁面不是 HTML 文件。",
+        "importErrorTooLarge": "此頁面過大，無法匯入。",
+        "importErrorHttpStatus": "網站回應了 HTTP {{status}}。",
+        "importErrorTimeout": "網站回應逾時。",
+        "importErrorUnreachable": "無法連線至此網站。"
     },
     "search": {
         "emptyHint": "輸入文字即可前往某個模組或新建內容。輸入至少 2 個字元時也能搜尋你的條目，只輸入部分字詞也找得到。",

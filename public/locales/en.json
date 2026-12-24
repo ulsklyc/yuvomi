@@ -4030,7 +4030,20 @@
         "servingsHint": "How many servings the amounts are for. Leave empty if unknown.",
         "servingsInvalid": "A whole number from 1 to 99.",
         "moreDetailsHint": "Notes, image, link",
-        "servingsTimes": "× {{value}}"
+        "servingsTimes": "× {{value}}",
+        "importUrlLabel": "Import from URL",
+        "importButton": "Import",
+        "importLoading": "Loading recipe…",
+        "importSuccess": "Recipe loaded. Review the details before saving.",
+        "importDuplicateWarning": "A recipe from this link already exists: \"{{title}}\".",
+        "importErrorInvalidUrl": "Enter a valid http:// or https:// address.",
+        "importErrorBlocked": "This address points to a private or blocked network and cannot be fetched.",
+        "importErrorNoRecipe": "No recipe found on this page.",
+        "importErrorNotHtml": "This page is not an HTML document.",
+        "importErrorTooLarge": "This page is too large to import.",
+        "importErrorHttpStatus": "The website answered with HTTP {{status}}.",
+        "importErrorTimeout": "The website took too long to respond.",
+        "importErrorUnreachable": "The website could not be reached."
     },
     "search": {
         "emptyHint": "Type to jump to an area or create something. From 2 characters you also find your entries, even by parts of words.",

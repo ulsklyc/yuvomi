@@ -4185,7 +4185,20 @@
         "servingsHint": "На скільки порцій розраховано кількості. Залиште порожнім, якщо не знаєте.",
         "servingsInvalid": "Ціле число від 1 до 99.",
         "moreDetailsHint": "Нотатки, зображення, посилання",
-        "servingsTimes": "× {{value}}"
+        "servingsTimes": "× {{value}}",
+        "importUrlLabel": "Імпорт за URL",
+        "importButton": "Імпортувати",
+        "importLoading": "Завантаження рецепта…",
+        "importSuccess": "Рецепт завантажено. Перевірте дані перед збереженням.",
+        "importDuplicateWarning": "Рецепт за цим посиланням уже існує: «{{title}}».",
+        "importErrorInvalidUrl": "Введіть дійсну адресу http:// або https://.",
+        "importErrorBlocked": "Ця адреса вказує на приватну або заблоковану мережу й не може бути завантажена.",
+        "importErrorNoRecipe": "На цій сторінці не знайдено рецепта.",
+        "importErrorNotHtml": "Ця сторінка не є HTML-документом.",
+        "importErrorTooLarge": "Ця сторінка занадто велика для імпорту.",
+        "importErrorHttpStatus": "Сайт відповів помилкою HTTP {{status}}.",
+        "importErrorTimeout": "Сайт відповідав занадто довго.",
+        "importErrorUnreachable": "Не вдалося з’єднатися із сайтом."
     },
     "search": {
         "emptyHint": "Друкуйте, щоб перейти до розділу або щось створити. Від 2 символів знаходяться й ваші записи, навіть за частиною слова.",

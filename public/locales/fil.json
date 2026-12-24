@@ -4048,7 +4048,20 @@
         "servingsHint": "Ilang serving ang saklaw ng mga dami. Iwanang blangko kung hindi alam.",
         "servingsInvalid": "Buong numero mula 1 hanggang 99.",
         "moreDetailsHint": "Mga tala, larawan, link",
-        "servingsTimes": "× {{value}}"
+        "servingsTimes": "× {{value}}",
+        "importUrlLabel": "Mag-import mula sa URL",
+        "importButton": "I-import",
+        "importLoading": "Nilo-load ang recipe…",
+        "importSuccess": "Na-load na ang recipe. Suriin ang mga detalye bago i-save.",
+        "importDuplicateWarning": "May recipe na mula sa link na ito: \"{{title}}\".",
+        "importErrorInvalidUrl": "Maglagay ng wastong http:// o https:// na address.",
+        "importErrorBlocked": "Tumuturo ang address na ito sa pribado o naka-block na network at hindi maaaring kunin.",
+        "importErrorNoRecipe": "Walang nakitang recipe sa pahinang ito.",
+        "importErrorNotHtml": "Hindi HTML document ang pahinang ito.",
+        "importErrorTooLarge": "Masyadong malaki ang pahinang ito para i-import.",
+        "importErrorHttpStatus": "Sumagot ang website ng HTTP {{status}}.",
+        "importErrorTimeout": "Masyadong matagal bago sumagot ang website.",
+        "importErrorUnreachable": "Hindi maabot ang website."
     },
     "onboarding": {
         "step1Title": "Maligayang pagdating sa {{name}}",

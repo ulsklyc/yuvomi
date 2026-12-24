@@ -223,6 +223,15 @@ export const CASE_MESSAGES: ReasonMap<string> = new Map<string, string>([
   // nicht mehr hat (gespeichert oder abgeglichen seit dem Laden). KEIN "gibt es
   // nicht mehr": das Rezept steht, die Seite zeigt den Stand aus der Antwort.
   ['recipes_ingredients_changed', 'recipes.errorIngredientsChanged'],
+  // Import eines Rezepts von einer Webseite (#1890).
+  ['recipes_import_url_invalid', 'recipes.importErrorInvalidUrl'],
+  ['recipes_import_blocked', 'recipes.importErrorBlocked'],
+  ['recipes_import_no_recipe', 'recipes.importErrorNoRecipe'],
+  ['recipes_import_not_html', 'recipes.importErrorNotHtml'],
+  ['recipes_import_too_large', 'recipes.importErrorTooLarge'],
+  ['recipes_import_http_status', 'recipes.importErrorHttpStatus'],
+  ['recipes_import_timeout', 'recipes.importErrorTimeout'],
+  ['recipes_import_unreachable', 'recipes.importErrorUnreachable'],
   // Eine Mahlzeit aus einem Rezept, das es nicht mehr gibt (server/routes/meals.js).
   ['meals_selected_recipe_not_found', 'recipes.errorRecipeGone'],
   // Abos (#1909). Die "gibt es nicht mehr" stehen auch in GONE_REASONS. Die
@@ -589,6 +598,7 @@ export const CASE_PARAMS: ReasonMap<string[]> = new Map<string, string[]>([
   ['contacts_address_label_too_long', ['limit']],
   ['contacts_address_part_too_long', ['limit']],
   ['recipe_providers_sync_http_status', ['status']],
+  ['recipes_import_http_status', ['status']],
   ['calendar_name_invalid', ['limit']],
   ['immich_http_status', ['status']],
   ['calendar_ics_http_status', ['status']],
