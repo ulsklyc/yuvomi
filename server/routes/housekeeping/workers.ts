@@ -20,7 +20,7 @@ import {
   MAX_TEXT,
   MAX_TITLE,
 } from '../../api/formats.ts';
-import { isAdminRequest, requireAdmin } from '../../middleware/require-admin.js';
+import { mayAdminister, requireAdmin } from '../../middleware/require-admin.js';
 import { assertGatesNow, RefusedNowError } from '../../middleware/gate-now.js';
 import { validateRequest } from '../../api/validate-request.ts';
 import { MAX_WORKER_NAME, MAX_WORKER_USERNAME } from '../../services/housekeeping-fields.js';
@@ -284,12 +284,12 @@ export function registerWorkerRoutes(router: any) {
     const receipts = receiptAccess(req);
     // `can_manage`: darf der Aufrufer Profile anlegen und bearbeiten
     // (POST /worker)? Dieselben zwei Pruefungen wie dort - Schreibrecht am
-    // Modul samt Token-Scope und die Admin-Rolle -, damit die Seite die
+    // Modul samt Token-Scope und mayAdminister() -, damit die Seite die
     // Admin-Regel nicht nachbaut (wie `can_mark_unpaid`, #1136). Ohne das Feld
     // bot sie einem Mitglied "Profil anlegen" an, das am 403 endete.
     res.json({
       data: loadWorkers().map((worker: any) => publicWorker(worker, context, receipts)),
-      can_manage: mayWriteHousekeeping(req) && isAdminRequest(req),
+      can_manage: mayWriteHousekeeping(req) && mayAdminister(req),
     });
   });
 

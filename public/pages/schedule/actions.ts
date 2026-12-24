@@ -7,7 +7,7 @@ import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
 import { todayKey, addLocalDays } from '/shared/date.ts';
 import { confirmModal, refocusAfterRender } from '/components/modal.js';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { saveOverviewViewMode, scheduleMod, scheduleHooks } from './state.ts';
 import { readOnly, canEditType, userName } from './access.ts';
 import { deleteUnlessGone, scheduleErrorMessage, reportScheduleError } from './errors.ts';
@@ -22,7 +22,7 @@ import { openPatternEditModal } from './dialogs/pattern.ts';
 import { openScheduleCreateModal } from './dialogs/create.ts';
 import { openOverrideEditModal, openExtraGroupEditModal } from './dialogs/occurrence-edit.ts';
 import { navigateToView, activateView } from './views/shell.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 // Jede `data-action` dieser Seite, die NICHT schreibt (reine Navigation/
 // Ansicht). Eine Positivliste, damit eine spaeter ergaenzte Schreib-Aktion

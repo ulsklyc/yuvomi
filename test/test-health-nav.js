@@ -16,10 +16,12 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { markupOf, nodesMarkup } from './lit-markup.js';
+import { routerSource } from './page-files.js';
+import { readFileSync } from './read-source.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 /** @typedef {import('./fake-dom.js').FakeElement} FakeEl */
@@ -49,7 +51,7 @@ const {
     getItem(k) { return this._d[k] ?? null; },
     setItem(k, v) { this._d[k] = v; },
   };
-  return import('../public/utils/health-tabs.js');
+  return import('../public/utils/health-tabs.ts');
 })();
 
 // --------------------------------------------------------
@@ -169,16 +171,16 @@ test('getLastHealthRoute: ignoriert ungültige gespeicherte Route', () => {
 });
 
 // --------------------------------------------------------
-// Router-Registrierung (Struktur-Assertions gegen router.js)
+// Router-Registrierung (Struktur-Assertions gegen router.ts)
 // --------------------------------------------------------
 test('router.js registriert alle Health-Routen auf das Health-Seitenmodul', () => {
-  const src = read('public/router.js');
+  const src = routerSource();
   assert.match(src, /HEALTH_ROUTES\.map\(\(path\) => \(\{[\s\S]*page: '\/pages\/health\/index\.ts'[\s\S]*module: 'health'/);
   assert.match(src, /ROUTES\.push\(\.\.\.HEALTH_PAGE_ROUTES\)/);
 });
 
 test('router.js: topLevelSection faltet /health/* auf /health', () => {
-  const src = read('public/router.js');
+  const src = routerSource();
   assert.match(src, /path\.startsWith\('\/health'\)\) return '\/health'/);
 });
 
@@ -187,7 +189,7 @@ test('router.js: topLevelSection faltet /health/* auf /health', () => {
 // zweiten Liste daneben (Audit P1-2; drei Auth-Routen waren dort durchgefallen).
 // Geprueft wird deshalb die Quelle, nicht mehr die Regel.
 test('router.js: jede /health-Route traegt nav.health als Titel', () => {
-  const src = read('public/router.js');
+  const src = routerSource();
   assert.match(src, /HEALTH_ROUTES\.map\([\s\S]{0,200}?titleKey:\s*'nav\.health'/,
     'die Health-Routen muessen ihren Titel selbst fuehren');
   assert.match(src, /allRoutes\(\)\.find\(\(route\) => route\.path === path\)\?\.titleKey/,
@@ -195,7 +197,7 @@ test('router.js: jede /health-Route traegt nav.health als Titel', () => {
 });
 
 test('router.js: Keyboard-Shortcut g h navigiert ins Gesundheitsmodul', () => {
-  const src = read('public/router.js');
+  const src = routerSource();
   assert.match(src, /key: 'g h'[\s\S]*getLastHealthRoute\(\)/);
 });
 
@@ -204,9 +206,9 @@ test('router.js: Nav-Eintrag Gesundheit (Sektion home, Icon heart-pulse)', () =>
   // 2026-08-17 schreibt `navItems()` keinen Icon-Namen mehr auf, sondern holt
   // ihn aus der einen Zuordnung (nav-icons.js). Beides bleibt geprueft, nur
   // eben dort, wo es jeweils steht.
-  const src = read('public/router.js');
+  const src = routerSource();
   assert.match(src, /path: '\/health',[\s\S]*module: 'health',[\s\S]*section: NAV_SECTION\.people/);
-  assert.match(read('public/nav-icons.js'), /health:\s+'heart-pulse'/);
+  assert.match(read('public/nav-icons.ts'), /health:\s+'heart-pulse'/);
 });
 
 // --------------------------------------------------------
@@ -273,7 +275,7 @@ test('i18n: nav.health, shortcuts.goHealth und health.* in allen Locales', () =>
 // --------------------------------------------------------
 
 test('cycleReminderBody() erkennt eine Partner-Periodenerinnerung ueber cycle_anchor_kind/cycle_owner_name', () => {
-  const remindersJs = read('public/reminders.js');
+  const remindersJs = read('public/reminders.ts');
   const fn = remindersJs.match(/function cycleReminderBody[\s\S]*?\n}\n/)?.[0];
   assert.ok(fn, 'cycleReminderBody() nicht gefunden');
   assert.match(fn, /cycle_anchor_kind === 'partner_period'/, 'muss den Partner-Anker erkennen');
@@ -302,7 +304,7 @@ test('cycleReminderBody() erkennt eine Partner-Periodenerinnerung ueber cycle_an
 // Tipp in einen Bereich hob den Kopf von 65 auf 113px. Jetzt EIN Ort: der
 // Seitenkopf, in jeder Breite und jeder Ansicht.
 test('R14 P3/P6 + R23: der Umzugsplan - die Person immer in den Kopf, Telefon-Uebersicht Heute vor die Liste', async () => {
-  const { hoistPlan } = await import('../public/utils/health-hoist.js');
+  const { hoistPlan } = await import('../public/utils/health-hoist.ts');
   const person = [{ part: 'person', slot: 'toolbar' }];
   assert.deepEqual(hoistPlan({ split: true, overview: false, phone: false }), person, 'Desktop: Kopf, nicht Detailkopf');
   assert.deepEqual(hoistPlan({ split: true, overview: true, phone: false }), person);
@@ -317,7 +319,7 @@ test('R14 P3/P6 + R23: der Umzugsplan - die Person immer in den Kopf, Telefon-Ue
 });
 
 test('R14 P3/P6: der Umzug haengt verdrahtete Knoten um und bringt sie zurueck oder verwirft sie', async () => {
-  const { applyHoistPlan, hoistPlan } = await import('../public/utils/health-hoist.js');
+  const { applyHoistPlan, hoistPlan } = await import('../public/utils/health-hoist.ts');
   // Kleines DOM-Doppel: genug Baum fuer matches/querySelector/insertBefore.
   class El {
     constructor(cls) { this.cls = cls; this.children = []; this.parentElement = null; this.connected = true; }
@@ -486,7 +488,7 @@ test('R14 P6: die Kopf-Pille nennt je Bereich ihr Objekt', () => {
 // R24 (Critique G5 P3-1): das Personenmenue kam in Haushaltsreihenfolge, die
 // eigene Ansicht („Ich") stand zuletzt.
 test('R24 G5 P3-1: im Personenmenue steht „Ich" zuerst', async () => {
-  const { personSwitcherMarkup } = await import('../public/utils/health-person-switcher.js');
+  const { personSwitcherMarkup } = await import('../public/utils/health-person-switcher.ts');
   const members = [{ id: 3, display_name: 'Emma' }, { id: 2, display_name: 'Alex' }, { id: 1, display_name: 'Linda' }];
   const html = personSwitcherMarkup(members, 3, 1, { menuId: 'm', label: 'Person' });
   const order = [...html.matchAll(/data-person-id="(\d+)"/g)].map((m) => m[1]);
@@ -509,7 +511,7 @@ test('R24 G5 P3-1: im Personenmenue steht „Ich" zuerst', async () => {
 // Blutdruck + Puls 2 x 270px fuer drei Messungen, Puls in Amber; neun Kacheln
 // in vier Spalten mit drei leeren Zellen, Aktivitaet 170px leer neben vier
 // Kennzahlen; Uebersicht-Kacheln ohne Trendlinie. Nachher: Segment + EIN
-// Stepper (utils/period-stepper.js) in einer Zeile, Diagramme 2 x 200px.
+// Stepper (utils/period-stepper.ts) in einer Zeile, Diagramme 2 x 200px.
 // R24 (Critique G5 P3-4, P3-5). Zyklus vorher: Ring „Nächste Periode: in 22
 // Tagen" + Kachel „Nächste Periode 19.11." nebeneinander. Labor vorher: Verlauf
 // ueber ein natives <select>, Spalte „Bewertung" leer bis auf eine Zeile,
@@ -524,10 +526,10 @@ test('R24 G5 P3-1: im Personenmenue steht „Ich" zuerst', async () => {
 const { withHealth, settle } = await import('./health-harness.js');
 const { parseHtml, FakeElement } = await import('./fake-dom.js');
 const { installMiniDom } = await import('./mini-dom.js');
-const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
 const { __test: health } = await import('../public/pages/health/index.ts');
 const { todayKey: heuteKey, addLocalDays } = await import('../public/shared/date.ts');
-const { FLOW_LEVELS } = await import('../public/shared/health-cycle.js');
+const { FLOW_LEVELS } = await import('../public/shared/health-cycle/vocabulary.ts');
 
 /** Ein paar Takte, bis Antworten und Folge-Renders durch sind. */
 const zug = () => settle(20);
@@ -1021,7 +1023,7 @@ test('R24 E9: die Nomen des FAB stehen in jeder Locale, eins je Bereich', () => 
 // Der Rahmen der gezeichneten Seite: Kopf, FAB, Heute-Region, Bereichsliste
 // --------------------------------------------------------
 const { healthState } = await import('../public/pages/health/state.ts');
-const { HEALTH_ROUTES: ROUTEN } = await import('../public/utils/health-tabs.js');
+const { HEALTH_ROUTES: ROUTEN } = await import('../public/utils/health-tabs.ts');
 const { PRIORITY_WAIT_MS } = await import('../public/pages/health/detail-chrome.ts');
 const { sheet, stylesheet, splitTop, token, px, PHONE, DESKTOP, at, rootTokens } = await import('./css-cascade.js');
 /**
@@ -1342,7 +1344,7 @@ test('R24 S13: die Bereichsliste erscheint mit ihren Status, nicht davor - und n
 });
 
 test('R24 S13: steht eine andere Person in der Gesundheit, erscheint die Liste sofort, ohne Status', async () => {
-  const { writeHealthPerson } = await import('../public/utils/health-person.js');
+  const { writeHealthPerson } = await import('../public/utils/health-person.ts');
   const gemerkt = /** @type {[string, string][]} */ ([]);
   const vorher = globalThis.sessionStorage;
   globalThis.sessionStorage = /** @type {Storage} */ (/** @type {unknown} */ ({ setItem: (/** @type {string} */ k, /** @type {string} */ v) => gemerkt.push([k, v]), removeItem() {}, getItem: () => null }));
@@ -1375,7 +1377,7 @@ test('R18: eine Bereichszeile reserviert ihre Statuszeile - Name mittig, Status 
 });
 
 test('R24 G5 P2-2: der Detailkopf steht ohne eigene Karte auf der Hoehe der Liste, die Uebersicht traegt keinen', async () => {
-  const { readFileSync: lies } = await import('node:fs');
+  const { readFileSync: lies } = await import('./read-source.js');
   const blatt = (/** @type {string} */ f) => lies(new URL(`../public/styles/${f}`, import.meta.url), 'utf8');
   // Der Kopf steht unter layout.css UND health.css, in dieser Reihenfolge.
   const beide = stylesheet('../public/styles/layout.css', `${blatt('layout.css')}\n${blatt('health.css')}`);

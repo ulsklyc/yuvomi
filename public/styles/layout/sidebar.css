@@ -1,0 +1,650 @@
+/* Part of layout.css, which lists the parts in cascade order. */
+@layer legacy {
+/* ================================================================
+ * Sidebar Navigation - Desktop (≥ 1024px)
+ *
+ * Design: eine SCHWEBENDE GLASTAFEL (R18, 2026-10-07) - die Form der mobilen
+ * Tab-Kapsel am Desktop: Abstand zur Fensterkante, Glasradius, Schatten,
+ * Lichtkante. Bis dahin: volle Hoehe, Radius 0, ein Blur ueber der
+ * einfarbigen Buehne - Glas, das nichts brach und nach nichts aussah.
+ * Geometrie hier, Material in glass.css (Abschnitt 2 und 41).
+ * Aktiver State: gleitende Indikator-Pille. Hover: ruhige Flaeche.
+ * ================================================================ */
+@media (min-width: 1024px) {
+  :root {
+    --sidebar-width: var(--sidebar-width-expanded);
+  }
+
+  .app-shell {
+    flex-direction: row;
+  }
+
+  .app-content {
+    flex: 1;
+    min-height: 0;
+    padding-bottom: 0;
+    margin-left: var(--sidebar-width);
+    /* KEINE TRANSITION AM RAND (Critique R24 G0-Shell-P3-7): 400 ms
+     * `margin-left` legten den ganzen Inhalt in jedem Frame neu aus (gemessen
+     * 17 Breiten je Umschalten, Layout-Shift 0,20). Der Rand springt in EINEM
+     * Layout, der Inhalt gleitet per transform (utils/sidebar-glide.ts). */
+  }
+
+  .nav-bottom {
+    display: none;
+  }
+
+  /* ── Sidebar anzeigen ── */
+  .nav-sidebar {
+    display: flex;
+    position: fixed;
+    /* Der Abstand zur Fensterkante macht die Leiste zur Tafel. Die Breite
+     * bleibt die der Spalte - Rechnung und Folgen an `--sidebar-float-gap`
+     * (tokens.css): der Inhalt wird dadurch nicht schmaler. */
+    top: var(--sidebar-float-gap);
+    left: var(--sidebar-float-gap);
+    bottom: var(--sidebar-float-gap);
+    width: var(--sidebar-width);
+    background: var(--sidebar-bg);
+    border: var(--space-px) solid var(--color-border-subtle);
+    border-radius: var(--radius-glass-card);
+    flex-direction: column;
+    z-index: var(--z-nav);
+    /* 12px statt 16px oben und unten: die Leiste muss auf 1280x800 alle Module
+     * ohne Scrollen zeigen (Critique 2026-09-26, P1-2, Rechnung an
+     * --sidebar-row-height in tokens.css). */
+    padding: var(--space-3) 0;
+    /* Groessen-Container fuer die Kurzfenster-Verdichtung (Abfrage bei
+     * `.nav-section-label`): Breite und Hoehe stehen fest (width, top/bottom),
+     * die Eindaemmung aendert also keine Masse. */
+    container: nav-sidebar / size;
+    /* Bewusste Layout-Transition (Detector layout-transition, geprüft):
+     * der Collapse ändert echte Inhaltsbreite - transform kann Breite nicht
+     * animieren, ein Overlay-Umbau stünde in keinem Verhältnis. Läuft nur
+     * beim manuellen Ein-/Ausklappen; reduced-motion schaltet sie ab. */
+    transition: width var(--transition-slow);
+    overflow: hidden;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .nav-sidebar,
+    .app-content {
+      transition: none;
+    }
+  }
+
+  .nav-sidebar__logo {
+    display: flex;
+    justify-content: flex-start;
+    align-items: center;
+    /* Feste Höhe verhindert vertikales Springen beim Ein-/Ausklappen.
+     * padding-left 14px zentriert den 28px-Logomark auf X=28 — fluchtet mit
+     * den Nav-Item-Icon-Wells (siehe .nav-sidebar .nav-item). Krumme px-Werte,
+     * weil exakte Pixel-Zentrierung nicht auf die 4px-Token-Skala fällt. */
+    height: var(--target-base);
+    padding: 0 var(--space-2) 0 14px;
+    margin-bottom: var(--space-1);
+    flex-shrink: 0;
+    gap: var(--space-3);
+  }
+
+  /* Suche und Einklappen stehen als Werkzeuge rechts in der Logo-Zeile
+   * (Critique 2026-09-26, P1-2) - vorher je eine eigene 40px-Zeile. Zwei
+   * gleichartige Ziele nebeneinander: ein Reihen-Bauteil, WCAG 2.5.8 genuegt,
+   * 32px halten es trotzdem gut treffbar. */
+  .nav-sidebar__logo-actions {
+    display: flex;
+    align-items: center;
+    margin-inline-start: auto;
+    flex-shrink: 0;
+  }
+
+  .nav-sidebar__tool {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--target-sm);
+    height: var(--target-sm);
+    padding: 0;
+    border: none;
+    /* Ein quadratischer Icon-Knopf ist ein Kreis (Kapsel-Regel der Shell). */
+    border-radius: var(--radius-full);
+    background: none;
+    color: var(--color-text-tertiary);
+    cursor: pointer;
+    transition: color var(--transition-fast), background-color var(--transition-fast);
+  }
+
+  .nav-sidebar__tool:hover {
+    color: var(--color-text-secondary);
+    background-color: var(--color-surface-3);
+  }
+
+  .nav-sidebar__tool svg {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+  }
+
+  /* Die Bildmarke (utils/brand-mark.ts) - `.brand-mark` fuellt ihren Traeger. */
+  .nav-sidebar__logomark {
+    width: 28px;
+    height: 28px;
+    flex-shrink: 0;
+  }
+
+  .nav-sidebar__brand-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.1;
+  }
+
+  .nav-sidebar__brand-name {
+    font-size: var(--text-lg);
+    font-weight: var(--font-weight-bold);
+    letter-spacing: var(--tracking-tight);
+    color: var(--color-text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* ── Nav-Items Container ── */
+  .nav-sidebar__items {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-0h);
+    /* Kein seitliches Container-Padding: Item-Padding steuert die Icon-Flucht,
+     * die schwebende Indikator-Pille zieht ihren Einzug über left/right. Unten
+     * ein kleiner Puffer, damit das letzte Item (Settings) beim Scrollen nicht an
+     * die Footer-Haarlinie stößt. */
+    padding: 0 0 var(--space-2);
+    flex: 1;
+    /* Ohne min-height:0 schrumpft ein Flex-Item nicht unter seine Inhaltshöhe -
+     * overflow-y:auto bliebe wirkungslos und die Liste liefe über den Footer. */
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    /* SICHTBARER BALKEN AB HIER, und das ist eine Rücknahme (#970).
+     *
+     * Bis v2.64.1 stand hier `scrollbar-width: none` samt verstecktem
+     * `::-webkit-scrollbar`, und der Fade darunter war der Ersatz. Der Anlass
+     * dafür war ein anderer als der, den das Verstecken verursacht hat: der
+     * Fade beantwortet „ist da noch mehr?" (Audit F-01, sonst waren Budget/
+     * Gesundheit/Einstellungen auf 800er-Laptops unauffindbar) - er beantwortet
+     * nicht „womit ziehe ich?". Ein Anriss ist eine Andeutung, kein Griff.
+     * Am Telefon ist das gleichgültig, weil dort die Geste zieht; am Desktop
+     * mit Maus ist der Balken das Bedienelement, und diese Regel steht in
+     * `@media (min-width: 1024px)` - sie hat ihn genau dort weggenommen, wo er
+     * gebraucht wird. Beides zusammen ist kein Widerspruch: der Fade sagt, DASS
+     * mehr da ist, der Balken sagt, WO man ist und lässt einen hin.
+     *
+     * `--tint-hint` ist laut tokens.css die Stufe für „Kante, Linie,
+     * Scrollbar-Daumen"; die Schreibweise folgt den Modul-Scrollbars in
+     * budget.css, nur ohne `--module-accent` - die Seitenleiste gehört keinem
+     * Modul und darf nicht die Farbe des gerade offenen annehmen.
+     *
+     * OFFEN, und bewusst nicht behauptet: die `mask-image`-Fades weiter unten
+     * liegen auf DIESEM Element, und eine Maske erfasst die Elementbox samt
+     * Scrollbalken. Auf Plattformen mit klassischem, Platz nehmendem Balken
+     * (Windows - dort kam die Meldung her) verblasst sein unterstes Stück
+     * deshalb im Fade-Bereich. Die Bedienung bleibt: eine Maske ändert die
+     * Deckkraft, nicht das Hit-Testing. Nachgemessen werden konnte es hier
+     * nicht - macOS zeichnet Overlay-Balken, die dabei gar nicht erscheinen.
+     * Wenn es stört, ist der Weg nicht `scrollbar-width: none` zurück, sondern
+     * den Fade von der Maske auf ein überlagertes Gradient-Pseudoelement
+     * umzustellen; dann liegt er über dem Inhalt statt über der Box. */
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--color-border) var(--tint-hint), transparent) transparent;
+  }
+  .nav-sidebar__items::-webkit-scrollbar { width: 10px; }
+  .nav-sidebar__items::-webkit-scrollbar-track { background: transparent; }
+  .nav-sidebar__items::-webkit-scrollbar-thumb {
+    background: color-mix(in srgb, var(--color-border) var(--tint-hint), transparent);
+    /* Transparente Border + padding-box: der Daumen wirkt schmaler als die
+     * 10px-Spur, ohne dass die Trefffläche schrumpft. */
+    border: 3px solid transparent;
+    border-radius: var(--radius-full);
+    background-clip: padding-box;
+  }
+
+  /* Scroll-Affordanz (Audit F-01): wireScrollFade (utils/scroll-fade.ts) setzt
+   * has-fade-start/-end, sobald oberhalb/unterhalb Einträge verborgen sind.
+   * Der weiche Anriss ersetzt den bewusst versteckten Scrollbalken — ohne ihn
+   * waren Budget/Gesundheit/Einstellungen auf 800er-Laptops unauffindbar. */
+  .nav-sidebar__items.has-fade-end {
+    mask-image: linear-gradient(to bottom, var(--mask-opaque) calc(100% - var(--space-8)), transparent);
+    -webkit-mask-image: linear-gradient(to bottom, var(--mask-opaque) calc(100% - var(--space-8)), transparent);
+  }
+
+  .nav-sidebar__items.has-fade-start {
+    mask-image: linear-gradient(to bottom, transparent, var(--mask-opaque) var(--space-8));
+    -webkit-mask-image: linear-gradient(to bottom, transparent, var(--mask-opaque) var(--space-8));
+  }
+
+  .nav-sidebar__items.has-fade-start.has-fade-end {
+    mask-image: linear-gradient(to bottom, transparent, var(--mask-opaque) var(--space-8), var(--mask-opaque) calc(100% - var(--space-8)), transparent);
+    -webkit-mask-image: linear-gradient(to bottom, transparent, var(--mask-opaque) var(--space-8), var(--mask-opaque) calc(100% - var(--space-8)), transparent);
+  }
+
+  /* DIE KONTOZEILE (Critique 2026-09-26, P1-2). Sie ersetzt die Fussleiste mit
+   * Hilfe, Aenderungen und Abmelden (104px): die drei stehen jetzt im
+   * Konto-Menue hinter dem Avatar (shell/router/sidebar-account.ts, sidebarAccountEl). Eine
+   * nicht-scrollende Region mit Haarlinie, wie vorher der Fuss. */
+  .nav-sidebar__account {
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    padding-top: var(--space-1);
+    margin-top: var(--space-1);
+    border-top: 1px solid var(--color-border-subtle);
+  }
+
+  /* Doppelte Klasse: die spaetere `.nav-sidebar .nav-item`-Regel setzte die
+   * Hoehe sonst auf die Listenzeile zurueck. Die Kontozeile steht allein am
+   * Fuss und haelt deshalb die Zielgroesse des Zeigers. */
+  .nav-sidebar .nav-item.nav-sidebar__account-trigger {
+    min-height: var(--target-md);
+    border: none;
+    background: none;
+    font-family: inherit;
+    text-align: start;
+    cursor: pointer;
+  }
+
+  .nav-sidebar .nav-sidebar__account-trigger:hover,
+  .nav-sidebar .nav-sidebar__account-trigger[aria-expanded="true"] {
+    color: var(--color-text-primary);
+    background-color: var(--color-surface-3);
+  }
+
+  /* Die Scheibe hat die Groesse des Icon-Wells (26px) und steht damit auf
+   * derselben Flucht wie die Modul-Icons darueber, auch eingeklappt. */
+  .nav-sidebar__avatar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--sidebar-icon-well);
+    height: var(--sidebar-icon-well);
+    border-radius: var(--radius-full);
+    overflow: hidden;
+    /* Ohne eigene Farbe steht die Scheibe auf dem Akzent, und dessen Tinte
+     * kippt mit dem Theme (hell: Weiss, dunkel: das helle Violett traegt
+     * dunkle Schrift). Eine Nutzerfarbe setzt syncSidebarAccount() inline und
+     * waehlt die Schrift per Kontrastrechnung (--on-color / --ink). */
+    background-color: var(--color-accent);
+    color: var(--color-ink-on-vivid);
+    font-size: var(--text-xs);
+    font-weight: var(--font-weight-semibold);
+    line-height: 1;
+    flex-shrink: 0;
+  }
+
+  /* Die Initialen als Zeichnung (R20, shell/router/sidebar-account.ts syncSidebarAccount): kein
+   * Textknoten, also kein Teil des sichtbaren Etiketts des Kontoknopfs. */
+  .nav-sidebar__avatar[data-initials]::before {
+    content: attr(data-initials);
+  }
+
+  .nav-sidebar__avatar--on-color {
+    color: var(--color-text-on-accent);
+  }
+
+  .nav-sidebar__avatar--ink {
+    color: var(--color-ink-on-bright);
+  }
+
+  .nav-sidebar__avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .nav-sidebar__account-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    color: var(--color-text-primary);
+  }
+
+  .nav-sidebar__account-chevron {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+    color: var(--color-text-tertiary);
+  }
+
+  .nav-sidebar__account-menu {
+    min-width: calc(var(--sidebar-width-expanded) - (2 * var(--space-2)));
+  }
+
+  /* ── Nav-Item: Sidebar ── */
+  .nav-sidebar .nav-item {
+    flex: 0 0 auto;
+    flex-direction: row;
+    justify-content: flex-start;
+    align-items: center;
+    border-radius: var(--radius-sm);
+    /* Der Einzug zentriert die Mulde auf der Icon-Flucht und fluchtet mit der
+     * Bildmarke (Rechnung am Token in tokens.css). */
+    padding: var(--space-0h) var(--space-3) var(--space-0h) var(--sidebar-icon-inset);
+    gap: var(--space-3);
+    /* Zeilenhoehe der Seitenleiste statt --target-md (Critique 2026-09-26,
+     * P1-2): mit 40px lagen auf 1440x900 drei Module unter der Falz, auf
+     * 1280x800 rund 270px. Die Zeilen sind ein Reihen-Bauteil - Begruendung
+     * und Rechnung am Token in tokens.css. Die Bottom-Nav behaelt 48px. */
+    min-height: var(--sidebar-row-height);
+    font-size: var(--text-sm);
+    color: var(--color-text-secondary);
+    background: transparent;
+    transition:
+      color var(--transition-fast),
+      background-color var(--transition-fast);
+    position: relative;
+  }
+
+  /* DIE SIDEBAR IST DIE LEGENDE DER MODULTOENE (Eine-Stimme-Regel, 2026-08-10).
+   *
+   * Die Stimme haelt seit der Regel den ganzen Rahmen zusammen - aktive Pille,
+   * Label, Streifen, FAB. Damit war die Frage offen, wo der Modulton noch
+   * SICHTBAR wird, ohne den Rahmen wieder umzufaerben. Antwort: hier, wo alle
+   * dreizehn nebeneinander stehen. Ein Verzeichnis, in dem jedes Modul sein
+   * Zeichen in seinem Ton traegt, ist Apples eigenes Settings-Muster - und es
+   * zeigt die Toene EINMAL statt in jedem Zimmer.
+   *
+   * Der Ton sitzt auf dem ICON, nie auf Label oder Flaeche: ein Icon ist
+   * Grafik (3:1 nach 1.4.11), ein Label waere Text und muesste 4.5:1 gegen
+   * die Sidebar-Flaeche halten - was sieben der neun Familientoene reissen
+   * wuerden. --item-module-accent setzt der Router pro Item (shell/router/nav-elements.ts). */
+  .nav-sidebar .nav-item__icon {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    color: var(--item-module-accent, currentColor);
+  }
+
+  /* Aktiv gewinnt die Stimme auch ueber dem Zeichen: die Zeile ist dann als
+   * Ganzes violett, und ein Icon, das dabei als einziges seine Familienfarbe
+   * behielte, laese sich als „nicht mitgemeint". */
+  .nav-sidebar .nav-item[aria-current="page"] .nav-item__icon {
+    color: var(--color-accent);
+  }
+
+  .nav-sidebar .nav-item__label {
+    display: block;
+    font-size: var(--text-sm);
+    font-weight: var(--font-weight-medium);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* ── Hover: dezente Hintergrundfarbe ── */
+  .nav-sidebar .nav-item:hover:not([aria-current="page"]) {
+    color: var(--color-text-primary);
+    background-color: var(--color-surface-3);
+  }
+
+  /* ── Aktiv: Schrift in der Stimme, die FLAECHE traegt die Pille ──
+   *
+   * Hier standen eine statische Toenung und ein 3px-Akzentstreifen links. In
+   * der Liste schaltete `.nav-sidebar__items--liquid` beide ab, der gepinnte
+   * Eintrag (Einstellungen) liegt aber ausserhalb der Liste und trug sie
+   * weiter - als einzige Zeile der Leiste (Critique 2026-10-16). Seit er eine
+   * eigene Pille mitbringt (shell/router/nav-elements.ts, `nav-sidebar__indicator--pinned`),
+   * hat keine Zeile mehr Bedarf an Streifen oder Toenung. */
+  .nav-sidebar .nav-item[aria-current="page"] {
+    color: var(--color-accent);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  /* DRUCK OHNE SCHRUMPFEN (Nav-Polish 2026-10-15). Hier stand `scale(0.97)`
+   * an der Zeile: sie zog Text und Mulde zusammen, waehrend die Hover-Flaeche
+   * (`.nav-sidebar__hover`, ein eigenes Element) stehen blieb - das las sich
+   * als Wackeln. Eine Mac-Seitenleiste skaliert ihre Zeilen nicht; der Druck
+   * ist dort eine Flaeche, die eine Stufe kraeftiger wird. Genau das tut jetzt
+   * die Hover-Flaeche unter der gedrueckten Zeile (Press-Baustein: hinein
+   * `--duration-2xs`, heraus die Dauer der Ruhe-Regel). Mobil bleibt der
+   * Druck an der Mulde (`.nav-bottom .nav-item:active`). */
+  .nav-sidebar__items:has(.nav-item:active:not([aria-current="page"])) .nav-sidebar__hover {
+    background: color-mix(in srgb, var(--color-text-primary) var(--tint-wash), var(--color-surface-3));
+    transition:
+      transform var(--duration-lg) var(--ease-sidebar-glide),
+      opacity var(--duration-sm) var(--ease-out),
+      background-color var(--duration-2xs) var(--ease-out);
+  }
+
+  /* ── Einstellungen ans Ende ──
+   *
+   * HIER STAND `margin-top: auto` AN `.nav-sidebar__items > …`. Ein Auto-Rand
+   * verteilt FREIEN Raum, und bei Ueberlauf gibt es keinen - der Pin fiel also
+   * genau in dem Fall aus, fuer den er gedacht war (gemessen 1280x720:
+   * scrollHeight 666 in clientHeight 448, Einstellungen 218px unter der Falz).
+   *
+   * Der Eintrag haengt seit 2026-08-10 als Geschwister der Liste in der
+   * Sidebar-Spalte (shell/router/app-shell.ts) und braucht deshalb gar keinen Rand mehr: was
+   * nicht im Scroller liegt, scrollt nicht weg. Bleibt nur die Naht zur Liste
+   * darueber, damit er nicht an ihrem letzten Eintrag klebt. */
+  .nav-sidebar > .nav-item--pinned-end {
+    margin-top: var(--space-1);
+    flex-shrink: 0;
+  }
+
+  /* DIE ZWEI ZEILEN AUSSERHALB DER LISTE HABEN DIE GEOMETRIE DER PILLE (R18).
+   * In der Liste traegt die gleitende Pille Hover und Auswahl, 4px von der
+   * Tafelkante eingerueckt. Einstellungen und die Kontozeile haengen
+   * ausserhalb der Liste und faerbten sich selbst - ueber die volle Breite,
+   * bis an die Kante. In der flachen Leiste war das ein Balken; in der
+   * runden Tafel schnitte ihre untere Ecke (26px) die Flaeche der Kontozeile
+   * an. Mit demselben Einzug wie die Pille liegt die Ecke der Zeile innerhalb
+   * der Kurve (Abstand zum Kreismittelpunkt 24,7px < 26px), und alle Zeilen
+   * der Tafel sprechen eine Form. Das Polster faellt um den Einzug, damit das
+   * Zeichen auf der Flucht X=28 bleibt. */
+  .nav-sidebar > .nav-item--pinned-end,
+  .nav-sidebar .nav-item.nav-sidebar__account-trigger {
+    margin-inline: var(--space-1);
+    padding-inline: calc(var(--sidebar-icon-inset) - var(--space-1)) calc(var(--space-3) - var(--space-1));
+  }
+
+  /* UND EINE KANTE, SOBALD DIE LISTE UEBERLAEUFT. Ohne sie liest sich der
+   * gepinnte Eintrag als naechster Listeneintrag - im Screenshot stand
+   * „Einstellungen" direkt unter „Belohnungen", waehrend „Menschen" und
+   * „Finanzen" dazwischen weggescrollt waren. Die Fade-Maske sagt „hier geht es
+   * weiter" und wird dadurch zur Falle: was darunter steht, gehoert nicht mehr
+   * dazu.
+   *
+   * `wireScrollFade` setzt `has-fade-end` genau dann, wenn unterhalb noch
+   * Eintraege liegen - dieselbe Bedingung, aus der die Naht ihre Berechtigung
+   * zieht. Passt die Liste, bleibt die Sidebar ununterbrochen. */
+  .nav-sidebar__items.has-fade-end + .nav-item--pinned-end {
+    margin-top: var(--space-2);
+    padding-top: var(--space-2);
+    border-top: 1px solid var(--color-border-subtle);
+  }
+
+  /* ── Sidebar eingeklappt (icon-only) ── */
+  html.sidebar-collapsed {
+    --sidebar-width: 56px;
+  }
+
+  /* DER UMSCHALTER GLEITET OHNE LAYOUT JE FRAME (utils/sidebar-glide.ts,
+   * Critique R24 G0-Shell-P3-7). Waehrend des Wechsels traegt eine View
+   * Transition die Bewegung: Tafel und Inhalt bekommen je einen Namen, ihre
+   * Breite springt (keine Transition - sonst zeichnete das neue Bild die
+   * Breite Frame fuer Frame nach). Das Hover-Ausklappen behaelt seine eigene
+   * Breiten-Transition. */
+  html.sidebar-gliding .nav-sidebar {
+    view-transition-name: sidebar-panel;
+    transition: none;
+  }
+
+  html.sidebar-gliding #main-content {
+    view-transition-name: sidebar-content;
+  }
+
+  html.sidebar-collapsed .nav-sidebar .nav-sidebar__brand-text {
+    display: none;
+  }
+
+  /* JEDE ZEILE STEHT EINGEKLAPPT DORT, WO SIE AUSGEKLAPPT STEHT (Nav-Polish
+   * 2026-10-15). Eingeklappt stapelte die Logo-Zeile Logo, Einklappen und
+   * Suche (102px statt 44px), und die vier Sektionslabels fielen auf null
+   * Hoehe. Das Ausklappen per Hover setzte beides zurueck - die Zeilen
+   * sprangen (gemessen 1440x900: Uebersicht y=127 -> 69, Kalender 163 ->
+   * 127,5), und der Zeiger lag nach der Hover-Absicht auf einer anderen
+   * Zeile als der, die er angesteuert hatte.
+   *
+   * Jetzt hat die Logo-Zeile in beiden Zustaenden ihre Zeilenform und Hoehe
+   * (`--target-base`): eingeklappt steht die Bildmarke allein darin. Die zwei
+   * Werkzeuge stehen dahinter genau an der Clip-Kante der 56px-Tafel
+   * (14px Polster + 28px Marke + 12px Luecke = 54px Innenbreite) - nicht
+   * sichtbar, nicht treffbar, aber FOKUSSIERBAR: Tab erreicht sie,
+   * `:focus-within` klappt die Tafel auf, und sie fahren mit der Kante herein
+   * wie der Name daneben. Der Zeiger erreicht sie ueber das Hover-Ausklappen,
+   * die Suche zusaetzlich ueber ⌘K / Ctrl+K und `/`. Kein Einblenden per
+   * Deckkraft: Aktionen werden nicht per :hover aufgedeckt (Kanon,
+   * test:control-dialect), sie liegen nur ausserhalb der schmalen Kapsel.
+   * Das eigene rechte Polster der eingeklappten Zeile (14px) ist weg: im
+   * Flyout standen die Werkzeuge damit 6px links von ihrem Platz in der
+   * ausgeklappten Tafel. */
+
+  /* Eingeklappt: Labels bleiben im Layout (Sidebar-Breite ist fix, overflow:hidden
+   * beschneidet den Überhang), nur per Opacity verborgen. So kein „display:block"-
+   * Pop, der den Text mitten in der Breiten-Animation auf Einzelzeichen klippt —
+   * und der Accessible Name des Items bleibt erhalten (besser für Screenreader). */
+  html.sidebar-collapsed .nav-sidebar .nav-item__label {
+    opacity: 0;
+    transition: opacity var(--duration-xs) var(--ease-out);
+  }
+
+  html.sidebar-collapsed .nav-sidebar .nav-sidebar__account-chevron {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--duration-xs) var(--ease-out);
+  }
+
+  /* Eingeklappt behaelt ein Sektionslabel seine Hoehe - sonst springen die
+   * Zeilen beim Ausklappen (siehe Logo-Zeile oben). Die Zeile ist trotzdem
+   * nicht leer (#501: eine verborgene Beschriftung liess eine Luecke ohne
+   * Aussage): statt des Texts steht eine Haarlinie in der Breite der Mulde auf
+   * der Icon-Flucht und trennt die Gruppen der Kapsel, wie die Trennlinie
+   * einer Mac-Werkzeugleiste. Der Text bleibt im Baum (aria-labelledby der
+   * Gruppe), nur seine Tinte ist durchsichtig. */
+  html.sidebar-collapsed .nav-sidebar .nav-section-label {
+    color: transparent;
+    transition: color var(--duration-xs) var(--ease-out);
+  }
+
+  html.sidebar-collapsed .nav-sidebar .nav-section-label::after {
+    content: '';
+    position: absolute;
+    inset-inline-start: var(--sidebar-icon-inset);
+    inline-size: var(--sidebar-icon-well);
+    inset-block-start: 50%;
+    block-size: var(--space-px);
+    background: var(--color-border-subtle);
+    transition: opacity var(--duration-xs) var(--ease-out);
+  }
+
+  /* ── Eingeklappt: Rail expandiert bei Hover/Fokus und zeigt Labels ──
+   * Wandelt den Icon-only-Recall in Recognition-on-demand für Maus (hover) und
+   * Tastatur (focus-within). Touch ist bewusst NICHT abgedeckt: ein Tap
+   * navigiert sofort und verweilt nicht im Fokus — auf Touch bleibt der
+   * eingeklappte Rail icon-only (bei ≥1024px jedoch selten). Die Sidebar ist
+   * fixed und überlagert Inhalt beim Aufklappen wie ein Flyout — --sidebar-width
+   * (und damit der .app-content-Margin) bleibt 56px, also kein Reflow. Die
+   * Breite animiert über die bestehende width-Transition. */
+  html.sidebar-collapsed:not(.sidebar-collapse-pointer-lock) .nav-sidebar:hover,
+  html.sidebar-collapsed .nav-sidebar:focus-within {
+    width: var(--sidebar-width-expanded);
+    /* Ueber dem Inhalt eine Schattenstufe hoeher, mit derselben Lichtkante wie
+     * in Ruhe (glass.css, Abschnitt 41). DAS GLAS BLEIBT HIER DAS DICKE
+     * (`--glass-bg-elevated`, 0.86), obwohl die Tafel in diesem Zustand
+     * wirklich Inhalt bricht: mit dem Kapselwert (0.66) faellt das Zeilenlabel
+     * ueber einer Tintenzeile rechnerisch auf 2,80:1, mit 0.86 haelt es 4,46:1
+     * ohne und deutlich mehr mit dem Blur - der Stand von vorher. */
+    box-shadow: var(--glass-inset-elevated), var(--glass-inset-bottom-lift), var(--glass-shadow-lg);
+  }
+
+  /* HOVER-ABSICHT (Re-Critique 2026-09-27, A1 P3-1): der Zeiger, der nur auf
+   * dem Weg zum Inhalt ueber die Leiste streicht, klappte sie jedes Mal aus -
+   * 400ms `ease`, ohne Verzoegerung. Jetzt wartet das Aufklappen
+   * `--sidebar-hover-intent` (200ms); verlaesst der Zeiger die Leiste vorher,
+   * beginnt die Transition nie. Die Kurve ist die der Shell (`--ease-out`).
+   * Nur fuer den Zeiger: der Tastaturfokus (`:focus-within`) klappt sofort
+   * auf, dort gibt es keine Durchfahrt. Das Einklappen (Basisregel) wartet
+   * nicht. */
+  html.sidebar-collapsed:not(.sidebar-collapse-pointer-lock) .nav-sidebar:hover:not(:focus-within) {
+    transition:
+      width var(--duration-xl) var(--ease-out) var(--sidebar-hover-intent),
+      box-shadow var(--duration-xl) var(--ease-out) var(--sidebar-hover-intent);
+  }
+
+  html.sidebar-collapsed:not(.sidebar-collapse-pointer-lock) .nav-sidebar:hover .nav-sidebar__brand-text,
+  html.sidebar-collapsed .nav-sidebar:focus-within .nav-sidebar__brand-text {
+    display: flex;
+  }
+
+  /* Beim Aufklappen die Labels erst einblenden, NACHDEM die Breite gewachsen ist
+   * (Delay ≈ Dauer der width-Transition 0.4s). So erscheint der Text bei voller
+   * Breite statt beschnitten mitzuwachsen. Ausblenden (un-hover) läuft ohne Delay
+   * über die Basis-Regel oben. */
+  html.sidebar-collapsed:not(.sidebar-collapse-pointer-lock) .nav-sidebar:hover .nav-item__label,
+  html.sidebar-collapsed .nav-sidebar:focus-within .nav-item__label,
+  html.sidebar-collapsed:not(.sidebar-collapse-pointer-lock) .nav-sidebar:hover .nav-sidebar__account-chevron,
+  html.sidebar-collapsed .nav-sidebar:focus-within .nav-sidebar__account-chevron {
+    opacity: 1;
+    /* Nach Absicht UND Breite: erst wenn die Leiste steht, kommt der Text. */
+    transition: opacity var(--duration-sm) var(--ease-out) calc(var(--sidebar-hover-intent) + var(--duration-md));
+  }
+
+  /* Die Sektionslabels tauschen im selben Takt die Haarlinie gegen den Text:
+   * die Linie geht sofort, die Tinte kommt, wenn die Leiste steht. Die Hoehe
+   * aendert sich dabei nicht. */
+  html.sidebar-collapsed:not(.sidebar-collapse-pointer-lock) .nav-sidebar:hover .nav-section-label,
+  html.sidebar-collapsed .nav-sidebar:focus-within .nav-section-label {
+    color: var(--color-text-tertiary);
+    transition: color var(--duration-sm) var(--ease-out) calc(var(--sidebar-hover-intent) + var(--duration-md));
+  }
+
+  html.sidebar-collapsed:not(.sidebar-collapse-pointer-lock) .nav-sidebar:hover .nav-section-label::after,
+  html.sidebar-collapsed .nav-sidebar:focus-within .nav-section-label::after {
+    opacity: 0;
+  }
+
+  /* DAS ZAEHL-BADGE STEHT AUSGEKLAPPT AM ZEILENENDE (Nav-Polish 2026-10-15),
+   * wie der Zaehler einer Mac-Seitenleiste. An der Mulden-Ecke (top/right -4px)
+   * deckte es in der breiten Leiste die rechte obere Ecke des Modulzeichens,
+   * ragte 1px ueber die Zeile, und zweistellig stiess es ans Label. Der Knoten
+   * bleibt, wo nav-badges.js ihn einhaengt (in der Icon-Huelle): die Huelle
+   * tritt aus dem Layout (`display: contents`, ein div ohne Rolle), das Badge
+   * wird ein Flex-Kind der Zeile hinter dem Label. Nur wo ein Badge haengt -
+   * der Update-Punkt der Kontozeile braucht die Huelle als Anker. Eingeklappt
+   * (auch im Flyout) bleibt es an der Ecke: dort gibt es kein Zeilenende, und
+   * es soll beim Ausklappen nicht wandern. Mobil gilt die Basisregel. */
+  html:not(.sidebar-collapsed) .nav-sidebar .nav-item__icon-wrap:has(> .nav-badge) {
+    display: contents;
+  }
+
+  html:not(.sidebar-collapsed) .nav-sidebar .nav-item__icon-wrap > .nav-badge {
+    position: static;
+    order: 1;
+    flex-shrink: 0;
+    margin-inline-start: auto;
+  }
+
+  /* ── Fokus-Ring der Nav-Items/Toggle nach innen versetzt ──
+   * Die Items sitzen flush-links an der geclippten Sidebar-Kante
+   * (.nav-sidebar overflow:hidden, .nav-sidebar__items overflow-y:auto → auch
+   * horizontal beschnitten). Ein positiver --focus-ring-offset würde den Ring an
+   * der linken Kante abschneiden; der Inset-Wert bleibt vollständig sichtbar -
+   * genau der Fall, für den tokens.css §7b das zweite Offset-Token führt. */
+  .nav-sidebar .nav-item:focus-visible,
+  .nav-sidebar__tool:focus-visible {
+    outline-offset: var(--focus-ring-offset-inset);
+  }
+}
+
+
+}

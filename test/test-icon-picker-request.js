@@ -13,8 +13,8 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { pageSource } from './page-files.js';
+import { readFileSync } from './read-source.js';
 
 const HREF = '/styles/icon-picker.css';
 
@@ -53,7 +53,7 @@ async function setup() {
     location: { pathname: '/settings/modules/health' },
     lucide: { icons: { Syringe: [], Pill: [] } },
   };
-  const mod = await import(`../public/components/icon-picker.js?t=${Date.now()}-${Math.random()}`);
+  const mod = await import(`../public/components/icon-picker.ts?t=${Date.now()}-${Math.random()}`);
   const shown = [];
   mod.__test.setPresenter((current, resolve) => {
     const dialog = { isConnected: true };
@@ -137,7 +137,7 @@ test('jeder Aufrufer nennt seinen Ausloeser', () => {
   // "icon picker: a symbol list that is ready only after the form closed opens nothing"),
   // the waste type dialog since waste PR 3 (test:waste-page, "die Symbolauswahl kommt nur, ...").
   const callers = [
-    '../public/settings/pages/modules-health.js',
+    '../public/settings/pages/modules-health.ts',
     '../public/pages/schedule.js',
   ];
   for (const file of callers) {

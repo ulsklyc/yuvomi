@@ -3,7 +3,7 @@
  */
 
 import { t } from '/i18n.js';
-import { errorSentence, isGone } from '/utils/friendly-error.js';
+import { errorSentence, isGone } from '/utils/friendly-error.ts';
 import { createLatestResponseApplier } from '/utils/document-folder-delete.ts';
 import { docState } from './state.ts';
 
