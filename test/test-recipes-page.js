@@ -548,7 +548,7 @@ test('#1327: ohne Gesundheitsmodul oder Schreibrecht steht der Knopf nicht und n
   for (const options of cases) {
     await withRecipes({ recipes: [fed()], ...(/** @type {any} */ (options)) }, async ({ pane, recipes, state, opened, asked }) => {
       assert.equal(pane().querySelector(LOG), null, JSON.stringify(options));
-      await recipes.SPLIT_ACTIONS['log-eaten'](state.recipes[0], null);
+      await recipes.SPLIT_ACTIONS['log-eaten'](state.recipes[0], /** @type {any} */ (null));
       assert.equal(opened.length, 0, JSON.stringify(options));
       assert.deepEqual(asked.filter((path) => path.includes('health')), []);
     });

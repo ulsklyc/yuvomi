@@ -6,7 +6,7 @@ import { api } from '/api.js';
 import { t, formatDateInput, isDateInputValid, parseDateInput } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { draw } from '/utils/lit-draw.ts';
-import { openModal as openSharedModal, reportFieldError } from '/components/modal.js';
+import { openModal as openSharedModal, reportFieldError, beginModalOpen } from '/components/modal.js';
 import { normalizeRecipeMealTypes } from '/shared/recipe-meal-types.ts';
 import { nowDateTimeValue } from '/shared/timezone.ts';
 import '/components/datepicker/index.ts';
@@ -49,14 +49,15 @@ export async function logRecipe(recipe: Recipe, btn: HTMLButtonElement | null) {
     return;
   }
   const owner = recipesMod._container;
+  // VOR der Anfrage: wer inzwischen etwas anderes oeffnet, bekommt das (#1997).
+  const wish = beginModalOpen();
   if (btn) btn.disabled = true;
   const people = await loadPeople(recipesMod._userId);
   if (btn) {
     btn.disabled = false;
     btn.blur();
   }
-  // Waehrend des Ladens kann die Seite gewechselt haben.
-  if (recipesMod._container !== owner || !owner?.isConnected) return;
+  if (wish.aborted) return;
 
   const declared = normalizeRecipeMealTypes(recipe.meal_types as string | string[] | null | undefined);
   // Dieselbe Vorauswahl wie beim Einplanen (planRecipe): ein erklaerter Typ
