@@ -28,12 +28,13 @@ import type { CalendarEvent } from './state.ts';
  * UND ganztaegig oder mindestens 24 Stunden. Ein kurzer Nachttermin
  * (22:00-01:30) bleibt an beiden Tagen ein eigener Eintrag (#1313).
  */
-export function isMarkerEvent(ev: CalendarEvent | null | undefined): boolean {
-  return Boolean(ev?.is_marker);
-}
-
 export function isBandEvent(ev: CalendarEvent): boolean {
   return Boolean(ev?.start_datetime) && isMultiDayEvent(ev) && isAllDayLike(ev);
+}
+
+/** Als Markierung gesetzt (#2501): ein schmales Band, kein Chip, nicht in "+N". */
+export function isMarkerEvent(ev: CalendarEvent | null | undefined): boolean {
+  return Boolean(ev?.is_marker);
 }
 
 /**
