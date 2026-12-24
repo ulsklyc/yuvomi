@@ -13,6 +13,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createBudgetApp } from './budget-app.js';
 
+const { splitGuestMayReach } = await import('../server/split-guest-scope.js');
 const dbmod = await import('../server/db.js');
 const { default: splitRouter } = await import('../server/routes/split-expenses/index.ts');
 const db = dbmod.get();
@@ -166,4 +167,23 @@ test('a subcategory that split expenses use cannot be deleted; renamed stays, de
   });
   assert.equal(res.status, 200, JSON.stringify(res.body));
   assert.equal(res.body.data.budget_subcategory, sub);
+});
+
+test('editing or deleting the entry afterwards leaves the split expense and its shares', async () => {
+  const res = await call('POST', '/budget', entry({ split: split() }));
+  const { id, split_expense: created } = res.body.data;
+  const snapshot = () => [
+    db.prepare('SELECT * FROM expenses WHERE id = ?').get(created.id),
+    db.prepare('SELECT user_id, amount_minor FROM expense_splits WHERE expense_id = ? ORDER BY user_id').all(created.id),
+  ];
+  const before = snapshot();
+  const edited = await call('PUT', `/budget/${id}`, entry({ title: 'Lunch', amount: -20 }));
+  assert.equal(edited.status, 200, JSON.stringify(edited.body));
+  assert.deepEqual(snapshot(), before);
+  assert.equal((await call('DELETE', `/budget/${id}`)).status, 204);
+  assert.deepEqual(snapshot(), before);
+});
+
+test('a split guest cannot reach the route that creates the entry and the split', () => {
+  assert.equal(splitGuestMayReach('POST', '/budget'), false);
 });
