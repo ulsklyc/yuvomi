@@ -125,6 +125,7 @@ export const REMINDER_ORIGINS = {
   // #1912: der Sprung geht auf die Liste, auf die der Artikel zurueckging
   // (reminderPayload), sonst auf den Einkauf.
   shopping_move_returned: { titleKey: 'nav.shopping',           url: '/shopping' },
+  meal:                   { titleKey: 'nav.meals',              url: '/meals' },
 };
 
 /**
@@ -261,6 +262,12 @@ function moveReturnedBody(reminder, locale) {
   });
 }
 
+/** @param {any} reminder */
+function mealBody(reminder) {
+  if (!reminder.note) return reminder.entity_title;
+  return `${reminder.entity_title} - ${reminder.note}`;
+}
+
 function reminderPayload(reminder, locale, dateFormat) {
   const title = reminder.entity_title || FALLBACK_BODY;
   const origin = REMINDER_ORIGINS[reminder.entity_type];
@@ -287,6 +294,8 @@ function reminderPayload(reminder, locale, dateFormat) {
     body = fastingBody(reminder, locale);
   } else if (reminder.entity_type === 'shopping_move_returned') {
     body = moveReturnedBody(reminder, locale);
+  } else if (reminder.entity_type === 'meal' && reminder.entity_title) {
+    body = mealBody(reminder);
   }
   // Waste is the one entity_type with a real per-occurrence deep link
   // (?type=<id>&date=<date_key>, the same contract every other Waste
@@ -297,7 +306,9 @@ function reminderPayload(reminder, locale, dateFormat) {
     ? `/waste?type=${reminder.waste_type_id}&date=${reminder.waste_date_key}`
     : (reminder.entity_type === 'shopping_move_returned' && reminder.move_notice?.back_list_id)
       ? `/shopping?list=${reminder.move_notice.back_list_id}`
-      : (origin ? origin.url : '/');
+      : reminder.entity_type === 'meal'
+        ? `/meals?open=${reminder.entity_id}&date=${reminder.meal_date}`
+        : (origin ? origin.url : '/');
   return {
     // Ohne bekannte Herkunft bleibt der App-Name: er ist nichtssagend, aber nie
     // falsch - und ein roher `entity_type` im Titel waere beides. Das Ziel
@@ -464,7 +475,8 @@ function syncBirthdayAndFastingReminders(activeDb, now) {
 /** @param {any} activeDb @param {string} nowIso @param {boolean} fastingSyncFailed */
 function prepareDueReminderReader(activeDb, nowIso, fastingSyncFailed) {
   const dueStatement = activeDb.prepare(`
-    SELECT r.id, r.created_by, r.entity_type, r.entity_id, r.remind_at, r.assigned_from,
+    SELECT r.id, r.created_by, r.entity_type, r.entity_id, r.remind_at, r.assigned_from, r.note,
+       CASE WHEN r.entity_type = 'meal' THEN (SELECT date FROM meals WHERE id = r.entity_id) END AS meal_date,
       -- Sieht JEDER das Ziel dieser Zeile? Davon haengt ab, ob sie in einen
       -- Kanal des ganzen Haushalts darf (siehe die Kanalwahl in der Schleife).
       CASE WHEN ${reminderTargetPublicSql(activeDb, 'r')} THEN 1 ELSE 0 END AS target_public,
@@ -499,6 +511,7 @@ function prepareDueReminderReader(activeDb, nowIso, fastingSyncFailed) {
           LEFT JOIN health_prevention_types t ON t.id = pr.type_id
           WHERE pr.id = r.entity_id
         )
+        WHEN 'meal' THEN (SELECT title FROM meals WHERE id = r.entity_id)
       END AS entity_title,
       -- Unterscheidet die eigene Perioden-Erinnerung von der an eine
       -- Partnerperson weitergereichten (gleicher entity_type, siehe
@@ -566,6 +579,7 @@ function prepareDueReminderReader(activeDb, nowIso, fastingSyncFailed) {
       -- waehrend des Versands abgehakt wird.
       AND ${openTaskReminderSql('r')}
       AND (r.entity_type != 'event' OR EXISTS (SELECT 1 FROM calendar_events WHERE id = r.entity_id))
+      AND (r.entity_type != 'meal' OR EXISTS (SELECT 1 FROM meals WHERE id = r.entity_id))
       -- Kein Titel an jemanden, der die Zeile nicht sieht - dieselbe Klausel
       -- wie in routes/reminders.js#/pending (authorize/rows/reminders.ts).
       -- Die Zeile bleibt ausstehend (pushed_at leer) und geht raus, sobald

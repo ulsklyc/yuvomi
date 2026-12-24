@@ -14,7 +14,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { withMeals, mealRow } from './meals-harness.js';
+import { withMeals, mealRow, settle } from './meals-harness.js';
 import { sheet, token, px, at, DESKTOP, PHONE } from './css-cascade.js';
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeEl */
@@ -148,6 +148,100 @@ test('Dialog aus dem Slot: Tag und Mahlzeitart stehen, die Chips sind verdrahtet
     const { mealsHooks } = await import('../public/pages/meals/state.ts');
     mealsHooks.openMealModal?.({ mode: 'edit', meal: /** @type {any} */ (WEEK[0]), date: MONDAY, mealType: 'lunch' });
     assert.ok(one(page.openDialog().panel, '#modal-delete').classList.contains('btn--danger-outline'));
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The reminder on a planned meal (#1702)
+// ---------------------------------------------------------------------------
+
+test('a card carries the bell only when the caller has a reminder on that meal', async () => {
+  await withMeals({ meals: [{ ...WEEK[0], has_reminder: true }, { ...WEEK[1], has_reminder: false }] }, (page) => {
+    const bell = (/** @type {number} */ id) => /** @type {FakeEl} */ (one(page.container, `.meal-card__open[data-meal-id="${id}"]`).closest('.meal-card'))
+      .querySelector('.meal-card__reminder');
+    assert.ok(bell(1));
+    assert.equal(bell(2), null);
+  });
+});
+
+test('a reminder link loads the week of its meal, not the current one', async () => {
+  const follow = () => {
+    for (const loc of [window.location, location]) {
+      Object.assign(loc, { search: '?open=9&date=2026-10-23', href: 'http://localhost/meals?open=9&date=2026-10-23' });
+    }
+  };
+  await withMeals({ onFirstRequest: follow }, (page) => {
+    assert.deepEqual(page.asked.filter((p) => p.startsWith('/meals?week=')), ['/meals?week=2026-10-19']);
+    // Left in the address, a reload would jump back to that week.
+    assert.equal(location.search.includes('date='), false);
+  });
+});
+
+test('a new weekly meal says that its reminder is for this one day', async () => {
+  await withMeals({ meals: WEEK }, async (page) => {
+    await page.tap(`.meal-slot--empty[data-date="${MONDAY}"][data-type="breakfast"] [data-action="add-meal"]`);
+    const { panel } = page.openDialog();
+    const hint = one(panel, '#meal-reminder-series-hint');
+    assert.equal(hint.hidden, true);
+    one(panel, '#modal-repeat-weekly').checked = true;
+    one(panel, '#modal-repeat-weekly').dispatchEvent(new Event('change', { bubbles: true }));
+    assert.equal(hint.hidden, false);
+  });
+});
+
+test('the dialog shows the stored reminder, and its date follows the meal date by the same days', async () => {
+  const meal = { ...WEEK[0], has_reminder: true };
+  // 07:00 UTC the day before the meal.
+  const stored = { id: 1, remind_at: '2026-10-04T07:00:00', note: 'Thaw the beef' };
+  await withMeals({ meals: [meal], answers: { '/reminders': { data: stored } } }, async (page) => {
+    const { mealsHooks } = await import('../public/pages/meals/state.ts');
+    mealsHooks.openMealModal?.({ mode: 'edit', meal: /** @type {any} */ (meal), date: MONDAY, mealType: 'lunch' });
+    const { panel } = page.openDialog();
+    await settle(20);
+    assert.equal(one(panel, '#meal-reminder-note').value, 'Thaw the beef');
+    const { formatDateInput, parseDateInput } = await import(I18N);
+    const reminderDate = () => parseDateInput(one(panel, '#meal-reminder-date').value);
+    assert.equal(reminderDate(), '2026-10-04');
+    const mealDate = one(panel, '#modal-date');
+    mealDate.value = formatDateInput('2026-10-08');
+    mealDate.dispatchEvent(new Event('change', { bubbles: true }));
+    assert.equal(reminderDate(), '2026-10-07');
+  });
+});
+
+/**
+ * Opens `meal` to edit, lets `fill` set the form, saves, and says what happened.
+ * @param {{ openDialog: () => { panel: FakeEl } }} page
+ * @param {unknown} meal
+ * @param {(panel: FakeEl) => void} fill
+ */
+async function saveEdit(page, meal, fill) {
+  const { mealsHooks } = await import('../public/pages/meals/state.ts');
+  mealsHooks.openMealModal?.({ mode: 'edit', meal: /** @type {any} */ (meal), date: MONDAY, mealType: 'lunch' });
+  const { panel } = page.openDialog();
+  await settle(20);
+  one(panel, '#meal-reminder-toggle').checked = true;
+  one(panel, '#meal-reminder-toggle').dispatchEvent(new Event('change', { bubbles: true }));
+  fill(panel);
+  let closed = 0;
+  /** @type {any} */ (globalThis).__closeModal = () => { closed += 1; };
+  one(panel, '#modal-save').click();
+  await settle(40);
+  return { closed };
+}
+
+test('a reminder that cannot be saved closes the dialog of the already saved meal', async () => {
+  // Left open, a second save would add the new ingredients a second time.
+  await withMeals({ meals: [WEEK[0]] }, async (page) => {
+    const stub = /** @type {any} */ (globalThis).__apiStub;
+    const post = stub.post;
+    stub.post = async (/** @type {string} */ path, /** @type {unknown} */ body) => {
+      if (path === '/reminders') throw new Error('offline');
+      return post(path, body);
+    };
+    const { closed } = await saveEdit(page, WEEK[0], () => {});
+    assert.ok(page.asked.includes('PUT /meals/1'), 'precondition: the meal was saved');
+    assert.equal(closed, 1);
   });
 });
 

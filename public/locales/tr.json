@@ -973,7 +973,11 @@
         "viewRecipeNamed": "{{title}} tarifini görüntüle",
         "recipeIngredientsLabel": "Tariften malzemeler",
         "recipeIngredientsEdit": "Düzenle",
-        "moreDetailsHint": "Tarif, notlar, bağlantı"
+        "moreDetailsHint": "Tarif, notlar, bağlantı",
+        "reminderNoteLabel": "Hatırlatma notu",
+        "reminderNotePlaceholder": "örn. eti çözdür",
+        "reminderBadge": "Hatırlatma ayarlandı",
+        "reminderSingleInstanceHint": "Yalnızca bu planlanan öğün için geçerlidir, tüm seri için değil."
     },
     "calendar": {
         "searchOpen": "Etkinlik ara",

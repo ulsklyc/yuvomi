@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **A reminder on a planned meal** (#1702). Set it in the meal dialog, with a date, a time (09:00 is
+  filled in) and a short note such as "Thaw the beef". It is yours alone, moves with the meal when you
+  move it to another day, and goes away when the meal is deleted. For a weekly meal it applies to
+  that one day, not to the series.
 - **An imported birthday now follows the date on its contact** (#2124). Change the date in
   Contacts, or let CardDAV write one, and the birthday, its calendar entry and its reminder move
   with it. It stops once you change the date in Birthdays; changes never flow back to the contact.

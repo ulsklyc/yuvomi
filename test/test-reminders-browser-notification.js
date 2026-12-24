@@ -37,10 +37,12 @@ test('reminder toast text follows the document direction in RTL locales', () => 
 
 test('polling localizes fasting reminders on the device and exposes a keyboard link', async () => {
   const container = new Element('div');
+  /** @type {any[]} */
   const notifications = [];
   const navigated = [];
   const dismissed = [];
   let focused = 0;
+  /** @type {Record<string, unknown>[]} */
   let pending = [{ id: 101, entity_type: 'fasting_goal', entity_id: 7, entity_title: null }];
 
   class FakeNotification {
@@ -123,6 +125,21 @@ test('polling localizes fasting reminders on the device and exposes a keyboard l
     assert.equal(taskToast.removed, true);
     assert.deepEqual(dismissed, ['/reminders/101/dismiss', '/reminders/103/dismiss']);
     assert.deepEqual(navigated, ['/health/fasting', '/health/fasting']);
+
+    // A meal reminder (#1702) names the meal and its note, and leads to that meal.
+    const meal = { entity_type: 'meal', entity_id: 7, entity_title: 'Chili', target_url: '/meals?open=7&date=2026-12-24' };
+    pending = [{ ...meal, id: 104, note: 'Thaw the beef' }];
+    refresh();
+    await settle();
+    assert.equal(notifications.at(-1).title, 'nav.meals');
+    assert.equal(notifications.at(-1).options.body, 'Chili - Thaw the beef');
+    notifications.at(-1).onclick();
+    assert.equal(navigated.at(-1), meal.target_url);
+
+    pending = [{ ...meal, id: 105, note: null }];
+    refresh();
+    await settle();
+    assert.equal(notifications.at(-1).options.body, 'Chili');
   } finally {
     stop();
     globalThis.setTimeout = realSetTimeout;

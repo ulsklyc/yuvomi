@@ -1141,7 +1141,11 @@
         "viewRecipeNamed": "Zobacz przepis na {{title}}",
         "recipeIngredientsLabel": "Składniki z przepisu",
         "recipeIngredientsEdit": "Dostosuj",
-        "moreDetailsHint": "Przepis, notatki, link"
+        "moreDetailsHint": "Przepis, notatki, link",
+        "reminderNoteLabel": "Notatka do przypomnienia",
+        "reminderNotePlaceholder": "np. rozmrozić mięso",
+        "reminderBadge": "Przypomnienie ustawione",
+        "reminderSingleInstanceHint": "Dotyczy tylko tego zaplanowanego posiłku, nie całej serii."
     },
     "calendar": {
         "searchOpen": "Szukaj wydarzeń",

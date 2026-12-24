@@ -1123,7 +1123,11 @@
         "viewRecipeNamed": "Переглянути рецепт {{title}}",
         "recipeIngredientsLabel": "Інгредієнти з рецепта",
         "recipeIngredientsEdit": "Змінити",
-        "moreDetailsHint": "Рецепт, нотатки, посилання"
+        "moreDetailsHint": "Рецепт, нотатки, посилання",
+        "reminderNoteLabel": "Примітка до нагадування",
+        "reminderNotePlaceholder": "напр. розморозити м’ясо",
+        "reminderBadge": "Нагадування встановлено",
+        "reminderSingleInstanceHint": "Стосується лише цього запланованого прийому їжі, а не всієї серії."
     },
     "calendar": {
         "searchOpen": "Пошук подій",

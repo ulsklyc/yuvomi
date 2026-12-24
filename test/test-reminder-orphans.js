@@ -165,7 +165,8 @@ test('alle Trigger stehen auf der voll migrierten Datenbank', () => {
   // ihrer Momentaufnahme. Seit v292 (#2705) gehen die Erinnerungen einer
   // Aufgabe auch dann, wenn ihr Faelligkeitsdatum geleert wird (Verhalten in
   // test:tasks-routes).
-  assert.deepEqual(names, ['trg_reminders_events_ad', 'trg_reminders_shopping_move_notices_ad', 'trg_reminders_tasks_ad', 'trg_reminders_tasks_due_cleared']);
+  // Seit v301 (#1702) dazu die geplante Mahlzeit.
+  assert.deepEqual(names, ['trg_reminders_events_ad', 'trg_reminders_meals_ad', 'trg_reminders_shopping_move_notices_ad', 'trg_reminders_tasks_ad', 'trg_reminders_tasks_due_cleared']);
 });
 
 // --------------------------------------------------------

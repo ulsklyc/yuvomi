@@ -991,7 +991,11 @@
         "viewRecipeNamed": "Tingnan ang resipe ng {{title}}",
         "recipeIngredientsLabel": "Mga sangkap mula sa recipe",
         "recipeIngredientsEdit": "I-adjust",
-        "moreDetailsHint": "Recipe, mga tala, link"
+        "moreDetailsHint": "Recipe, mga tala, link",
+        "reminderNoteLabel": "Tala sa paalala",
+        "reminderNotePlaceholder": "hal. I-thaw ang karne",
+        "reminderBadge": "May nakatakdang paalala",
+        "reminderSingleInstanceHint": "Sa nakaplanong pagkaing ito lang nalalapat, hindi sa buong serye."
     },
     "calendar": {
         "searchOpen": "Maghanap ng kaganapan",

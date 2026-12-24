@@ -39,6 +39,7 @@ interface Reminder {
   cycle_owner_name?: string | null;
   assigned_from?: number | null;
   prevention_subject_name?: string | null;
+  note?: string | null;
   move_notice?: { reason: string; item_name: string; back_list_name: string; target_list_name: string } | null;
 }
 
@@ -209,6 +210,7 @@ const REMINDER_ORIGINS: Record<string, ReminderOrigin> = {
   // den Namen des Moduls statt "Erinnerung" (`toastTitleKey`). Das Ziel setzt
   // der Server (`target_url`, die Liste, auf die der Artikel zurueckging).
   shopping_move_returned:  { accent: 'var(--module-shopping)',  icon: 'shopping-cart', labelKey: 'nav.shopping', toastTitleKey: 'nav.shopping', sentence: true, url: '/shopping' },
+  meal:                    { accent: 'var(--module-meals)',     icon: 'utensils',      labelKey: 'nav.meals',    url: '/meals' },
 };
 
 function reminderTargetUrl(reminder: Reminder): string | null {
@@ -340,8 +342,13 @@ function moveReturnedBody(reminder: Reminder): string | null {
   });
 }
 
+function mealReminderBody(reminder: Reminder): string | null {
+  if (reminder.entity_type !== 'meal' || !reminder.note) return null;
+  return reminder.entity_title ? `${reminder.entity_title} - ${reminder.note}` : reminder.note;
+}
+
 function reminderBody(reminder: Reminder): string {
-  return moveReturnedBody(reminder) ?? fastingReminderBody(reminder) ?? cycleReminderBody(reminder) ?? reminder.entity_title ?? '';
+  return moveReturnedBody(reminder) ?? mealReminderBody(reminder) ?? fastingReminderBody(reminder) ?? cycleReminderBody(reminder) ?? reminder.entity_title ?? '';
 }
 
 /**

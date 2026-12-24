@@ -23,6 +23,7 @@ import { loadWeek } from '../data.ts';
 import { deleteMeal, mealDeleteScopeQuestion } from '../meal-actions.ts';
 import { wireMealTitleCombobox } from './meal-title-combobox.ts';
 import { refreshCookPicker, showCookForScope, wireCookPicker } from './meal-cook.ts';
+import { wireMealReminder } from './meal-reminder.ts';
 import { mealFormMarkup, recipeIngredientsOf, recipeIngredientsToRows, wireMealTypeChips } from './meal-form.ts';
 import { closeModal, collectModalIngredients, saveModal } from './meal-save.ts';
 import { openMealReadModal } from './meal-read.ts';
@@ -45,6 +46,15 @@ function wireIngredientRows(ingList: HTMLElement, addIngBtn: HTMLElement) {
   });
 }
 
+function initialModalState(opts: MealModalOptions) {
+  return {
+    ...opts,
+    cookTouched: false,
+    reminderTouched: false,
+    initialReminder: null,
+  };
+}
+
 export function openMealModal(opts: MealModalOptions) {
   // Der Riegel steht VOR jeder Vorbereitung, und er steht HIER, weil FAB,
   // Tagesknopf, leerer Platz, Leerzustand, Rezept-Spalte und Karte alle diesen
@@ -55,9 +65,7 @@ export function openMealModal(opts: MealModalOptions) {
     if (opts?.mode === 'edit' && opts.meal) openMealReadModal(opts.meal);
     return;
   }
-  // `cookTouched`: hat jemand in DIESEM Dialog den Koch gewaehlt? Siehe
-  // wireCookPicker() - mit jedem Oeffnen wieder false.
-  state.modal = { ...opts, cookTouched: false };
+  state.modal = initialModalState(opts);
   const { mode, meal } = opts;
   const isEdit = mode === 'edit';
 
@@ -283,6 +291,7 @@ export function openMealModal(opts: MealModalOptions) {
       });
 
       wireCookPicker(panel);
+      wireMealReminder(panel, isEdit ? meal : null, opts.date);
       if (membersMissing) {
         refreshCookPicker(panel, isEdit ? meal : null)
           .catch((err) => console.error('[Meals] refreshCookPicker Fehler:', err));

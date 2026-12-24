@@ -973,7 +973,11 @@
         "viewRecipeNamed": "View recipe for {{title}}",
         "recipeIngredientsLabel": "Ingredients from the recipe",
         "recipeIngredientsEdit": "Adjust",
-        "moreDetailsHint": "Recipe, notes, link"
+        "moreDetailsHint": "Recipe, notes, link",
+        "reminderNoteLabel": "Reminder note",
+        "reminderNotePlaceholder": "e.g. Thaw the beef",
+        "reminderBadge": "Reminder set",
+        "reminderSingleInstanceHint": "Applies only to this planned meal, not the whole series."
     },
     "calendar": {
         "searchOpen": "Search events",

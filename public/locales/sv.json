@@ -973,7 +973,11 @@
         "viewRecipeNamed": "Visa receptet för {{title}}",
         "recipeIngredientsLabel": "Ingredienser från receptet",
         "recipeIngredientsEdit": "Anpassa",
-        "moreDetailsHint": "Recept, anteckningar, länk"
+        "moreDetailsHint": "Recept, anteckningar, länk",
+        "reminderNoteLabel": "Påminnelsenotering",
+        "reminderNotePlaceholder": "t.ex. tina köttet",
+        "reminderBadge": "Påminnelse inställd",
+        "reminderSingleInstanceHint": "Gäller bara den här planerade måltiden, inte hela serien."
     },
     "calendar": {
         "searchOpen": "Sök händelser",

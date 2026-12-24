@@ -973,7 +973,11 @@
         "viewRecipeNamed": "{{title}}のレシピを表示",
         "recipeIngredientsLabel": "レシピの材料",
         "recipeIngredientsEdit": "調整",
-        "moreDetailsHint": "レシピ・メモ・リンク"
+        "moreDetailsHint": "レシピ・メモ・リンク",
+        "reminderNoteLabel": "リマインダーメモ",
+        "reminderNotePlaceholder": "例：牛肉を解凍する",
+        "reminderBadge": "リマインダー設定済み",
+        "reminderSingleInstanceHint": "この予定の食事のみに適用され、シリーズ全体には適用されません。"
     },
     "calendar": {
         "searchOpen": "予定を検索",

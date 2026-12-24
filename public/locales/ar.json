@@ -1198,7 +1198,11 @@
         "viewRecipeNamed": "عرض وصفة {{title}}",
         "recipeIngredientsLabel": "مكونات من الوصفة",
         "recipeIngredientsEdit": "تعديل",
-        "moreDetailsHint": "وصفة، ملاحظات، رابط"
+        "moreDetailsHint": "وصفة، ملاحظات، رابط",
+        "reminderNoteLabel": "ملاحظة التذكير",
+        "reminderNotePlaceholder": "مثلاً: إخراج اللحم ليذوب",
+        "reminderBadge": "تم ضبط تذكير",
+        "reminderSingleInstanceHint": "ينطبق على هذه الوجبة المخططة فقط، وليس على السلسلة كاملة."
     },
     "calendar": {
         "searchOpen": "البحث عن المواعيد",

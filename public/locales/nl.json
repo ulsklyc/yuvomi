@@ -973,7 +973,11 @@
         "viewRecipeNamed": "Recept voor {{title}} bekijken",
         "recipeIngredientsLabel": "Ingrediënten uit het recept",
         "recipeIngredientsEdit": "Aanpassen",
-        "moreDetailsHint": "Recept, notities, link"
+        "moreDetailsHint": "Recept, notities, link",
+        "reminderNoteLabel": "Herinneringsnotitie",
+        "reminderNotePlaceholder": "bijv. vlees ontdooien",
+        "reminderBadge": "Herinnering ingesteld",
+        "reminderSingleInstanceHint": "Geldt alleen voor deze geplande maaltijd, niet voor de hele reeks."
     },
     "calendar": {
         "searchOpen": "Afspraken zoeken",

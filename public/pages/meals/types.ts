@@ -40,6 +40,14 @@ export interface Meal {
   cook_user_id?: number | null;
   cook_name?: string | null;
   cook_color?: string | null;
+  has_reminder?: boolean;
+}
+
+/** A caller's reminder attached to a planned meal (`GET /reminders?entity_type=meal&entity_id=<id>`). */
+export interface MealReminder {
+  id?: number;
+  remind_at: string;
+  note?: string | null;
 }
 
 /** A recipe of the rail (GET /recipes). */
@@ -83,8 +91,12 @@ export type MealModalOptions =
   | { mode: 'create'; date?: string; mealType?: string; meal?: undefined; recipeId?: number; fromSlot?: boolean }
   | { mode: 'edit'; date?: string; mealType?: string; meal: Meal; recipeId?: undefined; fromSlot?: undefined };
 
-/** The open meal dialog: its options and whether the cook was picked in it. */
-type MealModalState = MealModalOptions & { cookTouched: boolean };
+/** The open meal dialog: its options and touch/load flags for fields written per-instance. */
+type MealModalState = MealModalOptions & {
+  cookTouched: boolean;
+  reminderTouched: boolean;
+  initialReminder: MealReminder | null;
+};
 
 export interface MealsPageState {
   currentWeek: string | null;

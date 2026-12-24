@@ -973,7 +973,11 @@
         "viewRecipeNamed": "Vis oppskrift for {{title}}",
         "recipeIngredientsLabel": "Ingredienser fra oppskriften",
         "recipeIngredientsEdit": "Tilpass",
-        "moreDetailsHint": "Oppskrift, notater, lenke"
+        "moreDetailsHint": "Oppskrift, notater, lenke",
+        "reminderNoteLabel": "Påminnelsesnotat",
+        "reminderNotePlaceholder": "f.eks. tin kjøttet",
+        "reminderBadge": "Påminnelse satt",
+        "reminderSingleInstanceHint": "Gjelder bare dette planlagte måltidet, ikke hele serien."
     },
     "calendar": {
         "searchOpen": "Søk etter hendelser",

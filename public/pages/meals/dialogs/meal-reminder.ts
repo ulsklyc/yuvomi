@@ -1,0 +1,269 @@
+/**
+ * The per-user reminder section of the meal dialog (#1702).
+ * Part of the meals page; the entry and the order of the parts: meals/index.ts.
+ */
+
+import { html, nothing } from 'lit-html';
+import { api } from '/api.js';
+import { swapFieldsKeepingDirtyBase } from '/components/modal.js';
+import { formSwitchRowHtml } from '/components/toggle-row.ts';
+import { t, formatDateInput, formatTimeInput, parseDateInput, parseTimeInput, isDateInputValid, formatTime, timeSuffix } from '/i18n.js';
+import { dateText } from '/utils/date-format.ts';
+import { draw, fieldDefault, foreign, type Markup } from '/utils/lit-draw.ts';
+import { parseRemindAtAsUtc } from '/utils/reminder-offset.ts';
+import { wallTimeToInstantMs, zonedFields } from '/shared/timezone.ts';
+import { addLocalDays } from '/shared/date.ts';
+import { refresh as refreshReminders } from '/reminders.ts';
+import { state } from '../state.ts';
+import { reminderAccess } from '../access.ts';
+import type { Meal, MealReminder } from '../types.ts';
+
+/** Default morning reminder time when planning a meal (matches server REMINDER_TIME). */
+const DEFAULT_MEAL_REMINDER_TIME = '09:00';
+
+const pad2 = (n: number) => String(n).padStart(2, '0');
+
+/** Convert a stored naive-UTC remind_at string into household wall-clock date + time strings. */
+function mealReminderWallParts(remindAt: string | null | undefined): { date: string; time: string } | null {
+  if (!remindAt) return null;
+  const at = parseRemindAtAsUtc(remindAt);
+  if (Number.isNaN(at.getTime())) return null;
+  const f = zonedFields(at);
+  if (!f) return null;
+  return {
+    date: `${String(f.year).padStart(4, '0')}-${pad2(f.month)}-${pad2(f.day)}`,
+    time: `${pad2(f.hour)}:${pad2(f.minute)}`,
+  };
+}
+
+/** Convert household wall-clock date (YYYY-MM-DD) + time (HH:MM) into naive-UTC YYYY-MM-DDTHH:MM:SS. */
+function mealReminderToUtc(date: string, time: string): string | null {
+  if (!date || !time) return null;
+  const ms = wallTimeToInstantMs(`${date}T${time}:00`);
+  if (ms === null || Number.isNaN(ms)) return null;
+  return new Date(ms).toISOString().slice(0, 19);
+}
+
+/** Where the server puts a stored reminder when its meal moves by `days` (services/meal-reminders.js). */
+function movedRemindAt(remindAt: string, days: number): string | null {
+  const wall = days ? mealReminderWallParts(remindAt) : null;
+  return wall ? mealReminderToUtc(addLocalDays(wall.date, days), wall.time) : remindAt;
+}
+
+/** Format a stored meal reminder for display in the read view. */
+export function formatMealReminderText(reminder: MealReminder | null | undefined): string {
+  if (!reminder?.remind_at) return '';
+  const at = parseRemindAtAsUtc(reminder.remind_at);
+  if (Number.isNaN(at.getTime())) return '';
+  const when = `${dateText(at)} ${formatTime(at)} ${timeSuffix()}`.trimEnd();
+  return reminder.note ? `${when} · ${reminder.note}` : when;
+}
+
+export function mealReminderSection({
+  defaultDate,
+  meal = null,
+  reminder = null,
+}: {
+  defaultDate?: string;
+  meal?: Meal | null;
+  reminder?: MealReminder | null;
+}): Markup {
+  const access = reminderAccess();
+  if (access === 'none' || (access === 'read' && !reminder)) {
+    return html`<div class="meal-reminder-slot" id="meal-reminder-slot" hidden></div>`;
+  }
+
+  const locked = access === 'read';
+  const hasReminder = Boolean(reminder);
+  const parts = mealReminderWallParts(reminder?.remind_at);
+  const dateVal = parts?.date ?? defaultDate ?? '';
+  const timeVal = parts?.time ?? DEFAULT_MEAL_REMINDER_TIME;
+  const isRecurring = Boolean(meal?.recurrence_template_id);
+
+  return html`
+    <div class="meal-reminder-slot" id="meal-reminder-slot">
+      <div class="reminder-section meal-reminder">
+        <div class="reminder-section__header">
+          ${foreign(formSwitchRowHtml({
+            label: t('reminders.enableLabel'),
+            checked: hasReminder,
+            disabled: locked,
+            attrs: { id: 'meal-reminder-toggle' },
+          }))}
+        </div>
+        ${locked ? html`<p class="form-hint">${t('reminders.readOnlyNotice')}</p>` : nothing}
+        <div class="meal-reminder__fields" id="meal-reminder-fields" ?hidden=${!hasReminder}>
+          <p class="form-hint" id="meal-reminder-series-hint" ?hidden=${!isRecurring}>${t('meals.reminderSingleInstanceHint')}</p>
+          <div class="modal-grid modal-grid--2">
+            <div class="form-group">
+              <label class="form-label" for="meal-reminder-date">${t('reminders.dateLabel')}</label>
+              <yuvomi-datepicker type="date" id="meal-reminder-date"
+                                 value="${dateVal ? formatDateInput(dateVal) : ''}" ?disabled=${locked}></yuvomi-datepicker>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="meal-reminder-time">${t('reminders.timeLabel')}</label>
+              <yuvomi-datepicker type="time" id="meal-reminder-time"
+                                 value="${formatTimeInput(timeVal)}" ?disabled=${locked}></yuvomi-datepicker>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="meal-reminder-note">${t('meals.reminderNoteLabel')}</label>
+            <input type="text" class="form-input" id="meal-reminder-note" maxlength="200"
+                   placeholder="${t('meals.reminderNotePlaceholder')}"
+                   ${fieldDefault(reminder?.note ?? '')} ?disabled=${locked}>
+          </div>
+        </div>
+      </div>
+    </div>`;
+}
+
+function attachReminderListeners(panel: HTMLElement) {
+  const toggle = panel.querySelector<HTMLInputElement>('#meal-reminder-toggle');
+  const fields = panel.querySelector<HTMLElement>('#meal-reminder-fields');
+  const dateEl = panel.querySelector<HTMLInputElement>('#meal-reminder-date');
+  const timeEl = panel.querySelector<HTMLInputElement>('#meal-reminder-time');
+  const noteEl = panel.querySelector<HTMLInputElement>('#meal-reminder-note');
+  if (!toggle || !fields) return;
+
+  const markTouched = () => {
+    if (state.modal) state.modal.reminderTouched = true;
+  };
+
+  toggle.addEventListener('change', () => {
+    markTouched();
+    fields.hidden = !toggle.checked;
+    if (toggle.checked) {
+      if (dateEl && !dateEl.value) {
+        const mealDateRaw = panel.querySelector<HTMLInputElement>('#modal-date')?.value ?? '';
+        if (mealDateRaw) dateEl.value = mealDateRaw;
+      }
+      if (timeEl && !timeEl.value) {
+        timeEl.value = formatTimeInput(DEFAULT_MEAL_REMINDER_TIME);
+      }
+    }
+  });
+
+  for (const el of [dateEl, timeEl, noteEl]) {
+    el?.addEventListener('change', markTouched);
+    el?.addEventListener('input', markTouched);
+  }
+}
+
+/**
+ * The reminder date moves with the meal date, by the same number of days, as the
+ * server does for a meal that is moved (services/meal-reminders.js). With the
+ * series scope the date field is not saved, so the reminder stays put.
+ */
+function followMealDate(panel: HTMLElement, startDate: string | undefined) {
+  let applied = startDate ?? '';
+  const follow = () => {
+    const series = panel.querySelector<HTMLSelectElement>('#modal-edit-scope')?.value === 'series';
+    const next = series ? (startDate ?? '') : parseDateInput(panel.querySelector<HTMLInputElement>('#modal-date')?.value ?? '');
+    const dateEl = panel.querySelector<HTMLInputElement>('#meal-reminder-date');
+    if (!applied || !next || next === applied) return;
+    const days = Math.round((Date.parse(next) - Date.parse(applied)) / 86400000);
+    const current = parseDateInput(dateEl?.value ?? '');
+    if (dateEl && current) dateEl.value = formatDateInput(addLocalDays(current, days));
+    applied = next;
+  };
+  // Delegated: the scope select keeps its one own listener (cook picker).
+  panel.addEventListener?.('change', (event) => {
+    if ((event.target as Element).closest?.('#modal-date, #modal-edit-scope')) follow();
+  });
+  // After the stored reminder was drawn: it belongs to the stored day again.
+  return () => {
+    applied = startDate ?? '';
+    follow();
+  };
+}
+
+export function wireMealReminder(panel: HTMLElement, meal: Meal | null | undefined, defaultDate?: string) {
+  attachReminderListeners(panel);
+  const repeat = panel.querySelector<HTMLInputElement>('#modal-repeat-weekly');
+  repeat?.addEventListener('change', () => {
+    const hint = panel.querySelector<HTMLElement>('#meal-reminder-series-hint');
+    if (hint) hint.hidden = !repeat.checked;
+  });
+  const startDate = meal?.date ?? defaultDate;
+  const refollow = followMealDate(panel, startDate);
+  // The week answer says whether there is one to load (`has_reminder`).
+  if (!meal?.has_reminder || reminderAccess() === 'none') return;
+
+  const opened = state.modal;
+  api.get(`/reminders?entity_type=meal&entity_id=${meal.id}`)
+    .then((res) => {
+      if (state.modal !== opened) return;
+      const reminder: MealReminder | null = res?.data ?? null;
+      state.modal!.initialReminder = reminder;
+      if (state.modal!.reminderTouched) return;
+      const slot = panel.querySelector<HTMLElement>('#meal-reminder-slot');
+      if (!slot) return;
+      if (!reminder && reminderAccess() === 'read') return;
+      swapFieldsKeepingDirtyBase(panel, () => {
+        draw(slot, mealReminderSection({ defaultDate: startDate, meal, reminder }), 'afterend');
+        slot.remove();
+      });
+      attachReminderListeners(panel);
+      refollow();
+    })
+    .catch((err) => {
+      console.error('[Meals] loadMealReminder error:', err);
+    });
+}
+
+interface MealReminderFormValue {
+  enabled: boolean;
+  dateRaw: string;
+  timeRaw: string;
+  dateEl: HTMLInputElement | null;
+  timeEl: HTMLInputElement | null;
+  date: string;
+  time: string;
+  note: string | null;
+  remindAt: string | null;
+  dateInvalid: boolean;
+  timeInvalid: boolean;
+}
+
+export function readMealReminderForm(panel: HTMLElement): MealReminderFormValue {
+  const toggle = panel.querySelector<HTMLInputElement>('#meal-reminder-toggle');
+  const enabled = Boolean(toggle?.checked);
+  const dateEl = panel.querySelector<HTMLInputElement>('#meal-reminder-date');
+  const timeEl = panel.querySelector<HTMLInputElement>('#meal-reminder-time');
+  const noteEl = panel.querySelector<HTMLInputElement>('#meal-reminder-note');
+  const dateRaw = dateEl?.value ?? '';
+  const timeRaw = timeEl?.value ?? '';
+  const date = enabled ? parseDateInput(dateRaw) : '';
+  const time = enabled ? parseTimeInput(timeRaw) : '';
+  const note = enabled ? (noteEl?.value.trim() || null) : null;
+  const dateInvalid = enabled && (!date || !isDateInputValid(dateRaw));
+  const timeInvalid = enabled && !time;
+  const remindAt = enabled && !dateInvalid && !timeInvalid ? mealReminderToUtc(date, time) : null;
+  return { enabled, dateRaw, timeRaw, dateEl, timeEl, date, time, note, remindAt, dateInvalid, timeInvalid };
+}
+
+/**
+ * Writes only what differs from the stored reminder: a POST replaces the row, so
+ * saving an unchanged one would send a delivered reminder a second time.
+ * `movedDays`: how far this save moved the meal; the server moved the reminder.
+ */
+export async function saveMealReminder(mealId: number, value: MealReminderFormValue, movedDays = 0): Promise<boolean> {
+  if (reminderAccess() !== 'write') return false;
+  const stored = state.modal?.initialReminder ?? null;
+
+  if (value.enabled && value.remindAt) {
+    if (stored && movedRemindAt(stored.remind_at, movedDays)?.slice(0, 16) === value.remindAt.slice(0, 16) && (stored.note ?? null) === value.note) return true;
+    await api.post('/reminders', {
+      entity_type: 'meal',
+      entity_id: Number(mealId),
+      remind_at: value.remindAt,
+      note: value.note,
+    });
+  } else if (stored) {
+    await api.delete(`/reminders?entity_type=meal&entity_id=${mealId}`);
+  } else {
+    return false;
+  }
+  refreshReminders();
+  return value.enabled;
+}
