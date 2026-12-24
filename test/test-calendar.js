@@ -7767,6 +7767,24 @@ test('Marker-Termine (#2501): eigene Spur, zaehlen nicht in +N, duenne Linie am 
     'event detail must include marker row when is_marker is set');
 });
 
+test('Marker-Termine (#2501): jede Zelle mit Baendern haelt alle Markerspuren ihrer Zeile frei', () => {
+  // Die Baenderschicht beginnt unter ALLEN Markerspuren der Woche (--marker-lanes
+  // an der Zeile). Haelt eine Zelle nur die eigenen frei, liegen ihre Chips
+  // unter dem Band.
+  const mk = (/** @type {number} */ id, /** @type {string} */ start, /** @type {string} */ end, extra = {}) => bandEvent(id, start, end, extra);
+  withMonthState({ events: [
+    mk(911, '2026-09-21', '2026-09-22', { is_marker: 1 }),
+    mk(912, '2026-09-23', '2026-09-25', { is_marker: 0 }),
+  ] }, () => {
+    const container = fakeContainer();
+    calendarHelpers.renderMonthView(/** @type {HTMLElement} */ (/** @type {unknown} */ (container)));
+    const cell = container.html.split('data-date="2026-09-23"')[1].split('data-date="2026-09-24"')[0];
+    assert(cell.includes('class="month-day__lanes"'), 'die Zelle traegt ein Band');
+    assert(/class="month-day__marker-lanes" style="--marker-lanes:1"/.test(cell),
+      `die Zelle muss die Markerspur der Zeile freihalten: ${cell}`);
+  });
+});
+
 // --------------------------------------------------------
 // Ergebnis
 // --------------------------------------------------------

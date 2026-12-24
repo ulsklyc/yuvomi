@@ -95,7 +95,9 @@ export function renderMonthView(container: HTMLElement) {
             split,
             focusable: date === focusDate,
             band: band ? { depth: band.depth[i], events: band.events } : null,
-            markers: { depth: markers.depth[i], events: markers.events },
+            // Unter einem Band zaehlen die Spuren der ZEILE: die Baenderschicht
+            // beginnt unter allen Markerspuren der Woche, nicht nur denen des Tages.
+            markers: { depth: band?.depth[i] ? markers.laneCount : markers.depth[i], events: markers.events },
           })).join('')}
           ${!split && markers.laneCount ? monthMarkersHtml(markers, week.map((d) => d.inMonth)) : ''}
           ${band?.laneCount ? monthBandsHtml(band, week.map((d) => d.inMonth)) : ''}
