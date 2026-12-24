@@ -3,7 +3,7 @@
  */
 
 import { api } from '/api.js';
-import { openModal as openSharedModal, closeModal } from '/components/modal.js';
+import { openModal as openSharedModal, closeModal, captureModalContext, reportFieldErrors, refocusAfterRender } from '/components/modal.js';
 import { vibrate } from '/utils/tactile.ts';
 import { scheduleUndoableDelete } from '/utils/undo-delete.ts';
 import { t } from '/i18n.js';
@@ -12,7 +12,9 @@ import { draw } from '/utils/lit-draw.ts';
 import { state, budgetHooks } from '../state.ts';
 import { readOnly } from '../read-only.ts';
 import { summaryWith } from '../format.ts';
-import { showBudgetError } from '../refusals.ts';
+import { showBudgetError, BUDGET_SAVE_FAILED } from '../refusals.ts';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
+import { showToast } from '/utils/toast-show.ts';
 import { findEntry, reloadMonth } from '../data.ts';
 import type { BudgetEntry } from '../types.ts';
 
@@ -131,16 +133,17 @@ function changedSeriesBody(body: Record<string, any>, entry: BudgetEntry, { amou
  * ersten Buchung einer Serie (#1544) - dort beendet auch „Nur dieser Eintrag"
  * die Serie, an einem Vorkommen sagen die Knöpfe schon alles.
  */
-export function recurringChoiceModal({ title, thisLabel, seriesLabel, seriesDanger = false, note = '' }: {
+export function recurringChoiceModal({ title, thisLabel, seriesLabel, seriesDanger = false, note = '', endLabel = '' }: {
+  endLabel?: string;
   title: string;
   thisLabel: string;
   seriesLabel: string;
   seriesDanger?: boolean;
   note?: string;
-}): Promise<'this' | 'series' | null> {
+}): Promise<'this' | 'series' | 'end' | null> {
   return new Promise((resolve) => {
     let resolved = false;
-    function finish(value: 'this' | 'series' | null) {
+    function finish(value: 'this' | 'series' | 'end' | null) {
       if (resolved) return;
       resolved = true;
       closeModal({ force: true });
@@ -150,6 +153,7 @@ export function recurringChoiceModal({ title, thisLabel, seriesLabel, seriesDang
         ${note ? html`<p class="form-hint">${note}</p>` : nothing}
         <div class="modal-actions modal-actions--stack">
           <button type="button" class="btn btn--secondary" id="rcs-this">${thisLabel}</button>
+          ${endLabel ? html`<button type="button" class="btn btn--secondary" id="rcs-end">${endLabel}</button>` : nothing}
           <button type="button" class="btn ${seriesDanger ? 'btn--danger' : 'btn--primary'}" id="rcs-series">${seriesLabel}</button>
           <button type="button" class="btn btn--secondary" id="rcs-cancel">${t('common.cancel')}</button>
         </div>`;
@@ -161,9 +165,59 @@ export function recurringChoiceModal({ title, thisLabel, seriesLabel, seriesDang
       onSave(panel) {
         panel.querySelector('#rcs-this')?.addEventListener('click', () => finish('this'));
         panel.querySelector('#rcs-series')?.addEventListener('click', () => finish('series'));
+        panel.querySelector('#rcs-end')?.addEventListener('click', () => finish('end'));
         panel.querySelector('#rcs-cancel')?.addEventListener('click', () => finish(null));
       },
     });
+  });
+}
+
+/**
+ * "Diese Serie endet am ..." (#1742), aus der ersten Buchung wie aus jedem
+ * Vorkommen. Vorbelegt mit dem gespeicherten Ende, sonst mit dem Tag der
+ * Buchung; ein geleertes Feld hebt das Ende auf. Nur `end_date` geht raus, der
+ * Server laesst dann die Werte jeder bleibenden Buchung, wie sie sind.
+ */
+export function openSeriesEndModal(entry: BudgetEntry): void {
+  const body = html`
+    <div class="form-group">
+      <label class="form-label" for="bm-end-date">${t('budget.seriesEndDateLabel')}</label>
+      <yuvomi-datepicker type="date" id="bm-end-date" value="${entry.series_end_date || entry.date}"></yuvomi-datepicker>
+      <p class="form-hint">${t('budget.recurringEndHint')}</p>
+    </div>
+    <div class="modal-panel__footer modal-panel__footer--plain">
+      <button type="button" class="btn btn--secondary" id="se-cancel">${t('common.cancel')}</button>
+      <button type="button" class="btn btn--primary" id="se-save">${t('common.save')}</button>
+    </div>`;
+
+  openSharedModal({
+    title: t('budget.recurringEndOn'),
+    size: 'sm',
+    mount: (el: HTMLElement) => draw(el, body),
+    onSave(panel) {
+      panel.querySelector('#se-cancel')?.addEventListener('click', () => closeModal());
+      panel.querySelector('#se-save')?.addEventListener('click', async () => {
+        if (readOnly()) return;
+        const field = panel.querySelector('#bm-end-date');
+        const endDate = field.value || null;
+        // Ein unlesbares Datum hat keinen Wert, nur Text - als leer gelesen
+        // hoebe es das Ende auf (wie im Buchungsdialog, entryFormErrors()).
+        const unread = !endDate && Boolean(field.querySelector('.ydp__input')?.value.trim());
+        if (reportFieldErrors([unread && [field, t('calendar.invalidDate')]])) return;
+        const modalContext = captureModalContext();
+        try {
+          const res = await api.put(`/budget/${entry.id}/series`, { end_date: endDate });
+          closeModal({ force: true, context: modalContext });
+          await reloadAfterSave(() => reloadMonth());
+          budgetHooks.renderBody!();
+          refocusAfterRender();
+          if (res.data.series) showToast(t('budget.recurringSeriesSaved'), 'success');
+          else showToast(t('budget.recurringEndNotRunning'), 'warning');
+        } catch (err) {
+          showBudgetError(err, { panel, fallback: BUDGET_SAVE_FAILED });
+        }
+      });
+    },
   });
 }
 

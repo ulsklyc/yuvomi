@@ -325,7 +325,7 @@ router.get('/', validateRequest(), (req, res) => {
     LEFT JOIN users u ON u.id = b.created_by
     LEFT JOIN budget_loan_payments p ON p.budget_entry_id = b.id
     LEFT JOIN budget_loans l ON l.id = p.loan_id
-    LEFT JOIN budget_series s ON s.anchor_id = b.id
+    LEFT JOIN budget_series s ON s.anchor_id = COALESCE(b.recurrence_parent_id, b.id)
   `;
   const params = [];
 
@@ -431,7 +431,7 @@ function searchEntries(req, res) {
     LEFT JOIN users u ON u.id = b.created_by
     LEFT JOIN budget_loan_payments p ON p.budget_entry_id = b.id
     LEFT JOIN budget_loans l ON l.id = p.loan_id
-    LEFT JOIN budget_series s ON s.anchor_id = b.id
+    LEFT JOIN budget_series s ON s.anchor_id = COALESCE(b.recurrence_parent_id, b.id)
     WHERE 1 = 1
   `;
   const params = [];
@@ -674,6 +674,19 @@ router.put('/:id/series', validateRequest(), (req, res) => {
   if (req.body.end_date !== undefined && req.body.end_date !== null && req.body.end_date !== '') checks.push(['entry_end_date_invalid', validateDate(req.body.end_date, 'end_date', true)]);
   const errors = checks.flatMap(([reason, result]) => refusals(reason, [result]));
   if (errors.length) return refuse(res, errors);
+  // "DIESE SERIE ENDET AM ..." (#1742) schickt nur das Ende. Darunter liefe die
+  // Anfrage wie eine Werte-Aenderung: jede Buchung ab heute bekaeme Titel, Betrag
+  // und Bestaetigungsschalter der Definition zurueck, auch eine von Hand
+  // korrigierte. An einer beendeten Serie (ohne Definition) geschieht nichts, und
+  // die Antwort traegt `series: null`.
+  if (Object.keys(req.body).join() === 'end_date') {
+    const endDate = req.body.end_date || null;
+    if (series && endDate && endDate < series.start_date) {
+      return refuse(res, [refusal('series_end_before_start', "The end date can't be before the start date.")]);
+    }
+    if (series) withTx(db.get(), () => applySeriesEnd(db.get(), parentId, endDate));
+    return answerSeries(req, res, parentId);
+  }
   // EINE SERIEN-AENDERUNG BEENDET DIE SERIE NICHT (#1546).
   //
   // `is_recurring: false` hiess hier "Serie beenden, jedes Vorkommen ab heute
@@ -1007,17 +1020,26 @@ router.put('/:id/series', validateRequest(), (req, res) => {
     });
   }
 
-  const updated = entryWithLoanMeta(parentId);
+  answerSeries(req, res, parentId);
+});
+
+/**
+ * Die Antwort von PUT /:id/series: die erste Buchung samt Definition.
+ * @param {any} req
+ * @param {any} res
+ * @param {number} parentId
+ */
+function answerSeries(req, res, parentId) {
   const definition = db.get().prepare(`
     SELECT title, amount, full_amount, category, subcategory, account_id, visibility, start_date, end_date
       FROM budget_series WHERE anchor_id = ?
   `).get(parentId) ?? null;
   res.json({ data: {
-    ...updated,
+    ...entryWithLoanMeta(parentId),
     series: definition,
     attachments: attachmentsFor(parentId, documentViewer(req)),
   } });
-});
+}
 
 /**
  * DELETE /api/v1/budget/:id/series

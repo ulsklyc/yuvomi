@@ -3468,3 +3468,71 @@ test('#2403: blank title on PUT /:id/series keeps the stored series title unchan
   assert.equal(r.status, 200, 'series updated');
   assert.equal(r.body.data.title, 'Miete', 'series title must not be overwritten by blank');
 });
+
+// ── #1742: "Diese Serie endet am ..." - nur das Ende, keine Werte ────────────
+
+const keptValues = (/** @type {any} */ anchor) => db.prepare(
+  'SELECT date, title, amount, is_pending FROM budget_entries WHERE recurrence_parent_id = ? ORDER BY date').all(anchor);
+
+test('#1742: ein Aufruf mit nur end_date laesst die bleibenden Buchungen, wie sie sind', async () => {
+  const anchor = insertSeries('nur-ende', '2090-01-01', ['2090-02-01', '2090-03-01', '2090-04-01']);
+  db.prepare("UPDATE budget_entries SET amount = -55, title = 'von Hand', is_pending = 1 WHERE recurrence_parent_id = ? AND date = '2090-02-01'").run(anchor);
+  db.prepare('UPDATE budget_entries SET amount = -41 WHERE id = ?').run(anchor);
+  const r = await call('PUT', `/${anchor}/series`, { body: { end_date: '2090-03-01' } });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.data.series.end_date, '2090-03-01');
+  assert.deepEqual(keptValues(anchor), [
+    { date: '2090-02-01', title: 'von Hand', amount: -55, is_pending: 1 },
+    { date: '2090-03-01', title: 'nur-ende', amount: -40, is_pending: 0 },
+  ]);
+  assert.equal(db.prepare('SELECT amount FROM budget_entries WHERE id = ?').get(anchor).amount, -41, 'die erste Buchung behaelt ihren Betrag');
+});
+
+test('#1742: ein Ende an einer abgeschalteten Serie schreibt keine Buchung um und meldet series null', async () => {
+  const anchor = insertSeries('abgeschaltet', '2090-01-01', ['2090-02-01']);
+  await call('PUT', `/${anchor}`, { body: { is_recurring: 0 } });
+  db.prepare("UPDATE budget_entries SET amount = -55 WHERE recurrence_parent_id = ?").run(anchor);
+  const occurrence = db.prepare('SELECT id FROM budget_entries WHERE recurrence_parent_id = ?').get(anchor).id;
+  const r = await call('PUT', `/${occurrence}/series`, { body: { end_date: '2090-01-15' } });
+  assert.deepEqual([r.status, r.body.data.series], [200, null]);
+  assert.deepEqual(keptValues(anchor).map((/** @type {any} */ e) => [e.date, e.amount]), [['2090-02-01', -55]]);
+});
+
+test('#1742: vom Vorkommen aus: der Endtag bleibt, spaeter verlaengert kommt jeder Monat genau einmal', async () => {
+  const anchor = insertSeries('vom-vorkommen', '2090-01-01', ['2090-02-01', '2090-03-01', '2090-04-01']);
+  const occurrence = db.prepare("SELECT id FROM budget_entries WHERE recurrence_parent_id = ? AND date = '2090-02-01'").get(anchor).id;
+  await call('PUT', `/${occurrence}/series`, { body: { end_date: '2090-02-01' } });
+  for (const month of ['2090-02', '2090-03', '2090-04']) await call('GET', `/?month=${month}`);
+  assert.deepEqual(occurrenceDates(anchor), ['2090-02-01']);
+  await call('PUT', `/${occurrence}/series`, { body: { end_date: null } });
+  for (const month of ['2090-03', '2090-04', '2090-03', '2090-04']) await call('GET', `/?month=${month}`);
+  assert.deepEqual(occurrenceDates(anchor), ['2090-02-01', '2090-03-01', '2090-04-01']);
+});
+
+test('#1742: ein Zeitraum in der Vergangenheit laesst sich anlegen und fuellt genau seine Monate', async () => {
+  const r = await call('POST', '/', { body: { title: 'Premium alt', amount: -23.99, category: 'subscriptions', date: '2024-01-05',
+    is_recurring: true, recurrence_interval: 'monthly', end_date: '2024-04-05' } });
+  assert.equal(r.status, 201, JSON.stringify(r.body));
+  for (const month of ['2024-02', '2024-03', '2024-04', '2024-05', '2024-06']) await call('GET', `/?month=${month}`);
+  assert.deepEqual(occurrenceDates(r.body.data.id), ['2024-02-05', '2024-03-05', '2024-04-05']);
+});
+
+test('#1742: Liste und Suche nennen das Ende auch am Vorkommen', async () => {
+  const anchor = insertSeries('ende-am-vorkommen', '2090-01-01', ['2090-02-01']);
+  await call('PUT', `/${anchor}/series`, { body: { end_date: '2090-06-01' } });
+  const month = await call('GET', '/?month=2090-02');
+  assert.equal(month.body.data.find((/** @type {any} */ e) => e.recurrence_parent_id === anchor).series_end_date, '2090-06-01');
+  const search = await call('GET', '/?q=ende-am-vorkommen');
+  assert.deepEqual([...new Set(search.body.data.map((/** @type {any} */ e) => e.series_end_date))], ['2090-06-01']);
+});
+
+test('#1742: das zweite Mitglied beendet keine fremde private Serie', async () => {
+  setMode('personal');
+  const anchor = insertSeries('privat-ende', '2090-01-01', ['2090-02-01', '2090-03-01']);
+  db.prepare("UPDATE budget_entries SET visibility = 'private' WHERE id = ? OR recurrence_parent_id = ?").run(anchor, anchor);
+  const occurrence = db.prepare('SELECT id FROM budget_entries WHERE recurrence_parent_id = ?').get(anchor).id;
+  const r = await call('PUT', `/${occurrence}/series`, { as: { id: B, role: 'member' }, body: { end_date: '2090-02-01' } });
+  assert.equal(r.status, 403);
+  assert.equal(storedEnd(anchor), null);
+  assert.deepEqual(occurrenceDates(anchor), ['2090-02-01', '2090-03-01']);
+});
