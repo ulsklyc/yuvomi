@@ -1471,6 +1471,7 @@
         "localCalendarDeleteDetail": "Wydarzenia z tego kalendarza zostaną przeniesione do kalendarza domyślnego, a jego link eksportu przestanie działać.",
         "localCalendarDeleteDetailIcloud": "Wydarzenia z tego kalendarza zostaną przeniesione do kalendarza domyślnego, a następnie przesłane do iCloud przez Apple Calendar. Jego link eksportu przestanie działać.",
         "localCalendarDeleteEventsLabel": "Usuń też wydarzenia",
+        "localCalendarDeleteKeptHint": "Wydarzenia, których nie możesz usunąć, zostaną przeniesione do kalendarza domyślnego.",
         "localCalendarDeleteMoveLabel": "Przenieś je do",
         "localCalendarDeleteExportNote": "Jego link eksportu przestanie działać.",
         "localCalendarDeleteIcloudHint": "Wydarzenia przeniesione do kalendarza domyślnego są również wysyłane do iCloud przez Apple Calendar.",
@@ -2166,6 +2167,7 @@
         "responsibleHint": "Kto zajmuje się tym wpisem. Nie przenosi pieniędzy - do rozliczeń służą wydatki wspólne.",
         "responsibleFilterTo": "Tylko wpisy: {{name}}",
         "clearResponsibleFilter": "Wyczyść filtr odpowiedzialnego",
+        "groupByDay": "Według dni",
         "groupByResponsible": "Wg odpowiedzialnego",
         "responsibleNobody": "Nikt",
         "handoverToSplit": "Przenieś do wydatków wspólnych",
@@ -2690,7 +2692,7 @@
         "apiTokenNeverExpires": "Bez daty wygaśnięcia",
         "apiTokenLastUsed": "Ostatnio użyty",
         "apiTokenNeverUsed": "Nigdy nie użyty",
-        "apiTokenScopeHint": "Wybierz, co token może odczytywać lub zmieniać. Po wyłączeniu może wszystko, co może wybrana osoba.",
+        "apiTokenScopeHint": "Wybierz, co token może odczytywać lub zmieniać. Ustawienia zastrzeżone dla administratorów pozostają wtedy dla niego zamknięte. Po wyłączeniu może wszystko, co może wybrana osoba.",
         "apiTokenScopeFull": "Pełny dostęp (bez ograniczeń)",
         "apiTokenScopeLimit": "Ogranicz do wybranych modułów",
         "apiTokenScopeRead": "Odczyt",
@@ -3142,6 +3144,7 @@
         "holidaySyncBtn": "Synchronizuj teraz",
         "holidaySynced": "Święta zsynchronizowane.",
         "holidaySyncError": "Synchronizacja nie powiodła się.",
+        "holidaySyncIncomplete": "Nie udało się wczytać wszystkich świąt. Później nastąpi automatycznie kolejna próba.",
         "holidayLastSync": "Ostatnia synchronizacja: {{date}}",
         "holidayNeverSynced": "Jeszcze nie zsynchronizowano",
         "holidayCountryRequired": "Najpierw wybierz kraj.",
@@ -4190,6 +4193,7 @@
         "contactLinkLabel": "Połącz z kontaktem",
         "contactLinkNone": "Brak",
         "contactLinkHint": "Oba wpisy będą wtedy prowadzić do siebie nawzajem. Data pozostaje osobna.",
+        "contactLinkHintFollows": "Data jest zgodna z kontaktem, dopóki nie zmienisz jej tutaj.",
         "contactSuggestLabel": "Kontakt",
         "contactSuggestValue": "Kontakt o tej samej nazwie nie jest połączony.",
         "linkContact": "Połącz",
@@ -5712,6 +5716,7 @@
             "deleteConfirmDetail": "Znikną też wszystkie potwierdzone przyjęcia, a systematyczność będzie liczona już bez nich. Niczego z tego nie da się odzyskać.",
             "doseSaved": "Wpis zaktualizowany.",
             "doseError": "Nie udało się zapisać wpisu.",
+            "endDateInvalid": "Wpisz poprawną datę lub zostaw pole puste.",
             "nameRequired": "Nazwa jest wymagana.",
             "noMeds": "Brak leków.",
             "logTitle": "Dziennik przyjmowania",
@@ -5731,11 +5736,13 @@
                 "notStarted": "Nie zarejestrowano jeszcze przyjęcia"
             },
             "status": {
+                "missed": "Przegapiono",
                 "taken": "Przyjęto",
                 "skipped": "Pominięto",
                 "pending": "Oczekuje"
             },
             "badge": {
+                "ended": "Zakończone",
                 "prn": "W razie potrzeby",
                 "inactive": "Nieaktywny"
             },
@@ -5745,6 +5752,8 @@
                 "out": "Brak"
             },
             "field": {
+                "endDate": "Przyjmować do",
+                "endDateHint": "Ostatni dzień przyjmowania. Potem nie ma już dawek ani przypomnień.",
                 "name": "Nazwa",
                 "dosageText": "Dawka",
                 "form": "Postać",
@@ -5786,6 +5795,8 @@
             },
             "allTitle": "Wszystkie leki",
             "log": {
+                "showOlder": "Pokaż starsze wpisy",
+                "empty": "Nie ma jeszcze wpisów.",
                 "correct": "Popraw wpis: {{medication}}, {{time}}",
                 "editTitle": "Popraw wpis",
                 "statusLabel": "Status",
@@ -6706,6 +6717,10 @@
         "ledgerLateDecayNote_many": "{{count}} dni spóźnienia",
         "ledgerTaskReopenedNamed": "Otwarte ponownie: {{task}}",
         "progressLabel": "Postęp do następnej nagrody",
+        "goalSelectLabel": "Zbieram na",
+        "goalAutomatic": "Następna nagroda (automatycznie)",
+        "goalReady": "Wystarczy na „{{reward}}”",
+        "goalProgressLabel": "Postęp do celu",
         "noRewardsYet": "Brak nagród",
         "redeem": "Wymień",
         "confirmRedeem": "Wymień",

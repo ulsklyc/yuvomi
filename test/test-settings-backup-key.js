@@ -211,6 +211,7 @@ function restoreForm({ protocol = 'https:' } = {}) {
   els['backup-restore-error'].hidden = true;
   els['backup-restore-key'].setAttribute('aria-describedby', keyFieldDescribedBy(protocol));
   els['backup-restore-file'].files = [{ name: 'fremd.db', size: 4096 }];
+  /** @type {any} */
   const container = {
     querySelector: (sel) => els[sel.replace(/^#/, '')] ?? null,
     contains: (node) => Object.values(els).includes(node),
@@ -267,7 +268,7 @@ function rejectAfter(ms, reason, message = LONG_ENGLISH) {
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-const { bindRestoreEvents } = await import('../public/settings/pages/admin-backup.js');
+const { bindRestoreEvents } = await import('../public/settings/pages/admin-backup.ts');
 
 /** Klick auf „Wiederherstellen": der Knopf hat den Fokus, dann submit. */
 async function submitAndSettle(f, modal) {
@@ -491,7 +492,7 @@ test('WebDAV: password_required wird uebersetzt, andere Fehler behalten den Serv
   // Neuer Server oder Benutzer ohne neues Passwort (server/routes/backup.js):
   // die englische Entwicklernotiz des Servers darf nicht im Formular landen,
   // und jeder andere Text des Servers auch nicht (#1909).
-  const { webdavErrorMessage } = await import('../public/settings/pages/admin-backup.js');
+  const { webdavErrorMessage } = await import('../public/settings/pages/admin-backup.ts');
   assert.equal(
     webdavErrorMessage({ message: 'A new server or username needs the password again.', data: { errorCode: 'password_required' } }),
     'settings.backupWebdavPasswordRequired',
@@ -503,7 +504,7 @@ test('WebDAV: password_required wird uebersetzt, andere Fehler behalten den Serv
 // #2622: the connection test names its own cases in ONE field, `errorCode`,
 // like saving does: a missing URL, username or password has its own sentence.
 test('WebDAV test: own cases in errorCode get their sentence, the rest the frame or the case sentence (#2622)', async () => {
-  const { webdavTestErrorMessage } = await import('../public/settings/pages/admin-backup.js');
+  const { webdavTestErrorMessage } = await import('../public/settings/pages/admin-backup.ts');
   assert.equal(
     webdavTestErrorMessage({ status: 400, data: { error: 'URL, username and password are required.', code: 400, errorCode: 'config_incomplete' } }),
     'settings.backupWebdavConfigIncomplete',
@@ -558,7 +559,7 @@ function keyCard() {
   els['backup-db-key-card'].querySelector = query;
   globalThis.window = { location: { protocol: 'https:' }, yuvomi: { showToast() {} } };
   globalThis.document = doc;
-  return { els, container: { querySelector: query } };
+  return { els, container: /** @type {any} */ ({ querySelector: query }) };
 }
 
 /** Alle Texte und Werte unterhalb eines Knotens - wo der Schluessel stuende. */
@@ -567,7 +568,7 @@ function textsBelow(node) {
   return [node.textContent, node.value, ...(node.children ?? []).flatMap(textsBelow)].filter(Boolean);
 }
 
-const { renderDatabaseKeyCard } = await import('../public/settings/pages/admin-backup.js');
+const { renderDatabaseKeyCard } = await import('../public/settings/pages/admin-backup.ts');
 const KEY = 'a'.repeat(64);
 
 test('Datenbankschluessel: erzeugt - Knopf da, Wert erst nach dem Klick, nach Ausblenden aus dem DOM', async () => {
@@ -601,7 +602,7 @@ for (const [label, status] of [
 ]) {
   test(`Datenbankschluessel: ${label} - Hinweis, kein Knopf`, () => {
     const c = keyCard();
-    renderDatabaseKeyCard(c.container, status);
+    renderDatabaseKeyCard(c.container, /** @type {any} */ (status));
     assert.equal(c.els['backup-db-key-card'].hidden, false);
     assert.equal(c.els['backup-db-key-actions'].hidden, true);
     assert.ok(c.els['backup-db-key-hint'].textContent.length > 0, 'ein Satz steht da');

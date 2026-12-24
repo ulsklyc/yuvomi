@@ -1309,6 +1309,7 @@
         "localCalendarDeleteDetail": "Termine aus diesem Kalender werden in den Standardkalender verschoben, und sein Exportlink funktioniert danach nicht mehr.",
         "localCalendarDeleteDetailIcloud": "Termine aus diesem Kalender werden in den Standardkalender verschoben und danach über Apple Calendar zu iCloud hochgeladen. Sein Exportlink funktioniert danach nicht mehr.",
         "localCalendarDeleteEventsLabel": "Auch die Termine löschen",
+        "localCalendarDeleteKeptHint": "Termine, die du nicht löschen darfst, werden stattdessen in den Standardkalender verschoben.",
         "localCalendarDeleteMoveLabel": "In diesen Kalender verschieben",
         "localCalendarDeleteExportNote": "Der Exportlink wird dann nicht mehr funktionieren.",
         "localCalendarDeleteIcloudHint": "In den Standardkalender verschobene Termine werden ebenfalls über Apple Calendar zu iCloud hochgeladen.",
@@ -1990,6 +1991,7 @@
         "responsibleHint": "Wer sich um diese Buchung kümmert. Bewegt kein Geld - zum Abrechnen gibt es die geteilten Ausgaben.",
         "responsibleFilterTo": "Nur Buchungen von {{name}}",
         "clearResponsibleFilter": "Zuständigen-Filter aufheben",
+        "groupByDay": "Nach Tagen",
         "groupByResponsible": "Nach Zuständigen",
         "responsibleNobody": "Niemand zuständig",
         "handoverToSplit": "In geteilte Ausgaben übernehmen",
@@ -2545,7 +2547,7 @@
         "apiTokenNeverExpires": "Kein Ablaufdatum",
         "apiTokenLastUsed": "Zuletzt verwendet",
         "apiTokenNeverUsed": "Nie verwendet",
-        "apiTokenScopeHint": "Wähle, was der Token lesen oder ändern darf. Ausgeschaltet darf er alles, was die gewählte Person darf.",
+        "apiTokenScopeHint": "Wähle, was der Token lesen oder ändern darf. Einstellungen, die Administratoren vorbehalten sind, bleiben ihm dann verschlossen. Ausgeschaltet darf er alles, was die gewählte Person darf.",
         "apiTokenScopeFull": "Voller Zugriff (kein Scoping)",
         "apiTokenScopeLimit": "Auf ausgewählte Module beschränken",
         "apiTokenScopeRead": "Lesen",
@@ -2977,6 +2979,7 @@
         "holidaySyncBtn": "Jetzt synchronisieren",
         "holidaySynced": "Feiertage synchronisiert.",
         "holidaySyncError": "Synchronisierung fehlgeschlagen.",
+        "holidaySyncIncomplete": "Nicht alle Feiertage konnten geladen werden. Später wird es automatisch erneut versucht.",
         "holidayLastSync": "Zuletzt: {{date}}",
         "holidayNeverSynced": "Noch nicht synchronisiert",
         "holidayCountryRequired": "Bitte zuerst ein Land auswählen.",
@@ -3962,6 +3965,7 @@
         "contactLinkLabel": "Mit Kontakt verknüpfen",
         "contactLinkNone": "Keiner",
         "contactLinkHint": "Beide Einträge führen dann zueinander. Das Datum bleibt getrennt.",
+        "contactLinkHintFollows": "Das Datum folgt dem Kontakt, bis du es hier änderst.",
         "contactSuggestLabel": "Kontakt",
         "contactSuggestValue": "Ein Kontakt heißt genauso, ist aber nicht verknüpft.",
         "linkContact": "Verknüpfen",
@@ -5442,6 +5446,7 @@
             "deleteConfirmDetail": "Damit sind auch alle bestätigten Einnahmen weg, und die Auswertung der Einnahmetreue rechnet ohne sie weiter. Wiederherstellen lässt sich davon nichts.",
             "doseSaved": "Eintrag aktualisiert.",
             "doseError": "Eintrag konnte nicht gespeichert werden.",
+            "endDateInvalid": "Gib ein gültiges Datum ein oder lass das Feld leer.",
             "nameRequired": "Name ist erforderlich.",
             "noMeds": "Noch keine Medikamente.",
             "logTitle": "Einnahmeprotokoll",
@@ -5461,11 +5466,13 @@
                 "notStarted": "Noch keine Einnahme protokolliert"
             },
             "status": {
+                "missed": "Verpasst",
                 "taken": "Genommen",
                 "skipped": "Übersprungen",
                 "pending": "Offen"
             },
             "badge": {
+                "ended": "Beendet",
                 "prn": "Bei Bedarf",
                 "inactive": "Inaktiv"
             },
@@ -5475,6 +5482,8 @@
                 "out": "Leer"
             },
             "field": {
+                "endDate": "Einnehmen bis",
+                "endDateHint": "Der letzte Tag der Einnahme. Danach keine Dosen und keine Erinnerungen mehr.",
                 "name": "Name",
                 "dosageText": "Dosis",
                 "form": "Form",
@@ -5516,6 +5525,8 @@
             },
             "allTitle": "Alle Medikamente",
             "log": {
+                "showOlder": "Ältere Einträge anzeigen",
+                "empty": "Noch keine Einträge.",
                 "correct": "Eintrag korrigieren: {{medication}}, {{time}}",
                 "editTitle": "Eintrag korrigieren",
                 "statusLabel": "Status",
@@ -6410,6 +6421,10 @@
         "ledgerLateDecayInsteadOf": "statt {{count}}",
         "ledgerTaskReopenedNamed": "Wieder geöffnet: {{task}}",
         "progressLabel": "Fortschritt zur nächsten Belohnung",
+        "goalSelectLabel": "Sparen auf",
+        "goalAutomatic": "Nächste Belohnung (automatisch)",
+        "goalReady": "Genug für „{{reward}}“",
+        "goalProgressLabel": "Fortschritt zum Sparziel",
         "noRewardsYet": "Noch keine Prämien angelegt",
         "redeem": "Einlösen",
         "confirmRedeem": "Einlösen",

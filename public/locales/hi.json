@@ -1291,6 +1291,7 @@
         "localCalendarDeleteDetail": "इस कैलेंडर के इवेंट डिफ़ॉल्ट कैलेंडर में चले जाएंगे, और इसका एक्सपोर्ट लिंक काम करना बंद कर देगा.",
         "localCalendarDeleteDetailIcloud": "इस कैलेंडर के इवेंट डिफ़ॉल्ट कैलेंडर में चले जाएंगे और उसके बाद Apple कैलेंडर के ज़रिए iCloud पर अपलोड होंगे। इसका एक्सपोर्ट लिंक काम करना बंद कर देगा।",
         "localCalendarDeleteEventsLabel": "इवेंट भी हटाएं",
+        "localCalendarDeleteKeptHint": "जिन इवेंट को हटाने की आपको अनुमति नहीं है, वे इसके बजाय डिफ़ॉल्ट कैलेंडर में चले जाते हैं।",
         "localCalendarDeleteMoveLabel": "उन्हें यहां ले जाएं",
         "localCalendarDeleteExportNote": "इसका एक्सपोर्ट लिंक काम करना बंद कर देगा।",
         "localCalendarDeleteIcloudHint": "डिफ़ॉल्ट कैलेंडर में ले जाए गए इवेंट Apple Calendar के ज़रिए iCloud पर भी अपलोड होते हैं।",
@@ -1972,6 +1973,7 @@
         "responsibleHint": "इस प्रविष्टि की देखभाल कौन करता है। इससे पैसा नहीं चलता - हिसाब बराबर करने के लिए साझा खर्च हैं।",
         "responsibleFilterTo": "केवल {{name}} की प्रविष्टियां",
         "clearResponsibleFilter": "जिम्मेदार फ़िल्टर हटाएं",
+        "groupByDay": "दिन के अनुसार",
         "groupByResponsible": "जिम्मेदार के अनुसार",
         "responsibleNobody": "कोई नहीं",
         "handoverToSplit": "साझा खर्च में ले जाएं",
@@ -2343,7 +2345,7 @@
         "apiTokenNeverExpires": "कोई समाप्ति तिथि नहीं",
         "apiTokenLastUsed": "अंतिम उपयोग",
         "apiTokenNeverUsed": "कभी उपयोग नहीं हुआ",
-        "apiTokenScopeHint": "चुनें कि टोकन क्या पढ़ या बदल सकता है. बंद होने पर वह सब कुछ कर सकता है जो चुना गया व्यक्ति कर सकता है.",
+        "apiTokenScopeHint": "चुनें कि टोकन क्या पढ़ या बदल सकता है. तब केवल व्यवस्थापकों के लिए आरक्षित सेटिंग्स उसके लिए बंद रहती हैं. बंद होने पर वह सब कुछ कर सकता है जो चुना गया व्यक्ति कर सकता है.",
         "apiTokenScopeFull": "पूर्ण पहुँच (कोई सीमा नहीं)",
         "apiTokenScopeLimit": "चयनित मॉड्यूल तक सीमित करें",
         "apiTokenScopeRead": "पढ़ें",
@@ -2922,6 +2924,7 @@
         "holidaySyncBtn": "अभी सिंक करें",
         "holidaySynced": "अवकाश सिंक हो गए।",
         "holidaySyncError": "सिंक विफल रहा।",
+        "holidaySyncIncomplete": "सभी अवकाश लोड नहीं हो सके। बाद में अपने आप फिर से कोशिश की जाएगी।",
         "holidayLastSync": "अंतिम सिंक: {{date}}",
         "holidayNeverSynced": "अभी तक सिंक नहीं हुआ",
         "holidayCountryRequired": "कृपया पहले एक देश चुनें।",
@@ -4003,6 +4006,7 @@
         "contactLinkLabel": "संपर्क से जोड़ें",
         "contactLinkNone": "कोई नहीं",
         "contactLinkHint": "तब दोनों प्रविष्टियाँ एक-दूसरे तक ले जाती हैं। तारीख अलग रहती है।",
+        "contactLinkHintFollows": "जब तक आप तारीख यहाँ नहीं बदलते, वह संपर्क के अनुसार रहती है।",
         "contactSuggestLabel": "संपर्क",
         "contactSuggestValue": "इसी नाम का एक संपर्क है, पर जुड़ा नहीं है।",
         "linkContact": "जोड़ें",
@@ -5442,6 +5446,7 @@
             "deleteConfirmDetail": "सभी पुष्ट खुराकें भी चली जाती हैं, और नियमितता की गणना आगे उनके बिना होगी। इनमें से कुछ भी वापस नहीं लाया जा सकता।",
             "doseSaved": "प्रविष्टि अपडेट की गई।",
             "doseError": "प्रविष्टि सहेजी नहीं जा सकी।",
+            "endDateInvalid": "मान्य तारीख डालें या खाली छोड़ें।",
             "nameRequired": "नाम आवश्यक है।",
             "noMeds": "अभी तक कोई दवा नहीं।",
             "logTitle": "सेवन लॉग",
@@ -5461,11 +5466,13 @@
                 "notStarted": "अभी तक कोई खुराक दर्ज नहीं"
             },
             "status": {
+                "missed": "छूट गई",
                 "taken": "ली गई",
                 "skipped": "छोड़ी गई",
                 "pending": "लंबित"
             },
             "badge": {
+                "ended": "समाप्त",
                 "prn": "आवश्यकता पड़ने पर",
                 "inactive": "निष्क्रिय"
             },
@@ -5475,6 +5482,8 @@
                 "out": "खत्म"
             },
             "field": {
+                "endDate": "कब तक लें",
+                "endDateHint": "दवा लेने का आखिरी दिन। उसके बाद कोई खुराक या रिमाइंडर नहीं।",
                 "name": "नाम",
                 "dosageText": "खुराक",
                 "form": "रूप",
@@ -5516,6 +5525,8 @@
             },
             "allTitle": "सभी दवाइयाँ",
             "log": {
+                "showOlder": "पुरानी प्रविष्टियाँ दिखाएँ",
+                "empty": "अभी कोई प्रविष्टि नहीं है।",
                 "correct": "प्रविष्टि सुधारें: {{medication}}, {{time}}",
                 "editTitle": "प्रविष्टि सुधारें",
                 "statusLabel": "स्थिति",
@@ -6410,6 +6421,10 @@
         "ledgerLateDecayInsteadOf": "{{count}} के बजाय",
         "ledgerTaskReopenedNamed": "फिर से खोला गया: {{task}}",
         "progressLabel": "अगले इनाम की ओर प्रगति",
+        "goalSelectLabel": "किसके लिए बचत",
+        "goalAutomatic": "अगला इनाम (अपने-आप)",
+        "goalReady": "«{{reward}}» के लिए काफ़ी",
+        "goalProgressLabel": "लक्ष्य की ओर प्रगति",
         "noRewardsYet": "अभी कोई इनाम नहीं",
         "redeem": "भुनाएँ",
         "confirmRedeem": "भुनाएँ",

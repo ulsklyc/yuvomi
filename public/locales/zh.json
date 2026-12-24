@@ -1290,6 +1290,7 @@
         "localCalendarDeleteDetail": "此日历中的事件将移至默认日历，其导出链接也将停止工作。",
         "localCalendarDeleteDetailIcloud": "此日历中的事件将移至默认日历，随后通过 Apple 日历上传到 iCloud。其导出链接也将停止工作。",
         "localCalendarDeleteEventsLabel": "同时删除这些事件",
+        "localCalendarDeleteKeptHint": "您无权删除的事件将改为移至默认日历。",
         "localCalendarDeleteMoveLabel": "移动到",
         "localCalendarDeleteExportNote": "其导出链接将停止工作。",
         "localCalendarDeleteIcloudHint": "移动到默认日历的事件也会通过 Apple Calendar上传到 iCloud。",
@@ -1972,6 +1973,7 @@
         "responsibleHint": "由谁负责这笔记录。不会转移金钱，结算请使用共享支出。",
         "responsibleFilterTo": "仅显示 {{name}} 的记录",
         "clearResponsibleFilter": "清除负责人筛选",
+        "groupByDay": "按日期",
         "groupByResponsible": "按负责人",
         "responsibleNobody": "无负责人",
         "handoverToSplit": "转入共享支出",
@@ -2343,7 +2345,7 @@
         "apiTokenNeverExpires": "不过期",
         "apiTokenLastUsed": "上次使用",
         "apiTokenNeverUsed": "从未使用",
-        "apiTokenScopeHint": "选择令牌可以读取或更改的内容。关闭后，它可以做所选的人能做的一切。",
+        "apiTokenScopeHint": "选择令牌可以读取或更改的内容。此时，仅限管理员的设置仍不对它开放。关闭后，它可以做所选的人能做的一切。",
         "apiTokenScopeFull": "完全访问（不限制）",
         "apiTokenScopeLimit": "限制为所选模块",
         "apiTokenScopeRead": "读取",
@@ -2922,6 +2924,7 @@
         "holidaySyncBtn": "立即同步",
         "holidaySynced": "节假日已同步。",
         "holidaySyncError": "同步失败。",
+        "holidaySyncIncomplete": "部分节假日无法加载。稍后会自动重试。",
         "holidayLastSync": "上次同步：{{date}}",
         "holidayNeverSynced": "尚未同步",
         "holidayCountryRequired": "请先选择一个国家/地区。",
@@ -4003,6 +4006,7 @@
         "contactLinkLabel": "关联联系人",
         "contactLinkNone": "无",
         "contactLinkHint": "两个条目将可以互相跳转。日期仍各自独立。",
+        "contactLinkHintFollows": "在你于此处修改之前，日期会随联系人更新。",
         "contactSuggestLabel": "联系人",
         "contactSuggestValue": "有一位同名联系人，但尚未关联。",
         "linkContact": "关联",
@@ -5442,6 +5446,7 @@
             "deleteConfirmDetail": "所有已确认的服药记录也会一并消失，依从性统计今后将不再计入这些数据。这些内容都无法恢复。",
             "doseSaved": "记录已更新。",
             "doseError": "无法保存记录。",
+            "endDateInvalid": "请输入有效日期或留空。",
             "nameRequired": "名称为必填项。",
             "noMeds": "暂无药物。",
             "logTitle": "服药记录",
@@ -5461,11 +5466,13 @@
                 "notStarted": "尚未记录任何服药"
             },
             "status": {
+                "missed": "漏服",
                 "taken": "已服用",
                 "skipped": "已跳过",
                 "pending": "待处理"
             },
             "badge": {
+                "ended": "已结束",
                 "prn": "按需",
                 "inactive": "已停用"
             },
@@ -5475,6 +5482,8 @@
                 "out": "已用完"
             },
             "field": {
+                "endDate": "服用至",
+                "endDateHint": "最后一天服用的日期。之后不再有剂量或提醒。",
                 "name": "名称",
                 "dosageText": "剂量",
                 "form": "剂型",
@@ -5516,6 +5525,8 @@
             },
             "allTitle": "所有药物",
             "log": {
+                "showOlder": "显示更早的记录",
+                "empty": "暂无记录。",
                 "correct": "更正记录：{{medication}}，{{time}}",
                 "editTitle": "更正记录",
                 "statusLabel": "状态",
@@ -6410,6 +6421,10 @@
         "ledgerLateDecayInsteadOf": "而非 {{count}}",
         "ledgerTaskReopenedNamed": "已重新打开：{{task}}",
         "progressLabel": "距下一个奖励的进度",
+        "goalSelectLabel": "正在攒分换",
+        "goalAutomatic": "下一个奖励（自动）",
+        "goalReady": "已足够兑换“{{reward}}”",
+        "goalProgressLabel": "距目标的进度",
         "noRewardsYet": "暂无奖品",
         "redeem": "兑换",
         "confirmRedeem": "兑换",

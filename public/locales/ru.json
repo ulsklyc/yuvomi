@@ -1453,6 +1453,7 @@
         "localCalendarDeleteDetail": "События этого календаря будут перенесены в календарь по умолчанию, а его ссылка экспорта перестанет работать.",
         "localCalendarDeleteDetailIcloud": "События этого календаря будут перенесены в календарь по умолчанию, а затем загружены в iCloud через Apple Calendar. Его ссылка экспорта перестанет работать.",
         "localCalendarDeleteEventsLabel": "Удалить события тоже",
+        "localCalendarDeleteKeptHint": "События, которые вам нельзя удалять, будут перенесены в календарь по умолчанию.",
         "localCalendarDeleteMoveLabel": "Перенести их в",
         "localCalendarDeleteExportNote": "Ссылка для экспорта перестанет работать.",
         "localCalendarDeleteIcloudHint": "События, перенесённые в календарь по умолчанию, также загружаются в iCloud через Apple Calendar.",
@@ -2148,6 +2149,7 @@
         "responsibleHint": "Кто занимается этой записью. Деньги не перемещаются - для расчётов есть общие расходы.",
         "responsibleFilterTo": "Только записи: {{name}}",
         "clearResponsibleFilter": "Сбросить фильтр по ответственному",
+        "groupByDay": "По дням",
         "groupByResponsible": "По ответственному",
         "responsibleNobody": "Никто",
         "handoverToSplit": "Перенести в общие расходы",
@@ -2523,7 +2525,7 @@
         "apiTokenNeverExpires": "Без срока действия",
         "apiTokenLastUsed": "Последнее использование",
         "apiTokenNeverUsed": "Ни разу не использован",
-        "apiTokenScopeHint": "Выберите, что токен может читать или изменять. Если выключено, он может всё, что может выбранный человек.",
+        "apiTokenScopeHint": "Выберите, что токен может читать или изменять. Настройки, доступные только администраторам, при этом остаются для него закрытыми. Если выключено, он может всё, что может выбранный человек.",
         "apiTokenScopeFull": "Полный доступ (без ограничений)",
         "apiTokenScopeLimit": "Ограничить выбранными модулями",
         "apiTokenScopeRead": "Чтение",
@@ -3124,6 +3126,7 @@
         "holidaySyncBtn": "Синхронизировать сейчас",
         "holidaySynced": "Праздники синхронизированы.",
         "holidaySyncError": "Ошибка синхронизации.",
+        "holidaySyncIncomplete": "Не удалось загрузить все праздники. Позже попытка повторится автоматически.",
         "holidayLastSync": "Последняя синхронизация: {{date}}",
         "holidayNeverSynced": "Ещё не синхронизировано",
         "holidayCountryRequired": "Сначала выберите страну.",
@@ -4235,6 +4238,7 @@
         "contactLinkLabel": "Связать с контактом",
         "contactLinkNone": "Нет",
         "contactLinkHint": "Тогда обе записи будут вести друг к другу. Дата остаётся отдельной.",
+        "contactLinkHintFollows": "Дата следует за контактом, пока вы не измените её здесь.",
         "contactSuggestLabel": "Контакт",
         "contactSuggestValue": "Контакт с таким же именем не связан.",
         "linkContact": "Связать",
@@ -5712,6 +5716,7 @@
             "deleteConfirmDetail": "Пропадут и все подтверждённые приёмы, а приверженность будет считаться уже без них. Ничего из этого восстановить нельзя.",
             "doseSaved": "Запись обновлена.",
             "doseError": "Не удалось сохранить запись.",
+            "endDateInvalid": "Введите корректную дату или оставьте поле пустым.",
             "nameRequired": "Название обязательно.",
             "noMeds": "Пока нет лекарств.",
             "logTitle": "Журнал приёма",
@@ -5731,11 +5736,13 @@
                 "notStarted": "Приём ещё не отмечен"
             },
             "status": {
+                "missed": "Упущено",
                 "taken": "Принято",
                 "skipped": "Пропущено",
                 "pending": "Ожидает"
             },
             "badge": {
+                "ended": "Завершено",
                 "prn": "По потребности",
                 "inactive": "Неактивно"
             },
@@ -5745,6 +5752,8 @@
                 "out": "Закончилось"
             },
             "field": {
+                "endDate": "Принимать до",
+                "endDateHint": "Последний день приёма. После него нет доз и напоминаний.",
                 "name": "Название",
                 "dosageText": "Доза",
                 "form": "Форма",
@@ -5786,6 +5795,8 @@
             },
             "allTitle": "Все лекарства",
             "log": {
+                "showOlder": "Показать более ранние записи",
+                "empty": "Записей пока нет.",
                 "correct": "Исправить запись: {{medication}}, {{time}}",
                 "editTitle": "Исправить запись",
                 "statusLabel": "Статус",
@@ -6706,6 +6717,10 @@
         "ledgerLateDecayNote_many": "{{count}} дней просрочки",
         "ledgerTaskReopenedNamed": "Снова открыта: {{task}}",
         "progressLabel": "Прогресс к следующей награде",
+        "goalSelectLabel": "Коплю на",
+        "goalAutomatic": "Следующая награда (автоматически)",
+        "goalReady": "Хватает на «{{reward}}»",
+        "goalProgressLabel": "Прогресс к цели",
         "noRewardsYet": "Наград пока нет",
         "redeem": "Обменять",
         "confirmRedeem": "Обменять",

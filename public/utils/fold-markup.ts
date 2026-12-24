@@ -1,7 +1,7 @@
 /**
  * Module: the two folds of a form as lit-html templates
  * Purpose: `advancedSection()` (components/modal.js) and `hintFoldHtml()`
- *          (utils/hint-fold.js) take their inside as a finished markup string.
+ *          (utils/hint-fold.ts) take their inside as a finished markup string.
  *          A dialog drawn with lit-html builds that inside as a template, and
  *          a string of its own would bring back the escaping these templates
  *          took away. These two draw the same markup with a template inside.

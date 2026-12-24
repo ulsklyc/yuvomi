@@ -432,7 +432,7 @@ export function getUpcomingEvents(d, {
  * Verglichen werden ZEITPUNKTE in der Haushaltszone, wie in getUpcomingEvents:
  * in start_datetime liegen zonenlose Wanduhrzeit und Instants nebeneinander.
  * Welcher TAG ein Termin im Streifen ist, entscheidet der Browser in seiner
- * Anzeigezone (public/utils/week-strip.js); der Aufrufer gibt deshalb ein
+ * Anzeigezone (public/utils/week-strip.ts); der Aufrufer gibt deshalb ein
  * Fenster mit einem Tag Rand je Seite an, damit ein Geraet ohne gesetzte
  * Haushaltszone an den Raendern nichts verliert. Geklammert wird dort.
  *

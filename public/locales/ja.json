@@ -1290,6 +1290,7 @@
         "localCalendarDeleteDetail": "このカレンダーの予定は既定のカレンダーへ移動し、エクスポートリンクは使えなくなります。",
         "localCalendarDeleteDetailIcloud": "このカレンダーの予定は既定のカレンダーへ移動し、その後 Apple カレンダー経由で iCloud にアップロードされます。エクスポートリンクは使えなくなります。",
         "localCalendarDeleteEventsLabel": "イベントも削除する",
+        "localCalendarDeleteKeptHint": "削除する権限のない予定は、代わりに既定のカレンダーへ移動します。",
         "localCalendarDeleteMoveLabel": "移動先",
         "localCalendarDeleteExportNote": "そのエクスポートリンクは機能しなくなります。",
         "localCalendarDeleteIcloudHint": "既定のカレンダーに移動した予定は、Apple Calendar を通じてiCloudにもアップロードされます。",
@@ -1972,6 +1973,7 @@
         "responsibleHint": "この記録を担当する人。お金は動きません。精算は共有支出で行います。",
         "responsibleFilterTo": "{{name}} の記録のみ",
         "clearResponsibleFilter": "担当フィルターを解除",
+        "groupByDay": "日ごと",
         "groupByResponsible": "担当ごと",
         "responsibleNobody": "担当なし",
         "handoverToSplit": "共有支出に移す",
@@ -2343,7 +2345,7 @@
         "apiTokenNeverExpires": "有効期限なし",
         "apiTokenLastUsed": "最終使用",
         "apiTokenNeverUsed": "未使用",
-        "apiTokenScopeHint": "トークンが読み取り・変更できる範囲を選びます。オフにすると、選んだ人ができることをすべて行えます。",
+        "apiTokenScopeHint": "トークンが読み取り・変更できる範囲を選びます。その場合、管理者専用の設定は利用できません。オフにすると、選んだ人ができることをすべて行えます。",
         "apiTokenScopeFull": "フルアクセス（制限なし）",
         "apiTokenScopeLimit": "選択したモジュールに制限",
         "apiTokenScopeRead": "読み取り",
@@ -2922,6 +2924,7 @@
         "holidaySyncBtn": "今すぐ同期",
         "holidaySynced": "祝日を同期しました。",
         "holidaySyncError": "同期に失敗しました。",
+        "holidaySyncIncomplete": "一部の祝日を読み込めませんでした。後ほど自動的に再試行します。",
         "holidayLastSync": "最終同期: {{date}}",
         "holidayNeverSynced": "まだ同期されていません",
         "holidayCountryRequired": "最初に国を選択してください。",
@@ -4003,6 +4006,7 @@
         "contactLinkLabel": "連絡先とリンク",
         "contactLinkNone": "なし",
         "contactLinkHint": "2つの項目が互いにたどれるようになります。日付は別々のままです。",
+        "contactLinkHintFollows": "ここで変更するまで、日付は連絡先に合わせて更新されます。",
         "contactSuggestLabel": "連絡先",
         "contactSuggestValue": "同じ名前の連絡先がありますが、リンクされていません。",
         "linkContact": "リンク",
@@ -5442,6 +5446,7 @@
             "deleteConfirmDetail": "確認済みの服用記録もすべて消え、服薬遵守の集計は今後それらを含めずに計算されます。いずれも復元できません。",
             "doseSaved": "記録を更新しました。",
             "doseError": "記録を保存できませんでした。",
+            "endDateInvalid": "有効な日付を入力するか、空欄にしてください。",
             "nameRequired": "名前は必須です。",
             "noMeds": "薬はまだありません。",
             "logTitle": "服用記録",
@@ -5461,11 +5466,13 @@
                 "notStarted": "服用の記録はまだありません"
             },
             "status": {
+                "missed": "飲み忘れ",
                 "taken": "服用済み",
                 "skipped": "スキップ済み",
                 "pending": "未対応"
             },
             "badge": {
+                "ended": "終了",
                 "prn": "必要時",
                 "inactive": "無効"
             },
@@ -5475,6 +5482,8 @@
                 "out": "残りなし"
             },
             "field": {
+                "endDate": "服用終了日",
+                "endDateHint": "服用する最後の日です。それ以降は服用予定もリマインダーもありません。",
                 "name": "名前",
                 "dosageText": "用量",
                 "form": "剤形",
@@ -5516,6 +5525,8 @@
             },
             "allTitle": "すべての薬",
             "log": {
+                "showOlder": "以前の記録を表示",
+                "empty": "まだ記録はありません。",
                 "correct": "記録を修正: {{medication}}, {{time}}",
                 "editTitle": "記録を修正",
                 "statusLabel": "状態",
@@ -6410,6 +6421,10 @@
         "ledgerLateDecayInsteadOf": "{{count}} の代わりに",
         "ledgerTaskReopenedNamed": "再開: {{task}}",
         "progressLabel": "次のごほうびへの進捗",
+        "goalSelectLabel": "ためる目標",
+        "goalAutomatic": "次のごほうび（自動）",
+        "goalReady": "「{{reward}}」に届きました",
+        "goalProgressLabel": "目標への進捗",
         "noRewardsYet": "景品はまだありません",
         "redeem": "交換",
         "confirmRedeem": "交換",

@@ -87,7 +87,7 @@ router.get('/google/auth', requireAdmin, refuseWhileRestoring, validateRequest()
  * OAuth-Callback von Google. Tauscht Code gegen Tokens und startet initialen Sync.
  * Query: ?code=...
  */
-router.get('/google/callback', refuseWhileRestoring, validateRequest(), async (req, res) => {
+router.get('/google/callback', requireAdmin, refuseWhileRestoring, validateRequest(), async (req, res) => {
   try {
     const { code, error, state } = req.query;
     if (error) return res.redirect('/settings?sync_error=google');

@@ -1291,6 +1291,7 @@
         "localCalendarDeleteDetail": "Les événements de ce calendrier seront déplacés vers le calendrier par défaut, et son lien d’export cessera de fonctionner.",
         "localCalendarDeleteDetailIcloud": "Les événements de ce calendrier seront déplacés vers le calendrier par défaut, puis envoyés vers iCloud via Apple Calendar. Son lien d’export cessera de fonctionner.",
         "localCalendarDeleteEventsLabel": "Supprimer aussi les événements",
+        "localCalendarDeleteKeptHint": "Les événements que vous n'êtes pas autorisé à supprimer sont déplacés vers le calendrier par défaut.",
         "localCalendarDeleteMoveLabel": "Les déplacer vers",
         "localCalendarDeleteExportNote": "Son lien d'export ne fonctionnera plus.",
         "localCalendarDeleteIcloudHint": "Les événements déplacés vers le calendrier par défaut sont également téléchargés sur iCloud via Apple Calendar.",
@@ -1972,6 +1973,7 @@
         "responsibleHint": "Qui s'occupe de cette écriture. N'entraîne aucun mouvement d'argent - utilisez les dépenses partagées pour régler.",
         "responsibleFilterTo": "Uniquement les écritures de {{name}}",
         "clearResponsibleFilter": "Effacer le filtre responsable",
+        "groupByDay": "Par jour",
         "groupByResponsible": "Par responsable",
         "responsibleNobody": "Personne",
         "handoverToSplit": "Basculer vers les dépenses partagées",
@@ -2343,7 +2345,7 @@
         "apiTokenNeverExpires": "Sans expiration",
         "apiTokenLastUsed": "Dernière utilisation",
         "apiTokenNeverUsed": "Jamais utilisé",
-        "apiTokenScopeHint": "Choisissez ce que le jeton peut lire ou modifier. Désactivé, il peut faire tout ce que peut la personne sélectionnée.",
+        "apiTokenScopeHint": "Choisissez ce que le jeton peut lire ou modifier. Les paramètres réservés aux administrateurs lui restent alors fermés. Désactivé, il peut faire tout ce que peut la personne sélectionnée.",
         "apiTokenScopeFull": "Accès complet (sans restriction)",
         "apiTokenScopeLimit": "Limiter aux modules sélectionnés",
         "apiTokenScopeRead": "Lecture",
@@ -2922,6 +2924,7 @@
         "holidaySyncBtn": "Synchroniser maintenant",
         "holidaySynced": "Jours fériés synchronisés.",
         "holidaySyncError": "Échec de la synchronisation.",
+        "holidaySyncIncomplete": "Certains jours fériés n’ont pas pu être chargés. Une nouvelle tentative aura lieu automatiquement plus tard.",
         "holidayLastSync": "Dernière synchro : {{date}}",
         "holidayNeverSynced": "Pas encore synchronisé",
         "holidayCountryRequired": "Veuillez d’abord sélectionner un pays.",
@@ -4003,6 +4006,7 @@
         "contactLinkLabel": "Lier à un contact",
         "contactLinkNone": "Aucun",
         "contactLinkHint": "Les deux fiches renvoient alors l’une à l’autre. La date reste distincte.",
+        "contactLinkHintFollows": "La date suit le contact jusqu’à ce que vous la modifiiez ici.",
         "contactSuggestLabel": "Contact",
         "contactSuggestValue": "Un contact porte le même nom, mais n’est pas lié.",
         "linkContact": "Lier",
@@ -5442,6 +5446,7 @@
             "deleteConfirmDetail": "Toutes les prises confirmées disparaissent aussi, et le suivi de l'observance sera calculé sans elles. Rien de tout cela ne peut être récupéré.",
             "doseSaved": "Entrée mise à jour.",
             "doseError": "Impossible d'enregistrer l'entrée.",
+            "endDateInvalid": "Saisissez une date valide ou laissez le champ vide.",
             "nameRequired": "Le nom est obligatoire.",
             "noMeds": "Aucun médicament pour l'instant.",
             "logTitle": "Journal des prises",
@@ -5461,11 +5466,13 @@
                 "notStarted": "Aucune prise enregistrée pour l’instant"
             },
             "status": {
+                "missed": "Manqué",
                 "taken": "Pris",
                 "skipped": "Ignoré",
                 "pending": "En attente"
             },
             "badge": {
+                "ended": "Terminé",
                 "prn": "Au besoin",
                 "inactive": "Inactif"
             },
@@ -5475,6 +5482,8 @@
                 "out": "Épuisé"
             },
             "field": {
+                "endDate": "À prendre jusqu’au",
+                "endDateHint": "Le dernier jour de prise. Ensuite, plus de doses ni de rappels.",
                 "name": "Nom",
                 "dosageText": "Dose",
                 "form": "Forme",
@@ -5516,6 +5525,8 @@
             },
             "allTitle": "Tous les médicaments",
             "log": {
+                "showOlder": "Afficher les entrées plus anciennes",
+                "empty": "Aucune entrée pour le moment.",
                 "correct": "Corriger l'entrée : {{medication}}, {{time}}",
                 "editTitle": "Corriger l'entrée",
                 "statusLabel": "Statut",
@@ -6410,6 +6421,10 @@
         "ledgerLateDecayInsteadOf": "au lieu de {{count}}",
         "ledgerTaskReopenedNamed": "Rouverte : {{task}}",
         "progressLabel": "Progression vers la prochaine récompense",
+        "goalSelectLabel": "J’économise pour",
+        "goalAutomatic": "Prochaine récompense (automatique)",
+        "goalReady": "Assez pour « {{reward}} »",
+        "goalProgressLabel": "Progression vers l’objectif",
         "noRewardsYet": "Aucune récompense pour le moment",
         "redeem": "Échanger",
         "confirmRedeem": "Échanger",

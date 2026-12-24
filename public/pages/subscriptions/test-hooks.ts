@@ -39,7 +39,7 @@ export const __test = {
   // #2152: die Zeilen des Verwalten-Dialogs (test:manager-endzone).
   metadataRows, persistMetaOrder,
   dueLabel,
-  // Phase 4, 2c: the twin of amountInputAttrs() (utils/amount-field.js), held by a parity test.
+  // Phase 4, 2c: the twin of amountInputAttrs() (utils/amount-field.ts), held by a parity test.
   amountInput,
   // Eine neue Instanz der Seite, wie ein render() sie anlegt.
   setContainerForTest: (target: HTMLElement) => { subsState.container = target; subsState.pageGeneration += 1; },

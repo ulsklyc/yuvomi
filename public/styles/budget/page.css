@@ -1,0 +1,531 @@
+/* Part of budget.css, which lists the parts in cascade order. */
+@layer pages {
+
+/* --------------------------------------------------------
+ * Modul-Akzent
+ * -------------------------------------------------------- */
+.budget-page { --module-accent: var(--module-budget); }
+
+/* --------------------------------------------------------
+ * Seiten-Layout
+ * -------------------------------------------------------- */
+.budget-page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  /* Full-bleed-Root (Issue #577): Content-Spalte über --page-inline-pad auf den
+   * direkten Kindern, damit das Chrome des Kopfes bis zur Shell-Kante läuft. */
+  overflow: hidden;
+  /* Der Freiraum für den FAB liegt nicht mehr hier: sieben Scroll-Regionen
+   * dieses Moduls trugen ihn als `padding-bottom: var(--budget-fab-clearance)`,
+   * einer eigenen Formel, die --nav-bottom-height nicht mitzählte und mobil
+   * deshalb zu klein war. Er kommt jetzt als Marge an .app-content
+   * (layout.css) und gilt damit bei jedem Scrollstand statt nur am Listenende. */
+}
+
+/* Inhaltsfläche unter der Monats-Nav.
+ *
+ * Trägt die Content-Spalte UND den Query-Container. Am full-bleed Root würden
+ * die @container budget-page-Breakpoints unten die volle Shell-Breite messen
+ * statt der Content-Spalte (Issue #577). Wie bei .notes-scroll misst der
+ * Container jetzt die echte Inhaltsbreite statt 2×Gutter zu viel; der
+ * 480px-Umschlag der Summenkarten greift dadurch minimal später. */
+#budget-body {
+  padding-inline: var(--page-inline-pad);
+  container: budget-page / inline-size;
+  /* Waagerecht gehoert der Kontakt dem Zeitraum-Wisch (utils/period-swipe.ts,
+   * auf den Reitern mit Monat), senkrecht dem Scrollen - dieselbe Abgrenzung
+   * wie `#cal-body`. `pinch-zoom` MUSS mit (#1276, test:mobile-scroll-layout). */
+  touch-action: pan-y pinch-zoom;
+}
+
+/* Split-Expenses und Abonnements bringen als eigenständige Gast-Routen ihr
+ * eigenes Seiten-Padding mit. Als Budget-Tab liegen sie bereits in der
+ * eingerückten Spalte von #budget-body — sonst summierten sich beide
+ * Einrückungen und der Tab-Inhalt stünde neben dem Kopf-Titel (Issue #577).
+ *
+ * Gilt für ALLES unterhalb von #budget-body: die Content-Spalte wird genau
+ * einmal pro Ahnenkette gesetzt, hier. Panels und Karten darunter setzen nur
+ * noch vertikale Abstände. */
+#budget-body .split-page,
+#budget-body .subscriptions-page {
+  padding-inline: 0;
+}
+
+.budget-tab-panel--split-expenses {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.budget-page--split-active #budget-prev,
+.budget-page--split-active #budget-next,
+.budget-page--loans-active #budget-prev,
+.budget-page--loans-active #budget-next {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .budget-page { height: 100%; }
+}
+
+/* --------------------------------------------------------
+ * Monat-Navigation — Struktur (Flex/Sticky/3px-Streifen) kommt aus
+ * .page-toolbar (Canonical Page Head). Mobiles Umbrechen über
+ * .page-toolbar--wrap: der Monats-Block (.budget-nav__month = Center-Slot)
+ * rutscht als Gruppe auf Zeile 2. Hier nur Budget-Spezifika.
+ * -------------------------------------------------------- */
+/* KEINE eigene Kopffläche. `.page-toolbar` steht auf --color-bg, dem
+ * Seitengrund; Budget trug hier als einziges Modul --color-surface und war
+ * damit der einzige weisse Modulkopf der App. Vor der kollabierenden
+ * Large-Title-Leiste fiel das kaum auf - seither steht die Titelzone am
+ * Scroll-Anfang nahtlos auf dem Grund, und die weisse Fläche zog eine Kante
+ * quer durch die eine Komponente, die alle 17 Module teilen. */
+
+/* Die Icon-Buttons (.btn) setzen display:flex und schlugen damit das UA-[hidden]
+ * am Stepper und am Kontexttext, die sich je Tab abloesen. Seit D13 haelt das
+ * die globale Regel in reset.css. */
+
+.budget-nav__label {
+  font-size: var(--text-base);
+  font-weight: var(--font-weight-semibold);
+  flex: 1;
+  text-align: center;
+}
+
+/* AB DER REGULAEREN BREITE WAECHST DAS LABEL NICHT MEHR MIT (R16,
+ * Gesamtpruefung). Seit das Modul die breite Bahn belegt, spreizte `flex: 1`
+ * die Pfeile ueber den ganzen Slot (1280: "<" bei x=365, ">" bei 1008, in der
+ * Statistik bei 1119) - der Weiter-Pfeil stand je Reiter woanders. Eine
+ * Mindestbreite haelt die Pfeile beim Blaettern durch die Monate an ihrem
+ * Platz; ein laengerer Wochenbereich darf sie ueberschreiten. */
+@media (min-width: 768px) {
+  .budget-nav__label {
+    flex: 0 0 auto;
+    min-inline-size: calc(var(--space-12) * 3);
+  }
+}
+
+/* Aktion, keine Selektion: bewusst Outline-Grammatik statt getönter Pille, damit
+ * „Aktuell" neben der aktiven Tab-Pille nicht wie eine zweite Auswahl aussieht.
+ * Das IST .btn--secondary - die Regel stand hier einmal handkopiert, mit dem
+ * einen Unterschied, der sie zum Verstoss machte: --radius-sm statt der Kapsel
+ * (Finish-Review Runde 4, Befund 4). Jetzt trägt das Markup .btn.btn--secondary
+ * und hier steht nur noch die Verdichtung für den Kopf-Slot.
+ *
+ * DIE FARBZEILE IST 2026-08-10 ENTFALLEN. Sie setzte `--module-accent` und
+ * faerbte den Knopf damit teal - eine geteilte Variante, unter einem eigenen
+ * Klassennamen umgefaerbt, also genau die Bauart, an der die Eine-Buttonform-
+ * Regel schon einmal blind war. Der Knopf nimmt jetzt die Farbe seiner
+ * Variante, und die ist die Stimme (Eine-Stimme-Regel). */
+/* Nur breit: unter 1024px legt layout.css den Knopf zwischen die Pfeile des
+ * Steppers und nimmt ihm das Polster (`.page-toolbar--period-inline >
+ * .page-toolbar__center > .period-stepper__reset`). Aus `@layer legacy`
+ * gewann jene Regel ueber die Spezifitaet; aus `@layer pages` gewaenne diese
+ * hier - deshalb steht sie in derselben Grenze wie dort (Budget PR 2c). */
+@media (min-width: 1024px) {
+  .budget-nav__today {
+    padding: var(--space-1) var(--space-3);
+  }
+}
+
+/* Kontexttext für Tabs ohne Zeitbezug: hält den Kopf-Slot besetzt, ohne sich als
+ * Bedienelement anzubieten. Bewusst leiser als das Monatslabel - er beantwortet
+ * eine Frage („welcher Zeitraum gilt hier?"), er stellt keine. */
+/* AM DESKTOP STEHT DIE NOTIZ, WO DER MONAT BEGINNT (R22, D9): mittig im
+ * 780px-Slot stand "Alle Darlehen" frei zwischen Titel und Kopfpille (1280:
+ * x 700), weit weg vom Ort des Monats (Pfeil bei x 365). Sie beginnt jetzt am
+ * Anfang des Slots - neben dem Titel, wie der Stepper. Schmal steht sie am
+ * Zeilenende (unten). */
+.budget-nav__note {
+  flex: 1;
+  text-align: start;
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+/* Ohne Stepper trägt der Slot nur diesen Text und schrumpfte auf dessen Breite -
+ * der Kontext klebte dann am Titel, statt dort zu stehen, wo auf den anderen
+ * Tabs der Monat steht. `:has()` fragt den Zustand ab, statt eine zweite Klasse
+ * zu verlangen, die das JS synchron halten müsste. */
+.budget-nav__month:has(.budget-nav__note:not([hidden])) {
+  flex: 1 1 0;
+}
+
+/* Der neue Reiter blendet ein: seit R16 ueber swapContent()
+ * (utils/content-swap.ts) am Traeger `#budget-body`, wie in jedem Modul - die
+ * eigene Klasse `.budget-tab-panel--entering` ist entfallen. */
+
+/* DER KOPF SPRINGT NICHT (Re-Critique 2026-09-28, A5 P2-9). Die Notiz ist 21px
+ * hoch, der Stepper 48px: mobil sprang die Tab-Leiste darunter beim Wechsel
+ * zwischen Monats- und Notiz-Reitern um 27px (Kopf 162 <-> 135px). Der Slot
+ * haelt die Stepper-Hoehe, gleich was er traegt; die Notiz steht mittig. */
+.budget-nav__month {
+  min-block-size: var(--target-base);
+  align-items: center;
+}
+
+/* DER BEREICH DER STATISTIK AM WERT DES STEPPERS (Critique R24
+ * G4-Budget-P2-5; budget.js statsRangeMenu): "Oktober 2026 | Monat ⌄" - die
+ * Wahl steht unmittelbar hinter dem Zeitraum, den sie aufloest, als ruhiger
+ * Knopf in Kopfhoehe. */
+.budget-nav__range {
+  display: inline-flex;
+  align-items: center;
+  margin-inline-start: var(--space-2);
+}
+
+.budget-nav__range-trigger {
+  gap: var(--space-1);
+}
+
+/* Je Breite EIN Ausloeser: ab 640px im Kopf, darunter als erste Zeile der
+ * Statistik (die Kopfzeile traegt dort Titel und Stepper). */
+.budget-stats__resolution {
+  display: none;
+}
+
+@media (max-width: 639px) {
+  .budget-nav__range {
+    margin-inline-start: 0;
+  }
+
+  .budget-nav__range-trigger:not(.budget-stats__resolution-trigger) {
+    display: none;
+  }
+
+  .budget-stats__resolution {
+    display: flex;
+    justify-content: flex-end;
+    margin-block-end: var(--space-2);
+  }
+}
+
+/* MOBIL TEILEN SICH TITEL UND ZEITRAUM EINE ZEILE (R16, layout.css
+ * `.page-toolbar--period-inline`). Hier steht nur, was das Label und die Notiz
+ * dafuer hergeben:
+ *
+ * DAS LABEL HAT EINE FESTE BREITE, damit die Pfeile beim Blaettern stehen
+ * („Mai 2026" 71px, „Sept. 2026" 84px), und zeigt die Kurzform des Monats
+ * (`data-short`, budget.js updateLabel): neben „Budget" im Large Title
+ * bleiben ihm 96px, „September 2026" braucht 128. Der volle Text bleibt der
+ * Text des Elements - Schriftgroesse 0, die Kurzform ist reine Malerei
+ * (`/ ""`: kein zweiter Name fuer Screenreader). Ein Wochenbereich der
+ * Statistik bricht in zwei Zeilen; die Zeile haelt 48px.
+ *
+ * DIE NOTIZ der Reiter ohne Zeitraum steht am Zeilenende, wo sonst der
+ * Stepper steht, hoechstens zweizeilig - der Kopf bleibt auf allen sieben
+ * Reitern gleich hoch (A5 P2-9 gilt weiter, jetzt ohne eigene Zeile). */
+@media (max-width: 767px) {
+  .page-toolbar--period-inline .budget-nav__label {
+    flex: 0 0 auto;
+    inline-size: calc(var(--space-12) * 2);
+    font-size: 0;
+  }
+
+  .page-toolbar--period-inline .budget-nav__label::after {
+    content: attr(data-short);
+    content: attr(data-short) / "";
+    display: block;
+    font-size: var(--text-base);
+    line-height: var(--line-height-tight);
+    text-wrap: balance;
+  }
+
+}
+
+/* Bis 1023px (R19, Tablet): Titel und Zeitraum teilen die Zeile auch bei
+ * 834px (layout.css `--period-inline`), die Notiz der Reiter ohne Zeitraum
+ * steht am Zeilenende. Vorher mass der Kopf dort 170-174px in drei Zeilen. */
+@media (max-width: 1023px) {
+  /* DER SLOT BEHAELT DIE BREITE DES STEPPERS (R22, aus S2 gemessen). Mit
+   * `flex: 1 1 0` wuchs er fuer die Notiz auf die freie Zeile: mobil 192 ->
+   * 206px, am Tablet 240 -> 642px, und der Tausch Monat <-> Notiz schob den
+   * Slot beim Reiterwechsel (Layout-Shift 0,0005 mobil, 0,012 am Tablet).
+   * Jetzt ist er so breit wie Pfeil + Label + Pfeil; die Notiz bricht darin
+   * hoechstens zweizeilig um (unten). */
+  .page-toolbar.page-toolbar--period-inline.page-toolbar--wrap:not(.page-toolbar--in-group) > .budget-nav__month:has(.budget-nav__note:not([hidden])) {
+    flex: 0 0 auto;
+    inline-size: calc(var(--target-base) * 2 + var(--space-12) * 3);
+  }
+
+  .page-toolbar.page-toolbar--period-inline:not(.page-toolbar--in-group):has(.budget-nav__note:not([hidden])) > .page-toolbar__title {
+    flex: 0 1 auto;
+  }
+
+  .page-toolbar--period-inline .budget-nav__note:not([hidden]) {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    text-align: end;
+    line-height: var(--line-height-tight);
+  }
+
+  /* EINGEKLAPPT (R19): die Reiter teilen die Zeile mit dem Stepper. Eine
+   * Notiz statt Stepper ist eine Bildunterschrift - sie weicht, und die
+   * Leiste nimmt die ganze Zeile. Ebenso die Wippe "Mein Budget / Haushalt":
+   * oben kommt beides wieder. */
+  .page-toolbar.budget-nav.page-toolbar--capped.is-collapsed > .budget-scope {
+    display: none;
+  }
+
+  /* Eigene Regel: ein `:has()` in einer Selektorliste verwirft ohne
+   * `:has()`-Unterstuetzung die ganze Liste (F4.2). */
+  .page-toolbar.budget-nav.page-toolbar--capped.is-collapsed > .budget-nav__month:has(.budget-nav__note:not([hidden])) {
+    display: none;
+  }
+}
+
+/* Unter 768px ist das Label 96 statt 144px breit (oben) - der Notiz-Slot
+ * ebenso. Steht nach der Tablet-Regel: gleiche Spezifitaet, die Reihenfolge
+ * entscheidet. */
+@media (max-width: 767px) {
+  .page-toolbar.page-toolbar--period-inline.page-toolbar--wrap:not(.page-toolbar--in-group) > .budget-nav__month:has(.budget-nav__note:not([hidden])) {
+    inline-size: calc(var(--target-base) * 2 + var(--space-12) * 2);
+  }
+}
+
+/* DER ZEITRAUM BEKOMMT EINE EIGENE ZEILE, WENN DER TITEL NEBEN IHM NICHT GANZ
+ * STEHT (#2440, #2443; DESIGN.md, Kopfregel mobil). Neben dem 192px breiten
+ * Stepper bleiben dem Large Title Breite minus 264px: bei 360px 96px, und
+ * "Budget" braucht in Roboto 106, in SF Pro 112 - dort stand "Bud...". Der
+ * Titel bleibt gross (Ulas 2026-11-01, in keinem Modul ein kleinerer Titel),
+ * also weicht der Stepper: er steht in voller Breite unter dem Titel, die
+ * Pfeile an den Zeilenenden wie im Schichtplan, das Label mittig dazwischen.
+ *
+ * DER KOPF MISST, KEINE FESTE BREITE (#2443). #2440 schaltete per
+ * `@container (width < 390px)` um, gerechnet an de und en - ab 390px stand der
+ * Titel in elf Sprachen gekuerzt (es "Presupues..." noch bei 430px), und unter
+ * 390px wich der Stepper auch dort, wo ein kurzer Titel neben ihm passte (ja
+ * "家計"). Die Abfrage ist deshalb in diese Regel aufgegangen statt neben ihr
+ * zu bleiben: zwei Ausloeser fuer dieselbe Zeile waeren zwei Antworten auf
+ * eine Frage, und die feste Grenze waere nur noch die Naeherung der Messung.
+ * `budget-nav--period-own-row` setzt pages/budget/shell/fit.ts (watchHeadFit), gemessen
+ * am Titel in der EINEN Zeile, nicht am gezeigten Zustand - kein Hin und Her.
+ * Das Budget ist der einzige Traeger, der auf dem Telefon Titel und Stepper in
+ * einer Zeile fuehrt: der Schichtplan tut das erst ab 768px (schedule.css),
+ * der Kalender und die Haushaltshilfe sind andere Koepfe. `test:budget-ui`
+ * haelt die Liste.
+ *
+ * DIE ZEILE STEHT AUF JEDEM REITER MIT INHALT, die Notiz der Reiter ohne
+ * Zeitraum nimmt sie genauso, und der Slot haelt seine 48px (oben): der Kopf
+ * misst dann 169px, ob Stepper oder Notiz, der Monatswechsel bewegt nichts
+ * (das Label fuellt die Zeile, die Pfeile haengen nicht an seiner Laenge). Nur
+ * die Aufteilung traegt im Slot nichts (`:has(> :not([hidden]))`) und bleibt
+ * ohne leere Zeile bei 117px.
+ *
+ * EINGEKLAPPT BLEIBT ALLES WIE ES WAR (R19): der Titel geht, Reiter und Stepper
+ * teilen die eine Zeile (169 -> 65px); deshalb `:not(.is-collapsed)`. */
+.page-toolbar.page-toolbar--period-inline.page-toolbar--wrap.budget-nav.budget-nav--period-own-row:not(.page-toolbar--in-group):not(.is-collapsed) > .budget-nav__month:has(> :not([hidden])) {
+  flex: 1 1 100%;
+  inline-size: auto;
+  margin-inline: 0;
+}
+
+.budget-nav.budget-nav--period-own-row:not(.is-collapsed) .budget-nav__label {
+  flex: 1 1 0;
+  inline-size: auto;
+}
+
+.budget-nav.budget-nav--period-own-row:not(.is-collapsed) .budget-nav__note:not([hidden]) {
+  text-align: start;
+}
+
+/* Die Tab-Leiste ist die Bar-Zeile des Kopfs (.page-toolbar__bar, layout.css,
+ * Werkzeugzeilen-Regel 2026-08-27): volle Zeile unter Titel/Monat/Aktionen.
+ * Layout, Scrollen, Snap und Scroll-Affordanz kommen komplett aus der Shell
+ * (.page-toolbar__bar + [role="tablist"]-Regeln); die Pillen aus sub-tabs.css.
+ * Vorher teilte sie sich den Actions-Slot mit dem Primaerknopf und hatte bei
+ * 1280px 138px fuer 606px Inhalt - 1 von 7 Tabs sichtbar. Hier bleibt nur der
+ * Klassenname als Anker fuer wireTablist/wireScrollFade. */
+
+/* Ansichts-Scope-Umschalter (Mein Budget / Haushalt), nur im personal-Modus
+ * (#476/#505). Nutzt dieselbe geteilte .sub-tab-Pillen-Grammatik wie die
+ * Budget-Tabs; der Aktiv-Zustand folgt automatisch dem Modul-Akzent. */
+.budget-scope {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex-shrink: 0;
+}
+
+/* „Haushalt"-Badge an geteilten Einträgen im personal-Modus. Dezente Pille im
+ * Modul-Akzent auf getöntem Grund. Die Textfarbe mischt den Akzent mit der
+ * Vordergrundfarbe (in Light dunkler, in Dark heller) — so bleibt der Kontrast
+ * theme-übergreifend ≥4.5:1 (reiner Akzent ergab in Light nur ~4.1:1). Kein
+ * hardcodierter Wert. */
+.budget-badge--shared,
+.budget-badge--masked,
+.budget-badge--transfer {
+  display: inline-block;
+  vertical-align: middle;
+  margin-inline-start: var(--space-1);
+  padding: var(--space-px) var(--space-2);
+  border-radius: var(--radius-full);
+  font-size: var(--text-2xs);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+  background: var(--color-fill-well);
+  white-space: nowrap;
+}
+
+.budget-badge--transfer {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.budget-transfer-route__arrow {
+  display: inline-block;
+}
+
+[dir="rtl"] .budget-transfer-route__arrow {
+  transform: scaleX(-1);
+}
+
+/* „Nur Betrag" an fremden Buchungen, die ihren Zweck verbergen (#659). Teilt
+ * die Pille des Haushalt-Badges, weil es dasselbe tut: ZUORDNEN, welcher Art
+ * diese Zeile ist. Kein Warnton - hier ist nichts schiefgegangen, die Zeile
+ * hält sich nur an eine Abmachung.
+ *
+ * Der Titel ist an dieser Zeile ein Platzhalter und kein Name, deshalb tritt
+ * er auf die sekundäre Textfarbe zurück. Betrag und Datum bleiben im vollen
+ * Ton: sie sind der Grund, warum die Zeile überhaupt dasteht. */
+.budget-entry--masked .budget-entry__title {
+  color: var(--color-text-secondary);
+}
+
+/* Erwartete, noch nicht bestätigte Buchung (#637). Die Zeile steht in der
+ * Liste, zählt aber in keiner Summe mit.
+ *
+ * SIE TEILT DIE PILLEN-GRAMMATIK DES HAUSHALT-BADGES NICHT MEHR, und das ist
+ * der Punkt: das Haushalt-Badge ordnet ZU, dieses hier MELDET einen Zustand.
+ * Als getönte Pille unter getönter Schrift sagte es seinen Warnton zweimal
+ * blass und stand daneben in derselben Form wie die Zuordnung. Zweiter Zweig
+ * der Skalen-Regel: die Meldung trägt ihren Ton in der Schrift, im vollen Ton -
+ * gemessen 4,96:1 light und 7,13:1 dark auf der Kartenfläche, also AA für
+ * Kleintext, wofür die Ink-Mischung hier nie nötig war. */
+.budget-badge--pending {
+  display: inline-block;
+  vertical-align: middle;
+  margin-inline-start: var(--space-1);
+  font-size: var(--text-2xs);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.5;
+  color: var(--color-warning);
+  white-space: nowrap;
+}
+
+/* Der Betrag einer erwarteten Buchung behält seine Einnahme-/Ausgabefarbe
+ * (#1230, Entscheidung Ulas). Hier stand `opacity: 0.65` - er sollte als
+ * Ansage statt Tatsache zurücktreten, lag damit aber bei 3,52:1 (light) und
+ * 2,99:1 (dark). Die Ansage tragen das „erwartet"-Badge und der gestreifte
+ * Indikator der Zeile; eine gedämpfte Zahl hätte sie nur unleserlich gesagt. */
+
+.budget-entry--pending .budget-entry__indicator {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--color-warning) 0,
+    var(--color-warning) var(--space-1),
+    transparent var(--space-1),
+    transparent var(--space-2)
+  );
+}
+
+/* Was diesen Monat noch aussteht, direkt unter den Karten - die Zahl fehlt in
+ * allen dreien. */
+.budget-pending-note {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+/* Scroll-Affordanz, Snap und die engere Mobil-Polsterung der Tab-Leiste sind
+ * 2026-08-27 in die Shell gewandert (.page-toolbar__bar in layout.css): die
+ * Bauart aus Audit P2 (schmaler, schaerferer End-Fade, der den Anschnitt zeigt
+ * statt ihn zu schlucken) war Budget-privat, waehrend dieselbe Leiste in sechs
+ * Moduldateien lebt. wireScrollFade (utils/scroll-fade.ts) setzt die has-fade-*-Klassen
+ * weiterhin hier im Modul.
+ *
+ * Tab-Buttons nutzen die geteilte .sub-tab-Pillen-Grammatik (sub-tabs.css) und
+ * das wireTablist-Verhalten (utils/tablist.ts) — wie Belohnungen/Haushaltshilfe.
+ * Der Default (.sub-tab--active) folgt bereits dem Modul-Akzent
+ * (--active-module-accent = --module-budget). Nur Tabs, die eine ANDERE
+ * Modul-Identität tragen, überschreiben den Tint. */
+
+/* --------------------------------------------------------
+ * Panel-Baustein: die Fläche, auf der jeder Untertab rendert.
+ *
+ * Vorher setzte jeder Tab Padding und Scroll-Achse selbst: drei Padding-Werte
+ * (0 / 12px / 16px) und drei Scroll-Achsen (hidden / visible / auto) über sieben
+ * Tabs (Critique 2026-07-30, P0). Beides gehört zur Fläche, nicht zum Inhalt -
+ * hier steht es einmal. Abweichungen sind benannte Modifier, keine stillen
+ * Sonderregeln auf einzelnen Tabs.
+ * -------------------------------------------------------- */
+.budget-tab-panel {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-block-start: var(--space-3);
+}
+
+/* EINE BAHN FUER ALLE SIEBEN TABS (Critique 2026-09-25, P2).
+ *
+ * Vorher standen drei Inhaltsbahnen nebeneinander: die Uebersicht auf dem
+ * Lesemass (720px) links, der Plan auf 640px ZENTRIERT, alle anderen Tabs auf
+ * der vollen Content-Spalte (1156px bei 1440). Jeder Tabwechsel liess damit
+ * die rechte Kante springen und der Plan sogar die linke. Jetzt beginnt jeder
+ * Tab an derselben Kante wie Kopf und Tabs, und die Bahn endet ueberall am
+ * selben Mass: Lesemass + Abstand + Seitenleiste der Uebersicht. Das ist genau
+ * die Breite der Uebersicht-Zweispalte (unten), damit auch sie nicht springt.
+ *
+ * Das Mass steht an den KINDERN des Panels, nicht am Panel: das Panel ist der
+ * Scrollport, und ein gekappter Scroller liesse das Mausrad rechts von seiner
+ * Kante ins Leere greifen (dieselbe Begruendung wie bei `.list-scroller`). */
+/* DIE BAHN STEHT AN DER SEITE, NICHT AM KOERPER (Critique R16, 2026-10-05):
+ * der Kopf muss sie auch lesen. Er endete am Lesemass (720px), waehrend jeder
+ * Reiter ausser dem Plan bis zur Bahn lief - der angedockte Knopf stand bei
+ * 1280 um 276px und bei 1440 um 404px vor der Kante seines Inhalts. Jetzt
+ * endet der Kopf an der Bahn, in jedem Reiter an derselben Stelle. */
+.budget-page {
+  --budget-rail-min: 18.75rem;
+  --budget-rail-max: 23.75rem;
+  --budget-column-gap: var(--space-6);
+  --budget-lane: calc(var(--page-measure, var(--layout-reading)) + var(--budget-column-gap) + var(--budget-rail-max));
+}
+
+.budget-page > .page-toolbar {
+  --page-measure: var(--budget-lane);
+}
+
+.budget-tab-panel > * {
+  max-width: var(--budget-lane);
+}
+
+/* Die Uebersicht hat EINEN Scrollport: das Panel. Vorher hielt sie eine eigene
+ * Scroll-Region fuer die Liste (`.budget-list` mit overflow-y, darueber eine
+ * 280px-Untergrenze gegen #904) - gemessen bei 1440x900 ein Guckloch von 220px
+ * fuer 1494px Buchungen, 3 Zeilen sichtbar, und weil das Panel zusaetzlich
+ * scrollte, zwei Scroller ineinander. Jetzt waechst die Liste mit ihrem Inhalt
+ * und das Panel scrollt als Ganzes - auf jeder Breite, wie vorher schon mobil.
+ * #904 (Liste auf kurzen Viewports unerreichbar) kann so nicht wiederkommen:
+ * es gibt keinen festen Teil mehr, der die Liste aus dem Bild draengt, und die
+ * Scroll-Achse der Basisregel bleibt offen. */
+.budget-tab-panel--budget {
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Lesespalte fuer formularartige Tabs (Plan): schmal, aber BUENDIG LINKS an
+ * der Bahn - vorher 640px mit `margin-inline: auto` und damit als einziger Tab
+ * zentriert. Das Mass ist das Lesemass der Seite, dieselbe Kante, an der Kopf
+ * und Buchungsliste enden. Wie oben an den Kindern, nicht am Scrollport. */
+.budget-tab-panel--reading > * {
+  max-width: var(--page-measure, var(--layout-reading));
+}
+
+}

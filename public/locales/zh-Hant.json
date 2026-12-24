@@ -1290,6 +1290,7 @@
         "localCalendarDeleteDetail": "此日曆中的活動將移至預設日曆，其匯出連結也將停止運作。",
         "localCalendarDeleteDetailIcloud": "此日曆中的活動將移至預設日曆，隨後透過 Apple 日曆上傳到 iCloud。其匯出連結也將停止運作。",
         "localCalendarDeleteEventsLabel": "同時刪除這些事件",
+        "localCalendarDeleteKeptHint": "您無權刪除的活動會改為移至預設日曆。",
         "localCalendarDeleteMoveLabel": "移動到",
         "localCalendarDeleteExportNote": "其匯出連結將停止運作。",
         "localCalendarDeleteIcloudHint": "移動到預設行事曆的事件也會透過 Apple Calendar上傳到 iCloud。",
@@ -1972,6 +1973,7 @@
         "responsibleHint": "由誰負責這筆記錄。不會轉移金錢，結算請使用共享支出。",
         "responsibleFilterTo": "僅顯示 {{name}} 的記錄",
         "clearResponsibleFilter": "清除負責人篩選",
+        "groupByDay": "按日期",
         "groupByResponsible": "按負責人",
         "responsibleNobody": "無負責人",
         "handoverToSplit": "轉入共享支出",
@@ -2343,7 +2345,7 @@
         "apiTokenNeverExpires": "不過期",
         "apiTokenLastUsed": "上次使用",
         "apiTokenNeverUsed": "從未使用",
-        "apiTokenScopeHint": "選擇令牌可以讀取或變更的內容。關閉後，它可以做所選的人能做的一切。",
+        "apiTokenScopeHint": "選擇令牌可以讀取或變更的內容。此時，僅限管理員的設定仍不對它開放。關閉後，它可以做所選的人能做的一切。",
         "apiTokenScopeFull": "完全存取（不限制）",
         "apiTokenScopeLimit": "限制為所選模組",
         "apiTokenScopeRead": "讀取",
@@ -2922,6 +2924,7 @@
         "holidaySyncBtn": "立即同步",
         "holidaySynced": "節假日已同步。",
         "holidaySyncError": "同步失敗。",
+        "holidaySyncIncomplete": "部分節假日無法載入。稍後會自動重試。",
         "holidayLastSync": "上次同步：{{date}}",
         "holidayNeverSynced": "尚未同步",
         "holidayCountryRequired": "請先選擇一個國家/地區。",
@@ -4003,6 +4006,7 @@
         "contactLinkLabel": "連結聯絡人",
         "contactLinkNone": "無",
         "contactLinkHint": "兩個項目將可互相跳轉。日期仍各自獨立。",
+        "contactLinkHintFollows": "在你於此處修改之前，日期會隨聯絡人更新。",
         "contactSuggestLabel": "聯絡人",
         "contactSuggestValue": "有一位同名聯絡人，但尚未連結。",
         "linkContact": "連結",
@@ -5442,6 +5446,7 @@
             "deleteConfirmDetail": "所有已確認的服藥記錄也會一併消失，依從性統計今後將不再計入這些資料。這些內容都無法恢復。",
             "doseSaved": "記錄已更新。",
             "doseError": "無法儲存記錄。",
+            "endDateInvalid": "請輸入有效日期或留空。",
             "nameRequired": "名稱為必填項。",
             "noMeds": "暫無藥物。",
             "logTitle": "服藥記錄",
@@ -5461,11 +5466,13 @@
                 "notStarted": "尚未記錄任何服藥"
             },
             "status": {
+                "missed": "漏服",
                 "taken": "已服用",
                 "skipped": "已跳過",
                 "pending": "待處理"
             },
             "badge": {
+                "ended": "已結束",
                 "prn": "按需",
                 "inactive": "已停用"
             },
@@ -5475,6 +5482,8 @@
                 "out": "已用完"
             },
             "field": {
+                "endDate": "服用至",
+                "endDateHint": "服用的最後一天。之後不再有劑量或提醒。",
                 "name": "名稱",
                 "dosageText": "劑量",
                 "form": "劑型",
@@ -5516,6 +5525,8 @@
             },
             "allTitle": "所有藥物",
             "log": {
+                "showOlder": "顯示更早的記錄",
+                "empty": "尚無記錄。",
                 "correct": "更正記錄：{{medication}}，{{time}}",
                 "editTitle": "更正記錄",
                 "statusLabel": "狀態",
@@ -6410,6 +6421,10 @@
         "ledgerLateDecayInsteadOf": "而非 {{count}}",
         "ledgerTaskReopenedNamed": "已重新開啟：{{task}}",
         "progressLabel": "距下一個獎勵的進度",
+        "goalSelectLabel": "正在存點換",
+        "goalAutomatic": "下一個獎勵（自動）",
+        "goalReady": "已足夠兌換「{{reward}}」",
+        "goalProgressLabel": "距目標的進度",
         "noRewardsYet": "暫無獎品",
         "redeem": "兌換",
         "confirmRedeem": "兌換",

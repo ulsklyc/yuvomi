@@ -1308,6 +1308,7 @@
         "localCalendarDeleteDetail": "이 캘린더의 일정은 기본 캘린더로 이동하며 내보내기 링크는 더 이상 작동하지 않습니다.",
         "localCalendarDeleteDetailIcloud": "이 캘린더의 일정은 기본 캘린더로 이동한 뒤 Apple 캘린더를 통해 iCloud에 업로드됩니다. 내보내기 링크는 더 이상 작동하지 않습니다.",
         "localCalendarDeleteEventsLabel": "일정도 삭제",
+        "localCalendarDeleteKeptHint": "삭제 권한이 없는 일정은 대신 기본 캘린더로 이동합니다.",
         "localCalendarDeleteMoveLabel": "다음으로 이동",
         "localCalendarDeleteExportNote": "내보내기 링크가 더 이상 작동하지 않습니다.",
         "localCalendarDeleteIcloudHint": "기본 캘린더로 이동한 일정은 Apple Calendar를 통해 iCloud에도 업로드됩니다.",
@@ -1990,6 +1991,7 @@
         "responsibleHint": "이 항목을 맡은 사람입니다. 돈은 이동하지 않으며, 정산은 공동 지출에서 합니다.",
         "responsibleFilterTo": "{{name}}의 항목만",
         "clearResponsibleFilter": "담당 필터 해제",
+        "groupByDay": "날짜별",
         "groupByResponsible": "담당별",
         "responsibleNobody": "담당 없음",
         "handoverToSplit": "공동 지출로 옮기기",
@@ -2508,7 +2510,7 @@
         "apiTokenNeverExpires": "만료일 없음",
         "apiTokenLastUsed": "마지막 사용",
         "apiTokenNeverUsed": "사용 안 함",
-        "apiTokenScopeHint": "토큰이 읽거나 변경할 수 있는 범위를 선택하세요. 끄면 선택한 사람이 할 수 있는 모든 작업을 할 수 있습니다.",
+        "apiTokenScopeHint": "토큰이 읽거나 변경할 수 있는 범위를 선택하세요. 이때 관리자 전용 설정에는 접근할 수 없습니다. 끄면 선택한 사람이 할 수 있는 모든 작업을 할 수 있습니다.",
         "apiTokenScopeFull": "전체 액세스(제한 없음)",
         "apiTokenScopeLimit": "선택한 모듈로 제한",
         "apiTokenScopeRead": "읽기",
@@ -2940,6 +2942,7 @@
         "holidaySyncBtn": "지금 동기화",
         "holidaySynced": "공휴일이 동기화되었습니다.",
         "holidaySyncError": "동기화에 실패했습니다.",
+        "holidaySyncIncomplete": "일부 공휴일을 불러오지 못했습니다. 나중에 자동으로 다시 시도합니다.",
         "holidayLastSync": "마지막: {{date}}",
         "holidayNeverSynced": "아직 동기화 안 됨",
         "holidayCountryRequired": "먼저 국가를 선택하세요.",
@@ -3962,6 +3965,7 @@
         "contactLinkLabel": "연락처와 연결",
         "contactLinkNone": "없음",
         "contactLinkHint": "두 항목이 서로 이어집니다. 날짜는 따로 유지됩니다.",
+        "contactLinkHintFollows": "여기서 바꾸기 전까지 날짜는 연락처를 따릅니다.",
         "contactSuggestLabel": "연락처",
         "contactSuggestValue": "같은 이름의 연락처가 있지만 연결되어 있지 않습니다.",
         "linkContact": "연결",
@@ -5442,6 +5446,7 @@
             "deleteConfirmDetail": "확인된 복용 기록도 모두 사라지며, 복약 순응도는 앞으로 그 기록 없이 계산됩니다. 어느 것도 복구할 수 없습니다.",
             "doseSaved": "기록이 업데이트되었습니다.",
             "doseError": "기록을 저장하지 못했습니다.",
+            "endDateInvalid": "올바른 날짜를 입력하거나 비워 두세요.",
             "nameRequired": "이름은 필수입니다.",
             "noMeds": "아직 약 없음.",
             "logTitle": "복용 기록",
@@ -5461,11 +5466,13 @@
                 "notStarted": "아직 복용 기록이 없습니다"
             },
             "status": {
+                "missed": "놓침",
                 "taken": "복용함",
                 "skipped": "건너뜀",
                 "pending": "대기 중"
             },
             "badge": {
+                "ended": "종료됨",
                 "prn": "필요시",
                 "inactive": "비활성"
             },
@@ -5475,6 +5482,8 @@
                 "out": "소진"
             },
             "field": {
+                "endDate": "복용 종료일",
+                "endDateHint": "마지막으로 복용하는 날입니다. 그 이후에는 복용 일정과 알림이 없습니다.",
                 "name": "이름",
                 "dosageText": "용량",
                 "form": "제형",
@@ -5516,6 +5525,8 @@
             },
             "allTitle": "모든 약",
             "log": {
+                "showOlder": "이전 기록 보기",
+                "empty": "아직 기록이 없습니다.",
                 "correct": "기록 수정: {{medication}}, {{time}}",
                 "editTitle": "기록 수정",
                 "statusLabel": "상태",
@@ -6410,6 +6421,10 @@
         "ledgerLateDecayInsteadOf": "{{count}} 대신",
         "ledgerTaskReopenedNamed": "다시 열림: {{task}}",
         "progressLabel": "다음 보상까지의 진행률",
+        "goalSelectLabel": "모으는 목표",
+        "goalAutomatic": "다음 보상 (자동)",
+        "goalReady": "“{{reward}}”에 충분해요",
+        "goalProgressLabel": "목표까지의 진행률",
         "noRewardsYet": "아직 상품이 없습니다",
         "redeem": "교환",
         "confirmRedeem": "교환",

@@ -1291,6 +1291,7 @@
         "localCalendarDeleteDetail": "Hendelsene flyttes til standardkalenderen, og eksportlenken slutter å virke.",
         "localCalendarDeleteDetailIcloud": "Hendelsene flyttes til standardkalenderen og lastes deretter opp til iCloud via Apple Kalender. Eksportlenken slutter å virke.",
         "localCalendarDeleteEventsLabel": "Slett også hendelsene",
+        "localCalendarDeleteKeptHint": "Hendelser du ikke har lov til å slette, flyttes i stedet til standardkalenderen.",
         "localCalendarDeleteMoveLabel": "Flytt dem til",
         "localCalendarDeleteExportNote": "Eksportlenken vil da ikke fungere lenger.",
         "localCalendarDeleteIcloudHint": "Hendelser som flyttes til standardkalenderen, lastes også opp til iCloud via Apple Calendar.",
@@ -1972,6 +1973,7 @@
         "responsibleHint": "Hvem som har ansvaret for denne oppføringen. Flytter ingen penger - bruk Split Expenses for å gjøre opp.",
         "responsibleFilterTo": "Kun oppføringer for {{name}}",
         "clearResponsibleFilter": "Tøm ansvarlig-filter",
+        "groupByDay": "Etter dag",
         "groupByResponsible": "Etter ansvarlig",
         "responsibleNobody": "Ingen ansvarlig",
         "handoverToSplit": "Flytt til Split Expenses",
@@ -2497,7 +2499,7 @@
         "apiTokenNeverExpires": "Ingen utløpsdato",
         "apiTokenLastUsed": "Sist brukt",
         "apiTokenNeverUsed": "Aldri brukt",
-        "apiTokenScopeHint": "Velg hva tokenet kan lese eller endre. Når det er av, kan det gjøre alt den valgte personen kan.",
+        "apiTokenScopeHint": "Velg hva tokenet kan lese eller endre. Innstillinger som er forbeholdt administratorer, forblir da stengt for det. Når det er av, kan det gjøre alt den valgte personen kan.",
         "apiTokenScopeFull": "Full tilgang (uten avgrensning)",
         "apiTokenScopeLimit": "Begrens til valgte moduler",
         "apiTokenScopeRead": "Les",
@@ -2959,6 +2961,7 @@
         "holidaySyncBtn": "Synkroniser nå",
         "holidaySynced": "Høytidsdager synkronisert.",
         "holidaySyncError": "Synkronisering feilet.",
+        "holidaySyncIncomplete": "Ikke alle høytidsdager kunne lastes inn. Et nytt forsøk gjøres automatisk senere.",
         "holidayLastSync": "Siste synkronisering: {{date}}",
         "holidayNeverSynced": "Ikke synkronisert ennå",
         "holidayCountryRequired": "Vennligst velg et land først.",
@@ -3944,6 +3947,7 @@
         "contactLinkLabel": "Koble til kontakt",
         "contactLinkNone": "Ingen",
         "contactLinkHint": "Da leder begge oppføringene til hverandre. Datoen holdes atskilt.",
+        "contactLinkHintFollows": "Datoen følger kontakten til du endrer den her.",
         "contactSuggestLabel": "Kontakt",
         "contactSuggestValue": "En kontakt har samme navn, men er ikke koblet.",
         "linkContact": "Koble",
@@ -5442,6 +5446,7 @@
             "deleteConfirmDetail": "Alle bekreftede doser vil bli fjernet, og etterlevelsesdata vil bli beregnet uten disse fra nå av. Ingenting kan gjenopprettes.",
             "doseSaved": "Oppføring oppdatert.",
             "doseError": "Oppføring kunne ikke lagres.",
+            "endDateInvalid": "Skriv inn en gyldig dato, eller la feltet stå tomt.",
             "nameRequired": "Navn er påkrevd.",
             "noMeds": "Ingen medisiner ennå.",
             "logTitle": "Inntakslogg",
@@ -5461,11 +5466,13 @@
                 "notStarted": "Ingen dose registrert ennå"
             },
             "status": {
+                "missed": "Glemt",
                 "taken": "Tatt",
                 "skipped": "Utelatt",
                 "pending": "Åpen"
             },
             "badge": {
+                "ended": "Avsluttet",
                 "prn": "Ved behov",
                 "inactive": "Inaktiv"
             },
@@ -5475,6 +5482,8 @@
                 "out": "Tom"
             },
             "field": {
+                "endDate": "Tas til og med",
+                "endDateHint": "Siste dag den tas. Deretter ingen doser eller påminnelser.",
                 "name": "Navn",
                 "dosageText": "Dosering",
                 "form": "Form",
@@ -5516,6 +5525,8 @@
             },
             "allTitle": "Alle medisiner",
             "log": {
+                "showOlder": "Vis eldre oppføringer",
+                "empty": "Ingen oppføringer ennå.",
                 "correct": "Riktig oppføring: {{medication}}, {{time}}",
                 "editTitle": "Riktig oppføring",
                 "statusLabel": "Status",
@@ -6410,6 +6421,10 @@
         "ledgerLateDecayInsteadOf": "i stedet for {{count}}",
         "ledgerTaskReopenedNamed": "Gjenåpnet: {{task}}",
         "progressLabel": "Fremgang mot neste belønning",
+        "goalSelectLabel": "Sparer til",
+        "goalAutomatic": "Neste belønning (automatisk)",
+        "goalReady": "Nok til «{{reward}}»",
+        "goalProgressLabel": "Fremgang mot målet",
         "noRewardsYet": "Ingen belønninger ennå",
         "redeem": "Løs inn",
         "confirmRedeem": "Løs inn",

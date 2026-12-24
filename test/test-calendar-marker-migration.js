@@ -1,12 +1,12 @@
 /**
- * Test: calendar_events.is_marker (Migration v296, #2501)
+ * Test: calendar_events.is_marker (Migration v301, #2501)
  * Verifies existing rows default to 0, re-running up() is idempotent,
  * is_marker is not mirrored outbound, and is not mapped to TRANSP:TRANSPARENT.
  * Run: npm run test:calendar-marker-migration
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import migration from '../server/migrations/0296.ts';
+import migration from '../server/migrations/0301.ts';
 import { MIRRORED_FIELDS } from '../server/services/calendar-outbound/policy.js';
 import { __test as icsExportTest } from '../server/services/ics-export.js';
 import { migrateTo, openSchemaDb } from './helpers/schema-db.js';

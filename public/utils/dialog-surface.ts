@@ -1,7 +1,7 @@
 /**
  * Modul: Eigene native Dialoge im Bild des geteilten Modals (D7)
- * Zweck: Die Symbolauswahl (components/icon-picker.js) und der Zuschnitt
- *        (utils/avatar-crop.js) sind seit jeher ein `<dialog>` mit
+ * Zweck: Die Symbolauswahl (components/icon-picker.ts) und der Zuschnitt
+ *        (utils/avatar-crop.ts) sind seit jeher ein `<dialog>` mit
  *        `showModal()`. Seit das geteilte Modal dieselbe Mechanik nutzt,
  *        tragen sie auch dieselbe Praesentation: `.dialog-surface` (layout.css)
  *        gibt Tafel, `::backdrop`, Einfahrt (Blatt mobil, Scale-in am Desktop)
@@ -13,7 +13,7 @@
  * das Formular, aus dem die Wahl kam -, fokussiert deshalb nichts Inertes.
  */
 
-import { durationToken, easingToken } from '/utils/ux.js';
+import { durationToken, easingToken } from '/utils/motion-tokens.ts';
 
 /** Laenger als der laengste Ausgang (`--sheet-out`), nur das Netz. */
 const DISMISS_FALLBACK_MS = 400;

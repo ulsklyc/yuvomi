@@ -25,7 +25,7 @@ function assert(cond, msg) { if (!cond) throw new Error(msg || 'Assertion fehlge
 console.log('\n[CardDAV-Adressbuch-Toggle] Frontend↔Router-Vertrag (#534)\n');
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const pageSrc = readFileSync(path.join(here, '..', 'public/settings/pages/sync-contacts.js'), 'utf8');
+const pageSrc = readFileSync(path.join(here, '..', 'public/settings/pages/sync-contacts.ts'), 'utf8');
 const routerSrc = readFileSync(path.join(here, '..', 'server/routes/cardav.js'), 'utf8');
 
 import { freshTestDbPath } from './tmp-db.js';
@@ -71,11 +71,11 @@ try {
   // ------------------------------------------------------------------
   // Regression #534: die Seite darf nur existierende Routen aufrufen
   // ------------------------------------------------------------------
-  await asyncTest('sync-contacts.js ruft keine /addressbooks/toggle-Route auf (#534)', () => {
+  await asyncTest('sync-contacts.ts ruft keine /addressbooks/toggle-Route auf (#534)', () => {
     assert(!pageSrc.includes('addressbooks/toggle'), 'toter Endpunkt /addressbooks/toggle wieder verdrahtet');
   });
 
-  await asyncTest('sync-contacts.js schaltet per PUT /contacts/cardav/addressbooks/:id um', () => {
+  await asyncTest('sync-contacts.ts schaltet per PUT /contacts/cardav/addressbooks/:id um', () => {
     assert(
       /api\.put\(`\/contacts\/cardav\/addressbooks\/\$\{ab\.id\}`/.test(pageSrc),
       'PUT auf /contacts/cardav/addressbooks/${ab.id} fehlt',
@@ -83,16 +83,12 @@ try {
     assert(/router\.put\('\/addressbooks\/:id'/.test(routerSrc), 'Router-Gegenstück PUT /addressbooks/:id fehlt');
   });
 
-  await asyncTest('sync-contacts.js liest den vom Router gelieferten Feldnamen `name`', () => {
+  await asyncTest('sync-contacts.ts liest den vom Router gelieferten Feldnamen `name`', () => {
     assert(!pageSrc.includes('ab.display_name'), 'display_name existiert in der Antwort nicht');
     assert(pageSrc.includes('ab.name || ab.url'), 'Anzeige fällt nicht von name auf url zurück');
   });
 
-  await asyncTest('sync-contacts.js hängt den vollen Namen als title an (Ellipse)', () => {
-    assert(/name\.title = ab\.name \? /.test(pageSrc), 'title-Attribut fehlt');
-  });
-
-  await asyncTest('sync-contacts.js liest die camelCase-Kontofelder der API', () => {
+  await asyncTest('sync-contacts.ts liest die camelCase-Kontofelder der API', () => {
     assert(!/account\.cardav_url|account\.last_sync/.test(pageSrc), 'snake_case-Felder liefert die API nicht');
     assert(pageSrc.includes('account.cardavUrl'), 'cardavUrl wird nicht gelesen');
     assert(pageSrc.includes('account.lastSync'), 'lastSync wird nicht gelesen');

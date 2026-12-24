@@ -1,12 +1,12 @@
-<!-- version: 2.101.0 -->
-This update improves security, so installing it soon is worthwhile. Sign-in attempts are now limited per account as well as per address, access that an administrator gave out ends when that person loses the administrator role, and an oversized or malformed calendar is refused instead of overloading the server.
+<!-- version: 2.101.1 -->
+This update tightens what API tokens can do, so installing it soon is worthwhile if you use them. A token limited to certain modules no longer reaches the settings that only administrators may change, and it no longer shows the private addresses of calendar feeds. If an integration uses such a token for one of these settings, for example to start a calendar sync, give it a token without limits.
 
-Recipes have their own field for the preparation and can take what you cooked out of the pantry in one step. In the pantry you can type the amount you take, and there are four new units: tube, roll, box and portion. The shopping list estimates what is still to buy from your last prices.
+If you gave a limited token to someone else, or no longer trust the service that used it, revoke it and create new links for your calendar feeds. The full release notes list what else to check.
 
-Budget entries and transfers can wait for your confirmation before they count, and a recurring series can have an end date. Every member can choose their own colour for each module, contact photos from synced address books now show, and picking a time takes two taps. If an automatic backup fails, administrators with push notifications turned on are told.
+In the budget, a confirmed payment of a recurring series is no longer doubled or lost, and a series you end and start again goes on where it stopped. A payment you had moved before this update can still appear once more as open on its old day; delete it there and it stays away.
 
-Someone who is assigned only to a subtask no longer sees it when the task above it is hidden from them. To keep it visible, make the task above it visible to them as well. If you use ntfy for reminders, it needs to be version 2.4.0 or newer.
+The email settings no longer show an empty form when they cannot be read, the contact of a former household member can be removed, and a sync that cannot read what is still waiting to be sent stops instead of bringing deleted entries back. The calendar opens faster with long series that end after a number of repetitions.
 
 The database is updated automatically on the first start. Before you update, create a backup in Settings under Household, Backup and restore.
 
-Full release notes are available at https://github.com/ulsklyc/yuvomi/releases/tag/v2.101.0
+Full release notes are available at https://github.com/ulsklyc/yuvomi/releases/tag/v2.101.1

@@ -1309,6 +1309,7 @@
         "localCalendarDeleteDetail": "Ililipat ang mga kaganapan mula rito sa default na kalendaryo, at hindi na gagana ang export link nito.",
         "localCalendarDeleteDetailIcloud": "Ililipat ang mga kaganapan mula rito sa default na kalendaryo at pagkatapos ay ia-upload sa iCloud sa pamamagitan ng Apple Calendar. Hindi na gagana ang export link nito.",
         "localCalendarDeleteEventsLabel": "Tanggalin din ang mga event",
+        "localCalendarDeleteKeptHint": "Ang mga kaganapang hindi ka pinapayagang burahin ay ililipat na lang sa default na kalendaryo.",
         "localCalendarDeleteMoveLabel": "Ilipat sila sa",
         "localCalendarDeleteExportNote": "Hihinto sa paggana ang export link nito.",
         "localCalendarDeleteIcloudHint": "Ang mga event na inilipat sa default calendar ay ina-upload din sa iCloud gamit ang Apple Calendar.",
@@ -1990,6 +1991,7 @@
         "responsibleHint": "Kung sino ang nag-aasikaso ng entry na ito. Walang perang inililipat - gamitin ang shared expenses para maghatian.",
         "responsibleFilterTo": "Mga entry lang ni {{name}}",
         "clearResponsibleFilter": "Alisin ang filter ng responsable",
+        "groupByDay": "Ayon sa araw",
         "groupByResponsible": "Ayon sa responsable",
         "responsibleNobody": "Walang responsable",
         "handoverToSplit": "Ilipat sa shared expenses",
@@ -2545,7 +2547,7 @@
         "apiTokenNeverExpires": "Walang pag-expire",
         "apiTokenLastUsed": "Huling ginamit",
         "apiTokenNeverUsed": "Hindi pa nagagamit",
-        "apiTokenScopeHint": "Piliin kung ano ang puwedeng basahin o baguhin ng token. Kapag naka-off, magagawa nito ang lahat ng puwedeng gawin ng napiling tao.",
+        "apiTokenScopeHint": "Piliin kung ano ang puwedeng basahin o baguhin ng token. Mananatiling sarado rito ang mga setting na para lamang sa mga administrator. Kapag naka-off, magagawa nito ang lahat ng puwedeng gawin ng napiling tao.",
         "apiTokenScopeFull": "Buong access (walang limitasyon)",
         "apiTokenScopeLimit": "Limitahan sa mga napiling modyul",
         "apiTokenScopeRead": "Magbasa",
@@ -2977,6 +2979,7 @@
         "holidaySyncBtn": "Mag-sync ngayon",
         "holidaySynced": "Na-sync ang mga pista.",
         "holidaySyncError": "Nabigo ang pag-sync.",
+        "holidaySyncIncomplete": "Hindi na-load ang lahat ng pista. Awtomatiko itong susubukang muli mamaya.",
         "holidayLastSync": "Huling pag-sync: {{date}}",
         "holidayNeverSynced": "Hindi pa naisi-sync",
         "holidayCountryRequired": "Pumili muna ng bansa.",
@@ -3962,6 +3965,7 @@
         "contactLinkLabel": "I-link sa contact",
         "contactLinkNone": "Wala",
         "contactLinkHint": "Magtuturo na ang dalawang entry sa isa't isa. Hiwalay pa rin ang petsa.",
+        "contactLinkHintFollows": "Sumusunod ang petsa sa contact hanggang baguhin mo ito rito.",
         "contactSuggestLabel": "Contact",
         "contactSuggestValue": "May contact na kapareho ng pangalan pero hindi naka-link.",
         "linkContact": "I-link",
@@ -5442,6 +5446,7 @@
             "deleteConfirmDetail": "Kasama nitong mawawala ang bawat nakumpirmang dosis, at kakalkulahin na ang mga bilang ng pagsunod nang wala ang mga ito. Wala sa mga ito ang maibabalik.",
             "doseSaved": "Na-update ang entry.",
             "doseError": "Hindi ma-save ang entry.",
+            "endDateInvalid": "Maglagay ng wastong petsa o iwanang blangko ang patlang.",
             "nameRequired": "Kailangan ang pangalan.",
             "noMeds": "Wala pang gamot.",
             "logTitle": "Talaan ng pag-inom",
@@ -5461,11 +5466,13 @@
                 "notStarted": "Wala pang naitalang dosis"
             },
             "status": {
+                "missed": "Nalampasan",
                 "taken": "Nainom",
                 "skipped": "Nilaktawan",
                 "pending": "Bukas"
             },
             "badge": {
+                "ended": "Tapos na",
                 "prn": "Kung kinakailangan",
                 "inactive": "Hindi aktibo"
             },
@@ -5475,6 +5482,8 @@
                 "out": "Ubos na"
             },
             "field": {
+                "endDate": "Inumin hanggang",
+                "endDateHint": "Ang huling araw ng pag-inom. Pagkatapos nito, wala nang dosis o paalala.",
                 "name": "Pangalan",
                 "dosageText": "Dosis",
                 "form": "Anyo",
@@ -5516,6 +5525,8 @@
             },
             "allTitle": "Lahat ng Gamot",
             "log": {
+                "showOlder": "Ipakita ang mas lumang tala",
+                "empty": "Wala pang tala.",
                 "correct": "Itama ang tala: {{medication}}, {{time}}",
                 "editTitle": "Itama ang tala",
                 "statusLabel": "Katayuan",
@@ -6410,6 +6421,10 @@
         "ledgerLateDecayInsteadOf": "sa halip na {{count}}",
         "ledgerTaskReopenedNamed": "Muling binuksan: {{task}}",
         "progressLabel": "Pag-usad patungo sa susunod na gantimpala",
+        "goalSelectLabel": "Nag-iipon para sa",
+        "goalAutomatic": "Susunod na gantimpala (awtomatiko)",
+        "goalReady": "Sapat na para sa \"{{reward}}\"",
+        "goalProgressLabel": "Pag-usad patungo sa layunin",
         "noRewardsYet": "Wala pang gantimpala",
         "redeem": "I-redeem",
         "confirmRedeem": "I-redeem",

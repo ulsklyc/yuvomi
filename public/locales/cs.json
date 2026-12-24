@@ -1376,6 +1376,7 @@
         "localCalendarDeleteDetail": "Události z tohoto kalendáře se přesunou do výchozího kalendáře a jeho odkaz pro export přestane fungovat.",
         "localCalendarDeleteDetailIcloud": "Události z tohoto kalendáře se přesunou do výchozího kalendáře a poté se přes Apple Calendar nahrají do iCloudu. Jeho odkaz pro export přestane fungovat.",
         "localCalendarDeleteEventsLabel": "Smazat i události",
+        "localCalendarDeleteKeptHint": "Události, které nesmíte smazat, se místo toho přesunou do výchozího kalendáře.",
         "localCalendarDeleteMoveLabel": "Přesunout je do",
         "localCalendarDeleteExportNote": "Jeho exportní odkaz přestane fungovat.",
         "localCalendarDeleteIcloudHint": "Události přesunuté do výchozího kalendáře se také nahrávají do iCloud přes Apple Calendar.",
@@ -2063,6 +2064,7 @@
         "responsibleHint": "Kdo se o tento záznam stará. Nepřesouvá peníze - k vyrovnání slouží sdílené výdaje.",
         "responsibleFilterTo": "Jen záznamy: {{name}}",
         "clearResponsibleFilter": "Zrušit filtr odpovědnosti",
+        "groupByDay": "Podle dne",
         "groupByResponsible": "Podle odpovědnosti",
         "responsibleNobody": "Nikdo",
         "handoverToSplit": "Převést do sdílených výdajů",
@@ -2584,7 +2586,7 @@
         "apiTokenNeverExpires": "Bez data vypršení",
         "apiTokenLastUsed": "Naposledy použito",
         "apiTokenNeverUsed": "Nikdy nepoužito",
-        "apiTokenScopeHint": "Zvolte, co smí token číst nebo měnit. Když je vypnuto, smí vše, co smí vybraná osoba.",
+        "apiTokenScopeHint": "Zvolte, co smí token číst nebo měnit. Nastavení vyhrazená administrátorům mu zůstanou uzavřená. Když je vypnuto, smí vše, co smí vybraná osoba.",
         "apiTokenScopeFull": "Plný přístup (bez omezení)",
         "apiTokenScopeLimit": "Omezit na vybrané moduly",
         "apiTokenScopeRead": "Číst",
@@ -3026,6 +3028,7 @@
         "holidaySyncBtn": "Synchronizovat nyní",
         "holidaySynced": "Svátky synchronizovány.",
         "holidaySyncError": "Synchronizace selhala.",
+        "holidaySyncIncomplete": "Některé svátky se nepodařilo načíst. Další pokus proběhne později automaticky.",
         "holidayLastSync": "Poslední synchronizace: {{date}}",
         "holidayNeverSynced": "Dosud nesynchronizováno",
         "holidayCountryRequired": "Nejprve vyberte zemi.",
@@ -4862,6 +4865,7 @@
         "contactLinkLabel": "Propojit s kontaktem",
         "contactLinkNone": "Žádný",
         "contactLinkHint": "Oba záznamy pak vedou jeden k druhému. Datum zůstává oddělené.",
+        "contactLinkHintFollows": "Datum se řídí kontaktem, dokud ho tady nezměníte.",
         "contactSuggestLabel": "Kontakt",
         "contactSuggestValue": "Kontakt se stejným jménem není propojený.",
         "linkContact": "Propojit",
@@ -5583,6 +5587,7 @@
             "deleteConfirmDetail": "Zmizí i všechny potvrzené dávky a vyhodnocení adherence se nadále počítá bez nich. Nic z toho se nedá obnovit.",
             "doseSaved": "Záznam aktualizován.",
             "doseError": "Záznam se nepodařilo uložit.",
+            "endDateInvalid": "Zadejte platné datum, nebo nechte pole prázdné.",
             "nameRequired": "Název je povinný.",
             "noMeds": "Zatím žádné léky.",
             "logTitle": "Protokol užívání",
@@ -5602,11 +5607,13 @@
                 "notStarted": "Zatím nezaznamenáno žádné užití"
             },
             "status": {
+                "missed": "Zmeškáno",
                 "taken": "Užito",
                 "skipped": "Přeskočeno",
                 "pending": "Nevyřízeno"
             },
             "badge": {
+                "ended": "Ukončeno",
                 "prn": "Dle potřeby",
                 "inactive": "Neaktivní"
             },
@@ -5616,6 +5623,8 @@
                 "out": "Prázdné"
             },
             "field": {
+                "endDate": "Užívat do",
+                "endDateHint": "Poslední den užívání. Potom už žádné dávky ani připomínky.",
                 "name": "Název",
                 "dosageText": "Dávka",
                 "form": "Forma",
@@ -5657,6 +5666,8 @@
             },
             "allTitle": "Všechny léky",
             "log": {
+                "showOlder": "Zobrazit starší záznamy",
+                "empty": "Zatím žádné záznamy.",
                 "correct": "Opravit záznam: {{medication}}, {{time}}",
                 "editTitle": "Opravit záznam",
                 "statusLabel": "Stav",
@@ -6565,6 +6576,10 @@
         "ledgerLateDecayNote_many": "{{count}} dní zpoždění",
         "ledgerTaskReopenedNamed": "Znovu otevřeno: {{task}}",
         "progressLabel": "Pokrok k další odměně",
+        "goalSelectLabel": "Šetřím na",
+        "goalAutomatic": "Další odměna (automaticky)",
+        "goalReady": "Stačí na „{{reward}}“",
+        "goalProgressLabel": "Pokrok k cíli",
         "noRewardsYet": "Zatím žádné odměny",
         "redeem": "Vyzvednout",
         "confirmRedeem": "Vyzvednout",

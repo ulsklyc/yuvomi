@@ -4,7 +4,7 @@
  * Module: public/pages/inventory/ (render() und seine Teile)
  *
  * Die Faelle zeichnen die echte Seite (test/inventory-harness.js) mit dem
- * echten Baustein utils/master-detail.js und messen, was dort steht, was ein
+ * echten Baustein utils/master-detail.ts und messen, was dort steht, was ein
  * Tipp oeffnet, welche Adresse entsteht und wann die Liste neu steht. Bis
  * Inventar PR 3 hielten test-inventory-list-detail.js und
  * test-inventory-warranty-status.js dieselben Zusagen als Schreibweise des
@@ -55,7 +55,7 @@ const rowIds = (container) => [...container.querySelectorAll('#inventory-list .l
 const OVERDUE = itemRow({ id: 5, name: 'Heizung', category: 'vehicles', category_name: 'Fahrzeuge', tracked_dates: [{ id: 1, label: 'Wartung', date: '2020-01-01' }] });
 
 // ---------------------------------------------------------------------------
-// Der Baustein Liste + Detail (utils/master-detail.js)
+// Der Baustein Liste + Detail (utils/master-detail.ts)
 // ---------------------------------------------------------------------------
 
 // Critique R22 (aus S1): die globale Suche fuehrt mit `/inventory?open=<id>`
@@ -343,7 +343,7 @@ test('E3: das Detail setzt kurze Angaben zweispaltig, wenn die SPALTE es traegt'
     const savedHtmlElement = globalThis.HTMLElement;
     globalThis.HTMLElement = /** @type {any} */ (MiniElement);
     try {
-      const dv = await import('../public/components/detail-view.js');
+      const dv = await import('../public/components/detail-view.ts');
       const pane = globalThis.document.createElement('div');
       const item = { ...itemRow(), notes: 'Ecke links' };
       dv.openDetailView({ title: 'Fernseher', pane, rowLayout: 'inline', sections: inventory.renderItemDetail(item, { timeline: [] }, () => {}, false) });

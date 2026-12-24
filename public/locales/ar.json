@@ -1535,6 +1535,7 @@
         "localCalendarDeleteDetail": "ستنقل أحداث هذا التقويم إلى التقويم الافتراضي، وسيتوقف رابط التصدير الخاص به عن العمل.",
         "localCalendarDeleteDetailIcloud": "ستنقل أحداث هذا التقويم إلى التقويم الافتراضي، ثم ترفع إلى iCloud عبر تقويم Apple. وسيتوقف رابط التصدير الخاص به عن العمل.",
         "localCalendarDeleteEventsLabel": "حذف الأحداث أيضًا",
+        "localCalendarDeleteKeptHint": "الأحداث التي لا يُسمح لك بحذفها تُنقل إلى التقويم الافتراضي بدلاً من ذلك.",
         "localCalendarDeleteMoveLabel": "نقلها إلى",
         "localCalendarDeleteExportNote": "سيتوقف رابط التصدير الخاص به عن العمل.",
         "localCalendarDeleteIcloudHint": "الأحداث المنقولة إلى التقويم الافتراضي تُحمَّل أيضًا إلى iCloud عبر Apple Calendar.",
@@ -2237,6 +2238,7 @@
         "responsibleHint": "من يتولى هذا القيد. لا ينقل أي مبلغ - للتسوية استخدم النفقات المشتركة.",
         "responsibleFilterTo": "قيود {{name}} فقط",
         "clearResponsibleFilter": "إزالة مرشِّح المسؤول",
+        "groupByDay": "حسب اليوم",
         "groupByResponsible": "حسب المسؤول",
         "responsibleNobody": "لا أحد",
         "handoverToSplit": "نقل إلى النفقات المشتركة",
@@ -2614,7 +2616,7 @@
         "apiTokenNeverExpires": "بلا تاريخ انتهاء",
         "apiTokenLastUsed": "آخر استخدام",
         "apiTokenNeverUsed": "لم يُستخدم قط",
-        "apiTokenScopeHint": "اختر ما يمكن للرمز قراءته أو تغييره. عند الإيقاف يمكنه فعل كل ما يمكن للشخص المحدد فعله.",
+        "apiTokenScopeHint": "اختر ما يمكن للرمز قراءته أو تغييره. تبقى الإعدادات المخصصة للمسؤولين مغلقة أمامه. عند الإيقاف يمكنه فعل كل ما يمكن للشخص المحدد فعله.",
         "apiTokenScopeFull": "وصول كامل (بدون تقييد)",
         "apiTokenScopeLimit": "التقييد على الوحدات المحددة",
         "apiTokenScopeRead": "قراءة",
@@ -3226,6 +3228,7 @@
         "holidaySyncBtn": "المزامنة الآن",
         "holidaySynced": "تمت مزامنة العطلات.",
         "holidaySyncError": "فشلت المزامنة.",
+        "holidaySyncIncomplete": "تعذّر تحميل بعض العطلات. ستُعاد المحاولة تلقائيًا لاحقًا.",
         "holidayLastSync": "آخر مزامنة: {{date}}",
         "holidayNeverSynced": "لم تتم المزامنة بعد",
         "holidayCountryRequired": "يرجى اختيار دولة أولاً.",
@@ -4352,6 +4355,7 @@
         "contactLinkLabel": "ربط بجهة اتصال",
         "contactLinkNone": "لا شيء",
         "contactLinkHint": "عندها يقود كل من الإدخالين إلى الآخر. يبقى التاريخ منفصلًا.",
+        "contactLinkHintFollows": "يتبع التاريخ جهة الاتصال إلى أن تغيّره هنا.",
         "contactSuggestLabel": "جهة الاتصال",
         "contactSuggestValue": "توجد جهة اتصال بالاسم نفسه لكنها غير مرتبطة.",
         "linkContact": "ربط",
@@ -5848,6 +5852,7 @@
             "deleteConfirmDetail": "تختفي كذلك كل الجرعات المؤكدة، وسيُحسب الالتزام بالعلاج من دونها. لا يمكن استرجاع أي من ذلك.",
             "doseSaved": "تم تحديث الإدخال.",
             "doseError": "تعذّر حفظ الإدخال.",
+            "endDateInvalid": "أدخل تاريخًا صالحًا أو اترك الحقل فارغًا.",
             "nameRequired": "الاسم مطلوب.",
             "noMeds": "لا توجد أدوية بعد.",
             "logTitle": "سجل التناول",
@@ -5867,11 +5872,13 @@
                 "notStarted": "لم يتم تسجيل أي جرعة بعد"
             },
             "status": {
+                "missed": "فائتة",
                 "taken": "تم التناول",
                 "skipped": "تم التخطّي",
                 "pending": "معلّق"
             },
             "badge": {
+                "ended": "انتهى",
                 "prn": "عند الحاجة",
                 "inactive": "غير نشط"
             },
@@ -5881,6 +5888,8 @@
                 "out": "فارغ"
             },
             "field": {
+                "endDate": "يؤخذ حتى",
+                "endDateHint": "آخر يوم للتناول. بعده لا جرعات ولا تذكيرات.",
                 "name": "الاسم",
                 "dosageText": "الجرعة",
                 "form": "الشكل",
@@ -5922,6 +5931,8 @@
             },
             "allTitle": "كل الأدوية",
             "log": {
+                "showOlder": "عرض الإدخالات الأقدم",
+                "empty": "لا توجد إدخالات بعد.",
                 "correct": "تصحيح السجل: {{medication}}، {{time}}",
                 "editTitle": "تصحيح السجل",
                 "statusLabel": "الحالة",
@@ -6856,6 +6867,10 @@
         "ledgerLateDecayNote_two": "متأخر يومين",
         "ledgerTaskReopenedNamed": "أُعيد فتحها: {{task}}",
         "progressLabel": "التقدم نحو المكافأة التالية",
+        "goalSelectLabel": "الادخار من أجل",
+        "goalAutomatic": "المكافأة التالية (تلقائيًا)",
+        "goalReady": "الرصيد يكفي لـ«{{reward}}»",
+        "goalProgressLabel": "التقدم نحو الهدف",
         "noRewardsYet": "لا توجد جوائز بعد",
         "redeem": "استبدال",
         "confirmRedeem": "استبدال",

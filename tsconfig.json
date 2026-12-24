@@ -4,6 +4,7 @@
     { "path": "./server" },
     { "path": "./public" },
     { "path": "./public/tsconfig.classic.json" },
+    { "path": "./public/tsconfig.sw.json" },
     { "path": "./test" }
   ]
 }

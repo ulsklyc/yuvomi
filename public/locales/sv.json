@@ -1291,6 +1291,7 @@
         "localCalendarDeleteDetail": "Händelser från den här kalendern flyttas till standardkalendern och exportlänken slutar att fungera.",
         "localCalendarDeleteDetailIcloud": "Händelser från den här kalendern flyttas till standardkalendern och laddas sedan upp till iCloud via Apple Calendar. Exportlänken slutar att fungera.",
         "localCalendarDeleteEventsLabel": "Ta bort händelserna också",
+        "localCalendarDeleteKeptHint": "Händelser som du inte får ta bort flyttas i stället till standardkalendern.",
         "localCalendarDeleteMoveLabel": "Flytta dem till",
         "localCalendarDeleteExportNote": "Exportlänken slutar då att fungera.",
         "localCalendarDeleteIcloudHint": "Händelser som flyttas till standardkalendern laddas också upp till iCloud via Apple Calendar.",
@@ -1972,6 +1973,7 @@
         "responsibleHint": "Vem som sköter den här posten. Flyttar inga pengar - använd delade utgifter för att göra upp.",
         "responsibleFilterTo": "Endast poster för {{name}}",
         "clearResponsibleFilter": "Rensa ansvarsfiltret",
+        "groupByDay": "Per dag",
         "groupByResponsible": "Efter ansvarig",
         "responsibleNobody": "Ingen",
         "handoverToSplit": "Flytta till delade utgifter",
@@ -2343,7 +2345,7 @@
         "apiTokenNeverExpires": "Inget utgångsdatum",
         "apiTokenLastUsed": "Senast använd",
         "apiTokenNeverUsed": "Aldrig använd",
-        "apiTokenScopeHint": "Välj vad token får läsa eller ändra. När det är av får den göra allt som den valda personen får.",
+        "apiTokenScopeHint": "Välj vad token får läsa eller ändra. Inställningar som är förbehållna administratörer förblir då stängda för den. När det är av får den göra allt som den valda personen får.",
         "apiTokenScopeFull": "Full åtkomst (ingen begränsning)",
         "apiTokenScopeLimit": "Begränsa till valda moduler",
         "apiTokenScopeRead": "Läsa",
@@ -2922,6 +2924,7 @@
         "holidaySyncBtn": "Synkronisera nu",
         "holidaySynced": "Helgdagar synkroniserade.",
         "holidaySyncError": "Synkronisering misslyckades.",
+        "holidaySyncIncomplete": "Alla helgdagar kunde inte laddas. Ett nytt försök görs automatiskt senare.",
         "holidayLastSync": "Senaste synkronisering: {{date}}",
         "holidayNeverSynced": "Inte synkroniserat ännu",
         "holidayCountryRequired": "Välj ett land först.",
@@ -4003,6 +4006,7 @@
         "contactLinkLabel": "Koppla till kontakt",
         "contactLinkNone": "Ingen",
         "contactLinkHint": "Då leder båda posterna till varandra. Datumet hålls separat.",
+        "contactLinkHintFollows": "Datumet följer kontakten tills du ändrar det här.",
         "contactSuggestLabel": "Kontakt",
         "contactSuggestValue": "En kontakt har samma namn men är inte kopplad.",
         "linkContact": "Koppla",
@@ -5442,6 +5446,7 @@
             "deleteConfirmDetail": "Även alla bekräftade doser försvinner, och följsamheten räknas hädanefter utan dem. Ingenting av det går att återställa.",
             "doseSaved": "Post uppdaterad.",
             "doseError": "Posten kunde inte sparas.",
+            "endDateInvalid": "Ange ett giltigt datum eller lämna fältet tomt.",
             "nameRequired": "Namn krävs.",
             "noMeds": "Inga mediciner ännu.",
             "logTitle": "Intagslogg",
@@ -5461,11 +5466,13 @@
                 "notStarted": "Ingen dos loggad ännu"
             },
             "status": {
+                "missed": "Missad",
                 "taken": "Taget",
                 "skipped": "Överhoppat",
                 "pending": "Väntar"
             },
             "badge": {
+                "ended": "Avslutad",
                 "prn": "Vid behov",
                 "inactive": "Inaktiv"
             },
@@ -5475,6 +5482,8 @@
                 "out": "Slut"
             },
             "field": {
+                "endDate": "Tas till och med",
+                "endDateHint": "Sista dagen den tas. Därefter inga doser eller påminnelser.",
                 "name": "Namn",
                 "dosageText": "Dos",
                 "form": "Form",
@@ -5516,6 +5525,8 @@
             },
             "allTitle": "Alla mediciner",
             "log": {
+                "showOlder": "Visa äldre poster",
+                "empty": "Inga poster ännu.",
                 "correct": "Rätta post: {{medication}}, {{time}}",
                 "editTitle": "Rätta post",
                 "statusLabel": "Status",
@@ -6410,6 +6421,10 @@
         "ledgerLateDecayInsteadOf": "i stället för {{count}}",
         "ledgerTaskReopenedNamed": "Öppnad igen: {{task}}",
         "progressLabel": "Framsteg mot nästa belöning",
+        "goalSelectLabel": "Sparar till",
+        "goalAutomatic": "Nästa belöning (automatiskt)",
+        "goalReady": "Räcker till ”{{reward}}”",
+        "goalProgressLabel": "Framsteg mot målet",
         "noRewardsYet": "Inga belöningar ännu",
         "redeem": "Lös in",
         "confirmRedeem": "Lös in",

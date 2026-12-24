@@ -1290,6 +1290,7 @@
         "localCalendarDeleteDetail": "Sự kiện từ lịch này sẽ chuyển sang lịch mặc định, và liên kết xuất của lịch sẽ ngừng hoạt động.",
         "localCalendarDeleteDetailIcloud": "Sự kiện từ lịch này sẽ chuyển sang lịch mặc định, sau đó được tải lên iCloud qua Apple Calendar. Liên kết xuất của lịch sẽ ngừng hoạt động.",
         "localCalendarDeleteEventsLabel": "Xóa luôn các sự kiện",
+        "localCalendarDeleteKeptHint": "Những sự kiện bạn không được phép xóa sẽ được chuyển sang lịch mặc định.",
         "localCalendarDeleteMoveLabel": "Chuyển chúng đến",
         "localCalendarDeleteExportNote": "Liên kết xuất của nó sẽ không còn hoạt động.",
         "localCalendarDeleteIcloudHint": "Các sự kiện được chuyển đến lịch mặc định cũng được tải lên iCloud qua Apple Calendar.",
@@ -1972,6 +1973,7 @@
         "responsibleHint": "Ai lo khoản này. Không chuyển tiền - dùng chi tiêu chung để thanh toán với nhau.",
         "responsibleFilterTo": "Chỉ các mục của {{name}}",
         "clearResponsibleFilter": "Xóa bộ lọc người phụ trách",
+        "groupByDay": "Theo ngày",
         "groupByResponsible": "Theo người phụ trách",
         "responsibleNobody": "Không ai",
         "handoverToSplit": "Chuyển sang chi tiêu chung",
@@ -2460,7 +2462,7 @@
         "apiTokenNeverExpires": "Không bao giờ hết hạn",
         "apiTokenLastUsed": "Sử dụng lần cuối",
         "apiTokenNeverUsed": "Chưa từng sử dụng",
-        "apiTokenScopeHint": "Chọn những gì token được đọc hoặc thay đổi. Khi tắt, token được làm mọi việc mà người đã chọn được làm.",
+        "apiTokenScopeHint": "Chọn những gì token được đọc hoặc thay đổi. Khi đó, các cài đặt chỉ dành cho quản trị viên vẫn đóng với token. Khi tắt, token được làm mọi việc mà người đã chọn được làm.",
         "apiTokenScopeFull": "Toàn quyền truy cập (không giới hạn)",
         "apiTokenScopeLimit": "Giới hạn ở các mô-đun đã chọn",
         "apiTokenScopeRead": "Đọc",
@@ -2922,6 +2924,7 @@
         "holidaySyncBtn": "Đồng bộ ngay",
         "holidaySynced": "Đã đồng bộ ngày lễ.",
         "holidaySyncError": "Đồng bộ thất bại.",
+        "holidaySyncIncomplete": "Không thể tải tất cả ngày lễ. Hệ thống sẽ tự động thử lại sau.",
         "holidayLastSync": "Lần đồng bộ cuối: {{date}}",
         "holidayNeverSynced": "Chưa đồng bộ",
         "holidayCountryRequired": "Vui lòng chọn một quốc gia trước.",
@@ -3944,6 +3947,7 @@
         "contactLinkLabel": "Liên kết với liên hệ",
         "contactLinkNone": "Không",
         "contactLinkHint": "Khi đó hai mục sẽ dẫn đến nhau. Ngày vẫn tách riêng.",
+        "contactLinkHintFollows": "Ngày đi theo liên hệ cho đến khi bạn thay đổi tại đây.",
         "contactSuggestLabel": "Liên hệ",
         "contactSuggestValue": "Có một liên hệ trùng tên nhưng chưa được liên kết.",
         "linkContact": "Liên kết",
@@ -5442,6 +5446,7 @@
             "deleteConfirmDetail": "Mọi lần uống đã xác nhận cũng mất theo, và mức độ tuân thủ từ nay được tính mà không có chúng. Không thứ gì khôi phục được.",
             "doseSaved": "Đã cập nhật mục.",
             "doseError": "Không thể lưu mục.",
+            "endDateInvalid": "Nhập ngày hợp lệ hoặc để trống.",
             "nameRequired": "Tên là bắt buộc.",
             "noMeds": "Chưa có thuốc.",
             "logTitle": "Nhật ký uống thuốc",
@@ -5461,11 +5466,13 @@
                 "notStarted": "Chưa ghi nhận liều nào"
             },
             "status": {
+                "missed": "Đã lỡ",
                 "taken": "Đã dùng",
                 "skipped": "Đã bỏ qua",
                 "pending": "Đang chờ"
             },
             "badge": {
+                "ended": "Đã kết thúc",
                 "prn": "Khi cần",
                 "inactive": "Không hoạt động"
             },
@@ -5475,6 +5482,8 @@
                 "out": "Hết"
             },
             "field": {
+                "endDate": "Dùng đến ngày",
+                "endDateHint": "Ngày dùng cuối cùng. Sau đó không còn liều hay lời nhắc.",
                 "name": "Tên",
                 "dosageText": "Liều",
                 "form": "Dạng",
@@ -5516,6 +5525,8 @@
             },
             "allTitle": "Tất cả thuốc",
             "log": {
+                "showOlder": "Hiển thị mục cũ hơn",
+                "empty": "Chưa có mục nào.",
                 "correct": "Sửa mục: {{medication}}, {{time}}",
                 "editTitle": "Sửa mục",
                 "statusLabel": "Trạng thái",
@@ -6410,6 +6421,10 @@
         "ledgerLateDecayInsteadOf": "thay vì {{count}}",
         "ledgerTaskReopenedNamed": "Đã mở lại: {{task}}",
         "progressLabel": "Tiến độ đến phần thưởng tiếp theo",
+        "goalSelectLabel": "Đang để dành cho",
+        "goalAutomatic": "Phần thưởng tiếp theo (tự động)",
+        "goalReady": "Đủ để đổi “{{reward}}”",
+        "goalProgressLabel": "Tiến độ đến mục tiêu",
         "noRewardsYet": "Chưa có phần thưởng",
         "redeem": "Đổi",
         "confirmRedeem": "Đổi",

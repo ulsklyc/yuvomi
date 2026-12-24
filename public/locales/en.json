@@ -1291,6 +1291,7 @@
         "localCalendarDeleteDetail": "Events from this calendar move to the default calendar, and its export link will stop working.",
         "localCalendarDeleteDetailIcloud": "Events from this calendar move to the default calendar and are then uploaded to iCloud through Apple Calendar. Its export link will stop working.",
         "localCalendarDeleteEventsLabel": "Delete the events too",
+        "localCalendarDeleteKeptHint": "Events you are not allowed to delete move to the default calendar instead.",
         "localCalendarDeleteMoveLabel": "Move them to",
         "localCalendarDeleteExportNote": "Its export link will stop working.",
         "localCalendarDeleteIcloudHint": "Events moved to the default calendar are also uploaded to iCloud through Apple Calendar.",
@@ -1972,6 +1973,7 @@
         "responsibleHint": "Who takes care of this entry. Moves no money - use Split Expenses to settle up.",
         "responsibleFilterTo": "Only entries for {{name}}",
         "clearResponsibleFilter": "Clear responsible filter",
+        "groupByDay": "By day",
         "groupByResponsible": "By responsible",
         "responsibleNobody": "Nobody responsible",
         "handoverToSplit": "Move to Split Expenses",
@@ -2497,7 +2499,7 @@
         "apiTokenNeverExpires": "No expiration",
         "apiTokenLastUsed": "Last used",
         "apiTokenNeverUsed": "Never used",
-        "apiTokenScopeHint": "Choose what the token may read or change. When off, it may do everything the selected person may do.",
+        "apiTokenScopeHint": "Choose what the token may read or change. Settings reserved for administrators then stay closed to it. When off, it may do everything the selected person may do.",
         "apiTokenScopeFull": "Full access (no scoping)",
         "apiTokenScopeLimit": "Limit to selected modules",
         "apiTokenScopeRead": "Read",
@@ -2959,6 +2961,7 @@
         "holidaySyncBtn": "Sync now",
         "holidaySynced": "Holidays synced.",
         "holidaySyncError": "Sync failed.",
+        "holidaySyncIncomplete": "Not all holidays could be loaded. Another attempt follows automatically later.",
         "holidayLastSync": "Last sync: {{date}}",
         "holidayNeverSynced": "Not yet synced",
         "holidayCountryRequired": "Please select a country first.",
@@ -3944,6 +3947,7 @@
         "contactLinkLabel": "Link to contact",
         "contactLinkNone": "None",
         "contactLinkHint": "Both entries then lead to each other. The date stays separate.",
+        "contactLinkHintFollows": "The date follows the contact until you change it here.",
         "contactSuggestLabel": "Contact",
         "contactSuggestValue": "A contact has the same name but is not linked.",
         "linkContact": "Link",
@@ -5442,6 +5446,7 @@
             "deleteConfirmDetail": "Every confirmed dose goes with it, and the adherence figures will be calculated without them from now on. None of it can be restored.",
             "doseSaved": "Entry updated.",
             "doseError": "Entry could not be saved.",
+            "endDateInvalid": "Enter a valid date or leave the field empty.",
             "nameRequired": "Name is required.",
             "noMeds": "No medications yet.",
             "logTitle": "Intake log",
@@ -5461,11 +5466,13 @@
                 "notStarted": "No dose logged yet"
             },
             "status": {
+                "missed": "Missed",
                 "taken": "Taken",
                 "skipped": "Skipped",
                 "pending": "Open"
             },
             "badge": {
+                "ended": "Ended",
                 "prn": "As needed",
                 "inactive": "Inactive"
             },
@@ -5475,6 +5482,8 @@
                 "out": "Empty"
             },
             "field": {
+                "endDate": "Take until",
+                "endDateHint": "The last day it is taken. After that there are no doses or reminders.",
                 "name": "Name",
                 "dosageText": "Dosage",
                 "form": "Form",
@@ -5516,6 +5525,8 @@
             },
             "allTitle": "All medications",
             "log": {
+                "showOlder": "Show older entries",
+                "empty": "No entries yet.",
                 "correct": "Correct entry: {{medication}}, {{time}}",
                 "editTitle": "Correct entry",
                 "statusLabel": "Status",
@@ -6410,6 +6421,10 @@
         "ledgerLateDecayInsteadOf": "instead of {{count}}",
         "ledgerTaskReopenedNamed": "Reopened: {{task}}",
         "progressLabel": "Progress toward the next reward",
+        "goalSelectLabel": "Saving for",
+        "goalAutomatic": "Next reward (automatic)",
+        "goalReady": "Enough for “{{reward}}”",
+        "goalProgressLabel": "Progress toward the goal",
         "noRewardsYet": "No rewards yet",
         "redeem": "Redeem",
         "confirmRedeem": "Redeem",

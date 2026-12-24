@@ -1308,6 +1308,7 @@
         "localCalendarDeleteDetail": "Acara dari kalender ini dipindahkan ke kalender default, dan tautan ekspornya akan berhenti berfungsi.",
         "localCalendarDeleteDetailIcloud": "Acara dari kalender ini dipindahkan ke kalender default lalu diunggah ke iCloud melalui Apple Calendar. Tautan ekspornya akan berhenti berfungsi.",
         "localCalendarDeleteEventsLabel": "Hapus acara juga",
+        "localCalendarDeleteKeptHint": "Acara yang tidak boleh Anda hapus akan dipindahkan ke kalender default.",
         "localCalendarDeleteMoveLabel": "Pindahkan ke",
         "localCalendarDeleteExportNote": "Tautan ekspornya akan berhenti berfungsi.",
         "localCalendarDeleteIcloudHint": "Acara yang dipindahkan ke kalender default juga diunggah ke iCloud melalui Apple Calendar.",
@@ -1990,6 +1991,7 @@
         "responsibleHint": "Siapa yang mengurus entri ini. Tidak memindahkan uang - untuk penyelesaian gunakan pengeluaran bersama.",
         "responsibleFilterTo": "Hanya entri {{name}}",
         "clearResponsibleFilter": "Hapus filter penanggung jawab",
+        "groupByDay": "Per hari",
         "groupByResponsible": "Menurut penanggung jawab",
         "responsibleNobody": "Tidak ada",
         "handoverToSplit": "Pindahkan ke pengeluaran bersama",
@@ -2508,7 +2510,7 @@
         "apiTokenNeverExpires": "Tanpa tanggal kedaluwarsa",
         "apiTokenLastUsed": "Terakhir digunakan",
         "apiTokenNeverUsed": "Belum pernah digunakan",
-        "apiTokenScopeHint": "Pilih apa yang boleh dibaca atau diubah token. Jika dimatikan, token boleh melakukan semua yang boleh dilakukan orang yang dipilih.",
+        "apiTokenScopeHint": "Pilih apa yang boleh dibaca atau diubah token. Pengaturan khusus administrator tetap tertutup baginya. Jika dimatikan, token boleh melakukan semua yang boleh dilakukan orang yang dipilih.",
         "apiTokenScopeFull": "Akses penuh (tanpa batasan)",
         "apiTokenScopeLimit": "Batasi ke modul terpilih",
         "apiTokenScopeRead": "Baca",
@@ -2940,6 +2942,7 @@
         "holidaySyncBtn": "Sinkronkan sekarang",
         "holidaySynced": "Hari libur disinkronkan.",
         "holidaySyncError": "Sinkronisasi gagal.",
+        "holidaySyncIncomplete": "Tidak semua hari libur dapat dimuat. Nanti akan dicoba lagi secara otomatis.",
         "holidayLastSync": "Terakhir: {{date}}",
         "holidayNeverSynced": "Belum disinkronkan",
         "holidayCountryRequired": "Pilih negara terlebih dahulu.",
@@ -3962,6 +3965,7 @@
         "contactLinkLabel": "Tautkan ke kontak",
         "contactLinkNone": "Tidak ada",
         "contactLinkHint": "Kedua entri lalu saling mengarah. Tanggalnya tetap terpisah.",
+        "contactLinkHintFollows": "Tanggal mengikuti kontak sampai Anda mengubahnya di sini.",
         "contactSuggestLabel": "Kontak",
         "contactSuggestValue": "Ada kontak dengan nama yang sama, tetapi belum ditautkan.",
         "linkContact": "Tautkan",
@@ -5442,6 +5446,7 @@
             "deleteConfirmDetail": "Semua konsumsi yang sudah dikonfirmasi ikut hilang, dan kepatuhan minum obat dihitung tanpa data itu. Tidak ada yang bisa dipulihkan.",
             "doseSaved": "Entri diperbarui.",
             "doseError": "Entri tidak dapat disimpan.",
+            "endDateInvalid": "Masukkan tanggal yang valid atau kosongkan kolom.",
             "nameRequired": "Nama wajib diisi.",
             "noMeds": "Belum ada obat.",
             "logTitle": "Log konsumsi",
@@ -5461,11 +5466,13 @@
                 "notStarted": "Belum ada konsumsi yang dicatat"
             },
             "status": {
+                "missed": "Terlewat",
                 "taken": "Diminum",
                 "skipped": "Dilewati",
                 "pending": "Terbuka"
             },
             "badge": {
+                "ended": "Selesai",
                 "prn": "Jika perlu",
                 "inactive": "Tidak aktif"
             },
@@ -5475,6 +5482,8 @@
                 "out": "Habis"
             },
             "field": {
+                "endDate": "Diminum hingga",
+                "endDateHint": "Hari terakhir diminum. Setelah itu tidak ada dosis atau pengingat.",
                 "name": "Nama",
                 "dosageText": "Dosis",
                 "form": "Bentuk",
@@ -5516,6 +5525,8 @@
             },
             "allTitle": "Semua obat",
             "log": {
+                "showOlder": "Tampilkan entri lebih lama",
+                "empty": "Belum ada entri.",
                 "correct": "Perbaiki entri: {{medication}}, {{time}}",
                 "editTitle": "Perbaiki entri",
                 "statusLabel": "Status",
@@ -6410,6 +6421,10 @@
         "ledgerLateDecayInsteadOf": "bukan {{count}}",
         "ledgerTaskReopenedNamed": "Dibuka kembali: {{task}}",
         "progressLabel": "Kemajuan menuju hadiah berikutnya",
+        "goalSelectLabel": "Menabung untuk",
+        "goalAutomatic": "Hadiah berikutnya (otomatis)",
+        "goalReady": "Cukup untuk “{{reward}}”",
+        "goalProgressLabel": "Kemajuan menuju target",
         "noRewardsYet": "Belum ada hadiah",
         "redeem": "Tukar",
         "confirmRedeem": "Tukar",

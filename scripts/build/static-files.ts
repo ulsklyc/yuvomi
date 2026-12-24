@@ -3,8 +3,8 @@
  * Purpose: Vite bundles what `index.html` and the facades reach through `import`.
  *          Everything else the app loads by URL - classic scripts in <head>, the
  *          stylesheets the router attaches per page, locale files fetched by
- *          i18n.js, icons, the hand-copied vendor packages - is copied from
- *          public/ to dist/ by name from this list. `publicDir` is off on
+ *          i18n.js, icons - is copied from public/ to dist/ by name from this
+ *          list, and files of npm packages from PACKAGE_COPIES. `publicDir` is off on
  *          purpose: it copies whatever someone drops in, this list makes every
  *          shipped file a decision (`test:static-copy-list` holds it against the
  *          directory). Plain data, no imports: the tests read it natively.
@@ -33,7 +33,8 @@ export const FACADES: readonly string[] = ['api.js', 'i18n.js', 'utils/html.js']
  * TypeScript 7 has no lower lib than that - `es5` resolves the same), and
  * test:static-copy-list holds this list against that project, the HTML pages
  * and the top level of public/. The syntax floor (ES5) is test:browser-floor-page.
- * lucide.min.js is a vendor bundle, not ours, and is not on this list.
+ * lucide.min.js comes from the npm package lucide (PACKAGE_COPIES), not ours,
+ * and is not on this list.
  */
 export const CLASSIC_SCRIPTS: readonly string[] = [
   'browser-floor.js',
@@ -53,7 +54,6 @@ export const COPY_LIST: readonly CopyEntry[] = [
   { path: 'theme-init.js', precache: true, why: 'classic script in <head>, sets the theme before the first paint' },
   { path: 'lang-init.js', precache: true, why: 'classic script in <head>, sets lang before the first paint' },
   { path: 'boot-fetch.js', precache: true, why: 'classic script in <head>, starts the boot requests' },
-  { path: 'lucide.min.js', precache: true, why: 'classic deferred script, the icon bundle (window.lucide)' },
   { path: 'lucide-scope.js', precache: true, why: 'classic deferred script right after the icon bundle' },
   { path: 'favicon.ico', precache: true, why: 'linked from index.html' },
   { path: 'icons/', precache: true, why: 'linked from index.html, manifest.json and the push handler in sw.js' },
@@ -63,10 +63,37 @@ export const COPY_LIST: readonly CopyEntry[] = [
   { path: 'locales/de.json', precache: true, why: 'DEFAULT_LOCALE of i18n.js: the fallback language must be there offline' },
   { path: 'locales/*.json', precache: false, why: 'fetched by i18n.js; the worker caches the device language on demand (CACHE_LOCALE)' },
   { path: 'styles/', precache: true, why: 'linked from index.html (vite-ignore keeps the cascade order) or attached by the router per page' },
-  { path: 'vendor/sortablejs/sortable.esm.min.js', precache: true, why: 'hand copy, imported by utils/sortable.js at runtime (external)' },
-  { path: 'vendor/libphonenumber/core.min.mjs', precache: true, why: 'hand copy, imported by utils/phone.js at runtime, offline phone formatting' },
-  { path: 'vendor/libphonenumber/metadata.min.json', precache: true, why: 'fetched by utils/phone.js next to core.min.mjs' },
-  { path: 'vendor/', precache: false, why: 'hand copies with LICENSE and README; pdf.js is never cached at all: documents are not offline, and public/sw.js lets /vendor/pdfjs/ pass to the browser (#2634)' },
+  { path: 'vendor/', precache: false, why: 'license and notes of the one hand-copied glyph (balloon in utils/event-icon.ts)' },
+];
+
+/**
+ * Files of an npm package that the build copies as they are, instead of
+ * bundling them. The exact pin in package.json and the hash in the lockfile say
+ * where they come from; test:vendor-policy holds the list (COPIED_PACKAGES) and
+ * the notices. Only for what must keep an address of its own - everything else
+ * is imported and bundled.
+ */
+export interface PackageCopy {
+  /** Package name in package.json, pinned exactly. */
+  pkg: string;
+  /** File in the package, or a directory ending in `/` (all files below it). */
+  from: string;
+  /** Path in dist/; for a directory the target directory. */
+  to: string;
+  precache: boolean;
+  why: string;
+  /** The file names a source map that is not shipped: its last line, `//# sourceMappingURL=...`, is left out. */
+  dropSourceMapLine?: true;
+}
+
+export const PACKAGE_COPIES: readonly PackageCopy[] = [
+  // legacy/build, not build/: build/ is untranspiled and drops the older browsers of docs/installation.md.
+  { pkg: 'pdfjs-dist', from: 'legacy/build/pdf.min.mjs', to: 'vendor/pdfjs/pdf.min.mjs', precache: false, why: 'imported by the document viewer and the thumbnails at runtime; a bundled chunk would land in the precache, and documents are not offline (#2634)' },
+  { pkg: 'pdfjs-dist', from: 'legacy/build/pdf.worker.min.mjs', to: 'vendor/pdfjs/pdf.worker.min.mjs', precache: false, why: 'started by pdf.js by its address (GlobalWorkerOptions.workerSrc)' },
+  { pkg: 'pdfjs-dist', from: 'standard_fonts/', to: 'vendor/pdfjs/standard_fonts/', precache: false, why: 'fetched by pdf.js by name for PDFs that embed no fonts (standardFontDataUrl), with their licenses' },
+  { pkg: 'pdfjs-dist', from: 'LICENSE', to: 'vendor/pdfjs/LICENSE', precache: false, why: 'the license next to the files it covers' },
+  { pkg: 'lucide', from: 'dist/umd/lucide.min.js', to: 'lucide.min.js', precache: true, dropSourceMapLine: true, why: 'classic deferred script in <head>, the icon bundle (window.lucide); lucide-scope.js right after it wraps the global' },
+  { pkg: 'lucide', from: 'LICENSE', to: 'vendor/lucide/LICENSE', precache: false, why: 'the header of lucide.min.js points at a LICENSE file' },
 ];
 
 /**
@@ -97,6 +124,9 @@ export const NOT_COPIED: readonly { path: string; why: string }[] = [
   { path: 'sw.js', why: 'written to dist/ by the service-worker plugin with the precache list filled in' },
   { path: 'tsconfig.json', why: 'type checking of the sources, not part of the app' },
   { path: 'tsconfig.classic.json', why: 'type checking of the classic scripts (CLASSIC_SCRIPTS) against lib es2015, not part of the app' },
+  { path: 'tsconfig.sw.json', why: 'type checking of sw.js against lib webworker, not part of the app' },
+  { path: 'components/category-manager/types.ts', why: 'types only (configuration and rows of the category manager); the parts import it with `import type`, which leaves nothing at run time' },
+  { path: 'components/modal/types.ts', why: 'types only (options and handle of the shared dialog); the parts import it with `import type`, which leaves nothing at run time' },
   { path: 'pages/documents/types.ts', why: 'types only (rows and state of the documents page); the parts import it with `import type`, which leaves nothing at run time' },
   { path: 'pages/meals/types.ts', why: 'types only (rows and state of the meals page); the parts import it with `import type`, which leaves nothing at run time' },
   { path: 'pages/health/types.ts', why: 'types only (rows and state of the health page); the parts import it with `import type`, which leaves nothing at run time' },
@@ -130,7 +160,8 @@ export function matchesEntry(entry: CopyEntry, rel: string): boolean {
   return rel === entry.path;
 }
 
-/** The first entry of COPY_LIST that matches, or null. */
+/** The entry that puts `rel` into dist/: a package file by its target, else the first match in COPY_LIST, or null. */
 export function copyEntryFor(rel: string): CopyEntry | null {
-  return COPY_LIST.find((entry) => matchesEntry(entry, rel)) ?? null;
+  const fromPackage = PACKAGE_COPIES.map(({ to, precache, why }) => ({ path: to, precache, why }));
+  return [...fromPackage, ...COPY_LIST].find((entry) => matchesEntry(entry, rel)) ?? null;
 }

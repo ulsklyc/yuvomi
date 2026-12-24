@@ -1291,6 +1291,7 @@
         "localCalendarDeleteDetail": "Bu takvimdeki etkinlikler varsayılan takvime taşınır ve dışa aktarma bağlantısı artık çalışmaz.",
         "localCalendarDeleteDetailIcloud": "Bu takvimdeki etkinlikler varsayılan takvime taşınır ve ardından Apple Takvim üzerinden iCloud'a yüklenir. Dışa aktarma bağlantısı artık çalışmaz.",
         "localCalendarDeleteEventsLabel": "Etkinlikleri de sil",
+        "localCalendarDeleteKeptHint": "Silme izniniz olmayan etkinlikler bunun yerine varsayılan takvime taşınır.",
         "localCalendarDeleteMoveLabel": "Şuraya taşı",
         "localCalendarDeleteExportNote": "Dışa aktarma bağlantısı artık çalışmayacak.",
         "localCalendarDeleteIcloudHint": "Varsayılan takvime taşınan etkinlikler, Apple Calendar aracılığıyla iCloud'a da yüklenir.",
@@ -1972,6 +1973,7 @@
         "responsibleHint": "Bu kaydı kim üstleniyor. Para hareketi oluşturmaz - hesaplaşmak için paylaşılan giderleri kullanın.",
         "responsibleFilterTo": "Yalnızca {{name}} kayıtları",
         "clearResponsibleFilter": "Sorumlu filtresini kaldır",
+        "groupByDay": "Güne göre",
         "groupByResponsible": "Sorumluya göre",
         "responsibleNobody": "Kimse",
         "handoverToSplit": "Paylaşılan giderlere aktar",
@@ -2343,7 +2345,7 @@
         "apiTokenNeverExpires": "Son kullanma tarihi yok",
         "apiTokenLastUsed": "Son kullanım",
         "apiTokenNeverUsed": "Hiç kullanılmadı",
-        "apiTokenScopeHint": "Belirtecin neyi okuyup değiştirebileceğini seçin. Kapalıyken seçilen kişinin yapabildiği her şeyi yapabilir.",
+        "apiTokenScopeHint": "Belirtecin neyi okuyup değiştirebileceğini seçin. Yalnızca yöneticilere ayrılmış ayarlar bu durumda ona kapalı kalır. Kapalıyken seçilen kişinin yapabildiği her şeyi yapabilir.",
         "apiTokenScopeFull": "Tam erişim (sınırlama yok)",
         "apiTokenScopeLimit": "Seçili modüllerle sınırla",
         "apiTokenScopeRead": "Okuma",
@@ -2922,6 +2924,7 @@
         "holidaySyncBtn": "Şimdi senkronize et",
         "holidaySynced": "Tatiller senkronize edildi.",
         "holidaySyncError": "Senkronizasyon başarısız oldu.",
+        "holidaySyncIncomplete": "Tatillerin tümü yüklenemedi. Daha sonra otomatik olarak yeniden denenecek.",
         "holidayLastSync": "Son senkronizasyon: {{date}}",
         "holidayNeverSynced": "Henüz senkronize edilmedi",
         "holidayCountryRequired": "Lütfen önce bir ülke seçin.",
@@ -4003,6 +4006,7 @@
         "contactLinkLabel": "Kişiye bağla",
         "contactLinkNone": "Hiçbiri",
         "contactLinkHint": "İki kayıt böylece birbirine yönlendirir. Tarih ayrı kalır.",
+        "contactLinkHintFollows": "Burada değiştirene kadar tarih kişiyi takip eder.",
         "contactSuggestLabel": "Kişi",
         "contactSuggestValue": "Aynı ada sahip bir kişi var ama bağlı değil.",
         "linkContact": "Bağla",
@@ -5442,6 +5446,7 @@
             "deleteConfirmDetail": "Onaylanmış tüm alımlar da silinir ve uyum değerlendirmesi bundan sonra onlarsız hesaplanır. Bunların hiçbiri geri getirilemez.",
             "doseSaved": "Kayıt güncellendi.",
             "doseError": "Kayıt kaydedilemedi.",
+            "endDateInvalid": "Geçerli bir tarih girin veya alanı boş bırakın.",
             "nameRequired": "Ad zorunludur.",
             "noMeds": "Henüz ilaç yok.",
             "logTitle": "Alım kaydı",
@@ -5461,11 +5466,13 @@
                 "notStarted": "Henüz alım kaydı yok"
             },
             "status": {
+                "missed": "Kaçırıldı",
                 "taken": "Alındı",
                 "skipped": "Atlandı",
                 "pending": "Bekliyor"
             },
             "badge": {
+                "ended": "Sona erdi",
                 "prn": "Gerektiğinde",
                 "inactive": "Pasif"
             },
@@ -5475,6 +5482,8 @@
                 "out": "Bitti"
             },
             "field": {
+                "endDate": "Şu tarihe kadar al",
+                "endDateHint": "Alınacağı son gün. Sonrasında doz ve hatırlatma olmaz.",
                 "name": "Ad",
                 "dosageText": "Doz",
                 "form": "Form",
@@ -5516,6 +5525,8 @@
             },
             "allTitle": "Tüm ilaçlar",
             "log": {
+                "showOlder": "Daha eski kayıtları göster",
+                "empty": "Henüz kayıt yok.",
                 "correct": "Kaydı düzelt: {{medication}}, {{time}}",
                 "editTitle": "Kaydı düzelt",
                 "statusLabel": "Durum",
@@ -6410,6 +6421,10 @@
         "ledgerLateDecayInsteadOf": "{{count}} yerine",
         "ledgerTaskReopenedNamed": "Yeniden açıldı: {{task}}",
         "progressLabel": "Bir sonraki ödüle ilerleme",
+        "goalSelectLabel": "Biriktirdiğim ödül",
+        "goalAutomatic": "Sıradaki ödül (otomatik)",
+        "goalReady": "“{{reward}}” için yeterli",
+        "goalProgressLabel": "Hedefe ilerleme",
         "noRewardsYet": "Henüz ödül yok",
         "redeem": "Kullan",
         "confirmRedeem": "Kullan",

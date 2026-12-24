@@ -1291,6 +1291,7 @@
         "localCalendarDeleteDetail": "Gli eventi di questo calendario verranno spostati nel calendario predefinito e il suo link di esportazione smetterà di funzionare.",
         "localCalendarDeleteDetailIcloud": "Gli eventi di questo calendario verranno spostati nel calendario predefinito e poi caricati su iCloud tramite Apple Calendar. Il suo link di esportazione smetterà di funzionare.",
         "localCalendarDeleteEventsLabel": "Elimina anche gli eventi",
+        "localCalendarDeleteKeptHint": "Gli eventi che non puoi eliminare vengono invece spostati nel calendario predefinito.",
         "localCalendarDeleteMoveLabel": "Spostali in",
         "localCalendarDeleteExportNote": "Il suo link di esportazione non funzionerà più.",
         "localCalendarDeleteIcloudHint": "Gli eventi spostati nel calendario predefinito vengono caricati anche su iCloud tramite Apple Calendar.",
@@ -1972,6 +1973,7 @@
         "responsibleHint": "Chi si occupa di questa registrazione. Non muove denaro: per i conti ci sono le spese condivise.",
         "responsibleFilterTo": "Solo registrazioni di {{name}}",
         "clearResponsibleFilter": "Rimuovi il filtro responsabile",
+        "groupByDay": "Per giorno",
         "groupByResponsible": "Per responsabile",
         "responsibleNobody": "Nessuno",
         "handoverToSplit": "Passa alle spese condivise",
@@ -2343,7 +2345,7 @@
         "apiTokenNeverExpires": "Nessuna scadenza",
         "apiTokenLastUsed": "Ultimo utilizzo",
         "apiTokenNeverUsed": "Mai usato",
-        "apiTokenScopeHint": "Scegli cosa può leggere o modificare il token. Se disattivato, può fare tutto ciò che può la persona selezionata.",
+        "apiTokenScopeHint": "Scegli cosa può leggere o modificare il token. Le impostazioni riservate agli amministratori gli restano allora precluse. Se disattivato, può fare tutto ciò che può la persona selezionata.",
         "apiTokenScopeFull": "Accesso completo (nessuna restrizione)",
         "apiTokenScopeLimit": "Limita ai moduli selezionati",
         "apiTokenScopeRead": "Lettura",
@@ -2922,6 +2924,7 @@
         "holidaySyncBtn": "Sincronizza ora",
         "holidaySynced": "Giorni festivi sincronizzati.",
         "holidaySyncError": "Sincronizzazione non riuscita.",
+        "holidaySyncIncomplete": "Non è stato possibile caricare tutti i giorni festivi. Più tardi verrà fatto automaticamente un nuovo tentativo.",
         "holidayLastSync": "Ultima sincronizzazione: {{date}}",
         "holidayNeverSynced": "Non ancora sincronizzato",
         "holidayCountryRequired": "Seleziona prima un paese.",
@@ -4003,6 +4006,7 @@
         "contactLinkLabel": "Collega a un contatto",
         "contactLinkNone": "Nessuno",
         "contactLinkHint": "Le due voci rimandano così l’una all’altra. La data resta separata.",
+        "contactLinkHintFollows": "La data segue il contatto finché non la modifichi qui.",
         "contactSuggestLabel": "Contatto",
         "contactSuggestValue": "Un contatto ha lo stesso nome, ma non è collegato.",
         "linkContact": "Collega",
@@ -5442,6 +5446,7 @@
             "deleteConfirmDetail": "Spariscono anche tutte le assunzioni confermate e l'aderenza verrà calcolata senza di esse. Nulla di tutto questo può essere recuperato.",
             "doseSaved": "Voce aggiornata.",
             "doseError": "Impossibile salvare la voce.",
+            "endDateInvalid": "Inserisci una data valida o lascia il campo vuoto.",
             "nameRequired": "Il nome è obbligatorio.",
             "noMeds": "Ancora nessun farmaco.",
             "logTitle": "Registro assunzioni",
@@ -5461,11 +5466,13 @@
                 "notStarted": "Nessuna assunzione registrata finora"
             },
             "status": {
+                "missed": "Dimenticato",
                 "taken": "Assunto",
                 "skipped": "Saltato",
                 "pending": "In sospeso"
             },
             "badge": {
+                "ended": "Terminato",
                 "prn": "Al bisogno",
                 "inactive": "Inattivo"
             },
@@ -5475,6 +5482,8 @@
                 "out": "Esaurito"
             },
             "field": {
+                "endDate": "Assumere fino al",
+                "endDateHint": "L’ultimo giorno di assunzione. Dopo non ci sono più dosi né promemoria.",
                 "name": "Nome",
                 "dosageText": "Dose",
                 "form": "Forma",
@@ -5516,6 +5525,8 @@
             },
             "allTitle": "Tutti i farmaci",
             "log": {
+                "showOlder": "Mostra voci precedenti",
+                "empty": "Ancora nessuna voce.",
                 "correct": "Correggi voce: {{medication}}, {{time}}",
                 "editTitle": "Correggi voce",
                 "statusLabel": "Stato",
@@ -6410,6 +6421,10 @@
         "ledgerLateDecayInsteadOf": "invece di {{count}}",
         "ledgerTaskReopenedNamed": "Riaperta: {{task}}",
         "progressLabel": "Progresso verso il prossimo premio",
+        "goalSelectLabel": "Risparmio per",
+        "goalAutomatic": "Prossimo premio (automatico)",
+        "goalReady": "Abbastanza per «{{reward}}»",
+        "goalProgressLabel": "Progresso verso l’obiettivo",
         "noRewardsYet": "Ancora nessun premio",
         "redeem": "Riscatta",
         "confirmRedeem": "Riscatta",

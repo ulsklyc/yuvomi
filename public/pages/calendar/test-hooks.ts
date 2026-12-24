@@ -3,9 +3,9 @@
  * Part of the calendar page; the entry and the order of the parts: calendar/index.ts.
  */
 
-import { hourOffset, alignedHourScroll, hourGutterLabel, compactHourLabel } from '/utils/time-grid.js';
+import { hourOffset, alignedHourScroll, hourGutterLabel, compactHourLabel } from '/utils/time-grid.ts';
 import { resolveEventColor } from '/shared/event-color.ts';
-import { eventIconName, hasEventIcon, eventIconHtml } from '/utils/event-icon.js';
+import { eventIconName, hasEventIcon, eventIconHtml } from '/utils/event-icon.ts';
 import { timeSpanText } from '/utils/date-format.ts';
 import { calState, state } from './state.ts';
 import { EVENT_COLORS, UNASSIGNED, colorToSave, pickerColors, readOnly, sameColor } from './constants.ts';

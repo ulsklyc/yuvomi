@@ -1,0 +1,278 @@
+/* Part of layout.css, which lists the parts in cascade order. */
+@layer legacy {
+/* --------------------------------------------------------
+ * Zutaten-Zeile (geteilt: Mahlzeiten- + Rezept-Modal)
+ * Global statt modul-scoped, weil Modals im geteilten Overlay rendern und der
+ * Router immer nur EIN Modul-Stylesheet aktiv hält. Markup: ingredient-row.js.
+ * -------------------------------------------------------- */
+/* ZWEI ZEILEN STATT DREI GEKAPPTER FELDER (Re-Critique 2026-09-28, A4 P2-7):
+ * im 520px-Dialog zeigte die Kategorie "Fleisch &...", "Milchpro...", mobil
+ * blieben ihr 100px. Der Name bekommt die volle Zeile (mit dem Entfernen-Knopf),
+ * Menge und Kategorie teilen sich die zweite. */
+.ingredient-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto;
+  grid-template-areas: "name name remove" "qty cat .";
+  align-items: center;
+  gap: var(--space-2);
+  border-radius: var(--radius-glass-inner);
+}
+
+.ingredient-row__name {
+  grid-area: name;
+  min-width: 0;
+}
+
+.ingredient-row__qty {
+  grid-area: qty;
+  min-width: 0;
+}
+
+.ingredient-row__cat {
+  grid-area: cat;
+  min-width: 0;
+  font-size: var(--type-body);
+}
+
+.ingredient-row > .row-action {
+  grid-area: remove;
+}
+
+/* EINE ZEILE, SOBALD DIE LISTE SIE TRAEGT (R24, Critique G3-Rezepte-P3-2).
+ * Am Desktop (Rezept bearbeiten in der Detailspalte, Liste 642px) stand jede
+ * Zutat zweizeilig - 96px je Zutat, und von sechs Zutaten war im 540px-Blatt
+ * eine sichtbar. Ab 34rem Listenbreite steht sie wie im Uebernahme-Dialog des
+ * Einkaufs in einer Zeile: Name | Menge | Kategorie | Entfernen. Die
+ * Reihenfolge bleibt die des Markups (Tab-Folge = Lesefolge). Gefragt wird die
+ * Breite der LISTE, nicht des Viewports: dasselbe Blatt ist am Telefon schmal. */
+.ingredient-list,
+.recipe-ingredient-list {
+  container: ingredient-rows / inline-size;
+}
+
+@container ingredient-rows (min-width: 34rem) {
+  .ingredient-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 6.5rem) minmax(0, 10rem) auto;
+    grid-template-areas: "name qty cat remove";
+  }
+}
+
+/* --------------------------------------------------------
+ * Portionen-Stepper (R24, E12; Markup: utils/servings-stepper.ts)
+ * Global, weil er im Rezept (Seite, Leseblatt) UND im Mahlzeit-Dialog steht -
+ * Dialoge rendern im geteilten Overlay. Die Knoepfe tragen die ruhige Haut des
+ * Vorrat-Steppers (keine Kante, Flaeche erst im Hover), der Wert steht
+ * dazwischen in gleich breiten Ziffern: hier ist er die Antwort („fuer wie
+ * viele?"), nicht eine Angabe der Metazeile.
+ * -------------------------------------------------------- */
+.servings-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  --servings-step-btn: var(--target-md);
+}
+
+.servings-stepper__label {
+  margin-inline-end: var(--space-1);
+  font-size: var(--type-secondary);
+  color: var(--color-text-secondary);
+}
+
+.servings-stepper__value {
+  min-width: 3.5ch;
+  text-align: center;
+  font-size: var(--type-body);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-primary);
+}
+
+.servings-stepper__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--servings-step-btn);
+  height: var(--servings-step-btn);
+  flex-shrink: 0;
+  border: none;
+  border-radius: var(--radius-full);
+  background-color: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+/* Unter dem Zeiger; am Finger bliebe der Hover nach dem Tipp kleben. */
+@media (hover: hover) {
+  .servings-stepper__btn:hover:not(:disabled) {
+    background-color: var(--color-surface-hover);
+    color: var(--color-text-primary);
+  }
+}
+
+.servings-stepper__btn:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.servings-stepper__btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+@media (hover: none) {
+  .servings-stepper {
+    --servings-step-btn: var(--target-base);
+  }
+}
+
+.meal-type-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-medium);
+  padding: var(--space-0h) var(--space-2);
+  border-radius: var(--radius-full);
+}
+
+/* Die Beschriftung nimmt die lesbare Stufe, nicht die Vollfarbe: auf der eigenen
+   blassen Füllung trug die Vollfarbe keine 4,5 mehr (Frühstück 4,42:1 light,
+   Abendessen 4,46:1 dark). Siehe tokens.css, "die LESBARE STUFE". */
+.meal-type-badge--breakfast { background: var(--meal-breakfast-light); color: var(--meal-breakfast-ink); }
+.meal-type-badge--lunch     { background: var(--meal-lunch-light);    color: var(--meal-lunch-ink); }
+.meal-type-badge--dinner    { background: var(--meal-dinner-light);   color: var(--meal-dinner-ink); }
+.meal-type-badge--snack     { background: var(--meal-snack-light);    color: var(--meal-snack-ink); }
+
+/* „Keine Mahlzeit" (#750) trägt bewusst keine Familienfarbe: Es benennt die
+   Abwesenheit einer Zuordnung und darf sich nicht wie eine fünfte Mahlzeit
+   lesen. Neutrale Fläche, ruhige Schrift, gleiche Form. */
+.meal-type-badge--none      { background: var(--color-surface-2);     color: var(--color-text-secondary); }
+
+/* --------------------------------------------------------
+ * Die Bildmarke (utils/brand-mark.ts)
+ * Ihre Farben stehen hier und nicht im Markup: EIN Zeichen fuer Seitenleiste
+ * und Zugangsseiten, in beiden Themes dasselbe (Tokens ohne Dark-Zwilling,
+ * Begruendung in tokens.css). Die Groesse gibt der Traeger.
+ * -------------------------------------------------------- */
+.brand-mark {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.brand-mark__from { stop-color: var(--brand-mark-from); }
+.brand-mark__to   { stop-color: var(--brand-mark-to); }
+
+.brand-mark__circles {
+  fill: var(--brand-mark-ink);
+  fill-opacity: 0.82;
+}
+
+/* --------------------------------------------------------
+ * Toggle-Switch
+ * Custom iOS-style toggle, ersetzt native Checkboxen.
+ * Usage: <label class="toggle"><input type="checkbox"><span class="toggle__track"></span></label>
+ * -------------------------------------------------------- */
+.toggle {
+  /* position:relative macht dieses Label zum Containing-Block der visuell
+   * versteckten, absolut positionierten .toggle-Checkbox. Ohne das positioniert
+   * sich die Checkbox relativ zum nächsten positionierten Vorfahren (dem
+   * overflow:hidden .modal-panel); beim Antippen scrollt der Browser dann das
+   * Panel statt des Modal-Bodys in die Checkbox — es entsteht ein großer leerer
+   * Block und die folgenden Felder werden unerreichbar (#483, nur mobil, hier
+   * beim Erinnerungs-Toggle im Termin-Modal). */
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+  gap: var(--space-3);
+}
+
+.toggle input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+}
+
+.toggle__track {
+  position: relative;
+  width: 44px;
+  height: 26px;
+  /* 3:1 gegen jede Flaeche, auf der ein Schalter steht (#1572, Werte in tokens.css). */
+  background-color: var(--color-switch-off);
+  border-radius: var(--radius-full);
+  transition: background-color var(--transition-fast);
+  flex-shrink: 0;
+}
+
+.toggle__track::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  inset-inline-start: 3px;
+  width: 20px;
+  height: 20px;
+  /* Hell in BEIDEN Themes (tokens.css, --color-switch-knob): mit
+   * --color-surface war der Knopf im Dark ein dunkler Punkt auf heller Bahn. */
+  background: var(--color-switch-knob);
+  border-radius: var(--radius-full);
+  box-shadow: var(--shadow-sm);
+  /* Dauer UND Kurve einzeln, nicht `var(--transition-fast) var(--ease-out)`:
+   * das Token ist schon „150ms ease", dahinter eine zweite Kurve macht die
+   * ganze Deklaration ungueltig - der Knopf sprang beim Ausschalten zurueck,
+   * waehrend er beim Einschalten federte (Critique 2026-09-26, P2-2). */
+  transition: transform var(--duration-sm) var(--ease-out);
+}
+
+/* Die FLAECHEN-Rolle der Stimme, nicht der Text-Akzent: die Bahn traegt einen
+ * weissen Knopf wie der Primaerknopf sein weisses Label. Hell derselbe Wert
+ * wie --color-accent (6,06:1); dunkel #7C3AED statt #A78BFA (5,70 statt 2,72). */
+.toggle input:checked + .toggle__track {
+  background-color: var(--color-btn-primary);
+}
+
+.toggle input:checked + .toggle__track::after {
+  transition: transform var(--duration-xl) var(--ease-glass);
+}
+
+.toggle input:checked + .toggle__track::after {
+  transform: translateX(18px);
+}
+
+/* In RTL steht "an" auf der fuehrenden Seite, also links - wie bei Apple und
+ * im Installer (#1571). Der Knopf startet per inset-inline-start schon auf der
+ * richtigen Seite; nur sein Weg braucht das Vorzeichen, translateX kennt keine
+ * Schreibrichtung (#1572). */
+[dir="rtl"] .toggle input:checked + .toggle__track::after {
+  transform: translateX(-18px);
+}
+
+.toggle input:focus-visible + .toggle__track {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.toggle input:disabled + .toggle__track {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toggle__track,
+  .toggle__track::after {
+    transition: none;
+  }
+
+  .fab,
+  .page-fab { animation: none; }
+
+  .swipe-row--hint > :first-child { animation: none; }
+
+  /* Der Knopf-Spinner steht hier nicht mehr: Statusbewegung dreht weiter
+   * (reset.css, Critique R21 D12). */
+}
+
+}

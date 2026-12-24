@@ -1,0 +1,1310 @@
+/* Part of dashboard.css, which lists the parts in cascade order. */
+@layer legacy {
+/* --------------------------------------------------------
+ * Dashboard-Shell + Today-Cockpit + Overview
+ * Layout-Wurzel: vertikaler Stack aus Overview, Cockpit und Widget-Grid.
+ * -------------------------------------------------------- */
+.dashboard-shell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+/* ERSTE SCHRITTE (R23 D14, utils/first-steps.ts). Nach dem Rundgang eine
+ * Karte mit drei Wegen: derselbe Traeger wie jede Liste (Flaeche, Radius,
+ * leiser Schatten), Zeilen in Zielgroesse, der Abhakkreis als Zeichen
+ * (`.check-ring--static`, erledigt in Erfolgsfarbe). Kein Akzent, keine
+ * Illustration - sie ist eine Anleitung fuer einen Abend und tritt danach ab. */
+.first-steps {
+  margin: 0 0 var(--space-4);
+  max-width: var(--page-measure, var(--content-max-width-narrow));
+  background-color: var(--color-surface);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+.first-steps__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-2) 0 var(--space-4);
+}
+
+.first-steps__title {
+  margin: 0;
+  font-size: var(--type-body);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+}
+
+.first-steps__count {
+  margin-inline-end: auto;
+  font-size: var(--type-secondary);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-secondary);
+}
+
+.first-steps__list {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 var(--space-1);
+}
+
+.first-steps__step {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--target-base);
+  padding: var(--space-1) var(--space-4);
+  color: var(--color-text-primary);
+  text-decoration: none;
+}
+
+@media (hover: hover) {
+  .first-steps__step:hover {
+    background-color: var(--color-surface-raised);
+  }
+}
+
+.first-steps__step:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset-inset);
+}
+
+.first-steps__ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.first-steps__ring::after,
+.first-steps__ring > .check-ring__check {
+  grid-area: 1 / 1;
+}
+
+.first-steps__label {
+  flex: 1;
+  min-width: 0;
+}
+
+.first-steps__step--done .first-steps__label {
+  color: var(--color-text-secondary);
+}
+
+.first-steps__chevron {
+  flex: none;
+  width: var(--space-4);
+  height: var(--space-4);
+  color: var(--color-text-tertiary);
+}
+
+/* Dashboard-Ladefehler: ruhiger, zentrierter Zustand mit Retry — bewusst als
+   eigene Fläche statt eines still gefüllt wirkenden Leer-Layouts. */
+.dashboard-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: var(--space-3);
+  padding: var(--space-8) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.dashboard-error__icon {
+  width: 32px;
+  height: 32px;
+  color: var(--color-text-tertiary);
+}
+
+.dashboard-error__text {
+  color: var(--color-text-secondary);
+  font-size: var(--type-secondary);
+  max-width: 40ch;
+}
+
+/* Leeres Grid (alle Widgets ausgeblendet): der geteilte Leerzustand
+ * (layout.css, Block 2) - hier steht nur, dass er die volle Rasterbreite
+ * einnimmt, denn die Spaltenzahl ist eine Eigenschaft DIESES Grids. */
+.dashboard__grid > .empty-state {
+  grid-column: 1 / -1;
+}
+
+.today-cockpit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  /* Teil des Masthead-Bands: kein eigener Rahmen, nur ein feiner Divider trennt
+   * die Glance-Zeile von der Begrüßung darüber. */
+  /* Die violette Haarlinie ueber dem Blatt ist weg (R14, A7 P3): Deko ohne
+   * Aussage, und der Gruss trennt sich vom Blatt schon durch dessen Flaeche. */
+  padding-top: var(--space-4);
+  /* Container bleibt deklariert: der Schmal-Fallback unten fragt den EIGENEN
+   * Platz ab (sidebar-bewusst, nicht Viewport). Siehe tokens.css §11c. */
+  container: today-cockpit / inline-size;
+}
+
+/* DER KOPF STEHT IN DER KARTE (Entwurf „Heute wichtig", 2026-10-26): Siegel
+ * der Uebersicht, Titel, die Summe des Tages. Im Anpassen-Modus steht er ueber
+ * der Karte (renderTodayCockpit) und traegt den Ausblenden-Knopf. */
+.today-cockpit__header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.today-cockpit__grid > .today-cockpit__header {
+  padding: var(--space-5) var(--space-6) var(--space-4);
+}
+
+.today-cockpit__header h2 {
+  margin: 0;
+  color: var(--color-text-primary);
+}
+
+.today-cockpit__seal {
+  --seal-accent: var(--module-dashboard);
+}
+
+/* Titel und Summe teilen eine Grundlinie: „Heute wichtig  9 Termine · 1 Aufgabe
+ * ueberfaellig". Die Summe ist Sekundaerstimme, kein zweiter Titel; bricht sie
+ * in einer langen Sprache um, geht sie unter den Titel. */
+.today-cockpit__heading {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-3);
+  row-gap: var(--space-0h);
+  min-width: 0;
+}
+
+.today-cockpit__summary {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--type-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* DIE ZEITLEISTE DES TAGES (Entwurf „Heute wichtig"; renderTodayTimeline).
+ * Links die Namensspalte, rechts die Achse; jede Spur ist eine Zeile des
+ * Rasters (`display: contents` auf der Spur), damit Name und Balken auf einer
+ * Hoehe stehen. Der Block ist der Ton seines Moduls - Kalender oder Essen -
+ * in der Toenungsleiter: Fuellung `--tint-surface`, Schrift `--tint-ink`. */
+.today-timeline {
+  --tl-pad-inline: var(--space-6);
+  --tl-pad-top: 0%;
+  --tl-pad-bottom: 0%;
+  --tl-axis: calc(var(--space-5) + var(--space-0h));
+  --tl-label: calc(var(--space-16) * 2 + var(--space-1));
+  /* 48px Spur, damit der Block 40px hoch ist - die Zielgroesse der Maus
+   * (--target-md); auf Touch gilt die schmale Buehne mit Zeilen (todayStage). */
+  --tl-lane: var(--space-12);
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--tl-label) minmax(0, 1fr);
+  padding: 0 var(--tl-pad-inline);
+}
+
+/* Im Solo-Haushalt gibt es eine Spur und niemanden zu benennen. */
+.today-timeline--solo {
+  --tl-label: 0%;
+}
+
+.today-timeline__axis {
+  grid-column: 2;
+  position: relative;
+  block-size: var(--tl-axis);
+  color: var(--color-text-tertiary);
+  font-size: var(--type-micro);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--line-height-tight);
+}
+
+.today-timeline__hour {
+  position: absolute;
+  inset-inline-start: calc(var(--tl-at) * 100%);
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+/* Die erste Stunde steht an der Kante und ragte sonst in die Namensspalte. */
+.today-timeline__hour:first-child {
+  transform: none;
+}
+
+/* Die Stunde unter der Jetzt-Pille schweigt (Entwurf: „18" fehlt neben 18:05). */
+.today-timeline__hour--covered {
+  visibility: hidden;
+}
+
+/* Im gestauchten Teil vor dem Knie spricht nur jede k-te Stunde
+ * (timelineHourMarks): enger stuenden die Zahlen aneinander. */
+.today-timeline__hour--sparse {
+  visibility: hidden;
+}
+
+.today-timeline__lane {
+  display: contents;
+}
+
+.today-timeline__who {
+  grid-column: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2h);
+  min-width: 0;
+  block-size: var(--tl-lane);
+  padding-inline-end: var(--space-3);
+  color: var(--color-text-secondary);
+  font-size: var(--type-caption);
+  font-weight: var(--font-weight-medium);
+}
+
+.today-timeline__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* „Alle": dieselbe Scheibe wie ein Avatar, neutral, mit dem Zeichen fuer den
+ * Haushalt statt Initialen. */
+.today-timeline__everyone {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  inline-size: calc(var(--space-6) + var(--space-1));
+  block-size: calc(var(--space-6) + var(--space-1));
+  border-radius: var(--radius-full);
+  background: var(--color-surface-3);
+  color: var(--color-text-secondary);
+}
+
+/* Die Spur: Haarlinie oben. Ihre Hoehe ist eine Reihe je gleichzeitigem
+ * Termin (packLane). */
+.today-timeline__track {
+  grid-column: 2;
+  position: relative;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  block-size: calc(var(--tl-rows, 1) * var(--tl-lane));
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+/* EINE FEINE LINIE JE STUNDE, auf der gewichteten Achse (D7): vor dem Knie
+ * stehen die Linien enger - sie zeigen, dass die Vergangenheit gestaucht,
+ * nicht weggelassen ist. Ein Hintergrund in gleichen Schritten (frueher je
+ * Spur) kann das nicht; die Linien liegen als eigene Ebene unter den Spuren,
+ * von der Achse bis zum Ende der letzten. */
+.today-timeline__grid {
+  position: absolute;
+  inset-block: var(--tl-axis) 0;
+  inset-inline-start: calc(var(--tl-pad-inline) + var(--tl-label));
+  inline-size: calc(100% - 2 * var(--tl-pad-inline) - var(--tl-label));
+  pointer-events: none;
+}
+
+.today-timeline__grid > span {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: calc(var(--tl-at) * 100%);
+  inline-size: 1px;
+  background: var(--color-border-subtle);
+}
+
+.today-timeline__slot {
+  /* Der Block fragt seine eigene Breite (unten): schmal traegt er zwei
+   * Titelzeilen statt Titel und Uhrzeit. */
+  container: tl-slot / inline-size;
+  position: absolute;
+  inset-block-start: calc(var(--tl-row, 0) * var(--tl-lane) + var(--space-1));
+  inset-inline-start: calc(var(--tl-left) * 100%);
+  inline-size: calc(var(--tl-width) * 100% - var(--space-0h));
+  block-size: calc(var(--tl-lane) - var(--space-2));
+}
+
+.today-timeline__event {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-0h);
+  inline-size: 100%;
+  block-size: 100%;
+  margin: 0;
+  padding-inline: var(--space-2);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--c) var(--tint-surface), var(--color-surface));
+  color: color-mix(in srgb, var(--c) var(--tint-ink), var(--color-text-primary));
+  font: inherit;
+  line-height: var(--line-height-tight);
+  text-align: start;
+  white-space: nowrap;
+  overflow: clip;
+  cursor: pointer;
+  appearance: none;
+  transition: background-color var(--transition-fast);
+}
+
+@media (hover: hover) {
+  .today-timeline__event:hover {
+    background: color-mix(in srgb, var(--c) var(--tint-raised), var(--color-surface));
+  }
+}
+
+/* Ring aussen wie am Kalenderblock: innen laege er auf der Toenung. */
+.today-timeline__event:focus-visible {
+  position: relative;
+  z-index: 3;
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.today-timeline__title,
+.today-timeline__time {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.today-timeline__title {
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-semibold);
+}
+
+.today-timeline__time {
+  color: color-mix(in srgb, var(--c) var(--tint-hint), var(--color-text-secondary));
+  font-size: var(--type-micro);
+  font-variant-numeric: tabular-nums;
+}
+
+/* EIN SCHMALER BLOCK TRAEGT DEN TITEL, NICHT DIE UHRZEIT. Unter der Schwelle
+ * bricht der Titel mit Silbentrennung in zwei Zeilen, die Uhrzeit geht - der
+ * zugaengliche Name behaelt sie (sie bleibt im Dokument). */
+@container tl-slot (max-width: 5rem) {
+  .today-timeline__event {
+    padding-inline: var(--space-1h);
+  }
+
+  /* Trennen nur an Silbengrenzen, nie mitten im Wort (Critique 2026-10-26:
+   * „Schul e", „Frü h…"): ein Wort, das auch getrennt nicht passt, endet in
+   * der Ellipse der zweiten Zeile. Die Ellipse JE ZEILE (text-overflow) faellt
+   * weg - sie setzte „Ölwe…" in die erste Zeile und „sel" darunter (Lauf 2);
+   * einzeilige Titel breiter Bloecke behalten sie. */
+  .today-timeline__title {
+    display: -webkit-box;
+    text-overflow: clip;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    white-space: normal;
+    hyphens: auto;
+    hyphenate-limit-chars: 6 3 3;
+    -webkit-hyphenate-limit-before: 3;
+    -webkit-hyphenate-limit-after: 3;
+  }
+
+  .today-timeline__time {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+}
+
+/* GESTAUCHT SPRICHT NUR DER TON (Re-Kritik 2026-10-26, D7): vor dem Knie der
+ * gewichteten Achse wird ein Block 30px schmal, eine Mahlzeit hat keinen Platz
+ * fuer ihren Typ. Statt Buchstabenresten („Zał arz", „M..") bleibt die Flaeche
+ * bzw. der Punkt; der Titel bleibt im Dokument (zugaenglicher Name) und steht
+ * im title des Blocks. */
+@container tl-slot (max-width: 3rem) {
+  .today-timeline__title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+}
+
+@container tl-slot (max-width: 5.5rem) {
+  .today-timeline__event--point .today-timeline__title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+}
+
+/* DIE MAHLZEIT IST EIN PUNKT, KEIN BLOCK (Critique 2026-10-26, Befund 3):
+ * ihre Zeit ist die Nennzeit des Typs, keine eingetragene Dauer. Der Knopf
+ * beginnt an der Zeit mit einem Punkt und traegt den Typ daneben, so breit
+ * wie sein Text. */
+.today-timeline__slot--point {
+  /* Die Marke ist so breit wie ihr Text, hoechstens so breit wie die Spanne,
+   * die sie in der Spur belegt (TIMELINE_POINT_SPAN). Der Slot bleibt
+   * Groessen-Container - seine Breite steht fest -, damit gestaucht der Typ
+   * wegfallen kann (oben). */
+  container: tl-slot / inline-size;
+}
+
+.today-timeline__slot--point > .today-timeline__event {
+  inline-size: auto;
+  max-inline-size: 100%;
+}
+
+.today-timeline__event--point {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--space-1h);
+  padding-inline: var(--space-1h) var(--space-2);
+  border-radius: var(--radius-full);
+}
+
+.today-timeline__event--point::before {
+  content: '';
+  flex-shrink: 0;
+  inline-size: var(--space-2);
+  block-size: var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--c);
+}
+
+.today-timeline__event--point .today-timeline__time {
+  display: none;
+}
+
+/* DAS NAECHSTE SPRICHT IN DER LEISTE (Critique 2026-10-26, Befund 2; Lauf 2,
+ * D2): eine Sprosse hoeher und am Anfang eine 2px-Kante in seinem Ton - der
+ * Mast unter der Fahne, die seine Zeit nennt. Vorher stand es nur eine Sprosse
+ * ueber dem Nachbarn (1,14:1) und sah aus wie der gewaehlte Block. Die Kante
+ * steht innen, der Ring der Auswahl aussen: beide zugleich bleiben lesbar. */
+.today-timeline__event--upnext {
+  background: color-mix(in srgb, var(--c) var(--tint-raised), var(--color-surface));
+  border-inline-start: 2px solid var(--c);
+}
+
+/* Der Punkt (Mahlzeit) hat seinen Mast schon: den Punkt an der Zeit. */
+.today-timeline__event--point.today-timeline__event--upnext {
+  border-inline-start: none;
+}
+
+/* DIE FAHNE DES NAECHSTEN (renderTimelineFlag): in der Achse, Mass und Form
+ * der Jetzt-Pille, aber in der Toenungsleiter seines Moduls statt im Akzent -
+ * „jetzt" bleibt die lauteste Stelle der Leiste. Tinte --tint-ink auf
+ * --tint-raised: hell 6,14:1 (Kalender) und 5,39:1 (Essen), dunkel 5,10:1 und
+ * 5,04:1; die 1px-Kante (--tint-hint) hebt sie von der Flaeche ab.
+ *
+ * DIE LAGE: am Blockanfang (--tl-at), aber nie vor dem Ende der Jetzt-Pille
+ * (--tl-now plus deren halbe Breite, gemessen von placeTodayTimelineFlag) und
+ * nie ueber das Achsenende hinaus (--tl-flag-w). Stehen beide Grenzen gegen-
+ * einander, gewinnt die Pille: clamp() nimmt dann die untere. */
+.today-timeline__flag {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: calc(var(--tl-axis) / 2 - var(--space-1));
+  inset-inline-start: clamp(
+    calc(var(--tl-now, -10) * 100% + var(--tl-now-half, var(--space-6))),
+    calc(var(--tl-at) * 100%),
+    calc(100% - var(--tl-flag-w, 0px))
+  );
+  padding: var(--space-0h) var(--space-1h);
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--c) var(--tint-raised), var(--color-surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) var(--tint-hint), transparent);
+  color: color-mix(in srgb, var(--c) var(--tint-ink), var(--color-text-primary));
+  font-size: var(--type-micro);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--line-height-tight);
+  white-space: nowrap;
+}
+
+/* Die Stunde unter der Fahne schweigt wie die unter der Jetzt-Pille. */
+.today-timeline__hour--flagged {
+  visibility: hidden;
+}
+
+/* DAS GANZTAEGIGE ALS BAND UEBER DER ACHSE (Critique 2026-10-26, Befund 3):
+ * es hat keinen Ort auf der Zeit, aber einen im Tag. Pillen im Ton des
+ * Moduls, jede klappt ihre Zeile auf wie ein Block. */
+/* Das Band steht VOR der Leiste, nicht in ihr: so darf es umbrechen, ohne
+ * dass Jetzt-Strich und Vergangenes (an der Achse gemessen) verrutschen. Es
+ * fluchtet mit der Namensspalte der Leiste. */
+.today-timeline__allday {
+  display: grid;
+  grid-template-columns: calc(var(--space-16) * 2 + var(--space-1)) minmax(0, 1fr);
+  padding-inline: var(--space-6);
+  align-items: center;
+  margin-block-end: var(--space-2);
+}
+
+.today-timeline__allday-label {
+  color: var(--color-text-tertiary);
+  font-size: var(--type-caption);
+  font-weight: var(--font-weight-medium);
+}
+
+.today-timeline__allday-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1h);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.today-timeline__allday-list .today-timeline__event {
+  inline-size: auto;
+  block-size: auto;
+  min-block-size: var(--target-md);
+  padding-inline: var(--space-3);
+  border-radius: var(--radius-full);
+}
+
+/* VORBEI TRITT ZURUECK, ES VERSCHWINDET NICHT. Die Liste darunter verspricht,
+ * was noch kommt (#1449); die Leiste zeigt, was der Tag war. */
+.today-timeline__event--past {
+  background: var(--color-surface-3);
+  color: var(--color-text-secondary);
+}
+
+.today-timeline__event--past .today-timeline__time {
+  color: var(--color-text-secondary);
+}
+
+@media (hover: hover) {
+  .today-timeline__event--past:hover {
+    background: var(--color-surface-elevated-hover);
+  }
+}
+
+/* DER GEWAEHLTE BLOCK TRAEGT EINEN RING AUSSEN in seinem Ton, mit einer
+ * Fuge in der Flaechenfarbe - der Zeiger auf die Zeile darunter (Critique
+ * 2026-10-26, Lauf 2: er war dieselbe Optik wie das Naechste). Vergangenes
+ * bleibt grau und bekommt denselben Ring. Er hebt sich ueber die Nachbarn,
+ * deren Kante er sonst unterliefe. */
+.today-timeline__event[aria-expanded="true"] {
+  position: relative;
+  z-index: 2;
+  background: color-mix(in srgb, var(--c) var(--tint-raised), var(--color-surface));
+  box-shadow: 0 0 0 2px var(--color-surface), 0 0 0 4px var(--c);
+}
+
+.today-timeline__event--past[aria-expanded="true"] {
+  background: var(--color-surface-elevated-hover);
+}
+
+/* Gewaehlt UND fokussiert: der Fokusring liegt genau dort, wo der Ring der
+ * Auswahl laege. Die Auswahl rueckt deshalb an die Kante, der Fokusring
+ * umschliesst sie - zwei Ringe, zwei Farben, keiner verdeckt den anderen. */
+.today-timeline__event[aria-expanded="true"]:focus-visible {
+  z-index: 3;
+  box-shadow: 0 0 0 2px var(--c);
+}
+
+/* Das Vergangene und der Strich liegen ueber den Spuren, unter den Bloecken
+ * (pointer-events: none). Ihre Lage rechnet sich aus der Namensspalte und dem
+ * Anteil `--tl-now`, den der Minutentakt nachfuehrt (updateTodayTimelineNow). */
+.today-timeline__past,
+.today-timeline__now {
+  position: absolute;
+  inset-block-end: 0;
+  pointer-events: none;
+}
+
+.today-timeline__past {
+  inset-block-start: var(--tl-axis);
+  inset-inline-start: calc(var(--tl-pad-inline) + var(--tl-label));
+  inline-size: calc((100% - 2 * var(--tl-pad-inline) - var(--tl-label)) * var(--tl-now, 0));
+  background: color-mix(in srgb, var(--color-text-primary) calc(var(--tint-wash) / 3), transparent);
+}
+
+/* Der Jetzt-Strich im Akzent mit der Uhrzeit als Pille in der Achse. Die
+ * Tinte der Pille ist `--color-ink-on-vivid`: weiss auf dem hellen, dunkel
+ * auf dem aufgehellten Akzent des Dark - weiss hielte dort keine 4,5:1. */
+.today-timeline__now {
+  z-index: 2;
+  inset-block-start: calc(var(--tl-axis) / 2 + var(--space-1));
+  inset-inline-start: calc(var(--tl-pad-inline) + var(--tl-label) + (100% - 2 * var(--tl-pad-inline) - var(--tl-label)) * var(--tl-now, 0));
+  inline-size: 2px;
+  margin-inline-start: -1px;
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
+}
+
+.today-timeline__now-time {
+  position: absolute;
+  inset-block-start: calc(var(--space-2) * -1);
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
+  padding: var(--space-0h) var(--space-1h);
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
+  color: var(--color-ink-on-vivid);
+  font-size: var(--type-micro);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--line-height-tight);
+  white-space: nowrap;
+}
+
+/* Bis 1000px traegt jede zweite Stunde ihre Zahl - die Linie bleibt. */
+@container today-cockpit (max-width: 1000px) {
+  .today-timeline__hour--odd {
+    visibility: hidden;
+  }
+}
+
+/* DIE AUFGEKLAPPTE ZEILE unter der Leiste: dieselbe Anatomie wie die Zeilen
+ * darunter, getrennt per Haarlinie. */
+.today-timeline__detail {
+  margin-block-start: var(--space-4);
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+/* Die Zeit steht am Titel, nicht 1000px weiter am rechten Rand (Lauf 2):
+ * die Zeile steht allein unter der Leiste, ohne Nachbarn, deren Zeiten eine
+ * Spalte bilden. */
+.today-timeline__detail-row > .today-cockpit-card {
+  grid-template-columns: calc(var(--target-sm) + var(--space-5) - var(--space-2)) minmax(0, max-content) auto;
+  justify-content: start;
+  border-top: none;
+}
+
+/* DIE KURZFASSUNG AUF DEM TELEFON (renderTodayMiniTimeline): ein 20px-Gesicht
+ * je Spur, ein 6px-Balken je Packreihe, fuenf Stunden an der Achse. Bild,
+ * kein Bedienteil - das Tippziel liegt daneben (`.today-timeline-peek__hit`).
+ *
+ * DICHTER (Critique 2026-10-26, Lauf 2, D3): 148px fuer fuenf Spuren waren
+ * ein Viertel der Karte. Balken 10 -> 6px, Spurabstand 6 -> 4px, und nur noch
+ * Spuren mit Kommendem (dashboard.js): drei Spuren samt Achse ~90px. */
+.today-timeline--mini {
+  --tl-label: calc(var(--space-6) + var(--space-1));
+  --tl-pad-inline: var(--space-6);
+  --tl-axis: var(--space-4);
+  --tl-bar: var(--space-1h);
+  --tl-bar-gap: var(--space-0h);
+  row-gap: var(--space-1);
+  align-items: center;
+}
+
+/* DAS BILD ALS EIN TIPPZIEL (renderTodayPeek): gibt es Verdecktes, liegt ein
+ * Knopf ueber der ganzen Kurzfassung - mindestens Zielhoehe, die Luft zur
+ * Liste darunter gehoert mit zur Flaeche. Ohne Verdecktes ist die Huelle nur
+ * Abstand. Der Knopf ist leer und durchsichtig: zu sehen ist das Bild, zu
+ * hoeren sein Name. */
+.today-timeline-peek {
+  position: relative;
+  isolation: isolate;
+  padding-block-end: var(--space-3);
+}
+
+.today-timeline-peek--action {
+  display: grid;
+  align-content: center;
+  min-block-size: var(--target-base);
+}
+
+.today-timeline-peek__hit {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  transition: background-color var(--transition-fast);
+}
+
+.today-timeline-peek__hit:focus-visible {
+  outline-offset: var(--focus-ring-offset-inset);
+  background: color-mix(in srgb, var(--color-text-primary) var(--tint-state), transparent);
+}
+
+@media (hover: hover) {
+  .today-timeline-peek__hit:hover {
+    background: color-mix(in srgb, var(--color-text-primary) var(--tint-state), transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .today-timeline-peek__hit {
+    transition: none;
+  }
+}
+
+.today-timeline--mini .today-timeline__axis {
+  block-size: var(--space-4);
+  margin-block-end: var(--space-0h);
+}
+
+/* Gleiche Schritte (renderTodayMiniTimeline): jede Marke an ihrer Zeit, die
+ * erste buendig links, die letzte buendig rechts. */
+.today-timeline--mini .today-timeline__axis > span {
+  position: absolute;
+  inset-inline-start: calc(var(--tl-at) * 100%);
+  transform: translateX(-50%);
+}
+
+.today-timeline--mini .today-timeline__axis > span:first-child {
+  transform: none;
+}
+
+.today-timeline--mini .today-timeline__axis > span:last-child {
+  transform: translateX(-100%);
+}
+
+.today-timeline__bar--point {
+  inline-size: var(--space-2h);
+  margin-inline-start: calc(var(--space-2h) / -2);
+}
+
+/* Unter der Kurzfassung beginnen die Zeilen mit einer Haarlinie; den Abstand
+ * dazu traegt die Huelle (`.today-timeline-peek`), damit er Tippflaeche ist. */
+.today-timeline-peek + .today-cockpit__rows {
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.today-timeline__face {
+  display: inline-flex;
+  grid-column: 1;
+}
+
+.today-timeline__everyone--sm {
+  inline-size: var(--space-5);
+  block-size: var(--space-5);
+}
+
+.today-timeline__everyone--sm svg {
+  inline-size: var(--space-3);
+  block-size: var(--space-3);
+}
+
+/* JE PACKREIHE EINE TEILSPUR (Critique 2026-10-26, Lauf 2, D3): zwei
+ * Termine zur selben Zeit stehen uebereinander statt ineinander, mit 2px
+ * Fuge in der Farbe der Rinne - die Spur wird hoeher, nicht breiter. */
+.today-timeline__bars {
+  --tl-rows: 1;
+  grid-column: 2;
+  position: relative;
+  block-size: calc(var(--tl-rows) * var(--tl-bar) + (var(--tl-rows) - 1) * var(--tl-bar-gap));
+  border-radius: var(--radius-xs);
+  background: var(--color-surface-3);
+}
+
+.today-timeline__bar {
+  position: absolute;
+  inset-block-start: calc(var(--tl-row, 0) * (var(--tl-bar) + var(--tl-bar-gap)));
+  inset-inline-start: calc(var(--tl-left) * 100%);
+  block-size: var(--tl-bar);
+  inline-size: calc(var(--tl-width) * 100%);
+  border-radius: var(--radius-full);
+  background: var(--c);
+}
+
+.today-timeline__bar--past {
+  background: color-mix(in srgb, var(--color-text-tertiary) calc(var(--tint-hint) - 5%), var(--color-surface-3));
+}
+
+.today-timeline--mini .today-timeline__now {
+  inset-block-start: var(--space-3);
+  inset-block-end: calc(var(--space-1) * -1);
+}
+
+.today-timeline--mini .today-timeline__now-time {
+  inset-block-start: calc(var(--space-4) * -1);
+  padding: 0 var(--space-1h);
+}
+
+/* „ALS NAECHSTES" (Entwurf): breit drei Zellen nebeneinander, getrennt durch
+ * senkrechte Haarlinien, ueber der Leiste eine waagerechte. Die Zelle ist die
+ * Zeile des Blatts - dieselbe Anatomie, nur nebeneinander. */
+.today-cockpit__rows.today-cockpit__rows--next {
+  grid-template-columns: repeat(var(--today-next-cols, 3), minmax(0, 1fr));
+  margin-block-start: var(--space-4);
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.today-cockpit__rows--next > .today-cockpit-card {
+  padding: var(--space-4) var(--space-6);
+}
+
+.today-cockpit__rows--next > .today-cockpit-card + .today-cockpit-card {
+  border-top: none;
+  border-inline-start: 1px solid var(--color-border-subtle);
+}
+
+/* Eine Zelle in einer neuen Reihe (aufgeklappte „+N weitere") beginnt ohne
+ * senkrechte Linie und mit einer waagerechten darueber. */
+.today-cockpit__rows--next > .today-cockpit-card:nth-child(3n + 1) {
+  border-inline-start: none;
+}
+
+.today-cockpit__rows--next > .today-cockpit-card:nth-child(n + 4) {
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.today-cockpit__rows--more.today-cockpit__rows--next {
+  margin-block-start: 0;
+}
+
+/* „Ausserdem heute" (Critique 2026-10-26, Befund 2): die Ueberschrift des
+ * Streifens, sobald die Leiste das Naechste selbst nennt. Sie traegt die
+ * Haarlinie, die sonst der Streifen traegt. */
+.today-cockpit__also {
+  margin: var(--space-4) 0 0;
+  padding: var(--space-3) var(--space-6) 0;
+  border-top: 1px solid var(--color-border-subtle);
+  color: var(--color-text-secondary);
+  font-size: var(--type-caption);
+  font-weight: var(--font-weight-semibold);
+}
+
+.today-cockpit__also + .today-cockpit__rows--next {
+  margin-block-start: 0;
+  border-top: none;
+}
+
+/* UNTER DER BREITEN BUEHNE STEHT SIE IN DER LISTE (Critique 2026-10-26,
+ * Lauf 2, D6): zwischen den Eintraegen der Leiste und dem Rest, an der
+ * Vorderkante der Zeilen. Sie traegt die Haarlinie der Zeile darunter; ueber
+ * dem Text mehr Luft als darunter, dort steht schon das Polster der Zeile. */
+.today-cockpit__also--row {
+  margin: 0;
+  padding: var(--space-4) var(--space-4) 0;
+}
+
+/* Beginnt der Rest erst in den aufgeklappten Zeilen, traegt deren Kante die Linie. */
+.today-cockpit__rows--more > .today-cockpit__also--row:first-child {
+  border-top: none;
+}
+
+/* „in 25 Min" spricht im Ton seines Moduls (Entwurf; Critique 2026-10-26,
+ * Befund 5 - die Klasse stand im Markup, die Regel fehlte). */
+.today-cockpit-card__time--soon {
+  color: color-mix(in srgb, var(--today-card-accent) var(--tint-ink), var(--color-text-primary));
+  font-weight: var(--font-weight-semibold);
+}
+
+/* DIE FUSSLEISTE: links die Coda, rechts „+N weitere" - eine Zeile. */
+.today-cockpit__foot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--target-md);
+  padding: var(--space-3) var(--space-6) calc(var(--space-3) + var(--space-0h));
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.today-cockpit__foot > .today-cockpit__coda,
+.today-cockpit__foot > .today-cockpit__more {
+  padding: 0;
+  border-top: none;
+}
+
+/* Rechts, so breit wie sein Text - auch der Aufklapp-Knopf, der sonst ueber
+ * die ganze Breite lief und sein Chevron 1100px vom Wort entfernt trug. */
+.today-cockpit__foot > .today-cockpit__more {
+  width: auto;
+  margin-inline-start: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .today-timeline__event {
+    transition: none;
+  }
+}
+
+/* Inset-Grouped-Liste (Apple-Systemapp-Muster, z.B. Erinnerungen-Widget):
+ * EINE gruppierte Sektion auf opaker neutraler Flaeche statt vier pastell-
+ * gefuellter Stat-Kacheln. Die Modulzugehoerigkeit traegt die getoente
+ * Icon-Kachel pro Zeile; Zeilen trennen sich per Hairline, nie per Rahmen. */
+/* DAS TAGESPROGRAMM IST DIE BUEHNE, NICHT DIE SECHSTE KARTE.
+ *
+ * Es lag auf --radius-lg + --shadow-sm, also EINE Stufe UNTER den Widgets
+ * darunter (die tragen --shadow-md). Damit war der wichtigste Block der Seite
+ * der leiseste - „Was steht heute an?" wog optisch weniger als „Geburtstage".
+ * Radius und Elevation setzen den Rang jetzt richtig: --radius-xl ist die
+ * Kartenform der Glas-Welt (26px, tokens.css), --shadow-lg hebt das Blatt eine
+ * Stufe ueber das Raster. Kein Glas, kein backdrop-filter - die Regel „Glas ist
+ * Chrome" gilt, das Blatt ist Inhalt. */
+.today-cockpit__grid {
+  display: grid;
+  /* minmax(0, ...) statt 1fr (#2297): `1fr` waechst bis zur Min-Content-Breite
+   * seines breitesten Kindes, und `overflow: hidden` schnitt dann jede Zeile
+   * rechts ab. Die Spalte ist so breit wie die Karte, nie breiter. */
+  grid-template-columns: minmax(0, 1fr);
+  background: var(--color-surface);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+
+.today-cockpit-card {
+  --today-card-accent: var(--module-accent);
+  display: grid;
+  /* EINE TITELKANTE FUER ALLE ZEILEN (R23, Critique G1 P2). Jede Zeile ist ihr
+   * eigenes Raster; mit `auto` war die erste Spalte so breit wie das, was
+   * darin stand - ein Siegel mit Avatar (`.seal-pair`, 32 + 20 - 8px) schob
+   * den Titel 12px weiter als ein Siegel allein (Medikament, Einkauf), und
+   * die Titel standen bei 1440 auf x 312 und 324 durcheinander. Die Spalte
+   * ist jetzt so breit wie das Paar; ein einzelnes Siegel steht vorn darin. */
+  grid-template-columns: calc(var(--target-sm) + var(--space-5) - var(--space-2)) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--target-base);
+  /* Mehr Luft als eine Listenzeile (space-2 → space-3): das Blatt traegt drei
+   * bis sechs Zeilen, nicht dreissig - der gewonnene Raum kostet keinen Scroll
+   * und ist der Unterschied zwischen „Liste" und „Programm". */
+  padding: var(--space-3) var(--space-4);
+  border: none;
+  background: transparent;
+  color: var(--color-text-primary);
+  /* Die navigierenden Zeilen sind `<a href>` (Re-Critique A5) - ohne diese
+   * Zeile traegt jede von ihnen den Browser-Unterstrich. */
+  text-decoration: none;
+  text-align: left;
+  cursor: pointer;
+  touch-action: pan-y pinch-zoom;
+  transition: background-color var(--transition-fast);
+}
+
+/* Hairline zwischen den Zeilen: bestehender Separator-Token, volle Breite. */
+.today-cockpit-card + .today-cockpit-card {
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+/* Hover/Focus nur auf interaktiven Zeilen: Zustands- und Fußzeilen sind <div>s
+ * ohne Route und dürfen keine Interaktion versprechen.
+ *
+ * GEFRAGT WIRD DIE ROUTE, NICHT DAS TAG. Die Zeilen sind seit A5 zweierlei
+ * gebaut - `<a href>`, wo sie navigieren, `<button>`, wo sie das
+ * Quick-Action-Modal öffnen -, und eine Aufzählung von Tags hätte beim
+ * Umbau still die Hälfte der Zeilen verloren. `[data-route]` ist dieselbe
+ * Bedingung, an der auch `wireLinks` seine Handler aufhängt: eine Zeile ist
+ * interaktiv, wenn sie ein Ziel hat. */
+/* DER ZUSTAND SPRICHT IM TON DER ZEILE, NICHT IN NEUTRALGRAU. Jede Zeile weiss
+ * ueber --today-card-accent bereits, aus welchem Raum sie kommt (das Siegel
+ * links zeigt es); ein neutraler Hover warf diese Auskunft im Moment der
+ * Beruehrung weg. --tint-state (12%) ist die Skalenstufe fuer genau das:
+ * „Zustand auf einer ungetoenten Flaeche". */
+.today-cockpit-card[data-route]:focus-visible {
+  background: color-mix(in srgb, var(--today-card-accent) var(--tint-state), var(--color-surface));
+}
+
+/* Der Zeiger-Zwilling steht fuer sich unter (hover: hover) (R18): auf Touch
+ * klebte er nach dem Tipp. Der Fokus oben bleibt in jeder Eingabeart. */
+@media (hover: hover) {
+  .today-cockpit-card[data-route]:hover {
+    background: color-mix(in srgb, var(--today-card-accent) var(--tint-state), var(--color-surface));
+  }
+}
+
+/* Der Träger clippt per overflow:hidden (Radius-Schnitt der Zeilenliste) -
+ * der Fokusring rückt deshalb nach innen (tokens.css: --focus-ring-offset-inset),
+ * statt an drei Kanten beschnitten zu werden (Critique P5, WCAG 2.4.7). */
+.today-cockpit-card[data-route]:focus-visible {
+  outline-offset: var(--focus-ring-offset-inset);
+}
+
+/* Markensiegel (Block 2): Form und Material kommen vom .module-seal-
+ * Baustein (layout.css), hier steht nur die Weiterleitung des Tone-Akzents.
+ * Die fruehere rounded-square-Kachel mit identischem Toenungsrezept ist im
+ * Baustein aufgegangen. */
+.today-cockpit-card__icon {
+  --seal-accent: var(--today-card-accent);
+}
+
+.today-cockpit-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0h);
+  min-width: 0;
+}
+
+.today-cockpit-card__value {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  color: var(--color-text-primary);
+  /* Der Value ist das glanzbare Datum der Zeile („was kommt als Naechstes?") -
+   * Card-Title-Rolle, weiterhin unter der Section-Heading „Heute wichtig". */
+  font-size: var(--type-card-title);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-snug);
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: manual;
+}
+
+/* Modul-Label als ruhiger Untertitel (Footnote, Sekundaerfarbe) - nie versal,
+ * nie ueber dem Titel (Craft-Floor-Bann Eyebrow). */
+/* EINE ZEILE (#1698). Seit die Unterzeile eines Termins den Namen seines
+ * Kalenders traegt, steht dort Nutzereingabe: „Familienkalender Schule, Vereine
+ * und alle Arzttermine" braeche auf dem Telefon um und machte die Zeile hoeher
+ * als ihre Nachbarn. Die Zustandskarte spricht in einem Satz und darf weiter
+ * umbrechen. */
+.today-cockpit-card__sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-text-secondary);
+  line-height: var(--line-height-tight);
+}
+
+.today-cockpit-card--state .today-cockpit-card__sub {
+  white-space: normal;
+}
+
+/* Zeit als trailing Detail: die Programm-Zeile beantwortet „wann", nicht „wie
+ * viele" - tabellarische Ziffern, ruhige Sekundaerstimme, nie eine Badge (die
+ * eine Badge-Form fuer drei Bedeutungen war ein Critique-Befund, H6). */
+.today-cockpit-card__time {
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Ueberfaellig spricht in der Ink-Stufe der Gefahrfarbe (AA auf Surface in
+ * beiden Themes), als Wort statt als Alarm-Badge. */
+.today-cockpit-card__time--overdue {
+  color: var(--color-danger-ink);
+  font-weight: var(--font-weight-semibold);
+}
+
+/* Abschluss- („Danach steht heute nichts mehr an") und Ueberlauf-Zeile
+ * („+N weitere"): Fussnoten im selben Traeger, Hairline wie die Zeilen,
+ * bewusst ohne Interaktion und ohne Siegel - sie erzaehlen nur zu Ende. */
+.today-cockpit__coda,
+.today-cockpit__more {
+  padding: var(--space-2) var(--space-4);
+  border-top: 1px solid var(--color-border-subtle);
+  color: var(--color-text-tertiary);
+  font-size: var(--type-caption);
+}
+
+/* „+N weitere heute" ist ein Weg (Re-Critique 2026-09-27, A7 P2-9): dieselbe
+ * Fusszeile, aber als Zeile mit Ziel - volle Breite, Zielhoehe der Geraetewelt,
+ * Chevron am Ende wie jede navigierende Zeile, und der Text eine Stufe kraeftiger
+ * als die stille Coda, weil man ihn antippen soll. */
+.today-cockpit__more--link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: var(--target-base);
+  color: var(--color-text-secondary);
+  text-decoration: none;
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.today-cockpit__more--link:focus-visible {
+  background: color-mix(in srgb, var(--color-text-primary) var(--tint-state), var(--color-surface));
+  color: var(--color-text-primary);
+}
+
+@media (hover: hover) {
+  .today-cockpit__more--link:hover {
+    background: color-mix(in srgb, var(--color-text-primary) var(--tint-state), var(--color-surface));
+    color: var(--color-text-primary);
+  }
+}
+
+.today-cockpit__more--link:focus-visible {
+  outline-offset: var(--focus-ring-offset-inset);
+}
+
+/* Der Aufklapp-Knopf (Codex an #1485): zeigt keine Ansicht alle verdeckten
+ * Zeilen, klappt dieselbe Fusszeile sie an Ort und Stelle auf. Als <button>
+ * braucht sie den Reset auf die Optik des Links; das Chevron zeigt nach unten
+ * und dreht sich im offenen Zustand. */
+button.today-cockpit__more--link {
+  width: 100%;
+  border: 0;
+  border-top: 1px solid var(--color-border-subtle);
+  background: none;
+  font-family: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.today-cockpit__more-icon {
+  transition: transform var(--transition-fast);
+}
+
+.today-cockpit__more[aria-expanded="true"] .today-cockpit__more-icon,
+.today-cockpit-card--group[aria-expanded="true"] .today-cockpit__more-icon {
+  transform: rotate(180deg);
+}
+
+/* „+N WEITERE" ALS LETZTE ZEILE (Critique 2026-10-26, Lauf 2, D3): unter der
+ * breiten Buehne kein eigenes Fussband mehr, sondern eine schlanke Zeile im
+ * Raster der Zeilen - Text an der Titelkante, Chevron am Ende, Zielhoehe. */
+.today-cockpit__more--row {
+  display: grid;
+  grid-template-columns: calc(var(--target-sm) + var(--space-5) - var(--space-2)) minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  min-height: var(--target-base);
+  padding: var(--space-2) var(--space-4);
+}
+
+.today-cockpit__more--row > span {
+  grid-column: 2;
+}
+
+/* DIE SAMMELZEILE DER UEBERFAELLIGEN (R14, dashboard.js groupOverdueRows).
+ * Sie ist ein Aufklapp-Knopf ohne Route, zeigt aber dieselbe Beruehrung wie
+ * jede Zeile mit Ziel - im Ton ihres Raums. Am Ende stehen die gestapelten
+ * Avatare und das Chevron, wo sonst die Zeit steht. */
+.today-cockpit-card--group:focus-visible {
+  background: color-mix(in srgb, var(--today-card-accent) var(--tint-state), var(--color-surface));
+}
+
+@media (hover: hover) {
+  .today-cockpit-card--group:hover {
+    background: color-mix(in srgb, var(--today-card-accent) var(--tint-state), var(--color-surface));
+  }
+}
+
+.today-cockpit-card--group:focus-visible {
+  outline-offset: var(--focus-ring-offset-inset);
+}
+
+.today-cockpit-card__trail {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-secondary);
+}
+
+/* Die aufgeklappten Zeilen setzen die Liste mit derselben Haarlinie fort. */
+.today-cockpit__rows--group > .today-cockpit-card:first-child,
+.today-cockpit__rows--group + .today-cockpit-card {
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .today-cockpit__more-icon {
+    transition: none;
+  }
+}
+
+.today-cockpit-card--task {
+  --today-card-accent: var(--module-tasks);
+}
+
+.today-cockpit-card--event {
+  --today-card-accent: var(--module-calendar);
+}
+
+.today-cockpit-card--shopping {
+  --today-card-accent: var(--module-shopping);
+}
+
+.today-cockpit-card--dinner {
+  --today-card-accent: var(--module-meals);
+}
+
+/* Die Quellen des Beitrags-Vertrags (public/utils/today-sheet.ts): jede Zeile
+ * spricht im Ton ihres Raums, wie die vier oben. Erinnerungen tragen den Ton
+ * ihrer Herkunft (Abo = Budget, Frist = Dokumente), nicht einen eigenen. */
+.today-cockpit-card--health       { --today-card-accent: var(--module-health); }
+.today-cockpit-card--rewards      { --today-card-accent: var(--module-rewards); }
+.today-cockpit-card--waste        { --today-card-accent: var(--module-waste); }
+.today-cockpit-card--birthdays    { --today-card-accent: var(--module-birthdays); }
+.today-cockpit-card--schedule     { --today-card-accent: var(--module-schedule); }
+.today-cockpit-card--housekeeping { --today-card-accent: var(--module-housekeeping); }
+.today-cockpit-card--budget       { --today-card-accent: var(--module-budget); }
+.today-cockpit-card--inventory    { --today-card-accent: var(--module-inventory); }
+.today-cockpit-card--documents    { --today-card-accent: var(--module-documents); }
+.today-cockpit-card--pantry       { --today-card-accent: var(--module-pantry); }
+
+/* Die Zeilen des Programms als eigene Liste im Traeger: Mehr-Zeile, Einkauf und
+ * Coda stehen darunter ueber die volle Breite, auch wenn die Zeilen sich auf
+ * breiter Buehne in zwei Spalten teilen. */
+.today-cockpit__rows {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Die Einkaufszeile folgt der Liste, nicht einer Geschwisterzeile - dieselbe
+ * Haarlinie wie zwischen den Zeilen. */
+.today-cockpit__rows + .today-cockpit-card {
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+/* Die aufgeklappten verdeckten Zeilen (Codex an #1485) setzen die Liste fort:
+ * dieselbe Haarlinie zur letzten sichtbaren Zeile - seit R22 (D16) auch, wenn
+ * die Einkaufszeile vor dem Aufklapper steht. */
+.today-cockpit__rows + .today-cockpit__rows--more,
+.today-cockpit-card + .today-cockpit__rows--more {
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+
+/* DAS BLATT IM SKELETT (DW-P2-5, renderMastheadSkeleton). */
+/* Die gemerkte Hoehe des Bands (headHint): das Blatt nimmt, was die Kopfzeile
+ * uebrig laesst, und seine Zeilen enden an seiner Kante. Ohne Wert ist das
+ * Band so hoch wie seine Form. */
+.dashboard-masthead--skeleton {
+  block-size: var(--skeleton-head-size, auto);
+}
+
+/* Ohne gemerkte Hoehe (erster Besuch, nach dem Anmelden) fuellt das Blatt am
+ * Telefon den ersten Schirm bis zur Kapsel wie das echte (measurePhoneProgram):
+ * Fenster minus Kapselzone, Seitenpolster oben, der Abstand vor dem Falz und
+ * eine halbe Zeile - das Mittel aus "die letzte Zeile passt gerade noch" und
+ * "gerade nicht mehr". Gerechnet, nicht gemessen: ein Lesen kostete ein
+ * Layout der ganzen Shell vor dem ersten Bild. */
+@media (max-width: 639px) {
+  .dashboard-masthead--skeleton:not(.dashboard-masthead--slim) {
+    block-size: var(--skeleton-head-size, calc(var(--viewport-height) - var(--nav-bottom-height) - var(--space-4) - var(--space-2) - var(--space-8)));
+  }
+}
+
+.dashboard-masthead--skeleton > .today-cockpit {
+  flex: 1 1 auto;
+  min-block-size: 0;
+}
+
+.today-cockpit--skeleton > .today-cockpit__grid {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  align-content: start;
+}
+
+.today-cockpit-card--skeleton {
+  cursor: default;
+}
+
+/* Siegel bleiben rund wie im echten Blatt (`.skeleton` traegt sonst die
+ * Ecke einer Textzeile). */
+.today-cockpit--skeleton .module-seal.skeleton {
+  border-radius: var(--radius-full);
+}
+
+/* Sehr schmale Container (iPhone-SE-Klasse): die Liste ist bereits einspaltig;
+ * die Regel bleibt als bewusster, getesteter Fallback erhalten (Container-Query
+ * statt Viewport-Breakpoint, Token-Doktrin §11c). */
+@container today-cockpit (max-width: 270px) {
+  .today-cockpit__grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+}
