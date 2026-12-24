@@ -201,7 +201,7 @@ router.post('/nutrition/entries/from-recipe', validateRequest(), (/** @type {any
   const b = req.body;
 
   if (!mayReadModule(req, 'meals')) {
-    return res.status(403).json({ error: 'You cannot read recipes.', code: 403 });
+    return res.status(403).json({ error: 'Permission denied.', code: 403 });
   }
 
   const consumedAt = v.datetime(b.consumed_at, 'consumed_at', true, wallClockInput());
