@@ -245,6 +245,10 @@ test('what a member may not see never moves their numbers', async () => {
   const sub = insert("INSERT INTO ics_subscriptions (name, url, created_by, shared) VALUES ('Work', 'https://example.invalid/a.ics', 1, 0)");
   const feedEvent = () => run("INSERT INTO calendar_events (title, start_datetime, created_by, external_source, subscription_id) VALUES ('Shift', '2030-02-03T10:00', 1, 'ics', ?)", sub);
   assert.deepEqual(await who(feedEvent), mine('calendar'), 'event of an unshared feed');
+  const assignedShift = insert(`INSERT INTO calendar_events (title, start_datetime, created_by, external_source, subscription_id, visibility)
+    VALUES ('Shift', '2030-02-04T10:00', 1, 'ics', ${sub}, 'assignees')`);
+  assert.deepEqual(await who(() => run('INSERT INTO event_assignments (event_id, user_id) VALUES (?, ?)', assignedShift, max)),
+    mine('calendar'), 'assigned to an event of an unshared feed: it stays hidden, so nothing moves');
   assert.deepEqual(await who(() => run('UPDATE ics_subscriptions SET shared = 1 WHERE id = ?', sub)), both('calendar'), 'feed shared');
   assert.deepEqual(await who(() => run('UPDATE ics_subscriptions SET shared = 0 WHERE id = ?', sub)), both('calendar'), 'feed taken back');
   assert.deepEqual(await who(() => run('DELETE FROM ics_subscriptions WHERE id = ?', sub)), mine('calendar'), 'unshared feed removed');

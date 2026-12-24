@@ -33,9 +33,10 @@ export default {
     const seesParent = (x: string) => `(${x}.parent_task_id IS NULL OR EXISTS (
       SELECT 1 FROM tasks p WHERE p.id = ${x}.parent_task_id AND ${seesTask('p')}))`;
     const task = (x: string) => `(${seesTask(x)} AND ${seesParent(x)})`;
-    const event = (x: string) => `(${sees(x, 'event_assignments', 'event_id')} AND (${x}.external_source <> 'ics'
-      OR EXISTS (SELECT 1 FROM ics_subscriptions s
-        WHERE s.id = ${x}.subscription_id AND (s.shared = 1 OR s.created_by = u.id))))`;
+    /** An event of an unshared feed is only its owner's, assigned or not. */
+    const seesFeed = (x: string) => `(${x}.external_source <> 'ics' OR EXISTS (SELECT 1 FROM ics_subscriptions s
+      WHERE s.id = ${x}.subscription_id AND (s.shared = 1 OR s.created_by = u.id)))`;
+    const event = (x: string) => `(${sees(x, 'event_assignments', 'event_id')} AND ${seesFeed(x)})`;
 
     /** For a row that hangs on a task: whoever sees that task. */
     const ofTask = (row: Row) => `EXISTS (SELECT 1 FROM tasks t WHERE t.id = ${row}.task_id AND ${task('t')})`;
@@ -44,7 +45,7 @@ export default {
     const ofTaskAssignment = (row: Row) => `EXISTS (SELECT 1 FROM tasks t WHERE t.id = ${row}.task_id
       AND (${seesTask('t')} OR (t.visibility = 'assignees' AND u.id = ${row}.user_id)) AND ${seesParent('t')})`;
     const ofEventAssignment = (row: Row) => `(${ofEvent(row)} OR EXISTS (SELECT 1 FROM calendar_events e
-      WHERE e.id = ${row}.event_id AND e.visibility = 'assignees' AND u.id = ${row}.user_id))`;
+      WHERE e.id = ${row}.event_id AND e.visibility = 'assignees' AND u.id = ${row}.user_id AND ${seesFeed('e')}))`;
     /** Points are listed for everyone; allowance money is between its owner and the admins. */
     const ofLedger = (row: Row) => `(${row}.unit <> 'money' OR u.id = ${row}.user_id OR u.role = 'admin')`;
     const ofFeed = (row: Row) => `(${row}.shared = 1 OR u.id = ${row}.created_by)`;
