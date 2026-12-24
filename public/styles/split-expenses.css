@@ -415,6 +415,13 @@
   align-items: start;
 }
 
+/* The downloads of the group (#2591), under all its sections. */
+.split-export {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
 /* EIN ABSCHNITT = TITEL AUF DER BUEHNE + ZEILENTRAEGER (R16 Schritt 2b). Der
  * Abschnitt selbst traegt keine Flaeche mehr (vorher `.split-card`: Flaeche,
  * 16px Polster, Titel darin); die Zeilen liegen in einem `.row-carrier` und

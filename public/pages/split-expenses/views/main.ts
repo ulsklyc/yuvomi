@@ -66,6 +66,17 @@ export function groupToolsMenu(): Markup {
     </div>`;
 }
 
+/* The group as a file (#2591). Outside the tools menu: a guest, `budget: read`
+ * and an archived group have no such menu, and all of them may read the group. */
+function exportLinks(groupId: number): Markup {
+  const link = (format: 'csv' | 'json', label: string) => html`
+      <a class="btn btn--secondary btn--sm" href="/api/v1/split-expenses/groups/${groupId}/export?format=${format}" download>
+        <i data-lucide="download" class="icon-md" aria-hidden="true"></i>
+        ${label}
+      </a>`;
+  return html`<div class="split-export">${link('csv', t('budget.csvExport'))}${link('json', t('splitExpenses.exportJson'))}</div>`;
+}
+
 /* Ausgaben und Serien der Gruppe tragen `data-row-key`: die Zeile hat je nach
  * Recht zwei Formen (`data-expense-id` bearbeitet, `data-expense-view` liest),
  * die Bewegung erkennt sie an EINEM Attribut wieder. */
@@ -211,6 +222,7 @@ function drawMain(main: HTMLElement) {
         <div class="split-activity">${renderActivity()}</div>
       </section>
     </div>
+    ${exportLinks(group.id)}
   `);
   main.querySelector('#split-restore-group')?.addEventListener('click', () => restoreGroup(group.id));
   main.querySelector('#split-edit-group')?.addEventListener('click', () => openGroupModal(group));

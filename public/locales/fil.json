@@ -4732,6 +4732,7 @@
         "settlementSamePerson": "Dapat magkaibang tao ang nagbayad at ang tumanggap.",
         "member": "Miyembro",
         "role": "Papel",
+        "exportJson": "I-export ang JSON",
         "roleGuest": "Bisita",
         "roleAdmin": "Admin",
         "groupType": {

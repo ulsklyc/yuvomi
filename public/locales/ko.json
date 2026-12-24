@@ -4732,6 +4732,7 @@
         "settlementSamePerson": "지불하는 사람과 받는 사람은 서로 달라야 합니다.",
         "member": "구성원",
         "role": "역할",
+        "exportJson": "JSON 내보내기",
         "roleGuest": "손님",
         "roleAdmin": "관리자",
         "groupType": {

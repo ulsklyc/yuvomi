@@ -4732,6 +4732,7 @@
         "settlementSamePerson": "Ödeyen ve alıcı iki farklı kişi olmalıdır.",
         "member": "Üye",
         "role": "Rol",
+        "exportJson": "JSON dışa aktar",
         "roleGuest": "Misafir",
         "roleAdmin": "Admin",
         "groupType": {

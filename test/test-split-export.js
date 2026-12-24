@@ -1,0 +1,272 @@
+/**
+ * Test: export of a split group as CSV and JSON (#2591)
+ * Purpose: through the real router - the per-person sums of the file are the
+ *          balances the group shows, the export is readable by whoever reads the
+ *          group, and no cell or file name can be abused.
+ * Run: node --test test/test-split-export.js
+ */
+
+process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'test-secret';
+process.env.DB_PATH = ':memory:';
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import express from 'express';
+
+const dbmod = await import('../server/db.js');
+const { default: splitRouter } = await import('../server/routes/split-expenses/index.ts');
+const { defaultEmptyBody } = await import('../server/middleware/empty-body.js');
+const { createErrorHandler } = await import('../server/middleware/error-handler.js');
+const { minorUnit } = await import('../server/services/split-expenses.js');
+const db = dbmod.get();
+
+function mkUser(username, displayName = username, role = 'member') {
+  return Number(db.prepare(
+    `INSERT INTO users (username, display_name, password_hash, role) VALUES (?, ?, 'x', ?)`,
+  ).run(username, displayName, role).lastInsertRowid);
+}
+const OWNER = mkUser('owner', 'Alex');
+const EVIL = mkUser('evil', '=HYPERLINK("http://x","y")');
+const ODD = mkUser('odd', 'Comma, "Quote"\nNewline 🎉');
+const TWIN1 = mkUser('twin1', 'Sam');
+const TWIN2 = mkUser('twin2', 'Sam');
+const GUEST = mkUser('guest', 'Gina Guest');
+const OUTSIDER = mkUser('outsider', 'Outsider');
+const ADMIN = mkUser('admin', 'Admin', 'admin');
+
+let actor = { id: OWNER, role: 'member' };
+
+const app = express();
+app.use(express.json());
+app.use(defaultEmptyBody);
+app.use((req, _res, next) => {
+  req.authUserId = actor.id;
+  req.authRole = actor.role;
+  req.session = { userId: actor.id, role: actor.role };
+  req.sessionModuleAccess = null;
+  req.authScopes = null;
+  next();
+});
+app.use('/api/v1/split-expenses', splitRouter);
+app.use(createErrorHandler({ warn: () => {}, error: () => {} }));
+const server = app.listen(0, '127.0.0.1');
+const base = await new Promise((r) => server.on('listening', () => r(`http://127.0.0.1:${server.address().port}/api/v1/split-expenses`)));
+test.after(() => server.close());
+
+async function call(method, path, { as = OWNER, role = 'member', body } = {}) {
+  actor = { id: as, role };
+  const res = await fetch(`${base}${path}`, {
+    method,
+    headers: body ? { 'Content-Type': 'application/json' } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const bytes = Buffer.from(await res.arrayBuffer());
+  const text = bytes.toString('utf8');
+  let json = null;
+  try { json = JSON.parse(text); } catch { /* CSV */ }
+  return { status: res.status, headers: res.headers, bytes, text, body: json };
+}
+
+async function mkGroup(name, members = []) {
+  const res = await call('POST', '/groups', { body: { name, default_currency: 'EUR' } });
+  assert.equal(res.status, 201, res.text);
+  const id = res.body.data.id;
+  for (const uid of members) {
+    db.prepare("INSERT INTO expense_group_members (group_id, user_id, role) VALUES (?, ?, 'guest')").run(id, uid);
+  }
+  return id;
+}
+
+async function mkExpense(group, body) {
+  const res = await call('POST', `/groups/${group}/expenses`, { body: { title: 'Item', currency: 'EUR', expense_date: '2026-03-01', ...body } });
+  assert.equal(res.status, 201, res.text);
+  return res.body.data.id;
+}
+
+async function mkSettlement(group, body) {
+  const res = await call('POST', `/groups/${group}/settlements`, { body: { currency: 'EUR', ...body } });
+  assert.equal(res.status, 201, res.text);
+  return res.body.data.id;
+}
+
+/** RFC 4180 with a comma, as a spreadsheet reads it. */
+function parseCsv(text) {
+  const rows = [[]];
+  let cell = '';
+  let quoted = false;
+  const src = text.replace(/^\uFEFF/, '');
+  for (let i = 0; i < src.length; i += 1) {
+    const c = src[i];
+    if (quoted) {
+      if (c === '"' && src[i + 1] === '"') { cell += '"'; i += 1; } else if (c === '"') quoted = false; else cell += c;
+    } else if (c === '"') quoted = true;
+    else if (c === ',') { rows.at(-1).push(cell); cell = ''; }
+    else if (c === '\n') { rows.at(-1).push(cell); cell = ''; rows.push([]); }
+    else cell += c;
+  }
+  rows.at(-1).push(cell);
+  return rows;
+}
+
+async function csvOf(group, opts) {
+  const res = await call('GET', `/groups/${group}/export?format=csv`, opts);
+  assert.equal(res.status, 200, res.text);
+  const [header, ...rows] = parseCsv(res.text);
+  for (const row of rows) assert.equal(row.length, header.length, `row width: ${row.join('|')}`);
+  return { res, header, rows: rows.map((row) => Object.fromEntries(header.map((h, i) => [h, row[i]]))) };
+}
+
+const minor = (text, currency) => Math.round(Number(text || 0) * 10 ** minorUnit(currency));
+
+/** Sum of every `<prefix><name>` column per person and currency, in minor units. */
+function columnSums({ header, rows }, prefix) {
+  const out = {};
+  for (const column of header.filter((h) => h.startsWith(prefix))) {
+    for (const row of rows) {
+      const currency = row['Balance currency'];
+      const value = minor(row[column], currency);
+      if (!value) continue;
+      const key = `${column.slice(prefix.length)}|${currency}`;
+      out[key] = (out[key] || 0) + value;
+      if (!out[key]) delete out[key];
+    }
+  }
+  return out;
+}
+
+async function shownByLabel(group, labels) {
+  const res = await call('GET', `/groups/${group}/balances`);
+  const balances = {};
+  for (const row of res.body.data.balances) balances[`${labels.get(row.user_id)}|${row.currency}`] = row.net_minor;
+  const shares = {};
+  for (const row of res.body.data.member_totals) {
+    if (row.share_minor) shares[`${labels.get(row.user_id)}|${row.currency}`] = row.share_minor;
+  }
+  return { balances, shares };
+}
+
+test('the columns of the CSV add up to the balances and shares the group shows', async () => {
+  const members = [EVIL, ODD, TWIN1, TWIN2, GUEST];
+  const group = await mkGroup('Trip', members);
+  db.prepare('INSERT INTO split_expense_guest_users (user_id, group_id, created_by) VALUES (?, ?, ?)').run(GUEST, group, OWNER);
+  const all = [OWNER, ...members];
+  // every split method, with amounts that leave a remainder
+  await mkExpense(group, { amount: '100.00', payer_id: OWNER, participants: all, split_method: 'equal' });
+  await mkExpense(group, { amount: '10.01', payer_id: TWIN1, participants: [TWIN1, TWIN2, GUEST], split_method: 'exact', splits: [{ user_id: TWIN1, amount: '3.34' }, { user_id: TWIN2, amount: '3.33' }, { user_id: GUEST, amount: '3.34' }] });
+  await mkExpense(group, { amount: '0.05', payer_id: ODD, participants: [ODD, EVIL, OWNER], split_method: 'percentage', splits: [{ user_id: ODD, percentage: '33.33' }, { user_id: EVIL, percentage: '33.33' }, { user_id: OWNER, percentage: '33.34' }] });
+  await mkExpense(group, { amount: '1000', currency: 'JPY', payer_id: GUEST, participants: [OWNER, TWIN2, GUEST], split_method: 'shares', splits: [{ user_id: OWNER, shares: 3 }, { user_id: TWIN2, shares: 2 }, { user_id: GUEST, shares: 2 }] });
+  // entered in USD, booked in EUR
+  await mkExpense(group, { amount: '20.00', currency: 'USD', converted_amount: '17.99', converted_currency: 'EUR', payer_id: EVIL, participants: all });
+  // edited and deleted expenses
+  const edited = await mkExpense(group, { amount: '50.00', payer_id: OWNER, participants: all });
+  const put = await call('PUT', `/expenses/${edited}`, { body: { title: 'Item', amount: '41.00', description: null, currency: 'EUR', converted_amount: null, converted_currency: 'EUR', exchange_snapshot: null, split_method: 'equal', expense_date: '2026-03-02' } });
+  assert.equal(put.status, 200, put.text);
+  const gone = await mkExpense(group, { title: 'Deleted one', amount: '999.00', payer_id: OWNER, participants: all });
+  assert.equal((await call('DELETE', `/expenses/${gone}`)).status, 200);
+  // settlements, one of them reversed
+  await mkSettlement(group, { payer_id: TWIN1, payee_id: OWNER, amount: '7.77' });
+  const reversed = await mkSettlement(group, { payer_id: ODD, payee_id: OWNER, amount: '5.00' });
+  assert.equal((await call('POST', `/groups/${group}/settlements/${reversed}/reverse`)).status, 200);
+  await mkSettlement(group, { payer_id: OWNER, payee_id: GUEST, amount: '100', currency: 'JPY' });
+
+  const file = await csvOf(group);
+  const labels = new Map([
+    [OWNER, 'Alex'], [EVIL, '=HYPERLINK("http://x","y")'], [ODD, 'Comma, "Quote"\nNewline 🎉'],
+    [TWIN1, `Sam (#${TWIN1})`], [TWIN2, `Sam (#${TWIN2})`], [GUEST, 'Gina Guest'],
+  ]);
+  const shown = await shownByLabel(group, labels);
+  assert.deepEqual(columnSums(file, 'Balance: '), shown.balances);
+  assert.deepEqual(columnSums(file, 'Share: '), shown.shares);
+
+  assert.equal(file.rows.length, 9, '6 active expenses and 3 settlements');
+  assert.ok(!file.rows.some((r) => r.Title === 'Deleted one'), 'a deleted expense is not in the file');
+  assert.deepEqual(file.rows.filter((r) => r.Type === 'Settlement').map((r) => r.Status).sort(), ['Booked', 'Booked', 'Reversed']);
+});
+
+test('text is safe in a spreadsheet and survives the round trip', async () => {
+  const group = await mkGroup('Cells', [EVIL, ODD]);
+  await mkExpense(group, { title: '=1+1', description: '@SUM(A1), "q"\nline', amount: '9.00', payer_id: EVIL, participants: [OWNER, EVIL, ODD] });
+  const file = await csvOf(group);
+  assert.deepEqual([...file.res.bytes.subarray(0, 3)], [0xEF, 0xBB, 0xBF], 'byte order mark');
+  const [row] = file.rows;
+  assert.equal(row.Title, "'=1+1");
+  assert.equal(row.Notes, "'@SUM(A1), \"q\"\nline");
+  assert.equal(row['Paid by'], "'=HYPERLINK(\"http://x\",\"y\")");
+  assert.equal(row['Balance: Alex'], '-3.00', 'a negative number stays a number');
+  assert.match(file.res.headers.get('content-type'), /^text\/csv; charset=utf-8/);
+});
+
+test('the file name is safe whatever the group is called', async () => {
+  const odd = await mkGroup('../../etc "x"\r\n; filename=a.exe');
+  const res = await call('GET', `/groups/${odd}/export?format=csv`);
+  assert.equal(res.headers.get('content-disposition'), `attachment; filename="split-etc-x-filename-a-exe-${odd}.csv"`);
+  const emoji = await mkGroup('🎉 Ünï');
+  const json = await call('GET', `/groups/${emoji}/export?format=json`);
+  assert.equal(json.headers.get('content-disposition'), `attachment; filename="split-uni-${emoji}.json"`);
+  const none = await mkGroup('旅行');
+  assert.equal((await call('GET', `/groups/${none}/export?format=json`)).headers.get('content-disposition'), `attachment; filename="split-${none}.json"`);
+});
+
+test('an empty group exports a header row and empty lists', async () => {
+  const group = await mkGroup('Empty');
+  const file = await csvOf(group);
+  assert.deepEqual(file.rows, []);
+  assert.ok(file.header.includes('Share: Alex'));
+  const { body } = await call('GET', `/groups/${group}/export?format=json`);
+  assert.deepEqual([body.data.expenses, body.data.settlements, body.data.recurring], [[], [], []]);
+  assert.equal(body.data.participants.length, 1);
+});
+
+test('the JSON carries group, participants, shares, settlements and recurring templates', async () => {
+  const group = await mkGroup('Flat', [GUEST]);
+  db.prepare('INSERT OR REPLACE INTO split_expense_guest_users (user_id, group_id, created_by) VALUES (?, ?, ?)').run(GUEST, group, OWNER);
+  await mkExpense(group, { title: 'Rent', amount: '10.01', payer_id: OWNER, participants: [OWNER, GUEST], budget_category: 'housing' });
+  const paid = await mkSettlement(group, { payer_id: GUEST, payee_id: OWNER, amount: '1.00', notes: 'cash' });
+  await call('POST', `/groups/${group}/settlements/${paid}/reverse`);
+  const series = await call('POST', `/groups/${group}/recurring`, { body: { title: 'Net', amount: '30.00', frequency: 'monthly', participants: [OWNER, GUEST], next_run_date: '2099-01-01' } });
+  assert.equal(series.status, 201, series.text);
+
+  const res = await call('GET', `/groups/${group}/export?format=json`);
+  assert.equal(res.status, 200, res.text);
+  assert.match(res.headers.get('content-disposition'), /\.json"$/);
+  const { data } = res.body;
+  assert.equal(data.group.name, 'Flat');
+  assert.deepEqual(data.participants.map((p) => [p.id, p.name, p.guest]), [[OWNER, 'Alex', false], [GUEST, 'Gina Guest', true]]);
+  assert.deepEqual(data.expenses[0].shares, [{ user_id: OWNER, amount: '5.01' }, { user_id: GUEST, amount: '5.00' }]);
+  assert.equal(data.expenses[0].category_name, 'Housing / Home');
+  assert.equal(data.settlements[0].notes, 'cash');
+  assert.ok(data.settlements[0].reversed_at);
+  assert.equal(data.recurring[0].title, 'Net');
+  assert.equal(data.recurring[0].amount, '30.00');
+  assert.deepEqual(data.recurring[0].participants, [OWNER, GUEST]);
+  assert.doesNotMatch(res.text, /password|username|email|phone|proof_document/);
+
+  // A guest gets what the app shows a guest: no settlement note, and the
+  // category by its key (the budget catalog is closed to guests).
+  const asGuest = (await call('GET', `/groups/${group}/export?format=json`, { as: GUEST })).body.data;
+  assert.equal(asGuest.settlements[0].notes, null);
+  assert.equal(asGuest.expenses[0].category_name, 'housing');
+});
+
+test('the export has the permission of reading the group', async () => {
+  const mine = await mkGroup('Mine', [GUEST]);
+  const other = await mkGroup('Other', [GUEST]);
+  db.prepare('INSERT OR REPLACE INTO split_expense_guest_users (user_id, group_id, created_by) VALUES (?, ?, ?)').run(GUEST, mine, OWNER);
+  for (const format of ['csv', 'json']) {
+    const read = (group, opts) => call('GET', `/groups/${group}/export?format=${format}`, opts);
+    assert.equal((await read(mine, { as: OUTSIDER })).status, 404);
+    assert.equal((await read(mine, { as: GUEST })).status, 200);
+    assert.equal((await read(other, { as: GUEST })).status, 404, 'a guest is confined to the own group');
+    assert.equal((await read(mine, { as: ADMIN, role: 'admin' })).status, 200, 'like reading the group');
+    assert.equal((await read(999999, {})).status, 404);
+  }
+  assert.equal((await call('GET', `/groups/${mine}/export?format=xlsx`)).status, 400);
+});
+
+test('an archived group still exports, and no format means CSV', async () => {
+  const group = await mkGroup('Old');
+  await call('POST', `/groups/${group}/archive`);
+  const res = await call('GET', `/groups/${group}/export`);
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get('content-type'), /^text\/csv/);
+});

@@ -4732,6 +4732,7 @@
         "settlementSamePerson": "Zahler und Empfänger müssen zwei verschiedene Personen sein.",
         "member": "Mitglied",
         "role": "Rolle",
+        "exportJson": "JSON exportieren",
         "roleGuest": "Gast",
         "roleAdmin": "Admin",
         "groupType": {
