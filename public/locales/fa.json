@@ -3307,7 +3307,7 @@
             "ruleReminders": "یادآوری به افراد تخصیص یافته",
             "ruleRemindersHint": "فقط به افراد تخصیص یافته یادآوری می شود. رویدادهای بدون تخصیص یادآوری دریافت نمی کنند.",
             "ruleRemindersNone": "بدون یادآوری",
-            "ruleRemindersMax": "حداکثر {{count}} یادآوری برای هر تقویم.",
+            "ruleRemindersMax": "حداکثر {{max}} یادآوری برای هر تقویم.",
             "ruleRemindersMuteTitle": "یادآوری های تقویم های همگام شده",
             "ruleRemindersMuteDescription": "بی صدا کردن قوانین یادآوری خودکار برای تقویم های همگام شده مشخص.",
             "ruleRemindersMuteLabel": "بدون یادآوری خودکار از این تقویم"

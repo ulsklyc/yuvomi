@@ -3289,7 +3289,7 @@
             "ruleReminders": "Atanan kişilere hatırlat",
             "ruleRemindersHint": "Yalnızca atanan kişiler hatırlatılır. Atanmamış etkinlikler için hatırlatıcı oluşturulmaz.",
             "ruleRemindersNone": "Hatırlatıcı yok",
-            "ruleRemindersMax": "Takvim başına en fazla {{count}} hatırlatıcı.",
+            "ruleRemindersMax": "Takvim başına en fazla {{max}} hatırlatıcı.",
             "ruleRemindersMuteTitle": "Senkronize takvim hatırlatıcıları",
             "ruleRemindersMuteDescription": "Belirli senkronize takvimler için otomatik hatırlatıcı kurallarını sessize alın.",
             "ruleRemindersMuteLabel": "Bu takvimden otomatik hatırlatıcı alma"

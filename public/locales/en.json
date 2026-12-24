@@ -3326,7 +3326,7 @@
             "ruleReminders": "Remind assigned people",
             "ruleRemindersHint": "Only assigned people are reminded. Events without assignees get no rule reminder.",
             "ruleRemindersNone": "No reminder",
-            "ruleRemindersMax": "At most {{count}} reminders per calendar.",
+            "ruleRemindersMax": "At most {{max}} reminders per calendar.",
             "ruleRemindersMuteTitle": "Synced calendar reminders",
             "ruleRemindersMuteDescription": "Mute automatic reminder rules for individual synced calendars.",
             "ruleRemindersMuteLabel": "No rule reminders from this calendar"

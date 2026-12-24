@@ -3289,7 +3289,7 @@
             "ruleReminders": "Rappeler les personnes assignées",
             "ruleRemindersHint": "Seules les personnes assignées sont rappelées. Les événements sans personne assignée ne reçoivent aucun rappel.",
             "ruleRemindersNone": "Aucun rappel",
-            "ruleRemindersMax": "Au maximum {{count}} rappels par calendrier.",
+            "ruleRemindersMax": "Au maximum {{max}} rappels par calendrier.",
             "ruleRemindersMuteTitle": "Rappels des calendriers synchronisés",
             "ruleRemindersMuteDescription": "Désactiver les règles de rappel automatiques pour certains calendriers synchronisés.",
             "ruleRemindersMuteLabel": "Aucun rappel automatique pour ce calendrier"

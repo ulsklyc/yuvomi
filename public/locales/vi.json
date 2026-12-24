@@ -3289,7 +3289,7 @@
             "ruleReminders": "Nhắc người được giao",
             "ruleRemindersHint": "Chỉ người được giao mới nhận lời nhắc. Sự kiện chưa giao sẽ không có lời nhắc.",
             "ruleRemindersNone": "Không nhắc",
-            "ruleRemindersMax": "Tối đa {{count}} lời nhắc cho mỗi lịch.",
+            "ruleRemindersMax": "Tối đa {{max}} lời nhắc cho mỗi lịch.",
             "ruleRemindersMuteTitle": "Lời nhắc lịch đã đồng bộ",
             "ruleRemindersMuteDescription": "Tắt quy tắc nhắc tự động cho từng lịch đã đồng bộ.",
             "ruleRemindersMuteLabel": "Không nhận lời nhắc tự động từ lịch này"

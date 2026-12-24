@@ -3289,7 +3289,7 @@
             "ruleReminders": "Recordar a las personas asignadas",
             "ruleRemindersHint": "Solo se recuerda a las personas asignadas. Los eventos sin asignar no reciben recordatorio.",
             "ruleRemindersNone": "Sin recordatorio",
-            "ruleRemindersMax": "Como máximo {{count}} recordatorios por calendario.",
+            "ruleRemindersMax": "Como máximo {{max}} recordatorios por calendario.",
             "ruleRemindersMuteTitle": "Recordatorios de calendarios sincronizados",
             "ruleRemindersMuteDescription": "Silenciar las reglas automáticas de recordatorio para calendarios sincronizados concretos.",
             "ruleRemindersMuteLabel": "Sin recordatorios automáticos de este calendario"

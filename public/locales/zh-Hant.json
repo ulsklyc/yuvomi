@@ -3289,7 +3289,7 @@
             "ruleReminders": "提醒已指派成員",
             "ruleRemindersHint": "僅提醒已指派的成員。未指派的行程不會收到規則提醒。",
             "ruleRemindersNone": "不提醒",
-            "ruleRemindersMax": "每個行事曆最多可設定 {{count}} 個提醒。",
+            "ruleRemindersMax": "每個行事曆最多可設定 {{max}} 個提醒。",
             "ruleRemindersMuteTitle": "同步行事曆提醒",
             "ruleRemindersMuteDescription": "為個別同步行事曆靜音自動提醒規則。",
             "ruleRemindersMuteLabel": "不接收此行事曆的規則提醒"

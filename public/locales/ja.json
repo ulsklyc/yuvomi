@@ -3289,7 +3289,7 @@
             "ruleReminders": "担当者に通知する",
             "ruleRemindersHint": "割り当てられた人のみが通知を受け取ります。担当者のない予定には通知されません。",
             "ruleRemindersNone": "通知なし",
-            "ruleRemindersMax": "カレンダーごとに最大 {{count}} 件の通知まで設定できます。",
+            "ruleRemindersMax": "カレンダーごとに最大 {{max}} 件の通知まで設定できます。",
             "ruleRemindersMuteTitle": "同期カレンダーの通知",
             "ruleRemindersMuteDescription": "個別の同期カレンダーの自動通知ルールをミュートします。",
             "ruleRemindersMuteLabel": "このカレンダーからの自動通知を受け取らない"

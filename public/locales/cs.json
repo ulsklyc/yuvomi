@@ -3398,7 +3398,7 @@
             "ruleReminders": "Připomenout přiřazeným osobám",
             "ruleRemindersHint": "Připomínky dostanou jen přiřazené osoby. Události bez přiřazení žádné nedostanou.",
             "ruleRemindersNone": "Bez připomínky",
-            "ruleRemindersMax": "Nejvíce {{count}} připomínek na kalendář.",
+            "ruleRemindersMax": "Nejvíce {{max}} připomínek na kalendář.",
             "ruleRemindersMuteTitle": "Připomínky synchronizovaných kalendářů",
             "ruleRemindersMuteDescription": "Ztlumit automatická pravidla připomínek pro jednotlivé synchronizované kalendáře.",
             "ruleRemindersMuteLabel": "Žádné automatické připomínky z tohoto kalendáře"

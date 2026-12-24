@@ -3344,7 +3344,7 @@
             "ruleReminders": "Zugewiesene erinnern",
             "ruleRemindersHint": "Nur zugewiesene Personen werden erinnert. Termine ohne Zuweisung erhalten keine Regelerinnerung.",
             "ruleRemindersNone": "Keine Erinnerung",
-            "ruleRemindersMax": "Höchstens {{count}} Erinnerungen pro Kalender.",
+            "ruleRemindersMax": "Höchstens {{max}} Erinnerungen pro Kalender.",
             "ruleRemindersMuteTitle": "Erinnerungen synchronisierter Kalender",
             "ruleRemindersMuteDescription": "Automatische Erinnerungsregeln für einzelne synchronisierte Kalender stummschalten.",
             "ruleRemindersMuteLabel": "Keine Regelerinnerungen aus diesem Kalender"

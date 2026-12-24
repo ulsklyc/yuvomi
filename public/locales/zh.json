@@ -3289,7 +3289,7 @@
             "ruleReminders": "提醒已分配成员",
             "ruleRemindersHint": "仅提醒已分配的成员。未分配的日程不会收到规则提醒。",
             "ruleRemindersNone": "不提醒",
-            "ruleRemindersMax": "每个日历最多可设置 {{count}} 个提醒。",
+            "ruleRemindersMax": "每个日历最多可设置 {{max}} 个提醒。",
             "ruleRemindersMuteTitle": "同步日历提醒",
             "ruleRemindersMuteDescription": "为单个同步日历静音自动提醒规则。",
             "ruleRemindersMuteLabel": "不接收此日历的规则提醒"

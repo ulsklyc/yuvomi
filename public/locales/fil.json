@@ -3344,7 +3344,7 @@
             "ruleReminders": "Paalalahanan ang mga itinalagang tao",
             "ruleRemindersHint": "Ang mga itinalagang tao lang ang pinaaalalahanan. Walang paalala para sa mga kaganapang walang itinalaga.",
             "ruleRemindersNone": "Walang paalala",
-            "ruleRemindersMax": "Hanggang {{count}} paalala bawat kalendaryo.",
+            "ruleRemindersMax": "Hanggang {{max}} paalala bawat kalendaryo.",
             "ruleRemindersMuteTitle": "Mga paalala ng naka-sync na kalendaryo",
             "ruleRemindersMuteDescription": "I-mute ang mga awtomatikong panuntunan ng paalala para sa bawat naka-sync na kalendaryo.",
             "ruleRemindersMuteLabel": "Walang awtomatikong paalala mula sa kalendaryong ito"

@@ -3608,7 +3608,7 @@
             "ruleReminders": "تذكير الأشخاص المعينين",
             "ruleRemindersHint": "يتم تذكير الأشخاص المعينين فقط. الأحداث بدون تعيين لا تتلقى تذكيرا.",
             "ruleRemindersNone": "بلا تذكير",
-            "ruleRemindersMax": "بحد أقصى {{count}} تذكيرات لكل تقويم.",
+            "ruleRemindersMax": "بحد أقصى {{max}} تذكيرات لكل تقويم.",
             "ruleRemindersMuteTitle": "تذكيرات التقاويم المتزامنة",
             "ruleRemindersMuteDescription": "كتم قواعد التذكير التلقائية لتقاويم متزامنة محددة.",
             "ruleRemindersMuteLabel": "لا توجد تذكيرات تلقائية من هذا التقويم"

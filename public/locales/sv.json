@@ -3289,7 +3289,7 @@
             "ruleReminders": "Påminn tilldelade personer",
             "ruleRemindersHint": "Endast tilldelade personer får påminnelser. Händelser utan tilldelning får ingen påminnelse.",
             "ruleRemindersNone": "Ingen påminnelse",
-            "ruleRemindersMax": "Högst {{count}} påminnelser per kalender.",
+            "ruleRemindersMax": "Högst {{max}} påminnelser per kalender.",
             "ruleRemindersMuteTitle": "Påminnelser för synkroniserade kalendrar",
             "ruleRemindersMuteDescription": "Stäng av automatiska påminnelseregler för enskilda synkroniserade kalendrar.",
             "ruleRemindersMuteLabel": "Inga automatiska påminnelser från denna kalender"

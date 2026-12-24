@@ -3289,7 +3289,7 @@
             "ruleReminders": "Emlékeztető a hozzárendelt személyeknek",
             "ruleRemindersHint": "Csak a hozzárendelt személyek kapnak emlékeztetőt. A hozzárendelés nélküli események nem kapnak.",
             "ruleRemindersNone": "Nincs emlékeztető",
-            "ruleRemindersMax": "Legfeljebb {{count}} emlékeztető naptáranként.",
+            "ruleRemindersMax": "Legfeljebb {{max}} emlékeztető naptáranként.",
             "ruleRemindersMuteTitle": "Szinkronizált naptárak emlékeztetői",
             "ruleRemindersMuteDescription": "Automatikus emlékeztető szabályok némítása egyes szinkronizált naptáraknál.",
             "ruleRemindersMuteLabel": "Nincs automatikus emlékeztető ebből a naptárból"

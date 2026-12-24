@@ -3519,7 +3519,7 @@
             "ruleReminders": "Przypominaj przypisanym osobom",
             "ruleRemindersHint": "Przypomnienia otrzymują tylko przypisane osoby. Wydarzenia bez przypisanych osób nie otrzymują przypomnień.",
             "ruleRemindersNone": "Brak przypomnienia",
-            "ruleRemindersMax": "Maksymalnie {{count}} przypomnień na kalendarz.",
+            "ruleRemindersMax": "Maksymalnie {{max}} przypomnień na kalendarz.",
             "ruleRemindersMuteTitle": "Przypomnienia zsynchronizowanych kalendarzy",
             "ruleRemindersMuteDescription": "Wycisz automatyczne reguły przypomnień dla wybranych zsynchronizowanych kalendarzy.",
             "ruleRemindersMuteLabel": "Brak automatycznych przypomnień z tego kalendarza"

@@ -3289,7 +3289,7 @@
             "ruleReminders": "Lembrar as pessoas atribuídas",
             "ruleRemindersHint": "Apenas as pessoas atribuídas são lembradas. Eventos sem atribuição não recebem lembrete.",
             "ruleRemindersNone": "Sem lembrete",
-            "ruleRemindersMax": "No máximo {{count}} lembretes por calendário.",
+            "ruleRemindersMax": "No máximo {{max}} lembretes por calendário.",
             "ruleRemindersMuteTitle": "Lembretes de calendários sincronizados",
             "ruleRemindersMuteDescription": "Silenciar regras automáticas de lembrete para calendários sincronizados específicos.",
             "ruleRemindersMuteLabel": "Sem lembretes automáticos deste calendário"

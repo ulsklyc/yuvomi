@@ -3326,7 +3326,7 @@
             "ruleReminders": "Minn på tildelte personer",
             "ruleRemindersHint": "Bare tildelte personer får påminnelse. Hendelser uten tildeling får ingen påminnelse.",
             "ruleRemindersNone": "Ingen påminnelse",
-            "ruleRemindersMax": "Maks {{count}} påminnelser per kalender.",
+            "ruleRemindersMax": "Maks {{max}} påminnelser per kalender.",
             "ruleRemindersMuteTitle": "Påminnelser for synkroniserte kalendere",
             "ruleRemindersMuteDescription": "Demp automatiske påminnelsesregler for enkelte synkroniserte kalendere.",
             "ruleRemindersMuteLabel": "Ingen automatiske påminnelser fra denne kalenderen"

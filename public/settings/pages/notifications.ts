@@ -665,7 +665,8 @@ async function renderCalendarRuleRemindersSection(container: HTMLElement) {
         input.disabled = true;
         try {
           await savePreferences({ calendar_rule_reminders_disabled: [...disabled].sort() });
-          showToast(t('settings.ics.updatedToast'), 'success');
+          const name = calendars.find((cal) => cal.key === key)?.name ?? '';
+          showToast(t('common.savedNamed', { name }), 'success');
         } catch (err) {
           disabled.clear();
           previous.forEach((k) => disabled.add(k));

@@ -3307,7 +3307,7 @@
             "ruleReminders": "Ingatkan orang yang ditugaskan",
             "ruleRemindersHint": "Hanya orang yang ditugaskan yang diingatkan. Acara tanpa penugasan tidak mendapat pengingat.",
             "ruleRemindersNone": "Tanpa pengingat",
-            "ruleRemindersMax": "Maksimal {{count}} pengingat per kalender.",
+            "ruleRemindersMax": "Maksimal {{max}} pengingat per kalender.",
             "ruleRemindersMuteTitle": "Pengingat kalender tersinkronisasi",
             "ruleRemindersMuteDescription": "Bisukan aturan pengingat otomatis untuk kalender tersinkronisasi tertentu.",
             "ruleRemindersMuteLabel": "Tidak ada pengingat otomatis dari kalender ini"

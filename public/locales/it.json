@@ -3289,7 +3289,7 @@
             "ruleReminders": "Ricorda alle persone assegnate",
             "ruleRemindersHint": "Vengono ricordate solo le persone assegnate. Gli eventi senza assegnatari non ricevono promemoria.",
             "ruleRemindersNone": "Nessun promemoria",
-            "ruleRemindersMax": "Al massimo {{count}} promemoria per calendario.",
+            "ruleRemindersMax": "Al massimo {{max}} promemoria per calendario.",
             "ruleRemindersMuteTitle": "Promemoria dei calendari sincronizzati",
             "ruleRemindersMuteDescription": "Silenzia le regole automatiche di promemoria per singoli calendari sincronizzati.",
             "ruleRemindersMuteLabel": "Nessun promemoria automatico da questo calendario"

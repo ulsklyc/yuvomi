@@ -246,24 +246,20 @@ router.patch('/external-calendars', requireAdmin, validateRequest(), (req, res) 
   if (typeof external_id !== 'string' || external_id.trim().length === 0) {
     return res.status(400).json({ error: 'external_id is missing or invalid.', code: 400 });
   }
+  // Each of the three fields is optional, the schema requires at least one. A
+  // field left out keeps its stored value.
   const hasAssignees = req.body.default_assignee_user_ids !== undefined
     || req.body.default_assignee_user_id !== undefined;
   const hasReminders = req.body.reminder_offsets !== undefined;
-  if (!hasAssignees && !hasReminders) {
-    return res.status(400).json({
-      error: 'At least one of default_assignee_user_ids, default_assignee_user_id or reminder_offsets is required.',
-      code: 400,
-    });
-  }
   const d = db.get();
   const row = d.prepare('SELECT id, reminder_offsets FROM external_calendars WHERE source = ? AND external_id = ?').get(source, external_id);
   /** @type {any} */
-  let checkedAssignees = null;
+  let checked = null;
   if (hasAssignees) {
     // Neu nur Haushaltsmitglieder (#1207); wer schon an dem Kalender steht, bleibt gueltig.
     const stored = row ? readDefaultAssignees(d, 'calendar', row.id) : [];
-    checkedAssignees = validateAssigneeIds(d, req.body, { stored });
-    if (checkedAssignees.error) return res.status(400).json({ error: checkedAssignees.error, code: 400, reason: checkedAssignees.reason });
+    checked = validateAssigneeIds(d, req.body, { stored });
+    if (checked.error) return res.status(400).json({ error: checked.error, code: 400, reason: checked.reason });
   }
   let checkedReminders = null;
   if (hasReminders) {
@@ -284,8 +280,8 @@ router.patch('/external-calendars', requireAdmin, validateRequest(), (req, res) 
       VALUES (?, ?, ?, NULL)
     `).run(source, external_id, name).lastInsertRowid);
   }
-  if (checkedAssignees) {
-    writeDefaultAssignees(d, 'calendar', calendarId, checkedAssignees.ids);
+  if (checked) {
+    writeDefaultAssignees(d, 'calendar', calendarId, checked.ids);
   }
   if (checkedReminders) {
     d.prepare('UPDATE external_calendars SET reminder_offsets = ? WHERE id = ?')

@@ -3289,7 +3289,7 @@
             "ruleReminders": "Toegewezen personen herinneren",
             "ruleRemindersHint": "Alleen toegewezen personen krijgen een herinnering. Afspraken zonder toewijzing krijgen er geen.",
             "ruleRemindersNone": "Geen herinnering",
-            "ruleRemindersMax": "Maximaal {{count}} herinneringen per agenda.",
+            "ruleRemindersMax": "Maximaal {{max}} herinneringen per agenda.",
             "ruleRemindersMuteTitle": "Herinneringen voor gesynchroniseerde agenda's",
             "ruleRemindersMuteDescription": "Automatische herinneringsregels dempen voor afzonderlijke gesynchroniseerde agenda's.",
             "ruleRemindersMuteLabel": "Geen automatische herinneringen uit deze agenda"

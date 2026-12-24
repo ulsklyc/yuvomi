@@ -121,7 +121,7 @@ export function buildRuleReminderMenu({
     const value = Number(item.dataset.offsetValue);
     const next = toggleOffset(offsets, value);
     if (next.length > MAX_RULE_OFFSETS) {
-      showToast(t('settings.sync.ruleRemindersMax', { count: MAX_RULE_OFFSETS }), 'warning');
+      showToast(t('settings.sync.ruleRemindersMax', { max: MAX_RULE_OFFSETS }), 'warning');
       return;
     }
     const before = offsets;
