@@ -24,6 +24,7 @@ const { filterTasksForCalendar } = await import('../public/pages/calendar/day-it
 const { createCalendarApp } = await import('./calendar-app.js');
 const { shiftDateKey, todayKey } = await import('../server/utils/timezone.js');
 const { getCountdowns } = await import('../server/services/countdowns.js');
+const { processDueNotifications } = await import('../server/services/notifications.js');
 const { tasksSearchSlice } = await import('../server/services/tasks-slices.ts');
 
 const moduleDatabase = get();
@@ -165,6 +166,24 @@ test('a missed turn moves on without a row or a history entry, reminders and che
   assert.equal(count('SELECT COUNT(*) AS n FROM tasks'), rows, 'no row for a skipped day');
   assert.equal(count('SELECT COUNT(*) AS n FROM task_completions'), 0);
   assert.equal(moveRoutinesOn(db, day()), 0, 'a second look changes nothing');
+});
+
+test('a carried reminder is sent again on the next turn, not only marked unsent', async () => {
+  const id = await routine('Feed the cat', 'FREQ=DAILY', 0);
+  db.prepare("INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth) VALUES (?, 'https://push.example/1', 'k', 'a')").run(ALICE);
+  db.prepare("INSERT INTO reminders (entity_type, entity_id, remind_at, created_by) VALUES ('task', ?, ?, ?)")
+    .run(id, `${day()}T08:00:00`, ALICE);
+  let pushes = 0;
+  const pushService = /** @type {any} */ ({ sendPushToUser: async () => { pushes += 1; return 1; } });
+  const run = (/** @type {number} */ offset) => processDueNotifications(db, { pushService, now: new Date(`${day(offset)}T09:00:00Z`) });
+  await run(0);
+  assert.equal(pushes, 1, 'the first turn rings');
+  await run(1);
+  assert.equal(row(id).due_date, day(1));
+  assert.equal(pushes, 2, 'the next turn rings too');
+  db.prepare('DELETE FROM tasks WHERE id = ?').run(id);
+  db.prepare('DELETE FROM reminders WHERE entity_id = ? AND entity_type = ?').run(id, 'task');
+  db.prepare('DELETE FROM push_subscriptions').run();
 });
 
 test('a checklist step with points is paid again on the next turn, the first payment stays', async () => {

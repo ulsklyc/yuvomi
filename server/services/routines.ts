@@ -124,7 +124,10 @@ function carryReminders(d: Database, taskId: number, days: number): void {
     .all(taskId) as { id: number; remind_at: string }[];
   for (const row of rows) {
     const at = shiftRemindAt(String(row.remind_at), days, zone);
-    if (at) d.prepare('UPDATE reminders SET remind_at = ?, pushed_at = NULL, dismissed = 0 WHERE id = ?').run(at, row.id);
+    if (!at) continue;
+    d.prepare('UPDATE reminders SET remind_at = ?, pushed_at = NULL, dismissed = 0 WHERE id = ?').run(at, row.id);
+    // The delivery log is per reminder row and a sent entry is never sent again.
+    d.prepare('DELETE FROM notification_deliveries WHERE reminder_id = ?').run(row.id);
   }
 }
 
