@@ -126,6 +126,8 @@
         "noShoppingLists": "Δεν υπάρχει ακόμη λίστα αγορών.",
         "createShoppingList": "Δημιουργία νέας λίστας",
         "transferUndone": "Αφαιρέθηκε από τη λίστα αγορών.",
+        "transferAmountsUndone": "Οι ποσότητες στη λίστα αγορών επανήλθαν.",
+        "transferUpdated": "Ήδη στη λίστα, αυξήθηκε η ποσότητα: {{number}}.",
         "transferSkipped": "{{count}} υπήρχαν ήδη.",
         "transferSkipped_one": "{{count}} υπήρχε ήδη.",
         "transferAllPresent": "Όλα τα υλικά είναι ήδη στη λίστα.",

@@ -132,6 +132,8 @@
         "createShoppingList": "Vytvořit nový seznam",
         "transferUndone": "Odebráno ze seznamu nákupů.",
         "transferSkipped_few": "{{count}} už na něm byly.",
+        "transferAmountsUndone": "Množství na nákupním seznamu vráceno zpět.",
+        "transferUpdated": "Už na seznamu, množství navýšeno: {{number}}.",
         "transferSkipped": "{{count}} tam už bylo.",
         "transferSkipped_one": "{{count}} tam už byla.",
         "transferAllPresent": "Všechny suroviny už na seznamu jsou.",

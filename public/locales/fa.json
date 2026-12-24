@@ -126,6 +126,8 @@
         "noShoppingLists": "هنوز فهرست خریدی وجود ندارد.",
         "createShoppingList": "ایجاد فهرست جدید",
         "transferUndone": "از فهرست خرید حذف شد.",
+        "transferAmountsUndone": "مقدارها در فهرست خرید به حالت قبل برگشت.",
+        "transferUpdated": "از قبل در فهرست، مقدار افزایش یافت: {{number}}.",
         "transferSkipped": "{{count}} از قبل در آن بود.",
         "transferSkipped_one": "{{count}} از قبل در آن بود.",
         "transferAllPresent": "همه مواد از قبل در فهرست هستند.",

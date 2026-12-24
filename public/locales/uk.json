@@ -137,6 +137,8 @@
         "createShoppingList": "Створити новий список",
         "transferUndone": "Видалено зі списку покупок.",
         "transferSkipped_few": "{{count}} вже були в ньому.",
+        "transferAmountsUndone": "Кількість у списку покупок повернуто.",
+        "transferUpdated": "Уже в списку, кількість збільшено: {{number}}.",
         "transferSkipped": "{{count}} уже були в ньому.",
         "transferSkipped_one": "{{count}} уже був у ньому.",
         "transferSkipped_many": "{{count}} уже були в ньому.",

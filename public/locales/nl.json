@@ -126,6 +126,8 @@
         "noShoppingLists": "Er is nog geen boodschappenlijst.",
         "createShoppingList": "Nieuwe lijst aanmaken",
         "transferUndone": "Van de boodschappenlijst verwijderd.",
+        "transferAmountsUndone": "Hoeveelheden op de boodschappenlijst teruggezet.",
+        "transferUpdated": "Al op de lijst, hoeveelheid verhoogd: {{number}}.",
         "transferSkipped": "{{count}} stonden er al op.",
         "transferSkipped_one": "{{count}} stond er al op.",
         "transferAllPresent": "Alle ingrediënten staan al op de lijst.",

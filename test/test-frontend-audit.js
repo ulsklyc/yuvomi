@@ -4879,9 +4879,9 @@ test('jeder Ein-Tipp-Transfer in eine fremde Liste ist rücknehmbar', () => {
   assert.match(helper, /export const TRANSFER_TOAST_MS = 5000/);
   assert.match(helper, /showToast\(message, 'success', TRANSFER_TOAST_MS, undo\)/,
     'der Erfolgs-Toast muss die Rücknahme tragen');
-  assert.match(helper, /ids\.length\s*\?/,
+  assert.match(helper, /\(ids\.length \|\| updatedItems\.length\)\s*\?/,
     'ohne IDs darf kein Undo-Knopf erscheinen, der nichts zurücknehmen kann');
-  assert.match(helper, /api\.post\('\/shopping\/items\/undo-transfer', ingredient_ids\.length \? \{ ids, ingredient_ids \} : \{ ids \}\)/,
+  assert.match(helper, /api\.post\('\/shopping\/items\/undo-transfer', \{\s*ids,\s*\.\.\.\(ingredient_ids\.length \? \{ ingredient_ids \} : \{\}\),\s*\.\.\.\(updatedItems\.length \? \{ updated_items: updatedItems \} : \{\}\),\s*\}\)/,
     'die Rücknahme läuft über EINEN Aufruf - N einzelne DELETEs können zur Hälfte scheitern - und nimmt die markierten Zutaten mit (R23, D2)');
   assert.match(helper, /refreshKitchenBadges\(\)/,
     'die Zahl des Einkaufs-Tabs ändert sich in beide Richtungen, beide Male hier');

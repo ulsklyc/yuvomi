@@ -142,6 +142,8 @@
         "createShoppingList": "إنشاء قائمة جديدة",
         "transferUndone": "تمت الإزالة من قائمة التسوق.",
         "transferSkipped_few": "{{count}} كانت موجودة بالفعل.",
+        "transferAmountsUndone": "أُعيدت الكميات في قائمة التسوق إلى ما كانت عليه.",
+        "transferUpdated": "موجودة بالفعل في القائمة، زيدت الكمية: {{number}}.",
         "transferSkipped": "{{count}} كانت موجودة بالفعل.",
         "transferSkipped_one": "{{count}} كان موجودًا بالفعل.",
         "transferSkipped_two": "{{count}} كانا موجودين بالفعل.",

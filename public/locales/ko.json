@@ -126,6 +126,8 @@
         "noShoppingLists": "아직 장보기 목록이 없습니다.",
         "createShoppingList": "새 목록 만들기",
         "transferUndone": "쇼핑 목록에서 삭제했습니다.",
+        "transferAmountsUndone": "장보기 목록의 수량을 되돌렸습니다.",
+        "transferUpdated": "이미 목록에 있어 수량을 늘림: {{number}}개.",
         "transferSkipped": "{{count}}개는 이미 있었습니다.",
         "transferSkipped_one": "{{count}}개는 이미 있었습니다.",
         "transferAllPresent": "모든 재료가 이미 목록에 있습니다.",

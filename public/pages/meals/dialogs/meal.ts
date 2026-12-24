@@ -227,7 +227,7 @@ export function openMealModal(opts: MealModalOptions) {
         const dialog = captureModalContext();
         try {
           const res = await api.post(`/meals/${state.modal.meal.id}/to-shopping-list`, { listId });
-          if (res.data.transferred > 0) {
+          if (res.data.transferred > 0 || res.data.updated > 0) {
             await reloadAfterSave(() => loadWeek(state.currentWeek!));
             // Nur diesen Dialog (#1997).
             closeModal({ force: true, context: dialog });
@@ -237,11 +237,13 @@ export function openMealModal(opts: MealModalOptions) {
             announceTransfer({
               message: transferMessage('meals.transferSuccess', {
                 added: res.data.transferred,
+                updated: res.data.updated ?? 0,
                 skipped: res.data.skipped ?? 0,
                 list: state.lists.find((l) => l.id === listId)?.name ?? '',
               }),
               addedIds: res.data.added_ids ?? [],
               ingredientIds: res.data.ingredient_ids ?? [],
+              updatedItems: res.data.updated_items ?? [],
               onUndone: async () => {
                 await loadWeek(state.currentWeek!);
                 mealsHooks.renderWeekGrid!();

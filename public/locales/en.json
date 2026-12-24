@@ -126,6 +126,8 @@
         "noShoppingLists": "There is no shopping list yet.",
         "createShoppingList": "Create new list",
         "transferUndone": "Removed from the shopping list.",
+        "transferAmountsUndone": "Amounts on the shopping list set back.",
+        "transferUpdated": "Already on the list, amount increased: {{number}}.",
         "transferSkipped": "{{count}} were already on it.",
         "transferSkipped_one": "{{count}} was already on it.",
         "transferAllPresent": "All ingredients are already on the list.",

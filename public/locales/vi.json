@@ -126,6 +126,8 @@
         "noShoppingLists": "Chưa có danh sách mua sắm.",
         "createShoppingList": "Tạo danh sách mới",
         "transferUndone": "Đã xóa khỏi danh sách mua sắm.",
+        "transferAmountsUndone": "Đã khôi phục số lượng trong danh sách mua sắm.",
+        "transferUpdated": "Đã có trong danh sách, tăng số lượng: {{number}}.",
         "transferSkipped": "{{count}} món đã có sẵn.",
         "transferSkipped_one": "{{count}} món đã có sẵn.",
         "transferAllPresent": "Tất cả nguyên liệu đã có trong danh sách.",

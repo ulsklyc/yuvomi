@@ -569,3 +569,36 @@ test('R16: das Kopfbild beschneidet (3:2, cover) und verzerrt nicht', async () =
   assert.match(frame?.body ?? '', /overflow:\s*hidden/);
   assert.match(image?.body ?? '', /object-fit:\s*cover/, 'das Bild wird beschnitten, nicht gestaucht');
 });
+
+test('#2877: a raised amount is told and can be undone, also when nothing new was added', async () => {
+  const { transferMessage, announceTransfer } = await import('../public/utils/kitchen-transfer.ts');
+  assert.equal(transferMessage('meals.transferSuccess', { added: 0, updated: 2, skipped: 0, list: 'Woche' }),
+    'kitchen.transferUpdated{"number":2}', 'no "0 ingredients added" in front of it');
+  assert.equal(transferMessage('meals.transferSuccess', { added: 1, updated: 2, skipped: 3, list: 'Woche' }),
+    'meals.transferSuccess{"count":1,"list":"Woche"} kitchen.transferUpdated{"number":2} kitchen.transferSkipped{"count":3}');
+
+  /** @type {any[]} */
+  const toasts = [];
+  /** @type {any[]} */
+  const sent = [];
+  const stubs = /** @type {any} */ (globalThis);
+  const { yuvomi } = globalThis.window;
+  const api = stubs.__apiStub;
+  globalThis.window.yuvomi = { ...yuvomi, showToast: (/** @type {any[]} */ ...args) => toasts.push(args) };
+  stubs.__apiStub = { get: async () => ({ data: {} }), post: async (/** @type {any[]} */ ...args) => { sent.push(args); return { data: {} }; } };
+  try {
+    await withAccess(BEIDE, async () => {
+      const updatedItems = [{ id: 7, before: '200 g', after: '500 g' }];
+      announceTransfer({ message: 'm', updatedItems, ingredientIds: [3] });
+      assert.equal(typeof toasts[0][3], 'function', 'the toast offers the undo');
+      await toasts[0][3]();
+      assert.deepEqual(sent, [['/shopping/items/undo-transfer', { ids: [], ingredient_ids: [3], updated_items: updatedItems }]]);
+      assert.equal(toasts[1][0], 'kitchen.transferAmountsUndone', 'nothing was removed, so the message does not say so');
+      announceTransfer({ message: 'm', ingredientIds: [3] });
+      assert.equal(toasts[2][3], null, 'nothing added and nothing raised: no undo');
+    });
+  } finally {
+    globalThis.window.yuvomi = yuvomi;
+    stubs.__apiStub = api;
+  }
+});

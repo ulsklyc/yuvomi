@@ -126,6 +126,8 @@
         "noShoppingLists": "買い物リストがまだありません。",
         "createShoppingList": "新しいリストを作成",
         "transferUndone": "買い物リストから削除しました。",
+        "transferAmountsUndone": "買い物リストの数量を元に戻しました。",
+        "transferUpdated": "すでにリストにあり、数量を増やしたもの：{{number}}件。",
         "transferSkipped": "{{count}}件はすでに載っていました。",
         "transferSkipped_one": "{{count}}件はすでに載っていました。",
         "transferAllPresent": "すべての材料はすでにリストにあります。",

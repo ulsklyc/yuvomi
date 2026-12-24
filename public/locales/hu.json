@@ -126,6 +126,8 @@
         "noShoppingLists": "Még nincs bevásárlólista.",
         "createShoppingList": "Új lista létrehozása",
         "transferUndone": "Eltávolítva a bevásárlólistáról.",
+        "transferAmountsUndone": "A bevásárlólista mennyiségei visszaállítva.",
+        "transferUpdated": "Már a listán, mennyiség növelve: {{number}}.",
         "transferSkipped": "{{count}} már rajta volt.",
         "transferSkipped_one": "{{count}} már rajta volt.",
         "transferAllPresent": "Minden hozzávaló már a listán van.",

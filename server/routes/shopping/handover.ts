@@ -258,7 +258,7 @@ export function registerHandoverRoutes(router: any) {
     }
 
     const range = { from: vFrom.value, to: vTo.value };
-    const empty = { transferred: 0, added: 0, skipped: 0, meals: 0, added_ids: [], ingredient_ids: [] };
+    const empty = { transferred: 0, added: 0, updated: 0, updated_items: [], skipped: 0, meals: 0, added_ids: [], ingredient_ids: [] };
 
     // Vorschau (Audit A1-22): dieselbe Auswahl und Aggregation, aber ohne
     // Schreib-Transaktion - Rezept-Mahlzeiten werden dafuer aus dem Rezept
@@ -275,14 +275,14 @@ export function registerHandoverRoutes(router: any) {
     if (req.body.preview === true) {
       const { ingredients, rows, meals } = counted;
       if (!ingredients.length) return res.json({ data: { ...empty, preview: true } });
-      const { added, skipped } = previewHandover(db.get(), listId, rows);
-      return res.json({ data: { transferred: ingredients.length, added, skipped, meals, preview: true } });
+      const { added, updated, skipped } = previewHandover(db.get(), listId, rows);
+      return res.json({ data: { transferred: ingredients.length, added, updated, skipped, meals, preview: true } });
     }
 
     const result = withTx(db.get(), () => {
       const { ingredients, rows, meals } = mealPlanSource(db.get(), range);
       if (!ingredients.length) return null;
-      return { transferred: ingredients.length, meals, ...handOverToShoppingList(db.get(), listId, rows) };
+      return { transferred: ingredients.length, meals, ...handOverToShoppingList(db.get(), listId, rows, { addAmounts: true }) };
     });
     if (!result) return res.json({ data: empty });
 

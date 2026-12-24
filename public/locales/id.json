@@ -126,6 +126,8 @@
         "noShoppingLists": "Belum ada daftar belanja.",
         "createShoppingList": "Buat daftar baru",
         "transferUndone": "Dihapus dari daftar belanja.",
+        "transferAmountsUndone": "Jumlah di daftar belanja dikembalikan.",
+        "transferUpdated": "Sudah ada di daftar, jumlah ditambah: {{number}}.",
         "transferSkipped": "{{count}} sudah ada di sana.",
         "transferSkipped_one": "{{count}} sudah ada di sana.",
         "transferAllPresent": "Semua bahan sudah ada di daftar.",

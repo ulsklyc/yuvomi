@@ -966,6 +966,56 @@ const openNames = (list) => db.prepare(
   "SELECT name FROM shopping_items WHERE list_id = ? AND is_checked = 0 AND name <> '__seed__' ORDER BY id",
 ).all(list).map((r) => r.name);
 
+const openAmounts = (/** @type {any} */ list) => db.prepare(
+  "SELECT quantity FROM shopping_items WHERE list_id = ? AND is_checked = 0 AND name <> '__seed__' ORDER BY id",
+).all(list).map((/** @type {any} */ r) => r.quantity);
+
+test('#2877 eine Mahlzeit erhoeht die Menge des offenen Artikels nach den Regeln eines Transfers', async () => {
+  const cases = [
+    // [on the list, from the meal, afterwards, counted as]
+    ['200 g', '300 g', '500 g', 'updated'],
+    ['2 Stück', '1 Stück', '3 stück', 'updated'],
+    ['2', '1 Stück', '2 + 1 Stück', 'updated'],
+    ['2 + 1 Stück', '3 Stück', '2 + 4 stück', 'updated'],
+    ['etwas', 'etwas', '2 x etwas', 'updated'],
+    [null, '300 g', '300 g', 'updated'],
+    ['200 g', null, '200 g', 'skipped'],
+    [null, null, null, 'skipped'],
+    ['a'.repeat(99), '300 g', 'a'.repeat(99), 'skipped'],
+  ];
+  for (const [i, [present, incoming, expected, counted]] of cases.entries()) {
+    const list = d2List(`2877-${i}`);
+    db.prepare('INSERT INTO shopping_items (list_id, name, quantity) VALUES (?, ?, ?)').run(list, 'Speck', present);
+    const meal = (await createMeal({ date: '2027-05-03', title: `S${i}`, ingredients: [{ name: ' speck ', quantity: incoming }] })).body.data;
+    const { data } = (await call('POST', `/${meal.id}/to-shopping-list`, { listId: list })).body;
+    assert.deepEqual(openAmounts(list), [expected], `${present} und ${incoming}`);
+    assert.deepEqual([data.transferred, data.updated, data.skipped], [0, Number(counted === 'updated'), Number(counted === 'skipped')]);
+    assert.equal(data.ingredient_ids.length, 1, 'die Zutat gilt als uebernommen');
+    await call('POST', '/shopping/items/undo-transfer', { ids: [], ingredient_ids: data.ingredient_ids, updated_items: data.updated_items });
+    assert.deepEqual(openAmounts(list), [present], 'das Undo stellt die alte Menge her');
+  }
+});
+
+test('#2877 ein abgehakter Artikel behaelt seine Menge, das Undo laesst eine spaetere Aenderung stehen', async () => {
+  const list = d2List('2877-Undo');
+  const add = db.prepare('INSERT INTO shopping_items (list_id, name, quantity, is_checked) VALUES (?, ?, ?, ?)');
+  const checked = add.run(list, 'Mehl', '1 kg', 1).lastInsertRowid;
+  const open = add.run(list, 'Speck', '200 g', 0).lastInsertRowid;
+  const amount = (/** @type {any} */ id) => db.prepare('SELECT quantity FROM shopping_items WHERE id = ?').get(id)?.quantity;
+  const meal = (await createMeal({
+    date: '2027-05-04', title: 'Undo', ingredients: [{ name: 'Mehl', quantity: '500 g' }, { name: 'Speck', quantity: '100 g' }],
+  })).body.data;
+  const { data } = (await call('POST', `/${meal.id}/to-shopping-list`, { listId: list })).body;
+  assert.equal(data.transferred, 1, 'das gekaufte Mehl wird wieder gebraucht');
+  assert.equal(amount(checked), '1 kg');
+  assert.deepEqual(data.updated_items, [{ id: Number(open), before: '200 g', after: '300 g' }]);
+
+  db.prepare("UPDATE shopping_items SET quantity = '1 kg' WHERE id = ?").run(open);
+  const undo = await call('POST', '/shopping/items/undo-transfer', { ids: data.added_ids, ingredient_ids: data.ingredient_ids, updated_items: data.updated_items });
+  assert.deepEqual(undo.body.data, { removed: 1, restored: 0 });
+  assert.equal(amount(open), '1 kg', 'was inzwischen jemand eingetragen hat, bleibt');
+});
+
 test('D2 Mahlzeit-Karte: dieselbe Zutat aus zwei Mahlzeiten steht EINMAL da, Name normalisiert', async () => {
   const list = d2List('D2-Karte');
   // " öl " ist dieselbe Zutat wie "Öl": SQLites NOCASE kannte das "Ö" nicht.
@@ -975,11 +1025,14 @@ test('D2 Mahlzeit-Karte: dieselbe Zutat aus zwei Mahlzeiten steht EINMAL da, Nam
 
   const first = await call('POST', `/${a.id}/to-shopping-list`, { listId: list });
   assert.equal(first.body.data.transferred, 1, 'nur die Zwiebeln, das Öl stand schon da');
-  assert.equal(first.body.data.skipped, 1);
+  assert.equal(first.body.data.updated, 1, 'das Öl bekommt seine Menge (#2877)');
+  assert.equal(first.body.data.skipped, 0);
 
   const second = await call('POST', `/${b.id}/to-shopping-list`, { listId: list });
   assert.equal(second.body.data.transferred, 0, 'die zweite Mahlzeit bringt nichts Neues');
-  assert.equal(second.body.data.skipped, 2);
+  assert.equal(second.body.data.updated, 2);
+  assert.equal(second.body.data.skipped, 0);
+  assert.deepEqual(openAmounts(list), ['4 el', '4'], 'beide Mengen stehen zusammen auf der Liste');
   assert.deepEqual(second.body.data.added_ids, []);
   assert.deepEqual(openNames(list), [' öl ', 'Zwiebeln'], 'keine Dublette auf der Liste');
   assert.equal(
@@ -990,9 +1043,11 @@ test('D2 Mahlzeit-Karte: dieselbe Zutat aus zwei Mahlzeiten steht EINMAL da, Nam
 
   // Das Undo nimmt auch die nur markierten Zutaten zurueck.
   const undo = await call('POST', '/shopping/items/undo-transfer', {
-    ids: second.body.data.added_ids, ingredient_ids: second.body.data.ingredient_ids,
+    ids: second.body.data.added_ids, ingredient_ids: second.body.data.ingredient_ids, updated_items: second.body.data.updated_items,
   });
   assert.equal(undo.status, 200);
+  assert.deepEqual(undo.body.data, { removed: 0, restored: 2 });
+  assert.deepEqual(openAmounts(list), ['2 EL', '2'], 'das Undo nimmt nur die Mengen der zweiten Mahlzeit zurueck');
   assert.equal(
     db.prepare('SELECT COUNT(*) c FROM meal_ingredients WHERE meal_id = ? AND on_shopping_list = 0').get(b.id).c, 2,
     'nach dem Undo sind die Zutaten der zweiten Mahlzeit wieder offen',
@@ -1033,21 +1088,23 @@ test('D2 "Aus dem Essensplan": Vorschau zaehlt Rezept-Mahlzeiten ohne zu schreib
 
   const preview = await call('POST', `/shopping/${list}/import-meal-plan`, { from: '2027-03-01', to: '2027-03-07', preview: true });
   assert.equal(preview.status, 200);
-  assert.deepEqual(preview.body.data, { transferred: 3, added: 2, skipped: 1, meals: 2, preview: true });
+  assert.deepEqual(preview.body.data, { transferred: 3, added: 2, updated: 1, skipped: 0, meals: 2, preview: true });
   assert.equal(db.prepare('SELECT COUNT(*) c FROM meal_ingredients WHERE meal_id = ?').get(m.id).c, 0,
     'die Vorschau kopiert keine Rezeptzutaten');
 
   const before = openNames(list);
   const r = await call('POST', `/shopping/${list}/import-meal-plan`, { from: '2027-03-01', to: '2027-03-07' });
   assert.equal(r.body.data.added, 2);
-  assert.equal(r.body.data.skipped, 1);
+  assert.equal(r.body.data.updated, 1);
+  assert.equal(r.body.data.skipped, 0);
   assert.equal(r.body.data.added_ids.length, 2, 'der Import liefert IDs fuer das Rueckgaengig');
   assert.deepEqual(openNames(list), ['ÖL', 'Zwiebeln', 'Milch']);
 
   const undo = await call('POST', '/shopping/items/undo-transfer', {
-    ids: r.body.data.added_ids, ingredient_ids: r.body.data.ingredient_ids,
+    ids: r.body.data.added_ids, ingredient_ids: r.body.data.ingredient_ids, updated_items: r.body.data.updated_items,
   });
   assert.equal(undo.body.data.removed, 2);
+  assert.deepEqual(openAmounts(list), [null], 'das Öl hat wieder keine Menge');
   assert.deepEqual(openNames(list), before, 'das Undo stellt die Liste wieder her');
   assert.equal(
     db.prepare(`SELECT COUNT(*) c FROM meal_ingredients mi JOIN meals ml ON ml.id = mi.meal_id

@@ -126,6 +126,8 @@
         "noShoppingLists": "Det finns ingen inköpslista än.",
         "createShoppingList": "Skapa ny lista",
         "transferUndone": "Borttagen från inköpslistan.",
+        "transferAmountsUndone": "Mängderna på inköpslistan har återställts.",
+        "transferUpdated": "Redan på listan, mängden ökad: {{number}}.",
         "transferSkipped": "{{count}} fanns redan där.",
         "transferSkipped_one": "{{count}} fanns redan där.",
         "transferAllPresent": "Alla ingredienser finns redan på listan.",

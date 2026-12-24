@@ -137,6 +137,8 @@
         "createShoppingList": "Utwórz nową listę",
         "transferUndone": "Usunięto z listy zakupów.",
         "transferSkipped_few": "{{count}} były już na niej.",
+        "transferAmountsUndone": "Przywrócono ilości na liście zakupów.",
+        "transferUpdated": "Już na liście, zwiększono ilość: {{number}}.",
         "transferSkipped": "{{count}} już się na niej znajdowało.",
         "transferSkipped_one": "{{count}} już się na niej znajdował.",
         "transferSkipped_many": "{{count}} już się na niej znajdowało.",

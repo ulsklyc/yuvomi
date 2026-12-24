@@ -126,6 +126,8 @@
         "noShoppingLists": "Il n'y a encore aucune liste de courses.",
         "createShoppingList": "Créer une nouvelle liste",
         "transferUndone": "Retiré de la liste de courses.",
+        "transferAmountsUndone": "Quantités de la liste de courses rétablies.",
+        "transferUpdated": "Déjà sur la liste, quantité augmentée : {{number}}.",
         "transferSkipped": "{{count}} y figuraient déjà.",
         "transferSkipped_one": "{{count}} y figurait déjà.",
         "transferAllPresent": "Tous les ingrédients sont déjà sur la liste.",

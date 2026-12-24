@@ -126,6 +126,8 @@
         "noShoppingLists": "Henüz alışveriş listesi yok.",
         "createShoppingList": "Yeni liste oluştur",
         "transferUndone": "Alışveriş listesinden kaldırıldı.",
+        "transferAmountsUndone": "Alışveriş listesindeki miktarlar geri alındı.",
+        "transferUpdated": "Zaten listede, miktarı artırıldı: {{number}}.",
         "transferSkipped": "{{count}} zaten listedeydi.",
         "transferSkipped_one": "{{count}} zaten listedeydi.",
         "transferAllPresent": "Tüm malzemeler zaten listede.",

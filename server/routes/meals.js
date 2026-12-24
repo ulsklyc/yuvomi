@@ -933,7 +933,7 @@ function requireShoppingWrite(req, res, next) {
  * POST /api/v1/meals/:id/to-shopping-list
  * Alle noch nicht übertragenen Zutaten einer Mahlzeit auf eine Einkaufsliste übernehmen.
  * Body: { listId: number, category?: string }
- * Response: { data: { transferred: number, skipped: number, added_ids: number[], ingredient_ids: number[] } }
+ * Response: { data: { transferred, updated, updated_items: {id, before, after}[], skipped, added_ids: number[], ingredient_ids: number[] } }
  *
  * Seit R23 (D2) unter der EINEN Regel der Kueche (services/kitchen-handover.js):
  * was unabgehakt unter demselben Namen auf der Liste steht, wird uebersprungen
@@ -968,10 +968,10 @@ router.post('/:id/to-shopping-list', requireShoppingWrite, validateRequest(), (r
   const result = withTx(db.get(), () => {
     const { rows } = mealPlanSource(db.get(), { mealId });
     if (!rows.length) return null;
-    return handOverToShoppingList(db.get(), listId, rows);
+    return handOverToShoppingList(db.get(), listId, rows, { addAmounts: true });
   });
 
-  if (!result) return res.json({ data: { transferred: 0, skipped: 0, added_ids: [], ingredient_ids: [] } });
+  if (!result) return res.json({ data: { transferred: 0, updated: 0, updated_items: [], skipped: 0, added_ids: [], ingredient_ids: [] } });
 
   res.json({ data: { transferred: result.added_ids.length, ...result } });
 });
@@ -980,7 +980,7 @@ router.post('/:id/to-shopping-list', requireShoppingWrite, validateRequest(), (r
  * POST /api/v1/meals/week-to-shopping-list
  * Alle noch nicht übertragenen Zutaten einer ganzen Woche auf eine Einkaufsliste übernehmen.
  * Body: { listId, week: YYYY-MM-DD, category? }
- * Response: { data: { transferred: number, skipped: number, added_ids: number[], ingredient_ids: number[] } }
+ * Response: { data: { transferred, updated, updated_items: {id, before, after}[], skipped, added_ids: number[], ingredient_ids: number[] } }
  *
  * Seit R23 (D2) mit den Rezept-Mahlzeiten der Woche (ihre Zutaten werden wie
  * beim Einzel-Transfer materialisiert) und unter der Dublettenregel der Kueche.
@@ -1011,10 +1011,10 @@ router.post('/week-to-shopping-list', requireShoppingWrite, validateRequest(), (
   const result = withTx(db.get(), () => {
     const { rows } = mealPlanSource(db.get(), { from, to });
     if (!rows.length) return null;
-    return handOverToShoppingList(db.get(), listId, rows);
+    return handOverToShoppingList(db.get(), listId, rows, { addAmounts: true });
   });
 
-  if (!result) return res.json({ data: { transferred: 0, skipped: 0, added_ids: [], ingredient_ids: [] } });
+  if (!result) return res.json({ data: { transferred: 0, updated: 0, updated_items: [], skipped: 0, added_ids: [], ingredient_ids: [] } });
 
   res.json({ data: { transferred: result.added_ids.length, ...result } });
 });

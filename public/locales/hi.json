@@ -126,6 +126,8 @@
         "noShoppingLists": "अभी कोई खरीद सूची नहीं है.",
         "createShoppingList": "नई सूची बनाएं",
         "transferUndone": "खरीदारी सूची से हटा दिया गया।",
+        "transferAmountsUndone": "खरीदारी सूची की मात्राएँ पहले जैसी कर दी गईं।",
+        "transferUpdated": "सूची में पहले से, मात्रा बढ़ाई गई: {{number}}।",
         "transferSkipped": "{{count}} पहले से मौजूद थीं।",
         "transferSkipped_one": "{{count}} पहले से मौजूद थी।",
         "transferAllPresent": "सभी सामग्रियाँ पहले से सूची में हैं।",

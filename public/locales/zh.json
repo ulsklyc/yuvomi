@@ -126,6 +126,8 @@
         "noShoppingLists": "还没有购物清单。",
         "createShoppingList": "新建清单",
         "transferUndone": "已从购物清单中移除。",
+        "transferAmountsUndone": "已恢复购物清单中的数量。",
+        "transferUpdated": "已在清单中，已增加数量：{{number}} 件。",
         "transferSkipped": "{{count}} 件已在清单中。",
         "transferSkipped_one": "{{count}} 件已在清单中。",
         "transferAllPresent": "所有食材都已在清单中。",
