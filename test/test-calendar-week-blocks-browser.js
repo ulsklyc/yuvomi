@@ -35,7 +35,8 @@ const event = (/** @type {number} */ id, /** @type {string} */ date) => ({
 const STATE = {
   cursor: '2026-12-23', today: '2026-12-23', weekStart: 1, view: 'blocks', scheduleDisplay: 'blocks',
   assignedToMe: false, people: new Set(), hiddenSources: new Set(), tasks: [], holidays: [], scheduleEntries: [], wasteOccurrences: [],
-  events: [...Array.from({ length: PER_FULL_DAY }, (_, i) => event(i + 1, FULL_DAY)), event(100, '2026-12-24')],
+  events: [...Array.from({ length: PER_FULL_DAY }, (_, i) => event(i + 1, FULL_DAY)), event(100, '2026-12-24'),
+    { id: 101, title: 'Visit', start_datetime: '2026-12-25', end_datetime: '2026-12-26', all_day: 1, assigned_users: [] }],
 };
 
 /** The markup of the view and the source of its fitting, as the page has them. */
@@ -101,6 +102,10 @@ ${styleTags(SHEETS)}</head><body><div class="calendar-page" style="height:${room
           whole: shown.every((el) => el.getBoundingClientRect().bottom <= list.getBoundingClientRect().bottom + 1),
           titleWidth: title ? title.getBoundingClientRect().width : null,
           more: more.hidden ? null : more.textContent,
+          edges: [...block.querySelectorAll('.cal-band')].map((el) => {
+            const css = getComputedStyle(el);
+            return [css.borderInlineStartWidth, css.borderStartStartRadius, css.borderStartEndRadius].map((v) => v !== '0px');
+          }),
           moreInside: more.hidden || more.getBoundingClientRect().bottom <= box.bottom + 1,
         };
       });
@@ -123,5 +128,8 @@ for (const [name, width, room] of /** @type {const} */ ([['phone', 390, 600], ['
     assert.ok((full.titleWidth ?? 0) >= 100, `titles get ${full.titleWidth}px`);
     assert.equal(blocks[3].more, null);
     assert.equal(blocks[3].shown, 1);
+    // A multi-day entry has no edge where it goes on: start edge, start corner, end corner.
+    assert.deepEqual(blocks[4].edges, [[true, true, false]]);
+    assert.deepEqual(blocks[5].edges, [[false, false, true]]);
   });
 }

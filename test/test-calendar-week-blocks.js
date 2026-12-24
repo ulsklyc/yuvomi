@@ -123,6 +123,20 @@ test('timed entries show their start time, a night entry says where it ends on t
   assert.match(on(blocks, '2026-12-23'), /class="cal-block__time">calendar\.spanUntil/);
 });
 
+test('an end at midnight and an all-day end date add no extra day', () => {
+  const days = (/** @type {string} */ start, /** @type {string} */ end) =>
+    draw({ events: [ev(1, 'E', start, end)] }).filter((b) => titles(b.markup).includes('E')).map((b) => b.date);
+  assert.deepEqual(days('2026-12-22T22:00:00', '2026-12-23T00:00:00'), ['2026-12-22']);
+  // The stored end date of an all-day entry is its last day (import converts exclusive ends).
+  assert.deepEqual(days('2026-12-22', '2026-12-22'), ['2026-12-22']);
+  assert.deepEqual(days('2026-12-22', '2026-12-23'), ['2026-12-22', '2026-12-23']);
+});
+
+test('a multi-day event that goes on into the next week stays open at the week edge', () => {
+  const sunday = on(draw({ events: [ev(1, 'Trip', '2026-12-26', '2026-12-29')] }), '2026-12-27');
+  assert.match(sunday, /cal-band--before cal-band--after/);
+});
+
 test('tasks, holidays and waste collections share the block', () => {
   const blocks = draw({
     tasks: [{ id: 7, title: 'Tax', due_date: '2026-12-24', status: 'open', priority: 'none' }],

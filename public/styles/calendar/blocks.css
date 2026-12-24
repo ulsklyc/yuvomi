@@ -129,6 +129,19 @@
   background: color-mix(in srgb, var(--ev-color) var(--tint-raised), var(--color-surface-work));
 }
 
+/* A multi-day entry is open where it goes on, as in week and month; the rules
+ * above would otherwise close the edge again (all-day.css comes first). */
+.cal-block__event.cal-band--before {
+  border-inline-start-width: 0;
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+
+.cal-block__event.cal-band--after {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
 /* A title may take a second line before it is cut. */
 .cal-block__text {
   display: -webkit-box;
