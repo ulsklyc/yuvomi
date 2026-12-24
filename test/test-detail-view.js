@@ -399,8 +399,9 @@ test('der Ort öffnet sich als ausdrückliche Aktion in einer Karte, nicht als L
   // Die Aktion hängt an der Karten-URL, und die entsteht nur aus einem Ortstext,
   // der nach fmtLocation etwas übrig lässt. Kodierung und Leerfall misst
   // test:calendar, das Aufräumen der Test gleich darunter.
-  assert.match(fn, /const mapUrl = eventMapUrl\(ev\.location\);\s*if \(!mapUrl\) return null;/,
-    'nur mit Ort gibt es die Aktion');
+  assert.match(fn, /if \(!location\) return null;/, 'nur mit Ort gibt es Aktionen');
+  assert.match(fn, /\.\.\.\(eventMapUrl\(ev\.location\)\s*\? \[\{ id: 'detail-open-map'/,
+    'die Karte nur, wo es eine Karten-URL gibt - ein Besprechungslink bekommt keine (#2535)');
   assert.match(fn, /id: 'detail-open-map'/);
   assert.match(fn, /label: t\('calendar\.openInMap'\)/);
   assert.match(fn, /onClick: \(\) => openInMaps\(location\)/,
