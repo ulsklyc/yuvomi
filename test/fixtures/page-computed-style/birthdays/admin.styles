@@ -395,6 +395,48 @@ main#component-root
         box-sizing: border-box
         max-width: 100%
         min-height: auto
+        div.birthdays-filters
+          display: flex
+          box-sizing: border-box
+          margin-bottom: 12px
+          flex-wrap: wrap
+          row-gap: 8px
+          column-gap: 8px
+          button#birthdays-only-mine.filter-chip.filter-chip--sm
+            display: flex
+            min-width: auto
+            min-height: 40px
+            padding-top: 4px
+            padding-right: 12px
+            padding-bottom: 4px
+            padding-left: 12px
+            border-top-width: 1px
+            border-right-width: 1px
+            border-bottom-width: 1px
+            border-left-width: 1px
+            border-top-style: solid
+            border-right-style: solid
+            border-bottom-style: solid
+            border-left-style: solid
+            border-top-color: rgb(228, 224, 215)
+            border-right-color: rgb(228, 224, 215)
+            border-bottom-color: rgb(228, 224, 215)
+            border-left-color: rgb(228, 224, 215)
+            border-top-left-radius: 9999px
+            border-top-right-radius: 9999px
+            border-bottom-right-radius: 9999px
+            border-bottom-left-radius: 9999px
+            background-color: rgb(255, 255, 255)
+            align-items: center
+            row-gap: 4px
+            column-gap: 4px
+            color: rgb(99, 97, 91)
+            font-size: 14px
+            font-weight: 500
+            line-height: 20.58px
+            text-align: center
+            white-space: nowrap
+            cursor: pointer
         div.birthdays-split.split-view
           display: grid
           box-sizing: border-box
@@ -5547,7 +5589,7 @@ main#component-root
             position: sticky
             box-sizing: border-box
             min-width: auto
-            max-height: 803px
+            max-height: 751px
             margin-bottom: 16px
             border-top-left-radius: 16px
             border-top-right-radius: 16px

@@ -2491,6 +2491,11 @@ test('getUpcomingEvents: private ICS-Termine fremder User werden ausgeblendet', 
       user_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       PRIMARY KEY (event_id, user_id)
     );
+    CREATE TABLE birthday_people (
+      birthday_id INTEGER NOT NULL REFERENCES birthdays(id) ON DELETE CASCADE,
+      user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      PRIMARY KEY (birthday_id, user_id)
+    );
     CREATE TABLE ics_subscriptions (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       name TEXT NOT NULL, color TEXT, shared INTEGER NOT NULL DEFAULT 0,
