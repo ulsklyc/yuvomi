@@ -473,6 +473,18 @@
         "todayNothingPlannedSub": "Dagens avtaler, oppgaver og måltider vises her."
     },
     "tasks": {
+        "saveAsTemplate": "Lagre som mal",
+        "templateNamePrompt": "Navn på malen",
+        "templateSaved": "Malen er lagret.",
+        "templateSavedPrivate": "Malen er lagret. Bare du kan se den.",
+        "newFromTemplate": "Ny fra mal",
+        "templatesEmptyTitle": "Ingen maler ennå",
+        "templatesEmptyHint": "Åpne en oppgave og velg \"Lagre som mal\".",
+        "templateSteps": "{{count}} deltrinn",
+        "templateSteps_one": "1 deltrinn",
+        "templateDeleteConfirm": "Slette malen \"{{name}}\"?",
+        "errorTemplateGone": "Denne malen finnes ikke lenger.",
+        "errorTemplateTooLarge": "Oppgaven er for stor til en mal: høyst 100 deltrinn, og hver tittel høyst 200 tegn.",
         "resetOrder": "Sorter automatisk",
         "resetOrderAria": "Sorter automatisk: {{group}}",
         "resetOrderDone": "«{{group}}» er sortert automatisk igjen.",

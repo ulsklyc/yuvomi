@@ -473,6 +473,18 @@
         "todayNothingPlannedSub": "Gli appuntamenti, le attività e i pasti di oggi compariranno qui."
     },
     "tasks": {
+        "saveAsTemplate": "Salva come modello",
+        "templateNamePrompt": "Nome del modello",
+        "templateSaved": "Modello salvato.",
+        "templateSavedPrivate": "Modello salvato. Puoi vederlo solo tu.",
+        "newFromTemplate": "Nuova da modello",
+        "templatesEmptyTitle": "Ancora nessun modello",
+        "templatesEmptyHint": "Apri un'attività e scegli \"Salva come modello\".",
+        "templateSteps": "{{count}} sottopassaggi",
+        "templateSteps_one": "1 sottopassaggio",
+        "templateDeleteConfirm": "Eliminare il modello \"{{name}}\"?",
+        "errorTemplateGone": "Questo modello non esiste più.",
+        "errorTemplateTooLarge": "Questa attività è troppo grande per un modello: al massimo 100 sottopassaggi e 200 caratteri per titolo.",
         "resetOrder": "Ordina automaticamente",
         "resetOrderAria": "Ordina automaticamente: {{group}}",
         "resetOrderDone": "Ordine automatico ripristinato per «{{group}}».",

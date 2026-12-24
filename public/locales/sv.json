@@ -473,6 +473,18 @@
         "todayNothingPlannedSub": "Dagens möten, uppgifter och måltider visas här."
     },
     "tasks": {
+        "saveAsTemplate": "Spara som mall",
+        "templateNamePrompt": "Mallens namn",
+        "templateSaved": "Mallen har sparats.",
+        "templateSavedPrivate": "Mallen har sparats. Bara du kan se den.",
+        "newFromTemplate": "Ny från mall",
+        "templatesEmptyTitle": "Inga mallar än",
+        "templatesEmptyHint": "Öppna en uppgift och välj \"Spara som mall\".",
+        "templateSteps": "{{count}} delsteg",
+        "templateSteps_one": "1 delsteg",
+        "templateDeleteConfirm": "Ta bort mallen \"{{name}}\"?",
+        "errorTemplateGone": "Den här mallen finns inte längre.",
+        "errorTemplateTooLarge": "Uppgiften är för stor för en mall: högst 100 delsteg och högst 200 tecken per rubrik.",
         "resetOrder": "Sortera automatiskt",
         "resetOrderAria": "Sortera automatiskt: {{group}}",
         "resetOrderDone": "”{{group}}” sorteras automatiskt igen.",

@@ -491,6 +491,18 @@
         "todayNothingPlannedSub": "Janji, tugas, dan makanan hari ini akan muncul di sini."
     },
     "tasks": {
+        "saveAsTemplate": "Simpan sebagai templat",
+        "templateNamePrompt": "Nama templat",
+        "templateSaved": "Templat disimpan.",
+        "templateSavedPrivate": "Templat disimpan. Hanya Anda yang bisa melihatnya.",
+        "newFromTemplate": "Baru dari templat",
+        "templatesEmptyTitle": "Belum ada templat",
+        "templatesEmptyHint": "Buka sebuah tugas lalu pilih \"Simpan sebagai templat\".",
+        "templateSteps": "{{count}} sublangkah",
+        "templateSteps_one": "1 sublangkah",
+        "templateDeleteConfirm": "Hapus templat \"{{name}}\"?",
+        "errorTemplateGone": "Templat ini sudah tidak ada.",
+        "errorTemplateTooLarge": "Tugas ini terlalu besar untuk templat: maksimal 100 sublangkah, dan tiap judul maksimal 200 karakter.",
         "resetOrder": "Urutkan otomatis",
         "resetOrderAria": "Urutkan otomatis: {{group}}",
         "resetOrderDone": "\"{{group}}\" diurutkan otomatis lagi.",

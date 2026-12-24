@@ -473,6 +473,18 @@
         "todayNothingPlannedSub": "Lịch hẹn, công việc và bữa ăn hôm nay sẽ hiển thị ở đây."
     },
     "tasks": {
+        "saveAsTemplate": "Lưu làm mẫu",
+        "templateNamePrompt": "Tên mẫu",
+        "templateSaved": "Đã lưu mẫu.",
+        "templateSavedPrivate": "Đã lưu mẫu. Chỉ bạn nhìn thấy mẫu này.",
+        "newFromTemplate": "Tạo mới từ mẫu",
+        "templatesEmptyTitle": "Chưa có mẫu nào",
+        "templatesEmptyHint": "Mở một công việc rồi chọn \"Lưu làm mẫu\".",
+        "templateSteps": "{{count}} bước con",
+        "templateSteps_one": "1 bước con",
+        "templateDeleteConfirm": "Xóa mẫu \"{{name}}\"?",
+        "errorTemplateGone": "Mẫu này không còn nữa.",
+        "errorTemplateTooLarge": "Công việc này quá lớn để làm mẫu: tối đa 100 bước con, mỗi tiêu đề tối đa 200 ký tự.",
         "resetOrder": "Sắp xếp tự động",
         "resetOrderAria": "Sắp xếp tự động: {{group}}",
         "resetOrderDone": "\"{{group}}\" đã được sắp xếp tự động trở lại.",

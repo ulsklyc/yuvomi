@@ -204,6 +204,9 @@ export function renderModalContent({ task = null, users = [], reminder = null }:
   return html`
     <form id="task-form" class="form-stack" novalidate>
       <input type="hidden" id="task-id" ${fieldDefault(String(task?.id ?? ''))}>
+      ${isEdit ? nothing : html`<button type="button" class="btn btn--ghost task-form__from-template" data-action="from-template">
+        <i data-lucide="copy" class="icon-md" aria-hidden="true"></i>${t('tasks.newFromTemplate')}
+      </button>`}
 
       <div class="form-group">
         <div class="form-field">

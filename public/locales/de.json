@@ -491,6 +491,18 @@
         "todayNothingPlannedSub": "Termine, Aufgaben und Mahlzeiten von heute erscheinen hier."
     },
     "tasks": {
+        "saveAsTemplate": "Als Vorlage speichern",
+        "templateNamePrompt": "Name der Vorlage",
+        "templateSaved": "Vorlage gespeichert.",
+        "templateSavedPrivate": "Vorlage gespeichert. Nur du kannst sie sehen.",
+        "newFromTemplate": "Neu aus Vorlage",
+        "templatesEmptyTitle": "Noch keine Vorlagen",
+        "templatesEmptyHint": "Öffne eine Aufgabe und wähle \"Als Vorlage speichern\".",
+        "templateSteps": "{{count}} Teilschritte",
+        "templateSteps_one": "1 Teilschritt",
+        "templateDeleteConfirm": "Vorlage \"{{name}}\" löschen?",
+        "errorTemplateGone": "Diese Vorlage gibt es nicht mehr.",
+        "errorTemplateTooLarge": "Diese Aufgabe ist zu groß für eine Vorlage: höchstens 100 Teilschritte, jeder Titel höchstens 200 Zeichen.",
         "resetOrder": "Automatisch sortieren",
         "resetOrderAria": "Automatisch sortieren: {{group}}",
         "resetOrderDone": "„{{group}}“ ist wieder automatisch sortiert.",

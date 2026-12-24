@@ -473,6 +473,18 @@
         "todayNothingPlannedSub": "Today's appointments, tasks and meals will show up here."
     },
     "tasks": {
+        "saveAsTemplate": "Save as template",
+        "templateNamePrompt": "Template name",
+        "templateSaved": "Template saved.",
+        "templateSavedPrivate": "Template saved. Only you can see it.",
+        "newFromTemplate": "New from template",
+        "templatesEmptyTitle": "No templates yet",
+        "templatesEmptyHint": "Open a task and choose \"Save as template\".",
+        "templateSteps": "{{count}} sub-steps",
+        "templateSteps_one": "1 sub-step",
+        "templateDeleteConfirm": "Delete the template \"{{name}}\"?",
+        "errorTemplateGone": "This template no longer exists.",
+        "errorTemplateTooLarge": "This task is too large for a template: at most 100 sub-steps, each title at most 200 characters.",
         "resetOrder": "Sort automatically",
         "resetOrderAria": "Sort automatically: {{group}}",
         "resetOrderDone": "\"{{group}}\" is sorted automatically again.",

@@ -354,6 +354,28 @@ export const tasksSchemas = {
       name: { type: 'string', description: 'The new tag, one tag even with a comma in it. Empty after trimming answers 400.' },
     },
   },
+  TaskTemplateCreateInput: {
+    type: 'object',
+    required: ['task_id', 'name'],
+    properties: {
+      task_id: { type: 'integer', minimum: 1, description: 'A top-level task the caller can see.' },
+      name: { type: 'string', description: 'Trimmed; empty or longer than 200 characters answers 400.' },
+    },
+  },
+  TaskTemplateRenameInput: {
+    type: 'object',
+    required: ['name'],
+    properties: {
+      name: { type: 'string', description: 'Trimmed; empty or longer than 200 characters answers 400.' },
+    },
+  },
+  TaskTemplateUseInput: {
+    type: 'object',
+    properties: {
+      visibility: { type: 'string', enum: ['all', 'assignees', 'private'], description: 'Of the new task; ignored for a private template.' },
+      locked: { type: 'boolean' },
+    },
+  },
   TaskCategoryNameInput: {
     type: 'object',
     required: ['name'],

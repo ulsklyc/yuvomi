@@ -473,6 +473,18 @@
         "todayNothingPlannedSub": "Afspraken, taken en maaltijden van vandaag verschijnen hier."
     },
     "tasks": {
+        "saveAsTemplate": "Opslaan als sjabloon",
+        "templateNamePrompt": "Naam van het sjabloon",
+        "templateSaved": "Sjabloon opgeslagen.",
+        "templateSavedPrivate": "Sjabloon opgeslagen. Alleen jij kunt het zien.",
+        "newFromTemplate": "Nieuw uit sjabloon",
+        "templatesEmptyTitle": "Nog geen sjablonen",
+        "templatesEmptyHint": "Open een taak en kies \"Opslaan als sjabloon\".",
+        "templateSteps": "{{count}} substappen",
+        "templateSteps_one": "1 substap",
+        "templateDeleteConfirm": "Sjabloon \"{{name}}\" verwijderen?",
+        "errorTemplateGone": "Dit sjabloon bestaat niet meer.",
+        "errorTemplateTooLarge": "Deze taak is te groot voor een sjabloon: hoogstens 100 substappen en 200 tekens per titel.",
         "resetOrder": "Automatisch sorteren",
         "resetOrderAria": "Automatisch sorteren: {{group}}",
         "resetOrderDone": "„{{group}}” wordt weer automatisch gesorteerd.",

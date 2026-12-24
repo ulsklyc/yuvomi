@@ -611,7 +611,8 @@
 .weather-place__meta,
 .backfill-moved__meta,
 .backfill-moved__change,
-.dms-account-meta {
+.dms-account-meta,
+.task-templates__meta {
   font-size: var(--type-caption);
   font-weight: var(--font-weight-regular);
 }

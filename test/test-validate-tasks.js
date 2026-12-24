@@ -599,12 +599,12 @@ test('the own caller: the PUT of tasks.js sends every required field of TaskDocu
   }
 });
 
-test('the document: 32 task operations, each with input answering the 400', () => {
+test('the document: 37 task operations, each with input answering the 400', () => {
   const spec = /** @type {any} */ (buildOpenApiSpec(null, '0.0.0-test'));
   const ops = Object.entries(spec.paths)
     .filter(([path]) => path === '/api/v1/tasks' || path.startsWith('/api/v1/tasks/'))
     .flatMap(([path, item]) => Object.entries(/** @type {Record<string, any>} */ (item)).map(([method, op]) => ({ path, method, op })));
-  assert.equal(ops.length, 32);
+  assert.equal(ops.length, 37);
   for (const { path, method, op } of ops) {
     const where = `${method.toUpperCase()} ${path}`;
     const input = (op.parameters ?? []).some((/** @type {any} */ p) => p.in !== 'header') || op.requestBody;

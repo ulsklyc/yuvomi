@@ -24,10 +24,12 @@ import { notificationChannelVisibleWhere } from './notification-channels.ts';
 import { quickLinkRowVisible, quickLinkVisibleWhere } from './quick-links.ts';
 import { reminderTargetVisibleSql } from './reminders.ts';
 import { taskRowsVisibleWhere, taskRowVisibleTo } from './tasks.ts';
+import { taskTemplateVisibleWhere } from './task-templates.ts';
 
 /** The data types with a "visible to this viewer" rule. */
 type RowType =
   | 'tasks'
+  | 'task_templates'
   | 'events'
   | 'notes'
   | 'note_categories'
@@ -60,6 +62,7 @@ const EVENT_ASSIGNMENTS = Object.freeze(['event_assignments', 'event_id'] as con
 /** Per type: the rule with its fixed tables and the default viewer of the old function. */
 const ROW_RULES: Readonly<Record<RowType, RowRule>> = Object.freeze({
   tasks: (alias, viewer = '?') => taskRowsVisibleWhere(alias, viewer),
+  task_templates: (alias, viewer = '?') => taskTemplateVisibleWhere(alias, viewer),
   events: (alias, viewer = '?') => visibilityWhere(alias, ...EVENT_ASSIGNMENTS, viewer),
   notes: (alias, viewer = '?') => noteVisibleWhere(alias, viewer),
   note_categories: (alias, viewer = '?') => categoryVisibleWhere(alias, viewer),
@@ -83,6 +86,7 @@ const ROW_RULES: Readonly<Record<RowType, RowRule>> = Object.freeze({
  */
 const ROW_TABLES: Readonly<Partial<Record<RowType, string>>> = Object.freeze({
   tasks: 'tasks',
+  task_templates: 'task_templates',
   events: 'calendar_events',
   notes: 'notes',
   note_categories: 'note_categories',

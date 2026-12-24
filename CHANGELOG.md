@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **A task and its sub-steps can be saved as a template** (#1278). Choose "Save as template" in
+  the menu of a task, and "New from template" in the new-task dialog makes a new task with the
+  same title and sub-steps, all open, with no due date or assignee. Templates are renamed and
+  deleted in the same list. A template saved from a task that not everyone can see is yours
+  alone, and so is every task made from it. A template holds at most 100 sub-steps.
 - **An imported birthday now follows the date on its contact** (#2124). Change the date in
   Contacts, or let CardDAV write one, and the birthday, its calendar entry and its reminder move
   with it. It stops once you change the date in Birthdays; changes never flow back to the contact.
