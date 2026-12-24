@@ -270,3 +270,41 @@ test('an archived group still exports, and no format means CSV', async () => {
   assert.equal(res.status, 200);
   assert.match(res.headers.get('content-type'), /^text\/csv/);
 });
+
+test('a former member keeps a column and can no longer export', async () => {
+  const group = await mkGroup('Moved out', [TWIN1]);
+  await mkExpense(group, { amount: '10.00', payer_id: TWIN1, participants: [OWNER, TWIN1] });
+  db.prepare('DELETE FROM expense_group_members WHERE group_id = ? AND user_id = ?').run(group, TWIN1);
+  const file = await csvOf(group);
+  assert.equal(file.rows[0]['Balance: Sam'], '5.00');
+  assert.equal(file.rows[0]['Share: Sam'], '5.00');
+  assert.equal(file.rows[0]['Paid by'], 'Sam');
+  const { data } = (await call('GET', `/groups/${group}/export?format=json`)).body;
+  assert.equal(data.participants.find((p) => p.id === TWIN1).role, null);
+  assert.equal((await call('GET', `/groups/${group}/export`, { as: TWIN1 })).status, 404);
+});
+
+test('every formula lead is neutralised', async () => {
+  const group = await mkGroup('Leads');
+  const titles = ['+1', '-2+3', '=1', '@a', 'a\tb'];
+  for (const title of titles) await mkExpense(group, { title, amount: '1.00', payer_id: OWNER, participants: [OWNER] });
+  // The route trims a leading tab; a stored one must still be guarded.
+  db.prepare("UPDATE expenses SET description = ? WHERE group_id = ?").run('\t=1', group);
+  const file = await csvOf(group);
+  assert.deepEqual(file.rows.map((r) => r.Title), ["'+1", "'-2+3", "'=1", "'@a", 'a\tb']);
+  assert.equal(file.rows[0].Notes, "'\t=1");
+});
+
+test('a large group still adds up', async () => {
+  const people = Array.from({ length: 30 }, (_, i) => mkUser(`crowd${i}`, `Crowd ${i}`));
+  const group = await mkGroup('Crowd', people);
+  for (let i = 0; i < 300; i += 1) {
+    await mkExpense(group, { amount: '100.01', payer_id: people[i % 30], participants: [OWNER, ...people] });
+  }
+  const file = await csvOf(group);
+  const labels = new Map([[OWNER, 'Alex'], ...people.map((id, i) => [id, `Crowd ${i}`])]);
+  const shown = await shownByLabel(group, labels);
+  assert.equal(file.rows.length, 300);
+  assert.deepEqual(columnSums(file, 'Balance: '), shown.balances);
+  assert.deepEqual(columnSums(file, 'Share: '), shown.shares);
+});
