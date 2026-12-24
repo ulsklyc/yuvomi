@@ -14,7 +14,6 @@ import { showToast } from '/utils/toast-show.ts';
 import { categoryLabel } from '/utils/shopping-categories.ts';
 import { locationLabel } from '/utils/pantry-locations.ts';
 import { state } from '../state.ts';
-import { renderFilters } from '../views/filters.ts';
 
 type Choice = { id: number; name: string };
 
@@ -74,7 +73,6 @@ function choose(kind: Kind, select: HTMLSelectElement, entry: Choice): void {
     select.append(option);
   }
   select.value = value;
-  renderFilters();
 }
 
 export async function createChoice(panel: HTMLElement, which: keyof typeof KINDS): Promise<void> {

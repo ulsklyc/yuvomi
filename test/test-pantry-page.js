@@ -210,6 +210,7 @@ test('Der Bearbeiten-Dialog: Menge und Einheit in einer Zeile, Loeschen als umra
     assert.ok(pair.querySelector('#pantry-unit'), 'die Einheit daneben');
     const remove = panel.querySelector('#pantry-delete');
     assert.ok(remove, 'der Loeschen-Knopf steht im Dialog');
+    assert.ok(panel.querySelector('#pantry-new-location') && panel.querySelector('#pantry-new-category'), '#3014: also while editing');
     assert.ok(remove.classList.contains('btn--danger-outline'));
     remove.click();
     assert.equal(page.undos.length, 1, 'es loescht mit Rueckgaengig');

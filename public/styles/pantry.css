@@ -536,9 +536,12 @@
   align-self: flex-start;
 }
 
-/* "New storage location / category" (#3014) under its select, as wide as its word. */
+/* "New storage location / category" (#3014) under its select, as wide as its
+ * word and never wider than its half of the pair: a long word wraps. */
 .pantry-form__new {
   align-self: flex-start;
+  max-width: 100%;
+  white-space: normal;
 }
 
 @media (prefers-reduced-motion: reduce) {
