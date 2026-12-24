@@ -140,6 +140,7 @@ export async function saveSubscription(panel: HTMLElement, existing: Subscriptio
       next_payment_date: parseDateInput(dateInput.value),
       reminder_days: Number(panel.querySelector<HTMLInputElement>('#subscription-reminder')!.value),
       reminder_enabled: panel.querySelector<HTMLInputElement>('#subscription-reminder-enabled')!.checked,
+      auto_renew: panel.querySelector<HTMLInputElement>('#subscription-auto-renew')!.checked,
       category_id: Number(panel.querySelector<HTMLInputElement>('#subscription-category')!.value) || null,
       payment_method_id: Number(panel.querySelector<HTMLInputElement>('#subscription-method')!.value) || null,
       website_url: existing?.website_url || null,

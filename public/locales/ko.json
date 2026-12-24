@@ -5075,6 +5075,8 @@
         "nextPaymentLabel": "다음 결제",
         "nextPaymentCompletedHint": "구독을 다시 예산에 포함할 때만 적용됩니다.",
         "reminderDaysLabel": "알림 일수",
+        "autoRenewLabel": "자동 갱신",
+        "autoRenewHint": "결제는 만기일에 기록되며, 오늘까지 빠진 결제도 추가됩니다.",
         "reminderEnabledLabel": "결제 알림",
         "noReminder": "알림 없음",
         "categoryLabel": "카테고리",

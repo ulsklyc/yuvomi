@@ -5075,6 +5075,8 @@
         "nextPaymentLabel": "下次付款",
         "nextPaymentCompletedHint": "僅在你再次將訂閱計入預算時生效。",
         "reminderDaysLabel": "提醒天數",
+        "autoRenewLabel": "自動續訂",
+        "autoRenewHint": "每筆付款會在到期日入帳，截至今天漏記的付款也會補上。",
         "reminderEnabledLabel": "付款提醒",
         "noReminder": "無提醒",
         "categoryLabel": "類別",

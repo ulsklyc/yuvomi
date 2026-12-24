@@ -5075,6 +5075,8 @@
         "nextPaymentLabel": "अगला भुगतान",
         "nextPaymentCompletedHint": "यह तभी लागू होगा जब आप सदस्यता को फिर से बजट में शामिल करेंगे।",
         "reminderDaysLabel": "रिमाइंडर दिन",
+        "autoRenewLabel": "अपने आप नवीनीकृत होता है",
+        "autoRenewHint": "हर भुगतान अपनी देय तिथि पर दर्ज होता है, और आज तक छूटे हुए भुगतान जोड़ दिए जाते हैं।",
         "reminderEnabledLabel": "भुगतान का रिमाइंडर",
         "noReminder": "कोई रिमाइंडर नहीं",
         "categoryLabel": "श्रेणी",

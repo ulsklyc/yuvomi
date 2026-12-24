@@ -5075,6 +5075,8 @@
         "nextPaymentLabel": "Próximo pagamento",
         "nextPaymentCompletedHint": "Só se aplica quando voltar a incluir a subscrição no orçamento.",
         "reminderDaysLabel": "Dias de lembrete",
+        "autoRenewLabel": "Renova-se automaticamente",
+        "autoRenewHint": "Cada pagamento é registado no dia do vencimento e os que ficaram em falta até hoje são acrescentados.",
         "reminderEnabledLabel": "Lembrete de pagamento",
         "noReminder": "Sem lembrete",
         "categoryLabel": "Categoria",
