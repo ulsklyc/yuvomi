@@ -53,15 +53,14 @@ export function routineFields(task: {
   parent_task_id?: unknown; is_recurring?: unknown; recurrence_rule?: string | null;
   external_source?: string | null; due_date?: string | null;
 }, today: string) {
-  const refuse = (body: { error: string; code: 400; reason: string }) => ({ ok: false as const, refusal: body });
   if (task.parent_task_id) {
-    return refuse({ error: 'A subtask cannot be a routine.', code: 400, reason: 'tasks_routine_subtask' });
+    return { ok: false as const, refusal: { error: 'A subtask cannot be a routine.', code: 400 as const, reason: 'tasks_routine_subtask' } };
   }
   if (!task.is_recurring || !task.recurrence_rule) {
-    return refuse({ error: 'A routine needs an interval.', code: 400, reason: 'tasks_routine_needs_interval' });
+    return { ok: false as const, refusal: { error: 'A routine needs an interval.', code: 400 as const, reason: 'tasks_routine_needs_interval' } };
   }
   if (task.external_source === 'caldav') {
-    return refuse({ error: 'A task kept in a CalDAV list cannot be a routine.', code: 400, reason: 'tasks_routine_synced' });
+    return { ok: false as const, refusal: { error: 'A task kept in a CalDAV list cannot be a routine.', code: 400 as const, reason: 'tasks_routine_synced' } };
   }
   return { ok: true as const, due_date: task.due_date || today };
 }
