@@ -3,7 +3,7 @@
  */
 
 import { api } from '/api.js';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 import {
   openModal as openSharedModal,
   closeModal,
@@ -17,9 +17,9 @@ import {
 import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { draw } from '/utils/lit-draw.ts';
-import { scheduleUndoableDelete } from '/utils/ux.js';
+import { scheduleUndoableDelete } from '/utils/undo-delete.ts';
 import { handleFolderDeleteFailure, scheduleFolderDeleteWithUndo } from '/utils/document-folder-delete.ts';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { docState, state, persistExpandedFolders } from './state.ts';
 import { readOnly } from './access.ts';
 import { stillShown } from './common.ts';

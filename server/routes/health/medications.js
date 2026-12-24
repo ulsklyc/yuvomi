@@ -7,6 +7,8 @@
 
 import express from 'express';
 import * as db from '../../db.js';
+import { householdTimeZone, todayKey } from '../../utils/timezone.js';
+import { isMissedDose } from '../../services/medication-missed.ts';
 import { withTx } from '../../db/tx.ts';
 import * as v from '../../api/formats.ts';
 import { defaultVisibilityFor } from './visibility-defaults.js';
@@ -237,7 +239,10 @@ router.get('/medications', validateRequest(), (req, res) => {
   const activeBit = toBit(req.query.active);
   if (activeBit !== undefined) { sql += ' AND m.active = ?'; params.push(activeBit); }
 
-  sql += ' ORDER BY m.active DESC, m.name COLLATE NOCASE ASC, m.id DESC';
+  // Current medications first; switched-off and ended ones (#1942, past their
+  // last day on the household's calendar) after them.
+  sql += ' ORDER BY (m.active = 1 AND (m.end_date IS NULL OR m.end_date >= ?)) DESC, m.name COLLATE NOCASE ASC, m.id DESC';
+  params.push(todayKey(db.get()));
   const meds = db.get().prepare(sql).all(...params);
   attachPlansAndLogs(meds, req.query);
   res.json({ data: meds });
@@ -252,8 +257,9 @@ router.post('/medications', validateRequest(), (req, res) => {
   const form       = v.str(b.form, 'form', { max: MAX_UNIT, required: false });
   const stockUnit  = v.str(b.stock_unit, 'stock_unit', { max: MAX_UNIT, required: false });
   const note       = v.str(b.note, 'note', { max: v.MAX_TEXT, required: false });
+  const endDate    = v.date(b.end_date, 'end_date');
 
-  const errors = v.collectErrors([name, dosageText, form, stockUnit, note]);
+  const errors = v.collectErrors([name, dosageText, form, stockUnit, note, endDate]);
 
   // Optionaler Einnahmeplan (#2054): das Formular legt ein neues Medikament
   // und seine Zeitfenster in EINEM Request an. Vorher waren es mehrere, und
@@ -289,13 +295,13 @@ router.post('/medications', validateRequest(), (req, res) => {
   const medId = withTx(db.get(), () => {
     const result = db.get().prepare(`
       INSERT INTO medications (user_id, name, dosage_text, form, active, prn, stock_qty, stock_unit, refill_threshold, note, visibility,
-                               min_interval_hours, prn_dose_qty)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                               min_interval_hours, prn_dose_qty, end_date)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(owner.ownerId, name.value, dosageText.value, form.value,
            active === undefined ? 1 : active, prn === undefined ? 0 : prn,
            b.stock_qty ?? null, stockUnit.value, b.refill_threshold ?? null, note.value,
            b.visibility || defaultVisibilityFor(db.get(), owner.ownerId, 'meds'),
-           b.min_interval_hours ?? null, b.prn_dose_qty ?? null);
+           b.min_interval_hours ?? null, b.prn_dose_qty ?? null, endDate.value);
     for (const sched of schedules) insertSchedule(result.lastInsertRowid, sched);
     return result.lastInsertRowid;
   });
@@ -334,6 +340,7 @@ router.patch('/medications/:id', validateRequest(), (req, res) => {
   // null laesst die Sichtbarkeit stehen; die Schalter sind true/false oder 1/0 (Schema).
   if (b.visibility)                     fields.visibility = b.visibility;
   if (b.active !== undefined)           fields.active = toBit(b.active);
+  if (b.end_date !== undefined)         { const r = v.date(b.end_date, 'end_date'); checks.push(r); if (!r.error) fields.end_date = r.value; }
   if (b.prn !== undefined)              fields.prn = toBit(b.prn);
   if (b.min_interval_hours !== undefined) fields.min_interval_hours = b.min_interval_hours;
   if (b.prn_dose_qty !== undefined)       fields.prn_dose_qty = b.prn_dose_qty;
@@ -467,6 +474,61 @@ router.get('/medications/:id/logs', validateRequest(), (req, res) => {
   sql += ` ORDER BY ${WHEN} DESC, id DESC`;
 
   res.json({ data: db.get().prepare(sql).all(...params) });
+});
+
+/** Seitengroesse von GET /logs ohne `limit`. */
+const LOG_PAGE_SIZE = 20;
+
+/**
+ * GET /logs?user_id=&before=&limit= (#2879): das Einnahmeprotokoll ueber alle
+ * Medikamente, seitenweise zurueck ohne Zeitgrenze.
+ *
+ * Der Cursor ist die Stelle des letzten Eintrags (`<Zeit>_<id>`), keine
+ * Seitennummer: ein neuer Eintrag verschiebt so nichts. Er traegt kein Recht -
+ * jede Seite wird neu auf die Medikamente eingeschraenkt, die der Betrachter
+ * lesen darf (careAwareClause wie GET /medications).
+ */
+router.get('/logs', validateRequest(), (/** @type {any} */ req, /** @type {any} */ res) => {
+  const viewer   = viewerId(req);
+  const personId = req.query.user_id ? parseInt(req.query.user_id, 10) : null;
+  const clause   = careAwareClause('m', viewer, personId);
+  const limit    = req.query.limit ? Number(req.query.limit) : LOG_PAGE_SIZE;
+  const when     = 'substr(COALESCE(l.scheduled_at, l.taken_at, l.created_at), 1, 16)';
+  const params   = [...clause.params];
+  let sql = `SELECT l.*, ${when} AS log_when FROM medication_logs l
+             JOIN medications m ON m.id = l.medication_id
+             WHERE ${clause.sql}`;
+  if (req.query.before) {
+    const [at, id] = String(req.query.before).split('_');
+    sql += ` AND (${when} < ? OR (${when} = ? AND l.id < ?))`;
+    params.push(at, at, Number(id));
+  }
+  sql += ' ORDER BY log_when DESC, l.id DESC LIMIT ?';
+  // Eine Zeile mehr als verlangt sagt, ob es aeltere gibt.
+  const found = db.get().prepare(sql).all(...params, limit + 1);
+  const page = found.slice(0, limit);
+  const last = page.at(-1);
+  const nextCursor = found.length > limit ? `${last.log_when}_${last.id}` : null;
+
+  const byId = (/** @type {string} */ table, /** @type {Array<number | null>} */ ids) => {
+    const list = sqlInList([...new Set(ids.filter(Boolean))]);
+    return new Map(db.get().prepare(`SELECT * FROM ${table} WHERE id IN (${list.sql})`)
+      .all(list.param).map((/** @type {any} */ row) => [row.id, row]));
+  };
+  const medications = byId('medications', page.map((/** @type {any} */ row) => row.medication_id));
+  const schedules = byId('medication_schedules', page.map((/** @type {any} */ row) => row.schedule_id));
+  const today = todayKey(db.get());
+  const timeZone = householdTimeZone(db.get());
+  const data = page.map((/** @type {any} */ found) => {
+    const { log_when: _when, ...row } = found;
+    const context = {
+      todayKey: today, timeZone,
+      medication: medications.get(row.medication_id),
+      schedule: schedules.get(row.schedule_id) ?? null,
+    };
+    return { ...row, missed: isMissedDose(row, context) };
+  });
+  res.json({ data, next_cursor: nextCursor });
 });
 
 // POST /medications/:id/logs

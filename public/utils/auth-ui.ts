@@ -2,7 +2,10 @@
  * Modul: Bausteine der Auth-Seiten (auth-ui)
  * Zweck: EIN Kopf, EIN Passwortfeld, EIN Fehlerfeld fuer Anmeldung,
  *        Ersteinrichtung, Einladung und Passwort-Reset.
- * Abhaengigkeiten: /utils/html.ts, /utils/brand-mark.ts
+ * Abhaengigkeiten: lit-html, /utils/lit-draw.ts, /utils/brand-mark.ts
+ *
+ * Kopf, Fehlerfeld und Passwortregel sind lit-Templates (docs/frontend-templates.md): die
+ * Seite setzt sie in ihr eigenes `html` ein.
  *
  * WARUM (Critique 2026-10-05, R16 "Bausteine werden nicht vererbt"): die fuenf
  * Seiten vor der Anmeldung bauten dieselben drei Dinge je selbst.
@@ -16,8 +19,10 @@
  *   `tabindex="-1"`, `role="alert"` mit `aria-live="polite"` (ein Widerspruch:
  *   alert ist assertiv) und beides gemischt.
  */
-import { esc } from '/utils/html.ts';
+import { html, nothing } from 'lit-html';
+import type { TemplateResult } from 'lit-html';
 import { brandMarkSvg } from '/utils/brand-mark.ts';
+import { foreign } from '/utils/lit-draw.ts';
 
 const DEFAULT_APP_NAME = 'Yuvomi';
 const APP_NAME_STORAGE_KEY = 'yuvomi-app-name';
@@ -49,13 +54,12 @@ export function getStoredAppName() {
  * @param [o.tagline]
  * @param [o.heading=true]
  */
-export function authHeroHtml({ appName = getStoredAppName(), tagline = '', heading = true }: { appName?: string; tagline?: string; heading?: boolean } = {}): string {
-  const tag = heading ? 'h1' : 'p';
-  return `
+export function authHero({ appName = getStoredAppName(), tagline = '', heading = true }: { appName?: string; tagline?: string; heading?: boolean } = {}): TemplateResult {
+  return html`
       <div class="auth-hero${heading ? '' : ' auth-hero--compact'}">
-        <span class="auth-hero__mark" aria-hidden="true">${brandMarkSvg()}</span>
-        <${tag} class="auth-hero__title">${esc(appName)}</${tag}>
-        ${tagline ? `<p class="auth-hero__tagline">${esc(tagline)}</p>` : ''}
+        <span class="auth-hero__mark" aria-hidden="true">${foreign(brandMarkSvg())}</span>
+        ${heading ? html`<h1 class="auth-hero__title">${appName}</h1>` : html`<p class="auth-hero__title">${appName}</p>`}
+        ${tagline ? html`<p class="auth-hero__tagline">${tagline}</p>` : nothing}
       </div>`;
 }
 
@@ -65,8 +69,8 @@ export function authHeroHtml({ appName = getStoredAppName(), tagline = '', headi
  * `tabindex="-1"` laesst die Seite den Fokus darauf setzen, damit auch
  * sehende Tastaturnutzer dort landen, wo die Meldung steht.
  */
-export function authErrorHtml(id: string): string {
-  return `<div class="form-error" id="${esc(id)}" role="alert" tabindex="-1" hidden></div>`;
+export function authError(id: string): TemplateResult {
+  return html`<div class="form-error" id=${id} role="alert" tabindex="-1" hidden></div>`;
 }
 
 /**
@@ -120,8 +124,8 @@ export function wirePasswordToggle(input: HTMLInputElement | null, { show, hide 
  * @param id    die id, auf die das Feld zeigt
  * @param text  schon uebersetzt
  */
-export function passwordRuleHtml(id: string, text: string): string {
-  return `<p class="auth-form__hint" id="${esc(id)}">${esc(text)}</p>`;
+export function passwordRule(id: string, text: string): TemplateResult {
+  return html`<p class="auth-form__hint" id=${id}>${text}</p>`;
 }
 
 /**
@@ -130,7 +134,7 @@ export function passwordRuleHtml(id: string, text: string): string {
  * davor stehen). Die naechste Eingabe in diesem Feld nimmt beides zurueck.
  *
  * @param field
- * @param errorEl  das Fehlerfeld aus `authErrorHtml()`
+ * @param errorEl  das Fehlerfeld aus `authError()`
  */
 export function flagField(field: AuthField | null, errorEl: AuthField | null): void {
   if (!field || !errorEl?.id) return;
@@ -163,7 +167,7 @@ export function flagField(field: AuthField | null, errorEl: AuthField | null): v
  * (`flagField`) und bekommt den Fokus. Ohne Feld (Sperre, Verbindung) steht es
  * wieder an seinem Platz vor dem Knopf und nimmt den Fokus selbst.
  *
- * @param errorEl  das Fehlerfeld aus `authErrorHtml()`
+ * @param errorEl  das Fehlerfeld aus `authError()`
  * @param message            schon uebersetzt
  * @param [field]  das Feld, zu dem die Meldung gehoert
  */

@@ -258,7 +258,7 @@ async function measureOnce(browser, templateDb, workDir, index) {
     // Network idle alone ends too early: under 4x CPU throttling the module
     // graph can pause the network for longer than any idle window while the
     // boot screen still stands. #app-loading lives in #app and goes with the
-    // first render of the shell (public/router.js renderPage); after that the
+    // first render of the shell (public/shell/router/render-page.ts); after that the
     // page and its data requests run, then the network goes quiet.
     await page.waitForFunction(() => !document.getElementById('app-loading'), { timeout: NAV_TIMEOUT_MS, polling: 100 });
     await page.waitForNetworkIdle({ idleTime: IDLE_MS, timeout: NAV_TIMEOUT_MS });

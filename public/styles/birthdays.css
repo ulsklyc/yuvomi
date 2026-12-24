@@ -651,7 +651,7 @@
 
 
 /* --------------------------------------------------------
- * Liste + Detail (R10 L5, A2; Baustein utils/master-detail.js)
+ * Liste + Detail (R10 L5, A2; Baustein utils/master-detail.ts)
  *
  * Die Geometrie der Spalten gehoert der Shell (layout.css `.split-view`).
  * Geburtstage haben keinen eigenen Scrollport - die Liste scrollt mit

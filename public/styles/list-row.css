@@ -143,7 +143,7 @@
  * „Diese Liste hat eine Teilmenge, und für die gibt es eine Aktion." Der
  * Baustein heißt weiter `.list-bulkbar`, wohnt seit Etappe 5 aber in der
  * unteren Shell-Zone: Regel in layout.css bei `.toast`, Material in glass.css,
- * gesetzt über utils/bulk-pill.js. Dieselbe Bewegung, die der FAB mit #634
+ * gesetzt über utils/bulk-pill.ts. Dieselbe Bewegung, die der FAB mit #634
  * gemacht hat - der Knoten gehört inhaltlich zur Seite, aber nicht in ihren
  * Fluss.
  *
@@ -209,7 +209,7 @@
 }
 
 /* Der Winkel dreht im Takt der Zeilen, die darunter weg- oder aufklappen
- * (collapseOut()/expandIn() in utils/ux.js: --duration-lg, --ease-in-out). */
+ * (collapseOut()/expandIn() in utils/collapse.ts: --duration-lg, --ease-in-out). */
 .list-group__chevron {
   transition: transform var(--duration-lg) var(--ease-in-out);
 }
@@ -414,7 +414,7 @@
  *   Knopf IN der Zeile (Haken, Loeschen, Griff) druecke die Zeile sonst mit.
  *   Der Zeilentitel (`.u-row-title`) ist ausgenommen: er IST die Handlung der
  *   Zeile (Aufgabe oeffnen).
- * - Eine gezogene Wischzeile (`.swipe-row--swiping`, utils/swipe-row.js) sieht
+ * - Eine gezogene Wischzeile (`.swipe-row--swiping`, utils/swipe-row.ts) sieht
  *   nicht gedrueckt aus - der Finger schiebt, er tippt nicht.
  * - Zurueckgenommene Zeilen (erledigt, abgehakt, abgelegt, pausiert) behalten
  *   ihre Flaeche auch unter dem Druck - dieselbe Entscheidung wie fuer Hover
@@ -914,7 +914,7 @@
 }
 
 /* DER PLATZHALTER EINER ZEILE, DIE GLEICH NACHKOMMT (Critique R22-F, F2.1;
- * utils/row-fill.js). Der erste Aufbau einer langen Liste zeichnet nur die
+ * utils/row-fill.ts). Der erste Aufbau einer langen Liste zeichnet nur die
  * Zeilen im Bild, die uebrigen stehen bis zu ihrem Happen als leere Box in
  * der Hoehe ihrer Zeile: `--row-pending-size` ist dieselbe Content-Box, die
  * das Modul als `contain-intrinsic-size` fuehrt (Guard in

@@ -19,6 +19,7 @@
  *
  * Ausfuehren: npm run test:subtask-compose
  */
+import { takesFakes } from './takes-fakes.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseHtml, select } from './fake-dom.js';
@@ -40,8 +41,8 @@ globalThis.document.documentElement.classList = {
   toggle() {}, add() {}, remove() {}, contains() { return false; },
 };
 
-const { __test: modalTest } = await import('../public/components/modal.js');
-const { openTaskDetail } = await import('../public/components/task-detail.js');
+const { __test: modalTest } = takesFakes(await import('../public/components/modal.js'));
+const { openTaskDetail } = await import('../public/components/task-detail.ts');
 
 // --------------------------------------------------------
 // Der Trap: Enter gehoert dem Formular des Feldes
@@ -344,7 +345,8 @@ test('R24: "Teilaufgabe hinzufuegen" ist eine ruhige Zeile, keine gestrichelte K
  * allen 27 Sprachen 92-225px. Der Guard zaehlt Zeichen als Naeherung - die
  * Breite haengt an der Schrift, die Zahl an der Fassung. */
 test('R24 S13: der Kommentar-Hinweis passt am Telefon in jeder Sprache in die Zeile', async () => {
-  const { readFileSync, readdirSync } = await import('node:fs');
+  const { readdirSync } = await import('node:fs');
+  const { readFileSync } = await import('./read-source.js');
   const dir = new URL('../public/locales/', import.meta.url);
   const zuLang = [];
   for (const file of readdirSync(dir).filter((f) => f.endsWith('.json'))) {

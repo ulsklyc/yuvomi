@@ -281,7 +281,7 @@
  * 5. FAB - entfallen (2026-09-26)
  *
  * Hier standen Specular-Kanten fuer `.fab`. Diese Klasse vergibt seit dem
- * Umbau auf `.page-fab` (utils/fab.js) niemand mehr; der FAB traegt seine
+ * Umbau auf `.page-fab` (utils/fab.ts) niemand mehr; der FAB traegt seine
  * Kanten in Abschnitt 1b an `.page-fab`. Abschnitt 23 (Ring-Pulse) fiel aus
  * demselben Grund - er lief nie.
  * ================================================================ */
@@ -637,7 +637,7 @@ textarea.form-input {
  * Hier gab die Feder `--ease-glass` dem Seiteninhalt einen Ueberschwinger
  * (gemessen x = -1,95px bei 148ms) - Feder gehoert dem Glas, nicht dem Inhalt
  * (DESIGN.md, Motion). Der Seitenwechsel ist jetzt eine View Transition
- * (utils/view-transition.js, Regeln in layout.css); die `--out-*`-Klassen,
+ * (utils/view-transition.ts, Regeln in layout.css); die `--out-*`-Klassen,
  * die hier auch noch standen, vergab nie jemand.
  * ================================================================ */
 

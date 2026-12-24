@@ -53,7 +53,7 @@ function fakeElement(tag) {
 
 globalThis.document = { createElement: (tag) => fakeElement(tag) };
 
-const { recipeThumbEl, recipeHeroEl, recipeThumbHtml } = await import('../public/utils/recipe-thumb.js');
+const { recipeThumbEl, recipeHeroEl, recipeThumbHtml } = await import('../public/utils/recipe-thumb.ts');
 
 function assertLazyBeforeSrc(img, label) {
   const src = img.writes.indexOf('src');

@@ -7,7 +7,7 @@ import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { html } from 'lit-html';
 import { openModal, closeModal, captureModalContext, refocusAfterRender } from '/components/modal.js';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { rewardsHooks } from '../state.ts';
 import { rewardsErrorSentence, toast, readOnly, dialogBody } from '../common.ts';
 import { fmtMoney, moneyAccount, readMoneyAmount, moneyAmountField, decimalToMinor } from './format.ts';

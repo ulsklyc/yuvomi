@@ -2,11 +2,14 @@
  * Jumps inside a settings leaf: revealing and marking an option or a section, and the jump menu of a sheet.
  */
 import { t } from '/i18n.js';
-import { wireScrollFade } from '/utils/ux.js';
+import { html, nothing } from 'lit-html';
+import type { Markup } from '/utils/lit-draw.ts';
+import { safeUrl } from '/utils/safe-url.ts';
+import { wireScrollFade } from '/utils/scroll-fade.ts';
 import { settingsSheetJumpTargets, type SettingsLeaf, type SettingsUser } from '../registry.ts';
 
 // How long the jumped-to option stays marked, and how long its mark takes to fade out
-// (--transition-slow, settings.css).
+// (--transition-slow, settings-shell.css).
 const OPTION_MARK_MS = 2000;
 
 const OPTION_FADE_MS = 400;
@@ -136,7 +139,7 @@ export function revealSheetSection(leafContainer: HTMLElement, sectionId: string
 }
 
 /**
- * Jump marks at the start of a sheet (Critique 2026-10-05, R16) - or `null` if
+ * Jump marks at the start of a sheet (Critique 2026-10-05, R16) - or nothing if
  * the sheet is short (`settingsSheetJumpTargets`, registry.js).
  *
  * Real links to `?section=`: middle click and "copy address" lead to the section,
@@ -148,44 +151,44 @@ export function revealSheetSection(leafContainer: HTMLElement, sectionId: string
  *
  * The `<nav>` is named like the sheet (`aria-labelledby` on its title): a separate
  * label would be new text for something the title already says.
+ *
+ * The marks take their names from the headings of the sections, and those only
+ * appear after loading: until then (`--pending`) the row keeps its place without
+ * briefly showing the fallback name (settings-shell.css).
  */
-export function createSheetJump(leaf: SettingsLeaf, user: SettingsUser | null | undefined, leafContainer: HTMLElement, headingId: string): HTMLElement | null {
+export function sheetJump(leaf: SettingsLeaf, user: SettingsUser | null | undefined, headingId: string): Markup {
   const targets = settingsSheetJumpTargets(leaf, user);
-  if (!targets.length) return null;
-  const nav = document.createElement('nav');
-  nav.className = 'settings-sheet-jump';
-  nav.setAttribute('aria-labelledby', headingId);
-  const list = document.createElement('ul');
-  list.className = 'settings-sheet-jump__list';
-  list.setAttribute('role', 'list');
-  for (const target of targets) {
-    const item = document.createElement('li');
-    const link = document.createElement('a');
-    // ONE LINK, NOT A CHIP (Critique R21, a5 P3): in the look of the filter chips
-    // the marks looked like the selection below them (reminder chips).
-    link.className = 'settings-sheet-jump__link';
-    link.href = target.url;
-    link.dataset.jumpSection = target.id;
-    link.textContent = t(target.labelKey as string);
-    link.addEventListener('click', (event) => {
-      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button > 0) return;
-      event.preventDefault();
-      revealSheetSection(leafContainer, target.id);
-      // `path` comes along: Back reads the entry before the address (router.js,
-      // popstate) and would otherwise arrive at the old section.
-      window.history?.replaceState?.({ ...window.history.state, path: target.url }, '', target.url);
-    });
-    item.appendChild(link);
-    list.appendChild(item);
-  }
-  nav.appendChild(list);
-  // THE LINE SHOWS THAT IT GOES ON (R22, D13; Critique a5 P3): on mobile it
-  // scrolls without a bar - in the health sheet 540px of marks in 366px, and the
-  // edge cut the last word off as if the line had ended. The shared fade
-  // (wireScrollFade, as with tab bars); from 768px the line wraps and does not
-  // run over, there the fade stays off.
-  wireScrollFade(list);
-  return nav;
+  if (!targets.length) return nothing;
+  const jump = (url: string, sectionId: string) => (event: MouseEvent) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button > 0) return;
+    event.preventDefault();
+    const leafContainer = (event.currentTarget as Element).closest<HTMLElement>('.settings-leaf');
+    if (leafContainer) revealSheetSection(leafContainer, sectionId);
+    // `path` comes along: Back reads the entry before the address (shell/router/global-events.ts,
+    // popstate) and would otherwise arrive at the old section.
+    window.history?.replaceState?.({ ...window.history.state, path: url }, '', url);
+  };
+  // ONE LINK, NOT A CHIP (Critique R21, a5 P3): in the look of the filter chips
+  // the marks looked like the selection below them (reminder chips).
+  return html`<nav class="settings-sheet-jump settings-sheet-jump--pending" aria-labelledby="${headingId}"
+    ><ul class="settings-sheet-jump__list" role="list"
+      >${targets.map((target) => html`<li
+        ><a class="settings-sheet-jump__link" href=${safeUrl(target.url)} data-jump-section="${target.id}" @click=${jump(target.url, target.id)}
+          >${t(target.labelKey as string)}</a
+      ></li>`)}</ul
+  ></nav>`;
+}
+
+/**
+ * THE LINE SHOWS THAT IT GOES ON (R22, D13; Critique a5 P3): on mobile it
+ * scrolls without a bar - in the health sheet 540px of marks in 366px, and the
+ * edge cut the last word off as if the line had ended. The shared fade
+ * (wireScrollFade, as with tab bars); from 768px the line wraps and does not
+ * run over, there the fade stays off.
+ */
+export function wireSheetJump(leafContainer: HTMLElement): void {
+  const list = leafContainer.querySelector<HTMLElement>('.settings-sheet-jump__list');
+  if (list) wireScrollFade(list);
 }
 
 /**
