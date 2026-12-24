@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **The admins hear when Google or Outlook refuses the saved sign-in** (#3663). Calendar sync used
+  to pause without a word. Each admin with push notifications on now gets one notice per
+  connection, also for one that was already broken before this update, and the calendar sync
+  settings show the need to reconnect at the top of the page.
 - **An imported birthday now follows the date on its contact** (#2124). Change the date in
   Contacts, or let CardDAV write one, and the birthday, its calendar entry and its reminder move
   with it. It stops once you change the date in Birthdays; changes never flow back to the contact.

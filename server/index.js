@@ -34,6 +34,7 @@ import * as appleCalendar from './services/apple-calendar.js';
 import * as icsSubscription from './services/ics-subscription.js';
 import * as caldavReminders from './services/caldav-reminders-sync.js';
 import * as caldavSync from './services/caldav-sync.js';
+import { announceReauthNeeded } from './services/calendar-reauth-notice.js';
 import * as outlookCalendar from './services/outlook-calendar.js';
 import * as carddavSync from './services/cardav-sync.js';
 import * as holidays from './services/holidays.js';
@@ -840,6 +841,10 @@ const SYNC_INTERVAL_MS = (parseInt(process.env.SYNC_INTERVAL_MINUTES, 10) || 15)
 
 /** @param {ReturnType<typeof db.get>} conn */
 async function runSync(conn) {
+  // Tells the admins about a refused Google or Outlook sign-in that has not been said yet
+  // (#3663): broken before this version, or nobody reachable until now.
+  announceReauthNeeded(conn);
+
   // Ein abgelehntes Token (#2019) steht auf der Karte; jeder Takt schriebe
   // sonst denselben Fehler ins Log, ohne dass ein Lauf etwas ändern könnte.
   const { connected: googleConnected, needsReauth: googleNeedsReauth } = googleCalendar.getStatus(conn);

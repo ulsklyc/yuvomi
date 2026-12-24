@@ -3684,6 +3684,8 @@
         "memberErrorSsoEmailAmbiguous": "このメールアドレスは別のメンバーが使用しています。SSOではアカウントを区別できません。",
         "backupSchedulerFailedPushTitle": "バックアップに失敗しました",
         "backupSchedulerFailedPushBody": "自動バックアップが実行されませんでした。理由は{{path}}で確認できます。",
+        "calendarReauthPushTitle": "カレンダーの再接続が必要です",
+        "calendarReauthPushBody": "{{provider}} が保存済みのサインインを受け付けなくなったため、カレンダーの同期を一時停止しています。{{path}} から再接続してください。",
         "twoFactorAlreadyEnabled": "二要素認証はすでに有効です。ページを再読み込みして現在の状態を確認してください。",
         "twoFactorSetupExpired": "設定の有効期限が切れました。キャンセルしてやり直してください。",
         "oidcLinkErrorNotConfigured": "このサーバーでは SSO が設定されていません。",

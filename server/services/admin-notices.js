@@ -1,8 +1,8 @@
 /**
  * Module: Admin Notices
  * Purpose: Push notifications sent to the household's admins about system
- *   events (currently: a failed scheduled backup), as opposed to notices
- *   sent to a task/event/reminder's own recipients.
+ *   events (a failed scheduled backup, a refused calendar sign-in), as
+ *   opposed to notices sent to a task/event/reminder's own recipients.
  * Dependencies: server/services/push.js, server/services/household-members.js
  */
 
@@ -12,6 +12,48 @@ import { resolveHouseholdLocale, translate } from '../utils/i18n.js';
 import { createLogger } from '../logger.js';
 
 const log = createLogger('AdminNotices');
+
+/**
+ * One push to every admin of the household, in the household's language. `pathKeys` names the
+ * settings page as "{{path}}" in the body; `params` adds further translated words.
+ *
+ * @param {import('../authorize/index.ts').Database} db
+ * @param {Object} notice
+ * @param {string} notice.titleKey
+ * @param {string} notice.bodyKey
+ * @param {string[]} notice.pathKeys
+ * @param {string} notice.url
+ * @param {string} notice.tag
+ * @param {(t: (key: string) => string) => Record<string, string>} [notice.params]
+ * @param {Object} [opts]
+ * @param {Pick<typeof defaultPushService, 'sendPushToUser'>} [opts.pushService]
+ * @returns {Promise<number>} subscriptions delivered to, 0 when no admin was reached
+ */
+export async function notifyAdmins(db, { titleKey, bodyKey, pathKeys, url, tag, params }, { pushService = defaultPushService } = {}) {
+  const admins = /** @type {{ id: number }[]} */ (db.prepare(`
+    SELECT u.id FROM users u
+    WHERE u.role = 'admin' AND ${householdMemberSql('u')}
+    ORDER BY u.id ASC
+  `).all());
+  if (!admins.length) return 0;
+
+  const locale = resolveHouseholdLocale(db);
+  const t = (/** @type {string} */ key) => translate(locale, key);
+  const payload = {
+    title: t(titleKey),
+    body: translate(locale, bodyKey, { ...params?.(t), path: pathKeys.map(t).join(' > ') }),
+    url,
+    tag,
+    priority: 'default',
+  };
+  // sendPushToUser(db, userId, payload) - ohne das db hier waere's ein
+  // falsch verschobener Aufruf, den die lockere `Object`-Typisierung
+  // bisher verdeckte (isActiveAccount bekaeme eine Nutzer-id als db).
+  const results = await Promise.allSettled(
+    admins.map((u) => pushService.sendPushToUser(db, u.id, payload)),
+  );
+  return results.reduce((sum, r) => sum + (r.status === 'fulfilled' ? r.value : 0), 0);
+}
 
 /**
  * EIN FEHLGESCHLAGENER SICHERUNGSLAUF MELDET SICH BEI DEN ADMINS (#2519).
@@ -42,37 +84,17 @@ const log = createLogger('AdminNotices');
  *   Push-Mitteilung zugestellt wurde (sendPushToUser liefert 0 ohne
  *   Abonnement, nicht nur die Zahl der erfuellten Promises)
  */
-export async function notifyAdminsOfBackupFailure(db, { pushService = defaultPushService } = {}) {
+export async function notifyAdminsOfBackupFailure(db, opts = {}) {
   try {
-    const admins = /** @type {{ id: number }[]} */ (db.prepare(`
-      SELECT u.id FROM users u
-      WHERE u.role = 'admin' AND ${householdMemberSql('u')}
-      ORDER BY u.id ASC
-    `).all());
-    if (!admins.length) return 0;
-
-    const locale = resolveHouseholdLocale(db);
-    const path = [
-      translate(locale, 'settings.title'),
-      translate(locale, 'settings.domainHousehold'),
-      translate(locale, 'settings.pageBackupRestore'),
-    ].join(' > ');
-    const payload = {
-      title: translate(locale, 'settings.backupSchedulerFailedPushTitle'),
-      body: translate(locale, 'settings.backupSchedulerFailedPushBody', { path }),
+    return await notifyAdmins(db, {
+      titleKey: 'settings.backupSchedulerFailedPushTitle',
+      bodyKey: 'settings.backupSchedulerFailedPushBody',
+      pathKeys: ['settings.title', 'settings.domainHousehold', 'settings.pageBackupRestore'],
       url: '/settings/admin/backup',
       // EIN EINTRAG, NICHT EINER JE LAUF: zwei Naechte hintereinander
       // gescheitert soll eine Meldung ersetzen, keine zweite daneben legen.
       tag: 'backup-failure',
-      priority: 'default',
-    };
-    // sendPushToUser(db, userId, payload) - ohne das db hier waere's ein
-    // falsch verschobener Aufruf, den die lockere `Object`-Typisierung
-    // bisher verdeckte (isActiveAccount bekaeme eine Nutzer-id als db).
-    const results = await Promise.allSettled(
-      admins.map((u) => pushService.sendPushToUser(db, u.id, payload)),
-    );
-    return results.reduce((sum, r) => sum + (r.status === 'fulfilled' ? r.value : 0), 0);
+    }, opts);
   } catch (err) {
     log.error('Could not notify the administrators about the failed backup:', err);
     return 0;

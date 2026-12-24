@@ -16,6 +16,7 @@
 
 import { runSerializedDb } from '../utils/sync-lock.js';
 import { createLogger } from '../logger.js';
+import { announceReauthNeeded } from './calendar-reauth-notice.js';
 const log = createLogger('Outlook');
 
 import crypto from 'node:crypto';
@@ -349,6 +350,8 @@ async function ensureAccessToken(conn, account, fetchImpl = fetch) {
       conn.prepare(`
         UPDATE outlook_accounts SET needs_reauth = 1, last_error = ? WHERE id = ?
       `).run(`Reconnect required: ${err.message}`, account.id);
+      // Right away (#3663); not awaited, a slow push service must not hold the sync.
+      announceReauthNeeded(conn);
     }
     throw err;
   }
