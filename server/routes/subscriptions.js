@@ -33,6 +33,7 @@ import { dataUrlContentMatches } from '../utils/file-signature.js';
 import { budgetFilter, budgetAccountCurrency, listAccounts, validateAccountRef } from './budget/helpers.js';
 import { remoteFailure } from '../utils/http.js';
 import { todayKey } from '../utils/timezone.js';
+import { householdDisabledModules } from '../services/household-modules.js';
 import { remindAtCompareKey, remindAtUtcSql } from '../utils/reminder-schedule.js';
 
 const log = createLogger('Subscriptions');
@@ -644,6 +645,8 @@ async function renewOnce(current, userId = null) {
  * The daily run (#1233): books every due date up to today in the household time
  * zone for subscriptions that renew automatically. Days missed while the server
  * was off are caught up one by one. A paused or completed one is left alone.
+ * With the budget module switched off nothing is booked (DECISIONS 11); the days
+ * are caught up once it is on again.
  *
  * A reminder set for the due day itself goes out first: renewing replaces it with
  * the one of the next payment, so a run just after midnight would swallow it.
@@ -652,6 +655,7 @@ async function renewOnce(current, userId = null) {
  * @returns {Promise<{ booked: number, failed: number }>}
  */
 export async function bookDueSubscriptions(now = new Date()) {
+  if (householdDisabledModules(db.get()).has('budget')) return { booked: 0, failed: 0 };
   const today = todayKey(db.get(), now);
   const reminderCutoff = remindAtCompareKey(new Date(now.getTime() - DUE_DAY_REMINDER_GRACE_MS));
   const nextDue = (/** @type {number} */ id) => db.get().prepare(`

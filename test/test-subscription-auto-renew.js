@@ -225,3 +225,15 @@ test('one failing subscription does not stop the others, and the tick reports it
   assert.equal(row(fine.id).next_payment_date, '2030-02-15');
   assert.equal(await runDueRenewals(() => Promise.reject(new Error('no connection'))), null, 'the timer never sees a rejection');
 });
+
+test('with the budget module switched off nothing is booked; switched on, the days are caught up', async () => {
+  const { id } = await create({});
+  try {
+    config('disabled_modules', '["budget"]');
+    assert.deepEqual(await bookDueSubscriptions(at('2030-02-15T12:00:00Z')), { booked: 0, failed: 0 });
+    assert.equal(row(id).next_payment_date, '2030-01-15');
+  } finally {
+    config('disabled_modules', '[]');
+  }
+  assert.equal((await bookDueSubscriptions(at('2030-02-15T12:00:00Z'))).booked, 2);
+});
