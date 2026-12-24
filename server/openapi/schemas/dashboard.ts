@@ -256,6 +256,37 @@ export const dashboardSchemas = {
     },
     required: ['id', 'name', 'url', 'can_edit'],
   },
+  // Not required on DashboardResponse: the rest of `budget` (income, expenses,
+  // balance, entryCount, savingsGoal) stays undocumented for now (DashboardResponse's
+  // own description still calls `budget` out as outside the contract), only
+  // `topExpenseCategory`/`topExpenseCategoryName`/`topExpenseAmount`/`topExpenses`
+  // are given here (#3420) because they gained a field a client needs documented.
+  DashboardBudgetTopExpense: {
+    type: 'object',
+    properties: {
+      category: { type: 'string', description: 'The category key, part of the `/api/v1` contract.' },
+      categoryName: {
+        type: ['string', 'null'],
+        description: 'The category\'s current display name. A client translates a built-in category from its key and ignores this field for it; it is meant for a category of the household\'s own, which has no translation key. Null when the category key no longer exists.',
+      },
+      amount: { type: 'number' },
+    },
+    required: ['category', 'amount'],
+  },
+  DashboardBudgetTile: {
+    type: 'object',
+    additionalProperties: true,
+    properties: {
+      topExpenseCategory: { type: ['string', 'null'] },
+      topExpenseCategoryName: {
+        type: ['string', 'null'],
+        description: 'The category\'s current display name; a client ignores it for a built-in category and translates from the key instead. Null when there is no top expense or the category\'s key no longer exists.',
+      },
+      topExpenseAmount: { type: 'number' },
+      topExpenses: { type: 'array', maxItems: 5, items: { $ref: '#/components/schemas/DashboardBudgetTopExpense' } },
+    },
+    required: ['topExpenseCategory', 'topExpenseCategoryName', 'topExpenseAmount', 'topExpenses'],
+  },
   DashboardSplitBalance: {
     type: 'object',
     properties: {
@@ -514,6 +545,7 @@ export const dashboardSchemas = {
       countdowns: { type: 'array', items: { $ref: '#/components/schemas/DashboardCountdown' } },
       countdownTotal: { type: 'integer' },
       quicklinks: { type: 'array', items: { $ref: '#/components/schemas/DashboardQuickLink' } },
+      budget: { $ref: '#/components/schemas/DashboardBudgetTile' },
       splitBalance: { $ref: '#/components/schemas/DashboardSplitBalance' },
       rewards: { $ref: '#/components/schemas/DashboardRewards' },
       nutrition: { $ref: '#/components/schemas/DashboardNutrition' },
