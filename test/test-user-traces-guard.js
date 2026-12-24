@@ -361,6 +361,7 @@ const SECRET_COLUMNS = {
   'outlook_accounts.token_expiry': 'no-secret: Ablaufzeit',
   'caldav_accounts.password': 'household: Zugang zu einem fremden Kalenderdienst',
   'carddav_accounts.password': 'household: Zugang zu einem fremden Adressbuchdienst',
+  'health_feed_state.secret': 'household: seals the cursors of the health change feed; opens nothing without a session or token',
   'dms_accounts.api_token': 'household: Zugang zu einem fremden Dokumentendienst',
   'paperless_live_settings.token_mode': 'no-secret: selects shared or personal authentication for a household connection',
   'paperless_user_tokens.api_token': 'ended: personal DMS credentials are deleted on deactivation and cascade on deletion',

@@ -2,7 +2,7 @@ import { op, idParam, withValidationRefusal } from '../helpers.js';
 import { MAX_SHORT, MAX_TEXT, MAX_TITLE } from '../../api/formats.ts';
 import { DATE_PATTERN, DATETIME_PATTERN, OPTIONAL_DATE_PATTERN, OPTIONAL_DATETIME_PATTERN, TIME_PATTERN } from '../../utils/datetime-pattern.js';
 import {
-  CYCLE_SETTING_RANGES, LAB_FLAGS, LOG_STATUS, MAX_ICON, MAX_INTERVAL_HOURS, MAX_INTERVAL_MONTHS, MAX_NUTRIENT, MAX_OFFSET_DAYS,
+  CYCLE_SETTING_RANGES, FEED_DEFAULT_LIMIT, FEED_MAX_LIMIT, FEED_RETENTION_DAYS, LAB_FLAGS, LOG_STATUS, MAX_ICON, MAX_INTERVAL_HOURS, MAX_INTERVAL_MONTHS, MAX_NUTRIENT, MAX_OFFSET_DAYS,
   MAX_SCHEDULES_ON_CREATE, MAX_TYPE, MAX_UNIT, MEAL_TYPES, NUTRIENT_KEYS, NUTRITION_VISIBILITIES, PREVENTION_KINDS,
   SCOPE_KEY_PATTERN, FLAT_SCOPE_KEYS, VISIBILITIES,
 } from '../../services/health-fields.js';
@@ -135,6 +135,28 @@ const DAY_QUERIES = ['from', 'to'].map((name) => ({
 }));
 /** @param {string} what */
 const typeQuery = (what) => ({ name: 'type', in: 'query', required: false, schema: { type: 'string' }, description: `Only ${what} of this type. ${QUERY_NOTE}` });
+
+// The change feed of vitals and activities (#1002).
+const FEED_QUERIES = [
+  { name: 'updated_since', in: 'query', required: false, schema: { type: 'string' }, description: `Change feed: every row written or removed at or after this time (record time, not event time). ISO 8601 with \`Z\` or an offset, whole seconds; encode \`+\` as \`%2B\`. Start of a feed only, then follow \`next_cursor\`. ${QUERY_NOTE}` },
+  { name: 'cursor', in: 'query', required: false, schema: { type: 'string' }, description: `Change feed: the \`next_cursor\` of an earlier answer, opaque. Bound to the caller, the list and \`user_id\`. ${QUERY_NOTE}` },
+  { name: 'limit', in: 'query', required: false, schema: { type: 'integer', minimum: 1, maximum: FEED_MAX_LIMIT }, 'x-accepts': {}, description: `Change feed: entries per page (rows and removals together), default ${FEED_DEFAULT_LIMIT}. Ignored without \`updated_since\` or \`cursor\`.` },
+];
+const feedNote = (/** @type {string} */ list) => `**Change feed.** With \`updated_since\` or \`cursor\` the answer is \`{ data, deleted, next_cursor, has_more }\`: \`data\` holds the rows of this list that were written since (in the order of the writes, in their current form), \`deleted\` holds \`{ id, deleted_at }\` for rows the caller could read and no longer can, either deleted or no longer shared. No health values are in a removal. Apply both; repeats are possible, so upsert by \`id\`. Repeat with \`next_cursor\` while \`has_more\`, and keep the last one for the next poll. \`type\`, \`from\` and \`to\` cannot be combined with it (400).\n\n**Full sweep.** 410 \`health_sync_sweep_required\` means the changes since that position are no longer complete: removals are kept ${FEED_RETENTION_DAYS} days, so an \`updated_since\` or a last poll older than that, a restored backup or a change of the caller's care grants ends here. Store the \`next_cursor\` of the 410, load \`${list}\` without these parameters, drop local rows it does not contain, then continue from that cursor. A first sync is such a sweep: send \`updated_since=1970-01-01T00:00:00Z\` to get the cursor. Only a cursor notices a change of care grants, so use \`updated_since\` to start a feed, not to poll it.`;
+/**
+ * A list with a feed: its operation plus the 410.
+ * @param {ReturnType<typeof checked>} operation
+ */
+const withFeed = (operation) => ({
+  ...operation,
+  responses: {
+    ...operation.responses,
+    410: {
+      description: 'Change feed only: a full sweep is needed.',
+      content: { 'application/json': { schema: { type: 'object', properties: { error: { type: 'string' }, code: { type: 'integer' }, reason: { type: 'string' }, next_cursor: { type: 'string' } } } } },
+    },
+  },
+});
 
 const ORDER_NOTE = 'A request outside the schema (a value that is not of its type, a number or a list in a text field, a value outside its list, '
   + 'a path id that is not plain decimal digits) answers 400 with `fields` before anything is looked up, so it comes before the 404, 403 and 409 of the route.';
@@ -453,7 +475,7 @@ const CYCLE_IMPORT_RESPONSES = {
 function healthRecordPaths() {
   return {
     '/api/v1/health/vitals': {
-      get: checked({ summary: 'List vital measurements', tag: 'Health', params: [PERSON_QUERY, typeQuery('measurements'), ...boundQueries('measured_at')], description: 'Scoped to the viewer; `?user_id=` filters to a family member (only their `family`-visible rows).' }),
+      get: withFeed(checked({ summary: 'List vital measurements', tag: 'Health', params: [PERSON_QUERY, typeQuery('measurements'), ...boundQueries('measured_at'), ...FEED_QUERIES], description: `Scoped to the viewer; \`?user_id=\` filters to a family member (only their \`family\`-visible rows).\n\n${feedNote('/api/v1/health/vitals')}` })),
       post: checked({ summary: 'Create a vital measurement', tag: 'Health', stateChanging: true, requestBody: body({ required: ['type', 'measured_at'], properties: { ...VITAL_FIELDS, type: VITAL_TYPE, user_id: OWNER } }), description: (WALL_CLOCK_INPUT + VITAL_LIMITS).trim() }),
     },
     '/api/v1/health/vitals/{id}': {
@@ -573,7 +595,7 @@ function healthRecordPaths() {
       delete: checked({ summary: 'Delete an analyte result', tag: 'Health', params: [RESULT_ID], stateChanging: true }),
     },
     '/api/v1/health/activities': {
-      get: checked({ summary: 'List activities', tag: 'Health', params: [PERSON_QUERY, typeQuery('activities'), ...boundQueries('performed_at')], description: 'Scoped to the viewer.' }),
+      get: withFeed(checked({ summary: 'List activities', tag: 'Health', params: [PERSON_QUERY, typeQuery('activities'), ...boundQueries('performed_at'), ...FEED_QUERIES], description: `Scoped to the viewer.\n\n${feedNote('/api/v1/health/activities')}` })),
       post: checked({ summary: 'Create an activity', tag: 'Health', stateChanging: true, requestBody: body({ required: ['type', 'performed_at'], properties: { ...ACTIVITY_FIELDS, user_id: OWNER } }), description: WALL_CLOCK_INPUT.trim() }),
     },
     '/api/v1/health/activities/{id}': {
