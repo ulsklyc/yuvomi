@@ -106,3 +106,14 @@ test('#1742: die Loeschfrage bietet das Ende nur an Serien an, nicht beim Speich
     assert.equal((await page.dialog()).querySelector('#rcs-end'), null);
   });
 });
+
+test('#1742: ein Ende vor dem Beginn weist der Server ab, und der Dialog meldet es am Feld', async () => {
+  const refuse = () => { throw Object.assign(new Error('refused'), { status: 400, data: { reason: 'series_end_before_start' } }); };
+  await withBudget({ entries: [VORKOMMEN, ANKER], accounts: KONTEN, write: refuse }, async (page) => {
+    const panel = await openSeriesEnd(page, 51);
+    set(panel, 'bm-end-date', '2020-01-01');
+    await saveEnd(page);
+    assert.match(JSON.stringify(page.fieldErrors), /bm-end-date.*calendar\.endBeforeStart/);
+    assert.equal(page.toasts.length, 0);
+  });
+});

@@ -3536,3 +3536,41 @@ test('#1742: das zweite Mitglied beendet keine fremde private Serie', async () =
   assert.equal(storedEnd(anchor), null);
   assert.deepEqual(occurrenceDates(anchor), ['2090-02-01', '2090-03-01']);
 });
+
+for (const [name, end, expected] of [
+  ['am Termin', '2090-03-15', ['2090-02-15', '2090-03-15']],
+  ['einen Tag davor', '2090-03-14', ['2090-02-15']],
+  ['einen Tag danach', '2090-03-16', ['2090-02-15', '2090-03-15']],
+]) {
+  test(`#1742: Ende ${name}: erzeugte und kuenftige Monate halten dasselbe`, async () => {
+    const anchor = insertSeries(`grenze-${end}`, '2090-01-15', ['2090-02-15', '2090-03-15']);
+    await call('PUT', `/${anchor}/series`, { body: { end_date: end } });
+    for (const month of ['2090-02', '2090-03', '2090-04']) await call('GET', `/?month=${month}`);
+    assert.deepEqual(occurrenceDates(anchor), expected);
+  });
+}
+
+test('#1742: Monatsende: eine Serie am 31. endet am letzten Februartag mit diesem, einen Tag frueher ohne ihn', async () => {
+  for (const [end, expected] of /** @type {Array<[string, string[]]>} */ ([['2090-02-28', ['2090-02-28']], ['2090-02-27', []], ['2090-04-30', ['2090-02-28', '2090-03-31', '2090-04-30']]])) {
+    const anchor = insertSeries(`ultimo-${end}`, '2090-01-31', []);
+    await call('PUT', `/${anchor}/series`, { body: { end_date: end } });
+    for (const month of ['2090-02', '2090-03', '2090-04', '2090-05']) await call('GET', `/?month=${month}`);
+    assert.deepEqual(occurrenceDates(anchor), expected, end);
+  }
+});
+
+test('#1742: Uebersicht und Export zaehlen nach dem Ende nichts mehr; eine Serie ohne Ende laeuft weiter', async () => {
+  const ended = insertSeries('summe-mit-ende', '2095-01-10', []);
+  const open = insertSeries('summe-ohne-ende', '2095-01-10', []);
+  for (const month of ['2095-02', '2095-03']) await call('GET', `/?month=${month}`);
+  const total = async (/** @type {string} */ month) => (await call('GET', `/summary?month=${month}`)).body.data.expenses;
+  const before = await total('2095-03');
+  await call('PUT', `/${ended}/series`, { body: { end_date: '2095-02-10' } });
+  await call('GET', '/?month=2095-03');
+  assert.equal(Math.abs(before - await total('2095-03')), 40);
+  const csv = (await call('GET', '/export?month=2095-03')).text;
+  assert.ok(!csv.includes('summe-mit-ende'), csv);
+  assert.ok(csv.includes('summe-ohne-ende'), csv);
+  assert.deepEqual(occurrenceDates(open), ['2095-02-10', '2095-03-10']);
+  assert.equal(storedEnd(open), null);
+});
