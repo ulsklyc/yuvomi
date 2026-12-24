@@ -8150,7 +8150,7 @@ dialog#shared-modal-overlay.modal-overlay
             row-gap: 12px
             column-gap: 12px
             user-select: text
-            p.form-hint
+            p#meal-reminder-series-hint.form-hint
               box-sizing: border-box
               margin-top: 0px
               margin-bottom: 0px

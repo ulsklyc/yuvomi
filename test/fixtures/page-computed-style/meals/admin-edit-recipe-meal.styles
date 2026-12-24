@@ -7255,6 +7255,15 @@ dialog#shared-modal-overlay.modal-overlay
             row-gap: 12px
             column-gap: 12px
             user-select: text
+            p#meal-reminder-series-hint.form-hint
+              display: none
+              box-sizing: border-box
+              margin-top: 0px
+              margin-bottom: 0px
+              user-select: text
+              color: rgb(99, 97, 91)
+              font-size: 13px
+              line-height: 19.11px
             div.modal-grid.modal-grid--2
               display: grid
               box-sizing: border-box

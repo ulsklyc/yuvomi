@@ -4,7 +4,6 @@
 # GET /api/v1/meals?week=2026-03-09 200
 # GET /api/v1/preferences 200
 # GET /api/v1/recipes 200
-# GET /api/v1/reminders?entity_type=meal&entity_id=3 200
 # GET /api/v1/shopping 200
 # GET /api/v1/shopping/categories 200
 <main class="has-kitchen-tabs" id="component-root">
@@ -1108,6 +1107,9 @@
             </div>
           </div>
           <div class="meal-reminder__fields" hidden id="meal-reminder-fields">
+            <p class="form-hint" hidden id="meal-reminder-series-hint">
+              Gilt nur für diese geplante Mahlzeit, nicht für die ganze Serie.
+            </p>
             <div class="modal-grid modal-grid--2">
               <div class="form-group">
                 <label class="form-label" for="meal-reminder-date">
