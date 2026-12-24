@@ -19,6 +19,13 @@ export function filteredTasks(): Task[] {
   let base = state.dueToday
     ? state.tasks.filter((task) => isDueByToday(task))
     : state.tasks;
+  // Routines (#1713) have their own tab. The other views leave them out, except
+  // under "due today", where the overview's rows lead and counts them.
+  if (state.viewMode === 'routines') {
+    base = base.filter((task) => task.is_routine && task.status !== 'done' && !task.archived_at);
+  } else if (!state.dueToday) {
+    base = base.filter((task) => !task.is_routine);
+  }
   const creator = activeCreatorFilter();
   if (creator) {
     base = base.filter((task) => task.created_by === creator);
@@ -51,7 +58,9 @@ export function taskQuery(): string {
   // append statt set: jeder Wert ist ein eigener Parameter. Bei den Tags, damit
   // ein Tag mit Komma im Namen am Server nicht in zwei zerfällt; bei den übrigen
   // Achsen, weil sie seit #671 mehrere Werte tragen (ODER-verknüpft).
-  if (state.viewMode !== 'kanban') state.filters.status.forEach((v) => params.append('status', v));
+  // The routines tab (#1713) shows every open routine; the status filter is the list's.
+  if (state.viewMode === 'routines') params.set('include_future', '1');
+  else if (state.viewMode !== 'kanban') state.filters.status.forEach((v) => params.append('status', v));
   // Im Kanban ist die Ablage eine Spalte — sie muss also mitkommen, obwohl der
   // Server sie sonst ausblendet (#688).
   else params.set('archived', '1');
@@ -61,7 +70,7 @@ export function taskQuery(): string {
   // ODER-verknuepft); nur das Panel hatte sie nie angeboten (D#1017).
   state.filters.category.forEach((v) => params.append('category', v));
   state.filters.tags.forEach((tag) => params.append('tag', tag));
-  if (state.showFuture)          params.set('include_future', '1');
+  if (state.showFuture && state.viewMode !== 'routines') params.set('include_future', '1');
   return params.toString() ? `?${params}` : '';
 }
 

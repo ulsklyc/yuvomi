@@ -99,7 +99,7 @@ for (const [name, width, height] of IPAD) {
 test('#3143: wall tablet below 768px: the menu holds the views, so "..." stands', async () => {
   const tools = await onDisplay(600, 960);
   assert.equal(tools.button, true);
-  assert.equal(tools.reachable, 3, 'the three views');
+  assert.equal(tools.reachable, 4, 'the four views');
 });
 
 test('#3143: whoever may write keeps "..." on the iPad', async () => {

@@ -67,6 +67,9 @@ export interface Task {
   points?: number | null;
   visibility?: string | null;
   countdown?: number | boolean | null;
+  is_routine?: number | boolean | null;
+  /** Routines only: the newest completion of the series, or null. */
+  last_completion?: { completed_at: string; person_name: string | null; source: string | null } | null;
   locked?: number | boolean | null;
   sort_order?: number | null;
   archived_at?: string | null;

@@ -14,7 +14,10 @@ import { renderAvatarStack } from '/components/user-multi-select.ts';
 import { isSoloHousehold } from '/utils/household.ts';
 import { popoverMenuHtml } from '/utils/popover-menu.ts';
 import { todayKey } from '/shared/date.ts';
-import { PRIORITY_LABELS, statusLabel, FALLBACK_CATEGORY, isArchived, formatDueDate, repeatsElsewhere } from '/utils/task-fields.ts';
+import { zonedDateKey } from '/shared/timezone.ts';
+import { historyDayLabel } from '/utils/day-label.ts';
+import { describeRRule } from '/rrule-ui.ts';
+import { PRIORITY_LABELS, statusLabel, FALLBACK_CATEGORY, isArchived, formatDueDate, routineDueText, repeatsElsewhere } from '/utils/task-fields.ts';
 import { taskHooks, state } from '../state.ts';
 import { readOnly, canEditTaskDefinition, reminderAccess, actingAsDisplay } from '../access.ts';
 import { catLabel } from '../common.ts';
@@ -80,6 +83,29 @@ function renderStartDateBadge(startDateStr: string | null | undefined): Markup {
   return html`<span class="due-date">
     <i data-lucide="calendar-clock" class="icon-sm" aria-hidden="true"></i> <span class="due-date__label">${t('tasks.startsOn', { date: dateText(startKey) })}</span>
   </span>`;
+}
+
+/** A routine's turn in the words of `routineDueText` (#1713): never "overdue". */
+function renderRoutineDue(task: Task): Markup {
+  const due = routineDueText(task.due_date);
+  if (!due) return nothing;
+  return html`<span class="due-date ${due.cls}"><i data-lucide="calendar-clock" class="icon-sm" aria-hidden="true"></i> <span class="due-date__label">${due.label}</span></span>`;
+}
+
+/** The interval and the last completion of a routine, on a line of their own. */
+function renderRoutineFacts(task: Task): Markup {
+  const last = task.last_completion;
+  let done = t('tasks.routineNeverDone');
+  if (last) {
+    const date = historyDayLabel(zonedDateKey(last.completed_at));
+    done = last.person_name
+      ? t('tasks.routineLastDone', { date, name: last.person_name })
+      : t('tasks.routineLastDoneOn', { date });
+  }
+  return html`<div class="task-card__routine">
+    <span>${describeRRule(task.recurrence_rule)}</span>
+    <span>${done}</span>
+  </div>`;
 }
 
 export function renderSwipeRow(task: Task, inner: Markup): Markup {
@@ -325,7 +351,7 @@ export function renderTaskCard(task: Task, opts: TaskCardOptions = {}): Markup {
             ${archived ? html`<span class="due-date task-card__archived"><i data-lucide="archive" class="icon-sm" aria-hidden="true"></i>${t('tasks.statusArchived')}</span>` : nothing}
             ${renderPriorityBadge(task.priority)}
             ${task.due_date ? nothing : renderStartDateBadge(task.start_date)}
-            ${renderDueDate(task.due_date, task.due_time, isDone || archived)}
+            ${task.is_routine && !isDone && !archived ? renderRoutineDue(task) : renderDueDate(task.due_date, task.due_time, isDone || archived)}
             ${hasSubtasks ? subtaskToggleHtml(task, expandedSubtasks) : nothing}
             ${/* `role="img"`, sonst wertet keine Hilfstechnik das `aria-label` aus:
                 an einem generischen <span> ohne Rolle ist es wirkungslos. Solange
@@ -351,6 +377,7 @@ export function renderTaskCard(task: Task, opts: TaskCardOptions = {}): Markup {
             ${state.showCreator && task.created_by_name && !isSoloHousehold() ? html`<span class="due-date task-card__creator"><i data-lucide="user-pen" class="icon-sm" aria-hidden="true"></i><span class="sr-only">${t('tasks.createdByLabel')} </span>${task.created_by_name}</span>` : nothing}
             ${renderTagBadges(task.tags, ROW_TAG_BADGES_VISIBLE, task.priority)}
           </div>
+          ${task.is_routine && !isDone && !archived ? renderRoutineFacts(task) : nothing}
         </div>
 
         ${/* 24px STATT 28 (R9 M1): mobil steht der Stapel in der Metazeile

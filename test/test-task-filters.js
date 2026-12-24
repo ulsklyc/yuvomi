@@ -419,13 +419,13 @@ test('Phase 4 (2c): der Seitenrahmen vor dem ersten Laden zeigt die gewaehlte An
   const pressed = (/** @type {any} */ root) => Object.fromEntries(select(root, '#view-toggle [data-view]')
     .map((b) => [b.getAttribute('data-view'), b.getAttribute('aria-pressed')]));
   const list = frame('list');
-  assert.deepEqual(pressed(list), { list: 'true', kanban: 'false', history: 'false' });
+  assert.deepEqual(pressed(list), { list: 'true', kanban: 'false', history: 'false', routines: 'false' });
   assert.ok(select(list, '.tasks-page')[0].className.includes('app-page--list-detail'), 'die Liste steht in der Spaltenform');
   assert.equal(select(list, '#task-list .widget-skeleton').length, 3, 'drei Platzhalter, bis die Aufgaben da sind');
   const board = frame('kanban');
-  assert.deepEqual(pressed(board), { list: 'false', kanban: 'true', history: 'false' });
+  assert.deepEqual(pressed(board), { list: 'false', kanban: 'true', history: 'false', routines: 'false' });
   assert.ok(!select(board, '.tasks-page')[0].className.includes('app-page--list-detail'), 'das Brett hat keine Detailspalte');
-  assert.deepEqual(pressed(frame('history')), { list: 'false', kanban: 'false', history: 'true' });
+  assert.deepEqual(pressed(frame('history')), { list: 'false', kanban: 'false', history: 'true', routines: 'false' });
   tasks.state.viewMode = 'list';
 });
 
@@ -559,7 +559,7 @@ test('das Werkzeugmenue: Verwalten nur mit Schreibrecht, Auswahl nur in der List
   // R19: der Verlauf ist keine Schalter-Zeile mehr, sondern die dritte Wahl
   // der Ansichtsgruppe (view-history, neben Liste und Kanban).
   const views = () => Object.fromEntries(tasks.toolsMenuItems().find((i) => i.group)?.items.map((/** @type {any} */ i) => [i.action, i]) ?? []);
-  assert.deepEqual(Object.keys(views()), ['view-list', 'view-kanban', 'view-history']);
+  assert.deepEqual(Object.keys(views()), ['view-list', 'view-kanban', 'view-history', 'view-routines']);
   assert.deepEqual(Object.keys(byAction()), ['open-filters', 'bulk-select', 'sort-mode', 'bulk-archive', 'bulk-tag-add', 'bulk-tag-remove', 'manage-categories', 'manage-tags'],
     'alles, was vorher als loses Icon im Kopf stand, steht beschriftet im Menue (R23 D13: dazu der Sortiermodus am Finger; #2425: der Filter unter 390px)');
   assert.equal(byAction()['bulk-select'].disabled, false);
@@ -580,7 +580,7 @@ test('das Werkzeugmenue: Verwalten nur mit Schreibrecht, Auswahl nur in der List
   try {
     assert.deepEqual(Object.keys(byAction()), ['open-filters'],
       'bei Nur-lesen bleibt nur, was zeigt (#467) - Auswahl fuehrt nur zu schreibenden Sammelaktionen');
-    assert.deepEqual(Object.keys(views()), ['view-list', 'view-kanban', 'view-history'], 'die Ansichten bleiben');
+    assert.deepEqual(Object.keys(views()), ['view-list', 'view-kanban', 'view-history', 'view-routines'], 'die Ansichten bleiben');
   } finally {
     clearPermissions();
   }

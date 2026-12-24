@@ -105,6 +105,8 @@ export const SHARED_MODULES = [
   // looking for the split would try.
   'quick-link-url',
   'recipe-meal-types',
+  // #1713: the server moves a routine on and the tasks tab ranks it by the same interval.
+  'routine',
   // #620: the format of the sync target id. The server validates exactly what the event modal
   // and the settings build.
   'sync-target',

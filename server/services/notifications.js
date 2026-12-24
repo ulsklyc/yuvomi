@@ -22,6 +22,8 @@ import { withoutGoneEvents } from './reminder-deleted-occurrence.js';
 import { syncAllPreventionReminders } from './prevention-reminders.js';
 import { syncAllFastingReminders } from './fasting-reminders.js';
 import { openTaskReminderSql, remindAtCompareKey, remindAtUtcSql } from '../utils/reminder-schedule.js';
+import { todayKey } from '../utils/timezone.js';
+import { moveRoutinesOn } from './routines.ts';
 
 const log = createLogger('Notifications');
 const APP_NAME = 'Yuvomi';
@@ -786,6 +788,14 @@ export async function processDueNotifications(activeDb, {
     syncAllPreventionReminders(activeDb, now);
   } catch (err) {
     log.error('Prevention reminder sync failed:', err?.message || err);
+  }
+
+  // A routine whose turn has passed takes its reminders along (#1713), with or
+  // without anybody opening the app.
+  try {
+    moveRoutinesOn(activeDb, todayKey(activeDb, now));
+  } catch (err) {
+    log.error('Moving routines on failed:', err instanceof Error ? err.message : err);
   }
 
   // EINE ERLEDIGTE ODER ABGELEGTE AUFGABE ERINNERT NICHT. Eine Erinnerung, die

@@ -349,6 +349,52 @@ main#component-root
               display: none
               box-sizing: border-box
               user-select: none
+          button.segmented__item
+            display: flex
+            min-width: 40px
+            min-height: 36px
+            padding-top: 0px
+            padding-right: 8px
+            padding-bottom: 0px
+            padding-left: 8px
+            border-top-width: 0px
+            border-right-width: 0px
+            border-bottom-width: 0px
+            border-left-width: 0px
+            border-top-style: none
+            border-right-style: none
+            border-bottom-style: none
+            border-left-style: none
+            border-top-left-radius: 10px
+            border-top-right-radius: 10px
+            border-bottom-right-radius: 10px
+            border-bottom-left-radius: 10px
+            background-color: rgba(0, 0, 0, 0)
+            justify-content: center
+            align-items: center
+            row-gap: 4px
+            column-gap: 4px
+            user-select: none
+            color: rgb(99, 97, 91)
+            font-size: 14px
+            font-weight: 500
+            line-height: 20.58px
+            text-align: center
+            white-space: nowrap
+            cursor: pointer
+            i.icon-md
+              display: block
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              flex-shrink: 0
+              pointer-events: none
+              user-select: none
+              font-style: italic
+            span.tasks-view-toggle__label
+              display: none
+              box-sizing: border-box
+              user-select: none
         button#tasks-filter-btn.btn.btn--icon.btn--secondary.page-filter-btn.tasks-toolbar__filter
           display: flex
           position: relative
@@ -580,6 +626,54 @@ main#component-root
                 user-select: none
                 color: rgb(99, 97, 91)
                 font-style: italic
+            button.popover-menu__item
+              display: flex
+              min-height: 40px
+              padding-top: 8px
+              padding-right: 12px
+              padding-bottom: 8px
+              padding-left: 12px
+              border-top-width: 0px
+              border-right-width: 0px
+              border-bottom-width: 0px
+              border-left-width: 0px
+              border-top-style: none
+              border-right-style: none
+              border-bottom-style: none
+              border-left-style: none
+              border-top-left-radius: 14px
+              border-top-right-radius: 14px
+              border-bottom-right-radius: 14px
+              border-bottom-left-radius: 14px
+              background-color: rgba(0, 0, 0, 0)
+              align-items: center
+              row-gap: 8px
+              column-gap: 8px
+              user-select: none
+              color: rgb(29, 27, 23)
+              font-size: 14px
+              line-height: 20.58px
+              cursor: pointer
+              i.icon-md
+                display: block
+                box-sizing: border-box
+                flex-shrink: 0
+                user-select: none
+                color: rgb(99, 97, 91)
+                font-style: italic
+              span
+                display: block
+                box-sizing: border-box
+                user-select: none
+              i.icon-md.popover-menu__item-check.popover-menu__item-check--hidden.popover-menu__item-trail
+                display: block
+                box-sizing: border-box
+                margin-left: auto
+                flex-shrink: 0
+                user-select: none
+                color: rgb(99, 97, 91)
+                font-style: italic
+                visibility: hidden
             button.popover-menu__item
               display: flex
               min-height: 40px
@@ -17340,6 +17434,100 @@ dialog#shared-modal-overlay.modal-overlay
                       color: rgb(99, 97, 91)
                       font-size: 13px
                       line-height: 19.11px
+              div#task-routine-row.form-group
+                display: none
+                box-sizing: border-box
+                margin-bottom: 16px
+                flex-direction: column
+                row-gap: 4px
+                column-gap: 4px
+                user-select: text
+                div.form-switch
+                  box-sizing: border-box
+                  user-select: text
+                  label.toggle-row.toggle-row--switch
+                    display: flex
+                    box-sizing: border-box
+                    min-height: 48px
+                    padding-top: 8px
+                    padding-bottom: 8px
+                    align-items: center
+                    row-gap: 12px
+                    column-gap: 12px
+                    user-select: text
+                    cursor: pointer
+                    span.toggle-row__label
+                      display: block
+                      box-sizing: border-box
+                      flex-grow: 1
+                      flex-basis: 0%
+                      user-select: text
+                      font-size: 14px
+                      font-weight: 500
+                      line-height: 20.58px
+                    span.toggle
+                      display: flex
+                      position: relative
+                      box-sizing: border-box
+                      margin-left: auto
+                      align-items: center
+                      row-gap: 12px
+                      column-gap: 12px
+                      user-select: text
+                      font-size: 14px
+                      font-weight: 500
+                      line-height: 20.58px
+                      input#task-routine
+                        display: block
+                        position: absolute
+                        padding-top: 0px
+                        padding-right: 0px
+                        padding-bottom: 0px
+                        padding-left: 0px
+                        border-top-width: 0px
+                        border-right-width: 0px
+                        border-bottom-width: 0px
+                        border-left-width: 0px
+                        border-top-style: none
+                        border-right-style: none
+                        border-bottom-style: none
+                        border-left-style: none
+                        background-color: rgba(0, 0, 0, 0)
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        flex-shrink: 0
+                        user-select: text
+                        accent-color: rgb(108, 58, 237)
+                      span.toggle__track
+                        display: block
+                        position: relative
+                        box-sizing: border-box
+                        border-top-left-radius: 9999px
+                        border-top-right-radius: 9999px
+                        border-bottom-right-radius: 9999px
+                        border-bottom-left-radius: 9999px
+                        background-color: rgb(136, 132, 124)
+                        flex-shrink: 0
+                        user-select: text
+                        ::after content: ""
+                          display: block
+                          position: absolute
+                          box-sizing: border-box
+                          border-top-left-radius: 9999px
+                          border-top-right-radius: 9999px
+                          border-bottom-right-radius: 9999px
+                          border-bottom-left-radius: 9999px
+                          background-color: rgb(255, 255, 255)
+                          box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px, rgba(255, 255, 255, 0.9) 0px 1px 0px 0px inset, rgba(0, 0, 0, 0.08) 0px -1px 0px 0px inset
+                          user-select: text
+                  p#task-routine-hint.form-hint.form-switch__hint
+                    box-sizing: border-box
+                    margin-top: -4px
+                    margin-bottom: 8px
+                    user-select: text
+                    color: rgb(99, 97, 91)
+                    font-size: 13px
+                    line-height: 19.11px
               div#task-rotation-section.form-group
                 display: none
                 box-sizing: border-box

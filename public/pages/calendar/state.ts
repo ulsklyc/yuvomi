@@ -92,6 +92,7 @@ export interface CalendarTask {
   due_date: string | null;
   due_time: string | null;
   archived_at?: string | null;
+  is_routine?: number | boolean;
   assigned_users?: CalendarPerson[];
 }
 

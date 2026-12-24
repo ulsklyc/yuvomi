@@ -496,6 +496,23 @@
   min-height: 25px;
 }
 
+/* The interval and last completion of a routine (#1713). Its own line, which
+ * may wrap; in the grid layouts below, where the body is `display: contents`,
+ * it takes the third row under title and meta. */
+.task-card__routine {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-2);
+  min-width: 0;
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+.task-card__main .task-card__routine {
+  grid-column: 2 / -1;
+  grid-row: 3;
+}
+
 .task-card__meta > .priority-badge,
 .task-card__meta > .due-date {
   flex-shrink: 0;

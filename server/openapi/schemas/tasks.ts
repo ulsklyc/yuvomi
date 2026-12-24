@@ -58,6 +58,7 @@ const taskInputProperties = {
     description: 'RRULE without the `RRULE:` prefix: `FREQ=DAILY|WEEKLY|MONTHLY|YEARLY`, optional `INTERVAL`, `BYDAY`, for MONTHLY `BYMONTHDAY=-1`, and either `UNTIL` or `COUNT`. A value equal to the stored rule is accepted unchecked on update.',
   },
   recurrence_from_completion: taskFlag('Whether the next occurrence counts from the day of completion.'),
+  is_routine: taskFlag('Whether the task is a routine (#1713): it needs `is_recurring` and a `recurrence_rule` (400 otherwise), is never a subtask, is not sent to a CalDAV list, never counts down and never counts as overdue. A rule that comes round at least once a week moves a missed turn on to the next one; a longer one stays put until done and counts from that day. While it is a routine, the interval decides where the next turn counts from, and `recurrence_from_completion` and `countdown` are stored but not applied. The server fills a missing `due_date` with today and ignores `sync_target`. Omitted on update, it stays; removing the repetition ends it.'),
   points: {
     type: ['number', 'null'],
     description: `Cut to a whole number from 0 to ${TASK_MAX_POINTS} rather than refused; null is 0. A text, a boolean or an empty string answers 400. Omitted on create, a top-level task takes the default of the household (\`default_points\`), a subtask 0.`,
@@ -91,6 +92,17 @@ const tagChange = {
   ],
 };
 
+// Only the two reads attach it (attachLastCompletion, routes/tasks/crud.ts).
+const lastCompletionField = {
+  type: ['object', 'null'],
+  description: 'On a routine: the newest completion of its series the caller may see, or null. Absent on other tasks.',
+  properties: {
+    completed_at: { type: 'string', format: 'date-time' },
+    person_name: { type: ['string', 'null'] },
+    source: { type: ['string', 'null'] },
+  },
+};
+
 export const tasksSchemas = {
   Task: {
     type: 'object',
@@ -114,6 +126,7 @@ export const tasksSchemas = {
     required: [...taskRequired, 'subtask_total', 'subtask_done', 'subtasks', 'document_count'],
     properties: {
       ...taskProperties,
+      last_completion: lastCompletionField,
       subtask_total: { type: 'integer', minimum: 0 },
       subtask_done: { type: 'integer', minimum: 0 },
       subtasks: { type: 'array', items: { $ref: '#/components/schemas/TaskSubtaskSummary' } },
@@ -145,6 +158,7 @@ export const tasksSchemas = {
     required: [...taskRequired, 'subtasks', 'document_count', 'documents'],
     properties: {
       ...taskProperties,
+      last_completion: lastCompletionField,
       subtasks: { type: 'array', items: { $ref: '#/components/schemas/Task' } },
       document_count: DOCUMENT_COUNT_FIELD,
       documents: {

@@ -99,6 +99,9 @@ export async function handleFormSubmit(e: Event, { container = null, onChanged =
   // Das Feld fehlt bei Unteraufgaben und bei bereits gespiegelten Aufgaben - in
   // beiden Fällen soll gar kein Ziel mitgeschickt werden, sonst nähme der Server
   // das Fehlen als "auf lokal zurücksetzen" (#695).
+  // Without the switch (subtask, CalDAV task) the stored choice is left alone.
+  const routineToggle = form.querySelector('#task-routine');
+  if (routineToggle) body.is_routine = routineToggle.checked && rrule.is_recurring ? 1 : 0;
   const syncTargetField = form.querySelector('#task-sync-target');
   if (syncTargetField) body.sync_target = syncTargetField.value;
   const dueTimeRaw = form.due_time?.value || '';
