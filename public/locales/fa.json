@@ -1,5 +1,8 @@
 {
     "common": {
+        "copyAddress": "کپی نشانی",
+        "addressCopied": "نشانی کپی شد",
+        "copyAddressNamed": "کپی نشانی {{address}}",
         "swipeSidesSwapped": "جهت‌های کشیدن جابه‌جا شدند - کنش اصلی اکنون در سمت دیگر است.",
         "apply": "افزودن",
         "datePlaceholderDay": "روز",

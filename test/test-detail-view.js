@@ -403,8 +403,9 @@ test('der Ort öffnet sich als ausdrückliche Aktion in einer Karte, nicht als L
     'nur mit Ort gibt es die Aktion');
   assert.match(fn, /id: 'detail-open-map'/);
   assert.match(fn, /label: t\('calendar\.openInMap'\)/);
-  assert.match(fn, /window\.open\(mapUrl, '_blank', 'noopener'\)/,
-    'neuer Tab ohne Zugriff zurück auf die App - wie der vCard-Export in Kontakte');
+  assert.match(fn, /onClick: \(\) => openInMaps\(location\)/,
+    'geoeffnet wird ueber utils/maps.ts - test:maps-address misst Ziel und Fenster (#2535)');
+  assert.match(fn, /id: 'detail-copy-address'.*onClick: \(\) => copyAddress\(location\)/);
 
   // R10 L6 (A2 P3): die Aktion ist Folgeaktion der Ort-Zeile, nicht dritte
   // Fusszeilen-Aktion - der Fuss blieb sonst dreireihig. Der Wert bleibt
@@ -417,7 +418,7 @@ test('der Ort öffnet sich als ausdrückliche Aktion in einer Karte, nicht als L
   // Die geteilte Zeile kennt die Folgeaktion: ein Knopf (keine Verlinkung des Werts).
   const dv = await detailJs();
   const row = dv.slice(dv.indexOf('export function detailRowEl'), dv.indexOf('function visibilityRow') > 0 ? dv.indexOf('function visibilityRow') : undefined);
-  assert.match(row, /action && typeof action\.onClick === 'function'/);
+  assert.match(row, /typeof entry\.onClick !== 'function'\) continue;/);
   assert.match(row, /btn\.className = 'btn btn--ghost btn--sm detail-row__action'/);
 });
 
@@ -428,14 +429,17 @@ test('die Kartensuche räumt den Ortstext über das ECHTE fmtLocation auf (#1110
   const { fmtLocation } = await import('../public/utils/html.ts');
   assert.equal(fmtLocation('Rathaus\\nMarktplatz 1\\, 12345 Musterstadt'), 'Rathaus, Marktplatz 1, 12345 Musterstadt',
     'eine ICS-escapte, mehrzeilige Adresse wird EINE Suchzeile');
+  assert.equal(fmtLocation('Hof #2 & 3\r\nМосква'), 'Hof #2 & 3, Москва',
+    'echte Zeilenumbrueche (Kontaktadresse) ebenso; #, & und fremde Schrift bleiben');
   assert.equal(fmtLocation('\\n'), '', 'nur ein escapter Umbruch: nichts zu suchen, also keine Aktion');
   assert.equal(fmtLocation(' , ; '), '', 'nur Trenner: ebenso');
 
   // Und eventMapUrl benutzt genau diese Funktion, bevor es kodiert.
   const src = await calendarJs();
   const fn = src.slice(src.indexOf('function eventMapUrl'), src.indexOf('function renderEventDetail'));
-  assert.match(fn, /const query = fmtLocation\(location \?\? ''\)\.trim\(\);/);
-  assert.match(fn, /return query \? `https:\/\/www\.openstreetmap\.org\/search\?query=\$\{encodeURIComponent\(query\)\}` : '';/);
+  assert.match(fn, /return mapsLink\(location\)\?\.href \?\? '';/);
+  const maps = await readFile(new URL('../public/utils/maps.ts', import.meta.url), 'utf8');
+  assert.match(maps, /encodeURIComponent\(fmtLocation\(address \?\? ''\)\.trim\(\)\)/);
 });
 
 test('die Weiterleitung für Haushaltshilfe-Besuche greift vor der Detailansicht', async () => {

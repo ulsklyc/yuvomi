@@ -1,0 +1,123 @@
+/**
+ * Test: open an address in the device's maps app and copy it (#2535)
+ * Run: node --loader ./test/test-browser-loader.mjs --test test/test-maps-address.js
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+const { mapsLink, openInMaps, copyAddress } = await import('../public/utils/maps.ts');
+const { safeUrl, SAFE_URL_FALLBACK } = await import('../public/utils/safe-url.ts');
+
+const ANDROID = { userAgent: 'Mozilla/5.0 (Linux; Android 14; K) AppleWebKit/537.36 Chrome/130.0 Mobile Safari/537.36', platform: 'Linux armv8l', maxTouchPoints: 5 };
+const IPHONE = { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148', platform: 'iPhone', maxTouchPoints: 5 };
+const IPADOS = { userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15', platform: 'MacIntel', maxTouchPoints: 5 };
+const MAC = { ...IPADOS, maxTouchPoints: 0 };
+const WINDOWS_TOUCH = { userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130.0', platform: 'Win32', maxTouchPoints: 10 };
+
+// The browser loader stubs fmtLocation as identity; folding line breaks is
+// measured against the real one in test:detail-view.
+const ADDRESS = 'Hauptstraße 5 & 6, Hof #2?, Москва 東京';
+const QUERY = encodeURIComponent(ADDRESS);
+
+test('Android gets a geo: URI with the address as the query, in the same window', () => {
+  assert.deepEqual(mapsLink(ADDRESS, ANDROID), { href: `geo:0,0?q=${QUERY}`, external: false });
+});
+
+test('iPhone and iPadOS (which reports itself as a Mac) get Apple Maps', () => {
+  for (const device of [IPHONE, IPADOS]) {
+    assert.deepEqual(mapsLink(ADDRESS, device), { href: `https://maps.apple.com/?q=${QUERY}`, external: true });
+  }
+});
+
+test('everything else gets the OpenStreetMap search', () => {
+  for (const device of [MAC, WINDOWS_TOUCH, {}]) {
+    assert.deepEqual(mapsLink(ADDRESS, device), { href: `https://www.openstreetmap.org/search?query=${QUERY}`, external: true });
+  }
+});
+
+test('the encoded address carries no character that could end the query', () => {
+  const query = (/** @type {{ href: string }} */ (mapsLink(ADDRESS, ANDROID))).href.split('?q=')[1];
+  assert.doesNotMatch(query, /[&#?, ]/);
+  assert.equal(decodeURIComponent(query), ADDRESS);
+});
+
+test('no address, no link', () => {
+  for (const empty of [null, undefined, '', '   ']) assert.equal(mapsLink(empty, ANDROID), null);
+});
+
+test('a meeting link is not an address: no maps link, so its token reaches no maps provider', () => {
+  for (const link of ['https://zoom.us/j/1?pwd=secret', 'Teams: https://teams.microsoft.com/l/x', 'www.meet.example/abc', 'zoommtg://zoom.us/join?confno=1']) {
+    assert.equal(mapsLink(link, ANDROID), null, link);
+    assert.equal(mapsLink(link, {}), null, link);
+  }
+});
+
+test('a scheme inside a location stays inside the query of the fixed provider', () => {
+  const href = mapsLink('javascript:alert(1)', {})?.href ?? '';
+  assert.equal(href, 'https://www.openstreetmap.org/search?query=javascript%3Aalert(1)');
+});
+
+test('the URL gate of the templates is not widened for geo:', () => {
+  assert.equal(safeUrl('geo:0,0?q=x'), SAFE_URL_FALLBACK);
+});
+
+/**
+ * @param {{ device?: object, clipboard?: object, execCommand?: () => boolean }} browser
+ * @param {(seen: any) => unknown} run
+ */
+function withBrowser({ device = {}, clipboard, execCommand = () => false }, run) {
+  const saved = ['window', 'document', 'navigator', '__promptModal', '__askOverModal']
+    .map((name) => /** @type {const} */ ([name, Object.getOwnPropertyDescriptor(globalThis, name)]));
+  const seen = { opened: /** @type {unknown[]} */ ([]), toasts: /** @type {unknown[]} */ ([]), prompts: /** @type {unknown[]} */ ([]), location: { href: '' } };
+  const field = { style: {}, focus() {}, select() {}, remove() {} };
+  const set = (/** @type {string} */ name, /** @type {unknown} */ value) => Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+  set('window', {
+    location: seen.location,
+    open: (/** @type {unknown[]} */ ...args) => seen.opened.push(args),
+    yuvomi: { showToast: (/** @type {string} */ message, /** @type {string} */ tone) => seen.toasts.push([message, tone]) },
+  });
+  set('document', { createElement: () => field, body: { appendChild() {} }, activeElement: null, execCommand });
+  set('navigator', { ...device, clipboard });
+  set('__promptModal', (/** @type {unknown[]} */ ...args) => seen.prompts.push(args));
+  set('__askOverModal', (/** @type {() => unknown} */ ask) => ask());
+  return Promise.resolve(run(seen)).finally(() => {
+    for (const [name, descriptor] of saved) {
+      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+      else Reflect.deleteProperty(globalThis, name);
+    }
+  });
+}
+
+test('opening hands geo: to the system and web maps to a new window', async () => {
+  await withBrowser({ device: ANDROID }, (seen) => {
+    openInMaps('Hauptstr. 1');
+    assert.equal(seen.location.href, 'geo:0,0?q=Hauptstr.%201');
+    assert.deepEqual(seen.opened, []);
+  });
+  await withBrowser({ device: IPHONE }, (seen) => {
+    openInMaps('Hauptstr. 1');
+    assert.deepEqual(seen.opened, [['https://maps.apple.com/?q=Hauptstr.%201', '_blank', 'noopener']]);
+    assert.equal(seen.location.href, '');
+  });
+});
+
+test('copying confirms, and a refused or missing clipboard still hands out the address', async () => {
+  const written = /** @type {string[]} */ ([]);
+  await withBrowser({ clipboard: { writeText: async (/** @type {string} */ value) => written.push(value) } }, async (seen) => {
+    await copyAddress('Hauptstr. 1');
+    assert.deepEqual(written, ['Hauptstr. 1']);
+    assert.deepEqual(seen.toasts, [['common.addressCopied', 'success']]);
+  });
+  // Refused clipboard, selection copy works.
+  await withBrowser({ clipboard: { writeText: async () => { throw new Error('denied'); } }, execCommand: () => true }, async (seen) => {
+    await copyAddress('Hauptstr. 1');
+    assert.deepEqual(seen.toasts, [['common.addressCopied', 'success']]);
+    assert.deepEqual(seen.prompts, []);
+  });
+  // Plain HTTP: no clipboard at all, and the selection copy fails too.
+  await withBrowser({}, async (seen) => {
+    await copyAddress('Hauptstr. 1');
+    assert.deepEqual(seen.toasts, []);
+    assert.deepEqual(seen.prompts, [['common.copyAddress', 'Hauptstr. 1']]);
+  });
+});

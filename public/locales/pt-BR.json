@@ -1,5 +1,8 @@
 {
     "common": {
+        "copyAddress": "Copiar endereço",
+        "addressCopied": "Endereço copiado",
+        "copyAddressNamed": "Copiar o endereço {{address}}",
         "swipeSidesSwapped": "As direções de deslize foram trocadas - a ação principal está agora do outro lado.",
         "apply": "Aplicar",
         "datePlaceholderDay": "DD",

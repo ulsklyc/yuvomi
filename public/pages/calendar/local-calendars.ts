@@ -4,7 +4,7 @@
  */
 
 import { api } from '/api.js';
-import { openModal as openSharedModal, closeModal, confirmOverModal, askOverModal, promptModal, reportFieldError, refocusAfterRender, beginModalOpen, dialogInitialFocus } from '/components/modal.js';
+import { openModal as openSharedModal, closeModal, confirmOverModal, askOverModal, reportFieldError, refocusAfterRender, beginModalOpen, dialogInitialFocus } from '/components/modal.js';
 import { t } from '/i18n.js';
 import { esc, REQUIRED_MARK } from '/utils/html.ts';
 import { USER_COLOR_DEFAULT } from '/utils/color.ts';
@@ -13,7 +13,7 @@ import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { rowMenuHtml } from '/utils/row-action.ts';
 import { emptyStateHTML } from '/utils/empty-state.ts';
 import { errorSentence, isAlreadyDeleted, isGone } from '/utils/friendly-error.ts';
-import { overlayHost } from '/utils/overlay-host.ts';
+import { copyText as copyWithFallback } from '/utils/clipboard.ts';
 import { isPermAdmin, moduleAccess } from '/permissions.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { calHooks, state } from './state.ts';
@@ -254,36 +254,8 @@ function localCalendarDeleteChoice(calendar: CalendarLocalCalendar) {
   });
 }
 
-export async function copyText(value: string, toastKey: string) {
-  if (navigator.clipboard?.writeText) {
-    try {
-      await navigator.clipboard.writeText(value);
-      showToast(t(toastKey), 'success');
-      return;
-    } catch { /* Try selection-based copying below. */ }
-  }
-  const input = document.createElement('textarea');
-  input.value = value;
-  input.readOnly = true;
-  input.style.position = 'fixed';
-  input.style.opacity = '0';
-  // Im offenen Dialog, sonst nimmt das Feld keinen Fokus (D7).
-  overlayHost().appendChild(input);
-  const previousFocus = document.activeElement as HTMLElement | null;
-  let copied = false;
-  try {
-    input.focus();
-    input.select();
-    try { copied = Boolean(document.execCommand?.('copy')); } catch { /* Expose the link below. */ }
-  } finally {
-    input.remove();
-    previousFocus?.focus();
-  }
-  if (copied) {
-    showToast(t(toastKey), 'success');
-  } else {
-    await askOverModal(() => promptModal(t('calendar.localCalendarCopyExport'), value));
-  }
+export function copyText(value: string, toastKey: string) {
+  return copyWithFallback(value, toastKey, 'calendar.localCalendarCopyExport');
 }
 
 async function refreshLocalCalendarsPanel(panel: HTMLElement) {

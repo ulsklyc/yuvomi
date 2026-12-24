@@ -1,5 +1,8 @@
 {
     "common": {
+        "copyAddress": "Kopiera adress",
+        "addressCopied": "Adressen kopierad",
+        "copyAddressNamed": "Kopiera adressen {{address}}",
         "swipeSidesSwapped": "Svepriktningarna har bytt plats - huvudåtgärden finns nu på andra sidan.",
         "apply": "Lägg till",
         "datePlaceholderDay": "DD",

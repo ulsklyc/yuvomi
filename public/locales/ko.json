@@ -1,5 +1,8 @@
 {
     "common": {
+        "copyAddress": "주소 복사",
+        "addressCopied": "주소를 복사했습니다",
+        "copyAddressNamed": "주소 {{address}} 복사",
         "swipeSidesSwapped": "스와이프 방향이 서로 바뀌었습니다. 주요 작업이 이제 반대쪽에 있습니다.",
         "apply": "추가",
         "datePlaceholderDay": "DD",

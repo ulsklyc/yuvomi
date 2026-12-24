@@ -2116,6 +2116,7 @@ test('Kontaktzeile: die lesenden Menue-Eintraege kommen an ihrem Ziel an', () =>
   const opened = [];
   const savedOpen = globalThis.window?.open;
   const savedLocation = globalThis.window?.location;
+  const savedNavigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
   globalThis.window = globalThis.window ?? {};
   globalThis.window.open = (...args) => { opened.push(args); return null; };
   const loc = { href: '' };
@@ -2126,12 +2127,17 @@ test('Kontaktzeile: die lesenden Menue-Eintraege kommen an ihrem Ziel an', () =>
     assert.equal(loc.href, 'mailto:praxis@example.org');
     contacts.runContactMenuAction('contact-maps', c);
     assert.deepEqual(opened.at(-1), ['https://www.openstreetmap.org/search?query=Hauptstr.%201', '_blank', 'noopener']);
+    const written = /** @type {string[]} */ ([]);
+    Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { clipboard: { writeText: async (/** @type {string} */ v) => written.push(v) } } });
+    assert.equal(contacts.runContactMenuAction('contact-copy-address', c), true, 'Kopieren ist reines Lesen (#2535)');
+    assert.deepEqual(written, ['Hauptstr. 1']);
     contacts.runContactMenuAction('contact-export', c);
     assert.deepEqual(opened.at(-1), ['/api/v1/contacts/4/vcard', '_blank', 'noopener']);
     assert.equal(contacts.runContactMenuAction('delete', c), false, 'Loeschen bleibt beim Schreib-Zweig der Liste');
   } finally {
     globalThis.window.open = savedOpen;
     globalThis.window.location = savedLocation;
+    Object.defineProperty(globalThis, 'navigator', /** @type {PropertyDescriptor} */ (savedNavigator));
   }
 });
 
