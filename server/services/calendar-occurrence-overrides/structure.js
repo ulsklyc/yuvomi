@@ -192,11 +192,11 @@ function insertSeriesRow(database, source) {
     INSERT INTO calendar_events (
       title, description, start_datetime, end_datetime, all_day, location,
       color, icon, assigned_to, created_by, external_source, recurrence_rule,
-      visibility, countdown, attachment_name, attachment_mime, attachment_size,
+      visibility, countdown, is_marker, attachment_name, attachment_mime, attachment_size,
       attachment_data, attachment_document_id, tzid, target_google_calendar_id,
       target_caldav_account_id, target_caldav_calendar_url,
       target_outlook_account_id, target_outlook_calendar_id, local_calendar_id, series_authored
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'local', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'local', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
   `).run(
     source.title,
     source.description ?? null,
@@ -211,6 +211,7 @@ function insertSeriesRow(database, source) {
     source.recurrence_rule,
     source.visibility ?? 'all',
     source.countdown ? 1 : 0,
+    source.is_marker ? 1 : 0,
     source.attachment_name ?? null,
     source.attachment_mime ?? null,
     source.attachment_size ?? null,
@@ -293,7 +294,7 @@ function refreshReparentedChild(database, child, oldResolved, successor, success
     UPDATE calendar_events
     SET title = ?, description = ?, start_datetime = ?, end_datetime = ?,
         all_day = ?, location = ?, color = ?, icon = ?, assigned_to = ?,
-        visibility = ?, countdown = ?, attachment_name = ?, attachment_mime = ?,
+        visibility = ?, countdown = ?, is_marker = ?, attachment_name = ?, attachment_mime = ?,
         attachment_size = ?, attachment_data = ?, attachment_document_id = ?,
         recurrence_parent_id = ?, overridden_fields = ?
     WHERE id = ?
@@ -309,6 +310,7 @@ function refreshReparentedChild(database, child, oldResolved, successor, success
     orderedFields.includes('assignments') ? child.assigned_to : successor.assigned_to,
     values.visibility ?? 'all',
     values.countdown ? 1 : 0,
+    /** @type {any} */ (values).is_marker ? 1 : 0,
     effectiveAttachment.attachment_name,
     effectiveAttachment.attachment_mime,
     effectiveAttachment.attachment_size,

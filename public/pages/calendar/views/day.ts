@@ -13,6 +13,7 @@ import { DAY_RAIL_DAYS, VIEW_LABELS } from '../constants.ts';
 import { chipAssigneeStack, chipAssigneeTitleSuffix, eventSurfaceStyle } from '../colors.ts';
 import { addDays, eventGlyphsHtml } from '../dates.ts';
 import { eventsOnDay, isAllDayLike } from '../filters-model.ts';
+import { isMarkerEvent } from '../bands.ts';
 import { chronological, clickedTime, eventTimeText, gridTimeText, layoutOverlaps, nowMinutes, timeRangeForEvent } from '../time-text.ts';
 import { bandInsetStyle, bandedEventBox, findScheduleEntryByKey, navigateToWasteOccurrence, openScheduleEntryDetailModal, renderScheduleChip, renderScheduleTimeBlock, renderWasteChip, scheduleBandLanes, scheduleBlockTimeRange, scheduleBlocksOnDay, scheduleEntriesOnDay, scheduleHasTimes, scheduleIsFullDayShift, wasteOccurrencesOnDay } from '../overlays.ts';
 import { dayGroup, dayGroupIsEmpty, eventForChip, holidaysOnDay, occurrenceAttr, renderTaskChip, tasksOnDay } from '../day-items.ts';
@@ -27,8 +28,8 @@ import { dayEmptyHintText, handleGridKeydown, layoutScheduleBlocks, renderAllDay
 
 export function renderDayView(container: HTMLElement) {
   const dayEvs: CalendarEvent[] = eventsOnDay(state.cursor!);
-  const allday  = dayEvs.filter(isAllDayLike);
-  const timed   = dayEvs.filter((e) => !isAllDayLike(e));
+  const allday  = dayEvs.filter((e) => isAllDayLike(e) || isMarkerEvent(e));
+  const timed   = dayEvs.filter((e) => !isAllDayLike(e) && !isMarkerEvent(e));
   const layout = layoutOverlaps(timed, state.cursor!);
   const schedule: CalendarScheduleEntry[] = scheduleEntriesOnDay(state.cursor!);
   const scheduleChips = state.scheduleDisplay === 'compact' ? schedule : schedule.filter((entry) => !scheduleHasTimes(entry) || scheduleIsFullDayShift(entry));

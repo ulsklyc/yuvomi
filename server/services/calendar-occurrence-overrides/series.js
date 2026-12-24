@@ -243,7 +243,7 @@ function refreshInheritedChild(database, child, oldResolved, updatedMaster, tz, 
     UPDATE calendar_events
     SET title = ?, description = ?, start_datetime = ?, end_datetime = ?,
         all_day = ?, location = ?, color = ?, icon = ?, assigned_to = ?,
-        visibility = ?, countdown = ?, attachment_name = ?, attachment_mime = ?,
+        visibility = ?, countdown = ?, is_marker = ?, attachment_name = ?, attachment_mime = ?,
         attachment_size = ?, attachment_data = ?, attachment_document_id = ?
     WHERE id = ?
   `).run(
@@ -258,6 +258,7 @@ function refreshInheritedChild(database, child, oldResolved, updatedMaster, tz, 
     ownsAssignments ? child.assigned_to : (updatedMaster.assigned_to ?? null),
     values.visibility ?? 'all',
     values.countdown ? 1 : 0,
+    /** @type {any} */ (values).is_marker ? 1 : 0,
     effectiveAttachment.attachment_name,
     effectiveAttachment.attachment_mime,
     effectiveAttachment.attachment_size,

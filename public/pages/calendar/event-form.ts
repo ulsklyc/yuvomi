@@ -40,6 +40,7 @@ export interface CalendarEventDetail extends CalendarEvent {
   visibility?: 'all' | 'assignees' | 'private' | null;
   tzid?: string | null;
   countdown?: boolean | 0 | 1;
+  is_marker?: boolean | 0 | 1;
   user_modified?: 0 | 1;
   creator_name?: string | null;
   assigned_name?: string | null;
@@ -580,6 +581,7 @@ export function eventAdvancedTopics({ visibilityOffered = true, attachment = tru
     t('calendar.descriptionLabel'),
     visibilityOffered ? t('common.visibility.label') : null,
     t('dashboard.countdownTitle'),
+    t('calendar.markerLabel'),
     t('calendar.colorLabel'),
     t('calendar.iconLabel'),
     t('calendar.syncTargetLabel'),
@@ -632,6 +634,7 @@ export function buildEventModalContent({ mode, event, date, reminder = null, tim
     Boolean(event.description?.trim())
     || (visibilityOffered && visibility !== 'all')
     || !!event.countdown
+    || !!event.is_marker
     || hasAttachment(event)
     || event.attachment_locked === true
   );
@@ -681,6 +684,13 @@ export function buildEventModalContent({ mode, event, date, reminder = null, tim
       ${formSwitchRowHtml({
         label: t('calendar.countdownToggle'), checked: Boolean(isEdit && event.countdown),
         hint: t('calendar.countdownHint'), hintId: 'modal-countdown-hint', attrs: { id: 'modal-countdown' },
+      })}
+    </div>
+
+    <div class="form-group">
+      ${formSwitchRowHtml({
+        label: t('calendar.markerToggle'), checked: Boolean(isEdit && event.is_marker),
+        hint: t('calendar.markerHint'), hintId: 'modal-marker-hint', attrs: { id: 'modal-marker' },
       })}
     </div>
 

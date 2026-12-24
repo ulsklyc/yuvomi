@@ -7703,6 +7703,88 @@ test('R24 S13: der klebende Wochentitel deckt die Zeitzeile, die unter ihm durch
   assert(/background:\s*inherit/.test(/** @type {NonNullable<typeof rule>} */ (rule).body), 'ohne Flaeche laeuft die Zeitzeile durch den Titel');
 });
 
+test('Marker-Termine (#2501): eigene Spur, zaehlen nicht in +N, duenne Linie am Telefon und in der Woche', () => {
+  const days = bandDays('2026-10-26');
+  /** @param {number} id @param {string} start @param {string} end @param {Record<string, unknown>} [extra] */
+  const mk = (id, start, end, extra = {}) => /** @type {CalendarEvent} */ (/** @type {unknown} */ (bandEvent(id, start, end, extra)));
+  const marker = mk(901, '2026-10-27', '2026-10-29', { is_marker: 1, title: 'Urlaub' });
+  const normal = mk(902, '2026-10-27', '2026-10-29', { is_marker: 0, title: 'Tagung' });
+  const singleMarker = mk(903, '2026-10-28', '2026-10-28', { is_marker: 1, title: 'Werkstatt' });
+  /** @param {string} day */
+  const byDay = (day) => [marker, normal, singleMarker].filter((ev) => ev.start_datetime.slice(0, 10) <= day
+    && calendarHelpers.eventEndDate(ev) >= day);
+
+  const regular = calendarHelpers.bandSegments(days, byDay);
+  assert(regular.bands.length === 1 && regular.bands[0].ev.id === 902,
+    `normal bandSegments must exclude marker events: ${regular.bands.map((b) => b.ev.id)}`);
+
+  const markers = calendarHelpers.markerBandSegments(days, byDay);
+  assert(markers.bands.length === 2, `expected 2 marker bands, got ${markers.bands.length}`);
+  assert(markers.laneCount === 2, `overlapping markers need 2 lanes: ${markers.laneCount}`);
+
+  const markersHtml = calendarHelpers.monthMarkersHtml(markers, days.map(() => true));
+  assert(markersHtml.includes('cal-marker-band'), 'monthMarkersHtml must render .cal-marker-band');
+  assert(markersHtml.includes('data-id="901"') && markersHtml.includes('Urlaub'),
+    'marker band must carry event id and accessible title');
+
+  const prevEvents = calendarHelpers.state.events;
+  try {
+    calendarHelpers.state.events = [marker, normal];
+    const desktopCell = calendarHelpers.renderMonthDay('2026-10-28', true, {
+      band: { depth: regular.depth[2], events: regular.events },
+      markers: { depth: markers.depth[2], events: markers.events },
+    });
+    assert(/data-total="1"/.test(desktopCell), `marker must not count toward +N total: ${desktopCell}`);
+    assert(desktopCell.includes('month-day__marker-lanes'), 'desktop cell must reserve marker lanes');
+    assert(desktopCell.includes('Urlaub'), 'screen reader label must still announce marker event');
+
+    const phoneCell = calendarHelpers.renderMonthDay('2026-10-28', true, {
+      split: true,
+      markers: { depth: markers.depth[2], events: markers.events },
+    });
+    assert(/data-total="1"/.test(phoneCell), `phone marker must not count toward +N total: ${phoneCell}`);
+    assert(phoneCell.includes('month-day__markers') && phoneCell.includes('month-day__marker-line'),
+      'phone cell must render slim marker line');
+  } finally {
+    calendarHelpers.state.events = prevEvents;
+  }
+
+  const weekBandHtml = calendarHelpers.renderWeekBand(markers.bands[0], { marker: true });
+  assert(weekBandHtml.includes('allday-event--marker'), 'week marker band must use allday-event--marker');
+
+  const alldayHtml = calendarHelpers.renderAllDayEvent(singleMarker, '2026-10-28');
+  assert(alldayHtml.includes('allday-event--marker'), 'single-day marker in all-day row must use allday-event--marker');
+
+  const editMarker = /** @type {any} */ ({ ...EDIT_BASE, is_marker: 1 });
+  const dlg = renderEventDialog({ mode: 'edit', event: editMarker });
+  assert(dlg.html.includes('id="modal-marker"'), 'event form must include #modal-marker switch');
+  const adv = /** @type {any} */ (dlg.advanced);
+  assert(adv && adv.opts.open === true, 'editing a marker event must open advanced section');
+  assert(adv && adv.opts.hint.includes('calendar.markerLabel'), 'advanced hint must list markerLabel');
+
+  const detailHtml = calendarHelpers.renderEventDetail(editMarker, []);
+  assert(detailHtml.some((r) => r && r.label === 'calendar.markerLabel' && r.value === 'calendar.markerDetail'),
+    'event detail must include marker row when is_marker is set');
+});
+
+test('Marker-Termine (#2501): jede Zelle mit Baendern haelt alle Markerspuren ihrer Zeile frei', () => {
+  // Die Baenderschicht beginnt unter ALLEN Markerspuren der Woche (--marker-lanes
+  // an der Zeile). Haelt eine Zelle nur die eigenen frei, liegen ihre Chips
+  // unter dem Band.
+  const mk = (/** @type {number} */ id, /** @type {string} */ start, /** @type {string} */ end, extra = {}) => bandEvent(id, start, end, extra);
+  withMonthState({ events: [
+    mk(911, '2026-09-21', '2026-09-22', { is_marker: 1 }),
+    mk(912, '2026-09-23', '2026-09-25', { is_marker: 0 }),
+  ] }, () => {
+    const container = fakeContainer();
+    calendarHelpers.renderMonthView(/** @type {HTMLElement} */ (/** @type {unknown} */ (container)));
+    const cell = container.html.split('data-date="2026-09-23"')[1].split('data-date="2026-09-24"')[0];
+    assert(cell.includes('class="month-day__lanes"'), 'die Zelle traegt ein Band');
+    assert(/class="month-day__marker-lanes" style="--marker-lanes:1"/.test(cell),
+      `die Zelle muss die Markerspur der Zeile freihalten: ${cell}`);
+  });
+});
+
 // --------------------------------------------------------
 // Ergebnis
 // --------------------------------------------------------

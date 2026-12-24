@@ -13,7 +13,7 @@ import { DAY_NAMES_SHORT, MOBILE_MEDIA_QUERY } from '../constants.ts';
 import { addDays, dayHeadingText, mobileWeekDays, startOfWeekOf } from '../dates.ts';
 import { eventsOnDay, isAllDayLike } from '../filters-model.ts';
 import { chronological, clickedTime, layoutOverlaps, nowMinutes, timeRangeForEvent } from '../time-text.ts';
-import { bandSegments } from '../bands.ts';
+import { bandSegments, isMarkerEvent, markerBandSegments } from '../bands.ts';
 import { findScheduleEntryByKey, navigateToWasteOccurrence, openScheduleEntryDetailModal, renderScheduleChip, renderScheduleTimeBlock, renderWasteChip, scheduleBandLanes, scheduleBlockTimeRange, scheduleBlocksOnDay, scheduleEntriesOnDay, scheduleHasTimes, scheduleIsFullDayShift, wasteOccurrencesOnDay } from '../overlays.ts';
 import { eventForChip, holidaysOnDay, renderTaskChip, tasksOnDay } from '../day-items.ts';
 import { openTaskFromCalendar } from '../data.ts';
@@ -39,11 +39,12 @@ export function renderWeekView(container: HTMLElement) {
   // Mehrtaegige Termine laufen als EIN Band ueber ihre Spalten (bandSegments),
   // die Zellen darunter tragen nur noch, was an einem Tag steht.
   const band = bandSegments(days);
+  const markers = markerBandSegments(days);
   const alldayEvs: CalendarEvent[][] = days.map((d) =>
-    eventsOnDay(d).filter((ev: CalendarEvent) => isAllDayLike(ev) && !band.events.has(ev))
+    eventsOnDay(d).filter((ev: CalendarEvent) => isAllDayLike(ev) && !band.events.has(ev) && !markers.events.has(ev))
   );
   const timedEvs: CalendarEvent[][] = days.map((d) =>
-    eventsOnDay(d).filter((e: CalendarEvent) => !isAllDayLike(e))
+    eventsOnDay(d).filter((e: CalendarEvent) => !isAllDayLike(e) && !isMarkerEvent(e))
   );
   const layouts = timedEvs.map((events, i) => layoutOverlaps(events, days[i]));
   const schedule = days.map((d) => scheduleEntriesOnDay(d));
@@ -71,6 +72,7 @@ export function renderWeekView(container: HTMLElement) {
   const alldayOpen = alldayFolds && state.alldayExpanded;
   const bandsFolded = alldayFolds && !alldayOpen;
   const laneCount = bandsFolded ? 0 : band.laneCount;
+  const markerLaneCount = markers.laneCount;
   const alldayMore = (n: number) => (alldayFolds && n > 1
     ? `<button type="button" class="allday-more" data-allday-toggle aria-expanded="${alldayOpen}"
          aria-label="${esc(t('calendar.moreEvents', { count: n - 1 }))}">+${n - 1}</button>`
@@ -101,12 +103,13 @@ export function renderWeekView(container: HTMLElement) {
         }).join('')}
       </div>
       <!-- Ganztägige Ereignisse -->
-      <div class="allday-row allday-row--week${alldayFolds ? ' allday-row--fold' : ''}${alldayOpen ? ' is-expanded' : ''}" style="display:grid;grid-template-columns:var(--cal-gutter-width) repeat(${colCount},1fr);grid-template-rows:repeat(${laneCount + 1},auto);">
+      <div class="allday-row allday-row--week${alldayFolds ? ' allday-row--fold' : ''}${alldayOpen ? ' is-expanded' : ''}" style="display:grid;grid-template-columns:var(--cal-gutter-width) repeat(${colCount},1fr);grid-template-rows:repeat(${markerLaneCount + laneCount + 1},auto);">
         ${alldayLabel}
         ${days.map((d, i) => `<div class="allday-col" style="grid-column:${i + 2};grid-row:1 / -1" aria-hidden="true"></div>`).join('')}
-        ${bandsFolded ? '' : band.bands.map(renderWeekBand).join('')}
+        ${markers.bands.map((seg) => renderWeekBand(seg, { marker: true })).join('')}
+        ${bandsFolded ? '' : band.bands.map((seg) => renderWeekBand(seg, { rowOffset: markerLaneCount })).join('')}
         ${days.map((d, i) => `
-          <div class="allday-cell" style="grid-column:${i + 2};grid-row:${laneCount + 1}">
+          <div class="allday-cell" style="grid-column:${i + 2};grid-row:${markerLaneCount + laneCount + 1}">
             ${holidaysOnDay(d).map((h) => `
               <div class="allday-holiday" style="--holi-color:${esc(h.color)};--holi-ink:${esc(getReadableTextColor(h.color))}" title="${esc(h.name)}">
                 <span>${esc(h.name)}</span>

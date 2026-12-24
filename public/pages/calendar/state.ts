@@ -48,6 +48,7 @@ export interface CalendarEvent {
   start_datetime: string;
   end_datetime: string | null;
   all_day: 0 | 1;
+  is_marker?: boolean | 0 | 1;
   icon?: string;
   color?: string | null;
   cal_color?: string | null;

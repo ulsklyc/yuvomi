@@ -13,7 +13,7 @@ import { DAY_NAMES_LONG, DAY_NAMES_SHORT } from '../constants.ts';
 import { chipAssigneeTitleSuffix, eventSurfaceStyle } from '../colors.ts';
 import { addDays, dayHeadingText, eventGlyphsHtml, isMonthSplit, isProviderCancelled, monthDayTapAction, monthGridSpan } from '../dates.ts';
 import { eventLocalCalendarDisplayName, eventsOnDay } from '../filters-model.ts';
-import { bandClasses, bandContinuationHtml, bandSegments, bandSpokenWhen, multiDayPositionText } from '../bands.ts';
+import { bandClasses, bandContinuationHtml, bandSegments, bandSpokenWhen, markerBandSegments, multiDayPositionText } from '../bands.ts';
 import { monthShiftMarksHtml, navigateToWasteOccurrence, renderWasteChip, scheduleEntriesOnDay, scheduleEntryLabel, wasteOccurrencesOnDay } from '../overlays.ts';
 import { eventForChip, holidaysOnDay, occurrenceAttr, renderTaskChip, tasksOnDay } from '../day-items.ts';
 import { openTaskFromCalendar, reloadForView } from '../data.ts';
@@ -78,16 +78,28 @@ export function renderMonthView(container: HTMLElement) {
           const week = days.slice(w * 7, w * 7 + 7);
           // Baender nur am Desktop: am Telefon sagt der Punkt je Tag „hier ist
           // etwas", und die Tagesliste darunter nennt „Tag 2 von 3".
-          const band = split ? null : bandSegments(week.map((d) => d.date));
+          const weekDates = week.map((d) => d.date);
+          const band = split ? null : bandSegments(weekDates);
+          const markers = markerBandSegments(weekDates);
+          const rowClasses = [
+            'month-grid__row',
+            band?.laneCount ? 'month-grid__row--bands' : '',
+            !split && markers.laneCount ? 'month-grid__row--markers' : '',
+          ].filter(Boolean).join(' ');
+          const rowStyle = !split && markers.laneCount ? ` style="--marker-lanes:${markers.laneCount}"` : '';
           return `
-        <div class="month-grid__row${band?.laneCount ? ' month-grid__row--bands' : ''}" role="row">
+        <div class="${rowClasses}"${rowStyle} role="row">
           ${week.map(({ date, inMonth }, i) => renderMonthDay(date, inMonth, {
             selected: split && date === state.cursor,
             selWeek:  split && w === selWeek,
             split,
             focusable: date === focusDate,
             band: band ? { depth: band.depth[i], events: band.events } : null,
+            // Unter einem Band zaehlen die Spuren der ZEILE: die Baenderschicht
+            // beginnt unter allen Markerspuren der Woche, nicht nur denen des Tages.
+            markers: { depth: band?.depth[i] ? markers.laneCount : markers.depth[i], events: markers.events },
           })).join('')}
+          ${!split && markers.laneCount ? monthMarkersHtml(markers, week.map((d) => d.inMonth)) : ''}
           ${band?.laneCount ? monthBandsHtml(band, week.map((d) => d.inMonth)) : ''}
         </div>`;
         }).join('')}
@@ -100,7 +112,7 @@ export function renderMonthView(container: HTMLElement) {
   grid.addEventListener('click', (e) => {
     // Ein Band liegt UEBER den Zellen (`.month-bands`), nicht in einer: es
     // oeffnet seinen Termin, wie ein Chip in der Zelle.
-    const bandEl = (e.target as Element).closest<HTMLElement>('.month-bands .cal-band');
+    const bandEl = (e.target as Element).closest<HTMLElement>('.month-bands .cal-band, .month-markers .cal-marker-band');
     if (bandEl) {
       const ev = eventForChip(bandEl);
       if (ev) openEventDetail(ev, bandEl);
@@ -317,18 +329,36 @@ export function monthDayClasses(date: string, inMonth: boolean, todayKey: string
  * Band, und calendar.css toent genau diese Spalten wie die Chips der
  * Nachbarzelle zurueck - ueber die Flaeche, nie ueber den Text.
  */
-export function monthBandsHtml({ bands }: { bands: GridBandSegment[] }, inMonth: boolean[] = []) {
+function outsideSpan(first: number, last: number, inMonth: boolean[]) {
   const outside = (col: number) => inMonth[col] === false;
+  const span = last - first + 1;
+  let outStart = 0;
+  while (outStart < span && outside(first + outStart)) outStart++;
+  let outEnd = 0;
+  while (outEnd < span - outStart && outside(last - outEnd)) outEnd++;
+  return { span, outStart, outEnd, out: outStart > 0 || outEnd > 0 };
+}
+
+export function monthMarkersHtml({ bands }: { bands: GridBandSegment[] }, inMonth: boolean[] = []) {
+  return `<div class="month-markers" aria-hidden="true">${bands.map((band) => {
+    const { ev, first, last, lane } = band;
+    const title = [ev.title, bandSpokenWhen(ev), eventLocalCalendarDisplayName(ev)].filter(Boolean).map((part) => esc(part)).join(' · ')
+      + chipAssigneeTitleSuffix(ev);
+    const { span, outStart, outEnd, out } = outsideSpan(first, last, inMonth);
+    const classes = bandClasses('cal-marker-band', band) + (out ? ' cal-band--outside' : '');
+    return `<div class="${classes}" data-id="${ev.id}" data-start="${esc(band.startKey)}" data-end="${esc(band.endKey)}"
+         data-lane="${lane}" data-first="${first}" data-last="${last}"${occurrenceAttr(ev)}
+         style="grid-column:${first + 1} / span ${span};grid-row:${lane + 1};${out ? `--band-span:${span};--band-out-start:${outStart};--band-out-end:${outEnd};` : ''}${eventSurfaceStyle(ev)}"
+         title="${title}"></div>`;
+  }).join('')}</div>`;
+}
+
+export function monthBandsHtml({ bands }: { bands: GridBandSegment[] }, inMonth: boolean[] = []) {
   return `<div class="month-bands" aria-hidden="true">${bands.map((band) => {
     const { ev, first, last, lane, continuesBefore, continuesAfter } = band;
     const title = [ev.title, bandSpokenWhen(ev), eventLocalCalendarDisplayName(ev)].filter(Boolean).map((part) => esc(part)).join(' · ')
       + chipAssigneeTitleSuffix(ev);
-    const span = last - first + 1;
-    let outStart = 0;
-    while (outStart < span && outside(first + outStart)) outStart++;
-    let outEnd = 0;
-    while (outEnd < span - outStart && outside(last - outEnd)) outEnd++;
-    const out = outStart > 0 || outEnd > 0;
+    const { span, outStart, outEnd, out } = outsideSpan(first, last, inMonth);
     const classes = bandClasses('month-day__event', band) + (out ? ' cal-band--outside' : '');
     return `<div class="${classes}" data-id="${ev.id}" data-start="${esc(band.startKey)}" data-end="${esc(band.endKey)}"
          data-lane="${lane}" data-first="${first}" data-last="${last}"${occurrenceAttr(ev)}
@@ -337,12 +367,14 @@ export function monthBandsHtml({ bands }: { bands: GridBandSegment[] }, inMonth:
   }).join('')}</div>`;
 }
 
-export function renderMonthDay(date: string, inMonth: boolean, { selected = false, selWeek = false, split = false, focusable = false, band = null }: { selected?: boolean; selWeek?: boolean; split?: boolean; focusable?: boolean; band?: { depth: number; events: Set<CalendarEvent> } | null } = {}) {
+export function renderMonthDay(date: string, inMonth: boolean, { selected = false, selWeek = false, split = false, focusable = false, band = null, markers = null }: { selected?: boolean; selWeek?: boolean; split?: boolean; focusable?: boolean; band?: { depth: number; events: Set<CalendarEvent> } | null; markers?: { depth: number; events: Set<CalendarEvent> } | null } = {}) {
   const evs: CalendarEvent[] = eventsOnDay(date);
+  const markerEvs = markers ? evs.filter((ev) => markers.events.has(ev)) : [];
+  const nonMarkerEvs = markers ? evs.filter((ev) => !markers.events.has(ev)) : evs;
   // Mehrtaegige Termine stehen als Band ueber der Zeile (monthBandsHtml), nicht
   // als Chip in jeder ihrer Zellen. Gezaehlt (data-total) und genannt
   // (aria-label) werden sie hier weiter - die Zelle traegt den Tab-Stopp.
-  const chipEvs  = band ? evs.filter((ev) => !band.events.has(ev)) : evs;
+  const chipEvs = band ? nonMarkerEvs.filter((ev) => !band.events.has(ev)) : nonMarkerEvs;
   const dayTasks: CalendarTask[] = tasksOnDay(date);
   const dayHols: CalendarHoliday[] = holidaysOnDay(date);
   const daySchedule: CalendarScheduleEntry[] = scheduleEntriesOnDay(date);
@@ -366,7 +398,13 @@ export function renderMonthDay(date: string, inMonth: boolean, { selected = fals
   // Die Schichten zaehlen fuer den Namen der Zelle, nicht fuer „+N weitere":
   // sie stehen als Streifen am Kopf, nicht als Zeile (D5, monthShiftMarksHtml).
   const labelTotal = dayHols.length + daySchedule.length + dayWaste.length + evs.length + dayTasks.length;
-  const total     = labelTotal - daySchedule.length;
+  const total = dayHols.length + dayWaste.length + nonMarkerEvs.length + dayTasks.length;
+  const markerStripHtml = split && markerEvs.length
+    ? `<div class="month-day__markers" aria-hidden="true">${markerEvs.map((ev) => `<span class="month-day__marker-line" style="${eventSurfaceStyle(ev)}"></span>`).join('')}</div>`
+    : '';
+  const markerLanesHtml = !split && markers?.depth
+    ? `<div class="month-day__marker-lanes" style="--marker-lanes:${markers.depth}"></div>`
+    : '';
   const holShown  = dayHols.slice(0, MONTH_DAY_MAX_CHIPS);
   const evShown   = chipEvs.slice(0, Math.max(0, MONTH_DAY_MAX_CHIPS - holShown.length));
   const taskShown = dayTasks.slice(0, Math.max(0, MONTH_DAY_MAX_CHIPS - holShown.length - evShown.length));
@@ -415,6 +453,8 @@ export function renderMonthDay(date: string, inMonth: boolean, { selected = fals
       <div class="month-day__visual" aria-hidden="true">
       <div class="month-day__number">${new Date(date + 'T00:00:00').getDate()}</div>
       ${scheduleHtml}
+      ${markerStripHtml}
+      ${markerLanesHtml}
       ${band?.depth ? `<div class="month-day__lanes" style="--lanes:${band.depth}"></div>` : ''}
       ${holHtml}
       ${wasteHtml}
