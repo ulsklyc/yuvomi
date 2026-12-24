@@ -324,6 +324,25 @@ test('fetchHtmlPage refuses DNS resolving to private IP or IPv4-mapped IPv6', as
   );
 });
 
+test('a name that resolves to any internal address is refused: IPv4, IPv6, mapped, link-local, metadata', async () => {
+  const answers = [
+    '127.0.0.1', '10.1.2.3', '172.31.0.1', '192.168.1.1', '100.100.100.200', '169.254.169.254', '0.0.0.0',
+    '::1', '::', 'fe80::1', 'fd00:ec2::254', 'fc00::1', '::ffff:127.0.0.1', '::ffff:a9fe:a9fe', '64:ff9b::a9fe:a9fe',
+  ];
+  for (const address of answers) {
+    const family = address.includes(':') ? 6 : 4;
+    // Behind a public address as well: one internal answer is enough.
+    const dns = (/** @type {any} */ _host, /** @type {any} */ _opts, /** @type {any} */ cb) => cb(null, [
+      { address: '93.184.216.34', family: 4 }, { address, family },
+    ]);
+    await assert.rejects(
+      () => fetchHtmlPage('http://public-name.example/recipe', { lookup: dns }),
+      (/** @type {any} */ err) => err instanceof RecipeUrlImportError && err.reason === 'recipes_import_blocked',
+      `DNS answer ${address}`,
+    );
+  }
+});
+
 // ---------------------------------------------------------------------------
 // Local HTTP fixture server tests (redirects, limits, charset, image fetch)
 // ---------------------------------------------------------------------------

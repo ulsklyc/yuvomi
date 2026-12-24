@@ -515,3 +515,31 @@ test('scheitert der Aufbau vor dem Zeichnen, raeumen auch die Harnesses auf, die
   await assert.rejects(withContacts({ preset: { get query() { throw new Error('broken'); } } }, () => assert.fail('laeuft')), /broken/);
   assert.deepEqual(hooksNow().map((v, i) => v === before[i]), HOOKS.map(() => true), 'contacts');
 });
+
+// ── Import von einer Webseite (#1890) ──────────────────────────────────────
+
+test('#1890: importierter Text steht als Text im Formular, nie als Markup', async () => {
+  const hostile = '"><img src=x onerror=alert(1)>';
+  const answers = {
+    'POST /recipes/from-url': () => ({ data: {
+      title: hostile,
+      preparation: hostile,
+      notes: null,
+      recipe_url: 'https://example.com/r',
+      ingredients: [{ name: hostile, quantity: null, category: 'Sonstiges' }],
+      image_data: null,
+      duplicate: { id: 1, title: hostile },
+    } }),
+  };
+  await withRecipes({ answers }, async ({ openDialog, tap }) => {
+    const { openRecipeModal } = await import('../public/pages/recipes/dialogs/recipe-form.ts');
+    openRecipeModal('create');
+    const { panel } = await openDialog();
+    at(panel, '#recipe-import-url').value = 'https://example.com/r';
+    await tap('#recipe-import-btn', panel);
+    assert.equal(at(panel, '#recipe-title').value, hostile);
+    assert.equal(at(panel, '.ingredient-row__name').value, hostile);
+    assert.ok(at(panel, '#recipe-import-duplicate').textContent.includes(hostile));
+    assert.equal(all(panel, 'img[onerror]').length, 0);
+  });
+});

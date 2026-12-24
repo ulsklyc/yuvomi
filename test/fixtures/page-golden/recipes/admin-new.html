@@ -754,6 +754,23 @@
       </div>
     </div>
     <div class="modal-panel__body">
+      <div class="form-group recipe-import-group">
+        <label class="form-label" for="recipe-import-url">
+          Von URL importieren
+        </label>
+        <div class="recipe-import-row">
+          <input :value class="form-input" id="recipe-import-url" placeholder="https://…" type="url">
+          <button class="btn btn--secondary" id="recipe-import-btn" type="button">
+            Importieren
+          </button>
+        </div>
+        <p aria-live="polite" class="form-hint" hidden id="recipe-import-status" role="status">
+        </p>
+        <p class="form-error" hidden id="recipe-import-error" role="alert">
+        </p>
+        <p class="form-hint form-hint--warning" hidden id="recipe-import-duplicate" role="status">
+        </p>
+      </div>
       <div class="form-group">
         <label class="form-label" for="recipe-title">
           Name
