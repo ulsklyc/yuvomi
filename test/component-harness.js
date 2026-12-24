@@ -136,7 +136,7 @@ async function openBarePage(harness, { locale, device, signedIn, frozenNow, ownW
   await page.setViewport(DEVICES[device]);
   await page.emulateTimezone('Europe/Berlin');
   await page.setRequestInterception(true);
-  /** Answers instead of the server, keyed `METHOD pathname`; `script`: the body is a module; `held`: waits in the list. @type {Map<string, { status: number, body: unknown, script?: boolean, held?: import('puppeteer').HTTPRequest[] }>} */
+  /** Answers instead of the server, keyed `METHOD pathname`; `script`: the body is a module; `type`: the body is text of this content type; `held`: waits in the list. @type {Map<string, { status: number, body: unknown, script?: boolean, type?: string, held?: import('puppeteer').HTTPRequest[] }>} */
   const stubs = new Map();
   page.on('request', (req) => {
     const path = new URL(req.url()).pathname;
@@ -148,7 +148,8 @@ async function openBarePage(harness, { locale, device, signedIn, frozenNow, ownW
       return;
     }
     if (stubbed) {
-      if (stubbed.script) req.respond({ status: stubbed.status, contentType: 'text/javascript', body: String(stubbed.body) });
+      if (stubbed.type) req.respond({ status: stubbed.status, contentType: stubbed.type, body: String(stubbed.body) });
+      else if (stubbed.script) req.respond({ status: stubbed.status, contentType: 'text/javascript', body: String(stubbed.body) });
       else req.respond({ status: stubbed.status, contentType: 'application/json', body: JSON.stringify(stubbed.body) });
       return;
     }
@@ -329,6 +330,14 @@ export async function openAppPage(harness, { locale = 'en', device = 'desktop', 
           await Promise.all(held.splice(0).map((req) => req.continue().catch(() => {})));
         },
       };
+    },
+    /**
+     * Serves `source` as the stylesheet at `pathname`, as the server serves the sheet of an
+     * extension module.
+     * @param {string} pathname @param {string} source
+     */
+    stubStyle(pathname, source) {
+      stubs.set(`GET ${pathname}`, { status: 200, body: source, type: 'text/css' });
     },
     /** Errors the page reported since the last `takeErrors()`. */
     takeErrors() {
