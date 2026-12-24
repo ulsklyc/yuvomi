@@ -4,15 +4,15 @@
 
 import { api } from '/api.js';
 import { openModal as openSharedModal, closeModal, captureModalContext, confirmOverModal, reportFieldErrors, refocusAfterRender } from '/components/modal.js';
-import { openDetailView, closeDetailView, withPrimaryEdit } from '/components/detail-view.js';
-import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.js';
+import { openDetailView, closeDetailView, withPrimaryEdit } from '/components/detail-view.ts';
+import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.ts';
 import { t } from '/i18n.js';
 import { html } from 'lit-html';
 import { draw, fieldDefault, foreign } from '/utils/lit-draw.ts';
 import { REQUIRED_MARK } from '/utils/html.ts';
-import { parseAmountInput } from '/utils/money.js';
-import { amountFieldError, amountFieldHtml } from '/utils/amount-field.js';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { parseAmountInput } from '/utils/money.ts';
+import { amountFieldError, amountFieldHtml } from '/utils/amount-field.ts';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { state, budgetMod, budgetHooks } from '../state.ts';
 import { writeTabToUrl } from '../tabs.ts';
 import { readOnly } from '../read-only.ts';
@@ -21,7 +21,7 @@ import { formatAmount } from '../format.ts';
 import { showBudgetError, BUDGET_SAVE_FAILED } from '../refusals.ts';
 import { reloadMonth, loadAccounts, deleteEmptyAccountWithUndo } from '../data.ts';
 import type { BudgetAccount } from '../types.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 /**
  * Der Kontoauszug eines Kontos (Drilldown-Filter in der Buchungsliste). Kommt

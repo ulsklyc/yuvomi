@@ -4,6 +4,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { routerSource } from './page-files.js';
 
 // Browser-Globals für Node-Kontext simulieren
 global.CustomEvent = class CustomEvent {
@@ -371,7 +372,7 @@ test('auth.updateUser holt danach /auth/me, damit othersCanRead in derselben Sit
 // ECHTEN Helfer: was `initials()` nach dem Aufruf liefert.
 
 test('auth.me, login und verifyTwoFactor reichen initialsRoster an den Initialen-Helfer; logout nimmt ihn zurueck', async () => {
-  const { initials, clearInitialsRoster } = await import('../public/utils/initials.js');
+  const { initials, clearInitialsRoster } = await import('../public/utils/initials.ts');
   for (const [name, run] of [
     ['me', () => auth.me()],
     ['login', () => auth.login('linda', 'pw')],
@@ -402,7 +403,7 @@ test('auth.me, login und verifyTwoFactor reichen initialsRoster an den Initialen
 });
 
 test('auth.updateProfile holt danach /auth/me: der eigene neue Name steht sofort im Haushalt', async () => {
-  const { initials, clearInitialsRoster } = await import('../public/utils/initials.js');
+  const { initials, clearInitialsRoster } = await import('../public/utils/initials.ts');
   setup();
   clearInitialsRoster();
   const calls = [];
@@ -538,7 +539,7 @@ test('403 mit einem Grund, der nichts mit dem Token zu tun hat: genau EINE Anfra
         setup();
         const seen = countingFetch(() => mockResponse(403, { error: serverText, code: 403, reason }, headers));
         await assert.rejects(
-          () => (verb === 'delete' ? api.delete('/tasks/1') : api[verb]('/tasks/1', { title: 'x' })),
+          () => (verb === 'delete' ? api.delete('/tasks/1') : /** @type {any} */ (api)[verb]('/tasks/1', { title: 'x' })),
           (err) => err.status === 403 && err.data.reason === reason,
         );
         assert.deepEqual(
@@ -845,32 +846,32 @@ test('jede 403 mit eigener Auskunft traegt ihren reason', () => {
 // ─── #1640: jeder Grund einer Absage ist eingeordnet ────────────────────────
 // Ein `reason` an einer 403 nimmt der Antwort den allgemeinen Satz (oben). Was
 // der Nutzer stattdessen liest, entscheidet sich an genau einer von drei Stellen:
-//   1. REFUSAL_MESSAGES (utils/friendly-error.js): der Satz der App,
+//   1. REFUSAL_MESSAGES (utils/friendly-error.ts): der Satz der App,
 //   2. eine Seite liest den Grund selbst und hat ihren eigenen Satz,
 //   3. noch nichts - der englische Satz des Servers kommt durch.
 // Die dritte Liste ist die offene Rechnung, nicht der Normalfall: ein neuer
 // Grund am Server macht diesen Test rot, bis er in einer der drei steht.
 
-const { REFUSAL_MESSAGES } = await import('../public/utils/friendly-error.js');
+const { REFUSAL_MESSAGES } = await import('../public/utils/friendly-error.ts');
 const publicSource = (rel) => readFileSync(new URL(`../public/${rel}`, import.meta.url), 'utf8');
 
 // Grund -> Datei unter public/, die ihn liest.
 const REASONS_READ_BY_A_PAGE = new Map([
-  ['paperless_personal_token_required', 'components/paperless-folders.js'],
-  ['paperless_dms_forbidden', 'components/paperless-folders.js'],
+  ['paperless_personal_token_required', 'components/paperless-folders.ts'],
+  ['paperless_dms_forbidden', 'components/paperless-folders.ts'],
   ['ATTACHMENT_CHANGE_REFUSED', 'pages/calendar/series-scope.ts'],
   ['ATTACHMENT_UPLOAD_REFUSED', 'pages/calendar/series-scope.ts'],
   // Ein Mitglied loescht einen Kalender, den ein Admin exportiert (#1909): das
   // Mitglied sieht den Abo-Link nicht, die Verwaltung sagt es ihm.
   ['calendar_feed_admin_only', 'pages/calendar/local-calendars.ts'],
-  ['FOLDER_DOCUMENTS_NOT_MANAGEABLE', 'utils/document-folder-delete.js'],
+  ['FOLDER_DOCUMENTS_NOT_MANAGEABLE', 'utils/document-folder-delete.ts'],
   // Die Anmeldeseite zeichnet sich neu, statt ein Formular zu zeigen, das der
   // Server abweist (#847); bis #1909 las sie dafuer den englischen Text.
-  ['password_login_disabled', 'pages/login.js'],
+  ['password_login_disabled', 'pages/login/index.ts'],
   // Gravatar-Import (#1791): GRAVATAR_REASON_KEYS auf der Kontoseite. Einen
   // Gast erreicht der Knopf gar nicht (gravatarAvailable), der Satz steht fuer
   // einen Aufruf, der an der Oberflaeche vorbei kommt.
-  ['not_a_household_member', 'settings/pages/personal-account.js'],
+  ['not_a_household_member', 'settings/pages/personal-account/profile.ts'],
   // Installieren, Loeschen und Einschalten eines Moduls mit einem API-Token:
   // beide Blaetter (Eigenes Modul hinzufuegen, Aktive Module) nehmen den Satz
   // aus dieser Datei.
@@ -916,6 +917,7 @@ const REASONS_WITHOUT_SENTENCE = new Set([
 // Wiederholung oder eine verschwundene macht den Test rot. Was er NICHT prueft:
 // dass `at403` vollstaendig ist - das ist die Zusage dessen, der die Zeile schreibt.
 const REASONS_PASSED_THROUGH = new Map([
+  ['auth/limits.ts: what', { sites: 1, at403: [], why: 'log line of the limit per account only; the answer is a fixed 429 without a reason' }],
   ['auth/routes/passkeys.ts: error.reason', { sites: 1, at403: [], why: 'Passkey audit metadata only; HTTP proof failures return literal passkey_failed at 400, never this log reason' }],
   ['routes/calendar/crud/core.ts: error.code', { sites: 1, at403: [['not_authorized', 'services/calendar-occurrence-overrides/read.js']],
     why: 'sendCalendarOccurrenceError: 403 nur bei not_authorized, sonst 400/404/409' }],
@@ -939,8 +941,7 @@ const REASONS_PASSED_THROUGH = new Map([
   ['db/backup.ts: string', { sites: 1, at403: [], why: 'keine Antwort; Typ des Parameters von restoreError()' }],
   ['routes/tasks/status.ts: actor.reason', { sites: 1, at403: [['acting_person_no_access', 'services/display-acting.js']],
     why: 'displayActingPerson: 400 ohne Grund oder 403 mit diesem' }],
-  ['routes/rewards.js: actor.reason', { sites: 1, at403: [['acting_person_no_access', 'services/display-acting.js']],
-    why: 'displayActingPerson, wie in tasks/status.ts' }],
+  ['routes/rewards.js: actor.reason', { sites: 1, at403: [['acting_person_no_access', 'services/display-acting.js']], why: 'displayActingPerson, wie in tasks/status.ts' }],
   ['routes/health/fasting.js: error.reason', { sites: 1, at403: [
     ['FASTING_CAPABILITY_REQUIRED', 'services/fasting.js'], ['FASTING_SUBJECT_FORBIDDEN', 'services/fasting.js'],
     ['FASTING_ACK_FORBIDDEN', 'services/fasting.js'], ['FASTING_SETTINGS_FORBIDDEN', 'services/fasting.js'],
@@ -1174,7 +1175,7 @@ test('jeder reason, den der Server an einer 403 schickt, ist eingeordnet', () =>
   const unclassified = [...atServer].filter(([reason]) => classified(reason) === 0).map(([reason, file]) => `${file}: ${reason}`);
   assert.deepEqual(
     unclassified, [],
-    'ein reason an einer 403 ohne Einordnung: er braucht einen Satz in REFUSAL_MESSAGES (utils/friendly-error.js), '
+    'ein reason an einer 403 ohne Einordnung: er braucht einen Satz in REFUSAL_MESSAGES (utils/friendly-error.ts), '
     + 'eine Seite, die ihn liest, oder einen Eintrag in REASONS_WITHOUT_SENTENCE',
   );
   const twice = [...atServer.keys()].filter((reason) => classified(reason) > 1);
@@ -1400,8 +1401,7 @@ test('ohne Signal bleibt ein Netzfehler, was er war', async () => {
 });
 
 test('der Sammelhandler im Router zeigt fuer einen Abbruch keinen Fehler-Toast', async () => {
-  const { readFileSync } = await import('node:fs');
-  const router = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
+  const router = routerSource();
   const handler = router.match(/addEventListener\('unhandledrejection', \(e\) => \{([\s\S]*?)\n\}\);/)?.[1];
   assert.ok(handler, 'Handler nicht gefunden');
   // Als PROGRAMM gefahren, nicht nur gelesen: der Rumpf laeuft mit Attrappen.

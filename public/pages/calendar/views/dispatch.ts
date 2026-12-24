@@ -5,8 +5,8 @@
 
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.ts';
-import { dateTimeText } from '/utils/date-format.js';
-import { mountLoadError } from '/utils/empty-state.js';
+import { dateTimeText } from '/utils/date-format.ts';
+import { mountLoadError } from '/utils/empty-state.ts';
 import { calState, state } from '../state.ts';
 import type { CalendarView } from '../state.ts';
 import { VIEWS } from '../constants.ts';
@@ -61,7 +61,7 @@ function updateOfflineNotice() {
  * Fortfuehrung, Monat und Agenda kamen aus dem Nichts. Jetzt folgt die Bewegung
  * der Leiste: wer nach rechts waehlt (Monat -> Woche -> Tag -> Agenda), dem
  * schiebt sich die neue Ansicht von rechts herein, die alte tritt zurueck;
- * nach links umgekehrt (utils/content-swap.js swapRegion, Regeln in
+ * nach links umgekehrt (utils/content-swap.ts swapRegion, Regeln in
  * layout.css). Unter reduzierter Bewegung blenden die Bilder nur. Ohne View
  * Transition bleibt die 8px-Einblende in Schrittrichtung (swapContent).
  * @param {string} from  die Ansicht vor dem Wechsel
@@ -144,7 +144,7 @@ export function renderView() {
  * DER KOPF FOLGT DEM NEUEN SCROLLPORT, NICHT DEM ALTEN.
  *
  * Ob die Titelzeile eingeklappt ist, entscheidet der Kopf-Helfer der Shell
- * (utils/ux.js) an Scroll-Ereignissen. Ein Ansichtswechsel ersetzt den
+ * (utils/collapsing-header.ts) an Scroll-Ereignissen. Ein Ansichtswechsel ersetzt den
  * Scrollport aber, ohne dass einer scrollt: aus der eingeklappten Woche kam
  * man in einen Monat, der oben steht und gar nicht scrollen kann - und der
  * Kopf blieb eingeklappt, bis zum naechsten Ansichtswechsel. Ein

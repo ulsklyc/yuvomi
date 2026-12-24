@@ -1,6 +1,6 @@
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
-import { housekeepingSinceLabel } from '/utils/day-label.js';
+import { housekeepingSinceLabel } from '/utils/day-label.ts';
 import { formatCurrency } from '../format.ts';
 import { TILE_PARTS, emptySpan, tileSpan } from '../tile-grid.ts';
 import { emptyRouteAction, widgetEmpty, widgetHeader } from '../tile-parts.ts';

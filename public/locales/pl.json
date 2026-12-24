@@ -1467,6 +1467,7 @@
         "localCalendarDeleteDetail": "Wydarzenia z tego kalendarza zostaną przeniesione do kalendarza domyślnego, a jego link eksportu przestanie działać.",
         "localCalendarDeleteDetailIcloud": "Wydarzenia z tego kalendarza zostaną przeniesione do kalendarza domyślnego, a następnie przesłane do iCloud przez Apple Calendar. Jego link eksportu przestanie działać.",
         "localCalendarDeleteEventsLabel": "Usuń też wydarzenia",
+        "localCalendarDeleteKeptHint": "Wydarzenia, których nie możesz usunąć, zostaną przeniesione do kalendarza domyślnego.",
         "localCalendarDeleteMoveLabel": "Przenieś je do",
         "localCalendarDeleteExportNote": "Jego link eksportu przestanie działać.",
         "localCalendarDeleteIcloudHint": "Wydarzenia przeniesione do kalendarza domyślnego są również wysyłane do iCloud przez Apple Calendar.",
@@ -1778,6 +1779,7 @@
         "intervalMonthly": "Miesięcznie",
         "intervalWeekly": "Co tydzień",
         "intervalYearly": "Rocznie",
+        "seriesEndDateLabel": "Kończy się (opcjonalne)",
         "confirmFirstLabel": "Księguj dopiero po potwierdzeniu",
         "confirmFirstHint": "Każda utworzona pozycja czeka na Twoje potwierdzenie. Do tego czasu jest na liście, ale nie wlicza się do żadnej sumy - przy potwierdzaniu możesz poprawić kwotę i datę.",
         "confirmFirstHintSingle": "Ten wpis czeka na Twoje potwierdzenie. Do tego czasu jest widoczny na liście, ale nie wlicza się do żadnej sumy - kwotę i datę możesz zmienić przy potwierdzaniu.",
@@ -2161,6 +2163,7 @@
         "responsibleHint": "Kto zajmuje się tym wpisem. Nie przenosi pieniędzy - do rozliczeń służą wydatki wspólne.",
         "responsibleFilterTo": "Tylko wpisy: {{name}}",
         "clearResponsibleFilter": "Wyczyść filtr odpowiedzialnego",
+        "groupByDay": "Według dni",
         "groupByResponsible": "Wg odpowiedzialnego",
         "responsibleNobody": "Nikt",
         "handoverToSplit": "Przenieś do wydatków wspólnych",
@@ -2685,7 +2688,7 @@
         "apiTokenNeverExpires": "Bez daty wygaśnięcia",
         "apiTokenLastUsed": "Ostatnio użyty",
         "apiTokenNeverUsed": "Nigdy nie użyty",
-        "apiTokenScopeHint": "Wybierz, co token może odczytywać lub zmieniać. Po wyłączeniu może wszystko, co może wybrana osoba.",
+        "apiTokenScopeHint": "Wybierz, co token może odczytywać lub zmieniać. Ustawienia zastrzeżone dla administratorów pozostają wtedy dla niego zamknięte. Po wyłączeniu może wszystko, co może wybrana osoba.",
         "apiTokenScopeFull": "Pełny dostęp (bez ograniczeń)",
         "apiTokenScopeLimit": "Ogranicz do wybranych modułów",
         "apiTokenScopeRead": "Odczyt",
@@ -3137,6 +3140,7 @@
         "holidaySyncBtn": "Synchronizuj teraz",
         "holidaySynced": "Święta zsynchronizowane.",
         "holidaySyncError": "Synchronizacja nie powiodła się.",
+        "holidaySyncIncomplete": "Nie udało się wczytać wszystkich świąt. Później nastąpi automatycznie kolejna próba.",
         "holidayLastSync": "Ostatnia synchronizacja: {{date}}",
         "holidayNeverSynced": "Jeszcze nie zsynchronizowano",
         "holidayCountryRequired": "Najpierw wybierz kraj.",
@@ -3922,6 +3926,8 @@
         "memberErrorGone": "Ten członek już nie istnieje.",
         "memberErrorSsoEmailRequired": "Konto tylko z SSO potrzebuje adresu e-mail, aby pierwsze logowanie przez SSO mogło je znaleźć.",
         "memberErrorSsoEmailAmbiguous": "Inny członek ma już ten adres e-mail. SSO nie rozróżniłoby kont.",
+        "backupSchedulerFailedPushTitle": "Kopia zapasowa nie powiodła się",
+        "backupSchedulerFailedPushBody": "Automatyczna kopia zapasowa nie została wykonana. Powód znajdziesz w {{path}}.",
         "twoFactorAlreadyEnabled": "Uwierzytelnianie dwuskładnikowe jest już włączone. Odśwież stronę, aby zobaczyć aktualny stan.",
         "twoFactorSetupExpired": "Konfiguracja wygasła. Anuluj ją i zacznij od nowa.",
         "oidcLinkErrorNotConfigured": "SSO nie jest już skonfigurowane na tym serwerze.",
@@ -3935,6 +3941,7 @@
         "icsErrorPrivateAddress": "Ten adres znajduje się w sieci prywatnej i ze względów bezpieczeństwa nie jest pobierany. Użyj adresu dostępnego publicznie.",
         "icsErrorHttpStatus": "Adres nie zwrócił kalendarza (odpowiedź {{status}}). Sprawdź adres lub spróbuj ponownie później.",
         "icsErrorTooLarge": "Kalendarz pod tym adresem jest większy niż {{limit_mb}} MB i nie można go pobrać.",
+        "icsErrorTooManyEvents": "Kalendarz zawiera zbyt wiele wydarzeń lub powtórzeń i nie zostanie zaimportowany.",
         "backupRestoreErrorFileEmpty": "Wybrany plik jest pusty. Wybierz plik kopii zapasowej pobrany przez Yuvomi. Nic tu nie zostało zmienione.",
         "backupRestoreErrorNotYuvomi": "Plik jest bazą danych, ale nie z Yuvomi. Wybierz plik kopii zapasowej pobrany przez Yuvomi. Nic tu nie zostało zmienione.",
         "backupRestoreErrorNewerVersion": "Ta kopia zapasowa pochodzi z nowszej wersji Yuvomi. Najpierw zaktualizuj Yuvomi, a potem ją przywróć. Nic tu nie zostało zmienione.",
@@ -3949,7 +3956,9 @@
         "remoteErrorStatus": "Serwer odpowiedział statusem {{status}}.",
         "remoteErrorUnreachable": "Serwer jest nieosiągalny. Sprawdź adres i czy serwer działa.",
         "remoteErrorFailed": "Żądanie do serwera nie powiodło się.",
-        "caldavErrorAccountChanged": "Konto zostało właśnie zmienione w innym miejscu. Zapisz ponownie."
+        "caldavErrorAccountChanged": "Konto zostało właśnie zmienione w innym miejscu. Zapisz ponownie.",
+        "caldavErrorAccountGone": "To konto CalDAV już nie istnieje.",
+        "outlookErrorAccountGone": "To konto Outlook już nie istnieje."
     },
     "login": {
         "tagline": "Witaj ponownie. Twój dom w jednym miejscu.",
@@ -3986,7 +3995,8 @@
         "ssoOnlyHint": "Logowanie do tego gospodarstwa domowego odbywa się wyłącznie przez SSO.",
         "guestPasswordLogin": "Logowanie gościa hasłem",
         "accountCannotSignIn": "To konto nie może się zalogować. Skontaktuj się z administratorem swojego gospodarstwa domowego.",
-        "invalidCredentialsAskAdmin": "Nieprawidłowe dane logowania. Nie pamiętasz hasła? Administrator gospodarstwa domowego może ustawić nowe."
+        "invalidCredentialsAskAdmin": "Nieprawidłowe dane logowania. Nie pamiętasz hasła? Administrator gospodarstwa domowego może ustawić nowe.",
+        "pairWallTablet": "Sparuj to urządzenie jako tablet ścienny"
     },
     "setup": {
         "title": "Witamy w Yuvomi",
@@ -4179,6 +4189,7 @@
         "contactLinkLabel": "Połącz z kontaktem",
         "contactLinkNone": "Brak",
         "contactLinkHint": "Oba wpisy będą wtedy prowadzić do siebie nawzajem. Data pozostaje osobna.",
+        "contactLinkHintFollows": "Data jest zgodna z kontaktem, dopóki nie zmienisz jej tutaj.",
         "contactSuggestLabel": "Kontakt",
         "contactSuggestValue": "Kontakt o tej samej nazwie nie jest połączony.",
         "linkContact": "Połącz",
@@ -4198,6 +4209,8 @@
         "titlePlaceholder": "np. Pasta Carbonara",
         "notesLabel": "Notatki",
         "notesPlaceholder": "Opcjonalnie…",
+        "preparationLabel": "Przygotowanie",
+        "preparationPlaceholder": "Jeden krok w wierszu",
         "urlLabel": "Link do przepisu",
         "urlPlaceholder": "https://…",
         "ingredientsLabel": "Składniki",
@@ -5699,6 +5712,7 @@
             "deleteConfirmDetail": "Znikną też wszystkie potwierdzone przyjęcia, a systematyczność będzie liczona już bez nich. Niczego z tego nie da się odzyskać.",
             "doseSaved": "Wpis zaktualizowany.",
             "doseError": "Nie udało się zapisać wpisu.",
+            "endDateInvalid": "Wpisz poprawną datę lub zostaw pole puste.",
             "nameRequired": "Nazwa jest wymagana.",
             "noMeds": "Brak leków.",
             "logTitle": "Dziennik przyjmowania",
@@ -5718,11 +5732,13 @@
                 "notStarted": "Nie zarejestrowano jeszcze przyjęcia"
             },
             "status": {
+                "missed": "Przegapiono",
                 "taken": "Przyjęto",
                 "skipped": "Pominięto",
                 "pending": "Oczekuje"
             },
             "badge": {
+                "ended": "Zakończone",
                 "prn": "W razie potrzeby",
                 "inactive": "Nieaktywny"
             },
@@ -5732,6 +5748,8 @@
                 "out": "Brak"
             },
             "field": {
+                "endDate": "Przyjmować do",
+                "endDateHint": "Ostatni dzień przyjmowania. Potem nie ma już dawek ani przypomnień.",
                 "name": "Nazwa",
                 "dosageText": "Dawka",
                 "form": "Postać",
@@ -5773,6 +5791,8 @@
             },
             "allTitle": "Wszystkie leki",
             "log": {
+                "showOlder": "Pokaż starsze wpisy",
+                "empty": "Nie ma jeszcze wpisów.",
                 "correct": "Popraw wpis: {{medication}}, {{time}}",
                 "editTitle": "Popraw wpis",
                 "statusLabel": "Status",
@@ -6693,6 +6713,10 @@
         "ledgerLateDecayNote_many": "{{count}} dni spóźnienia",
         "ledgerTaskReopenedNamed": "Otwarte ponownie: {{task}}",
         "progressLabel": "Postęp do następnej nagrody",
+        "goalSelectLabel": "Zbieram na",
+        "goalAutomatic": "Następna nagroda (automatycznie)",
+        "goalReady": "Wystarczy na „{{reward}}”",
+        "goalProgressLabel": "Postęp do celu",
         "noRewardsYet": "Brak nagród",
         "redeem": "Wymień",
         "confirmRedeem": "Wymień",

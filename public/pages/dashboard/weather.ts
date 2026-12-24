@@ -1,8 +1,8 @@
 import { api } from '/api.js';
 import { t, getLocale } from '/i18n.js';
 import { html, nothing } from 'lit-html';
-import { nearestPreset } from '/utils/dashboard-widgets.js';
-import { showToast } from '/utils/toast-show.js';
+import { nearestPreset } from '/utils/dashboard-widgets.ts';
+import { showToast } from '/utils/toast-show.ts';
 import { TILE_PARTS, emptySpan, tileSpan } from './tile-grid.ts';
 import { widgetEmpty, widgetHeader } from './tile-parts.ts';
 import { draw } from './markup.ts';

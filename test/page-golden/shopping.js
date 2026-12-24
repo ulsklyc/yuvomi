@@ -175,7 +175,7 @@ export const spec = {
       actions: ['.popover-menu__item[data-action="send-list"]'],
     },
     'admin-duplicate': { role: 'admin', stubs: FULL, actions: ['.popover-menu__item[data-action="duplicate-list"]'] },
-    // The router registers <yuvomi-datepicker> (public/router.js imports it), the harness
+    // The router registers <yuvomi-datepicker> (public/router.ts imports it), the harness
     // does not: both fields stay empty elements, so the preview (a POST with
     // `preview: true`) never runs and its line stays empty - as in every page's master
     // with a date field.

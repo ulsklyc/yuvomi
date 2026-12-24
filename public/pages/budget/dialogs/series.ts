@@ -4,7 +4,8 @@
 
 import { api } from '/api.js';
 import { openModal as openSharedModal, closeModal } from '/components/modal.js';
-import { vibrate, scheduleUndoableDelete } from '/utils/ux.js';
+import { vibrate } from '/utils/tactile.ts';
+import { scheduleUndoableDelete } from '/utils/undo-delete.ts';
 import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { draw } from '/utils/lit-draw.ts';
@@ -102,6 +103,7 @@ function changedSeriesBody(body: Record<string, any>, entry: BudgetEntry, { amou
     account_id: entry.account_id ?? null,
     visibility: entry.visibility,
     responsible_user_ids: (entry.responsible_users ?? []).map((u) => u.id),
+    end_date: entry.series_end_date ?? null,
   };
   const same = (a: unknown, b: unknown) => (Array.isArray(a) && Array.isArray(b)
     ? a.length === b.length && [...a].sort().every((v, i) => v === [...b].sort()[i])

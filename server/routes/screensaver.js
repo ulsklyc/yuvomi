@@ -1,10 +1,13 @@
 /** Immich-backed photo screensaver. Credentials never leave the server. */
+import { buffer as readBuffer } from 'node:stream/consumers';
 import express from 'express';
 import { createLogger } from '../logger.js';
 import * as db from '../db.js';
 import { requireAdmin } from '../middleware/require-admin.js';
 import { SCREENSAVER_PHOTO_ID } from '../display-scopes.js';
 import { validateRequest } from '../api/validate-request.ts';
+import { safeRequest } from '../utils/http.js';
+import { homeTargetLookup } from '../utils/ssrf.js';
 
 const router = express.Router();
 const log = createLogger('Screensaver');
@@ -36,19 +39,49 @@ function immichUrl(baseUrl, path) {
   return `${baseUrl.replace(/\/api$/i, '')}/api${path}`;
 }
 
+// Immich usually runs next to Yuvomi, so the home network is open by default.
+const ENV_ALLOW_PRIVATE_NETWORK = 'IMMICH_ALLOW_PRIVATE_NETWORK';
+
+/**
+ * Whether a redirect stays on the configured server. The step from http to https
+ * on the default ports counts: a reverse proxy sends it for every address typed
+ * without the "s". Anything else would hand the API key to someone else, because
+ * `x-api-key` is not a header a client drops on its own.
+ * @param {URL} from
+ * @param {URL} to
+ */
+function staysOnServer(from, to) {
+  if (from.origin === to.origin) return true;
+  return from.hostname === to.hostname
+    && from.protocol === 'http:' && to.protocol === 'https:' && !from.port && !to.port;
+}
+
+/**
+ * @param {string} url
+ * @param {{ method?: string, headers?: Record<string, string>, body?: string }} [options]
+ */
 async function immichFetch(url, options = {}) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 12_000);
-  try {
-    return await fetch(url, { ...options, signal: controller.signal });
-  } finally {
-    clearTimeout(timer);
-  }
+  const response = await safeRequest(url, {
+    ...options,
+    // IMMICH_URL wins over the setting (config()), so where it is set it is the target.
+    lookup: homeTargetLookup(ENV_ALLOW_PRIVATE_NETWORK, { fromEnv: Boolean(process.env.IMMICH_URL) }),
+    mayFollow: staysOnServer,
+    idleTimeout: 12_000,
+  });
+  // Read at once: an unread answer keeps the socket open.
+  const bytes = await readBuffer(response.body);
+  return {
+    ok: response.ok,
+    status: response.status,
+    headers: response.headers,
+    bytes,
+    json: () => JSON.parse(bytes.toString('utf8')),
+  };
 }
 
 // #1909: jeder Fall, den ein Admin beim Speichern oder Testen erreicht, traegt
 // einen `reason`; die Einstellungsseite sagt dazu ihren Satz
-// (utils/friendly-error.js, settings/pages/admin-immich.js). `error` bleibt
+// (utils/friendly-error.ts, settings/pages/admin-immich.ts). `error` bleibt
 // englisch fuer API-Clients und Logs.
 //
 // validateRequest() (#2810) steht hinter requireAdmin: ein Mitglied bekommt 403,
@@ -128,7 +161,7 @@ router.post('/test', requireAdmin, validateRequest(), async (_req, res) => {
         params: { status: response.status },
       });
     }
-    const assets = await response.json();
+    const assets = response.json();
     res.json({ data: { ok: true, photoCount: Array.isArray(assets) ? assets.length : 0 } });
   } catch (error) {
     log.warn('Immich connection test failed:', error.message);
@@ -149,7 +182,7 @@ router.get('/photos', validateRequest(), async (_req, res) => {
       body: JSON.stringify(body),
     });
     if (!response.ok) throw new Error(`Immich returned ${response.status}`);
-    const assets = await response.json();
+    const assets = response.json();
     const photos = (Array.isArray(assets) ? assets : [])
       .filter((asset) => UUID_RE.test(asset?.id))
       .map((asset) => ({
@@ -186,8 +219,7 @@ router.get('/photos/:id', validateRequest(), async (req, res) => {
     // Familienfotos bleiben nicht als Kopie im Browser-Cache des Geraets
     // liegen; der Schoner holt jedes Foto bei Bedarf neu.
     res.set('Cache-Control', 'no-store');
-    const bytes = await response.arrayBuffer();
-    res.send(Buffer.from(bytes));
+    res.send(response.bytes);
   } catch (error) {
     log.warn('Could not proxy Immich thumbnail:', error.message);
     res.status(502).end();
@@ -199,5 +231,5 @@ export function isScreensaverEnabled() {
   return config().enabled;
 }
 
-export const __test = { config, immichUrl };
+export const __test = { config, immichUrl, staysOnServer };
 export default router;

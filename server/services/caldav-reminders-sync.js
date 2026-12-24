@@ -25,6 +25,7 @@ import { runSerializedDb } from '../utils/sync-lock.js';
 import { calendarDisplayName } from '../utils/calendar-meta.js';
 import { readAllDefaultAssignees, readDefaultAssignees, writeDefaultAssignees } from './default-assignees.js';
 import { REMINDER_LIST_TARGETS } from './calendar-fields.js';
+import { HttpError } from '../utils/http-error.js';
 import { accountGoneError, sameConnection } from '../utils/caldav-account-check.js';
 
 /** @typedef {ReturnType<typeof import('../db.js').get>} Connection */
@@ -146,7 +147,7 @@ const createClient = createCalDAVClient;
 async function getReminderLists(conn, accountId, { refresh = false, createClient: makeClient, assertStillAllowed = () => {} } = {}) {
   const account = getAccountById(conn, accountId);
   if (!account) {
-    throw new Error(`Account ${accountId} not found.`);
+    throw new HttpError(404, 'CalDAV account not found.', { reason: 'caldav_account_not_found' });
   }
 
   // Ohne gelaufene Suche entdeckt ein frisch angelegtes Konto nur Kalender: die
@@ -283,19 +284,19 @@ function ensureShoppingList(conn, sel) {
 function updateReminderSelection(conn, accountId, listUrl, { enabled, targetModule, defaultAssigneeUserIds } = {}) {
   const account = getAccountById(conn, accountId);
   if (!account) {
-    throw new Error(`Account ${accountId} not found.`);
+    throw new HttpError(404, 'CalDAV account not found.', { reason: 'caldav_account_not_found' });
   }
 
   const sel = conn.prepare(
     'SELECT * FROM caldav_reminder_selection WHERE account_id = ? AND list_url = ?'
   ).get(accountId, listUrl);
   if (!sel) {
-    throw new Error(`Reminder list not found for account ${accountId}.`);
+    throw new HttpError(404, 'Reminder list not found for this account.', { reason: 'caldav_reminder_list_not_found' });
   }
 
   const newModule = targetModule || sel.target_module;
   if (!REMINDER_LIST_TARGETS.includes(newModule)) {
-    throw new Error('Invalid target module (expected "tasks" or "shopping").');
+    throw new HttpError(400, 'Invalid target module (expected "tasks" or "shopping").');
   }
   const newEnabled = enabled === undefined ? sel.enabled : (enabled ? 1 : 0);
   // Ein Einkaufseintrag hat keine Person (#1221).
@@ -1232,6 +1233,10 @@ function reconcileListedCollections(conn, account, serverCals) {
 function applyInboundTodo(conn, run, acc, sel, module, pending, obj, todo) {
   const { listAssignees, tally } = run;
   const { account, createdBy, seenByModule, objectsByModule, taskRelations, completionTransitions } = acc;
+  // Beides vor dem catch (#3181): eine unlesbare Notiz beendet den Lauf des
+  // Kontos. Ein hier nur übersprungener Eintrag zählte nicht als gesehen.
+  const unbooked = todoOutbound.isUnbookedOwnUpload(conn, module, todo.uid, sel.list_url);
+  const holdsCarried = unbooked && todoOutbound.leftoverHoldsCarriedItem(conn, todo.uid, sel.list_url);
   try {
     // Für dieses Objekt steht die Notiz eines Uploads, der nie
     // gebucht wurde (#1882) - gleich über welches Konto er lief.
@@ -1244,7 +1249,6 @@ function applyInboundTodo(conn, run, acc, sel, module, pending, obj, todo) {
     // Kontos liegen. Entfernt wird es von
     // `releaseLeftoverTodoUploads`. Frisch gefragt: die Zeile kann
     // gefallen sein, während dieser Lauf noch liest.
-    const unbooked = todoOutbound.isUnbookedOwnUpload(conn, module, todo.uid, sel.list_url);
     // Der eigene Upload, dessen Antwort verloren ging: in die noch
     // lokale Zeile übernehmen statt eine zweite anzulegen; ihr
     // lokaler Stand geht mit dem Outbound dieses Laufs hinauf. Nur
@@ -1265,7 +1269,7 @@ function applyInboundTodo(conn, run, acc, sel, module, pending, obj, todo) {
     // ist dieses Objekt das letzte, und die Zeile geht nach dem
     // Prune zu ihm zurück (`confirmCarriedCopy`).
     if (unbooked && !adoptOwn()) {
-      if (todoOutbound.leftoverHoldsCarriedItem(conn, todo.uid, sel.list_url)) {
+      if (holdsCarried) {
         seenByModule.shopping.push(todo.uid);
       }
       return;

@@ -7,11 +7,11 @@ import { openModal, closeModal, reportFieldErrors, refocusAfterRender, captureMo
 import { draw, fieldDefault, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { advancedSectionMarkup } from '/utils/fold-markup.ts';
-import { budgetCategoryLabel } from '/utils/category-labels.js';
+import { budgetCategoryLabel } from '/utils/category-labels.ts';
 import { todayKey, monthPeriodKeys, defaultDateInPeriod } from '/shared/date.ts';
-import { parseAmountInput, amountToInput } from '/utils/money.js';
-import { amountFieldHtml, setAmountUnit, amountFieldError } from '/utils/amount-field.js';
-import { budgetToggleHtml, budgetIntervalFieldsHtml, wireBudgetIntervalFields } from '/components/budget-recurrence-fields.js';
+import { parseAmountInput, amountToInput } from '/utils/money.ts';
+import { amountFieldHtml, setAmountUnit, amountFieldError } from '/utils/amount-field.ts';
+import { budgetToggleHtml, budgetIntervalFieldsHtml, wireBudgetIntervalFields } from '/components/budget-recurrence-fields.ts';
 import { subcategoryLabel } from '../categories.ts';
 import type { BudgetEntry, BudgetAccount } from '../types.ts';
 

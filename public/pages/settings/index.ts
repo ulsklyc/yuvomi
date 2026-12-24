@@ -17,6 +17,7 @@ import {
   readStoredSettingsDestination, settingsOverviewShown, markSettingsOverviewEntry, type SettingsUser,
 } from '/settings/registry.ts';
 import { renderSettingsShell } from '/settings/shell/index.ts';
+import { navigate } from '/shell/navigation.ts';
 
 const SETTINGS_ROOT = '/settings';
 const ACCOUNT_LEAF = '/settings/personal/account';
@@ -41,13 +42,12 @@ async function refreshUser(user: SettingsUser | null | undefined): Promise<Setti
   return user;
 }
 
-// Called from render() while the router is still inside navigate() (there a direct
-// navigate() call would be a no-op): correct the history at once and move the
-// navigation to the next macrotask.
+// Called from render() while the router is still inside navigate(), where a direct navigate()
+// would be a no-op: correct the history at once, navigate in the next macrotask.
 function redirectTo(target: string): void {
   history.replaceState({ path: target }, '', target);
   setTimeout(() => {
-    window.yuvomi?.navigate(target, false);
+    void navigate(target, false);
   }, 0);
 }
 

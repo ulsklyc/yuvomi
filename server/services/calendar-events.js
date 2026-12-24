@@ -4,7 +4,9 @@
  * Abhängigkeiten: server/services/recurrence.js
  */
 
-import { nextOccurrence, parseRRule, matchesRRuleByday, resumeKeyFor, untilInstantMs } from './recurrence.js';
+import {
+  nextOccurrence, parseRRule, matchesRRuleByday, resumeCountedSeries, resumeKeyFor, untilInstantMs,
+} from './recurrence.js';
 import {
   hasExplicitZone, householdTimeZone, localToUTCOccurrence, shiftDateKey,
   storedToInstantIso, utcToWall,
@@ -378,7 +380,7 @@ export function seriesReadingZone(database, event) {
  *        Identitaetssuche der Einzelvorkommen, deren Fenster in
  *        Schluesseltagen steht.
  *        resumeNear: ein Schleifentag, nahe an dem die Schleife einsetzen darf,
- *        statt ab DTSTART zu zaehlen (#1998) - nur bei einer Regel ohne COUNT.
+ *        statt ab DTSTART zu zaehlen (#1998).
  *        resumeAtWindow: derselbe Sprung, mit `from` als Ziel - je Serie um
  *        ihre Dauer und den Zonenabstand vorgezogen (#2341).
  * @returns {object[]}  Expandiertes, sortiertes Array
@@ -421,7 +423,12 @@ export function expandRecurringEvents(
     // Dauer des Events in ms (für End-Zeit-Berechnung der Instanzen)
     const startMs    = new Date(startText).getTime();
     const endMs      = endText ? new Date(endText).getTime() : null;
-    const durationMs = endMs !== null ? endMs - startMs : null;
+    // EIN UNLESBARES ENDE IST KEIN ENDE. Solche Zeilen liegen in Datenbanken
+    // (Import von `DTEND:20269999T999999Z` bis v2.101), und eine einzige liess
+    // jeden Lesepfad des Kalenders fuer den ganzen Haushalt scheitern.
+    const hasLength = endMs !== null && Number.isFinite(endMs - startMs);
+    const durationMs = hasLength ? endMs - startMs : null;
+    const endWithoutLength = endMs === null || hasLength ? event.end_datetime : null;
     // Duration in days for all-day events (for date-only end calculation)
     const durationDays = isAllDay && durationMs !== null ? Math.round(durationMs / 86400000) : 0;
 
@@ -481,11 +488,14 @@ export function expandRecurringEvents(
      * bewusst einen Schritt zu kurz) und laeuft von dort mit ihren eigenen
      * Schritten weiter.
      *
-     * MIT COUNT WIRD NICHT GESPRUNGEN: das wievielte Vorkommen eines ist,
-     * weiss nur, wer ab DTSTART zaehlt. Die Arbeit ist dort durch COUNT selbst
-     * begrenzt. Ebenso nicht hinter ein Tages-UNTIL: dort ist die Serie vorbei,
-     * und die Schleife soll das selbst feststellen. Der Zaehler steht danach
-     * auf eins, damit kein spaeteres Vorkommen als Serienanfang gilt. */
+     * MIT COUNT SPRINGT SIE NUR SAMT ZAEHLER: das wievielte Vorkommen am
+     * Sprungtag erreicht ist, rechnet `resumeCountedSeries()` aus. Ohne COUNT
+     * steht der Zaehler danach auf eins, damit kein spaeteres Vorkommen als
+     * Serienanfang gilt.
+     *
+     * HINTER EIN TAGES-UNTIL WIRD NICHT GESPRUNGEN: dort ist die Serie vorbei.
+     * Liegt das Fenster dahinter, traegt sie nichts bei - bis zum Ende zu
+     * zaehlen, um das festzustellen, kostete bei jedem Lesen die ganze Serie. */
 
     /* DIE FENSTERLESER SPRINGEN AUCH (#2341). Ohne Sprung lief `GET /calendar`
      * jede Serie ab DTSTART und gab an der Iterationsgrenze auf, bevor das
@@ -497,20 +507,27 @@ export function expandRecurringEvents(
      * zwei Tage neben dem Schleifentag liegt (#1999) - drei Tage wie beim
      * Countdown. */
     const sprungZiel = resumeNear
-      ?? (resumeAtWindow ? shiftDateKey(from, -(3 + Math.max(0, durationDays))) : null);
-    // MIT COUNT GIBT ES KEINEN SPRUNG, also darf die Schleife bis zum COUNT
-    // laufen, um das Fenster zu erreichen - nie weiter als die Gesamtgrenze.
+      // Eine Million Tage reicht vor jedes Datum mit vier Jahresziffern.
+      ?? (resumeAtWindow ? shiftDateKey(from, -(3 + Math.min(Math.max(0, durationDays), 1_000_000))) : null);
+    // MIT COUNT ZAEHLEN DIE UEBERSPRUNGENEN SCHRITTE MIT, also darf die Schleife
+    // bis zum COUNT laufen - nie weiter als die Gesamtgrenze.
     // Die Arbeit begrenzt die Serie selbst, wie auf den Pfaden mit grosser
     // Grenze; eine Serie ohne COUNT bleibt bei der Grenze des Aufrufers.
     const serienGrenze = resumeAtWindow && maxCount !== null
       ? Math.max(iterationLimit, Math.min(maxCount, MAX_EXPANSION_ITERATIONS))
       : iterationLimit;
-    if (sprungZiel && maxCount === null && parsedRule && sprungZiel > currentDate) {
-      const sprung = resumeKeyFor(currentDate, parsedRule, sprungZiel);
+    if (sprungZiel && parsedRule && sprungZiel > currentDate) {
+      const gezaehlt = maxCount === null
+        ? null : resumeCountedSeries(currentDate, parsedRule, sprungZiel, { utcDiffersFromLocal });
+      const sprung = maxCount === null
+        ? resumeKeyFor(currentDate, parsedRule, sprungZiel) : (gezaehlt?.key ?? currentDate);
       const hinterEnde = parsedRule.until && new Date(`${sprung}T00:00:00Z`) > parsedRule.until;
       if (sprung > currentDate && !hinterEnde) {
         currentDate = sprung;
-        occurrence = 1;
+        occurrence = gezaehlt ? gezaehlt.occurrences : 1;
+        iterations = gezaehlt ? gezaehlt.iterations : 0;
+      } else if (sprung > currentDate && resumeAtWindow && !resumeNear) {
+        continue;
       }
     }
 
@@ -598,13 +615,13 @@ export function expandRecurringEvents(
 
       if (fensterTag >= from || instanceEnd >= from) {
         const newStart = occStart ?? instantFuer(currentDate);
-        let newEnd = event.end_datetime;
+        let newEnd = endWithoutLength;
         if (durationMs !== null) {
           if (isAllDay) {
             // Keep date-only format for all-day events
             const d = new Date(currentDate + 'T00:00:00');
             d.setDate(d.getDate() + durationDays);
-            newEnd = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+            newEnd = Number.isNaN(d.getTime()) ? null : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
           } else {
             const endDate = new Date(new Date(newStart).getTime() + durationMs);
             /* DAS ENDE MUSS DIE SPEICHERFORM DES STARTS TRAGEN, DEN ES BEGLEITET.
@@ -631,7 +648,9 @@ export function expandRecurringEvents(
              * `new Date()` und `getHours()` DIESELBE Serverzone, die Umrechnung
              * hebt sich auf. Falsch wird es erst, wenn nur eine Seite eine Zone
              * traegt. */
-            if (hasExplicitZone(newStart)) {
+            if (Number.isNaN(endDate.getTime())) {
+              newEnd = null; // hinter dem Ende des Kalenders
+            } else if (hasExplicitZone(newStart)) {
               newEnd = endDate.toISOString().replace('.000Z', 'Z');
             } else {
               const p = n => String(n).padStart(2, '0');

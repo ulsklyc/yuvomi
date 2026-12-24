@@ -6,8 +6,8 @@ import { SAVINGS_CHART_CATEGORY } from '/shared/budget-chart-category.ts';
 import { t, getLocale } from '/i18n.js';
 import { html } from 'lit-html';
 import type { Markup } from '/utils/lit-draw.ts';
-import { budgetCategoryLabel } from '/utils/category-labels.js';
-import { categoryColorIndex } from '/utils/budget-category-colors.js';
+import { budgetCategoryLabel } from '/utils/category-labels.ts';
+import { categoryColorIndex } from '/utils/budget-category-colors.ts';
 import { state } from './state.ts';
 
 interface CategoryItem {

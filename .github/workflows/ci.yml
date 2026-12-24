@@ -155,24 +155,15 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # THE BROWSER JOB OF CI. The other browser suites hang in `test:document-guards`
-  # and run by hand only (about 80 minutes, docs/test-suites.md). Since 23.9.2026
-  # test:fasting-browser runs here: it was red in 4 of 15 journal tests since
-  # 05e6ef250 without anyone seeing it. It takes about 7 minutes alone and runs as
-  # its own job, in parallel with the tests. Since Phase 3 (renderer probe, plan
-  # decision E3) the same job also runs the probe suites: test:quick-links-browser
-  # (the quick-links manager, the editor the probe rebuilds) and
-  # test:component-harness (one module in an empty page), and since P1
-  # test:modal-signal-browser (the dialog signal of modal.js). The job keeps its name
-  # because branch protection requires "Fasting browser suite (Node.js 24.x)".
-  # One Node version is enough: the suites measure the document in the browser,
-  # not the runtime; 24.x is the one of the image. Chromium comes with `npm ci`
-  # (puppeteer, allowed under `allowScripts` in package.json), the harness starts
-  # it headless with --no-sandbox (test/document-guards-harness.js).
-  # 30 minutes, not 20 (08.12.2026, #3161): on the slower runner pool the job
-  # took about 1210 s with the page golden master in it. The golden master grows
-  # by one page per Phase 4 step and pushed the job to 29m45s by 12.12.2026, then
-  # past the limit (#3248); it runs as its own job below since then.
+  # THE BROWSER JOBS OF CI: this one and the two below it. The other browser suites
+  # hang in `test:document-guards` and run by hand only (about 80 minutes,
+  # docs/test-suites.md). Since 23.9.2026 test:fasting-browser runs here: it was red in
+  # 4 of 15 journal tests since 05e6ef250 without anyone seeing it. It takes 10 to 11
+  # minutes. Branch protection names none of the three; they count through the job
+  # "CI gate" below. One Node version is enough: the suites measure the document in the
+  # browser, not the runtime; 24.x is the one of the image. Chromium comes with `npm ci`
+  # (puppeteer, allowed under `allowScripts` in package.json), the harness starts it
+  # headless with --no-sandbox (test/document-guards-harness.js).
   fasting-browser:
     name: Fasting browser suite (Node.js 24.x)
     runs-on: ubuntu-latest
@@ -199,18 +190,72 @@ jobs:
       - name: Run the fasting browser suite
         run: npm run test:fasting-browser
 
-      # The fasting step above built the test layout (its `pretest:` script);
-      # --ignore-scripts skips the two `pretest:` rebuilds of the same tree and
-      # still runs the named scripts (npm run docs).
-      - name: Run the renderer probe browser suites
-        run: npm run --ignore-scripts test:quick-links-browser && npm run --ignore-scripts test:component-harness && npm run --ignore-scripts test:modal-signal-browser
+  # The suites that draw one module or one page of the built app in an empty document
+  # (test/component-harness.js) or ask the router for it. Out of the fasting job since
+  # 22.12.2026: that took up to 1033 s, 276 to 328 of them these suites, and more
+  # are on their way. 30 minutes: green runs took 11 to 14 (23.12.2026), and since
+  # a red suite no longer ends the step, several of them add up their time limits; the job
+  # must not stop before it names them.
+  # A NEW SUITE IS ONE LINE, in alphabetical order: while they all stood in one line,
+  # nearly every pull request with a suite collided there.
+  renderer-browser:
+    name: Renderer browser suites (Node.js 24.x)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node.js 24.x
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24.x
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build the web app (browser test layout)
+        run: npm run build:browser-tests
+
+      # --ignore-scripts: the step above built the layout, so the `pretest:` build of each
+      # suite is skipped; the named scripts still run (npm run docs).
+      # A red suite does not end the step: the ones behind it still run, and the step is red
+      # at the end with their names (test:ci-gate runs this block with a stand-in for npm).
+      - name: Run the renderer browser suites
+        run: |
+          failed=''
+          suite() { npm run --ignore-scripts "$1" || failed="$failed $1"; }
+          suite test:component-harness          # one module in an empty page
+          suite test:datepicker-browser         # finger, keys, focus and month change of the date picker
+          suite test:install-wall-browser       # install banner, kitchen timer and screensaver over time
+          suite test:managers-browser           # tag manager and category manager over real nodes
+          suite test:modal-signal-browser       # the dialog signal of modal.js
+          suite test:paperless-folders-browser  # Paperless folders against a loopback Paperless
+          suite test:paperless-tags-browser     # the live tag editor of Paperless
+          suite test:passkey-card-browser       # focus and status line of the passkey card
+          suite test:quick-links-browser        # the quick-links manager
+          suite test:router-shell-browser       # the shell the router draws around a page
+          suite test:settings-components-browser # the builders the settings sheets draw with
+          suite test:settings-loading-browser   # a settings sheet while it comes
+          suite test:settings-account-browser   # a settings sheet: the account
+          suite test:settings-appearance-browser   # settings sheets: appearance and this device
+          suite test:settings-modules-browser   # settings: personal module sections, weather, notifications
+          suite test:settings-module-sheets-browser # settings: household module sections, health, kitchen, calendar
+          suite test:settings-module-lists-browser  # settings: navigation, active modules, install
+          suite test:settings-sync-browser      # settings: reminder lists, contacts, document storage and archives
+          suite test:settings-sync-calendar-browser # settings: CalDAV, Google, Outlook, Apple, default people
+          suite test:settings-shell-browser     # the settings frame: search, head, jump marks
+          suite test:settings-ways-browser      # which page an address of the settings draws
+          suite test:tasks-tools-menu-browser   # "..." in the tasks head of a wall tablet
+          if [ -n "$failed" ]; then echo "::error::Red suites:$failed"; exit 1; fi
 
   # Phase 4, ticket 13: the markup and computed style each page draws per seed
   # state. A page is cut only once its master stands here, green. Its own job
   # since 12.12.2026: inside the fasting job it grew with every page (about
-  # 1.5 minutes each) and pushed that job past its 30 minutes. Not a required
-  # check, like the fasting job's other suites; it builds the test layout
-  # through its own `pretest:` script.
+  # 1.5 minutes each) and pushed that job past its 30 minutes. It counts through
+  # the job "CI gate" below, never by the names of its parts, which change with
+  # their number; it builds the test layout through its own `pretest:` script.
   # In parts since 20.12.2026: one job took 22-25 minutes at a limit of 25.
   # Each part draws the pages test/page-golden-pages.js assigns it (PARTS, by
   # their number of states); test:page-golden-pages holds that this matrix
@@ -319,3 +364,43 @@ jobs:
           advanced-security: false
           annotations: true
           config: .github/zizmor.yml
+
+      # zizmor looks for security holes, actionlint for workflows GitHub refuses or
+      # misreads: unknown keys, wrong expressions, a `needs` without its job. Version
+      # and checksum are fixed here, Dependabot does not see them. shellcheck stays
+      # off: its findings of 22.12.2026 were no defects (single quotes meant as such,
+      # `printf | grep -q` on one short line).
+      - name: Check the workflow syntax (actionlint)
+        if: ${{ !cancelled() }}
+        env:
+          VERSION: 1.7.12
+          SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        run: |
+          archive="$RUNNER_TEMP/actionlint.tar.gz"
+          curl -fsSL --retry 3 -o "$archive" "https://github.com/rhysd/actionlint/releases/download/v${VERSION}/actionlint_${VERSION}_linux_amd64.tar.gz"
+          echo "$SHA256  $archive" | sha256sum -c -
+          tar -xzf "$archive" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint" -shellcheck= -color
+
+  # ONE NAME FOR BRANCH PROTECTION. A required check is a string: a renamed job or
+  # another number of page-golden parts would leave a check that never reports, or a job
+  # nobody waits for. This job is green only when every job it needs is green; skipped
+  # and cancelled count as red. `always()` is needed because a job whose `needs` failed
+  # is skipped otherwise, and branch protection reads a skipped check as passed.
+  # The restore drill stays out: it depends on release assets, not only on the diff.
+  # test:ci-gate holds that a new job in this file stands here or has a reason there.
+  ci-gate:
+    name: CI gate
+    if: ${{ always() }}
+    needs: [test, fasting-browser, renderer-browser, page-golden, typecheck, lint]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+
+    steps:
+      - name: Check that every job is green
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          echo "$RESULTS" | jq -e 'length > 0 and all(.[]; .result == "success")' > /dev/null

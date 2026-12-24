@@ -3,18 +3,20 @@
  * Purpose: Verify automated backup scheduling functionality
  */
 
-import { before, describe, it } from 'node:test';
+import { before, describe, it, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { chmodSync, mkdtempSync, rmSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import cron from 'node-cron';
 
 // Die Verbindung, die die Dienste frueher selbst ueber db.get() holten: seit dem
 // Umbau reicht der Aufrufer sie als erstes Argument hinein.
 const { get: getDbConnection } = await import('../server/db.js');
 const db = getDbConnection();
+const { pushService } = await import('../server/services/push.js');
 
 // Nested under a root we control, so one test can revoke write access on the
 // parent and exercise the "backup directory is not writable" path (issue #579).
@@ -62,10 +64,10 @@ async function withErrorLog(fn) {
   }
 }
 
-describe('Backup Scheduler', () => {
-  /** @type {any} the module; its status fields are nullable, the suite asserts on them directly */
-  let backupScheduler;
+/** @type {any} the module; its status fields are nullable, the suite asserts on them directly */
+let backupScheduler;
 
+describe('Backup Scheduler', () => {
   it('should load the backup scheduler module', async () => {
     backupScheduler = await import('../server/services/backup-scheduler.js');
     assert.ok(backupScheduler.getStatus, 'getStatus function should exist');
@@ -260,6 +262,206 @@ describe('Backup Scheduler', () => {
 
   it('should cleanup test directory', async () => {
     await fs.rm(TEST_BACKUP_ROOT, { recursive: true, force: true });
+  });
+});
+
+describe('#2519: ein gescheiterter Lauf meldet sich bei den Admins', () => {
+  /**
+   * Eine Datenbank mit genau den Tabellen, die `householdMemberSql()` befragt:
+   * `deactivated_at` fuer "aktiv" (NICHT `is_active`), und die drei Tabellen
+   * der Ausnahmen - Hauspersonal, Gaeste, Wandtabletts (#1207).
+   * @param {{ id: number, username: string, role: string, deactivatedAt?: string | null,
+   *   display?: boolean, worker?: boolean, guest?: boolean }[]} rows
+   */
+  function dbWithUsers(rows) {
+    const db = new DatabaseSync(':memory:');
+    db.exec(`
+      CREATE TABLE users (
+        id INTEGER PRIMARY KEY,
+        username TEXT NOT NULL,
+        role TEXT NOT NULL,
+        deactivated_at TEXT
+      );
+      CREATE TABLE housekeeping_workers (user_id INTEGER);
+      CREATE TABLE split_expense_guest_users (user_id INTEGER);
+      CREATE TABLE display_accounts (user_id INTEGER);
+      CREATE TABLE sync_config (key TEXT PRIMARY KEY, value TEXT);
+    `);
+    const ins = db.prepare('INSERT INTO users (id, username, role, deactivated_at) VALUES (?, ?, ?, ?)');
+    for (const r of rows) ins.run(r.id, r.username, r.role, r.deactivatedAt ?? null);
+    const asDisplay = db.prepare('INSERT INTO display_accounts (user_id) VALUES (?)');
+    const asWorker = db.prepare('INSERT INTO housekeeping_workers (user_id) VALUES (?)');
+    const asGuest = db.prepare('INSERT INTO split_expense_guest_users (user_id) VALUES (?)');
+    for (const r of rows) {
+      if (r.display) asDisplay.run(r.id);
+      if (r.worker) asWorker.run(r.id);
+      if (r.guest) asGuest.run(r.id);
+    }
+    return db;
+  }
+
+  /**
+   * Macht den Sicherungslauf unweigerlich scheitern: an der Stelle des
+   * Sicherungsordners steht danach eine Datei, und `mkdir` weist das ab.
+   */
+  async function blockBackupDir() {
+    await fs.rm(TEST_BACKUP_DIR, { recursive: true, force: true });
+    await fs.mkdir(path.dirname(TEST_BACKUP_DIR), { recursive: true });
+    await fs.writeFile(TEST_BACKUP_DIR, 'kein Ordner');
+  }
+
+  /** Nimmt die Sperre zurueck, damit ein Lauf danach gelingen kann. */
+  async function unblockBackupDir() {
+    await fs.rm(TEST_BACKUP_DIR, { recursive: true, force: true });
+  }
+
+  /** Ein Push-Dienst, der nur mitschreibt. */
+  function recordingPush() {
+    /** @type {{ userId: number, payload: { title: string, body: string, url: string, tag: string } }[]} */
+    const sent = [];
+    return {
+      sent,
+      /**
+       * @param {import('../server/authorize/index.ts').Database} db
+       * @param {number} userId
+       * @param {{ title: string, body: string, url: string, tag: string }} payload
+       */
+      sendPushToUser: async (db, userId, payload) => { sent.push({ userId, payload }); return true; },
+    };
+  }
+
+  it('ein gescheiterter Lauf meldet sich bei jedem Admin - genau einmal (#2519)', async () => {
+    const db = dbWithUsers([
+      { id: 1, username: 'admin-a', role: 'admin' },
+      { id: 2, username: 'admin-b', role: 'admin' },
+      { id: 3, username: 'mitglied', role: 'member' },
+    ]);
+    const push = recordingPush();
+
+    // EIN FEHLERWEG, DER AUCH ALS ROOT GREIFT. Der #579-Test nimmt dem Ordner
+    // die Schreibrechte und UEBERSPRINGT SICH als root, weil root sie ignoriert
+    // - als Vorbedingung einer Meldung ist das zu wenig. Hier steht an der
+    // Stelle des Ordners eine DATEI: `mkdir` weist das mit EEXIST/ENOTDIR ab,
+    // unabhaengig von Benutzer und Betriebssystem.
+    await blockBackupDir();
+    try {
+      // notify: true simuliert den Cron-Weg - manuelle Trigger melden nicht
+      const result = await backupScheduler.triggerBackup(db, { pushService: push, notify: true });
+      assert.strictEqual(result.success, false, 'die Vorbedingung: der Lauf muss scheitern');
+
+      assert.strictEqual(push.sent.length, 2,
+        `beide Admins bekommen die Meldung, das Mitglied nicht - gesendet: ${JSON.stringify(push.sent.map((s) => s.userId))}`);
+      assert.deepEqual(push.sent.map((s) => s.userId).sort(), [1, 2]);
+
+      const { payload } = push.sent[0];
+      assert.ok(payload.title && payload.body, 'Titel und Text muessen stehen');
+      // DER TEXT DES FEHLERS GEHOERT NICHT IN DEN PUSH. Er steht im Log und in
+      // den Einstellungen; auf einem Sperrbildschirm ist "EACCES: permission
+      // denied" kein Satz.
+      const text = `${payload.title} ${payload.body}`;
+      assert.doesNotMatch(text, /EACCES|EPERM|EROFS/, `der errno darf nicht im Push stehen: ${text}`);
+      assert.doesNotMatch(text, /BACKUP_DIR/, `der Variablenname darf nicht im Push stehen: ${text}`);
+      assert.ok(!text.includes(path.resolve(TEST_BACKUP_DIR)), 'der Pfad darf nicht im Push stehen');
+      // Und der Grund ist trotzdem abrufbar - dort, wohin die Meldung zeigt.
+      assert.ok(backupScheduler.getStatus(db).lastError?.message, 'lastError traegt den Grund weiter');
+      assert.match(payload.url, /settings/, 'die Meldung zeigt auf die Seite, die den Grund nennt');
+      assert.strictEqual(payload.tag, 'backup-failure',
+        'ein gemeinsames Etikett: zwei gescheiterte Naechte ersetzen eine Meldung, sie stapeln nicht');
+    } finally {
+      await unblockBackupDir();
+      db.close();
+    }
+  });
+
+  it('ein Admin, der ein Wandtablett oder Gast ist, bekommt keine Sicherungsmeldung (#1207)', async () => {
+    // householdMemberSql statt activeAccountSql: eine Sicherungsmeldung auf dem
+    // Flurbildschirm waere eine technische Meldung an die ganze Wohnung.
+    const db = dbWithUsers([
+      { id: 1, username: 'admin-a', role: 'admin' },
+      { id: 2, username: 'admin-flur', role: 'admin', display: true },
+      { id: 3, username: 'admin-hilfe', role: 'admin', worker: true },
+      { id: 4, username: 'admin-gast', role: 'admin', guest: true },
+      { id: 5, username: 'admin-weg', role: 'admin', deactivatedAt: '2026-01-01T00:00:00Z' },
+    ]);
+    const push = recordingPush();
+    const notified = await backupScheduler._notifyAdminsOfBackupFailure(db, { pushService: push });
+    assert.strictEqual(notified, 1,
+      `nur das Admin-Konto, das ein Mensch im Haushalt ist - gesendet: ${JSON.stringify(push.sent.map((x) => x.userId))}`);
+    assert.deepEqual(push.sent.map((x) => x.userId), [1]);
+    db.close();
+  });
+
+  it('ein von Hand gestarteter Lauf, der scheitert, meldet nichts (#2519)', async () => {
+    // So ruft die Route (server/routes/backup.js): ohne Optionen. Der Push-Dienst
+    // ist deshalb der echte, und der Mitschreiber haengt an seiner Methode.
+    const db = dbWithUsers([{ id: 1, username: 'admin-a', role: 'admin' }]);
+    const send = mock.method(pushService, 'sendPushToUser', async () => 1);
+    await blockBackupDir();
+    try {
+      const result = await backupScheduler.triggerBackup(db);
+      assert.strictEqual(result.success, false, 'die Vorbedingung: der Lauf muss scheitern');
+      assert.strictEqual(send.mock.callCount(), 0, 'wer selbst klickt, sieht den Grund schon auf der Seite');
+    } finally {
+      await unblockBackupDir();
+      send.mock.restore();
+      db.close();
+    }
+  });
+
+  it('der naechtliche Lauf selbst meldet sich, und zwar ueber den echten Push-Dienst (#2519)', async () => {
+    const admin = Number(db.prepare(
+      "INSERT INTO users (username, display_name, password_hash, role) VALUES ('nacht-admin', 'Nacht', 'x', 'admin')",
+    ).run().lastInsertRowid);
+    /** @type {(() => Promise<unknown>) | null} */
+    let nightly = null;
+    const schedule = mock.method(cron, 'schedule', (/** @type {string} */ _when, /** @type {() => Promise<unknown>} */ run) => {
+      nightly = run;
+      return { stop() {} };
+    });
+    const send = mock.method(pushService, 'sendPushToUser', async () => 1);
+    const enabled = process.env.BACKUP_ENABLED;
+    process.env.BACKUP_ENABLED = 'true';
+    // Ein eigener Import: BACKUP_ENABLED wird beim Laden gelesen. Der Pfad als Wert, damit tsc ihn nicht aufloest.
+    const fresh = await import(`../server/services/backup-scheduler.js?${'nightly-2519'}`);
+    await blockBackupDir();
+    try {
+      fresh.startScheduler();
+      assert.ok(nightly, 'die Vorbedingung: der Lauf ist eingeplant');
+      await /** @type {() => Promise<unknown>} */ (nightly)();
+      assert.deepEqual(send.mock.calls.map((c) => /** @type {any[]} */ (c.arguments)[1]), [admin],
+        'der eingeplante Lauf muss die Admins benachrichtigen');
+    } finally {
+      fresh.stopScheduler();
+      await unblockBackupDir();
+      process.env.BACKUP_ENABLED = enabled;
+      schedule.mock.restore();
+      send.mock.restore();
+      db.prepare('DELETE FROM users WHERE id = ?').run(admin);
+    }
+  });
+
+  it('ein erfolgreicher Lauf danach raeumt lastError weg und meldet nichts (#2519)', async () => {
+    const db = dbWithUsers([{ id: 1, username: 'admin-a', role: 'admin' }]);
+    const push = recordingPush();
+
+    // Erst scheitern lassen (notify: true = Cron-Weg), damit lastError steht.
+    await blockBackupDir();
+    try {
+      await backupScheduler.triggerBackup(db, { pushService: push, notify: true });
+    } finally {
+      await unblockBackupDir();
+    }
+    assert.ok(backupScheduler.getStatus(db).lastError, 'die Vorbedingung: lastError steht');
+    const afterFailure = push.sent.length;
+
+    // Erfolgreicher Lauf ohne notify - kein Unterschied fuer die Pruefung
+    const ok = await backupScheduler.triggerBackup(db, { pushService: push });
+    assert.strictEqual(ok.success, true, 'der zweite Lauf muss gelingen');
+    assert.strictEqual(backupScheduler.getStatus(db).lastError, null,
+      'ein gelungener Lauf raeumt lastError weg - sonst stuende die Warnung fuer immer');
+    assert.strictEqual(push.sent.length, afterFailure,
+      'und er meldet nichts: eine Meldung gibt es nur fuer das Scheitern');
+    db.close();
   });
 });
 

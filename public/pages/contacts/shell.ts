@@ -3,14 +3,14 @@
  */
 
 import type { Markup } from '/utils/lit-draw.ts';
-import { wireScrollFade } from '/utils/ux.js';
+import { wireScrollFade } from '/utils/scroll-fade.ts';
 import { t } from '/i18n.js';
-import { renderSkeletonList } from '/utils/skeleton.js';
-import { renderPageSearch, wirePageSearch } from '/utils/page-search.js';
-import { pageToolsActionEl, installPopoverMenus } from '/utils/popover-menu.js';
-import { splitViewDetailHtml } from '/utils/master-detail.js';
-import { findPageFab } from '/utils/fab.js';
-import { openFilterSheet, filterChipHtml } from '/utils/filter-sheet.js';
+import { renderSkeletonList } from '/utils/skeleton.ts';
+import { renderPageSearch, wirePageSearch } from '/utils/page-search.ts';
+import { pageToolsActionEl, installPopoverMenus } from '/utils/popover-menu.ts';
+import { splitViewDetailHtml } from '/utils/master-detail.ts';
+import { findPageFab } from '/utils/fab.ts';
+import { openFilterSheet, filterChipHtml } from '/utils/filter-sheet.ts';
 import { html } from 'lit-html';
 import { draw, foreign, elementsOf } from '/utils/lit-draw.ts';
 import { state } from './state.ts';
@@ -232,7 +232,7 @@ export function bindChrome(container: HTMLElement): void {
 
   // Tastatur-Shortcuts (Power-User): „/" fokussiert die Suche, Escape verlaesst
   // die Auswahl. „n" legt NICHT hier an: das tut der Kurzbefehl der Shell ueber
-  // den FAB (triggerPageFab, router.js), der Nur-lesen schon abfaengt - ein
+  // den FAB (triggerPageFab, utils/fab.ts), der Nur-lesen schon abfaengt - ein
   // zweiter Handler hier oeffnete den Dialog ein zweites Mal.
   // document-Level, weil sie auch ohne Fokus in der Liste greifen sollen. Der
   // Router bietet keinen Page-Teardown — daher meldet sich der Listener selbst ab,

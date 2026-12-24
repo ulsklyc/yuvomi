@@ -1287,6 +1287,7 @@
         "localCalendarDeleteDetail": "Hendelsene flyttes til standardkalenderen, og eksportlenken slutter å virke.",
         "localCalendarDeleteDetailIcloud": "Hendelsene flyttes til standardkalenderen og lastes deretter opp til iCloud via Apple Kalender. Eksportlenken slutter å virke.",
         "localCalendarDeleteEventsLabel": "Slett også hendelsene",
+        "localCalendarDeleteKeptHint": "Hendelser du ikke har lov til å slette, flyttes i stedet til standardkalenderen.",
         "localCalendarDeleteMoveLabel": "Flytt dem til",
         "localCalendarDeleteExportNote": "Eksportlenken vil da ikke fungere lenger.",
         "localCalendarDeleteIcloudHint": "Hendelser som flyttes til standardkalenderen, lastes også opp til iCloud via Apple Calendar.",
@@ -1587,6 +1588,7 @@
         "intervalMonthly": "Månedlig",
         "intervalWeekly": "Ukentlig",
         "intervalYearly": "Årlig",
+        "seriesEndDateLabel": "Slutter den (valgfritt)",
         "confirmFirstLabel": "Book kun etter bekreftelse",
         "confirmFirstHint": "Hver generert booking venter på din bekreftelse. Inntil da vises den i listen, men telles ikke med i totalsummen - du kan justere beløp og dato når du bekrefter.",
         "confirmFirstHintSingle": "Denne posteringen venter på bekreftelsen din. Inntil da vises den i listen, men teller ikke med i noen sum - du kan justere beløp og dato når du bekrefter.",
@@ -1967,6 +1969,7 @@
         "responsibleHint": "Hvem som har ansvaret for denne oppføringen. Flytter ingen penger - bruk Split Expenses for å gjøre opp.",
         "responsibleFilterTo": "Kun oppføringer for {{name}}",
         "clearResponsibleFilter": "Tøm ansvarlig-filter",
+        "groupByDay": "Etter dag",
         "groupByResponsible": "Etter ansvarlig",
         "responsibleNobody": "Ingen ansvarlig",
         "handoverToSplit": "Flytt til Split Expenses",
@@ -2492,7 +2495,7 @@
         "apiTokenNeverExpires": "Ingen utløpsdato",
         "apiTokenLastUsed": "Sist brukt",
         "apiTokenNeverUsed": "Aldri brukt",
-        "apiTokenScopeHint": "Velg hva tokenet kan lese eller endre. Når det er av, kan det gjøre alt den valgte personen kan.",
+        "apiTokenScopeHint": "Velg hva tokenet kan lese eller endre. Innstillinger som er forbeholdt administratorer, forblir da stengt for det. Når det er av, kan det gjøre alt den valgte personen kan.",
         "apiTokenScopeFull": "Full tilgang (uten avgrensning)",
         "apiTokenScopeLimit": "Begrens til valgte moduler",
         "apiTokenScopeRead": "Les",
@@ -2954,6 +2957,7 @@
         "holidaySyncBtn": "Synkroniser nå",
         "holidaySynced": "Høytidsdager synkronisert.",
         "holidaySyncError": "Synkronisering feilet.",
+        "holidaySyncIncomplete": "Ikke alle høytidsdager kunne lastes inn. Et nytt forsøk gjøres automatisk senere.",
         "holidayLastSync": "Siste synkronisering: {{date}}",
         "holidayNeverSynced": "Ikke synkronisert ennå",
         "holidayCountryRequired": "Vennligst velg et land først.",
@@ -3678,6 +3682,8 @@
         "memberErrorGone": "Dette medlemmet finnes ikke lenger.",
         "memberErrorSsoEmailRequired": "En konto med bare SSO trenger en e-postadresse, slik at den første SSO-påloggingen finner den.",
         "memberErrorSsoEmailAmbiguous": "Et annet medlem har allerede denne e-postadressen. SSO kunne ikke skilt kontoene fra hverandre.",
+        "backupSchedulerFailedPushTitle": "Sikkerhetskopien mislyktes",
+        "backupSchedulerFailedPushBody": "Den automatiske sikkerhetskopien ble ikke kjørt. Årsaken står i {{path}}.",
         "twoFactorAlreadyEnabled": "Tofaktorautentisering er allerede aktivert. Last inn siden på nytt for å se gjeldende status.",
         "twoFactorSetupExpired": "Oppsettet har utløpt. Avbryt og start på nytt.",
         "oidcLinkErrorNotConfigured": "SSO er ikke lenger satt opp på denne serveren.",
@@ -3691,6 +3697,7 @@
         "icsErrorPrivateAddress": "Denne adressen ligger i et privat nettverk og hentes ikke av sikkerhetshensyn. Bruk en offentlig tilgjengelig adresse.",
         "icsErrorHttpStatus": "Adressen leverte ingen kalender (svar {{status}}). Sjekk adressen eller prøv igjen senere.",
         "icsErrorTooLarge": "Kalenderen på denne adressen er større enn {{limit_mb}} MB og kan ikke hentes.",
+        "icsErrorTooManyEvents": "Kalenderen har for mange hendelser eller gjentakelser og blir ikke importert.",
         "backupRestoreErrorFileEmpty": "Den valgte filen er tom. Velg sikkerhetskopifilen som Yuvomi lastet ned. Ingenting ble endret her.",
         "backupRestoreErrorNotYuvomi": "Filen er en database, men ikke fra Yuvomi. Velg en sikkerhetskopifil som Yuvomi lastet ned. Ingenting ble endret her.",
         "backupRestoreErrorNewerVersion": "Denne sikkerhetskopien kommer fra en nyere versjon av Yuvomi. Oppdater Yuvomi først, og gjenopprett den deretter. Ingenting ble endret her.",
@@ -3705,7 +3712,9 @@
         "remoteErrorStatus": "Serveren svarte med status {{status}}.",
         "remoteErrorUnreachable": "Serveren kan ikke nås. Sjekk adressen og om serveren kjører.",
         "remoteErrorFailed": "Forespørselen til serveren mislyktes.",
-        "caldavErrorAccountChanged": "Kontoen ble nettopp endret et annet sted. Lagre på nytt."
+        "caldavErrorAccountChanged": "Kontoen ble nettopp endret et annet sted. Lagre på nytt.",
+        "caldavErrorAccountGone": "Denne CalDAV-kontoen finnes ikke lenger.",
+        "outlookErrorAccountGone": "Denne Outlook-kontoen finnes ikke lenger."
     },
     "login": {
         "tagline": "Velkommen tilbake. Hjemmet ditt samlet på ett sted.",
@@ -3742,7 +3751,8 @@
         "ssoOnlyHint": "Innlogging til denne husholdningen skjer utelukkende via felles pålogging.",
         "guestPasswordLogin": "Gjestinnlogging med passord",
         "accountCannotSignIn": "Denne kontoen kan ikke logge inn. Vennligst kontakt administratoren for husholdningen din.",
-        "invalidCredentialsAskAdmin": "Ugyldige påloggingsdetaljer. Glemt passordet? Administratoren for husholdningen kan sette et nytt."
+        "invalidCredentialsAskAdmin": "Ugyldige påloggingsdetaljer. Glemt passordet? Administratoren for husholdningen kan sette et nytt.",
+        "pairWallTablet": "Par denne enheten som veggbrett"
     },
     "setup": {
         "title": "Velkommen til Yuvomi",
@@ -3933,6 +3943,7 @@
         "contactLinkLabel": "Koble til kontakt",
         "contactLinkNone": "Ingen",
         "contactLinkHint": "Da leder begge oppføringene til hverandre. Datoen holdes atskilt.",
+        "contactLinkHintFollows": "Datoen følger kontakten til du endrer den her.",
         "contactSuggestLabel": "Kontakt",
         "contactSuggestValue": "En kontakt har samme navn, men er ikke koblet.",
         "linkContact": "Koble",
@@ -3950,6 +3961,8 @@
         "titlePlaceholder": "f.eks. Pasta Carbonara",
         "notesLabel": "Notater",
         "notesPlaceholder": "Valgfritt...",
+        "preparationLabel": "Fremgangsmåte",
+        "preparationPlaceholder": "Ett trinn per linje",
         "urlLabel": "Oppskriftslenke",
         "urlPlaceholder": "https://...",
         "ingredientsLabel": "Ingredienser",
@@ -5429,6 +5442,7 @@
             "deleteConfirmDetail": "Alle bekreftede doser vil bli fjernet, og etterlevelsesdata vil bli beregnet uten disse fra nå av. Ingenting kan gjenopprettes.",
             "doseSaved": "Oppføring oppdatert.",
             "doseError": "Oppføring kunne ikke lagres.",
+            "endDateInvalid": "Skriv inn en gyldig dato, eller la feltet stå tomt.",
             "nameRequired": "Navn er påkrevd.",
             "noMeds": "Ingen medisiner ennå.",
             "logTitle": "Inntakslogg",
@@ -5448,11 +5462,13 @@
                 "notStarted": "Ingen dose registrert ennå"
             },
             "status": {
+                "missed": "Glemt",
                 "taken": "Tatt",
                 "skipped": "Utelatt",
                 "pending": "Åpen"
             },
             "badge": {
+                "ended": "Avsluttet",
                 "prn": "Ved behov",
                 "inactive": "Inaktiv"
             },
@@ -5462,6 +5478,8 @@
                 "out": "Tom"
             },
             "field": {
+                "endDate": "Tas til og med",
+                "endDateHint": "Siste dag den tas. Deretter ingen doser eller påminnelser.",
                 "name": "Navn",
                 "dosageText": "Dosering",
                 "form": "Form",
@@ -5503,6 +5521,8 @@
             },
             "allTitle": "Alle medisiner",
             "log": {
+                "showOlder": "Vis eldre oppføringer",
+                "empty": "Ingen oppføringer ennå.",
                 "correct": "Riktig oppføring: {{medication}}, {{time}}",
                 "editTitle": "Riktig oppføring",
                 "statusLabel": "Status",
@@ -6397,6 +6417,10 @@
         "ledgerLateDecayInsteadOf": "i stedet for {{count}}",
         "ledgerTaskReopenedNamed": "Gjenåpnet: {{task}}",
         "progressLabel": "Fremgang mot neste belønning",
+        "goalSelectLabel": "Sparer til",
+        "goalAutomatic": "Neste belønning (automatisk)",
+        "goalReady": "Nok til «{{reward}}»",
+        "goalProgressLabel": "Fremgang mot målet",
         "noRewardsYet": "Ingen belønninger ennå",
         "redeem": "Løs inn",
         "confirmRedeem": "Løs inn",

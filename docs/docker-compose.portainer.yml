@@ -199,9 +199,11 @@ services:
       - WASTE_SOURCE_ALLOW_PRIVATE_NETWORK=${WASTE_SOURCE_ALLOW_PRIVATE_NETWORK:-false}
       # Set true only for notification channels (Webhook/Gotify/ntfy) on a private/local network.
       - NOTIFICATION_ALLOW_PRIVATE_NETWORK=${NOTIFICATION_ALLOW_PRIVATE_NETWORK:-false}
-      # Default true, anders als die vier darueber: ein DMS ist selbst gehostet und
-      # steht meist im selben Netz. false erzwingt denselben SSRF-Schutz.
+      # Default true, anders als die Schalter darueber: ein DMS, ein NAS fuer die Backups und
+      # Immich stehen meist im selben Netz. false erzwingt denselben SSRF-Schutz.
       - DMS_ALLOW_PRIVATE_NETWORK=${DMS_ALLOW_PRIVATE_NETWORK:-true}
+      - WEBDAV_BACKUP_ALLOW_PRIVATE_NETWORK=${WEBDAV_BACKUP_ALLOW_PRIVATE_NETWORK:-true}
+      - IMMICH_ALLOW_PRIVATE_NETWORK=${IMMICH_ALLOW_PRIVATE_NETWORK:-true}
       # Rate limiting
       - RATE_LIMIT_WINDOW_MS=${RATE_LIMIT_WINDOW_MS:-60000}
       - RATE_LIMIT_MAX_ATTEMPTS=${RATE_LIMIT_MAX_ATTEMPTS:-5}

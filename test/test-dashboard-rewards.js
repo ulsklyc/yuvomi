@@ -21,8 +21,8 @@
 import { test } from 'node:test';
 import { litDocument, markupOf, mountedMarkup, nodesMarkup } from './lit-markup.js';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { register } from 'node:module';
+import { routerSource } from './page-files.js';
 
 process.env.DB_PATH = ':memory:';
 process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'dashboard-rewards-test-secret';
@@ -193,7 +193,7 @@ test('offene Geld-Anfragen (#1734) zaehlen im Hinweis mit, obwohl der Server sie
 });
 
 test('das Heute-Blatt nennt offene Geld-Anfragen mit, und weiter nur fuer den, der freigibt', async () => {
-  const { TODAY_SHEET_SOURCES } = await import('../public/utils/today-sheet.js');
+  const { TODAY_SHEET_SOURCES } = await import('../public/utils/today-sheet.ts');
   const approvals = TODAY_SHEET_SOURCES.find((source) => source.id === 'approvals');
   assert.ok(approvals, 'die Quelle der Freigaben');
   const title = (rewards) => approvals.collect({ rewards })[0]?.title.replace(/&quot;/g, '"');
@@ -346,6 +346,46 @@ test('Kennzahlkachel: offene Geld-Anfragen zaehlen mit - aber nur fuer den, der 
   assert.ok(!family || !/rewardsPending/.test(`${family.value} ${family.note}`), 'die eigene Bitte ist keine Freigabe');
 });
 
+test('#1359: the tile measures to the chosen goal, in tiles up to 30 points', () => {
+  const ZOO = { id: 3, name: 'Zoo', cost: 30, remaining: null };
+  const counted = (/** @type {string} */ html) => ({
+    total: (html.match(/reward-tiles__tile[ "]/g) ?? []).length,
+    filled: (html.match(/reward-tiles__tile--filled/g) ?? []).length,
+  });
+  for (const [view, size] of [['self', '1x2'], ['approver', '2x2'], ['family', '1x1']]) {
+    const html = renderRewardsWidget({ view, me: 7, standings: [{ ...emma(12), goal_id: 3 }], catalog: [EIS, ZOO, KINO] }, size);
+    assert.deepEqual(counted(html), { total: 30, filled: 12 }, view);
+    assert.match(html, /aria-valuemax="30"/, view);
+    assert.match(html, /aria-valuetext="rewards\.remainingToReward\{"points":"18","reward":"Zoo"\}"/, view);
+  }
+  // Two members are drawn as rows of the family: the one with a goal counts, the other keeps the bar.
+  for (const size of ['1x1', '1x2', '2x2']) {
+    const html = renderRewardsWidget({ view: 'approver', me: 1, pending: 0, standings: [{ ...emma(12), goal_id: 3 }, leo(15)], catalog: [EIS, ZOO, KINO] }, size);
+    assert.equal((html.match(/rewards-member__body/g) ?? []).length, 2, `${size}: the family rows`);
+    assert.deepEqual(counted(html), { total: 30, filled: 12 }, `${size}: only the chosen goal`);
+    assert.equal((html.match(/rewards-goal__track/g) ?? []).length, 1, size);
+  }
+  const plain = renderRewardsWidget({ view: 'self', me: 7, standings: [emma(12)], catalog: [EIS, ZOO] }, '1x2');
+  assert.equal(counted(plain).total, 0, 'no chosen goal: the bar as before');
+  assert.equal(progressValue(plain), 60);
+  (/** @type {any} */ (global)).window = { yuvomi: null };
+  const metric = selectMetricTiles(/** @type {any} */ ({ birthdays: [], pinnedNotes: [{ title: 'Zettel', pinned: 1 }], pinnedNotesCount: 1, health: {}, housekeeping: {},
+    rewards: { view: 'self', me: 7, standings: [{ ...emma(12), goal_id: 3 }], catalog: [EIS, ZOO] } }), 'EUR', new Set())
+    .find((t) => t.id === 'rewards');
+  assert.match(metric?.note ?? '', /Zoo/, 'the metric tile names the chosen goal too');
+});
+
+test('#1359: the overview answer carries each member\'s goal', async () => {
+  d.prepare('UPDATE reward_participants SET goal_catalog_id = (SELECT MIN(id) FROM reward_catalog) WHERE user_id = ?').run(EMMA);
+  const first = d.prepare('SELECT MIN(id) AS id FROM reward_catalog').get().id;
+  assert.ok(first, 'the seed has a reward');
+  const kid = await dashboardAs(EMMA, 'member');
+  assert.equal(kid.rewards.standings[0].goal_id, first);
+  const parent = await dashboardAs(PARENT, 'admin');
+  assert.equal(parent.rewards.standings.find((/** @type {any} */ m) => m.id === LEO).goal_id, null);
+  d.prepare('UPDATE reward_participants SET goal_catalog_id = NULL').run();
+});
+
 test('Verdrahtung: das Widget bekommt seine Groesse, und das Ziel kommt aus EINER Regel', () => {
   const data = { rewards: { view: 'self', me: 7, standings: [emma(45)], catalog: [KINO], recent: [1, 2, 3].map((n) => ({ delta: n, reason: `R${n}`, type: 'earn', created_at: '2026-09-01T08:00:00Z' })) } };
   const tiles = __test.dashboardTileRenderers([], /** @type {any} */ (data), null, 'EUR');
@@ -354,7 +394,7 @@ test('Verdrahtung: das Widget bekommt seine Groesse, und das Ziel kommt aus EINE
       `${size}: widgetById reicht die Kachelgroesse an das Belohnungen-Widget durch`);
   }
   assert.notEqual(markupOf(tiles.rewards('1x1')), markupOf(tiles.rewards('1x2')), 'die Groesse aendert, was steht');
-  // Dieselbe Zielwahl auf Kachel und Seite (utils/reward-goal.js): die vergriffene
+  // Dieselbe Zielwahl auf Kachel und Seite (utils/reward-goal.ts): die vergriffene
   // guenstigere Praemie ist kein Ziel, die inaktive auch nicht - beide nennen den Kinoabend.
   const VERGRIFFEN = { id: 3, name: 'Eis', cost: 50, remaining: 0 };
   const INAKTIV = { id: 4, name: 'Pizza', cost: 55, is_active: 0, remaining: null };
@@ -793,7 +833,7 @@ test('Uebersicht ohne Teilnehmende: die offene Anfrage steht trotzdem da und ist
   // Der haerteste Fall: die Anfragende war die LETZTE Teilnehmende und wurde
   // ausgetragen. `balances` ist leer, die Uebersicht kehrte mit dem
   // Leerzustand zurueck - vor dem Anfragen-Panel.
-  const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+  const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
   // Der Leerzustand BAUT Knoten (emptyStateHTML): dafuer das Mini-DOM, nur hier.
   const { installMiniDom } = await import('./mini-dom.js');
   const domZurueck = installMiniDom();
@@ -1078,7 +1118,7 @@ test('R24 P3-3: Taschengeld bietet keine Elternrolle als Konto an, Mitglieder oh
 // Gesundheit (`/health/*`). Der Router laedt fuer beide Adressen dieselbe
 // Seite und wechselt per Soft-Navigation (update()).
 test('R24 S8-F1: der Verlauf hat die Adresse /rewards/history, der Router fuehrt sie als Teil der Belohnungen', () => {
-  const router = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
+  const router = routerSource();
   assert.match(router, /\{ path: '\/rewards\/history',\s*page: '\/pages\/rewards\/index\.ts',\s*requiresAuth: true,\s*module: 'rewards'/,
     'eigene Route, dieselbe Seite, dasselbe Modul (Rechte- und Modul-Gates gelten wie fuer /rewards)');
   assert.match(router, /function topLevelSection\(path\) \{[\s\S]*?path === '\/rewards\/history'[\s\S]*?return '\/rewards'/,

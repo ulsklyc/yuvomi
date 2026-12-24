@@ -15,15 +15,16 @@
  */
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import {
   NEW_ACTIONS, markSegments, paletteCommands, paletteMatches,
-} from '../public/utils/search-sections.js';
+} from '../public/utils/search-sections.ts';
+import { routerSource } from './page-files.js';
+import { readFileSync } from './read-source.js';
 
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
-const router = read('../public/router.js');
+const router = routerSource();
 const de = JSON.parse(read('../public/locales/de.json'));
 
 test('ein Termin-Treffer oeffnet den Kalender an SEINEM Tag (#1607)', async () => {
@@ -31,7 +32,7 @@ test('ein Termin-Treffer oeffnet den Kalender an SEINEM Tag (#1607)', async () =
   // Stammzeile zurueck (deepLinkTargetDate), und ein Geburtstag von 1990
   // oeffnete das Jahr 1990. Der Tag kommt aus dem Treffer, in der ANZEIGEZONE:
   // ein synchronisierter Termin liegt als Instant in der Zeile.
-  const { SEARCH_SECTIONS } = await import('../public/utils/search-sections.js');
+  const { SEARCH_SECTIONS } = await import('../public/utils/search-sections.ts');
   const events = SEARCH_SECTIONS.find((s) => s.bucket === 'events');
   const fmt = { dateKey: (value) => `key(${value})` };
   assert.equal(events.route({ id: 7, start_datetime: '2026-10-14' }, fmt), '/calendar?open=7&date=key(2026-10-14)');
@@ -42,17 +43,17 @@ test('ein Termin-Treffer oeffnet den Kalender an SEINEM Tag (#1607)', async () =
   // Der AUFRUFER muss den Helfer auch hereinreichen - sonst ist der Zweig oben
   // tot, und der Test bliebe gruen.
   assert.ok(/import \{[^}]*\bzonedDateKey\b[^}]*\} from '\/shared\/timezone\.(?:js|ts)'/.test(router),
-    'router.js holt den Tagesschluessel der Anzeigezone nicht');
+    'shell/router/search-results.ts holt den Tagesschluessel der Anzeigezone nicht');
   assert.ok(/const fmt = \{[^}]*\bdateKey: zonedDateKey\b[^}]*\}/.test(router), 'fmt traegt keinen dateKey');
-  assert.ok(router.includes('route: (item) => section.route(item, fmt)'),
+  assert.ok(router.includes('go: (item) => navigate(section.route(item, fmt))'),
     'die Sektion bekommt die Helfer nicht, wenn ihr Ziel gebaut wird');
 });
 
 test('R24 G0 P1-1: ein Geburtstagstermin heisst in der Suche wie im Kalender, nicht "Birthday: <Name>"', async () => {
   // Der Termin steht sprachneutral in calendar_events (#524). Die Zeile nimmt
-  // den Titel aus `fmt.eventTitle`, und router.js reicht dafuer dieselbe
+  // den Titel aus `fmt.eventTitle`, und shell/router/search-results.ts reicht dafuer dieselbe
   // Uebersetzung herein wie Kalender und Uebersicht.
-  const { SEARCH_SECTIONS } = await import('../public/utils/search-sections.js');
+  const { SEARCH_SECTIONS } = await import('../public/utils/search-sections.ts');
   const events = SEARCH_SECTIONS.find((s) => s.bucket === 'events');
   assert.equal(typeof events.label, 'function', 'die Termin-Sektion nimmt den Rohtitel');
   const hit = { id: 3, title: 'Birthday: Emma', birthday_name: 'Emma', birthday_event_kind: 'birthday' };
@@ -62,7 +63,7 @@ test('R24 G0 P1-1: ein Geburtstagstermin heisst in der Suche wie im Kalender, ni
   assert.equal(events.label(hit), 'Birthday: Emma', 'ohne Helfer bleibt der Titel stehen');
 
   assert.ok(/import \{ localizeBirthdayEvent \} from '\/utils\/birthday-event\.(?:js|ts)'/.test(router),
-    'router.js holt die Geburtstags-Uebersetzung nicht');
+    'shell/router/search-results.ts holt die Geburtstags-Uebersetzung nicht');
   assert.ok(/const fmt = \{[^}]*\beventTitle: \(item\) => localizeBirthdayEvent\(item\)\.title/.test(router),
     'fmt traegt keinen eventTitle');
   assert.ok(router.includes('title: (item) => (section.label ? section.label(item, fmt) : item.title)'),
@@ -139,7 +140,7 @@ test('jede Anlege-Aktion zeigt auf ein Navigationsziel des Routers und hat ihr N
   }
 });
 
-/** Der Rumpf einer Funktion in router.js - bis zur naechsten Funktion gleicher Tiefe. */
+/** Der Rumpf einer Funktion in router.ts - bis zur naechsten Funktion gleicher Tiefe. */
 function body(name, until) {
   const start = router.indexOf(name);
   assert.ok(start >= 0, `${name} nicht gefunden`);
@@ -231,9 +232,9 @@ test('R14: im Palettenfeld steht EIN X - das native Leeren ist aus', async () =>
  * ENTER OEFFNET DEN ERSTEN TREFFER (Re-Critique 2026-09-28, A1 P1-1).
  * ⌘K, "kal", Enter: der Pfad blieb `/`, die Palette offen - der Tastenhandler
  * kannte nur Pfeiltasten, und die schoben den Fokus aus dem Feld. Gefahren
- * wird der echte Handler aus utils/palette-combobox.js gegen einen kleinsten
+ * wird der echte Handler aus utils/palette-combobox.ts gegen einen kleinsten
  * Stub (`querySelectorAll`, `setAttribute`, `click`, mehr fasst er nicht an);
- * der Textteil haelt die Verdrahtung in router.js, denn ein Handler, den
+ * der Textteil haelt die Verdrahtung in shell/router/search-palette.ts, denn ein Handler, den
  * niemand aufruft, waere sonst gruen.
  */
 class Stub {
@@ -283,7 +284,7 @@ function palette() {
 }
 
 test('A1 P1-1: Enter im Feld oeffnet den ersten Treffer, Pfeile bewegen nur die Markierung', async () => {
-  const { wirePaletteCombobox } = await import('../public/utils/palette-combobox.js');
+  const { wirePaletteCombobox } = await import('../public/utils/palette-combobox.ts');
   const { input, results, hits } = palette();
   const combo = wirePaletteCombobox({ input, listbox: results });
   assert.equal(input.getAttribute('role'), 'combobox');
@@ -321,7 +322,7 @@ test('A1 P1-1: Enter im Feld oeffnet den ersten Treffer, Pfeile bewegen nur die 
 });
 
 test('A1 P1-1: im Leerzustand ist nichts vorgewaehlt, die Zeilen erreicht der Pfeil', async () => {
-  const { wirePaletteCombobox } = await import('../public/utils/palette-combobox.js');
+  const { wirePaletteCombobox } = await import('../public/utils/palette-combobox.ts');
   const input = new Stub('', { id: 'search-input' });
   const results = new Stub('', { id: 'search-results' });
   const hint = new Stub('empty-state');
@@ -361,7 +362,7 @@ test('A1 P1-1: router.js verdrahtet die Combobox nach jedem Rendern der Palette'
 // oder Kontext (Datentreffer aus Gesundheit, Dokumenten, privaten Notizen
 // ueberlebten das Abmelden), und beim Abmelden gehen alle Listen.
 test('R19: zuletzt geoeffnet - nur Ziel und Modul im Speicher, je Konto, neueste zuerst', async () => {
-  const { pushRecent, readRecent, rememberRecent, visibleRecent, recentStorageKey, RECENT_MAX } = await import('../public/utils/search-sections.js');
+  const { pushRecent, readRecent, rememberRecent, visibleRecent, recentStorageKey, RECENT_MAX } = await import('../public/utils/search-sections.ts');
   let list = [];
   for (let i = 1; i <= 7; i++) list = pushRecent(list, { route: `/m${i}`, module: `m${i}` });
   assert.equal(list.length, RECENT_MAX);
@@ -391,7 +392,7 @@ test('R19: zuletzt geoeffnet - nur Ziel und Modul im Speicher, je Konto, neueste
 });
 
 test('R19: beim Abmelden gehen alle Listen, nur diese', async () => {
-  const { forgetAllRecent, recentStorageKey } = await import('../public/utils/search-sections.js');
+  const { forgetAllRecent, recentStorageKey } = await import('../public/utils/search-sections.ts');
   const store = new Map([[recentStorageKey(1), '[]'], [recentStorageKey(2), '[]'], ['yuvomi-theme', 'dark']]);
   const storage = {
     get length() { return store.size; },
@@ -412,7 +413,7 @@ test('R19/R22: die leere Palette zeigt "Zuletzt besucht", gemerkt werden nur Ort
   assert.match(hint, /paletteRowsSection\(t\(recent\.length \? 'search\.recentLabel' : 'search\.goTo'\)/, 'eine benannte Gruppe in der Bauart der Treffer');
   assert.equal(de.search.recentLabel, 'Zuletzt besucht');
   for (const call of router.match(/rememberRecent\([^;]*\);/g) ?? []) {
-    assert.match(call, /\{ route: item\.route, module: item\.module \}/, `nur Ziel und Modul: ${call}`);
+    assert.match(call, /\{ route: (item|place)\.route, module: \1\.module \}/, `nur Ziel und Modul: ${call}`);
   }
   const make = router.slice(router.indexOf('function makeSection('), router.indexOf('// 1. GEHE ZU'));
   assert.match(make, /remember = false/, 'Datentreffer merken sich nicht (Standard aus)');
@@ -460,7 +461,7 @@ test('R19: der Kuerzel-Dialog heisst "Tastenkombinationen", die Klartext-Hilfe "
 // Befehle herein, die Datentreffer standen darunter, die Zeilen der gemischten
 // Sektionen trugen kein Siegel, und ohne Treffer gab es keinen Weg weiter.
 test('R20: ein Anfang schlaegt ein Teilstueck, das Verb holt keine Befehle mehr herein', async () => {
-  const { paletteRank } = await import('../public/utils/search-sections.js');
+  const { paletteRank } = await import('../public/utils/search-sections.ts');
   assert.equal(paletteRank('ge', 'Geburtstage'), 0);
   assert.equal(paletteRank('ver', 'Einstellungen verwalten'), 1);
   assert.equal(paletteRank('ge', 'Belohnungen'), 2);
@@ -495,7 +496,7 @@ test('R20: Daten vor den Anlege-Befehlen, Siegel an gemischten Zeilen, ohne Tref
 });
 
 test('R20: nachkommende Daten lassen die Markierung an ihrer Zeile, nicht an ihrer Nummer', async () => {
-  const { wirePaletteCombobox } = await import('../public/utils/palette-combobox.js');
+  const { wirePaletteCombobox } = await import('../public/utils/palette-combobox.ts');
   const input = new Stub('', { id: 'search-input' });
   const results = new Stub('', { id: 'search-results' });
   const row = (text) => Object.assign(new Stub('search-result'), { textContent: text });
@@ -517,8 +518,8 @@ test('R20: nachkommende Daten lassen die Markierung an ihrer Zeile, nicht an ihr
 // waehlbare Zeile da, renderSearchResults gab aber 0 zurueck - die Ansage
 // sagte „Keine Ergebnisse" und verschwieg die Zeile, die der Pfeil erreicht.
 test('R20: ohne Treffer nennt die Ansage die Zeile „als Aufgabe anlegen" und zaehlt sie mit', async () => {
-  const { paletteStatusText } = await import('../public/utils/search-sections.js');
-  assert.equal(typeof paletteStatusText, 'function', 'utils/search-sections.js exportiert paletteStatusText nicht');
+  const { paletteStatusText } = await import('../public/utils/search-sections.ts');
+  assert.equal(typeof paletteStatusText, 'function', 'utils/search-sections.ts exportiert paletteStatusText nicht');
   const tr = (key, params) => (params ? `${key}:${params.count}` : key);
   assert.equal(paletteStatusText(0, {}, tr), 'search.noResults');
   assert.equal(paletteStatusText(1, {}, tr), 'search.resultCountOne:1');

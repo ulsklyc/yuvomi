@@ -1,0 +1,1119 @@
+/* Part of tasks.css, which lists the parts in cascade order. */
+@layer pages {
+/* --------------------------------------------------------
+ * Swipe-Wrapper - Task-spezifische Styles
+ * Basis-Styles (.swipe-row, .swipe-reveal und alle drei Reveal-Rollen)
+ * liegen in layout.css
+ * -------------------------------------------------------- */
+
+/* KEIN eigener Radius, KEIN eigener Abstand: beides gehört dem Träger
+ * (.row-carrier), der die Wischfläche mit seinem overflow: hidden klippt.
+ * Das Touch-Feedback während der Geste trägt die geteilte Bühne
+ * (.swipe-row--swiping > :first-child in layout.css).
+ *
+ * KEIN `will-change: transform` mehr - auch das Compositor-Versprechen ist
+ * geteilt und hängt an der Geste (.swipe-row--armed). Hier stand es dauerhaft:
+ * 11 Aufgabenkarten gleichzeitig, 54 Ebenen und ~15,2 MB Ebenen-Speicher auf
+ * /tasks im Ruhezustand (Audit 2026-08-08, P2-1). */
+.swipe-row .task-card {
+  position: relative;
+  z-index: 1;
+}
+
+/* Swipe-Affordanz: der geteilte Chevron-Hint aus layout.css (.swipe-row::after)
+ * trägt den Hinweis - wie beim Einkauf. Der frühere grüne Streifen (v0.20)
+ * überschrieb auf Touch dasselbe Pseudoelement, ließ aber dessen
+ * translateY(-50%) stehen: der "volle" Streifen hing zur Hälfte über der
+ * Kartenoberkante und stand als grauer Splitter an der rechten Kante
+ * (Finish-Review Fundament-Phase). */
+
+/* --------------------------------------------------------
+ * Task-Card
+ * -------------------------------------------------------- */
+/* Zeile, keine Karte: KEINE eigene Fläche, KEIN Radius, KEIN Schatten, KEIN
+ * eigener Abstand. Das leistet alles der Träger (.row-carrier), die Trennung
+ * seine Haarlinie `.row-carrier > * + *`. Vorher war jede Aufgabe eine weiße
+ * Karte auf dem Grouped-Grund - das Karten-Paradigma, das der Einkauf in
+ * Runde 3 abgelegt hat und die Aufgaben behielten, weil der Zeilenlisten-Guard
+ * nur fand, wer die Regel schon befolgt. */
+.task-card {
+  transition: background-color var(--transition-fast);
+}
+
+/* Nur am echten Zeiger (R18) - der Druck kommt vom Press-Baustein in list-row.css. */
+@media (hover: hover) {
+  .task-card:hover {
+    background-color: var(--color-surface-hover);
+  }
+}
+
+/* Erledigt und abgelegt (#688) treten über das Zurücknehmen-Muster zurück
+ * (tokens.css, #1230), nicht über die Deckung: `opacity: 0.6` / `0.55` zog
+ * jeden Text der Karte auf 1,7 bis 3,9:1, die Initialen der Avatare
+ * eingeschlossen. Fläche vertieft, Metazeile eine Stufe leiser, Priorität,
+ * Etiketten und Avatare voll. EINE Regel für beide, weil die Fläche gleich
+ * gemeint ist; der Unterschied liegt im Titel: erledigt trägt den Durchstrich,
+ * abgelegt nicht - die Aufgabe ist aus dem Lauf, nicht zwingend fertig. Der
+ * linke Streifen bleibt die Priorität.
+ *
+ * `.tasks-page` IST KEIN SCHMUCK. glass.css setzt die Kartenfläche mit
+ * `.tasks-page .task-card` (0-2-0) und schlug damit das unqualifizierte
+ * `.task-card--done` (0-1-0), obwohl dieses Stylesheet später lädt - die
+ * zurückgenommene Fläche kam auf /tasks nie an (Codex an #1230). Gleich
+ * spezifisch gewinnt jetzt die Ladereihenfolge, dieselbe Abmachung, die der
+ * Kommentar in glass.css nennt („glass.css < page CSS"). Die Fläche bleibt auch
+ * unter dem Zeiger: `.tasks-page .task-card:hover` (glass.css, 0-3-0) tönte die
+ * Karte sonst wie eine offene, deshalb steht die Hover-Fassung in derselben
+ * Regel. Guard: test-frontend-audit.js, „keine spezifischere Regel
+ * ueberschreibt eine zurueckgenommene Zustandsregel". */
+.tasks-page .task-card--done,
+.tasks-page .task-card--archived,
+.tasks-page .task-card--done:hover,
+.tasks-page .task-card--archived:hover {
+  background-color: var(--color-surface-receded);
+}
+
+/* DIE GEWAEHLTE ZEILE IM AUSWAHLMODUS (R20). Nur der Kreis sagte, was
+ * gewaehlt ist, und er sah in Ruhe aus wie der Erledigen-Kreis, den er
+ * ersetzt. Die Flaeche traegt jetzt den Ton des gewaehlten Kreises (App-Akzent,
+ * nicht der Modulton: der ist bei den Aufgaben das Gruen von „erledigt") -
+ * dieselbe Toenung wie eine gewaehlte Kontaktzeile. Sie liegt auf der
+ * Zeile (`__main`), nicht auf der Karte: deren zurueckgenommene Flaeche
+ * (erledigt, abgelegt) bleibt unberuehrt und schimmert unter der Toenung
+ * durch, und die Unteraufgaben darunter sind nicht mitgewaehlt. */
+.tasks-page .task-card--selected > .task-card__main {
+  background-color: color-mix(in srgb, var(--color-accent) var(--tint-state), transparent);
+}
+
+/* Am Desktop markiert die Spalte die Zeile, deren Aufgabe rechts steht
+ * (`.is-selected`). Waehrend der Auswahl steht rechts „N ausgewaehlt", und die
+ * Markierung las sich bei 0 gewaehlten wie ein erster Haken (Re-Critique
+ * 2026-10-17, A2 P2-2). Sie schweigt, solange gewaehlt wird - wie in den
+ * Kontakten. */
+.tasks-page.is-selecting .task-card.is-selected:not(.task-card--selected) {
+  background-color: transparent;
+}
+
+.task-card--archived .task-card__title {
+  color: var(--color-text-secondary);
+}
+
+.task-card--done .task-card__meta,
+.task-card--done .due-date,
+.task-card--archived .task-card__meta,
+.task-card--archived .due-date {
+  color: var(--color-text-receded);
+}
+
+.task-card__archived {
+  color: var(--color-text-tertiary);
+}
+
+/* Die Polsterung steht als eigene Eigenschaft, weil Titel und Mehr-Knopf sie
+ * mitrechnen (Polster und Gegenrand, siehe unten). Als zwei getrennte
+ * Literale liefen sie schon auseinander: das fruehere ::before des Titels
+ * rechnete mit --space-3, waehrend die Karte hier --space-4 trug. Ein Wert,
+ * mehrere Leser. */
+/* SIE TRAEGT `.list-row` (Critique 2026-08-13, P2). Anzeigeart, Abstand,
+ * Umbruchverbot, Mindesthoehe, Uebergang und Hover kommen von dort - sie
+ * standen hier und in der Regel darueber ein zweites Mal.
+ *
+ * Die groessere Polsterung ist seit dem Folgelauf keine eigene Zahl mehr,
+ * sondern die benannte Stufe `.list-row--roomy` (list-row.css) samt ihrer
+ * Variable `--list-row-pad`; hier steht nur noch, was diese Zeile allein
+ * betrifft: die Verkleinerung unter 640px (weiter unten) und die Ausrichtung
+ * `flex-start`, weil ein zweizeiliger Titel seine Statuskugel sonst auf halbe
+ * Hoehe zoege. */
+.task-card__main {
+  align-items: flex-start;
+}
+
+/* Gasse für den Wisch-Chevron (.swipe-row::after, layout.css): 8px Abstand vom
+ * Rand + 12px Glyph + 8px Luft. Der Einkauf reservierte sie an .shopping-item
+ * schon immer, die Aufgaben nicht - dort lag der Chevron über dem Zeilenende.
+ * Seit R18 (D6) traegt eine Zeile mit Mehr-Knopf keinen Chevron mehr
+ * (layout.css), also auch keine Gasse: die gilt nur noch der Zeile ohne
+ * Knopf, die trotzdem wischt. Ab 1024px blendet layout.css den Chevron aus,
+ * die Reserve kostet dort nichts, weil (hover: none) am Zeigergerät nicht greift. */
+@media (hover: none) {
+  .swipe-row:not(.swipe-row--static) .task-card__main:not(:has(> .row-action--more)) {
+    padding-inline-end: calc(var(--space-2) + var(--space-3) + var(--space-2));
+  }
+}
+
+/* Zurueck zur automatischen Reihenfolge, am Ende des Gruppenkopfs. Leise: ein
+ * Textknopf in der Farbe der Zaehlung, der erst beim Hovern oder Fokussieren
+ * Gewicht bekommt - er ist die Ausnahme, die Handordnung der Normalfall. Er
+ * steht nur in Gruppen, in denen ueberhaupt etwas von Hand eingeordnet ist. */
+.list-group__reset {
+  /* DIE BOX BLEIBT SO HOCH WIE DER GRUPPENKOPF (24px), nur die Trefferflaeche
+   * waechst: Polster plus gleich grosser negativer Rand, wie am Aufgabentitel.
+   * Ein min-height machte jeden Kopf einer handgeordneten Gruppe 16px hoeher
+   * als die Nachbarn - und liess ihn beim ersten gesicherten Zug unter der
+   * Liste wachsen, in der man gerade arbeitet. */
+  margin-block: calc(-1 * var(--space-2));
+  margin-inline: auto calc(-1 * var(--space-2));
+  padding: var(--space-2);
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: var(--font-weight-regular);
+  text-transform: none;
+  letter-spacing: normal;
+  color: var(--color-text-tertiary);
+  cursor: pointer;
+}
+
+.list-group__reset:focus-visible {
+  color: var(--color-text-primary);
+}
+
+@media (hover: hover) {
+  .list-group__reset:hover {
+    color: var(--color-text-primary);
+  }
+}
+
+/* Status-Checkbox */
+.task-status-btn {
+  width: var(--target-base);
+  height: var(--target-base);
+  border-radius: var(--radius-full);
+  border: none;
+  background: none;
+  cursor: pointer;
+  flex-shrink: 0;
+  margin-top: calc((var(--target-base) - var(--space-5)) / -2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+/* Die Personenauswahl beim Abhaken (#1205) steht NEBEN dem Haken, nicht darin.
+ *
+ * SIE DARF DIE ZEILE NICHT HOEHER MACHEN. Der Haken traegt seine Trefflaeche
+ * ueber ein ::before und haengt sich per negativem `margin-top` in die Zeile,
+ * damit --target-base die Zeilenhoehe nicht mitbestimmt (siehe die Regel
+ * darueber). Dieser Knopf macht es genauso - ohne den Ausgleich waere eine
+ * Aufgabenzeile mit Auswahl hoeher als eine ohne, und im Solo-Haushalt, wo er
+ * gar nicht rendert, saehe dieselbe Liste anders aus.
+ *
+ * ZURUECKGENOMMEN IM TON, VOLL IN DER FLAECHE. Optisch ist er die zweite
+ * Antwort auf eine Frage, die meistens keine braucht, also traegt er die
+ * tertiaere Textfarbe; angefasst wird er mit demselben Finger wie alles andere,
+ * also behaelt er --target-base als Trefflaeche. Das ist die Aufteilung aus
+ * tokens.css (Zielgroesse in mindestens einer Achse, Optik davon unabhaengig). */
+.task-doer-btn {
+  width: var(--target-base);
+  height: var(--target-base);
+  margin-top: calc((var(--target-base) - var(--space-5)) / -2);
+  margin-inline-start: calc(var(--space-2) * -1);
+  color: var(--color-text-tertiary);
+  flex-shrink: 0;
+}
+
+.task-doer-btn:hover,
+.task-doer-btn[aria-expanded='true'] {
+  color: var(--color-text-secondary);
+}
+
+/* KEIN ZWEITES LEADING-CONTROL IN DER ZEILE - AUF KEINER BREITE (R9 M1 mobil,
+ * Re-Critique 2026-09-28 P8 / A3 P2-2 auch am Desktop). Dort stand der Knopf
+ * neben jedem Statuskreis und fragte vor jeder OFFENEN Aufgabe "wer hat das
+ * erledigt?" - eine Frage, die erst nach dem Erledigen eine ist, und die Zeile
+ * sah am Desktop anders aus als am Handy. Die Frage bleibt offen im
+ * Detail-Fuss (task-detail.ts), per Kontextmenue (Rechtsklick, Menue-Taste)
+ * und per Long-Press - alle drei oeffnen dasselbe Panel.
+ *
+ * Der Knopf bleibt im DOM, unsichtbar und ohne Flaeche: er ist der Anker,
+ * an dem die geteilte Popover-Mechanik das Menue ausrichtet
+ * (utils/popover-menu.ts misst `[popovertarget]`). `display: none` liesse
+ * das Menue an der Ecke des Fensters aufgehen; `visibility: hidden` nimmt
+ * ihn trotzdem aus Tab-Folge und Barrierebaum - der Tastaturweg ist das
+ * Detail. Er steht am Zeilenanfang unter dem Haken: bis R21 "absolut ohne
+ * Versatz an seiner statischen Stelle" - seit die Zeile selbst positioniert
+ * ist (list-row.css, D10: die ganze Zeile oeffnet), rechnet ein Raster seine
+ * statische Stelle aber von der Polsterkante (mobil 8px links und oben
+ * daneben). Der Versatz ist deshalb ausgeschrieben: das Polster der Zeile. */
+.task-card__main > .task-doer-btn {
+  position: absolute;
+  inset-inline-start: var(--list-row-pad, var(--space-3));
+  inset-block-start: var(--list-row-pad, var(--space-3));
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.task-status-btn::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: var(--target-base);
+  height: var(--target-base);
+}
+
+/* DER RING SELBST steht in list-row.css (`.check-ring`): eine Groesse, eine
+ * Tonregel fuer jede Zeile, die sich erledigen laesst - samt der Einladung
+ * unter dem Zeiger und der Ausnahme fuer das Zeichen (`.check-ring--static`).
+ * Hier bleiben Trefferflaeche und Zustand. */
+
+/* DAS ZEICHEN STATT DES KNOPFS (#467), dieselbe Bauart wie
+ * `.subtask-item__checkbox--static` aus #1209: der Ring bleibt, weil er die
+ * Auskunft traegt - ob die Aufgabe erledigt ist -, aber nichts an ihm lockt
+ * mehr zum Tippen. Der Zeiger wird neutral, und die vergroesserte Trefflaeche
+ * (`::before`) verschwindet: sie ist fuer eine Beruehrung da, die es hier nicht
+ * mehr gibt. Den Hover-Rahmen nimmt die Regel oben aus, nicht eine Gegenregel
+ * hier - siehe die Begruendung dort.
+ *
+ * `cursor` steht NACH der Basisregel: gleiche Spezifitaet entscheidet die
+ * Quellreihenfolge, und davor stehend waere es wirkungslos gewesen. */
+.task-status-btn--static {
+  cursor: default;
+}
+
+.task-status-btn--static::before {
+  content: none;
+}
+
+/* Auf Mobile trägt die Kategorie-Section-Überschrift die Kategorie bereits —
+ * das Inline-Label je Zeile ist dort redundant und kostet Platz. */
+@media (max-width: 639px) {
+  .task-card .task-card__meta .task-card__category {
+    display: none;
+  }
+}
+
+/* --------------------------------------------------------
+   Tags (#586)
+   Gespiegelte VTODO-CATEGORIES und lokal vergebene Etiketten. Bewusst leiser
+   als die Prioritäts-Badges: Tags ordnen, sie warnen nicht.
+   -------------------------------------------------------- */
+
+/* Die Form ist das geteilte Etikett (`.tag`, list-row.css, R24). Auf den
+ * Karten ist es ein Button (Klick filtert): es sieht aus wie ein Etikett und
+ * nicht wie eine Schaltflaeche - es ordnet, es ruft nicht zur Handlung auf. */
+.task-tag--filter {
+  cursor: pointer;
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.task-tag--filter:hover {
+  background: color-mix(in srgb, var(--color-accent) var(--tint-state), var(--color-fill-well));
+  color: var(--color-text-primary);
+}
+
+/* Die Zusammenfassung ab dem vierten Tag ist kein Ziel: sie benennt keinen
+ * einzelnen Tag, auf den ein Klick filtern könnte. */
+.task-tag--more {
+  cursor: default;
+}
+
+/* Im Editor entfernt der Klick das Chip - dieselbe Aufräumarbeit, andere
+ * Bedeutung, daher die abweichende Hover-Farbe. */
+.task-tag--editable {
+  cursor: pointer;
+  transition: color var(--transition-fast);
+}
+
+.task-tag--editable:hover {
+  color: var(--color-danger);
+}
+
+.task-tags-editor__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+/* Nur wenn Chips da sind Abstand halten — sonst klafft über dem leeren Feld
+ * eine Lücke. */
+.task-tags-editor__chips:not(:empty) {
+  margin-bottom: var(--space-2);
+}
+
+/* KEINE ANIMATION AN `--done` (#467, R18). Die Quittung des Hakens startet der
+ * Handler (`acknowledgeCheck`, utils/tactile.ts), am beruehrten Knopf, einmal. An
+ * der Zustandsklasse lief sie bei jedem Neuzeichnen der Liste los und
+ * behauptete ein Abhaken, das gerade nicht stattfand - zuerst am
+ * Zustandszeichen aufgefallen (#467, dort mit `--done.--static { animation:
+ * none }` je Stelle geflickt), in R18 an jeder erledigten Zeile gemessen. Seit
+ * die Klasse keine Animation mehr traegt, braucht es die Gegenregeln nicht:
+ * ein `span`, den niemand antippen kann, hat keinen Handler. Guard: test:motion
+ * ("keine Animation an einer Zustandsklasse"). */
+
+.task-status-btn--done::after {
+  border-color: var(--color-success);
+  background-color: var(--color-success);
+}
+
+.task-status-btn--in_progress {
+  border-color: transparent;
+}
+
+.task-status-btn--in_progress::after {
+  border-color: var(--color-warning);
+}
+
+.task-status-btn__check {
+  width: 12px;
+  height: 12px;
+  color: var(--color-ink-on-vivid);
+  display: none;
+  position: absolute;
+  z-index: 1;
+}
+
+.task-status-btn--done .task-status-btn__check { display: block; }
+
+/* Am Wandtablett IST der Haken die Personenauswahl (#1209).
+ *
+ * DER KNOPF SIEHT AUS WIE JEDER ANDERE HAKEN, und das ist Absicht. Am Display
+ * ist „ich" niemand - ein Tipp kann dort nicht abhaken, er muss fragen, fuer
+ * wen. Das ist ein Unterschied im VERHALTEN, nicht im Aussehen: wer an der
+ * Kuechenwand steht, soll denselben Ring sehen wie auf seinem Telefon und nicht
+ * erst ein neues Bauteil lernen. Der Statusknopf wird dort gar nicht gezeichnet,
+ * dieser hier steht an seiner Stelle, und er traegt dieselbe Basisklasse - also
+ * auch die Trefflaeche im ::before und den Ausgleich, der die Zeilenhoehe
+ * unveraendert laesst.
+ *
+ * DAS ICON DES POPOVER-TRIGGERS FAELLT DESHALB WEG. `popoverMenuHtml()` setzt
+ * immer eines, und ein `icon-md`-Haken mitten im leeren Ring waere ein dritter
+ * Zustand neben offen und erledigt - eine Aufgabe saehe aus, als waere sie
+ * schon abgehakt. Der Ring aus `::after` traegt die Darstellung allein, genau
+ * wie bei einer offenen Aufgabe. */
+.task-status-btn--pick > .icon-md { display: none; }
+
+.task-card__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.task-card__title {
+  /* Typografie: die Rolle Zeilentitel (`.u-row-title`, typography.css) - bis
+   * R16 stand hier die Dichte-Variante der Headline (15/600), als einzige
+   * Zeile der App. Die Zeilenhoehe bleibt die enge: der Titel ist einzeilig
+   * (siehe unten), der Body-Abstand der Rolle gilt umbrechenden Namen und
+   * kostete hier 4px je Zeile ohne eine zweite Zeile, die ihn braucht.
+   * Ist ein <button>: der Titel öffnet die Aufgabe und muss fokussierbar sein.
+   * Die Reset-Regeln (font/border/background) kommen aus reset.css, hier nur
+   * die Block-Geometrie, damit der Button wie der frühere Div fließt; die
+   * Anzeige (`-webkit-box`, hoechstens zwei Zeilen) setzt die Titelregel in
+   * typography.css.
+   * KEIN `position` (R21, D10): der Titel ist der Oeffner der Zeile, sein
+   * `::after` streckt sich ueber die ganze Zeile (list-row.css) - als
+   * `relative` endete die Strecke am Titel selbst. */
+  width: 100%;
+  padding-inline: 0;
+  text-align: start;
+  color: var(--color-text-primary);
+  line-height: var(--line-height-snug);
+  /* DIE BOX TRAEGT DIE TREFFERFLAECHE, IN JEDER BREITE (R16, Sonde 4 der
+   * Dokument-Guards). Das ::before unten wird von `overflow: hidden` (der
+   * Ellipse) auf die Textzeile beschnitten; mobil hob schon das Polster die
+   * Box, am Desktop blieb sie 22px hoch, seit der Zeilentitel 16px misst.
+   * Polster nach oben bis an die Zeilenkante, nach unten bis an die Metazeile,
+   * und der Rand nimmt es zurueck - der Text bleibt, wo er steht. */
+  padding-block-start: var(--list-row-pad, var(--space-3));
+  padding-block-end: var(--space-0h);
+  margin-block-start: calc(-1 * var(--list-row-pad, var(--space-3)));
+  margin-block-end: 0;
+  cursor: pointer;
+  /* HOECHSTENS ZWEI ZEILEN (R19): die Titelregel aller Listenzeilen steht in
+   * typography.css. Hier stand eine eigene Fassung - einzeilig mit Ellipse,
+   * weil zwei von zwoelf Titeln umbrachen und die Liste ihren Takt verlor.
+   * Die Critique vom 2026-10-16 fand vier solcher Fassungen fuer dieselbe
+   * Stelle; eine zweite Zeile ist der Preis der einen Regel. */
+  text-decoration: line-through;
+  text-decoration-color: transparent;
+  transition:
+    color var(--transition-fast),
+    text-decoration-color var(--transition-base);
+}
+
+/* DER TITEL NIMMT DIE GANZE ZEILE (Critique R21, D10). Hier stand ein
+ * `::before`, das die Trefferflaeche des Titels nach oben bis an die
+ * Zeilenkante und nach unten bis an die Metazeile zog - die Box mass sonst
+ * 22,1px, und ein Tipp auf Metazeile, Avatar oder Polster tat nichts (gemessen
+ * oeffneten 42 % der freien Zeilenflaeche mobil, 26 % am Laptop). Jetzt streckt
+ * das `::after` aus list-row.css den Titel ueber die ganze Zeile; Haken,
+ * Personenwahl, Etiketten-Filter, Mehr-Knopf und Griff stehen darueber. */
+.task-card--done .task-card__title {
+  color: var(--color-text-secondary);
+  text-decoration-color: var(--color-text-secondary);
+}
+
+/* EINE ZEILE, UND SIE BRICHT NICHT UM.
+ *
+ * Hier stand `flex-wrap: wrap` mit 12px Gap. Das war der Höhentreiber der
+ * Aufgabenliste, nicht die Polsterung: acht mögliche Elemente (Priorität, zwei
+ * Daten, Wiederholung, Anhang, Sichtbarkeit, Kategorie, bis zu vier Etiketten)
+ * ergaben je nach Aufgabe zwei bis drei Metazeilen, und benachbarte Zeilen
+ * waren damit verschieden hoch - das Auge findet in einer Liste ohne festen
+ * Takt keinen Rhythmus mehr.
+ *
+ * WAS ÜBERLÄUFT, IST ENTSCHIEDEN, NICHT ZUFÄLLIG: Priorität und Fälligkeit
+ * schrumpfen nicht (`flex-shrink: 0` unten), das Etikett schon - es trägt seine
+ * eigene Ellipse (`.list-row__tag`/`.task-tag`) und den „+N"-Marker daneben.
+ * Deshalb ist die Reihenfolge im Markup die Rangfolge: was hinten steht, gibt
+ * zuerst nach. Ein Abschnitt ohne Ellipse käme in dieser Zeile nicht vor.
+ *
+ * Warum nicht einfach weniger rendern: die Auswahl trifft schon renderTaskCard
+ * (zwei Daten, doppelte Kategorie, ein Etikett statt drei). Diese Regel hält
+ * den Takt auch dann, wenn eine Aufgabe alles gleichzeitig trägt. */
+.task-card__meta {
+  display: flex;
+  align-items: center;
+  /* 4px, nicht 8: die Elemente der Zeile sind Pillen mit eigener Polsterung und
+   * eigener Fläche - zwischen zwei Chips liest sich der Abstand optisch als das
+   * Doppelte. Gemessen war es die letzten 3px, die eine Zeile mit Priorität,
+   * Fälligkeit UND Wiederholungs-Glyphe (231px auf 228px) noch überlaufen
+   * liessen. */
+  gap: var(--space-1);
+  flex-wrap: nowrap;
+  min-width: 0;
+  /* NUR WAAGERECHT GESCHNITTEN (R24): der Schnitt haelt eine zu lange Zeile
+   * von der Endzone fern (Etiketten tragen ihre Ellipse selbst). Senkrecht
+   * bleibt sie offen, damit die 44er-Trefferflaeche des Teilaufgaben-Stands
+   * (`.subtask-toggle::before`) ueber die Textzeile hinausreicht - `hidden`
+   * schnitt sie auf 25px. `clip` macht dabei keinen Scrollport, und neben
+   * `clip` bleibt `visible` auf der anderen Achse sichtbar. */
+  overflow-x: clip;
+  overflow-y: visible;
+  /* DIE ZEILE TRAEGT IHRE HOEHE, NICHT DER GROESSTE CHIP DARIN.
+   *
+   * Bis 2026-08-18 war das Prioritaets-Etikett mit seiner Fuellung, seiner
+   * Kante und seiner geerbten Zeilenhoehe das hoechste Element hier (23,63px)
+   * und bestimmte damit den Abstand zwischen Titel und Metazeile. Ohne die
+   * Fuellung (Skalen-Regel) blieb die Zeile beim Etikett stehen: 22,8px, und
+   * die Zielzentren von Titel und Tag ruckten von 23,56 auf 23,15px zusammen -
+   * unter die 24px, die WCAG 2.5.8 fuer zwei untermassige Ziele verlangt.
+   * Sonde 4 der Dokument-Guards hat genau das gemeldet.
+   *
+   * Die Hoehe gehoert deshalb der ZEILE. 25px setzt den Abstand auf 24,25px
+   * (gemessen, 1440x900, de) und haelt ihn auch fuer Zeilen ohne Etikett und
+   * ohne Tag, wo die Metazeile bisher noch flacher war - eine Zusicherung, die
+   * es vorher gar nicht gab, weil sie an einem Chip hing, der fehlen darf. */
+  min-height: 25px;
+}
+
+.task-card__meta > .priority-badge,
+.task-card__meta > .due-date {
+  flex-shrink: 0;
+}
+
+/* DAS ETIKETT GIBT NACH, UND ZWAR MIT ELLIPSE.
+ *
+ * Ohne diese Regel klippte der `overflow: hidden` der Metazeile das Chip mitten
+ * im Wort ab: gemessen bei 390px stand „drin" statt „dringend" und bei einer
+ * langen Fälligkeit („Überfällig - 11.08.2026") blieb vom Etikett ein 1px
+ * breiter Splitter stehen. `.list-row__tag` trägt seine Ellipse seit jeher,
+ * `.task-tag` hatte sie nie - sie brauchte sie auch nie, solange die Zeile
+ * umbrach.
+ *
+ * `min-width` statt reinem `flex-shrink`: unter etwa vier Zeichen sagt ein
+ * Etikett nichts mehr, und dann ist der „+N"-Marker daneben die ehrlichere
+ * Auskunft. Der Marker selbst schrumpft nie - er ist zwei bis drei Zeichen breit
+ * und ist genau die Stelle, an der steht, dass etwas fehlt. */
+.task-card__meta > .task-tag {
+  /* 100: das Etikett gibt zuerst nach, bis an seine Mindestbreite, bevor die
+   * Faelligkeit (Faktor 1, unten) ihre Ellipse zeigt. */
+  flex: 0 100 auto;
+  /* 24px, WEIL DIE ZEILE PLATZ HAT. Ein Etikett, das anfassbar ist (der
+   * Filter-Tag setzt den Filter), darf die Spacing-Ausnahme von WCAG 2.5.8 nur
+   * nehmen, wenn es sie BRAUCHT - sitzt es in einer Zeile, die ihm die vollen
+   * 24px liesse, ist die Ausnahme eine Ausrede. Sonde 4 der Dokument-Guards
+   * misst genau das („nimmt die Spacing-Ausnahme, obwohl sein Traeger Platz
+   * laesst"). Die 23px kamen aus Schriftgroesse plus Polsterung und waren nie
+   * gesetzt, sondern uebrig geblieben. */
+  min-height: 24px;
+  align-items: center;
+  min-width: 3.5rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  /* DAS ETIKETT IST EINE FRAGE DER BREITE, NICHT DES GERÄTS - deshalb der
+   * Container und nicht der Viewport: massgeblich ist, was die ZEILE hat.
+   *
+   * GEMESSEN, NICHT GESCHÄTZT (390px, de, Demo-Haushalt): der Textspalte
+   * bleiben 258px, „• Dringend" belegt 88px und „Heute fällig" mit Glyphe
+   * 110px - mit Abständen 214px. Für ein Etikett bleiben 44px, und darunter
+   * beginnt es zu klippen: gemessen stand „drin…" statt „dringend", und in der
+   * Nachbarzeile schnitt der Überlauf das FÄLLIGKEITSDATUM an („11.08.202|6").
+   * Ein angeschnittenes Datum ist schlimmer als ein fehlendes Etikett.
+   *
+   * Das englische Mockup traf die Grenze nicht: „Urgent" und „Aug 13" sind
+   * zusammen 60px kürzer als ihre deutschen Entsprechungen. Die Zeile hängt
+   * damit an der längsten Locale, nicht an der Referenz-Locale. */
+  display: none;
+}
+
+@container list-rows (min-width: 420px) {
+  .task-card__meta > .task-tag {
+    display: block;
+  }
+}
+
+.task-card__meta > .task-tag--more {
+  flex-shrink: 0;
+  min-width: 0;
+}
+
+.task-card__inline-action {
+  width: var(--target-base);
+  height: var(--target-base);
+  min-width: var(--target-base);
+  min-height: var(--target-base);
+  color: var(--color-text-tertiary);
+}
+
+.task-card__inline-action:hover,
+.task-card__inline-action:focus-visible {
+  color: var(--color-text-primary);
+}
+
+@media (max-width: 639px) {
+  .task-card__main {
+    gap: var(--space-2);
+    /* Der Takt der Liste entsteht aus Polsterung UND Metazeile. Die Metazeile
+     * bricht seit dem Schnitt nicht mehr um (siehe .task-card__meta), damit
+     * trägt die Polsterung die Höhe allein: 12px oben und unten ergaben 71px
+     * je Zeile, 8px ergeben 58px - bei unveränderter Zielgröße, weil die
+     * Trefferfläche des Titels an --list-row-pad hängt und mitwandert.
+     *
+     * NUR SENKRECHT (R22, D8): der Takt ist eine Frage der Hoehe. Waagerecht
+     * stand die Zeile damit auf 8px Einzug, die einzige Zeilenliste der App
+     * unter den 12px der geteilten Zeile (`.list-row`) - der Haken klebte
+     * naeher an der Kartenkante als jedes Bedienelement in Einkauf, Vorrat
+     * oder Geburtstagen. */
+    --list-row-pad: var(--space-2);
+    padding-inline: var(--space-3);
+  }
+
+  /* DER MEHR-KNOPF BLEIBT AUCH AUF DEM TELEFON (R18, D6). Hier stand bis
+   * 2026-10-16 `display: none` aus der Zeit der drei Inline-Knoepfe (Titel auf
+   * ~115px). Seit R18 ist es EIN Knopf; versteckt blieb nur Wischen und das
+   * Detail - und "nur per Geste" schliesst D6 aus. Die Breite holt die Zeile
+   * mit dem Rezept des Griffs zurueck: schmal, aber hoch (Raster unten). */
+}
+
+/* MOBIL GEHOERT DIE ZEILE DEM TITEL (R9 M1, Re-Critique 2026-09-27 A3 P1-1).
+ *
+ * Gemessen 390x844 vorher: Titelkoerper 182 von 358px, 7 von 12 Titeln
+ * abgeschnitten. Die Breite ging an vier Dinge, und jedes gibt hier etwas ab:
+ *   - die Personenwahl „Wer hat erledigt?" (44px + Abstand) verlaesst die
+ *     Zeile - sie lebt im Detail und im Kontextmenue/Long-Press
+ *     (tasks.js, wireDoerContextMenu);
+ *   - der Statuskreis zeichnet 20px und hielt dafuer eine 48px-BOX; die Box
+ *     wird 32px, die Trefflaeche bleibt ueber das zentrierte ::before 48px
+ *     (Rezept „kompakt aussehen, voll treffen", tokens.css) und reicht damit
+ *     in die Zeilenpolsterung;
+ *   - der Personenstapel zieht aus der Endspalte in die Metazeile: ein Raster
+ *     statt der Flexzeile, der Koerper wird `display: contents`, und der
+ *     Titel spannt ueber beide Spalten.
+ * Ergebnis: Titel 282 von 358px, Metazeile endet vor dem Stapel mit Ellipse.
+ * Ab 640px bleibt alles, wie es war - dort stoert die Personenwahl nicht. */
+@media (max-width: 639px) {
+  .task-card__main {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    column-gap: var(--space-2);
+    row-gap: 0;
+  }
+
+  .task-card__main > .task-status-btn,
+  .task-card__main > .select-circle {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+  }
+
+  .task-card__main > .task-status-btn {
+    width: calc(var(--space-5) + var(--space-3));
+  }
+
+  .task-card__main > .task-status-btn::before {
+    inset-inline-start: calc((100% - var(--target-base)) / 2);
+  }
+
+  .task-card__main > .task-card__body {
+    display: contents;
+  }
+
+  /* Die Trefferflaeche waechst hier per Polster, nicht per ::before: die
+   * Ellipse (`overflow: hidden`) beschneidet das ::before auf die Textzeile,
+   * und der Titel mass 267x20 bei 8px leerem Zeilenpolster darueber (Sonde 4
+   * der Dokument-Guards). Der Rand hebt das Polster wieder auf - der Text
+   * bleibt, wo er stand; unten endet die Flaeche an der Metazeile. */
+  .task-card__main .task-card__title {
+    grid-column: 2 / -1;
+    grid-row: 1;
+    padding-block-start: var(--list-row-pad, var(--space-3));
+    padding-block-end: var(--space-0h);
+    margin-block-start: calc(-1 * var(--list-row-pad, var(--space-3)));
+    margin-block-end: 0;
+  }
+
+  .task-card__main .task-card__meta {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .task-card__main:not(:has(> .avatar-stack)) .task-card__meta {
+    grid-column: 2 / -1;
+  }
+
+  .task-card__main > .avatar-stack {
+    grid-column: 3;
+    grid-row: 2;
+    align-self: center;
+  }
+
+  /* Der Griff der Handordnung bekommt eine eigene Endspalte ueber beide
+   * Zeilen. Ohne sie fiele er als viertes Rasterkind in eine dritte Zeile und
+   * machte jede Zeile doppelt so hoch; Titel und Metazeile enden dafuer vor
+   * ihm statt unter ihm. Die Regeln haengen am Griff selbst (:has), damit
+   * Zeilen ohne Griff - anderes Gruppieren, Auswahlmodus, nur lesen - ihr
+   * Raster behalten. */
+  /* Auch in einer Gruppe mit nur einer Zeile: list-row.css macht den Griff
+   * dort nur unsichtbar (.swipe-row:only-child), seine Spalte bleibt - sonst
+   * stuenden Avatare und Faelligkeit der Einzelzeile 42px weiter rechts als in
+   * jeder anderen Gruppe (Re-Critique 2026-10-17, A2). */
+  .task-card__main:has(> .list-row__drag) {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+  }
+
+  .task-card__main:has(> .list-row__drag) .task-card__title {
+    grid-column: 2 / 4;
+  }
+
+  .task-card__main:has(> .list-row__drag):not(:has(> .avatar-stack)) .task-card__meta {
+    grid-column: 2 / 4;
+  }
+
+  .task-card__main > .list-row__drag {
+    grid-column: 4;
+    grid-row: 1 / span 2;
+  }
+
+  /* DER MEHR-KNOPF (R18, D6) bekommt dieselbe Endspalte ueber beide Zeilen
+   * wie der Griff - und dasselbe Mass: schmal, aber hoch (list-row.css,
+   * `.list-row__drag`). Ein 48er-Quadrat kostete den Titel 14px mehr; die
+   * Trefferflaeche bleibt ueber die volle Zeilenhoehe 34x58, also ueber dem
+   * Touch-Minimum. Steht ein Griff daneben, rueckt der eine Spalte weiter. */
+  .task-card__main:has(> .row-action--more) {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+  }
+
+  .task-card__main:has(> .row-action--more) .task-card__title,
+  .task-card__main:has(> .row-action--more):not(:has(> .avatar-stack)) .task-card__meta {
+    grid-column: 2 / 4;
+  }
+
+  .task-card__main > .row-action--more {
+    grid-column: 4;
+    grid-row: 1 / span 2;
+    width: auto;
+    min-width: 0;
+    height: auto;
+    align-self: stretch;
+    min-height: var(--target-md);
+    padding-inline: var(--space-2);
+    /* Gleiche Kante wie der Titel: das Polster der Zeile gehoert hier zur
+     * Trefferflaeche, der Knopf reicht bis an ihren Rand. */
+    margin-block: calc(-1 * var(--list-row-pad, var(--space-3)));
+    border-radius: var(--radius-md);
+  }
+
+  .swipe-row:not(:only-child) .task-card__main:has(> .row-action--more):has(> .list-row__drag) {
+    grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+  }
+
+  .task-card__main > .row-action--more ~ .list-row__drag {
+    grid-column: 5;
+  }
+
+  /* Ohne Sortiermodus faellt der Griff am Finger weg (list-row.css, R23
+   * D13) - seine Spalte und ihre Luecke gehen mit. */
+  @media (hover: none) {
+    .tasks-page:not(.is-sorting) .swipe-row:not(:only-child) .task-card__main:has(> .row-action--more):has(> .list-row__drag) {
+      grid-template-columns: auto minmax(0, 1fr) auto auto;
+    }
+  }
+
+  /* Ein Long-Press ist hier eine Frage nach der Person, kein Markieren und
+   * kein Systemmenue fuer den Titeltext. */
+  .task-card__main {
+    -webkit-touch-callout: none;
+    user-select: none;
+  }
+}
+
+/* DIE METAZEILE LAEUFT UNTER DEN AVATAR (R22 D17). Ab 640px stand der
+ * Personenstapel als eigene Flex-Spalte ueber beide Zeilen: bei 1280 mass die
+ * Metazeile 194 von 420px, und „Heute faellig" samt Etikett endeten in drei
+ * von vier Zeilen mit Ellipse - neben 36px leerer Flaeche unter dem Avatar.
+ * Jetzt ein Raster wie mobil: der Stapel steht in der Titelzeile, die
+ * Metazeile spannt darunter bis an seine Endkante. Mehr-Knopf und Griff
+ * reihen sich als implizite Spalten ueber beide Zeilen an (ohne leere Spur,
+ * also ohne doppelten Spaltenabstand, wenn einer fehlt). Ohne Avatar bleibt
+ * die Flexzeile: dort spannt die Metazeile ohnehin schon den ganzen Koerper. */
+@media (min-width: 640px) {
+  .task-card__main:has(> .avatar-stack) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-auto-columns: auto;
+    row-gap: 0;
+  }
+
+  .task-card__main:has(> .avatar-stack) > .task-card__body {
+    display: contents;
+  }
+
+  .task-card__main:has(> .avatar-stack) > .task-status-btn,
+  .task-card__main:has(> .avatar-stack) > .select-circle {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+  }
+
+  .task-card__main:has(> .avatar-stack) .task-card__title {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .task-card__main:has(> .avatar-stack) .task-card__meta {
+    grid-column: 2 / 4;
+    grid-row: 2;
+  }
+
+  /* Ueber beide Zeilen gelegt, oben ausgerichtet: in Zeile 1 allein haette
+   * der 24px-Stapel die 22,8px der Titelzeile gestreckt - jede Zeile 1px
+   * hoeher, und der Platzhalter der langen Listen (85/80px, D4) stimmte
+   * nicht mehr. Die Metazeile ist mittig in ihren 25px; die 1,2px, die der
+   * Stapel in sie hineinreicht, beruehren keinen Chip. */
+  .task-card__main > .avatar-stack {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+    align-self: start;
+  }
+
+  .task-card__main:has(> .avatar-stack) > :is(.row-action--more, .list-row__drag) {
+    grid-row: 1 / span 2;
+  }
+}
+
+/* DIE METAZEILE ENDET MIT ELLIPSE, NICHT MIT EINEM SCHNITT (R9 M1). Gemessen
+ * stand „Überfällig - 24.0" hart abgeschnitten da: die Faelligkeit schrumpfte
+ * nie (`flex-shrink: 0` oben), und `text-overflow` greift am Flex-Chip nicht.
+ * Jetzt gibt sie nach - mit winzigem Gewicht, damit ein Etikett daneben
+ * zuerst bis auf seine Mindestbreite nachgibt (die Rangfolge von oben bleibt)
+ * - und ihr Label traegt die Ellipse.
+ *
+ * DAS GEWICHT IST 1, NICHT 0.01 (R22-Sichtpruefung). Ist die Summe der
+ * Schrumpffaktoren kleiner als 1, verteilt Flexbox nur diesen Bruchteil des
+ * Ueberlaufs: steht die Faelligkeit allein (mobil ohne Etikett, oder das
+ * Etikett schon an seiner Mindestbreite), nahm sie 1 % auf, und der Rest
+ * schnitt das Ende der Zeile ab - gemessen 184px Inhalt in 178px, die
+ * Bueroklammer halb. Die Rangfolge traegt jetzt das Etikett mit Faktor 100
+ * (oben), und die Bueroklammer ist ein Zeichen mit Zahl, das nie schrumpft. */
+.task-card__meta > .due-date {
+  flex-shrink: 1;
+  min-width: 0;
+}
+
+.task-card__meta > .task-card__docs,
+.task-card__meta > .task-card__reminder {
+  flex-shrink: 0;
+}
+
+/* Abgehakt traegt die Karte `--done`, bevor die Liste neu geladen ist. Die
+   Glocke heisst „das meldet sich bei dir" (#2687) und geht mit dem Haken, nicht
+   erst mit der Antwort des Servers. */
+.task-card--done .task-card__reminder,
+.kanban-card--done .task-card__reminder {
+  display: none;
+}
+
+.due-date__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── PRIORITAET: EINE RANGMARKE, KEIN GETOENTES FELD ──
+ *
+ * Bis 2026-08-18 nannte dieses Etikett seinen Ton DREIMAL blass: als Fuellung
+ * (12 % light / 18 % dark), als Kante (25 % von currentColor) und als Schrift.
+ * Genau die Bauart, die die Vollton-Regel an den Marken abgeloest hat - hier
+ * auf einer SKALA, wo sie mehr kostet: gemessen (skalen-vollton.mjs, CIEDE2000
+ * gegen die Kartenflaeche) liegen die Fuellungen von „Hoch" und „Dringend"
+ * 3,47 (light) bzw. 4,01 (dark) auseinander. Das ist ueber der Schwelle von
+ * 2,3, aber ein Drittel dessen, was dieses Projekt fuer die Diagramm-Serien
+ * als Abstand akzeptiert hat, und die beiden Felder stehen nie nebeneinander,
+ * sondern jeweils allein in einer Zeile. Im Vollton sind es 12,90 und 23,62.
+ *
+ * Die Skalen-Regel hat deshalb zwei Zweige, und dieser hier ist der erste:
+ * eine RANGMARKE traegt ihren Ton in einem vollen Punkt, die Schrift bleibt
+ * neutral. Der zweite Zweig (eine MELDUNG traegt ihn in der Schrift) steht am
+ * Vorrats-Badge. Beide geben die Flaeche auf - eine Beimischung kann eine
+ * Stufe nicht benennen, sie kann sie nur andeuten.
+ *
+ * Der Nebeneffekt ist der eigentliche Gewinn in dieser Liste: das Etikett
+ * konkurriert nicht mehr mit dem Aufgabentitel um dieselbe Aufmerksamkeit,
+ * und die Tag-Chips daneben sind nicht mehr formgleich mit ihm. */
+.priority-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1h);
+  /* Groesse UND Gewicht traegt die Metazeile (typography.css, R21): das
+   * Etikett stand 12px halbfett neben der 12px-Faelligkeit in regular - zwei
+   * Schnitte in einer Zeile, und den Rang sagt ohnehin der Punkt. */
+  color: var(--color-text-secondary);
+}
+
+/* Dieselbe Rangmarke als WERT in der Leseansicht (task-detail.ts
+ * `priorityNode`, Critique R24 G2-Aufgaben-P2-2): Groesse und Farbe erbt sie
+ * vom Wert (`.detail-row__value`, Body 17, primaer) wie "Offen" und
+ * "Haushalt" daneben - das Etikett der Metazeile stand dort zwei Stufen
+ * kleiner. */
+.detail-priority {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* `.priority-dot` STAND HIER und ist nach list-row.css gezogen: dieselbe
+ * Rangmarke steht seit dieser Etappe auch am Aufgaben-Chip des Kalenders, und
+ * ein Page-CSS je Seite heisst, dass tasks.css dort gar nicht geladen ist. Eine
+ * zweite Fassung in calendar.css waere die Bauart gewesen, an der die
+ * Prioritaet ueberhaupt erst zwei Gesichter bekommen hat. */
+
+/* Fälligkeitsdatum */
+.due-date {
+  color: var(--color-text-secondary);
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.due-date--overdue { color: var(--color-danger); font-weight: var(--font-weight-semibold); }
+.due-date--today   { color: var(--color-warning); font-weight: var(--font-weight-semibold); }
+
+/* Auf der ausgewaehlten Zeile der Spaltenform (layout.css: Modulton
+ * --tint-state ueber der Flaeche; bis R21 Akzent, light #EDE7FD) traegt die Vollfarbe keine
+ * 4,5 mehr: „Heute faellig" 4,14:1 (Sonde 2), „Ueberfaellig" 4,47:1. Gefunden von
+ * Sonde 2, sobald die Demo-Saat eine heute faellige Aufgabe als erste Zeile
+ * hatte. Die -ink-Stufe ist die Antwort aus tokens.css fuer Text auf einer
+ * getoenten Flaeche: 5,31 / 5,73 (gerechnet gegen #EDE7FD). */
+.split-view [data-md-id].is-selected .due-date--overdue { color: var(--color-danger-ink); }
+.split-view [data-md-id].is-selected .due-date--today   { color: var(--color-warning-ink); }
+
+/* Avatar */
+.task-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-full);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text-on-accent);
+  flex-shrink: 0;
+}
+
+/* Stand der Teilaufgaben in der Metazeile (tasks.js `subtaskToggleHtml`,
+ * Critique R24 G2-Aufgaben-P3-2). Bis R24 ein 26px hoher Balken-Knopf ueber
+ * die ganze Zeile. Jetzt sieht er aus wie die Faelligkeit neben ihm (Groesse
+ * und Farbe der Metazeile, typography.css) und klappt die Liste auf; der
+ * Chevron dreht mit. Die Trefferflaeche waechst senkrecht auf 44 (`::before`),
+ * die Metazeile schneidet dafuer nur waagerecht (`overflow-x: clip`, unten). */
+.subtask-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-0h);
+  flex-shrink: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.subtask-toggle::before {
+  content: '';
+  position: absolute;
+  inset-block: calc(50% - var(--target-base) / 2);
+  inset-inline: calc(-1 * var(--space-1));
+}
+
+.subtask-toggle__chevron {
+  transition: transform var(--transition-fast);
+}
+
+.subtask-toggle[aria-expanded="true"] .subtask-toggle__chevron {
+  transform: rotate(180deg);
+}
+
+.subtask-toggle:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+  border-radius: var(--radius-sm);
+}
+
+@media (hover: hover) {
+  .subtask-toggle:hover {
+    color: var(--color-text-primary);
+  }
+}
+
+/* Subtask-Liste (eingeklappt/ausgeklappt) */
+/* EINGERUECKT UNTER DEN TITEL (Critique R24, G2-Aufgaben-P3-2): die Ringe der
+ * Teilaufgaben standen links VOR dem Elternring (4px weiter aussen) - die
+ * Liste las sich als Geschwister, nicht als Teil. Jetzt fluchtet der Ring mit
+ * dem Titel der Aufgabe: Polster + Statusring + Abstand der Zeile
+ * (`--task-title-inset`, mobil enger, s. 639er-Regel). */
+.subtask-list {
+  --task-title-inset: calc(var(--space-4) + var(--target-base) + var(--space-3));
+  border-top: 1px solid var(--color-border-subtle);
+  padding-block: var(--space-1) var(--space-2);
+  padding-inline: var(--task-title-inset) var(--space-3);
+  display: none;
+}
+
+@media (max-width: 639px) {
+  .subtask-list {
+    --task-title-inset: calc(var(--space-3) + var(--space-5) + var(--space-3) + var(--space-2));
+  }
+}
+
+.subtask-list--visible { display: block; }
+
+.subtask-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.subtask-item:last-child { border-bottom: none; }
+
+.subtask-item__checkbox {
+  /* Das Zeichen ist der Ring (`.check-ring--sm`, list-row.css, R23 D7) -
+   * hier bleiben Masse, Trefflaeche und Zustandszeichen. */
+  width: var(--space-5);
+  height: var(--space-5);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-full);
+  background: none;
+  cursor: pointer;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: border-color var(--transition-fast), background-color var(--transition-fast);
+  position: relative;
+}
+
+/* Die Modulton-Einladung unter dem Zeiger und ihre Ausnahme fuer das Zeichen
+ * (`--static`) traegt der Ring selbst (`.check-ring`, list-row.css). */
+
+.subtask-item__checkbox::before {
+  content: '';
+  position: absolute;
+  inset: -15px;
+}
+
+/* Am Wandtablett ist die Teilaufgabe ein Zustandszeichen, kein Bedienelement
+ * (#1209). Sie traegt dieselbe Grundform, damit die Liste dort nicht anders
+ * aussieht als anderswo - aber nichts, was eine Beruehrung verspricht: kein
+ * Zeigerwechsel, keine Modulton-Einladung beim Ueberfahren, und vor allem
+ * keine 15px-Trefflaeche um ein Element, das nichts tut. Der erste Anlauf war
+ * ein `disabled`-Knopf: die Form eines Bedienelements ohne seine Wirkung.
+ *
+ * DIE STELLE IST TEIL DER REGEL. Diese drei Regeln muessen NACH den
+ * Basisregeln darueber stehen: sie haetten sonst dieselbe Spezifitaet und
+ * verloeren nach Quellreihenfolge - sichtbar waere nichts, die Kaesten saehen
+ * weiter aus wie Knoepfe. Genau so ist es beim ersten Anlauf passiert, als der
+ * Block versehentlich in der `prefers-reduced-motion`-Abfrage weiter oben
+ * landete: dort wirkte er fuer niemanden, und nebenbei verlor
+ * `.task-status-btn--done` sein `animation: none`. */
+.subtask-item__checkbox--static {
+  cursor: default;
+}
+
+.subtask-item__checkbox--static::before {
+  content: none;
+}
+
+.subtask-item__title {
+  font-size: var(--text-sm);
+  color: var(--color-text-primary);
+  flex: 1;
+}
+
+.subtask-item--done .subtask-item__title {
+  text-decoration: line-through;
+  color: var(--color-text-secondary);
+}
+
+/* Umbenennen und Löschen eines Teilschritts (#748). Dieselbe Zielgröße und
+ * derselbe zurückgenommene Ton wie die Inline-Aktionen der Aufgabenzeile
+ * darüber - der Teilschritt ist eine Zeile derselben Liste, keine eigene
+ * Gattung. Bewusst NICHT hover-only: auf dem Touchgerät gibt es kein Hover,
+ * und dort ist das Korrigieren eines Tippfehlers der häufigere Fall. */
+.subtask-item__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex-shrink: 0;
+}
+
+.subtask-item__action {
+  width: var(--target-base);
+  height: var(--target-base);
+  min-width: var(--target-base);
+  min-height: var(--target-base);
+  color: var(--color-text-tertiary);
+}
+
+.subtask-item__action:hover,
+.subtask-item__action:focus-visible {
+  color: var(--color-text-primary);
+}
+
+/* EINE RUHIGE ZEILE MIT PLUS (Critique R24, G2-Aufgaben-P3-2) statt der
+ * einzigen gestrichelten Kapsel der App: das Plus steht, wo bei den
+ * Teilaufgaben darueber der Ring steht, der Text fluchtet mit ihren Titeln.
+ * Dieselbe Form wie im Detail (`.detail-subtask--add`, detail-view.css). */
+.subtask-item__add {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--target-base);
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+  text-align: start;
+  cursor: pointer;
+  transition: color var(--transition-fast);
+}
+
+.subtask-item__add > svg {
+  box-sizing: content-box;
+  flex-shrink: 0;
+  width: var(--icon-md);
+  height: var(--icon-md);
+  padding-inline: calc((var(--space-5) - var(--icon-md)) / 2);
+}
+
+.subtask-item__add:hover {
+  color: var(--module-accent, var(--color-accent));
+}
+
+}

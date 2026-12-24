@@ -17,11 +17,13 @@
  */
 
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import test from 'node:test';
 
 import { eachRule } from './css-rules.js';
-import { pageSourceFiles, pageSource, healthSource, settingsShellSource } from './page-files.js';
+import { pageSourceFiles, pageSource, healthSource, routerSource } from './page-files.js';
+import { appSources } from './app-sources.js';
+import { readFileSync } from './read-source.js';
 
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
 const layoutCss = read('../public/styles/layout.css');
@@ -80,7 +82,7 @@ test('(1) die Kapselzone rechnet mit der GEMESSENEN Kapselhoehe (Review zu #1475
   assert.ok(zone, '--nav-bottom-height fehlt in tokens.css');
   assert.match(zone[1], /var\(--nav-capsule-height,\s*var\(--nav-height-mobile\)\)/,
     'die Zone liest die gemessene Kapselhoehe, mit der Token-Hoehe als Rueckfall');
-  const router = read('../public/router.js');
+  const router = routerSource();
   const body = router.slice(router.indexOf('function observeNavCapsule('));
   assert.match(body.slice(0, body.indexOf('\n}\n')), /watchNavCapsuleHeight\(items\)/,
     'die Shell misst die Kapsel dort, wo sie sie schon fuer den Indikator beobachtet');
@@ -114,7 +116,7 @@ test('(2) keine Chipreihe und keine Filterzeile klebt ueber dem Port', () => {
   }
   assert.deepEqual(offenders, [],
     'Filter-Chips gehoeren IN den Scrollport (`.page-chip-row`, scrollt weg) oder hinter „Filter (n)" '
-    + '(utils/filter-sheet.js) - nie als feste Zeile ueber dem Inhalt');
+    + '(utils/filter-sheet.ts) - nie als feste Zeile ueber dem Inhalt');
 });
 
 test('(2) der Chipreihen-Baustein selbst ist kein fester Streifen', () => {
@@ -238,13 +240,13 @@ test('(4) die Suche nimmt mobil ihre Icon-Form auch in einem Wrapper-Slot', () =
 });
 
 test('(5) die geteilten Bausteine existieren an einer Stelle', async () => {
-  const menu = read('../public/utils/popover-menu.js');
+  const menu = read('../public/utils/popover-menu.ts');
   assert.match(menu, /export function pageToolsMenuHtml\(/);
   assert.match(menu, /btn btn--secondary btn--icon page-tools-btn/,
     'der Werkzeugknopf traegt die Form des Dokumente-Vorbilds und seine Kennklasse');
-  const sheet = read('../public/utils/filter-sheet.js');
+  const sheet = read('../public/utils/filter-sheet.ts');
   for (const name of ['filterButtonHtml', 'syncFilterButton', 'openFilterSheet', 'defaultFilterLabels']) {
-    assert.match(sheet, new RegExp(`export function ${name}\\(`), `${name} fehlt in utils/filter-sheet.js`);
+    assert.match(sheet, new RegExp(`export function ${name}\\(`), `${name} fehlt in utils/filter-sheet.ts`);
   }
   for (const cls of ['.page-filter-btn', '.page-filter-btn__count', '.filter-sheet__heading', '.page-chip-row']) {
     assert.equal(topLevel(layoutCss, cls).length >= 1, true, `${cls} gehoert in layout.css (global geladen)`);
@@ -268,14 +270,14 @@ test('E13: das Filter-Popover hat kein Overlay und keine Unschaerfe, aber Ein- u
   assert.ok(open && /var\(--duration-md\)/.test(open.body), 'Eingang in --duration-md wie das Popover-Menue');
   assert.match(layoutCss, /@starting-style\s*\{\s*\.filter-popover:popover-open\s*\{[^}]*transform:\s*scale\(0\.96\)/,
     'Eingang aus dem verkleinerten Zustand');
-  const sheet = read('../public/utils/filter-sheet.js');
+  const sheet = read('../public/utils/filter-sheet.ts');
   assert.match(sheet, /export function filtersAsPopover\(/);
   assert.match(sheet, /setAttribute\('popover', 'auto'\)/, 'Esc und Tipp daneben schliessen (Browser)');
   // Das Popover haengt an document.body und ueberlebt den Seitentausch: ein
   // Wechsel ohne Zeigerereignis (Zurueck des Browsers) liess es ueber der
   // Zielseite stehen. Der Router raeumt es im synchronen Teil des Wechsels ab.
-  assert.match(sheet, /export function dismissFilterPopovers\(\)\s*\{[\s\S]*?getElementById\(id\)\?\.remove\(\)/);
-  const router = read('../public/router.js').replace(/\/\/.*$/gm, '');
+  assert.match(sheet, /export function dismissFilterPopovers\(\)(?::\s*void)?\s*\{[\s\S]*?getElementById\(id\)\?\.remove\(\)/);
+  const router = routerSource().replace(/\/\/.*$/gm, '');
   const swap = router.slice(router.indexOf('const swap = () => {'), router.indexOf('style.cleanup();'));
   assert.match(swap, /dismissFilterPopovers\(\);/, 'der Seitenwechsel raeumt offene Filter-Popover ab');
 });
@@ -376,25 +378,21 @@ test('R17: der Kalenderkopf ist eingeklappt EINE Zeile, und was weicht, kommt im
   assert.match(calendarJs, /id: 'cal-next'[^\n]*'data-collapse-fold': true/, 'der Vor-Pfeil ist markiert');
   assert.match(calendarJs, /id: 'cal-today'[\s\S]{0,200}'data-collapse-fold': true/, '"Heute" ist markiert');
 
-  const ux = read('../public/utils/ux.js');
+  const ux = read('../public/utils/collapsing-header.ts');
   const branch = ux.match(/const foldMenu = capped \?[\s\S]*?\n    \}\n/)?.[0] ?? '';
   assert.match(branch, /\[data-collapse-fold-menu\]\[popovertarget\]/, 'der Kopf findet das markierte Menue');
   assert.match(branch, /classList\.contains\('is-collapsed'\)/, 'Stellvertreter nur eingeklappt');
   assert.match(branch, /getClientRects\(\)\.length === 0/,
     'und nur fuer das, was gerade nicht zu sehen ist - sonst stuende dieselbe Handlung zweimal da');
-  assert.match(ux, /btn\.disabled \|\| btn\.inert/, 'ein inerter Reset ("Heute" im laufenden Zeitraum) ist kein Eintrag');
-  assert.match(ux, /reserve \+ shorter/, 'die Reserve-Regel rechnet mit der AUSGEKLAPPTEN Hoehe, sonst pendelt eine knappe Liste');
+  assert.match(read('../public/utils/dock-fold.ts'), /btn\.disabled \|\| btn\.inert/, 'ein inerter Reset ("Heute" im laufenden Zeitraum) ist kein Eintrag');
+  assert.match(read('../public/utils/head-fold.ts'), /reserve \+ shorter/, 'die Reserve-Regel rechnet mit der AUSGEKLAPPTEN Hoehe, sonst pendelt eine knappe Liste');
 });
 
 test('R17 Z1: die Variante steht nur im Markup der Module, die DESIGN.md nennt', () => {
   const pub = new URL('../public/', import.meta.url);
   const carriers = [];
-  for (const dir of ['pages', 'utils', 'components']) {
-    // pages/ also holds folder pages (pages/calendar/index.ts and its parts).
-    const names = dir === 'pages' ? pageSourceFiles() : readdirSync(new URL(`${dir}/`, pub)).filter((n) => /\.(js|ts)$/.test(n));
-    for (const f of names) {
-      if (readFileSync(new URL(`${dir}/${f}`, pub), 'utf8').includes(PERIOD_TITLE)) carriers.push(`${dir}/${f}`);
-    }
+  for (const f of appSources()) {
+    if (readFileSync(new URL(f, pub), 'utf8').includes(PERIOD_TITLE)) carriers.push(f);
   }
   assert.deepEqual(carriers.sort(), [...PERIOD_TITLE_MODULES].sort(),
     'wer den Zeitraum-Kopf traegt, steht in DESIGN.md und in PERIOD_TITLE_MODULES');
@@ -420,22 +418,18 @@ const TITLE_TOOLS_MODULES = [
 test('R16: Werkzeuge in der Titelzeile - nur markiert, nur mobil, nie neben einer Bar-Zeile', () => {
   const pub = new URL('../public/', import.meta.url);
   const carriers = [];
-  for (const dir of ['pages', 'utils', 'components', 'settings', 'settings/shell']) {
-    // pages/ also holds folder pages (pages/calendar/index.ts and its parts).
-    const names = dir === 'pages' ? pageSourceFiles() : readdirSync(new URL(`${dir}/`, pub)).filter((n) => /\.(js|ts)$/.test(n));
-    for (const f of names) {
-      // The helpers themselves and their lit twins carry every option, no page.
-      if (`${dir}/${f}` === 'utils/page-layout.js' || `${dir}/${f}` === 'utils/page-frame.ts') continue;
-      const src = readFileSync(new URL(`${dir}/${f}`, pub), 'utf8');
-      if (!src.includes(TITLE_TOOLS) && !/\btitleTools:\s*true\b/.test(src)) continue;
-      carriers.push(`${dir}/${f}`);
-      assert.doesNotMatch(src, /page-toolbar__bar|\bbar:\s/,
-        `${dir}/${f}: ein Kopf mit Bar-Zeile (Tab-Leiste, Segment) traegt seine Werkzeuge dort, nicht in der Titelzeile`);
-    }
+  for (const f of appSources()) {
+    // The helpers themselves and their lit twins carry every option, no page.
+    if (f === 'utils/page-layout.ts' || f === 'utils/page-frame.ts') continue;
+    const src = readFileSync(new URL(f, pub), 'utf8');
+    if (!src.includes(TITLE_TOOLS) && !/\btitleTools:\s*true\b/.test(src)) continue;
+    carriers.push(f);
+    assert.doesNotMatch(src, /page-toolbar__bar|\bbar:\s/,
+      `${f}: ein Kopf mit Bar-Zeile (Tab-Leiste, Segment) traegt seine Werkzeuge dort, nicht in der Titelzeile`);
   }
   assert.deepEqual(carriers.sort(), [...TITLE_TOOLS_MODULES].sort(),
     'wer die Werkzeuge in die Titelzeile stellt, steht in DESIGN.md und in TITLE_TOOLS_MODULES');
-  assert.match(read('../public/utils/page-layout.js'), /titleTools && 'page-toolbar--title-tools'/,
+  assert.match(read('../public/utils/page-layout.ts'), /titleTools && 'page-toolbar--title-tools'/,
     'renderPageHeader reicht die Variante als Option durch');
 
   const own = sheets.flatMap(({ file, css }) => rules(css).filter((r) => r.selector.includes(`.${TITLE_TOOLS}`))
@@ -601,7 +595,7 @@ test('#2443: der Entsorgungstitel kuerzt nur, wo er nicht passt', () => {
 // R16 (Critique 2026-10-05, P1 mobil): KENNZAHLEN ALS KURZZEILE. Inventar trug
 // 136px Kacheln vor der Liste (eine fuer „0"), die Haushaltshilfe ein 2x2-
 // Raster vor den Besuchen. Beide nutzen mobil die Kurzzeile des Budgets
-// (utils/metric-glance.js). Die steht dafuer in panel.css: budget.css laedt
+// (utils/metric-glance.ts). Die steht dafuer in panel.css: budget.css laedt
 // nur im Budget, und die Zeile waere in jedem anderen Modul unsichtbar
 // (`display: none` als Basis) oder ungestylt gewesen.
 test('R16: die Kennzahl-Kurzzeile ist ein geteilter Baustein, und Inventar und Haushaltshilfe nutzen ihn', () => {
@@ -702,24 +696,14 @@ test('#1917: der Fuss der Wand hat eine Scroll-Kante - kein Tipp, und sein Endab
 // Titelzeile ist jetzt mindestens ein Ziel hoch und zentriert den Titel - in
 // jedem Kopf derselbe Ort. Am Desktop tragen die Einstellungen ihren Modulkopf
 // wie jedes Modul (vorher keinen), und "Mein Konto" wiederholt "Konto" nicht.
-test('D8: die Titelzeile hat eine feste Mindesthoehe, die Einstellungen tragen am Desktop den Modulkopf', () => {
+// Den Blattkopf der Einstellungen (Modulname am Desktop, Rueckweg schmal) haelt
+// test-settings-shell-browser.js am gezeichneten Rahmen.
+test('D8: die Titelzeile hat eine feste Mindesthoehe', () => {
   const title = rules(layoutCss).find((r) => r.selector === '.page-toolbar:not(.page-toolbar--in-group) > .page-toolbar__title'
     && r.at.some((a) => /max-width:\s*767px/.test(a)) && decl(r.body, 'min-block-size'));
   assert.ok(title, 'die Titelzeile traegt unter 768px eine Mindesthoehe');
   assert.equal(decl(title.body, 'min-block-size'), 'var(--target-base)', 'ein Ziel hoch, wie die Knoepfe daneben');
   assert.equal(decl(title.body, 'align-content'), 'center', 'der Titel steht in der Zeile mittig');
-
-  const shell = settingsShellSource();
-  const leaf = shell.match(/if \(activeLeaf && domain\) \{[\s\S]*?\n    return;\n  \}/)?.[0] ?? '';
-  assert.match(leaf, /className = 'page-toolbar__title settings-toolbar__module-title'/, 'der Blattkopf traegt den Modultitel der Shell');
-  assert.match(leaf, /replaceChildren\(back, moduleTitle\)/);
-  assert.doesNotMatch(leaf, /createElement\('h1'\)/, 'kein zweites h1 neben dem Blatt-Titel');
-  const settingsCss = read('../public/styles/settings.css');
-  const hidden = rules(settingsCss).filter((r) => r.selector === '.settings-page--leaf .settings-shell-header' && decl(r.body, 'display') === 'none');
-  assert.ok(hidden.length && hidden.every((r) => r.at.some((a) => /max-width:\s*1023px/.test(a))),
-    'der Blattkopf verschwindet nur zwischen 768 und 1023px (dort traegt der Breadcrumb den Rueckweg), nicht am Desktop');
-  assert.match(read('../public/settings/pages/personal-account.js'), /<h2 class="settings-section__title sr-only">\$\{t\('settings\.sectionAccount'\)\}/,
-    '"Mein Konto" bleibt in der Gliederung, aber unsichtbar');
 });
 
 // Critique R19: auf /settings/personal/notifications stand "Mehr" nach einem
@@ -728,7 +712,7 @@ test('D8: die Titelzeile hat eine feste Mindesthoehe, die Einstellungen tragen a
 // den rohen Pfad herein, zu dem es kein Ziel gibt. Ein Text-Guard; der Lauf im
 // Browser steht im Handoff der Runde (vorher false, nachher aria-current=page).
 test('"Mehr" ist auf einem Einstellungsblatt sofort aktiv, auch nach dem Kaltstart (Critique R19)', () => {
-  const router = read('../public/router.js');
+  const router = routerSource();
   const nav = router.slice(router.indexOf('function updateNav('), router.indexOf('const kitchenDestination = currentKitchenDestination();', router.indexOf('function updateNav(')));
   assert.match(nav, /const path = topLevelSection\(rawPath\);/, 'updateNav kuerzt den Pfad nicht auf seine Sektion');
   const render = router.slice(router.indexOf('async function renderPage('));
@@ -779,7 +763,7 @@ test('R19: die Kapsel minimiert beim Abwaertsscrollen - flacher, ohne Labels, Zi
   const calm = all.filter((r) => r.at.some((a) => /prefers-reduced-motion:\s*reduce/.test(a))
     && r.selector.includes('.nav-bottom__items') && r.selector.includes('.nav-item__label'));
   assert.ok(calm.some((r) => decl(r.body, 'transition') === 'none'), 'reduzierte Bewegung: Zustandswechsel ohne Gleiten');
-  const router = read('../public/router.js');
+  const router = routerSource();
   // Review #2049: an der JEWEILS aktuellen Kapsel - renderAppShell() baut sie neu.
   assert.match(router, /navMinimizer = bindNavMinimize\(navMinimizer, nav\)/, 'der Router verdrahtet die Minimierung an der aktuellen Kapsel');
   assert.doesNotMatch(router, /!navMinimizer\)/, 'ein vorhandener Minimierer darf eine neue Kapsel nicht ausschliessen');
@@ -807,7 +791,7 @@ test('R20: minimiert schrumpft die Kapsel an ihrer Startkante auf das aktive Zie
   assert.match(decl(tr?.body ?? '', 'transition') ?? '', /inline-size/, 'die Breite gleitet (und schlaegt glass.css per Spezifitaet)');
   const calm = all.filter((r) => r.at.some((a) => /prefers-reduced-motion:\s*reduce/.test(a)) && r.selector.includes('.nav-bottom .nav-item,'));
   assert.ok(calm.some((r) => decl(r.body, 'transition') === 'none'), 'reduzierte Bewegung: die Pille entsteht ohne Gleiten');
-  assert.match(read('../public/utils/ux.js'), /if \(minimized\) measureNavPill\(nav\);/, 'gemessen wird nicht an der ausgefahrenen Kapsel');
+  assert.match(read('../public/utils/nav-minimize.ts'), /if \(minimized\) measureNavPill\(nav\);/, 'gemessen wird nicht an der ausgefahrenen Kapsel');
 });
 
 // R20 (Re-Critique 2026-10-17): der Bereichskopf der Gesundheit blieb beim Lesen
@@ -876,7 +860,7 @@ test('R21 S7: angedockt traegt die Reiter-Zeile den Ort, in der Hoehe ihrer Reit
   const tabs = own.find((r) => /\.is-docked:has\(> \.page-toolbar__dock-title\) > \[role="tablist"\]$/.test(r.selector.trim()));
   assert.equal(decl(tabs?.body ?? '', 'flex'), '1 1 0', 'die Leiste nimmt den Rest - mit Basis 0 bricht die Zeile nie um');
   assert.equal(decl(tabs.body, 'min-inline-size'), '0', 'und scrollt, statt den Titel zu verdraengen');
-  assert.match(read('../public/utils/ux.js'), /toolbar\.classList\.toggle\('page-toolbar--dock-tabs', tabRow\)/, 'die Shell markiert den Kopf');
+  assert.match(read('../public/utils/collapsing-header.ts'), /toolbar\.classList\.toggle\('page-toolbar--dock-tabs', tabRow\)/, 'die Shell markiert den Kopf');
 });
 
 // R20 (E1-Befund, gemessen 2026-10-17): der Nachlauf-Platzhalter hinter dem
@@ -916,7 +900,7 @@ test('R21: die Titelkante im Blatt steht - die erste Zeile mittig neben den Knoe
 // Layout-Hoehe und staucht sich per `scale` von der Unterkante; die Ziele
 // strecken sich zurueck. Gemessen danach: 0,00015 bzw. 0,00003.
 test('R21: minimiert staucht sich die Kapsel per scale, ohne ihre Layout-Hoehe zu aendern', async () => {
-  const { navFlatScale } = await import('../public/utils/ux.js');
+  const { navFlatScale } = await import('../public/utils/nav-minimize.ts');
   assert.deepEqual(navFlatScale(64, 56), { scale: 0.875, unscale: 1.1429 });
   assert.equal(navFlatScale(56, 56), null, 'nichts zu stauchen');
   assert.equal(navFlatScale(0, 56), null, 'ohne Messung kein Faktor');
@@ -931,7 +915,7 @@ test('R21: minimiert staucht sich die Kapsel per scale, ohne ihre Layout-Hoehe z
   assert.equal(items && decl(items.body, 'scale'), '1 var(--nav-flat-unscale, 1)', 'die Zeichen werden mitgestaucht');
   const tr = all.find((r) => r.selector === '.nav-bottom .nav-bottom__items' && decl(r.body, 'transition'));
   assert.match(decl(tr.body, 'transition'), /scale var\(--duration-md\) var\(--ease-out\)/, 'das Stauchen gleitet nicht');
-  const ux = read('../public/utils/ux.js');
+  const ux = read('../public/utils/nav-minimize.ts');
   assert.match(ux, /nav\.style\.setProperty\('--nav-flat-scale', String\(flat\.scale\)\);/, 'der Faktor wird nicht gemessen');
   const [probe] = topLevel(layoutCss, '.nav-bottom__probe');
   assert.equal(probe && decl(probe.body, 'min-height'), 'var(--nav-height-minimized)', 'der Messfuehler loest nicht die minimierte Hoehe auf');
@@ -954,7 +938,7 @@ test('R22 S10: die Systemreihe des Mehr-Blatts gibt ihren Worten die ganze Spalt
 });
 
 test('R21 S7: das Mehr-Blatt hat einen festen Fuss und gruppierten Grund', () => {
-  const router = read('../public/router.js');
+  const router = routerSource();
   const build = router.slice(router.indexOf('function buildMoreSheetBody('), router.indexOf('async function renderPage('));
   assert.match(build, /foot\.className = 'more-sheet__foot'/, 'die Systemreihe hat einen eigenen Abschnitt');
   assert.match(build, /foot\.appendChild\(system\)/, 'die Systemreihe steht im Fuss, nicht im Koerper');

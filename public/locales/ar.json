@@ -1531,6 +1531,7 @@
         "localCalendarDeleteDetail": "ستنقل أحداث هذا التقويم إلى التقويم الافتراضي، وسيتوقف رابط التصدير الخاص به عن العمل.",
         "localCalendarDeleteDetailIcloud": "ستنقل أحداث هذا التقويم إلى التقويم الافتراضي، ثم ترفع إلى iCloud عبر تقويم Apple. وسيتوقف رابط التصدير الخاص به عن العمل.",
         "localCalendarDeleteEventsLabel": "حذف الأحداث أيضًا",
+        "localCalendarDeleteKeptHint": "الأحداث التي لا يُسمح لك بحذفها تُنقل إلى التقويم الافتراضي بدلاً من ذلك.",
         "localCalendarDeleteMoveLabel": "نقلها إلى",
         "localCalendarDeleteExportNote": "سيتوقف رابط التصدير الخاص به عن العمل.",
         "localCalendarDeleteIcloudHint": "الأحداث المنقولة إلى التقويم الافتراضي تُحمَّل أيضًا إلى iCloud عبر Apple Calendar.",
@@ -1846,6 +1847,7 @@
         "intervalMonthly": "شهري",
         "intervalWeekly": "أسبوعياً",
         "intervalYearly": "سنوي",
+        "seriesEndDateLabel": "ينتهي في (اختياري)",
         "confirmFirstLabel": "التسجيل بعد التأكيد فقط",
         "confirmFirstHint": "كل حركة يتم إنشاؤها تنتظر تأكيدك. حتى ذلك الحين تظهر في القائمة لكنها لا تُحتسب في أي مجموع - ويمكنك تعديل المبلغ والتاريخ عند التأكيد.",
         "confirmFirstHintSingle": "ينتظر هذا القيد تأكيدك. حتى ذلك الحين يظهر في القائمة لكنه لا يُحتسب في أي مجموع - يمكنك تعديل المبلغ والتاريخ عند التأكيد.",
@@ -2232,6 +2234,7 @@
         "responsibleHint": "من يتولى هذا القيد. لا ينقل أي مبلغ - للتسوية استخدم النفقات المشتركة.",
         "responsibleFilterTo": "قيود {{name}} فقط",
         "clearResponsibleFilter": "إزالة مرشِّح المسؤول",
+        "groupByDay": "حسب اليوم",
         "groupByResponsible": "حسب المسؤول",
         "responsibleNobody": "لا أحد",
         "handoverToSplit": "نقل إلى النفقات المشتركة",
@@ -2609,7 +2612,7 @@
         "apiTokenNeverExpires": "بلا تاريخ انتهاء",
         "apiTokenLastUsed": "آخر استخدام",
         "apiTokenNeverUsed": "لم يُستخدم قط",
-        "apiTokenScopeHint": "اختر ما يمكن للرمز قراءته أو تغييره. عند الإيقاف يمكنه فعل كل ما يمكن للشخص المحدد فعله.",
+        "apiTokenScopeHint": "اختر ما يمكن للرمز قراءته أو تغييره. تبقى الإعدادات المخصصة للمسؤولين مغلقة أمامه. عند الإيقاف يمكنه فعل كل ما يمكن للشخص المحدد فعله.",
         "apiTokenScopeFull": "وصول كامل (بدون تقييد)",
         "apiTokenScopeLimit": "التقييد على الوحدات المحددة",
         "apiTokenScopeRead": "قراءة",
@@ -3221,6 +3224,7 @@
         "holidaySyncBtn": "المزامنة الآن",
         "holidaySynced": "تمت مزامنة العطلات.",
         "holidaySyncError": "فشلت المزامنة.",
+        "holidaySyncIncomplete": "تعذّر تحميل بعض العطلات. ستُعاد المحاولة تلقائيًا لاحقًا.",
         "holidayLastSync": "آخر مزامنة: {{date}}",
         "holidayNeverSynced": "لم تتم المزامنة بعد",
         "holidayCountryRequired": "يرجى اختيار دولة أولاً.",
@@ -4018,6 +4022,8 @@
         "memberErrorGone": "لم يعد هذا العضو موجودًا.",
         "memberErrorSsoEmailRequired": "يحتاج الحساب الذي يسجل الدخول عبر SSO فقط إلى عنوان بريد إلكتروني حتى يعثر عليه أول تسجيل دخول عبر SSO.",
         "memberErrorSsoEmailAmbiguous": "عنوان البريد الإلكتروني هذا مستخدم بالفعل لدى عضو آخر. لن يتمكن SSO من التمييز بين الحسابين.",
+        "backupSchedulerFailedPushTitle": "فشل النسخ الاحتياطي",
+        "backupSchedulerFailedPushBody": "لم يتم تشغيل النسخ الاحتياطي التلقائي. افتح {{path}} لمعرفة السبب.",
         "twoFactorAlreadyEnabled": "المصادقة الثنائية مفعّلة بالفعل. أعد تحميل الصفحة لترى الحالة الحالية.",
         "twoFactorSetupExpired": "انتهت صلاحية الإعداد. ألغِه وابدأ من جديد.",
         "oidcLinkErrorNotConfigured": "لم يعد الدخول الموحد مُعدًّا على هذا الخادم.",
@@ -4031,6 +4037,7 @@
         "icsErrorPrivateAddress": "هذا العنوان يقع في شبكة خاصة ولا يُجلب لأسباب أمنية. استخدم عنوانًا متاحًا للعموم.",
         "icsErrorHttpStatus": "لم يقدّم العنوان تقويمًا (الاستجابة {{status}}). تحقق من العنوان أو حاول مرة أخرى لاحقًا.",
         "icsErrorTooLarge": "التقويم في هذا العنوان أكبر من {{limit_mb}} ميغابايت ولا يمكن جلبه.",
+        "icsErrorTooManyEvents": "يحتوي التقويم على عدد كبير جدًا من المواعيد أو التكرارات ولن يتم استيراده.",
         "backupRestoreErrorFileEmpty": "الملف المحدد فارغ. اختر ملف النسخة الاحتياطية الذي نزّله Yuvomi. لم يتغير شيء هنا.",
         "backupRestoreErrorNotYuvomi": "الملف قاعدة بيانات، لكنه ليس من Yuvomi. اختر ملف نسخة احتياطية نزّله Yuvomi. لم يتغير شيء هنا.",
         "backupRestoreErrorNewerVersion": "هذه النسخة الاحتياطية من إصدار أحدث من Yuvomi. حدّث Yuvomi أولًا، ثم استعدها. لم يتغير شيء هنا.",
@@ -4045,7 +4052,9 @@
         "remoteErrorStatus": "أجاب الخادم بالحالة {{status}}.",
         "remoteErrorUnreachable": "تعذر الوصول إلى الخادم. تحقق من العنوان ومن أن الخادم يعمل.",
         "remoteErrorFailed": "فشل الطلب إلى الخادم.",
-        "caldavErrorAccountChanged": "تغيّر الحساب للتو في مكان آخر. يُرجى الحفظ مرة أخرى."
+        "caldavErrorAccountChanged": "تغيّر الحساب للتو في مكان آخر. يُرجى الحفظ مرة أخرى.",
+        "caldavErrorAccountGone": "حساب CalDAV هذا لم يعد موجودًا.",
+        "outlookErrorAccountGone": "حساب Outlook هذا لم يعد موجودًا."
     },
     "login": {
         "tagline": "مرحبًا بعودتك. منزلك في مكان واحد.",
@@ -4082,7 +4091,8 @@
         "ssoOnlyHint": "تسجيل الدخول إلى هذا المنزل يتم حصريًا عبر الدخول الموحد SSO.",
         "guestPasswordLogin": "تسجيل دخول الضيف بكلمة مرور",
         "accountCannotSignIn": "لا يمكن لهذا الحساب تسجيل الدخول. يرجى التواصل مع مسؤول منزلك.",
-        "invalidCredentialsAskAdmin": "بيانات اعتماد غير صالحة. هل نسيت كلمة المرور؟ يمكن لمسؤول منزلك تعيين كلمة مرور جديدة."
+        "invalidCredentialsAskAdmin": "بيانات اعتماد غير صالحة. هل نسيت كلمة المرور؟ يمكن لمسؤول منزلك تعيين كلمة مرور جديدة.",
+        "pairWallTablet": "اقتران هذا الجهاز كجهاز لوحي جداري"
     },
     "setup": {
         "title": "مرحبًا بك في Yuvomi",
@@ -4177,6 +4187,8 @@
         "titlePlaceholder": "مثال: معكرونة كربونارا",
         "notesLabel": "ملاحظات",
         "notesPlaceholder": "اختياري...",
+        "preparationLabel": "طريقة التحضير",
+        "preparationPlaceholder": "خطوة واحدة في كل سطر",
         "urlLabel": "رابط الوصفة",
         "urlPlaceholder": "https://...",
         "ingredientsLabel": "المكونات",
@@ -4339,6 +4351,7 @@
         "contactLinkLabel": "ربط بجهة اتصال",
         "contactLinkNone": "لا شيء",
         "contactLinkHint": "عندها يقود كل من الإدخالين إلى الآخر. يبقى التاريخ منفصلًا.",
+        "contactLinkHintFollows": "يتبع التاريخ جهة الاتصال إلى أن تغيّره هنا.",
         "contactSuggestLabel": "جهة الاتصال",
         "contactSuggestValue": "توجد جهة اتصال بالاسم نفسه لكنها غير مرتبطة.",
         "linkContact": "ربط",
@@ -5835,6 +5848,7 @@
             "deleteConfirmDetail": "تختفي كذلك كل الجرعات المؤكدة، وسيُحسب الالتزام بالعلاج من دونها. لا يمكن استرجاع أي من ذلك.",
             "doseSaved": "تم تحديث الإدخال.",
             "doseError": "تعذّر حفظ الإدخال.",
+            "endDateInvalid": "أدخل تاريخًا صالحًا أو اترك الحقل فارغًا.",
             "nameRequired": "الاسم مطلوب.",
             "noMeds": "لا توجد أدوية بعد.",
             "logTitle": "سجل التناول",
@@ -5854,11 +5868,13 @@
                 "notStarted": "لم يتم تسجيل أي جرعة بعد"
             },
             "status": {
+                "missed": "فائتة",
                 "taken": "تم التناول",
                 "skipped": "تم التخطّي",
                 "pending": "معلّق"
             },
             "badge": {
+                "ended": "انتهى",
                 "prn": "عند الحاجة",
                 "inactive": "غير نشط"
             },
@@ -5868,6 +5884,8 @@
                 "out": "فارغ"
             },
             "field": {
+                "endDate": "يؤخذ حتى",
+                "endDateHint": "آخر يوم للتناول. بعده لا جرعات ولا تذكيرات.",
                 "name": "الاسم",
                 "dosageText": "الجرعة",
                 "form": "الشكل",
@@ -5909,6 +5927,8 @@
             },
             "allTitle": "كل الأدوية",
             "log": {
+                "showOlder": "عرض الإدخالات الأقدم",
+                "empty": "لا توجد إدخالات بعد.",
                 "correct": "تصحيح السجل: {{medication}}، {{time}}",
                 "editTitle": "تصحيح السجل",
                 "statusLabel": "الحالة",
@@ -6843,6 +6863,10 @@
         "ledgerLateDecayNote_two": "متأخر يومين",
         "ledgerTaskReopenedNamed": "أُعيد فتحها: {{task}}",
         "progressLabel": "التقدم نحو المكافأة التالية",
+        "goalSelectLabel": "الادخار من أجل",
+        "goalAutomatic": "المكافأة التالية (تلقائيًا)",
+        "goalReady": "الرصيد يكفي لـ«{{reward}}»",
+        "goalProgressLabel": "التقدم نحو الهدف",
         "noRewardsYet": "لا توجد جوائز بعد",
         "redeem": "استبدال",
         "confirmRedeem": "استبدال",

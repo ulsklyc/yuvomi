@@ -15,7 +15,7 @@ import { pageSource } from './page-files.js';
 import { installMiniDom, MiniElement } from './mini-dom.js';
 
 installMiniDom();
-const { mountLoadError, loadErrorHTML } = await import('../public/utils/empty-state.js');
+const { mountLoadError, loadErrorHTML } = await import('../public/utils/empty-state.ts');
 
 function setOnline(onLine) {
   Object.defineProperty(globalThis, 'navigator', { value: { onLine }, configurable: true, writable: true });

@@ -10,9 +10,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync, readdirSync } from 'node:fs';
 import { keySetDiff, foreignReferenceVariants } from './i18n-plural-keys.js';
+import { appSources } from './app-sources.js';
+import { routerSource } from './page-files.js';
 
 const LOCALES_DIR = new URL('../public/locales/', import.meta.url);
-const I18N_PATH = new URL('../public/i18n.js', import.meta.url);
+const I18N_PATH = new URL('../public/i18n.ts', import.meta.url);
 const REFERENCE = 'de';
 
 /**
@@ -225,16 +227,7 @@ test('jeder statisch geschriebene t()-Schlüssel steht auch in der Referenz-Loca
   // (`t(\`settings.oidcLinkError_${err}\`)`) lassen sich hier nicht auflösen;
   // sie zu erraten hieße, Rauschen zu melden, und ein Guard, der Rauschen
   // meldet, wird abgeschaltet statt befolgt.
-  const files = [];
-  const walk = (dir) => {
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      if (entry.name === 'vendor' || entry.name === 'locales') continue;
-      const child = new URL(`${entry.name}${entry.isDirectory() ? '/' : ''}`, dir);
-      if (entry.isDirectory()) walk(child);
-      else if (/\.(js|ts)$/.test(entry.name)) files.push(child);
-    }
-  };
-  walk(new URL('../public/', import.meta.url));
+  const files = appSources().map((file) => new URL(`../public/${file}`, import.meta.url));
 
   const offenders = [];
   for (const file of files) {
@@ -710,9 +703,7 @@ test('die Liste der Sprachen ohne Lateinschrift deckt sich mit dem Bestand', () 
 test('kein String im Frontend-JS traegt einen Gedankenstrich', async () => {
   const { withoutCommentsKeepingLines } = await import('./source-text.js');
   const root = new URL('../public/', import.meta.url);
-  const files = readdirSync(root, { recursive: true, encoding: 'utf8' })
-    .filter((f) => /\.(js|ts)$/.test(f) && !f.startsWith('vendor/'));
-  assert.ok(files.length > 100, `zu wenige Dateien gelesen: ${files.length}`);
+  const files = appSources();
   const hits = [];
   for (const file of files) {
     const code = withoutCommentsKeepingLines(readFileSync(new URL(file, root), 'utf8'));
@@ -1008,7 +999,7 @@ test('der Aufklapper fuer weitere Felder heisst ueberall gleich (Critique R21, D
     assert.equal(reference.has(key), false, `${key} ist ein zweites Wort fuer "Weitere Angaben"`);
   }
   assert.equal(reference.get('modal.moreDetails'), 'Weitere Angaben');
-  const modal = readFileSync(new URL('../public/components/modal.js', import.meta.url), 'utf8');
+  const modal = readFileSync(new URL('../public/components/modal/advanced-section.ts', import.meta.url), 'utf8');
   assert.match(modal, /label \?\? t\('modal\.moreDetails'\)/, 'der Baustein nennt sich selbst "Weitere Angaben"');
 });
 
@@ -1146,9 +1137,9 @@ test('getWeekStart/setWeekStart: haushaltsweiter Wochenstart fuer Komponenten (#
     else delete globalThis.localStorage;
   }
   const { withoutCommentsKeepingLines } = await import('./source-text.js');
-  const router = withoutCommentsKeepingLines(readFileSync(new URL('../public/router.js', import.meta.url), 'utf8'));
+  const router = withoutCommentsKeepingLines(routerSource());
   const apply = router.slice(router.indexOf('function applyStartPreferences('), router.indexOf('async function syncThirdPartyModules('));
   assert.match(apply, /setWeekStart\(res\.data\.week_start\)/, 'der Router spiegelt week_start beim Start');
-  const settings = withoutCommentsKeepingLines(readFileSync(new URL('../public/settings/pages/modules-calendar.js', import.meta.url), 'utf8'));
+  const settings = withoutCommentsKeepingLines(readFileSync(new URL('../public/settings/pages/modules-calendar/events.ts', import.meta.url), 'utf8'));
   assert.match(settings, /savePreferences\(\{ week_start: value \}\);\s*setWeekStart\(value\);/, 'die Einstellung spiegelt nach dem Speichern');
 });

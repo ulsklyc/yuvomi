@@ -1286,6 +1286,7 @@
         "localCalendarDeleteDetail": "このカレンダーの予定は既定のカレンダーへ移動し、エクスポートリンクは使えなくなります。",
         "localCalendarDeleteDetailIcloud": "このカレンダーの予定は既定のカレンダーへ移動し、その後 Apple カレンダー経由で iCloud にアップロードされます。エクスポートリンクは使えなくなります。",
         "localCalendarDeleteEventsLabel": "イベントも削除する",
+        "localCalendarDeleteKeptHint": "削除する権限のない予定は、代わりに既定のカレンダーへ移動します。",
         "localCalendarDeleteMoveLabel": "移動先",
         "localCalendarDeleteExportNote": "そのエクスポートリンクは機能しなくなります。",
         "localCalendarDeleteIcloudHint": "既定のカレンダーに移動した予定は、Apple Calendar を通じてiCloudにもアップロードされます。",
@@ -1587,6 +1588,7 @@
         "intervalMonthly": "毎月",
         "intervalWeekly": "毎週",
         "intervalYearly": "毎年",
+        "seriesEndDateLabel": "終了日（任意）",
         "confirmFirstLabel": "確認してから記帳する",
         "confirmFirstHint": "生成された記帳はあなたの確認を待ちます。それまでは一覧に表示されますが、どの合計にも含まれません。確認時に金額と日付を修正できます。",
         "confirmFirstHintSingle": "この記帳はあなたの確認を待ちます。それまでは一覧に表示されますが、どの合計にも含まれません。確認時に金額と日付を調整できます。",
@@ -1967,6 +1969,7 @@
         "responsibleHint": "この記録を担当する人。お金は動きません。精算は共有支出で行います。",
         "responsibleFilterTo": "{{name}} の記録のみ",
         "clearResponsibleFilter": "担当フィルターを解除",
+        "groupByDay": "日ごと",
         "groupByResponsible": "担当ごと",
         "responsibleNobody": "担当なし",
         "handoverToSplit": "共有支出に移す",
@@ -2338,7 +2341,7 @@
         "apiTokenNeverExpires": "有効期限なし",
         "apiTokenLastUsed": "最終使用",
         "apiTokenNeverUsed": "未使用",
-        "apiTokenScopeHint": "トークンが読み取り・変更できる範囲を選びます。オフにすると、選んだ人ができることをすべて行えます。",
+        "apiTokenScopeHint": "トークンが読み取り・変更できる範囲を選びます。その場合、管理者専用の設定は利用できません。オフにすると、選んだ人ができることをすべて行えます。",
         "apiTokenScopeFull": "フルアクセス（制限なし）",
         "apiTokenScopeLimit": "選択したモジュールに制限",
         "apiTokenScopeRead": "読み取り",
@@ -2917,6 +2920,7 @@
         "holidaySyncBtn": "今すぐ同期",
         "holidaySynced": "祝日を同期しました。",
         "holidaySyncError": "同期に失敗しました。",
+        "holidaySyncIncomplete": "一部の祝日を読み込めませんでした。後ほど自動的に再試行します。",
         "holidayLastSync": "最終同期: {{date}}",
         "holidayNeverSynced": "まだ同期されていません",
         "holidayCountryRequired": "最初に国を選択してください。",
@@ -3678,6 +3682,8 @@
         "memberErrorGone": "このメンバーはもう存在しません。",
         "memberErrorSsoEmailRequired": "SSOのみのアカウントには、最初のSSOサインインで見つけられるようにメールアドレスが必要です。",
         "memberErrorSsoEmailAmbiguous": "このメールアドレスは別のメンバーが使用しています。SSOではアカウントを区別できません。",
+        "backupSchedulerFailedPushTitle": "バックアップに失敗しました",
+        "backupSchedulerFailedPushBody": "自動バックアップが実行されませんでした。理由は{{path}}で確認できます。",
         "twoFactorAlreadyEnabled": "二要素認証はすでに有効です。ページを再読み込みして現在の状態を確認してください。",
         "twoFactorSetupExpired": "設定の有効期限が切れました。キャンセルしてやり直してください。",
         "oidcLinkErrorNotConfigured": "このサーバーでは SSO が設定されていません。",
@@ -3691,6 +3697,7 @@
         "icsErrorPrivateAddress": "このアドレスはプライベートネットワーク内にあるため、安全のため取得しません。公開されているアドレスを使用してください。",
         "icsErrorHttpStatus": "このアドレスからカレンダーを取得できませんでした（応答 {{status}}）。アドレスを確認するか、後でもう一度お試しください。",
         "icsErrorTooLarge": "このアドレスのカレンダーは{{limit_mb}}MBを超えているため取得できません。",
+        "icsErrorTooManyEvents": "カレンダーの予定または繰り返しが多すぎるため、取り込みません。",
         "backupRestoreErrorFileEmpty": "選択したファイルは空です。Yuvomi がダウンロードしたバックアップファイルを選んでください。ここでは何も変更されていません。",
         "backupRestoreErrorNotYuvomi": "このファイルはデータベースですが、Yuvomi のものではありません。Yuvomi がダウンロードしたバックアップファイルを選んでください。ここでは何も変更されていません。",
         "backupRestoreErrorNewerVersion": "このバックアップは新しいバージョンの Yuvomi で作成されています。先に Yuvomi を更新してから復元してください。ここでは何も変更されていません。",
@@ -3705,7 +3712,9 @@
         "remoteErrorStatus": "サーバーはステータス {{status}} で応答しました。",
         "remoteErrorUnreachable": "サーバーに接続できません。アドレスとサーバーが稼働しているかを確認してください。",
         "remoteErrorFailed": "サーバーへのリクエストに失敗しました。",
-        "caldavErrorAccountChanged": "このアカウントは別の場所で変更されたばかりです。もう一度保存してください。"
+        "caldavErrorAccountChanged": "このアカウントは別の場所で変更されたばかりです。もう一度保存してください。",
+        "caldavErrorAccountGone": "この CalDAV アカウントはもう存在しません。",
+        "outlookErrorAccountGone": "この Outlook アカウントはもう存在しません。"
     },
     "login": {
         "tagline": "おかえりなさい。暮らしのことを一か所に。",
@@ -3742,7 +3751,8 @@
         "ssoOnlyHint": "この世帯へのサインインは SSO のみです。",
         "guestPasswordLogin": "ゲストとしてパスワードでサインイン",
         "accountCannotSignIn": "このアカウントはサインインできません。世帯の管理者にお問い合わせください。",
-        "invalidCredentialsAskAdmin": "ユーザー名またはパスワードが正しくありません。パスワードを忘れた場合は、世帯の管理者が新しいパスワードを設定できます。"
+        "invalidCredentialsAskAdmin": "ユーザー名またはパスワードが正しくありません。パスワードを忘れた場合は、世帯の管理者が新しいパスワードを設定できます。",
+        "pairWallTablet": "このデバイスを壁掛けタブレットとしてペアリング"
     },
     "setup": {
         "title": "Yuvomi へようこそ",
@@ -3833,6 +3843,8 @@
         "titlePlaceholder": "例：パスタカルボナーラ",
         "notesLabel": "メモ",
         "notesPlaceholder": "オプション...",
+        "preparationLabel": "作り方",
+        "preparationPlaceholder": "1行に1ステップ",
         "urlLabel": "レシピリンク",
         "urlPlaceholder": "https://...",
         "ingredientsLabel": "材料",
@@ -3990,6 +4002,7 @@
         "contactLinkLabel": "連絡先とリンク",
         "contactLinkNone": "なし",
         "contactLinkHint": "2つの項目が互いにたどれるようになります。日付は別々のままです。",
+        "contactLinkHintFollows": "ここで変更するまで、日付は連絡先に合わせて更新されます。",
         "contactSuggestLabel": "連絡先",
         "contactSuggestValue": "同じ名前の連絡先がありますが、リンクされていません。",
         "linkContact": "リンク",
@@ -5429,6 +5442,7 @@
             "deleteConfirmDetail": "確認済みの服用記録もすべて消え、服薬遵守の集計は今後それらを含めずに計算されます。いずれも復元できません。",
             "doseSaved": "記録を更新しました。",
             "doseError": "記録を保存できませんでした。",
+            "endDateInvalid": "有効な日付を入力するか、空欄にしてください。",
             "nameRequired": "名前は必須です。",
             "noMeds": "薬はまだありません。",
             "logTitle": "服用記録",
@@ -5448,11 +5462,13 @@
                 "notStarted": "服用の記録はまだありません"
             },
             "status": {
+                "missed": "飲み忘れ",
                 "taken": "服用済み",
                 "skipped": "スキップ済み",
                 "pending": "未対応"
             },
             "badge": {
+                "ended": "終了",
                 "prn": "必要時",
                 "inactive": "無効"
             },
@@ -5462,6 +5478,8 @@
                 "out": "残りなし"
             },
             "field": {
+                "endDate": "服用終了日",
+                "endDateHint": "服用する最後の日です。それ以降は服用予定もリマインダーもありません。",
                 "name": "名前",
                 "dosageText": "用量",
                 "form": "剤形",
@@ -5503,6 +5521,8 @@
             },
             "allTitle": "すべての薬",
             "log": {
+                "showOlder": "以前の記録を表示",
+                "empty": "まだ記録はありません。",
                 "correct": "記録を修正: {{medication}}, {{time}}",
                 "editTitle": "記録を修正",
                 "statusLabel": "状態",
@@ -6397,6 +6417,10 @@
         "ledgerLateDecayInsteadOf": "{{count}} の代わりに",
         "ledgerTaskReopenedNamed": "再開: {{task}}",
         "progressLabel": "次のごほうびへの進捗",
+        "goalSelectLabel": "ためる目標",
+        "goalAutomatic": "次のごほうび（自動）",
+        "goalReady": "「{{reward}}」に届きました",
+        "goalProgressLabel": "目標への進捗",
         "noRewardsYet": "景品はまだありません",
         "redeem": "交換",
         "confirmRedeem": "交換",

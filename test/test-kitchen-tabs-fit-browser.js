@@ -39,13 +39,13 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import puppeteer from 'puppeteer';
 import { launchBrowser } from '../scripts/lib/chrome-executable.js';
 import { tempDir } from './tmp-dir.js';
+import { styleTags } from './read-source.js';
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SHEETS = ['tokens', 'reset', 'layout', 'typography', 'sub-tabs', 'kitchen-tabs'];
 
 /* Die vier Kuechen-Tabs mit den Zaehlern, die Einkauf und Vorrat tragen - der
@@ -85,7 +85,7 @@ const bar = (id, tightClass) => `<div id="${id}" class="kitchen-tabs-host">
 
 const PAGE = `<!doctype html><html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-${SHEETS.map((name) => `<link rel="stylesheet" href="${pathToFileURL(join(ROOT, 'public/styles', `${name}.css`)).href}">`).join('\n')}
+${styleTags(SHEETS)}
 <style>
   /* Das Seitenpolster der Shell, in dem die Leiste steht (--space-4 je Seite). */
   .kitchen-tabs-host { padding-inline: var(--space-4); }

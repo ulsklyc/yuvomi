@@ -1287,6 +1287,7 @@
         "localCalendarDeleteDetail": "A naptár eseményei az alapértelmezett naptárba kerülnek, és az exportálási hivatkozása többé nem fog működni.",
         "localCalendarDeleteDetailIcloud": "A naptár eseményei az alapértelmezett naptárba kerülnek, majd az Apple Naptár kapcsolaton keresztül feltöltődnek az iCloudba. Az exportálási hivatkozása többé nem fog működni.",
         "localCalendarDeleteEventsLabel": "Az események törlése is",
+        "localCalendarDeleteKeptHint": "Azok az események, amelyeket nem törölhet, ehelyett az alapértelmezett naptárba kerülnek.",
         "localCalendarDeleteMoveLabel": "Áthelyezés ide",
         "localCalendarDeleteExportNote": "Az exportálási link ezután nem fog működni.",
         "localCalendarDeleteIcloudHint": "Az alapértelmezett naptárba áthelyezett események az Apple Calendaron keresztül az iCloudba is feltöltődnek.",
@@ -1587,6 +1588,7 @@
         "intervalMonthly": "Havi",
         "intervalWeekly": "Hetente",
         "intervalYearly": "Éves",
+        "seriesEndDateLabel": "Véget ér (nem kötelező)",
         "confirmFirstLabel": "Csak megerősítés után könyvelje",
         "confirmFirstHint": "Minden létrehozott tétel a megerősítésedre vár. Addig szerepel a listában, de egyetlen összegbe sem számít bele - megerősítéskor az összeg és a dátum módosítható.",
         "confirmFirstHintSingle": "Ez a tétel a megerősítésedre vár. Addig megjelenik a listában, de egyetlen összegbe sem számít bele - megerősítéskor módosíthatod az összeget és a dátumot.",
@@ -1967,6 +1969,7 @@
         "responsibleHint": "Ki intézi ezt a tételt. Nem mozgat pénzt - az elszámoláshoz a közös kiadások vannak.",
         "responsibleFilterTo": "Csak {{name}} tételei",
         "clearResponsibleFilter": "Felelős szűrő törlése",
+        "groupByDay": "Nap szerint",
         "groupByResponsible": "Felelős szerint",
         "responsibleNobody": "Senki",
         "handoverToSplit": "Áthelyezés a közös kiadásokba",
@@ -2455,7 +2458,7 @@
         "apiTokenNeverExpires": "Nincs lejárat",
         "apiTokenLastUsed": "Utolsó használat",
         "apiTokenNeverUsed": "Sosem használt",
-        "apiTokenScopeHint": "Válassza ki, mit olvashat vagy módosíthat a token. Kikapcsolva mindent megtehet, amit a kiválasztott személy.",
+        "apiTokenScopeHint": "Válassza ki, mit olvashat vagy módosíthat a token. Az adminisztrátoroknak fenntartott beállítások ilyenkor zárva maradnak előtte. Kikapcsolva mindent megtehet, amit a kiválasztott személy.",
         "apiTokenScopeFull": "Teljes hozzáférés (korlátozás nélkül)",
         "apiTokenScopeLimit": "Korlátozás a kijelölt modulokra",
         "apiTokenScopeRead": "Olvasás",
@@ -2917,6 +2920,7 @@
         "holidaySyncBtn": "Szinkronizálás most",
         "holidaySynced": "Ünnepek szinkronizálva.",
         "holidaySyncError": "Szinkronizálás sikertelen.",
+        "holidaySyncIncomplete": "Nem sikerült minden ünnepet betölteni. Később automatikusan újra megpróbáljuk.",
         "holidayLastSync": "Utolsó szinkronizálás: {{date}}",
         "holidayNeverSynced": "Még nem szinkronizálva",
         "holidayCountryRequired": "Először válasszon egy országot.",
@@ -3678,6 +3682,8 @@
         "memberErrorGone": "Ez a tag már nem létezik.",
         "memberErrorSsoEmailRequired": "A csak SSO-s fióknak e-mail-cím kell, hogy az első SSO-bejelentkezés megtalálja.",
         "memberErrorSsoEmailAmbiguous": "Ez az e-mail-cím már egy másik tagé. Az SSO nem tudná megkülönböztetni a fiókokat.",
+        "backupSchedulerFailedPushTitle": "A biztonsági mentés nem sikerült",
+        "backupSchedulerFailedPushBody": "Az automatikus biztonsági mentés nem futott le. Az okát a {{path}} alatt találja.",
         "twoFactorAlreadyEnabled": "A kétlépcsős azonosítás már be van kapcsolva. Töltsd újra az oldalt az aktuális állapotért.",
         "twoFactorSetupExpired": "A beállítás lejárt. Szakítsd meg, és kezdd újra.",
         "oidcLinkErrorNotConfigured": "Az SSO már nincs beállítva ezen a szerveren.",
@@ -3691,6 +3697,7 @@
         "icsErrorPrivateAddress": "Ez a cím magánhálózatban van, ezért biztonsági okból nem kérjük le. Használj nyilvánosan elérhető címet.",
         "icsErrorHttpStatus": "A cím nem adott naptárt (válasz: {{status}}). Ellenőrizd a címet, vagy próbáld újra később.",
         "icsErrorTooLarge": "Az ezen a címen található naptár nagyobb, mint {{limit_mb}} MB, ezért nem kérhető le.",
+        "icsErrorTooManyEvents": "A naptár túl sok eseményt vagy ismétlődést tartalmaz, ezért nem kerül importálásra.",
         "backupRestoreErrorFileEmpty": "A kiválasztott fájl üres. Válaszd ki a Yuvomi által letöltött biztonsági mentést. Itt semmi sem változott.",
         "backupRestoreErrorNotYuvomi": "A fájl adatbázis, de nem a Yuvomié. Válassz egy biztonsági mentést, amelyet a Yuvomi töltött le. Itt semmi sem változott.",
         "backupRestoreErrorNewerVersion": "Ez a biztonsági mentés a Yuvomi egy újabb verziójából származik. Előbb frissítsd a Yuvomit, aztán állítsd vissza. Itt semmi sem változott.",
@@ -3705,7 +3712,9 @@
         "remoteErrorStatus": "A szerver {{status}} állapottal válaszolt.",
         "remoteErrorUnreachable": "A szerver nem érhető el. Ellenőrizd a címet, és hogy fut-e a szerver.",
         "remoteErrorFailed": "A szerverhez intézett kérés sikertelen.",
-        "caldavErrorAccountChanged": "A fiókot épp máshol módosították. Mentse újra."
+        "caldavErrorAccountChanged": "A fiókot épp máshol módosították. Mentse újra.",
+        "caldavErrorAccountGone": "Ez a CalDAV-fiók már nem létezik.",
+        "outlookErrorAccountGone": "Ez az Outlook-fiók már nem létezik."
     },
     "login": {
         "tagline": "Üdv újra! Az otthon ügyei egy helyen.",
@@ -3742,7 +3751,8 @@
         "ssoOnlyHint": "Az ebbe a háztartásba való belépés kizárólag SSO-val történik.",
         "guestPasswordLogin": "Vendég bejelentkezés jelszóval",
         "accountCannotSignIn": "Ez a fiók nem tud bejelentkezni. Kérjük, forduljon a háztartás rendszergazdájához.",
-        "invalidCredentialsAskAdmin": "Érvénytelen hitelesítő adatok. Elfelejtetted a jelszót? A háztartás rendszergazdája újat állíthat be."
+        "invalidCredentialsAskAdmin": "Érvénytelen hitelesítő adatok. Elfelejtetted a jelszót? A háztartás rendszergazdája újat állíthat be.",
+        "pairWallTablet": "Eszköz párosítása fali táblagépként"
     },
     "setup": {
         "title": "Üdvözöljük a Yuvomi-ban",
@@ -3933,6 +3943,7 @@
         "contactLinkLabel": "Összekapcsolás névjeggyel",
         "contactLinkNone": "Nincs",
         "contactLinkHint": "A két bejegyzés ezután egymásra mutat. A dátum külön marad.",
+        "contactLinkHintFollows": "A dátum követi a névjegyet, amíg itt meg nem változtatod.",
         "contactSuggestLabel": "Névjegy",
         "contactSuggestValue": "Egy névjegy ugyanezt a nevet viseli, de nincs összekapcsolva.",
         "linkContact": "Összekapcsolás",
@@ -3950,6 +3961,8 @@
         "titlePlaceholder": "pl. Spagetti Carbonara",
         "notesLabel": "Megjegyzések",
         "notesPlaceholder": "Opcionális...",
+        "preparationLabel": "Elkészítés",
+        "preparationPlaceholder": "Soronként egy lépés",
         "urlLabel": "Recept link",
         "urlPlaceholder": "https://...",
         "ingredientsLabel": "Hozzávalók",
@@ -5429,6 +5442,7 @@
             "deleteConfirmDetail": "Az összes visszaigazolt bevétel is eltűnik, és a szedési fegyelem ezentúl nélkülük számolódik. Ebből semmi nem állítható vissza.",
             "doseSaved": "Bejegyzés frissítve.",
             "doseError": "A bejegyzés nem menthető.",
+            "endDateInvalid": "Adj meg érvényes dátumot, vagy hagyd üresen a mezőt.",
             "nameRequired": "A név kötelező.",
             "noMeds": "Még nincsenek gyógyszerek.",
             "logTitle": "Bevételi napló",
@@ -5448,11 +5462,13 @@
                 "notStarted": "Még nincs bevétel rögzítve"
             },
             "status": {
+                "missed": "Kimaradt",
                 "taken": "Bevéve",
                 "skipped": "Kihagyva",
                 "pending": "Függőben"
             },
             "badge": {
+                "ended": "Lejárt",
                 "prn": "Szükség szerint",
                 "inactive": "Inaktív"
             },
@@ -5462,6 +5478,8 @@
                 "out": "Elfogyott"
             },
             "field": {
+                "endDate": "Szedés vége",
+                "endDateHint": "Az utolsó nap, amikor be kell venni. Utána nincs adag és emlékeztető.",
                 "name": "Név",
                 "dosageText": "Adag",
                 "form": "Forma",
@@ -5503,6 +5521,8 @@
             },
             "allTitle": "Összes gyógyszer",
             "log": {
+                "showOlder": "Régebbi bejegyzések megjelenítése",
+                "empty": "Még nincsenek bejegyzések.",
                 "correct": "Bejegyzés javítása: {{medication}}, {{time}}",
                 "editTitle": "Bejegyzés javítása",
                 "statusLabel": "Állapot",
@@ -6397,6 +6417,10 @@
         "ledgerLateDecayInsteadOf": "{{count}} helyett",
         "ledgerTaskReopenedNamed": "Újranyitva: {{task}}",
         "progressLabel": "Haladás a következő jutalom felé",
+        "goalSelectLabel": "Erre gyűjtök",
+        "goalAutomatic": "Következő jutalom (automatikus)",
+        "goalReady": "Elég erre: „{{reward}}”",
+        "goalProgressLabel": "Haladás a cél felé",
         "noRewardsYet": "Még nincsenek jutalmak",
         "redeem": "Beváltás",
         "confirmRedeem": "Beváltás",

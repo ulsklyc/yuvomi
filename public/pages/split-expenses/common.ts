@@ -7,11 +7,11 @@ import { t, getLocale } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { draw } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
-import { collapseRow } from '/utils/list-motion.js';
-import { formatMoney } from '/utils/money.js';
-import { isNavModuleReadOnly } from '/permissions.js';
-import { categoryPaint } from '/utils/budget-category-colors.js';
-import { budgetCategoryLabel } from '/utils/category-labels.js';
+import { collapseRow } from '/utils/list-motion.ts';
+import { formatMoney } from '/utils/money.ts';
+import { isNavModuleReadOnly } from '/permissions.ts';
+import { categoryPaint } from '/utils/budget-category-colors.ts';
+import { budgetCategoryLabel } from '/utils/category-labels.ts';
 import { state, splitState } from './state.ts';
 import type { Settlement, SplitDebt, SplitGroup } from './types.ts';
 
@@ -54,7 +54,7 @@ export function sectionTitle(tag: 'h3' | 'h4', text: string): Markup {
     : html`<h3 class="split-section-title u-section-title">${text}</h3>`;
 }
 
-// Format aus utils/money.js - EINE Quelle für das ganze Budget-Modul (Critique
+// Format aus utils/money.ts - EINE Quelle für das ganze Budget-Modul (Critique
 // P0). Geteilte Ausgaben tragen die Rolle `plain`: ein Rechnungsposten der
 // Gruppe ist keine Bewegung auf dem Konto des Betrachters, wer ihn ausgelegt
 // hat, hat eine Forderung und kein Minus. Die Rollentabelle steht in money.js.

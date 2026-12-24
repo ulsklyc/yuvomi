@@ -14,16 +14,17 @@ function withLitDocument(fn) {
 }
 import assert from 'node:assert/strict';
 import { getSupportedLocales } from '../public/i18n.js';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { globalHiddenRule } from './css-rules.js';
 import { birthdayEditor } from './birthdays-harness.js';
 import { select } from './fake-dom.js';
 import { pageSource } from './page-files.js';
-import { BIRTHDAY_BADGE_DAYS } from '../public/utils/nav-badges.js';
+import { BIRTHDAY_BADGE_DAYS } from '../public/utils/nav-badges.ts';
+import { readFileSync } from './read-source.js';
 
 const birthdays = await import('../public/pages/birthdays/index.ts');
 const { __test: calendar } = await import('../public/pages/calendar/index.ts');
-const { localizeBirthdayEvent } = await import('../public/utils/birthday-event.js');
+const { localizeBirthdayEvent } = await import('../public/utils/birthday-event.ts');
 
 test('person detail preselects the stored name-day month and day', () => {
   assert.equal(typeof birthdays.renderNameDayField, 'function');
@@ -123,7 +124,7 @@ test('person list renders the name-day countdown, date and label after the birth
   }));
 
   assert.match(html, /birthday-item__meta--with-name-day/);
-  // Seit R23 (D11) der Abstand aus utils/date-format.js: Intl.RelativeTimeFormat
+  // Seit R23 (D11) der Abstand aus utils/date-format.ts: Intl.RelativeTimeFormat
   // kennt die Pluralformen jeder Sprache, und jenseits eines Monats zaehlt es
   // grob wie die Uebersicht (235 Tage = "in 8 Monaten").
   assert.match(html, /in 8 Monaten/);
@@ -313,10 +314,10 @@ test('R19: die Liste gruppiert nach Monat und hebt den naechsten hervor', async 
 // --------------------------------------------------------------------------
 // Geburtstag ohne Jahr (#2095): nie ein Jahr, nie ein Alter.
 // --------------------------------------------------------------------------
-const { birthDateText, birthDateShort, birthDateFieldHtml } = await import('../public/utils/birth-date.js');
+const { birthDateText, birthDateShort, birthDateFieldHtml } = await import('../public/utils/birth-date.ts');
 
 test('ohne Jahr nennt die Zeile nur den Tag, kein Alter', () => {
-  // Seit R23 (D11) mit kurzem Wochentag vorn (utils/date-format.js dateText) -
+  // Seit R23 (D11) mit kurzem Wochentag vorn (utils/date-format.ts dateText) -
   // seit S12 nur in den naechsten zwei Wochen: weiter weg kappte er bei 390 px
   // das Alter ("Mo, 08.02.2027 · wird" ohne Zahl).
   const wd = new Intl.DateTimeFormat('de', { weekday: 'short', timeZone: 'UTC' }).format(new Date('2027-03-15T12:00:00Z'));
@@ -375,7 +376,7 @@ test('der Kalendertermin eines Geburtstags ohne Jahr bekommt die Beschreibung oh
 // Mitgliederliste kein Platzhalterjahr, und Profil und Mitglieds-Editor bieten
 // dieselbe Wahl wie der Geburtstags-Editor.
 test('Mitglied ohne Geburtsjahr: Liste ohne 2000, Editoren mit "Jahr unbekannt"', async () => {
-  const { __test: family } = await import('../public/settings/pages/admin-family.js');
+  const { __test: family } = await import('../public/settings/pages/admin-family.ts');
   globalThis.__locale = 'de';
   try {
     const row = family.memberHtml({ id: 5, username: 'gast', display_name: 'Gast', role: 'member', family_role: 'other',
@@ -386,17 +387,17 @@ test('Mitglied ohne Geburtsjahr: Liste ohne 2000, Editoren mit "Jahr unbekannt"'
   } finally {
     delete globalThis.__locale;
   }
-  const { birthDateControlHtml } = await import('../public/utils/birth-date.js');
+  const { birthDateControlHtml } = await import('../public/utils/birth-date.ts');
   const control = birthDateControlHtml({ id: 'profile-birth-date', value: '2000-03-15', yearUnknown: true, describedBy: 'profile-error' });
   assert.match(control, /id="profile-birth-date-year-unknown" checked/);
   assert.match(control, /aria-describedby="profile-error"/);
-  const { readFileSync } = await import('node:fs');
+  const { readFileSync } = await import('./read-source.js');
   const hk = pageSource('housekeeping');
   assert.match(hk, /birthDateText\(worker\.birth_date, worker\.birth_year_unknown(?: as [\w |]+)?\)/, 'Hausprofil zeigt kein Platzhalterjahr');
   assert.match(hk, /yearUnknown: item\.birth_year_unknown/);
   assert.match(hk, /birth_year_unknown: workerBirth\.yearUnknown/);
-  for (const page of ['personal-account', 'admin-family']) {
-    const src = readFileSync(new URL(`../public/settings/pages/${page}.js`, import.meta.url), 'utf8');
+  for (const page of ['personal-account/profile.ts', 'admin-family.ts']) {
+    const src = readFileSync(new URL(`../public/settings/pages/${page}`, import.meta.url), 'utf8');
     assert.match(src, /birthDateControlHtml\(\{[\s\S]{0,200}yearUnknown: (user\?|member)\.birth_year_unknown/, `${page} reicht die Marke an den Editor`);
     assert.match(src, /birth_year_unknown: birth\.yearUnknown/, `${page} schickt die Marke mit`);
   }

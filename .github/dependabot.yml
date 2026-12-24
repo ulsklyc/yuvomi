@@ -1,10 +1,15 @@
 version: 2
+# Sieben Tage Wartezeit je Version (cooldown): kompromittierte Pakete fallen meist in den
+# ersten Tagen auf und werden zurueckgezogen. Sicherheits-Updates warten nicht, GitHub nimmt
+# sie von der Wartezeit aus.
 updates:
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: weekly
       day: monday
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 10
     labels:
       - dependencies
@@ -13,11 +18,26 @@ updates:
         dependency-type: production
       development-dependencies:
         dependency-type: development
+    # Dateien, die der Build aus dem Paket kopiert (PACKAGE_COPIES in
+    # scripts/build/static-files.ts): ein pdf.js-Major kann die Browser-
+    # Untergrenze aus docs/installation.md anheben und ist eine eigene Entscheidung.
+    ignore:
+      - dependency-name: pdfjs-dist
+        update-types:
+          - version-update:semver-major
+      # Vor 1.0 zaehlt jedes Minor: Symbole aendern Namen und Form, und ein
+      # unbekannter Name zeichnet nichts.
+      - dependency-name: lucide
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
       day: monday
+    cooldown:
+      default-days: 7
     labels:
       - dependencies
   - package-ecosystem: docker
@@ -25,15 +45,17 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    cooldown:
+      default-days: 7
     labels:
       - dependencies
     # Node-Majors bleiben Handarbeit. Dependabot schlägt jeden neuen Major vor,
     # auch solange er "Current" und nicht LTS ist (Node 26 ab April 2026, LTS
     # erst ab Oktober). Ein selbst gehostetes Image läuft bei den Nutzern
     # monatelang unangetastet, und die CI testet nur die Majors in ihrer
-    # Matrix (22.x und 24.x seit dem 4.9.2026; test:docker-publish haelt
-    # Matrix und Dockerfile zusammen) - der Bump käme also ungeprüft. Minor- und Patch-Updates der laufenden
-    # LTS-Linie zieht Dependabot weiterhin selbst.
+    # Matrix (24.x und 26.x; test:docker-publish hält Matrix und Dockerfile
+    # zusammen) - der Bump käme also ungeprüft. Minor- und Patch-Updates der
+    # laufenden LTS-Linie zieht Dependabot weiterhin selbst.
     ignore:
       - dependency-name: node
         update-types:
@@ -45,5 +67,7 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    cooldown:
+      default-days: 7
     labels:
       - dependencies

@@ -8,7 +8,7 @@ import { html, nothing } from 'lit-html';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { appPageFrame, listSectionFrame, pageActionsFrame, pageBodyFrame, pageHeaderFrame, pageTitleFrame } from '/utils/page-frame.ts';
 import { pageColumnsFrame } from '/utils/page-columns-frame.ts';
-import { pageToolsMenuHtml, installPopoverMenus } from '/utils/popover-menu.js';
+import { pageToolsMenuHtml, installPopoverMenus } from '/utils/popover-menu.ts';
 import { state, wasteState } from './state.ts';
 import { READ_SAFE_ACTIONS, readOnly, typeById } from './common.ts';
 import { renderUpcoming } from './views/upcoming.ts';
@@ -59,7 +59,7 @@ export function renderPage() {
       // Zeile auf --page-measure deckelt, nicht auf die Fensterbreite: die
       // vier Knoepfe brauchen mehr als das Lesemass hergibt.
       // Genau dieser Fall ist der dokumentierte Daseinsgrund von
-      // utils/popover-menu.js („eine Zeile Chrome statt drei, und jeder
+      // utils/popover-menu.ts („eine Zeile Chrome statt drei, und jeder
       // Eintrag traegt sein Label"), das die Einkaufsliste schon benutzt.
       // Die Eintraege tragen `data-action`, also faengt sie der delegierte
       // Klick-Handler unten mit - keine zweite Verdrahtung, keine eigenen IDs.
@@ -76,7 +76,7 @@ export function renderPage() {
       //
       // SEKUNDAER, NICHT PRIMAER - und das ist keine Abschwaechung, sondern die
       // Folge davon, wo dieser Knopf landet. Ab 1024px dockt der FAB in
-      // DIESELBE Werkzeugleiste (dockFabIntoToolbar in router.js) und rendert
+      // DIESELBE Werkzeugleiste (dockFabIntoToolbar in shell/router/fab-dock.ts) und rendert
       // dort als gefuellte Primaerpille „Abholung". Als `btn--primary` standen
       // hier also zwei gefuellte Violettknoepfe Kante an Kante, und die Seite
       // sagte nicht mehr, welcher der Hauptweg ist (Browser-Pruefung am

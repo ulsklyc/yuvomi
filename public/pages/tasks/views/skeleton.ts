@@ -4,10 +4,10 @@
 
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
-import { renderPageSearch } from '/utils/page-search.js';
-import { pageToolsMenuHtml } from '/utils/popover-menu.js';
-import { filterButtonHtml } from '/utils/filter-sheet.js';
-import { splitViewDetailHtml } from '/utils/master-detail.js';
+import { renderPageSearch } from '/utils/page-search.ts';
+import { pageToolsMenuHtml } from '/utils/popover-menu.ts';
+import { filterButtonHtml } from '/utils/filter-sheet.ts';
+import { splitViewDetailHtml } from '/utils/master-detail.ts';
 import { foreign } from '/utils/lit-draw.ts';
 import { state } from '../state.ts';
 import { readOnly } from '../access.ts';
@@ -81,7 +81,7 @@ export function pageSkeleton({ isKanban, isHistory }: { isKanban: boolean; isHis
 
       <div class="tasks-body">
         ${/* DIE SAMMELAKTIONEN STEHEN IN DER PILLE DER SHELL
-              (utils/bulk-pill.js, updateBulkActionsBar), wie in Einkauf,
+              (utils/bulk-pill.ts, updateBulkActionsBar), wie in Einkauf,
               Kontakten und Vorrat - nicht mehr als eigene Leiste ueber der
               Liste (Re-Critique 2026-09-27, D5). */ nothing}
         <div class="sr-only" role="status" aria-live="polite" id="tasks-reorder-announce"></div>

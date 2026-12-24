@@ -43,7 +43,8 @@ start-up log line `Server running on port`, `GET /health`, `POST /api/v1/auth/se
 asset name `yuvomi-*-dist.tar.gz`. Renaming or moving one of them is a change to those
 repositories too, and nothing in this repository's tests goes red for it.
 
-The in-app changelog reads the GitHub release, not `CHANGELOG.md`, so a release without notes is
+The in-app changelog reads the GitHub release and falls back to the shipped `CHANGELOG.md` only when
+GitHub does not answer, so a release without notes is
 visible to every household on the next start.
 
 ## Two tracks, and the check that decides

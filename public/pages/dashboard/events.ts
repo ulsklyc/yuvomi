@@ -1,7 +1,7 @@
 import { t, formatTime } from '/i18n.js';
 import { parseLocalDateKey, addLocalDays } from '/shared/date.ts';
 import { zonedDateKey, zonedTimeKey } from '/shared/timezone.ts';
-import { localizeBirthdayEvent } from '/utils/birthday-event.js';
+import { localizeBirthdayEvent } from '/utils/birthday-event.ts';
 import type { OverviewData, OverviewEvent } from './state.ts';
 
 /* DER TAG EINES TERMINS IST DER TAG DER HAUSHALTSZONE, nicht der des Browsers.
@@ -189,7 +189,7 @@ export function eventCalendarName(event: OverviewEvent | null | undefined) {
  * am Haushalt (dieselbe Falle wie #1534).
  *
  * Der Bindestrich ist dieselbe Form wie bei den Schichten des Blatts
- * (utils/today-sheet.js).
+ * (utils/today-sheet.ts).
  */
 export function wallEventEnd(event: OverviewEvent | null | undefined, span: EventSpan) {
   if (span.until || span.allDay) return '';

@@ -4,16 +4,19 @@
  *          and the code with which another one gets in without a password. A
  *          household with SSO only has no password that somebody could type into an
  *          app (docs/SPEC.md, signed-in devices).
- * Dependencies: /api.js, /i18n.js, /components/modal.js, /utils/date-format.js,
- * /utils/friendly-error.js, /utils/html.ts.
+ * Dependencies: /api.js, /i18n.js, /components/modal.js, /utils/date-format.ts,
+ * /utils/friendly-error.ts, /utils/html.ts.
  */
 
 import { api } from '/api.js';
+import { html } from 'lit-html';
+import { draw, imageSource } from '/utils/lit-draw.ts';
 import { t } from '/i18n.js';
 import { confirmModal, refocusAfterRender } from '/components/modal.js';
-import { clockText, dateTimeText } from '/utils/date-format.js';
-import { errorSentence } from '/utils/friendly-error.js';
+import { clockText, dateTimeText } from '/utils/date-format.ts';
+import { errorSentence } from '/utils/friendly-error.ts';
 import { esc } from '/utils/html.ts';
+import { showToast } from '/utils/toast-show.ts';
 
 type SignedInDevice = { id: number; name: string; platform: string; last_used_at: string | null; current?: boolean };
 
@@ -243,12 +246,7 @@ export function bindSignedInDevices(container: HTMLElement) {
       const deadline = pairingDeadline(Date.now());
       // The image is created only with the code: an <img> without a source in the
       // markup would be a broken image as soon as someone shows the panel earlier.
-      const qr = document.createElement('img');
-      qr.src = data.qr;
-      qr.alt = t('settings.devicesPairQrAlt');
-      qr.width = 200;
-      qr.height = 200;
-      card.querySelector<HTMLElement>('#device-pairing-qr')!.replaceChildren(qr);
+      draw(card.querySelector<HTMLElement>('#device-pairing-qr')!, html`<img ${imageSource(data.qr)} alt="${t('settings.devicesPairQrAlt')}" width="200" height="200">`);
       card.querySelector<HTMLElement>('#device-pairing-code')!.textContent = groupPairingCode(data.code);
       card.querySelector<HTMLAnchorElement>('#device-pairing-open')!.href = data.link;
       card.querySelector<HTMLElement>('#device-pairing-expiry')!.textContent = t('settings.devicesPairValidUntil', { time: clockText(new Date(deadline)) });
@@ -257,11 +255,11 @@ export function bindSignedInDevices(container: HTMLElement) {
       panel.hidden = false;
       pairButton.textContent = t('settings.devicesPairNewCode');
       pairing = { deadline, timer: setInterval(tick, PAIRING_POLL_MS) };
-    } catch (error: any) {
+    } catch (error) {
       // Staff and guests sign in, but get no device (`mayHaveDevice()` in
       // server/auth.js). The reason stands here verbatim, because test:api searches
       // the 403 reasons in the page that reads them.
-      showError(error?.data?.reason === 'not_a_household_member'
+      showError((error as { data?: { reason?: string } } | null)?.data?.reason === 'not_a_household_member'
         ? t('settings.devicesPairNotMember')
         : errorSentence(error, 'settings.devicesPairError'));
     } finally {
@@ -285,9 +283,9 @@ export function bindSignedInDevices(container: HTMLElement) {
       await api.delete(`/auth/devices/${id}`);
       fill((known ?? []).filter((device) => device.id !== id));
       refocusAfterRender();
-      window.yuvomi?.showToast(t('settings.devicesRevokedToast', { name }), 'default');
-    } catch (error: any) {
-      window.yuvomi?.showToast(errorSentence(error), 'danger');
+      showToast(t('settings.devicesRevokedToast', { name }), 'default');
+    } catch (error) {
+      showToast(errorSentence(error), 'danger');
       load();
     }
   });

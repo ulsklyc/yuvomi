@@ -5344,6 +5344,45 @@ dialog#shared-modal-overlay.modal-overlay
             pointer-events: none
             user-select: text
             font-style: italic
+      div.form-group
+        display: flex
+        box-sizing: border-box
+        min-width: auto
+        min-height: auto
+        flex-direction: column
+        row-gap: 4px
+        column-gap: 4px
+        user-select: text
+        label.form-label
+          display: block
+          box-sizing: border-box
+          min-width: auto
+          min-height: auto
+          margin-bottom: 4px
+          user-select: text
+          color: rgb(99, 97, 91)
+          font-size: 13px
+          font-weight: 500
+          line-height: 19.11px
+        textarea#recipe-preparation.form-input
+          display: block
+          min-height: 40px
+          padding-top: 8px
+          padding-right: 12px
+          padding-bottom: 8px
+          padding-left: 12px
+          border-top-color: rgb(140, 136, 128)
+          border-right-color: rgb(140, 136, 128)
+          border-bottom-color: rgb(140, 136, 128)
+          border-left-color: rgb(140, 136, 128)
+          border-top-left-radius: 10px
+          border-top-right-radius: 10px
+          border-bottom-right-radius: 10px
+          border-bottom-left-radius: 10px
+          user-select: text
+          white-space: pre-wrap
+          overflow-wrap: break-word
+          cursor: text
       details.form-advanced
         box-sizing: border-box
         min-width: auto

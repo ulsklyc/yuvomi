@@ -4,13 +4,13 @@
 
 import type { BirthdayAgeFields, BirthdayAvatarFields, BirthdayCountdownFields } from './types.ts';
 import { t } from '/i18n.js';
-import { dateText, daysFromTodayText } from '/utils/date-format.js';
+import { dateText, daysFromTodayText } from '/utils/date-format.ts';
 import { html } from 'lit-html';
 import { draw, imageSource } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
-import { initials } from '/utils/initials.js';
-import { isNavModuleReadOnly } from '/permissions.js';
-import { getReadableTextColor, AVATAR_FALLBACK_COLOR } from '/utils/color.js';
+import { initials } from '/utils/initials.ts';
+import { isNavModuleReadOnly } from '/permissions.ts';
+import { getReadableTextColor, AVATAR_FALLBACK_COLOR } from '/utils/color.ts';
 
 /**
  * Darf dieser Nutzer Geburtstage schreiben?
@@ -63,7 +63,7 @@ export function ageMeta(birthday: BirthdayAgeFields) {
 // / in N Tagen. EINE Weiche fuer Geburtstag UND Namenstag - der Namenstag
 // hatte sie nicht und las „in 0 Tagen" (Critique 2026-09-26). `count` statt
 // `days`, damit t() die Pluralform der Sprache waehlt.
-// Seit R23 (D11) aus utils/date-format.js: dieselbe Stufung wie die
+// Seit R23 (D11) aus utils/date-format.ts: dieselbe Stufung wie die
 // Uebersicht ("in 4 Monaten" statt "in 120 Tagen" jenseits eines Monats).
 export function countdownLabel(days: number | null | undefined) {
   return daysFromTodayText(days);

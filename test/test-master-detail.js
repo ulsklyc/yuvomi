@@ -1,6 +1,6 @@
 /**
  * Tests: Liste + Detail - der geteilte Baustein des Breitenregimes
- * Modul: /public/utils/master-detail.js (DESIGN.md, "Die Breitenregel")
+ * Modul: /public/utils/master-detail.ts (DESIGN.md, "Die Breitenregel")
  *
  * VERHALTENSTEST, KEIN TEXTGUARD. Der Baustein verspricht eine Bedienung -
  * Auswahl in der Adresse, Zurueck-Taste, Pfeiltasten, Enter/Esc, Leerzustand,
@@ -17,10 +17,10 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { installMiniDom } from './mini-dom.js';
 import { eachRule } from './css-rules.js';
-import { pageSource } from './page-files.js';
+import { pageSource, routerSource } from './page-files.js';
+import { readFileSync } from './read-source.js';
 
 // ── Kleinstes DOM ─────────────────────────────────────────────────────────
 
@@ -134,7 +134,7 @@ global.window = {};
 global.CSS = { escape: (s) => String(s) };
 global.getComputedStyle = (node) => ({ display: node.display });
 
-const md = await import('../public/utils/master-detail.js');
+const md = await import('../public/utils/master-detail.ts');
 
 /**
  * Eine Seite mit fuenf Zeilen, die dritte ausgeblendet (Filter). Jede Zeile
@@ -738,7 +738,7 @@ test('der Router fragt den Baustein, BEVOR er bei popstate neu zeichnet', () => 
   // Verdrahtung, die kein Einheitentest der Funktion sieht: ohne den Aufruf im
   // Router zeichnete jedes Zurueck die ganze Seite neu (Skelett, Uebergang,
   // Scrollstand) - fuer einen Wechsel der rechten Spalte.
-  const router = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
+  const router = routerSource();
   const block = router.slice(router.indexOf("window.addEventListener('popstate'"));
   const handler = block.slice(0, block.indexOf('});') + 3);
   const consult = handler.indexOf('handleMasterDetailPopstate()');
@@ -996,7 +996,7 @@ test('Detailfuss: klebt unten in der Spalte, einreihig, und steht bei kurzem Inh
   assert.match(pane.body, /max-block-size:\s*calc\(100% - var\(--space-4\)\)/, 'hoechstens so hoch wie die Zeile, dann scrollt sie');
   assert.match(body(dv, '.detail-view--in-pane'), /flex:\s*1 0 auto/, 'die Ansicht fuellt den Koerper');
   // Und die Leseansicht haengt genau diese Klasse an ihren Fuss in der Spalte.
-  const js = readFileSync(new URL('../public/components/detail-view.js', import.meta.url), 'utf8');
+  const js = readFileSync(new URL('../public/components/detail-view.ts', import.meta.url), 'utf8');
   assert.match(js, /footer\.className = 'detail-view__footer split-view__detail-footer'/);
 
   // EINE Reihe auch in der schmalen Spalte (1280: 552px, Aufgaben mit fuenf
@@ -1026,10 +1026,10 @@ test('Re-Kritik P1: Starten, Archivieren und Loeschen einer Aufgabe stehen in je
   const show = all.filter((r) => r.selector.trim() === '.detail-view__footer > .task-detail__more');
   assert.equal(show.length, 1, 'eine Regel fuer den Mehr-Knopf, keine Ausblendung am Desktop daneben');
   assert.ok(!show[0].at.length && /display:\s*inline-flex/.test(show[0].body), 'der Mehr-Knopf steht in jeder Breite');
-  // Die Spalte traegt `detail-view__footer` (detail-view.js) - die Regel trifft sie.
-  const js = readFileSync(new URL('../public/components/detail-view.js', import.meta.url), 'utf8');
+  // Die Spalte traegt `detail-view__footer` (detail-view.ts) - die Regel trifft sie.
+  const js = readFileSync(new URL('../public/components/detail-view.ts', import.meta.url), 'utf8');
   assert.match(js, /footer\.className = 'detail-view__footer split-view__detail-footer'/);
-  const src = readFileSync(new URL('../public/components/task-detail.js', import.meta.url), 'utf8');
+  const src = readFileSync(new URL('../public/components/task-detail.ts', import.meta.url), 'utf8');
   assert.match(src, /wireDetailMoreMenu\(task, overflowIds, pane\)/, 'das Menue wird auch in der Spalte verdrahtet');
 });
 
@@ -1216,7 +1216,7 @@ test('„Bearbeiten" im Kopf der Spalte und Enter auf der Zeile legen das Formul
 });
 
 test('Die Detailansicht gibt „Bearbeiten" den Weg in die Spalte', () => {
-  const view = readFileSync(new URL('../public/components/detail-view.js', import.meta.url), 'utf8');
+  const view = readFileSync(new URL('../public/components/detail-view.ts', import.meta.url), 'utf8');
   assert.match(view, /id: 'detail-pane-edit',[\s\S]{0,200}?dock: true,/, 'detail-view (Aufgaben, Kontakte, Inventar, Geburtstage)');
   // Die Rezepte bauen ihren Fuss selbst: test-recipes-page.js tippt den Knopf.
 });
@@ -1307,7 +1307,7 @@ test('die ausgewaehlte Zeile der Spaltenform traegt den Modulton, nicht den Akze
  * (overlay-history), die History eine kleine Attrappe mit Stapel, damit der
  * Marker des Blatts wirklich zurueckgegeben wird. */
 test('unter der Schwelle nimmt das Schliessen des Blatts `?open=` per replaceState weg', async () => {
-  const ov = await import('../public/utils/overlay-history.js');
+  const ov = await import('../public/utils/overlay-history.ts');
   const original = { ...global.history };
   const stack = [];
   Object.assign(global.history, {
@@ -1404,7 +1404,7 @@ test('onDeselect: Esc, Zurueck ohne Auswahl, Zeile weg, clear() und eine unbekan
 });
 
 test('onDeselect: geht unter der Schwelle das Blatt zu und nimmt `?open=` mit, endet die Auswahl', async () => {
-  const ov = await import('../public/utils/overlay-history.js');
+  const ov = await import('../public/utils/overlay-history.ts');
   const original = { ...global.history };
   /** @type {string[]} */
   const stack = [];
@@ -1475,7 +1475,7 @@ test('R23: ohne etwas zu waehlen steht keine Aufforderung in der Spalte', async 
   assert.ok(rule.at.some((at) => /@container module-surface \(min-width: 65rem\)/.test(at)), 'nur in der Spaltenform');
   // Die Klasse des Leerzustands der Spalte selbst darf die Regel nicht ausloesen:
   // sie steht in der Detailspalte, nicht in der Liste.
-  const md = readFileSync(new URL('../public/utils/master-detail.js', import.meta.url), 'utf8');
+  const md = readFileSync(new URL('../public/utils/master-detail.ts', import.meta.url), 'utf8');
   assert.match(md, /<div class="split-view__empty" data-md-empty>/);
 });
 

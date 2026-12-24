@@ -12,10 +12,10 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { markupOf } from './lit-markup.js';
+import { readFileSync } from './read-source.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 /** @typedef {import('./fake-dom.js').FakeElement} FakeEl */
@@ -289,7 +289,7 @@ test('R23 D14 + R24 E9: Fasten - der FAB startet, der Ring traegt keinen Startkn
 });
 
 test('R24 G5 P2-5: das Fastenziel steht vor dem Start, dieselbe Leiste wie im Blatt, sie speichert sofort', async () => {
-  const { fastingPreferencesHtml } = await import('../public/components/fasting-controls.js');
+  const { fastingPreferencesHtml } = await import('../public/components/fasting-controls.ts');
   const presets = (/** @type {FakeEl} */ root) => root.querySelectorAll('[data-fasting-preset]').map((b) => b.getAttribute('data-fasting-preset'));
   await withHealth(fastenSeite(), async ({ container, writesAsked }) => {
     await zug();
@@ -429,7 +429,7 @@ const VITALWERTE = () => [
 ];
 
 test('R24 G5 P2-6/P3-2/P3-3: eine Zeitraum-Zeile, eine Kachel, Diagramm mit fester Hoehe, kein Loch', async () => {
-  const { CHART } = await import('../public/utils/chart.js');
+  const { CHART } = await import('../public/utils/chart.ts');
   const { CHANNEL_COLORS } = await import('../public/pages/health/charts.ts');
   health.setViewStateForTest('vitals', { range: 'month', anchor: heuteKey(), selectedType: 'bp', sheetType: null, moreExpanded: false });
   await withHealth({ route: '/health/vitals', width: 1280, answers: { '/health/vitals': { data: VITALWERTE() } } }, ({ container, doc }) => {
@@ -510,7 +510,7 @@ test('R24 G5 P2-6/P3-2/P3-3: eine Zeitraum-Zeile, eine Kachel, Diagramm mit fest
 
 test('R24 G5 P3-4/P3-5: ein Wert fuer die naechste Periode, der Analyt waehlt seinen Verlauf', async () => {
   const { cycleStatsMarkup } = await import('../public/pages/health/views/cycle-bubble.ts');
-  const { predictCycle } = await import('../public/shared/health-cycle.js');
+  const { predictCycle } = await import('../public/shared/health-cycle/prediction.ts');
   const perioden = ['2026-01-01', '2026-01-25', '2026-02-26', '2026-03-26'].map((s, i) => ({ id: i + 1, start_date: s, end_date: addLocalDays(s, 4) }));
   const naechste = (/** @type {unknown} */ vorhersage) => parseHtml(`<div>${markupOf(cycleStatsMarkup(/** @type {Parameters<typeof cycleStatsMarkup>[0]} */ (vorhersage)))}</div>`).children[0]
     .querySelectorAll('.cycle-stat__head').filter((k) => k.textContent.includes('health.cycle.status.nextPeriod'));
@@ -690,13 +690,13 @@ test('2c-5: der Befunddialog traegt den Bestand; Bearbeiten markiert die Zeile, 
 });
 
 // 2c-6: die Formularzeilen der Gesundheitsdialoge sind Vorlagen
-// (pages/health/form-rows.ts), Zwillinge von utils/form-row.js, das andere
+// (pages/health/form-rows.ts), Zwillinge von utils/form-row.ts, das andere
 // Seiten weiter als String nutzen. Diese Probe haelt beide gleich - jede
 // Variante gegen das echte Original. Die Attributreihenfolge zaehlt nicht
 // (lit-html setzt gebundene Attribute nach den festen; der Browser und der
 // Golden Master lesen sie ungeordnet), Leerraum zwischen Elementen auch nicht.
-test('2c-6: formRowsTemplate/formRowTemplate/formCompositeTemplate zeichnen dasselbe wie utils/form-row.js', async () => {
-  const { formRowsHtml, formRowHtml, formCompositeHtml } = await import('../public/utils/form-row.js');
+test('2c-6: formRowsTemplate/formRowTemplate/formCompositeTemplate zeichnen dasselbe wie utils/form-row.ts', async () => {
+  const { formRowsHtml, formRowHtml, formCompositeHtml } = await import('../public/utils/form-row.ts');
   const { formRowsTemplate, formRowTemplate, formCompositeTemplate } = await import('../public/pages/health/form-rows.ts');
   const { foreign } = await import('../public/utils/lit-draw.ts');
   const { REQUIRED_MARK } = await import('../public/utils/html.ts');

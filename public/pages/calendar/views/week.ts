@@ -5,8 +5,8 @@
 
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.ts';
-import { hourGutterLabel, timeGridDayHeadHtml, timeGridHoursHtml, timeGridHourLinesHtml, timeGridNowLineHtml } from '/utils/time-grid.js';
-import { getReadableTextColor } from '/utils/color.js';
+import { hourGutterLabel, timeGridDayHeadHtml, timeGridHoursHtml, timeGridHourLinesHtml, timeGridNowLineHtml } from '/utils/time-grid.ts';
+import { getReadableTextColor } from '/utils/color.ts';
 import { state } from '../state.ts';
 import type { CalendarEvent } from '../state.ts';
 import { DAY_NAMES_SHORT, MOBILE_MEDIA_QUERY } from '../constants.ts';
@@ -91,7 +91,7 @@ export function renderWeekView(container: HTMLElement) {
           const dt = new Date(d + 'T00:00:00');
           // Der Kopf fuehrt in den Tag - als Knopf, nicht nur als Klickflaeche.
           // Die Form (Kuerzel, Ziffer, Heute-Kreis) ist die des geteilten
-          // Zeitrasters (utils/time-grid.js), dieselbe wie im Schichtplan.
+          // Zeitrasters (utils/time-grid.ts), dieselbe wie im Schichtplan.
           return timeGridDayHeadHtml({
             dayName: DAY_NAMES_SHORT()[dt.getDay()],
             dayNum: dt.getDate(),

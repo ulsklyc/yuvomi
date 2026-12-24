@@ -15,8 +15,8 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { markupOf, mountedMarkup } from './lit-markup.js';
+import { readFileSync } from './read-source.js';
 
 global.HTMLElement = class HTMLElement {};
 global.customElements = { define() {}, get() { return undefined; } };
@@ -569,8 +569,8 @@ function hueOf(hex) {
 }
 
 test('USER_COLORS: eine Startpalette, die auf jeder Flaeche beider Themes >= 3:1 haelt', async () => {
-  const { USER_COLORS } = await import('../public/utils/color.js');
-  assert.ok(Array.isArray(USER_COLORS) && USER_COLORS.length >= 8, 'geteilte Palette fehlt in utils/color.js');
+  const { USER_COLORS } = await import('../public/utils/color.ts');
+  assert.ok(Array.isArray(USER_COLORS) && USER_COLORS.length >= 8, 'geteilte Palette fehlt in utils/color.ts');
   assert.ok(SURFACES.length >= 4, `Flaechen aus tokens.css nicht gefunden: ${SURFACES}`);
   for (const hex of USER_COLORS) {
     for (const surface of SURFACES) {
@@ -580,7 +580,7 @@ test('USER_COLORS: eine Startpalette, die auf jeder Flaeche beider Themes >= 3:1
 });
 
 test('USER_COLORS: kein Ton im Markenband (#6C3AED/#7C3AED), der Primaerknopf bleibt die eine Stimme', async () => {
-  const { USER_COLORS, USER_COLOR_DEFAULT } = await import('../public/utils/color.js');
+  const { USER_COLORS, USER_COLOR_DEFAULT } = await import('../public/utils/color.ts');
   for (const hex of USER_COLORS) {
     const hue = hueOf(hex);
     assert.ok(hue === null || hue < 245 || hue > 275, `${hex} (Hue ${hue?.toFixed(0)}) liegt im Markenband`);
@@ -589,7 +589,7 @@ test('USER_COLORS: kein Ton im Markenband (#6C3AED/#7C3AED), der Primaerknopf bl
 });
 
 test('WASTE_TYPE_COLORS ist die geteilte Palette, und Sperrmuell traegt nicht mehr die Stimme', async () => {
-  const { USER_COLORS } = await import('../public/utils/color.js');
+  const { USER_COLORS } = await import('../public/utils/color.ts');
   assert.deepEqual(WASTE_TYPE_COLORS, USER_COLORS);
   assert.ok(!TYPE_PRESETS.some((/** @type {{ color: string }} */ p) => /^#7C3AED$/i.test(p.color)), 'kein Preset in #7C3AED');
 });
@@ -839,7 +839,7 @@ function openScheduleDialog(recurrenceKind) {
   };
 }
 
-// Seit Critique R24 ist das Intervall ein Satz (utils/interval-sentence.js):
+// Seit Critique R24 ist das Intervall ein Satz (utils/interval-sentence.ts):
 // "Alle [2] Wochen" - das Feld steht im Satz, die Gruppe heisst "Abstand".
 const intervalSentenceAtOpen = (content) => {
   const m = content.match(/<div ([^>]*class="interval-sentence wsm-interval-sentence"[^>]*)>([\s\S]*?)<\/div>\s*<\/div>/);
@@ -975,7 +975,7 @@ function canonical(markup) {
 // with the waste shell's options is test:page-frame.
 
 test('interval sentence twin: der Satz des Termin-Dialogs zeichnet, was intervalSentenceHtml baut', async () => {
-  const { intervalSentenceHtml } = await import('../public/utils/interval-sentence.js');
+  const { intervalSentenceHtml } = await import('../public/utils/interval-sentence.ts');
   const { intervalSentenceTemplate } = await import('../public/pages/waste/dialogs/schedule.ts');
   const { html } = await import('lit-html');
   // Echte Saetze mit allen drei Teilen (vor, Satzzeichen, nach) und einem Zeichen,

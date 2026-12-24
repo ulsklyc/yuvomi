@@ -1,0 +1,195 @@
+{
+ "_why": "GET /health/fasting/state and /stats after three completed fasts (16 h with rating and note, 14 h, 12.5 h without goal) were written through the routes; long: the active fast of the seed moved to a start 30 h ago with a 36 h goal. test/test-page-golden-stubs.js writes both again and holds each answer here against its route.",
+ "history": {
+  "state": {
+   "data": {
+    "server_now": "2026-03-11T09:30:00.000Z",
+    "active": null,
+    "history": [
+     {
+      "id": 1,
+      "user_id": 1,
+      "start_at": "2026-03-10T17:00:00.000Z",
+      "end_at": "2026-03-11T09:00:00.000Z",
+      "start_tzid": "Europe/Berlin",
+      "goal_minutes": 960,
+      "rating": 4,
+      "note": "golden.fast.note",
+      "visibility": "private",
+      "revision": 2,
+      "created_by": 1,
+      "updated_by": 1,
+      "created_at": "2026-03-09T09:30:01Z",
+      "updated_at": "2026-03-11T08:00:00Z"
+     },
+     {
+      "id": 3,
+      "user_id": 1,
+      "start_at": "2026-03-08T18:00:00.000Z",
+      "end_at": "2026-03-09T08:00:00.000Z",
+      "start_tzid": "Europe/Berlin",
+      "goal_minutes": 840,
+      "rating": 3,
+      "note": null,
+      "visibility": "private",
+      "revision": 1,
+      "created_by": 1,
+      "updated_by": 1,
+      "created_at": "2026-03-11T08:00:00Z",
+      "updated_at": "2026-03-11T08:00:00Z"
+     },
+     {
+      "id": 4,
+      "user_id": 1,
+      "start_at": "2026-03-06T19:00:00.000Z",
+      "end_at": "2026-03-07T07:30:00.000Z",
+      "start_tzid": "Europe/Berlin",
+      "goal_minutes": null,
+      "rating": null,
+      "note": null,
+      "visibility": "private",
+      "revision": 1,
+      "created_by": 1,
+      "updated_by": 1,
+      "created_at": "2026-03-11T08:00:00Z",
+      "updated_at": "2026-03-11T08:00:00Z"
+     }
+    ],
+    "history_has_more": false,
+    "history_next_cursor": null,
+    "settings": {
+     "user_id": 1,
+     "default_goal_minutes": null,
+     "zone_mode": "timer",
+     "safety_acknowledged_at": "2026-03-11T09:30:00.000Z",
+     "safety_acknowledged_by": 1,
+     "created_at": "2026-03-11T08:00:00Z",
+     "updated_at": "2026-03-11T08:00:00Z",
+     "remind_goal": 0,
+     "remind_next_start": 0,
+     "clock_mode": "auto"
+    },
+    "canWrite": true,
+    "acknowledged": true,
+    "display_tzid": "Europe/Berlin"
+   }
+  },
+  "stats": {
+   "data": {
+    "display_tzid": "Europe/Berlin",
+    "today": "2026-03-11",
+    "allTime": {
+     "count": 3,
+     "totalMinutes": 2550,
+     "averageMinutes": 850
+    },
+    "year": {
+     "count": 3,
+     "totalMinutes": 2550,
+     "averageMinutes": 850
+    },
+    "last30Days": {
+     "count": 3,
+     "totalMinutes": 2550,
+     "averageMinutes": 850
+    },
+    "currentStreak": 1,
+    "longestStreak": 1,
+    "weekly": [
+     {
+      "date": "2026-03-05",
+      "count": 0,
+      "totalMinutes": 0,
+      "goalMinutes": null,
+      "goalCount": 0,
+      "hasRecord": false
+     },
+     {
+      "date": "2026-03-06",
+      "count": 0,
+      "totalMinutes": 0,
+      "goalMinutes": null,
+      "goalCount": 0,
+      "hasRecord": false
+     },
+     {
+      "date": "2026-03-07",
+      "count": 1,
+      "totalMinutes": 750,
+      "goalMinutes": null,
+      "goalCount": 0,
+      "hasRecord": true
+     },
+     {
+      "date": "2026-03-08",
+      "count": 0,
+      "totalMinutes": 0,
+      "goalMinutes": null,
+      "goalCount": 0,
+      "hasRecord": false
+     },
+     {
+      "date": "2026-03-09",
+      "count": 1,
+      "totalMinutes": 840,
+      "goalMinutes": 840,
+      "goalCount": 1,
+      "hasRecord": true
+     },
+     {
+      "date": "2026-03-10",
+      "count": 0,
+      "totalMinutes": 0,
+      "goalMinutes": null,
+      "goalCount": 0,
+      "hasRecord": false
+     },
+     {
+      "date": "2026-03-11",
+      "count": 1,
+      "totalMinutes": 960,
+      "goalMinutes": 960,
+      "goalCount": 1,
+      "hasRecord": true
+     }
+    ]
+   }
+  }
+ },
+ "long": {
+  "state": {
+   "data": {
+    "server_now": "2026-03-11T09:30:00.000Z",
+    "active": {
+     "id": 1,
+     "user_id": 1,
+     "start_at": "2026-03-10T03:30:00.000Z",
+     "end_at": null,
+     "start_tzid": "Europe/Berlin",
+     "goal_minutes": 2160,
+     "rating": null,
+     "note": null,
+     "visibility": "private",
+     "revision": 2,
+     "created_by": 1,
+     "updated_by": 1,
+     "created_at": "2026-03-09T09:30:01Z",
+     "updated_at": "2026-03-11T08:00:00Z"
+    },
+    "history": [],
+    "history_has_more": false,
+    "history_next_cursor": null,
+    "settings": {
+     "user_id": 1,
+     "default_goal_minutes": null,
+     "zone_mode": "timer",
+     "safety_acknowledged_at": null,
+     "clock_mode": "auto"
+    },
+    "canWrite": true,
+    "acknowledged": false,
+    "display_tzid": "Europe/Berlin"
+   }
+  }
+ }
+}

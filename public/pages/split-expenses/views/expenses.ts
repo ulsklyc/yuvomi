@@ -5,7 +5,7 @@
 
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { dateText } from '/utils/date-format.js';
+import { dateText } from '/utils/date-format.ts';
 import { html, nothing } from 'lit-html';
 import { draw } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
@@ -68,7 +68,7 @@ export function onExpenseListClick(e: Event) {
   return undefined;
 }
 
-// Regel 6 aus utils/module-access.js: der Parameter hiess `readOnly` und meinte
+// Regel 6 aus utils/module-access.ts: der Parameter hiess `readOnly` und meinte
 // die archivierte Gruppe. Er heisst jetzt nach dem, was er bewirkt - der
 // Aufrufer odert Archiv und Modulrecht hinein (renderMain).
 export function renderExpenses(asList = false): Markup {
