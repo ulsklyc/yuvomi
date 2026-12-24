@@ -625,3 +625,38 @@ test('a due meal reminder goes out once by push and stays one row in the app unt
     assert.deepEqual(await pending(), []);
   });
 });
+
+// Push and channels ask the recipient's own module rights, not the household's.
+test('a member who lost the meals module gets no push; the other member does, and nothing is lost', async () => {
+  const database = buildDb();
+  _setTestDatabase(database);
+  setDisabled(database, []);
+  const alice = makeUser(database, 'Alice');
+  const bob = makeUser(database, 'Bob');
+  const mealId = makeMeal(database, alice, { date: '2026-01-05' });
+  for (const userId of [alice, bob]) {
+    database.prepare(`INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth)
+      VALUES (?, ?, 'k', 's')`).run(userId, `https://push.test/${userId}`);
+    database.prepare(`INSERT INTO reminders (entity_type, entity_id, remind_at, created_by)
+      VALUES ('meal', ?, '2026-01-05T09:00:00', ?)`).run(mealId, userId);
+  }
+  database.prepare(`INSERT INTO access_permissions (subject_type, subject_id, resource_type, resource_key, access)
+    VALUES ('user', ?, 'module', 'meals', 'none')`).run(String(bob));
+
+  /** @type {number[]} */
+  const pushed = [];
+  const run = () => processDueNotifications(database, {
+    now: new Date('2026-01-05T12:00:00Z'),
+    pushService: /** @type {any} */ ({ async sendPushToUser(/** @type {any} */ _db, /** @type {number} */ userId) {
+      pushed.push(userId);
+      return { sent: 1, expired: [] };
+    } }),
+  });
+  await run();
+  assert.deepEqual(pushed, [alice]);
+  assert.equal(database.prepare('SELECT pushed_at FROM reminders WHERE created_by = ?').get(bob).pushed_at, null);
+
+  database.prepare('DELETE FROM access_permissions').run();
+  await run();
+  assert.deepEqual(pushed, [alice, bob]);
+});
