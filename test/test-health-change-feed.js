@@ -8,13 +8,12 @@
  */
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test, { after, mock } from 'node:test';
 import { createHealthApp } from './health-app.js';
+import { tempDir } from './tmp-dir.js';
 
-const dir = mkdtempSync(path.join(tmpdir(), 'yuvomi-feed-'));
+const dir = tempDir('yuvomi-feed-');
 process.env.DB_PATH = path.join(dir, 'feed.db');
 delete process.env.DB_ENCRYPTION_KEY;
 
@@ -44,7 +43,6 @@ const base = `http://127.0.0.1:${port}/api/v1/health`;
 after(() => {
   server.close();
   dbModule.closeForShutdown(Date.now() + 5000);
-  rmSync(dir, { recursive: true, force: true });
 });
 
 /**
