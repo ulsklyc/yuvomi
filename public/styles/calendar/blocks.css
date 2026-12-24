@@ -85,10 +85,12 @@
   font-weight: var(--font-weight-semibold);
 }
 
-.cal-block__day:hover,
-.cal-block__add:hover,
-.cal-block__more:hover {
-  background: var(--color-surface-hover);
+@media (hover: hover) {
+  .cal-block__day:hover,
+  .cal-block__add:hover,
+  .cal-block__more:hover {
+    background: var(--color-surface-hover);
+  }
 }
 
 /* Block layout, not flex: entries keep their height and the rest is cut, so
@@ -101,11 +103,6 @@
 
 .cal-block__entries > * {
   margin-bottom: var(--space-0h);
-}
-
-.cal-block__entries > [hidden],
-.cal-block__more[hidden] {
-  display: none;
 }
 
 /* The block grammar of every view (DESIGN.md): tint, ink, full edge. */
@@ -125,8 +122,10 @@
   cursor: pointer;
 }
 
-.cal-block__event:hover {
-  background: color-mix(in srgb, var(--ev-color) var(--tint-raised), var(--color-surface-work));
+@media (hover: hover) {
+  .cal-block__event:hover {
+    background: color-mix(in srgb, var(--ev-color) var(--tint-raised), var(--color-surface-work));
+  }
 }
 
 /* A multi-day entry is open where it goes on, as in week and month; the rules
