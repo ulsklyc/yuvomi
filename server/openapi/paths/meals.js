@@ -146,6 +146,17 @@ export function mealsPaths() {
         requestBody: mealBody({ required: ['date', 'meal_type', 'title'], create: true }),
       })),
     },
+    '/api/v1/meals/feed': {
+      get: op({
+        summary: "Get the calling user's own meal plan ICS feed status",
+        tag: 'Meals',
+        description: 'Response: `{ data: { token, url } }`, `data` null when the feed was never enabled. The feed content is household-wide; the token is personal, so revoking it affects only this one subscription.',
+      }),
+      delete: op({ summary: "Revoke the calling user's own meal plan feed subscription", tag: 'Meals', stateChanging: true }),
+    },
+    '/api/v1/meals/feed/regenerate': {
+      post: op({ summary: 'Issue a new meal plan feed token, invalidating the previous URL', tag: 'Meals', stateChanging: true }),
+    },
     '/api/v1/meals/suggestions': {
       get: withValidationRefusal(op({
         summary: 'Get meal suggestions',

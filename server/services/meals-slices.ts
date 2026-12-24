@@ -49,6 +49,15 @@ const passThrough: SliceGuard = (_name, read) => read();
 
 const ALL_MEAL_TYPES = ['breakfast', 'lunch', 'dinner', 'snack'];
 
+/** The meal types the household shows (`visible_meal_types`; no row means all). */
+export function visibleMealTypes(db: Database): string[] {
+  const prefRow = db.prepare('SELECT value FROM sync_config WHERE key = ?').get('visible_meal_types') as
+    { value: string } | undefined;
+  return prefRow
+    ? prefRow.value.split(',').filter((t) => ALL_MEAL_TYPES.includes(t))
+    : ALL_MEAL_TYPES;
+}
+
 /**
  * The meal block of the overview.
  *
@@ -69,12 +78,7 @@ export function mealsOverviewSlice(
 
   // Today's meals, filtered by the household-wide meal type setting.
   const todayMeals = guard('todayMeals', () => {
-    const prefRow = db.prepare('SELECT value FROM sync_config WHERE key = ?').get('visible_meal_types') as
-      { value: string } | undefined;
-    const visibleTypes = prefRow
-      ? prefRow.value.split(',').filter((t) => ALL_MEAL_TYPES.includes(t))
-      : ALL_MEAL_TYPES;
-    const typeList = sqlInList(visibleTypes);
+    const typeList = sqlInList(visibleMealTypes(db));
     return db.prepare(`
       SELECT m.*,
              -- Wie im Planer (#1059): ob das verknuepfte Rezept ein Bild hat,

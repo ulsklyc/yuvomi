@@ -2,15 +2,15 @@
  * Modul: Feed-Abos (persoenlich)
  * Zweck: Die schreibgeschuetzten ICS-Feeds, mit denen eine Person
  *        Yuvomi-Daten in ihrem eigenen Kalenderprogramm abonniert - der
- *        Haushaltskalender, Geburtstage, Inventar-Fristen, Zyklus, Schichtplan
- *        und Abholungen. Geburtstage haben ein eigenes Token und werden
+ *        Haushaltskalender, Geburtstage, Inventar-Fristen, Zyklus, Schichtplan,
+ *        Abholungen und Essensplan. Geburtstage haben ein eigenes Token und werden
  *        unabhaengig von ihren Erinnerungen exportiert.
  *
- * Warum persoenliche Abschnitte: alle sechs Tokens haengen
+ * Warum persoenliche Abschnitte: alle sieben Tokens haengen
  * an der eigenen users-Zeile (calendar_feed_token, Migration 61;
  * inventory_deadlines_feed_token, Migration 144; cycle_feed_token,
  * Migration 180; schedule_feed_token, Migration 183; waste_feed_token;
- * birthday_feed_token, Migration 249), und alle sechs Routen
+ * birthday_feed_token, Migration 249), und alle sieben Routen
  * tragen serverseitig bewusst keinen
  * Admin-Check. Die ersten beiden lagen trotzdem auf `sync-calendar`, das
  * adminOnly ist - in einem Haushalt mit fuenf Mitgliedern konnte also genau
@@ -60,7 +60,7 @@ type FeedData = {
 };
 
 /**
- * Die sechs Feeds, jeder mit seinen Texten. Die Schluessel stehen hier
+ * Die sieben Feeds, jeder mit seinen Texten. Die Schluessel stehen hier
  * ausgeschrieben statt aus einem Praefix gebaut: die Wachen (test:settings-copy,
  * test:frontend-audit) lesen die t()-Aufrufe im Quelltext, und eine gebaute Adresse
  * saehen sie nicht. `path` ist die Route: GET liest, DELETE schaltet ab, POST
@@ -168,6 +168,23 @@ export const FEEDS = Object.freeze({
       { danger: true, confirmLabel: t('settings.wasteFeedDisable'), detail: t('settings.wasteFeedDisableConfirmDetail') }),
     confirmRegenerate: () => confirmModal(t('settings.wasteFeedRegenerateConfirm'),
       { danger: true, confirmLabel: t('settings.wasteFeedRegenerate'), detail: t('settings.wasteFeedRegenerateConfirmDetail') }),
+  },
+  meals: {
+    path: '/meals/feed',
+    text: {
+      title: () => t('settings.mealFeedTitle'),
+      description: () => t('settings.mealFeedDescription'),
+      urlLabel: () => t('settings.feedExportUrlLabel'),
+      hint: () => t('settings.mealFeedHint'),
+      copy: () => t('settings.feedExportCopy'),
+      copied: () => t('settings.feedExportCopied'),
+      subscribe: () => t('settings.feedExportSubscribe'),
+      regenerate: () => t('settings.feedExportRegenerate'),
+    },
+    confirmDisable: () => confirmModal(t('settings.feedExportDisableConfirm'),
+      { danger: true, confirmLabel: t('settings.feedExportDisable'), detail: t('settings.feedExportDisableConfirmDetail') }),
+    confirmRegenerate: () => confirmModal(t('settings.feedExportRegenerateConfirm'),
+      { danger: true, confirmLabel: t('settings.feedExportRegenerate'), detail: t('settings.feedExportRegenerateConfirmDetail') }),
   },
 });
 

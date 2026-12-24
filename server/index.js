@@ -50,6 +50,7 @@ import dashboardRouter from './routes/dashboard.js';
 import tasksRouter from './routes/tasks/index.ts';
 import shoppingRouter from './routes/shopping/index.ts';
 import mealsRouter from './routes/meals.js';
+import mealsFeedRouter from './routes/meals-feed.js';
 import recipesRouter from './routes/recipes.js';
 import pantryRouter from './routes/pantry.js';
 import inventoryRouter from './routes/inventory/index.js';
@@ -723,6 +724,8 @@ app.use('/api/v1', function inlineAvatarsForTokens(req, res, next) {
 app.use('/api/v1/dashboard', dashboardRouter);
 app.use('/api/v1/tasks', tasksRouter);
 app.use('/api/v1/shopping', shoppingRouter);
+// In front of mealsRouter: its `/:id` routes would take `feed` for a meal.
+app.use('/api/v1/meals/feed', mealsFeedRouter);
 app.use('/api/v1/meals', mealsRouter);
 app.use('/api/v1/recipes', recipesRouter);
 app.use('/api/v1/recipe-providers', recipeProvidersRouter);

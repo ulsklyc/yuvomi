@@ -22,4 +22,50 @@ function datesForTemplateInRange(template, from, to) {
   return dates;
 }
 
-export { addDays, mealWeekday, datesForTemplateInRange };
+const VALID_WEEKDAYS = [0, 1, 2, 3, 4, 5, 6]; // 0 = Monday, 6 = Sunday
+
+/**
+ * Die Vorkommen von Wochenserien im Zeitraum from..to (einschliesslich), die
+ * noch keine Zeile haben und angelegt werden muessten: `[{ template, date }]`,
+ * nach Vorlage und Datum sortiert. EINE Regel fuer den Materialisierer, die
+ * Belegt-Pruefung von apply-plan und den Kalender-Feed (#1759) - eine Kopie liefe beim naechsten
+ * Randfall (Serienende, Ausnahme) still auseinander. Ein Vorkommen faellt weg,
+ * wenn eine Ausnahme es streicht (geloescht oder weggeschoben) oder die Serie
+ * an dem Tag schon eine Zeile hat; die zaehlt dann selbst, mit ihrem heutigen
+ * meal_type. Liest nur.
+ * @param {any} conn
+ * @param {string} from
+ * @param {string} to
+ */
+function pendingOccurrences(conn, from, to) {
+  const templates = conn.prepare(`
+    SELECT *
+    FROM meal_recurrence_templates
+    WHERE start_date <= ?
+      AND (end_date IS NULL OR end_date >= ?)
+    ORDER BY id ASC
+  `).all(to, from);
+  if (!templates.length) return [];
+
+  const hasException = conn.prepare(`
+    SELECT 1
+    FROM meal_recurrence_exceptions
+    WHERE template_id = ? AND date = ?
+  `);
+  const hasMeal = conn.prepare(`
+    SELECT 1
+    FROM meals
+    WHERE recurrence_template_id = ? AND date = ?
+  `);
+  const pending = [];
+  for (const template of templates) {
+    if (!VALID_WEEKDAYS.includes(template.weekday)) continue;
+    for (const date of datesForTemplateInRange(template, from, to)) {
+      if (hasException.get(template.id, date) || hasMeal.get(template.id, date)) continue;
+      pending.push({ template, date });
+    }
+  }
+  return pending;
+}
+
+export { addDays, mealWeekday, datesForTemplateInRange, pendingOccurrences };

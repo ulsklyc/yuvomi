@@ -1,4 +1,5 @@
 # GET /api/v1/auth/me 200
+# GET /api/v1/meals/feed 200
 # GET /api/v1/preferences 200
 # GET /api/v1/recipe-providers/status 500
 <main id="component-root">
@@ -408,145 +409,174 @@
                 </i>
               </a>
             </div>
-            <div class="settings-sheet-section" data-section-id="modules-kitchen" id="settings-section-modules-kitchen">
-              <section class="settings-section">
-                <h2 class="settings-section__title">
-                  Essensplan
-                </h2>
-                <h3 class="settings-card__title settings-group__title">
-                  Sichtbare Mahlzeiten
-                </h3>
-                <div class="meal-type-toggles row-carrier settings-group" id="meal-type-toggles">
+            <section aria-labelledby="settings-scope-module-kitchen-mine" class="settings-scope settings-scope--mine">
+              <h2 class="settings-scope__title" id="settings-scope-module-kitchen-mine">
+                Für mich
+              </h2>
+              <div class="settings-sheet-section" data-part="meals" data-section-id="feed-meals" id="settings-section-feed-meals">
+                <div class="row-carrier settings-group">
                   <div class="settings-setting-row settings-setting-row--switch">
                     <label class="toggle-row toggle-row--switch">
                       <span class="toggle-row__label">
-                        Frühstück
+                        Feed für den Essensplan
                       </span>
                       <span class="toggle">
-                        <input :checked role="switch" type="checkbox" value="breakfast">
+                        <input aria-describedby="meals-feed-description" data-feed-switch="meals" role="switch" type="checkbox">
                         <span aria-hidden="true" class="toggle__track">
                         </span>
                       </span>
                     </label>
-                  </div>
-                  <div class="settings-setting-row settings-setting-row--switch">
-                    <label class="toggle-row toggle-row--switch">
-                      <span class="toggle-row__label">
-                        Mittagessen
-                      </span>
-                      <span class="toggle">
-                        <input :checked role="switch" type="checkbox" value="lunch">
-                        <span aria-hidden="true" class="toggle__track">
-                        </span>
-                      </span>
-                    </label>
-                  </div>
-                  <div class="settings-setting-row settings-setting-row--switch">
-                    <label class="toggle-row toggle-row--switch">
-                      <span class="toggle-row__label">
-                        Abendessen
-                      </span>
-                      <span class="toggle">
-                        <input :checked role="switch" type="checkbox" value="dinner">
-                        <span aria-hidden="true" class="toggle__track">
-                        </span>
-                      </span>
-                    </label>
-                  </div>
-                  <div class="settings-setting-row settings-setting-row--switch">
-                    <label class="toggle-row toggle-row--switch">
-                      <span class="toggle-row__label">
-                        Snack
-                      </span>
-                      <span class="toggle">
-                        <input :checked role="switch" type="checkbox" value="snack">
-                        <span aria-hidden="true" class="toggle__track">
-                        </span>
-                      </span>
-                    </label>
+                    <p class="settings-setting-row__description" id="meals-feed-description">
+                      Abonniere die geplanten Mahlzeiten in deiner eigenen Kalender-App.
+                    </p>
                   </div>
                 </div>
-                <p class="form-hint settings-group__footer">
-                  Nur ausgewählte Mahlzeit-Typen werden im Essensplan angezeigt.
-                </p>
-                <h3 class="settings-card__title settings-group__title">
-                  Eigene Namen
-                </h3>
-                <div class="meal-type-names row-carrier settings-group" id="meal-type-names">
-                  <div class="form-row settings-setting-row">
-                    <div class="form-row__copy settings-setting-row__copy">
-                      <label class="form-row__label settings-setting-row__label" for="meal-name-breakfast">
-                        Frühstück
+              </div>
+            </section>
+            <section aria-labelledby="settings-scope-module-kitchen-household" class="settings-scope settings-scope--household">
+              <h2 class="settings-scope__title" id="settings-scope-module-kitchen-household">
+                Für den Haushalt
+              </h2>
+              <div class="settings-sheet-section" data-section-id="modules-kitchen" id="settings-section-modules-kitchen">
+                <section class="settings-section">
+                  <h2 aria-level="3" class="settings-section__title">
+                    Essensplan
+                  </h2>
+                  <h3 aria-level="4" class="settings-card__title settings-group__title">
+                    Sichtbare Mahlzeiten
+                  </h3>
+                  <div class="meal-type-toggles row-carrier settings-group" id="meal-type-toggles">
+                    <div class="settings-setting-row settings-setting-row--switch">
+                      <label class="toggle-row toggle-row--switch">
+                        <span class="toggle-row__label">
+                          Frühstück
+                        </span>
+                        <span class="toggle">
+                          <input :checked role="switch" type="checkbox" value="breakfast">
+                          <span aria-hidden="true" class="toggle__track">
+                          </span>
+                        </span>
                       </label>
                     </div>
-                    <div class="form-row__control settings-setting-row__control">
-                      <input :value class="form-input" data-meal-name="breakfast" id="meal-name-breakfast" maxlength="40" placeholder="Frühstück" type="text">
-                    </div>
-                  </div>
-                  <div class="form-row settings-setting-row">
-                    <div class="form-row__copy settings-setting-row__copy">
-                      <label class="form-row__label settings-setting-row__label" for="meal-name-lunch">
-                        Mittagessen
+                    <div class="settings-setting-row settings-setting-row--switch">
+                      <label class="toggle-row toggle-row--switch">
+                        <span class="toggle-row__label">
+                          Mittagessen
+                        </span>
+                        <span class="toggle">
+                          <input :checked role="switch" type="checkbox" value="lunch">
+                          <span aria-hidden="true" class="toggle__track">
+                          </span>
+                        </span>
                       </label>
                     </div>
-                    <div class="form-row__control settings-setting-row__control">
-                      <input :value class="form-input" data-meal-name="lunch" id="meal-name-lunch" maxlength="40" placeholder="Mittagessen" type="text">
-                    </div>
-                  </div>
-                  <div class="form-row settings-setting-row">
-                    <div class="form-row__copy settings-setting-row__copy">
-                      <label class="form-row__label settings-setting-row__label" for="meal-name-dinner">
-                        Abendessen
+                    <div class="settings-setting-row settings-setting-row--switch">
+                      <label class="toggle-row toggle-row--switch">
+                        <span class="toggle-row__label">
+                          Abendessen
+                        </span>
+                        <span class="toggle">
+                          <input :checked role="switch" type="checkbox" value="dinner">
+                          <span aria-hidden="true" class="toggle__track">
+                          </span>
+                        </span>
                       </label>
                     </div>
-                    <div class="form-row__control settings-setting-row__control">
-                      <input :value class="form-input" data-meal-name="dinner" id="meal-name-dinner" maxlength="40" placeholder="Abendessen" type="text">
-                    </div>
-                  </div>
-                  <div class="form-row settings-setting-row">
-                    <div class="form-row__copy settings-setting-row__copy">
-                      <label class="form-row__label settings-setting-row__label" for="meal-name-snack">
-                        Snack
+                    <div class="settings-setting-row settings-setting-row--switch">
+                      <label class="toggle-row toggle-row--switch">
+                        <span class="toggle-row__label">
+                          Snack
+                        </span>
+                        <span class="toggle">
+                          <input :checked role="switch" type="checkbox" value="snack">
+                          <span aria-hidden="true" class="toggle__track">
+                          </span>
+                        </span>
                       </label>
                     </div>
-                    <div class="form-row__control settings-setting-row__control">
-                      <input :value class="form-input" data-meal-name="snack" id="meal-name-snack" maxlength="40" placeholder="Snack" type="text">
-                    </div>
                   </div>
-                </div>
-                <p class="form-hint settings-group__footer">
-                  Wie dein Haushalt die vier Mahlzeiten nennt. Leer lassen für den eingebauten Namen. Der Name gilt in jeder Sprache so, wie du ihn eintippst.
-                </p>
-                <p class="form-hint settings-group__footer">
-                  Rezepte und Einkaufskategorien werden direkt in den Modulen Rezepte und Einkaufen verwaltet.
-                </p>
-              </section>
-              <section class="settings-section">
-                <h2 class="settings-section__title">
-                  Rezeptdienste
-                </h2>
-                <div class="settings-card">
-                  <p class="settings-card-description">
-                    Rezepte einer selbst gehosteten Mealie- oder Tandoor-Instanz spiegeln. Die Quelle bleibt Quelle der Wahrheit - Rezepte sind hier nur lesbar und aktualisieren sich automatisch.
+                  <p class="form-hint settings-group__footer">
+                    Nur ausgewählte Mahlzeit-Typen werden im Essensplan angezeigt.
                   </p>
-                  <div class="settings-sync-accounts" id="recipe-provider-accounts">
-                    <div class="settings-retry-state">
-                      <p class="settings-inline-error" role="alert">
-                        Serverfehler. Bitte versuche es später erneut.
-                      </p>
-                      <button class="btn btn--secondary settings-retry-state__button" type="button">
-                        Erneut versuchen
+                  <h3 aria-level="4" class="settings-card__title settings-group__title">
+                    Eigene Namen
+                  </h3>
+                  <div class="meal-type-names row-carrier settings-group" id="meal-type-names">
+                    <div class="form-row settings-setting-row">
+                      <div class="form-row__copy settings-setting-row__copy">
+                        <label class="form-row__label settings-setting-row__label" for="meal-name-breakfast">
+                          Frühstück
+                        </label>
+                      </div>
+                      <div class="form-row__control settings-setting-row__control">
+                        <input :value class="form-input" data-meal-name="breakfast" id="meal-name-breakfast" maxlength="40" placeholder="Frühstück" type="text">
+                      </div>
+                    </div>
+                    <div class="form-row settings-setting-row">
+                      <div class="form-row__copy settings-setting-row__copy">
+                        <label class="form-row__label settings-setting-row__label" for="meal-name-lunch">
+                          Mittagessen
+                        </label>
+                      </div>
+                      <div class="form-row__control settings-setting-row__control">
+                        <input :value class="form-input" data-meal-name="lunch" id="meal-name-lunch" maxlength="40" placeholder="Mittagessen" type="text">
+                      </div>
+                    </div>
+                    <div class="form-row settings-setting-row">
+                      <div class="form-row__copy settings-setting-row__copy">
+                        <label class="form-row__label settings-setting-row__label" for="meal-name-dinner">
+                          Abendessen
+                        </label>
+                      </div>
+                      <div class="form-row__control settings-setting-row__control">
+                        <input :value class="form-input" data-meal-name="dinner" id="meal-name-dinner" maxlength="40" placeholder="Abendessen" type="text">
+                      </div>
+                    </div>
+                    <div class="form-row settings-setting-row">
+                      <div class="form-row__copy settings-setting-row__copy">
+                        <label class="form-row__label settings-setting-row__label" for="meal-name-snack">
+                          Snack
+                        </label>
+                      </div>
+                      <div class="form-row__control settings-setting-row__control">
+                        <input :value class="form-input" data-meal-name="snack" id="meal-name-snack" maxlength="40" placeholder="Snack" type="text">
+                      </div>
+                    </div>
+                  </div>
+                  <p class="form-hint settings-group__footer">
+                    Wie dein Haushalt die vier Mahlzeiten nennt. Leer lassen für den eingebauten Namen. Der Name gilt in jeder Sprache so, wie du ihn eintippst.
+                  </p>
+                  <p class="form-hint settings-group__footer">
+                    Rezepte und Einkaufskategorien werden direkt in den Modulen Rezepte und Einkaufen verwaltet.
+                  </p>
+                </section>
+                <section class="settings-section">
+                  <h2 aria-level="3" class="settings-section__title">
+                    Rezeptdienste
+                  </h2>
+                  <div class="settings-card">
+                    <p class="settings-card-description">
+                      Rezepte einer selbst gehosteten Mealie- oder Tandoor-Instanz spiegeln. Die Quelle bleibt Quelle der Wahrheit - Rezepte sind hier nur lesbar und aktualisieren sich automatisch.
+                    </p>
+                    <div class="settings-sync-accounts" id="recipe-provider-accounts">
+                      <div class="settings-retry-state">
+                        <p class="settings-inline-error" role="alert">
+                          Serverfehler. Bitte versuche es später erneut.
+                        </p>
+                        <button class="btn btn--secondary settings-retry-state__button" type="button">
+                          Erneut versuchen
+                        </button>
+                      </div>
+                    </div>
+                    <div class="settings-form-actions">
+                      <button class="btn btn--primary" id="recipe-provider-add-account-btn" type="button">
+                        Rezeptdienst hinzufügen
                       </button>
                     </div>
                   </div>
-                  <div class="settings-form-actions">
-                    <button class="btn btn--primary" id="recipe-provider-add-account-btn" type="button">
-                      Rezeptdienst hinzufügen
-                    </button>
-                  </div>
-                </div>
-              </section>
-            </div>
+                </section>
+              </div>
+            </section>
           </div>
         </div>
       </div>

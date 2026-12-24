@@ -248,7 +248,7 @@ test('a token without scopes still passes, and a scoped one keeps the admin rule
 
 const FEEDS = [
   '/api/v1/calendar/feed', '/api/v1/birthdays/feed', '/api/v1/health/cycle/feed',
-  '/api/v1/schedule/feed', '/api/v1/waste/feed', '/api/v1/inventory/deadlines-feed',
+  '/api/v1/schedule/feed', '/api/v1/waste/feed', '/api/v1/inventory/deadlines-feed', '/api/v1/meals/feed',
 ];
 
 test('the address of a personal feed goes to a sign-in or a token without scopes only', async () => {

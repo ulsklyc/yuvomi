@@ -2606,6 +2606,7 @@ test('R14: jeder Export steht im Blatt seines Moduls', async () => {
     ['feed-cycle', 'module-health', 'cycle'],
     ['feed-inventory', 'module-inventory', 'inventory'],
     ['feed-waste', 'module-waste', 'waste'],
+    ['feed-meals', 'module-kitchen', 'meals'],
   ]) {
     const section = home(id);
     assert.equal(section?.sheetId, sheet, `${id} steht im Blatt ${sheet}`);
@@ -2753,14 +2754,18 @@ test('#1607: ein Modulblatt folgt dem Modulrecht - none blendet aus, read bleibt
     const gated = settingsSheetsForDomain('modules', member)
       .filter((leaf) => leaf.module && leaf.module !== 'dashboard');
     assert.ok(gated.length >= 6, `nur ${gated.length} Modulblaetter fuer Mitglieder - die Schleife misst zu wenig`);
+    // Die Kueche hat kein eigenes Recht: was ein Mitglied dort sieht, ist der
+    // Feed des Essensplans (#1759), also entscheidet `meals`.
+    const rightOf = (/** @type {(typeof gated)[number]} */ leaf) => (leaf.id === 'module-kitchen' ? 'meals' : String(leaf.module));
+    assert.ok(gated.some((leaf) => leaf.id === 'module-kitchen'), 'Mitglieder sehen die Kueche (ihr eigener Feed)');
     for (const leaf of gated) {
-      setPermissions({ admin: false, modules: { [String(leaf.module)]: 'none' } });
-      assert.ok(!sheetIds().includes(leaf.id), `${leaf.id} bleibt trotz ${leaf.module}: none`);
+      setPermissions({ admin: false, modules: { [rightOf(leaf)]: 'none' } });
+      assert.ok(!sheetIds().includes(leaf.id), `${leaf.id} bleibt trotz ${rightOf(leaf)}: none`);
       assert.equal(findSettingsLeaf(leaf.path, member), null, `${leaf.path} oeffnet trotz none`);
     }
 
     // Ein Blatt ohne Modul (Navigation) haengt an keinem Recht.
-    setPermissions({ admin: false, modules: Object.fromEntries(gated.map((leaf) => [leaf.module, 'none'])) });
+    setPermissions({ admin: false, modules: Object.fromEntries(gated.map((leaf) => [rightOf(leaf), 'none'])) });
     assert.deepEqual(sheetIds(), ['modules-navigation'], 'ohne jedes Modulrecht bleibt genau das modulfreie Blatt');
 
     // Ein Admin ist nie eingeschraenkt, was auch immer in der Tabelle steht.
@@ -3070,7 +3075,7 @@ test('R17: kein Einstellungsblatt rendert eine Karte mit genau einem Bedieneleme
     'personal-appearance', 'personal-notifications', 'admin-family', 'modules-countdowns',
     'personal-calendar', 'personal-feeds', 'modules-calendar', 'options-schedule', 'options-tasks',
     'options-budget', 'options-housekeeping', 'options-health', 'modules-rewards', 'personal-health',
-    'feed-birthdays', 'feed-schedule', 'feed-cycle', 'feed-inventory', 'feed-waste',
+    'feed-birthdays', 'feed-schedule', 'feed-cycle', 'feed-inventory', 'feed-waste', 'feed-meals',
   ];
   for (const id of GROUPED) {
     const html = rendered.get(id) ?? '';

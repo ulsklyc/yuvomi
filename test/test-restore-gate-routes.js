@@ -163,7 +163,8 @@ test('#2810 die ICS-Feeds unter dem Mount /feed werden einzeln gelesen und sind 
   const feeds = topLevelLayers().filter((/** @type {any} */ l) => l.kind === 'mounted').flatMap((/** @type {any} */ l) => l.paths).sort();
   assert.deepEqual(feeds, [
     '/feed/birthdays/:token.ics', '/feed/calendar/:token.ics', '/feed/cycle/:token.ics',
-    '/feed/inventory-deadlines/:token.ics', '/feed/schedule/:token.ics', '/feed/waste/:token.ics',
+    '/feed/inventory-deadlines/:token.ics', '/feed/meals/:token.ics', '/feed/schedule/:token.ics',
+    '/feed/waste/:token.ics',
   ]);
   assert.ok(feeds.every((/** @type {string} */ path) => needsDatabase(path)), 'jede Feed-Adresse bekommt waehrend eines Restores 503');
 });

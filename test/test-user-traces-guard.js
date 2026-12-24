@@ -344,6 +344,7 @@ const SECRET_COLUMNS = {
   'users.cycle_feed_token': 'ended: auf NULL gesetzt',
   'users.schedule_feed_token': 'ended: auf NULL gesetzt',
   'users.waste_feed_token': 'ended: auf NULL gesetzt',
+  'users.meal_feed_token': 'ended: auf NULL gesetzt',
   'api_tokens.token_hash': 'ended: revoked_at fuer Subjekt UND Aussteller',
   'api_tokens.token_prefix': 'no-secret: Anzeigehilfe zum Token darueber',
   'password_resets.token_hash': 'ended: geloescht',

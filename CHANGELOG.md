@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **The meal plan can be subscribed to as a calendar** (#1759). Settings → Modules → Kitchen →
+  Meal plan feed gives each member an address of their own for Apple Calendar, Google Calendar,
+  Thunderbird or any app that reads ICS. Every planned meal is an all-day entry, with the cook,
+  notes, ingredients, preparation and recipe link in its description. The feed is read-only and
+  follows the plan, including the coming weeks of weekly meals.
 - **An imported birthday now follows the date on its contact** (#2124). Change the date in
   Contacts, or let CardDAV write one, and the birthday, its calendar entry and its reminder move
   with it. It stops once you change the date in Birthdays; changes never flow back to the contact.
