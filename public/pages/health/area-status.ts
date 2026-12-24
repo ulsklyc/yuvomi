@@ -3,7 +3,6 @@
  * Part of the health page; the entry and the order of the parts: health/index.ts.
  */
 
-import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
 import { todayKey } from '/shared/date.ts';
@@ -23,6 +22,7 @@ import { fmtNum, vitalUnitText, vitalValueText } from './format.ts';
 import { CYCLE_PHASE_LABEL_KEYS } from './views/cycle-model.ts';
 import { overview } from './views/overview-model.ts';
 import { isAvailableArea } from './detail-chrome.ts';
+import { loadHealthSummary, readRoute, readSummary, type AreaRead } from './summary.ts';
 
 // --------------------------------------------------------
 // Letzter Wert / Status je Bereich (eigene Daten)
@@ -64,29 +64,29 @@ function cycleStatusText(periods: CyclePeriodRow[], settings: Partial<CycleSetti
 }
 
 const AREA_STATUS = {
-  async vitals() {
-    return vitalsStatusText((await api.get('/health/vitals')).data);
+  async vitals(read: AreaRead, own: string) {
+    return vitalsStatusText(await read('vitals', `/health/vitals${own}`));
   },
-  async cycle() {
+  async cycle(read: AreaRead, own: string) {
     const [periods, logs] = await Promise.all([
-      api.get('/health/cycle/periods'),
-      api.get('/health/cycle/logs'),
+      read('cycle_periods', `/health/cycle/periods${own}`),
+      read('cycle_logs', `/health/cycle/logs${own}`),
     ]);
     let settings = {};
-    try { settings = (await api.get('/health/cycle/settings')).data || {}; } catch { settings = {}; }
-    return cycleStatusText(periods.data, settings, logs.data);
+    try { settings = (await read('cycle_settings', '/health/cycle/settings')) || {}; } catch { settings = {}; }
+    return cycleStatusText(periods, settings, logs);
   },
-  async fasting() {
-    const state = (await api.get('/health/fasting/state')).data;
+  async fasting(read: AreaRead) {
+    const state = await read('fasting', '/health/fasting/state');
     const start = Date.parse(state?.active?.start_at ?? '');
     if (!Number.isFinite(start)) return '';
     return `${t('health.fasting.elapsed')}: ${formatFastingDuration((Date.now() - start) / 60000)}`;
   },
-  async meds() {
-    return medsStatusText((await api.get('/health/medications')).data);
+  async meds(read: AreaRead, own: string) {
+    return medsStatusText(await read('medications', `/health/medications${own}`));
   },
-  async prevention() {
-    const due = ((await api.get('/health/prevention/due')).data || []).slice().sort((a: DueRecord, b: DueRecord) => a.days_left - b.days_left);
+  async prevention(read: AreaRead) {
+    const due = ((await read('prevention_due', '/health/prevention/due')) || []).slice().sort((a: DueRecord, b: DueRecord) => a.days_left - b.days_left);
     const item = due[0];
     if (!item) return '';
     const when = item.days_left < 0
@@ -96,23 +96,23 @@ const AREA_STATUS = {
         : t('health.prevention.dueInDays', { count: item.days_left });
     return `${item.type_name} · ${when}`;
   },
-  async labs() {
-    const reports = (await api.get('/health/labs')).data || [];
+  async labs(read: AreaRead, own: string) {
+    const reports = (await read('labs', `/health/labs${own}`)) || [];
     const latest = reports.reduce((best: LabReportRow | null, r: LabReportRow) => (!best || String(r.report_date) > String(best.report_date) ? r : best), null);
     if (!latest) return '';
     const sum = summarizeReport(latest);
     const date = dateText(latest.report_date);
     return sum.hasAbnormal ? `${date} · ${t('health.labs.abnormalBadge', { count: sum.abnormal })}` : date;
   },
-  async activity() {
-    const rows = (await api.get('/health/activities')).data || [];
+  async activity(read: AreaRead, own: string) {
+    const rows = (await read('activities', `/health/activities${own}`)) || [];
     const latest = rows.reduce((best: ActivityRow | null, r: ActivityRow) => (!best || String(r.performed_at) > String(best.performed_at) ? r : best), null);
     if (!latest) return '';
     const preset = activityType(latest.type);
     return `${preset ? t(preset.labelKey) : latest.type} · ${dateText(latest.performed_at)}`;
   },
-  async nutrition() {
-    const summary = (await api.get('/health/nutrition/summary')).data;
+  async nutrition(read: AreaRead) {
+    const summary = await read('nutrition', '/health/nutrition/summary');
     const kcal = Number(summary?.totals?.energy_kcal ?? 0);
     if (!(kcal > 0)) return '';
     return `${t('health.nutrition.todayTitle')}: ${fmtNum(kcal, { maximumFractionDigits: 0 })} ${t('health.nutrition.unit.kcal')}`;
@@ -147,14 +147,17 @@ function setAreaStatus(id: string, text: string) {
   if (el && el.textContent !== text) el.textContent = text;
 }
 
-export async function refreshAreaStatus(id: string) {
+export async function refreshAreaStatus(id: string, read: AreaRead = readRoute) {
   const load = AREA_STATUS[id as keyof typeof AREA_STATUS];
   if (!load || !isAvailableArea(id)) return;
-  if (healthPersonIsOther(healthState.healthUser?.id)) { setAreaStatus(id, ''); return; }
+  const me = healthState.healthUser?.id;
+  if (healthPersonIsOther(me)) { setAreaStatus(id, ''); return; }
+  // Without the own id the lists would answer for everyone: leave the line empty.
+  if (me == null) return;
   const gen = healthState._statusGen;
   let text = '';
   try {
-    text = await load();
+    text = await load(read, `?user_id=${me}`);
   } catch (err) {
     if (!Number.isInteger((err as { status?: unknown })?.status)) console.error(`[Health] area status ${id}:`, err);
     return;
@@ -188,9 +191,12 @@ export function refreshAllAreaStatuses() {
   const overviewProvides = applyOverviewStatuses()
     || (healthState._activeArea === HEALTH_OVERVIEW_ID && !overview.loaded);
   const loads = [];
+  // All rows from one request (#2360); the overview of the own account shares it.
+  const me = healthState.healthUser?.id;
+  const read = me == null ? readRoute : readSummary(loadHealthSummary(me));
   for (const area of HEALTH_AREAS({ cycleEnabled: healthState.cycleEnabled, fastingEnabled: healthState.fastingEnabled })) {
     if (overviewProvides && OVERVIEW_DERIVED.has(area.id)) continue;
-    loads.push(refreshAreaStatus(area.id));
+    loads.push(refreshAreaStatus(area.id, read));
   }
   if (!healthState._statusRevealPending || healthState._statusReveal) return;
   const round = { loading: true, overview: overviewProvides };

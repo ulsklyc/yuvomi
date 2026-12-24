@@ -38,6 +38,7 @@ import visibilityDefaultsRouter from '../server/routes/health/visibility-default
 import fastingRouter from '../server/routes/health/fasting.js';
 import preventionRouter from '../server/routes/health/prevention.js';
 import nutritionRouter from '../server/routes/health/nutrition.js';
+import summaryRouter from '../server/routes/health/summary.ts';
 
 /** Sammelt rekursiv alle {METHOD path}-Paare eines Express-Routers (inkl. gemounteter Sub-Router). */
 function collectRoutes(router) {
@@ -162,6 +163,8 @@ const EXPECTED = [
   'DELETE /nutrition/entries/:id',
   'GET /nutrition/summary',
   'GET /export/nutrition',
+  // One answer for all areas (#2360)
+  'GET /summary',
 ];
 
 test('Orchestrator ergibt exakt die erwartete Routentabelle', () => {
@@ -179,7 +182,7 @@ test('die Cluster-Router zusammen ergeben genau die Orchestrator-Routen (keine v
   const perModule = [
     vitalsRouter, medicationsRouter, labsRouter, activitiesRouter, exportRouter, cycleRouter,
     cycleFeedRouter, caregiversRouter, visibilityDefaultsRouter, fastingRouter, preventionRouter,
-    nutritionRouter,
+    nutritionRouter, summaryRouter,
   ].flatMap(collectRoutes);
   // keine Route kommt in mehr als einem Cluster-Router vor
   const seen = new Set();

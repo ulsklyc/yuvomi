@@ -815,6 +815,8 @@
  "PATCH /api/v1/health/nutrition/entries/:id [validateRequestMiddleware, <anonymous>]",
  "DELETE /api/v1/health/nutrition/entries/:id [validateRequestMiddleware, <anonymous>]",
  "GET /api/v1/health/nutrition/summary [validateRequestMiddleware, <anonymous>]",
+ "ROUTER /api/v1/health router",
+ "GET /api/v1/health/summary [validateRequestMiddleware, <anonymous>]",
  "ROUTER /api/v1/rewards router",
  "GET /api/v1/rewards/overview [validateRequestMiddleware, <anonymous>]",
  "GET /api/v1/rewards/participants [requireAdmin, validateRequestMiddleware, <anonymous>]",

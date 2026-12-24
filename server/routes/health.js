@@ -19,6 +19,7 @@
  *   visibility-defaults.js  persoenliche Standard-Sichtbarkeit je Bereich (#958)
  *   prevention.js   Vorsorge & Impfungen: Typ-Register + Protokoll + Faelligkeit
  *   nutrition.js    Naehrwerte: Tagesziel je Person + Tagebuch + Tagesbilanz (#1326)
+ *   summary.ts      one answer for all areas, through the readers of the files above (#2360)
  *
  * Scoping/Visibility-Modell (siehe ../authorize/care.ts):
  *   - Jede Zeile gehört einem Nutzer (`user_id`, "Eigentümer").
@@ -48,6 +49,7 @@ import visibilityDefaultsRouter from './health/visibility-defaults.js';
 import fastingRouter from './health/fasting.js';
 import preventionRouter from './health/prevention.js';
 import nutritionRouter from './health/nutrition.js';
+import summaryRouter from './health/summary.ts';
 
 const router = express.Router();
 
@@ -66,5 +68,6 @@ router.use(visibilityDefaultsRouter);
 router.use(fastingRouter);
 router.use(preventionRouter);
 router.use(nutritionRouter);
+router.use(summaryRouter);
 
 export default router;

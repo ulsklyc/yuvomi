@@ -1,17 +1,8 @@
 # GET /api/v1/auth/me 200
 # GET /api/v1/family/members 200
-# GET /api/v1/health/activities 200
 # GET /api/v1/health/caregivers/me 200
-# GET /api/v1/health/cycle/logs?user_id=4 200
-# GET /api/v1/health/cycle/periods?user_id=4 200
-# GET /api/v1/health/cycle/settings 200
-# GET /api/v1/health/fasting/state 200
-# GET /api/v1/health/labs 200
-# GET /api/v1/health/medications?user_id=4&include=schedules,logs&logs_from=2026-02-10T00:00&logs_to=2026-03-11T23:59 200
-# GET /api/v1/health/nutrition/summary 200
-# GET /api/v1/health/prevention/due 200
+# GET /api/v1/health/summary?user_id=4&include=schedules,logs&logs_from=2026-02-10T00:00&logs_to=2026-03-11T23:59 200
 # GET /api/v1/health/visibility-defaults 200
-# GET /api/v1/health/vitals?user_id=4 200
 # GET /api/v1/preferences 200
 <main id="component-root">
   <div class="app-page app-page--dashboard app-page--list-detail health-page" data-composition="dashboard">
@@ -273,7 +264,6 @@
                     Aktivität
                   </span>
                   <span class="health-area-row__status list-row__meta" data-health-area-status="activity">
-                    matrix · 11.03.
                   </span>
                 </span>
                 <i aria-hidden="true" class="health-area-row__chevron" data-lucide="chevron-right">

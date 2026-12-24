@@ -98,9 +98,14 @@ const MED_LOG_WINDOW_MAX_DAYS = 28 + 1;
  * @param {number} baseDays
  */
 export function medsWithPlansPath(query: string, baseDays: number) {
+  return `/health/medications${query}${query ? '&' : '?'}${medPlanParams(baseDays)}`;
+}
+
+/** The query that attaches plans and dose entries; GET /health/summary takes the same. */
+export function medPlanParams(baseDays: number) {
   const today = todayKey();
   const from = addLocalDays(today, -(Math.max(baseDays, MED_LOG_WINDOW_MAX_DAYS) - 1));
-  return `/health/medications${query}${query ? '&' : '?'}include=schedules,logs&logs_from=${from}T00:00&logs_to=${today}T23:59`;
+  return `include=schedules,logs&logs_from=${from}T00:00&logs_to=${today}T23:59`;
 }
 
 /** Zeitpunkt eines Dosis-Eintrags wie im Server (LOG_WHEN), auf Minuten. */
