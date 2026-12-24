@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync } from './read-source.js';
 
 class Element {
   constructor(tag) {
@@ -81,7 +81,7 @@ test('polling localizes fasting reminders on the device and exposes a keyboard l
   globalThis.setInterval = () => 2;
   globalThis.clearInterval = () => {};
 
-  const { init, refresh, stop } = await import('../public/reminders.js');
+  const { init, refresh, stop } = await import('../public/reminders.ts');
   try {
     init();
     await settle();

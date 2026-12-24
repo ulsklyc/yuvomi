@@ -97,6 +97,21 @@ function sidebarState() {
 // Blaetter durchsuchen" (shell part; the registry part stays a Node test).
 // ---------------------------------------------------------------------------
 
+// Several cases wait for a transition or for two frames. On a page that hardly draws they
+// ran into their time limits and measured something in between.
+test('both pages draw frames at full pace, not only the one opened last', async (t) => {
+  for (const [name, frame] of /** @type {Array<[string, typeof settings]>} */ ([['desktop', settings], ['phone', phone]])) {
+    const ms = await frame.page.evaluate(() => new Promise((resolve) => {
+      const start = performance.now();
+      let left = 20;
+      const next = () => { left -= 1; if (left) requestAnimationFrame(next); else resolve(performance.now() - start); };
+      requestAnimationFrame(next);
+    }));
+    t.diagnostic(`${name}: 20 frames in ${Math.round(ms)} ms`);
+    assert.ok(ms < 3000, `${name}: 20 frames took ${Math.round(ms)} ms`);
+  }
+});
+
 test('the sidebar has the one shared search field and lists every sheet while it is empty', async () => {
   await settings.draw(SHEET, { waitFor: NAV });
   const state = await sidebarState();
@@ -104,6 +119,23 @@ test('the sidebar has the one shared search field and lists every sheet while it
   assert.ok(state.groups > 0 && state.groupsVisible === state.groups, 'every group shows while nothing is searched');
   assert.equal(state.status, null, 'no count line without a query');
   assert.equal(state.statusRole, 'status', 'the count line is a live region');
+});
+
+test('the sidebar and the root list name every sheet alike, each with a line of its own in the list', async () => {
+  await settings.draw(SHEET, { waitFor: NAV });
+  const sidebar = await settings.page.$$eval(`${NAV} .settings-shell__navigation-group a`, (links) =>
+    links.map((a) => ({ href: a.getAttribute('href'), name: (a.textContent ?? '').replace(/\s+/g, ' ').trim() })));
+  assert.deepEqual(sidebar.find((link) => link.href === SHEET), { href: SHEET, name: 'Darstellung' });
+  assert.ok(sidebar.every((link) => link.name), `a sheet without a name: ${JSON.stringify(sidebar.filter((link) => !link.name))}`);
+
+  await phone.draw('/settings', { waitFor: '.settings-overview' });
+  const rows = await phone.page.$$eval('.settings-overview__section:not([hidden]) .settings-overview__row', (links) => links.map((a) => ({
+    href: a.getAttribute('href'),
+    name: (a.querySelector('.settings-overview__row-title')?.textContent ?? '').trim(),
+    line: (a.querySelector('.settings-overview__row-description')?.textContent ?? '').trim(),
+  })));
+  assert.deepEqual(rows.map(({ href, name }) => ({ href, name })), sidebar, 'the same sheets by the same names, in the same order');
+  assert.ok(rows.every((row) => row.line), `a sheet without a line: ${JSON.stringify(rows.filter((row) => !row.line))}`);
 });
 
 test('searching the sidebar finds an option by its own name and puts it first, with a count in the live region', async () => {
@@ -244,6 +276,77 @@ test('a root query without hits shows the app empty state with the term, and its
   assert.equal(await phone.page.$eval(ROOT_FIELD, (el) => /** @type {HTMLInputElement} */ (el).value), '');
   const after = await rootState(phone);
   assert.ok(after.rows.length > 5, 'the list is back');
+});
+
+/** What a hit says below its name, by the selector of the hits. @param {Awaited<ReturnType<typeof openSettingsPage>>} frame @param {string} hits @param {string} place */
+const placesOf = (frame, hits, place) => frame.page.$$eval(hits, (links, sel) => links.map((a) => ({
+  sheet: (a.getAttribute('href') ?? '').split('?')[0], jumps: (a.getAttribute('href') ?? '').includes('?'), place: (a.querySelector(sel)?.textContent ?? '').trim(),
+})), place);
+
+test('a hit says where it lies: an option its sheet, a sheet its area', async () => {
+  await settings.draw(SHEET, { waitFor: NAV });
+  const names = Object.fromEntries(await settings.page.$$eval(`${NAV} .settings-shell__navigation-group a`, (links) =>
+    links.map((a) => [a.getAttribute('href'), { sheet: a.textContent?.trim(), area: a.closest('section')?.querySelector('h2')?.textContent?.trim() }])));
+  await searchSidebar('passwort');
+  const beside = await placesOf(settings, `${NAV} .settings-shell__navigation-results a`, '.settings-shell__navigation-result-domain');
+  assert.ok(beside.some((hit) => hit.jumps) && beside.some((hit) => !hit.jumps), 'the case is real: hits of both kinds');
+  assert.deepEqual(beside.map((hit) => hit.place), beside.map((hit) => (hit.jumps ? names[hit.sheet].sheet : names[hit.sheet].area)));
+
+  await phone.draw('/settings', { waitFor: '.settings-overview' });
+  await searchRoot(phone, 'passwort');
+  const inList = await placesOf(phone, '.settings-overview__section--options a', '.settings-overview__row-context');
+  assert.ok(inList.length > 0);
+  assert.deepEqual(inList.map((hit) => hit.place), inList.map((hit) => names[hit.sheet].sheet));
+});
+
+test('the open sheet is marked among the hits too, its options are not, and its area stands out', async () => {
+  const ACCOUNT = '/settings/personal/account';
+  await settings.draw(ACCOUNT, { waitFor: NAV });
+  const areas = await settings.page.$$eval(`${NAV} .settings-shell__navigation-group`, (groups) => groups.map((group) => ({
+    open: Boolean(group.querySelector('[aria-current="page"]')), colour: getComputedStyle(/** @type {Element} */ (group.querySelector('h2'))).color,
+  })));
+  const accent = await tokenValue(settings, 'color', '--color-accent');
+  assert.ok(areas.length > 1 && areas.filter((area) => area.open).length === 1, 'the case is real');
+  assert.deepEqual(areas.map((area) => area.colour === accent), areas.map((area) => area.open), 'the one area of the open sheet');
+
+  await searchSidebar('passwort');
+  const hits = await settings.page.$$eval(`${NAV} .settings-shell__navigation-results a`, (links) => links.map((a) => ({ href: a.getAttribute('href'), current: a.getAttribute('aria-current') })));
+  assert.ok(hits.some((hit) => hit.href?.startsWith(`${ACCOUNT}?`)), 'the case is real: an option of the open sheet is a hit');
+  assert.deepEqual(hits.filter((hit) => hit.current).map((hit) => [hit.href, hit.current]), [[ACCOUNT, 'page']]);
+});
+
+test('a member finds no household sheet in the root search, and it counts none', async () => {
+  await phone.draw('/settings', { role: 'member', waitFor: '.settings-overview' });
+  await searchRoot(phone, 'Backup');
+  const { rows, status, empty } = await rootState(phone);
+  assert.deepEqual([rows, status], [[], null]);
+  assert.match(empty ?? '', /Backup/);
+});
+
+test('a press on a link of the settings stays in the app; with a modifier or the middle button it is left to the browser', async () => {
+  await settings.draw(SHEET, { waitFor: NAV });
+  await searchSidebar('Zeitzone');
+  await phone.draw('/settings', { waitFor: '.settings-overview' });
+  await searchRoot(phone, 'passwort');
+  for (const [frame, link] of /** @type {Array<[typeof settings, string]>} */ ([
+    [settings, `${NAV} .settings-shell__navigation-results a`],
+    [phone, '.settings-overview__section:not(.settings-overview__section--options):not([hidden]) .settings-overview__row:not([hidden])'],
+    [phone, '.settings-overview__section--options .settings-overview__row'],
+  ])) {
+    const press = (/** @type {MouseEventInit} */ gesture) => frame.page.$eval(link, (el, init) => {
+      let taken = null;
+      window.addEventListener('click', (event) => { taken = event.defaultPrevented; event.preventDefault(); }, { once: true });
+      el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ...init }));
+      return taken;
+    }, gesture);
+    for (const gesture of [{ metaKey: true }, { ctrlKey: true }, { shiftKey: true }, { altKey: true }, { button: 1 }]) {
+      assert.equal(await press(gesture), false, `${link}: ${JSON.stringify(gesture)}`);
+    }
+    const before = await frame.navigated();
+    assert.equal(await press({}), true, link);
+    const href = await frame.page.$eval(link, (el) => el.getAttribute('href'));
+    assert.deepEqual((await frame.navigated()).slice(before.length).map(([path]) => path), [href], `${link}: one way, to its address`);
+  }
 });
 
 // ---------------------------------------------------------------------------
@@ -445,6 +548,61 @@ test('with a little overflow the index row marks the first group at the very top
   } finally {
     await settings.page.setViewport(DESKTOP);
   }
+});
+
+/**
+ * Waits until the row is pressed and its transitions are over. If they are not, the case
+ * is red here and says what they did: read on, and it would measure a ground in between.
+ * @param {Awaited<ReturnType<typeof openSettingsPage>>} frame @param {string} row
+ */
+async function arrived(frame, row) {
+  await frame.page.waitForFunction((sel) => {
+    const el = document.querySelector(sel);
+    return el?.matches(':active') && el.getAnimations().length === 0;
+  }, { polling: 50, timeout: 3000 }, row).catch(async (err) => {
+    const seen = await frame.page.$eval(row, (el) => ({
+      pressed: el.matches(':active'), visibility: document.visibilityState,
+      running: el.getAnimations().map((a) => `${/** @type {CSSTransition} */ (a).transitionProperty}: ${a.playState} at ${a.currentTime} ms${a.pending ? ', pending' : ''}`),
+    }));
+    throw new Error(`the press did not arrive: ${JSON.stringify(seen)}`, { cause: err });
+  });
+}
+
+// The feedback of a press comes from the shared rows (list-row.css, `:active`), one layer
+// below the frame's own sheet: from there the frame's ground would win and a press would
+// show nothing (settings-shell.css, revert-layer).
+test('a pressed row answers at once, in the sidebar and in the list', async () => {
+  const pressed = async (/** @type {Awaited<ReturnType<typeof openSettingsPage>>} */ frame, /** @type {string} */ row) => {
+    const look = () => frame.page.$eval(row, (el) => { const style = getComputedStyle(el); return { ground: style.backgroundColor, pace: style.transitionDuration }; });
+    const box = await frame.page.$eval(row, (el) => { el.scrollIntoView({ block: 'center', behavior: 'instant' }); const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+    const rest = await look();
+    await frame.page.mouse.move(box.x, box.y);
+    await frame.page.mouse.down();
+    try {
+      // The ground moves over the pace of the press: read it where it arrives.
+      await arrived(frame, row);
+      return { rest, down: await look() };
+    } finally {
+      // Let go beside the row: a press is no click.
+      await frame.page.mouse.move(1, 1);
+      await frame.page.mouse.up();
+    }
+  };
+  await settings.draw(SHEET, { waitFor: NAV });
+  const answer = await tokenValue(settings, 'backgroundColor', '--color-surface-hover');
+  const pace = await tokenValue(settings, 'transitionDuration', '--duration-2xs');
+  // The open sheet has a ground of its own, so its answer is not the one of a hover.
+  const open = await pressed(settings, `${NAV} .settings-shell__navigation-group a[aria-current="page"]`);
+  assert.notEqual(open.rest.ground, answer, 'the case is real: at rest it looks different');
+  assert.equal(open.down.ground, answer);
+  assert.ok(open.down.pace.split(', ').every((part) => part === pace), `at the pace of a press (${open.down.pace})`);
+  assert.ok(!open.rest.pace.split(', ').every((part) => part === pace), 'which is not the one at rest');
+
+  await phone.draw('/settings', { waitFor: '.settings-overview' });
+  const row = await pressed(phone, '.settings-overview a[href="/settings/admin/family"]');
+  assert.notEqual(row.rest.ground, row.down.ground);
+  assert.equal(row.down.ground, await tokenValue(phone, 'backgroundColor', '--color-surface-hover'));
+  assert.deepEqual([await settings.navigated(), await phone.navigated()], [[], []], 'nothing was opened');
 });
 
 // ---------------------------------------------------------------------------
@@ -654,9 +812,9 @@ test('every width shows one main heading and one way back: head, breadcrumb or s
   try {
     await settings.page.setViewport(NARROW);
     await settings.draw(LONG_SHEET, { waitFor: '.settings-leaf' });
-    // The router puts the module's seal into the head (public/router.js wireToolbar).
+    // The router puts the module's seal into the head (public/router.ts wireToolbar).
     await settings.page.evaluate(`(async () => {
-      const { wireCollapsingHeader } = await import('/utils/ux.js');
+      const { wireCollapsingHeader } = await import('/utils/collapsing-header.js');
       wireCollapsingHeader(document.querySelector('.page-toolbar'), {
         sealIcon: () => document.createElementNS('http://www.w3.org/2000/svg', 'svg'),
       });
@@ -823,7 +981,7 @@ test('a mark jumps inside the standing sheet: focus on the heading, the address 
   assert.ok(after.standing, 'the sheet was not built anew');
   assert.deepEqual(await settings.navigated(), [], 'nor asked for from the router');
   assert.equal(after.address, address, 'a reload lands here');
-  // Back reads the entry before the address (router.js, popstate).
+  // Back reads the entry before the address (shell/router/global-events.ts, popstate).
   assert.deepEqual(after.state, { path: address, kept: 'yes' });
 });
 

@@ -189,7 +189,7 @@ export function eventCalendarName(event: OverviewEvent | null | undefined) {
  * am Haushalt (dieselbe Falle wie #1534).
  *
  * Der Bindestrich ist dieselbe Form wie bei den Schichten des Blatts
- * (utils/today-sheet.js).
+ * (utils/today-sheet.ts).
  */
 export function wallEventEnd(event: OverviewEvent | null | undefined, span: EventSpan) {
   if (span.until || span.allDay) return '';

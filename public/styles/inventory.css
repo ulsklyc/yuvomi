@@ -514,7 +514,7 @@
  * -------------------------------------------------------- */
 
 /* Kilometerstand-Trend, gleiche Geometrie wie die Health-Charts
- * (utils/chart.js; .chart__grid/.chart__axis(--y) leben schon geteilt in
+ * (utils/chart.ts; .chart__grid/.chart__axis(--y) leben schon geteilt in
  * panel.css). Was hierbleibt, ist modul-eigen: Kartenrahmen und Flaechenfuellung -
  * dieselbe Aufteilung wie health.css bei .health-chart(-section)/__area. */
 .inventory-chart-section {
@@ -605,7 +605,7 @@
 }
 
 /* --------------------------------------------------------
- * Liste + Detail (Breitenregel, DESIGN.md; Baustein utils/master-detail.js)
+ * Liste + Detail (Breitenregel, DESIGN.md; Baustein utils/master-detail.ts)
  *
  * Die Geometrie der Spalten gehoert der Shell (layout.css `.split-view`). Hier
  * steht nur, was Inventar anders macht: es hat keinen eigenen Scrollport, die

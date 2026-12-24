@@ -21,7 +21,7 @@ import * as twoFactor from '../../services/two-factor.js';
 import { validateRequest } from '../../api/validate-request.ts';
 import * as passkeys from '../../services/passkeys.js';
 import { recordSignInChange, sendSignInChangePush } from '../../services/sign-in-changes.js';
-import { TWO_FACTOR_WINDOW_MS } from '../limits.ts';
+import { TWO_FACTOR_WINDOW_MS, type AccountLimits } from '../limits.ts';
 import {
   canSignIn, hasSplitExpenseGuests, invalidateUserSessions, isPasswordLoginEnabled, isSplitExpenseGuest,
 } from '../users-shared.ts';
@@ -104,8 +104,8 @@ function passkeyReauthUser(req: PasskeyRequest, res: PasskeyResponse) {
 }
 
 /** Registriert die neun `/passkeys*`-Routen (vor `POST /login`). */
-export function buildPasskeyRoutes(targetRouter: TargetRouter, { requireAuth, loginLimiter, passkeyOptionsLimiter }: {
-  requireAuth: Middleware, loginLimiter: Middleware, passkeyOptionsLimiter: Middleware,
+export function buildPasskeyRoutes(targetRouter: TargetRouter, { requireAuth, loginLimiter, passkeyOptionsLimiter, accountLimits }: {
+  requireAuth: Middleware, loginLimiter: Middleware, passkeyOptionsLimiter: Middleware, accountLimits: AccountLimits,
 }) {
   targetRouter.get('/passkeys/config', validateRequest(), (_req: PasskeyRequest, res: PasskeyResponse, next: (error: unknown) => void) => {
     try {
@@ -129,7 +129,7 @@ export function buildPasskeyRoutes(targetRouter: TargetRouter, { requireAuth, lo
     } catch (error) { passkeyAuthFailure(req, res, error, 'reauth'); }
   });
 
-  targetRouter.post('/passkeys/reauth/verify', requireAuth, csrfMiddleware, passkeyBrowserSession, loginLimiter, passkeyOrigin, validateRequest(), async (req: PasskeyRequest, res: PasskeyResponse) => {
+  targetRouter.post('/passkeys/reauth/verify', requireAuth, csrfMiddleware, passkeyBrowserSession, loginLimiter, passkeyOrigin, validateRequest(), accountLimits.ownPassword, accountLimits.code, async (req: PasskeyRequest, res: PasskeyResponse) => {
     try {
       const user = passkeyReauthUser(req, res);
       if (!user) return;
@@ -138,6 +138,7 @@ export function buildPasskeyRoutes(targetRouter: TargetRouter, { requireAuth, lo
       } else {
         const { valid } = await verifyPassword(req.body.password, user.password_hash);
         if (!valid) throw new passkeys.PasskeyVerificationError('proof_invalid');
+        accountLimits.clearOwnPassword(user.id);
       }
       assertGatesNow(db.get(), req);
       const current = passkeyReauthUser(req, res);
@@ -148,6 +149,7 @@ export function buildPasskeyRoutes(targetRouter: TargetRouter, { requireAuth, lo
       if (needsCode && (!req.body.code || !twoFactor.verifySecondFactor(db.get(), user.id, req.body.code).valid)) {
         throw new passkeys.PasskeyVerificationError('proof_invalid');
       }
+      if (needsCode) accountLimits.clearCode(user.id);
       req.session.authenticatedAt = Date.now();
       if (needsCode) req.session.mfaVerifiedAt = req.session.authenticatedAt;
       else delete req.session.mfaVerifiedAt;

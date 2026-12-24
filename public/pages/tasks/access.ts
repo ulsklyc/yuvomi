@@ -2,16 +2,16 @@
  * Part of the tasks page; the entry and the order of the layers: tasks/index.ts.
  */
 
-import { navModuleAccess } from '/permissions.js';
-import { isNavModuleReadOnly } from '/permissions.js';
-import { canEditTaskDefinition as canEditTaskDefinitionFor } from '/utils/task-fields.js';
+import { navModuleAccess } from '/permissions.ts';
+import { isNavModuleReadOnly } from '/permissions.ts';
+import { canEditTaskDefinition as canEditTaskDefinitionFor } from '/utils/task-fields.ts';
 import { state } from './state.ts';
 import type { Task } from './types.ts';
 
 // --------------------------------------------------------
 // Die geteilten Regeln, mit dem Blickwinkel DIESER Seite
 //
-// Was ein Feld bedeutet, steht seit #918 in utils/task-fields.js, damit die
+// Was ein Feld bedeutet, steht seit #918 in utils/task-fields.ts, damit die
 // Leseansicht dieselbe Antwort gibt, egal wer sie oeffnet. Zwei dieser Regeln
 // brauchen Kontext, den nur eine Ansicht hat: wer gerade schaut und welche
 // Kategorien der Haushalt fuehrt. Die Wrapper hier setzen ihn ein, damit die

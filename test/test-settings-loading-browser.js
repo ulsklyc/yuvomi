@@ -193,8 +193,8 @@ test('a section that fails counts as done', async () => {
 
 test('a change between sheets fades the new one in, the first sheet comes without', async () => {
   // Read the animations in the tick that builds the sheet, not at `animationstart`: that
-  // event waits for a frame, and this page, behind the phone's, may get one a second only.
-  // The fade is over by then, so getAnimations() has nothing left to say about it.
+  // event waits for a frame, and on a loaded machine the fade is over by
+  // then, so getAnimations() has nothing left to say about it.
   await settings.page.evaluate(() => {
     const win = /** @type {any} */ (window);
     win.__fades = [];
@@ -266,7 +266,7 @@ test('on a phone a sheet comes in from the side and goes back out, with both pic
     assert.deepEqual(into.types, ['region-forward']);
     assert.deepEqual(into.before, { head: 'Einstellungen', list: true, sheet: false, marked: false, content: false, headNamed: true, regionNamed: true }, 'the old picture is the list under its own head');
     // The change waits for the content of the sheet, at most FIRST_RENDER_WAIT_MS (150 ms,
-    // utils/view-transition.js): a loaded machine may not have it by then.
+    // utils/view-transition.ts): a loaded machine may not have it by then.
     const { content, ...picture } = into.after;
     assert.deepEqual(picture, { head: 'Konto', list: false, sheet: true, marked: true, headNamed: true, regionNamed: true }, 'the new one the sheet');
     assert.ok(content || into.waited >= 140, `with its content, or after the whole wait (${Math.round(into.waited)} ms)`);
@@ -490,7 +490,7 @@ test('the sheet of an extension module draws each of its sections once, with wha
   // As a module brings it: a script below its assets, two scopes, no description.
   const ENTRY = '/api/v1/modules/assets/frame-test/settings.js';
   const PATH = '/settings/modules/ext/frame-test';
-  const register = (/** @type {unknown[]} */ modules) => settings.page.evaluate(`import('/settings/registry.js').then((registry) => registry.setExtensionSettingsModules(${JSON.stringify(modules)}))`);
+  const register = (/** @type {unknown[]} */ modules) => settings.page.evaluate(async (path, own) => { (await import(path)).setExtensionSettingsModules(own); }, '/settings/registry.js', modules);
   settings.components.stubScript(ENTRY, `export async function render(container, { section, user, query }) {
     const line = document.createElement('p');
     line.dataset.told = JSON.stringify({ section, role: user.role, source: query.get('source') });

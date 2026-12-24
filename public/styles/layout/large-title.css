@@ -1,0 +1,1069 @@
+/* Part of layout.css, which lists the parts in cascade order. */
+@layer legacy {
+/* --------------------------------------------------------
+ * Large-Title-Zone des Modulkopfes (HIG, Redesign Runde 4 / C-1)
+ *
+ * In der KOMPAKTEN Grössenklasse - der Welt mit Tab-Bar unten, unter 1024px -
+ * steht der Seitentitel als Large Title auf einer eigenen Zeile über der
+ * Bar-Zeile. Beim Scrollen wandert er aus dem Scrollport, die Bar-Zeile bleibt
+ * (siehe das negative `top` an der Basisregel). Ab 1024px regiert die Sidebar;
+ * dort ist der Titel Teil der Leiste und bleibt beim Inline-Schnitt, genau wie
+ * Apples reguläre Grössenklasse es hält.
+ *
+ * WER: jeder Kopf mit eigenem Seitentitel. Die Gruppen-Variante ist
+ * ausgenommen - ihr `.page-toolbar__title` ist kein Seitentitel, sondern der
+ * umbenennbare Name der gerade offenen Liste (Einkauf), und über ihr steht
+ * bereits die Tab-Leiste des Moduls.
+ *
+ * WARUM ALS REGEL statt als Modul-Opt-in: der Kopf ist die einzige Komponente,
+ * die alle 17 Module teilen. Eine Klasse, die jedes Modul selbst setzen müsste,
+ * fehlt beim achtzehnten.
+ * -------------------------------------------------------- */
+@media (max-width: 1023px) {
+  .page-toolbar:not(.page-toolbar--in-group):has(> .page-toolbar__title) {
+    flex-wrap: wrap;
+    row-gap: var(--space-2);
+    /* Large-Title-Rang des Absender-Siegels - die Entsprechung zu den 34px,
+     * die typography.css dem Titel in genau diesem Zustand gibt. */
+    --seal-head-size: var(--target-sm);
+    --seal-head-icon: var(--icon-lg);
+  }
+
+  /* Im eingeklappten Zustand faellt der Titel auf den Inline-Schnitt zurueck
+   * (typography.css) - das Siegel mit ihm. Gleiche Spezifitaet wie die Regel
+   * darueber, entschieden durch die Quellreihenfolge; genau so steht das
+   * Paar auch in typography.css. */
+  .page-toolbar--capped.is-collapsed:has(> .page-toolbar__title) {
+    --seal-head-size: var(--space-6);
+    --seal-head-icon: var(--icon-md);
+  }
+
+  /* Der Kopf klebt nicht mit seiner ganzen Höhe, sondern erst, wenn seine
+   * oberen Zeilen aus dem Scrollport gewandert sind: `--page-toolbar-lead` ist
+   * genau deren Höhe, gemessen von `wireCollapsingHeader` (utils/collapsing-header.ts). Übrig
+   * bleibt die Bar-Zeile - Apples Navigationsleiste, in die der Large Title
+   * hineinscrollt.
+   *
+   * NEGATIVES top STATT KLASSEN-UMSCHALTER: eine Klasse, die beim Scrollen
+   * Zeilen ausblendet, ändert die Höhe eines Elements im Fluss; der Inhalt
+   * darunter rutscht nach, der Scroll-Offset verschiebt sich und der Kopf
+   * oszilliert um seine eigene Schwelle. Hier ändert sich die Höhe nie.
+   * Ohne Lead (einzeiliger Kopf) ist der Wert 0 und die Leiste klebt bei 0. */
+  .page-toolbar--stacked {
+    top: calc(-1 * var(--page-toolbar-lead, 0px));
+  }
+
+  /* In der gedeckelten Architektur wandert der Kopf nicht; dort klappt er ein
+   * (siehe unten) und muss bei 0 kleben bleiben. */
+  .page-toolbar--capped {
+    top: 0;
+  }
+
+  /* Nur der UMBRUCH steht hier. Welche Schriftgrösse die beiden Zustände der
+   * Zone tragen, entscheidet die Canonical-Page-Head-Rolle in typography.css -
+   * dort liegen alle Titel-Schnitte an EINEM Ort, und ein Guard hält das
+   * (test:typography, „globale Toolbar- und Kartentitel folgen den
+   * semantischen Rollen"). */
+  .page-toolbar:not(.page-toolbar--in-group) > .page-toolbar__title {
+    /* Die ganze Zeile - abzueglich dessen, was das Absender-Siegel davor
+     * belegt. `100%` allein haette den Titel unter das Siegel geschoben und
+     * ihm eine eigene Zeile gegeben: die Lead-Zone waere um eine Zeile
+     * gewachsen und das Siegel stuende allein ueber dem Titel. */
+    flex-basis: calc(100% - var(--seal-head-lead));
+    /* NOWRAP BLEIBT, DIE ELLIPSE DER BASISREGEL IST DIE ANTWORT - gemessen,
+     * nicht geraten (Runde 6, Phase 0). Bei 375px stehen 343px zur Verfügung;
+     * von 360 Paaren aus 24 Locales und 15 Modultiteln reisst GENAU EINES die
+     * Zeile: `id`/Haushaltshilfe („Asisten Rumah Tangga", 351px, 8px zu breit).
+     *
+     * Umbrechen wäre für diesen einen Fall der teurere Weg: die kollabierende
+     * Leiste misst `--page-toolbar-lead` EINMAL, und ein Titel, der je nach
+     * Sprache ein- oder zweizeilig ist, verschiebt die Schwelle, an der der
+     * Kopf andockt. Ein höhenstabiler Kopf ist die Voraussetzung von C-1; die
+     * Ellipse kostet in einer Sprache acht Pixel Text, den die Navigation
+     * ohnehin ein zweites Mal führt. */
+  }
+
+  /* Steht die Tab-Leiste direkt im Kopf, ist sie die Bar-Zeile UNTER dem Large
+   * Title - dieselbe Rollenverteilung wie bei Titel + Aktionen, nur dass die
+   * Leiste die ganze Zeile führt. Ihr `margin-inline-start: auto`
+   * (Belohnungen) und ihr `justify-content: flex-end` (Haushaltshilfe) waren
+   * richtig, solange sie sich die Zeile mit dem Titel teilte, und sind falsch,
+   * sobald sie eine eigene hat. Die Zeilenordnung entscheidet die Shell. */
+  .page-toolbar:not(.page-toolbar--in-group):has(> .page-toolbar__title) > [role="tablist"] {
+    flex-basis: 100%;
+    margin-inline-start: 0;
+    justify-content: flex-start;
+  }
+
+  /* Der Center-Slot (Suche, Zeitraum-Navigation) gehört zur Lead-Zone und
+   * scrollt mit weg. Die --wrap-Variante schob ihn bisher UNTER die Aktionen;
+   * mit eigener Titelzeile ist die DOM-Reihenfolge die richtige: Titel, dann
+   * Kontext, dann Bar-Zeile. */
+  .page-toolbar--wrap:not(.page-toolbar--in-group):has(> .page-toolbar__title) > .page-toolbar__center {
+    order: 0;
+  }
+
+  /* Das `margin-left: auto` der Basisregel drängt die Aktionen an den rechten
+   * Rand - richtig, solange sie sich die Zeile mit dem Titel teilen. Steht der
+   * Titel auf eigener Zeile, hat die Bar-Zeile nur noch diesen einen Slot, und
+   * der Rechtsschub liess das Segment mit einer leeren halben Zeile links
+   * daneben stehen. Ohne Titel in der Zeile beginnt sie an der Fluchtlinie.
+   * Im eingeklappten Zustand steht der Titel wieder daneben - dort gilt der
+   * Rechtsschub der Basisregel weiter.
+   *
+   * Dasselbe für den Center-Slot und die geteilte Suche: Notizen schob sie mit
+   * demselben Auto-Rand ans Zeilenende und deckelte sie auf 280px - beides
+   * richtig, solange sie sich die Zeile mit dem Titel teilte, beides falsch,
+   * sobald sie eine eigene hat. Die Zeilenordnung ist eine Entscheidung der
+   * Shell, nicht des Moduls; also nimmt die Shell sie zurück. */
+  .page-toolbar--stacked:not(.is-collapsed) > .page-toolbar__actions,
+  .page-toolbar--stacked:not(.is-collapsed) > .page-toolbar__center,
+  .page-toolbar--stacked:not(.is-collapsed) > .page-search {
+    margin-inline-start: 0;
+  }
+
+  .page-toolbar--stacked:not(.is-collapsed) > .page-search {
+    max-width: none;
+  }
+
+  /* DER ANGEDOCKTE TITEL beantwortet in der scrollenden Architektur das „wo bin
+   * ich", das der weggewanderte Large Title nicht mehr beantwortet. Er erscheint
+   * mit derselben Schwelle wie die Trennlinie darunter.
+   *
+   * `flex: 1 1 0` IST DIE BEDINGUNG, UNTER DER ER UNGEFÄHRLICH IST: mit
+   * Basis 0 passt er in jede Zeile, wächst nur in den Platz, den die Aktionen
+   * übrig lassen (auf 375px gemessen 127px), und kann die Bar-Zeile damit nie
+   * umbrechen. Ein Umbruch wäre eine Höhenänderung, und die ist genau das, was
+   * das negative `top` oben vermeidet. Die Ellipse kürzt statt umzubrechen -
+   * dieselbe Antwort wie beim Large Title selbst. */
+  .page-toolbar--stacked.is-docked > .page-toolbar__dock-title {
+    display: block;
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    opacity: 1;
+  }
+
+  /* ER BLENDET EIN UND AUS statt zu springen (R17, Bewegung) - das Muster des
+   * Popover-Menues: `display` schaltet diskret, die Deckkraft laeuft in
+   * `--duration-xs`. Zwei Deklarationen, die Reihenfolge ist der Rueckfall:
+   * ohne `allow-discrete` verwirft der Browser die zweite und der Titel
+   * erscheint hart wie bisher. Kein Layout: er nimmt seinen Platz im selben
+   * Frame ein wie zuvor (`flex: 1 1 0`, die Zeile bricht nie um). */
+  .page-toolbar--stacked > .page-toolbar__dock-title {
+    opacity: 0;
+    transition: opacity var(--duration-xs) var(--ease-out);
+    transition:
+      opacity var(--duration-xs) var(--ease-out),
+      display var(--duration-xs) allow-discrete;
+  }
+
+  @starting-style {
+    .page-toolbar--stacked.is-docked > .page-toolbar__dock-title {
+      opacity: 0;
+    }
+  }
+
+  /* NIE EIN KOPF OHNE ORTSANGABE (R9 M9): laesst die Bar-Zeile dem Titel
+   * keine 88px, falten angedockt ihre Kontrollen ins Werkzeugmenue
+   * (`wireCollapsingHeader` markiert sie mit `data-dock-fold` und baut die
+   * Menue-Eintraege). Die Suche und das „..." bleiben stehen. Die Zeile
+   * behaelt ihre ausgeklappte Hoehe - eine niedrigere Bar-Zeile waere die
+   * Hoehenaenderung, gegen die das negative `top` oben gewaehlt ist. */
+  .page-toolbar--stacked.page-toolbar--dock-fold.is-docked > .page-toolbar__actions > [data-dock-fold] {
+    display: none;
+  }
+
+  .page-toolbar--stacked.page-toolbar--dock-fold.is-docked > .page-toolbar__actions {
+    min-block-size: var(--dock-fold-bar-h, auto);
+  }
+
+  /* Die Trennlinie erscheint erst, wenn die Leiste angedockt ist - am
+   * Scroll-Anfang steht der Large Title nahtlos auf dem Seitengrund.
+   * `--stacked` setzt der Helfer nur, wenn es überhaupt eine Lead-Zone gibt;
+   * ein einzeiliger Kopf behält seine Linie durchgehend. */
+  .page-toolbar--stacked:not(.is-docked) {
+    border-bottom-color: transparent;
+  }
+
+  /* GEDECKELTE ARCHITEKTUR (Budget, Kalender, Notizen, Kontakte): dort ist der
+   * Modul-Root `overflow: hidden` und eine innere Liste scrollt - der Kopf
+   * liegt ausserhalb des Scrollports und bewegt sich nie, ein negatives `top`
+   * bliebe wirkungslos. Hier klappt die Large-Title-Zeile beim Scrollen
+   * tatsächlich ein, und das ist genau hier gefahrlos: der Höhenwechsel
+   * verlängert nur den inneren Port, ohne dessen Scroll-Offset anzufassen (in
+   * der scrollenden Architektur wäre er die Quelle einer Oszillation).
+   *
+   * WAS KOLLABIERT, ENTSCHEIDET DER INHALT DES SLOTS - dieselbe Abgrenzung wie
+   * beim Kopf zwischen Bereich und Gruppe:
+   *   ZEITRAUM der Seite (Monat im Budget, Datum im Kalender) → bleibt stehen.
+   *     Er beantwortet beim Scrollen weiter „wo bin ich".
+   *   SUCHE (Kontakte) → klappt mit ein, genau wie sie in der scrollenden
+   *     Architektur aus dem Bild wandert (Apples `hidesSearchBarWhenScrolling`).
+   *     Nicht aber, solange sie den Fokus hat oder einen Wert trägt - eine
+   *     Suche, die einem beim Scrollen der eigenen Treffer unter den Händen
+   *     verschwindet, wäre der falsche Gehorsam gegenüber der Regel. */
+  .page-toolbar--capped.is-collapsed > .page-toolbar__title {
+    flex-basis: auto;
+  }
+
+  .page-toolbar--capped.is-collapsed
+    > .page-search.page-toolbar__center:not(:focus-within):not(:has(input:not(:placeholder-shown))) {
+    display: none;
+  }
+
+  /* KEINE `font-size`-TRANSITION AM TITEL (R16, Bewegung). Hier stand eine:
+   * sie animierte Layout - jeder Frame brach die Titelzeile neu um und schob
+   * den Port darunter, im klebenden Kopf, waehrend gescrollt wird. Ein
+   * `transform: scale()` an ihrer Stelle traegt nicht: der Platz der Zeile
+   * wechselt mit (`flex-basis` oben), der Titel liefe waehrend der Skalierung
+   * ueber seine Nachbarn. Der Groessenwechsel faellt deshalb in EINEN Frame. */
+
+  /* ... UND DER TITEL BLENDET IN SEINEN NEUEN SCHNITT (R17, Bewegung). Der
+   * Wechsel selbst bleibt ein Frame (Layout wird nicht animiert, siehe oben);
+   * weich wird er, weil der Titel an der neuen Stelle aus der Deckkraft 0
+   * kommt statt dort hart zu stehen - nur `opacity`, `--duration-xs`.
+   * Zwei gleiche Keyframes mit zwei Namen: der Namenswechsel startet die
+   * Blende in beide Richtungen neu. Den Rueckweg traegt `was-collapsed`
+   * (gesetzt von wireCollapsingHeader beim ersten Einklappen) - ohne den
+   * Merker blendete jeder Seitenaufbau seinen Titel ein, sobald die Messung
+   * `--capped` setzt. Im Budget ist der Titel eingeklappt aus dem Bild
+   * (`--period`, unten); dort blendet nur die Rueckkehr. Unter reduzierter
+   * Bewegung nimmt reset.css die Dauer auf 0s. */
+  .page-toolbar--capped.is-collapsed > .page-toolbar__title {
+    animation: page-title-settle var(--duration-xs) var(--ease-out);
+  }
+
+  .page-toolbar--capped.was-collapsed:not(.is-collapsed) > .page-toolbar__title {
+    animation: page-title-settle-back var(--duration-xs) var(--ease-out);
+  }
+}
+
+/* ZEITRAUM-WISCH (utils/period-swipe.ts; Kalender, Budget). Hier und nicht im
+ * Stylesheet eines Moduls: der Baustein ist geteilt, die Modul-Stylesheets
+ * laden einzeln.
+ *
+ * Der neue Zeitraum gleitet von der Seite herein, aus der ihn der Finger
+ * geholt hat - kurz und ohne Ueberschwingen: er antwortet auf eine Geste,
+ * er fuehrt keine vor. Die Seite ist LOGISCH (Leserichtung), in `ar`/`fa`
+ * gespiegelt. Unter reduzierter Bewegung setzt period-swipe.js die Klasse gar
+ * nicht erst; die Regel unten ist das Netz dafuer. */
+.period-swipe-in--next,
+.period-swipe-in--prev {
+  animation: period-swipe-in var(--duration-md) var(--ease-out);
+}
+
+.period-swipe-in--next { --period-swipe-from: var(--space-8); }
+.period-swipe-in--prev { --period-swipe-from: calc(-1 * var(--space-8)); }
+
+[dir="rtl"] .period-swipe-in--next { --period-swipe-from: calc(-1 * var(--space-8)); }
+[dir="rtl"] .period-swipe-in--prev { --period-swipe-from: var(--space-8); }
+
+@keyframes period-swipe-in {
+  from {
+    transform: translateX(var(--period-swipe-from));
+    opacity: 0.4;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .period-swipe-in--next,
+  .period-swipe-in--prev {
+    animation: none;
+  }
+}
+
+/* Reduzierte Bewegung (R21, D2): kein Zug, kein Versatz - der neue Zeitraum
+ * blendet ein, statt hart zu schneiden. Dieselbe Start-Deckkraft wie oben. */
+.period-swipe-in--fade {
+  animation: period-swipe-fade var(--duration-sm) var(--ease-out);
+}
+
+@keyframes period-swipe-fade {
+  from {
+    opacity: 0.4;
+  }
+}
+
+/* ECHTES UMBLAETTERN (R21, D2): waehrend der Geste steht der vorgeladene
+ * Nachbarzeitraum (`.period-swipe-ghost`) neben dem Panel und zieht mit. Er
+ * liegt absolut im Traeger, deckungsgleich mit dem Panel (Lage und Groesse
+ * setzt period-swipe.js), und nimmt keine Eingaben an. */
+.is-period-paging {
+  position: relative;
+  overflow: hidden;
+}
+
+.period-swipe-ghost {
+  position: absolute;
+  pointer-events: none;
+}
+
+/* GEPARKT (R21 S8, parkPeriodGhost): der Nachbar steht schon vor der Geste im
+ * Traeger, unsichtbar. Nach dem Ausrichten ruht sein Teilbaum
+ * (`content-visibility: hidden`): das Layout bleibt erhalten, und die
+ * Stilrunden der Seite (ein Dialog, ein Toast) rechnen ihn nicht mit. Die
+ * Geste nimmt beide Klassen ab und deckt ihn nur noch auf. */
+.period-swipe-ghost--parked {
+  visibility: hidden;
+}
+
+.period-swipe-ghost--rest {
+  content-visibility: hidden;
+}
+
+@keyframes page-title-settle {
+  from { opacity: 0; }
+}
+
+@keyframes page-title-settle-back {
+  from { opacity: 0; }
+}
+
+/* EIN KOPF MIT ZEITRAUM KLAPPT DIE TITELZEILE GANZ EIN (Kalender-Critique
+ * 2026-09-24, P1; Budget-Critique 2026-09-25; DESIGN.md, Die Chrome-Regel).
+ *
+ * `--period` traegt ein Kopf, dessen Center-Slot den Zeitraum der Seite fuehrt
+ * (Kalender: Tag/Woche/Monat, Budget: Monat). Dort beantwortet der Zeitraum
+ * mit Vor/Zurueck beim Scrollen weiter „wo bin ich", die Tab-Leiste darunter
+ * den Modulnamen - der Large Title hat eingeklappt nichts mehr zu sagen, was
+ * nicht schon dasteht. Fiel er nur auf den Inline-Schnitt, blieb er auf seiner
+ * eigenen Zeile, weil der Zeitraum mobil die ganze Zeile fuellt.
+ *
+ * Eingeklappt verlaesst der Titel deshalb das Bild, nicht den Baum: das <h1>
+ * bleibt die Seitenueberschrift fuer Screenreader, geclippt wie `.sr-only`.
+ * Das Siegel geht mit. Koepfe ohne Zeitraum (Notizen, Kontakte) behalten den
+ * Inline-Schnitt - bei ihnen verankert nichts anderes die Seite.
+ *
+ * WAS DAS HEUTE SPART (gemessen 390x844, R17 Schritt 5 - hier standen
+ * "5-14px" und "Budget 170 -> 156px" aus der Zeit der drei Kopfzeilen):
+ * - Kalender: die Regel allein sparte seit R17 Z1 NICHTS (117 -> 117px) - die
+ *   Werkzeuge stehen dort in der Titelzeile und hielten sie offen. Erst
+ *   calendar.css holt eingeklappt den Stepper in diese Zeile: 117 -> 65px.
+ * - Budget: seit R19 greift sie wieder. Der Stepper teilt die Titelzeile
+ *   (`--period-inline`, unten); eingeklappt geht der Titel, und die Reiter
+ *   ruecken in die Zeile des Zeitraums: 117 -> 65px (390px). */
+@media (max-width: 1023px) {
+  .page-toolbar--period.page-toolbar--capped.is-collapsed > .page-toolbar__title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .page-toolbar--period.page-toolbar--capped.is-collapsed > .module-seal--head {
+    display: none;
+  }
+}
+
+/* DIE FALTZEILE (R17 K1, Re-Critique 2026-09-28 A4 P2-4 / A8 P3-2).
+ *
+ * Unter der Kuechen-Leiste traegt der Kopf von Rezepte und Vorrat mobil nur
+ * Werkzeuge - Lupe, "..." -, und kostete dafuer 65px ueber der Liste.
+ * `wireCollapsingHeader` (utils/collapsing-header.ts) erkennt eine solche Zeile
+ * (`--fold-row`: Gruppen-Variante, einzeilig, ohne Titel) und haengt sie an
+ * dieselbe Schwelle und Klasse wie den Kopf der gedeckelten Module: angedockt
+ * (`is-collapsed`) gibt sie ihre Hoehe frei, zurueck oben kommt sie wieder.
+ * Seit R17 Schritt 5 falten auch Mahlzeiten (Wochenstepper) und Einkauf
+ * (Listen-Kapseln): ihr Kopf stand in jedem Scrollstand bei 121px, der des
+ * Vorrats daneben bei 56 (gemessen 390x844: Port 723 -> 787px).
+ *
+ * WIE SIE FALTET: nicht ueber ihre Hoehe. Eine Hoehe, die nach `auto`
+ * zurueckgleiten soll, braucht `interpolate-size`, und das kann Safari nicht -
+ * auf dem iPhone waere es ein Sprung. Stattdessen bleibt die Box gleich
+ * gross: der negative Rand unten zieht die Liste um die gemessene Hoehe
+ * (`--fold-row-h`, ohne die Linie) nach oben, und dieselbe Strecke schiebt
+ * die Zeile hinter die Leiste, wo die Seite (overflow hidden) sie abschneidet.
+ * Beides sind Laengen und gleiten ueberall. Uebrig bleibt ihre Linie, genau
+ * unter der Leiste - die Kante des angedockten Kopfes. Der ResizeObserver des
+ * Kopfes sieht keinen Groessenwechsel, also auch keine neue Messung.
+ *
+ * WANN SIE STEHEN BLEIBT: mit Fokus darin (wer per Tab hineinkommt, bekommt
+ * die Zeile zurueck), mit einem Suchbegriff und mit offenem Werkzeugmenue -
+ * dieselben Ausnahmen wie die Suche der gedeckelten Koepfe oben. Unter dem
+ * Popover-Polyfill traegt reset.css den Zwilling an `.\:popover-open`. */
+@media (max-width: 1023px) {
+  /* Der Rand springt (EIN Layout); die Liste darunter gleitet per FLIP aus
+   * ihrer alten Lage nach (wireCollapsingHeader, R20) - vorher lief hier der
+   * Rand selbst 250 ms und legte die Liste in jedem Frame neu (CLS 0,06).
+   * Die Zeile selbst gleitet per `translate` hinter die Leiste, gleich lang
+   * wie das FLIP darunter. */
+  .page-toolbar--fold-row {
+    transition: translate var(--duration-md) var(--ease-out);
+  }
+
+  .page-toolbar--fold-row > * {
+    transition: opacity var(--duration-md) var(--ease-out);
+  }
+
+  .page-toolbar--fold-row.is-collapsed:not(:focus-within):not(:has(input:not(:placeholder-shown))):not(:has(:popover-open)) {
+    margin-block-end: calc(-1 * var(--fold-row-h, 0px));
+    translate: 0 calc(-1 * var(--fold-row-h, 0px));
+    pointer-events: none;
+  }
+
+  /* Die Blende gehoert dem Inhalt, nicht der Zeile: deren Linie bleibt.
+   * DIE KINDER BEIM NAMEN, NICHT `> *` (Critique R21 S8): ein Universalselektor
+   * hinter `:has()` machte die gemeinsame `:has()`-Invalidierung zum ganzen
+   * Teilbaum (siehe `.page-search__input::placeholder` unten). Die Faltzeile
+   * traegt die Slots der Werkzeugzeile (gemessen Rezepte, Vorrat, Mahlzeiten,
+   * Einkauf: __center + __actions). */
+  .page-toolbar--fold-row.is-collapsed:not(:focus-within):not(:has(input:not(:placeholder-shown))):not(:has(:popover-open)) > :is(.page-toolbar__center, .page-toolbar__actions, .page-toolbar__tools) {
+    opacity: 0;
+  }
+}
+
+/* Reduzierte Bewegung: die Zeile springt (kein Gleiten), ihr Inhalt blendet
+ * (`--motion-fade` in reset.css) - zurueck oben kommt er weich, statt hart
+ * dazustehen (R20). */
+@media (max-width: 1023px) and (prefers-reduced-motion: reduce) {
+  .page-toolbar--fold-row {
+    transition: none;
+  }
+
+  .page-toolbar--fold-row > * {
+    transition: opacity var(--duration-sm) var(--ease-out);
+  }
+}
+
+/* Mobil liegen Titel, Zeitraum und Bar-Zeile mit halbem Zeilenabstand
+ * uebereinander: Zeitraum und Tab-Leiste bringen ihre Luft in 48px-
+ * Trefferflaechen mit, der Large Title in seiner Zeilenhoehe. Selektorform der
+ * Large-Title-Regel oben plus die Modifier-Klasse - mit blossem
+ * `.page-toolbar--period` verlor der Wert still gegen 0,3,0.
+ *
+ * DIESELBE LUFT FUER JEDE BAR-ZEILE (R24, Critique G0 P2-3). Die Regel galt
+ * nur den Zeitraum-Koepfen; die Reiter-Koepfe (Belohnungen, Haushaltshilfe,
+ * Schichtplan) bekamen den vollen Zeilenabstand der Large-Title-Regel - ihre
+ * Reiter standen bei 390px auf y64 statt y60, der Kopf mass 121 statt 117px,
+ * und beim Wechsel Budget -> Belohnungen sprang die Leiste um 4px. Die
+ * Begruendung oben gilt fuer die Reiter genauso (48px-Ziele bringen ihre Luft
+ * mit), also gilt die Regel jedem Kopf mit Bar-Zeile: EINE Kopfhoehe mobil. */
+@media (max-width: 767px) {
+  .page-toolbar.page-toolbar--period:not(.page-toolbar--in-group):has(> .page-toolbar__title),
+  .page-toolbar:not(.page-toolbar--in-group):has(> .page-toolbar__title):has(> .page-toolbar__bar) {
+    row-gap: var(--space-1);
+  }
+}
+
+/* DER ZEITRAUM STEHT IN DER TITELZEILE (R16, Critique 2026-10-05 P1 mobil).
+ *
+ * `--period-inline` traegt ein Kopf, dessen Zeile 2 schon die Sub-Tabs fuehrt
+ * und der dazu einen Zeitraum blaettert (Budget). Bis R16 war das die benannte
+ * Ausnahme mit DREI Kopfzeilen (162px bei 390px): Titel, Stepper, Tab-Leiste -
+ * und auf vier von sieben Reitern trug die Stepperzeile nur eine
+ * Bildunterschrift. Jetzt teilen sich Titel und Zeitraum Zeile 1: der Titel
+ * gibt nach (Basis 0, Ellipse), der Stepper steht am Zeilenende und gibt nie
+ * nach. Der Kopf misst damit auf JEDEM Reiter dasselbe, ob der Slot einen
+ * Stepper oder die Notiz traegt (Budget 162 -> 117px).
+ *
+ * DER RUECKSPRUNG LIEGT HIER AUF DEM WERT (R16 Schritt 2b). Zuerst stand er per
+ * `order` links vom Stepper und nahm sich den Platz vom Titel: solange
+ * "Aktuell" stand, war "Budget" aus dem Bild. Jetzt ist der Wert selbst das
+ * Ziel: der Reset-Knopf (utils/period-stepper.ts, `.period-stepper__reset`)
+ * liegt durchsichtig ueber dem Monatslabel, ein Tipp darauf springt zum
+ * laufenden Zeitraum. Er bleibt ein Knopf mit seinem Namen ("Aktuell") an
+ * seiner Stelle in der Tab-Folge - hinter dem Weiter-Pfeil -, und sein
+ * Fokusring umschliesst das Label. Dass man NEBEN dem laufenden Zeitraum
+ * steht, sagt der Wert im Modulton (`.period-stepper__value--away`). Kein
+ * Pfeil bewegt sich, und der Titel bleibt stehen.
+ *
+ * EINGEKLAPPT GEHT DER TITEL (R19, bis dahin blieb er stehen und hielt Zeile 1
+ * offen): die Reiter ruecken in die Zeile des Zeitraums - Regel am Ende dieses
+ * Blocks. Bis 1023px, seit R19 auch auf dem Tablet (834px: 174 -> 129px).
+ *
+ * STEHT DER TITEL NEBEN DEM ZEITRAUM NICHT GANZ, steht der Zeitraum in einer
+ * eigenen Zeile unter dem Titel (#2440, #2443, nach Messung: budget.css). */
+@media (max-width: 1023px) {
+  .page-toolbar.page-toolbar--period-inline:not(.page-toolbar--in-group) > .page-toolbar__title {
+    flex: 1 1 0;
+    min-width: 0;
+    /* Die Zeile ist eine Zeile: ein langer Titel (es „Recogida de basura")
+     * kuerzt mit Ellipse, er bricht nicht um - sonst wuechse der Kopf mit der
+     * Sprache. */
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .page-toolbar.page-toolbar--period-inline.page-toolbar--wrap:not(.page-toolbar--in-group) > .page-toolbar__center {
+    flex: 0 0 auto;
+    min-width: 0;
+    margin-inline: auto 0;
+    gap: 0;
+  }
+
+  .page-toolbar--period-inline > .page-toolbar__center {
+    position: relative;
+  }
+
+  .page-toolbar--period-inline > .page-toolbar__center > .period-stepper__reset.is-current {
+    display: none;
+  }
+
+  /* Zwischen den beiden Pfeilen (je ein volles Ziel breit), ueber dem Wert. */
+  .page-toolbar--period-inline > .page-toolbar__center > .period-stepper__reset {
+    position: absolute;
+    inset-block: 0;
+    inset-inline: var(--target-base);
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+    overflow: hidden;
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+    color: transparent;
+  }
+
+  .page-toolbar--period-inline > .page-toolbar__center > .period-stepper__value--away {
+    color: var(--module-accent);
+  }
+
+  /* EINGEKLAPPT IST DER KOPF EINE ZEILE (R19, Critique 2026-10-16 P2): die
+   * Reiter ruecken in die Zeile des Zeitraums, der Titel verlaesst das Bild
+   * (nicht den Baum; die Regel `--period ... is-collapsed` oben), das Siegel
+   * geht mit. Der Stepper bleibt am Zeilenende stehen, wo er ausgeklappt
+   * stand - er wandert nur hoch -, und die Leiste nimmt den Rest und scrollt
+   * (der aktive Reiter bleibt im Bild, wireTablist). Bis R19 blieb der Titel
+   * stehen und der Kopf mass in jedem Zustand 117px (390px): Zeile 1 Titel +
+   * Monat, Zeile 2 die sieben Reiter. Reiter ohne Zeitraum geben ihre Notiz
+   * dafuer ab (budget.css). */
+  .page-toolbar.page-toolbar--period-inline.page-toolbar--capped.is-collapsed > .page-toolbar__bar {
+    flex: 1 1 0;
+    order: 2;
+  }
+
+  .page-toolbar.page-toolbar--period-inline.page-toolbar--capped.is-collapsed > .page-toolbar__center {
+    order: 3;
+  }
+}
+
+/* EINE TITELLAGE IN JEDEM MODUL (D8, Critique 2026-10-16). Unter 768px ist
+ * die Zeile des Titels mindestens ein Ziel hoch, und der Titel steht darin
+ * mittig. Ohne das richtete sich seine Lage nach den Nachbarn: neben den
+ * 48px-Knoepfen der Titelzeile stand die Schrift 3px tiefer als allein
+ * (y 11 gegen 8), und beim Modulwechsel sprang der Large Title.
+ * `align-content` zentriert im Block, die Ellipse der Basisregel bleibt.
+ * NUR UNTER 768px, gemessen: ab dort steht neben dem Titel nichts (ausser
+ * im Kalender), und die Mindesthoehe kostete jeden Kopf 7px (122 -> 129). */
+@media (max-width: 767px) {
+  .page-toolbar:not(.page-toolbar--in-group) > .page-toolbar__title {
+    min-block-size: var(--target-base);
+    align-content: center;
+  }
+}
+
+/* WERKZEUGE IN DER TITELZEILE (R16, Critique 2026-10-05 P1 mobil; DESIGN.md,
+ * Kopfregel mobil 1a).
+ *
+ * Traegt die Werkzeugzeile eines Kopfs hoechstens ZWEI Icon-Knoepfe (Such-Icon,
+ * „...") und weder Segment noch Stepper noch Tab-Leiste, ist sie keine Zeile
+ * wert: Kontakte, Geburtstage, Entsorgung und die Einstellungen zahlten 48 bis
+ * 57px fuer ein bis zwei Icons am linken Rand. `--title-tools` stellt sie ans
+ * Ende der Titelzeile (114 -> 65px). Der Titel gibt nach (Basis 0, Ellipse),
+ * die Knoepfe nie - sie haben kein Label zum Anschneiden.
+ *
+ * DER KOPF IST DAMIT EINZEILIG: keine Lead-Zone, nichts dockt an oder klappt
+ * ein, Hoehe und Klebekante sind in jedem Scrollstand dieselben, und die
+ * Linie steht durchgehend (wie in den Kuechen-Koepfen). R11 hatte die
+ * Werkzeuge aus genau dieser Zeile genommen, weil sie angedockt „mit dem
+ * Titel aus dem Bild gewandert" waeren - das galt fuer einen Kopf, dessen
+ * Titelzeile wegscrollt. Dieser hier hat nur die eine und behaelt sie.
+ *
+ * DIE OFFENE SUCHE NIMMT DIE ZEILE: mit Fokus oder Begriff ist sie das, was
+ * der Nutzer gerade tut. Der Titel verlaesst dafuer das Bild (nicht den
+ * Baum); das Siegel bleibt als Ortsangabe.
+ *
+ * Die Klasse ist markiert, nicht geraten, und `test:mobile-chrome` laesst sie
+ * nur in einem Kopf durch, der keine Bar-Zeile, keine Tab-Leiste und kein
+ * Segment traegt. */
+@media (max-width: 1023px) {
+  .page-toolbar.page-toolbar--title-tools:not(.page-toolbar--in-group) > .page-toolbar__title {
+    flex: 1 1 0;
+    min-width: 0;
+    /* Die Zeile ist eine Zeile: ein langer Titel (es „Recogida de basura")
+     * kuerzt mit Ellipse, er bricht nicht um - sonst wuechse der Kopf mit der
+     * Sprache. */
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .page-toolbar.page-toolbar--title-tools:not(.page-toolbar--in-group) > .page-toolbar__center {
+    order: 0;
+  }
+
+  .page-toolbar.page-toolbar--title-tools:not(.page-toolbar--in-group) > .page-search:is(:focus-within, :has(input:not(:placeholder-shown))) {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: none;
+  }
+
+  .page-toolbar.page-toolbar--title-tools:not(.page-toolbar--in-group):has(> .page-search:focus-within) > .page-toolbar__title,
+  .page-toolbar.page-toolbar--title-tools:not(.page-toolbar--in-group):has(> .page-search input:not(:placeholder-shown)) > .page-toolbar__title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .page-toolbar.page-toolbar--title-tools:not(.page-toolbar--in-group) > .page-toolbar__actions {
+    flex: 0 0 auto;
+  }
+}
+
+/* LUPE UND WERKZEUG FALTEN UNTER 390px INS "..." (#2443, DESIGN.md Kopfregel mobil,
+ * Regel 4, Ulas 2026-11-01). Zwei Knoepfe lassen dem Large Title Breite minus 172:
+ * bei 360px 188px, "Geburtstage" braucht in SF 195, und in Roboto stehen uk 256,
+ * ru 231, hu 220 gekuerzt. Der Kopf bleibt einzeilig und der Titel gross, also
+ * steht unter 390px EIN Knopf (Breite minus 120), wo noetig entsteht das "..."
+ * neu (`pageToolsMenuHtml({ foldSearch })`). Die Geburtstage, Notizen und
+ * Dokumente brauchen es, Kontakte und Inventar nicht (alle Sprachen gemessen).
+ *
+ * Eine Abfrage an der Seitenwurzel, kein Viewport-Breakpoint (tokens.css 11c,
+ * Vorlage #2425 in tasks.css). `.app-page--list-detail` traegt schon einen Namen,
+ * deshalb zwei.
+ *
+ * DIE SUCHE GEHT AUS DEM BILD, NICHT AUS DEM BAUM: der Menue-Eintrag oeffnet sie
+ * per Fokus, und die Tastatur erreicht sie weiter. Offen oder mit Begriff steht
+ * sie wie immer im Kopf (ein Suchbegriff bleibt sichtbar). Nimmt die Shell den
+ * Verwaltungsweg weg (`data-module-readonly`), bleibt die Lupe stehen. */
+.app-page--fold-head {
+  container: page-head / inline-size;
+}
+
+.app-page--list-detail.app-page--fold-head {
+  container-name: module-surface page-head;
+}
+
+/* Zwei Klassen, nicht eine: `.btn` setzt `display: inline-flex` und steht in einer
+ * spaeter geladenen Datei, bei gleicher Spezifitaet gewann es und beide Knoepfe
+ * standen (Sonde 360px, #2443). */
+.page-tools-btn.page-tools-btn--fold-only,
+.popover-menu__item[data-fold-search] {
+  display: none;
+}
+
+@container page-head (width < 390px) {
+  html:not([data-module-readonly]) .page-toolbar.page-toolbar--fold-search:not(.page-toolbar--in-group):has([data-fold-search]) > .page-search:not(:focus-within):not(.is-filled):not(:has(input:not(:placeholder-shown))) {
+    position: absolute;
+    flex: none;
+    width: 1px;
+    min-width: 0;
+    height: 1px;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .page-tools-btn.page-tools-btn--wide-only {
+    display: none;
+  }
+
+  .page-tools-btn.page-tools-btn--fold-only {
+    display: inline-flex;
+  }
+
+  html:not([data-module-readonly]) .popover-menu__item[data-fold-search] {
+    display: flex;
+  }
+}
+
+/* AUF DEM TABLET GIBT DIE SUCHE NACH, NICHT DER TITEL (Re-Kritik 2026-10-17).
+ * Mit Basis 0 teilte sich der Titel die Zeile mit dem Suchfeld: bei 834px
+ * stand "Aufgab..." (150 > 141px) und "Geburtsta..." neben einem 386px breiten
+ * Feld. Ab 768px traegt die Zeile beides; der Titel nimmt seine Breite, das
+ * Feld den Rest (und faellt unter seiner Mindestbreite in die Icon-Form,
+ * utils/page-search.ts). Die Kappe bei der halben Zeile laesst einen sehr
+ * langen Titel einer anderen Sprache weiter kuerzen statt das Feld zu
+ * verdraengen. Auf dem Telefon bleibt die Basis 0 - dort steht die Suche als
+ * Icon, und der Titel braucht die ganze Zeile. */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .page-toolbar.page-toolbar--title-tools:not(.page-toolbar--in-group) > .page-toolbar__title {
+    flex: 0 0 auto;
+    max-inline-size: 50%;
+  }
+}
+
+/* DIE REITER IN DER TITELZEILE (R19, Critique 2026-10-16 P2 mobil) - AB 768px.
+ * Schichtplan, Belohnungen und Haushaltshilfe trugen unter 1024px zwei
+ * Kopfzeilen: den Large Title und darunter ihre Reiter - 118-130px bei 834px.
+ * `--tabs-title` stellt die Leiste dort in die Titelzeile, wie iOS ein Segment
+ * als Titel der Navigationsleiste fuehrt: Large Title und Reiter nebeneinander;
+ * der Titel gibt nach (Ellipse), die Leiste scrollt, wenn sie nicht passt
+ * (Werkzeugzeilen-Regel 2).
+ *
+ * UNTER 768px NENNT DER KOPF WIEDER DEN ORT (Critique R21, D7; a2 P2). Bis
+ * dahin wich dort der Titel samt Siegel aus dem Bild, und die drei Module
+ * zeigten nur ihre Reiter - "Besuche | Arbeiten | Berichte" sagt nicht, dass
+ * man in der Haushaltshilfe steht, und die Kapsel markierte "Mehr". Dort gilt
+ * jetzt der Kopf aller Module mit Reitern (Budget): Siegel und Name in der
+ * Titelzeile, die Reiter als Bar-Zeile darunter, und beim Scrollen klappt der
+ * Large Title ein wie ueberall (wireCollapsingHeader). Am Desktop (ab 1024px)
+ * bleibt die Bar-Zeile ohnehin eine eigene Zeile unter dem Inline-Titel. */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .page-toolbar.page-toolbar--tabs-title:not(.page-toolbar--in-group) > .page-toolbar__title {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Die Leiste ist so hoch wie ihre Reiter: die feste Leistenhoehe der
+   * eigenen Zeile (--sub-tabs-height, Haushaltshilfe) haette die Titelzeile
+   * um 8px gestreckt. */
+  .page-toolbar.page-toolbar--tabs-title:not(.page-toolbar--in-group) > .page-toolbar__bar {
+    flex: 1 1 0;
+    block-size: auto;
+  }
+}
+
+@media (max-width: 1023px) {
+  .page-toolbar.page-toolbar--tabs-title:not(.page-toolbar--in-group) > .page-toolbar__actions:empty {
+    display: none;
+  }
+}
+
+/* ANGEDOCKT NENNT DIE REITER-ZEILE DEN ORT, IN DER HOEHE DER LEISTE (R21 S7,
+ * Leitlinie Ulas "mobil mehr Platz fuer Inhalt").
+ *
+ * Unter 768px stehen die drei Koepfe zweizeilig (121-129px); beim Scrollen
+ * wanderte der Large Title weg, und uebrig blieb die Reiter-Zeile - 65px bei
+ * Belohnungen, 73px bei der Haushaltshilfe (ihre Leiste trug die feste
+ * Kuechenhoehe von 56px um 48px-Reiter), und in beiden kein Wort, wo man ist.
+ * Jetzt:
+ * - die Leiste ist so hoch wie ihre Reiter, wie zwischen 768 und 1023px
+ *   (angedockt 73 -> 65px);
+ * - angedockt (`--dock-tabs`, wireCollapsingHeader) steht der Inline-Titel
+ *   vorn in der Zeile, hoechstens 45 % breit, mit Ellipse; die Leiste nimmt
+ *   den Rest und scrollt, wenn ihre Reiter nicht mehr passen - der gewaehlte
+ *   bleibt im Bild. Die Zeile bricht nie um: `flex-basis: 0` an der Leiste,
+ *   sonst begaenne der Titel eine eigene Zeile und das negative `top` stimmte
+ *   nicht mehr. */
+@media (max-width: 767px) {
+  .page-toolbar.page-toolbar--tabs-title:not(.page-toolbar--in-group) > .page-toolbar__bar {
+    block-size: auto;
+  }
+
+  .page-toolbar--tabs-title.page-toolbar--dock-tabs.is-docked > .page-toolbar__dock-title {
+    flex: 0 1 auto;
+    max-inline-size: 45%;
+  }
+
+  .page-toolbar--tabs-title.page-toolbar--dock-tabs.is-docked:has(> .page-toolbar__dock-title) > [role="tablist"] {
+    flex: 1 1 0;
+    min-inline-size: 0;
+  }
+}
+
+/* --------------------------------------------------------
+ * KOMPAKTE HÖHENKLASSE: der Kopf trägt EINE Zeile.
+ *
+ * DIE CHROME-REGEL (DESIGN.md): über dem Inhalt stehen der Kopf und höchstens
+ * eine Bedienzeile. In der kompakten Höhe ist das keine Empfehlung mehr,
+ * sondern die Bedingung, unter der überhaupt Inhalt zu sehen ist.
+ *
+ * Der Large Title kostet eine eigene Zeile, und die ist ein Luxus der Höhe,
+ * nicht der Breite. Wo sie fehlt, frisst der Kopf den Inhalt: auf 640x400 -
+ * ein 1280x800-Laptop bei 200 % Browserzoom, und damit WCAG 1.4.4 - misst der
+ * Scrollport von /tasks 231px, während Kopf und Filterreihe zusammen 296px
+ * belegen. Die erste Aufgabe stand bei y=334 und war nie zu sehen, ohne dass
+ * ein einziges Pixel Inhalt daran schuld gewesen wäre.
+ *
+ * Dieselbe Lage kennt die Plattform: in der kompakten Höhenklasse (iPhone
+ * quer) zeigt iOS keinen Large Title, sondern führt den Titel inline. Die
+ * Grenze steht bei 500px (--bp-short, tokens.css §11c), weil darunter keine
+ * der vier Viewport-Breiten mehr genug Höhe für Kopf plus zwei Inhaltszeilen
+ * hat.
+ *
+ * DER LARGE TITLE ALLEIN REICHTE NICHT, und das war der Messfehler dieser
+ * Stelle bis 2026-08-10: sein Wegfall spart 35px, gemessen wurden aber 162px
+ * Kopf. Den Rest trugen zwei Umbrüche, die aus der BREITE stammen -
+ * `.page-toolbar--wrap` gibt dem Center-Slot unter 768px eine eigene Zeile,
+ * und die Aktionen rutschen auf eine dritte. Beide sind auf einem 375px
+ * breiten Telefon richtig und auf einem 640px breiten Fenster falsch, weil
+ * dort die Breite reicht und die Höhe fehlt. Die Höhenachse nimmt sie deshalb
+ * zurück: nowrap, und der Kopf steht in einer Zeile.
+ *
+ * WELCHE GRÖSSE der Titel dann trägt, steht in typography.css bei der
+ * Canonical-Page-Head-Rolle - hier steht nur der Umbruch. Der angedockte
+ * Titel wird damit gegenstandslos: ohne eigene Zeile gibt es keine Lead-Zone,
+ * `lead` fällt auf 0, und die Shell legt ihn gar nicht erst an.
+ * -------------------------------------------------------- */
+@media (max-width: 1023px) and (max-height: 499px) {
+  .page-toolbar:not(.page-toolbar--in-group) > .page-toolbar__title {
+    flex-basis: auto;
+  }
+
+  /* Kein Large Title, also auch kein Large-Title-Siegel: beide fallen auf den
+   * Inline-Rang zurueck (dieselbe Paarung wie in typography.css). */
+  .page-toolbar:not(.page-toolbar--in-group):has(> .page-toolbar__title) {
+    --seal-head-size: var(--space-6);
+    --seal-head-icon: var(--icon-md);
+  }
+
+  /* Die Zeilen-Rücknahme gilt in JEDER Breite unter der Desktop-Grenze, auch
+   * unter 768px: ein 375x375-Fenster (Telefon quer, 200 % Zoom) hat dieselbe
+   * Not wie ein 640x400-Fenster.
+   *
+   * DIE SELEKTORFORM IST DIE DER REGEL, DIE SIE ZURÜCKNIMMT, und das ist keine
+   * Kosmetik: die Large-Title-Regel oben trägt `:not()` plus `:has()` und
+   * damit Spezifität 0,3,0. Ein schlichtes `.page-toolbar` (0,1,0) verlor
+   * gegen sie lautlos - gemessen blieb `flex-wrap: wrap` auf allen zehn
+   * Köpfen stehen, und der Kalender baute weiter vier Zeilen. */
+  .page-toolbar:not(.page-toolbar--in-group) {
+    flex-wrap: nowrap;
+  }
+
+  /* Eigene Regel: ein `:has()` in einer Selektorliste verwirft ohne
+   * `:has()`-Unterstuetzung die ganze Liste (F4.2). */
+  .page-toolbar:not(.page-toolbar--in-group):has(> .page-toolbar__title) {
+    flex-wrap: nowrap;
+  }
+
+  /* Ein Kopf bricht nicht um, weil er darf, sondern weil ein Slot eine ganze
+   * Zeile beansprucht: `.page-toolbar--wrap` gibt dem Center-Slot unter 768px
+   * `flex-basis: 100%`, und die Large-Title-Regel tut dasselbe mit dem Titel.
+   * `flex-wrap` ist die Erlaubnis, die Basis der Grund - beide gehoeren
+   * zurueckgenommen.
+   *
+   * DIE ARBEITSTEILUNG IST GEMESSEN, nicht vermutet (Gegenprobe zu Sonde 15,
+   * je Regel einzeln zurueckgedreht): die Icon-Form der Suche traegt die
+   * Module MIT Suche (Aufgaben, Dokumente, Notizen, Kontakte, Geburtstage,
+   * 163 → 63px), das `nowrap` oben traegt die mit Zeitraum-Navigation
+   * (Kalender 161 → 61, Budget 157 → 57), und das Leisten-Padding je 8px.
+   * Keine der drei allein reicht - wer eine davon fuer entbehrlich haelt,
+   * dreht sie zurueck und misst nach. */
+  .page-toolbar:not(.page-toolbar--in-group) > .page-toolbar__center,
+  .page-toolbar--wrap:not(.page-toolbar--in-group) > .page-toolbar__center {
+    flex-basis: auto;
+    order: 0;
+  }
+
+  /* Die Tab-Leiste im Kopf (Gesundheit, Belohnungen, Haushaltshilfe) IST die
+   * eine erlaubte Bedienzeile - sie behält ihre eigene Zeile, nur der Titel
+   * gibt seine ab. Ohne diese Zeile zöge `nowrap` sie neben den Titel und
+   * beide würden sich die Breite streitig machen. */
+  .page-toolbar:not(.page-toolbar--in-group):has(> .page-toolbar__title):has(> [role="tablist"]) {
+    flex-wrap: wrap;
+  }
+
+}
+
+/* --------------------------------------------------------
+ * DIE SUCHE WECHSELT IN IHRE ICON-FORM, WO DER PLATZ FEHLT
+ *
+ * Zwei Groessenklassen haben denselben Mangel und deshalb dieselbe Antwort:
+ * das TELEFON (<=640px, zu schmal fuer Feld plus Aktionen in einer Zeile) und
+ * die KOMPAKTE HOEHE (<=1023x499, zu niedrig fuer eine dritte Kopfzeile).
+ * Bis 2026-08-10 galt die Regel nur fuer die zweite - und damit ausgerechnet
+ * nicht dort, wo die App am haeufigsten benutzt wird. Gemessen auf 375x812:
+ * der Kopf von /tasks baute drei Zeilen (Titel 49, Suche 56, Aktionen 62) und
+ * stand mit der Filterreihe zusammen bei 341px, 42 % des Geraets, bevor die
+ * erste Aufgabe kam. Die Chrome-Regel (DESIGN.md) laesst ueber dem Inhalt den
+ * Kopf und HOECHSTENS EINE Bedienzeile; die Suche in ihrer Icon-Form gibt eine
+ * der drei Kopfzeilen zurueck.
+ *
+ * Die Media-Liste nennt beide Faelle EINMAL, statt den Block zu verdoppeln:
+ * eine zweite Kopie waere die zweite Handschrift derselben Regel.
+ *
+ * DIE GRENZE IST 768, NICHT 640 (Kopfregel mobil, 2026-09-26): die Regel
+ * gilt fuer jeden Modulkopf der kompakten Klasse unter --bp-tablet, und
+ * zwischen 640 und 767px stand das volle Feld neben Titel und Aktionen und
+ * brach den Kopf in eine dritte Zeile.
+ *
+ * UND SIE FRAGT NACH DEM KOPF, NICHT NACH DEM ELTERNTEIL. Hier stand
+ * `.page-toolbar > .page-search`: eine Suche in einem Wrapper-Slot
+ * (`div.page-toolbar__center` im Inventar) blieb damit ein 248px-Feld und
+ * baute die dritte Zeile (A6 P1-1). Der bevorzugte Weg bleibt, die Suche
+ * SELBST zum Slot zu machen (`renderPageSearch({ className: '...
+ * page-toolbar__center' })`); ein Wrapper, der nur die Suche traegt,
+ * schrumpft unten mit ihr.
+ *
+ * `.section-toolbar` ist derselbe Fall eine Ebene tiefer: der Kopf eines
+ * Abschnitts, der eine Suche NUR fuer diesen Abschnitt traegt (das Hauptbuch
+ * im Budget, R11 C6). Er ist kein Seitenkopf (kein Kleben, kein Large
+ * Title), aber sein Feld kostet mobil dieselbe Zeile - also dieselbe Form.
+ * -------------------------------------------------------- */
+@media (max-width: 767px), (max-width: 1023px) and (max-height: 499px) {
+  /* `.page-search--field` BLEIBT FELD (R19, Critique 2026-10-16): wo die
+   * Kopfzeile NUR die Suche traegt (Rezepte unter der Kuechen-Leiste), stand
+   * eine 65px-Zeile fuer eine Lupe. Dort fuellt das Feld die Zeile, wie die
+   * Suchleiste unter einem iOS-Titel - die Zeile gibt es ohnehin. */
+  /* Die Bauart ist die Label-Verlust-Regel: ein Bedienelement, dem der Platz
+   * ausgeht, wird zum Einstieg seiner Familie und behaelt --target-base. Kein
+   * neues Markup und kein JS - `.page-search` IST ein `<label for>`, ein Klick
+   * darauf fokussiert den Input, und `:focus-within` klappt das Feld wieder
+   * auf. Der Einstieg ist damit derselbe Knoten wie das Feld.
+   *
+   * Die Bedingung ist woertlich die der gedeckelten Architektur: eine Suche,
+   * die einem beim Scrollen der eigenen Treffer unter den Haenden
+   * verschwindet, waere der falsche Gehorsam gegenueber der Regel. Also nur
+   * ohne Fokus UND ohne Wert. */
+  .page-toolbar .page-search:not(.page-search--field):not(:focus-within):not(:has(input:not(:placeholder-shown))),
+  .section-toolbar .page-search:not(:focus-within):not(:has(input:not(:placeholder-shown))) {
+    flex: 0 0 auto;
+    width: var(--target-base);
+    max-width: var(--target-base);
+    /* min-width GEHOERT DAZU, und es zu vergessen sah aus wie ein Fehler
+     * anderswo: `.documents-toolbar__search` fuehrt `min-width: 180px`, und
+     * min-width schlaegt width. Das Icon stand danach mittig in einem 180px
+     * breiten unsichtbaren Feld - ein Knopf, der ohne Grund in der Zeile
+     * schwebt. Die Icon-Form ist ein QUADRAT, also nennt sie alle drei
+     * Breitenachsen. */
+    min-width: var(--target-base);
+    /* DIE EINE HAUT DER KOPF-ICON-KNOEPFE (D1, Critique 2026-10-16): Ring wie
+     * `.btn--secondary.btn--icon` - 1.5px in --color-border, rund, ohne Grund,
+     * das Zeichen im Akzent (Regel unten). Bis dahin stand die Lupe nackt
+     * neben beringtem Filter und „..." und las sich wie ein Rest. Der Ring
+     * sitzt an der Huelle (`label`), nicht am Feld: in dieser Form ist sie ein
+     * Knopf, und mit Fokus oder Begriff kehrt der Feldkanon zurueck. */
+    block-size: var(--target-base);
+    border: 1.5px solid var(--color-border);
+    border-radius: var(--radius-full);
+  }
+
+  .page-toolbar
+    .page-search:not(.page-search--field):not(:focus-within):not(:has(input:not(:placeholder-shown)))
+    .page-search__input,
+  .section-toolbar
+    .page-search:not(:focus-within):not(:has(input:not(:placeholder-shown)))
+    .page-search__input {
+    padding-inline: 0;
+    /* Der Text ist leer (kein Wert, sonst griffe die Regel nicht), unsichtbar
+     * bleibt damit nur der Placeholder - das Icon sagt dasselbe kuerzer. */
+    color: transparent;
+    /* DIE ICON-FORM IST DIE DER FAMILIE, nicht ein leeres Feld. Der Feldkanon
+     * (Flaeche, Kontrollkante) sagt "hier wird getippt"; in der Icon-Rolle
+     * waere das ein Versprechen, das der Knopf nicht haelt. Das Feld nimmt
+     * Kante und Grund deshalb ganz zurueck - den Ring der Kopf-Icon-Haut
+     * traegt die Huelle (Regel oben, D1) -, und es fuellt sie genau: ihre
+     * Kante liegt innen. */
+    min-height: 0;
+    block-size: calc(var(--target-base) - 2 * 1.5px);
+    border-color: transparent;
+    background: transparent;
+  }
+
+  /* OHNE `:has()`, UND DAS IST GLEICHBEDEUTEND: einen Platzhalter zeigt das
+   * Feld nur, solange es leer ist - die Bedingung "ohne Wert" erfuellt er von
+   * selbst. Mit `:has()` VOR einem `::placeholder` hatte die Regel einen Preis
+   * weit ausserhalb der Suche (Critique R21 S8): Chrome fuehrt die Reste aller
+   * `:has()`-Regeln in EINER Invalidierungsmenge, ein Pseudo-Element darin
+   * macht sie zum "ganzen Teilbaum", und jedes Einfuegen unter <html> (Dialog,
+   * Toast, ein Feld) rechnete den Stil des ganzen Dokuments neu. Gemessen
+   * /tasks 1x: Einfuegen + Stil 2,7 -> 1,3 ms zusammen mit der Faltzeile.
+   * Guard: test:frontend-audit. */
+  .page-toolbar .page-search:not(.page-search--field):not(:focus-within) .page-search__input::placeholder,
+  .section-toolbar .page-search:not(:focus-within) .page-search__input::placeholder {
+    color: transparent;
+  }
+
+  /* RICHTUNGSUNABHAENGIG ZENTRIERT, nicht ueber inset + negativen Translate.
+   * Die alte Fassung mischte eine logische Kante (`inset-inline-start: 50%`)
+   * mit einer physischen Verschiebung (`translate(-50%)`): unter `dir="rtl"`
+   * misst die Kante von rechts, die Verschiebung geht aber weiter nach links,
+   * und das Symbol landete um seine eigene Breite neben der Mitte. Sie stand
+   * bisher nur in der kompakten Hoehe; mit der Ausweitung auf jedes Telefon
+   * haette sie ar und fa flaechendeckend getroffen (Codex-Review zu PR #719).
+   * `inset-inline: 0` plus `margin-inline: auto` zentriert in beiden
+   * Richtungen und braucht die X-Achse des Translates gar nicht. */
+  .page-toolbar
+    .page-search:not(.page-search--field):not(:focus-within):not(:has(input:not(:placeholder-shown)))
+    .page-search__icon,
+  .section-toolbar
+    .page-search:not(:focus-within):not(:has(input:not(:placeholder-shown)))
+    .page-search__icon {
+    inset-inline: 0;
+    margin-inline: auto;
+    transform: translateY(-50%);
+    color: var(--color-accent);
+  }
+
+  /* Ein Slot, der NUR die Suche traegt, gibt ihre Breite mit ab - sonst
+   * stuende das Icon in einem leeren, flex-wachsenden Kasten. Dieselbe
+   * Bedingung wie oben (ohne Fokus, ohne Wert), aber ohne `:has()` im
+   * `:has()`: verschachtelt ist der Selektor ungueltig, und der Browser
+   * verwirft die ganze Regel lautlos. */
+  .page-toolbar > :not(.page-search):not(:focus-within):has(> .page-search:only-child input:placeholder-shown) {
+    flex: 0 0 auto;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+  }
+
+  /* Im aufgeklappten Zustand nimmt die Suche die Zeile, die sie braucht - sie
+   * ist dann das, was der Nutzer gerade tut. */
+  .page-toolbar .page-search:focus-within,
+  .section-toolbar .page-search:focus-within,
+  .page-toolbar .page-search.page-search--field {
+    flex: 1 1 auto;
+  }
+}
+
+/* --------------------------------------------------------
+ * KOMPAKTE HÖHE: jede Leiste über dem Inhalt gibt eine Padding-Stufe ab.
+ *
+ * Der Kopf allein reicht nicht, wo mehrere Leisten übereinander stehen. Die
+ * Küche trägt zwei Kopfebenen (Raum-Leiste plus Modulkopf), Einkauf dazu die
+ * Listenwahl, Vorrat und Dokumente je eine Filterzeile. Gemessen auf 640x400:
+ * /shopping 178px, /pantry 181px und /documents 190px Chrome über 323px
+ * Sichtfläche - mehr als die Hälfte des Bildes, bevor das erste Objekt kommt.
+ *
+ * WAS HIER NICHT PASSIERT, und zwar bewusst: keine Leiste verschwindet, und
+ * keine Zielgröße schrumpft. Die Tabs bleiben --target-base, sie verlieren nur
+ * die Luft um sich herum. Eine Leiste wegzunehmen hieße, eine Navigationsebene
+ * zu verstecken, die es nur in dieser Größenklasse nicht gäbe - genau die Art
+ * Sonderfall, die die Kopf-Regel oben vermeidet.
+ *
+ * DER `.app-shell`-ANKER IST PFLICHT UND KEINE ZIERDE. Der Router lädt je
+ * Seite genau ein Modul-Stylesheet, und zwar NACH layout.css: eine Regel mit
+ * derselben Spezifität verliert dort gegen jedes `padding-block`, das ein
+ * Modul für seinen eigenen Kopf schreibt. Ohne den Anker blieb die erste
+ * Fassung dieser Zeilen wirkungslos - gemessen an /documents und /pantry, die
+ * ihre 8px unverändert behielten. Die Begründung ist dieselbe wie bei „die
+ * Grösse des Icon-Knopfs gehört der Shell": wie hoch eine Leiste baut, ist
+ * eine Entscheidung der Shell über alle 17 Module, nicht siebzehn Antworten.
+ * -------------------------------------------------------- */
+@media (max-height: 499px) {
+  .app-shell .page-toolbar,
+  .app-shell .sub-tabs-bar,
+  .app-shell .list-tabs-bar {
+    padding-block: var(--space-1);
+  }
+
+  :root {
+    --kitchen-tabs-height: var(--target-lg);
+    --sub-tabs-height: var(--target-lg);
+  }
+}
+
+@media (max-width: 639px) {
+  .page-toolbar {
+    /* Nur die Bauhöhe verdichten. Der horizontale Rand bleibt bewusst
+     * --page-inline-pad: er muss mit dem Seiten-Body fluchten, und ein
+     * eigener Wert hier war genau die Quelle des 16px-Versatzes. */
+    padding-block: var(--space-2);
+    /* Engere Nähte, damit Titel + Aktionen EINE Zeile teilen statt zu
+     * umbrechen - der gestapelte Kopf hielt die erste Karte bei ~40 %
+     * Viewport (Finish-Verdict Fundament-Phase, Fix 6). Wirkt shell-weit
+     * auf alle .page-toolbar-Module; wer trotzdem nicht passt, bricht
+     * weiter kontrolliert um (flex-wrap bleibt). */
+    --page-toolbar-gap: var(--space-1);
+  }
+
+  .page-toolbar__actions {
+    gap: var(--space-1);
+  }
+}
+
+}

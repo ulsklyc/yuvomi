@@ -316,7 +316,7 @@ export function scheduleCalendarDeleteWithUndo({
   // first render belongs to the delete gesture, which restores its own focus.
   keepFocus = (renderNow) => renderNow(),
   // Undo from the keyboard: the toast removes its focused button BEFORE it calls
-  // restore (showToast in router.js), so keepFocus finds nothing to carry and
+  // restore (showToast in utils/toast-show.ts), so keepFocus finds nothing to carry and
   // focus sits on body. The page passes `refocusAfterRender` here: its memo is
   // the trigger of the closed delete dialog or popover, which is exactly the row
   // this Undo brings back, and it only acts while focus is still on body.

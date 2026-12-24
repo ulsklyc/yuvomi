@@ -5,9 +5,9 @@
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { elementsOf, foreign } from '/utils/lit-draw.ts';
-import { popoverMenuHtml } from '/utils/popover-menu.js';
+import { popoverMenuHtml } from '/utils/popover-menu.ts';
 import { mountLoadError, mountEmptyState, mountSearchEmpty } from '/utils/empty-state.ts';
-import { recipeThumbEl } from '/utils/recipe-thumb.js';
+import { recipeThumbEl } from '/utils/recipe-thumb.ts';
 import { readOnly } from '../access.ts';
 import { state, recipesMod } from '../state.ts';
 import { loadRecipes, listedRecipes, filteredRecipes } from '../data.ts';
@@ -23,7 +23,7 @@ function sourceBadge(recipe: Recipe) {
 
 // Vorschaubild fuer ein gespiegeltes Rezept. Die beiden Faelle - kein Bild beim
 // Provider, Bild seit dem letzten Sync verschwunden - stehen samt Begruendung in
-// utils/recipe-thumb.js; seit #1059 zeigen auch Planer und Uebersichtskachel
+// utils/recipe-thumb.ts; seit #1059 zeigen auch Planer und Uebersichtskachel
 // dasselbe Bild und teilen sich denselben Ruecksturz.
 function recipeThumb(recipe: Recipe) {
   return recipeThumbEl({
@@ -159,7 +159,7 @@ export function buildRecipeList() {
   }
 
   if (!listedRecipes().length) {
-    // Geteilter Renderer (utils/empty-state.js): erzwingt Reihenfolge und
+    // Geteilter Renderer (utils/empty-state.ts): erzwingt Reihenfolge und
     // ARIA-Rolle. Vorher fehlte hier als einzigem Küchen-Leerzustand das Icon.
     mountEmptyState(list, emptyListOptions());
     return;
@@ -273,7 +273,7 @@ function recipeRow(recipe: Recipe, allPlanned: boolean) {
     : nothing;
 
   // Liste + Detail: die Zeile ist auswaehlbar, ihr Hauptknopf traegt den Fokus
-  // der Pfeiltasten (utils/master-detail.js).
+  // der Pfeiltasten (utils/master-detail.ts).
   //
   // Kanonisches Accordion-Muster: Überschrift umschließt den Button. Die
   // Überschrift trägt die Dokumentstruktur, der Button den Zustand - vorher

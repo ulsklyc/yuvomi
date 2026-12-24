@@ -36,6 +36,8 @@ export interface RewardMember extends AvatarFields {
   sort_order?: number;
   balance: number;
   rank?: number;
+  /** The reward the member saves for (#1359); null or absent: the automatic rule. */
+  goal_id?: number | null;
 }
 
 /** A row of GET /rewards/participants (admin): the member with the flag whether they take part. */
@@ -56,7 +58,7 @@ export interface RewardItem {
   remaining: number | null;
 }
 
-/** The call to action of an empty state (utils/empty-state.js): the hook is `className`, `attrs` or the caller's own wiring. */
+/** The call to action of an empty state (utils/empty-state.ts): the hook is `className`, `attrs` or the caller's own wiring. */
 export interface EmptyStateAction {
   label: string;
   icon: string;

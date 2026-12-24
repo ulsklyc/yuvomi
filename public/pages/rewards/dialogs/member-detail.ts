@@ -9,14 +9,13 @@ import { dateText } from '/utils/date-format.ts';
 import { html, nothing } from 'lit-html';
 import { openModal, closeModal, beginModalOpen } from '/components/modal.js';
 import { state } from '../state.ts';
-import { isAdmin, actingAsDisplay, displayMayRedeemFor, readOnly, fmtPoints, avatar, icons, balances, nextRewardHint, redeemVerb, dialogBody } from '../common.ts';
+import { isAdmin, actingAsDisplay, displayMayRedeemFor, readOnly, fmtPoints, avatar, icons, balances, nextRewardHint, goalPicker, wireGoalPickers, redeemVerb, dialogBody } from '../common.ts';
 import { LEDGER_ICON, ledgerReason, decayBaseHtml, decayNoteHtml, requestNoteHtml } from '../views/ledger.ts';
 import { openRedeemModal } from './redeem.ts';
 import type { LedgerRow } from '../types.ts';
 
 export async function openMemberDetail(memberId: number) {
-  const member = balances().find((b) => b.id === memberId);
-  if (!member) return;
+  if (!balances().some((b) => b.id === memberId)) return;
   // Kommt die Antwort erst, nachdem der Nutzer einen anderen Dialog geoeffnet
   // oder die Seite verlassen hat, geht dieser Dialog nicht mehr auf (#1997).
   const wish = beginModalOpen();
@@ -26,7 +25,10 @@ export async function openMemberDetail(memberId: number) {
     ledger = res.data || [];
   } catch { /* Historie optional */ }
   if (wish.aborted) return;
-  const hint = nextRewardHint(member.balance);
+  // Read after the wait: a goal chosen on the card meanwhile is part of it.
+  const member = balances().find((b) => b.id === memberId);
+  if (!member) return;
+  const hint = nextRewardHint(member);
   const rows = ledger.length ? ledger.map((row) => {
     const positive = row.delta > 0;
     return html`<li class="list-row rw-ledger-row rw-ledger-row--compact">
@@ -40,6 +42,9 @@ export async function openMemberDetail(memberId: number) {
     : (!readOnly() && (isAdmin() || member.id === state.overview?.me));
   openModal({
     title: member.display_name,
+    // The goal chooser must not take the first focus of this reading view (an arrow
+    // key would change the goal): it stays on the close button, as before the field.
+    initialFocus: '.modal-panel__close',
     mount: dialogBody(html`
       <div class="rw-detail-head">
         ${avatar(member, 52)}
@@ -48,6 +53,7 @@ export async function openMemberDetail(memberId: number) {
           ${hint ? html`<p class="rw-detail-hint">${hint.label}</p>` : nothing}
         </div>
       </div>
+      ${goalPicker(member, 'dialog')}
       <ul class="rw-ledger rw-ledger--compact row-divided">${rows}</ul>
       ${canRedeem ? html`<div class="modal-panel__footer modal-panel__footer--plain">
         <button type="button" class="btn btn--secondary" data-action="close-modal">${t('common.close')}</button>
@@ -55,6 +61,10 @@ export async function openMemberDetail(memberId: number) {
       </div>` : nothing}`),
     onSave: (panel: HTMLElement) => {
       icons(panel);
+      wireGoalPickers(panel, (goalId) => {
+        const line = panel.querySelector('.rw-detail-hint');
+        if (line) line.textContent = nextRewardHint({ ...member, goal_id: goalId })?.label ?? '';
+      });
       (panel.querySelector('#rw-detail-redeem') as HTMLButtonElement | null)?.addEventListener('click', async () => {
         await closeModal({ force: true });
         openRedeemModal(memberId);

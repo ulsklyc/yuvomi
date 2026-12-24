@@ -4,7 +4,7 @@ import { housekeepingSinceLabel } from '/utils/day-label.ts';
 import { daysFromTodayText } from '/utils/date-format.ts';
 import { safeUrl } from '/utils/safe-url.ts';
 import { COCKPIT_COVERED_WIDGETS } from '/utils/dashboard-widgets.ts';
-import { moduleIconHTML } from '/nav-icons.js';
+import { moduleIconHTML } from '/nav-icons.ts';
 import { formatCurrency } from '../format.ts';
 import { TILE_PARTS, tileColumns, tileSpan } from '../tile-grid.ts';
 import { foreign } from '../markup.ts';
@@ -176,7 +176,7 @@ function metricTileFor(id: string, data: MetricsData, currency: string, sheetSpe
         return {
           id, route, icon: widgetIcon('rewards'), label: t('nav.rewards'),
           value: t('dashboard.metricPoints', { count: Number(own.balance) || 0 }),
-          note: rewardGoalLabel(own.balance, r.catalog),
+          note: rewardGoalLabel(own.balance, r.catalog, own.goal_id),
         };
       }
       // Die Zahl offener Freigaben steht an GENAU EINER Stelle: im

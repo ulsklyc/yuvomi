@@ -99,7 +99,7 @@ export function metricGlanceHtml({ id, controls, expanded, label, value, tone = 
  * stand in 18px daneben. Mit dieser Klasse traegt die Zahl der Kurzzeile
  * Title 1 und die Nebenwerte ruecken als ruhige Zeile darunter (panel.css
  * `.budget-glance--lead`). Seit R23 (D12) eine feste Stufe; zu lange Betraege
- * verkleinert `fitMetricLeads` (utils/metric-card.js), nicht die Zeichenzahl.
+ * verkleinert `fitMetricLeads` (utils/metric-card.ts), nicht die Zeichenzahl.
  */
 export function glanceLeadClass(): string {
   return 'budget-glance--lead';
