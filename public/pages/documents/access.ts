@@ -2,14 +2,14 @@
  * Part of the documents page; the entry and the order of the layers: documents/index.ts.
  */
 
-import { isPermAdmin } from '/permissions.js';
+import { isPermAdmin } from '/permissions.ts';
 import { mayWritePath } from '/utils/module-access.ts';
 import { state } from './state.ts';
 import type { FamilyDocument } from './types.ts';
 
 /**
  * Darf dieses Konto in die Dokumente schreiben? Regel 1 in
- * utils/module-access.js. Als Funktion, damit jedes Neuzeichnen neu fragt.
+ * utils/module-access.ts. Als Funktion, damit jedes Neuzeichnen neu fragt.
  *
  * WAS BEI `read` BLEIBT: Suche, Status-Segment, Kategorie- und Fristen-Chips,
  * Ordnerbaum und Pfad, Sortierung und Ansicht, die Karte mit Ablauf, Ablageort

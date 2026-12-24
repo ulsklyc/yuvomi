@@ -72,7 +72,7 @@ export const spec = {
       role: 'admin',
       stubs: [['GET', '/api/v1/rewards/overview', { error: 'Internal server error.', code: 500 }, 500]],
     },
-    // The history is an address of its own (/rewards/history, public/router.js): a
+    // The history is an address of its own (/rewards/history, public/router.ts): a
     // reload there opens it, the link from "Points" goes through the router.
     'admin-history': { role: 'admin', path: '/rewards/history' },
     // What the child can redeem and what it still lacks.

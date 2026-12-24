@@ -2,7 +2,7 @@
  * Test: das Serienende aus dem Formular endet bei jedem Anbieter an demselben
  * Vorkommen wie in Yuvomi (#1974, Rest nach #1975).
  *
- * DER WEG, DER GEMESSEN WIRD. Das Formular (`public/rrule-ui.js`) baut die
+ * DER WEG, DER GEMESSEN WIRD. Das Formular (`public/rrule-ui.ts`) baut die
  * Regel, die Zeile wird so expandiert, wie Yuvomi sie zeigt, und dieselbe Zeile
  * geht ueber jeden ausgehenden Weg hinaus: Google, CalDAV-Neuanlage,
  * CalDAV-Aenderung, iCloud-Neuanlage und der ICS-Feed. Aus jedem gebauten
@@ -45,7 +45,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 const db = (await import('../server/db.js')).get();
-const { buildRRule, parseRRule, renderRRuleFields, getRRuleValues, describeRRule } = await import('../public/rrule-ui.js');
+const { buildRRule, parseRRule, renderRRuleFields, getRRuleValues, describeRRule } = await import('../public/rrule-ui.ts');
 const { __test: google } = await import('../server/services/google-calendar.js');
 const { __test: caldav } = await import('../server/services/caldav-sync.js');
 const { __test: apple } = await import('../server/services/apple-calendar.js');
@@ -55,7 +55,7 @@ const { expandRecurringEvents } = await import('../server/services/calendar-even
 // Ueber den Loader: calendar.js bekommt den rrule-ui-Stub, dessen Haken
 // (__renderRRuleFields, __recurrenceRow) hier die ECHTEN Funktionen bedienen.
 const { __test: calendarPage } = await import('../public/pages/calendar/index.ts');
-const realRRule = await import('../public/rrule-ui.js');
+const realRRule = await import('../public/rrule-ui.ts');
 /** @typedef {import('../public/pages/calendar/event-form.ts').CalendarEventDetail} CalendarEventDetail */
 
 // ── Unabhaengige Uhr ────────────────────────────────────────────────────────

@@ -578,9 +578,9 @@ await (async () => {
     }
     body = icsWith('Zahnarzt');
 
-    await atest('Migration 296 leert ETag und Last-Modified der Abos (#3145)', async () => {
-      const m = /** @type {any} */ (MIGRATIONS.find((/** @type {{version: number}} */ x) => x.version === 296));
-      assert(m, 'Migration 296 fehlt');
+    await atest('Migration 301 leert ETag und Last-Modified der Abos (#3145)', async () => {
+      const m = /** @type {any} */ (MIGRATIONS.find((/** @type {{version: number}} */ x) => x.version === 301));
+      assert(m, 'Migration 301 fehlt');
       const id = syncDb.prepare(`
         INSERT INTO ics_subscriptions (name, url, color, created_by, etag, last_modified)
         VALUES ('E', 'https://x.com/e.ics', '#000000', 1, '"abc"', 'Wed, 01 Jan 2026 00:00:00 GMT')

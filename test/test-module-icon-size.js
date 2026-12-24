@@ -66,7 +66,7 @@ function installDomStub() {
 }
 
 const restoreDom = installDomStub();
-const { MODULE_ICON, moduleIconHTML, moduleIconEl } = await import('../public/nav-icons.js');
+const { MODULE_ICON, moduleIconHTML, moduleIconEl } = await import('../public/nav-icons.ts');
 restoreDom();
 
 /** Jeder Name, den der eigene Satz selbst zeichnet (kein Lucide-Rueckfall). */
@@ -94,7 +94,7 @@ test('jedes eigene Zeichen traegt ein Grundmass (Zeichenketten-Weg)', () => {
   assert.deepEqual(ohne, [],
     'Diesen Zeichen fehlt width/height. Ein SVG ohne eigenes Mass nimmt die Breite seines\n'
     + 'Kastens - in einer flexiblen Zeile werden daraus mehrere hundert Pixel (#949), ohne\n'
-    + 'dass etwas bricht. Das Mass gehoert in ROOT_ATTRS (public/nav-icons.js), nicht an die\n'
+    + 'dass etwas bricht. Das Mass gehoert in ROOT_ATTRS (public/nav-icons.ts), nicht an die\n'
     + 'einzelne Fundstelle: als Praesentationsattribut unterliegt es jeder CSS-Regel, die\n'
     + 'einen Ort bemisst, und aendert deshalb nur die Orte ohne eigene Massregel.');
 });

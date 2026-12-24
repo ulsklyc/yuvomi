@@ -7,7 +7,9 @@ import { html, nothing } from 'lit-html';
 import { t, getLocale } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
 import { parseLocalDateKey } from '/shared/date.ts';
-import { FLOW_LEVELS, flowLevel, symptomType, PHASE, buildCycleCalendar, normalizeSymptomEntries, predictSymptomLikelihood } from '/shared/health-cycle.js';
+import { FLOW_LEVELS, flowLevel, symptomType, PHASE, normalizeSymptomEntries } from '/shared/health-cycle/vocabulary.ts';
+import { buildCycleCalendar } from '/shared/health-cycle/calendar.ts';
+import { predictSymptomLikelihood } from '/shared/health-cycle/symptoms.ts';
 import { CYCLE_WEEKDAY_LABEL_KEYS, cycle, cycleSettings } from './cycle-model.ts';
 import type { CycleCalendarCell, CyclePmsWindow } from './cycle-model.ts';
 import { symptomLikelihoodMarkup } from './cycle-trends.ts';
@@ -113,7 +115,7 @@ export function cycleCalendarMarkup(own: boolean, pms: CyclePmsWindow | null, ca
     : null;
 
   // PMS-Fenster aus dem Symptom-Muster (Util bereits vorhanden/getestet).
-  // Fensterlogik siehe pmsWindow()-Dokblock (health-cycle.js) - reine
+  // Fensterlogik siehe pmsWindow()-Dokblock (health-cycle/) - reine
   // Musterableitung, nie diagnostisch. Shading NUR auf Zellen ohne eigene
   // Phase (Menstruation/fruchtbar/Eisprung behalten ihre Farbe) - eine
   // Unterlegung unter einer bereits getönten Phasenfläche würde entweder die

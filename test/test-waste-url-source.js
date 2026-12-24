@@ -858,7 +858,7 @@ test('#1795 refresh: a pickup that really left the feed is still removed, and a 
   }
 });
 
-test('#3145 migration 296: a URL source whose server answers 304 reads its feed again and the pickup moves to its day', async () => {
+test('#3145 migration 301: a URL source whose server answers 304 reads its feed again and the pickup moves to its day', async () => {
   const type = seedType({ name: 'Biotonne' });
   // Mondays at 00:00 in Berlin, which is Sunday evening in UTC.
   const monday = new Date(Date.now() + 30 * 86400000);
@@ -882,7 +882,7 @@ test('#3145 migration 296: a URL source whose server answers 304 reads its feed 
       WHERE source_id = ?`).run(nextDay, day, nextDay, sourceId);
     assert.equal((await refreshUrlSource(get(), sourceId)).outcome, 'unchanged', 'premise: the server answers 304');
 
-    const migration = /** @type {any} */ (MIGRATIONS.find((/** @type {{version: number}} */ m) => m.version === 296));
+    const migration = /** @type {any} */ (MIGRATIONS.find((/** @type {{version: number}} */ m) => m.version === 301));
     get().exec(migration.up);
     get().exec(migration.up);
 

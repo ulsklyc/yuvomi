@@ -29,10 +29,13 @@
  * in another tab never clears an entry of this one; the next load of another
  * tab or document, though, decides it like any entry not its own.
  *
- * The next load compares numbers only, so another change that happens to
- * leave the same stock looks like the booking (ABA). The window is kept
- * short for that, two hours: an older entry is not written, the user hears
- * about it. A version check on the server (#3388) would let it grow again.
+ * When `baseVersion` is present (#3388), the next load also requires the batch's
+ * `version` to be `baseVersion + 1` (the single booking in front of the step),
+ * closing ABA (another device moving the stock away and back to the same number)
+ * and sending `expected_version` on the replay PATCH so a concurrent write
+ * between load and replay is refused by the server as well. Entries without
+ * `baseVersion` (parked before the upgrade) keep the stock-only check within the
+ * two-hour window.
  */
 
 import { normalizePantryQuantity } from '/shared/pantry-units.ts';
@@ -55,6 +58,8 @@ interface PantryParkedReplay {
   batch: number;
   /** The server stock the step was counted from, before the booking in front of it. */
   base: number;
+  /** The batch `version` at `base`, before the booking in front of it (#3388). */
+  baseVersion?: number;
   /** The steps the user tapped from `base`: what the step adds on top of the stock. */
   net: number;
   /** The booking that was on its way in front of the step. */
@@ -91,6 +96,7 @@ function isParkedStep(entry: unknown): entry is PantryParkedStep {
   if (!Number.isInteger(e.user) || typeof e.page !== 'string') return false;
   if (e.notice === true) return true;
   return Number.isFinite(e.base) && Number.isFinite(e.net) && typeof e.unit === 'string'
+    && (e.baseVersion === undefined || (Number.isInteger(e.baseVersion) && e.baseVersion >= 1))
     && (e.booking?.kind === 'take' || e.booking?.kind === 'undo') && Number.isFinite(e.booking.amount);
 }
 
@@ -196,9 +202,27 @@ export function stockAfterBooking(entry: PantryParkedReplay): number {
   return normalizePantryQuantity(entry.booking.kind === 'take' ? base - amount : base + amount, { fallback: base });
 }
 
-/** Whether the batch stands where the booking leaves it, so the step may go out on top. */
-export function bookingLanded(entry: PantryParkedReplay, stock: unknown): boolean {
+/**
+ * The batch `version` the single booking in front of the parked step leaves
+ * behind (`baseVersion + 1`), or null for a legacy entry without `baseVersion`.
+ */
+export function expectedVersionAfterBooking(entry: PantryParkedReplay): number | null {
+  return entry.baseVersion != null ? entry.baseVersion + 1 : null;
+}
+
+/**
+ * Whether the batch stands where the booking leaves it, so the step may go out
+ * on top. When `entry.baseVersion` is set (#3388), the batch's `version` must
+ * equal `baseVersion + 1` as well, rejecting ABA sequences where another device
+ * moved the stock away and back to the same number.
+ */
+export function bookingLanded(entry: PantryParkedReplay, stock: unknown, version?: unknown): boolean {
   if (stock == null || stock === '') return false;
   const now = normalizePantryQuantity(stock, { fallback: NaN });
-  return Number.isFinite(now) && now === stockAfterBooking(entry);
+  if (!Number.isFinite(now) || now !== stockAfterBooking(entry)) return false;
+  const expectedVersion = expectedVersionAfterBooking(entry);
+  if (expectedVersion != null) {
+    return typeof version === 'number' && Number.isInteger(version) && version === expectedVersion;
+  }
+  return true;
 }

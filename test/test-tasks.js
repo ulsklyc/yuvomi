@@ -202,7 +202,7 @@ test('Users für Meta-Endpoint abrufbar', () => {
 test('Teilaufgaben der Detailansicht sind abhakbar, nicht nur lesbar', () => {
   // Die Detailansicht wohnt seit #918 in der geteilten Komponente - dieselbe,
   // die die Übersicht und der Kalender öffnen.
-  const source = readFileSync(new URL('../public/components/task-detail.js', import.meta.url), 'utf8');
+  const source = readFileSync(new URL('../public/components/task-detail.ts', import.meta.url), 'utf8');
   const fn = source.match(/function subtaskListNode\([\s\S]*?\n\}/);
   assert(fn, 'subtaskListNode muss existieren');
   const body = fn[0];

@@ -78,7 +78,7 @@ export function asksHouseholdAudience(query: AudienceQuery): boolean {
  *
  * DER MASSSTAB IST DIE FLAECHE, nicht die Harmlosigkeit: hier steht, was das
  * Programm, „Wer heute dran ist" und ihre Zeilen LESEN (public/pages/
- * dashboard.js `renderWallSurface`, public/utils/today-sheet.js). Der
+ * dashboard.js `renderWallSurface`, public/utils/today-sheet.ts). Der
  * Wochenstreifen, die Familienkarte und die Zahlen der Kacheln sind
  * Haushaltsdaten und stehen trotzdem nicht hier - die Wand zeichnet sie nicht.
  *

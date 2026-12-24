@@ -205,7 +205,7 @@
  * DIE LEISTE IST ENTFALLEN (Critique 2026-08-13). Hier standen `.contacts-
  * selectbar` und ihre zwei Kinder: eine umbrechende Leiste im Fluss der Seite,
  * die im Auswahlmodus rund 120px Chrome über die Liste schob. Die Sammelaktion
- * ist jetzt die geteilte Pille in der unteren Shell-Zone (utils/bulk-pill.js) -
+ * ist jetzt die geteilte Pille in der unteren Shell-Zone (utils/bulk-pill.ts) -
  * derselbe Baustein, dieselbe Sprache und dieselbe Rückfrage wie in Einkauf und
  * Vorrat. Was von der Auswahl hier bleibt, ist die ZEILE: ihre Checkbox, ihre
  * Tönung und der Griff, der im Auswahlmodus weicht.
@@ -417,7 +417,7 @@
 }
 
 /* Das „Mehr"-Menue der Zeile ist seit der Re-Kritik 2026-09-28 der geteilte
- * Baustein `.popover-menu` (utils/popover-menu.js, Stil in layout.css): der
+ * Baustein `.popover-menu` (utils/popover-menu.ts, Stil in layout.css): der
  * Eigenbau hier - Panel, Eintrag, Danger-Eintrag - trug `role="menu"` ohne
  * Menue-Bedienung. Nichts davon braucht noch eine eigene Regel. */
 
@@ -814,7 +814,7 @@
 }
 
 /* --------------------------------------------------------
-   Liste + Detail (Breitenregel, DESIGN.md; utils/master-detail.js)
+   Liste + Detail (Breitenregel, DESIGN.md; utils/master-detail.ts)
 
    Die Geometrie gehoert der Shell (`.split-view` in layout.css) - hier stehen
    nur, was die Kontakte in der Spalte ANDERS tragen: die Karte oben im Detail,

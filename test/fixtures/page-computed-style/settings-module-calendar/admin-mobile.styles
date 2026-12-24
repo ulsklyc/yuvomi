@@ -1953,12 +1953,12 @@ main#component-root
                 user-select: none
                 color: rgb(29, 27, 23)
                 font-weight: 600
-          header.settings-leaf-header.settings-leaf-header--jump
+          header.settings-leaf-header
             display: grid
             position: absolute
             box-sizing: border-box
             margin-right: -1px
-            margin-bottom: 16px
+            margin-bottom: 24px
             margin-left: -1px
             overflow-x: hidden
             overflow-y: hidden
@@ -2013,13 +2013,12 @@ main#component-root
                     box-sizing: border-box
             p.settings-leaf-header__description
               display: flow-root
-              position: absolute
               box-sizing: border-box
+              min-width: auto
               max-width: 444.922px
-              margin-top: -1px
-              margin-right: -1px
-              margin-bottom: -1px
-              margin-left: -1px
+              min-height: auto
+              margin-top: 0px
+              margin-bottom: 0px
               overflow-x: hidden
               overflow-y: hidden
               color: rgb(99, 97, 91)

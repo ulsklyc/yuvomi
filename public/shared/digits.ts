@@ -12,7 +12,7 @@
 // beide Seiten lesen dieselben Mengentexte, und eine zweite Fassung daneben ist
 // genau die Dopplung, gegen die dieses Umfeld schon zweimal angetreten ist.
 //
-// `toDecimalString` in utils/money.js liest mit der EINGESTELLTEN Region, weil
+// `toDecimalString` in utils/money.ts liest mit der EINGESTELLTEN Region, weil
 // eine Eingabe im Zweifel deren Schreibweise folgt. Diese Datei kennt gar keine
 // Region und akzeptiert jedes bekannte System - das ist die richtige Haltung fuer
 // eine Leseoperation: was ein Mensch als Zahl geschrieben hat, soll als Zahl
@@ -57,7 +57,7 @@ function buildDigitMap(): Map<string, string> {
   // gelesen, alles andere laeuft.
   //
   // Dieselbe Absicherung wie bei `Intl.supportedValuesOf('timeZone')` in
-  // settings/pages/personal-appearance.js.
+  // settings/pages/personal-appearance.ts.
   let systems: string[] = [];
   try {
     systems = Intl.supportedValuesOf('numberingSystem');
@@ -124,7 +124,7 @@ export function toAsciiDigits(value: unknown): string {
 
 /**
  * Ein einzelnes Zeichen als ASCII-Ziffer, oder null. Fuer Aufrufer, die je
- * Zeichen entscheiden - utils/money.js gibt den Ziffern der eingestellten Region
+ * Zeichen entscheiden - utils/money.ts gibt den Ziffern der eingestellten Region
  * den Vortritt und faellt nur hier herein zurueck.
  */
 export function asciiDigit(char: string): string | null {

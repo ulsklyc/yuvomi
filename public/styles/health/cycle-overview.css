@@ -1,0 +1,746 @@
+/* Part of health.css, which lists the parts in cascade order. */
+@layer pages {
+/* ========================================================
+   ZYKLUS-TAB (/health/cycle)
+   ======================================================== */
+
+/* Der Ladezustand der uebrigen Bereiche ist ein Skelett (areaLoadingMarkup,
+ * health.js), kein Wort mehr - die Textpolster `.health-*__loading` sind damit
+ * entfallen. Das Skelett steht buendig, wo gleich die Karten stehen. */
+.health-cycle__loading {
+  padding: var(--space-4) 0;
+}
+
+/* Lade-Skeleton: spiegelt die Hero-Silhouette (Ring + Statistikspalte). */
+.cycle-skeleton {
+  display: flex;
+  gap: var(--space-6);
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.cycle-skeleton__ring {
+  width: var(--cycle-ring-size);
+  height: var(--cycle-ring-size);
+  border-radius: var(--radius-full);
+  flex: 0 0 auto;
+  margin-inline: auto;
+}
+
+.cycle-skeleton__side {
+  flex: 1 1 260px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+@media (max-width: 639px) {
+  .cycle-skeleton { flex-direction: column; }
+  .cycle-skeleton__ring { width: 200px; height: 200px; }
+}
+
+/* ---- Hero: Ring + Statistik ---- */
+
+.cycle-hero {
+  display: flex;
+  gap: var(--space-6);
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: var(--space-4);
+}
+
+.cycle-hero__side {
+  flex: 1 1 260px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.cycle-ring {
+  position: relative;
+  width: var(--cycle-ring-size);
+  height: var(--cycle-ring-size);
+  flex: 0 0 auto;
+  margin-inline: auto;
+}
+
+/* DIE TAGESMARKE RAGT UEBER DEN RING, ALSO HAT ER LUFT DAFUER (R21 S7,
+ * Critique a5: "Tag 7" lag bei 1280 5px auf der Kennzahlkarte daneben). Die
+ * Marke sitzt am Jetzt-Punkt und steht bis zu ihrer halben Breite (rund 29px)
+ * ueber den Rand - der Abstand zur Seitenspalte (24px) reichte nicht. Neben
+ * den Kennzahlen bekommt der Ring deshalb auf beiden Seiten so viel Rand, wie
+ * die Marke hinausragen kann; untereinander (unter 640px) zentriert er wie
+ * bisher. */
+@media (min-width: 640px) {
+  .cycle-ring {
+    margin-inline: var(--space-4);
+  }
+}
+
+.cycle-ring__svg { width: 100%; height: 100%; display: block; }
+
+.cycle-ring__track { stroke: color-mix(in oklab, var(--color-border) 75%, transparent); }
+
+.cycle-ring__center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: var(--space-0h);
+  padding: 0 var(--space-8);
+  pointer-events: none;
+}
+
+.cycle-ring__phase {
+  font-weight: 700;
+  font-size: var(--text-lg);
+  line-height: 1.15;
+  color: var(--color-text-primary);
+  text-wrap: balance;
+}
+
+.cycle-ring[data-phase="menstruation"] .cycle-ring__phase { color: var(--cycle-period); }
+.cycle-ring[data-phase="fertile"] .cycle-ring__phase     { color: var(--cycle-fertile); }
+.cycle-ring[data-phase="ovulation"] .cycle-ring__phase   { color: var(--cycle-ovulation); }
+
+.cycle-ring__status { font-size: var(--text-xs); font-weight: 600; color: var(--module-accent); margin-top: var(--space-0h); }
+
+.cycle-ring__connector { opacity: 0.8; }
+
+/* "Day N"-Sprechblase am „jetzt"-Marker (Flo-Vorbild) - liegt bewusst leicht
+ * ausserhalb des Rings (siehe cycleRingMarkup: left/top-Prozentwerte reichen
+ * über den 220er-viewBox-Rand hinaus), daher braucht der Container kein
+ * eigenes overflow:hidden und keine Eltern-Karte eines. */
+.cycle-ring__daybadge {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.5rem;
+  height: 2.5rem;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-md);
+  border: 1px solid var(--color-border);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.cycle-ring__daybadge-label {
+  font-size: var(--text-xs);
+  font-weight: 700;
+  color: var(--color-text-primary);
+  white-space: nowrap;
+}
+
+.cycle-ring__now {
+  transform-box: fill-box;
+  transform-origin: center;
+  /* Puls nur beim Mount (3 Schläge) statt endlos — zieht den Blick beim Betreten
+     des Tabs auf „heute" und beruhigt sich dann (Critique: Dauerpuls lenkt ab). */
+  animation: cycle-pulse 2.4s ease-in-out 3;
+}
+
+@keyframes cycle-pulse {
+  0%, 100% { transform: scale(1); }
+  50%      { transform: scale(1.18); }
+}
+
+/* ---- "Heute"-Einblendung (C-1) ---- */
+
+.cycle-bubble {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-lg);
+  /* Modulton als Inhalts-Aussage ("wo bin ich"), keine Kartenexplosion. Der
+   * 3px-Seitenstreifen ist entfallen (Re-Critique 2026-09-27, A6 P2-4): ein
+   * Streifen an einer Karte ist das Muster, das DESIGN.md fuer Traeger ohne
+   * freie Nutzerfarbe ausschliesst. Den Ton traegt das Zeichen links im
+   * Vollton (.cycle-bubble__icon), die Flaeche nur die Waschung. */
+  background: color-mix(in oklab, var(--module-health) var(--tint-wash), var(--color-surface));
+}
+
+.cycle-bubble__icon {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  color: var(--module-health);
+}
+.cycle-bubble__icon svg { width: var(--icon-md); height: var(--icon-md); }
+
+.cycle-bubble__body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+
+.cycle-bubble__line1 { margin: 0; font-weight: 600; font-size: var(--text-sm); color: var(--color-text-primary); }
+
+.cycle-bubble__line2 {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+/* Neben dem Ring faellt Zeile 1 weg (health.js, cycleBubbleMarkup): dann ist
+ * Zeile 2 die ganze Aussage und spricht in der Primaerrolle. */
+.cycle-bubble__body > .cycle-bubble__line2:first-child,
+.cycle-bubble__body > .cycle-bubble__line2:first-child > span {
+  color: var(--color-text-primary);
+}
+
+.cycle-bubble__line2--row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+/* Zeile 2 als echter Knopf (Barrierefreiheit: Symptom-Fall oeffnet das
+ * Tages-Log) - optisch bleibt sie eine Textzeile, keine Schaltflaeche. */
+.cycle-bubble__line2--action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: var(--color-text-secondary);
+  text-align: start;
+  cursor: pointer;
+}
+.cycle-bubble__line2--action svg { width: var(--icon-sm); height: var(--icon-sm); flex: 0 0 auto; color: var(--color-text-tertiary); }
+.cycle-bubble__line2--action:hover,
+.cycle-bubble__line2--action:focus-visible { color: var(--color-text-primary); }
+
+/* ---- Schwangerschaft (Vorhersage pausiert) ---- */
+
+.cycle-preg {
+  display: flex;
+  gap: var(--space-4);
+  align-items: flex-start;
+  margin-top: var(--space-4);
+  padding: var(--space-5);
+  /* Randlose Karte wie überall; die Hervorhebung trägt der Inhalt (getöntes
+   * Icon), nicht ein Kartendekor aus getönter Kante plus Verlauf. */
+  border: none;
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.cycle-preg__icon {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-full);
+  /* Eine ZUSTANDSMARKE im eigenen Modul, kein Absender: der Modulton saesse
+   * hier als Dekor (Herkunfts-Regel), und einen Ton fuer „Schwangerschaft"
+   * gibt es im Vokabular nicht. Neutral, bis es einen gibt. */
+  color: var(--color-text-secondary);
+  background: var(--color-fill-well);
+}
+
+.cycle-preg__body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+
+.cycle-preg__title {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--module-accent);
+}
+
+.cycle-preg__week {
+  font-size: var(--text-2xl);
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--color-text-primary);
+}
+
+.cycle-preg__meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+
+.cycle-preg__badge {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-full);
+  color: var(--color-text-secondary);
+  background: var(--color-fill-well);
+}
+
+.cycle-preg__countdown { font-size: var(--text-sm); color: var(--color-text-secondary); }
+
+.cycle-preg__bar {
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--color-border) 70%, transparent);
+  overflow: hidden;
+}
+
+.cycle-preg__bar-fill {
+  display: block;
+  height: 100%;
+  width: 100%;
+  border-radius: inherit;
+  background: var(--module-accent);
+  /* transform statt width: layout-frei animierbar (Detector layout-transition);
+   * der Füllstand kommt als --cycle-fill (0..1) aus dem Markup. */
+  transform-origin: left center;
+  transform: scaleX(var(--cycle-fill, 0));
+  transition: transform var(--duration-md) var(--ease-out);
+}
+
+/* Derselbe Fall wie beim Sparziel-Balken in dashboard.css: der Ursprung steht
+ * ausgeschrieben, weil `transform-origin` keine logischen Schluesselwoerter
+ * kennt - und damit muss die Spiegelung es auch. Ohne sie waechst der Balken
+ * in `ar` und `fa` aus der rechten Kante nach links, also aus dem ZEILENENDE. */
+[dir="rtl"] .cycle-preg__bar-fill {
+  transform-origin: right center;
+}
+
+.cycle-preg__due { font-size: var(--text-sm); color: var(--color-text-secondary); }
+.cycle-preg__nodate { font-size: var(--text-sm); color: var(--color-text-secondary); margin: 0; }
+.cycle-preg__paused { font-size: var(--text-xs); color: var(--color-text-tertiary); margin: 0; }
+.cycle-preg__edit { align-self: flex-start; margin-top: var(--space-1); }
+
+.cycle-settings__sep {
+  border: none;
+  border-top: 1px solid var(--color-border);
+  margin: var(--space-2) 0;
+}
+
+/* ---- Statistik-Karten ---- */
+
+/* KENNZAHLKARTEN, KEIN EIGENBAU (R23, D12). Die Kacheln sind seit R23
+ * `.metric-card` (panel.css): Flaeche, Label, Wertstufe und Notiz kommen von
+ * dort. Bis dahin baute `.cycle-stat` die Karte nach und setzte die Zahl in
+ * 14px fett - so gross wie ein Knopf, leiser als jede andere Kennzahl der
+ * App. Die Reihe ist der Container `metric-grid`, an dem die Wertstufen der
+ * Karte messen (wie `.metric-grid` selbst): zwei Kacheln in 358px tragen
+ * Title 3, am Desktop Title 2. */
+.cycle-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  container: metric-grid / inline-size;
+}
+
+/* KEIN LOCH IM RASTER (A6 P2-4). Die Einzelkacheln stehen zu zweit, die
+ * Doppelkachel (Ø Zyklus + Ø Periode) laeuft voll. Ist die Zahl der
+ * Einzelkacheln ungerade (drei mit Fruchtbarkeit, eine ohne), stand neben
+ * der letzten eine leere Zelle von Kachelgroesse - desktop 264x81, mobil
+ * ebenso. Die letzte ungerade Einzelkachel nimmt dann die ganze Zeile. */
+.cycle-stats > .cycle-stat:not(.cycle-stat--dual):nth-child(odd):nth-last-child(2),
+.cycle-stats > .cycle-stat:not(.cycle-stat--dual):nth-child(odd):last-child {
+  grid-column: 1 / -1;
+}
+
+/* Das Bereichszeichen vor dem Label. */
+.cycle-stat__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.cycle-stat__head svg { width: 14px; height: 14px; }
+
+/* Typisch/untypisch-Badge (Phase 4d) - Statusfarben, nicht die kategorialen
+ * Zyklusphasen-Farben: das ist ein Zustand (gut/Warnung), keine Identität. */
+.cycle-stat__badge {
+  display: inline-flex;
+  align-items: center;
+  margin-inline-start: var(--space-1);
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-full);
+  font-size: var(--type-micro);
+  font-weight: 600;
+  vertical-align: middle;
+}
+.cycle-stat__badge--typical {
+  background: var(--color-success-light);
+  color: var(--color-success-ink);
+}
+.cycle-stat__badge--atypical {
+  background: var(--color-warning-light);
+  color: var(--color-warning-ink);
+}
+
+/* Ø-Kachel: volle Breite, zwei Werte nebeneinander mit dünnem Trenner. Bricht die
+   gleichförmige 2×2-Kartenwiederholung und spart einen doppelten Rahmen. */
+.cycle-stat--dual {
+  grid-column: 1 / -1;
+  gap: var(--space-1);
+}
+
+/* Hinweiskachel, wenn hormonelle Verhuetung das fruchtbare Fenster
+ * pausiert - reine Meldung (Ton in Schrift/Icon, KEINE getoente Flaeche),
+ * damit die freigewordene Kachel-Luecke nicht wie ein Fehler wirkt. */
+.cycle-stat--note {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+}
+
+.cycle-stat__pair-row {
+  display: flex;
+  flex-direction: row;
+  gap: 0;
+}
+
+.cycle-stat__pair-item {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0h);
+}
+
+.cycle-stat__pair-item + .cycle-stat__pair-item {
+  padding-inline-start: var(--space-3);
+  margin-inline-start: var(--space-3);
+  border-inline-start: 1px solid var(--color-border);
+}
+
+/* ---- Schnellerfassung „Heute" ---- */
+
+.cycle-today {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  margin-top: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  /* Aktionsleiste auf dem Grouped-Grund: randlose Karte (siehe .cycle-stat). */
+  background: var(--color-surface);
+  border: none;
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+}
+
+.cycle-today__label { font-weight: 600; font-size: var(--text-sm); color: var(--color-text-secondary); }
+.cycle-today__actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+
+/* ---- Monatskalender ---- */
+
+.cycle-cal {
+  margin-top: var(--space-6);
+  /* Container Query statt neuer Viewport-Schwelle (DESIGN.md/tokens.css §11c:
+     komponenteninterne Responsivitaet fragt den eigenen Elternrahmen, keinen
+     neuen Seiten-Breakpoint) - der Kalender reagiert auf SEINE eigene
+     verfuegbare Breite, nicht auf die des Viewports. */
+  container: cycle-cal / inline-size;
+  /* Kompaktes Ziel (gemessen: 1200px Dashboard-Breite -> 160px-Zellen, 977px
+     hohes Gitter, hoeher als ein 900px-Viewport): Zellbreite 64px
+     (--space-16, oberes Ende des Zielkorridors 56-64px) mal 7 Spalten plus 6
+     Gaps a 4px (--space-1 - der Wert, auf den der fluide Gap unten ab knapp
+     380px Breite ohnehin saettigt, damit Mobile und Desktop dieselbe
+     Gap-Mathematik teilen): 7*64 + 6*4 = 472px. */
+  --cycle-cal-grid-max: calc(var(--space-16) * 7 + var(--space-1) * 6);
+  /* Rail-Untergrenze: 200px - schmaler brechen die Legenden-Eintraege
+     (bis zu elf, je ein Wort) in Einzelzeilen um und die Rail wird hoeher
+     als das Gitter; dann lieber stapeln (siehe @container-Regel unten).
+     Eine Obergrenze gibt es nicht mehr: die Rail fuellt den Rest der Zeile. */
+  --cycle-cal-rail-min: calc(var(--space-16) * 3 + var(--space-2));
+}
+.cycle-section__title { margin: 0 0 var(--space-3); }
+
+/* Der Monatspfeil steht AM TITEL, nicht an der fernen Kante (A6 P2-4: bei
+ * 1440px 600px rechts neben dem Wort, das er blaettert) - wie der Kopf des
+ * Kalendermoduls: „Kalender  < September 2026 >". */
+.cycle-cal__head {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  column-gap: var(--space-4);
+  row-gap: var(--space-1);
+  margin-bottom: var(--space-2);
+}
+
+.cycle-cal__head > .cycle-section__title {
+  margin: 0;
+}
+
+.cycle-cal__nav { display: flex; align-items: center; gap: var(--space-1); }
+.cycle-cal__month {
+  min-width: 10ch;
+  text-align: center;
+  font-weight: 600;
+  font-size: var(--text-sm);
+  text-transform: capitalize;
+}
+
+/* Sieben Spalten auf Phone-Breite: der Gap schrumpft stufenlos mit, damit die
+   Zellen auf schmalen Geräten so breit wie möglich bleiben und näher an ein
+   komfortables Daumen-Ziel kommen. Fluid statt eigener Viewport-Schwelle — ein
+   380px-Breakpoint hätte den Kontrakt aus tokens.css §11c gebrochen und
+   zwischen 380 und 640px hart gesprungen. */
+.cycle-cal__weekdays,
+.cycle-cal__grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: clamp(var(--space-0h), 0.53vw, var(--space-1));
+}
+
+/* Default: gestapelt, exakt die heutige Reihenfolge (Gitter -> Legende ->
+   Muster-Satz); .cycle-cal__main/-rail existieren hier nur als Block-Wrapper
+   ohne Eigenwirkung - die Zwei-Spalten-Variante steckt allein in der
+   @container-Regel unten. */
+.cycle-cal__body { display: block; }
+.cycle-cal__main {
+  /* Das kompakte Ziel gilt IMMER, nicht erst ab der Zwei-Spalten-Schwelle:
+     ein 768px breiter Container soll das Gitter genauso auf ~472px begrenzen
+     wie ein 1440px breiter, statt es auf die volle Abschnittsbreite zu
+     strecken - das WAR der eigentliche Bug (160px-Zellen, 977px hohes
+     Gitter). Unterhalb von --cycle-cal-grid-max (z. B. Phone-Breite) greift
+     max-width ohnehin nicht, dort bleibt alles wie zuvor. */
+  max-width: var(--cycle-cal-grid-max);
+}
+
+/* Ab hier passt eine Zwei-Spalten-Variante (Gitter links, Legende+Chips
+   rechts). DIE SPALTEN FUELLEN DIE BREITE (Re-Critique 2026-09-27, A6 P2-4):
+   bis dahin endete die Rail bei 320px, und bei 1440px blieben rechts von ihr
+   340px leer; unter 756px stand das Gitter mit 472px allein und liess den Rest
+   der Zeile frei. Jetzt waechst die Rail in den Rest, und das Gitter darf bis
+   auf 56px-Zellen (7 x 56 + 6 x 4 = 416px, das untere Ende des Zielkorridors)
+   schrumpfen, damit die Legende schon ab 640px daneben steht - der Breite der
+   Detailspalte am 1280er-Laptop (684px). Schwelle = 416 + 24 + 200 (Rail-Min). */
+@container cycle-cal (min-width: 640px) {
+  .cycle-cal__body {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-6);
+  }
+  .cycle-cal__main {
+    flex: 1 1 var(--cycle-cal-grid-max);
+    min-width: calc((var(--space-12) + var(--space-2)) * 7 + var(--space-1) * 6);
+  }
+  .cycle-cal__rail {
+    flex: 1 1 var(--cycle-cal-rail-min);
+    min-width: var(--cycle-cal-rail-min);
+  }
+  /* Die Legende traegt ihren eigenen margin-top (Abstand zum Gitter im
+     gestapelten Fall) - daneben statt darunter soll sie stattdessen mit der
+     Wochentagszeile fluchten. */
+  .cycle-cal__rail > *:first-child { margin-top: 0; }
+}
+
+.cycle-cal__wd {
+  text-align: center;
+  font-size: var(--type-micro);
+  color: var(--color-text-secondary);
+  padding: var(--space-1) 0;
+}
+
+.cycle-cal__day {
+  position: relative;
+  aspect-ratio: 1;
+  /* Daumen-Ziel: nie unter ~40px fallen, auch wenn die Spaltenbreite auf schmalen
+     Phones kleiner würde (jeder Tag ist ein Log-Button). */
+  min-height: 2.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  color: var(--color-text-primary);
+  cursor: pointer;
+  transition: background var(--duration-xs) var(--ease-out);
+}
+
+.cycle-cal__day:disabled { cursor: default; }
+/* Nachbarmonatstage: gedimmte Zahl in kontrastfester Sekundaerfarbe, Marker
+ * ueber --cycle-marker-alpha abgeschwaecht. NICHT opacity auf der Zelle - die
+ * drueckte die Zahl auf getoenten Phasenflaechen unter 4.5:1 (gemessen 2.12:1
+ * auf is-out.is-menstruation, axe color-contrast). */
+.cycle-cal__day.is-out { color: var(--color-text-secondary); --cycle-marker-alpha: 0.45; }
+button.cycle-cal__day:not(:disabled):hover { background: var(--color-surface-2); }
+.cycle-cal__num { position: relative; z-index: 1; }
+
+/* Phasen tragen je einen NON-COLOR-Marker (nicht nur Farbton), damit sie auch bei
+   Farbschwäche unterscheidbar sind (WCAG 1.4.1): Menstruation = Vollfläche,
+   fruchtbar = Diagonal-Schraffur (Textur), Eisprung = kräftiger Rand-Ring (Form),
+   vorhergesagt = weicher Umriss statt Füllung. */
+.cycle-cal__day.is-menstruation { background: color-mix(in oklab, var(--cycle-period) calc(22% * var(--cycle-marker-alpha, 1)), transparent); }
+
+.cycle-cal__day.is-fertile {
+  background-color: color-mix(in oklab, var(--cycle-fertile) calc(12% * var(--cycle-marker-alpha, 1)), transparent);
+  background-image: repeating-linear-gradient(45deg,
+    color-mix(in oklab, var(--cycle-fertile) calc(42% * var(--cycle-marker-alpha, 1)), transparent) 0 1.5px,
+    transparent 1.5px 5px);
+}
+
+.cycle-cal__day.is-ovulation {
+  background: color-mix(in oklab, var(--cycle-ovulation) calc(20% * var(--cycle-marker-alpha, 1)), transparent);
+  font-weight: 700;
+}
+.cycle-cal__day.is-ovulation::after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border: 2px solid color-mix(in oklab, var(--cycle-ovulation) calc(100% * var(--cycle-marker-alpha, 1)), transparent);
+  border-radius: var(--radius-sm);
+  pointer-events: none;
+}
+
+/* Vorhergesagte Periode: Umriss statt Füllung (grenzt sie von geloggten Tagen ab). */
+.cycle-cal__day.is-menstruation.is-predicted {
+  background: color-mix(in oklab, var(--cycle-period) calc(8% * var(--cycle-marker-alpha, 1)), transparent);
+  box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--cycle-period) calc(55% * var(--cycle-marker-alpha, 1)), transparent);
+}
+
+/* T2: bestätigter (BBT-Temperaturanstieg) Eisprung/fruchtbares Fenster vs.
+ * reine Kalendermethode - dieselbe Voll-/Umriss-Grammatik wie oben bei der
+ * Periode, NICHT eine zweite Farbe (der Ring löst dasselbe Problem am selben
+ * Punkt mit einem zusätzlichen Aussenring, siehe cycleRingMarkup()). Die
+ * Basisregel .is-ovulation oben (Füllung + Rand-Ring) bleibt der BESTÄTIGTE
+ * Zustand (Messwert); .is-predicted schwächt sie zum reinen Umriss ab, wenn
+ * es (noch) nur die Kalendermethode ist - `confirmed`/`predicted` schließen
+ * sich laut buildCycleCalendar() gegenseitig aus. */
+.cycle-cal__day.is-ovulation.is-predicted {
+  background: transparent;
+  font-weight: 400;
+}
+.cycle-cal__day.is-ovulation.is-predicted::after {
+  border-width: 1.5px;
+  border-color: color-mix(in oklab, var(--cycle-ovulation) calc(55% * var(--cycle-marker-alpha, 1)), transparent);
+}
+
+/* Dasselbe Prinzip für das fruchtbare Fenster: die Schraffur STEHT für "noch
+ * Vorhersage" (siehe Kommentar bei .is-fertile oben) - ein bestätigtes
+ * Fenster tauscht sie gegen eine ruhige Vollfläche, statt eine zweite Farbe
+ * einzuführen. */
+.cycle-cal__day.is-fertile.is-confirmed {
+  background-image: none;
+  background-color: color-mix(in oklab, var(--cycle-fertile) calc(var(--tint-raised) * var(--cycle-marker-alpha, 1)), transparent);
+}
+
+/* Intimitäts-Marker - eigene Ecke (oben links), damit er weder mit dem
+ * Flow-Punkt (unten mittig) noch mit dem Symptom-Overlay (oben rechts, s.u.)
+ * kollidiert. Bewusst NEUTRAL (--color-text-tertiary), nicht im Periodenton -
+ * dieses Feld ist hart-privat (siehe docs/SPEC.md, "Owner-only axis") und soll
+ * nicht wie ein weiterer Phasen-/Blutungsmarker wirken, nur "still" auf den
+ * Tag hinweisen. */
+.cycle-cal__intimacy-icon {
+  position: absolute;
+  top: var(--space-1);
+  left: var(--space-1);
+  z-index: 1;
+  color: color-mix(in oklab, var(--color-text-tertiary) calc(100% * var(--cycle-marker-alpha, 1)), transparent);
+}
+
+/* PMS-Fenster (aus dem Symptom-Muster abgeleitet, s. pmsWindow()) -
+ * eine schwache Waschung des Modultons, bewusst nur --tint-wash (die
+ * schwächste Stufe der Skala) und NUR auf Zellen ohne eigene Phase
+ * (cycleCalendarMarkup() filtert das) - so bleibt Menstruation/fruchtbar/
+ * Eisprung immer in ihrer eigenen Farbe lesbar, und die Musterfläche bleibt
+ * klar schwächer als jede Phasenfarbe (12/22/20 % oben vs. 8 % hier). */
+.cycle-cal__day.is-pms {
+  background: color-mix(in oklab, var(--module-health) calc(var(--tint-wash) * var(--cycle-marker-alpha, 1)), transparent);
+}
+
+/* HEUTE IST DIE STIMME, KEINE PHASE.
+ *
+ * Der Ring stand im Modulton - und der ist im Zyklus-Kalender der Ton, der den
+ * PHASEN am nächsten liegt. Gemessen (CIEDE2000, JND 2,3):
+ *
+ *   Ring im Modulton   gegen --cycle-period   17,23 light / 14,33 dark
+ *   Ring in der Stimme gegen --cycle-period   31,50 light / 25,97 dark
+ *   engster Abstand im Gitter, Modulton       17,23 / 14,33  (period)
+ *   engster Abstand im Gitter, Stimme         26,60 / 25,97  (ovulation/period)
+ *
+ * Der Fall tritt regelmäßig ein: „heute" liegt oft auf einem geloggten Tag,
+ * dann stehen beide Ringe an derselben Zelle. Die Stimme hebt den kleinsten
+ * Abstand des Gitters um gut die Hälfte.
+ *
+ * Dazu die Grammatik: der Datepicker ist die zweite Kalenderfläche der App und
+ * markiert seinen heutigen Tag seit jeher mit `--color-accent`
+ * (`.ydp-cal__day.is-today`), der Kalender selbst mit der Vollton-Scheibe in
+ * derselben Farbe. Zwei Gitter, dieselbe Frage, ein Ton.
+ *
+ * Die GEOMETRIE bleibt bei 2px: 1,5px trägt hier schon die vorhergesagte
+ * Periode, und zwei Ringe derselben Stärke wären eine Formaussage weniger. */
+.cycle-cal__day.is-today {
+  box-shadow: inset 0 0 0 2px var(--color-accent);
+  font-weight: 700;
+}
+
+.cycle-cal__dot {
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 5px;
+  height: 5px;
+  border-radius: var(--radius-full);
+  background: color-mix(in oklab, var(--cycle-period) calc(100% * var(--cycle-marker-alpha, 1)), transparent);
+  z-index: 1;
+}
+
+/* B-1/A-9: 4-stufige Blutungsstärke-Skala - Größe UND Füllstärke steigen
+ * gemeinsam an, statt (wie zuvor) allein über eine kaum wahrnehmbare
+ * Opazität (Schmierblutung) bzw. 1px Größenunterschied (stark), bei dem
+ * "leicht" und "mittel" identisch aussahen. Die drei helleren Stufen nutzen
+ * je eine benannte Toenungsstufe (tokens.css §6b) auf --cycle-period, "stark"
+ * bleibt der volle Ton der Basisregel oben (keine Toenung nötig - Vollton IST
+ * die stärkste Stufe). `--cycle-marker-alpha` bleibt überall erhalten, damit
+ * ein Log auf einem Nachbarmonatstag genauso gedimmt wird wie jeder andere
+ * Marker der Zelle. */
+.cycle-cal__day[data-flow="spotting"] .cycle-cal__dot {
+  width: 4px;
+  height: 4px;
+  background: color-mix(in oklab, var(--cycle-period) calc(var(--tint-raised) * var(--cycle-marker-alpha, 1)), transparent);
+}
+.cycle-cal__day[data-flow="light"] .cycle-cal__dot {
+  width: 5.5px;
+  height: 5.5px;
+  background: color-mix(in oklab, var(--cycle-period) calc(var(--tint-hint) * var(--cycle-marker-alpha, 1)), transparent);
+}
+.cycle-cal__day[data-flow="medium"] .cycle-cal__dot {
+  width: 7px;
+  height: 7px;
+  background: color-mix(in oklab, var(--cycle-period) calc(var(--tint-ink) * var(--cycle-marker-alpha, 1)), transparent);
+}
+.cycle-cal__day[data-flow="heavy"] .cycle-cal__dot { width: 8.5px; height: 8.5px; }
+
+/* Symptom-Wahrscheinlichkeits-Overlay (Phase 4e): eigene Ecke (oben rechts),
+ * damit der Marker nicht mit dem bestehenden hasLog-Punkt (unten mittig)
+ * kollidiert. Voll = tatsaechlich geloggt, Ring = vorhergesagt - derselbe
+ * Fuellung/Umriss-Kontrast wie geloggte vs. vorhergesagte Periode. */
+.cycle-cal__day.is-symptom-tracked::before,
+.cycle-cal__day.is-symptom-predicted::before {
+  content: "";
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+  width: var(--space-1h);
+  height: var(--space-1h);
+  border-radius: 50%;
+  z-index: 1;
+}
+.cycle-cal__day.is-symptom-tracked::before { background: var(--module-health); }
+.cycle-cal__day.is-symptom-predicted::before {
+  background: transparent;
+  border: 1.5px solid var(--module-health);
+}
+
+}

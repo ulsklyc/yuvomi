@@ -78,7 +78,7 @@ export function householdSize(database: ReturnType<typeof db.get>) {
 
 /**
  * Die Namen, aus denen der Client gleiche Initialen aufloest (#1464,
- * public/utils/initials.js): Linda Johnson und Leo Johnson tragen sonst beide
+ * public/utils/initials.ts): Linda Johnson und Leo Johnson tragen sonst beide
  * "LJ". Die Liste reist an jeder Auth-Antwort mit, wie `householdSize`, damit
  * JEDE Avatar-Scheibe dieselbe Antwort gibt - auch die eines Aufrufers, der nur
  * einen Namen in der Hand hat.

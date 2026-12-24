@@ -629,7 +629,7 @@ for (const [name, err, satz] of [
 
 test('Import-Vorschau: eine Datei ueber der Grenze geht gar nicht erst an den Server, der Satz nennt die Grenze', async () => {
   zustand();
-  const { maxUploadBytes, maxUploadMb } = await import('../public/utils/upload-limit.js');
+  const { maxUploadBytes, maxUploadMb } = await import('../public/utils/upload-limit.ts');
   const d = await assistent(null, { '#wiz-file': { files: [datei(maxUploadBytes() + 1)] } });
   const { calls } = await mit({ post: async () => { throw new Error('darf nicht senden'); } }, () => d.klick('#wiz-preview'));
   assert.deepEqual(calls, []);
@@ -865,7 +865,7 @@ for (const [name, err, satz, laedt] of [
 // -------------------------------------------------------------------------
 
 test('reportError: jeder Abfuhr-Grund ergibt seinen Satz, und genau die "gibt es nicht mehr" laden nach', async () => {
-  const { CASE_MESSAGES, CASE_PARAMS, GONE_REASONS } = await import('../public/utils/friendly-error.js');
+  const { CASE_MESSAGES, CASE_PARAMS, GONE_REASONS } = await import('../public/utils/friendly-error.ts');
   // Jeder Grund, dessen Satz ein Abfuhr-Satz ist - auch die drei ohne Praefix.
   const gruende = [...CASE_MESSAGES].filter(([, key]) => key.startsWith('waste.')).map(([reason]) => reason);
   assert.ok(gruende.length >= 40, `nur ${gruende.length} Gruende gelesen`);

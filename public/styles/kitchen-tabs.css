@@ -19,13 +19,13 @@
 /* DIE LEISTE STEHT, DIE KAPSEL GLEITET (Critique 2026-09-26, A4 P2).
  *
  * Zwischen zwei Kuechen-Tabs ist die Leiste derselbe Knoten
- * (utils/kitchen-tabs.js), und die View Transition des Seitenwechsels zeigt
+ * (utils/kitchen-tabs.ts), und die View Transition des Seitenwechsels zeigt
  * von ihr nur das lebende Bild (layout.css, Abschnitt Seiten-Uebergang) - sie
  * gleitet nicht mehr mit der Seite herein.
  *
  * Die Auswahl ist eine eigene Kapsel HINTER den Labels, die vom alten zum
  * neuen Tab gleitet. Seit der Re-Critique 2026-09-27 ist sie der geteilte
- * Baustein aller Segment-Leisten (utils/segment-indicator.js, Regeln in
+ * Baustein aller Segment-Leisten (utils/segment-indicator.ts, Regeln in
  * sub-tabs.css) - hier steht nur noch, dass die Leiste beim Seitentausch
  * steht. */
 .kitchen-tabs-bar {
@@ -40,7 +40,7 @@
    * 9px ueber, und die Leiste scrollte fuer vier Tabs. */
   /* DIE KAPSEL IST EINE KAPSEL, KEIN FAST-KREIS (Critique R21, D11). Der
    * aktive Tab war mobil 58x48 mit rund 3px Luft ums Wort, "Vorrat11" klebte.
-   * Die Kapsel bekommt eine eigene Form (utils/segment-indicator.js): 40px
+   * Die Kapsel bekommt eine eigene Form (utils/segment-indicator.ts): 40px
    * hoch (`--target-md`), mittig im 48px-Ziel, und 4px ueber den Tab hinaus
    * in dessen Polster - mit den 8px Polster unten 12px Luft ums Wort, ohne
    * dass die Leiste breiter wird. Die Trefferflaeche bleibt der Tab. */
@@ -138,7 +138,7 @@
    * in der Kontextzeile seines Tabs (der Kopf der Seite unter der Leiste).
    * Traegt diese Zeile NUR Werkzeuge (Rezepte, Vorrat), faltet sie angedockt
    * ein und kommt beim Hochscrollen wieder (R17 K1, R22 D15) - erkannt von wireCollapsingHeader
-   * (utils/ux.js), gefaltet in layout.css ("DIE FALTZEILE"), nicht hier. */
+   * (utils/collapsing-header.ts), gefaltet in layout.css ("DIE FALTZEILE"), nicht hier. */
 }
 
 /* --------------------------------------------------------
