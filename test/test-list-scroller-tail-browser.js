@@ -15,7 +15,7 @@
  * WARUM IM BROWSER. Was als scrollbarer Ueberlauf zaehlt, entscheidet erst die
  * Spurberechnung; im CSS-Text steht der Nachlauf in beiden Fassungen gleich
  * richtig da. Die Sonde braucht weder Server noch Anmeldung: eine statische
- * Seite mit den ECHTEN Stylesheets und dem Geruest aus router.js und recipes.js.
+ * Seite mit den ECHTEN Stylesheets und dem Geruest aus shell/router/app-shell.ts und recipes.js.
  *
  * DIE SONDE PRUEFT ZUERST, DASS SIE ETWAS MISST: die Liste muss ueberlaufen, und
  * der Nachlauf muss die Hoehe der Kapsel haben. Eine kurze Liste faende nichts.
@@ -24,13 +24,13 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import puppeteer from 'puppeteer';
 import { launchBrowser } from '../scripts/lib/chrome-executable.js';
 import { tempDir } from './tmp-dir.js';
+import { styleTags } from './read-source.js';
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SHEETS = ['tokens', 'reset', 'layout', 'typography', 'list-row', 'recipes', 'pantry'];
 
 const rows = (count) => Array.from({ length: count }, (_, i) => `
@@ -38,7 +38,7 @@ const rows = (count) => Array.from({ length: count }, (_, i) => `
 
 const shell = (inner) => `<!doctype html><html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-${SHEETS.map((name) => `<link rel="stylesheet" href="${pathToFileURL(join(ROOT, 'public/styles', `${name}.css`)).href}">`).join('\n')}
+${styleTags(SHEETS)}
 </head><body><div class="app-shell"><main class="app-content"><div class="page-transition">${inner}</div></main></div></body></html>`;
 
 /* Rezepte: der Traeger ist direktes Kind des Scrollers (recipes.js). */

@@ -4,7 +4,7 @@
 
 import { html, nothing } from 'lit-html';
 import { api } from '/api.js';
-import { scheduleUndoableDelete } from '/utils/ux.js';
+import { scheduleUndoableDelete } from '/utils/undo-delete.ts';
 import { t } from '/i18n.js';
 import { draw, fieldDefault, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
@@ -13,7 +13,7 @@ import { openModal, closeModal, captureModalContext, beginModalOpen } from '/com
 import { refreshKitchenBadges } from '/utils/kitchen-tabs.ts';
 import { mayTransferShoppingToPantry } from '/utils/kitchen-transfer.ts';
 import { PANTRY_UNITS } from '/shared/pantry-units.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 import { state } from '../state.ts';
 import { checkedOf } from '../sync.ts';
 import { pantryUnitWords, pantryTransferPreset } from '../quantity.ts';

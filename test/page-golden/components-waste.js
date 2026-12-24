@@ -1,7 +1,7 @@
 /**
  * Golden master page: the icon picker the waste types open (test/test-page-golden.js runs it)
  * Purpose: Phase 4 R3 moves public/components/ to TypeScript and lit-html. The
- *          icon picker (public/components/icon-picker.js) stood in no page master;
+ *          icon picker (public/components/icon-picker.ts) stood in no page master;
  *          the waste page opens it from the type dialog with its own suggestions.
  *          It opens only when Lucide is there (`openIconPicker` shows a toast and
  *          gives up otherwise), so its states load the icons (`lucide`).

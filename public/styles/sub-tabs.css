@@ -18,7 +18,7 @@
    * volle Shell-Breite trifft. Liegt sie dagegen IM Modulkopf (bis R10 die
    * Gesundheit, heute kein Kernmodul), gibt sie das Rail-Verhalten ab -
    * siehe die Trägerregel unten. (Settings
-   * nutzt eine andere Tab-Mechanik, utils/tablist.js, und rendert keine
+   * nutzt eine andere Tab-Mechanik, utils/tablist.ts, und rendert keine
    * .sub-tabs-bar.) */
   padding-inline: var(--page-inline-pad);
   height: var(--sub-tabs-height);
@@ -96,7 +96,7 @@
 
 /* Ein Selektor für zwei Elementtypen: die Küchen-Leiste rendert `<a href>`
  * (Zielorte), die Gesundheits-Leiste `<button role="tab">` (Sichten) - siehe
- * den Kopf von utils/sub-tabs.js. Die Pille sieht in beiden Fällen gleich aus;
+ * den Kopf von utils/sub-tabs.ts. Die Pille sieht in beiden Fällen gleich aus;
  * `text-decoration` und `font` sind die einzigen Stellen, an denen die
  * Browser-Defaults auseinanderlaufen. */
 .sub-tab {
@@ -177,7 +177,7 @@
 }
 
 /* --------------------------------------------------------
- * DER GLEITENDE AUSWAHL-INDIKATOR (geteilt, utils/segment-indicator.js)
+ * DER GLEITENDE AUSWAHL-INDIKATOR (geteilt, utils/segment-indicator.ts)
  *
  * EINE Auswahl-Bewegung fuer jede Segment- und Tab-Leiste (Re-Critique
  * 2026-09-27, A1 P2-2): eine Kapsel HINTER den Labels gleitet vom alten zum

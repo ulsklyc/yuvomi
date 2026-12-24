@@ -13,10 +13,11 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
-import { pageSourceFiles, pageSource } from './page-files.js';
+import { pageSourceFiles, pageSource, settingsStyles } from './page-files.js';
 import { appSources, readAppSource } from './app-sources.js';
+import { readFileSync } from './read-source.js';
 
 const STYLES_DIR = new URL('../public/styles/', import.meta.url);
 
@@ -360,7 +361,7 @@ test('Settings-Blätter wiederholen ihren eigenen Titel nicht als Unterüberschr
   for (const leaf of SETTINGS_LEAVES) {
     const label = normalize(translate(leaf.labelKey));
     for (const section of settingsSheetSections(leaf, null, { all: true })) {
-      const file = String(section.loader).match(/\/settings\/(pages\/[\w-]+\.js)/)?.[1];
+      const file = String(section.loader).match(/\/settings\/(pages\/[\w-]+\.(?:js|ts))/)?.[1];
       assert.ok(file, `${section.id}: Loader-Pfad nicht erkennbar`);
       seen += 1;
       const source = readFileSync(new URL(`../public/settings/${file}`, import.meta.url), 'utf8');
@@ -897,7 +898,7 @@ test('der Zeilentitel ist eine Rolle (R16)', () => {
   // Knopf stand auf 16/400, die Einladung darunter (kein Knopf) auf 17/600.
   assert.ok(sels(rolle).includes('.settings-member__name'), '.settings-member__name nimmt die Rolle Zeilentitel');
   assert.ok(!headline.flatMap(sels).includes('.settings-member__name'), '.settings-member__name steht nicht mehr in der Headline-Rolle');
-  const settingsCss = [...eachRule(readFileSync(new URL('settings.css', STYLES_DIR), 'utf8'))];
+  const settingsCss = [...eachRule(settingsStyles())];
   const mitglied = settingsCss.find((rule) => rule.selector.trim() === '.settings-member__open');
   assert.ok(mitglied);
   assert.doesNotMatch(mitglied.body, /(?:^|[;\s])font:\s*inherit/, '`font: inherit` am Mitgliedsnamen setzt die Rolle zurueck');

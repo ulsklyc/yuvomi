@@ -9,9 +9,9 @@ import { draw } from '/utils/lit-draw.ts';
 import { openModal, closeModal, captureModalContext } from '/components/modal.js';
 import { addLocalDays, todayKey } from '/shared/date.ts';
 import { mayImportMealPlan, announceTransfer, transferMessage } from '/utils/kitchen-transfer.ts';
-import { errorSentence } from '/utils/friendly-error.js';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
-import { showToast } from '/utils/toast-show.js';
+import { errorSentence } from '/utils/friendly-error.ts';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
+import { showToast } from '/utils/toast-show.ts';
 import { shopHooks, state } from '../state.ts';
 import { renderTabs } from '../views/tabs.ts';
 import { renderListContent } from '../views/list.ts';
@@ -20,7 +20,7 @@ import { reportError } from '../errors.ts';
 
 export function openMealPlanImport(container: HTMLElement) {
   if (!state.activeListId) return;
-  // Zweite Linie hinter dem Menue (Regel 2 in utils/module-access.js).
+  // Zweite Linie hinter dem Menue (Regel 2 in utils/module-access.ts).
   if (!mayImportMealPlan(state.activeListId!)) return;
   const today = todayKey();
   const defaultTo = addLocalDays(today, 6);

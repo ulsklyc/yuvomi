@@ -1,6 +1,6 @@
 /**
  * Golden master page: the shell the router draws around a page (test/test-page-golden.js runs it)
- * Purpose: R4 of the Phase 4 rest cuts public/router.js into parts under public/shell/
+ * Purpose: R4 of the Phase 4 rest cuts public/router.ts into parts under public/shell/
  *          and moves it to TypeScript. These states load the app itself (`app: true`:
  *          public/index.html with the router at `path`), so the cut is measured against
  *          the real shell - sidebar, tab bar, more sheet, search, the auth guard, the error
@@ -23,7 +23,7 @@ const VERSION = ['GET', '/api/v1/version', { version: '1.0.0', app_name: 'Yuvomi
 const CHANGELOG = ['GET', '/api/v1/changelog', { data: { current_version: '1.0.0', latest_version: '1.0.0', releases: [] } }, 200];
 /**
  * No due reminders: the seed has some, and their toast is drawn by a retry 500 ms after
- * the first poll found no toast region yet (public/reminders.js processReminders) - later
+ * the first poll found no toast region yet (public/reminders.ts processReminders) - later
  * than the quiet window, so it landed before or after the snapshot by machine (first run
  * of `admin-unknown`). The toast is reminders.js's, not the shell's.
  */
