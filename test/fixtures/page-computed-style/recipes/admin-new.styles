@@ -5449,6 +5449,427 @@ dialog#shared-modal-overlay.modal-overlay
           row-gap: 16px
           column-gap: 16px
           user-select: text
+          fieldset.recipe-nutrition-field
+            box-sizing: border-box
+            min-width: 0px
+            min-height: auto
+            margin-right: 0px
+            margin-left: 0px
+            padding-top: 0px
+            padding-right: 0px
+            padding-bottom: 0px
+            padding-left: 0px
+            border-top-width: 0px
+            border-right-width: 0px
+            border-bottom-width: 0px
+            border-left-width: 0px
+            border-top-style: none
+            border-right-style: none
+            border-bottom-style: none
+            border-left-style: none
+            user-select: text
+            legend.form-label
+              box-sizing: border-box
+              margin-bottom: 4px
+              padding-right: 0px
+              padding-left: 0px
+              user-select: text
+              color: rgb(99, 97, 91)
+              font-size: 13px
+              font-weight: 500
+              line-height: 19.11px
+            p#recipe-nutrition-hint.form-hint
+              box-sizing: border-box
+              margin-top: 0px
+              margin-bottom: 0px
+              user-select: text
+              color: rgb(99, 97, 91)
+              font-size: 13px
+              line-height: 19.11px
+            div.recipe-nutrition-fields
+              display: grid
+              box-sizing: border-box
+              align-items: end
+              row-gap: 8px
+              column-gap: 8px
+              grid-template-columns: repeat(auto-fill, minmax(min(100%, 144px), 1fr))
+              user-select: text
+              div.form-group
+                display: flex
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                margin-bottom: 16px
+                flex-direction: column
+                row-gap: 4px
+                column-gap: 4px
+                user-select: text
+                label.form-label
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  margin-bottom: 4px
+                  user-select: text
+                  color: rgb(99, 97, 91)
+                  font-size: 13px
+                  font-weight: 500
+                  line-height: 19.11px
+                input#recipe-nutrition-energy_kcal.form-input
+                  display: block
+                  min-height: 40px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-width: 1px
+                  border-right-width: 1px
+                  border-bottom-width: 1px
+                  border-left-width: 1px
+                  border-top-style: solid
+                  border-right-style: solid
+                  border-bottom-style: solid
+                  border-left-style: solid
+                  border-top-color: rgb(140, 136, 128)
+                  border-right-color: rgb(140, 136, 128)
+                  border-bottom-color: rgb(140, 136, 128)
+                  border-left-color: rgb(140, 136, 128)
+                  border-top-left-radius: 10px
+                  border-top-right-radius: 10px
+                  border-bottom-right-radius: 10px
+                  border-bottom-left-radius: 10px
+                  user-select: text
+                  line-height: 20.8px
+                  cursor: text
+              div.form-group
+                display: flex
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                margin-bottom: 16px
+                flex-direction: column
+                row-gap: 4px
+                column-gap: 4px
+                user-select: text
+                label.form-label
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  margin-bottom: 4px
+                  user-select: text
+                  color: rgb(99, 97, 91)
+                  font-size: 13px
+                  font-weight: 500
+                  line-height: 19.11px
+                input#recipe-nutrition-fat_g.form-input
+                  display: block
+                  min-height: 40px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-width: 1px
+                  border-right-width: 1px
+                  border-bottom-width: 1px
+                  border-left-width: 1px
+                  border-top-style: solid
+                  border-right-style: solid
+                  border-bottom-style: solid
+                  border-left-style: solid
+                  border-top-color: rgb(140, 136, 128)
+                  border-right-color: rgb(140, 136, 128)
+                  border-bottom-color: rgb(140, 136, 128)
+                  border-left-color: rgb(140, 136, 128)
+                  border-top-left-radius: 10px
+                  border-top-right-radius: 10px
+                  border-bottom-right-radius: 10px
+                  border-bottom-left-radius: 10px
+                  user-select: text
+                  line-height: 20.8px
+                  cursor: text
+              div.form-group
+                display: flex
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                margin-bottom: 16px
+                flex-direction: column
+                row-gap: 4px
+                column-gap: 4px
+                user-select: text
+                label.form-label
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  margin-bottom: 4px
+                  user-select: text
+                  color: rgb(99, 97, 91)
+                  font-size: 13px
+                  font-weight: 500
+                  line-height: 19.11px
+                input#recipe-nutrition-saturated_fat_g.form-input
+                  display: block
+                  min-height: 40px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-width: 1px
+                  border-right-width: 1px
+                  border-bottom-width: 1px
+                  border-left-width: 1px
+                  border-top-style: solid
+                  border-right-style: solid
+                  border-bottom-style: solid
+                  border-left-style: solid
+                  border-top-color: rgb(140, 136, 128)
+                  border-right-color: rgb(140, 136, 128)
+                  border-bottom-color: rgb(140, 136, 128)
+                  border-left-color: rgb(140, 136, 128)
+                  border-top-left-radius: 10px
+                  border-top-right-radius: 10px
+                  border-bottom-right-radius: 10px
+                  border-bottom-left-radius: 10px
+                  user-select: text
+                  line-height: 20.8px
+                  cursor: text
+              div.form-group
+                display: flex
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                margin-bottom: 16px
+                flex-direction: column
+                row-gap: 4px
+                column-gap: 4px
+                user-select: text
+                label.form-label
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  margin-bottom: 4px
+                  user-select: text
+                  color: rgb(99, 97, 91)
+                  font-size: 13px
+                  font-weight: 500
+                  line-height: 19.11px
+                input#recipe-nutrition-carbs_g.form-input
+                  display: block
+                  min-height: 40px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-width: 1px
+                  border-right-width: 1px
+                  border-bottom-width: 1px
+                  border-left-width: 1px
+                  border-top-style: solid
+                  border-right-style: solid
+                  border-bottom-style: solid
+                  border-left-style: solid
+                  border-top-color: rgb(140, 136, 128)
+                  border-right-color: rgb(140, 136, 128)
+                  border-bottom-color: rgb(140, 136, 128)
+                  border-left-color: rgb(140, 136, 128)
+                  border-top-left-radius: 10px
+                  border-top-right-radius: 10px
+                  border-bottom-right-radius: 10px
+                  border-bottom-left-radius: 10px
+                  user-select: text
+                  line-height: 20.8px
+                  cursor: text
+              div.form-group
+                display: flex
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                margin-bottom: 16px
+                flex-direction: column
+                row-gap: 4px
+                column-gap: 4px
+                user-select: text
+                label.form-label
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  margin-bottom: 4px
+                  user-select: text
+                  color: rgb(99, 97, 91)
+                  font-size: 13px
+                  font-weight: 500
+                  line-height: 19.11px
+                input#recipe-nutrition-sugar_g.form-input
+                  display: block
+                  min-height: 40px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-width: 1px
+                  border-right-width: 1px
+                  border-bottom-width: 1px
+                  border-left-width: 1px
+                  border-top-style: solid
+                  border-right-style: solid
+                  border-bottom-style: solid
+                  border-left-style: solid
+                  border-top-color: rgb(140, 136, 128)
+                  border-right-color: rgb(140, 136, 128)
+                  border-bottom-color: rgb(140, 136, 128)
+                  border-left-color: rgb(140, 136, 128)
+                  border-top-left-radius: 10px
+                  border-top-right-radius: 10px
+                  border-bottom-right-radius: 10px
+                  border-bottom-left-radius: 10px
+                  user-select: text
+                  line-height: 20.8px
+                  cursor: text
+              div.form-group
+                display: flex
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                margin-bottom: 16px
+                flex-direction: column
+                row-gap: 4px
+                column-gap: 4px
+                user-select: text
+                label.form-label
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  margin-bottom: 4px
+                  user-select: text
+                  color: rgb(99, 97, 91)
+                  font-size: 13px
+                  font-weight: 500
+                  line-height: 19.11px
+                input#recipe-nutrition-protein_g.form-input
+                  display: block
+                  min-height: 40px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-width: 1px
+                  border-right-width: 1px
+                  border-bottom-width: 1px
+                  border-left-width: 1px
+                  border-top-style: solid
+                  border-right-style: solid
+                  border-bottom-style: solid
+                  border-left-style: solid
+                  border-top-color: rgb(140, 136, 128)
+                  border-right-color: rgb(140, 136, 128)
+                  border-bottom-color: rgb(140, 136, 128)
+                  border-left-color: rgb(140, 136, 128)
+                  border-top-left-radius: 10px
+                  border-top-right-radius: 10px
+                  border-bottom-right-radius: 10px
+                  border-bottom-left-radius: 10px
+                  user-select: text
+                  line-height: 20.8px
+                  cursor: text
+              div.form-group
+                display: flex
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                margin-bottom: 16px
+                flex-direction: column
+                row-gap: 4px
+                column-gap: 4px
+                user-select: text
+                label.form-label
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  margin-bottom: 4px
+                  user-select: text
+                  color: rgb(99, 97, 91)
+                  font-size: 13px
+                  font-weight: 500
+                  line-height: 19.11px
+                input#recipe-nutrition-salt_g.form-input
+                  display: block
+                  min-height: 40px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-width: 1px
+                  border-right-width: 1px
+                  border-bottom-width: 1px
+                  border-left-width: 1px
+                  border-top-style: solid
+                  border-right-style: solid
+                  border-bottom-style: solid
+                  border-left-style: solid
+                  border-top-color: rgb(140, 136, 128)
+                  border-right-color: rgb(140, 136, 128)
+                  border-bottom-color: rgb(140, 136, 128)
+                  border-left-color: rgb(140, 136, 128)
+                  border-top-left-radius: 10px
+                  border-top-right-radius: 10px
+                  border-bottom-right-radius: 10px
+                  border-bottom-left-radius: 10px
+                  user-select: text
+                  line-height: 20.8px
+                  cursor: text
+              div.form-group
+                display: flex
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                margin-bottom: 16px
+                flex-direction: column
+                row-gap: 4px
+                column-gap: 4px
+                user-select: text
+                label.form-label
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  margin-bottom: 4px
+                  user-select: text
+                  color: rgb(99, 97, 91)
+                  font-size: 13px
+                  font-weight: 500
+                  line-height: 19.11px
+                input#recipe-nutrition-fiber_g.form-input
+                  display: block
+                  min-height: 40px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-width: 1px
+                  border-right-width: 1px
+                  border-bottom-width: 1px
+                  border-left-width: 1px
+                  border-top-style: solid
+                  border-right-style: solid
+                  border-bottom-style: solid
+                  border-left-style: solid
+                  border-top-color: rgb(140, 136, 128)
+                  border-right-color: rgb(140, 136, 128)
+                  border-bottom-color: rgb(140, 136, 128)
+                  border-left-color: rgb(140, 136, 128)
+                  border-top-left-radius: 10px
+                  border-top-right-radius: 10px
+                  border-bottom-right-radius: 10px
+                  border-bottom-left-radius: 10px
+                  user-select: text
+                  line-height: 20.8px
+                  cursor: text
           div.form-group
             display: flex
             box-sizing: border-box
