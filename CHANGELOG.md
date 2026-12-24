@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **A People view in the calendar: one column per family member** (#1062). One week with the days
+  as rows, a column per household member and a "Whole family" column for events nobody is assigned
+  to. Every day is shown, a cell has up to five lines and then "+n more", and the "+" in a cell
+  starts an event for that person and day. The person filter decides which columns show. Tablet and
+  desktop only; phones keep the agenda.
 - **An imported birthday now follows the date on its contact** (#2124). Change the date in
   Contacts, or let CardDAV write one, and the birthday, its calendar entry and its reminder move
   with it. It stops once you change the date in Birthdays; changes never flow back to the contact.

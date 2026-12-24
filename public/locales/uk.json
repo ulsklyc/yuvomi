@@ -1161,6 +1161,8 @@
         "nextDays_many": "Наступні {{count}} днів",
         "viewMonth": "Місяць",
         "viewWeek": "Тиждень",
+        "viewPeople": "Люди",
+        "wholeFamily": "Уся родина",
         "viewDay": "День",
         "viewAgenda": "Порядок денний",
         "allDay": "Весь день",

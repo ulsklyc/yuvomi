@@ -1238,6 +1238,8 @@
         "nextDays_many": "الأيام الـ{{count}} التالية",
         "viewMonth": "شهر",
         "viewWeek": "أسبوع",
+        "viewPeople": "الأشخاص",
+        "wholeFamily": "العائلة كلها",
         "viewDay": "يوم",
         "viewAgenda": "جدول أعمال",
         "allDay": "طوال اليوم",

@@ -5,12 +5,13 @@
 
 import { calState, state } from './state.ts';
 import { MOBILE_MEDIA_QUERY } from './constants.ts';
-import { syncPeriodArrows } from './dates.ts';
+import { isMonthSplit, syncPeriodArrows } from './dates.ts';
 import { reloadForView } from './data.ts';
 import { updateLabel } from './period-title.ts';
 import { onCalendarCommand } from './navigation.ts';
 import { _neighborData } from './views/period-swipe.ts';
 import { renderView } from './views/dispatch.ts';
+import { renderToolbar } from './toolbar.ts';
 
 /**
  * Ein Drehen ueber die 640er-Schwelle wechselt die Fassung der Ansicht - neu
@@ -37,6 +38,11 @@ import { renderView } from './views/dispatch.ts';
  */
 export async function onPhoneQueryChange() {
   if (!calState._container?.isConnected || calState.searchActive) return;
+  // The switcher offers People only past the phone width (#1062).
+  const leavePeople = state.view === 'people' && isMonthSplit();
+  if (leavePeople) state.view = 'agenda';
+  renderToolbar();
+  if (leavePeople) { await reloadForView(); updateLabel(); renderView(); return; }
   if (state.view === 'month') { renderView(); return; }
   if (state.view === 'day') { updateLabel(); return; }
   if (state.view !== 'week') return;

@@ -9,7 +9,7 @@ import { dateText } from '/utils/date-format.ts';
 import { calHooks, calState, state } from './state.ts';
 import type { CalendarView } from './state.ts';
 import { MOBILE_MEDIA_QUERY, MONTH_NAMES, VIEW_LABELS } from './constants.ts';
-import { addDays, dayHeadingText, getAgendaRange, isMonthSplit, mobileWeekDays, syncPeriodArrows, visibleDayRange } from './dates.ts';
+import { addDays, dayHeadingText, getAgendaRange, getRangeForView, isMonthSplit, mobileWeekDays, syncPeriodArrows, visibleDayRange } from './dates.ts';
 import { reloadForView } from './data.ts';
 
 /**
@@ -169,6 +169,12 @@ function syncPeriodTitleWidth(lbl: HTMLElement): void {
   else lbl.style.removeProperty('--period-title-min');
 }
 
+/** Seven days by name: an ISO week number would not fit a week that starts on Sunday. */
+function peopleTitle(): string {
+  const { from, to } = getRangeForView('people', state.cursor!);
+  return t('calendar.dayRangeLabel', { from: formatDayMonth(from), to: dateText(to, { year: true }) });
+}
+
 export function updateLabel(): void {
   const lbl = calState._container!.querySelector<HTMLElement>('#cal-label');
   if (!lbl) return;
@@ -192,6 +198,7 @@ export function updateLabel(): void {
   // stand in der Tagesansicht 30px weiter rechts als in den drei anderen
   // (Critique 2026-09-24). „Do, 24.09.2026" traegt dieselbe Auskunft.
   if (state.view === 'day')    lbl.textContent = dayHeadingText(state.cursor!, { long: !window.matchMedia(MOBILE_MEDIA_QUERY).matches, year: true });
+  if (state.view === 'people') lbl.textContent = peopleTitle();
   // DIE AGENDA NENNT IHRE SPANNE, nicht nur ihren Anfang. „Ab 24.09.2026"
   // sagte nicht, wie weit die Liste reicht, und „Weiter" sprang dann still
   // auf „Ab 24.10.2026" (Critique 2026-09-24). Die Spanne ist die, die
