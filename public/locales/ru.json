@@ -5339,6 +5339,8 @@
         "nextPaymentLabel": "Следующий платёж",
         "nextPaymentCompletedHint": "Действует, только когда вы снова включите подписку в бюджет.",
         "reminderDaysLabel": "Дни напоминания",
+        "autoRenewLabel": "Продлевается автоматически",
+        "autoRenewHint": "Каждый платёж записывается в день оплаты, а пропущенные до сегодняшнего дня добавляются.",
         "reminderEnabledLabel": "Напоминание об оплате",
         "noReminder": "Без напоминания",
         "categoryLabel": "Категория",

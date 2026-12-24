@@ -32,7 +32,7 @@ export async function renewSubscription(subscription: Subscription) {
   if (isCompleted(subscription)) return;
   const owner = pageOwner();
   try {
-    const response = await api.post(`/budget/subscriptions/${subscription.id}/renew`, {});
+    const response = await api.post(`/budget/subscriptions/${subscription.id}/renew`, { due_date: subscription.next_payment_date });
     if (await reloadAfterSave(() => reload(undefined, { motion: true, owner }))) refocusAfterRender();
     const completed = response.data?.status === 'completed';
     const message = completed

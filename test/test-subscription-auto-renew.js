@@ -1,0 +1,249 @@
+/**
+ * Test: automatic renewal of subscriptions (#1233)
+ * Module: server/routes/subscriptions.js (bookDueSubscriptions, POST /:id/renew,
+ *         PUT /:id), migration 301
+ *
+ * Money is booked without anybody looking, so what counts is that each due date
+ * is booked exactly once: by the run, by hand, and by both at the same time. The
+ * clock is an argument of the run; the household zone is set in the test.
+ *
+ * Run: npm run test:subscription-auto-renew
+ */
+
+process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'test-secret';
+process.env.DB_PATH = ':memory:';
+delete process.env.FIXER_API_KEY;
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createBudgetApp } from './budget-app.js';
+
+const dbmod = await import('../server/db.js');
+const { bookDueSubscriptions } = await import('../server/routes/subscriptions.js');
+const { runDueRenewals } = await import('../server/services/subscription-renewal-scheduler.js');
+const { todayKey } = await import('../server/utils/timezone.js');
+const db = dbmod.get();
+
+const ADA = Number(db.prepare("INSERT INTO users (username, display_name, password_hash, role) VALUES ('ada', 'Ada', 'x', 'member')").run().lastInsertRowid);
+const config = (/** @type {string} */ key, /** @type {string} */ value) => db.prepare(`
+  INSERT INTO sync_config (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value
+`).run(key, value);
+config('currency', 'EUR');
+config('budget_mode', 'shared');
+config('household_timezone', 'UTC');
+
+const app = await createBudgetApp({
+  mount: ['subscriptions'],
+  auth: (/** @type {any} */ req, /** @type {any} */ _res, /** @type {() => void} */ next) => {
+    req.authUserId = ADA; req.authRole = 'member'; req.session = { userId: ADA, role: 'member' };
+    next();
+  },
+});
+const server = app.listen(0, '127.0.0.1');
+await new Promise((resolve) => { server.on('listening', () => resolve(undefined)); });
+const address = /** @type {import('node:net').AddressInfo} */ (server.address());
+test.after(() => { server.close(); });
+
+/** @returns {Promise<{ status: number, body: any }>} */
+async function call(/** @type {string} */ method, /** @type {string} */ route, /** @type {unknown} */ body) {
+  const res = await fetch(`http://127.0.0.1:${address.port}/api/v1/budget/subscriptions${route}`, {
+    method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  });
+  return { status: res.status, body: await res.json() };
+}
+
+/** @returns {Promise<any>} */
+async function create(/** @type {Record<string, unknown>} */ fields) {
+  const res = await call('POST', '', {
+    name: 'Radio', amount: 10, currency: 'EUR', billing_cycle: 'monthly', cycle_interval: 1,
+    next_payment_date: '2030-01-15', auto_renew: true, reminder_enabled: false, ...fields,
+  });
+  assert.equal(res.status, 201, JSON.stringify(res.body));
+  return res.body.data;
+}
+const row = (/** @type {number} */ id) => /** @type {any} */ (db.prepare('SELECT * FROM budget_subscriptions WHERE id = ?').get(id));
+/** Every entry of the subscription as "day amount", the expected next one included. */
+const entries = (/** @type {string} */ name) => /** @type {any[]} */ (db.prepare(
+  'SELECT date, amount FROM budget_entries WHERE title LIKE ? ORDER BY date, id',
+).all(`${name}%`)).map((entry) => `${entry.date} ${entry.amount}`);
+const at = (/** @type {string} */ iso) => new Date(iso);
+/** Ends every subscription of a test, so the next run does not see it. */
+test.afterEach(() => { db.prepare('DELETE FROM budget_subscriptions').run(); db.prepare('DELETE FROM budget_entries').run(); });
+
+test('the due day is booked once and the date moves on; the day before nothing happens', async () => {
+  const { id } = await create({});
+  assert.deepEqual(await bookDueSubscriptions(at('2030-01-14T23:59:00Z')), { booked: 0, failed: 0 });
+  assert.deepEqual(await bookDueSubscriptions(at('2030-01-15T00:01:00Z')), { booked: 1, failed: 0 });
+  assert.equal(row(id).next_payment_date, '2030-02-15');
+  assert.equal(row(id).occurrences_done, 1);
+  assert.deepEqual(entries('Radio'), ['2030-01-15 -10', '2030-02-15 -10']);
+  assert.deepEqual(await bookDueSubscriptions(at('2030-01-15T01:01:00Z')), { booked: 0, failed: 0 }, 'a second run books nothing');
+  assert.equal(entries('Radio').length, 2);
+});
+
+test('missed days are caught up one by one, on the grid of the subscription', async () => {
+  const { id } = await create({ billing_cycle: 'weekly', cycle_interval: 2, next_payment_date: '2030-01-01' });
+  assert.equal((await bookDueSubscriptions(at('2030-02-12T12:00:00Z'))).booked, 4);
+  assert.deepEqual(entries('Radio').map((entry) => entry.slice(0, 10)),
+    ['2030-01-01', '2030-01-15', '2030-01-29', '2030-02-12', '2030-02-26']);
+  assert.equal(row(id).occurrences_done, 4);
+});
+
+test('the end condition completes the subscription, by number and by date', async () => {
+  const counted = await create({ name: 'Counted', end_type: 'after_count', occurrence_count: 2 });
+  const dated = await create({ name: 'Dated', end_type: 'on_date', end_date: '2030-03-15' });
+  await bookDueSubscriptions(at('2030-12-31T12:00:00Z'));
+  assert.deepEqual(entries('Counted'), ['2030-01-15 -10', '2030-02-15 -10']);
+  assert.deepEqual(entries('Dated'), ['2030-01-15 -10', '2030-02-15 -10', '2030-03-15 -10']);
+  for (const { id } of [counted, dated]) assert.ok(row(id).completed_at && !row(id).enabled);
+});
+
+test('a manual, a paused and a completed subscription are left alone', async () => {
+  const manual = await create({ auto_renew: undefined });
+  assert.equal(manual.auto_renew, false, 'off unless asked for');
+  const paused = await create({ enabled: false });
+  assert.deepEqual(await bookDueSubscriptions(at('2031-01-01T00:00:00Z')), { booked: 0, failed: 0 });
+  for (const { id } of [manual, paused]) assert.equal(row(id).next_payment_date, '2030-01-15');
+});
+
+test('switched on again after a pause it continues from today, without the paused days', async () => {
+  const today = todayKey(db);
+  const day = (/** @type {number} */ offset) => /** @type {any} */ (db.prepare('SELECT date(?, ?) AS day').get(today, `${offset} days`)).day;
+  const fields = { billing_cycle: 'daily', cycle_interval: 7, next_payment_date: day(-24) };
+  const auto = await create({ ...fields, enabled: false });
+  assert.equal((await call('PUT', `/${auto.id}`, { enabled: true, next_payment_date: day(-24) })).body.data.next_payment_date, day(4));
+  assert.equal((await bookDueSubscriptions()).booked, 0);
+  // A date somebody chose is kept, and a manual subscription keeps waiting.
+  const chosen = await create({ ...fields, enabled: false });
+  assert.equal((await call('PUT', `/${chosen.id}`, { enabled: true, next_payment_date: day(-3) })).body.data.next_payment_date, day(-3));
+  const manual = await create({ ...fields, enabled: false, auto_renew: false });
+  assert.equal((await call('PUT', `/${manual.id}`, { enabled: true })).body.data.next_payment_date, day(-24));
+});
+
+test('today is the day of the household, on both sides of UTC', async () => {
+  try {
+    for (const [zone, before, after] of [
+      ['Pacific/Auckland', '2030-01-14T10:30:00Z', '2030-01-14T11:30:00Z'],
+      ['America/Los_Angeles', '2030-01-15T07:30:00Z', '2030-01-15T08:30:00Z'],
+    ]) {
+      config('household_timezone', zone);
+      const { id } = await create({ name: zone });
+      await bookDueSubscriptions(at(before));
+      assert.equal(row(id).next_payment_date, '2030-01-15', `${zone}: still the day before`);
+      await bookDueSubscriptions(at(after));
+      assert.equal(row(id).next_payment_date, '2030-02-15', `${zone}: the day has begun`);
+      db.prepare('DELETE FROM budget_subscriptions').run();
+    }
+  } finally {
+    config('household_timezone', 'UTC');
+  }
+});
+
+test('a reminder of the due day goes out before that day is booked', async () => {
+  const { id } = await create({ reminder_enabled: true, reminder_days: 0 });
+  const remindAt = () => /** @type {any} */ (db.prepare("SELECT remind_at FROM reminders WHERE entity_type = 'subscription' AND entity_id = ?").get(id)).remind_at;
+  assert.equal(remindAt(), '2030-01-15T09:00');
+  await bookDueSubscriptions(at('2030-01-15T00:30:00Z'));
+  assert.equal(remindAt(), '2030-01-15T09:00', 'the reminder of today is still there');
+  await bookDueSubscriptions(at('2030-01-15T09:30:00Z'));
+  assert.equal(row(id).next_payment_date, '2030-02-15');
+  assert.equal(remindAt(), '2030-02-15T09:00');
+  // A reminder ahead of time never holds a payment back, and neither does a missed day.
+  const early = await create({ name: 'Early', reminder_enabled: true, reminder_days: 3 });
+  const missed = await create({ name: 'Missed', reminder_enabled: true, reminder_days: 0, next_payment_date: '2030-01-14' });
+  await bookDueSubscriptions(at('2030-01-15T00:30:00Z'));
+  assert.equal(row(early.id).next_payment_date, '2030-02-15');
+  assert.equal(row(missed.id).next_payment_date, '2030-02-14');
+});
+
+test('a click on a page from before the run books nothing more', async () => {
+  const { id } = await create({});
+  await bookDueSubscriptions(at('2030-01-15T12:00:00Z'));
+  const stale = await call('POST', `/${id}/renew`, { due_date: '2030-01-15' });
+  assert.equal(stale.status, 200);
+  assert.equal(stale.body.data.next_payment_date, '2030-02-15');
+  assert.equal(stale.body.undo, undefined, 'nothing happened, nothing to undo');
+  assert.equal(entries('Radio').length, 2);
+  const early = await call('POST', `/${id}/renew`, { due_date: '2030-02-15' });
+  assert.equal(early.body.data.next_payment_date, '2030-03-15', 'paying ahead still works');
+  assert.deepEqual(await bookDueSubscriptions(at('2030-02-15T12:00:00Z')), { booked: 0, failed: 0 });
+});
+
+test('the run and a click at the same moment book the due date once', async () => {
+  const { id } = await create({});
+  await Promise.all([
+    bookDueSubscriptions(at('2030-01-15T12:00:00Z')), call('POST', `/${id}/renew`, { due_date: '2030-01-15' }),
+    bookDueSubscriptions(at('2030-01-15T12:00:00Z')),
+  ]);
+  assert.deepEqual(entries('Radio'), ['2030-01-15 -10', '2030-02-15 -10']);
+  assert.equal(row(id).occurrences_done, 1);
+});
+
+test('a form saved with the date from before the run does not book the payment again', async () => {
+  const { id } = await create({ end_type: 'after_count', occurrence_count: 3 });
+  await bookDueSubscriptions(at('2030-01-15T12:00:00Z'));
+  await call('PUT', `/${id}`, { notes: 'x', next_payment_date: '2030-01-15' });
+  await bookDueSubscriptions(at('2030-01-15T13:00:00Z'));
+  assert.equal(row(id).next_payment_date, '2030-02-15');
+  assert.equal(row(id).occurrences_done, 1, 'one payment, counted once');
+  assert.deepEqual(entries('Radio'), ['2030-01-15 -10', '2030-02-15 -10']);
+  // By hand the same, and the undo of that step brings back what was there.
+  await call('PUT', `/${id}`, { next_payment_date: '2030-01-15' });
+  const again = await call('POST', `/${id}/renew`, {});
+  assert.deepEqual(entries('Radio'), ['2030-01-15 -10', '2030-02-15 -10']);
+  const undone = await call('POST', `/${id}/renew/undo`, again.body.undo);
+  assert.equal(undone.status, 200, JSON.stringify(undone.body));
+  assert.equal(row(id).next_payment_date, '2030-01-15');
+  assert.equal(row(id).occurrences_done, 1);
+});
+
+test('a payment taken back or deleted can be booked again', async () => {
+  const { id } = await create({ auto_renew: false });
+  const paid = await call('POST', `/${id}/renew`, {});
+  assert.equal((await call('POST', `/${id}/renew/undo`, paid.body.undo)).status, 200);
+  assert.deepEqual(entries('Radio'), ['2030-01-15 -10']);
+  await call('POST', `/${id}/renew`, {});
+  assert.deepEqual(entries('Radio'), ['2030-01-15 -10', '2030-02-15 -10']);
+  assert.equal(row(id).occurrences_done, 1);
+  db.prepare("DELETE FROM budget_entries WHERE date = '2030-01-15'").run();
+  await call('PUT', `/${id}`, { next_payment_date: '2030-01-15' });
+  await call('POST', `/${id}/renew`, {});
+  assert.deepEqual(entries('Radio'), ['2030-01-15 -10', '2030-02-15 -10']);
+});
+
+test('one failing subscription does not stop the others, and the tick reports it', async () => {
+  const broken = await create({ name: 'Broken' });
+  const fine = await create({ name: 'Fine' });
+  db.exec(`CREATE TEMP TRIGGER break_one BEFORE UPDATE OF next_payment_date ON budget_subscriptions
+    WHEN OLD.id = ${Number(broken.id)} BEGIN SELECT RAISE(ABORT, 'broken'); END`);
+  try {
+    assert.deepEqual(await runDueRenewals(() => bookDueSubscriptions(at('2030-01-15T12:00:00Z'))), { booked: 1, failed: 1 });
+  } finally {
+    db.exec('DROP TRIGGER break_one');
+  }
+  assert.equal(row(broken.id).next_payment_date, '2030-01-15');
+  assert.equal(row(fine.id).next_payment_date, '2030-02-15');
+  assert.equal(await runDueRenewals(() => Promise.reject(new Error('no connection'))), null, 'the timer never sees a rejection');
+});
+
+test('with the budget module switched off nothing is booked; switched on, the days are caught up', async () => {
+  const { id } = await create({});
+  try {
+    config('disabled_modules', '["budget"]');
+    assert.deepEqual(await bookDueSubscriptions(at('2030-02-15T12:00:00Z')), { booked: 0, failed: 0 });
+    assert.equal(row(id).next_payment_date, '2030-01-15');
+  } finally {
+    config('disabled_modules', '[]');
+  }
+  assert.equal((await bookDueSubscriptions(at('2030-02-15T12:00:00Z'))).booked, 2);
+});
+
+test('a long backlog is booked in portions and leaves the server answering', async () => {
+  const { id } = await create({ billing_cycle: 'daily', next_payment_date: '2028-01-01' });
+  let timerRan = false;
+  setTimeout(() => { timerRan = true; }, 0);
+  assert.equal((await bookDueSubscriptions(at('2030-01-15T12:00:00Z'))).booked, 400);
+  assert.ok(timerRan, 'other work ran while it was booking');
+  assert.equal(row(id).next_payment_date, '2029-02-04');
+  assert.equal((await bookDueSubscriptions(at('2030-01-15T13:00:00Z'))).booked, 346, 'the next run goes on');
+});

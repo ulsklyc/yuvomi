@@ -219,6 +219,7 @@ export const TABLE_OWNERS: Readonly<Record<string, Owner>> = Object.freeze({
   subscription_categories: 'budget',
   subscription_exchange_rates: 'budget',
   subscription_payment_methods: 'budget',
+  subscription_payments: 'budget',
   subscription_settings: 'budget',
   sync_config: 'core',
   task_assignments: 'tasks',

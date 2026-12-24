@@ -5339,6 +5339,8 @@
         "nextPaymentLabel": "Następna płatność",
         "nextPaymentCompletedHint": "Obowiązuje dopiero po ponownym uwzględnieniu subskrypcji w budżecie.",
         "reminderDaysLabel": "Dni przypomnienia",
+        "autoRenewLabel": "Odnawia się automatycznie",
+        "autoRenewHint": "Każda płatność jest księgowana w dniu terminu, a pominięte do dziś są uzupełniane.",
         "reminderEnabledLabel": "Przypomnienie o płatności",
         "noReminder": "Brak przypomnienia",
         "categoryLabel": "Kategoria",

@@ -43,6 +43,8 @@ export interface Subscription {
   monthly_base?: number | null;
   monthly_native?: number | null;
   reminder_enabled?: Flag;
+  /** The server books each due date by itself (#1233). */
+  auto_renew?: Flag;
   reminder_days?: number | null;
   category_id?: number | null;
   category_name?: string | null;

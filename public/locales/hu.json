@@ -5075,6 +5075,8 @@
         "nextPaymentLabel": "Következő fizetés",
         "nextPaymentCompletedHint": "Csak akkor érvényes, ha az előfizetést újra beleveszed a költségvetésbe.",
         "reminderDaysLabel": "Emlékeztető napok",
+        "autoRenewLabel": "Automatikusan megújul",
+        "autoRenewHint": "Minden fizetés az esedékesség napján kerül könyvelésre, a máig kimaradtak pótlódnak.",
         "reminderEnabledLabel": "Fizetési emlékeztető",
         "noReminder": "Nincs emlékeztető",
         "categoryLabel": "Kategória",
