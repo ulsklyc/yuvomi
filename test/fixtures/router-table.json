@@ -172,6 +172,7 @@
  "POST /api/v1/shopping/:listId/import-pantry [requirePantryRead, validateRequestMiddleware, <anonymous>]",
  "DELETE /api/v1/shopping/:listId/items/checked [validateRequestMiddleware, <anonymous>]",
  "ROUTER /api/v1/meals/feed router",
+ "USE /api/v1/meals/feed refuseScopedCredential",
  "GET /api/v1/meals/feed [validateRequestMiddleware, <anonymous>]",
  "POST /api/v1/meals/feed/regenerate [validateRequestMiddleware, <anonymous>]",
  "DELETE /api/v1/meals/feed [validateRequestMiddleware, <anonymous>]",

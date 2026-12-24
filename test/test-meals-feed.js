@@ -170,6 +170,10 @@ test('enabling gives an address of its own; a new link and switching off end the
   assert.equal((await get(second.data.url)).status, 404, 'the revoked link still answers');
 
   feedUrl = (await api('POST', '/meals/feed/regenerate')).data.url;
+  const wrong = await get(feedUrl.replace(/[^/]+\.ics$/, `${'x'.repeat(43)}.ics`));
+  assert.equal(wrong.status, 404);
+  assert.ok(!wrong.body.includes('BEGIN:VCALENDAR'), wrong.body);
+  assert.equal((await get(feedUrl.replace('/feed/meals/', '/feed/waste/'))).status, 404, 'the token opens another feed');
 });
 
 test('an empty plan is a valid, empty calendar that no cache keeps', async () => {

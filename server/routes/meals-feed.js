@@ -12,9 +12,12 @@
 import express from 'express';
 import { validateRequest } from '../api/validate-request.ts';
 import * as db from '../db.js';
+import { refuseScopedCredential } from '../middleware/require-admin.js';
 import * as mealsIcs from '../services/meals-ics.js';
 
 const router = express.Router();
+// The address reads without the token that asked for it.
+router.use(refuseScopedCredential);
 
 const currentUserId = (/** @type {any} */ req) => req.authUserId || req.session.userId;
 
