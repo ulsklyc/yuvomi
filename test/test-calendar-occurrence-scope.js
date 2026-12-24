@@ -30,14 +30,14 @@ import assert from 'node:assert/strict';
  * Die Stubs, die test/test-browser-loader.mjs ueber globalThis liest - mit den
  * Signaturen der echten Funktionen, die sie ersetzen.
  * @typedef {(path: string, body?: unknown) => Promise<unknown>} ApiCall
- * @typedef {Parameters<typeof import('../public/utils/ux.js').scheduleUndoableDelete>[0]} UndoOptions
+ * @typedef {Parameters<typeof import('../public/utils/undo-delete.ts').scheduleUndoableDelete>[0]} UndoOptions
  * @typedef {Required<Pick<UndoOptions, 'commit' | 'restore'>>} ScheduledDelete  was der Kalender dem Undo-Planer uebergibt
  * @typedef {{ recurrence_rule: string | null, valid_until: unknown }} RRuleValues
  * @typedef {object} LoaderStubs
  * @property {{ get?: ApiCall, post?: ApiCall, put?: ApiCall, patch?: ApiCall, delete?: ApiCall }} [__apiStub]
  * @property {(ask: () => Promise<unknown>) => Promise<unknown>} [__askOverModal]
- * @property {(...args: Parameters<typeof import('../public/rrule-ui.js').bindRRuleEvents>) => unknown} [__bindRRuleEvents]
- * @property {(...args: Parameters<typeof import('../public/rrule-ui.js').renderRRuleFields>) => string} [__renderRRuleFields]
+ * @property {(...args: Parameters<typeof import('../public/rrule-ui.ts').bindRRuleEvents>) => unknown} [__bindRRuleEvents]
+ * @property {(...args: Parameters<typeof import('../public/rrule-ui.ts').renderRRuleFields>) => string} [__renderRRuleFields]
  * @property {(options?: unknown) => unknown} [__closeModal]
  * @property {(message: string, options?: Parameters<typeof import('../public/components/modal.js').confirmModal>[1]) => Promise<boolean>} [__confirmModal]
  * @property {(message: string, options?: unknown) => Promise<boolean>} [__confirmOverModal]
@@ -168,7 +168,7 @@ class FakeEl {
 globalThis.document = globalThis.document ?? { createElement: (tag) => new FakeEl(tag) };
 
 // Die Personenauswahl liest im Original die angehakten Kaestchen ihres Widgets
-// (components/user-multi-select.js); der Loader stubt die Komponente, also
+// (components/user-multi-select.ts); der Loader stubt die Komponente, also
 // liest der Test sie hier genauso.
 stubs.__getSelectedUserIds = (root, name) => root
   .querySelectorAll(`[data-ms-input="${name}"]`)
@@ -255,14 +255,14 @@ function openForm(event, { syncTargets = null, attachment = false } = {}) {
 
   // Farbwahl: der Erben-Swatch und eine eigene Farbe, als role="radio" mit
   // aria-checked wie im Dialog - seit R24 E6 im geteilten Farbwaehler
-  // (utils/color-picker.js), der am Traeger `[data-color-picker]` horcht.
+  // (utils/color-picker.ts), der am Traeger `[data-color-picker]` horcht.
   const picker = add('div', 'event-color-picker', { attrs: { 'data-color-picker': '' } });
   for (const color of ['', '#FF9500']) {
     const swatch = add('button', null, { classes: ['color-swatch'], attrs: { role: 'radio', 'aria-checked': 'false' } }, picker);
     swatch.dataset.color = color;
   }
 
-  // Personenauswahl: je Person ein Kaestchen, wie components/user-multi-select.js.
+  // Personenauswahl: je Person ein Kaestchen, wie components/user-multi-select.ts.
   const ms = add('div', null, { classes: ['user-ms'], attrs: { 'data-ms-name': 'cal_assigned' } });
   const assigned = new Set((event.assigned_users ?? []).map((u) => u.id));
   for (const person of PEOPLE) {
@@ -925,7 +925,7 @@ test('„Diesen und folgende" loescht ueber den Serien-Endpunkt, ohne die Regel 
 /** Faengt die Bindung des Widgets ab: ihre Optionen und jeden Anstoss. */
 /** @param {Parameters<typeof openForm>[0]} event */
 function captureRecurrenceBinding(event) {
-  /** @type {{ opts: NonNullable<Parameters<typeof import('../public/rrule-ui.js').bindRRuleEvents>[2]>, refreshes: number }} */
+  /** @type {{ opts: NonNullable<Parameters<typeof import('../public/rrule-ui.ts').bindRRuleEvents>[2]>, refreshes: number }} */
   const bound = { opts: {}, refreshes: 0 };
   stubs.__bindRRuleEvents = (root, prefix, opts) => {
     assert.equal(prefix, 'event');
@@ -940,7 +940,7 @@ function captureRecurrenceBinding(event) {
 }
 
 test('das Formular sagt dem Widget, dass der Kalender vom Start aus expandiert, und nennt den Starttag (#960)', () => {
-  /** @type {Array<{ prefix: string, rule: unknown, opts: import('../public/rrule-ui.js').RRuleFieldOptions }>} */
+  /** @type {Array<{ prefix: string, rule: unknown, opts: import('../public/rrule-ui.ts').RRuleFieldOptions }>} */
   const calls = [];
   stubs.__renderRRuleFields = (prefix, rule, opts) => { calls.push({ prefix, rule, opts }); return ''; };
   try {

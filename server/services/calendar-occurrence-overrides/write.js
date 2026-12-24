@@ -20,7 +20,7 @@ import {
   SCALAR_OVERRIDE_FIELDS, runTransaction, normalizeScalar, sameScalar, orderedIds, canonicalIds,
   canonicalOffsets, assignmentIds, assignmentPrimary, loadProjectedEvent, sameNumberSet,
 } from './core.js';
-import { loadSeriesForMutation } from './read.js';
+import { assertSlotChildVisible, loadSeriesForMutation } from './read.js';
 
 export function assertValidEffectiveInterval(values) {
   if (!values.end_datetime) return;
@@ -170,7 +170,7 @@ function reminderAnchorInstantMs(anchorStart, tz) {
  * Die Spalte ist naiv-UTC - ein zonenloser Wert IST die UTC-Zeit, ein Wert mit
  * eigener Zone (ueber `PUT /api/v1/reminders` moeglich, der Validator laesst
  * `Z` und Offset durch) ist der Zeitpunkt, der er ist. Dieselbe Regel wie
- * `parseRemindAtAsUtc()` in public/utils/reminder-offset.js.
+ * `parseRemindAtAsUtc()` in public/utils/reminder-offset.ts.
  *
  * Die Rechnung ist dieselbe wie in `wallTimeMs()`, die Bedeutung nicht: dort
  * ist das angehaengte "Z" eine Notluege, damit sich zwei Wanduhrzeiten abziehen
@@ -478,6 +478,7 @@ function loadOverrideSlot(database, seriesId, recurrenceId, actorId, isAdmin) {
   const forms = slotKeyForms(master, base, slotZone);
   assertOccurrenceSlotCanBeMutated(database, master.id, forms);
   const existing = findSlotChild(database, master.id, forms);
+  assertSlotChildVisible(database, existing, actorId);
   const current = existing ? resolveOccurrence(database, existing, master) : base;
   const existingFields = existing ? parseOverrideFields(existing.overridden_fields) : [];
   return { master, base, forms, existing, current, existingFields };

@@ -234,7 +234,7 @@ test('jede Pluralvariante hat einen zählenden Basisschlüssel in allen Locales'
 // Ein Aufrufer darf `count` aber auch nur zur Pluralwahl uebergeben, waehrend der
 // Text andere Platzhalter interpoliert - `settings.addressbooksEnabledOfTotal` macht
 // genau das (`{{enabled}} von {{total}}`, Aufruf mit `count: addressbooks.length`,
-// sync-contacts.js:163). Solche Schluessel sieht dieser Guard nicht; sie zu finden
+// sync-contacts.ts:163). Solche Schluessel sieht dieser Guard nicht; sie zu finden
 // hiesse, jeden `t()`-Aufruf auf ein `count:`-Argument zu lesen. Bewusst offen
 // gelassen: die haeufige Luecke ist die hier gepruefte.
 //
@@ -324,7 +324,7 @@ const PLURAL_EXCEPTIONS = {
   // `planned.length - PLANNED_PREVIEW_ROWS > 0`, also ab vier Zeilen; die Zahl
   // steht in Klammern hinter dem Satz ("Alle anzeigen (11)").
   'budget.showAllPlanned': 'GUARDED',
-  // personal-calendar.js:214 - der Wert ist die Konstante MAX_DEFAULT_REMINDERS.
+  // personal-calendar.ts:214 - der Wert ist die Konstante MAX_DEFAULT_REMINDERS.
   'settings.calendarDefaultRemindersMax': 'GUARDED',
   // subscriptions.js:150-154 - dueLabel() faengt d<0, d===0 und d===1 vorher ab,
   // diese Zeile sieht nur noch d >= 2.
@@ -359,7 +359,7 @@ const PLURAL_EXCEPTIONS = {
   'health.cycle.status.inDays': 'TODO_ONE',
   'health.cycle.status.overdue': 'TODO_ONE',
   'inventory.navLabelAttention': 'TODO_ONE',        // router-Badge, Guard ist `> 0`
-  'tasks.navLabelOverdue': 'TODO_ONE',              // router.js:1151, Guard ist `> 0`
+  'tasks.navLabelOverdue': 'TODO_ONE',              // shell/router/nav-counts.ts, Guard ist `> 0`
   'subscriptions.metaInUseWarning': 'TODO_ONE',     // umgeht den Plural im String: „Abonnement(s)"
   'settings.recipeProviderDeleteAccountConfirm': 'TODO_ONE',
 
@@ -448,16 +448,16 @@ const ONE_WITHOUT_COUNT = {
   // 30 (Agenda); die Eins geht an calendar.prevDay/nextDay.
   'calendar.prevDays': { counts: [3, 30], where: 'public/pages/calendar/dates.ts periodStepOf' },
   'calendar.nextDays': { counts: [3, 30], where: 'public/pages/calendar/dates.ts periodStepOf' },
-  // dashboard.js: count ist die Konstante EXPIRY_SOON_DAYS = 7 (utils/pantry-status.js).
+  // dashboard.js: count ist die Konstante EXPIRY_SOON_DAYS = 7 (utils/pantry-status.ts).
   'dashboard.pantryExpiringEmpty': { counts: [7], where: 'public/utils/pantry-status.ts EXPIRY_SOON_DAYS' },
   // cron-label.js formatCronSchedule: `count < 1 || count > 23` -> null.
   'settings.backupSchedulerCronHourly': { min: 1, max: 23, where: 'public/settings/cron-label.ts formatCronSchedule' },
-  // modules-health.js typeIntervalLabel: 0/leer -> healthPreventionOneOff, sonst >= 1.
-  'settings.healthPreventionIntervalMonths': { min: 1, where: 'public/settings/pages/modules-health.js typeIntervalLabel' },
-  'settings.healthPreventionIntervalYears': { min: 1, where: 'public/settings/pages/modules-health.js typeIntervalLabel' },
-  // health-cycle.js: source 'history' erst ab MIN_HISTORY_GAPS Luecken, count = Perioden >= 2.
-  'health.cycle.stats.source.history': { min: 2, where: 'public/shared/health-cycle.js source/count' },
-  'health.cycle.stats.source.historyOther': { min: 2, where: 'public/shared/health-cycle.js source/count' },
+  // modules-health.ts typeIntervalLabel: 0/leer -> healthPreventionOneOff, sonst >= 1.
+  'settings.healthPreventionIntervalMonths': { min: 1, where: 'public/settings/pages/modules-health.ts typeIntervalLabel' },
+  'settings.healthPreventionIntervalYears': { min: 1, where: 'public/settings/pages/modules-health.ts typeIntervalLabel' },
+  // health-cycle/: source 'history' erst ab MIN_HISTORY_GAPS Luecken, count = Perioden >= 2.
+  'health.cycle.stats.source.history': { min: 2, where: 'public/shared/health-cycle/stats.ts source/count' },
+  'health.cycle.stats.source.historyOther': { min: 2, where: 'public/shared/health-cycle/stats.ts source/count' },
   // server/db.js: cycle_length INTEGER NOT NULL CHECK (cycle_length BETWEEN 1 AND 366).
   'schedule.cycleDaysHint': { min: 1, max: 366, where: 'server/db.js shift_patterns.cycle_length CHECK' },
 };
@@ -638,6 +638,7 @@ test('zaehlende Schluessel tragen in jeder Sprache jede ganzzahlige Pluralkatego
 test('t() waehlt in cs, pl, ru, uk und ar die Form fuer 2, 5 und 11 (#1473)', async () => {
   // Stichproben durch die echte t(): der Guard oben prueft, DASS die Variante da
   // ist, diese Faelle, dass die Auswahl sie auch trifft.
+  /** @type {[string, string, number, string][]} */
   const faelle = [
     ['cs', 'dashboard.daysLeft', 2, 'Za 2 dny'],
     ['cs', 'dashboard.daysLeft', 5, 'Za 5 dní'],
@@ -664,7 +665,7 @@ test('t() waehlt in cs, pl, ru, uk und ar die Form fuer 2, 5 und 11 (#1473)', as
 // der Basisschluessel traegt dort die few-Form (3-10, "أيام"), die fuer 2 (Dual)
 // und 11-99 ("يومًا") falsch ist. Die zwei Tageszaehler aus #1472 waren das Muster
 // fuer die Nachpflege in #1473. birthdays.inDays ist seit R23 (D11) ersetzt:
-// den Abstand schreibt Intl.RelativeTimeFormat (utils/date-format.js), das die
+// den Abstand schreibt Intl.RelativeTimeFormat (utils/date-format.ts), das die
 // arabischen Formen selbst kennt.
 test('Arabisch: die Tageszaehler waehlen Dual und many statt der few-Form', async () => {
   await setLocale('ar');
@@ -729,12 +730,13 @@ test('Vorrat: jede Einheit traegt in jeder Sprache einen eigenen Namen', async (
   }
 });
 
-// R24 S4 (Frage F1, Ulas 28.10.): der Intervall-Satz (utils/interval-sentence.js)
+// R24 S4 (Frage F1, Ulas 28.10.): der Intervall-Satz (utils/interval-sentence.ts)
 // zaehlt. Bei 1 las er "Alle 1 Wochen" in jeder Sprache - und 1 ist der
 // haeufigste Wert (Abo monatlich, Tonne woechentlich). Die Stichproben gehen
 // durch die echte t(); der Satz im Dialog waehlt dieselbe Variante ueber
 // dieselbe Regel (Intl.PluralRules der UI-Sprache).
 test('R24 F1: der Intervall-Satz waehlt die Form der Zahl - 1, 2, 5, 11, 21', async () => {
+  /** @type {[string, string, number, string][]} */
   const faelle = [
     ['de', 'common.everyNWeeks', 1, 'Alle 1 Woche'],
     ['de', 'common.everyNWeeks', 2, 'Alle 2 Wochen'],

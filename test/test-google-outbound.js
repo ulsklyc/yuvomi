@@ -39,6 +39,8 @@ const db = dbmod.get();
 const { __test, disconnect, sync, flushOutbound } = await import('../server/services/google-calendar.js');
 const { default: calendarRouter } = await import('../server/routes/calendar.js');
 const { createCalendarApp } = await import('./calendar-app.js');
+const { writeDefaultAssignees } = await import('../server/services/default-assignees.js');
+const { shiftDateKey, todayKey } = await import('../server/utils/timezone.js');
 
 db.prepare("INSERT INTO users (username, display_name, password_hash, role) VALUES ('admin','Admin','x','admin')").run();
 
@@ -57,7 +59,10 @@ function reset() {
 }
 
 let seq = 0;
-/** Legt ein aus Google stammendes (bzw. dorthin gespiegeltes) Event an. */
+/**
+ * Legt ein aus Google stammendes (bzw. dorthin gespiegeltes) Event an.
+ * @param {Record<string, any>} [options]
+ */
 function insertGoogleEvent({ calRefId = null, googleId = `gev-${++seq}`, target = null, ...fields } = {}) {
   const f = {
     title: 'Termin', start_datetime: '2035-03-10T09:00', end_datetime: '2035-03-10T10:00',
@@ -1943,6 +1948,704 @@ test('#1875: meldet Google keine Kalenderzone, gilt die Haushaltszone', async ()
   });
 });
 
+// ── Ein scheiternder Event-Upsert blockiert den syncToken nicht für immer (#3529) ──
+// Google liefert nur Änderungen seit dem syncToken (Delta-Sync) - rückt der Token
+// trotz eines Fehlschlags weiter, bekommt der nächste Lauf das gescheiterte Event
+// nie wieder. Der Token wartet deshalb bis zu drei Läufe; danach holt jeder Lauf
+// das Event einzeln, bis es gespeichert oder bei Google gelöscht ist.
+
+/**
+ * events.list liefert bei jedem Aufruf dieselben `items` (per Referenz, fuer live Mutation).
+ * @param {Record<string, any>[]} items
+ * @returns {any}
+ */
+function fakeInboundCalendar(items, nextSyncToken = 'token-3529') {
+  const base  = syncCalendar({ calendars: writableCalendars(['primary']) });
+  /** @type {unknown[]} */
+  const lists = [];
+  /** Was events.get fuer eine ID liefert; ohne Eintrag 404. @type {Map<string, any>} */
+  const single = new Map();
+  return {
+    ...base,
+    lists,
+    single,
+    events: {
+      ...base.events,
+      insert: async () => ({ data: { id: 'unused' } }),
+      list: async (/** @type {unknown} */ params) => {
+        lists.push(params);
+        return { data: { items, nextSyncToken } };
+      },
+      get: async (/** @type {{ eventId: string }} */ { eventId }) => {
+        const found = single.get(eventId);
+        if (!found) throw Object.assign(new Error('Not Found'), { code: 404 });
+        if (found instanceof Error) throw found;
+        return { data: found };
+      },
+    },
+  };
+}
+
+test('#3529: ein Event, dessen Upsert scheitert, haelt den syncToken auf - der naechste Lauf holt es nach', async () => {
+  reset();
+  db.prepare('DELETE FROM google_calendar_selection').run();
+  __test.setCalendarEnabled(db, 'primary', true, { name: 'Primary' });
+
+  // Ohne start/end scheitert der Insert an der NOT-NULL-Spalte - ein
+  // realistischer kaputter Google-Eintrag, kein künstlich geworfener Fehler.
+  const broken = { id: 'gev-3529-broken', summary: 'Kaputter Eintrag', status: 'confirmed' };
+  const ok     = inboundItem('gev-3529-ok', 'Normaler Termin');
+  const items  = [broken, ok];
+
+  const calendar = fakeInboundCalendar(items);
+  await sync({ createCalendar: () => calendar });
+
+  assert.equal(calendar.lists.length, 1, 'genau ein Abruf im ersten Lauf');
+  assert.ok(db.prepare('SELECT 1 FROM calendar_events WHERE external_calendar_id = ?').get('gev-3529-ok'),
+    'das unbetroffene Event kommt trotzdem an');
+  assert.equal(db.prepare('SELECT 1 FROM calendar_events WHERE external_calendar_id = ?').get('gev-3529-broken'),
+    undefined, 'das kaputte Event selbst steht nicht in der DB');
+  assert.equal(__test.getSyncToken(db, 'primary') ?? null, null,
+    'der syncToken rueckt nicht vor, solange ein Event dieses Laufs scheiterte');
+
+  // Zweiter Lauf: derselbe (alte, nicht vorgerückte) syncToken-Stand liest
+  // dieselbe Antwort erneut - diesmal ist der vorher kaputte Eintrag repariert.
+  items[0] = inboundItem('gev-3529-broken', 'Jetzt repariert');
+  await sync({ createCalendar: () => calendar });
+
+  assert.equal(calendar.lists.length, 2, 'der zweite Lauf ruft erneut ab, weil kein Token gespeichert wurde');
+  assert.ok(db.prepare('SELECT 1 FROM calendar_events WHERE external_calendar_id = ?').get('gev-3529-broken'),
+    'das reparierte Event kommt im zweiten Lauf an - nicht fuer immer uebersprungen');
+  assert.equal(__test.getSyncToken(db, 'primary'), 'token-3529',
+    'jetzt, ohne Fehlschlag, speichert der Lauf den syncToken');
+});
+
+/** @returns {unknown} der Vermerk der nicht gespeicherten Termine, so wie er in sync_config steht */
+const failedEvents = () => {
+  const row = /** @type {{ value: string } | undefined} */ (db.prepare("SELECT value FROM sync_config WHERE key = 'google_failed_events'").get());
+  return row ? JSON.parse(row.value) : null;
+};
+const lastError = () => /** @type {{ value: string } | undefined} */ (
+  db.prepare("SELECT value FROM sync_config WHERE key = 'google_last_error'").get())?.value ?? null;
+const BROKEN = { id: 'gev-3529-never', summary: 'Nie speicherbar', status: 'confirmed' };
+function selectPrimary() {
+  reset();
+  db.prepare('DELETE FROM google_calendar_selection').run();
+  __test.setCalendarEnabled(db, 'primary', true, { name: 'Primary' });
+}
+
+test('#3529: ein nie speicherbarer Termin haelt den Kalender nur drei Laeufe auf und bleibt vermerkt', async () => {
+  selectPrimary();
+  const items = [BROKEN, inboundItem('gev-3529-side', 'Normaler Termin')];
+  const calendar = fakeInboundCalendar(items);
+  for (const attempt of [1, 2]) {
+    await sync({ createCalendar: () => calendar });
+    assert.equal(__test.getSyncToken(db, 'primary') ?? null, null, `Lauf ${attempt}: der Token wartet`);
+    assert.deepEqual(failedEvents(), { primary: { 'gev-3529-never': attempt } }, 'die Versuche stehen in der Datenbank');
+  }
+  await sync({ createCalendar: () => calendar });
+  assert.equal(__test.getSyncToken(db, 'primary'), 'token-3529', 'nach dem dritten Versuch geht es weiter');
+  assert.equal(lastError(), '1 event(s) from Google could not be saved.', 'die Statuszeile nennt ihn');
+
+  // Scheitert er nach einer Aenderung bei Google wieder, haelt er nichts mehr auf.
+  __test.recordSyncToken(db, 'primary', 'token-alt');
+  await sync({ createCalendar: () => calendar });
+  assert.equal(__test.getSyncToken(db, 'primary'), 'token-3529');
+});
+
+/** Der Kalender nach drei gescheiterten Laeufen; das naechste Delta ist leer. */
+async function givenUp(/** @type {Record<string, any>} */ broken = BROKEN) {
+  selectPrimary();
+  /** @type {Record<string, any>[]} */
+  const items = [broken];
+  const calendar = fakeInboundCalendar(items);
+  for (let i = 0; i < 3; i++) await sync({ createCalendar: () => calendar });
+  items.length = 0;
+  return { calendar, items, run: () => sync({ createCalendar: () => calendar }) };
+}
+const mirrored = (/** @type {string} */ id) => /** @type {any} */ (
+  db.prepare('SELECT * FROM calendar_events WHERE external_calendar_id = ?').get(id));
+
+test('#3529: ein aufgegebener Termin kommt ohne neue Aenderung bei Google an, sobald er speicherbar ist', async () => {
+  const { calendar, run } = await givenUp();
+  calendar.single.set(BROKEN.id, BROKEN);
+  await run();
+  assert.equal(mirrored(BROKEN.id), undefined);
+  assert.deepEqual(failedEvents(), { primary: { [BROKEN.id]: 4 } }, 'einzeln erneut versucht');
+  assert.match(String(lastError()), /could not be saved/);
+
+  calendar.single.set(BROKEN.id, inboundItem(BROKEN.id, 'Jetzt speicherbar'));
+  await run();
+  assert.equal(mirrored(BROKEN.id)?.title, 'Jetzt speicherbar');
+  assert.equal(failedEvents(), null);
+  assert.equal(lastError(), null);
+});
+
+test('#3529: ueberspringen loescht nichts - die vorhandene Fassung bleibt Lauf fuer Lauf stehen', async () => {
+  selectPrimary();
+  /** @type {Record<string, any>[]} */
+  const items = [inboundItem(BROKEN.id, 'Stand von vorher'), inboundItem('gev-3529-side', 'Nachbar')];
+  const calendar = fakeInboundCalendar(items);
+  await sync({ createCalendar: () => calendar });
+  const before = [mirrored(BROKEN.id), mirrored('gev-3529-side')];
+  assert.equal(before[0].title, 'Stand von vorher');
+
+  items[0] = BROKEN;
+  calendar.single.set(BROKEN.id, BROKEN);
+  for (let i = 0; i < 3; i++) await sync({ createCalendar: () => calendar });
+  items.length = 0;
+  await sync({ createCalendar: () => calendar });
+  // Auch ein ganzer Abruf (verfallener Token) raeumt ihn nicht weg.
+  __test.recordSyncToken(db, 'primary', null);
+  await sync({ createCalendar: () => calendar });
+  // Und ein Lesefehler ist keine Loeschung.
+  calendar.single.set(BROKEN.id, Object.assign(new Error('backend'), { code: 500 }));
+  await sync({ createCalendar: () => calendar });
+  assert.deepEqual([mirrored(BROKEN.id), mirrored('gev-3529-side')], before);
+  assert.ok(failedEvents(), 'der Vermerk steht weiter');
+});
+
+test('#3529: erst wenn Google den Termin nicht mehr hat, gehen Vermerk und alte Fassung', async () => {
+  for (const gone of [undefined, { ...BROKEN, status: 'cancelled' }]) {
+    const { calendar, run } = await givenUp();
+    insertGoogleEvent({ googleId: BROKEN.id });
+    if (gone) calendar.single.set(BROKEN.id, gone);
+    await run();
+    assert.equal(mirrored(BROKEN.id), undefined);
+    assert.equal(failedEvents(), null);
+    assert.equal(lastError(), null);
+  }
+});
+
+test('#3529: eine nachgeholte Serie loest einen ganzen Abruf aus, damit ihre Ausnahmen greifen', async () => {
+  const series = { ...inboundItem('gev-3529-series', 'Serie'), recurrence: ['RRULE:FREQ=DAILY;COUNT=5'] };
+  const changed = {
+    ...inboundItem('gev-3529-series_20350311T090000Z', 'Verschoben'),
+    recurringEventId: series.id, originalStartTime: { dateTime: '2035-03-11T09:00:00Z' },
+    start: { dateTime: '2035-03-11T12:00:00Z' }, end: { dateTime: '2035-03-11T13:00:00Z' },
+  };
+  const broken = { ...series, start: undefined, end: undefined };
+  const { calendar, items, run } = await givenUp(broken);
+  calendar.single.set(series.id, broken);
+  items.push(changed);
+  await run();
+  items.length = 0;
+  calendar.single.set(series.id, series);
+  await run();
+  assert.equal(__test.getSyncToken(db, 'primary'), null, 'der naechste Lauf liest ganz');
+  items.push(series, changed);
+  await run();
+  const dates = db.prepare('SELECT exception_date FROM calendar_event_exceptions WHERE event_id = ?').all(mirrored(series.id).id);
+  assert.deepEqual(dates.map((/** @type {any} */ r) => r.exception_date), ['2035-03-11']);
+});
+
+test('#3529: einzeln nachgeholt wird, was in der Antwort fehlt, hoechstens 20 je Lauf, das am seltensten versuchte zuerst', async () => {
+  const { calendar, run } = await givenUp();
+  /** @type {string[]} */
+  const got = [];
+  const { get } = calendar.events;
+  calendar.events.get = async (/** @type {{ eventId: string }} */ p) => { got.push(p.eventId); return get(p); };
+  const counts = Object.fromEntries(Array.from({ length: 25 }, (_, i) => [`gev-many-${i}`, 30 - i]));
+  for (const id of Object.keys(counts)) calendar.single.set(id, { ...BROKEN, id });
+  db.prepare("UPDATE sync_config SET value = ? WHERE key = 'google_failed_events'")
+    .run(JSON.stringify({ primary: { ...counts, 'gev-waiting': 2 } }));
+  await run();
+  assert.deepEqual(got, ['gev-waiting', ...Array.from({ length: 19 }, (_, i) => `gev-many-${24 - i}`)]);
+});
+
+test('#3529: wird die Verbindung beim Nachholen getrennt, fragt und schreibt der Lauf nichts mehr', async () => {
+  const { calendar, run } = await givenUp();
+  db.prepare("UPDATE sync_config SET value = ? WHERE key = 'google_failed_events'")
+    .run(JSON.stringify({ primary: { 'gev-a': 3, 'gev-b': 3 } }));
+  let asked = 0;
+  calendar.events.get = async (/** @type {{ eventId: string }} */ { eventId }) => {
+    asked += 1;
+    disconnect(db);
+    return { data: inboundItem(eventId) };
+  };
+  await run();
+  assert.equal(asked, 1);
+  assert.equal(mirrored('gev-a'), undefined);
+  assert.equal(failedEvents(), null);
+});
+
+test('#3529: scheitert eine Serie beim ganzen Abruf, bleiben ihre alten Einzelvorkommen stehen', async () => {
+  selectPrimary();
+  const series = { ...inboundItem('gev-3529-legacy', 'Serie'), recurrence: ['RRULE:FREQ=DAILY;COUNT=5'] };
+  insertGoogleEvent({ googleId: series.id });
+  insertGoogleEvent({ googleId: `${series.id}_20350311T090000Z`, start_datetime: new Date().toISOString() });
+  const items = [/** @type {Record<string, any>} */ ({ ...series, start: undefined, end: undefined })];
+  const calendar = fakeInboundCalendar(items);
+  await sync({ createCalendar: () => calendar });
+  assert.ok(mirrored(`${series.id}_20350311T090000Z`), 'die gescheiterte Serie deckt es nicht ab');
+  items[0] = series;
+  await sync({ createCalendar: () => calendar });
+  assert.equal(mirrored(`${series.id}_20350311T090000Z`), undefined, 'die gespeicherte schon');
+});
+
+// ── #3529: mehrere Seiten, mehrere Kalender, Grenzen des Nachholens ─────────────
+
+const SERIES = { ...inboundItem('gev-p-series', 'Serie'), recurrence: ['RRULE:FREQ=DAILY;COUNT=5'] };
+const MOVED = {
+  ...inboundItem('gev-p-series_20350311T090000Z', 'Verschoben'),
+  recurringEventId: SERIES.id, originalStartTime: { dateTime: '2035-03-11T09:00:00Z' },
+  start: { dateTime: '2035-03-11T12:00:00Z' }, end: { dateTime: '2035-03-11T13:00:00Z' },
+};
+const broken = (/** @type {Record<string, any>} */ item) => ({ ...item, start: undefined, end: undefined });
+/** events.list mit Seiten: `pages` liefert je Aufruf die Seiten. */
+function paged(/** @type {any} */ calendar, /** @type {Record<string, any>[][]} */ pages) {
+  calendar.events.list = async (/** @type {any} */ { pageToken }) => {
+    const at = Number(pageToken ?? 0);
+    const last = at === pages.length - 1;
+    return { data: { items: pages[at], ...(last ? { nextSyncToken: 'token-3529' } : { nextPageToken: String(at + 1) }) } };
+  };
+  return calendar;
+}
+
+test('#3529: wiederholte ganze Abrufe ueber mehrere Seiten lassen ein geaendertes Vorkommen unberuehrt', async () => {
+  for (const order of [[[BROKEN, SERIES], [MOVED]], [[MOVED], [SERIES], [BROKEN]]]) {
+    selectPrimary();
+    const calendar = paged(fakeInboundCalendar([]), order);
+    await sync({ createCalendar: () => calendar });
+    const id = mirrored(MOVED.id).id;
+    db.prepare('INSERT INTO event_assignments (event_id, user_id) VALUES (?, 1)').run(id);
+    await sync({ createCalendar: () => calendar });
+    assert.deepEqual(failedEvents(), { primary: { [BROKEN.id]: 2 } }, 'der Fehlschlag zaehlt, egal auf welcher Seite');
+    await sync({ createCalendar: () => calendar });
+    assert.equal(mirrored(MOVED.id).id, id, 'dieselbe Zeile');
+    assert.equal(/** @type {any} */ (db.prepare('SELECT COUNT(*) c FROM calendar_events').get()).c, 2, 'keine Kopie');
+    assert.deepEqual(exceptionDates(mirrored(SERIES.id).id), ['2035-03-11'], 'auch wenn die Serie spaeter kommt');
+  }
+});
+
+test('#3529: bricht der Abruf mittendrin mit 410 ab, gilt nichts davon als ganze Antwort', async () => {
+  const { calendar } = await givenUp();
+  let calls = 0;
+  calendar.events.list = async () => {
+    calls += 1;
+    if (calls === 1) return { data: { items: [inboundItem('gev-half')], nextPageToken: '1' } };
+    throw Object.assign(new Error('gone'), { code: 410 });
+  };
+  calendar.single.set(BROKEN.id, BROKEN);
+  await sync({ createCalendar: () => calendar });
+  assert.equal(calls, 2, 'kein Weiterlesen mit der alten Seite');
+  assert.equal(mirrored('gev-half'), undefined);
+  assert.equal(__test.getSyncToken(db, 'primary'), null);
+  assert.ok(failedEvents());
+});
+
+test('#3529: eine aufgegebene Serie, die Google geaendert wieder schickt, loest einen ganzen Abruf aus', async () => {
+  const { calendar, items, run } = await givenUp(broken(SERIES));
+  calendar.single.set(SERIES.id, broken(SERIES));
+  items.push(MOVED);
+  await run();
+  items.splice(0, 1, SERIES);
+  await run();
+  assert.equal(__test.getSyncToken(db, 'primary'), null);
+  items.push(MOVED);
+  await run();
+  assert.deepEqual(exceptionDates(mirrored(SERIES.id).id), ['2035-03-11']);
+  assert.equal(__test.getSyncToken(db, 'primary'), 'token-3529', 'genau einer');
+  await run();
+  assert.equal(calendar.lists.at(-1).syncToken, 'token-3529');
+});
+
+test('#3529: ein ganzer Abruf, der die aufgegebene Serie mitbringt, braucht keinen zweiten', async () => {
+  const { items, run } = await givenUp(broken(SERIES));
+  __test.recordSyncToken(db, 'primary', null);
+  items.push(SERIES, MOVED);
+  await run();
+  assert.equal(__test.getSyncToken(db, 'primary'), 'token-3529');
+});
+
+test('#3529: repariert oder absagt Google einen aufgegebenen Termin im Delta, rueckt der Token normal vor', async () => {
+  for (const [first, then] of [[BROKEN, inboundItem(BROKEN.id)], [broken(SERIES), { ...SERIES, status: 'cancelled' }]]) {
+    const { items, run } = await givenUp(first);
+    items.push(then);
+    __test.recordSyncToken(db, 'primary', 'token-alt');
+    await run();
+    assert.equal(__test.getSyncToken(db, 'primary'), 'token-3529');
+    assert.equal(failedEvents(), null);
+  }
+});
+
+test('#3529: steht ein Termin zweimal in der Antwort, gilt die letzte Fassung', async () => {
+  selectPrimary();
+  await sync({ createCalendar: () => fakeInboundCalendar([BROKEN, inboundItem(BROKEN.id, 'Zweite Fassung')]) });
+  assert.equal(mirrored(BROKEN.id)?.title, 'Zweite Fassung');
+  assert.equal(failedEvents(), null);
+});
+
+test('#3529: die nachgeholte Serie bekommt ihren ganzen Abruf, auch wenn im selben Lauf ein anderer Termin scheitert', async () => {
+  const { calendar, items, run } = await givenUp(broken(SERIES));
+  calendar.single.set(SERIES.id, broken(SERIES));
+  items.push(MOVED);
+  await run();
+  items.splice(0, 1, SERIES, BROKEN);
+  await run();
+  assert.equal(__test.getSyncToken(db, 'primary'), null);
+  assert.deepEqual(failedEvents(), { primary: { [BROKEN.id]: 1 } }, 'der andere behaelt seine Versuche');
+  items.push(MOVED);
+  await run();
+  assert.deepEqual(exceptionDates(mirrored(SERIES.id).id), ['2035-03-11']);
+});
+
+test('#3529: ein Delta oder ein Einzelabruf nur mit der Serie laesst ihr geaendertes Vorkommen stehen', async () => {
+  const near = shiftDateKey(todayKey(db), 5);
+  const at = (/** @type {string} */ time) => ({ dateTime: `${near}T${time}Z` });
+  const series = { ...SERIES, start: at('09:00:00'), end: at('10:00:00') };
+  const moved = { ...MOVED, originalStartTime: at('09:00:00'), start: at('12:00:00'), end: at('13:00:00') };
+  for (const single of [false, true]) {
+    selectPrimary();
+    const items = [series, moved];
+    const calendar = fakeInboundCalendar(items);
+    await sync({ createCalendar: () => calendar });
+    const { id } = mirrored(moved.id);
+    items.length = 0;
+    if (single) {
+      calendar.single.set(series.id, { ...series, summary: 'Neu' });
+      db.prepare("INSERT INTO sync_config (key, value) VALUES ('google_failed_events', ?)").run(JSON.stringify({ primary: { [series.id]: 3 } }));
+    } else items.push({ ...series, summary: 'Neu' });
+    await sync({ createCalendar: () => calendar });
+    assert.equal(mirrored(series.id).title, 'Neu');
+    assert.equal(mirrored(moved.id)?.id, id);
+  }
+});
+
+test('#3529: ein ganzer Abruf raeumt kein geaendertes Vorkommen weg, das hinter seinem Ende liegt', async () => {
+  selectPrimary();
+  const items = [SERIES, MOVED];
+  const calendar = fakeInboundCalendar(items);
+  await sync({ createCalendar: () => calendar });
+  const { id } = mirrored(MOVED.id);
+  // timeMax ist heute + 365 Tage, das Vorkommen von 2035 steht nicht in der Antwort.
+  items.length = 1;
+  __test.recordSyncToken(db, 'primary', null);
+  await sync({ createCalendar: () => calendar });
+  assert.ok(calendar.lists.at(-1).timeMax < '2035');
+  assert.equal(mirrored(MOVED.id)?.id, id);
+});
+
+test('#3529: ein waehrend des Laufs abgewaehlter Kalender bekommt weder Termine noch Vermerke zurueck', async () => {
+  const off = () => __test.setCalendarEnabled(db, 'primary', false);
+  selectPrimary();
+  const listing = fakeInboundCalendar([]);
+  listing.events.list = async () => { off(); return { data: { items: [BROKEN, inboundItem('gev-late')], nextSyncToken: 't' } }; };
+  await sync({ createCalendar: () => listing });
+  assert.equal(mirrored('gev-late'), undefined);
+  assert.equal(failedEvents(), null);
+  assert.equal(__test.getSyncToken(db, 'primary'), null);
+
+  for (const answer of [BROKEN, inboundItem(BROKEN.id), Object.assign(new Error('backend'), { code: 500 })]) {
+    const { calendar, run } = await givenUp();
+    calendar.events.get = async () => { off(); if (answer instanceof Error) throw answer; return { data: answer }; };
+    await run();
+    assert.equal(mirrored(BROKEN.id), undefined);
+    assert.equal(failedEvents(), null);
+    assert.equal(lastError(), null);
+  }
+});
+
+test('#3529: bricht eine spaetere Seite ab, ist nichts gespeichert und der naechste Lauf holt alles', async () => {
+  selectPrimary();
+  __test.recordSyncToken(db, 'primary', 'token-alt');
+  const calendar = paged(fakeInboundCalendar([]), [[inboundItem('gev-1')], [inboundItem('gev-2')]]);
+  const { list } = calendar.events;
+  calendar.events.list = async (/** @type {any} */ p) => {
+    if (p.pageToken) throw Object.assign(new Error('backend'), { code: 503 });
+    return list(p);
+  };
+  await assert.rejects(sync({ createCalendar: () => calendar }), /backend/);
+  assert.equal(mirrored('gev-1'), undefined);
+  assert.equal(__test.getSyncToken(db, 'primary'), 'token-alt');
+  assert.equal(failedEvents(), null);
+  calendar.events.list = list;
+  await sync({ createCalendar: () => calendar });
+  assert.ok(mirrored('gev-1') && mirrored('gev-2'));
+});
+
+test('#3529: was hier waehrend des Lesens geloescht oder bearbeitet wird, holt der Abruf nicht zurueck', async () => {
+  selectPrimary();
+  const deleted = insertGoogleEvent({ googleId: 'gev-deleted', target: 'primary' });
+  const edited = insertGoogleEvent({ googleId: 'gev-edited', target: 'primary' });
+  const calendar = paged(fakeInboundCalendar([]), [[inboundItem('gev-deleted', 'alt'), inboundItem('gev-edited', 'alt')], []]);
+  const { list } = calendar.events;
+  calendar.events.list = async (/** @type {any} */ p) => {
+    if (p.pageToken) {
+      __test.queueEventDeletion(db, deleted);
+      db.prepare('DELETE FROM calendar_events WHERE id = ?').run(deleted.id);
+      db.prepare("UPDATE calendar_events SET title = 'Hier geaendert', outbound_dirty = 1 WHERE id = ?").run(edited.id);
+    }
+    return list(p);
+  };
+  await sync({ createCalendar: () => calendar });
+  assert.equal(mirrored('gev-deleted'), undefined);
+  assert.equal(mirrored('gev-edited').title, 'Hier geaendert');
+});
+
+test('#3529: gelingt eine Serie, solange der Token noch auf sie wartet, braucht es keinen ganzen Abruf', async () => {
+  selectPrimary();
+  __test.recordSyncToken(db, 'primary', 'token-alt');
+  /** @type {any[]} */
+  const items = [broken(SERIES), null];
+  const calendar = fakeInboundCalendar(items);
+  await sync({ createCalendar: () => calendar });
+  assert.equal(__test.getSyncToken(db, 'primary'), 'token-alt');
+  items[0] = SERIES;
+  await sync({ createCalendar: () => calendar });
+  assert.equal(__test.getSyncToken(db, 'primary'), 'token-3529');
+});
+
+/**
+ * Uebernimmt `count` Termine und laesst `during` in der ersten Atempause laufen.
+ * `pauses`: wie viele Termine bei jeder Pause schon gespeichert waren.
+ * @param {number} count
+ * @param {() => void} [during]
+ * @param {{ fields?: object, extra?: object }} [options]
+ */
+async function inPause(count, during = () => {}, { fields = {}, extra = {} } = {}) {
+  selectPrimary();
+  const items = Array.from({ length: count }, (_, i) => ({ ...inboundItem(`gev-${i}`), ...fields }));
+  const calendar = fakeInboundCalendar([]);
+  const rows = () => db.prepare("SELECT COUNT(*) FROM calendar_events WHERE external_source = 'google'").pluck().get();
+  /** @type {number[]} */
+  const pauses = [];
+  let running = true;
+  const tick = () => {
+    if (!running) return;
+    pauses.push(rows());
+    if (pauses.length === 1) during();
+    setImmediate(tick);
+  };
+  Object.assign(calendar.events, extra, {
+    list: async () => { setImmediate(tick); return { data: { items, nextSyncToken: 'token-neu' } }; },
+  });
+  await sync({ createCalendar: () => calendar });
+  running = false;
+  assert.equal(pauses[0], 50, 'andere Anfragen kommen dazwischen an die Reihe');
+  return { stored: rows(), pauses };
+}
+
+test('#3529: ein grosser Abruf gibt dem Server alle 50 Termine Luft und uebernimmt trotzdem alles', async () => {
+  const { stored, pauses } = await inPause(170);
+  assert.equal(stored, 170);
+  assert.deepEqual(pauses.slice(0, 3), [50, 100, 150]);
+  assert.equal(__test.getSyncToken(db, 'primary'), 'token-neu');
+});
+
+test('#3529: auch das Aufraeumen haelt vor jeder Serie an', async () => {
+  const { pauses } = await inPause(60, () => {}, { fields: { recurrence: ['RRULE:FREQ=WEEKLY'] } });
+  assert.ok(pauses.length >= 60, `${pauses.length} Pausen bei 60 Serien`);
+});
+
+test('#3529: was in einer Atempause geloescht wird, legt der Rest des Abrufs nicht wieder an', async () => {
+  await inPause(120, () => __test.queueEventDeletion(db, { external_calendar_id: 'gev-100', external_source: 'google', target_google_calendar_id: 'primary', calendar_ref_id: null }));
+  assert.equal(mirrored('gev-100'), undefined);
+  assert.ok(mirrored('gev-101'));
+});
+
+test('#3529: eine in der Atempause gewaehlte Standard-Person gilt fuer den Rest des Abrufs', async () => {
+  const person = db.prepare('SELECT id FROM users ORDER BY id LIMIT 1').pluck().get();
+  await inPause(120, () => {
+    const ref = db.prepare("SELECT id FROM external_calendars WHERE source = 'google' AND external_id = 'primary'").pluck().get();
+    writeDefaultAssignees(db, 'calendar', ref, [person]);
+  });
+  const assigned = (/** @type {string} */ id) => db.prepare('SELECT user_id FROM event_assignments WHERE event_id = ?').pluck().all(mirrored(id).id);
+  assert.deepEqual([assigned('gev-10'), assigned('gev-60')], [[], [person]]);
+});
+
+test('#3529: in einer Atempause abgewaehlt oder getrennt, kommt nichts mehr dazu und kein Token wird gesetzt', async () => {
+  assert.equal((await inPause(120, () => __test.setCalendarEnabled(db, 'primary', false))).stored, 0);
+  assert.equal(__test.getSyncToken(db, 'primary'), null);
+  assert.equal(failedEvents(), null);
+  await inPause(120, () => db.prepare("INSERT OR REPLACE INTO sync_config (key, value) VALUES ('google_refresh_token', 'andere')").run());
+  assert.equal(mirrored('gev-50'), undefined);
+  assert.equal(__test.getSyncToken(db, 'primary'), null);
+  assert.equal(db.prepare("SELECT value FROM sync_config WHERE key = 'google_last_sync'").pluck().get(), undefined, 'der Lauf zaehlt nicht als gelungen');
+});
+
+test('#3529: ab- und gleich wieder angewaehlt, holt der naechste Lauf den ganzen Kalender', async () => {
+  const offAndOn = () => { __test.setCalendarEnabled(db, 'primary', false); __test.setCalendarEnabled(db, 'primary', true); };
+  await inPause(120, offAndOn);
+  assert.equal(__test.getSyncToken(db, 'primary'), null, 'in einer Atempause');
+
+  // Waehrend des Lesens: das Delta ist leer, die geloeschten Termine kaemen nie wieder.
+  selectPrimary();
+  const items = [inboundItem('gev-1')];
+  const calendar = fakeInboundCalendar(items);
+  await sync({ createCalendar: () => calendar });
+  const { list } = calendar.events;
+  calendar.events.list = async () => { offAndOn(); return { data: { items: [], nextSyncToken: 'token-delta' } }; };
+  await sync({ createCalendar: () => calendar });
+  assert.equal(__test.getSyncToken(db, 'primary'), null, 'waehrend des Lesens');
+  calendar.events.list = list;
+  await sync({ createCalendar: () => calendar });
+  assert.ok(mirrored('gev-1'));
+});
+
+test('#3529: in einen waehrend des Laufs abgewaehlten Kalender laedt derselbe Lauf nichts mehr hoch', async () => {
+  /** @type {any[]} */
+  const inserted = [];
+  await inPause(120, () => {
+    __test.setCalendarEnabled(db, 'primary', false);
+    insertLocalEventFor('primary');
+  }, { extra: { insert: async (/** @type {any} */ p) => { inserted.push(p); return { data: { id: 'neu' } }; } } });
+  assert.deepEqual(inserted, []);
+});
+
+test('#3529: eine Bearbeitung in der Atempause bleibt, und der Rest gehoert dem dann ersten Nutzer', async () => {
+  await inPause(120, () => {
+    insertGoogleEvent({ googleId: 'gev-100', title: 'Hier geaendert' });
+    db.prepare("UPDATE calendar_events SET outbound_dirty = 1 WHERE external_calendar_id = 'gev-100'").run();
+    db.prepare("INSERT INTO users (id, username, display_name, password_hash) VALUES (0, 'frueher', 'Frueher', 'x')").run();
+  });
+  assert.equal(mirrored('gev-100').title, 'Hier geaendert');
+  assert.deepEqual([mirrored('gev-10').created_by, mirrored('gev-60').created_by], [1, 0]);
+  db.prepare('DELETE FROM calendar_events').run();
+  db.prepare('DELETE FROM users WHERE id = 0').run();
+});
+
+test('#3529: ein nachgeholter Einzeltermin laesst den Token stehen und traegt Kalender und Zone', async () => {
+  const { calendar, run } = await givenUp();
+  calendar.single.set(BROKEN.id, { ...inboundItem(BROKEN.id), start: { date: '2035-03-10' }, end: { date: '2035-03-11' } });
+  await run();
+  assert.equal(__test.getSyncToken(db, 'primary'), 'token-3529');
+  const ref = /** @type {any} */ (db.prepare("SELECT id FROM external_calendars WHERE external_id = 'primary'").get()).id;
+  assert.equal(mirrored(BROKEN.id).calendar_ref_id, ref);
+
+  // Eine Serie ohne eigene Zone nimmt die des Kalenders, wie im normalen Abruf.
+  selectPrimary();
+  await sync({ createCalendar: () => fakeInboundCalendar([SERIES]) });
+  const { tzid, start_datetime: start } = mirrored(SERIES.id);
+  assert.equal(tzid, 'Europe/Berlin');
+  const second = await givenUp(broken(SERIES));
+  second.calendar.single.set(SERIES.id, SERIES);
+  await second.run();
+  assert.deepEqual([mirrored(SERIES.id).tzid, mirrored(SERIES.id).start_datetime], [tzid, start]);
+});
+
+test('#3529: ein Vermerk unter drei Versuchen bleibt nicht liegen, wenn Google den Termin nicht mehr schickt', async () => {
+  selectPrimary();
+  const items = [BROKEN];
+  const calendar = fakeInboundCalendar(items);
+  await sync({ createCalendar: () => calendar });
+  items.length = 0;
+  await sync({ createCalendar: () => calendar });
+  assert.equal(failedEvents(), null);
+  assert.equal(lastError(), null);
+});
+
+test('#3529: jeder Kalender fuehrt seine eigenen Vermerke, und ein Nachholen loescht nur im eigenen', async () => {
+  selectPrimary();
+  __test.setCalendarEnabled(db, 'fam@g', true, { name: 'Familie' });
+  /** @type {Record<string, Record<string, any>[]>} */
+  const byCalendar = { primary: [BROKEN], 'fam@g': [{ ...BROKEN, id: 'gev-fam' }] };
+  const calendar = fakeInboundCalendar([]);
+  const metas = /** @type {Record<string, any>} */ (writableCalendars(['primary', 'fam@g']));
+  calendar.calendarList.get = async (/** @type {any} */ { calendarId }) => {
+    if (!metas[calendarId]) throw Object.assign(new Error('backend'), { code: 503 });
+    return { data: metas[calendarId] };
+  };
+  calendar.events.list = async (/** @type {any} */ { calendarId }) => ({ data: { items: byCalendar[calendarId], nextSyncToken: 't' } });
+  for (let i = 0; i < 3; i++) await sync({ createCalendar: () => calendar });
+  assert.deepEqual(failedEvents(), { primary: { [BROKEN.id]: 3 }, 'fam@g': { 'gev-fam': 3 } });
+  assert.match(String(lastError()), /^2 event/);
+
+  // Bei Google von "primary" nach "fam@g" verschoben; "primary" antwortet einzeln mit 404.
+  byCalendar.primary = [];
+  byCalendar['fam@g'] = [inboundItem(BROKEN.id, 'Umgezogen')];
+  calendar.single.set('gev-fam', { ...BROKEN, id: 'gev-fam' });
+  const { get } = calendar.events;
+  calendar.events.get = async () => { throw Object.assign(new Error('backend'), { code: 500 }); };
+  await sync({ createCalendar: () => calendar });
+  byCalendar['fam@g'] = [];
+  calendar.events.get = get;
+  delete metas.primary;
+  await sync({ createCalendar: () => calendar });
+  assert.ok(mirrored(BROKEN.id), 'ohne Kalenderangaben wird nichts geloescht');
+  Object.assign(metas, writableCalendars(['primary']));
+  await sync({ createCalendar: () => calendar });
+  assert.equal(mirrored(BROKEN.id)?.title, 'Umgezogen', 'die Zeile gehoert dem anderen Kalender');
+  assert.deepEqual(Object.keys(/** @type {any} */ (failedEvents())), ['fam@g']);
+});
+
+test('#3529: 410 und ein Status nur in der Antwort heissen auch "gibt es nicht mehr"', async () => {
+  for (const err of [{ code: 410 }, { response: { status: 404 } }]) {
+    const { calendar, run } = await givenUp();
+    calendar.single.set(BROKEN.id, Object.assign(new Error('gone'), err));
+    await run();
+    assert.equal(failedEvents(), null);
+  }
+});
+
+test('#3529: ein abgelehntes Token beim Nachholen heisst "neu verbinden", ein anderer Lesefehler zaehlt als Versuch', async () => {
+  const { calendar, run } = await givenUp();
+  __test.setReadonly(db, true);
+  calendar.single.set(BROKEN.id, Object.assign(new Error('backend'), { code: 500 }));
+  await run();
+  assert.deepEqual(failedEvents(), { primary: { [BROKEN.id]: 4 } }, 'auch im Nur-Lese-Modus wird nachgeholt');
+  calendar.single.set(BROKEN.id, Object.assign(new Error('invalid_grant'), { response: { data: { error: 'invalid_grant' } } }));
+  await assert.rejects(run());
+  assert.equal(__test.needsReauth(db), true);
+});
+
+test('#3529: Nachholen ueberschreibt keine wartende Bearbeitung und holt keinen hier geloeschten Termin zurueck', async () => {
+  const { calendar, run } = await givenUp();
+  __test.setReadonly(db, true);
+  calendar.single.set(BROKEN.id, inboundItem(BROKEN.id, 'Von Google'));
+  const { id } = insertGoogleEvent({ googleId: BROKEN.id, target: 'primary' });
+  db.prepare("UPDATE calendar_events SET title = 'Hier geaendert', outbound_dirty = 1 WHERE id = ?").run(id);
+  await run();
+  assert.equal(mirrored(BROKEN.id).title, 'Hier geaendert');
+
+  const again = await givenUp();
+  again.calendar.single.set(BROKEN.id, inboundItem(BROKEN.id, 'Von Google'));
+  __test.queueEventDeletion(db, insertGoogleEvent({ googleId: BROKEN.id, target: 'primary' }));
+  db.prepare('DELETE FROM calendar_events').run();
+  __test.setReadonly(db, true);
+  await again.run();
+  assert.equal(mirrored(BROKEN.id), undefined);
+});
+
+test('#3529: ein unlesbarer Vermerk wird beim Namen genannt, nicht als leer gelesen', async () => {
+  const { run } = await givenUp();
+  db.prepare("UPDATE sync_config SET value = '{x' WHERE key = 'google_failed_events'").run();
+  await assert.rejects(run(), /google_failed_events is not readable/);
+});
+
+test('#3529: jeder Termin hat seine eigenen Versuche', async () => {
+  selectPrimary();
+  const items = [BROKEN];
+  const calendar = fakeInboundCalendar(items);
+  await sync({ createCalendar: () => calendar });
+  await sync({ createCalendar: () => calendar });
+  items.push({ ...BROKEN, id: 'gev-3529-late' });
+  await sync({ createCalendar: () => calendar });
+  assert.equal(__test.getSyncToken(db, 'primary') ?? null, null, 'der spaeter gescheiterte bekommt noch seine Versuche');
+  assert.deepEqual(failedEvents(), { primary: { 'gev-3529-never': 3, 'gev-3529-late': 1 } });
+});
+
+test('#3529: Abwaehlen des Kalenders und Trennen nehmen die Vermerke mit', async () => {
+  for (const leave of [() => __test.setCalendarEnabled(db, 'primary', false), () => { disconnect(db); }]) {
+    selectPrimary();
+    await sync({ createCalendar: () => fakeInboundCalendar([BROKEN]) });
+    assert.ok(failedEvents());
+    leave();
+    assert.equal(failedEvents(), null);
+  }
+});
+
+test('#3529: ohne Fehlschlag speichert der erste Lauf den syncToken wie bisher', async () => {
+  reset();
+  db.prepare('DELETE FROM google_calendar_selection').run();
+  __test.setCalendarEnabled(db, 'primary', true, { name: 'Primary' });
+
+  const calendar = fakeInboundCalendar([inboundItem('gev-3529-clean', 'Sauberer Termin')]);
+  await sync({ createCalendar: () => calendar });
+
+  assert.equal(__test.getSyncToken(db, 'primary'), 'token-3529');
+});
+
 // ── Bearbeitung während des Uploads (#1932) ─────────────────────────────────────
 // Ein lokaler Termin mit Google-Ziel geht per `events.insert` hinaus. Wird er
 // bearbeitet, während die Anfrage läuft, liegt bei Google der Stand von davor -
@@ -2488,6 +3191,8 @@ test('#2019: Neu verbinden mit einem anderen Konto nimmt die Kalender des alten 
   __test.setCalendarEnabled(db, 'old-account-cal', true, { name: 'Alt' });
   __test.setCalendarEnabled(db, 'shared-cal', true, { name: 'Geteilt' });
   db.prepare("INSERT OR REPLACE INTO sync_config (key, value) VALUES ('google_needs_reauth', '1')").run();
+  db.prepare("INSERT INTO sync_config (key, value) VALUES ('google_failed_events', ?)")
+    .run(JSON.stringify({ 'old-account-cal': { x: 3 }, 'shared-cal': { y: 1 } }));
 
   const proto = google.auth.OAuth2.prototype;
   const { getToken, request } = proto;
@@ -2511,6 +3216,7 @@ test('#2019: Neu verbinden mit einem anderen Konto nimmt die Kalender des alten 
 
   assert.deepEqual(__test.listSelection(db).map((r) => r.calendar_id).sort(), ['shared-cal'],
     'der Kalender des alten Kontos fällt, der weiter angebotene bleibt');
+  assert.deepEqual(failedEvents(), { 'shared-cal': { y: 1 } }, 'und mit ihm sein Vermerk (#3529)');
   assert.equal(cfg('google_refresh_token'), 'r-other');
   assert.equal(cfg('google_needs_reauth'), null);
 });

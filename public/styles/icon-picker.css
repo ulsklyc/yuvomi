@@ -4,7 +4,7 @@
 /* Symbolauswahl (#873)                                                */
 /*                                                                     */
 /* EIN EIGENES STYLESHEET UND KEIN EINGEBETTETES <style>. Der Zuschnitt-*/
-/* Dialog (utils/avatar-crop.js) trägt seine Regeln in einer .js, und   */
+/* Dialog (utils/avatar-crop.ts) trägt seine Regeln in einer .js, und   */
 /* der Kommentar dort hält selbst fest, was das kostet: die CSS-Guards  */
 /* lesen public/styles/, also fiel dort ein Overlay-Ton durch, den      */
 /* tokens.css nirgends kennt. Diese Datei liegt deshalb im Blick der    */

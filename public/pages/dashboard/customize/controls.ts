@@ -1,15 +1,15 @@
 import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { nearestPreset, WIDGET_SIZE_PRESETS } from '/utils/dashboard-widgets.ts';
-import { allWidgetIds } from '/utils/extension-widgets.js';
-import { attachSegmentIndicator } from '/utils/segment-indicator.js';
-import { popoverMenuHtml } from '/utils/popover-menu.js';
+import { allWidgetIds } from '/utils/extension-widgets.ts';
+import { attachSegmentIndicator } from '/utils/segment-indicator.ts';
+import { popoverMenuHtml } from '/utils/popover-menu.ts';
 import { renderSizeMiniGrid } from './options-data.ts';
 import { foreign } from '../markup.ts';
 import { isWidgetModuleEnabled, widgetHasOptions, widgetIcon, widgetLabel } from '../widgets.ts';
 import type { WidgetConfig } from '../widgets.ts';
 
-/* DIE GROESSE GLEITET WIE JEDES SEGMENT (Kanon D1, utils/segment-indicator.js).
+/* DIE GROESSE GLEITET WIE JEDES SEGMENT (Kanon D1, utils/segment-indicator.ts).
  * Die Kapsel misst ihren Eintrag; je Kachel einmal Layout lesen, darum erst
  * nach dem naechsten Bild - der Moduswechsel und die Geste stehen dann schon,
  * und bis dahin traegt das aktive Segment seine eigene Flaeche (`.is-active`).
@@ -139,7 +139,7 @@ export function renderWidgetTileMenu(w: WidgetConfig, index = 0, total = 1, { ph
       { action: 'widget-options', icon: 'sliders-horizontal', label: t('dashboard.optionsFor', { widget: label }), attrs: { 'data-widget-options': w.id } },
     ] : []),
   ];
-  // Das Menue baut utils/popover-menu.js als String: fremdes Markup.
+  // Das Menue baut utils/popover-menu.ts als String: fremdes Markup.
   return html`<div class="widget-edit-controls__menu">${foreign(popoverMenuHtml({
     id: `widget-tile-menu-${w.id}`,
     label: t('common.moreActionsNamed', { name: label }),

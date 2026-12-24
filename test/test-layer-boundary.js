@@ -22,7 +22,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { stripTypeScriptTypes } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -31,6 +31,7 @@ import { SHARED_DIR, SHARED_MODULES } from '../.dependency-cruiser.mjs';
 import { eachRule } from './css-rules.js';
 import { withoutHtmlComments } from './source-text.js';
 import { tempDir } from './tmp-dir.js';
+import { readFileSync } from './read-source.js';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const PUBLIC_DIR = path.join(ROOT, 'public');
@@ -40,6 +41,8 @@ const SERVER_DIR = path.join(ROOT, 'server');
 // (decision E9, phase 4 B1), each named with the reason it is shared in SHARED_MODULES in
 // .dependency-cruiser.mjs. Names without extension: a rename to TypeScript is no new target.
 const SHARED_ISOMORPHIC = new Set(SHARED_MODULES.map((name) => `${SHARED_DIR}${name}`));
+// A name can be a folder (health-cycle/): the reason covers its parts, one level deep.
+const isShared = (/** @type {string} */ rel) => SHARED_ISOMORPHIC.has(rel.replace(/\.[jt]s$/, '')) || SHARED_ISOMORPHIC.has(path.posix.dirname(rel));
 
 const SOURCE_EXT = /\.(js|mjs|ts)$/;
 
@@ -121,7 +124,7 @@ test('server/ importiert aus public/ nur geteilte isomorphe Utils (Allowlist)', 
       const target = resolveRelative(file, spec);
       if (target && layerOf(target) === 'public') {
         const relTarget = path.relative(ROOT, target).split(path.sep).join('/');
-        if (!SHARED_ISOMORPHIC.has(relTarget.replace(/\.[jt]s$/, ''))) {
+        if (!isShared(relTarget)) {
           violations.push(
             `${path.relative(ROOT, file)}:${line} → importiert '${spec}' (${relTarget})`,
           );
@@ -144,7 +147,8 @@ test('public/shared/ holds exactly the modules SHARED_MODULES names with their r
   // The rule reads the folder (phase 4, B1); the list is where each module says why it is
   // shared. A file dropped into the folder without a reason, or a name left behind after a
   // module moved out, is red here.
-  const inFolder = readdirSync(path.join(ROOT, SHARED_DIR)).filter((f) => SOURCE_EXT.test(f)).map((f) => f.replace(SOURCE_EXT, '')).sort();
+  const inFolder = readdirSync(path.join(ROOT, SHARED_DIR), { withFileTypes: true })
+    .filter((e) => e.isDirectory() || SOURCE_EXT.test(e.name)).map((e) => e.name.replace(SOURCE_EXT, '')).sort();
   assert.deepEqual(inFolder, [...SHARED_MODULES].sort());
   assert.equal(new Set(SHARED_MODULES).size, SHARED_MODULES.length, 'a name stands twice in SHARED_MODULES');
 });
@@ -169,7 +173,7 @@ test('public/shared/ holds exactly the modules SHARED_MODULES names with their r
 test('keine Quelldatei enthaelt ein rohes NUL-Byte', () => {
   const roots = ['server', 'public', 'tools', 'test'];
   const files = [];
-  const walk = (dir) => {
+  const walk = (/** @type {string} */ dir) => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       if (entry.name === 'node_modules' || entry.name.startsWith('.')) continue;
       const full = path.join(dir, entry.name);
@@ -817,7 +821,7 @@ test('the popover polyfill layer comes before every app layer', () => {
   const polyfill = readFileSync(path.join(PUBLIC_DIR, '..', 'node_modules/@oddbird/popover-polyfill/dist/popover-fn.js'), 'utf8');
   const layer = /DEFAULT_LAYER_NAME = "([^"]+)"/.exec(polyfill)?.[1];
   assert.ok(layer, 'the polyfill no longer names its layer in DEFAULT_LAYER_NAME - read where it puts its sheet');
-  const support = readFileSync(path.join(PUBLIC_DIR, 'utils/popover-support.js'), 'utf8');
+  const support = readFileSync(path.join(PUBLIC_DIR, 'utils/popover-support.ts'), 'utf8');
   assert.match(support, /\bapply\(\);/, 'popover-support.js calls apply() without a layerName - the default layer is the one in use');
   const order = declaredLayers(readFileSync(path.join(STYLES_DIR, 'tokens.css'), 'utf8'));
   assert.equal(order[0], layer, `the order in tokens.css starts with ${layer}`);

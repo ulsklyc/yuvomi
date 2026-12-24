@@ -16,7 +16,7 @@
  *     only inherited for a newly invited member (#869). The answer to that does
  *     NOT live here: turning the default round would lock out, on the next update,
  *     exactly the households v74 was meant to protect. It lives in the preset of
- *     the invite form (settings/pages/admin-family.js), which starts narrow - a
+ *     the invite form (settings/pages/admin-family.ts), which starts narrow - a
  *     form preset, not a stored default.
  *   - Admins (users.role = 'admin') bypass the system completely: always full
  *     access, no scoping. So nobody can lock themselves out.

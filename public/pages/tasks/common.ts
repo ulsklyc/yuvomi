@@ -2,10 +2,10 @@
  * Part of the tasks page; the entry and the order of the layers: tasks/index.ts.
  */
 
-import { canReorderTasks as mayReorderHousehold } from '/permissions.js';
+import { canReorderTasks as mayReorderHousehold } from '/permissions.ts';
 import { zonedDateKey, zonedTimeKey } from '/shared/timezone.ts';
-import { PRIO_ORDER, catLabel as catLabelOf, catSortIndex as catSortIndexOf } from '/utils/task-fields.js';
-import { isAlreadyDeleted } from '/utils/friendly-error.js';
+import { PRIO_ORDER, catLabel as catLabelOf, catSortIndex as catSortIndexOf } from '/utils/task-fields.ts';
+import { isAlreadyDeleted } from '/utils/friendly-error.ts';
 import { taskHooks, state } from './state.ts';
 import { readOnly, actingAsDisplay } from './access.ts';
 import type { Task, TaskCategory } from './types.ts';
@@ -35,7 +35,7 @@ export function catSortIndex(key: string, categories: TaskCategory[] = state.cat
  * ohne due_time das Tagesende ('T23:59:59').
  *
  * `due_date`/`due_time` sind zonenlose Wanduhrzeit - dieselbe Regel wie in
- * `formatDueDate` (utils/task-fields.js). Hier stand ein Umweg ueber
+ * `formatDueDate` (utils/task-fields.ts). Hier stand ein Umweg ueber
  * `new Date(`${due_date}T${due_time}`)`, und der las die Ziffern in der Zone des
  * GERAETS: in dessen Zeitumstellungs-Luecke rueckte eine Uhrzeit um eine Stunde
  * vor und ueberholte eine spaetere Aufgabe desselben Tages, und "jetzt" war die

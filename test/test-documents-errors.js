@@ -59,7 +59,7 @@ const { createErrorHandler } = await import('../server/middleware/error-handler.
 const { stageDocumentUpload } = await import('../server/services/document-storage.js');
 const { default: dmsRouter, _setAdapterFactory } = await import('../server/routes/dms.js');
 const { __test: page } = await import('../public/pages/documents/index.ts');
-const { CASE_MESSAGES, CASE_PARAMS, GONE_REASONS } = await import('../public/utils/friendly-error.js');
+const { CASE_MESSAGES, CASE_PARAMS, GONE_REASONS } = await import('../public/utils/friendly-error.ts');
 
 // ---------------------------------------------------------------------------
 // Server
@@ -838,7 +838,7 @@ test('Seite: Ordner hochladen bis zur Ergebniszeile - Ordner und Datei, die am S
   // Gefahren wird der echte Ablauf (executeFolderUploadPlan) bis in die
   // Fehlerliste, die renderFolderUploadResult zeigt: nur wenn der gefangene
   // Fehler dort ankommt, kann die Zeile seinen Fall nennen (Review zu #1994).
-  const { executeFolderUploadPlan } = await import('../public/utils/folder-upload.js');
+  const { executeFolderUploadPlan } = await import('../public/utils/folder-upload.ts');
   const plan = {
     folders: [{ action: 'create', targetRef: 'new:House', parentRef: 'root', name: 'House', key: 'House' }],
     files: [{ action: 'upload', targetRef: 'root', relativePath: 'scan.exe', uploadName: 'scan', uploadOriginalName: 'scan.exe' }],

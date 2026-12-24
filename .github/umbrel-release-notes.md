@@ -1,10 +1,12 @@
-<!-- version: 2.100.0 -->
-Administrators can now let the task list show who created each task: turn on "Show creator in task list" in the task settings, and the list names the creator next to each title, in the task's details and in a filter for one creator.
+<!-- version: 2.101.1 -->
+This update tightens what API tokens can do, so installing it soon is worthwhile if you use them. A token limited to certain modules no longer reaches the settings that only administrators may change, and it no longer shows the private addresses of calendar feeds. If an integration uses such a token for one of these settings, for example to start a calendar sync, give it a token without limits.
 
-The app no longer crashes when a calendar or address book server closes a large response early. The image now runs on Node.js 24.24.0, whose HTTP client fixes this; it was reported on servers like Radicale, where opening Calendar or Tasks stopped Yuvomi.
+If you gave a limited token to someone else, or no longer trust the service that used it, revoke it and create new links for your calendar feeds. The full release notes list what else to check.
 
-Several smaller fixes: a reminders sync that cannot read its pending local changes now stops instead of undoing them, a document dialog closes when its item disappeared, and switching pages while one is still loading keeps the right address. Custom meal names in the week plan are now always shown as plain text.
+In the budget, a confirmed payment of a recurring series is no longer doubled or lost, and a series you end and start again goes on where it stopped. A payment you had moved before this update can still appear once more as open on its old day; delete it there and it stays away.
 
-This update does not change the database. No action is needed from you.
+The email settings no longer show an empty form when they cannot be read, the contact of a former household member can be removed, and a sync that cannot read what is still waiting to be sent stops instead of bringing deleted entries back. The calendar opens faster with long series that end after a number of repetitions.
 
-Full release notes are available at https://github.com/ulsklyc/yuvomi/releases/tag/v2.100.0
+The database is updated automatically on the first start. Before you update, create a backup in Settings under Household, Backup and restore.
+
+Full release notes are available at https://github.com/ulsklyc/yuvomi/releases/tag/v2.101.1

@@ -31,7 +31,8 @@
  * der Aufrufer sie als Zustand nennt (`state`). At-Bedingungen rechnet sie
  * gegen eine Umgebung (`env`): Fensterbreite und -hoehe, Breite eines
  * benannten Containers, Medienmerkmale; was sie nicht beantworten kann, gilt
- * als nicht erfuellt. Kaskadenschichten (`@layer`) ordnet sie nicht. Die
+ * als nicht erfuellt - ausser einem Container: haengt der gefragte Wert an einem,
+ * den `env.containers` nicht nennt, wirft sie (`null`: den gibt es hier nicht). Kaskadenschichten (`@layer`) ordnet sie nicht. Die
  * Kurzform selbst bleibt abfragbar, wie sie zuletzt gewann - auch wenn danach
  * eine Langform gewann. Wo ein Befund an Layout haengt (Hoehen, Umbrueche),
  * misst die Sichtpruefung (test:document-guards), nicht sie.
@@ -44,9 +45,9 @@
  */
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
 import { matchesComplex, parseComplex, parseCompound, parseHtml, select, splitTop } from './fake-dom.js';
+import { readFileSync } from './read-source.js';
 
 export { parseHtml, select, splitTop };
 
@@ -54,8 +55,8 @@ const REM = 16;
 
 /** @typedef {import('./fake-dom.js').FakeElement} CssNode */
 /** @typedef {Map<CssNode, Set<string>> | ((el: CssNode, name: string, arg?: string) => boolean)} CssState Pseudoklassen je Element (`focus-visible`, `hover`), oder eine Funktion wie `hasState()` */
-/** @typedef {{ viewport?: number, viewportHeight?: number, containers?: Record<string, number>, media?: Record<string, string>, supports?: boolean, rem?: number }} CssEnv  `rem`: Grundschrift in px, mit der rem/em in At-Bedingungen (@container, @media) rechnen; ohne Angabe 16. Vereinfacht: im Browser rechnet `em` in @container mit der Schrift des Containers, rem/em in @media mit der Anfangsschriftgroesse (nicht der Grundschrift der Seite) */
-/** @typedef {{ prop: string, value: string, important: boolean, short?: string }} CssDecl  `short`: Langform, die erst aus dieser Kurzform gelesen wird */
+/** @typedef {{ viewport?: number, viewportHeight?: number, containers?: Record<string, number | null>, media?: Record<string, string>, supports?: boolean, rem?: number }} CssEnv  `rem`: Grundschrift in px, mit der rem/em in At-Bedingungen (@container, @media) rechnen; ohne Angabe 16. Vereinfacht: im Browser rechnet `em` in @container mit der Schrift des Containers, rem/em in @media mit der Anfangsschriftgroesse (nicht der Grundschrift der Seite) */
+/** @typedef {{ prop: string, value: string, important: boolean, short?: string, open?: string }} CssDecl  `short`: Langform, die erst aus dieser Kurzform gelesen wird; `open`: die @container-Bedingung, die der Aufrufer nicht beantwortet hat */
 /** @typedef {{ env?: CssEnv, state?: CssState, pseudo?: 'before' | 'after' }} CssQuery */
 
 /**
@@ -259,7 +260,7 @@ function toPx(amount, unit, rem = REM) {
 
 /**
  * @param {string} feature
- * @param {number | undefined} width
+ * @param {number | null | undefined} width
  * @param {CssEnv} env
  * @returns {boolean}
  */
@@ -315,6 +316,31 @@ function atHolds(preamble, env) {
   }
   if (/^@supports\b/.test(preamble)) return env.supports !== false;
   return false;
+}
+
+/**
+ * Fragt die At-Praeambel nach einem Container, zu dem `env.containers` nichts sagt?
+ * `null` ist eine Antwort: diesen Container gibt es hier nicht.
+ * @param {string} preamble
+ * @param {CssEnv} env
+ */
+function asksUnknownContainer(preamble, env) {
+  const m = /^@container\s+(?:([a-zA-Z][\w-]*)\s+)?\(/.exec(preamble);
+  return m != null && env.containers?.[m[1] ?? '*'] === undefined;
+}
+
+/**
+ * Die gewinnende Deklaration. Gewaenne eine Regel, deren Container der Aufrufer nicht
+ * genannt hat, gibt es keine Antwort: das Element saehe je nach Breite anders aus.
+ * @param {Map<string, CssDecl>} decls
+ * @param {string} prop
+ */
+function winner(decls, prop) {
+  const decl = decls.get(prop);
+  if (decl?.open) {
+    throw new Error(`css-cascade: ${prop} haengt an "${decl.open}", und env.containers nennt diesen Container nicht (eine Breite in px, oder null, wenn es ihn hier nicht gibt)`);
+  }
+  return decl;
 }
 
 // --------------------------------------------------------------------------
@@ -398,13 +424,14 @@ export function stylesheet(rel, cssText) {
     /** @type {(CssDecl & { spec: number, order: number })[]} */
     const hits = [];
     for (const rule of rules) {
-      if (!rule.at.every((preamble) => atHolds(preamble, env))) continue;
+      const open = rule.at.find((preamble) => asksUnknownContainer(preamble, env));
+      if (!rule.at.every((preamble) => asksUnknownContainer(preamble, env) || atHolds(preamble, env))) continue;
       const matched = rule.selectors.filter((s) => (pseudo
         ? tail.test(s) && matchesComplex(s.replace(tail, '') || '*', el, state)
         : matchesComplex(s, el, state)));
       if (!matched.length) continue;
       const spec = Math.max(...matched.map(specificity));
-      for (const decl of rule.decls) hits.push({ ...decl, spec, order: rule.order });
+      for (const decl of rule.decls) hits.push({ ...decl, spec, order: rule.order, ...(open && { open }) });
     }
     // Inline-Stil: hoechste Spezifitaet unter den normalen Deklarationen.
     if (!pseudo) for (const decl of declarations(el.attrs?.get('style') ?? '').flatMap(expand)) hits.push({ ...decl, spec: 1e9, order: Infinity });
@@ -431,11 +458,11 @@ export function stylesheet(rel, cssText) {
    */
   function customProperty(el, name, env, state, pseudo = '') {
     if (el && pseudo) {
-      const own = cascaded(el, env, state, pseudo).get(name);
+      const own = winner(cascaded(el, env, state, pseudo), name);
       if (own) return { value: own.value, from: el };
     }
     for (let node = el; node && node.tag !== '#root'; node = node.parentElement) {
-      const own = cascaded(node, env, state).get(name);
+      const own = winner(cascaded(node, env, state), name);
       if (own) return { value: own.value, from: node };
     }
     const token = rootTokens().get(name);
@@ -495,7 +522,7 @@ export function stylesheet(rel, cssText) {
         const custom = customProperty(el, prop, env, state, pseudo);
         return custom == null ? null : resolveVars(custom.value, el, env, state);
       }
-      const decl = cascaded(el, env, state, pseudo).get(prop);
+      const decl = winner(cascaded(el, env, state, pseudo), prop);
       if (!decl) return null;
       const value = resolveVars(decl.value, el, env, state);
       return decl.short ? /** @type {Record<string, (v: string) => string>} */ (longhandsOf(decl.short))[prop](value) : value;

@@ -3,7 +3,7 @@
  * Zweck: Zwei-Ebenen-Hierarchie (Ort, Unterort), wiederverwendet ueber dieselbe
  *        yuvomi-category-manager-Komponente wie Budget-Kategorien/-Unterkategorien.
  *        Der Pfad-Abschnitt "/subcategories" ist in der Komponente fest verdrahtet
- *        (public/components/category-manager.js) - hier bewusst NICHT auf
+ *        (public/components/category-manager/index.ts) - hier bewusst NICHT auf
  *        "/sublocations" umbenannt, auch wenn das besser passen wuerde.
  *
  * Loeschsemantik wie Vorrats-Lagerorte, NICHT wie Budget-Kategorien: Loeschen ist
