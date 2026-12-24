@@ -273,3 +273,14 @@ test('removing the account that saved a household template leaves it to the hous
   assert.deepEqual((await named(ben, 'Spring')).steps, ['Windows']);
   assert.equal((await use(ben, template)).status, 201);
 });
+
+test('a household that deleted the default category still gets a category it has', async () => {
+  const template = await save(anna, await taskWithSteps(anna, { title: 'No misc' }, ['step']), 'No misc');
+  db.prepare("UPDATE tasks SET category = 'household' WHERE category = 'misc'").run();
+  assert.equal((await anna('DELETE', '/tasks/categories/misc')).status, 204);
+
+  const task = await read(anna, (await use(anna, template)).data.id);
+
+  const keys = (await anna('GET', '/tasks/meta/options')).body.categories.map((/** @type {any} */ c) => c.key);
+  for (const row of [task, ...task.subtasks]) assert.ok(keys.includes(row.category), row.category);
+});

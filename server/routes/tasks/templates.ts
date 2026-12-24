@@ -10,7 +10,7 @@ import * as db from '../../db.js';
 import { withTx } from '../../db/tx.ts';
 import * as v from '../../api/formats.ts';
 import { validateRequest } from '../../api/validate-request.ts';
-import { defaultTaskPoints, pathId } from './core.ts';
+import { defaultTaskPoints, loadTaskCategories, pathId } from './core.ts';
 
 /** Most sub-steps one template holds. */
 const MAX_STEPS = 100;
@@ -106,15 +106,19 @@ export function registerTemplateRoutes(router: any) {
     const { title, steps } = present(template);
     const visibility = templateTaskVisibility(template, req.body.visibility);
 
+    // A template keeps no category. 'misc' unless the household deleted it.
+    const categories = loadTaskCategories() as { key: string }[];
+    const category = categories.some((c) => c.key === 'misc') ? 'misc' : categories[0]?.key ?? 'misc';
+
     const id = withTx(db.get(), () => {
       const insert = db.get().prepare(`
         INSERT INTO tasks (title, category, created_by, parent_task_id, points, visibility, locked)
-        VALUES (?, 'misc', ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
       `);
-      const parentId = Number(insert.run(title, me, null, defaultTaskPoints(), visibility, req.body.locked ? 1 : 0)
+      const parentId = Number(insert.run(title, category, me, null, defaultTaskPoints(), visibility, req.body.locked ? 1 : 0)
         .lastInsertRowid);
       // Inserted in template order: readers sort by created_at, ties fall to the id.
-      for (const step of steps) insert.run(step, me, parentId, 0, 'all', 0);
+      for (const step of steps) insert.run(step, category, me, parentId, 0, 'all', 0);
       return parentId;
     });
     res.status(201).json({ data: { id } });

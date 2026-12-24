@@ -32,7 +32,7 @@
     justify-content: flex-end;
   }
 
-  .task-templates__ask > .input,
+  .task-templates__ask > .form-input,
   .task-templates__question {
     flex: 1 1 100%;
     margin: 0;
