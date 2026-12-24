@@ -534,6 +534,21 @@
           <h3 class="subscription-form__title">
             Verlängerung und Erinnerungen
           </h3>
+          <div class="form-switch">
+            <label class="toggle-row toggle-row--switch">
+              <span class="toggle-row__label">
+                Verlängert sich automatisch
+              </span>
+              <span class="toggle">
+                <input aria-describedby="subscription-auto-renew-hint" id="subscription-auto-renew" role="switch" type="checkbox">
+                <span aria-hidden="true" class="toggle__track">
+                </span>
+              </span>
+            </label>
+            <p class="form-hint form-switch__hint" id="subscription-auto-renew-hint">
+              Jede Zahlung wird an ihrem Fälligkeitstag gebucht, versäumte bis heute werden nachgetragen.
+            </p>
+          </div>
           <label class="toggle-row toggle-row--switch">
             <span class="toggle-row__label">
               Zahlungserinnerung
