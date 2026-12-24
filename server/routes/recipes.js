@@ -19,6 +19,7 @@ import { handOverToShoppingList, handoverTooLarge, handoverTooLargeAnswer } from
 import { assignPantryProduct } from '../services/pantry-products.js';
 import { takeIngredientsFromPantry, pantryTakeTooLarge, pantryTakeTooLargeAnswer } from '../services/pantry-take.js';
 import { validateRequest } from '../api/validate-request.ts';
+import { RECIPE_NUTRITION_COLUMNS } from '../services/health-fields.js';
 import { sqlInList } from '../utils/sql-in-list.ts';
 
 const log = createLogger('Recipes');
@@ -245,10 +246,13 @@ router.post('/', validateRequest(), (req, res) => {
 
   const recipeId = withTx(db.get(), () => {
     const result = db.get().prepare(`
-      INSERT INTO recipes (title, notes, recipe_url, preparation, meal_types, image_data, servings, created_by)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO recipes (title, notes, recipe_url, preparation, meal_types, image_data, servings, created_by,
+        ${RECIPE_NUTRITION_COLUMNS.join(', ')})
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, @${RECIPE_NUTRITION_COLUMNS.join(', @')})
     `).run(vTitle.value, vNotes.value, vRecipeUrl.value, vPreparation.value, mealTypes.join(','),
-      vImage.value ?? null, body.servings ?? null, req.authUserId || req.session.userId);
+      vImage.value ?? null, body.servings ?? null, req.authUserId || req.session.userId,
+      // `?? null`, nie `|| null`: 0 ist eine Angabe (#1327).
+      Object.fromEntries(RECIPE_NUTRITION_COLUMNS.map((column) => [column, body[column] ?? null])));
 
     const rid = Number(result.lastInsertRowid);
     const insertIng = db.get().prepare(`
@@ -317,12 +321,17 @@ router.put('/:id', validateRequest(), (req, res) => {
       SET title = ?, notes = ?, recipe_url = ?, meal_types = ?,
           image_data = CASE WHEN ? = 1 THEN ? ELSE image_data END,
           servings = CASE WHEN ? = 1 THEN ? ELSE servings END,
-          preparation = CASE WHEN ? = 1 THEN ? ELSE preparation END
+          preparation = CASE WHEN ? = 1 THEN ? ELSE preparation END,
+          ${RECIPE_NUTRITION_COLUMNS.map((column) => `${column} = CASE WHEN ? = 1 THEN ? ELSE ${column} END`).join(', ')}
       WHERE id = ?
     `).run(vTitle.value, vNotes.value, vRecipeUrl.value, mealTypes.join(','),
       vImage.value === undefined ? 0 : 1, vImage.value ?? null,
       body.servings === undefined ? 0 : 1, body.servings ?? null,
-      body.preparation === undefined ? 0 : 1, vPreparation.value, id);
+      body.preparation === undefined ? 0 : 1, vPreparation.value,
+      // Naehrwerte je Portion (#1327): wie die Portionen - fehlt das Feld,
+      // bleibt der Wert; `null` leert ihn.
+      ...RECIPE_NUTRITION_COLUMNS.flatMap((column) => [body[column] === undefined ? 0 : 1, body[column] ?? null]),
+      id);
 
     db.get().prepare('DELETE FROM recipe_ingredients WHERE recipe_id = ?').run(id);
 

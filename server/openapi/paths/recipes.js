@@ -1,5 +1,6 @@
 import { op, idParam, withCaseReasons, withValidationRefusal } from '../helpers.js';
 import { MAX_PREPARATION, MAX_SHORT, MAX_TEXT, MAX_TITLE } from '../../api/formats.ts';
+import { MAX_NUTRIENT, RECIPE_NUTRITION_COLUMNS } from '../../services/health-fields.js';
 import { HANDOVER_LIMIT_NOTE, MAX_INGREDIENTS, MAX_KEYS, MAX_PANTRY_TAKE_CHANGES } from '../array-limits.js';
 
 // Dieselbe Form wie in paths/family.js.
@@ -94,6 +95,13 @@ function recipeInput({ replace }) {
               maximum: 99,
               description: `How many portions the quantities are for, a whole number from 1 to 99; \`null\` means not stated.${replace ? ' Left out, the stored value stays.' : ''}`,
             },
+            // The eight per-portion values (#1327), typed by the household.
+            ...Object.fromEntries(RECIPE_NUTRITION_COLUMNS.map((column) => [column, {
+              type: ['number', 'null'],
+              minimum: 0,
+              maximum: MAX_NUTRIENT,
+              description: `Of ONE portion, as the household states it - never computed from ingredients. \`null\` means not stated and is not the same as 0.${replace ? ' Left out, the stored value stays.' : ''}`,
+            }])),
             ingredients: {
               type: 'array',
               maxItems: MAX_INGREDIENTS,
@@ -190,7 +198,7 @@ export function recipesPaths() {
         summary: 'Update recipe',
         tag: 'Recipes',
         description: 'Replaces the recipe including its whole ingredient list - the ingredient rows are deleted and reinserted, so their ids change on every save. Confirmed pantry matches belong to the household and are keyed by the ingredient wording, not by a recipe or a row, so they survive that, and a save never deletes one: an ingredient renamed to a wording the household has confirmed elsewhere shows that match, and one renamed back shows its old one again. The response follows the same pantry-access rule as the list. `servings` behaves like the image: left out it stays as stored, `null` clears it, otherwise a whole number from 1 to 99. '
-          + 'A full replace: only `title` is required, and `notes`, `recipe_url` and `ingredients` left out are cleared; `image_data`, `servings` and `meal_types` left out stay. '
+          + 'A full replace: only `title` is required, and `notes`, `recipe_url` and `ingredients` left out are cleared; `image_data`, `servings`, `meal_types` and the eight `nutrition_*` values left out stay. '
           + 'The body is checked against the schema before the recipe is looked up, so a malformed body for a missing or mirrored recipe answers 400, not 404 or 403.',
         params: [idParam('id', RECIPE_ID)],
         stateChanging: true,

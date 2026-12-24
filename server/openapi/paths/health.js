@@ -2,7 +2,7 @@ import { op, idParam, withValidationRefusal } from '../helpers.js';
 import { MAX_SHORT, MAX_TEXT, MAX_TITLE } from '../../api/formats.ts';
 import { DATE_PATTERN, DATETIME_PATTERN, OPTIONAL_DATE_PATTERN, OPTIONAL_DATETIME_PATTERN, TIME_PATTERN } from '../../utils/datetime-pattern.js';
 import {
-  CYCLE_SETTING_RANGES, LAB_FLAGS, LOG_STATUS, MAX_ICON, MAX_INTERVAL_HOURS, MAX_INTERVAL_MONTHS, MAX_NUTRIENT, MAX_OFFSET_DAYS,
+  CYCLE_SETTING_RANGES, LAB_FLAGS, LOG_STATUS, MAX_ICON, MAX_INTERVAL_HOURS, MAX_INTERVAL_MONTHS, MAX_LOG_PORTIONS, MAX_NUTRIENT, MAX_OFFSET_DAYS,
   MAX_SCHEDULES_ON_CREATE, MAX_TYPE, MAX_UNIT, MEAL_TYPES, NUTRIENT_KEYS, NUTRITION_VISIBILITIES, PREVENTION_KINDS,
   SCOPE_KEY_PATTERN, FLAT_SCOPE_KEYS, VISIBILITIES,
 } from '../../services/health-fields.js';
@@ -783,6 +783,9 @@ function healthPreventionAndNutritionPaths() {
     '/api/v1/health/nutrition/entries': {
       get: checked({ summary: 'List logged nutrition entries', tag: 'Health', params: [PERSON_QUERY, ...DAY_QUERIES, { name: 'meal_type', in: 'query', required: false, schema: { type: 'string', enum: [...MEAL_TYPES] }, description: `Only this meal. ${QUERY_NOTE}` }], description: 'Scoped to the viewer; `?user_id=` filters to a family member (their `all`-visible rows, or every row if the viewer is a caregiver for that person). `from`/`to` compare the DATE part of `consumed_at`, which is household wall-clock time rather than an instant.' }),
       post: checked({ summary: 'Log a nutrition entry', tag: 'Health', stateChanging: true, requestBody: body({ required: ['title', 'consumed_at'], properties: { ...nutritionEntryFields(), user_id: OWNER } }), description: 'The eight nutrients are stored as VALUES, never as a reference to a recipe: editing a recipe next month must not rewrite what somebody ate last week (docs/DECISIONS.md entry 8). A nutrient left out stays null ("not stated") and is not zero. Without `visibility` the row takes the OWNER\'s default, not the caller\'s.' }),
+    },
+    '/api/v1/health/nutrition/entries/from-recipe': {
+      post: checked({ summary: 'Log portions of a recipe as eaten', tag: 'Health', stateChanging: true, requestBody: body({ required: ['recipe_id', 'portions', 'consumed_at'], properties: { recipe_id: { type: 'integer', minimum: 1, description: 'The recipe that was eaten.' }, portions: { type: 'number', minimum: 0.01, maximum: MAX_LOG_PORTIONS, description: 'How many portions were eaten; fractions such as 1.5 are fine.' }, consumed_at: wallClock, meal_type: oneOf(MEAL_TYPES, 'The meal; `null` or left out means none.', { nullable: true }), user_id: OWNER } }), description: 'Writes one intake entry: the recipe title, and each per-portion value of the recipe times `portions` (a value the recipe does not state stays null, 0 stays 0). The numbers are COPIED: editing or deleting the recipe later does not change the entry. The visibility is the OWNER\'s default. Needs write access to `health` and read access to `meals` (403 otherwise). 404 `recipes_recipe_not_found`; 400 `health_nutrition_recipe_no_servings` for a recipe without a number of portions; 400 when a product exceeds ' + MAX_NUTRIENT + '.' }),
     },
     '/api/v1/health/nutrition/entries/{id}': {
       patch: checked({ summary: 'Update a nutrition entry', tag: 'Health', params: [NUTRITION_ENTRY_ID], stateChanging: true, requestBody: body({ properties: nutritionEntryFields({ create: false }) }), description: 'Only the fields present are changed. Sending a nutrient as null clears it back to "not stated"; sending 0 states zero.' + WALL_CLOCK_INPUT }),

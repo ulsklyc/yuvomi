@@ -210,7 +210,7 @@ export async function renderRecipes({
     // Ein Loeschen, dessen Frist kein Fall abwartet, verbirgt sein Rezept sonst im naechsten.
     const { _pendingDeleteIds } = await import('../public/pages/recipes/state.ts');
     _pendingDeleteIds.clear();
-    await page.render(/** @type {any} */ (container), { signal: controller.signal });
+    await page.render(/** @type {any} */ (container), { user: { id: 1 }, signal: controller.signal });
     await settle();
     return page;
   });

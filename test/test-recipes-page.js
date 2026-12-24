@@ -515,3 +515,106 @@ test('scheitert der Aufbau vor dem Zeichnen, raeumen auch die Harnesses auf, die
   await assert.rejects(withContacts({ preset: { get query() { throw new Error('broken'); } } }, () => assert.fail('laeuft')), /broken/);
   assert.deepEqual(hooksNow().map((v, i) => v === before[i]), HOOKS.map(() => true), 'contacts');
 });
+
+// ── Nährwerte je Portion und „Als gegessen erfassen" (#1327) ────────────────
+
+const LOG = '[data-action="log-eaten"]';
+const fed = (over = {}) => recipeRow(12, 'Curry', {
+  servings: 4, ingredients: [ingredient(1, 'Salz')], nutrition_energy_kcal: 650, nutrition_sugar_g: 0, ...over,
+});
+/** Ich bin 1 und betreue 2; 3 gehört nicht dazu. */
+const PEOPLE = {
+  '/family/members': { data: [{ id: 2, display_name: 'Bo' }, { id: 3, display_name: 'Cy' }, { id: 1, display_name: 'Ada' }] },
+  '/health/caregivers/me': { data: [] },
+  'POST /health/nutrition/entries/from-recipe': { data: { id: 1 } },
+};
+/** @param {any} panel @param {string} key */
+const nutritionField = (panel, key) => at(panel, `[data-nutrition="${key}"]`);
+
+test('#1327: das Detail nennt nur die angegebenen Werte, die 0 gehört dazu', async () => {
+  await withRecipes({ recipes: [fed()] }, ({ pane }) => {
+    assert.deepEqual(all(pane(), '.recipe-detail__nutrient').map((el) => el.dataset.nutrient), ['energy_kcal', 'sugar_g']);
+    assert.match(at(pane(), '[data-nutrient="sugar_g"] dd').textContent, /^0(?!\d)/);
+    assert.ok(pane().querySelector(LOG));
+  });
+  await withRecipes({ recipes: [recipeRow(12, 'Curry', { servings: 4, ingredients: [ingredient(1, 'Salz')] })] }, ({ pane }) => {
+    assert.equal(pane().querySelector('.recipe-detail__nutrition'), null);
+    assert.equal(pane().querySelector(LOG), null);
+  });
+});
+
+test('#1327: ohne Gesundheitsmodul oder Schreibrecht steht der Knopf nicht und nichts wird geschrieben', async () => {
+  const cases = [{ disabled: ['health'] }, { access: { health: 'read' } }, { access: { health: 'none' } }];
+  for (const options of cases) {
+    await withRecipes({ recipes: [fed()], ...(/** @type {any} */ (options)) }, async ({ pane, recipes, state, opened, asked }) => {
+      assert.equal(pane().querySelector(LOG), null, JSON.stringify(options));
+      await recipes.SPLIT_ACTIONS['log-eaten'](state.recipes[0], /** @type {any} */ (null));
+      assert.equal(opened.length, 0, JSON.stringify(options));
+      assert.deepEqual(asked.filter((path) => path.includes('health')), []);
+    });
+  }
+});
+
+test('#1327: ohne Portionenzahl fragt die Seite danach, statt zu rechnen', async () => {
+  await withRecipes({ recipes: [fed({ servings: null })] }, async ({ pane, tap, opened, toasts }) => {
+    await tap(LOG, pane());
+    assert.equal(opened.length, 0);
+    assert.deepEqual(toasts, [['recipes.logNeedsServings', 'warning']]);
+  });
+});
+
+test('#1327: Portionen mit Dezimalkomma, Doppeltipp schreibt einmal, für mich ohne user_id', async () => {
+  await withRecipes({ recipes: [fed()], answers: PEOPLE }, async ({ pane, tap, openDialog, asked, bodies }) => {
+    await tap(LOG, pane());
+    const { panel } = await openDialog();
+    assert.equal(panel.querySelector('#log-person'), null, 'ohne Betreute keine Wahl');
+    at(panel, '#log-portions').value = '1,5';
+    at(panel, '#log-date').value = '2026-12-01';
+    const confirm = at(panel, '#log-confirm');
+    const click = () => confirm.dispatchEvent({ type: 'click', target: confirm, currentTarget: confirm, bubbles: true, preventDefault() {}, stopPropagation() {} });
+    click();
+    click();
+    await settle();
+    const posts = asked.filter((path) => path.startsWith('POST'));
+    assert.deepEqual(posts, ['POST /health/nutrition/entries/from-recipe']);
+    assert.deepEqual(bodies.at(-1), { recipe_id: 12, portions: 1.5, consumed_at: '2026-12-01T12:00', meal_type: 'dinner' });
+  });
+});
+
+test('#1327: zur Wahl stehen ich und wen ich betreue, sonst niemand', async () => {
+  const answers = { ...PEOPLE, '/health/caregivers/me': { data: [2] } };
+  await withRecipes({ recipes: [fed()], answers }, async ({ pane, tap, openDialog }) => {
+    await tap(LOG, pane());
+    const { panel } = await openDialog();
+    assert.deepEqual(all(panel, '#log-person option').map((el) => el.textContent).sort(), ['Ada', 'Bo']);
+  });
+});
+
+test('#1327: das Formular liest Dezimalkomma, leer bleibt null und 0 bleibt 0', async () => {
+  const answers = { 'PUT /recipes/12': { data: fed() } };
+  await withRecipes({ recipes: [fed({ nutrition_salt_g: 0.125 })], answers }, async ({ recipes, state, openDialog, bodies }) => {
+    recipes.openRecipeModal('edit', state.recipes[0]);
+    const { panel } = await openDialog();
+    assert.equal(nutritionField(panel, 'energy_kcal').value, '650');
+    assert.equal(nutritionField(panel, 'sugar_g').value, '0');
+    assert.equal(nutritionField(panel, 'fat_g').value, '');
+    // In der Schreibweise der Region (der Stub ist de), damit Speichern sie wieder liest.
+    assert.equal(nutritionField(panel, 'salt_g').value, '0,125');
+    nutritionField(panel, 'protein_g').value = '12,5';
+    await recipes.saveRecipe(panel, 'edit', state.recipes[0], /** @type {any} */ ({ close() {}, isOpen: () => true }));
+    const body = /** @type {any} */ (bodies.at(-1));
+    assert.deepEqual(Object.fromEntries(Object.entries(body).filter(([key]) => key.startsWith('nutrition_'))), {
+      nutrition_energy_kcal: 650, nutrition_fat_g: null, nutrition_saturated_fat_g: null, nutrition_carbs_g: null,
+      nutrition_sugar_g: 0, nutrition_protein_g: 12.5, nutrition_salt_g: 0.125, nutrition_fiber_g: null,
+    });
+  });
+});
+
+test('#1327: Duplizieren nimmt die Werte mit, 0 und nicht angegeben unverändert', async () => {
+  const answers = { 'POST /recipes': { data: fed({ id: 40 }) } };
+  await withRecipes({ recipes: [fed()], answers }, async ({ recipes, state, bodies }) => {
+    await recipes.duplicateRecipe(state.recipes[0]);
+    const body = /** @type {any} */ (bodies.at(-1));
+    assert.deepEqual([body.nutrition_energy_kcal, body.nutrition_sugar_g, body.nutrition_fat_g], [650, 0, null]);
+  });
+});

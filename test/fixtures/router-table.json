@@ -812,6 +812,7 @@
  "PUT /api/v1/health/nutrition/targets [validateRequestMiddleware, <anonymous>]",
  "GET /api/v1/health/nutrition/entries [validateRequestMiddleware, <anonymous>]",
  "POST /api/v1/health/nutrition/entries [validateRequestMiddleware, <anonymous>]",
+ "POST /api/v1/health/nutrition/entries/from-recipe [validateRequestMiddleware, <anonymous>]",
  "PATCH /api/v1/health/nutrition/entries/:id [validateRequestMiddleware, <anonymous>]",
  "DELETE /api/v1/health/nutrition/entries/:id [validateRequestMiddleware, <anonymous>]",
  "GET /api/v1/health/nutrition/summary [validateRequestMiddleware, <anonymous>]",

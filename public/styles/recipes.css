@@ -610,6 +610,40 @@ button.recipe-detail__ingredient-match:hover {
   max-inline-size: 6.5rem;
 }
 
+/* Werte je Portion (#1327): acht kurze Zahlenfelder, so viele je Zeile wie
+ * passen. */
+.recipe-nutrition-field {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+
+.recipe-nutrition-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 9rem), 1fr));
+  align-items: end;
+  gap: var(--space-2);
+}
+
+.recipe-detail__nutrition {
+  display: grid;
+  margin: 0;
+  max-width: 24rem;
+}
+
+.recipe-detail__nutrient {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-block: var(--space-1);
+}
+
+.recipe-detail__nutrient dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
 .recipe-ingredient-list {
   display: grid;
   gap: var(--space-2);

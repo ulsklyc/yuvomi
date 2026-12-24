@@ -175,6 +175,7 @@ export const CASE_MESSAGES: ReasonMap<string> = new Map<string, string>([
   ['health_prevention_selected_type_not_found', 'health.errorSelectedPreventionTypeGone'],
   ['health_prevention_record_not_found', 'health.errorPreventionRecordGone'],
   ['health_nutrition_entry_not_found', 'health.errorNutritionEntryGone'],
+  ['health_nutrition_recipe_no_servings', 'recipes.logNeedsServings'],
   ['health_cycle_period_not_found', 'health.errorPeriodGone'],
   ['health_cycle_log_not_found', 'health.errorCycleDayGone'],
   // Import der Perioden-Historie: was eine eingefuegte oder gewaehlte Datei
