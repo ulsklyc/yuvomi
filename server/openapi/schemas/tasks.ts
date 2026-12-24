@@ -92,6 +92,17 @@ const tagChange = {
   ],
 };
 
+// Only the two reads attach it (attachLastCompletion, routes/tasks/crud.ts).
+const lastCompletionField = {
+  type: ['object', 'null'],
+  description: 'On a routine: the newest completion of its series the caller may see, or null. Absent on other tasks.',
+  properties: {
+    completed_at: { type: 'string', format: 'date-time' },
+    person_name: { type: ['string', 'null'] },
+    source: { type: ['string', 'null'] },
+  },
+};
+
 export const tasksSchemas = {
   Task: {
     type: 'object',
@@ -115,6 +126,7 @@ export const tasksSchemas = {
     required: [...taskRequired, 'subtask_total', 'subtask_done', 'subtasks', 'document_count'],
     properties: {
       ...taskProperties,
+      last_completion: lastCompletionField,
       subtask_total: { type: 'integer', minimum: 0 },
       subtask_done: { type: 'integer', minimum: 0 },
       subtasks: { type: 'array', items: { $ref: '#/components/schemas/TaskSubtaskSummary' } },
@@ -146,6 +158,7 @@ export const tasksSchemas = {
     required: [...taskRequired, 'subtasks', 'document_count', 'documents'],
     properties: {
       ...taskProperties,
+      last_completion: lastCompletionField,
       subtasks: { type: 'array', items: { $ref: '#/components/schemas/Task' } },
       document_count: DOCUMENT_COUNT_FIELD,
       documents: {
