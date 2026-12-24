@@ -43,9 +43,15 @@ function makeDb() {
     CREATE TABLE task_assignments (task_id INTEGER NOT NULL, user_id INTEGER NOT NULL);
     CREATE TABLE calendar_events (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL,
       created_by INTEGER, visibility TEXT NOT NULL DEFAULT 'all',
-      external_source TEXT NOT NULL DEFAULT 'local', subscription_id INTEGER);
+      external_source TEXT NOT NULL DEFAULT 'local', subscription_id INTEGER,
+      recurrence_parent_id INTEGER, recurrence_id TEXT);
     CREATE TABLE event_assignments (event_id INTEGER NOT NULL, user_id INTEGER NOT NULL);
-    CREATE TABLE ics_subscriptions (id INTEGER PRIMARY KEY AUTOINCREMENT, shared INTEGER NOT NULL DEFAULT 0, created_by INTEGER);
+    CREATE TABLE ics_subscriptions (id INTEGER PRIMARY KEY AUTOINCREMENT, shared INTEGER NOT NULL DEFAULT 0, created_by INTEGER, reminder_offsets TEXT);
+    -- The 'event_rule' branch of processDueNotifications() and the rule pass
+    -- before it read these two (#1408).
+    CREATE TABLE external_calendars (id INTEGER PRIMARY KEY AUTOINCREMENT, source TEXT NOT NULL, reminder_offsets TEXT);
+    CREATE TABLE calendar_rule_reminder_entries (id INTEGER PRIMARY KEY AUTOINCREMENT, event_id INTEGER NOT NULL,
+      occurrence_key TEXT NOT NULL, user_id INTEGER NOT NULL, offset_minutes INTEGER NOT NULL);
     CREATE TABLE budget_subscriptions (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL,
       amount REAL, currency TEXT, next_payment_date TEXT,
       owner_id INTEGER, visibility TEXT NOT NULL DEFAULT 'shared');

@@ -166,7 +166,7 @@ test('a calendar is subscribed to from the sheet, by every member, and its state
   await sheet.submit('#ics-add-form');
   assert.deepEqual(await sheet.toast(), ['success', await sheet.t('settings.ics.addedToast')]);
   const [{ body }] = sheet.takeWrites();
-  assert.deepEqual({ ...body, color: typeof body.color }, { url: 'https://x.test/a.ics', name: 'Ferien', color: 'string', shared: true, default_assignee_user_ids: [] });
+  assert.deepEqual({ ...body, color: typeof body.color }, { url: 'https://x.test/a.ics', name: 'Ferien', color: 'string', shared: true, default_assignee_user_ids: [], reminder_offsets: [] });
   const row = await sheet.see(ROW);
   assert.ok(row.text.includes('Ferien') && row.text.includes(await sheet.t('settings.ics.badges.shared')) && row.text.includes(await sheet.t('settings.ics.status.never')), row.text);
   assert.equal(await sheet.see(`${ROW} button`), null, 'what someone else subscribed to is theirs to change');

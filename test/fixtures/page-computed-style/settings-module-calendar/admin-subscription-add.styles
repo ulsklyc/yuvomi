@@ -3911,6 +3911,118 @@ main#component-root
                                     flex-shrink: 0
                                     pointer-events: none
                                     font-style: italic
+                          div.form-row.settings-setting-row
+                            display: grid
+                            box-sizing: border-box
+                            min-height: 48px
+                            padding-top: 8px
+                            padding-bottom: 8px
+                            border-top-width: 1px
+                            border-top-style: solid
+                            border-top-color: rgb(237, 234, 227)
+                            align-items: center
+                            row-gap: 4px
+                            column-gap: 16px
+                            grid-template-columns: minmax(0px, 1fr) auto
+                            div.form-row__copy.settings-setting-row__copy
+                              display: contents
+                              box-sizing: border-box
+                              row-gap: 4px
+                              column-gap: 4px
+                              label.form-row__label.settings-setting-row__label
+                                display: block
+                                box-sizing: border-box
+                                min-width: auto
+                                min-height: auto
+                                align-self: center
+                                grid-column-start: 1
+                                grid-row-start: 1
+                                font-weight: 500
+                                overflow-wrap: anywhere
+                                hyphens: auto
+                                cursor: default
+                              p#ics-rule-reminders-hint.form-row__description.settings-setting-row__description
+                                box-sizing: border-box
+                                min-width: auto
+                                max-width: 361.499px
+                                min-height: auto
+                                margin-top: 0px
+                                margin-bottom: 0px
+                                padding-bottom: 4px
+                                grid-column-start: 1
+                                grid-column-end: -1
+                                color: rgb(99, 97, 91)
+                                font-size: 13px
+                                line-height: 16.9px
+                            div.form-row__control.settings-setting-row__control
+                              display: flex
+                              box-sizing: border-box
+                              max-width: 340px
+                              min-height: auto
+                              justify-content: flex-end
+                              align-items: center
+                              row-gap: 8px
+                              column-gap: 8px
+                              grid-column-start: 2
+                              grid-row-start: 1
+                              span
+                                display: block
+                                box-sizing: border-box
+                                min-width: auto
+                                min-height: auto
+                                button#ics-rule-reminders.assignee-menu__trigger.form-input.popover-menu__trigger
+                                  display: inline-flex
+                                  max-width: 100%
+                                  min-height: 40px
+                                  padding-top: 8px
+                                  padding-right: 0px
+                                  padding-bottom: 8px
+                                  padding-left: 8px
+                                  border-top-width: 1px
+                                  border-right-width: 1px
+                                  border-bottom-width: 1px
+                                  border-left-width: 1px
+                                  border-top-style: solid
+                                  border-right-style: solid
+                                  border-bottom-style: solid
+                                  border-left-style: solid
+                                  border-top-color: rgba(0, 0, 0, 0)
+                                  border-right-color: rgba(0, 0, 0, 0)
+                                  border-bottom-color: rgba(0, 0, 0, 0)
+                                  border-left-color: rgba(0, 0, 0, 0)
+                                  border-top-left-radius: 10px
+                                  border-top-right-radius: 10px
+                                  border-bottom-right-radius: 10px
+                                  border-bottom-left-radius: 10px
+                                  background-color: rgba(0, 0, 0, 0)
+                                  justify-content: space-between
+                                  align-items: center
+                                  row-gap: 4px
+                                  column-gap: 4px
+                                  color: rgb(99, 97, 91)
+                                  cursor: pointer
+                                  i.assignee-menu__glyph.icon-sm
+                                    display: none
+                                    box-sizing: border-box
+                                    flex-shrink: 0
+                                    pointer-events: none
+                                    font-style: italic
+                                  span.assignee-menu__text
+                                    display: block
+                                    box-sizing: border-box
+                                    min-height: auto
+                                    overflow-x: hidden
+                                    overflow-y: hidden
+                                    text-overflow: ellipsis
+                                    white-space: nowrap
+                                  i.assignee-menu__chevron.icon-sm
+                                    display: block
+                                    box-sizing: border-box
+                                    min-width: auto
+                                    min-height: auto
+                                    flex-shrink: 0
+                                    pointer-events: none
+                                    font-style: italic
                           div.settings-setting-row.settings-setting-row--switch
                             box-sizing: border-box
                             min-height: 48px
@@ -4126,6 +4238,351 @@ main#component-root
                           column-gap: 2px
                           pointer-events: none
                           color: rgb(0, 0, 0)
+                          button.popover-menu__item
+                            display: flex
+                            min-height: 40px
+                            padding-top: 8px
+                            padding-right: 12px
+                            padding-bottom: 8px
+                            padding-left: 12px
+                            border-top-width: 0px
+                            border-right-width: 0px
+                            border-bottom-width: 0px
+                            border-left-width: 0px
+                            border-top-style: none
+                            border-right-style: none
+                            border-bottom-style: none
+                            border-left-style: none
+                            border-top-left-radius: 14px
+                            border-top-right-radius: 14px
+                            border-bottom-right-radius: 14px
+                            border-bottom-left-radius: 14px
+                            background-color: rgba(0, 0, 0, 0)
+                            align-items: center
+                            row-gap: 8px
+                            column-gap: 8px
+                            color: rgb(29, 27, 23)
+                            font-size: 14px
+                            line-height: 20.58px
+                            cursor: pointer
+                            i.icon-md
+                              display: block
+                              box-sizing: border-box
+                              flex-shrink: 0
+                              color: rgb(99, 97, 91)
+                              font-style: italic
+                            span
+                              display: block
+                              box-sizing: border-box
+                            i.icon-md.popover-menu__item-check.popover-menu__item-check--hidden.popover-menu__item-trail
+                              display: block
+                              box-sizing: border-box
+                              margin-left: auto
+                              flex-shrink: 0
+                              color: rgb(99, 97, 91)
+                              font-style: italic
+                              visibility: hidden
+                          button.popover-menu__item
+                            display: flex
+                            min-height: 40px
+                            padding-top: 8px
+                            padding-right: 12px
+                            padding-bottom: 8px
+                            padding-left: 12px
+                            border-top-width: 0px
+                            border-right-width: 0px
+                            border-bottom-width: 0px
+                            border-left-width: 0px
+                            border-top-style: none
+                            border-right-style: none
+                            border-bottom-style: none
+                            border-left-style: none
+                            border-top-left-radius: 14px
+                            border-top-right-radius: 14px
+                            border-bottom-right-radius: 14px
+                            border-bottom-left-radius: 14px
+                            background-color: rgba(0, 0, 0, 0)
+                            align-items: center
+                            row-gap: 8px
+                            column-gap: 8px
+                            color: rgb(29, 27, 23)
+                            font-size: 14px
+                            line-height: 20.58px
+                            cursor: pointer
+                            i.icon-md
+                              display: block
+                              box-sizing: border-box
+                              flex-shrink: 0
+                              color: rgb(99, 97, 91)
+                              font-style: italic
+                            span
+                              display: block
+                              box-sizing: border-box
+                            i.icon-md.popover-menu__item-check.popover-menu__item-check--hidden.popover-menu__item-trail
+                              display: block
+                              box-sizing: border-box
+                              margin-left: auto
+                              flex-shrink: 0
+                              color: rgb(99, 97, 91)
+                              font-style: italic
+                              visibility: hidden
+                          button.popover-menu__item
+                            display: flex
+                            min-height: 40px
+                            padding-top: 8px
+                            padding-right: 12px
+                            padding-bottom: 8px
+                            padding-left: 12px
+                            border-top-width: 0px
+                            border-right-width: 0px
+                            border-bottom-width: 0px
+                            border-left-width: 0px
+                            border-top-style: none
+                            border-right-style: none
+                            border-bottom-style: none
+                            border-left-style: none
+                            border-top-left-radius: 14px
+                            border-top-right-radius: 14px
+                            border-bottom-right-radius: 14px
+                            border-bottom-left-radius: 14px
+                            background-color: rgba(0, 0, 0, 0)
+                            align-items: center
+                            row-gap: 8px
+                            column-gap: 8px
+                            color: rgb(29, 27, 23)
+                            font-size: 14px
+                            line-height: 20.58px
+                            cursor: pointer
+                            i.icon-md
+                              display: block
+                              box-sizing: border-box
+                              flex-shrink: 0
+                              color: rgb(99, 97, 91)
+                              font-style: italic
+                            span
+                              display: block
+                              box-sizing: border-box
+                            i.icon-md.popover-menu__item-check.popover-menu__item-check--hidden.popover-menu__item-trail
+                              display: block
+                              box-sizing: border-box
+                              margin-left: auto
+                              flex-shrink: 0
+                              color: rgb(99, 97, 91)
+                              font-style: italic
+                              visibility: hidden
+                          button.popover-menu__item
+                            display: flex
+                            min-height: 40px
+                            padding-top: 8px
+                            padding-right: 12px
+                            padding-bottom: 8px
+                            padding-left: 12px
+                            border-top-width: 0px
+                            border-right-width: 0px
+                            border-bottom-width: 0px
+                            border-left-width: 0px
+                            border-top-style: none
+                            border-right-style: none
+                            border-bottom-style: none
+                            border-left-style: none
+                            border-top-left-radius: 14px
+                            border-top-right-radius: 14px
+                            border-bottom-right-radius: 14px
+                            border-bottom-left-radius: 14px
+                            background-color: rgba(0, 0, 0, 0)
+                            align-items: center
+                            row-gap: 8px
+                            column-gap: 8px
+                            color: rgb(29, 27, 23)
+                            font-size: 14px
+                            line-height: 20.58px
+                            cursor: pointer
+                            i.icon-md
+                              display: block
+                              box-sizing: border-box
+                              flex-shrink: 0
+                              color: rgb(99, 97, 91)
+                              font-style: italic
+                            span
+                              display: block
+                              box-sizing: border-box
+                            i.icon-md.popover-menu__item-check.popover-menu__item-check--hidden.popover-menu__item-trail
+                              display: block
+                              box-sizing: border-box
+                              margin-left: auto
+                              flex-shrink: 0
+                              color: rgb(99, 97, 91)
+                              font-style: italic
+                              visibility: hidden
+                          button.popover-menu__item
+                            display: flex
+                            min-height: 40px
+                            padding-top: 8px
+                            padding-right: 12px
+                            padding-bottom: 8px
+                            padding-left: 12px
+                            border-top-width: 0px
+                            border-right-width: 0px
+                            border-bottom-width: 0px
+                            border-left-width: 0px
+                            border-top-style: none
+                            border-right-style: none
+                            border-bottom-style: none
+                            border-left-style: none
+                            border-top-left-radius: 14px
+                            border-top-right-radius: 14px
+                            border-bottom-right-radius: 14px
+                            border-bottom-left-radius: 14px
+                            background-color: rgba(0, 0, 0, 0)
+                            align-items: center
+                            row-gap: 8px
+                            column-gap: 8px
+                            color: rgb(29, 27, 23)
+                            font-size: 14px
+                            line-height: 20.58px
+                            cursor: pointer
+                            i.icon-md
+                              display: block
+                              box-sizing: border-box
+                              flex-shrink: 0
+                              color: rgb(99, 97, 91)
+                              font-style: italic
+                            span
+                              display: block
+                              box-sizing: border-box
+                            i.icon-md.popover-menu__item-check.popover-menu__item-check--hidden.popover-menu__item-trail
+                              display: block
+                              box-sizing: border-box
+                              margin-left: auto
+                              flex-shrink: 0
+                              color: rgb(99, 97, 91)
+                              font-style: italic
+                              visibility: hidden
+                          button.popover-menu__item
+                            display: flex
+                            min-height: 40px
+                            padding-top: 8px
+                            padding-right: 12px
+                            padding-bottom: 8px
+                            padding-left: 12px
+                            border-top-width: 0px
+                            border-right-width: 0px
+                            border-bottom-width: 0px
+                            border-left-width: 0px
+                            border-top-style: none
+                            border-right-style: none
+                            border-bottom-style: none
+                            border-left-style: none
+                            border-top-left-radius: 14px
+                            border-top-right-radius: 14px
+                            border-bottom-right-radius: 14px
+                            border-bottom-left-radius: 14px
+                            background-color: rgba(0, 0, 0, 0)
+                            align-items: center
+                            row-gap: 8px
+                            column-gap: 8px
+                            color: rgb(29, 27, 23)
+                            font-size: 14px
+                            line-height: 20.58px
+                            cursor: pointer
+                            i.icon-md
+                              display: block
+                              box-sizing: border-box
+                              flex-shrink: 0
+                              color: rgb(99, 97, 91)
+                              font-style: italic
+                            span
+                              display: block
+                              box-sizing: border-box
+                            i.icon-md.popover-menu__item-check.popover-menu__item-check--hidden.popover-menu__item-trail
+                              display: block
+                              box-sizing: border-box
+                              margin-left: auto
+                              flex-shrink: 0
+                              color: rgb(99, 97, 91)
+                              font-style: italic
+                              visibility: hidden
+                        div#rule-reminder-menu-1.popover-menu
+                          display: none
+                          position: fixed
+                          box-sizing: border-box
+                          z-index: 50
+                          min-width: 200px
+                          padding-top: 4px
+                          padding-right: 4px
+                          padding-bottom: 4px
+                          padding-left: 4px
+                          border-top-width: 1px
+                          border-right-width: 1px
+                          border-bottom-width: 1px
+                          border-left-width: 1px
+                          border-top-style: solid
+                          border-right-style: solid
+                          border-bottom-style: solid
+                          border-left-style: solid
+                          border-top-color: rgb(228, 224, 215)
+                          border-right-color: rgb(228, 224, 215)
+                          border-bottom-color: rgb(228, 224, 215)
+                          border-left-color: rgb(228, 224, 215)
+                          border-top-left-radius: 18px
+                          border-top-right-radius: 18px
+                          border-bottom-right-radius: 18px
+                          border-bottom-left-radius: 18px
+                          background-color: rgb(255, 255, 255)
+                          box-shadow: rgba(0, 0, 0, 0.08) 0px 2px 10px 0px, rgba(0, 0, 0, 0.04) 0px 1px 2px 0px
+                          opacity: 0
+                          overflow-x: auto
+                          overflow-y: auto
+                          flex-direction: column
+                          align-items: stretch
+                          row-gap: 2px
+                          column-gap: 2px
+                          pointer-events: none
+                          color: rgb(0, 0, 0)
+                          button.popover-menu__item
+                            display: flex
+                            min-height: 40px
+                            padding-top: 8px
+                            padding-right: 12px
+                            padding-bottom: 8px
+                            padding-left: 12px
+                            border-top-width: 0px
+                            border-right-width: 0px
+                            border-bottom-width: 0px
+                            border-left-width: 0px
+                            border-top-style: none
+                            border-right-style: none
+                            border-bottom-style: none
+                            border-left-style: none
+                            border-top-left-radius: 14px
+                            border-top-right-radius: 14px
+                            border-bottom-right-radius: 14px
+                            border-bottom-left-radius: 14px
+                            background-color: rgba(0, 0, 0, 0)
+                            align-items: center
+                            row-gap: 8px
+                            column-gap: 8px
+                            color: rgb(29, 27, 23)
+                            font-size: 14px
+                            line-height: 20.58px
+                            cursor: pointer
+                            i.icon-md
+                              display: block
+                              box-sizing: border-box
+                              flex-shrink: 0
+                              color: rgb(99, 97, 91)
+                              font-style: italic
+                            span
+                              display: block
+                              box-sizing: border-box
+                            i.icon-md.popover-menu__item-check.popover-menu__item-check--hidden.popover-menu__item-trail
+                              display: block
+                              box-sizing: border-box
+                              margin-left: auto
+                              flex-shrink: 0
+                              color: rgb(99, 97, 91)
+                              font-style: italic
+                              visibility: hidden
                           button.popover-menu__item
                             display: flex
                             min-height: 40px
