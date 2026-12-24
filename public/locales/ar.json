@@ -5108,6 +5108,7 @@
         "settlementSamePerson": "يجب أن يكون الدافع والمستلم شخصين مختلفين.",
         "member": "عضو",
         "role": "الدور",
+        "exportJson": "تصدير JSON",
         "roleGuest": "ضيف",
         "roleAdmin": "مدير",
         "groupType": {

@@ -4732,6 +4732,7 @@
         "settlementSamePerson": "支払う人と受け取る人は別の人にしてください。",
         "member": "メンバー",
         "role": "役割",
+        "exportJson": "JSONエクスポート",
         "roleGuest": "ゲスト",
         "roleAdmin": "管理者",
         "groupType": {

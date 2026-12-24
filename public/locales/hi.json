@@ -4732,6 +4732,7 @@
         "settlementSamePerson": "भुगतानकर्ता और प्राप्तकर्ता दो अलग-अलग व्यक्ति होने चाहिए।",
         "member": "सदस्य",
         "role": "भूमिका",
+        "exportJson": "JSON निर्यात करें",
         "roleGuest": "अतिथि",
         "roleAdmin": "एडमिन",
         "groupType": {

@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **A shared expenses group can be downloaded as CSV or JSON** (#2591). Two buttons under the group
+  give its expenses with each person's share, its settlements (reversed ones marked) and, in the
+  JSON, its recurring expenses. Everyone who can see the group can export it, guests included. In
+  the CSV, the `Balance:` column of a person adds up, per currency, to the balance the group shows.
 - **An imported birthday now follows the date on its contact** (#2124). Change the date in
   Contacts, or let CardDAV write one, and the birthday, its calendar entry and its reminder move
   with it. It stops once you change the date in Birthdays; changes never flow back to the contact.

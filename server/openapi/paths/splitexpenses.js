@@ -117,6 +117,19 @@ const balancesResponse = {
   },
 };
 
+// The `data` of the JSON export (#2591).
+const exportDataSchema = {
+  type: 'object',
+  required: ['group', 'participants', 'expenses', 'settlements', 'recurring'],
+  properties: {
+    group: { type: 'object', additionalProperties: true },
+    participants: { type: 'array', items: { type: 'object', additionalProperties: true }, description: '`id`, `name`, `guest`, `role` (`null` for a former member).' },
+    expenses: { type: 'array', items: { type: 'object', additionalProperties: true } },
+    settlements: { type: 'array', items: { type: 'object', additionalProperties: true } },
+    recurring: { type: 'array', items: { type: 'object', additionalProperties: true } },
+  },
+};
+
 // Eine Seite des Verlaufs (#1309). `offset` steht nur in der Antwort ohne
 // Cursor - dort, wo es auch in der Anfrage etwas bedeutet.
 const activityPageResponse = {
@@ -591,6 +604,27 @@ function groupPaths() {
         params: [GROUP_ID],
         responses: {
           200: { description: 'Balances and totals', content: { 'application/json': { schema: balancesResponse } } },
+          400: { $ref: '#/components/responses/BadRequest' },
+          401: { $ref: '#/components/responses/Unauthorized' },
+          404: apiError('Group not found or not visible to the caller'),
+          500: { $ref: '#/components/responses/InternalServerError' },
+        },
+      }),
+    },
+    '/api/v1/split-expenses/groups/{id}/export': {
+      get: op({
+        summary: 'Export a group as CSV or JSON',
+        tag: 'SplitExpenses',
+        description: 'A download of the whole group for whoever may read it, archived groups included; a guest reaches only the own group. Deleted expenses are not in it.\n\nCSV (UTF-8 with BOM, comma, decimal point; text cells are guarded against spreadsheet formulas): one row per expense and per settlement, oldest first, with `Type`, `Date`, `Title`, `Notes`, `Category`, `Amount`, `Currency`, `Balance amount`, `Balance currency`, `Paid by`, `Paid to`, `Split method`, `Status` (`Booked`, `Reversed` for a reversed settlement, `Not counted` for an expense with an unusable stored share), then one `Share: <name>` column and one `Balance: <name>` column per person. The sum of a `Share:` column per `Balance currency` is that person\'s `share` in `member_totals` of the balances, the sum of a `Balance:` column their balance. Two people with one name get `(#<user id>)` behind it.\n\nJSON: `{ data: { group, participants, expenses, settlements, recurring } }`; amounts are decimal strings, `shares[].amount` is in `converted_currency` of its expense. For a guest, `settlements[].notes` is `null` and `category_name` is the category key.',
+        params: [GROUP_ID, { name: 'format', in: 'query', required: false, schema: { type: 'string', enum: ['csv', 'json'] }, description: 'Left out: `csv`.' }],
+        responses: {
+          200: {
+            description: 'The file, with `Content-Disposition: attachment`',
+            content: {
+              'text/csv': { schema: { type: 'string' } },
+              'application/json': { schema: { type: 'object', required: ['data'], properties: { data: exportDataSchema } } },
+            },
+          },
           400: { $ref: '#/components/responses/BadRequest' },
           401: { $ref: '#/components/responses/Unauthorized' },
           404: apiError('Group not found or not visible to the caller'),

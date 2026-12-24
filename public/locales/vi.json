@@ -4732,6 +4732,7 @@
         "settlementSamePerson": "Người trả và người nhận phải là hai người khác nhau.",
         "member": "Thành viên",
         "role": "Vai trò",
+        "exportJson": "Xuất JSON",
         "roleGuest": "Khách",
         "roleAdmin": "Quản trị viên",
         "groupType": {

@@ -4732,6 +4732,7 @@
         "settlementSamePerson": "A fizető és a kedvezményezett két különböző személy legyen.",
         "member": "Tag",
         "role": "Szerep",
+        "exportJson": "JSON exportálása",
         "roleGuest": "Vendég",
         "roleAdmin": "Admin",
         "groupType": {

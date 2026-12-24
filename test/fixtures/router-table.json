@@ -552,6 +552,7 @@
  "DELETE /api/v1/split-expenses/recurring/:id [validateRequestMiddleware, <anonymous>]",
  "POST /api/v1/split-expenses/recurring/:id/pause [validateRequestMiddleware, <anonymous>]",
  "GET /api/v1/split-expenses/search [validateRequestMiddleware, <anonymous>]",
+ "GET /api/v1/split-expenses/groups/:id/export [validateRequestMiddleware, <anonymous>]",
  "ROUTER /api/v1/weather router",
  "GET /api/v1/weather [validateRequestMiddleware, <anonymous>]",
  "GET /api/v1/weather/geocode [validateRequestMiddleware, <anonymous>]",

@@ -4732,6 +4732,7 @@
         "settlementSamePerson": "پرداخت‌کننده و گیرنده باید دو نفر متفاوت باشند.",
         "member": "عضو",
         "role": "نقش",
+        "exportJson": "برون‌ریزی JSON",
         "roleGuest": "مهمان",
         "roleAdmin": "مدیر",
         "groupType": {

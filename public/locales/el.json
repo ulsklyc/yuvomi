@@ -4732,6 +4732,7 @@
         "settlementSamePerson": "Ο πληρωτής και ο παραλήπτης πρέπει να είναι δύο διαφορετικά άτομα.",
         "member": "Μέλος",
         "role": "Ρόλος",
+        "exportJson": "Εξαγωγή JSON",
         "roleGuest": "Επισκέπτης",
         "roleAdmin": "Διαχειριστής",
         "groupType": {

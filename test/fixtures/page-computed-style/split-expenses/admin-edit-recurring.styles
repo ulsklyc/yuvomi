@@ -2329,6 +2329,98 @@ main#component-root
                         color: rgb(99, 97, 91)
                         font-size: 13px
                         line-height: 19.11px
+          div.split-export
+            display: flex
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            flex-wrap: wrap
+            row-gap: 8px
+            column-gap: 8px
+            a.btn.btn--secondary.btn--sm
+              display: flex
+              box-sizing: border-box
+              min-width: auto
+              min-height: 40px
+              padding-top: 4px
+              padding-right: 12px
+              padding-bottom: 4px
+              padding-left: 12px
+              border-top-width: 1px
+              border-right-width: 1px
+              border-bottom-width: 1px
+              border-left-width: 1px
+              border-top-style: solid
+              border-right-style: solid
+              border-bottom-style: solid
+              border-left-style: solid
+              border-top-color: rgb(228, 224, 215)
+              border-right-color: rgb(228, 224, 215)
+              border-bottom-color: rgb(228, 224, 215)
+              border-left-color: rgb(228, 224, 215)
+              border-top-left-radius: 9999px
+              border-top-right-radius: 9999px
+              border-bottom-right-radius: 9999px
+              border-bottom-left-radius: 9999px
+              justify-content: center
+              align-items: center
+              row-gap: 4px
+              column-gap: 4px
+              color: rgb(108, 58, 237)
+              font-size: 14px
+              font-weight: 500
+              line-height: 20.58px
+              white-space: nowrap
+              cursor: pointer
+              i.icon-md
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                flex-shrink: 0
+                font-style: italic
+            a.btn.btn--secondary.btn--sm
+              display: flex
+              box-sizing: border-box
+              min-width: auto
+              min-height: 40px
+              padding-top: 4px
+              padding-right: 12px
+              padding-bottom: 4px
+              padding-left: 12px
+              border-top-width: 1px
+              border-right-width: 1px
+              border-bottom-width: 1px
+              border-left-width: 1px
+              border-top-style: solid
+              border-right-style: solid
+              border-bottom-style: solid
+              border-left-style: solid
+              border-top-color: rgb(228, 224, 215)
+              border-right-color: rgb(228, 224, 215)
+              border-bottom-color: rgb(228, 224, 215)
+              border-left-color: rgb(228, 224, 215)
+              border-top-left-radius: 9999px
+              border-top-right-radius: 9999px
+              border-bottom-right-radius: 9999px
+              border-bottom-left-radius: 9999px
+              justify-content: center
+              align-items: center
+              row-gap: 4px
+              column-gap: 4px
+              color: rgb(108, 58, 237)
+              font-size: 14px
+              font-weight: 500
+              line-height: 20.58px
+              white-space: nowrap
+              cursor: pointer
+              i.icon-md
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                flex-shrink: 0
+                font-style: italic
 dialog#shared-modal-overlay.modal-overlay
   display: flex
   position: fixed

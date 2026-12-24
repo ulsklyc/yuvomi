@@ -4732,6 +4732,7 @@
         "settlementSamePerson": "付款人和收款人必須是兩個不同的人。",
         "member": "成員",
         "role": "角色",
+        "exportJson": "匯出 JSON",
         "roleGuest": "訪客",
         "roleAdmin": "管理員",
         "groupType": {
