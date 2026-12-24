@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **A recurring entry can be ended from any of its months** (#1742). The question that appears
+  when you delete an entry of a series now also offers "End this series on ...". The date starts at
+  the stored end date, or at the day of that entry; an empty field removes the end. Entries that
+  stay keep their own amount and title. `PUT /api/v1/budget/:id/series` with only `end_date` does
+  the same.
 - **An imported birthday now follows the date on its contact** (#2124). Change the date in
   Contacts, or let CardDAV write one, and the birthday, its calendar entry and its reminder move
   with it. It stops once you change the date in Birthdays; changes never flow back to the contact.

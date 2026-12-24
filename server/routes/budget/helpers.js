@@ -1355,7 +1355,7 @@ export function entryWithLoanMeta(id) {
     LEFT JOIN users u ON u.id = b.created_by
     LEFT JOIN budget_loan_payments p ON p.budget_entry_id = b.id
     LEFT JOIN budget_loans l ON l.id = p.loan_id
-    LEFT JOIN budget_series s ON s.anchor_id = b.id
+    LEFT JOIN budget_series s ON s.anchor_id = COALESCE(b.recurrence_parent_id, b.id)
     WHERE b.id = ?
   `).get(id));
 }
