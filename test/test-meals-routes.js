@@ -1016,6 +1016,22 @@ test('#2877 ein abgehakter Artikel behaelt seine Menge, das Undo laesst eine spa
   assert.equal(amount(open), '1 kg', 'was inzwischen jemand eingetragen hat, bleibt');
 });
 
+test('#2877 eine Serie speichern traegt eine uebertragene Zutat nicht ein zweites Mal ein', async () => {
+  const list = d2List('2877-Serie');
+  const meal = (await createMeal({
+    date: '2027-06-07', title: 'Serie', repeat_weekly: true, repeat_until: '2027-06-07', ingredients: [{ name: 'Speck', quantity: '200 g' }],
+  })).body.data;
+  await call('POST', `/${meal.id}/to-shopping-list`, { listId: list });
+  // The meal dialog sends all ingredients with every series save, here with a new title.
+  const saved = await call('PUT', `/${meal.id}?scope=series`, {
+    title: 'Serie 2', ingredients: [{ name: 'Speck', quantity: '200 g' }, { name: 'Ei', quantity: '2' }],
+  });
+  assert.deepEqual(saved.body.data.ingredients.map((/** @type {any} */ i) => [i.name, i.on_shopping_list]), [['Speck', 1], ['Ei', 0]]);
+  const { data } = (await call('POST', `/${meal.id}/to-shopping-list`, { listId: list })).body;
+  assert.deepEqual([data.transferred, data.updated], [1, 0]);
+  assert.deepEqual(openAmounts(list), ['200 g', '2']);
+});
+
 test('D2 Mahlzeit-Karte: dieselbe Zutat aus zwei Mahlzeiten steht EINMAL da, Name normalisiert', async () => {
   const list = d2List('D2-Karte');
   // " öl " ist dieselbe Zutat wie "Öl": SQLites NOCASE kannte das "Ö" nicht.

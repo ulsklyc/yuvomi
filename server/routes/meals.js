@@ -11,7 +11,7 @@ import { str, date, collectErrors, MAX_TITLE, MAX_TEXT, MAX_SHORT, DATE_RE } fro
 import { addDays, mealWeekday, datesForTemplateInRange } from '../services/meal-recurrence.js';
 import { todayKey } from '../utils/timezone.js';
 import { mayWriteModule } from '../authorize/index.ts';
-import { handOverToShoppingList, handoverTooLarge, handoverTooLargeAnswer, mealPlanSource } from '../services/kitchen-handover.js';
+import { handOverToShoppingList, handoverTooLarge, handoverTooLargeAnswer, mealPlanSource, shoppingNameKey } from '../services/kitchen-handover.js';
 import { MEAL_COOK_COLUMNS_SQL, MEAL_COOK_JOIN_SQL, cookField, cookForNewOccurrence, cookRefusal } from '../services/meal-cook.js';
 import { validateRequest } from '../api/validate-request.ts';
 import { sqlInList } from '../utils/sql-in-list.ts';
@@ -712,9 +712,20 @@ router.put('/:id', validateRequest(), (req, res) => {
 
         const instances = db.get().prepare('SELECT id FROM meals WHERE recurrence_template_id = ?').all(templateId);
         const deleteIng  = db.get().prepare('DELETE FROM meal_ingredients WHERE meal_id = ?');
+        // What was transferred stays marked, by name: the dialog sends every
+        // ingredient again, and an unmarked one would raise the list twice (#2877).
+        const transferred = db.get().prepare('SELECT name FROM meal_ingredients WHERE meal_id = ? AND on_shopping_list = 1');
+        const mark = db.get().prepare('UPDATE meal_ingredients SET on_shopping_list = 1 WHERE id = ?');
         for (const inst of instances) {
+          const marked = transferred.all(inst.id).map((/** @type {{name: string}} */ ing) => shoppingNameKey(ing.name));
           deleteIng.run(inst.id);
           insertMealIngredients(inst.id, cleanIngredients);
+          for (const ing of db.get().prepare('SELECT id, name FROM meal_ingredients WHERE meal_id = ? ORDER BY id').all(inst.id)) {
+            const at = marked.indexOf(shoppingNameKey(ing.name));
+            if (at === -1) continue;
+            marked.splice(at, 1);
+            mark.run(ing.id);
+          }
         }
       }
     });
