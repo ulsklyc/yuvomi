@@ -58,6 +58,7 @@ const taskInputProperties = {
     description: 'RRULE without the `RRULE:` prefix: `FREQ=DAILY|WEEKLY|MONTHLY|YEARLY`, optional `INTERVAL`, `BYDAY`, for MONTHLY `BYMONTHDAY=-1`, and either `UNTIL` or `COUNT`. A value equal to the stored rule is accepted unchecked on update.',
   },
   recurrence_from_completion: taskFlag('Whether the next occurrence counts from the day of completion.'),
+  is_routine: taskFlag('Whether the task is a routine (#1713): it needs `is_recurring` and a `recurrence_rule` (400 otherwise), is never a subtask, is not sent to a CalDAV list, never counts down and never counts as overdue. A rule that comes round at least once a week moves a missed turn on to the next one; a longer one stays put until done and counts from that day. The server sets `recurrence_from_completion` accordingly, fills a missing `due_date` with today and ignores `countdown` and `sync_target`. Omitted on update, it stays; removing the repetition ends it.'),
   points: {
     type: ['number', 'null'],
     description: `Cut to a whole number from 0 to ${TASK_MAX_POINTS} rather than refused; null is 0. A text, a boolean or an empty string answers 400. Omitted on create, a top-level task takes the default of the household (\`default_points\`), a subtask 0.`,

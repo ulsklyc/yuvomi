@@ -17,14 +17,8 @@ import {
   takeBackForeignSeries,
 } from '../../services/caldav-todo-outbound.js';
 import { taskReader, taskRowVisible } from '../../authorize/index.ts';
-import {
-  daysBetweenDateKeys,
-  hasExplicitZone,
-  householdTimeZone,
-  localToUTCPrecise,
-  shiftDateKey,
-  utcToWall,
-} from '../../utils/timezone.js';
+import { daysBetweenDateKeys, householdTimeZone } from '../../utils/timezone.js';
+import { shiftRemindAt } from '../../services/routines.ts';
 import { loadTags, setTags } from '../../utils/task-tags.js';
 import {
   todayInHouseholdZone,
@@ -329,11 +323,8 @@ function carryTaskReminders(fromId: number | bigint, toId: number | bigint, from
     VALUES ('task', ?, ?, ?)
   `);
   for (const row of rows) {
-    const stored = String(row.remind_at);
-    const wall = utcToWall(hasExplicitZone(stored) ? stored : `${stored}Z`, tz);
-    if (!wall) continue;
-    const at = localToUTCPrecise(`${shiftDateKey(wall.date, days)}T${wall.time}`, tz);
-    insert.run(toId, at.slice(0, 19), row.created_by);
+    const at = shiftRemindAt(String(row.remind_at), days, tz);
+    if (at) insert.run(toId, at, row.created_by);
   }
 }
 
@@ -406,8 +397,8 @@ export function spawnRecurrenceFollowup(task: any) {
       INSERT INTO tasks (title, description, category, priority, status,
         start_date, due_date, due_time, assigned_to, created_by, is_recurring, recurrence_rule,
         points, visibility, recurrence_from_completion, countdown, locked, recurrence_origin_id,
-        target_caldav_account_id, target_caldav_list_url, recurrence_series_id, sort_order)
-      VALUES (?, ?, ?, ?, 'open', ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        target_caldav_account_id, target_caldav_list_url, recurrence_series_id, sort_order, is_routine)
+      VALUES (?, ?, ?, ?, 'open', ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       task.title, task.description, task.category, task.priority,
       shiftedStartDate(task.start_date, task.due_date, nextDate),
@@ -442,7 +433,9 @@ export function spawnRecurrenceFollowup(task: any) {
       // #1646): sonst fiele eine Aufgabe, die jemand an eine Stelle der Liste
       // gesetzt hat, bei jedem Abhaken ans Ende. Gerade die wiederkehrenden
       // Aufgaben sind die, die man ordnet.
-      task.sort_order ?? null
+      task.sort_order ?? null,
+      // A routine stays one from turn to turn (#1713).
+      task.is_routine ? 1 : 0
     );
     // Rotation: das neue Vorkommen traegt genau den einen Empfaenger, nicht die
     // kopierte Alt-Zuordnung - und der Zeiger wandert mit, damit round_robin

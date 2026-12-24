@@ -1,0 +1,134 @@
+/**
+ * Module: routines (#1713)
+ * Purpose: what makes a routine different from any other recurring task: which
+ *          tasks may be one, and how a missed turn moves on.
+ *
+ * MOVING ON IS ONE UPDATE, NOT A ROW PER SKIPPED DAY. The routine row takes the
+ * date of its current turn the first time somebody (or the notification run)
+ * looks after that turn has passed; its reminders and checklist go with it.
+ * Nothing is recorded for the days in between, so the history holds only what
+ * was done. Written rather than computed per read, because `due_date` is read
+ * by many queries (overview, wall, search, lists) and `reminders.remind_at` is
+ * an absolute instant that would otherwise fire once and never again.
+ *
+ * Dependencies: services/recurrence.js (the one date arithmetic),
+ * public/shared/routine.ts (which routines move on).
+ */
+
+import type { Database as ReadDatabase } from '../authorize/index.ts';
+import type { TxDatabase } from '../db/tx.ts';
+import { withTx } from '../db/tx.ts';
+import { nextDueAfterCompletion } from './recurrence.js';
+import { syncTaskCompletion } from './task-completions.js';
+import {
+  daysBetweenDateKeys,
+  hasExplicitZone,
+  householdTimeZone,
+  localToUTCPrecise,
+  shiftDateKey,
+  todayKey,
+  utcToWall,
+} from '../utils/timezone.js';
+import { createLogger } from '../logger.js';
+import { routineMovesOn } from '../../public/shared/routine.ts';
+
+type Database = ReadDatabase & TxDatabase;
+
+const log = createLogger('Routines');
+
+/** A stored `remind_at`, `days` later on the household's wall clock. Null if unreadable. */
+export function shiftRemindAt(stored: string, days: number, zone: string): string | null {
+  const wall = utcToWall(hasExplicitZone(stored) ? stored : `${stored}Z`, zone);
+  if (!wall) return null;
+  return localToUTCPrecise(`${shiftDateKey(wall.date, days)}T${wall.time}`, zone).slice(0, 19);
+}
+
+/**
+ * The fields a routine fixes by itself, or why the task cannot be one.
+ * `due_date` defaults to today; a routine never counts down on the overview.
+ */
+export function routineFields(task: {
+  parent_task_id?: unknown; is_recurring?: unknown; recurrence_rule?: string | null;
+  external_source?: string | null; due_date?: string | null;
+}, today: string):
+  | { ok: true; due_date: string; recurrence_from_completion: 0 | 1 }
+  | { ok: false; error: string; reason: string } {
+  if (task.parent_task_id) {
+    return { ok: false, error: 'A subtask cannot be a routine.', reason: 'tasks_routine_subtask' };
+  }
+  if (!task.is_recurring || !task.recurrence_rule) {
+    return { ok: false, error: 'A routine needs an interval.', reason: 'tasks_routine_needs_interval' };
+  }
+  if (task.external_source === 'caldav') {
+    return { ok: false, error: 'A task kept in a CalDAV list cannot be a routine.', reason: 'tasks_routine_synced' };
+  }
+  return {
+    ok: true,
+    due_date: task.due_date || today,
+    recurrence_from_completion: routineMovesOn(task.recurrence_rule) ? 0 : 1,
+  };
+}
+
+/**
+ * Move every open routine whose turn has passed on to its current one. Safe to
+ * call as often as wanted: a routine that is up to date is left alone.
+ * @returns how many routines moved
+ */
+export function moveRoutinesOn(d: Database, today: string = todayKey(d)): number {
+  const behind = d.prepare(`
+    SELECT id, due_date, start_date, recurrence_rule FROM tasks
+     WHERE is_routine = 1 AND due_date < ? AND parent_task_id IS NULL
+       AND status != 'done' AND archived_at IS NULL
+  `).all(today) as { id: number; due_date: string; start_date: string | null; recurrence_rule: string }[];
+
+  let moved = 0;
+  for (const task of behind) {
+    if (!task.recurrence_rule || !routineMovesOn(task.recurrence_rule)) continue;
+    const next = nextDueAfterCompletion({ anchorDate: task.due_date, rule: task.recurrence_rule, completedOn: today });
+    const days = next ? daysBetweenDateKeys(task.due_date, next) : null;
+    if (!next || !days) continue; // the series has ended: it stays on its last day
+    withTx(d, () => {
+      const later = (date: string | null) => (date ? shiftDateKey(date, days) : null);
+      d.prepare('UPDATE tasks SET due_date = ?, start_date = ? WHERE id = ?')
+        .run(next, later(task.start_date), task.id);
+      carryChecklist(d, task.id, later);
+      carryReminders(d, task.id, days);
+    });
+    moved += 1;
+  }
+  return moved;
+}
+
+/** A new turn starts with an unticked checklist, like a spawned follow-up. */
+function carryChecklist(d: Database, taskId: number, later: (date: string | null) => string | null): void {
+  const subtasks = d.prepare('SELECT id, status, start_date, due_date FROM tasks WHERE parent_task_id = ?')
+    .all(taskId) as { id: number; status: string; start_date: string | null; due_date: string | null }[];
+  for (const sub of subtasks) {
+    d.prepare("UPDATE tasks SET status = 'open', start_date = ?, due_date = ? WHERE id = ?")
+      .run(later(sub.start_date), later(sub.due_date), sub.id);
+    syncTaskCompletion(d, sub.id, sub.status, 'open', null);
+  }
+}
+
+/** The reminders keep their distance to the due date and ring again. */
+function carryReminders(d: Database, taskId: number, days: number): void {
+  const zone = householdTimeZone(d);
+  const rows = d.prepare("SELECT id, remind_at FROM reminders WHERE entity_type = 'task' AND entity_id = ?")
+    .all(taskId) as { id: number; remind_at: string }[];
+  for (const row of rows) {
+    const at = shiftRemindAt(String(row.remind_at), days, zone);
+    if (at) d.prepare('UPDATE reminders SET remind_at = ?, pushed_at = NULL, dismissed = 0 WHERE id = ?').run(at, row.id);
+  }
+}
+
+/** Moves routines on ahead of a request. A failure never blocks the request. */
+export function routineGate(database: () => Database) {
+  return (_req: unknown, _res: unknown, next: () => void): void => {
+    try {
+      moveRoutinesOn(database());
+    } catch (err) {
+      log.error('Moving routines on failed:', err instanceof Error ? err.message : String(err));
+    }
+    next();
+  };
+}

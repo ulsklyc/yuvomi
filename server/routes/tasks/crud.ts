@@ -53,6 +53,8 @@ import {
   DOC_VISIBLE_SQL,
   loadTaskDocuments,
 } from './core.ts';
+import { routineFields } from '../../services/routines.ts';
+import { seriesHistory } from '../../services/task-completions.js';
 import {
   nextDueDateAfter,
   discardRecurrenceFollowup,
@@ -418,6 +420,20 @@ function validateTaskInput(body: any, isCreate: boolean = true, currentRule: any
   ]);
 }
 
+/**
+ * When a routine was last done, and by whom (#1713): the newest entry of its
+ * series that the reader may see. One lookup per routine; a household has few.
+ */
+function attachLastCompletion(rows: any[], reader: ReturnType<typeof taskReader>) {
+  for (const row of rows) {
+    if (!row.is_routine) continue;
+    const [entry] = seriesHistory(db.get(), { reader, taskId: row.id, limit: 1 }) as any[];
+    row.last_completion = entry
+      ? { completed_at: entry.completed_at, person_name: entry.person_name, source: entry.source }
+      : null;
+  }
+}
+
 export function registerTaskReadRoutes(router: any) {
   // --------------------------------------------------------
   // GET /api/v1/tasks
@@ -559,6 +575,7 @@ export function registerTaskReadRoutes(router: any) {
   `;
 
     const rows = db.get().prepare(sql).all(...params, { me: reader.userId }).map((task: any) => ({ ...task, subtasks: JSON.parse(task.subtasks || '[]') })).map(addAssignedUsers);
+    attachLastCompletion(rows, reader);
     res.json({ data: attachReminderFlags(attachRotation(attachTags(attachDocumentCounts(rows, documentViewer(req)))), reader.userId) });
   });
 
@@ -597,6 +614,7 @@ export function registerTaskReadRoutes(router: any) {
     task.documents = loadTaskDocuments(task.id, viewer);
     attachTags([task]);
     attachRotation([task]);
+    attachLastCompletion([task], reader);
     res.json({ data: task });
   });
 }
@@ -614,7 +632,7 @@ export function registerTaskCreateRoute(router: any) {
     const errors = validateTaskInput(req.body, true);
     if (errors.length) return res.status(400).json({ error: errors.join(' '), code: 400 });
 
-    const {
+    let {
       title,
       description     = null,
       category        = FALLBACK_CATEGORY,
@@ -628,6 +646,14 @@ export function registerTaskCreateRoute(router: any) {
       recurrence_from_completion = 0,
       countdown       = 0,
     } = req.body;
+    // A routine (#1713) fixes a few fields by itself.
+    const isRoutine = !!req.body.is_routine;
+    if (isRoutine) {
+      const routine = routineFields({ parent_task_id, is_recurring, recurrence_rule, due_date }, todayInHouseholdZone());
+      if (!routine.ok) return res.status(400).json({ error: routine.error, code: 400, reason: routine.reason });
+      ({ due_date, recurrence_from_completion } = routine);
+      countdown = 0;
+    }
     // Ohne expliziten Wert greift der Haushalt-Standard (#578) — aber nur für
     // Hauptaufgaben: Subtasks sind Checklisten-Punkte der Elternaufgabe und
     // würden den Punktewert sonst vervielfachen. Eine ausdrückliche 0 bleibt 0.
@@ -692,7 +718,9 @@ export function registerTaskCreateRoute(router: any) {
     // abgewiesen - der Dialog bietet es gar nicht erst an, und ein 400 mitten im
     // Anlegen einer Checkliste wäre für den Aufrufer nicht nachvollziehbar.
     let syncTarget = null;
-    if (req.body.sync_target !== undefined && !parent_task_id) {
+    // A routine is never sent out: a to-do with a due date would show in the
+    // other app's calendar and turn overdue there (#1713).
+    if (req.body.sync_target !== undefined && !parent_task_id && !isRoutine) {
       const resolved = resolveTaskSyncTarget(req.body.sync_target);
       if (!resolved.ok) return res.status(400).json({ error: resolved.error, code: 400 });
       syncTarget = resolved.target;
@@ -720,13 +748,13 @@ export function registerTaskCreateRoute(router: any) {
       INSERT INTO tasks
         (title, description, category, priority, status, start_date, due_date, due_time,
          assigned_to, created_by, parent_task_id, is_recurring, recurrence_rule,
-         recurrence_from_completion, points, visibility, countdown, locked)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         recurrence_from_completion, points, visibility, countdown, locked, is_routine)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
         title.trim(), description, category, priority, status,
         start_date, due_date, due_time, firstUid, req.authUserId || req.session.userId, parent_task_id,
         is_recurring ? 1 : 0, recurrence_rule, recurrence_from_completion ? 1 : 0, points, visibility,
-        countdown ? 1 : 0, req.body.locked ? 1 : 0
+        countdown ? 1 : 0, req.body.locked ? 1 : 0, isRoutine ? 1 : 0
       );
       setAssignments(db.get(), result.lastInsertRowid, userIds);
       if (rotationIn.mode !== undefined || rotationIn.pool !== undefined) {
@@ -805,7 +833,7 @@ export function registerTaskUpdateRoute(router: any) {
     const errors = validateTaskInput(req.body, false, task.recurrence_rule);
     if (errors.length) return res.status(400).json({ error: errors.join(' '), code: 400 });
 
-    const {
+    let {
       title           = task.title,
       description     = task.description,
       category        = task.category,
@@ -826,6 +854,21 @@ export function registerTaskUpdateRoute(router: any) {
     const visibility = req.body.visibility !== undefined
       ? normalizeVisibility(req.body.visibility, task.visibility)
       : task.visibility;
+
+    // A routine (#1713): the choice stays as stored when it is not sent, and
+    // ends by itself when the repetition is taken away without naming it.
+    const isRoutine = req.body.is_routine !== undefined
+      ? !!req.body.is_routine
+      : !!(task.is_routine && is_recurring && recurrence_rule);
+    if (isRoutine) {
+      const routine = routineFields({
+        parent_task_id: task.parent_task_id, is_recurring, recurrence_rule, due_date,
+        external_source: task.external_source,
+      }, todayInHouseholdZone());
+      if (!routine.ok) return res.status(400).json({ error: routine.error, code: 400, reason: routine.reason });
+      ({ due_date, recurrence_from_completion } = routine);
+      countdown = 0;
+    }
 
     // `status: 'archived'` aus einem Bestandsclient legt ab, statt den Status zu
     // überschreiben (#688). Das Statusfeld selbst kennt den Wert nicht mehr.
@@ -884,7 +927,10 @@ export function registerTaskUpdateRoute(router: any) {
     // festen Wert, ein 400 träfe also niemanden, der es geändert hätte.
     let syncTarget: any;
     const targetEditable = task.external_source !== 'caldav';
-    if (req.body.sync_target !== undefined && targetEditable && !task.parent_task_id) {
+    if (isRoutine) {
+      // Turning a task into a routine drops a target it was still waiting for.
+      if (task.target_caldav_account_id || task.target_caldav_list_url) syncTarget = null;
+    } else if (req.body.sync_target !== undefined && targetEditable && !task.parent_task_id) {
       const resolved = resolveTaskSyncTarget(req.body.sync_target, task);
       if (!resolved.ok) return res.status(400).json({ error: resolved.error, code: 400 });
       syncTarget = resolved.target;
@@ -904,6 +950,7 @@ export function registerTaskUpdateRoute(router: any) {
         is_recurring: is_recurring ? 1 : 0, recurrence_rule,
         recurrence_from_completion: recurrence_from_completion ? 1 : 0,
         countdown: countdown ? 1 : 0, points, visibility,
+        is_routine: isRoutine ? 1 : 0,
       };
       // Die Beschreibung auf BEIDEN Seiten so gelesen, wie normalizeBlankTaskFields
       // die gesendete liest (getrimmt, leer -> NULL). Ein alter Schreibweg liess
@@ -993,13 +1040,13 @@ export function registerTaskUpdateRoute(router: any) {
         title = ?, description = ?, category = ?, priority = ?,
         status = ?, start_date = ?, due_date = ?, due_time = ?, assigned_to = ?,
         is_recurring = ?, recurrence_rule = ?, recurrence_from_completion = ?,
-        points = ?, visibility = ?, countdown = ?, locked = ?,
+        points = ?, visibility = ?, countdown = ?, locked = ?, is_routine = ?,
         sort_order = CASE WHEN category = ? THEN sort_order ELSE NULL END
       WHERE id = ?
     `).run(title.trim(), description, category, priority,
              status, start_date, due_date, due_time, firstUid,
              is_recurring ? 1 : 0, recurrence_rule, recurrence_from_completion ? 1 : 0,
-             points, visibility, countdown ? 1 : 0, locked,
+             points, visibility, countdown ? 1 : 0, locked, isRoutine ? 1 : 0,
              // Der Rang gilt in der alten Nachbarschaft, nicht in der neuen: die
              // Aufgabe landete sonst an einem beliebigen Platz einer Liste, die
              // jemand anderes geordnet hat, meist gleichauf mit der, die diese

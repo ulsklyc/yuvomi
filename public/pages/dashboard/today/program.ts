@@ -221,12 +221,14 @@ export function buildTodayProgram(data: OverviewData | null | undefined, { inclu
     const tasks = Array.isArray(data?.urgentTasks) ? data.urgentTasks : Array.isArray(data?.tasks) ? data.tasks : [];
     for (const task of tasks) {
       if (!task.due_date || task.due_date > todayKey) continue;
-      const overdue = task.due_date < todayKey;
+      // A routine whose day has passed is waiting, never overdue (#1713).
+      const waiting = Boolean(task.is_routine) && task.due_date < todayKey;
+      const overdue = !waiting && task.due_date < todayKey;
       // Faelligkeit ist zonenlose Wanduhrzeit des Haushalts: Stempel, kein Date
       // (#1534). `new Date(stempel)` las die Ziffern in der Zone des GERAETS,
       // und `formatTime` rechnete den Zeitpunkt danach in die Haushaltszone -
       // auf einem Geraet in New York stand an „bis 18:00" in Berlin „bis 00:00".
-      const dueTime = !overdue && task.due_time ? String(task.due_time).slice(0, 5) : null;
+      const dueTime = !overdue && !waiting && task.due_time ? String(task.due_time).slice(0, 5) : null;
       const dueValid = dueTime && /^\d{2}:\d{2}$/.test(dueTime);
       const othersOnly = taskForOthersOnly(task, viewer);
       const baseKey = overdue ? '00:00' : dueValid ? dueTime : '00:02';
@@ -236,7 +238,7 @@ export function buildTodayProgram(data: OverviewData | null | undefined, { inclu
         // '~' sortiert hinter jede Uhrzeit: fremde Aufgaben eines Kindes am Ende.
         sortKey: othersOnly ? `~${baseKey}` : baseKey,
         othersOnly,
-        timeLabel: overdue ? t('dashboard.overdue') : dueValid ? t('dashboard.todayUntil', { time: formatTime(`${task.due_date}T${dueTime}`) }) : '',
+        timeLabel: waiting ? (routineDueText(task.due_date)?.label ?? '') : overdue ? t('dashboard.overdue') : dueValid ? t('dashboard.todayUntil', { time: formatTime(`${task.due_date}T${dueTime}`) }) : '',
         overdue,
         title: task.title,
         // Begonnenes sagt es in der Unterzeile, nicht mit einem weiteren Zeichen

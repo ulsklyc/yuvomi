@@ -284,7 +284,7 @@ export async function render(container: HTMLElement, { user, signal }: { user?: 
   // View-Mode: URL-Parameter > localStorage > Default 'list'
   const urlView = new URLSearchParams(window.location.search).get('view');
   const savedView = localStorage.getItem('yuvomi-tasks-view');
-  const KNOWN_VIEWS = ['list', 'kanban', 'history'];
+  const KNOWN_VIEWS = ['list', 'kanban', 'history', 'routines'];
   state.viewMode = KNOWN_VIEWS.includes(urlView!) ? urlView!
     : KNOWN_VIEWS.includes(savedView!) ? savedView!
     : 'list';

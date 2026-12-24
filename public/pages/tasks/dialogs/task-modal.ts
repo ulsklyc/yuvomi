@@ -70,6 +70,25 @@ function taskDocumentVisibility(panel: HTMLElement) {
 }
 
 /**
+ * The routine switch (#1713) belongs to a repetition: it shows only with one,
+ * and while it is on, "count from completion" is the server's call.
+ */
+function wireRoutineSwitch(panel: HTMLElement) {
+  const row = panel.querySelector<HTMLElement>('#task-routine-row');
+  const toggle = panel.querySelector<HTMLInputElement>('#task-routine');
+  const freq = panel.querySelector<HTMLSelectElement>('#task-rrule-freq');
+  if (!row || !toggle || !freq) return;
+  const sync = () => {
+    row.hidden = !freq.value;
+    const anchor = panel.querySelector<HTMLElement>('#task-rrule-fields .rrule-anchor');
+    if (anchor) anchor.hidden = !row.hidden && toggle.checked;
+  };
+  freq.addEventListener('change', sync);
+  toggle.addEventListener('change', sync);
+  sync();
+}
+
+/**
  * @param {HTMLElement} panel
  * @param {{task?: object|null, container?: HTMLElement|null,
  *          onChanged?: () => (void|Promise<void>)}} opts
@@ -93,6 +112,7 @@ export function wireTaskForm(panel: HTMLElement, { task = null, container = null
   wireRotationOrder(panel);
   wireCountdownGate(panel);
   wireDueClear(panel);
+  wireRoutineSwitch(panel);
 
   // Tag-Editor (#586)
   renderTagChips(panel);

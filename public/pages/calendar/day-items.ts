@@ -17,7 +17,8 @@ import { scheduleEntriesOnDay, wasteOccurrencesOnDay } from './overlays.ts';
  */
 export function filterTasksForCalendar(tasks: CalendarTask[]): CalendarTask[] {
   return tasks.filter(
-    (t) => t.due_date && t.status !== 'done' && !t.archived_at
+    // Routines stay out of the calendar (#1713): they have their own tab in Tasks.
+    (t) => t.due_date && t.status !== 'done' && !t.archived_at && !t.is_routine
   );
 }
 

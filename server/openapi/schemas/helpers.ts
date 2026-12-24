@@ -139,6 +139,16 @@ export const taskProperties = {
   points: { type: 'integer', minimum: 0, maximum: TASK_MAX_POINTS },
   visibility: taskVisibility,
   countdown: flag('1 when the task shows as a countdown.'),
+  is_routine: flag('1 when the task is a routine (#1713).'),
+  last_completion: {
+    type: ['object', 'null'],
+    description: 'On a routine in `GET /tasks` and `GET /tasks/{id}`: the newest completion of its series the caller may see, or null. Absent on other tasks.',
+    properties: {
+      completed_at: { type: 'string', format: 'date-time' },
+      person_name: { type: ['string', 'null'] },
+      source: { type: ['string', 'null'] },
+    },
+  },
   locked: flag('1 when the definition of the task is closed to everyone but its creator and administrators (#830).'),
   sort_order: { type: ['integer', 'null'], description: 'Rank in the hand order of the category, null without a rank.' },
   archived_at: { type: ['string', 'null'], format: 'date-time', description: 'UTC instant with `Z`, null while the task is not filed away.' },

@@ -48,6 +48,7 @@ import { emailService } from './services/email.js';
 import { passwordLoginWarning, OIDC_PASSWORD_SENTINEL } from './services/oidc.js';
 import dashboardRouter from './routes/dashboard.js';
 import tasksRouter from './routes/tasks/index.ts';
+import { routineGate } from './services/routines.ts';
 import shoppingRouter from './routes/shopping/index.ts';
 import mealsRouter from './routes/meals.js';
 import recipesRouter from './routes/recipes.js';
@@ -576,6 +577,9 @@ app.use('/mcp', apiLimiter, requireAuth, trackAdmittedWrite, mcpRouter);
 // im Administrator-Router hinter requireAuth.
 app.use('/api/v1/displays', pairingRouter);
 app.use('/api/v1', requireAuth);
+// Routines whose turn has passed move on before anything reads or writes a task
+// (#1713). One indexed query when there is nothing to do.
+app.use('/api/v1', routineGate(() => db.get()));
 // Ab hier steht die Identitaet fest: schreibende Anfragen wartet ein Restore ab (#1431).
 app.use('/api/v1', trackAdmittedWrite);
 // System-Metadaten: authentifiziert, aber bewusst vor Guest-/Token-Scope-Gates

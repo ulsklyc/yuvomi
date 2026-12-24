@@ -289,7 +289,8 @@ export function seriesOfTask(d, task) {
  */
 function lateDecay(d, task, today) {
   const enabled = d.prepare("SELECT value FROM sync_config WHERE key = 'tasks_late_decay_enabled'").get()?.value === '1';
-  if (!enabled || !task.due_date) return { days: null, base: null, awarded: task.points };
+  // A routine is never overdue (#1713), so there is nothing to deduct.
+  if (!enabled || !task.due_date || task.is_routine) return { days: null, base: null, awarded: task.points };
   const days = daysBetweenDateKeys(String(task.due_date).slice(0, 10), today);
   if (days === null || days <= 0) return { days: null, base: null, awarded: task.points };
   const awarded = Math.max(1, task.points - days);
@@ -309,7 +310,7 @@ function lateDecay(d, task, today) {
  *                             der Tag, an dem der Serien-Deckel misst.
  */
 export function awardForCompletion(d, taskId, actingUserId, doneByUserId = null, { now = new Date() } = {}) {
-  const task = d.prepare('SELECT id, points, title, recurrence_series_id, due_date FROM tasks WHERE id = ?').get(taskId);
+  const task = d.prepare('SELECT id, points, title, recurrence_series_id, due_date, is_routine FROM tasks WHERE id = ?').get(taskId);
   if (!task || !Number.isInteger(task.points) || task.points <= 0) return;
   const targets = rewardTargets(d, taskId, actingUserId, doneByUserId);
   if (!targets.length) return;

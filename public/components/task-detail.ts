@@ -55,7 +55,7 @@ import { historyDayLabel } from '/utils/day-label.ts';
 import {
   FALLBACK_CATEGORY, PRIORITY_LABELS, STATUS_LABELS, statusLabel,
   isArchived, canEditTaskDefinition, catLabel, normalizeTagList,
-  docMime, docHref, docIcon, formatDueDate, seriesDoneText, repeatsElsewhere,
+  docMime, docHref, docIcon, formatDueDate, routineDueText, seriesDoneText, repeatsElsewhere,
 } from '/utils/task-fields.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import type { DetailAction, DetailClose, DetailHead, DetailRow, DetailSection } from '/components/detail-view.ts';
@@ -102,6 +102,7 @@ interface DetailTask {
   is_recurring?: number | boolean | null;
   recurrence_rule?: string | null;
   recurrence_from_completion?: number | boolean | null;
+  is_routine?: number | boolean | null;
   points?: number | null;
   visibility?: string | null;
   countdown?: number | boolean | null;
@@ -1114,7 +1115,8 @@ function taskReminderSummary(reminders: TaskReminders) {
  * faellig", "Ueberfaellig · 11.08."), und wer sie hat - als Avatare mit Namen.
  */
 function taskDetailHead(task: DetailTask): DetailHead {
-  const due = formatDueDate(task.due_date, task.due_time, task.status === 'done' || isArchived(task));
+  const closed = task.status === 'done' || isArchived(task);
+  const due = task.is_routine && !closed ? routineDueText(task.due_date) : formatDueDate(task.due_date, task.due_time, closed);
   return {
     subtitle: due?.label ?? '',
     subtitleLabel: t('tasks.dueDateLabel'),
@@ -1263,6 +1265,7 @@ function renderTaskDetail(task: DetailTask, reminders: TaskReminders = [], ctx: 
     // faellig" als die eine Angabe ueber den Zeilen, die Personen als Avatare.
     { icon: 'calendar-clock', label: t('tasks.startDateLabel'), value: task.start_date ? dateText(task.start_date) : '' },
     recurrenceRow(task.recurrence_rule, { fromCompletion: !!task.recurrence_from_completion }),
+    { icon: 'rotate-cw', label: t('tasks.routineToggle'), value: task.is_routine ? t('tasks.routineHint') : '' },
     // Eine Serie, deren Regel eine andere App fuehrt (#2506): abhaken nur dort,
     // die Zeile sagt warum, bevor jemand es hier versucht.
     // Eine Serie mit abbildbarer Regel fuehrt Yuvomi weiter und hakt sie hier ab

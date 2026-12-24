@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **A repeating task can be a routine** (#1713). A routine keeps its people, points, reminder,
+  lock and history, but a missed turn does not leave it overdue: a daily or weekly one moves on to
+  its next turn, with no entry for the days skipped, and a longer interval waits, counted from the
+  last time it was done. Routines have their own view in Tasks with what needs attention now, and
+  are left out of the list, the board, the calendar, the overdue count and CalDAV to-do lists. A
+  task already kept in a CalDAV list cannot become one.
 - **An imported birthday now follows the date on its contact** (#2124). Change the date in
   Contacts, or let CardDAV write one, and the birthday, its calendar entry and its reminder move
   with it. It stops once you change the date in Birthdays; changes never flow back to the contact.
