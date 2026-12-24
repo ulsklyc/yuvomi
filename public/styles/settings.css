@@ -2013,6 +2013,17 @@
   overflow-wrap: anywhere;
 }
 
+/* Since #1408 a calendar row carries two pickers (people and reminder rule).
+   Beside the name they left it no width at all on a phone, so the row wraps
+   and the pickers move under the name where they do not fit. */
+.caldav-calendar-item:has(> .caldav-calendar-assignee) {
+  flex-wrap: wrap;
+}
+
+.caldav-calendar-name:has(~ .caldav-calendar-assignee) {
+  flex-basis: 12rem;
+}
+
 /* Standard-Zuweisung pro Kalenderzeile (#459): rechtsbündig, gedeckelt. */
 .caldav-calendar-assignee {
   flex-shrink: 0;

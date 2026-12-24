@@ -30,7 +30,7 @@ const router = express.Router();
 
 // Exportiert fuer den Guard in test/test-disabled-module-reminders.js: jeder
 // Wert muss in ORIGIN_MODULE stehen, sonst faellt er still aus `/pending`.
-export const VALID_ENTITY_TYPES = ['task', 'event', 'subscription', 'inventory_item', 'inventory_tracked_date', 'pantry_item', 'cycle_period', 'cycle_log_nudge', 'schedule_entry', 'schedule_extra_entry', 'waste_pickup', 'document_expiry', 'health_prevention_due', 'fasting_goal', 'fasting_next_start', 'shopping_move_returned'];
+export const VALID_ENTITY_TYPES = ['task', 'event', 'subscription', 'inventory_item', 'inventory_tracked_date', 'pantry_item', 'cycle_period', 'cycle_log_nudge', 'schedule_entry', 'schedule_extra_entry', 'waste_pickup', 'document_expiry', 'health_prevention_due', 'fasting_goal', 'fasting_next_start', 'shopping_move_returned', 'event_rule'];
 
 /**
  * Nach jedem Schreibvorgang an den Erinnerungen eines Termins: die Zugewiesenen
@@ -113,7 +113,7 @@ function syncEventFanout(entityType, entityId, userId) {
  * Die LESEWEGE (GET) kennen alle Typen weiter: der Erinnerungs-Toast muss eine
  * abgeleitete Meldung anzeigen und wegwischen können.
  */
-const DERIVED_ENTITY_TYPES = ['pantry_item', 'cycle_period', 'cycle_log_nudge', 'schedule_entry', 'schedule_extra_entry', 'waste_pickup', 'document_expiry', 'health_prevention_due', 'fasting_goal', 'fasting_next_start', 'shopping_move_returned'];
+const DERIVED_ENTITY_TYPES = ['pantry_item', 'cycle_period', 'cycle_log_nudge', 'schedule_entry', 'schedule_extra_entry', 'waste_pickup', 'document_expiry', 'health_prevention_due', 'fasting_goal', 'fasting_next_start', 'shopping_move_returned', 'event_rule'];
 
 /* DIESER ROUTER IST EINE MISCHSTELLE, UND SEIN PFAD SAGT DAS NICHT.
  *
@@ -279,6 +279,16 @@ function callerReminders(req, {
           LEFT JOIN health_prevention_types t ON t.id = pr.type_id
           WHERE pr.id = r.entity_id
         )
+        WHEN 'event_rule' THEN (
+          SELECT ce.title FROM calendar_rule_reminder_entries a
+          JOIN calendar_events ce ON ce.id = COALESCE(
+            (SELECT ov.id FROM calendar_events ov
+             WHERE ov.recurrence_parent_id = a.event_id AND ov.recurrence_id = a.occurrence_key
+             LIMIT 1),
+            a.event_id
+          )
+          WHERE a.id = r.entity_id
+        )
       END AS entity_title,
       -- Unterscheidet die eigene Perioden-Erinnerung von einer an eine
       -- Partnerperson weitergereichten (gleicher entity_type 'cycle_period',
@@ -330,6 +340,14 @@ function callerReminders(req, {
       AND (
         r.entity_type != 'event'
         OR EXISTS (SELECT 1 FROM calendar_events WHERE id = r.entity_id)
+      )
+      AND (
+        r.entity_type != 'event_rule'
+        OR EXISTS (
+          SELECT 1 FROM calendar_rule_reminder_entries a
+          JOIN calendar_events ce ON ce.id = a.event_id
+          WHERE a.id = r.entity_id
+        )
       )
       ${OPEN_TASK_REMINDER_SQL}
     ORDER BY ${orderBy}

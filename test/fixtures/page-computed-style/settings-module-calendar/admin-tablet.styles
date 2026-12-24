@@ -3586,6 +3586,58 @@ main#component-root
                               span
                                 display: block
                                 box-sizing: border-box
+                          div.form-row.settings-setting-row
+                            display: grid
+                            box-sizing: border-box
+                            min-height: 48px
+                            padding-top: 8px
+                            padding-bottom: 8px
+                            border-top-width: 1px
+                            border-top-style: solid
+                            border-top-color: rgb(237, 234, 227)
+                            align-items: center
+                            row-gap: 4px
+                            column-gap: 16px
+                            grid-template-columns: minmax(0px, 1fr) auto
+                            div.form-row__copy.settings-setting-row__copy
+                              display: contents
+                              box-sizing: border-box
+                              row-gap: 4px
+                              column-gap: 4px
+                              label.form-row__label.settings-setting-row__label
+                                display: block
+                                box-sizing: border-box
+                                align-self: center
+                                grid-column-start: 1
+                                grid-row-start: 1
+                                font-weight: 500
+                                overflow-wrap: anywhere
+                                hyphens: auto
+                                cursor: default
+                              p#ics-rule-reminders-hint.form-row__description.settings-setting-row__description
+                                box-sizing: border-box
+                                max-width: 361.499px
+                                margin-top: 0px
+                                margin-bottom: 0px
+                                padding-bottom: 4px
+                                grid-column-start: 1
+                                grid-column-end: -1
+                                color: rgb(99, 97, 91)
+                                font-size: 13px
+                                line-height: 16.9px
+                            div.form-row__control.settings-setting-row__control
+                              display: flex
+                              box-sizing: border-box
+                              max-width: 410px
+                              justify-content: flex-end
+                              align-items: center
+                              row-gap: 8px
+                              column-gap: 8px
+                              grid-column-start: 2
+                              grid-row-start: 1
+                              span
+                                display: block
+                                box-sizing: border-box
                           div.settings-setting-row.settings-setting-row--switch
                             box-sizing: border-box
                             min-height: 48px

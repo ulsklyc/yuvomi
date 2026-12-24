@@ -271,6 +271,7 @@
  "GET /api/v1/calendar/google/calendars [requireAdmin, refuseWhileRestoring, validateRequestMiddleware, <anonymous>]",
  "PATCH /api/v1/calendar/google/calendars [requireAdmin, validateRequestMiddleware, <anonymous>]",
  "PATCH /api/v1/calendar/external-calendars [requireAdmin, validateRequestMiddleware, <anonymous>]",
+ "GET /api/v1/calendar/rule-reminder-calendars [validateRequestMiddleware, <anonymous>]",
  "GET /api/v1/calendar/external-calendars/default-assignee-backfill [requireAdmin, validateRequestMiddleware, <anonymous>]",
  "POST /api/v1/calendar/external-calendars/default-assignee-backfill [requireAdmin, validateRequestMiddleware, <anonymous>]",
  "DELETE /api/v1/calendar/google/disconnect [requireAdmin, validateRequestMiddleware, <anonymous>]",

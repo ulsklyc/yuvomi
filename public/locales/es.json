@@ -1310,7 +1310,8 @@
         "localCalendarNew": "Nuevo calendario",
         "manageSubscriptionsLink": "Suscripciones y sincronización",
         "cancelled": "Cancelado",
-        "errorSeriesChanged": "La serie acaba de cambiarse en otro lugar. Vuelve a guardar."
+        "errorSeriesChanged": "La serie acaba de cambiarse en otro lugar. Vuelve a guardar.",
+        "ruleReminderLabel": "Regla del calendario"
     },
     "noteCategories": {
         "categories": "Categorías",
@@ -3284,7 +3285,14 @@
             "backfillDescriptionMore": "Las citas sin asignar la reciben directamente. Las citas que aún llevan la asignación predeterminada de otro calendario aparecen una a una para que elijas. Cualquier otra asignación no cambia.",
             "defaultAssignees": "Asignación predeterminada",
             "defaultAssigneesHint": "Los eventos sincronizados nuevos se asignan automáticamente a estas personas. La primera define el color.",
-            "defaultAssigneesRoutingHint": "Asignación predeterminada: los eventos de un calendario reciben las personas elegidas allí, y un evento nuevo asignado exactamente a esas personas se crea en ese calendario. Se aplica a calendarios de Google y CalDAV, no a Apple ni Outlook."
+            "defaultAssigneesRoutingHint": "Asignación predeterminada: los eventos de un calendario reciben las personas elegidas allí, y un evento nuevo asignado exactamente a esas personas se crea en ese calendario. Se aplica a calendarios de Google y CalDAV, no a Apple ni Outlook.",
+            "ruleReminders": "Recordar a las personas asignadas",
+            "ruleRemindersHint": "Solo se recuerda a las personas asignadas. Los eventos sin asignar no reciben recordatorio.",
+            "ruleRemindersNone": "Sin recordatorio",
+            "ruleRemindersMax": "Como máximo {{max}} recordatorios por calendario.",
+            "ruleRemindersMuteTitle": "Recordatorios de calendarios sincronizados",
+            "ruleRemindersMuteDescription": "Silenciar las reglas automáticas de recordatorio para calendarios sincronizados concretos.",
+            "ruleRemindersMuteLabel": "Sin recordatorios automáticos de este calendario"
         },
         "calendarAssignMeLabel": "Asignarme los nuevos eventos",
         "calendarDefaultRemindersLabel": "Recordatorios predeterminados",

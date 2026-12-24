@@ -639,6 +639,29 @@
                               </span>
                             </div>
                           </div>
+                          <div class="form-row settings-setting-row">
+                            <div class="form-row__copy settings-setting-row__copy">
+                              <label class="form-row__label settings-setting-row__label" for="ics-rule-reminders">
+                                Zugewiesene erinnern
+                              </label>
+                              <p class="form-row__description settings-setting-row__description" id="ics-rule-reminders-hint">
+                                Nur zugewiesene Personen werden erinnert. Termine ohne Zuweisung erhalten keine Regelerinnerung.
+                              </p>
+                            </div>
+                            <div class="form-row__control settings-setting-row__control">
+                              <span data-rule-reminder-slot="ics-rule-reminders">
+                                <button aria-describedby="ics-rule-reminders-hint" aria-expanded="false" aria-haspopup="menu" aria-label="Zugewiesene erinnern: Keine Erinnerung" class="assignee-menu__trigger form-input popover-menu__trigger" data-reminder-offsets id="ics-rule-reminders" popovertarget="rule-reminder-menu-1" title="Zugewiesene erinnern: Keine Erinnerung" type="button">
+                                  <i aria-hidden="true" class="assignee-menu__glyph icon-sm" data-lucide="bell">
+                                  </i>
+                                  <span class="assignee-menu__text">
+                                    Keine Erinnerung
+                                  </span>
+                                  <i aria-hidden="true" class="assignee-menu__chevron icon-sm" data-lucide="chevron-down">
+                                  </i>
+                                </button>
+                              </span>
+                            </div>
+                          </div>
                           <div class="settings-setting-row settings-setting-row--switch">
                             <label class="toggle-row toggle-row--switch">
                               <span class="toggle-row__label">
@@ -713,6 +736,71 @@
                             </i>
                             <span>
                               member_read
+                            </span>
+                            <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden popover-menu__item-trail" data-lucide="check">
+                            </i>
+                          </button>
+                        </div>
+                        <div aria-label="Zugewiesene erinnern" class="popover-menu" id="rule-reminder-menu-1" popover role="menu">
+                          <button aria-checked="false" class="popover-menu__item" data-offset-value="0" role="menuitemcheckbox" type="button">
+                            <i aria-hidden="true" class="icon-md" data-lucide="bell">
+                            </i>
+                            <span>
+                              Zum Startzeitpunkt
+                            </span>
+                            <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden popover-menu__item-trail" data-lucide="check">
+                            </i>
+                          </button>
+                          <button aria-checked="false" class="popover-menu__item" data-offset-value="15" role="menuitemcheckbox" type="button">
+                            <i aria-hidden="true" class="icon-md" data-lucide="bell">
+                            </i>
+                            <span>
+                              15 Minuten vorher
+                            </span>
+                            <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden popover-menu__item-trail" data-lucide="check">
+                            </i>
+                          </button>
+                          <button aria-checked="false" class="popover-menu__item" data-offset-value="60" role="menuitemcheckbox" type="button">
+                            <i aria-hidden="true" class="icon-md" data-lucide="bell">
+                            </i>
+                            <span>
+                              1 Stunde vorher
+                            </span>
+                            <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden popover-menu__item-trail" data-lucide="check">
+                            </i>
+                          </button>
+                          <button aria-checked="false" class="popover-menu__item" data-offset-value="1440" role="menuitemcheckbox" type="button">
+                            <i aria-hidden="true" class="icon-md" data-lucide="bell">
+                            </i>
+                            <span>
+                              1 Tag vorher
+                            </span>
+                            <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden popover-menu__item-trail" data-lucide="check">
+                            </i>
+                          </button>
+                          <button aria-checked="false" class="popover-menu__item" data-offset-value="2880" role="menuitemcheckbox" type="button">
+                            <i aria-hidden="true" class="icon-md" data-lucide="bell">
+                            </i>
+                            <span>
+                              2 Tage vorher
+                            </span>
+                            <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden popover-menu__item-trail" data-lucide="check">
+                            </i>
+                          </button>
+                          <button aria-checked="false" class="popover-menu__item" data-offset-value="10080" role="menuitemcheckbox" type="button">
+                            <i aria-hidden="true" class="icon-md" data-lucide="bell">
+                            </i>
+                            <span>
+                              1 Woche vorher
+                            </span>
+                            <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden popover-menu__item-trail" data-lucide="check">
+                            </i>
+                          </button>
+                          <button aria-checked="false" class="popover-menu__item" data-offset-value="20160" role="menuitemcheckbox" type="button">
+                            <i aria-hidden="true" class="icon-md" data-lucide="bell">
+                            </i>
+                            <span>
+                              2 Wochen vorher
                             </span>
                             <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden popover-menu__item-trail" data-lucide="check">
                             </i>

@@ -1310,7 +1310,8 @@
         "localCalendarNew": "Novo calendário",
         "manageSubscriptionsLink": "Assinaturas e sincronização",
         "cancelled": "Cancelado",
-        "errorSeriesChanged": "A série acabou de ser alterada em outro lugar. Salve novamente."
+        "errorSeriesChanged": "A série acabou de ser alterada em outro lugar. Salve novamente.",
+        "ruleReminderLabel": "Regra do calendário"
     },
     "noteCategories": {
         "categories": "Categorias",
@@ -3283,7 +3284,14 @@
             "backfillDescriptionMore": "Eventos que já estão atribuídos a alguém não mudam.",
             "defaultAssignees": "Atribuição padrão",
             "defaultAssigneesHint": "Eventos recém-sincronizados são atribuídos automaticamente a estas pessoas. A primeira define a cor.",
-            "defaultAssigneesRoutingHint": "Atribuição padrão: eventos de um calendário recebem as pessoas escolhidas nele, e um novo evento atribuído exatamente a essas pessoas é criado nesse calendário. Vale para calendários Google e CalDAV, não para Apple ou Outlook."
+            "defaultAssigneesRoutingHint": "Atribuição padrão: eventos de um calendário recebem as pessoas escolhidas nele, e um novo evento atribuído exatamente a essas pessoas é criado nesse calendário. Vale para calendários Google e CalDAV, não para Apple ou Outlook.",
+            "ruleReminders": "Lembrar as pessoas atribuídas",
+            "ruleRemindersHint": "Apenas as pessoas atribuídas são lembradas. Eventos sem atribuição não recebem lembrete.",
+            "ruleRemindersNone": "Sem lembrete",
+            "ruleRemindersMax": "No máximo {{max}} lembretes por calendário.",
+            "ruleRemindersMuteTitle": "Lembretes de calendários sincronizados",
+            "ruleRemindersMuteDescription": "Silenciar regras automáticas de lembrete para calendários sincronizados específicos.",
+            "ruleRemindersMuteLabel": "Sem lembretes automáticos deste calendário"
         },
         "calendarAssignMeLabel": "Atribuir novos eventos a mim",
         "calendarDefaultRemindersLabel": "Lembretes padrão",

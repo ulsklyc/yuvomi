@@ -1310,7 +1310,8 @@
         "localCalendarNew": "新增行事曆",
         "manageSubscriptionsLink": "訂閱與同步",
         "cancelled": "已取消",
-        "errorSeriesChanged": "此系列剛在其他地方被變更。請再儲存一次。"
+        "errorSeriesChanged": "此系列剛在其他地方被變更。請再儲存一次。",
+        "ruleReminderLabel": "行事曆規則"
     },
     "noteCategories": {
         "categories": "分類",
@@ -3284,7 +3285,14 @@
             "backfillDescriptionMore": "未分配的日程會直接套用預設分配。仍帶有其他日曆預設分配的日程會逐筆列出，供你選擇。其他任何分配保持不變。",
             "defaultAssignees": "預設分配",
             "defaultAssigneesHint": "新同步的活動會自動分配給這些人。第一位決定顏色。",
-            "defaultAssigneesRoutingHint": "預設分配：日曆中的活動會分配給在那裡選擇的人，而恰好分配給這些人的新活動會建立在該日曆中。適用於 Google 和 CalDAV 日曆，不適用於 Apple 或 Outlook。"
+            "defaultAssigneesRoutingHint": "預設分配：日曆中的活動會分配給在那裡選擇的人，而恰好分配給這些人的新活動會建立在該日曆中。適用於 Google 和 CalDAV 日曆，不適用於 Apple 或 Outlook。",
+            "ruleReminders": "提醒已指派成員",
+            "ruleRemindersHint": "僅提醒已指派的成員。未指派的行程不會收到規則提醒。",
+            "ruleRemindersNone": "不提醒",
+            "ruleRemindersMax": "每個行事曆最多可設定 {{max}} 個提醒。",
+            "ruleRemindersMuteTitle": "同步行事曆提醒",
+            "ruleRemindersMuteDescription": "為個別同步行事曆靜音自動提醒規則。",
+            "ruleRemindersMuteLabel": "不接收此行事曆的規則提醒"
         },
         "calendarAssignMeLabel": "將新事件分配給我",
         "calendarDefaultRemindersLabel": "預設提醒",

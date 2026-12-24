@@ -24,6 +24,7 @@ import { safeRequest } from '../utils/http.js';
 import { followInboundStartChange } from './calendar-occurrence-overrides.js';
 import { storeImportedExceptions } from './imported-occurrence-key.js';
 import { isValidTimeZone } from '../utils/timezone.js';
+import { parseRuleOffsets, syncAllEventRuleReminders } from './event-rule-reminders.js';
 
 const log = createLogger('ICS');
 
@@ -349,6 +350,12 @@ async function syncOne(database, sub, { rethrowFetch = false } = {}) {
         .run(new Date().toISOString(), newEtag, newLastModified, sub.id);
     });
 
+    try {
+      syncAllEventRuleReminders(database, new Date());
+    } catch (err) {
+      log.error(`Event rule reminder sync after subscription ${/** @type {any} */ (sub).id} failed:`, err instanceof Error ? err.message : err);
+    }
+
     // Ein Lauf, der nichts verändert hat, gehört nicht ins Standard-Log: er
     // wiederholt sich bei jedem Scheduler-Tick.
     const summary = `Subscription ${sub.id} (${sub.name}): ${flatEvents.length} events seen, ${changedEvents} changed.`;
@@ -393,7 +400,7 @@ async function syncUntracked(database, subscriptionId, { rethrowFetch = false } 
  */
 /** @param {Connection} database */
 function withAssignees(database, sub, ids = readDefaultAssignees(database, 'subscription', sub.id)) {
-  return { ...sub, ...assigneeFields(ids) };
+  return { ...sub, ...assigneeFields(ids), reminder_offsets: parseRuleOffsets(sub.reminder_offsets) };
 }
 
 /**
@@ -650,17 +657,17 @@ async function importToLocal(database, userId, { ics, url, color, localCalendarI
   return { imported, skipped, assigned, total };
 }
 
-/** @param {Connection} database */
-async function create(database, userId, { name, url, color, shared, default_assignee_user_ids = [] }) {
+/** @param {Connection} database @param {any} userId @param {{ name: any, url: any, color: any, shared: any, default_assignee_user_ids?: any[], reminder_offsets_json?: string | null }} opts */
+async function create(database, userId, { name, url, color, shared, default_assignee_user_ids = [], reminder_offsets_json = null }) {
   const normalizedUrl = normalizeUrl(url);
   await checkSSRF(normalizedUrl);
   // Die Zuweisung steht VOR dem ersten syncOne() in der Zeile - danach gesetzt
   // hätte sie die eben eingelesenen Termine nicht mehr erreicht (#730).
   const subId = withTx(database, () => {
     const id = Number(database.prepare(
-      `INSERT INTO ics_subscriptions (name,url,color,shared,created_by)
-       VALUES (?,?,?,?,?)`
-    ).run(name, normalizedUrl, color, shared ? 1 : 0, userId).lastInsertRowid);
+      `INSERT INTO ics_subscriptions (name,url,color,shared,created_by,reminder_offsets)
+       VALUES (?,?,?,?,?,?)`
+    ).run(name, normalizedUrl, color, shared ? 1 : 0, userId, reminder_offsets_json).lastInsertRowid);
     writeDefaultAssignees(database, 'subscription', id, default_assignee_user_ids);
     return id;
   });
@@ -684,10 +691,21 @@ function update(database, userId, subId, fields, isAdmin) {
   withTx(database, () => {
     database.prepare(`UPDATE ics_subscriptions SET name = ?, color = ?, shared = ? WHERE id = ?`)
       .run(name, color, shared, subId);
+    if (fields.reminder_offsets_json !== undefined) {
+      database.prepare(`UPDATE ics_subscriptions SET reminder_offsets = ? WHERE id = ?`)
+        .run(fields.reminder_offsets_json, subId);
+    }
     if (fields.default_assignee_user_ids !== undefined) {
       writeDefaultAssignees(database, 'subscription', subId, fields.default_assignee_user_ids);
     }
   });
+  if (fields.reminder_offsets_json !== undefined) {
+    try {
+      syncAllEventRuleReminders(database, new Date());
+    } catch (err) {
+      log.error(`Event rule reminder sync after updating subscription ${subId} failed:`, err instanceof Error ? err.message : err);
+    }
+  }
   return withAssignees(database, database.prepare('SELECT * FROM ics_subscriptions WHERE id = ?').get(subId));
 }
 

@@ -1310,7 +1310,8 @@
         "localCalendarNew": "Lịch mới",
         "manageSubscriptionsLink": "Đăng ký và đồng bộ",
         "cancelled": "Đã hủy",
-        "errorSeriesChanged": "Chuỗi sự kiện vừa được thay đổi ở nơi khác. Vui lòng lưu lại."
+        "errorSeriesChanged": "Chuỗi sự kiện vừa được thay đổi ở nơi khác. Vui lòng lưu lại.",
+        "ruleReminderLabel": "Quy tắc lịch"
     },
     "noteCategories": {
         "categories": "Danh mục",
@@ -3284,7 +3285,14 @@
             "backfillDescriptionMore": "Các lịch hẹn chưa có người được giao sẽ nhận trực tiếp. Các lịch hẹn vẫn mang người được giao mặc định của lịch khác được liệt kê từng mục để bạn chọn. Mọi việc giao khác sẽ giữ nguyên.",
             "defaultAssignees": "Người được giao mặc định",
             "defaultAssigneesHint": "Sự kiện mới đồng bộ được tự động giao cho những người này. Người đầu tiên quyết định màu.",
-            "defaultAssigneesRoutingHint": "Người được giao mặc định: sự kiện từ một lịch nhận những người đã chọn ở đó, và sự kiện mới được giao đúng cho những người này sẽ được tạo trong lịch đó. Áp dụng cho lịch Google và CalDAV, không áp dụng cho Apple hay Outlook."
+            "defaultAssigneesRoutingHint": "Người được giao mặc định: sự kiện từ một lịch nhận những người đã chọn ở đó, và sự kiện mới được giao đúng cho những người này sẽ được tạo trong lịch đó. Áp dụng cho lịch Google và CalDAV, không áp dụng cho Apple hay Outlook.",
+            "ruleReminders": "Nhắc người được giao",
+            "ruleRemindersHint": "Chỉ người được giao mới nhận lời nhắc. Sự kiện chưa giao sẽ không có lời nhắc.",
+            "ruleRemindersNone": "Không nhắc",
+            "ruleRemindersMax": "Tối đa {{max}} lời nhắc cho mỗi lịch.",
+            "ruleRemindersMuteTitle": "Lời nhắc lịch đã đồng bộ",
+            "ruleRemindersMuteDescription": "Tắt quy tắc nhắc tự động cho từng lịch đã đồng bộ.",
+            "ruleRemindersMuteLabel": "Không nhận lời nhắc tự động từ lịch này"
         },
         "calendarAssignMeLabel": "Giao sự kiện mới cho tôi",
         "calendarDefaultRemindersLabel": "Nhắc nhở mặc định",

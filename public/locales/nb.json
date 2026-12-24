@@ -1310,7 +1310,8 @@
         "localCalendarNew": "Ny kalender",
         "manageSubscriptionsLink": "Abonnementer og synkronisering",
         "cancelled": "Avlyst",
-        "errorSeriesChanged": "Serien ble nettopp endret et annet sted. Lagre på nytt."
+        "errorSeriesChanged": "Serien ble nettopp endret et annet sted. Lagre på nytt.",
+        "ruleReminderLabel": "Kalenderregel"
     },
     "noteCategories": {
         "categories": "Kategorier",
@@ -3321,7 +3322,14 @@
             "backfillDescriptionMore": "Utildelte avtaler får den direkte. Avtaler som fortsatt har standardansvarlig fra en annen kalender, blir listet opp én etter én slik at du kan velge. Alle andre tildelinger forblir som de er.",
             "defaultAssignees": "Standardansvarlige",
             "defaultAssigneesHint": "Nylig synkroniserte hendelser tildeles automatisk disse personene. Den første bestemmer fargen.",
-            "defaultAssigneesRoutingHint": "Standardansvarlige: hendelser fra en kalender får personene som er valgt der, og en ny hendelse tildelt nøyaktig disse personene opprettes i den kalenderen. Dette gjelder Google- og CalDAV-kalendere, ikke Apple eller Outlook."
+            "defaultAssigneesRoutingHint": "Standardansvarlige: hendelser fra en kalender får personene som er valgt der, og en ny hendelse tildelt nøyaktig disse personene opprettes i den kalenderen. Dette gjelder Google- og CalDAV-kalendere, ikke Apple eller Outlook.",
+            "ruleReminders": "Minn på tildelte personer",
+            "ruleRemindersHint": "Bare tildelte personer får påminnelse. Hendelser uten tildeling får ingen påminnelse.",
+            "ruleRemindersNone": "Ingen påminnelse",
+            "ruleRemindersMax": "Maks {{max}} påminnelser per kalender.",
+            "ruleRemindersMuteTitle": "Påminnelser for synkroniserte kalendere",
+            "ruleRemindersMuteDescription": "Demp automatiske påminnelsesregler for enkelte synkroniserte kalendere.",
+            "ruleRemindersMuteLabel": "Ingen automatiske påminnelser fra denne kalenderen"
         },
         "calendarAssignMeLabel": "Tildel nye hendelser til meg",
         "calendarDefaultRemindersLabel": "Standardpåminnelser",

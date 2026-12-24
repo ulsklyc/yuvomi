@@ -1328,7 +1328,8 @@
         "localCalendarNew": "Bagong kalendaryo",
         "manageSubscriptionsLink": "Mga subscription at sync",
         "cancelled": "Kinansela",
-        "errorSeriesChanged": "Kababago lang ng serye sa ibang lugar. Pakisave muli."
+        "errorSeriesChanged": "Kababago lang ng serye sa ibang lugar. Pakisave muli.",
+        "ruleReminderLabel": "Panuntunan ng kalendaryo"
     },
     "noteCategories": {
         "categories": "Mga kategorya",
@@ -3339,7 +3340,14 @@
             "backfillDescriptionMore": "Direktang matatanggap ito ng mga appointment na walang naaatasan. Ang mga appointment na dala pa rin ang default na naaatasan ng ibang kalendaryo ay ipinapakita nang isa-isa para mapili mo. Hindi binabago ang anumang ibang pag-aatas.",
             "defaultAssignees": "Mga default na naaatasan",
             "defaultAssigneesHint": "Awtomatikong iaatas sa mga taong ito ang mga bagong na-sync na kaganapan. Ang una ang nagtatakda ng kulay.",
-            "defaultAssigneesRoutingHint": "Mga default na naaatasan: nakukuha ng mga kaganapan mula sa isang kalendaryo ang mga taong pinili roon, at ang bagong kaganapang iniatas sa eksaktong mga taong ito ay nililikha sa kalendaryong iyon. Para ito sa mga kalendaryong Google at CalDAV, hindi sa Apple o Outlook."
+            "defaultAssigneesRoutingHint": "Mga default na naaatasan: nakukuha ng mga kaganapan mula sa isang kalendaryo ang mga taong pinili roon, at ang bagong kaganapang iniatas sa eksaktong mga taong ito ay nililikha sa kalendaryong iyon. Para ito sa mga kalendaryong Google at CalDAV, hindi sa Apple o Outlook.",
+            "ruleReminders": "Paalalahanan ang mga itinalagang tao",
+            "ruleRemindersHint": "Ang mga itinalagang tao lang ang pinaaalalahanan. Walang paalala para sa mga kaganapang walang itinalaga.",
+            "ruleRemindersNone": "Walang paalala",
+            "ruleRemindersMax": "Hanggang {{max}} paalala bawat kalendaryo.",
+            "ruleRemindersMuteTitle": "Mga paalala ng naka-sync na kalendaryo",
+            "ruleRemindersMuteDescription": "I-mute ang mga awtomatikong panuntunan ng paalala para sa bawat naka-sync na kalendaryo.",
+            "ruleRemindersMuteLabel": "Walang awtomatikong paalala mula sa kalendaryong ito"
         },
         "calendarAssignMeLabel": "Iatas sa akin ang mga bagong kaganapan",
         "calendarDefaultRemindersLabel": "Mga default na paalala",

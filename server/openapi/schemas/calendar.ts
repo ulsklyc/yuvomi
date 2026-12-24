@@ -6,7 +6,8 @@
  */
 import { MAX_BACKFILL_MOVES, MAX_MEMBER_IDS, MAX_ORDER_ROWS } from '../array-limits.js';
 import {
-  CALENDAR_NAME_MAX, EXTERNAL_CALENDAR_SOURCES, ICS_SUBSCRIPTION_NAME_MAX, REMINDER_LIST_TARGETS,
+  CALENDAR_NAME_MAX, EXTERNAL_CALENDAR_SOURCES, ICS_SUBSCRIPTION_NAME_MAX, MAX_REMINDER_OFFSETS,
+  REMINDER_LIST_TARGETS, REMINDER_RULE_OFFSETS,
 } from '../../services/calendar-fields.js';
 import {
   calendarOccurrenceProperties, calendarOccurrenceMutationProperties, calendarProviderTargetProperties,
@@ -97,6 +98,12 @@ export const calendarSchemas = {
       shared: { type: 'boolean', description: 'Visible to the whole household; otherwise only to its creator. Default false.' },
       default_assignee_user_ids: { type: 'array', maxItems: MAX_MEMBER_IDS, items: { type: 'integer', minimum: 1 } },
       default_assignee_user_id: { type: ['integer', 'null'], minimum: 1 },
+      reminder_offsets: {
+        type: ['array', 'null'],
+        maxItems: MAX_REMINDER_OFFSETS,
+        items: { type: 'integer', enum: [...REMINDER_RULE_OFFSETS] },
+        description: 'Optional lead times in minutes before event start for assigned members (null or [] clears).',
+      },
     },
   },
   IcsSubscriptionUpdateInput: {
@@ -108,6 +115,12 @@ export const calendarSchemas = {
       shared: { type: 'boolean' },
       default_assignee_user_ids: { type: 'array', maxItems: MAX_MEMBER_IDS, items: { type: 'integer', minimum: 1 } },
       default_assignee_user_id: { type: ['integer', 'null'], minimum: 1 },
+      reminder_offsets: {
+        type: ['array', 'null'],
+        maxItems: MAX_REMINDER_OFFSETS,
+        items: { type: 'integer', enum: [...REMINDER_RULE_OFFSETS] },
+        description: 'Optional lead times in minutes before event start for assigned members (null or [] clears).',
+      },
     },
   },
   CalendarFeedOptionsInput: {
@@ -148,13 +161,20 @@ export const calendarSchemas = {
     anyOf: [
       { properties: { default_assignee_user_ids: { type: 'array', maxItems: MAX_MEMBER_IDS } }, required: ['default_assignee_user_ids'] },
       { properties: { default_assignee_user_id: { type: ['integer', 'null'] } }, required: ['default_assignee_user_id'] },
+      { properties: { reminder_offsets: { type: ['array', 'null'], maxItems: MAX_REMINDER_OFFSETS } }, required: ['reminder_offsets'] },
     ],
-    description: 'The calendar by provider and its id there, and its default assignees: `default_assignee_user_ids` replaces the set, the earlier form `default_assignee_user_id` sets it to one person or none. One of the two is required; `[]` or `null` clears the set. An `external_id` that is blank after trimming answers 400 from the route; a calendar that is neither synced nor offered by its account answers 404.',
+    description: 'The calendar by provider and its id there, plus default assignees and/or reminder rule offsets. Each field is optional as long as at least one of the three is sent; omitting a field leaves it unchanged (#1408). `[]` or `null` clears the respective setting. An `external_id` that is blank after trimming answers 400 from the route; a calendar that is neither synced nor offered by its account answers 404.',
     properties: {
       source: { type: 'string', enum: [...EXTERNAL_CALENDAR_SOURCES] },
       external_id: { type: 'string', description: 'Google calendar id, CalDAV calendar URL or Apple calendar id.' },
       default_assignee_user_ids: { type: 'array', maxItems: MAX_MEMBER_IDS, items: { type: 'integer', minimum: 1 } },
       default_assignee_user_id: { type: ['integer', 'null'], minimum: 1 },
+      reminder_offsets: {
+        type: ['array', 'null'],
+        maxItems: MAX_REMINDER_OFFSETS,
+        items: { type: 'integer', enum: [...REMINDER_RULE_OFFSETS] },
+        description: 'Lead times in minutes before event start for assigned members (null or [] clears).',
+      },
     },
   },
   DefaultAssigneeBackfillInput: {

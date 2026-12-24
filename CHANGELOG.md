@@ -8,6 +8,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Synced calendars can define reminder rules for assigned people** (#1408). Google, CalDAV,
+  iCloud and ICS calendars carry optional `reminder_offsets` (from the existing lead-time list,
+  up to 5 per calendar). A reconciler creates and maintains `event_rule` reminders inside a
+  21-day rolling window for single and recurring occurrences, targeting only assigned members who
+  can see the event and have calendar access. Past instants are skipped, dismissed reminders stay
+  dismissed, unassigned members lose pending rows, and moved occurrences re-arm only when the new
+  instant differs and is still in the future. Members can mute rule reminders per calendar under
+  Settings > Personal > Notifications (`calendar_rule_reminders_disabled`). Adds migration `0301`
+  (note: collides with PR #3655; whichever merges second must renumber).
 - **An imported birthday now follows the date on its contact** (#2124). Change the date in
   Contacts, or let CardDAV write one, and the birthday, its calendar entry and its reminder move
   with it. It stops once you change the date in Birthdays; changes never flow back to the contact.

@@ -24,6 +24,7 @@ import { authoredAfterInbound } from '../outbound-dtstart.js';
 import { icsReading, isEcho } from '../outbound-echo.js';
 import { followInboundStartChange } from '../calendar-occurrence-overrides.js';
 import { storeImportedExceptions } from '../imported-occurrence-key.js';
+import { syncAllEventRuleReminders } from '../event-rule-reminders.js';
 import { parseICS, normalizeRecurrenceOverrides, providerStatusOf } from '../ics-parser.js';
 import { uploadedRowRule, legacyHealState } from './legacy.js';
 import {
@@ -128,6 +129,12 @@ async function runSync(conn, { createClient } = {}) {
     + `${totalSyncedEvents} events seen, ${totalChangedEvents} changed.`;
   if (totalChangedEvents > 0) log.info(summary);
   else log.debug(summary);
+
+  try {
+    syncAllEventRuleReminders(conn, new Date());
+  } catch (err) {
+    log.error('Event rule reminder sync after CalDAV sync failed:', err instanceof Error ? err.message : err);
+  }
 
   return { success: true, syncedAccounts: successfulAccounts, syncedEvents: totalSyncedEvents };
 }

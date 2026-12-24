@@ -1310,7 +1310,8 @@
         "localCalendarNew": "Yeni takvim",
         "manageSubscriptionsLink": "Abonelikler ve eşitleme",
         "cancelled": "İptal edildi",
-        "errorSeriesChanged": "Seri az önce başka bir yerde değiştirildi. Lütfen yeniden kaydedin."
+        "errorSeriesChanged": "Seri az önce başka bir yerde değiştirildi. Lütfen yeniden kaydedin.",
+        "ruleReminderLabel": "Takvim kuralı"
     },
     "noteCategories": {
         "categories": "Kategoriler",
@@ -3284,7 +3285,14 @@
             "backfillDescriptionMore": "Atanmamış randevular onu doğrudan alır. Hâlâ başka bir takvimin varsayılan atamasını taşıyan randevular seçmeniz için tek tek listelenir. Diğer tüm atamalar değişmez.",
             "defaultAssignees": "Varsayılan atama",
             "defaultAssigneesHint": "Yeni eşitlenen etkinlikler otomatik olarak bu kişilere atanır. İlk kişi rengi belirler.",
-            "defaultAssigneesRoutingHint": "Varsayılan atama: bir takvimdeki etkinlikler orada seçilen kişileri alır ve tam olarak bu kişilere atanan yeni bir etkinlik o takvimde oluşturulur. Bu, Google ve CalDAV takvimleri için geçerlidir; Apple veya Outlook için değil."
+            "defaultAssigneesRoutingHint": "Varsayılan atama: bir takvimdeki etkinlikler orada seçilen kişileri alır ve tam olarak bu kişilere atanan yeni bir etkinlik o takvimde oluşturulur. Bu, Google ve CalDAV takvimleri için geçerlidir; Apple veya Outlook için değil.",
+            "ruleReminders": "Atanan kişilere hatırlat",
+            "ruleRemindersHint": "Yalnızca atanan kişiler hatırlatılır. Atanmamış etkinlikler için hatırlatıcı oluşturulmaz.",
+            "ruleRemindersNone": "Hatırlatıcı yok",
+            "ruleRemindersMax": "Takvim başına en fazla {{max}} hatırlatıcı.",
+            "ruleRemindersMuteTitle": "Senkronize takvim hatırlatıcıları",
+            "ruleRemindersMuteDescription": "Belirli senkronize takvimler için otomatik hatırlatıcı kurallarını sessize alın.",
+            "ruleRemindersMuteLabel": "Bu takvimden otomatik hatırlatıcı alma"
         },
         "calendarAssignMeLabel": "Yeni etkinlikleri bana ata",
         "calendarDefaultRemindersLabel": "Varsayılan hatırlatıcılar",

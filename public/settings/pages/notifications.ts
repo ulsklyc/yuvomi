@@ -11,6 +11,9 @@ import { errorSentence } from '/utils/friendly-error.ts';
 import { emptyStateHTML } from '/utils/empty-state.ts';
 import { getPwaInstallState } from '/utils/pwa-install.ts';
 import { settingSwitchRowTemplate } from '/settings/components.ts';
+import { getPreferences, savePreferences } from '/settings/preferences-cache.ts';
+import { formatRuleOffsets } from '/settings/rule-reminder-menu.ts';
+import { showToast } from '/utils/toast-show.ts';
 import { toggleRowHtml } from '/components/toggle-row.ts';
 import type { SettingsRenderParams, SettingsUser } from '/settings/registry.ts';
 
@@ -152,6 +155,7 @@ function renderPage(container: HTMLElement, user: SettingsUser | null | undefine
         </div>
       </div>
     </section>
+    <section class="settings-section" id="calendar-rule-reminders-section" hidden></section>
     <section class="settings-section" id="notification-channels-section"></section>
   `);
   renderChannelShell(container, user);
@@ -546,6 +550,7 @@ export async function render(container: HTMLElement, { user }: SettingsRenderPar
         if (container.isConnected) applyAvailability(await pushStatus());
       }).catch(() => {});
     }
+    void renderCalendarRuleRemindersSection(container);
 
     toggle.addEventListener('change', async () => {
       toggle.disabled = true;
@@ -607,5 +612,73 @@ export async function render(container: HTMLElement, { user }: SettingsRenderPar
   } catch (error) {
     container.replaceChildren();
     throw error;
+  }
+}
+
+type RuleReminderCalendarItem = {
+  key: string;
+  source: string;
+  name: string;
+  color: string | null;
+  reminderOffsets: number[];
+};
+
+async function renderCalendarRuleRemindersSection(container: HTMLElement) {
+  const section = container.querySelector<HTMLElement>('#calendar-rule-reminders-section');
+  if (!section) return;
+  try {
+    const [calRes, prefs] = await Promise.all([
+      api.get('/calendar/rule-reminder-calendars'),
+      getPreferences(),
+    ]);
+    if (!container.isConnected) return;
+    const calendars: RuleReminderCalendarItem[] = Array.isArray(calRes?.data) ? calRes.data : [];
+    if (!calendars.length) {
+      section.hidden = true;
+      return;
+    }
+    const disabled = new Set(Array.isArray(prefs.calendar_rule_reminders_disabled) ? prefs.calendar_rule_reminders_disabled : []);
+    section.hidden = false;
+    draw(section, html`
+      <h2 class="settings-section__title">${t('settings.sync.ruleRemindersMuteTitle')}</h2>
+      <p class="form-hint">${t('settings.sync.ruleRemindersMuteDescription')}</p>
+      <div class="row-carrier settings-group">
+        ${calendars.map((cal) => {
+          const isMuted = disabled.has(cal.key);
+          const ruleSummary = formatRuleOffsets(cal.reminderOffsets || []);
+          return settingSwitchRowTemplate({
+            label: cal.name,
+            description: `${t('settings.sync.ruleRemindersMuteLabel')} (${ruleSummary})`,
+            checked: isMuted,
+            attrs: { 'data-rule-calendar-key': cal.key },
+          });
+        })}
+      </div>
+    `);
+    section.querySelectorAll<HTMLInputElement>('[data-rule-calendar-key]').forEach((input) => {
+      input.addEventListener('change', async () => {
+        const key = input.dataset.ruleCalendarKey!;
+        const checked = input.checked;
+        const previous = new Set(disabled);
+        if (checked) disabled.add(key);
+        else disabled.delete(key);
+        input.disabled = true;
+        try {
+          await savePreferences({ calendar_rule_reminders_disabled: [...disabled].sort() });
+          const name = calendars.find((cal) => cal.key === key)?.name ?? '';
+          showToast(t('common.savedNamed', { name }), 'success');
+        } catch (err) {
+          disabled.clear();
+          previous.forEach((k) => disabled.add(k));
+          input.checked = !checked;
+          showToast(errorSentence(err), 'danger');
+        } finally {
+          if (input.isConnected) input.disabled = false;
+        }
+      });
+    });
+  } catch {
+    // Non-critical section: keep push & channel settings usable if this fails.
+    section.hidden = true;
   }
 }

@@ -51,6 +51,7 @@ export type Preferences = {
   budget_mode?: string;
   calendar_default_duration?: number;
   calendar_default_reminders?: number[];
+  calendar_rule_reminders_disabled?: string[];
   calendar_default_assign_me?: boolean;
   calendar_default_target?: string;
   health_cycle_enabled?: boolean;

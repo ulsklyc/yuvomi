@@ -1557,7 +1557,8 @@
         "localCalendarNew": "تقويم جديد",
         "manageSubscriptionsLink": "الاشتراكات والمزامنة",
         "cancelled": "أُلغي",
-        "errorSeriesChanged": "تغيّرت السلسلة للتو في مكان آخر. يُرجى الحفظ مرة أخرى."
+        "errorSeriesChanged": "تغيّرت السلسلة للتو في مكان آخر. يُرجى الحفظ مرة أخرى.",
+        "ruleReminderLabel": "قاعدة التقويم"
     },
     "noteCategories": {
         "categories": "الفئات",
@@ -3603,7 +3604,14 @@
             "backfillDescriptionMore": "تحصل المواعيد غير المسندة عليه مباشرة. أما المواعيد التي لا تزال تحمل الإسناد الافتراضي لتقويم آخر فتُعرض واحدًا واحدًا لتختار منها. أي إسناد آخر يبقى دون تغيير.",
             "defaultAssignees": "الإسناد الافتراضي",
             "defaultAssigneesHint": "تُسند الأحداث المتزامنة حديثًا تلقائيًا إلى هؤلاء الأشخاص. أولهم يحدد اللون.",
-            "defaultAssigneesRoutingHint": "الإسناد الافتراضي: تحصل الأحداث من التقويم على الأشخاص المختارين هناك، ويُنشأ الحدث الجديد المسند إلى هؤلاء الأشخاص تمامًا في ذلك التقويم. ينطبق هذا على تقويمات Google وCalDAV، وليس على Apple أو Outlook."
+            "defaultAssigneesRoutingHint": "الإسناد الافتراضي: تحصل الأحداث من التقويم على الأشخاص المختارين هناك، ويُنشأ الحدث الجديد المسند إلى هؤلاء الأشخاص تمامًا في ذلك التقويم. ينطبق هذا على تقويمات Google وCalDAV، وليس على Apple أو Outlook.",
+            "ruleReminders": "تذكير الأشخاص المعينين",
+            "ruleRemindersHint": "يتم تذكير الأشخاص المعينين فقط. الأحداث بدون تعيين لا تتلقى تذكيرا.",
+            "ruleRemindersNone": "بلا تذكير",
+            "ruleRemindersMax": "بحد أقصى {{max}} تذكيرات لكل تقويم.",
+            "ruleRemindersMuteTitle": "تذكيرات التقاويم المتزامنة",
+            "ruleRemindersMuteDescription": "كتم قواعد التذكير التلقائية لتقاويم متزامنة محددة.",
+            "ruleRemindersMuteLabel": "لا توجد تذكيرات تلقائية من هذا التقويم"
         },
         "calendarAssignMeLabel": "إسناد الأحداث الجديدة إليّ",
         "calendarDefaultRemindersLabel": "التذكيرات الافتراضية",

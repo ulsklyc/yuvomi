@@ -33,6 +33,7 @@ import { toggleRowHtml } from '/components/toggle-row.ts';
 import { colorPickerHtml, setColorPickerValue, wireColorPicker } from '/utils/color-picker.ts';
 import { USER_COLOR_DEFAULT } from '/utils/color.ts';
 import { assigneeIdsOf, buildAssigneeMenu } from '/settings/assignee-menu.ts';
+import { buildRuleReminderMenu, ruleReminderOffsetsOf } from '/settings/rule-reminder-menu.ts';
 import { loadErrorSentence, errorSentence, isAlreadyDeleted } from '/utils/friendly-error.ts';
 import { showToast } from '/utils/toast-show.ts';
 import type { SettingsRenderParams, SettingsUser } from '/settings/registry.ts';
@@ -46,6 +47,7 @@ type CalendarSubscription = {
   last_sync?: string | null;
   default_assignee_user_ids?: Array<number | string> | null;
   default_assignee_user_id?: number | string | null;
+  reminder_offsets?: Array<number | string> | null;
 };
 
 type CalendarOption = { id: number; color?: string | null };
@@ -91,6 +93,11 @@ function renderPage(container: HTMLElement) {
                 label: t('settings.sync.defaultAssignees'), labelFor: 'ics-assignee',
                 description: t('settings.sync.defaultAssigneesHint'), descriptionId: 'ics-assignee-hint',
                 control: html`<span data-assignee-slot="ics-assignee"></span>`,
+              })}
+              ${settingRowTemplate({
+                label: t('settings.sync.ruleReminders'), labelFor: 'ics-rule-reminders',
+                description: t('settings.sync.ruleRemindersHint'), descriptionId: 'ics-rule-reminders-hint',
+                control: html`<span data-rule-reminder-slot="ics-rule-reminders"></span>`,
               })}
               ${settingSwitchRowTemplate({
                 label: t('settings.ics.form.shared'),
@@ -269,6 +276,11 @@ function openIcsEditModal(container: HTMLElement, sub: CalendarSubscription, sub
             description: t('settings.sync.defaultAssigneesHint'), descriptionId: 'ics-edit-assignee-hint',
             control: html`<span data-assignee-slot="ics-edit-assignee"></span>`,
           }),
+          formRowTemplate({
+            label: t('settings.sync.ruleReminders'), labelFor: 'ics-edit-rule-reminders',
+            description: t('settings.sync.ruleRemindersHint'), descriptionId: 'ics-edit-rule-reminders-hint',
+            control: html`<span data-rule-reminder-slot="ics-edit-rule-reminders"></span>`,
+          }),
         ]}</div>
         <div id="ics-edit-error" class="form-error" role="alert" hidden></div>
         <div class="modal-panel__footer modal-panel__footer--plain">
@@ -281,7 +293,9 @@ function openIcsEditModal(container: HTMLElement, sub: CalendarSubscription, sub
       wireColorPicker(panel);
       // Die Personen laden im Knopf nach - der Dialog oeffnet sofort.
       const storedAssignees = storedAssigneeIds(sub);
+      const storedOffsets = storedRuleOffsets(sub);
       mountAssigneeField(panel.querySelector('#ics-edit-form'), 'ics-edit-assignee', storedAssignees);
+      mountRuleReminderField(panel.querySelector('#ics-edit-form'), 'ics-edit-rule-reminders', storedOffsets);
       panel.querySelector('#ics-edit-cancel')?.addEventListener('click', () => closeModal());
       panel.querySelector('#ics-edit-form')?.addEventListener('submit', async (e: SubmitEvent) => {
         e.preventDefault();
@@ -294,13 +308,14 @@ function openIcsEditModal(container: HTMLElement, sub: CalendarSubscription, sub
         // A boolean, as the document types it (#2810): 0/1 is a 400 since then.
         const shared = panel.querySelector('#ics-edit-shared').checked;
         const assignee = assigneePatch(panel.querySelector('#ics-edit-assignee'), storedAssignees);
+        const ruleReminders = ruleReminderPatch(panel.querySelector('#ics-edit-rule-reminders'), storedOffsets);
         errEl.hidden = true;
         // Geschlossen wird nur dieser Dialog, nicht einer, der waehrend der
         // Anfrage aufgegangen ist (#1997).
         const modalContext = captureModalContext();
         submitBtn.disabled = true;
         try {
-          const res = await api.patch(`/calendar/subscriptions/${sub.id}`, { name, color, shared, ...assignee });
+          const res = await api.patch(`/calendar/subscriptions/${sub.id}`, { name, color, shared, ...assignee, ...ruleReminders });
           const idx = subs.findIndex((s) => s.id === sub.id);
           if (idx >= 0) subs[idx] = res.data;
           renderIcsList(container, subs, user);
@@ -328,7 +343,10 @@ function bindIcsEvents(container: HTMLElement, subs: CalendarSubscription[], use
   // Das Feld der Personen entsteht beim Aufklappen, jedes Mal leer: das
   // Formular steht dauerhaft im DOM, und `reset()` kennt den Knopf nicht. Die
   // Mitgliederliste haelt family-users.js ohnehin einmal je Seitenaufruf.
-  const fillAssignees = () => mountAssigneeField(addForm, 'ics-assignee', []);
+  const fillAssignees = () => {
+    mountAssigneeField(addForm, 'ics-assignee', []);
+    mountRuleReminderField(addForm, 'ics-rule-reminders', []);
+  };
 
   addBtn?.addEventListener('click', () => {
     formWrapper.hidden = false;
@@ -352,11 +370,12 @@ function bindIcsEvents(container: HTMLElement, subs: CalendarSubscription[], use
     const color = container.querySelector<HTMLInputElement>('#ics-color')!.value;
     const shared = container.querySelector<HTMLInputElement>('#ics-shared')!.checked;
     const default_assignee_user_ids = assigneeIdsOf(container.querySelector<HTMLElement>('#ics-assignee'));
+    const reminder_offsets = ruleReminderOffsetsOf(container.querySelector<HTMLElement>('#ics-rule-reminders'));
 
     submitBtn.disabled = true;
     try {
       const res = await api.post('/calendar/subscriptions', {
-        url, name, color, shared, default_assignee_user_ids,
+        url, name, color, shared, default_assignee_user_ids, reminder_offsets,
       });
       subs.push(res.data);
       renderIcsList(container, subs, user);
@@ -515,6 +534,27 @@ function bindCalendarImport(container: HTMLElement, calendars: LocalCalendar[] =
 function storedAssigneeIds(sub: { default_assignee_user_ids?: Array<number | string> | null; default_assignee_user_id?: number | string | null } | null | undefined) {
   if (Array.isArray(sub?.default_assignee_user_ids)) return sub!.default_assignee_user_ids!.map(Number);
   return sub?.default_assignee_user_id != null ? [Number(sub!.default_assignee_user_id!)] : [];
+}
+
+function storedRuleOffsets(sub: { reminder_offsets?: Array<number | string> | null } | null | undefined): number[] {
+  if (!Array.isArray(sub?.reminder_offsets)) return [];
+  return [...new Set(sub.reminder_offsets.map(Number).filter((n) => Number.isInteger(n) && n >= 0))].sort((a, b) => a - b);
+}
+
+function mountRuleReminderField(form: HTMLFormElement, id: string, currentOffsets: number[]) {
+  const slot = form?.querySelector(`[data-rule-reminder-slot="${id}"]`);
+  if (!slot) return;
+  const old = slot.querySelector('.assignee-menu__trigger');
+  if (old) document.getElementById(old.getAttribute('popovertarget')!)?.remove();
+  const trigger = buildRuleReminderMenu({ currentOffsets, host: form, id, triggerClass: 'form-input' });
+  trigger.setAttribute('aria-describedby', `${id}-hint`);
+  slot.replaceChildren(trigger);
+}
+
+function ruleReminderPatch(trigger: { dataset?: { reminderOffsets?: string } } | null, stored: number[]) {
+  const offsets = ruleReminderOffsetsOf(trigger as HTMLElement | null);
+  const same = offsets.length === stored.length && offsets.every((v, i) => v === Number(stored[i]));
+  return same ? {} : { reminder_offsets: offsets };
 }
 
 /**

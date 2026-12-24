@@ -814,6 +814,37 @@ const ENTRIES: readonly Entry[] = [
       return null;
     },
   },
+  // Synced calendars whose rule reminders this member muted (#1408, per user).
+  {
+    field: 'calendar_rule_reminders_disabled',
+    storage: ['calendar_rule_reminders_disabled' + USER],
+    scope: 'personal',
+    write: 'member',
+    read: (ctx) => {
+      const raw = ctx.own('calendar_rule_reminders_disabled');
+      if (!raw) return [];
+      try {
+        const parsed: unknown = JSON.parse(raw);
+        if (!Array.isArray(parsed)) return [];
+        return [...new Set(parsed.filter((v): v is string => typeof v === 'string' && /^(ext|sub):\d+$/.test(v)))].sort();
+      } catch {
+        return [];
+      }
+    },
+    apply(input, ctx) {
+      if (!Array.isArray(input)) return invalid('calendar_rule_reminders_disabled must be an array.');
+      if (input.length > 200) return invalid('calendar_rule_reminders_disabled may hold at most 200 calendars.');
+      const keys: string[] = [];
+      for (const item of input) {
+        if (typeof item !== 'string' || !/^(ext|sub):\d+$/.test(item)) {
+          return invalid('calendar_rule_reminders_disabled entries must be ext:<id> or sub:<id>.');
+        }
+        keys.push(item);
+      }
+      ctx.setOwn('calendar_rule_reminders_disabled', JSON.stringify([...new Set(keys)].sort()));
+      return null;
+    },
+  },
   // Assign new events to me by default (#498, per user). Takes any value: a
   // truthy one stores '1' (held as today's behaviour by test:settings-registry).
   {
@@ -1254,7 +1285,7 @@ const ANSWER_ORDER = [
   'dashboard_follows_default', 'dashboard_widgets_phone', 'dashboard_follows_phone_default',
   'disabled_modules', 'hidden_modules', 'module_order', 'module_colors', 'mobile_nav_order',
   'housekeeping_payment_tasks', 'budget_mode', 'calendar_default_duration',
-  'calendar_default_reminders', 'calendar_default_assign_me', 'calendar_default_target',
+  'calendar_default_reminders', 'calendar_rule_reminders_disabled', 'calendar_default_assign_me', 'calendar_default_target',
   'health_cycle_enabled', 'health_cycle_enabled_user', 'health_cycle_effective',
   'health_prevention_notify_caregivers', 'rewards_require_approval', 'tasks_subtasks_expanded',
   'tasks_show_creator', 'tasks_default_points', 'countdown_grace_days', 'tasks_late_decay_enabled',

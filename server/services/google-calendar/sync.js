@@ -25,6 +25,7 @@ import {
   authorizedCalendar, fetchEventColorMap,
 } from './client.js';
 import { processPendingDeletions, processPendingUpdates, uploadLocalEvents } from './outbound.js';
+import { syncAllEventRuleReminders } from '../event-rule-reminders.js';
 
 /** @typedef {ReturnType<typeof import('../../db.js').get>} Connection */
 
@@ -210,6 +211,11 @@ async function runSync(conn, createCalendar) {
 
   assertCurrent();
   cfgSet(conn, 'google_last_sync', new Date().toISOString());
+  try {
+    syncAllEventRuleReminders(conn, new Date());
+  } catch (err) {
+    log.error('Event rule reminder sync after Google sync failed:', err instanceof Error ? err.message : err);
+  }
 }
 
 /**

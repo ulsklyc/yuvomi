@@ -1310,7 +1310,8 @@
         "localCalendarNew": "Nieuwe agenda",
         "manageSubscriptionsLink": "Abonnementen en synchronisatie",
         "cancelled": "Geannuleerd",
-        "errorSeriesChanged": "De reeks is zojuist elders gewijzigd. Sla opnieuw op."
+        "errorSeriesChanged": "De reeks is zojuist elders gewijzigd. Sla opnieuw op.",
+        "ruleReminderLabel": "Agendaregel"
     },
     "noteCategories": {
         "categories": "Categorieën",
@@ -3284,7 +3285,14 @@
             "backfillDescriptionMore": "Afspraken zonder toewijzing krijgen haar direct. Afspraken die nog de standaardtoewijzing van een andere agenda dragen, staan één voor één ter keuze. Elke andere toewijzing blijft ongewijzigd.",
             "defaultAssignees": "Standaardtoewijzing",
             "defaultAssigneesHint": "Nieuw gesynchroniseerde afspraken worden automatisch aan deze personen toegewezen. De eerste bepaalt de kleur.",
-            "defaultAssigneesRoutingHint": "Standaardtoewijzing: afspraken uit een agenda krijgen de personen die daar gekozen zijn, en een nieuwe afspraak die precies aan deze personen is toegewezen, wordt in die agenda aangemaakt. Dit geldt voor Google- en CalDAV-agenda’s, niet voor Apple of Outlook."
+            "defaultAssigneesRoutingHint": "Standaardtoewijzing: afspraken uit een agenda krijgen de personen die daar gekozen zijn, en een nieuwe afspraak die precies aan deze personen is toegewezen, wordt in die agenda aangemaakt. Dit geldt voor Google- en CalDAV-agenda’s, niet voor Apple of Outlook.",
+            "ruleReminders": "Toegewezen personen herinneren",
+            "ruleRemindersHint": "Alleen toegewezen personen krijgen een herinnering. Afspraken zonder toewijzing krijgen er geen.",
+            "ruleRemindersNone": "Geen herinnering",
+            "ruleRemindersMax": "Maximaal {{max}} herinneringen per agenda.",
+            "ruleRemindersMuteTitle": "Herinneringen voor gesynchroniseerde agenda's",
+            "ruleRemindersMuteDescription": "Automatische herinneringsregels dempen voor afzonderlijke gesynchroniseerde agenda's.",
+            "ruleRemindersMuteLabel": "Geen automatische herinneringen uit deze agenda"
         },
         "calendarAssignMeLabel": "Nieuwe afspraken aan mij toewijzen",
         "calendarDefaultRemindersLabel": "Standaardherinneringen",

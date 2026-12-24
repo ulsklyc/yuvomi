@@ -164,8 +164,9 @@ test('alle Trigger stehen auf der voll migrierten Datenbank', () => {
   // Seit v260 (#1912) dazu die Meldung "Umzug zurueckgenommen": sie geht mit
   // ihrer Momentaufnahme. Seit v292 (#2705) gehen die Erinnerungen einer
   // Aufgabe auch dann, wenn ihr Faelligkeitsdatum geleert wird (Verhalten in
-  // test:tasks-routes).
-  assert.deepEqual(names, ['trg_reminders_events_ad', 'trg_reminders_shopping_move_notices_ad', 'trg_reminders_tasks_ad', 'trg_reminders_tasks_due_cleared']);
+  // test:tasks-routes). Since v301 (#1408) a removed rule anchor takes its
+  // reminder with it (behaviour in test:event-rule-reminders).
+  assert.deepEqual(names, ['trg_reminders_calendar_rule_entries_ad', 'trg_reminders_events_ad', 'trg_reminders_shopping_move_notices_ad', 'trg_reminders_tasks_ad', 'trg_reminders_tasks_due_cleared']);
 });
 
 // --------------------------------------------------------

@@ -2230,6 +2230,10 @@ main#component-root
                           box-sizing: border-box
                           min-width: auto
                           min-height: auto
+              section#calendar-rule-reminders-section.settings-section
+                display: none
+                box-sizing: border-box
+                margin-bottom: 32px
               section#notification-channels-section.settings-section
                 box-sizing: border-box
                 margin-bottom: 24px
