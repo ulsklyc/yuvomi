@@ -294,6 +294,28 @@ test('localEventToGoogle: all-day-Event bleibt ohne timeZone (reines DATE)', () 
   assertEqual(g.start.date, '2026-06-03');
 });
 
+test('localEventToGoogle: all-day-Event leert dateTime explizit (#3409, events.patch mergt sonst beide Formen)', () => {
+  const g = localEventToGoogle(db, {
+    title: 'Urlaub', all_day: 1,
+    start_datetime: '2026-06-03', end_datetime: '2026-06-04',
+    recurrence_rule: null,
+  });
+  assertEqual(g.start.date, '2026-06-03');
+  assertEqual(g.start.dateTime, null, 'start.dateTime ausdruecklich geleert');
+  assertEqual(g.end.dateTime, null, 'end.dateTime ausdruecklich geleert');
+});
+
+test('localEventToGoogle: getimtes Event leert date explizit (#3409, Rueckrichtung von ganztaegig)', () => {
+  const g = localEventToGoogle(db, {
+    title: 'Zahnarzt', all_day: 0,
+    start_datetime: '2026-06-03T14:00', end_datetime: '2026-06-03T15:00',
+    recurrence_rule: null,
+  });
+  assertEqual(g.start.dateTime, '2026-06-03T14:00:00');
+  assertEqual(g.start.date, null, 'start.date ausdruecklich geleert');
+  assertEqual(g.end.date, null, 'end.date ausdruecklich geleert');
+});
+
 // Ohne Verbindung (null) faellt householdTimeZone auf die Umgebung zurueck -
 // genau der Rueckfall, den der Google-Outbound nimmt, wenn der Zielkalender
 // keine Zone meldet. Die Einstellung selbst prueft test-household-timezone.js.
