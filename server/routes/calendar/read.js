@@ -63,6 +63,7 @@ router.get('/', validateRequest(), (req, res) => {
            -- sichtbar die Farbe seiner Quelle und konnte sie nirgends nennen.
            COALESCE(ec.name, isub.name)   AS cal_name,
            COALESCE(ec.color, isub.color) AS cal_color,
+           isub.shared AS subscription_shared,
            lc.id AS local_calendar_id,
            lc.name  AS local_calendar_name,
            ${localCalendarColorSql()} AS local_calendar_color,
@@ -215,6 +216,7 @@ router.get('/search', validateRequest(), (req, res) => {
            -- sichtbar die Farbe seiner Quelle und konnte sie nirgends nennen.
            COALESCE(ec.name, isub.name)   AS cal_name,
            COALESCE(ec.color, isub.color) AS cal_color,
+           isub.shared AS subscription_shared,
            lc.id AS local_calendar_id,
            lc.name  AS local_calendar_name,
            ${localCalendarColorSql()} AS local_calendar_color,

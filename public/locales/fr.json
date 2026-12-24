@@ -989,6 +989,7 @@
         "attachmentUploadRefused": "Seules les personnes autorisées à modifier les documents peuvent ajouter une pièce jointe.",
         "newEvent": "Nouvel événement",
         "editEvent": "Modifier l'événement",
+        "duplicateEvent": "Dupliquer",
         "addEvent": "Ajouter un événement",
         "deleteEvent": "Supprimer l'événement",
         "noEvents": "Aucun événement dans la période sélectionnée.",

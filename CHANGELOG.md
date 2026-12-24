@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **A calendar event can be duplicated** (#1632). "Duplicate" in the event view opens the new-event
+  form pre-filled with title, description, times, all-day, location, colour, icon, assigned people
+  and visibility; nothing is created before you save. The repeat rule, the countdown and the
+  attachment are not copied, and one occurrence of a series becomes a single event. Your own
+  reminders keep their distance from the start, except those you already dismissed, and the
+  original's calendar is selected when you can write to it. A copy reaches no further than its
+  original unless you choose so: a locally stored event starts with "Store locally only", and one
+  from a subscription that is not shared also starts as "Only me". `GET /api/v1/calendar/sync-targets`
+  now returns `calendarRefId` for Google and CalDAV targets, and calendar events carry
+  `subscription_shared`.
 - **An imported birthday now follows the date on its contact** (#2124). Change the date in
   Contacts, or let CardDAV write one, and the birthday, its calendar entry and its reminder move
   with it. It stops once you change the date in Birthdays; changes never flow back to the contact.

@@ -989,6 +989,7 @@
         "attachmentUploadRefused": "添付ファイルを追加できるのは、書類を編集できるメンバーだけです。",
         "newEvent": "新しい予定",
         "editEvent": "予定を編集",
+        "duplicateEvent": "複製",
         "addEvent": "予定を追加",
         "deleteEvent": "予定を削除",
         "noEvents": "選択した期間に予定はありません。",

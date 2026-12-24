@@ -1157,6 +1157,7 @@
         "attachmentUploadRefused": "Załącznik może dodać tylko osoba, która może edytować dokumenty.",
         "newEvent": "Nowe wydarzenie",
         "editEvent": "Edytuj wydarzenie",
+        "duplicateEvent": "Duplikuj",
         "addEvent": "Dodaj wydarzenie",
         "deleteEvent": "Usuń wydarzenie",
         "noEvents": "Brak wydarzeń w wybranym okresie.",

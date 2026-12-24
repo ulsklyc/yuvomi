@@ -989,6 +989,7 @@
         "attachmentUploadRefused": "Alleen wie documenten mag bewerken, kan een bijlage toevoegen.",
         "newEvent": "Nieuw evenement",
         "editEvent": "Evenement bewerken",
+        "duplicateEvent": "Dupliceren",
         "addEvent": "Evenement toevoegen",
         "deleteEvent": "Evenement verwijderen",
         "noEvents": "Geen evenementen in de geselecteerde periode.",

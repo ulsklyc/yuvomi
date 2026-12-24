@@ -6982,3 +6982,41 @@ test('POST/PUT: Titel, Beschreibung und Ort muessen Text sein, ein mitgeschickte
   assert.deepEqual([cleared.body.data.description, cleared.body.data.location], [null, null]);
   assert.equal((await call('PUT', `/${id}`, { body: { recurrence_rule: null } })).status, 200);
 });
+
+// #1632: ein Termin eines nicht geteilten Abos traegt `visibility = 'all'`. Nur
+// diese Angabe sagt dem Formular, dass eine Kopie privat beginnen muss. Sie
+// steht an jeder Antwort, aus der die Kalenderseite einen Termin oeffnet.
+test('#1632: jede Terminantwort sagt, ob das Abo des Termins geteilt ist', async () => {
+  const abo = (/** @type {number} */ shared) => Number(db.prepare(
+    "INSERT INTO ics_subscriptions (name, url, color, created_by, shared) VALUES (?, 'https://x.test/kopie.ics', '#FF0000', ?, ?)",
+  ).run(`Kopie ${shared}`, MARIA.id, shared).lastInsertRowid);
+  const subs = [abo(0), abo(1)];
+  const base = { start_datetime: '2041-05-02T09:00', created_by: MARIA.id };
+  const cases = /** @type {Array<[string, number | null, Record<string, unknown>]>} */ ([
+    ['Kopierfall eigen', 0, { external_source: 'ics', subscription_id: subs[0] }],
+    ['Kopierfall geteilt', 1, { external_source: 'ics', subscription_id: subs[1] }],
+    ['Kopierfall Serie', 0, { external_source: 'ics', subscription_id: subs[0], recurrence_rule: 'FREQ=DAILY;COUNT=2' }],
+    ['Kopierfall lokal', null, {}],
+  ]);
+  try {
+    for (const [title, , extra] of cases) insertEvent({ ...base, title, ...extra });
+    const list = (await call('GET', '/?from=2041-05-01&to=2041-05-04', { actor: MARIA })).body.data;
+    const found = (await call('GET', '/search?q=Kopierfall', { actor: MARIA })).body.data;
+    for (const [title, shared] of cases) {
+      const rows = list.filter((/** @type {any} */ e) => e.title === title);
+      assert.equal(rows.length, title.endsWith('Serie') ? 2 : 1, title);
+      for (const row of rows) assert.equal(row.subscription_shared, shared, `Liste: ${title}`);
+      assert.equal((await call('GET', `/${rows[0].id}`, { actor: MARIA })).body.data.subscription_shared, shared, `Einzeln: ${title}`);
+      const hit = found.find((/** @type {any} */ e) => e.title === title);
+      assert.ok(hit, `Suche findet ${title}`);
+      assert.equal(hit.subscription_shared, shared, `Suche: ${title}`);
+    }
+    const own = list.find((/** @type {any} */ e) => e.title === 'Kopierfall eigen');
+    const updated = await call('PUT', `/${own.id}`, /** @type {any} */ ({ actor: MARIA, body: { color: '#34C759' } }));
+    assert.equal(updated.status, 200);
+    assert.equal(updated.body.data.subscription_shared, 0, 'auch die Antwort auf eine Aenderung');
+  } finally {
+    db.prepare("DELETE FROM calendar_events WHERE title LIKE 'Kopierfall%'").run();
+    db.prepare("DELETE FROM ics_subscriptions WHERE name LIKE 'Kopie %'").run();
+  }
+});

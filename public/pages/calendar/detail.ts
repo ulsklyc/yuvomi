@@ -28,6 +28,7 @@ import { applyEventFormPreferences, loadLocalCalendars, loadUsers } from './data
 import { REMINDER_OFFSETS, loadReminderForEvent, reminderOffsetFromEvent, reminderOwnerId, reminderWhenText } from './reminders.ts';
 import { hostedHere, resetIcsEvent } from './series-scope.ts';
 import { requestDeleteEvent } from './event-delete.ts';
+import { openDuplicateEvent } from './event-duplicate.ts';
 import { buildEventModalContent, openEventModal, wireEventForm } from './event-form.ts';
 import type { CalendarEventDetail } from './event-form.ts';
 import type { CalendarReminder } from './reminders.ts';
@@ -535,6 +536,29 @@ export async function openEventDetail(ev: CalendarEventDetail, anchor: HTMLEleme
       icon: 'rotate-ccw',
       more: true,
       onClick: ({ close }) => resetIcsEvent(ev, close),
+    });
+  }
+
+  // DUPLIZIEREN FOLGT DEM SCHREIBRECHT AM KALENDER, nicht dem Recht am
+  // Original (#1632): die Kopie ist ein neuer Termin, auch von einem fremden
+  // oder abonnierten. Wie bei Rezepten im Fuss-Mehr (R24).
+  if (!readOnly()) {
+    actions.push({
+      id: 'detail-duplicate',
+      label: t('calendar.duplicateEvent'),
+      icon: 'copy',
+      more: true,
+      onClick: async ({ close }) => {
+        await close({ force: true });
+        // Wie beim Bearbeiten: das Formular braucht Erinnerungen und Kontext,
+        // und wer inzwischen anderes geoeffnet hat, bekommt es nicht darueber.
+        const wish = beginModalOpen();
+        await formReady;
+        if (wish.aborted) return;
+        openDuplicateEvent(ev, reminders);
+        // Greift nur, wenn kein Dialog aufging: sonst haelt das Formular den Fokus.
+        refocusAfterRender();
+      },
     });
   }
 

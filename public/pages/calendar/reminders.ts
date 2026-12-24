@@ -253,6 +253,20 @@ function reminderTimesFromOffsets(offsets: number[], anchorStart: string): strin
 }
 
 /**
+ * Die Erinnerungen eines Termins, an den Beginn seiner Kopie gehaengt (#1632):
+ * derselbe Abstand zum Beginn, damit sie mit dem neuen Tag wandern. Eine
+ * Erinnerung NACH dem Beginn faellt weg - das Formular kann nur Vorlaeufe
+ * ausdruecken, und ihr Zeitpunkt gehoert dem Original.
+ */
+export function remindersForCopy(event: ReminderEvent, reminders: CalendarReminder[], copyStart: string): CalendarReminder[] {
+  const anchor = reminderAnchorStart(event);
+  if (!anchor) return [];
+  const anchorMs = reminderStartMs(anchor);
+  const leads = reminders.map((r) => reminderLeadMinutes(anchorMs, r.remind_at)).filter((lead) => lead >= 0);
+  return reminderTimesFromOffsets(leads, copyStart).map((remind_at) => ({ remind_at }));
+}
+
+/**
  * Die Zeitpunkte, die das Speichern ueber `PUT /reminders` schreibt - je Zeile
  * einer, in Formularreihenfolge, ohne Doppelte, hoechstens fuenf.
  *

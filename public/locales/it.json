@@ -989,6 +989,7 @@
         "attachmentUploadRefused": "Solo chi può modificare i documenti può aggiungere un allegato.",
         "newEvent": "Nuovo evento",
         "editEvent": "Modifica evento",
+        "duplicateEvent": "Duplica",
         "addEvent": "Aggiungi evento",
         "deleteEvent": "Elimina evento",
         "noEvents": "Nessun evento nel periodo selezionato.",

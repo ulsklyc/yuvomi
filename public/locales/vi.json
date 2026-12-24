@@ -989,6 +989,7 @@
         "attachmentUploadRefused": "Chỉ người được phép chỉnh sửa tài liệu mới có thể thêm tệp đính kèm.",
         "newEvent": "Sự kiện mới",
         "editEvent": "Sửa sự kiện",
+        "duplicateEvent": "Nhân bản",
         "addEvent": "Thêm sự kiện",
         "deleteEvent": "Xóa sự kiện",
         "noEvents": "Không có sự kiện trong khoảng thời gian đã chọn.",

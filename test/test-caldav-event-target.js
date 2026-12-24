@@ -26,6 +26,7 @@ const { createCalendarApp } = await import('./calendar-app.js');
 
 describe('CalDAV-Ziel an Events (Issue #241)', () => {
   let server;
+  /** @type {string} */
   let baseUrl;
   let userId;
   let accountId;
@@ -179,7 +180,7 @@ describe('CalDAV-Ziel an Events (Issue #241)', () => {
 
       assert.deepStrictEqual(
         data.caldav,
-        [{ accountId, accountName: 'mailbox', calendarUrl: calUrl, calendarName: 'Familie', defaultAssigneeUserIds: [], defaultAssigneeUserId: null }],
+        [{ accountId, accountName: 'mailbox', calendarUrl: calUrl, calendarName: 'Familie', defaultAssigneeUserIds: [], defaultAssigneeUserId: null, calendarRefId: null }],
         'Nicht-Admins müssen die aktivierten CalDAV-Ziele sehen'
       );
       // Ohne Google-Verbindung bleibt die Gruppe leer statt die Antwort zu kippen.
@@ -203,6 +204,23 @@ describe('CalDAV-Ziel an Events (Issue #241)', () => {
         assert.deepStrictEqual(data.caldav[0].defaultAssigneeUserIds, [userId], 'die Menge (#1897)');
       } finally {
         d.prepare(`DELETE FROM external_calendars WHERE source = 'caldav' AND external_id = ?`).run(calUrl);
+      }
+    });
+
+    it('nennt je Ziel die ID seines Quellkalenders (#1632)', async () => {
+      // Ein uebernommener Termin nennt seinen Kalender nur ueber
+      // source_calendar_ref_id; ohne die ID am Ziel findet die Kopie ihn nicht.
+      const d = db.get();
+      const ref = d.prepare(
+        `INSERT INTO external_calendars (source, external_id, name, color)
+         VALUES ('caldav', ?, 'Familie', '#4A90E2')`
+      ).run(calUrl).lastInsertRowid;
+      try {
+        const res = await fetch(`${baseUrl}/calendar/sync-targets`);
+        const { data } = await res.json();
+        assert.strictEqual(data.caldav[0].calendarRefId, Number(ref));
+      } finally {
+        d.prepare('DELETE FROM external_calendars WHERE id = ?').run(ref);
       }
     });
 

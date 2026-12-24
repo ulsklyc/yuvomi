@@ -1007,6 +1007,7 @@
         "attachmentUploadRefused": "Ang mga may pahintulot lang na mag-edit ng mga dokumento ang puwedeng magdagdag ng attachment.",
         "newEvent": "Bagong Kaganapan",
         "editEvent": "I-edit ang Kaganapan",
+        "duplicateEvent": "Kopyahin",
         "addEvent": "Magdagdag ng kaganapan",
         "deleteEvent": "Tanggalin ang kaganapan",
         "noEvents": "Walang kaganapan sa napiling panahon.",

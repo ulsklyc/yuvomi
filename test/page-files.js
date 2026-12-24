@@ -122,7 +122,7 @@ export const CALENDAR_PART_ORDER = [
   'views/month-fit.ts', 'views/period-swipe.ts', 'views/month.ts', 'views/month-keys.ts', 'views/month-list.ts',
   'page-listeners.ts', 'overlays.ts', 'views/week.ts', 'views/time-grid.ts', 'views/day.ts', 'sidebar.ts',
   'views/agenda.ts', 'filters-sheet.ts', 'local-calendars.ts', 'search.ts', 'test-hooks.ts', 'detail.ts',
-  'reminders.ts', 'sync-targets.ts', 'event-form.ts', 'series-scope.ts', 'event-save.ts', 'event-delete.ts',
+  'reminders.ts', 'sync-targets.ts', 'event-form.ts', 'series-scope.ts', 'event-save.ts', 'event-delete.ts', 'event-duplicate.ts',
 ];
 
 /**

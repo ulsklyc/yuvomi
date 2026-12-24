@@ -1214,6 +1214,7 @@
         "attachmentUploadRefused": "لا يمكن إضافة مرفق إلا لمن يحق له تعديل المستندات.",
         "newEvent": "حدث جديد",
         "editEvent": "تعديل الحدث",
+        "duplicateEvent": "نسخ",
         "addEvent": "إضافة حدث",
         "deleteEvent": "حذف الحدث",
         "noEvents": "لا توجد أحداث في الفترة المحددة.",

@@ -989,6 +989,7 @@
         "attachmentUploadRefused": "Kun medlemmer som kan redigere dokumenter kan legge til et vedlegg.",
         "newEvent": "Nytt arrangement",
         "editEvent": "Rediger arrangement",
+        "duplicateEvent": "Dupliser",
         "addEvent": "Legg til hendelse",
         "deleteEvent": "Slett arrangement",
         "noEvents": "Ingen arrangementer i den valgte perioden.",
