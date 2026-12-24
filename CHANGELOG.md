@@ -44,9 +44,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Faster settings drill-down on phones** (#2359). Settings rows warm section module loaders on
   `pointerdown` and `focusin` (deduped via `loadSettingsSection()`), drill-down transitions wait
   for the first section while later sections defer a frame when no deep link targets them,
-  below-the-fold sections opt into `content-visibility: auto` (feature-guarded with
-  `contain-intrinsic-size`), `readThemeDeclarations()` skips non-theme CSS rules and non-matching
-  `@media` blocks, and Appearance computes `moduleColorTokens()` once per render and mounts each
+  `readThemeDeclarations()` skips non-theme CSS rules and non-matching `@media` blocks, and Appearance computes `moduleColorTokens()` once per render and mounts each
   module's color pickers on first toggle.
 - **A swiped row follows your finger, and a quick flick is enough** (#1804). The row moves with
   the finger up to the width of its action and only then resists. A short, fast flick triggers the

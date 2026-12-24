@@ -791,17 +791,6 @@
   scroll-margin-block-start: calc(var(--target-base) + var(--space-8));
 }
 
-/* Defer layout/paint of sections below the first revealed section on multi-section
- * sheets (#2359), matching the repo pattern in settings.css/tasks/calendar.
- * `auto` remembers the measured height after first display so scrolling stays smooth. */
-@supports (content-visibility: auto) and (contain-intrinsic-size: auto none auto 1px) {
-  .settings-sheet-section:not([data-pending]) ~ .settings-sheet-section:not([data-pending]) {
-    content-visibility: auto;
-    contain-intrinsic-size: auto none auto 320px;
-    overflow-clip-margin: var(--space-2);
-  }
-}
-
 /* Die letzte Karte eines Abschnitts haelt den Abschnittsabstand der Seite
  * (.settings-section), nicht zusaetzlich den der Karte. */
 .settings-sheet-section > .settings-section:last-child {
