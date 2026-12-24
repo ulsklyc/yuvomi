@@ -2,6 +2,7 @@
  * Part of the recipes page; the entry and the order of the layers: recipes/index.ts.
  */
 
+import { isImeComposing } from '/utils/tactile.ts';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
@@ -169,7 +170,7 @@ function wireRecipeImport(
   };
   btn.addEventListener('click', runImport);
   urlInput.addEventListener('keydown', (e: KeyboardEvent) => {
-    if (e.key !== 'Enter') return;
+    if (e.key !== 'Enter' || isImeComposing(e)) return;
     // The dialog's own Enter handler would press "Add" as well.
     e.preventDefault();
     e.stopPropagation();
