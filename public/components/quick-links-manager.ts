@@ -39,7 +39,7 @@
  * - KEYED LIST. `repeat()` keys the rows by id, so a reorder moves the rows'
  *   nodes (focus, Sortable state and the face survive) instead of rewriting
  *   them. SortableJS hands its own move back before it reports it
- *   (`rendererOwned`, utils/sortable.js), so lit's markers stay in order.
+ *   (`rendererOwned`, utils/sortable.ts), so lit's markers stay in order.
  * - USER VALUES ARE STATE. Name and URL follow their `input` into the form
  *   state, so a draw (colour, symbol, busy) never writes an older value over
  *   what was typed. They are bound with `live()`: a draw compares with the
@@ -132,7 +132,7 @@ const URL_ERROR_KEYS: Record<string, string> = {
 
 /**
  * Die Farbe einer Kachel ohne Bild waehlt der geteilte Farbwaehler
- * (utils/color-picker.js, Critique R24 E6): dieselben Familientoene, aus
+ * (utils/color-picker.ts, Critique R24 E6): dieselben Familientoene, aus
  * denen auch ein Mitglied seine Farbe waehlt - eine Kachel neben einem
  * Mitgliedsbild spricht aus derselben Palette. Bis R24 hiessen die sechs
  * Swatches hier nach ihrem Hex-Wert ("Farbe #007AFF").
@@ -252,7 +252,7 @@ async function readIconAsDataUrl(file: File | undefined): Promise<string | undef
  * gescheitertes Speichern oder Loeschen hier `err.data.error` - den Text des
  * Servers ("Schnellzugriff nicht gefunden", "At most 24 quick links ...") in
  * jeder Sprache. Jetzt nennt der Server den Fall (`reason`), und der Satz
- * kommt aus utils/friendly-error.js. */
+ * kommt aus utils/friendly-error.ts. */
 /** Loeschen, das schon erledigt ist, ist kein Fehler. */
 async function deleteUnlessGone(path: string): Promise<void> {
   try {
@@ -324,7 +324,7 @@ function drawKeepingFocus(draw: () => void): void {
 
 /**
  * The shared colour picker is string markup with its own DOM behaviour
- * (utils/color-picker.js). It enters the form as one node value: the picker
+ * (utils/color-picker.ts). It enters the form as one node value: the picker
  * owns its subtree, lit owns the slot.
  */
 function colorPickerNode(value: string): Element {
@@ -475,7 +475,7 @@ function openQuickLinkForm(link: QuickLink | null, onDone: FormDone): void {
    * gesucht werden muss. Wer ein eigenes Bild will, sagt das ausdrücklich. */
   const onSymbol = async (event: Event) => {
     const trigger = event.currentTarget as HTMLElement;
-    const { openIconPicker } = await import('/components/icon-picker.js');
+    const { openIconPicker } = await import('/components/icon-picker.ts');
     const chosen = await openIconPicker(state.iconName, { owner: trigger });
     if (chosen === undefined) return;
     state.iconName = chosen;
@@ -662,7 +662,7 @@ interface RowBindings {
  * ohne Tastaturweg: wer ohne Maus und Finger sortieren wollte, konnte es
  * nicht. Jetzt ein Button wie `.list-row__drag` im Einkauf, die Pfeiltasten
  * bei Fokus sind der Tastaturpfad. Eine Kachel allein hat keine Reihenfolge.
- * Der Bearbeiten-Knopf ist die Form von `rowActionHtml()` (utils/row-action.js).
+ * Der Bearbeiten-Knopf ist die Form von `rowActionHtml()` (utils/row-action.ts).
  */
 function rowTemplate(s: QuickLink, index: number, total: number, b: RowBindings): TemplateResult {
   const color = s.color || TILE_FALLBACK_COLOR;
@@ -842,7 +842,7 @@ function createManager(initial: QuickLink[], onChange: () => unknown): { open: (
       handle: '[data-sortable-handle]',
       draggable: '.quick-link-manage-row',
       // The rows are lit's: SortableJS puts the dragged row back before it
-      // reports the move (utils/sortable.js), and the draw moves it. A drop
+      // reports the move (utils/sortable.ts), and the draw moves it. A drop
       // while a move is saving draws the order in memory (one move at a time).
       rendererOwned: true,
       onEnd: (evt: { oldIndex: number, newIndex: number }) => {

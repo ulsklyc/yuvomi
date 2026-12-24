@@ -37,7 +37,7 @@ function setTypeIconButtonIcon(button: HTMLElement, iconName: string | null | un
 /**
  * Was ohne Suchbegriff im Symbolraster steht, wenn es um eine ABFALLART geht.
  *
- * Die allgemeine Reihe des Dialogs (components/icon-picker.js, SUGGESTIONS)
+ * Die allgemeine Reihe des Dialogs (components/icon-picker.ts, SUGGESTIONS)
  * stammt vom ersten Aufrufer, den Schnellzugriffen, und zeigt Symbole fuer
  * selbstgehostete Dienste: Filmklappe, Fernseher, Kopfhoerer, Server. Wer hier
  * ein Symbol fuer „Biotonne" sucht, bekam davon keine einzige brauchbare
@@ -55,7 +55,7 @@ function setTypeIconButtonIcon(button: HTMLElement, iconName: string | null | un
  *
  * ACHTUNG BEI ZIFFERN AM ENDE: die Schreibweise heisst hier `trash2`, NICHT
  * `trash-2`. `iconNames()` bildet die Namen aus Lucides PascalCase-Schluesseln
- * (utils/lucide-icons.js, kebab()), und dessen Trennregel setzt nur zwischen
+ * (utils/lucide-icons.ts, kebab()), und dessen Trennregel setzt nur zwischen
  * Buchstaben einen Bindestrich - aus `Trash2` wird `trash2`. Mit `trash-2`
  * blieben genau zwei der vierzig Kacheln unsichtbar (gemessen: 38 statt 40).
  * Fuer `data-lucide=` sind beide Schreibweisen gleichwertig, deshalb faellt
@@ -76,7 +76,7 @@ async function pickTypeIcon(button: HTMLElement) {
   const form = button.closest('form') || button.closest('.modal-panel');
   const hidden = form?.querySelector<HTMLInputElement>('input[name="icon"]');
   if (!hidden) return;
-  const { openIconPicker } = await import('/components/icon-picker.js');
+  const { openIconPicker } = await import('/components/icon-picker.ts');
   const chosen = await openIconPicker(hidden.value || null, { suggestions: TYPE_ICON_SUGGESTIONS, owner: button });
   if (chosen === undefined) return;
   hidden.value = chosen ?? '';
@@ -136,7 +136,7 @@ export function openTypeModal(type: WasteType | null = null) {
       panel.querySelector('#wtm-cancel')!.addEventListener('click', () => closeModal());
       panel.querySelector('[data-action="pick-type-icon"]')!.addEventListener('click', (e) => pickTypeIcon(e.currentTarget as HTMLElement));
 
-      // Die Farbe ist der geteilte Waehler (utils/color-picker.js, Critique
+      // Die Farbe ist der geteilte Waehler (utils/color-picker.ts, Critique
       // R24 E6) - Familientoene, "Eigene" dahinter, eine Bestandsfarbe
       // ausserhalb der Reihe bleibt als eigener Swatch gewaehlt.
       wireColorPicker(panel);

@@ -5,6 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { pageSourceFiles } from './page-files.js';
+import { markupOf } from './lit-markup.js';
 
 globalThis.HTMLElement = class HTMLElement extends EventTarget {};
 globalThis.CustomEvent = class CustomEvent extends Event {
@@ -24,7 +25,10 @@ globalThis.customElements = {
 };
 
 const { api } = await import('/api.js');
-await import('../public/components/category-manager.js');
+await import('../public/components/category-manager/index.ts');
+const { deleteCategory, renameCategory } = await import('../public/components/category-manager/mutations.ts');
+const { groupSection, rowActionsHtml, rowMark, unifiedAddForm } = await import('../public/components/category-manager/markup.ts');
+const { persistOrder, persistSubOrder, warnDragUnavailable } = await import('../public/components/category-manager/reorder.ts');
 
 function managerWithCategory(options = {}) {
   const manager = new CategoryManager();
@@ -41,7 +45,7 @@ test('the caller deleteConfirmKey reaches the confirmation dialog', async () => 
   globalThis.__confirmOverModal = (...args) => { [question] = args; return false; };
   try {
     const manager = managerWithCategory({ deleteConfirmKey: 'shopping.deleteShopConfirm' });
-    await manager._delete('7');
+    await deleteCategory(manager, '7');
     assert.match(question, /^shopping\.deleteShopConfirm/);
     assert.equal(manager._cats.length, 1);
   } finally {
@@ -90,7 +94,7 @@ test('configured row icon resolver controls the rendered category glyph', () => 
     rowIconResolver: (category) => category.scope === 'personal' ? 'user-round' : 'house',
   });
 
-  const markup = manager._markHtml({ id: 7, name: 'Old', scope: 'personal', icon: 'fallback' });
+  const markup = markupOf(rowMark(manager, { id: 7, name: 'Old', scope: 'personal', icon: 'fallback' }));
 
   assert.match(markup, /data-lucide="user-round"/);
   assert.doesNotMatch(markup, /data-lucide="fallback"/);
@@ -106,15 +110,15 @@ test('configured scope label key labels the unified scope selector', () => {
     addScopeLabelKey: 'custom.scope.label',
   });
 
-  assert.match(manager._unifiedAddFormHtml(), /aria-label="custom\.scope\.label"/);
+  assert.match(markupOf(unifiedAddForm(manager)), /aria-label="custom\.scope\.label"/);
 });
 
 test('configured add-name limit reaches the unified category input', () => {
   const legacy = managerWithCategory({ unifiedAdd: true });
   const notes = managerWithCategory({ unifiedAdd: true, addMaxLength: 80 });
 
-  assert.match(legacy._unifiedAddFormHtml(), /maxlength="60"/);
-  assert.match(notes._unifiedAddFormHtml(), /maxlength="80"/);
+  assert.match(markupOf(unifiedAddForm(legacy)), /maxlength="60"/);
+  assert.match(markupOf(unifiedAddForm(notes)), /maxlength="80"/);
 });
 
 test('configured group field renders categories returned with a scope', () => {
@@ -130,7 +134,7 @@ test('configured group field renders categories returned with a scope', () => {
     { id: 8, name: 'Family', scope: 'household' },
   ];
 
-  const markup = manager._groupSectionHtml(manager._groups[1]);
+  const markup = markupOf(groupSection(manager, manager._groups[1]));
 
   assert.match(markup, />Family</);
   assert.doesNotMatch(markup, />Mine</);
@@ -185,7 +189,7 @@ test('a 409 reopens rename with the rejected value', async () => {
   };
   try {
     const manager = managerWithCategory();
-    await manager._rename('7');
+    await renameCategory(manager, '7');
 
     assert.deepEqual(defaults, ['Old', 'Rejected']);
     assert.equal(attempts, 1);
@@ -208,7 +212,7 @@ test('a non-409 rename error stops without reopening', async () => {
   };
   try {
     const manager = managerWithCategory();
-    await manager._rename('7');
+    await renameCategory(manager, '7');
 
     assert.deepEqual(defaults, ['Old']);
     assert.equal(manager._cats[0].name, 'Old');
@@ -236,7 +240,7 @@ test('a successful retry persists the accepted rename', async () => {
     const manager = managerWithCategory();
     let changes = 0;
     manager.addEventListener('category-manager-changed', () => { changes += 1; });
-    await manager._rename('7');
+    await renameCategory(manager, '7');
 
     assert.deepEqual(defaults, ['Old', 'Taken']);
     assert.equal(attempts, 2);
@@ -268,7 +272,7 @@ test('a stale 409 reports the error without reopening rename in a newer modal co
   };
   try {
     const manager = managerWithCategory();
-    await manager._rename('7');
+    await renameCategory(manager, '7');
 
     assert.deepEqual(defaults, ['Old']);
     assert.equal(attempts, 1);
@@ -293,7 +297,7 @@ test('cancelling rename sends no request and keeps the category', async () => {
   };
   try {
     const manager = managerWithCategory();
-    await manager._rename('7');
+    await renameCategory(manager, '7');
 
     assert.equal(attempts, 0);
     assert.equal(manager._cats[0].name, 'Old');
@@ -319,7 +323,7 @@ test('das verzoegerte DELETE meldet sich beim Zuhoerer, der sich nicht abgemelde
   // test-browser-loader.mjs loest confirmOverModal() bereits zu true auf. Auf die
   // Anfrage selbst warten, statt anzunehmen, dass dynamischer Import und Bestaetigung
   // nach einer Runde der Ereignisschleife beide durch sind.
-  const deletion = manager._delete('7');
+  const deletion = deleteCategory(manager, '7');
   await deleteStarted;
 
   // Der Loeschdialog hat das Modal an dieser Stelle laengst geschlossen. Der
@@ -338,7 +342,7 @@ test('ein fehlgeschlagenes DELETE behaelt die Kategorie und meldet keine Aenderu
   const manager = managerWithCategory();
   manager.addEventListener('category-manager-changed', () => { eventCount += 1; });
 
-  await manager._delete('7');
+  await deleteCategory(manager, '7');
 
   assert.equal(eventCount, 0);
   assert.equal(manager._cats.length, 1);
@@ -410,8 +414,8 @@ test('localizedLabels: Schreibwege tragen die Sprache nicht', async () => {
   api.delete = async (path) => { paths.push(path); return { data: null }; };
   try {
     const manager = managerWithCategory({ basePath: '/budget/categories', localizedLabels: true });
-    await manager._rename('7');
-    await manager._delete('7');
+    await renameCategory(manager, '7');
+    await deleteCategory(manager, '7');
     assert.deepEqual(paths, ['/budget/categories/7', '/budget/categories/7']);
   } finally {
     api.put = previousPut;
@@ -461,6 +465,28 @@ test('ohne errorFallbackKey sagt der Verwalter den allgemeinen Satz, nie den des
   }
 });
 
+test('laesst sich SortableJS nicht laden, warnt der Verwalter einmal und schweigt danach', () => {
+  const manager = managerWithCategory();
+  const warn = console.warn;
+  let warned = 0;
+  console.warn = () => { warned += 1; };
+  try {
+    warnDragUnavailable(manager, new Error('offline'));
+    warnDragUnavailable(manager, new Error('offline'));
+  } finally {
+    console.warn = warn;
+  }
+  assert.equal(warned, 1);
+});
+
+test('die eigenen Gruende des Verwalters sagen seinen Satz, mit der Zahl der Eintraege', () => {
+  const manager = managerWithCategory();
+  for (const [reason, sentence] of [
+    ['category_in_use', 'category.errorInUse{"count":3}'], ['category_last', 'category.errorLast'], ['category_exists', 'category.errorExists'],
+    ['subcategory_in_use', 'category.errorSubInUse{"count":3}'], ['subcategory_last', 'category.errorSubLast'], ['subcategory_exists', 'category.errorSubExists'],
+  ]) assert.equal(manager._errMsg({ status: 409, data: { reason, count: 3 } }), sentence, reason);
+});
+
 // Der Einkauf verlangt den allgemeinen Satz an beiden Verwaltern: test:shopping-page
 // misst errorFallbackKey an dem, was die Seite den beiden Verwaltern uebergibt.
 
@@ -484,7 +510,7 @@ async function deleteAnswering(err, { connected = true, options = {} } = {}) {
   const previousDelete = api.delete;
   api.delete = async () => { throw err; };
   try {
-    await manager._delete('7');
+    await deleteCategory(manager, '7');
   } finally {
     delete globalThis.__confirmOverModal;
     api.delete = previousDelete;
@@ -663,8 +689,8 @@ async function successToasts(options) {
       preventDefault() {},
       target: { closest: (selector) => (selector === '.cat-add-form' ? form : null) },
     });
-    await manager._rename('7');
-    await manager._delete('7');
+    await renameCategory(manager, '7');
+    await deleteCategory(manager, '7');
   } finally {
     Object.assign(api, previous);
     delete globalThis.__promptModal;
@@ -678,7 +704,7 @@ async function successToasts(options) {
  *  stehen sie als Eintraege im Mehr-Menue der Zeile (Text des Eintrags). */
 function rowActionLabels(options, rowOptions = {}) {
   const manager = managerWithCategory(options);
-  const html = manager._rowActionsHtml('Rewe', { isFirst: false, isLast: false, ...rowOptions });
+  const html = rowActionsHtml(manager, 'Rewe', { isFirst: false, isLast: false, ...rowOptions });
   return [...html.matchAll(/class="popover-menu__item[^"]*"[\s\S]*?<span>([a-zA-Z.]+)\{/g)].map((m) => m[1]);
 }
 
@@ -688,7 +714,7 @@ function rowActionLabels(options, rowOptions = {}) {
 // bleibt das Umbenennen-Ziel, Auf/Ab stehen fuer Tastatur und Schalter im Menue.
 test('R19: eine Kategoriezeile traegt einen Mehr-Knopf statt vier Icons', () => {
   const manager = managerWithCategory({});
-  const html = manager._rowActionsHtml('Rewe', { isFirst: true, isLast: false });
+  const html = rowActionsHtml(manager, 'Rewe', { isFirst: true, isLast: false });
   assert.equal((html.match(/class="row-action /g) ?? []).length, 1, 'genau ein sichtbarer Zeilenknopf');
   assert.match(html, /class="row-action row-action--more[^"]*"[^>]*aria-label="common\.moreActionsNamed\{/);
   assert.match(html, /data-action="up"[^>]*disabled|disabled[^>]*data-action="up"/, 'an der Kante ist der Schritt gesperrt');
@@ -740,14 +766,13 @@ test('wording options: an empty or missing value never blanks a text', async () 
 async function sentOrder(options) {
   const manager = managerWithCategory(options);
   manager._fetch = async () => {};
-  manager._announceMove = () => {};
   manager._notifyChanged = () => {};
   const previousPatch = api.patch;
   /** @type {any} */
   let sent = null;
   api.patch = async (/** @type {string} */ _path, /** @type {any} */ body) => { sent = body; return { data: [] }; };
   try {
-    await manager._persistOrder('', ['5', '3', '12'], '3');
+    await persistOrder(manager, '', ['5', '3', '12'], '3');
   } finally {
     api.patch = previousPatch;
   }
@@ -770,7 +795,6 @@ async function sentSubOrder(options) {
   const manager = managerWithCategory(options);
   manager._fetch = async () => {};
   manager._renderSublist = () => {};
-  manager._announceMove = () => {};
   manager._notifyChanged = () => {};
   const previousPatch = api.patch;
   /** @type {any} */
@@ -779,7 +803,7 @@ async function sentSubOrder(options) {
   let sentPath = '';
   api.patch = async (/** @type {string} */ path, /** @type {any} */ body) => { sentPath = path; sent = body; return { data: [] }; };
   try {
-    await manager._persistSubOrder('7', ['5', '3', '12'], '3');
+    await persistSubOrder(manager, '7', ['5', '3', '12'], '3');
   } finally {
     api.patch = previousPatch;
   }

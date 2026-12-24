@@ -81,7 +81,7 @@ const asAdmin = (visit) => ({ ...visit, can_edit: true, can_delete: true, can_ma
 const asReader = (visit) => ({ ...visit, can_edit: false, can_delete: false, can_mark_paid: false });
 const paidVisit = { id: 11, check_in: '2026-08-04T09:00:00.000Z', total_amount: 60, paid_at: '2026-08-05T10:00:00Z' };
 const openVisit = { id: 12, check_in: '2026-08-06T09:00:00.000Z', total_amount: 40, paid_at: null };
-// R23 (D11): die Zeile nennt den Tag mit kurzem Wochentag (utils/date-format.js
+// R23 (D11): die Zeile nennt den Tag mit kurzem Wochentag (utils/date-format.ts
 // dateText). Im Loader geben formatDate/formatDayMonth den Key zurueck; der
 // Zeitpunkt oben liegt in jeder Testzone auf dem 06.08.
 const OPEN_VISIT_DAY = `${new Intl.DateTimeFormat('de', { weekday: 'short', timeZone: 'UTC' }).format(new Date('2026-08-06T12:00:00Z'))}, 2026-08-06`;
@@ -884,7 +884,7 @@ async function wordsForThePerson() {
   const placeholder = reports.html.match(/housekeeping\.\w+(?= · )/)?.[0];
 
   // Rolle: die Zeile eines Haushaltshilfe-Kontos in Einstellungen > Familie.
-  const { __test: family } = await import('../public/settings/pages/admin-family.js');
+  const { __test: family } = await import('../public/settings/pages/admin-family.ts');
   const row = family.memberHtml({
     id: 4, username: 'carla', display_name: 'Carla', role: 'member', family_role: 'other',
     avatar_color: '#123456', is_worker: true, is_household_member: false, deactivated_at: null,
@@ -1068,7 +1068,7 @@ test('R20: ohne Betragsrecht keine Euro-Zeile, kein Zahlungsdiagramm, keine Lohn
     assert.doesNotMatch(html, /€|EUR/, 'kein Betrag, auch kein „0,00"');
     assert.match(html, /housekeeping\.notHereToday/, 'die Personenzeile sagt, ob sie da ist, statt den Lohn zu nennen');
     const [row] = visitRows(html);
-    // R23 (D11): die Spanne aus utils/date-format.js ("08:00 - 11:00", Trenner
+    // R23 (D11): die Spanne aus utils/date-format.ts ("08:00 - 11:00", Trenner
     // der Sprache); im Loader ist t() der Schluessel samt Parametern.
     assert.equal(row.meta, 'Maria Silva · calendar.dayRangeLabel{"from":"2026-08-06T08:00:00.000Z","to":"2026-08-06T11:00:00.000Z"}', 'Person und Zeit statt Betrag und Zahlstatus');
     assert.equal(markupOf(hk.visitWorkDetails(visit)), '', 'der Bericht nennt keinen Tagessatz');

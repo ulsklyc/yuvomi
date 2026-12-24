@@ -60,7 +60,7 @@
  *   - Markup, das per `+` aus Stuecken zusammengesetzt wird
  *     (`'<fieldset' + (x ? ' hidden' : '') + '>'`), ist fuer den Markup-Leser
  *     kein Tag. Und eine ID, die eine Hilfsfunktion als Parameter einsetzt
- *     (`fabHtml(id)` in utils/fab.js), laesst sich nicht mit der ID an der
+ *     (`fabHtml(id)` in utils/fab.ts), laesst sich nicht mit der ID an der
  *     Aufrufstelle verbinden - deshalb haengt kein `.page-fab`-Element an
  *     diesem Guard. `.page-fab[hidden]` haelt weiter test:budget-ui.
  *   - Inline-`style` und `style.display` aus JS bleiben aussen vor (#1340,
@@ -68,11 +68,13 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
+import { stripTypeScriptTypes } from 'node:module';
 import { eachRule } from './css-rules.js';
 import { withoutCommentsKeepingLines } from './source-text.js';
 import { appSources, appSourceAsJs } from './app-sources.js';
 import { routerSource } from './page-files.js';
+import { readFileSync } from './read-source.js';
 
 const STYLES = new URL('../public/styles/', import.meta.url);
 
@@ -357,6 +359,13 @@ function lastCall(expr) {
 
 const SELECTOR_CALLS = new Set(['getElementById', 'querySelector', 'querySelectorAll', 'closest', '$', '$$']);
 
+function unquoteLiteral(/** @type {string} */ text, { allowTemplate = true } = {}) {
+  const quote = text[0];
+  if (text.length < 2 || (quote !== '"' && quote !== "'" && (!allowTemplate || quote !== '`'))) return null;
+  if (text.at(-1) !== quote || endOfLiteral(text, 0) !== text.length) return null;
+  return text.slice(1, -1);
+}
+
 /**
  * Die moeglichen Stringwerte eines Ausdrucks, oder null. Liest Literale,
  * Bindungen auf Literale und ein Element einer Literal-Liste
@@ -366,8 +375,8 @@ const SELECTOR_CALLS = new Set(['getElementById', 'querySelector', 'querySelecto
  */
 function stringValues(expr, src, at, seen = new Set()) {
   const e = expr.trim();
-  const literal = /^(['"`])([^'"`]*)\1$/.exec(e);
-  if (literal) return [literal[2].replace(TEMPLATE_HOLE, '${}')];
+  const literal = unquoteLiteral(e);
+  if (literal !== null) return [literal.replace(TEMPLATE_HOLE, '${}')];
   if (!/^[\w$]+$/.test(e) || seen.has(e)) return null;
   seen.add(e);
   const binding = bindingAt(src, e, at);
@@ -375,8 +384,8 @@ function stringValues(expr, src, at, seen = new Set()) {
   if (binding.kind === 'value') return stringValues(binding.init, src, binding.index, seen);
   const list = /^\[([\s\S]*)\]$/.exec(binding.list);
   if (!list) return null;
-  const values = topLevelSplit(list[1]).map((item) => /^(['"])([^'"]*)\1$/.exec(item)?.[2]);
-  return values.every((v) => v !== undefined) ? values : null;
+  const values = topLevelSplit(list[1]).map((item) => unquoteLiteral(item, { allowTemplate: false }));
+  return values.every((v) => v !== null) ? values : null;
 }
 
 /**
@@ -384,7 +393,8 @@ function stringValues(expr, src, at, seen = new Set()) {
  * createElement gebautes Element), oder null, wenn es statisch nicht zu sagen ist.
  */
 function targetsOf(expr, src, at, seen = new Set()) {
-  const e = expr.trim().replace(/\?\./g, '.').replace(/\s*\[\s*\d+\s*\]$/, '');
+  let e = expr.trim().replace(/\?\./g, '.').replace(/\s*\[\s*\d+\s*\]$/, '');
+  while (e.startsWith('(') && closingBracket(e, 0) === e.length - 1) e = e.slice(1, -1).trim();
   if (!e || seen.has(e)) return null;
   seen.add(e);
   const spread = /^\[\s*\.\.\.([\s\S]+)\]$/.exec(e);
@@ -819,7 +829,7 @@ function collectTree() {
    * Die Elemente im Index, die ein Selektor meint - oder null, wenn er keines
    * benennt. Traegt die Datei der Schreibstelle selbst passendes Markup, gilt
    * nur dieses: `[data-picker-list]` steht in inventory.js UND in
-   * document-attach.js, und `listEl.hidden` in inventory.js meint das eigene.
+   * document-attach.ts, und `listEl.hidden` in inventory.js meint das eigene.
    * Erst ohne Treffer in der Datei zaehlt der ganze Baum (geteilte Komponenten).
    */
   const nodesFor = (selector, file) => {
@@ -901,7 +911,7 @@ function collectTree() {
 /**
  * DER SLOT, IN DEN DER ROUTER DEN FAB DOCKT, GEHOERT NICHT DEM MODUL ALLEIN.
  *
- * Auf dem Desktop haengt dockFabIntoToolbar() (router.js) den Page-FAB in den
+ * Auf dem Desktop haengt dockFabIntoToolbar() (shell/router/fab-dock.ts) den Page-FAB in den
  * ersten `.page-toolbar__actions` unter #main-content. Blendet ein Modul diesen
  * Knoten aus, blendet es seine Primaeraktion mit aus; ersetzt es seine Kinder,
  * wirft es den FAB aus dem DOM, und kein spaeterer Router-Schritt holt ihn
@@ -1025,6 +1035,88 @@ test('JS-Leser: setAttribute und toggleAttribute zaehlen wie `.hidden =` - auch 
     'zwei Stellen blenden aus; removeAttribute zeigt, aria-hidden ist kein hidden');
   assert.deepEqual(writes.map((w) => targetsOf(w.expr, src, w.index)?.map((x) => x.selector)),
     [['[data-zz-icon]'], ['#zz-t']], 'die Kette beginnt vor dem `?.`, nicht dahinter');
+});
+
+test('TS reader: typed declarations, generic calls, `as` casts, `!` assertions and inner-quoted selectors resolve', () => {
+  const tsSrc = [
+    'function render(root: HTMLElement) {',
+    '  const zzPanel: HTMLElement | null = root.querySelector<HTMLElement>(\'[data-role="zz-panel"]\');',
+    '  if (zzPanel) zzPanel.hidden = true;',
+    '  (root.querySelector(\'#zz-cast\') as HTMLElement).hidden = true;',
+    '  root.querySelector<HTMLElement>(\'.zz-bang\')!.hidden = true;',
+    '  (root.querySelector(\'[data-zz="quoted"]\') as HTMLElement).hidden = false;',
+    '  [\'[data-zz="a"]\', \'[data-zz="b"]\'].forEach((sel: string) => {',
+    '    root.querySelector<HTMLElement>(sel)!.hidden = true;',
+    '  });',
+    '  (root.querySelector(\'#zz-attr\') as HTMLElement).setAttribute(\'hidden\', \'\');',
+    '  const zzWrapped = (root.querySelector(\'#zz-wrap\') as HTMLElement | null);',
+    '  zzWrapped!.hidden = true;',
+    '}',
+  ].join('\n');
+  const src = stripTypeScriptTypes(tsSrc, { mode: 'strip' });
+  const resolved = hiddenWrites(src).map((w) => targetsOf(w.expr, src, w.index)?.map((x) => ('selector' in x ? x.selector : null)));
+  assert.deepEqual(resolved, [
+    ['[data-role="zz-panel"]'],
+    ['#zz-cast'],
+    ['.zz-bang'],
+    ['[data-zz="quoted"]'],
+    ['[data-zz="a"]', '[data-zz="b"]'],
+    ['#zz-attr'],
+    ['#zz-wrap'],
+  ]);
+});
+
+test('Markup reader: lit-html static `hidden` and `?hidden=` bindings, never `?aria-hidden=`', () => {
+  const tsSrc = [
+    'const view = (open: boolean, wide: boolean, count: number, items: Array<{ open: boolean }>) => html`',
+    '<section class="zz-lit-shell">',
+    '  <div class="zz-lit-static" hidden></div>',
+    '  <div class="zz-lit-bound" id="zz-bound" ?hidden=${!open}></div>',
+    '  <div class="zz-lit-style" style=${wide ? `--cols:${count}` : nothing} ?hidden=${!open}></div>',
+    '  <i class="zz-lit-aria" ?aria-hidden=${!open}></i>',
+    '  <button class="zz-lit-btn" @click=${(e: Event) => { e.preventDefault(); }} ?hidden=${!open}></button>',
+    '  ${items.map((item) => html`<article class="zz-lit-item" ?hidden=${!item.open}></article>`)}',
+    '</section>`;',
+  ].join('\n');
+  const src = stripTypeScriptTypes(tsSrc, { mode: 'strip' });
+  const nodes = markupNodes(src, 'zz.ts');
+  const pick = (/** @type {string} */ cls) => nodes.find((n) => n.classes.includes(cls));
+  assert.equal(pick('zz-lit-static').hidden, true);
+  assert.equal(pick('zz-lit-bound').hidden, true);
+  assert.equal(pick('zz-lit-bound').id, 'zz-bound');
+  assert.equal(pick('zz-lit-style').hidden, true);
+  assert.equal(pick('zz-lit-aria').hidden, false, '?aria-hidden= is not hidden');
+  assert.equal(pick('zz-lit-btn').hidden, true);
+  assert.equal(pick('zz-lit-item').hidden, true);
+  assert.deepEqual(pick('zz-lit-item').ancestors.map((/** @type {{ classes: string[] }} */ a) => a.classes), [['zz-lit-shell']]);
+});
+
+test('broken TS hidden cascade and lit-html `?hidden=` both produce findings until rescued', () => {
+  const tsSrc = [
+    'function view(root: HTMLElement, closed: boolean) {',
+    '  const tpl = html`<div class="zz-ts-row" data-role="zz-ts-row"></div>',
+    '    <section class="zz-lit-grid" ?hidden=${closed}></section>`;',
+    '  (root.querySelector(\'[data-role="zz-ts-row"]\') as HTMLElement).hidden = true;',
+    '  return tpl;',
+    '}',
+  ].join('\n');
+  const src = stripTypeScriptTypes(tsSrc, { mode: 'strip' });
+  const index = markupNodes(src, 'zz.ts');
+  const elements = index.filter((n) => n.hidden).map((el) => ({ el, site: `zz.ts:${el.line}` }));
+  for (const w of hiddenWrites(src)) {
+    for (const target of targetsOf(w.expr, src, w.index) ?? []) {
+      if (!('selector' in target)) continue;
+      const subject = parseCompound(compoundsOf(target.selector.trim()).at(-1) ?? '');
+      for (const el of index.filter((n) => n.attrs != null && compoundMatches(subject, n, { strictTag: true }))) {
+        elements.push({ el, site: `zz.ts:${lineCounter(src)(w.index)}` });
+      }
+    }
+  }
+  const css = '.zz-ts-row { display: grid; } .zz-lit-grid { display: flex; }';
+  const broken = findings(elements, displayRules(css, 'zz.css'));
+  assert.deepEqual(broken.map((f) => describe(f.el)).sort(), ['div.zz-ts-row', 'section.zz-lit-grid']);
+  const rescued = findings(elements, displayRules(`${css} [hidden] { display: none !important; }`, 'zz.css'));
+  assert.deepEqual(rescued, []);
 });
 
 test('CSS-Leser: display je Einzelselektor, Subjekt und Vorfahren getrennt', () => {
@@ -1206,7 +1298,7 @@ test('Reichweite: der Sammler findet ausgeblendete Elemente und die Regeln, die 
 
 test('der Andock-Slot des Routers wird nie ausgeblendet und nie geleert', () => {
   const slot = dockSlotClass(routerSource());
-  assert.ok(slot, "dockFabIntoToolbar() in router.js waehlt seinen Slot nicht mehr ueber querySelector('.<klasse>') "
+  assert.ok(slot, "dockFabIntoToolbar() in shell/router/fab-dock.ts waehlt seinen Slot nicht mehr ueber querySelector('.<klasse>') "
     + '- der Guard weiss nicht mehr, welchen Knoten er schuetzt');
   const tree = theTree();
 
@@ -1222,7 +1314,7 @@ test('der Andock-Slot des Routers wird nie ausgeblendet und nie geleert', () => 
     .map(({ el, site }) => `${describe(el)} (${el.file}:${el.line}) ${what}: ${site}`))];
   const found = [...hits(tree.elements, 'ausgeblendet'), ...hits(tree.cleared, 'geleert')];
   assert.deepEqual(found, [],
-    `In .${slot} dockt der Router auf dem Desktop den FAB an (dockFabIntoToolbar in router.js). `
+    `In .${slot} dockt der Router auf dem Desktop den FAB an (dockFabIntoToolbar in shell/router/fab-dock.ts). `
     + 'Ausgeblendet verschwindet die Primaeraktion der Seite mit, geleert fliegt sie aus dem DOM. '
     + 'Eigenen Inhalt in einen eigenen Container IM Slot legen und nur den schalten '
     + `(wie #recipes-source-filter in recipes.js):\n  ${found.join('\n  ')}`);

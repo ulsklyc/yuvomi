@@ -9,7 +9,7 @@ import { t } from '/i18n.js';
 import { mountMasterDetail, releaseAddressOnClose } from '/utils/master-detail.ts';
 import { normalizeTagList } from '/utils/task-fields.ts';
 import { showToast } from '/utils/toast-show.ts';
-import { openTaskDetail } from '/components/task-detail.js';
+import { openTaskDetail } from '/components/task-detail.ts';
 import { taskState, state } from './state.ts';
 import { readOnly } from './access.ts';
 import { loadTasks, loadTaskForEdit, loadReminderForTask } from './data.ts';
@@ -63,14 +63,14 @@ export function openTaskView(task: Task, reminder: object | object[] | null, con
         wireTaskForm(panel, { task, container });
       },
       // Aus der Detailspalte: das regulaere Formular-Modal, mit Fusszeile,
-      // Verwerfen-Frage und Fokusfuehrung (detail-view.js, openInPane).
+      // Verwerfen-Frage und Fokusfuehrung (detail-view.ts, openInPane).
       standalone: pane ? () => openTaskModal({ task, users: state.users as any, reminder }, container) : undefined,
     },
   });
 }
 
 /**
- * Eine Aktion im Detail hat die Ansicht abgemeldet (detail-view.js ruft
+ * Eine Aktion im Detail hat die Ansicht abgemeldet (detail-view.ts ruft
  * `onClose` aus `close()`). Status und Ablage laden danach die Liste nach -
  * dort entscheidet syncPaneAfterRender. Das Loeschen blendet die Zeile sofort
  * aus und laedt erst nach dem Rueckgaengig-Fenster; die Auswahl rueckt deshalb
@@ -136,7 +136,7 @@ export async function renderTaskPane(id: number | string, body: HTMLElement, sig
     // Weg oder nicht (mehr) sichtbar: `false`, der Baustein faellt still in
     // den Leerzustand und nimmt `?open=` weg. Alles andere (Netz, 500) ist
     // voruebergehend: werfen - die Auswahl bleibt, und die Spalte zeigt den
-    // Fehler mit „Erneut versuchen" (Vertrag in utils/master-detail.js).
+    // Fehler mit „Erneut versuchen" (Vertrag in utils/master-detail.ts).
     if (err?.status === 404 || err?.status === 403) return false;
     throw err;
   }
@@ -161,7 +161,7 @@ export function mountTaskSplit(container: HTMLElement, signal?: AbortSignal | nu
   // Anfangsauswahl liegen, statt sie ohne Zeile zu beanspruchen.
   const initial = new URLSearchParams(location.search).get(TASK_DETAIL_PARAM);
   // Die verlinkte Zeile muss stehen, auch wenn sie im ersten Aufbau erst
-  // spaeter gekommen waere (utils/row-fill.js).
+  // spaeter gekommen waere (utils/row-fill.ts).
   if (initial) flushRowFill(container.querySelector('#task-list'));
   const sheetFor = initial && !root.querySelector(`[data-md-id="${CSS.escape(initial)}"]`) ? initial : null;
 

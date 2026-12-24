@@ -1,6 +1,6 @@
 /**
  * Modul: Zyklus-Logik-Test
- * Zweck: Reine Funktionen aus public/shared/health-cycle.js — Presets, Kennzahlen
+ * Zweck: Reine Funktionen aus public/shared/health-cycle/ — Presets, Kennzahlen
  *        (cycleStats), Vorhersage (predictCycle: Zyklustag/Phase/nächste Periode/
  *        Eisprung/fruchtbares Fenster), Monatskalender (buildCycleCalendar) und
  *        Ring-Segmente (cycleRing). DOM-frei.
@@ -8,28 +8,17 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { markupOf, mountedMarkup } from './lit-markup.js';
+import { readFileSync } from './read-source.js';
 
-const {
-  FLOW_LEVELS, FLOW_VALUES, flowLevel,
-  SYMPTOM_TYPES, SYMPTOM_VALUES, symptomType,
-  INTENSITY_LEVELS, symptomIntensityLabelKey, normalizeSymptomEntries,
-  MOOD_TYPES, MOOD_VALUES, moodType,
-  PHASE,
-  daysBetween, sortPeriodsAsc, cycleGaps, periodLengths,
-  cycleStats, predictCycle, buildCycleCalendar, cycleRing, pregnancyInfo,
-  detectTemperatureShift,
-  cycleLengthTrend, symptomFrequencyByPhase, feelingFrequencyByPhase, normalizeFeelingEntries,
-  bbtSeries, symptomIntensityTrend,
-  symptomCyclePattern, TYPICAL_CYCLE_RANGE, isTypicalCycleLength,
-  predictSymptomLikelihood, projectFutureCycles,
-  pmsWindow, periodFlowSummary, periodFlowLoad, periodFlowStats, heavyBleedingSignal,
-  PAIN_SYMPTOM_VALUES, painSummary, peakPainDay,
-  CERVIX_MUCUS_TYPES, CERVIX_MUCUS_VALUES, TEST_RESULT_VALUES,
-  INTIMACY_TYPES, INTIMACY_VALUES,
-  CONTRACEPTION_TYPES, CONTRACEPTION_VALUES, HORMONAL_CONTRACEPTION_VALUES,
-} = await import('../public/shared/health-cycle.js');
+const { FLOW_LEVELS, FLOW_VALUES, flowLevel, SYMPTOM_TYPES, SYMPTOM_VALUES, symptomType, INTENSITY_LEVELS, symptomIntensityLabelKey, normalizeSymptomEntries, MOOD_TYPES, MOOD_VALUES, moodType, PHASE, TYPICAL_CYCLE_RANGE, CERVIX_MUCUS_TYPES, CERVIX_MUCUS_VALUES, TEST_RESULT_VALUES, INTIMACY_TYPES, INTIMACY_VALUES, CONTRACEPTION_TYPES, CONTRACEPTION_VALUES, HORMONAL_CONTRACEPTION_VALUES } = await import('../public/shared/health-cycle/vocabulary.ts');
+const { daysBetween, sortPeriodsAsc, cycleGaps, periodLengths, cycleStats, pregnancyInfo, cycleLengthTrend, isTypicalCycleLength } = await import('../public/shared/health-cycle/stats.ts');
+const { predictCycle, projectFutureCycles } = await import('../public/shared/health-cycle/prediction.ts');
+const { buildCycleCalendar, cycleRing, pmsWindow } = await import('../public/shared/health-cycle/calendar.ts');
+const { detectTemperatureShift, bbtSeries } = await import('../public/shared/health-cycle/temperature.ts');
+const { symptomFrequencyByPhase, feelingFrequencyByPhase, normalizeFeelingEntries, symptomIntensityTrend, symptomCyclePattern, predictSymptomLikelihood } = await import('../public/shared/health-cycle/symptoms.ts');
+const { periodFlowSummary, periodFlowLoad, periodFlowStats, heavyBleedingSignal, PAIN_SYMPTOM_VALUES, painSummary, peakPainDay } = await import('../public/shared/health-cycle/bleeding-pain.ts');
 
 const de = JSON.parse(readFileSync(new URL('../public/locales/de.json', import.meta.url), 'utf8'));
 const translate = (key) => key.split('.').reduce((value, segment) => value?.[segment], de);
@@ -999,7 +988,7 @@ test('projectFutureCycles: leer im Schwangerschafts-Modus (keine Prognose ohne B
 // buildCycleCalendar() (dessen `projected.slice(1)` genau EIN reales Fenster
 // verwerfen soll, weil predictCycle() dessen Nachfolger ersetzt) ein Fenster
 // mit dem FALSCHEN Anker direkt neben der geloggten künftigen Periode. Mit
-// derselben Anker-Regel (latestNonFutureStart(), health-cycle.js) liefert
+// derselben Anker-Regel (latestNonFutureStart(), health-cycle/) liefert
 // projectFutureCycles()[0].start jetzt exakt denselben Wert wie
 // predictCycle().nextStart.
 test('projectFutureCycles/predictCycle: derselbe (nicht-zukünftige) Anker bei einer bereits geloggten künftigen Periode', () => {
@@ -2200,10 +2189,10 @@ function einstellungsDialog(settings = {}) {
 }
 
 // Ein Zuhause fuer die geschlossenen Wertelisten: die Dialoge bieten genau die
-// Werte von health-cycle.js an, der Server prueft sie am Schema des gebauten
+// Werte von health-cycle/ an, der Server prueft sie am Schema des gebauten
 // OpenAPI-Dokuments (#2810) - dieselben *_VALUES, keine Abschrift. Gemessen an
 // den Knoepfen und Optionen, die die Dialoge zeichnen.
-test('Fix 6 Guard: die Dialoge bieten genau die *_VALUES aus health-cycle.js an, das Schema der Zyklus-Routen nimmt dieselben', async () => {
+test('Fix 6 Guard: die Dialoge bieten genau die *_VALUES aus health-cycle/ an, das Schema der Zyklus-Routen nimmt dieselben', async () => {
   const { mehr } = tagesDialog(null);
   const tag = parseHtml(/** @type {{ inner: string }} */ (mehr).inner);
   // Der erste Knopf jeder Reihe ist "keine Angabe" (Wert leer), der Rest die Liste.

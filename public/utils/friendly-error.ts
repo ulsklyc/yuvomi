@@ -2,7 +2,7 @@
  * Modul: Fehler -> Satz
  * Zweck: der Satz, den die App fuer einen Fehler zeigt - errorSentence fuer die
  *        Seiten, loadErrorSentence fuer Ladefehler, unhandledErrorSentence fuer
- *        Fehlerbildschirm und unbehandelte Rejection. Aus router.js hierher
+ *        Fehlerbildschirm und unbehandelte Rejection. Aus dem Router hierher
  *        gezogen (#1640), damit die Zuordnung ohne Browser pruefbar ist:
  *        test/test-friendly-error.js.
  * Abhaengigkeiten: i18n.js
@@ -194,7 +194,7 @@ export const CASE_MESSAGES: ReasonMap<string> = new Map<string, string>([
   ['documents_folder_exists', 'documents.errorFolderExists'],
   ['documents_folder_too_deep', 'documents.errorFolderTooDeep'],
   // Aelter als die Regel und schon Teil der API: der Loeschdialog liest ihn
-  // selbst (utils/document-folder-delete.js), Anlegen, Umbenennen und
+  // selbst (utils/document-folder-delete.ts), Anlegen, Umbenennen und
   // Verschieben eines Ordners im selben Zweig erreichen ihn hier.
   ['FOLDER_DELETE_IN_PROGRESS', 'documents.folderDeleteInProgressToast'],
   ['documents_document_not_found', 'documents.errorDocumentGone'],

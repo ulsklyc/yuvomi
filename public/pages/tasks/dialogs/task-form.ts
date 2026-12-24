@@ -10,9 +10,9 @@ import { t, getLocale, formatDateInput, formatTimeInput } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { renderMarkdownToolbar } from '/utils/markdown-toolbar.ts';
-import { renderUserMultiSelect } from '/components/user-multi-select.js';
+import { renderUserMultiSelect } from '/components/user-multi-select.ts';
 import { withChosenPeople } from '/utils/people-picker.ts';
-import { renderDocumentAttachField } from '/components/document-attach.js';
+import { renderDocumentAttachField } from '/components/document-attach.ts';
 import { isSoloHousehold, hidesPrivacyControls } from '/utils/household.ts';
 import { formSwitchRowHtml } from '/components/toggle-row.ts';
 import { PRIORITIES, STATUSES, FALLBACK_CATEGORY } from '/utils/task-fields.ts';
@@ -48,7 +48,7 @@ export function taskAdvancedTopics({ privacy = true, recurrence = false, rotatio
     reminder ? t('reminders.sectionTitle') : null,
   ].filter(Boolean);
   try {
-    return new Intl.ListFormat(getLocale(), { style: 'long', type: 'conjunction' }).format(topics);
+    return new Intl.ListFormat(getLocale(), { style: 'long', type: 'conjunction' }).format(topics as string[]);
   } catch {
     return topics.join(', ');
   }

@@ -9,7 +9,7 @@
  *        - das Rollenprofil "Kind" nennt, was neue Kinderkonten zusaetzlich
  *          bekommen;
  *        - die Gesundheit fuehrt EINE Personenwahl je Sitzung
- *          (utils/health-person.js), jeder Bereich liest sie.
+ *          (utils/health-person.ts), jeder Bereich liest sie.
  * Ausfuehren: node --loader ./test/test-browser-loader.mjs --test test/test-edit-others-ui.js
  */
 import test from 'node:test';
@@ -19,7 +19,7 @@ import { pageSource } from './page-files.js';
 import { withHealth, settle } from './health-harness.js';
 
 const perms = await import('../public/permissions.ts');
-const { childStartSummary } = await import('../public/settings/pages/admin-permissions.js');
+const { childStartSummary } = await import('../public/settings/pages/admin-permissions.ts');
 const hp = await import('../public/utils/health-person.ts');
 const { update: updateHealth } = await import('../public/pages/health/index.ts');
 
@@ -102,7 +102,7 @@ test('Rollenprofil Kind: die Zeile nennt die Startrechte, nach Stufe gebuendelt'
   assert.equal(text, 'settings.permChildRoleHint{"list":"settings.permAccessNone: budget; '
     + 'settings.permAccessRead: housekeeping, waste; settings.permCapabilityBlocked: settings.permCapabilityCalendarEditOthers"}');
   assert.equal(childStartSummary({ modules: [], capabilities: [] }), '', 'ohne childStart keine Zeile');
-  const page = src('settings/pages/admin-permissions.js');
+  const page = src('settings/pages/admin-permissions.ts');
   assert.match(page, /state\.mode === 'role' && state\.subjectId === 'child' && childStartSummary\(\)/);
 });
 

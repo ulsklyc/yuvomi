@@ -113,7 +113,7 @@ const STUBS = {
     export const getLocale = () => globalThis.__locale ?? 'de';
     // Die Format-Locale ist im Browser eine Einstellung des Haushalts und
     // entscheidet ueber Ziffernsystem, Dezimaltrenner und Gruppierung. Tests, die
-    // genau das pruefen (utils/money.js und alles, was dessen Umschrift nutzt),
+    // genau das pruefen (utils/money.ts und alles, was dessen Umschrift nutzt),
     // setzen globalThis.__formatLocale; ohne das bleibt es bei 'de' wie bisher.
     export const getFormatLocale = () => globalThis.__formatLocale ?? 'de';
     export const getNumberFormat = (options = {}) =>
@@ -379,7 +379,7 @@ const STUBS = {
     export const rememberFocus = () => null;
     export const restoreFocusAfterClose = () => {};
   `,
-  '/components/detail-view.js': `
+  '/components/detail-view.ts': `
     // Tests, die pruefen wollen, WELCHE Bedienelemente ein Aufrufer anbietet -
     // die Statusknoepfe der Aufgaben-Leseansicht etwa -, setzen
     // globalThis.__openDetailView und bekommen die Optionen in die Hand,
@@ -426,11 +426,27 @@ const STUBS = {
     export const visibilityRow = () => ({ icon: 'users', label: '', value: '' });
     export const assignedRow = () => ({ icon: 'user', label: '', value: '' });
   `,
-  '/utils/ux.js': `
+  '/utils/stagger.ts': `
     export const stagger = () => {};
+    // Zeichen in Sicht-Reihenfolge (R22): wer sehen will, WIE eine Seite
+    // zeichnen laesst, setzt globalThis.__iconStub; das Original haelt test:ux-utils.
+    export const drawIconsInSightOrder = (listEl, opts) => { globalThis.__iconStub?.(listEl, opts); };
+  `,
+  '/utils/tactile.ts': `
     // Suiten, die pruefen wollen, WANN eine Seite vibriert (im Moment des
     // Tipps, nicht nach der Serverantwort), setzen globalThis.__vibrateStub.
     export const vibrate = (pattern) => { globalThis.__vibrateStub?.(pattern); };
+    // Im Test gibt es keine Animation, die ausspielen koennte - der Aufrufer
+    // awaitet das Ergebnis, also loest der Stub sofort auf.
+    // Suiten, die die Quittung eines Tipps messen, setzen
+    // globalThis.__acknowledgeCheckStub = (el, opts) => {}.
+    export const acknowledgeCheck = (el, opts) => { globalThis.__acknowledgeCheckStub?.(el, opts); return Promise.resolve(); };
+    // Ohne Layout kein Ladezustand am Knopf: nur die Arbeit selbst.
+    export const withBusy = (_el, work) => work();
+    // Reine Pruefung ohne DOM - der Stub rechnet wie das Original.
+    export const isImeComposing = (event) => Boolean(event?.isComposing || event?.keyCode === 229);
+  `,
+  '/utils/scroll-fade.ts': `
     // Wer pruefen will, WELCHE Leiste den Scroll-Fade bekommt, setzt
     // globalThis.__scrollFadeStub = (el, opts) => {}; gibt er ein Objekt zurueck,
     // bekommt die Seite dieses als Griff (wer das Abraeumen messen will).
@@ -438,6 +454,8 @@ const STUBS = {
       const own = globalThis.__scrollFadeStub?.(el, opts);
       return own && typeof own === 'object' ? own : { update: () => {}, destroy: () => {} };
     };
+  `,
+  '/utils/undo-delete.ts': `
     // Tests, die das Undo-Fenster selbst schliessen oder zuruecknehmen wollen,
     // setzen globalThis.__undoStub = (opts) => {} und bekommen commit/restore
     // in die Hand - dasselbe Muster wie __apiStub in /api.js.
@@ -454,11 +472,8 @@ const STUBS = {
       const shown = globalThis.window?.yuvomi?.showToast?.(message, 'default', duration, label ? { label, onClick: run } : run, { scope, handle }) === true;
       return { shown, update: (text) => { handle.setMessage?.(text); globalThis.__offerUndoUpdate?.(text); } };
     };
-    // Im Test gibt es keine Animation, die ausspielen koennte - der Aufrufer
-    // awaitet das Ergebnis, also loest der Stub sofort auf.
-    // Suiten, die die Quittung eines Tipps messen, setzen
-    // globalThis.__acknowledgeCheckStub = (el, opts) => {}.
-    export const acknowledgeCheck = (el, opts) => { globalThis.__acknowledgeCheckStub?.(el, opts); return Promise.resolve(); };
+  `,
+  '/utils/collapse.ts': `
     // Austritt und Aufziehen (Abhaken, Gruppen) - ohne Layout gibt es nichts
     // zu bewegen, der Aufrufer wartet nur auf das Ende.
     // Wer sehen will, WANN eine Zeile zu gehen beginnt, setzt globalThis.__collapseOutStub = (el) => {};
@@ -466,29 +481,28 @@ const STUBS = {
     export const collapseOut = (el) => Promise.resolve(globalThis.__collapseOutStub?.(el));
     // Wer sehen will, WELCHE Zeile einzieht, setzt globalThis.__expandIn.
     export const expandIn = (el) => { globalThis.__expandIn?.(el); return Promise.resolve(); };
-    // Token-Leser ohne Stylesheet: der Rueckfall ist der Wert (utils/flip.js).
+    // Token-Leser ohne Stylesheet: der Rueckfall ist der Wert (utils/flip.ts).
     // Region auf-/zuklappen: ohne Layout bleibt nur der Zustand selbst (hidden).
     // Wer sehen will, DASS geklappt wird, setzt globalThis.__motionStub (wie swapContent).
     export const toggleRegion = (region, open) => { globalThis.__motionStub?.('toggleRegion', region, open); if (region) region.hidden = !open; return Promise.resolve(); };
-    // Ohne Layout kein Ladezustand am Knopf: nur die Arbeit selbst.
-    export const withBusy = (_el, work) => work();
+  `,
+  '/utils/chart-motion.ts': `
     // Balken wachsen lassen: ohne Layout nichts zu tun, der Endwert steht im Markup.
     export const growBars = () => 0;
     export const drawChartOnce = () => 0;
+  `,
+  '/utils/motion-tokens.ts': `
     export const durationToken = (name, fallback) => fallback;
     export const easingToken = (name, fallback = 'ease-out') => fallback;
+  `,
+  '/utils/collapsing-header.ts': `
     // Den Kopf mit der Flaeche falten (Telefon-Monat): ohne Shell-Kopf nichts zu tun.
     // Wer pruefen will, OB die Seite fragt, setzt globalThis.__headCollapse.
     export const requestHeadCollapse = (toolbar, collapsed) => { globalThis.__headCollapse?.(toolbar, collapsed); };
-    // Reine Pruefung ohne DOM - der Stub rechnet wie das Original.
-    export const isImeComposing = (event) => Boolean(event?.isComposing || event?.keyCode === 229);
-    // Zeichen in Sicht-Reihenfolge (R22): wer sehen will, WIE eine Seite
-    // zeichnen laesst, setzt globalThis.__iconStub; das Original haelt test:ux-utils.
-    export const drawIconsInSightOrder = (listEl, opts) => { globalThis.__iconStub?.(listEl, opts); };
   `,
   // Inhaltswechsel und Listenbewegung (R16): ohne Layout gibt es nichts zu
   // bewegen - der Tausch selbst muss trotzdem laufen, genau einmal und
-  // synchron. Die Originale importieren ux.js RELATIV und bekaemen hier das
+  // synchron. Die Originale importieren motion-tokens.ts, collapse.ts, stagger.ts RELATIV und bekaemen hier das
   // echte statt des Stubs darueber; test:motion faehrt sie ungestubbt.
   // Suiten, die pruefen wollen, OB und WIE eine Seite den Uebergang anfragt,
   // setzen globalThis.__motionStub = (name, ...args) => {}.
@@ -593,7 +607,7 @@ const STUBS = {
   '/reminders.js': `
     export const refresh = async () => {};
   `,
-  '/components/user-multi-select.js': `
+  '/components/user-multi-select.ts': `
     // Tests, die das Markup einer Personen-Auswahl pruefen, setzen
     // globalThis.__renderUserMultiSelect (etwa auf die echte Komponente).
     export const renderUserMultiSelect = (...args) => globalThis.__renderUserMultiSelect?.(...args) ?? '';
@@ -643,14 +657,14 @@ const STUBS = {
   // sie sind, und ohne window.yuvomi bleibt jeder Aufruf still (undefined).
   '/shell/navigation.ts': shellStub('navigation', 'registerNavigation'),
   '/shell/modules.ts': shellStub('modules', 'registerModules'),
-  // showToast ist ein Modul (utils/toast-show.js), keine Shell-Funktion; die
+  // showToast ist ein Modul (utils/toast-show.ts), keine Shell-Funktion; die
   // Suiten pruefen Rueckmeldungen aber am window.yuvomi.showToast-Stub. Der
   // Rest des Moduls bleibt echt (test:toast-show laedt es relativ, ungestubbt).
   '/utils/toast-show.ts': `
     export * from '${new URL('../public/utils/toast-show.ts', import.meta.url).href}';
     export const showToast = (...args) => globalThis.window?.yuvomi?.showToast?.(...args);
   `,
-  // pdf.js (gevendort) liest im Browser Worker, Canvas und Netz. Ein Test, der
+  // pdf.js liest im Browser Worker, Canvas und Netz. Ein Test, der
   // den Seitenstapel des Betrachters faehrt, setzt globalThis.__pdfjs mit
   // getDocument(); ohne das scheitert das Laden wie ein kaputtes PDF.
   '/vendor/pdfjs/pdf.min.mjs': `

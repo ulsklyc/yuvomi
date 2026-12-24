@@ -3,8 +3,8 @@
  * Part of the calendar page; the entry and the order of the parts: calendar/index.ts.
  */
 
-import { openDetailView, leaveDetailTo } from '/components/detail-view.js';
-import { wireScrollFade } from '/utils/ux.js';
+import { openDetailView, leaveDetailTo } from '/components/detail-view.ts';
+import { wireScrollFade } from '/utils/scroll-fade.ts';
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.ts';
 import { periodStepperHtml } from '/utils/period-stepper.ts';
@@ -45,10 +45,10 @@ import { renderView, viewSwapDirection } from './views/dispatch.ts';
 export function periodNavHtml() {
   const keys = periodArrowKeys();
   const labels = periodArrowLabels(currentPeriodStep());
-  // Markup und Reihenfolge kommen aus dem EINEN Baustein (utils/period-stepper.js).
+  // Markup und Reihenfolge kommen aus dem EINEN Baustein (utils/period-stepper.ts).
   return periodStepperHtml({
     // `data-collapse-fold`: eingeklappt (mobil) weichen die Pfeile ins
-    // Ansichtsmenue (R20 6c, calendar.css; die Stellvertreter baut utils/ux.js).
+    // Ansichtsmenue (R20 6c, calendar.css; die Stellvertreter baut utils/dock-fold.ts).
     prev: { id: 'cal-prev', label: labels.prev, title: true, keys: `${CAL_SHORTCUT_KEYS.prev} ${keys.prev}`, attrs: { 'data-collapse-fold': true } },
     // `page-toolbar__period-title`: die Titelrolle der Shell-Variante (#1797).
     value: { id: 'cal-label', className: 'cal-toolbar__label page-toolbar__period-title' },
@@ -68,7 +68,7 @@ export function periodNavHtml() {
  * Die Tasten folgen Google Kalender, der verbreitetsten Tastaturschule fuer
  * genau diese Handgriffe: t heute, k zurueck, j vor, m/w/d/a die Ansicht. Sie
  * stehen hier, weil die Knoepfe sie per `aria-keyshortcuts` ansagen; AUSGELOEST
- * werden sie im EINEN Tastatur-Dispatcher der Shell (router.js, SHORTCUTS mit
+ * werden sie im EINEN Tastatur-Dispatcher der Shell (shell/router/shortcuts.ts, SHORTCUTS mit
  * `route: '/calendar'`). Ein zweiter keydown-Listener hier saehe den Akkord
  * „g d" nicht und schaltete beim „d" auf den Tag, waehrend die Shell zum
  * Dashboard geht.
@@ -127,7 +127,7 @@ export function toolbarHtml({ filterCount = 0, statusHtml = '', searchValue = ''
     ${statusHtml}
     ${/* Der Aktions-Slot traegt "Kalender verwalten"
           und - am Zeigergeraet - den angedockten FAB (#fab-new-event,
-          dockFabIntoToolbar in router.js). renderToolbar() haengt den
+          dockFabIntoToolbar in shell/router/fab-dock.ts). renderToolbar() haengt den
           angedockten FAB beim Neubau des Kopfs wieder ein. */ ''}
     <div class="page-toolbar__actions">
       ${/* Verwalten ist ein Werkzeug, kein Datum: eigenes Zeichen (Kalender mit
@@ -170,7 +170,7 @@ export function toolbarHtml({ filterCount = 0, statusHtml = '', searchValue = ''
           className: 'cal-toolbar__search',
         } as Parameters<typeof renderPageSearch>[0])}
         ${/* DER GETEILTE FILTERKNOPF (R17 Z1, A1 P2-3): Zahl als Badge wie in
-              jedem Modul (utils/filter-sheet.js), der Name nennt sie. */ ''}
+              jedem Modul (utils/filter-sheet.ts), der Name nennt sie. */ ''}
         ${filterButtonHtml({
           id: 'cal-filters',
           count: filterCount,
@@ -199,7 +199,7 @@ export function toolbarHtml({ filterCount = 0, statusHtml = '', searchValue = ''
  *
  * `menuitemradio`, weil genau eine Ansicht gilt - die geteilte
  * Popover-Mechanik setzt den Fokus beim Oeffnen auf den gewaehlten Eintrag
- * (utils/popover-menu.js: Einfachauswahl). Der Haken hinten ist dieselbe
+ * (utils/popover-menu.ts: Einfachauswahl). Der Haken hinten ist dieselbe
  * Marke wie in jedem Werkzeugmenue.
  */
 const VIEW_ICONS = { month: 'calendar-days', week: 'calendar-range', day: 'calendar-1', agenda: 'list' };
@@ -356,7 +356,7 @@ export function renderToolbar() {
   //
   // Es stand hier oben UND unten am Tablist-Block - beide Male auf
   // `.cal-toolbar__views`, beide Rueckgabewerte verworfen. Der Helfer ist
-  // nicht idempotent (utils/ux.js): jeder Aufruf haengt einen Scroll-Listener,
+  // nicht idempotent (utils/scroll-fade.ts): jeder Aufruf haengt einen Scroll-Listener,
   // einen ResizeObserver und einen MutationObserver mit `subtree: true` an.
   // `renderToolbar()` laeuft bei jedem Filterwechsel erneut, also wuchs die
   // Zahl der Beobachter mit der Benutzung. Der Aufruf gehoert an den Ort, an

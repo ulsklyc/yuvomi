@@ -9,7 +9,7 @@ import { repeat } from 'lit-html/directives/repeat.js';
 import { t } from '/i18n.js';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { openModal as openSharedModal, closeModal as closeSharedModal, wireBlurValidation, refocusAfterRender, captureModalContext } from '/components/modal.js';
-import { renderDocumentAttachField, bindDocumentAttachField } from '/components/document-attach.js';
+import { renderDocumentAttachField, bindDocumentAttachField } from '/components/document-attach.ts';
 import { pathAccess } from '/utils/module-access.ts';
 import { canSeeInventoryPrices } from '/permissions.ts';
 import { draw, foreign } from '/utils/lit-draw.ts';
@@ -206,7 +206,7 @@ export function buildItemForm({ mode, item = null }: { mode: 'create' | 'edit'; 
   // der Server keine und antwortet auf jedes Nachschlagen mit 404. Abschnitt
   // und Knoepfe fallen dann weg - "keine verknuepften Buchungen" waere falsch,
   // und "Buchung hinzufuegen" endete im Fehler (Regel 1 in
-  // utils/module-access.js, Muster wie attachmentDetailEntries()).
+  // utils/module-access.ts, Muster wie attachmentDetailEntries()).
   const showsBookings = pathAccess('/budget') !== 'none';
   const photoData = isEdit && edited.photo_data ? edited.photo_data : null;
 

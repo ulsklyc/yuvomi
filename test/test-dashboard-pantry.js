@@ -28,11 +28,11 @@ import test, { mock } from 'node:test';
 import { markupOf } from './lit-markup.js';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import http from 'node:http';
 import { register } from 'node:module';
 import Database from 'better-sqlite3-multiple-ciphers';
 import { parseHtml, select, sheet } from './css-cascade.js';
+import { readFileSync } from './read-source.js';
 
 register('./test-browser-loader.mjs', import.meta.url);
 
@@ -122,11 +122,11 @@ test('Registrierung: Modulschalter, Dispatch, Beschriftung und Ton sind verdraht
   }
 });
 
-// Die Rechteverwaltung (settings/pages/admin-permissions.js) nennt die Kachel
+// Die Rechteverwaltung (settings/pages/admin-permissions.ts) nennt die Kachel
 // beim selben Namen wie die Uebersicht. Ihre Beschriftung ist nicht exportiert
 // (WIDGET_LABEL_KEYS, widgetLabel), deshalb bleibt hier der Text-Leser.
 test('Registrierung: die Rechteverwaltung nennt die Kachel beim selben Namen', () => {
-  const admin = src('../public/settings/pages/admin-permissions.js');
+  const admin = src('../public/settings/pages/admin-permissions.ts');
   assert.match(admin, /pantry: 'dashboard\.pantryExpiringTitle'/, 'die Rechteverwaltung nennt die Kachel beim selben Namen');
 });
 

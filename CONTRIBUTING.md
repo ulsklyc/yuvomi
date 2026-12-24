@@ -23,9 +23,10 @@ the guarantees are what did not change:
    an exact version in `package.json` and `package-lock.json` (`.npmrc` sets `save-exact`),
    listed in `IMPORTED_PACKAGES` in `test/test-vendor-policy.js`, and its license appears in
    the generated `dist/THIRD-PARTY-NOTICES.txt`. Open an issue before adding one: it ends up
-   in every household's browser. The four hand copies under `public/vendor/` (PDF.js,
-   SortableJS, libphonenumber) and `public/lucide.min.js` stay until phase 4 of the
-   architecture roadmap moves them.
+   in every household's browser. A package whose files need an address of their own (PDF.js
+   starts its worker by URL, the Lucide icons are a classic script) is copied by the build instead of bundled: `PACKAGE_COPIES` in
+   `scripts/build/static-files.ts`, listed in `COPIED_PACKAGES` in the same test, with the
+   same pin and the same notices.
 4. **Markup is the DOM.** Pages build their markup with `insertAdjacentHTML`,
    `replaceChildren()` and the DOM API, and user data goes through `esc()`; a page or component may
    instead draw with lit-html templates, which bind values without a markup string
@@ -167,8 +168,9 @@ up there, and the `/bin/sh` and process group parts of `test:restore-swap` and
 
 ### Type checking
 
-`npm run typecheck` runs `tsc --build` over four projects (`server/` with `scripts/`,
-`tools/` and `.github/scripts/`, `public/`, its classic scripts in `public/tsconfig.classic.json`, `test/`; the solution file is `tsconfig.json`) with `strict`, `checkJs`,
+`npm run typecheck` runs `tsc --build` over five projects (`server/` with `scripts/`,
+`tools/` and `.github/scripts/`, `public/`, its classic scripts in `public/tsconfig.classic.json`, its service
+worker in `public/tsconfig.sw.json`, `test/`; the solution file is `tsconfig.json`) with `strict`, `checkJs`,
 `erasableSyntaxOnly` and `verbatimModuleSyntax`, and compares the diagnostics with
 `tsc-baseline.json`, one count per file and error code. The baseline only sinks: a count that
 rises or a new key fails the check, in CI as a required job. A change that fixes types runs
@@ -301,6 +303,8 @@ when the variable only goes to the log.
 `dist/sw.js` with the precache list from the build manifest, and
 `dist/THIRD-PARTY-NOTICES.txt`. `public/` stays the source and the place you edit; `dist/` is
 generated and not committed. The server serves `dist/` and refuses to start without it.
+The build stops when `NODE_ENV` is set to anything but `production`: it would leave out the
+service worker.
 
 Three things about the build are rules, each with a guard:
 
@@ -309,8 +313,9 @@ Three things about the build are rules, each with a guard:
   (see [MODULES.md](MODULES.md)); everything else ships under a hashed name and may be imported
   only from inside the app. `npm run test:module-facades` holds the list.
 - **The copy list.** A file under `public/` that no `import` reaches (a classic script in
-  `<head>`, an icon, a locale file, a hand copy under `vendor/`) is named in
-  `scripts/build/static-files.ts`, with whether the service worker precaches it and why.
+  `<head>`, an icon, a locale file) is named in `scripts/build/static-files.ts`,
+  and so is a file the build copies from an npm package (`PACKAGE_COPIES`), with whether the
+  service worker precaches it and why.
   `npm run test:static-copy-list` and `npm run test:sw-precache` fail on a file that is
   neither reached nor listed.
 - **Determinism.** Two builds of the same source give the same bytes, and the build in the
@@ -347,10 +352,11 @@ server/
   utils/               # Small helpers without business logic (time zone, HTTP client, secrets)
 public/                  # The source of the web app (what you edit)
   index.html           # SPA shell (single entry point)
-  router.js            # Client-side History API router
+  router.ts            # Client-side History API router
   api.js               # Fetch wrapper (auth, CSRF, error handling); a facade, see Build
   styles/
     tokens.css         # Design tokens - all colors, radii, shadows, fonts
+    <name>/            # The parts of a large sheet; <name>.css lists them in cascade order
   components/          # Reusable UI building blocks (modal, pickers, detail views); the Web Components among them use the yuvomi-* prefix
   pages/               # One folder per page - its index.ts exports a render() function
   shell/               # Navigation, module list and theme, registered by the router
@@ -591,6 +597,7 @@ without this repository's private tooling.
 - Date format: `DD.MM.YYYY` - Time format: `HH:MM` (24h)
 - CSS uses design tokens from `public/styles/tokens.css` - never hardcode values
 - Every stylesheet in `public/styles/` stands in a cascade layer; the order is declared once, as the first rule of `tokens.css`. Until a page moves its rules into their layer, a sheet keeps its rules in `@layer legacy { ... }` after its `@import` lines - an unlayered rule would beat every layered one (`npm run test:layer-boundary`)
+- A large sheet is a list of its parts: `public/styles/layout.css` only imports `public/styles/layout/*.css`, and the build joins them into one file. A new rule goes into the part it belongs to, never into the list; a new part gets its line in the list, at its place in the cascade. No CSS file reaches 1,500 lines, and the number of `!important` only sinks (`npm run test:css-parts`)
 - Pages export a `render()` function, no side effects on import
 
 ### Page layout

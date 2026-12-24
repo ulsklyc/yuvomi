@@ -8,7 +8,7 @@
  * Aufrufer. Die naechste Seite mit Leseansicht (#1265) haette eine vierte
  * Kopie angelegt und sich eine der beiden Signaturen ausgesucht.
  *
- * Das Markup ist das von `detailRowEl()` aus components/detail-view.js - Icon,
+ * Das Markup ist das von `detailRowEl()` aus components/detail-view.ts - Icon,
  * Beschriftung, Wert -, als Zeichenkette, weil der geteilte Dialog seinen
  * Inhalt als Markup bekommt. Die Gestalt kommt damit aus detail-view.css (in
  * der Shell geladen), nicht aus einer eigenen Regel.
@@ -90,7 +90,7 @@ export function readRowHintEl(): HTMLElement {
  * Der Name eines EIGENEN Knopfs zur Leseansicht (Icon-Knopf ohne sichtbaren
  * Text, wie im Einkauf): derselbe Satz, mit dem Objekt dahinter - zwoelf
  * Knoepfe, die alle „Details anzeigen" heissen, waeren eine Zeile (siehe
- * utils/row-action.js). Bauart wie der Warenkorb des Vorrats.
+ * utils/row-action.ts). Bauart wie der Warenkorb des Vorrats.
  *
  * @param name  Name des Datensatzes, roh - der Aufrufer escaped
  */

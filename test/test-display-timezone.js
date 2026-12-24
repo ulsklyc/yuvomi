@@ -295,7 +295,7 @@ const SOURCES = appSources().map((rel) => ({
 
 test('der Guard sieht ueberhaupt Dateien - sonst waere er gruen und blind', () => {
   assert.ok(SOURCES.length > 50, `nur ${SOURCES.length} Dateien gefunden`);
-  assert.ok(SOURCES.some((s) => s.rel === 'i18n.js'));
+  assert.ok(SOURCES.some((s) => s.rel === 'i18n.ts'));
   assert.ok(SOURCES.some((s) => s.rel === path.join('pages', 'calendar', 'index.ts')));
 });
 
@@ -486,7 +486,7 @@ test('/night-hours.js liest dieselbe Stunde wie nowFields() (#2234)', async () =
 });
 
 test('i18n.js formatiert ueber zonedFields, nicht ueber die Browser-Getter', () => {
-  const src = SOURCES.find((s) => s.rel === 'i18n.js').text;
+  const src = SOURCES.find((s) => s.rel === 'i18n.ts').text;
   assert.match(src, /import \{[^}]*zonedFields[^}]*\} from '\.\/shared\/timezone\.(?:js|ts)'/);
   // Die drei Formatierer, die vor Teil 3 auf getFullYear/getHours standen.
   for (const fn of ['formatDateParts', 'formatDayMonth', 'formatTime']) {
@@ -514,16 +514,18 @@ test('der Kalender liest Tag und Uhrzeit eines Termins ueber die Anzeigezone', (
 test('die Haushaltszone wird beim Laden und beim Umstellen gespiegelt', () => {
   const router = routerSource();
   assert.match(router, /setDisplayTimeZone\(res\?\.data\?\.timezone/,
-    'router.js spiegelt die Zone nicht aus /preferences');
+    'shell/router/session-sync.ts spiegelt die Zone nicht aus /preferences');
   // Bewusst `timezone`, nicht `timezone_effective`: letzteres ist nie leer und
   // wuerde die Anzeige eines Bestandshaushalts still auf die Container-`TZ`
   // umstellen.
   assert.doesNotMatch(router, /setDisplayTimeZone\([^)]*timezone_effective/,
-    'router.js spiegelt die Rueckfallkette statt der getroffenen Wahl');
+    'shell/router/session-sync.ts spiegelt die Rueckfallkette statt der getroffenen Wahl');
   assert.match(router, /addEventListener\('timezone-changed'/,
-    'router.js zeichnet nach einem Zonenwechsel nicht neu');
+    'shell/router/nav-update.ts zeichnet nach einem Zonenwechsel nicht neu');
 
-  const settings = SOURCES.find((s) => s.rel === path.join('settings', 'pages', 'personal-appearance.js')).text;
+  // The sheet and its section "region" (./personal-appearance/region.ts).
+  const settings = ['personal-appearance.ts', path.join('personal-appearance', 'region.ts')]
+    .map((file) => SOURCES.find((s) => s.rel === path.join('settings', 'pages', file)).text).join('\n');
   assert.match(settings, /setDisplayTimeZone\(/, 'die Settings-Seite spiegelt die Zone nicht');
   assert.match(settings, /dispatchEvent\(new CustomEvent\('timezone-changed'/,
     'ein Zonenwechsel loest kein Neuzeichnen aus');

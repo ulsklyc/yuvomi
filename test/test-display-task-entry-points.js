@@ -114,7 +114,7 @@ test('am Display faellt nur die SCHREIB-Seite der Wischgeste weg, die Lese-Seite
 // Die Darstellung dahinter - ein Guard, weil CSS still versagt
 // --------------------------------------------------------
 
-const { readFileSync } = await import('node:fs');
+const { readFileSync } = await import('./read-source.js');
 const { stylesheet, elementOf, select, parseHtml, token, DESKTOP } = await import('./css-cascade.js');
 const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
 const blatt = (/** @type {string} */ name) => readFileSync(new URL(`../public/styles/${name}`, import.meta.url), 'utf8');
@@ -177,7 +177,7 @@ test('die Hover-Reaktion nimmt das Zeichen aus, statt gegen es anzuschreiben', (
 
 test('kein Abhak-Zeichen animiert aus dem Stylesheet heraus', () => {
   // R18: die Quittung startet der Klick-Handler (`acknowledgeCheck`,
-  // utils/ux.js). Vorher hing `check-pop` an `--done`, und zwei Gegenregeln
+  // utils/tactile.ts). Vorher hing `check-pop` an `--done`, und zwei Gegenregeln
   // mussten sie dort wieder ausschalten, wo niemand etwas beruehrt hatte -
   // eine davon war schon einmal wirkungslos (Review zu PR #1252), die andere
   // schon einmal versehentlich abgetrennt (Audit F-07). Ohne die Animation an
@@ -211,7 +211,7 @@ test('kein Abhak-Zeichen animiert aus dem Stylesheet heraus', () => {
 // #1808: der Hinweis in den Einstellungen zaehlt die Bereiche auf
 // --------------------------------------------------------
 test('der Bereichssatz entsteht aus der Liste des Servers, in der Sprache der App verbunden', async () => {
-  const { __test: seite } = await import('../public/settings/pages/admin-displays.js');
+  const { __test: seite } = await import('../public/settings/pages/admin-displays.ts');
   const vorher = globalThis.__locale;
   try {
     // Der i18n-Stub gibt Schluessel zurueck: sichtbar wird also, WELCHE Namen

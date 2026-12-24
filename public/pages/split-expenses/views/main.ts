@@ -7,7 +7,7 @@ import { t, getNumberFormat } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
-import { stagger } from '/utils/ux.js';
+import { stagger } from '/utils/stagger.ts';
 import { redrawList } from '/utils/list-motion.ts';
 import { emptyStateHTML } from '/utils/empty-state.ts';
 import { state, splitState } from '../state.ts';
@@ -73,7 +73,7 @@ const SPLIT_ROW = '[data-row-key]';
 
 /* `motion: true` setzt, wer die DATEN der Gruppe geaendert hat (Ausgabe oder
  * Serie angelegt, gespeichert, geloescht): die neue Zeile zieht auf, und was
- * dadurch die Stelle wechselt, gleitet (utils/list-motion.js). Traeger ist
+ * dadurch die Stelle wechselt, gleitet (utils/list-motion.ts). Traeger ist
  * `#split-main` - die Abschnitte darin baut jedes Zeichnen neu. Gruppen- und
  * Archivwechsel zeichnen ohne Bewegung neu: dort wechselt die Frage. */
 export function renderMain({ motion = false } = {}) {

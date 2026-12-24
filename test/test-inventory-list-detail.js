@@ -1,6 +1,6 @@
 /**
  * Test: Inventar in Liste + Detail (Breitenregel, DESIGN.md)
- * Zweck: Inventar haengt den geteilten Baustein utils/master-detail.js ein.
+ * Zweck: Inventar haengt den geteilten Baustein utils/master-detail.ts ein.
  *        Der Baustein findet seine Zeilen NUR ueber `data-md-id` und fokussiert
  *        bei Pfeiltasten das Element mit `data-md-focus` - fehlt eines, steht
  *        die Detailspalte, aber keine Zeile ist waehlbar und die Pfeiltasten
@@ -29,7 +29,7 @@ test('jede Gegenstandszeile ist fuer den Baustein waehlbar (data-md-id) und foku
   const html = markupOf(inventory.renderItemRow(ITEM));
   const row = html.match(/<div class="list-row"[^>]*>/)?.[0];
   assert.ok(row, 'Zeile nicht gefunden - der Test liest das Markup nicht mehr');
-  assert.match(row, /data-md-id="42"/, 'die Zeile traegt ihre ID fuer utils/master-detail.js');
+  assert.match(row, /data-md-id="42"/, 'die Zeile traegt ihre ID fuer utils/master-detail.ts');
   const main = html.match(/<button[^>]*data-action="open-detail"[^>]*>/)?.[0];
   assert.ok(main, 'Hauptknopf nicht gefunden');
   assert.match(main, /\bdata-md-focus\b/, 'der Hauptknopf ist das Fokusziel der Pfeiltasten');
@@ -236,7 +236,7 @@ test('die geteilte Leseansicht zeichnet Gruppen mit Titel und laesst leere ganz 
   const savedHtmlElement = globalThis.HTMLElement;
   globalThis.HTMLElement = MiniElement;
   try {
-    const dv = await import('../public/components/detail-view.js');
+    const dv = await import('../public/components/detail-view.ts');
     const pane = globalThis.document.createElement('div');
     dv.openDetailView({
       title: 'Fernseher',
@@ -261,7 +261,7 @@ test('die geteilte Leseansicht zeichnet Gruppen mit Titel und laesst leere ganz 
 // Review R11: der Kilometerstand-Trend rechnet X nach dem Datum. Zwei
 // Wartungen am selben Tag gaben der Achse keine Spanne, und jeder Punkt fiel
 // auf die linke Kante - ein Punkt, keine Linie. Die geteilte Geometrie
-// (utils/chart.js#chartTimePositions) verteilt dann nach dem Index.
+// (utils/chart.ts#chartTimePositions) verteilt dann nach dem Index.
 test('Kilometerstand: Wartungen am selben Tag fallen nicht auf einen Punkt', async () => {
   const { chartScales } = await import('../public/utils/chart.ts');
   const { left, right } = chartScales();

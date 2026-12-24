@@ -3,7 +3,7 @@
  * Purpose: the single list of what the settings show and where. The sidebar and the root read the
  *          sheets, the router the paths, `searchSettings()` the sections and options; the old
  *          addresses (`MOVED_SETTINGS_PATHS` and friends) redirect to today's sheet. Used by
- *          router.js, shell/, pages/settings/index.ts and the settings sheets.
+ *          ../shell/router/, shell/, pages/settings/index.ts and the settings sheets.
  * Dependencies: ../shell/module-order.ts, ../permissions.ts, ../utils/extension-i18n.ts.
  */
 import { sortNavigationItems } from '../shell/module-order.ts';
@@ -36,7 +36,7 @@ type SettingsOption = string | {
 };
 
 /** What a sheet's module exports: `render()`, which shell.js calls with the host and the context. */
-interface SettingsRenderParams {
+export interface SettingsRenderParams {
   user?: SettingsUser | null;
   query?: URLSearchParams;
   section?: string;
@@ -94,7 +94,17 @@ export interface SettingsLeaf {
 
 /** The signed-in user as the settings read it (GET /auth/me); other fields pass through. */
 export interface SettingsUser {
+  id?: number;
+  username?: string;
+  display_name?: string;
+  avatar_color?: string | null;
+  avatar_data?: string | null;
   role?: string;
+  access_scope?: string;
+  email?: string | null;
+  phone?: string | null;
+  birth_date?: string | null;
+  birth_year_unknown?: boolean | number;
   sso_only?: boolean;
   [key: string]: unknown;
 }
@@ -259,7 +269,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       { key: 'settings.oidcLinkTitle', terms: ['SSO', 'OIDC'] },
     ],
     adminOnly: false,
-    loader: () => import('/settings/pages/personal-account.js'),
+    loader: () => import('/settings/pages/personal-account.ts'),
   },
   {
     id: 'personal-appearance',
@@ -279,7 +289,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.sectionModuleColors',
     ],
     adminOnly: false,
-    loader: () => import('/settings/pages/personal-appearance.js'),
+    loader: () => import('/settings/pages/personal-appearance.ts'),
   },
   {
     id: 'personal-device',
@@ -291,11 +301,11 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       { key: 'settings.pwaInstallTitle', terms: ['PWA'], synonyms: 'settingsSynonyms.install' },
     ],
     adminOnly: false,
-    loader: () => import('/settings/pages/personal-device.js'),
+    loader: () => import('/settings/pages/personal-device.ts'),
   },
   {
     // Device-local like the installation (R19): wall mode and screensaver stand in the sheet
-    // "Dieses Geraet" (this device), rendered by personal-appearance.js.
+    // "Dieses Geraet" (this device), rendered by personal-appearance.ts.
     id: 'device-display',
     sheetId: 'personal-device',
     scope: 'mine',
@@ -309,7 +319,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.screensaverCoverLabel',
     ],
     adminOnly: false,
-    loader: () => import('/settings/pages/personal-appearance.js'),
+    loader: () => import('/settings/pages/personal-appearance.ts'),
     props: { part: 'device' },
   },
   {
@@ -323,7 +333,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       { key: 'settings.notificationChannelsTitle', terms: ['ntfy', 'Gotify', 'Webhook'] },
     ],
     adminOnly: false,
-    loader: () => import('/settings/pages/notifications.js'),
+    loader: () => import('/settings/pages/notifications.ts'),
   },
   {
     id: 'personal-weather',
@@ -336,7 +346,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.weatherAutoLocateLabel',
     ],
     adminOnly: false,
-    loader: () => import('/settings/pages/personal-weather.js'),
+    loader: () => import('/settings/pages/personal-weather.ts'),
   },
 
   // ── Household ──────────────────────────────────────────────────────────────
@@ -352,7 +362,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       { key: 'settings.twoFactorTitle', also: ['settings.twoFactorRequireLabel'], terms: ['2FA'] },
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/admin-family.js'),
+    loader: () => import('/settings/pages/admin-family.ts'),
   },
   {
     id: 'admin-permissions',
@@ -364,7 +374,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.permCapabilitiesHeading',
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/admin-permissions.js'),
+    loader: () => import('/settings/pages/admin-permissions.ts'),
   },
   {
     // Adding a wall tablet means permanently giving a device access to the household; every route of
@@ -379,7 +389,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.displayScreensaverLabel',
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/admin-displays.js'),
+    loader: () => import('/settings/pages/admin-displays.ts'),
   },
   {
     id: 'admin-email',
@@ -391,7 +401,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       { key: 'email.host', terms: ['SMTP'] },
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/admin-email.js'),
+    loader: () => import('/settings/pages/admin-email.ts'),
   },
   {
     id: 'admin-backup',
@@ -406,7 +416,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.backupWebdavEnabled',
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/admin-backup.js'),
+    loader: () => import('/settings/pages/admin-backup.ts'),
   },
   {
     id: 'admin-system',
@@ -420,7 +430,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.diagnosticsTitle',
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/admin-system.js'),
+    loader: () => import('/settings/pages/admin-system.ts'),
   },
   {
     id: 'admin-api',
@@ -432,7 +442,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.apiTokensTitle',
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/admin-api.js'),
+    loader: () => import('/settings/pages/admin-api.ts'),
   },
   {
     // Server-wide service connection whose credentials the browser never sees (#693).
@@ -445,7 +455,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.immichServerUrl',
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/admin-immich.js'),
+    loader: () => import('/settings/pages/admin-immich.ts'),
   },
   {
     // The household's default location for the weather - a household-wide source; its per-member
@@ -459,7 +469,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.weatherTitle',
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/admin-weather.js'),
+    loader: () => import('/settings/pages/admin-weather.ts'),
   },
 
   // ── Modules: cross-cutting ─────────────────────────────────────────────────
@@ -475,7 +485,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.activeModulesTitle',
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/modules-active.js'),
+    loader: () => import('/settings/pages/modules-active.ts'),
   },
   {
     // Order and mobile slots are per user (cfgUserSet, no admin check in server/routes/preferences.js) -
@@ -490,7 +500,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.mobileNavigationTitle',
     ],
     adminOnly: false,
-    loader: () => import('/settings/pages/modules-navigation.js'),
+    loader: () => import('/settings/pages/modules-navigation.ts'),
   },
   {
     // A module is code from the same origin that runs with the session of every member who opens it.
@@ -506,7 +516,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       { key: 'settings.installModuleZipTitle', terms: ['ZIP'] },
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/modules-install.js'),
+    loader: () => import('/settings/pages/modules-install.ts'),
   },
 
   // ── Modules: one sheet per module ──────────────────────────────────────────
@@ -521,7 +531,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.countdownGraceDaysTitle',
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/modules-countdowns.js'),
+    loader: () => import('/settings/pages/modules-countdowns.ts'),
   },
   {
     // `calendar_default_reminders` and `calendar_default_assign_me` write per user via `cfgUserSet`
@@ -537,7 +547,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.calendarDefaultRemindersLabel',
     ],
     adminOnly: false,
-    loader: () => import('/settings/pages/personal-calendar.js'),
+    loader: () => import('/settings/pages/personal-calendar.ts'),
   },
   {
     // The server is owner-based here: `GET /calendar/subscriptions` returns `shared = 1 OR
@@ -553,7 +563,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.calendarImport.title',
     ],
     adminOnly: false,
-    loader: () => import('/settings/pages/personal-calendar-subscriptions.js'),
+    loader: () => import('/settings/pages/personal-calendar-subscriptions.ts'),
   },
   {
     // Both feed tokens hang on the member's own users row; both routes deliberately carry no admin
@@ -571,7 +581,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.feedExportIncludeBirthdays',
     ],
     adminOnly: false,
-    loader: () => import('/settings/pages/personal-feeds.js'),
+    loader: () => import('/settings/pages/personal-feeds.ts'),
     props: { part: 'calendar' },
   },
   {
@@ -582,7 +592,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
     descriptionKey: 'settings.birthdayFeedDescription',
     options: [{ key: 'settings.birthdayFeedTitle', terms: ['ICS', 'iCal', 'Home Assistant'] }],
     adminOnly: false,
-    loader: () => import('/settings/pages/personal-feeds.js'),
+    loader: () => import('/settings/pages/personal-feeds.ts'),
     props: { part: 'birthdays' },
   },
   {
@@ -598,7 +608,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.holidaySchoolLabel',
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/modules-calendar.js'),
+    loader: () => import('/settings/pages/modules-calendar.ts'),
   },
   {
     // CalDAV and Google/Apple hang on the household's credentials; their routes carry `requireAdmin`.
@@ -615,7 +625,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.sync.backfillTitle',
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/sync-calendar.js'),
+    loader: () => import('/settings/pages/sync-calendar.ts'),
   },
   {
     // Lead time, overtime and weekly hours hang on the member's own users row
@@ -632,7 +642,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'schedule.weeklyHoursLabel',
     ],
     adminOnly: false,
-    loader: () => import('/settings/pages/personal-schedule.js'),
+    loader: () => import('/settings/pages/personal-schedule.ts'),
   },
   {
     id: 'options-schedule',
@@ -644,7 +654,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.scheduleTemplatesTitle',
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/modules-options.js'),
+    loader: () => import('/settings/pages/modules-options.ts'),
     props: { part: 'schedule' },
   },
   {
@@ -661,7 +671,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.tasksDefaultTargetLabel',
     ],
     adminOnly: false,
-    loader: () => import('/settings/pages/personal-tasks.js'),
+    loader: () => import('/settings/pages/personal-tasks.ts'),
   },
   {
     id: 'options-tasks',
@@ -674,7 +684,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.tasksShowCreatorLabel',
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/modules-options.js'),
+    loader: () => import('/settings/pages/modules-options.ts'),
     props: { part: 'tasks' },
   },
   {
@@ -688,7 +698,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.caldavSyncReminders',
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/sync-reminders.js'),
+    loader: () => import('/settings/pages/sync-reminders.ts'),
   },
   {
     id: 'modules-kitchen',
@@ -702,7 +712,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       { key: 'settings.recipeProvidersTitle', terms: ['Mealie', 'Tandoor'] },
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/modules-kitchen.js'),
+    loader: () => import('/settings/pages/modules-kitchen.ts'),
   },
   {
     id: 'sync-contacts',
@@ -714,7 +724,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       { key: 'settings.cardavTitle', terms: ['CardDAV', 'Nextcloud'] },
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/sync-contacts.js'),
+    loader: () => import('/settings/pages/sync-contacts.ts'),
   },
   {
     id: 'options-budget',
@@ -726,7 +736,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.budgetModePersonalLabel',
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/modules-options.js'),
+    loader: () => import('/settings/pages/modules-options.ts'),
     props: { part: 'budget' },
   },
   {
@@ -742,7 +752,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.documentStorageGoogleDriveTitle',
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/documents-storage.js'),
+    loader: () => import('/settings/pages/documents-storage.ts'),
   },
   {
     id: 'documents-dms',
@@ -754,7 +764,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       { key: 'settings.dmsTitle', terms: ['Paperless'] },
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/documents-dms.js'),
+    loader: () => import('/settings/pages/documents-dms.ts'),
   },
   {
     id: 'documents-live-folders',
@@ -764,7 +774,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
     descriptionKey: 'settings.liveFolders.description',
     options: ['settings.liveFolders.tags', 'settings.liveFolders.tokenMode', 'settings.liveFolders.displayFields'],
     adminOnly: false,
-    loader: () => import('/settings/pages/documents-live-folders.js'),
+    loader: () => import('/settings/pages/documents-live-folders.ts'),
   },
   {
     id: 'options-housekeeping',
@@ -776,7 +786,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.housekeepingPaymentTasksLabel',
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/modules-options.js'),
+    loader: () => import('/settings/pages/modules-options.ts'),
     props: { part: 'housekeeping' },
   },
   {
@@ -793,7 +803,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.rewardsDefaultPointsLabel',
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/modules-rewards.js'),
+    loader: () => import('/settings/pages/modules-rewards.ts'),
   },
   {
     // Whether I want to see the cycle is my decision (#760) - whether the household keeps it is in
@@ -813,7 +823,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.healthVisibilityTitle',
     ],
     adminOnly: false,
-    loader: () => import('/settings/pages/personal-health.js'),
+    loader: () => import('/settings/pages/personal-health.ts'),
   },
   {
     id: 'options-health',
@@ -825,7 +835,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.healthCycleEnableLabel',
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/modules-options.js'),
+    loader: () => import('/settings/pages/modules-options.ts'),
     props: { part: 'health' },
   },
   {
@@ -839,7 +849,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.healthPreventionTypesTitle',
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/modules-health.js'),
+    loader: () => import('/settings/pages/modules-health.ts'),
   },
   // THE EXPORTS STAND IN THE SHEET OF THEIR MODULE (R14, A7 P2-3). Grandma Ingrid searches for the
   // shift-plan export in the sheet Schichtplan (shift plan), not under calendar. Each token hangs on
@@ -853,7 +863,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
     descriptionKey: 'settings.scheduleFeedDescription',
     options: [{ key: 'settings.scheduleFeedTitle', terms: ['ICS', 'iCal'] }],
     adminOnly: false,
-    loader: () => import('/settings/pages/personal-feeds.js'),
+    loader: () => import('/settings/pages/personal-feeds.ts'),
     props: { part: 'schedule' },
   },
   {
@@ -864,7 +874,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
     descriptionKey: 'settings.cycleFeedDescription',
     options: [{ key: 'settings.cycleFeedTitle', terms: ['ICS', 'iCal'] }],
     adminOnly: false,
-    loader: () => import('/settings/pages/personal-feeds.js'),
+    loader: () => import('/settings/pages/personal-feeds.ts'),
     props: { part: 'cycle' },
   },
   {
@@ -875,7 +885,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
     descriptionKey: 'settings.inventoryFeedDescription',
     options: [{ key: 'settings.inventoryFeedTitle', terms: ['ICS', 'iCal'] }],
     adminOnly: false,
-    loader: () => import('/settings/pages/personal-feeds.js'),
+    loader: () => import('/settings/pages/personal-feeds.ts'),
     props: { part: 'inventory' },
   },
   {
@@ -886,14 +896,14 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
     descriptionKey: 'settings.wasteFeedDescription',
     options: [{ key: 'settings.wasteFeedTitle', terms: ['ICS', 'iCal'] }],
     adminOnly: false,
-    loader: () => import('/settings/pages/personal-feeds.js'),
+    loader: () => import('/settings/pages/personal-feeds.ts'),
     props: { part: 'waste' },
   },
 ]);
 
 /**
  * THE SHEETS - what the sidebar and the root show and what the router knows as a route
- * (`SETTINGS_LEAVES.map(({ path }) => ...)`, router.js). A sheet has no rights of its own: it is
+ * (`SETTINGS_LEAVES.map(({ path }) => ...)`, shell/router/routes.ts). A sheet has no rights of its own: it is
  * visible as soon as one of its sections is. The sections stand in SETTINGS_SECTIONS (their order
  * there = their order in the sheet, "Fuer mich" before "Fuer den Haushalt").
  *

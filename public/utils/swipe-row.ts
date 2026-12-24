@@ -2,7 +2,7 @@
  * Modul: Swipe-Zeilen (geteilt)
  * Zweck: Wischgesten auf Listenzeilen - die Geste selbst, das Reveal-Panel
  *        darunter und der einmalige Nudge-Hinweis.
- * Abhängigkeiten: utils/ux.js (vibrate)
+ * Abhängigkeiten: utils/tactile.ts (vibrate), utils/motion-tokens.ts, utils/sheet-drag.ts (Tempo)
  *
  * WARUM GETEILT (Redesign Runde 4, C-2): dieselbe Gestenlogik stand zweimal
  * fast wortgleich in `pages/tasks.js` und `pages/shopping.js` - inklusive der
@@ -15,7 +15,9 @@
  * seit jeher geteilt in layout.css - nur der JS-Teil fehlte.
  */
 
-import { vibrate, durationToken } from '/utils/ux.js';
+import { vibrate } from '/utils/tactile.ts';
+import { durationToken } from '/utils/motion-tokens.ts';
+import { releaseVelocity, SHEET_FLICK_PX_PER_MS } from '/utils/sheet-drag.ts';
 import { t } from '/i18n.js';
 
 type SwipeSide = {
@@ -50,13 +52,15 @@ type HintContainer = { querySelector(selector: string): HintRow | null };
 export const SWIPE_THRESHOLD = 80;   // px - Mindestweg für Aktion
 export const SWIPE_MAX_VERT  = 12;   // px - vertikaler Toleranzbereich
 export const SWIPE_LOCK_VERT = 30;   // px - ab diesem Weg gilt es als Scroll
+// Kuerzer ist auch ein schneller Wisch ein Zittern und kein Flick (#1804).
+const SWIPE_FLICK_MIN_PX = SWIPE_THRESHOLD / 2;
 
 // Dauer der Rückfeder-Animation in resetCard(); die Konstante hält sie mit dem
 // Zeitpunkt zusammen, an dem die Compositor-Ebene wieder freigegeben wird.
 // Aus dem Token (--duration-lg), nicht als Zahl: die Inline-Transition unten
 // zeigt auf dieselbe Custom Property, der Timer muss dieselbe Dauer kennen.
 const SWIPE_RESET_MS = durationToken('--duration-lg', 250);
-// Dauer des Hinausfliegens nach einer ausgeloesten Aktion (--duration-md).
+// Dauer des Auslaufs, wenn die Aktion die Zeile entfernt (--duration-md).
 const SWIPE_FLY_MS = durationToken('--duration-md', 200);
 
 const SWIPE_HINT_KEY = 'yuvomi:swipeHintSeen';
@@ -113,6 +117,22 @@ function noticeSwappedSides(): void {
 }
 
 /**
+ * Loest das Loslassen die Aktion aus? Weg wie bisher ueber die Schwelle, ODER
+ * ein Flick in Wischrichtung (#1804). Ein Flick ZURUECK nimmt die Geste zurueck,
+ * auch hinter der Schwelle; wer dabei senkrecht gewandert ist, flickt nicht.
+ *
+ * @param dx        Weg des Fingers ab dem Aufsetzen
+ * @param maxDy     groesste senkrechte Abweichung der Geste
+ * @param velocity  Tempo beim Loslassen (px/ms, Vorzeichen wie dx)
+ */
+function releaseTriggers(dx: number, maxDy: number, velocity: number): boolean {
+  const onward = velocity * Math.sign(dx);
+  if (onward <= -SHEET_FLICK_PX_PER_MS) return false;
+  if (Math.abs(dx) > SWIPE_THRESHOLD) return true;
+  return onward > SHEET_FLICK_PX_PER_MS && Math.abs(dx) >= SWIPE_FLICK_MIN_PX && maxDy <= SWIPE_LOCK_VERT;
+}
+
+/**
  * Verdrahtet alle `.swipe-row` unterhalb von `listEl`.
  *
  * Eine Geste wird über das PANEL benannt, das sie aufdeckt, nicht über die
@@ -132,7 +152,8 @@ function noticeSwappedSides(): void {
  *                                                   anderen Zweck gehört (Sortiergriff)
  * @param [opts.leading]                  - Panel am Zeilenanfang
  * @param opts.leading.reveal             - Selektor des Reveal-Panels
- * @param [opts.leading.flyOut=false]    - Karte fliegt hinaus, statt zurückzufedern
+ * @param [opts.leading.flyOut=false]    - Die Aktion nimmt die Zeile weg: die Fläche
+ *                                                   läuft zur vollen Breite, statt zurückzufedern
  * @param opts.leading.run
  * @param [opts.trailing]                 - Panel am Zeilenende, gleiche Form
  * @param [opts.sidesSwapped=false]      - Diese Liste hatte vor 2.0.0 schon eine
@@ -173,7 +194,7 @@ export function expandSwipeReveals(row: RevealHost): void {
 
 /**
  * Zeilen, die ihre Geste schon haben. Lange Listen zeichnen beim ersten
- * Aufbau nur, was im Bild steht, und den Rest in Happen (utils/row-fill.js,
+ * Aufbau nur, was im Bild steht, und den Rest in Happen (utils/row-fill.ts,
  * Critique R22-F F2.1) - die Seite verdrahtet nach jedem Happen erneut, und
  * eine Zeile darf ihre Zuhoerer dabei nur einmal bekommen.
  */
@@ -205,9 +226,18 @@ export function wireSwipeRows(listEl: SwipeRowHost, {
     wiredRows.add(row);
 
     let startX = 0, startY = 0;
-    let dx = 0;
-    let locked: 'swipe' | 'scroll' | false = false;       // false = unentschieden, 'swipe' | 'scroll'
+    let dx = 0, maxDy = 0;
+    let locked: 'swipe' | 'scroll' | 'aborted' | false = false;       // false = unentschieden
     let thresholdHit = false; // Haptik am Schwellwert nur einmal
+    let samples: { y: number; t: number }[] = [];         // { y: Weg, t } fuer releaseVelocity()
+    let limits: Record<string, number> = {};          // Aktionsbreite je Panel, einmal pro Geste gemessen
+    let rowId: string | undefined;                // der Eintrag, den der Finger angefasst hat
+    let running = false;      // der Auslauf laeuft, die Zeile nimmt nichts an
+
+    const sample = (e: TouchEvent | undefined, x: number) => {
+      samples.push({ y: x, t: e && e.timeStamp > 0 ? e.timeStamp : performance.now() });
+      if (samples.length > 20) samples.shift();
+    };
 
     const revealEl = (sel: string) => (sel ? row.querySelector<HTMLElement>(sel) : null);
 
@@ -238,37 +268,83 @@ export function wireSwipeRows(listEl: SwipeRowHost, {
       disarm(animate ? SWIPE_RESET_MS : 0);
       for (const sel of panels) {
         const el = revealEl(sel);
-        if (el) el.style.opacity = '0';
+        if (!el) continue;
+        el.style.opacity = '0';
+        el.classList?.remove('swipe-reveal--run');
       }
     }
 
+    function abort(): void {
+      resetCard(locked === 'swipe');
+      locked = 'aborted';
+    }
+
+    // Die Flaeche geht sofort auf volle Breite - darueber liegt noch die Karte,
+    // sichtbar wird sie erst mit deren Ausfahrt. Die Karte bleibt draussen, bis
+    // die Zeile zusammengeklappt ist: ein Ruecksprung davor blitzte auf.
+    function runOut(side: SwipeSide): void {
+      running = true;
+      const panel = revealEl(side.reveal);
+      if (panel) {
+        panel.classList.add('swipe-reveal--run');
+        panel.style.opacity = '1';
+      }
+      cardEl!.style.transition = 'transform var(--duration-md) var(--ease-out)';
+      cardEl!.style.transform = `translateX(${dx < 0 ? '-' : ''}110%)`;
+      setTimeout(async () => {
+        try {
+          await side.run(row);
+          await Promise.allSettled((row.getAnimations?.() ?? []).map((a: Animation) => a.finished));
+        } finally {
+          running = false;
+          resetCard(false);
+        }
+      }, SWIPE_FLY_MS);
+    }
+
     row.addEventListener('touchstart', (e: TouchEvent) => {
+      if (running) return;
+      if (e.touches.length > 1) { abort(); return; }
       // Geste ignorieren, solange ein Modal offen ist.
-      if (document.getElementById('shared-modal-overlay')) return;
+      if (document.getElementById('shared-modal-overlay')) { locked = 'scroll'; return; }
       // Am Sortiergriff gehört die Geste dem Ziehen (#678). Ohne diese Ausnahme
       // liefe beim Hochziehen einer Zeile das seitliche Wackeln als Wischweg mit
       // und die Karte rutschte unter dem Finger in ihre Aktion.
       if (ignore && (e.target as Element).closest?.(ignore)) { locked = 'scroll'; return; }
       expandSwipeReveals(row);
+      cardEl.style.transition = '';
+      arm();
       startX = e.touches[0].clientX;
       startY = e.touches[0].clientY;
       dx = 0;
+      maxDy = 0;
       locked = false;
       thresholdHit = false;
-      cardEl.style.transition = '';
-      arm();
+      samples = [];
+      limits = {};
+      rowId = row.dataset?.swipeId;
+      sample(e, 0);
     }, { passive: true });
 
     // Ein abgebrochener Kontakt (Anruf, Systemgeste) laeuft nicht ueber
     // `touchend`; ohne diesen Zweig bliebe die Ebene stehen, bis die Zeile neu
     // gerendert wird.
-    row.addEventListener('touchcancel', () => { resetCard(false); }, { passive: true });
+    row.addEventListener('touchcancel', () => {
+      if (running) return;
+      resetCard(false);
+      locked = 'aborted';
+    }, { passive: true });
 
     row.addEventListener('touchmove', (e: TouchEvent) => {
-      if (locked === 'scroll') return;
+      if (running || locked === 'scroll' || locked === 'aborted') return;
+      if (e.touches.length > 1) { abort(); return; }
+      // Nicht mehr abbrechbar, bevor die Richtung feststeht: die Liste scrollt.
+      if (locked === false && e.cancelable === false) { locked = 'scroll'; return; }
 
       dx = e.touches[0].clientX - startX;
       const dy = Math.abs(e.touches[0].clientY - startY);
+      maxDy = Math.max(maxDy, dy);
+      sample(e, dx);
 
       // Scroll-Richtung früh erkennen
       if (locked === false) {
@@ -284,19 +360,23 @@ export function wireSwipeRows(listEl: SwipeRowHost, {
       // Vertikalen Scroll unterbinden, sobald der Wisch erkannt ist
       if (dy < SWIPE_LOCK_VERT) e.preventDefault();
 
-      // Karte verschieben, jenseits der Schwelle gedämpft
-      const dampened = dx > 0
-        ? Math.min(dx, SWIPE_THRESHOLD + (dx - SWIPE_THRESHOLD) * 0.2)
-        : Math.max(dx, -(SWIPE_THRESHOLD + (-dx - SWIPE_THRESHOLD) * 0.2));
-      cardEl.style.transform = `translateX(${dampened}px)`;
+      // 1:1 bis zur Breite der Aktionsflaeche, erst dahinter gedaempft. Eine
+      // Seite ohne Aktion hat keine Breite und bremst ab der Schwelle.
+      const shown = sideFor(dx)?.reveal;
+      const limit = shown ? (limits[shown] ??= Math.max(revealEl(shown)?.offsetWidth || 0, SWIPE_THRESHOLD)) : SWIPE_THRESHOLD;
+      const way = Math.abs(dx);
+      cardEl.style.transform = `translateX(${Math.sign(dx) * (way <= limit ? way : limit + (way - limit) * 0.2)}px)`;
       row.classList.add('swipe-row--swiping');
 
       // Reveal-Panels einblenden (0 → 1 über den Schwellwert)
       const progress = String(Math.min(Math.abs(dx) / SWIPE_THRESHOLD, 1));
-      const shown = sideFor(dx)?.reveal;
       for (const sel of panels) {
         const el = revealEl(sel);
-        if (el) el.style.opacity = sel === shown ? progress : '0';
+        if (!el) continue;
+        el.style.opacity = sel === shown ? progress : '0';
+        // Hinter ihrer Breite gibt die Karte mehr frei, als die Flaeche deckt.
+        if (sel === shown && way > limit) el.classList.add('swipe-reveal--run');
+        else el.classList.remove('swipe-reveal--run');
       }
 
       if (!thresholdHit && Math.abs(dx) >= SWIPE_THRESHOLD) {
@@ -305,29 +385,34 @@ export function wireSwipeRows(listEl: SwipeRowHost, {
       }
     }, { passive: false });
 
-    row.addEventListener('touchend', async () => {
-      if (locked !== 'swipe') { resetCard(false); return; }
+    row.addEventListener('touchend', async (e: TouchEvent) => {
+      if (running) return;
+      if (locked !== 'swipe') {
+        if (locked !== 'aborted') resetCard(false);
+        return;
+      }
+      // Ein Finger bleibt liegen, oder die Liste hat sich unter diesem neu
+      // gezeichnet: was losgelassen wird, ist nicht mehr die angefasste Zeile.
+      if (e?.touches?.length || row.isConnected === false || row.dataset?.swipeId !== rowId) { abort(); return; }
 
-      const dir = Math.abs(dx) > SWIPE_THRESHOLD ? sideFor(dx) : null;
+      // Auch das Loslassen ist eine Probe: wer stillhaelt, hat Tempo 0.
+      const lastX = e?.changedTouches?.[0]?.clientX;
+      sample(e, lastX === undefined ? dx : lastX - startX);
+      const dir = releaseTriggers(dx, maxDy, releaseVelocity(samples)) ? sideFor(dx) : null;
+      locked = 'aborted';
       if (!dir) { resetCard(true); return; }
 
       if (sidesSwapped) noticeSwappedSides();
 
-      if (dir.flyOut) {
-        // Die Karte verlässt das Bild, die Aktion läuft danach - so sieht man
-        // das Ergebnis der Geste, bevor die Liste sich neu aufbaut.
-        cardEl.style.transition = 'transform var(--duration-md) var(--ease-out)';
-        cardEl.style.transform = `translateX(${dx < 0 ? '-' : ''}110%)`;
+      const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      if (dir.flyOut && !still) {
         vibrate(40);
-        setTimeout(async () => {
-          resetCard(false);
-          await dir.run(row);
-        }, SWIPE_FLY_MS);
+        runOut(dir);
         return;
       }
 
-      resetCard(true);
-      vibrate(20);
+      resetCard(!dir.flyOut);
+      vibrate(dir.flyOut ? 40 : 20);
       await dir.run(row);
     }, { passive: true });
   });

@@ -4,9 +4,9 @@ import { relativeDateLabel } from '/utils/day-label.ts';
 import { html, nothing } from 'lit-html';
 import { addLocalDays } from '/shared/date.ts';
 import { zonedDateKey, zonedTimeKey } from '/shared/timezone.ts';
-import { renderAvatarStack } from '/components/user-multi-select.js';
+import { renderAvatarStack } from '/components/user-multi-select.ts';
 import { isSoloHousehold } from '/utils/household.ts';
-import { toggleRegion } from '/utils/ux.js';
+import { toggleRegion } from '/utils/collapse.ts';
 import { moduleIconHTML } from '/nav-icons.ts';
 import { firstStepsActive } from '/utils/first-steps.ts';
 import { isModuleDisabled } from '/shell/modules.ts';
@@ -184,7 +184,7 @@ export function buildTodayCockpitModel(data: OverviewData | null | undefined, cf
 
   // Die uebrigen Quellen des Blatts (Dosen, Freigaben, Abfuhr, Geburtstag,
   // Schicht, Erinnerungen, Haushaltshilfe) sprechen ueber den Beitrags-Vertrag
-  // in utils/today-sheet.js - mit denselben drei Riegeln wie oben
+  // in utils/today-sheet.ts - mit denselben drei Riegeln wie oben
   // (Modulschalter, Recht, Kein-Echo) und derselben Zeilenform. Cockpit und
   // Wand fragen beide hier; die Wand reicht nur keine Kachel-Konfiguration mit.
   const sheetContext = todaySheetContextFor(cfg, now, program.rows, { isDisplay });
@@ -395,7 +395,7 @@ export let todayOverdueOpen = false;
  */
 export function renderTodayOverdueGroup(row: TodayRow, open: boolean) {
   const who: OverviewMember[] = isSoloHousehold() ? [] : (row.people ?? []);
-  // Avatarstapel und Siegelzeichen bauen user-multi-select.js und nav-icons.js als String.
+  // Avatarstapel und Siegelzeichen bauen user-multi-select.ts und nav-icons.js als String.
   const people = who.length ? foreign(renderAvatarStack(who, { size: 24, maxVisible: 3 })) : nothing;
   // Die Avatare sind Bild; wen die Zeile angeht, spricht der Name dahinter.
   const names = who.length ? html`<span class="sr-only">, ${who.map((p) => p.display_name ?? '').join(', ')}</span>` : nothing;

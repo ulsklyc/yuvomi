@@ -8,7 +8,7 @@
  * dieses Ticket beheben soll. Getrieben werden deshalb die echten exportierten
  * Funktionen (`__test`), mit dem kleinstmoeglichen DOM-Stub: shopping.js
  * importiert am Modulkopf mehrere echte Browser-Module (u.a.
- * category-manager.js, ein Custom Element), die ohne `customElements`/
+ * category-manager.ts, ein Custom Element), die ohne `customElements`/
  * `HTMLElement`/`document` beim Laden selbst schon werfen - der Stub unten
  * deckt genau das ab, nichts, was das Modul beim Rendern einer Seite bräuchte.
  *
@@ -16,9 +16,9 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { markupOf, mountedMarkup } from './lit-markup.js';
 import { sheet, token, elementOf, PHONE, DESKTOP } from './css-cascade.js';
+import { readFileSync } from './read-source.js';
 
 global.HTMLElement = class HTMLElement {};
 global.customElements = { define() {}, get() { return undefined; } };
@@ -98,7 +98,7 @@ function resetShoppingState() {
 /** Kleinstes DOM, das toggleCategoryCollapse bedient: closest + ein Kind je Selektor. */
 function makeCategoryGroup(key, { collapsed = false } = {}) {
   // `style` wie am echten Element: das Einklappen setzt waehrend der Bewegung
-  // overflow und raeumt es danach (collapseOut() in utils/ux.js).
+  // overflow und raeumt es danach (collapseOut() in utils/collapse.ts).
   const rowsEl = { hidden: collapsed, style: {} };
   const chevron = {
     _collapsed: collapsed,

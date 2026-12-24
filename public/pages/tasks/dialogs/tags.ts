@@ -133,7 +133,7 @@ export function openTaskCategoryManager(container: HTMLElement) {
   if (readOnly()) return;
   // Die Auffrischung haengt am Ereignis, nicht am Schliessen: beim Loeschen
   // raeumt `confirmOverModal` das Modal darunter ab, bevor `api.delete` laeuft
-  // (siehe `_notifyChanged` in components/category-manager.js).
+  // (siehe `_notifyChanged` in components/category-manager/index.ts).
   const onChanged = async () => {
     try {
       const { data, fromCache } = await api.getWithSource('/tasks/categories');

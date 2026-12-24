@@ -8,7 +8,8 @@
  *          and no code, the page shows the two steps and the address with
  *          this instance's own origin, visible (not folded behind "More"),
  *          ahead of the tablet list; the path is the router's public pair
- *          route; and every locale carries both steps.
+ *          route; and every locale carries both steps. A load that was
+ *          overtaken takes neither a new tablet nor its code off the page.
  * Run: npm run test:display-pairing-address (needs
  *      test/test-browser-loader.mjs for /api.js and /i18n.js)
  */
@@ -17,11 +18,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { routerSource } from './page-files.js';
+import { installGlobals, PlainEvent, settle, withStage } from './overview-harness/stage.js';
 
 globalThis.window = { location: { origin: 'https://family.example' } };
 globalThis.__apiStub = { get: async () => ({ data: [] }) };
 
-const page = await import('../public/settings/pages/admin-displays.js');
+const page = await import('../public/settings/pages/admin-displays.ts');
 
 async function pageHtml() {
   let html = '';
@@ -30,7 +32,7 @@ async function pageHtml() {
     insertAdjacentHTML(_where, chunk) { html += chunk; },
     querySelector: () => null,
   };
-  await page.render(container);
+  await page.render(/** @type {any} */ (container));
   return html;
 }
 
@@ -64,3 +66,84 @@ test('every locale carries both steps', async () => {
     }
   }
 });
+
+/**
+ * The page after a failed first load, with a retry on its way and a tablet
+ * created meanwhile. GET /displays is answered by hand, in the order of `gets`.
+ * @param {(page: { doc: any, list: any, gets: Array<{ resolve: (body: unknown) => void, reject: (err: Error) => void }>, hint: any }) => Promise<void>} fn
+ */
+const withRetryAndNewTablet = (fn) => withStage({ globals: { Event: PlainEvent } }, async ({ doc }) => {
+  /** @type {any[]} */
+  const gets = [];
+  const restore = installGlobals({
+    __apiStub: {
+      get: () => new Promise((resolve, reject) => { gets.push({ resolve, reject }); }),
+      post: async () => ({ data: { id: 8 } }),
+    },
+  });
+  try {
+    doc.body.insertAdjacentHTML('beforeend', '<div id="page"></div>');
+    const container = /** @type {any} */ (doc.querySelector('#page'));
+    const drawn = page.render(container);
+    gets[0].reject(new Error('down'));
+    await drawn;
+    const list = container.querySelector('#display-list');
+    list.querySelector('button').click();
+    container.querySelector('#display-name').value = 'Flur';
+    container.querySelector('#display-form').dispatchEvent(new PlainEvent('submit', { preventDefault() {} }));
+    await settle();
+    assert.equal(gets.length, 3, 'first load, retry, reload after creating');
+    await fn({ doc, list, gets, hint: container.querySelector('#display-areas-hint') });
+  } finally {
+    restore();
+  }
+});
+
+const TABLET = { id: 8, display_name: 'Flur', show_screensaver: false, device_settings: null, devices: [] };
+const shown = (/** @type {any} */ list) => ({
+  tablets: list.querySelectorAll('[data-display]').map((/** @type {any} */ el) => el.dataset.display),
+  failure: Boolean(list.querySelector('[role="alert"]')),
+});
+
+test('a retry that fails after a tablet was created leaves the tablet on the page', () => withRetryAndNewTablet(async ({ list, gets }) => {
+  gets[2].resolve({ data: [TABLET], area_modules: ['calendar'] });
+  await settle();
+  assert.deepEqual(shown(list), { tablets: ['8'], failure: false });
+  gets[1].reject(new Error('down'));
+  await settle();
+  assert.deepEqual(shown(list), { tablets: ['8'], failure: false });
+}));
+
+test('a retry that answers late with the old list changes neither the list nor the areas', () => withRetryAndNewTablet(async ({ list, gets, hint }) => {
+  gets[2].resolve({ data: [TABLET], area_modules: ['calendar'] });
+  await settle();
+  const areas = hint.textContent;
+  gets[1].resolve({ data: [], area_modules: [] });
+  await settle();
+  assert.deepEqual(shown(list), { tablets: ['8'], failure: false });
+  assert.deepEqual([hint.textContent, hint.hidden], [areas, false]);
+}));
+
+test('when the reload after creating fails, the retry before it still counts', () => withRetryAndNewTablet(async ({ list, gets }) => {
+  gets[2].reject(new Error('down'));
+  await settle();
+  gets[1].resolve({ data: [TABLET], area_modules: ['calendar'] });
+  await settle();
+  assert.deepEqual(shown(list), { tablets: ['8'], failure: false });
+}));
+
+test('a load of a sheet that was closed meanwhile does not empty the sheet that is open', () => withRetryAndNewTablet(async ({ doc, gets }) => {
+  // The sheet is left while the save runs and opened again: a new container, its own first load.
+  doc.body.insertAdjacentHTML('beforeend', '<div id="again"></div>');
+  const again = /** @type {any} */ (doc.querySelector('#again'));
+  const reopened = page.render(again);
+  // The closed sheet asks after the open one, and is answered first.
+  const closed = doc.querySelector('#page');
+  closed.querySelector('#display-list button').click();
+  assert.equal(gets.length, 5, 'the open sheet, then the closed one');
+  gets[4].resolve({ data: [TABLET], area_modules: ['calendar'] });
+  await settle();
+  gets[3].resolve({ data: [TABLET], area_modules: ['calendar'] });
+  await reopened;
+  assert.deepEqual(shown(again.querySelector('#display-list')), { tablets: ['8'], failure: false });
+}));

@@ -7,7 +7,7 @@
  *        Karte und als Wert in der Leseansicht; eine Wahl gibt es dort nicht.
  *
  *        Gemessen am echten Markup und an den echten Handlern. Der Test-Loader
- *        stubt die Personenauswahl (`/components/user-multi-select.js`) fuer
+ *        stubt die Personenauswahl (`/components/user-multi-select.ts`) fuer
  *        alle Suiten auf leeres Markup - hier haengt ueber seine Haken die
  *        ECHTE Komponente, sonst waere "der Avatar steht da" eine Aussage ueber
  *        den Stub.
@@ -17,6 +17,7 @@
  *        nicht die Regel erfuellt. Die Serverseite steht in test-meals-cook.js.
  * Ausfuehren: npm run test:meals-cook
  */
+import { takesFakes } from './takes-fakes.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { sheet, elementOf } from './css-cascade.js';
@@ -40,14 +41,14 @@ globalThis.window.yuvomi = { showToast() {}, ...globalThis.window.yuvomi };
 globalThis.window.matchMedia = globalThis.window.matchMedia
   ?? (() => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
 
-// utils/household.js spiegelt die Haushaltsgroesse als Klasse an die Wurzel;
+// utils/household.ts spiegelt die Haushaltsgroesse als Klasse an die Wurzel;
 // der Mini-DOM kennt dort kein `classList`.
 globalThis.document.documentElement = globalThis.document.documentElement ?? {};
 globalThis.document.documentElement.classList = globalThis.document.documentElement.classList
   ?? { add() {}, remove() {}, toggle() {}, contains: () => false };
 
 // Die ECHTE Komponente hinter den Haken des Loaders (siehe Kopf).
-const picker = await import('../public/components/user-multi-select.js');
+const picker = await import('../public/components/user-multi-select.ts');
 globalThis.__renderUserMultiSelect = picker.renderUserMultiSelect;
 globalThis.__renderAvatarStack = picker.renderAvatarStack;
 globalThis.__getSelectedUserIds = picker.getSelectedUserIds;
@@ -878,7 +879,7 @@ test('Stylesheets: die Koch-Zeichen schrumpfen nicht, und der Avatar der Kachel 
  * Attrappe entstehen aus dem ECHTEN Markup (Dialoginhalt und cookPicker()
  * ueber die echte Personenauswahl), und die Antwort auf `/family/members`
  * kommt, wann der Test es sagt. */
-const echtesModal = await import('../public/components/modal.js');
+const echtesModal = takesFakes(await import('../public/components/modal.js'));
 
 /** Die Koch-Checkboxen eines Markups als Felder, wie der Waechter sie liest. */
 function kochFelder(html) {

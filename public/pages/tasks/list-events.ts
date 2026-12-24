@@ -2,11 +2,11 @@
  * Part of the tasks page; the entry and the order of the layers: tasks/index.ts.
  */
 
-import { vibrate, acknowledgeCheck } from '/utils/ux.js';
+import { vibrate, acknowledgeCheck } from '/utils/tactile.ts';
 import { wireSwipeRows } from '/utils/swipe-row.ts';
 import { t } from '/i18n.js';
 import { installPopoverMenus, showPopoverMenuAt } from '/utils/popover-menu.ts';
-import { setTaskArchived, toggleSubtaskStatus } from '/components/task-detail.js';
+import { setTaskArchived, toggleSubtaskStatus } from '/components/task-detail.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
 import { feedbackScope, showToast } from '/utils/toast-show.ts';
 import { taskState, state } from './state.ts';
@@ -83,11 +83,11 @@ export function wireSwipeGestures(container: HTMLElement) {
         const taskId = row.dataset.swipeId!;
         const capturedStatus = row.dataset.swipeStatus!;
         const nextStatus = capturedStatus === 'done' ? 'open' : 'done';
-        // Die Karte ist hinausgeflogen, und `resetCard(false)` hat sie eben
-        // ohne Uebergang zurueckgesetzt: unsichtbar halten, bis die Liste neu
-        // steht - sonst blitzt sie fuer den Roundtrip wieder auf, und der
-        // Austritt klappte eine Zeile zusammen, die gerade zurueckkam. Das
-        // Neuzeichnen (auch im Fehlerfall) bringt eine frische Karte.
+        // Die Karte ist hinausgeflogen oder (reduzierte Bewegung) schon wieder
+        // zurueckgesetzt: unsichtbar halten, bis die Liste neu steht - sonst
+        // blitzt sie fuer den Roundtrip wieder auf, und der Austritt klappte
+        // eine Zeile zusammen, die gerade zurueckkam. Das Neuzeichnen (auch im
+        // Fehlerfall) bringt eine frische Karte.
         const card = row.querySelector<HTMLElement>('.task-card');
         if (card) card.style.visibility = 'hidden';
         const before: any = taskSnapshot(taskId);
@@ -147,7 +147,7 @@ export function wireSwipeGestures(container: HTMLElement) {
  * Raster unter 640px): er nahm dem Titel 44px, und sein Ziel lag 0px neben dem
  * Haken - gemessen 7 von 12 Titeln abgeschnitten, Fehlgriff Haken/Picker
  * (Re-Critique 2026-09-27, A3 P1-1). Die Frage bleibt an drei Stellen offen:
- * in der Detailansicht (task-detail.js), per Long-Press auf die Zeile und per
+ * in der Detailansicht (task-detail.ts), per Long-Press auf die Zeile und per
  * Kontextmenue (Rechtsklick, Menue-Taste, Android-Long-Press). Alle drei
  * oeffnen DASSELBE Panel, das renderDoerPicker schon rendert - kein zweites
  * Menue mit eigener Liste, das auseinanderlaufen koennte.

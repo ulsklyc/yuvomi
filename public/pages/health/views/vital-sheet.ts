@@ -7,7 +7,7 @@ import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { dateText, dateRangeText } from '/utils/date-format.ts';
 import { draw, foreign } from '/utils/lit-draw.ts';
-import { drawChartOnce } from '/utils/ux.js';
+import { drawChartOnce } from '/utils/chart-motion.ts';
 import { openModal } from '/components/modal.js';
 import { attachSegmentIndicator } from '/utils/segment-indicator.ts';
 import { computeVitalSeries, stepVitalAnchor, VITAL_METRICS, vitalMetric } from '/utils/health-vitals.ts';

@@ -3,7 +3,7 @@
  * Part of the calendar page; the entry and the order of the parts: calendar/index.ts.
  */
 
-import { vibrate } from '/utils/ux.js';
+import { vibrate } from '/utils/tactile.ts';
 import { t, formatTime } from '/i18n.js';
 import { esc } from '/utils/html.ts';
 import { hourOffset, scrollGridToNow } from '/utils/time-grid.ts';
@@ -112,7 +112,7 @@ const GRID_PRESS_SLOP = 10;
  * Bis hier legte JEDER Klick auf leere Zeit einen Termin an. Gemessen oeffnete
  * damit der natuerlichste Weg, eine Leseansicht zu schliessen - daneben
  * klicken -, das Formular „Neuer Termin" (R16 fing das nur fuer den offenen
- * Popover ab, detail-view.js). Apples Kalender trennt Lesen und Anlegen: am
+ * Popover ab, detail-view.ts). Apples Kalender trennt Lesen und Anlegen: am
  * Mac legt ein DOPPELKLICK auf leere Zeit an, am iPhone ein LANGES DRUECKEN.
  * Ein Einzelklick oder Tipp tut nichts, ausser Offenes zu schliessen. Der
  * sichtbare Weg bleibt „+ Termin" (FAB bzw. angedockte Pille) und das Kuerzel n.
@@ -126,7 +126,7 @@ const GRID_PRESS_SLOP = 10;
  * lernt niemand.
  *
  * ABBRUCH, WENN DIE FLAECHE ETWAS ANDERES WILL: mehr als 10px Bewegung (das
- * waagerechte Wischen zwischen Zeitraeumen, utils/period-swipe.js), ein
+ * waagerechte Wischen zwischen Zeitraeumen, utils/period-swipe.ts), ein
  * Scroll des Rasters oder `pointercancel` (der Browser hat die Geste als
  * Scrollen uebernommen) beenden den Druck. Waehrend des Drucks unterdrueckt
  * die Flaeche das Kontextmenue; Textauswahl und iOS-Callout nimmt ihr
@@ -264,7 +264,7 @@ export function wireTimeGridCreate(surface: HTMLElement, {
 
 /**
  * Setzt einen Zeitraster-Scroller auf die aktuelle Stunde (Woche, Tag) - der
- * geteilte Weg aus utils/time-grid.js (scrollGridToNow), derselbe wie in der
+ * geteilte Weg aus utils/time-grid.ts (scrollGridToNow), derselbe wie in der
  * Schichtplan-Uebersicht (R24 S7b). Der Morgen beginnt mit dem fruehesten
  * Termin oder Schichtband (R24 Critique G1 P1-1), die Uhr ist die des Haushalts.
  */
@@ -392,10 +392,10 @@ export function renderWeekEvent(ev: CalendarEvent, layout: { colIndex: number; t
   const height = `calc(${hourOffset(duration)} - 2px)`;
   // Beruehrt der Termin eine Schicht, beginnt seine Spalte hinter deren
   // Baendern (`--band-inset`, calendar.css) - E5. Sonst die volle Spalte.
-  const { left, width } = bandLanes
+  const { inset, width } = bandLanes
     ? bandedEventBox(layout, 2, 4)
     : {
-      left: layout ? `calc(${(layout.colIndex / layout.totalCols) * 100}% + 2px)` : '2px',
+      inset: layout ? `calc(${(layout.colIndex / layout.totalCols) * 100}% + 2px)` : '2px',
       // Nie `auto`: der Block ist ein Groessen-Container (calendar.css,
       // `container: ev-block / size`) und haette ohne feste Breite keine.
       width: layout ? `calc(${100 / layout.totalCols}% - 4px)` : 'calc(100% - 4px)',
@@ -403,7 +403,7 @@ export function renderWeekEvent(ev: CalendarEvent, layout: { colIndex: number; t
 
   return `
     <div class="week-event" data-id="${ev.id}"
-         style="top:${top};height:${height};left:${left};width:${width};${bandInsetStyle(bandLanes)}${eventSurfaceStyle(ev)}"
+         style="top:${top};height:${height};inset-inline-start:${inset};width:${width};${bandInsetStyle(bandLanes)}${eventSurfaceStyle(ev)}"
          title="${esc(ev.title)}${chipAssigneeTitleSuffix(ev)}"${eventBlockAttrs(ev, eventTimeText(ev, dayStr), dayStr)}${occurrenceAttr(ev)}>
       <div class="week-event__title">${eventGlyphsHtml(ev)}<span>${esc(ev.title)}</span></div>
       <div class="week-event__time"><span class="week-event__when">${gridTimeText(ev, dayStr)}</span>${chipAssigneeStack(ev, { size: 14, maxVisible: 2 })}</div>
@@ -414,7 +414,7 @@ export function renderWeekEvent(ev: CalendarEvent, layout: { colIndex: number; t
 // Schichtplan-Gegenstueck zu layoutOverlaps(): dieselbe Gruppenbildung, aber
 // ueber scheduleBlockTimeRange() (Zeiten aus shift_type statt aus start/end_datetime),
 // mit dem Eintrags-Objekt selbst als Schluessel statt einer ID und NACH ZEIT
-// gepackt statt nach Person (siehe assignLanes in utils/overlap-lanes.js).
+// gepackt statt nach Person (siehe assignLanes in utils/overlap-lanes.ts).
 // `dayStr` reicht den gerenderten Tag bis in die Spanne durch: der Schwanz
 // einer Nachtschicht belegt am Folgetag nur 00:00 bis Endzeit und zieht die
 // Ueberlappungs-Gruppe des Abends nicht auf (#3137, wie #1323 bei Terminen).

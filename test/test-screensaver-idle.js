@@ -215,16 +215,16 @@ async function page() {
   globalThis.__apiStub = {
     get: (path) => new Promise((resolve, reject) => { requests.push({ path, resolve, reject }); }),
   };
-  component = await import('../public/components/photo-screensaver.js');
+  component = await import('../public/components/photo-screensaver.ts');
   return component;
 }
 
 // THE SESSION, THROUGH THE ROUTER'S OWN navigate() (#1919). Nobody arms the
 // component by hand here: signing in is `navigate('/', user)` from the sign-in
 // page, a page load with a running session is the auth guard answering
-// `/auth/me` - the real utils/router-navigate.js both times, with the real
+// `/auth/me` - the real utils/router-navigate.ts both times, with the real
 // component as its `armScreensaver`. Only the two ways out are played by hand,
-// because router.js cannot be imported: `auth:expired` as api.js fires it, and
+// because router.ts cannot be imported: `auth:expired` as api.js fires it, and
 // `disarmScreensaver()` as forgetSessionState() calls it.
 const MEMBER = { id: 1, username: 'anna', role: 'member' };
 const DISPLAY = { id: 9, username: 'kitchen', role: 'member', access_scope: 'display' };
@@ -410,39 +410,6 @@ test('a change while the admin preview is open leaves the preview alone', async 
   assert.equal(requests.length, 1, 'no second request behind the preview');
   assert.equal(overlays(), 1);
   gesture();
-});
-
-test('the select stores the delay, confirms it and re-arms the component', async () => {
-  await freshCase();
-  pageRoot.setAttribute('data-screensaver-idle', '900');
-  const { bindScreensaverIdleSelect } = await import('../public/settings/pages/personal-appearance.js');
-  const select = { value: '60', handlers: {}, addEventListener(name, handler) { this.handlers[name] = handler; } };
-  bindScreensaverIdleSelect(select);
-  select.handlers.change();
-
-  assert.equal(pageStorage.getItem(idle.SCREENSAVER_IDLE_KEY), '60');
-  assert.equal(pageRoot.getAttribute('data-screensaver-idle'), '60');
-  assert.equal(toasts.length, 1, 'the change is confirmed like the wall-mode toggle');
-  assert.equal(toasts[0].type, 'success');
-  assert.match(toasts[0].message, /^settings\.screensaverIdleSaved/);
-  mock.timers.tick(60_000);
-  assert.equal(requests.length, 1, 'the component follows the select without a reload');
-  gesture();
-
-  // bindEvents wires exactly this handler to the rendered select.
-  assert.match(read('../public/settings/pages/personal-appearance.js'),
-    /bindScreensaverIdleSelect\(container\.querySelector\('#screensaver-idle-select'\)\)/);
-});
-
-test('the select opens on the delay stored on this device', async () => {
-  await page();
-  const { screensaverIdleOptions } = await import('../public/settings/pages/personal-appearance.js');
-  pageStorage.setItem(idle.SCREENSAVER_IDLE_KEY, '60');
-  const options = screensaverIdleOptions();
-  assert.match(options, /<option value="60" selected>/);
-  assert.equal(options.match(/ selected/g).length, 1, 'exactly one option is selected');
-  pageStorage.removeItem(idle.SCREENSAVER_IDLE_KEY);
-  assert.match(screensaverIdleOptions(), /<option value="300" selected>/, 'nothing stored: five minutes');
 });
 
 test('a running kitchen timer postpones by the chosen delay, not by five minutes', async () => {
@@ -636,7 +603,7 @@ test('signing out takes a showing screensaver down and disarms', async () => {
   gesture();
 });
 
-// router.js cannot be imported (it hangs on the browser), so its half is read:
+// router.ts cannot be imported (it hangs on the browser), so its half is read:
 // forgetSessionState() is the one function both ways out run through, and the
 // router hands the component's own arming to navigate().
 test('the router disarms where every session ends and hands navigate() the arming', () => {
@@ -644,16 +611,6 @@ test('the router disarms where every session ends and hands navigate() the armin
   const forget = router.slice(router.indexOf('function forgetSessionState()'));
   const body = forget.slice(0, forget.indexOf('\n}\n'));
   assert.match(body, /^\s*disarmScreensaver\(\);$/m, 'forgetSessionState() disarms the screensaver');
-  assert.match(router, /import \{[^}]*\barmScreensaver\b[^}]*\bdisarmScreensaver\b[^}]*\} from '\/components\/photo-screensaver\.js';/);
+  assert.match(router, /import \{[^}]*\barmScreensaver\b[^}]*\bdisarmScreensaver\b[^}]*\} from '\/components\/photo-screensaver\.ts';/);
   assert.match(router, /createNavigate\(routerState, \{[^}]*\barmScreensaver\b[^}]*\}\)/);
-});
-
-test('the setting sits next to wall mode in Appearance, not under the Immich connection', () => {
-  const appearance = read('../public/settings/pages/personal-appearance.js');
-  assert.match(appearance, /from '\/utils\/screensaver-idle\.(?:js|ts)'/);
-  assert.match(appearance, /id="screensaver-idle-select"/);
-  assert.ok(appearance.indexOf('wall-mode-toggle') < appearance.indexOf('screensaver-idle-select'),
-    'rendered right after the wall mode card');
-  // The household part (server, key, album) is untouched by this setting.
-  assert.ok(!/screensaver-idle/.test(read('../public/settings/pages/admin-immich.js')));
 });

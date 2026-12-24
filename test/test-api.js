@@ -539,7 +539,7 @@ test('403 mit einem Grund, der nichts mit dem Token zu tun hat: genau EINE Anfra
         setup();
         const seen = countingFetch(() => mockResponse(403, { error: serverText, code: 403, reason }, headers));
         await assert.rejects(
-          () => (verb === 'delete' ? api.delete('/tasks/1') : api[verb]('/tasks/1', { title: 'x' })),
+          () => (verb === 'delete' ? api.delete('/tasks/1') : /** @type {any} */ (api)[verb]('/tasks/1', { title: 'x' })),
           (err) => err.status === 403 && err.data.reason === reason,
         );
         assert.deepEqual(
@@ -846,7 +846,7 @@ test('jede 403 mit eigener Auskunft traegt ihren reason', () => {
 // ─── #1640: jeder Grund einer Absage ist eingeordnet ────────────────────────
 // Ein `reason` an einer 403 nimmt der Antwort den allgemeinen Satz (oben). Was
 // der Nutzer stattdessen liest, entscheidet sich an genau einer von drei Stellen:
-//   1. REFUSAL_MESSAGES (utils/friendly-error.js): der Satz der App,
+//   1. REFUSAL_MESSAGES (utils/friendly-error.ts): der Satz der App,
 //   2. eine Seite liest den Grund selbst und hat ihren eigenen Satz,
 //   3. noch nichts - der englische Satz des Servers kommt durch.
 // Die dritte Liste ist die offene Rechnung, nicht der Normalfall: ein neuer
@@ -857,8 +857,8 @@ const publicSource = (rel) => readFileSync(new URL(`../public/${rel}`, import.me
 
 // Grund -> Datei unter public/, die ihn liest.
 const REASONS_READ_BY_A_PAGE = new Map([
-  ['paperless_personal_token_required', 'components/paperless-folders.js'],
-  ['paperless_dms_forbidden', 'components/paperless-folders.js'],
+  ['paperless_personal_token_required', 'components/paperless-folders.ts'],
+  ['paperless_dms_forbidden', 'components/paperless-folders.ts'],
   ['ATTACHMENT_CHANGE_REFUSED', 'pages/calendar/series-scope.ts'],
   ['ATTACHMENT_UPLOAD_REFUSED', 'pages/calendar/series-scope.ts'],
   // Ein Mitglied loescht einen Kalender, den ein Admin exportiert (#1909): das
@@ -871,7 +871,7 @@ const REASONS_READ_BY_A_PAGE = new Map([
   // Gravatar-Import (#1791): GRAVATAR_REASON_KEYS auf der Kontoseite. Einen
   // Gast erreicht der Knopf gar nicht (gravatarAvailable), der Satz steht fuer
   // einen Aufruf, der an der Oberflaeche vorbei kommt.
-  ['not_a_household_member', 'settings/pages/personal-account.js'],
+  ['not_a_household_member', 'settings/pages/personal-account/profile.ts'],
   // Installieren, Loeschen und Einschalten eines Moduls mit einem API-Token:
   // beide Blaetter (Eigenes Modul hinzufuegen, Aktive Module) nehmen den Satz
   // aus dieser Datei.
@@ -1175,7 +1175,7 @@ test('jeder reason, den der Server an einer 403 schickt, ist eingeordnet', () =>
   const unclassified = [...atServer].filter(([reason]) => classified(reason) === 0).map(([reason, file]) => `${file}: ${reason}`);
   assert.deepEqual(
     unclassified, [],
-    'ein reason an einer 403 ohne Einordnung: er braucht einen Satz in REFUSAL_MESSAGES (utils/friendly-error.js), '
+    'ein reason an einer 403 ohne Einordnung: er braucht einen Satz in REFUSAL_MESSAGES (utils/friendly-error.ts), '
     + 'eine Seite, die ihn liest, oder einen Eintrag in REASONS_WITHOUT_SENTENCE',
   );
   const twice = [...atServer.keys()].filter((reason) => classified(reason) > 1);

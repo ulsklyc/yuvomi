@@ -19,7 +19,7 @@ import { renderCurrentTab } from './shell.ts';
 // normalen Dashboard, nicht unterscheidbar von einem funktionierenden Link
 // (#1139). Die fehlgeschlagene Kennung wird sofort aus der URL entfernt (nur
 // sie: uebrige Parameter, Hash und `history.state` bleiben stehen, wie in
-// `sync-calendar.js`/`documents-storage.js`), damit ein erneutes Rendern
+// `sync-calendar.ts`/`documents-storage.ts`), damit ein erneutes Rendern
 // (Zurueck-Navigation, Reload) den Aufruf nicht wiederholt; ein erneuter
 // Versuch ueber den Retry-Toast haelt die ID dafuer in diesem Closure fest.
 // Jeder 4xx-Status ausser 429 (404 fehlt, 403 kein Zugriff, 400 z.B. eine
@@ -43,7 +43,7 @@ export function describeDeepLinkError(err: unknown) {
 export async function openVisitFromDeepLink(editVisitId: string, container: HTMLElement, signal?: AbortSignal) {
   try {
     const res = await api.get(`/housekeeping/visits/${editVisitId}`);
-    // Der Router bricht das Signal beim Seitenwechsel ab (`router.js`): kommt
+    // Der Router bricht das Signal beim Seitenwechsel ab (`shell/router/render-page.ts`): kommt
     // die Antwort erst danach an, gehoert der Bildschirm laengst einer anderen
     // Seite - kein Modal mehr oeffnen.
     if (signal?.aborted) return;

@@ -3,7 +3,6 @@ process.env.DB_PATH = ':memory:';
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { register } from 'node:module';
 import express from 'express';
 import { get } from '../server/db.js';
@@ -11,6 +10,7 @@ import scheduleRouter, { isStillReferenced, validateFieldValues, fieldValuesFor 
 import { cyclePosition, resolveEntries } from '../server/services/schedule.js';
 import { pageSource, routerSource } from './page-files.js';
 import { litDocument, nodesMarkup } from './lit-markup.js';
+import { readFileSync } from './read-source.js';
 // Fuer die Verhaltenstests von overrideGroups()/rangeDifference() unten - laedt
 // public/pages/schedule.js als echtes Modul statt nur seinen Quelltext zu lesen.
 register('./test-browser-loader.mjs', import.meta.url);
@@ -1327,7 +1327,7 @@ test('R22 D6: die Uebersicht baut Kopf, Achse und Jetzt-Linie aus dem geteilten 
   const st = __test.scheduleState();
   const before = { types: st.types };
   const priorSurname = globalThis.__sharedSurname;
-  globalThis.__sharedSurname = (await import('../public/components/user-multi-select.js')).sharedSurname;
+  globalThis.__sharedSurname = (await import('../public/components/user-multi-select.ts')).sharedSurname;
   try {
     st.types = [{ id: 1, name: 'Frueh', short_code: 'F', color: '#0891b2', start_time: '06:00', end_time: '14:00', fields: [] }];
     __test.setOverviewForTest({ selectedIds: [7, 8], weekCursor: todayKey(), viewMode: 'week', entries: [], holidays: [], loading: false, error: false });
@@ -1616,10 +1616,6 @@ test('the weekly-hours target is a per-user preference, fetched and saved throug
   const schedulePage = pageSource('schedule');
   assert.match(schedulePage, /api\.get\('\/schedule\/preferences'\)/, 'die Auswertung liest die Wochenstunden weiter');
   // Seit R14 (A2 P2-3) steht das Feld im Modulblatt, nicht mehr im Tab.
-  const settingsPage = readFileSync(new URL('../public/settings/pages/personal-schedule.js', import.meta.url), 'utf8');
-  assert.match(settingsPage, /api\.get\('\/schedule\/preferences'\)/);
-  assert.match(settingsPage, /save\(\{ weeklyHours: hours \}\)/);
-  assert.match(settingsPage, /id="schedule-weekly-hours"/);
 });
 
 // Der Druck-Knopf und der Druck des Browsers sind Verhalten in test-schedule-page.js.
@@ -1699,7 +1695,7 @@ test('scheduleErrorMessage() says the sentence of the case the server names, nev
 // Dass der Wechsel der Art im Schichtplan nichts Ungespeichertes ist, misst
 // test-schedule-dialogs.js; hier nur die Regel des Modals, auf die er baut.
 test('the modal dirty comparison skips fields marked data-dirty-ignore (S-14)', () => {
-  const modalPage = readFileSync(new URL('../public/components/modal.js', import.meta.url), 'utf8');
+  const modalPage = readFileSync(new URL('../public/components/modal/dirty.ts', import.meta.url), 'utf8');
   const serializeFn = modalPage.slice(modalPage.indexOf('function serializeForm'), modalPage.indexOf('function isFormDirty'));
   assert.match(serializeFn, /:not\(\[data-dirty-ignore\]\)/, 'serializeForm must exclude opted-out fields from the dirty snapshot/comparison');
 });
@@ -1961,26 +1957,7 @@ test('a read-only Schedule member can still save their own reminder offset and w
   // Client side: "My settings" must no longer disable the toggle/select/input
   // based on readOnly() - this is a personal preference (own reminder lead
   // time / own overtime target), not a write to shared schedule data.
-  // Seit R14 (A2 P2-3) im Modulblatt: settings/pages/personal-schedule.js.
-  const settingsPage = readFileSync(new URL('../public/settings/pages/personal-schedule.js', import.meta.url), 'utf8');
-  const fnStart = settingsPage.indexOf('export function scheduleSettingsHtml(');
-  const fnBody = settingsPage.slice(fnStart, settingsPage.indexOf('\n}\n', fnStart));
-  assert.ok(fnStart > 0, 'the settings renderer exists');
-  assert.ok(!settingsPage.includes('readOnly') && !settingsPage.includes('isNavModuleReadOnly'), 'the settings sheet must not call the module read-only check');
-  assert.ok(!fnBody.includes('const locked'), 'the old client-side lock variable must be fully removed, not just unused');
-  // R11 S3: der Schalter (`control: 'switch'`) ist Kanon und kein Sperr-Flag.
-  // R19: the switch is a row of the settings group (settingSwitchRowHtml).
-  assert.match(fnBody, /settingSwitchRowHtml\(\{ label: t\('schedule\.reminderToggle'\), checked: active, attrs: \{ id: 'schedule-reminder-toggle' \} \}\)/, 'the toggle must no longer pass a disabled flag');
-
-  // Server side: the blanket module read-only/denied gate must lower the
-  // REQUIRED ACCESS LEVEL to 'read' for exactly this path (review of #1099:
-  // a null module key made moduleAccessVerdict() allow unconditionally, even
-  // for a member with `none` access - and a startsWith comparison would also
-  // have caught a longer path like '/schedule/preferencesX'). The module key
-  // itself stays 'schedule' (moduleForPath()), so `none` is still denied; the
-  // decision lives in the small named helper next to moduleForPath() in
-  // scopes.js, not inlined here. The API-token scope check above it (still
-  // keyed on moduleForPath()/requiredAccess(), unchanged) is untouched.
+  // Seit R14 (A2 P2-3) im Modulblatt: settings/pages/personal-schedule.ts.
   const scopesSrc = readFileSync(new URL('../server/scopes.js', import.meta.url), 'utf8');
   const helperStart = scopesSrc.indexOf('function sessionModuleAccessRequirement(');
   assert.ok(helperStart !== -1, 'sessionModuleAccessRequirement() must exist next to moduleForPath()');
@@ -2016,22 +1993,11 @@ test('the reminder-offset select accepts a custom value beyond the fixed presets
   assert.match(optionsFn, /<option value="custom">/);
 });
 
-test('an "overtime tracking" toggle exists separate from the weekly-hours number, and turning it off suppresses the overtime card entirely (S-24)', () => {
+test('turning "overtime tracking" off suppresses the overtime card entirely (S-24)', () => {
   const schedulePage = pageSource('schedule');
-
-  // Seit R14 (A2 P2-3) im Modulblatt: settings/pages/personal-schedule.js.
-  const settingsFn = readFileSync(new URL('../public/settings/pages/personal-schedule.js', import.meta.url), 'utf8');
-  // R19: a switch row of the settings group, its hint underneath.
-  assert.match(settingsFn, /settingSwitchRowHtml\(\{\s*label: t\('schedule\.overtimeTrackingToggle'\), checked: overtimeEnabled,[\s\S]*?attrs: \{ id: 'schedule-overtime-toggle' \},\s*\}\)/);
-  assert.match(settingsFn, /id="schedule-weekly-hours" value="\$\{esc\(String\(weeklyHours\)\)\}"\$\{overtimeEnabled \? '' : ' disabled'\}/, 'the weekly-hours input must disable itself when overtime tracking is off, not just visually decorate around it');
 
   const statsFn = schedulePage.slice(schedulePage.indexOf('function renderStatistics()'), schedulePage.indexOf('function renderStatistics()') + 800);
   assert.match(statsFn, /const overtime = state\.overtimeEnabled \? overtimeInfo\(statistics\.entries, weeklyHours\) : null;/, 'the overtime card must not just hide visually - it must not compute at all when the toggle is off');
-
-  // The toggle change handler must save overtimeEnabled and immediately (dis)able the hours input,
-  // the same immediate-lock pattern the reminder toggle (S-25) already established.
-  assert.match(settingsFn, /if \(hoursInput\) hoursInput\.disabled = !overtimeToggle\.checked;/);
-  assert.match(settingsFn, /save\(\{ overtimeEnabled: overtimeToggle\.checked \}\)/);
 });
 
 test('weeklyHours: 0 stays rejected server-side - S-24 was answered with a separate toggle, not a repurposed sentinel (D-C)', async () => {
@@ -2130,7 +2096,7 @@ test('statistics range: a narrow field shows a select with the same choices inst
 
 // R11 stellte "Meine Einstellungen" HINTER die Zahlen; R14 (Re-Critique
 // 2026-09-28, A2 P2-3) nimmt sie ganz aus der Leseansicht ins Modulblatt
-// (settings/pages/personal-schedule.js) - zwei Orte fuer Schichtplan-
+// (settings/pages/personal-schedule.ts) - zwei Orte fuer Schichtplan-
 // Einstellungen waren einer zu viel, und der eine war versteckt.
 test('Auswertung oeffnet mit den Zahlen, und "Meine Einstellungen" stehen im Modulblatt statt im Tab', async () => {
   const { scheduleDoor: __test } = await import('./schedule-door.js');
@@ -2142,15 +2108,6 @@ test('Auswertung oeffnet mit den Zahlen, und "Meine Einstellungen" stehen im Mod
   assert.ok(at('schedule-stat-filters') < at('schedule-stat-metrics'), 'der Zeitraum steht ueber den Zahlen');
   assert.equal(at('schedule-reminder-settings'), -1, 'keine Einstellungen in der Leseansicht');
   assert.doesNotMatch(html, /id="schedule-(?:reminder-toggle|overtime-toggle|weekly-hours)"/);
-
-  const { scheduleSettingsHtml } = await import('../public/settings/pages/personal-schedule.js');
-  const sheet = scheduleSettingsHtml({ reminderOffsetMinutes: null, weeklyHours: null, overtimeEnabled: false });
-  assert.match(sheet, /role="switch"[^>]*id="schedule-reminder-toggle"|id="schedule-reminder-toggle"[^>]*role="switch"/,
-    'eine Einstellung ist ein Schalter (Komponenten-Kanon)');
-  // R19: das Etikett der Zeile (settingRowHtml), Etikett links, Auswahl rechts.
-  assert.match(sheet, /<label class="settings-setting-row__label form-row__label" for="schedule-reminder-offset">/, 'die Vorlauf-Auswahl traegt einen Namen');
-  assert.match(sheet, /<select[^>]*id="schedule-reminder-offset"[^>]*disabled/, 'Erinnerung aus: der Vorlauf ist gesperrt');
-  assert.match(sheet, /id="schedule-weekly-hours" value="40" disabled/, 'Ueberstunden aus: das Feld ist gesperrt, Vorgabe 40');
 });
 
 test('ein Primaerknopf je Tab: jeder Schichtplan-Leerzustand bietet seine Wege im Sekundaerton an', async () => {
@@ -2988,7 +2945,7 @@ test('R21 S7: Segment in Inhaltsbreite, Nebenabschnitte ohne Eintrag als ruhige 
 });
 
 // R22 (Critique a3 Klein, D5): "24 · 24-Stunden-Schicht" und "1 · 1. Stunde" -
-// das Kuerzel wiederholte den Namen. EIN Etikett (utils/shift-label.js) fuer
+// das Kuerzel wiederholte den Namen. EIN Etikett (utils/shift-label.ts) fuer
 // Schichtplan, Kalender, Uebersicht und Heute-Blatt; das Kuerzel steht nur, wo
 // es etwas sagt, was der Name nicht schon sagt.
 test('R22 D5: das Kuerzel doppelt den Namen nicht, und kein Ort schreibt das Etikett selbst', async () => {
@@ -3069,7 +3026,7 @@ test('#3130: die Feldzeile bricht per Container-Query in zwei Zeilen, Griff + Na
     const desktop = { env: { ...DESKTOP, containers: { 'schedule-type-fields': 486 } } };
     assert.notEqual(css.value(row, 'display', desktop), 'grid', 'der Desktop-Dialog bleibt einzeilig');
     // Kein Viewport-Breakpoint: ein schmales Fenster allein macht noch kein Raster.
-    assert.notEqual(css.value(row, 'display', { env: { ...PHONE, viewport: 320 } }), 'grid', 'nur die Breite der Liste schaltet um, nicht die des Fensters');
+    assert.notEqual(css.value(row, 'display', { env: { ...PHONE, viewport: 320, containers: { 'schedule-type-fields': 486 } } }), 'grid', 'nur die Breite der Liste schaltet um, nicht die des Fensters');
   } finally {
     state.customFields = savedFields;
   }

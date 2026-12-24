@@ -39,8 +39,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { litDocument, markupOf, mountedMarkup, nodesMarkup } from './lit-markup.js';
-import { readFileSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
+import { readFileSync } from './read-source.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -980,7 +980,7 @@ const belegLink = (id, name, art = 'preview') => (node) => (
 test('Buchung: die Leseansicht zeigt jeden Wert des Bearbeiten-Dialogs', async () => {
   const previousFormatLocale = globalThis.__formatLocale;
   globalThis.__formatLocale = 'de-DE';
-  const echt = await import('../public/components/user-multi-select.js');
+  const echt = await import('../public/components/user-multi-select.ts');
   const vorher = { ...budget.state };
   const vorherPicker = globalThis.__renderUserMultiSelect;
   globalThis.__renderUserMultiSelect = echt.renderUserMultiSelect;
@@ -1187,7 +1187,7 @@ test('Inventar-Formular: verknuepfte Buchungen und ihre Knoepfe nur mit Leserech
   // Ohne `budget: read` liefert der Server keine verknuepften Buchungen, und
   // jedes Nachschlagen einer Buchung antwortet 404. "Keine verknuepften
   // Buchungen" waere dann falsch, und "Buchung hinzufuegen" endete im Fehler -
-  // Abschnitt und Knoepfe fallen weg (Regel 1 in utils/module-access.js).
+  // Abschnitt und Knoepfe fallen weg (Regel 1 in utils/module-access.ts).
   const { __test: inventory } = await import('../public/pages/inventory/index.ts');
   const gegenstand = { id: 7, name: 'Kamera', category: 'other', status: 'active', condition: 'good', linked_entries: [], linked_entries_total: 0, attachments: [] };
   const markup = (modules, mode) => withAccess(modules, () => markupOf(inventory.buildItemForm({ mode, item: mode === 'edit' ? gegenstand : null }).view));

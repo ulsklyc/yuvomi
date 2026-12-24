@@ -3,7 +3,7 @@ import { api } from '/api.js';
 import { t, formatTime } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
 import { esc } from '/utils/html.ts';
-import { openModal, closeModal, confirmModal, refocusAfterRender, captureModalContext, isModalContextCurrent, reportFieldErrors, constraintErrors } from '/components/modal.js';
+import { openModal, confirmModal, refocusAfterRender, beginModalOpen, captureModalContext, reportFieldErrors, constraintErrors, type DialogHandle } from '/components/modal.js';
 import { FASTING_PRESETS, normalizeGoalHours, fastingDisplayModel, fastingNotificationAvailability, fastingServerDate, fastingServerClock, formatFastingClock } from '/utils/health-fasting.ts';
 import { wallTimeValue, wallTimeInstant, wallTimeCandidates } from '/shared/timezone.ts';
 import { moduleAccess } from '/permissions.ts';
@@ -142,7 +142,7 @@ export function wireFastingPreferences(root: HTMLElement, initial: FastingSettin
   async function save(patch: FastingSettings) {
     if (pending) return;
     const focused = document.activeElement as HTMLElement | null;
-    const context = captureModalContext();
+    const { signal: place } = captureModalContext();
     const focusSelector = focused?.id ? `#${CSS.escape(focused.id)}` : focused?.hasAttribute('data-fasting-preset') ? `[data-fasting-preset="${CSS.escape(focused.dataset.fastingPreset as string)}"]` : focused?.hasAttribute('data-fasting-remind-goal') ? '[data-fasting-remind-goal]' : focused?.hasAttribute('data-fasting-remind-next') ? '[data-fasting-remind-next]' : null;
     pending = true;
     // Den Fokus erst NACH dem Freigeben zurueckgeben: ein gesperrter Knopf
@@ -166,7 +166,7 @@ export function wireFastingPreferences(root: HTMLElement, initial: FastingSettin
         const savedStatus = savedRoot.querySelector('[data-fasting-preferences-status]');
         if (savedStatus) savedStatus.textContent = t('settings.feedExportSaved');
         const focusUnchanged = document.activeElement === focused || document.activeElement === document.body;
-        if (restoreFocus && focusUnchanged && focusSelector && isModalContextCurrent(context)) refocus = savedRoot.querySelector<HTMLElement>(focusSelector);
+        if (restoreFocus && focusUnchanged && focusSelector && !place.aborted) refocus = savedRoot.querySelector<HTMLElement>(focusSelector);
       }
     } catch (error) {
       if (status) status.textContent = fastingError(error);
@@ -223,9 +223,9 @@ export function wireFastingPreferences(root: HTMLElement, initial: FastingSettin
 /** Reads acknowledgement from the server so all entry points share the same gate. */
 export async function startFasting() {
   requireFastingWrite();
-  const context = captureModalContext();
+  const wish = beginModalOpen();
   const state = (await api.get('/health/fasting/state')).data;
-  if (!isModalContextCurrent(context)) return false;
+  if (wish.aborted) return false;
   if (!state.acknowledged && !await confirmModal(t('health.fasting.safetyTitle'), {
     detail: t('health.fasting.safetyDialog'), confirmLabel: t('common.confirm'),
   })) return false;
@@ -239,10 +239,10 @@ export async function startFasting() {
 
 export async function openFastingCreator(refresh: Refresh, completed = false) {
   requireFastingWrite();
-  const context = captureModalContext();
+  const wish = beginModalOpen();
   const state = (await api.get('/health/fasting/state')).data;
   const visibility = (await api.get('/health/visibility-defaults')).data.defaults.fasting;
-  if (!isModalContextCurrent(context)) return;
+  if (wish.aborted) return;
   if (!state.acknowledged && !await confirmModal(t('health.fasting.safetyTitle'), {
     detail: t('health.fasting.safetyDialog'), confirmLabel: t('common.confirm'),
   })) return;
@@ -261,27 +261,25 @@ export async function openFastingCreator(refresh: Refresh, completed = false) {
 /** Stop is persisted first; closing the optional review never resumes the fast. */
 export async function finishFasting(row: { id: number, revision?: number }, refresh: Refresh, isCurrent: () => boolean = () => true) {
   requireFastingWrite();
-  const context = captureModalContext();
+  const wish = beginModalOpen();
+  let review: DialogHandle | undefined;
   const { data } = await api.post(`/health/fasting/${row.id}/finish`, {
     expected_revision: row.revision,
   });
   if (!isCurrent()) return;
-  const canOpenReview = isModalContextCurrent(context);
-  const path = location.pathname;
   await refresh();
   window.yuvomi?.showToast(t('health.fasting.finishedTitle'), 'default', 5000, {
     label: t('health.fasting.undoEnd'), onClick: async () => {
       try {
         requireFastingWrite();
         await api.patch(`/health/fasting/${data.id}`, { end_at: null, expected_revision: data.revision });
-        if (isModalContextCurrent({ ...context, pageRoot: null })) await closeModal({ force: true });
+        await review?.close({ force: true });
         await reloadAfterSave(() => refresh()); refocusAfterRender();
       } catch (error) { window.yuvomi?.showToast(fastingError(error), 'danger'); }
     },
   });
-  // refresh intentionally replaces the dashboard page root, but must not
-  // replace a dialog opened while that refresh was in flight.
-  if (canOpenReview && location.pathname === path && isModalContextCurrent({ ...context, pageRoot: null })) openFastingEditor(data, refresh, true);
+  // The review follows neither a dialog that opened meanwhile nor another page.
+  if (!wish.aborted) review = openFastingEditor(data, refresh, true);
 }
 
 export function openFastingEditor(row: FastingDraft, refresh: Refresh, finished = false) {
@@ -294,7 +292,7 @@ export function openFastingEditor(row: FastingDraft, refresh: Refresh, finished 
   const dateField = (name: EditorDate, label: string) => editableDate(name)
     ? field(name, label, 'datetime-local', inputStamp(row[`${name}_at`]), 'required step="1"')
     : `${field(name, label, 'text', row[`${name}_at`], `readonly aria-describedby="fast-${name}-readonly"`)}<p class="form-hint" id="fast-${name}-readonly" data-fasting-date-readonly>${esc(t('health.fasting.dateReadOnly'))}</p>`;
-  openModal({
+  const dialog = openModal({
     title: t(finished ? 'health.fasting.finishedTitle' : creating ? completed ? 'health.fasting.backfill' : 'health.fasting.earlier' : 'health.fasting.editTitle'),
     size: 'lg',
     content: `<form data-fasting-edit-form novalidate>
@@ -315,8 +313,7 @@ export function openFastingEditor(row: FastingDraft, refresh: Refresh, finished 
       <p class="form-hint" data-fasting-edit-error role="alert"></p>
       <div class="modal-panel__footer"><button type="button" class="btn btn--secondary" data-action="close-modal">${esc(t('common.cancel'))}</button><button type="submit" class="btn btn--primary">${esc(creating && !finished ? t('common.add') : t('common.save'))}</button></div>
     </form>`,
-    onSave(panel: HTMLElement) {
-      const context = captureModalContext();
+    onSave(panel: HTMLElement, { signal: shown }: { signal: AbortSignal }) {
       const form = panel.querySelector('form') as HTMLFormElement;
       const updateOffsets = () => {
         const root = form.querySelector('[data-fasting-offsets]') as HTMLElement;
@@ -388,14 +385,16 @@ export function openFastingEditor(row: FastingDraft, refresh: Refresh, finished 
           };
           if (creating) await api.post('/health/fasting', { ...payload, acknowledge_safety: row.acknowledge_safety });
           else await api.patch(`/health/fasting/${row.id}`, payload);
-          if (panel.isConnected && isModalContextCurrent({ ...context, pageRoot: null })) {
-            await closeModal({ force: true }); await reloadAfterSave(() => refresh()); refocusAfterRender();
+          // A question above the form parks it: it still stands, and close() reaches it there.
+          if (!shown.aborted) {
+            await dialog.close({ force: true }); await reloadAfterSave(() => refresh()); refocusAfterRender();
           }
         } catch (error) { (form.querySelector('[data-fasting-edit-error]') as HTMLElement).textContent = fastingError(error); }
         finally { saving = false; submit.disabled = false; }
       });
     },
   });
+  return dialog;
 }
 
 export function fastingClockSwitchHtml() {

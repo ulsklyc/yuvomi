@@ -8,12 +8,12 @@ import { html, nothing } from 'lit-html';
 import { foreign, type Markup } from '/utils/lit-draw.ts';
 import { rowActionHtml } from '/utils/row-action.ts';
 // Im Solo-Haushalt hat „Wer darf das sehen" genau eine Antwort - gefragt wird
-// dann nicht (utils/household.js). Das Feld bleibt im DOM und behaelt seinen
+// dann nicht (utils/household.ts). Das Feld bleibt im DOM und behaelt seinen
 // Wert, es ist nur `hidden`: der Absende-Pfad liest es unveraendert, und kommt
 // ein zweites Mitglied dazu, steht es wieder da.
 
 import { hidesPrivacyControls } from '/utils/household.ts';
-import { renderAvatarStack } from '/components/user-multi-select.js';
+import { renderAvatarStack } from '/components/user-multi-select.ts';
 import { expiryChipSpec, expiryViewerSpec } from '/shared/document-expiry.ts';
 import { documentStorageBackend, documentThumbKind } from '/utils/document-thumbs.ts';
 import { showsFolderChip, showsVisibility } from '/utils/document-facets.ts';
@@ -29,7 +29,7 @@ function renderMeta(doc: FamilyDocument, { showSize = true, stats = nothing }: {
   const labels = categoryLabels();
   const categoryLabel = labels[doc.category as string] || doc.category;
   // Der Ordner-Chip entfaellt, wenn der Ordner die Kategorie wiederholt, und im
-  // gewaehlten Ordner selbst (showsFolderChip, utils/document-facets.js).
+  // gewaehlten Ordner selbst (showsFolderChip, utils/document-facets.ts).
   const folderChip = showsFolderChip(doc, categoryLabel, state.folderId);
   // DER ABLAUF STEHT VORN (Critique 2026-09-25, P1). Die Zeilen-Meta ist
   // einzeilig und laesst hinten fallen, was nicht passt (documents.css,
@@ -93,7 +93,7 @@ function renderRowGlyph(doc: FamilyDocument): Markup {
  * Bild zeigt sich selbst, ein lokales PDF seine erste Seite. Geladen wird erst,
  * wenn der Rahmen in die Naehe des Blicks kommt; was diese Seite schon einmal
  * gerendert hat, steht beim naechsten Neuzeichnen (Filter, Suche, Ansicht)
- * sofort wieder da. Speicher, Warteschlange und Grenzen: utils/document-thumbs.js. */
+ * sofort wieder da. Speicher, Warteschlange und Grenzen: utils/document-thumbs.ts. */
 export function wireLocalThumbs(root: Element): void {
   docState._thumbObserver?.disconnect();
   docState._thumbObserver = null;
@@ -216,7 +216,7 @@ function expiryChipMarkup(doc: FamilyDocument): Markup {
  * der Zukunft ("Gueltig bis 13.04.2027"). Die Zeile schweigt bei "gueltig";
  * ohne diese Angabe war das eingetragene Datum nach dem Speichern nur im
  * Bearbeiten-Dialog wiederzufinden. dateText() liest den Tagesschluessel als
- * Schluessel (utils/date-format.js) - kein Umweg ueber einen Zeitpunkt, der je
+ * Schluessel (utils/date-format.ts) - kein Umweg ueber einen Zeitpunkt, der je
  * nach Zone auf den Vortag kippt; das Jahr steht nur ausserhalb des laufenden.
  */
 export function expiryViewerMarkup(doc: FamilyDocument): Markup {
@@ -286,7 +286,7 @@ function storageBadgeMarkup(doc: FamilyDocument): Markup {
 //
 // EIN TAB-STOPP JE DOKUMENT (Critique 2026-09-25, Sam: 27 Tab-Stopps bei neun
 // Dokumenten). Die drei Aktionen sind eine Symbolleiste mit rovingem tabindex
-// (utils/roving-toolbar.js): Tab springt von Dokument zu Dokument und landet
+// (utils/roving-toolbar.ts): Tab springt von Dokument zu Dokument und landet
 // auf „Ansehen", Pfeil links/rechts laeuft durch die Leiste. Sichtbar und
 // klickbar bleiben alle drei - versteckt wird nichts, nur die Tab-Kette kuerzer.
 //

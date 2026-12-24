@@ -205,7 +205,7 @@ the browser offers it (`Accept-Encoding`), plain otherwise.
 ## Design
 
 The wizard reuses the app's design language: the shared design tokens
-(`public/styles/tokens.css`) are served read-only from the repo, so the
+(`public/styles/tokens.css` and its parts under `public/styles/tokens/`) are served read-only from the repo, so the
 installer matches the app's violet accent, radii, shadows, and automatic dark
 mode, and `/favicon.ico` serves the app icon (`public/favicon.ico`). No font is served any more - the app took the system font stack with the
 v2.0.0 redesign, and the `/fonts/` route went with the typeface it carried.

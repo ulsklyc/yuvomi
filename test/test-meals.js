@@ -5,7 +5,6 @@
  * Ausführen: node test-meals.js
  */
 
-import { readFileSync } from 'node:fs';
 import { openSchemaDb } from './helpers/schema-db.js';
 import { datesForTemplateInRange, mealWeekday } from '../server/services/meal-recurrence.js';
 import { __test as mealsUi } from '../public/pages/meals/index.ts';
@@ -29,6 +28,7 @@ const modalMarkup = (page, opts) => markupOf(page.mealFormMarkup(opts));
 // das Griff-Label wird gegen genau das t()/esc() verglichen, das es erzeugt hat.
 import { t as pageT } from '/i18n.js';
 import { esc as pageEsc } from '/utils/html.ts';
+import { readFileSync } from './read-source.js';
 
 /** A slot of the week grid as the markup the browser shows (renderSlot returns a template). */
 /** @type {(...args: any[]) => any} markup; loose like the `__test` surface it reads */
@@ -655,7 +655,7 @@ test('formatWeekLabel() trennt mit Bindestrich, nicht mit Halbgeviertstrich', ()
     try {
       const label = mealsUi.formatWeekLabel('2026-09-14');
       assert(!/[\u2013\u2014]/.test(label), `Wochenlabel (${narrow ? 'schmal' : 'breit'}) enthaelt einen Gedankenstrich: ${label}`);
-      // Breit seit R23 (D11) ueber utils/date-format.js: der Trenner kommt aus
+      // Breit seit R23 (D11) ueber utils/date-format.ts: der Trenner kommt aus
       // calendar.dayRangeLabel ("{{from}} - {{to}}"), im Loader der Schluessel
       // samt Parametern - und das Jahr steht nicht an beiden Enden.
       if (narrow) assert(/ - /.test(label), 'die beiden Enden trennt „ - "');
@@ -1065,7 +1065,7 @@ test('syncTodayButton() schaltet unter 640px wirklich auf ein textloses Icon um 
 });
 
 // Minimales Fake-DOM-Element: genug Oberflaeche fuer `mountEmptyState()`
-// (utils/empty-state.js) - `createElement`/`createTextNode`, `className`,
+// (utils/empty-state.ts) - `createElement`/`createTextNode`, `className`,
 // `setAttribute`, `appendChild`/`append`, `classList`, `replaceChildren`,
 // `removeAttribute`. Kein echtes DOM, keine jsdom-Abhaengigkeit - dieselbe
 // Idee wie `fakeResetButton()` oben, nur fuer den Leerzustands-Zweig.
@@ -1875,7 +1875,7 @@ test('R20: die Typ-Chips tragen den Punkt ihres Mahlzeit-Tons, in beiden Dialoge
 
 // --------------------------------------------------------
 // Zwilling der Lesezeile (dialogs/read-rows.ts): readRowTemplate zeichnet,
-// was utils/read-row.js readRowHtml als String baut - je Fall dasselbe
+// was utils/read-row.ts readRowHtml als String baut - je Fall dasselbe
 // Markup, beide durch denselben Serialisierer (das Original per foreign()).
 // --------------------------------------------------------
 const { readRowTemplate } = await import('../public/pages/meals/dialogs/read-rows.ts');

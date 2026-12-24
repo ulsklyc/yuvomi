@@ -20,7 +20,7 @@
  *     gegeben (Inhalt schwang 2px ueber).
  *  4. DIE SHEET-EINFAHRT AUF DER GLASFEDER HEBT 24px, NICHT 40 %. Den vollen
  *     Weg faehrt nur die kritisch gedaempfte Blattfeder (#1802).
- *  5. swapPage (utils/view-transition.js): Tausch im Callback, Kopf benannt
+ *  5. swapPage (utils/view-transition.ts): Tausch im Callback, Kopf benannt
  *     und danach wieder frei, ohne API ein direkter Tausch.
  *  6. DIE KUECHEN-LEISTE STEHT IM NEUEN BILD. Der Browser nimmt das neue Bild
  *     gleich nach dem synchronen Teil von render() auf. Setzt eine Kuechen-
@@ -32,13 +32,14 @@
  */
 
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 
 import { eachRule } from './css-rules.js';
 import { withoutCommentsKeepingLines } from './source-text.js';
-import { pageSource as pageText, overviewBuildSource, calendarSource, healthSource, routerSource } from './page-files.js';
+import { componentSource, pageSource as pageText, overviewBuildSource, calendarSource, healthSource, routerSource } from './page-files.js';
 import { appSources } from './app-sources.js';
+import { readFileSync } from './read-source.js';
 // A part of the budget folder as it stands (budget PR 3d: no reconstructed budget.js any more).
 const budgetPartSource = (/** @type {string} */ file) => readFileSync(new URL(`../public/pages/budget/${file}`, import.meta.url), 'utf8');
 
@@ -355,7 +356,7 @@ test('reduzierte Bewegung hat EINE "aus"-Konvention: 0s aus reset.css, kein 0.01
  * 10. BEWEGUNG AUS SKRIPTEN NIMMT DIESELBEN TOKENS. Eine Inline-Transition
  *     darf auf Custom Properties zeigen (`transform var(--duration-md)
  *     var(--ease-out)`), die Web Animations API bekommt ihre Zahl aus
- *     `durationToken()`/`easingToken()` (utils/ux.js). Literale standen in
+ *     `durationToken()`/`easingToken()` (utils/motion-tokens.ts). Literale standen in
  *     swipe-row.js (`0.2s ease`), sortable.js (die Federkurve als zweite
  *     Quelle) und im Shadow Tree des Installationsbanners (0.35s, 0.15s).
  */
@@ -1085,14 +1086,14 @@ test('reduzierte Bewegung: die globale Sperre laesst Blenden durch, Bewegung nic
  *    Element mit `view-transition-name`, `opacity < 1`, `filter` oder `mask`.
  *    Der Guard sucht jedes Glas-Element (Regel mit `backdrop-filter`), leitet
  *    seine Vorfahren ab (Shell-Wurzeln, BEM-Block, Nachfahren-Selektor und die
- *    Schichten, in die router.js es haengt) und verlangt: keine dauerhafte Regel
+ *    Schichten, in die router.ts es haengt) und verlangt: keine dauerhafte Regel
  *    gibt einem Vorfahren eine dieser Eigenschaften. Waehrend eines
  *    Seitenwechsels (`html.page-swapping`, gesetzt von swapPage) ist der Name
  *    erlaubt - dort steht die Kapsel als eigenes Bild ohnehin still.
  *    `opacity: 0` ist ein versteckter Zustand und kein Befund.
  */
 const SHELL_ROOTS = ['html', 'body', 'app', 'app-shell'];
-// Schichten, in die router.js (und dashboard.js fuer den Speed-Dial) die
+// Schichten, in die router.ts (und dashboard.js fuer den Speed-Dial) die
 // Glas-Elemente haengt - nicht aus dem Klassennamen ablesbar.
 const SHELL_PARENTS = {
   'page-fab': ['fab-layer', 'page-fab-group'],
@@ -1248,9 +1249,9 @@ test('swapPage: die Chrome-Namen stehen nur waehrend des Wechsels (html.page-swa
 
 /*
  * 11. DIE ZWEI GETEILTEN HELFER (Critique R16, P2 Bewegung): `swapContent`
- *     (utils/content-swap.js) fuer "derselbe Traeger, neuer Inhalt" und
- *     `redrawList`/`collapseRow` (utils/list-motion.js) fuer neu gezeichnete
- *     Listen. Gefahren werden die ECHTEN Module samt echtem ux.js und flip.js -
+ *     (utils/content-swap.ts) fuer "derselbe Traeger, neuer Inhalt" und
+ *     `redrawList`/`collapseRow` (utils/list-motion.ts) fuer neu gezeichnete
+ *     Listen. Gefahren werden die ECHTEN Module samt echtem collapse.ts, stagger.ts, motion-tokens.ts und flip.js -
  *     gestubbt sind nur DOM und Uhr. Drei Zusagen je Helfer:
  *       a) der Tausch laeuft immer, genau einmal und synchron;
  *       b) unter reduzierter Bewegung bewegt sich nichts;
@@ -1488,7 +1489,7 @@ test('collapseOut R19: nur transform und opacity - die Nachbarn gleiten per FLIP
   for (const reduced of [false, true]) {
     const restore = motionEnv({ reduced });
     try {
-      const { collapseOut } = await import('../public/utils/ux.js');
+      const { collapseOut } = await import('../public/utils/collapse.ts');
       const neighbour = motionEl('n', 48);
       const row = motionEl('row', 0);
       row.nextElementSibling = neighbour;
@@ -1563,7 +1564,7 @@ test('collapseOut R21 (D3): erst gleiten, dann schliessen - die Karte geht mit, 
   globalThis.requestAnimationFrame = () => { throw new Error('rAF darf fuer den Endzustand nicht noetig sein'); };
   globalThis.CSS = { supports: () => true };
   try {
-    const { collapseOut } = await import('../public/utils/ux.js');
+    const { collapseOut } = await import('../public/utils/collapse.ts');
     await collapseOut(row, { duration: 10 });
     const glide = row2.calls.find((c) => c.keyframes.some((k) => 'transform' in k));
     assert.ok(glide, 'die Zeile darunter gleitet nicht');
@@ -1710,7 +1711,7 @@ test('Listenbewegung R17: Notizen, Dokumente, Kontakte, Budget, Inventar, Abos, 
     ['contacts', /collapseRow\(row, \{ group: row\?\.closest\('\.contact-group'\), selector: CONTACT_ROW \}\)/, 'geloeschter Kontakt klappt aus, mit dem letzten die Gruppe'],
     ['budget', /redrawList\(body, budgetHooks\.renderBody!, \{ selector: BUDGET_ENTRY, keyAttr: 'data-id' \}\)/, 'Buchungsliste'],
     ['budget', /summaryWith\(state\.summary, \[entry\], -1\);[\s\S]{0,260}collapseEntryThenRedraw\(id\);/, 'geloeschte Buchung klappt aus'],
-    // Seit Stufe C (Budget PR 2b) kommt showToast als Import aus utils/toast-show.js.
+    // Seit Stufe C (Budget PR 2b) kommt showToast als Import aus utils/toast-show.ts.
     ['budget', /closeModal\(\{ force: true, context: modalContext \}\);\s*redrawEntries\(\);\s*showToast\(t\('budget\.addedToast'\)/, 'neue Buchung zieht auf'],
     ['inventory', /redrawList\(host, renderListBody, \{ selector: INVENTORY_ITEM_ROW, keyAttr: 'data-id' \}\)/, 'Gegenstaende'],
     // Seit dem Schnitt (Inventar PR 2) liest der Teil `inventoryState._container` und fragt typisiert.
@@ -1787,9 +1788,9 @@ test('Large Title: der Titel blendet in seinen neuen Schnitt, Layout wird nicht 
   const titleRules = [...eachRule(css('layout.css'))].filter((r) => /page-title-settle/.test(r.body));
   assert.equal(titleRules.length, 2);
   for (const r of titleRules) assert.match(r.selector, /\.is-collapsed|\.was-collapsed/, `${r.selector}: Blende ohne Zustand`);
-  const ux = publicSource('utils/ux.js');
+  const ux = publicSource('utils/collapsing-header.ts');
   // Seit R20 schaltet setCollapsed (Einklappen mit FLIP) - der Merker faellt dort.
-  assert.match(ux, /if \(top > 24\) setCollapsed\(true, states\);/, 'der Merker faellt beim ersten Einklappen');
+  assert.match(publicSource('utils/head-fold.ts'), /if \(top > 24\) setCollapsed\(true, states\);/, 'der Merker faellt beim ersten Einklappen');
   assert.match(ux, /if \(on\) toolbar\.classList\.add\(\.\.\.states, 'was-collapsed'\);/, 'der Merker faellt beim ersten Einklappen');
   assert.match(ux, /classList\.remove\('page-toolbar--stacked', 'page-toolbar--capped', 'is-collapsed', 'is-docked', 'was-collapsed',/, 'und geht mit dem Abbau');
   // Weiterhin keine font-size-Transition am Titel (R16).
@@ -1854,7 +1855,7 @@ test('Erststart: die Karte steht, der Schritt wechselt ueber swapContent mit fes
 
 test('Diagramme: Kurven und Ring der Berichte zeichnen sich einmal ein (drawChartOnce)', () => {
   const stats = budgetPartSource('stats.ts');
-  assert.match(stats, /import \{ growBars, drawChartOnce \} from '\/utils\/ux\.(?:js|ts)';/);
+  assert.match(stats, /import \{ growBars, drawChartOnce \} from '\/utils\/chart-motion\.(?:js|ts)';/);
   // Die Kurven stehen in EINER Gruppe - an ihr haengt der Beschnitt, Raster und Achse bleiben stehen.
   // Seit R17 (Zukunft punktiert) stehen bis zu vier Linien in der Gruppe - alle zeichnen sich mit ein.
   // Seit R18 dazu die Flaeche unter den Einnahmen und der Punkt mit Wert - auch sie in der Gruppe.
@@ -1866,8 +1867,8 @@ test('Diagramme: Kurven und Ring der Berichte zeichnen sich einmal ein (drawChar
   assert.match(stats, /const dasharray = `\$\{Math\.max\(frac \* C - gap, 0\.5\)\.toFixed\(2\)\} \$\{C\.toFixed\(2\)\}`;/);
   assert.match(stats, /stroke-dasharray="\$\{dasharray\}"/);
   // Der Helfer selbst: ohne fill (Endzustand = Markup), einmal je Sitzung.
-  const ux = publicSource('utils/ux.js');
-  const fn = ux.slice(ux.indexOf('export function drawChartOnce('), ux.indexOf('function settleAnimation('));
+  const ux = publicSource('utils/chart-motion.ts');
+  const fn = ux.slice(ux.indexOf('export function drawChartOnce('));
   assert.doesNotMatch(fn, /fill:/, 'kein fill - faellt die Animation aus, steht das Diagramm');
   assert.match(fn, /prefers-reduced-motion: reduce/);
   assert.match(fn, /durationToken\('--duration-xl', 300\), easing: easingToken\('--ease-out'/);
@@ -1949,7 +1950,7 @@ test('R18: keine Drehung auf einem Knopf, der Text tragen kann - es dreht das Ic
 // Gegenregel geflickt.
 //
 // Die Regel: eine Zustandsklasse traegt Aussehen, keine Animation. Die
-// Quittung startet der Handler (`acknowledgeCheck` in utils/ux.js), am
+// Quittung startet der Handler (`acknowledgeCheck` in utils/tactile.ts), am
 // beruehrten Element, einmal.
 // --------------------------------------------------------------------------
 
@@ -2001,7 +2002,7 @@ const scalesOf = (keyframes) => keyframes.map((k) => Number(String(k.transform).
 test('acknowledgeCheck: eine Quittung am beruehrten Element, ein Ueberschwinger, auch beim Zuruecknehmen', async () => {
   const restore = motionEnv();
   try {
-    const { acknowledgeCheck } = await import('../public/utils/ux.js');
+    const { acknowledgeCheck } = await import('../public/utils/tactile.ts');
     const el = motionEl('haken');
     const started = Date.now();
     await acknowledgeCheck(el, { checked: true }); // `finished` loest in motionEl NIE auf
@@ -2037,7 +2038,7 @@ test('acknowledgeCheck: reduzierte Bewegung und verdeckter Tab bewegen nichts un
   for (const env of [{ reduced: true }, { visibility: 'hidden' }]) {
     const restore = motionEnv(env);
     try {
-      const { acknowledgeCheck } = await import('../public/utils/ux.js');
+      const { acknowledgeCheck } = await import('../public/utils/tactile.ts');
       const el = motionEl('haken');
       await acknowledgeCheck(el, { checked: true });
       assert.equal(el.calls.length, 0, JSON.stringify(env));
@@ -2054,9 +2055,9 @@ test('R18: jeder Abhak-Handler quittiert selbst - die Zeilen-Auffrischung nicht'
   assert.match(tasks, /const settled = acknowledgeCheck\(target, \{ checked: subtaskDone \}\);[\s\S]{0,200}await toggleSubtaskStatus\(id, target\.dataset\.status\);\s*await settled;/, 'Teilaufgabe ebenso');
   assert.match(pageSource('housekeeping'), /const settled = acknowledgeCheck\(button, \{ checked: true \}\);/);
   assert.match(pageSource('notes'), /paintCheck\(noteId, line, checked\);\s*acknowledgeCheck\(box, \{ checked \}\);/, 'Notiz-Checkliste: am angetippten Kasten, nicht an jeder Ansicht');
-  assert.match(publicSource('components/task-detail.js'), /paint\(checked\);\s*acknowledgeCheck\(box, \{ checked \}\);/, 'Checkliste in der Aufgabenbeschreibung');
+  assert.match(componentSource('task-detail'), /paint\(checked\);\s*acknowledgeCheck\(box, \{ checked \}\);/, 'Checkliste in der Aufgabenbeschreibung');
   // Der alte Warter hing an `animationend` - das feuert die Web Animations API nicht.
-  assert.doesNotMatch(publicSource('utils/ux.js'), /export function animationSettled/);
+  for (const file of appSources({ dirs: ['utils'] })) assert.doesNotMatch(publicSource(file), /export function animationSettled/, file);
 });
 
 // --------------------------------------------------------------------------
@@ -2086,7 +2087,7 @@ test('R18: der Aufgaben-Dialog schliesst mit dem Speichern - die aufziehende Zei
   // btnSuccess bleibt als Baustein fuer Formulare, die OFFEN bleiben.
   // Since phase 4, B3 it lives in form-feedback.ts; modal.js re-exports it.
   assert.match(publicSource('components/form-feedback.ts'), /export function btnSuccess\(/);
-  assert.match(publicSource('components/modal.js'), /^export \{[^}]*\bbtnSuccess,[^}]*\} from '\/components\/form-feedback\.ts';/m);
+  assert.match(publicSource('components/modal/index.ts'), /^export \{[^}]*\bbtnSuccess,[^}]*\} from '\/components\/form-feedback\.ts';/m);
 });
 
 // --------------------------------------------------------------------------
@@ -2236,7 +2237,7 @@ test('DW-P3-11: der Speed-Dial der Uebersicht schliesst schneller, als er aufgeh
 });
 
 // DW-P3-10: sechs Balken der Uebersicht trugen eine Transition, die nie lief -
-// der Endwert steht im Markup, die Flaeche wird neu gezeichnet (ux.js,
+// der Endwert steht im Markup, die Flaeche wird neu gezeichnet (chart-motion.ts,
 // growBars: "eine gebaute Bewegung, die nie zu sehen ist"). Ein Balken der
 // Uebersicht bewegt sich nur, wenn dashboard.js ihn ueber growBars waechst.
 test('DW-P3-10: kein Balken der Uebersicht traegt eine Transition, die nie laeuft', () => {
@@ -2354,7 +2355,7 @@ test('R18: stagger startet nicht unter der Seitenblende - und holt es danach nic
   const classes = new Set(['page-swapping']);
   globalThis.document.documentElement.classList = { contains: (c) => classes.has(c) };
   try {
-    const { stagger } = await import('../public/utils/ux.js');
+    const { stagger } = await import('../public/utils/stagger.ts');
     const host = motionEl('host');
     const rows = [motionEl('a'), motionEl('b')];
     stagger(/** @type {Parameters<typeof stagger>[0]} */ (/** @type {unknown} */ (rows)), /** @type {Parameters<typeof stagger>[1]} */ (/** @type {unknown} */ ({ host })));
@@ -2633,7 +2634,7 @@ test('R18: das Detail-Popover hat einen Ausgang - in der Grammatik des Popover-M
   assert.match(enter, /animation:\s*detail-pane-enter var\(--duration-sm\) var\(--ease-out\)/, 'Einfahrt (150ms) laenger als der Ausgang (120ms)');
   assert.match(ruleBodies('detail-view.css', '.detail-popover.detail-popover--closing').join(';'), /pointer-events:\s*none/, 'der Ausgang nimmt keinen Zeiger mehr');
   // Der Ursprung kommt mit der Position aus JS - die Karte waechst vom Anker aus.
-  const dv = publicSource('components/detail-view.js');
+  const dv = publicSource('components/detail-view.ts');
   assert.match(dv, /popover\.style\.transformOrigin = /);
   // Schliessen: Zustand sofort (Marker, Fokus, onClose), der Knoten geht nach dem Ausgang.
   const close = dv.slice(dv.indexOf('export function closeDetailView('), dv.indexOf('export function closeDetailView(') + 1800);
@@ -2658,7 +2659,7 @@ test('R18: der Leerzustand bleibt in der 300-ms-Regel - keine Verzoegerung am Kn
 
 test('R18: die Vitalwert-Kurven zeichnen sich einmal ein (drawChartOnce), Raster und Achse stehen', () => {
   const health = healthSource();
-  assert.match(health, /import \{[^}]*\bdrawChartOnce\b[^}]*\} from '\/utils\/ux\.(?:js|ts)';/);
+  assert.match(health, /import \{[^}]*\bdrawChartOnce\b[^}]*\} from '\/utils\/chart-motion\.(?:js|ts)';/);
   const chart = health.slice(health.indexOf('function chartMarkup(metric, series'), health.indexOf('// Erfassungs-Modal'));
   assert.match(chart, /\$\{grid\}\s*<g class="health-chart__lines">\s*\$\{area\}\s*\$\{seriesSvg\}\s*<\/g>\s*\$\{xLabels\}/, 'Flaeche und Kurven in EINER Gruppe - an ihr haengt der Beschnitt');
   assert.match(health, /drawChartOnce\(`health-vitals-\$\{metric\.type\}`, \{ lines: host\.querySelector\('\.health-chart__lines'\) \}\);/, 'einmal je Messgroesse und Sitzung');
@@ -2869,7 +2870,7 @@ test('Leerzustand: unter der Seitenblende spielt empty-state-in nicht noch einma
   assert.match(el, /classList\?\.contains\('page-swapping'\)\)\s*\{\s*box\.style\.animationName = 'none';/,
     'entsteht der Leerzustand unter der Seitenblende, ist sie sein Einblenden');
   // Die Regel ist dieselbe wie bei stagger - und die Grundregel blendet weiter.
-  assert.match(publicSource('utils/ux.js'), /classList\?\.contains\('page-swapping'\)\) return;/);
+  assert.match(publicSource('utils/stagger.ts'), /classList\?\.contains\('page-swapping'\)\) return;/);
   const base = [...eachRule(css('layout.css'))].find((r) => r.selector === '.empty-state' && !r.at.length)?.body ?? '';
   assert.match(base, /animation:\s*empty-state-in var\(--duration-lg\) var\(--ease-out\) both/);
 });
@@ -2928,7 +2929,7 @@ test('R19: die Uebersicht blendet vom Skelett zum Inhalt ueber swapContent', () 
 /* 12. GERICHTETER WECHSEL EINER REGION (R19, Critique 2026-10-16): der
  *     Kalender-Ansichtswechsel war eine reine Blende ohne raeumliche
  *     Fortfuehrung, der Drill-down (Einstellungen, Gesundheit) zeigte nur den
- *     neuen Inhalt. swapRegion (utils/content-swap.js) nimmt das alte Bild per
+ *     neuen Inhalt. swapRegion (utils/content-swap.ts) nimmt das alte Bild per
  *     View Transition auf und gibt die Richtung als Typ an layout.css. */
 function regionEnv({ api = true, types = true, modal = false } = {}) {
   const log = [];
@@ -2943,7 +2944,7 @@ function regionEnv({ api = true, types = true, modal = false } = {}) {
     documentElement: {
       dir: '',
       // add/remove: die Marke geht seit Review #2049 (Runde 2) ueber
-      // holdPageSwapping() in utils/view-transition.js, wie bei swapPage.
+      // holdPageSwapping() in utils/view-transition.ts, wie bei swapPage.
       classList: { add: (c) => classes.add(c), remove: (c) => classes.delete(c), contains: (c) => classes.has(c) },
     },
     querySelector: (sel) => (modal && sel === ':modal' ? { tagName: 'DIALOG' } : null),
@@ -3236,10 +3237,11 @@ test('R23: Lade-Schimmer und Wisch-Hinweis lesen ihre Zeiten aus Tokens', () => 
  * wie der Backdrop des Mehr-Blatts.
  */
 test('Dialog-Blatt #1801: der Grund ist ein eigener Knoten unter der Tafel, seine Deckkraft folgt dem Zug', () => {
-  const modal = stripComments(publicSource('components/modal.js'));
+  const modal = stripComments(publicSource('components/modal/dialog.ts'));
   assert.match(modal, /<dialog class="modal-overlay"[^>]*>\s*<div class="modal-overlay__scrim" aria-hidden="true"><\/div>\s*<div class="modal-panel/,
     'der Grund steht als erstes Kind VOR der Tafel - kein Pseudo-Element, nicht ihr Elternknoten');
-  const wire = modal.slice(modal.indexOf('function _wireSheetSwipe('), modal.indexOf('function _awaitOverlayRemoval('));
+  assert.ok(modal.includes('function _wireSheetSwipe('));
+  const wire = modal.slice(modal.indexOf('function _wireSheetSwipe('));
   assert.match(wire, /dim: \(\) => [\s\S]{0,80}\.modal-overlay__scrim/, 'das Dialog-Blatt reicht seinen Grund an die Geste durch');
 
   const scrim = ruleBodies('layout.css', '.modal-overlay__scrim').join(';');
@@ -3260,8 +3262,9 @@ test('Dialog-Blatt #1801: der Grund ist ein eigener Knoten unter der Tafel, sein
   for (const sel of ['dialog.modal-overlay', 'dialog.modal-overlay.modal-overlay--closing']) {
     assert.match(ruleBodies('layout.css', sel).join(';'), /animation:\s*none/, `${sel}: keine Blende am Elternknoten des Grunds`);
   }
-  const reduced = stripComments(publicSource('components/modal.js'));
-  const fade = reduced.slice(reduced.indexOf('function _fade('), reduced.indexOf('function _onCancel('));
+  const reduced = stripComments(publicSource('components/modal/top-layer.ts'));
+  assert.ok(reduced.includes('function _fade('));
+  const fade = reduced.slice(reduced.indexOf('function _fade('));
   assert.match(fade, /\.modal-overlay__scrim/, 'unter reduzierter Bewegung blenden Grund und Tafel, nicht der Dialog');
   assert.match(fade, /\.modal-panel/);
   assert.doesNotMatch(fade, /overlay\.animate\(/, 'kein _fade auf dem ganzen Dialog');
@@ -3348,7 +3351,7 @@ test('easingToken reicht eine linear()-Kurve unveraendert durch', async () => {
   const prev = globalThis.getComputedStyle;
   globalThis.getComputedStyle = () => ({ getPropertyValue: (name) => (name === '--ease-sheet' ? ` ${value} ` : '') });
   try {
-    const { easingToken } = await import('../public/utils/ux.js');
+    const { easingToken } = await import('../public/utils/motion-tokens.ts');
     assert.equal(easingToken('--ease-sheet', 'ease-out'), value);
   } finally { globalThis.getComputedStyle = prev; restore(); }
 });

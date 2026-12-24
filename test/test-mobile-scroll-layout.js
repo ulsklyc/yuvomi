@@ -5,7 +5,7 @@
  */
 
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import test from 'node:test';
 
 import { eachRule } from './css-rules.js';
@@ -19,6 +19,7 @@ import {
   captureScrollPorts,
   restoreScrollPorts,
 } from '../public/utils/scroll-restore.ts';
+import { readFileSync } from './read-source.js';
 
 const routerJs = routerSource();
 const layoutCss = readFileSync(new URL('../public/styles/layout.css', import.meta.url), 'utf8');
@@ -272,7 +273,7 @@ test('every page scroll port names itself for the restore (R22, D2)', () => {
       if (!new RegExp(`${m[2]}\\.dataset\\.scrollPort = '[a-z-]+'`).test(m[3])) unnamed.push(`${file}: ${m[0].trim().split('\n')[0]}`);
     }
   }
-  assert.deepEqual(unnamed, [], 'jeder Port braucht data-scroll-port="<name>" (utils/scroll-restore.js)');
+  assert.deepEqual(unnamed, [], 'jeder Port braucht data-scroll-port="<name>" (utils/scroll-restore.ts)');
   // Aufgaben setzen die Rolle erst in der Spaltenform - der Name steht am festen Markup.
   assert.match(readFileSync(new URL('tasks/views/skeleton.ts', dir), 'utf8'), /<div id="task-list" class="split-view__list" data-scroll-port="tasks">/);
 });
@@ -321,7 +322,7 @@ test('the router resets the surviving scrollport on every navigation', () => {
     /if \(scrollTarget > 0\) content\.scrollTop = scrollTarget;/,
     'die Wiederherstellung bei popstate gehört hinter das await auf den Render',
   );
-  // navigate() steht seit #1657 in utils/router-navigate.js - dort faellt die
+  // navigate() steht seit #1657 in utils/router-navigate.ts - dort faellt die
   // Entscheidung ueber das Scrollziel, renderPage() im Router setzt es um.
   assert.match(
     readFileSync(new URL('../public/utils/router-navigate.ts', import.meta.url), 'utf8'),
@@ -336,7 +337,7 @@ test('the router resets the surviving scrollport on every navigation', () => {
  * `#main-content`. Module, deren Root `overflow: hidden` auf voller Höhe ist und
  * die einen INNEREN Container scrollen, halten `#main-content` dauerhaft auf 0 -
  * dort gibt es nichts zu merken, und Zurück landet oben. Das ist eine bewusste
- * Grenze (siehe utils/scroll-restore.js und SPEC, Responsive Composition), keine
+ * Grenze (siehe utils/scroll-restore.ts und SPEC, Responsive Composition), keine
  * versehentliche.
  *
  * Dieser Guard hält die Liste ehrlich: kommt ein zehntes Modul dazu oder
@@ -369,7 +370,7 @@ test('the modules with an inner scroll container are the documented nine', () =>
       '.notes-page', '.pantry-page', '.recipes-page', '.shopping-page',
     ],
     'Die Module mit innerem Scroller haben sich geändert. Ihr Rueckweg haengt am '
-    + 'benannten Port (data-scroll-port, R22) - die Liste in utils/scroll-restore.js '
+    + 'benannten Port (data-scroll-port, R22) - die Liste in utils/scroll-restore.ts '
     + 'und in docs/SPEC.md (Responsive Composition) muss mit.',
   );
 });

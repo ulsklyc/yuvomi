@@ -3,7 +3,8 @@
  */
 
 import { api } from '/api.js';
-import { vibrate, scheduleUndoableDelete } from '/utils/ux.js';
+import { vibrate } from '/utils/tactile.ts';
+import { scheduleUndoableDelete } from '/utils/undo-delete.ts';
 import { t } from '/i18n.js';
 import { refresh as refreshReminders } from '/reminders.ts';
 import { syncPopoverMenuItem } from '/utils/popover-menu.ts';
@@ -21,7 +22,7 @@ import { openBulkTagDialog } from './dialogs/tags.ts';
 
 /**
  * Die Sammelaktionen der Mehrfachauswahl - in der Pille der Shell
- * (utils/bulk-pill.js), wie Einkauf, Kontakte und Vorrat (Re-Critique
+ * (utils/bulk-pill.ts), wie Einkauf, Kontakte und Vorrat (Re-Critique
  * 2026-09-27, D5). Vorher stand hier eine eigene Leiste ueber der Liste mit
  * sechs `.btn`-Knoepfen und einem gefuellten roten „Loeschen", ohne Weg
  * zurueck ausser ueber das Menue.
@@ -256,7 +257,7 @@ export function handleBulkDelete(taskIds: Array<number | string>, container: HTM
     message: t('tasks.bulkDeleted'),
     commit: async ({ keepalive }) => {
       // Erinnerungen gehen mit der Aufgabe - serverseitig, siehe
-      // deleteTaskWithUndo() in components/task-detail.js.
+      // deleteTaskWithUndo() in components/task-detail.ts.
       // Je Aufgabe: schon geloescht ist ein Erfolg (#1909).
       await Promise.all(taskIds.map(async (id) => {
         try {

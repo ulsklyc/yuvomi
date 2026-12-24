@@ -64,7 +64,7 @@ before(async () => {
 <body><main id="c"></main><script type="module">
   import { initI18n } from '/i18n.js';
   import { setPermissions } from '/permissions.ts';
-  import '/components/datepicker.js';
+  import '/components/datepicker/index.ts';
   await initI18n();
   setPermissions({ admin: false, modules: { budget: 'write' }, widgets: {}, capabilities: {} });
   const { render } = await import('/pages/budget/index.ts');
@@ -101,6 +101,18 @@ async function api(method, path, body) {
   return res.json().catch(() => null);
 }
 
+/**
+ * Wartet, bis das Formular fertig offen ist, also bis der Anfangsfokus im Betrag sitzt.
+ * Er kommt 50 ms nach dem Oeffnen (components/modal/focus-trap.ts) und rollt sein Feld ins Bild.
+ * "Speichern" liegt hier unter dem Bildrand: puppeteer rollt es herein, und kommt der Fokus
+ * zwischen Rollen und Klick, rollt er es wieder hinaus. Auf DAS FELD warten, nicht auf irgendeinen
+ * Fokus im Dialog: `showModal()` setzt sofort selbst einen, vor diesen 50 ms.
+ * @param {import('puppeteer').Page} page
+ */
+async function formIsOpen(page) {
+  await page.waitForFunction(() => document.activeElement?.id === 'bm-amount', { timeout: 5000 });
+}
+
 /** Legt eine Serie an, materialisiert die Monate um heute, bearbeitet das Vorkommen dieses Monats. */
 async function editOccurrenceForAllFuture(seriesFields) {
   const today = todayKey(db);
@@ -127,7 +139,7 @@ async function editOccurrenceForAllFuture(seriesFields) {
     // R24 E1: der Tipp zeigt die Buchung zuerst; Bearbeiten fuehrt in den Editor.
     await page.waitForSelector('#budget-read-edit', { timeout: 5000 });
     await page.click('#budget-read-edit');
-    await page.waitForSelector('#bm-title', { timeout: 5000 });
+    await formIsOpen(page);
     const recurringVisible = await page.$eval('#bm-recurring', (el) => el.closest('.form-group').hidden === false);
     await page.$eval('#bm-title', (el) => { el.value = 'Miete neu'; });
     await page.click('#bm-save');
@@ -215,7 +227,7 @@ async function editAnchor(seriesFields, edit, { choice = 'series', prepare } = {
     // R24 E1: der Tipp zeigt die Buchung zuerst; Bearbeiten fuehrt in den Editor.
     await page.waitForSelector('#budget-read-edit', { timeout: 5000 });
     await page.click('#budget-read-edit');
-    await page.waitForSelector('#bm-title', { timeout: 5000 });
+    await formIsOpen(page);
     await page.evaluate(edit);
     await page.click('#bm-save');
     // Entweder kommt die Umfang-Frage, oder das Formular schliesst ohne sie.

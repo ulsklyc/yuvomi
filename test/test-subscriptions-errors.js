@@ -762,7 +762,7 @@ test('Seite: verlaengern - keine Rueckfrage, Toast mit Name und Datum, Rueckgaen
       const { calls } = await mit({ post: async () => ({ data: renewed, undo: { token: 'abc' } }) }, () => page.renewSubscription(abo()));
       assert.equal(gefragt, 0, 'keine Rueckfrage');
       assert.deepEqual(calls.filter(([v]) => v === 'POST').map(([, p]) => p), ['/budget/subscriptions/3/renew']);
-      // R23 (D11): das Datum mit kurzem Wochentag (utils/date-format.js).
+      // R23 (D11): das Datum mit kurzem Wochentag (utils/date-format.ts).
       const wd = new Intl.DateTimeFormat('de', { weekday: 'short', timeZone: 'UTC' }).format(new Date('2026-12-05T12:00:00Z'));
       assert.deepEqual(toasts, [[`subscriptions.renewedNamed{"name":"Netflix","date":"${wd}, 2026-12-05"}`, 'default']]);
       let body = null;
@@ -795,7 +795,7 @@ test('Seite: Monatsbudget speichern - der allgemeine Satz, nie der Text des Serv
 });
 
 test('Seite: die Logo-Suche - nichts gefunden sagt das, alles andere den Satz der Suche, nie den des Servers', async () => {
-  // Der Picker meldet sich bei der Overlay-History an (utils/overlay-history.js):
+  // Der Picker meldet sich bei der Overlay-History an (utils/overlay-history.ts):
   // gerade genug davon, damit er sich oeffnen und wieder abmelden kann.
   const zuvor = { mo: globalThis.MutationObserver, history: globalThis.history, location: globalThis.location };
   globalThis.MutationObserver = class { observe() {} disconnect() {} };

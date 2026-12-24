@@ -8,7 +8,6 @@ process.env.DB_PATH = ':memory:';
 process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'test-secret';
 
 import { DatabaseSync } from 'node:sqlite';
-import { readFileSync } from 'node:fs';
 import { register } from 'node:module';
 import * as nodeAssert from 'node:assert/strict';
 import { openSchemaDb } from './helpers/schema-db.js';
@@ -17,6 +16,7 @@ import { eachRule } from './css-rules.js';
 import { elementOf, px, select, sheet, token } from './css-cascade.js';
 import { element, gestureSession, gestureStyle, overviewMarkup, overviewSession, withGlobals, withStage } from './overview-harness/index.js';
 import { litDocument, markupOf, nodesMarkup } from './lit-markup.js';
+import { readFileSync } from './read-source.js';
 const DASH = sheet('dashboard.css'); // die Kaskade der Uebersicht; die breite Buehne der Sitzungsfaelle (drei Spalten im Raster):
 const OVERVIEW_STAGE = { width: 1440, computed: () => ({ display: 'flex', gridTemplateColumns: '300px 300px 300px' }) };
 
@@ -2747,7 +2747,7 @@ test('Wand-Modus: Uhrzeit, Datum und Fuss sind Sperrzonen der Toast-Lage, die Ka
  * zeigt das Programm eine Zeile weniger, und „+N weitere" zaehlt sie mit. */
 test('Wand-Modus: ein laufender Timer nimmt dem Programm eine Zeile', async () => {
   const { __test } = await import('../public/pages/dashboard/index.ts');
-  const { startWallTimer, clearWallTimer } = await import('../public/components/wall-timer.js');
+  const { startWallTimer, clearWallTimer } = await import('../public/components/wall-timer.ts');
   const store = new Map();
   const prev = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
   Object.defineProperty(globalThis, 'localStorage', {
@@ -2898,7 +2898,7 @@ test('Wand-Modus: das Nachtfenster läuft über Mitternacht (22:00 bis 06:00)', 
  * „Hell" setzt `light`), und `syncWallMode` las `wasNight` aus dem Attribut -
  * Nacht und schon Nacht, also kein Zweig, und die helle Flaeche blieb bis
  * 06:00. Nachgespielt wird die Reihenfolge mit einer Stub-Wurzel: theme-init
- * als echtes Skript, die Router-Init als ihre Drei-Wege-Logik (router.js,
+ * als echtes Skript, die Router-Init als ihre Drei-Wege-Logik (router.ts,
  * Initialisierung), dann der echte `syncWallMode` samt Minutentakt.
  */
 test('Wand-Modus: nach einem Reload in der Nacht ist die Wand dunkel (#1453)', async () => {
@@ -2974,7 +2974,7 @@ test('Wand-Modus: nach einem Reload in der Nacht ist die Wand dunkel (#1453)', a
         storage, makeStorage({}), globalThis.document, globalThis.location, deviceNight,
       );
       nodeAssert.ok(root.hasAttribute('data-wall-night'), 'Vorbedingung: theme-init setzt nachts data-wall-night');
-      // 2. Router-Init: das gespeicherte Theme noch einmal (router.js, Initialisierung)
+      // 2. Router-Init: das gespeicherte Theme noch einmal (router.ts, Initialisierung)
       if (stored === 'dark' || stored === 'light') root.setAttribute('data-theme', stored);
       else root.removeAttribute('data-theme');
       // 3. syncWallMode aus der Navigation, danach ein Minutentakt in der Nacht
@@ -3294,7 +3294,7 @@ const DEMO_ALLE = [['tasks', 1, 93], ['calendar', 1, 86], ['meals', 2, 58], ['sh
   ['notes', 1, 153], ['weather', 2, 45], ['clock', 2, 42], ['quicklinks', 2, 42]].map(span);
 
 test('U1 b: rowFillSpans - nach rechts waechst nur, was Breite in Inhalt umsetzt', () => {
-  nodeAssert.equal(typeof widgets.rowFillSpans, 'function', 'rowFillSpans fehlt in utils/dashboard-widgets.js');
+  nodeAssert.equal(typeof widgets.rowFillSpans, 'function', 'rowFillSpans fehlt in utils/dashboard-widgets.ts');
   // Notizen (2 Spalten) neben einem freien Rest: ohne `wide` waechst nichts.
   const items = [kachel('notes', 2, 20), kachel('weather', 2, 30)];
   nodeAssert.deepEqual([...widgets.rowFillSpans(items, 3)], [], 'Breite ohne Inhalt ist Leere quer (DW-P2-6)');
@@ -3317,7 +3317,7 @@ test('U1 b, F9: rowFillSpans holes - schmal und breit in ein Loch, auch in ein l
 });
 
 test('U1 b: columnFillSpans fuellt nur ein echtes Loch, kein Spaltenende', () => {
-  nodeAssert.equal(typeof widgets.columnFillSpans, 'function', 'columnFillSpans fehlt in utils/dashboard-widgets.js');
+  nodeAssert.equal(typeof widgets.columnFillSpans, 'function', 'columnFillSpans fehlt in utils/dashboard-widgets.ts');
   // a ist hoeher als b, darunter c ueber beide: b waechst bis an c.
   nodeAssert.deepEqual([...widgets.columnFillSpans([kachel('a', 1, 10), kachel('b', 1, 4), kachel('c', 2, 3)], 2)], [['b', 10]]);
   // Ohne c ist es das Ende der Spalte: keine Hoehe ohne Inhalt.
@@ -3327,7 +3327,7 @@ test('U1 b: columnFillSpans fuellt nur ein echtes Loch, kein Spaltenende', () =>
 });
 
 test('U1 b: fillGridSpans - kein Loch im Demo-Haushalt (Erwachsene, Kind, alle Kacheln) bei 2, 3 und 4 Spalten', () => {
-  nodeAssert.equal(typeof widgets.fillGridSpans, 'function', 'fillGridSpans fehlt in utils/dashboard-widgets.js');
+  nodeAssert.equal(typeof widgets.fillGridSpans, 'function', 'fillGridSpans fehlt in utils/dashboard-widgets.ts');
   for (const [name, items] of [['Seed', DEMO_SEED], ['Kind', DEMO_KIND], ['alle', DEMO_ALLE]]) {
     for (const cols of [2, 3, 4]) {
       const filled = widgets.fillGridSpans(items, cols);
@@ -3714,7 +3714,7 @@ test('das Fuellen ist verdrahtet: CSS liest Spannen und Spalte, der Aufbau ruft 
 // --------------------------------------------------------
 
 test('U1 b: contentSpanRows - Zeilen aus den Daten, die Groesse ist die Obergrenze, leer ist eine Zeile', () => {
-  nodeAssert.equal(typeof widgets.contentSpanRows, 'function', 'contentSpanRows fehlt in utils/dashboard-widgets.js');
+  nodeAssert.equal(typeof widgets.contentSpanRows, 'function', 'contentSpanRows fehlt in utils/dashboard-widgets.ts');
   const g = widgets.TILE_GEOMETRY;
   const spurenFuer = (px) => Math.ceil(px / g.unit - 1e-6);
   // Aequivalenz gegen die Datenzeilen: fuer jede Zahl an Eintraegen, jede
@@ -3823,7 +3823,7 @@ test('U1 b: jede Listenkachel meldet die Spuren ihrer gezeichneten Zeilen (data-
  * weitere geladene Zeilen - und "+N weitere" zaehlt herunter. Die Spanne bleibt
  * die ohne Zusatzzeilen (keine Rueckkopplung in die Packung). */
 test('U14: fillRowCount - so viele Zusatzzeilen, wie ganz in die zugeteilten Spuren passen', () => {
-  nodeAssert.equal(typeof widgets.fillRowCount, 'function', 'fillRowCount fehlt in utils/dashboard-widgets.js');
+  nodeAssert.equal(typeof widgets.fillRowCount, 'function', 'fillRowCount fehlt in utils/dashboard-widgets.ts');
   nodeAssert.equal(widgets.fillRowCount([60, 74, 81], 59), 0, 'nicht gestreckt: keine');
   nodeAssert.equal(widgets.fillRowCount([60, 74, 81], 60), 1);
   nodeAssert.equal(widgets.fillRowCount([60, 74, 81], 80), 2, 'eine angeschnittene Zeile steht nicht');
@@ -5153,7 +5153,7 @@ test('rebuildWall gibt screensaverEnabled an renderWallSurface weiter (Verdrahtu
 // Hier laeuft deshalb die echte Seite gegen eine Attrappe des Containers, und
 // der Knopf, den `wireWallSurface` findet, ist der aus dem Markup, das die Seite
 // gerade geschrieben hat: ein Handler an einer anderen ID bleibt ungebunden.
-// `preview()` ist das echte aus components/photo-screensaver.js; gesteuert wird
+// `preview()` ist das echte aus components/photo-screensaver.ts; gesteuert wird
 // nur, was die Fotoroute antwortet.
 //
 // Der Fall haelt seine Globals ueber mehrere `await` und wartet deshalb zuerst
@@ -5298,7 +5298,7 @@ test('Wand-Modus: render() reicht screensaver_enabled bis zum Knopf, der Klick r
     asked.length = 0;
     await clicks[0]({ detail: 1 });
     nodeAssert.ok(asked.includes('/screensaver/photos'), 'der Klick ruft preview() - die Fotoroute wurde gefragt');
-    nodeAssert.deepEqual(toasts, [['dashboard.wallScreensaverNone', 'default']], 'false: der Toast sagt es (info ist kein Toast-Typ von utils/toast-show.js)');
+    nodeAssert.deepEqual(toasts, [['dashboard.wallScreensaverNone', 'default']], 'false: der Toast sagt es (info ist kein Toast-Typ von utils/toast-show.ts)');
 
     // preview() meldet true (ein Foto): kein zweiter Toast.
     photos = { data: { enabled: true, photos: [{ id: 'p1', takenAt: null }] } };

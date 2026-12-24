@@ -4,16 +4,15 @@
  * Abhängigkeiten: /api.js, /i18n.js, /utils/lit-draw.ts, /utils/friendly-error.ts, /utils/auth-ui.ts,
  *                 /shell/navigation.ts
  *
- * Gezeichnet mit lit-html (docs/frontend-templates.md). Die Stringbauer aus
- * utils/auth-ui.js (Kopf, Fehlerfeld, Passwortregel) kommen als fremdes Markup
- * über `foreign()` hinein.
+ * Gezeichnet mit lit-html (docs/frontend-templates.md). Kopf, Fehlerfeld und Passwortregel
+ * kommen als Templates aus utils/auth-ui.ts.
  */
 import { html } from 'lit-html';
 import { auth } from '/api.js';
 import { t } from '/i18n.js';
-import { draw, foreign } from '/utils/lit-draw.ts';
+import { draw } from '/utils/lit-draw.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
-import { authHeroHtml, authErrorHtml, wirePasswordToggle, passwordRuleHtml, flagField, hideAuthError } from '/utils/auth-ui.ts';
+import { authHero, authError, wirePasswordToggle, passwordRule, flagField, hideAuthError } from '/utils/auth-ui.ts';
 import { navigate } from '/shell/navigation.ts';
 
 function wireLinks(container: HTMLElement) {
@@ -28,7 +27,7 @@ function wireLinks(container: HTMLElement) {
 function renderUnavailable(container: HTMLElement) {
   draw(container, html`
     <main class="auth-page" id="main-content">
-      ${foreign(authHeroHtml({ heading: false }))}
+      ${authHero({ heading: false })}
       <div class="auth-card card card--padded">
         <h1 class="auth-card__title">${t('forgotPassword.title')}</h1>
         <p class="auth-card__intro">${t('forgotPassword.unavailable')}</p>
@@ -71,19 +70,19 @@ export async function render(container: HTMLElement) {
 
   draw(container, html`
     <main class="auth-page" id="main-content">
-      ${foreign(authHeroHtml({ heading: false }))}
+      ${authHero({ heading: false })}
       <div class="auth-card card card--padded">
         <h1 class="auth-card__title" id="reset-title">${t('resetPassword.title')}</h1>
         <!-- Beide Meldungen stehen außerhalb des Formulars: der Erfolgsfall
              blendet das Formular aus, und ein Kind davon wäre mit ihm weg. -->
-        ${foreign(authErrorHtml('reset-error'))}
+        ${authError('reset-error')}
         <div class="form-success" id="reset-success" role="status" aria-live="polite" hidden></div>
         <form class="auth-form" id="reset-form" novalidate>
           <div class="form-group">
             <label class="label" for="password">${t('resetPassword.passwordLabel')}</label>
             <input class="input" type="password" id="password" name="password"
               autocomplete="new-password" minlength="8" aria-describedby="reset-password-rule" required />
-            ${foreign(passwordRuleHtml('reset-password-rule', t('common.passwordMinLength')))}
+            ${passwordRule('reset-password-rule', t('common.passwordMinLength'))}
           </div>
           <div class="form-group">
             <label class="label" for="confirm">${t('resetPassword.confirmLabel')}</label>
@@ -108,7 +107,7 @@ export async function render(container: HTMLElement) {
   const errorEl = container.querySelector<HTMLElement>('#reset-error')!;
   const successEl = container.querySelector<HTMLElement>('#reset-success')!;
   const btn = container.querySelector<HTMLButtonElement>('#reset-btn')!;
-  // Das Auge an beiden Passwortfeldern (utils/auth-ui.js).
+  // Das Auge an beiden Passwortfeldern (utils/auth-ui.ts).
   const eye = { show: t('login.showPassword'), hide: t('login.hidePassword') };
   wirePasswordToggle(passwordField, eye);
   wirePasswordToggle(confirmField, eye);
@@ -140,7 +139,7 @@ export async function render(container: HTMLElement) {
     hideAuthError(form, errorEl);
     const password = passwordField.value;
     const confirm = confirmField.value;
-    // Jede Pruefung markiert das Feld, das sie meint (utils/auth-ui.js, flagField).
+    // Jede Pruefung markiert das Feld, das sie meint (utils/auth-ui.ts, flagField).
     // Gezaehlt wird wie auf dem Server (normalizePassword, NFC): sonst kaeme ein
     // zerlegtes "é" hier durch, der Server antwortete 400, und der Zweig unten
     // erklaerte einen gueltigen Link fuer tot.

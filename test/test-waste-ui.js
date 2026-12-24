@@ -15,8 +15,8 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { markupOf, mountedMarkup } from './lit-markup.js';
+import { readFileSync } from './read-source.js';
 
 global.HTMLElement = class HTMLElement {};
 global.customElements = { define() {}, get() { return undefined; } };
@@ -570,7 +570,7 @@ function hueOf(hex) {
 
 test('USER_COLORS: eine Startpalette, die auf jeder Flaeche beider Themes >= 3:1 haelt', async () => {
   const { USER_COLORS } = await import('../public/utils/color.ts');
-  assert.ok(Array.isArray(USER_COLORS) && USER_COLORS.length >= 8, 'geteilte Palette fehlt in utils/color.js');
+  assert.ok(Array.isArray(USER_COLORS) && USER_COLORS.length >= 8, 'geteilte Palette fehlt in utils/color.ts');
   assert.ok(SURFACES.length >= 4, `Flaechen aus tokens.css nicht gefunden: ${SURFACES}`);
   for (const hex of USER_COLORS) {
     for (const surface of SURFACES) {
@@ -839,7 +839,7 @@ function openScheduleDialog(recurrenceKind) {
   };
 }
 
-// Seit Critique R24 ist das Intervall ein Satz (utils/interval-sentence.js):
+// Seit Critique R24 ist das Intervall ein Satz (utils/interval-sentence.ts):
 // "Alle [2] Wochen" - das Feld steht im Satz, die Gruppe heisst "Abstand".
 const intervalSentenceAtOpen = (content) => {
   const m = content.match(/<div ([^>]*class="interval-sentence wsm-interval-sentence"[^>]*)>([\s\S]*?)<\/div>\s*<\/div>/);

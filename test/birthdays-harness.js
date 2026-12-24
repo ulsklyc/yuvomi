@@ -5,7 +5,7 @@
  *        aus test/fake-dom.js, auf der Buehne aus test/overview-harness/stage.js
  *        (Globals, Timer, Speicher, matchMedia nach Breite), mit der
  *        Netzschicht und den Modal-Haken des Loaders (test/test-browser-loader.mjs)
- *        und dem ECHTEN Baustein utils/master-detail.js. Gemessen wird in der
+ *        und dem ECHTEN Baustein utils/master-detail.ts. Gemessen wird in der
  *        Suite: was gezeichnet ist, was ein Tipp oeffnet, welche Adresse
  *        entsteht. Vorlage: test/inventory-harness.js.
  *
@@ -14,7 +14,7 @@
  * `{ data: {} }`. Ob die Detailspalte steht, entscheidet `split` (die
  * gerechnete Darstellung von `.split-view__detail`). `opened` sammelt, was
  * openModal() bekam, `sheets` jedes Blatt und jede Detailspalte
- * (openDetailView), `motion` jeden Ruf an utils/list-motion.js (Stub des
+ * (openDetailView), `motion` jeden Ruf an utils/list-motion.ts (Stub des
  * Loaders: `[name, host oder Zeile, opts]`). Ein Loeschen bleibt bis
  * `restore()` in seiner Ruecknahmefrist; dort laeuft sie ab. Die Rechte setzt
  * `modules` (Vorgabe: Kalender und Kontakte schreibend). Layout gibt es nicht.
@@ -23,7 +23,7 @@
  * registrieren test/test-browser-loader.mjs selbst.
  */
 import { setPermissions, clearPermissions } from '../public/permissions.ts';
-import { installGlobals, settle, stage } from './overview-harness/stage.js';
+import { installGlobals, settle, stage, orCleanUp } from './overview-harness/stage.js';
 import { parseHtml } from './fake-dom.js';
 import { mountedMarkup } from './lit-markup.js';
 
@@ -129,14 +129,25 @@ export async function renderBirthdays({
     __motionStub: (/** @type {string} */ name, /** @type {any} */ target, /** @type {any} */ opts) => { motion.push([name, target, opts]); },
     __undoStub: (/** @type {{ commit: (o?: unknown) => Promise<void> }} */ opts) => { undos.push(opts); },
   });
-  setPermissions({ admin: false, modules, widgets: {}, capabilities: {} });
-  const page = await import('../public/pages/birthdays/index.ts');
-  pageState = page.__test.state;
-  pageStart ??= structuredClone({ ...pageState, _container: null, _md: null, _search: null });
-  Object.assign(pageState, structuredClone(pageStart));
   const controller = new AbortController();
-  const rendering = page.render(/** @type {any} */ (container), { signal: controller.signal });
-  await settle(40);
+  const restore = async () => {
+    for (const undo of undos.splice(0)) await undo.commit({ keepalive: false });
+    controller.abort();
+    if (pageState && pageStart) Object.assign(pageState, structuredClone(pageStart));
+    clearPermissions();
+    restoreHooks();
+    s.restore();
+  };
+  const { page, rendering } = await orCleanUp(restore, async () => {
+    setPermissions({ admin: false, modules, widgets: {}, capabilities: {} });
+    const page = await import('../public/pages/birthdays/index.ts');
+    pageState = page.__test.state;
+    pageStart ??= structuredClone({ ...pageState, _container: null, _md: null, _search: null });
+    Object.assign(pageState, structuredClone(pageStart));
+    const rendering = page.render(/** @type {any} */ (container), { signal: controller.signal });
+    await settle(40);
+    return { page, rendering };
+  });
   return {
     container, doc: s.doc, asked, opened, sheets, motion, stage: s, state: pageState, rendering, birthdays: page.__test,
     /**
@@ -150,14 +161,7 @@ export async function renderBirthdays({
       await settle(20);
       return /** @type {FakeElement} */ (el);
     },
-    async restore() {
-      for (const undo of undos.splice(0)) await undo.commit({ keepalive: false });
-      controller.abort();
-      if (pageState && pageStart) Object.assign(pageState, structuredClone(pageStart));
-      clearPermissions();
-      restoreHooks();
-      s.restore();
-    },
+    restore,
   };
 }
 

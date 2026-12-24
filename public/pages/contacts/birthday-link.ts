@@ -5,7 +5,7 @@
 import type { Contact, DetailRow, DetailRowAction, OnBirthdayLinked } from './types.ts';
 import { api } from '/api.js';
 import { errorSentence } from '/utils/friendly-error.ts';
-import { leaveDetailTo } from '/components/detail-view.js';
+import { leaveDetailTo } from '/components/detail-view.ts';
 import { t } from '/i18n.js';
 import { mayWritePath, pathAccess } from '/utils/module-access.ts';
 import { showToast } from '/utils/toast-show.ts';
@@ -171,14 +171,14 @@ export function mayOpenBirthdays() {
  * `POST /birthdays/import` schreibt. Dass diese Seite `contacts: write` hat,
  * sagt darueber nichts - `readOnly()` oben fragt das eigene Modul und saehe
  * das Ziel nie. Gefragt wird deshalb mit dem Pfad, den die Handlung schreibt
- * (Regel 1 in utils/module-access.js).
+ * (Regel 1 in utils/module-access.ts).
  *
  * Ohne die Frage bot der Toast zwei Sackgassen an: bei `calendar: read` ging
  * die Seite auf und der Dialog nicht (birthdays.js verwirft das Flag bei
  * `read`), bei `calendar: none` warf der Router auf `/`, und das Flag blieb in
  * der sessionStorage liegen. Ein haushaltweit abgeschaltetes Modul ist dieselbe
  * zweite Sackgasse - der Router leitet es genauso um -, deshalb steht diese
- * Frage mit hier, in derselben Paarung wie in utils/kitchen-transfer.js.
+ * Frage mit hier, in derselben Paarung wie in utils/kitchen-transfer.ts.
  */
 export function mayOpenBirthdayImport() {
   return !isModuleDisabled('birthdays') && mayWritePath('/birthdays/import');

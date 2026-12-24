@@ -125,7 +125,7 @@ function updateSplitInputs(panel: HTMLElement) {
  * /^-?\d+(\.\d+)?$/ entgegen, die Eingabe folgt dagegen der Region - bis in die
  * Ziffern hinein. Ohne diese Umschrift kommt "12,50" oder "۱۲٫۵۰" unverändert
  * am Server an, und das Anlegen scheitert dort mit einem Fehler, der auf kein
- * Feld zeigt. Die Umschrift selbst steht in utils/money.js, der einen Quelle
+ * Feld zeigt. Die Umschrift selbst steht in utils/money.ts, der einen Quelle
  * für Geldformate.
  */
 export const decimalString = toAmountDecimalString;

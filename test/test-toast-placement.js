@@ -22,7 +22,6 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -32,6 +31,7 @@ import { PERSISTENT_TOAST_SELECTOR } from '../public/utils/toast-surface.ts';
 import { eachRule } from './css-rules.js';
 import { appSources } from './app-sources.js';
 import { routerSource } from './page-files.js';
+import { readFileSync } from './read-source.js';
 
 const box = (top, left, width, height) => ({
   top, left, width, height, right: left + width, bottom: top + height,
@@ -302,13 +302,13 @@ test('jede Geometrie: im Bild, und keine Bedienleiste verdeckt, wo es eine freie
  * Diese Liste sagt NEIN, bis er hier steht.
  */
 const DIALOG_REGISTRY = {
-  'public/components/modal.js': [{ panel: ['modal-panel__header'] }],
-  'public/components/detail-view.js': [{ panel: ['modal-panel__footer'], via: 'detailFooterEl(' }],
-  'public/components/document-attach.js': [{ bars: ['doc-attach-picker__header', 'doc-attach-picker__footer'] }],
-  'public/components/datepicker.js': [{ none: true, why: 'Monatsraster ohne Leiste; jeder Tag ist ein Knopf und damit selbst Leiste' }],
+  'public/components/modal/dialog.ts': [{ panel: ['modal-panel__header'] }],
+  'public/components/detail-view.ts': [{ panel: ['modal-panel__footer'], via: 'detailFooterEl(' }],
+  'public/components/document-attach.ts': [{ bars: ['doc-attach-picker__header', 'doc-attach-picker__footer'] }],
+  'public/components/datepicker/index.ts': [{ none: true, why: 'Monatsraster ohne Leiste; jeder Tag ist ein Knopf und damit selbst Leiste' }],
   'public/pages/budget/dialogs/entry-form.ts': [{ bars: ['budget-inline-modal__header', 'budget-inline-modal__footer'] }],
   // Das eigene Filter-Popover des Kalenders ist seit D2 (Critique 2026-10-16)
-  // weg: der Kalender oeffnet das geteilte Filterblatt (utils/filter-sheet.js).
+  // weg: der Kalender oeffnet das geteilte Filterblatt (utils/filter-sheet.ts).
   'public/pages/calendar/icon-picker.ts': [{ panel: ['modal-panel__header'] }],
   'public/pages/dashboard/onboarding.ts': [{ bars: ['onboarding-actions'] }],
   'public/pages/documents/dialogs/dms-link.ts': [{ bars: ['dms-preview__header', 'dms-preview__actions'] }],
@@ -320,7 +320,7 @@ const DIALOG_REGISTRY = {
   'public/utils/filter-sheet.ts': [
     { none: true, why: 'Filter-Popover: Haken und Fuss kommen fertig aus dem Filterblatt, ausgezeichnet wird nichts eigenes' },
   ],
-  'public/router.js': [
+  'public/shell/router/app-shell.ts': [
     { none: true, why: 'Mehr-Blatt: Navigation ohne Kopf- und Fusszeile, seine Links sind selbst die Leisten' },
     { none: true, why: 'Suche: Feld und Treffer sind selbst die Leisten' },
     // Der Tastenkuerzel-Dialog (showHelpModal) baut seit R20 (Schritt D) kein
@@ -424,12 +424,12 @@ test('jeder Dialog zeichnet genau die Leisten aus, die das Register nennt - nach
 test('der Tastenkuerzel-Dialog laeuft ueber den geteilten Dialog, nicht ueber ein eigenes Panel', () => {
   const source = code('router');
   const start = source.indexOf('function showHelpModal(');
-  assert.ok(start >= 0, 'showHelpModal fehlt in router.js');
+  assert.ok(start >= 0, 'showHelpModal fehlt in shell/router/shortcuts.ts');
   const next = source.slice(start + 1).search(/\nfunction |\nasync function |\nexport /);
   const body = source.slice(start, next < 0 ? undefined : start + 1 + next);
   assert.ok(body.includes('openModal('), 'showHelpModal ruft openModal nicht auf');
   assert.equal((body.match(DIALOG_ROLE) || []).length, 0,
-    'showHelpModal baut wieder eine eigene Dialog-Rolle - im Register als eigener router.js-Dialog eintragen');
+    'showHelpModal baut wieder eine eigene Dialog-Rolle - im Register als eigener Dialog des Routers eintragen');
 });
 
 // --------------------------------------------------------

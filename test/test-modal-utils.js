@@ -6,11 +6,12 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { eachRule } from './css-rules.js';
-import { healthSource, pageSource, routerSource } from './page-files.js';
+import { componentSource, healthSource, pageSource, routerSource } from './page-files.js';
 import { appSources } from './app-sources.js';
+import { takesFakes } from './takes-fakes.js';
+import { readFileSync } from './read-source.js';
 
 // /i18n.js wird durch test-browser-loader.mjs gemockt (--loader Flag)
 const {
@@ -24,7 +25,7 @@ const {
   __test: modalTest,
   restoreFocusAfterClose, refocusAfterRender, forgetRestore, renderKeepingFocus,
   reportFieldErrors, reportFieldError, clearFieldError, constraintErrors,
-} = await import('../public/components/modal.js');
+} = takesFakes(await import('../public/components/modal.js'));
 
 // matchMedia und document.createElementNS werden von btnSuccess/btnError benötigt
 global.matchMedia = () => ({ matches: false });
@@ -483,7 +484,7 @@ test('collapseEmptyBody: Text oder ein Kind bleiben stehen', () => {
 });
 
 test('mountFooter leert den Rumpf nach dem Anheben, und das Stylesheet nimmt ihn aus dem Fluss', () => {
-  const src = readFileSync(fileURLToPath(new URL('../public/components/modal.js', import.meta.url)), 'utf8');
+  const src = readFileSync(fileURLToPath(new URL('../public/components/modal/footer.ts', import.meta.url)), 'utf8');
   const fn = src.slice(src.indexOf('export function mountFooter'), src.indexOf('export function collapseEmptyBody'));
   assert.match(fn, /panel\.appendChild\(bodyFooter\);[\s\S]*collapseEmptyBody\(panel\);/,
     'erst anheben, dann pruefen - vorher ist die Fusszeile noch ein Kind des Rumpfs');
@@ -595,8 +596,8 @@ const layoutCss = readFileSync(new URL('../public/styles/layout.css', import.met
 // The focus restore moved to components/dialog-focus.ts (phase 4, B3); _doClose()
 // stays in modal.js. The readers below look at both.
 function modalAndFocusSource() {
-  return ['modal.js', 'dialog-focus.ts']
-    .map((name) => readFileSync(new URL(`../public/components/${name}`, import.meta.url), 'utf8'))
+  return [...appSources({ dirs: ['components/modal'] }), 'components/dialog-focus.ts']
+    .map((file) => readFileSync(new URL(`../public/${file}`, import.meta.url), 'utf8'))
     .join('\n');
 }
 
@@ -856,7 +857,7 @@ test('_doClose fokussiert das Ergebnis des Rueckfalls, nicht den gemerkten Zeige
 test('_doClose fasst nach, und das Nachfassen behaelt seine Wachen', () => {
   const src = modalAndFocusSource();
   const doClose = src.match(/function _doClose\([\s\S]*?\n\}/)?.[0] ?? '';
-  assert.match(doClose, /holdRestore\(merkzettel, gesetzt\)/,
+  assert.match(doClose, /holdRestore\(merkzettel(?: as FocusMemo)?, gesetzt\)/,
     '_doClose muss nachfassen - und zwar auf dem TATSAECHLICH gesetzten Ziel');
   assert.match(doClose, /focusWithFallback\(restoreTarget\)/,
     'nimmt der Ersatz den Fokus nicht an, muss _doClose auf die Wurzel ausweichen');
@@ -1071,7 +1072,7 @@ test('refocusAfterRender behaelt seinen Merker fuer weitere Neuaufbauten', () =>
  * dort weiter, wo diese Schicht nicht beteiligt war, und setzt den Fokus in
  * einen fremden Zusammenhang. */
 test('closeDetailView verwirft den Merker, wenn es am Modal vorbei schliesst', () => {
-  const src = readFileSync(new URL('../public/components/detail-view.js', import.meta.url), 'utf8');
+  const src = componentSource('detail-view');
   const fn = src.match(/export function closeDetailView\([\s\S]*?\n\}/)?.[0] ?? '';
   assert.ok(fn, 'closeDetailView nicht gefunden');
   assert.match(fn, /forgetRestore\(\)/,
@@ -1194,7 +1195,7 @@ test('renderKeepingFocus traegt den Fokus ueber einen Neuaufbau ohne Schliessen 
 });
 
 test('das Popover gibt den Fokus nur zurueck, wo niemand woanders hin wollte (#1083)', () => {
-  const src = readFileSync(new URL('../public/components/detail-view.js', import.meta.url), 'utf8');
+  const src = componentSource('detail-view');
   const fn = src.match(/export function closeDetailView\([\s\S]*?\n\}/)?.[0] ?? '';
   assert.match(fn, /if \(fokus && merker\) restoreFocusAfterClose\(merker\);\s*else forgetRestore\(\);/,
     'Rueckgabe mit eigenem Merker, sonst verwerfen - nie einen fremden stehen lassen');
@@ -1274,16 +1275,16 @@ test('_tryRefocus schreibt das tatsaechlich gesetzte Ziel in den Merker zurueck'
 // geoeffneter Dialog steht immer oben, also begann jede Wischgeste so.
 //
 // Seit der Re-Critique 2026-09-27 laeuft die Geste ueber den geteilten Helfer
-// utils/sheet-drag.js (Dialog-Sheet UND Mehr-Blatt) und schreibt `translate`
+// utils/sheet-drag.ts (Dialog-Sheet UND Mehr-Blatt) und schreibt `translate`
 // statt `transform`: die Einfahrt haelt `transform` per `forwards`, und eine
 // gefuellte Animation schlaegt jedes Inline-`transform` - gemessen blieb die
 // Tafel bei `style.transform = 'translateY(100px)'` stehen. Der Faktor 0.6 ist
 // 1:1 gewichen (vorher `translateY(24px)` fuer 50px Weg, jetzt 40px).
 // --------------------------------------------------------
-const { __test: modalInternals } = await import('../public/components/modal.js');
+const { __test: modalInternals } = takesFakes(await import('../public/components/modal.js'));
 const sheetDrag = await import('../public/utils/sheet-drag.ts');
 
-function fakeSheet({ wire = (panel) => modalInternals.wireSheetSwipe(panel), top = 100 } = {}) {
+function fakeSheet({ wire = (/** @type {Parameters<typeof sheetDrag.wireSheetDrag>[0]} */ panel) => modalInternals.wireSheetSwipe(panel), top = 100 } = {}) {
   const handlers = {};
   const writes = [];
   const attrs = {};
@@ -1803,7 +1804,7 @@ function fussAttrappe() {
 }
 
 test('M8: der Loeschen-Knopf im Fuss wird erkannt, bekommt Symbol, Wortspanne und Objektnamen', async () => {
-  const { decorateFooterDelete } = await import('../public/components/modal.js');
+  const { decorateFooterDelete } = takesFakes(await import('../public/components/modal.js'));
   const { el, withText } = fussAttrappe();
   const savedWindow = globalThis.window;
   const savedCreate = global.document.createElement;
@@ -1840,7 +1841,7 @@ test('M8: der Loeschen-Knopf im Fuss wird erkannt, bekommt Symbol, Wortspanne un
 });
 
 test('M8: data-delete-name und ein vorhandenes aria-label gewinnen; off und die Detailansicht mit drei Aktionen bleiben beim Umbruch', async () => {
-  const { decorateFooterDelete } = await import('../public/components/modal.js');
+  const { decorateFooterDelete } = takesFakes(await import('../public/components/modal.js'));
   const { el, withText } = fussAttrappe();
   const savedCreate = global.document.createElement;
   const savedWindow = globalThis.window;
@@ -1928,7 +1929,7 @@ test('M8: mobil ist Loeschen ein Icon-Knopf der Zielgroesse, das Wort nur fuer d
 
 /*
  * F3 (Re-Critique 2026-09-28, A5 P2-4): IN JEDEM FUSS PASST LOESCHEN IN SEINEN
- * KNOPF. Die Detailansicht (components/detail-view.js) baut ihre Knoepfe mit
+ * KNOPF. Die Detailansicht (components/detail-view.ts) baut ihre Knoepfe mit
  * Symbol und einer `.btn__label`-Spanne, nicht mit losem Text. decorateFooterDelete
  * packte nur losen Text in `.modal-panel__delete-label`; das Wort blieb sichtbar
  * und ragte bei 390px aus dem 48px-Quadrat (Kontakt-Detail: Inhalt 72px, der
@@ -1951,7 +1952,7 @@ function visibleWordsOutsideLabel(btn) {
 }
 
 test('F3: in jedem Fuss liegt das Wort des Loeschen-Knopfs in der ausgeblendeten Spanne - auch mit .btn__label', async () => {
-  const { decorateFooterDelete } = await import('../public/components/modal.js');
+  const { decorateFooterDelete } = takesFakes(await import('../public/components/modal.js'));
   const { el, withText } = fussAttrappe();
   const savedCreate = global.document.createElement;
   const savedWindow = globalThis.window;
@@ -1959,7 +1960,7 @@ test('F3: in jedem Fuss liegt das Wort des Loeschen-Knopfs in der ausgeblendeten
   globalThis.window = {};
   try {
     const cases = {
-      // Die Form aus detail-view.js: Symbol + .btn__label.
+      // Die Form aus detail-view.ts: Symbol + .btn__label.
       detailansicht: () => el('button', { cls: ['btn', 'btn--danger-outline'], kids: [
         el('i', { data: { lucide: 'trash-2' } }),
         el('span', { cls: ['btn__label'], text: 'Loeschen' }),
@@ -2229,7 +2230,7 @@ function panelMitFormular({ formAttrs = {}, fields = [] } = {}) {
 }
 
 test('#1976: ein Feld name="id" ueberdeckt form.id - die Knoepfe zeigen trotzdem auf das Formular', async () => {
-  const { mountFooter } = await import('../public/components/modal.js');
+  const { mountFooter } = takesFakes(await import('../public/components/modal.js'));
   const { el } = fussAttrappe();
   const hidden = el('input', { attrs: { type: 'hidden', name: 'id', value: '' } });
   const { panel, form, footer, buttons } = panelMitFormular({
@@ -2248,7 +2249,7 @@ test('#1976: ein Feld name="id" ueberdeckt form.id - die Knoepfe zeigen trotzdem
 });
 
 test('#1976: ein Formular ohne id bekommt eine, und die Knoepfe zeigen auf genau diese', async () => {
-  const { mountFooter } = await import('../public/components/modal.js');
+  const { mountFooter } = takesFakes(await import('../public/components/modal.js'));
   const { panel, form, buttons } = panelMitFormular();
   mountFooter(panel);
   const id = form.getAttribute('id');
@@ -2443,7 +2444,7 @@ test('reportFieldErrors: beim Speichern keine Alarm-Rolle neben dem Fokus, ausse
 }));
 
 test('reportFieldError ohne Fokussprung bleibt eine Live-Region (Critique R19 Nachlese)', async () => {
-  const { reportFieldError } = await import('../public/components/modal.js');
+  const { reportFieldError } = takesFakes(await import('../public/components/modal.js'));
   withAttrDocument(() => {
     const quiet = ariaField('a', 1);
     reportFieldError(quiet, 'x', { focus: false });
@@ -2578,7 +2579,7 @@ test('Weitere Angaben: nach dem Tipp rollt der Dialog das Neue ueber den Fuss, d
 test('R21 S7: ein Feld, das schon oben im Blatt steht, rollt den Koerper nicht', () => {
   const src = modalAndFocusSource();
   const fn = src.slice(src.indexOf('function onInputFocus('), src.indexOf("container.addEventListener('focusin', onInputFocus);"));
-  assert.match(fn, /e\.target\.closest\('\.modal-panel__body'\)/, 'gemessen wird am Scrollport des Blatts');
+  assert.match(fn, /\(e\.target as Element\)\.closest\('\.modal-panel__body'\)/, 'gemessen wird am Scrollport des Blatts');
   assert.match(fn, /if \(top >= box\.top && top < box\.top \+ box\.height \/ 2\) return;/, 'oben im Bild bleibt alles stehen');
   assert.ok(fn.indexOf('return;') < fn.indexOf('scrollIntoView'), 'erst pruefen, dann rollen');
 });
@@ -2587,7 +2588,7 @@ test('R21 S7: ein Feld, das schon oben im Blatt steht, rollt den Koerper nicht',
 // erste Feld zum Tippen, erst dann irgendwohin - nicht auf die Logo-Dateiwahl des
 // Abos, die Typ-Auswahl des Vitalwerts oder einen Schalter.
 test('firstEntryField: Pflichtfeld zum Tippen vor Tippfeld vor Auswahl/Schalter/Datei', async () => {
-  const { firstEntryField } = await import('../public/components/modal.js');
+  const { firstEntryField } = takesFakes(await import('../public/components/modal.js'));
   assert.equal(typeof firstEntryField, 'function');
   const asked = [];
   const root = (answers) => ({
@@ -2662,8 +2663,14 @@ test('Erstfokus: ohne Feld nimmt per Zeiger der Titel den Fokus, per Tastatur da
 // components/form-feedback.ts. modal.js re-exports their names until the last page
 // imports them from their new home. Both numbers only sink: a new name belongs in its
 // home module, and a page that moved lets the re-export go.
-test('modal.js: 27 own exports and at most 18 re-exported names, each from its new home (ratchet)', () => {
-  const src = readFileSync(fileURLToPath(new URL('../public/components/modal.js', import.meta.url)), 'utf8');
+// Since R3 the door is modal/index.ts: its own names come from the parts beside it, and
+// the old path hands on the door and nothing else.
+test('modal/index.ts: 27 own exports and at most 18 re-exported names, each from its new home (ratchet)', () => {
+  const read = (path) => readFileSync(fileURLToPath(new URL(`../public/components/${path}`, import.meta.url)), 'utf8');
+  const forward = read('modal.js').replace(/\/\*[\s\S]*?\*\//g, '').trim();
+  assert.equal(forward, "export * from './modal/index.ts';", 'the old path only hands on');
+  const src = read('modal/index.ts');
+  assert.doesNotMatch(src, /^export \*/m, 'the door names what it hands out');
   const declared = src.match(/^export (?:async function|function|const|let|class) \w+/gm) ?? [];
   // A local export list (`export { name };`, no `from`) and `export default` add own
   // names too. Every `export { ... }` that is not one of the re-export blocks below
@@ -2672,11 +2679,15 @@ test('modal.js: 27 own exports and at most 18 re-exported names, each from its n
     .filter(([, , from]) => from === undefined)
     .flatMap(([, list]) => list.split(',').map((n) => n.trim()).filter(Boolean));
   const defaults = src.match(/^export default\b/gm) ?? [];
-  const own = declared.length + listed.length + defaults.length;
-  assert.ok(own <= 27, `modal.js defines ${own} exports, the ratchet stands at 27 - put a new name in its home module`);
-  const blocks = [...src.matchAll(/^export \{([^}]*)\} from '([^']+)';/gm)];
+  const lists = [...src.matchAll(/^export \{([^}]*)\} from '([^']+)';/gm)];
+  const parts = lists.filter(([, , from]) => from.startsWith('./'))
+    .flatMap(([, list]) => list.split(',').map((n) => n.trim()).filter(Boolean));
+  const own = declared.length + listed.length + defaults.length + parts.length;
+  assert.ok(parts.length > 0, 'the parts of the dialog must be found');
+  assert.ok(own <= 27, `the dialog defines ${own} exports, the ratchet stands at 27 - put a new name in its home module`);
+  const blocks = lists.filter(([, , from]) => !from.startsWith('./'));
   const homes = blocks.map(([, , from]) => from).sort();
   assert.deepEqual(homes, ['/components/dialog-focus.ts', '/components/form-feedback.ts']);
   const names = blocks.flatMap(([, list]) => list.split(',').map((n) => n.trim()).filter(Boolean));
-  assert.ok(names.length <= 18, `modal.js re-exports ${names.length} names, the ratchet stands at 18`);
+  assert.ok(names.length <= 18, `the door re-exports ${names.length} names, the ratchet stands at 18`);
 });

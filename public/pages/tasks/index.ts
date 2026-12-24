@@ -14,11 +14,11 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { wirePageSearch } from '/utils/page-search.ts';
-import '/components/category-manager.js';
-import '/components/tag-manager.js';
+import '/components/category-manager/index.ts';
+import '/components/tag-manager.ts';
 import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { normalizeTagList } from '/utils/task-fields.ts';
-import { openTaskDetail } from '/components/task-detail.js';
+import { openTaskDetail } from '/components/task-detail.ts';
 import { taskState, taskHooks, state, SHOW_FUTURE_KEY } from './state.ts';
 import { readOnly, actingAsDisplay } from './access.ts';
 import { loadCollapsedGroups, loadCollapsedKanbanCols } from './groups.ts';
@@ -44,7 +44,7 @@ export { __test } from './test-hooks.ts';
 /**
  * Das Blatt dieses Moduls sicherstellen, wenn es von aussen geoeffnet wird.
  *
- * DER ROUTER HAELT GENAU EIN SEITEN-BLATT (loadPageStyle in router.js). Auf der
+ * DER ROUTER HAELT GENAU EIN SEITEN-BLATT (loadPageStyle in shell/router/page-style.ts). Auf der
  * Uebersicht ist das dashboard.css, im Kalender calendar.css - tasks.css ist
  * dort nicht geladen. Die Leseansicht einer Aufgabe UND das Bearbeiten-Formular
  * holen ihr Aussehen aber von dort: Kommentare, Dokument-Chips,
@@ -269,7 +269,7 @@ export async function render(container: HTMLElement, { user, signal }: { user?: 
   state.user = user ?? null;
   state.currentUserId = user?.id ?? null;
   // Die Auswahl gehoert zum Besuch, nicht zum Modul: die Shell raeumt die
-  // Pille beim Seitenwechsel ab (router.js), also faengt auch der Modus neu an.
+  // Pille beim Seitenwechsel ab (shell/router/render-page.ts), also faengt auch der Modus neu an.
   state.bulkSelectMode = false;
   state.selectedTaskIds.clear();
   loadCollapsedGroups();

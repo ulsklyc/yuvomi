@@ -8,10 +8,11 @@
  * and test:page-folders keeps every suite on it.
  */
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { stripTypeScriptTypes } from 'node:module';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readFileSync } from './read-source.js';
 
 export const PAGES_DIR = fileURLToPath(new URL('../public/pages/', import.meta.url));
 
@@ -31,7 +32,7 @@ export function pageSourceFiles(dir = PAGES_DIR) {
 
 /**
  * The entry of each page: `<module>.js` at the top or `<module>/index.ts`, sorted. These are the
- * files the router loads (`import.meta.glob` in public/router.js).
+ * files the router loads (`import.meta.glob` in public/router.ts).
  * @param {string} [dir]
  * @returns {string[]}
  */
@@ -169,7 +170,43 @@ export function healthSource() {
 }
 
 /**
- * TRANSITIONAL (goes with healthSource): the code as Node runs it, with the room the types
+ * TRANSITIONAL: a component of public/components/ as the suites that read it as text knew it
+ * before its types (phase 4, R3): the code Node runs, the room of the types closed up. Goes
+ * with those readers when the component is redrawn.
+ * @param {string} name  the file without its ending
+ * @returns {string}
+ */
+export function componentSource(name) {
+  return typesClosedUp(readFileSync(join(PAGES_DIR, '../components', `${name}.ts`), 'utf8'));
+}
+
+/**
+ * TRANSITIONAL: a settings sheet (`public/settings/pages/`) as the suites that read it as text knew
+ * it before its types: the code as Node runs it, the room of the types closed up. Goes with the
+ * last text reader of a sheet (phase 4 R2, part 2).
+ * @param {string | URL} path its path or URL; what stands before the file name does not count
+ * @returns {string}
+ */
+export function settingsLeafSource(path) {
+  const file = String(path).replace(/^(?:.*\/)?settings\/pages\//, ''); // a cut sheet keeps its parts in a folder
+  const src = readFileSync(join(PAGES_DIR, '../settings/pages', file), 'utf8');
+  if (!file.endsWith('.ts')) return src;
+  // A type over several lines leaves its line breaks: close them up as well.
+  return typesClosedUp(src)
+    .replace(/\}\n\s*\) \{/g, '}) {')
+    .replace(/^(\s*(?:const|let) \w+)\n\s*= /gm, '$1 = ')
+    .replace(/\basync\(/g, 'async (');
+}
+
+/** One settings sheet read as a whole: `<name>.ts`, then its parts in `<name>/`. @param {string} name @returns {string} */
+export function settingsSheetSource(name) {
+  const parts = join(PAGES_DIR, '../settings/pages', name);
+  const files = existsSync(parts) ? readdirSync(parts).sort().map((file) => `${name}/${file}`) : [];
+  return [`${name}.ts`, ...files].map(settingsLeafSource).join('\n');
+}
+
+/**
+ * TRANSITIONAL (goes with healthSource and componentSource): the code as Node runs it, with the room the types
  * took closed up. Node strips a type to blanks of the same length; here each blanked stretch
  * goes with the blanks around it on its line, one blank stays where two words or a `=`, `{`, `}`
  * meet, and a cast left alone in its parentheses (`(el as T).focus()`) drops them. Strings and
@@ -234,7 +271,7 @@ const HEALTH_PART_ORDER = [
   'state.ts', 'types.ts', 'common.ts', 'access.ts', 'vitals-state.ts', 'charts.ts', 'panels.ts', 'fab.ts', 'detail-chrome.ts',
   'areas-nav.ts', 'area-status.ts', 'index.ts', 'views/vitals.ts', 'ui-parts.ts', 'views/vitals-cards.ts',
   'undo-delete.ts', 'views/vital-sheet.ts', 'views/vital-chart.ts', 'dialogs/vital.ts', 'reload.ts', 'format.ts',
-  'views/meds-model.ts', 'views/meds.ts', 'views/meds-doses.ts', 'dialogs/med-log.ts', 'dialogs/med.ts',
+  'views/meds-model.ts', 'views/meds.ts', 'views/meds-doses.ts', 'views/meds-history.ts', 'dialogs/med-log.ts', 'dialogs/med.ts',
   'views/labs-model.ts', 'views/labs.ts', 'dialogs/lab.ts', 'views/activity-model.ts', 'views/activity.ts',
   'dialogs/activity.ts', 'views/prevention-model.ts', 'views/prevention.ts', 'dialogs/prevention.ts',
   'views/nutrition-model.ts', 'views/nutrition.ts', 'dialogs/nutrition.ts', 'views/overview-model.ts',
@@ -441,18 +478,47 @@ export const ROUTER_LANDMARKS = [
   'initSearch', 'renderSearchResults', 'adoptPageFab', 'renderPage', 'renderAppShell', 'syncPreferencesOnce', 'forgetSessionState',
 ];
 
+/**
+ * The parts of the router below public/shell/router/ in the order their code stood in router.js
+ * before the cut (phase 4, R4); `''` is the entry. A reader that slices between two neighbouring
+ * functions still finds them in this order. A part that is missing here throws in routerSource().
+ */
+export const ROUTER_PART_ORDER = [
+  'viewport.ts', 'page-style.ts', 'scroll-ports.ts', 'page-loader.ts', 'branding.ts', 'focus.ts', 'offline.ts', '',
+  'session-sync.ts', 'routes.ts', 'sidebar-account.ts', 'nav-counts.ts', 'more-sheet.ts', 'render-page.ts', 'app-shell.ts',
+  'fab-dock.ts', 'shortcuts.ts', 'changelog.ts', 'search-palette.ts', 'search-results.ts', 'state.ts', 'nav-elements.ts',
+  'nav-items.ts', 'nav-indicator.ts', 'nav-update.ts', 'error-card.ts', 'global-events.ts', 'account-document.ts', 'ports.ts',
+];
+
 /** The parts of the router below public/shell/, relative to that folder, sorted; none before the cut. */
 const routerParts = () => pageSourceFiles(fileURLToPath(new URL('../public/shell/', import.meta.url))).filter((file) => file.startsWith('router/'));
 
 /** The files of the router, relative to public/: its entry, then its parts, sorted. */
-export const routerFiles = () => ['router.js', ...routerParts().map((file) => `shell/${file}`)];
+export const routerFiles = () => ['router.ts', ...routerParts().map((file) => `shell/${file}`)];
 
 /**
- * The router as one text, for the suites that read it: public/router.js and, once it is cut (phase
- * 4, R4), its parts under public/shell/router/. As JavaScript, so a pattern written for it still
- * matches typed code; comments stay (withoutCommentsKeepingLines() in test/source-text.js drops
- * them). Most readers that say "this does not stand here" would go green in silence if they kept
- * reading the entry alone. Goes with the last of them.
+ * Files with their text, for a guard that counts per file: the router counts as one file. A
+ * layer is built in one of its parts and opened, registered and released in another.
+ * @param {string[]} files as `../public/...`
+ * @param {(file: string) => string} read
+ * @returns {[string, string][]}
+ */
+export function routerAsOne(files, read) {
+  const router = new Set(routerFiles().map((file) => `../public/${file}`));
+  const rest = files.filter((file) => !router.has(file));
+  assert.equal(files.length - rest.length, router.size, 'routerAsOne(): the list names every part of the router');
+  return [...rest.map((file) => /** @type {[string, string]} */ ([file, read(file)])), ['../public/router.ts', routerSource()]];
+}
+
+/**
+ * TRANSITIONAL: the router as one text, for the suites that read it: public/router.ts and its parts
+ * under public/shell/router/ (phase 4, R4), in ROUTER_PART_ORDER, the heads of all parts (comment,
+ * imports) first. The module variables that the parts reassign are fields of `shellState`
+ * (router/state.ts); this view drops that prefix, the `export` the cut added, and the types with
+ * their room, so a reader written for the one file still finds the code it checks. Comments stay
+ * (withoutCommentsKeepingLines() in test/source-text.js drops them). Most readers that say "this
+ * does not stand here" would go green in silence if they kept reading the entry alone. Goes with
+ * the last of them.
  *
  * The paths stand here in full, and the parts are listed by pageSourceFiles() instead of the
  * collector over all of public/ (test/app-sources.js): test:text-reader-inventory reads off them
@@ -460,8 +526,15 @@ export const routerFiles = () => ['router.js', ...routerParts().map((file) => `s
  * @returns {string}
  */
 export function routerSource() {
-  const parts = routerParts().map((file) => stripTypeScriptTypes(readFileSync(new URL(`../public/shell/${file}`, import.meta.url), 'utf8'), { mode: 'strip' }));
-  return joinRouterParts([readFileSync(new URL('../public/router.js', import.meta.url), 'utf8'), ...parts]);
+  const files = routerParts().map((file) => file.slice('router/'.length));
+  const missing = files.filter((file) => !ROUTER_PART_ORDER.includes(file));
+  if (missing.length) throw new Error(`routerSource: parts without a place in ROUTER_PART_ORDER: ${missing.join(', ')}`);
+  const entry = readFileSync(new URL('../public/router.ts', import.meta.url), 'utf8');
+  const parts = ROUTER_PART_ORDER.filter((file) => file === '' || files.includes(file))
+    .map((file) => partHeadAndBody(typesClosedUp(file === '' ? entry : readFileSync(new URL(`../public/shell/router/${file}`, import.meta.url), 'utf8'))));
+  return joinRouterParts([...parts.map((part) => part.head), ...parts.map((part) => part.body)])
+    .replace(/\bshellState\.(?=[A-Za-z_$])/g, '')
+    .replace(/^export /gm, '');
 }
 
 /**
@@ -475,4 +548,15 @@ export function joinRouterParts(parts) {
   const lost = ROUTER_LANDMARKS.filter((name) => found(name) !== 1).map((name) => `${name} (${found(name)}x)`);
   assert.deepEqual(lost, [], 'routerSource(): each of these functions stands in the router once');
   return text;
+}
+
+/**
+ * The sheets of the settings as one text: the frame (settings-shell.css, `@layer pages`) and
+ * what stands in a section (settings.css, `@layer legacy`, which imports the first). One sheet
+ * until phase 4 R1; a suite that asks for a rule of the settings, or that none is there, asks
+ * both, so that a rule that moves between them is not lost from its view.
+ * @returns {string}
+ */
+export function settingsStyles() {
+  return ['settings-shell.css', 'settings.css'].map((file) => readFileSync(join(PAGES_DIR, '..', 'styles', file), 'utf8')).join('\n');
 }

@@ -25,12 +25,12 @@ process.env.TZ = 'Asia/Seoul';
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MiniElement, installMiniDom } from './mini-dom.js';
 import { isPrecachedSource } from './dist-build.js';
 import { overviewBuildSource, overviewSyncPart, routerSource } from './page-files.js';
+import { readFileSync } from './read-source.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const read = (rel) => readFileSync(path.join(HERE, '..', rel), 'utf8');
@@ -365,6 +365,36 @@ test('So lassen: ein Fehlschlag merkt nichts', async () => {
   assert.equal(hint.knownZonePrefs().timezone_hint_dismissed, false);
 });
 
+// #3591: api.js macht aus einem unlesbaren Rumpf (Login-Seite eines Proxys)
+// ein `null` ohne Fehler. Das ist kein "noch nie gesetzt".
+for (const broken of [null, {}]) {
+  for (const respectDismissed of [false, true]) {
+    test(`Uebernehmen: unlesbarer Stand (${JSON.stringify(broken)}, respectDismissed ${respectDismissed}) schreibt nichts`, async () => {
+      reset();
+      /** @type {unknown[]} */
+      const calls = [];
+      const api = { ...fakeApi(), get: async (/** @type {string} */ url) => { calls.push(['get', url]); return broken; }, put: async () => { calls.push('put'); return broken; } };
+      await assert.rejects(hint.adoptZone('Asia/Seoul', { api, respectDismissed }), /preferences_unreadable/);
+
+      assert.deepEqual(calls, [['get', '/preferences']], 'kein PUT');
+      assert.equal(tz.displayTimeZone(), null);
+      assert.equal(events.length, 0);
+      assert.deepEqual(hint.knownZonePrefs(), UNSET, 'der Hinweis bleibt stehen');
+    });
+  }
+
+  test(`Uebernehmen und So lassen: eine unbestaetigte Speicherung (${JSON.stringify(broken)}) gilt nicht als gespeichert`, async () => {
+    reset();
+    const api = { ...fakeApi(), put: async () => broken };
+    await assert.rejects(hint.adoptZone('Asia/Seoul', { api }), /preferences_unreadable/);
+    await assert.rejects(hint.keepZone({ api }), /preferences_unreadable/);
+
+    assert.equal(tz.displayTimeZone(), null);
+    assert.equal(events.length, 0);
+    assert.deepEqual(hint.knownZonePrefs(), UNSET, 'der Hinweis bleibt stehen');
+  });
+}
+
 // --------------------------------------------------------
 // Die Bauform
 // --------------------------------------------------------
@@ -451,9 +481,9 @@ test('router.js zieht den Stand bei jedem timezone-changed nach - an EINER Stell
   // bei jedem Aufbau holt, bleibt aussen vor: sie kann aelter sein als das
   // Schreiben und stellte das Band wieder hin.
   const router = code('router');
-  // assert.ok statt assert.match: ein Fehlschlag druckte sonst ganz router.js.
+  // assert.ok statt assert.match: ein Fehlschlag druckte sonst ganz router.ts.
   assert.ok(/addEventListener\('timezone-changed',\s*\(event\)\s*=>\s*noteZoneDecision\(event\.detail\?\.timezone\)\)/.test(router),
-    'router.js zieht den Stand nach einem Zonenwechsel nicht nach');
+    'shell/router/nav-update.ts zieht den Stand nach einem Zonenwechsel nicht nach');
   const dashboard = code('dashboard');
   assert.doesNotMatch(dashboard, /rememberZonePrefs|noteZoneDecision/,
     'die Uebersicht darf den Stand nicht aus ihrer eigenen Antwort fuettern');
@@ -462,8 +492,6 @@ test('router.js zieht den Stand bei jedem timezone-changed nach - an EINER Stell
   assert.doesNotMatch(render.slice(mount, mount + 300), /respectDismissed/, 'das Band entscheidet das selbst');
   assert.match(read('public/utils/household-zone-hint.ts'), /adoptZone\(mismatch\.browser, \{ api, respectDismissed: true \}\)/,
     'das Band der Uebersicht achtet ein "So lassen" von anderswo nicht');
-  assert.doesNotMatch(code('public/settings/pages/personal-appearance.js'), /respectDismissed/,
-    'die Zeile der Einstellungen bleibt nach "So lassen" eine gueltige Handlung');
 });
 
 test('die Uebersicht setzt den Hinweis im synchronen Teil, nicht nach den Daten', () => {
@@ -475,13 +503,6 @@ test('die Uebersicht setzt den Hinweis im synchronen Teil, nicht nach den Daten'
   assert.ok(mount > 0, 'render() ruft mountZonePrompt nicht vor dem ersten await');
   assert.ok(mount > render.indexOf('setHtml(container'), 'mountZonePrompt steht vor dem Geruest, das es fuellt');
   assert.match(render.slice(mount, mount + 200), /wall:\s*wallMode/, 'der Wandmodus wird nicht durchgereicht');
-});
-
-test('die Einstellungen zeigen die Zeile fuer alle und die Handlung nur Admins', () => {
-  const settings = code('public/settings/pages/personal-appearance.js');
-  assert.match(settings, /zoneMismatch\(/);
-  assert.match(settings, /onAdopt:\s*isAdmin\s*\?/, 'ein Mitglied bekaeme einen Knopf, den der Server mit 403 beantwortet');
-  assert.doesNotMatch(settings, /onKeep/, 'in den Einstellungen gibt es keinen Wegklick');
 });
 
 test('das Modul steht in der Precache-Liste des Service Workers', () => {

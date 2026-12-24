@@ -1,0 +1,515 @@
+/* Part of budget.css, which lists the parts in cascade order. */
+@layer pages {
+/* --------------------------------------------------------
+ * Transaktions-Liste
+ * -------------------------------------------------------- */
+/* Die Haarlinie zwischen Kategoriebalken und Transaktionsliste ist mit der
+ * Zeilenlisten-Regel entfallen: beide Sektionen tragen jetzt ihre eigene Karte,
+ * die Trennung liegt in den Rändern statt in einer zusätzlichen Linie. */
+/* Die Sektion waechst mit ihrem Inhalt - sie ist kein Scrollfenster mehr (siehe
+ * `.budget-tab-panel--budget`). Das Lesemass steht an der SEKTION, nicht an
+ * `.budget-list`: so fluchten Ueberschrift und Liste an derselben Kante. */
+.budget-list-section {
+  max-width: var(--page-measure, var(--layout-reading));
+}
+
+/* Der 3px-Akzentstreifen zwischen Kategoriebalken und Transaktionsliste ist mit
+ * dem HIG-Rollout entfallen (DESIGN.md: kein Akzentstreifen). Die Trennung
+ * trägt die Haarlinie von .budget-list-section darüber - sie stand ohnehin
+ * schon da und wurde vom Streifen nur verdeckt. */
+.budget-list-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-block: var(--space-3) var(--space-2);
+  flex-shrink: 0;
+}
+
+.budget-list-header__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-shrink: 0;
+}
+
+.budget-list-header__filter {
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+  margin-top: var(--space-0h);
+}
+
+.budget-list-header__title {
+  color: var(--color-text-primary);
+}
+
+/* Die Statuszeile der Darlehens-Sortierung ist dieselbe leise Zeile, nur als
+ * Knopf: ein Tipp oeffnet das Sortiermenue. Zielflaeche wie
+ * .section-title-link - volle Hoehe, ohne die Zeile hoeher zu machen. */
+.budget-loans__sort-note {
+  display: flex;
+  align-items: center;
+  min-height: var(--target-base);
+  margin-block: calc((var(--target-base) - 1lh) / -2);
+  margin-inline: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.budget-list-header__filter + .budget-loans__sort-note {
+  margin-top: calc((var(--target-base) - 1lh) / -2 + var(--space-0h));
+}
+
+.budget-loans__sort-note:hover {
+  color: var(--color-text-primary);
+}
+
+.budget-loans__sort-note:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* Gruppentitel zwischen den Karten (Geld-Sortierung mit beiden Richtungen):
+ * etwas Luft nach oben, ausser am Anfang der Liste. */
+.budget-loans__group:not(:first-child) {
+  margin-top: var(--space-3);
+}
+
+/* SUCHE IM HAUPTBUCH (Re-Critique 2026-09-27, C6). Das geteilte Feld
+ * (renderPageSearch, Aussehen aus page-search.css) steht im Kopf der Liste,
+ * zwischen Titel und Menue. Es ist keine Kopfsuche der Seite - der Budget-Kopf
+ * traegt Monat und Tabs, und die Suche gilt nur diesem Reiter -, aber es folgt
+ * derselben Regel: Breite und Lage aus page-search.css (`.section-toolbar`),
+ * unter 768px die Icon-Form (layout.css). Als eigene Zeile ueber der Liste kostete
+ * es mobil 56px: die erste Buchung stand bei 390x844 auf y=398 statt 342.
+ * Die Statuszeile darunter nennt die Trefferzahl; leer nimmt sie keinen Platz. */
+.budget-list-header__lead {
+  min-width: 0;
+}
+
+/* Klappt die Suche auf, nimmt sie die Zeile (layout.css, :focus-within) -
+ * der Titel gibt nach und endet mit Auslassung statt unter dem Feld. */
+.budget-list-header__lead > .budget-list-header__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.budget-list-search__status {
+  margin: 0;
+  padding-block-end: var(--space-2);
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+}
+
+.budget-list-search__status:empty {
+  display: none;
+}
+
+/* Kopf-Menue der Buchungsliste (listToolsMenu in budget.js). Die Groesse
+ * des Icon-Knopfs gehoert der Shell (.btn--icon); hier steht nur, dass er neben
+ * dem Titel nicht schrumpft. Die Eintraege sind das geteilte popover-menu. */
+.budget-list-tools {
+  flex-shrink: 0;
+}
+
+.budget-recur-mark {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: -0.15em;
+  color: var(--color-text-tertiary);
+}
+
+/* Ein Träger für die Transaktionszeilen (Zeilenlisten-Regel, tokens.css). Kein
+ * Scroller mehr: die Zeilen scrollen mit dem Panel, dem EINEN Scrollport des
+ * Tabs. `overflow: clip` haelt nur die Zeilenflaechen im Radius. */
+.budget-list {
+  overflow: clip;
+  background: var(--color-surface);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+/* Trennlinie am TRÄGER, nicht an der Zeile - dieselbe Form und derselbe Grund
+ * wie `.list-rows > * + *` (list-row.css): `> * + *` zieht keine Linie unter
+ * die letzte Zeile und bleibt gültig, wenn zwischen Träger und Zeile einmal ein
+ * Wrapper liegt. Der Träger heisst trotzdem nicht `.list-rows`: er traegt die
+ * Trägerform in ihrer vollständigen Fassung (`--radius-lg` plus `--shadow-sm`,
+ * wie `.row-carrier`). */
+.budget-list > * + * {
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+/* LANGE LISTEN RECHNEN NUR, WAS IN SICHT IST (Critique R21 S8; dieselbe Regel
+ * wie Kontakte und Rezepte, je Zeile): ein Monat mit vielen Buchungen haelt
+ * sonst jede Zeile im Stil- und Layoutlauf, auch die weit unter der Falz. Ihre
+ * Trennlinie ist ihr eigener Rand und bleibt, der Fokusring darf ueber die
+ * Kante. Seit R22 (D4) wie die Kontakte: erst ab Zeile 20, und der Platzhalter
+ * ist die Content-Box (45px, gemessen 390 und 1280px) - die 62px der ganzen
+ * Zeile lagen mit Polster und Rand als 79 statt 61 da. */
+@supports (content-visibility: auto) and (contain-intrinsic-size: auto none auto 1px) {
+  .budget-list > .list-row:nth-child(n+20),
+  .budget-ledger-section__rows > .list-row:nth-child(n+20) {
+    content-visibility: auto;
+    contain-intrinsic-size: auto none auto 45px;
+    overflow-clip-margin: var(--space-1);
+  }
+}
+
+/* GEPLANT UND GEBUCHT SIND ZWEI ABSCHNITTE (Entscheidung R17, E4).
+ *
+ * Im laufenden Monat standen die Zeilen mit einem Datum nach heute oben in der
+ * EINEN Liste - 11 von 23 in der Demo, die erste gebuchte Buchung bei y=878 von
+ * 800. Jetzt traegt jeder Abschnitt seinen Titel AUF DER BUEHNE und seinen
+ * eigenen Zeilentraeger; `#budget-list` ist dann nur noch die Huelle und gibt
+ * Flaeche, Schatten und Trennlinien an die Abschnitte ab (`:has()`, damit die
+ * Liste ohne geplante Zeile - vergangener Monat, Suche, Gruppierung - bleibt,
+ * was sie war). */
+.budget-list:has(> .budget-ledger-section) {
+  overflow: visible;
+  background: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* Ohne `:has()` vor `> * + *` (Critique R21 S8): ein Universalselektor
+ * hinter `:has()` machte die gemeinsame `:has()`-Invalidierung zum ganzen
+ * Teilbaum (Guard test:frontend-audit). In der Huelle stehen dann nur die
+ * Abschnitte - also beim Namen. */
+.budget-list > .budget-ledger-section + .budget-ledger-section {
+  border-top: 0;
+}
+
+.budget-ledger-section + .budget-ledger-section {
+  margin-top: var(--space-5);
+}
+
+.budget-ledger-section__title {
+  margin: 0 0 var(--space-2);
+}
+
+/* Die Zahl gehoert zum Titel, traegt aber nicht sein Gewicht: sie zaehlt, sie
+ * benennt nicht. */
+.budget-ledger-section__count {
+  color: var(--color-text-secondary);
+  font-weight: var(--font-weight-regular);
+}
+
+/* Dieselbe Traegerform wie `.budget-list` darueber. */
+.budget-ledger-section__rows {
+  overflow: clip;
+  background: var(--color-surface);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.budget-ledger-section__rows > * + * {
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+/* EINGEKLAPPT DIE NAECHSTEN DREI: was danach kommt, steht hinter dem Knopf am
+ * Fuss des Traegers. Aus dem Fluss per `display`, nicht per Hoehe - eine
+ * versteckte Zeile ist kein Tab-Stopp. */
+.budget-ledger-section--planned:not(.is-expanded) .budget-entry--more {
+  display: none;
+}
+
+/* Ein geplanter Betrag ist noch keine Tatsache: er steht in der Sekundaerfarbe,
+ * auch eine Einnahme - Gruen bleibt dem, was eingegangen ist. Das Vorzeichen
+ * am Betrag sagt die Richtung weiter. */
+.budget-ledger-section--planned .budget-entry__amount {
+  color: var(--color-text-secondary);
+}
+
+.budget-planned-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--target-base);
+  padding: var(--space-2) var(--space-4);
+  border: 0;
+  background: none;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-medium);
+  text-align: start;
+  cursor: pointer;
+  transition: background-color var(--transition-fast);
+}
+
+.budget-planned-toggle:hover {
+  background-color: var(--color-surface-hover);
+}
+
+.budget-planned-toggle__icon {
+  flex: 0 0 auto;
+  transition: transform var(--transition-fast);
+}
+
+.budget-planned-toggle[aria-expanded="true"] .budget-planned-toggle__icon {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .budget-planned-toggle,
+  .budget-planned-toggle__icon {
+    transition: none;
+  }
+}
+
+/* Das Budget-Panel ist der Scrollport der Uebersicht und gehoert wie --loans
+ * in die Gruppe der duennen Modul-Scrollbars. */
+.budget-loans__list,
+.budget-tab-panel--loans,
+.budget-tab-panel--budget {
+  scrollbar-width: thin;
+  scrollbar-color: var(--module-accent) transparent;
+}
+
+.budget-loans__list::-webkit-scrollbar,
+.budget-tab-panel--loans::-webkit-scrollbar,
+.budget-tab-panel--budget::-webkit-scrollbar {
+  width: 10px;
+}
+
+.budget-loans__list::-webkit-scrollbar-track,
+.budget-tab-panel--loans::-webkit-scrollbar-track,
+.budget-tab-panel--budget::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.budget-loans__list::-webkit-scrollbar-thumb,
+.budget-tab-panel--loans::-webkit-scrollbar-thumb,
+.budget-tab-panel--budget::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--module-accent) var(--tint-hint), transparent);
+  border: 3px solid transparent;
+  border-radius: var(--radius-full);
+  background-clip: padding-box;
+}
+
+/* DIE BUCHUNGSZEILE IST EINE `.list-row` - hier steht nur noch die Abweichung.
+ *
+ * Sie war die sechste eigene Schreibweise derselben Sache: Anzeige,
+ * Ausrichtung, Gap, Cursor, Übergang, Hover, Fokusring und die Hairline über
+ * den `+`-Kombinator standen hier zeichengleich neben `.list-row`
+ * (list-row.css), das Einkauf, Vorrat und Rezepte längst tragen. Was die Kopie
+ * gekostet hat, ist messbar: `padding: var(--space-4)` gegen die 8px/12px der
+ * geteilten Zeile, also 16px Höhe und 8px Textspalte in JEDER Zeile - und die
+ * Textspalte war der Engpass, an dem die Metazeile umbrach.
+ *
+ * ZWEI ECHTE ABWEICHUNGEN BLEIBEN, und beide haben einen Grund:
+ *
+ * 1. (Bis R19 brach der TITEL hier nie um - eine eigene, vierte Titelregel.
+ *    Seit der Critique vom 2026-10-16 gilt auch hier die eine Titelregel aus
+ *    typography.css: hoechstens zwei Zeilen, dann Ellipse. Die Betraege
+ *    stehen in ihrer eigenen Spalte und bleiben auf ihrer Rasterlinie.)
+ * 2. Der BETRAG steht rechts vom Text und links von der Bedienzone. Das ist
+ *    eine dritte Spalte, die keine andere Zeile der App hat.
+ *
+ * Der Punkt-Indikator bleibt ebenfalls, obwohl der Betrag dieselbe Farbe trägt:
+ * er ist die einzige Stelle, an der eine ERWARTETE Buchung (#637) sich vom
+ * Bestand unterscheidet, ohne dass der Betrag dafür seine Farbe verliert.
+ */
+.budget-entry {
+  cursor: pointer;
+}
+
+/* DER HOVER DER BUCHUNG SCHALTET, ER BLENDET NICHT (R22). Beim Mausrad-
+ * Scrollen wandert jede Zeile unter dem Zeiger durch Hover hinein und wieder
+ * heraus, und die 150-ms-Blende der Zeile (list-row.css) liess dabei laufend
+ * zwei Zeilen zugleich neu malen: 1280er Journal 11-22 von 300 Frames ueber
+ * 33 ms, ohne die Blende 0 (gleiche Laufart, Zeiger ueber der Liste). Der
+ * Wechsel bleibt derselbe Ton, nur ohne Zwischenstufen; am Finger (kein
+ * Hover) gilt die Blende des Press-Bausteins unveraendert. */
+@media (hover: hover) {
+  .budget-entry.list-row {
+    transition: none;
+  }
+}
+
+.budget-entry:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset-inset);
+}
+
+.budget-entry__indicator {
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: var(--radius-full);
+  flex-shrink: 0;
+}
+
+/* DER PUNKT TRAEGT DIE FARBE DER KATEGORIE (R22, D9). Bis dahin sagte er das
+ * Vorzeichen, das der Betrag schon traegt (C1: Einnahmen gruen, Ausgaben grau);
+ * dieselbe Kategorie stand im Ring und in den Balken in ihrer Farbe und im
+ * Journal grau. Jetzt kommt die Farbe einer Ausgabe aus derselben Zuordnung
+ * (`--entry-color`, budget.js entryPaint); ohne Katalogkategorie bleibt der
+ * Punkt neutral. Einnahmen haben keine Serienfarbe und bleiben gruen. */
+.budget-entry__indicator--income   { background-color: var(--color-success); }
+.budget-entry__indicator--expenses { background-color: var(--entry-color, var(--color-text-tertiary)); }
+
+/* Schraffierte Serien (Tritanopie-Zweitkanal, budget-category-colors.js) tragen
+ * im 8px-Punkt keine Schraffur, sondern Ring und Kern - eine Form, die der
+ * hohle Ring einer kommenden Buchung (unten) nicht hat. Erwartet (Streifen)
+ * und kommend (hohler Ring) sagen ihren Zustand vor der Textur. */
+.budget-entry:not(.budget-entry--pending):not(.budget-entry--upcoming) .budget-entry__indicator--expenses[data-texture="hatch"] {
+  background: radial-gradient(closest-side, var(--entry-color) 50%, transparent 56%);
+  box-shadow: inset 0 0 0 var(--space-px) var(--entry-color);
+}
+
+/* Noch nicht passiert (Datum nach heute): der Punkt wird zum Ring - Form statt
+ * Farbe, der Betrag behaelt seinen Ton (#1230 fuer erwartete Buchungen). */
+.budget-entry--upcoming .budget-entry__indicator {
+  background-color: transparent;
+  box-shadow: inset 0 0 0 var(--space-0h) currentColor;
+}
+
+.budget-entry--upcoming .budget-entry__indicator--income   { color: var(--color-success); }
+.budget-entry--upcoming .budget-entry__indicator--expenses { color: var(--entry-color, var(--color-text-tertiary)); }
+
+/* Der Titel ist ein BUTTON (Tastatur-/SR-Zugang der Edit-Fläche; role=button
+ * auf der Zeile war axe nested-interactive, siehe budget.js). Optisch bleibt
+ * er die Textzeile - der Reset gilt nur dem Button-UA-Stylesheet. */
+button.budget-entry__title {
+  /* Anzeige und Kappung (hoechstens zwei Zeilen) aus der Titelregel. */
+  width: 100%;
+  background: none;
+  border: 0;
+  /* Trefffläche auf --target-base heben, ohne das Layout zu bewegen: das
+   * Padding vergrößert die Box, der negative Margin gibt den Platz zurück.
+   * NICHT der ::before-Musterfall aus tokens.css - der Titel trägt für die
+   * Ellipsis `overflow: hidden`, und das clippt ein eigenes, über die Box
+   * hinausragendes Pseudo-Element; die Sonde tastete dann zu Recht nur 24px.
+   * Die größere Box überlappt die Meta-Zeile darunter, und das darf sie: ein
+   * Klick dort öffnet über die Zeilen-Delegation dasselbe Edit-Modal, und
+   * die row-actions liegen rechts außerhalb der Button-Box.
+   *
+   * UND SIE LIEGT OBEN (Critique 2026-09-25). Die Meta-Zeile steht im Baum
+   * spaeter und malte sich ueber das untere Polster: getroffen wurde der
+   * Titel nur auf 34-35px der 44px-Box. `z-index` hebt ihn ueber die Zeile;
+   * das einzige Bedienelement darin, der Zustaendigen-Chip, steht eine Stufe
+   * hoeher und bleibt treffbar. */
+  position: relative;
+  z-index: 1;
+  padding: calc((var(--target-base) - 1lh) / 2) 0;
+  margin-block: calc((var(--target-base) - 1lh) / -2);
+  /* KEIN `font: inherit` HIER: reset.css nimmt dem Knopf die UA-Schrift schon,
+   * und die Kurzschrift haette mit (0,1,1) das Gewicht des Zeilentitels
+   * (`.list-row__name`, typography.css) mit zurueckgesetzt - die Buchung stand
+   * als einzige Zeile der App auf 16/400 (Critique 2026-10-05, R16). */
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+/* EINE Zeile, und sie bricht nicht um.
+ *
+ * Gemessen bei 390x844 mit dem Demo-Haushalt: 156px Textspalte, vier Angaben
+ * (Datum, Kategorie, Unterkategorie, Konto) und kein `nowrap` - die Metazeile
+ * lief über fünf bis acht visuelle Zeilen, die Buchungszeile stand zwischen
+ * 119 und 180px. Der Umbruch war der Höhentreiber, nicht die Polsterung.
+ *
+ * `.list-row__meta` trägt `overflow-wrap: break-word`, weil ein Artikelname
+ * dort umbrechen DARF. Hier nicht: was nicht passt, wird gekappt, und was
+ * zuerst gekappt wird, steht hinten. */
+.budget-entry__meta {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* HOECHSTENS ZWEI ZEILEN STATT EINER (Re-Critique 2026-10-17, A4). Die eine
+ * Zeile kappte bei 390 fuenf Kategorien um 6-22px ("Freizeit und Unterhal…"),
+ * bei 320 sechzehn - also genau die Achse, nach der das Diagramm darueber
+ * aufteilt. Die Hoehe begrenzt jetzt die zweite Zeile, nicht die erste: was
+ * nicht in eine passt, bricht einmal um und wird erst danach gekappt. Die fuenf
+ * bis acht Zeilen von damals kommen nicht zurueck. */
+@supports (-webkit-line-clamp: 2) {
+  .budget-entry:not(.budget-entry--loan) .budget-entry__meta {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    white-space: normal;
+  }
+}
+
+/* EINE RATENZEILE KAPPT IHRE RATE NICHT (R19): sie traegt nur Datum und
+ * "Rate 10 von 312" - beides ist die Auskunft, nichts davon darf hinten
+ * wegfallen. Die Zeile bricht zwischen den beiden Angaben um (die Rate ist
+ * in sich unumbrechbar, budget.js renderLoanPaymentEntry). */
+.budget-entry--loan .budget-entry__meta {
+  white-space: normal;
+  /* R20: Datum und Rate als zwei Stuecke einer umbrechenden Zeile. Der Abstand
+   * zwischen ihnen ist die Breite des Trenners, der links vor der Rate steht
+   * (`.budget-entry__sep`). Bricht die Rate um, steht er links ausserhalb der
+   * Zeile, und `overflow: hidden` oben schneidet ihn ab - kein "·" am Ende
+   * der ersten Zeile mehr (Re-Critique 2026-10-17). */
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-4);
+}
+
+.budget-entry__installment {
+  white-space: nowrap;
+}
+
+.budget-entry--loan .budget-entry__installment {
+  position: relative;
+}
+
+.budget-entry__sep {
+  position: absolute;
+  inset-inline-end: 100%;
+  inline-size: var(--space-4);
+  text-align: center;
+}
+
+/* Raten jenseits der letzten sechs (renderLoanTransactions): gerendert, aber
+ * aus dem Fluss, bis "Alle anzeigen" sie holt - wie "Geplant" oben. */
+.budget-loan-transactions:not(.is-expanded) .budget-entry--more {
+  display: none;
+}
+
+/* DAS KONTO IST EINE FRAGE DER BREITE, NICHT DES GERÄTS - deshalb der
+ * Container (`budget-page` an #budget-body) und nicht der Viewport.
+ *
+ * GEMESSEN bei 390px, de, Demo-Haushalt: der Textspalte bleiben 164px.
+ * „16.08. · Einkäufe und Kleidung" belegt davon schon mehr, als da ist; mit
+ * „ · Gemeinsames Girokonto" dahinter wird die KATEGORIE zur gekappten Angabe,
+ * und die ist die Achse, nach der das Balkendiagramm über der Liste den Monat
+ * aufteilt. Ab 480px Containerbreite stehen beide.
+ *
+ * Wer nach Konto sucht statt danach zu blicken, hat den Weg unabhängig davon:
+ * der Konto-Filter im Listenkopf setzt die ganze Liste auf ein Konto. */
+.budget-entry__account {
+  display: none;
+}
+
+@container budget-page (min-width: 480px) {
+  .budget-entry__account {
+    display: inline-flex;
+  }
+}
+
+.budget-entry__amount {
+  font-size: var(--text-base);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.budget-entry__amount--income   { color: var(--color-success); }
+.budget-entry__amount--expenses { color: var(--color-text-primary); }
+
+/* Zeilen-Aktionen (Bearbeiten/Löschen) nutzen die geteilte .row-action-
+ * Grammatik aus layout.css (Audit F1) — immer sichtbar (auch Desktop), 48px
+ * Touch-Fläche, Löschen als row-action--danger. */
+
+}

@@ -5,7 +5,7 @@ import type { Markup } from '/utils/lit-draw.ts';
 import { todayKey } from '/shared/date.ts';
 import { createPageFab } from '/utils/fab.ts';
 import { mountLoadError } from '/utils/empty-state.ts';
-import { wireScrollFade } from '/utils/ux.js';
+import { wireScrollFade } from '/utils/scroll-fade.ts';
 import { wireTablist } from '/utils/tablist.ts';
 import { attachSegmentIndicator } from '/utils/segment-indicator.ts';
 import { scheduleViewFromPath, scheduleRouteForView } from '/utils/schedule-tabs.ts';
@@ -172,7 +172,9 @@ export async function render(container: HTMLElement, { user, signal }: { user?: 
   try {
     await load();
   } catch (error) {
-    if (scheduleMod.root !== container) return;
+    // Left while it waited: the router empties this page only with the swap, so an error drawn
+    // now would stand under the address of the next one until that has loaded.
+    if (scheduleMod.root !== container || signal?.aborted) return;
     scheduleMod.loadFailed = true;
     const shownView = scheduleViewFromPath(window.location?.pathname ?? '') ?? scheduleMod.activeView;
     draw(container, html`<div class="schedule-page app-page app-page--full" data-composition="full">
@@ -265,7 +267,7 @@ export async function render(container: HTMLElement, { user, signal }: { user?: 
 
 /**
  * S-10: Soft-Navigation zwischen Schedule-Tabs (vom Router aufgerufen, wenn
- * dieses Modul bereits gerendert ist - siehe router.js' SCHEDULE_PAGE_ROUTES).
+ * dieses Modul bereits gerendert ist - siehe shell/router/routes.ts' SCHEDULE_PAGE_ROUTES).
  * Tauscht nur `.schedule-body` aus (ueber activateView(), dieselbe Funktion
  * wie ein Tab-Klick), kein Full-Reload. Rueckgabe false erzwingt volles
  * Rendern (hier nur, wenn der Container bereits verschwunden ist).
@@ -282,7 +284,7 @@ export async function update({ path }: { path?: string } = {}) {
     await activateView(nextView);
     // Den Stand des neuen Reiters hat renderPage() in dessen eigenem Port
     // gesetzt (oben, die Uebersicht auf der laufenden Stunde) - der Router
-    // fasst den Seitenport nicht noch einmal an (utils/router-navigate.js).
+    // fasst den Seitenport nicht noch einmal an (utils/router-navigate.ts).
     return 'own-scroll';
   }
   return true;

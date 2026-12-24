@@ -2,7 +2,7 @@
  * Test: Detail-/Vorschauansicht für Termine und Aufgaben
  *
  * Deckt ab:
- *  - detail-view.js exportiert openDetailView und baut DOM ohne innerHTML
+ *  - detail-view.ts exportiert openDetailView und baut DOM ohne innerHTML
  *  - Präsentationsweiche: Popover nur bei Breakpoint UND Anker
  *  - modal.js trägt die drei Bausteine des Pane-Wechsels (initialFocus,
  *    refreshDirtySnapshot, mountFooter) - ohne sie bricht der Wechsel in der
@@ -17,10 +17,10 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile, readdir } from 'node:fs/promises';
-import { readFileSync } from 'node:fs';
+import { readdir } from 'node:fs/promises';
 import { isPrecachedSource } from './dist-build.js';
-import { pageSourceFiles, overviewBuildSource, pageSource } from './page-files.js';
+import { pageSourceFiles, overviewBuildSource, pageSource, componentSource } from './page-files.js';
+import { readFile, readFileSync } from './read-source.js';
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 
@@ -35,14 +35,14 @@ const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
  */
 const reLiteral = (s) => s.replace(/[.*+?^${}()|[\]\\-]/g, (ch) => `\\${ch}`);
 
-const detailJs   = () => read('public/components/detail-view.js');
+const detailJs   = async () => componentSource('detail-view');
 const detailCss  = () => read('public/styles/detail-view.css');
-const modalJs    = () => read('public/components/modal.js');
+const modalPart  = (/** @type {string} */ name) => read(`public/components/modal/${name}.ts`);
 // Since phase 4, B3 the focus helpers live here; modal.js re-exports them.
 const dialogFocusTs = () => read('public/components/dialog-focus.ts');
 const calendarJs = async () => pageSource('calendar');
 const tasksJs    = () => pageSource('tasks');
-const taskDetailJs = () => read('public/components/task-detail.js');
+const taskDetailJs = async () => componentSource('task-detail');
 const dashboardJs  = () => overviewBuildSource();
 const contactsJs = () => pageSource('contacts');
 const rruleJs    = () => read('public/rrule-ui.ts');
@@ -64,7 +64,7 @@ const REMOVED_KEYS = { calendar: ['popupEdit'], tasks: ['swipeEdit'] };
 // Komponente
 // --------------------------------------------------------
 
-test('detail-view.js exportiert die öffentliche API', async () => {
+test('detail-view.ts exportiert die öffentliche API', async () => {
   const src = await detailJs();
   assert.match(src, /export function openDetailView\(/, 'openDetailView muss exportiert sein');
   assert.match(src, /export function closeDetailView\(/, 'closeDetailView muss exportiert sein');
@@ -115,8 +115,9 @@ test('das nachgeladene Formular bekommt seine Lucide-Icons (#1141)', async () =>
 });
 
 test('„Abbrechen" wirkt auch in einem nachträglich gebauten Formular (#738)', async () => {
-  const src = await modalJs();
-  const open = src.slice(src.indexOf('export function openModal'), src.indexOf('export async function closeModal'));
+  const src = await modalPart('dialog');
+  const open = src.slice(src.indexOf('export function openModal'), src.indexOf('function _handleOf('));
+  assert.ok(open.startsWith('export function openModal'));
 
   // Der Anlassfall: Das Bearbeiten-Formular entsteht erst beim Klick auf
   // „Bearbeiten" (switchToForm → edit.mount, siehe Test oben). Wer die
@@ -265,22 +266,23 @@ test('die Detailansicht öffnet ohne Autofokus', async () => {
 // --------------------------------------------------------
 
 test('modal.js exportiert die Bausteine des Pane-Wechsels', async () => {
-  const src = await modalJs();
-  assert.match(src, /export function refreshDirtySnapshot\(/);
-  assert.match(src, /export function mountFooter\(/);
-  assert.match(src, /^export \{[^}]*\bfocusFirstField,[^}]*\} from '\/components\/dialog-focus\.ts';/m, 'modal.js reicht focusFirstField weiter');
+  assert.match(await modalPart('dirty'), /export function refreshDirtySnapshot\(/);
+  assert.match(await modalPart('footer'), /export function mountFooter\(/);
+  const door = await modalPart('index');
+  for (const name of ['refreshDirtySnapshot', 'mountFooter', 'updateHeaderAction']) assert.match(door, new RegExp(`^export \\{[^}]*\\b${name}\\b`, 'm'), name);
+  assert.match(door, /^export \{[^}]*\bfocusFirstField,[^}]*\} from '\/components\/dialog-focus\.ts';/m, 'modal.js reicht focusFirstField weiter');
   assert.match(await dialogFocusTs(), /export function focusFirstField\(/);
-  assert.match(src, /export function updateHeaderAction\(/);
+  assert.match(await modalPart('footer'), /export function updateHeaderAction\(/);
 });
 
 test('initialFocus ist rückwärtskompatibel voreingestellt', async () => {
-  const src = await modalJs();
+  const src = await modalPart('dialog');
   assert.match(
     src,
     /initialFocus\s*=\s*'first-field'/,
     "Default bleibt 'first-field', damit bestehende Modals unverändert öffnen",
   );
-  assert.match(src, /if \(initialFocus === 'none'\) return;/, "'none' unterdrückt den Autofokus");
+  assert.match(await modalPart('focus-trap'), /if \(initialFocus === 'none'\) return;/, "'none' unterdrückt den Autofokus");
 });
 
 test('nach dem Wechsel entscheidet die Zeigerfähigkeit über den Fokus', async () => {
@@ -291,7 +293,7 @@ test('nach dem Wechsel entscheidet die Zeigerfähigkeit über den Fokus', async 
 });
 
 test('mountFooter räumt eine bereits gehobene Fußzeile weg', async () => {
-  const src = await modalJs();
+  const src = await modalPart('footer');
   const fn = src.slice(src.indexOf('export function mountFooter'), src.indexOf('export function updateHeaderAction'));
   assert.match(fn, /modal-panel__footer/, 'sucht die Fußzeile im Body');
   assert.match(fn, /setAttribute\('form'/, 'verankert Submit-Buttons am Formular (#543)');
@@ -316,7 +318,7 @@ test('jeder Weg zu einem Termin führt in die Detailansicht', async () => {
   // Seit R22-F auch ueber der Uebersicht (openEventById ruft denselben Einstieg).
   assert.match(src, /async function openEventDetail\(ev: CalendarEventDetail, anchor: HTMLElement \| null = null, \{ pane = null, formReady: formReadyExtra = null \}: \{[^}]*\} = \{\}\)/, 'ein einziger Einstieg');
   assert.match(src, /await openEventDetail\(ev, anchor, \{ formReady: away\?\.ready \}\);/, 'auch der Termin ueber der Uebersicht');
-  assert.match(src, /import \{ openDetailView.*\} from '\/components\/detail-view\.js'/);
+  assert.match(src, /import \{ openDetailView.*\} from '\/components\/detail-view\.ts'/);
 
   // Kein Aufrufpfad darf an der Detailansicht vorbei ins Formular führen; der
   // Anlege-Pfad und der Popover-Rückfall sind die benannten Ausnahmen.
@@ -583,7 +585,7 @@ test('der Rueckgaengig-Streifen blendet JEDE Darstellung der Aufgabe aus (#918)'
 });
 
 test('wer die Aufgabe von aussen oeffnet, bekommt ihr Blatt (#918)', async () => {
-  // DER ROUTER HAELT GENAU EIN SEITEN-BLATT (loadPageStyle in router.js). Auf
+  // DER ROUTER HAELT GENAU EIN SEITEN-BLATT (loadPageStyle in shell/router/page-style.ts). Auf
   // der Uebersicht ist das dashboard.css, im Kalender calendar.css - tasks.css
   // ist dort NICHT geladen, und von dort kommt das Aussehen der Leseansicht
   // UND des Formulars. Gemessen ohne dieses Blatt: ein Etikett mit
@@ -721,7 +723,7 @@ test('R18: der Kopf der Leseansicht - Unterzeile mit Farbpunkt, Kennzahlen, Pers
   for (const k of ['document', 'HTMLElement']) saved[k] = Object.getOwnPropertyDescriptor(globalThis, k);
   Object.assign(globalThis, { document: { createElement: (tag) => new El(tag) }, HTMLElement: El });
   try {
-    const { detailHeadEl } = await import('../public/components/detail-view.js');
+    const { detailHeadEl } = await import('../public/components/detail-view.ts');
     assert.equal(detailHeadEl(undefined), null);
     assert.equal(detailHeadEl({ dot: '#00668F', subtitle: '  ', people: [], facts: [''] }), null, 'ohne einen Teil entsteht kein Kopf - auch kein Punkt allein');
 
@@ -985,7 +987,7 @@ test('die Detailansicht ist in der Shell eingebunden', async () => {
 
 test('Komponente und Stil liegen im Precache', () => {
   // Seit dem Build: gelesen am Artefakt (dist/sw.js + Chunk-Karte), nicht an einer Hand-Liste.
-  assert.ok(isPrecachedSource('/components/detail-view.js'), 'sonst fehlt sie offline');
+  assert.ok(isPrecachedSource('/components/detail-view.ts'), 'sonst fehlt sie offline');
   assert.ok(isPrecachedSource('/styles/detail-view.css'));
 });
 
@@ -1044,7 +1046,7 @@ test('die abgelösten Schlüssel sind überall entfernt', async () => {
  * ein Klick, der den Ablauf des Browsers nachgeht (Capture am Dokument, dann
  * das Ziel, dann Bubbling zurueck zum Dokument), und ein Seiten-Handler am
  * Ziel, der mitzaehlt. Der Loader leitet nur i18n und modal.js auf Stubs um;
- * detail-view.js und overlay-history.js laufen wie im Browser.
+ * detail-view.ts und overlay-history.js laufen wie im Browser.
  */
 test('Klick neben das Popover schliesst es und loest darunter nichts aus', async () => {
   const { register } = await import('node:module');
@@ -1152,7 +1154,7 @@ test('Klick neben das Popover schliesst es und loest darunter nichts aus', async
   });
 
   try {
-    const { openDetailView } = await import('../public/components/detail-view.js');
+    const { openDetailView } = await import('../public/components/detail-view.ts');
 
     // Die leere Wochenspalte: ihr Klick-Handler legt einen Termin an.
     const column = new FakeEl('div');
@@ -1209,7 +1211,7 @@ test('Klick neben das Popover schliesst es und loest darunter nichts aus', async
 // 45px je Feld (565px fuer zwoelf Zeilen). Die Info-Listen-Form stellt Label
 // und Wert einer Textzeile schmal in EINE Zeile (371px); opt-in je Leseansicht.
 test('R19: schmal stehen Label und Wert einer Textzeile in einer Zeile, wo die Ansicht es waehlt', async () => {
-  const dv = await read('public/components/detail-view.js');
+  const dv = componentSource('detail-view');
   const css = await read('public/styles/detail-view.css');
   const inv = pageSource('inventory');
   assert.match(dv, /function detailBodyEl\(\{ accentColor, head, sections = \[\], rowLayout = 'stacked' \}\)/);
@@ -1230,7 +1232,7 @@ test('R19: schmal stehen Label und Wert einer Textzeile in einer Zeile, wo die A
 // "Zurueck" faellt dann weg; und der Countdown liegt ausgeschaltet hinter
 // "Weitere Einstellungen" wie Wiederholung und Erinnerung.
 test('R19: im Formular einer Leseansicht fuehrt Abbrechen zurueck, der Kopf traegt kein zweites Zurueck', async () => {
-  const dv = await read('public/components/detail-view.js');
+  const dv = componentSource('detail-view');
   const form = dv.slice(dv.indexOf('async function switchToForm('), dv.indexOf('function switchToDetail('));
   assert.match(form, /state\.formCancel = state\.formFooter\?\.querySelector\('\[data-action="close-modal"\]'\) \?\? null;/);
   assert.match(form, /state\.formCancel\?\.addEventListener\('click', \(event\) => \{[\s\S]*?event\.stopImmediatePropagation\(\);\s*switchToDetail\(panel, opts, state\);[\s\S]*?\}, \{ capture: true \}\);/,
@@ -1285,7 +1287,7 @@ test('R19: Bearbeiten ist ueberall der eine Primaerknopf am Ende des Fusses', as
   // Reihe - Loeschen tritt zu Starten und Archivieren ins Mehr-Menue (dort
   // weiter destruktiv gefaerbt), Bearbeiten steht als Stift vor dem vollen
   // Erledigen (Ulas 2026-10-16).
-  const task = readFileSync(new URL('../public/components/task-detail.js', import.meta.url), 'utf8');
+  const task = componentSource('task-detail');
   // Seit R22 (D17) steht auch „Wer hat erledigt?" im Menue, als erster Eintrag.
   // Seit #2705 steht „Faelligkeit entfernen" (CLEAR_DUE_BUTTON_ID) im selben Menue.
   assert.match(task, /const overflowIds = \[DOER_BUTTON_ID, 'task-detail-start', CLEAR_DUE_BUTTON_ID, 'task-detail-archive', 'task-detail-delete'\];/);
@@ -1350,12 +1352,12 @@ test('Kontakt-Website und Rezept-URL laufen durch externalHref', async () => {
  * verspraeche eine Bedienung, die es nicht gibt. Tab fuehrt in die Knoepfe,
  * die ihren Ring tragen. */
 test('R24 S13: das Detail-Popover traegt als Fokusziel keinen Ring - Mahlzeit wie Termin', async () => {
-  const { readFileSync } = await import('node:fs');
+  const { readFileSync } = await import('./read-source.js');
   const { eachRule } = await import('./css-rules.js');
   const rules = [...eachRule(readFileSync(new URL('../public/styles/detail-view.css', import.meta.url), 'utf8'))];
   const quiet = rules.find((r) => !r.at.length && r.selector.trim() === '.detail-popover:focus');
   assert.ok(quiet, 'Regel fehlt - nach einem Mausklick stand ein violetter Ring um die ganze Karte');
   assert.match(quiet.body, /outline:\s*none/);
-  const js = readFileSync(new URL('../public/components/detail-view.js', import.meta.url), 'utf8');
+  const js = componentSource('detail-view');
   assert.match(js, /popover\.tabIndex = -1;/, 'die Regel gilt nur dem Behaelter als Fokusziel');
 });

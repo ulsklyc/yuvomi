@@ -50,7 +50,7 @@ export function pathId(req: any, name = 'id') {
 
 // #1909: die Faelle, die ein Nutzer beim Speichern, Zuruecksetzen oder Loeschen
 // eines Termins erreicht, tragen einen `reason`; die App sagt dazu ihren Satz
-// (utils/friendly-error.js, pages/calendar.js). `error` bleibt englisch fuer
+// (utils/friendly-error.ts, pages/calendar.js). `error` bleibt englisch fuer
 // API-Clients und Logs.
 export function sendEventGone(res: any) {
   return res.status(404).json({ error: 'Event not found.', code: 404, reason: 'calendar_event_not_found' });

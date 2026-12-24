@@ -5,7 +5,7 @@
  * Ausführen: node test-calendar.js
  */
 
-import { readFileSync, readdirSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { openSchemaDb } from './helpers/schema-db.js';
 import { eachRule } from './css-rules.js';
 import { installMiniDom } from './mini-dom.js';
@@ -665,6 +665,7 @@ test('Icon-Regel: kein Baustein ruft das Icon an eventGlyphsHtml() vorbei', () =
 // nextOccurrence: INTERVAL-Korrektheit mit BYDAY
 // --------------------------------------------------------
 import { nextOccurrence, nextOccurrenceAfter, seriesStartFor, matchesRRuleByday } from '../server/services/recurrence.js';
+import { readFileSync } from './read-source.js';
 
 test('nextOccurrence: WEEKLY BYDAY=MO,TU,WE,TH,FR INTERVAL=2 — kein täglicher Übergang', () => {
   const rule = 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;INTERVAL=2';
@@ -2890,7 +2891,7 @@ test('R24 E5: renderWeekView reicht die Baender an den Termin weiter, der sie be
     calendarHelpers.renderWeekView(/** @type {HTMLElement} */ (/** @type {unknown} */ (container)));
     const block = (id) => container.html.match(new RegExp(`class="week-event" data-id="${id}"[\\s\\S]*?style="([^"]*)"`))?.[1] ?? '';
     assert(/--band-lanes:2;/.test(block(901)), `09:00 liegt in beiden Schichten: ${block(901)}`);
-    assert(/left:calc\(var\(--band-inset\)/.test(block(901)), `und beginnt hinter den Baendern: ${block(901)}`);
+    assert(/inset-inline-start:calc\(var\(--band-inset\)/.test(block(901)), `und beginnt hinter den Baendern: ${block(901)}`);
     assert(!/--band-lanes/.test(block(902)) && /width:calc\(100% - 4px\)/.test(block(902)),
       `15:00 beruehrt keine Schicht und behaelt die volle Spalte: ${block(902)}`);
   });
@@ -3158,7 +3159,7 @@ function weekColumnHtml(html, dayStr) {
   return html.slice(from, next === -1 ? undefined : next);
 }
 
-const TIMED_BLOCK_RE = /class="(week|day)-event[^"]*" data-id="(\d+)"\s+style="top:([^;]+);height:([^;]+);left:([^;]+);width:([^;"]+);/g;
+const TIMED_BLOCK_RE = /class="(week|day)-event[^"]*" data-id="(\d+)"\s+style="top:([^;]+);height:([^;]+);inset-inline-start:([^;]+);width:([^;"]+);/g;
 
 function timedBlocks(html) {
   return [...html.matchAll(TIMED_BLOCK_RE)].map((m) => ({
@@ -3690,7 +3691,7 @@ function fakeAgendaContainer() {
   // Seit R10 (L5) steht die Agenda in Liste + Detail: `.calendar-agenda-split`
   // gibt es im Textstub nicht, der Baustein haengt sich dann nicht ein.
   // Seit R23 S11 setzt die Agenda ihre Tage IN die Liste (`#agenda-view`,
-  // utils/row-fill.js): der Stub haengt sie an denselben Text.
+  // utils/row-fill.ts): der Stub haengt sie an denselben Text.
   const list = { ...fakeDomElement(), insertAdjacentHTML: (pos, chunk) => container.insertAdjacentHTML(pos, chunk), isConnected: false };
   return {
     ...container,
@@ -4417,7 +4418,7 @@ test('Stundenleiste: volle Stunden, im 12-Stunden-Format ohne „:00"', () => {
   assert(calendarHelpers.compactHourLabel('08.00') === '08.00', 'die Locale-Schreibweise (id) bleibt unveraendert');
   // Und die Stundenleiste benutzt sie - in Woche UND Tag.
   const src = calendarSource();
-  // Die Achse baut das geteilte Zeitraster (utils/time-grid.js) aus genau dieser Beschriftung.
+  // Die Achse baut das geteilte Zeitraster (utils/time-grid.ts) aus genau dieser Beschriftung.
   const uses = src.match(/timeGridHoursHtml\(hourGutterLabel\)/g) ?? [];
   assert(uses.length === 2, `Woche und Tag muessen hourGutterLabel verwenden, gefunden: ${uses.length}`);
 });
@@ -5178,9 +5179,9 @@ test('Termin-Dialog: die Sichtbarkeitswarnung klappt ihren Abschnitt auf', () =>
  * ein Seiten-Blatt - im Dialog standen sieben Hinweise in 16px Primaertinte,
  * und `.form-help` (Anhang) hatte nirgends eine Regel. Geprueft wird das
  * gerenderte Markup gegen die Blaetter, die auf /calendar wirklich geladen
- * sind: index.html, calendar.css und reminders.css (router.js laedt es fuer
+ * sind: index.html, calendar.css und reminders.css (shell/router/offline.ts laedt es fuer
  * jede angemeldete Sitzung) und document-attach.css, das der Dialog selbst
- * nachlaedt (utils/component-style.js).
+ * nachlaedt (utils/component-style.ts).
  */
 test('Termin-Dialog: jede Klasse im Markup hat eine Regel in einem Blatt, das /calendar laedt', () => {
   const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
@@ -5223,7 +5224,7 @@ test('Termin-Dialog: jede Klasse im Markup hat eine Regel in einem Blatt, das /c
 // „Städtereise" 13.-15.10. stand im Monat als drei gleiche Chips und in der
 // Woche als drei Chips a 128px; der Screenreader hoerte dreimal „Ganztaegig".
 // Jetzt: EIN Band je Wochenzeile, gepackt in Spuren (packLanes aus
-// utils/week-strip.js, dieselbe Packung wie die Uebersichtskachel), mit
+// utils/week-strip.ts, dieselbe Packung wie die Uebersichtskachel), mit
 // offenem Ende, wo der Termin ueber die Zeile hinauslaeuft.
 // --------------------------------------------------------
 const { packLanes } = await import('../public/utils/week-strip.ts');
@@ -6053,7 +6054,7 @@ test('Filter am Desktop: verankertes Popover ohne Abdunkeln statt Blatt (A2 P2-7
   assert(pop.getAttribute('role') === 'dialog' && pop.getAttribute('aria-labelledby'), 'ein benannter Dialog');
   assert(/data-filter-sheet-reset/.test(pop.html), 'das Zuruecksetzen reist mit');
   assert(/calendar\.filters|>Filter</.test(pop.html), 'der Titel steht im Popover');
-  // Das GETEILTE Popover (utils/filter-sheet.js, layout.css `.filter-popover`):
+  // Das GETEILTE Popover (utils/filter-sheet.ts, layout.css `.filter-popover`):
   // seine Form haelt test:mobile-chrome, hier nur, dass der Kalender es nutzt.
   assert(pop.className === 'filter-popover', 'das geteilte Popover, keine Kalender-Kopie');
   assert(![...eachRule(calendarCss)].some((r) => r.selector.includes('.cal-filters-popover')), 'keine zweite Popover-Form in calendar.css');
@@ -6123,7 +6124,7 @@ test('D1: der Ansichtswahl-Knopf nennt die aktive Ansicht in Worten, sein Zeiche
 
 test('Zeitraum-Kopf (R17 Z1): der Filterknopf traegt den geteilten Zaehler und nennt ihn', () => {
   const two = buttonTag(calendarHelpers.toolbarHtml({ filterCount: 2 }), 'cal-filters');
-  assert(/\bpage-filter-btn\b/.test(two.tag), 'derselbe Baustein wie jeder Filterknopf (utils/filter-sheet.js)');
+  assert(/\bpage-filter-btn\b/.test(two.tag), 'derselbe Baustein wie jeder Filterknopf (utils/filter-sheet.ts)');
   assert(/\bpage-filter-btn--active\b/.test(two.tag), 'aktiv, sobald ein Filter etwas wegnimmt');
   const badge = two.whole.match(/<span class="page-filter-btn__count"([^>]*)>([^<]*)<\/span>/);
   assert(badge, 'die Zahl steht als Badge am Knopf');
@@ -6673,7 +6674,7 @@ test('Seitenleiste: Kalender und Personen sind dieselben Bausteine und Zustaende
 // Chip-Zeile, "Als Naechstes" lag unter der Falz (Scroll 1123/831 bei
 // 1600x900). Und der Mini-Monat zeigte heute in Azur, das Raster in Violett.
 await test('Re-Kritik: Personen-Chips ohne geteilten Nachnamen; heute ist im Mini-Monat und im Raster dieselbe Farbe', async () => {
-  const echt = await import('../public/components/user-multi-select.js');
+  const echt = await import('../public/components/user-multi-select.ts');
   const vorherSurname = globalThis.__sharedSurname;
   globalThis.__sharedSurname = echt.sharedSurname;
   const st = calendarHelpers.state;
@@ -7391,7 +7392,7 @@ test('R21 S7: die kompakte Kopfzeile faltet Suche und Verwalten, die offene Such
  * blieb ein Feld. Gemessen 1280 mit nachgestelltem Browser ohne `:has()`
  * (Regeln mit `:has()` entfernt, `@supports not selector(:has(*))` aktiv):
  * 70x40 Feld -> 40x40 Lupe. Die Rueckfallform liest den Stand "Begriff steht"
- * aus der Klasse `is-filled`, die utils/page-search.js nachhaelt. */
+ * aus der Klasse `is-filled`, die utils/page-search.ts nachhaelt. */
 await test('R22-F: die kompakte Kalendersuche wird auch ohne :has() zur Lupe', async () => {
   const fallback = [...eachRule(calendarCss)].filter((r) => r.at.some((a) => /^@supports not selector\(:has\(\*\)\)/.test(a.trim())));
   const icon = fallback.find((r) => /label\.page-search:not\(:focus-within\):not\(\.is-filled\)$/.test(r.selector.trim())
@@ -7486,7 +7487,7 @@ test('R23: die Folgeaktion einer Detailzeile passt am Telefon neben ihren Wert',
 
 // R23 S11 (optimize): der Wechsel in die Agenda hielt das alte Bild 205 ms
 // (1440, 4x CPU) - 31 Tage Markup fuer ein Bild, das fuenf zeigt. Die Tage
-// ausser Sicht kommen in Happen (utils/row-fill.js), ihr Platzhalter hat
+// ausser Sicht kommen in Happen (utils/row-fill.ts), ihr Platzhalter hat
 // dieselbe Schaetzhoehe wie `content-visibility`. Ein Neuzeichnen IN der
 // Agenda und ein Sprungziel (`?open=`) zeichnen ganz.
 test('R23: die Agenda zeichnet beim Wechsel erst die Tage im Bild, der Platzhalter misst wie content-visibility', () => {

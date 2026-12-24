@@ -13,9 +13,9 @@
  */
 import { setPermissions, clearPermissions } from '../public/permissions.ts';
 import { renderMarkdownLight } from '../public/utils/html.ts';
-import { installGlobals, settle, stage, PlainEvent } from './overview-harness/stage.js';
+import { installGlobals, settle, stage, PlainEvent, orCleanUp } from './overview-harness/stage.js';
 
-// category-manager.js (aus dem Kategorie-Dialog) erbt beim Laden von HTMLElement.
+// category-manager.ts (aus dem Kategorie-Dialog) erbt beim Laden von HTMLElement.
 globalThis.HTMLElement = globalThis.HTMLElement ?? /** @type {any} */ (class {});
 globalThis.customElements = globalThis.customElements ?? /** @type {any} */ ({ define() {}, get() {} });
 
@@ -126,14 +126,33 @@ export async function renderNotes({
     __renderMarkdownLight: renderMarkdownLight,
     Event: PlainEvent,
   });
-  setPermissions({ admin: false, modules: { notes: access }, widgets: {}, capabilities });
+  const controller = new AbortController();
+  /** @type {Promise<unknown>} */
+  let drawing = Promise.resolve();
   const page = await import('../public/pages/notes/index.ts');
   const state = page.__test.state;
-  state.filterCategoryIds = [...filterCategoryIds];
-  const controller = new AbortController();
-  const drawing = page.render(/** @type {any} */ (container), { user: { id: ME, role: 'member' }, signal: controller.signal });
-  if (!held) await drawing;
-  await settle(40);
+  const restore = async () => {
+    release();
+    await drawing.catch(() => {});
+    for (const undo of undos.splice(0)) await undo.commit({ keepalive: false });
+    controller.abort();
+    state.notes = [];
+    state.categories = [];
+    state.filterCategoryIds = [];
+    state.filterCreator = '';
+    state.filterQuery = '';
+    state.canManageHousehold = false;
+    clearPermissions();
+    restoreHooks();
+    s.restore();
+  };
+  await orCleanUp(restore, async () => {
+    setPermissions({ admin: false, modules: { notes: access }, widgets: {}, capabilities });
+    state.filterCategoryIds = [...filterCategoryIds];
+    drawing = page.render(/** @type {any} */ (container), { user: { id: ME, role: 'member' }, signal: controller.signal });
+    if (!held) await drawing;
+    await settle(40);
+  });
   return {
     container, doc: s.doc, asked, bodies, opened, undos, answers, refusals, faded, state, notes: page.__test, signal: controller.signal,
     /** Laesst die mit `holdLoad` zurueckgehaltene Liste kommen und wartet, bis die Seite gezeichnet hat. */
@@ -167,21 +186,7 @@ export async function renderNotes({
       await settle(20);
       return { panel, config };
     },
-    async restore() {
-      release();
-      await drawing.catch(() => {});
-      for (const undo of undos.splice(0)) await undo.commit({ keepalive: false });
-      controller.abort();
-      state.notes = [];
-      state.categories = [];
-      state.filterCategoryIds = [];
-      state.filterCreator = '';
-      state.filterQuery = '';
-      state.canManageHousehold = false;
-      clearPermissions();
-      restoreHooks();
-      s.restore();
-    },
+    restore,
   };
 }
 

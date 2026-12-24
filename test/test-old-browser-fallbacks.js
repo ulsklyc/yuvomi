@@ -83,13 +83,17 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { posix } from 'node:path';
-import { eachRule } from './css-rules.js';
+import { eachRule, literalEnd, stripComments } from './css-rules.js';
 import { moduleSpecifiers, withoutHtmlComments } from './source-text.js';
 import { formatUnit, pickLocale } from '../public/i18n.js';
 import { appSources } from './app-sources.js';
 import { routerSource } from './page-files.js';
+import { packageFiles } from '../scripts/build/vite-plugins.ts';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { readFileSync } from './read-source.js';
+import { isStylePart } from '../scripts/build/css-parts.ts';
 
 const REPO = new URL('../', import.meta.url);
 const PUBLIC = new URL('../public/', import.meta.url);
@@ -230,7 +234,7 @@ const isException = (file, finding) => EXCEPTIONS.some((ex) => ex.file === file
 function appStylesheets() {
   return readdirSync(PUBLIC, { recursive: true })
     .map((entry) => String(entry).split('\\').join('/'))
-    .filter((entry) => entry.endsWith('.css') && !entry.startsWith('vendor/'))
+    .filter((entry) => entry.endsWith('.css') && !entry.startsWith('vendor/') && !isStylePart(entry))
     .sort()
     .map((entry) => `public/${entry}`);
 }
@@ -490,7 +494,7 @@ test('die installierte App rechnet ihre Hoehe passend zur Statusleiste (#2417, #
  *
  * Der Leser ist `moduleSpecifiers()` aus source-text.js - derselbe, mit dem
  * test-sw-precache.js den Modulgraph liest. Dort kannte eine eigene Kopie nur
- * einfache Anfuehrungszeichen und sah documents-storage.js als importfrei.
+ * einfache Anfuehrungszeichen und sah documents-storage.ts als importfrei.
  * HTML-Kommentare schneidet `withoutHtmlComments()` von dort; ein Kommentar,
  * der nicht geschlossen wird, gilt wie im Browser bis zum Dateiende.
  */
@@ -505,10 +509,43 @@ function scriptEntries(html) {
   }));
 }
 
+const { dependencies, devDependencies } = JSON.parse(read('package.json'));
+const DEPENDENCIES = { ...dependencies, ...devDependencies };
+
+/**
+ * Die Datei eines Pakets, die der Build fuer einen nackten Specifier nimmt: der
+ * `exports`-Eintrag des Pakets fuer den Browser, ohne die Entwicklungsfassung.
+ * `null` fuer alles, was package.json nicht nennt (gebuendelter Fremdcode steht
+ * dort unter devDependencies) oder das
+ * Paket nicht freigibt - das bleibt ein unaufgeloester Rest.
+ * @param {string} spec
+ * @returns {string | null}
+ */
+function packageFile(spec) {
+  const [, name, sub] = spec.match(/^((?:@[^/]+\/)?[^/]+)(?:\/(.+))?$/) ?? [];
+  if (!name || !Object.hasOwn(DEPENDENCIES, name)) return null;
+  const entry = JSON.parse(read(`node_modules/${name}/package.json`)).exports?.[sub ? `./${sub}` : '.'];
+  const target = typeof entry === 'string' ? entry : entry?.browser?.default ?? entry?.default;
+  return typeof target === 'string' ? posix.join('/node_modules', name, target) : null;
+}
+
+/** Was der Build aus einem Paket kopiert (das Icon-Buendel), liegt nicht unter public/. */
+const PACKAGE_FILES = packageFiles(fileURLToPath(REPO));
+/**
+ * Wo ein Pfad des Startgraphen auf der Platte liegt: unter public/ oder in einem Paket.
+ * @param {string} path
+ */
+const startupUrl = (path) => {
+  const packageFile = PACKAGE_FILES.get(path.slice(1));
+  return packageFile ? pathToFileURL(packageFile) : new URL(path.replace(/^\//, ''), path.startsWith('/node_modules/') ? REPO : PUBLIC);
+};
+
 /**
  * Was vor dem ersten Bild laeuft: jedes Skript aus index.html (klassisch und als
  * Modul) und transitiv alles, was die Module statisch importieren. modulepreload
- * zaehlt nicht - es laedt, fuehrt aber nichts aus.
+ * zaehlt nicht - es laedt, fuehrt aber nichts aus. Fremdcode aus einem Paket
+ * gehoert dazu (lit-html, seit der Datepicker damit zeichnet): er laeuft auf
+ * demselben alten Browser.
  */
 function startupFiles() {
   const entries = scriptEntries(read('public/index.html'));
@@ -522,14 +559,12 @@ function startupFiles() {
   }
   while (queue.length) {
     const current = queue.shift();
-    const file = new URL(current.replace(/^\//, ''), PUBLIC);
+    const file = startupUrl(current);
     if (!existsSync(file)) { unresolved.push(`${current} existiert nicht`); continue; }
     for (const spec of staticImports(readFileSync(file, 'utf8'))) {
-      if (!spec.startsWith('/') && !spec.startsWith('.')) {
-        unresolved.push(`${current}: nackter Specifier '${spec}'`);
-        continue;
-      }
-      const dep = spec.startsWith('/') ? spec : posix.resolve(posix.dirname(current), spec);
+      const bare = !spec.startsWith('/') && !spec.startsWith('.');
+      const dep = bare ? packageFile(spec) : posix.resolve(posix.dirname(current), spec);
+      if (!dep) { unresolved.push(`${current}: nackter Specifier '${spec}'`); continue; }
       if (files.has(dep)) continue;
       files.set(dep, current);
       queue.push(dep);
@@ -730,7 +765,7 @@ function startupSources() {
   const sources = [...files].map(([path, via]) => ({
     path,
     via,
-    source: readFileSync(new URL(path.replace(/^\//, ''), PUBLIC), 'utf8'),
+    source: readFileSync(startupUrl(path), 'utf8'),
   }));
   return { files, unresolved, sources };
 }
@@ -740,7 +775,8 @@ test('der Startpfad ruft keine API, die neuer ist als die Mindestversion (#1276,
   assert.deepEqual(unresolved, [], 'Der Startpfad liess sich nicht vollstaendig aufloesen');
   // Reichweiten-Nachweis an den Dateien, um die es geht: der Router, der den
   // Start fuehrt, und i18n.js, in dem der Fehler von #1276 stand.
-  for (const must of ['/router.js', '/i18n.js', '/api.js', '/theme-init.js', '/lang-init.js']) {
+  // Dazu das Paket, mit dem der Datepicker der Shell zeichnet.
+  for (const must of ['/router.ts', '/i18n.js', '/i18n.ts', '/api.js', '/api.ts', '/theme-init.js', '/lang-init.js', '/node_modules/lit-html/lit-html.js']) {
     assert.ok(files.has(must), `Reichweiten-Nachweis: ${must} fehlt im Startpfad - greift der Leser noch?`);
   }
 
@@ -762,6 +798,20 @@ test('der Startpfad ruft keine API, die neuer ist als die Mindestversion (#1276,
   const stale = STARTUP_EXCEPTIONS.filter((ex) => !matchedExceptions.has(ex));
   assert.deepEqual(stale.map((ex) => `${ex.path}: ${ex.api}`), [],
     'Diese Ausnahme trifft keinen Aufruf mehr - aus STARTUP_EXCEPTIONS streichen');
+});
+
+test('ein Paket im Startpfad traegt keine Syntax, die neuer ist als die Mindestversion', () => {
+  // Teil 3 liest nur public/. Den Lookbehind senkt auch der Build nicht.
+  const packages = startupSources().sources.filter(({ path }) => path.startsWith('/node_modules/'));
+  assert.ok(packages.length >= 1, 'Reichweiten-Nachweis: kein Paket im Startpfad gelesen');
+  assert.deepEqual(packages.flatMap(({ path, source }) => syntaxHits(source).map((hit) => `${path}: ${hit.rule.syntax}`)), []);
+});
+
+test('Leser: ein nackter Specifier fuehrt zur Browserfassung des Pakets, ein fremder nirgendwohin', () => {
+  assert.equal(packageFile('lit-html'), '/node_modules/lit-html/lit-html.js');
+  assert.equal(packageFile('lit-html/directives/repeat.js'), '/node_modules/lit-html/directives/repeat.js');
+  assert.equal(packageFile('lit-html/nirgends.js'), null, 'nicht im exports-Eintrag');
+  assert.equal(packageFile('left-pad'), null, 'nicht in package.json');
 });
 
 test('die Ausnahmen des Startpfads haben ihren Anlass noch', () => {
@@ -870,7 +920,7 @@ test('jeder Eintrag der Syntax-Verbotsliste ist neuer als die dokumentierte Mind
 test('kein Modul der App traegt Syntax, die neuer ist als die Mindestversion (#1369)', () => {
   const files = appScripts();
   // Reichweiten-Nachweis: Start, Seiten, Einstellungen und der Service Worker.
-  for (const must of ['public/router.js', 'public/pages/tasks/index.ts', 'public/pages/calendar/index.ts', 'public/pages/dashboard/index.ts', 'public/settings/shell/index.ts', 'public/sw.js']) {
+  for (const must of ['public/router.ts', 'public/pages/tasks/index.ts', 'public/pages/calendar/index.ts', 'public/pages/dashboard/index.ts', 'public/settings/shell/index.ts', 'public/sw.js']) {
     assert.ok(files.includes(must), `Reichweiten-Nachweis: ${must} fehlt in der Dateiliste`);
   }
   assert.ok(files.length >= 150, `Reichweiten-Nachweis: nur ${files.length} Skripte gefunden`);
@@ -1169,7 +1219,7 @@ test('keine Regel setzt display an einem Popover ausserhalb von :popover-open (#
  * (5b) Der Popover-Polyfill (Phase 1a E, Entscheidung Ulas 09.11.2026)
  *
  * Wo die API fehlt (Chrome 105-113, Firefox 115-124, Safari 15.4-16), laedt
- * der Router `@oddbird/popover-polyfill` (utils/popover-support.js). Zwei
+ * der Router `@oddbird/popover-polyfill` (utils/popover-support.ts). Zwei
  * Zusagen:
  *   1. Der Polyfill kommt NUR per dynamischem Import hinter der Probe - nie
  *      statisch, sonst laedt ihn jeder Browser (und Vite legte ihn in den
@@ -1260,16 +1310,187 @@ function polyfillTwins(css) {
 /** @typedef {{ value: string, layer: string }} TwinValue */
 
 /**
- * Die Schichten in der Reihenfolge von tokens.css, unten zuerst; die Basisebene
- * ohne Schicht steht ganz oben - eine ungeschichtete Regel schlaegt jede
- * benannte Schicht (im echten Bestand verbietet sie test:layer-boundary).
+ * Das Ziel einer @import-Anweisung (ohne Kommentar, Leerraum normalisiert). Mit `layer(...)`,
+ * `supports(...)` oder einer Medienangabe hinge die Schichtfolge am Kontext: das liest er nicht.
+ * @param {string} stmt
  */
-const LAYER_ORDER = [...(/^@layer\s+([^;{]+);/m.exec(read('public/styles/tokens.css'))?.[1] ?? '')
-  .split(',').map((name) => name.trim()), ''];
-/** Der Rang einer Schicht; ein Name, den tokens.css nicht deklariert, ist ein Fehler, kein stiller Rang -1. */
+function importTarget(stmt) {
+  const m = /^@import\s+(?:url\(\s*(?:"([^"]*)"|'([^']*)'|([^)\s]+))\s*\)|"([^"]*)"|'([^']*)')$/i.exec(stmt);
+  if (!m) throw new Error(`Schichtfolge: nur "@import url(...);" ohne Zusatz ist lesbar, nicht "${stmt}"`);
+  return (m[1] ?? m[2] ?? m[3] ?? m[4] ?? m[5] ?? '').trim();
+}
+
+/**
+ * Loest ein @import-Ziel relativ zum importierenden Blatt auf. Externe URLs,
+ * data:-URIs und Pfade ausserhalb von public/ liefern null.
+ * @param {string} fromFile
+ * @param {string} target
+ * @returns {string | null}
+ */
+function resolveImportPath(fromFile, target) {
+  if (/^(?:https?:|data:|\/\/)/i.test(target)) return null;
+  const clean = target.split(/[?#]/)[0];
+  if (!clean) return null;
+  const resolved = clean.startsWith('/')
+    ? posix.normalize(`public/${clean.slice(1)}`)
+    : posix.normalize(posix.join(posix.dirname(fromFile), clean));
+  return resolved.startsWith('public/') ? resolved : null;
+}
+
+/**
+ * Sammelt @layer-Deklarationen (Anweisungen und erste Bloecke) sowie @import-Regeln
+ * eines Blatts in Quellreihenfolge. Kommentare, Strings und url(...) zaehlen nicht;
+ * verschachtelte @layer-Regeln innerhalb einer Schicht sind Unter-Schichten und
+ * fuehren keine neue Schicht auf oberster Ebene ein.
+ *
+ * Was er falsch einordnen wuerde, wirft: `@layer` unter @media/@supports/... (zaehlt im Browser
+ * nur, wenn die Bedingung gilt) und ein `@import` hinter einem Block (verwirft der Browser).
+ * @param {string} css
+ * @returns {Array<{ kind: 'layer', name: string } | { kind: 'import', target: string }>}
+ */
+function scanLayerEvents(css) {
+  const src = stripComments(css);
+  /** @type {Array<{ kind: 'layer', name: string } | { kind: 'import', target: string }>} */
+  const events = [];
+  /** @type {boolean[]} */
+  const blockIsLayer = [];
+  let layerDepth = 0;
+  let index = 0;
+  let start = 0;
+  let blockSeen = false;
+  const unconditional = (/** @type {string} */ rule) => {
+    if (layerDepth === 0 && blockIsLayer.length) throw new Error(`Schichtfolge: "${rule}" steht unter einer Bedingung`);
+  };
+
+  while (index < src.length) {
+    const literal = literalEnd(src, index);
+    if (literal > index) {
+      index = literal;
+      continue;
+    }
+
+    const ch = src[index];
+    if (ch === ';') {
+      const stmt = src.slice(start, index).trim().replace(/\s+/g, ' ');
+      if (/^@import\b/i.test(stmt)) {
+        if (blockSeen) throw new Error(`Schichtfolge: "${stmt}" steht hinter oder in einem Block`);
+        events.push({ kind: 'import', target: importTarget(stmt) });
+      } else if (layerDepth === 0) {
+        if (/^@layer\s+/i.test(stmt)) {
+          unconditional(stmt);
+          for (const raw of stmt.slice(6).split(',')) {
+            const top = raw.trim().split('.')[0].trim();
+            if (top) events.push({ kind: 'layer', name: top });
+          }
+        }
+      }
+      index += 1;
+      start = index;
+      continue;
+    }
+
+    if (ch === '}') {
+      if (blockIsLayer.pop()) layerDepth -= 1;
+      index += 1;
+      start = index;
+      continue;
+    }
+
+    if (ch !== '{') {
+      index += 1;
+      continue;
+    }
+
+    blockSeen = true;
+    const preamble = src.slice(start, index).trim().replace(/\s+/g, ' ');
+    if (/^@layer\b/i.test(preamble)) {
+      unconditional(preamble);
+      const name = preamble.slice(6).trim();
+      if (layerDepth === 0 && name) {
+        const top = name.split('.')[0].trim();
+        if (top) events.push({ kind: 'layer', name: top });
+      }
+      blockIsLayer.push(true);
+      layerDepth += 1;
+      index += 1;
+      start = index;
+      continue;
+    }
+    if (/^@(?:media|supports|container|scope|starting-style)\b/i.test(preamble)) {
+      blockIsLayer.push(false);
+      index += 1;
+      start = index;
+      continue;
+    }
+
+    let depth = 1;
+    let end = index + 1;
+    while (end < src.length && depth > 0) {
+      const skip = literalEnd(src, end);
+      if (skip > end) {
+        end = skip;
+        continue;
+      }
+      if (src[end] === '{') depth += 1;
+      else if (src[end] === '}') depth -= 1;
+      end += 1;
+    }
+    index = end;
+    start = index;
+  }
+
+  return events;
+}
+
+/**
+ * Die Schichten in der Reihenfolge der geladenen Stylesheets (CSS Cascade 5),
+ * unten zuerst: jedes `@layer a, b;` und jeder erste `@layer x {`-Block in
+ * Quellreihenfolge (mit `@import` an Ort und Stelle). Doppelte Namen behalten
+ * ihre erste Position. Die Basisebene ohne Schicht steht ganz oben - eine
+ * ungeschichtete Regel schlaegt jede benannte Schicht (im echten Bestand
+ * verbietet sie test:layer-boundary).
+ * @param {string[]} files
+ * @param {(file: string) => string} readSheet
+ * @returns {string[]}
+ */
+function layerOrderFromSheets(files, readSheet) {
+  /** @type {string[]} */
+  const order = [];
+  /** @type {Set<string>} */
+  const seenLayers = new Set();
+  /** @type {Set<string>} */
+  const visited = new Set();
+
+  const addLayer = (/** @type {string} */ name) => {
+    if (!name || seenLayers.has(name)) return;
+    seenLayers.add(name);
+    order.push(name);
+  };
+
+  const visit = (/** @type {string} */ file) => {
+    if (visited.has(file)) return;
+    visited.add(file);
+    for (const event of scanLayerEvents(readSheet(file))) {
+      if (event.kind === 'layer') {
+        addLayer(event.name);
+        continue;
+      }
+      const next = resolveImportPath(file, event.target);
+      if (next) visit(next);
+    }
+  };
+
+  for (const file of files) visit(file);
+  order.push('');
+  return order;
+}
+
+const loadedStylesheets = () => [...new Set([...indexStylesheets(), ...appStylesheets()])];
+const LAYER_ORDER = layerOrderFromSheets(loadedStylesheets(), read);
+/** Der Rang einer Schicht; ein unbekannter Name ist ein Fehler, kein stiller Rang -1. */
 const layerRank = (/** @type {string} */ layer) => {
   const rank = LAYER_ORDER.indexOf(layer.split('.')[0]);
-  if (rank < 0) throw new Error(`@layer ${layer} steht nicht in der Schichtfolge von tokens.css (${LAYER_ORDER.join(', ')})`);
+  if (rank < 0) throw new Error(`@layer ${layer} steht nicht in der berechneten Schichtfolge (${LAYER_ORDER.join(', ')})`);
   return rank;
 };
 
@@ -1299,6 +1520,93 @@ function missingTwins(open, twins) {
   }
   return missing.sort();
 }
+
+test('Leser: Schichtfolge aus @layer-Anweisungen, Bloecken, @import und Kommentaren (erfundene Faelle)', () => {
+  /** @param {Record<string, string>} map */
+  const readerOf = (map) => (/** @type {string} */ file) => {
+    if (!(file in map)) throw new Error(`unerwarteter Dateizugriff: ${file}`);
+    return map[file];
+  };
+  const order = (/** @type {string[]} */ files, /** @type {Record<string, string>} */ map) => (
+    layerOrderFromSheets(files, readerOf(map))
+  );
+
+  // Mehrere @layer-Anweisungen; doppelte Namen behalten ihre erste Position.
+  assert.deepEqual(
+    order(['public/styles/tokens.css'], {
+      'public/styles/tokens.css': [
+        '@layer first, second;',
+        '@layer second, third, first;',
+        '@layer fourth.sub, third.other;',
+      ].join('\n'),
+    }),
+    ['first', 'second', 'third', 'fourth', ''],
+  );
+
+  // @layer-Block vor der Anweisung und in einem anderen geladenen Blatt;
+  // verschachtelte Unter-Schichten zaehlen nicht.
+  assert.deepEqual(
+    order(['public/styles/early.css', 'public/styles/tokens.css', 'public/styles/late.css'], {
+      'public/styles/early.css': '@layer extra { .a { color: red; } }',
+      'public/styles/tokens.css': [
+        '@layer pre { @layer nested { .b { color: blue; } } }',
+        '@layer base, pre, components;',
+        '@layer { .anon { color: green; } }',
+      ].join('\n'),
+      'public/styles/late.css': '@layer pages { .d { color: black; } }',
+    }),
+    ['extra', 'pre', 'base', 'components', 'pages', ''],
+  );
+
+  // @import wirkt an seiner Stelle, zyklisch und doppelt bricht ab.
+  assert.deepEqual(
+    order(['public/styles/tokens.css', 'public/styles/app.css'], {
+      'public/styles/tokens.css': '@import url("/styles/imported.css");\n@layer after-import;',
+      'public/styles/imported.css': '@import "./deep.css";\n@layer mid { .m { color: red; } }',
+      'public/styles/deep.css': '@import "/styles/tokens.css";\n@layer deep;',
+      'public/styles/app.css': [
+        '@import url("https://example.com/ignored.css");',
+        '@layer tail;',
+      ].join('\n'),
+    }),
+    ['deep', 'mid', 'after-import', 'tail', ''],
+  );
+
+  // Block-Kommentare, /* in einem Block-Kommentar und Strings mit falschem @layer-Text zaehlen nicht.
+  assert.deepEqual(
+    order(['public/styles/tokens.css'], {
+      'public/styles/tokens.css': [
+        '/* @layer fake, also-fake; */',
+        '/*',
+        '  @layer multi-line { .x { color: red; } }',
+        '*/',
+        '/* outer /* @layer inside-open; */',
+        '.a { content: "@layer in-string;"; }',
+        '.b { content: "/*"; }',
+        '@layer real;',
+        '.c { content: "*/"; }',
+      ].join('\n'),
+    }),
+    ['real', ''],
+  );
+
+  // Was von Bedingung, Kontext oder Platz abhaengt, wirft, statt eine falsche Folge zu nennen.
+  for (const [css, message] of /** @type {Array<[string, RegExp]>} */ ([
+    ['@media not all { @layer pages; }', /unter einer Bedingung/],
+    ['@supports (zz: 1) { @layer pages { .a { color: red; } } }', /unter einer Bedingung/],
+    ['@import url("/styles/x.css") layer(ext);', /ohne Zusatz/],
+    ['@import url("/styles/x.css") layer;', /ohne Zusatz/],
+    ['@import url("/styles/x.css") print;', /ohne Zusatz/],
+    ['@layer first { } @import url("/styles/x.css");', /hinter oder in einem Block/],
+    ['.a { color: red; } @import url("/styles/x.css");', /hinter oder in einem Block/],
+    ['@media print { @import url("/styles/x.css"); }', /hinter oder in einem Block/],
+  ])) {
+    assert.throws(() => order(['public/styles/a.css'], { 'public/styles/a.css': css, 'public/styles/x.css': '' }), message, css);
+  }
+  assert.deepEqual(order(['public/styles/a.css'], {
+    'public/styles/a.css': '@layer a { @media print { @layer sub { .a { color: red; } } } }',
+  }), ['a', ''], 'eine Bedingung in einer Schicht bleibt erlaubt');
+});
 
 test('Leser: Polyfill-Importe und Zwillinge des offenen Zustands (erfundene Faelle)', () => {
   assert.deepEqual(polyfillImports("import '@oddbird/popover-polyfill';"), { static: [POLYFILL], dynamic: [] });
@@ -1370,7 +1678,7 @@ test('der Popover-Polyfill laedt nur dynamisch und nur hinter der Probe', () => 
   const ready = router.indexOf('const popoverReady = ensurePopoverApi();');
   const awaited = router.indexOf('await popoverReady;');
   assert.ok(ready > 0 && awaited > ready && awaited < router.indexOf('navigate(location.pathname, false)', awaited),
-    'router.js setzt den Polyfill vor der ersten Navigation');
+    'router.ts setzt den Polyfill vor der ersten Navigation');
 });
 
 test('ensurePopoverApi() als Programm: laedt nur ohne die API, und ein Ladefehler haelt den Start nicht auf', async () => {
@@ -1416,6 +1724,10 @@ test('jede Regel des offenen Popovers hat ihren Zwilling fuer den Polyfill in re
     for (const [key, props] of own) open.set(key, new Map([...(open.get(key) ?? []), ...props]));
     missing.push(...missingTwins(own, resetTwins).map((m) => `${file}: ${m}`));
   }
+  assert.deepEqual(LAYER_ORDER, [
+    'popover-polyfill', 'tokens', 'reset', 'base', 'layout', 'components',
+    'legacy', 'pages', 'utilities', 'extensions', '',
+  ], 'die berechnete Schichtfolge der echten Stylesheets entspricht der erwarteten Reihenfolge');
   for (const known of ['popover-menu', 'filter-popover', 'ydp-popover', 'documents-context-menu']) {
     assert.ok(open.has(`.${known}.\\:popover-open`), `Reichweite: keine Regel .${known}:popover-open gefunden`);
   }

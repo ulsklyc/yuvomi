@@ -29,9 +29,10 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import http from 'node:http';
 import { register } from 'node:module';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import Database from 'better-sqlite3-multiple-ciphers';
 import { parseHtml, select, splitTop, sheet, px } from './css-cascade.js';
+import { readFileSync } from './read-source.js';
 
 register('./test-browser-loader.mjs', import.meta.url);
 
@@ -1176,7 +1177,7 @@ const timelineDay = () => ({
   urgentTasks: /** @type {OverviewTask[]} */ (/** @type {Partial<OverviewTask>[]} */ ([{ id: 21, title: 'Stromrechnung', due_date: '2026-09-22', status: 'open', assigned_users: [] }])),
   users: TIMELINE_USERS,
 });
-const { sharedSurname: realSharedSurname } = await import("../public/components/user-multi-select.js");
+const { sharedSurname: realSharedSurname } = await import("../public/components/user-multi-select.ts");
 const timelineOf = (html) => (/<div class="today-timeline[\s\S]*?id="today-timeline-detail"/.exec(html) || [''])[0];
 
 test('Heute-Blatt: die Zeitleiste zeigt den ganzen Tag je Person, die Summe nennt ihn in einem Satz', inBrowser(THU_10_BERLIN, 'Europe/Berlin', () => {
@@ -1557,7 +1558,8 @@ test('Lauf 2, D2: die Fahne weicht der Jetzt-Pille aus und bleibt in der Achse -
   const firstHour = (/** @type {boolean} */ flagged) => {
     const [hour] = select(parseHtml(sheet), '.today-timeline__hour:not(.today-timeline__hour--sparse)');
     if (flagged) hour.classes.add('today-timeline__hour--flagged');
-    return overviewCss.value(hour, 'visibility');
+    // Breit: unter 1000px schweigt jede zweite Stunde ohnehin.
+    return overviewCss.value(hour, 'visibility', { env: { containers: { 'today-cockpit': 1200 } } });
   };
   assert.notEqual(firstHour(false), 'hidden', 'Vorbedingung: eine Stunde spricht');
   assert.equal(firstHour(true), 'hidden', 'die Stunde unter der Fahne schweigt');
@@ -2421,7 +2423,7 @@ test('D7: breit stehen Bloecke, Strich, Fahne, Stunden und Gitter auf derselben 
     assert.ok(!/tl-hours/.test(`${overviewCss.value(el, 'background-size') ?? ''} ${overviewCss.value(el, 'background-image') ?? ''}`), 'kein Hintergrund in gleichen Schritten');
   }
   const hourEls = select(drawn, '.today-timeline__hour');
-  assert.deepEqual(hourEls.filter((el) => overviewCss.value(el, 'visibility') === 'hidden').map((el) => Number(el.attrs.get('data-minute')) / 60), sparse,
+  assert.deepEqual(hourEls.filter((el) => overviewCss.value(el, 'visibility', { env: { containers: { 'today-cockpit': 1200 } } }) === 'hidden').map((el) => Number(el.attrs.get('data-minute')) / 60), sparse,
     'genau die duennen Stunden vor dem Knie schweigen');
 }));
 

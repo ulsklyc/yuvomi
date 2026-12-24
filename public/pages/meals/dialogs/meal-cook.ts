@@ -6,7 +6,7 @@
 import { html } from 'lit-html';
 import { swapFieldsKeepingDirtyBase } from '/components/modal.js';
 import { draw, foreign, type Markup } from '/utils/lit-draw.ts';
-import { renderUserMultiSelect, getSelectedUserIds, bindUserMultiSelect } from '/components/user-multi-select.js';
+import { renderUserMultiSelect, getSelectedUserIds, bindUserMultiSelect } from '/components/user-multi-select.ts';
 import { withChosenPeople } from '/utils/people-picker.ts';
 import { isSoloHousehold } from '/utils/household.ts';
 import { state } from '../state.ts';
@@ -27,7 +27,7 @@ const COOK_INPUT = 'meal_cook';
  * Speichern naehme ihn still heraus, obwohl der Server einen gespeicherten Koch
  * ausdruecklich weiter annimmt.
  *
- * IM SOLO-HAUSHALT VERBORGEN, NICHT ENTFERNT (utils/household.js): eine Reihe
+ * IM SOLO-HAUSHALT VERBORGEN, NICHT ENTFERNT (utils/household.ts): eine Reihe
  * aus der Nutzerin selbst und "Niemand" fragt nach etwas mit einer einzigen
  * Antwort. Das Feld bleibt im DOM und behaelt seinen Wert, der Absende-Pfad
  * liest es unveraendert - dieselbe Regel wie "Zugewiesen an" bei den Aufgaben.

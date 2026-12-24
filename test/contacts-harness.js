@@ -4,7 +4,7 @@
  *        Baum aus test/fake-dom.js, auf der Buehne aus test/overview-harness/stage.js
  *        (Globals, Timer, matchMedia nach Breite), mit der Netzschicht und den
  *        Haken des Loaders (test/test-browser-loader.mjs) und dem ECHTEN Baustein
- *        utils/master-detail.js. Gemessen wird in der Suite: was gezeichnet ist,
+ *        utils/master-detail.ts. Gemessen wird in der Suite: was gezeichnet ist,
  *        was ein Tipp oeffnet, was ein Speichern an den Server schickt.
  *
  * GRENZEN: Das Netz antwortet je Pfad aus `answers` (genauer Pfad zuerst, dann
@@ -23,7 +23,7 @@
  * registriert test/test-browser-loader.mjs selbst.
  */
 import { setPermissions, clearPermissions } from '../public/permissions.ts';
-import { installGlobals, settle, stage, PlainEvent } from './overview-harness/stage.js';
+import { installGlobals, settle, stage, PlainEvent, orCleanUp } from './overview-harness/stage.js';
 
 // Die Seite zieht Web Components mit, die zur Ladezeit von HTMLElement ableiten.
 globalThis.HTMLElement = globalThis.HTMLElement ?? /** @type {any} */ (class {});
@@ -39,7 +39,7 @@ globalThis.customElements = globalThis.customElements ?? /** @type {any} */ ({ d
 export const contactRow = (over = {}) => ({
   id: 42, name: 'Dr. Anna Weber', first_name: 'Anna', last_name: 'Weber', category: 'doctor',
   phone: '+49 231 4452210', email: 'praxis@example.org', address: null, notes: null,
-  birthday: null, birthday_id: null, family_user_id: null, has_photo: 0,
+  birthday: null, birthday_id: null, family_user_id: null, family_active: 0, has_photo: 0,
   phones: [], emails: [],
   ...over,
 });
@@ -172,7 +172,7 @@ export async function renderContacts({
     __apiStub: apiStub,
     __openModal: (/** @type {any} */ opts) => {
       opened.push(opts);
-      // Das Filterblatt (utils/filter-sheet.js) sucht sein Panel gleich nach dem Oeffnen.
+      // Das Filterblatt (utils/filter-sheet.ts) sucht sein Panel gleich nach dem Oeffnen.
       if (typeof opts?.content === 'string') {
         s.doc.querySelector('#shared-modal-overlay')?.remove();
         s.doc.body.insertAdjacentHTML('beforeend', `<div class="modal-overlay" id="shared-modal-overlay"><div class="modal-panel">${opts.content}</div></div>`);
@@ -187,14 +187,27 @@ export async function renderContacts({
   const yuvomi = (s.window.yuvomi ??= {});
   const savedToast = yuvomi.showToast;
   yuvomi.showToast = (/** @type {string} */ message, /** @type {string} */ type) => { toasts.push([message, type]); return true; };
-  setPermissions({ admin: false, modules: { contacts: access }, widgets: {}, capabilities: {} });
-  const page = await import('../public/pages/contacts/index.ts');
-  pageState = page.__test.state;
-  pageStart ??= { ...pageState, contacts: [], categories: [], selected: new Set() };
-  Object.assign(pageState, { ...pageStart, selected: new Set() }, preset);
   const controller = new AbortController();
-  const rendering = page.render(/** @type {any} */ (container), { signal: controller.signal });
-  await settle(40);
+  const restore = async () => {
+    for (const undo of undos.splice(0)) await undo.commit();
+    controller.abort();
+    if (pageState && pageStart) Object.assign(pageState, { ...pageStart, selected: new Set() });
+    if (savedToast === undefined) delete yuvomi.showToast;
+    else yuvomi.showToast = savedToast;
+    clearPermissions();
+    restoreHooks();
+    s.restore();
+  };
+  const { page, rendering } = await orCleanUp(restore, async () => {
+    setPermissions({ admin: false, modules: { contacts: access }, widgets: {}, capabilities: {} });
+    const page = await import('../public/pages/contacts/index.ts');
+    pageState = page.__test.state;
+    pageStart ??= { ...pageState, contacts: [], categories: [], selected: new Set() };
+    Object.assign(pageState, { ...pageStart, selected: new Set() }, preset);
+    const rendering = page.render(/** @type {any} */ (container), { signal: controller.signal });
+    await settle(40);
+    return { page, rendering };
+  });
   return {
     container, doc: s.doc, asked, bodies, opened, sheets, fieldErrors, toasts, faded, stage: s, state: pageState,
     rendering, contacts: page.__test,
@@ -235,16 +248,7 @@ export async function renderContacts({
       await settle(20);
       return { panel, config };
     },
-    async restore() {
-      for (const undo of undos.splice(0)) await undo.commit();
-      controller.abort();
-      if (pageState && pageStart) Object.assign(pageState, { ...pageStart, selected: new Set() });
-      if (savedToast === undefined) delete yuvomi.showToast;
-      else yuvomi.showToast = savedToast;
-      clearPermissions();
-      restoreHooks();
-      s.restore();
-    },
+    restore,
   };
 }
 

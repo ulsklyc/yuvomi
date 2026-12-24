@@ -20,14 +20,14 @@ import { option } from './form-values.ts';
 import { SHIFT_COLOR_FALLBACK } from './presets.ts';
 import type { ShiftType, SchedulePattern, SchedulePerson, ScheduleOverride, ScheduleExtra } from './types.ts';
 
-// Vorlauf-Auswahl (Presets, eigene Eingabe): utils/schedule-reminder-offset.js,
-// geteilt mit dem Einstellungsblatt des Moduls (settings/pages/personal-schedule.js).
+// Vorlauf-Auswahl (Presets, eigene Eingabe): utils/schedule-reminder-offset.ts,
+// geteilt mit dem Einstellungsblatt des Moduls (settings/pages/personal-schedule.ts).
 
 // Ein eigener Vorlauf je Extra, unabhaengig vom haushaltweiten Feld unten -
 // eine Bereitschaft will vielleicht einen laengeren Vorlauf als die eigene
 // regulaere Schicht (server/services/schedule-reminders.js#syncExtraRemindersForUser).
 // Gleiches Umschalter-plus-Auswahl-Muster wie der eigene Vorlauf im Modulblatt
-// (settings/pages/personal-schedule.js),
+// (settings/pages/personal-schedule.ts),
 // damit sich beide Stellen gleich bedienen, auch wenn diese hier in einem
 // Formular statt einer Karte lebt.
 export function reminderOffsetField(selectedMinutes: number | null | undefined): Markup {
@@ -124,7 +124,7 @@ export function formField(label: string, control: FieldControl, className = '', 
   return html`<div class="form-field ${className}">${labelEl}${drawn}</div>`;
 }
 
-// Die Farbe ist der geteilte Waehler (utils/color-picker.js, Critique R24
+// Die Farbe ist der geteilte Waehler (utils/color-picker.ts, Critique R24
 // E6): eine radiogroup, also eine Gruppe mit sichtbarem Namen statt eines
 // `<label for>` - formField() wuerde sonst das "Eigene"-Feld darin benennen.
 function colorField(value: string | null | undefined): Markup {
@@ -178,7 +178,7 @@ export function patternFields(pattern: Partial<SchedulePattern> = {}): Markup {
  * Metazeile, wem sie gehoert. */
 /**
  * Bearbeiten und Loeschen einer Listenzeile als EIN Mehr-Knopf (Entscheidung
- * 2026-10-07, utils/row-action.js). Hier standen je Zeile zwei Textkapseln,
+ * 2026-10-07, utils/row-action.ts). Hier standen je Zeile zwei Textkapseln,
  * "Bearbeiten" und ein rot umrandetes "Loeschen" - fuenf Listen, in den
  * Schichtarten sieben rote Rahmen untereinander, und unter 640px eine zweite
  * Zeile nur fuer die zwei Knoepfe. Die Eintraege tragen dieselben

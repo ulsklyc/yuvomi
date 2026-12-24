@@ -7,7 +7,7 @@ import { mayWritePath } from '/utils/module-access.ts';
 import { isModuleDisabled } from '/shell/modules.ts';
 
 /**
- * Darf dieses Konto Rezepte schreiben? Regel 1 in utils/module-access.js
+ * Darf dieses Konto Rezepte schreiben? Regel 1 in utils/module-access.ts
  * (`/recipes` gehoert dem Scope-Modul `meals`). Als Funktion, damit jedes
  * Neuzeichnen neu fragt.
  *
