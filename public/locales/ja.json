@@ -6398,6 +6398,15 @@
         "putOutToday": "今日出す"
     },
     "rewards": {
+        "notifyRewardRequest": "{{name}}がごほうびとの交換をリクエストしています。",
+        "notifyWithdrawalRequest": "{{name}}がおこづかいの引き出しをリクエストしています。",
+        "notifyDepositRequest": "{{name}}がおこづかいの預け入れをリクエストしています。",
+        "notifyRewardApproved": "{{name}}: ごほうびの交換が承認されました。",
+        "notifyRewardRejected": "{{name}}: ごほうびの交換が却下されました。",
+        "notifyWithdrawalApproved": "{{name}}: 引き出しが承認されました。",
+        "notifyWithdrawalRejected": "{{name}}: 引き出しが却下されました。",
+        "notifyDepositApproved": "{{name}}: 預け入れが承認されました。",
+        "notifyDepositRejected": "{{name}}: 預け入れが却下されました。",
         "title": "ごほうび",
         "tabPoints": "ポイント",
         "tabCatalog": "景品",

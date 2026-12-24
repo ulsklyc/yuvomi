@@ -6398,6 +6398,15 @@
         "putOutToday": "Βγάλτε τον σήμερα"
     },
     "rewards": {
+        "notifyRewardRequest": "Αίτημα εξαργύρωσης ανταμοιβής από: {{name}}.",
+        "notifyWithdrawalRequest": "Αίτημα ανάληψης χαρτζιλικιού από: {{name}}.",
+        "notifyDepositRequest": "Αίτημα κατάθεσης χαρτζιλικιού από: {{name}}.",
+        "notifyRewardApproved": "{{name}}: η ανταμοιβή σου εγκρίθηκε.",
+        "notifyRewardRejected": "{{name}}: η ανταμοιβή σου απορρίφθηκε.",
+        "notifyWithdrawalApproved": "{{name}}: η ανάληψή σου εγκρίθηκε.",
+        "notifyWithdrawalRejected": "{{name}}: η ανάληψή σου απορρίφθηκε.",
+        "notifyDepositApproved": "{{name}}: η κατάθεσή σου εγκρίθηκε.",
+        "notifyDepositRejected": "{{name}}: η κατάθεσή σου απορρίφθηκε.",
         "title": "Επιβραβεύσεις",
         "tabPoints": "Πόντοι",
         "tabCatalog": "Βραβεία",

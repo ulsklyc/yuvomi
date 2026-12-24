@@ -6398,6 +6398,15 @@
         "putOutToday": "Đưa ra hôm nay"
     },
     "rewards": {
+        "notifyRewardRequest": "{{name}} muốn đổi một phần thưởng.",
+        "notifyWithdrawalRequest": "{{name}} muốn rút tiền tiêu vặt.",
+        "notifyDepositRequest": "{{name}} muốn gửi tiền tiêu vặt.",
+        "notifyRewardApproved": "{{name}}: phần thưởng của bạn đã được duyệt.",
+        "notifyRewardRejected": "{{name}}: phần thưởng của bạn đã bị từ chối.",
+        "notifyWithdrawalApproved": "{{name}}: yêu cầu rút tiền của bạn đã được duyệt.",
+        "notifyWithdrawalRejected": "{{name}}: yêu cầu rút tiền của bạn đã bị từ chối.",
+        "notifyDepositApproved": "{{name}}: yêu cầu gửi tiền của bạn đã được duyệt.",
+        "notifyDepositRejected": "{{name}}: yêu cầu gửi tiền của bạn đã bị từ chối.",
         "title": "Phần thưởng",
         "tabPoints": "Điểm",
         "tabCatalog": "Phần thưởng",

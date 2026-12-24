@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Requests in Rewards now send a notification** (#1749). A pocket-money withdrawal or deposit
+  request, and a reward redemption that needs approval, notifies the administrators; approving or
+  rejecting it notifies the child. The text names the child and the kind of request, not the
+  amount. It uses Web Push and each person's own notification channels, never one the household
+  shares.
 - **An imported birthday now follows the date on its contact** (#2124). Change the date in
   Contacts, or let CardDAV write one, and the birthday, its calendar entry and its reminder move
   with it. It stops once you change the date in Birthdays; changes never flow back to the contact.

@@ -6398,6 +6398,15 @@
         "putOutToday": "今天放出去"
     },
     "rewards": {
+        "notifyRewardRequest": "{{name}}想兑换一项奖励。",
+        "notifyWithdrawalRequest": "{{name}}想取出零花钱。",
+        "notifyDepositRequest": "{{name}}想存入零花钱。",
+        "notifyRewardApproved": "{{name}}：你的奖励兑换已通过。",
+        "notifyRewardRejected": "{{name}}：你的奖励兑换被拒绝。",
+        "notifyWithdrawalApproved": "{{name}}：你的取款已通过。",
+        "notifyWithdrawalRejected": "{{name}}：你的取款被拒绝。",
+        "notifyDepositApproved": "{{name}}：你的存款已通过。",
+        "notifyDepositRejected": "{{name}}：你的存款被拒绝。",
         "title": "奖励",
         "tabPoints": "积分",
         "tabCatalog": "奖品",

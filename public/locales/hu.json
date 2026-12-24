@@ -6398,6 +6398,15 @@
         "putOutToday": "Ma kell kitenni"
     },
     "rewards": {
+        "notifyRewardRequest": "{{name}} egy jutalmat szeretne beváltani.",
+        "notifyWithdrawalRequest": "{{name}} zsebpénzt szeretne kivenni.",
+        "notifyDepositRequest": "{{name}} zsebpénzt szeretne befizetni.",
+        "notifyRewardApproved": "{{name}}: a jutalmadat jóváhagyták.",
+        "notifyRewardRejected": "{{name}}: a jutalmadat elutasították.",
+        "notifyWithdrawalApproved": "{{name}}: a kivételedet jóváhagyták.",
+        "notifyWithdrawalRejected": "{{name}}: a kivételedet elutasították.",
+        "notifyDepositApproved": "{{name}}: a befizetésedet jóváhagyták.",
+        "notifyDepositRejected": "{{name}}: a befizetésedet elutasították.",
         "title": "Jutalmak",
         "tabPoints": "Pontok",
         "tabCatalog": "Jutalmak",

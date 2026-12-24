@@ -6398,6 +6398,15 @@
         "putOutToday": "Put out today"
     },
     "rewards": {
+        "notifyRewardRequest": "{{name}} wants to redeem a reward.",
+        "notifyWithdrawalRequest": "{{name}} wants to withdraw pocket money.",
+        "notifyDepositRequest": "{{name}} wants to pay in pocket money.",
+        "notifyRewardApproved": "{{name}}: your reward was approved.",
+        "notifyRewardRejected": "{{name}}: your reward was rejected.",
+        "notifyWithdrawalApproved": "{{name}}: your withdrawal was approved.",
+        "notifyWithdrawalRejected": "{{name}}: your withdrawal was rejected.",
+        "notifyDepositApproved": "{{name}}: your deposit was approved.",
+        "notifyDepositRejected": "{{name}}: your deposit was rejected.",
         "title": "Rewards",
         "tabPoints": "Points",
         "tabCatalog": "Rewards",

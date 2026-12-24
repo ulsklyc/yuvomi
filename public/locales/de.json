@@ -6398,6 +6398,15 @@
         "putOutToday": "Heute rausstellen"
     },
     "rewards": {
+        "notifyRewardRequest": "{{name}} möchte eine Prämie einlösen.",
+        "notifyWithdrawalRequest": "{{name}} möchte Taschengeld abheben.",
+        "notifyDepositRequest": "{{name}} möchte Taschengeld einzahlen.",
+        "notifyRewardApproved": "{{name}}: Deine Prämie wurde freigegeben.",
+        "notifyRewardRejected": "{{name}}: Deine Prämie wurde abgelehnt.",
+        "notifyWithdrawalApproved": "{{name}}: Deine Auszahlung wurde freigegeben.",
+        "notifyWithdrawalRejected": "{{name}}: Deine Auszahlung wurde abgelehnt.",
+        "notifyDepositApproved": "{{name}}: Deine Einzahlung wurde freigegeben.",
+        "notifyDepositRejected": "{{name}}: Deine Einzahlung wurde abgelehnt.",
         "title": "Belohnungen",
         "tabPoints": "Punkte",
         "tabCatalog": "Prämien",

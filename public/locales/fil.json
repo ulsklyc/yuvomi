@@ -6398,6 +6398,15 @@
         "putOutToday": "Ilabas ngayon"
     },
     "rewards": {
+        "notifyRewardRequest": "Gustong mag-redeem ni {{name}} ng gantimpala.",
+        "notifyWithdrawalRequest": "Gustong mag-withdraw ni {{name}} ng baon.",
+        "notifyDepositRequest": "Gustong magdeposito ni {{name}} ng baon.",
+        "notifyRewardApproved": "{{name}}: naaprubahan ang iyong gantimpala.",
+        "notifyRewardRejected": "{{name}}: tinanggihan ang iyong gantimpala.",
+        "notifyWithdrawalApproved": "{{name}}: naaprubahan ang iyong pag-withdraw.",
+        "notifyWithdrawalRejected": "{{name}}: tinanggihan ang iyong pag-withdraw.",
+        "notifyDepositApproved": "{{name}}: naaprubahan ang iyong deposito.",
+        "notifyDepositRejected": "{{name}}: tinanggihan ang iyong deposito.",
         "title": "Mga Gantimpala",
         "tabPoints": "Mga Puntos",
         "tabCatalog": "Mga Gantimpala",

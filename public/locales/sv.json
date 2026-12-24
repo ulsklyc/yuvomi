@@ -6398,6 +6398,15 @@
         "putOutToday": "Ställ ut i dag"
     },
     "rewards": {
+        "notifyRewardRequest": "{{name}} vill lösa in en belöning.",
+        "notifyWithdrawalRequest": "{{name}} vill ta ut fickpengar.",
+        "notifyDepositRequest": "{{name}} vill sätta in fickpengar.",
+        "notifyRewardApproved": "{{name}}: din belöning godkändes.",
+        "notifyRewardRejected": "{{name}}: din belöning avslogs.",
+        "notifyWithdrawalApproved": "{{name}}: ditt uttag godkändes.",
+        "notifyWithdrawalRejected": "{{name}}: ditt uttag avslogs.",
+        "notifyDepositApproved": "{{name}}: din insättning godkändes.",
+        "notifyDepositRejected": "{{name}}: din insättning avslogs.",
         "title": "Belöningar",
         "tabPoints": "Poäng",
         "tabCatalog": "Belöningar",

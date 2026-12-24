@@ -6398,6 +6398,15 @@
         "putOutToday": "Vandaag buitenzetten"
     },
     "rewards": {
+        "notifyRewardRequest": "{{name}} wil een beloning inwisselen.",
+        "notifyWithdrawalRequest": "{{name}} wil zakgeld opnemen.",
+        "notifyDepositRequest": "{{name}} wil zakgeld storten.",
+        "notifyRewardApproved": "{{name}}: je beloning is goedgekeurd.",
+        "notifyRewardRejected": "{{name}}: je beloning is afgewezen.",
+        "notifyWithdrawalApproved": "{{name}}: je opname is goedgekeurd.",
+        "notifyWithdrawalRejected": "{{name}}: je opname is afgewezen.",
+        "notifyDepositApproved": "{{name}}: je storting is goedgekeurd.",
+        "notifyDepositRejected": "{{name}}: je storting is afgewezen.",
         "title": "Beloningen",
         "tabPoints": "Punten",
         "tabCatalog": "Beloningen",

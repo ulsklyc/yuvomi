@@ -6398,6 +6398,15 @@
         "putOutToday": "오늘 내놓기"
     },
     "rewards": {
+        "notifyRewardRequest": "{{name}}님이 보상 교환을 요청했습니다.",
+        "notifyWithdrawalRequest": "{{name}}님이 용돈 출금을 요청했습니다.",
+        "notifyDepositRequest": "{{name}}님이 용돈 입금을 요청했습니다.",
+        "notifyRewardApproved": "{{name}}님, 보상 교환이 승인되었습니다.",
+        "notifyRewardRejected": "{{name}}님, 보상 교환이 거절되었습니다.",
+        "notifyWithdrawalApproved": "{{name}}님, 출금이 승인되었습니다.",
+        "notifyWithdrawalRejected": "{{name}}님, 출금이 거절되었습니다.",
+        "notifyDepositApproved": "{{name}}님, 입금이 승인되었습니다.",
+        "notifyDepositRejected": "{{name}}님, 입금이 거절되었습니다.",
         "title": "보상",
         "tabPoints": "포인트",
         "tabCatalog": "상품",

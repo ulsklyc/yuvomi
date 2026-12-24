@@ -680,6 +680,18 @@ entry 6). A payout creates no budget entry.
   plan with no way to them in the interface, and the money history of a closed account is reachable
   through the API only (`GET /rewards/money/ledger`).
 
+**Notices for requests (#1749).** A request that waits (withdrawal, deposit, or a reward redemption
+while approval is on) is announced to every household member who may decide it, that is the
+administrators; approving or rejecting it is announced to the person it is about. A redemption that
+runs out of stock counts as rejected. Nobody is told about their own action, and cancelling,
+reopening, a direct booking and a redemption fulfilled on the spot send nothing. The text names the
+person and the kind, never an amount, a note or the reward, and is in the household's language. It
+goes by Web Push and the person's own notification channels, never a channel the household shares,
+only to household members with access to Rewards while the module is on, and tapping it opens
+`/rewards`. It is sent after the booking is committed, without retry; a failing or hanging channel
+changes neither the booking nor the answer. The same outcome is not announced twice after an undone
+decision (remembered until the server restarts).
+
 **Reward Money Accounts** - one row per member who has a pocket money account (#1734).
 
 | Column | Type | Constraint |

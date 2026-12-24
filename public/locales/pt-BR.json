@@ -6551,6 +6551,15 @@
         "errorLocationLast": "O último local de armazenamento não pode ser excluído. Adicione outro primeiro."
     },
     "rewards": {
+        "notifyRewardRequest": "{{name}} quer resgatar uma recompensa.",
+        "notifyWithdrawalRequest": "{{name}} quer sacar dinheiro da mesada.",
+        "notifyDepositRequest": "{{name}} quer depositar dinheiro na mesada.",
+        "notifyRewardApproved": "{{name}}: sua recompensa foi aprovada.",
+        "notifyRewardRejected": "{{name}}: sua recompensa foi recusada.",
+        "notifyWithdrawalApproved": "{{name}}: seu saque foi aprovado.",
+        "notifyWithdrawalRejected": "{{name}}: seu saque foi recusado.",
+        "notifyDepositApproved": "{{name}}: seu depósito foi aprovado.",
+        "notifyDepositRejected": "{{name}}: seu depósito foi recusado.",
         "title": "Recompensas",
         "tabPoints": "Pontos",
         "tabCatalog": "Prêmios",

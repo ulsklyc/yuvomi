@@ -6398,6 +6398,15 @@
         "putOutToday": "今天放出去"
     },
     "rewards": {
+        "notifyRewardRequest": "{{name}}想兌換一項獎勵。",
+        "notifyWithdrawalRequest": "{{name}}想提領零用錢。",
+        "notifyDepositRequest": "{{name}}想存入零用錢。",
+        "notifyRewardApproved": "{{name}}：你的獎勵兌換已核准。",
+        "notifyRewardRejected": "{{name}}：你的獎勵兌換遭拒絕。",
+        "notifyWithdrawalApproved": "{{name}}：你的提款已核准。",
+        "notifyWithdrawalRejected": "{{name}}：你的提款遭拒絕。",
+        "notifyDepositApproved": "{{name}}：你的存款已核准。",
+        "notifyDepositRejected": "{{name}}：你的存款遭拒絕。",
         "title": "獎勵",
         "tabPoints": "積分",
         "tabCatalog": "獎品",

@@ -6398,6 +6398,15 @@
         "putOutToday": "Bugün dışarı çıkar"
     },
     "rewards": {
+        "notifyRewardRequest": "{{name}} bir ödül kullanmak istiyor.",
+        "notifyWithdrawalRequest": "{{name}} harçlık çekmek istiyor.",
+        "notifyDepositRequest": "{{name}} harçlık yatırmak istiyor.",
+        "notifyRewardApproved": "{{name}}: ödül talebin onaylandı.",
+        "notifyRewardRejected": "{{name}}: ödül talebin reddedildi.",
+        "notifyWithdrawalApproved": "{{name}}: para çekme talebin onaylandı.",
+        "notifyWithdrawalRejected": "{{name}}: para çekme talebin reddedildi.",
+        "notifyDepositApproved": "{{name}}: para yatırma talebin onaylandı.",
+        "notifyDepositRejected": "{{name}}: para yatırma talebin reddedildi.",
         "title": "Ödüller",
         "tabPoints": "Puanlar",
         "tabCatalog": "Ödüller",

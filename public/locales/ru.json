@@ -6692,6 +6692,15 @@
         "putOutToday": "Выставить сегодня"
     },
     "rewards": {
+        "notifyRewardRequest": "{{name}} хочет обменять баллы на награду.",
+        "notifyWithdrawalRequest": "{{name}} хочет снять карманные деньги.",
+        "notifyDepositRequest": "{{name}} хочет внести карманные деньги.",
+        "notifyRewardApproved": "{{name}}: твоя награда одобрена.",
+        "notifyRewardRejected": "{{name}}: твоя награда отклонена.",
+        "notifyWithdrawalApproved": "{{name}}: твоё снятие одобрено.",
+        "notifyWithdrawalRejected": "{{name}}: твоё снятие отклонено.",
+        "notifyDepositApproved": "{{name}}: твоё внесение одобрено.",
+        "notifyDepositRejected": "{{name}}: твоё внесение отклонено.",
         "title": "Награды",
         "tabPoints": "Баллы",
         "tabCatalog": "Награды",

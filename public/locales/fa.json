@@ -6398,6 +6398,15 @@
         "putOutToday": "امروز بیرون بگذارید"
     },
     "rewards": {
+        "notifyRewardRequest": "{{name}} می‌خواهد یک جایزه دریافت کند.",
+        "notifyWithdrawalRequest": "{{name}} می‌خواهد از پول توجیبی برداشت کند.",
+        "notifyDepositRequest": "{{name}} می‌خواهد به پول توجیبی واریز کند.",
+        "notifyRewardApproved": "{{name}}: جایزه‌ات تأیید شد.",
+        "notifyRewardRejected": "{{name}}: جایزه‌ات رد شد.",
+        "notifyWithdrawalApproved": "{{name}}: برداشتت تأیید شد.",
+        "notifyWithdrawalRejected": "{{name}}: برداشتت رد شد.",
+        "notifyDepositApproved": "{{name}}: واریزت تأیید شد.",
+        "notifyDepositRejected": "{{name}}: واریزت رد شد.",
         "title": "پاداش‌ها",
         "tabPoints": "امتیازها",
         "tabCatalog": "جوایز",
