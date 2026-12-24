@@ -491,6 +491,18 @@
         "todayNothingPlannedSub": "Lalabas dito ang mga appointment, gawain at pagkain ngayong araw."
     },
     "tasks": {
+        "saveAsTemplate": "I-save bilang template",
+        "templateNamePrompt": "Pangalan ng template",
+        "templateSaved": "Na-save ang template.",
+        "templateSavedPrivate": "Na-save ang template. Ikaw lang ang makakakita nito.",
+        "newFromTemplate": "Bago mula sa template",
+        "templatesEmptyTitle": "Wala pang template",
+        "templatesEmptyHint": "Magbukas ng gawain at piliin ang \"I-save bilang template\".",
+        "templateSteps": "{{count}} na sub-step",
+        "templateSteps_one": "1 sub-step",
+        "templateDeleteConfirm": "Burahin ang template na \"{{name}}\"?",
+        "errorTemplateGone": "Wala na ang template na ito.",
+        "errorTemplateTooLarge": "Masyadong malaki ang gawaing ito para sa template: hanggang 100 sub-step, at hanggang 200 character bawat pamagat.",
         "resetOrder": "Awtomatikong ayusin",
         "resetOrderAria": "Awtomatikong ayusin: {{group}}",
         "resetOrderDone": "Awtomatiko nang nakaayos muli ang \"{{group}}\".",

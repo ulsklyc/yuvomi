@@ -473,6 +473,18 @@
         "todayNothingPlannedSub": "今日の予定、タスク、食事がここに表示されます。"
     },
     "tasks": {
+        "saveAsTemplate": "テンプレートとして保存",
+        "templateNamePrompt": "テンプレート名",
+        "templateSaved": "テンプレートを保存しました。",
+        "templateSavedPrivate": "テンプレートを保存しました。あなただけが見られます。",
+        "newFromTemplate": "テンプレートから作成",
+        "templatesEmptyTitle": "テンプレートはまだありません",
+        "templatesEmptyHint": "タスクを開いて「テンプレートとして保存」を選んでください。",
+        "templateSteps": "サブステップ{{count}}件",
+        "templateSteps_one": "サブステップ1件",
+        "templateDeleteConfirm": "テンプレート「{{name}}」を削除しますか？",
+        "errorTemplateGone": "このテンプレートはもうありません。",
+        "errorTemplateTooLarge": "このタスクはテンプレートにするには大きすぎます。サブステップは100件まで、各タイトルは200文字までです。",
         "resetOrder": "自動で並べ替え",
         "resetOrderAria": "自動で並べ替え: {{group}}",
         "resetOrderDone": "「{{group}}」を自動の並び順に戻しました。",

@@ -583,6 +583,18 @@
         "todayNothingPlannedSub": "Dzisiejsze terminy, zadania i posiłki pojawią się tutaj."
     },
     "tasks": {
+        "saveAsTemplate": "Zapisz jako szablon",
+        "templateNamePrompt": "Nazwa szablonu",
+        "templateSaved": "Szablon zapisany.",
+        "templateSavedPrivate": "Szablon zapisany. Widzisz go tylko Ty.",
+        "newFromTemplate": "Nowe z szablonu",
+        "templatesEmptyTitle": "Nie ma jeszcze szablonów",
+        "templatesEmptyHint": "Otwórz zadanie i wybierz \"Zapisz jako szablon\".",
+        "templateSteps": "Podkroki: {{count}}",
+        "templateSteps_one": "1 podkrok",
+        "templateDeleteConfirm": "Usunąć szablon \"{{name}}\"?",
+        "errorTemplateGone": "Ten szablon już nie istnieje.",
+        "errorTemplateTooLarge": "To zadanie jest za duże na szablon: najwyżej 100 podkroków, a każdy tytuł najwyżej 200 znaków.",
         "resetOrder": "Sortuj automatycznie",
         "resetOrderAria": "Sortuj automatycznie: {{group}}",
         "resetOrderDone": "Grupa „{{group}}” jest znów sortowana automatycznie.",

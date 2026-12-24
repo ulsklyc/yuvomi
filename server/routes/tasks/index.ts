@@ -16,6 +16,7 @@ import { registerReorderRoutes } from './reorder.ts';
 import { registerTaskReadRoutes, registerTaskCreateRoute, registerTaskUpdateRoute, registerTaskDeleteRoute } from './crud.ts';
 import { registerDocumentRoutes } from './documents.ts';
 import { registerCommentRoutes } from './comments.ts';
+import { registerTemplateRoutes } from './templates.ts';
 
 const router = express.Router();
 
@@ -27,6 +28,8 @@ registerTagEditRoutes(router);
 registerCategoryCreateRoutes(router);
 registerReorderRoutes(router);
 registerCategoryEditRoutes(router);
+// Static /templates paths, so ahead of GET /:id.
+registerTemplateRoutes(router);
 registerTaskReadRoutes(router);
 registerTaskCreateRoute(router);
 registerTaskUpdateRoute(router);

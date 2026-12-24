@@ -473,6 +473,18 @@
         "todayNothingPlannedSub": "Bugünün randevuları, görevleri ve öğünleri burada görünecek."
     },
     "tasks": {
+        "saveAsTemplate": "Şablon olarak kaydet",
+        "templateNamePrompt": "Şablon adı",
+        "templateSaved": "Şablon kaydedildi.",
+        "templateSavedPrivate": "Şablon kaydedildi. Yalnızca siz görebilirsiniz.",
+        "newFromTemplate": "Şablondan yeni",
+        "templatesEmptyTitle": "Henüz şablon yok",
+        "templatesEmptyHint": "Bir görevi açıp \"Şablon olarak kaydet\" seçeneğini seçin.",
+        "templateSteps": "{{count}} alt adım",
+        "templateSteps_one": "1 alt adım",
+        "templateDeleteConfirm": "\"{{name}}\" şablonu silinsin mi?",
+        "errorTemplateGone": "Bu şablon artık yok.",
+        "errorTemplateTooLarge": "Bu görev şablon için çok büyük: en fazla 100 alt adım ve her başlık en fazla 200 karakter.",
         "resetOrder": "Otomatik sırala",
         "resetOrderAria": "Otomatik sırala: {{group}}",
         "resetOrderDone": "\"{{group}}\" yeniden otomatik sıralanıyor.",

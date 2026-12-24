@@ -473,6 +473,18 @@
         "todayNothingPlannedSub": "Os compromissos, tarefas e refeições de hoje aparecerão aqui."
     },
     "tasks": {
+        "saveAsTemplate": "Guardar como modelo",
+        "templateNamePrompt": "Nome do modelo",
+        "templateSaved": "Modelo guardado.",
+        "templateSavedPrivate": "Modelo guardado. Só você o pode ver.",
+        "newFromTemplate": "Nova a partir de modelo",
+        "templatesEmptyTitle": "Ainda não há modelos",
+        "templatesEmptyHint": "Abra uma tarefa e escolha \"Guardar como modelo\".",
+        "templateSteps": "{{count}} subpassos",
+        "templateSteps_one": "1 subpasso",
+        "templateDeleteConfirm": "Eliminar o modelo \"{{name}}\"?",
+        "errorTemplateGone": "Este modelo já não existe.",
+        "errorTemplateTooLarge": "Esta tarefa é demasiado grande para um modelo: no máximo 100 subpassos e 200 caracteres por título.",
         "resetOrder": "Ordenar automaticamente",
         "resetOrderAria": "Ordenar automaticamente: {{group}}",
         "resetOrderDone": "Ordem automática reposta para \"{{group}}\".",

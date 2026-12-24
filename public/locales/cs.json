@@ -521,6 +521,18 @@
         "todayNothingPlannedSub": "Dnešní události, úkoly a jídla se objeví tady."
     },
     "tasks": {
+        "saveAsTemplate": "Uložit jako šablonu",
+        "templateNamePrompt": "Název šablony",
+        "templateSaved": "Šablona uložena.",
+        "templateSavedPrivate": "Šablona uložena. Vidíte ji jen vy.",
+        "newFromTemplate": "Nový ze šablony",
+        "templatesEmptyTitle": "Zatím žádné šablony",
+        "templatesEmptyHint": "Otevřete úkol a zvolte \"Uložit jako šablonu\".",
+        "templateSteps": "Dílčí kroky: {{count}}",
+        "templateSteps_one": "1 dílčí krok",
+        "templateDeleteConfirm": "Smazat šablonu \"{{name}}\"?",
+        "errorTemplateGone": "Tato šablona už neexistuje.",
+        "errorTemplateTooLarge": "Tento úkol je na šablonu příliš velký: nejvýše 100 dílčích kroků a každý název nejvýše 200 znaků.",
         "resetOrder": "Řadit automaticky",
         "resetOrderAria": "Řadit automaticky: {{group}}",
         "resetOrderDone": "Skupina „{{group}}“ je opět řazena automaticky.",

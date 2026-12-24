@@ -473,6 +473,18 @@
         "todayNothingPlannedSub": "आज के अपॉइंटमेंट, कार्य और भोजन यहाँ दिखाई देंगे।"
     },
     "tasks": {
+        "saveAsTemplate": "टेम्पलेट के रूप में सहेजें",
+        "templateNamePrompt": "टेम्पलेट का नाम",
+        "templateSaved": "टेम्पलेट सहेजा गया।",
+        "templateSavedPrivate": "टेम्पलेट सहेजा गया। इसे केवल आप देख सकते हैं।",
+        "newFromTemplate": "टेम्पलेट से नया",
+        "templatesEmptyTitle": "अभी कोई टेम्पलेट नहीं",
+        "templatesEmptyHint": "कोई कार्य खोलें और \"टेम्पलेट के रूप में सहेजें\" चुनें।",
+        "templateSteps": "{{count}} उप-चरण",
+        "templateSteps_one": "1 उप-चरण",
+        "templateDeleteConfirm": "टेम्पलेट \"{{name}}\" हटाएँ?",
+        "errorTemplateGone": "यह टेम्पलेट अब मौजूद नहीं है।",
+        "errorTemplateTooLarge": "यह कार्य टेम्पलेट के लिए बहुत बड़ा है: अधिकतम 100 उप-चरण, और हर शीर्षक अधिकतम 200 अक्षर।",
         "resetOrder": "अपने-आप क्रमबद्ध करें",
         "resetOrderAria": "अपने-आप क्रमबद्ध करें: {{group}}",
         "resetOrderDone": "\"{{group}}\" फिर से अपने-आप क्रमबद्ध है।",

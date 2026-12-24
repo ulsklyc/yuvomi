@@ -56,6 +56,7 @@ export { canEditQuickLink } from './rows/quick-links.ts';
 export { normalizeVisibility, VISIBILITY_VALUES } from './rows/assignees.ts';
 export { householdTasksVisibleWhere, householdTaskVisible } from './rows/tasks.ts';
 export { categoryVisibleTo } from './rows/notes.ts';
+export { templateTaskVisibility } from './rows/task-templates.ts';
 export { icsSubscriptionSharedWhere } from './rows/ics-subscriptions.ts';
 export {
   asksHouseholdAudience,

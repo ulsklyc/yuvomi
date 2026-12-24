@@ -473,6 +473,18 @@
         "todayNothingPlannedSub": "Las citas, tareas y comidas de hoy aparecerán aquí."
     },
     "tasks": {
+        "saveAsTemplate": "Guardar como plantilla",
+        "templateNamePrompt": "Nombre de la plantilla",
+        "templateSaved": "Plantilla guardada.",
+        "templateSavedPrivate": "Plantilla guardada. Solo tú puedes verla.",
+        "newFromTemplate": "Nueva desde plantilla",
+        "templatesEmptyTitle": "Aún no hay plantillas",
+        "templatesEmptyHint": "Abre una tarea y elige \"Guardar como plantilla\".",
+        "templateSteps": "{{count}} subpasos",
+        "templateSteps_one": "1 subpaso",
+        "templateDeleteConfirm": "¿Eliminar la plantilla \"{{name}}\"?",
+        "errorTemplateGone": "Esta plantilla ya no existe.",
+        "errorTemplateTooLarge": "Esta tarea es demasiado grande para una plantilla: como máximo 100 subpasos y 200 caracteres por título.",
         "resetOrder": "Ordenar automáticamente",
         "resetOrderAria": "Ordenar automáticamente: {{group}}",
         "resetOrderDone": "Orden automático restaurado para «{{group}}».",

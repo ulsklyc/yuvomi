@@ -473,6 +473,18 @@
         "todayNothingPlannedSub": "Τα σημερινά ραντεβού, οι εργασίες και τα γεύματα θα εμφανίζονται εδώ."
     },
     "tasks": {
+        "saveAsTemplate": "Αποθήκευση ως πρότυπο",
+        "templateNamePrompt": "Όνομα προτύπου",
+        "templateSaved": "Το πρότυπο αποθηκεύτηκε.",
+        "templateSavedPrivate": "Το πρότυπο αποθηκεύτηκε. Μόνο εσείς το βλέπετε.",
+        "newFromTemplate": "Νέα από πρότυπο",
+        "templatesEmptyTitle": "Δεν υπάρχουν ακόμη πρότυπα",
+        "templatesEmptyHint": "Ανοίξτε μια εργασία και επιλέξτε \"Αποθήκευση ως πρότυπο\".",
+        "templateSteps": "{{count}} υποβήματα",
+        "templateSteps_one": "1 υποβήμα",
+        "templateDeleteConfirm": "Να διαγραφεί το πρότυπο \"{{name}}\";",
+        "errorTemplateGone": "Αυτό το πρότυπο δεν υπάρχει πια.",
+        "errorTemplateTooLarge": "Η εργασία είναι πολύ μεγάλη για πρότυπο: έως 100 υποβήματα, κάθε τίτλος έως 200 χαρακτήρες.",
         "resetOrder": "Αυτόματη ταξινόμηση",
         "resetOrderAria": "Αυτόματη ταξινόμηση: {{group}}",
         "resetOrderDone": "Η ομάδα «{{group}}» ταξινομείται ξανά αυτόματα.",

@@ -34,6 +34,7 @@ import { t, formatTime } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
 import { openDetailView, closeDetailView, visibilityRow } from '/components/detail-view.ts';
 import { closeModal, btnLoading, refocusAfterRender } from '/components/modal.js';
+import { saveAsTemplate } from '/components/task-template-save.ts';
 import { recurrenceRow } from '/rrule-ui.ts';
 import { scheduleUndoableDelete, offerUndo } from '/utils/undo-delete.ts';
 import { acknowledgeCheck, isImeComposing } from '/utils/tactile.ts';
@@ -1506,6 +1507,22 @@ export function openTaskDetail({
 
   // Ablegen und Zurückholen sind derselbe Schalter - was er tut, hängt daran, wo
   // die Aufgabe gerade liegt.
+  // A copy changes nothing about this task, so a lock does not stand in the way
+  // (#1278). A sub-step is no template of its own.
+  if (!isNavModuleReadOnly('tasks') && !task.parent_task_id) {
+    actions.push({
+      id: TEMPLATE_BUTTON_ID,
+      label: t('tasks.saveAsTemplate'),
+      variant: 'ghost',
+      icon: 'copy',
+      onClick: async ({ close }) => {
+        // The column stays; a sheet would be replaced by the name dialog anyway.
+        if (!ctx.inPane) await close({ force: true });
+        await saveAsTemplate(task);
+      },
+    });
+  }
+
   if (canEdit) {
     actions.push({
       id: 'task-detail-archive',
@@ -1562,7 +1579,7 @@ export function openTaskDetail({
   // „Erledigen", das keiner als Frage las. Im Menue steht er als erster
   // Eintrag mit Wort („Erledigt von ..."); die Personen gehen ueber dem
   // Mehr-Knopf auf.
-  const overflowIds = [DOER_BUTTON_ID, 'task-detail-start', CLEAR_DUE_BUTTON_ID, 'task-detail-archive', 'task-detail-delete'];
+  const overflowIds = [DOER_BUTTON_ID, 'task-detail-start', CLEAR_DUE_BUTTON_ID, TEMPLATE_BUTTON_ID, 'task-detail-archive', 'task-detail-delete'];
   if (actions.some((a) => overflowIds.includes(a.id!))) {
     actions.push({ id: MORE_BUTTON_ID, label: '', variant: 'ghost', icon: 'more-horizontal' });
   }
@@ -1597,6 +1614,7 @@ export function openTaskDetail({
 }
 
 const MORE_BUTTON_ID = 'task-detail-more';
+const TEMPLATE_BUTTON_ID = 'task-detail-template';
 
 /**
  * Das Mehr-Menue des Detail-Fusses (jede Breite). Seine Eintraege LOESEN DIE ECHTEN

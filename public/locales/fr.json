@@ -473,6 +473,18 @@
         "todayNothingPlannedSub": "Les rendez-vous, tâches et repas du jour apparaîtront ici."
     },
     "tasks": {
+        "saveAsTemplate": "Enregistrer comme modèle",
+        "templateNamePrompt": "Nom du modèle",
+        "templateSaved": "Modèle enregistré.",
+        "templateSavedPrivate": "Modèle enregistré. Vous seul pouvez le voir.",
+        "newFromTemplate": "Nouvelle depuis un modèle",
+        "templatesEmptyTitle": "Aucun modèle pour l'instant",
+        "templatesEmptyHint": "Ouvrez une tâche et choisissez \"Enregistrer comme modèle\".",
+        "templateSteps": "{{count}} sous-étapes",
+        "templateSteps_one": "1 sous-étape",
+        "templateDeleteConfirm": "Supprimer le modèle \"{{name}}\" ?",
+        "errorTemplateGone": "Ce modèle n'existe plus.",
+        "errorTemplateTooLarge": "Cette tâche est trop grande pour un modèle : 100 sous-étapes au maximum et 200 caractères par titre.",
         "resetOrder": "Trier automatiquement",
         "resetOrderAria": "Trier automatiquement : {{group}}",
         "resetOrderDone": "Tri automatique rétabli pour « {{group}} ».",

@@ -565,6 +565,18 @@
         "todayNothingPlannedSub": "Здесь появятся встречи, задачи и блюда на сегодня."
     },
     "tasks": {
+        "saveAsTemplate": "Сохранить как шаблон",
+        "templateNamePrompt": "Название шаблона",
+        "templateSaved": "Шаблон сохранён.",
+        "templateSavedPrivate": "Шаблон сохранён. Его видите только вы.",
+        "newFromTemplate": "Новая из шаблона",
+        "templatesEmptyTitle": "Шаблонов пока нет",
+        "templatesEmptyHint": "Откройте задачу и выберите \"Сохранить как шаблон\".",
+        "templateSteps": "Подшагов: {{count}}",
+        "templateSteps_one": "1 подшаг",
+        "templateDeleteConfirm": "Удалить шаблон \"{{name}}\"?",
+        "errorTemplateGone": "Этого шаблона больше нет.",
+        "errorTemplateTooLarge": "Задача слишком велика для шаблона: не более 100 подшагов и не более 200 символов в каждом названии.",
         "resetOrder": "Сортировать автоматически",
         "resetOrderAria": "Сортировать автоматически: {{group}}",
         "resetOrderDone": "Для «{{group}}» снова включена автоматическая сортировка.",

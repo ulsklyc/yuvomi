@@ -473,6 +473,18 @@
         "todayNothingPlannedSub": "今天的約會、任務和餐點會顯示在這裡。"
     },
     "tasks": {
+        "saveAsTemplate": "另存為範本",
+        "templateNamePrompt": "範本名稱",
+        "templateSaved": "範本已儲存。",
+        "templateSavedPrivate": "範本已儲存。只有你看得到。",
+        "newFromTemplate": "從範本新增",
+        "templatesEmptyTitle": "還沒有範本",
+        "templatesEmptyHint": "開啟一項任務，然後選擇「另存為範本」。",
+        "templateSteps": "{{count}} 個子步驟",
+        "templateSteps_one": "1 個子步驟",
+        "templateDeleteConfirm": "要刪除範本「{{name}}」嗎？",
+        "errorTemplateGone": "此範本已不存在。",
+        "errorTemplateTooLarge": "此任務太大，無法儲存為範本：最多 100 個子步驟，每個標題最多 200 個字元。",
         "resetOrder": "自動排序",
         "resetOrderAria": "自動排序：{{group}}",
         "resetOrderDone": "「{{group}}」已恢復自動排序。",

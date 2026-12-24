@@ -66,6 +66,9 @@ const NO_TASK = apiError('The task does not exist or is not visible to the calle
 
 // GET /tasks/{id} liest nur Hauptaufgaben, PUT, DELETE und die PATCH-Routen nehmen auch
 // Unteraufgaben.
+const NO_TEMPLATE = apiError('The template does not exist or is not visible to the caller (reason `task_template_not_found`).');
+const TEMPLATE_GONE = '`task_template_not_found` (404, the template does not exist or is not visible to you - deleted)';
+
 const TOP_LEVEL_ONLY = ' Only a top-level task is found here: a subtask answers 404 and is read through `subtasks` of its parent.';
 
 export function tasksPaths() {
@@ -135,6 +138,17 @@ export function tasksPaths() {
     },
     '/api/v1/tasks/points/rebase': {
       post: op({ summary: 'Move unfinished tasks from one point value to another', tag: 'Tasks', stateChanging: true, requestBody: jsonBody('#/components/schemas/TaskPointsRebaseInput'), responses: answers(200, 'Successful response', { 403: ADMIN_ONLY }), description: 'Admin only, refused before the body is checked. Applies a changed default point value to top-level tasks that still carry the previous default. Tasks in status done keep their value because the reward ledger already holds an earn entry for it.' }),
+    },
+    '/api/v1/tasks/templates': {
+      get: op({ summary: 'List task templates', tag: 'Tasks', description: 'Task templates the caller can see, by name: those of the household (`visibility: "all"`) and the caller\'s own private ones. Each is `{ id, name, title, steps, visibility, created_by }`, `steps` being the sub-step titles in order.' }),
+      post: op({ summary: 'Save a task as a template', tag: 'Tasks', stateChanging: true, requestBody: jsonBody('#/components/schemas/TaskTemplateCreateInput'), responses: answers(201, 'Template created', { 400: BAD_REQUEST, 404: NO_TASK }), description: 'Copies the title of a top-level task and the titles of its sub-steps the caller can see; nothing else (no description, category, dates, assignee, points or status), and no link back. The template is `private` unless the task and every copied sub-step are open to the whole household. At most 100 sub-steps, titles and name at most 200 characters.' }),
+    },
+    '/api/v1/tasks/templates/{id}': {
+      put: op({ summary: 'Rename a task template', tag: 'Tasks', params: [idParam()], stateChanging: true, requestBody: jsonBody('#/components/schemas/TaskTemplateRenameInput'), responses: answers(200, 'Template renamed', { 404: NO_TEMPLATE }), description: 'Body: { name }. Anyone who sees a template may rename or delete it.' }),
+      delete: op({ summary: 'Delete a task template', tag: 'Tasks', params: [idParam()], stateChanging: true, responses: answers(204, NO_CONTENT.description, { 404: NO_TEMPLATE }), description: 'Tasks made from the template stay as they are.' }),
+    },
+    '/api/v1/tasks/templates/{id}/tasks': {
+      post: op({ summary: 'Create a task from a template', tag: 'Tasks', params: [idParam()], stateChanging: true, requestBody: jsonBody('#/components/schemas/TaskTemplateUseInput'), responses: answers(201, 'Task created', { 404: NO_TEMPLATE }), description: 'Creates an open task with the template\'s title and sub-steps, in one transaction, without due date or assignee; the task takes the household default points. From a `private` template the task is private whatever `visibility` says. Returns `{ data: { id } }`.' }),
     },
     '/api/v1/tasks/categories': {
       get: op({ summary: 'List task categories', tag: 'Tasks' }),
@@ -279,6 +293,9 @@ const CASE_REASONS = {
   },
   '/api/v1/tasks/sync-targets': { get: '`cross_module_access` (403, the list is only for callers who may write tasks - for API tokens a `tasks:write` scope)' },
   '/api/v1/tasks/categories': { post: CAT_EXISTS },
+  '/api/v1/tasks/templates': { post: `${TASK_GONE}, \`task_template_too_large\` (400, more than 100 sub-steps or a title over 200 characters)` },
+  '/api/v1/tasks/templates/{id}': { put: TEMPLATE_GONE, delete: TEMPLATE_GONE },
+  '/api/v1/tasks/templates/{id}/tasks': { post: TEMPLATE_GONE },
   '/api/v1/tasks/categories/{key}': { put: `${CAT_GONE}, ${CAT_EXISTS}`, delete: `${CAT_GONE}, ${CAT_DELETE}` },
   '/api/v1/tasks/{id}/completions': { get: TASK_GONE },
   '/api/v1/tasks/{id}/comments': { get: TASK_GONE, post: TASK_GONE },

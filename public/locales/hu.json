@@ -473,6 +473,18 @@
         "todayNothingPlannedSub": "A mai időpontok, feladatok és étkezések itt jelennek meg."
     },
     "tasks": {
+        "saveAsTemplate": "Mentés sablonként",
+        "templateNamePrompt": "Sablon neve",
+        "templateSaved": "Sablon mentve.",
+        "templateSavedPrivate": "Sablon mentve. Csak te láthatod.",
+        "newFromTemplate": "Új sablonból",
+        "templatesEmptyTitle": "Még nincs sablon",
+        "templatesEmptyHint": "Nyiss meg egy feladatot, és válaszd a \"Mentés sablonként\" lehetőséget.",
+        "templateSteps": "{{count}} részlépés",
+        "templateSteps_one": "1 részlépés",
+        "templateDeleteConfirm": "Törlöd a(z) \"{{name}}\" sablont?",
+        "errorTemplateGone": "Ez a sablon már nem létezik.",
+        "errorTemplateTooLarge": "Ez a feladat túl nagy sablonnak: legfeljebb 100 részlépés, és címenként legfeljebb 200 karakter.",
         "resetOrder": "Automatikus rendezés",
         "resetOrderAria": "Automatikus rendezés: {{group}}",
         "resetOrderDone": "A(z) „{{group}}” csoport újra automatikusan rendezett.",

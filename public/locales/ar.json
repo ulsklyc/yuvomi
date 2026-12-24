@@ -611,6 +611,18 @@
         "todayNothingPlannedSub": "ستظهر هنا مواعيد اليوم ومهامه ووجباته."
     },
     "tasks": {
+        "saveAsTemplate": "حفظ كقالب",
+        "templateNamePrompt": "اسم القالب",
+        "templateSaved": "تم حفظ القالب.",
+        "templateSavedPrivate": "تم حفظ القالب. أنت وحدك من يمكنه رؤيته.",
+        "newFromTemplate": "جديد من قالب",
+        "templatesEmptyTitle": "لا توجد قوالب بعد",
+        "templatesEmptyHint": "افتح مهمة واختر \"حفظ كقالب\".",
+        "templateSteps": "{{count}} من الخطوات الفرعية",
+        "templateSteps_one": "خطوة فرعية واحدة",
+        "templateDeleteConfirm": "هل تريد حذف القالب \"{{name}}\"؟",
+        "errorTemplateGone": "لم يعد هذا القالب موجودًا.",
+        "errorTemplateTooLarge": "هذه المهمة أكبر من أن تكون قالبًا: 100 خطوة فرعية كحد أقصى، ولا يتجاوز كل عنوان 200 حرف.",
         "resetOrder": "الترتيب التلقائي",
         "resetOrderAria": "الترتيب التلقائي: {{group}}",
         "resetOrderDone": "تم ترتيب «{{group}}» تلقائيًا مرة أخرى.",

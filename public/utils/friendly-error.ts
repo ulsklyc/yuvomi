@@ -347,6 +347,8 @@ export const CASE_MESSAGES: ReasonMap<string> = new Map<string, string>([
   // Die Aufgabe, an die eine neue Teilaufgabe sollte, ist inzwischen weg; ein
   // Kommentar, der geaendert oder geloescht werden sollte, ebenso (#1909).
   ['tasks_parent_not_found', 'tasks.errorParentGone'],
+  ['task_template_not_found', 'tasks.errorTemplateGone'],
+  ['task_template_too_large', 'tasks.errorTemplateTooLarge'],
   ['tasks_comment_not_found', 'tasks.errorCommentGone'],
   // Eine Serie, deren Regel eine andere App fuehrt (#2506): abgehakt wird dort.
   // Alle Wege nach 'done' erreichen ihn (Liste, Wisch, Detail, Tablett, Kanban).
@@ -697,6 +699,7 @@ export const GONE_REASONS: ReasonSet = new Set<string>([
   'pantry_location_not_found',
   'tasks_task_not_found',
   'tasks_parent_not_found',
+  'task_template_not_found',
   'tasks_comment_not_found',
   'schedule_shift_type_not_found',
   'schedule_custom_field_not_found',
