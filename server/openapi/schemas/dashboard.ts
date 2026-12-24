@@ -491,7 +491,7 @@ export const dashboardSchemas = {
         items: {
           type: 'object',
           properties: {
-            area: { type: 'string', enum: ['calendar', 'tasks'] },
+            area: { type: 'string', enum: ['calendar', 'rewards', 'tasks'] },
             version: { type: 'integer', minimum: 0 },
           },
           required: ['area', 'version'],

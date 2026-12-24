@@ -192,7 +192,7 @@ export function phase1(ses: OverviewSession): typeof STOP | void {
   // What another device changes (#2994), on the wall too. Waits until the
   // surface stands (phase3 sets `refreshInFlight`).
   startLiveRefresh({
-    areas: ['tasks', 'calendar'],
+    areas: ['tasks', 'calendar', 'rewards'],
     signal: ses.signal,
     isBusy: () => ses.refreshInFlight === undefined || ses.isCustomizing,
     refresh: (interrupted) => ses.refreshDashboardData({ onlyIfChanged: true, interrupted }),

@@ -86,6 +86,9 @@ export async function refreshTaskList(container: HTMLElement, interrupted: () =>
   if (fromCache || interrupted() || query !== taskQuery()) return false;
   state.tasks = data.data ?? [];
   state.loadError = null;
+  // The history loads its first 50 again on every redraw: one grown with "load
+  // more" would shrink under the reader. It waits for their next step.
+  if (state.viewMode === 'history' && state.history.entries.length > 50) return true;
   await keepPlace(container, () => taskHooks.renderTaskList!(container));
   return true;
 }

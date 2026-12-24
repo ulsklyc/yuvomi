@@ -10,7 +10,7 @@
 import { startLiveFeed } from './live-feed.ts';
 import { hasPendingUndoableDelete } from './undo-delete.ts';
 
-type LiveArea = 'tasks' | 'calendar';
+type LiveArea = 'tasks' | 'calendar' | 'rewards';
 
 type LiveRefreshOptions = {
   areas: LiveArea[];

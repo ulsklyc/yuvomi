@@ -29,7 +29,7 @@ export function installRefresh(ses: OverviewSession): void {
     if (ses.isCustomizing || ses.loadFailed) return true;
     if (ses.refreshInFlight) { ses.refreshAgain = true; return ses.refreshInFlight; }
     let ok = true;
-    let settled!: (ok: boolean) => void;
+    let settled!: (ok?: boolean) => void;
     ses.refreshInFlight = new Promise((resolve) => { settled = resolve; });
     const before = onlyIfChanged ? overviewSignature(ses.data) : null;
     try {
@@ -41,7 +41,7 @@ export function installRefresh(ses: OverviewSession): void {
         api.get(ses.overviewRequest(dashboardQuery(ses.widgetConfig))),
         loadPendingReminders(ses.overviewRequest),
       ]);
-      if (ses.signal.aborted) return ok;
+      if (ses.signal.aborted) return;
       localizeEventLists(fresh);
       // DIE EIGENEN SLICES WERDEN NEU GEHOLT, NICHT WEITERGEREICHT. /dashboard
       // liefert Zyklus (owner-only), Dienstplan und Abfuhr nie mit, und ein
@@ -61,19 +61,19 @@ export function installRefresh(ses: OverviewSession): void {
       if (ses.widgetConfig.some((w) => w.id === 'cycle' && w.visible) || refreshPhoneIds.has('cycle')) {
         ses.data.cycle = undefined;
         await ses.ensureCycleSlice();
-        if (ses.signal.aborted) return ok;
+        if (ses.signal.aborted) return;
       }
       fresh.cycle = ses.data.cycle;
       if (ses.widgetConfig.some((w) => w.id === 'schedule' && w.visible) || refreshPhoneIds.has('schedule')) {
         ses.data.schedule = undefined;
         await ses.ensureScheduleSlice();
-        if (ses.signal.aborted) return ok;
+        if (ses.signal.aborted) return;
       }
       fresh.schedule = ses.data.schedule;
       if (ses.widgetConfig.some((w) => w.id === 'waste' && w.visible) || refreshPhoneIds.has('waste')) {
         ses.data.waste = undefined;
         await ses.ensureWasteSlice();
-        if (ses.signal.aborted) return ok;
+        if (ses.signal.aborted) return;
       }
       fresh.waste = ses.data.waste;
       fresh.pendingReminders = pendingReminders;
@@ -87,12 +87,12 @@ export function installRefresh(ses: OverviewSession): void {
       setCountdownAvailability(ses.data?.countdowns);
       ses.markLoaded(requestDay);
       ses.rememberOverview();
-      if (unchanged) return ok;
+      if (unchanged) return;
       const scrollTop = ses.container.querySelector('#dashboard-shell')?.closest?.('.app-content')?.scrollTop ?? null;
       await ses.closeLeavingRows(ses.widgetConfig);
       // Waehrenddessen verlassen oder ins Anpassen gewechselt: dort hat der
       // eigene Aufbau den neuen Stand schon gezeichnet.
-      if (ses.signal.aborted || ses.isCustomizing) return ok;
+      if (ses.signal.aborted || ses.isCustomizing) return;
       ses.quietScrollTop = scrollTop;
       const known = shownRowKeys(ses.container.querySelector('#dashboard-shell'));
       ses.rebuildDashboard(ses.widgetConfig);
