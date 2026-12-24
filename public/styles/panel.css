@@ -464,7 +464,7 @@
  * 48px, die Restschuld daneben in 33px, dieselbe Rolle in sechs Groessen. Jetzt:
  * in einer SEITENSPALTE Large Title (34px), in einer Reihe und in der mobilen
  * Kurzzeile Title 1 (28px), beides semibold. KLEINER WIRD SIE NUR, WENN SIE
- * NICHT PASST: `fitMetricLeads()` (utils/metric-card.js) misst die Karte und
+ * NICHT PASST: `fitMetricLeads()` (utils/metric-card.ts) misst die Karte und
  * setzt `data-fit` (1 = Title 2, 2 = Title 3) - eine Stufe, die man sieht,
  * statt einer, die aus der Zeichenzahl geraten wird.
  *
@@ -625,7 +625,7 @@
   .metric-card__progress > span { transition: none; }
 }
 
-/* Tonwerte aus utils/money.js: der Formatierer entscheidet Vorzeichen und Farbe
+/* Tonwerte aus utils/money.ts: der Formatierer entscheidet Vorzeichen und Farbe
  * gemeinsam und liefert die passende Modifier-Klasse gleich mit. */
 .metric-card--positive .metric-card__value { color: var(--color-success); }
 .metric-card--negative .metric-card__value { color: var(--color-danger); }
@@ -721,7 +721,7 @@
  * nicht WO es haengt.
  *
  * Und dieses Bauteil fuehrt seine Farbe an genau EINER Stelle - dem Wert.
- * `trendValence()` (utils/metric-card.js) entscheidet dort, ob eine
+ * `trendValence()` (utils/metric-card.ts) entscheidet dort, ob eine
  * Veraenderung gut oder schlecht ist; der Glyph daneben ist das Piktogramm
  * seines Labels und traegt deshalb dessen Farbe. `inherit` holt sie aus
  * `.metric-card__head` und bleibt damit automatisch richtig, wenn die
@@ -851,7 +851,7 @@
 /* --------------------------------------------------------
  * Die Auswertungsflaeche: Gitter und Achse
  *
- * Gehoeren hierher, weil die Geometrie dahinter geteilt ist (utils/chart.js).
+ * Gehoeren hierher, weil die Geometrie dahinter geteilt ist (utils/chart.ts).
  * Sie standen als `.health-chart__grid` und `.health-chart__axis` in health.css
  * und waren damit nur dort verfuegbar, wo dieses Page-CSS geladen ist - genau
  * der Grund, aus dem der Budget-Trend und das Abo-Flaechenchart ihre Achse
@@ -862,7 +862,7 @@
   stroke-width: 1;
 }
 
-/* Ein Balken waechst aus SEINER Grundlinie (drawChartOnce in utils/ux.js,
+/* Ein Balken waechst aus SEINER Grundlinie (drawChartOnce in utils/chart-motion.ts,
  * `transform: scaleY()`): ohne `fill-box` laege der Ursprung in der Ecke des
  * SVG, und der Balken floege von oben links herein. */
 .chart__bar {
@@ -878,7 +878,7 @@
  * Massstab deshalb heraus, und dafuer muss 100cqi die Breite GENAU dieses SVG
  * sein. Inline-size-Containment nimmt einem SVG sein Seitenverhaeltnis aus dem
  * viewBox (die Hoehe fiel auf 150px) - `aspect-ratio` gibt es ihm zurueck.
- * 600 / 200 = CHART.W / CHART.H (utils/chart.js); test-frontend-audit.js
+ * 600 / 200 = CHART.W / CHART.H (utils/chart.ts); test-frontend-audit.js
  * haelt beide Stellen gleich. */
 .chart {
   container-type: inline-size;
@@ -906,7 +906,7 @@
 /* DER GUTTER FOLGT DEM BREITESTEN WERT, WO ER GEMESSEN IST (#1607). Die
  * Mindestbreite oben ist an "5.550 €" bemessen; "₩6,000,000" ist in derselben
  * 12px-Schrift 67px breit und stand links ausserhalb seines Scrollports.
- * `fitChartGutter()` (utils/chart.js) schreibt die Breite des breitesten
+ * `fitChartGutter()` (utils/chart.ts) schreibt die Breite des breitesten
  * Y-Werts als `--chart-label-width` an das Elternelement des SVG und gibt ihm
  * diese Klasse - fuer jedes `svg.chart`, das ins Dokument kommt
  * (`watchChartGutters()`, #1722). Der Wert steht rechtsbuendig bei PAD_L - AXIS_GAP = 50
@@ -1030,7 +1030,7 @@ svg.chart {
  * Ein <button>, der eine Metrik AUSWÄHLT (Vitalwerte) oder zu ihr NAVIGIERT
  * (Gesundheits-Übersicht). Die Auswahl spricht über einen Innenring,
  * damit sich das Layout nicht verschiebt. Die Trend-Farbe bleibt in dieser
- * Variante Sekundärtext (betterWhen = null in utils/metric-card.js): „hoch"
+ * Variante Sekundärtext (betterWhen = null in utils/metric-card.ts): „hoch"
  * ist je nach Metrik gut ODER schlecht (Gewichtsabnahme, SpO₂), die Richtung
  * trägt allein der Pfeil.
  * -------------------------------------------------------- */
@@ -1103,7 +1103,7 @@ svg.chart {
 }
 
 /* --------------------------------------------------------
- * DIE KURZZEILE: EINE ZEILE STATT KENNZAHL-WAND (utils/metric-glance.js)
+ * DIE KURZZEILE: EINE ZEILE STATT KENNZAHL-WAND (utils/metric-glance.ts)
  *
  * Unter 640px nennt EIN Zeilentraeger die Leitzahl und bis zu zwei Nebenwerte;
  * ein Tipp klappt die Kennzahl-Karten (`.budget-glance-details`) darunter auf.
@@ -1241,7 +1241,7 @@ svg.chart {
 }
 
 /* DIE KURZZEILE MIT LEITZAHL (Critique R18, 2026-10-07;
- * `glanceLeadClass()` in utils/metric-glance.js). Die Zahl steigt von 18px auf
+ * `glanceLeadClass()` in utils/metric-glance.ts). Die Zahl steigt von 18px auf
  * Title 1 und steht allein in ihrer Zeile; die Nebenwerte ruecken als EINE
  * ruhige Zeile darunter (sie stehen im Markup vor dem Pfeil, `order` haelt den
  * Pfeil in der ersten Zeile). Neben der Zahl ist dafuer kein Platz: bei 390px

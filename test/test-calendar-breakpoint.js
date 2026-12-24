@@ -18,6 +18,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { routerSource } from './page-files.js';
 
 let phone = false;
 globalThis.window = globalThis.window ?? {};
@@ -182,8 +183,7 @@ test('das Kuerzel f trifft das Suchfeld, das der Kalender rendert', async () => 
   // Der Router ist in Node nicht ladbar (er zieht die ganze Shell), also wird
   // seine f-Aktion gelesen; die Kalenderseite dagegen ZEICHNET ihren Kopf, und
   // gemessen wird, ob darin steht, was die Aktion sucht.
-  const { readFileSync } = await import('node:fs');
-  const router = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
+  const router = routerSource();
   const action = router.match(/key: 'f',[\s\S]*?\} \},/)?.[0] ?? '';
   const ids = [...action.matchAll(/querySelector\('#([\w-]+)'\)/g)].map((m) => m[1]);
   assert.ok(ids.length > 0, 'die f-Aktion sucht ein Element per ID');

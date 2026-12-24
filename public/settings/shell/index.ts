@@ -1,10 +1,11 @@
 /**
  * The settings shell: navigation, overview and leaf in one page, the split layout and its watchers.
  */
+import { html } from 'lit-html';
 import { swapRegion } from '/utils/content-swap.ts';
+import { elementsOf } from '/utils/lit-draw.ts';
 import { resetPreferencesCache } from '../preferences-cache.ts';
 import { filterSettingsDomains, findSettingsLeaf, firstSettingsSheet, type SettingsLeaf, type SettingsUser } from '../registry.ts';
-import { hydrateIcons } from './common.ts';
 import { createNavigation, revealActiveNavigationLink, updateNavigationActiveState } from './navigation.ts';
 import { renderOverview, revealOverviewSection } from './overview.ts';
 import { renderToolbar } from './leaf-header.ts';
@@ -28,8 +29,8 @@ interface PreselectScope {
 
 /**
  * LIST + DETAIL FROM THE SPLIT THRESHOLD ON (S3). Whether the sidebar is shown is
- * decided by the CSS (settings.css, `@container settings-surface`), not by this
- * file - like the building block (utils/master-detail.js): `matchMedia` does not
+ * decided by the CSS (settings-shell.css, `@container settings-surface`), not by this
+ * file - like the building block (utils/master-detail.ts): `matchMedia` does not
  * know container queries, and a second threshold here would drift away from the
  * one in the stylesheet. What is asked is the computed display of the sidebar.
  */
@@ -141,29 +142,20 @@ export async function renderSettingsShell(container: HTMLElement, {
     // Header and body are siblings: the header is full-bleed and pads itself via
     // --page-inline-pad (#577), the body carries the same edge. The page is the
     // container the split threshold measures against.
-    const page = document.createElement('div');
-    page.className = 'settings-page';
-
-    const toolbar = document.createElement('div');
-    toolbar.className = 'page-toolbar settings-shell-header';
-
-    const body = document.createElement('div');
-    body.className = 'settings-page__body';
-
-    shell = document.createElement('div');
-    shell.className = 'settings-shell';
     const navigation = createNavigation(domains, user, activeLeaf);
-    content = document.createElement('div');
-    content.className = 'settings-shell__content';
-    content.id = 'settings-sheet';
-    shell.append(navigation, content);
-    body.appendChild(shell);
-    page.append(toolbar, body);
+    const [page] = elementsOf(html`<div class="settings-page"
+      ><div class="page-toolbar settings-shell-header"></div
+      ><div class="settings-page__body"
+        ><div class="settings-shell"
+          >${navigation}<div class="settings-shell__content" id="settings-sheet"></div
+        ></div
+      ></div
+    ></div>`);
+    const toolbar = page.querySelector<HTMLElement>('.settings-shell-header')!;
+    shell = page.querySelector<HTMLElement>('.settings-shell')!;
+    content = page.querySelector<HTMLElement>('.settings-shell__content')!;
     container.replaceChildren(page);
     watchHeadBlock(page, toolbar);
-    // Sidebar icons are hydrated once at mount; the detail icons are hydrated
-    // separately on each render (only in the content area).
-    hydrateIcons(navigation);
     requestAnimationFrame(() => revealActiveNavigationLink(navigation));
   }
 
@@ -207,7 +199,7 @@ export async function renderSettingsShell(container: HTMLElement, {
     // part of renderLeafContent places header and sheet in this same tick, so the
     // sheet glides in with its scaffolding, not only after the sections.
     //
-    // SINCE R19 WITH THE OLD PICTURE (swapRegion, utils/content-swap.js): going in,
+    // SINCE R19 WITH THE OLD PICTURE (swapRegion, utils/content-swap.ts): going in,
     // the sheet slides over the overview; going back, it slides out. Before, only
     // the new picture came in 8px from the edge, and the old level was simply gone.
     // The synchronous part runs in the transition, loading afterwards as before.
@@ -233,7 +225,6 @@ export async function renderSettingsShell(container: HTMLElement, {
   }
   const paintOverview = () => {
     renderOverview(content, domains, user);
-    hydrateIcons(content);
     if (toolbar) renderToolbar(toolbar, content, {} as Parameters<typeof renderToolbar>[2]);
   };
   if (drill) {

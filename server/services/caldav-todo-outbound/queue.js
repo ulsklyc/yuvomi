@@ -845,6 +845,11 @@ export function pendingShoppingCreations(conn, listId, accountId = null) {
  * Konten, unter denen ein hier angelegter Einkaufsartikel auf seinen Upload
  * wartet (#831). Anders als eine Aufgabe merkt sich ein Artikel kein Ziel - die
  * offene Arbeit ist deshalb nur über die Listenzuordnung sichtbar.
+ *
+ * Ein Lesefehler heisst hier "keine" (#3181): gefragt wird nur für den
+ * Sofortversuch, der volle Lauf lädt ohne diese Liste hoch. Die Antwort
+ * verschiebt Arbeit, sie ändert keine Daten; ein Wurf hielte auch das Senden
+ * der Löschungen und Änderungen aller Konten auf.
  * @param {Connection} conn
  */
 export function accountsWithPendingShoppingCreations(conn) {
@@ -859,13 +864,14 @@ export function accountsWithPendingShoppingCreations(conn) {
          AND i.external_source = 'local'
     `).all().map((r) => r.account_id).filter(Boolean);
   } catch (err) {
-    log.warn(`Pending shopping creations are not readable (${err.message}); treating them as none.`);
+    log.warn(`Pending shopping creations are not readable (${err.message}); the immediate attempt skips them.`);
     return [];
   }
 }
 
 /**
- * Konten mit wartenden Uploads.
+ * Konten mit wartenden Uploads. Ein Lesefehler heisst "keine", aus demselben
+ * Grund wie bei accountsWithPendingShoppingCreations (#3181).
  * @param {Connection} conn
  */
 export function accountsWithPendingCreations(conn) {
@@ -875,9 +881,7 @@ export function accountsWithPendingCreations(conn) {
        WHERE external_source = 'local' AND target_caldav_account_id IS NOT NULL
     `).all().map((r) => r.account_id).filter(Boolean);
   } catch (err) {
-    // Gedriftete Datenbank ohne Migration 136: kein Grund, den ganzen
-    // Sofortversuch scheitern zu lassen.
-    log.warn(`Pending creations are not readable (${err.message}); treating them as none.`);
+    log.warn(`Pending creations are not readable (${err.message}); the immediate attempt skips them.`);
     return [];
   }
 }

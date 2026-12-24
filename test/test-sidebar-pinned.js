@@ -1,6 +1,6 @@
 /**
  * Tests: Der gepinnte Eintrag der Seitenleiste nach dem Neuaufbau (#2324)
- * Modul: /public/utils/sidebar-pinned.js, Aufrufer in /public/router.js
+ * Modul: /public/utils/sidebar-pinned.ts, Aufrufer in /public/router.ts
  *
  * Gemeldet war: in Einstellungen > Aktive Module ein Modul umschalten, und
  * „Einstellungen" steht zweimal in der Seitenleiste. `rebuildNavigation()`
@@ -12,8 +12,8 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { placeSidebarNavItems, PINNED_CLASS } from '../public/utils/sidebar-pinned.js';
+import { placeSidebarNavItems, PINNED_CLASS } from '../public/utils/sidebar-pinned.ts';
+import { routerSource } from './page-files.js';
 
 // --------------------------------------------------------
 // DOM-Attrappe: genau die Knotenoperationen, die der Helfer benutzt
@@ -115,14 +115,14 @@ test('der Neuaufbau ersetzt den gepinnten Eintrag, statt den alten stehen zu las
 test('rebuildNavigation und renderAppShell setzen die Seitenleiste ueber den Helfer', () => {
   // Ein Aufrufer am Helfer vorbei baut den Fehler wieder: replaceChildren mit
   // allen Elementen legt den gepinnten Eintrag in den Scroller.
-  const router = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
+  const router = routerSource();
   const rebuild = /function rebuildNavigation\([\s\S]*?\n\}/.exec(router)?.[0] ?? '';
   assert.ok(rebuild, 'rebuildNavigation() ist nicht mehr auffindbar');
   assert.match(rebuild, /placeSidebarNavItems\(\s*navSidebarItems\s*,/,
     'rebuildNavigation() setzt die Seitenleiste nicht ueber placeSidebarNavItems()');
   assert.doesNotMatch(rebuild, /navSidebarItems\.replaceChildren\(/,
     'rebuildNavigation() fuellt den Scroller selbst und legt die Einstellungen hinein (#2324)');
-  const shell = /function renderAppShell\([\s\S]*?\n\}/.exec(router)?.[0] ?? '';
+  const shell = /function sidebarEl\([\s\S]*?\n\}/.exec(router)?.[0] ?? '';
   assert.match(shell, /splitPinnedNavItems\(\s*sidebarNavItems\(\)\s*\)/,
-    'renderAppShell() teilt die Elemente nicht mehr ueber splitPinnedNavItems()');
+    'sidebarEl() (renderAppShell) teilt die Elemente nicht mehr ueber splitPinnedNavItems()');
 });

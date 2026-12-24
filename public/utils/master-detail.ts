@@ -5,7 +5,7 @@
  *        die Liste, rechts das Detail der AUSGEWAEHLTEN Zeile - wie in Mail,
  *        Erinnerungen und Kontakte. Darunter bleibt alles, wie es ist: die
  *        Zeile oeffnet ihr Modal, Sheet oder ihren Aufklapper.
- * Abhaengigkeiten: utils/empty-state.js, i18n.js (Fehlerzustand der Spalte)
+ * Abhaengigkeiten: utils/empty-state.ts, i18n.js (Fehlerzustand der Spalte)
  *
  * WER WAS BESITZT
  *   - Die GEOMETRIE gehoert der Shell (`.split-view` in layout.css): eine
@@ -15,7 +15,7 @@
  *     Adresse (`?open=`), Zurueck-Taste, Pfeiltasten, Enter/Esc, Leerzustand.
  *   - Der INHALT gehoert dem Modul: `renderDetail()` zeichnet das Detail in
  *     den Koerper der Spalte - am besten ueber `openDetailView({ pane })` aus
- *     components/detail-view.js, dasselbe Markup wie im Popover und im Sheet.
+ *     components/detail-view.ts, dasselbe Markup wie im Popover und im Sheet.
  *
  * OB DIE SPALTE STEHT, ENTSCHEIDET DAS CSS, NICHT DIESE DATEI. `matchMedia`
  * kennt keine Container Queries, und eine zweite Schwelle hier liefe der im
@@ -205,7 +205,7 @@ function writeHistory(mode: HistoryMode, hrefFor: (id: string | null) => string,
   if (mode === 'none') return;
   const path = hrefFor(id);
   if (path === `${location.pathname}${location.search}${location.hash}`) return;
-  // `path` im State: der Router liest ihn bei popstate (router.js).
+  // `path` im State: der Router liest ihn bei popstate (shell/router/global-events.ts).
   if (mode === 'push') history.pushState({ path }, '', path);
   else history.replaceState({ ...(history.state ?? {}), path }, '', path);
 }
@@ -455,7 +455,7 @@ export function mountMasterDetail({
   /**
    * @param id
    * @param [opts] `swap`: die AUSWAHL hat gewechselt - der
-   *   neue Inhalt blendet ein (utils/content-swap.js, ohne Richtung: nur
+   *   neue Inhalt blendet ein (utils/content-swap.ts, ohne Richtung: nur
    *   `opacity`, ein Versatz machte die Spalte fuer die Dauer zum Bezugsrahmen
    *   ihres klebenden Kopfes). Ein Neuzeichnen DERSELBEN Auswahl (nach dem
    *   Speichern, `refresh({ repaint })`) blendet nicht: dort wechselt ein

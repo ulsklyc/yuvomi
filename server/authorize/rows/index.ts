@@ -23,6 +23,7 @@ import { categoryVisibleWhere, noteVisibleWhere } from './notes.ts';
 import { notificationChannelVisibleWhere } from './notification-channels.ts';
 import { quickLinkRowVisible, quickLinkVisibleWhere } from './quick-links.ts';
 import { reminderTargetVisibleSql } from './reminders.ts';
+import { taskRowsVisibleWhere, taskRowVisibleTo } from './tasks.ts';
 
 /** The data types with a "visible to this viewer" rule. */
 type RowType =
@@ -53,19 +54,13 @@ function required<T>(value: T | null | undefined, what: string, type: string): T
   return value;
 }
 
-/**
- * The assignment table and its key column per assignable type: the one list both
- * visibleWhere() and rowVisible() read.
- */
-const ASSIGNMENTS = Object.freeze({
-  tasks: Object.freeze(['task_assignments', 'task_id'] as const),
-  events: Object.freeze(['event_assignments', 'event_id'] as const),
-});
+/** The assignment table of events and its key column (tasks: rows/tasks.ts). */
+const EVENT_ASSIGNMENTS = Object.freeze(['event_assignments', 'event_id'] as const);
 
 /** Per type: the rule with its fixed tables and the default viewer of the old function. */
 const ROW_RULES: Readonly<Record<RowType, RowRule>> = Object.freeze({
-  tasks: (alias, viewer = '?') => visibilityWhere(alias, ...ASSIGNMENTS.tasks, viewer),
-  events: (alias, viewer = '?') => visibilityWhere(alias, ...ASSIGNMENTS.events, viewer),
+  tasks: (alias, viewer = '?') => taskRowsVisibleWhere(alias, viewer),
+  events: (alias, viewer = '?') => visibilityWhere(alias, ...EVENT_ASSIGNMENTS, viewer),
   notes: (alias, viewer = '?') => noteVisibleWhere(alias, viewer),
   note_categories: (alias, viewer = '?') => categoryVisibleWhere(alias, viewer),
   documents: (alias, viewer = '@userId') => documentVisibleWhere(alias, viewer),
@@ -137,9 +132,9 @@ type RowCheck = (database: Database, row: Record<string, unknown>, viewerId: unk
  */
 const ROW_CHECKS: Readonly<Partial<Record<RowType, RowCheck>>> = Object.freeze({
   tasks: (database, row, viewerId, { assignedIds }) =>
-    assignableRowVisible(database, ...ASSIGNMENTS.tasks, row, viewerId, assignedIds),
+    taskRowVisibleTo(database, row, viewerId, assignedIds),
   events: (database, row, viewerId, { assignedIds }) =>
-    assignableRowVisible(database, ...ASSIGNMENTS.events, row, viewerId, assignedIds),
+    assignableRowVisible(database, ...EVENT_ASSIGNMENTS, row, viewerId, assignedIds),
   quick_links: (_database, row, viewerId) => quickLinkRowVisible(row, viewerId),
 });
 

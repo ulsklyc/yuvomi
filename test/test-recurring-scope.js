@@ -1,5 +1,5 @@
 /**
- * Tests: Serientermin-Scope-Logik (public/utils/recurrence-scope.js, #532)
+ * Tests: Serientermin-Scope-Logik (public/utils/recurrence-scope.ts, #532)
  * Fokus:
  *  - truncateRuleBefore kürzt Serien per UNTIL (Vortag, inklusiv) und wirft
  *    bestehendes UNTIL/COUNT ab; Reihenfolge FREQ;INTERVAL;BYDAY;UNTIL.
@@ -16,7 +16,7 @@ import assert from 'node:assert/strict';
 import { getSupportedLocales } from '../public/i18n.js';
 import { readFileSync, readdirSync } from 'node:fs';
 
-const recurrenceScope = await import('../public/utils/recurrence-scope.js');
+const recurrenceScope = await import('../public/utils/recurrence-scope.ts');
 const { truncateRuleBefore, shiftSeriesStart, shiftEndForStart,
         isLocalRecurringSeries, isExternalRecurringSeries, canOverrideCalendarOccurrence,
         followingMeansWholeSeries, requiresWholeSeriesConfirmation } = recurrenceScope;

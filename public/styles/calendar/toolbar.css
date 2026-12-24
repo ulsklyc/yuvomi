@@ -1,0 +1,617 @@
+/* Part of calendar.css, which lists the parts in cascade order. */
+@layer legacy {
+/* --------------------------------------------------------
+ * Kalender-Toolbar (Navigation + Ansichts-Umschalter)
+ * -------------------------------------------------------- */
+/* Gerüst (Shell) jetzt geteilt via .page-toolbar in layout.css. Der Kalender hat
+ * keinen Titel — er füllt das Shell mit Monats-Navigation (cal-toolbar__* unten).
+ * Die Mobile-Wrap-Regeln weiter unten bleiben kalender-spezifisch. */
+/* `.cal-toolbar__nav` (samt Akzentfarbe der Pfeile) ist entfallen (R19): kein
+ * Markup traegt die Klasse mehr, die Pfeile kommen aus utils/period-stepper.ts
+ * und stehen neutral wie in jedem Zeitraum-Kopf. */
+.cal-toolbar__label {
+  font-size: var(--text-base);
+  font-weight: var(--font-weight-semibold);
+  /* BASIS 0, ALSO EINE FESTE BREITE (Critique 2026-09-24). Mit Basis `auto`
+   * brachte das Label seine Textbreite mit, und die ist je Ansicht eine andere:
+   * mobil 156px im Monat, 186px im Tag - der Weiter-Pfeil sprang beim
+   * Ansichtswechsel 30px, und in der Tagesansicht schob er „Heute" ueber die
+   * Kante. Mit Basis 0 bekommt das Label genau den Rest der Zeile, egal was
+   * darin steht; die Pfeile stehen damit in allen vier Ansichten fest. Den
+   * Fall, gegen den `auto` einmal eingefuehrt wurde (#882: ein Label in einer
+   * Zeile OHNE freien Raum fiel auf 0px), faengt die 7ch-Untergrenze darunter -
+   * und der Center-Slot selbst waechst per Basis 0 in allen Restplatz seiner
+   * Zeile (layout.css), ist also nie die Zeile ohne Raum. */
+  flex: 1 1 0;
+  /* Untergrenze statt 0: gekuerzt darf das Label werden, verschwinden nicht.
+   * 7ch traegt "Aug 2026" - der kuerzeste Stand, aus dem noch hervorgeht, wo
+   * man im Kalender steht. */
+  min-width: 7ch;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* AB 768px EINE FESTE BREITE STATT DES GANZEN RESTS. Mit Basis 0 fuellte das
+ * Label bei 1280px die ganze Mitte der Titelzeile (571px), und die Pfeile
+ * standen 630px auseinander - fuer jeden Zeitraumwechsel mit der Maus ein
+ * Weg quer ueber den Kopf (Critique 2026-09-24, Persona Alex). 15rem tragen
+ * das laengste deutsche Label („Mittwoch, 30.09.2026", „KW 39 · September
+ * 2026": 192px) mit Luft; laengere Locales kuerzt die Ellipse. Die Breite
+ * haengt nicht am Text - die Pfeile springen auch hier nicht. */
+@media (min-width: 768px) {
+  .cal-toolbar__label {
+    flex: 0 1 15rem;
+  }
+}
+
+/* „Heute" ist eine Aktion, keine Selektion - und stand als getönte Fläche neben
+ * den getönten View-Segmenten, las sich also wie eine dritte aktive Ansicht.
+ * Trägt jetzt .btn.btn--secondary: dieselbe Kapsel und dieselbe Outline-
+ * Grammatik wie „Aktuell" im Budget und „Heute" im Wochenplan, die vorher drei
+ * Formen für eine Funktion waren (Finish-Review Runde 4, Befund 4). */
+.cal-toolbar__today {
+  padding: var(--space-1) var(--space-3);
+}
+
+/* DIE ANSICHTSWAHL IST DAS KANON-SEGMENT (.segmented, panel.css; D1, Critique
+ * 2026-10-16). Hier standen ein eigenes Well (radius-sm, ohne Kante) und eine
+ * eigene Aktiv-Pille - die dritte Optik derselben Bedienfrage neben dem
+ * Aufgaben-Umschalter und den Dokumenten. Seit R22 (D8) auch die Schrift des
+ * Segments: hier stand die 15px-Sekundaerrolle, jedes andere Segment der App
+ * schreibt 14px (`--text-sm`, panel.css). Keine eigene Regel mehr. */
+
+/* Mobiles Umbrechen kommt jetzt aus .page-toolbar--wrap (layout.css): die
+ * Datums-Navigation (.cal-toolbar__month = Center-Slot) rutscht als Gruppe auf
+ * Zeile 2, Titel + Ansichts-Umschalter bleiben auf Zeile 1.
+ *
+ * Das Scrollen der Ansichts-Leiste stand hier als Modul-Rezept - ohne
+ * `min-width: 0`, also scrollte sie zwar, schrumpfte aber nie: in `uk` lief der
+ * Kopf damit bei 375px um 72px über die Viewport-Kante. Es kommt jetzt aus der
+ * Shell-Regel „Tab-Leiste im Modulkopf" (layout.css), die über `[role=tablist]`
+ * greift und deshalb jede Leiste erfasst, nicht die vier bekannten. */
+/* DER KOPF-WERKZEUG-SLOT (D1, Critique 2026-10-16).
+ *
+ * Die Bar-Zeile traegt das Ansichts-Segment und die Werkzeuge - Suchfeld,
+ * Filter - in DIESER Reihenfolge. Wird es in einer langen Locale eng, gibt das
+ * SEGMENT nach (es scrollt mit Fade, Werkzeugzeilen-Regel), nie die Werkzeuge.
+ *
+ * Der Stepper sitzt mit dem Pop-up der Ansichtswahl im Center-Slot; der
+ * Wrapper `.cal-toolbar__stepper` loest sich ueberall auf, wo der Pop-up-Knopf
+ * nicht steht (ab 640px), und die Regeln der Shell sehen die Teile des
+ * Steppers als Kinder des Slots wie zuvor. */
+.cal-toolbar__bar {
+  gap: var(--space-2);
+  flex-wrap: nowrap;
+}
+
+.cal-toolbar__views {
+  min-width: 0;
+}
+
+.cal-toolbar__tools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 1 1 auto;
+  justify-content: flex-end;
+  min-width: 0;
+  margin-inline-start: auto;
+}
+
+.cal-toolbar__tools > .cal-toolbar__filter-btn {
+  flex-shrink: 0;
+}
+
+.cal-toolbar__stepper {
+  display: contents;
+}
+
+/* Der Ort steht nur im angedockten Telefonkopf (unten, D20). */
+.cal-toolbar__place {
+  display: none;
+}
+
+/* Die Ansichtswahl als Pop-up gibt es nur mobil (R9 M5) - darueber waehlt das Segment. */
+.cal-toolbar__view-menu {
+  display: none;
+}
+
+/* AB 1024px IST DER KOPF EINE ZEILE, WENN SIE PASST (D1, Critique 2026-10-16:
+ * 125px in zwei Zeilen, ~540px Leerraum neben dem Stepper; Sonde 19).
+ *
+ * Ob sie passt, misst calendar.js (`syncToolbarFit`) und setzt dann
+ * `cal-toolbar--one-row`: die Bar-Zeile verliert ihre volle Breite und steht
+ * als Gruppe hinter dem Zeitraum, der Aktions-Slot (Verwalten, angedockte
+ * Pille) am Zeilenende. Ohne die Klasse - neben der Seitenleiste, in langen
+ * Locales - gilt die Werkzeugzeilen-Regel der Shell: Titel, Zeitraum und
+ * Aktionen in EINER Zeile, die Bar-Zeile als eigene volle zweite. Ein reiner
+ * CSS-Umbruch haette die Aktionen hinter der Bar-Zeile mit in Zeile 2
+ * genommen (#882: die Titelzeile baute zwei Zeilen).
+ *
+ * Das Label hat in beiden Faellen seine feste Breite (seit R19 11.75rem
+ * in 18px fett, siehe unten), damit die Pfeile in allen vier Ansichten
+ * stillstehen; das Segment gibt in der einen Zeile nicht nach (das Suchfeld
+ * tut es). */
+@media (min-width: 1024px) {
+  .page-toolbar.cal-toolbar > .page-toolbar__center {
+    flex: 0 0 auto;
+  }
+
+  /* DER ZEITRAUM IST DER TITEL DES KOPFS (#1797; vorher R19: 18px fett in
+   * einer festen 11.75rem-Box neben „Kalender" 22px). Seit der Shell-Variante
+   * „Zeitraum als Titel" (layout.css) traegt er die Titelrolle (typography.css)
+   * in seiner natuerlichen Breite, die Pfeile stehen direkt davor. Die feste
+   * Box hielt die Pfeile vom Zeitraum fern; stillstehen laesst sie jetzt die
+   * gemessene Mindestbreite je Ansicht (`syncPeriodTitleWidth`). */
+  .cal-toolbar__label {
+    flex: 0 0 auto;
+  }
+
+  .cal-toolbar__views {
+    flex-shrink: 0;
+  }
+
+  /* Basis 0 mit `min-content` als Untergrenze: die Gruppe waechst real in den
+   * Rest - das Suchfeld bis zu seiner Kanonbreite. */
+  .page-toolbar.cal-toolbar.cal-toolbar--one-row > .page-toolbar__bar {
+    order: 0;
+    flex: 1 1 0;
+    min-width: min-content;
+    padding-block: 0;
+    border-block-start: 0;
+  }
+
+  .page-toolbar.cal-toolbar.cal-toolbar--one-row > .page-toolbar__actions {
+    order: 1;
+  }
+
+  /* DIE KOMPAKTE EINE ZEILE (Critique R21, D9 - calendar.js `syncToolbarFit`).
+   * Wo die volle Zeile nicht passt (1280: 153px zu wenig), steht der Kopf
+   * trotzdem in einer Zeile: "Kalender verwalten" wohnt dann nur im
+   * Filterblatt (dort steht der Eintrag auf jeder Breite), und die Suche nimmt
+   * die Icon-Form der Shell - dieselbe Haut wie unter 768px (layout.css,
+   * "Die Suche wechselt in ihre Icon-Form"): Quadrat in Zielgroesse, Ring,
+   * Lupe im Akzent, das Feld darin unsichtbar. Mit Fokus oder Begriff geht sie
+   * zum Feld auf und nimmt den Platz der Ansichtswahl - die Treffer ersetzen
+   * die Ansicht ohnehin, und die Zeile bricht nicht um. */
+  .page-toolbar.cal-toolbar--compact > .page-toolbar__actions > .cal-toolbar__calendars-btn {
+    display: none;
+  }
+
+  .page-toolbar.cal-toolbar--compact .page-toolbar__tools > label.page-search:not(:focus-within):not(:has(input:not(:placeholder-shown))) {
+    flex: 0 0 auto;
+    width: var(--target-base);
+    min-width: var(--target-base);
+    max-width: var(--target-base);
+    block-size: var(--target-base);
+    border: 1.5px solid var(--color-border);
+    border-radius: var(--radius-full);
+  }
+
+  .page-toolbar.cal-toolbar--compact .page-toolbar__tools > label.page-search:not(:focus-within):not(:has(input:not(:placeholder-shown))) .page-search__input {
+    min-height: 0;
+    block-size: calc(var(--target-base) - 2 * 1.5px);
+    padding-inline: 0;
+    border-color: transparent;
+    background: transparent;
+    color: transparent;
+  }
+
+  /* Ohne `:has()`: ein Platzhalter steht nur im leeren Feld (Begruendung und
+   * Messung an der gleichen Regel in layout.css). */
+  .page-toolbar.cal-toolbar--compact .page-toolbar__tools > label.page-search:not(:focus-within) .page-search__input::placeholder {
+    color: transparent;
+  }
+
+  .page-toolbar.cal-toolbar--compact .page-toolbar__tools > label.page-search:not(:focus-within):not(:has(input:not(:placeholder-shown))) .page-search__icon {
+    inset-inline: 0;
+    margin-inline: auto;
+    color: var(--color-accent);
+  }
+
+  .page-toolbar.cal-toolbar--compact:has(.cal-toolbar__search:focus-within) .cal-toolbar__views,
+  .page-toolbar.cal-toolbar--compact:has(.cal-toolbar__search input:not(:placeholder-shown)) .cal-toolbar__views {
+    display: none;
+  }
+
+  .page-toolbar.cal-toolbar--compact .page-toolbar__tools > label.page-search:is(:focus-within, :has(input:not(:placeholder-shown))) {
+    flex: 1 1 auto;
+    max-width: none;
+  }
+
+  /* OHNE `:has()` (Safari < 15.4, Firefox < 121) fiel jede Regel oben, die
+   * `:not(:has(...))` traegt, als Ganzes weg: die Suche blieb ein Feld in
+   * voller Breite, und die eine Zeile, fuer die der kompakte Kopf da ist,
+   * brach um. Hier traegt dieselbe Icon-Form den Stand "Begriff steht" als
+   * Klasse (`is-filled`, utils/page-search.ts haelt sie nach). Die
+   * Ansichtswahl bleibt daneben stehen - sie auszublenden braucht den
+   * Elternselektor; das aufgeklappte Feld teilt sich dann die Zeile. */
+  @supports not selector(:has(*)) {
+    .page-toolbar.cal-toolbar--compact .page-toolbar__tools > label.page-search:not(:focus-within):not(.is-filled) {
+      flex: 0 0 auto;
+      width: var(--target-base);
+      min-width: var(--target-base);
+      max-width: var(--target-base);
+      block-size: var(--target-base);
+      border: 1.5px solid var(--color-border);
+      border-radius: var(--radius-full);
+    }
+
+    .page-toolbar.cal-toolbar--compact .page-toolbar__tools > label.page-search:not(:focus-within):not(.is-filled) .page-search__input {
+      min-height: 0;
+      block-size: calc(var(--target-base) - 2 * 1.5px);
+      padding-inline: 0;
+      border-color: transparent;
+      background: transparent;
+      color: transparent;
+    }
+
+    .page-toolbar.cal-toolbar--compact .page-toolbar__tools > label.page-search:not(:focus-within):not(.is-filled) .page-search__icon {
+      inset-inline: 0;
+      margin-inline: auto;
+      color: var(--color-accent);
+    }
+
+    .page-toolbar.cal-toolbar--compact .page-toolbar__tools > label.page-search.is-filled {
+      flex: 1 1 auto;
+      max-width: none;
+    }
+  }
+}
+
+/* DIE LUPE MISST WIE IHRE ZEILE (R22, D8). Am Zeiger stehen Pfeile, Filter,
+ * Segment und "+ Termin" auf --target-md (40px); die Icon-Form der Suche hielt
+ * --target-base und stand mit 44px als einziges Ziel ueber die Zeile hinaus.
+ * Am Finger (Tablet quer) bleibt --target-base, wie bei jedem Nachbarn. */
+@media (min-width: 1024px) and (hover: hover) {
+  .page-toolbar.cal-toolbar--compact .page-toolbar__tools > label.page-search:not(:focus-within):not(:has(input:not(:placeholder-shown))) {
+    width: var(--target-md);
+    min-width: var(--target-md);
+    max-width: var(--target-md);
+    block-size: var(--target-md);
+  }
+
+  .page-toolbar.cal-toolbar--compact .page-toolbar__tools > label.page-search:not(:focus-within):not(:has(input:not(:placeholder-shown))) .page-search__input {
+    block-size: calc(var(--target-md) - 2 * 1.5px);
+  }
+
+  @supports not selector(:has(*)) {
+    .page-toolbar.cal-toolbar--compact .page-toolbar__tools > label.page-search:not(:focus-within):not(.is-filled) {
+      width: var(--target-md);
+      min-width: var(--target-md);
+      max-width: var(--target-md);
+      block-size: var(--target-md);
+    }
+
+    .page-toolbar.cal-toolbar--compact .page-toolbar__tools > label.page-search:not(:focus-within):not(.is-filled) .page-search__input {
+      block-size: calc(var(--target-md) - 2 * 1.5px);
+    }
+  }
+}
+
+/* TABLET (768-1023px): ZWEI ZEILEN STATT DREI (Critique 2026-10-16: 182px in
+ * drei Zeilen bei 834px, Filter und Suche ohne Abstand). Zeile 1 traegt den
+ * Large Title und die Werkzeuge - Suchfeld in Kanonbreite, Filter -, Zeile 2
+ * Zeitraum und Ansichts-Segment. Die Bar-Zeile loest sich dafuer auf; die
+ * Titelbasis ist die Zeile abzueglich Siegel und Werkzeugen, damit der
+ * Zeitraum nie neben den Titel rutscht, auch wenn dort Platz waere. */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .page-toolbar--period-title.cal-toolbar > .cal-toolbar__bar,
+  .page-toolbar--period-title.cal-toolbar .cal-toolbar__tools {
+    display: contents;
+  }
+
+  /* `--page-status-lead`: das Ueberlappungszeichen (#1462) steht mit in Zeile 1. */
+  .page-toolbar.cal-toolbar:not(.page-toolbar--in-group) > .page-toolbar__title {
+    flex: 1 1 calc(100% - var(--seal-head-lead) - var(--page-search-width) - var(--target-base) - 2 * var(--page-toolbar-gap) - var(--page-status-lead, 0px));
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .cal-toolbar__filter-btn {
+    flex-shrink: 0;
+  }
+
+  .page-toolbar.cal-toolbar.page-toolbar--wrap > .page-toolbar__center,
+  .cal-toolbar__views {
+    order: 2;
+  }
+
+  .page-toolbar.cal-toolbar.page-toolbar--wrap > .page-toolbar__center {
+    flex: 0 1 auto;
+  }
+
+  .cal-toolbar__views {
+    flex-shrink: 0;
+  }
+}
+
+/* MOBIL ZWEI KOPFZEILEN (R9 M5, Re-Critique 2026-09-27 A8 P2-3; D1).
+ *
+ * Wie in Apples Kalender waehlt man die Ansicht unter 640px aus einem Menue
+ * (calendar.js, viewMenuHtml); das Segment verschwindet, und die Bar-Zeile
+ * loest sich auf (`display: contents`): Lupe und Filter ruecken als Gruppe an
+ * das Ende der Titelzeile - die Lupe zuerst (D1: Suche · Ansicht · Filter) -,
+ * der Zeitraum behaelt mit dem Pop-up-Knopf der Ansicht die zweite Zeile.
+ *
+ * DAS WORT DER ANSICHT STEHT IN ZEILE 2, NICHT NEBEN DEM TITEL: gemessen 390px
+ * hatte die Titelzeile neben "Kalender" und zwei Werkzeugen 71px frei, der
+ * Knopf mit "Woche" braucht 74-84px - der Titel waere angeschnitten worden.
+ * Zeile 2 traegt ihn, weil der Reset ("Heute") dort auf den Wert rueckt
+ * (wie im Budget, layout.css `--period-inline`): seine reservierte Box
+ * (~70px) wird frei, das Label behaelt seine Breite (~160px). */
+@media (max-width: 639px) {
+  .cal-toolbar__views {
+    display: none;
+  }
+
+  /* NUR IM MARKIERTEN ZEITRAUM-KOPF (R17 Z1, DESIGN.md „Variante: Zeitraum-
+   * Kopf"): Werkzeuge in Zeile 1 sind die eine benannte Abweichung von der
+   * Kopfregel, und die Kennklasse im Markup ist ihre Erlaubnis
+   * (test:mobile-chrome prueft jede Regel, die eine Bar-Zeile aufloest). */
+  .page-toolbar--period-title.cal-toolbar > .cal-toolbar__bar,
+  .page-toolbar--period-title.cal-toolbar .cal-toolbar__tools {
+    display: contents;
+  }
+
+  .page-toolbar.cal-toolbar:not(.page-toolbar--in-group) > .page-toolbar__title {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Lupe und Filter folgen dem Titel in der DOM-Reihenfolge; der Titel waechst
+   * (Basis 0) und schiebt sie ans Zeilenende, der Zeitraum steht per `order`
+   * in Zeile 2. Die Lupe nimmt ihre Icon-Form aus der Shell (layout.css). */
+  .cal-toolbar__filter-btn {
+    flex-shrink: 0;
+  }
+
+  /* Die offene Suche nimmt die Zeile (wie in `--title-tools`, layout.css):
+   * mit Fokus oder Begriff verlaesst der Titel das Bild, nicht den Baum. */
+  .page-toolbar.cal-toolbar:has(.cal-toolbar__search:focus-within) > .page-toolbar__title,
+  .page-toolbar.cal-toolbar:has(.cal-toolbar__search input:not(:placeholder-shown)) > .page-toolbar__title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .page-toolbar.cal-toolbar.page-toolbar--wrap > .page-toolbar__center {
+    order: 2;
+    flex-basis: 100%;
+    gap: var(--space-2);
+  }
+
+  /* Zeitraum + Ansicht: der Stepper nimmt den Rest, der Knopf seine Breite. */
+  /* `contain: inline-size`: der Stepper meldet keine Inhaltsbreite nach
+   * aussen. Die Shell gibt dem Center-Slot `min-width: min-content` (gegen
+   * Ueberlappung im eingeklappten Kopf), und darin zaehlte das ungekuerzte
+   * Zeitraumlabel mit - in uk ragte die Zeile 42px ueber die Kante (Sonde 1).
+   * Der Stepper nimmt den Rest der Zeile, das Label kuerzt mit Ellipse. */
+  .cal-toolbar__stepper {
+    display: flex;
+    align-items: center;
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: var(--target-base);
+    contain: inline-size;
+    position: relative;
+  }
+
+  /* Das Wort der Ansicht hat eine Obergrenze: "Порядок денний" (uk) schob die
+   * Zeitraumzeile bei 375px 42px ueber die Kante (Sonde 1). Laenger kuerzt
+   * es mit Ellipse; der Name des Knopfs nennt die Ansicht vollstaendig. */
+  .cal-toolbar__view-menu {
+    display: inline-flex;
+    flex: 0 1 auto;
+    gap: var(--space-1);
+    max-inline-size: 7.5rem;
+    min-width: 0;
+    padding-inline: var(--space-3);
+    min-height: var(--target-base);
+  }
+
+  /* DIE BREITE GIBT DAS LAENGSTE WORT VOR, NICHT DAS GEZEIGTE (Critique R21,
+   * a3: der Weiter-Pfeil sprang 26px zwischen „Tag" und „Agenda"). Alle vier
+   * Woerter liegen in EINER Rasterzelle, nur das der aktiven Ansicht ist zu
+   * sehen; die Zelle ist so breit wie das breiteste. Die Obergrenze des Knopfs
+   * (oben) und die Ellipse gelten weiter: `minmax(0, 1fr)` laesst die Zelle
+   * darunter schrumpfen. */
+  .cal-toolbar__view-menu-words {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+  }
+
+  .cal-toolbar__view-menu-label,
+  .cal-toolbar__view-menu-sizer {
+    grid-area: 1 / 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .cal-toolbar__view-menu-sizer {
+    visibility: hidden;
+  }
+
+  /* DER RESET LIEGT AUF DEM WERT (Muster Budget, layout.css `--period-inline`):
+   * durchsichtig zwischen den Pfeilen, ein Tipp aufs Label springt zurueck;
+   * der Wert steht im Modulton, solange man neben dem laufenden Zeitraum
+   * steht. Name und Tab-Stopp des Knopfs bleiben. */
+  .cal-toolbar__stepper > .cal-toolbar__today.is-current {
+    display: none;
+  }
+
+  .cal-toolbar__stepper > .cal-toolbar__today {
+    position: absolute;
+    inset-block: 0;
+    inset-inline: var(--target-base);
+    min-width: 0;
+    padding: 0;
+    overflow: hidden;
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+    color: transparent;
+  }
+
+  .cal-toolbar__stepper > .period-stepper__value--away {
+    color: var(--module-accent);
+  }
+
+  /* EINGEKLAPPT EINE ZEILE (R17 Schritt 5, Critique 2026-10-07 A1 P1; R20 6c).
+   *
+   * Der Zeitraum rueckt mit dem Pop-up-Knopf in die frei gewordene Titelzeile,
+   * vor Lupe und Filter - wie der kompakte Kopf von Apple Kalender: das
+   * Label, die Ansicht MIT Wort, Suche und Filter. Was dafuer weicht, sind
+   * die beiden Pfeile (Ulas 2026-10-17, Option b). Bis R20 wichen statt ihrer
+   * das Wort der Ansicht und der ruhende Filter - eingeklappt blieb ein
+   * stummes Auf/Ab-Zeichen, und wer filtern wollte, musste erst ins Menue.
+   *
+   * Blaettern geht eingeklappt weiter: per Wisch (period-swipe.js), per Taste
+   * (j/k und Pfeiltasten, shell/router/shortcuts.ts) und ueber das Ansichtsmenue, das die
+   * gefalteten Pfeile als Eintraege aufnimmt (`data-collapse-fold`,
+   * wireCollapsingHeader in utils/collapsing-header.ts). "Heute" liegt schon auf dem Wert;
+   * ohne Pfeile deckt er das ganze Label, ein Tipp darauf springt zurueck.
+   * Steht man im laufenden Zeitraum, ist er verborgen und inert - dort gibt
+   * es nichts zurueckzusetzen. Die Lupe faltet nicht: sie ist ein Feld. */
+  .page-toolbar--period-title.cal-toolbar.page-toolbar--capped.is-collapsed > .page-toolbar__center {
+    order: 0;
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  /* NIE EIN KOPF OHNE ORT (DESIGN.md, Kopfregel 1; Critique R22, a1, D20).
+   * Eingeklappt verliess der Titel das Bild, und die Zeile nannte nur noch
+   * „22.10. - 21.11.2026" und „Agenda" - kein Wort, wo man ist. Jetzt steht
+   * „Kalender" als Caption ueber dem Zeitraum, in derselben Zeile; der Stepper
+   * behaelt dabei seine 48px (vorher 48 -> 24px beim Andocken, die Zeile
+   * sprang: Agenda-Scroll-CLS 0,006-0,012). */
+  /* Zwei Zeilen im Stepper per Umbruch, nicht per Richtung: die Richtung im
+   * Kopf gehoert der Shell (test-frontend-audit, "der Modulkopf gehoert der
+   * Shell"). Der Ort nimmt die ganze erste Zeile, der Zeitraum steht darunter. */
+  .page-toolbar--period-title.cal-toolbar.page-toolbar--capped.is-collapsed .cal-toolbar__stepper {
+    flex-wrap: wrap;
+    align-content: center;
+  }
+
+  .page-toolbar--period-title.cal-toolbar.page-toolbar--capped.is-collapsed .cal-toolbar__place {
+    display: block;
+    flex: 0 0 100%;
+    max-inline-size: 100%;
+  }
+
+  .page-toolbar--period-title.cal-toolbar.page-toolbar--capped.is-collapsed .cal-toolbar__stepper > .cal-toolbar__label {
+    flex: 0 1 auto;
+    text-align: start;
+  }
+
+  .page-toolbar--period-title.cal-toolbar.page-toolbar--capped.is-collapsed .cal-toolbar__stepper > .period-stepper__prev[data-collapse-fold],
+  .page-toolbar--period-title.cal-toolbar.page-toolbar--capped.is-collapsed .cal-toolbar__stepper > .period-stepper__next[data-collapse-fold] {
+    display: none;
+  }
+
+  .page-toolbar--period-title.cal-toolbar.page-toolbar--capped.is-collapsed .cal-toolbar__stepper > .cal-toolbar__today[data-collapse-fold] {
+    inset-inline: 0;
+  }
+
+  /* Der Knopf der Ansicht teilt die Zeile mit Label, Lupe und Filter: mit
+   * halbem Innenrand traegt das Label bei 390px die Agenda-Spanne
+   * "17.10. - 16.11.2026" ungekuerzt (gemessen 158px Text in 154px). */
+  .page-toolbar--period-title.cal-toolbar.page-toolbar--capped.is-collapsed .cal-toolbar__view-menu {
+    padding-inline: var(--space-2);
+  }
+
+  /* Eingeklappt gibt es keine Pfeile, die stehen muessten (R21): der Knopf
+   * nimmt dort nur sein eigenes Wort, und das Label behaelt die Breite
+   * (320px, Tag: 92 -> 118px). Die Platzhalter verlassen nur den Fluss. */
+  .page-toolbar--period-title.cal-toolbar.page-toolbar--capped.is-collapsed .cal-toolbar__view-menu-sizer {
+    position: absolute;
+  }
+}
+
+/* NIE EIN KOPF OHNE ORT, AUCH AM TABLET (R22 S10, aus S5 offen). Zwischen 640
+ * und 1023px nannte der angedockte Kopf Suche, Filter, Zeitraum und Ansichten,
+ * aber nicht den Ort. Der Stepper loest sich dort auf (`display: contents`,
+ * oben), die Pfeile bleiben stehen; deshalb ordnet hier der Zeitraum-Slot
+ * selbst: „Kalender" als Caption in der Spalte des Zeitraums ueber dem Label,
+ * Pfeile und „Heute" ueber beide Zeilen. Caption und Label (13 + 24px) passen
+ * in die 48px der Zeile - der Kopf waechst nicht. Die Schrift der Caption gilt
+ * fuer Telefon und Tablet (unten). */
+@media (min-width: 640px) and (max-width: 1023px) {
+  .page-toolbar--period-title.cal-toolbar.page-toolbar--capped.is-collapsed > .page-toolbar__center {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-rows: auto auto;
+    align-content: center;
+    align-items: center;
+    row-gap: 0;
+  }
+
+  .page-toolbar--period-title.cal-toolbar.page-toolbar--capped.is-collapsed .cal-toolbar__place {
+    display: block;
+    grid-area: 1 / 2;
+    text-align: center;
+  }
+
+  .page-toolbar--period-title.cal-toolbar.page-toolbar--capped.is-collapsed .cal-toolbar__stepper > .cal-toolbar__label {
+    grid-area: 2 / 2;
+  }
+
+  .page-toolbar--period-title.cal-toolbar.page-toolbar--capped.is-collapsed .cal-toolbar__stepper > .period-stepper__prev {
+    grid-area: 1 / 1 / 3 / 2;
+  }
+
+  .page-toolbar--period-title.cal-toolbar.page-toolbar--capped.is-collapsed .cal-toolbar__stepper > .period-stepper__next {
+    grid-area: 1 / 3 / 3 / 4;
+  }
+
+  .page-toolbar--period-title.cal-toolbar.page-toolbar--capped.is-collapsed .cal-toolbar__stepper > .cal-toolbar__today {
+    grid-area: 1 / 4 / 3 / 5;
+  }
+}
+
+/* Die Caption des Orts im angedockten Kopf, Telefon und Tablet. */
+@media (max-width: 1023px) {
+  .page-toolbar--period-title.cal-toolbar.page-toolbar--capped.is-collapsed .cal-toolbar__place {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--text-2xs);
+    font-weight: var(--font-weight-semibold);
+    line-height: var(--line-height-tight);
+    color: var(--color-text-secondary);
+  }
+}
+
+/* DIE TITELZEILE KLAPPT GANZ EIN - die Regel steht seit der Budget-Critique
+ * 2026-09-25 geteilt in layout.css (`.page-toolbar--period`), zusammen mit dem
+ * halben Zeilenabstand mobil. Hier stand sie vorher als Kalender-Sonderfall mit
+ * der Begruendung, das Budget habe neben dem Titel keinen Zeitraum - das war
+ * falsch: sein Monatsstepper verankert die Seite genauso, und sein Kopf sparte
+ * mit dem blossen Inline-Schnitt ebenfalls nur 14px. Der Kopf traegt die
+ * Klasse im Markup (calendar.js). Gemessen im Kalender: ausgeklappt 166 statt
+ * 230px, eingeklappt 121px (Critique 2026-09-24: Monat 56 -> 65 % Inhalt). */
+@media (max-width: 1023px) {
+  /* Der Aktions-Slot ist unter 1024px keine Zeile. „Neu" wohnt dort im
+   * schwebenden FAB (angedockt wird erst ab 1024px), „Kalender verwalten" im
+   * Filterblatt, und die Ueberlappungswarnung steht seit #1462 als Zeichen in
+   * der Titelzeile. Bis dahin hielt die Warnung den Slot offen: er brach als
+   * eigene Kopfzeile um (#1460: 166px Kopf, mit Warnung eine Zeile mehr). */
+  .cal-toolbar > .page-toolbar__actions {
+    display: none;
+  }
+}
+
+}

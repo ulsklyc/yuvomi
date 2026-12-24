@@ -424,7 +424,7 @@ test('ohne pointerDeadTime bleibt ein Overlay vom ersten Moment an bedienbar', (
 // 3) whenModalClosed() - das ECHTE, nicht der Stub des Loaders
 // --------------------------------------------------------
 //
-// Der Restore-Dialog (admin-backup.js) wartet darauf, bevor er den Fokus ins
+// Der Restore-Dialog (admin-backup.ts) wartet darauf, bevor er den Fokus ins
 // Schluesselfeld setzt: mobil schliesst das Modal animiert bis zu 400 ms nach
 // der Antwort und gibt DANN den Fokus an den Ausloeser zurueck. Loest das
 // Warten vor dieser Rueckgabe auf - oder gar nicht -, gewinnt wieder das Modal.

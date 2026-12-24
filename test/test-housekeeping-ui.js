@@ -81,7 +81,7 @@ const asAdmin = (visit) => ({ ...visit, can_edit: true, can_delete: true, can_ma
 const asReader = (visit) => ({ ...visit, can_edit: false, can_delete: false, can_mark_paid: false });
 const paidVisit = { id: 11, check_in: '2026-08-04T09:00:00.000Z', total_amount: 60, paid_at: '2026-08-05T10:00:00Z' };
 const openVisit = { id: 12, check_in: '2026-08-06T09:00:00.000Z', total_amount: 40, paid_at: null };
-// R23 (D11): die Zeile nennt den Tag mit kurzem Wochentag (utils/date-format.js
+// R23 (D11): die Zeile nennt den Tag mit kurzem Wochentag (utils/date-format.ts
 // dateText). Im Loader geben formatDate/formatDayMonth den Key zurueck; der
 // Zeitpunkt oben liegt in jeder Testzone auf dem 06.08.
 const OPEN_VISIT_DAY = `${new Intl.DateTimeFormat('de', { weekday: 'short', timeZone: 'UTC' }).format(new Date('2026-08-06T12:00:00Z'))}, 2026-08-06`;
@@ -884,7 +884,7 @@ async function wordsForThePerson() {
   const placeholder = reports.html.match(/housekeeping\.\w+(?= · )/)?.[0];
 
   // Rolle: die Zeile eines Haushaltshilfe-Kontos in Einstellungen > Familie.
-  const { __test: family } = await import('../public/settings/pages/admin-family.js');
+  const { __test: family } = await import('../public/settings/pages/admin-family.ts');
   const row = family.memberHtml({
     id: 4, username: 'carla', display_name: 'Carla', role: 'member', family_role: 'other',
     avatar_color: '#123456', is_worker: true, is_household_member: false, deactivated_at: null,
@@ -1044,7 +1044,7 @@ test('R17/E16: ab 1024px haengt der Zeitraum in der Titelzeile, darunter unter d
 // ---------------------------------------------------------------------------
 
 test('R20: ohne Betragsrecht keine Euro-Zeile, kein Zahlungsdiagramm, keine Lohnangabe - die Zeiten bleiben', async () => {
-  const perms = await import('../public/permissions.js');
+  const perms = await import('../public/permissions.ts');
   // So kommt ein neues Kind an: Modul nur lesen, Betraege aus - und der Server
   // schickt die Felder als null (test-child-start-permissions.js).
   perms.setPermissions({ admin: false, modules: { housekeeping: 'read' }, widgets: {}, capabilities: { housekeeping_view_amounts: 'none' } });
@@ -1068,7 +1068,7 @@ test('R20: ohne Betragsrecht keine Euro-Zeile, kein Zahlungsdiagramm, keine Lohn
     assert.doesNotMatch(html, /€|EUR/, 'kein Betrag, auch kein „0,00"');
     assert.match(html, /housekeeping\.notHereToday/, 'die Personenzeile sagt, ob sie da ist, statt den Lohn zu nennen');
     const [row] = visitRows(html);
-    // R23 (D11): die Spanne aus utils/date-format.js ("08:00 - 11:00", Trenner
+    // R23 (D11): die Spanne aus utils/date-format.ts ("08:00 - 11:00", Trenner
     // der Sprache); im Loader ist t() der Schluessel samt Parametern.
     assert.equal(row.meta, 'Maria Silva · calendar.dayRangeLabel{"from":"2026-08-06T08:00:00.000Z","to":"2026-08-06T11:00:00.000Z"}', 'Person und Zeit statt Betrag und Zahlstatus');
     assert.equal(markupOf(hk.visitWorkDetails(visit)), '', 'der Bericht nennt keinen Tagessatz');
@@ -1156,7 +1156,7 @@ function canonical(markup) {
 // renderPageColumns() (ohne Spur, `rail: nothing`, mit Spur) haelt test:page-columns-frame.
 
 test('Intervall-Satz-Zwilling: intervalSentenceFrame zeichnet, was intervalSentenceHtml baut', async () => {
-  const { intervalSentenceHtml } = await import('../public/utils/interval-sentence.js');
+  const { intervalSentenceHtml } = await import('../public/utils/interval-sentence.ts');
   const { intervalSentenceFrame } = await import('../public/pages/housekeeping/frames.ts');
   const { html } = await import('lit-html');
   // Echte Saetze mit allen drei Teilen und einem Zeichen, das maskiert werden muss.
@@ -1194,7 +1194,7 @@ test('Gesicht einer Person: das Bild traegt den Namen als alt und kein loading -
   assert.doesNotMatch(bild, /loading=/, 'das Profilbild laedt sofort, wie vorher');
   assert.equal(markupOf(hk.__avatarFace(null, 'Ana Silva')), 'AS', 'ohne Bild die Initialen');
   // Ohne Namen die Initialen des Ersatzes - wie vorher `initials(name || 'HK')`.
-  const { initials } = await import('../public/utils/initials.js');
+  const { initials } = await import('../public/utils/initials.ts');
   assert.equal(markupOf(hk.__avatarFace('', '', 'HK')), initials('HK'), 'ohne Namen die Ersatzinitialen');
 });
 

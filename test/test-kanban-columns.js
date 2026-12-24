@@ -28,8 +28,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseHtml, select } from './fake-dom.js';
 import { markupOf } from './lit-markup.js';
-import { readFile } from 'node:fs/promises';
 import { sheet, elementOf, hasState, token, at, DESKTOP, PHONE } from './css-cascade.js';
+import { readFile } from './read-source.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };

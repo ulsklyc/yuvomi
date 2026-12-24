@@ -392,6 +392,10 @@ function uploadAttemptState(conn, attempt, wantsUploadHere) {
  * Frisch je Objekt gefragt, nicht einmal je Lauf: die Zeile kann fallen,
  * während der Lauf noch den Server liest.
  *
+ * Ein Lesefehler wirft (#3181): "keine Notiz" holte einen gelöschten Termin
+ * zurück. Aufrufer fragen VOR ihrem catch je Termin - ein dort übersprungener
+ * zählte nicht als gesehen, und der Prune löschte seine Zeile.
+ *
  * @param {import('./queue.js').Connection} conn
  * @param {object} p
  * @param {string} p.source
@@ -404,13 +408,7 @@ export function isUnbookedOwnUpload(conn, { source, uid, calendarUrl }) {
   // eines Kalenders scheidet hier aus.
   const parsed = parseOwnUid(uid);
   if (!parsed || parsed.kind !== 'event' || parsed.installation === null) return false;
-  let attempts;
-  try {
-    attempts = uploadAttemptsAt(conn, { source, kind: 'event', uid, collectionUrl: calendarUrl });
-  } catch (err) {
-    log.warn(`Upload notes are not readable (${err.message}); treating them as none.`);
-    return false;
-  }
+  const attempts = uploadAttemptsAt(conn, { source, kind: 'event', uid, collectionUrl: calendarUrl });
   // `waiting` und `leftover` zählen beide: was mit einer wartenden Zeile
   // geschieht, entscheidet die Übernahme, nicht der Import.
   return attempts.some((attempt) => uploadAttemptState(conn, attempt, () => true) !== 'mirrored');

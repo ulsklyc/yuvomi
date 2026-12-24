@@ -2,7 +2,7 @@
  * The grouped form rows of the health dialogs as lit-html templates.
  * Part of the health page; the entry and the order of the parts: health/index.ts.
  *
- * ZWILLINGE VON utils/form-row.js (formRowsHtml, formRowHtml, formCompositeHtml):
+ * ZWILLINGE VON utils/form-row.ts (formRowsHtml, formRowHtml, formCompositeHtml):
  * dasselbe Markup, dieselben Klassen, dieselben ids - nur als Vorlage, damit
  * Texte und Werte von lit-html gesetzt werden statt maskiert in einen String.
  * Das Original bleibt fuer die Seiten, die noch Strings bauen (Einstellungen,

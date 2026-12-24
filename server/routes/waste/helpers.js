@@ -14,7 +14,7 @@ import { moduleAccessVerdict, MODULE_ACCESS_ALLOW } from '../../authorize/index.
  * @returns {boolean} true if a response was sent (caller must not fall through to 500)
  */
 export function wasteErrorResponse(res, err) {
-  // `reason` is the stable code a client translates (public/utils/friendly-error.js,
+  // `reason` is the stable code a client translates (public/utils/friendly-error.ts,
   // #1909); `error` stays the English sentence for logs and API consumers. A typed
   // error without a reason (validation only an API caller triggers) sends none.
   if (err instanceof WasteValidationError) {

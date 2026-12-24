@@ -4,10 +4,10 @@
  */
 
 import { api } from '/api.js';
-import { scheduleUndoableDelete } from '/utils/ux.js';
-import { errorSentence, isGone } from '/utils/friendly-error.js';
+import { scheduleUndoableDelete } from '/utils/undo-delete.ts';
+import { errorSentence, isGone } from '/utils/friendly-error.ts';
 import { loadCareGrants } from './access.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 /**
  * ZEILEN IN DER RUECKNAHMEFRIST (Codex an #1971): lokal schon entfernt, am

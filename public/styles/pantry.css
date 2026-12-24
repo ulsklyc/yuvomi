@@ -69,7 +69,7 @@
 /* Die Sammelaktions-Leiste („Alles auf die Einkaufsliste", sobald der
  * Fast-leer-Filter aktiv ist) braucht in dieser Seite keinen Träger mehr: sie
  * ist seit Etappe 5 die Pille der unteren Shell-Zone (.list-bulkbar in
- * layout.css, gesetzt über utils/bulk-pill.js). Hier stand zuletzt ein
+ * layout.css, gesetzt über utils/bulk-pill.ts). Hier stand zuletzt ein
  * `.pantry-bulkbar-slot`, der ihr die Content-Spalte gab - der letzte Rest
  * eines Wohnorts im Inhalt. */
 

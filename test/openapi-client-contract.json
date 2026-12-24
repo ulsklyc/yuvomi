@@ -663,6 +663,7 @@
       "response 200.quicklinks[].updated_at",
       "response 200.quicklinks[].visibility",
       "response 200.rewards.me",
+      "response 200.rewards.standings[].goal_id",
       "response 200.shoppingTile",
       "response 200.todayMeals[].created_at",
       "response 200.todayMeals[].created_by",

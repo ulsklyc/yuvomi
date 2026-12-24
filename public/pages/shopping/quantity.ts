@@ -67,7 +67,7 @@ export function parseShoppingQuantity(raw: string | null | undefined, unitWords 
   const text = String(raw ?? '').trim();
   if (!text) return fallback;
 
-  // Dieselbe Umschrift wie die Betragsfelder (utils/money.js): sie leitet Ziffern
+  // Dieselbe Umschrift wie die Betragsfelder (utils/money.ts): sie leitet Ziffern
   // und Dezimaltrenner aus der eingestellten Region ab. Ein eigenes
   // `replace(',', '.')` stand hier und war in beide Richtungen falsch - unter
   // en-US gruppiert das Komma Tausender, aus „1,000 g" wurde die Menge 1, und
@@ -98,7 +98,7 @@ export function parseShoppingQuantity(raw: string | null | undefined, unitWords 
   // steht ohnehin einfach da (unter fa trennt das ASCII-Komma nichts). Diese
   // Regex liest nur den ANFANG und nähme daraus wortlos die 2.
   //
-  // Über die geteilte Prüfung aus utils/money.js, die genau die Trennzeichen der
+  // Über die geteilte Prüfung aus utils/money.ts, die genau die Trennzeichen der
   // wählbaren Regionen kennt: „irgendein Zeichen zwischen zwei Ziffern" war zu
   // breit und traf „2x500 g" mit, also die Multiplikator-Schreibweise, die
   // ausdrücklich lesbar bleiben soll.

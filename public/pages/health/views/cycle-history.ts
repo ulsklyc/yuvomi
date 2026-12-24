@@ -7,7 +7,9 @@ import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { dateText, dateRangeText } from '/utils/date-format.ts';
 import { todayKey } from '/shared/date.ts';
-import { flowLevel, cycleStats, periodFlowSummary } from '/shared/health-cycle.js';
+import { flowLevel } from '/shared/health-cycle/vocabulary.ts';
+import { cycleStats } from '/shared/health-cycle/stats.ts';
+import { periodFlowSummary } from '/shared/health-cycle/bleeding-pain.ts';
 import { fmtNum } from '../format.ts';
 import { cycle, cycleSettings } from './cycle-model.ts';
 import type { CyclePrediction } from './cycle-model.ts';
@@ -33,7 +35,7 @@ export function cycleHistoryMarkup(canEdit: boolean) {
 
   // B-2: dieselbe avgPeriod wie der Kalender/die Vorhersage - eine offene
   // (laufende) Periode nutzt sie für periodFlowSummary()s Spannenberechnung
-  // (siehe dessen Dokblock/periodDateRange() in health-cycle.js).
+  // (siehe dessen Dokblock/periodDateRange() in health-cycle/).
   const { avgPeriod } = cycleStats(cycle.periods, cycleSettings(), todayKey());
 
   return html`

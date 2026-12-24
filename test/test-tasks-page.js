@@ -758,7 +758,7 @@ test('R18: die Quittung startet der Tipp - am Haken und an der Teilaufgabe, aufs
           delete g.__acknowledgeCheckStub;
         }
         assert.equal(quittungen.length, 1, `${sel} (${status}): genau eine Quittung je Tipp, am getippten Knopf`);
-        assert.equal(quittungen[0].checked, gross, `${sel} (${status}): checked folgt der Richtung (utils/ux.js waehlt danach gross oder klein)`);
+        assert.equal(quittungen[0].checked, gross, `${sel} (${status}): checked folgt der Richtung (utils/tactile.ts waehlt danach gross oder klein)`);
       }
     });
   }

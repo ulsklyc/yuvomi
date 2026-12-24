@@ -2,9 +2,9 @@ import { t } from '/i18n.js';
 import { AVATAR_FALLBACK_COLOR, getReadableTextColor } from '/utils/color.ts';
 import { compareMembers } from '/utils/member-order.ts';
 import { html, nothing } from 'lit-html';
-import { initials } from '/utils/initials.js';
-import { isSoloHousehold } from '/utils/household.js';
-import { moduleIconHTML } from '/nav-icons.js';
+import { initials } from '/utils/initials.ts';
+import { isSoloHousehold } from '/utils/household.ts';
+import { moduleIconHTML } from '/nav-icons.ts';
 import { WALL_ROW_CAP, WALL_WHO_CAP } from '../clock.ts';
 import { firstName } from '../format.ts';
 import { buildTodayCockpitModel, wallTimelineOptions } from '../today/cockpit-model.ts';
@@ -91,7 +91,7 @@ function renderWallRow(row: WallRow) {
   const time = row.timeLabel
     ? html`<span class="wall-row__time${row.overdue ? ' wall-row__time--overdue' : ''}">${row.timeLabel}${end}</span>`
     : nothing;
-  // Das Zeichen baut programRowGlyph aus nav-icons.js bzw. utils/event-icon.js als String.
+  // Das Zeichen baut programRowGlyph aus nav-icons.js bzw. utils/event-icon.ts als String.
   return html`
     <li class="wall-row wall-row--${row.tone}">
       <span class="module-seal wall-row__seal">${foreign(programRowGlyph(row))}</span>

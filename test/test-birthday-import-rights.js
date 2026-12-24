@@ -195,7 +195,7 @@ test('D7: POST mit contact_id verknuepft, und der Kontakt fuehrt den Weg zurueck
   assert.equal(res.body.data.contact_id, cid, 'die Antwort traegt die Verknuepfung');
   const back = (await member.as('GET', `/contacts/${cid}`)).body.data;
   assert.equal(back.birthday_id, res.body.data.id, 'der Kontakt kennt seinen Geburtstag');
-  assert.equal(back.birthday, null, 'das Datum des Kontakts bleibt unberuehrt (#2124 nicht gebaut)');
+  assert.equal(back.birthday, null, 'das Datum des Kontakts bleibt unberuehrt (die Verknuepfung kopiert nichts)');
   assert.equal(back.birthday_link_date, '1975-07-08', 'die Zeile zeigt das Datum des verknuepften Eintrags');
 });
 
