@@ -243,7 +243,7 @@ const PUSH = PUSH_PREFIX;
 const ENDPOINT = 'https://fcm.googleapis.com/fcm/send/device-admin';
 const ENDPOINT_MEM = 'https://updates.push.services.mozilla.com/wpush/v2/device-mem';
 const KEYS = { p256dh: 'BPublicKeyOfTheDevice', auth: 'AuthSecret' };
-/** PushSubscription.toJSON() as public/push.js sends it. @param {string} endpoint */
+/** PushSubscription.toJSON() as public/push.ts sends it. @param {string} endpoint */
 const subscription = (endpoint) => ({ endpoint, expirationTime: null, keys: KEYS });
 /** The stored subscriptions, for the probe rows. */
 const subscriptions = () => database().prepare('SELECT user_id, endpoint, p256dh, auth, wall_paused_at IS NOT NULL AS paused FROM push_subscriptions ORDER BY id').all()
@@ -362,7 +362,7 @@ const STEPS = [
   () => { setConfig('holiday_country', 'DE'); setConfig('holiday_show_public', '1'); setConfig('holiday_show_school', '0'); },
   ['sync', 'POST', `${PREFS}/holidays/sync`, {}],
   ['sync stored', 'PROBE', () => ({ ...stored('holiday_last_sync', 'holiday_last_sync_scope', 'holiday_retry_scope'), rows: /** @type {any} */ (database().prepare('SELECT COUNT(*) AS n FROM holiday_cache').get()).n })],
-  // An unreachable service: the sync records the gap and answers 200.
+  // An unreachable service: the sync records the gap and answers 200 with `incomplete`.
   holidaysIn('down'),
   ['sync down', 'POST', `${PREFS}/holidays/sync`, {}],
   ['sync down stored', 'PROBE', () => stored('holiday_last_sync_scope', 'holiday_retry_scope')],

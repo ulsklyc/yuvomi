@@ -5,11 +5,11 @@
 
 import { api } from '/api.js';
 import { confirmModal, refocusAfterRender, renderKeepingFocus } from '/components/modal.js';
-import { scheduleUndoableDelete } from '/utils/ux.js';
+import { scheduleUndoableDelete } from '/utils/undo-delete.ts';
 import { t } from '/i18n.js';
-import { calendarOccurrenceDeleteTarget, canEditCalendarOccurrence, isExternalRecurringSeries, isLocalRecurringSeries, requestCalendarOccurrenceDelete } from '/utils/recurrence-scope.js';
-import { refresh as refreshReminders } from '/reminders.js';
-import { errorSentence } from '/utils/friendly-error.js';
+import { calendarOccurrenceDeleteTarget, canEditCalendarOccurrence, isExternalRecurringSeries, isLocalRecurringSeries, requestCalendarOccurrenceDelete } from '/utils/recurrence-scope.ts';
+import { refresh as refreshReminders } from '/reminders.ts';
+import { errorSentence } from '/utils/friendly-error.ts';
 import { scheduleCalendarDeleteWithUndo } from '/utils/calendar-delete.ts';
 import { calHooks, calState, state } from './state.ts';
 import type { CalendarEvent } from './state.ts';
@@ -17,7 +17,7 @@ import { mayChangeEvent } from './constants.ts';
 import { reloadCalendarRangeAfterDelete } from './data.ts';
 import { confirmLocalWholeSeriesDelete, deleteUnlessGone, hostedHere, notifyAwayChanged, occurrenceErrorMessage, recurringScopeChoice } from './series-scope.ts';
 import type { ApiErrorLike } from './series-scope.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 /** An event as the delete paths read it: a series occurrence carries its recurrence id, a birthday its kind. */
 type DeletableEvent = CalendarEvent & { recurrence_id?: string | null; birthday_event_kind?: string };

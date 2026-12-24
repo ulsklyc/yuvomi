@@ -2,14 +2,14 @@
  * Test: Oberflaeche zu den R23-Rechten (D4, D5, D15)
  * Zweck: Die Server-Regeln haelt test-edit-others-permissions.js. Hier steht,
  *        was die Oberflaeche daraus macht - keine toten Knoepfe:
- *        - die Client-Helfer in public/permissions.js folgen den Capabilities
+ *        - die Client-Helfer in public/permissions.ts folgen den Capabilities
  *          (Standard offen, `none` sperrt Fremdes, Eigenes bleibt);
  *        - Kalender, Notizen und Inventar fragen je EINTRAG (nicht nur je
  *          Modul) vor Bearbeiten, Loeschen, Anpinnen;
  *        - das Rollenprofil "Kind" nennt, was neue Kinderkonten zusaetzlich
  *          bekommen;
  *        - die Gesundheit fuehrt EINE Personenwahl je Sitzung
- *          (utils/health-person.js), jeder Bereich liest sie.
+ *          (utils/health-person.ts), jeder Bereich liest sie.
  * Ausfuehren: node --loader ./test/test-browser-loader.mjs --test test/test-edit-others-ui.js
  */
 import test from 'node:test';
@@ -18,9 +18,9 @@ import { readFileSync } from 'node:fs';
 import { pageSource } from './page-files.js';
 import { withHealth, settle } from './health-harness.js';
 
-const perms = await import('../public/permissions.js');
-const { childStartSummary } = await import('../public/settings/pages/admin-permissions.js');
-const hp = await import('../public/utils/health-person.js');
+const perms = await import('../public/permissions.ts');
+const { childStartSummary } = await import('../public/settings/pages/admin-permissions.ts');
+const hp = await import('../public/utils/health-person.ts');
 const { update: updateHealth } = await import('../public/pages/health/index.ts');
 
 const src = (/** @type {string} */ rel) => readFileSync(new URL(`../public/${rel}`, import.meta.url), 'utf8');
@@ -102,7 +102,7 @@ test('Rollenprofil Kind: die Zeile nennt die Startrechte, nach Stufe gebuendelt'
   assert.equal(text, 'settings.permChildRoleHint{"list":"settings.permAccessNone: budget; '
     + 'settings.permAccessRead: housekeeping, waste; settings.permCapabilityBlocked: settings.permCapabilityCalendarEditOthers"}');
   assert.equal(childStartSummary({ modules: [], capabilities: [] }), '', 'ohne childStart keine Zeile');
-  const page = src('settings/pages/admin-permissions.js');
+  const page = src('settings/pages/admin-permissions.ts');
   assert.match(page, /state\.mode === 'role' && state\.subjectId === 'child' && childStartSummary\(\)/);
 });
 

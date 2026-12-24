@@ -44,6 +44,8 @@ export interface Contact {
   name_prefix?: string | null;
   name_suffix?: string | null;
   family_user_id?: number | null;
+  /** 0 when the account behind `family_user_id` is deactivated. */
+  family_active?: boolean | number | null;
   family_display_name?: string | null;
   family_avatar_color?: string | null;
   family_avatar_data?: string | null;
@@ -64,7 +66,7 @@ export interface Contact {
   suggested_birthday_name?: string | null;
 }
 
-/** A contact as the vCard parser hands it over (utils/vcard.js): camelCase, no id yet. */
+/** A contact as the vCard parser hands it over (utils/vcard.ts): camelCase, no id yet. */
 export interface ParsedContact {
   name: string;
   firstName?: string;
@@ -123,7 +125,7 @@ export interface DetailRow {
   action?: DetailRowAction | null;
 }
 
-/** The follow-up action of a detail row (detail-view.js). */
+/** The follow-up action of a detail row (detail-view.ts). */
 export interface DetailRowAction {
   id: string;
   label: string;

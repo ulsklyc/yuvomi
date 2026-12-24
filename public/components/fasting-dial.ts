@@ -1,7 +1,7 @@
 /** Recorded fasting days as bounded, separated SVG traces. */
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.ts';
-import { fastingDialModel } from '/utils/health-fasting.js';
+import { fastingDialModel } from '/utils/health-fasting.ts';
 
 /* EIN RING, DER SICH BEWEGT, STATT JEDE MINUTE NEU GEZEICHNET ZU WERDEN
  * (Critique 2026-09-26, A6 P2-3). Frueher schrieb der Takt das ganze SVG neu:

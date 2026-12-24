@@ -21,6 +21,7 @@ import { validateRequest } from '../../api/validate-request.ts';
 import { CODE_MAX } from '../../services/auth-fields.js';
 import { canSignIn, invalidateUserSessions } from '../users-shared.ts';
 import { loginPayload, setupAuthSession } from '../require-auth.ts';
+import type { AccountLimits } from '../limits.ts';
 
 const log = createLogger('Auth');
 
@@ -49,8 +50,8 @@ function consumePendingTwoFactor(req: any): { userId: number } | null {
 }
 
 /** Registriert die `/2fa*`-Routen (hinter `POST /changelog-seen`). */
-export function buildTwoFactorRoutes(targetRouter: TargetRouter, { requireAuth, twoFactorLimiter }: {
-  requireAuth: Middleware, twoFactorLimiter: Middleware,
+export function buildTwoFactorRoutes(targetRouter: TargetRouter, { requireAuth, twoFactorLimiter, accountLimits }: {
+  requireAuth: Middleware, twoFactorLimiter: Middleware, accountLimits: AccountLimits,
 }) {
   /**
    * POST /api/v1/auth/2fa/verify
@@ -60,7 +61,7 @@ export function buildTwoFactorRoutes(targetRouter: TargetRouter, { requireAuth, 
    * es war, steht in der Antwort, damit die Oberfläche auf zur Neige gehende
    * Codes hinweisen kann.
    */
-  targetRouter.post('/2fa/verify', twoFactorLimiter, validateRequest(), async (req: any, res: any) => {
+  targetRouter.post('/2fa/verify', twoFactorLimiter, validateRequest(), accountLimits.code, async (req: any, res: any) => {
     const pending = consumePendingTwoFactor(req);
     if (!pending) {
       // Der Grund trennt den abgelaufenen Wartezustand vom falschen Code (#1909):
@@ -87,6 +88,7 @@ export function buildTwoFactorRoutes(targetRouter: TargetRouter, { requireAuth, 
       log.warn('Second factor failed', { ip: req.ip, userId: pending.userId });
       return res.status(401).json({ error: 'Invalid code.', code: 401 });
     }
+    accountLimits.clearCode(pending.userId);
 
     const user = db.get().prepare('SELECT * FROM users WHERE id = ?').get(pending.userId);
     if (!user) {
@@ -186,7 +188,7 @@ export function buildTwoFactorRoutes(targetRouter: TargetRouter, { requireAuth, 
    *
    * Verlangt der Haushalt die Zwei-Faktor-Anmeldung, ist Abschalten gesperrt.
    */
-  targetRouter.post('/2fa/disable', requireAuth, csrfMiddleware, twoFactorLimiter, validateRequest(), (req: any, res: any) => {
+  targetRouter.post('/2fa/disable', requireAuth, csrfMiddleware, twoFactorLimiter, validateRequest(), accountLimits.code, (req: any, res: any) => {
     if (!twoFactor.isEnabled(db.get(), req.authUserId)) {
       return res.status(409).json({ error: 'Two-factor authentication is not enabled.', code: 409, reason: 'not_enabled' });
     }
@@ -208,6 +210,7 @@ export function buildTwoFactorRoutes(targetRouter: TargetRouter, { requireAuth, 
       log.warn('2FA disable rejected', { ip: req.ip, userId: req.authUserId });
       return res.status(400).json({ error: 'Invalid code.', code: 400, reason: 'invalid_code' });
     }
+    accountLimits.clearCode(req.authUserId);
 
     res.json({ data: twoFactor.getStatus(database, req.authUserId) });
     sendSignInChangePush(database, req.authUserId, 'two_factor_disabled', req.get('X-Push-Subscription-Fingerprint'));
@@ -219,7 +222,7 @@ export function buildTwoFactorRoutes(targetRouter: TargetRouter, { requireAuth, 
    * Wirft alle bisherigen Wiederherstellungscodes weg und liefert einen neuen
    * Satz. Auch das verlangt den zweiten Faktor.
    */
-  targetRouter.post('/2fa/recovery-codes', requireAuth, csrfMiddleware, twoFactorLimiter, validateRequest(), (req: any, res: any) => {
+  targetRouter.post('/2fa/recovery-codes', requireAuth, csrfMiddleware, twoFactorLimiter, validateRequest(), accountLimits.code, (req: any, res: any) => {
     if (!twoFactor.isEnabled(db.get(), req.authUserId)) {
       return res.status(409).json({ error: 'Two-factor authentication is not enabled.', code: 409, reason: 'not_enabled' });
     }
@@ -230,6 +233,7 @@ export function buildTwoFactorRoutes(targetRouter: TargetRouter, { requireAuth, 
     if (!result.valid) {
       return res.status(400).json({ error: 'Invalid code.', code: 400, reason: 'invalid_code' });
     }
+    accountLimits.clearCode(req.authUserId);
 
     // Ein neuer Satz ist ein neuer Weg ins Konto: er steht im Verlauf und geht
     // an die anderen Geraete (#3002, Uebernahme).

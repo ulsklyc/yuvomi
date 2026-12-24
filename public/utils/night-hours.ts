@@ -6,8 +6,8 @@
  * (Begruendung dort). Dieses Modul laedt sie und gibt ihr die Sprache der
  * Module: Exporte, die Anzeigezone aus utils/timezone.js und das Schreiben.
  *
- * Zwei Leser: die Wand (utils/wall-mode.js, `isWallNight`) und der
- * Bildschirmschoner (components/photo-screensaver.js), der nachts auch ohne
+ * Zwei Leser: die Wand (utils/wall-mode.ts, `isWallNight`) und der
+ * Bildschirmschoner (components/photo-screensaver.ts), der nachts auch ohne
  * Wand-Modus abdunkelt.
  */
 

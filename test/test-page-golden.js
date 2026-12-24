@@ -41,7 +41,7 @@
  * them itself.
  *
  * A page whose `render()` rejects when its main read fails (the router then
- * draws its error card, public/router.js) names the rejection in `rejects`:
+ * draws its error card, public/shell/router/error-card.ts) names the rejection in `rejects`:
  * the master records it in the trail (`# render rejected: ...`) with the
  * markup the page left behind, so a cut keeps both. A rejection the state
  * does not name fails it, and so does a named one that does not come.
@@ -89,7 +89,7 @@
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import puppeteer from 'puppeteer';
 import { launchBrowser } from '../scripts/lib/chrome-executable.js';
 import { startGoldenServer, FROZEN_NOW } from './golden-server.js';
@@ -97,6 +97,7 @@ import { openComponentPage, openAppPage } from './component-harness.js';
 import { serializeDocument, serializeComputedStyle, appStylesheets, STYLE_PROPS, INHERITED_PROPS, prepareRouterContext, markModuleReadonly, ROUTER_COMPONENTS, pinFont, PIN_FONT, SETTLE_QUIET_MS, SETTLE_STABLE_MS, waitSettled, runningAnimations } from './page-golden.js';
 import { DEVICES } from './document-guards-harness.js';
 import { PAGES, PAGE_DIR, parseShard, pagesOfShard } from './page-golden-pages.js';
+import { readFileSync } from './read-source.js';
 
 // The page-side `import(path)` calls are browser URLs, but test:db-isolation
 // cannot tell them from a Node import that might reach server/db.js.
@@ -157,7 +158,7 @@ after(async () => {
  * The role of a state without a session: the pages before the sign-in (login,
  * setup, join, the password pages, the display pairing). No cookie, and the
  * router context asks neither `/auth/me` nor `/preferences`, as the router
- * does not on those routes (public/router.js, start: "die Anmeldeseite hat nie
+ * does not on those routes (public/router.ts, start: "die Anmeldeseite hat nie
  * `/auth/me` gefragt").
  */
 export const ANONYMOUS = 'anonymous';
@@ -203,6 +204,9 @@ function takeStep(step) {
   return null;
 }
 
+/** Where drawState() serves `extraModule`. */
+const EXTRA_MODULE = '/golden-extra-module.js';
+
 /**
  * Draws one state in a fresh page and returns its master text.
  * @param {PageSpec} spec
@@ -210,14 +214,15 @@ function takeStep(step) {
  * Both masters draw with the app's stylesheets and the page's own (the order
  * of public/index.html, then the router's page sheet): a page reads its own
  * layout (the list-detail split asks the detail pane for `display`,
- * utils/master-detail.js isSplit), and without its CSS a phone state drew the
+ * utils/master-detail.ts isSplit), and without its CSS a phone state drew the
  * desktop split instead of the sheet the app opens (#3245).
- * @param {{ systemFonts?: Record<string, string>, styled?: boolean }} [opts] `systemFonts`: the
+ * @param {{ systemFonts?: Record<string, string>, styled?: boolean, extraModule?: string }} [opts] `systemFonts`: the
  *   browser's generic font families (CDP Page.setFontFamilies), to stand in
  *   for a machine with other default fonts; `styled`: return the
- *   computed-style master instead of the markup master
+ *   computed-style master instead of the markup master; `extraModule`: source of a
+ *   module loaded after ROUTER_COMPONENTS, before the page
  */
-export async function drawState(spec, state, { systemFonts, styled = false } = {}) {
+export async function drawState(spec, state, { systemFonts, styled = false, extraModule } = {}) {
   const context = await browser.createBrowserContext();
   try {
     const signedIn = state.role !== ANONYMOUS;
@@ -244,6 +249,10 @@ export async function drawState(spec, state, { systemFonts, styled = false } = {
     ]);
     if (systemFonts) await (await page.createCDPSession()).send('Page.setFontFamilies', { fontFamilies: systemFonts });
     for (const [method, path, body, status] of state.stubs ?? []) components.stub(method, path, body, status);
+    if (extraModule !== undefined) {
+      assert.ok('stubScript' in components, 'an app state loads its own modules only');
+      components.stubScript(EXTRA_MODULE, extraModule);
+    }
     // The page lays out at the width of the device it names: a phone state
     // that lays out at Chromium's default 980 px draws the wide stage. An app
     // state has no document yet (about:blank has no viewport line): it is
@@ -297,7 +306,7 @@ export async function drawState(spec, state, { systemFonts, styled = false } = {
       } catch { /* opaque origin */ }
       window.__goldenLastChange = performance.now();
       // A view transition changes no DOM while it runs and takes its names off
-      // when it ends (utils/content-swap.js swapRegion): on a slower machine
+      // when it ends (utils/content-swap.ts swapRegion): on a slower machine
       // the quiet window passed in the middle of it and the master caught the
       // name. Settled waits for every transition the page started.
       window.__goldenTransitions = 0;
@@ -321,7 +330,7 @@ export async function drawState(spec, state, { systemFonts, styled = false } = {
         .observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
     `;
     if (app) {
-      // The shell's install prompt (components/yuvomi-install-prompt.js) is a dialog
+      // The shell's install prompt (components/yuvomi-install-prompt.ts) is a dialog
       // of its own, like the guides; document-guards-harness.js sets the same mark.
       await page.evaluateOnNewDocument(`(() => {
         ${machine}
@@ -334,13 +343,14 @@ export async function drawState(spec, state, { systemFonts, styled = false } = {
       await page.evaluate(`(async () => {
       ${machine}
       ${watch}
-      const ctx = await (${prepareRouterContext.toString()})('/api.js', '/i18n.js', '/shared/timezone.js', ['/shell/navigation.js', '/shell/modules.js'], ${JSON.stringify(ROUTER_COMPONENTS)}, ${JSON.stringify(signedIn)});
+      const ctx = await (${prepareRouterContext.toString()})('/api.js', '/i18n.js', '/shared/timezone.js', ['/shell/navigation.js', '/shell/modules.js'], ${JSON.stringify([...ROUTER_COMPONENTS, ...(extraModule === undefined ? [] : [EXTRA_MODULE])])}, ${JSON.stringify(signedIn)});
       const path = ${JSON.stringify(state.path ?? null)};
       if (path !== null) history.replaceState(history.state, '', path);
       const mod = await import(${JSON.stringify(spec.module)});
       const root = document.getElementById('component-root');
       const controller = new AbortController();
       window.__goldenController = controller;
+      window.__goldenRestartRandom();
       window.__goldenRejected = null;
       try {
         await mod.render(root, { ...${JSON.stringify({ ...spec.params, ...state.params })}, user: ctx.user, signal: controller.signal });
@@ -371,7 +381,7 @@ export async function drawState(spec, state, { systemFonts, styled = false } = {
     const settle = () => waitSettled(page, inFlight);
     await settle();
     // The connection drops after the page stood (`offline`): the shell's banner for it
-    // (public/router.js initOfflineBanner) answers the browser's `offline` event.
+    // (public/shell/router/offline.ts initOfflineBanner) answers the browser's `offline` event.
     if (state.offline) {
       await page.setOfflineMode(true);
       await page.evaluate('window.__goldenLastChange = performance.now()');
@@ -757,7 +767,7 @@ function styleBlock(styles, label) {
 }
 
 test('router context: a read-only state draws under html[data-module-readonly], the page FAB hidden as in the app (#3284)', { skip: UPDATE || !SHARED }, async () => {
-  // public/router.js applyModuleReadonly(): `navModuleAccess(module) === 'read'` sets the
+  // public/shell/router/render-page.ts applyModuleReadonly(): `navModuleAccess(module) === 'read'` sets the
   // attribute, and layout.css hides `.page-fab` under it. Without it the masters of every
   // read-only state recorded a FAB the app never shows.
   const read = await drawState(PAGES.notes, PAGES.notes.states['member-read'], { styled: true });
@@ -767,7 +777,7 @@ test('router context: a read-only state draws under html[data-module-readonly], 
 });
 
 test('router context: <yuvomi-datepicker> is defined, a date field draws its input and gives its value (#3286)', { skip: UPDATE || !SHARED }, async () => {
-  // Only public/router.js imports /components/datepicker.js; a page relies on it. Undefined,
+  // Only public/router.ts imports /components/datepicker/index.ts; a page relies on it. Undefined,
   // the element stays empty, `.value` is undefined and the meal-plan import never asks for
   // its preview.
   const text = await drawState(PAGES.shopping, PAGES.shopping.states['admin-meal-import']);
@@ -776,6 +786,17 @@ test('router context: <yuvomi-datepicker> is defined, a date field draws its inp
   assert.ok(at >= 0, 'the dialog has the from field');
   assert.match(lines[at + 1], /^\s+<(?!\/yuvomi-datepicker)/, 'the field draws children of its own');
   assert.match(text, /^# POST \/api\/v1\/shopping\/\d+\/import-meal-plan 200$/m, 'the dialog asks for its preview with the dates of the fields');
+});
+
+test('chance: a module that draws a random value at load leaves the master as it is', { skip: UPDATE || !SHARED }, async () => {
+  // lit-html takes one value of Math.random() when it loads. Without a fresh start of the
+  // sequence before the page draws, the default colour of a new member (admin-family.js)
+  // followed the number of modules loaded, not the page.
+  const spec = PAGES['settings-admin-family'];
+  const state = spec.states['admin-new-member'];
+  const plain = await drawState(spec, state);
+  assert.match(plain, /aria-checked="true"[^>]* data-color="#/, 'the state draws the random choice');
+  assertSameMaster(await drawState(spec, state, { extraModule: 'Math.random();' }), plain, 'settings-admin-family/admin-new-member with one more draw at load');
 });
 
 test('normaliser: a random id is named by its order, not by the stream it came from (#3289)', { skip: !SHARED }, async () => {
@@ -790,7 +811,7 @@ test('normaliser: a random id is named by its order, not by the stream it came f
       const styles = () => (${serializeComputedStyle.toString()})(['display'], []);
       const root = document.getElementById('component-root');
       const rid = () => 'more-' + Math.random().toString(36).slice(2, 9);
-      // As components/detail-view.js draws its menu: a trigger and the panel it names.
+      // As components/detail-view.ts draws its menu: a trigger and the panel it names.
       const draw = (trigger, panel) => {
         const label = document.createElement('label');
         label.htmlFor = 'username';
@@ -829,6 +850,38 @@ test('normaliser: a random id is named by its order, not by the stream it came f
     assert.notEqual(broken, first, 'a trigger that names another panel is a different master');
     assert.match(broken, /popovertarget="more-rid-1"/);
     assert.match(broken, /<div id="more-rid-2" popover>/);
+  } finally {
+    await context.close();
+  }
+});
+
+test('normaliser: a computed-style label reads a form id from the attribute, not a field named id (#3323)', { skip: !SHARED }, async () => {
+  const context = await browser.createBrowserContext();
+  try {
+    const { page } = await openComponentPage(
+      { baseUrl: golden.baseUrl, context, cookies: [] },
+      { locale: LOCALE, signedIn: false, frozenNow: FROZEN_NOW },
+    );
+    const styles = /** @type {string} */ (await page.evaluate(`(() => {
+      const root = document.getElementById('component-root');
+      root.replaceChildren();
+      const form = document.createElement('form');
+      form.setAttribute('id', 'worker-form');
+      form.className = 'worker-form';
+      const field = document.createElement('input');
+      field.name = 'id';
+      form.append(field);
+      const plain = document.createElement('form');
+      plain.className = 'nameless-form';
+      const plainField = document.createElement('input');
+      plainField.name = 'id';
+      plain.append(plainField);
+      root.append(form, plain);
+      return (${serializeComputedStyle.toString()})(['display'], []);
+    })()`));
+    assert.match(styles, /^ {2}form#worker-form\.worker-form$/m);
+    assert.match(styles, /^ {2}form\.nameless-form$/m);
+    assert.ok(!styles.includes('[object '), 'no clobbered DOM property appears in a label');
   } finally {
     await context.close();
   }

@@ -2,7 +2,7 @@
  * Test-Suite: die Karte "Automatische Backups" im Admin-Blatt "Backup"
  * (Phase 1b, Abschnitt G; #2525, #2540).
  *
- * Das Blatt läuft über seinen echten Einstieg `render()` gegen das Mini-DOM:
+ * Das Blatt läuft über seinen echten Einstieg `render()` in ein Baum-DOM:
  * die Zeilen sind die, die der Code gebaut hat, und der Knopf "Jetzt Backup
  * erstellen" trägt den Handler, den der Code angehängt hat. Geprüft wird
  *  - der Grund des letzten Fehlschlags als übersetzter Satz,
@@ -23,56 +23,18 @@
 
 import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { installMiniDom, MiniElement, MiniText } from './mini-dom.js';
+import { litDocument } from './lit-document.mjs';
 
-installMiniDom();
+// Die geteilten Bausteine zeichnen mit lit-html: das Blatt läuft im Baum-DOM, in das lit
+// zeichnet (test/fake-dom.js) - Zeilen, Knopf und Zuhörer sind die, die der Code gebaut hat.
+globalThis.document = /** @type {any} */ (litDocument);
 
-/**
- * Jedes Element unter `node`, in Dokumentreihenfolge.
- * @param {any} node
- * @returns {Generator<any>}
- */
-function* elements(node) {
-  for (const child of node.childNodes ?? []) {
-    if (child instanceof MiniText || !(child instanceof MiniElement)) continue;
-    yield child;
-    yield* elements(child);
-  }
-}
-
-/**
- * Das Mini-DOM merkt sich nur, DASS ein Listener hängt, und kennt weder
- * `classList` noch eine Suche; hier muss der Handler laufen, `createInfoRow()`
- * hängt die Ton-Klasse über `classList.add` an, und die Karte sucht ihren
- * Knopf per `#id`.
- */
-class LiveElement extends MiniElement {
-  nodeType = 1;
-  hidden = false;
-  disabled = false;
-  /** @type {Record<string, (event?: unknown) => unknown>} */
-  handlers = {};
-  classList = {
-    add: (/** @type {string[]} */ ...names) => { this.className = [this.className, ...names].filter(Boolean).join(' '); },
-  };
-  /** @param {string} type @param {(event?: unknown) => unknown} [fn] */
-  addEventListener(type, fn) { if (fn) this.handlers[type] = fn; }
-  /** @param {string} [selector] @returns {any} */
-  querySelector(selector) {
-    const id = /^#([\w-]+)$/.exec(selector ?? '')?.[1];
-    if (!id) return null;
-    return [...elements(this)].find((el) => el.id === id) ?? null;
-  }
-}
-/** @type {any} */ (globalThis.document).createElement = (/** @type {string} */ tag) => new LiveElement(tag);
-
-const { backupErrorRow, backupStatusTone, backupSuccessOverdue, render } = await import('../public/settings/pages/admin-backup.js');
+const { backupErrorRow, backupStatusTone, backupSuccessOverdue, render } = await import('../public/settings/pages/admin-backup.ts');
 const { cronScheduleIntervalMs } = await import('../public/settings/cron-label.ts');
 const { dateTimeText } = await import('../public/utils/date-format.ts');
 const { setDisplayTimeZone, zonedTimeKey } = await import('../public/shared/timezone.ts');
 
-const hasClass = (/** @type {any} */ el, /** @type {string} */ name) => el.className.split(/\s+/).includes(name);
-const byClass = (/** @type {any} */ root, /** @type {string} */ name) => [...elements(root)].filter((el) => hasClass(el, name));
+const byClass = (/** @type {any} */ root, /** @type {string} */ name) => [...root.querySelectorAll(`.${name}`)];
 
 /** Die Zeilen der Karte in ihrer Reihenfolge: Etikett, Text und Klassen des Werts. */
 function rowsOf(/** @type {any} */ info) {
@@ -92,7 +54,8 @@ const rowOf = (/** @type {any} */ info, /** @type {string} */ label) => rowsOf(i
  * Blatts (Restore, WebDAV, CLI) binden dann nichts und fragen nichts ab.
  */
 function createContainer() {
-  const info = new LiveElement('div');
+  const info = litDocument.createElement('div');
+  litDocument.body.replaceChildren(info);
   return {
     info,
     replaceChildren() {},
@@ -173,7 +136,7 @@ async function renderCard({ statuses, trigger }) {
     yuvomi: { showToast: (/** @type {string} */ message, /** @type {string} */ tone) => { toasts.push({ message, tone }); } },
   };
   const container = createContainer();
-  await render(container, { user: { role: 'admin' } });
+  await render(/** @type {any} */ (container), { user: { role: 'admin' } });
   return container.info;
 }
 
@@ -181,7 +144,9 @@ async function renderCard({ statuses, trigger }) {
 async function clickTrigger(/** @type {any} */ info) {
   const button = info.querySelector('#backup-trigger-btn');
   assert.ok(button, 'Vorbedingung: die Karte trägt den Knopf');
-  await button.handlers.click();
+  button.click();
+  assert.ok(button.lastDispatch.length > 0, 'an dem Knopf hängt ein Handler');
+  await Promise.all(button.lastDispatch);
   // Das Neuladen läuft ohne await hinter dem Toast her.
   await new Promise((resolve) => setImmediate(resolve));
 }
@@ -518,7 +483,7 @@ test('Zeitplan ohne nächsten Lauf oder vor der Umstellung des Haushalts: der Au
     const info = await renderInZone('Europe/Berlin', scheduler);
     const value = scheduleCell(info);
     assert.equal(value.textContent, 'BACKUP_SCHEDULE=0 2 * * *', JSON.stringify(scheduler.nextRun));
-    assert.equal(value.childNodes[0]?.tagName?.toLowerCase(), 'code', JSON.stringify(scheduler.nextRun));
+    assert.equal(value.children[0]?.tag, 'code', JSON.stringify(scheduler.nextRun));
   }
 });
 

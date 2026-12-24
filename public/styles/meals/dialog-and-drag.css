@@ -1,0 +1,304 @@
+/* Part of meals.css, which lists the parts in cascade order. */
+@layer pages {
+/* --------------------------------------------------------
+ * Meals-Modal Content-Styles (Overlay/Panel via shared modal.js)
+ * -------------------------------------------------------- */
+
+/* Autocomplete im Modal */
+.meal-modal__autocomplete {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  background-color: var(--glass-bg-card);
+  border: 1px solid var(--glass-border-subtle);
+  border-radius: var(--radius-glass-inner);
+  box-shadow: var(--glass-shadow-md);
+  z-index: calc(var(--z-modal) + 1);
+  overflow: hidden;
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.meal-modal__autocomplete-item {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  cursor: pointer;
+  font-size: var(--text-sm);
+  transition: background-color var(--transition-fast);
+}
+
+/* Ein gespeichertes Rezept traegt seine Art als Wort am Ende: es bringt
+ * Zutaten mit, ein frueherer Mahlzeitname nicht (Re-Kritik 2026-09-28). */
+.meal-modal__autocomplete-kind {
+  flex-shrink: 0;
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+.meal-modal__autocomplete-item:hover,
+.meal-modal__autocomplete-item--active {
+  background-color: color-mix(in srgb, var(--module-accent) var(--tint-state), transparent);
+  color: var(--module-accent);
+}
+
+/* Zutaten-Bereich */
+.ingredient-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* Die Zutaten des Rezepts zum Lesen (R23, D13): eine ruhige Liste mit der
+ * Menge vorn, rechts im Kopf "Anpassen" (meals.js recipeIngredientsToRows). */
+.meal-recipe-ingredients__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.meal-recipe-ingredients__head .form-label {
+  margin: 0;
+}
+
+.meal-recipe-ingredients__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: var(--space-3);
+  list-style: none;
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface-2);
+  color: var(--color-text-primary);
+  font-size: var(--text-sm);
+}
+
+.meal-recipe-ingredients__qty {
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* .ingredient-row* lebt jetzt global in layout.css (geteilt mit Rezepte-Modal,
+ * das im modul-fremden Overlay rendert). Hier bleibt nur der meals-eigene
+ * Container .ingredient-list und der Add-Button. */
+
+/* EIN DIALEKT FUER "ZUTAT HINZUFUEGEN" (Re-Critique 2026-09-28, A4 P2-10):
+ * hier stand ein orangefarbener Textlink, im Rezeptdialog eine violette
+ * Kapsel - beide vor derselben Zeile (ingredientRowHTML). Beide sind jetzt
+ * `btn btn--secondary` mit Plus; hier bleibt nur die Lage. */
+.add-ingredient-btn {
+  align-self: flex-start;
+}
+
+/* Einkaufsliste-Auswahl im Modal */
+.shopping-transfer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background-color: color-mix(in srgb, var(--module-accent) var(--tint-surface), transparent);
+  border-radius: var(--radius-sm);
+  /* Getönte Fläche ohne Kante: die Tönung trägt die Hervorhebung allein
+   * (Kasten-in-Kasten-Vokabular, tokens.css). */
+  border: none;
+}
+
+.shopping-transfer__label {
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--module-accent);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.shopping-transfer__select {
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  /* Feldkante nach dem Input-Kanon (DESIGN.md: 1px --color-border-control),
+   * nicht im Modul-Akzent - die Akzentkante gehörte zur abgelösten Welt. */
+  border: 1px solid var(--color-border-control);
+  background-color: var(--color-field-bg);
+  -webkit-appearance: none;
+  appearance: none;
+  padding-inline-end: var(--space-8);
+  text-overflow: ellipsis;
+  background-image: var(--field-chevron);
+  background-repeat: no-repeat;
+  background-position: right var(--space-3) center;
+  background-size: var(--icon-md) var(--icon-md);
+  color: var(--color-text-primary);
+  font-size: var(--type-body);
+}
+
+[dir="rtl"] .shopping-transfer__select {
+  background-position: left var(--space-3) center;
+}
+
+.shopping-transfer__btn {
+  align-self: flex-start;
+}
+
+/* Ohne Einkaufsliste: die geteilte Antwort statt eines toten Auswahlfelds
+   (utils/kitchen-transfer.ts, mountMissingShoppingList). Erbt Ausrichtung und
+   Abstand vom Container, damit der Ausweg-Knopf genau dort sitzt, wo sonst
+   „Jetzt übernehmen" steht. */
+.shopping-transfer__missing {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.shopping-transfer__hint {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+.meal-randomize-modal {
+  display: grid;
+  gap: var(--space-4);
+}
+
+/* Vorschauzeile: sagt vor dem Klick, wie viele Slots gefüllt und wie viele
+ * bestehende Mahlzeiten überschrieben werden. Sekundär gesetzt - sie informiert,
+ * sie warnt nicht; die Entscheidung trägt der Toggle darüber. */
+.meal-randomize-modal__preview {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+}
+
+/* Getönte Hinweisfläche im Formular - ohne Kante, sonst stünde ein umrandeter
+ * Kasten im Sheet (Kasten-in-Kasten-Vokabular, tokens.css). */
+.meal-recurrence-option,
+.meal-recurrence-note {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: none;
+  border-radius: var(--radius-md);
+  /* Eine Notiz im eigenen Modul nennt nichts: der Modulton sagte „Mahlzeiten"
+   * auf einer Seite, deren Kopf das beantwortet (Herkunfts-Regel). */
+  background: var(--color-fill-well);
+}
+
+.meal-recurrence-note {
+  flex-direction: row;
+  align-items: flex-start;
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+}
+
+/* Der Rezept-Link in der Leseansicht einer Mahlzeit (`meals: read`, #1265).
+ * Ihn zu oeffnen ist Lesen, also bleibt er ein Link - in der Akzentfarbe wie
+ * `.item-details__link` im Einkauf. Den Umbruch einer langen Adresse traegt
+ * die Zeile selbst (`.detail-row__value`, overflow-wrap: anywhere). */
+.meal-read__link {
+  color: var(--module-accent, var(--color-accent));
+  text-decoration: none;
+}
+
+.meal-read__link:hover { text-decoration: underline; }
+
+/* Der Koch in der Leseansicht (#1679): Avatar und Name in einer Zeile. */
+.meal-read__cook {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+/* Leere Slots tragen keinen „Kein Essen geplant"-Text mehr (Rauschen auf dem
+ * Planer-Raster) — nur noch Typ-Label + Plus-Affordanz. */
+
+/* --------------------------------------------------------
+ * Drag & Drop
+ * -------------------------------------------------------- */
+.meal-card--ghost {
+  position: fixed;
+  z-index: var(--z-modal);
+  pointer-events: none;
+  opacity: 0.85;
+  box-shadow: var(--glass-shadow-lg);
+  transform: rotate(2deg) scale(1.03);
+  /* `transition: none` bleibt: der Geist folgt dem Zeiger ueber `left`/`top`,
+   * jede Transition darauf liesse ihn nachziehen. Das ABHEBEN laeuft deshalb
+   * als Keyframe-Animation auf `transform`/`opacity` - sie beruehrt die Lage
+   * nicht (R16, Bewegung: der Geist stand vorher im ersten Frame gedreht da). */
+  transition: none;
+  animation: meal-ghost-lift var(--duration-xs) var(--ease-out);
+}
+
+@keyframes meal-ghost-lift {
+  from { transform: none; opacity: 1; }
+}
+
+/* Die Quelle blendet beim Abheben ab und beim Ablegen wieder auf, statt
+ * zwischen 1 und 0.35 zu springen. Eigene Regel NACH `.meal-slot`, damit die
+ * Liste dort (border-color) erhalten bleibt. */
+.meal-slot {
+  transition: border-color var(--transition-fast), opacity var(--transition-fast);
+}
+
+.meal-slot--dragging {
+  opacity: 0.35;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .meal-card--ghost { animation: none; }
+}
+
+.meal-slot--drop-target {
+  outline: 2px dashed var(--module-accent);
+  outline-offset: 2px;
+  background: color-mix(in srgb, var(--module-accent) var(--tint-state), transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .meal-card--ghost {
+    transform: none;
+  }
+}
+
+@media (hover: none), (max-width: 639px) {
+  .meal-card__actions {
+    opacity: 1;
+  }
+
+  .week-nav__today {
+    opacity: 1;
+  pointer-events: auto;
+    min-height: var(--target-lg);
+  }
+
+  .meal-card__action-btn {
+    width: var(--target-lg);
+    height: var(--target-lg);
+    min-width: var(--target-lg);
+    min-height: var(--target-lg);
+    color: var(--color-text-secondary);
+  }
+
+  .meal-card__action-btn::before {
+    inset: 0;
+  }
+
+  /* Im 48px-Knopf der Zeile traegt das Zeichen die Stufe der Zeilenaktionen
+   * (Einkauf, Vorrat), nicht die Board-Stufe --icon-md: gemessen standen hier
+   * 12px-Glyphen neben 18px-Zeichen der Nachbartabs (Critique 2026-09-26). Die
+   * Ausnahme bleibt die 24px-Box im 148px-Wochenslot des Boards. */
+  .meal-card__action-btn svg {
+    width: var(--icon-lg);
+    height: var(--icon-lg);
+  }
+}
+
+}

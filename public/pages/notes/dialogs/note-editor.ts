@@ -11,9 +11,9 @@ import { openModal as openSharedModal, closeModal, btnError, reportFieldError, c
 import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.ts';
 import { renderMarkdownToolbar, wireMarkdownToolbar } from '/utils/markdown-toolbar.ts';
 import { formSwitchRowHtml } from '/components/toggle-row.ts';
-import { attachSegmentIndicator } from '/utils/segment-indicator.js';
-import { errorSentence } from '/utils/friendly-error.js';
-import { showToast } from '/utils/toast-show.js';
+import { attachSegmentIndicator } from '/utils/segment-indicator.ts';
+import { errorSentence } from '/utils/friendly-error.ts';
+import { showToast } from '/utils/toast-show.ts';
 import { draw, fieldDefault, foreign } from '/utils/lit-draw.ts';
 import { advancedSectionMarkup } from '/utils/fold-markup.ts';
 import { state } from '../state.ts';
@@ -336,7 +336,7 @@ export function openNoteModal({ mode, note = null }: NoteModalOptions) {
     onSave(panel: HTMLElement) {
       wireModeSwitch(panel, { note, isEdit, initialView });
 
-      // Die Notizfarbe ist der geteilte Waehler (utils/color-picker.js,
+      // Die Notizfarbe ist der geteilte Waehler (utils/color-picker.ts,
       // Critique R24 E6) - kuratierte Pastelltoene als Kartengrund, deshalb
       // ohne "Eigene": auf einem frei gewaehlten Grund gibt es keine Tinte.
       wireColorPicker(panel);

@@ -1,8 +1,8 @@
 /**
  * Tests: die Google-Karte fuehrt durch die Einrichtung, solange die
  *        OAuth-Zugangsdaten fehlen (#2221)
- * Modul: /public/settings/pages/sync-calendar.js  (buildGoogleProvider,
- *        buildGoogleSetupGuide, googleAcceptsRedirect)
+ * Modul: /public/settings/pages/sync-calendar.ts  (googleAcceptsRedirect,
+ *        copyFieldValue)
  *
  * DIE LAGE: Ohne GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET und GOOGLE_REDIRECT_URI
  * stand auf der Karte nur "Nicht konfiguriert (fehlende .env-Variablen)" - in
@@ -11,83 +11,17 @@
  * fehlenden Namen, die Rueckrufadresse fuer Google zum Kopieren, die Schritte
  * und die Wege ganz ohne Google-Einrichtung.
  *
- * Gemessen wird die echte Karte unter test/mini-dom.js; t() liefert im
- * Test-Loader den Schluessel selbst.
+ * Die gezeichnete Karte haelt test-settings-sync-calendar-browser.js; hier stehen die zwei Regeln
+ * darunter, fuer die es keinen Browser braucht.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { installMiniDom, MiniElement } from './mini-dom.js';
+import { installMiniDom } from './mini-dom.js';
 
 installMiniDom();
 globalThis.window.yuvomi = { showToast() {} };
 globalThis.window.location = { origin: 'https://family.example.org' };
-// Die Aktionszeile haengt nur, wenn sie Kinder hat.
-Object.defineProperty(MiniElement.prototype, 'childElementCount', {
-  get() { return this.childNodes.filter((n) => n instanceof MiniElement).length; },
-});
-
-const { __test } = await import('../public/settings/pages/sync-calendar.js');
-
-const admin = { id: 1, role: 'admin' };
-const member = { id: 2, role: 'member' };
-const notConfigured = { configured: false, connected: false, lastSync: null, mirroredEvents: 0 };
-
-/** Alle Elemente unter `root`, die `pred` erfuellen. */
-function findAll(root, pred, out = []) {
-  for (const node of root.childNodes ?? []) {
-    if (!(node instanceof MiniElement)) continue;
-    if (pred(node)) out.push(node);
-    findAll(node, pred, out);
-  }
-  return out;
-}
-
-test('#2221: fehlt eine Variable, nennt die Karte genau deren Namen und die eingetragene Rueckrufadresse', () => {
-  const card = __test.buildGoogleProvider({
-    ...notConfigured,
-    missingEnv: ['GOOGLE_CLIENT_SECRET'],
-    redirectUri: 'https://home.example.net/api/v1/calendar/google/callback',
-  }, admin);
-  const html = card.outerHTML;
-  assert.match(html, /settings\.googleSetupMissing/);
-  const missingNote = findAll(card, (n) => n.className.includes('settings-provider-note--hint'))[0];
-  const named = findAll(missingNote, (n) => n.tagName === 'code').map((n) => n.textContent);
-  assert.deepEqual(named, ['GOOGLE_CLIENT_SECRET'], 'nur die fehlende Variable wird genannt');
-
-  const input = findAll(card, (n) => n.tagName === 'input')[0];
-  assert.ok(input, 'die Rueckrufadresse steht in einem Feld');
-  assert.equal(input.value, 'https://home.example.net/api/v1/calendar/google/callback', 'die eingetragene Adresse gewinnt');
-  assert.equal(input.readOnly, true);
-  assert.equal(findAll(card, (n) => n.tagName === 'ol').length, 1, 'die Schritte stehen als nummerierte Liste');
-  assert.match(html, /settings\.googleSetupCopy/);
-  assert.doesNotMatch(html, /settings\.googleSetupRedirectHttps/, 'eine HTTPS-Adresse mit Hostnamen braucht keine Warnung');
-  assert.equal(html.match(/settings\.notConfigured/g)?.length, 1, 'der Satz der Statuszeile steht nicht ein zweites Mal da');
-});
-
-test('#2221: ohne eingetragene Adresse schlaegt die Karte die eigene vor, und daneben stehen die Wege ohne Google', () => {
-  const card = __test.buildGoogleProvider(notConfigured, admin);
-  const input = findAll(card, (n) => n.tagName === 'input')[0];
-  assert.equal(input.value, 'https://family.example.org/api/v1/calendar/google/callback');
-  const missingNote = findAll(card, (n) => n.className.includes('settings-provider-note--hint'))[0];
-  assert.equal(findAll(missingNote, (n) => n.tagName === 'code').length, 3, 'ohne Angabe vom Server: alle drei Namen');
-
-  const alt = findAll(card, (n) => n.tagName === 'a' && n.textContent === 'settings.googleSetupWithoutAction')[0];
-  assert.ok(alt, 'der Weg ohne Google-Einrichtung ist ein Knopf');
-  assert.equal(alt.href, '/settings/modules/calendar?section=personal-calendar-subscriptions');
-  const guide = findAll(card, (n) => n.tagName === 'a' && n.textContent === 'settings.googleSetupGuideLink')[0];
-  assert.match(guide.href, /docs\/installation\.md#google-calendar-sync-optional$/);
-});
-
-test('#2221: unter einer IP-Adresse warnt die Karte, bevor Google die Adresse ablehnt', () => {
-  const card = __test.buildGoogleProvider({ ...notConfigured, redirectUri: 'http://192.168.1.20:3000/api/v1/calendar/google/callback' }, admin);
-  assert.match(card.outerHTML, /settings\.googleSetupRedirectHttps/);
-});
-
-test('#2221: ein Mitglied sieht keine Einrichtung, nur den Zustand', () => {
-  const card = __test.buildGoogleProvider(notConfigured, member);
-  assert.match(card.outerHTML, /settings\.notConfigured/);
-  assert.doesNotMatch(card.outerHTML, /settings\.googleSetup/);
-});
+const { __test } = await import('../public/settings/pages/sync-calendar.ts');
 
 test('#2221: welche Rueckrufadresse Google annimmt', () => {
   const ok = __test.googleAcceptsRedirect;
@@ -101,6 +35,7 @@ test('#2221: welche Rueckrufadresse Google annimmt', () => {
 
 test('#2221: Kopieren meldet nur Erfolg, wenn wirklich kopiert wurde (http ohne Zwischenablage)', async () => {
   const copy = __test.copyFieldValue;
+  /** @returns {any} */
   const field = () => ({ value: 'http://192.168.1.20:3000/api/v1/calendar/google/callback', focus() {}, select() { this.selected = true; } });
   const setNavigator = (value) => Object.defineProperty(globalThis, 'navigator', { value, configurable: true, writable: true });
   const savedNavigator = globalThis.navigator;

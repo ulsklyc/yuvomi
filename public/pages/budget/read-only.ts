@@ -2,7 +2,7 @@
  * Part of the budget page; the entry and the order of the layers: budget/index.ts.
  */
 
-import { isNavModuleReadOnly } from '/permissions.js';
+import { isNavModuleReadOnly } from '/permissions.ts';
 
 // --------------------------------------------------------
 // Nur-lesen (#467, #1265 P7)

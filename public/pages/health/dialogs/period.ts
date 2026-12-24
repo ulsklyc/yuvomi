@@ -10,14 +10,14 @@ import { t } from '/i18n.js';
 import { draw } from '/utils/lit-draw.ts';
 import { todayKey } from '/shared/date.ts';
 import { openModal, reportFieldErrors, constraintErrors, refocusAfterRender, dialogInitialFocus, type DialogHandle } from '/components/modal.js';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { healthHooks } from '../state.ts';
 import { cycle } from '../views/cycle-model.ts';
 import { readOnly } from '../access.ts';
 import { deleteRowWithUndo } from '../undo-delete.ts';
 import { reportError } from '../reload.ts';
 import type { CyclePeriodRow } from '../types.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 // Sichtbarkeit für ein Zyklus-Event vorauswählen: bestehender Wert gewinnt,
 // sonst greift die persönliche Default-Preference aus den Cycle-Settings,

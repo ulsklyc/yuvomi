@@ -1233,6 +1233,10 @@ function reconcileListedCollections(conn, account, serverCals) {
 function applyInboundTodo(conn, run, acc, sel, module, pending, obj, todo) {
   const { listAssignees, tally } = run;
   const { account, createdBy, seenByModule, objectsByModule, taskRelations, completionTransitions } = acc;
+  // Beides vor dem catch (#3181): eine unlesbare Notiz beendet den Lauf des
+  // Kontos. Ein hier nur übersprungener Eintrag zählte nicht als gesehen.
+  const unbooked = todoOutbound.isUnbookedOwnUpload(conn, module, todo.uid, sel.list_url);
+  const holdsCarried = unbooked && todoOutbound.leftoverHoldsCarriedItem(conn, todo.uid, sel.list_url);
   try {
     // Für dieses Objekt steht die Notiz eines Uploads, der nie
     // gebucht wurde (#1882) - gleich über welches Konto er lief.
@@ -1245,7 +1249,6 @@ function applyInboundTodo(conn, run, acc, sel, module, pending, obj, todo) {
     // Kontos liegen. Entfernt wird es von
     // `releaseLeftoverTodoUploads`. Frisch gefragt: die Zeile kann
     // gefallen sein, während dieser Lauf noch liest.
-    const unbooked = todoOutbound.isUnbookedOwnUpload(conn, module, todo.uid, sel.list_url);
     // Der eigene Upload, dessen Antwort verloren ging: in die noch
     // lokale Zeile übernehmen statt eine zweite anzulegen; ihr
     // lokaler Stand geht mit dem Outbound dieses Laufs hinauf. Nur
@@ -1266,7 +1269,7 @@ function applyInboundTodo(conn, run, acc, sel, module, pending, obj, todo) {
     // ist dieses Objekt das letzte, und die Zeile geht nach dem
     // Prune zu ihm zurück (`confirmCarriedCopy`).
     if (unbooked && !adoptOwn()) {
-      if (todoOutbound.leftoverHoldsCarriedItem(conn, todo.uid, sel.list_url)) {
+      if (holdsCarried) {
         seenByModule.shopping.push(todo.uid);
       }
       return;

@@ -15,7 +15,7 @@ import { draw, foreign } from '/utils/lit-draw.ts';
 import { renderPageSearch, wirePageSearch } from '/utils/page-search.ts';
 import { attachOverlay } from '/utils/overlay-history.ts';
 import { inertOutside } from '/utils/background-inert.ts';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { docState, state } from '../state.ts';
 import { readOnly } from '../access.ts';
 import { stillShown } from '../common.ts';
@@ -400,7 +400,7 @@ function openDmsPreview({ item, src, canOpen, onLink }: { item: DmsSearchItem; s
 
   panel.appendChild(layer);
   // Die Auswahl darunter ist gesperrt, solange die Vorschau offen ist
-  // (utils/background-inert.js); freigegeben VOR der Fokus-Rueckgabe.
+  // (utils/background-inert.ts); freigegeben VOR der Fokus-Rueckgabe.
   releaseBackground = inertOutside(layer);
   if (window.lucide) lucide.createIcons({ el: layer });
   close.focus();

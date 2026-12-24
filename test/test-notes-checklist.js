@@ -19,7 +19,7 @@ process.env.DB_PATH = ':memory:';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
-import { readFile, readdir } from 'node:fs/promises';
+import { readdir } from 'node:fs/promises';
 import { renderMarkdownLight } from '../public/utils/html.ts';
 import {
   toggleChecklistLine,
@@ -27,6 +27,7 @@ import {
   splitKeepingLineEndings,
 } from '../public/shared/markdown-checklist.ts';
 import { pageSource } from './page-files.js';
+import { readFile } from './read-source.js';
 
 // --------------------------------------------------------------------------
 // Die geteilte Regel
@@ -197,7 +198,7 @@ test('die Aufgaben rendern ihre Notiz interaktiv - sie zeigen den ganzen Text', 
   // Die Leseansicht wohnt seit #918 in der geteilten Komponente. Die Bedingung
   // bleibt dieselbe - sie zeigt den vollstaendigen Text und kennt die Id -,
   // und sie gilt jetzt auch dort, wo die Uebersicht die Aufgabe oeffnet.
-  const src = await readFile(new URL('../public/components/task-detail.js', import.meta.url), 'utf8');
+  const src = await readFile(new URL('../public/components/task-detail.ts', import.meta.url), 'utf8');
   // DER GANZE RUMPF, NICHT DER AUFRUF-AUSSCHNITT. Hier stand
   // `/renderMarkdownLight\([^)]*\)/`, und `[^)]*` bricht an der ersten
   // schliessenden Klammer ab: seit die Optionen ein `t('...')` enthalten

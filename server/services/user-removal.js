@@ -50,6 +50,7 @@
 import { dropDefaultAssignee } from './default-assignees.js';
 import { deleteBirthdayArtifacts } from './birthdays.js';
 import { closeFormerMoney } from './reward-money.js';
+import { endPairingCodesIssuedBy } from './display-accounts.js';
 import { endDevicePairingCodes } from './device-pairing.js';
 import { sqlInList } from '../utils/sql-in-list.ts';
 import { withTx } from '../db/tx.ts';
@@ -272,10 +273,8 @@ function clearDefaultAssignee(database, userId) {
  * gekoppelt hat. Ein Tablett an der Wand zu widerrufen, weil der Mensch geht,
  * der es einst eingerichtet hat, waere der falsche Schluss.
  */
-function endPairingCodes(database, userId, now) {
-  database.prepare(`
-    UPDATE display_pairing_codes SET used_at = ? WHERE created_by = ? AND used_at IS NULL
-  `).run(now, userId);
+function endPairingCodes(database, userId) {
+  endPairingCodesIssuedBy(database, userId);
   // Die Pruefung beim Einloesen faengt das Konto auch ab; die SPEC verlangt aber,
   // dass offene Codes im selben Zuge verfallen, nicht erst beim Versuch.
   endDevicePairingCodes(database, userId);
@@ -319,7 +318,7 @@ function deactivate(database, userId) {
   database.prepare(`
     UPDATE invites SET revoked_at = ? WHERE created_by = ? AND accepted_at IS NULL AND revoked_at IS NULL
   `).run(now, userId);
-  endPairingCodes(database, userId, now);
+  endPairingCodes(database, userId);
   database.prepare(`
     UPDATE users SET ${FEED_TOKEN_COLUMNS.map((column) => `${column} = NULL`).join(', ')} WHERE id = ?
   `).run(userId);
@@ -403,7 +402,7 @@ function hardDelete(database, userId) {
   // die niemand mehr sieht und niemand mehr entfernt.
   database.prepare("DELETE FROM sync_config WHERE key LIKE '%:user:' || ?").run(String(userId));
   database.prepare("DELETE FROM access_permissions WHERE subject_type = 'user' AND subject_id = ?").run(String(userId));
-  endPairingCodes(database, userId, isoNow());
+  endPairingCodes(database, userId);
   endSessions(database, userId);
   // Erinnerungen, die ANDERE von diesem Konto geerbt haben (Betreuung, D6).
   // `assigned_from` steht auf ON DELETE SET NULL: ohne diese Zeile bliebe die

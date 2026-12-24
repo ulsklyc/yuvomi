@@ -21,8 +21,8 @@
  * nativen Dialog in der linken oberen Ecke kleben, festgenagelt an `inset: 0`.
  *
  * Betroffen war nicht eine Stelle, sondern jede: die Symbolauswahl
- * (components/icon-picker.js - Schnellzugriffe, Kalender, Schichtplan,
- * Abfallarten) und der Zuschnitt-Dialog fuers Profilbild (utils/avatar-crop.js).
+ * (components/icon-picker.ts - Schnellzugriffe, Kalender, Schichtplan,
+ * Abfallarten) und der Zuschnitt-Dialog fuers Profilbild (utils/avatar-crop.ts).
  * Beide bringen eigene Regeln mit, keine der beiden setzte einen Abstand, und
  * beide erbten deshalb dieselbe Ecke. Genau deshalb wird das hier zurueckgeholt
  * und nicht in den zwei Stylesheets einzeln nachgetragen: die naechste
@@ -134,7 +134,7 @@ img, svg, video {
  *
  * SEIT PHASE 1a E OEFFNEN SIE AUCH DORT (Entscheidung Ulas 09.11.2026): wo die
  * API fehlt, laedt der Router `@oddbird/popover-polyfill`
- * (utils/popover-support.js). Der kennt `:popover-open` in CSS nicht und setzt
+ * (utils/popover-support.ts). Der kennt `:popover-open` in CSS nicht und setzt
  * am offenen Popover die Klasse `.\:popover-open`. Jede Regel der App, die ein
  * offenes Popover erst zeigt (`display`, Blende, Zeiger), steht deshalb hier
  * noch einmal als Zwilling an dieser Klasse - sonst stuende das Menue offen,
@@ -359,7 +359,7 @@ h1, h2, h3, h4, h5, h6 {
 
   /* Ersatz-Blenden (die Opacity-Transition steht in layout.css). Modal und
    * eigene native Dialoge blenden per Web Animations (modal.js `_fade`,
-   * utils/dialog-surface.js) - eine CSS-Transition griffe dort nicht, siehe
+   * utils/dialog-surface.ts) - eine CSS-Transition griffe dort nicht, siehe
    * den Block fuer reduzierte Bewegung am Modal in layout.css. */
   .more-sheet,
   .more-sheet[aria-hidden="false"],
