@@ -63,17 +63,31 @@ function cycleStatusText(periods: CyclePeriodRow[], settings: Partial<CycleSetti
   return t('health.cycle.bubble.line1', { day: prediction.cycleDay, phase });
 }
 
+/**
+ * `?user_id=<own id>` for the five routes below: without it, the server's
+ * careAwareClause() returns the signed-in account's own rows PLUS rows
+ * shared with them or in their care, so the status line could otherwise show
+ * another member's shared entry as the signed-in account's own (#3501).
+ * prevention/nutrition/fasting are not affected - those routes already fall
+ * back to the own account when no person is given.
+ */
+function ownQuery() {
+  const id = healthState.healthUser?.id;
+  return id != null ? `?user_id=${encodeURIComponent(id)}` : '';
+}
+
 const AREA_STATUS = {
   async vitals() {
-    return vitalsStatusText((await api.get('/health/vitals')).data);
+    return vitalsStatusText((await api.get(`/health/vitals${ownQuery()}`)).data);
   },
   async cycle() {
+    const query = ownQuery();
     const [periods, logs] = await Promise.all([
-      api.get('/health/cycle/periods'),
-      api.get('/health/cycle/logs'),
+      api.get(`/health/cycle/periods${query}`),
+      api.get(`/health/cycle/logs${query}`),
     ]);
     let settings = {};
-    try { settings = (await api.get('/health/cycle/settings')).data || {}; } catch { settings = {}; }
+    try { settings = (await api.get(`/health/cycle/settings${query}`)).data || {}; } catch { settings = {}; }
     return cycleStatusText(periods.data, settings, logs.data);
   },
   async fasting() {
@@ -83,7 +97,7 @@ const AREA_STATUS = {
     return `${t('health.fasting.elapsed')}: ${formatFastingDuration((Date.now() - start) / 60000)}`;
   },
   async meds() {
-    return medsStatusText((await api.get('/health/medications')).data);
+    return medsStatusText((await api.get(`/health/medications${ownQuery()}`)).data);
   },
   async prevention() {
     const due = ((await api.get('/health/prevention/due')).data || []).slice().sort((a: DueRecord, b: DueRecord) => a.days_left - b.days_left);
@@ -97,7 +111,7 @@ const AREA_STATUS = {
     return `${item.type_name} · ${when}`;
   },
   async labs() {
-    const reports = (await api.get('/health/labs')).data || [];
+    const reports = (await api.get(`/health/labs${ownQuery()}`)).data || [];
     const latest = reports.reduce((best: LabReportRow | null, r: LabReportRow) => (!best || String(r.report_date) > String(best.report_date) ? r : best), null);
     if (!latest) return '';
     const sum = summarizeReport(latest);
@@ -105,7 +119,7 @@ const AREA_STATUS = {
     return sum.hasAbnormal ? `${date} · ${t('health.labs.abnormalBadge', { count: sum.abnormal })}` : date;
   },
   async activity() {
-    const rows = (await api.get('/health/activities')).data || [];
+    const rows = (await api.get(`/health/activities${ownQuery()}`)).data || [];
     const latest = rows.reduce((best: ActivityRow | null, r: ActivityRow) => (!best || String(r.performed_at) > String(best.performed_at) ? r : best), null);
     if (!latest) return '';
     const preset = activityType(latest.type);
