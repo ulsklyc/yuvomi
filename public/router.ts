@@ -44,6 +44,7 @@ import { resetModuleCounts, invalidateModuleCounts, primeModuleCountsFrom, refre
 import { resetNavBadges } from '/utils/nav-badges.ts';
 import { stopPush } from '/push.ts';
 import { forgetAllRecent } from '/utils/search-sections.ts';
+import { forgetSessionMarks } from '/utils/session-one-time-marks.ts';
 import { api } from '/api.js';
 import { ensurePopoverApi } from '/utils/popover-support.ts';
 import { prefetchRoute } from '/shell/router/page-loader.ts';
@@ -137,6 +138,11 @@ function forgetSessionState() {
   // Die zuletzt geoeffneten Orte der Palette (R19): Ziele eines Kontos
   // gehoeren nicht dem naechsten am selben Geraet.
   forgetAllRecent(safeLocalStorage());
+  // Notizen, die eine Seite der naechsten im selben Tab einmalig hinterlaesst
+  // (Rundgang wiederholen, Zugriffs-Hinweis der Kontoseite, Geburtstags-Import-
+  // Angebot): ungelesen gehoeren sie dem Konto, das sich hier abmeldet, nicht
+  // dem naechsten, das sich auf diesem Geraet anmeldet (#3588).
+  forgetSessionMarks();
   // Und der Foto-Bildschirmschoner (#1919): ohne Sitzung fragt er nichts mehr
   // an - sein 401 zeichnete sonst die Anmeldeseite ueber ein halb
   // ausgefuelltes Formular. Scharf macht ihn navigate(), sobald es wieder

@@ -4,6 +4,7 @@
 
 import { todayKey } from '/shared/date.ts';
 import type { ScheduleModuleState, ScheduleHooks } from './types.ts';
+import { accountScopedKey, migrateLegacyAccountKey } from '/shared/account-scoped-storage.ts';
 // Die drei Berichtszeitraeume der Auswertung - EINE Liste fuer Segment und
 // Auswahlfeld (R9 M11), damit beide nie verschiedene Wahlen anbieten.
 export const STATISTICS_RANGES = [['current', 'schedule.currentMonth'], ['months', 'schedule.selectedMonths'], ['custom', 'schedule.customRange']];
@@ -41,9 +42,17 @@ export function normalizeOverviewSelection(rawIds: unknown, eligibleIds: readonl
   return [...eligibleIds].filter((id) => chosen.has(id));
 }
 
+/** The per-account storage key (#3588): a shared tablet must not hand the next
+ * person who signs in the household-member selection of whoever used it before
+ * them. */
+function overviewSelectionKey() { return accountScopedKey(OVERVIEW_SELECTION_KEY, scheduleMod.currentUserId); }
+
 export function loadSavedOverviewSelection() {
   try {
-    const raw = localStorage.getItem(OVERVIEW_SELECTION_KEY);
+    const key = overviewSelectionKey();
+    if (!key) return [];
+    migrateLegacyAccountKey(OVERVIEW_SELECTION_KEY, key);
+    const raw = localStorage.getItem(key);
     const parsed = raw ? JSON.parse(raw) : [];
     return Array.isArray(parsed) ? parsed.map(Number) : [];
   } catch { return []; }
@@ -53,7 +62,10 @@ export function loadSavedOverviewSelection() {
  * Wahl ("Auswahl leeren") und bleibt leer; nur wer nie gewaehlt hat, bekommt
  * die Vorgabe aus initialOverviewSelection(). */
 export function hasSavedOverviewSelection() {
-  try { return localStorage.getItem(OVERVIEW_SELECTION_KEY) !== null; } catch { return false; }
+  try {
+    const key = overviewSelectionKey();
+    return key != null && localStorage.getItem(key) !== null;
+  } catch { return false; }
 }
 
 /**
@@ -74,7 +86,7 @@ export function initialOverviewSelection({ saved, hasSaved, eligibleIds, ownId }
 }
 
 export function saveOverviewSelection(ids: number[]) {
-  try { localStorage.setItem(OVERVIEW_SELECTION_KEY, JSON.stringify(ids)); } catch {}
+  try { const key = overviewSelectionKey(); if (key) localStorage.setItem(key, JSON.stringify(ids)); } catch {}
 }
 
 // --------------------------------------------------------

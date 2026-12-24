@@ -5,6 +5,7 @@
 import { todayKey } from '/shared/date.ts';
 import { taskHooks, state, RECENT_FILTERS_KEY, RECENT_FILTERS_MAX, ASSIGNED_TO_ME_KEY, GROUP_MODE_KEY, GROUP_MODES } from './state.ts';
 import { actingAsDisplay } from './access.ts';
+import { accountScopedKey, migrateLegacyAccountKey } from '/shared/account-scoped-storage.ts';
 import type { Task, TaskFilters } from './types.ts';
 
 /**
@@ -127,7 +128,9 @@ export function isAssignedToMe() {
 export function restoreAssignedToMe() {
   if (actingAsDisplay()) return;
   try {
-    if (state.currentUserId != null && localStorage.getItem(ASSIGNED_TO_ME_KEY) === '1') {
+    const ownKey = accountScopedKey(ASSIGNED_TO_ME_KEY, state.currentUserId);
+    migrateLegacyAccountKey(ASSIGNED_TO_ME_KEY, ownKey);
+    if (ownKey != null && state.currentUserId != null && localStorage.getItem(ownKey) === '1') {
       if (!hasFilter('assigned_to', state.currentUserId)) {
         state.filters.assigned_to = [...state.filters.assigned_to, String(state.currentUserId)];
       }
@@ -139,7 +142,10 @@ export function persistAssignedToMe() {
   // Am Display nie schreiben: der Filter ist dort nie gesetzt, das erste Laden
   // schriebe '0' ueber die Wahl des Menschen, die oben stehen bleiben soll.
   if (actingAsDisplay()) return;
-  try { localStorage.setItem(ASSIGNED_TO_ME_KEY, isAssignedToMe() ? '1' : '0'); } catch {}
+  try {
+    const ownKey = accountScopedKey(ASSIGNED_TO_ME_KEY, state.currentUserId);
+    if (ownKey != null) localStorage.setItem(ownKey, isAssignedToMe() ? '1' : '0');
+  } catch {}
 }
 
 /** Ist dieser Tag gerade gefiltert? Schreibweise zählt dabei nicht. */
@@ -214,7 +220,10 @@ export async function toggleValueFilter(key: string, value: unknown, container: 
  */
 export function storedRecentFilters(): TaskFilters[] {
   try {
-    return JSON.parse(localStorage.getItem(RECENT_FILTERS_KEY) ?? '[]').map(normalizeFilterSet);
+    const ownKey = accountScopedKey(RECENT_FILTERS_KEY, state.currentUserId);
+    if (!ownKey) return [];
+    migrateLegacyAccountKey(RECENT_FILTERS_KEY, ownKey);
+    return JSON.parse(localStorage.getItem(ownKey) ?? '[]').map(normalizeFilterSet);
   } catch { return []; }
 }
 
@@ -355,5 +364,8 @@ export function saveRecentFilter(filters: TaskFilters) {
   const key = recentFilterKey(set);
   const recent = storedRecentFilters().filter((f) => recentFilterKey(f) !== key);
   recent.unshift(set);
-  try { localStorage.setItem(RECENT_FILTERS_KEY, JSON.stringify(recent.slice(0, RECENT_FILTERS_MAX))); } catch {}
+  try {
+    const ownKey = accountScopedKey(RECENT_FILTERS_KEY, state.currentUserId);
+    if (ownKey) localStorage.setItem(ownKey, JSON.stringify(recent.slice(0, RECENT_FILTERS_MAX)));
+  } catch {}
 }

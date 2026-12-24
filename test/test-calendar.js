@@ -4144,17 +4144,21 @@ test('#1064: das Blatt kennt jede Quelle aus den Terminen und jede ausgeblendete
 
 test('#1064: beide Filter kommen gegen den Speicher geprueft zurueck', () => {
   const { restorePeopleFilter, restoreHiddenSources, UNASSIGNED } = calendarHelpers;
-  mitSpeicher({ 'yuvomi:calendar:people': JSON.stringify([1, UNASSIGNED, 99]) }, () => {
-    const set = restorePeopleFilter(/** @type {CalendarUser[]} */ (/** @type {unknown} */ (NUTZER)));
-    assert(set.has(1) && set.has(UNASSIGNED) && !set.has(99) && set.size === 2,
-      'der Eintrag ueberlebt das Laden, eine unbekannte ID nicht');
-  });
-  mitSpeicher({ 'yuvomi:calendar:people': JSON.stringify([1, 2, UNASSIGNED]) }, () => {
-    assert(restorePeopleFilter(/** @type {CalendarUser[]} */ (/** @type {unknown} */ (NUTZER))).size === 0, 'alle Personen und der Eintrag heisst alle - also kein Filter');
-  });
-  mitSpeicher({ 'yuvomi:calendar:people': JSON.stringify([1]) }, () => {
-    const set = restorePeopleFilter(/** @type {CalendarUser[]} */ (/** @type {unknown} */ (NUTZER)));
-    assert(set.size === 1 && !set.has(UNASSIGNED), 'ein alter Filter bekommt den Eintrag nicht untergeschoben');
+  // Pro Konto gemerkt (#3588): restorePeopleFilter() liest den Schluessel ueber
+  // state.user.id, deshalb steht es hier wie bei jedem anderen Fall dieser Datei.
+  mitFilterzustand({ user: { id: 1 } }, () => {
+    mitSpeicher({ 'yuvomi:calendar:people:1': JSON.stringify([1, UNASSIGNED, 99]) }, () => {
+      const set = restorePeopleFilter(/** @type {CalendarUser[]} */ (/** @type {unknown} */ (NUTZER)));
+      assert(set.has(1) && set.has(UNASSIGNED) && !set.has(99) && set.size === 2,
+        'der Eintrag ueberlebt das Laden, eine unbekannte ID nicht');
+    });
+    mitSpeicher({ 'yuvomi:calendar:people:1': JSON.stringify([1, 2, UNASSIGNED]) }, () => {
+      assert(restorePeopleFilter(/** @type {CalendarUser[]} */ (/** @type {unknown} */ (NUTZER))).size === 0, 'alle Personen und der Eintrag heisst alle - also kein Filter');
+    });
+    mitSpeicher({ 'yuvomi:calendar:people:1': JSON.stringify([1]) }, () => {
+      const set = restorePeopleFilter(/** @type {CalendarUser[]} */ (/** @type {unknown} */ (NUTZER)));
+      assert(set.size === 1 && !set.has(UNASSIGNED), 'ein alter Filter bekommt den Eintrag nicht untergeschoben');
+    });
   });
   mitSpeicher({
     'yuvomi:calendar:sources-hidden:1': JSON.stringify([
@@ -6570,13 +6574,15 @@ test('am Display wird ein gespeichertes „Mir zugewiesen" uebergangen (#1808)',
   // Im Browser gemessen: der Schluessel im Geraetespeicher ueberlebt das
   // Koppeln, und der Kalender eines Displays blieb damit leer - ohne Schalter
   // im Blatt, der ihn wieder ausgestellt haette.
+  // Pro Konto gemerkt (#3588): restoreAssignedToMe() liest den Schluessel ueber
+  // state.user.id, deshalb steht state.user schon, wenn es aufgerufen wird.
   const KEY = 'yuvomi:calendar:assignedToMe';
   const basis = { events: FILTER_TERMINE, users: NUTZER, people: new Set(), hiddenSources: new Map(), layerBirthdays: true };
-  const tagMit = (user) => mitSpeicher({ [KEY]: '1' }, (daten) => {
+  const tagMit = (user) => mitFilterzustand({ user }, () => mitSpeicher({ [`${KEY}:${user.id}`]: '1' }, (daten) => {
     const assignedToMe = calendarHelpers.restoreAssignedToMe(user);
     const ids = mitFilterzustand({ ...basis, user, currentUserId: user.id, assignedToMe }, tagesIds);
-    return { ids, gespeichert: daten.get(KEY) };
-  });
+    return { ids, gespeichert: daten.get(`${KEY}:${user.id}`) };
+  }));
 
   const mensch = tagMit({ id: 1 });
   assert(mensch.ids === '1', `Gegenfall: der Mensch sieht mit gespeicherter Wahl nur seine Termine, war ${mensch.ids}`);

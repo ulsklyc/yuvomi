@@ -7,6 +7,7 @@ import { api } from '/api.js';
 import { errorSentence } from '/utils/friendly-error.ts';
 import { leaveDetailTo } from '/components/detail-view.ts';
 import { t } from '/i18n.js';
+import { BIRTHDAYS_AUTO_IMPORT_KEY } from '/utils/session-one-time-marks.ts';
 import { mayWritePath, pathAccess } from '/utils/module-access.ts';
 import { showToast } from '/utils/toast-show.ts';
 import { navigate } from '/shell/navigation.ts';
@@ -194,6 +195,6 @@ export function mayOpenBirthdayImport() {
  */
 export function openBirthdayImport() {
   if (!mayOpenBirthdayImport()) return;
-  try { sessionStorage.setItem('yuvomi:birthdays:autoImport', '1'); } catch { /* egal */ }
+  try { sessionStorage.setItem(BIRTHDAYS_AUTO_IMPORT_KEY, '1'); } catch { /* egal */ }
   navigate('/birthdays');
 }

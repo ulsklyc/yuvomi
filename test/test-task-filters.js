@@ -48,12 +48,16 @@ const { __test: tasks } = await import('../public/pages/tasks/index.ts');
 // Dokument, im Browser `document`, hier das von lit-html.
 globalThis.document ??= /** @type {any} */ (litDocument);
 
-const KEY = 'yuvomi:recentTaskFilters';
+// Pro Konto gemerkt (#3588): storedRecentFilters()/saveRecentFilter() lesen
+// und schreiben unter state.currentUserId, deshalb braucht withKnown() unten
+// ein festes Konto (wie baseState() es weiter unten auch tut).
+const KEY = 'yuvomi:recentTaskFilters:1';
 const emptySet = { status: [], priority: [], assigned_to: [], category: [], tags: [] };
 
 /** Setzt den Bestand, gegen den die gemerkten Sets geprueft werden. */
 function withKnown({ categories = [], tags = [], users = [], loadError = null, fromCache = false } = {}) {
   store.clear();
+  tasks.state.currentUserId = 1;
   tasks.state.categories = categories.map((key) => ({ key, name: key, sort_order: 0 }));
   tasks.state.allTags = tags.map((tag) => ({ tag, count: 1 }));
   tasks.state.users = users.map((id) => ({ id, display_name: `U${id}` }));

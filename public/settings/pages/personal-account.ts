@@ -20,8 +20,7 @@ import { bindPassword, passwordCard } from './personal-account/password.ts';
 import { bindProfile, profileCard } from './personal-account/profile.ts';
 import { bindOtherSessions, otherSessionsCard } from './personal-account/sessions.ts';
 import { bindTwoFactor, twoFactorCard, type TwoFactorState } from './personal-account/two-factor.ts';
-
-const SETTINGS_NOTICE_KEY = 'yuvomi:settings:notice';
+import { SETTINGS_ACCESS_NOTICE_KEY as SETTINGS_NOTICE_KEY } from '/utils/session-one-time-marks.ts';
 
 // Einmaliger Zugriffs-Hinweis: wurde ein Mitglied von einem unzulässigen Blatt
 // hierher umgeleitet, hinterlässt der Controller eine Notiz, die wir genau

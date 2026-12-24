@@ -437,7 +437,9 @@ test('#3215: ein Ersteller-Chip im Filterblatt merkt das Set, wie jede andere Ac
   };
   await tasksPage.onFilterSheetClick({ target: chip }, { querySelector: () => null, querySelectorAll: () => [] });
   assert.equal(tasksPage.state.filters.creator, BEN.id, 'der Filter selbst wird gesetzt');
-  const recent = JSON.parse(store.get(RECENT_KEY) ?? '[]');
+  // Pro Konto gemerkt (#3588) - derselbe Schluessel wie creatorPage() ihn mit
+  // ANNA.id anlegt.
+  const recent = JSON.parse(store.get(`${RECENT_KEY}:${ANNA.id}`) ?? '[]');
   assert.ok(recent.some((/** @type {{ creator: number }} */ set) => set.creator === BEN.id),
     `das gemerkte Set nennt den Ersteller, wie bei jeder anderen Achse: ${JSON.stringify(recent)}`);
   tasksPage.state.filters.creator = null;

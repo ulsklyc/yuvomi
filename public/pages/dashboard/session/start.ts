@@ -4,6 +4,7 @@ import type { ConfirmModal, MountFirstSteps, OverviewSession } from './types.ts'
 import { overviewState } from '../state.ts';
 import { createPageController } from '/utils/page-lifecycle.ts';
 import { isWallActive, syncWallMode } from '/utils/wall-mode.ts';
+import { REPLAY_TOUR_KEY } from '/utils/session-one-time-marks.ts';
 import { overviewMemoKey, overviewSignature, staleOnReturn, usableOverviewMemo, watchOverviewWrites } from '../overview-memo.ts';
 import { todayKey as householdToday } from '/shared/date.ts';
 import { headHint, layoutHintQuery, rememberLayoutHint } from '/utils/dashboard-layout-hint.ts';
@@ -602,7 +603,7 @@ export function phase4(ses: OverviewSession): typeof STOP | void {
   // Aus der Hilfe gewuenscht (shell/router/shortcuts.ts, "Rundgang ansehen", R23 S10): einmal,
   // unabhaengig vom Merker am Konto.
   ses.replayTour = false;
-  try { ses.replayTour = sessionStorage.getItem('yuvomi-replay-tour') === '1'; sessionStorage.removeItem('yuvomi-replay-tour'); } catch { /* ohne Speicher kein Rundgang */ }
+  try { ses.replayTour = sessionStorage.getItem(REPLAY_TOUR_KEY) === '1'; sessionStorage.removeItem(REPLAY_TOUR_KEY); } catch { /* ohne Speicher kein Rundgang */ }
   if (ses.replayTour || (ses.user?.onboarding_pending && !localStorage.getItem(ONBOARDING_KEY))) {
     setTimeout(() => showOnboarding(ses.container, () => {
       // Nach dem Rundgang keine Sackgasse (R23 D14): die Karte beginnt jetzt -

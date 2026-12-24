@@ -18,6 +18,7 @@ import {
 } from '/settings/registry.ts';
 import { renderSettingsShell } from '/settings/shell/index.ts';
 import { navigate } from '/shell/navigation.ts';
+import { SETTINGS_ACCESS_NOTICE_KEY } from '/utils/session-one-time-marks.ts';
 
 const SETTINGS_ROOT = '/settings';
 const ACCOUNT_LEAF = '/settings/personal/account';
@@ -97,7 +98,7 @@ export async function render(container: HTMLElement, { user }: { user?: Settings
     // Direct call of a sheet: role guard + persistence.
     const leaf = findSettingsLeaf(path, currentUser);
     if (!leaf) {
-      sessionStorage.setItem('yuvomi:settings:notice', 'accessRedirected');
+      sessionStorage.setItem(SETTINGS_ACCESS_NOTICE_KEY, 'accessRedirected');
       await redirectTo(ACCOUNT_LEAF);
       return;
     }

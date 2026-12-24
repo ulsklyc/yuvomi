@@ -127,6 +127,9 @@ export const state: TaskPageState = {
 // Swipe-Gesten (Mobil: links = erledigt, rechts = bearbeiten)
 // --------------------------------------------------------
 
+// Personal choices below (#3588): keyed per account, like calendar/filters-sheet.ts'
+// hiddenSourcesKey(). A shared device must not hand the next person who signs in
+// the filters or "assigned to me" state of whoever used it before them.
 export const RECENT_FILTERS_KEY = 'yuvomi:recentTaskFilters';
 export const RECENT_FILTERS_MAX = 3;
 export const COLLAPSED_GROUPS_KEY = 'yuvomi:taskCollapsedGroups';

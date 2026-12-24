@@ -11,10 +11,15 @@ import { toggleRowHtml } from '/components/toggle-row.ts';
 import { moduleAccess } from '/permissions.ts';
 import { calHooks, calState, state } from './state.ts';
 import type { CalendarUser, CalendarViewer } from './state.ts';
-import { ASSIGNED_TO_ME_KEY, HIDDEN_SOURCES_KEY, HOLIDAY_PUBLIC_FALLBACK, HOLIDAY_SCHOOL_FALLBACK, LAYER_BIRTHDAYS_KEY, LAYER_HOLIDAYS_KEY, LAYER_SCHEDULE_KEY, LAYER_SCHOOL_KEY, LAYER_WASTE_KEY, PEOPLE_FILTER_KEY, SCHEDULE_DISPLAY_KEY, UNASSIGNED, WASTE_VISIBLE_TYPES_KEY } from './constants.ts';
+import { ASSIGNED_TO_ME_KEY, HIDDEN_SOURCES_KEY, HOLIDAY_PUBLIC_FALLBACK, HOLIDAY_SCHOOL_FALLBACK, LAYER_BIRTHDAYS_KEY, LAYER_HOLIDAYS_KEY, LAYER_SCHEDULE_KEY, LAYER_SCHOOL_KEY, LAYER_WASTE_KEY, PEOPLE_FILTER_KEY, SCHEDULE_DISPLAY_KEY, UNASSIGNED } from './constants.ts';
 import { calendarSources, railCarriesFilters, scheduleEnabled, wasteEnabled } from './filters-model.ts';
 import { persistWasteTypeFilter, scheduleLegendHtml, wasteTypeOptions } from './overlays.ts';
 import { openLocalCalendarsModal } from './local-calendars.ts';
+import { accountScopedKey, migrateLegacyAccountKey } from '/shared/account-scoped-storage.ts';
+
+/** Per-account storage keys (#3588), same scoping as hiddenSourcesKey() below. */
+function assignedToMeKey() { return accountScopedKey(ASSIGNED_TO_ME_KEY, state.user?.id); }
+function peopleFilterKey() { return accountScopedKey(PEOPLE_FILTER_KEY, state.user?.id); }
 
 // --------------------------------------------------------
 // Termin-Suche (#471)
@@ -254,7 +259,7 @@ export function applyCalendarFilterInput(input: EventTarget | null, panel?: Pare
     try { localStorage.setItem(SCHEDULE_DISPLAY_KEY, state.scheduleDisplay); } catch {}
   } else if (input.dataset.filterMine) {
     state.assignedToMe = input.checked;
-    try { localStorage.setItem(ASSIGNED_TO_ME_KEY, input.checked ? '1' : '0'); } catch {}
+    try { const key = assignedToMeKey(); if (key) localStorage.setItem(key, input.checked ? '1' : '0'); } catch {}
   } else if (input.dataset.filterSource) {
     const key = input.dataset.filterSource;
     if (input.checked) {
@@ -357,14 +362,14 @@ export function openCalendarFilters() {
       state.hiddenSources.clear();
       persistHiddenSources();
     }
+    persistWasteTypeFilter();
     try {
       localStorage.setItem(LAYER_HOLIDAYS_KEY, 'true');
       localStorage.setItem(LAYER_SCHOOL_KEY, 'true');
       localStorage.setItem(LAYER_SCHEDULE_KEY, 'true');
       localStorage.setItem(LAYER_WASTE_KEY, 'false');
-      localStorage.removeItem(WASTE_VISIBLE_TYPES_KEY);
       localStorage.setItem(LAYER_BIRTHDAYS_KEY, 'true');
-      if (!rail) localStorage.setItem(ASSIGNED_TO_ME_KEY, '0');
+      if (!rail) { const key = assignedToMeKey(); if (key) localStorage.setItem(key, '0'); }
     } catch {}
     if (!rail) persistPeopleFilter();
     calHooks.renderToolbar!();
@@ -439,7 +444,12 @@ export function restoreLayers() {
  */
 export function restoreAssignedToMe(user: CalendarViewer | null | undefined) {
   if (isDisplayUser(user)) return false;
-  try { return localStorage.getItem(ASSIGNED_TO_ME_KEY) === '1'; } catch { return false; }
+  try {
+    const key = assignedToMeKey();
+    if (!key) return false;
+    migrateLegacyAccountKey(ASSIGNED_TO_ME_KEY, key);
+    return localStorage.getItem(key) === '1';
+  } catch { return false; }
 }
 
 export function restorePeopleFilter(users: CalendarUser[] | null | undefined) {
@@ -448,7 +458,12 @@ export function restorePeopleFilter(users: CalendarUser[] | null | undefined) {
   // beim Laden als unbekannte ID weg.
   known.add(UNASSIGNED);
   let stored;
-  try { stored = JSON.parse(localStorage.getItem(PEOPLE_FILTER_KEY) ?? '[]'); } catch { stored = []; }
+  try {
+    const key = peopleFilterKey();
+    if (!key) return new Set();
+    migrateLegacyAccountKey(PEOPLE_FILTER_KEY, key);
+    stored = JSON.parse(localStorage.getItem(key) ?? '[]');
+  } catch { stored = []; }
   if (!Array.isArray(stored)) return new Set();
   const valid = stored.map((id) => (id === UNASSIGNED ? id : Number(id))).filter((id) => known.has(id));
   if (valid.length === 0 || valid.length === known.size) return new Set();
@@ -457,8 +472,10 @@ export function restorePeopleFilter(users: CalendarUser[] | null | undefined) {
 
 function persistPeopleFilter() {
   try {
-    if (state.people.size === 0) localStorage.removeItem(PEOPLE_FILTER_KEY);
-    else localStorage.setItem(PEOPLE_FILTER_KEY, JSON.stringify([...state.people]));
+    const key = peopleFilterKey();
+    if (!key) return;
+    if (state.people.size === 0) localStorage.removeItem(key);
+    else localStorage.setItem(key, JSON.stringify([...state.people]));
   } catch {}
 }
 

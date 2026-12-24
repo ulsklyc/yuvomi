@@ -13,6 +13,10 @@ import { getReadableTextColor } from '/utils/color.ts';
 import { shiftTimeText, dateText } from '/utils/date-format.ts';
 import { state } from './state.ts';
 import { WASTE_VISIBLE_TYPES_KEY } from './constants.ts';
+import { accountScopedKey, migrateLegacyAccountKey } from '/shared/account-scoped-storage.ts';
+
+/** Per-account storage key (#3588), same scoping as filters-sheet.ts' assignedToMeKey(). */
+function wasteVisibleTypesKey() { return accountScopedKey(WASTE_VISIBLE_TYPES_KEY, state.user?.id); }
 import { addDays, timeToMinutes } from './dates.ts';
 import { passesPersonFilters } from './filters-model.ts';
 import type { CalendarScheduleEntry, CalendarShiftType, CalendarUser, CalendarWasteOccurrence } from './state.ts';
@@ -121,15 +125,22 @@ export function wasteTypeOptions(): Array<{ id: number; name: string | null; col
  * Vorkommen mehr und tut nichts. */
 export function restoreWasteTypeFilter(): Set<number> {
   let stored: unknown;
-  try { stored = JSON.parse(localStorage.getItem(WASTE_VISIBLE_TYPES_KEY) ?? '[]'); } catch { stored = []; }
+  try {
+    const key = wasteVisibleTypesKey();
+    if (!key) return new Set();
+    migrateLegacyAccountKey(WASTE_VISIBLE_TYPES_KEY, key);
+    stored = JSON.parse(localStorage.getItem(key) ?? '[]');
+  } catch { stored = []; }
   if (!Array.isArray(stored)) return new Set();
   return new Set(stored.map(Number).filter((id) => Number.isInteger(id)));
 }
 
 export function persistWasteTypeFilter() {
   try {
-    if (state.wasteVisibleTypeIds.size === 0) localStorage.removeItem(WASTE_VISIBLE_TYPES_KEY);
-    else localStorage.setItem(WASTE_VISIBLE_TYPES_KEY, JSON.stringify([...state.wasteVisibleTypeIds]));
+    const key = wasteVisibleTypesKey();
+    if (!key) return;
+    if (state.wasteVisibleTypeIds.size === 0) localStorage.removeItem(key);
+    else localStorage.setItem(key, JSON.stringify([...state.wasteVisibleTypeIds]));
   } catch {}
 }
 

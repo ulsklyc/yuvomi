@@ -660,20 +660,25 @@ test('wasteOccurrencesOnDay(): der Typfilter wirkt zusaetzlich zur Ebene und zum
 test('restoreWasteTypeFilter(): parst eine gueltige Liste, faellt bei kaputtem/atypischem JSON auf ein leeres Set zurueck', () => {
   const hadLS = Object.prototype.hasOwnProperty.call(globalThis, 'localStorage');
   const previousLS = globalThis.localStorage;
+  // Pro Konto gemerkt (#3588): restoreWasteTypeFilter() liest den Schluessel
+  // ueber state.user.id, deshalb braucht dieser Test ein angemeldetes Konto.
+  const previousUser = calendarHelpers.state.user;
+  calendarHelpers.state.user = { id: 1 };
   try {
-    globalThis.localStorage = { getItem: () => '[1, 2, "3"]' };
+    globalThis.localStorage = { getItem: () => '[1, 2, "3"]', removeItem: () => {} };
     const valid = calendarHelpers.restoreWasteTypeFilter();
     assert(valid.size === 3 && valid.has(1) && valid.has(2) && valid.has(3), 'Zahlen und numerische Strings landen im Set');
 
-    globalThis.localStorage = { getItem: () => '{"not":"an array"}' };
+    globalThis.localStorage = { getItem: () => '{"not":"an array"}', removeItem: () => {} };
     assert(calendarHelpers.restoreWasteTypeFilter().size === 0, 'kein Array -> leeres Set');
 
-    globalThis.localStorage = { getItem: () => 'not json at all' };
+    globalThis.localStorage = { getItem: () => 'not json at all', removeItem: () => {} };
     assert(calendarHelpers.restoreWasteTypeFilter().size === 0, 'kaputtes JSON -> leeres Set, kein Wurf nach aussen');
 
-    globalThis.localStorage = { getItem: () => null };
+    globalThis.localStorage = { getItem: () => null, removeItem: () => {} };
     assert(calendarHelpers.restoreWasteTypeFilter().size === 0, 'nichts gespeichert -> leeres Set');
   } finally {
+    calendarHelpers.state.user = previousUser;
     if (hadLS) globalThis.localStorage = previousLS; else delete globalThis.localStorage;
   }
 });
