@@ -50,6 +50,8 @@ const settlementReversalResponse = {
         created_by: { type: 'integer' },
         created_at: { type: 'string', format: 'date-time' },
         updated_at: { type: 'string', format: 'date-time' },
+        budget_entry_id: { type: ['integer', 'null'], description: 'ID of the linked Budget income entry, omitted when none is linked or the caller may not see it.' },
+        budget_income_removed: { type: 'boolean', description: 'True only when this reversal also removed the linked Budget income entry.' },
         reversed_at: { type: 'string', format: 'date-time' },
         reversed_by: { type: ['integer', 'null'], description: 'Who reversed the payment, from the `payment_reversed` activity; `null` when that account no longer exists. The counter-entries themselves keep the `created_by` of the rows they reverse.' },
       },
@@ -170,6 +172,7 @@ const ARCHIVE_REFUSING = [
   ['/api/v1/split-expenses/groups/{id}/guests', 'post'],
   ['/api/v1/split-expenses/groups/{id}/expenses', 'post'],
   ['/api/v1/split-expenses/groups/{id}/settlements', 'post'],
+  ['/api/v1/split-expenses/groups/{id}/settlements/{settlementId}/budget-income', 'post'],
   ['/api/v1/split-expenses/groups/{id}/settlements/{settlementId}/reverse', 'post'],
   ['/api/v1/split-expenses/groups/{id}/recurring', 'post'],
   ['/api/v1/split-expenses/expenses/{id}', 'put'],
@@ -627,16 +630,78 @@ function groupPaths() {
   };
 }
 
+/** Settlement-to-Budget-income confirmation paths (#2593). */
+function settlementIncomePaths() {
+  return {
+    '/api/v1/split-expenses/groups/{id}/settlement-income-defaults': {
+      get: op({
+        summary: 'Get prefilled defaults for turning a settlement into a Budget income entry',
+        tag: 'SplitExpenses',
+        description: 'Defaults `owner_id` to `payee_id` (the person receiving the settlement) and `account_id` to that person\'s most recent visible manual income entry account, falling back to their first active Budget account or `null`. Denied for split-expense guests (`403`).',
+        params: [
+          GROUP_ID,
+          { name: 'payee_id', in: 'query', required: false, schema: DIGIT_TEXT, description: 'User ID of the person receiving the settlement.' },
+        ],
+        responses: answers(200, 'Prefilled defaults, editable owners, active accounts, and income categories', {
+          403: apiError('Split-expense guests cannot access Budget income defaults'),
+          404: apiError('Group not found or not visible to the caller'),
+        }),
+      }),
+    },
+    '/api/v1/split-expenses/groups/{id}/settlements/{settlementId}/budget-income': {
+      post: op({
+        summary: 'Add a recorded settlement to the Budget as a confirmed income entry',
+        tag: 'SplitExpenses',
+        description: 'Creates a positive `budget_entries` row linked to the settlement and stores a creation snapshot so later edits to the Budget entry can be detected on reversal. Never called automatically. Denied for split-expense guests (`403`) and without `budget: write` (`403`).',
+        params: [GROUP_ID, SETTLEMENT_ID],
+        stateChanging: true,
+        requestBody: body({
+          properties: {
+            title: { type: 'string', maxLength: MAX_TITLE, description: 'Optional title; defaults to the payer name or group name.' },
+            amount: { anyOf: [AMOUNT, { type: 'number', exclusiveMinimum: 0 }], description: 'Positive income amount in the currency of the chosen account (the household currency without one); defaults to the number of the settlement amount.' },
+            owner_id: bodyId('Owner of the Budget income entry; defaults to the settlement payee.'),
+            account_id: { anyOf: [{ type: 'integer' }, DIGIT_TEXT, { type: 'null' }], description: 'Optional active Budget account ID.' },
+            category: { type: 'string', maxLength: MAX_TITLE, description: 'Optional income category key; defaults to `Geschenke & Transfers` or the first income category.' },
+            date: { type: 'string', maxLength: 10, description: 'Optional booking date (`YYYY-MM-DD`); defaults to today in the household time zone.' },
+            visibility: { type: 'string', enum: ['private', 'shared', 'shared_amount'], description: 'Optional Budget visibility in personal mode.' },
+          },
+        }),
+        responses: answers(201, 'Linked Budget income created, `{ data: { settlement, budget_entry } }`', {
+          403: apiError('Split-expense guest or no write access to the `budget` module'),
+          404: apiError('Group or settlement not found in this group'),
+          409: apiError('Settlement is reversed (`settlement_reversed`) or already linked (`budget_income_exists`)'),
+        }),
+      }),
+    },
+  };
+}
+
 /** Settlements, activity, recurring expenses, single expenses and search. */
 function movementPaths() {
   return {
+    ...settlementIncomePaths(),
     '/api/v1/split-expenses/groups/{id}/settlements/{settlementId}/reverse': {
       post: op({
         summary: 'Reverse a recorded settlement',
         tag: 'SplitExpenses',
-        description: 'Books an exact counter-entry (`settlement_reversal`) for every ledger row the payment booked, so balances return to where they were before it. Nothing is deleted: the settlement, its settlement entries and its payment proof stay, and the activity feed records `payment_reversed` next to `payment_registered`. Takes no request body. Allowed for group owners/admins and for whoever recorded the payment - the same rule as editing an expense - and needs write access to the `budget` module. A reversal has no id of its own and cannot be reversed; to correct a payment, reverse it and record it again.',
+        description: 'Books an exact counter-entry (`settlement_reversal`) for every ledger row the payment booked, so balances return to where they were before it. Nothing is deleted: the settlement, its settlement entries and its payment proof stay, and the activity feed records `payment_reversed` next to `payment_registered`. A linked Budget income is never removed silently: send `remove_budget_income: true` to remove it in the same transaction, and `confirm_edited_budget_income: true` as well if the entry was edited after creation (otherwise `409` with `reason: "budget_income_edited"` rolls back the reversal). Allowed for group owners/admins and for whoever recorded the payment - the same rule as editing an expense - and needs write access to the `budget` module. A reversal has no id of its own and cannot be reversed; to correct a payment, reverse it and record it again.',
         params: [GROUP_ID, SETTLEMENT_ID],
         stateChanging: true,
+        requestBody: {
+          required: false,
+          description: 'Optional JSON body controlling whether a linked Budget income entry is removed.',
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  remove_budget_income: { type: 'boolean', description: 'When true, deletes the linked Budget income entry in the same transaction. Defaults to false.' },
+                  confirm_edited_budget_income: { type: 'boolean', description: 'Required together with `remove_budget_income: true` when the linked Budget income was edited after creation.' },
+                },
+              },
+            },
+          },
+        },
         responses: {
           200: {
             description: 'Settlement reversed',
@@ -644,9 +709,9 @@ function movementPaths() {
           },
           400: { $ref: '#/components/responses/BadRequest' },
           401: { $ref: '#/components/responses/Unauthorized' },
-          403: apiError('Neither a group owner/admin nor the person who recorded the payment, or no write access to the `budget` module'),
+          403: apiError('Neither a group owner/admin nor the person who recorded the payment, no write access to the `budget` module, split-expense guest trying to remove a Budget entry, or not allowed to delete the linked private Budget entry (`budget_entry_forbidden`)'),
           404: apiError('Group or settlement not found in this group'),
-          409: apiError('Settlement is already reversed, or has no ledger entries to reverse'),
+          409: apiError('Settlement is already reversed, has no ledger entries to reverse, or the linked Budget income was edited (`budget_income_edited`) / is a transfer or loan payment'),
           500: { $ref: '#/components/responses/InternalServerError' },
         },
       }),

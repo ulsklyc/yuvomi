@@ -894,3 +894,15 @@ test('R22 D9: die Summe aller Gruppen nennt nur die Richtung, die nicht null ist
     Object.assign(split.state, vorher);
   }
 });
+
+test('Einnahme (#2593): kein "Als Einnahme", wo schon eine verknuepft ist, die man nicht lesen darf', () => {
+  const vorher = { ...split.state };
+  try {
+    const knopf = (/** @type {Record<string, unknown>} */ extra) => {
+      Object.assign(split.state, { activity: [zahlung(1, 7, extra)], activityCursor: null, activityLoadingMore: false, groupStatus: 'active' });
+      return /data-add-settlement-income="7"/.test(withAccess({ budget: 'write' }, () => markupOf(split.renderActivity())));
+    };
+    assert.equal(knopf({}), true);
+    assert.equal(knopf({ budget_income_recorded: true }), false);
+  } finally { Object.assign(split.state, vorher); }
+});

@@ -7,7 +7,8 @@ import * as db from '../../db.js';
 import { decorateMoney, minorToDecimal } from '../../services/split-expenses.js';
 import { validateRequest } from '../../api/validate-request.ts';
 import { sqlInList } from '../../utils/sql-in-list.ts';
-import { canManageGroup, mayChangeGroupRecord, pathId, requireGroupAccess } from './core.ts';
+import { canManageGroup, isSplitGuest, mayChangeGroupRecord, pathId, requireGroupAccess } from './core.ts';
+import { budgetIncomeMeta } from './settlement-budget.ts';
 
 /**
  * Verlauf einer Gruppe, neueste zuerst (#1309: jeder Eintrag erreichbar).
@@ -58,8 +59,10 @@ function attachSettlementState(rows: any[], groupId: number, req: any) {
     .map((row: any) => row.entity_id))];
   if (!ids.length) return;
   const idList = sqlInList(ids);
-  const settlements = db.get().prepare(`
+  const database = db.get();
+  const settlements = database.prepare(`
     SELECT s.id, s.group_id, s.payer_id, s.payee_id, s.amount_minor, s.currency, s.created_by,
+           s.budget_entry_id, s.budget_entry_snapshot,
            payer.display_name AS payer_name, payee.display_name AS payee_name,
            (SELECT MIN(r.created_at) FROM expense_ledger_entries r
              WHERE r.source_type = 'settlement_reversal' AND r.source_id = s.id) AS reversed_at
@@ -69,11 +72,29 @@ function attachSettlementState(rows: any[], groupId: number, req: any) {
     WHERE s.group_id = ? AND s.id IN (${idList.sql})
   `).all(groupId, idList.param);
   const byId = new Map<any, any>(settlements.map((s: any) => [s.id, s]));
+  const entryIds: number[] = isSplitGuest(req)
+    ? []
+    : [...new Set<number>(settlements.filter((s: any) => s.budget_entry_id != null).map((s: any) => Number(s.budget_entry_id)))];
+  const entryById = new Map<number, any>();
+  if (entryIds.length) {
+    const entryList = sqlInList(entryIds);
+    for (const entry of database.prepare(`
+      SELECT id, title, amount, category, subcategory, date, account_id, owner_id, created_by, visibility,
+             is_recurring, is_pending
+      FROM budget_entries
+      WHERE id IN (${entryList.sql})
+    `).all(entryList.param)) {
+      entryById.set(entry.id, entry);
+    }
+  }
   const manages = canManageGroup(groupId, req);
   for (const row of rows) {
     if (row.type !== 'payment_registered' || row.entity_type !== 'settlement') continue;
     const s = byId.get(row.entity_id);
     if (!s) continue;
+    const linkedIncome = s.budget_entry_id != null
+      ? budgetIncomeMeta(s, entryById.get(s.budget_entry_id), database, req)
+      : null;
     row.settlement = {
       id: s.id,
       payer_id: s.payer_id,
@@ -85,6 +106,9 @@ function attachSettlementState(rows: any[], groupId: number, req: any) {
       currency: s.currency,
       reversed_at: s.reversed_at ?? null,
       can_reverse: !s.reversed_at && mayChangeGroupRecord(s, req, manages),
+      ...(linkedIncome ? { budget_income: linkedIncome } : {}),
+      // Linked, but not for this viewer to read: the page offers no second income.
+      ...(!linkedIncome && s.budget_entry_id != null && !isSplitGuest(req) ? { budget_income_recorded: true } : {}),
     };
   }
 }

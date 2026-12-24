@@ -11,7 +11,8 @@ import { sendDocumentDeletionConflict } from '../../services/document-deletion-l
 import { groupBalanceRows, minorToDecimal, parseMoneyToMinor, simplifyDebts } from '../../services/split-expenses.js';
 import { memberOrderSql } from '../../services/household-members.js';
 import { validateRequest } from '../../api/validate-request.ts';
-import { activity, archivedRefusal, mayChangeGroupRecord, memberRole, pathId, requireGroupAccess, sendRefusal, sendWriteFailure, settlementForViewer, settlementReversal, userId } from './core.ts';
+import { Refusal, activity, archivedRefusal, mayChangeGroupRecord, memberRole, pathId, refuseSplitGuest, requireGroupAccess, sendRefusal, sendWriteFailure, settlementForViewer, settlementReversal, userId } from './core.ts';
+import { createLinkedSettlementIncome, removeLinkedIncomeOnReversal, settlementIncomeDefaults } from './settlement-budget.ts';
 
 /**
  * Was jede Person in der Gruppe bezahlt hat und was davon ihr eigener Anteil
@@ -153,6 +154,42 @@ export function registerBalanceRoutes(router: any) {
     }
   });
 
+  router.get('/groups/:id/settlement-income-defaults', refuseSplitGuest, validateRequest(), (req: any, res: any) => {
+    const groupId = pathId(req);
+    if (!requireGroupAccess(groupId, req)) return res.status(404).json({ error: 'Group not found.', code: 404 });
+    res.json({ data: settlementIncomeDefaults(db.get(), req, req.query.payee_id) });
+  });
+
+  router.post('/groups/:id/settlements/:settlementId/budget-income', refuseSplitGuest, validateRequest(), (req: any, res: any) => {
+    try {
+      const groupId = pathId(req);
+      const group = requireGroupAccess(groupId, req);
+      if (!group) return res.status(404).json({ error: 'Group not found.', code: 404 });
+      const settlementId = pathId(req, 'settlementId');
+      const settlement = db.get().prepare('SELECT * FROM settlements WHERE id = ? AND group_id = ?').get(settlementId, groupId);
+      if (!settlement) return res.status(404).json({ error: 'Settlement not found.', code: 404 });
+      const archived = archivedRefusal(groupId);
+      if (archived) return sendRefusal(res, archived);
+      const entry = withTx(db.get(), () => {
+        const current = db.get().prepare('SELECT * FROM settlements WHERE id = ? AND group_id = ?').get(settlementId, groupId);
+        if (settlementReversal(db.get(), current.id)) {
+          throw new Refusal(409, 'Settlement is reversed.', 'settlement_reversed');
+        }
+        if (current.budget_entry_id != null) {
+          const existing = db.get().prepare('SELECT id FROM budget_entries WHERE id = ?').get(current.budget_entry_id);
+          if (existing) {
+            throw new Refusal(409, 'Settlement already has a linked budget income.', 'budget_income_exists');
+          }
+        }
+        return createLinkedSettlementIncome(db.get(), current, group, req.body || {}, req);
+      });
+      const updated = db.get().prepare('SELECT * FROM settlements WHERE id = ?').get(settlementId);
+      res.status(201).json({ data: { settlement: settlementForViewer(updated, req), budget_entry: entry } });
+    } catch (err) {
+      sendWriteFailure(res, err);
+    }
+  });
+
   /**
    * Storno einer Zahlung (#1309). Kein Loeschen: die Zahlung bleibt mitsamt
    * `settlement_entries` und `proof_document_id` stehen, und je gebuchte
@@ -163,45 +200,64 @@ export function registerBalanceRoutes(router: any) {
    * Stornos gibt es deshalb nicht. Ein zweites Storno derselben Zahlung ist 409;
    * Pruefung und Buchung stehen in EINER Transaktion ohne await dazwischen.
    * Korrigieren heisst: stornieren und neu eintragen.
+   *
+   * Linked budget income (#2593): never deleted silently. Only when the caller
+   * sends `remove_budget_income: true` (and `confirm_edited_budget_income: true`
+   * if the entry was edited after creation) is the linked entry removed in the
+   * same transaction.
    */
   router.post('/groups/:id/settlements/:settlementId/reverse', validateRequest(), (req: any, res: any) => {
-    const groupId = pathId(req);
-    if (!requireGroupAccess(groupId, req)) return res.status(404).json({ error: 'Group not found.', code: 404 });
-    const settlement = db.get().prepare('SELECT * FROM settlements WHERE id = ? AND group_id = ?').get(pathId(req, 'settlementId'), groupId);
-    if (!settlement) return res.status(404).json({ error: 'Settlement not found.', code: 404 });
-    if (!mayChangeGroupRecord(settlement, req)) return res.status(403).json({ error: 'Not authorized.', code: 403 });
-    const archived = archivedRefusal(groupId);
-    if (archived) return sendRefusal(res, archived);
-    const outcome = withTx(db.get(), () => {
-      if (settlementReversal(db.get(), settlement.id)) return 'already_reversed';
-      const booked = db.get().prepare(`
-      SELECT user_id, counterparty_id, amount_minor, currency, created_by
-      FROM expense_ledger_entries
-      WHERE source_type = 'settlement' AND source_id = ?
-      ORDER BY id ASC
-    `).all(settlement.id);
-      if (!booked.length) return 'nothing_booked';
-      const insert = db.get().prepare(`
-      INSERT INTO expense_ledger_entries (group_id, source_type, source_id, user_id, counterparty_id, amount_minor, currency, memo, created_by)
-      VALUES (?, 'settlement_reversal', ?, ?, ?, ?, ?, ?, ?)
-    `);
-      // `created_by` kommt aus der Originalzeile, nicht von der stornierenden
-      // Person: beide Zeilen haengen per ON DELETE CASCADE an diesem Konto und
-      // fallen so nur gemeinsam. Mit dem Konto der stornierenden Person
-      // verschwaende sonst nur die Gegenbuchung, und die stornierte Zahlung
-      // zaehlte still wieder im Saldo. Wer storniert hat, steht in
-      // `payment_reversed` (expense_activity.actor_id).
-      for (const row of booked) {
-        insert.run(groupId, settlement.id, row.user_id, row.counterparty_id, -row.amount_minor, row.currency, 'Settlement reversal', row.created_by);
-      }
-      activity(groupId, userId(req), 'payment_reversed', 'settlement', settlement.id, {
-        amount: minorToDecimal(settlement.amount_minor, settlement.currency),
-        currency: settlement.currency,
+    try {
+      const groupId = pathId(req);
+      if (!requireGroupAccess(groupId, req)) return res.status(404).json({ error: 'Group not found.', code: 404 });
+      const settlement = db.get().prepare('SELECT * FROM settlements WHERE id = ? AND group_id = ?').get(pathId(req, 'settlementId'), groupId);
+      if (!settlement) return res.status(404).json({ error: 'Settlement not found.', code: 404 });
+      if (!mayChangeGroupRecord(settlement, req)) return res.status(403).json({ error: 'Not authorized.', code: 403 });
+      const archived = archivedRefusal(groupId);
+      if (archived) return sendRefusal(res, archived);
+      const outcome = withTx(db.get(), () => {
+        const current = db.get().prepare('SELECT * FROM settlements WHERE id = ? AND group_id = ?').get(settlement.id, groupId);
+        if (settlementReversal(db.get(), current.id)) return { status: 'already_reversed', incomeRemoved: false };
+        const booked = db.get().prepare(`
+        SELECT user_id, counterparty_id, amount_minor, currency, created_by
+        FROM expense_ledger_entries
+        WHERE source_type = 'settlement' AND source_id = ?
+        ORDER BY id ASC
+      `).all(current.id);
+        if (!booked.length) return { status: 'nothing_booked', incomeRemoved: false };
+        const incomeRemoved = removeLinkedIncomeOnReversal(db.get(), current, req.body, req);
+        const insert = db.get().prepare(`
+        INSERT INTO expense_ledger_entries (group_id, source_type, source_id, user_id, counterparty_id, amount_minor, currency, memo, created_by)
+        VALUES (?, 'settlement_reversal', ?, ?, ?, ?, ?, ?, ?)
+      `);
+        // `created_by` kommt aus der Originalzeile, nicht von der stornierenden
+        // Person: beide Zeilen haengen per ON DELETE CASCADE an diesem Konto und
+        // fallen so nur gemeinsam. Mit dem Konto der stornierenden Person
+        // verschwaende sonst nur die Gegenbuchung, und die stornierte Zahlung
+        // zaehlte still wieder im Saldo. Wer storniert hat, steht in
+        // `payment_reversed` (expense_activity.actor_id).
+        for (const row of booked) {
+          insert.run(groupId, current.id, row.user_id, row.counterparty_id, -row.amount_minor, row.currency, 'Settlement reversal', row.created_by);
+        }
+        activity(groupId, userId(req), 'payment_reversed', 'settlement', current.id, {
+          amount: minorToDecimal(current.amount_minor, current.currency),
+          currency: current.currency,
+          ...(incomeRemoved ? { budget_income_removed: true } : {}),
+        });
+        return { status: 'reversed', incomeRemoved };
       });
-      return 'reversed';
-    });
-    if (outcome === 'already_reversed') return res.status(409).json({ error: 'Settlement is already reversed.', code: 409 });
-    if (outcome === 'nothing_booked') return res.status(409).json({ error: 'Settlement has no ledger entries to reverse.', code: 409 });
-    res.json({ data: { ...settlementForViewer(settlement, req), ...settlementReversal(db.get(), settlement.id) } });
+      if (outcome.status === 'already_reversed') return res.status(409).json({ error: 'Settlement is already reversed.', code: 409 });
+      if (outcome.status === 'nothing_booked') return res.status(409).json({ error: 'Settlement has no ledger entries to reverse.', code: 409 });
+      const latest = db.get().prepare('SELECT * FROM settlements WHERE id = ?').get(settlement.id);
+      res.json({
+        data: {
+          ...settlementForViewer(latest, req),
+          ...settlementReversal(db.get(), settlement.id),
+          ...(outcome.incomeRemoved ? { budget_income_removed: true } : {}),
+        },
+      });
+    } catch (err) {
+      sendWriteFailure(res, err);
+    }
   });
 }

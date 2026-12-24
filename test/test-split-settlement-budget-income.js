@@ -1,0 +1,419 @@
+/**
+ * Test: Settlement-to-Budget-Income link and safe reversal (#2593)
+ * Run: npm run test:split-settlement-budget-income
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import { startTestServer, cookieHeader } from './server-ready.js';
+
+const { baseUrl: BASE } = await startTestServer({
+  name: 'split-settlement-budget-income',
+  env: { SESSION_SECRET: 'test-split-settlement-income-secret-32c', RATE_LIMIT_MAX_ATTEMPTS: '100' },
+});
+const db = (await import('../server/db.js')).get();
+const { default: m0301 } = await import('../server/migrations/0301.ts');
+
+/** @param {string} username @param {string} password */
+async function login(username, password) {
+  const res = await fetch(`${BASE}/api/v1/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username, password }),
+  });
+  assert.equal(res.status, 200, `login ${username}`);
+  const cookie = cookieHeader(res.headers.get('set-cookie'));
+  const me = await (await fetch(`${BASE}/api/v1/auth/me`, { headers: { Cookie: cookie } })).json();
+  return { cookie, csrfToken: me.csrfToken };
+}
+
+/** @param {{ cookie: string, csrfToken: string }} session */
+function as(session) {
+  const headers = {
+    'Content-Type': 'application/json',
+    Cookie: session.cookie,
+    'X-CSRF-Token': session.csrfToken,
+  };
+  /** @param {string} method @param {string} path @param {Record<string, unknown>} [body] */
+  return async (method, path, body) => {
+    const res = await fetch(`${BASE}/api/v1${path}`, {
+      method,
+      headers,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+    let json = null;
+    try { json = await res.json(); } catch { /* empty */ }
+    return { status: res.status, body: json };
+  };
+}
+
+await fetch(`${BASE}/api/v1/auth/setup`, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ username: 'admin', display_name: 'Admin', password: 'adminpass123' }),
+});
+const adminCall = as(await login('admin', 'adminpass123'));
+
+/** @param {string} username @param {string} displayName */
+async function createMember(username, displayName) {
+  const r = await adminCall('POST', '/auth/users', { username, display_name: displayName, password: `${username}pass123` });
+  assert.equal(r.status, 201, `create ${username}`);
+  return { id: r.body.user.id, call: as(await login(username, `${username}pass123`)) };
+}
+
+const ALICE = await createMember('alice', 'Alice');
+const BOB = await createMember('bob', 'Bob');
+const CAROL = await createMember('carol', 'Carol');
+const READER = await createMember('reader', 'Reader');
+
+assert.equal((await adminCall('PUT', `/permissions/user/${READER.id}`, { modules: { budget: 'read' } })).status, 200);
+
+const groupRes = await ALICE.call('POST', '/split-expenses/groups', { name: 'Flatshare', type: 'household', default_currency: 'EUR' });
+assert.equal(groupRes.status, 201);
+const GROUP = groupRes.body.data.id;
+for (const u of [BOB, CAROL, READER]) {
+  assert.equal((await ALICE.call('POST', `/split-expenses/groups/${GROUP}/members`, { user_id: u.id, role: 'admin' })).status, 201);
+}
+
+const guestRes = await ALICE.call('POST', `/split-expenses/groups/${GROUP}/guests`, {
+  display_name: 'Guesty',
+  password: 'guestpassword123',
+});
+assert.equal(guestRes.status, 201);
+const GUEST_ID = guestRes.body.data.user_id ?? guestRes.body.data.id;
+const guestUsername = db.prepare('SELECT username FROM users WHERE id = ?').get(GUEST_ID).username;
+const GUEST = { id: GUEST_ID, call: as(await login(guestUsername, 'guestpassword123')) };
+
+/** @param {number} payerId @param {number} payeeId @param {string} [amount] @param {Record<string, unknown>} [extra] */
+async function recordSettlement(payerId, payeeId, amount = '25.00', extra = {}) {
+  const r = await ALICE.call('POST', `/split-expenses/groups/${GROUP}/settlements`, {
+    payer_id: payerId,
+    payee_id: payeeId,
+    amount,
+    currency: 'EUR',
+    ...extra,
+  });
+  assert.equal(r.status, 201, `recordSettlement: ${JSON.stringify(r.body)}`);
+  return r.body.data;
+}
+
+/** @param {{ call: ReturnType<typeof as> }} caller @param {number} settlementId */
+async function activityItemFor(caller, settlementId) {
+  const r = await caller.call('GET', `/split-expenses/groups/${GROUP}/activity?limit=100`);
+  assert.equal(r.status, 200);
+  return r.body.data.find((/** @type {any} */ a) => a.type === 'payment_registered' && a.entity_id === settlementId);
+}
+
+function budgetEntryCount() {
+  return db.prepare('SELECT COUNT(*) AS n FROM budget_entries').get().n;
+}
+
+test('recording a settlement never creates a budget entry automatically', async () => {
+  const before = budgetEntryCount();
+  const s = await recordSettlement(BOB.id, ALICE.id, '15.00');
+  assert.equal(budgetEntryCount(), before);
+  const item = await activityItemFor(ALICE, s.id);
+  assert.equal(item.settlement.budget_income, undefined);
+});
+
+test('settlement-income-defaults prefers last manual income account, falls back to receiver default account', async () => {
+  // No accounts yet -> none.
+  const noneRes = await ALICE.call('GET', `/split-expenses/groups/${GROUP}/settlement-income-defaults?payee_id=${BOB.id}`);
+  assert.equal(noneRes.status, 200);
+  assert.equal(noneRes.body.data.owner_id, BOB.id);
+  assert.equal(noneRes.body.data.account_id, null);
+  assert.equal(noneRes.body.data.account_source, 'none');
+
+  // Create two accounts for Bob (first is his default by sort_order/id).
+  const bobDefault = (await BOB.call('POST', '/budget/accounts', { name: 'Bob Checking', type: 'checking', currency: 'EUR' })).body.data.id;
+  const bobSavings = (await BOB.call('POST', '/budget/accounts', { name: 'Bob Savings', type: 'savings', currency: 'EUR' })).body.data.id;
+  const bobArchived = (await BOB.call('POST', '/budget/accounts', { name: 'Bob Old', type: 'checking', currency: 'EUR' })).body.data.id;
+  await BOB.call('PUT', `/budget/accounts/${bobArchived}`, { archived: true });
+
+  // No manual income yet -> default_account.
+  const fallbackRes = await ALICE.call('GET', `/split-expenses/groups/${GROUP}/settlement-income-defaults?payee_id=${BOB.id}`);
+  assert.equal(fallbackRes.status, 200);
+  assert.equal(fallbackRes.body.data.owner_id, BOB.id);
+  assert.equal(fallbackRes.body.data.account_id, bobDefault);
+  assert.equal(fallbackRes.body.data.account_source, 'default_account');
+
+  // Recurring income, expense, and archived account income must not win over manual active income.
+  await BOB.call('POST', '/budget', {
+    title: 'Expense', amount: -40, category: 'food', date: '2026-12-01', account_id: bobSavings,
+  });
+  await BOB.call('POST', '/budget', {
+    title: 'Salary', amount: 2000, category: 'Erwerbseinkommen', date: '2026-12-05', is_recurring: true, recurrence_interval: 'monthly', account_id: bobSavings,
+  });
+  await BOB.call('POST', '/budget', {
+    title: 'Old Income', amount: 100, category: 'Sonstiges Einkommen', date: '2026-12-10', account_id: bobArchived,
+  });
+  const stillDefault = await ALICE.call('GET', `/split-expenses/groups/${GROUP}/settlement-income-defaults?payee_id=${BOB.id}`);
+  assert.equal(stillDefault.body.data.account_id, bobDefault);
+  assert.equal(stillDefault.body.data.account_source, 'default_account');
+
+  // Manual income on bobSavings -> last_income wins.
+  await BOB.call('POST', '/budget', {
+    title: 'Freelance', amount: 300, category: 'Erwerbseinkommen', date: '2026-12-02', account_id: bobSavings,
+  });
+  const manualRes = await ALICE.call('GET', `/split-expenses/groups/${GROUP}/settlement-income-defaults?payee_id=${BOB.id}`);
+  assert.equal(manualRes.status, 200);
+  assert.equal(manualRes.body.data.owner_id, BOB.id);
+  assert.equal(manualRes.body.data.account_id, bobSavings);
+  assert.equal(manualRes.body.data.account_source, 'last_income');
+});
+
+test('split guests and budget read-only members cannot use budget-income endpoints or see linked income', async () => {
+  const s = await recordSettlement(BOB.id, ALICE.id, '20.00');
+  assert.equal((await GUEST.call('GET', `/split-expenses/groups/${GROUP}/settlement-income-defaults?payee_id=${ALICE.id}`)).status, 403);
+  assert.equal((await GUEST.call('POST', `/split-expenses/groups/${GROUP}/settlements/${s.id}/budget-income`, { amount: '20.00' })).status, 403);
+  assert.equal((await READER.call('POST', `/split-expenses/groups/${GROUP}/settlements/${s.id}/budget-income`, { amount: '20.00' })).status, 403);
+
+  const created = await ALICE.call('POST', `/split-expenses/groups/${GROUP}/settlements/${s.id}/budget-income`, {
+    title: 'Reimbursement from Bob',
+    amount: '20.00',
+    owner_id: ALICE.id,
+    date: '2026-12-22',
+  });
+  assert.equal(created.status, 201);
+
+  const guestItem = await activityItemFor(GUEST, s.id);
+  assert.equal(guestItem.settlement.budget_income, undefined);
+  assert.equal(guestItem.settlement.budget_entry_id, undefined);
+  assert.equal((await GUEST.call('POST', `/split-expenses/groups/${GROUP}/settlements/${s.id}/reverse`, { remove_budget_income: true })).status, 403);
+});
+
+test('confirmed budget-income validates inputs and prevents duplicates or reversed settlements', async () => {
+  const acc = (await ALICE.call('POST', '/budget/accounts', { name: 'Alice Main', type: 'checking', currency: 'EUR' })).body.data.id;
+  const archived = (await ALICE.call('POST', '/budget/accounts', { name: 'Alice Archived', type: 'checking', currency: 'EUR' })).body.data.id;
+  await ALICE.call('PUT', `/budget/accounts/${archived}`, { archived: true });
+
+  const s = await recordSettlement(CAROL.id, ALICE.id, '30.00');
+
+  assert.equal((await ALICE.call('POST', `/split-expenses/groups/${GROUP}/settlements/${s.id}/budget-income`, { owner_id: GUEST_ID, amount: '30.00' })).status, 400);
+  assert.equal((await ALICE.call('POST', `/split-expenses/groups/${GROUP}/settlements/${s.id}/budget-income`, { account_id: archived, amount: '30.00' })).status, 400);
+  assert.equal((await ALICE.call('POST', `/split-expenses/groups/${GROUP}/settlements/${s.id}/budget-income`, { amount: '0' })).status, 400);
+  assert.equal((await ALICE.call('POST', `/split-expenses/groups/${GROUP}/settlements/${s.id}/budget-income`, { category: 'food', amount: '30.00' })).status, 400);
+
+  const ok = await ALICE.call('POST', `/split-expenses/groups/${GROUP}/settlements/${s.id}/budget-income`, {
+    title: 'Carol paid share',
+    amount: '30.00',
+    owner_id: ALICE.id,
+    account_id: acc,
+    date: '2026-12-20',
+  });
+  assert.equal(ok.status, 201);
+  assert.equal(ok.body.data.budget_entry.amount, 30);
+  assert.equal(ok.body.data.budget_entry.owner_id, ALICE.id);
+  assert.equal(ok.body.data.budget_entry.account_id, acc);
+  assert.equal(ok.body.data.budget_entry.date, '2026-12-20');
+
+  // Duplicate rejected.
+  const dup = await ALICE.call('POST', `/split-expenses/groups/${GROUP}/settlements/${s.id}/budget-income`, { amount: '30.00' });
+  assert.equal(dup.status, 409);
+  assert.equal(dup.body.reason, 'budget_income_exists');
+
+  // Reversed settlement cannot add income.
+  const sRev = await recordSettlement(CAROL.id, ALICE.id, '10.00');
+  assert.equal((await ALICE.call('POST', `/split-expenses/groups/${GROUP}/settlements/${sRev.id}/reverse`, {})).status, 200);
+  const onRev = await ALICE.call('POST', `/split-expenses/groups/${GROUP}/settlements/${sRev.id}/budget-income`, { amount: '10.00' });
+  assert.equal(onRev.status, 409);
+  assert.equal(onRev.body.reason, 'settlement_reversed');
+});
+
+test('reversing a settlement never silently deletes its linked income', async () => {
+  const s = await recordSettlement(BOB.id, CAROL.id, '42.00');
+  const linked = await CAROL.call('POST', `/split-expenses/groups/${GROUP}/settlements/${s.id}/budget-income`, {
+    title: 'Settlement from Bob',
+    amount: '42.00',
+    owner_id: CAROL.id,
+    date: '2026-12-21',
+  });
+  assert.equal(linked.status, 201);
+  const entryId = linked.body.data.budget_entry.id;
+
+  const rev = await CAROL.call('POST', `/split-expenses/groups/${GROUP}/settlements/${s.id}/reverse`, {});
+  assert.equal(rev.status, 200);
+  assert.ok(db.prepare('SELECT id FROM budget_entries WHERE id = ?').get(entryId), 'linked income must remain');
+});
+
+test('reversing with remove_budget_income removes an unedited linked income atomically', async () => {
+  const s = await recordSettlement(BOB.id, CAROL.id, '18.50');
+  const linked = await CAROL.call('POST', `/split-expenses/groups/${GROUP}/settlements/${s.id}/budget-income`, {
+    title: 'Bob repayment',
+    amount: '18.50',
+    owner_id: CAROL.id,
+    date: '2026-12-21',
+  });
+  const entryId = linked.body.data.budget_entry.id;
+
+  const rev = await CAROL.call('POST', `/split-expenses/groups/${GROUP}/settlements/${s.id}/reverse`, {
+    remove_budget_income: true,
+  });
+  assert.equal(rev.status, 200);
+  assert.equal(rev.body.data.budget_income_removed, true);
+  assert.equal(db.prepare('SELECT id FROM budget_entries WHERE id = ?').get(entryId), undefined);
+  assert.equal(db.prepare('SELECT budget_entry_id FROM settlements WHERE id = ?').get(s.id).budget_entry_id, null);
+});
+
+test('edited linked income is detected even in the same second and requires explicit confirmation to remove', async () => {
+  const s = await recordSettlement(BOB.id, ALICE.id, '50.00');
+  const linked = await ALICE.call('POST', `/split-expenses/groups/${GROUP}/settlements/${s.id}/budget-income`, {
+    title: 'Initial title',
+    amount: '50.00',
+    owner_id: ALICE.id,
+    date: '2026-12-22',
+  });
+  const entryId = linked.body.data.budget_entry.id;
+
+  let item = await activityItemFor(ALICE, s.id);
+  assert.equal(item.settlement.budget_income.edited, false);
+
+  // Edit the budget entry immediately (same second as creation).
+  const edit = await ALICE.call('PUT', `/budget/${entryId}`, {
+    title: 'Edited title',
+    amount: 55,
+    category: 'Geschenke & Transfers',
+    date: '2026-12-22',
+  });
+  assert.equal(edit.status, 200);
+
+  item = await activityItemFor(ALICE, s.id);
+  assert.equal(item.settlement.budget_income.edited, true);
+
+  // Attempt to remove without confirm_edited_budget_income -> 409 and rollback!
+  const refused = await ALICE.call('POST', `/split-expenses/groups/${GROUP}/settlements/${s.id}/reverse`, {
+    remove_budget_income: true,
+  });
+  assert.equal(refused.status, 409);
+  assert.equal(refused.body.reason, 'budget_income_edited');
+  assert.ok(db.prepare('SELECT id FROM budget_entries WHERE id = ?').get(entryId), 'edited entry kept');
+  assert.equal(
+    db.prepare("SELECT COUNT(*) AS n FROM expense_ledger_entries WHERE source_type = 'settlement_reversal' AND source_id = ?").get(s.id).n,
+    0,
+    'settlement reversal rolled back',
+  );
+
+  // Explicit confirmation removes both atomically.
+  const confirmed = await ALICE.call('POST', `/split-expenses/groups/${GROUP}/settlements/${s.id}/reverse`, {
+    remove_budget_income: true,
+    confirm_edited_budget_income: true,
+  });
+  assert.equal(confirmed.status, 200);
+  assert.equal(confirmed.body.data.budget_income_removed, true);
+  assert.equal(db.prepare('SELECT id FROM budget_entries WHERE id = ?').get(entryId), undefined);
+});
+
+test('personal budget mode hides private linked income and blocks unauthorized deletion', async () => {
+  db.prepare("INSERT OR REPLACE INTO sync_config (key, value) VALUES ('budget_mode', 'personal')").run();
+  try {
+    const bobPriv = (await BOB.call('POST', '/budget/accounts', { name: 'Bob Secret Bank', type: 'checking', currency: 'EUR' })).body.data.id;
+    await BOB.call('POST', '/budget', {
+      title: 'Bob Secret Bonus', amount: 500, category: 'Erwerbseinkommen', date: '2026-12-22', account_id: bobPriv, visibility: 'private',
+    });
+
+    // Bob himself sees his private manual income account.
+    const defsForBob = await BOB.call('GET', `/split-expenses/groups/${GROUP}/settlement-income-defaults?payee_id=${BOB.id}`);
+    assert.equal(defsForBob.status, 200);
+    assert.equal(defsForBob.body.data.account_id, bobPriv);
+    assert.equal(defsForBob.body.data.account_source, 'last_income');
+
+    // Carol cannot see Bob's private manual income entry, so bobPriv must not leak as last_income.
+    const defsForCarol = await CAROL.call('GET', `/split-expenses/groups/${GROUP}/settlement-income-defaults?payee_id=${BOB.id}`);
+    assert.equal(defsForCarol.status, 200);
+    assert.notEqual(defsForCarol.body.data.account_id, bobPriv, 'private manual income must not leak to another viewer');
+
+    const s = await recordSettlement(CAROL.id, BOB.id, '19.00');
+    const linked = await BOB.call('POST', `/split-expenses/groups/${GROUP}/settlements/${s.id}/budget-income`, {
+      title: 'Bob private settlement income',
+      amount: '19.00',
+      owner_id: BOB.id,
+      date: '2026-12-22',
+    });
+    assert.equal(linked.status, 201);
+    const entryId = linked.body.data.budget_entry.id;
+
+    // Carol (admin in group, NOT owner/creator of Bob's private entry) does not see details and cannot remove it.
+    const carolItem = await activityItemFor(CAROL, s.id);
+    assert.equal(carolItem.settlement.budget_income, undefined);
+    const carolRefused = await CAROL.call('POST', `/split-expenses/groups/${GROUP}/settlements/${s.id}/reverse`, {
+      remove_budget_income: true,
+    });
+    assert.equal(carolRefused.status, 403);
+    assert.equal(carolRefused.body.reason, 'budget_entry_forbidden');
+    assert.ok(db.prepare('SELECT id FROM budget_entries WHERE id = ?').get(entryId));
+    assert.equal(
+      db.prepare("SELECT COUNT(*) AS n FROM expense_ledger_entries WHERE source_type = 'settlement_reversal' AND source_id = ?").get(s.id).n,
+      0,
+    );
+  } finally {
+    db.prepare("INSERT OR REPLACE INTO sync_config (key, value) VALUES ('budget_mode', 'shared')").run();
+  }
+});
+
+test('an income booked in another currency is read in that currency, not the settlement one', async () => {
+  const acc = (await ALICE.call('POST', '/budget/accounts', { name: 'Alice Euro', type: 'checking', currency: 'EUR' })).body.data.id;
+  const s = await recordSettlement(BOB.id, ALICE.id, '5000', { currency: 'JPY' });
+  const defs = await ALICE.call('GET', `/split-expenses/groups/${GROUP}/settlement-income-defaults?payee_id=${ALICE.id}`);
+  assert.equal(defs.body.data.currency, 'EUR', 'the household currency, for a booking without an account');
+
+  // The converted amount carries cents, which the yen settlement itself cannot.
+  const linked = await ALICE.call('POST', `/split-expenses/groups/${GROUP}/settlements/${s.id}/budget-income`, {
+    amount: '30.50', owner_id: ALICE.id, account_id: acc,
+  });
+  assert.equal(linked.status, 201, JSON.stringify(linked.body));
+  assert.equal(linked.body.data.budget_entry.amount, 30.5);
+  assert.equal((await activityItemFor(ALICE, s.id)).settlement.budget_income.currency, 'EUR');
+});
+
+test('a linked income turned into a series or a planned entry counts as edited', async () => {
+  for (const change of [{ is_recurring: true, recurrence_interval: 'monthly' }, { is_pending: true }]) {
+    const s = await recordSettlement(BOB.id, ALICE.id, '8.00');
+    const linked = await ALICE.call('POST', `/split-expenses/groups/${GROUP}/settlements/${s.id}/budget-income`, { owner_id: ALICE.id });
+    const entryId = linked.body.data.budget_entry.id;
+    assert.equal((await ALICE.call('PUT', `/budget/${entryId}`, change)).status, 200);
+    assert.equal((await activityItemFor(ALICE, s.id)).settlement.budget_income.edited, true, JSON.stringify(change));
+    const refused = await ALICE.call('POST', `/split-expenses/groups/${GROUP}/settlements/${s.id}/reverse`, { remove_budget_income: true });
+    assert.equal(refused.body.reason, 'budget_income_edited', JSON.stringify(change));
+  }
+});
+
+test('an amount-only income shows nobody else its title, and still reads as recorded', async () => {
+  db.prepare("INSERT OR REPLACE INTO sync_config (key, value) VALUES ('budget_mode', 'personal')").run();
+  try {
+    const s = await recordSettlement(CAROL.id, BOB.id, '7.00');
+    const linked = await BOB.call('POST', `/split-expenses/groups/${GROUP}/settlements/${s.id}/budget-income`, {
+      title: 'Purpose Bob keeps to himself', owner_id: BOB.id, visibility: 'shared_amount',
+    });
+    assert.equal(linked.status, 201);
+    const carol = (await activityItemFor(CAROL, s.id)).settlement;
+    assert.equal(carol.budget_income, undefined);
+    assert.equal(carol.budget_income_recorded, true, 'no second "add as income" that could only answer 409');
+    assert.equal((await activityItemFor(BOB, s.id)).settlement.budget_income.title, 'Purpose Bob keeps to himself');
+  } finally {
+    db.prepare("INSERT OR REPLACE INTO sync_config (key, value) VALUES ('budget_mode', 'shared')").run();
+  }
+});
+
+test('deleting the linked budget entry manually clears the link cleanly', async () => {
+  const s = await recordSettlement(BOB.id, ALICE.id, '12.00');
+  const linked = await ALICE.call('POST', `/split-expenses/groups/${GROUP}/settlements/${s.id}/budget-income`, {
+    title: 'Manual delete test',
+    amount: '12.00',
+    owner_id: ALICE.id,
+    date: '2026-12-22',
+  });
+  const entryId = linked.body.data.budget_entry.id;
+  assert.equal((await ALICE.call('DELETE', `/budget/${entryId}`)).status, 204);
+  assert.equal(db.prepare('SELECT budget_entry_id FROM settlements WHERE id = ?').get(s.id).budget_entry_id, null);
+  const item = await activityItemFor(ALICE, s.id);
+  assert.equal(item.settlement.budget_income, undefined);
+  assert.equal((await ALICE.call('POST', `/split-expenses/groups/${GROUP}/settlements/${s.id}/reverse`, { remove_budget_income: true })).status, 200);
+});
+
+test('migration 0301 is idempotent', () => {
+  assert.doesNotThrow(() => m0301.up(db));
+  assert.doesNotThrow(() => m0301.up(db));
+  const cols = db.prepare('PRAGMA table_info(settlements)').all().map((/** @type {any} */ c) => c.name);
+  assert.ok(cols.includes('budget_entry_id'));
+  assert.ok(cols.includes('budget_entry_snapshot'));
+});

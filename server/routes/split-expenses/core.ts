@@ -10,6 +10,7 @@ import * as db from '../../db.js';
 import { hashPassword } from '../../utils/password.js';
 import { collectErrors, date as validateDate, str, MAX_TEXT, MAX_TITLE } from '../../api/formats.ts';
 import { isAdminRequest } from '../../middleware/require-admin.js';
+import { resolveBudgetMode, visibleWhere, canEditEntry } from '../../authorize/index.ts';
 import {
   documentLinksFor, documentLinksOf, documentRefForViewer, documentViewer, loadDocumentLinks,
 } from '../../services/document-links.js';
@@ -556,8 +557,27 @@ export function serializeExpenseList(expenses: any[], viewer: any) {
  * Dokuments.
  */
 export function settlementForViewer(row: any, req: any) {
+  const { budget_entry_snapshot: _snap, budget_entry_id: rawEntryId, ...rest } = row;
+  let visibleEntryId: number | null | undefined;
+  if (rawEntryId != null && !isSplitGuest(req)) {
+    const database = db.get();
+    const mode = resolveBudgetMode(database);
+    if (mode !== 'personal') {
+      visibleEntryId = rawEntryId;
+    } else {
+      const me = userId(req);
+      const entry = database.prepare('SELECT owner_id, created_by, visibility FROM budget_entries WHERE id = ?').get(rawEntryId);
+      const visible = Boolean(database.prepare(
+        `SELECT 1 FROM budget_entries e WHERE e.id = ? AND ${visibleWhere('budget', 'e', '?', { mode })}`,
+      ).get(rawEntryId, me));
+      if (entry && (visible || canEditEntry(entry, { id: me }))) {
+        visibleEntryId = rawEntryId;
+      }
+    }
+  }
   return {
-    ...decorateMoney(row),
+    ...decorateMoney(rest),
+    ...(visibleEntryId !== undefined ? { budget_entry_id: visibleEntryId } : {}),
     proof_document_id: documentRefForViewer(db.get(), row.proof_document_id, documentViewer(req)),
   };
 }

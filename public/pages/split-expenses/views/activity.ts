@@ -11,9 +11,10 @@ import { draw } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { zonedDateKey } from '/shared/timezone.ts';
 import { state, splitState } from '../state.ts';
-import { isArchivedView, money, paymentParams, readOnly } from '../common.ts';
+import { isArchivedView, isSplitGuest, money, paymentParams, readOnly } from '../common.ts';
 import { ACTIVITY_PAGE, activityPath, nextActivityCursor } from '../data.ts';
 import { reverseSettlement } from '../group-actions.ts';
+import { openSettlementIncomeModal, renderLinkedIncomeBadge } from '../dialogs/settlement-income.ts';
 import { jumpToRecurring } from './recurring.ts';
 import type { ActivityItem } from '../types.ts';
 
@@ -154,9 +155,21 @@ function activityItem(item: ActivityItem, actionable: boolean): Markup {
   } else if (expenseGone) {
     reversed = html`<span class="split-activity-reversed">${t('splitExpenses.expenseDeleted')}</span>`;
   }
-  let action: Markup = settlement?.can_reverse && !settlement.reversed_at && actionable
-    ? html`<button type="button" class="btn btn--secondary split-reverse-payment" data-reverse-settlement="${settlement.id}" aria-label="${t('splitExpenses.reversePaymentLabel', params!)}">${t('splitExpenses.reversePayment')}</button>`
-    : nothing;
+  const incomeBadge: Markup = settlement && !isSplitGuest() ? renderLinkedIncomeBadge(settlement) : nothing;
+  const canAddIncome = Boolean(settlement && !settlement.reversed_at && !settlement.budget_income
+    && !settlement.budget_income_recorded && !isSplitGuest() && actionable);
+  const canReverse = Boolean(settlement?.can_reverse && !settlement.reversed_at && actionable);
+  let action: Markup = nothing;
+  if (canAddIncome && canReverse) {
+    action = html`<div class="split-activity-actions">
+      <button type="button" class="btn btn--secondary split-add-income" data-add-settlement-income="${settlement!.id}" aria-label="${t('splitExpenses.addSettlementIncomeLabel', params!)}">${t('splitExpenses.addSettlementIncome')}</button>
+      <button type="button" class="btn btn--secondary split-reverse-payment" data-reverse-settlement="${settlement!.id}" aria-label="${t('splitExpenses.reversePaymentLabel', params!)}">${t('splitExpenses.reversePayment')}</button>
+    </div>`;
+  } else if (canReverse) {
+    action = html`<button type="button" class="btn btn--secondary split-reverse-payment" data-reverse-settlement="${settlement!.id}" aria-label="${t('splitExpenses.reversePaymentLabel', params!)}">${t('splitExpenses.reversePayment')}</button>`;
+  } else if (canAddIncome) {
+    action = html`<button type="button" class="btn btn--secondary split-add-income" data-add-settlement-income="${settlement!.id}" aria-label="${t('splitExpenses.addSettlementIncomeLabel', params!)}">${t('splitExpenses.addSettlementIncome')}</button>`;
+  }
   // "Automatisch pausiert" fuehrt zu seiner Serie (#1647): dort steht der
   // Grund, und wer darf, repariert sie. Hinsehen ist Lesen - der Knopf steht
   // bei jedem Recht und im Archiv, aber nur, solange es die Serie noch gibt.
@@ -173,7 +186,7 @@ function activityItem(item: ActivityItem, actionable: boolean): Markup {
         <strong>${t(`splitExpenses.activityType.${item.type}`)}</strong>
         ${detail}
         <span>${item.actor_name || t('splitExpenses.system')} · ${dateText(zonedDateKey(item.created_at))}</span>
-        ${reversed}
+        ${reversed}${incomeBadge}
       </div>
       ${action}
     </div>
@@ -194,11 +207,17 @@ function renderActivityBox({ keepFocus = false } = {}) {
   (box.querySelector<HTMLElement>('[data-activity-more]') || box.querySelector<HTMLElement>('.split-activity-list'))?.focus?.();
 }
 
-/** Delegierter Klick im Verlauf: "Mehr laden" liest, der einzige Schreibweg dort ist das Storno. */
+/** Delegierter Klick im Verlauf: "Mehr laden" liest, "Als Einnahme" verknuepft, "Stornieren" storniert. */
 export function onActivityClick(e: Event) {
   if ((e.target as Element).closest<HTMLElement>('[data-activity-more]')) return loadMoreActivity();
   const jump = (e.target as Element).closest<HTMLElement>('[data-recurring-jump]');
   if (jump) return jumpToRecurring(Number(jump.dataset.recurringJump));
+  const addIncome = (e.target as Element).closest<HTMLElement>('[data-add-settlement-income]');
+  if (addIncome) {
+    const settlement = state.activity.find((item) => item.settlement?.id === Number(addIncome.dataset.addSettlementIncome))?.settlement;
+    if (settlement) return openSettlementIncomeModal(settlement);
+    return undefined;
+  }
   const btn = (e.target as Element).closest<HTMLElement>('[data-reverse-settlement]');
   if (!btn) return undefined;
   return reverseSettlement(Number(btn.dataset.reverseSettlement));
