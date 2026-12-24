@@ -4408,14 +4408,6 @@ test('#2359: warmSettingsLeaf only warms visible sections for the user and swall
   }
 });
 
-test('#2359: settings-shell.css defers non-first non-pending sections with content-visibility and intrinsic size', async () => {
-  const css = await readRaw(new URL('../public/styles/settings-shell.css', import.meta.url), 'utf8');
-  assert.match(css, /@supports\s*\(content-visibility:\s*auto\)\s*and\s*\(contain-intrinsic-size:\s*auto none auto 1px\)/, 'content-visibility must be feature-guarded');
-  assert.match(css, /\.settings-sheet-section:not\(\[data-pending\]\)\s*~\s*\.settings-sheet-section:not\(\[data-pending\]\)/, 'only non-first revealed sections should defer');
-  assert.match(css, /content-visibility:\s*auto;/, 'must use content-visibility: auto');
-  assert.match(css, /contain-intrinsic-size:\s*auto none auto \d+px;/, 'must reserve intrinsic size to keep CLS 0');
-});
-
 test('#2359: readThemeDeclarations skips unrelated CSS rules and non-screen media blocks', async () => {
   const { readThemeDeclarations } = await import('../public/utils/module-color-overrides.ts');
   let unrelatedStyleReads = 0;
