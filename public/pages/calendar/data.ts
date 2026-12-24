@@ -122,6 +122,36 @@ async function loadWasteRange(from: string, to: string) {
   );
 }
 
+/**
+ * The visible range again because another device changed it (#2994). Unlike
+ * loadRange() a failure changes nothing on screen. False: nothing applied.
+ */
+export async function reloadRangeQuietly(from: string, to: string, interrupted: () => boolean): Promise<boolean> {
+  const win = fetchWindow(from, to);
+  const selection = { view: state.view, cursor: state.cursor };
+  return calendarLoads.run(
+    async () => {
+      const [events, taskRes] = await Promise.all([
+        api.getWithSource(`/calendar?from=${win.from}&to=${win.to}`),
+        api.getWithSource('/tasks?include_future=1'),
+      ]);
+      if (events.fromCache || taskRes.fromCache) throw new Error('offline copy');
+      return { events: events.data, tasks: taskRes.data };
+    },
+    {
+      isCurrent: () => state.view === selection.view && state.cursor === selection.cursor && !interrupted(),
+      apply: ({ events, tasks }: { events: LoadRangeAnswers['evRes']; tasks: LoadRangeAnswers['taskRes'] }) => {
+        state.loadError = null;
+        state.offlineSince = null;
+        state.events = (events.data ?? []).map(localizeBirthdayEvent) as CalendarEvent[];
+        applyPendingCalendarDeleteOverlay(state, { freshEvents: true });
+        state.tasks = filterTasksForCalendar(tasks.data ?? []);
+        calState._upNext.day = null;
+      },
+    },
+  );
+}
+
 export async function loadRange(from: string, to: string) {
   const win     = fetchWindow(from, to);
   const calPath = `/calendar?from=${win.from}&to=${win.to}`;

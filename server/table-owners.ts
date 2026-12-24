@@ -146,6 +146,7 @@ export const TABLE_OWNERS: Readonly<Record<string, Owner>> = Object.freeze({
   inventory_items: 'inventory',
   inventory_locations: 'inventory',
   invites: 'auth', // an invitation creates an account
+  live_change_counters: 'core', // read by /dashboard/versions, filtered per module there
   local_calendars: 'calendar',
   meal_ingredients: 'meals',
   meal_recurrence_exceptions: 'meals',

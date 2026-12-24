@@ -1,0 +1,297 @@
+/**
+ * Test: change numbers of tasks and calendar (#2994), GET /dashboard/versions
+ * Purpose: an open wall display or page learns within one poll that another
+ *        device changed something. Runs through the real server
+ *        (test/server-ready.js): session auth, module gates, token scopes and
+ *        the display gates are part of the answer.
+ * Run: node --test test/test-live-changes.js
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+// @ts-expect-error express ships no types
+import express from 'express';
+
+import { startTestServer, cookieHeader } from './server-ready.js';
+
+const { baseUrl: BASE } = await startTestServer({
+  name: 'live-changes',
+  env: { SESSION_SECRET: 'test-live-changes-secret-minimum-32-chars' },
+});
+const { default: dbmod } = await import('../server/db.js').then((m) => ({ default: m }));
+const db = dbmod.get();
+
+await fetch(`${BASE}/api/v1/auth/setup`, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ username: 'admin', display_name: 'Admin', password: 'adminpass123' }),
+});
+
+/** @param {string} username @param {string} password */
+async function login(username, password) {
+  const res = await fetch(`${BASE}/api/v1/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username, password }),
+  });
+  assert.equal(res.status, 200, `login ${username}`);
+  const cookie = cookieHeader(res.headers.get('set-cookie'));
+  const me = await (await fetch(`${BASE}/api/v1/auth/me`, { headers: { Cookie: cookie } })).json();
+  return { cookie, csrfToken: me.csrfToken };
+}
+
+const admin = await login('admin', 'adminpass123');
+
+/** @param {{ cookie: string, csrfToken: string }} session */
+function as(session) {
+  const headers = { 'Content-Type': 'application/json', Cookie: session.cookie, 'X-CSRF-Token': session.csrfToken };
+  return async (/** @type {string} */ method, /** @type {string} */ path, /** @type {unknown} */ body = undefined) => {
+    const res = await fetch(`${BASE}/api/v1${path}`, { method, headers, body: body ? JSON.stringify(body) : undefined });
+    return { status: res.status, headers: res.headers, body: await res.json().catch(() => null) };
+  };
+}
+const call = as(admin);
+
+async function versions(send = call) {
+  const r = await send('GET', '/dashboard/versions');
+  assert.equal(r.status, 200);
+  return Object.fromEntries(r.body.data.map((/** @type {{ area: string, version: number }} */ row) => [row.area, row.version]));
+}
+
+/** Runs `write` and returns how far each area moved. */
+async function moved(/** @type {() => unknown} */ write) {
+  const before = await versions();
+  await write();
+  const after = await versions();
+  return {
+    tasks: after.tasks - before.tasks,
+    calendar: after.calendar - before.calendar,
+    rewards: after.rewards - before.rewards,
+  };
+}
+
+const run = (/** @type {string} */ sql, /** @type {unknown[]} */ ...args) => db.prepare(sql).run(...args);
+const insert = (/** @type {string} */ sql) => Number(/** @type {{ id: number }} */ (db.prepare(`${sql} RETURNING id`).get()).id);
+const newTask = () => insert("INSERT INTO tasks (title, created_by) VALUES ('Feed the cat', 1)");
+const newEvent = () => insert("INSERT INTO calendar_events (title, start_datetime, created_by) VALUES ('Dentist', '2030-01-02T10:00', 1)");
+
+test('the versions route answers one number per area', async () => {
+  const now = await versions();
+  assert.deepEqual(Object.keys(now).sort(), ['calendar', 'rewards', 'tasks']);
+});
+
+test('a task that is added, ticked off or deleted moves the tasks number', async () => {
+  let id = 0;
+  assert.ok((await moved(() => { id = newTask(); })).tasks > 0, 'insert');
+  assert.ok((await moved(() => call('PATCH', `/tasks/${id}/status`, { status: 'done' }))).tasks > 0, 'tick off');
+  assert.ok((await moved(() => run('DELETE FROM tasks WHERE id = ?', id))).tasks > 0, 'delete');
+});
+
+test('who is assigned, a completion and a tag move the tasks number', async () => {
+  const id = newTask();
+  const each = {
+    'assignment added': () => run('INSERT INTO task_assignments (task_id, user_id) VALUES (?, 1)', id),
+    'assignment removed': () => run('DELETE FROM task_assignments WHERE task_id = ?', id),
+    'completion added': () => run("INSERT INTO task_completions (task_id, series_id, user_id, completed_at) VALUES (?, ?, 1, '2030-01-01T10:00:00Z')", id, id),
+    'completion changed': () => run("UPDATE task_completions SET completed_at = '2030-01-01T11:00:00Z' WHERE task_id = ?", id),
+    'completion removed': () => run('DELETE FROM task_completions WHERE task_id = ?', id),
+    'tag added': () => run("INSERT INTO task_tags (task_id, tag, tag_key) VALUES (?, 'Pets', 'pets')", id),
+    'tag removed': () => run('DELETE FROM task_tags WHERE task_id = ?', id),
+  };
+  for (const [name, write] of Object.entries(each)) {
+    const by = await moved(write);
+    assert.ok(by.tasks > 0, name);
+    assert.equal(by.calendar, 0, `${name} leaves the calendar alone`);
+  }
+});
+
+test('a reward booking moves the rewards number', async () => {
+  const id = newTask();
+  const each = {
+    'reward booked': () => run("INSERT INTO reward_ledger (user_id, delta, type, task_id) VALUES (1, 5, 'earn', ?)", id),
+    'reward changed': () => run('UPDATE reward_ledger SET delta = 6 WHERE task_id = ?', id),
+    'reward removed': () => run('DELETE FROM reward_ledger WHERE task_id = ?', id),
+  };
+  for (const [name, write] of Object.entries(each)) {
+    assert.deepEqual(await moved(write), { tasks: 0, calendar: 0, rewards: 1 }, name);
+  }
+});
+
+test('an event, its people and its skipped days move the calendar number', async () => {
+  let id = 0;
+  const each = {
+    'event added': () => { id = newEvent(); },
+    'event moved': () => run("UPDATE calendar_events SET start_datetime = '2030-01-03T10:00' WHERE id = ?", id),
+    'assignment added': () => run('INSERT INTO event_assignments (event_id, user_id) VALUES (?, 1)', id),
+    'assignment removed': () => run('DELETE FROM event_assignments WHERE event_id = ?', id),
+    'day skipped': () => run("INSERT INTO calendar_event_exceptions (event_id, exception_date) VALUES (?, '2030-01-09')", id),
+    'skip changed': () => run("UPDATE calendar_event_exceptions SET exception_date = '2030-01-16' WHERE event_id = ?", id),
+    'skip removed': () => run('DELETE FROM calendar_event_exceptions WHERE event_id = ?', id),
+    'event deleted': () => run('DELETE FROM calendar_events WHERE id = ?', id),
+  };
+  for (const [name, write] of Object.entries(each)) {
+    const by = await moved(write);
+    assert.ok(by.calendar > 0, name);
+    assert.equal(by.tasks, 0, `${name} leaves the tasks alone`);
+  }
+});
+
+// What a CalDAV/ICS run and the outbound push write that no screen shows.
+const BOOKKEEPING = {
+  tasks: ['updated_at', 'external_object_url', 'outbound_dirty', 'outbound_attempts', 'seen_on_server'],
+  calendar_events: ['updated_at', 'external_object_url', 'outbound_dirty', 'outbound_attempts',
+    'outbound_move_to', 'outbound_snapshot', 'seen_on_server', 'feed_original'],
+};
+
+test('a sync run that writes a row back unchanged, or only its own bookkeeping, moves nothing', async () => {
+  const task = newTask();
+  const event = newEvent();
+  const by = await moved(() => {
+    run('UPDATE tasks SET title = title, status = status WHERE id = ?', task);
+    run('UPDATE tasks SET outbound_dirty = 1, outbound_attempts = 2 WHERE id = ?', task);
+    run('UPDATE calendar_events SET title = title, start_datetime = start_datetime WHERE id = ?', event);
+    run("UPDATE calendar_events SET outbound_dirty = 1, external_object_url = 'x' WHERE id = ?", event);
+  });
+  assert.deepEqual(by, { tasks: 0, calendar: 0, rewards: 0 });
+});
+
+test('every column of tasks and calendar_events is either watched or listed as bookkeeping', () => {
+  // A new column that a screen shows must join the trigger (in a new migration).
+  for (const [table, skipped] of Object.entries(BOOKKEEPING)) {
+    const { sql } = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = ?").get(`trg_live_${table}_au`);
+    for (const { name } of db.prepare(`PRAGMA table_info(${table})`).all()) {
+      assert.equal(sql.includes(`NEW.${name} IS NOT OLD.${name}`), !skipped.includes(name), `${table}.${name}`);
+    }
+  }
+});
+
+// --------------------------------------------------------------------------
+// Who may ask
+// --------------------------------------------------------------------------
+test('without a session the versions are refused', async () => {
+  assert.equal((await fetch(`${BASE}/api/v1/dashboard/versions`)).status, 401);
+});
+
+test('a member without the tasks module is not told that tasks moved', async () => {
+  const created = await call('POST', '/auth/users', { username: 'kid', display_name: 'Kid', password: 'kidpass12345' });
+  assert.equal(created.status, 201);
+  assert.equal((await call('PUT', `/permissions/user/${created.body.user.id}`, { modules: { tasks: 'none' } })).status, 200);
+  assert.deepEqual(Object.keys(await versions(as(await login('kid', 'kidpass12345')))), ['calendar', 'rewards']);
+});
+
+test('a paired wall display reads the areas, and gets a receipt for its own tick', async () => {
+  const display = await call('POST', '/displays', { display_name: 'Kitchen' });
+  const issued = await call('POST', `/displays/${display.body.data.id}/pairing-code`, {});
+  const paired = await fetch(`${BASE}/api/v1/displays/pair`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code: issued.body.data.code }),
+  });
+  const credential = String(paired.headers.get('set-cookie')).match(/yuvomi\.display=[^;]+/)?.[0]
+    ?? String(paired.headers.get('set-cookie')).split(';')[0];
+  const res = await fetch(`${BASE}/api/v1/dashboard/versions`, { headers: { Cookie: credential } });
+  assert.equal(res.status, 200);
+  assert.deepEqual((await res.json()).data.map((/** @type {{ area: string }} */ row) => row.area), ['calendar', 'rewards', 'tasks']);
+
+  // The app's start: a safe request hands out the session and its CSRF token.
+  const start = await fetch(`${BASE}/api/v1/preferences`, { headers: { Cookie: credential } });
+  const cookie = `${credential}; ${cookieHeader(start.headers.get('set-cookie'))}`;
+  const lea = await call('POST', '/auth/users', { username: 'lea', display_name: 'Lea', password: 'leapass12345' });
+  const member = lea.body.user.id;
+  const tick = await fetch(`${BASE}/api/v1/tasks/${newTask()}/status`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Cookie: cookie, 'X-CSRF-Token': String(start.headers.get('x-csrf-token')) },
+    body: JSON.stringify({ status: 'done', done_by_user_id: member }),
+  });
+  assert.equal(tick.status, 200);
+  assert.match(tick.headers.get('x-live-receipt') ?? '', /^tasks:\d+:\d+$/);
+});
+
+// --------------------------------------------------------------------------
+// What a number may reveal: only the rows its reader sees
+// --------------------------------------------------------------------------
+test('what a member may not see never moves their numbers', async () => {
+  const made = await call('POST', '/auth/users', { username: 'max', display_name: 'Max', password: 'maxpass12345' });
+  const max = made.body.user.id;
+  const asMax = as(await login('max', 'maxpass12345'));
+  /** Which of Max's and the admin's numbers moved. */
+  const who = async (/** @type {() => unknown} */ write) => {
+    const [a, m] = [await versions(), await versions(asMax)];
+    await write();
+    const [a2, m2] = [await versions(), await versions(asMax)];
+    const diff = (/** @type {any} */ x, /** @type {any} */ y) => Object.keys(y).filter((key) => y[key] !== x[key]);
+    return { admin: diff(a, a2), max: diff(m, m2) };
+  };
+  const mine = (/** @type {string} */ area) => ({ admin: [area], max: [] });
+  const both = (/** @type {string} */ area) => ({ admin: [area], max: [area] });
+
+  let task = 0;
+  assert.deepEqual(await who(() => { task = insert("INSERT INTO tasks (title, created_by, visibility) VALUES ('Gift', 1, 'private')"); }), mine('tasks'), 'private task added');
+  assert.deepEqual(await who(() => run("UPDATE tasks SET status = 'done' WHERE id = ?", task)), mine('tasks'), 'private task ticked');
+  assert.deepEqual(await who(() => run("INSERT INTO task_tags (task_id, tag, tag_key) VALUES (?, 'a', 'a')", task)), mine('tasks'), 'tag on it');
+  assert.deepEqual(await who(() => run('INSERT INTO task_assignments (task_id, user_id) VALUES (?, ?)', task, max)), mine('tasks'), 'assigned, still private');
+  assert.deepEqual(await who(() => run("UPDATE tasks SET visibility = 'assignees' WHERE id = ?", task)), both('tasks'), 'now shown to the assignee');
+  assert.deepEqual(await who(() => run('DELETE FROM task_assignments WHERE task_id = ?', task)), both('tasks'), 'the one taken off learns it is gone');
+  assert.deepEqual(await who(() => run("UPDATE tasks SET title = 'Gift 2' WHERE id = ?", task)), mine('tasks'), 'hidden again');
+  // A subtask is never more visible than its parent.
+  assert.deepEqual(await who(() => run("INSERT INTO tasks (title, created_by, parent_task_id) VALUES ('wrap', 1, ?)", task)), mine('tasks'), 'subtask of a private task');
+  assert.deepEqual(await who(() => run('DELETE FROM tasks WHERE id = ?', task)), mine('tasks'), 'deleted with its subtask');
+
+  let event = 0;
+  assert.deepEqual(await who(() => { event = insert("INSERT INTO calendar_events (title, start_datetime, created_by, visibility) VALUES ('Surprise', '2030-02-02T10:00', 1, 'private')"); }), mine('calendar'), 'private event');
+  assert.deepEqual(await who(() => run("INSERT INTO calendar_event_exceptions (event_id, exception_date) VALUES (?, '2030-02-09')", event)), mine('calendar'), 'skipped day');
+  assert.deepEqual(await who(() => run('DELETE FROM calendar_events WHERE id = ?', event)), mine('calendar'), 'private event deleted');
+
+  const sub = insert("INSERT INTO ics_subscriptions (name, url, created_by, shared) VALUES ('Work', 'https://example.invalid/a.ics', 1, 0)");
+  const feedEvent = () => run("INSERT INTO calendar_events (title, start_datetime, created_by, external_source, subscription_id) VALUES ('Shift', '2030-02-03T10:00', 1, 'ics', ?)", sub);
+  assert.deepEqual(await who(feedEvent), mine('calendar'), 'event of an unshared feed');
+  const assignedShift = insert(`INSERT INTO calendar_events (title, start_datetime, created_by, external_source, subscription_id, visibility)
+    VALUES ('Shift', '2030-02-04T10:00', 1, 'ics', ${sub}, 'assignees')`);
+  assert.deepEqual(await who(() => run('INSERT INTO event_assignments (event_id, user_id) VALUES (?, ?)', assignedShift, max)),
+    mine('calendar'), 'assigned to an event of an unshared feed: it stays hidden, so nothing moves');
+  assert.deepEqual(await who(() => run('UPDATE ics_subscriptions SET shared = 1 WHERE id = ?', sub)), both('calendar'), 'feed shared');
+  assert.deepEqual(await who(() => run('UPDATE ics_subscriptions SET shared = 0 WHERE id = ?', sub)), both('calendar'), 'feed taken back');
+  assert.deepEqual(await who(() => run('DELETE FROM ics_subscriptions WHERE id = ?', sub)), mine('calendar'), 'unshared feed removed');
+
+  // Money of the allowance is between the child and the admins.
+  assert.deepEqual(await who(() => run("INSERT INTO reward_ledger (user_id, delta, type, unit, currency) VALUES (1, 100, 'bonus', 'money', 'EUR')")), mine('rewards'));
+});
+
+// --------------------------------------------------------------------------
+// The receipt of an own write
+// --------------------------------------------------------------------------
+test('a write answers what it moved itself, a read answers nothing', async () => {
+  const id = newTask();
+  const before = await versions();
+  const tick = await call('PATCH', `/tasks/${id}/status`, { status: 'done' });
+  const after = await versions();
+  assert.equal(tick.headers.get('x-live-receipt'), `tasks:${before.tasks}:${after.tasks}`);
+
+  const event = await call('POST', '/calendar', { title: 'Party', start_datetime: '2030-03-01T18:00', end_datetime: '2030-03-01T20:00' });
+  assert.equal(event.status, 201);
+  assert.match(String(event.headers.get('x-live-receipt')), new RegExp(`^calendar:${after.calendar}:\\d+$`));
+
+  assert.equal((await call('GET', '/tasks')).headers.get('x-live-receipt'), null);
+});
+
+test('a handler that waits before it answers gets no receipt: another write may lie in between', async () => {
+  const { liveReceipt } = await import('../server/middleware/live-receipt.ts');
+  const app = express();
+  app.use((/** @type {any} */ req, /** @type {unknown} */ _res, /** @type {() => void} */ next) => { req.authUserId = 1; next(); });
+  app.use(liveReceipt);
+  app.post('/now', (/** @type {unknown} */ _req, /** @type {any} */ res) => { newTask(); res.json({}); });
+  app.post('/later', async (/** @type {unknown} */ _req, /** @type {any} */ res) => {
+    await new Promise((resolve) => setImmediate(resolve));
+    newTask();
+    res.json({});
+  });
+  const server = app.listen(0, '127.0.0.1');
+  try {
+    await new Promise((resolve) => server.once('listening', resolve));
+    const at = `http://127.0.0.1:${server.address().port}`;
+    assert.match(String((await fetch(`${at}/now`, { method: 'POST' })).headers.get('x-live-receipt')), /^tasks:\d+:\d+$/);
+    assert.equal((await fetch(`${at}/later`, { method: 'POST' })).headers.get('x-live-receipt'), null);
+  } finally {
+    server.close();
+  }
+});

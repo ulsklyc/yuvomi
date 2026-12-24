@@ -916,9 +916,14 @@ test('Geteilte Flaeche: die Wand fragt die Haushaltsfassung ab, die Uebersicht n
   assert.equal(dashboardQueryFiltersCounts(dashboardRequest('/dashboard', { wall: false })), false);
   // JEDER Abruf traegt die Regel: erster, gefilterter, stiller Refresh nach der Rueckkehr
   // in den Tab - sonst stuende nach einer Viertelstunde die persoenliche Fassung da.
-  const wall = (await overviewFetches({ wall: true })).filter((path) => path.startsWith('/dashboard'));
+  // Der Takt der Laufnummern (#2994, /dashboard/versions) ist kein Abruf der Uebersicht,
+  // aber die Wand muss ihn fahren.
+  const isData = (/** @type {string} */ path) => /^\/dashboard(\?|$)/.test(path);
+  const atWall = await overviewFetches({ wall: true });
+  assert.ok(atWall.includes('/dashboard/versions'), 'die Wand fragt die Laufnummern ab');
+  const wall = atWall.filter(isData);
   assert.deepEqual(wall, ['/dashboard?audience=household', ...Array(2).fill('/dashboard?tasks_category=school&audience=household')]);
-  const personal = (await overviewFetches({ wall: false })).filter((path) => path.startsWith('/dashboard'));
+  const personal = (await overviewFetches({ wall: false })).filter(isData);
   assert.deepEqual(personal, ['/dashboard', '/dashboard?tasks_category=school', '/dashboard?tasks_category=school'], 'die Uebersicht fragt persoenlich');
 });
 

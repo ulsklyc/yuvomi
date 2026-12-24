@@ -2,6 +2,7 @@
 import { STOP } from './types.ts';
 import type { ConfirmModal, MountFirstSteps, OverviewSession } from './types.ts';
 import { overviewState } from '../state.ts';
+import { startLiveRefresh } from '/utils/live-refresh.ts';
 import { createPageController } from '/utils/page-lifecycle.ts';
 import { isWallActive, syncWallMode } from '/utils/wall-mode.ts';
 import { overviewMemoKey, overviewSignature, staleOnReturn, usableOverviewMemo, watchOverviewWrites } from '../overview-memo.ts';
@@ -187,6 +188,15 @@ export function phase1(ses: OverviewSession): typeof STOP | void {
   // wer fragt.
   ses.overviewRequest = (query) => dashboardRequest(query, { wall: ses.wallMode });
   ses.isCustomizing = false;
+
+  // What another device changes (#2994), on the wall too. Waits until the
+  // surface stands (phase3 sets `refreshInFlight`).
+  startLiveRefresh({
+    areas: ['tasks', 'calendar', 'rewards'],
+    signal: ses.signal,
+    isBusy: () => ses.refreshInFlight === undefined || ses.isCustomizing,
+    refresh: (interrupted) => ses.refreshDashboardData({ onlyIfChanged: true, interrupted }),
+  });
 }
 
 export async function phase2(ses: OverviewSession): Promise<typeof STOP | void> {
@@ -428,7 +438,7 @@ export function phase3(ses: OverviewSession): typeof STOP | void {
     if (ses.signal.aborted || ses.wallMode || ses.loadFailed || ses.isCustomizing) return;
     if (crossed || measurePhoneProgram(ses.container.querySelector('#dashboard-shell'))) ses.rebuildDashboard(ses.widgetConfig);
   });
-  ses.refreshAfterSheet = () => ses.refreshDashboardData();
+  ses.refreshAfterSheet = async () => { await ses.refreshDashboardData(); };
   // Die Lage vor dem Ausklappen gehender Zeilen, fuer den naechsten Aufbau.
   ses.quietScrollTop = null;
   /** Das Markup der Flaeche aus dem aktuellen Stand - fuer den Aufbau und fuer

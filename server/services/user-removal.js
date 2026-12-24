@@ -70,6 +70,7 @@ import { withTx } from '../db/tx.ts';
  * ist Teil des Datensatzes) und alles, was `created_by` heisst.
  */
 export const PRIVATE_USER_COLUMNS = new Set([
+  'live_change_counters.user_id', // derived: the change numbers of the account (#2994)
   // Zugangsmaterial - endet mit dem Konto.
   'api_tokens.subject_user_id',
   'push_subscriptions.user_id',

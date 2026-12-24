@@ -227,7 +227,7 @@ async function apiFetch(path: string, options: ApiOptions = {}, _retried = false
   }
 
   if (stateChanging) {
-    notifyWrite(path);
+    notifyWrite(path, response.headers.get('X-Live-Receipt'));
     notifyCountedMutation(path);
   }
 
@@ -280,13 +280,13 @@ const WRITE_EVENT = 'yuvomi:write';
  * (pages/dashboard.js, `takeOverviewMemo`) - aber nicht, wenn dazwischen
  * irgendwo etwas geaendert wurde. Ein Ereignis am window statt eines Exports:
  * die API-Schicht kennt ihre Leser nicht. */
-function notifyWrite(path: string) {
+function notifyWrite(path: string, receipt: string | null) {
   // Anmelden aendert keine Daten - es beginnt nur eine Sitzung (dieselben
   // zwei Pfade, die auch kein `auth:expired` ausloesen).
   const base = path.split('?')[0];
   if (base === '/auth/login' || base === '/auth/2fa/verify') return;
   try {
-    window.dispatchEvent(new CustomEvent(WRITE_EVENT, { detail: { path } }));
+    window.dispatchEvent(new CustomEvent(WRITE_EVENT, { detail: { path, receipt } }));
   } catch { /* ein Leser darf keinen Schreibvorgang scheitern lassen */ }
 }
 
