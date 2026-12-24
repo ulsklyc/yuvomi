@@ -11,6 +11,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
+/** @typedef {import('./fake-dom.js').FakeElement} FakeEl */
+
 const { withHealth } = await import('./health-harness.js');
 
 test('#3501: labs und activity fragen ihre Statuszeile mit ?user_id=<eigene ID> - immer, auch auf der Uebersicht', async () => {
@@ -29,7 +31,7 @@ test('#3501: labs und activity fragen ihre Statuszeile mit ?user_id=<eigene ID> 
       assert.ok(asked.includes(path), `${path} wird mit der eigenen user_id gefragt, gefragt: ${asked.join(', ')}`);
     }
     for (const id of ['labs', 'activity']) {
-      assert.equal(container.querySelector(`[data-health-area-status="${id}"]`).textContent, '', `${id}: keine geteilte Fremdeintragung statt der eigenen (leeren) Antwort`);
+      assert.equal(/** @type {FakeEl} */ (container.querySelector(`[data-health-area-status="${id}"]`)).textContent, '', `${id}: keine geteilte Fremdeintragung statt der eigenen (leeren) Antwort`);
     }
   });
 });
@@ -45,7 +47,7 @@ test('#3501: vitals/meds/cycle fragen ihre Statuszeile mit ?user_id=<eigene ID>,
   ])) {
     await withHealth({ route: `/health/${area}`, width: 1280, answers: { [ownPath]: ownAnswer, [sharedPath]: sharedAnswer } }, async ({ container, asked }) => {
       assert.ok(asked.includes(ownPath), `${area}: ${ownPath} wird mit der eigenen user_id gefragt, gefragt: ${asked.join(', ')}`);
-      assert.equal(container.querySelector(`[data-health-area-status="${area}"]`).textContent, '', `${area}: keine geteilte Fremdeintragung statt der eigenen (leeren) Antwort`);
+      assert.equal(/** @type {FakeEl} */ (container.querySelector(`[data-health-area-status="${area}"]`)).textContent, '', `${area}: keine geteilte Fremdeintragung statt der eigenen (leeren) Antwort`);
     });
   }
   await withHealth({ route: '/health/cycle', width: 1280, answers: {
@@ -57,6 +59,6 @@ test('#3501: vitals/meds/cycle fragen ihre Statuszeile mit ?user_id=<eigene ID>,
     for (const path of ['/health/cycle/periods?user_id=1', '/health/cycle/logs?user_id=1']) {
       assert.ok(asked.includes(path), `${path} wird mit der eigenen user_id gefragt, gefragt: ${asked.join(', ')}`);
     }
-    assert.equal(container.querySelector('[data-health-area-status="cycle"]').textContent, '', 'cycle: keine geteilte Fremdeintragung statt der eigenen (leeren) Antwort');
+    assert.equal(/** @type {FakeEl} */ (container.querySelector('[data-health-area-status="cycle"]')).textContent, '', 'cycle: keine geteilte Fremdeintragung statt der eigenen (leeren) Antwort');
   });
 });
