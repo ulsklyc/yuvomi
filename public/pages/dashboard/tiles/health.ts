@@ -1,11 +1,12 @@
 import { html, nothing } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
-import { moduleAccess } from '/permissions.js';
+import { moduleAccess } from '/permissions.ts';
 import { formatTime, t } from '/i18n.js';
 import { relativeDateLabel } from '/utils/day-label.ts';
 import { safeUrl } from '/utils/safe-url.ts';
-import { PHASE, predictCycle } from '/shared/health-cycle.js';
-import { NUTRIENTS, nutrientProgress } from '/utils/health-nutrition.js';
+import { PHASE } from '/shared/health-cycle/vocabulary.ts';
+import { predictCycle } from '/shared/health-cycle/prediction.ts';
+import { NUTRIENTS, nutrientProgress } from '/utils/health-nutrition.ts';
 import { fastingClockSwitchHtml, finishFasting, startFasting, fastingError, startFastingClock } from '/components/fasting-controls.ts';
 import type { FastingAnchor, FastingSettings } from '/components/fasting-controls.ts';
 import { refocusAfterRender } from '/components/modal.js';

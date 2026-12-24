@@ -22,8 +22,8 @@ const healthTile = await import('../public/pages/dashboard/tiles/health.ts');
 const metricsTile = await import('../public/pages/dashboard/tiles/metrics.ts');
 const widgets = await import('../public/pages/dashboard/widgets.ts');
 const widgetOptions = await import('../public/pages/dashboard/dialogs/widget-options.ts');
-const todaySheet = await import('../public/utils/today-sheet.js');
-const healthPerson = await import('../public/utils/health-person.js');
+const todaySheet = await import('../public/utils/today-sheet.ts');
+const healthPerson = await import('../public/utils/health-person.ts');
 const vitals = await import('../public/pages/health/views/vitals.ts');
 
 const MIA = {
@@ -227,7 +227,11 @@ test('Today sheet doses source adds one row per cared-for person with open doses
     },
   };
 
-  const rows = source.collect(data, { nowTime: '12:00' });
+  // Only the fields the doses source reads.
+  const noon = /** @type {any} */ ({ nowTime: '12:00' });
+  const mine = /** @type {any} */ ({ nowTime: '12:00', healthScope: 'mine' });
+
+  const rows = source.collect(data, noon);
   assert.equal(rows.length, 2);
   assert.equal(rows[0].route, '/health/meds?person=7');
   assert.equal(rows[0].who?.display_name, 'Mia');
@@ -235,11 +239,11 @@ test('Today sheet doses source adds one row per cared-for person with open doses
   assert.equal(rows[0].open, true);
   assert.equal(rows[1].route, '/health/meds?person=8');
   assert.equal(rows[1].who?.display_name, 'Leo');
-  assert.equal(source.settled?.(data, { nowTime: '12:00' }), false, 'open cared-for dose prevents settled state');
+  assert.equal(source.settled?.(data, noon), false, 'open cared-for dose prevents settled state');
 
-  const mineRows = source.collect(data, { nowTime: '12:00', healthScope: 'mine' });
+  const mineRows = source.collect(data, mine);
   assert.deepEqual(mineRows, []);
-  assert.equal(source.settled?.(data, { nowTime: '12:00', healthScope: 'mine' }), true);
+  assert.equal(source.settled?.(data, mine), true);
 });
 
 test('readHealthPersonParam and loadHealthMembers select valid ?person=<id> and ignore invalid/unauthorized ids', async () => {

@@ -22,6 +22,7 @@ export interface PantryItem {
   min_quantity: number | null;
   notes?: string | null;
   product_id: number | null;
+  version?: number;
   [key: string]: any;
 }
 
@@ -61,7 +62,7 @@ export interface PantryShoppingList {
   [key: string]: any;
 }
 
-/** The stock status of a product (pantryStockStatus in utils/pantry-status.js). */
+/** The stock status of a product (pantryStockStatus in utils/pantry-status.ts). */
 export interface PantryStock {
   status: string;
   [key: string]: any;
@@ -92,6 +93,13 @@ export interface PantryPageState {
   todayKey: string;
 }
 
+/** One step sent before the current intent whose outcome stayed open (#3417, #3388). */
+export interface PantryOpenStep {
+  quantity: number;
+  /** The batch version this step produces if it lands (`expected_version + 1`), or null without versions. */
+  version: number | null;
+}
+
 /** What the user wants for a batch's quantity while its write waits (adjustQuantity). */
 export interface PantryIntent {
   quantity: number;
@@ -99,17 +107,19 @@ export interface PantryIntent {
   timer: ReturnType<typeof setTimeout> | undefined;
   keepalive: boolean;
   base: number;
+  /** The batch `version` that `base` came from, or null when unversioned. */
+  baseVersion: number | null;
   /**
-   * What the steps before this one sent and got no answer for (#3417): the
-   * stock is `base` or one of these. One array per chain of steps, shared by
-   * every step that replaced another; a step tapped on a settled row starts
-   * a new one.
+   * What the steps before this one sent and got no answer for (#3417, #3388):
+   * the stock is `(base, baseVersion)` or one of these. One array per chain of
+   * steps, shared by every step that replaced another; a step tapped on a
+   * settled row starts a new one.
    */
-  sent: number[];
+  sent: PantryOpenStep[];
   flush: () => void;
 }
 
-/** The handle of the shared search field (utils/page-search.js). */
+/** The handle of the shared search field (utils/page-search.ts). */
 interface PantrySearchHandle {
   input: HTMLInputElement;
   setValue: (value: string) => void;

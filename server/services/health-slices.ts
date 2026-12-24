@@ -35,6 +35,7 @@
  * services/health-nutrition.js. Erasable TS syntax only.
  */
 
+import { medicationEndedOn } from '../../public/shared/medication-end.ts';
 import type { Database, RowReader } from '../authorize/index.ts';
 import { careAwareClause, caredForIds } from '../authorize/index.ts';
 import type { OverviewContext, SliceGuard } from './tasks-slices.ts';
@@ -137,7 +138,7 @@ export function emptyHealthOverview(): HealthOverview {
 
 const passThrough: SliceGuard = (_name, read) => read();
 
-type MedRow = { id: number; name: unknown; stock_qty: unknown; refill_threshold: unknown };
+type MedRow = { id: number; name: unknown; stock_qty: unknown; refill_threshold: unknown; end_date: string | null };
 type ScheduleRow = { time_of_day: string | null; days_mask: unknown; start_date: string | null; end_date: string | null };
 type LogRow = { status: string } | undefined;
 
@@ -150,18 +151,21 @@ function computePersonDoses(
   logStmt: ReturnType<Database['prepare']>,
 ): PersonDoseSummary {
   const meds = db.prepare(`
-    SELECT id, name, stock_qty, refill_threshold
+    SELECT id, name, stock_qty, refill_threshold, end_date
     FROM medications
     WHERE active = 1 AND user_id = ?
     -- A fixed order: of two doses at the same time, nextDose names the first med.
     ORDER BY id ASC
   `).all(personId) as MedRow[];
+  // A course past its last day counts like a switched-off medication (#1942):
+  // no dose, no refill note.
+  const current = meds.filter((med) => !medicationEndedOn(med, todayLocalKey));
   let dosesTotal = 0;
   let dosesTaken = 0;
   let dosesSkipped = 0;
   let lowStockCount = 0;
   let nextDose: NextDose = null;
-  for (const med of meds) {
+  for (const med of current) {
     if (med.stock_qty != null && Number.isFinite(Number(med.stock_qty))) {
       const stock = Number(med.stock_qty);
       const thr = med.refill_threshold != null && Number.isFinite(Number(med.refill_threshold))
@@ -186,7 +190,7 @@ function computePersonDoses(
     }
   }
   return {
-    hasMeds: meds.length > 0,
+    hasMeds: current.length > 0,
     dosesTotal,
     dosesTaken,
     dosesSkipped,
@@ -214,14 +218,14 @@ export function healthOverviewSlice(
   const userId = actor.userId;
   const todayLocalKey = ctx.today;
   // The weekday from the key, not from a clock: Monday = 0 ... Sunday = 6, the
-  // convention of public/utils/health-meds.js. A Date WITH an argument reads no
+  // convention of public/utils/health-meds.ts. A Date WITH an argument reads no
   // clock, and getDay() would read the container's zone instead of the household's.
   const localWeekdayIdx = (new Date(`${todayLocalKey}T00:00:00Z`).getUTCDay() + 6) % 7;
 
   // Due doses of the OWN medications (private and family-visible alike) plus the
   // refill hint. The overview is strictly personal: foreign medications never
   // appear, not even with visibility='family' (#592). Due-ness is computed inline
-  // (days_mask, period, log status) because public/utils/health-meds.js imports
+  // (days_mask, period, log status) because public/utils/health-meds.ts imports
   // browser paths and cannot load on the server.
   const health = guard('health', (): HealthTile => {
     const scheduleStmt = db.prepare(`

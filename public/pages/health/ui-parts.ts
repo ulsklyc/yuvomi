@@ -5,13 +5,13 @@
 
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
-import { wireWhoSees } from '/utils/health-person-switcher.js';
-import { symptomIntensityLabelKey } from '/shared/health-cycle.js';
-import { writeHealthPerson } from '/utils/health-person.js';
+import { wireWhoSees } from '/utils/health-person-switcher.ts';
+import { symptomIntensityLabelKey } from '/shared/health-cycle/vocabulary.ts';
+import { writeHealthPerson } from '/utils/health-person.ts';
 import type { AreaState, HealthMember } from './types.ts';
 
 // Der Personen-Umschalter (`personSwitcherMarkup`) wohnt seit Runde 7 in
-// utils/health-person-switcher.js: das Fasten (pages/health-fasting.js) nutzt
+// utils/health-person-switcher.ts: das Fasten (pages/health-fasting.js) nutzt
 // dieselbe Pille statt eines nativen Vollbreit-Selects (Kanon, D6).
 
 /**

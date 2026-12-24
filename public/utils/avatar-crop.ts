@@ -351,8 +351,8 @@ export class ImageProblem extends Error {
 /**
  * DER EINE WEG VON EINER DATEI ZU EINEM ZUGESCHNITTENEN BILD.
  *
- * Vor #901 gab es ihn fünfmal: zeichengleich in `admin-family.js` und
- * `personal-account.js`, mit eigenen Grenzen in `quick-links-manager.js`, ohne
+ * Vor #901 gab es ihn fünfmal: zeichengleich in `admin-family.ts` und
+ * `personal-account.ts`, mit eigenen Grenzen in `quick-links-manager.js`, ohne
  * Größenprüfung und mit leerem `catch` in `housekeeping.js` - und in
  * `birthdays.js` als abgemagerte Fassung ohne Typprüfung, ohne Größenprüfung,
  * ohne Zuschnitt und mit einer hartcodiert englischen Fehlermeldung. Genau die

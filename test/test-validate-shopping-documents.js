@@ -10,11 +10,11 @@
  *          the routers, the central error handler;
  *          test/shopping-documents-app.js):
  *            - THE OWN CALLERS: the requests public/pages/shopping.js,
- *              components/category-manager.js, utils/kitchen-transfer.js,
+ *              components/category-manager/index.ts, utils/kitchen-transfer.ts,
  *              pages/pantry/, pages/documents.js (after its switch to
- *              numeric folder and account ids), components/document-attach.js,
- *              pages/housekeeping.js, settings/pages/documents-storage.js and
- *              documents-dms.js send pass, ids as numbers and as legacy digit
+ *              numeric folder and account ids), components/document-attach.ts,
+ *              pages/housekeeping.js, settings/pages/documents-storage.ts and
+ *              documents-dms.ts send pass, ids as numbers and as legacy digit
  *              text, an upload as a base64 data URL, a real OAuth callback;
  *            - REFUSED: garbage per field is a 400 with `reason: 'validation'`
  *              and `fields`: a path id that is not plain decimal digits
@@ -239,7 +239,7 @@ test('documents: the upload dialog, the attachment component, the folder tree an
   const created = await call('POST', '/documents', { json: { ...payload, original_name: 'vertrag.txt', content_data: TEXT_FILE } });
   assert.equal(created.status, 201, JSON.stringify(created.body));
   const doc = created.body.data.id;
-  // components/document-attach.js and pages/housekeeping.js.
+  // components/document-attach.ts and pages/housekeeping.js.
   assertPassed(await call('POST', '/documents', { json: {
     name: 'Beleg', description: '', category: 'finance', visibility: 'family', status: 'active', allowed_member_ids: [],
     original_name: 'beleg.txt', content_data: TEXT_FILE, folder_key: 'budget', folder_name: 'Budget',
@@ -267,7 +267,7 @@ test('documents: the upload dialog, the attachment component, the folder tree an
 });
 
 test('storage settings, Google Drive and the DMS: the settings pages and the link dialog pass', async () => {
-  // settings/pages/documents-storage.js: empty text clears, the selector alone.
+  // settings/pages/documents-storage.ts: empty text clears, the selector alone.
   assertPassed(await call('PUT', '/documents/storage/config', { json: { enabled: false, url: '', username: '', path: '', confirm_existing_access: true } }), 'WebDAV form');
   assertPassed(await call('PUT', '/documents/storage/config', { json: { selected_upload_backend: 'local' } }), 'selector');
   assertPassed(await call('POST', '/documents/storage/test', { json: { enabled: true, url: 'https://dav.invalid/', username: 'u', password: 'p', path: 'docs' } }), 'WebDAV test');
@@ -280,7 +280,7 @@ test('storage settings, Google Drive and the DMS: the settings pages and the lin
 
   _setAdapterFactory(() => FAKE_ADAPTER);
   try {
-    // settings/pages/documents-dms.js.
+    // settings/pages/documents-dms.ts.
     const papra = await call('POST', '/documents/dms/accounts', { json: { provider: 'papra', name: 'Papra', base_url: 'https://papra.test', api_token: 't', org_id: 'org' } });
     assert.equal(papra.status, 201, JSON.stringify(papra.body));
     assertPassed(await call('POST', '/documents/dms/accounts', { json: { name: 'Ohne Anbieter', base_url: 'https://pl.test', api_token: 't' } }), 'without provider');

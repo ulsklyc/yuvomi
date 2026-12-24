@@ -4,13 +4,13 @@
 
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { stagger } from '/utils/ux.js';
+import { stagger } from '/utils/stagger.ts';
 import { redrawList } from '/utils/list-motion.ts';
-import { renderSkeletonList } from '/utils/skeleton.js';
+import { renderSkeletonList } from '/utils/skeleton.ts';
 import { html } from 'lit-html';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { mountEmptyState, mountSearchEmpty } from '/utils/empty-state.ts';
-import { repairRovingStops, wireRovingToolbars } from '/utils/roving-toolbar.js';
+import { repairRovingStops, wireRovingToolbars } from '/utils/roving-toolbar.ts';
 import { matchesDocumentQuery } from '/utils/document-facets.ts';
 import { docState, docHooks, state } from '../state.ts';
 import { readOnly } from '../access.ts';
@@ -153,7 +153,7 @@ export function emptyStateFor() {
   }
   // Bei `read` nur die Auskunft: die Beschreibung („Lade Familiendokumente
   // hoch ...") laedt zu der Handlung ein, die die Knoepfe darunter meinen, und
-  // faellt mit ihnen weg (Regel 9 in utils/module-access.js).
+  // faellt mit ihnen weg (Regel 9 in utils/module-access.ts).
   if (readOnly()) {
     return { variant: 'empty', icon: 'folder-open', title: t('documents.emptyTitle'), actions: [] };
   }
@@ -211,7 +211,7 @@ const DOCUMENT_ITEM = ':is(.document-card, .document-row)[data-id]';
 
 /* `motion: true` setzt, wer die DATEN geaendert hat (hochgeladen, archiviert,
  * geloescht, per "Rueckgaengig" zurueckgeholt): das neue Dokument zieht auf,
- * und was dadurch die Stelle wechselt, gleitet (utils/list-motion.js). Filter,
+ * und was dadurch die Stelle wechselt, gleitet (utils/list-motion.ts). Filter,
  * Suche, Ordner- und Ansichtswechsel zeichnen ohne Bewegung neu - dort
  * wechselt die Frage, nicht die Liste. */
 export function renderDocuments({ motion = false }: { motion?: boolean } = {}): void {

@@ -1,9 +1,9 @@
-import { moduleAccess, canSeeWidget, canUseFasting } from '/permissions.js';
+import { moduleAccess, canSeeWidget, canUseFasting } from '/permissions.ts';
 import { t } from '/i18n.js';
-import { isSoloHousehold } from '/utils/household.js';
-import { getExtensionWidgetMeta, isExtensionWidget } from '/utils/extension-widgets.js';
-import { widgetDisplayLabel } from '/utils/extension-i18n.js';
-import { MODULE_ICON } from '/nav-icons.js';
+import { isSoloHousehold } from '/utils/household.ts';
+import { getExtensionWidgetMeta, isExtensionWidget } from '/utils/extension-widgets.ts';
+import { widgetDisplayLabel } from '/utils/extension-i18n.ts';
+import { MODULE_ICON } from '/nav-icons.ts';
 import { isModuleDisabled } from '/shell/modules.ts';
 
 // Shared shapes of the dashboard. Other parts of the overview import them with

@@ -125,6 +125,77 @@ jobs:
             } > "$RUNNER_TEMP/teil.txt"
             teilweise=yes
           fi
+          if [ "$teilweise" = "no" ] && [ "$(wc -c < "$RUNNER_TEMP/diff.patch")" -gt 200000 ]; then
+            fixtures=$(python3 -I - "$RUNNER_TEMP/diff.patch" "$RUNNER_TEMP/diff-ohne-fixtures.patch" <<'PY_FIXTURE'
+          import sys
+
+          src, dst = sys.argv[1], sys.argv[2]
+
+          def unquote(raw):
+              if raw.startswith(b'"') and raw.endswith(b'"') and len(raw) >= 2:
+                  return raw[1:-1]
+              return raw
+
+          def strip_side(raw, side):
+              raw = unquote(raw)
+              prefix = side + b"/"
+              return raw[len(prefix):] if raw.startswith(prefix) else raw
+
+          def is_fixture_section(lines):
+              plus = minus = rename_to = None
+              for line in lines[1:]:
+                  if line.startswith((b"@@ ", b"GIT binary patch", b"Binary files ")):
+                      break
+                  if line.startswith(b"+++ "):
+                      plus = line[4:].rstrip(b"\r\n")
+                  elif line.startswith(b"--- "):
+                      minus = line[4:].rstrip(b"\r\n")
+                  elif line.startswith(b"rename to "):
+                      rename_to = line[10:].rstrip(b"\r\n")
+              if plus is not None and plus != b"/dev/null":
+                  return strip_side(plus, b"b").startswith(b"test/fixtures/")
+              if minus is not None and minus != b"/dev/null":
+                  return strip_side(minus, b"a").startswith(b"test/fixtures/")
+              if rename_to is not None:
+                  return unquote(rename_to).startswith(b"test/fixtures/")
+              rest = lines[0].rstrip(b"\r\n")[len(b"diff --git "):]
+              mid = (len(rest) - 1) // 2
+              if len(rest) % 2 == 1 and rest[mid:mid + 1] == b" ":
+                  left, right = unquote(rest[:mid]), unquote(rest[mid + 1:])
+                  if left.startswith(b"a/") and right.startswith(b"b/") and left[2:] == right[2:]:
+                      return right[2:].startswith(b"test/fixtures/")
+              return False
+
+          def emit(sec, out):
+              if sec[0].startswith(b"diff --git ") and is_fixture_section(sec):
+                  return 1
+              out.writelines(sec)
+              return 0
+
+          dropped = 0
+          current = []
+          with open(src, "rb") as f, open(dst, "wb") as out:
+              for line in f:
+                  if line.startswith(b"diff --git ") and current:
+                      dropped += emit(current, out)
+                      current.clear()
+                  current.append(line)
+              if current:
+                  dropped += emit(current, out)
+          print(dropped)
+          PY_FIXTURE
+            )
+            if [ "$fixtures" -gt 0 ]; then
+              mv "$RUNNER_TEMP/diff-ohne-fixtures.patch" "$RUNNER_TEMP/diff.patch"
+              {
+                echo "Der volle Diff hat mehr als 200000 Bytes; geprueft wird ein Teil-Diff ohne test/fixtures/."
+                echo "- test/fixtures/: $fixtures Datei(en) nicht im Diff (erzeugte Fixtures)."
+              } > "$RUNNER_TEMP/teil.txt"
+              teilweise=yes
+            else
+              rm -f "$RUNNER_TEMP/diff-ohne-fixtures.patch"
+            fi
+          fi
           echo "teilweise=$teilweise" >> "$GITHUB_OUTPUT"
           # DIFF-ENDE
           # Riesige Diffs (Lockfiles) werden abgeschnitten; der Prompt sagt es.

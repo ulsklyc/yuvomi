@@ -21,9 +21,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { markupOf } from './lit-markup.js';
-import { readFileSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
 import { stylesheet, elementOf, token, DESKTOP, PHONE } from './css-cascade.js';
+import { readFileSync } from './read-source.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -39,6 +39,7 @@ globalThis.document = globalThis.document ?? {
 };
 
 const { __test: tasks } = await import('../public/pages/tasks/index.ts');
+const { taskState } = await import('../public/pages/tasks/state.ts');
 
 const css = (file) => readFileSync(new URL(`../public/styles/${file}`, import.meta.url), 'utf8');
 // Die Aufgabenseite als Kaskade in Ladereihenfolge: die eine Titelregel
@@ -247,6 +248,205 @@ test('M2: ein Tipp auf einen Reiter blaettert zu dessen Spalte und markiert ihn'
   }
 });
 
+/** Ein frisch gezeichnetes Pager-Brett mit Layoutmassen und messbaren Scrolls. */
+/** @param {{ scrollWidth?: number, clientWidth?: number }} [options] */
+function kanbanPagerDom({ scrollWidth = 1468, clientWidth = 358 } = {}) {
+  const cols = tasks.KANBAN_COLS();
+  /** @type {Record<string, number>} */
+  const columnStart = { open: 0, in_progress: 370, done: 740, archived: 1110 };
+  const columnWidth = 358;
+  /** @type {Map<string, (event: any) => void>} */
+  const boardListeners = new Map();
+  /** @type {Map<string, (event: any) => void>} */
+  const pagerListeners = new Map();
+  /** @type {ScrollToOptions[]} */
+  const scrolls = [];
+  const board = {
+    scrollWidth,
+    clientWidth,
+    scrollLeft: 0,
+    getBoundingClientRect() {
+      return { left: 16, right: 16 + this.clientWidth, width: this.clientWidth };
+    },
+    querySelector(/** @type {string} */ selector) {
+      const status = /data-status="([\w_]+)"/.exec(selector)?.[1];
+      return colEls.find((col) => col.dataset.status === status) ?? null;
+    },
+    querySelectorAll() { return colEls; },
+    addEventListener(/** @type {string} */ type, /** @type {(event: any) => void} */ listener) { boardListeners.set(type, listener); },
+    dispatch(/** @type {string} */ type, /** @type {any} */ event) { boardListeners.get(type)?.(event); },
+    scrollTo(/** @type {ScrollToOptions} */ options) {
+      scrolls.push(options);
+      this.scrollLeft = options.left ?? 0;
+    },
+  };
+  const colEls = cols.map((col) => ({
+    dataset: { status: col.status },
+    getBoundingClientRect() {
+      const left = 16 + (columnStart[col.status] ?? 0) - board.scrollLeft;
+      return { left, right: left + columnWidth, width: columnWidth };
+    },
+  }));
+  const selected = cols.some((col) => col.status === taskState.kanbanPage)
+    ? taskState.kanbanPage
+    : cols[0]?.status;
+  const tabs = cols.map((col, index) => {
+    /** @type {Record<string, string>} */
+    const attrs = {};
+    if (col.status === selected) attrs['aria-current'] = 'true';
+    return {
+      dataset: { kanbanPage: col.status },
+      attrs,
+      setAttribute(/** @type {string} */ name, /** @type {string} */ value) { attrs[name] = value; },
+      removeAttribute(/** @type {string} */ name) { delete attrs[name]; },
+      closest() { return this; },
+      getBoundingClientRect() {
+        const left = 16 + index * 92 - (pager.scrollLeft || 0);
+        return { left, right: left + 88, width: 88 };
+      },
+    };
+  });
+  const pager = {
+    scrollLeft: 0,
+    getBoundingClientRect: () => ({ left: 16, right: 374, width: 358 }),
+    querySelectorAll: () => tabs,
+    addEventListener(/** @type {string} */ type, /** @type {(event: any) => void} */ listener) { pagerListeners.set(type, listener); },
+    dispatch(/** @type {string} */ type, /** @type {any} */ event) { pagerListeners.get(type)?.(event); },
+    scrollBy(/** @type {ScrollToOptions} */ options) {
+      this.scrollLeft += options.left ?? 0;
+    },
+  };
+  const container = {
+    querySelector(/** @type {string} */ selector) {
+      return selector === '.kanban-board' ? board : selector === '.kanban-pager' ? pager : null;
+    },
+  };
+  return { board, pager, tabs, colEls, container, scrolls };
+}
+
+test('M2: nach einer mobilen Neuzeichnung springt das Brett zur gemerkten Spalte zurueck', () => {
+  const previousPage = taskState.kanbanPage;
+  const previousObserver = taskState.kanbanPagerObserver;
+  const previousWindow = globalThis.window;
+  taskState.kanbanPage = 'done';
+  taskState.kanbanPagerObserver = null;
+  globalThis.window = { ...(previousWindow ?? {}) };
+  const dom = kanbanPagerDom();
+  try {
+    tasks.wireKanbanPager(/** @type {any} */ (dom.container));
+    assert.deepEqual(dom.scrolls, [{ left: 740, behavior: 'auto' }],
+      'die neue mobile Flaeche steht wieder auf der gemerkten Spalte');
+    assert.equal(dom.board.scrollLeft, 740, 'das Brett hat diese Lage tatsaechlich eingenommen');
+    assert.equal(dom.tabs[2].attrs['aria-current'], 'true', 'der gezeichnete Reiter der gemerkten Spalte bleibt aktuell');
+  } finally {
+    (/** @type {IntersectionObserver | null} */ (taskState.kanbanPagerObserver))?.disconnect();
+    taskState.kanbanPagerObserver = previousObserver;
+    taskState.kanbanPage = previousPage;
+    globalThis.window = previousWindow;
+  }
+});
+
+test('M2: ein nicht scrollbares Desktop-Brett bleibt an seiner Lage und seinem Reiter', () => {
+  const previousPage = taskState.kanbanPage;
+  const previousObserver = taskState.kanbanPagerObserver;
+  const previousWindow = globalThis.window;
+  taskState.kanbanPage = 'done';
+  taskState.kanbanPagerObserver = null;
+  globalThis.window = /** @type {any} */ ({ ...(previousWindow ?? {}), onscrollsnapchange: null });
+  const dom = kanbanPagerDom({ scrollWidth: 1468, clientWidth: 1468 });
+  try {
+    tasks.wireKanbanPager(/** @type {any} */ (dom.container));
+    dom.board.dispatch('scrollsnapchange', { snapTargetInline: { dataset: { status: 'archived' } } });
+    assert.deepEqual(dom.scrolls, [], 'beim Desktop-Neuzeichnen wird keine Spalte nachgezogen');
+    assert.equal(dom.board.scrollLeft, 0, 'die breite Flaeche bleibt an ihrer Lage');
+    assert.equal(taskState.kanbanPage, 'done', 'ein mobiles Snap-Ereignis aendert den Desktop-Zustand nicht');
+    assert.equal(dom.tabs[2].attrs['aria-current'], 'true', 'der aktuelle Reiter bleibt sichtbar ausgewaehlt');
+    assert.equal(dom.tabs[3].attrs['aria-current'], undefined, 'der andere Reiter wird nicht markiert');
+    assert.equal(taskState.kanbanPagerObserver, null, 'fuer das breite Brett wird kein Wisch-Beobachter angelegt');
+  } finally {
+    (/** @type {IntersectionObserver | null} */ (taskState.kanbanPagerObserver))?.disconnect();
+    taskState.kanbanPagerObserver = previousObserver;
+    taskState.kanbanPage = previousPage;
+    globalThis.window = previousWindow;
+  }
+});
+
+test('M2: scrollsnapchange markiert nach dem Wisch die ruhende Spalte', () => {
+  const previousPage = taskState.kanbanPage;
+  const previousObserver = taskState.kanbanPagerObserver;
+  const previousWindow = globalThis.window;
+  taskState.kanbanPage = 'open';
+  taskState.kanbanPagerObserver = null;
+  globalThis.window = /** @type {any} */ ({ ...(previousWindow ?? {}), onscrollsnapchange: null });
+  const dom = kanbanPagerDom();
+  try {
+    tasks.wireKanbanPager(/** @type {any} */ (dom.container));
+    dom.board.dispatch('scrollsnapchange', { snapTargetInline: { dataset: { status: 'done' } } });
+    assert.equal(taskState.kanbanPage, 'done', 'die ruhende Spalte wird fuer die naechste Neuzeichnung gemerkt');
+    assert.equal(dom.tabs[2].attrs['aria-current'], 'true', 'ihr Reiter meldet aria-current');
+    assert.equal(dom.tabs[0].attrs['aria-current'], undefined, 'der vorherige Reiter ist nicht mehr aktuell');
+  } finally {
+    (/** @type {IntersectionObserver | null} */ (taskState.kanbanPagerObserver))?.disconnect();
+    taskState.kanbanPagerObserver = previousObserver;
+    taskState.kanbanPage = previousPage;
+    globalThis.window = previousWindow;
+  }
+});
+
+test('M2: ohne scrollsnapchange markiert der IntersectionObserver die sichtbare Spalte', () => {
+  const previousPage = taskState.kanbanPage;
+  const previousObserver = taskState.kanbanPagerObserver;
+  const previousWindow = globalThis.window;
+  const previousIntersectionObserver = globalThis.IntersectionObserver;
+  /** @type {any[]} */
+  const instances = [];
+  class FakeIntersectionObserver {
+    /** @param {IntersectionObserverCallback} callback @param {IntersectionObserverInit} options */
+    constructor(callback, options) {
+      /** @type {IntersectionObserverCallback} */
+      this.callback = callback;
+      /** @type {IntersectionObserverInit} */
+      this.options = options;
+      /** @type {Element[]} */
+      this.targets = [];
+      /** @type {boolean} */
+      this.disconnected = false;
+      instances.push(this);
+    }
+    /** @param {Element} target */
+    observe(target) { this.targets.push(target); }
+    disconnect() { this.disconnected = true; }
+    /** @param {IntersectionObserverEntry[]} entries */
+    deliver(entries) { this.callback(entries, /** @type {any} */ (this)); }
+  }
+  taskState.kanbanPage = 'open';
+  taskState.kanbanPagerObserver = null;
+  globalThis.window = { ...(previousWindow ?? {}) };
+  globalThis.IntersectionObserver = /** @type {any} */ (FakeIntersectionObserver);
+  const dom = kanbanPagerDom();
+  try {
+    tasks.wireKanbanPager(/** @type {any} */ (dom.container));
+    const observer = instances[0];
+    assert.ok(observer, 'der Rueckfall legt einen Beobachter fuer die mobile Spalte an');
+    assert.equal(observer.options.root, dom.board, 'das Brett selbst ist der Beobachtungsbereich');
+    assert.equal(observer.options.threshold, 0.6, 'eine Spalte muss mehrheitlich sichtbar sein');
+    assert.deepEqual(observer.targets, dom.colEls, 'alle Spalten koennen als sichtbare Zielspalte erkannt werden');
+    observer.deliver([
+      { target: dom.colEls[0], isIntersecting: false, intersectionRatio: 0 },
+      { target: dom.colEls[2], isIntersecting: true, intersectionRatio: 0.8 },
+    ]);
+    assert.equal(taskState.kanbanPage, 'done', 'die sichtbare Spalte wird fuer die naechste Neuzeichnung gemerkt');
+    assert.equal(dom.tabs[2].attrs['aria-current'], 'true', 'ihr Reiter meldet aria-current');
+    assert.equal(dom.tabs[0].attrs['aria-current'], undefined, 'der vorherige Reiter ist nicht mehr aktuell');
+  } finally {
+    (/** @type {IntersectionObserver | null} */ (taskState.kanbanPagerObserver))?.disconnect();
+    taskState.kanbanPagerObserver = previousObserver;
+    taskState.kanbanPage = previousPage;
+    globalThis.window = previousWindow;
+    globalThis.IntersectionObserver = previousIntersectionObserver;
+  }
+});
+
 // --------------------------------------------------------------------------
 // M5 Kalender mobil
 // --------------------------------------------------------------------------
@@ -377,7 +577,7 @@ test('P8: der Detail-Fuss einer Aufgabe ist eine Reihe - Starten und Archivieren
   assert.ok(hide && /display:\s*none/.test(hide.body), 'Starten und Archivieren treten in das Menue');
   const show = all.find((r) => r.selector.trim() === '.detail-view__footer > .task-detail__more');
   assert.match(show?.body ?? '', /display:\s*inline-flex/);
-  const src = readFileSync(new URL('../public/components/task-detail.js', import.meta.url), 'utf8');
+  const src = readFileSync(new URL('../public/components/task-detail.ts', import.meta.url), 'utf8');
   assert.match(src, /id: MORE_BUTTON_ID/, 'der Mehr-Knopf ist eine Aktion des Fusses');
   assert.match(src, /classList\.add\('task-detail__overflow'\)/, 'Starten und Archivieren werden als ueberlaufend markiert');
   assert.match(src, /\.click\(\)/, 'ein Menueeintrag loest den echten Knopf aus - ein Handler, eine Sperrlogik');

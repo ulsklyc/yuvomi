@@ -106,7 +106,7 @@ export function deviceRouteGate(req: any, res: any, next: Next) {
     try { device = authenticateDisplayDevice(db.get(), displayToken); } catch { device = null; }
     // `GET /auth/me` ist die eine Ausnahme, und sie ist keine Grosszuegigkeit,
     // sondern die Voraussetzung dafuer, dass die App auf dem Tablett ueberhaupt
-    // startet: der Auth-Guard in public/router.js fragt sie als erstes und
+    // startet: der Auth-Guard in public/utils/router-navigate.ts fragt sie als erstes und
     // schickt bei einem Fehler auf die Anmeldeseite (im Browser gemessen).
     // Sie liefert die EIGENE Zeile und keine Haushaltsdaten - dasselbe
     // Zugestaendnis, das der Ausgaben-Gast in server/index.js schon hat.
@@ -451,6 +451,7 @@ const SIGN_IN_SESSION_REFUSALS = {
 const BROWSER_SESSION_REFUSALS = {
   signInChanges: { error: 'Only a signed-in browser session can read sign-in changes.', code: 403, reason: 'browser_session_required' },
   logoutOthers: { error: 'Only a signed-in browser session can sign out other sessions.', code: 403, reason: 'browser_session_required' },
+  createApiToken: { error: 'Only a signed-in browser session can create API tokens.', code: 403, reason: 'browser_session_required' },
   signOutMember: { error: 'Only a signed-in browser session can sign out a member.', code: 403, reason: 'browser_session_required' },
 };
 

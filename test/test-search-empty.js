@@ -5,16 +5,16 @@
  * (Aufgaben-Liste), „Nichts gefunden" mit dem Begriff in Anfuehrungszeichen
  * und „zuruecksetzen" (Vorrat, Inventar, Rezepte), „Suche leeren" mit dem
  * Begriff im Satz (Aufgaben-Brett, Dokumente). Jetzt baut ihn
- * `searchEmptyOptions` (utils/empty-state.js): Titel „Keine Treffer", ein
+ * `searchEmptyOptions` (utils/empty-state.ts): Titel „Keine Treffer", ein
  * Satz, Begriff und Filter als Chips, EIN Knopf „Suche zuruecksetzen".
  *
  * Ausfuehren: node --loader ./test/test-browser-loader.mjs --test test/test-search-empty.js
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { installMiniDom, MiniElement } from './mini-dom.js';
 import { pageSource } from './page-files.js';
+import { readFileSync } from './read-source.js';
 
 installMiniDom();
 const { searchEmptyOptions, searchEmptyHTML, mountSearchEmpty } = await import('../public/utils/empty-state.ts');

@@ -16,8 +16,11 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { readStylesheet } from '../scripts/build/css-parts.ts';
 import { DIST, requireDist } from './dist-build.js';
+import { readFileSync } from './read-source.js';
 
 const STYLES = new URL('../public/styles/', import.meta.url);
 
@@ -50,7 +53,7 @@ test('jedes Blatt in dist/styles/ behaelt jede Deklaration und jede @supports-Be
   const changed = [];
   let total = 0;
   for (const sheet of sheets) {
-    const source = readFileSync(new URL(sheet, STYLES), 'utf8');
+    const source = readStylesheet(fileURLToPath(new URL(sheet, STYLES)));
     const built = readFileSync(`${DIST}styles/${sheet}`, 'utf8');
     const want = declarations(source);
     const have = declarations(built);

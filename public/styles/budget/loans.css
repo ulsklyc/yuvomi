@@ -1,0 +1,399 @@
+/* Part of budget.css, which lists the parts in cascade order. */
+@layer pages {
+/* --------------------------------------------------------
+ * Empréstimos
+ * -------------------------------------------------------- */
+/* Sub-Page-Wrapper ohne eigene Kartenfläche: der Darlehen-Tab rahmte sich als
+ * einzige der sieben Tabs komplett als Karte ein. Seit die Kennzahlen echte
+ * .metric-card sind, wären das Karten in einer Karte - und der Tab
+ * setzte sich beim Wechsel als anderer Ort ab (Critique 2026-07-30, P0). */
+/* DARLEHEN AUF DEM LESEMASS, DIE KENNZAHL OBEN (R24, E2; bis dahin seit R16
+ * die vier Kennzahlen als Turm in der Seitenleiste). Kurzzeile, Kopf,
+ * Darlehen und Transaktionen bilden EINE Spalte. */
+.budget-loans {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: var(--space-3);
+  max-inline-size: var(--page-measure, var(--layout-reading));
+  margin-bottom: var(--space-3);
+}
+
+/* Der Kopf der Liste wie ein Abschnittskopf (`.section-toolbar`): der
+ * Statusfilter vorn an der Kante der Liste, die Werkzeuge am Ende. */
+.budget-loans__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.budget-loans__header .panel-head__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+}
+
+/* .budget-loans__header trägt jetzt .panel-head (geteilte Panel-
+ * Kopfleiste). Hier bleibt nur die Kartenfußzeile, die dieselbe Anordnung
+ * braucht, aber eine andere Rolle hat. */
+.budget-loan-card__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+/* .budget-loans__eyebrow ist entfallen: die Sektionsüberschrift ist jetzt
+ * .panel-head__title und gilt für alle Tabs. */
+
+.budget-loans__summary {
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+  margin-top: var(--space-0h);
+}
+
+/* .budget-loans__filter* ist entfallen: der Statusfilter läuft jetzt über den
+ * geteilten .segmented-Baustein. Die eigene Optik war die auffälligste
+ * der vier - ein eckig mit Vollton-Akzent gefülltes Rechteck in einem gerundeten
+ * Container, das sich wie ein Rendering-Fehler las statt wie ein Zustand.
+ * .budget-loans__filters bleibt nur als Verdrahtungs-Hook im Markup. */
+
+/* .budget-loans__stats ist entfallen: die Darlehenskennzahlen laufen jetzt über
+ * die geteilte .metric-grid-Zeile wie in jedem anderen Untertab. */
+
+.budget-loan-card__amounts span,
+.budget-loan-card__meta,
+.budget-loan-card__dates > span {
+  display: block;
+  color: var(--color-text-secondary);
+}
+
+.budget-loan-card__amounts strong {
+  display: block;
+  font-size: var(--text-base);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-primary);
+  margin-top: var(--space-0h);
+  white-space: nowrap;
+}
+
+/* Beschriftet den Hauptbetrag verzinster Darlehen als Restschuld. Ohne das Label
+   liest sich die Zahl wie die Summe der Restraten - genau die Verwechslung, die
+   der getrennte Ausweis von Restschuld und Restzahlungssumme auflöst. Seit R22
+   (D9) kein Versal-Eyebrow ueber der Zahl mehr, sondern der Anfang der
+   Bezugszeile darunter ("Restschuld · von 180.000,00 €"), im Gewicht der Zeile. */
+.budget-loan-card__amounts .budget-loan-card__amount-label {
+  display: inline;
+  font-weight: var(--font-weight-medium);
+}
+
+/* Budget-Gegenwert eines Fremdwährungs-Darlehens (#582): bewusst leiser als der
+   Hauptbetrag, damit die Darlehenswährung die führende Zahl bleibt. */
+.budget-loan-card__converted {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.75;
+}
+
+.budget-loans__list {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.budget-loans__empty {
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+  padding: var(--space-3) 0 0;
+}
+
+.budget-loan-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3);
+  /* Randlose Karte auf dem Grouped-Grund - MIT Flaeche, wie .metric-card
+   * (Re-Critique 2026-09-28 P1-1). Vorher fehlte der Grund ganz: gemessen
+   * rgba(0,0,0,0) bis #main-content, die Karte lag als Schatten auf der Buehne,
+   * und erst :hover machte sie opak - ein Sprung beim Ueberfahren, in Dark
+   * kaum sichtbare Kanten. Kein Hover-Umfaerben mehr: die Karte ist schon opak,
+   * das Oeffnen zeigt der Zeiger. */
+  background-color: var(--color-surface);
+  border: none;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+}
+
+.budget-loan-card__main {
+  min-width: 0;
+}
+
+.budget-loan-card__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* DER TITEL IST DER WEG IN DEN BERICHT (Re-Critique 2026-09-28 R15 A5 P1-1).
+ * Muster `budget-account__main`: ein echter Knopf, damit Tastatur und
+ * Screenreader Bearbeiten und Loeschen im Bericht erreichen. Er fuellt die
+ * Titelzeile bis zum Mehr-Knopf und hat die Zielhoehe der Geraetewelt. Ein
+ * Chevron steht seit D6 nicht mehr daneben: er heisst "navigiert", hier geht
+ * ein Blatt auf. */
+.budget-loan-card__open {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: var(--target-base);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-sm);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.budget-loan-card__open:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.budget-loan-card__title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+/* Der Raten-Filter steht seit D6 (Critique 2026-10-16) als Eintrag mit Haken
+ * im Mehr-Knopf der Karte (`.budget-loan-card__more`); sein Zustand ist das
+ * `aria-checked` des Eintrags, und die aktive Filterzeile ueber der Liste
+ * nennt das Darlehen. */
+
+.budget-loan-card__amounts {
+  text-align: right;
+}
+
+.budget-loan-card__progress {
+  grid-column: 1 / -1;
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--radius-full);
+  /* Die Bahn ist eine Mulde (--color-fill-well), kein Loch (R19): dunkel war
+   * --color-surface-2 das Fast-Schwarz #0F0E0D unter der Karte. */
+  background: var(--color-fill-well);
+}
+
+.budget-loan-card__progress span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-success);
+  transform: scaleX(var(--bar-scale, 0));
+  transform-origin: left center;
+  /* 300ms, nicht 400: die Obergrenze im Arbeitsfluss. Den Startwert setzt
+   * growBars() (utils/chart-motion.ts) - ohne ihn entsteht der Balken am Endwert und
+   * diese Transition liefe nie. */
+  transition: transform var(--duration-xl) var(--ease-out);
+}
+
+[dir='rtl'] .budget-bar-row__fill,
+[dir='rtl'] .budget-loan-card__progress span {
+  transform-origin: right center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .budget-bar-row__fill,
+  .budget-loan-card__progress span {
+    transition: none;
+  }
+}
+
+.budget-loan-card__footer {
+  grid-column: 1 / -1;
+}
+
+.budget-loan-card__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* [Rate buchen][Mehr] an der rechten Kante, wie die Endzone jeder Zeile
+ * (R23, D10). Bei `budget: read` steht der Mehr-Knopf allein darin. */
+.budget-loan-card__endzone {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+}
+
+/* Keine Haarlinie ueber dem Abschnitt: die Raten stehen seit der Re-Critique
+ * 2026-09-28 in einem eigenen Traeger (.row-carrier), der sich selbst abgrenzt. */
+.budget-loan-transactions {
+  margin-top: var(--space-4);
+}
+
+/* Der Abschnittstitel ist `h2.u-section-title` auf der Buehne, wie
+ * "Transaktionen" in der Uebersicht - hier stand ein `div` in Sekundaertinte
+ * ohne Ueberschriftenrolle (Critique 2026-10-05, R16; Persona Sam). */
+.budget-loan-transactions__title {
+  margin: 0 0 var(--space-3);
+}
+
+.loan-report__section-title {
+  color: var(--color-text-secondary);
+  margin-bottom: var(--space-2);
+}
+
+.budget-loan-transactions__list,
+.loan-report__transactions {
+  display: grid;
+  gap: var(--space-2);
+}
+
+/* Zeile in einer Liste: Haarlinie statt Kasten (tokens.css). */
+.budget-loan-transactions__list,
+.loan-report__transactions {
+  gap: 0;
+}
+
+.budget-loan-transaction {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border: none;
+  background-color: transparent;
+}
+
+.budget-loan-transaction + .budget-loan-transaction {
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.budget-loan-transaction span {
+  display: block;
+  margin-top: var(--space-0h);
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+}
+
+.budget-loan-transaction > div:last-child {
+  text-align: right;
+}
+
+/* Der Darlehensbericht existiert ausschliesslich als Modal-Inhalt
+ * (openLoanReport -> openSharedModal). Über .modal-panel gescopt, damit der
+ * Selektor sagt, wo er lebt: Glass ist hier legitim, weil es ein Overlay ist,
+ * und der Guard „Arbeitsflächen sind opak" liest das am Selektor ab. */
+.modal-panel .loan-report__hero {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-glass-inner);
+  background-color: var(--glass-bg-card);
+}
+
+.loan-report__borrower {
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+}
+
+.loan-report__title {
+  margin-top: var(--space-0h);
+}
+
+.loan-report__status {
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-full);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-semibold);
+}
+
+.loan-report__status--active {
+  background: var(--color-info);
+  color: var(--color-ink-on-vivid);
+}
+
+.loan-report__status--paid {
+  background: var(--color-success);
+  color: var(--color-ink-on-vivid);
+}
+
+.loan-report__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: var(--space-3) 0;
+}
+
+.loan-report__grid > div {
+  padding: var(--space-3);
+  border: 1px solid var(--glass-border-subtle);
+  border-radius: var(--radius-glass-inner);
+}
+
+.loan-report__grid span {
+  display: block;
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+  margin-bottom: var(--space-0h);
+}
+
+/* Die Angaben aus dem Darlehens-Dialog (#1265 P7). Zinsmodell und Notiz sind
+ * Saetze, keine Kennzahlen: sie nehmen die ganze Breite, und die Notiz behaelt
+ * ihre Zeilenumbrueche. Bewusst NICHT unter `.budget-page`: der Bericht ist ein
+ * Modal und steht ausserhalb der Seite (#1347). */
+.loan-report__cell--wide {
+  grid-column: 1 / -1;
+}
+
+.loan-report__cell--wide strong {
+  font-weight: var(--font-weight-regular);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.budget-page .form-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+@media (max-width: 639px) {
+  .budget-loan-card__footer {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .budget-loan-card {
+    grid-template-columns: 1fr;
+  }
+
+  .budget-loan-card__amounts {
+    text-align: left;
+  }
+
+  .budget-loan-card__actions {
+    justify-content: flex-end;
+    flex-wrap: wrap;
+  }
+
+  .budget-page .form-grid-2 {
+    grid-template-columns: 1fr;
+  }
+}
+
+}
