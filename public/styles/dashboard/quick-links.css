@@ -1,0 +1,385 @@
+/* Part of dashboard.css, which lists the parts in cascade order. */
+@layer legacy {
+/* --------------------------------------------------------
+ * Schnellzugriffe (#469)
+ *
+ * EINE ZEILE, DIE UMBRICHT - kein Raster mit fester Spaltenzahl. Die Reihe
+ * steht in einer 2x1-Kachel, deren Breite vom Fenster abhaengt; eine feste
+ * Spaltenzahl waere auf dem Telefon zu eng und am Wandtablet zu leer. Die
+ * Kacheln haben ihre eigene Mindestbreite und der Umbruch folgt daraus.
+ * -------------------------------------------------------- */
+.widget--quicklinks { --widget-accent: var(--module-dashboard); }
+
+.quick-link-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  padding-top: 0;
+}
+
+/* Das Gesicht einer Kachel - Bild oder Buchstabe auf der gewaehlten Farbe.
+ * Als eigene Klasse, weil es an vier Stellen auftritt: auf der Uebersicht, in
+ * der Verwaltungsliste, als Vorschau im Formular und dort noch einmal gross. */
+/* DIE SCHRIFTFARBE IST `--color-ink-on-vivid` UND NICHT `--color-text-on-accent`.
+ * Der zweite ist Weiss und traegt auf einem hellen Ton nicht: derselbe Befund,
+ * der die Avatar-Initialen einmal gekostet hat (utils/contrast.ts), und den der
+ * Farbpaar-Guard hier beim ersten Anlauf mit gemessenen 2,72:1 gemeldet hat.
+ * Wo eine GEWAEHLTE Farbe im Spiel ist, entscheidet ohnehin `prefersInkText`
+ * im JS und setzt `--ink`; diese Zeile deckt den Fall ohne Farbe ab, in dem der
+ * App-Akzent einspringt. */
+.quick-link-face {
+  display: grid;
+  place-items: center;
+  inline-size: 40px;
+  block-size: 40px;
+  flex: none;
+  border-radius: var(--radius-md);
+  background: var(--quick-link-color, var(--color-accent));
+  color: var(--color-ink-on-vivid);
+  overflow: hidden;
+}
+
+.quick-link-face--ink,
+.quick-link-tile__face--ink { color: var(--color-ink-on-bright); }
+
+.quick-link-face img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+.quick-link-face__monogram {
+  font-size: var(--text-lg);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1;
+}
+
+/* Das eingebaute Symbol (#873). NICHT `100%` wie das Bild darüber: ein Foto
+ * füllt die Kachel randlos, ein Strichsymbol braucht Luft, sonst sitzt es wie
+ * ein zu grosser Aufkleber darin. 22 von 40 ist dasselbe Verhältnis, das der
+ * Buchstabe daneben hält. */
+.quick-link-face > svg {
+  inline-size: 22px;
+  block-size: 22px;
+}
+
+.quick-link-face--lg {
+  inline-size: 72px;
+  block-size: 72px;
+  border-radius: var(--radius-lg);
+  border: none;
+  cursor: pointer;
+}
+
+.quick-link-face--lg .quick-link-face__monogram { font-size: var(--text-3xl); }
+
+.quick-link-face--lg > svg {
+  inline-size: 38px;
+  block-size: 38px;
+}
+
+.quick-link-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  /* 96px und nicht 84: darunter bricht genau die Auskunft ab, fuer die die
+   * Zeile da ist - "192.168.1.5:8096" endete als "192.168.1.5:8…", also ohne
+   * den Port, und damit ohne die Haelfte, die den Dienst benennt. Sechs
+   * Kacheln passen weiterhin in eine 2x1-Kachel auf dem Desktop. */
+  inline-size: 96px;
+  padding: var(--space-2) var(--space-1);
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  position: relative;
+  transition: background var(--transition-fast);
+}
+
+.quick-link-tile:focus-visible { background: var(--color-surface-hover); }
+
+@media (hover: hover) {
+  .quick-link-tile:hover { background: var(--color-surface-hover); }
+}
+
+.quick-link-tile__face {
+  display: grid;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  border-radius: var(--radius-md);
+  background: var(--quick-link-color, var(--color-accent));
+  color: var(--color-ink-on-vivid);
+  overflow: hidden;
+}
+
+.quick-link-tile__face img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+.quick-link-tile__monogram {
+  font-size: var(--text-lg);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1;
+}
+
+/* Das eingebaute Symbol (#873) - Begründung der Größe siehe .quick-link-face.
+ * Der Selektor greift auf `svg`, weil Lucide das `<i data-lucide>` beim
+ * Zeichnen dadurch ERSETZT; auf `i` gemünzt liefe die Regel ins Leere. */
+.quick-link-tile__face > svg {
+  inline-size: 24px;
+  block-size: 24px;
+}
+
+/* Name und Host bleiben einzeilig: eine Kachelreihe, in der eine Kachel drei
+ * Zeilen hoch ist, weil ihr Name lang ist, ist keine Reihe mehr. */
+.quick-link-tile__name,
+.quick-link-tile__host {
+  max-inline-size: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: center;
+}
+
+.quick-link-tile__name {
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-primary);
+}
+
+.quick-link-tile__host {
+  font-size: var(--text-2xs);
+  color: var(--color-text-secondary);
+}
+
+.quick-link-tile__private {
+  position: absolute;
+  inset-block-start: var(--space-1);
+  inset-inline-end: var(--space-1);
+  inline-size: 12px;
+  block-size: 12px;
+  color: var(--color-text-secondary);
+}
+
+/* Der Weg zur Verwaltung sitzt am Ende der Reihe und sieht aus wie eine Kachel,
+ * ohne eine zu sein - gestrichelt statt gefuellt, damit niemand ihn fuer einen
+ * Dienst haelt. */
+.quick-link-tile--add .quick-link-tile__face {
+  background: transparent;
+  border: 1px dashed var(--color-border-strong);
+  color: var(--color-text-secondary);
+}
+
+/* --------------------------------------------------------
+ * Verwaltung
+ * -------------------------------------------------------- */
+.quick-link-manage-list {
+  list-style: none;
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.quick-link-manage-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+}
+
+/* Der Griff steht seit #2152 ganz rechts und ist ein Button: Mass, Farbe und
+ * Greifzone kommen aus `.row-action.list-row__drag` (layout.css, list-row.css). */
+
+.quick-link-manage-row__body {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  flex: 1;
+}
+
+.quick-link-manage-row__name,
+.quick-link-manage-row__host {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.quick-link-manage-row__name { font-weight: var(--font-weight-medium); }
+
+.quick-link-manage-row__host {
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+.quick-link-manage-row__private {
+  inline-size: 14px;
+  block-size: 14px;
+  color: var(--color-text-secondary);
+}
+
+.quick-link-manage-row__locked {
+  font-size: var(--text-xs);
+  /* Tertiär statt Quaternary: das ist ein informativer Hinweis (quickLinks.
+   * notYours), kein Dekor - Quaternary dokumentiert sich in tokens.css selbst
+   * als „nie für Fließtext" und misst hier nur 3.53:1. */
+  color: var(--color-text-tertiary);
+}
+
+.quick-link-manage-empty {
+  margin: 0 0 var(--space-3);
+  color: var(--color-text-secondary);
+}
+
+.quick-link-manage-add { inline-size: 100%; }
+
+/* --------------------------------------------------------
+ * Formular
+ * -------------------------------------------------------- */
+.quick-link-form__face {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  margin-block-end: var(--space-4);
+}
+
+.quick-link-form__face-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+/* Vorschaubild in der Mahlzeitenkachel (#1059) - nur wo es eins gibt, siehe
+   renderTodayMeals(). Es sitzt IN der Titelzeile und ist so hoch wie sie, damit
+   ein bebilderter Slot nicht hoeher wird als ein textiger daneben. */
+.meal-slot__title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1h);
+  min-width: 0;
+}
+
+.meal-slot__title-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.meal-slot__thumb {
+  width: var(--icon-lg);
+  height: var(--icon-lg);
+  flex-shrink: 0;
+  border-radius: var(--radius-xs);
+  overflow: hidden;
+}
+
+.meal-slot__thumb-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.widget--fasting { container-type: inline-size; }
+/* Ring NEBEN dem Satz (DW-P3-5): hoechstens 120px - die Viewbox des Rings
+ * (components/fasting-dial.ts) -, in jeder Kachelgroesse. Ohne Stundenmarken
+ * und Zusatztage: bei dieser Groesse waeren sie 6px-Schrift, und Tag und Uhr
+ * stehen ohnehin als Text daneben. */
+.widget--fasting .fasting-widget { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--space-2) var(--space-4); padding: var(--space-3) var(--space-4) var(--space-4); }
+.fasting-widget .fasting-dial { width: min(30cqi, var(--fasting-widget-dial)); margin: 0; }
+.fasting-widget .fasting-dial :is(.fasting-dial__landmarks, .fasting-dial__extra) { display: none; }
+.fasting-widget__controls { display: grid; justify-items: start; align-content: center; gap: var(--space-3); min-width: 0; }
+.fasting-widget__status { display: grid; gap: var(--space-1); min-width: 0; }
+.fasting-widget__timer { font-size: var(--text-2xl); line-height: var(--line-height-tight); font-weight: var(--font-weight-bold); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.fasting-widget__meta { color: var(--color-text-secondary); }
+.fasting-widget__remaining { font-variant-numeric: tabular-nums; }
+.fasting-widget__actions { display: flex; justify-content: start; flex-wrap: wrap; gap: var(--space-2); }
+.fasting-widget__error { grid-column: 1 / -1; margin: 0; }
+.fasting-widget__error:empty { display: none; }
+
+/* Naehrwerte-Kachel (#1326). Dieselbe Rasterzeile wie im Tab: Beschriftung -
+ * Balken - Zahl, damit die Balken aller Zeilen an derselben Kante beginnen.
+ * Unter 320px Kachelbreite faellt der Balken in eine eigene Zeile - bei 1x1
+ * blieben sonst zwei Zentimeter Balken zwischen Wort und Zahl. */
+.widget--nutrition { container-type: inline-size; }
+.nutrition-widget { display: grid; gap: var(--space-3); padding: var(--space-4); }
+.nutrition-widget__rows { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.nutrition-widget__row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: var(--space-2) var(--space-3); }
+.nutrition-widget__label { font-size: var(--type-secondary); color: var(--color-text-secondary); min-width: 0; hyphens: auto; hyphenate-limit-chars: 6 4 4; -webkit-hyphenate-limit-before: 4; -webkit-hyphenate-limit-after: 4; overflow-wrap: anywhere; }
+.nutrition-widget__bar { grid-column: 1 / -1; grid-row: 2; display: block; block-size: var(--space-2); border-radius: var(--radius-full); background: var(--color-fill-well); overflow: hidden; }
+.nutrition-widget__fill { display: block; block-size: 100%; inline-size: 100%; transform: scaleX(var(--nutrition-scale, 0)); transform-origin: left center; border-radius: inherit; background: var(--module-health); }
+.nutrition-widget__bar--over .nutrition-widget__fill { background: var(--color-warning); }
+/* `transform-origin` nimmt kein `inline-start` - siehe .budget-widget__share-saved
+ * weiter oben. Der Ursprung steht deshalb ausgeschrieben, und die Spiegelung fuer
+ * `ar`/`fa` ebenso. */
+[dir="rtl"] .nutrition-widget__fill { transform-origin: right center; }
+.nutrition-widget__value { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nutrition-widget__count { margin: 0; color: var(--color-text-secondary); }
+@container (min-width: 320px) {
+  .nutrition-widget__row { grid-template-columns: minmax(5rem, 8rem) 1fr auto; }
+  .nutrition-widget__bar { grid-column: auto; grid-row: auto; }
+}
+
+/* ZAHLEN STEHEN IN GLEICH BREITEN ZIFFERN - auf der ganzen Uebersicht, an EINER
+ * Stelle (Critique R18, 2026-10-07). Gemessen trugen 20 von 62 Textknoten mit
+ * Ziffern `tabular-nums` (im ersten Lauf 19 von 36): der Budgetsaldo ja, die
+ * beiden Betraege darunter nicht; die Uhrzeit des Termins ja, die der
+ * Familienkarte nicht. Untereinander stehende Zeiten, Betraege und Zaehler
+ * springen sonst je nach Ziffernform ("11" ist schmaler als "08").
+ *
+ * Die Liste nennt die Traeger von GELD, ZEIT und ZAEHLERN, `font-variant-numeric`
+ * erbt auf ihre Kinder. Fliesstext mit Zahlen (Notizen) bleibt bei den
+ * Proportionalziffern der Schrift - dort ist eine Zahl ein Wort im Satz.
+ * Guard: test-dashboard-clarity.js haelt die Liste gegen das Markup. */
+.dashboard-overview__date,
+.today-cockpit-card__value,
+.today-cockpit-card__sub,
+.today-cockpit__more,
+.family-member__status,
+.family-widget__footer,
+.budget-widget__savings,
+.budget-widget__flow-item,
+.widget__badge,
+.widget-list-more,
+.birthday-widget-item__meta,
+.birthday-widget-item__age,
+.rewards-widget__footer {
+  font-variant-numeric: tabular-nums;
+}
+
+/* VIER LESESTUFEN AUF DEN INHALTSFLAECHEN (Critique R18, 2026-10-07).
+ *
+ * Gemessen standen auf der Uebersicht 11 bis 14 Schriftgroessen, in
+ * 1-px-Schritten von 12 bis 18. Inhalt liest auf vier Stufen: 17 (Headline,
+ * Kacheltitel und Leitwert einer Zeile), 15 (Subheadline, Zeilentitel und
+ * Fliesstext), 13 (Footnote, Nebenzeile) und 12 (Caption, Meta und Badge).
+ * 14 und 16 bleiben den Bedienelementen (Knopf, Link, Feld), die Display-
+ * Werte (28, 34) den Kennzahlen.
+ *
+ * Umgestellt ist, was dabei KLEINER oder gleich breit wird - so entsteht kein
+ * neuer Umbruch: Wetter (Spanne, Lage, Ort 14 -> 13), Budget (Sparquote
+ * 18 fett -> 17 semibold, ihr Label und die beiden Fluesse 14 -> 13),
+ * Geburtstage (Name geerbte 16 -> 15, "wird 41" 14 fett -> 13 semibold),
+ * Belohnungen (Name 16 medium -> 15 semibold). Die Regeln stehen bei ihren
+ * Kacheln weiter oben; dieser Absatz ist ihr gemeinsamer Grund. Gemessen
+ * (1440, hell): 22 -> 16 Groesse/Gewicht-Paare; bei 390px in `fi` und `de`
+ * weder Umbruch noch Ellipse an den umgestellten Klassen.
+ * Guard: test-dashboard-clarity.js (die genannten Klassen stehen auf
+ * Leiter-Tokens).
+ *
+ * DIE ZEILEN DER LISTEN-KACHELN STEHEN SEIT DW-P1-4 NICHT MEHR HIER: ihr Titel
+ * ist der Zeilentitel der App (16/500, `.list-row__name`), ihre Metazeile
+ * Footnote 13, ihre Endangabe Footnote halbfett (`.list-row__end`). Die
+ * 15/600 von R18 waren eine Zeilenstimme NUR der Uebersicht - dieselbe
+ * Aufgabe las in der Kachel anders als in ihrer Liste. Guard: test:typography
+ * "R21 S5 + DW-P1-4". */
+}

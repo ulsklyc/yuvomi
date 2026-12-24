@@ -1,0 +1,586 @@
+/* Part of layout.css, which lists the parts in cascade order. */
+@layer legacy {
+/* --------------------------------------------------------
+ * Die untere Shell-Zone
+ *
+ * EIN STAPEL, KEIN ÜBEREINANDER. Die Geometrie stand bis Etappe 5 an
+ * `.toast-container` - also zweimal, an zwei Knoten mit demselben `bottom`.
+ * Solange nur je einer von beiden gefüllt war, fiel das nicht auf; eine
+ * höfliche und eine bestimmte Meldung zugleich lagen aufeinander. Mit der
+ * Sammelaktions-Pille (`.bulk-pill-layer`) wäre eine dritte Fläche auf
+ * denselben Punkt gekommen, und die steht DAUERHAFT.
+ *
+ * Als Spalte rechnet Flexbox das Ausweichen selbst, und daraus folgt die
+ * Reihenfolge: die Spalte ist unten verankert, wer zuerst im DOM steht, steht
+ * oben. Die Pille steht zuerst - der Toast bleibt damit, wo Toasts immer
+ * stehen, und die Pille weicht ihm nach oben aus. DER MIT DER FRIST BEWEGT
+ * SICH NICHT: die Rücknahme des Toasts läuft nach fünf Sekunden ab, die
+ * Aktionen der Pille warten, solange die Teilmenge steht.
+ * -------------------------------------------------------- */
+.shell-bottom-stack {
+  position: fixed;
+  /* `--nav-bottom-height` traegt den Home-Indikator schon (tokens.css). Er stand
+   * hier ein zweites Mal: mit 34px Inset 58 statt 24px Luft zur Kapsel
+   * (Critique R21, test:mobile-chrome). */
+  bottom: calc(var(--nav-bottom-height) + var(--space-4));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  z-index: var(--z-toast);
+  pointer-events: none;
+  width: min(calc(100% - var(--space-8)), 380px);
+}
+
+/* Eine leere Zelle zieht trotzdem ihre Lücke: `gap` gilt zwischen ALLEN
+ * Kindern, auch zwischen zwei Knoten der Höhe null. Ohne diese Regel stünde
+ * ein einzelner Toast um zwei Lücken (16px) zu hoch, weil Pillen-Schicht und
+ * bestimmter Container leer daneben liegen. */
+.shell-bottom-stack > :empty {
+  display: none;
+}
+
+/* DER AUSWAHLMODUS NIMMT DER SHELL IHRE BEDIENUNG AB (R20, Re-Critique
+ * 2026-10-17 A1 P2-5; Muster: Apples Erinnerungen und Mail, deren Tab- bzw.
+ * Werkzeugleiste beim Bearbeiten der Auswahlleiste weicht). Waehrend eine
+ * Liste waehlt, stand unten die Kapsel unter der Pille und der FAB daneben:
+ * drei Bedienschichten fuer EINE Aufgabe, und „Neue Aufgabe" mitten in einer
+ * Sammelaktion. Jetzt bleibt die Pille allein:
+ *   - der FAB tritt ab, ueberall (die Kontakte taten das seit Etappe 6 fuer
+ *     sich; die Regel steht jetzt hier, einmal fuer jede Seite mit Modus), und
+ *     mit ihm sein Nachlauf (`--fab-safe-zone`);
+ *   - unter der Seitenleisten-Schwelle auch die Kapsel; die Pille rueckt an
+ *     ihren Platz am unteren Rand, die Reserve des Inhalts bleibt.
+ * Ohne `:has()` (Safari < 15.4) bleibt beides stehen - der Zustand von vorher,
+ * kein Bruch. */
+html:has(.app-page.is-selecting) .page-fab {
+  display: none;
+}
+
+/* Der Sortiermodus ist ein Werkzeug fuer den Finger (list-row.css, R23 D13):
+ * am Zeiger steht der Griff ohnehin, der Eintrag haette keine Wirkung. */
+@media (hover: hover) {
+  .popover-menu__item[data-action="sort-mode"] {
+    display: none;
+  }
+}
+
+/* ANGEDOCKT HAELT ER SEINEN PLATZ (R23, D13; Critique G2 "Bulk verschiebt
+ * Kopf"). Ab 1024px steht der FAB als Textknopf im Kopf (`.page-fab--docked`,
+ * dockFabIntoToolbar). Mit `display: none` rueckten Segment und Menue um seine
+ * Breite nach rechts, sobald die Auswahl begann, und zurueck, wenn sie endete.
+ * Er wird unsichtbar und unbedienbar (visibility nimmt ihn auch aus Tab-Folge
+ * und Baum), die Zeile behaelt ihre Form. */
+@media (min-width: 1024px) {
+  html:has(.app-page.is-selecting) .page-fab.page-fab--docked {
+    display: inline-flex;
+    visibility: hidden;
+  }
+}
+
+html:has(.app-page.is-selecting) {
+  --fab-safe-zone: 0px;
+}
+
+@media (max-width: 1023px) {
+  /* Die Pille rueckt an den Platz der Kapsel; die Reserve des Inhalts bleibt,
+   * damit die letzte Zeile nicht unter der Pille liegt. */
+  html:has(.app-page.is-selecting) .shell-bottom-stack:not([data-dock]) {
+    bottom: calc(var(--safe-area-inset-bottom) + var(--space-4));
+  }
+
+  html:has(.app-page.is-selecting) .nav-bottom {
+    display: none;
+  }
+}
+
+.toast-container,
+.bulk-pill-layer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* DIE PILLE TRITT VOR EINEM DIALOG AB (Critique R23, G3/K2). Der Stapel liegt
+ * ueber Dialogen, damit eine Meldung waehrend eines Dialogs sichtbar bleibt
+ * (#1421, die Ausweich-Regel in DESIGN.md) - fuer die Sammel-Pille gilt das
+ * nicht: sie ist eine Bedienung fuer die Liste DARUNTER, und ueber dem Dialog
+ * „In den Vorrat" stand „3 Artikel abgehakt · In den Vorrat · Löschen" als
+ * zweite, konkurrierende Fusszeile, deren Löschen ins Leere griff. Generisch,
+ * fuer jeden Dialog und jedes Blatt, statt in jedem Aufrufer: sie kehrt zurueck,
+ * wenn der Dialog geht, und steht nur noch, wenn ihre Teilmenge noch besteht. */
+html:has(.modal-overlay) .bulk-pill-layer,
+html:has(.more-sheet[aria-hidden="false"]) .bulk-pill-layer,
+html:has(.search-overlay--visible) .bulk-pill-layer {
+  display: none;
+}
+
+/* ZWISCHEN 768 UND 1023px STEHT DIE TAB-LEISTE NOCH.
+ *
+ * Hier ersetzte `bottom: var(--space-8)` den Abstand der Basisregel, der die
+ * Leistenhöhe einrechnet - der Stapel rutschte damit über sie. Der Stapel
+ * selbst ist harmlos (`pointer-events: none`), der Erinnerungs-Toast darin ist
+ * es nicht: er nimmt Klicks an, um sich verwerfen zu lassen. Gemessen bei
+ * 900x900 und 768x900 lag er über den Nav-Zielen, und `elementFromPoint`
+ * lieferte an DREI von fünf (Kalender, Aufgaben, Küche) den Toast statt des
+ * Ziels. Für die dreißig Sekunden seiner Standzeit war die halbe
+ * Primärnavigation eines Tablets tot (Codex-Review zu PR #754 - dort der Pille
+ * zugeschrieben, gemessen ist es der Toast).
+ *
+ * Die Sidebar löst die Leiste erst ab 1024px ab; bis dahin gilt derselbe
+ * Abstand wie auf dem Telefon, nur ohne dessen FAB-Nachlauf. */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .shell-bottom-stack {
+    bottom: calc(var(--nav-bottom-height) + var(--space-4));
+  }
+}
+
+@media (min-width: 1024px) {
+  .shell-bottom-stack {
+    bottom: var(--space-6);
+    left: calc(var(--sidebar-width) + (100% - var(--sidebar-width)) / 2);
+  }
+}
+
+/* DER STAPEL WEICHT DEN KNOEPFEN EINES OFFENEN DIALOGS AUS (#1160).
+ *
+ * Er steht ueber Dialogen (`--z-toast` ueber `--z-modal`), damit eine Meldung
+ * waehrend eines Dialogs sichtbar bleibt - positioniert ist er aber fuer die
+ * Seite. Bei 1280x900 lag der Erinnerungs-Toast genau auf "Speichern" des
+ * Kalenderdialogs und nahm den Klick: die Erinnerung war verworfen, der Termin
+ * nicht gespeichert. Welche Lage frei ist (ueber dem Dialog, unter ihm, ueber
+ * seiner Aktionsleiste), steht erst gemessen fest; das entscheidet
+ * utils/toast-placement.ts und schreibt es als Variablen hierher, immer als
+ * Oberkante im Bild. `measure` ist der Zwischenstand, in dem es die Hoehe in
+ * der Dialogbreite abliest.
+ * Attribut plus Klasse schlaegt die Media-Queries oben ohne `!important`. */
+.shell-bottom-stack {
+  --toast-dock-gap: var(--space-3);
+}
+
+.shell-bottom-stack[data-dock] {
+  left: var(--toast-dock-center);
+  width: var(--toast-dock-width);
+}
+
+.shell-bottom-stack[data-dock="placed"] {
+  top: var(--toast-dock-top);
+  bottom: auto;
+}
+
+/* Kein freier Platz neben dem Dialog: nur der juengste Toast bleibt sichtbar.
+ * Die uebrigen bleiben im Dokument, in der Schreibweise von `.sr-only`
+ * (reset.css) und `inert` (utils/toast-placement.ts), damit ihre Knoepfe nicht
+ * unsichtbar per Tab erreichbar sind. Sie kommen zurueck, sobald Platz ist. */
+.shell-bottom-stack .toast.toast--tucked {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  background-color: var(--toast-bg);
+  color: var(--toast-text);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  box-shadow: var(--shadow-lg);
+  pointer-events: auto;
+  animation: toast-in var(--duration-lg) var(--ease-out) forwards;
+  /* Der Wisch zum Verwerfen ist waagerecht - ohne diese Zeile hielt der Browser
+   * sich die Deutung offen, uebernahm die Geste als Bildlauf und beendete den
+   * Zeiger mit `pointercancel`, noch bevor die Schwelle erreicht war. Gemessen
+   * an #821: auf dem Telefon war der Wisch damit nie ausloesbar. Senkrecht
+   * bleibt beim Browser, damit die Seite unter dem Toast scrollbar bleibt;
+   * `pinch-zoom` dazu, sonst verwirft er dort jeden Zwei-Finger-Bildlauf (#1276). */
+  touch-action: pan-y pinch-zoom;
+}
+
+/* WIE OFT DERSELBE SATZ KAM (Critique R21): ein gleicher Toast stapelt sich
+ * nicht mehr, er zaehlt mit - als ruhige Zahl am Ende, in der Tinte des
+ * Toasts auf einem Hauch seiner selbst. */
+.toast__count {
+  flex-shrink: 0;
+  min-width: var(--space-5);
+  padding-inline: var(--space-1);
+  border-radius: var(--radius-full);
+  background-color: color-mix(in srgb, currentColor var(--tint-surface), transparent);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.toast__icon {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+}
+
+/* DIE BESCHRIFTETE AKTION AUF SHELL-MATERIAL - eine Schreibweise, zwei Träger.
+ * Der Toast hatte sie als einziger; die Sammelaktions-Pille steht auf demselben
+ * Material im selben Stapel und hätte sich sonst eine zweite gebaut. */
+.toast__undo,
+.list-bulkbar__action {
+  flex-shrink: 0;
+  padding: var(--space-1) var(--space-2);
+  background: transparent;
+  border: 1px solid currentColor;
+  border-radius: var(--radius-full);
+  color: inherit;
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+  transition: opacity var(--transition-fast), transform var(--duration-2xs) var(--ease-out);
+}
+
+/* DIE KAPSEL DER PILLE HAT DIE ZIELGROESSE DES KLEINEN KNOPFS (R24,
+ * G2-Aufgaben-P2-3, G3-Einkauf-P3-2): `--target-md` hoch, 14px wie `.btn--sm`.
+ * Sie mass 28px in 12px - am Zeiger unter jedem anderen Knopf der App, am
+ * Finger nur ueber den unsichtbaren Saum (unten) treffbar. Die Ruecknahme im
+ * Toast bleibt die Fussnote einer Meldung, die von selbst geht. */
+.list-bulkbar__action {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-md);
+  padding-block: 0;
+  font-size: var(--text-sm);
+}
+
+/* DIE MARKE AN DER KAPSEL steht standardmäßig nicht da: solange das Subjekt
+ * links die Zahl trägt, wäre sie deren Echo. Sie tritt erst ein, wo das Subjekt
+ * wegfällt (siehe die Container-Regel bei .list-bulkbar__subject).
+ *
+ * Sie NIMMT die Rezeptur der Zähler-Marke, sie TEILT ihre Regel nicht: die
+ * Marke der Listen-Tabs sitzt auf heller Fläche mit dunkler Schrift, diese auf
+ * dem dunklen Shell-Material mit heller. Genau die Verwechslung, die den Toast
+ * im Reduced-Transparency-Fallback des Filter-Chips auf 1,08:1 gebracht hat -
+ * zwei Selektoren in einer Regel behaupten denselben Grund darunter.
+ * `currentColor 15%` rechnet hier deshalb gegen die Schrift der Kapsel
+ * (--toast-text, hell auf dem in beiden Themes dunklen --toast-bg). Am
+ * gerenderten Pixel gemessen (320px, die einzige Breite, auf der die Marke
+ * steht): 10,04:1 hell; dunkel gemessen vor R16, als das Material dort noch
+ * hell war (12,54:1). */
+.list-bulkbar__action-count {
+  display: none;
+  margin-inline-start: var(--space-1);
+  padding: var(--space-px) var(--space-1);
+  border-radius: var(--radius-full);
+  background-color: color-mix(in srgb, currentColor 15%, transparent);
+  font-variant-numeric: tabular-nums;
+}
+
+/* DIE GEFAHR HAT EINE TINTE, NICHT EINE FORM (Critique 2026-08-13, P0).
+ *
+ * „Löschen" und „In den Vorrat" standen als zwei zeichengleiche Kapseln
+ * nebeneinander, 40px auseinander, und 8px darunter stand das „Verwerfen" des
+ * Toasts in derselben Schreibweise. Drei Knöpfe, drei sehr verschiedene Folgen,
+ * ein Aussehen.
+ *
+ * Die Kapsel bleibt die Kapsel - sie ist das Vokabular dieser Fläche, und eine
+ * zweite Form wäre ein zweites Vokabular für dieselbe Rolle. Was wechselt, ist
+ * die Tinte, und mit `currentColor` an der Kante wechselt die Kante mit.
+ *
+ * --shell-danger-ink und nicht --color-danger: der Grund unter dieser Kapsel
+ * (--toast-bg) ist in beiden Themes dunkel, die semantischen Farben drehen
+ * sich aber mit dem Thema. Begründung und Messwerte am Token in tokens.css.
+ *
+ * SIE IST DER ZWEITE KANAL, NICHT DER ERSTE. Der erste ist das Wort auf der
+ * Kapsel, der dritte die Rückfrage dahinter - Farbe allein trägt hier keine
+ * Aussage, die sonst fehlte (WCAG 1.4.1). */
+.list-bulkbar__action--danger {
+  color: var(--shell-danger-ink);
+}
+
+/* Nur der Toast: seine Rücknahme sitzt am Zeilenende, und sie ist die Fußnote
+ * einer Meldung, die von selbst geht. Die Pille steht dauerhaft - ihre
+ * Aktionen sind das, wofür sie da ist, und treten nicht zurück. */
+.toast__undo {
+  margin-left: auto;
+  opacity: 0.85;
+}
+
+.toast__undo:hover {
+  opacity: 1;
+}
+
+.toast__undo:active,
+.list-bulkbar__action:active {
+  transform: scale(var(--press-scale-sm));
+  opacity: 1;
+}
+
+.toast__undo:focus-visible,
+.list-bulkbar__action:focus-visible {
+  outline: var(--focus-ring-width) solid currentColor;
+  outline-offset: var(--focus-ring-offset);
+  opacity: 1;
+}
+
+/* GESPERRT WÄHREND DER ÜBERGABE, und das kam mit dem Verzicht auf `.btn` als
+ * Lücke mit: `sendToShopping` setzt `btn.disabled = true`, damit ein zweiter
+ * Tipp nicht einen zweiten Transfer samt eigenem Undo-Toast auslöst - auf der
+ * Button-Basis war das sichtbar, auf dem Shell-Material stand der Knopf
+ * unverändert da und sah anfassbar aus. Der Toast braucht es nicht: seine
+ * Rücknahme entfernt sich selbst mit dem Klick. */
+.list-bulkbar__action:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.list-bulkbar__action:disabled:active {
+  transform: none;
+}
+
+/* DIE TREFFERFLAECHE IST FINGERGROSS, DIE KAPSEL NICHT (R20, Re-Critique
+ * 2026-10-17 a2 P2-6). Die Kapseln messen 28px - in der Daumenzone ueber der
+ * Kapsel-Leiste zu wenig fuer einen Finger. Eine groessere Kapsel haette die
+ * Pille und damit --bulk-pill-safe-zone mitgezogen; stattdessen reicht ein
+ * unsichtbarer Saum auf --target-base hinaus, senkrecht ueber den Innenrand
+ * der Pille. Waagerecht nur um den halben Abstand, damit sich zwei Nachbarn
+ * nicht ueberdecken. */
+@media (pointer: coarse) {
+  .toast__undo,
+  .list-bulkbar__action {
+    position: relative;
+  }
+
+  .toast__undo::after,
+  .list-bulkbar__action::after {
+    content: '';
+    position: absolute;
+    inset-block: calc((100% - var(--target-base)) / 2);
+    inset-inline: calc(var(--space-2) / -2);
+  }
+}
+
+.toast--danger  { background-color: var(--color-danger);  color: var(--toast-danger-text); }
+.toast--warning { background-color: var(--color-warning); color: var(--toast-warning-text); }
+
+/* DER DAUERHAFTE TOAST IST AUF DEM TELEFON EINE ZEILE (Re-Critique
+ * 2026-09-27, Casey; R9 M14). Die Erinnerung stand 66px hoch und dreissig
+ * Sekunden lang ueber Raster und Liste - Versal-Kicker „ERINNERUNG" ueber dem
+ * Titel, beides in 12px-Polsterung. Mobil traegt das Siegel die Herkunft und
+ * der Titel die Sache; der Kicker verlaesst das Bild (nicht den Baum, er
+ * bleibt vorgelesen), und die Hoehe ist die Zielgroesse des Textknopfs selbst:
+ * 44/48px statt 66, und der Knopf, der die Erinnerung oeffnet, fuellt sie
+ * ganz. Kompakt passt er bei einem Blatt auch in den Streifen darueber, statt
+ * im Formular zu liegen; wo nicht, weicht er (utils/toast-placement.ts). */
+@media (max-width: 767px) {
+  .toast.toast--reminder {
+    padding-block: 0;
+  }
+
+  .toast--reminder .toast__reminder-text {
+    align-self: stretch;
+    justify-content: center;
+    min-height: var(--target-base);
+  }
+
+  .toast--reminder .toast__reminder-text strong {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+}
+
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(6px) scale(0.98); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* --------------------------------------------------------
+ * Sammelaktions-Pille
+ *
+ * „Diese Liste hat eine Teilmenge, und für die gibt es eine Aktion."
+ *
+ * SIE WAR EIN BLOCK IM INHALT und ist jetzt eine Fläche der Shell. Gemessen bei
+ * 390x844 auf /shopping: 358x103px bei y=113, der Scroller begann dadurch erst
+ * bei y=216 statt 113 - 103 von 552px Listenfläche, ausgelöst von einem
+ * einzigen abgehakten Artikel. Die 103px waren `flex-wrap`: die erklärende
+ * Zeile allein auf Zeile eins, beide Knöpfe auf Zeile zwei.
+ *
+ * EINZEILIG IST DIE BEDINGUNG, NICHT DIE HOFFNUNG. Deshalb keine `.btn`-Knöpfe
+ * mit Icon, sondern die Kapseln, die auf diesem Material schon stehen
+ * (`.toast__undo`, siehe oben), und deshalb kein `flex-wrap`. Der Rang bei
+ * Enge: die Aktionen schrumpfen NIE, das Label gibt nach - es führt mit der
+ * Zahl, und die überlebt die Kürzung. Dieselbe Rangfolge, die die Agenda-Zeile
+ * ihrer Metazeile gegeben hat.
+ *
+ * Material und Geometrie kommen vom Toast, bis auf eine Sache: dieser Knoten
+ * trägt KEINE Einblend-Animation. Ein Toast kommt an, eine Pille steht da; ein
+ * Federn bei jedem Häkchen wäre Bewegung ohne Anlass.
+ * -------------------------------------------------------- */
+.list-bulkbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  /* Die Kapseln messen `--target-md` (R24, unten); die Pille gibt ihnen dafuer
+   * ihr senkrechtes Polster ab und bleibt bei `--bulk-pill-height` - abzueglich
+   * der 1px-Glaskante (glass.css), die sonst 2px dazugab. */
+  padding: calc((var(--bulk-pill-height) - var(--target-md)) / 2 - var(--space-px)) var(--space-3);
+  /* Die Zusicherung hinter --bulk-pill-safe-zone (tokens.css): der Nachlauf am
+   * Scroll-Ende rechnet mit diesem Wert, also muss die Pille ihn halten. */
+  min-height: var(--bulk-pill-height);
+  box-sizing: border-box;
+  background-color: var(--toast-bg);
+  color: var(--toast-text);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-lg);
+  pointer-events: auto;
+}
+
+/* --------------------------------------------------------
+ * Bestätigungszustand: die Pille FRAGT
+ *
+ * DIE RANGFOLGE DREHT SICH HIER UM. Im Ruhezustand gibt das Subjekt nach und
+ * die Aktionen schrumpfen nie - es benennt nur, worauf sie wirken, und dieselbe
+ * Aussage steht in der Liste darüber. Die Frage steht nirgendwo sonst: eine
+ * gekappte Frage verlangt eine Antwort, die sie nicht mehr benennt.
+ *
+ * ALSO BRICHT SIE UM, WENN ES SEIN MUSS - UND NUR DANN. Keine
+ * Container-Schwelle: die 21rem des Subjekts sind an DESSEN Bedarf gemessen,
+ * und die Frage braucht mehr. Gemessen bei 390px, wo Deutsch mit 115 von 149px
+ * bequem passt: Niederländisch verlangt „9 artikelen verwijderen?" neben
+ * „Annuleren" und „Verwijderen" und reisst mit 153 von 149px. Eine Zahl, die
+ * für Deutsch stimmt und für Niederländisch nicht, ist keine Schwelle, sondern
+ * eine Annahme - `flex-shrink: 0` plus `flex-wrap` fragt stattdessen den
+ * echten Bedarf, in jeder der 24 Sprachen.
+ * -------------------------------------------------------- */
+.list-bulkbar--confirming {
+  flex-wrap: wrap;
+}
+
+/* Nicht schrumpfen und nicht kappen - das ist der ganze Unterschied zum
+ * Ruhezustand. `overflow: visible` hebt die Ellipse auf, die das Subjekt
+ * mitbringt; ohne sie stünde die Frage weiter abgeschnitten da, nur eben in
+ * einer Zeile, die Platz hätte. */
+.list-bulkbar--confirming .list-bulkbar__subject {
+  flex: 1 0 auto;
+  overflow: visible;
+}
+
+/* Die Wahl ist ein Paar. Der Knoten hält Abbrechen und Bestätigen zusammen,
+ * damit beim Umbruch nicht eine Kapsel oben stehen bleibt (gemessen: Frage
+ * plus „Annuleren" in Zeile eins, „Verwijderen" allein darunter). Er schrumpft
+ * nicht, er wandert als Ganzes. */
+.list-bulkbar__choices {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-shrink: 0;
+  /* Bleibt die Wahl neben der Frage, sitzt sie am Ende der Zeile; rutscht sie
+   * darunter, steht sie am Ende ihrer eigenen. Eine Schreibweise für beides. */
+  margin-inline-start: auto;
+}
+
+/* Die Folge, die die Frage nicht trägt (optional, `confirm.detail` in
+ * utils/bulk-pill.ts; Dokumente: kein Papierkorb). Sie steht NACH dem Paar im
+ * DOM und nimmt eine ganze Zeile - so bleiben Frage und Wahl oben beieinander,
+ * und der Satz liegt darunter. Anders als die Frage bricht sie innen um: sie
+ * ist in manchen Sprachen länger als die Pille breit ist (gemessen bei 390px),
+ * und eine gekappte Warnung wäre keine. Auch hier keine Container-Schwelle. */
+.list-bulkbar__detail {
+  flex: 1 0 100%;
+  font-size: var(--text-xs);
+  line-height: var(--line-height-snug);
+  color: var(--toast-text-secondary);
+  white-space: normal;
+}
+
+/* Das einzige Element der Pille, das nachgibt. `min-width: 0` ist die
+ * Bedingung dafür, dass die Kürzung überhaupt greift - ohne sie wächst der
+ * Text über die Pille hinaus, statt nachzugeben. */
+.list-bulkbar__subject {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--text-sm);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Die Schicht ist der Container, nicht die Pille selbst: gefragt wird nach der
+ * Breite, die zur Verfügung STEHT, und ein Element kann sich nicht selbst
+ * fragen, wie breit es sein dürfte. */
+.bulk-pill-layer {
+  container-type: inline-size;
+  container-name: bulk-pill;
+}
+
+/* SIE FÄLLT WEG, SIE WIRD NICHT GEKÜRZT. Gemessen bei 320px: die Pille hat
+ * 264px Innenbreite, die beiden Kapseln nehmen 169 davon, für das Label bleiben
+ * 87 - „3 Artikel abgehakt." braucht 138 und stand dort als „3 Artike…". Das
+ * ist genau der Fall, den der Vorrat für sein MHD schon entschieden hat: eine
+ * Ellipse macht aus einer Aussage etwas, das wie ein Fehler aussieht. Die Zahl
+ * ist damit nicht verloren - sie steht im aria-label der Löschen-Kapsel und in
+ * der Liste darüber, deren Häkchen man gerade gesetzt hat.
+ *
+ * 21rem ist die Grenze, unter der es in KEINER Sprache mehr aufgeht (bei 390px
+ * ist die Pille 358px breit und deutsch passt mit 19px Luft). Die Kürzung oben
+ * bleibt als Schranke für eine Übersetzung, die auch darüber zu lang ist - sie
+ * ist die Notbremse, nicht der Plan. */
+@container bulk-pill (max-width: 21rem) {
+  /* AUSSER SIE IST DIE FRAGE (Critique 2026-08-13). Der Absatz oben gilt für
+   * das Subjekt: es benennt, worauf die Kapseln wirken, und dieselbe Aussage
+   * steht in der Liste darüber. Die Rückfrage steht nirgendwo sonst - fiele
+   * sie weg, stünden „Abbrechen" und „Löschen" ohne die Frage da, die sie
+   * beantworten, und das wäre schlimmer als der Zustand ohne Rückfrage. */
+  .list-bulkbar:not(.list-bulkbar--confirming) .list-bulkbar__subject {
+    display: none;
+  }
+
+  /* UND DIE ZAHL WECHSELT DIE SEITE (Etappe 6, 2026-08-13). Der Absatz darüber
+   * sagte, die Zahl sei nicht verloren - sie stehe im aria-label und in der
+   * Liste darüber. Für einen Screenreader stimmte das. Für das Auge blieben
+   * „In den Vorrat" und „Löschen" ohne genanntes Objekt, über einer Liste mit
+   * 23 Artikeln und ohne Rückfrage vor dem Löschen: „Löschen" konnte dort
+   * gelesen werden wie „die Liste löschen". Ein Zustand, den nur der Undo
+   * wieder aufhebt.
+   *
+   * Sie geht an die Kapsel, nicht zurück in die Zeile: die Zeile passt hier
+   * nicht (gemessen 138 von 87px), die Marke schon - „Löschen" plus Marke misst
+   * rund 191 von 264px Innenbreite, die Pille bleibt einzeilig. */
+  .list-bulkbar__action-count {
+    display: inline;
+  }
+
+  /* Ohne das Label gibt es kein wachsendes Element mehr, und die Kapseln
+   * standen als schmale Gruppe an der linken Kante einer 288px breiten Fläche.
+   * Die Pille behält ihre Breite (sie ist die des Toasts darunter, eine
+   * schmalere wäre eine zweite Zone) - also rückt ihr Inhalt in die Mitte.
+   * Im Bestätigungszustand steht die Frage und wächst, also gilt das nicht. */
+  .list-bulkbar:not(.list-bulkbar--confirming) {
+    justify-content: center;
+  }
+}
+
+.toast--out {
+  animation: toast-out var(--duration-md) var(--ease-out) forwards;
+}
+
+@keyframes toast-out {
+  from { opacity: 1; transform: scale(1); }
+  to   { opacity: 0; transform: scale(0.95) translateY(4px); }
+}
+
+}

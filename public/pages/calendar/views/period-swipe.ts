@@ -4,7 +4,7 @@
  */
 
 import { api } from '/api.js';
-import { parkPeriodGhost } from '/utils/period-swipe.js';
+import { parkPeriodGhost } from '/utils/period-swipe.ts';
 import { localizeBirthdayEvent } from '/utils/birthday-event.ts';
 import { applyPendingCalendarDeleteOverlay } from '/utils/calendar-delete.ts';
 import { calState, state } from '../state.ts';
@@ -122,7 +122,7 @@ function prebuildGhosts() {
       if (!el) return;
       // GEPARKT, NICHT NUR GEBAUT (R21 S8): Stil, Layout und das Vermessen der
       // Zellen fallen hier in den Leerlauf statt in den ersten Zugframe
-      // (parkPeriodGhost, utils/period-swipe.js).
+      // (parkPeriodGhost, utils/period-swipe.ts).
       const surface = calState._container?.querySelector<HTMLElement>('#cal-body');
       const parked = surface ? parkPeriodGhost(surface, el, alignPeriodGhost) : false;
       _ghostCache.set(dir, { key, el, parked });

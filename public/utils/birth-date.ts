@@ -12,21 +12,21 @@ import { t, formatDate, formatDayMonth, getLocale } from '/i18n.js';
 import { esc, REQUIRED_MARK } from '/utils/html.ts';
 
 /** Spiegel von YEAR_UNKNOWN_PLACEHOLDER in server/services/birthdays.js. */
-export const YEAR_UNKNOWN_PLACEHOLDER = 2000;
+const YEAR_UNKNOWN_PLACEHOLDER = 2000;
 
 function isYearUnknown(flag: unknown): boolean {
   return flag === true || flag === 1;
 }
 
 /** Tage eines Monats im Schaltjahr: der 29.02. bleibt waehlbar. */
-export function daysInMonthOfLeapYear(month: unknown): number {
+function daysInMonthOfLeapYear(month: unknown): number {
   const numeric = Number(month);
   if (!Number.isInteger(numeric) || numeric < 1 || numeric > 12) return 0;
   return new Date(Date.UTC(YEAR_UNKNOWN_PLACEHOLDER, numeric, 0)).getUTCDate();
 }
 
 /** Tag und Monat ausgeschrieben, ohne Jahr: "15. März", "March 15". */
-export function monthDayText(month: unknown, day: unknown): string {
+function monthDayText(month: unknown, day: unknown): string {
   const m = Number(month);
   const d = Number(day);
   if (!m || !d) return '';

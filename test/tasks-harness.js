@@ -19,7 +19,7 @@
  * Ausfuehren: keine eigene Suite - Helfer der Aufgaben-Suiten; sie
  * registrieren test/test-browser-loader.mjs selbst.
  */
-import { setPermissions, clearPermissions } from '../public/permissions.js';
+import { setPermissions, clearPermissions } from '../public/permissions.ts';
 import { installGlobals, settle, stage, PlainEvent } from './overview-harness/stage.js';
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeElement */
@@ -137,7 +137,7 @@ export async function renderTasks({
   let page;
   try {
     // Die Seite laedt Komponenten, die sich beim Import als Element anmelden
-    // (category-manager.js): einmal fuer den Prozess, das Modul bleibt geladen.
+    // (category-manager.ts): einmal fuer den Prozess, das Modul bleibt geladen.
     const g = /** @type {any} */ (globalThis);
     g.HTMLElement ??= class {};
     g.customElements ??= { define() {}, get() {} };

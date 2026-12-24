@@ -17,7 +17,7 @@
  * wechselt selbst auf
  * '/budget', haelt ihre Sperre bis zum Ende und ersetzt beim Kaltstart den
  * Eintrag der Adresse, von der sie wegfuehrt. Das Rechte-Verhalten darunter
- * prueft weiter der echte public/permissions.js-Store.
+ * prueft weiter der echte public/permissions.ts-Store.
  *
  * Ausführen: node --test test/test-router-guest-guard.js
  */
@@ -27,7 +27,7 @@ import {
   setPermissions,
   clearPermissions,
   canAccessNavModule,
-} from '../public/permissions.js';
+} from '../public/permissions.ts';
 import { createNavigateHarness } from './router-navigate-harness.js';
 
 const GUEST = { id: 2, access_scope: 'split_guest' };

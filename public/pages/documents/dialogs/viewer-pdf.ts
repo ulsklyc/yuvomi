@@ -21,7 +21,7 @@ interface PdfRenderState {
 // auch bei sehr großen PDFs auf Mobilgeräten; nicht sichtbare Seiten fallen auf Platzhalter zurück.
 const PDF_MAX_RENDERED = 6;
 
-// Rendert ein PDF via gevendortem pdf.js seitenweise on demand (IntersectionObserver): nur
+// Rendert ein PDF via pdf.js seitenweise on demand (IntersectionObserver): nur
 // sichtbare/nahe Seiten werden auf Canvas gezeichnet, entfernte per LRU wieder freigegeben.
 // Gibt eine synchrone Teardown-Funktion zurück (Worker/Dokument freigeben, Observer trennen),
 // die beim Schließen des Modals aufgerufen wird. Fällt bei Fehlern auf Tab/Download zurück.
@@ -135,7 +135,7 @@ export function renderPdfPages(container: HTMLElement | null, previewUrl: string
           canvas.className = 'document-viewer__pdf-canvas';
           canvas.width = Math.floor(viewport.width);
           canvas.height = Math.floor(viewport.height);
-          const ctx = canvas.getContext('2d');
+          const ctx = canvas.getContext('2d')!;
           await page.render({ canvasContext: ctx, viewport }).promise;
           if (state.destroyed) return;
           const wrap = wrappers.get(n);

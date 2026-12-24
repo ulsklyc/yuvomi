@@ -10,10 +10,10 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { withShopping, itemRow, listRow } from './shopping-harness.js';
 import { settle } from './overview-harness/stage.js';
 import { stylesheet, token, elementOf, hasState, px, at, PHONE, DESKTOP } from './css-cascade.js';
+import { readFileSync } from './read-source.js';
 
 /**
  * Wartet runde um runde, bis `ok()` gilt - unter Last braucht ein Neuaufbau mehr als eine feste Rundenzahl.

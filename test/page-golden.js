@@ -21,7 +21,7 @@
  *     FROZEN_NOW, seeded Math.random and randomUUID, Intl locale), zone
  *     Europe/Berlin, the app language from `locale`.
  *   - Font: every element is drawn in Liberation Sans (the copy under
- *     public/vendor/pdfjs/standard_fonts/, same origin, so the app's CSP lets
+ *     /vendor/pdfjs/standard_fonts/, same origin, so the app's CSP lets
  *     it load), see `pinFont`. A page turns some measurements into markup
  *     (the overview's phone stage draws as many rows as fit above the fold),
  *     and the default fonts of macOS and of the Linux runner differ.
@@ -166,7 +166,7 @@ export function serializeDocument() {
   // own address (a pairing link, a feed URL, an OAuth redirect URI) would draw it into
   // the master. The address is one fixed name instead.
   const unhost = (/** @type {string} */ value) => value.split(location.host).join('golden.host');
-  // The router's error card shows the stack under "technical details" (public/router.js):
+  // The router's error card shows the stack under "technical details" (public/shell/router/error-card.ts):
   // function names and columns of the minified bundle, which move with every build of
   // api.js or the page. A text with a frame of this origin keeps its message, the frames
   // become one mark.
@@ -212,7 +212,7 @@ export function serializeDocument() {
         // field before the calendar's filter button is 24 px wider on the
         // Linux runner than on macOS. Where they land under the real sheets
         // is the computed-style master's business.
-        // The detail view's popover (components/detail-view.js) is one too, without
+        // The detail view's popover (components/detail-view.ts) is one too, without
         // the attribute: placed above its card, its `top` follows every box above
         // the card and its own height, and the meal plan's Saturday card landed
         // 1 px higher on the Linux runner (first CI run of #3197).
@@ -300,14 +300,14 @@ export async function pinFont(regularUrl, boldUrl) {
 }
 
 /**
- * The modules public/router.js imports for their side effect alone, at its
+ * The modules public/router.ts imports for their side effect alone, at its
  * top: they register a custom element every page may draw without importing
  * it. Today `<yuvomi-datepicker>`; without it every date field of a master
  * was an empty element whose `.value` read undefined, and the meal-plan
  * import never asked for its preview (#3286). A new `import '/...'` at the
  * top of the router belongs here as well.
  */
-export const ROUTER_COMPONENTS = ['/components/datepicker.js'];
+export const ROUTER_COMPONENTS = ['/components/datepicker/index.js'];
 
 /**
  * Sets in the page what the router sets before a page's first render and
@@ -349,7 +349,7 @@ export async function prepareRouterContext(apiPath, i18nPath, zonePath, shellPat
 }
 
 /**
- * What the router sets once a page's render resolved (public/router.js
+ * What the router sets once a page's render resolved (public/shell/router/render-page.ts
  * applyModuleReadonly(), #467): `html[data-module-readonly]` while the user
  * may only read the page's module. layout.css hides the page FAB under it;
  * without it the masters of every read-only state recorded a FAB the app
@@ -479,9 +479,8 @@ export function serializeComputedStyle(props, inherited) {
   const unrandom = randomIdNames(/** @type {any} */ (window).__goldenRandoms ?? []);
   /** @param {Element} el */
   const label = (el) => {
-    // `el.id` of a form is the field named `id` when it has one (housekeeping's worker
-    // form): that label stays as it was, only a string goes through the namer.
-    const id = el.id ? `#${typeof el.id === 'string' ? unrandom(el.id) : el.id}` : '';
+    const attrId = el.getAttribute('id');
+    const id = attrId ? `#${unrandom(attrId)}` : '';
     const classes = [...el.classList].sort().map((c) => `.${c}`).join('');
     return `${el.localName}${id}${classes}`;
   };
@@ -522,7 +521,7 @@ export function serializeComputedStyle(props, inherited) {
   if (root) {
     walk(root, null, 0);
     // Dialogs a state opens live outside the root, and so does the desktop detail view:
-    // components/detail-view.js puts its popover on the body, not in a dialog, and the
+    // components/detail-view.ts puts its popover on the body, not in a dialog, and the
     // detail states drew the style master of the page without it (Codex on #3197).
     for (const dialog of document.querySelectorAll('body > dialog, body > .detail-popover')) walk(dialog, null, 0);
   } else {

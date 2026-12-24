@@ -1,0 +1,97 @@
+/* Part of layout.css, which lists the parts in cascade order. */
+@layer legacy {
+/* --------------------------------------------------------
+ * Cards
+ *
+ * Einheitliches Card-Pattern für alle Module:
+ * - Padding: 16px (mobile), 20px (desktop)
+ * - Radius: 12px
+ * - Shadow: subtle (sm)
+ * - Internes Spacing: 8–12px
+ * - Hover auf Desktop: leichter Lift (1px)
+ *
+ * Varianten:
+ * .card              - Basis (kein Padding)
+ * .card--padded      - Mit Padding
+ * .card--compact     - Enges Padding (12px)
+ * .card--flat        - Kein Shadow, nur Border
+ * .card--interactive - Hover-Lift + Cursor
+ * -------------------------------------------------------- */
+.card {
+  background-color: var(--color-surface);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+.card--padded {
+  padding: var(--space-4);
+}
+
+.card--compact {
+  padding: var(--space-3);
+}
+
+.card--flat {
+  box-shadow: none;
+  border: 1px solid var(--color-border-subtle);
+}
+
+.card--interactive {
+  cursor: pointer;
+  transition:
+    transform var(--transition-fast),
+    box-shadow var(--transition-fast),
+    background-color var(--transition-fast);
+}
+
+/* Nur am echten Zeiger (R18): auf Touch blieb die Karte nach dem Tipp angehoben. */
+@media (hover: hover) {
+  .card--interactive:hover {
+    transform: translateY(-3px) scale(1.002);
+    box-shadow: var(--shadow-lg);
+  }
+}
+
+.card--interactive:active {
+  transform: scale(var(--press-scale-lg));
+  background-color: var(--color-surface-3);
+  box-shadow: var(--shadow-sm);
+}
+
+.card--interactive:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
+@media (min-width: 1024px) {
+  .card--padded {
+    padding: var(--space-5);
+  }
+}
+
+/* ── Card-Inhalts-Utilities ── */
+.card__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-bottom: var(--space-3);
+  margin-bottom: var(--space-3);
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.card__title {
+  font-size: var(--type-card-title);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+  text-wrap: balance;
+}
+
+.card__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+}

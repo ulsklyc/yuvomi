@@ -8,8 +8,9 @@
  *     a dependency the frontend never imports does not ship, and the helpers
  *     the toolchain injects (Vite's preload helper, Rolldown's runtime, Oxc's
  *     lowering helpers) ship although no package.json names them;
- *   - the hand copies under public/vendor/ (copied, not bundled; E12), with
- *     their README and LICENSE files.
+ *   - the npm packages whose files the build copies as they are (PACKAGE_COPIES
+ *     in build/static-files.ts), with every license file among those files;
+ *   - the hand copies under public/vendor/, with their README and LICENSE files.
  *   Deterministic: sorted, no dates, no absolute paths.
  * Run: node scripts/build-third-party-notices.mjs [distDir]  (the build calls
  *      it through a Vite plugin; standalone it reads <distDir>/.vite/modules.json)
@@ -18,6 +19,7 @@
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { PACKAGE_COPIES } from './build/static-files.ts';
 
 const REPO = fileURLToPath(new URL('..', import.meta.url));
 
@@ -91,6 +93,11 @@ function licenseField(repoRoot, name) {
   return typeof license === 'string' ? license : null;
 }
 
+/** The npm packages the build copies files from, sorted. */
+export function copiedPackages() {
+  return [...new Set(PACKAGE_COPIES.map((c) => c.pkg))].sort();
+}
+
 const RULE = '='.repeat(78);
 
 /**
@@ -102,7 +109,8 @@ export function buildNotices({ rendered, repoRoot = REPO }) {
     'Yuvomi - third-party notices',
     '',
     'Foreign code shipped to the browser with this build: npm packages bundled by',
-    'Vite (from the module graph of the build) and the hand copies under vendor/.',
+    'Vite (from the module graph of the build), files copied from npm packages, and',
+    'the hand copies under vendor/.',
     'Yuvomi itself is MIT licensed (LICENSE).',
     '',
   ];
@@ -119,6 +127,20 @@ export function buildNotices({ rendered, repoRoot = REPO }) {
     out.push(`${pkg.name} ${pkg.version} - ${field}${pkg.injected ? ' (runtime helper injected by the toolchain)' : ''}`);
     const text = licenseText(repoRoot, pkg.name);
     out.push('', text ?? '(no license file in the package)', '');
+  }
+  out.push(RULE, 'FILES COPIED FROM NPM PACKAGES (as they are, not bundled)', RULE, '');
+  for (const name of copiedPackages()) {
+    const copies = PACKAGE_COPIES.filter((c) => c.pkg === name);
+    const { version } = JSON.parse(readFileSync(path.join(repoRoot, 'node_modules', name, 'package.json'), 'utf8'));
+    out.push(`${name} ${version} - ${licenseField(repoRoot, name) ?? 'see license text'}`, ...copies.map((c) => `  ${c.from} -> /${c.to}`));
+    out.push('', licenseText(repoRoot, name) ?? '(no license file in the package)', '');
+    // Files with a license of their own (the standard fonts of pdf.js) bring it along.
+    for (const dir of copies.filter((c) => c.from.endsWith('/'))) {
+      const source = path.join(repoRoot, 'node_modules', name, dir.from);
+      for (const lic of readdirSync(source).filter((f) => /^licen[cs]e/i.test(f)).sort()) {
+        out.push(`--- ${dir.to}${lic}`, '', readFileSync(path.join(source, lic), 'utf8').trim(), '');
+      }
+    }
   }
   out.push(RULE, 'HAND COPIES UNDER vendor/ (copied as they are, see each README)', RULE, '');
   const vendorDir = path.join(repoRoot, 'public', 'vendor');

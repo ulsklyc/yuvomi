@@ -7,7 +7,7 @@ import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { AVATAR_FALLBACK_COLOR } from '/utils/color.ts';
-import { personChipsHtml } from '/utils/filter-sheet.js';
+import { personChipsHtml } from '/utils/filter-sheet.ts';
 import { noteMatchesCategories, occupiedNoteCategoryIds } from '/utils/note-category-filter.ts';
 import { state, notesHooks } from '../state.ts';
 import { categoryScopeLabel, hostedHere } from '../common.ts';

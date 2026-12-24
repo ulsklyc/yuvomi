@@ -7,7 +7,7 @@ import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
 import { foreign, fieldDefault } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
-import { shiftTypeLabel } from '/utils/shift-label.js';
+import { shiftTypeLabel } from '/utils/shift-label.ts';
 import { todayKey } from '/shared/date.ts';
 import { emptyStateHTML, loadErrorHTML } from '/utils/empty-state.ts';
 import { STATISTICS_RANGES, scheduleMod, scheduleHooks } from '../state.ts';

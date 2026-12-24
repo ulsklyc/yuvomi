@@ -384,7 +384,7 @@ test('die Zeilen-Meta: Ablauf vorn, ganze Eintraege fallen statt in sich umzubre
     const first = /** @type {FakeEl} */ (meta.children[0]);
     assert.equal(first.classList.contains('doc-badge'), true, `der Ablauf steht als ERSTES (${first.className}): rechts faellt er bei 375px aus der einzeiligen Meta`);
     assert.equal(meta.querySelectorAll('.doc-badge--expiring').length, 1, 'genau einmal');
-    for (const env of [PHONE, DESKTOP]) {
+    for (const env of [{ ...PHONE, containers: { 'list-rows': 358 } }, { ...DESKTOP, containers: { 'list-rows': 740 } }]) {
       const at = { env };
       assert.deepEqual(['flex-wrap', 'overflow', 'height'].map((prop) => css.value(meta, prop, at)), ['wrap', 'hidden', 'calc(1lh + 2px)'],
         'eine Zeile hoch, der Umbruch landet unsichtbar in Zeile zwei');
@@ -458,7 +458,8 @@ test('die Karte: Blatt ganz in fester Mulde, Titel zweizeilig, Meta einzeilig, B
   await inGrid({ documents: [...DOCS, PAPERLESS], options: { dms_accounts: [{ id: 3, name: 'Paperless', provider: 'paperless' }] } }, async (page) => {
     const card = /** @type {FakeEl} */ (page.container.querySelector('.document-card[data-id="7"]'));
     const media = /** @type {FakeEl} */ (card.querySelector('.document-card__media'));
-    const at = { env: DESKTOP };
+    // Bei 1280px stehen zwei Karten zu 362px nebeneinander, am Telefon zwei zu rund 170px.
+    const at = { env: { ...DESKTOP, containers: { 'document-card': 362 } } };
     assert.deepEqual(['aspect-ratio', 'padding-top', 'background-color', 'border-radius'].map((prop) => css.value(media, prop, at)),
       ['4 / 3', token('--space-3'), token('--color-fill-well'), token('--radius-sm')], 'feste Form: ein spaet ankommendes Bild schiebt nichts');
     // Der Paperless-Pfad: das Vorschaubild kommt vom Server und oeffnet die Vorschau.
@@ -477,6 +478,7 @@ test('die Karte: Blatt ganz in fester Mulde, Titel zweizeilig, Meta einzeilig, B
     assert.equal(css.value(sheetOf(true), 'animation', motion('reduce')), null, 'nicht bei reduzierter Bewegung');
     const title = /** @type {FakeEl} */ (card.querySelector('.document-card__title'));
     assert.deepEqual([title.textContent, title.getAttribute('title'), css.value(title, '-webkit-line-clamp', at)], ['Kontoauszug', 'Kontoauszug', '2']);
+    assert.equal(css.value(title, '-webkit-line-clamp', { env: { ...PHONE, containers: { 'document-card': 170 } } }), '3', 'die schmale Karte gibt dem Titel eine dritte Zeile');
     const meta = /** @type {FakeEl} */ (card.querySelector('.document-card__meta'));
     assert.deepEqual(['flex-wrap', 'overflow', 'height'].map((prop) => css.value(meta, prop, at)), ['wrap', 'hidden', 'calc(1lh + 2px)'], 'die Einzeilen-Mechanik der Zeile');
     assert.equal(card.querySelector('.document-card__description')?.textContent, 'Maerz');
@@ -735,6 +737,26 @@ test('Selbstprobe: die Kaskade liest Pseudoklassen mit zweifach geschachtelten K
   assert.equal(probe.value(t, 'display', { env: DESKTOP, state: hasState() }), 'none');
   /** @type {FakeEl} */ (t.querySelector('b')).classList.remove('b');
   assert.equal(stylesheet('probe.css', '.t { display: flex } .t:not(:has(.a:not(.b))) { display: none }').value(t, 'display', { env: DESKTOP, state: hasState() }), 'flex');
+});
+
+test('Selbstprobe: haengt der gefragte Wert an einem Container, den der Aufrufer nicht nennt, wirft die Kaskade', () => {
+  const root = parseHtml('<div class="t"></div>');
+  const t = /** @type {FakeEl} */ (root.querySelector('.t'));
+  const probe = stylesheet('probe.css', `.t { display: flex; width: 1px; height: 1px; --gap: 1px; gap: var(--gap) }
+    @container budget-page (min-width: 40rem) { .t { width: 2px; --gap: 2px } .t:hover { height: 2px } }
+    @container (min-width: 40rem) { .t { padding-left: 2px } }
+    @media print { @container budget-page (min-width: 40rem) { .t { display: none } } }
+    .t.t { height: 3px }`);
+  assert.throws(() => probe.value(t, 'width', { env: DESKTOP }), /width haengt an "@container budget-page/);
+  assert.throws(() => probe.value(t, 'gap', { env: DESKTOP }), /--gap haengt an/, 'auch ueber var()');
+  assert.throws(() => probe.value(t, 'padding-left', { env: DESKTOP }), /padding-left haengt an "@container \(min-width/, 'der namenlose Container');
+  assert.throws(() => probe.value(t, 'width', { env: { ...DESKTOP, containers: { andere: 900 } } }), /haengt an/, 'ein anderer Container ist keine Antwort');
+  // Mit einer Antwort rechnet sie, und `null` heisst: diesen Container gibt es hier nicht.
+  const width = (/** @type {number | null} */ w) => probe.value(t, 'width', { env: { ...DESKTOP, containers: { 'budget-page': w } } });
+  assert.deepEqual([width(700), width(600), width(null)], ['2px', '1px', '1px']);
+  // Was nicht daran haengt, bleibt ohne Antwort abfragbar.
+  assert.equal(probe.value(t, 'display', { env: DESKTOP }), 'flex', 'eine andere Bedingung derselben Regel gilt schon nicht');
+  assert.equal(probe.value(t, 'height', { env: DESKTOP }), '3px', 'die Regel unterlaege ohnehin');
 });
 
 test('Zaehler folgen EINEM Rezept, und eine Ansicht ohne Dokument traegt keine Facetten-Moebel', async () => {

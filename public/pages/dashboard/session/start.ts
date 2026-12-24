@@ -3,7 +3,7 @@ import { STOP } from './types.ts';
 import type { ConfirmModal, MountFirstSteps, OverviewSession } from './types.ts';
 import { overviewState } from '../state.ts';
 import { createPageController } from '/utils/page-lifecycle.ts';
-import { isWallActive, syncWallMode } from '/utils/wall-mode.js';
+import { isWallActive, syncWallMode } from '/utils/wall-mode.ts';
 import { overviewMemoKey, overviewSignature, staleOnReturn, usableOverviewMemo, watchOverviewWrites } from '../overview-memo.ts';
 import { todayKey as householdToday } from '/shared/date.ts';
 import { headHint, layoutHintQuery, rememberLayoutHint } from '/utils/dashboard-layout-hint.ts';
@@ -15,13 +15,13 @@ import { releaseWallMarker, renderWallSurface, wireWallExit } from '../wall/surf
 import { renderDashboardSkeleton } from '../layout.ts';
 import { initFab, renderFab, wireNewMenu } from '../fab.ts';
 import { childDefaultFor, createPendingIcons, measurePhoneProgram } from '../today/program.ts';
-import { mountZonePrompt } from '/utils/household-zone-hint.js';
+import { mountZonePrompt } from '/utils/household-zone-hint.ts';
 import { api } from '/api.js';
-import { errorSentence } from '/utils/friendly-error.js';
-import { mountFirstSteps, startFirstSteps } from '/utils/first-steps.js';
-import { wireWallTimer } from '/components/wall-timer.js';
+import { errorSentence } from '/utils/friendly-error.ts';
+import { mountFirstSteps, startFirstSteps } from '/utils/first-steps.ts';
+import { wireWallTimer } from '/components/wall-timer.ts';
 import { announceDashboard } from '../rebuild.ts';
-import { buildDefaultWidgetConfig, normalizeDashboardConfigWithExtensions } from '/utils/extension-widgets.js';
+import { buildDefaultWidgetConfig, normalizeDashboardConfigWithExtensions } from '/utils/extension-widgets.ts';
 import { dashboardQuery, dashboardQueryFiltersCounts, dashboardRequest } from '/utils/dashboard-widgets.ts';
 import { loadPendingReminders, todayFingerprint } from './helpers.ts';
 import { MEAL_ORDER, greeting, greetingPeriod, mastheadDateLabel, normalizeVisibleMealTypes } from '../format.ts';
@@ -32,10 +32,10 @@ import { confirmModal } from '/components/modal.js';
 import { customizeHasChanges, customizeLeaveAllowed } from '../customize/overview.ts';
 import { setLeaveGuard } from '/utils/leave-guard.ts';
 import { createWallFit } from '../wall/program.ts';
-import { findPageFab } from '/utils/fab.js';
+import { findPageFab } from '/utils/fab.ts';
 import { primeModuleCountsFrom } from '/shell/modules.ts';
 import { navigate, replacePageFab, takeStartPreferences } from '/shell/navigation.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 import { WALL_HEAL_MS, startClockTicker, updateClockWidget } from '../clock.ts';
 import { updateTodayTimelineNow } from '../today/timeline.ts';
 import { maybeUpdateAutoLocation } from '../weather.ts';
@@ -60,7 +60,7 @@ export function phase1(ses: OverviewSession): typeof STOP | void {
   // Der Wand-Modus ist ein Zustand DIESER Seite, kein zweiter Ort: die Route,
   // die Daten, der stille Refresh und die Echo-Regel bleiben dieselben - nur
   // Massstab, Dichte und Bedienbarkeit aendern sich. Ob er laeuft, hat der
-  // Router bereits an der Wurzel vermerkt (utils/wall-mode.js).
+  // Router bereits an der Wurzel vermerkt (utils/wall-mode.ts).
   ses.wallMode = isWallActive();
 
   // Ein frischer Stand von eben zeichnet sofort (`_overviewMemo`, oben) - dann
@@ -98,7 +98,7 @@ export function phase1(ses: OverviewSession): typeof STOP | void {
   // Der Zonen-Hinweis fuer Bestandshaushalte (#1607): ein Admin, dessen Browser
   // in einer anderen Zone steht, als der Haushalt ohne eigene Einstellung
   // rechnet, wird hier einmal gefragt. HIER und nicht nach den Daten: der Stand
-  // dazu liegt seit dem Anmelden vor (router.js), die Zeile steht also schon
+  // dazu liegt seit dem Anmelden vor (shell/router/session-sync.ts), die Zeile steht also schon
   // neben dem Skelett. Sie haengt neben `.dashboard-shell`, nicht darin - die
   // Shell wird mit den Daten neu gefuellt.
   mountZonePrompt(ses.container.querySelector('.dashboard'), {
@@ -109,7 +109,7 @@ export function phase1(ses: OverviewSession): typeof STOP | void {
   });
   // ERSTE SCHRITTE (R23 D14): nach dem Rundgang drei Wege - Familie, Module,
   // Region - an derselben Stelle wie der Zonen-Hinweis, vom ersten Bild an
-  // (utils/first-steps.js). Den Haken der Mitglieder setzt das Laden.
+  // (utils/first-steps.ts). Den Haken der Mitglieder setzt das Laden.
   ses.mountSteps = () => (mountFirstSteps as MountFirstSteps)(ses.container.querySelector('.dashboard'), {
     user: ses.user, t, wall: ses.wallMode,
     before: ses.container.querySelector('#dashboard-shell'),
@@ -219,7 +219,7 @@ export async function phase2(ses: OverviewSession): Promise<typeof STOP | void> 
         api.get(ses.overviewRequest(layoutHintQuery('/dashboard'))),
         api.get(`/weather?lang=${encodeURIComponent(getLocale())}`).catch(() => ({ data: null })),
         // Beim Start hat der Router dieselbe Antwort schon unterwegs und reicht
-        // sie herein (utils/start-handoff.js) - sonst zwei `/preferences` je
+        // sie herein (utils/start-handoff.ts) - sonst zwei `/preferences` je
         // Kaltstart. Danach gibt es nichts mehr abzuholen, und die Seite fragt selbst.
         (takeStartPreferences() ?? api.get('/preferences')).catch(() => ({ data: {} })),
         loadPendingReminders(ses.overviewRequest),
@@ -599,7 +599,7 @@ export function phase4(ses: OverviewSession): typeof STOP | void {
   // Schluessel bleibt eine ZUSAETZLICHE Bedingung statt zu entfallen: er ist
   // der Weg, mit dem Test-Faelle (document-guards-harness.js) den Dialog
   // gezielt unterdruecken, ohne einen Testnutzer am Server zu markieren.
-  // Aus der Hilfe gewuenscht (router.js, "Rundgang ansehen", R23 S10): einmal,
+  // Aus der Hilfe gewuenscht (shell/router/shortcuts.ts, "Rundgang ansehen", R23 S10): einmal,
   // unabhaengig vom Merker am Konto.
   ses.replayTour = false;
   try { ses.replayTour = sessionStorage.getItem('yuvomi-replay-tour') === '1'; sessionStorage.removeItem('yuvomi-replay-tour'); } catch { /* ohne Speicher kein Rundgang */ }

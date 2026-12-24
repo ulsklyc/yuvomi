@@ -5,10 +5,10 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { mountedMarkup } from './lit-markup.js';
+import { routerSource } from './page-files.js';
 
-const ext = await import('../public/utils/extension-widgets.js');
+const ext = await import('../public/utils/extension-widgets.ts');
 
 const savedExtWidget = {
   id: 'akahu:balance',
@@ -100,7 +100,7 @@ test('selectThirdPartyModuleList keeps previous when a successful body is not an
 });
 
 test('syncThirdPartyModules uses selectThirdPartyModuleList instead of clearing on error', () => {
-  const raw = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
+  const raw = routerSource();
   const start = raw.indexOf('async function syncThirdPartyModules');
   const end = raw.indexOf('function moduleSnapshot', start);
   assert.ok(start >= 0 && end > start, 'syncThirdPartyModules must precede moduleSnapshot');

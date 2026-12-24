@@ -4,7 +4,7 @@
  */
 
 import { todayKey } from '/shared/date.ts';
-import { PHASE } from '/shared/health-cycle.js';
+import { PHASE } from '/shared/health-cycle/vocabulary.ts';
 import type { CycleState, HealthMember } from '../types.ts';
 
 // ========================================================
@@ -14,7 +14,7 @@ import type { CycleState, HealthMember } from '../types.ts';
 // Ein Personen-gescopter Tab wie Vitalwerte/Aktivität: Personen-Umschalter,
 // Hero-„Zyklus-Ring" (SVG), Vorhersage-Statistik, Schnellerfassung, Monatskalender
 // und Perioden-Verlauf. Vorhersagen (nächste Periode, Eisprung, fruchtbares
-// Fenster) sind rein clientseitig (health-cycle.js). Zyklusdaten sind sensibel →
+// Fenster) sind rein clientseitig (health-cycle/). Zyklusdaten sind sensibel →
 // Default-Sichtbarkeit privat; Fremd-Person-Ansicht ist read-only.
 
 export const cycle: CycleState = {
@@ -76,7 +76,7 @@ export interface CycleSettingsValues {
   eligible_partners?: HealthMember[];
 }
 
-/** Was cycleStats() antwortet (health-cycle.js). */
+/** Was cycleStats() antwortet (health-cycle/). */
 export interface CycleStatsValues {
   count: number;
   avgCycle: number;
@@ -127,14 +127,14 @@ export interface CyclePrediction {
   nextStartRange: { min: string; max: string } | null;
 }
 
-/** Das PMS-Fenster aus pmsWindow() (health-cycle.js). */
+/** Das PMS-Fenster aus pmsWindow() (health-cycle/). */
 export interface CyclePmsWindow {
   start: string;
   end: string;
   symptomKeys?: string[];
 }
 
-/** Eine Tageszelle aus buildCycleCalendar() (health-cycle.js). */
+/** Eine Tageszelle aus buildCycleCalendar() (health-cycle/). */
 export interface CycleCalendarCell {
   dateKey: string;
   day: number;
