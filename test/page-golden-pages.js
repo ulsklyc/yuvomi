@@ -86,7 +86,7 @@ async function loadPages() {
 
 /**
  * Every `navModule` names a page with a file here. A typo would not fail on its own:
- * public/permissions.js answers an unknown module with `write` (fail-open, as the
+ * public/permissions.ts answers an unknown module with `write` (fail-open, as the
  * router), and the read-only states of that page would draw without
  * `html[data-module-readonly]`.
  * @param {Array<{ name: string, spec: PageSpec }>} pages

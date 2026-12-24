@@ -1,5 +1,5 @@
 /**
- * Tests: Reminder-Offset-Roundtrip (public/utils/reminder-offset.js)
+ * Tests: Reminder-Offset-Roundtrip (public/utils/reminder-offset.ts)
  * Fokus: Issue #354 — beim Speichern wird remind_at via toISOString() als UTC
  *        abgelegt; beim Wiederöffnen muss derselbe Versatz herauskommen, auch
  *        in einer Nicht-UTC-Zeitzone. Vorher wurde remind_at als Lokalzeit
@@ -14,7 +14,7 @@ process.env.TZ = 'Asia/Yekaterinburg'; // UTC+5, fester DST-freier Offset
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-const { parseOffsetMsFromReminder, resolveReminderPreset, remindAtFromPreset } = await import('../public/utils/reminder-offset.js');
+const { parseOffsetMsFromReminder, resolveReminderPreset, remindAtFromPreset } = await import('../public/utils/reminder-offset.ts');
 
 // Bildet die Speicherlogik aus tasks.js nach: remind_at = (due - offset) als UTC.
 function saveReminder(task, offsetMs) {

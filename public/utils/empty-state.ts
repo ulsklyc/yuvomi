@@ -33,7 +33,7 @@ import { esc } from '/utils/html.ts';
 // Nur fuer `mountLoadError` (Critique R19): der Satz zur Ursache und das Wort
 // fuer die Details. Der Rest des Renderers bleibt i18n-frei, siehe oben.
 import { t } from '/i18n.js';
-import { loadErrorSentence } from '/utils/friendly-error.js';
+import { loadErrorSentence } from '/utils/friendly-error.ts';
 
 type EmptyStateTone = string;
 
@@ -154,7 +154,7 @@ export function emptyStateEl({
   ].join(' ');
   if (spec.role) box.setAttribute('role', spec.role);
   // NICHT UNTER DER SEITENBLENDE (Critique 2026-10-16, A5) - dieselbe Regel wie
-  // `stagger` (utils/ux.js). Entsteht der Leerzustand, waehrend der Router die
+  // `stagger` (utils/stagger.ts). Entsteht der Leerzustand, waehrend der Router die
   // Seite ueberblendet (`html.page-swapping`), IST die Blende sein Einblenden;
   // `empty-state-in` lief sonst zusaetzlich darin (Aufgaben-Detailspalte: zwei
   // Blenden und 6px Versatz uebereinander). Inline und nur am Namen: der

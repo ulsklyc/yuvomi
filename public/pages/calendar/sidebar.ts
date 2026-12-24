@@ -6,12 +6,12 @@
 import { api } from '/api.js';
 import { t, getLocale, formatMonthYear } from '/i18n.js';
 import { esc } from '/utils/html.ts';
-import { swapPeriod } from '/utils/period-stepper.js';
+import { swapPeriod } from '/utils/period-stepper.ts';
 import { weekdayOrder } from '/shared/date.ts';
 import { localizeBirthdayEvent } from '/utils/birthday-event.ts';
 import { dayHeading } from '/utils/day-label.ts';
 import { emptyStateHTML } from '/utils/empty-state.ts';
-import { loadErrorSentence } from '/utils/friendly-error.js';
+import { loadErrorSentence } from '/utils/friendly-error.ts';
 import { calHooks, calState, state } from './state.ts';
 import type { CalendarEvent } from './state.ts';
 import { eventSurfaceStyle } from './colors.ts';

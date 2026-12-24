@@ -12,7 +12,7 @@ const { baseUrl: BASE } = await startTestServer({
   env: { SESSION_SECRET: 'test-split-settlement-income-secret-32c', RATE_LIMIT_MAX_ATTEMPTS: '100' },
 });
 const db = (await import('../server/db.js')).get();
-const { default: m0296 } = await import('../server/migrations/0296.ts');
+const { default: m0301 } = await import('../server/migrations/0301.ts');
 
 /** @param {string} username @param {string} password */
 async function login(username, password) {
@@ -366,9 +366,9 @@ test('deleting the linked budget entry manually clears the link cleanly', async 
   assert.equal((await ALICE.call('POST', `/split-expenses/groups/${GROUP}/settlements/${s.id}/reverse`, { remove_budget_income: true })).status, 200);
 });
 
-test('migration 0296 is idempotent', () => {
-  assert.doesNotThrow(() => m0296.up(db));
-  assert.doesNotThrow(() => m0296.up(db));
+test('migration 0301 is idempotent', () => {
+  assert.doesNotThrow(() => m0301.up(db));
+  assert.doesNotThrow(() => m0301.up(db));
   const cols = db.prepare('PRAGMA table_info(settlements)').all().map((/** @type {any} */ c) => c.name);
   assert.ok(cols.includes('budget_entry_id'));
   assert.ok(cols.includes('budget_entry_snapshot'));

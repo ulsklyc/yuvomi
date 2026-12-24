@@ -3,7 +3,7 @@
  * Purpose: The built-in module list, the navigation sections and the ordering rules for the
  *          sidebar, the tab bar and the settings sheets. Moved out of settings because the router
  *          builds the sidebar and tab bar order from it; it sits next to public/shell/modules.ts.
- *          Used by router.js, the settings sheets and settings/registry.ts.
+ *          Used by shell/router/, the settings sheets and settings/registry.ts.
  * Dependencies: none.
  */
 export const KITCHEN_CHILD_IDS: readonly string[] = Object.freeze(['meals', 'recipes', 'shopping', 'pantry']);

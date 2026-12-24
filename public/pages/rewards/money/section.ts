@@ -6,7 +6,7 @@
 import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { foreign, type Markup } from '/utils/lit-draw.ts';
-import { rowMenuHtml } from '/utils/row-action.js';
+import { rowMenuHtml } from '/utils/row-action.ts';
 import { state } from '../state.ts';
 import { isAdmin, readOnly, avatar } from '../common.ts';
 import { fmtMoney, moneyAccounts, moneyAccount, moneyPlanLine, moneyCandidates } from './format.ts';

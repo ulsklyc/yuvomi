@@ -54,14 +54,14 @@ export async function overviewFetches({ wall }) {
 const DUE = { data: [{ id: 5, entity_type: 'task', entity_id: 9, entity_title: 'Steuer abgeben', remind_at: '2026-10-08T09:00:00Z' }] };
 
 /**
- * Die Glocke der Shell (public/reminders.js) und die Uebersicht nacheinander:
+ * Die Glocke der Shell (public/reminders.ts) und die Uebersicht nacheinander:
  * die Glocke startet vor der ersten Zeichnung, fragt nach einer eigenen
  * Aenderung frisch (`refresh`), die Erinnerung wird im Toast weggeklickt, dann
  * wird gezeichnet, im Teilfenster noch einmal, und nach dem Abmelden (`stop`).
  * Geliefert wird je Schritt, wie oft /reminders/pending hinausging.
  */
 export async function bellAndOverview() {
-  const bell = await import('../public/reminders.js');
+  const bell = await import('../public/reminders.ts');
   const { forgetPendingReminders } = await import('../public/utils/dashboard-widgets.ts');
   forgetPendingReminders();
   /** @param {(() => void) | null} [before] */

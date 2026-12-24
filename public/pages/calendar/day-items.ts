@@ -143,7 +143,7 @@ export function dayGroupIsEmpty({ events, tasks, holidays, schedule, waste }: Om
  * unkodiert, und die id ist eine Zahl. Haushaltshilfe-Besuche bekommen keine
  * - sie oeffnen ihr eigenes Modul, eine Vorwahl darf dorthin nicht fuehren.
  */
-/** Die gewaehlte Zeile der Agenda neben der Detailspalte (utils/master-detail.js). */
+/** Die gewaehlte Zeile der Agenda neben der Detailspalte (utils/master-detail.ts). */
 export const AGENDA_SELECTED_ROW = '[data-md-id][aria-current="true"], [data-md-id] [aria-current="true"]';
 
 export function agendaMdId(ev: CalendarEvent, day: string): string | null {

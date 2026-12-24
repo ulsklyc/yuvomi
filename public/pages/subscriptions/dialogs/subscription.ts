@@ -15,8 +15,8 @@ import { amountFieldHtml, setAmountCurrency } from '/utils/amount-field.ts';
 import { mediaPickerBadgeHtml } from '/utils/media-picker.ts';
 import { toggleRowHtml, formSwitchRowHtml } from '/components/toggle-row.ts';
 import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.ts';
-import { intervalSentenceHtml } from '/utils/interval-sentence.js';
-import { showToast } from '/utils/toast-show.js';
+import { intervalSentenceHtml } from '/utils/interval-sentence.ts';
+import { showToast } from '/utils/toast-show.ts';
 import { state } from '../state.ts';
 import { SUBSCRIPTION_COLOR_DEFAULT, dialogBody, readOnly } from '../common.ts';
 import { DEFAULT_REMINDER_DAYS, isCompleted } from '../dates.ts';
@@ -117,7 +117,7 @@ function subscriptionFormMarkup(subscription: Subscription | null, { edit, formC
           </div>
           ${/* DER ZYKLUS IST EIN SATZ (Critique R24 G4-Budget-P3-3): "Alle [1] [Monat]"
                statt "Abrechnungszyklus" als Suchfeld und daneben "Alle" ueber einer
-               nackten 1 (utils/interval-sentence.js). Die Woerter der Wahl folgen der
+               nackten 1 (utils/interval-sentence.ts). Die Woerter der Wahl folgen der
                Zahl und kommen aus dem Satz der Einheit (S4, F1). */ nothing}
           <div class="form-group subscription-form__cycle">
             <span class="form-label" id="subscription-cycle-label">${t('subscriptions.billingCycleLabel')}</span>

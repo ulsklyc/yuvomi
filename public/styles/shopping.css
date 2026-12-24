@@ -765,7 +765,7 @@
  * beim Scrollen die Spalte; deshalb gilt diese Regel auch ab 60rem. Die Zeile
  * ist selbst `overflow: hidden` (Wischbuehne). */
 /* Dieselbe Content-Box traegt der Platzhalter einer Zeile, die beim ersten
- * Aufbau erst nach dem Bild kommt (Critique R22-F, F2.1; utils/row-fill.js,
+ * Aufbau erst nach dem Bild kommt (Critique R22-F, F2.1; utils/row-fill.ts,
  * list-row.css) - ohne @supports, er gilt in jedem Browser. */
 .shopping-page .items-lanes > .list-group .row-carrier {
   --row-pending-size: 48px;
@@ -955,7 +955,7 @@
 }
 
 /* KEINE ANIMATION AN `--checked` (R18). Die Quittung des Hakens startet der
- * Handler (`acknowledgeCheck`, utils/ux.js): an der Zustandsklasse lief sie bei
+ * Handler (`acknowledgeCheck`, utils/tactile.ts): an der Zustandsklasse lief sie bei
  * jedem Neuzeichnen auf jeder laengst abgehakten Zeile - beim Anlegen, Loeschen
  * und Aufklappen einer Gruppe. Guard: test:motion. */
 
@@ -1242,7 +1242,9 @@
   align-items: center;
   justify-content: center;
   flex-wrap: wrap;
-  gap: var(--space-2);
+  /* Die Paare trennt allein der Abstand, das Vierfache dessen zwischen Name und
+   * Wert: ein Trennpunkt blieb beim Umbruch am Zeilenrand stehen (#3277). */
+  gap: var(--space-2) var(--space-4);
   width: 100%;
   margin-block: var(--space-4) var(--space-2);
   padding: var(--space-2) var(--space-3);
@@ -1269,7 +1271,6 @@
 /* Strukturtrenner wie `.contact-item__meta-sep`: eine Stufe leiser ueber die
  * Token-Rolle, nie ueber `opacity` - die Deckung multipliziert den Kontrast
  * herunter (DESIGN.md, Zuruecknahme-Regel). */
-.shopping-price-summary__dot,
 .shopping-item__dot {
   color: var(--color-text-tertiary);
   user-select: none;
