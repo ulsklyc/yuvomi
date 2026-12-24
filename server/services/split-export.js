@@ -23,10 +23,10 @@ import { householdTimeZone, utcToWall } from '../utils/timezone.js';
  */
 export function groupExportData(database, group, { memberOrder, guestViewer, recurringSplit }) {
   const zone = householdTimeZone(database);
-  const all = (sql) => database.prepare(sql).all(group.id);
+  const all = (/** @type {any} */ sql) => database.prepare(sql).all(group.id);
 
-  const categoryNames = new Map(database.prepare('SELECT key, name FROM budget_categories').all().map((c) => [c.key, c.name]));
-  const categoryName = (key) => (key ? (guestViewer ? key : categoryNames.get(key) ?? key) : null);
+  const categoryNames = new Map(database.prepare('SELECT key, name FROM budget_categories').all().map((/** @type {any} */ c) => [c.key, c.name]));
+  const categoryName = (/** @type {any} */ key) => (key ? (guestViewer ? key : categoryNames.get(key) ?? key) : null);
 
   const splits = new Map();
   for (const row of all(`
@@ -41,10 +41,10 @@ export function groupExportData(database, group, { memberOrder, guestViewer, rec
     splits.get(row.expense_id).push(row);
   }
 
-  const expenses = all("SELECT * FROM expenses WHERE group_id = ? AND status = 'active' ORDER BY expense_date, id").map((e) => {
+  const expenses = all("SELECT * FROM expenses WHERE group_id = ? AND status = 'active' ORDER BY expense_date, id").map((/** @type {any} */ e) => {
     const rows = splits.get(e.id) || [];
     // An unusable stored amount counts for nobody, as in the balances (usableBookingSql).
-    const counted = rows.every((s) => Number.isInteger(s.amount_minor));
+    const counted = rows.every((/** @type {any} */ s) => Number.isInteger(s.amount_minor));
     return {
       id: e.id,
       date: e.expense_date,
@@ -61,7 +61,7 @@ export function groupExportData(database, group, { memberOrder, guestViewer, rec
       payer_id: e.payer_id,
       recurring_id: e.recurring_rule_id,
       counted,
-      shares: rows.map((s) => ({ user_id: s.user_id, amount: minorToDecimal(storedMinor(s.amount_minor), s.currency) })),
+      shares: rows.map((/** @type {any} */ s) => ({ user_id: s.user_id, amount: minorToDecimal(storedMinor(s.amount_minor), s.currency) })),
     };
   });
 
@@ -72,7 +72,7 @@ export function groupExportData(database, group, { memberOrder, guestViewer, rec
     FROM settlements s
     WHERE s.group_id = ?
     ORDER BY s.created_at, s.id
-  `).map((s) => ({
+  `).map((/** @type {any} */ s) => ({
     id: s.id,
     date: utcToWall(s.created_at, zone)?.date ?? String(s.created_at).slice(0, 10),
     created_at: s.created_at,
@@ -84,7 +84,7 @@ export function groupExportData(database, group, { memberOrder, guestViewer, rec
     reversed_at: s.reversed_at,
   }));
 
-  const recurring = all('SELECT * FROM recurring_expenses WHERE group_id = ? ORDER BY id').map((r) => {
+  const recurring = all('SELECT * FROM recurring_expenses WHERE group_id = ? ORDER BY id').map((/** @type {any} */ r) => {
     const input = recurringSplit(r);
     return {
       id: r.id,
@@ -120,11 +120,11 @@ export function groupExportData(database, group, { memberOrder, guestViewer, rec
 
   // Everyone who is a member or appears in a record: a former member keeps a column.
   const ids = new Set();
-  const members = new Map(all('SELECT user_id, role FROM expense_group_members WHERE group_id = ?').map((m) => [m.user_id, m.role]));
+  const members = new Map(all('SELECT user_id, role FROM expense_group_members WHERE group_id = ?').map((/** @type {any} */ m) => [m.user_id, m.role]));
   for (const id of members.keys()) ids.add(id);
-  for (const e of expenses) { ids.add(e.payer_id); e.shares.forEach((s) => ids.add(s.user_id)); }
+  for (const e of expenses) { ids.add(e.payer_id); e.shares.forEach((/** @type {any} */ s) => ids.add(s.user_id)); }
   for (const s of settlements) { ids.add(s.payer_id); ids.add(s.payee_id); }
-  for (const r of recurring) { ids.add(r.payer_id); r.participants.forEach((id) => ids.add(Number(id))); }
+  for (const r of recurring) { ids.add(r.payer_id); r.participants.forEach((/** @type {any} */ id) => ids.add(Number(id))); }
   for (const changes of balanceChanges.values()) for (const id of changes.keys()) ids.add(id);
   // The names behind the ids of the records, not a list of household people.
   const participants = database.prepare(`
@@ -134,7 +134,7 @@ export function groupExportData(database, group, { memberOrder, guestViewer, rec
     LEFT JOIN split_expense_guest_users g ON g.user_id = u.id
     ORDER BY ${memberOrder}
   `).all(JSON.stringify([...ids]))
-    .map((u) => ({ id: u.id, name: u.name, guest: Boolean(u.guest), role: members.get(u.id) ?? null }));
+    .map((/** @type {any} */ u) => ({ id: u.id, name: u.name, guest: Boolean(u.guest), role: members.get(u.id) ?? null }));
 
   return {
     group: {
@@ -167,39 +167,39 @@ export function groupExportData(database, group, { memberOrder, guestViewer, rec
 export function groupExportCsv({ participants, expenses, settlements, balanceChanges }) {
   const count = new Map();
   for (const p of participants) count.set(p.name, (count.get(p.name) || 0) + 1);
-  const labels = new Map(participants.map((p) => [p.id, count.get(p.name) > 1 ? `${p.name} (#${p.id})` : p.name]));
+  const labels = new Map(participants.map((/** @type {any} */ p) => [p.id, count.get(p.name) > 1 ? `${p.name} (#${p.id})` : p.name]));
 
-  const money = (value) => `"${value ?? ''}"`;
+  const money = (/** @type {any} */ value) => `"${value ?? ''}"`;
   const header = [
     ...['Type', 'Date', 'Title', 'Notes', 'Category', 'Amount', 'Currency', 'Balance amount', 'Balance currency',
       'Paid by', 'Paid to', 'Split method', 'Status'],
-    ...participants.map((p) => `Share: ${labels.get(p.id)}`),
-    ...participants.map((p) => `Balance: ${labels.get(p.id)}`),
+    ...participants.map((/** @type {any} */ p) => `Share: ${labels.get(p.id)}`),
+    ...participants.map((/** @type {any} */ p) => `Balance: ${labels.get(p.id)}`),
   ].map(csvCell);
 
-  const balanceCells = (key) => participants.map((p) => money(balanceChanges.get(key)?.get(p.id)));
+  const balanceCells = (/** @type {any} */ key) => participants.map((/** @type {any} */ p) => money(balanceChanges.get(key)?.get(p.id)));
 
   const rows = [
-    ...expenses.map((e) => {
-      const shares = new Map(e.counted ? e.shares.map((s) => [s.user_id, s.amount]) : []);
+    ...expenses.map((/** @type {any} */ e) => {
+      const shares = new Map(e.counted ? e.shares.map((/** @type {any} */ s) => [s.user_id, s.amount]) : []);
       return {
         date: e.date,
         cells: [
           ...['Expense', e.date, e.title, e.notes, e.category_name].map(csvCell),
           money(e.amount), csvCell(e.currency), money(e.converted_amount), csvCell(e.converted_currency),
           ...[labels.get(e.payer_id), '', e.split_method, e.counted ? 'Booked' : 'Not counted'].map(csvCell),
-          ...participants.map((p) => money(shares.get(p.id))),
+          ...participants.map((/** @type {any} */ p) => money(shares.get(p.id))),
           ...balanceCells(`expense:${e.id}`),
         ],
       };
     }),
-    ...settlements.map((s) => ({
+    ...settlements.map((/** @type {any} */ s) => ({
       date: s.date,
       cells: [
         ...['Settlement', s.date, '', s.notes, ''].map(csvCell),
         money(s.amount), csvCell(s.currency), money(s.amount), csvCell(s.currency),
         ...[labels.get(s.payer_id), labels.get(s.payee_id), '', s.reversed_at ? 'Reversed' : 'Booked'].map(csvCell),
-        ...participants.map(() => money()),
+        ...participants.map(() => money(undefined)),
         ...balanceCells(`settlement:${s.id}`),
       ],
     })),
@@ -209,7 +209,7 @@ export function groupExportCsv({ participants, expenses, settlements, balanceCha
 }
 
 /** `split-<ascii name>-<id>.<ext>`: nothing of the group name reaches the header unfiltered. */
-export function groupExportFilename(group, extension) {
+export function groupExportFilename(/** @type {any} */ group, /** @type {any} */ extension) {
   const slug = String(group.name)
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')

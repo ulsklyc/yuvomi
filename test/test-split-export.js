@@ -11,6 +11,7 @@ process.env.DB_PATH = ':memory:';
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
+// @ts-expect-error express 5 ships no type declarations (TS7016)
 import express from 'express';
 
 const dbmod = await import('../server/db.js');
@@ -20,7 +21,7 @@ const { createErrorHandler } = await import('../server/middleware/error-handler.
 const { minorUnit } = await import('../server/services/split-expenses.js');
 const db = dbmod.get();
 
-function mkUser(username, displayName = username, role = 'member') {
+function mkUser(/** @type {any} */ username, displayName = username, role = 'member') {
   return Number(db.prepare(
     `INSERT INTO users (username, display_name, password_hash, role) VALUES (?, ?, 'x', ?)`,
   ).run(username, displayName, role).lastInsertRowid);
@@ -39,7 +40,7 @@ let actor = { id: OWNER, role: 'member' };
 const app = express();
 app.use(express.json());
 app.use(defaultEmptyBody);
-app.use((req, _res, next) => {
+app.use((/** @type {any} */ req, /** @type {any} */ _res, /** @type {any} */ next) => {
   req.authUserId = actor.id;
   req.authRole = actor.role;
   req.session = { userId: actor.id, role: actor.role };
@@ -53,7 +54,7 @@ const server = app.listen(0, '127.0.0.1');
 const base = await new Promise((r) => server.on('listening', () => r(`http://127.0.0.1:${server.address().port}/api/v1/split-expenses`)));
 test.after(() => server.close());
 
-async function call(method, path, { as = OWNER, role = 'member', body } = {}) {
+async function call(/** @type {any} */ method, /** @type {any} */ path, { as = OWNER, role = 'member', body } = /** @type {any} */ ({})) {
   actor = { id: as, role };
   const res = await fetch(`${base}${path}`, {
     method,
@@ -67,7 +68,7 @@ async function call(method, path, { as = OWNER, role = 'member', body } = {}) {
   return { status: res.status, headers: res.headers, bytes, text, body: json };
 }
 
-async function mkGroup(name, members = []) {
+async function mkGroup(/** @type {any} */ name, /** @type {number[]} */ members = []) {
   const res = await call('POST', '/groups', { body: { name, default_currency: 'EUR' } });
   assert.equal(res.status, 201, res.text);
   const id = res.body.data.id;
@@ -77,20 +78,21 @@ async function mkGroup(name, members = []) {
   return id;
 }
 
-async function mkExpense(group, body) {
+async function mkExpense(/** @type {any} */ group, /** @type {any} */ body) {
   const res = await call('POST', `/groups/${group}/expenses`, { body: { title: 'Item', currency: 'EUR', expense_date: '2026-03-01', ...body } });
   assert.equal(res.status, 201, res.text);
   return res.body.data.id;
 }
 
-async function mkSettlement(group, body) {
+async function mkSettlement(/** @type {any} */ group, /** @type {any} */ body) {
   const res = await call('POST', `/groups/${group}/settlements`, { body: { currency: 'EUR', ...body } });
   assert.equal(res.status, 201, res.text);
   return res.body.data.id;
 }
 
 /** RFC 4180 with a comma, as a spreadsheet reads it. */
-function parseCsv(text) {
+function parseCsv(/** @type {any} */ text) {
+  /** @type {string[][]} */
   const rows = [[]];
   let cell = '';
   let quoted = false;
@@ -100,15 +102,15 @@ function parseCsv(text) {
     if (quoted) {
       if (c === '"' && src[i + 1] === '"') { cell += '"'; i += 1; } else if (c === '"') quoted = false; else cell += c;
     } else if (c === '"') quoted = true;
-    else if (c === ',') { rows.at(-1).push(cell); cell = ''; }
-    else if (c === '\n') { rows.at(-1).push(cell); cell = ''; rows.push([]); }
+    else if (c === ',') { rows.at(-1)?.push(cell); cell = ''; }
+    else if (c === '\n') { rows.at(-1)?.push(cell); cell = ''; rows.push([]); }
     else cell += c;
   }
-  rows.at(-1).push(cell);
+  rows.at(-1)?.push(cell);
   return rows;
 }
 
-async function csvOf(group, opts) {
+async function csvOf(/** @type {any} */ group, opts = /** @type {any} */ (undefined)) {
   const res = await call('GET', `/groups/${group}/export?format=csv`, opts);
   assert.equal(res.status, 200, res.text);
   const [header, ...rows] = parseCsv(res.text);
@@ -116,12 +118,13 @@ async function csvOf(group, opts) {
   return { res, header, rows: rows.map((row) => Object.fromEntries(header.map((h, i) => [h, row[i]]))) };
 }
 
-const minor = (text, currency) => Math.round(Number(text || 0) * 10 ** minorUnit(currency));
+const minor = (/** @type {any} */ text, /** @type {any} */ currency) => Math.round(Number(text || 0) * 10 ** minorUnit(currency));
 
 /** Sum of every `<prefix><name>` column per person and currency, in minor units. */
-function columnSums({ header, rows }, prefix) {
+function columnSums(/** @type {any} */ { header, rows }, /** @type {any} */ prefix) {
+  /** @type {Record<string, number>} */
   const out = {};
-  for (const column of header.filter((h) => h.startsWith(prefix))) {
+  for (const column of header.filter((/** @type {any} */ h) => h.startsWith(prefix))) {
     for (const row of rows) {
       const currency = row['Balance currency'];
       const value = minor(row[column], currency);
@@ -134,10 +137,12 @@ function columnSums({ header, rows }, prefix) {
   return out;
 }
 
-async function shownByLabel(group, labels) {
+async function shownByLabel(/** @type {any} */ group, /** @type {any} */ labels) {
   const res = await call('GET', `/groups/${group}/balances`);
+  /** @type {Record<string, number>} */
   const balances = {};
   for (const row of res.body.data.balances) balances[`${labels.get(row.user_id)}|${row.currency}`] = row.net_minor;
+  /** @type {Record<string, number>} */
   const shares = {};
   for (const row of res.body.data.member_totals) {
     if (row.share_minor) shares[`${labels.get(row.user_id)}|${row.currency}`] = row.share_minor;
@@ -193,7 +198,7 @@ test('text is safe in a spreadsheet and survives the round trip', async () => {
   assert.equal(row.Notes, "'@SUM(A1), \"q\"\nline");
   assert.equal(row['Paid by'], "'=HYPERLINK(\"http://x\",\"y\")");
   assert.equal(row['Balance: Alex'], '-3.00', 'a negative number stays a number');
-  assert.match(file.res.headers.get('content-type'), /^text\/csv; charset=utf-8/);
+  assert.match(file.res.headers.get('content-type') ?? '', /^text\/csv; charset=utf-8/);
 });
 
 test('the file name is safe whatever the group is called', async () => {
@@ -228,10 +233,10 @@ test('the JSON carries group, participants, shares, settlements and recurring te
 
   const res = await call('GET', `/groups/${group}/export?format=json`);
   assert.equal(res.status, 200, res.text);
-  assert.match(res.headers.get('content-disposition'), /\.json"$/);
+  assert.match(res.headers.get('content-disposition') ?? '', /\.json"$/);
   const { data } = res.body;
   assert.equal(data.group.name, 'Flat');
-  assert.deepEqual(data.participants.map((p) => [p.id, p.name, p.guest]), [[OWNER, 'Alex', false], [GUEST, 'Gina Guest', true]]);
+  assert.deepEqual(data.participants.map((/** @type {any} */ p) => [p.id, p.name, p.guest]), [[OWNER, 'Alex', false], [GUEST, 'Gina Guest', true]]);
   assert.deepEqual(data.expenses[0].shares, [{ user_id: OWNER, amount: '5.01' }, { user_id: GUEST, amount: '5.00' }]);
   assert.equal(data.expenses[0].category_name, 'Housing / Home');
   assert.equal(data.settlements[0].notes, 'cash');
@@ -253,7 +258,7 @@ test('the export has the permission of reading the group', async () => {
   const other = await mkGroup('Other', [GUEST]);
   db.prepare('INSERT OR REPLACE INTO split_expense_guest_users (user_id, group_id, created_by) VALUES (?, ?, ?)').run(GUEST, mine, OWNER);
   for (const format of ['csv', 'json']) {
-    const read = (group, opts) => call('GET', `/groups/${group}/export?format=${format}`, opts);
+    const read = (/** @type {any} */ group, /** @type {any} */ opts) => call('GET', `/groups/${group}/export?format=${format}`, opts);
     assert.equal((await read(mine, { as: OUTSIDER })).status, 404);
     assert.equal((await read(mine, { as: GUEST })).status, 200);
     assert.equal((await read(other, { as: GUEST })).status, 404, 'a guest is confined to the own group');
@@ -268,7 +273,7 @@ test('an archived group still exports, and no format means CSV', async () => {
   await call('POST', `/groups/${group}/archive`);
   const res = await call('GET', `/groups/${group}/export`);
   assert.equal(res.status, 200);
-  assert.match(res.headers.get('content-type'), /^text\/csv/);
+  assert.match(res.headers.get('content-type') ?? '', /^text\/csv/);
 });
 
 test('a former member keeps a column and can no longer export', async () => {
@@ -280,7 +285,7 @@ test('a former member keeps a column and can no longer export', async () => {
   assert.equal(file.rows[0]['Share: Sam'], '5.00');
   assert.equal(file.rows[0]['Paid by'], 'Sam');
   const { data } = (await call('GET', `/groups/${group}/export?format=json`)).body;
-  assert.equal(data.participants.find((p) => p.id === TWIN1).role, null);
+  assert.equal(data.participants.find((/** @type {any} */ p) => p.id === TWIN1).role, null);
   assert.equal((await call('GET', `/groups/${group}/export`, { as: TWIN1 })).status, 404);
 });
 
@@ -302,7 +307,8 @@ test('a large group still adds up', async () => {
     await mkExpense(group, { amount: '100.01', payer_id: people[i % 30], participants: [OWNER, ...people] });
   }
   const file = await csvOf(group);
-  const labels = new Map([[OWNER, 'Alex'], ...people.map((id, i) => [id, `Crowd ${i}`])]);
+  const labels = new Map([[OWNER, 'Alex']]);
+  people.forEach((id, i) => labels.set(id, `Crowd ${i}`));
   const shown = await shownByLabel(group, labels);
   assert.equal(file.rows.length, 300);
   assert.deepEqual(columnSums(file, 'Balance: '), shown.balances);
