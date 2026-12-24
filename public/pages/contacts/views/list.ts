@@ -7,6 +7,7 @@ import { stagger } from '/utils/stagger.ts';
 import { t } from '/i18n.js';
 import { popoverMenuHtml } from '/utils/popover-menu.ts';
 import { emptyStateHTML, searchEmptyHTML } from '/utils/empty-state.ts';
+import { copyAddress, mapsLink, openInMaps } from '/utils/maps.ts';
 import { redrawList } from '/utils/list-motion.ts';
 import { html, nothing } from 'lit-html';
 import { draw, foreign } from '/utils/lit-draw.ts';
@@ -216,10 +217,11 @@ export function renderContactItem(c: Contact) {
   // window.open).
   const menuItems = [
     c.email ? { action: 'contact-email', id: c.id, icon: 'mail', label: t('contacts.emailActionLabel') } : null,
-    c.address ? { action: 'contact-maps', id: c.id, icon: 'map-pin', label: t('contacts.mapsLabel') } : null,
+    mapsLink(c.address) ? { action: 'contact-maps', id: c.id, icon: 'map-pin', label: t('contacts.mapsLabel') } : null,
+    c.address ? { action: 'contact-copy-address', id: c.id, icon: 'copy', label: t('common.copyAddress') } : null,
     { action: 'contact-export', id: c.id, icon: 'download', label: t('contacts.exportLabel') },
-    // Der EINE schreibende Eintrag dieses Menues. Die vier anderen - anrufen,
-    // mailen, Karte, Export - sind reines Lesen und bleiben; das Menue ist
+    // Der EINE schreibende Eintrag dieses Menues. Die anderen - anrufen,
+    // mailen, Karte, Adresse kopieren, Export - sind reines Lesen und bleiben; das Menue ist
     // deshalb auch bei `contacts: read` nie leer, und ein Knopf ohne Inhalt
     // entsteht hier nicht (anders als an der Abholzeile in waste.js).
     ...((!isMemberContact(c) && !readOnly())
@@ -266,7 +268,11 @@ export function runContactMenuAction(action: string, c: Contact | null) {
     return true;
   }
   if (action === 'contact-maps' && c.address) {
-    window.open(`https://www.openstreetmap.org/search?query=${encodeURIComponent(c.address)}`, '_blank', 'noopener');
+    openInMaps(c.address);
+    return true;
+  }
+  if (action === 'contact-copy-address' && c.address) {
+    void copyAddress(c.address);
     return true;
   }
   if (action === 'contact-export') {

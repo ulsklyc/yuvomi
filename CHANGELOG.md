@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **An address opens in the device's maps app, and can be copied** (#2535). "Open in Maps" on an
+  event location and on a contact address uses the maps app of the device on Android, Apple Maps on
+  iPhone and iPad, and OpenStreetMap elsewhere. Events and contacts also gained "Copy address".
+  Nothing is sent anywhere before you tap.
 - **An imported birthday now follows the date on its contact** (#2124). Change the date in
   Contacts, or let CardDAV write one, and the birthday, its calendar entry and its reminder move
   with it. It stops once you change the date in Birthdays; changes never flow back to the contact.

@@ -647,3 +647,22 @@ test('vCard-Import: ein vorhandener Name steht abgewaehlt und markiert, ein neue
     s.contacts = zuvor;
   }
 });
+
+test('die Adresse auf Android: die Karte oeffnet die Karten-App (geo:, ohne neues Fenster) (#2535)', () => withLitDocument(() => {
+  const own = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { userAgent: 'Android' } });
+  try {
+    const card = contacts.contactCardEl(KONTAKT);
+    const maps = card.querySelectorAll('.contact-card__action').at(-1);
+    assert.equal(maps.href, 'geo:0,0?q=Buergerstrasse%2012%2C%20Dortmund');
+    assert.ok(!maps.target, 'ein neues Fenster bliebe leer hinter der App zurueck');
+  } finally {
+    Object.defineProperty(globalThis, 'navigator', /** @type {PropertyDescriptor} */ (own));
+  }
+}));
+
+test('eine Adresse, die keine ist (nur ein Link): keine Karten-Aktion, auch kein toter Link (#2535)', () => withLitDocument(() => {
+  const card = contacts.contactCardEl({ ...KONTAKT, address: 'https://meet.example/x' });
+  const hrefs = [...card.querySelectorAll('.contact-card__action')].map((a) => String(a.href));
+  assert.ok(!hrefs.some((h) => /undefined|openstreetmap|^geo:/.test(h)), hrefs.join(' '));
+}));

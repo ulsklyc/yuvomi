@@ -7,6 +7,8 @@ import { refocusAfterRender } from '/components/modal.js';
 import { openDetailView } from '/components/detail-view.ts';
 import { t } from '/i18n.js';
 import { externalHref } from '/utils/html.ts';
+import { copyAddress, mapsLink } from '/utils/maps.ts';
+import { rowActionEl } from '/utils/row-action.ts';
 import { birthDateText } from '/utils/birth-date.ts';
 import { draw } from '/utils/lit-draw.ts';
 import { state } from '../state.ts';
@@ -39,7 +41,7 @@ export function openContactById(id: string | number | null | undefined): void {
  * Baut ausschließlich über die DOM-API - `textContent` statt Markup, damit
  * Kontaktdaten aus CardDAV nirgends als HTML landen können.
  */
-interface LinkEntry { href?: string | null; text: string; sub?: string; phoneRaw?: string; external?: boolean }
+interface LinkEntry { href?: string | null; text: string; sub?: string; phoneRaw?: string; external?: boolean; copy?: boolean }
 
 function contactLinksNode(entries: LinkEntry[]): HTMLElement | null {
   // Leere Gruppe → kein Knoten. detailRowEl wirft die Zeile dann selbst weg;
@@ -49,7 +51,7 @@ function contactLinksNode(entries: LinkEntry[]): HTMLElement | null {
 
   const wrap = document.createElement('div');
   wrap.className = 'contact-detail__values';
-  entries.forEach(({ href, text, sub, phoneRaw, external }) => {
+  entries.forEach(({ href, text, sub, phoneRaw, external, copy }) => {
     const line = document.createElement('div');
     line.className = 'contact-detail__value';
 
@@ -72,6 +74,14 @@ function contactLinksNode(entries: LinkEntry[]): HTMLElement | null {
       s.className = 'contact-detail__sub';
       s.textContent = sub;
       line.appendChild(s);
+    }
+    if (copy) {
+      line.appendChild(rowActionEl({
+        icon: 'copy',
+        label: t('common.copyAddressNamed', { address: text }),
+        action: 'copy-address',
+        onClick: () => copyAddress(text),
+      }));
     }
     wrap.appendChild(line);
   });
@@ -143,8 +153,7 @@ export function renderContactDetail(
       icon: 'map-pin',
       label: t('contacts.addressLabel'),
       node: contactLinksNode(addresses.map((a) => ({
-        href: `https://www.openstreetmap.org/search?query=${encodeURIComponent(a.text)}`,
-        text: a.text, sub: a.sub, external: true,
+        ...mapsLink(a.text), text: a.text, sub: a.sub, copy: true,
       }))),
     },
     {
@@ -381,13 +390,11 @@ export function contactCardEl(c: Contact): HTMLElement {
   const email = c.emails?.[0]?.value || c.email;
   const address = c.addresses?.length ? formatAddress(c.addresses[0]) : c.address;
   interface CardAction { href: string; icon: string; label: string; phoneRaw?: string; external?: boolean }
+  const maps = mapsLink(address);
   const actions = ([
     phone && { href: `tel:${phone}`, icon: 'phone', label: t('contacts.callLabel'), phoneRaw: phone },
     email && { href: `mailto:${email}`, icon: 'mail', label: t('contacts.emailActionLabel') },
-    address && {
-      href: `https://www.openstreetmap.org/search?query=${encodeURIComponent(address)}`,
-      icon: 'map-pin', label: t('contacts.mapsLabel'), external: true,
-    },
+    maps && { ...maps, icon: 'map-pin', label: t('contacts.mapsLabel') },
   ] as Array<CardAction | '' | null | undefined>).filter((x): x is CardAction => !!x);
   if (actions.length) {
     const bar = document.createElement('div');

@@ -767,6 +767,17 @@
   gap: var(--space-2);
 }
 
+/* Mit Kopierknopf bricht die Adresse in sich um, nicht der Knopf in eine
+   eigene Zeile (#2535). */
+.contact-detail__value:has(> .row-action) {
+  flex-wrap: nowrap;
+}
+
+.contact-detail__value:has(> .row-action) > :first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 /* Volle Zeilenhöhe als Trefferfläche: Auf dem Smartphone steht hier die
    häufigste Handlung der ganzen Seite, und Telefonnummern liegen dicht
    untereinander. --target-base ist dasselbe Maß, das die Detailansicht für

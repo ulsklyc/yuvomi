@@ -6555,7 +6555,7 @@ Responsive grid with colored sticky notes. Phones use one readable column; wider
 - **Additional fields:** organization, job_title, birthday, website, photo, nickname
 - **Photo in list and card (#2128):** no contact answer carries the image, only `has_photo` - list, detail and the answers of `PUT`, `POST` and `POST /import` (#3329); the card loads it lazily from `GET /api/v1/contacts/:id/photo`, which answers the raw bytes with `Content-Type`, an `ETag` (content hash) and `Cache-Control: private, no-cache` (`304` on a matching `If-None-Match`). `404 contacts_no_photo` when there is none, `422 contacts_photo_unreadable` when the stored value is no readable image. `POST`/`PUT` accept `photo` (`null` or `""` clears it) and refuse `contacts_photo_too_large`, `contacts_photo_not_an_image` or `contacts_photo_type_mismatch` (bytes do not match the declared type); the dialog offers no picker yet.
 - Phone: `tel:` link, email: `mailto:` link
-- Address: Maps link (vendor-neutral OpenStreetMap search)
+- Address: "Open in Maps" (`geo:` on Android, Apple Maps on iOS/iPadOS, OpenStreetMap elsewhere; `public/utils/maps.ts`) and "Copy address"; a value that carries a link gets no maps action
 - Real-time search filter; screen-reader live-region announces the result count
 - **Keyboard shortcuts:** `/` focuses search, `n` creates a contact (disabled while a modal is open or while typing in a field)
 - **Bulk selection (opt-in):** a toolbar toggle enters selection mode — rows become checkboxes with select-all and batch delete (5-second undo). Contacts of an active household member (`family_active`) are not selectable, since they can only be removed via their member profile; the contact of a deactivated account can be selected and deleted like any other

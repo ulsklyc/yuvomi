@@ -9,6 +9,7 @@ import { refocusAfterRender, beginModalOpen } from '/components/modal.js';
 import { openDetailView, visibilityRow, assignedRow } from '/components/detail-view.ts';
 import { t, formatTime } from '/i18n.js';
 import { esc, fmtLocation } from '/utils/html.ts';
+import { copyAddress, mapsLink, openInMaps } from '/utils/maps.ts';
 import { resolveEventColor } from '/shared/event-color.ts';
 import { renderAvatarStack } from '/components/user-multi-select.ts';
 import { localizeBirthdayEvent } from '/utils/birthday-event.ts';
@@ -285,38 +286,32 @@ export function eventDetailHead(ev: CalendarEventDetail) {
   };
 }
 
-/**
- * Die Kartensuche zu einem Ortstext, oder '' wenn es nichts zu suchen gibt.
- *
- * Über `fmtLocation`, damit eine ICS-escapte, mehrzeilige Adresse als eine
- * Zeile gesucht wird. Gebaut wird lokal; nichts verlässt das Gerät, bevor
- * jemand die Aktion antippt (#1110).
- */
+/** Die Kartensuche zu einem Ortstext, oder '' wenn es nichts zu suchen gibt. */
 export function eventMapUrl(location: string | null | undefined) {
-  const query = fmtLocation(location ?? '').trim();
-  return query ? `https://www.openstreetmap.org/search?query=${encodeURIComponent(query)}` : '';
+  return mapsLink(location)?.href ?? '';
 }
 
 /**
- * Ort in einer Karte öffnen (#1110) - als ausdrückliche Aktion, nicht als Link
- * auf dem Ortstext: `location` ist Freitext, und "Zoom" oder "Raum 3B" sind
- * keine Adresse. Die Aktion behauptet das nie, der Link wird erst beim Antippen
- * benutzt. Dieselbe Suche wie die Adresse in Kontakte.
+ * Ort in einer Karte öffnen (#1110) und ihn kopieren (#2535) - als ausdrückliche
+ * Aktionen, nicht als Link auf dem Ortstext: `location` ist Freitext, und "Zoom"
+ * oder "Raum 3B" sind keine Adresse. Die Aktion behauptet das nie, der Link wird
+ * erst beim Antippen benutzt. Welche Karten-App, entscheidet utils/maps.ts.
  *
- * ALS FOLGEAKTION DER ORT-ZEILE (R10 L6, A2 P3), nicht mehr in der Fusszeile:
- * dort stand sie neben Loeschen und Bearbeiten und brach den Fuss auf drei
- * Reihen (mobil 133px). Sie schreibt nichts und gehoert deshalb auch einem
+ * ALS FOLGEAKTIONEN DER ORT-ZEILE (R10 L6, A2 P3), nicht mehr in der Fusszeile:
+ * dort stand die Karte neben Loeschen und Bearbeiten und brach den Fuss auf drei
+ * Reihen (mobil 133px). Sie schreiben nichts und gehoeren deshalb auch einem
  * Nur-lesen-Nutzer - kein `readOnly()` hier.
  */
 function mapRowAction(ev: CalendarEventDetail) {
-  const mapUrl = eventMapUrl(ev.location);
-  if (!mapUrl) return null;
-  return {
-    id: 'detail-open-map',
-    label: t('calendar.openInMap'),
-    icon: 'map-pin',
-    onClick: () => window.open(mapUrl, '_blank', 'noopener'),
-  };
+  const location = fmtLocation(ev.location).trim();
+  if (!location) return null;
+  // Ein Besprechungslink bekommt keine Karte (utils/maps.ts), aber bleibt kopierbar.
+  return [
+    ...(eventMapUrl(ev.location)
+      ? [{ id: 'detail-open-map', label: t('calendar.openInMap'), icon: 'map-pin', onClick: () => openInMaps(location) }]
+      : []),
+    { id: 'detail-copy-address', label: t('common.copyAddress'), icon: 'copy', onClick: () => copyAddress(location) },
+  ];
 }
 
 /**

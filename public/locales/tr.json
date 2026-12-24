@@ -1,5 +1,8 @@
 {
     "common": {
+        "copyAddress": "Adresi kopyala",
+        "addressCopied": "Adres kopyalandı",
+        "copyAddressNamed": "{{address}} adresini kopyala",
         "swipeSidesSwapped": "Kaydırma yönleri değiştirildi - ana eylem artık diğer tarafta.",
         "apply": "Ekle",
         "datePlaceholderDay": "GG",

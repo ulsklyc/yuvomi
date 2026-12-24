@@ -1,5 +1,8 @@
 {
     "common": {
+        "copyAddress": "Kopyahin ang address",
+        "addressCopied": "Nakopya ang address",
+        "copyAddressNamed": "Kopyahin ang address na {{address}}",
         "swipeSidesSwapped": "Napagpalit ang mga direksyon ng pag-swipe - nasa kabilang panig na ang pangunahing aksyon.",
         "apply": "Idagdag",
         "datePlaceholderDay": "DD",

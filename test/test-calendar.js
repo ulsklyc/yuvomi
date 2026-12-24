@@ -4024,6 +4024,17 @@ test('eventMapUrl: eine Kartensuche nur, wo ein Ortstext uebrig bleibt (#1110)',
   // Er steht in test:detail-view gegen das echte fmtLocation.
 });
 
+test('Terminansicht: die Ort-Zeile traegt Karte und Kopieren, ohne Ort keines (#2535)', () => {
+  const ortZeile = (/** @type {string | null} */ location) => calendarHelpers.renderEventDetail(/** @type {any} */ ({
+    id: 1, title: 'T', start_datetime: '2026-06-15T10:00', end_datetime: '2026-06-15T11:00', location, assigned_users: [],
+  })).find((/** @type {any} */ row) => row?.icon === 'map-pin');
+  const ids = ortZeile('Hauptstr. 1').action.map((/** @type {{ id: string }} */ a) => a.id);
+  assert(ids.join() === 'detail-open-map,detail-copy-address', `zwei Folgeaktionen erwartet, nicht ${ids.join()}`);
+  assert(ortZeile(null).action === null, 'ohne Ort keine Aktion');
+  const link = ortZeile('https://meet.example/x').action.map((/** @type {{ id: string }} */ a) => a.id);
+  assert(link.join() === 'detail-copy-address', `ein Besprechungslink wird nur kopiert, nicht gesucht: ${link.join()}`);
+});
+
 // --------------------------------------------------------
 // #1064: Filter nach Kalender/Abo und die Achse "Nicht zugewiesen"
 // --------------------------------------------------------

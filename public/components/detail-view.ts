@@ -58,12 +58,15 @@ export interface DetailRow {
   node?: HTMLElement | null;
   multiline?: boolean;
   hidden?: boolean;
-  action?: {
-    id?: string;
-    label: string;
-    icon?: string;
-    onClick: (context: { button: HTMLButtonElement }) => unknown;
-  } | null;
+  action?: DetailRowAction | DetailRowAction[] | null;
+}
+
+/** Eine Folgeaktion am Ende einer Zeile. */
+interface DetailRowAction {
+  id?: string;
+  label: string;
+  icon?: string;
+  onClick: (context: { button: HTMLButtonElement }) => unknown;
 }
 
 /** Eine benannte Gruppe von Metazeilen, siehe detailGroupEl. */
@@ -207,7 +210,8 @@ function renderIcons(el: Element) {
  * Freitext wie „Zoom" (#1110).
  *
  * @param {{icon?: string, label: string, value?: string, node?: HTMLElement, multiline?: boolean,
- *   action?: {id?: string, label: string, icon?: string, onClick: Function}}} row
+ *   action?: {id?: string, label: string, icon?: string, onClick: Function} | Array}} row
+ *   Eine Zeile darf auch mehrere tragen (Karte und Kopieren am Ort, #2535).
  * @returns {HTMLElement|null}
  */
 export function detailRowEl({ icon, label, value, node, multiline = false, action = null }: DetailRow = {}): HTMLElement | null {
@@ -250,20 +254,21 @@ export function detailRowEl({ icon, label, value, node, multiline = false, actio
 
   row.appendChild(text);
 
-  if (action && typeof action.onClick === 'function') {
+  for (const entry of [action ?? []].flat()) {
+    if (typeof entry.onClick !== 'function') continue;
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'btn btn--ghost btn--sm detail-row__action';
-    if (action.id) btn.id = action.id;
-    if (action.icon) {
+    if (entry.id) btn.id = entry.id;
+    if (entry.icon) {
       const i = document.createElement('i');
       i.className = 'icon-sm';
-      i.dataset.lucide = action.icon;
+      i.dataset.lucide = entry.icon;
       i.setAttribute('aria-hidden', 'true');
       btn.appendChild(i);
     }
-    btn.append(document.createTextNode(action.label ?? ''));
-    btn.addEventListener('click', () => action.onClick({ button: btn }));
+    btn.append(document.createTextNode(entry.label ?? ''));
+    btn.addEventListener('click', () => entry.onClick({ button: btn }));
     row.appendChild(btn);
   }
   return row;
