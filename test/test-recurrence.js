@@ -227,9 +227,9 @@ test('#2876 parseRRule: a BYSETPOS it cannot express stays unread', () => {
 });
 
 test('#2876 expandRecurringEvents: a monthly nth weekday lands on that weekday, with INTERVAL, COUNT and UNTIL', () => {
-  const days = (rule, start) => expandRecurringEvents(
+  const days = (/** @type {string} */ rule, /** @type {string} */ start) => expandRecurringEvents(
     [{ id: 1, start_datetime: start, end_datetime: null, all_day: 1, recurrence_rule: rule }], '2026-01-01', '2026-12-31',
-  ).map((event) => event.start_datetime.slice(0, 10));
+  ).map((/** @type {any} */ event) => event.start_datetime.slice(0, 10));
 
   assert.deepEqual(days('FREQ=MONTHLY;BYDAY=3SU;COUNT=3', '2026-01-18'), ['2026-01-18', '2026-02-15', '2026-03-15']);
   assert.deepEqual(days('FREQ=MONTHLY;BYDAY=SU;BYSETPOS=3;COUNT=3', '2026-01-18'), ['2026-01-18', '2026-02-15', '2026-03-15']);
@@ -237,9 +237,9 @@ test('#2876 expandRecurringEvents: a monthly nth weekday lands on that weekday, 
 });
 
 test('#2876 expandRecurringEvents: the weekday is that of the series zone, across DST and past midnight', () => {
-  const starts = (start_datetime, tzid, recurrence_rule) => expandRecurringEvents(
+  const starts = (/** @type {string} */ start_datetime, /** @type {string} */ tzid, /** @type {string} */ recurrence_rule) => expandRecurringEvents(
     [{ id: 1, start_datetime, end_datetime: null, all_day: 0, tzid, recurrence_rule }], '2026-01-01', '2026-05-31',
-  ).map((event) => event.start_datetime);
+  ).map((/** @type {any} */ event) => event.start_datetime);
 
   // 23:30 on the third Sunday in New York is already Monday in UTC.
   assert.deepEqual(starts('2026-02-16T04:30:00Z', 'America/New_York', 'FREQ=MONTHLY;BYDAY=3SU'),
