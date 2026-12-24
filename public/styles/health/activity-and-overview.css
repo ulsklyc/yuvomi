@@ -1,0 +1,688 @@
+/* Part of health.css, which lists the parts in cascade order. */
+@layer pages {
+/* ==========================================================================
+ * Aktivität-Tab (Phase 4)
+ * ======================================================================== */
+
+.health-activity {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+
+
+/* Summen-Karten */
+.health-activity__summary {
+  display: grid;
+  /* auto-fit (R24, G5 P3-3): vier Kennzahlen fuellen die Zeile - mit
+   * auto-fill standen rechts daneben 170px leere Spuren (1440). */
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--space-3);
+}
+
+/* Die Kennzahl-Kacheln der Aktivität sind seit Block 2 die geteilte
+ * .metric-card (panel.css); das auto-fill-Raster darüber bleibt Modul-Layout. */
+
+/* Balken-Chart */
+.health-activity__chart {
+  padding: var(--space-4);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+/* DIE BALKEN DER WOCHE (Critique R18, 2026-10-07; health.js
+ * `activityChartMarkup`). HEUTE im Vollton, die uebrigen Tage getoent: sieben
+ * gleich laute Balken liessen offen, wo man steht. Die Toenung ist die
+ * Tinten-Stufe plus 5 Punkte (75 % Modulton in der Kartenflaeche) - die
+ * naechste Stufe, die den Grafikkontrast 3:1 (WCAG 1.4.11) in BEIDEN Themes
+ * haelt: hell #B656A6 auf #FFFFFF 4,31:1, dunkel #AF52A2 auf #2B2825 3,18:1
+ * (bei 70 % waeren es dunkel 2,93:1). Der Vollton: hell 7,01:1, dunkel
+ * 4,57:1. Heute traegt dazu seinen Wert und den Wochentag in Primaertinte -
+ * die Farbe ist nicht der einzige Traeger. */
+.health-activity-chart__bar {
+  fill: color-mix(in srgb, var(--module-health) calc(var(--tint-ink) + 5%), var(--color-surface));
+}
+
+.health-activity-chart__bar--today {
+  fill: var(--module-health);
+}
+
+/* Der Wert am heutigen Balken: Textfarbe, tabellarisch, mit Hof in
+ * Flaechenfarbe, damit die Gitterlinie nicht durch eine Ziffer laeuft. */
+.health-activity-chart__value {
+  fill: var(--color-text-primary);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  paint-order: stroke;
+  stroke: var(--color-surface);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+
+.health-activity-chart__day--today {
+  fill: var(--color-text-primary);
+  font-weight: var(--font-weight-semibold);
+}
+
+/* Trainings-Log */
+.health-activity__log-title {
+  margin-block-end: var(--space-2);
+}
+
+/* Haarlinien-Liste: der Trenner ersetzt den Abstand (siehe tokens.css). */
+.health-activity-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.health-activity-row {
+  align-items: flex-start;
+  padding: var(--space-3) 0;
+  border: none;
+  background: transparent;
+}
+
+.health-activity-row + .health-activity-row {
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.health-activity-row__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  border-radius: var(--radius-full);
+  background: var(--color-surface-2);
+  color: var(--module-accent);
+}
+
+.health-activity-row__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.health-activity-row__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.health-activity-row__type {
+  /* Zeilentitel-Stufe (R23, N2): 16/500 wie jede Listenzeile, nicht 600. */
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-primary);
+}
+
+.health-activity-row__when {
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+.health-activity-row__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.health-activity-row__chip {
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+  padding: var(--space-0h) var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--color-surface-2);
+}
+
+.health-activity-row__note {
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+/* Vorsorge-Zeilen (Review #1256): eigene Klassen statt geliehener
+ * health-activity-row*, damit eine Aenderung hier die Aktivitaeten-Zeilen
+ * nicht mehr stillschweigend mitzieht. Nur die Regeln, die die Vorsorge-Zeile
+ * tatsaechlich braucht (kein __icon/__type - sie hat kein Icon je Zeile). */
+.health-prevention-row {
+  /* Seit R23 S11b eine `.list-row` (ihr Knopf streckt sich ueber sie). */
+  align-items: flex-start;
+  padding: var(--space-3) 0;
+  border: none;
+  background: transparent;
+}
+
+.health-prevention-row + .health-prevention-row {
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.health-prevention-row__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.health-prevention-row__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.health-prevention-row__when {
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+.health-prevention-row__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.health-prevention-row__chip {
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+  padding: var(--space-0h) var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--color-surface-2);
+}
+
+.health-prevention-row__note {
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+@media (max-width: 639px) {
+  /* .health-page bekommt hier BEWUSST keinen eigenen padding-inline mehr:
+   * --space-3 (12px) schlug --page-inline-pad (16px) und setzte den Inhalt
+   * mobil 4px neben die eigene Tab-Leiste — genau der Versatz, den #577
+   * beseitigt. Der Gutter kommt aus dem geteilten Token. */
+
+  /* Zwei Spalten, solange jede 150px bekommt, sonst eine (#1799). Mit festem
+   * `repeat(2, 1fr)` fiel die Kachel bei 320px Fensterbreite auf 138px, und
+   * darin steht kein Blutdruck mehr neben seiner Einheit (panel.css,
+   * `metric-tile`). Das `max()` haelt es bei hoechstens zwei Spalten. */
+  .health-vitals__cards {
+    grid-template-columns: repeat(auto-fill, minmax(max(150px, calc((100% - var(--space-3)) / 2)), 1fr));
+  }
+
+  .health-meds__list {
+    grid-template-columns: 1fr;
+  }
+
+  .health-labs__list {
+    grid-template-columns: 1fr;
+  }
+
+  .health-activity__summary {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* ========================================================
+ * VORSORGE & IMPFUNGEN-TAB
+ * ====================================================== */
+
+.health-prevention__due-title {
+  margin-top: var(--space-4);
+}
+
+.health-prevention-due-list {
+  list-style: none;
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.health-prevention-due-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+}
+
+.health-prevention-due-row__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 auto;
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  color: var(--module-health);
+}
+
+.health-prevention-due-row__body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.health-prevention-due-row__name {
+  font-weight: var(--font-weight-semibold, 600);
+  color: var(--color-text-primary);
+}
+
+.health-prevention-due-row__date {
+  color: var(--color-text-secondary);
+}
+
+.health-prevention-due-row__chip {
+  flex: 0 0 auto;
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-medium);
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+}
+
+.health-prevention-due-row--soon .health-prevention-due-row__chip {
+  background: var(--color-warning-light);
+  color: var(--color-warning-ink);
+}
+
+.health-prevention-due-row--overdue .health-prevention-due-row__chip {
+  background: var(--color-danger-light);
+  color: var(--color-danger-ink);
+}
+
+.health-prevention-group + .health-prevention-group {
+  margin-top: var(--space-4);
+}
+
+.health-prevention-group__title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-semibold, 600);
+  color: var(--color-text-primary);
+  margin: 0 0 var(--space-1);
+}
+
+.health-prevention-row-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* ========================================================
+ * ÜBERSICHT-TAB
+ * ====================================================== */
+
+.health-overview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* Karten-Masonry: unterschiedlich hohe Karten (kurze „Einnahmetreue" neben hoher
+ * „Heute fällig") packen top-to-bottom ohne zeilengebundene Leerräume. Multicolumn
+ * mit break-inside statt Grid, dessen Zeilenhöhe sich am höchsten Nachbarn ausrichtet
+ * und darunter eine Void ließe. 1 Spalte Mobil → n Spalten je Breite. */
+.health-overview__grid {
+  column-width: 320px;
+  column-gap: var(--space-4);
+}
+
+/* DER SATZ OBEN (R21, Critique 2026-10-21, D6 "Gesundheit als Briefing"):
+ * was sich seit der letzten Messung getan hat, als Lesetext ueber den Karten
+ * - Body 17 in Textfarbe, keine Flaeche, kein Symbol. Auf dem Telefon zieht er
+ * mit Personenwahl und "Heute faellig" vor die Bereichsliste (health-hoist.js). */
+.health-brief {
+  margin: 0 0 var(--space-4);
+  max-inline-size: 65ch;
+  font-size: var(--type-body);
+  line-height: var(--line-height-base);
+  color: var(--color-text-primary);
+  /* Ein bis drei Zeilen ohne Flaeche: ausgeglichene Umbrueche statt einer
+   * langen und einer kurzen Zeile (modern-web-guidance
+   * improve-text-layout-and-legibility; ohne Unterstuetzung normaler Umbruch). */
+  text-wrap: balance;
+}
+
+.health-priority > .health-brief {
+  margin-block-end: 0;
+}
+
+/* Die ruhige Zeile eines leeren Abschnitts (R21 D6, R22 D12) steht seit DW p7
+ * als `.card-empty-row` in layout.css: die Kacheln der Uebersicht teilen sie. */
+
+/* Der Leerzustand der Vitalwerte steht im Kachelraster und nimmt die Zeile. */
+.health-vitals__empty {
+  grid-column: 1 / -1;
+}
+
+.health-overview__card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid transparent;
+  /* Kartenradius der Skala (tokens.css: Karte = --radius-lg). Vorher
+   * calc(--radius-md + 2px) = 14px, ein Wert, den es sonst nirgends gab. */
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+  min-width: 0;
+  break-inside: avoid;
+  margin-bottom: var(--space-4);
+}
+
+.health-overview__card-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* DER GLYPH GEHÖRT SEINEM TITEL, NICHT SEINEM MODUL.
+ *
+ * Sieben Karten der Übersicht - „Heute fällig", „Bei Bedarf", „Einnahmetreue",
+ * „Letzte Vitalwerte", „Schnell erfassen", „Nächste Erinnerungen",
+ * „Export (CSV)" - trugen ihr Zeichen im Modulton und sagten damit siebenmal
+ * „Gesundheit" auf einer Seite, deren Titel und Siegel das schon beantwortet
+ * haben (Herkunfts-Regel).
+ *
+ * Es ist derselbe Befund, den v2.23.0 am Kennzahlkarten-Glyph korrigiert hat
+ * („neun Vitalkarten mit neun identischen Modul-Glyphen"), nur eine Karte
+ * höher - und er blieb stehen, weil damals nur dort gesucht wurde, wo er
+ * aufgefallen war. Der Glyph ist das Piktogramm der Beschriftung neben ihm und
+ * nimmt deshalb ihre Farbe. */
+.health-overview__card-icon {
+  width: 18px;
+  height: 18px;
+  color: var(--color-text-secondary);
+  flex: 0 0 auto;
+}
+
+.health-overview__card-title {
+  margin: 0;
+}
+
+.health-overview__card-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+/* Die Zyklus-Kachel ist ein <button>, keine <section> - die ganze
+ * Kachel klickt zum Zyklus-Tab durch, statt nur eine
+ * Detailzeile darin wie bei den Vitalwerte-Karten. Rest der Optik bleibt
+ * identisch zu den Nachbarn (.health-overview__card): nur die Button-
+ * Grundformatierung wird zurückgesetzt, Ausrichtung bleibt linksbündig wie
+ * eine gewöhnliche Karte. */
+.health-overview__card--link {
+  appearance: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  width: 100%;
+  transition: box-shadow var(--transition-fast);
+}
+
+.health-overview__card--link:hover,
+.health-overview__card--link:focus-visible {
+  box-shadow: var(--shadow-md);
+}
+
+.health-overview__cycle-value {
+  font-size: var(--text-lg);
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.health-overview__cycle-sub {
+  display: block;
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+/* Adherence + Streak */
+.health-overview__adherence {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.health-overview__stat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.health-overview__stat-value {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-2xl);
+  font-weight: var(--font-weight-semibold, 600);
+  color: var(--color-text-primary);
+  line-height: 1.1;
+}
+
+.health-overview__stat-label {
+  color: var(--color-text-secondary);
+}
+
+.health-overview__streak-icon {
+  width: 18px;
+  height: 18px;
+  color: var(--color-warning);
+}
+
+/* DIE VITALWERTE NEHMEN DIE GANZE BREITE (Critique R16, 2026-10-05). Als eine
+ * Karte unter vielen stand sie in EINER Spalte der Masonry: 300px innen, das
+ * Kachelraster braucht fuer zwei Spalten 308 - neun Kacheln untereinander,
+ * 930px hoch, und die Nachbarspalte endete 640px frueher. Als Band ueber alle
+ * Spalten traegt dieselbe Karte ihr Raster in der Breite (1280: vier Kacheln
+ * je Zeile, 1440: fuenf) und ist rund 300px hoch. Die Karten davor und danach
+ * verteilen sich weiter auf die Spalten. Einspaltig (Telefon) aendert sich
+ * nichts: dort gibt es nichts zu ueberspannen. */
+.health-overview__card--vitals {
+  column-span: all;
+}
+
+/* UND DER ABSTAND DAVOR IST DER REGULAERE (Critique R17). Den Abstand zwischen
+ * den Karten traegt ihr `margin-bottom`. Vor einem Spaltenumbruch wird er
+ * abgeschnitten, nur die LETZTE Spalte behaelt ihn - die Hoehe der Spalten ist
+ * also max(Spalte 1 ohne Abstand, ..., letzte Spalte mit Abstand). War eine
+ * vordere Spalte die hoechste, begann das Band direkt an ihrer Unterkante
+ * (gemessen: „Einnahmetreue" endet y=433, „Letzte Vitalwerte" beginnt y=433),
+ * sonst 16px darunter. Jetzt gibt die Karte vor dem Band ihren Abstand ab, und
+ * das Band bringt ihn selbst mit: 16px, welche Spalte auch die hoechste ist. */
+.health-overview__card:has(+ .health-overview__card--vitals) {
+  margin-bottom: 0;
+}
+
+.health-overview__card--vitals:not(:first-child) {
+  margin-top: var(--space-4);
+}
+
+/* Letzte Vitalwerte */
+/* Eine Kachelhöhe je Rasterzeile (Finish-Review Runde 2, Fix 6). Die Ursache
+ * der ungleichen Höhen war NICHT das Raster, sondern das umbrechende Label:
+ * „Sauerstoffsättigung" machte seine Zeile dreizeilig, „Kopfumfang" blieb
+ * einzeilig. auto-fit statt fester Zweispaltigkeit löst genau das - unter
+ * ~310px Panelbreite fällt das Raster auf eine Spalte, statt den längsten
+ * Metriknamen in eine 119px-Spalte zu quetschen (der Fall, für den vorher
+ * `hyphens: auto` eingebaut war). Mit gleich hohen Kacheln gleicht das Grid
+ * die Zeilen dann von selbst über `stretch` aus; ein `grid-auto-rows: 1fr`
+ * darüber wäre in der einspaltigen Fassung schädlich - es zöge die leere
+ * „Größe"-Kachel auf die Höhe der Blutdruck-Kachel mit Trendzeile. */
+.health-overview__vitals-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--space-2);
+  /* Diese Reihe traegt `.metric-card` und meldet sich deshalb unter dem Namen,
+   * den die Karte fragt: die Kompaktstufe des Werts (panel.css) haengt an der
+   * Breite der REIHE, und ohne diese Zeile blieben die Vitalkarten die einzige
+   * Kennzahlreihe der App, die sie nicht bekommt. Wer eine Reihe aus
+   * `.metric-card` baut, deklariert `container: metric-grid / inline-size` -
+   * `.metric-grid` selbst tut nichts anderes. */
+  container: metric-grid / inline-size;
+  /* Dieselbe Trendzeile wie die Kacheln des Bereichs (R24, G5 P2-6). */
+  --metric-spark-row: 22px;
+}
+
+/* TELEFON: ZWEI KERNWERTE (R16). Neun Kacheln waren 575px auf einer Seite,
+ * deren Wurzel die Uebersicht ist; die zwei zuletzt gemessenen bleiben, der
+ * Kartentitel fuehrt zu allen (health.js `overviewVitalsMarkup`). Dieselbe
+ * Grenze wie `PHONE_QUERY`. */
+@media (max-width: 639px) {
+  .health-overview__vitals-grid > .health-overview__vital--extra {
+    display: none;
+  }
+}
+
+/* "Alle Werte anzeigen" (Telefon): die Zeile ist ein Glied der Kartenfolge
+ * und haelt deren Abstand; die Karten dahinter bringen ihren eigenen mit. */
+.health-overview__more-list {
+  margin-bottom: var(--space-4);
+}
+
+.health-overview__more-toggle[aria-expanded="true"] .health-vitals__more-chevron {
+  transform: rotate(180deg);
+}
+
+/* Das Werkzeug im Kopf (CSV-Export). In einem Bereich traegt der schmale Kopf
+ * Rueckweg, Person und Bereichsnamen - das Werkzeug gehoert zur Uebersicht und
+ * weicht dort. */
+.health-toolbar__tools {
+  display: inline-flex;
+  align-items: center;
+}
+
+.health-page[data-health-pushed] .health-toolbar__tools {
+  display: none;
+}
+
+/* Nächste Erinnerungen */
+/* Haarlinien-Liste: der Trenner ersetzt den Abstand (siehe tokens.css). */
+.health-overview__reminders-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+/* SIE TRÄGT `.list-row` (Critique 2026-08-13): Anzeigeart, Ausrichtung, Abstand
+ * und Kantenlosigkeit standen hier zeichengleich ein zweites Mal. Was bleibt,
+ * ist die waagerechte Nullpolsterung - diese Liste steht in einer Widget-Karte,
+ * die ihre eigene schon mitbringt. */
+.health-overview-reminder {
+  padding-inline: 0;
+}
+
+.health-overview-reminder + .health-overview-reminder {
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.health-overview__reminders-empty,
+.health-overview__export-hint {
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+}
+
+/* Export */
+.health-overview__export {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.health-overview__export-range {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.health-overview__export-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+
+/* ==========================================================================
+ * Geteilte Bausteine (Phase 8): Nur-Lesen-Hinweis, Disclaimer, Chart-Details
+ * ======================================================================== */
+
+/* Nur-Lesen-Banner beim Betrachten der Daten einer anderen Person. Ruhig,
+ * informativ — kein Alarm-Ton, aber deutlicher als das bloße Fehlen der Buttons. */
+.health-readonly-banner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+}
+
+/* Medizinischer Disclaimer — bewusst leise (kein Diagnose-Anspruch). */
+.health-disclaimer {
+  margin: 0;
+  padding-top: var(--space-2);
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  text-wrap: pretty;
+  /* Lesemass: am Desktop lief der Satz ueber die volle Seitenbreite (1440px:
+   * Platz fuer ~198 Zeichen je Zeile, Critique 2026-09-26). 65ch (ch = Breite
+   * der Null, gemessen ~84 Zeichen Fliesstext) haelt ihn in der Spanne, die ein
+   * Auge ohne Zeilensprung-Suche liest; mobil ist die Box ohnehin schmaler,
+   * dort greift die Grenze nicht. */
+  max-inline-size: 65ch;
+}
+
+.health-disclaimer--modal {
+  padding-top: 0;
+}
+
+/* Chart-Feinschliff: dezente Gitternetzlinien + Labor-Referenzband. */
+.health-chart__band {
+  fill: color-mix(in srgb, var(--color-success) var(--tint-wash), transparent);
+}
+
+.health-chart__band-line {
+  stroke: color-mix(in srgb, var(--color-success) var(--tint-hint), transparent);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .health-person-chip,
+  .health-med-card,
+  .health-lab-card {
+    transition: none;
+  }
+}
+
+}

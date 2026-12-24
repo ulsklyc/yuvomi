@@ -301,6 +301,19 @@ test('manage household: the actor without a request (actorForUser) of an admin a
     { allowed: false, reason: 'admin_required' });
 });
 
+test("administer household: 'manage' without scopes; a scoped token of an admin gets 'scope'", () => {
+  /** @param {any} fields */
+  const verdict = (fields) => authorize(requestActor(fields), 'administer', { household: true });
+  assert.deepEqual(verdict({ authMethod: 'session', authUserId: ADMIN, authRole: 'admin', authScopes: null }), { allowed: true, reason: null });
+  assert.deepEqual(verdict({ authMethod: 'api_token', authUserId: ADMIN, authRole: 'admin', authScopes: null }), { allowed: true, reason: null });
+  assert.deepEqual(verdict({ authMethod: 'api_token', authUserId: ADMIN, authRole: 'admin', authScopes: TOKEN_SCOPES }), { allowed: false, reason: 'scope' });
+  // Who is no admin hears that first, scoped or not.
+  assert.deepEqual(verdict({ authMethod: 'api_token', authUserId: MEMBER_WRITE, authScopes: TOKEN_SCOPES }), { allowed: false, reason: 'admin_required' });
+  assert.deepEqual(verdict({ authMethod: 'display', authUserId: DISPLAY, authScopes: [...DISPLAY_SCOPES] }), { allowed: false, reason: 'admin_required' });
+  assert.deepEqual(authorize(null, 'administer', { household: true }), { allowed: false, reason: 'no_actor' });
+  assert.throws(() => authorize(actorForUser(db, ADMIN), 'administer', { module: 'tasks' }), /not implemented/);
+});
+
 test("'manage' on a module, and any action on the household other than 'manage', still throw", () => {
   const actor = actorForUser(db, ADMIN);
   assert.throws(() => authorize(actor, 'manage', { module: 'tasks' }), /not implemented/);

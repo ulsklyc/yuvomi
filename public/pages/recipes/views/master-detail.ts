@@ -4,7 +4,7 @@
 
 import { t } from '/i18n.js';
 import { mountMasterDetail, detailPaneHeaderEl } from '/utils/master-detail.ts';
-import { detailFooterEl, withPrimaryEdit, closeDetailView, openDetailView } from '/components/detail-view.js';
+import { detailFooterEl, withPrimaryEdit, closeDetailView, openDetailView } from '/components/detail-view.ts';
 import { beginModalOpen } from '/components/modal.js';
 import { syncRowMode } from './list.ts';
 import { state, recipesMod, recipesHooks } from '../state.ts';
@@ -87,7 +87,7 @@ export function renderRecipePane(id: string | number, body: HTMLElement) {
   if (!recipe) return false;
   // EIN ANDERES REZEPT IN DER SPALTE beendet, was noch auf eine Antwort
   // wartet, um aufzugehen (#1997). Die Auswahl schreibt `?open=` per
-  // push/replaceState am Router vorbei (utils/master-detail.js), und das sieht
+  // push/replaceState am Router vorbei (utils/master-detail.ts), und das sieht
   // der Oeffnungswunsch nicht; der alte Token verglich die Adresse mit
   // (Lehre Budget 2b, writeTabToUrl). Dasselbe Rezept neu gezeichnet bleibt
   // ein Wunsch. Das ENDE der Auswahl beendet ihn ebenso: endPaneWish() am

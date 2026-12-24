@@ -1,5 +1,5 @@
 /**
- * test-vcard-parser.js - Parser fuer vCard-Import (public/utils/vcard.js)
+ * test-vcard-parser.js - Parser fuer vCard-Import (public/utils/vcard.ts)
  * Zweck: Split in Einzelkarten + Feldextraktion (inkl. Geburtstag), insb.
  *        Multi-Kontakt-Dateien.
  */
@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   splitVCards, parseVCard, parseVCards, parseBirthdayValue,
-} from '../public/utils/vcard.js';
+} from '../public/utils/vcard.ts';
 
 const CARD = (fn, tel) =>
   `BEGIN:VCARD\r\nVERSION:3.0\r\nFN:${fn}\r\nTEL:${tel}\r\nEND:VCARD`;

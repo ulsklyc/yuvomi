@@ -1,5 +1,5 @@
 /* ================================================================
- * Detail-/Vorschauansicht (components/detail-view.js)
+ * Detail-/Vorschauansicht (components/detail-view.ts)
  *
  * Die Leseansicht einer bestehenden Entität. Sie erfindet nichts: Der
  * Farbstreifen kommt aus dem alten Termin-Popup, die Metazeile aus
@@ -34,7 +34,7 @@
 }
 
 /* --------------------------------------------------------
- * Der Kopf (detail-view.js `detailHeadEl`, Critique R18)
+ * Der Kopf (detail-view.ts `detailHeadEl`, Critique R18)
  *
  * Was die Entitaet AUSMACHT, steht ueber den Zeilen, die sie beschreiben: die
  * Zeit in Worten, die Personen als Avatar mit Namen, beim Geburtstag das Bild
@@ -126,7 +126,7 @@
 
 /* 24px-Scheibe mit 11px-Initialen (Caption 2, die kleinste Textrolle): das
  * Verhaeltnis von 0,46 liegt unter der Lesbarkeitsgrenze des Avatar-Stapels
- * (<= 0,55, user-multi-select.js). Farbe und Tinte setzt die Komponente aus
+ * (<= 0,55, user-multi-select.ts). Farbe und Tinte setzt die Komponente aus
  * der Identitaetsfarbe der Person. */
 .detail-head__avatar {
   display: inline-flex;
@@ -266,7 +266,7 @@
 }
 
 /* Folgeaktion am Ende einer Zeile („In Maps oeffnen" an der Ort-Zeile,
- * detail-view.js detailRowEl `action`). Leise und rechts, auf der Hoehe des
+ * detail-view.ts detailRowEl `action`). Leise und rechts, auf der Hoehe des
  * Labels - der Wert bleibt Text, die Aktion ist ausdruecklich (#1110). */
 .detail-row__action {
   flex-shrink: 0;
@@ -455,7 +455,7 @@
 }
 
 /* Die Eingabezeile, in die sich „Teilaufgabe hinzufuegen" verwandelt (A3
- * P1-1, task-detail.js `subtaskComposer`): ein kanonisches Feld ueber die
+ * P1-1, task-detail.ts `subtaskComposer`): ein kanonisches Feld ueber die
  * Breite der Liste, so hoch wie eine Teilaufgaben-Zeile. Enter oder der Knopf
  * daneben legt an, der Fokus bleibt fuer die naechste. `[hidden]` braucht fuer Feld UND Knopf die
  * eigene Regel, weil `display: flex` das Browser-`hidden` sonst sticht
@@ -522,7 +522,7 @@
 /* Eine Aktion, die am Anfang steht (Löschen), schiebt den Rest ans Ende -
  * dasselbe Muster wie in den Formular-Fußzeilen der Module. Logisch statt
  * `margin-right`: in RTL steht der Anfang rechts. Am Ende, in der Daumenzone,
- * steht mit `edit.primary` die Hauptaktion (detail-view.js, openAsSheet). */
+ * steht mit `edit.primary` die Hauptaktion (detail-view.ts, openAsSheet). */
 .detail-view__action--start {
   margin-inline-end: auto;
 }
@@ -531,7 +531,7 @@
  * Pane-Wechsel Detail ↔ Formular
  * -------------------------------------------------------- */
 
-/* Höhenübergang der Karte. Die Klasse setzt detail-view.js nur für die Dauer
+/* Höhenübergang der Karte. Die Klasse setzt detail-view.ts nur für die Dauer
  * des Wechsels, damit `height` sonst frei bleibt und das Sheet weiterhin auf
  * Inhaltshöhe schrumpft.
  *
@@ -545,7 +545,7 @@
  * Seitenwechsel aussehen statt wie zwei Seiten derselben Karte.
  *
  * Wer diesen Übergang trotzdem entfernen will, entfernt auch die Regel unten im
- * prefers-reduced-motion-Block und `withHeightTransition` in detail-view.js -
+ * prefers-reduced-motion-Block und `withHeightTransition` in detail-view.ts -
  * die Funktion misst sonst zweimal die Panelhöhe für nichts. */
 .modal-panel--resizing {
   transition: height var(--duration-md) var(--ease-out);
@@ -576,7 +576,7 @@
   gap: var(--space-3);
   min-width: calc(var(--space-16) * 4);
   max-width: calc(var(--space-16) * 5);
-  /* Höhengrenze mit demselben Rand, den positionPopover() in detail-view.js
+  /* Höhengrenze mit demselben Rand, den positionPopover() in detail-view.ts
    * einhält (POPOVER_MARGIN = 8px = --space-2). Die Leseansicht ist gegenüber
    * dem alten Termin-Popup gewachsen - Wiederholung, Erinnerungen und
    * Sichtbarkeit kamen hinzu. Ohne Grenze läuft die Karte auf einem kurzen
@@ -596,7 +596,7 @@
 }
 
 /* DER BEHAELTER TRAEGT KEINEN RING (R24 S13). Das Popover nimmt beim Oeffnen
- * selbst den Fokus (detail-view.js, tabIndex -1), damit Tab in seine Knoepfe
+ * selbst den Fokus (detail-view.ts, tabIndex -1), damit Tab in seine Knoepfe
  * fuehrt. Nach einem Mausklick auf eine Mahlzeitkarte gab Chrome ihm den
  * violetten Ring (die Karte haengt an SortableJS, der Klick fokussierte
  * nichts), am Termin nicht - dieselbe Karte in zwei Zustaenden. Wie beim
@@ -609,8 +609,8 @@
 /* DER AUSGANG (Critique R18): die Karte blendete ein und war beim Schliessen
  * in einem Frame weg. Jetzt die Grammatik des Popover-Menues: sie blendet aus
  * und nimmt 4 % zurueck, zum Anker hin (`transform-origin` setzt
- * positionPopover in detail-view.js), kuerzer als die Einfahrt und ohne noch
- * einen Zeiger zu nehmen. detail-view.js nimmt den Knoten danach aus dem Baum.
+ * positionPopover in detail-view.ts), kuerzer als die Einfahrt und ohne noch
+ * einen Zeiger zu nehmen. detail-view.ts nimmt den Knoten danach aus dem Baum.
  * ZWEI KLASSEN IM SELEKTOR: der Ausgang muss die Einfahrt schlagen, gleich wo
  * er steht (test:motion, Guard 1). */
 @keyframes detail-popover-out {
@@ -668,7 +668,7 @@
 }
 
 /* --------------------------------------------------------
- * Präsentation: Detailspalte (Liste + Detail, utils/master-detail.js)
+ * Präsentation: Detailspalte (Liste + Detail, utils/master-detail.ts)
  *
  * Kopf und Fußzeile bringt die Spalte mit (layout.css, `.split-view__*`);
  * hier nur der Innenabstand des Lese-Körpers, damit er mit Titel und
@@ -692,7 +692,7 @@
  *
  * Der Fuss einer offenen Aufgabe brach auf dem Telefon auf zwei Reihen
  * (gemessen 133px; "Aufgabe archivieren" allein 188px). Starten, Archivieren
- * und Loeschen traten dort in EIN Mehr-Menue (task-detail.js,
+ * und Loeschen traten dort in EIN Mehr-Menue (task-detail.ts,
  * wireDetailMoreMenu); ihre Knoepfe bleiben verborgen im Fuss, weil das Menue
  * sie ausloest. Am Desktop sollten "alle Aktionen passen" - seit Erledigen der
  * volle Primaerknopf ist, stimmte das nicht mehr: in der Detailspalte brauchte

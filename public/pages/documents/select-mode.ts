@@ -15,7 +15,7 @@ import { reportError } from './errors.ts';
 import { renderAll } from './views/frame.ts';
 import { renderDocuments, filteredDocuments } from './views/list.ts';
 import { syncToolsMenu } from './views/tools-menu.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 // --------------------------------------------------------
 // Auswahl-Modus (opt-in Bulk) — folgt der Kontakte-Grammatik
@@ -44,7 +44,7 @@ export function exitSelectMode() {
 }
 
 /**
- * Die Sammelaktionen der Auswahl - in der Pille der Shell (utils/bulk-pill.js)
+ * Die Sammelaktionen der Auswahl - in der Pille der Shell (utils/bulk-pill.ts)
  * wie Aufgaben, Kontakte, Einkauf und Vorrat (Re-Critique 2026-09-27, R11 H4).
  * Vorher stand hier eine eigene Leiste ueber der Liste: vier `.btn`-Knoepfe
  * und ein gefuelltes rotes „Loeschen" auf einer getoenten Flaeche, die mobil

@@ -209,10 +209,12 @@ test('Abo-Zeile: der Koerper oeffnet, Verlaengern ist die eine Handlung, Loesche
 /** Wischt die Karte `id` um `dx`; sagt, ob die Zeile dem Finger folgte. */
 async function wisch(/** @type {Page} */ page, /** @type {number} */ id, /** @type {number} */ dx) {
   const row = q(page, `.swipe-row[data-swipe-id="${id}"]`);
-  const touch = (/** @type {string} */ type, /** @type {number} */ x) => row.dispatchEvent(ereignis(type, { target: row, touches: [{ clientX: x, clientY: 0 }] }));
+  const touch = (/** @type {string} */ type, /** @type {number} */ x) => row.dispatchEvent(ereignis(type, { target: row, touches: type === 'touchend' ? [] : [{ clientX: x, clientY: 0 }] }));
   touch('touchstart', 200); touch('touchmove', 200 + dx / 2); touch('touchmove', 200 + dx);
   const bewegt = row.classes.has('swipe-row--swiping');
   touch('touchend', 200 + dx);
+  // Die Loeschseite laeuft erst aus (--duration-md, ohne Tokens 200ms) und ruft dann die Aktion.
+  if (bewegt) await new Promise((resolve) => setTimeout(resolve, 260));
   await settle(20);
   return bewegt;
 }
@@ -638,7 +640,7 @@ test('Aufteilung: jede Ausgabe oeffnet das Leseblatt; Bearbeiten bietet es nur m
   });
   // Eine Zeile aus der Zeit mit Schreibrecht: nach dem Entzug bietet auch sie kein Bearbeiten an.
   await mitAufteilung({}, async (page) => {
-    const { setPermissions } = await import('../public/permissions.js');
+    const { setPermissions } = await import('../public/permissions.ts');
     setPermissions({ admin: false, modules: { budget: 'read' }, widgets: {}, capabilities: {} });
     await oeffne(page, false, 'Recht entzogen', false);
   });

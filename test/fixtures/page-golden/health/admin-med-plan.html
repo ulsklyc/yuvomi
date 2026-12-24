@@ -799,7 +799,7 @@
                     </summary>
                     <ul class="health-medlog__list">
                       <li class="health-medlog__row">
-                        <button aria-label="Eintrag korrigieren: medication.admin.private mxmedadmin, 11.03. · 12:02" class="health-medlog__edit" data-medlog-edit="4" type="button">
+                        <button aria-label="Eintrag korrigieren: medication.admin.private mxmedadmin, 11.03. · 12:02, Genommen" class="health-medlog__edit" data-medlog-edit="4" type="button">
                           <i aria-hidden="true" data-lucide="check">
                           </i>
                           <span class="health-medlog__med">
@@ -814,7 +814,7 @@
                         </button>
                       </li>
                       <li class="health-medlog__row is-muted">
-                        <button aria-label="Eintrag korrigieren: medication.admin.private mxmedadmin, 11.03. · 12:00" class="health-medlog__edit" data-medlog-edit="3" type="button">
+                        <button aria-label="Eintrag korrigieren: medication.admin.private mxmedadmin, 11.03. · 12:00, Übersprungen" class="health-medlog__edit" data-medlog-edit="3" type="button">
                           <i aria-hidden="true" data-lucide="circle-slash">
                           </i>
                           <span class="health-medlog__med">
@@ -829,7 +829,7 @@
                         </button>
                       </li>
                       <li class="health-medlog__row">
-                        <button aria-label="Eintrag korrigieren: medication.admin.private mxmedadmin, 11.03. · 08:05" class="health-medlog__edit" data-medlog-edit="1" type="button">
+                        <button aria-label="Eintrag korrigieren: medication.admin.private mxmedadmin, 11.03. · 08:05, Genommen" class="health-medlog__edit" data-medlog-edit="1" type="button">
                           <i aria-hidden="true" data-lucide="check">
                           </i>
                           <span class="health-medlog__med">
@@ -1087,6 +1087,30 @@
               </span>
             </span>
           </label>
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="med-end-date">
+            Einnehmen bis
+          </label>
+          <yuvomi-datepicker class="ydp" id="med-end-date" type="date" value>
+            <div class="ydp__fields">
+              <div class="ydp__sub ydp__sub--date">
+                <input :value aria-invalid="false" aria-label="Einnehmen bis" autocomplete="off" class="form-input ydp__input" inputmode="text" placeholder="TT.MM.JJJJ" type="text">
+                <input :value aria-hidden="true" class="ydp__native" tabindex="-1" type="date">
+                <button aria-expanded="false" aria-haspopup="dialog" aria-label="Kalender öffnen" class="ydp__trigger" type="button">
+                  <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24">
+                    <rect height="18" rx="2" width="18" x="3" y="4">
+                    </rect>
+                    <path d="M16 2v4M8 2v4M3 10h18">
+                    </path>
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </yuvomi-datepicker>
+          <p class="form-hint">
+            Der letzte Tag der Einnahme. Danach keine Dosen und keine Erinnerungen mehr.
+          </p>
         </div>
         <div class="modal-grid modal-grid--2" id="med-prn-fields" style="display: none;">
           <div class="form-field">

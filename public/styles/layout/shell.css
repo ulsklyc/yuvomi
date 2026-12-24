@@ -1,0 +1,621 @@
+/* Part of layout.css, which lists the parts in cascade order. */
+@layer legacy {
+
+/* --------------------------------------------------------
+ * App-Shell
+ * -------------------------------------------------------- */
+.app-shell {
+  display: flex;
+  flex-direction: column;
+  /* Drei Zeilen, und jede gilt fuer andere Browser (#1276). Dieselbe Kette
+   * steht an body in reset.css - an beiden Stellen, weil fill-available sich
+   * am Containing Block misst: haette body 100vh, maesse die Shell auf iOS
+   * wieder die grosse Hoehe.
+   *   - 100dvh: wer dvh kennt (Chrome ab 108, Safari ab 15.4), nimmt die
+   *     letzte Zeile, die beiden davor sind dort ueberstimmt.
+   *   - -webkit-fill-available: wer dvh nicht kennt, aber das hier (an der
+   *     Untergrenze Chrome 105 bis 107), fuellt den Containing Block. 100vh
+   *     waere auf dem Telefon die grosse Hoehe, bei eingefahrener
+   *     Adressleiste, und die untere Navigation laege unter der Leiste.
+   *   - 100vh: wer beides nicht kennt - an der Untergrenze kein Browser mehr,
+   *     die Zeile ist der letzte Halt. Ohne jede Hoehe waechst #main-content
+   *     auf Inhaltshoehe, und der Hauptbereich scrollt nicht mehr - die
+   *     Seitenleiste daneben schon (#1276).
+   * Die Reihenfolge ist die Regel: umgestellt gewaenne die falsche Zeile. */
+  height: 100vh;
+  height: -webkit-fill-available;
+  height: 100dvh;
+  /* Positioniert, seit hier der Backdrop hing (gestrichen mit R18); absolut
+   * gesetzte Shell-Kinder messen sich seither an dieser Box. Bewusst KEIN
+   * isolation/z-index: .app-shell bleibt kein eigener Stacking-Context, damit
+   * die globale z-Reihenfolge (Toast 300 > Modal 200 etc.) unveraendert bleibt. */
+  position: relative;
+}
+
+/* --------------------------------------------------------
+ * Loading-Screen
+ * -------------------------------------------------------- */
+.app-loading {
+  display: block;
+  position: relative;
+  /* vh-Zwilling fuer Browser ohne dvh (#1276), siehe .app-shell. */
+  min-height: 100vh;
+  min-height: 100dvh;
+  width: 100%;
+  background-color: var(--color-bg);
+  /* Das Marken-Lichtfeld (tokens.css, `--brand-field`): dasselbe stehende
+   * Raumlicht wie hinter der Glastafel der Zugangsseiten - wer abgemeldet
+   * startet, sieht vom Ladebild zur Anmeldung EINEN Raum. Kein Filter, keine
+   * Animation auf der Flaeche; nur der Schriftzug darin pulsiert. */
+  background-image: var(--brand-field);
+  background-repeat: no-repeat;
+}
+
+/* VOM HOME-BILDSCHIRM GESTARTET GILT DIESELBE KETTE WIE IM BROWSER (#2390).
+ * Mit status-bar-style "default" zeichnet iOS die Statusleiste als eigene,
+ * deckende Flaeche, und das Fenster der Seite beginnt darunter: 100dvh ist
+ * genau dieses Fenster. Die frueheren lvh-Regeln (#2417) galten fuer
+ * black-translucent, wo die Seite unter der Statusleiste lag; mit "default"
+ * machten sie die App um die Hoehe der Statusleiste zu hoch. Stil und Hoehe
+ * haelt test:old-browser-fallbacks zusammen. */
+
+/* Label-Farbe statt Akzent (R18): der Schriftzug steht direkt auf dem
+ * Lichtfeld, und Violett auf violettem Licht faellt im Kern unter 3:1. Die
+ * Tinte haelt ueberall auf dem Feld mindestens 8:1 (hell) - und DESIGN.md
+ * fuehrt Akzent-Titel ohnehin als Verbot. */
+.app-loading__logo {
+  font-size: var(--text-2xl);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text-primary);
+}
+
+/* DIE SKIZZE DER SHELL (R20, Re-Critique 2026-10-17 a6 P2: 4,8 s ein
+ * pulsierender Schriftzug am kalten Telefon). Sie steht still - eine
+ * Schleife ueber Sekunden sagt "es haengt", eine ruhige Skizze sagt "gleich
+ * hier". Geometrie wie die Shell: Kopf mit Siegel auf dem Seitenrand, Karten
+ * im Raster der Uebersicht, unten die Kapsel auf ihrer Hoehe (am Desktop die
+ * schwebende Seitenleiste). Die Flaechen sind die der echten Karten, nur leer. */
+.app-loading__page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: calc(var(--safe-area-inset-top) + var(--space-4)) var(--page-gutter) var(--space-4);
+}
+
+.app-loading__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--target-base);
+  margin-block-end: var(--space-2);
+}
+
+.app-loading__seal {
+  flex: 0 0 auto;
+  inline-size: var(--target-sm);
+  block-size: var(--target-sm);
+}
+
+.app-loading__card {
+  block-size: 9rem;
+  border-radius: var(--radius-glass-card);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-xs);
+}
+
+/* DIE SKIZZE IST DIE UEBERSICHT (R21 S9b, Critique a1 "Ladebild passt nicht
+ * zum ersten Schirm"). Seit D5 beginnt die Uebersicht mit Gruss, Wetterzeile
+ * und dem Tagesprogramm als EINER hohen Karte; die Skizze zeigte drei Karten
+ * (144/96/192px) ab y=84, das Programm stand dann ab y=226. Jetzt stehen
+ * Balken fuer Gruss, Wetter und "Heute wichtig" und eine Programmkarte dort,
+ * wo sie gleich stehen; am Desktop darunter die Kachelreihe. Die Balken sind
+ * Flaechen der Mulde, keine Schrift - nichts bewegt sich (R20). */
+.app-loading__bar {
+  display: block;
+  border-radius: var(--radius-full);
+  background-color: var(--color-fill-well);
+}
+
+.app-loading__bar--title {
+  block-size: var(--type-page-title-mobile);
+  inline-size: 64%;
+}
+
+.app-loading__bar--weather {
+  block-size: var(--type-caption);
+  inline-size: 28%;
+}
+
+.app-loading__bar--section {
+  block-size: var(--type-section-title);
+  inline-size: 36%;
+  margin-block-start: calc(var(--space-6) + var(--space-3));
+}
+
+.app-loading__card--program {
+  block-size: min(27rem, 52vh);
+}
+
+.app-loading__row {
+  display: none;
+}
+
+/* Am Desktop traegt die Seitenleiste die Marke (ihre Skizze ist die Schiene),
+ * und die Uebersicht beginnt mit dem Gruss ohne Wetterzeile: kein Kopf, kein
+ * Wetterbalken, der Gruss auf seiner Hoehe. */
+@media (min-width: 1024px) {
+  .app-loading__head,
+  .app-loading__bar--weather {
+    display: none;
+  }
+
+  .app-loading__bar--title {
+    margin-block-start: calc(var(--space-8) + var(--space-2));
+  }
+
+  .app-loading__bar--section {
+    margin-block-start: var(--space-6);
+  }
+
+  .app-loading__card--program {
+    block-size: min(19rem, 38vh);
+  }
+
+  .app-loading__row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-4);
+    margin-block-start: var(--space-2);
+  }
+
+  .app-loading__row > .app-loading__card {
+    block-size: 12rem;
+  }
+}
+
+.app-loading__capsule {
+  position: fixed;
+  inset-inline: var(--nav-bar-gutter);
+  bottom: calc(var(--safe-area-inset-bottom) + var(--space-2));
+  max-inline-size: var(--nav-capsule-max);
+  margin-inline: auto;
+  block-size: var(--nav-height-mobile);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-full);
+  background-color: var(--glass-bg-elevated);
+  box-shadow: var(--glass-shadow-capsule);
+}
+
+.app-loading__rail {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .app-loading__capsule {
+    display: none;
+  }
+
+  .app-loading__rail {
+    display: block;
+    position: fixed;
+    inset-block: var(--sidebar-float-gap);
+    inset-inline-start: var(--sidebar-float-gap);
+    inline-size: calc(var(--sidebar-width-expanded) - var(--sidebar-float-gap));
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-glass-card);
+    background-color: var(--glass-bg-elevated);
+    box-shadow: var(--glass-shadow-md);
+  }
+
+  .app-loading__page {
+    margin-inline-start: var(--sidebar-width-expanded);
+    max-inline-size: calc(var(--content-max-width) + 2 * var(--page-gutter));
+  }
+}
+
+/* Sitzung gerade nicht pruefbar (utils/session-unreachable.ts, Critique R19):
+ * der Zustand ersetzt den Ladebildschirm und steht im selben Raum - Lichtfeld,
+ * Spaltenfluss, mittig. Ohne diese Regeln saesse er ab 1024px in der Zeile der
+ * Shell als schmale Spalte am linken Rand. Der Container nimmt keinen Fokus
+ * (R19 Nachlese): er sagt sich als Alarm an, Tab erreicht Details und
+ * Knopf.
+ *
+ * KEIN TEXT DIREKT AUF DEM FELD (tokens.css, `--brand-field`): der Zustand
+ * steht auf derselben Tafel wie die Zugangsseiten (`.auth-page` in auth.css,
+ * dort Herleitung der Werte), in derselben Breite. Bis v2.91.0 stand er nackt
+ * auf dem Feld - Satz 4,36:1 und "Technische Details" 4,01:1 (hell,
+ * gemessen). Die Regeln stehen hier und nicht als Selektor in auth.css, weil
+ * der Router auth.css nur fuer die Zugangsseiten laedt; test:material haelt
+ * beide Tafeln gleich und rechnet jeden Text gegen den schlechtesten Grund. */
+.app-shell:has(> .session-unreachable) {
+  flex-direction: column;
+  background-color: var(--color-bg);
+  background-image: var(--brand-field);
+  background-repeat: no-repeat;
+}
+
+.app-shell > .session-unreachable {
+  margin: auto;
+  inline-size: min(100% - 2 * var(--space-4), 380px + 2 * var(--space-4));
+  /* Das Polster der Tafel ersetzt das des Leerzustands (48px oben). */
+  padding: var(--space-6) var(--space-4) var(--space-4);
+  background-color: var(--color-surface);
+  border: var(--space-px) solid var(--glass-border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--glass-inset-elevated), var(--glass-shadow-lg);
+}
+
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .app-shell > .session-unreachable {
+    background-color: var(--glass-bg-elevated);
+    backdrop-filter: var(--blur-lg) saturate(var(--lg-glass-saturate));
+    -webkit-backdrop-filter: var(--blur-lg) saturate(var(--lg-glass-saturate));
+  }
+}
+
+/* --------------------------------------------------------
+ * Seiten-Übergang (View Transition, harter Schnitt)
+ * -------------------------------------------------------- */
+/* Basis: unsichtbar vor Animation */
+.page-transition {
+  opacity: 0;
+  /* Höhe durchreichen: dieser Wrapper steht zwischen .app-content und jedem
+   * Modul-Root. Ohne eigene Höhe ist er `auto`, und ein `height: 100%` am
+   * Modul-Root darunter hat keinen definiten Bezug - die Prozentangabe fällt
+   * dann still auf `auto` zurück und der Root wächst mit seinem Inhalt statt
+   * sich in den verfügbaren Platz zu fügen.
+   *
+   * Genau daran hingen die acht `height: calc(100dvh - ...)`-Formeln in den
+   * Modul-CSS: sie rechneten die Viewport-Höhe nach, weil die Kette sie nicht
+   * lieferte. Nachgerechnete Höhen kennen aber nur, was zum Zeitpunkt des
+   * Schreibens unter der Seite lag - die FAB-Zone (--fab-safe-zone) kam später
+   * dazu und fehlte in allen acht. Mit durchgereichter Höhe stimmt jede
+   * Änderung an .app-content automatisch überall.
+   *
+   * Seiten, die länger sind als der Platz (kein overflow am Root), laufen wie
+   * bisher heraus und werden von .app-content gescrollt. */
+  height: 100%;
+}
+
+/* Ohne View Transitions gibt es keinen Rueckfall mehr: der Seitenwechsel
+ * schneidet auch dort (Critique R22, D1). Bis dahin blendete hier
+ * `.page-transition--in` (vorher ein 20px-Slide mit Glas-Feder). Sichtbar
+ * macht den Wrapper der Router per Inline-Deckkraft im Tausch. */
+
+/* --------------------------------------------------------
+ * Seitenwechsel als View Transition (utils/view-transition.ts)
+ *
+ * Grundsatz: Kontinuitaet vor Effekt. Navigation, Kopf und Tab-Leisten
+ * STEHEN, nur der Inhalt wechselt - wie Apples Tab-Wechsel, der gar nicht
+ * gleitet. Der Browser haelt das alte Bild, bis das neue steht - der leere
+ * Frame zwischen altem und neuem Inhalt ist damit weg. Der Seitenwechsel
+ * schneidet dann hart (`html.page-cut`, R22 D1, unten); die Blenden hier
+ * gelten dem Theme-Wechsel und den Regionen.
+ *
+ * Was steht, traegt einen Namen und faellt aus dem Wurzelbild heraus:
+ *   - `nav-sidebar`, `nav-bottom` (die Kapsel), `nav-bottom-indicator` (ihre
+ *     Pille), `page-fab`: nur das LEBENDE neue Bild, ohne Blende. Die Pille
+ *     gleitet seit dem Tipp (updateNav) - ein eingefrorenes altes Bild
+ *     darueber waere ihr Geist.
+ *   - `kitchen-tabs` (kitchen-tabs.css): derselbe Knoten vorher und nachher,
+ *     ebenso nur lebend - seine Kapsel gleitet dort zum Ziel.
+ *   - `page-toolbar` (per Inline-Stil am ersten Kopf): Kopf steht, die
+ *     Gruppe bewegt sich nicht (`animation: none`) - kein Kopf gleitet. Beim
+ *     Seitenwechsel schneidet sein Inhalt mit der Wurzel (`html.page-cut`);
+ *     ueberblendet wird er nur beim Theme-Wechsel.
+ * Kommt ein Name nur auf EINER Seite vor (Kueche betreten/verlassen), folgt
+ * er der Wurzel (`:only-child` laesst ihre Regel stehen: Schnitt beim
+ * Seitenwechsel, Blende beim Theme).
+ * -------------------------------------------------------- */
+/* Die Chrome-Namen stehen NUR waehrend des Wechsels:
+ * swapPage setzt `html.page-swapping` vor startViewTransition und nimmt es nach
+ * dem letzten Wechsel wieder ab. Dauerhaft gesetzt macht ein Name die Leiste
+ * zur Backdrop Root - der `backdrop-filter` der Kapsel `.nav-bottom__items` und
+ * des Seitenleisten-Indikators sah dann nur den transparenten Elternknoten, und
+ * Schrift lief scharf durchs Glas (Re-Critique 2026-09-28, A1 P1-1). Waehrend
+ * des Wechsels ist das egal: dort steht die Leiste als eigenes Bild still.
+ * Guard: test-motion.js (8). */
+html.page-swapping .nav-sidebar {
+  view-transition-name: nav-sidebar;
+}
+
+/* DIE KAPSEL TRAEGT DEN NAMEN SELBST, nicht ihr Elternknoten (Critique R18).
+ * An `.nav-bottom` machte der Name die Zone auch waehrend des Wechsels zur
+ * Backdrop Root: die Kapsel darin verlor fuer die rund 200ms der Blende ihr
+ * Glas, Zeilentext lief scharf durch sie hindurch (Zwischenbild bei 67ms).
+ * Am Glas-Element selbst uebernimmt der Browser dessen `backdrop-filter` an
+ * die Gruppe des Uebergangs - und die blurrt das Wurzelbild darunter. Eine
+ * Engine, die das nicht tut, zeigt die Kapsel wie vorher: kurz ohne Blur.
+ *
+ * Die Pille ist ein GESCHWISTER der Kapsel (misst echte Rects) und laege im
+ * Wurzelbild unter dem Glas - sie bekommt deshalb ihren eigenen Namen und
+ * gleitet wie bisher lebend zum Ziel.
+ *
+ * Jeder Name hat genau EINEN Traeger (test:motion): ein doppelter verwirft
+ * die ganze Transition. */
+html.page-swapping .nav-bottom__items {
+  view-transition-name: nav-bottom;
+}
+
+html.page-swapping .nav-bottom__indicator {
+  view-transition-name: nav-bottom-indicator;
+}
+
+/* DER FAB STEHT WIE DER KOPF (R18). Er ist je Seite ein neuer Knoten und
+ * blendete mit der Wurzel - dazu poppte er bei jedem Wechsel neu herein
+ * (`fab-in`, 4 von 4 Messungen). In der Ebene steht hoechstens einer; angedockt
+ * im Kopf (Desktop) gehoert er zum Kopf und traegt keinen eigenen Namen. Hat
+ * nur eine Seite einen, blendet er wie die Wurzel (`:only-child`). */
+html.page-swapping .fab-layer .page-fab {
+  view-transition-name: page-fab;
+}
+
+/* Gedacht war: Tipps gehen waehrend der Blende an das echte Dokument darunter.
+ * Chromium trifft waehrend einer Wurzel-Transition aber nur <html>, trotz
+ * dieser Regel (gemessen 2026-09-27). Deshalb bricht swapPage
+ * (utils/view-transition.ts) die Blende beim ersten Tipp ab - der naechste
+ * Tipp erreicht die Seite. Die Regel bleibt fuer Engines, die sie ehren. */
+::view-transition {
+  pointer-events: none;
+}
+
+/* Die Bilder von Wurzel und Kopf blenden auf dem Token.
+ *
+ * UND HALTEN IHR ENDE (Critique R21, Geisterframe): die Gruppe des Kopfs
+ * steht (`animation: none` unten), und der Shorthand setzt dabei auch
+ * `animation-fill-mode` auf `none` - die Bilder erben ihn. Das alte Kopfbild
+ * war nach 200ms fertig, die Transition lebte aber noch einen Frame, weil die
+ * Wurzel ihr Ende per `both` haelt; ohne Fuellung stand der alte Kopf dort
+ * wieder deckend ueber dem neuen (beim Ankommen auf / 5 von 5 Mal "Aufgaben"
+ * ueber dem Gruss). Gilt auch unter reduzierter Bewegung, wo alle Gruppen
+ * stehen. Guard: test-motion.js. */
+::view-transition-old(root),
+::view-transition-new(root),
+::view-transition-old(page-toolbar),
+::view-transition-new(page-toolbar) {
+  animation-duration: var(--duration-md);
+  animation-timing-function: var(--ease-out);
+  animation-fill-mode: both;
+}
+
+/* AUCH DIE GRUPPEN laufen auf dem Token, nicht auf dem UA-Default (Critique
+ * 2026-10-16, A5). Die Gruppe `root` lief 250ms und hielt die ganze
+ * Transition 50ms laenger offen als ihre Blende - gemessen 306-316ms vom
+ * Start bis `finished`, und solange schluckt sie Tipps (siehe oben).
+ * NUR DIE GRUPPEN: die Bilder erben Dauer und Verzug von ihrer Gruppe
+ * (UA-Stylesheet, `inherit`). Die stehenden Namen unten setzen ihre Gruppe auf
+ * `animation: none` und damit auf 0s - ihre Bilder erben die 0s und zeigen
+ * sofort das lebende Bild. Eine Dauer an `::view-transition-new(*)` braeche
+ * genau das: gemessen blendete die Seitenleiste dann 200ms mit sich selbst
+ * (die `:not(:only-child)`-Regeln unten greifen im gemessenen Chrome nicht).
+ * `*` hat die Spezifitaet 0, die benannten Regeln schlagen es. */
+::view-transition-group(*) {
+  animation-duration: var(--duration-md);
+  animation-timing-function: var(--ease-out);
+}
+
+/* SEITENLEISTE EIN-/AUSKLAPPEN (utils/sidebar-glide.ts, R24 S12): die Kanten
+ * von Tafel und Inhalt gleiten, die Bilder darin werden nicht gestaucht -
+ * links verankert, in ihrer Groesse, von der gleitenden Kante beschnitten.
+ * Die Tafel behaelt dabei ihre Rundung. Unter reduzierter Bewegung startet
+ * das Skript keine Transition (der Wechsel steht). */
+::view-transition-group(sidebar-panel),
+::view-transition-group(sidebar-content) {
+  animation-duration: var(--duration-xl);
+  animation-timing-function: var(--ease-out);
+  overflow: clip;
+}
+
+::view-transition-group(sidebar-panel) {
+  border-radius: var(--radius-glass-card);
+}
+
+::view-transition-old(sidebar-panel),
+::view-transition-new(sidebar-panel),
+::view-transition-old(sidebar-content),
+::view-transition-new(sidebar-content) {
+  inline-size: auto;
+  block-size: 100%;
+  object-fit: none;
+  object-position: left top;
+}
+
+::view-transition-group(page-toolbar),
+::view-transition-group(nav-sidebar),
+::view-transition-group(nav-bottom),
+::view-transition-group(nav-bottom-indicator),
+::view-transition-group(page-fab),
+::view-transition-group(kitchen-tabs) {
+  animation: none;
+}
+
+/* Der `backdrop-filter`, den die Gruppe vom Glas-Element uebernimmt, folgt
+ * IHREM Kasten: ohne Rundung blurrte ein Rechteck ueber die Ecken der Kapsel
+ * hinaus (im Zwischenbild gesehen). Kapsel und FAB sind voll gerundet. */
+::view-transition-group(nav-bottom),
+::view-transition-group(page-fab) {
+  border-radius: var(--radius-full);
+}
+
+::view-transition-old(nav-sidebar):not(:only-child),
+::view-transition-old(nav-bottom):not(:only-child),
+::view-transition-old(nav-bottom-indicator):not(:only-child),
+::view-transition-old(page-fab):not(:only-child),
+::view-transition-old(kitchen-tabs):not(:only-child) {
+  display: none;
+}
+
+::view-transition-new(nav-sidebar):not(:only-child),
+::view-transition-new(nav-bottom):not(:only-child),
+::view-transition-new(nav-bottom-indicator):not(:only-child),
+::view-transition-new(page-fab):not(:only-child),
+::view-transition-new(kitchen-tabs):not(:only-child) {
+  animation: none;
+}
+
+/* ZWISCHEN GLEICHRANGIGEN ZIELEN EIN HARTER TAUSCH (Critique R22, D1).
+ * Tab-Leiste, Seitenleiste, Mehr-Blatt, Befehlspalette, Kuechen-Reiter: der
+ * Wechsel blendete 200ms, alter und neuer Inhalt standen 13-15 Frames doppelt
+ * belichtet uebereinander, und die Pille stand dabei schon am Ziel. Jetzt haelt
+ * die Transition nur noch das alte Bild, bis die Zielseite gezeichnet hat
+ * (hoechstens FIRST_RENDER_WAIT_MS, danach ihr Skelett) - und schneidet dann:
+ * das alte Bild faellt weg, das neue steht sofort, Kopf und Wurzel blenden
+ * nicht. Gerichtet gleitet nur der Weg in die Hierarchie hinein und zurueck
+ * (`region-*` unten). Unter reduzierter Bewegung derselbe Schnitt; er ist
+ * keine Bewegung. `html.page-cut` setzt swapPage fuer die Dauer des Wechsels.
+ * Der Schnitt gilt auch zwischen zwei Kuechen-Reitern (vorher blendete dort
+ * der Koerper, R21 D11). Guard: test:motion. */
+html.page-cut::view-transition-old(root),
+html.page-cut::view-transition-old(page-toolbar) {
+  display: none;
+}
+
+html.page-cut::view-transition-new(root),
+html.page-cut::view-transition-new(page-toolbar),
+html.page-cut::view-transition-group(root) {
+  animation: none;
+}
+
+/* GERICHTETER WECHSEL EINER REGION (R19, utils/content-swap.ts swapRegion).
+ * Kalender-Ansichten und Drill-down: die Region traegt fuer die Dauer den
+ * Namen `region-swap`, Navigation/Kapsel/FAB stehen (`html.page-swapping`
+ * oben). Die Wurzel zeigt NUR ihr lebendes neues Bild - im Kopf gleitet die
+ * Segment-Kapsel weiter, ein eingefrorenes altes Bild darueber waere ihr
+ * Geist. Die Gruppe steht (`animation: none`) und schneidet ihre Bilder auf
+ * den Kasten der Region zu: nichts gleitet ueber Seitenleiste oder Kopf.
+ * `mix-blend-mode: normal`: die UA-Blende addiert sonst zwei deckende Bilder.
+ * Richtung in RTL gespiegelt ueber `--region-sign`. */
+html {
+  --region-sign: 1;
+  --region-shift: 24%;
+}
+
+html[dir='rtl'] {
+  --region-sign: -1;
+}
+
+html:active-view-transition-type(region-forward, region-back, region-fade)::view-transition-old(root) {
+  display: none;
+}
+
+html:active-view-transition-type(region-forward, region-back, region-fade)::view-transition-new(root) {
+  animation: none;
+}
+
+/* NUR WAAGERECHT ZUGESCHNITTEN (Critique R21): nichts gleitet ueber
+ * Seitenleiste oder Rand - aber die Gruppe hat die Hoehe der NEUEN Ebene, und
+ * ein Blatt, das noch laedt, ist kurz. Ganz zugeschnitten stand die alte
+ * Uebersicht dann im ersten Frame auf zwei Zeilen gekappt (Einstellungs-Drill,
+ * gemessen 124px). Senkrecht laeuft das alte Bild weiter aus. */
+::view-transition-group(region-swap) {
+  animation: none;
+  overflow: clip visible;
+}
+
+::view-transition-old(region-swap),
+::view-transition-new(region-swap) {
+  mix-blend-mode: normal;
+  animation-duration: var(--duration-lg);
+  animation-timing-function: var(--ease-out);
+  animation-fill-mode: both;
+}
+
+/* Vorwaerts: die neue Ebene kommt von der Seite herein und liegt oben, die
+ * alte tritt um ein Drittel des Wegs zurueck und blendet aus. */
+html:active-view-transition-type(region-forward)::view-transition-old(region-swap) {
+  animation-name: region-recede;
+  --region-dir: -1;
+}
+
+html:active-view-transition-type(region-forward)::view-transition-new(region-swap) {
+  animation-name: region-arrive;
+  --region-dir: 1;
+}
+
+/* Zurueck: die alte Ebene schiebt sich zur Seite hinaus und liegt dabei
+ * oben, die vorige kommt von leicht dahinter. */
+html:active-view-transition-type(region-back)::view-transition-old(region-swap) {
+  animation-name: region-leave;
+  --region-dir: 1;
+  z-index: 1;
+}
+
+html:active-view-transition-type(region-back)::view-transition-new(region-swap) {
+  animation-name: region-return;
+  --region-dir: -1;
+}
+
+html:active-view-transition-type(region-fade)::view-transition-old(region-swap) {
+  animation-name: region-fade-out;
+}
+
+html:active-view-transition-type(region-fade)::view-transition-new(region-swap) {
+  animation-name: region-fade-in;
+}
+
+@keyframes region-arrive {
+  from {
+    translate: calc(var(--region-dir) * var(--region-sign) * var(--region-shift)) 0;
+    opacity: 0;
+  }
+}
+
+@keyframes region-recede {
+  to {
+    translate: calc(var(--region-dir) * var(--region-sign) * var(--region-shift) / 3) 0;
+    opacity: 0;
+  }
+}
+
+@keyframes region-leave {
+  to {
+    translate: calc(var(--region-dir) * var(--region-sign) * var(--region-shift)) 0;
+    opacity: 0;
+  }
+}
+
+@keyframes region-return {
+  from {
+    translate: calc(var(--region-dir) * var(--region-sign) * var(--region-shift) / 3) 0;
+    opacity: 0;
+  }
+}
+
+@keyframes region-fade-out {
+  to { opacity: 0; }
+}
+
+@keyframes region-fade-in {
+  from { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #main-content {
+    transition: none;
+  }
+  /* BEWEGUNG FAELLT WEG, UEBERBLENDEN BLEIBT (Critique 2026-10-16, A5) - fuer
+   * Theme-Wechsel und Regionen. Die GRUPPEN stehen (sie tragen Lage und
+   * Groesse, also Bewegung); die Bilder blenden kurz ueber. Der Seitenwechsel
+   * schneidet ohnehin, hier wie ueberall (`html.page-cut`, R22 D1). */
+  ::view-transition-group(*) {
+    animation: none !important;
+  }
+  /* Der gerichtete Wechsel einer Region blendet nur, ohne Versatz. */
+  html:active-view-transition-type(region-forward, region-back, region-fade)::view-transition-old(region-swap) {
+    animation-name: region-fade-out;
+    animation-duration: var(--duration-sm);
+  }
+  html:active-view-transition-type(region-forward, region-back, region-fade)::view-transition-new(region-swap) {
+    animation-name: region-fade-in;
+    animation-duration: var(--duration-sm);
+  }
+  /* Nur Wurzel und Kopf: die stehenden Namen erben weiter 0s (oben). */
+  ::view-transition-old(root),
+  ::view-transition-new(root),
+  ::view-transition-old(page-toolbar),
+  ::view-transition-new(page-toolbar) {
+    animation-duration: var(--duration-sm);
+  }
+}
+
+}

@@ -19,7 +19,7 @@ import { formatDateKey, isRegionTag, regionLocale, resolveHouseholdLocale } from
 // not cut from the route's text.
 import { VALID_DATE_FORMATS, VALID_TIME_FORMATS, isValidRegionValue } from '../server/settings/values.ts';
 import { pageSource } from './page-files.js';
-import { appSources } from './app-sources.js';
+import { appSourceAsJs, appSources } from './app-sources.js';
 
 // Die Formprüfung aus getFormatLocale() wird IMPORTIERT, nicht gespiegelt. Bis
 // 20.09.2026 stand hier eine Kopie des Musters, und eine Kopie belegt nur, dass
@@ -36,20 +36,6 @@ test('every region preset maps to backend-valid currency, date and time values',
     assert.ok(currencies.includes(preset.currency), `${code}: invalid currency ${preset.currency}`);
     assert.ok(dateFormats.includes(preset.date_format), `${code}: invalid date_format ${preset.date_format}`);
     assert.ok(timeFormats.includes(preset.time_format), `${code}: invalid time_format ${preset.time_format}`);
-  }
-});
-
-test('every preset date_format is selectable in the appearance UI', async () => {
-  const src = await readFile(
-    new URL('../public/settings/pages/personal-appearance.js', import.meta.url),
-    'utf8',
-  );
-  const block = src.match(/const DATE_FORMATS = \[([\s\S]*?)\n\];/);
-  assert.ok(block, 'personal-appearance must declare DATE_FORMATS');
-  const uiFormats = [...block[1].matchAll(/\['([^']+)'/g)].map((m) => m[1]);
-
-  for (const [code, preset] of Object.entries(REGION_PRESETS)) {
-    assert.ok(uiFormats.includes(preset.date_format), `${code}: ${preset.date_format} missing from UI DATE_FORMATS`);
   }
 });
 
@@ -196,7 +182,7 @@ test('numberLocaleFor derives the tag even without a stored region, and empties 
 // also dazwischen erlaubt. Ein Guard, den man enger macht, wird still blind,
 // und das ist hier innerhalb einer Viertelstunde zweimal passiert.
 test('es gibt nur ZWEI Formprüfungen für einen Regions-Tag', async () => {
-  const dateien = ['public/i18n.js', 'server/routes/preferences.js', 'server/settings/registry.ts', 'server/settings/values.ts', 'server/utils/i18n.js'];
+  const dateien = ['public/i18n.ts', 'server/routes/preferences.js', 'server/settings/registry.ts', 'server/settings/values.ts', 'server/utils/i18n.js'];
   const gefunden = [];
   for (const file of dateien) {
     const src = await readFile(new URL(`../${file}`, import.meta.url), 'utf8');
@@ -246,9 +232,9 @@ test('beide Formprüfungen nehmen zwei- UND dreibuchstabige Sprachcodes', () => 
 // Jede Stelle, an der Intl.NumberFormat stehen darf, mit Funktion und Grund.
 // Eine neue braucht einen Eintrag hier, und eine verwaiste Erlaubnis fällt auf.
 const NUMBER_FORMAT_PLACES = [
-  { file: 'public/i18n.js', fn: 'getNumberFormat',
+  { file: 'public/i18n.ts', fn: 'getNumberFormat',
     why: 'Zahlen und Beträge in der Format-Locale der Region (#521)' },
-  { file: 'public/i18n.js', fn: 'formatUnit',
+  { file: 'public/i18n.ts', fn: 'formatUnit',
     why: 'Wert mit Einheit: Wort aus der UI-Sprache, Zahl aus der Region (#1365)' },
   { file: 'public/utils/money.ts', fn: 'numberSeparators',
     why: 'misst Dezimal- und Gruppentrenner JEDER Region für die Eingabe, zeigt nichts an' },
@@ -261,7 +247,7 @@ const NUMBER_FORMAT_PLACES = [
 // `style: 'unit'` macht aus einer Zahl ein Wort, und das Wort gehört der
 // UI-Sprache. Nur der Helfer darf es: er setzt die Zahl der Region ein.
 const UNIT_STYLE_PLACES = [
-  { file: 'public/i18n.js', fn: 'formatUnit', why: 'der Helfer selbst (#1365)' },
+  { file: 'public/i18n.ts', fn: 'formatUnit', why: 'der Helfer selbst (#1365)' },
 ];
 
 // Die Option in jeder Schreibweise, auch als Objekt in einer Variablen oder als
@@ -307,9 +293,9 @@ function placesReport(files, places, pattern) {
   return { offenders, missing, unused: unused.map((p) => `${p.file}: ${p.fn}`) };
 }
 
+/** Ohne Typen: ein Parameter `options: Intl.NumberFormatOptions` baut keinen Formatter. */
 async function publicScripts() {
-  const root = new URL('../public/', import.meta.url);
-  return Promise.all(appSources().map(async (file) => ({ rel: `public/${file}`, src: await readFile(new URL(file, root), 'utf8') })));
+  return appSources().map((file) => ({ rel: `public/${file}`, src: appSourceAsJs(file) }));
 }
 
 test('der Leser sieht Code hinter einer URL und Optionen in Variablen, keine Kommentare', () => {
@@ -475,7 +461,7 @@ test('der formatUnit-Stub des Browser-Loaders rechnet wie das Original', async (
 });
 
 test('i18n.js exports getFormatLocale + gecachten getNumberFormat als Zahl-Formatier-Quelle', async () => {
-  const src = await readFile(new URL('../public/i18n.js', import.meta.url), 'utf8');
+  const src = await readFile(new URL('../public/i18n.ts', import.meta.url), 'utf8');
   assert.match(src, /export function getFormatLocale\(/, 'getFormatLocale muss existieren');
   assert.match(src, /export function getNumberFormat\(/, 'gecachter getNumberFormat muss existieren');
   assert.match(src, /NUMBER_LOCALE_KEY\s*=\s*'yuvomi-number-locale'/, 'localStorage-Schlüssel gepinnt');

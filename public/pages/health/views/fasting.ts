@@ -4,22 +4,22 @@ import { api } from '/api.js';
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { draw, foreign } from '/utils/lit-draw.ts';
-import { installPopoverMenus, popoverMenuHtml } from '/utils/popover-menu.js';
-import { personSwitcherMarkup, wireWhoSees } from '/utils/health-person-switcher.js';
-import { readHealthPerson, writeHealthPerson } from '/utils/health-person.js';
-import { fastingHistoryQuery, fastingSections, fastingStatsQuery, formatFastingDuration, shouldLoadFastingStats } from '/utils/health-fasting.js';
-import { rowActionHtml, rowMenuHtml } from '/utils/row-action.js';
+import { installPopoverMenus, popoverMenuHtml } from '/utils/popover-menu.ts';
+import { personSwitcherMarkup, wireWhoSees } from '/utils/health-person-switcher.ts';
+import { readHealthPerson, writeHealthPerson } from '/utils/health-person.ts';
+import { fastingHistoryQuery, fastingSections, fastingStatsQuery, formatFastingDuration, shouldLoadFastingStats } from '/utils/health-fasting.ts';
+import { rowActionHtml, rowMenuHtml } from '/utils/row-action.ts';
 import { emptyStateHTML } from '/utils/empty-state.ts';
 import { openModal, refocusAfterRender } from '/components/modal.js';
-import { moduleAccess } from '/permissions.js';
-import { scheduleUndoableDelete } from '/utils/ux.js';
+import { moduleAccess } from '/permissions.ts';
+import { scheduleUndoableDelete } from '/utils/undo-delete.ts';
 import { fastingEducationMarkup } from '/components/fasting-dial.ts';
 import { renderFastingStats } from '/components/health-fasting-insights.ts';
 import type { FastingStats } from '/components/health-fasting-insights.ts';
 import { fastingPreferencesHtml, fastingGoalHtml, wireFastingPreferences, startFasting, finishFasting, openFastingCreator, openFastingEditor, startFastingClock, fastingClockSwitchHtml, fastingStamp, fastingError, requireFastingWrite } from '/components/fasting-controls.ts';
 import type { FastingDraft } from '/components/fasting-controls.ts';
 import type { HealthMember } from '../types.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 /** Was der FAB im Fasten kann (state.ts, healthState.fastingIntent). */
 type FastingIntent = { canStart: boolean; start: (() => void) | null };
@@ -103,7 +103,7 @@ export async function mountFasting(root: HTMLElement, { userId, onIntent = null 
 
 /**
  * Kopf des Fasten-Panels: die Personen-Pille wie auf jedem Gesundheits-Tab
- * (utils/health-person-switcher.js) statt des nativen Vollbreit-Selects mit
+ * (utils/health-person-switcher.ts) statt des nativen Vollbreit-Selects mit
  * eigenem Label (Re-Critique 2026-09-27, A6 P2-5; Kanon D6). Ein Haushalt mit
  * nur einer Person bekommt - wie ueberall - keinen Umschalter.
  *

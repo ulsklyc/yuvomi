@@ -28,7 +28,7 @@ import {
   PERMISSION_WIDGETS,
   PERMISSION_CAPABILITIES,
 } from '../server/authorize/index.ts';
-import { effectiveCapabilityAccess, isPermissionDeviation } from '../public/utils/permission-group.js';
+import { effectiveCapabilityAccess, isPermissionDeviation } from '../public/utils/permission-group.ts';
 import { WIDGET_IDS } from '../public/utils/dashboard-widgets.ts';
 
 function freshDb() {
@@ -442,7 +442,7 @@ test('jedes Dashboard-Widget ist sperrbar und in der Rechte-UI benannt', () => {
   const dashboardIds = [...WIDGET_IDS];
 
   const labelKeys = idsFromSource(
-    '../public/settings/pages/admin-permissions.js',
+    '../public/settings/pages/admin-permissions.ts',
     /const WIDGET_LABEL_KEYS = \{([^}]+)\}/,
   )
     .split('\n')
@@ -454,11 +454,11 @@ test('jedes Dashboard-Widget ist sperrbar und in der Rechte-UI benannt', () => {
   assert.deepEqual(
     [...dashboardIds].sort(),
     [...permissionIds].sort(),
-    'WIDGET_IDS (utils/dashboard-widgets.js) und PERMISSION_WIDGETS (server/authorize/catalog.ts) sind auseinandergelaufen',
+    'WIDGET_IDS (utils/dashboard-widgets.ts) und PERMISSION_WIDGETS (server/authorize/catalog.ts) sind auseinandergelaufen',
   );
   assert.deepEqual(
     [...dashboardIds].sort(),
     [...labelKeys].sort(),
-    'WIDGET_IDS (utils/dashboard-widgets.js) und WIDGET_LABEL_KEYS (admin-permissions.js) sind auseinandergelaufen',
+    'WIDGET_IDS (utils/dashboard-widgets.ts) und WIDGET_LABEL_KEYS (admin-permissions.ts) sind auseinandergelaufen',
   );
 });

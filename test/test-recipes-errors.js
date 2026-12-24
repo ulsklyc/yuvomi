@@ -71,11 +71,11 @@ const { MIGRATIONS, get, _setTestDatabase } = await import('../server/db.js');
 const { default: recipesRouter } = await import('../server/routes/recipes.js');
 const { default: mealsRouter } = await import('../server/routes/meals.js');
 const { createErrorHandler } = await import('../server/middleware/error-handler.js');
-const { setPermissions } = await import('../public/permissions.js');
+const { setPermissions } = await import('../public/permissions.ts');
 const { __test: page } = await import('../public/pages/recipes/index.ts');
 const { __test: meals } = await import('../public/pages/meals/index.ts');
 const crop = await import('../public/utils/avatar-crop.ts');
-const { CASE_MESSAGES, GONE_REASONS } = await import('../public/utils/friendly-error.js');
+const { CASE_MESSAGES, GONE_REASONS } = await import('../public/utils/friendly-error.ts');
 // Der Stub des Loaders: nur der Pfad der App fuehrt zu ihm, und den kennt tsc nicht.
 const MODAL = '/components/modal.js';
 const { openModal } = await import(MODAL);
@@ -640,7 +640,7 @@ test('Seite: loeschen mit Ruecknahme - "schon geloescht" ist ein Erfolg ohne Toa
 
 test('Seite: ein eigenes Bild waehlen - die Pruefung des Bildes sagt ihren Satz, ein anderer Fehler den allgemeinen, nie seinen eigenen Text', async () => {
   for (const [datei, expected] of [
-    // Falscher Typ: die Pruefung in utils/avatar-crop.js sagt ihren Satz.
+    // Falscher Typ: die Pruefung in utils/avatar-crop.ts sagt ihren Satz.
     [{ type: 'text/plain', size: 10 }, 'settings.profilePictureTypeError'],
     // Ein Bild, das sich nicht lesen laesst, weil es hier keinen FileReader
     // gibt: ein Fehler, den keine Pruefung benannt hat ("FileReader is not

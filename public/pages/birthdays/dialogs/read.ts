@@ -7,7 +7,7 @@ import { html } from 'lit-html';
 import { t } from '/i18n.js';
 import { foreign } from '/utils/lit-draw.ts';
 import { dialogBody } from '../common.ts';
-import { readRowHtml } from '/utils/read-row.js';
+import { readRowHtml } from '/utils/read-row.ts';
 import { birthDateText } from '/utils/birth-date.ts';
 import type { Birthday } from '../types.ts';
 import { birthdayPreviewHtml } from './form-parts.ts';
