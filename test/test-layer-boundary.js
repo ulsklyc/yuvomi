@@ -28,7 +28,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { parse } from 'acorn';
 import { SHARED_DIR, SHARED_MODULES } from '../.dependency-cruiser.mjs';
-import { eachRule } from './css-rules.js';
+import { eachRule, stripComments } from './css-rules.js';
 import { withoutHtmlComments } from './source-text.js';
 import { tempDir } from './tmp-dir.js';
 import { readFileSync } from './read-source.js';
@@ -209,51 +209,12 @@ const STYLES_DIR = path.join(PUBLIC_DIR, 'styles');
 const styleSheets = () => readdirSync(STYLES_DIR).filter((f) => f.endsWith('.css')).sort();
 
 /**
- * Strips CSS comments without altering strings or unquoted `url(...)` literals.
- * @param {string} css
- * @returns {string}
- */
-function stripCssComments(css) {
-  let out = '';
-  let i = 0;
-  while (i < css.length) {
-    const ch = css[i];
-    if (ch === '\\') {
-      const len = css.startsWith('\r\n', i + 1) ? 3 : 2;
-      out += css.slice(i, i + len);
-      i += len;
-      continue;
-    }
-    if (ch === '"' || ch === "'") {
-      let j = i + 1;
-      while (j < css.length) {
-        if (css[j] === '\\') { j += css.startsWith('\r\n', j + 1) ? 3 : 2; continue; }
-        if (css[j] === ch) { j += 1; break; }
-        if (css[j] === '\n' || css[j] === '\r' || css[j] === '\f') break;
-        j += 1;
-      }
-      out += css.slice(i, j);
-      i = j;
-      continue;
-    }
-    if (css.startsWith('/*', i)) {
-      const close = css.indexOf('*/', i + 2);
-      i = close < 0 ? css.length : close + 2;
-      continue;
-    }
-    out += ch;
-    i += 1;
-  }
-  return out;
-}
-
-/**
  * The `@layer a, b, c;` statements of a sheet (comments stripped), as name lists.
  * @param {string} css
  * @returns {string[][]}
  */
 function layerStatements(css) {
-  const src = stripCssComments(css);
+  const src = stripComments(css);
   return [...src.matchAll(/@layer\s+([^{;]+);/g)].map((m) => m[1].split(',').map((/** @type {string} */ n) => n.trim()));
 }
 
@@ -321,7 +282,7 @@ const IMPORT_RE = /@import\s+(?:url\(\s*(?:"([^"]*)"|'([^']*)'|([^)\s]+))\s*\)|"
  * @returns {Array<{ raw: string, target: string, layer: string | null, anonymousLayer: boolean }>}
  */
 function cssImports(css) {
-  const src = stripCssComments(css);
+  const src = stripComments(css);
   /** @type {Array<{ raw: string, target: string, layer: string | null, anonymousLayer: boolean }>} */
   const out = [];
   for (const m of src.matchAll(new RegExp(IMPORT_RE.source, IMPORT_RE.flags))) {
@@ -432,7 +393,7 @@ function checkStylesheetGraph({ publicDir, htmlFiles, cssFiles, layerOrder }) {
  * @returns {{ ok: boolean, reason?: string }}
  */
 function checkCssFragment(css, validLayers) {
-  const trimmed = stripCssComments(css).trim();
+  const trimmed = stripComments(css).trim();
   if (!trimmed) return { ok: false, reason: 'empty or dynamic-only style content' };
 
   const imports = cssImports(css);
@@ -442,7 +403,7 @@ function checkCssFragment(css, validLayers) {
     if (!isDeclaredLayer(imp.layer, validLayers)) return { ok: false, reason: `unknown @import layer(${imp.layer})` };
   }
 
-  const withoutImports = stripCssComments(css).replace(new RegExp(IMPORT_RE.source, IMPORT_RE.flags), '').trim();
+  const withoutImports = stripComments(css).replace(new RegExp(IMPORT_RE.source, IMPORT_RE.flags), '').trim();
   if (!withoutImports) {
     return imports.length > 0 ? { ok: true } : { ok: false, reason: 'no CSS rules or imports found' };
   }
@@ -838,7 +799,7 @@ test('one @layer order, as the first rule of tokens.css, the first stylesheet of
   }
   assert.deepEqual(found, [{ file: 'tokens.css', names: LAYER_ORDER }],
     'the layer order stands once, in tokens.css; a second statement could add or reorder a layer');
-  const tokens = stripCssComments(readFileSync(path.join(STYLES_DIR, 'tokens.css'), 'utf8')).trim();
+  const tokens = stripComments(readFileSync(path.join(STYLES_DIR, 'tokens.css'), 'utf8')).trim();
   assert.ok(tokens.startsWith(`@layer ${LAYER_ORDER.join(', ')};`), 'the order is the first rule of tokens.css');
   const html = readFileSync(path.join(PUBLIC_DIR, 'index.html'), 'utf8');
   const links = stylesheetLinks(html);
@@ -1009,6 +970,13 @@ test('layer-boundary self-test: a dynamic value stands only inside a @layer bloc
   assert.equal(check('`@layer legacy { .a { color: red; } }\\n${extra}`'), 1, 'after the block');
   assert.equal(check("'@layer legacy { .a { color: red; } }' + extra"), 1, 'appended');
   assert.equal(check('`@layer legacy {\\n${extra}\\n}`'), 0, 'inside the block');
+});
+
+test('layer-boundary self-test: a comment mark inside url() opens no comment', () => {
+  assert.deepEqual(
+    layerStatements('@layer legacy { a { background: url(x/*y) } } @layer bogus, more; /* end */'),
+    [['bogus', 'more']],
+  );
 });
 
 test('layer-boundary self-test: checks light-DOM <style> even in a file that also calls attachShadow()', () => {
