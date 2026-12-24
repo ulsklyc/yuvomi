@@ -15,13 +15,18 @@
 
 /* A block's height comes from the grid, never from its entries: what does not
  * fit is counted behind "+N" (fitDayBlock). On a very low screen the rows keep
- * their floor and the view scrolls. */
+ * their floor and the view scrolls. `min-height` states the floor on the grid
+ * itself, so the strip kept for the bottom bar follows the rows and does not
+ * end up under them. */
 .cal-blocks__grid {
+  --row-floor: 7rem;
+  --rows: 4;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-auto-rows: minmax(7rem, 1fr);
+  grid-auto-rows: minmax(var(--row-floor), 1fr);
   gap: var(--space-1);
   height: 100%;
+  min-height: calc(var(--rows) * var(--row-floor) + (var(--rows) - 1) * var(--space-1));
 }
 
 .cal-block:last-child {
@@ -30,6 +35,7 @@
 
 @container cal-blocks (min-width: 40rem) {
   .cal-blocks__grid {
+    --rows: 2;
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }

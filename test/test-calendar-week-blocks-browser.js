@@ -133,3 +133,29 @@ for (const [name, width, room] of /** @type {const} */ ([['phone', 390, 600], ['
     assert.deepEqual(blocks[5].edges, [[false, false, true]]);
   });
 }
+
+// The page keeps a strip free under the view for the bottom bar (--page-scroll-clearance).
+for (const [name, width, room] of /** @type {const} */ ([['low phone', 390, 440], ['low landscape', 667, 220]])) {
+  test(`${name}: the end of the week scrolls clear of the strip kept under it`, async () => {
+    const { html } = await view();
+    const file = join(dir, `low-${width}.html`);
+    writeFileSync(file, `<!doctype html><html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+${styleTags(SHEETS)}</head><body><div class="calendar-page" style="height:${room}px"><div id="cal-body" style="flex:1;display:flex;flex-direction:column;overflow:hidden">${html.replace('class="cal-blocks page-scrollport"', 'class="cal-blocks page-scrollport" style="padding-bottom:80px"')}</div></div></body></html>`);
+    const page = await browser.newPage();
+    try {
+      await page.setViewport({ width, height: room + 100 });
+      await page.goto(pathToFileURL(file).href);
+      const { free, scrolls } = await page.evaluate(() => {
+        const port = /** @type {HTMLElement} */ (document.querySelector('.cal-blocks'));
+        port.scrollTop = port.scrollHeight;
+        const last = /** @type {Element} */ ([...port.querySelectorAll('.cal-block')].at(-1));
+        return { free: port.getBoundingClientRect().bottom - last.getBoundingClientRect().bottom, scrolls: port.scrollTop > 0 };
+      });
+      assert.ok(scrolls, 'the week fits, so nothing is measured');
+      assert.ok(free >= 79, `the last block ends ${free}px above the bottom, 80px are kept`);
+    } finally {
+      await page.close();
+    }
+  });
+}
