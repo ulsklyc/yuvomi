@@ -37,9 +37,19 @@ export async function render(
   renderPage(container);
   bindListEvents();
 
-  await loadContacts();
+  let ready = false;
+  await loadContacts({
+    signal,
+    onMasterDataFresh: () => {
+      if (!ready || signal?.aborted || state._container !== container) return;
+      renderCategoryFilters();
+      renderList();
+    },
+  });
+  if (signal?.aborted || state._container !== container) return;
   renderCategoryFilters();
   renderList({ animate: true });
+  ready = true;
 
   // Liste + Detail einhaengen, sobald die Zeilen stehen (master-detail.ts).
   if (!signal?.aborted) mountContactsDetail(signal);

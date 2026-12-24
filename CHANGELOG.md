@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Shared in-memory resource store for preferences and master data (Stage 1)** (#1806).
+  `public/utils/resource-store.ts` returns cached entries belonging to the active account
+  immediately (`fromCache: true`) while refreshing quietly in the background, deduplicates
+  concurrent in-flight requests, keeps service-worker `fromCache` truth intact, invalidates
+  centrally through `api.ts` writes, and clears on sign-out, 401 expiry and account
+  switch (dropping late in-flight responses via an epoch counter). Introduced on Contacts for
+  categories, metadata and preferences.
 - **An imported birthday now follows the date on its contact** (#2124). Change the date in
   Contacts, or let CardDAV write one, and the birthday, its calendar entry and its reminder move
   with it. It stops once you change the date in Birthdays; changes never flow back to the contact.

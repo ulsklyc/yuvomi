@@ -5,6 +5,7 @@
 import type { Contact } from '../types.ts';
 import type { MvKind, MvRow } from './form-parts.ts';
 import { api } from '/api.js';
+import { fetchFreshContactCategories } from '../data.ts';
 import { openModal as openSharedModal, closeModal, refocusAfterRender, captureModalContext, reportFieldErrors, beginModalOpen } from '/components/modal.js';
 import { errorSentence, isAlreadyDeleted } from '/utils/friendly-error.ts';
 import { closeDetailView } from '/components/detail-view.ts';
@@ -217,8 +218,7 @@ export function buildContactForm({ mode, contact = null }: { mode: 'create' | 'e
       // faellt auf eine, die es gibt - die Eingaben bleiben stehen.
       async function offerCurrentCategories(owner: HTMLElement | null) {
         try {
-          const res = await api.get('/contacts/categories');
-          state.categories = res.data ?? [];
+          state.categories = await fetchFreshContactCategories();
         } catch {
           return;
         }

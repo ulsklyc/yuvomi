@@ -3,12 +3,12 @@
  */
 
 import '/components/category-manager/index.ts';
-import { api } from '/api.js';
 import { openModal as openSharedModal } from '/components/modal.js';
 import { loadErrorSentence } from '/utils/friendly-error.ts';
 import { t } from '/i18n.js';
 import { showToast } from '/utils/toast-show.ts';
 import { state } from '../state.ts';
+import { fetchFreshContactCategories } from '../data.ts';
 import { renderCategoryFilters } from '../views/filters.ts';
 import { renderList } from '../views/list.ts';
 
@@ -18,8 +18,7 @@ export function openContactCategoryManager() {
   // (siehe `_notifyChanged` in components/category-manager/index.ts).
   const onChanged = async () => {
     try {
-      const res = await api.get('/contacts/categories');
-      state.categories = res.data ?? [];
+      state.categories = await fetchFreshContactCategories();
       // Der aktive Filter kann auf die eben geloeschte Kategorie zeigen -
       // loeschbar ist genau die UNBENUTZTE, also gerade die, nach der jemand
       // gefiltert haben kann. `renderCategoryFilters` faende dann keinen Chip

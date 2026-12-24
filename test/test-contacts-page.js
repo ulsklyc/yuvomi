@@ -14,6 +14,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { withContacts, contactRow, CATEGORIES, settle } from './contacts-harness.js';
+import { clearResourceStore } from '../public/utils/resource-store.ts';
 import { stylesheet, elementOf, token, px, DESKTOP } from './css-cascade.js';
 import { PlainEvent } from './overview-harness/stage.js';
 import { markupOf } from './lit-markup.js';
@@ -414,4 +415,84 @@ test('vCard-Import: ohne Wahl ist der Knopf bedienbar und sagt am Dialog, was fe
     assert.equal(reason.textContent, 'birthdays.importNothingSelected');
     assert.ok(!asked.some((a) => a.startsWith('POST')), 'nichts angelegt');
   });
+});
+
+// ── Shared resource store (#1806 Stage 1) ──────────────────────────────────
+
+test('Wiederbesuch: Kategorien, Meta und Region kommen sofort aus dem Cache und frischen still nach', async () => {
+  clearResourceStore();
+  try {
+    // Erster Besuch fuellt den gemeinsamen Speicher.
+    await withContacts({
+      keepResourceStore: true,
+      categories: [
+        { key: 'doctor', icon: 'stethoscope', name: 'Arzt' },
+        { key: 'family', icon: 'heart', name: 'Familie' },
+      ],
+      answers: {
+        '/contacts/meta': { data: { categoryColors: ['teal'] } },
+        '/preferences': { data: { region: 'DE' } },
+      },
+    }, ({ state }) => {
+      assert.deepEqual(state.categories.map((/** @type {any} */ c) => c.key), ['doctor', 'family']);
+      assert.deepEqual(state.categoryColors, ['teal']);
+      assert.equal(state.defaultCountry, 'DE');
+    });
+
+    // Zweiter Besuch: Hintergrund-Antworten warten noch, der Stand steht sofort.
+    /** @type {() => void} */
+    let releaseCats = () => {};
+    /** @type {() => void} */
+    let releasePrefs = () => {};
+    const catsGate = new Promise((resolve) => { releaseCats = () => resolve(undefined); });
+    const prefsGate = new Promise((resolve) => { releasePrefs = () => resolve(undefined); });
+
+    await withContacts({
+      keepResourceStore: true,
+      preset: { activeCategory: 'family' },
+      answers: {
+        '/contacts/categories': async () => {
+          await catsGate;
+          return { data: [{ key: 'doctor', icon: 'stethoscope', name: 'Arzt' }, { key: 'school', icon: 'book', name: 'Schule' }] };
+        },
+        '/contacts/meta': { data: { categoryColors: ['rose'] } },
+        '/preferences': async () => {
+          await prefsGate;
+          return { data: { region: 'AT' } };
+        },
+      },
+    }, async ({ state, asked }) => {
+      // Sofort aus dem Cache (noch bevor catsGate/prefsGate aufloesen):
+      assert.deepEqual(state.categories.map((/** @type {any} */ c) => c.key), ['doctor', 'family']);
+      assert.equal(state.activeCategory, 'family');
+      assert.equal(state.defaultCountry, 'DE');
+      assert.ok(asked.includes('/contacts/categories'), 'Hintergrund-Refresh fuer Kategorien gestartet');
+      assert.ok(asked.includes('/preferences'), 'Hintergrund-Refresh fuer Praeferenzen gestartet');
+
+      // Hintergrund-Antworten treffen ein: Kategorien, aktiver Filter und Region ziehen still nach.
+      releaseCats();
+      releasePrefs();
+      await settle(40);
+      assert.deepEqual(state.categories.map((/** @type {any} */ c) => c.key), ['doctor', 'school']);
+      assert.equal(state.activeCategory, null, 'entfernte aktive Kategorie wird geraeumt');
+      assert.deepEqual(state.categoryColors, ['rose']);
+      assert.equal(state.defaultCountry, 'AT');
+    });
+
+    // Nach Abmelden/Kontowechsel startet der naechste Besuch wieder kalt.
+    clearResourceStore();
+    await withContacts({
+      categories: [{ key: 'other', icon: 'tag', name: 'Sonstiges' }],
+      answers: {
+        '/contacts/meta': { data: { categoryColors: [] } },
+        '/preferences': { data: { region: 'CH' } },
+      },
+    }, ({ state }) => {
+      assert.deepEqual(state.categories.map((/** @type {any} */ c) => c.key), ['other']);
+      assert.deepEqual(state.categoryColors, []);
+      assert.equal(state.defaultCountry, 'CH');
+    });
+  } finally {
+    clearResourceStore();
+  }
 });
