@@ -53,11 +53,7 @@ function validateCalendarId(conn, raw, { required = false } = {}) {
   if (raw === undefined || raw === null || raw === '') {
     return { value: required ? null : undefined, error: required ? 'Calendar: choose a valid calendar.' : null };
   }
-  const id = Number(raw);
-  if (!Number.isInteger(id) || id < 1) {
-    return { value: null, error: 'Calendar: choose a valid calendar.' };
-  }
-  const row = localCalendarById(conn, id);
+  const row = localCalendarById(conn, raw);
   if (!row) {
     return { value: null, error: 'Calendar: this calendar no longer exists.', reason: 'calendar_selected_calendar_not_found' };
   }

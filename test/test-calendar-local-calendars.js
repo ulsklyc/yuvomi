@@ -1220,3 +1220,19 @@ test('der Schritt zurueck auf einen Kalender ueberdeckt die Farbe einer zugewies
   // Eine zurueckgeschriebene Eigenfarbe nahme der Person ihren Platz.
   assert.equal(db.prepare("SELECT color FROM calendar_events WHERE external_calendar_id = 'person-2303'").get().color, null);
 });
+
+test('following refuses a local_calendar_id that does not match the schema', async () => {
+  const created = await call('POST', '/', { body: { title: 'Schema series', start_datetime: '2035-05-01T09:00', end_datetime: '2035-05-01T10:00', recurrence_rule: 'FREQ=DAILY;COUNT=10' } });
+  const route = `/${created.body.data.id}/occurrences/2035-05-03/following`;
+
+  for (const value of [0, -3, 'abc']) {
+    const res = await call('PUT', route, { body: { local_calendar_id: value } });
+    assert.equal(res.status, 400, JSON.stringify(res.body));
+    assert.equal(res.body.reason, 'validation', JSON.stringify(res.body));
+    assert.ok(res.body.fields, JSON.stringify(res.body));
+  }
+
+  const gone = await call('PUT', route, { body: { local_calendar_id: 999999 } });
+  assert.equal(gone.status, 400);
+  assert.equal(gone.body.reason, 'calendar_selected_calendar_not_found');
+});
