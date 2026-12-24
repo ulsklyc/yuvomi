@@ -210,9 +210,6 @@ function showArea(id: string) {
   maybeMountLabs(route);
   maybeMountActivity(route);
   maybeMountNutrition(route);
-  if (narrow && scroller && previous !== id) {
-    scroller.scrollTop = id === HEALTH_OVERVIEW_ID ? healthState._overviewScroll : 0;
-  }
   // Die Zeilen laden, sobald die Liste zu sehen ist. Danach zieht nur der
   // verlassene Bereich nach - er hat womöglich gerade etwas gespeichert.
   if (!healthState._statusesRequested && (!narrow || id === HEALTH_OVERVIEW_ID)) refreshAllAreaStatuses();
@@ -220,6 +217,11 @@ function showArea(id: string) {
   if (id === HEALTH_OVERVIEW_ID) healthState._pushedFromOverview = false;
   syncDetailHead();
   syncHoists();
+  // Erst nach den Umzuegen: was danach ueber der Liste einzieht („Heute
+  // faellig"), rechnet der Browser auf den Scrollstand drauf (Scroll-Anker).
+  if (narrow && scroller && previous !== id) {
+    scroller.scrollTop = id === HEALTH_OVERVIEW_ID ? healthState._overviewScroll : 0;
+  }
 }
 
 export function wireAreasNav(signal: AbortSignal | undefined) {

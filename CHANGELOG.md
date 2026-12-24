@@ -51,7 +51,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Switching between Health areas on a phone no longer jumps** (#2361). Opening an area and going
   back now use the same sideways transition as Settings, and the title and the person picker stay
   where they are. On the phone overview the export button now sits to the left of the person
-  picker. On systems with reduced motion the two views only fade.
+  picker. Going back also returns the overview to where you had scrolled it. On systems with
+  reduced motion the two views only fade.
 - **An unreadable answer no longer overwrites the household's time zone or counts as saved** (#3591).
   When a proxy answered with its login page, taking over the time zone of the browser could replace
   the zone another admin had chosen, and Settings and the overview said "saved" although nothing had

@@ -114,6 +114,24 @@ for (const { name, viewport } of [{ name: 'phone', viewport: PHONE }, { name: 't
   });
 }
 
+test('phone: the overview comes back at the scroll position it was left at', async () => {
+  const { page } = await open();
+  const scrollTop = () => page.evaluate(() => Math.round(document.querySelector('.health-browse')?.scrollTop ?? -1));
+  await page.evaluate(() => { /** @type {HTMLElement} */ (document.querySelector('.health-browse')).scrollTop = 150; });
+  await rest(page);
+  const left = await scrollTop();
+  assert.ok(left > 0, 'the overview has to scroll for this case');
+
+  // Not page.tap: it may scroll the row into view first.
+  await page.evaluate((/** @type {string} */ selector) => /** @type {HTMLElement} */ (document.querySelector(selector)).click(), row('vitals'));
+  await rest(page);
+  assert.equal(await scrollTop(), 0);
+  await page.tap('.health-toolbar__back');
+  await page.waitForFunction(() => location.pathname === '/health');
+  await rest(page);
+  assert.equal(await scrollTop(), left);
+});
+
 test('reduced motion: the same swap, nothing moves', async () => {
   const { page } = await open({ reducedMotion: true });
   await goAndReturn(page, 'cycle');
