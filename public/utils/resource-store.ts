@@ -294,4 +294,6 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
     const path = (event as CustomEvent<{ path?: string }>).detail?.path;
     if (typeof path === 'string') invalidateResourcesForWrite(path);
   });
+  // Every place that finds the session expired announces it with this event.
+  window.addEventListener('auth:expired', clearResourceStore);
 }

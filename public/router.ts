@@ -37,7 +37,6 @@ import { showToast, feedbackScope } from '/utils/toast-show.ts';
 import { t, initI18n } from '/i18n.js';
 import { forgetZonePrefs } from '/utils/household-zone-hint.ts';
 import { clearApiCache } from '/sw-register.ts';
-import { clearResourceStore } from '/utils/resource-store.ts';
 import { applyModuleColorOverrides } from '/utils/module-color-overrides.ts';
 import { forgetLayoutHint } from '/utils/dashboard-layout-hint.ts';
 import { forgetScrollPositions } from '/utils/scroll-restore.ts';
@@ -113,7 +112,6 @@ function forgetSessionState() {
   // Offline-API-Cache leeren: Session-Ende → keine gecachten Daten zurücklassen,
   // die der nächste Nutzer am selben Gerät offline sehen könnte.
   clearApiCache();
-  clearResourceStore();
   // Modulfarben gehoeren der Sitzung: der naechste Nutzer am selben Geraet
   // soll nicht die Farben des Vorgaengers sehen, bis /preferences antwortet.
   applyModuleColorOverrides(null);

@@ -21,7 +21,6 @@
 import { html } from 'lit-html';
 import { api } from '/api.js';
 import { clearApiCache } from '/sw-register.ts';
-import { clearResourceStore } from '/utils/resource-store.ts';
 import { t } from '/i18n.js';
 import { draw } from '/utils/lit-draw.ts';
 import { authHero, flagField, showAuthError } from '/utils/auth-ui.ts';
@@ -111,7 +110,6 @@ export async function render(container: HTMLElement) {
       // GEWARTET, NICHT NUR ABGESCHICKT: das Neuladen unten darf erst
       // losgehen, wenn der Worker den Cache wirklich geleert hat.
       await clearApiCache();
-      clearResourceStore();
       // Ein voller Neuaufbau statt einer Navigation im Router: das Cookie ist
       // gerade erst entstanden, und alles, was die App ueber „wer bin ich"
       // schon im Speicher hat, stammt von davor.

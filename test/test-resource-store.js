@@ -1,6 +1,6 @@
 /**
  * Tests: shared resource store (public/utils/resource-store.ts) and its wiring
- * into public/api.ts, public/router.ts and public/pages/pair-display/index.ts.
+ * into public/api.ts.
  *
  * Covers Stage 1 of #1806:
  * - Instant cached hit with quiet background refresh
@@ -15,7 +15,6 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 
 class FakeCustomEvent {
   /**
@@ -468,11 +467,21 @@ test('yuvomi:write window event invalidates matching resource keys', async () =>
   assert.deepEqual(next, { data: ['v2'], fromCache: false });
 });
 
-test('router forgetSessionState and pair-display clear the resource store', () => {
-  const router = readFileSync(new URL('../public/router.ts', import.meta.url), 'utf8');
-  const forget = router.slice(router.indexOf('function forgetSessionState()'));
-  assert.match(forget, /\bclearResourceStore\(\);/, 'forgetSessionState() clears the resource store');
+test('the auth:expired window event clears the store, whoever dispatches it', async () => {
+  reset();
+  await readResource('/preferences', () => Promise.resolve({ data: 'old', fromCache: false }));
+  window.dispatchEvent(/** @type {any} */ (new FakeCustomEvent('auth:expired')));
+  const next = await readResource('/preferences', () => Promise.resolve({ data: 'new', fromCache: false }));
+  assert.deepEqual(next, { data: 'new', fromCache: false });
+});
 
-  const pair = readFileSync(new URL('../public/pages/pair-display/index.ts', import.meta.url), 'utf8');
-  assert.match(pair, /\bclearResourceStore\(\);/, 'pair-display clears the resource store before reload');
+test('real api.ts: a session found expired while renewing the CSRF token clears the store', async () => {
+  reset();
+  await readResource('/preferences', () => Promise.resolve({ data: 'old', fromCache: false }));
+  mockFetch = (url) => (url === '/api/v1/auth/me'
+    ? mockResponse(401, {})
+    : mockResponse(403, { reason: 'csrf_invalid' }));
+  await assert.rejects(() => api.put('/contacts/1', {}), (/** @type {any} */ err) => err?.status === 401);
+  const next = await readResource('/preferences', () => Promise.resolve({ data: 'new', fromCache: false }));
+  assert.deepEqual(next, { data: 'new', fromCache: false });
 });
