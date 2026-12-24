@@ -939,6 +939,11 @@
             </span>
           </label>
           <input :value class="form-input" id="modal-title" placeholder="z.B. Zahnarzt" required type="text">
+          <p class="form-hint" id="modal-quick-add-hint">
+            Tipp: z. B. „Zahnarzt Dienstag 16 Uhr“ füllt Datum und Uhrzeit vorab aus.
+          </p>
+          <div aria-live="polite" class="quick-add-proposal" hidden id="modal-quick-add-proposal" role="status">
+          </div>
         </div>
         <div class="form-group">
           <div class="form-switch">
