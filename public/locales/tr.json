@@ -6606,6 +6606,8 @@
         "locationDeleteConfirmDetail": "Bu konumdaki stoklar korunur, ancak konumsuz kalır ve yeniden atanmaları gerekir. Son saklama konumu silinemez.",
         "manageLocationsHint": "Saklama yerlerini yeniden adlandırın, ekleyin veya sıralayın. Silinen bir yerin ürünleri stoklarını korur.",
         "addLocation": "Yeni saklama yeri",
+        "newCategory": "Yeni kategori",
+        "newCategoryPrompt": "Yeni kategori (Alışveriş bölümünde de kullanılır)",
         "filterAll": "Tümü",
         "filterExpired": "Süresi dolmuş",
         "filterSoon": "Yakında doluyor",

@@ -6606,6 +6606,8 @@
         "locationDeleteConfirmDetail": "Les réserves de cet emplacement sont conservées, mais se retrouvent sans emplacement et devront être réattribuées. Le dernier emplacement ne peut pas être supprimé.",
         "manageLocationsHint": "Renommer, ajouter ou réorganiser les lieux de stockage. Les articles d’un lieu supprimé conservent leur stock.",
         "addLocation": "Nouveau lieu de stockage",
+        "newCategory": "Nouvelle catégorie",
+        "newCategoryPrompt": "Nouvelle catégorie (aussi utilisée dans Courses)",
         "filterAll": "Tous",
         "filterExpired": "Périmé",
         "filterSoon": "Bientôt périmé",

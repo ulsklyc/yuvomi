@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **A new storage location or category can be created while adding stock** (#3014). The pantry item
+  form has a button under each of the two fields; the new entry is selected and everything already
+  typed stays. A name that exists already is selected instead. Categories are the ones Shopping
+  uses, so that button needs write access to Shopping.
 - **An imported birthday now follows the date on its contact** (#2124). Change the date in
   Contacts, or let CardDAV write one, and the birthday, its calendar entry and its reminder move
   with it. It stops once you change the date in Birthdays; changes never flow back to the contact.

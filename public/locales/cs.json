@@ -6766,6 +6766,8 @@
         "locationDeleteConfirmDetail": "Zásoby na tomto místě zůstanou, ale budou bez místa uložení a je nutné je zařadit znovu. Poslední místo uložení smazat nelze.",
         "manageLocationsHint": "Přejmenujte, přidejte nebo přeuspořádejte místa uložení. Položky ze smazaného místa si zásobu ponechají.",
         "addLocation": "Nové místo uložení",
+        "newCategory": "Nová kategorie",
+        "newCategoryPrompt": "Nová kategorie (platí i pro Nákupy)",
         "filterAll": "Vše",
         "filterExpired": "Prošlé",
         "filterSoon": "Brzy prošlé",

@@ -6606,6 +6606,8 @@
         "locationDeleteConfirmDetail": "Voorraad op deze locatie blijft bestaan, maar staat daarna zonder opslaglocatie en moet opnieuw worden toegewezen. De laatste locatie kan niet weg.",
         "manageLocationsHint": "Bewaarplaatsen hernoemen, toevoegen of opnieuw ordenen. Artikelen van een verwijderde plaats behouden hun voorraad.",
         "addLocation": "Nieuwe bewaarplaats",
+        "newCategory": "Nieuwe categorie",
+        "newCategoryPrompt": "Nieuwe categorie (ook in Boodschappen)",
         "filterAll": "Alle",
         "filterExpired": "Verlopen",
         "filterSoon": "Bijna over datum",

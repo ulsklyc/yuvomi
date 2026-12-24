@@ -13,6 +13,7 @@ import { readRowHtml } from '/utils/read-row.ts';
 import { openModal as openSharedModal, closeModal as closeSharedModal, captureModalContext, wireBlurValidation, reportFieldError, refocusAfterRender } from '/components/modal.js';
 import { errorSentence } from '/utils/friendly-error.ts';
 import { showToast } from '/utils/toast-show.ts';
+import { mayWritePath } from '/utils/module-access.ts';
 import { DEFAULT_CATEGORY_NAME, categoryLabel } from '/utils/shopping-categories.ts';
 import { locationLabel } from '/utils/pantry-locations.ts';
 import { PANTRY_UNITS, normalizePantryQuantity, pantryQuantityLabel } from '/shared/pantry-units.ts';
@@ -24,6 +25,7 @@ import { loadPantry } from '../data.ts';
 import { renderFilters } from '../views/filters.ts';
 import { removeItem } from '../delete.ts';
 import { switchToTake } from './take.ts';
+import { createChoice } from './new-choice.ts';
 import type { PantryItem, PantryItemPayload } from '../types.ts';
 
 // --------------------------------------------------------
@@ -115,10 +117,16 @@ export function openItemModal(mode: 'create' | 'edit', item: PantryItem | null =
         <div class="form-group">
           <label class="form-label" for="pantry-location">${t('pantry.locationLabel')}</label>
           <select id="pantry-location" class="form-input"><option value="">${t('pantry.unlocated')}</option>${locationOptions}</select>
+          <button type="button" class="btn btn--secondary btn--sm pantry-form__new" id="pantry-new-location">
+            <i data-lucide="plus" class="icon-sm" aria-hidden="true"></i>${t('pantry.addLocation')}
+          </button>
         </div>
         <div class="form-group">
           <label class="form-label" for="pantry-category">${t('pantry.categoryLabel')}</label>
           <select id="pantry-category" class="form-input">${categoryOptions}</select>
+          ${mayWritePath('/shopping') ? html`<button type="button" class="btn btn--secondary btn--sm pantry-form__new" id="pantry-new-category">
+            <i data-lucide="plus" class="icon-sm" aria-hidden="true"></i>${t('pantry.newCategory')}
+          </button>` : nothing}
         </div>
       </div>
       <div class="form-group">
@@ -166,6 +174,8 @@ export function openItemModal(mode: 'create' | 'edit', item: PantryItem | null =
         await removeItem(item!);
         refocusAfterRender();
       });
+      panel.querySelector('#pantry-new-location')!.addEventListener('click', () => createChoice(panel, 'location'));
+      panel.querySelector('#pantry-new-category')?.addEventListener('click', () => createChoice(panel, 'category'));
       panel.querySelector('#pantry-take')?.addEventListener('click', () => switchToTake(item!));
 
       wireBlurValidation(panel);

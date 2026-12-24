@@ -6606,6 +6606,8 @@
         "locationDeleteConfirmDetail": "Varer på dette stedet beholdes, men ender opp uten et lagringssted og må tildeles på nytt. Det siste lagringsstedet kan ikke slettes.",
         "manageLocationsHint": "Endre navn, legg til eller endre rekkefølgen på lagringssteder. Varer fra et slettet sted beholder sitt lager.",
         "addLocation": "Nytt lagringssted",
+        "newCategory": "Ny kategori",
+        "newCategoryPrompt": "Ny kategori (brukes også i Shopping)",
         "filterAll": "Alle",
         "filterExpired": "Utløpt",
         "filterSoon": "Utløper snart",

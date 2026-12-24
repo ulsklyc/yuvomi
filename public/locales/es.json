@@ -6606,6 +6606,8 @@
         "locationDeleteConfirmDetail": "Las existencias de esta ubicación se mantienen, pero quedan sin ubicación y habrá que reasignarlas. La última ubicación no se puede borrar.",
         "manageLocationsHint": "Renombra, añade o reordena los lugares de almacenamiento. Los artículos de un lugar eliminado conservan su stock.",
         "addLocation": "Nuevo lugar de almacenamiento",
+        "newCategory": "Nueva categoría",
+        "newCategoryPrompt": "Nueva categoría (también se usa en Compras)",
         "filterAll": "Todos",
         "filterExpired": "Caducado",
         "filterSoon": "Caduca pronto",

@@ -6909,6 +6909,8 @@
         "locationDeleteConfirmDetail": "Zapasy w tym miejscu pozostaną, ale będą bez miejsca przechowywania i trzeba je przypisać na nowo. Ostatniego miejsca nie da się usunąć.",
         "manageLocationsHint": "Zmieniaj nazwy, dodawaj lub sortuj miejsca przechowywania. Produkty z usuniętego miejsca zachowują swój stan.",
         "addLocation": "Nowe miejsce przechowywania",
+        "newCategory": "Nowa kategoria",
+        "newCategoryPrompt": "Nowa kategoria (używana też w Zakupach)",
         "filterAll": "Wszystkie",
         "filterExpired": "Przeterminowane",
         "filterSoon": "Wkrótce przeterminowane",

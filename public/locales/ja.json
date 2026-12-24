@@ -6606,6 +6606,8 @@
         "locationDeleteConfirmDetail": "この保管場所の在庫は残りますが、保管場所がない状態になり、割り当て直しが必要です。最後の保管場所は削除できません。",
         "manageLocationsHint": "保管場所の名前変更、追加、並べ替えができます。削除した場所の品目は在庫を保持します。",
         "addLocation": "新しい保管場所",
+        "newCategory": "新しいカテゴリ",
+        "newCategoryPrompt": "新しいカテゴリ（買い物でも使われます）",
         "filterAll": "すべて",
         "filterExpired": "期限切れ",
         "filterSoon": "まもなく期限",

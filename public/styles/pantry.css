@@ -536,6 +536,11 @@
   align-self: flex-start;
 }
 
+/* "New storage location / category" (#3014) under its select, as wide as its word. */
+.pantry-form__new {
+  align-self: flex-start;
+}
+
 @media (prefers-reduced-motion: reduce) {
   /* .list-row bringt seine eigene reduced-motion-Rücknahme mit. */
   .pantry-stepper__btn {
