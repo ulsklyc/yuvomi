@@ -3,7 +3,7 @@
  */
 
 import { html } from 'lit-html';
-import { t, getLocale } from '/i18n.js';
+import { t, getNumberFormat } from '/i18n.js';
 import { NUTRIENTS } from '/utils/health-nutrition.ts';
 import type { Recipe } from '../types.ts';
 
@@ -19,6 +19,6 @@ export function statedNutrients(recipe: Recipe) {
 
 /** Die Zeilen der Werte, fuer den Abschnitt im Rezeptdetail. */
 export function nutritionListMarkup(recipe: Recipe) {
-  const number = new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 2 });
+  const number = getNumberFormat({ maximumFractionDigits: 2 });
   return html`<dl class="recipe-detail__nutrition">${statedNutrients(recipe).map((n) => html`<div class="recipe-detail__nutrient" data-nutrient=${n.key}><dt>${t(n.labelKey)}</dt><dd>${number.format(n.value as number)} ${t(n.unitKey)}</dd></div>`)}</dl>`;
 }
