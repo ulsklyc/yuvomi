@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Documents stored in Google Drive show a thumbnail in the grid** (#2061). Images and PDFs use
+  the picture Drive itself keeps, so no file is downloaded to draw the cards. A file without one
+  keeps its icon. Documents on WebDAV look as before. `GET /documents/{id}/thumbnail` now answers
+  for Drive documents, and thumbnail requests no longer count against the general API rate limit.
 - **An imported birthday now follows the date on its contact** (#2124). Change the date in
   Contacts, or let CardDAV write one, and the birthday, its calendar entry and its reminder move
   with it. It stops once you change the date in Birthdays; changes never flow back to the contact.

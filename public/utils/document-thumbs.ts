@@ -1,8 +1,10 @@
 /**
- * Modul: Vorschaubilder lokaler Dokumente (Critique 2026-09-25, Entscheidung 2)
+ * Modul: Vorschaubilder der Dokumentkacheln (Critique 2026-09-25, Entscheidung 2)
  * Zweck: Ein lokales Bild zeigt sich selbst, ein lokales PDF seine erste Seite -
  *        gerendert im Client, erst wenn die Kachel in den Blick kommt, hoechstens
- *        zwei gleichzeitig und nur bis 10 MB.
+ *        zwei gleichzeitig und nur bis 10 MB. Zu einem Bild oder PDF in Google
+ *        Drive kommt auf demselben Weg das Vorschaubild von Drive selbst, ohne
+ *        dass die Datei gelesen wird (#2061).
  *
  *        DER CACHE LEBT NUR IM SPEICHER DER SEITE. Die Dateien sind Arztbriefe,
  *        Ausweise, Kontoauszuege; ihre einzige Heimat ist die verschluesselte
@@ -12,6 +14,8 @@
  *        mit `cache: 'no-store'` - so legt auch der HTTP-Cache des Browsers
  *        keine Kopie auf die Platte (die Vorschau-Route selbst antwortet mit
  *        `private, max-age=300`, das gilt fuer den Viewer, nicht fuer die Liste).
+ *        Ausnahme ist das Vorschaubild aus Drive: es darf im HTTP-Cache liegen,
+ *        aber jede Verwendung fragt beim Server nach (#2061).
  *        Der Service Worker reicht `/api/v1/documents` ohnehin nur durch
  *        (API_CACHE_WHITELIST in sw.js; Guard in test-documents-ux.js).
  *
@@ -96,14 +100,18 @@ export function documentStorageBackend(doc: ThumbDocument | null | undefined): s
 
 /**
  * Welche Vorschau ein Dokument bekommt: `'image'`, `'pdf'` oder `null`.
- * Nur lokal gespeicherte Dateien (WebDAV/Drive/DMS kaemen ueber das Netz eines
- * Dritten; Paperless hat seinen eigenen Thumbnail-Pfad), nur Bild oder PDF und
- * nur mit bekannter Groesse bis THUMB_MAX_BYTES.
+ * Bild oder PDF, lokal gespeichert mit bekannter Groesse bis THUMB_MAX_BYTES
+ * oder in Google Drive: dort kommt ein Vorschaubild, also immer `'image'` und
+ * ohne Groessengrenze. Eine WebDAV-Datei kaeme ganz ueber das Netz eines
+ * Dritten; Paperless hat seinen eigenen Thumbnail-Pfad.
  */
 export function documentThumbKind(doc: ThumbDocument | null | undefined): ThumbKind | null {
-  if (!doc || documentStorageBackend(doc) !== 'local') return null;
+  if (!doc) return null;
+  const backend = documentStorageBackend(doc);
+  if (backend !== 'local' && backend !== 'google_drive') return null;
   const kind = previewKind(doc.mime_type);
   if (kind !== 'image' && kind !== 'pdf') return null;
+  if (backend === 'google_drive') return 'image';
   const size = Number(doc.file_size);
   if (!Number.isFinite(size) || size <= 0 || size > THUMB_MAX_BYTES) return null;
   return kind as ThumbKind;
@@ -114,9 +122,16 @@ export function documentThumbKey(doc: ThumbDocument): string {
   return `${doc.id}:${doc.updated_at || ''}`;
 }
 
-/** Die Datei, die eine Vorschau bekommt (dieselbe Route wie der Viewer). */
+/**
+ * Was fuer eine Vorschau geholt wird: die lokale Datei (dieselbe Route wie der
+ * Viewer) oder das Vorschaubild von Drive; dessen `?v=` gibt einem geaenderten
+ * Dokument eine neue Adresse.
+ */
 export function documentThumbUrl(doc: ThumbDocument): string {
-  return `/api/v1/documents/${encodeURIComponent(doc.id)}/preview`;
+  const base = `/api/v1/documents/${encodeURIComponent(doc.id)}`;
+  return documentStorageBackend(doc) === 'google_drive'
+    ? `${base}/thumbnail?v=${encodeURIComponent(doc.updated_at || '')}`
+    : `${base}/preview`;
 }
 
 /** Ein erwartbarer Grund, warum ein Dokument keine Vorschau hat. */
@@ -191,14 +206,13 @@ export function createDocumentThumbs({
   }
 
   async function fetchFile(doc: ThumbDocument): Promise<ThumbBlob> {
+    // Keine Kopie im HTTP-Cache: siehe Modulkopf.
+    const init: RequestInit = { credentials: 'same-origin', cache: 'no-store', signal };
+    // Das Drive-Vorschaubild darf liegen bleiben, mit Rueckfrage (304).
+    if (documentStorageBackend(doc) === 'google_drive') init.cache = 'no-cache';
     let response: ThumbResponse;
     try {
-      response = await fetchImpl(documentThumbUrl(doc), {
-        credentials: 'same-origin',
-        // Keine Kopie im HTTP-Cache: siehe Modulkopf.
-        cache: 'no-store',
-        signal,
-      });
+      response = await fetchImpl(documentThumbUrl(doc), init);
     } catch (error) {
       // Ein abgebrochener oder gescheiterter Netzabruf. Der TypeError kommt
       // hier nur aus fetch() selbst - der eigene Code steht ausserhalb.

@@ -519,7 +519,7 @@
  "POST /api/v1/documents [validateRequestMiddleware, <anonymous>]",
  "PUT /api/v1/documents/:id [validateRequestMiddleware, <anonymous>]",
  "PATCH /api/v1/documents/:id/archive [validateRequestMiddleware, <anonymous>]",
- "GET /api/v1/documents/:id/thumbnail [validateRequestMiddleware, <anonymous>]",
+ "GET /api/v1/documents/:id/thumbnail [refuseWhileRestoring, validateRequestMiddleware, <anonymous>]",
  "GET /api/v1/documents/:id/preview [refuseWhileRestoring, validateRequestMiddleware, <anonymous>]",
  "GET /api/v1/documents/:id/download [refuseWhileRestoring, validateRequestMiddleware, <anonymous>]",
  "DELETE /api/v1/documents/:id [validateRequestMiddleware, <anonymous>]",

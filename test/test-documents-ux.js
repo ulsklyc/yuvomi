@@ -349,11 +349,17 @@ test('eine Vorschau bekommen nur lokale Bilder und PDFs bis 10 MB (als Programm)
   for (const mime of ['text/plain', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'image/svg+xml', '', null]) {
     assert.equal(kind(localDoc({ mime_type: mime })), null, String(mime));
   }
-  // Nur lokal: Paperless hat seinen eigenen Thumbnail-Pfad, WebDAV/Drive
-  // kaemen ueber das Netz eines Dritten.
-  for (const backend of ['dms', 'webdav', 'google_drive']) {
+  // Paperless hat seinen eigenen Thumbnail-Pfad, eine WebDAV-Datei kaeme ganz
+  // ueber das Netz eines Dritten.
+  for (const backend of ['dms', 'webdav']) {
     assert.equal(kind(localDoc({ storage_backend: backend })), null, backend);
   }
+  // Drive liefert sein eigenes Vorschaubild (#2061): ein Bild, auch zu einer
+  // PDF, und ohne Groessengrenze - die Datei wird nicht gelesen.
+  for (const size of [120000, 40 * MB, null]) {
+    assert.equal(kind(localDoc({ storage_backend: 'google_drive', file_size: size })), 'image', `Drive ${size}`);
+  }
+  assert.equal(kind(localDoc({ storage_backend: 'google_drive', mime_type: 'text/plain' })), null);
   assert.equal(kind(localDoc({ storage_backend: undefined, storage_provider: 'external' })), null, 'Altzeile eines DMS-Links');
   assert.equal(kind(localDoc({ storage_backend: undefined, storage_provider: 'local' })), 'pdf', 'Altzeile lokal');
   // Grenze: 10 MB gerade noch, darueber die Glyphe; unbekannte Groesse nie.
@@ -413,6 +419,27 @@ test('Vorschauen laden hoechstens zwei gleichzeitig und ohne HTTP-Cache (als Pro
   // Ohne Anspruch kein Abruf.
   assert.equal(await store.load(localDoc({ id: 9, file_size: 11 * MB })), null);
   assert.equal(net.calls.length, 5);
+});
+
+test('ein Raster aus Drive-Dateien holt nur Vorschaubilder, nie eine Datei (#2061)', async () => {
+  const net = deferredFetch();
+  assert.ok(thumbs, 'public/utils/document-thumbs.ts fehlt');
+  const store = thumbs.createDocumentThumbs({
+    signal: new AbortController().signal,
+    fetchImpl: net.fetchImpl,
+    renderers: { pdf: async () => 'pdf-renderer', image: async () => 'data:image/webp;base64,AA' },
+  });
+  const drive = (/** @type {number} */ id) => localDoc({ id, storage_backend: 'google_drive', file_size: 40 * MB });
+  const loads = [drive(1), drive(2), localDoc({ id: 3, storage_backend: 'webdav' })].map((doc) => store.load(doc));
+  await tick();
+  assert.deepEqual(net.calls.map((call) => call.url), [1, 2].map((id) => `/api/v1/documents/${id}/thumbnail?v=2026-09-25%2010%3A00%3A00`));
+  // Anders als die Datei darf das Vorschaubild liegen bleiben, aber nur mit Rueckfrage.
+  assert.deepEqual(net.calls.map((call) => call.init.cache), ['no-cache', 'no-cache']);
+  net.calls[0].resolve(net.ok());
+  net.calls[1].resolve({ ok: false, status: 415 });
+  assert.deepEqual(await Promise.all(loads), ['data:image/webp;base64,AA', null, null]);
+  await store.load(drive(2));
+  assert.equal(net.calls.length, 2, 'ohne Vorschaubild: kein zweiter Versuch');
 });
 
 test('der Vorschau-Speicher lebt nur im Seitenspeicher', () => {

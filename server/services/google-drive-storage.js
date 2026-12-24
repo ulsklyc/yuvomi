@@ -4,6 +4,8 @@ import { google } from 'googleapis';
 import { withTx } from '../db/tx.ts';
 import { createLogger } from '../logger.js';
 import { MAX_UPLOAD_BYTES } from '../utils/upload-limit.js';
+import { safeRequest } from '../utils/http.js';
+import { downloadDriveThumbnail } from './google-drive-thumbnail.js';
 
 const log = createLogger('GoogleDriveStorage');
 const CONFIG_PREFIX = 'document_storage_google_drive_';
@@ -20,6 +22,7 @@ const defaultGoogleApiFactory = {
     new google.auth.OAuth2(clientId, clientSecret, redirectUri)
   ),
   createDrive: (auth) => google.drive({ version: 'v3', auth }),
+  request: safeRequest,
 };
 let googleApiFactory = defaultGoogleApiFactory;
 
@@ -454,6 +457,27 @@ export async function uploadFile(db, { buffer, mime = 'application/octet-stream'
       { cause: error }
     );
   }
+}
+
+/**
+ * Drive's own thumbnail of a file, without reading the file (#2061). The link
+ * is asked for per call: it lasts a few hours at most and is never stored.
+ * One try only - a grid draws many cards, and a quota answer must not be
+ * multiplied by the client library's retries.
+ * @param {import('../authorize/index.ts').Database} db
+ * @param {string} fileId
+ * @returns {Promise<{ buffer: Buffer, mime: string } | null>} null when Drive
+ *   has no thumbnail that can be passed on
+ */
+export async function fetchThumbnail(db, fileId) {
+  const client = loadAuthorizedClient(db);
+  const { data } = await createDrive(db, client).files.get(
+    { fileId, fields: 'thumbnailLink,trashed' },
+    { retry: false, timeout: 8000 }
+  );
+  if (!data.thumbnailLink || data.trashed === true) return null;
+  const { token } = await client.getAccessToken();
+  return downloadDriveThumbnail(data.thumbnailLink, String(token), { request: googleApiFactory.request });
 }
 
 /**

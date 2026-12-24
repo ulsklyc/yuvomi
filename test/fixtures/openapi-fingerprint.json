@@ -349,7 +349,7 @@
 ["paths /api/v1/documents/dms/search","c3b3344f5de734dcf4bde11ca15f674bf031fbcbd6ef737b778ce6e0f432cdeb"],
 ["paths /api/v1/documents/dms/link","35af27236facee59bfdb71497a699099babd6bc2c8faf5e0a4f3282b6c1b0726"],
 ["paths /api/v1/documents/dms/push","ddf144dc7cc52c0a228bce4b8eb56982acfcfb4757c183972727059f7f6420d4"],
-["paths /api/v1/documents/{id}/thumbnail","6c7547776509d872051123e9484e3059776c0588a0a5bb3856c36ed2b78109fe"],
+["paths /api/v1/documents/{id}/thumbnail","aad4814cd87f44bd47cea136a73859e7d57bd1f9b8c0968b276f74381e9f1285"],
 ["paths /api/v1/documents/dms/thumbnail","edb69193226f378b76df885e557db2186abcc6be7426c35eda62e9ced4d07aad"],
 ["paths /api/v1/weather","e4e12b048aa2dbe0c4d2e5c75c33a4e73af6bf26e33ad45300b593bae478d787"],
 ["paths /api/v1/weather/geocode","8fa1c9d0f3d92631b29a226a45fba4af1037b0716f2da2f1e5c28fe0bf0d8732"],
