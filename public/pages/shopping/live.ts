@@ -3,8 +3,8 @@
  */
 
 import { api } from '/api.js';
-import { startLiveFeed } from '/utils/live-feed.js';
-import { createPageController } from '/utils/page-lifecycle.js';
+import { startLiveFeed } from '/utils/live-feed.ts';
+import { createPageController } from '/utils/page-lifecycle.ts';
 import { shopState, state } from './state.ts';
 import { clearItems } from './sync.ts';
 import { renderTabs } from './views/tabs.ts';

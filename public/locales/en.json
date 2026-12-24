@@ -1288,6 +1288,7 @@
         "localCalendarDeleteDetail": "Events from this calendar move to the default calendar, and its export link will stop working.",
         "localCalendarDeleteDetailIcloud": "Events from this calendar move to the default calendar and are then uploaded to iCloud through Apple Calendar. Its export link will stop working.",
         "localCalendarDeleteEventsLabel": "Delete the events too",
+        "localCalendarDeleteKeptHint": "Events you are not allowed to delete move to the default calendar instead.",
         "localCalendarDeleteMoveLabel": "Move them to",
         "localCalendarDeleteExportNote": "Its export link will stop working.",
         "localCalendarDeleteIcloudHint": "Events moved to the default calendar are also uploaded to iCloud through Apple Calendar.",
@@ -1588,6 +1589,7 @@
         "intervalMonthly": "Monthly",
         "intervalWeekly": "Weekly",
         "intervalYearly": "Yearly",
+        "seriesEndDateLabel": "End on (optional)",
         "confirmFirstLabel": "Book only after confirmation",
         "confirmFirstHint": "Every generated booking waits for your confirmation. Until then it shows in the list but counts towards no total - you can adjust amount and date when confirming.",
         "confirmFirstHintSingle": "This booking waits for your confirmation. Until then it shows in the list but counts towards no total - you can adjust amount and date when confirming.",
@@ -1968,6 +1970,7 @@
         "responsibleHint": "Who takes care of this entry. Moves no money - use Split Expenses to settle up.",
         "responsibleFilterTo": "Only entries for {{name}}",
         "clearResponsibleFilter": "Clear responsible filter",
+        "groupByDay": "By day",
         "groupByResponsible": "By responsible",
         "responsibleNobody": "Nobody responsible",
         "handoverToSplit": "Move to Split Expenses",
@@ -2493,7 +2496,7 @@
         "apiTokenNeverExpires": "No expiration",
         "apiTokenLastUsed": "Last used",
         "apiTokenNeverUsed": "Never used",
-        "apiTokenScopeHint": "Choose what the token may read or change. When off, it may do everything the selected person may do.",
+        "apiTokenScopeHint": "Choose what the token may read or change. Settings reserved for administrators then stay closed to it. When off, it may do everything the selected person may do.",
         "apiTokenScopeFull": "Full access (no scoping)",
         "apiTokenScopeLimit": "Limit to selected modules",
         "apiTokenScopeRead": "Read",
@@ -2955,6 +2958,7 @@
         "holidaySyncBtn": "Sync now",
         "holidaySynced": "Holidays synced.",
         "holidaySyncError": "Sync failed.",
+        "holidaySyncIncomplete": "Not all holidays could be loaded. Another attempt follows automatically later.",
         "holidayLastSync": "Last sync: {{date}}",
         "holidayNeverSynced": "Not yet synced",
         "holidayCountryRequired": "Please select a country first.",
@@ -3679,6 +3683,8 @@
         "memberErrorGone": "This member no longer exists.",
         "memberErrorSsoEmailRequired": "An SSO-only account needs an email address so the first SSO sign-in can find it.",
         "memberErrorSsoEmailAmbiguous": "Another member already has this email address. SSO could not tell the accounts apart.",
+        "backupSchedulerFailedPushTitle": "Backup failed",
+        "backupSchedulerFailedPushBody": "The automatic backup did not run. Open {{path}} to see why.",
         "twoFactorAlreadyEnabled": "Two-factor authentication is already enabled. Reload the page to see the current state.",
         "twoFactorSetupExpired": "The setup has expired. Cancel and start it again.",
         "oidcLinkErrorNotConfigured": "SSO is no longer set up on this server.",
@@ -3692,6 +3698,7 @@
         "icsErrorPrivateAddress": "This address is on a private network and is not fetched for security reasons. Use a publicly reachable address.",
         "icsErrorHttpStatus": "The address did not deliver a calendar (response {{status}}). Check the address or try again later.",
         "icsErrorTooLarge": "The calendar at this address is larger than {{limit_mb}} MB and cannot be fetched.",
+        "icsErrorTooManyEvents": "The calendar has too many events or repetitions and is not imported.",
         "backupRestoreErrorFileEmpty": "The selected file is empty. Choose the backup file that Yuvomi downloaded. Nothing was changed here.",
         "backupRestoreErrorNotYuvomi": "The file is a database, but not a Yuvomi one. Choose a backup file that Yuvomi downloaded. Nothing was changed here.",
         "backupRestoreErrorNewerVersion": "This backup comes from a newer version of Yuvomi. Update Yuvomi first, then restore it. Nothing was changed here.",
@@ -3706,7 +3713,9 @@
         "remoteErrorStatus": "The server answered with status {{status}}.",
         "remoteErrorUnreachable": "The server cannot be reached. Check the address and whether the server is running.",
         "remoteErrorFailed": "The request to the server failed.",
-        "caldavErrorAccountChanged": "The account was just changed elsewhere. Please save again."
+        "caldavErrorAccountChanged": "The account was just changed elsewhere. Please save again.",
+        "caldavErrorAccountGone": "This CalDAV account no longer exists.",
+        "outlookErrorAccountGone": "This Outlook account no longer exists."
     },
     "login": {
         "tagline": "Welcome back. Your home in one place.",
@@ -3743,7 +3752,8 @@
         "ssoOnlyHint": "Signing in to this household works exclusively through single sign-on.",
         "guestPasswordLogin": "Guest sign-in with password",
         "accountCannotSignIn": "This account cannot sign in. Please contact your household's administrator.",
-        "invalidCredentialsAskAdmin": "Invalid credentials. Forgot your password? Your household's administrator can set a new one."
+        "invalidCredentialsAskAdmin": "Invalid credentials. Forgot your password? Your household's administrator can set a new one.",
+        "pairWallTablet": "Pair this device as a wall tablet"
     },
     "setup": {
         "title": "Welcome to Yuvomi",
@@ -3934,6 +3944,7 @@
         "contactLinkLabel": "Link to contact",
         "contactLinkNone": "None",
         "contactLinkHint": "Both entries then lead to each other. The date stays separate.",
+        "contactLinkHintFollows": "The date follows the contact until you change it here.",
         "contactSuggestLabel": "Contact",
         "contactSuggestValue": "A contact has the same name but is not linked.",
         "linkContact": "Link",
@@ -3951,6 +3962,8 @@
         "titlePlaceholder": "e.g. Pasta Carbonara",
         "notesLabel": "Notes",
         "notesPlaceholder": "Optional...",
+        "preparationLabel": "Preparation",
+        "preparationPlaceholder": "One step per line",
         "urlLabel": "Recipe link",
         "urlPlaceholder": "https://...",
         "ingredientsLabel": "Ingredients",
@@ -5430,6 +5443,7 @@
             "deleteConfirmDetail": "Every confirmed dose goes with it, and the adherence figures will be calculated without them from now on. None of it can be restored.",
             "doseSaved": "Entry updated.",
             "doseError": "Entry could not be saved.",
+            "endDateInvalid": "Enter a valid date or leave the field empty.",
             "nameRequired": "Name is required.",
             "noMeds": "No medications yet.",
             "logTitle": "Intake log",
@@ -5449,11 +5463,13 @@
                 "notStarted": "No dose logged yet"
             },
             "status": {
+                "missed": "Missed",
                 "taken": "Taken",
                 "skipped": "Skipped",
                 "pending": "Open"
             },
             "badge": {
+                "ended": "Ended",
                 "prn": "As needed",
                 "inactive": "Inactive"
             },
@@ -5463,6 +5479,8 @@
                 "out": "Empty"
             },
             "field": {
+                "endDate": "Take until",
+                "endDateHint": "The last day it is taken. After that there are no doses or reminders.",
                 "name": "Name",
                 "dosageText": "Dosage",
                 "form": "Form",
@@ -5504,6 +5522,8 @@
             },
             "allTitle": "All medications",
             "log": {
+                "showOlder": "Show older entries",
+                "empty": "No entries yet.",
                 "correct": "Correct entry: {{medication}}, {{time}}",
                 "editTitle": "Correct entry",
                 "statusLabel": "Status",
@@ -6398,6 +6418,10 @@
         "ledgerLateDecayInsteadOf": "instead of {{count}}",
         "ledgerTaskReopenedNamed": "Reopened: {{task}}",
         "progressLabel": "Progress toward the next reward",
+        "goalSelectLabel": "Saving for",
+        "goalAutomatic": "Next reward (automatic)",
+        "goalReady": "Enough for “{{reward}}”",
+        "goalProgressLabel": "Progress toward the goal",
         "noRewardsYet": "No rewards yet",
         "redeem": "Redeem",
         "confirmRedeem": "Redeem",

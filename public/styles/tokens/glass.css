@@ -1,0 +1,471 @@
+/* Part of tokens.css, which lists the parts in cascade order. */
+@layer legacy {
+:root {
+  /* --------------------------------------------------------
+   * 16. Glass-Design-System (Liquid Glass Layer)
+   *     iOS-26-Niveau: transluzenter, mehr Blur, hohe Sättigung.
+   *     Glas bleibt Chrome (Nav, Sheets, Toolbar) — Inhalte opak.
+   *
+   *     Aufbau:
+   *       a) Glass-Hintergründe
+   *       b) Blur-Stufen
+   *       c) Opazitäten
+   *       d) Highlights / Specular
+   *       e) Glass-Schatten
+   *       f) Glass-Radien
+   *       g) Glass-Übergänge
+   * -------------------------------------------------------- */
+
+  /* a) Glass-Hintergründe
+   *
+   * DAS HELLE GLAS TRAEGT DEN TON SEINER BUEHNE (R18, 2026-10-07). Hier stand
+   * `rgba(250, 250, 252, ...)` - Apples kuehles Systemweiss, ein Rest der
+   * Rampe, die 2026-08-10 warm zurueckgeholt wurde (Abschnitt 1). Auf der
+   * warmen Buehne rgb(245,243,237) las sich jede Glasflaeche als blaeulicher
+   * Fremdkoerper. Der neue Ton ist --neutral-50 (#FBFAF7 = 251,250,247), die
+   * hellste Stufe derselben Rampe; Dark war schon warm (45,42,39) und bleibt.
+   *
+   * DIE LUMINANZ IST GEHALTEN: L 0,9572 -> 0,9560. Damit verschiebt sich jeder
+   * Text-auf-Glas-Kontrast um hoechstens 0,02. Nachgerechnet (sRGB, deckend
+   * gemischt, OHNE den Blur, der fremde Tinte unter dem Glas zusaetzlich
+   * mittelt - die Zahlen sind also die untere Grenze):
+   *
+   *   Seitenleiste (0.86 ueber der Buehne -> 250,249,246)
+   *     Zeilenlabel   --color-text-secondary    5,88:1   (vorher 5,89)
+   *     Gruppenlabel  --color-text-tertiary     5,35:1   (5,35)
+   *     Kontoname     --color-text-primary     16,33:1   (16,35)
+   *     aktives Label (70 % Akzent in Tinte) auf der Pille   6,93:1   (6,94)
+   *   Seitenleiste ueber Inhalt (Overlay-Zustand, weisse Karte darunter)
+   *     Zeilenlabel 5,97:1, Gruppenlabel 5,43:1
+   *   Tab-Kapsel (0.66): Label --color-text-primary ueber Buehne 16,14:1,
+   *     ueber einer Tintenzeile 7,77:1, ueber mittelgrauem Foto 11,21:1 (je
+   *     -0,01 gegen vorher); die Messung am gerenderten Pixel in a1) gilt
+   *     weiter, sie liegt wegen des Blurs darueber.
+   *   Dialogkopf: traegt kein Glas mehr (layout.css, `.modal-panel__header`),
+   *     der Titel steht auf --color-surface, 17,3:1.
+   *
+   * Die Rechnung laeuft in test:material mit (aus diesen Tokens, nicht aus
+   * einer Kopie der Zahlen): wer einen Glaswert oder eine Tinte anfasst,
+   * sieht dort, was unter 4,5:1 faellt. */
+  --_glass-bg-elevated: rgba(251, 250, 247, 0.86);
+  --glass-bg-elevated:  var(--_glass-bg-elevated);
+  /* a1) Die schwebende Tab-Bar-Kapsel: duenneres Glas als die uebrigen
+   * Chrome-Flaechen (Entscheid von Ulas 2026-10-01: "mehr Glas im Hintergrund,
+   * transparenter"). Vier Werte gehoeren zusammen und sind gemeinsam gemessen:
+   *   --glass-bg-capsule    die Toenung: 0.86 -> 0.66 hell, 0.88 -> 0.50 dunkel.
+   *   --glass-capsule-tone  ein Ton-Filter auf dem Hintergrund, NACH Blur und
+   *                         Saettigung. Hell ist er neutral; dunkel staucht er
+   *                         helle Inhalte unter der Kapsel zum Glas hin, damit
+   *                         Farbe durchscheint, ohne die hellen Zeichen zu
+   *                         ueberstrahlen (Apples dunkles Material macht das
+   *                         ebenso).
+   *   --lg-capsule-saturate die Saettigung, eine Stufe ueber dem uebrigen Glas.
+   *   Labelfarbe            die inaktiven Labels stehen in --color-text-primary
+   *                         (layout.css, `.nav-bottom .nav-item__label`) - mit
+   *                         Tertiaertext war die alte Deckung schon die Grenze.
+   * Gemessen am gerenderten Pixel (390x844, Chromium, dunkelster bzw. hellster
+   * Punkt der Flaeche) gegen den unguenstigsten REALISTISCHEN Grund unter der
+   * Kapsel - Buehne, Karte, Textzeilen, ein mittelgraues Foto, dunkel dazu eine
+   * Akzentflaeche: Label hell >= 11.1:1, dunkel >= 11.2:1; aktives Label auf
+   * der Pille hell >= 4.58:1, dunkel >= 4.6:1 (diese beiden binden); Modul-
+   * Zeichen hell >= 3.3:1, dunkel >= 4.6:1. Wer einen der vier Werte anfasst,
+   * misst alle neu. Ohne backdrop-filter bleibt --glass-bg-elevated (glass.css,
+   * Abschnitt 1); prefers-reduced-transparency und prefers-contrast: more
+   * kippen die Toenung auf --color-surface (Bloecke unten). */
+  --_glass-bg-capsule:   rgba(251, 250, 247, 0.66);
+  --glass-bg-capsule:    var(--_glass-bg-capsule);
+  --_glass-capsule-tone: brightness(1);
+  --glass-capsule-tone:  var(--_glass-capsule-tone);
+  --_glass-border:      rgba(255, 255, 255, 0.65);
+  --glass-border:       var(--_glass-border);
+  --_glass-border-subtle: rgba(255, 255, 255, 0.38);
+  --glass-border-subtle:  var(--_glass-border-subtle);
+  --glass-border-overlay: rgba(255, 255, 255, 0.10);  /* immer-dunkle Surfaces (Toasts, Overlays) */
+  /* Griff jedes mobilen Blatts (Dialog-Sheet, Mehr-Blatt; Re-Critique
+   * 2026-09-27 P1 #1). Hell: die kraeftigere Kante, neutral und leise wie
+   * Apples Grabber (gemessen 1,6:1 gegen die Kopfflaeche des Blatts) - vorher
+   * Glas-Weiss 65 % auf weisser Tafel, also unsichtbar. Dunkel bleibt das
+   * Glas-Weiss (Dark-Bloecke unten). */
+  --_sheet-grabber:     var(--color-border-strong);
+  --sheet-grabber:      var(--_sheet-grabber);
+  /* Kachel im Mehr-Blatt (Nav-Polish 2026-10-15). Hell bleibt sie Surface auf
+   * Surface - dort trennt sie --shadow-xs, und eine getoente Stufe (raised
+   * #FBFAF7) waere DUNKLER als das weisse Blatt. Dunkel trug sie rgb(43,40,37)
+   * auf rgb(43,40,37), 1,00:1, und die Schatten (rgba 0,0,0) sind auf dieser
+   * Flaeche wirkungslos: die Kacheln lasen als ein Feld. Dort steht sie eine
+   * Stufe ueber dem Blatt (Dark-Bloecke unten, --_color-surface-raised #37332E,
+   * 1,17:1 gegen #2B2825, dieselbe Sprosse wie die Leiter der Flaechen). */
+  --_sheet-tile-bg:     var(--_color-surface);
+  --sheet-tile-bg:      var(--_sheet-tile-bg);
+  /* Toenung der gleitenden Pille in der mobilen Tab-Leiste (Nav-Polish
+   * 2026-10-15). Hell die Objekt-Stufe. Dunkel liegt die Pille auf dem
+   * duennen Kapselglas (0.50 + Ton-Filter), und dort stand sie mit 16 % bei
+   * gemessen 1,28-1,32:1 gegen die Kapsel - der aktive Tab war vor allem an
+   * der Labelfarbe zu erkennen. Die Dark-Bloecke heben sie um eine halbe
+   * Objekt-Stufe (+8 % = 24 %); gemessen per Pixelprobe 390x844 siehe
+   * DESIGN.md "Navigation". Die Fassung ohne Glas (reduzierte Transparenz,
+   * glass.css §7/§39) rechnet weiter mit --tint-surface: sie ist opak und
+   * eigens kalibriert. */
+  --_nav-indicator-tint: var(--tint-surface);
+  --nav-indicator-tint:  var(--_nav-indicator-tint);
+  /* Aktiv-Pille der Desktop-Sidebar (glass.css §38): EIN Material in hell und
+   * dunkel, eine violette Pille mit Akzent-Rand (Entscheidung Ulas
+   * 2026-10-15). Vorher mischte sie 12 % Akzent ins Kartenglas, und die
+   * Raender waren Weiss (hell 38 % plus 55 %-Ring, auf hellem Glas
+   * unsichtbar; dunkel 14 %) - gemessen per Pixelprobe 1440x900 stand die
+   * Pille hell 1,19:1, dunkel 1,22:1 gegen das Sidebar-Glas, kaum mehr als
+   * die neutrale Hover-Flaeche (1,14 / 1,17:1). Mit 24 % Akzent: hell 1,45:1,
+   * dunkel 1,51:1, Label darauf 5,69 / 4,74:1; die Hover-Flaeche bleibt
+   * leiser. Der Rand ist Akzent-Tint statt Weiss, damit er hell erstmals
+   * sichtbar ist (prefers-contrast: more zieht ihn auf vollen Akzent). Der
+   * Schatten traegt keinen Weissring mehr, nur Versatz und Weichzeichnung;
+   * dunkel kraeftiger (Dark-Bloecke). Die Fassung ohne Glas (reduzierte
+   * Transparenz) bleibt bei --tint-surface: auf dem opaken #37332E gaebe
+   * 24 % nur 4,19:1 fuers Label. */
+  --sidebar-indicator-tint:     24%;
+  --sidebar-indicator-rim-tint: 18%;
+  --_sidebar-indicator-shadow:  0 2px 10px rgba(0, 0, 0, 0.06);
+  --sidebar-indicator-shadow:   var(--_sidebar-indicator-shadow);
+
+  /* a2) Glass-Hintergründe: Vibrancy-Stufe (transparenter, mehr Durchschein) */
+  --_glass-bg-card:       var(--_color-surface-glass);
+  --glass-bg-card:        var(--_glass-bg-card);
+  --_glass-bg-card-hover: rgba(251, 250, 247, 0.74);
+  --glass-bg-card-hover:  var(--_glass-bg-card-hover);
+
+  /* a3) Tint: Modul-Akzentfarbe als subtile Glass-Tonung */
+  --_glass-tint-strength: 6%;
+  --glass-tint-strength:  var(--_glass-tint-strength);
+
+  /* b) Blur-Stufen — Liquid Glass blurt kräftiger als die klassische Ära */
+  --blur-2xs: blur(2px);
+  --blur-xs:  blur(6px);
+  --blur-sm:  blur(10px);
+  --blur-md:  blur(20px);
+  --blur-lg:  blur(32px);
+
+  /* c) Opazitäten */
+  --opacity-glass-elevated: 0.92;
+
+  /* d) Highlights / Specular */
+  --_glass-highlight:        rgba(255, 255, 255, 0.70);
+  --glass-highlight:         var(--_glass-highlight);
+  --_glass-highlight-subtle: rgba(255, 255, 255, 0.35);
+  --glass-highlight-subtle:  var(--_glass-highlight-subtle);
+  --glass-highlight-mid:     rgba(255, 255, 255, 0.50);  /* Mittlere Stärke für Outlines auf dunklen Surfaces */
+  /* Flächen-Sheen (Lichtfang der oberen Kapselhälfte, z.B. FAB-Glas). Eigener
+   * Token statt color-mix aus --glass-highlight: der Dark-Wert darf NICHT im
+   * gleichen Maß kollabieren wie die 1px-Kanten-Highlights (0.09), sonst ist
+   * getöntes Glas im Dark-Theme von einer opaken Fläche nicht unterscheidbar -
+   * unter dem FAB läuft per --fab-safe-zone nie Inhalt durch, der Sheen ist
+   * dort der einzige Materialbeweis. */
+  --_glass-sheen: rgba(255, 255, 255, 0.35);
+  --glass-sheen:  var(--_glass-sheen);
+  /* Lichtfang der Tab-Bar-Kapsel: laeuft von der Oberkante bis knapp unter
+   * die Mitte aus (glass.css, Abschnitt 1). Im Dunkeln bewusst leise - die
+   * Zeichen dort sind hell, und ein kraeftiger Sheen hinter ihnen kostete
+   * genau den Kontrast, den der Ton-Filter oben erkauft. */
+  --_glass-sheen-capsule: rgba(255, 255, 255, 0.40);
+  --glass-sheen-capsule:  var(--_glass-sheen-capsule);
+
+  /* d2) Inset-Specular: Oberrand-Sheen für Glass-Elemente (volle inset-Kurzform)
+   *
+   * DER FAKTOR IST DER SCHALTER. glass.css sagt in Abschnitt 40 zu, dass
+   * "Opazität/Specular in prefers-reduced-transparency / prefers-contrast über
+   * die Tokens auf 0 gesetzt" werden - bis 2026-08-09 galt das nur für
+   * das damalige --lg-specular, während diese siebzehn Leser hier mit statischem rgba an
+   * beiden a11y-Blöcken vorbeiliefen. Gleiches Konzept, gegensätzliche
+   * Behandlung: --glass-highlight, -subtle und --glass-sheen fallen dort auf
+   * `transparent`, der Inset-Specular blieb stehen.
+   *
+   * Ein Faktor statt siebzehn Einzelüberschreibungen, denn die Abstufung
+   * (0.18 … 0.32) ist die Aussage dieser Tokens und soll sie bleiben - abzuschalten
+   * ist der Effekt, nicht seine Staffelung. */
+  --glass-inset-strength: 1;
+  --glass-inset-soft:     inset 0 1px 0 rgba(255, 255, 255, calc(0.18 * var(--glass-inset-strength)));
+  --glass-inset-base:     inset 0 1px 0 rgba(255, 255, 255, calc(0.20 * var(--glass-inset-strength)));
+  --glass-inset-medium:   inset 0 1px 0 rgba(255, 255, 255, calc(0.22 * var(--glass-inset-strength)));
+  --glass-inset-elevated: inset 0 1px 0 rgba(255, 255, 255, calc(0.28 * var(--glass-inset-strength)));
+  --glass-inset-strong:   inset 0 1px 0 rgba(255, 255, 255, calc(0.32 * var(--glass-inset-strength)));
+
+  /* d3) Dark-Inset-Specular: Unterrand-Schatten (komplementär zu den White-Insets
+   * oben) - und deshalb am selben Schalter. */
+  --glass-inset-bottom-base:  inset 0 -1px 0 rgba(0, 0, 0, calc(0.12 * var(--glass-inset-strength)));
+  --glass-inset-bottom-hover: inset 0 -1px 0 rgba(0, 0, 0, calc(0.16 * var(--glass-inset-strength)));
+  /* Gegenlicht statt Schatten: die SCHWEBENDEN Chrome-Flächen (Tab-Bar-Kapsel,
+   * Sidebar) haben unter sich keine Fläche, auf die sie einen Unterrand-Schatten
+   * werfen könnten - dort hebt eine sehr schwache helle Kante sie ab. Stand bis
+   * 2026-08-09 an beiden Stellen als rohes rgba, eine Zeile unter dem oberen
+   * Specular, der den Schalter korrekt las. */
+  --glass-inset-bottom-lift:  inset 0 -1px 0 rgba(255, 255, 255, calc(0.04 * var(--glass-inset-strength)));
+  /* Glanzrand der Tab-Bar-Kapsel: Oberkanten-Licht plus eine feine Kante rund
+   * um die Scheibe, die das duennere Glas als Koerper fasst. Am selben Schalter
+   * wie alle Insets; die Staerke je Theme steht in --_glass-capsule-rim-*. */
+  --_glass-capsule-rim-top:  0.60;
+  --_glass-capsule-rim-edge: 0.45;
+  --glass-inset-capsule:      inset 0 1px 0 rgba(255, 255, 255, calc(var(--_glass-capsule-rim-top) * var(--glass-inset-strength))),
+                              inset 0 0 0 0.5px rgba(255, 255, 255, calc(var(--_glass-capsule-rim-edge) * var(--glass-inset-strength)));
+  --glass-inset-thumb:        inset 0  1px 0 rgba(255, 255, 255, calc(0.90 * var(--glass-inset-strength))),
+                              inset 0 -1px 0 rgba(0, 0, 0, calc(0.08 * var(--glass-inset-strength)));
+  --glass-inset-input:        inset 0  1px 2px rgba(0, 0, 0, calc(0.04 * var(--glass-inset-strength)));
+
+  /* e) Glass-Schatten */
+  --_glass-shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.06), 0 0 0 1px rgba(255, 255, 255, 0.55);
+  --glass-shadow-sm:  var(--_glass-shadow-sm);
+  --_glass-shadow-md: 0 6px 24px rgba(0, 0, 0, 0.10), 0 0 0 1px rgba(255, 255, 255, 0.50);
+  --glass-shadow-md:  var(--_glass-shadow-md);
+  --_glass-shadow-lg: 0 10px 44px rgba(0, 0, 0, 0.14), 0 0 0 1px rgba(255, 255, 255, 0.45);
+  --glass-shadow-lg:  var(--_glass-shadow-lg);
+  /* Die schwebende Tab-Kapsel braucht dunklen Halt statt des weissen Rings der
+     drei Stufen darueber: auf dem hellen Grouped Background ist der Ring
+     unsichtbar, und die Kapsel schwimmt formlos. Offset + weiche Streuung +
+     0,5px-Kontur.
+     ABSICHTLICH OHNE DUNKEL-VARIANTE: die Kapsel trug diese Werte in beiden
+     Themes, seit es sie gibt, und so ist sie gemessen. Wer hier eine dunkle
+     Fassung ergaenzt, aendert das Aussehen - das ist eine Entscheidung, kein
+     Nachziehen einer Luecke. */
+  --_glass-shadow-capsule: 0 8px 24px rgba(0, 0, 0, 0.14),
+                           0 2px 8px rgba(0, 0, 0, 0.08),
+                           0 0 0 0.5px rgba(0, 0, 0, 0.06);
+  --glass-shadow-capsule:  var(--_glass-shadow-capsule);
+
+  /* f) Glass-Radien — iOS-26-Kurvatur */
+  --radius-glass-card:   26px;
+  --radius-glass-inner:  18px;
+  --radius-glass-chip:   var(--radius-full);
+  /* --radius-glass-button ist mit Runde 3 entfallen: die Kapsel ist jetzt die
+   * Form JEDES Buttons und steht als --radius-full in der .btn-Basisregel
+   * (layout.css). Ein eigener Token dafuer legte nahe, es gaebe daneben noch
+   * eine zweite, nicht-glaeserne Buttonform - genau die Spaltung, die der
+   * Finish-Review als Befund fuehrte. */
+
+  /* g) Glass-Übergänge */
+  --ease-glass:       cubic-bezier(0.34, 1.56, 0.64, 1);
+  /* Sidebar-Signature-Pille: bewusst sanftere Feder (geringerer Overshoot als
+   * --ease-glass), damit die gleitende Aktiv-Pille nicht über das Ziel-Item
+   * hinausschießt. */
+  --ease-sidebar-glide: cubic-bezier(0.28, 1.25, 0.36, 1);
+  /* Aus Bestandteilen, nicht als Literal: 0.35s brach die ms-Konvention und
+   * wiederholte die Federkurve; 300ms ist die Obergrenze im Arbeitsfluss. */
+  --transition-glass: var(--duration-xl) var(--ease-glass);
+  /* BLATT VON UNTEN: EIN PAAR fuer Dialog-Sheet, Mehr-Blatt und mobile Suche
+   * (R16). Es gab drei Bewegungen fuer dieselbe Geste: Dialog 24px + Feder in
+   * 300ms, Mehr-Blatt Vollhub in 250ms, Suche Vollhub. Der Eintritt federt,
+   * der Austritt ist kuerzer und ohne Ueberschwinger. Die Feder vertraegt nur
+   * den kurzen Hub (`--sheet-lift`): ueber einen Vollhub wirft sie das Blatt
+   * sichtbar ueber seine Ruhelage (gemessen 28,5px bei 40 %, test:motion).
+   *
+   * DIE BLATTFEDER (#1802): wo der Browser `linear()` kennt, ist sie eine
+   * kritisch gedaempfte Feder (unten im @supports-Rahmen) - kein
+   * Ueberschwinger, also traegt sie den vollen Weg (`--sheet-rise`), und das
+   * Blatt steigt vom unteren Rand auf, statt 24px ueber einer Blende zu
+   * erscheinen. Ohne `linear()` bleibt sie die Glasfeder von heute, mit dem
+   * kurzen Hub und der Blende (glass.css, `glass-sheet-in`). */
+  --ease-sheet: var(--ease-glass);
+  --sheet-in:   var(--duration-xl) var(--ease-sheet);
+  /* Die BLENDE der Einfahrt federt nicht (Critique 2026-10-16, A5): eine
+   * Deckkraft ueber 1 gibt es nicht, die Feder kappte bei 1 und das Blatt
+   * stand nach rund einem Drittel der Zeit voll da, waehrend es noch hob.
+   * Dieselbe Dauer wie `--sheet-in`, die ruhige Kurve. */
+  --sheet-fade-in: var(--duration-xl) var(--ease-out);
+  --sheet-out:  var(--duration-md) var(--ease-out);
+  --sheet-lift: 24px;
+  /* Der volle Weg der Einfahrt: die eigene Hoehe plus der Abstand zum unteren
+   * Rand (das Polster des Dialogs), sonst stuende im ersten Frame ein Streifen
+   * im Bild. Prozent meint die Box des Blatts selbst. Das Mehr-Blatt setzt
+   * seinen Abstand ueber der Leiste selbst (layout.css). */
+  --sheet-rise: calc(100% + max(var(--space-3), env(safe-area-inset-bottom)));
+
+  /* h) Liquid Glass - Saettigung.
+   *    Hier standen bis R18 (2026-10-07) drei Werte fuer einen Backdrop, den
+   *    die opake Inhaltsflaeche vollstaendig verdeckte (Blob-Deckung und zwei
+   *    Verlaufsstaerken der Shell). Sie sind mit ihm gestrichen. */
+  --lg-glass-saturate: 200%;    /* Backdrop-Sättigung erhöhter Glass-Flächen */
+  --lg-capsule-saturate: 220%;  /* Tab-Bar-Kapsel: duenneres Glas, sattere Durchsicht (a1) */
+  /* --lg-specular (0.22, die Staerke EINES freien Highlights) ist mit R18
+   * entfallen: sein letzter Leser, die Seitenleiste, nimmt als schwebende
+   * Tafel `--glass-inset-elevated` wie Dialog und Blatt. Es gibt damit nur
+   * noch eine Schreibweise fuer einen Specular: die Inset-Tokens (d2). */
+
+  /* i) Maskenstopp — voll deckend. KEIN FARBWERT.
+   *
+   * Eine `mask-image`-Rampe liest allein den Alpha-Kanal; `#000` heißt dort
+   * "hier bleibt alles stehen" und nie "schwarz". Es stand in 18 Zeilen in vier
+   * Dateien, und tasks.css schrieb denselben Wert als `black` - derselbe Stopp,
+   * nur am Farbdetektor vorbei. Ein Ignore-Eintrag hätte diese 18 Zeilen
+   * stummgeschaltet und dabei jedes künftige ECHTE #000 in ihren Dateien
+   * mitverschluckt; der Token sagt stattdessen, was gemeint ist. Guard:
+   * "ein Maskenstopp kommt aus --mask-opaque" (test-frontend-audit.js). */
+  --mask-opaque: #000;
+}
+
+/* DIE GLASFEDER ALS FEDER (Critique R21, D1). `--ease-glass` ist eine
+ * Back-Out-Bezier: der Gipfel des Ueberschwingers liegt bei 57 % der Zeit, und
+ * erst ab 91 % steht sie innerhalb von 1 % - das Blatt hing gemessen 117ms
+ * sichtbar ueber seiner Ruhelage (Gipfel -2,33px bei +162ms der 300ms). Wo der
+ * Browser `linear()` kennt, laeuft dieselbe Bewegung als gedaempfte Feder
+ * (Daempfung 0,6, Eigenfrequenz 11/Dauer): gleicher Gipfel (1,095 gegen 1,098),
+ * gleiche Dauer, aber der Gipfel liegt bei 36 % und sie steht ab 57 % - das
+ * Blatt schwingt einmal kurz und ruht dann. Die Stuetzstellen sind die Feder,
+ * abgetastet in 2,5-%-Schritten (Interpolationsfehler unter 1 %). Ohne
+ * `linear()` bleibt die Bezier; ungetestet waere der Wert dort ungueltig und
+ * jede Transition, die ihn liest, fiele aus - daher der @supports-Rahmen. */
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --ease-glass: linear(0, 0.034 2.5%, 0.12 5%, 0.238 7.5%, 0.372 10%, 0.508 12.5%, 0.638 15%, 0.754 17.5%,
+      0.853 20%, 0.934 22.5%, 0.997 25%, 1.042 27.5%, 1.071 30%, 1.088 32.5%, 1.094 35%, 1.093 37.5%,
+      1.086 40%, 1.076 42.5%, 1.063 45%, 1.05 47.5%, 1.038 50%, 1.026 52.5%, 1.016 55%, 1.008 57.5%,
+      1.002 60%, 0.997 62.5%, 0.992 67.5%, 0.991 72.5%, 0.994 80%, 0.998 90%, 1);
+    /* Die Feder der Sidebar-Pille (#1802): Daempfung 0,78, Eigenfrequenz
+     * 11/Dauer - derselbe Gipfel wie die Bezier (1,018 gegen 1,020), aber er
+     * liegt bei 46 statt 57 % und die Pille steht ab 59 statt 76 % der Zeit. */
+    --ease-sidebar-glide: linear(0, 0.006 1%, 0.027 2.25%, 0.068 3.75%, 0.133 5.5%, 0.243 8%, 0.498 13.5%,
+      0.614 16.25%, 0.705 18.75%, 0.782 21.25%, 0.846 23.75%, 0.902 26.5%, 0.946 29.5%, 0.98 32.75%,
+      1.004 36.75%, 1.018 41.75%, 1.018 49.75%, 1.002 73%, 1);
+    /* Die Blattfeder (#1802): kritisch gedaempft, x(t) = 1 - (1 + wt)e^-wt
+     * mit w = 10/Dauer. Kein Ueberschwinger und monoton, deshalb faehrt sie
+     * den vollen Weg (`--sheet-rise`): bei 1 % Rest steht sie nach 66 % der
+     * Zeit, am Ende fehlen 0,05 % (0,4px bei 740px). Stuetzstellen mit einem
+     * Interpolationsfehler unter 0,15 %. */
+    --ease-sheet: linear(0, 0.005 1%, 0.022 2.25%, 0.055 3.75%, 0.106 5.5%, 0.191 8%, 0.4 13.75%,
+      0.499 16.75%, 0.587 19.75%, 0.657 22.5%, 0.723 25.5%, 0.781 28.75%, 0.832 32.25%, 0.874 36%,
+      0.91 40.25%, 0.94 45.25%, 0.964 51.5%, 0.982 59.5%, 0.994 71.5%, 0.999 96.75%, 1);
+  }
+}
+
+/* ================================================================
+ * Fensterhoehe: dvh, wo der Browser es kennt (#1276)
+ *
+ * Steht HINTER dem :root-Block oben: gleiche Spezifitaet, also gewinnt die
+ * spaetere Regel. Ein Browser ohne dvh wertet die Bedingung als falsch und
+ * behaelt 100vh - die Deklaration im Block sieht er gar nicht erst.
+ * ================================================================ */
+@supports (height: 100dvh) {
+  :root {
+    --viewport-height: 100dvh;
+  }
+}
+
+/* Vom Home-Bildschirm gestartet bleibt es bei dvh (#2390): mit
+ * status-bar-style "default" beginnt das Fenster unter der Statusleiste, und
+ * 100dvh ist genau dieses Fenster (siehe layout.css hinter .app-loading). */
+
+/* ================================================================
+ * Primaerknopf: die Abdunklung, wo der Browser color-mix() kennt (#2184)
+ *
+ * Steht HINTER dem :root-Block oben, wie --viewport-height. Ohne color-mix()
+ * bleibt der Vollton aus --btn-primary-fill; die Werte hier sieht so ein
+ * Browser gar nicht erst. --color-accent wird nur an der Wurzel gesetzt
+ * (auch im Dark), deshalb darf der Token hier mischen.
+ * ================================================================ */
+@supports (color: color-mix(in srgb, red, red)) {
+  :root {
+    --btn-primary-fill:       color-mix(in srgb, var(--color-accent) 88%, var(--neutral-950));
+    --btn-primary-fill-hover: color-mix(in srgb, var(--color-accent) 76%, var(--neutral-950));
+  }
+}
+
+/* ================================================================
+ * Desktop-Gutter
+ *
+ * Ab der App-Layout-Grenze (--bp-desktop) atmet der Seitenrand auf
+ * --space-8. Ein Wert für Kopf UND Inhalt (Issue #577).
+ * ================================================================ */
+@media (min-width: 1024px) {
+  :root {
+    --page-gutter: var(--space-8);
+    /* Desktop hat keine Bottom-Nav: der FAB rückt näher an die Ecke und wird
+     * kleiner. Ohne Bottom-Nav fallen Scrollport- und Viewport-Unterkante
+     * zusammen — der Offset ist der Gap selbst.
+     *
+     * HIER BLEIBT DIE ZONE. Sie ist auf dem Telefon entfallen, weil der FAB
+     * dort in der Nav-Zeile sitzt und ueber Chrome steht; auf dem Desktop
+     * schwebt er weiter ueber dem Inhalt, und die Ueberlappung aus #634 waere
+     * ohne Zone zurueck. Der Preis ist hier auch ein anderer: 96px am Fuss
+     * eines 800er-Fensters sind 12 %, nicht 21 % - und die Content-Spalte
+     * laesst rechts ohnehin Rand. */
+    --fab-size: var(--target-lg);
+    --fab-gap: var(--space-8);
+    --fab-offset-bottom: var(--fab-gap);
+  }
+}
+
+/* ================================================================
+ * Wo die Bottom-Nav steht, kostet der FAB keine Flaeche mehr
+ *
+ * Er sitzt am hinteren Ende der Nav-Kapsel, also ueber Chrome. Damit
+ * entfaellt der Grund fuer --fab-safe-zone: unter ihm liegt kein Scrollport
+ * mehr, den er verdecken koennte. Die Zusicherung aus #634 - "bei jedem
+ * Scrollstand liegt nichts Bedienbares unter dem Knopf" - haelt dadurch
+ * strukturell statt durch einen reservierten Streifen.
+ *
+ * Der Streifen war 92px ueber die volle Breite, auf 812px Hoehe 11 % des
+ * Geraets. Ein frueherer Versuch, ihn auf 0 zu setzen, SOLANGE DER FAB NOCH
+ * UEBER DEM INHALT SCHWEBTE, machte am Scroll-Ende `.pantry-stepper__btn` und
+ * `.contact-more-menu` unerreichbar (gemessen 2026-08-10). Der Unterschied
+ * ist nicht die Zone, sondern wo der Knopf steht.
+ * ================================================================ */
+@media (max-width: 639px) {
+  :root {
+    --cal-gutter-width: var(--cal-gutter-width-compact);
+  }
+}
+
+@media (max-width: 1023px) {
+  :root {
+    --fab-safe-zone: 0px;
+    /* UND ER WIRD KLEINER, WEIL ER JETZT IN ETWAS DRINSITZT.
+     *
+     * 52px waren die Groesse eines Knopfes, der FREI ueber der Seite schwebte -
+     * dort ist er das einzige Objekt seiner Groessenklasse und darf gross sein.
+     * In einer 60px hohen Kapsel liess derselbe Wert 4px Luft und las sich,
+     * als platze er heraus. --target-base ist die Zielgroesse der Geraetewelt
+     * (44px am Zeiger, 48 am Finger) und damit die richtige Antwort auf beides:
+     * in der heute 64px hohen Kapsel 10 bzw. 8px Luft rundum
+     * (--nav-fab-inset).
+     *
+     * Das allein haette den zweizeiligen Umbruch der Labels NICHT geloest:
+     * „Übersicht" will bei 12px 58px und bekommt auch danach nur 55,4. Geloest
+     * hat ihn die Schriftstufe (--type-micro, siehe layout.css); der kleinere
+     * Knopf gibt der Loesung ihren Spielraum. */
+    --fab-size: var(--target-base);
+  }
+}
+
+/* ================================================================
+ * Kompakte Höhe — die zweite Achse der Größenklasse (§11c)
+ *
+ * DER FAB KOSTET HIER NICHTS MEHR, UND ZWAR NICHT ERST SEIT DER KOMPAKTEN
+ * HÖHE. Bis 2026-08-10 stand an dieser Stelle die Rechnung, wie weit
+ * --fab-safe-zone in einem flachen Viewport fallen darf (von 92 auf 60px), und
+ * die Warnung, dass 0 am Scroll-Ende `.pantry-stepper__btn` und
+ * `.contact-more-menu` unerreichbar macht. Beides ist erledigt, seit der Knopf
+ * in der Nav-Kapsel sitzt: er steht über Chrome, die Zone ist überall dort 0,
+ * wo die Leiste existiert, und dieser Block muss dafür nichts mehr tun.
+ *
+ * DER FAB SELBST BLEIBT UNANGETASTET. Naheliegend wäre gewesen, ihn beim
+ * Scrollen wegfahren zu lassen — genau das war `.page-fab--retracted`, und es
+ * ist bei #634 mit Begründung entfallen: ein einziges Abwärts-Delta ohne
+ * Nutzergeste machte die Primäraktion des Moduls unerreichbar.
+ *
+ * Was hier bleibt, ist die Kopf-Regel: bei 400px Höhe fällt der Kopf auf seine
+ * Bar-Zeile (162 → 71px) und die Filterreihe in ihre Icon-Form (110 → 54px),
+ * also dort, wo tatsächlich Chrome steht. Die Werte dafür stehen in
+ * layout.css; hier steht nur noch, dass der FAB nichts mehr beizutragen hat.
+ * ================================================================ */
+
+/* ================================================================
+ * Touch-Ziele auf Fingergeräten
+ *
+ * DAS KRITERIUM IST DIE ZEIGERFÄHIGKEIT, NICHT DIE BREITE. Ein 800px schmales
+ * Desktop-Fenster wird mit der Maus bedient; ein Tablet mit 1180px braucht
+ * Fingergrößen. Auf Zeigergeräten bleibt es bei 44px (über der 40px-
+ * Untergrenze); auf Touch wächst --target-base auf --target-lg.
+ * ================================================================ */
+@media (hover: none) {
+  :root {
+    --target-base: var(--target-lg);
+  }
+}
+
+}

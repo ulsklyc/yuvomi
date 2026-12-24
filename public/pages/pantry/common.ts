@@ -2,12 +2,12 @@
  * Part of the pantry page; the entry and the order of the layers: pantry/index.ts.
  */
 
-import { mayWritePath } from '/utils/module-access.js';
+import { mayWritePath } from '/utils/module-access.ts';
 import { pantryMod, state } from './state.ts';
 import type { PantryItem } from './types.ts';
 
 /**
- * Darf dieses Konto in den Vorrat schreiben? Regel 1 in utils/module-access.js.
+ * Darf dieses Konto in den Vorrat schreiben? Regel 1 in utils/module-access.ts.
  * Als Funktion, damit jedes Neuzeichnen neu fragt.
  *
  * WAS BEI `read` BLEIBT: Suche, Filterchips, die Zeile mit

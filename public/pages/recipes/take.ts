@@ -4,12 +4,12 @@
 
 import { api } from '/api.js';
 import { getLocale, t } from '/i18n.js';
-import { refreshKitchenBadges } from '/utils/kitchen-tabs.js';
-import { scaledIngredients } from '/utils/scale-quantity.js';
-import { mayWritePath } from '/utils/module-access.js';
-import { errorSentence } from '/utils/friendly-error.js';
-import { showToast } from '/utils/toast-show.js';
-import { DOSE_RETRY_WINDOW_MS, randomIdempotencyKey, doseOutcomeUnknown as outcomeUnknown } from '/utils/health-meds.js';
+import { refreshKitchenBadges } from '/utils/kitchen-tabs.ts';
+import { scaledIngredients } from '/utils/scale-quantity.ts';
+import { mayWritePath } from '/utils/module-access.ts';
+import { errorSentence } from '/utils/friendly-error.ts';
+import { showToast } from '/utils/toast-show.ts';
+import { DOSE_RETRY_WINDOW_MS, randomIdempotencyKey, doseOutcomeUnknown as outcomeUnknown } from '/utils/health-meds.ts';
 import { mayTakeFromPantry } from './access.ts';
 import { chosenFactor, recipesMod } from './state.ts';
 import { reportError } from './errors.ts';
@@ -62,7 +62,7 @@ function takeFromPantryMessage({ taken = [], skipped = [] }: { taken?: PantryTak
 const takeAttempts = new Map<number, TakeAttempt>();
 
 export async function takeRecipeFromPantry(recipe: Recipe, btn: HTMLButtonElement | null) {
-  // Zweite Linie hinter dem Markup (Regel 2 in utils/module-access.js).
+  // Zweite Linie hinter dem Markup (Regel 2 in utils/module-access.ts).
   if (!mayTakeFromPantry(recipe.id)) return;
   if (btn) btn.disabled = true;
   const owner = recipesMod._container;

@@ -101,7 +101,7 @@ const WEBPUSH = 'PUSH-SEND: web-push is called only in server/services/push.js, 
 // (`VISIBILITIES.includes`, `new Set([...]).has`), indexOf, some(), a regex, a level passed through a call first (`String(row.visibility)`,
 // `row.visibility.toLowerCase()`), a list whose first element is no literal, a lookup table keyed by the
 // level (`MAP[row.visibility]`), a comparison in SQL (that is RIGHTS-SQL's).
-const RIGHTS_SQL = 'RIGHTS-SQL: a visibility literal in SQL outside server/authorize/; ask visibleWhere()/filterVisible() or a named rule of server/authorize/index.ts. A write, never a read, stands in lint-baseline-reasons.json with its reason.';
+const RIGHTS_SQL = 'RIGHTS-SQL: a visibility or scope literal in SQL outside server/authorize/; ask visibleWhere()/filterVisible() or a named rule of server/authorize/index.ts. A write, never a read, stands in lint-baseline-reasons.json with its reason.';
 const RIGHTS_MODULE = "RIGHTS-MODULE: a module level compared with 'none' outside server/authorize/; ask authorize(actor, 'read' | 'write' | 'receive', { module }).";
 const RIGHTS_ROW = 'RIGHTS-ROW: a visibility level compared in JavaScript outside server/authorize/; ask rowVisible(), householdVisible() or a named rule of server/authorize/index.ts. A write filter or data upkeep, never a read rule, stands in lint-baseline-reasons.json with its reason.';
 /**
@@ -130,11 +130,16 @@ const visibilityAt = (path) => `:matches(${[
 const levelAt = (path) => `[${path}.type='Literal'][${path}.value=/./]`;
 const looseOrStrict = '[operator=/^[!=]==?$/]';
 // Case-insensitive (the `i` flag passes the esquery bridge, measured 13 Nov 2026).
-const sqlVisibility = "/visibility\\s*(=|<>|!=|(NOT\\s+)?IN)\\s*('|\\()/i";
+// `\b` stands before `scope` only: it keeps `access_scope` out of reach, while a compound
+// visibility column (`default_visibility`) stays in. Matches bare
+// (`scope = 'household'`) and qualified (`nc.scope = 'household'`, `${alias}.scope`).
+// SQLite also compares with `==`, `IS`, `IS NOT` and `IS [NOT] DISTINCT FROM` (#3480). The
+// IS forms count only before a string literal, so `IS NULL`, `IS NOT NULL` and `IS ?` stay silent.
+const sqlVisibility = "/(visibility|\\bscope)\\s*((==?|<>|!=|(NOT\\s+)?IN)\\s*('|\\()|IS(\\s+NOT)?(\\s+DISTINCT\\s+FROM)?\\s*')/i";
 const RIGHTS_SELECTORS = [
-  // `... t.visibility = 'all' ...`, `${alias}.visibility IN ('a', 'b')`, `not in (`, also over a line break
+  // `... t.visibility = 'all' ...`, `scope = 'household'`, `${alias}.visibility IN ('a', 'b')`, `not in (`, also over a line break
   { selector: `TemplateElement[value.raw=${sqlVisibility}]`, message: RIGHTS_SQL },
-  // "... q.visibility <> 'private'"
+  // "... q.visibility <> 'private'", "... nc.scope <> 'personal'"
   { selector: `Literal[value=${sqlVisibility}]`, message: RIGHTS_SQL },
   // perms.modules.health === 'none', resolve(u).modules.tasks != 'none'
   { selector: "BinaryExpression[operator=/^[!=]==?$/][left.type='MemberExpression'][left.object.type='MemberExpression'][left.object.property.name='modules'][right.value='none']", message: RIGHTS_MODULE },
@@ -294,7 +299,7 @@ const STORAGE_REDOS_SELECTORS = [
   { selector: 'Literal[regex.pattern=/(\\\\\\/|-)\\+\\$/]', message: STORAGE_REDOS },
 ];
 // UPLOAD-LIMIT (test-upload-limit.js): the upload limit comes from MAX_UPLOAD_MB
-// (server/utils/upload-limit.js, public/utils/upload-limit.js); a `5 * 1024 * 1024` of its own
+// (server/utils/upload-limit.js, public/utils/upload-limit.ts); a `5 * 1024 * 1024` of its own
 // bypasses it, and a message with a fixed megabyte number tells another limit than the
 // server takes. The numbers that limit something else stand as exceptions.
 const UPLOAD_LIMIT = 'UPLOAD-LIMIT: the upload limit comes from MAX_UPLOAD_MB (utils/upload-limit.js); a 5 * 1024 * 1024 of its own or a fixed megabyte number in a message tells another limit than the server takes.';
@@ -506,7 +511,7 @@ const DB_HOME = ['server/services/**', 'server/authorize/**'];
 // for what hangs on an open dialog, `beginModalOpen()` for a dialog that opens after an
 // answer. The token API it replaced, `captureOpenContext()` + `isModalContextCurrent()`, stays
 // a thin view of the same signal for the files of the baseline until Phase 4 moves them page
-// by page; a new call is red. modal.js, where both are defined, is the exception.
+// by page; a new call is red. components/modal/lifecycle.ts, where both are defined, is the exception.
 // Blind: a call through an alias that is not one of the two names (`const current =
 // isModalContextCurrent`), a computed member (`modal['captureOpenContext']`).
 const MODAL_TOKEN = 'MODAL-TOKEN: a dialog that opens or closes after an answer takes the dialog handle of components/modal.js (openModal() returns { signal, close(), isOpen() }; onSave(panel, { signal }); beginModalOpen() before it opens), not the token captureOpenContext()/isModalContextCurrent(). The baseline only sinks: Phase 4 migrates pages to the dialog handle.';
@@ -515,7 +520,7 @@ const MODAL_TOKEN_SELECTORS = [
   { selector: `CallExpression[callee.type='Identifier'][callee.name=${MODAL_TOKEN_NAMES}]`, message: MODAL_TOKEN },
   { selector: `CallExpression[callee.type='MemberExpression'][callee.computed=false][callee.property.name=${MODAL_TOKEN_NAMES}]`, message: MODAL_TOKEN },
 ];
-const MODAL_HOME = 'public/components/modal.js';
+const MODAL_HOME = 'public/components/modal/lifecycle.ts';
 
 // SHELL-GLOBAL (phase 4, B2, decision E2; a baseline that only sinks, ends with Phase 4): a page
 // imports the shell from public/shell/ instead of reading window.yuvomi (or its alias oikos). An
@@ -528,7 +533,7 @@ const SHELL_GLOBAL_SELECTORS = [
   { selector: `MemberExpression[object.type='Identifier'][object.name=${SHELL_HOSTS}][computed=false][property.name=${SHELL_NAMES}]`, message: SHELL_GLOBAL },
   { selector: `MemberExpression[object.type='Identifier'][object.name=${SHELL_HOSTS}][computed=true][property.value=${SHELL_NAMES}]`, message: SHELL_GLOBAL },
 ];
-const SHELL_HOME = 'public/router.js';
+const SHELL_HOME = 'public/router.ts';
 
 const isSend = ":matches([callee.property.name='send'], [callee.property.value='send'])";
 const CHANNEL_SELECTORS = [
@@ -672,7 +677,7 @@ export function exceptions(senders) {
     { files: ['server/services/account-state.js', 'server/services/user-removal.js'], off: ['account-active'] },
     { files: ['server/utils/caldav-client.js'], off: ['caldav-client'] },
     // What limits something else than an upload, and the two homes of the limit.
-    { files: ['server/mcp/tools.js', 'server/services/subscription-logo.js', 'server/utils/upload-limit.js', 'public/utils/upload-limit.js', 'public/utils/avatar-crop.js', 'server/routes/backup.js'], off: ['upload-limit'] },
+    { files: ['server/mcp/tools.js', 'server/services/subscription-logo.js', 'server/utils/upload-limit.js', 'public/utils/upload-limit.ts', 'public/utils/avatar-crop.ts', 'server/routes/backup.js'], off: ['upload-limit'] },
     { files: [CHANNEL_DELIVERY], off: ['channel-send'] },
     { files: senders, off: ['push-send-user'] },
     { files: [PUSH_SERVICE], off: ['push-send-user', 'push-send-web'] },

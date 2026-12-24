@@ -4,12 +4,12 @@
  */
 
 import { t } from '/i18n.js';
-import { dateText } from '/utils/date-format.js';
+import { dateText } from '/utils/date-format.ts';
 import { html } from 'lit-html';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { fieldDefault, foreign, type Markup } from '/utils/lit-draw.ts';
-import { formatMoney, amountPlaceholder, amountInputProblem, amountToInput, currencyFractionDigits, toAmountDecimalString } from '/utils/money.js';
-import { amountProblemText } from '/utils/amount-field.js';
+import { formatMoney, amountPlaceholder, amountInputProblem, amountToInput, currencyFractionDigits, toAmountDecimalString } from '/utils/money.ts';
+import { amountProblemText } from '/utils/amount-field.ts';
 import { state } from '../state.ts';
 import type { MoneyAccount, MoneyCandidate, MoneyLedgerRow, MoneyPlan, MoneyUnit, Redemption } from '../types.ts';
 
@@ -127,7 +127,7 @@ export function moneyAmountProblem(text: string, ctx: MoneyUnit | null | undefin
 export function readMoneyAmount(input: HTMLInputElement, errEl: HTMLElement, ctx: MoneyUnit | null | undefined) {
   const problem = moneyAmountProblem(input.value, ctx);
   if (problem) {
-    // Der EINE Satzbaustein (utils/amount-field.js, D1); die Stellen des
+    // Der EINE Satzbaustein (utils/amount-field.ts, D1); die Stellen des
     // kleinsten Schritts nach dem SERVER, nicht nach `Intl`.
     errEl.textContent = amountProblemText(problem, moneyCurrencyCode(ctx), { digits: moneyDigits(ctx) });
     errEl.hidden = false;

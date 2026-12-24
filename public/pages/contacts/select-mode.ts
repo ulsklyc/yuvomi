@@ -2,17 +2,19 @@
  * Part of the contacts page; the entry and the order of the parts: contacts/index.ts.
  */
 
-import { errorSentence } from '/utils/friendly-error.js';
-import { vibrate, scheduleUndoableDelete } from '/utils/ux.js';
+import { errorSentence } from '/utils/friendly-error.ts';
+import { vibrate } from '/utils/tactile.ts';
+import { scheduleUndoableDelete } from '/utils/undo-delete.ts';
 import { t } from '/i18n.js';
-import { setSelectionBulk } from '/utils/master-detail.js';
-import { showToast } from '/utils/toast-show.js';
-import { pageToolsMenuHtml } from '/utils/popover-menu.js';
+import { setSelectionBulk } from '/utils/master-detail.ts';
+import type { BulkAction } from '/utils/bulk-pill.ts';
+import { showToast } from '/utils/toast-show.ts';
+import { pageToolsMenuHtml } from '/utils/popover-menu.ts';
 import { html, nothing } from 'lit-html';
 import { foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { state } from './state.ts';
-import { byName, readOnly } from './common.ts';
+import { byName, isMemberContact, readOnly } from './common.ts';
 import { filterContacts, renderList } from './views/list.ts';
 import { deleteManyOnServer } from './delete.ts';
 
@@ -121,7 +123,7 @@ function syncSelectChrome() {
 function updateSelectUI() {
   if (!state.selectMode) { setSelectionBulk(state._md, null); return; }
   const n = state.selected.size;
-  const actions: Record<string, unknown>[] = [{ label: t('contacts.selectAll'), onClick: () => toggleSelectAll() }];
+  const actions: BulkAction[] = [{ label: t('contacts.selectAll'), onClick: () => toggleSelectAll() }];
   // Ohne Auswahl gibt es nichts zu löschen, und die Kapsel steht dann gar nicht
   // da - dieselbe Sprache wie in der Küche, wo die ganze Pille erst mit dem
   // ersten Haken erscheint. Ein abgeschalteter Knopf wäre die dritte Antwort
@@ -155,10 +157,10 @@ export function toggleContactSelection(btn: HTMLButtonElement | null) {
   updateSelectUI();
 }
 
-// Nur nicht-verknüpfte Kontakte sind wählbar (Familien-Kontakte lassen sich
+// Kontakte aktiver Mitglieder sind nicht wählbar (sie lassen sich auch
 // einzeln nicht löschen). „Alle" schaltet zwischen komplett aus/an um.
 function toggleSelectAll() {
-  const selectable = filterContacts().filter((c) => !c.family_user_id);
+  const selectable = filterContacts().filter((c) => !isMemberContact(c));
   const allOn = selectable.length > 0 && selectable.every((c) => state.selected.has(c.id));
   selectable.forEach((c) => allOn ? state.selected.delete(c.id) : state.selected.add(c.id));
   renderList();

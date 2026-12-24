@@ -4,14 +4,14 @@
  */
 
 import { t } from '/i18n.js';
-import { dateText } from '/utils/date-format.js';
+import { dateText } from '/utils/date-format.ts';
 import { html, nothing } from 'lit-html';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { todayKey } from '/shared/date.ts';
-import { renderSkeletonList } from '/utils/skeleton.js';
-import { emptyStateHTML } from '/utils/empty-state.js';
-import { redrawList } from '/utils/list-motion.js';
+import { renderSkeletonList } from '/utils/skeleton.ts';
+import { emptyStateHTML } from '/utils/empty-state.ts';
+import { redrawList } from '/utils/list-motion.ts';
 import { pickupWhenLabel } from '../dates.ts';
 import { state, wasteState } from '../state.ts';
 import { readOnly } from '../common.ts';
@@ -150,7 +150,7 @@ export function splitUpcomingByType(occurrences: WasteOccurrence[]) {
 
 /* DIE DREI LISTEN DER SEITE BAUEN SICH BEI JEDER AENDERUNG NEU (R16, Bewegung).
  * Jede hat ihren eigenen Traeger, der das Neuzeichnen ueberlebt - redrawList()
- * (utils/list-motion.js) haelt davor die Lage fest und bewegt danach, was sich
+ * (utils/list-motion.ts) haelt davor die Lage fest und bewegt danach, was sich
  * geaendert hat: der erste Aufbau nach dem Skelett blendet gestaffelt ein, eine
  * neue Abholung, Abfallart oder Quelle zieht auf, und was nachrueckt oder die
  * Reihenfolge wechselt (Abfallart hoch/runter), gleitet an seine Stelle. */

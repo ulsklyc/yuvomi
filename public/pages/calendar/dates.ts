@@ -6,9 +6,9 @@
 import { t, formatTime, timeSuffix, parseDateInput } from '/i18n.js';
 import { esc } from '/utils/html.ts';
 import { monthPeriodKeys, startOfLocalWeekKey, addLocalDays, defaultDateInPeriod } from '/shared/date.ts';
-import { CUSTOM_EVENT_ICON_PATHS, eventIconName, hasEventIcon, eventIconHtml } from '/utils/event-icon.js';
+import { CUSTOM_EVENT_ICON_PATHS, eventIconName, hasEventIcon, eventIconHtml } from '/utils/event-icon.ts';
 import { zonedDateKey, zonedTimeKey } from '/shared/timezone.ts';
-import { dateText } from '/utils/date-format.js';
+import { dateText } from '/utils/date-format.ts';
 import { calState, state } from './state.ts';
 import type { CalendarEvent, CalendarView } from './state.ts';
 import { ATTACHMENT_IMAGE_MIME, CALENDAR_VIEW_STORAGE_KEY, DATE_KEY_RE, DAY_NAMES_LONG, DAY_NAMES_SHORT, DAY_RAIL_DAYS, LEGACY_CALENDAR_VIEW_STORAGE_KEY, MOBILE_MEDIA_QUERY, VIEWS } from './constants.ts';
@@ -155,7 +155,7 @@ export function startOfWeekOf(dateStr: string, weekStart = state.weekStart): str
 }
 
 // Ein Tag mit Wochentag fuer Tageskoepfe und Zellen-Labels ("Samstag, 24.10.").
-// Der Datumsteil kommt aus dateText (utils/date-format.js): das Jahr nur
+// Der Datumsteil kommt aus dateText (utils/date-format.ts): das Jahr nur
 // ausserhalb des laufenden, wie ueberall in der App. Ohne Wochentag schreibt
 // der Kalender direkt dateText. Die Periodenkoepfe (Tag, Woche, Agenda)
 // tragen das Jahr immer, wie "Oktober 2026" im Monat: beim Blaettern ist
@@ -167,7 +167,7 @@ export function dayHeadingText(dateStr: string, { long = false, year = false }: 
 }
 
 // hourGutterLabel()/compactHourLabel(): die Beschriftung der Stundenachse
-// steht im geteilten Zeitraster (utils/time-grid.js).
+// steht im geteilten Zeitraster (utils/time-grid.ts).
 
 export function formatDateTime(datetimeStr: string | null | undefined): string {
   if (!datetimeStr) return '';

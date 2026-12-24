@@ -1306,6 +1306,7 @@
         "localCalendarDeleteDetail": "رویدادهای این تقویم به تقویم پیش‌فرض منتقل می‌شوند و پیوند خروجی آن دیگر کار نخواهد کرد.",
         "localCalendarDeleteDetailIcloud": "رویدادهای این تقویم به تقویم پیش‌فرض منتقل می‌شوند و سپس از طریق Apple Calendar در iCloud بارگذاری می‌شوند. پیوند خروجی آن دیگر کار نخواهد کرد.",
         "localCalendarDeleteEventsLabel": "رویدادها را هم حذف کن",
+        "localCalendarDeleteKeptHint": "رویدادهایی که اجازه حذف آن‌ها را ندارید، به‌جای حذف به تقویم پیش‌فرض منتقل می‌شوند.",
         "localCalendarDeleteMoveLabel": "انتقال آن‌ها به",
         "localCalendarDeleteExportNote": "پیوند خروجی آن دیگر کار نخواهد کرد.",
         "localCalendarDeleteIcloudHint": "رویدادهایی که به تقویم پیش‌فرض منتقل می‌شوند، از طریق Apple Calendar در آیکلود هم بارگذاری می‌شوند.",
@@ -1607,6 +1608,7 @@
         "intervalMonthly": "ماهانه",
         "intervalWeekly": "هفتگی",
         "intervalYearly": "سالانه",
+        "seriesEndDateLabel": "پایان در (اختیاری)",
         "confirmFirstLabel": "ثبت فقط پس از تأیید",
         "confirmFirstHint": "هر تراکنش ساخته‌شده منتظر تأیید شماست. تا آن زمان در فهرست دیده می‌شود ولی در هیچ جمعی حساب نمی‌شود - هنگام تأیید می‌توانید مبلغ و تاریخ را اصلاح کنید.",
         "confirmFirstHintSingle": "این تراکنش منتظر تأیید توست. تا آن زمان در فهرست دیده می‌شود اما در هیچ جمعی حساب نمی‌شود - هنگام تأیید می‌توانی مبلغ و تاریخ را تغییر دهی.",
@@ -1986,6 +1988,7 @@
         "responsibleHint": "چه کسی این مورد را رسیدگی می‌کند. پولی جابه‌جا نمی‌شود - برای تسویه از هزینه‌های مشترک استفاده کنید.",
         "responsibleFilterTo": "فقط موارد {{name}}",
         "clearResponsibleFilter": "پاک کردن صافی مسئول",
+        "groupByDay": "بر اساس روز",
         "groupByResponsible": "بر پایه مسئول",
         "responsibleNobody": "هیچ‌کس",
         "handoverToSplit": "انتقال به هزینه‌های مشترک",
@@ -2504,7 +2507,7 @@
         "apiTokenNeverExpires": "بدون تاریخ انقضا",
         "apiTokenLastUsed": "آخرین استفاده",
         "apiTokenNeverUsed": "هرگز استفاده نشده",
-        "apiTokenScopeHint": "انتخاب کنید توکن چه چیزی را بخواند یا تغییر دهد. وقتی خاموش است، هر کاری را که فرد انتخاب‌شده مجاز است انجام می‌دهد.",
+        "apiTokenScopeHint": "انتخاب کنید توکن چه چیزی را بخواند یا تغییر دهد. تنظیمات ویژهٔ مدیران در این حالت برای آن بسته می‌ماند. وقتی خاموش است، هر کاری را که فرد انتخاب‌شده مجاز است انجام می‌دهد.",
         "apiTokenScopeFull": "دسترسی کامل (بدون محدودیت)",
         "apiTokenScopeLimit": "محدود کردن به ماژول‌های انتخاب‌شده",
         "apiTokenScopeRead": "خواندن",
@@ -2936,6 +2939,7 @@
         "holidaySyncBtn": "اکنون همگام‌سازی کن",
         "holidaySynced": "تعطیلات رسمی همگام‌سازی شد.",
         "holidaySyncError": "همگام‌سازی ناموفق بود.",
+        "holidaySyncIncomplete": "همهٔ تعطیلات رسمی بارگذاری نشد. بعداً به‌طور خودکار دوباره تلاش می‌شود.",
         "holidayLastSync": "آخرین: {{date}}",
         "holidayNeverSynced": "هنوز همگام‌سازی نشده",
         "holidayCountryRequired": "لطفاً ابتدا یک کشور انتخاب کنید.",
@@ -3697,6 +3701,8 @@
         "memberErrorGone": "این عضو دیگر وجود ندارد.",
         "memberErrorSsoEmailRequired": "حسابی که فقط با SSO وارد می‌شود به نشانی ایمیل نیاز دارد تا نخستین ورود با SSO آن را پیدا کند.",
         "memberErrorSsoEmailAmbiguous": "این نشانی ایمیل را عضو دیگری دارد. SSO نمی‌تواند این حساب‌ها را از هم تشخیص دهد.",
+        "backupSchedulerFailedPushTitle": "پشتیبان‌گیری ناموفق بود",
+        "backupSchedulerFailedPushBody": "پشتیبان‌گیری خودکار اجرا نشد. دلیل آن در {{path}} آمده است.",
         "twoFactorAlreadyEnabled": "احراز هویت دومرحله‌ای از قبل فعال است. صفحه را دوباره بارگذاری کنید تا وضعیت فعلی را ببینید.",
         "twoFactorSetupExpired": "زمان راه‌اندازی تمام شده است. آن را لغو کنید و دوباره شروع کنید.",
         "oidcLinkErrorNotConfigured": "SSO دیگر روی این سرور راه‌اندازی نشده است.",
@@ -3710,6 +3716,7 @@
         "icsErrorPrivateAddress": "این نشانی در یک شبکه خصوصی است و به دلایل امنیتی دریافت نمی‌شود. از نشانی‌ای استفاده کنید که به‌طور عمومی در دسترس باشد.",
         "icsErrorHttpStatus": "این نشانی تقویمی تحویل نداد (پاسخ {{status}}). نشانی را بررسی کنید یا بعداً دوباره تلاش کنید.",
         "icsErrorTooLarge": "تقویمِ این نشانی بزرگ‌تر از {{limit_mb}} مگابایت است و دریافت نمی‌شود.",
+        "icsErrorTooManyEvents": "این تقویم رویدادها یا تکرارهای بیش از حد دارد و وارد نمی‌شود.",
         "backupRestoreErrorFileEmpty": "فایل انتخاب‌شده خالی است. فایل پشتیبانی را که Yuvomi دانلود کرده انتخاب کنید. اینجا چیزی تغییر نکرد.",
         "backupRestoreErrorNotYuvomi": "این فایل یک پایگاه داده است، اما متعلق به Yuvomi نیست. فایل پشتیبانی را انتخاب کنید که Yuvomi دانلود کرده است. اینجا چیزی تغییر نکرد.",
         "backupRestoreErrorNewerVersion": "این پشتیبان از نسخهٔ جدیدتری از Yuvomi است. ابتدا Yuvomi را به‌روزرسانی کنید، سپس آن را بازیابی کنید. اینجا چیزی تغییر نکرد.",
@@ -3724,7 +3731,9 @@
         "remoteErrorStatus": "سرور با وضعیت {{status}} پاسخ داد.",
         "remoteErrorUnreachable": "سرور در دسترس نیست. نشانی را بررسی کنید و اینکه سرور در حال اجراست.",
         "remoteErrorFailed": "درخواست به سرور ناموفق بود.",
-        "caldavErrorAccountChanged": "این حساب همین حالا جای دیگری تغییر کرد. لطفاً دوباره ذخیره کنید."
+        "caldavErrorAccountChanged": "این حساب همین حالا جای دیگری تغییر کرد. لطفاً دوباره ذخیره کنید.",
+        "caldavErrorAccountGone": "این حساب CalDAV دیگر وجود ندارد.",
+        "outlookErrorAccountGone": "این حساب Outlook دیگر وجود ندارد."
     },
     "login": {
         "tagline": "دوباره خوش آمدید. خانهٔ شما در یک جا.",
@@ -3761,7 +3770,8 @@
         "ssoOnlyHint": "ورود به این خانوار فقط از طریق SSO انجام می‌شود.",
         "guestPasswordLogin": "ورود مهمان با رمز عبور",
         "accountCannotSignIn": "این حساب نمی‌تواند وارد شود. لطفاً با مدیر خانوار خود تماس بگیرید.",
-        "invalidCredentialsAskAdmin": "اطلاعات ورود نامعتبر است. رمز عبور را فراموش کرده‌اید؟ مدیر خانوار می‌تواند رمز جدیدی تعیین کند."
+        "invalidCredentialsAskAdmin": "اطلاعات ورود نامعتبر است. رمز عبور را فراموش کرده‌اید؟ مدیر خانوار می‌تواند رمز جدیدی تعیین کند.",
+        "pairWallTablet": "جفت کردن این دستگاه به‌عنوان تبلت دیواری"
     },
     "setup": {
         "title": "به Yuvomi خوش آمدید",
@@ -3952,6 +3962,7 @@
         "contactLinkLabel": "پیوند با مخاطب",
         "contactLinkNone": "هیچ‌کدام",
         "contactLinkHint": "آن‌گاه هر دو مورد به یکدیگر راه می‌برند. تاریخ جدا می‌ماند.",
+        "contactLinkHintFollows": "تا وقتی تاریخ را اینجا تغییر ندهید، از مخاطب پیروی می‌کند.",
         "contactSuggestLabel": "مخاطب",
         "contactSuggestValue": "مخاطبی با همین نام هست، اما پیوند ندارد.",
         "linkContact": "پیوند",
@@ -3970,6 +3981,8 @@
         "titlePlaceholder": "مثلاً پاستا کاربونارا",
         "notesLabel": "یادداشت‌ها",
         "notesPlaceholder": "اختیاری…",
+        "preparationLabel": "طرز تهیه",
+        "preparationPlaceholder": "هر مرحله در یک خط",
         "urlLabel": "پیوند دستور غذا",
         "urlPlaceholder": "https://…",
         "ingredientsLabel": "مواد اولیه",
@@ -5430,6 +5443,7 @@
             "deleteConfirmDetail": "همه مصرف‌های تأییدشده نیز از بین می‌روند و پایبندی به درمان از این پس بدون آن‌ها محاسبه می‌شود. هیچ‌کدام قابل بازیابی نیست.",
             "doseSaved": "مدخل به‌روزرسانی شد.",
             "doseError": "مدخل ذخیره نشد.",
+            "endDateInvalid": "تاریخ معتبری وارد کنید یا کادر را خالی بگذارید.",
             "nameRequired": "نام الزامی است.",
             "noMeds": "هنوز دارویی نیست.",
             "logTitle": "گزارش مصرف",
@@ -5449,11 +5463,13 @@
                 "notStarted": "هنوز مصرفی ثبت نشده است"
             },
             "status": {
+                "missed": "فراموش‌شده",
                 "taken": "مصرف‌شده",
                 "skipped": "رد‌شده",
                 "pending": "باز"
             },
             "badge": {
+                "ended": "پایان‌یافته",
                 "prn": "در صورت نیاز",
                 "inactive": "غیرفعال"
             },
@@ -5463,6 +5479,8 @@
                 "out": "تمام‌شده"
             },
             "field": {
+                "endDate": "مصرف تا",
+                "endDateHint": "آخرین روز مصرف. پس از آن نوبت مصرف و یادآوری‌ای وجود ندارد.",
                 "name": "نام",
                 "dosageText": "دوز",
                 "form": "شکل",
@@ -5504,6 +5522,8 @@
             },
             "allTitle": "همه داروها",
             "log": {
+                "showOlder": "نمایش موارد قدیمی‌تر",
+                "empty": "هنوز موردی ثبت نشده است.",
                 "correct": "اصلاح رکورد: {{medication}}، {{time}}",
                 "editTitle": "اصلاح رکورد",
                 "statusLabel": "وضعیت",
@@ -6398,6 +6418,10 @@
         "ledgerLateDecayInsteadOf": "به‌جای {{count}}",
         "ledgerTaskReopenedNamed": "دوباره باز شد: {{task}}",
         "progressLabel": "پیشرفت به سوی پاداش بعدی",
+        "goalSelectLabel": "پس‌انداز برای",
+        "goalAutomatic": "پاداش بعدی (خودکار)",
+        "goalReady": "برای «{{reward}}» کافی است",
+        "goalProgressLabel": "پیشرفت به سوی هدف",
         "noRewardsYet": "هنوز جایزه‌ای نیست",
         "redeem": "دریافت",
         "confirmRedeem": "دریافت",

@@ -1288,6 +1288,7 @@
         "localCalendarDeleteDetail": "इस कैलेंडर के इवेंट डिफ़ॉल्ट कैलेंडर में चले जाएंगे, और इसका एक्सपोर्ट लिंक काम करना बंद कर देगा.",
         "localCalendarDeleteDetailIcloud": "इस कैलेंडर के इवेंट डिफ़ॉल्ट कैलेंडर में चले जाएंगे और उसके बाद Apple कैलेंडर के ज़रिए iCloud पर अपलोड होंगे। इसका एक्सपोर्ट लिंक काम करना बंद कर देगा।",
         "localCalendarDeleteEventsLabel": "इवेंट भी हटाएं",
+        "localCalendarDeleteKeptHint": "जिन इवेंट को हटाने की आपको अनुमति नहीं है, वे इसके बजाय डिफ़ॉल्ट कैलेंडर में चले जाते हैं।",
         "localCalendarDeleteMoveLabel": "उन्हें यहां ले जाएं",
         "localCalendarDeleteExportNote": "इसका एक्सपोर्ट लिंक काम करना बंद कर देगा।",
         "localCalendarDeleteIcloudHint": "डिफ़ॉल्ट कैलेंडर में ले जाए गए इवेंट Apple Calendar के ज़रिए iCloud पर भी अपलोड होते हैं।",
@@ -1588,6 +1589,7 @@
         "intervalMonthly": "मासिक",
         "intervalWeekly": "साप्ताहिक",
         "intervalYearly": "वार्षिक",
+        "seriesEndDateLabel": "समाप्त होती है (वैकल्पिक)",
         "confirmFirstLabel": "पुष्टि के बाद ही दर्ज करें",
         "confirmFirstHint": "हर बनी हुई प्रविष्टि आपकी पुष्टि की प्रतीक्षा करती है। तब तक वह सूची में दिखती है पर किसी योग में नहीं गिनी जाती - पुष्टि करते समय राशि और तारीख बदली जा सकती है।",
         "confirmFirstHintSingle": "यह प्रविष्टि आपकी पुष्टि का इंतज़ार करती है। तब तक यह सूची में दिखती है, लेकिन किसी भी योग में नहीं गिनी जाती - पुष्टि करते समय आप राशि और तारीख बदल सकते हैं।",
@@ -1968,6 +1970,7 @@
         "responsibleHint": "इस प्रविष्टि की देखभाल कौन करता है। इससे पैसा नहीं चलता - हिसाब बराबर करने के लिए साझा खर्च हैं।",
         "responsibleFilterTo": "केवल {{name}} की प्रविष्टियां",
         "clearResponsibleFilter": "जिम्मेदार फ़िल्टर हटाएं",
+        "groupByDay": "दिन के अनुसार",
         "groupByResponsible": "जिम्मेदार के अनुसार",
         "responsibleNobody": "कोई नहीं",
         "handoverToSplit": "साझा खर्च में ले जाएं",
@@ -2339,7 +2342,7 @@
         "apiTokenNeverExpires": "कोई समाप्ति तिथि नहीं",
         "apiTokenLastUsed": "अंतिम उपयोग",
         "apiTokenNeverUsed": "कभी उपयोग नहीं हुआ",
-        "apiTokenScopeHint": "चुनें कि टोकन क्या पढ़ या बदल सकता है. बंद होने पर वह सब कुछ कर सकता है जो चुना गया व्यक्ति कर सकता है.",
+        "apiTokenScopeHint": "चुनें कि टोकन क्या पढ़ या बदल सकता है. तब केवल व्यवस्थापकों के लिए आरक्षित सेटिंग्स उसके लिए बंद रहती हैं. बंद होने पर वह सब कुछ कर सकता है जो चुना गया व्यक्ति कर सकता है.",
         "apiTokenScopeFull": "पूर्ण पहुँच (कोई सीमा नहीं)",
         "apiTokenScopeLimit": "चयनित मॉड्यूल तक सीमित करें",
         "apiTokenScopeRead": "पढ़ें",
@@ -2918,6 +2921,7 @@
         "holidaySyncBtn": "अभी सिंक करें",
         "holidaySynced": "अवकाश सिंक हो गए।",
         "holidaySyncError": "सिंक विफल रहा।",
+        "holidaySyncIncomplete": "सभी अवकाश लोड नहीं हो सके। बाद में अपने आप फिर से कोशिश की जाएगी।",
         "holidayLastSync": "अंतिम सिंक: {{date}}",
         "holidayNeverSynced": "अभी तक सिंक नहीं हुआ",
         "holidayCountryRequired": "कृपया पहले एक देश चुनें।",
@@ -3679,6 +3683,8 @@
         "memberErrorGone": "यह सदस्य अब मौजूद नहीं है।",
         "memberErrorSsoEmailRequired": "केवल SSO वाले खाते को ईमेल पते की ज़रूरत है, ताकि पहला SSO साइन-इन उसे ढूँढ सके।",
         "memberErrorSsoEmailAmbiguous": "यह ईमेल पता पहले से किसी दूसरे सदस्य के पास है। SSO खातों में अंतर नहीं कर पाएगा।",
+        "backupSchedulerFailedPushTitle": "बैकअप विफल",
+        "backupSchedulerFailedPushBody": "स्वचालित बैकअप नहीं चला। कारण देखने के लिए {{path}} खोलें।",
         "twoFactorAlreadyEnabled": "दो-चरणीय प्रमाणीकरण पहले से चालू है। मौजूदा स्थिति देखने के लिए पेज फिर से लोड करें।",
         "twoFactorSetupExpired": "सेटअप की समय-सीमा खत्म हो गई। इसे रद्द करें और फिर से शुरू करें।",
         "oidcLinkErrorNotConfigured": "इस सर्वर पर SSO अब सेट अप नहीं है।",
@@ -3692,6 +3698,7 @@
         "icsErrorPrivateAddress": "यह पता एक निजी नेटवर्क में है और सुरक्षा कारणों से इसे प्राप्त नहीं किया जाता। सार्वजनिक रूप से पहुँच योग्य पता इस्तेमाल करें।",
         "icsErrorHttpStatus": "इस पते से कोई कैलेंडर नहीं मिला (उत्तर {{status}})। पता जाँचें या बाद में फिर कोशिश करें।",
         "icsErrorTooLarge": "इस पते का कैलेंडर {{limit_mb}} MB से बड़ा है और प्राप्त नहीं किया जा सकता।",
+        "icsErrorTooManyEvents": "कैलेंडर में बहुत ज़्यादा इवेंट या दोहराव हैं और इसे आयात नहीं किया जाता।",
         "backupRestoreErrorFileEmpty": "चुनी गई फ़ाइल खाली है। वह बैकअप फ़ाइल चुनें जिसे Yuvomi ने डाउनलोड किया था। यहाँ कुछ नहीं बदला गया।",
         "backupRestoreErrorNotYuvomi": "यह फ़ाइल एक डेटाबेस है, लेकिन Yuvomi की नहीं। वह बैकअप फ़ाइल चुनें जिसे Yuvomi ने डाउनलोड किया था। यहाँ कुछ नहीं बदला गया।",
         "backupRestoreErrorNewerVersion": "यह बैकअप Yuvomi के नए संस्करण का है। पहले Yuvomi अपडेट करें, फिर इसे रिस्टोर करें। यहाँ कुछ नहीं बदला गया।",
@@ -3706,7 +3713,9 @@
         "remoteErrorStatus": "सर्वर ने स्थिति {{status}} के साथ उत्तर दिया।",
         "remoteErrorUnreachable": "सर्वर तक नहीं पहुँचा जा सकता। पता जाँचें और देखें कि सर्वर चल रहा है।",
         "remoteErrorFailed": "सर्वर को भेजा गया अनुरोध विफल रहा।",
-        "caldavErrorAccountChanged": "यह खाता अभी किसी और जगह बदला गया है। कृपया फिर से सहेजें।"
+        "caldavErrorAccountChanged": "यह खाता अभी किसी और जगह बदला गया है। कृपया फिर से सहेजें।",
+        "caldavErrorAccountGone": "यह CalDAV खाता अब मौजूद नहीं है।",
+        "outlookErrorAccountGone": "यह Outlook खाता अब मौजूद नहीं है।"
     },
     "login": {
         "tagline": "फिर से स्वागत है। आपका घर, एक ही जगह।",
@@ -3743,7 +3752,8 @@
         "ssoOnlyHint": "इस घर में साइन इन केवल SSO के ज़रिए होता है।",
         "guestPasswordLogin": "पासवर्ड से अतिथि साइन-इन",
         "accountCannotSignIn": "यह खाता साइन इन नहीं कर सकता। कृपया अपने घर के प्रशासक से संपर्क करें।",
-        "invalidCredentialsAskAdmin": "अमान्य क्रेडेंशियल। पासवर्ड भूल गए? आपके घर के प्रशासक नया पासवर्ड सेट कर सकते हैं।"
+        "invalidCredentialsAskAdmin": "अमान्य क्रेडेंशियल। पासवर्ड भूल गए? आपके घर के प्रशासक नया पासवर्ड सेट कर सकते हैं।",
+        "pairWallTablet": "इस डिवाइस को दीवार टैबलेट के रूप में जोड़ें"
     },
     "setup": {
         "title": "Yuvomi में आपका स्वागत है",
@@ -3834,6 +3844,8 @@
         "titlePlaceholder": "जैसे। पास्ता कार्बोनारा",
         "notesLabel": "नोट्स",
         "notesPlaceholder": "वैकल्पिक...",
+        "preparationLabel": "बनाने की विधि",
+        "preparationPlaceholder": "हर पंक्ति में एक चरण",
         "urlLabel": "रेसिपी लिंक",
         "urlPlaceholder": "https://...",
         "ingredientsLabel": "सामग्री",
@@ -3991,6 +4003,7 @@
         "contactLinkLabel": "संपर्क से जोड़ें",
         "contactLinkNone": "कोई नहीं",
         "contactLinkHint": "तब दोनों प्रविष्टियाँ एक-दूसरे तक ले जाती हैं। तारीख अलग रहती है।",
+        "contactLinkHintFollows": "जब तक आप तारीख यहाँ नहीं बदलते, वह संपर्क के अनुसार रहती है।",
         "contactSuggestLabel": "संपर्क",
         "contactSuggestValue": "इसी नाम का एक संपर्क है, पर जुड़ा नहीं है।",
         "linkContact": "जोड़ें",
@@ -5430,6 +5443,7 @@
             "deleteConfirmDetail": "सभी पुष्ट खुराकें भी चली जाती हैं, और नियमितता की गणना आगे उनके बिना होगी। इनमें से कुछ भी वापस नहीं लाया जा सकता।",
             "doseSaved": "प्रविष्टि अपडेट की गई।",
             "doseError": "प्रविष्टि सहेजी नहीं जा सकी।",
+            "endDateInvalid": "मान्य तारीख डालें या खाली छोड़ें।",
             "nameRequired": "नाम आवश्यक है।",
             "noMeds": "अभी तक कोई दवा नहीं।",
             "logTitle": "सेवन लॉग",
@@ -5449,11 +5463,13 @@
                 "notStarted": "अभी तक कोई खुराक दर्ज नहीं"
             },
             "status": {
+                "missed": "छूट गई",
                 "taken": "ली गई",
                 "skipped": "छोड़ी गई",
                 "pending": "लंबित"
             },
             "badge": {
+                "ended": "समाप्त",
                 "prn": "आवश्यकता पड़ने पर",
                 "inactive": "निष्क्रिय"
             },
@@ -5463,6 +5479,8 @@
                 "out": "खत्म"
             },
             "field": {
+                "endDate": "कब तक लें",
+                "endDateHint": "दवा लेने का आखिरी दिन। उसके बाद कोई खुराक या रिमाइंडर नहीं।",
                 "name": "नाम",
                 "dosageText": "खुराक",
                 "form": "रूप",
@@ -5504,6 +5522,8 @@
             },
             "allTitle": "सभी दवाइयाँ",
             "log": {
+                "showOlder": "पुरानी प्रविष्टियाँ दिखाएँ",
+                "empty": "अभी कोई प्रविष्टि नहीं है।",
                 "correct": "प्रविष्टि सुधारें: {{medication}}, {{time}}",
                 "editTitle": "प्रविष्टि सुधारें",
                 "statusLabel": "स्थिति",
@@ -6398,6 +6418,10 @@
         "ledgerLateDecayInsteadOf": "{{count}} के बजाय",
         "ledgerTaskReopenedNamed": "फिर से खोला गया: {{task}}",
         "progressLabel": "अगले इनाम की ओर प्रगति",
+        "goalSelectLabel": "किसके लिए बचत",
+        "goalAutomatic": "अगला इनाम (अपने-आप)",
+        "goalReady": "«{{reward}}» के लिए काफ़ी",
+        "goalProgressLabel": "लक्ष्य की ओर प्रगति",
         "noRewardsYet": "अभी कोई इनाम नहीं",
         "redeem": "भुनाएँ",
         "confirmRedeem": "भुनाएँ",

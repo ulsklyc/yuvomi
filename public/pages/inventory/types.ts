@@ -4,7 +4,7 @@
  * Part of the inventory page; the entry and the order of the parts: inventory/index.ts.
  */
 
-import type { mountMasterDetail } from '/utils/master-detail.js';
+import type { mountMasterDetail } from '/utils/master-detail.ts';
 
 /** A location of the first level with its sublocations (GET /inventory/locations). */
 export interface InventoryLocation {
@@ -132,13 +132,13 @@ export interface InventoryPageState {
   activeCategory: string | null;
 }
 
-/** The search of the head (utils/page-search.js, wirePageSearch). */
+/** The search of the head (utils/page-search.ts, wirePageSearch). */
 interface PageSearch {
   input: HTMLInputElement | null;
   clear: () => void;
 }
 
-/** The list and detail building block (utils/master-detail.js, mountMasterDetail). */
+/** The list and detail building block (utils/master-detail.ts, mountMasterDetail). */
 type MasterDetail = ReturnType<typeof mountMasterDetail>;
 
 /** The module state that more than one part reads or writes. */

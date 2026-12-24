@@ -4,10 +4,12 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, globSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { eachRule } from './css-rules.js';
-import { pageSource } from './page-files.js';
+import { pageSource, routerSource } from './page-files.js';
+import { appSources } from './app-sources.js';
+import { readFileSync } from './read-source.js';
 
 // Minimales Window/Navigator-Mock für Node
 const { stagger, vibrate, withBusy, scheduleUndoableDelete, wireSwipeToDismiss, wireCollapsingHeader, requestHeadCollapse, HEAD_COLLAPSE_EVENT, collapseOut, expandIn, watchNavCapsuleHeight, wireScrollFade, nextNavMinimized, NAV_MINIMIZE_DOWN, NAV_MINIMIZE_UP, bindNavMinimize, navPillGeometry, NAV_PILL_MAX_INNER, STAGGER_ROWS, durationToken, isImeComposing, drawIconsInSightOrder } = await (async () => {
@@ -22,7 +24,21 @@ const { stagger, vibrate, withBusy, scheduleUndoableDelete, wireSwipeToDismiss, 
     writable: true,
     configurable: true,
   });
-  return import('../public/utils/ux.js');
+  // The parts of the former utils/ux.js, as one object.
+  const parts = await Promise.all([
+    import('../public/utils/stagger.ts'),
+    import('../public/utils/tactile.ts'),
+    import('../public/utils/motion-tokens.ts'),
+    import('../public/utils/collapse.ts'),
+    import('../public/utils/chart-motion.ts'),
+    import('../public/utils/undo-delete.ts'),
+    import('../public/utils/scroll-fade.ts'),
+    import('../public/utils/collapsing-header.ts'),
+    import('../public/utils/dock-fold.ts'),
+    import('../public/utils/swipe-dismiss.ts'),
+    import('../public/utils/nav-minimize.ts'),
+  ]);
+  return Object.assign({}, ...parts);
 })();
 
 const dateStore = new Map();
@@ -59,8 +75,8 @@ test('stagger: je Zeile eine Animation von opacity 0, mit Versatz als delay und 
     assert.equal(timing.duration, 200);
     assert.equal(el.style.opacity, undefined, 'kein Inline-Wert');
   });
-  const src = readFileSync(new URL('../public/utils/ux.js', import.meta.url), 'utf8');
-  const body = src.slice(src.indexOf('export function stagger('), src.indexOf('export function vibrate('));
+  const src = readFileSync(new URL('../public/utils/stagger.ts', import.meta.url), 'utf8');
+  const body = src.slice(src.indexOf('export function stagger('));
   assert.doesNotMatch(body, /setTimeout\(/, 'stagger ist wieder eine Timer-Kette');
 });
 
@@ -81,7 +97,7 @@ test('date inputs: accept hyphen separators for YMD dates', () => {
 
 test('task + recurrence date fields use the shared yuvomi-datepicker', () => {
   const tasksPage = pageSource('tasks');
-  const rruleSource = readFileSync(new URL('../public/rrule-ui.js', import.meta.url), 'utf8');
+  const rruleSource = readFileSync(new URL('../public/rrule-ui.ts', import.meta.url), 'utf8');
   // Freies Tippen (inkl. Trennzeichen, #442) lebt jetzt im Component; die
   // Formulare binden nur noch das gemeinsame Element ein.
   assert.match(tasksPage, /<yuvomi-datepicker type="date"[\s\S]*?name="start_date"/);
@@ -186,8 +202,8 @@ test('stagger: ein neuer Traeger (Seite neu aufgebaut) blendet wieder ein', () =
  */
 test('stagger: jeder Aufruf in public/ nennt seinen Listentraeger (host)', () => {
   const offenders = [];
-  for (const file of globSync('public/**/*.{js,ts}', { cwd: fileURLToPath(new URL('..', import.meta.url)) })) {
-    if (file.includes('vendor') || file.endsWith('utils/ux.js')) continue;
+  for (const file of appSources().map((f) => `public/${f}`)) {
+    if (file.endsWith('utils/stagger.ts')) continue;
     const src = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
     for (const m of src.matchAll(/\bstagger\(/g)) {
       // Bis zur schliessenden Klammer des Aufrufs: Klammern zaehlen.
@@ -413,7 +429,7 @@ test('vibrate: ruft navigator.vibrate auf wenn vorhanden', () => {
 });
 
 test('readable text color selects a WCAG-safe ink for arbitrary card colors', async () => {
-  const utilityUrl = new URL('../public/utils/color.js', import.meta.url);
+  const utilityUrl = new URL('../public/utils/color.ts', import.meta.url);
   assert.equal(existsSync(utilityUrl), true, 'expected a shared color contrast utility');
 
   const { getReadableTextColor } = await import(utilityUrl);
@@ -482,7 +498,7 @@ test('scheduleUndoableDelete: pagehide-Fehler kann den optimistischen Zustand ei
   };
 
   try {
-    const moduleUrl = new URL('../public/utils/ux.js', import.meta.url);
+    const moduleUrl = new URL('../public/utils/undo-delete.ts', import.meta.url);
     moduleUrl.searchParams.set('pagehide-folder-test', String(Date.now()));
     const { scheduleUndoableDelete: freshSchedule } = await import(moduleUrl);
     const failure = new Error('keepalive failed');
@@ -531,7 +547,7 @@ test('scheduleUndoableDelete: regulärer Commit-Fehler wird einmalig zurückgese
   };
 
   try {
-    const moduleUrl = new URL('../public/utils/ux.js', import.meta.url);
+    const moduleUrl = new URL('../public/utils/undo-delete.ts', import.meta.url);
     moduleUrl.searchParams.set('timeout-failure-test', String(Date.now()));
     const { scheduleUndoableDelete: freshSchedule } = await import(moduleUrl);
     const failure = new Error('regular commit failed');
@@ -567,7 +583,7 @@ test('scheduleUndoableDelete: regulärer Commit-Fehler wird einmalig zurückgese
 });
 
 test('scheduleUndoableDelete ist das einzige Undo-Löschmuster', () => {
-  const ux = readFileSync(new URL('../public/utils/ux.js', import.meta.url), 'utf8');
+  const ux = readFileSync(new URL('../public/utils/undo-delete.ts', import.meta.url), 'utf8');
   assert.ok(
     ux.includes('export function scheduleUndoableDelete'),
     'scheduleUndoableDelete muss die kanonische Undo-Lösch-API bleiben',
@@ -579,8 +595,7 @@ test('scheduleUndoableDelete ist das einzige Undo-Löschmuster', () => {
 
   // Aufruf oder Import — erklärende Kommentare dürfen den alten Namen nennen.
   const usage = /deleteWithUndo\s*\(|import\s*\{[^}]*\bdeleteWithUndo\b/;
-  const pages = globSync('public/{pages,settings/pages,components,utils}/**/*.{js,ts}');
-  const offenders = pages.filter((file) => usage.test(readFileSync(file, 'utf8')));
+  const offenders = appSources().filter((file) => usage.test(readFileSync(new URL(`../public/${file}`, import.meta.url), 'utf8')));
   assert.deepEqual(offenders, [], 'deleteWithUndo darf nirgends mehr verwendet werden');
 });
 
@@ -758,17 +773,17 @@ test('der Toast überlässt die waagerechte Geste dem Script', () => {
 test('showToast verdrahtet die Geste über den geteilten Helfer', () => {
   // Der Inline-Zwilling im Router war die Fassung mit den zwei Fallen. Bleibt
   // er weg, kann er sie nicht ein zweites Mal einsammeln.
-  // showToast lebt seit 2026-09-28 in utils/toast-show.js (Frist mit Pause);
+  // showToast lebt seit 2026-09-28 in utils/toast-show.ts (Frist mit Pause);
   // der Router reicht sie nur weiter. Beide duerfen keinen Zwilling halten.
-  const router = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
-  const toastShow = readFileSync(new URL('../public/utils/toast-show.js', import.meta.url), 'utf8');
+  const router = routerSource();
+  const toastShow = readFileSync(new URL('../public/utils/toast-show.ts', import.meta.url), 'utf8');
   assert.match(router, /import \{ showToast(?:, \w+)* \} from '\/utils\/toast-show\.(?:js|ts)'/,
-    'der Router muss showToast aus utils/toast-show.js beziehen, sonst lebt ein Zwilling');
+    'der Router muss showToast aus utils/toast-show.ts beziehen, sonst lebt ein Zwilling');
   assert.ok(
     toastShow.includes('wireSwipeToDismiss(toast'),
-    'der Toast muss die Geste aus utils/ux.js beziehen',
+    'der Toast muss die Geste aus utils/swipe-dismiss.ts beziehen',
   );
-  for (const [name, src] of [['router.js', router], ['utils/toast-show.js', toastShow]]) {
+  for (const [name, src] of [['router.js', router], ['utils/toast-show.ts', toastShow]]) {
     assert.ok(
       !src.includes('setPointerCapture'),
       `${name} darf keinen eigenen Wisch-Zwilling mit Pointer-Capture halten`,
@@ -1532,9 +1547,10 @@ test('wireCollapsingHeader: ein einzeiliger Kopf mit mittig versetztem Inhalt be
 test('R20: weder Shell noch CSS kennen den Band-Modus noch', () => {
   const css = readFileSync(new URL('../public/styles/layout.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
   assert.doesNotMatch(css, /dock-band|data-dock-lead/);
-  const ux = readFileSync(new URL('../public/utils/ux.js', import.meta.url), 'utf8')
-    .replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-  assert.doesNotMatch(ux, /dock-band|data-dock-lead/);
+  // The header is cut into parts, and any of them could bring the band back: all of utils/ is read.
+  const offenders = appSources({ dirs: ['utils'] }).filter((file) => /dock-band|data-dock-lead/.test(
+    readFileSync(new URL(`../public/${file}`, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')));
+  assert.deepEqual(offenders, []);
 });
 
 test('M9: das CSS blendet nur angedockt und gefaltet aus und haelt die Zeilenhoehe', () => {
@@ -1794,7 +1810,7 @@ function barEl(key, value) {
 }
 
 async function withBarEnv({ reduced = false, visibility = 'visible', raf = 'never' }, fn) {
-  const { growBars } = await import('../public/utils/ux.js');
+  const { growBars } = await import('../public/utils/chart-motion.ts');
   const saved = { matchMedia: global.window.matchMedia, document: global.document, raf: global.requestAnimationFrame };
   const frames = [];
   global.window.matchMedia = (q) => /** @type {MediaQueryList} */ ({ matches: reduced && /prefers-reduced-motion/.test(q) });
@@ -1828,7 +1844,7 @@ async function withChartEnv({ reduced = false, visibility = 'visible' }, fn) {
   globalThis.window = { matchMedia: (q) => /** @type {MediaQueryList} */ ({ matches: reduced && /prefers-reduced-motion/.test(q) }) };
   globalThis.document = /** @type {Document} */ (/** @type {unknown} */ ({ visibilityState: visibility, documentElement: {} }));
   globalThis.getComputedStyle = () => /** @type {CSSStyleDeclaration} */ ({ getPropertyValue: (name) => ({ '--duration-xl': '300ms', '--ease-out': 'cubic-bezier(0.16, 1, 0.3, 1)' }[name] ?? '') });
-  const { drawChartOnce } = await import('../public/utils/ux.js');
+  const { drawChartOnce } = await import('../public/utils/chart-motion.ts');
   try { return await fn(drawChartOnce); } finally {
     for (const [key, value] of Object.entries(saved)) {
       if (value === undefined) delete globalThis[key]; else globalThis[key] = value;
@@ -1935,7 +1951,7 @@ test('growBars: reduzierte Bewegung, verdeckter Tab und fehlendes rAF fassen den
     });
   }
   // Nichts zu tun, nichts kaputt.
-  const { growBars } = await import('../public/utils/ux.js');
+  const { growBars } = await import('../public/utils/chart-motion.ts');
   assert.equal(growBars(null, { selector: '.bar', memo: 'x' }), 0);
 });
 
@@ -1977,7 +1993,7 @@ function regionEl({ hidden = true, animates = true } = {}) {
 }
 
 test('toggleRegion: auf faellt hidden sofort, zu erst nach dem Einklappen - auch ohne finish', async () => {
-  const { toggleRegion } = await import('../public/utils/ux.js');
+  const { toggleRegion } = await import('../public/utils/collapse.ts');
   const savedGcs = global.getComputedStyle;
   const savedDoc = global.document;
   global.getComputedStyle = () => /** @type {CSSStyleDeclaration} */ (/** @type {unknown} */ ({ getPropertyValue: () => '', opacity: '1', paddingTop: '0px', paddingBottom: '0px', marginTop: '0px', marginBottom: '0px', borderTopWidth: '0px', borderBottomWidth: '0px' }));
@@ -2229,7 +2245,7 @@ test('watchNavCapsuleHeight: minimiert oder auf dem Rueckweg misst die Kapsel ni
  * isComposing=false, aber keyCode 229 (WebKit-Bug 165004).
  */
 test('isImeComposing erkennt das Enter einer laufenden IME-Umwandlung', () => {
-  assert.equal(typeof isImeComposing, 'function', 'utils/ux.js exportiert isImeComposing');
+  assert.equal(typeof isImeComposing, 'function', 'utils/tactile.ts exportiert isImeComposing');
   assert.equal(isImeComposing(/** @type {KeyboardEvent} */ (/** @type {unknown} */ ({ key: 'Enter', isComposing: true, keyCode: 13 }))), true);
   assert.equal(isImeComposing(/** @type {KeyboardEvent} */ (/** @type {unknown} */ ({ key: 'Enter', isComposing: false, keyCode: 229 }))), true, 'Safari');
   assert.equal(isImeComposing(/** @type {KeyboardEvent} */ (/** @type {unknown} */ ({ key: 'Enter', isComposing: false, keyCode: 13 }))), false);
@@ -2240,11 +2256,11 @@ test('jeder Enter-Handler eines Textfelds fragt isImeComposing', () => {
   // Ein Handler, der Enter OHNE Leertaste prueft, gehoert einem Textfeld;
   // Enter-oder-Leertaste ist die Tastaturbedienung eines Knopfs. Die
   // Listenzeile in master-detail.js ist kein Textfeld.
-  const allowed = new Set(['utils/master-detail.js']);
+  const allowed = new Set(['utils/master-detail.ts']);
   const root = fileURLToPath(new URL('../public/', import.meta.url));
   const offenders = [];
-  for (const rel of globSync('**/*.{js,ts}', { cwd: root })) {
-    if (rel.startsWith('vendor/') || allowed.has(rel)) continue;
+  for (const rel of appSources()) {
+    if (allowed.has(rel)) continue;
     const lines = readFileSync(root + rel, 'utf8').split('\n');
     lines.forEach((line, i) => {
       if (!/\.key\s*[!=]==\s*'Enter'/.test(line) || /'\s'/.test(line)) return;
@@ -2261,9 +2277,9 @@ test('jeder Enter-Handler eines Textfelds fragt isImeComposing', () => {
 // zaehlte als Layout-Shift (0,0091 beim Scrollen der Haushaltshilfe, 390px).
 // Die Leiste wird als Ganzes gehalten und gleitet: 0.
 test('R21 S7: angedockt gleitet die Leiste als Ganzes, nicht nur ihre Reiter', async () => {
-  const { readFileSync } = await import('node:fs');
-  const src = readFileSync(new URL('../public/utils/ux.js', import.meta.url), 'utf8');
-  const fn = src.slice(src.indexOf('const setDocked = (on) => {'), src.indexOf('const onModuleCollapse'));
+  const { readFileSync } = await import('./read-source.js');
+  const src = readFileSync(new URL('../public/utils/collapsing-header.ts', import.meta.url), 'utf8');
+  const fn = src.slice(src.indexOf('const setDocked = '), src.indexOf('const onModuleCollapse'));
   assert.match(fn, /flipSnapshotElements\(\[tabs\]\)/, 'der Kasten der Leiste wird gehalten');
   assert.doesNotMatch(fn, /flipSnapshotElements\(\[\.\.\.tabs\.children\]\)/);
   assert.match(fn, /holdThenGlide\(before\)/);
@@ -2278,7 +2294,7 @@ test('R21 S7: angedockt gleitet die Leiste als Ganzes, nicht nur ihre Reiter', a
  */
 test('R22 D22: drawIconsInSightOrder zeichnet je Zeile, der Rest folgt in eigenen Tasks', async () => {
   const replaced = [];
-  global.window.lucide = { createIcons: ({ el }) => replaced.push(el.id) };
+  global.window.lucide = { createIcons: (/** @type {any} */ { el }) => replaced.push(el.id) };
   try {
     const rows = Array.from({ length: 40 }, (_, i) => ({ i }));
     const nodes = [{ id: 'kopf', closest: () => null },
@@ -2303,7 +2319,7 @@ test('R22 D22: drawIconsInSightOrder zeichnet je Zeile, der Rest folgt in eigene
 
 /**
  * Critique R22-F (F2.1): LANGE LISTEN - ERST WAS IM BILD STEHT, DER REST IN
- * HAPPEN (utils/row-fill.js). Der Wechsel in die Aufgaben mit 261 Eintraegen
+ * HAPPEN (utils/row-fill.ts). Der Wechsel in die Aufgaben mit 261 Eintraegen
  * hielt das alte Bild 276 ms (mobil, 4x CPU), der Einkauf 216 ms, am Laptop
  * 315 bzw. 396 ms - fast alles fuer Zeilen, die niemand sah.
  *
@@ -2369,8 +2385,8 @@ class FakeEl {
   fire(type) { for (const fn of [...(this.listeners[type] ?? [])]) fn({ type }); }
 }
 
-const rowFill = await import('../public/utils/row-fill.js');
-const scrollRestore = await import('../public/utils/scroll-restore.js');
+const rowFill = await import('../public/utils/row-fill.ts');
+const scrollRestore = await import('../public/utils/scroll-restore.ts');
 
 /** Ein Wirt mit EINEM Zeilentraeger, wie `#task-list > .task-group > .row-carrier`. */
 function fillHost() {

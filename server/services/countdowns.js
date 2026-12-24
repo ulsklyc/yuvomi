@@ -81,7 +81,7 @@ const LAST_DAY = '9999-12-29';
  * Über Date.UTC, nicht über lokale Date-Objekte: die Differenz zweier lokaler
  * Mitternachten ist an einer Zeitumstellung 23 bzw. 25 Stunden lang und ergibt
  * geteilt durch 86400000 nicht 1. Dieselbe Rechnung wie in
- * services/birthdays.js und public/utils/countdown.js.
+ * services/birthdays.js und public/utils/countdown.ts.
  */
 export function daysBetween(fromKey, toKey) {
   const from = parseKey(fromKey);

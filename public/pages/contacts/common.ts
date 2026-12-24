@@ -5,10 +5,10 @@
 import type { Contact } from './types.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { t } from '/i18n.js';
-import { initials } from '/utils/initials.js';
-import { getReadableTextColor, AVATAR_FALLBACK_COLOR } from '/utils/color.js';
+import { initials } from '/utils/initials.ts';
+import { getReadableTextColor, AVATAR_FALLBACK_COLOR } from '/utils/color.ts';
 import { contactSortKey } from '/shared/contact-name.ts';
-import { isNavModuleReadOnly } from '/permissions.js';
+import { isNavModuleReadOnly } from '/permissions.ts';
 import { html, nothing } from 'lit-html';
 import { draw, lazyImage } from '/utils/lit-draw.ts';
 import { state } from './state.ts';
@@ -157,6 +157,17 @@ export function emailsLockedFor(contact: Contact | null | undefined) {
   if (!contact?.family_user_id) return false;
   if (state.user?.role === 'admin') return false;
   return Number(state.user?.id) !== Number(contact.family_user_id);
+}
+
+/**
+ * Gehoert dieser Kontakt einem AKTIVEN Haushaltsmitglied? Dann laesst er sich
+ * hier nicht loeschen, der Server weist es mit 403 ab. Der Kontakt eines
+ * deaktivierten Kontos ist loeschbar wie jeder andere (#3402). Fehlt das Feld,
+ * gilt der Kontakt als geschuetzt.
+ */
+export function isMemberContact(contact: Contact) {
+  if (!contact.family_user_id) return false;
+  return contact.family_active == null || Boolean(contact.family_active);
 }
 
 /** Kontakt zu einer ID aus Adresse oder Markup (dort ist sie ein String). */

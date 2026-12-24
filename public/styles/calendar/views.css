@@ -1,0 +1,976 @@
+/* Part of calendar.css, which lists the parts in cascade order. */
+@layer legacy {
+/* --------------------------------------------------------
+ * Monatsansicht
+ * -------------------------------------------------------- */
+.month-view {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.month-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  border-bottom: 1px solid var(--color-border);
+  background-color: var(--color-surface-work);
+  flex-shrink: 0;
+}
+
+.month-weekday {
+  padding: var(--space-2) 0;
+  text-align: center;
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-secondary);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-label);
+}
+
+/* Mobil ist die Wochentagsleiste eine Beschriftung, keine Zeile mit Luft:
+ * 6px statt 8px oben und unten geben dem Raster 4px zurueck. */
+@media (max-width: 639px) {
+  .month-weekday {
+    padding-block: var(--space-1h);
+  }
+}
+
+.month-grid {
+  /* Deckel fuer die sichtbaren Chips je Zelle, gelesen von fitMonthDayCells
+   * (calendar.js). 0 heisst "kein Deckel": es entscheidet allein die reale
+   * Zellhoehe, wie viele Bars stehen bleiben. Nur die Titelfassung am Telefon
+   * setzt ihn (siehe ganz unten) - dort ist "vier Zeilen, dann +N" eine
+   * Zusage und nicht ein Nebenprodukt der Geraetehoehe.
+   *
+   * ALS CUSTOM PROPERTY, NICHT ALS ZAHL IM JS: die Schwelle, ab der die
+   * Titelfassung gilt, steht in der Media Query weiter unten. Ein zweites
+   * `matchMedia` im JS waere dieselbe Grenze an einer zweiten Stelle - der
+   * Fehler, den MOBILE_MEDIA_QUERY (calendar.js) schon einmal bezahlt hat. */
+  --month-day-max-visible: 0;
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: 1fr;
+  gap: var(--space-px);
+  background-color: var(--color-border-subtle);
+  overflow-y: auto;
+}
+
+/* JE WOCHE EINE ZEILE (ARIA-Grid, Critique 2026-09-24): der Screenreader
+ * braucht role=row um sieben gridcells, sonst gibt es keine Zeile, in der
+ * Pfeil hoch/runter landen koennte. Die Zeile ist selbst ein Raster mit
+ * denselben sieben Spalten; `minmax(0, 1fr)` statt `1fr`, weil jede Zeile ihre
+ * Spalten jetzt ALLEIN rechnet - ein Inhalt mit Mindestbreite verschoebe sonst
+ * nur seine Woche gegen die anderen. Die Fugen bleiben 1px wie vorher, senkrecht
+ * aus dem gap der Zeile, waagrecht aus dem des Rasters.
+ *
+ * `min-height: 0` und die eine `minmax(0, 1fr)`-Zeile: die Zellen schneiden
+ * ab (overflow: hidden) und trugen deshalb nie eine Mindesthoehe ins 1fr-
+ * Raster - die Zeile dagegen ist sichtbar und reichte die Hoehe ihres
+ * vollsten Tages durch. Gemessen standen die Wochen dann bei 121 und 127px
+ * statt gleich hoch. */
+.month-grid__row {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
+  gap: var(--space-px);
+  min-height: 0;
+}
+
+.month-day {
+  border-inline-end: var(--space-px) solid var(--color-border-subtle);
+  border-bottom: var(--space-px) solid var(--color-border-subtle);
+  background-color: var(--color-surface-work);
+  padding: var(--space-1);
+  min-height: 80px;
+  cursor: pointer;
+  transition: background-color var(--transition-fast);
+  overflow: hidden;
+}
+
+.month-day:nth-child(7n) {
+  border-inline-end: none;
+}
+
+.month-day:hover {
+  background-color: var(--color-surface-hover);
+}
+
+/* Die Tageszelle ist eine gridcell mit roving tabindex (ARIA-Grid, Critique
+ * 2026-09-24): sichtbarer Fokusring im App-Akzent. outline-offset negativ, weil
+ * overflow:hidden einen außenliegenden Ring clippen würde.
+ *
+ * Der Ring sitzt auf einem ::after, nicht auf der Zelle (Re-Kritik
+ * 2026-09-25): ein mehrtaegiges Band liegt in `.month-bands` (z-index 1) UEBER
+ * den Zellen und deckte die Seiten des Rings. Die Zelle selbst bekommt keinen
+ * z-index - hoebe sie sich ueber die Schicht, verschwaende das Band unter
+ * ihrer Flaeche -, nur der Ring steigt darueber. */
+.month-day:focus-visible {
+  outline: none;
+  background-color: var(--color-surface-hover);
+  position: relative;
+}
+
+.month-day:focus-visible::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset-inset);
+  pointer-events: none;
+}
+
+/* Nachbarmonat: gedimmt über die ZIFFER und die Bars, NICHT über die Fläche
+ * und nie über Zell-Opacity. Bis R24 trug er `--color-bg`: hell kaum vom
+ * Wochenende (`--color-fill-well`) zu unterscheiden, der Nachbar-Sonntag 1.11.
+ * wirkte heller als jedes Wochenende, dunkel umgekehrt schwärzer (Critique
+ * G1-Kalender-P3-1). Jetzt steht er auf der Fläche seines Wochentags - werktags
+ * Arbeitsweiß, am Wochenende der Well wie im Monat selbst -, und „nicht dieser
+ * Monat" sagen die tertiäre Ziffer und die leisere Bar.
+ *
+ * Das frühere `opacity: 0.5` halbierte
+ * auch den Text-Kontrast der Event-Bars: gemessen 2.3-2.7:1 light / 2.9-3.4:1
+ * dark (12 Seed-Layer-Farben) - klar unter AA. Die Bars selbst behalten ihr
+ * volles Rezept (≥7.2:1, Messung an .month-day__event); zurückgenommen wird
+ * nur ihr Tint (10 % statt 16 %), was den Text-Kontrast noch erhöht. */
+.month-day--outside .month-day__number {
+  color: var(--color-text-tertiary);
+}
+
+.month-day--outside .month-day__event {
+  background: color-mix(in srgb, var(--ev-color) var(--tint-wash), var(--color-surface-work));
+}
+
+/* Wochenende dezent zur Orientierung getönt (Richtung Modul-Akzent), seit R24
+ * auch im Nachbarmonat (die Fläche folgt dem Wochentag, siehe oben). "Heute"
+ * braucht keine Ausnahme mehr: die Markierung trägt seit dem Kanon-Umbau
+ * allein die Ziffer, die Zelle hat keine eigene Fläche. Welche Zelle Wochenende
+ * ist, entscheidet die Klasse aus renderMonthDay und nicht die Spaltenposition:
+ * `:nth-child(7n)`/`7n-1` traf nur bei Wochenstart Montag Sa/So, bei Sonntag-
+ * oder Samstag-Start färbte es Fr/Sa bzw. Do/Fr (#780). */
+.month-day--weekend {
+  /* NEUTRAL statt Modul-Waschung (Critique 2026-08-27, P3): „Wochenende" ist
+   * ein Kalender-Zustand, keine Herkunftsaussage - die frühere
+   * --module-accent-Waschung war Modulton als Dauer-Dekor im eigenen Modul
+   * (Herkunfts-Regel) und legte acht kühle Blaufelder auf die warme Bühne.
+   * --color-fill-well ist die dokumentierte leise Abstufung (1,20:1 light /
+   * 1,16:1 dark gegen die Fläche, AA für Text darauf gemessen), warm in
+   * beiden Themes - dieselbe Antwort wie bei Apples grauem Wochenende. */
+  background-color: var(--color-fill-well);
+}
+
+/* Die sichtbare Haelfte der Monatszelle (R20, calendar.js renderMonthDay):
+ * ein Traeger nur fuer `aria-hidden`, ohne eigene Box - Ziffer, Chips und
+ * „+N" bleiben Kinder der Zellgeometrie. */
+.month-day__visual {
+  display: contents;
+}
+
+.month-day__number {
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-secondary);
+  width: var(--space-6);
+  height: var(--space-6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* line-height:1 kappt die Zeilenbox auf die Glyphenhöhe, sonst zentriert
+     align-items:center die größere Default-Zeilenbox und die Ziffer sitzt im
+     runden „heute"-Badge sichtbar zu tief (#569). */
+  line-height: 1;
+  border-radius: var(--radius-full);
+  margin-bottom: var(--space-1);
+}
+
+/* "Heute" nach Monatsgrid-Kanon (Apple Kalender): NUR die Ziffer im gefüllten
+ * Akzent-Kreis; die Zelle selbst bekommt weder eigene Füllung noch Rahmen. */
+.month-day--today .month-day__number {
+  background-color: var(--color-accent);
+  color: var(--color-ink-on-vivid);
+  font-weight: var(--font-weight-bold);
+}
+
+/* Flache getönte Event-Bar nach Monatsgrid-Kanon (Apple Kalender, Fantastical):
+ * Tint-Hintergrund + kräftige Tinte derselben Farbfamilie, ohne Rahmen und
+ * ohne Avatar; Glyphen nur nach der Icon-Regel (eventGlyphsHtml). Beides per color-mix aus --ev-color (Inline) abgeleitet;
+ * --color-surface-work + --color-text-primary kippen im Dark Mode, daher bleibt
+ * der WCAG-Kontrast in beiden Themes erhalten. Nachgemessen (Finish-Verdict
+ * Fundament-Phase, 12 Seed-Layer-Farben): 7.2-9.5:1 light / 7.8-8.9:1 dark,
+ * schlechtester Fall #F59E0B light mit 7.17:1 - das blasseste Pairing besteht
+ * AA deutlich, der Ink-Mix bleibt deshalb bei 35 %. */
+.month-day__event {
+  --ev-color: var(--color-accent);
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-medium);
+  padding: var(--cal-chip-pad-block) var(--space-1);
+  border-radius: var(--radius-xs);
+  margin-bottom: var(--space-0h);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  line-height: 1.4;
+  background: color-mix(in srgb, var(--ev-color) var(--tint-surface), var(--color-surface-work));
+  color: color-mix(in srgb, var(--ev-color) 35%, var(--color-text-primary));
+  /* Dieselbe Vollton-Kante wie .allday-event, und aus demselben Grund: die
+   * Monatszelle zeichnet denselben BALKEN, nur kuerzer. Etappe 3 hat Woche und
+   * Ganztag umgestellt, Monat und Tag ausgelassen - ein Termin sprach damit
+   * zwei Sprachen, je nachdem welchen Ansichtsknopf man gedrueckt hatte.
+   *
+   * EINE FORM FUER EINE EREIGNISFARBE (Critique 2026-09-24, P2): die Kante,
+   * am BALKEN (Woche, Tag, Ganztag, Monat) wie an der ZEILE der Agenda und der
+   * Tagesliste (.agenda-event__body). Der 8px-Punkt, den die Zeile bis dahin
+   * trug, war die vierte Mundart. Nur auf der Mobil-Monatszelle wird der
+   * Balken selbst zum Punkt - dort gibt es keinen Titel, neben dem eine Kante
+   * stehen koennte. */
+  border-inline-start: var(--cal-event-edge) solid var(--ev-color);
+  transition: background-color var(--transition-fast);
+}
+
+
+.month-day__event:hover {
+  background: color-mix(in srgb, var(--ev-color) var(--tint-raised), var(--color-surface-work));
+}
+
+.month-day__event span,
+.allday-event span,
+.week-event__title span,
+.agenda-event__title span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Zugewiesene im Chip: rechtsbündig, der Titel kürzt zuerst per Ellipsis.
+ * Der Stack schrumpft nie und bleibt so immer sichtbar. */
+.cal-chip__assigned {
+  display: inline-flex;
+  align-items: center;
+  margin-inline-start: auto;
+  flex-shrink: 0;
+}
+
+/* Im kompakten Gitter-Kontext (Woche/Tag) ein duennerer Ring. Die
+ * Ueberlappung, die er hier trug, ist entfallen (R19): auch im Gitter stehen
+ * die Scheiben mit 2px Luft nebeneinander wie ueberall (user-multi-select.css).
+ * Die Monats-Bars rendern keinen Avatar-Stack mehr (Kanon). */
+.allday-event .avatar-stack__item,
+.week-event__time .avatar-stack__item {
+  border-width: 1.5px;
+}
+
+/* DIE GLYPHEN TRAGEN DIE TINTE DES TITELS, nicht den Vollton der Terminfarbe
+ * (Critique 2026-09-24, P2). In Woche und Ganztag standen sie in `--ev-color`:
+ * eine frei gewaehlte Farbe als Vordergrund auf ihrer eigenen Toenung - Amber
+ * auf hellem Amber -, genau der Textfall, den die User-Farben-Regel verbietet,
+ * und dritter Traeger einer Farbe, die die Kante schon nennt. Jetzt erben Icon
+ * und Serienmarke `currentColor`, also das gemessene Ink-Rezept, ohne eine
+ * Opacity, die den Kontrast wieder ins Ungewisse schoebe. */
+.event-icon {
+  width: var(--space-4);
+  height: var(--space-4);
+  flex: 0 0 auto;
+}
+
+.event-icon--compact {
+  width: var(--space-3);
+  height: var(--space-3);
+}
+
+.calendar-repeat-icon,
+.calendar-reminder-icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  margin-inline-end: var(--space-0h);
+}
+
+/* VOM ANBIETER ABGESAGT (#2499). Der Termin bleibt im Kalender, damit niemand
+ * fragt, wo er hin ist; alle anderen Flaechen lassen ihn aus. Er tritt zurueck
+ * wie ein erledigter Eintrag in Aufgaben und Einkauf: Titel durchgestrichen,
+ * Sekundaertinte statt `opacity` (gemessen, haelt auf jeder Schichtfarbe), und
+ * die Toenung des Balkens faellt auf die Waschung wie im Nachbarmonat. Die
+ * Marke (calendar.js#calendarCancelledMarkHtml) steht in jeder Bauform vor dem
+ * Titel - der Geschwister-Selektor erreicht ihn ohne eine Klasse an jeder der
+ * acht Chip-Wurzeln. Die Waschung ueber `:has()` ist Verfeinerung; ohne sie
+ * sagen Marke und Strich dasselbe. */
+.calendar-cancelled-mark {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  color: var(--color-text-secondary);
+}
+
+.calendar-cancelled-mark--word {
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-semibold);
+  padding: var(--space-px) var(--space-1);
+  border-radius: var(--radius-full);
+  background: var(--color-fill-well);
+}
+
+.calendar-cancelled-mark ~ span {
+  text-decoration: line-through;
+  color: var(--color-text-secondary);
+}
+
+.month-day__event:has(> .calendar-cancelled-mark),
+.allday-event:has(> .calendar-cancelled-mark),
+.week-event:has(.calendar-cancelled-mark) {
+  background: color-mix(in srgb, var(--ev-color) var(--tint-wash), var(--color-surface-work));
+}
+
+/* DIE SERIENMARKE WEICHT DEM TITEL IM SCHMALEN MONAT (R22 S10, a3 Klein).
+ * Ab 1024px steht der Monatstitel einzeilig; bei 1280 ist die Zelle 141px,
+ * der Balken 132px, und Serienmarke samt Abstand kosteten 18px: 28 von 40
+ * Titeln endeten in der Ellipse ("Klavierstunde - Le..."), ohne die Marke 7.
+ * Unter 9rem Balkenbreite weicht deshalb nur die Serienmarke - das
+ * gewaehlte Terminicon bleibt, es ist Inhalt, die Marke ist Zustand und steht
+ * einen Tipp weiter im Detail. Ab 1440 (155px) ist sie wieder da. Der
+ * Container ist der Balken selbst (blockbreit, die Eindaemmung aendert seine
+ * Breite nicht); ohne Container-Queries bleibt die Marke - Verfeinerung. */
+@media (min-width: 1024px) {
+  .month-grid .month-day__event {
+    container: month-chip / inline-size;
+  }
+
+  @container month-chip (max-width: 9rem) {
+    .month-day__event > .calendar-repeat-icon {
+      display: none;
+    }
+  }
+}
+
+.month-day__more {
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+  padding: var(--space-px) var(--space-1);
+  cursor: pointer;
+}
+
+/* Von fitMonthDayCells (Audit P2) verborgene Überzählige. Eigene Klasse statt
+ * [hidden], weil die Chip-Basisregeln display:flex/inline-flex tragen und das
+ * UA-[hidden] überstimmen würden.
+ *
+ * VIERFACH (0,4,0) SEIT DEM TITEL-SCHALTER, und die Sprosse ist gekauft, nicht
+ * geschenkt: die Punktfassung traegt `:not(.month-view--titles)`, und ein
+ * `:not()` zaehlt sein Argument mit. Mit dem urspruenglichen `.month-day`
+ * davor stand sie damit selbst auf 0,4,0 - Gleichstand mit dieser Regel, und
+ * sie steht spaeter in der Datei. Ihr `display: inline-flex` gewann, jeder
+ * geklippte Chip war wieder da, und das "+N" zaehlte ihn trotzdem mit.
+ * Deshalb sind beide Fassungen auf hoechstens drei Klassen geschnitten und
+ * diese Regel auf vier; test:calendar prueft genau diesen Abstand. */
+.month-grid .month-day .month-day__event.is-clipped,
+.month-grid .month-day .cal-task-chip.is-clipped,
+.month-grid .month-day .month-day__holiday.is-clipped {
+  display: none;
+}
+
+/* --------------------------------------------------------
+ * Wochenansicht
+ * -------------------------------------------------------- */
+.week-view {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.week-view__header {
+  display: grid;
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.week-view__time-gutter {
+  width: var(--cal-gutter-width);
+  flex-shrink: 0;
+}
+
+.week-view__scroll {
+  flex: 1;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  position: relative;
+}
+
+.week-view__body {
+  display: flex;
+  min-height: calc(24 * var(--cal-hour-height)); /* 24h × 56px pro Stunde */
+  position: relative;
+}
+
+.week-view__columns {
+  flex: 1;
+  display: grid;
+  position: relative;
+}
+
+.week-view__col {
+  border-inline-start: 1px solid var(--color-border-subtle);
+  position: relative;
+}
+
+/* DER HOVER IST EIN BAND, NICHT DIE SPALTE (Critique R22, a3 P3, D20). Unter
+ * dem Zeiger steht die Stunde, die ein Doppelklick anlegt (seit R17 Z2 per
+ * Doppelklick bzw. langem Druck, wireTimeGridCreate in calendar.js) - vorher
+ * toente `:hover` die ganze Tagesspalte. Die getoenten Event-Bloecke liegen
+ * deckend darueber und bleiben lesbar. Im Akzent wie heute und der gewaehlte
+ * Tag (Re-Kritik 2026-10-17): Azur neben Violett las sich wie eine zweite
+ * Auswahl. */
+.cal-hover-slot {
+  position: absolute;
+  inset-inline: 0;
+  z-index: 0;
+  border-radius: var(--radius-xs);
+  background-color: color-mix(in srgb, var(--color-accent) var(--tint-state), transparent);
+  pointer-events: none;
+}
+
+/* Ein Doppelklick markiert kein Wort und ein langer Druck ruft weder die
+ * Textauswahl noch das iOS-Callout: beide Gesten gehoeren dem Anlegen (R17 Z2).
+ * Das Kontextmenue waehrend des Drucks unterdrueckt calendar.js. */
+.week-view__col,
+.day-view__col {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* DER PLATZHALTER DES LANGEN DRUCKS (R17 Z2): ein Block der kommenden
+ * Startzeit an der Druckstelle, gesetzt von wireTimeGridCreate (calendar.js).
+ * Er blendet ueber die Haltezeit ein (`--cal-press-ms` kommt aus derselben
+ * Konstante wie die Schwelle), wird an der Schwelle scharf und faellt mit
+ * jedem Abbruch weg. Die Vibration allein ist auf iOS kein Signal. Nur
+ * Deckkraft, kein Versatz - auch unter reduzierter Bewegung bleibt es dabei;
+ * dort steht er ohne Einblenden sofort halb da. Er nimmt keine Zeiger an, damit
+ * er weder die Druckstelle noch den Klick darunter verdeckt. */
+.cal-press-ghost {
+  position: absolute;
+  inset-inline: var(--space-0h);
+  z-index: 1;
+  padding: var(--space-0h) var(--space-1);
+  border-radius: var(--radius-xs);
+  border-inline-start: var(--cal-event-edge) solid var(--module-accent);
+  background: color-mix(in srgb, var(--module-accent) var(--tint-surface), var(--color-surface-work));
+  color: color-mix(in srgb, var(--module-accent) var(--tint-ink), var(--color-text-primary));
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-medium);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--line-height-tight);
+  pointer-events: none;
+  animation: cal-press-ghost-in var(--cal-press-ms) linear both;
+}
+
+.cal-press-ghost.is-armed {
+  animation: none;
+  opacity: 1;
+}
+
+@keyframes cal-press-ghost-in {
+  from, 30% { opacity: 0; }
+  to { opacity: 0.6; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cal-press-ghost {
+    animation: none;
+    opacity: 0.6;
+  }
+}
+
+.week-event {
+  --ev-color: var(--color-accent);
+  position: absolute;
+  border-radius: var(--radius-xs);
+  padding: var(--space-0h) var(--space-1);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-medium);
+  background: color-mix(in srgb, var(--ev-color) var(--tint-surface), var(--color-surface-work));
+  /* 35 % wie Monat, Ganztag und Tag: EIN Ink-Rezept fuer jeden Block. Die 38 %
+   * der Woche waren das zweite, und naeher an der Nutzerfarbe - also nie der
+   * bessere Kontrast. Der 1px-Rahmen in `--tint-hint`, den nur Woche und Ganztag
+   * trugen, ist entfallen: Monat und Tag kamen immer ohne ihn aus, die Lanes
+   * trennt ihr 2px-Abstand. */
+  color: color-mix(in srgb, var(--ev-color) 35%, var(--color-text-primary));
+  /* DIE VOLLTON-KANTE IST DAS FARBSIGNAL DES BLOCKS (Etappe 3, 2026-08-17).
+   * Im Dark war der Block eine entsaettigte Nebelflaeche: 16-%-Fuellung plus
+   * eine 1px-Kante auf halber Deckung - dieselbe Beimischungs-Falle, die
+   * dark-chroma.mjs am Absenderband zerlegt hat (eine Waschung hellt auf,
+   * sie faerbt nicht). Der Kanon der Messlatte (Apple Kalender, Fantastical)
+   * setzt die Zeitleisten-Kante im Vollton, und die User-Farben-Regel erlaubt
+   * die Nutzerfarbe ausdruecklich als BORDER. Die Fuellung bleibt beim
+   * gemessenen 16-%-Rezept, die Tinte beim 35-%-Mix (siehe oben) - die Kante
+   * traegt die Farbe. */
+  border-inline-start: var(--cal-event-edge) solid var(--ev-color);
+  /* `clip` STATT `hidden`, DAMIT DER TITEL KLEBEN KANN.
+   *
+   * `overflow: hidden` macht aus jedem Element einen Scroll-Container - und
+   * `position: sticky` klebt immer am NAECHSTEN Scroll-Container, hier also am
+   * Block selbst, der nie scrollt. Der Titel stand damit fest an der
+   * Blockoberkante, und ein Termin, der oben aus dem Scrollport ragte, zeigte
+   * eine leere Farbflaeche: gemessen ein 151x120px grosses cyanfarbenes
+   * Rechteck ohne ein Zeichen Text, ausgerechnet beim laengsten Termin des
+   * Tages. `clip` schneidet genauso ab, bildet aber KEINEN Scroll-Container -
+   * derselbe Wechsel, den `.modal-panel` in v2.21.1 gemacht hat. */
+  overflow: clip;
+  cursor: pointer;
+  z-index: 1;
+  line-height: var(--line-height-tight);
+  /* Der Block ist sein eigener Groessen-Container: ob die Zeitzeile Platz hat,
+   * fragt die Container-Query unten nach seiner HOEHE (siehe dort). */
+  container: ev-block / size;
+  transition: background-color var(--transition-fast);
+}
+
+.week-event:hover {
+  background: color-mix(in srgb, var(--ev-color) var(--tint-raised), var(--color-surface-work));
+}
+
+/* DER FOKUS AUF EINEM TERMINBLOCK (Critique 2026-09-24, P1). Seit die Bloecke
+ * Knoepfe sind, brauchen sie den Ring der App - AUSSEN, mit Luft: innen laege
+ * er auf der Toenung und schnitte die Vollton-Kante an, und im Dark hielte der
+ * Akzent gegen eine violette Toenung keine 3:1. z-index ueber die Nachbarn in
+ * derselben Spalte (Lanes liegen 2px auseinander) und ueber die Jetzt-Linie. */
+.week-event:focus-visible,
+.day-event:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+  z-index: 3;
+}
+
+.week-event__title {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  /* Titel halbfett, Zeitzeile normal - dieselbe Rangfolge wie am Tagesblock.
+   * Groesse und Gewicht: Rolle Blocktitel im Zeitraster (typography.css, R24). */
+  overflow: hidden;
+  /* Der Titel bleibt an der SICHTBAREN Oberkante seines Blocks, nicht an
+     dessen tatsaechlicher - siehe die Begruendung an `.week-event`. Apple
+     Kalender und Fantastical halten es genauso. */
+  position: sticky;
+  top: 0;
+  /* DIE FLAECHE DES BLOCKS (R24 S13): die Zeitzeile darunter scrollt weiter
+   * und lief ohne sie DURCH den klebenden Titel ("...Naturkundemu-/seum"
+   * ueber "08:30 - 15:00"). `inherit` nimmt die Flaeche des Blocks samt
+   * Hover; die Zeitzeile gleitet darunter weg. */
+  background: inherit;
+}
+
+/* DER TITEL BRICHT UM, SOLANGE DER BLOCK HOEHE HAT (R9 M5, A2 P2).
+ *
+ * Hier stand `white-space: nowrap`: ein 151x362px-Block zeigte
+ * „Ausflug ins Naturkun…", mobil (110x82px) „Zahnarzt - …". Apple Kalender und
+ * Fantastical brechen um. Wie viele Zeilen es sind, fragt dieselbe
+ * Container-Abfrage wie die Zeitzeile - die HOEHE des Blocks, nicht die Dauer
+ * des Termins: die Stunde ist in der Woche 56px, im Tag 40px hoch. Unter 30
+ * Minuten (Block unter 2.125rem, die Zeitzeile ist dort schon weg) bleibt eine
+ * Zeile mit Ellipse; darueber zwei bis vier, je nachdem, was neben der
+ * Zeitzeile Platz hat (je Zeile 1lh, Zeitzeile 1lh, Polster). */
+.week-event__title > span:last-child {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--ev-title-lines, 1);
+  line-clamp: var(--ev-title-lines, 1);
+  min-width: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  /* MIT TRENNSTRICH, NICHT MITTEN IM WORT (A2 P2-1): `anywhere` allein brach
+   * mobil „Betriebsversam / mlung", „Fussballtraini / ng" - deutsche
+   * Komposita treffen es staendig. `hyphens: auto` trennt sprachrichtig
+   * (`lang` folgt dem Locale), `anywhere` bleibt Rueckfall fuer ein Wort ohne
+   * Trennstelle. Mindestens sechs Zeichen je Wort, drei vor und nach dem
+   * Strich - wie in der Liste (list-row.css, `.list-row__name`). */
+  hyphens: auto;
+  hyphenate-limit-chars: 6 3 3;
+  -webkit-hyphenate-limit-before: 3;
+  -webkit-hyphenate-limit-after: 3;
+}
+
+@container ev-block (height >= 3.25rem) {
+  .week-event__title { --ev-title-lines: 2; }
+}
+
+@container ev-block (height >= 4.25rem) {
+  .week-event__title { --ev-title-lines: 3; }
+}
+
+@container ev-block (height >= 5.25rem) {
+  .week-event__title { --ev-title-lines: 4; }
+}
+
+/* Die Zeitzeile tritt ueber das GEWICHT zurueck wie am Tagesblock, nicht ueber
+ * eine Opacity auf getoenter Tinte.
+ *
+ * SIE TRAEGT AUCH DIE ZUGEWIESENEN (Re-Kritik 2026-09-25, P2) - hinter der
+ * Uhrzeit, nicht mehr in der Titelzeile. Dieselbe Mechanik wie die Uhrzeit im
+ * Ganztags-Chip (#1350): eine umbrechende Zeile von genau einer Zeilenhoehe,
+ * der Rest abgeschnitten. Passen Uhrzeit und Stack nebeneinander, stehen beide
+ * in Zeile eins; sonst rutscht der Stack als Ganzes in die unsichtbare zweite.
+ * Die Mindestbreite ist damit gemessen statt geschaetzt - fuer 12- und 24-h-
+ * Format und jede Sprache. Mobil (Spalte 105px) faellt er so weg, am Desktop
+ * steht er. Ist der Block zu flach fuer die Zeitzeile (Container-Query unten),
+ * geht er mit ihr. */
+.week-event__time {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-1);
+  height: 1lh;
+  overflow: hidden;
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-regular);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Allein auf der Zeile kuerzt die Uhrzeit per Ellipse wie bisher. */
+.week-event__when {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ZEIT ALS ZWEITE ZEILE, WENN PLATZ IST (Critique 2026-09-24, P2). Titel und
+ * Zeitzeile brauchen zusammen 2 x 12px x 1.21 plus 4px Polster, rund 33px. Ein
+ * Block darunter zeigte die Uhrzeit halb abgeschnitten - in der Woche jeder
+ * 30-Minuten-Termin. Gefragt wird die Hoehe des Blocks, nicht seine Dauer: die
+ * Stunde ist in der Woche 56px, im Tag 40px hoch, und eine Minutenschwelle
+ * waere in einer der beiden Ansichten falsch. Uhrzeit und Ort bleiben im
+ * gesprochenen Namen und im Tooltip. */
+@container ev-block (height < 2.125rem) {
+  .week-event__time,
+  .day-event__meta {
+    display: none;
+  }
+}
+
+.event-attachment-preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.event-attachment-preview img {
+  width: 100%;
+  max-height: 180px;
+  object-fit: cover;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border-subtle);
+}
+
+.event-attachment-preview a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-accent);
+  word-break: break-word;
+}
+
+.document-storage-target {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+}
+
+/* --------------------------------------------------------
+ * Tagesansicht
+ * -------------------------------------------------------- */
+
+/* DER TAG IST EIN TRÄGER, keine randlose Fläche mehr. Surface, --radius-lg und
+ * --shadow-sm geben dem Raster den Rang, den jede andere Inhaltsfläche der App
+ * schon hat (Rang-Regel); die Ganztags-Zeile sitzt sichtbar darin statt darüber
+ * zu schweben.
+ *
+ * Der Träger führt zugleich die dichtere Stundensprosse: alles darin -
+ * Zeitspalte, Stundenlinien, Termine, Now-Linie - liest dieselbe
+ * --cal-hour-height, deshalb genügt EIN überschriebener Wert und kein zweiter
+ * Variablenname (siehe hourOffset() in public/pages/calendar/). */
+.day-view {
+  --cal-hour-height: var(--cal-hour-height-day);
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background-color: var(--color-surface);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+/* TAG | FOLGETAGE (Critique R16, 2026-10-05). Die Tagesansicht war am Desktop
+ * eine einzelne 932px breite Spalte. Ab der Split-Schwelle der Modulflaeche
+ * (`--layout-split-threshold`, PAGE-019; Container ist die Seitenwurzel mit
+ * `app-page--columns`, die calendar.js nur in dieser Ansicht setzt) steht
+ * rechts eine Seitenspalte in `--layout-rail-min` mit den Folgetagen als
+ * Agenda-Zeilen. Darunter gibt es sie nicht: die Huelle ist dann nur die
+ * Flex-Spalte, die `.day-view` schon war. Die Spalte scrollt fuer sich, damit
+ * das Stundenraster seine Position behaelt. */
+.day-layout {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.day-rail {
+  display: none;
+}
+
+@container module-surface (min-width: 65rem) {
+  .day-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--layout-rail-min);
+    grid-template-rows: minmax(0, 1fr);
+    column-gap: var(--space-6);
+  }
+
+  .day-rail {
+    display: block;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    /* Luft fuer den Fokusring der Zeilen an der Scrollkante. */
+    padding-inline: var(--space-1);
+  }
+}
+
+.day-rail__title {
+  margin: 0 0 var(--space-2);
+}
+
+/* Der Titel ist der Weg in die Agenda: `.section-title-link` (layout.css). */
+
+/* #cal-body ist mobil randbündig (das Monatsraster ist ein Vollbreiten-Canvas);
+ * eine Karte braucht dort ihren eigenen Rand. Ab 1024px stellt ihn
+ * --page-inline-pad am #cal-body, ein Margin hier addierte sich dazu. */
+@media (max-width: 1023px) {
+  .day-view {
+    margin-inline: var(--page-gutter);
+  }
+}
+
+/* Die Ganztags-Zeile gehört jetzt in den Träger und braucht deshalb einen
+ * Abschluss nach unten statt eines eigenen Kastens. Ihre Beschriftungsspalte
+ * fluchtet über --cal-gutter-width mit der Stundenspalte darunter - sie stand
+ * auf --space-12 (48px) gegen einen 64px-Gutter und war um 16px versetzt. */
+.day-view .allday-row {
+  border-bottom: 1px solid var(--color-border-subtle);
+  padding-block: var(--space-1);
+}
+
+/* Leerer Tag: dezenter Hinweis in der Stundenfläche, klick-transparent -
+ * ein Tipp auf die Uhrzeit legt weiterhin direkt einen Termin an
+ * (Audit A1-18). Position (top) setzt renderDayView an Now-Linie bzw. 9 Uhr. */
+/* DER HINWEIS LIEGT AUF DEM RASTER, ALSO DECKT ER ES AB.
+ *
+ * Er stand als reiner Text absolut positioniert im Stundengitter und wurde
+ * von der naechsten Stundenlinie quer durchschnitten - gemessen schnitt die
+ * 14:00-Linie mitten durch den Satz. Ein Text, durch den eine Linie laeuft,
+ * liest sich als Fehler, nicht als Hinweis.
+ *
+ * Die Flaeche ist die des Rasters selbst (`--color-surface-work`), nicht eine
+ * eigene Farbe: der Hinweis ist ein Leerzustand, und die Gegenrichtung der
+ * Vollton-Regel gilt - wer nichts nennt, bleibt neutral. `inline-block` per
+ * `width: max-content` statt der vollen Zeilenbreite, damit die Flaeche nur
+ * den Text deckt und nicht das halbe Gitter ausblendet. */
+.day-view__empty-hint {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 2 * var(--space-4));
+  width: max-content;
+  padding: var(--space-1h) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-work);
+  text-align: center;
+  font-size: var(--text-sm);
+  color: var(--color-text-tertiary);
+  pointer-events: none;
+}
+
+.day-view__scroll {
+  flex: 1;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.day-view__body {
+  display: flex;
+  min-height: calc(24 * var(--cal-hour-height));
+  position: relative;
+}
+
+.day-view__times {
+  width: var(--cal-gutter-width);
+  flex-shrink: 0;
+}
+
+.day-view__col {
+  flex: 1;
+  border-inline-start: 1px solid var(--color-border-subtle);
+  position: relative;
+}
+
+/* ── Termin im Tagesraster: derselbe Block wie in der Woche ──
+ *
+ * Kein Rahmen: die Tönung IST das Element (--tint-surface, Objekt-Sprosse), die
+ * Zugehörigkeit trägt die Vollton-Kante. Eine Haarlinie in Layer-Farbe wäre
+ * genau der Kanal, den DESIGN.md als Absenderband ausschließt - eine 3px-Kante
+ * ist eine Fläche und liest in beiden Themes.
+ *
+ * DIE TINTE BLEIBT EIN MIX UM 35 %, NICHT --tint-ink (70 %), WIE DER HANDOFF SAGT -
+ * und der Grund ist nicht der Dark Mode, sondern WESSEN Farbe das hier ist.
+ * --tint-ink ist auf die neun kuratierten Familientöne geeicht und hält für sie
+ * mühelos (5.6-8.0:1). --ev-color ist dagegen eine FREI GEWÄHLTE Nutzerfarbe:
+ * die Farbe eines Kalenders, einer Ebene, eines Termins. Über 332 gesampelte
+ * Nutzerfarben (Hue-Sweep plus die Demo-Palette) fallen bei 70 % **182 unter
+ * AA**, im schlimmsten Fall auf 2.01:1 - ein helles Gelb bei 70 % auf seiner
+ * eigenen 16-%-Tönung ist schlicht nicht lesbar. Bei 38 % riss **keine
+ * einzige** (schlechtester Wert 4.96:1 hell, 6.00:1 dunkel); seit 2026-09-24
+ * steht der Tag wie jeder Block auf 35 %, naeher an der Primaertinte, also
+ * mit mehr Abstand.
+ *
+ * Genau das meint DESIGN.md mit „Don't User-/Layer-Farben als Textfarbe
+ * verwenden; nur die gemessenen 16-%/35-%-Mix-Rezepte". Das Paket konnte es
+ * nicht sehen: seine Referenz-Termine tragen eine Handvoll mitteldunkler
+ * Farben, keine, die ein Haushalt sich selbst aussucht. */
+.day-event {
+  --ev-color: var(--color-accent);
+  position: absolute;
+  display: flex;
+  /* TITEL OBEN, wie in der Woche und bei Apple Kalender: ein langer Termin
+   * zeigte seinen Namen vorher in der Mitte des Blocks, eine Hand breit unter
+   * der Uhrzeit, an der er beginnt. */
+  align-items: flex-start;
+  gap: var(--space-1h);
+  padding: var(--space-0h) var(--space-2);
+  border-radius: var(--radius-xs);
+  background: color-mix(in srgb, var(--ev-color) var(--tint-surface), var(--color-surface));
+  color: color-mix(in srgb, var(--ev-color) 35%, var(--color-text-primary));
+  /* Dieselbe Vollton-Kante wie .week-event (Begruendung dort): die Tagesansicht
+   * zeichnet DENSELBEN Block, nur mit einer Spalte. Etappe 3 hat Woche und
+   * Ganztag umgestellt und diese beiden Ansichten ausgelassen; damit sprach ein
+   * Termin in derselben Woche zwei Sprachen, je nachdem welchen Knopf man
+   * gedrueckt hatte. Seit 2026-09-24 ist sie die EINZIGE Kante: das Element
+   * `.day-event__spine` daneben zog einen zweiten Farbstrich. */
+  border-inline-start: var(--cal-event-edge) solid var(--ev-color);
+  /* `clip` statt `hidden` - dieselbe Begruendung wie an `.week-event`: nur so
+     kann der Text darin kleben. Die Tagesansicht zeichnet DENSELBEN Block,
+     und eine Regel, die nur in einer der beiden Ansichten gilt, laesst
+     denselben Termin zwei Sprachen sprechen (die Lehre aus Etappe 3). */
+  overflow: clip;
+  cursor: pointer;
+  z-index: 1;
+  container: ev-block / size;
+  transition: background-color var(--transition-fast);
+}
+
+/* Der Text bleibt an der sichtbaren Oberkante seines Blocks. */
+.day-event__text {
+  position: sticky;
+  top: 0;
+}
+
+/* Ein Zustand steigt genau eine Sprosse (Tönungsskala). */
+.day-event:hover {
+  background: color-mix(in srgb, var(--ev-color) var(--tint-raised), var(--color-surface));
+}
+
+.day-event__text {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.day-event__title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  /* Groesse, Gewicht, Zeilenhoehe: Rolle Blocktitel im Zeitraster (typography.css). */
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* Die Ellipse gehoert an den TEXT, nicht an den Flex-Container: `overflow` und
+ * `text-overflow` auf .day-event__title schneiden den ueberlangen Titel zwar ab,
+ * setzen aber keine Auslassungspunkte - der Titel ist dort ein Flex-Item, kein
+ * Textfluss. „Elternsprechtag Grundschule" endete deshalb hart an der Kante,
+ * waehrend die Meta-Zeile darunter (ein einfacher Span) korrekt kuerzte. */
+.day-event__name {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Die zweite Zeile tritt über das GEWICHT zurück, nicht über Deckkraft: eine
+ * Opacity auf getönter Tinte verschiebt den gemessenen Kontrast wieder ins
+ * Ungewisse, und DESIGN.md führt Betonung ohnehin über Gewicht und Größe. */
+.day-event__meta {
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--line-height-tight);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Unter einer Stunde bleibt im 40px-Raster nur der Titel; renderDayEvent
+ * liefert die Meta-Zeile dann gar nicht erst (eine angeschnittene zweite Zeile
+ * ist schlechter als keine). */
+.day-event--tight {
+  padding-block: 0;
+}
+
+.day-event--tight .day-event__title {
+  font-size: var(--text-xs);
+}
+
+/* ── Now-Linie: Ebenenregel ──
+ *
+ * ZWEI ELEMENTE, EIN top. Im Mockup (Screenshot 05) lag die Linie mit z-index 2
+ * über dem 09:00-Termin und machte dessen Text unlesbar. Hier liegt die LINIE
+ * unter den Terminen (z-index 0) und der PUNKT über allem (z-index 3) - und der
+ * Punkt sitzt in der Stundenspalte, wo nie ein Termin steht. Damit ist „jetzt"
+ * immer auffindbar, ohne dass je ein Titel durchgestrichen wird; wo kein Termin
+ * liegt, läuft die Linie sichtbar durch, und die 4px/10px-Einzüge der Balken
+ * lassen sie auch daneben stehen.
+ *
+ * Beide sind Geschwister von .day-view__col, damit sie sich auf denselben
+ * Stapelkontext beziehen wie die Termine darin (.day-view__col ist
+ * position:relative OHNE z-index und öffnet deshalb keinen eigenen). */
+.day-view__now-line {
+  position: absolute;
+  inset-inline: var(--cal-gutter-width) 0;
+  height: 2px;
+  background-color: var(--color-danger);
+  z-index: 0;
+  pointer-events: none;
+}
+
+.day-view__now-dot {
+  position: absolute;
+  inset-inline-start: calc(var(--cal-gutter-width) - 5px);
+  width: 10px;
+  height: 10px;
+  margin-top: -4px;
+  border-radius: var(--radius-full);
+  background-color: var(--color-danger);
+  z-index: 3;
+  pointer-events: none;
+}
+
+}

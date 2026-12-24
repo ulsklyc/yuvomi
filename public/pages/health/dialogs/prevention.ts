@@ -10,19 +10,19 @@ import { t } from '/i18n.js';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { advancedSectionTemplate } from '../ui-parts.ts';
-import { scheduleUndoableDelete } from '/utils/ux.js';
+import { scheduleUndoableDelete } from '/utils/undo-delete.ts';
 import { todayKey } from '/shared/date.ts';
 import { openModal, reportFieldErrors, constraintErrors, refocusAfterRender, dialogInitialFocus, type DialogHandle } from '/components/modal.js';
-import { errorSentence, isGone } from '/utils/friendly-error.js';
-import { intervalMonthsToInput, intervalInputToMonths } from '/utils/health-prevention.js';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { errorSentence, isGone } from '/utils/friendly-error.ts';
+import { intervalMonthsToInput, intervalInputToMonths } from '/utils/health-prevention.ts';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { healthHooks } from '../state.ts';
 import { defaultVisibility, ownerField, readOnly } from '../access.ts';
 import { loadPreventionTypes, prevention } from '../views/prevention-model.ts';
 import { commitPendingDelete, markPendingDelete, pendingDeletes } from '../undo-delete.ts';
 import { reportError, restoreOrReload } from '../reload.ts';
 import type { PreventionRecordRow } from '../types.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 /** Der Fehlerkoerper, den api.js im catch wirft (Envelope aus status/data). */
 interface ApiErrorLike {
@@ -110,10 +110,10 @@ export function openPreventionModal(row: PreventionRecordRow | null) {
     <div class="modal-grid modal-grid--2">
       <div class="form-field">
         <label class="form-label" for="prevention-interval">${t('health.prevention.field.intervalMonths')}</label>
-        <div class="health-prevention-interval-row">
-          <input class="form-input health-prevention-interval-row__value" id="prevention-interval" type="number" inputmode="numeric" min="1" step="1" .value=${live(val(interval.value))}>
-          <select class="form-input health-prevention-interval-row__unit" id="prevention-interval-unit" aria-label="${t('common.unit')}">${preventionIntervalUnitOptions(interval.unit)}</select>
-        </div>
+        <span class="form-composite">
+          <input class="form-input form-composite__part form-composite__part--wide" id="prevention-interval" type="number" inputmode="numeric" min="1" step="1" .value=${live(val(interval.value))}>
+          <select class="form-input" id="prevention-interval-unit" aria-label="${t('common.unit')}">${preventionIntervalUnitOptions(interval.unit)}</select>
+        </span>
       </div>
       <div class="form-field">
         <label class="form-label" for="prevention-next-due">${t('health.prevention.field.nextDueOn')}</label>

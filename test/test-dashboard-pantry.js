@@ -28,20 +28,20 @@ import test, { mock } from 'node:test';
 import { markupOf } from './lit-markup.js';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import http from 'node:http';
 import { register } from 'node:module';
 import Database from 'better-sqlite3-multiple-ciphers';
 import { parseHtml, select, sheet } from './css-cascade.js';
+import { readFileSync } from './read-source.js';
 
 register('./test-browser-loader.mjs', import.meta.url);
 
 process.env.DB_PATH = ':memory:';
 process.env.SESSION_SECRET = 'dashboard-pantry-test-secret';
 
-const widgets = await import('../public/utils/dashboard-widgets.js');
+const widgets = await import('../public/utils/dashboard-widgets.ts');
 const { PERMISSION_WIDGETS, resolvePermissions, buildSessionModuleAccess } = await import('../server/authorize/index.ts');
-const { EXPIRY_SOON_DAYS, pantryFilterFromSearch } = await import('../public/utils/pantry-status.js');
+const { EXPIRY_SOON_DAYS, pantryFilterFromSearch } = await import('../public/utils/pantry-status.ts');
 const { __test } = await import('../public/pages/dashboard/index.ts');
 const { renderPantryWidget, listRowCap } = __test;
 
@@ -85,7 +85,7 @@ test('Registrierung: Rechte hängen am Modul pantry', () => {
 
 test('Registrierung: Modulschalter, Dispatch, Beschriftung und Ton sind verdrahtet', async () => {
   const { isWidgetModuleEnabled, widgetLabel } = await import('../public/pages/dashboard/widgets.ts');
-  const perms = await import('../public/permissions.js');
+  const perms = await import('../public/permissions.ts');
   const { dashboardTileRenderers, dashboardTileListed, renderWidgetBody } = __test;
   const prevWindow = globalThis.window;
   /** @type {string[]} */
@@ -122,11 +122,11 @@ test('Registrierung: Modulschalter, Dispatch, Beschriftung und Ton sind verdraht
   }
 });
 
-// Die Rechteverwaltung (settings/pages/admin-permissions.js) nennt die Kachel
+// Die Rechteverwaltung (settings/pages/admin-permissions.ts) nennt die Kachel
 // beim selben Namen wie die Uebersicht. Ihre Beschriftung ist nicht exportiert
 // (WIDGET_LABEL_KEYS, widgetLabel), deshalb bleibt hier der Text-Leser.
 test('Registrierung: die Rechteverwaltung nennt die Kachel beim selben Namen', () => {
-  const admin = src('../public/settings/pages/admin-permissions.js');
+  const admin = src('../public/settings/pages/admin-permissions.ts');
   assert.match(admin, /pantry: 'dashboard\.pantryExpiringTitle'/, 'die Rechteverwaltung nennt die Kachel beim selben Namen');
 });
 
@@ -556,7 +556,7 @@ test('Vorratsseite: render() nimmt den Filter aus dem Link, ein unbekannter laes
  * nicht und sagte daneben „Danach steht heute nichts mehr an". Die Quelle
  * spricht nach denselben drei Riegeln wie jede andere (Modul an, Widget-Recht,
  * Kein-Echo gegen die Vorrats-Kachel) und hält die Coda auf. */
-const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
 
 function withSheet(perms, fn) {
   const prevWindow = global.window;

@@ -14,7 +14,7 @@
  *    warten - alles hinter Blaettern und Startskripten.
  * 2. KOMPONENTEN-BLAETTER STEHEN NICHT IM START. Datumsfeld, Kategorien,
  *    Symbolauswahl, Dokumentanhang und Bildschirmschoner laden ihr Blatt selbst
- *    (utils/component-style.js) und warten darauf; auth.css ist das
+ *    (utils/component-style.ts) und warten darauf; auth.css ist das
  *    Seitenblatt der Zugangsseiten. Geprueft wird, dass der AUFRUFER es tut,
  *    nicht nur, dass die Funktion es kann - und das Verhalten der Funktion an
  *    einem kleinen Dokument.
@@ -22,11 +22,14 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { posix } from 'node:path';
 import { moduleSpecifiers, withoutHtmlComments, withoutCommentsKeepingLines } from './source-text.js';
 import { eachRule } from './css-rules.js';
 import { distManifest, isPrecachedSource, readDist } from './dist-build.js';
+import { appSources } from './app-sources.js';
+import { routerSource } from './page-files.js';
+import { readFileSync } from './read-source.js';
 
 const PUBLIC = new URL('../public/', import.meta.url);
 const read = (rel) => readFileSync(new URL(rel.replace(/^\//, ''), PUBLIC), 'utf8');
@@ -60,7 +63,7 @@ function closure(entries, known = new Set()) {
 const moduleScripts = [...html.matchAll(/<script\b[^>]*\btype="module"[^>]*\bsrc="([^"]+)"/g)].map((m) => m[1]);
 
 test('public/index.html traegt keine Vorab-Ladung von Hand: die schreibt der Build', () => {
-  assert.ok(moduleScripts.includes('/router.js') && moduleScripts.includes('/api.js'), 'index.html laedt router.js/api.js nicht mehr als Modul');
+  assert.ok(moduleScripts.includes('/router.ts') && moduleScripts.includes('/api.js'), 'index.html laedt router.ts/api.js nicht mehr als Modul');
   const raw = read('index.html');
   const byHand = raw.split('\n').filter((line) => /modulepreload/i.test(line));
   assert.deepEqual(byHand, [], 'modulepreload in public/index.html - Vite schreibt die Liste aus dem Graphen, eine Hand-Zeile zeigt auf eine ungebaute Datei');
@@ -113,9 +116,9 @@ test('die gebaute index.html laedt genau den Startgraphen vor: Eintrag und Ueber
  * alles andere faellt auf den Quellpfad der Route zurueck (CodeQL auf #2631).
  */
 test('pageModuleUrl nimmt aus der Liste nur gebaute Chunks, nie eine fremde Adresse', () => {
-  const router = read('router.js');
+  const router = routerSource();
   const start = router.indexOf('function pageModuleUrl(');
-  assert.ok(start > 0, 'pageModuleUrl fehlt in router.js');
+  assert.ok(start > 0, 'pageModuleUrl fehlt in shell/router/page-loader.ts');
   const fn = router.slice(start, router.indexOf('\n}\n', start) + 2);
   /**
    * @param {Record<string, string>} table
@@ -182,11 +185,11 @@ test('die defer-Skripte im Kopf laden mit hoher Prioritaet - die Modulskripte wa
 // --------------------------------------------------------
 
 const LAZY = {
-  datepicker: ['/components/datepicker.js'],
-  'category-manager': ['/components/category-manager.js', '/components/tag-manager.js'],
-  'icon-picker': ['/components/icon-picker.js'],
-  'document-attach': ['/components/document-attach.js'],
-  screensaver: ['/components/photo-screensaver.js'],
+  datepicker: ['/components/datepicker/index.ts'],
+  'category-manager': ['/components/category-manager/index.ts', '/components/category-manager/scope-help.ts', '/components/tag-manager.ts'],
+  'icon-picker': ['/components/icon-picker.ts'],
+  'document-attach': ['/components/document-attach.ts'],
+  screensaver: ['/components/photo-screensaver.ts'],
 };
 
 test('die Blaetter geteilter Komponenten stehen nicht im Start, ihr Platz schon', () => {
@@ -239,16 +242,7 @@ test('wer Klassen eines nachgeladenen Blatts rendert, stellt das Blatt sicher', 
       for (const m of selector.matchAll(/\.([\w-]+)/g)) always.add(m[1]);
     }
   }
-  const sources = [];
-  const walk = (dir) => {
-    for (const entry of readdirSync(new URL(dir, PUBLIC), { withFileTypes: true })) {
-      const rel = `${dir}${entry.name}`;
-      if (entry.isDirectory()) { if (!['vendor/', 'locales/'].some((v) => `${rel}/`.endsWith(v))) walk(`${rel}/`); continue; }
-      // `.ts` too: the folder pages (pages/calendar/, pages/dashboard/) are TypeScript parts.
-      if (/\.(js|ts)$/.test(entry.name) && !/\.min\.js$/.test(entry.name)) sources.push(`/${rel}`);
-    }
-  };
-  walk('');
+  const sources = appSources().map((file) => `/${file}`);
   const code = new Map(sources.map((f) => [f, withoutCommentsKeepingLines(read(f))]));
 
   // Die Halter selbst muessen halten - sonst ist der Name nur ein Versprechen.
@@ -264,12 +258,17 @@ test('wer Klassen eines nachgeladenen Blatts rendert, stellt das Blatt sicher', 
 
   const missing = [];
   for (const [name, owners] of Object.entries(LAZY)) {
+    // A component that is a folder (an owner index.ts plus its parts): the parts draw only
+    // inside the element, and the element holds itself until its sheet is there. Only the
+    // direct siblings of an owner index.ts count; a file in a subfolder or outside does not.
+    const folders = owners.filter((f) => f.endsWith('/index.ts')).map((f) => f.slice(0, -'index.ts'.length));
+    const part = (/** @type {string} */ file) => folders.some((dir) => file.startsWith(dir) && !file.slice(dir.length).includes('/'));
     const own = new Set();
     for (const { selector } of eachRule(read(`styles/${name}.css`))) {
       for (const m of selector.matchAll(/\.([\w-]+)/g)) if (!always.has(m[1])) own.add(m[1]);
     }
     for (const [file, src] of code) {
-      if (owners.includes(file) || file === '/utils/component-style.js') continue;
+      if (owners.includes(file) || part(file) || file === '/utils/component-style.ts') continue;
       const used = [...own].filter((cls) => new RegExp(`['"\`\\s.]${cls}(?![\\w-])`).test(src));
       if (!used.length) continue;
       const ensures = src.includes(`/styles/${name}.css`) && /\b(ensureStyle|holdUntilStyled)\(/.test(src);
@@ -281,7 +280,7 @@ test('wer Klassen eines nachgeladenen Blatts rendert, stellt das Blatt sicher', 
 });
 
 test('auth.css ist das Seitenblatt jeder Zugangsseite', () => {
-  const router = read('router.js');
+  const router = routerSource();
   assert.match(router, /const AUTH_STYLE = '\/styles\/auth\.css';/);
   for (const path of ['/login', '/setup', '/forgot-password', '/reset-password', '/join', '/pair']) {
     const row = router.match(new RegExp(`\\{ path: '${path}',[^}]*\\}`))?.[0] ?? '';
@@ -291,7 +290,7 @@ test('auth.css ist das Seitenblatt jeder Zugangsseite', () => {
 
 test('der Service Worker haelt jedes nachgeladene Blatt offline bereit', () => {
   for (const name of [...Object.keys(LAZY), 'auth']) assert.ok(isPrecachedSource(`/styles/${name}.css`), `${name}.css fehlt im Precache`);
-  assert.ok(isPrecachedSource('/utils/component-style.js'));
+  assert.ok(isPrecachedSource('/utils/component-style.ts'));
 });
 
 // Ein kleines Dokument: genau das, was component-style.js anfasst.
@@ -334,7 +333,7 @@ test('ensureStyle: einmal je Blatt, vor dem Platzhalter, aufgeloest bei load und
   const doc = fakeDocument();
   globalThis.document = doc;
   try {
-    const { ensureStyle, holdUntilStyled, isStyleReady } = await import(`../public/utils/component-style.js?t=${Date.now()}`);
+    const { ensureStyle, holdUntilStyled, isStyleReady } = await import(`../public/utils/component-style.ts?t=${Date.now()}`);
     const a = ensureStyle('/styles/datepicker.css');
     const b = ensureStyle('/styles/datepicker.css');
     assert.equal(a, b, 'derselbe Abruf zweimal');
@@ -373,7 +372,7 @@ test('ensureStyle: nach einem Ladefehler versucht der naechste Aufruf es neu', a
   const doc = fakeDocument();
   globalThis.document = doc;
   try {
-    const { ensureStyle, holdUntilStyled, isStyleReady } = await import(`../public/utils/component-style.js?t=${Date.now()}-retry`);
+    const { ensureStyle, holdUntilStyled, isStyleReady } = await import(`../public/utils/component-style.ts?t=${Date.now()}-retry`);
     const href = '/styles/icon-picker.css';
     const field = doc.createElement('yuvomi-icon-picker');
     const held = holdUntilStyled(field, href);
@@ -414,7 +413,7 @@ test('die Sprachdateien kommen mit dem Start und gleichzeitig', () => {
   assert.match(readDist('index.html'), /<link rel="preload" href="\/locales\/de\.json" as="fetch" crossorigin\s*\/>/, 'die gebaute Fassung fragt die Rueckfallsprache nicht mehr unter ihrem Pfad an (markNonModuleTags in scripts/build/vite-plugins.ts)');
   const lang = read('lang-init.js');
   assert.match(lang, /hint\.rel = 'preload';[\s\S]*?hint\.as = 'fetch';[\s\S]*?hint\.crossOrigin = 'anonymous';[\s\S]*?'\/locales\/' \+ locale \+ '\.json'/);
-  const i18n = read('i18n.js');
+  const i18n = read('i18n.ts');
   const init = i18n.slice(i18n.indexOf('export async function initI18n'), i18n.indexOf('export function whenI18nReady'));
   assert.ok(init.indexOf('loadLocale(currentLocale)') < init.indexOf('await loadLocale(DEFAULT_LOCALE)'),
     'die eigene Sprache wird erst nach der Rueckfallsprache angefragt - eine Rundreise mehr fuer jede Sprache ausser Deutsch');
@@ -431,7 +430,7 @@ test('lendPageStyle: am Ende von <head>, einmal je Blatt, geht mit dem Signal de
   const doc = fakeDocument();
   globalThis.document = doc;
   try {
-    const { lendPageStyle } = await import(`../public/utils/component-style.js?t=${Date.now()}-lend`);
+    const { lendPageStyle } = await import(`../public/utils/component-style.ts?t=${Date.now()}-lend`);
     const page = new AbortController();
     const a = lendPageStyle('/styles/calendar.css', page.signal);
     const b = lendPageStyle('/styles/calendar.css', page.signal);

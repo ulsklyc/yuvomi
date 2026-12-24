@@ -4,10 +4,10 @@
  */
 
 import { formatMonthYear } from '/i18n.js';
-import { dateText } from '/utils/date-format.js';
+import { dateText } from '/utils/date-format.ts';
 import { nothing } from 'lit-html';
-import { CHART, chartGridMarkup, chartXLabelsMarkup } from '/utils/chart.js';
-import { splitDuration } from '/utils/health-vitals.js';
+import { CHART, chartGridMarkup, chartXLabelsMarkup } from '/utils/chart.ts';
+import { splitDuration } from '/utils/health-vitals.ts';
 import { fmtNum, type VitalMetric } from './format.ts';
 import type { VitalRow } from './types.ts';
 
@@ -49,7 +49,7 @@ export interface VitalSeriesMark extends ChannelValues {
   max?: ChannelValues;
 }
 
-/** Die Serie einer Messart, wie `computeVitalSeries` (utils/health-vitals.js) sie liefert. */
+/** Die Serie einer Messart, wie `computeVitalSeries` (utils/health-vitals.ts) sie liefert. */
 export interface VitalSeries {
   type: string;
   range: string;
@@ -95,7 +95,7 @@ export const VITAL_RANGES = Object.keys(RANGE_LABELS) as VitalRange[];
 // Kanal-Farben (Trend-Chart). Nur Tokens — keine Wertung, rein zur Unterscheidung.
 export const CHANNEL_COLORS = ['var(--module-health)', 'var(--color-info)', 'var(--color-warning)'];
 
-// Die Chart-Geometrie STAND HIER und ist nach `utils/chart.js` gezogen: sie
+// Die Chart-Geometrie STAND HIER und ist nach `utils/chart.ts` gezogen: sie
 // loeste den Fall fuer die drei Charts dieses Moduls, und dieselbe Aufgabe
 // stellte sich dem Budget-Trend und dem Abo-Flaechenchart - beide haben sie je
 // eigen und je falscher beantwortet (Achse ausserhalb des SVG, verzerrende
@@ -119,7 +119,7 @@ function axisTickText(metric: VitalMetric | undefined, value: number, wholeTicks
   return fmtNum(wholeTicks ? Math.round(value) : value);
 }
 
-// Die Auswahl der drei Marken und ihre Ausrichtung stehen in `utils/chart.js`;
+// Die Auswahl der drei Marken und ihre Ausrichtung stehen in `utils/chart.ts`;
 // hier steht nur, dass die Beschriftung dieses Moduls ein DATUM ist.
 export const chartXLabels = (dates: string[], geo?: ChartGeo) => chartXLabelsMarkup(dates.map((d) => dateText(d)), geo);
 /**

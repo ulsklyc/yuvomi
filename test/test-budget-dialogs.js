@@ -16,7 +16,7 @@ import assert from 'node:assert/strict';
 import { withBudget, entryRow, accountRow, settle, META, barsOf, arrowRight } from './budget-harness.js';
 import { stylesheet, token, DESKTOP, PHONE } from './css-cascade.js';
 import { PlainEvent } from './overview-harness/stage.js';
-import { setPermissions } from '../public/permissions.js';
+import { setPermissions } from '../public/permissions.ts';
 import { nodesMarkup } from './lit-markup.js';
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeEl */
@@ -253,6 +253,75 @@ test('#1035: auch die ERSTE Buchung einer Serie fragt nach dem Umfang - ausser "
     assert.equal(page.opened.length, opened, 'eine Einzelbuchung fragt nicht');
     assert.equal(writes(page)[0]?.[1], '/budget/60');
   });
+});
+
+/** Speichert die offene Buchung und beantwortet die Umfangsfrage, wenn sie kommt. */
+async function saveWith(/** @type {any} */ page, /** @type {string|null} */ choice) {
+  await page.tap('#bm-save');
+  if (choice) {
+    assert.ok((await page.dialog()).querySelector(choice), `die Umfangsfrage steht: ${JSON.stringify(page.fieldErrors)}`);
+    await page.tap(choice);
+  }
+  return writes(page).at(-1);
+}
+
+test('#1742: das Enddatum geht aus dem Feld in die Anfrage - fuer die ganze Serie wie bei "nur dieser Eintrag"', async () => {
+  const anchor = { ...ANKER, series_end_date: '2027-12-31' };
+  for (const [choice, path] of [['#rcs-series', `/budget/${SERIE}/series`], ['#rcs-this', `/budget/${SERIE}`]]) {
+    for (const [value, sent] of [['2027-06-30', '2027-06-30'], ['', null]]) {
+      await withBudget({ entries: [anchor], accounts: KONTEN }, async (page) => {
+        const panel = await editRow(page, SERIE);
+        set(panel, 'bm-end-date', /** @type {string} */ (value));
+        const put = await saveWith(page, choice);
+        assert.deepEqual([put?.[1], put?.[2].end_date], [path, sent], `${choice} ${value || 'leer'}`);
+      });
+    }
+  }
+});
+
+test('#1742: ein nicht lesbares Enddatum haelt das Speichern an, statt das gespeicherte zu loeschen', async () => {
+  await withBudget({ entries: [{ ...ANKER, series_end_date: '2027-12-31' }], accounts: KONTEN }, async (page) => {
+    const panel = await editRow(page, SERIE);
+    // So steht der Datepicker nach "31.11.2027": Text im Feld, `value` leer.
+    set(panel, 'bm-end-date', '');
+    const typed = page.doc.createElement('input');
+    typed.className = 'ydp__input';
+    typed.value = '31.11.2027';
+    panel.querySelector('#bm-end-date')?.append(typed);
+    const opened = page.opened.length;
+    await page.tap('#bm-save');
+    assert.equal(page.opened.length, opened, 'keine Umfangsfrage');
+    assert.equal(writes(page).length, 0, 'nichts geht raus');
+    assert.match(JSON.stringify(page.fieldErrors), /bm-end-date.*calendar\.invalidDate/);
+  });
+});
+
+test('#1742: ein Ende vor dem Beginn meldet der Dialog am Feld, bevor er schliesst; ein unveraendertes haelt niemanden auf', async () => {
+  await withBudget({ entries: [ANKER], accounts: KONTEN }, async (page) => {
+    const panel = await editRow(page, SERIE);
+    set(panel, 'bm-end-date', '2026-10-01');
+    await page.tap('#bm-save');
+    assert.equal(writes(page).length, 0);
+    assert.match(JSON.stringify(page.fieldErrors), /bm-end-date.*calendar\.endBeforeStart/);
+  });
+  // Die erste Buchung wurde einzeln verschoben: ihr Datum liegt hinter dem Ende
+  // der Serie, deren Starttag nur der Server kennt.
+  await withBudget({ entries: [{ ...ANKER, series_end_date: '2026-10-01' }], accounts: KONTEN }, async (page) => {
+    const panel = await editRow(page, SERIE);
+    set(panel, 'bm-title', 'Strom neu');
+    const put = await saveWith(page, '#rcs-series');
+    assert.equal(put?.[2].title, 'Strom neu');
+  });
+  // Auch ihr Datum darf hinter das unveraenderte Ende ruecken: "nur dieser
+  // Eintrag" laesst den Starttag der Serie stehen (#1742). Fuer die ganze Serie
+  // prueft es der Server, der den Starttag kennt.
+  for (const [choice, path] of [['#rcs-this', `/budget/${SERIE}`], ['#rcs-series', `/budget/${SERIE}/series`]]) {
+    await withBudget({ entries: [{ ...ANKER, series_end_date: '2026-10-20' }], accounts: KONTEN }, async (page) => {
+      const panel = await editRow(page, SERIE);
+      set(panel, 'bm-date', '2026-10-25');
+      assert.equal((await saveWith(page, choice))?.[1], path);
+    });
+  }
 });
 
 // --------------------------------------------------------

@@ -373,6 +373,13 @@
                       Nach Zuständigen
                     </span>
                   </button>
+                  <button aria-checked="false" class="popover-menu__item" id="budget-group-day" role="menuitemcheckbox" type="button">
+                    <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden" data-lucide="check">
+                    </i>
+                    <span>
+                      Nach Tagen
+                    </span>
+                  </button>
                   <button class="budget-manage-categories popover-menu__item" id="budget-manage-categories" role="menuitem" type="button">
                     <i aria-hidden="true" class="icon-md" data-lucide="tags">
                     </i>
@@ -832,6 +839,27 @@
                 <span class="rrule-interval-unit" id="bm-interval-unit">
                   Monat
                 </span>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="bm-end-date">
+                  Endet am (optional)
+                </label>
+                <yuvomi-datepicker class="ydp" id="bm-end-date" type="date" value>
+                  <div class="ydp__fields">
+                    <div class="ydp__sub ydp__sub--date">
+                      <input :value aria-invalid="false" aria-label="Endet am (optional)" autocomplete="off" class="form-input ydp__input" inputmode="text" placeholder="TT.MM.JJJJ" type="text">
+                      <input :value aria-hidden="true" class="ydp__native" tabindex="-1" type="date">
+                      <button aria-expanded="false" aria-haspopup="dialog" aria-label="Kalender öffnen" class="ydp__trigger" type="button">
+                        <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24">
+                          <rect height="18" rx="2" width="18" x="3" y="4">
+                          </rect>
+                          <path d="M16 2v4M8 2v4M3 10h18">
+                          </path>
+                        </svg>
+                      </button>
+                    </div>
+                  </div>
+                </yuvomi-datepicker>
               </div>
               <div class="form-switch">
                 <label class="toggle-row toggle-row--switch">

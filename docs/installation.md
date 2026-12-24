@@ -306,9 +306,9 @@ docker compose up -d
 Docker pulls `ghcr.io/ulsklyc/yuvomi:latest` automatically. Nothing to build or install on the host, not even Node.js; the image carries the built app.
 
 > **Pinning a version.** Every release is also published under immutable tags:
-> `2.100.0` (exact version), `2.100` (latest patch of that minor), plus a moving `main`
+> `2.101.1` (exact version), `2.101` (latest patch of that minor), plus a moving `main`
 > tag for the current development state. To pin production to a known-good release,
-> set `image: ghcr.io/ulsklyc/yuvomi:2.100.0` in your compose file and bump it
+> set `image: ghcr.io/ulsklyc/yuvomi:2.101.1` in your compose file and bump it
 > deliberately; `latest` always points at the newest release.
 >
 > **Going back to an earlier release** is the same move in reverse: pin the previous tag and
@@ -324,7 +324,7 @@ Docker pulls `ghcr.io/ulsklyc/yuvomi:latest` automatically. Nothing to build or 
 > image you are about to run is one GitHub built from a release tag of this repository:
 >
 > ```bash
-> cosign verify ghcr.io/ulsklyc/yuvomi:2.100.0 \
+> cosign verify ghcr.io/ulsklyc/yuvomi:2.101.1 \
 >   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
 >   --certificate-identity-regexp '^https://github.com/ulsklyc/yuvomi/.github/workflows/docker-publish.yml@refs/tags/v'
 > ```
@@ -333,7 +333,7 @@ Docker pulls `ghcr.io/ulsklyc/yuvomi:latest` automatically. Nothing to build or 
 > anything else means the image is not one this repository released. The `main` tag is
 > signed too, under `refs/heads/main`, which the pattern above deliberately excludes. Tags
 > published before September 2026 carry no signature. Provenance and SBOM travel inside the
-> image: `docker buildx imagetools inspect ghcr.io/ulsklyc/yuvomi:2.100.0 --format '{{ json .Provenance }}'`.
+> image: `docker buildx imagetools inspect ghcr.io/ulsklyc/yuvomi:2.101.1 --format '{{ json .Provenance }}'`.
 
 > **Verify a release tarball.** Releases from November 2026 on also carry the app as a tarball,
 > `yuvomi-<version>-dist.tar.gz` (one top-level folder `yuvomi-<version>/`), next to a
@@ -398,7 +398,7 @@ docker compose logs -f
 You should see output like:
 
 ```
-yuvomi  | [Yuvomi] Server running on port 3000 | Version 2.100.0
+yuvomi  | [Yuvomi] Server running on port 3000 | Version 2.101.1
 yuvomi  | [Yuvomi] Environment: production
 yuvomi  | [Sync] Auto-sync active every 15 minutes.
 ```
@@ -637,7 +637,7 @@ All configuration happens in the `.env` file. The container reads these values o
 | `SESSION_SECRET` | Secret key for signing session cookies. The placeholder that `.env.example` ships (`REPLACE_WITH_...`) is refused at startup: it is printed in this repository, so anyone who can reach your instance could forge a session cookie and sign in as any user. Generate one with `openssl rand -base64 48`, or leave it unset and Yuvomi generates one on the first start (see [Secrets generated on first start](#secrets-generated-on-first-start)). Changing it later only signs everyone out once. | generated | No |
 | `SESSION_SECURE` | Set to `true` when running behind an HTTPS reverse proxy (Caddy, Nginx, Traefik). Leave unset for direct HTTP access (e.g. TrueNAS, bare Docker). | `false` | No |
 | `RATE_LIMIT_WINDOW_MS` | Time window for rate limiting (ms) | `60000` | No |
-| `RATE_LIMIT_MAX_ATTEMPTS` | Max attempts per window on the credential routes: sign-in, the second factor, and password reset | `5` | No |
+| `RATE_LIMIT_MAX_ATTEMPTS` | Max attempts per window and address on the credential routes: sign-in, the second factor, and password reset. An account also has a limit of its own, whatever address the attempts come from: 25 passwords and 10 second-factor codes in 15 minutes, or five and two times this value where that is more | `5` | No |
 | `ENABLE_API_DOCS` | In production the `/docs` page returns `404` unless this is `true`; set to `true` to show it to signed-in admins. The OpenAPI document at `/api/v1/openapi.json` and `/openapi.json` stays available to signed-in admins either way. | `false` (`/docs` hidden) | No |
 | `MCP_INTERNAL_BASE_URL` | Base URL the built-in MCP endpoint (`/mcp`) uses when its `call_api_operation` bridge calls the REST API back over loopback. Only needed when neither default reaches the app. | `BASE_URL`, otherwise `http://<BIND_ADDRESS>:<PORT>` (`127.0.0.1` while `BIND_ADDRESS` is unset) | No |
 
@@ -819,6 +819,7 @@ whole accessible library. The Immich API key needs `asset.read` and `asset.view`
 | `IMMICH_URL` | Immich server root or URL ending in `/api` | — | No |
 | `IMMICH_API_KEY` | Immich API key with asset read/view permissions | — | No |
 | `IMMICH_SCREENSAVER_ALBUM_ID` | Optional album UUID used as the photo source | Entire accessible library | No |
+| `IMMICH_ALLOW_PRIVATE_NETWORK` | Allow a private/local network address for the Immich server entered in Settings; `false` allows public addresses only (`true`/`false`). An address in `IMMICH_URL` is always allowed | `true` | No |
 
 Non-empty environment values override their corresponding database values and make those fields
 read-only in Settings. The API key is never returned to the browser. Keys saved in Settings are
@@ -1049,12 +1050,15 @@ the same kind, listed in the same table.
 | `NOTIFICATION_ALLOW_PRIVATE_NETWORK` | Allow private/local network notification channel targets (Webhook, Gotify, ntfy); lifts SSRF protection (`true`/`false`) | `false` | No |
 | `DMS_ALLOW_PRIVATE_NETWORK` | Allow private/local network document management targets (Paperless-ngx, Papra); `false` enforces SSRF protection (`true`/`false`) | `true` | No |
 
-> **Note the inverted default.** `DMS_ALLOW_PRIVATE_NETWORK` is the only switch in this family that
-> defaults to `true`. A document management system is self-hosted by definition and normally sits on
-> the same LAN or Docker network as Yuvomi, so blocking private targets by default would break
-> virtually every existing connection. Set it to `false` to enforce the same protection the other
-> integrations have; only an explicit `false` or `0` switches it on, so a typo leaves a working
-> setup working.
+> **Note the inverted default.** Three switches in this family default to `true`:
+> `DMS_ALLOW_PRIVATE_NETWORK`, `WEBDAV_BACKUP_ALLOW_PRIVATE_NETWORK` (see
+> [Automated Backups](#automated-backups-optional)) and `IMMICH_ALLOW_PRIVATE_NETWORK`. A document management
+> system, a NAS for the backups and an Immich server normally sit on the same LAN or Docker network
+> as Yuvomi, so blocking private targets by default would break virtually every existing connection.
+> Set a switch to `false` to enforce the same protection the other integrations have; only an
+> explicit `false` or `0` switches it on, so a typo leaves a working setup working. For the backup
+> and Immich, link-local addresses (`169.254.0.0/16`, `fe80::/10`), where cloud hosts serve their
+> credentials, are blocked in every setting.
 
 ### Google Calendar Sync (Optional)
 
@@ -1295,6 +1299,11 @@ Built-in cron-based database backup (default: 2 AM daily, keep last 7 copies). S
 | `WEBDAV_BACKUP_PASSWORD` | WebDAV password | — | No |
 | `WEBDAV_BACKUP_PATH` | Remote directory path for backup files | `/yuvomi/backups/` | No |
 | `WEBDAV_BACKUP_KEEP` | Number of remote backup files to keep | `7` | No |
+| `WEBDAV_BACKUP_ALLOW_PRIVATE_NETWORK` | Allow a private/local network address for the server entered in Settings, such as a NAS; `false` allows public addresses only (`true`/`false`). An address in `WEBDAV_BACKUP_URL` is always allowed | `true` | No |
+
+The upload follows a redirect only within the same server. If the server redirects to another
+address, for example from `http://` to `https://`, the connection test reports the status (such as
+301 or 308) and the backup is not sent there: enter the final address instead.
 
 ---
 

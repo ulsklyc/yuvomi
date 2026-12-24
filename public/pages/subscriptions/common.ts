@@ -4,9 +4,9 @@
  */
 
 import { t } from '/i18n.js';
-import { formatMoney } from '/utils/money.js';
-import { isNavModuleReadOnly } from '/permissions.js';
-import { fitMetricLeads } from '/utils/metric-card.js';
+import { formatMoney } from '/utils/money.ts';
+import { isNavModuleReadOnly } from '/permissions.ts';
+import { fitMetricLeads } from '/utils/metric-card.ts';
 import { draw } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { state } from './state.ts';
@@ -46,7 +46,7 @@ export function dialogBody(markup: Markup) {
   return (body: HTMLElement) => draw(body, markup);
 }
 
-// Format aus utils/money.js - EINE Quelle für das ganze Budget-Modul. Vorher
+// Format aus utils/money.ts - EINE Quelle für das ganze Budget-Modul. Vorher
 // hatte jede der drei Page-Dateien einen eigenen Formatierer, sodass dieselbe
 // Zahl in zwei Untertabs verschieden geschrieben sein konnte (Critique P0).
 // Abo-Beträge tragen die Rolle `plain`: Rechnungsbeträge ohne Kontorichtung,

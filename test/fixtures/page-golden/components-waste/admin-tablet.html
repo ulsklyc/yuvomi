@@ -1,0 +1,2414 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/preferences 200
+# GET /api/v1/waste/occurrences?from=2026-03-11&to=2026-06-09 200
+# GET /api/v1/waste/schedules 200
+# GET /api/v1/waste/sources 200
+# GET /api/v1/waste/types?include_archived=1 200
+<main data-popover-menus="true" id="component-root">
+  <div class="app-page app-page--columns app-page--dashboard waste-page" data-composition="dashboard">
+    <div class="page-toolbar page-toolbar--narrow page-toolbar--title-tools">
+      <h1 class="page-toolbar__title">
+        Entsorgung
+      </h1>
+      <div class="page-toolbar__actions">
+        <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen" class="btn btn--icon btn--secondary page-tools-btn popover-menu__trigger" popovertarget="waste-page-menu" title="Weitere Aktionen" type="button">
+          <svg aria-hidden="true" class="icon-md lucide lucide-ellipsis" data-lucide="ellipsis" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="12" cy="12" r="1">
+            </circle>
+            <circle cx="19" cy="12" r="1">
+            </circle>
+            <circle cx="5" cy="12" r="1">
+            </circle>
+          </svg>
+        </button>
+        <div class="popover-menu" id="waste-page-menu" popover role="menu">
+          <button class="popover-menu__item" data-action="add-type" role="menuitem" type="button">
+            <svg aria-hidden="true" class="icon-md lucide lucide-plus" data-lucide="plus" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+              <path d="M5 12h14">
+              </path>
+              <path d="M12 5v14">
+              </path>
+            </svg>
+            <span>
+              Abfallart hinzufügen
+            </span>
+          </button>
+          <button class="popover-menu__item" data-action="add-pickup" role="menuitem" type="button">
+            <svg aria-hidden="true" class="icon-md lucide lucide-calendar-plus" data-lucide="calendar-plus" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+              <path d="M8 2v4">
+              </path>
+              <path d="M16 2v4">
+              </path>
+              <path d="M21 13V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h8">
+              </path>
+              <path d="M3 10h18">
+              </path>
+              <path d="M16 19h6">
+              </path>
+              <path d="M19 16v6">
+              </path>
+            </svg>
+            <span>
+              Neue Einzelabholung
+            </span>
+          </button>
+          <button class="popover-menu__item" data-action="open-import" role="menuitem" type="button">
+            <svg aria-hidden="true" class="icon-md lucide lucide-upload" data-lucide="upload" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4">
+              </path>
+              <polyline points="17 8 12 3 7 8">
+              </polyline>
+              <line x1="12" x2="12" y1="3" y2="15">
+              </line>
+            </svg>
+            <span>
+              Datei importieren
+            </span>
+          </button>
+          <button class="popover-menu__item" data-action="open-url-source" role="menuitem" type="button">
+            <svg aria-hidden="true" class="icon-md lucide lucide-link" data-lucide="link" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+              <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71">
+              </path>
+              <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71">
+              </path>
+            </svg>
+            <span>
+              URL-Quelle hinzufügen
+            </span>
+          </button>
+          <button class="popover-menu__item" data-action="open-reminder-settings" role="menuitem" type="button">
+            <svg aria-hidden="true" class="icon-md lucide lucide-bell" data-lucide="bell" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+              <path d="M10.268 21a2 2 0 0 0 3.464 0">
+              </path>
+              <path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326">
+              </path>
+            </svg>
+            <span>
+              Erinnerungen
+            </span>
+          </button>
+        </div>
+      </div>
+    </div>
+    <div class="app-page__body">
+      <div class="page-columns">
+        <div class="page-columns__main">
+          <section class="page-measure page-section page-section--list waste-upcoming-section">
+            <h2 class="u-section-title waste-section-title">
+              Nächste Abholungen
+            </h2>
+            <div class="row-carrier" id="waste-upcoming-list">
+              <div class="list-row waste-occurrence-row waste-row" data-date="2026-03-11" data-key="1:2026-03-11" data-type-id="1">
+                <div class="list-row__main">
+                  <svg aria-hidden="true" class="lucide lucide-trash-2" data-lucide="trash-2" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" style="color:#6B7280" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M3 6h18">
+                    </path>
+                    <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6">
+                    </path>
+                    <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2">
+                    </path>
+                    <line x1="10" x2="10" y1="11" y2="17">
+                    </line>
+                    <line x1="14" x2="14" y1="11" y2="17">
+                    </line>
+                  </svg>
+                  <span class="list-row__body">
+                    <span class="list-row__name">
+                      goldkiwi bin a
+                    </span>
+                    <span class="list-row__meta">
+                      <span class="tag waste-today-tag">
+                        Heute rausstellen
+                      </span>
+                    </span>
+                  </span>
+                </div>
+                <div class="row-actions">
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für goldkiwi bin a, 11.03." class="row-action" popovertarget="waste-occ-menu-1-2026-03-11" type="button">
+                    <svg aria-hidden="true" class="lucide lucide-more-horizontal" data-lucide="more-horizontal" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                      <circle cx="12" cy="12" r="1">
+                      </circle>
+                      <circle cx="19" cy="12" r="1">
+                      </circle>
+                      <circle cx="5" cy="12" r="1">
+                      </circle>
+                    </svg>
+                  </button>
+                  <div class="popover-menu" id="waste-occ-menu-1-2026-03-11" popover role="menu">
+                    <button class="popover-menu__item" data-action="edit-pickup" data-id="1" role="menuitem" type="button">
+                      <svg aria-hidden="true" class="lucide lucide-pencil" data-lucide="pencil" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z">
+                        </path>
+                        <path d="m15 5 4 4">
+                        </path>
+                      </svg>
+                      Bearbeiten
+                    </button>
+                    <button class="popover-menu__item popover-menu__item--danger" data-action="delete-pickup" data-id="1" role="menuitem" type="button">
+                      <svg aria-hidden="true" class="lucide lucide-trash-2" data-lucide="trash-2" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M3 6h18">
+                        </path>
+                        <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6">
+                        </path>
+                        <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2">
+                        </path>
+                        <line x1="10" x2="10" y1="11" y2="17">
+                        </line>
+                        <line x1="14" x2="14" y1="11" y2="17">
+                        </line>
+                      </svg>
+                      Löschen
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div class="list-row waste-occurrence-row waste-row" data-date="2026-04-14" data-key="11:2026-04-14" data-type-id="11">
+                <div class="list-row__main">
+                  <svg aria-hidden="true" class="lucide lucide-trash-2" data-lucide="trash-2" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" style="color:#6B7280" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M3 6h18">
+                    </path>
+                    <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6">
+                    </path>
+                    <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2">
+                    </path>
+                    <line x1="10" x2="10" y1="11" y2="17">
+                    </line>
+                    <line x1="14" x2="14" y1="11" y2="17">
+                    </line>
+                  </svg>
+                  <span class="list-row__body">
+                    <span class="list-row__name">
+                      golden.waste.residual
+                    </span>
+                    <span class="list-row__meta">
+                      Di, 14.04. · in 5 Wochen
+                      <span class="waste-badge waste-badge--coalesced" title="Hat an diesem Tag auch eine manuelle Abholung">
+                        Hat an diesem Tag auch eine manuelle Abholung
+                      </span>
+                    </span>
+                  </span>
+                </div>
+                <div class="row-actions">
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.waste.residual, 14.04." class="row-action" popovertarget="waste-occ-menu-11-2026-04-14" type="button">
+                    <svg aria-hidden="true" class="lucide lucide-more-horizontal" data-lucide="more-horizontal" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                      <circle cx="12" cy="12" r="1">
+                      </circle>
+                      <circle cx="19" cy="12" r="1">
+                      </circle>
+                      <circle cx="5" cy="12" r="1">
+                      </circle>
+                    </svg>
+                  </button>
+                  <div class="popover-menu" id="waste-occ-menu-11-2026-04-14" popover role="menu">
+                    <button class="popover-menu__item" data-action="move-occurrence" role="menuitem" type="button">
+                      <svg aria-hidden="true" class="lucide lucide-calendar-clock" data-lucide="calendar-clock" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5">
+                        </path>
+                        <path d="M16 2v4">
+                        </path>
+                        <path d="M8 2v4">
+                        </path>
+                        <path d="M3 10h5">
+                        </path>
+                        <path d="M17.5 17.5 16 16.3V14">
+                        </path>
+                        <circle cx="16" cy="16" r="6">
+                        </circle>
+                      </svg>
+                      Verschieben
+                    </button>
+                    <button class="popover-menu__item" data-action="skip-occurrence" role="menuitem" type="button">
+                      <svg aria-hidden="true" class="lucide lucide-skip-forward" data-lucide="skip-forward" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                        <polygon points="5 4 15 12 5 20 5 4">
+                        </polygon>
+                        <line x1="19" x2="19" y1="5" y2="19">
+                        </line>
+                      </svg>
+                      Ausfallen lassen
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div class="list-row waste-occurrence-row waste-row" data-date="2026-04-16" data-key="15:2026-04-16" data-type-id="15">
+                <div class="list-row__main">
+                  <svg aria-hidden="true" class="lucide lucide-package" data-lucide="package" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" style="color:#EAB308" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z">
+                    </path>
+                    <path d="M12 22V12">
+                    </path>
+                    <path d="m3.3 7 7.703 4.734a2 2 0 0 0 1.994 0L20.7 7">
+                    </path>
+                    <path d="m7.5 4.27 9 5.15">
+                    </path>
+                  </svg>
+                  <span class="list-row__body">
+                    <span class="list-row__name">
+                      golden.waste.packaging
+                    </span>
+                    <span class="list-row__meta">
+                      Do, 16.04. · in 5 Wochen
+                    </span>
+                  </span>
+                </div>
+              </div>
+              <div class="list-row waste-occurrence-row waste-row" data-date="2026-04-20" data-key="12:2026-04-20" data-type-id="12">
+                <div class="list-row__main">
+                  <svg aria-hidden="true" class="lucide lucide-newspaper" data-lucide="newspaper" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" style="color:#3B82F6" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2">
+                    </path>
+                    <path d="M18 14h-8">
+                    </path>
+                    <path d="M15 18h-5">
+                    </path>
+                    <path d="M10 6h8v4h-8V6Z">
+                    </path>
+                  </svg>
+                  <span class="list-row__body">
+                    <span class="list-row__name">
+                      golden.waste.paper
+                    </span>
+                    <span class="list-row__meta">
+                      Mo, 20.04. · in 6 Wochen
+                    </span>
+                  </span>
+                </div>
+                <div class="row-actions">
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.waste.paper, 20.04." class="row-action" popovertarget="waste-occ-menu-12-2026-04-20" type="button">
+                    <svg aria-hidden="true" class="lucide lucide-more-horizontal" data-lucide="more-horizontal" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                      <circle cx="12" cy="12" r="1">
+                      </circle>
+                      <circle cx="19" cy="12" r="1">
+                      </circle>
+                      <circle cx="5" cy="12" r="1">
+                      </circle>
+                    </svg>
+                  </button>
+                  <div class="popover-menu" id="waste-occ-menu-12-2026-04-20" popover role="menu">
+                    <button class="popover-menu__item" data-action="move-occurrence" role="menuitem" type="button">
+                      <svg aria-hidden="true" class="lucide lucide-calendar-clock" data-lucide="calendar-clock" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5">
+                        </path>
+                        <path d="M16 2v4">
+                        </path>
+                        <path d="M8 2v4">
+                        </path>
+                        <path d="M3 10h5">
+                        </path>
+                        <path d="M17.5 17.5 16 16.3V14">
+                        </path>
+                        <circle cx="16" cy="16" r="6">
+                        </circle>
+                      </svg>
+                      Verschieben
+                    </button>
+                    <button class="popover-menu__item" data-action="skip-occurrence" role="menuitem" type="button">
+                      <svg aria-hidden="true" class="lucide lucide-skip-forward" data-lucide="skip-forward" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                        <polygon points="5 4 15 12 5 20 5 4">
+                        </polygon>
+                        <line x1="19" x2="19" y1="5" y2="19">
+                        </line>
+                      </svg>
+                      Ausfallen lassen
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div class="list-row waste-occurrence-row waste-row" data-date="2026-04-24" data-key="13:2026-04-24" data-type-id="13">
+                <div class="list-row__main">
+                  <svg aria-hidden="true" class="lucide lucide-leaf" data-lucide="leaf" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" style="color:#8B5A2B" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z">
+                    </path>
+                    <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12">
+                    </path>
+                  </svg>
+                  <span class="list-row__body">
+                    <span class="list-row__name">
+                      golden.waste.organic
+                    </span>
+                    <span class="list-row__meta">
+                      Fr, 24.04. · in 6 Wochen
+                    </span>
+                  </span>
+                </div>
+                <div class="row-actions">
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.waste.organic, 24.04." class="row-action" popovertarget="waste-occ-menu-13-2026-04-24" type="button">
+                    <svg aria-hidden="true" class="lucide lucide-more-horizontal" data-lucide="more-horizontal" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                      <circle cx="12" cy="12" r="1">
+                      </circle>
+                      <circle cx="19" cy="12" r="1">
+                      </circle>
+                      <circle cx="5" cy="12" r="1">
+                      </circle>
+                    </svg>
+                  </button>
+                  <div class="popover-menu" id="waste-occ-menu-13-2026-04-24" popover role="menu">
+                    <button class="popover-menu__item" data-action="move-occurrence" role="menuitem" type="button">
+                      <svg aria-hidden="true" class="lucide lucide-calendar-clock" data-lucide="calendar-clock" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5">
+                        </path>
+                        <path d="M16 2v4">
+                        </path>
+                        <path d="M8 2v4">
+                        </path>
+                        <path d="M3 10h5">
+                        </path>
+                        <path d="M17.5 17.5 16 16.3V14">
+                        </path>
+                        <circle cx="16" cy="16" r="6">
+                        </circle>
+                      </svg>
+                      Verschieben
+                    </button>
+                    <button class="popover-menu__item" data-action="skip-occurrence" role="menuitem" type="button">
+                      <svg aria-hidden="true" class="lucide lucide-skip-forward" data-lucide="skip-forward" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                        <polygon points="5 4 15 12 5 20 5 4">
+                        </polygon>
+                        <line x1="19" x2="19" y1="5" y2="19">
+                        </line>
+                      </svg>
+                      Ausfallen lassen
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div class="list-row waste-occurrence-row waste-row" data-date="2026-05-05" data-key="14:2026-05-05" data-type-id="14">
+                <div class="list-row__main">
+                  <svg aria-hidden="true" class="lucide lucide-wine" data-lucide="wine" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" style="color:#10B981" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M8 22h8">
+                    </path>
+                    <path d="M7 10h10">
+                    </path>
+                    <path d="M12 15v7">
+                    </path>
+                    <path d="M12 15a5 5 0 0 0 5-5c0-2-.5-4-2-8H9c-1.5 4-2 6-2 8a5 5 0 0 0 5 5Z">
+                    </path>
+                  </svg>
+                  <span class="list-row__body">
+                    <span class="list-row__name">
+                      golden.waste.glass
+                    </span>
+                    <span class="list-row__meta">
+                      Di, 05.05. · in 8 Wochen
+                    </span>
+                  </span>
+                </div>
+                <div class="row-actions">
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.waste.glass, 05.05." class="row-action" popovertarget="waste-occ-menu-14-2026-05-05" type="button">
+                    <svg aria-hidden="true" class="lucide lucide-more-horizontal" data-lucide="more-horizontal" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                      <circle cx="12" cy="12" r="1">
+                      </circle>
+                      <circle cx="19" cy="12" r="1">
+                      </circle>
+                      <circle cx="5" cy="12" r="1">
+                      </circle>
+                    </svg>
+                  </button>
+                  <div class="popover-menu" id="waste-occ-menu-14-2026-05-05" popover role="menu">
+                    <button class="popover-menu__item" data-action="edit-pickup" data-id="2" role="menuitem" type="button">
+                      <svg aria-hidden="true" class="lucide lucide-pencil" data-lucide="pencil" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z">
+                        </path>
+                        <path d="m15 5 4 4">
+                        </path>
+                      </svg>
+                      Bearbeiten
+                    </button>
+                    <button class="popover-menu__item popover-menu__item--danger" data-action="delete-pickup" data-id="2" role="menuitem" type="button">
+                      <svg aria-hidden="true" class="lucide lucide-trash-2" data-lucide="trash-2" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M3 6h18">
+                        </path>
+                        <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6">
+                        </path>
+                        <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2">
+                        </path>
+                        <line x1="10" x2="10" y1="11" y2="17">
+                        </line>
+                        <line x1="14" x2="14" y1="11" y2="17">
+                        </line>
+                      </svg>
+                      Löschen
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <button aria-controls="waste-upcoming-rest" aria-expanded="false" class="waste-upcoming-toggle" data-action="toggle-upcoming-rest" type="button">
+                <svg aria-hidden="true" class="lucide lucide-chevron-down waste-upcoming-toggle__icon" data-lucide="chevron-down" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                  <path d="m6 9 6 6 6-6">
+                  </path>
+                </svg>
+                <span>
+                  7 weitere anzeigen
+                </span>
+              </button>
+              <div class="row-divided" hidden id="waste-upcoming-rest">
+                <div class="list-row waste-occurrence-row waste-row" data-date="2026-04-29" data-key="11:2026-04-29" data-type-id="11">
+                  <div class="list-row__main">
+                    <svg aria-hidden="true" class="lucide lucide-trash-2" data-lucide="trash-2" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" style="color:#6B7280" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                      <path d="M3 6h18">
+                      </path>
+                      <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6">
+                      </path>
+                      <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2">
+                      </path>
+                      <line x1="10" x2="10" y1="11" y2="17">
+                      </line>
+                      <line x1="14" x2="14" y1="11" y2="17">
+                      </line>
+                    </svg>
+                    <span class="list-row__body">
+                      <span class="list-row__name">
+                        golden.waste.residual
+                      </span>
+                      <span class="list-row__meta">
+                        Mi, 29.04. · in 7 Wochen
+                        <span class="waste-badge waste-badge--moved">
+                          Verschoben von 28.04.
+                        </span>
+                      </span>
+                    </span>
+                  </div>
+                  <div class="row-actions">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.waste.residual, 29.04." class="row-action" popovertarget="waste-occ-menu-11-2026-04-29" type="button">
+                      <svg aria-hidden="true" class="lucide lucide-more-horizontal" data-lucide="more-horizontal" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                        <circle cx="12" cy="12" r="1">
+                        </circle>
+                        <circle cx="19" cy="12" r="1">
+                        </circle>
+                        <circle cx="5" cy="12" r="1">
+                        </circle>
+                      </svg>
+                    </button>
+                    <div class="popover-menu" id="waste-occ-menu-11-2026-04-29" popover role="menu">
+                      <button class="popover-menu__item" data-action="move-occurrence" role="menuitem" type="button">
+                        <svg aria-hidden="true" class="lucide lucide-calendar-clock" data-lucide="calendar-clock" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                          <path d="M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5">
+                          </path>
+                          <path d="M16 2v4">
+                          </path>
+                          <path d="M8 2v4">
+                          </path>
+                          <path d="M3 10h5">
+                          </path>
+                          <path d="M17.5 17.5 16 16.3V14">
+                          </path>
+                          <circle cx="16" cy="16" r="6">
+                          </circle>
+                        </svg>
+                        Verschieben
+                      </button>
+                      <button class="popover-menu__item" data-action="skip-occurrence" role="menuitem" type="button">
+                        <svg aria-hidden="true" class="lucide lucide-skip-forward" data-lucide="skip-forward" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                          <polygon points="5 4 15 12 5 20 5 4">
+                          </polygon>
+                          <line x1="19" x2="19" y1="5" y2="19">
+                          </line>
+                        </svg>
+                        Ausfallen lassen
+                      </button>
+                      <button class="popover-menu__item" data-action="restore-occurrence" role="menuitem" type="button">
+                        <svg aria-hidden="true" class="lucide lucide-rotate-ccw" data-lucide="rotate-ccw" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                          <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8">
+                          </path>
+                          <path d="M3 3v5h5">
+                          </path>
+                        </svg>
+                        Zurücksetzen
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <div class="list-row waste-occurrence-row waste-row" data-date="2026-04-30" data-key="15:2026-04-30" data-type-id="15">
+                  <div class="list-row__main">
+                    <svg aria-hidden="true" class="lucide lucide-package" data-lucide="package" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" style="color:#EAB308" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                      <path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z">
+                      </path>
+                      <path d="M12 22V12">
+                      </path>
+                      <path d="m3.3 7 7.703 4.734a2 2 0 0 0 1.994 0L20.7 7">
+                      </path>
+                      <path d="m7.5 4.27 9 5.15">
+                      </path>
+                    </svg>
+                    <span class="list-row__body">
+                      <span class="list-row__name">
+                        golden.waste.packaging
+                      </span>
+                      <span class="list-row__meta">
+                        Do, 30.04. · in 7 Wochen
+                      </span>
+                    </span>
+                  </div>
+                </div>
+                <div class="list-row waste-occurrence-row waste-row" data-date="2026-05-14" data-key="15:2026-05-14" data-type-id="15">
+                  <div class="list-row__main">
+                    <svg aria-hidden="true" class="lucide lucide-package" data-lucide="package" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" style="color:#EAB308" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                      <path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z">
+                      </path>
+                      <path d="M12 22V12">
+                      </path>
+                      <path d="m3.3 7 7.703 4.734a2 2 0 0 0 1.994 0L20.7 7">
+                      </path>
+                      <path d="m7.5 4.27 9 5.15">
+                      </path>
+                    </svg>
+                    <span class="list-row__body">
+                      <span class="list-row__name">
+                        golden.waste.packaging
+                      </span>
+                      <span class="list-row__meta">
+                        Do, 14.05. · in 2 Monaten
+                      </span>
+                    </span>
+                  </div>
+                </div>
+                <div class="list-row waste-occurrence-row waste-row" data-date="2026-05-20" data-key="12:2026-05-20" data-type-id="12">
+                  <div class="list-row__main">
+                    <svg aria-hidden="true" class="lucide lucide-newspaper" data-lucide="newspaper" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" style="color:#3B82F6" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                      <path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2">
+                      </path>
+                      <path d="M18 14h-8">
+                      </path>
+                      <path d="M15 18h-5">
+                      </path>
+                      <path d="M10 6h8v4h-8V6Z">
+                      </path>
+                    </svg>
+                    <span class="list-row__body">
+                      <span class="list-row__name">
+                        golden.waste.paper
+                      </span>
+                      <span class="list-row__meta">
+                        Mi, 20.05. · in 2 Monaten
+                      </span>
+                    </span>
+                  </div>
+                  <div class="row-actions">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.waste.paper, 20.05." class="row-action" popovertarget="waste-occ-menu-12-2026-05-20" type="button">
+                      <svg aria-hidden="true" class="lucide lucide-more-horizontal" data-lucide="more-horizontal" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                        <circle cx="12" cy="12" r="1">
+                        </circle>
+                        <circle cx="19" cy="12" r="1">
+                        </circle>
+                        <circle cx="5" cy="12" r="1">
+                        </circle>
+                      </svg>
+                    </button>
+                    <div class="popover-menu" id="waste-occ-menu-12-2026-05-20" popover role="menu">
+                      <button class="popover-menu__item" data-action="move-occurrence" role="menuitem" type="button">
+                        <svg aria-hidden="true" class="lucide lucide-calendar-clock" data-lucide="calendar-clock" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                          <path d="M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5">
+                          </path>
+                          <path d="M16 2v4">
+                          </path>
+                          <path d="M8 2v4">
+                          </path>
+                          <path d="M3 10h5">
+                          </path>
+                          <path d="M17.5 17.5 16 16.3V14">
+                          </path>
+                          <circle cx="16" cy="16" r="6">
+                          </circle>
+                        </svg>
+                        Verschieben
+                      </button>
+                      <button class="popover-menu__item" data-action="skip-occurrence" role="menuitem" type="button">
+                        <svg aria-hidden="true" class="lucide lucide-skip-forward" data-lucide="skip-forward" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                          <polygon points="5 4 15 12 5 20 5 4">
+                          </polygon>
+                          <line x1="19" x2="19" y1="5" y2="19">
+                          </line>
+                        </svg>
+                        Ausfallen lassen
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <div class="list-row waste-occurrence-row waste-row" data-date="2026-05-26" data-key="11:2026-05-26" data-type-id="11">
+                  <div class="list-row__main">
+                    <svg aria-hidden="true" class="lucide lucide-trash-2" data-lucide="trash-2" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" style="color:#6B7280" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                      <path d="M3 6h18">
+                      </path>
+                      <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6">
+                      </path>
+                      <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2">
+                      </path>
+                      <line x1="10" x2="10" y1="11" y2="17">
+                      </line>
+                      <line x1="14" x2="14" y1="11" y2="17">
+                      </line>
+                    </svg>
+                    <span class="list-row__body">
+                      <span class="list-row__name">
+                        golden.waste.residual
+                      </span>
+                      <span class="list-row__meta">
+                        Di, 26.05. · in 2 Monaten
+                      </span>
+                    </span>
+                  </div>
+                  <div class="row-actions">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.waste.residual, 26.05." class="row-action" popovertarget="waste-occ-menu-11-2026-05-26" type="button">
+                      <svg aria-hidden="true" class="lucide lucide-more-horizontal" data-lucide="more-horizontal" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                        <circle cx="12" cy="12" r="1">
+                        </circle>
+                        <circle cx="19" cy="12" r="1">
+                        </circle>
+                        <circle cx="5" cy="12" r="1">
+                        </circle>
+                      </svg>
+                    </button>
+                    <div class="popover-menu" id="waste-occ-menu-11-2026-05-26" popover role="menu">
+                      <button class="popover-menu__item" data-action="move-occurrence" role="menuitem" type="button">
+                        <svg aria-hidden="true" class="lucide lucide-calendar-clock" data-lucide="calendar-clock" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                          <path d="M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5">
+                          </path>
+                          <path d="M16 2v4">
+                          </path>
+                          <path d="M8 2v4">
+                          </path>
+                          <path d="M3 10h5">
+                          </path>
+                          <path d="M17.5 17.5 16 16.3V14">
+                          </path>
+                          <circle cx="16" cy="16" r="6">
+                          </circle>
+                        </svg>
+                        Verschieben
+                      </button>
+                      <button class="popover-menu__item" data-action="skip-occurrence" role="menuitem" type="button">
+                        <svg aria-hidden="true" class="lucide lucide-skip-forward" data-lucide="skip-forward" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                          <polygon points="5 4 15 12 5 20 5 4">
+                          </polygon>
+                          <line x1="19" x2="19" y1="5" y2="19">
+                          </line>
+                        </svg>
+                        Ausfallen lassen
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <div class="list-row waste-occurrence-row waste-row" data-date="2026-05-29" data-key="13:2026-05-29" data-type-id="13">
+                  <div class="list-row__main">
+                    <svg aria-hidden="true" class="lucide lucide-leaf" data-lucide="leaf" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" style="color:#8B5A2B" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                      <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z">
+                      </path>
+                      <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12">
+                      </path>
+                    </svg>
+                    <span class="list-row__body">
+                      <span class="list-row__name">
+                        golden.waste.organic
+                      </span>
+                      <span class="list-row__meta">
+                        Fr, 29.05. · in 3 Monaten
+                      </span>
+                    </span>
+                  </div>
+                  <div class="row-actions">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.waste.organic, 29.05." class="row-action" popovertarget="waste-occ-menu-13-2026-05-29" type="button">
+                      <svg aria-hidden="true" class="lucide lucide-more-horizontal" data-lucide="more-horizontal" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                        <circle cx="12" cy="12" r="1">
+                        </circle>
+                        <circle cx="19" cy="12" r="1">
+                        </circle>
+                        <circle cx="5" cy="12" r="1">
+                        </circle>
+                      </svg>
+                    </button>
+                    <div class="popover-menu" id="waste-occ-menu-13-2026-05-29" popover role="menu">
+                      <button class="popover-menu__item" data-action="move-occurrence" role="menuitem" type="button">
+                        <svg aria-hidden="true" class="lucide lucide-calendar-clock" data-lucide="calendar-clock" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                          <path d="M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5">
+                          </path>
+                          <path d="M16 2v4">
+                          </path>
+                          <path d="M8 2v4">
+                          </path>
+                          <path d="M3 10h5">
+                          </path>
+                          <path d="M17.5 17.5 16 16.3V14">
+                          </path>
+                          <circle cx="16" cy="16" r="6">
+                          </circle>
+                        </svg>
+                        Verschieben
+                      </button>
+                      <button class="popover-menu__item" data-action="skip-occurrence" role="menuitem" type="button">
+                        <svg aria-hidden="true" class="lucide lucide-skip-forward" data-lucide="skip-forward" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                          <polygon points="5 4 15 12 5 20 5 4">
+                          </polygon>
+                          <line x1="19" x2="19" y1="5" y2="19">
+                          </line>
+                        </svg>
+                        Ausfallen lassen
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <div class="list-row waste-occurrence-row waste-row" data-date="2026-06-09" data-key="11:2026-06-09" data-type-id="11">
+                  <div class="list-row__main">
+                    <svg aria-hidden="true" class="lucide lucide-trash-2" data-lucide="trash-2" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" style="color:#6B7280" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                      <path d="M3 6h18">
+                      </path>
+                      <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6">
+                      </path>
+                      <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2">
+                      </path>
+                      <line x1="10" x2="10" y1="11" y2="17">
+                      </line>
+                      <line x1="14" x2="14" y1="11" y2="17">
+                      </line>
+                    </svg>
+                    <span class="list-row__body">
+                      <span class="list-row__name">
+                        golden.waste.residual
+                      </span>
+                      <span class="list-row__meta">
+                        Di, 09.06. · in 3 Monaten
+                      </span>
+                    </span>
+                  </div>
+                  <div class="row-actions">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.waste.residual, 09.06." class="row-action" popovertarget="waste-occ-menu-11-2026-06-09" type="button">
+                      <svg aria-hidden="true" class="lucide lucide-more-horizontal" data-lucide="more-horizontal" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                        <circle cx="12" cy="12" r="1">
+                        </circle>
+                        <circle cx="19" cy="12" r="1">
+                        </circle>
+                        <circle cx="5" cy="12" r="1">
+                        </circle>
+                      </svg>
+                    </button>
+                    <div class="popover-menu" id="waste-occ-menu-11-2026-06-09" popover role="menu">
+                      <button class="popover-menu__item" data-action="move-occurrence" role="menuitem" type="button">
+                        <svg aria-hidden="true" class="lucide lucide-calendar-clock" data-lucide="calendar-clock" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                          <path d="M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5">
+                          </path>
+                          <path d="M16 2v4">
+                          </path>
+                          <path d="M8 2v4">
+                          </path>
+                          <path d="M3 10h5">
+                          </path>
+                          <path d="M17.5 17.5 16 16.3V14">
+                          </path>
+                          <circle cx="16" cy="16" r="6">
+                          </circle>
+                        </svg>
+                        Verschieben
+                      </button>
+                      <button class="popover-menu__item" data-action="skip-occurrence" role="menuitem" type="button">
+                        <svg aria-hidden="true" class="lucide lucide-skip-forward" data-lucide="skip-forward" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                          <polygon points="5 4 15 12 5 20 5 4">
+                          </polygon>
+                          <line x1="19" x2="19" y1="5" y2="19">
+                          </line>
+                        </svg>
+                        Ausfallen lassen
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+        <div class="page-columns__rail">
+          <section class="page-measure page-section page-section--list waste-types-section">
+            <h2 class="u-section-title waste-section-title">
+              Abfallarten &amp; Termine
+            </h2>
+            <div id="waste-types-list">
+              <div class="waste-type-card waste-type-card--archived" data-type-id="8">
+                <div class="list-row waste-row waste-type-row">
+                  <div class="list-row__main list-row__main--interactive" data-action="edit-type" data-id="8" role="button" tabindex="0">
+                    <svg aria-hidden="true" class="lucide lucide-trash-2" data-lucide="trash-2" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" style="color:#6B7280" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                      <path d="M3 6h18">
+                      </path>
+                      <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6">
+                      </path>
+                      <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2">
+                      </path>
+                      <line x1="10" x2="10" y1="11" y2="17">
+                      </line>
+                      <line x1="14" x2="14" y1="11" y2="17">
+                      </line>
+                    </svg>
+                    <span class="list-row__body">
+                      <span class="list-row__name">
+                        goldkiwi bin 0
+                        <span class="waste-badge">
+                          Archiviert
+                        </span>
+                      </span>
+                    </span>
+                  </div>
+                  <div class="row-actions">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für goldkiwi bin 0" class="row-action" popovertarget="waste-type-menu-8" type="button">
+                      <svg aria-hidden="true" class="lucide lucide-more-horizontal" data-lucide="more-horizontal" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                        <circle cx="12" cy="12" r="1">
+                        </circle>
+                        <circle cx="19" cy="12" r="1">
+                        </circle>
+                        <circle cx="5" cy="12" r="1">
+                        </circle>
+                      </svg>
+                    </button>
+                    <div class="popover-menu" id="waste-type-menu-8" popover role="menu">
+                      <button class="popover-menu__item" data-action="move-type-down" data-id="8" role="menuitem" type="button">
+                        <svg aria-hidden="true" class="lucide lucide-chevron-down" data-lucide="chevron-down" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                          <path d="m6 9 6 6 6-6">
+                          </path>
+                        </svg>
+                        Nach unten verschieben
+                      </button>
+                      <button class="popover-menu__item" data-action="add-schedule" data-type-id="8" role="menuitem" type="button">
+                        <svg aria-hidden="true" class="lucide lucide-plus" data-lucide="plus" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                          <path d="M5 12h14">
+                          </path>
+                          <path d="M12 5v14">
+                          </path>
+                        </svg>
+                        Termin hinzufügen
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <div class="waste-schedule-list">
+                  <p class="waste-schedule-list__empty">
+                    Noch kein Termin für diese Abfallart.
+                  </p>
+                </div>
+              </div>
+              <div class="waste-type-card" data-type-id="1">
+                <div class="list-row waste-row waste-type-row">
+                  <div class="list-row__main list-row__main--interactive" data-action="edit-type" data-id="1" role="button" tabindex="0">
+                    <svg aria-hidden="true" class="lucide lucide-trash-2" data-lucide="trash-2" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" style="color:#6B7280" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                      <path d="M3 6h18">
+                      </path>
+                      <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6">
+                      </path>
+                      <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2">
+                      </path>
+                      <line x1="10" x2="10" y1="11" y2="17">
+                      </line>
+                      <line x1="14" x2="14" y1="11" y2="17">
+                      </line>
+                    </svg>
+                    <span class="list-row__body">
+                      <span class="list-row__name">
+                        goldkiwi bin a
+                      </span>
+                    </span>
+                  </div>
+                  <div class="row-actions">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für goldkiwi bin a" class="row-action" popovertarget="waste-type-menu-1" type="button">
+                      <svg aria-hidden="true" class="lucide lucide-more-horizontal" data-lucide="more-horizontal" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                        <circle cx="12" cy="12" r="1">
+                        </circle>
+                        <circle cx="19" cy="12" r="1">
+                        </circle>
+                        <circle cx="5" cy="12" r="1">
+                        </circle>
+                      </svg>
+                    </button>
+                    <div class="popover-menu" id="waste-type-menu-1" popover role="menu">
+                      <button class="popover-menu__item" data-action="move-type-up" data-id="1" role="menuitem" type="button">
+                        <svg aria-hidden="true" class="lucide lucide-chevron-up" data-lucide="chevron-up" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                          <path d="m18 15-6-6-6 6">
+                          </path>
+                        </svg>
+                        Nach oben verschieben
+                      </button>
+                      <button class="popover-menu__item" data-action="move-type-down" data-id="1" role="menuitem" type="button">
+                        <svg aria-hidden="true" class="lucide lucide-chevron-down" data-lucide="chevron-down" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                          <path d="m6 9 6 6 6-6">
+                          </path>
+                        </svg>
+                        Nach unten verschieben
+                      </button>
+                      <button class="popover-menu__item" data-action="add-schedule" data-type-id="1" role="menuitem" type="button">
+                        <svg aria-hidden="true" class="lucide lucide-plus" data-lucide="plus" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                          <path d="M5 12h14">
+                          </path>
+                          <path d="M12 5v14">
+                          </path>
+                        </svg>
+                        Termin hinzufügen
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <div class="waste-schedule-list">
+                  <p class="waste-schedule-list__empty">
+                    Nächste Abholung: Heute
+                  </p>
+                </div>
+              </div>
+              <div class="waste-type-card" data-type-id="11">
+                <div class="list-row waste-row waste-type-row">
+                  <div class="list-row__main list-row__main--interactive" data-action="edit-type" data-id="11" role="button" tabindex="0">
+                    <svg aria-hidden="true" class="lucide lucide-trash-2" data-lucide="trash-2" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" style="color:#6B7280" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                      <path d="M3 6h18">
+                      </path>
+                      <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6">
+                      </path>
+                      <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2">
+                      </path>
+                      <line x1="10" x2="10" y1="11" y2="17">
+                      </line>
+                      <line x1="14" x2="14" y1="11" y2="17">
+                      </line>
+                    </svg>
+                    <span class="list-row__body">
+                      <span class="list-row__name">
+                        golden.waste.residual
+                      </span>
+                    </span>
+                  </div>
+                  <div class="row-actions">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.waste.residual" class="row-action" popovertarget="waste-type-menu-11" type="button">
+                      <svg aria-hidden="true" class="lucide lucide-more-horizontal" data-lucide="more-horizontal" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                        <circle cx="12" cy="12" r="1">
+                        </circle>
+                        <circle cx="19" cy="12" r="1">
+                        </circle>
+                        <circle cx="5" cy="12" r="1">
+                        </circle>
+                      </svg>
+                    </button>
+                    <div class="popover-menu" id="waste-type-menu-11" popover role="menu">
+                      <button class="popover-menu__item" data-action="move-type-up" data-id="11" role="menuitem" type="button">
+                        <svg aria-hidden="true" class="lucide lucide-chevron-up" data-lucide="chevron-up" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                          <path d="m18 15-6-6-6 6">
+                          </path>
+                        </svg>
+                        Nach oben verschieben
+                      </button>
+                      <button class="popover-menu__item" data-action="move-type-down" data-id="11" role="menuitem" type="button">
+                        <svg aria-hidden="true" class="lucide lucide-chevron-down" data-lucide="chevron-down" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                          <path d="m6 9 6 6 6-6">
+                          </path>
+                        </svg>
+                        Nach unten verschieben
+                      </button>
+                      <button class="popover-menu__item" data-action="add-schedule" data-type-id="11" role="menuitem" type="button">
+                        <svg aria-hidden="true" class="lucide lucide-plus" data-lucide="plus" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                          <path d="M5 12h14">
+                          </path>
+                          <path d="M12 5v14">
+                          </path>
+                        </svg>
+                        Termin hinzufügen
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <div class="waste-schedule-list">
+                  <div class="list-row waste-row waste-schedule-row" data-id="1">
+                    <div aria-label="golden.waste.residual, Alle 2 Wochen (Di) bearbeiten" class="list-row__main list-row__main--interactive" data-action="edit-schedule" data-id="1" role="button" tabindex="0">
+                      <svg aria-hidden="true" class="lucide lucide-repeat" data-lucide="repeat" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                        <path d="m17 2 4 4-4 4">
+                        </path>
+                        <path d="M3 11v-1a4 4 0 0 1 4-4h14">
+                        </path>
+                        <path d="m7 22-4-4 4-4">
+                        </path>
+                        <path d="M21 13v1a4 4 0 0 1-4 4H3">
+                        </path>
+                      </svg>
+                      <span class="list-row__body">
+                        <span class="list-row__name">
+                          Alle 2 Wochen (Di)
+                        </span>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="waste-type-card" data-type-id="12">
+                <div class="list-row waste-row waste-type-row">
+                  <div class="list-row__main list-row__main--interactive" data-action="edit-type" data-id="12" role="button" tabindex="0">
+                    <svg aria-hidden="true" class="lucide lucide-newspaper" data-lucide="newspaper" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" style="color:#3B82F6" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                      <path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2">
+                      </path>
+                      <path d="M18 14h-8">
+                      </path>
+                      <path d="M15 18h-5">
+                      </path>
+                      <path d="M10 6h8v4h-8V6Z">
+                      </path>
+                    </svg>
+                    <span class="list-row__body">
+                      <span class="list-row__name">
+                        golden.waste.paper
+                      </span>
+                    </span>
+                  </div>
+                  <div class="row-actions">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.waste.paper" class="row-action" popovertarget="waste-type-menu-12" type="button">
+                      <svg aria-hidden="true" class="lucide lucide-more-horizontal" data-lucide="more-horizontal" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                        <circle cx="12" cy="12" r="1">
+                        </circle>
+                        <circle cx="19" cy="12" r="1">
+                        </circle>
+                        <circle cx="5" cy="12" r="1">
+                        </circle>
+                      </svg>
+                    </button>
+                    <div class="popover-menu" id="waste-type-menu-12" popover role="menu">
+                      <button class="popover-menu__item" data-action="move-type-up" data-id="12" role="menuitem" type="button">
+                        <svg aria-hidden="true" class="lucide lucide-chevron-up" data-lucide="chevron-up" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                          <path d="m18 15-6-6-6 6">
+                          </path>
+                        </svg>
+                        Nach oben verschieben
+                      </button>
+                      <button class="popover-menu__item" data-action="move-type-down" data-id="12" role="menuitem" type="button">
+                        <svg aria-hidden="true" class="lucide lucide-chevron-down" data-lucide="chevron-down" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                          <path d="m6 9 6 6 6-6">
+                          </path>
+                        </svg>
+                        Nach unten verschieben
+                      </button>
+                      <button class="popover-menu__item" data-action="add-schedule" data-type-id="12" role="menuitem" type="button">
+                        <svg aria-hidden="true" class="lucide lucide-plus" data-lucide="plus" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                          <path d="M5 12h14">
+                          </path>
+                          <path d="M12 5v14">
+                          </path>
+                        </svg>
+                        Termin hinzufügen
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <div class="waste-schedule-list">
+                  <div class="list-row waste-row waste-schedule-row" data-id="2">
+                    <div aria-label="golden.waste.paper, Monatlich, Tag 20 bearbeiten" class="list-row__main list-row__main--interactive" data-action="edit-schedule" data-id="2" role="button" tabindex="0">
+                      <svg aria-hidden="true" class="lucide lucide-repeat" data-lucide="repeat" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                        <path d="m17 2 4 4-4 4">
+                        </path>
+                        <path d="M3 11v-1a4 4 0 0 1 4-4h14">
+                        </path>
+                        <path d="m7 22-4-4 4-4">
+                        </path>
+                        <path d="M21 13v1a4 4 0 0 1-4 4H3">
+                        </path>
+                      </svg>
+                      <span class="list-row__body">
+                        <span class="list-row__name">
+                          Monatlich, Tag 20
+                        </span>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="waste-type-card" data-type-id="13">
+                <div class="list-row waste-row waste-type-row">
+                  <div class="list-row__main list-row__main--interactive" data-action="edit-type" data-id="13" role="button" tabindex="0">
+                    <svg aria-hidden="true" class="lucide lucide-leaf" data-lucide="leaf" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" style="color:#8B5A2B" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                      <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z">
+                      </path>
+                      <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12">
+                      </path>
+                    </svg>
+                    <span class="list-row__body">
+                      <span class="list-row__name">
+                        golden.waste.organic
+                      </span>
+                    </span>
+                  </div>
+                  <div class="row-actions">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.waste.organic" class="row-action" popovertarget="waste-type-menu-13" type="button">
+                      <svg aria-hidden="true" class="lucide lucide-more-horizontal" data-lucide="more-horizontal" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                        <circle cx="12" cy="12" r="1">
+                        </circle>
+                        <circle cx="19" cy="12" r="1">
+                        </circle>
+                        <circle cx="5" cy="12" r="1">
+                        </circle>
+                      </svg>
+                    </button>
+                    <div class="popover-menu" id="waste-type-menu-13" popover role="menu">
+                      <button class="popover-menu__item" data-action="move-type-up" data-id="13" role="menuitem" type="button">
+                        <svg aria-hidden="true" class="lucide lucide-chevron-up" data-lucide="chevron-up" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                          <path d="m18 15-6-6-6 6">
+                          </path>
+                        </svg>
+                        Nach oben verschieben
+                      </button>
+                      <button class="popover-menu__item" data-action="move-type-down" data-id="13" role="menuitem" type="button">
+                        <svg aria-hidden="true" class="lucide lucide-chevron-down" data-lucide="chevron-down" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                          <path d="m6 9 6 6 6-6">
+                          </path>
+                        </svg>
+                        Nach unten verschieben
+                      </button>
+                      <button class="popover-menu__item" data-action="add-schedule" data-type-id="13" role="menuitem" type="button">
+                        <svg aria-hidden="true" class="lucide lucide-plus" data-lucide="plus" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                          <path d="M5 12h14">
+                          </path>
+                          <path d="M12 5v14">
+                          </path>
+                        </svg>
+                        Termin hinzufügen
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <div class="waste-schedule-list">
+                  <div class="list-row waste-row waste-schedule-row" data-id="3">
+                    <div aria-label="golden.waste.organic, Monatlich, Letzter Fr bearbeiten" class="list-row__main list-row__main--interactive" data-action="edit-schedule" data-id="3" role="button" tabindex="0">
+                      <svg aria-hidden="true" class="lucide lucide-repeat" data-lucide="repeat" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                        <path d="m17 2 4 4-4 4">
+                        </path>
+                        <path d="M3 11v-1a4 4 0 0 1 4-4h14">
+                        </path>
+                        <path d="m7 22-4-4 4-4">
+                        </path>
+                        <path d="M21 13v1a4 4 0 0 1-4 4H3">
+                        </path>
+                      </svg>
+                      <span class="list-row__body">
+                        <span class="list-row__name">
+                          Monatlich, Letzter Fr
+                        </span>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="waste-type-card" data-type-id="14">
+                <div class="list-row waste-row waste-type-row">
+                  <div class="list-row__main list-row__main--interactive" data-action="edit-type" data-id="14" role="button" tabindex="0">
+                    <svg aria-hidden="true" class="lucide lucide-wine" data-lucide="wine" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" style="color:#10B981" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                      <path d="M8 22h8">
+                      </path>
+                      <path d="M7 10h10">
+                      </path>
+                      <path d="M12 15v7">
+                      </path>
+                      <path d="M12 15a5 5 0 0 0 5-5c0-2-.5-4-2-8H9c-1.5 4-2 6-2 8a5 5 0 0 0 5 5Z">
+                      </path>
+                    </svg>
+                    <span class="list-row__body">
+                      <span class="list-row__name">
+                        golden.waste.glass
+                      </span>
+                    </span>
+                  </div>
+                  <div class="row-actions">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.waste.glass" class="row-action" popovertarget="waste-type-menu-14" type="button">
+                      <svg aria-hidden="true" class="lucide lucide-more-horizontal" data-lucide="more-horizontal" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                        <circle cx="12" cy="12" r="1">
+                        </circle>
+                        <circle cx="19" cy="12" r="1">
+                        </circle>
+                        <circle cx="5" cy="12" r="1">
+                        </circle>
+                      </svg>
+                    </button>
+                    <div class="popover-menu" id="waste-type-menu-14" popover role="menu">
+                      <button class="popover-menu__item" data-action="move-type-up" data-id="14" role="menuitem" type="button">
+                        <svg aria-hidden="true" class="lucide lucide-chevron-up" data-lucide="chevron-up" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                          <path d="m18 15-6-6-6 6">
+                          </path>
+                        </svg>
+                        Nach oben verschieben
+                      </button>
+                      <button class="popover-menu__item" data-action="move-type-down" data-id="14" role="menuitem" type="button">
+                        <svg aria-hidden="true" class="lucide lucide-chevron-down" data-lucide="chevron-down" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                          <path d="m6 9 6 6 6-6">
+                          </path>
+                        </svg>
+                        Nach unten verschieben
+                      </button>
+                      <button class="popover-menu__item" data-action="add-schedule" data-type-id="14" role="menuitem" type="button">
+                        <svg aria-hidden="true" class="lucide lucide-plus" data-lucide="plus" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                          <path d="M5 12h14">
+                          </path>
+                          <path d="M12 5v14">
+                          </path>
+                        </svg>
+                        Termin hinzufügen
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <div class="waste-schedule-list">
+                  <p class="waste-schedule-list__empty">
+                    Nächste Abholung: Di, 05.05. · in 8 Wochen
+                  </p>
+                </div>
+              </div>
+              <div class="waste-type-card" data-type-id="15">
+                <div class="list-row waste-row waste-type-row">
+                  <div class="list-row__main list-row__main--interactive" data-action="edit-type" data-id="15" role="button" tabindex="0">
+                    <svg aria-hidden="true" class="lucide lucide-package" data-lucide="package" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" style="color:#EAB308" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                      <path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z">
+                      </path>
+                      <path d="M12 22V12">
+                      </path>
+                      <path d="m3.3 7 7.703 4.734a2 2 0 0 0 1.994 0L20.7 7">
+                      </path>
+                      <path d="m7.5 4.27 9 5.15">
+                      </path>
+                    </svg>
+                    <span class="list-row__body">
+                      <span class="list-row__name">
+                        golden.waste.packaging
+                      </span>
+                    </span>
+                  </div>
+                  <div class="row-actions">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.waste.packaging" class="row-action" popovertarget="waste-type-menu-15" type="button">
+                      <svg aria-hidden="true" class="lucide lucide-more-horizontal" data-lucide="more-horizontal" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                        <circle cx="12" cy="12" r="1">
+                        </circle>
+                        <circle cx="19" cy="12" r="1">
+                        </circle>
+                        <circle cx="5" cy="12" r="1">
+                        </circle>
+                      </svg>
+                    </button>
+                    <div class="popover-menu" id="waste-type-menu-15" popover role="menu">
+                      <button class="popover-menu__item" data-action="move-type-up" data-id="15" role="menuitem" type="button">
+                        <svg aria-hidden="true" class="lucide lucide-chevron-up" data-lucide="chevron-up" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                          <path d="m18 15-6-6-6 6">
+                          </path>
+                        </svg>
+                        Nach oben verschieben
+                      </button>
+                      <button class="popover-menu__item" data-action="move-type-down" data-id="15" role="menuitem" type="button">
+                        <svg aria-hidden="true" class="lucide lucide-chevron-down" data-lucide="chevron-down" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                          <path d="m6 9 6 6 6-6">
+                          </path>
+                        </svg>
+                        Nach unten verschieben
+                      </button>
+                      <button class="popover-menu__item" data-action="add-schedule" data-type-id="15" role="menuitem" type="button">
+                        <svg aria-hidden="true" class="lucide lucide-plus" data-lucide="plus" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                          <path d="M5 12h14">
+                          </path>
+                          <path d="M12 5v14">
+                          </path>
+                        </svg>
+                        Termin hinzufügen
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <div class="waste-schedule-list">
+                  <p class="waste-schedule-list__empty">
+                    Nächste Abholung: Do, 16.04. · in 5 Wochen
+                  </p>
+                </div>
+              </div>
+              <div class="waste-type-card waste-type-card--archived" data-type-id="17">
+                <div class="list-row waste-row waste-type-row">
+                  <div class="list-row__main list-row__main--interactive" data-action="edit-type" data-id="17" role="button" tabindex="0">
+                    <svg aria-hidden="true" class="lucide lucide-trash" data-lucide="trash" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" style="color:#EF4444" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                      <path d="M3 6h18">
+                      </path>
+                      <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6">
+                      </path>
+                      <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2">
+                      </path>
+                    </svg>
+                    <span class="list-row__body">
+                      <span class="list-row__name">
+                        golden.waste.old
+                        <span class="waste-badge">
+                          Archiviert
+                        </span>
+                      </span>
+                    </span>
+                  </div>
+                  <div class="row-actions">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.waste.old" class="row-action" popovertarget="waste-type-menu-17" type="button">
+                      <svg aria-hidden="true" class="lucide lucide-more-horizontal" data-lucide="more-horizontal" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                        <circle cx="12" cy="12" r="1">
+                        </circle>
+                        <circle cx="19" cy="12" r="1">
+                        </circle>
+                        <circle cx="5" cy="12" r="1">
+                        </circle>
+                      </svg>
+                    </button>
+                    <div class="popover-menu" id="waste-type-menu-17" popover role="menu">
+                      <button class="popover-menu__item" data-action="move-type-up" data-id="17" role="menuitem" type="button">
+                        <svg aria-hidden="true" class="lucide lucide-chevron-up" data-lucide="chevron-up" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                          <path d="m18 15-6-6-6 6">
+                          </path>
+                        </svg>
+                        Nach oben verschieben
+                      </button>
+                      <button class="popover-menu__item" data-action="add-schedule" data-type-id="17" role="menuitem" type="button">
+                        <svg aria-hidden="true" class="lucide lucide-plus" data-lucide="plus" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                          <path d="M5 12h14">
+                          </path>
+                          <path d="M12 5v14">
+                          </path>
+                        </svg>
+                        Termin hinzufügen
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <div class="waste-schedule-list">
+                  <p class="waste-schedule-list__empty">
+                    Noch kein Termin für diese Abfallart.
+                  </p>
+                </div>
+              </div>
+              <div class="waste-type-card waste-type-card--unscheduled">
+                <div class="waste-unscheduled">
+                  <div class="waste-unscheduled__text">
+                    <span class="waste-unscheduled__label">
+                      Ohne Termin
+                    </span>
+                    <span class="waste-unscheduled__names">
+                      <button aria-label="goldkiwi bin z bearbeiten" class="waste-unscheduled__name" data-action="edit-type" data-id="9" type="button">
+                        <svg aria-hidden="true" class="lucide lucide-trash-2" data-lucide="trash-2" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" style="color:#6B7280" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                          <path d="M3 6h18">
+                          </path>
+                          <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6">
+                          </path>
+                          <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2">
+                          </path>
+                          <line x1="10" x2="10" y1="11" y2="17">
+                          </line>
+                          <line x1="14" x2="14" y1="11" y2="17">
+                          </line>
+                        </svg>
+                        <span>
+                          goldkiwi bin z
+                        </span>
+                      </button>
+                      <button aria-label="goldkiwi bin b bearbeiten" class="waste-unscheduled__name" data-action="edit-type" data-id="2" type="button">
+                        <svg aria-hidden="true" class="lucide lucide-trash-2" data-lucide="trash-2" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" style="color:#6B7280" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                          <path d="M3 6h18">
+                          </path>
+                          <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6">
+                          </path>
+                          <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2">
+                          </path>
+                          <line x1="10" x2="10" y1="11" y2="17">
+                          </line>
+                          <line x1="14" x2="14" y1="11" y2="17">
+                          </line>
+                        </svg>
+                        <span>
+                          goldkiwi bin b
+                        </span>
+                      </button>
+                      <button aria-label="goldkiwi bin c bearbeiten" class="waste-unscheduled__name" data-action="edit-type" data-id="3" type="button">
+                        <svg aria-hidden="true" class="lucide lucide-trash-2" data-lucide="trash-2" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" style="color:#6B7280" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                          <path d="M3 6h18">
+                          </path>
+                          <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6">
+                          </path>
+                          <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2">
+                          </path>
+                          <line x1="10" x2="10" y1="11" y2="17">
+                          </line>
+                          <line x1="14" x2="14" y1="11" y2="17">
+                          </line>
+                        </svg>
+                        <span>
+                          goldkiwi bin c
+                        </span>
+                      </button>
+                      <button aria-label="goldkiwi bin d bearbeiten" class="waste-unscheduled__name" data-action="edit-type" data-id="4" type="button">
+                        <svg aria-hidden="true" class="lucide lucide-trash-2" data-lucide="trash-2" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" style="color:#6B7280" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                          <path d="M3 6h18">
+                          </path>
+                          <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6">
+                          </path>
+                          <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2">
+                          </path>
+                          <line x1="10" x2="10" y1="11" y2="17">
+                          </line>
+                          <line x1="14" x2="14" y1="11" y2="17">
+                          </line>
+                        </svg>
+                        <span>
+                          goldkiwi bin d
+                        </span>
+                      </button>
+                      <button aria-label="goldkiwi bin e bearbeiten" class="waste-unscheduled__name" data-action="edit-type" data-id="5" type="button">
+                        <svg aria-hidden="true" class="lucide lucide-trash-2" data-lucide="trash-2" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" style="color:#6B7280" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                          <path d="M3 6h18">
+                          </path>
+                          <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6">
+                          </path>
+                          <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2">
+                          </path>
+                          <line x1="10" x2="10" y1="11" y2="17">
+                          </line>
+                          <line x1="14" x2="14" y1="11" y2="17">
+                          </line>
+                        </svg>
+                        <span>
+                          goldkiwi bin e
+                        </span>
+                      </button>
+                      <button aria-label="goldkiwi bin f bearbeiten" class="waste-unscheduled__name" data-action="edit-type" data-id="6" type="button">
+                        <svg aria-hidden="true" class="lucide lucide-trash-2" data-lucide="trash-2" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" style="color:#6B7280" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                          <path d="M3 6h18">
+                          </path>
+                          <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6">
+                          </path>
+                          <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2">
+                          </path>
+                          <line x1="10" x2="10" y1="11" y2="17">
+                          </line>
+                          <line x1="14" x2="14" y1="11" y2="17">
+                          </line>
+                        </svg>
+                        <span>
+                          goldkiwi bin f
+                        </span>
+                      </button>
+                      <button aria-label="goldkiwi bin g bearbeiten" class="waste-unscheduled__name" data-action="edit-type" data-id="7" type="button">
+                        <svg aria-hidden="true" class="lucide lucide-trash-2" data-lucide="trash-2" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" style="color:#6B7280" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                          <path d="M3 6h18">
+                          </path>
+                          <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6">
+                          </path>
+                          <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2">
+                          </path>
+                          <line x1="10" x2="10" y1="11" y2="17">
+                          </line>
+                          <line x1="14" x2="14" y1="11" y2="17">
+                          </line>
+                        </svg>
+                        <span>
+                          goldkiwi bin g
+                        </span>
+                      </button>
+                      <button aria-label="goldkiwi bin 1 bearbeiten" class="waste-unscheduled__name" data-action="edit-type" data-id="10" type="button">
+                        <svg aria-hidden="true" class="lucide lucide-trash-2" data-lucide="trash-2" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" style="color:#6B7280" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                          <path d="M3 6h18">
+                          </path>
+                          <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6">
+                          </path>
+                          <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2">
+                          </path>
+                          <line x1="10" x2="10" y1="11" y2="17">
+                          </line>
+                          <line x1="14" x2="14" y1="11" y2="17">
+                          </line>
+                        </svg>
+                        <span>
+                          goldkiwi bin 1
+                        </span>
+                      </button>
+                      <button aria-label="golden.waste.bulky bearbeiten" class="waste-unscheduled__name" data-action="edit-type" data-id="16" type="button">
+                        <svg aria-hidden="true" class="lucide lucide-sofa" data-lucide="sofa" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" style="color:#A855F7" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                          <path d="M20 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v3">
+                          </path>
+                          <path d="M2 16a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5a2 2 0 0 0-4 0v1.5a.5.5 0 0 1-.5.5h-11a.5.5 0 0 1-.5-.5V11a2 2 0 0 0-4 0z">
+                          </path>
+                          <path d="M4 18v2">
+                          </path>
+                          <path d="M20 18v2">
+                          </path>
+                          <path d="M12 4v9">
+                          </path>
+                        </svg>
+                        <span>
+                          golden.waste.bulky
+                        </span>
+                      </button>
+                    </span>
+                  </div>
+                  <button class="btn btn--secondary btn--sm" data-action="add-schedule" type="button">
+                    <svg aria-hidden="true" class="lucide lucide-plus" data-lucide="plus" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                      <path d="M5 12h14">
+                      </path>
+                      <path d="M12 5v14">
+                      </path>
+                    </svg>
+                    Termin hinzufügen
+                  </button>
+                </div>
+              </div>
+              <div aria-label="Mit einer Vorlage starten" class="waste-type-presets-more" role="group">
+                <button class="btn btn--secondary btn--sm waste-onboarding__preset" data-action="create-preset-type" data-preset="general" style="--waste-type-color: #78808C;" type="button">
+                  <svg aria-hidden="true" class="icon-md lucide lucide-trash-2" data-lucide="trash-2" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M3 6h18">
+                    </path>
+                    <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6">
+                    </path>
+                    <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2">
+                    </path>
+                    <line x1="10" x2="10" y1="11" y2="17">
+                    </line>
+                    <line x1="14" x2="14" y1="11" y2="17">
+                    </line>
+                  </svg>
+                  <span>
+                    Restmüll
+                  </span>
+                </button>
+                <button class="btn btn--secondary btn--sm waste-onboarding__preset" data-action="create-preset-type" data-preset="recycling" style="--waste-type-color: #3B82F6;" type="button">
+                  <svg aria-hidden="true" class="icon-md lucide lucide-recycle" data-lucide="recycle" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M7 19H4.815a1.83 1.83 0 0 1-1.57-.881 1.785 1.785 0 0 1-.004-1.784L7.196 9.5">
+                    </path>
+                    <path d="M11 19h8.203a1.83 1.83 0 0 0 1.556-.89 1.784 1.784 0 0 0 0-1.775l-1.226-2.12">
+                    </path>
+                    <path d="m14 16-3 3 3 3">
+                    </path>
+                    <path d="M8.293 13.596 7.196 9.5 3.1 10.598">
+                    </path>
+                    <path d="m9.344 5.811 1.093-1.892A1.83 1.83 0 0 1 11.985 3a1.784 1.784 0 0 1 1.546.888l3.943 6.843">
+                    </path>
+                    <path d="m13.378 9.633 4.096 1.098 1.097-4.096">
+                    </path>
+                  </svg>
+                  <span>
+                    Wertstoff
+                  </span>
+                </button>
+                <button class="btn btn--secondary btn--sm waste-onboarding__preset" data-action="create-preset-type" data-preset="organic" style="--waste-type-color: #16A34A;" type="button">
+                  <svg aria-hidden="true" class="icon-md lucide lucide-leaf" data-lucide="leaf" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z">
+                    </path>
+                    <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12">
+                    </path>
+                  </svg>
+                  <span>
+                    Bioabfall
+                  </span>
+                </button>
+                <button class="btn btn--secondary btn--sm waste-onboarding__preset" data-action="create-preset-type" data-preset="paper" style="--waste-type-color: #D97706;" type="button">
+                  <svg aria-hidden="true" class="icon-md lucide lucide-newspaper" data-lucide="newspaper" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2">
+                    </path>
+                    <path d="M18 14h-8">
+                    </path>
+                    <path d="M15 18h-5">
+                    </path>
+                    <path d="M10 6h8v4h-8V6Z">
+                    </path>
+                  </svg>
+                  <span>
+                    Papier
+                  </span>
+                </button>
+                <button class="btn btn--secondary btn--sm waste-onboarding__preset" data-action="create-preset-type" data-preset="glass" style="--waste-type-color: #059669;" type="button">
+                  <svg aria-hidden="true" class="icon-md lucide lucide-wine" data-lucide="wine" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M8 22h8">
+                    </path>
+                    <path d="M7 10h10">
+                    </path>
+                    <path d="M12 15v7">
+                    </path>
+                    <path d="M12 15a5 5 0 0 0 5-5c0-2-.5-4-2-8H9c-1.5 4-2 6-2 8a5 5 0 0 0 5 5Z">
+                    </path>
+                  </svg>
+                  <span>
+                    Glas
+                  </span>
+                </button>
+                <button class="btn btn--secondary btn--sm waste-onboarding__preset" data-action="create-preset-type" data-preset="bulky" style="--waste-type-color: #D946EF;" type="button">
+                  <svg aria-hidden="true" class="icon-md lucide lucide-armchair" data-lucide="armchair" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M19 9V6a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v3">
+                    </path>
+                    <path d="M3 16a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5a2 2 0 0 0-4 0v1.5a.5.5 0 0 1-.5.5h-9a.5.5 0 0 1-.5-.5V11a2 2 0 0 0-4 0z">
+                    </path>
+                    <path d="M5 18v2">
+                    </path>
+                    <path d="M19 18v2">
+                    </path>
+                  </svg>
+                  <span>
+                    Sperrmüll
+                  </span>
+                </button>
+              </div>
+            </div>
+          </section>
+          <section class="page-measure page-section page-section--list waste-sources-section">
+            <h2 class="u-section-title waste-section-title">
+              Importquellen
+            </h2>
+            <div class="row-carrier" id="waste-sources-list">
+              <div class="list-row waste-row waste-source-row" data-source-id="1">
+                <div class="list-row__main list-row__main--interactive" data-action="open-source" data-id="1" role="button" tabindex="0">
+                  <svg aria-hidden="true" class="lucide lucide-file-text" data-lucide="file-text" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z">
+                    </path>
+                    <path d="M14 2v4a2 2 0 0 0 2 2h4">
+                    </path>
+                    <path d="M10 9H8">
+                    </path>
+                    <path d="M16 13H8">
+                    </path>
+                    <path d="M16 17H8">
+                    </path>
+                  </svg>
+                  <span class="list-row__body">
+                    <span class="list-row__name">
+                      golden.waste.source.file
+                    </span>
+                    <span class="list-row__meta">
+                      01.04. - 31.12.
+                    </span>
+                  </span>
+                </div>
+                <div class="row-actions">
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.waste.source.file" class="row-action" popovertarget="waste-source-menu-1" type="button">
+                    <svg aria-hidden="true" class="lucide lucide-more-horizontal" data-lucide="more-horizontal" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                      <circle cx="12" cy="12" r="1">
+                      </circle>
+                      <circle cx="19" cy="12" r="1">
+                      </circle>
+                      <circle cx="5" cy="12" r="1">
+                      </circle>
+                    </svg>
+                  </button>
+                  <div class="popover-menu" id="waste-source-menu-1" popover role="menu">
+                    <button class="popover-menu__item" data-action="reimport-source" data-id="1" role="menuitem" type="button">
+                      <svg aria-hidden="true" class="lucide lucide-refresh-cw" data-lucide="refresh-cw" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8">
+                        </path>
+                        <path d="M21 3v5h-5">
+                        </path>
+                        <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16">
+                        </path>
+                        <path d="M8 16H3v5">
+                        </path>
+                      </svg>
+                      Erneut importieren
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div class="list-row waste-row waste-source-row" data-source-id="2">
+                <div class="list-row__main list-row__main--interactive" data-action="open-source" data-id="2" role="button" tabindex="0">
+                  <svg aria-hidden="true" class="lucide lucide-link" data-lucide="link" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71">
+                    </path>
+                    <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71">
+                    </path>
+                  </svg>
+                  <span class="list-row__body">
+                    <span class="list-row__name">
+                      golden.waste.source.url
+                      <span class="waste-badge waste-badge--error">
+                        Fehler
+                      </span>
+                    </span>
+                    <span class="list-row__meta">
+                      Noch keine Abholungen übernommen
+                    </span>
+                  </span>
+                </div>
+                <div class="row-actions">
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.waste.source.url" class="row-action" popovertarget="waste-source-menu-2" type="button">
+                    <svg aria-hidden="true" class="lucide lucide-more-horizontal" data-lucide="more-horizontal" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                      <circle cx="12" cy="12" r="1">
+                      </circle>
+                      <circle cx="19" cy="12" r="1">
+                      </circle>
+                      <circle cx="5" cy="12" r="1">
+                      </circle>
+                    </svg>
+                  </button>
+                  <div class="popover-menu" id="waste-source-menu-2" popover role="menu">
+                    <button class="popover-menu__item" data-action="refresh-source" data-id="2" role="menuitem" type="button">
+                      <svg aria-hidden="true" class="lucide lucide-refresh-cw" data-lucide="refresh-cw" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8">
+                        </path>
+                        <path d="M21 3v5h-5">
+                        </path>
+                        <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16">
+                        </path>
+                        <path d="M8 16H3v5">
+                        </path>
+                      </svg>
+                      Jetzt prüfen
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+    <button aria-label="Termin hinzufügen" class="page-fab" data-dock-label="Termin" id="waste-fab-new-pickup">
+      <svg aria-hidden="true" class="icon-xl lucide lucide-plus" data-lucide="plus" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+        <path d="M5 12h14">
+        </path>
+        <path d="M12 5v14">
+        </path>
+      </svg>
+    </button>
+  </div>
+</main>
+<dialog aria-labelledby="shared-modal-title" class="modal-overlay" id="shared-modal-overlay" open>
+  <div aria-hidden="true" class="modal-overlay__scrim">
+  </div>
+  <div class="modal-panel">
+    <div class="modal-panel__header">
+      <h2 class="modal-panel__title" id="shared-modal-title" tabindex="-1">
+        Abfallart bearbeiten
+      </h2>
+      <div class="modal-panel__header-actions">
+        <button aria-label="Schließen" class="modal-panel__close" data-action="close-modal">
+          <svg aria-hidden="true" class="icon-md lucide lucide-x" data-lucide="x" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+            <path d="M18 6 6 18">
+            </path>
+            <path d="m6 6 12 12">
+            </path>
+          </svg>
+        </button>
+      </div>
+    </div>
+    <div class="modal-panel__body">
+      <div class="form-group">
+        <label class="form-label" for="wtm-name">
+          Name
+          <span aria-hidden="true" class="required-marker">
+            *
+          </span>
+        </label>
+        <input :value="golden.waste.residual" class="form-input" id="wtm-name" maxlength="100" required type="text">
+      </div>
+      <div class="form-group">
+        <label class="form-label">
+          Symbol
+        </label>
+        <div id="wtm-icon-wrap">
+          <button class="btn btn--secondary waste-icon-picker" data-action="pick-type-icon" type="button">
+            <svg aria-hidden="true" class="lucide lucide-trash-2" data-lucide="trash-2" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+              <path d="M3 6h18">
+              </path>
+              <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6">
+              </path>
+              <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2">
+              </path>
+              <line x1="10" x2="10" y1="11" y2="17">
+              </line>
+              <line x1="14" x2="14" y1="11" y2="17">
+              </line>
+            </svg>
+            <span>
+              Symbol wählen
+            </span>
+          </button>
+          <input name="icon" type="hidden" value="trash-2">
+        </div>
+      </div>
+      <div class="form-group">
+        <span class="form-label" id="wtm-color-label">
+          Farbe
+        </span>
+        <div class="color-picker" data-color-picker>
+          <div aria-labelledby="wtm-color-label" class="color-picker__swatches" role="radiogroup">
+            <button aria-checked="false" aria-label="Grau" class="color-swatch" data-color="#78808C" role="radio" style="--swatch: #78808C;" tabindex="-1" type="button">
+            </button>
+            <button aria-checked="false" aria-label="Blau" class="color-swatch" data-color="#3B82F6" role="radio" style="--swatch: #3B82F6;" tabindex="-1" type="button">
+            </button>
+            <button aria-checked="false" aria-label="Grün" class="color-swatch" data-color="#16A34A" role="radio" style="--swatch: #16A34A;" tabindex="-1" type="button">
+            </button>
+            <button aria-checked="false" aria-label="Ocker" class="color-swatch" data-color="#D97706" role="radio" style="--swatch: #D97706;" tabindex="-1" type="button">
+            </button>
+            <button aria-checked="false" aria-label="Smaragdgrün" class="color-swatch" data-color="#059669" role="radio" style="--swatch: #059669;" tabindex="-1" type="button">
+            </button>
+            <button aria-checked="false" aria-label="Fuchsia" class="color-swatch" data-color="#D946EF" role="radio" style="--swatch: #D946EF;" tabindex="-1" type="button">
+            </button>
+            <button aria-checked="false" aria-label="Rot" class="color-swatch" data-color="#EF4444" role="radio" style="--swatch: #EF4444;" tabindex="-1" type="button">
+            </button>
+            <button aria-checked="false" aria-label="Cyan" class="color-swatch" data-color="#0891B2" role="radio" style="--swatch: #0891B2;" tabindex="-1" type="button">
+            </button>
+            <button aria-checked="false" aria-label="Orange" class="color-swatch" data-color="#EA580C" role="radio" style="--swatch: #EA580C;" tabindex="-1" type="button">
+            </button>
+            <button aria-checked="false" aria-label="Pink" class="color-swatch" data-color="#EC4899" role="radio" style="--swatch: #EC4899;" tabindex="-1" type="button">
+            </button>
+            <button aria-checked="true" aria-label="Eigene Farbe" class="color-swatch color-swatch--active" data-color="#6B7280" data-color-custom role="radio" style="--swatch: #6B7280;" tabindex="0" type="button">
+            </button>
+          </div>
+          <span class="color-picker__custom">
+            <input :value="#6b7280" aria-label="Eigene Farbe wählen" class="color-picker__native" data-dirty-ignore title="Eigene Farbe wählen" type="color">
+            <svg aria-hidden="true" class="icon-sm lucide lucide-plus" data-lucide="plus" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+              <path d="M5 12h14">
+              </path>
+              <path d="M12 5v14">
+              </path>
+            </svg>
+          </span>
+          <input id="wtm-color" type="hidden" value="#6B7280">
+        </div>
+      </div>
+    </div>
+    <div class="modal-panel__footer modal-panel__footer--has-delete modal-panel__footer--one-row modal-panel__footer--plain">
+      <div class="modal-panel__footer-group modal-panel__footer-group--tight">
+        <button aria-label="golden.waste.residual löschen" class="btn btn--danger-outline modal-panel__delete" id="wtm-delete" type="button">
+          <svg aria-hidden="true" class="icon-md lucide lucide-trash-2" data-lucide="trash-2" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+            <path d="M3 6h18">
+            </path>
+            <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6">
+            </path>
+            <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2">
+            </path>
+            <line x1="10" x2="10" y1="11" y2="17">
+            </line>
+            <line x1="14" x2="14" y1="11" y2="17">
+            </line>
+          </svg>
+          <span class="modal-panel__delete-label">
+            Löschen
+          </span>
+        </button>
+        <button aria-label="Archivieren" class="btn btn--icon btn--secondary" id="wtm-archive" type="button">
+          <svg aria-hidden="true" class="icon-md lucide lucide-archive" data-lucide="archive" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+            <rect height="5" rx="1" width="20" x="2" y="3">
+            </rect>
+            <path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8">
+            </path>
+            <path d="M10 12h4">
+            </path>
+          </svg>
+        </button>
+      </div>
+      <div class="modal-panel__footer-group">
+        <button class="btn btn--secondary" id="wtm-cancel" type="button">
+          Abbrechen
+        </button>
+        <button class="btn btn--primary" id="wtm-save" type="button">
+          Speichern
+        </button>
+      </div>
+    </div>
+  </div>
+</dialog>
+<dialog aria-label="Symbol wählen" class="dialog-surface icon-picker" open>
+  <div class="icon-picker__body">
+    <header class="icon-picker__header">
+      <h2 class="icon-picker__title">
+        Symbol wählen
+      </h2>
+    </header>
+    <div class="icon-picker__search">
+      <label class="page-search" for="icon-picker-search">
+        <span class="page-search__label sr-only">
+          Symbol suchen
+        </span>
+        <span class="page-search__control">
+          <svg aria-hidden="true" class="lucide lucide-search page-search__icon" data-lucide="search" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="11" cy="11" r="8">
+            </circle>
+            <path d="m21 21-4.3-4.3">
+            </path>
+          </svg>
+          <input :value autocomplete="off" class="page-search__input" enterkeyhint="search" id="icon-picker-search" placeholder="Auf Englisch suchen, z. B. film" spellcheck="false" type="search">
+          <button aria-label="Suche leeren" class="page-search__clear" data-page-search-clear hidden type="button">
+            <svg aria-hidden="true" class="lucide lucide-x" data-lucide="x" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+              <path d="M18 6 6 18">
+              </path>
+              <path d="m6 6 12 12">
+              </path>
+            </svg>
+          </button>
+        </span>
+      </label>
+    </div>
+    <div aria-label="Symbole" class="icon-picker__results" id="icon-picker-results" role="group">
+      <button aria-label="trash2" aria-pressed="false" class="icon-picker__tile" data-icon="trash2" title="trash2" type="button">
+        <svg aria-hidden="true" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+          <path d="M3 6h18">
+          </path>
+          <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6">
+          </path>
+          <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2">
+          </path>
+          <line x1="10" x2="10" y1="11" y2="17">
+          </line>
+          <line x1="14" x2="14" y1="11" y2="17">
+          </line>
+        </svg>
+      </button>
+      <button aria-label="trash" aria-pressed="false" class="icon-picker__tile" data-icon="trash" title="trash" type="button">
+        <svg aria-hidden="true" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+          <path d="M3 6h18">
+          </path>
+          <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6">
+          </path>
+          <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2">
+          </path>
+        </svg>
+      </button>
+      <button aria-label="container" aria-pressed="false" class="icon-picker__tile" data-icon="container" title="container" type="button">
+        <svg aria-hidden="true" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+          <path d="M22 7.7c0-.6-.4-1.2-.8-1.5l-6.3-3.9a1.72 1.72 0 0 0-1.7 0l-10.3 6c-.5.2-.9.8-.9 1.4v6.6c0 .5.4 1.2.8 1.5l6.3 3.9a1.72 1.72 0 0 0 1.7 0l10.3-6c.5-.3.9-1 .9-1.5Z">
+          </path>
+          <path d="M10 21.9V14L2.1 9.1">
+          </path>
+          <path d="m10 14 11.9-6.9">
+          </path>
+          <path d="M14 19.8v-8.1">
+          </path>
+          <path d="M18 17.5V9.4">
+          </path>
+        </svg>
+      </button>
+      <button aria-label="recycle" aria-pressed="false" class="icon-picker__tile" data-icon="recycle" title="recycle" type="button">
+        <svg aria-hidden="true" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+          <path d="M7 19H4.815a1.83 1.83 0 0 1-1.57-.881 1.785 1.785 0 0 1-.004-1.784L7.196 9.5">
+          </path>
+          <path d="M11 19h8.203a1.83 1.83 0 0 0 1.556-.89 1.784 1.784 0 0 0 0-1.775l-1.226-2.12">
+          </path>
+          <path d="m14 16-3 3 3 3">
+          </path>
+          <path d="M8.293 13.596 7.196 9.5 3.1 10.598">
+          </path>
+          <path d="m9.344 5.811 1.093-1.892A1.83 1.83 0 0 1 11.985 3a1.784 1.784 0 0 1 1.546.888l3.943 6.843">
+          </path>
+          <path d="m13.378 9.633 4.096 1.098 1.097-4.096">
+          </path>
+        </svg>
+      </button>
+      <button aria-label="box" aria-pressed="false" class="icon-picker__tile" data-icon="box" title="box" type="button">
+        <svg aria-hidden="true" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+          <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z">
+          </path>
+          <path d="m3.3 7 8.7 5 8.7-5">
+          </path>
+          <path d="M12 22V12">
+          </path>
+        </svg>
+      </button>
+      <button aria-label="leaf" aria-pressed="false" class="icon-picker__tile" data-icon="leaf" title="leaf" type="button">
+        <svg aria-hidden="true" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+          <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z">
+          </path>
+          <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12">
+          </path>
+        </svg>
+      </button>
+      <button aria-label="sprout" aria-pressed="false" class="icon-picker__tile" data-icon="sprout" title="sprout" type="button">
+        <svg aria-hidden="true" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+          <path d="M7 20h10">
+          </path>
+          <path d="M10 20c5.5-2.5.8-6.4 3-10">
+          </path>
+          <path d="M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.5.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-.5 4.4 0 5.5.8z">
+          </path>
+          <path d="M14.1 6a7 7 0 0 0-1.1 4c1.9-.1 3.3-.6 4.3-1.4 1-1 1.6-2.3 1.7-4.6-2.7.1-4 1-4.9 2z">
+          </path>
+        </svg>
+      </button>
+      <button aria-label="apple" aria-pressed="false" class="icon-picker__tile" data-icon="apple" title="apple" type="button">
+        <svg aria-hidden="true" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+          <path d="M12 20.94c1.5 0 2.75 1.06 4 1.06 3 0 6-8 6-12.22A4.91 4.91 0 0 0 17 5c-2.22 0-4 1.44-5 2-1-.56-2.78-2-5-2a4.9 4.9 0 0 0-5 4.78C2 14 5 22 8 22c1.25 0 2.5-1.06 4-1.06Z">
+          </path>
+          <path d="M10 2c1 .5 2 2 2 5">
+          </path>
+        </svg>
+      </button>
+      <button aria-label="carrot" aria-pressed="false" class="icon-picker__tile" data-icon="carrot" title="carrot" type="button">
+        <svg aria-hidden="true" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+          <path d="M2.27 21.7s9.87-3.5 12.73-6.36a4.5 4.5 0 0 0-6.36-6.37C5.77 11.84 2.27 21.7 2.27 21.7zM8.64 14l-2.05-2.04M15.34 15l-2.46-2.46">
+          </path>
+          <path d="M22 9s-1.33-2-3.5-2C16.86 7 15 9 15 9s1.33 2 3.5 2S22 9 22 9z">
+          </path>
+          <path d="M15 2s-2 1.33-2 3.5S15 9 15 9s2-1.84 2-3.5C17 3.33 15 2 15 2z">
+          </path>
+        </svg>
+      </button>
+      <button aria-label="egg" aria-pressed="false" class="icon-picker__tile" data-icon="egg" title="egg" type="button">
+        <svg aria-hidden="true" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+          <path d="M12 22c6.23-.05 7.87-5.57 7.5-10-.36-4.34-3.95-9.96-7.5-10-3.55.04-7.14 5.66-7.5 10-.37 4.43 1.27 9.95 7.5 10z">
+          </path>
+        </svg>
+      </button>
+      <button aria-label="newspaper" aria-pressed="false" class="icon-picker__tile" data-icon="newspaper" title="newspaper" type="button">
+        <svg aria-hidden="true" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+          <path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2">
+          </path>
+          <path d="M18 14h-8">
+          </path>
+          <path d="M15 18h-5">
+          </path>
+          <path d="M10 6h8v4h-8V6Z">
+          </path>
+        </svg>
+      </button>
+      <button aria-label="archive" aria-pressed="false" class="icon-picker__tile" data-icon="archive" title="archive" type="button">
+        <svg aria-hidden="true" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+          <rect height="5" rx="1" width="20" x="2" y="3">
+          </rect>
+          <path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8">
+          </path>
+          <path d="M10 12h4">
+          </path>
+        </svg>
+      </button>
+      <button aria-label="package" aria-pressed="false" class="icon-picker__tile" data-icon="package" title="package" type="button">
+        <svg aria-hidden="true" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+          <path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z">
+          </path>
+          <path d="M12 22V12">
+          </path>
+          <path d="m3.3 7 7.703 4.734a2 2 0 0 0 1.994 0L20.7 7">
+          </path>
+          <path d="m7.5 4.27 9 5.15">
+          </path>
+        </svg>
+      </button>
+      <button aria-label="boxes" aria-pressed="false" class="icon-picker__tile" data-icon="boxes" title="boxes" type="button">
+        <svg aria-hidden="true" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+          <path d="M2.97 12.92A2 2 0 0 0 2 14.63v3.24a2 2 0 0 0 .97 1.71l3 1.8a2 2 0 0 0 2.06 0L12 19v-5.5l-5-3-4.03 2.42Z">
+          </path>
+          <path d="m7 16.5-4.74-2.85">
+          </path>
+          <path d="m7 16.5 5-3">
+          </path>
+          <path d="M7 16.5v5.17">
+          </path>
+          <path d="M12 13.5V19l3.97 2.38a2 2 0 0 0 2.06 0l3-1.8a2 2 0 0 0 .97-1.71v-3.24a2 2 0 0 0-.97-1.71L17 10.5l-5 3Z">
+          </path>
+          <path d="m17 16.5-5-3">
+          </path>
+          <path d="m17 16.5 4.74-2.85">
+          </path>
+          <path d="M17 16.5v5.17">
+          </path>
+          <path d="M7.97 4.42A2 2 0 0 0 7 6.13v4.37l5 3 5-3V6.13a2 2 0 0 0-.97-1.71l-3-1.8a2 2 0 0 0-2.06 0l-3 1.8Z">
+          </path>
+          <path d="M12 8 7.26 5.15">
+          </path>
+          <path d="m12 8 4.74-2.85">
+          </path>
+          <path d="M12 13.5V8">
+          </path>
+        </svg>
+      </button>
+      <button aria-label="shopping-bag" aria-pressed="false" class="icon-picker__tile" data-icon="shopping-bag" title="shopping-bag" type="button">
+        <svg aria-hidden="true" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+          <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z">
+          </path>
+          <path d="M3 6h18">
+          </path>
+          <path d="M16 10a4 4 0 0 1-8 0">
+          </path>
+        </svg>
+      </button>
+      <button aria-label="wine" aria-pressed="false" class="icon-picker__tile" data-icon="wine" title="wine" type="button">
+        <svg aria-hidden="true" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+          <path d="M8 22h8">
+          </path>
+          <path d="M7 10h10">
+          </path>
+          <path d="M12 15v7">
+          </path>
+          <path d="M12 15a5 5 0 0 0 5-5c0-2-.5-4-2-8H9c-1.5 4-2 6-2 8a5 5 0 0 0 5 5Z">
+          </path>
+        </svg>
+      </button>
+      <button aria-label="glass-water" aria-pressed="false" class="icon-picker__tile" data-icon="glass-water" title="glass-water" type="button">
+        <svg aria-hidden="true" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+          <path d="M5.116 4.104A1 1 0 0 1 6.11 3h11.78a1 1 0 0 1 .994 1.105L17.19 20.21A2 2 0 0 1 15.2 22H8.8a2 2 0 0 1-2-1.79z">
+          </path>
+          <path d="M6 12a5 5 0 0 1 6 0 5 5 0 0 0 6 0">
+          </path>
+        </svg>
+      </button>
+      <button aria-label="milk" aria-pressed="false" class="icon-picker__tile" data-icon="milk" title="milk" type="button">
+        <svg aria-hidden="true" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+          <path d="M8 2h8">
+          </path>
+          <path d="M9 2v2.789a4 4 0 0 1-.672 2.219l-.656.984A4 4 0 0 0 7 10.212V20a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-9.789a4 4 0 0 0-.672-2.219l-.656-.984A4 4 0 0 1 15 4.788V2">
+          </path>
+          <path d="M7 15a6.472 6.472 0 0 1 5 0 6.47 6.47 0 0 0 5 0">
+          </path>
+        </svg>
+      </button>
+      <button aria-label="beer" aria-pressed="false" class="icon-picker__tile" data-icon="beer" title="beer" type="button">
+        <svg aria-hidden="true" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+          <path d="M17 11h1a3 3 0 0 1 0 6h-1">
+          </path>
+          <path d="M9 12v6">
+          </path>
+          <path d="M13 12v6">
+          </path>
+          <path d="M14 7.5c-1 0-1.44.5-3 .5s-2-.5-3-.5-1.72.5-2.5.5a2.5 2.5 0 0 1 0-5c.78 0 1.57.5 2.5.5S9.44 2 11 2s2 1.5 3 1.5 1.72-.5 2.5-.5a2.5 2.5 0 0 1 0 5c-.78 0-1.5-.5-2.5-.5Z">
+          </path>
+          <path d="M5 8v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V8">
+          </path>
+        </svg>
+      </button>
+      <button aria-label="droplet" aria-pressed="false" class="icon-picker__tile" data-icon="droplet" title="droplet" type="button">
+        <svg aria-hidden="true" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+          <path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z">
+          </path>
+        </svg>
+      </button>
+      <button aria-label="battery" aria-pressed="false" class="icon-picker__tile" data-icon="battery" title="battery" type="button">
+        <svg aria-hidden="true" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+          <rect height="10" rx="2" ry="2" width="16" x="2" y="7">
+          </rect>
+          <line x1="22" x2="22" y1="11" y2="13">
+          </line>
+        </svg>
+      </button>
+      <button aria-label="cpu" aria-pressed="false" class="icon-picker__tile" data-icon="cpu" title="cpu" type="button">
+        <svg aria-hidden="true" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+          <rect height="16" rx="2" width="16" x="4" y="4">
+          </rect>
+          <rect height="6" rx="1" width="6" x="9" y="9">
+          </rect>
+          <path d="M15 2v2">
+          </path>
+          <path d="M15 20v2">
+          </path>
+          <path d="M2 15h2">
+          </path>
+          <path d="M2 9h2">
+          </path>
+          <path d="M20 15h2">
+          </path>
+          <path d="M20 9h2">
+          </path>
+          <path d="M9 2v2">
+          </path>
+          <path d="M9 20v2">
+          </path>
+        </svg>
+      </button>
+      <button aria-label="monitor" aria-pressed="false" class="icon-picker__tile" data-icon="monitor" title="monitor" type="button">
+        <svg aria-hidden="true" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+          <rect height="14" rx="2" width="20" x="2" y="3">
+          </rect>
+          <line x1="8" x2="16" y1="21" y2="21">
+          </line>
+          <line x1="12" x2="12" y1="17" y2="21">
+          </line>
+        </svg>
+      </button>
+      <button aria-label="smartphone" aria-pressed="false" class="icon-picker__tile" data-icon="smartphone" title="smartphone" type="button">
+        <svg aria-hidden="true" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+          <rect height="20" rx="2" ry="2" width="14" x="5" y="2">
+          </rect>
+          <path d="M12 18h.01">
+          </path>
+        </svg>
+      </button>
+      <button aria-label="lightbulb" aria-pressed="false" class="icon-picker__tile" data-icon="lightbulb" title="lightbulb" type="button">
+        <svg aria-hidden="true" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+          <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5">
+          </path>
+          <path d="M9 18h6">
+          </path>
+          <path d="M10 22h4">
+          </path>
+        </svg>
+      </button>
+      <button aria-label="biohazard" aria-pressed="false" class="icon-picker__tile" data-icon="biohazard" title="biohazard" type="button">
+        <svg aria-hidden="true" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="12" cy="11.9" r="2">
+          </circle>
+          <path d="M6.7 3.4c-.9 2.5 0 5.2 2.2 6.7C6.5 9 3.7 9.6 2 11.6">
+          </path>
+          <path d="m8.9 10.1 1.4.8">
+          </path>
+          <path d="M17.3 3.4c.9 2.5 0 5.2-2.2 6.7 2.4-1.2 5.2-.6 6.9 1.5">
+          </path>
+          <path d="m15.1 10.1-1.4.8">
+          </path>
+          <path d="M16.7 20.8c-2.6-.4-4.6-2.6-4.7-5.3-.2 2.6-2.1 4.8-4.7 5.2">
+          </path>
+          <path d="M12 13.9v1.6">
+          </path>
+          <path d="M13.5 5.4c-1-.2-2-.2-3 0">
+          </path>
+          <path d="M17 16.4c.7-.7 1.2-1.6 1.5-2.5">
+          </path>
+          <path d="M5.5 13.9c.3.9.8 1.8 1.5 2.5">
+          </path>
+        </svg>
+      </button>
+      <button aria-label="flame" aria-pressed="false" class="icon-picker__tile" data-icon="flame" title="flame" type="button">
+        <svg aria-hidden="true" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+          <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z">
+          </path>
+        </svg>
+      </button>
+      <button aria-label="pill" aria-pressed="false" class="icon-picker__tile" data-icon="pill" title="pill" type="button">
+        <svg aria-hidden="true" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+          <path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z">
+          </path>
+          <path d="m8.5 8.5 7 7">
+          </path>
+        </svg>
+      </button>
+      <button aria-label="paint-bucket" aria-pressed="false" class="icon-picker__tile" data-icon="paint-bucket" title="paint-bucket" type="button">
+        <svg aria-hidden="true" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+          <path d="m19 11-8-8-8.6 8.6a2 2 0 0 0 0 2.8l5.2 5.2c.8.8 2 .8 2.8 0L19 11Z">
+          </path>
+          <path d="m5 2 5 5">
+          </path>
+          <path d="M2 13h15">
+          </path>
+          <path d="M22 20a2 2 0 1 1-4 0c0-1.6 1.7-2.4 2-4 .3 1.6 2 2.4 2 4Z">
+          </path>
+        </svg>
+      </button>
+      <button aria-label="cigarette" aria-pressed="false" class="icon-picker__tile" data-icon="cigarette" title="cigarette" type="button">
+        <svg aria-hidden="true" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+          <path d="M17 12H3a1 1 0 0 0-1 1v2a1 1 0 0 0 1 1h14">
+          </path>
+          <path d="M18 8c0-2.5-2-2.5-2-5">
+          </path>
+          <path d="M21 16a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1">
+          </path>
+          <path d="M22 8c0-2.5-2-2.5-2-5">
+          </path>
+          <path d="M7 12v4">
+          </path>
+        </svg>
+      </button>
+      <button aria-label="sofa" aria-pressed="false" class="icon-picker__tile" data-icon="sofa" title="sofa" type="button">
+        <svg aria-hidden="true" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+          <path d="M20 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v3">
+          </path>
+          <path d="M2 16a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5a2 2 0 0 0-4 0v1.5a.5.5 0 0 1-.5.5h-11a.5.5 0 0 1-.5-.5V11a2 2 0 0 0-4 0z">
+          </path>
+          <path d="M4 18v2">
+          </path>
+          <path d="M20 18v2">
+          </path>
+          <path d="M12 4v9">
+          </path>
+        </svg>
+      </button>
+      <button aria-label="construction" aria-pressed="false" class="icon-picker__tile" data-icon="construction" title="construction" type="button">
+        <svg aria-hidden="true" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+          <rect height="8" rx="1" width="20" x="2" y="6">
+          </rect>
+          <path d="M17 14v7">
+          </path>
+          <path d="M7 14v7">
+          </path>
+          <path d="M17 3v3">
+          </path>
+          <path d="M7 3v3">
+          </path>
+          <path d="M10 14 2.3 6.3">
+          </path>
+          <path d="m14 6 7.7 7.7">
+          </path>
+          <path d="m8 6 8 8">
+          </path>
+        </svg>
+      </button>
+      <button aria-label="hammer" aria-pressed="false" class="icon-picker__tile" data-icon="hammer" title="hammer" type="button">
+        <svg aria-hidden="true" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+          <path d="m15 12-8.373 8.373a1 1 0 1 1-3-3L12 9">
+          </path>
+          <path d="m18 15 4-4">
+          </path>
+          <path d="m21.5 11.5-1.914-1.914A2 2 0 0 1 19 8.172V7l-2.26-2.26a6 6 0 0 0-4.202-1.756L9 2.96l.92.82A6.18 6.18 0 0 1 12 8.4V10l2 2h1.172a2 2 0 0 1 1.414.586L18.5 14.5">
+          </path>
+        </svg>
+      </button>
+      <button aria-label="truck" aria-pressed="false" class="icon-picker__tile" data-icon="truck" title="truck" type="button">
+        <svg aria-hidden="true" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+          <path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2">
+          </path>
+          <path d="M15 18H9">
+          </path>
+          <path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14">
+          </path>
+          <circle cx="17" cy="18" r="2">
+          </circle>
+          <circle cx="7" cy="18" r="2">
+          </circle>
+        </svg>
+      </button>
+      <button aria-label="shirt" aria-pressed="false" class="icon-picker__tile" data-icon="shirt" title="shirt" type="button">
+        <svg aria-hidden="true" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+          <path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z">
+          </path>
+        </svg>
+      </button>
+      <button aria-label="tree-deciduous" aria-pressed="false" class="icon-picker__tile" data-icon="tree-deciduous" title="tree-deciduous" type="button">
+        <svg aria-hidden="true" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+          <path d="M8 19a4 4 0 0 1-2.24-7.32A3.5 3.5 0 0 1 9 6.03V6a3 3 0 1 1 6 0v.04a3.5 3.5 0 0 1 3.24 5.65A4 4 0 0 1 16 19Z">
+          </path>
+          <path d="M12 19v3">
+          </path>
+        </svg>
+      </button>
+      <button aria-label="trees" aria-pressed="false" class="icon-picker__tile" data-icon="trees" title="trees" type="button">
+        <svg aria-hidden="true" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+          <path d="M10 10v.2A3 3 0 0 1 8.9 16H5a3 3 0 0 1-1-5.8V10a3 3 0 0 1 6 0Z">
+          </path>
+          <path d="M7 16v6">
+          </path>
+          <path d="M13 19v3">
+          </path>
+          <path d="M12 19h8.3a1 1 0 0 0 .7-1.7L18 14h.3a1 1 0 0 0 .7-1.7L16 9h.2a1 1 0 0 0 .8-1.7L13 3l-1.4 1.5">
+          </path>
+        </svg>
+      </button>
+      <button aria-label="flower2" aria-pressed="false" class="icon-picker__tile" data-icon="flower2" title="flower2" type="button">
+        <svg aria-hidden="true" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+          <path d="M12 5a3 3 0 1 1 3 3m-3-3a3 3 0 1 0-3 3m3-3v1M9 8a3 3 0 1 0 3 3M9 8h1m5 0a3 3 0 1 1-3 3m3-3h-1m-2 3v-1">
+          </path>
+          <circle cx="12" cy="8" r="2">
+          </circle>
+          <path d="M12 10v12">
+          </path>
+          <path d="M12 22c4.2 0 7-1.667 7-5-4.2 0-7 1.667-7 5Z">
+          </path>
+          <path d="M12 22c-4.2 0-7-1.667-7-5 4.2 0 7 1.667 7 5Z">
+          </path>
+        </svg>
+      </button>
+      <button aria-label="wheat" aria-pressed="false" class="icon-picker__tile" data-icon="wheat" title="wheat" type="button">
+        <svg aria-hidden="true" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+          <path d="M2 22 16 8">
+          </path>
+          <path d="M3.47 12.53 5 11l1.53 1.53a3.5 3.5 0 0 1 0 4.94L5 19l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z">
+          </path>
+          <path d="M7.47 8.53 9 7l1.53 1.53a3.5 3.5 0 0 1 0 4.94L9 15l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z">
+          </path>
+          <path d="M11.47 4.53 13 3l1.53 1.53a3.5 3.5 0 0 1 0 4.94L13 11l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z">
+          </path>
+          <path d="M20 2h2v2a4 4 0 0 1-4 4h-2V6a4 4 0 0 1 4-4Z">
+          </path>
+          <path d="M11.47 17.47 13 19l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L5 19l1.53-1.53a3.5 3.5 0 0 1 4.94 0Z">
+          </path>
+          <path d="M15.47 13.47 17 15l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L9 15l1.53-1.53a3.5 3.5 0 0 1 4.94 0Z">
+          </path>
+          <path d="M19.47 9.47 21 11l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L13 11l1.53-1.53a3.5 3.5 0 0 1 4.94 0Z">
+          </path>
+        </svg>
+      </button>
+      <button aria-label="bone" aria-pressed="false" class="icon-picker__tile" data-icon="bone" title="bone" type="button">
+        <svg aria-hidden="true" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+          <path d="M17 10c.7-.7 1.69 0 2.5 0a2.5 2.5 0 1 0 0-5 .5.5 0 0 1-.5-.5 2.5 2.5 0 1 0-5 0c0 .81.7 1.8 0 2.5l-7 7c-.7.7-1.69 0-2.5 0a2.5 2.5 0 0 0 0 5c.28 0 .5.22.5.5a2.5 2.5 0 1 0 5 0c0-.81-.7-1.8 0-2.5Z">
+          </path>
+        </svg>
+      </button>
+    </div>
+    <p class="icon-picker__empty" hidden id="icon-picker-empty">
+      Kein Symbol gefunden.
+    </p>
+    <footer class="icon-picker__footer">
+      <button class="btn btn--ghost" id="icon-picker-clear" type="button">
+        Kein Symbol
+      </button>
+      <button class="btn btn--secondary" id="icon-picker-cancel" type="button">
+        Abbrechen
+      </button>
+    </footer>
+  </div>
+</dialog>

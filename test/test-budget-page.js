@@ -12,10 +12,10 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { withBudget, renderBudget, entryRow, accountRow, deferred, settle, pristineBudgetMod, typeSearch, barsOf, arrowRight } from './budget-harness.js';
 import { stylesheet, token, elementOf, px, PHONE, DESKTOP, at } from './css-cascade.js';
 import { PlainEvent } from './overview-harness/stage.js';
+import { readFileSync } from './read-source.js';
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeEl */
 

@@ -15,7 +15,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { withTasks, taskRow, settle, rowsDrawn } from './tasks-harness.js';
 import * as litMarkup from './lit-markup.js';
-import { pushOverlay, dropOverlay, whenHistorySettled } from '../public/utils/overlay-history.js';
+import { pushOverlay, dropOverlay, whenHistorySettled } from '../public/utils/overlay-history.ts';
 import { sheet, DESKTOP } from './css-cascade.js';
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeEl */
@@ -719,6 +719,27 @@ test('Harness selbst: ein eigenes yuvomi ersetzt den Toast-Sammler nicht, ein sc
   assert.equal(g.__apiStub, vorher, 'nach dem gescheiterten Aufbau steht der Stub nicht mehr');
 });
 
+test('a11y (#3279): eine Zeile, die row-fill erst nach dem ersten Bild zeichnet, traegt trotzdem "Position N von M" am Griff', async () => {
+  // test/fake-dom.js liefert jeder Zeile ein 0x0-Rechteck (kein Layout): keine
+  // Zeile gilt beim ersten Aufbau als "im Bild", row-fill.js zeichnet die
+  // ganze Gruppe erst ueber seine Happen nach dem ersten Bild - genau der Fall
+  // aus der Problembeschreibung, nur fuer jede statt nur spaete Zeilen.
+  // `rowsDrawn()` (in withTasks()/renderTasks()) wartet, bis kein Platzhalter
+  // mehr steht; danach muessen ALLE Griffe die Position tragen.
+  const tasks = Array.from({ length: 24 }, (_, i) => taskRow({ id: i + 1, title: `Aufgabe ${i + 1}`, sort_order: i + 1 }));
+  await withTasks({ tasks }, async (page) => {
+    const griffe = page.container.querySelectorAll('.list-row__drag');
+    assert.equal(griffe.length, 24, 'row-fill hat jede Zeile nachgezeichnet');
+    griffe.forEach((griff, i) => {
+      assert.match(
+        String(griff.getAttribute('aria-label')),
+        new RegExp(`reorderPosition\\{"index":${i + 1},"total":24\\}$`),
+        `Griff ${i + 1}: traegt die Position, nicht nur den Grundtext "reorderHandle"`,
+      );
+    });
+  });
+});
+
 test('R18: die Quittung startet der Tipp - am Haken und an der Teilaufgabe, aufs Abhaken gross, aufs Zuruecknehmen klein', async () => {
   // Das Stylesheet traegt keine Animation an der Zustandsklasse mehr (test:display-task-entry-points,
   // test:motion); der bedienbare Knopf behaelt seine Quittung, weil der Handler sie startet.
@@ -737,7 +758,7 @@ test('R18: die Quittung startet der Tipp - am Haken und an der Teilaufgabe, aufs
           delete g.__acknowledgeCheckStub;
         }
         assert.equal(quittungen.length, 1, `${sel} (${status}): genau eine Quittung je Tipp, am getippten Knopf`);
-        assert.equal(quittungen[0].checked, gross, `${sel} (${status}): checked folgt der Richtung (utils/ux.js waehlt danach gross oder klein)`);
+        assert.equal(quittungen[0].checked, gross, `${sel} (${status}): checked folgt der Richtung (utils/tactile.ts waehlt danach gross oder klein)`);
       }
     });
   }

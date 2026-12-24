@@ -22,7 +22,7 @@ const {
   moodStep,
   splitDuration,
   durationToHours,
-} = await import('../public/utils/health-vitals.js');
+} = await import('../public/utils/health-vitals.ts');
 
 // --------------------------------------------------------
 // Metrik-Definitionen
@@ -298,9 +298,9 @@ test('einzelne Messung → letzter Wert, aber kein Delta', () => {
 // openModal-Haken) und raeumen sie wieder ab - sie erben nichts von oben.
 
 const { installMiniDom } = await import('./mini-dom.js');
-const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
 const { readFileSync } = await import('node:fs');
-const { CHART, chartScales } = await import('../public/utils/chart.js');
+const { CHART, chartScales } = await import('../public/utils/chart.ts');
 const { __test: health } = await import('../public/pages/health/index.ts');
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeElement */
@@ -476,7 +476,7 @@ test('M3: Bearbeiten aus dem Blatt fuehrt im selben Zug zurueck ins Blatt - auss
 // Plotkanten unter einem Kopf "01.09. - 30.09."), bei den Laborbefunden nach
 // Nummer (Januar, Februar, Dezember in gleichen Abstaenden).
 
-const { niceDomain } = await import('../public/utils/chart.js');
+const { niceDomain } = await import('../public/utils/chart.ts');
 
 /** Ist `step` 1, 2, 2,5 oder 5 mal eine Zehnerpotenz? */
 const rund = (step) => {
@@ -543,7 +543,7 @@ test('Laborbefunde liegen nach ihrem Datum, nicht nach ihrer Nummer', () => {
 // Review R11: die Nullspannen-Regel steht zentral in chartTimePositions - der
 // Laborverlauf hatte sie selbst, der Kilometerstand im Inventar nicht.
 test('Befunde am selben Tag: die Zeitachse verteilt nach dem Index statt auf die linke Kante', async () => {
-  const { chartTimePositions } = await import('../public/utils/chart.js');
+  const { chartTimePositions } = await import('../public/utils/chart.ts');
   const { left, right } = chartScales();
   assert.deepEqual(chartTimePositions([]), []);
   assert.deepEqual(chartTimePositions(['2026-03-01']), [left]);
@@ -623,7 +623,7 @@ test('R16: wer zurueckblaettert, bekommt den Kalendermonat und die Kalenderwoche
 // Datum in der Zukunft tragen. Ein Anker hinter heute meint jetzt das
 // Kalenderfenster, und das Blaettern haelt dort an.
 
-const vitalsModule = await import('../public/utils/health-vitals.js');
+const vitalsModule = await import('../public/utils/health-vitals.ts');
 
 test('R16: ein Anker hinter heute im laufenden Zeitraum zeigt das Kalenderfenster', () => {
   const week = buildVitalBuckets('week', '2026-10-08', 1, { today: R16_TODAY });
@@ -796,7 +796,7 @@ test('Messwert-Dialog, Vital-Kachel, Naehrwerte-Leerzustand (Critique 2026-10-16
 // gingen durch. Unmoegliches haelt das Formular an (dieselben Grenzen wie der
 // Server), Ungewoehnliches fragt nur nach.
 test('vitalPlausibility: Unmoegliches ist hart, Ungewoehnliches weich, Normales still', async () => {
-  const { vitalPlausibility } = await import('../public/utils/health-vitals.js');
+  const { vitalPlausibility } = await import('../public/utils/health-vitals.ts');
   const p = (m) => vitalPlausibility(m);
   assert.deepEqual(p({ type: 'weight', unit: 'kg', value_num: 650 }), { hard: [], soft: [{ channel: 'value', issue: 'high' }] });
   assert.deepEqual(p({ type: 'weight', unit: 'kg', value_num: 6500 }).hard, [{ channel: 'value', issue: 'impossible' }]);
@@ -820,7 +820,7 @@ test('vitalPlausibility: Unmoegliches ist hart, Ungewoehnliches weich, Normales 
 // Einheit hat keine Zahlenraender, also wird die Messung geprueft wie jede
 // andere ohne Einheit.
 test('Einheit oder Typ mit dem Namen einer Objekt-Eigenschaft hat keine Raender und wirft nicht', async () => {
-  const client = await import('../public/utils/health-vitals.js');
+  const client = await import('../public/utils/health-vitals.ts');
   const server = await import('../server/routes/health/vital-limits.js');
   for (const name of ['constructor', 'toString', '__proto__', 'hasOwnProperty', 'valueOf']) {
     for (const m of [
@@ -842,7 +842,7 @@ test('Einheit oder Typ mit dem Namen einer Objekt-Eigenschaft hat keine Raender 
 // -10 und 0 gingen durch. Eine Saettigung liegt in jeder Schreibweise in
 // [1, 100] - Formular und Server sagen dasselbe.
 test('SpO2 ohne oder mit fremder Einheit haelt beide Raender, in Formular und Server', async () => {
-  const client = await import('../public/utils/health-vitals.js');
+  const client = await import('../public/utils/health-vitals.ts');
   const server = await import('../server/routes/health/vital-limits.js');
   for (const unit of [undefined, null, '', 'percent', 'constructor', '%']) {
     for (const value of [-10, 0, 0.5, 101]) {
@@ -861,7 +861,7 @@ test('SpO2 ohne oder mit fremder Einheit haelt beide Raender, in Formular und Se
 // #2375: EINE Quelle fuer Browser und Server. Geprueft wird die Wirkung an beiden
 // Seiten, nicht dass die Datei existiert.
 test('#2375: Server, Dialog und Umrechnung lesen dieselbe Einheitenliste', async () => {
-  const client = await import('../public/utils/health-vitals.js');
+  const client = await import('../public/utils/health-vitals.ts');
   const units = await import('../public/shared/vital-units.ts');
   const server = await import('../server/routes/health/vital-limits.js');
   assert.deepEqual(
@@ -887,7 +887,7 @@ test('#2375: Server, Dialog und Umrechnung lesen dieselbe Einheitenliste', async
 });
 
 test('#2375: Formular und Server halten eine umgerechnete Einheit an denselben Raendern an', async () => {
-  const client = await import('../public/utils/health-vitals.js');
+  const client = await import('../public/utils/health-vitals.ts');
   const server = await import('../server/routes/health/vital-limits.js');
   for (const m of [
     { type: 'weight', unit: 'g', value_num: 700001 }, { type: 'weight', unit: 'g', value_num: 700000 },
@@ -903,8 +903,20 @@ test('#2375: Formular und Server halten eine umgerechnete Einheit an denselben R
   assert.deepEqual(client.vitalPlausibility({ type: 'weight', unit: 'g', value_num: 1000 }).soft, [{ channel: 'value', issue: 'low' }]);
 });
 
+test('#2429: ohne Einheit halten Formular und Server die Grenzen der ersten Einheit', async () => {
+  const client = await import('../public/utils/health-vitals.ts');
+  const server = await import('../server/routes/health/vital-limits.js');
+  for (const unit of [undefined, null, '']) {
+    for (const [type, value_num] of /** @type {Array<[string, number]>} */ ([['weight', 6500], ['glucose', 5], ['temp', 98.6]])) {
+      const m = { type, unit, value_num, value_num2: null, value_num3: null };
+      assert.equal(server.vitalLimitError(m), 'out_of_range', JSON.stringify(m));
+      assert.deepEqual(client.vitalPlausibility(m).hard, [{ channel: 'value', issue: 'impossible' }], JSON.stringify(m));
+    }
+  }
+});
+
 test('#2375: der Dialog haelt eine Altzeile nur an, wenn sich die Messung aendert', async () => {
-  const { vitalMeasureChanged } = await import('../public/utils/health-vitals.js');
+  const { vitalMeasureChanged } = await import('../public/utils/health-vitals.ts');
   const row = { value_num: 9000000, value_num2: null, value_num3: null, unit: 'g' };
   const notiz = { value_num: 9000000, value_num2: null, value_num3: null, note: 'Bestand' };
   assert.equal(vitalMeasureChanged(row, notiz), false);
@@ -915,7 +927,7 @@ test('#2375: der Dialog haelt eine Altzeile nur an, wenn sich die Messung aender
 });
 
 test('#2375: stone rechnet in den Verlauf um', async () => {
-  const { computeVitalSeries } = await import('../public/utils/health-vitals.js');
+  const { computeVitalSeries } = await import('../public/utils/health-vitals.ts');
   const s = computeVitalSeries([
     { id: 1, type: 'weight', value_num: 80, unit: 'kg', measured_at: '2026-06-10T08:00' },
     { id: 2, type: 'weight', value_num: 80, unit: 'kg', measured_at: '2026-06-11T08:00' },
@@ -926,7 +938,7 @@ test('#2375: stone rechnet in den Verlauf um', async () => {
 });
 
 test('die harten Grenzen von Formular und Server sind dieselben, und weich liegt innerhalb von hart', async () => {
-  const client = await import('../public/utils/health-vitals.js');
+  const client = await import('../public/utils/health-vitals.ts');
   const server = await import('../server/routes/health/vital-limits.js');
   assert.deepEqual(client.VITAL_HARD_LIMITS, server.VITAL_HARD_LIMITS);
   assert.deepEqual(client.PULSE_HARD_LIMITS, server.PULSE_HARD_LIMITS);
@@ -1010,7 +1022,7 @@ test('R21 D6 + R24 E9: ohne Messung keine grauen Wells, sondern eine ruhige Zeil
   await inUebersicht(() => {
     const html = markupOf(health.overviewVitalsMarkup());
     assert.doesNotMatch(html, /metric-card__value--empty|metric-card/, 'keine Kachel ohne Wert');
-    assert.match(html, /card-empty-row/, 'die geteilte ruhige Zeile (utils/empty-state.js)');
+    assert.match(html, /card-empty-row/, 'die geteilte ruhige Zeile (utils/empty-state.ts)');
     assert.match(html, /health\.vitals\.emptyTitle/);
     assert.doesNotMatch(html, /data-action="ov-add-vital"/, 'R24 E9: kein zweiter Erfassen-Weg neben dem FAB-Menue');
   }, []);
@@ -1045,7 +1057,7 @@ test('R21 D6: der Satz oben nennt die Veraenderung seit der letzten Messung - oh
     assert.equal(markupOf(health.overviewBriefMarkup()), '', 'ohne Messung kein Satz');
   }, []);
   // Dass der Satz ueber den Karten steht, misst "R21 D6: der Satz steht ueber den Karten" unten.
-  const { hoistPlan } = await import('../public/utils/health-hoist.js');
+  const { hoistPlan } = await import('../public/utils/health-hoist.ts');
   assert.ok(hoistPlan({ split: false, overview: true, phone: true }).some((p) => p.part === 'brief'),
     'auf dem Telefon zieht er mit vor die Bereichsliste');
 });
@@ -1134,7 +1146,7 @@ test('R21: der Laborbefund zeigt kein "-" fuer eine fehlende Bewertung, die Akti
 // Uhrzeit und Notiz in der Messliste.
 // --------------------------------------------------------
 
-const { stepVitalAnchor } = await import('../public/utils/health-vitals.js');
+const { stepVitalAnchor } = await import('../public/utils/health-vitals.ts');
 
 const zuckerTag = [
   { id: 21, type: 'glucose', value_num: 55, unit: 'mg/dL', measured_at: '2026-09-15T07:00', note: 'vor dem Fruehstueck' },
@@ -1260,7 +1272,7 @@ test('#2328: die Anzeige-Einheit ist die haeufigste waehlbare', () => {
   const s = computeVitalSeries(rows, { type: 'weight', range: 'month', anchor: '2026-06-15', today: '2026-06-15' });
   assert.equal(s.unit, 'lb');
   assert.equal(s.latest.unit, 'lb');
-  assert.ok(Math.abs(s.latest.value_num - 200.62) < 0.01, String(s.latest.value_num));
+  assert.ok(Math.abs(/** @type {number} */ (s.latest.value_num) - 200.62) < 0.01, String(s.latest.value_num));
   // Nur Gramm erfasst: angezeigt wird trotzdem die erste waehlbare Einheit.
   const g = computeVitalSeries([{ id: 9, type: 'weight', value_num: 3500, unit: 'g', measured_at: '2026-06-12T08:00' }],
     { type: 'weight', range: 'month', anchor: '2026-06-15', today: '2026-06-15' });
@@ -1290,7 +1302,7 @@ test('#2328: Laenge, Temperatur und Blutzucker rechnen genauso um', () => {
     { id: 3, type: 'glucose', value_num: 5, unit: 'mmol/L', measured_at: '2026-06-12T08:00' },
   ], { type: 'glucose', ...opts });
   assert.equal(glucose.latest.unit, 'mg/dL');
-  assert.ok(Math.abs(glucose.latest.value_num - 90.09) < 0.01, String(glucose.latest.value_num));
+  assert.ok(Math.abs(/** @type {number} */ (glucose.latest.value_num) - 90.09) < 0.01, String(glucose.latest.value_num));
 });
 
 test('#2328: unbekannte oder fehlende Einheit bleibt unangetastet', () => {
@@ -1352,12 +1364,12 @@ test('die Kacheln der Browser-Sonde haben die Bauart beider Kachelbauer und Rast
 // Die Trendzeile als Template (Phase 4, Schritt 2c)
 // --------------------------------------------------------
 // vitals-cards.ts zeichnet die Trendzeile der Kennzahlkarte selbst als
-// Template (deltaMarkup), mit Valenz und Pfeil aus utils/metric-card.js.
+// Template (deltaMarkup), mit Valenz und Pfeil aus utils/metric-card.ts.
 // Diese Probe haelt sie gleich mit trendMarkup(), dem String-Bauteil, das
 // Budget und Statistik weiter nutzen: steigend, fallend, null, Paar-Einheit.
-test('2c: deltaMarkup zeichnet dasselbe wie trendMarkup (utils/metric-card.js)', async () => {
+test('2c: deltaMarkup zeichnet dasselbe wie trendMarkup (utils/metric-card.ts)', async () => {
   const { deltaMarkup } = await import('../public/pages/health/views/vitals-cards.ts');
-  const { trendMarkup } = await import('../public/utils/metric-card.js');
+  const { trendMarkup } = await import('../public/utils/metric-card.ts');
   const { esc } = await import('../public/utils/html.ts');
   const { fmtVitalDelta } = await import('../public/pages/health/format.ts');
   const { parseHtml } = await import('./fake-dom.js');

@@ -1,0 +1,553 @@
+/* Part of health.css, which lists the parts in cascade order. */
+@layer pages {
+/* ==========================================================================
+ * Medikamente-Tab (Phase 3)
+ * ======================================================================== */
+
+.health-meds {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.health-meds__toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.health-meds__section-title {
+  margin: 0;
+}
+
+
+/* „Heute fällig"-Liste - Haarlinien-Liste, der Trenner ersetzt den Abstand.
+ * Auf dem Medikamente-Tab liegt sie auf dem Grouped-Grund und braucht deshalb
+ * einen eigenen Träger (Zeilenlisten-Regel, tokens.css). */
+.health-meds__due-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  background: var(--color-surface);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+/* Der Träger entscheidet: in der Übersichtskarte liegt die Liste schon in einer
+ * Karte - dort trägt sie nichts (Muster .health-overview__card ...). */
+.health-overview__card .health-meds__due-list {
+  background: none;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: visible;
+}
+
+/* Leerzustände dieser Sektionen sind seit Block 2 die geteilte
+ * .empty-state--compact (layout.css). */
+
+/* SIE TRÄGT `.list-row` (Critique 2026-08-13). Anzeigeart, Ausrichtung, Abstand,
+ * Mindesthöhe, Kantenlosigkeit und der Hover kamen hier ein zweites Mal - die
+ * Dosenliste war eine von sechs Zeilenlisten, die das Dichte-Paket nicht
+ * erreicht hat.
+ *
+ * Was bleibt: die waagerechte Polsterung auf 16px, weil die Liste in einer
+ * Medikamentenkarte mit derselben Polsterung steht und ihre Zeilen mit deren
+ * Inhalt fluchten müssen. Das `flex-wrap: wrap` ist ABGEGEBEN und nicht
+ * vergessen: die geteilte Zeile bricht nicht um, ihr Name schrumpft in seiner
+ * eigenen Spalte und trennt bei Bedarf - dieselbe Antwort wie in den neun
+ * Modulen davor. */
+.health-dose {
+  padding-inline: var(--space-4);
+}
+
+/* WAS DIE ZEILE AM ENDE TRAEGT, ENTSCHEIDET IHRE EIGENE BREITE
+ * (Critique 2026-08-13, zweite Runde).
+ *
+ * Der Beitritt zur geteilten Zeile hat hier eine umbrechende Zeile in eine
+ * ABGESCHNITTENE verwandelt: `.list-row` setzt `flex-wrap: nowrap`, und diese
+ * Zeile fuehrt Uhrzeit, Name, zwei Knoepfe und einen Status. Gemessen bei
+ * 390px: clientWidth 324 gegen scrollWidth 449, „Ueberspringen" lag bei
+ * left=360 in einem 390px-Viewport - zu 92 von 122px ausserhalb des Bildes,
+ * ohne Scrollweg dorthin, weil der Traeger clippt. In einem Modul, das
+ * Medikamente fuehrt, ist eine unerreichbare Aktion der teuerste Ort dafuer.
+ *
+ * Die Antwort ist die der anderen Module: die Zweitangabe weicht nach ihrer
+ * eigenen Breite. Das LABEL faellt weg, nicht der Knopf - sein `aria-label`
+ * traegt den ganzen Satz weiter, seine Zielgroesse kommt unveraendert aus
+ * `.btn`. `flex-wrap` zurueckzuholen waere der andere Weg und der falsche: er
+ * braeche die geteilte Regel fuer alle vierzehn Module. */
+/* HIER STANDEN ZWEI STUFEN fuer zwei Knoepfe mit Wort (Einnehmen,
+ * Ueberspringen): bei 390px brauchte die Zeile 371 von 324px, und das Skip-Label
+ * fiel zuerst. Seit R21 (D10 Zeilen-Endzone) steht Ueberspringen im
+ * Mehr-Knopf; die Zeile traegt EINE Handlung mit Wort und den schmalen
+ * Mehr-Knopf, und nur noch der Einnehmen-Knopf gibt Icon und Wort ab. In
+ * einem Modul, das Medikamente fuehrt, ist eine unerreichbare Aktion der
+ * teuerste Fehler - beide bleiben erreichbar, beide mit Namen. */
+
+/* EINNEHMEN BEHAELT SEIN WORT - IMMER (R22, D12). Bis dahin fiel es unter
+ * 17rem (geplante Dosis) bzw. 21rem (Bedarf: in der Uebersicht am Laptop ein
+ * Icon-Kreis neben "Ibuprofen"). Schmal steht der Name seit R17 in einer
+ * eigenen Zeile, die zweite traegt Uhrzeit und Knopf - dort ist fuer das
+ * Wort Platz.
+ *
+ * UND SEINE TABLETTE - UEBERALL (Sammel-Ticket R22-F, F4.5). Unter 26rem
+ * Zeilenbreite gab der Knopf die Tablette ab: am Desktop trug ihn nur die
+ * Medikamente-Seite (Zeile 684-968px), die Uebersicht (300-380px) und jedes
+ * Telefon zeigten denselben Knopf ohne. Gemessen mit Tablette bei 320, 390,
+ * 834, 1280, 1440 und 1920px in de/fr/nl/ru/vi/el: kein Ueberlauf, kein
+ * gekuerzter Name, gleiche Zeilenhoehe - die zweite Zeile (Uhrzeit, Knopf,
+ * Mehr) hat den Platz, seit der Name darueber steht. Die Stufe ist entfallen.
+ *
+ * Vorgeschichte (Re-Critique 2026-09-28, A6 P2-3): hier fiel es
+ * bis dahin schon unter 21rem - also auf jedem 390px-Telefon (Container 324px) -,
+ * und was blieb, war ein gefuellter violetter Kreis mit Haken: die Grammatik der
+ * Erinnerungen fuer ERLEDIGT, auf einem Knopf, der erst etwas tun soll. Jetzt
+ * gibt der Knopf zuerst sein Icon ab und bleibt eine Kapsel mit Wort; die
+ * Rechnung geht auf, weil das Wort ohne Icon 24px schmaler ist und der Name
+ * seinen Boden schon in der Stufe darueber abgegeben hat.
+ * Die fruehere dritte Stufe (unter 17rem nur die Tablette) ist seit R22
+ * entfallen, die Stufe ohne Tablette (unter 26rem) seit F4.5. */
+
+/* Ohne Container kein Query: die Dosenlisten liegen in Karten, nicht in einem
+ * `.row-carrier`, also macht die Liste ihn selbst auf - mit dem geteilten
+ * Namen, unter dem die Zeilenbausteine ihre Fragen stellen. */
+.health-meds__due-list,
+.health-overview__reminders-list {
+  container-type: inline-size;
+  container-name: list-rows;
+}
+
+.health-dose + .health-dose {
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.health-dose__time {
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-weight-semibold, 600);
+  color: var(--color-text-primary);
+  flex: 0 0 auto;
+}
+
+/* Der Name darf nicht unter ~8rem schrumpfen. So bricht bei Enge (Mobil) die
+ * Aktions-Gruppe in die zweite Zeile um, statt den Namen auf 0px zu verschlucken —
+ * bei einem Medikamenten-Tracker muss immer sichtbar sein, WELCHES Präparat gemeint ist.
+ *
+ * ZWEIZEILIG STATT EINZEILIGER ELLIPSE (Backlog-P1 vom 17.08., Critique
+ * 2026-08-27): „Eisen (Eisen…" stand neben einer 88px-Buttonzone, und welche
+ * Dosis gemeint ist, musste Casey einhaendig beim Kochen erklicken. Der Name
+ * bekommt zwei Zeilen, BEVOR die Ellipse greift - die Zeile waechst mit
+ * (align-items: center der geteilten Zeile zentriert die Nachbarn), und die
+ * Truncation bleibt als letzte Instanz fuer den dritten Umbruch. */
+.health-dose__name {
+  flex: 1 1 auto;
+  min-width: 8rem;
+  color: var(--color-text-primary);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+/* DER 8REM-BODEN DARUEBER STAMMT AUS DER ZEIT VOR DER GETEILTEN ZEILE.
+ * Sein Kommentar sagt, er solle die Aktionsgruppe bei Enge in eine ZWEITE ZEILE
+ * druecken - `.list-row` setzt seit dem Beitritt `flex-wrap: nowrap`, also
+ * drueckt er sie stattdessen aus dem Bild. Diese zwei Stufen nehmen ihm den
+ * Boden genau dort, wo die Rechnung oben es verlangt.
+ *
+ * SIE STEHEN HIER UNTEN UND NICHT BEI IHREN GESCHWISTERN: eine Container-Query
+ * erhoeht die Spezifitaet nicht. Ueber der Basisregel notiert waren sie
+ * wirkungslos, und zwar lautlos - gemessen blieb `min-width` bei 320px auf
+ * 128px, waehrend die Label-Regeln derselben Query sichtbar griffen. */
+@container list-rows (max-width: 26rem) {
+  .health-dose__name { min-width: 3.5rem; }
+}
+
+@container list-rows (max-width: 21rem) {
+  .health-dose__name { min-width: 3rem; }
+}
+
+/* DER NAME BEKOMMT DIE ZEILE (Critique R17). Die zwei Stufen darueber haben die
+ * Aktionen im Bild gehalten, aber den Namen bezahlt: bei 390px blieben ihm
+ * 81px, und „Eisen (Eisenbisglycinat) · 1x" brach mitten im Wort auf zwei
+ * Zeilen („Eisen (Ei-/senbisgl…"). In einem Modul, das Medikamente fuehrt, ist
+ * das Praeparat die Zeile. Schmal steht der Name deshalb allein in der ersten
+ * Zeile, Uhrzeit (bzw. Abstand) und Aktionen in der zweiten.
+ *
+ * NUR DIESE ZEILE, NUR SCHMAL: `.list-row` bleibt `nowrap` (die geteilte Regel
+ * fuer alle Module, siehe oben). Hier bricht eine Zeile um, die das mit
+ * Absicht tut - der Name traegt die volle Basis und die Reihenfolge, nichts
+ * faellt dem Zufall der Breite zu. */
+/* MIT RING BLEIBT DIE GEPLANTE DOSIS EINE ZEILE (R24, E10): der Umbruch
+ * unten war die Antwort auf den Einnehmen-Knopf mit Wort neben dem Namen.
+ * Seit Einnehmen der Ring vorn ist, traegt das Ende nur den schmalen
+ * Mehr-Knopf, und Ring, Uhrzeit, Name und Mehr passen bei 320px in eine
+ * Zeile; ein langer Name bricht in seiner Spalte (zwei Zeilen, s. oben). */
+@container list-rows (max-width: 26rem) {
+  .health-dose:not(.health-dose--check) {
+    flex-wrap: wrap;
+    row-gap: var(--space-1);
+  }
+
+  .health-dose:not(.health-dose--check) > .health-dose__name {
+    order: -1;
+    flex: 1 0 100%;
+    min-width: 0;
+  }
+}
+
+/* DER EINNEHMEN-RING (R24, E10): derselbe Ring wie an der Aufgabe
+ * (`.check-ring`, list-row.css) - hier Trefferflaeche und Stellung. Der
+ * 20px-Ring steht auf der Inhaltskante der Zeile, die halbe Differenz zur
+ * Trefferflaeche reicht in die Zeilenpolsterung (Bauart Haushaltshilfe). Der
+ * Haken ist das Kind (`.check-ring__check`) und erscheint erst, wenn der Ring
+ * voll ist. */
+.health-dose__check {
+  position: relative;
+  flex: none;
+  width: var(--target-base);
+  height: var(--target-base);
+  margin-inline-start: calc((var(--target-base) - var(--space-5)) / -2);
+  margin-inline-end: calc((var(--target-base) - var(--space-5)) / -2);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.health-dose__check:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset-inset);
+}
+
+.health-dose__check:active::after {
+  transform: scale(var(--press-scale-sm));
+}
+
+.check-ring--static.health-dose__check {
+  cursor: default;
+}
+
+.health-dose__actions {
+  display: inline-flex;
+  gap: var(--space-2);
+  flex: 0 0 auto;
+  margin-inline-start: auto;
+}
+
+.health-dose__status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-text-secondary);
+  flex: 0 0 auto;
+  margin-inline-start: auto;
+}
+
+.health-dose__status--taken { color: var(--color-success); }
+.health-dose__status--skipped { color: var(--color-text-secondary); }
+
+/* Bedarfsmedikation (#700). Dieselbe Zeile wie die geplante Dosis, nur ohne
+ * Uhrzeitspalte - eine Bedarfsdosis hat keinen Zeitpunkt, an dem sie ansteht,
+ * sondern einen, ab dem sie erlaubt ist. Der steht deshalb rechts beim Knopf
+ * und nicht links als Anker. */
+.health-prn__status {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-inline-start: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Die Erstangabe ist die handlungsleitende; die Zweitangabe ist die Lesehilfe
+ * und tritt bei Enge ab (siehe unten).
+ *
+ * „DARF NICHT SCHRUMPFEN" WAR HIER EINE UEBERMALUNG, KEIN SCHUTZ (Critique
+ * 2026-08-27, P2, Light+Dark belegt): der Status schrumpft (flex: 0 1 auto,
+ * min-width: 0), sein nowrap-Lead aber nicht - der Text lief aus seiner Box
+ * heraus UNTER den Einnehmen-Knopf („Noch nicht genomm[Knopf]"). Jetzt
+ * schrumpft der Lead mit, die Ellipse ist die letzte Instanz, und der volle
+ * Satz bleibt am title der Statuszeile. */
+.health-prn__lead {
+  flex: 0 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.health-prn__detail {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Wartet der Mindestabstand noch, tritt die Zeile nicht zurueck - sie sagt
+ * etwas, das man wissen muss. Sie wird nur ruhiger als der freigegebene Stand. */
+.health-prn.is-waiting .health-prn__lead {
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-medium, 500);
+}
+
+
+/* DIE BEDARFSZEILE BRICHT FRUEHER UM ALS DIE GEPLANTE DOSIS (R22, Critique a5).
+ * Sie fuehrt neben Name und Knopf eine Statusangabe; bei 1920 stand die Karte
+ * "Bei Bedarf" bei 27rem Zeilenbreite - ueber der Grenze der Dosiszeile (26rem)
+ * -, und "Ibuprofen · 400 / mg" brach in der Einheit, waehrend daneben
+ * "Noch nicht geno..." abgeschnitten stand. Bis 32rem steht der Name deshalb
+ * allein in der ersten Zeile, Status und Knopf in der zweiten. */
+@container list-rows (max-width: 32rem) {
+  .health-prn {
+    flex-wrap: wrap;
+    row-gap: var(--space-1);
+  }
+
+  .health-prn > .health-dose__name {
+    order: -1;
+    flex: 1 0 100%;
+    min-width: 0;
+  }
+
+  .health-prn.health-dose--check > .health-dose__check {
+    order: -2;
+  }
+
+  .health-prn.health-dose--check > .health-dose__name {
+    flex-basis: calc(100% - var(--space-5) - var(--space-3));
+  }
+
+  .health-prn.health-dose--check > .health-prn__status {
+    margin-inline-start: calc(var(--space-5) + var(--space-3));
+  }
+}
+
+/* DIESELBEN ZWEI STUFEN WIE BEI DER GEPLANTEN DOSIS - und aus demselben Grund:
+ * `.list-row` setzt `flex-wrap: nowrap`, die Zeile fuehrt Name, zwei Angaben
+ * und einen Knopf. Zuerst faellt die Restdauer (die Uhrzeit daneben sagt
+ * dasselbe und altert nicht), dann das Wort auf dem Knopf. Der volle Satz
+ * bleibt am `title` der Statuszeile, die Zielgroesse des Knopfes unveraendert
+ * aus `.btn`, sein `aria-label` nennt weiterhin das Medikament. */
+@container list-rows (max-width: 26rem) {
+  .health-prn__detail { display: none; }
+
+  /* Im FREIGEGEBENEN Zustand sagt „Noch nicht genommen" nichts, was der
+   * primaere Einnehmen-Knopf daneben nicht sagt - bei Enge faellt die Zeile
+   * dort ganz und der Name behaelt seinen Platz. Im WARTENDEN Zustand IST der
+   * Lead die Aussage („wieder ab …") und bleibt stehen. */
+  .health-prn:not(.is-waiting) .health-prn__lead { display: none; }
+}
+
+
+/* Die Adhärenz-Karte ist seit Block 2 die geteilte Kennzahlkarte
+ * (.metric-card, panel.css): Meta-Zeile, Wert, __progress als Balken. */
+
+/* Medikamenten-Karten */
+.health-meds__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--space-3);
+}
+
+.health-med-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  text-align: start;
+  cursor: pointer;
+  transition: border-color var(--transition-fast, var(--duration-sm)), box-shadow var(--transition-fast, var(--duration-sm));
+}
+
+button.health-med-card:hover {
+  border-color: var(--module-accent);
+}
+
+/* Zuruecknehmen-Muster (tokens.css, #1230) statt `opacity: 0.7`, die Badge und
+ * Unterzeilen auf 3,1 bis 4,2:1 zog. Das „Inaktiv"-Badge bleibt voll und nimmt
+ * auf der vertieften Flaeche die naechste Stufe, sonst verschwaende seine Pille.
+ * Die ruhige Kante bleibt unter dem Zeiger: `button.health-med-card:hover`
+ * (0-2-1) setzte sonst die Modulkante einer aktiven Karte (#1230). */
+.health-med-card.is-inactive,
+.health-med-card.is-inactive:hover {
+  background: var(--color-surface-receded);
+  border-color: var(--color-border-receded);
+}
+
+.health-med-card.is-inactive .health-med-card__sub,
+.health-med-card.is-inactive .health-med-card__stock {
+  color: var(--color-text-receded);
+}
+
+.health-med-card.is-inactive .tag.health-med-badge--muted {
+  background: var(--color-surface-3);
+}
+
+.health-med-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.health-med-card__name {
+  font-weight: var(--font-weight-semibold, 600);
+  color: var(--color-text-primary);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.health-med-card__badges {
+  display: inline-flex;
+  gap: var(--space-1);
+  flex: 0 0 auto;
+}
+
+/* Die Abzeichen sind das geteilte Etikett (`.tag`, list-row.css, R24);
+ * "Inaktiv" steht eine Stufe tiefer. */
+.health-med-badge--muted {
+  background: var(--color-surface-2);
+  color: var(--color-text-secondary);
+}
+
+.health-med-card__sub {
+  color: var(--color-text-secondary);
+}
+
+.health-med-card__stock {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+/* Der Nachfüll-Chip rutscht bei Enge sauber in eine eigene Zeile, statt die
+ * Bestandszeile mitten im Text umbrechen zu lassen. */
+.health-med-card__stock.is-warn {
+  color: var(--color-warning);
+}
+
+.health-med-card__refill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-0h);
+  margin-inline-start: auto;
+  color: var(--color-warning);
+  font-weight: var(--font-weight-medium, 500);
+}
+
+/* Modal: Einnahmeplan-Editor. Die Checkbox-Zeile (`.health-check`) ist seit
+ * der Re-Kritik 2026-10-17 die geteilte Schalterzeile (toggleRowHtml). */
+.health-sched {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-border);
+}
+
+.health-sched-empty {
+  margin-block-end: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+/* Haarlinien-Liste: der Trenner ersetzt den Abstand (siehe tokens.css). */
+.health-sched-list {
+  list-style: none;
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.health-sched-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+  border: none;
+}
+
+.health-sched-row + .health-sched-row {
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.health-sched-row__time {
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-weight-semibold, 600);
+  flex: 0 0 auto;
+}
+
+.health-sched-row__days {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.health-sched-add {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* SIEBEN TAGE, EINE ZEILE (R20, Re-Critique 2026-10-17): umbrechend stand
+ * "So" bei 390px allein in Zeile 2. Sieben gleiche Spalten tragen das 332px-
+ * Blatt (je ~43px breit, 48px hoch). */
+.health-weekday-toggle {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+
+.health-weekday {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: var(--target-base);
+  padding: var(--space-1) 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.health-weekday.is-active {
+  border-color: var(--module-accent);
+  background: color-mix(in srgb, var(--module-accent) var(--tint-state), transparent);
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-medium, 500);
+}
+
+}

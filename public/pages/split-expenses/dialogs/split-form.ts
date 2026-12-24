@@ -10,11 +10,11 @@ import { REQUIRED_MARK } from '/utils/html.ts';
 import { html } from 'lit-html';
 import { fieldDefault, foreign, lazyImage } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
-import { formatMoney, amountPlaceholder, toAmountDecimalString, amountInputProblem } from '/utils/money.js';
-import { amountProblemText } from '/utils/amount-field.js';
-import { exactShareBasis } from '/utils/split-conversion.js';
-import { initials } from '/utils/initials.js';
-import { safeHexColor, getReadableTextColor } from '/utils/color.js';
+import { formatMoney, amountPlaceholder, toAmountDecimalString, amountInputProblem } from '/utils/money.ts';
+import { amountProblemText } from '/utils/amount-field.ts';
+import { exactShareBasis } from '/utils/split-conversion.ts';
+import { initials } from '/utils/initials.ts';
+import { safeHexColor, getReadableTextColor } from '/utils/color.ts';
 import { state } from '../state.ts';
 import type { SplitMember, SplitExpense, SplitPayloadEntry } from '../types.ts';
 
@@ -125,7 +125,7 @@ function updateSplitInputs(panel: HTMLElement) {
  * /^-?\d+(\.\d+)?$/ entgegen, die Eingabe folgt dagegen der Region - bis in die
  * Ziffern hinein. Ohne diese Umschrift kommt "12,50" oder "۱۲٫۵۰" unverändert
  * am Server an, und das Anlegen scheitert dort mit einem Fehler, der auf kein
- * Feld zeigt. Die Umschrift selbst steht in utils/money.js, der einen Quelle
+ * Feld zeigt. Die Umschrift selbst steht in utils/money.ts, der einen Quelle
  * für Geldformate.
  */
 export const decimalString = toAmountDecimalString;

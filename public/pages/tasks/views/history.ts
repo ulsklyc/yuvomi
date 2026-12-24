@@ -4,17 +4,18 @@
 
 import { api } from '/api.js';
 import { btnLoading } from '/components/modal.js';
-import { stagger, wireScrollFade } from '/utils/ux.js';
+import { stagger } from '/utils/stagger.ts';
+import { wireScrollFade } from '/utils/scroll-fade.ts';
 import { t, formatTime } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
-import { renderAvatarStack } from '/components/user-multi-select.js';
-import { emptyStateHTML, mountLoadError } from '/utils/empty-state.js';
-import { isSoloHousehold } from '/utils/household.js';
-import { personChipsHtml } from '/utils/filter-sheet.js';
+import { renderAvatarStack } from '/components/user-multi-select.ts';
+import { emptyStateHTML, mountLoadError } from '/utils/empty-state.ts';
+import { isSoloHousehold } from '/utils/household.ts';
+import { personChipsHtml } from '/utils/filter-sheet.ts';
 import { zonedDateKey } from '/shared/timezone.ts';
-import { historyDayLabel } from '/utils/day-label.js';
+import { historyDayLabel } from '/utils/day-label.ts';
 import { taskState, taskHooks, state } from '../state.ts';
 import { mdRowIds, syncHistoryPane } from '../pane-sync.ts';
 
@@ -93,7 +94,7 @@ export function renderHistoryEntry(entry: any): Markup {
   // `?open=` nennt in der ganzen App eine Aufgabe, und eine Aufgabe ist
   // hoechstens einmal erledigt (uniq_task_completion), also traegt keine
   // zweite Zeile dieselbe ID. `data-task-id` laesst das Loeschen aus der
-  // Spalte die Zeile sofort ausblenden (taskRowsIn in task-detail.js), wie in
+  // Spalte die Zeile sofort ausblenden (taskRowsIn in task-detail.ts), wie in
   // der Liste. Die Zeile ist selbst der Knopf, also braucht sie kein
   // `data-md-focus`: Pfeile, Enter und Esc landen auf ihr.
   return html`
@@ -113,7 +114,7 @@ export function renderHistoryEntry(entry: any): Markup {
 /** Die Personenauswahl - „Alle" plus je ein Mitglied.
  *
  * EINE PERSONENZEILE (Critique R24 G2-Quer-P2-1): dieselbe Zeile wie im
- * Filterblatt und in den Belohnungen (`personChipsHtml`, utils/filter-sheet.js) -
+ * Filterblatt und in den Belohnungen (`personChipsHtml`, utils/filter-sheet.ts) -
  * Chips mit Scheibe und Vorname, "Alle" als Text. Bis R24 stand hier der alte
  * Umschalter-Dialekt `.group-toggle` (den tasks.js fuer die Ansicht laengst
  * ersetzt hatte): am Desktop in eine halbe Breite gekappt, "Leo Joh..."

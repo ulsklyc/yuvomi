@@ -455,7 +455,7 @@ test('das Etikett einer Schicht doppelt den Namen nicht, auf jedem Reiter', asyn
 // Sprache; dieselbe Vorlage im Anlege-Dialog fuellt dieselben Werte. Eine neue
 // Schichtart ohne Vorlage startet auf der Palettenvorgabe.
 test('Vorlagen kommen in Palettenfarben und mit dem Kurzcode der Sprache, im Schnellstart wie im Dialog', async () => {
-  const { USER_COLORS, USER_COLOR_DEFAULT } = await import('../public/utils/color.js');
+  const { USER_COLORS, USER_COLOR_DEFAULT } = await import('../public/utils/color.ts');
   const palette = new Set(USER_COLORS.map((hex) => hex.toUpperCase()));
   const g = /** @type {any} */ (globalThis);
   const saved = g.__tDict;
@@ -529,7 +529,7 @@ test('die Uebersicht oeffnet auf der laufenden Stunde und auf heute; Blaettern b
     assert.equal(port().scrollLeft, 2 * 130, 'heute (Mittwoch) gleich hinter der Achse');
     assert.equal(at(page.container, '.schedule-overview__head').scrollLeft, 2 * 130, 'die Tageskoepfe mit');
     assert.equal(at(page.doc, '#main-content').scrollTop ?? 0, 0, 'nur der Port rollt (Scan)');
-    // Der Kopf ist der des Kalenders (utils/time-grid.js): sieben Tageskoepfe,
+    // Der Kopf ist der des Kalenders (utils/time-grid.ts): sieben Tageskoepfe,
     // heute als aktuelles Datum im Heute-Kreis.
     const heads = [...page.container.querySelectorAll('.schedule-overview__head .week-view__day-header')];
     assert.equal(heads.length, 7);
@@ -575,7 +575,7 @@ test('die Uebersicht oeffnet auf der laufenden Stunde und auf heute; Blaettern b
 // Zone des Testlaufs. 08:30 UTC ist dort 21:30 am 13. und 22:30 am 14.
 test('die Ausrichtung folgt der Haushaltsuhr, nicht der Uhr des Geraets', async () => {
   const { setDisplayTimeZone } = await import('../public/shared/timezone.ts');
-  const { hourOffset } = await import('../public/utils/time-grid.js');
+  const { hourOffset } = await import('../public/utils/time-grid.ts');
   const saved = process.env.TZ;
   try {
     for (const device of ['UTC', 'Asia/Tokyo']) {

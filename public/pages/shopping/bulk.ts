@@ -3,9 +3,9 @@
  */
 
 import { api } from '/api.js';
-import { scheduleUndoableDelete } from '/utils/ux.js';
+import { scheduleUndoableDelete } from '/utils/undo-delete.ts';
 import { t } from '/i18n.js';
-import { setBulkPill, clearBulkPill, bulkPillLayer } from '/utils/bulk-pill.js';
+import { setBulkPill, clearBulkPill, bulkPillLayer } from '/utils/bulk-pill.ts';
 import { shopState, shopHooks, state } from './state.ts';
 import { pendingRemovals, confirmRemovals, checkedOf } from './sync.ts';
 import { readOnly, pantryTransferOffered } from './access.ts';

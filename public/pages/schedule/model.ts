@@ -3,13 +3,13 @@
  */
 
 import { t, formatDayMonth, getNumberFormat } from '/i18n.js';
-import { shiftTimeText } from '/utils/date-format.js';
+import { shiftTimeText } from '/utils/date-format.ts';
 import { todayKey, addLocalDays, parseLocalDateKey } from '/shared/date.ts';
 import { scheduleMod } from './state.ts';
 import type { ShiftType, SchedulePattern, ScheduleEntry, PatternDay } from './types.ts';
 // Die Spanne im Zeitformat des Nutzers (R23, D11): hier stand sie roh als
 // "22:00-06:00", auch wer 12 Stunden eingestellt hat, und anders als dieselbe
-// Schicht im Kalender. Jetzt fragen beide utils/date-format.js.
+// Schicht im Kalender. Jetzt fragen beide utils/date-format.ts.
 export const clockLabel = (shiftType: ShiftType | null | undefined): string => shiftTimeText(shiftType) || t('schedule.allDay');
 
 export function monthKey(dateKey: string = todayKey()): string { return dateKey.slice(0, 7); }

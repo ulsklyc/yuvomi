@@ -787,7 +787,7 @@ const GENERATOR = join(REPO, 'scripts', 'generate-oxlint-overrides.mjs');
 
 test('the push senders are read from push-service-importers', () => {
   assert.deepEqual([...PUSH_SENDERS].sort(), [
-    'server/routes/push.js', 'server/routes/tasks/comments.ts',
+    'server/routes/push.js', 'server/routes/tasks/comments.ts', 'server/services/admin-notices.js',
     'server/services/medication-scheduler.js', 'server/services/notifications.js',
     'server/services/sign-in-changes.js',
   ]);
@@ -923,14 +923,15 @@ test('the rights fixture gives exactly its marked lint lines, and nothing where 
         return m ? [`${file}:${i + 1} ${m[1]}`] : [];
       }));
     assert.deepEqual(marked.map((l) => l.split(' ')[1]), [
-      ...Array(8).fill('RIGHTS-SQL'), ...Array(4).fill('RIGHTS-MODULE'), ...Array(21).fill('RIGHTS-ROW'),
-    ], 'the fixture marks eight SQL, four module and twenty-one row lines');
+      ...Array(19).fill('RIGHTS-SQL'), ...Array(4).fill('RIGHTS-MODULE'), ...Array(21).fill('RIGHTS-ROW'),
+    ], 'the fixture marks nineteen SQL, four module and twenty-one row lines');
     const r = spawnSync(process.execPath, [OXLINT, '--format', 'json', '.'], { cwd: dir, encoding: 'utf8' });
     const found = JSON.parse(r.stdout).diagnostics
       .map((/** @type {{ filename: string, message: string, labels: { span: { line: number } }[] }} */ d) => `${d.filename}:${d.labels[0].span.line} ${d.message.split(':')[0]}`)
       .sort();
     // Silent: server/authorize/rows/inside.ts (the rule itself, every spelling of rows.js
-    // too), server/db.js (migrations), server/openapi/ (the docs), and the lines without a mark.
+    // too), server/db.js and server/migrations/ (migrations), server/openapi/ (the docs),
+    // and the lines without a mark.
     assert.deepEqual(found, [...marked].sort());
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
@@ -940,7 +941,7 @@ test('the rights fixture gives exactly its two imports past server/authorize/ind
     cwd: RIGHTS, encoding: 'utf8',
   });
   const report = JSON.parse(r.stdout);
-  assert.equal(report.summary.totalCruised, 11, 'dependency-cruiser does not read the whole rights fixture');
+  assert.equal(report.summary.totalCruised, 12, 'dependency-cruiser does not read the whole rights fixture');
   const found = report.summary.violations
     .map((/** @type {{ rule: { name: string }, from: string, to: string }} */ v) => `${v.rule.name} ${v.from} -> ${v.to}`)
     .sort();
@@ -1042,10 +1043,10 @@ test('the DB-SINGLETON fixture gives exactly its four marked lines, and nothing 
   assert.deepEqual(found, marked);
 });
 
-test('the MODAL-TOKEN fixture gives exactly its four marked calls, nothing in modal.js or outside public/ (Phase 3, E4)', () => {
+test('the MODAL-TOKEN fixture gives exactly its four marked calls, nothing in modal/lifecycle.ts or outside public/ (Phase 3, E4)', () => {
   const { marked, found } = markedFixture('modal-token', 'token', 'MODAL-TOKEN');
   assert.equal(marked.length, 4, 'the fixture marks both names, called bare and as a member');
-  // Silent: modal.js (the home), beginModalOpen(), captureModalContext(), signal.aborted, the
+  // Silent: modal/lifecycle.ts (the home), beginModalOpen(), captureModalContext(), signal.aborted, the
   // names as strings, and the same names under server/.
   assert.deepEqual(found, marked);
 });
@@ -1097,11 +1098,11 @@ test('the DRAW-ICONS fixture gives exactly its five repeated icon passes, nothin
   assert.deepEqual(found, marked);
 });
 
-test('the SHELL-GLOBAL fixture gives exactly its seven marked reaches, nothing in router.js (phase 4, B2)', () => {
+test('the SHELL-GLOBAL fixture gives exactly its seven marked reaches, nothing in router.ts (phase 4, B2)', () => {
   const { marked, found } = markedFixture('shell-global', 'shell', 'SHELL-GLOBAL');
   assert.equal(marked.length, 7, 'the fixture marks yuvomi and oikos on window, optional, computed, through globalThis and self, and the bare object');
   // Silent: the import from public/shell/, a property of the same name on another object, a longer
-  // name, a string, and router.js, which defines the global for third-party modules.
+  // name, a string, and router.ts, which defines the global for third-party modules.
   assert.deepEqual(found, marked);
 });
 
@@ -1331,7 +1332,7 @@ test('oxlint reaches the source tree, but not vendor code or the fixture', () =>
   // Without this floor the gate would be green over nothing after a broken ignore pattern.
   assert.ok(files.filter((f) => f.startsWith('public/')).length >= 100, 'fewer than 100 files under public/');
   assert.ok(files.filter((f) => f.startsWith('server/')).length >= 100, 'fewer than 100 files under server/');
-  assert.deepEqual(files.filter((f) => f.startsWith('public/vendor/') || f === 'public/lucide.min.js'
+  assert.deepEqual(files.filter((f) => f.startsWith('public/vendor/')
     || f.startsWith('test/fixtures/lint/') || f.startsWith('dist/')), []);
 });
 

@@ -7,9 +7,9 @@ import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
-import { emptyStateHTML } from '/utils/empty-state.js';
-import { redrawList } from '/utils/list-motion.js';
-import { wireSwipeRows, maybeShowSwipeHint } from '/utils/swipe-row.js';
+import { emptyStateHTML } from '/utils/empty-state.ts';
+import { redrawList } from '/utils/list-motion.ts';
+import { wireSwipeRows, maybeShowSwipeHint } from '/utils/swipe-row.ts';
 import { state, housekeepingHooks } from '../state.ts';
 import { urgencyLabel, TASK_ROW } from '../common.ts';
 import { readOnly } from '../access.ts';
@@ -97,7 +97,7 @@ function taskRow(task: HousekeepingTask): Markup {
  * Lage davor fest und bewegt danach, was sich geaendert hat: eine erledigte
  * Aufgabe gleitet an ihre neue Stelle (die Frist setzt zurueck, die Zeile
  * bleibt), eine per "Rueckgaengig" zurueckgekehrte zieht auf, der erste Aufbau
- * blendet gestaffelt ein (utils/list-motion.js). */
+ * blendet gestaffelt ein (utils/list-motion.ts). */
 export function renderTasks(content: HTMLElement) {
   redrawList(content, () => drawTasks(content), { selector: TASK_ROW, keyAttr: 'data-swipe-id' });
 }
@@ -145,10 +145,10 @@ function drawTasks(content: HTMLElement) {
 /**
  * Wischbedienung der Aufgabenliste, dieselbe Zuordnung wie im Einkauf
  * (DESIGN.md, Wischbedienung): der Zeilenanfang traegt das Positive -
- * erledigen -, das Zeilenende das Destruktive. Beide federn zurueck: die
- * erledigte Aufgabe BLEIBT in der Liste (sie setzt nur ihre Frist zurueck),
- * und das Loeschen ist fuenf Sekunden lang widerrufbar - eine hinausgeflogene
- * Karte haette in beiden Faellen behauptet, die Zeile sei weg.
+ * erledigen -, das Zeilenende das Destruktive. Erledigen federt zurueck: die
+ * erledigte Aufgabe BLEIBT in der Liste (sie setzt nur ihre Frist zurueck).
+ * Loeschen nimmt die Zeile weg, also laeuft seine Flaeche zur vollen Breite
+ * (#1804); widerrufbar bleibt es fuenf Sekunden.
  *
  * Bei `housekeeping: read` bleibt die Verdrahtung aus (renderTasks() kehrt
  * vorher um), und die Zeile traegt `.swipe-row--static`, also keinen Chevron.
@@ -167,6 +167,7 @@ function wireTaskSwipe(content: HTMLElement) {
     },
     trailing: {
       reveal: '.swipe-reveal--delete',
+      flyOut: true,
       run: (row: HTMLElement) => {
         const task = taskOf(row);
         if (task) deleteTask(task, content);

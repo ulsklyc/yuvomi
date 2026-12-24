@@ -3,7 +3,7 @@
 Spatial composition standard for Yuvomi application pages and third-party extension modules.
 
 **Visual language** lives in [`DESIGN.md`](../DESIGN.md) and [`public/styles/tokens.css`](../public/styles/tokens.css).  
-**Spatial composition** lives here, in layout primitives, and in [`public/utils/page-layout.js`](../public/utils/page-layout.js).
+**Spatial composition** lives here, in layout primitives, and in [`public/utils/page-layout.ts`](../public/utils/page-layout.ts).
 
 ```text
 DESIGN SYSTEM
@@ -55,7 +55,7 @@ Application
 
 The composition modes are the implementation of three **width regimes** (DESIGN.md, "Die
 Breitenregel", 2026-09-26): *Lesemass* (`reading`, `form`), *Liste + Detail*
-(`.app-page--list-detail` on a reading or full root plus `public/utils/master-detail.js`; the
+(`.app-page--list-detail` on a reading or full root plus `public/utils/master-detail.ts`; the
 detail column appears once the page itself is at least `--layout-split-threshold` wide) and
 *Flaeche* (`full`, `dashboard`). Every page behind the shell is assigned to exactly one of them
 in the table in DESIGN.md; PAGE-017 to PAGE-019 hold table and code together.
@@ -64,7 +64,7 @@ in the table in DESIGN.md; PAGE-017 to PAGE-019 hold table and code together.
 **Columns inside the wide measure** (2026-10-05). A module made of short lists - rewards,
 waste, housekeeping - is not a reading page with an empty right half: it declares `dashboard`
 plus `app-page--columns` on the root and puts its content into `.page-columns`
-(`renderPageColumns()`). The list sits in the first track, capped at `--layout-reading`; from
+(`pageColumnsFrame()`). The list sits in the first track, capped at `--layout-reading`; from
 `--layout-split-threshold` of module surface a side column runs to the module edge
 (`--layout-rail-min` or wider). The header ends at the wide measure in **every** tab of the
 module, so the docked primary action does not move when the tab changes. A tab without a second
@@ -76,10 +76,9 @@ master data with the character of a form, and a readable column (about 612px) is
 width for it; it gets a side column only when the module has a second piece of content that
 belongs there.
 
-Since 2026-10-07 the housekeeping **tasks** tab fills its side column: the two figures "Due" and
-"Done this month" (`taskSummaryHtml()`, the same as on the overview) stand beside the list from
-the split threshold. Below 640px neither the figures nor the track are rendered - the phone
-keeps the plain list.
+The housekeeping **tasks** tab is one as well: the figures "Due" and "Done this month" that stood
+beside the list from 2026-10-07 repeated what the list and the visits tab already say, so since
+#2364 the track stays empty there.
 
 Arbitrary values such as `max-width: 843px` are prohibited.
 
@@ -118,7 +117,7 @@ Third-party modules declare intent; they do not implement geometry:
 }
 ```
 
-The router applies the declaration (`mountExtensionPage` in `public/router.js`): the
+The router applies the declaration (`mountExtensionPage` in `public/shell/router/render-page.ts`): the
 `container` handed to the module's `render()` is the `.app-page--<composition>` root,
 `data-page-width` refines `--page-measure` inside the measured modes, and `context.page`
 carries the normalized values. A module renders header and body into that root; it does not
@@ -209,7 +208,7 @@ module CSS sizing the page.
 
 ### JavaScript helpers
 
-[`public/utils/page-layout.js`](../public/utils/page-layout.js):
+[`public/utils/page-layout.ts`](../public/utils/page-layout.ts):
 
 | Export | Role |
 |--------|------|
@@ -224,6 +223,13 @@ module CSS sizing the page.
 | `renderListSection` | list section with measure cap |
 | `renderMetricBand` | KPI band on the page measure |
 | `renderPageColumns` | `.page-columns` with `main`, optional `rail` and `railFirst` |
+
+These helpers return markup strings. A page drawn with lit-html uses the twins with
+the same elements, classes and attributes: `appPageFrame`, `pageHeaderFrame`, `pageTitleFrame`,
+`pageActionsFrame`, `pageBodyFrame`, `pageSectionFrame` and `listSectionFrame` in
+[`public/utils/page-frame.ts`](../public/utils/page-frame.ts), and `pageColumnsFrame` in
+[`public/utils/page-columns-frame.ts`](../public/utils/page-columns-frame.ts). `test:page-frame` and
+`test:page-columns-frame` hold each pair equal, so a change to one goes into the other.
 
 Modules must not set page width, gutters, or breakpoints. They pass content into these helpers.
 
@@ -267,7 +273,7 @@ Enforced in [`test/test-frontend-audit.js`](../test/test-frontend-audit.js):
 | PAGE-020 | One outer edge per module: no tab switches `--page-measure` or a header modifier, and a page using `.page-columns` declares `dashboard` and the container |
 
 **Scope: every page behind the app shell.** The audit derives that set from
-`public/router.js` rather than from a list somebody has to remember: a route with
+`public/shell/router/routes.ts` rather than from a list somebody has to remember: a route with
 `requiresAuth: false` renders without navigation and is outside the contract, and
 everything else is inside it. A page added tomorrow is covered on the day it gets
 a route, without anyone adding it anywhere.

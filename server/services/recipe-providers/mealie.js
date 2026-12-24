@@ -16,7 +16,7 @@
  *               server/utils/ssrf.js, ./categorize.js
  */
 import { categorizeIngredient } from './categorize.js';
-import { markupToText, servingsFrom } from './markup-text.js';
+import { markupToText, numberedSteps, servingsFrom } from './markup-text.js';
 import { safeRequest } from '../../utils/http.js';
 import { createGuardedLookup } from '../../utils/ssrf.js';
 // Opt-in RECIPE_PROVIDER_ALLOW_PRIVATE_NETWORK: eine Stelle fuer beide Adapter
@@ -103,41 +103,6 @@ function flattenIngredient(ing) {
   return { name, quantity, category };
 }
 
-/**
- * Beschreibung und Zubereitungsschritte zu einem `notes`-Text (#2363).
- * Yuvomi-Rezepte haben kein Schrittfeld; `notes` ist Klartext und wird im
- * Frontend per textContent mit white-space: pre-wrap gezeigt - Markdown (etwa
- * fette Titel) bliebe dort als Sternchen stehen, HTML als Tag (#2558). Deshalb
- * laeuft jeder Text durch markupToText(), dann: Beschreibung, eine Leerzeile,
- * je Schritt "N. Ueberschrift: Text". Mealie trennt die Abschnittsueberschrift
- * (`title`) von der Schrittueberschrift (`summary`, #2822): der Abschnitt steht
- * als eigene Zeile vor seinem Schritt, die Nummern laufen ueber Abschnitte
- * weiter wie in Mealie, derselbe Abschnitt auf Folgeschritten steht nur einmal. Ein Schritt, der nur einen Abschnitt traegt, bleibt ein
- * nummerierter Schritt mit diesem Wort. Leerzeilen INNERHALB eines Schritts
- * fallen weg, damit die Nummern die einzige Gliederung bleiben. Leere Schritte
- * (auch einer, der nur ein Bild war) fallen raus und zählen nicht mit; nichts
- * von beidem ergibt null wie bisher.
- */
-function composeNotes(description, instructions) {
-  const lines = [];
-  let number = 0;
-  let lastSection = '';
-  for (const step of Array.isArray(instructions) ? instructions : []) {
-    const section = markupToText(step?.title).replace(/\s+/g, ' ');
-    const summary = markupToText(step?.summary).replace(/\s+/g, ' ');
-    const text = markupToText(step?.text).replace(/\n{2,}/g, '\n');
-    const body = summary && text ? `${summary}: ${text}` : summary || text;
-    if (!body && !section) continue;
-    // Ein Abschnitt steht einmal, auch wenn Mealie ihn auf Folgeschritten wiederholt.
-    if (body && section && section !== lastSection) lines.push(section);
-    if (section) lastSection = section;
-    number += 1;
-    lines.push(`${number}. ${body || section}`);
-  }
-  const parts = [markupToText(description), lines.join('\n')].filter(Boolean);
-  return parts.length ? parts.join('\n\n') : null;
-}
-
 export class MealieAdapter {
   constructor(account) {
     this.provider = 'mealie';
@@ -148,8 +113,9 @@ export class MealieAdapter {
     // syncStamp). 2 = Zubereitungsschritte in notes (#2363), 3 = Schritte als
     // Klartext statt Markdown/HTML und Portionen aus recipeServings (#2558),
     // 4 = Abschnitt und Schrittueberschrift in notes, Name eines verknuepften
-    // Rezepts, Zutatennotiz in Klammern (#2822, #2823, #2875).
-    this.mirrorFormat = 4;
+    // Rezepts, Zutatennotiz in Klammern (#2822, #2823, #2875), 5 = Schritte
+    // in preparation statt in notes (#1751).
+    this.mirrorFormat = 5;
     this.base = String(account.base_url || '').replace(/\/+$/, '');
     this.token = account.api_token;
     // `base_url` muss vom Server aus erreichbar sein (z. B. ein Docker-internes
@@ -221,7 +187,8 @@ export class MealieAdapter {
       updatedAt: detail.updatedAt,
       slug: detail.slug,
       title: detail.name,
-      notes: composeNotes(detail.description, detail.recipeInstructions),
+      notes: markupToText(detail.description) || null,
+      preparation: numberedSteps(detail.recipeInstructions),
       hasImage: Boolean(detail.image),
       // Mealie 1.x+: recipeServings (Zahl, 0 = keine Angabe). recipeYield ist
       // freier Text ("1 Laib") und bewusst KEINE Quelle fuer Portionen.

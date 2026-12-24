@@ -1,0 +1,7 @@
+export default {
+    version: 300,
+    description: 'rewards: a goal per member (#1359)',
+    // The reward a participant saves for. NULL (every existing row) keeps the
+    // automatic rule of public/utils/reward-goal.ts. Deleting the reward clears it.
+    up: 'ALTER TABLE reward_participants ADD COLUMN goal_catalog_id INTEGER REFERENCES reward_catalog(id) ON DELETE SET NULL',
+  };

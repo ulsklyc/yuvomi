@@ -24,10 +24,10 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
 import { pageSourceFiles } from './page-files.js';
-import { CHART, AXIS_GAP, chartGridMarkup, fitChartGutter, watchChartGutters } from '../public/utils/chart.js';
+import { CHART, AXIS_GAP, chartGridMarkup, fitChartGutter, watchChartGutters } from '../public/utils/chart.ts';
+import { readFileSync } from './read-source.js';
 
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
 const panelRules = [...eachRule(read('../public/styles/panel.css'))].filter((rule) => rule.at.length === 0);
@@ -340,7 +340,7 @@ test('chart.js beobachtet document.body, sobald es geladen ist', async () => {
   const before = { document: globalThis.document, MutationObserver: globalThis.MutationObserver, ResizeObserver: globalThis.ResizeObserver };
   Object.assign(globalThis, { document: { body }, ...options });
   try {
-    await import('../public/utils/chart.js?mit-dokument');
+    await import('../public/utils/chart.ts?mit-dokument');
   } finally {
     for (const [name, value] of Object.entries(before)) {
       if (value === undefined) delete globalThis[name];

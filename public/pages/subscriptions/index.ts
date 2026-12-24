@@ -12,10 +12,10 @@
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { foreign } from '/utils/lit-draw.ts';
-import { renderSkeletonList } from '/utils/skeleton.js';
-import { mountLoadError } from '/utils/empty-state.js';
-import { renderPageSearch } from '/utils/page-search.js';
-import { metricGlanceSkeletonHtml } from '/utils/metric-glance.js';
+import { renderSkeletonList } from '/utils/skeleton.ts';
+import { mountLoadError } from '/utils/empty-state.ts';
+import { renderPageSearch } from '/utils/page-search.ts';
+import { metricGlanceSkeletonHtml } from '/utils/metric-glance.ts';
 import { state, subsState, subsHooks, pageOwner, isCurrentOwner } from './state.ts';
 import { setHtml } from './common.ts';
 import { load } from './data.ts';

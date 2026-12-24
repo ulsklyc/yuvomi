@@ -1,0 +1,397 @@
+/* Part of dashboard.css, which lists the parts in cascade order. */
+@layer legacy {
+/* --------------------------------------------------------
+ * Dashboard-Layout-Wurzel + Scroll-Invariante (Issue #166)
+ * -------------------------------------------------------- */
+.dashboard {
+  /* Die Breite gibt das Polster vor (oben, `--page-inline-pad`): ein eigenes
+   * Hoechstmass liesse die Uebersicht wieder an einer anderen Kante stehen. */
+  max-width: none;
+  /* Scroll-Invariante (Issue #166): isolation:isolate + overflow:clip auf .dashboard
+   * lösen auf iOS WebKit Blank-Screen beim Scrollen aus — daher hier explizit auf den
+   * Default belassen und NICHT überschreiben. Scroll läuft über .app-content (wie auf
+   * jeder anderen Seite); height:100% auf .dashboard geht nicht, weil .page-transition
+   * (der direkte Parent) height:auto hat — height:100% löst sich per CSS-Spec zu auto auf
+   * und bricht jeden internen Scroll-Container-Ansatz. */
+  isolation: auto;
+  overflow: visible;
+}
+
+/* --------------------------------------------------------
+ * „Heute"-Masthead: EIN erhöhtes Material-Band trägt Begrüßung + Glance-Cockpit
+ * als Signature-Kopf (statt zwei gestapelter gerahmter Kästen). Solide Tönung
+ * (opak, #166-sicher); die Tageszeit spricht über einen weichen Eck-Glow
+ * (Pseudo-Element wie die Wetterkarte) und den Verlaufstext der Begrüßung —
+ * nie über eine Flächenfüllung des Bandes.
+ * -------------------------------------------------------- */
+/* HIG: der Kopf ist KEINE Karte. Large-Title-Gruß und Glance-Cockpit
+ * stehen direkt auf dem Grouped Background — wie der „Heute"-Kopf in Apple
+ * News/Fitness. Das frühere Material-Band (Tint-Fläche, Rahmen, Eck-Glow)
+ * gehörte zur abgelösten Welt. */
+.dashboard-masthead {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  /* Ohne eigenes Polster oben (R24, G0 Inv-1): die Seite traegt es, so steht
+   * der Kopf wie jeder Modulkopf. */
+  padding: 0;
+}
+
+/* Legacy-Zeitklassen bleiben als No-Op bestehen (router setzt sie weiter). */
+.dashboard-masthead--slim {
+  padding: 0;
+}
+
+/* Entrahmte innere Zone: das Masthead-Band trägt Rahmen/Schatten/Padding. */
+.dashboard-overview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  /* Container: Kopfzeile bricht nach eigenem Platz von Spalte auf Zeile um. */
+  container: dashboard-overview / inline-size;
+}
+
+/* DATUMSZEILE MIT WERKZEUGEN, DARUNTER DER TITEL UEBER DIE VOLLE BREITE
+ * (Critique 2026-09-23, P1).
+ *
+ * Hier stand eine Flex-Zeile: links der Grusstapel, rechts die Werkzeugspalte.
+ * Mobil nahm die Spalte dem Large Title die halbe Breite - bei 390px blieben
+ * ihm 171px, „Guten Abend, Linda" brach dreizeilig um, das Datum zweizeilig,
+ * und der erste Inhalt stand bei 274 von 844px. Die Knoepfe gehoeren in die
+ * Datumszeile, wie die Leistenknoepfe ueber einem Large Title; der Titel
+ * bekommt die ganze Zeile darunter. Gemessen danach: einzeilig bei 390 und 375,
+ * erster Inhalt bei rund 160px.
+ *
+ * Ab 640px Kopfbreite passt beides nebeneinander, und dort bleibt die alte
+ * Gestalt: die Werkzeuge stehen oben rechts auf Hoehe des Datums und ueberspannen
+ * die Zeilen des Grusses, statt der Datumszeile ihre 40px Hoehe aufzuzwingen.
+ * Der Desktop-Kopf wird dadurch nicht hoeher, sondern um den Stand-Anker
+ * niedriger (67 → 63px). */
+/* DIE WETTERZEILE STEHT MOBIL NEBEN DEN WERKZEUGEN (R23, Critique G1 P2).
+ * Die Knoepfe sind am Finger 48px hoch, das Datum daneben 16px: die erste
+ * Zeile war 32px leerer Streifen, und die Wetterzeile kostete unter dem Gruss
+ * eine eigene. Jetzt stehen Datum und Wetter gestapelt in der Hoehe der
+ * Knoepfe, der Gruss darunter ueber die volle Breite - die erste Zeile des
+ * Tagesprogramms rueckt bei 390x844 von y 226 nach oben. Ohne Wetter bleibt
+ * die Zeile leer und hoch wie zuvor. */
+.dashboard-overview__header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "date    tools"
+    "weather tools"
+    "title   title";
+  align-items: center;
+  column-gap: var(--space-3);
+}
+
+@container dashboard-overview (max-width: 639px) {
+  .dashboard-overview__header:not(.dashboard-overview__header--editing) > .dashboard-overview__weather {
+    align-self: start;
+  }
+}
+
+@container dashboard-overview (min-width: 640px) {
+  .dashboard-overview__header {
+    grid-template-areas:
+      "date    tools"
+      "title   tools"
+      "weather tools";
+    align-items: start;
+  }
+}
+
+/* Bearbeiten-Modus: die Werkzeugleiste (Hinweis, Knoepfe, Speichern) braucht
+ * eine eigene Zeile und laeuft mobil unter dem Gruss ueber die volle Breite; ab
+ * 640px Kopfbreite steht sie wieder rechts, mittig zum Gruss. */
+.dashboard-overview__header--editing {
+  grid-template-areas:
+    "date    date"
+    "title   title"
+    "weather weather"
+    "tools   tools";
+  row-gap: var(--space-2);
+}
+
+@container dashboard-overview (min-width: 640px) {
+  .dashboard-overview__header--editing {
+    grid-template-areas:
+      "date    tools"
+      "title   tools"
+      "weather tools";
+    row-gap: 0;
+  }
+
+  .dashboard-overview__header--editing > .dashboard-overview__tools {
+    align-self: center;
+  }
+}
+
+/* DIE KOMPAKTE HOEHENKLASSE (DESIGN.md, „Die Chrome-Regel"): unter 500px
+ * Fensterhoehe faellt der Kopf auf seine Bar-Zeile. Hier ist das die
+ * Datumszeile mit den Knoepfen - Gruss und Wetterzeile treten ab. Bei 640x400
+ * (ein 1280x800-Laptop bei 200 % Zoom) standen sonst gut 150px Kopf ueber
+ * einem Inhalt von 400. Der Gruss bleibt als Ueberschrift im Dokument, nur
+ * nicht im Bild: Screenreader finden die Seite weiter unter ihrem h2. */
+@media (max-height: 499px) {
+  .dashboard-overview__header:not(.dashboard-overview__header--editing) > .dashboard-overview__title,
+  .dashboard-overview__header:not(.dashboard-overview__header--editing) > .dashboard-overview__weather {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+}
+
+.dashboard-overview__date {
+  /* Apple-News-Muster: Datum als Versal-Footnote über dem Large Title.
+   * Echte Information, kein dekorativer Kicker — Kanon-Bestandteil. */
+  grid-area: date;
+  /* Am FUSS seiner Zeile, direkt ueber dem Titel, zu dem es gehoert; die
+   * Knoepfe daneben sind hoeher (48px) und ragen nach oben. Mittig stand es
+   * 19px ueber dem Titel und las sich als Beschriftung der Knoepfe. */
+  align-self: end;
+  display: block;
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+
+.dashboard-overview__title {
+  grid-area: title;
+  margin: var(--space-1) 0 0;
+  color: var(--color-text-primary);
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: manual;
+}
+
+/* HIG: Large Titles tragen IMMER Label-Farbe — kein Gradient-Text.
+ * Der frühere Tageszeit-Verlauf gehörte zur abgelösten Welt; die Tageszeit
+ * spricht jetzt allein über den Grußtext selbst. Die --morning/--day/
+ * --evening-Klassen bleiben als No-Op bestehen (router setzt sie weiter). */
+.dashboard-overview__title--morning,
+.dashboard-overview__title--day,
+.dashboard-overview__title--evening {
+  color: var(--color-text-primary);
+}
+
+/* Wetter als Masthead-Zeile (Apple-Today-Muster): beilaeufiger Kontext unterm
+ * Gruss in der Sekundaerstimme - nie lauter als der Large Title. Ersetzt die
+ * Wetter-Karte als Default; die Karte bleibt Wandtablet-Opt-in. */
+.dashboard-overview__weather {
+  grid-area: weather;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: var(--space-1) 0 0;
+  color: var(--color-text-secondary);
+}
+
+.dashboard-overview__weather-icon {
+  flex: 0 0 auto;
+  /* Lucide rendert 24px-SVGs; die Zeile spricht in Textgroesse mit. width/height
+   * statt font-size, weil auch der OWM-<img>-Zweig dieselbe Kante braucht. */
+  width: var(--space-4);
+  height: var(--space-4);
+  /* Derselbe Wetterton wie auf der Karte - die beiden Anzeigen schliessen sich
+   * gegenseitig aus (ist die Karte sichtbar, entfaellt die Zeile), aber wer
+   * zwischen den Zustaenden wechselt, darf nicht zwei Farben fuer dasselbe
+   * Wetter sehen. Kein Licht und keine Bewegung: die Zeile ist beilaeufiger
+   * Kontext unterm Gruss und bleibt es. */
+  color: var(--weather-tone, currentColor);
+}
+
+/* Die Werkzeuge: Wand-Einstieg und Anpassen, im Bearbeiten-Modus davor der
+ * Hinweis und die Leiste. Sie brechen um statt zu quetschen, damit die Leiste
+ * auf schmalen Koepfen eine zweite Zeile nehmen kann. */
+.dashboard-overview__tools {
+  grid-area: tools;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+/* Am Desktop ist die Werkzeugzeile ein Ziel hoch und ihre Knoepfe stehen
+ * mittig darin - wie die Titelzeile eines Modulkopfs (R24, G0 Inv-1, siehe
+ * `.dashboard` oben): „+ Neu" bei y14 wie jedes „+ Nomen". */
+@media (min-width: 1024px) {
+  .dashboard-overview__tools {
+    min-block-size: var(--target-base);
+    align-items: center;
+  }
+}
+
+/* DAS ANPASSEN-MENUE (R19, Entscheidung Ulas 2026-10-16). Unter 768px stehen
+ * Anpassen und Wand-Modus als Eintraege EINES Menues (settings-2), ab 768px als
+ * die zwei Knoepfe wie bisher. Je Breite genau ein Weg; die Eintraege klicken
+ * die Knoepfe (dashboard.js), die dafuer im Baum bleiben. Ein Display hat kein
+ * Anpassen und damit kein Menue - dort bleibt der Wand-Knopf stehen. */
+.dashboard-tools-btn {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .dashboard-tools-btn {
+    display: inline-flex;
+  }
+
+  .dashboard-overview__tools:has(> .dashboard-tools-btn) > #dashboard-wall-enter,
+  .dashboard-overview__tools:has(> .dashboard-tools-btn) > #dashboard-customize-btn {
+    display: none;
+  }
+}
+
+/* DIE WETTERZEILE STEHT IN JEDER BREITE IM KOPF (R24, Entscheidung E7 a;
+ * Critique G1-Uebersicht-P3-5). Seit R19 stand sie mobil auch neben der Karte,
+ * ab 768px schlossen sich beide aus - am Desktop lag das Jetzt dann nur in der
+ * Karte unter der Falz (1440: y 952). Jetzt dieselbe Zeile an derselben Stelle
+ * in beiden Breiten; die Karte bleibt das Opt-in fuer die Vorhersage. */
+
+/* DIE KOPF-ICON-HAUT DER SHELL (D1, Critique 2026-10-16): Haut, Tinte und
+ * Hover kommen aus `.btn.btn--secondary.btn--icon` im Markup, wie Lupe,
+ * Filter und „..." in jedem Modulkopf. Hier standen bis dahin graue Kreise
+ * ohne Rahmen (eigene Flaeche --neutral-200) - die dritte Haut fuer denselben
+ * Kopfknopf.
+ *
+ * SEIT R22 (D8) AUCH DIE GROESSE DER SHELL: hier standen 48px und eine
+ * 18px-Glyphe, waehrend jeder Modulkopf am Zeiger 40px und 16px fuehrt
+ * (`.page-toolbar .btn--icon`, `.btn > svg`). Die Flaeche kommt jetzt aus
+ * `.btn--icon` (`--target-base`, am Finger 48px), am Zeiger ab 1024px aus
+ * derselben Regel wie die Modulkoepfe; die Glyphe aus der Grundregel. */
+.dashboard-icon-btn {
+  padding: 0;
+  flex: 0 0 auto;
+}
+
+/* Am Zeiger reichen die 40px der Desktop-Welt (--target-md, Zielgroessen-Regel
+ * in tokens.css §11b); das Kriterium ist die Zeigerfaehigkeit, nicht die
+ * Breite (2026-09-23, gemessen 40x40 am 1180er Touch-Tablet). Bis R22 setzte
+ * die Regel `width`/`height`, und das `min-height` von `.btn--icon`
+ * (--target-base, 44px) schlug sie: der Kopf mass 44 neben 40er Nachbarn. */
+@media (min-width: 1024px) and (hover: hover) {
+  .dashboard-icon-btn {
+    min-height: var(--target-md);
+    min-width: var(--target-md);
+  }
+}
+
+/* Einmaliger Erststart-Hinweis: sanfter Akzent-Puls, der zeigt, wo Widgets
+   wieder eingeblendet werden. Läuft dreimal und endet ruhig. */
+@keyframes dashboard-icon-hint {
+  0%   { box-shadow: 0 0 0 0 color-mix(in srgb, var(--active-module-accent, var(--color-accent)) 45%, transparent); }
+  70%  { box-shadow: 0 0 0 9px color-mix(in srgb, var(--active-module-accent, var(--color-accent)) 0%, transparent); }
+  100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--active-module-accent, var(--color-accent)) 0%, transparent); }
+}
+
+.dashboard-icon-btn--hint {
+  color: var(--color-text-primary);
+  border-color: color-mix(in srgb, var(--active-module-accent, var(--color-accent)) var(--tint-hint), var(--color-border));
+  animation: dashboard-icon-hint 1.6s var(--ease-out) 3;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-icon-btn--hint {
+    animation: none;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--active-module-accent, var(--color-accent)) var(--tint-shadow), transparent);
+  }
+}
+
+.dashboard-customize-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+/* Die Reichweite steht ueber den Knoepfen, nicht neben ihnen: sie beantwortet
+   eine Frage, die vor dem Speichern entsteht, und darf die Knopfreihe nicht
+   schmaler machen (#585, Critique 2026-08-16). */
+/* Der Hinweis-Block ueber der Anpassen-Leiste: erst der Satz zur Reichweite,
+ * darunter - nur fuer Folger der Haushalts-Vorgabe - der Satz, WORAN man gerade
+ * haengt (#827). Zwei Zeilen, damit "gilt nur fuer dich" und "du folgst der
+ * Vorgabe" nicht als ein Widerspruch in einem Satz stehen: das eine sagt, wen
+ * eine Aenderung trifft, das andere, woher der aktuelle Stand kommt. */
+.dashboard-customize-scope {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  column-gap: var(--space-2);
+  align-self: center;
+  min-block-size: var(--target-md);
+  margin: 0;
+  text-align: right;
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+}
+
+.dashboard-customize-scope p,
+.dashboard-customize-footnote p {
+  margin: 0;
+}
+
+.dashboard-customize-scope__state {
+  color: var(--color-text-tertiary);
+}
+
+/* "MEHR DAZU" WIE IN DEN EINSTELLUNGEN (DW-P2-9; settings.css
+ * `.settings-hint-fold`, R22 D13): ein Textknopf in Akzenttinte auf der
+ * Hinweisstufe, der Pfeil zeigt die Richtung, natives `<details>`. Offen
+ * steht der Hintergrund in eigener Zeile unter dem Satz. */
+.dashboard-customize-scope__summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-block-size: var(--target-base);
+  color: var(--color-accent);
+  font-size: var(--type-caption);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+  list-style: none;
+}
+
+.dashboard-customize-scope__summary::-webkit-details-marker {
+  display: none;
+}
+
+.dashboard-customize-scope__summary:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+  border-radius: var(--radius-sm);
+}
+
+.dashboard-customize-scope__icon {
+  width: var(--icon-md);
+  height: var(--icon-md);
+  flex: 0 0 auto;
+  transition: transform var(--transition-fast);
+}
+
+.dashboard-customize-scope__more[open] {
+  flex-basis: 100%;
+}
+
+.dashboard-customize-scope__more[open] .dashboard-customize-scope__icon {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-customize-scope__icon {
+    transition: none;
+  }
+}
+
+}

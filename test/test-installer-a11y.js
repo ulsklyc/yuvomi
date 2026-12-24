@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 
 import { SUPPORTED_LOCALES } from '../tools/installer/i18n-mini.js';
+import { readFileSync } from './read-source.js';
+import { rootBody } from './css-rules.js';
 
 const HTML_PATH = new URL('../tools/installer/install.html', import.meta.url);
 const LOCALES_DIR = new URL('../tools/installer/locales/', import.meta.url);
@@ -641,7 +643,7 @@ test('die ausgeschaltete Schalterbahn des Installers haelt 3:1, in beiden Themes
   const paare = [];
   for (const [theme, from] of [['hell', 0], ['dunkel', htmlDark]]) {
     const track = cssVar(html, '--color-switch-off', from);
-    // Karte (--color-surface) und Buehne (--color-bg); der Knopf traegt --color-surface.
+    // Karte (--color-surface) und Buehne (--color-bg).
     for (const ground of ['--color-surface', '--color-bg']) paare.push([theme, track, ground, cssVar(html, ground, from)]);
   }
   for (const [theme, track, ground, bg] of paare) {
@@ -649,6 +651,105 @@ test('die ausgeschaltete Schalterbahn des Installers haelt 3:1, in beiden Themes
     assert.ok(ratio >= 3,
       `Inline-Fallback ${theme}: Schalterbahn ${track} auf ${ground} (${bg}) erreicht nur ${ratio.toFixed(2)}:1, WCAG 1.4.11 verlangt 3:1`);
   }
+});
+
+/* Der Schalterknopf bleibt im Dark Mode hell - aus und an (#2989, nach #1794).
+ *
+ * .toggle__track::after trug --color-surface (#2B2825 im Dark Mode) und stand
+ * damit als dunkler Punkt auf einer helleren Bahn; die An-Bahn trug den
+ * Text-Akzent --color-accent (#A78BFA), der gegen einen weissen Knopf nur auf
+ * 2,72:1 kaeme. Abgeleitet aus den deklarierten Regeln, geprueft gegen beide
+ * Quellen (Inline-Fallback und tokens.css) in beiden Themes: der Knopf ist
+ * heller als seine Bahn und haelt 3:1 (WCAG 1.4.11) - im Aus- und An-Zustand. */
+test('der Schalterknopf des Installers ist in beiden Themes heller als seine Bahn und haelt 3:1', () => {
+  /** @param {string | null} m */
+  const base = (m) => m === null;
+  /** @param {string} sel */
+  const tokenOf = (sel) => {
+    /** @param {string} s */
+    const matchSel = (s) => s === sel;
+    const raw = declared(matchSel, 'background', base) ?? declared(matchSel, 'background-color', base);
+    const token = raw?.match(/^var\(\s*(--[\w-]+)\s*\)$/)?.[1] ?? null;
+    assert.ok(token, `${sel} setzt keinen Token-Hintergrund (${raw})`);
+    return token;
+  };
+  const knobToken = tokenOf('.toggle__track::after');
+  const tracks = {
+    aus: tokenOf('.toggle__track'),
+    an: tokenOf('.toggle input:checked + .toggle__track'),
+  };
+
+  /** @param {string} css */
+  const strip = (css) => css.replace(/\/\*[\s\S]*?\*\//g, '');
+  /**
+   * @param {string} src
+   * @param {string} head
+   * @param {number} [from]
+   */
+  const block = (src, head, from = 0) => {
+    const at = src.indexOf(head, from);
+    if (at === -1) return null;
+    let depth = 0;
+    for (let k = src.indexOf('{', at); k < src.length; k++) {
+      if (src[k] === '{') depth++;
+      else if (src[k] === '}' && --depth === 0) return src.slice(src.indexOf('{', at) + 1, k);
+    }
+    return null;
+  };
+  /**
+   * @param {string} body
+   * @returns {Record<string, string>}
+   */
+  const decls = (body) => {
+    const flat = body.includes('{') ? body.replace(/[^{}]*\{[^{}]*\}/g, '') : body;
+    return Object.fromEntries([...flat.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));
+  };
+  /**
+   * @param {string} name
+   * @param {Record<string, string>} env
+   * @param {number} [depth]
+   * @returns {string}
+   */
+  const resolve = (name, env, depth = 0) => {
+    assert.ok(depth < 20, `var()-Kette zu tief: ${name}`);
+    const val = env[name];
+    assert.ok(val !== undefined, `${name} fehlt in den Tokens`);
+    return val.replace(/var\(\s*(--[\w-]+)\s*\)/g, (_, /** @type {string} */ ref) => resolve(ref, env, depth + 1)).trim();
+  };
+
+  const fbCss = strip(html.slice(html.indexOf('<style>'), html.indexOf('</style>')));
+  const fbLight = decls(block(fbCss, ':root') ?? '');
+  const fbDark = { ...fbLight, ...decls(block(block(fbCss, '@media (prefers-color-scheme: dark)') ?? '', ':root') ?? '') };
+
+  const tkCss = strip(tokensCss);
+  const tkLight = decls(rootBody(tkCss));
+  const tkDark = { ...tkLight, ...decls(block(tkCss, ':root:not([data-theme="light"]) {') ?? '') };
+
+  /** @type {string[]} */
+  const findings = [];
+  /** @type {Array<[string, Record<string, string>]>} */
+  const sources = [
+    ['Inline-Fallback hell', fbLight],
+    ['Inline-Fallback dunkel', fbDark],
+    ['tokens.css hell', tkLight],
+    ['tokens.css dunkel', tkDark],
+  ];
+  for (const [quelle, env] of sources) {
+    const knobHex = resolve(knobToken, env);
+    assert.match(knobHex, /^#[0-9a-f]{6}$/i, `${quelle}: ${knobToken} ist keine Hex-Farbe (${knobHex})`);
+    for (const [state, trackToken] of Object.entries(tracks)) {
+      const trackHex = resolve(trackToken, env);
+      assert.match(trackHex, /^#[0-9a-f]{6}$/i, `${quelle}: ${trackToken} ist keine Hex-Farbe (${trackHex})`);
+      if (luminance(knobHex) <= luminance(trackHex)) {
+        findings.push(`${quelle}, ${state}: Knopf ${knobToken} (${knobHex}) ist nicht heller als Bahn ${trackToken} (${trackHex})`);
+      }
+      const ratio = contrastRatio(knobHex, trackHex);
+      if (ratio < 3) {
+        findings.push(`${quelle}, ${state}: Knopf ${knobHex} auf Bahn ${trackHex} erreicht nur ${ratio.toFixed(2)}:1, WCAG 1.4.11 verlangt 3:1`);
+      }
+    }
+  }
+  assert.deepEqual(findings, []);
 });
 
 test('der Installer nutzt kein --color-text-on-accent (folgt dem Theme nicht)', () => {
@@ -695,7 +796,7 @@ test('der Inline-Fallback stimmt Wert fuer Wert mit tokens.css ueberein', () => 
   };
   /** Deklarationen der OBERSTEN Ebene eines Blocks (verschachtelte Regeln fallen weg). */
   const decls = body => {
-    const flat = body.replace(/[^{}]*\{[^{}]*\}/g, '');
+    const flat = body.includes('{') ? body.replace(/[^{}]*\{[^{}]*\}/g, '') : body;
     return Object.fromEntries([...flat.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map(m => [m[1], m[2].trim()]));
   };
   const resolve = (value, env, depth = 0) => {
@@ -715,7 +816,7 @@ test('der Inline-Fallback stimmt Wert fuer Wert mit tokens.css ueberein', () => 
   const fbLinear = decls(block(block(fbCss, linear) ?? '', ':root') ?? '');
   const fbDark = decls(block(block(fbCss, '@media (prefers-color-scheme: dark)') ?? '', ':root') ?? '');
   assert.ok(Object.keys(fbDark).length > 0, 'Dark-Block im Inline-Fallback nicht gefunden');
-  const tkBase = decls(block(tkCss, ':root {'));
+  const tkBase = decls(rootBody(tkCss));
   const tkLinear = decls(block(block(tkCss, linear), ':root'));
   const tkDark = decls(block(tkCss, ':root:not([data-theme="light"]) {'));
   assert.ok(Object.keys(tkDark).length > 0, 'Dark-Block in tokens.css nicht gefunden');
@@ -2336,10 +2437,10 @@ test('jede Boolean-Einstellung ist ein Schalter der App, keine nackte Checkbox',
   assert.equal(val('.toggle input:checked + .toggle__track::after', 'transform'), 'translateX(18px)');
   assert.equal(val('html[dir="rtl"] .toggle input:checked + .toggle__track::after', 'transform'), 'translateX(-18px)',
     'in RTL laeuft der Knopf aus der Bahn');
-  // Farben aus Tokens: aus = --color-switch-off (#1572), an = Akzent, Knopf = Flaeche.
+  // Farben aus Tokens: aus = --color-switch-off (#1572), an = --color-btn-primary, Knopf = --color-switch-knob (#1794, #2989).
   assert.equal(val('.toggle__track', 'background-color'), 'var(--color-switch-off)');
-  assert.equal(val('.toggle input:checked + .toggle__track', 'background-color'), 'var(--color-accent)');
-  assert.equal(val('.toggle__track::after', 'background'), 'var(--color-surface)');
+  assert.equal(val('.toggle input:checked + .toggle__track', 'background-color'), 'var(--color-btn-primary)');
+  assert.equal(val('.toggle__track::after', 'background'), 'var(--color-switch-knob)');
   // Bewegung wie die App: aus ruhig, an federnd.
   assert.equal(val('.toggle__track::after', 'transition'), 'transform var(--duration-sm) var(--ease-out)');
   assert.equal(val('.toggle input:checked + .toggle__track::after', 'transition'), 'transform var(--duration-xl) var(--ease-glass)');
@@ -2347,12 +2448,15 @@ test('jede Boolean-Einstellung ist ein Schalter der App, keine nackte Checkbox',
   assert.match(val('label.toggle-row:has(input:focus-visible)', 'box-shadow') ?? '', /var\(--color-accent\)/,
     'der Schalter zeigt keinen Tastaturfokus');
   assert.ok(Number(val('.toggle input:disabled + .toggle__track', 'opacity')) < 1, 'ein gesperrter Schalter sieht aus wie ein freier');
-  // Jedes neue Token steht im Fallback, --color-switch-off in beiden Themes.
-  for (const name of ['--color-switch-off', '--ease-glass', '--glass-inset-thumb']) {
+  // Jedes neue Token steht im Fallback, --color-switch-off und --color-btn-primary in beiden Themes;
+  // --color-switch-knob bleibt absichtlich ohne Dark-Zwilling hell.
+  for (const name of ['--color-switch-off', '--color-switch-knob', '--color-btn-primary', '--ease-glass', '--glass-inset-thumb']) {
     assert.ok(ROOT_VARS.has(name), `${name} fehlt im Inline-Fallback`);
   }
   const dark = html.slice(html.indexOf('@media (prefers-color-scheme: dark)'), html.indexOf('</style>'));
   assert.match(dark, /--color-switch-off:\s*#/, '--color-switch-off fehlt im Dunkel-Fallback');
+  assert.match(dark, /--color-btn-primary:\s*#/, '--color-btn-primary fehlt im Dunkel-Fallback');
+  assert.doesNotMatch(dark, /--color-switch-knob\s*:/, '--color-switch-knob darf im Dunkel-Fallback nicht umkippen');
 });
 
 /* Der Docker-Schritt hatte in der Liste keinen Eintrag: waehrend des laengsten

@@ -1306,6 +1306,7 @@
         "localCalendarDeleteDetail": "Termine aus diesem Kalender werden in den Standardkalender verschoben, und sein Exportlink funktioniert danach nicht mehr.",
         "localCalendarDeleteDetailIcloud": "Termine aus diesem Kalender werden in den Standardkalender verschoben und danach über Apple Calendar zu iCloud hochgeladen. Sein Exportlink funktioniert danach nicht mehr.",
         "localCalendarDeleteEventsLabel": "Auch die Termine löschen",
+        "localCalendarDeleteKeptHint": "Termine, die du nicht löschen darfst, werden stattdessen in den Standardkalender verschoben.",
         "localCalendarDeleteMoveLabel": "In diesen Kalender verschieben",
         "localCalendarDeleteExportNote": "Der Exportlink wird dann nicht mehr funktionieren.",
         "localCalendarDeleteIcloudHint": "In den Standardkalender verschobene Termine werden ebenfalls über Apple Calendar zu iCloud hochgeladen.",
@@ -1607,6 +1608,7 @@
         "intervalMonthly": "Monatlich",
         "intervalWeekly": "Wöchentlich",
         "intervalYearly": "Jährlich",
+        "seriesEndDateLabel": "Endet am (optional)",
         "confirmFirstLabel": "Erst nach Bestätigung buchen",
         "confirmFirstHint": "Jede erzeugte Buchung wartet auf deine Bestätigung. Bis dahin steht sie in der Liste, zählt aber in keiner Summe mit - Betrag und Datum lassen sich beim Bestätigen anpassen.",
         "confirmFirstHintSingle": "Diese Buchung wartet auf deine Bestätigung. Bis dahin steht sie in der Liste, zählt aber in keiner Summe mit - Betrag und Datum lassen sich beim Bestätigen anpassen.",
@@ -1986,6 +1988,7 @@
         "responsibleHint": "Wer sich um diese Buchung kümmert. Bewegt kein Geld - zum Abrechnen gibt es die geteilten Ausgaben.",
         "responsibleFilterTo": "Nur Buchungen von {{name}}",
         "clearResponsibleFilter": "Zuständigen-Filter aufheben",
+        "groupByDay": "Nach Tagen",
         "groupByResponsible": "Nach Zuständigen",
         "responsibleNobody": "Niemand zuständig",
         "handoverToSplit": "In geteilte Ausgaben übernehmen",
@@ -2541,7 +2544,7 @@
         "apiTokenNeverExpires": "Kein Ablaufdatum",
         "apiTokenLastUsed": "Zuletzt verwendet",
         "apiTokenNeverUsed": "Nie verwendet",
-        "apiTokenScopeHint": "Wähle, was der Token lesen oder ändern darf. Ausgeschaltet darf er alles, was die gewählte Person darf.",
+        "apiTokenScopeHint": "Wähle, was der Token lesen oder ändern darf. Einstellungen, die Administratoren vorbehalten sind, bleiben ihm dann verschlossen. Ausgeschaltet darf er alles, was die gewählte Person darf.",
         "apiTokenScopeFull": "Voller Zugriff (kein Scoping)",
         "apiTokenScopeLimit": "Auf ausgewählte Module beschränken",
         "apiTokenScopeRead": "Lesen",
@@ -2973,6 +2976,7 @@
         "holidaySyncBtn": "Jetzt synchronisieren",
         "holidaySynced": "Feiertage synchronisiert.",
         "holidaySyncError": "Synchronisierung fehlgeschlagen.",
+        "holidaySyncIncomplete": "Nicht alle Feiertage konnten geladen werden. Später wird es automatisch erneut versucht.",
         "holidayLastSync": "Zuletzt: {{date}}",
         "holidayNeverSynced": "Noch nicht synchronisiert",
         "holidayCountryRequired": "Bitte zuerst ein Land auswählen.",
@@ -3697,6 +3701,8 @@
         "memberErrorGone": "Dieses Mitglied gibt es nicht mehr.",
         "memberErrorSsoEmailRequired": "Ein Konto nur mit SSO braucht eine E-Mail-Adresse, damit die erste SSO-Anmeldung es findet.",
         "memberErrorSsoEmailAmbiguous": "Diese E-Mail-Adresse hat schon ein anderes Mitglied. SSO könnte die Konten nicht auseinanderhalten.",
+        "backupSchedulerFailedPushTitle": "Sicherung fehlgeschlagen",
+        "backupSchedulerFailedPushBody": "Die automatische Sicherung ist nicht gelaufen. Der Grund steht in {{path}}.",
         "twoFactorAlreadyEnabled": "Die Zwei-Faktor-Anmeldung ist schon eingeschaltet. Lade die Seite neu, um den aktuellen Stand zu sehen.",
         "twoFactorSetupExpired": "Die Einrichtung ist abgelaufen. Brich ab und starte sie neu.",
         "oidcLinkErrorNotConfigured": "SSO ist auf diesem Server nicht mehr eingerichtet.",
@@ -3710,6 +3716,7 @@
         "icsErrorPrivateAddress": "Diese Adresse liegt in einem privaten Netz und wird aus Sicherheitsgründen nicht abgerufen. Verwende eine öffentlich erreichbare Adresse.",
         "icsErrorHttpStatus": "Die Adresse hat keinen Kalender geliefert (Antwort {{status}}). Prüfe die Adresse oder versuche es später noch einmal.",
         "icsErrorTooLarge": "Der Kalender unter dieser Adresse ist größer als {{limit_mb}} MB und kann nicht abgerufen werden.",
+        "icsErrorTooManyEvents": "Der Kalender enthält zu viele Termine oder Wiederholungen und wird nicht übernommen.",
         "backupRestoreErrorFileEmpty": "Die gewählte Datei ist leer. Wähle die Backup-Datei aus, die Yuvomi heruntergeladen hat. Hier wurde nichts geändert.",
         "backupRestoreErrorNotYuvomi": "Die Datei ist eine Datenbank, aber keine von Yuvomi. Wähle eine Backup-Datei, die Yuvomi heruntergeladen hat. Hier wurde nichts geändert.",
         "backupRestoreErrorNewerVersion": "Das Backup stammt aus einer neueren Yuvomi-Version. Aktualisiere Yuvomi zuerst und stelle es dann wieder her. Hier wurde nichts geändert.",
@@ -3724,7 +3731,9 @@
         "remoteErrorStatus": "Der Server hat mit Status {{status}} geantwortet.",
         "remoteErrorUnreachable": "Der Server ist nicht erreichbar. Die Adresse prüfen und ob der Server läuft.",
         "remoteErrorFailed": "Die Anfrage an den Server ist gescheitert.",
-        "caldavErrorAccountChanged": "Das Konto wurde gerade an anderer Stelle geändert. Bitte erneut speichern."
+        "caldavErrorAccountChanged": "Das Konto wurde gerade an anderer Stelle geändert. Bitte erneut speichern.",
+        "caldavErrorAccountGone": "Dieses CalDAV-Konto gibt es nicht mehr.",
+        "outlookErrorAccountGone": "Dieses Outlook-Konto gibt es nicht mehr."
     },
     "login": {
         "tagline": "Willkommen zurück. Dein Zuhause an einem Ort.",
@@ -3761,7 +3770,8 @@
         "ssoOnlyHint": "Die Anmeldung an diesem Haushalt läuft ausschließlich über Single Sign-On.",
         "guestPasswordLogin": "Als Gast mit Passwort anmelden",
         "accountCannotSignIn": "Dieses Konto kann sich nicht anmelden. Wende dich an die Administration deines Haushalts.",
-        "invalidCredentialsAskAdmin": "Ungültige Anmeldedaten. Passwort vergessen? Die Administration deines Haushalts kann ein neues setzen."
+        "invalidCredentialsAskAdmin": "Ungültige Anmeldedaten. Passwort vergessen? Die Administration deines Haushalts kann ein neues setzen.",
+        "pairWallTablet": "Dieses Gerät als Wandtablett koppeln"
     },
     "setup": {
         "title": "Willkommen bei Yuvomi",
@@ -3952,6 +3962,7 @@
         "contactLinkLabel": "Mit Kontakt verknüpfen",
         "contactLinkNone": "Keiner",
         "contactLinkHint": "Beide Einträge führen dann zueinander. Das Datum bleibt getrennt.",
+        "contactLinkHintFollows": "Das Datum folgt dem Kontakt, bis du es hier änderst.",
         "contactSuggestLabel": "Kontakt",
         "contactSuggestValue": "Ein Kontakt heißt genauso, ist aber nicht verknüpft.",
         "linkContact": "Verknüpfen",
@@ -3970,6 +3981,8 @@
         "titlePlaceholder": "z. B. Pasta Carbonara",
         "notesLabel": "Notizen",
         "notesPlaceholder": "Optional…",
+        "preparationLabel": "Zubereitung",
+        "preparationPlaceholder": "Ein Schritt je Zeile",
         "urlLabel": "Rezept-Link",
         "urlPlaceholder": "https://…",
         "ingredientsLabel": "Zutaten",
@@ -5430,6 +5443,7 @@
             "deleteConfirmDetail": "Damit sind auch alle bestätigten Einnahmen weg, und die Auswertung der Einnahmetreue rechnet ohne sie weiter. Wiederherstellen lässt sich davon nichts.",
             "doseSaved": "Eintrag aktualisiert.",
             "doseError": "Eintrag konnte nicht gespeichert werden.",
+            "endDateInvalid": "Gib ein gültiges Datum ein oder lass das Feld leer.",
             "nameRequired": "Name ist erforderlich.",
             "noMeds": "Noch keine Medikamente.",
             "logTitle": "Einnahmeprotokoll",
@@ -5449,11 +5463,13 @@
                 "notStarted": "Noch keine Einnahme protokolliert"
             },
             "status": {
+                "missed": "Verpasst",
                 "taken": "Genommen",
                 "skipped": "Übersprungen",
                 "pending": "Offen"
             },
             "badge": {
+                "ended": "Beendet",
                 "prn": "Bei Bedarf",
                 "inactive": "Inaktiv"
             },
@@ -5463,6 +5479,8 @@
                 "out": "Leer"
             },
             "field": {
+                "endDate": "Einnehmen bis",
+                "endDateHint": "Der letzte Tag der Einnahme. Danach keine Dosen und keine Erinnerungen mehr.",
                 "name": "Name",
                 "dosageText": "Dosis",
                 "form": "Form",
@@ -5504,6 +5522,8 @@
             },
             "allTitle": "Alle Medikamente",
             "log": {
+                "showOlder": "Ältere Einträge anzeigen",
+                "empty": "Noch keine Einträge.",
                 "correct": "Eintrag korrigieren: {{medication}}, {{time}}",
                 "editTitle": "Eintrag korrigieren",
                 "statusLabel": "Status",
@@ -6398,6 +6418,10 @@
         "ledgerLateDecayInsteadOf": "statt {{count}}",
         "ledgerTaskReopenedNamed": "Wieder geöffnet: {{task}}",
         "progressLabel": "Fortschritt zur nächsten Belohnung",
+        "goalSelectLabel": "Sparen auf",
+        "goalAutomatic": "Nächste Belohnung (automatisch)",
+        "goalReady": "Genug für „{{reward}}“",
+        "goalProgressLabel": "Fortschritt zum Sparziel",
         "noRewardsYet": "Noch keine Prämien angelegt",
         "redeem": "Einlösen",
         "confirmRedeem": "Einlösen",

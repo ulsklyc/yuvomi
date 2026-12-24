@@ -8,12 +8,12 @@ import { elementsOf, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { safeUrl } from '/utils/safe-url.ts';
 import { externalHref } from '/utils/html.ts';
-import { categoryLabel } from '/utils/shopping-categories.js';
-import { mayTransferRecipeToShopping } from '/utils/kitchen-transfer.js';
+import { categoryLabel } from '/utils/shopping-categories.ts';
+import { mayTransferRecipeToShopping } from '/utils/kitchen-transfer.ts';
 import { normalizeRecipeMealTypes } from '/shared/recipe-meal-types.ts';
-import { scaleQuantityText } from '/utils/scale-quantity.js';
-import { wireServingsSteppers, servingsStepperHtml, setServingsValue } from '/utils/servings-stepper.js';
-import { recipeHeroEl } from '/utils/recipe-thumb.js';
+import { scaleQuantityText } from '/utils/scale-quantity.ts';
+import { wireServingsSteppers, servingsStepperHtml, setServingsValue } from '/utils/servings-stepper.ts';
+import { recipeHeroEl } from '/utils/recipe-thumb.ts';
 import { readOnly, mayPlanRecipe, mayTakeFromPantry } from '../access.ts';
 import { mealTypeOptions } from '../data.ts';
 import { state, chosenFactor, chosenServings, recipesMod } from '../state.ts';
@@ -22,7 +22,7 @@ import type { Recipe, RecipeIngredient } from '../types.ts';
 
 /**
  * Der Inhalt eines Rezeptdetails: Mahlzeit-Chips, Zutaten samt Vorrats-
- * Zuordnung, Notizen und die beiden Kreislauf-Ausgaenge. EINE Quelle fuer
+ * Zuordnung, Zubereitung, Notizen und die beiden Kreislauf-Ausgaenge. EINE Quelle fuer
  * zwei Orte - den Aufklapper der Zeile (unter der Schwelle) und die
  * Detailspalte (Liste + Detail), damit beide nie auseinanderlaufen.
  */
@@ -30,12 +30,12 @@ export function fillRecipeDetail(detail: HTMLElement, recipe: Recipe) {
   const ingredients = recipe.ingredients ?? [];
   const mealTypes = normalizeRecipeMealTypes(recipe.meal_types as string[] | string | null | undefined);
   // Das eigene Bild als Kopf des Details (R16) - ohne Bild kein Platzhalterblock
-  // (utils/recipe-thumb.js). OHNE BILD BEGINNT DAS DETAIL MIT SEINEM INHALT
+  // (utils/recipe-thumb.ts). OHNE BILD BEGINNT DAS DETAIL MIT SEINEM INHALT
   // (R20, Entscheidung Ulas 2026-10-17): das flache Band im Kuechenton aus R18
   // ist weg - am Desktop stand es als 480px breiter Stummel ueber den Zutaten,
   // und den Titel traegt der Kopf des Rahmens ohnehin. Scheitert ein Bild beim
   // Laden, nimmt es seinen Rahmen mit (keine Luecke, kein Ersatz).
-  // Das Bild baut utils/recipe-thumb.js als Knoten (samt Fehler-Zuhoerer): es
+  // Das Bild baut utils/recipe-thumb.ts als Knoten (samt Fehler-Zuhoerer): es
   // steht vor dem gezeichneten Inhalt, nicht als Wert darin.
   const hero = recipeHeroEl({ recipeId: recipe.id, hasOwnImage: recipe.has_own_image as boolean });
   if (hero) detail.appendChild(hero);
@@ -45,7 +45,7 @@ export function fillRecipeDetail(detail: HTMLElement, recipe: Recipe) {
   // Herkunfts-Badge sitzt jetzt schon in der Zeilenüberschrift (immer sichtbar,
   // nicht erst nach dem Aufklappen) und wird hier nicht noch einmal gezeigt.
   //
-  // BEI `read` IMMER (Regel 9 in utils/module-access.js): im Formular stehen
+  // BEI `read` IMMER (Regel 9 in utils/module-access.ts): im Formular stehen
   // die Mahlzeiten als Chips, und wer es nicht oeffnen darf, saehe „gilt fuer
   // alle" sonst nur daran, dass hier nichts steht.
   const showMealTypeBadges = mealTypes.length && (readOnly() || mealTypes.length < mealTypeOptions().length);
@@ -67,6 +67,10 @@ export function fillRecipeDetail(detail: HTMLElement, recipe: Recipe) {
   // nötig, um die Kartenhöhe zu bändigen. Ein Detail, das sich öffnet, hat
   // keinen Grund, etwas zu verschweigen.
   const ingredientsPart = ingredients.length ? ingredientsSectionEl(recipe) : nothing;
+
+  const preparation = recipe.preparation
+    ? detailSection(t('recipes.preparationLabel'), html`<p class="recipe-detail__preparation">${recipe.preparation}</p>`)
+    : nothing;
 
   const notes = recipe.notes
     ? detailSection(t('recipes.notesLabel'), html`<p class="recipe-detail__notes">${recipe.notes}</p>`)
@@ -103,7 +107,7 @@ export function fillRecipeDetail(detail: HTMLElement, recipe: Recipe) {
     ? nothing
     : html`<div class="recipe-detail__actions" data-recipe-id="${recipe.id}">${addToMeals}${addToShopping}${takeFromPantry}${link}</div>`;
 
-  detail.append(...elementsOf(html`${mealTypeBadges}${ingredientsPart}${notes}${actions}`, detail.ownerDocument));
+  detail.append(...elementsOf(html`${mealTypeBadges}${ingredientsPart}${preparation}${notes}${actions}`, detail.ownerDocument));
   if (ingredients.length) {
     wireServingsSteppers(detail, (stepper: HTMLElement, value: number, factor: number) => {
       state.servingsChoice.set(recipe.id, value);
@@ -142,7 +146,7 @@ function ingredientsSectionEl(recipe: Recipe) {
   const ingredients = recipe.ingredients ?? [];
   // PORTIONEN NEBEN DER UEBERSCHRIFT (R24, E12): „Zutaten ... Portionen − 4 +".
   // Der Stepper rechnet die Mengen darunter live um; ohne gespeicherte
-  // Portionen in Vielfachen (utils/servings-stepper.js).
+  // Portionen in Vielfachen (utils/servings-stepper.ts).
   const factor = chosenFactor(recipe);
   const headExtraHtml = servingsStepperHtml({
     id: `recipe-servings-${recipe.id}-${++recipesMod._stepperSeq}`,

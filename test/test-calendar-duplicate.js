@@ -21,7 +21,7 @@ globalThis.window.yuvomi = /** @type {YuvomiApi} */ (/** @type {unknown} */ ({ s
 const { __test: calendar } = await import('../public/pages/calendar/index.ts');
 const { openEventDetail } = await import('../public/pages/calendar/detail.ts');
 const { mayChangeEvent } = await import('../public/pages/calendar/constants.ts');
-const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
 const { copiedSyncTarget } = await import('../public/shared/sync-target.ts');
 
 // Der Kalender-Chip der Leseansicht wird als Knoten gebaut.

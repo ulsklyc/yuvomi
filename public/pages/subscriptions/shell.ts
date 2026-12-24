@@ -5,9 +5,9 @@
 
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
-import { maybeShowSwipeHint } from '/utils/swipe-row.js';
-import { redrawList } from '/utils/list-motion.js';
-import { wirePageSearch } from '/utils/page-search.js';
+import { maybeShowSwipeHint } from '/utils/swipe-row.ts';
+import { redrawList } from '/utils/list-motion.ts';
+import { wirePageSearch } from '/utils/page-search.ts';
 import { state, subsState } from './state.ts';
 import type { RenderContentOptions, SortKey } from './types.ts';
 import { READ_SAFE_ACTIONS, readOnly, setHtml } from './common.ts';
@@ -52,7 +52,7 @@ const SUBSCRIPTION_ROW = '.swipe-row[data-swipe-id]';
 
 /* `motion: true` setzt, wer die DATEN geaendert hat (Abo angelegt, gespeichert,
  * verlaengert, geloescht): die neue Zeile zieht auf, und was dadurch die
- * Stelle wechselt, gleitet (utils/list-motion.js). Traeger ist
+ * Stelle wechselt, gleitet (utils/list-motion.ts). Traeger ist
  * `#subscriptions-content` - `#subscriptions-list` darin baut jedes Zeichnen
  * neu. Filter und Sortierung zeichnen ohne Bewegung neu - dort wechselt die
  * Frage, nicht die Liste. */
@@ -126,7 +126,7 @@ function bindContent() {
     if (action.dataset.action === 'delete') await deleteSubscription(subscription);
   });
   // Wischen hat kein Markup, das man wegnehmen koennte (Regel 3 in
-  // utils/module-access.js): bei `read` bleibt die VERDRAHTUNG aus - ein Riegel
+  // utils/module-access.ts): bei `read` bleibt die VERDRAHTUNG aus - ein Riegel
   // im Ende-Handler kaeme erst, wenn die Zeile schon verschoben ist. Und ohne
   // Geste auch kein Hinweis auf eine.
   if (list && !readOnly()) {

@@ -35,6 +35,7 @@
  * Run: npm run test:admin-gates
  */
 import { test } from 'node:test';
+import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -44,6 +45,7 @@ import { startTestServer, cookieHeader } from './server-ready.js';
 import { withoutCommentsKeepingLines } from './source-text.js';
 import { ROWS, EXCEPTIONS, MIXED, ADMIN_PASSES, DEVICE_CASES } from './admin-gates-table.js';
 import { settingsCatalog } from '../server/settings/registry.ts';
+import { getAllScopes } from '../server/scopes.js';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 
@@ -163,6 +165,18 @@ ids.feedCalendar = db.prepare(`
 
 const seed = { ids };
 
+// Tokens of the admin, straight into the database: one limited to modules (all
+// of them, writing), one that only reads, one without scopes.
+/** @param {string} value @param {string[] | null} scopes */
+function mintToken(value, scopes) {
+  db.prepare('INSERT INTO api_tokens (name, token_hash, token_prefix, created_by, scopes) VALUES (?, ?, ?, ?, ?)')
+    .run(value, createHash('sha256').update(value).digest('hex'), value.slice(0, 12), ids.admin, scopes === null ? null : JSON.stringify(scopes));
+  return { Authorization: `Bearer ${value}` };
+}
+const scopedHeaders = mintToken('yuvomi_admin_gates_all_scopes', getAllScopes());
+const readingHeaders = mintToken('yuvomi_admin_gates_read_scopes', getAllScopes().filter((scope) => scope.endsWith(':read')));
+const fullHeaders = mintToken('yuvomi_admin_gates_no_scopes', null);
+
 /** @param {Pick<import('./admin-gates-table.js').GateRow, 'path'>} row */
 const pathOf = (row) => (typeof row.path === 'function' ? row.path(seed) : row.path);
 /** @param {import('./admin-gates-table.js').GateRow} row */
@@ -199,6 +213,116 @@ for (const row of ROWS) {
       `${row.method} ${pathOf(row)}`);
   });
 }
+
+// --------------------------------------------------------------------------
+// A token limited to modules, issued by an admin: it carries the admin role for
+// the data of its modules, never for the administration behind requireAdmin.
+// --------------------------------------------------------------------------
+
+const TOKEN_SCOPE = { error: 'Token scope does not permit this operation.', code: 403 };
+
+test('every admin gate that is not requireAdmin says what a scoped token gets', () => {
+  const silent = [...ROWS, ...EXCEPTIONS, ...MIXED]
+    .filter((row) => row.form !== 'requireAdmin' && row.scoped !== 'refused' && !/^data rule: \S/.test(row.scoped ?? ''))
+    .map((row) => `${row.form} ${row.file} ${row.key}`);
+  assert.deepEqual(silent, [], "a setting needs requireAdmin (or scoped: 'refused'), a rule about records needs scoped: 'data rule: <why>'");
+});
+
+test('a scoped token of an admin: every route of a setting refuses it', async () => {
+  const failed = [];
+  for (const row of ROWS.filter((r) => r.form === 'requireAdmin' || r.scoped === 'refused')) {
+    const res = await http(row.method, pathOf(row), { headers: scopedHeaders, body: row.body });
+    if (res.status !== 403 || JSON.stringify(res.body) !== JSON.stringify(TOKEN_SCOPE)) {
+      failed.push(`${row.method} ${pathOf(row)}: ${res.status} ${JSON.stringify(res.body)?.slice(0, 120)}`);
+    }
+  }
+  assert.deepEqual(failed, []);
+});
+
+test('a token without scopes still passes, and a scoped one keeps the admin rule for the data of its modules', async () => {
+  assert.equal((await http('GET', '/api/v1/health/caregivers', { headers: fullHeaders })).status, 200);
+  const task = db.prepare("INSERT INTO tasks (title, visibility, created_by, locked) VALUES ('of the member', 'all', ?, 1) RETURNING id").get(ids.member).id;
+  const res = await http('PATCH', `/api/v1/tasks/${task}/status`, { headers: scopedHeaders, body: { status: 'done' } });
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+});
+
+const FEEDS = [
+  '/api/v1/calendar/feed', '/api/v1/birthdays/feed', '/api/v1/health/cycle/feed',
+  '/api/v1/schedule/feed', '/api/v1/waste/feed', '/api/v1/inventory/deadlines-feed',
+];
+
+test('the address of a personal feed goes to a sign-in or a token without scopes only', async () => {
+  const failed = [];
+  for (const feed of FEEDS) {
+    const issued = await http('POST', `${feed}/regenerate`, { headers: adminHeaders, body: {} });
+    assert.equal(issued.status, 200, `${feed}: ${JSON.stringify(issued.body)}`);
+    const own = await http('GET', feed, { headers: fullHeaders });
+    assert.equal(own.body?.data?.token, issued.body.data.token, feed);
+    for (const [method, path, headers] of /** @type {const} */ ([
+      ['GET', feed, readingHeaders], ['GET', feed, scopedHeaders],
+      ['POST', `${feed}/regenerate`, scopedHeaders], ['DELETE', feed, scopedHeaders],
+    ])) {
+      const res = await http(method, path, { headers, body: method === 'POST' ? {} : undefined });
+      if (res.status !== 403 || JSON.stringify(res.body) !== JSON.stringify(TOKEN_SCOPE)) failed.push(`${method} ${path}: ${res.status}`);
+    }
+    const after = await http('GET', feed, { headers: adminHeaders });
+    if (after.body?.data?.token !== issued.body.data.token) failed.push(`${feed}: the address changed`);
+  }
+  assert.deepEqual(failed, []);
+});
+
+test('the list of calendars names the feed address to an admin, not to a scoped token', async () => {
+  /** @param {Record<string, string>} headers */
+  const tokenSeen = async (headers) => (await http('GET', '/api/v1/calendar/calendars', { headers }))
+    .body.data.find((/** @type {any} */ row) => row.id === ids.feedCalendar)?.feed_token;
+  assert.equal(await tokenSeen(adminHeaders), 'admin-gates-feed-token');
+  assert.equal(await tokenSeen(readingHeaders), null);
+  assert.equal(await tokenSeen(scopedHeaders), null);
+});
+
+test('a list does not offer a scoped token what the route behind it refuses', async () => {
+  const account = db.prepare("INSERT INTO dms_accounts (name, provider, base_url, api_token) VALUES ('Archive', 'paperless', 'https://dms.example.invalid', 'x') RETURNING id").get().id;
+  db.prepare("INSERT INTO paperless_view_folders (account_id, name, view_id, visibility, created_by) VALUES (?, 'Mine', 1, 'family', ?)").run(account, ids.admin);
+  /** @param {Record<string, string>} headers */
+  const offers = async (headers) => [
+    (await http('GET', '/api/v1/housekeeping/workers', { headers })).body.can_manage,
+    (await http('GET', '/api/v1/documents/dms/paperless/live-settings', { headers })).body.meta.can_manage,
+    (await http('GET', '/api/v1/documents/dms/paperless/folders', { headers })).body.data[0].can_manage,
+  ];
+  assert.deepEqual(await offers(adminHeaders), [true, true, true]);
+  assert.deepEqual(await offers(scopedHeaders), [false, false, false]);
+});
+
+test('a scoped token creates no guest account', async () => {
+  const group = db.prepare("INSERT INTO expense_groups (name, created_by) VALUES ('Trip', ?) RETURNING id").get(ids.admin).id;
+  db.prepare("INSERT INTO expense_group_members (group_id, user_id, role) VALUES (?, ?, 'owner')").run(group, ids.admin);
+  const contact = db.prepare("INSERT INTO contacts (name) VALUES ('Ada') RETURNING id").get().id;
+  const accounts = () => db.prepare('SELECT COUNT(*) AS n FROM users').get().n;
+  const before = accounts();
+  const guest = await http('POST', `/api/v1/split-expenses/groups/${group}/guests`, {
+    headers: scopedHeaders, body: { display_name: 'Guest', username: 'scoped-guest', password: 'guest-pass-123' },
+  });
+  assert.deepEqual({ status: guest.status, body: guest.body }, { status: 403, body: TOKEN_SCOPE });
+  const fromContact = await http('POST', `/api/v1/split-expenses/groups/${group}/members`, {
+    headers: scopedHeaders, body: { contact_id: contact },
+  });
+  assert.deepEqual({ status: fromContact.status, body: fromContact.body }, { status: 403, body: TOKEN_SCOPE });
+  assert.equal(accounts(), before);
+  // An account that exists may join: that is data of the module.
+  const member = await http('POST', `/api/v1/split-expenses/groups/${group}/members`, { headers: scopedHeaders, body: { user_id: ids.member } });
+  assert.equal(member.status, 201, JSON.stringify(member.body));
+});
+
+test('a token is issued from a browser session, not from a token', async () => {
+  const issued = await http('POST', '/api/v1/auth/api-tokens', { headers: fullHeaders, body: { name: 'from a token' } });
+  assert.deepEqual({ status: issued.status, body: issued.body }, {
+    status: 403,
+    body: { error: 'Only a signed-in browser session can create API tokens.', code: 403, reason: 'browser_session_required' },
+  });
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM api_tokens WHERE name = 'from a token'").get().n, 0);
+  const session = await http('POST', '/api/v1/auth/api-tokens', { headers: adminHeaders, body: { name: 'from the session' } });
+  assert.equal(session.status, 201, JSON.stringify(session.body));
+});
 
 test('the seeded state the stateful gates read is still there', () => {
   assert.equal(db.prepare('SELECT status FROM tasks WHERE id = ?').get(ids.settledTask).status, 'done');

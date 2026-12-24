@@ -31,7 +31,9 @@
  */
 
 import { lookup as dnsLookup } from 'node:dns/promises';
-import { isBlockedAddress, isBlockedHostname, normalizeHostname } from '../../utils/ssrf.js';
+import {
+  isBlockedAddress, isBlockedHostname, normalizeHostname, readPrivateNetworkOptOut,
+} from '../../utils/ssrf.js';
 
 const ENV_ALLOW_PRIVATE_NETWORK = 'DMS_ALLOW_PRIVATE_NETWORK';
 
@@ -53,10 +55,7 @@ export function _setHostnameLookup(fn) { hostnameLookup = fn || dnsLookup; }
  * Zur Laufzeit gelesen, damit Tests process.env vor dem Aufruf setzen können.
  */
 export function isPrivateNetworkAllowed() {
-  const raw = process.env[ENV_ALLOW_PRIVATE_NETWORK];
-  if (raw === undefined) return true;
-  const normalized = raw.trim().toLowerCase();
-  return !(normalized === 'false' || normalized === '0');
+  return !readPrivateNetworkOptOut(ENV_ALLOW_PRIVATE_NETWORK);
 }
 
 export class DmsTargetError extends Error {

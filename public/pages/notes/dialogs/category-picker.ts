@@ -10,16 +10,16 @@ import { t } from '/i18n.js';
 import { reportFieldError } from '/components/modal.js';
 import { draw, fieldDefault } from '/utils/lit-draw.ts';
 import { hintFoldMarkup } from '/utils/fold-markup.ts';
-import { isImeComposing } from '/utils/ux.js';
-import { errorSentence } from '/utils/friendly-error.js';
-import { showToast } from '/utils/toast-show.js';
+import { isImeComposing } from '/utils/tactile.ts';
+import { errorSentence } from '/utils/friendly-error.ts';
+import { showToast } from '/utils/toast-show.ts';
 import {
   categoryCreationState,
   closeCategoryPicker,
   findCategorySuggestions,
   findExactCategory,
   moveCategoryPickerOption,
-} from '/utils/note-category-picker.js';
+} from '/utils/note-category-picker.ts';
 import { NOTE_CATEGORY_NAME_MAX_LENGTH } from '/shared/note-category-name.ts';
 import { state } from '../state.ts';
 import { categoryScopeLabel } from '../common.ts';
@@ -133,7 +133,7 @@ export function wireCategoryPicker(panel: HTMLElement, { editorIsCurrent, savePe
   let pendingCategoryCreate: Promise<unknown> | null = null;
 
   const selectedCreationScope = () => categoryScopeSelect?.value || 'personal';
-  // The exact match in the chosen scope (utils/note-category-picker.js types its
+  // The exact match in the chosen scope (utils/note-category-picker.ts types its
   // scope parameter by its default, null).
   const exactCategory = (name: string): NoteCategory | null => findExactCategory(assignableCategories(), name, selectedCreationScope() as never);
 

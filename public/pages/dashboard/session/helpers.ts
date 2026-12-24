@@ -1,7 +1,7 @@
 import { buildTodayCockpitModel } from '../today/cockpit-model.ts';
 import { eventHasEnded, householdNowStamp } from '../events.ts';
 import { buildTodayTimeline } from '../today/timeline.ts';
-import { fetchPendingReminders } from '/utils/dashboard-widgets.js';
+import { fetchPendingReminders } from '/utils/dashboard-widgets.ts';
 import { api } from '/api.js';
 import type { SessionData } from './types.ts';
 import type { WidgetConfig } from '../widgets.ts';
@@ -48,7 +48,7 @@ export function todayFingerprint(data: SessionData | null | undefined, cfg: Widg
 
 
 /**
- * Die faelligen Erinnerungen fuer das Heute-Blatt (utils/today-sheet.js).
+ * Die faelligen Erinnerungen fuer das Heute-Blatt (utils/today-sheet.ts).
  *
  * Derselbe Endpunkt, den die Glocke pollt - er filtert Herkuenfte schon nach
  * Modulrecht und Token-Scope (`mayTouchOrigin`), das Blatt waehlt daraus nur
