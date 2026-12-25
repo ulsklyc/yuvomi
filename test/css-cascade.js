@@ -37,7 +37,7 @@
  * gegen eine Umgebung (`env`): Fensterbreite und -hoehe, Breite eines
  * benannten Containers, Medienmerkmale; was sie nicht beantworten kann, gilt
  * als nicht erfuellt - ausser einem Container: haengt der gefragte Wert an einem,
- * den `env.containers` nicht nennt, wirft sie (`null`: den gibt es hier nicht). Kaskadenschichten (`@layer`) ordnet sie nicht. Die
+ * den `env.containers` nicht nennt, wirft sie (`null`: den gibt es hier nicht). Die
  * Kurzform selbst bleibt abfragbar, wie sie zuletzt gewann - auch wenn danach
  * eine Langform gewann. Wo ein Befund an Layout haengt (Hoehen, Umbrueche),
  * misst die Sichtpruefung (test:document-guards), nicht sie.
