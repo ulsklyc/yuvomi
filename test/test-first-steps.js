@@ -184,7 +184,7 @@ test('Hilfe: der Knopf merkt den Wunsch zum Rundgang und fuehrt zur Uebersicht',
   const router = routerSource();
   const help = router.slice(router.indexOf('function showHelpModal()'), router.indexOf('function showHelpModal()') + 6000);
   assert.match(help, /data-help-tour/);
-  assert.match(help, /sessionStorage\.setItem\('yuvomi-replay-tour', '1'\)/);
+  assert.match(help, /sessionStorage\.setItem\(REPLAY_TOUR_MARK, '1'\)/);
   assert.match(help, /navigate\('\/'\);/);
 });
 

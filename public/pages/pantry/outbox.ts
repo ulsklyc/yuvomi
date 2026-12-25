@@ -29,6 +29,13 @@
  * in another tab never clears an entry of this one; the next load of another
  * tab or document, though, decides it like any entry not its own.
  *
+ * A STEP SENT WHILE THE PAGE CLOSES (#3594) parks a notice too: nobody may be
+ * left to read its answer. It carries what was sent (quantity, expected
+ * version) and the step's number. A living page that reads the answer, or
+ * tells the failure on a pantry in view (#3719), removes it. Left behind, the next load
+ * says nothing if the batch holds that quantity one version on (quantity alone
+ * where no version is known), and tells the change as dropped otherwise.
+ *
  * When `baseVersion` is present (#3388), the next load also requires the batch's
  * `version` to be `baseVersion + 1` (the single booking in front of the step),
  * closing ABA (another device moving the stock away and back to the same number)
@@ -83,6 +90,12 @@ interface PantryParkedReplay {
 interface PantryParkedNotice {
   batch: number;
   notice: true;
+  /** For a step that went out as the page closed (#3594): the quantity it sent, */
+  sent?: number;
+  /** the `expected_version` it sent with it, */
+  sentVersion?: number;
+  /** and its intent's number, so only its own answer removes the notice. */
+  step?: number;
   at: number;
   user: number;
   page: string;
@@ -94,7 +107,12 @@ function isParkedStep(entry: unknown): entry is PantryParkedStep {
   const e = entry as (PantryParkedReplay & { notice?: unknown }) | null;
   if (!e || !Number.isInteger(e.batch) || e.batch <= 0 || !Number.isFinite(e.at)) return false;
   if (!Number.isInteger(e.user) || typeof e.page !== 'string') return false;
-  if (e.notice === true) return true;
+  if (e.notice === true) {
+    const n = e as unknown as PantryParkedNotice;
+    return (n.sent === undefined || Number.isFinite(n.sent))
+      && (n.sentVersion === undefined || (Number.isInteger(n.sentVersion) && n.sentVersion >= 1))
+      && (n.step === undefined || Number.isInteger(n.step));
+  }
   return Number.isFinite(e.base) && Number.isFinite(e.net) && typeof e.unit === 'string'
     && (e.baseVersion === undefined || (Number.isInteger(e.baseVersion) && e.baseVersion >= 1))
     && (e.booking?.kind === 'take' || e.booking?.kind === 'undo') && Number.isFinite(e.booking.amount);
@@ -148,6 +166,20 @@ export function unparkStep(batch: number): void {
   if (list.some((e) => e.batch === batch && e.page === PAGE_INSTANCE)) {
     writeAll(list.filter((e) => !(e.batch === batch && e.page === PAGE_INSTANCE)));
   }
+}
+
+/** The answer of the step sent as `step` was read (#3594): its notice goes, a later step's stays. */
+export function unparkSent(batch: number, step: number): void {
+  const list = readAll();
+  const own = (e: PantryParkedStep) => e.batch === batch && e.page === PAGE_INSTANCE && isNotice(e) && e.step === step;
+  if (list.some(own)) writeAll(list.filter((e) => !own(e)));
+}
+
+/** Whether the batch shows that the step a notice stands for landed (#3594). */
+export function sentLanded(entry: PantryParkedStep, stock: unknown, version: number | null): boolean {
+  if (!isNotice(entry) || entry.sent == null) return false;
+  if (normalizePantryQuantity(stock, { fallback: NaN }) !== entry.sent) return false;
+  return entry.sentVersion == null || version == null || version === entry.sentVersion + 1;
 }
 
 /**

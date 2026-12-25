@@ -519,3 +519,31 @@ test('R23 D6: ein Toast mit Rueckgaengig traegt kein Haekchen, ohne Aktion bleib
     removeDom();
   }
 });
+
+/* DER WISCH KOMMT AUS utils/swipe-dismiss.ts (#821). Ein eigener Zwilling im
+ * Router fing den Zeiger schon beim Druck ein: der Klick auf "Rueckgaengig"
+ * erreichte seinen Knopf nie, und blosses Drueberfahren schob den Toast weg. */
+test('#821: der Toast geht mit einem Wisch, ein Druck faengt den Zeiger noch nicht ein', async () => {
+  const { polite } = installDom();
+  mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  try {
+    const { showToast } = await import('../public/utils/toast-show.ts');
+    let undone = 0; let expired = 0;
+    showToast('Aufgabe erledigt', 'default', 3000, () => { undone += 1; }, { onExpire: () => { expired += 1; } });
+    const [toast] = toastsIn(polite);
+    const captured = mock.method(toast, 'setPointerCapture');
+    const at = (/** @type {number} */ clientX) => ({ clientX, button: 0, pointerId: 1 });
+    toast.dispatch('pointermove', at(200));
+    assert.ok(!toast.style.transform, 'mit erhobener Taste ist es kein Wisch');
+    toast.dispatch('pointerdown', at(100));
+    assert.equal(captured.mock.callCount(), 0, 'beim Druck bleibt der Klick beim Knopf');
+    toast.dispatch('pointermove', at(180));
+    assert.equal(captured.mock.callCount(), 1);
+    toast.dispatch('pointerup', at(180));
+    assert.equal(leaving(toast), true, 'ueber die Schwelle gewischt geht der Toast');
+    assert.deepEqual([undone, expired], [0, 1], 'verworfen gilt die Handlung, zurueckgenommen ist nichts');
+  } finally {
+    mock.timers.reset();
+    removeDom();
+  }
+});
