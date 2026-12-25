@@ -282,7 +282,7 @@ export const dashboardSchemas = {
       topExpenseAmount: { type: 'number' },
       topExpenses: { type: 'array', maxItems: 5, items: { $ref: '#/components/schemas/DashboardBudgetTopExpense' } },
     },
-    required: ['topExpenseCategory', 'topExpenseCategoryName', 'topExpenseAmount', 'topExpenses'],
+    required: ['topExpenseCategory', 'topExpenseAmount', 'topExpenses'],
   },
   DashboardSplitBalance: {
     type: 'object',
