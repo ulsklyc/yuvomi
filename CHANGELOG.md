@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Admins can reset a member's overview and menu layout** (#1560). In Settings > Household > Family
+  members, open "More" on a row and choose "Reset layout"; it asks first and says what changes. The
+  person follows the household default of the overview again, including later changes to it, and
+  their menu goes back to the standard order with no hidden modules. What someone may open never
+  changes. Integrations can call `POST /api/v1/preferences/users/{id}/reset-layout` (admin).
 - **An imported birthday now follows the date on its contact** (#2124). Change the date in
   Contacts, or let CardDAV write one, and the birthday, its calendar entry and its reminder move
   with it. It stops once you change the date in Birthdays; changes never flow back to the contact.
@@ -41,6 +46,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `GET /api/v1/health/logs` with `before` and `limit`.
 
 ### Changed
+- **Settings -> API access moves an expired token on its own** (#1683). A token that expires while
+  the page is open now changes to "Revoked or expired" without a reload; the list is also read again
+  when you return to the tab. "Revoke" for tokens and wall tablets is now the same icon button as in
+  other lists. "Remove" for a revoked wall tablet is behind the row's "More" button, and its buttons
+  no longer wrap onto a second line on a phone.
+- **Delete sits behind the row's "More" button in the remaining lists** (#1800). Task comments,
+  the fasting history, calendar subscriptions, revoked or expired API tokens, lab values and
+  medication schedules no longer show a trash can in every row. Open "More" and choose Delete
+  (Remove for a token). Calendar subscriptions keep "Sync" in the row; "Edit" moved into the same
+  menu. Who may delete and what asks for confirmation or can be undone is unchanged.
 - **A swiped row follows your finger, and a quick flick is enough** (#1804). The row moves with
   the finger up to the width of its action and only then resists. A short, fast flick triggers the
   action as well as a swipe past 80px does; flicking back, scrolling vertically or a second finger
@@ -48,6 +63,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   runs across the whole row before it closes. Undo is offered as before.
 
 ### Fixed
+- **Selecting text in a dialog no longer closes it** (#3636). A press inside a dialog that was released
+  over the dimmed area around it counted as a click on that area: the dialog closed, or asked whether
+  to discard the changes. The other way round it was the same. A mouse press now closes it only when
+  it starts and ends there.
+- **Settings no longer list a CalDAV account twice** (#3625). On the calendar synchronisation and
+  reminder list sheets, two reloads that overlapped, for example "Sync now" while a list was still
+  being read, showed every account twice. Each account now appears once, as of the reload that
+  started last.
 - **An unreadable answer no longer overwrites the household's time zone or counts as saved** (#3591).
   When a proxy answered with its login page, taking over the time zone of the browser could replace
   the zone another admin had chosen, and Settings and the overview said "saved" although nothing had
@@ -55,6 +78,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Saving another member's account no longer waits for this device's push subscription** (#3311).
   With notifications available, changing a member or signing out their devices could take up to a
   quarter of a second longer than needed. Only changes to your own sign-in need that lookup.
+- **A late answer in Calendar sync no longer takes you back from another page** (#3626). When Apple,
+  Google or Outlook answered slowly and you had moved on, for example to Notes, connecting,
+  disconnecting or syncing an account opened the calendar settings again. The message about the
+  result still appears.
 - **"Sync now" no longer reports success when holidays could not be fetched** (#3621). When
   OpenHolidays could not be reached, Settings said that the holidays were synced and showed a new
   sync time. It now says that not all holidays could be loaded, also after saving a new region, and
@@ -77,6 +104,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Tapping the photo screensaver away no longer presses what lies under it.** On a touch screen the
   tap that ended it also reached the button below, so waking a wall tablet could start a timer or
   open a page. That tap now only ends the screensaver.
+- **The connect button of the older Apple calendar stands at the right** (#3611), as in the other forms
+  in Settings. It took the full width of the form.
 - **Hiding a module right after sorting the navigation keeps the places of the phone bar.** While the
   new order was still being saved, hiding a module that stood in the bar at the bottom of the phone
   moved another one into its place, but that change was not stored: after a reload the bar looked
@@ -87,6 +116,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   iCloud note is hidden while you move the events into a calendar that does not upload there. In the API,
   `DELETE /api/v1/calendar/calendars/{id}` refuses a `target_calendar_id` below 1 through its schema
   and refuses fields it does not know, instead of ignoring them.
+- **A tap behind an open sheet only closes it** (#3574). On a touch screen the same tap also hit the
+  page under the sheet, so closing an event in the calendar selected another day.
 - **Undoing the end of a fast also closes its review.** "Undo" let the fast run on, but the form for
   the finished fast stayed open, and saving there was refused.
 - **A form no longer gets stuck when its answer arrives under the question about unsaved changes.**

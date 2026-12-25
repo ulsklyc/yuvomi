@@ -14,6 +14,7 @@ import { sortMembers } from '/utils/member-order.ts';
 import { makeSortable } from '/utils/sortable.ts';
 import { vibrate } from '/utils/tactile.ts';
 import { rowMenuHtml } from '/utils/row-action.ts';
+import { bindResetLayoutButtons, resetLayoutMenuItem } from '/settings/member-layout-reset.ts';
 import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { openModal, closeModal, captureModalContext, captureOpenContext, isModalContextCurrent, confirmModal, refocusAfterRender, reportFieldErrors, constraintErrors } from '/components/modal.js';
 import { createRetryState, settingSwitchRowHtml } from '/settings/components.ts';
@@ -208,19 +209,17 @@ function memberHtml(u: FamilyMember, currentUserId: number | undefined, { ordera
   // (`danger`). Der eigene Account bekommt keine Lösch-Aktion in der
   // Mitgliederliste (Audit A2-25d); seine Zeile haelt den Platz des
   // Mehr-Knopfs frei, damit der Griff in der Spalte der anderen steht.
-  const deleteBtn = u.id === currentUserId
-    ? '<span class="settings-member__slot" aria-hidden="true"></span>'
-    : rowMenuHtml({
-      id: `settings-member-menu-${u.id}`,
-      label: t('common.moreActionsNamed', { name: u.display_name }),
-      items: [{
-        action: 'remove-member',
-        icon: 'trash-2',
-        danger: true,
-        label: t('settings.removeMemberNamed', { name: u.display_name }),
-        attrs: { 'data-delete-user': u.id, 'data-name': u.display_name },
-      }],
-    });
+  const deleteBtn = rowMenuHtml({
+    id: `settings-member-menu-${u.id}`,
+    label: t('common.moreActionsNamed', { name: u.display_name }),
+    items: [resetLayoutMenuItem(u), u.id === currentUserId ? null : {
+      action: 'remove-member',
+      icon: 'trash-2',
+      danger: true,
+      label: t('settings.removeMemberNamed', { name: u.display_name }),
+      attrs: { 'data-delete-user': u.id, 'data-name': u.display_name },
+    }],
+  }) || '<span class="settings-member__slot" aria-hidden="true"></span>';
   // Der Griff der Haushaltsreihenfolge (#1644), ganz rechts (D10, #2152) -
   // und deshalb auch im Quelltext nach Bearbeiten und Mehr. Ein BUTTON wie in der
   // Einkaufsliste: er traegt den Tastaturpfad selbst (Pfeiltasten bei Fokus),
@@ -594,6 +593,7 @@ function announceMemberMove(container: HTMLElement, row: HTMLElement) {
 function repaintMembers(container: HTMLElement, currentUser: SettingsUser | null, users: FamilyMember[], focusId: number | null = null) {
   renderMemberList(container, users, currentUser?.id, currentUser);
   bindDeleteButtons(container, currentUser, users);
+  bindResetLayoutButtons(container, currentUser);
   bindEditButtons(container, currentUser, users);
   wireMemberOrder(container, currentUser, users);
   if (focusId != null) container.querySelector<HTMLElement>(`[data-member-handle="${Number(focusId)}"]`)?.focus();
@@ -1385,6 +1385,7 @@ function bindEvents(container: HTMLElement, currentUser: SettingsUser | null, us
   }
 
   bindDeleteButtons(container, currentUser, users);
+  bindResetLayoutButtons(container, currentUser);
   bindEditButtons(container, currentUser, users);
 }
 
@@ -1496,4 +1497,4 @@ export async function render(container: HTMLElement, { user }: SettingsRenderPar
 
 // Der Avatar als Programm (test:initials): welche Zeichen ohne Bild auf der
 // Scheibe stehen.
-export const __test = { openEditMemberModal, openAddMemberModal, childStartHintHtml, bindChildStartHint, addMemberFormHtml, addInviteFormHtml, avatarHtml, memberHtml, inviteHtml, orderableIds, movedOrder, orderedMembers, wireMemberOrder, renderMemberList };
+export const __test = { bindResetLayoutButtons, openEditMemberModal, openAddMemberModal, childStartHintHtml, bindChildStartHint, addMemberFormHtml, addInviteFormHtml, avatarHtml, memberHtml, inviteHtml, orderableIds, movedOrder, orderedMembers, wireMemberOrder, renderMemberList };
