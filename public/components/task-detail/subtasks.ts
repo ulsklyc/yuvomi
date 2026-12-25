@@ -96,8 +96,8 @@ function stepButton(step: TaskStep, task: DetailTask, ctx: SubtaskContext) {
  * genau die Beobachtung aus der Meldung.
  *
  * Der Klick-Handler des Seiten-Containers greift hier nicht: Die Detailansicht
- * rendert in den Top-Layer, außerhalb von `container`. Deshalb hängt die
- * Delegation am Wrapper selbst.
+ * rendert in den Top-Layer, außerhalb von `container`. Deshalb hängt der
+ * Klick an der Zeile selbst.
  *
  * Der Abschnitt bleibt auch leer stehen, solange er etwas anzubieten hat -
  * dieselbe Regel wie bei der Unterhaltung ganz unten, und hier aus einem

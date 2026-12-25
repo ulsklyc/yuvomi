@@ -99,7 +99,10 @@ async function open(task = {}, { comments = [], options = {}, permissions = null
     const row = document.createElement('div');
     row.dataset.taskId = String(data.id);
     row.textContent = 'row';
+    // The overview names its object by kind, and one task may stand there twice (#918).
+    row.insertAdjacentHTML('beforeend', `<input type="checkbox" data-task-id="${data.id}">`);
     root.append(row);
+    root.insertAdjacentHTML('beforeend', `<div class="cockpit" data-object-kind="task" data-object-id="${data.id}">row</div><div class="other" data-object-kind="event" data-object-id="${data.id}">row</div>`);
     w.__task = data;
     mod.openTaskDetail({ task: data, currentUserId: 2, categories: [{ key: 'household' }], container: root, onChanged: () => { w.__changed += 1; }, ...opts });
   }, { toasts: '/utils/toast-show.js', permissions: PERMISSIONS }, { ...TASK, ...task }, options, permissions);
@@ -148,8 +151,10 @@ test('rows: priority with its dot, tags as chips, every text as text, and no ico
   assert.deepEqual(await components.page.$eval('.detail-chips', (el) => [...el.children].map((c) => [c.className, c.textContent])), [['tag task-tag', MARKUP], ['tag task-tag', 'garden']]);
   assert.match((await row(await said('reminders.sectionTitle')))?.[1] ?? '', /^[^,]*10:00/, 'the stored instant in the zone of the reader, the empty one left out');
   assert.equal(await count(`${VIEW} i[data-lucide]`), 0);
-  await open({ priority: 'none', tags: [] });
-  assert.deepEqual([await count('.detail-priority'), await count('.detail-chips')], [0, 0]);
+  const visibility = await said('common.visibility.label');
+  assert.equal(await row(visibility), null, 'for all: nothing to say');
+  await open({ priority: 'none', tags: [], visibility: 'private' });
+  assert.deepEqual([await count('.detail-priority'), await count('.detail-chips'), (await row(visibility))?.[1]], [0, 0, await said('common.visibility.private')]);
 });
 
 test('documents: pictures as previews, the rest as named links, each in its own tab', async () => {
@@ -386,6 +391,7 @@ test('conversation: an emptied change is not sent, a refused one keeps the field
   await click('.task-comment__edit [type="submit"]');
   await until(() => !!document.querySelector('.toast--danger'));
   assert.deepEqual(await components.page.$eval('.task-comment__edit', (el) => [el.querySelector('textarea')?.value, /** @type {HTMLButtonElement} */ (el.querySelector('[type="submit"]')).disabled]), ['kept', false]);
+  assert.deepEqual(sent, [['PATCH', '/tasks/7/comments/1', { comment: 'kept' }]], 'the emptied one never went');
 });
 
 test('conversation: writing one sends it once, empties the field and shows it; a refusal keeps the text', async () => {
@@ -395,23 +401,29 @@ test('conversation: writing one sends it once, empties the field and shows it; a
   assert.deepEqual([await attr(area, 'rows'), await attr(area, 'maxlength'), await attr(area, 'aria-label'), await attr('.task-comments__send', 'aria-label'), await attr('.task-comments__send', 'title')],
     ['1', '5000', await said('tasks.commentsLabel'), await said('tasks.commentSubmit'), await said('tasks.commentSubmit')]);
   await components.page.focus(area);
-  const send = async () => { await components.page.keyboard.down('Control'); await components.page.keyboard.press('Enter'); await components.page.keyboard.press('Enter'); await components.page.keyboard.up('Control'); };
-  await send();
+  const send = async (/** @type {'Control' | 'Meta'} */ key) => { await components.page.keyboard.down(key); await components.page.keyboard.press('Enter'); await components.page.keyboard.press('Enter'); await components.page.keyboard.up(key); };
+  await send('Control');
   assert.deepEqual(sent, [], 'nothing to say');
   await components.page.keyboard.type(' one');
   await components.page.keyboard.press('Enter');
   await components.page.keyboard.type('two ');
-  await send();
+  await send('Meta');
   await untilHere(() => post.asked() === 1);
   await post.answer({ error: 'x', code: 500 }, 500);
   await until((sel) => !!document.querySelector('.toast--danger') && !document.querySelector(sel).disabled, '.task-comments__send');
   assert.deepEqual([await components.page.$eval(area, (el) => /** @type {HTMLTextAreaElement} */ (el).value), sent], [' one\ntwo ', [['POST', '/tasks/7/comments', { comment: 'one\ntwo' }]]]);
-  await click('.task-comments__send');
+  await components.page.focus(area);
+  await send('Control');
   await untilHere(() => post.asked() === 1);
   components.stub('GET', COMMENTS, { data: [comment(1, 2)] });
   await post.answer({ data: {} });
   await until(() => document.querySelectorAll('.task-comment').length === 1);
   assert.equal(await components.page.$eval(area, (el) => /** @type {HTMLTextAreaElement} */ (el).value), '');
+  await components.page.type(area, 'three');
+  await click('.task-comments__send');
+  await untilHere(() => post.asked() === 1);
+  assert.deepEqual(sent.at(-1), ['POST', '/tasks/7/comments', { comment: 'three' }], 'the arrow sends as well');
+  await post.answer({ data: {} });
 });
 
 test('conversation: what cannot be loaded says so and leaves the field', async () => {
@@ -462,6 +474,13 @@ test('mentions: an @ offers the people, arrows choose, Enter takes one, and the 
 });
 
 // ── who may only read ──────────────────────────────────────────────────
+
+test('locked by somebody else (#830): the steps can be ticked, none can be added', async () => {
+  await open({ subtasks: STEPS, locked: 1, created_by: 9 }, { options: PEOPLE });
+  assert.deepEqual([await count('.detail-subtasks > button'), await count('.detail-subtask--add'), await count('#task-detail-archive')], [2, 0, 0]);
+  await open({ subtasks: STEPS, locked: 1, created_by: 2 }, { options: PEOPLE });
+  assert.equal(await count('.detail-subtask--add'), 1);
+});
 
 test('read only: steps and ticks are signs with their state, and nothing invites to write', async () => {
   await open({ subtasks: STEPS, description: '- [x] milk' }, { comments: [comment(1, 2)], options: PEOPLE, permissions: READ_ONLY });
@@ -524,13 +543,13 @@ test('footer: putting away and removing leave the view; removing has a way back 
   assert.deepEqual([sent, await toasts(), await changed()], [[['PATCH', '/tasks/7/archive', { archived: true }]], [await said('tasks.archivedToast')], 1]);
   sent.length = 0;
   components.stub('DELETE', `${API}/tasks/7`, {});
-  const shown = () => components.page.$eval('[data-task-id="7"]', (el) => /** @type {HTMLElement} */ (el).offsetParent !== null);
+  const shown = () => components.page.$$eval('div[data-task-id="7"], .cockpit, .other', (els) => els.map((el) => /** @type {HTMLElement} */ (el).offsetParent !== null));
   for (const back of [true, false]) {
     await open();
     await click('#task-detail-delete');
     await until(() => !!document.querySelector('.toast__undo') && !document.querySelector('.modal-overlay'));
-    assert.deepEqual([await shown(), sent, await toasts()], [false, [], [await said('tasks.deletedToast')]]);
-    if (back) { await click('.toast__undo'); assert.equal(await shown(), true); } else await expireToast();
+    assert.deepEqual([await shown(), sent, await toasts()], [[false, false, true], [], [await said('tasks.deletedToast')]]);
+    if (back) { await click('.toast__undo'); assert.deepEqual(await shown(), [true, true, true]); } else await expireToast();
   }
   await until(() => /** @type {any} */ (window).__changed === 1);
   assert.deepEqual(sent, [['DELETE', '/tasks/7', null]]);
