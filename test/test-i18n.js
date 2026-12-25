@@ -589,7 +589,7 @@ test('jeder Locale-Wert ist Text und nicht leer', () => {
 });
 
 // Kein Locale-Wert traegt HTML. Die Aufrufer setzen t() als Text (textContent,
-// esc() in settingRowHtml); ein Tag in der Uebersetzung steht dann woertlich da.
+// Bindung in settingRowTemplate); ein Tag in der Uebersetzung steht dann woertlich da.
 // Gefunden 25.10.2026: der Apple-Passworthinweis zeigte "<strong>appleid...</strong>"
 // in allen 27 Sprachen. Hervorhebung gehoert ins Markup des Aufrufers, nie in die Locale.
 test('kein Locale-Wert traegt ein HTML-Tag', () => {
