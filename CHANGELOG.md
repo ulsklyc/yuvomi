@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Birthdays can name the people they matter to, and filter to your own** (#2233). Every birthday
+  stays visible to the whole household, and entries without named people stay everyone's. Named
+  people appear on each row and in the details, can be picked when adding or editing a birthday,
+  and sync onto the birthday's calendar event so the calendar's person filter and "Assigned to me"
+  narrow them too. An "Only mine" chip narrows the Birthdays list to entries that name you.
+  Reminders stay with the person who added the birthday. Adds migration `0301` (`birthday_people`)
+  and `people` / `person_ids` on the birthdays API.
 - **An imported birthday now follows the date on its contact** (#2124). Change the date in
   Contacts, or let CardDAV write one, and the birthday, its calendar entry and its reminder move
   with it. It stops once you change the date in Birthdays; changes never flow back to the contact.

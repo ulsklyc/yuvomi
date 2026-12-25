@@ -4007,7 +4007,12 @@
         "contactSuggestValue": "Um contato tem o mesmo nome, mas não está vinculado.",
         "linkContact": "Vincular",
         "linkedToast": "Vinculado ao contato.",
-        "errorContactLinked": "Este contato já está vinculado a outro aniversário."
+        "errorContactLinked": "Este contato já está vinculado a outro aniversário.",
+        "onlyMine": "Só os meus",
+        "onlyMineEmptyTitle": "Nenhum aniversário associado a você",
+        "onlyMineReset": "Mostrar todos os aniversários",
+        "peopleForLabel": "Importa para",
+        "peopleForHint": "Todos continuam vendo. Usado para filtrar aqui e no calendário. Deixe em branco para todos."
     },
     "reminders": {
         "sectionTitle": "Lembrete",

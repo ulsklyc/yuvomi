@@ -4194,7 +4194,12 @@
         "contactSuggestValue": "Kontakt o tej samej nazwie nie jest połączony.",
         "linkContact": "Połącz",
         "linkedToast": "Połączono z kontaktem.",
-        "errorContactLinked": "Ten kontakt jest już połączony z innymi urodzinami."
+        "errorContactLinked": "Ten kontakt jest już połączony z innymi urodzinami.",
+        "onlyMine": "Tylko moje",
+        "onlyMineEmptyTitle": "Brak urodzin przypisanych do Ciebie",
+        "onlyMineReset": "Pokaż wszystkie urodziny",
+        "peopleForLabel": "Dotyczy",
+        "peopleForHint": "Wszyscy nadal je widzą. Służy do filtrowania tutaj i w kalendarzu. Zostaw puste dla wszystkich."
     },
     "recipes": {
         "mealTypeNone": "Brak posiłku",

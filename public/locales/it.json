@@ -4007,7 +4007,12 @@
         "contactSuggestValue": "Un contatto ha lo stesso nome, ma non è collegato.",
         "linkContact": "Collega",
         "linkedToast": "Collegato al contatto.",
-        "errorContactLinked": "Questo contatto è già collegato a un altro compleanno."
+        "errorContactLinked": "Questo contatto è già collegato a un altro compleanno.",
+        "onlyMine": "Solo i miei",
+        "onlyMineEmptyTitle": "Nessun compleanno associato a te",
+        "onlyMineReset": "Mostra tutti i compleanni",
+        "peopleForLabel": "Riguarda",
+        "peopleForHint": "Tutti continuano a vederlo. Serve per filtrare qui e nel calendario. Lascia vuoto per tutti."
     },
     "reminders": {
         "sectionTitle": "Promemoria",

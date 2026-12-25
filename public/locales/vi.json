@@ -3948,7 +3948,12 @@
         "contactSuggestValue": "Có một liên hệ trùng tên nhưng chưa được liên kết.",
         "linkContact": "Liên kết",
         "linkedToast": "Đã liên kết với liên hệ.",
-        "errorContactLinked": "Liên hệ này đã được liên kết với một sinh nhật khác."
+        "errorContactLinked": "Liên hệ này đã được liên kết với một sinh nhật khác.",
+        "onlyMine": "Chỉ của tôi",
+        "onlyMineEmptyTitle": "Không có sinh nhật nào gắn với bạn",
+        "onlyMineReset": "Hiện tất cả sinh nhật",
+        "peopleForLabel": "Liên quan đến",
+        "peopleForHint": "Mọi người vẫn nhìn thấy. Dùng để lọc tại đây và trong lịch. Để trống cho tất cả mọi người."
     },
     "recipes": {
         "mealTypeNone": "Không có bữa ăn",

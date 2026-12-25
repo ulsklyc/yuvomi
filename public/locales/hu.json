@@ -3948,7 +3948,12 @@
         "contactSuggestValue": "Egy névjegy ugyanezt a nevet viseli, de nincs összekapcsolva.",
         "linkContact": "Összekapcsolás",
         "linkedToast": "Összekapcsolva a névjeggyel.",
-        "errorContactLinked": "Ez a névjegy már egy másik születésnaphoz van kapcsolva."
+        "errorContactLinked": "Ez a névjegy már egy másik születésnaphoz van kapcsolva.",
+        "onlyMine": "Csak az enyéim",
+        "onlyMineEmptyTitle": "Nincs hozzád rendelt születésnap",
+        "onlyMineReset": "Összes születésnap megjelenítése",
+        "peopleForLabel": "Érinti",
+        "peopleForHint": "Mindenki továbbra is látja. Szűrésre szolgál itt és a naptárban. Hagyd üresen mindenkihez."
     },
     "recipes": {
         "mealTypeNone": "Nincs étkezés",

@@ -4356,7 +4356,12 @@
         "contactSuggestValue": "توجد جهة اتصال بالاسم نفسه لكنها غير مرتبطة.",
         "linkContact": "ربط",
         "linkedToast": "تم الربط بجهة الاتصال.",
-        "errorContactLinked": "جهة الاتصال هذه مرتبطة بالفعل بعيد ميلاد آخر."
+        "errorContactLinked": "جهة الاتصال هذه مرتبطة بالفعل بعيد ميلاد آخر.",
+        "onlyMine": "الخاصة بي فقط",
+        "onlyMineEmptyTitle": "لا توجد أعياد ميلاد مخصصة لك",
+        "onlyMineReset": "عرض كل أعياد الميلاد",
+        "peopleForLabel": "يهمّ",
+        "peopleForHint": "يبقى مرئياً للجميع. يُستخدم للتصفية هنا وفي التقويم. اتركه فارغاً للجميع."
     },
     "reminders": {
         "sectionTitle": "تذكير",

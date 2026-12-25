@@ -855,3 +855,139 @@ test('OpenAPI beschreibt year_unknown an Geburtstag und Kontakt (#2095)', async 
   assert.match(paths['/api/v1/contacts'].post.description, /birthday_year_unknown/);
   assert.match(paths['/api/v1/contacts/{id}'].put.description, /birthday_year_unknown/);
 });
+
+// --------------------------------------------------------------------------
+// birthday_people: who a birthday matters to (#2233)
+// --------------------------------------------------------------------------
+test('birthday_people: table has ON DELETE CASCADE FKs and indexes user_id (#2233)', () => {
+  const fks = db.prepare('PRAGMA foreign_key_list(birthday_people)').all();
+  assert.equal(fks.length, 2, 'two foreign keys: birthday_id and user_id');
+  const byFrom = new Map(fks.map((/** @type {any} */ fk) => [fk.from, fk]));
+  assert.equal(byFrom.get('birthday_id')?.table, 'birthdays');
+  assert.equal(byFrom.get('birthday_id')?.on_delete, 'CASCADE');
+  assert.equal(byFrom.get('user_id')?.table, 'users');
+  assert.equal(byFrom.get('user_id')?.on_delete, 'CASCADE');
+  const indexes = db.prepare('PRAGMA index_list(birthday_people)').all();
+  assert.ok(indexes.some((/** @type {any} */ idx) => idx.name === 'idx_birthday_people_user'), 'index on user_id');
+});
+
+test('POST/PUT/GET birthdays: person_ids syncs people and calendar event_assignments without fanning out reminders (#2233)', async () => {
+  const alice = Number(db.prepare(`INSERT INTO users (username, display_name, password_hash, role, avatar_color) VALUES ('bp_alice','Alice','x','member','#112233')`).run().lastInsertRowid);
+  const bob = Number(db.prepare(`INSERT INTO users (username, display_name, password_hash, role, avatar_color) VALUES ('bp_bob','Bob','x','member','#445566')`).run().lastInsertRowid);
+  const worker = Number(db.prepare(`INSERT INTO users (username, display_name, password_hash, role) VALUES ('bp_worker','Worker','x','member')`).run().lastInsertRowid);
+  db.prepare(`INSERT INTO housekeeping_workers (user_id) VALUES (?)`).run(worker);
+  /** @param {number} a @param {number} b */
+  const asc = (a, b) => a - b;
+
+  // Create with no person_ids: empty arrays, no event_assignments.
+  const nobody = await call('POST', '/', { name: 'All Household', birth_date: '1980-05-10' });
+  assert.equal(nobody.status, 201);
+  assert.deepEqual(nobody.body.data.person_ids, []);
+  assert.deepEqual(nobody.body.data.people, []);
+  assert.equal(
+    db.prepare('SELECT COUNT(*) AS n FROM event_assignments WHERE event_id = ?').get(nobody.body.data.calendar_event_id).n,
+    0,
+    'unassigned birthday has no event_assignments',
+  );
+
+  // Create with person_ids (and name_day to verify both synced calendar events).
+  const created = await call('POST', '/', {
+    name: 'Tante Bea',
+    birth_date: '1965-06-15',
+    name_day: '09-20',
+    person_ids: [alice, bob],
+  });
+  assert.equal(created.status, 201);
+  const id = created.body.data.id;
+  assert.deepEqual(created.body.data.person_ids.slice().sort(asc), [alice, bob].sort(asc));
+  assert.deepEqual(
+    created.body.data.people.map((/** @type {any} */ p) => p.display_name).sort(),
+    ['Alice', 'Bob'],
+  );
+
+  const eventId = created.body.data.calendar_event_id;
+  const nameDayEventId = created.body.data.name_day_calendar_event_id;
+  assert.ok(eventId && nameDayEventId, 'both calendar events exist');
+  const assignedOnEvent = db.prepare('SELECT user_id FROM event_assignments WHERE event_id = ? ORDER BY user_id').pluck().all(eventId);
+  const assignedOnNameDay = db.prepare('SELECT user_id FROM event_assignments WHERE event_id = ? ORDER BY user_id').pluck().all(nameDayEventId);
+  assert.deepEqual(assignedOnEvent, [alice, bob].sort(asc));
+  assert.deepEqual(assignedOnNameDay, [alice, bob].sort(asc));
+
+  // Reminder ownership stays strictly with the creator (USER), not fanned out to Alice or Bob.
+  const reminderOwners = db.prepare("SELECT DISTINCT created_by FROM reminders WHERE entity_type = 'event' AND entity_id = ?").pluck().all(eventId);
+  assert.deepEqual(reminderOwners, [Number(USER)], 'reminders belong only to creator');
+
+  // GET / and GET /upcoming include people and person_ids.
+  const list = await call('GET', '/');
+  assert.equal(list.status, 200);
+  const listed = list.body.data.find((/** @type {any} */ b) => b.id === id);
+  assert.ok(listed);
+  assert.deepEqual(listed.person_ids.slice().sort(asc), [alice, bob].sort(asc));
+  assert.equal(listed.people.length, 2);
+
+  const upcoming = await call('GET', '/upcoming?limit=50');
+  assert.equal(upcoming.status, 200);
+  const listedUpcoming = upcoming.body.data.find((/** @type {any} */ b) => b.id === id);
+  assert.ok(listedUpcoming);
+  assert.deepEqual(listedUpcoming.person_ids.slice().sort(asc), [alice, bob].sort(asc));
+
+  // Reject non-member and unknown user id on create/update.
+  const badMember = await call('POST', '/', { name: 'Bad Worker', birth_date: '1990-01-01', person_ids: [worker] });
+  assert.equal(badMember.status, 400);
+  const badUnknown = await call('POST', '/', { name: 'Bad Unknown', birth_date: '1990-01-01', person_ids: [999999] });
+  assert.equal(badUnknown.status, 400);
+
+  // Already-stored non-member stays valid when editing other fields (DECISIONS #4).
+  db.prepare('INSERT INTO birthday_people (birthday_id, user_id) VALUES (?, ?)').run(nobody.body.data.id, worker);
+  const keepWorker = await call('PUT', `/${nobody.body.data.id}`, { name: 'All Household Edited' });
+  assert.equal(keepWorker.status, 200);
+  const resendWorker = await call('PUT', `/${nobody.body.data.id}`, { person_ids: [worker] });
+  assert.equal(resendWorker.status, 200);
+
+  // PUT without person_ids leaves assignments intact.
+  const renamed = await call('PUT', `/${id}`, { name: 'Tante Bea Neu' });
+  assert.equal(renamed.status, 200);
+  assert.deepEqual(renamed.body.data.person_ids.slice().sort(asc), [alice, bob].sort(asc));
+
+  // PUT with updated person_ids replaces both birthday_people and event_assignments.
+  const replaced = await call('PUT', `/${id}`, { person_ids: [bob] });
+  assert.equal(replaced.status, 200);
+  assert.deepEqual(replaced.body.data.person_ids, [bob]);
+  assert.deepEqual(
+    db.prepare('SELECT user_id FROM event_assignments WHERE event_id = ?').pluck().all(eventId),
+    [bob],
+  );
+  assert.deepEqual(
+    db.prepare('SELECT user_id FROM event_assignments WHERE event_id = ?').pluck().all(nameDayEventId),
+    [bob],
+  );
+
+  // PUT with empty array clears both birthday_people and event_assignments.
+  const cleared = await call('PUT', `/${id}`, { person_ids: [] });
+  assert.equal(cleared.status, 200);
+  assert.deepEqual(cleared.body.data.person_ids, []);
+  assert.deepEqual(cleared.body.data.people, []);
+  assert.equal(
+    db.prepare('SELECT COUNT(*) AS n FROM event_assignments WHERE event_id = ?').get(eventId).n,
+    0,
+  );
+
+  // Deleting a user cascades out of birthday_people and event_assignments.
+  await call('PUT', `/${id}`, { person_ids: [alice] });
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM birthday_people WHERE birthday_id = ? AND user_id = ?').get(id, alice).n, 1);
+  db.prepare('DELETE FROM users WHERE id = ?').run(alice);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM birthday_people WHERE birthday_id = ?').get(id).n, 0);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM event_assignments WHERE event_id = ?').get(eventId).n, 0);
+});
+
+test('a birthday that names nobody keeps the assignees set on its calendar event (#2233)', async () => {
+  const created = await call('POST', '/', { name: 'Hand Assigned', birth_date: '1975-03-02' });
+  const { id, calendar_event_id: eventId } = created.body.data;
+  db.prepare('INSERT INTO event_assignments (event_id, user_id) VALUES (?, ?)').run(eventId, Number(USER));
+  const assigned = () => db.prepare('SELECT user_id FROM event_assignments WHERE event_id = ?').pluck().all(eventId);
+
+  await call('GET', '/');
+  assert.deepEqual(assigned(), [Number(USER)], 'the sync on GET leaves them alone');
+  await call('PUT', `/${id}`, { name: 'Hand Assigned Edited', person_ids: [] });
+  assert.deepEqual(assigned(), [Number(USER)], 'saving without ever naming anybody leaves them alone');
+});

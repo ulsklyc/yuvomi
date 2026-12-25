@@ -4007,7 +4007,12 @@
         "contactSuggestValue": "En kontakt har samma namn men är inte kopplad.",
         "linkContact": "Koppla",
         "linkedToast": "Kopplad till kontakten.",
-        "errorContactLinked": "Den här kontakten är redan kopplad till en annan födelsedag."
+        "errorContactLinked": "Den här kontakten är redan kopplad till en annan födelsedag.",
+        "onlyMine": "Bara mina",
+        "onlyMineEmptyTitle": "Inga födelsedagar kopplade till dig",
+        "onlyMineReset": "Visa alla födelsedagar",
+        "peopleForLabel": "Gäller",
+        "peopleForHint": "Alla ser den fortfarande. Används för filtrering här och i kalendern. Lämna tomt för alla."
     },
     "reminders": {
         "sectionTitle": "Påminnelse",

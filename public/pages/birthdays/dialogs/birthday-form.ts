@@ -14,6 +14,8 @@ import { advancedSectionMarkup } from '/utils/fold-markup.ts';
 import { todayKey } from '/shared/date.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { birthDateFieldHtml, wireBirthDateField } from '/utils/birth-date.ts';
+import { renderUserMultiSelect, bindUserMultiSelect, getSelectedUserIds } from '/components/user-multi-select.ts';
+import { withChosenPeople } from '/utils/people-picker.ts';
 import { state } from '../state.ts';
 import { readOnly, dialogBody } from '../common.ts';
 import { reminderOpensAdvanced, REMINDER_AMOUNT_MAX, reminderToSave, renderBirthdayReminderSection } from '../reminders.ts';
@@ -30,7 +32,16 @@ import { showToast } from '/utils/toast-show.ts';
 /** Der Koerper, den der Editor an POST und PUT /birthdays schickt; die Erinnerung kommt mit Object.assign dazu. */
 interface BirthdayBody {
   contact_id?: number | null;
+  person_ids?: number[];
   [field: string]: unknown;
+}
+
+const PEOPLE_INPUT = 'bd_people';
+
+function sameIdSet(a: number[], b: number[]) {
+  if (a.length !== b.length) return false;
+  const setA = new Set(a);
+  return b.every((id) => setA.has(id));
 }
 
 /**
@@ -38,6 +49,8 @@ interface BirthdayBody {
  * sie spaeter (Vorlage 2c (13)).
  */
 function birthdayFormMarkup(birthday: Birthday | null, { isEdit, photoData, today }: { isEdit: boolean; photoData: string | null; today: string }) {
+  const selectablePeople = withChosenPeople(state.members, isEdit ? birthday?.people : []);
+  const selectedPersonIds = isEdit ? (birthday?.people ?? []).map((p) => p.id) : [];
   // EIN BEDIENELEMENT FUER DAS BILD (Critique R24 G1-Geburtstage-P3-1,
   // Baustein `.media-picker` in layout.css): die Scheibe IST die Wahl,
   // das Stift-Abzeichen sagt es; der zweite Knopf mit demselben Stift
@@ -78,6 +91,11 @@ function birthdayFormMarkup(birthday: Birthday | null, { isEdit, photoData, toda
           </div>
         </div>
         ${advancedSectionMarkup(html`
+          ${selectablePeople.length > 0 ? html`
+          <div class="form-group" id="bd-people-group">
+            ${foreign(renderUserMultiSelect(selectablePeople, selectedPersonIds, PEOPLE_INPUT, 'birthdays.peopleForLabel'))}
+            <p class="form-hint">${t('birthdays.peopleForHint')}</p>
+          </div>` : nothing}
           ${mayLinkContacts(birthday) ? contactLinkFieldHtml(birthday) : nothing}
           ${renderNameDayField(birthday)}
           <div class="form-group">
@@ -85,8 +103,8 @@ function birthdayFormMarkup(birthday: Birthday | null, { isEdit, photoData, toda
             <textarea class="form-input" id="bd-notes" rows="3" placeholder=${t('birthdays.notesPlaceholder')} .defaultValue=${birthday?.notes || ''}></textarea>
           </div>
           ${renderBirthdayReminderSection(birthday)}`,
-          { open: isEdit && (!!birthday?.contact_id || !!birthday?.name_day || !!birthday?.notes || reminderOpensAdvanced(birthday)),
-            hint: birthdayAdvancedTopics(mayLinkContacts(birthday)) })}
+          { open: isEdit && (selectedPersonIds.length > 0 || !!birthday?.contact_id || !!birthday?.name_day || !!birthday?.notes || reminderOpensAdvanced(birthday)),
+            hint: birthdayAdvancedTopics(mayLinkContacts(birthday), selectablePeople.length > 0) })}
         <div class="modal-panel__footer modal-panel__footer--plain">
           ${isEdit ? html`<button type="button" class="btn btn--danger-outline" id="bd-delete">
             <i data-lucide="trash-2" class="icon-md" aria-hidden="true"></i>${t('common.delete')}
@@ -170,6 +188,10 @@ export function openBirthdayModal({ mode, birthday = null }: BirthdayModalOption
       });
 
       const birthDateField = wireBirthDateField(panel, 'bd-birth-date');
+
+      const hasPeopleWidget = !!panel.querySelector(`.user-ms[data-ms-name="${PEOPLE_INPUT}"]`);
+      if (hasPeopleWidget) bindUserMultiSelect(panel, PEOPLE_INPUT);
+      const peopleAsOpened = hasPeopleWidget ? getSelectedUserIds(panel, PEOPLE_INPUT) : [];
 
       // Die Auswahl steht mit dem, was der Geburtstag schon weiss (verknuepft:
       // sein Kontakt, sonst "Keiner"); die uebrigen Kontakte kommen nach.
@@ -278,6 +300,12 @@ export function openBirthdayModal({ mode, birthday = null }: BirthdayModalOption
         // Erinnerung. Ein neuer Geburtstag ohne Auswahl schickt nichts.
         if (contactSelect && contactSelect.value !== contactAsOpened) {
           body.contact_id = contactSelect.value === '' ? null : Number(contactSelect.value);
+        }
+        if (hasPeopleWidget) {
+          const pickedPeople = getSelectedUserIds(panel, PEOPLE_INPUT);
+          if (!isEdit ? pickedPeople.length > 0 : !sameIdSet(pickedPeople, peopleAsOpened)) {
+            body.person_ids = pickedPeople;
+          }
         }
         const { reminder, invalid } = reminderToSave(readReminder());
         const reminderChanged = !isEdit

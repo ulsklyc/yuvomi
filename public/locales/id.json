@@ -3966,7 +3966,12 @@
         "contactSuggestValue": "Ada kontak dengan nama yang sama, tetapi belum ditautkan.",
         "linkContact": "Tautkan",
         "linkedToast": "Ditautkan ke kontak.",
-        "errorContactLinked": "Kontak ini sudah ditautkan ke ulang tahun lain."
+        "errorContactLinked": "Kontak ini sudah ditautkan ke ulang tahun lain.",
+        "onlyMine": "Hanya milik saya",
+        "onlyMineEmptyTitle": "Tidak ada ulang tahun yang ditandai untuk Anda",
+        "onlyMineReset": "Tampilkan semua ulang tahun",
+        "peopleForLabel": "Terkait dengan",
+        "peopleForHint": "Semua orang tetap melihatnya. Digunakan untuk filter di sini dan di kalender. Kosongkan untuk semua orang."
     },
     "recipes": {
         "mealTypeNone": "Tanpa waktu makan",

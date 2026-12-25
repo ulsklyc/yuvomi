@@ -4007,7 +4007,12 @@
         "contactSuggestValue": "有一位同名联系人，但尚未关联。",
         "linkContact": "关联",
         "linkedToast": "已关联到联系人。",
-        "errorContactLinked": "这个联系人已关联到另一个生日。"
+        "errorContactLinked": "这个联系人已关联到另一个生日。",
+        "onlyMine": "只看我的",
+        "onlyMineEmptyTitle": "没有分配给你的生日",
+        "onlyMineReset": "显示所有生日",
+        "peopleForLabel": "关联对象",
+        "peopleForHint": "所有人仍可看见。用于这里和日历的筛选。留空表示所有人。"
     },
     "reminders": {
         "sectionTitle": "提醒",

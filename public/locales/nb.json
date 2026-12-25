@@ -3948,7 +3948,12 @@
         "contactSuggestValue": "En kontakt har samme navn, men er ikke koblet.",
         "linkContact": "Koble",
         "linkedToast": "Koblet til kontakten.",
-        "errorContactLinked": "Denne kontakten er allerede koblet til en annen bursdag."
+        "errorContactLinked": "Denne kontakten er allerede koblet til en annen bursdag.",
+        "onlyMine": "Bare mine",
+        "onlyMineEmptyTitle": "Ingen bursdager knyttet til deg",
+        "onlyMineReset": "Vis alle bursdager",
+        "peopleForLabel": "Gjelder",
+        "peopleForHint": "Alle ser den fortsatt. Brukes til filtrering her og i kalenderen. La stå tomt for alle."
     },
     "recipes": {
         "mealTypeNone": "Intet måltid",

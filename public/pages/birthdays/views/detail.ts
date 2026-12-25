@@ -4,7 +4,7 @@
 
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
-import { openDetailView, leaveDetailTo } from '/components/detail-view.ts';
+import { openDetailView, leaveDetailTo, assignedRow } from '/components/detail-view.ts';
 import { pathAccess } from '/utils/module-access.ts';
 import { birthDateText } from '/utils/birth-date.ts';
 import { state } from '../state.ts';
@@ -67,6 +67,7 @@ export function birthdayPaneSections(birthday: Birthday, { onLinked = null }: { 
       } : null,
     },
     contactSuggestionRow(birthday, onLinked),
+    assignedRow(birthday.people, t('birthdays.peopleForLabel')),
     { icon: 'calendar-heart', label: t('birthdays.nameDay'), value: nameDayNext },
     { icon: 'align-left', label: t('birthdays.notesLabel'), value: birthday.notes || '', multiline: true },
     { icon: 'bell', label: t('reminders.offsetLabel'), value: reminderReadText(birthday) },

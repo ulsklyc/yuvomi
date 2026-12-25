@@ -6,6 +6,8 @@ import { validateRequest } from '../api/validate-request.ts';
 import { collectErrors, date as validateDate, oneOf, str, MAX_TEXT, MAX_TITLE } from '../api/formats.ts';
 import { dataUrlContentMatches } from '../utils/file-signature.js';
 import { mayReadModule } from '../authorize/index.ts';
+import { memberOrderSql, newNonMembers, nonMemberMessage } from '../services/household-members.js';
+import { personAvatarUrlSql } from '../services/person-avatar.js';
 import {
   deleteBirthdayArtifacts,
   hydrateBirthday,
@@ -154,9 +156,82 @@ const BIRTHDAY_SELECT = `
          (birthdays.contact_id IS NOT NULL AND birthdays.date_follows_contact = 1) AS date_follows_contact,
          u.display_name AS family_display_name,
          u.avatar_color AS family_avatar_color,
-         u.avatar_data  AS family_avatar_data
+         u.avatar_data  AS family_avatar_data,
+         (
+           SELECT json_group_array(json_object(
+             'id', p.id, 'display_name', p.display_name, 'color', p.avatar_color,
+             'avatar_data', p.avatar_url
+           ))
+           FROM (
+             SELECT u2.id, u2.display_name, u2.avatar_color,
+                    ${personAvatarUrlSql('u2')} AS avatar_url
+               FROM birthday_people bp
+               JOIN users u2 ON u2.id = bp.user_id
+              WHERE bp.birthday_id = birthdays.id
+              ORDER BY ${memberOrderSql('u2')}
+           ) p
+         ) AS people_json
     FROM birthdays
     LEFT JOIN users u ON u.id = birthdays.family_user_id`;
+
+/** @param {any} row */
+function withBirthdayPeople(row) {
+  if (!row) return row;
+  const { people_json, ...rest } = row;
+  let people = [];
+  try { people = people_json ? JSON.parse(people_json) : []; } catch { people = []; }
+  return { ...rest, people, person_ids: people.map((/** @type {{ id: number }} */ p) => p.id) };
+}
+
+/** @param {any} database @param {any} birthdayId */
+function storedPersonIds(database, birthdayId) {
+  return database.prepare('SELECT user_id FROM birthday_people WHERE birthday_id = ?')
+    .all(birthdayId).map((/** @type {{ user_id: number }} */ r) => Number(r.user_id));
+}
+
+/**
+ * `{ value }`, or `{ refusal }`: the body of the 400. The reasons stay literals,
+ * so the reason registry (test-api.js) reads them where they are written.
+ * @param {any} database @param {unknown} raw @param {number[]} [stored]
+ */
+function checkPersonIds(database, raw, stored = []) {
+  if (raw === undefined) return { value: undefined };
+  if (raw === null) return { value: [] };
+  if (!Array.isArray(raw)) return { refusal: { error: 'person_ids must be an array of user ids or null.', code: 400 } };
+  const ids = [];
+  const seen = new Set();
+  for (const item of raw) {
+    const id = typeof item === 'number' && Number.isSafeInteger(item) && item > 0 ? item : null;
+    if (id === null) return { refusal: { error: 'person_ids must contain positive integer user ids.', code: 400 } };
+    if (!seen.has(id)) { seen.add(id); ids.push(id); }
+  }
+  const exists = database.prepare('SELECT 1 FROM users WHERE id = ?');
+  const unknown = ids.filter((id) => !exists.get(id));
+  if (unknown.length) {
+    return { refusal: { error: `Unknown user id: ${unknown.join(', ')}.`, code: 400, reason: 'birthday_person_not_found' } };
+  }
+  const strangers = newNonMembers(database, ids, { stored });
+  if (strangers.length) {
+    return { refusal: { error: nonMemberMessage(strangers), code: 400, reason: 'birthday_person_not_member' } };
+  }
+  return { value: ids };
+}
+
+/** @param {any} database @param {any} birthdayId @param {number[] | undefined} ids */
+function replaceBirthdayPeople(database, birthdayId, ids) {
+  if (ids === undefined) return;
+  const removed = database.prepare('DELETE FROM birthday_people WHERE birthday_id = ?').run(birthdayId).changes;
+  // The sync mirrors named people only, so taking the last one away empties the events here.
+  if (removed && !ids.length) {
+    database.prepare(`
+      DELETE FROM event_assignments WHERE event_id IN (
+        SELECT calendar_event_id FROM birthdays WHERE id = ?
+        UNION SELECT name_day_calendar_event_id FROM birthdays WHERE id = ?)
+    `).run(birthdayId, birthdayId);
+  }
+  const ins = database.prepare('INSERT OR IGNORE INTO birthday_people (birthday_id, user_id) VALUES (?, ?)');
+  for (const userId of ids) ins.run(birthdayId, userId);
+}
 
 function loadBirthday(id) {
   return db.get().prepare(`${BIRTHDAY_SELECT} WHERE birthdays.id = ?`).get(id);
@@ -165,7 +240,7 @@ function loadBirthday(id) {
 
 function sortHydrated(rows) {
   return rows
-    .map((row) => hydrateBirthday(db.get(), row))
+    .map((row) => withBirthdayPeople(hydrateBirthday(db.get(), row)))
     .sort((a, b) => a.days_until - b.days_until || a.name.localeCompare(b.name));
 }
 
@@ -322,27 +397,31 @@ router.post('/', validateRequest(), (req, res) => {
     if (errors.length) return res.status(400).json({ error: errors.join(' '), code: 400 });
     const link = checkContactLink(req, req.body.contact_id);
     if (link.refused) return refuseContactLink(res, link.refused);
+    const people = checkPersonIds(db.get(), req.body.person_ids);
+    if (people.refusal) return res.status(400).json(people.refusal);
 
-    const result = db.get().prepare(`
-      INSERT INTO birthdays (name, birth_date, year_unknown, name_day, notes, photo_data, created_by, reminder_offset, reminder_custom_amount, reminder_custom_unit, contact_id)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(
-      vName.value,
-      vBirthDate.value,
-      vYearUnknown.value ? 1 : 0,
-      vNameDay.value ?? null,
-      vNotes.value,
-      vPhoto.value ?? null,
-      req.authUserId || req.session.userId,
-      vReminder.offset.value ?? null,
-      vReminder.amount.value ?? null,
-      vReminder.unit.value ?? null,
-      link.value ?? null,
-    );
-
-    const birthday = loadBirthday(result.lastInsertRowid);
-    const synced = withTx(db.get(), () => syncBirthdayArtifacts(db.get(), birthday));
-    res.status(201).json({ data: hydrateBirthday(db.get(), loadBirthday(synced.id)) });
+    const synced = withTx(db.get(), () => {
+      const result = db.get().prepare(`
+        INSERT INTO birthdays (name, birth_date, year_unknown, name_day, notes, photo_data, created_by, reminder_offset, reminder_custom_amount, reminder_custom_unit, contact_id)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        vName.value,
+        vBirthDate.value,
+        vYearUnknown.value ? 1 : 0,
+        vNameDay.value ?? null,
+        vNotes.value,
+        vPhoto.value ?? null,
+        req.authUserId || req.session.userId,
+        vReminder.offset.value ?? null,
+        vReminder.amount.value ?? null,
+        vReminder.unit.value ?? null,
+        link.value ?? null,
+      );
+      replaceBirthdayPeople(db.get(), result.lastInsertRowid, people.value ?? []);
+      const birthday = loadBirthday(result.lastInsertRowid);
+      return syncBirthdayArtifacts(db.get(), birthday);
+    });
+    res.status(201).json({ data: withBirthdayPeople(hydrateBirthday(db.get(), loadBirthday(synced.id))) });
   } catch (err) {
     if (isContactLinkConflict(err)) return refuseContactLink(res, 'taken');
     throw err;
@@ -426,6 +505,8 @@ router.put('/:id', validateRequest(), (req, res) => {
     if (errors.length) return res.status(400).json({ error: errors.join(' '), code: 400 });
     const link = checkContactLink(req, req.body.contact_id, existing);
     if (link.refused) return refuseContactLink(res, link.refused);
+    const people = checkPersonIds(db.get(), req.body.person_ids, storedPersonIds(db.get(), id));
+    if (people.refusal) return res.status(400).json(people.refusal);
 
     const vPhoto = req.body.photo_data !== undefined ? validatePhotoData(req.body.photo_data) : { value: undefined };
     const vNameDay = req.body.name_day !== undefined ? validateNameDay(req.body.name_day) : { value: undefined };
@@ -437,39 +518,41 @@ router.put('/:id', validateRequest(), (req, res) => {
     const linkChanged = link.value !== undefined && link.value !== existing.contact_id;
     const follows = dateChanged || linkChanged ? 0 : existing.date_follows_contact;
 
-    db.get().prepare(`
-      UPDATE birthdays
-      SET name = COALESCE(?, name),
-          birth_date = COALESCE(?, birth_date),
-          year_unknown = ?,
-          name_day = ?,
-          notes = ?,
-          photo_data = ?,
-          reminder_offset = ?,
-          reminder_custom_amount = ?,
-          reminder_custom_unit = ?,
-          contact_id = ?,
-          date_follows_contact = ?,
-          updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
-      WHERE id = ?
-    `).run(
-      req.body.name?.trim() ?? null,
-      birthDate ?? null,
-      yearUnknown ? 1 : 0,
-      req.body.name_day !== undefined ? vNameDay.value : existing.name_day,
-      req.body.notes !== undefined ? (req.body.notes?.trim() || null) : existing.notes,
-      req.body.photo_data !== undefined ? (vPhoto.value ?? null) : existing.photo_data,
-      vReminder.offset.value !== undefined ? vReminder.offset.value : existing.reminder_offset,
-      vReminder.amount.value !== undefined ? vReminder.amount.value : existing.reminder_custom_amount,
-      vReminder.unit.value !== undefined ? vReminder.unit.value : existing.reminder_custom_unit,
-      link.value !== undefined ? link.value : existing.contact_id,
-      follows,
-      id,
-    );
-
-    const updated = loadBirthday(id);
-    withTx(db.get(), () => syncBirthdayArtifacts(db.get(), updated));
-    res.json({ data: hydrateBirthday(db.get(), loadBirthday(id)) });
+    withTx(db.get(), () => {
+      db.get().prepare(`
+        UPDATE birthdays
+        SET name = COALESCE(?, name),
+            birth_date = COALESCE(?, birth_date),
+            year_unknown = ?,
+            name_day = ?,
+            notes = ?,
+            photo_data = ?,
+            reminder_offset = ?,
+            reminder_custom_amount = ?,
+            reminder_custom_unit = ?,
+            contact_id = ?,
+            date_follows_contact = ?,
+            updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+        WHERE id = ?
+      `).run(
+        req.body.name?.trim() ?? null,
+        birthDate ?? null,
+        yearUnknown ? 1 : 0,
+        req.body.name_day !== undefined ? vNameDay.value : existing.name_day,
+        req.body.notes !== undefined ? (req.body.notes?.trim() || null) : existing.notes,
+        req.body.photo_data !== undefined ? (vPhoto.value ?? null) : existing.photo_data,
+        vReminder.offset.value !== undefined ? vReminder.offset.value : existing.reminder_offset,
+        vReminder.amount.value !== undefined ? vReminder.amount.value : existing.reminder_custom_amount,
+        vReminder.unit.value !== undefined ? vReminder.unit.value : existing.reminder_custom_unit,
+        link.value !== undefined ? link.value : existing.contact_id,
+        follows,
+        id,
+      );
+      replaceBirthdayPeople(db.get(), id, people.value);
+      const updated = loadBirthday(id);
+      syncBirthdayArtifacts(db.get(), updated);
+    });
+    res.json({ data: withBirthdayPeople(hydrateBirthday(db.get(), loadBirthday(id))) });
   } catch (err) {
     if (isContactLinkConflict(err)) return refuseContactLink(res, 'taken');
     throw err;

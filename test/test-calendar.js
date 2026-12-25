@@ -2039,6 +2039,21 @@ test('Geburtstage ueberleben den Personenfilter und "Mir zugewiesen" - sie sind 
     state.people = new Set([1]);
     assert(passesPersonFilters({ birthday_name: 'Anna', assigned_users: [] }) === true,
       'passesPersonFilters() nimmt den Ebenen-Eintrag von beiden Personen-Achsen aus');
+    assert(passesPersonFilters({ birthday_name: 'Bea', assigned_users: [{ id: 1 }] }) === true,
+      'ein Geburtstag mit Person bleibt bei passendem Personenfilter sichtbar (#2233)');
+    assert(passesPersonFilters({ birthday_name: 'Bea', assigned_users: [{ id: 2 }] }) === false,
+      'ein Geburtstag mit anderer Person wird vom Personenfilter ausgeblendet (#2233)');
+    state.people = new Set();
+    state.assignedToMe = true;
+    state.currentUserId = 2;
+    assert(passesPersonFilters({ birthday_name: 'Anna', assigned_users: [] }) === true,
+      'ein Geburtstag ohne Person bleibt unter "Mir zugewiesen" sichtbar (#2233)');
+    assert(passesPersonFilters({ birthday_name: 'Bea', assigned_users: [{ id: 2 }] }) === true,
+      'ein Geburtstag fuer mich bleibt unter "Mir zugewiesen" sichtbar (#2233)');
+    assert(passesPersonFilters({ birthday_name: 'Bea', assigned_users: [{ id: 1 }] }) === false,
+      'ein Geburtstag fuer jemand anderen wird unter "Mir zugewiesen" ausgeblendet (#2233)');
+    state.assignedToMe = false;
+    state.people = new Set([1]);
     assert(passesPersonFilters(/** @type {PersonFilterItem} */ (/** @type {unknown} */ ({ title: 'ohne Person', assigned_users: [] }))) === false,
       'ein Termin ohne Zuweisung faellt unveraendert heraus');
   } finally {

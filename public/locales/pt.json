@@ -4007,7 +4007,12 @@
         "contactSuggestValue": "Um contacto tem o mesmo nome, mas não está ligado.",
         "linkContact": "Ligar",
         "linkedToast": "Ligado ao contacto.",
-        "errorContactLinked": "Este contacto já está ligado a outro aniversário."
+        "errorContactLinked": "Este contacto já está ligado a outro aniversário.",
+        "onlyMine": "Apenas os meus",
+        "onlyMineEmptyTitle": "Nenhum aniversário associado a si",
+        "onlyMineReset": "Mostrar todos os aniversários",
+        "peopleForLabel": "Importa para",
+        "peopleForHint": "Todos continuam a ver. Usado para filtrar aqui e no calendário. Deixe em branco para todos."
     },
     "reminders": {
         "sectionTitle": "Lembrete",
