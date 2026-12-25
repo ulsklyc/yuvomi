@@ -26,6 +26,7 @@ import { currencySymbol, parseAmountInput } from '/utils/money.ts';
 import { setAmountCurrency, amountFieldError } from '/utils/amount-field.ts';
 import { attachOverlay } from '/utils/overlay-history.ts';
 import { inertOutside } from '/utils/background-inert.ts';
+import { closeOnBackdrop } from '/components/modal/backdrop.ts';
 import { getSelectedUserIds, bindUserMultiSelect } from '/components/user-multi-select.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { state, budgetMod, budgetHooks } from '../state.ts';
@@ -798,10 +799,8 @@ function requestNameInPanel(panel: HTMLElement, { title, label, placeholder }: {
     overlay.querySelector('[data-action="inline-save"]')!.addEventListener('click', () => {
       cleanup(input.value.trim());
     });
-    // Klick auf den Grund schließt — dieselbe Erwartung wie beim geteilten Modal.
-    overlay.addEventListener('mousedown', (e) => {
-      if (e.target === overlay) cleanup('');
-    });
+    // Klick auf den Grund schließt, wenn der Druck dort begann und endete.
+    closeOnBackdrop(overlay, () => cleanup(''));
     // Escape und Fokus-Trap auf Overlay-Ebene, nicht nur im Eingabefeld: sonst
     // tabbt man aus dem „Dialog" heraus in das darunterliegende Formular.
     overlay.addEventListener('keydown', (e) => {

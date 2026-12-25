@@ -234,6 +234,7 @@ jobs:
           suite test:paperless-folders-browser  # Paperless folders against a loopback Paperless
           suite test:paperless-tags-browser     # the live tag editor of Paperless
           suite test:passkey-card-browser       # focus and status line of the passkey card
+          suite test:picker-backdrop-browser    # backdrop presses on pickers with their own overlay
           suite test:quick-links-browser        # the quick-links manager
           suite test:router-shell-browser       # the shell the router draws around a page
           suite test:settings-components-browser # the builders the settings sheets draw with

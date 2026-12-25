@@ -63,6 +63,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   runs across the whole row before it closes. Undo is offered as before.
 
 ### Fixed
+- **Selecting text in a picker no longer closes it** (#3707). A press inside the calendar icon picker,
+  the subscription logo search, the document picker or the budget name dialog that was released over
+  the dimmed area around it counted as a click on that area, and the dialog closed. The other way
+  round, a press on that area released inside closed the document picker and the budget name dialog
+  at once. A mouse press now closes these dialogs only when it starts and ends there, and a click
+  without a pointer still closes them.
 - **The navigation bar on phones no longer flutters at the end of a page** (#3577). A short swipe up
   and down there closed the bar, and reaching the end opened it again at once.
 - **The status ring of a finished or started task reacts to the mouse again** (#3700). It takes the

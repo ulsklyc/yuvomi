@@ -9,7 +9,8 @@
 import { focusRestoreTarget, focusWithFallback, forgetRestore, holdRestore, rememberFocus, type FocusMemo } from '/components/dialog-focus.ts';
 import { _wireAdvancedReveal } from './advanced-section.ts';
 import { wireConfirmation } from './confirm-answer.ts';
-import { armPointerDeadTime, isPointerActivation } from './dead-time.ts';
+import { closeOnBackdrop } from './backdrop.ts';
+import { armPointerDeadTime } from './dead-time.ts';
 import { _snapshotNow, isFormDirty } from './dirty.ts';
 import { _dockOverlay, _takeDockIntent } from './dock.ts';
 import { _focusInitialUnlessClaimed, resolveInitialFocus, trapFocus } from './focus-trap.ts';
@@ -236,17 +237,8 @@ export function openModal({
   // darunter zu wechseln (#871).
   _syncOverlayRegistration();
 
-  // Overlay-Click schließt Modal - wenn auch der Druck dort begann (#3636). Drinnen gedrueckt und
-  // draussen losgelassen (Text markieren) meldet der Browser denselben Klick auf das Overlay.
-  let pressedBackdrop = false;
-  modal.overlay.addEventListener('mousedown', (e) => { pressedBackdrop = e.target === modal.overlay; });
-  // Umgekehrt ebenso: draussen gedrueckt und drinnen losgelassen ist ein Klick auf das Overlay.
-  modal.overlay.addEventListener('mouseup', (e) => { if (e.target !== modal.overlay) pressedBackdrop = false; });
-  modal.overlay.addEventListener('click', (e) => {
-    const meant = pressedBackdrop || !isPointerActivation(e);
-    pressedBackdrop = false;
-    if (meant && e.target === modal.overlay) closeModal();
-  });
+  // Overlay-Click schließt Modal - wenn auch der Druck dort begann (#3636).
+  closeOnBackdrop(modal.overlay, () => closeModal());
 
   // iOS PWA: touchend als Fallback. Der Klick desselben Tipps kommt erst danach,
   // wenn der Dialog schon offen fuer Zeiger ist - er traefe die Seite dahinter

@@ -55,6 +55,7 @@ import { isPreviewable } from '/utils/document-preview.ts';
 import { maxUploadBytes, maxUploadMb } from '/utils/upload-limit.ts';
 import { attachOverlay } from '/utils/overlay-history.ts';
 import { inertOutside } from '/utils/background-inert.ts';
+import { closeOnBackdrop } from '/components/modal/backdrop.ts';
 import { pathAccess, mayWritePath } from '/utils/module-access.ts';
 import { holdUntilStyled, warmStyle } from '/utils/component-style.ts';
 
@@ -596,9 +597,7 @@ function openDocumentPicker(
       }
       close(documents.filter((doc) => selected.has(doc.id)));
     });
-    overlay.addEventListener('mousedown', (event) => {
-      if (event.target === overlay) close([]);
-    });
+    closeOnBackdrop(overlay, () => close([]));
     // Escape und Fokus-Trap auf Overlay-Ebene: sonst tabbt man aus dem Dialog
     // heraus in das Formular darunter.
     overlay.addEventListener('keydown', (event) => {

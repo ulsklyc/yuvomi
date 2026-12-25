@@ -11,6 +11,7 @@ import { EVENT_ICON_CATEGORIES, eventIconHtml } from '/utils/event-icon.ts';
 import { renderPageSearch, wirePageSearch } from '/utils/page-search.ts';
 import { emptyHintHTML } from '/utils/empty-state.ts';
 import { overlayHost } from '/utils/overlay-host.ts';
+import { closeOnBackdrop } from '/components/modal/backdrop.ts';
 
 function renderIconPickerResults(selectedIcon: string | null | undefined, query = ''): string {
   const q = query.trim().toLowerCase();
@@ -92,7 +93,7 @@ export function openIconPickerDialog(selectedIcon: string | null | undefined, on
   }
 
   panel.querySelector('.modal-panel__close')?.addEventListener('click', close);
-  overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+  closeOnBackdrop(overlay, close);
   wirePageSearch(panel, {
     id: 'event-icon-dialog-search',
     delay: 0,
