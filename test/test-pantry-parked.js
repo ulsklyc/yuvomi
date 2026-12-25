@@ -14,7 +14,7 @@
 import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  G, storage, OUTBOX, parked, P, BUTTER_ID, until, drain, gate, stubServer, takePanel, stage, cleanup, butter, take, quiet,
+  G, storage, OUTBOX, parked, P, BUTTER_ID, until, drain, gate, stubServer, takePanel, stage, cleanup, butter, take, quiet, windowListeners,
 } from './pantry-take-harness.js';
 
 /** The write queue, to tell an entry kept for nobody signed in from one kept for a busy batch. */
@@ -24,6 +24,34 @@ const { PAGE_INSTANCE } = await import('../public/pages/pantry/outbox.ts');
 // --------------------------------------------------------
 // 6. the step the page could not send before it ended (#3339/3)
 // --------------------------------------------------------
+
+/** The window event as the browser fires it: every listener the page bound. */
+const fire = (/** @type {string} */ type) => { for (const fn of windowListeners[type] ?? []) fn({}); };
+
+// First in this file: the flush starts the first write of the document.
+test('#3719: a step sent only as the page went, failed before it is back: the notice stays', async () => {
+  for (const status of [0, 500, 429, 403, 409]) {
+    try {
+      const page = stage(250);
+      const server = stubServer(250);
+      P.setUserForTest(4);
+      const transit = gate();
+      server.hold.patch = transit;
+      P.setQuantityDebounceMsForTest(200);
+      P.adjustQuantity(butter(), -1, page.row);
+      fire('pagehide');
+      await until(() => server.open === 1, 'the step to be sent');
+      server.refuse.patch = status;
+      transit.release();
+      await until(quiet(server), 'the step to fail');
+      await drain();
+      assert.deepEqual(parked().map((/** @type {any} */ e) => e.sent), [150], `${status}`);
+    } finally {
+      fire('pageshow');
+      cleanup();
+    }
+  }
+});
 
 /**
  * Butter after a take of 30 (220), its undo of 30 held in transit, and one step
@@ -920,6 +948,108 @@ test('#3594: the resend is given up before the PATCH beside it: its failure is s
     assert.deepEqual(parked(), []);
   } finally {
     WQ.setWriteTimeoutMsForTest(null);
+    cleanup();
+  }
+});
+
+/**
+ * A step in flight, the page goes (pagehide) and maybe comes back, then the
+ * PATCH and its resend both end without telling whether the step was booked.
+ * @param {{ status: number, order: string, back: boolean }} opts
+ */
+async function bothOpen({ status, order, back }) {
+  const { page, server, first } = await sentBeforePagehide();
+  const resend = gate();
+  server.hold.patch = resend;
+  fire('pagehide');
+  if (back) fire('pageshow');
+  for (const request of order === 'resend first' ? [resend, first] : [first, resend]) {
+    assert.equal(parked().length, 1, 'parked while one is out');
+    const open = server.open;
+    server.refuse.patch = status;
+    request.release();
+    await until(() => server.open === open - 1, 'the request to end');
+    await drain();
+  }
+  assert.deepEqual(page.toasts.map((/** @type {any} */ t) => t.type), ['danger'], 'told once');
+  return { page, server };
+}
+
+for (const order of ['resend first', 'PATCH first']) {
+  for (const status of [500, 503, 408, 0]) {
+    test(`#3719: both requests end open (${status}, ${order}): the notice goes only if the page was in view when it told`, async () => {
+      try {
+        await bothOpen({ status, order, back: true });
+        assert.deepEqual(parked(), [], 'back in view: the user has heard it');
+        cleanup();
+        await bothOpen({ status, order, back: false });
+        assert.deepEqual(sentOf(), [[150, 1]], 'still away: the next load tells it');
+      } finally {
+        fire('pageshow');
+        cleanup();
+      }
+    });
+  }
+}
+
+test('#3719: nobody saw the message: hidden without a pagehide, or the row is gone with the page', async () => {
+  for (const unseen of ['hidden', 'row gone']) {
+    try {
+      const { page, server, first } = await sentBeforePagehide();
+      server.hold.patch = gate();
+      fire('pagehide');
+      fire('pageshow');
+      if (unseen === 'hidden') G.document.visibilityState = 'hidden';
+      else page.row.isConnected = false;
+      server.refuse.patch = 409;
+      first.release();
+      await until(() => server.open === 1, 'the PATCH to be refused');
+      await drain();
+      assert.deepEqual(sentOf(), [[150, 1]], unseen);
+    } finally {
+      delete G.document.visibilityState;
+      cleanup();
+    }
+  }
+});
+
+test('#3719: the failure was heard, then the resend answers without a readable body: no notice stays', async () => {
+  try {
+    const { page, server, first } = await sentBeforePagehide();
+    const resend = gate();
+    server.hold.patch = resend;
+    fire('pagehide');
+    fire('pageshow');
+    server.refuse.patch = 500;
+    first.release();
+    await until(() => server.open === 1, 'the PATCH to fail');
+    await drain();
+    assert.equal(page.toasts.length, 1);
+    assert.equal(parked().length, 1, 'the resend is still out');
+    server.lose.patch = true;
+    resend.release();
+    await until(() => server.open === 0, 'the resend to end');
+    await drain();
+    assert.deepEqual(parked(), []);
+  } finally {
+    cleanup();
+  }
+});
+
+test('#3719: a failure told in view does not cost the step another tab parked for the batch', async () => {
+  try {
+    await bothOpen({ status: 0, order: 'PATCH first', back: true });
+    assert.deepEqual(parked(), [], 'nothing left behind');
+    const left = parked().map((/** @type {any} */ e) => ({ ...e, at: 1_000_000, page: 'tab-1' }));
+    cleanup();
+    const { page, server } = await nextLoad(250);
+    storage.set(OUTBOX, JSON.stringify([...left, { ...PARKED_BEHIND_UNDO, at: 1_000_000, page: 'tab-2' }]));
+    P.replayParkedSteps(1_000_000 + 60_000);
+    await until(quiet(server), 'the parked step to settle');
+    await drain();
+    assert.deepEqual(server.log, ['patch 150 keepalive']);
+    assert.deepEqual(page.toasts, []);
+  } finally {
     cleanup();
   }
 });
