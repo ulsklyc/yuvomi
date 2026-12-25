@@ -63,6 +63,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   runs across the whole row before it closes. Undo is offered as before.
 
 ### Fixed
+- **Arrow keys keep your choice in a task comment's @mention list** (#3713). Pressing Arrow Down or
+  Arrow Up moved the highlighted name, but releasing the key snapped it back to the first match, so
+  Enter always inserted that one instead of the one you had chosen.
 - **The navigation bar on phones no longer flutters at the end of a page** (#3577). A short swipe up
   and down there closed the bar, and reaching the end opened it again at once.
 - **The status ring of a finished or started task reacts to the mouse again** (#3700). It takes the

@@ -968,6 +968,13 @@ function wireMentionSuggest(field: HTMLTextAreaElement, ctx: CommentContext) {
   // NEUEN Position ein (aus „@Ann" mit Cursor hinter dem zweiten Zeichen wurde
   // „@Anna nn"), und am Textanfang verschluckte sie stumm den Zeilenumbruch.
   field.addEventListener('keyup', (e) => {
+    // ArrowUp/ArrowDown while the list is open move the CHOICE, not the
+    // caret - keydown already prevented that and called render() with the
+    // new `active`. Calling sync() here would read the caret's old position
+    // and reset active back to 0, so Enter inserted the first match instead
+    // of the one just chosen (#3713). The caret genuinely moves for the
+    // other keys below, open list or not, and still needs sync().
+    if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && box) return;
     if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key)) sync();
   });
   field.addEventListener('click', sync);
@@ -1951,4 +1958,4 @@ function seriesHistoryNode(task: DetailTask) {
  * der sich die Nur-lesen-Regel (#467) an dieser Ansicht MESSEN laesst - alles
  * andere hier haengt an `openDetailView` und damit am echten DOM.
  */
-export const __test = { mayClearDueHere, clearDueFromDetail, CLEAR_DUE_BUTTON_ID, subtaskListNode, descriptionNode, documentListNode, doerChoices, wireDetailDoerMenu, wireDetailMoreMenu, DOER_BUTTON_ID, completeFor, advanceTaskStatus, toggleTaskArchive, toggleDescriptionCheck, commentRowNode, startCommentEdit, rotationDetailRow, creatorDetailRow };
+export const __test = { mayClearDueHere, clearDueFromDetail, CLEAR_DUE_BUTTON_ID, subtaskListNode, descriptionNode, documentListNode, doerChoices, wireDetailDoerMenu, wireDetailMoreMenu, DOER_BUTTON_ID, completeFor, advanceTaskStatus, toggleTaskArchive, toggleDescriptionCheck, commentRowNode, startCommentEdit, rotationDetailRow, creatorDetailRow, wireMentionSuggest };
