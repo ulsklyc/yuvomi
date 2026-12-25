@@ -279,7 +279,7 @@ test('die Routen des Helfers tragen dieselbe Anmeldepflicht wie die Tabelle des 
 test('bricht der Verlassen-Schutz ab, bleibt alles, wie es war: keine Seite, keine Adresse, kein Hinweis', async () => {
   const stay = createNavigateHarness({ user: MEMBER, leaveGuard: async () => false });
   stay.setShell(true);
-  stay.env.currentPath = '/tasks';
+  Object.assign(stay.env, { currentPath: '/tasks' });
   await stay.navigate('/settings/xyz');
   assert.deepEqual(stay.log.leaveAsked, ['/settings'], 'gefragt wird einmal, nach dem Ziel statt nach der toten Adresse');
   assert.deepEqual([stay.log.rendered, stay.log.history, stay.log.toasts], [[], [], []]);
@@ -322,7 +322,7 @@ test('auch die weiche Navigation innerhalb einer Seite sagt, dass die Adresse un
 });
 
 test('Kaltstart auf einer Erweiterung: sie ist erst nach der Anmeldung bekannt und wird dann gezeichnet, ein Pfad darunter fuehrt auf sie', async () => {
-  for (const [address, history] of [['/m/garden', []], ['/m/garden/beds', [['replace', '/m/garden']]]]) {
+  for (const { address, history } of [{ address: '/m/garden', history: [] }, { address: '/m/garden/beds', history: [['replace', '/m/garden']] }]) {
     const routes = [...HARNESS_ROUTES];
     const { navigate, log, env } = createNavigateHarness({
       routes,
@@ -481,7 +481,7 @@ test('der Tausch-Rueckruf der View Transition haelt den alten Kopf nicht fest', 
   setFlagsFromString('--expose-gc');
   const gc = runInNewContext('gc');
   await withStage({}, async ({ doc }) => {
-    const { swapPage } = await import('../public/utils/view-transition.ts');
+    const { swapPage, canViewTransition } = await import('../public/utils/view-transition.ts');
     /** @type {(() => Promise<void>)[]} */
     const kept = [];
     Object.assign(doc, { startViewTransition: (/** @type {() => Promise<void>} */ update) => {
@@ -489,6 +489,7 @@ test('der Tausch-Rueckruf der View Transition haelt den alten Kopf nicht fest', 
       const done = update();
       return { ready: Promise.resolve(), finished: done, updateCallbackDone: done, skipTransition() {} };
     } });
+    assert.ok(canViewTransition(), 'Reichweite: der Tausch laeuft durch eine View Transition');
     /** @type {{ style: Record<string, string> } | null} */
     let toolbar = { style: {} };
     const old = new WeakRef(toolbar);

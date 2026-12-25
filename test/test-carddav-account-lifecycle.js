@@ -17,11 +17,11 @@ import fs from 'node:fs';
 import { createContactsMealsApp } from './contacts-meals-app.js';
 
 let passed = 0, failed = 0;
-async function asyncTest(name, fn) {
+async function asyncTest(/** @type {string} */ name, /** @type {() => unknown} */ fn) {
   try { await fn(); console.log(`  ✓ ${name}`); passed++; }
   catch (err) { console.error(`  ✗ ${name}: ${err.message}`); failed++; }
 }
-function assert(cond, msg) { if (!cond) throw new Error(msg || 'Assertion fehlgeschlagen'); }
+function assert(/** @type {unknown} */ cond, /** @type {string} */ msg) { if (!cond) throw new Error(msg || 'Assertion fehlgeschlagen'); }
 
 console.log('\n[CardDAV-Konto-Lebenszyklus] Bearbeiten, Sammelschalter, sichtbare Sync-Fehler\n');
 
@@ -86,15 +86,17 @@ try {
       .run('Verein: 501 Not Implemented', '2026-07-19T09:10:22Z', accountId);
     const { status, body } = await jget(`${base}/accounts`);
     assert(status === 200, `Status ${status}`);
-    const acc = body.data.find((a) => a.id === accountId);
+    const acc = body.data.find((/** @type {{ id: number }} */ a) => a.id === accountId);
     assert(acc.lastError === 'Verein: 501 Not Implemented', `lastError: ${acc.lastError}`);
     assert(acc.lastErrorAt === '2026-07-19T09:10:22Z', 'lastErrorAt fehlt');
     assert(!('password' in acc), 'Passwort darf nicht ausgeliefert werden');
   });
 
+  /** @typedef {{ url: string, name: string, cards: string[] | Error }} Book */
   /**
    * Ein CardDAV-Server mit diesen Adressbüchern: `cards` je Adressbuch, ein
    * Error darin scheitert beim Abruf. Ohne Buch scheitert schon die Liste.
+   * @param {Book[]} books @param {string | null} [down]
    */
   const davServer = (books, down = null) => ({
     createClient: async () => ({
@@ -102,8 +104,8 @@ try {
         if (down) throw new Error(down);
         return books.map(({ url, name }) => ({ url, displayName: name }));
       },
-      fetchVCards: async ({ addressBook }) => {
-        const { cards } = books.find((b) => b.url === addressBook.url);
+      fetchVCards: async (/** @type {{ addressBook: { url: string } }} */ { addressBook }) => {
+        const cards = books.find((b) => b.url === addressBook.url)?.cards ?? [];
         if (cards instanceof Error) throw cards;
         return cards.map((uid) => ({ url: `${addressBook.url}${uid}.vcf`, data: ['BEGIN:VCARD', 'VERSION:3.0', `UID:${uid}`, `FN:${uid}`, 'END:VCARD'].join('\r\n') }));
       },
@@ -112,16 +114,16 @@ try {
   const A = { url: 'https://dav.example.com/Contacts/a/', name: 'Familie', cards: ['anna'] };
   const B = { url: 'https://dav.example.com/Contacts/b/', name: 'Verein', cards: new Error('501 Not Implemented') };
   const shown = async () => {
-    const account = (await jget(`${base}/accounts`)).body.data.find((a) => a.id === accountId);
+    const account = (await jget(`${base}/accounts`)).body.data.find((/** @type {{ id: number }} */ a) => a.id === accountId);
     const books = (await jget(`${base}/accounts/${accountId}/addressbooks`)).body.data;
-    return { account, rows: Object.fromEntries(books.map((b) => [b.name, b.lastError])) };
+    return { account, rows: Object.fromEntries(books.map((/** @type {{ name: string, lastError: string | null }} */ b) => [b.name, b.lastError])) };
   };
-  const select = (id, enabled) => database.prepare('UPDATE carddav_addressbook_selection SET enabled = ? WHERE id = ?').run(enabled, id);
+  const select = (/** @type {number} */ id, /** @type {number} */ enabled) => database.prepare('UPDATE carddav_addressbook_selection SET enabled = ? WHERE id = ?').run(enabled, id);
 
   await asyncTest('Scheitert ein Adressbuch, steht der Fehler am Konto und an SEINER Zeile, die übrigen laufen durch', async () => {
     database.prepare('UPDATE carddav_accounts SET last_error = NULL, last_error_at = NULL WHERE id = ?').run(accountId);
     select(abIds[1], 1);
-    const result = await CardDAVSync.syncAccount(accountId, davServer([A, B]));
+    const result = /** @type {{ synced: number, errors: number }} */ (await CardDAVSync.syncAccount(accountId, davServer([A, B])));
     assert(result.synced === 1 && result.errors === 1, `Ergebnis ${JSON.stringify(result)}`);
     const { account, rows } = await shown();
     assert(account.lastError === 'Verein: 501 Not Implemented', `lastError: ${account.lastError}`);

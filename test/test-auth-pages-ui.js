@@ -17,7 +17,6 @@ import { register } from 'node:module';
 import { matchesComplex } from './fake-dom.js';
 import { DESKTOP, elementOf, parseHtml, sheet, stylesheet, token } from './css-cascade.js';
 import { stage, settle } from './overview-harness/stage.js';
-import { eachRule } from './css-rules.js';
 import { readFileSync } from './read-source.js';
 import { generatePairingCode, normalizePairingCode } from '../server/services/display-accounts.js';
 
@@ -245,7 +244,7 @@ test('jede Seite traegt denselben Kopf mit der Marke, genau eine h1, und der Kar
 /** Ein Auge am Feld: in seiner Huelle, mit Namen, und ein Druck zeigt und verbirgt. */
 function assertEye(/** @type {string} */ name, /** @type {FakeElement} */ field, /** @type {{ show: string, hide: string }} */ { show, hide }) {
   const wrapper = field.parentElement;
-  assert.ok(wrapper?.classList.contains('input-password-wrapper'), `${name}: das Auge sitzt im Feld`);
+  assert.ok(wrapper && wrapper.classList.contains('input-password-wrapper'), `${name}: das Auge sitzt im Feld`);
   const eyes = wrapper.querySelectorAll('button');
   assert.equal(eyes.length, 1, `${name}: ein Auge`);
   const [eye] = eyes;
