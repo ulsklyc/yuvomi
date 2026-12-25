@@ -21315,10 +21315,7 @@ test('R17 E8: in den Einstellungen steht der Primaerknopf als Letzter in einer A
   }
   assert.ok(rows >= 15, `der Scanner findet die Aktionszeilen (${rows})`);
   assert.deepEqual(notLast, [], 'der Primaerknopf steht im Markup zuletzt - Nebenaktionen davor, wie im Dialogfuss');
-  // Bestand, sichtbar seit das Formular als Vorlage dasteht (Phase 4, R2): der Knopf der alten
-  // Apple-Anbindung. Wer ihn in eine Aktionszeile setzt, nimmt die Zeile hier heraus.
-  const known = ['../public/settings/pages/sync-calendar/apple.ts'];
-  assert.deepEqual(naked.map((hit) => hit.replace(/:\d+$/, '')), known, 'ein Speichern-Knopf steht in `.settings-form-actions`, nicht nackt in der Formularspalte');
+  assert.deepEqual(naked, [], 'ein Speichern-Knopf steht in `.settings-form-actions`, nicht nackt in der Formularspalte');
 });
 
 /* ────────────────────────────────────────────────────────────────────────────
