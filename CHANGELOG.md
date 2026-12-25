@@ -162,14 +162,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Leaving the shift plan while it is loading no longer shows its error on the way to the next
   page.** If the load failed after you had already chosen another page, "Something went wrong"
   appeared under the address of that page and stayed until it had loaded.
+- **The area list in Health no longer shows another member's entry as your own** (#3501). The line
+  under Vitals, Cycle, Medications, Labs or Activity could name what someone else shares with the
+  household, or what you record for them, when it was newer than yours.
+- **The close button of the fasting settings no longer moves while a change is saved** (#3557). The
+  "Saved" line took up space only once it had text, so the sheet grew when the answer arrived and a
+  click could miss the button. The buttons below the goal on the fasting page stay in place too.
 - **"Done" after creating an invitation no longer asks to discard changes.** In Settings > Household >
   Family members the invitation was stored and its link shown, but closing the dialog still asked
   whether to throw away what had been entered. It now closes at once.
 - **Moving yourself in the order of the household is read out with your name alone.** The handle of
   your own row and the announcement for screen readers added the word "Me" to the name.
-- **The close button of the fasting settings no longer moves while a change is saved** (#3557). The
-  "Saved" line took up space only once it had text, so the sheet grew when the answer arrived and a
-  click could miss the button. The buttons below the goal on the fasting page stay in place too.
 - **The overview no longer saves its default arrangement over your own when the settings could not be
   read** (#3599). "Customize" now reads them again first and stays closed if that fails. An "Undo"
   that does not reach the server no longer shows the old arrangement as if it were stored.
