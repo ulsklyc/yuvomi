@@ -435,6 +435,34 @@ test('popover: a click beside it only closes it, a click inside does not', async
   assert.deepEqual((await log()).at(-1), ['other'], 'the next click works again');
 });
 
+test('popover: a click beside it does not follow the link there', async () => {
+  await openSample('popover');
+  await components.page.evaluate(() => {
+    const link = Object.assign(document.createElement('a'), { id: 'link', href: '#followed', textContent: 'link' });
+    document.querySelector('#other')?.after(link);
+  });
+  await new Promise((resolve) => { setTimeout(resolve, 20); });
+  const before = await components.page.evaluate(() => location.hash);
+  await components.page.click('#link');
+  assert.deepEqual([await isOpen(), await components.page.evaluate(() => location.hash)], [false, before]);
+});
+
+test('popover: a click on nothing drops the way back that an earlier close left', async () => {
+  await openSample('popover');
+  await components.page.keyboard.press('Escape');
+  assert.equal(await focused(), 'anchor', 'the first close leaves a way back');
+  await components.page.evaluate(async (path) => {
+    const w = /** @type {any} */ (window);
+    w.__view = (await import(path)).openDetailView({ title: 'B', anchor: document.querySelector('#other'), sections: [] });
+  }, MODULE);
+  await new Promise((resolve) => { setTimeout(resolve, 20); });
+  const spot = await components.page.evaluate(() => ({ x: innerWidth - 20, y: innerHeight - 20 }));
+  await components.page.mouse.click(spot.x, spot.y);
+  assert.deepEqual([await isOpen(), await components.page.evaluate(() => document.activeElement === document.body)], [false, true]);
+  await components.page.evaluate(async (path) => { (await import(path)).refocusAfterRender(); }, MODAL);
+  assert.equal(await components.page.evaluate(() => document.activeElement === document.body), true, 'the redraw after it pulls nobody back');
+});
+
 test('popover: a button in a layer above it does what it says and closes it', async () => {
   await openSample('popover');
   await components.page.evaluate(() => {

@@ -121,7 +121,7 @@ export function renderContactDetail(
     : (contact.address ? [{ text: contact.address, sub: '' }] : [])
   ).filter((a) => a.text);
 
-  // Beschreibungs-Objekte, keine fertigen Zeilen: detailBodyEl schickt sie
+  // Beschreibungs-Objekte, keine fertigen Zeilen: bodyMarkup schickt sie
   // selbst durch rowMarkup und wirft dabei alles ohne Wert weg. Deshalb
   // brauchen die Textzeilen hier keine Fallunterscheidung.
   return [
