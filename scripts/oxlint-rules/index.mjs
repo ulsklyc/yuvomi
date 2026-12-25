@@ -14,10 +14,12 @@ import { floatingJob, getAwait, getLateWrite } from './after-response.mjs';
 import { browserClock, zoneFormatter } from './browser-clock.mjs';
 import { calUploadFlag } from './cal-upload-flag.mjs';
 import { drawIcons } from './draw-icons.mjs';
+import { enterIme } from './enter-key.mjs';
 import { germanText } from './german-text.mjs';
 import { litBinding, litContainer, litEsc, litUnsafe, litUrl } from './lit-template.mjs';
 import { peopleList, peopleListActive } from './people-list.mjs';
 import { sharedDom } from './shared-dom.mjs';
+import { staggerHost } from './stagger-host.mjs';
 import { taskStatus } from './task-status.mjs';
 
 /** @type {Record<string, { create: (context: any) => Record<string, (node: any) => void> | {} }>} */
@@ -39,4 +41,6 @@ export const CODE_RULES = {
   'draw-icons': drawIcons,
   'browser-clock': browserClock,
   'zone-formatter': zoneFormatter,
+  'enter-ime': enterIme,
+  'stagger-host': staggerHost,
 };

@@ -785,3 +785,17 @@ test('R18: die Quittung startet der Tipp - am Haken und an der Teilaufgabe, aufs
     });
   }
 });
+
+test('das Aufgabenformular traegt fuer Datum und Uhrzeit den geteilten Waehler, kein natives Feld (#442)', async () => {
+  // Freies Tippen samt Trennzeichen lebt im Bauteil, nicht im Formular.
+  const { markupOf } = /** @type {typeof import('./lit-markup.js')} */ (litMarkup);
+  await withTasks({}, async (page) => {
+    for (const task of [null, taskRow({ id: 7, start_date: '2026-09-01', due_date: '2026-09-02', due_time: '08:30' })]) {
+      const form = page.doc.createElement('div');
+      form.insertAdjacentHTML('beforeend', markupOf(page.tasks.renderModalContent(/** @type {any} */ ({ task, users: [], reminder: null }))));
+      const pickers = Object.fromEntries(form.querySelectorAll('yuvomi-datepicker').map((el) => [el.getAttribute('name'), el.getAttribute('type')]));
+      assert.deepEqual([pickers.start_date, pickers.due_date, pickers.due_time], ['date', 'date', 'time'], task ? 'bearbeiten' : 'neu');
+      assert.deepEqual(form.querySelectorAll('input[type="date"], input[type="time"]').length, 0);
+    }
+  });
+});

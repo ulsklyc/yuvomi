@@ -122,6 +122,8 @@ const HARD = new Set([
   'oxlint/no-restricted-syntax/DRAW-ICONS',
   'oxlint/no-restricted-syntax/BROWSER-CLOCK',
   'oxlint/no-restricted-syntax/ZONE-FORMATTER',
+  'oxlint/no-restricted-syntax/ENTER-IME',
+  'oxlint/no-restricted-syntax/STAGGER-HOST',
   'oxlint/no-restricted-syntax/GERMAN-TEXT',
   'oxlint/no-restricted-syntax/DOC-CONTENT',
   'oxlint/no-restricted-syntax/SYNC-ONLY',

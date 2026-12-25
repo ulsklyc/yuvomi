@@ -660,6 +660,8 @@ export const RULES = [
   // #829: one clock in the frontend, shared/timezone.ts (scripts/oxlint-rules/browser-clock.mjs).
   { rule: 'browser-clock', tag: 'BROWSER-CLOCK', on: ['public/**'], selectors: [], code: true },
   { rule: 'zone-formatter', tag: 'ZONE-FORMATTER', on: ['public/**'], selectors: [], code: true },
+  { rule: 'enter-ime', tag: 'ENTER-IME', on: ['public/**'], selectors: [], code: true },
+  { rule: 'stagger-host', tag: 'STAGGER-HOST', on: ['public/**'], selectors: [], code: true },
 ];
 
 const RIGHTS_RULES = ['rights-sql', 'rights-module', 'rights-row'];
@@ -696,6 +698,8 @@ export function exceptions(senders) {
     // The frontend's one clock, and the script that runs before every module (#829, #2234).
     { files: ['public/shared/timezone.ts'], off: ['browser-clock', 'zone-formatter'] },
     { files: ['public/night-hours.js'], off: ['zone-formatter'] },
+    // Its Enter opens a list row; nobody types there.
+    { files: ['public/utils/master-detail.ts'], off: ['enter-ime'] },
   ];
 }
 

@@ -469,6 +469,12 @@
         ],
         "yv/zone-formatter": [
           "error"
+        ],
+        "yv/enter-ime": [
+          "error"
+        ],
+        "yv/stagger-host": [
+          "error"
         ]
       }
     },
@@ -810,6 +816,14 @@
       ],
       "rules": {
         "yv/zone-formatter": "off"
+      }
+    },
+    {
+      "files": [
+        "public/utils/master-detail.ts"
+      ],
+      "rules": {
+        "yv/enter-ime": "off"
       }
     },
     {
