@@ -302,7 +302,7 @@ test('kein HTML-Kommentar im Markup enthält ein Backtick', () => {
 
 // #1997: eine spaete Antwort trifft nur ihren EIGENEN Dialog. Die Regel steht
 // in components/modal.js (`closeModal({ force, context })`, fuer das Oeffnen
-// `isModalContextCurrent(context)`); hier zaehlt der Bestand der Stellen, die
+// der Oeffnungswunsch `beginModalOpen()`); hier zaehlt der Bestand der Stellen, die
 // erst mit einer Antwort schliessen oder oeffnen - hinter einem `await` oder in
 // einem `.then()` - und dabei nicht pruefen, ob der Dialog von vorher noch der
 // offene ist (Scanner und seine Grenzen: late-modal-close.js). Die Zahl je
@@ -354,10 +354,10 @@ const LATE_MODAL_BESTAND = {
 
 const LATE_MODAL_RAT = {
   close: 'den Kontext VOR der Anfrage festhalten (captureModalContext()) und closeModal({ force: true, context }) geben',
-  open: 'den Kontext VOR der Anfrage festhalten (captureOpenContext() - der neueste Oeffnungswunsch gilt) und nach der Antwort '
-    + '`if (!isModalContextCurrent(context)) return;` vor openModal()',
-  confirm: 'den Kontext VOR der Anfrage festhalten und confirmModal() nur rufen, solange isModalContextCurrent(context) gilt - '
-    + 'eine Fehlermeldung geht sonst als Toast, eine Frage entfaellt (captureModalContext(), fuer eine Frage aus der Antwort captureOpenContext())',
+  open: 'den Wunsch VOR der Anfrage festhalten (const wish = beginModalOpen() - der neueste gilt) und nach der Antwort '
+    + '`if (wish.aborted) return;` vor openModal()',
+  confirm: 'den Wunsch VOR der Anfrage festhalten (const wish = beginModalOpen()) und confirmModal() nur rufen, solange er steht '
+    + '(!wish.aborted) - eine Fehlermeldung geht sonst als Toast, eine Frage entfaellt',
 };
 
 test('kein neues closeModal()/openModal()/confirmModal() mit einer Antwort ohne den Kontext des eigenen Dialogs (#1997, #2134, Ratsche)', () => {
@@ -394,9 +394,9 @@ test('der Spaet-Dialog-Scanner erkennt das Muster, das er zaehlt', () => {
   // Alias aus dem Import, Pfeilfunktion als Handler, await in einem try-Block davor.
   assert.deepEqual(zaehle(`import { closeModal as closeSharedModal } from '/components/modal.js';
     btn.addEventListener('click', async () => { try { await api.post(2); closeSharedModal({ force: true }); } catch {} });`), ['close/await/offen']);
-  // Geschuetzt: mit Kontext, oder hinter isModalContextCurrent seit dem letzten await.
+  // Geschuetzt: mit Kontext, oder hinter dem Oeffnungswunsch seit dem letzten await.
   assert.deepEqual(zaehle('async function s() { const d = captureModalContext(); await api.put(1); closeModal({ force: true, context: d }); }'), ['close/await/geschuetzt']);
-  assert.deepEqual(zaehle('async function s() { await api.put(1); if (isModalContextCurrent(d)) await closeModal({ force: true }); }'), ['close/await/geschuetzt']);
+  assert.deepEqual(zaehle('async function s() { const wish = beginModalOpen(); await api.put(1); if (!wish.aborted) await closeModal({ force: true }); }'), ['close/await/geschuetzt']);
   // Nicht spaet: kein await davor, das await auf das Schliessen selbst, ein
   // await nur in einer verschachtelten Funktion, ein Kommentar.
   assert.deepEqual(zaehle('async function s() { if (x) return; await closeModal({ force: true }); }'), []);
@@ -414,22 +414,19 @@ test('der Spaet-Dialog-Scanner erkennt das Muster, das er zaehlt', () => {
   assert.deepEqual(zaehle('function s() { api.put(1).catch((e) => { report(e); closeModal({ force: true }); }); }'), ['close/then/offen']);
   assert.deepEqual(zaehle('function s() { api.put(1).finally(() => closeModal({ force: true, context: d })); }'), ['close/then/geschuetzt']);
   assert.deepEqual(zaehle('function s() { api.put(1).then(() => openModal({})); }'), ['open/then/offen']);
-  assert.deepEqual(zaehle('function s() { api.put(1).then(() => { if (isModalContextCurrent(d)) openModal({}); }); }'), ['open/then/geschuetzt']);
+  assert.deepEqual(zaehle('function s() { const wish = beginModalOpen(); api.put(1).then(() => { if (!wish.aborted) openModal({}); }); }'), ['open/then/geschuetzt']);
   // Kein Rueckruf: das Schliessen selbst startet die Kette, ein Klick-Handler.
   assert.deepEqual(zaehle('function s() { closeModal({ force: true }).then(() => reload()); }'), []);
   assert.deepEqual(zaehle("function s() { btn.addEventListener('click', () => closeModal()); }"), []);
 
   // Form 2: ein Dialog, der erst nach dem Laden aufgeht, ersetzt den, der
-  // inzwischen offen ist. Geschuetzt nur hinter isModalContextCurrent - das
+  // inzwischen offen ist. Geschuetzt nur hinter dem Oeffnungswunsch - das
   // Oeffnen nimmt keinen Kontext.
   assert.deepEqual(zaehle('async function s() { const r = await api.get(1); openModal({ content: r }); }'), ['open/await/offen']);
   assert.deepEqual(zaehle(`import { openModal as openSharedModal } from '/components/modal.js';
     async function s() { await api.get(1); openSharedModal({}); }`), ['open/await/offen']);
   assert.deepEqual(zaehle('async function s() { if (x) { await api.get(1); } openModal({}); }'), ['open/await/offen']);
-  assert.deepEqual(zaehle(`async function s() { const d = captureModalContext(); const r = await api.get(1);
-    if (!isModalContextCurrent(d)) return; openModal({ content: r }); }`), ['open/await/geschuetzt']);
-  // The open wish of the dialog handle (beginModalOpen(), Phase 3 E4) guards the same way: its
-  // signal falls with a newer wish, any dialog that opens meanwhile and the page. Only a name
+  // The open wish of the dialog handle (beginModalOpen(), Phase 3 E4) guards: its signal falls with a newer wish, any dialog that opens meanwhile and the page. Only a name
   // bound to beginModalOpen() counts; another signal (the page, a request) sees the page, not the dialog.
   assert.deepEqual(zaehle(`async function s() { const wish = beginModalOpen(); await load();
     if (wish.aborted) return; openModal({}); }`), ['open/await/geschuetzt']);
@@ -450,8 +447,8 @@ test('der Spaet-Dialog-Scanner erkennt das Muster, das er zaehlt', () => {
   assert.deepEqual(zaehle('async function s() { try { await api.del(1); } catch (e) { await confirmModal(e.message); } }'), ['confirm/await/offen']);
   assert.deepEqual(zaehle(`import { confirmModal as ask } from '/components/modal.js';
     async function s() { const r = await api.get(1); if (await ask("a")) go(); }`), ['confirm/await/offen']);
-  assert.deepEqual(zaehle(`async function s() { const d = captureModalContext(); try { await api.del(1); }
-    catch (e) { if (isModalContextCurrent(d)) await confirmModal(e.message); else toast(e.message); } }`), ['confirm/await/geschuetzt']);
+  assert.deepEqual(zaehle(`async function s() { const wish = beginModalOpen(); try { await api.del(1); }
+    catch (e) { if (!wish.aborted) await confirmModal(e.message); else toast(e.message); } }`), ['confirm/await/geschuetzt']);
   // Die Antwort auf eine Rueckfrage gibt der Nutzer im offenen Dialog: eine
   // zweite Frage danach ist keine spaete - wohl aber, wenn davor eine Anfrage lief.
   assert.deepEqual(zaehle('async function s() { if (!(await confirmModal("a"))) return; await confirmModal("b"); }'), []);

@@ -13,8 +13,8 @@
  * schliesst dabei, was im einzigen Modal-Slot liegt, mit force - hat der Nutzer
  * waehrend des Ladens einen anderen Dialog geoeffnet, sind dessen Eingaben weg;
  * hat er die Seite verlassen, geht der Dialog dort auf. Jeder dieser Wege haelt
- * deshalb den Kontext VOR der Anfrage fest (`captureModalContext()`) und
- * oeffnet nur, wenn er danach noch gilt (`isModalContextCurrent()`).
+ * deshalb seinen Oeffnungswunsch VOR der Anfrage fest (`beginModalOpen()`) und
+ * oeffnet nur, wenn er danach noch steht (`!wish.aborted`).
  *
  * WIE GEMESSEN WIRD: Der Loader-Stub von components/modal.js liest den Kontext
  * aus `__modalContextId`. Jeder Fall ruft den ECHTEN Oeffner, stellt den Kontext
