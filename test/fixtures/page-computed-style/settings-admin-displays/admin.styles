@@ -2381,59 +2381,79 @@ main#component-root
                         color: rgb(99, 97, 91)
                         font-size: 13px
                         line-height: 19.11px
-                      ul.settings-members
+                      ul.row-divided.settings-members
                         display: flex
                         box-sizing: border-box
                         margin-top: 0px
                         padding-left: 0px
                         flex-direction: column
-                        li.settings-members__item
+                        li.settings-member
+                          display: flex
+                          position: relative
                           box-sizing: border-box
                           min-width: auto
                           min-height: auto
-                          span.settings-members__name
+                          padding-top: 8px
+                          padding-bottom: 8px
+                          align-items: center
+                          row-gap: 12px
+                          column-gap: 12px
+                          div.settings-member__info
                             box-sizing: border-box
-                          span.form-hint
-                            box-sizing: border-box
-                            max-width: 361.499px
-                            color: rgb(99, 97, 91)
-                            font-size: 13px
-                            line-height: 19.11px
-                          button.btn.btn--secondary.btn--sm
-                            display: inline-flex
-                            min-height: 40px
-                            padding-top: 4px
-                            padding-right: 12px
-                            padding-bottom: 4px
-                            padding-left: 12px
-                            border-top-width: 1px
-                            border-right-width: 1px
-                            border-bottom-width: 1px
-                            border-left-width: 1px
-                            border-top-style: solid
-                            border-right-style: solid
-                            border-bottom-style: solid
-                            border-left-style: solid
-                            border-top-color: rgb(228, 224, 215)
-                            border-right-color: rgb(228, 224, 215)
-                            border-bottom-color: rgb(228, 224, 215)
-                            border-left-color: rgb(228, 224, 215)
+                            min-height: auto
+                            flex-grow: 1
+                            flex-basis: 0%
+                            span.settings-member__name
+                              display: block
+                              box-sizing: border-box
+                              overflow-x: hidden
+                              overflow-y: hidden
+                              text-overflow: ellipsis
+                              font-weight: 500
+                              white-space: nowrap
+                            span.settings-member__meta
+                              display: block
+                              box-sizing: border-box
+                              margin-top: 1px
+                              color: rgb(99, 97, 91)
+                              font-size: 13px
+                              line-height: 19.11px
+                          button.row-action
+                            display: flex
+                            position: relative
+                            z-index: 1
+                            min-width: 48px
+                            min-height: 48px
+                            padding-top: 0px
+                            padding-right: 0px
+                            padding-bottom: 0px
+                            padding-left: 0px
+                            border-top-width: 0px
+                            border-right-width: 0px
+                            border-bottom-width: 0px
+                            border-left-width: 0px
+                            border-top-style: none
+                            border-right-style: none
+                            border-bottom-style: none
+                            border-left-style: none
                             border-top-left-radius: 9999px
                             border-top-right-radius: 9999px
                             border-bottom-right-radius: 9999px
                             border-bottom-left-radius: 9999px
                             background-color: rgba(0, 0, 0, 0)
+                            flex-shrink: 0
                             justify-content: center
                             align-items: center
-                            row-gap: 4px
-                            column-gap: 4px
-                            color: rgb(108, 58, 237)
-                            font-size: 14px
-                            font-weight: 500
-                            line-height: 20.58px
+                            color: rgb(107, 103, 95)
                             text-align: center
-                            white-space: nowrap
                             cursor: pointer
+                            i
+                              display: block
+                              box-sizing: border-box
+                              min-width: auto
+                              min-height: auto
+                              pointer-events: none
+                              font-style: italic
                       div.row-divided.settings-group
                         box-sizing: border-box
                         margin-bottom: 12px

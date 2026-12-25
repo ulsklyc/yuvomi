@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Admins can reset a member's overview and menu layout** (#1560). In Settings > Household > Family
+  members, open "More" on a row and choose "Reset layout"; it asks first and says what changes. The
+  person follows the household default of the overview again, including later changes to it, and
+  their menu goes back to the standard order with no hidden modules. What someone may open never
+  changes. Integrations can call `POST /api/v1/preferences/users/{id}/reset-layout` (admin).
 - **An imported birthday now follows the date on its contact** (#2124). Change the date in
   Contacts, or let CardDAV write one, and the birthday, its calendar entry and its reminder move
   with it. It stops once you change the date in Birthdays; changes never flow back to the contact.
@@ -41,6 +46,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `GET /api/v1/health/logs` with `before` and `limit`.
 
 ### Changed
+- **Settings -> API access moves an expired token on its own** (#1683). A token that expires while
+  the page is open now changes to "Revoked or expired" without a reload; the list is also read again
+  when you return to the tab. "Revoke" for tokens and wall tablets is now the same icon button as in
+  other lists. "Remove" for a revoked wall tablet is behind the row's "More" button, and its buttons
+  no longer wrap onto a second line on a phone.
+- **Delete sits behind the row's "More" button in the remaining lists** (#1800). Task comments,
+  the fasting history, calendar subscriptions, revoked or expired API tokens, lab values and
+  medication schedules no longer show a trash can in every row. Open "More" and choose Delete
+  (Remove for a token). Calendar subscriptions keep "Sync" in the row; "Edit" moved into the same
+  menu. Who may delete and what asks for confirmation or can be undone is unchanged.
 - **A swiped row follows your finger, and a quick flick is enough** (#1804). The row moves with
   the finger up to the width of its action and only then resists. A short, fast flick triggers the
   action as well as a swipe past 80px does; flicking back, scrolling vertically or a second finger
@@ -51,6 +66,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Going back out of the document picker no longer shows an error.** In a form with attachments,
   the back gesture closed "Select document" and then reported that something went wrong. It now
   closes the picker like "Cancel" does and leaves the attachments as they were.
+- **The navigation bar on phones no longer flutters at the end of a page** (#3577). A short swipe up
+  and down there closed the bar, and reaching the end opened it again at once.
+- **Selecting text in a dialog no longer closes it** (#3636). A press inside a dialog that was released
+  over the dimmed area around it counted as a click on that area: the dialog closed, or asked whether
+  to discard the changes. The other way round it was the same. A mouse press now closes it only when
+  it starts and ends there.
 - **Settings no longer list a CalDAV account twice** (#3625). On the calendar synchronisation and
   reminder list sheets, two reloads that overlapped, for example "Sync now" while a list was still
   being read, showed every account twice. Each account now appears once, as of the reload that
