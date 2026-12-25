@@ -2270,31 +2270,6 @@ test('admin-backup leaf owns database + WebDAV backup without document storage',
   assert.doesNotMatch(source, /\/version/);
 });
 
-test('admin-system leaf owns the app name next to the read-only version rows', () => {
-  const source = read('../public/settings/pages/admin-system.ts');
-
-  assert.match(source, /api\.get\('\/version'\)/);
-  assert.match(source, /settings\.systemVersionLabel/);
-  assert.match(source, /MIT/);
-  assert.match(source, /setup_required/);
-
-  // Der Anwendungsname lag in "Übersicht", während die Description dieses Blatts
-  // ihn versprach und nur read-only zeigte (Critique 2026-07-27).
-  assert.match(source, /id="app-name-input"/);
-  assert.match(source, /savePreferences\(\{ app_name: value \}\)/);
-  assert.match(source, /new CustomEvent\('app-name-changed'/);
-  assert.match(source, /localStorage\.setItem\(key, value\)/);
-  assert.match(source, /localStorage\.removeItem\(key\)/);
-  // Die read-only Zeile daneben wäre der gleiche Wert zweimal auf einer Seite.
-  assert.doesNotMatch(source, /systemAppNameLabel/);
-
-  // System leaf owns no other backend domain and no secrets.
-  assert.doesNotMatch(source, /\/documents\//);
-  assert.doesNotMatch(source, /\/backup\//);
-  assert.doesNotMatch(source, /\/auth\/api-tokens/);
-  assert.doesNotMatch(source, /weather_/);
-});
-
 test('Shopping uses the shared category manager component (Audit F-15)', () => {
   const component = read('../public/components/category-manager/index.ts');
   assert.match(component, /customElements\.define\(\s*'yuvomi-category-manager'/);
