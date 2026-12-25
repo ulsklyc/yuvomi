@@ -808,6 +808,20 @@ test('die Uebersicht oeffnet mit der eigenen Spur, ausser es wurde gewaehlt', as
 // Der Wochenwechsel laedt die naechste Woche (ab dem Vortag, fuer Nachtschichten
 // ueber Mitternacht) und ueberholt eine noch laufende Ladung: deren spaete
 // Antwort zeichnet nicht in die neue Woche.
+// Die eine Regel aus utils/period-stepper.ts, an der Seite (wie test:meals-page, test:housekeeping-page).
+test('"Heute" ruht in der laufenden Woche und erscheint, sobald man weiterblaettert', async () => {
+  await withSchedule({ types: [shiftTypeRow()], path: '/schedule/overview', answers: PLAN }, async (page) => {
+    const reset = () => { const el = /** @type {any} */ (at(page.container, '[data-action="overview-week"][data-direction="today"]')); return [el.classList.contains('is-current'), Boolean(el.inert ?? false) || el.hasAttribute('inert')]; };
+    assert.deepEqual(reset(), [true, true]);
+    await page.tap('[data-action="overview-week"][data-direction="next"]');
+    await settle(20);
+    assert.deepEqual(reset(), [false, false], 'eine Woche weiter fuehrt "Heute" zurueck');
+    await page.tap('[data-action="overview-week"][data-direction="today"]');
+    await settle(20);
+    assert.deepEqual(reset(), [true, true]);
+  });
+});
+
 test('der Wochenwechsel laedt die Woche ab dem Vortag und ueberholt eine laufende Ladung', async () => {
   const slow = deferred();
   const late = { date_key: '2026-10-20', user_id: 1, source: 'extra', extra_id: 7, shift_type: { id: 1, name: 'Frueh', short_code: 'F', color: '#0891b2', start_time: '06:00', end_time: '14:00' } };

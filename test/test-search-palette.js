@@ -315,8 +315,10 @@ test('faellt der Server aus, bleiben die Orte stehen und die Ansage sagt es', as
 test('Pfeile bewegen nur die Markierung, der Fokus bleibt im Feld; Schliessen raeumt sie ab', async () => {
   await withPalette({}, async (page) => {
     page.input.focus();
-    page.type('ka');
+    page.type('k');
+    const first = page.active();
     page.press('ArrowDown');
+    assert.ok(first && page.active() && page.active() !== first, `die Markierung wandert (${first} -> ${page.active()})`);
     assert.ok(page.doc.activeElement === page.input, 'der Fokus bleibt im Feld');
     elementOf(page.app, '#search-close').click();
     assert.equal(page.isOpen(), false);

@@ -27,14 +27,14 @@ const read = (/** @type {string} */ path) => readFileSync(new URL(path, import.m
 /** @type {Record<string, any>} */
 const seen = /** @type {any} */ (globalThis);
 
-// `sortablejs` wird zur Attrappe, und jeder Import von /utils/sortable.ts zaehlt
-// mit (wer es erst bei Bedarf laedt, laesst den Zaehler beim Laden stehen).
+// `sortablejs` wird zur Attrappe. Beide zaehlen mit, sobald sie geladen sind: das
+// Paket und der Wrapper, unter jeder Schreibweise des Imports.
 register(`data:text/javascript,${encodeURIComponent(`
   const js = (code) => ({ shortCircuit: true, url: 'data:text/javascript,' + encodeURIComponent(code) });
   export async function resolve(specifier, context, nextResolve) {
-    if (specifier === 'sortablejs') return js('export default { create: (el, options) => { globalThis.__created.push({ el, options }); return { destroy() {} }; } };');
+    if (specifier === 'sortablejs') return js('globalThis.__packageLoaded = true; export default { create: (el, options) => { globalThis.__created.push({ el, options }); return { destroy() {} }; } };');
     const found = await nextResolve(specifier, context);
-    if (specifier !== '/utils/sortable.ts') return found;
+    if (!found.url.endsWith('/public/utils/sortable.ts') || specifier === found.url) return found;
     return js('globalThis.__sortableLoaded = true; export * from ' + JSON.stringify(found.url) + ';');
   }
 `)}`);
@@ -47,6 +47,7 @@ const { __test: dashboard } = await import('../public/pages/dashboard/index.ts')
 const loadedWithDashboard = Boolean(seen.__sortableLoaded);
 
 const { makeSortable } = await import('../public/utils/sortable.ts');
+const packageWithWrapper = Boolean(seen.__packageLoaded);
 
 /**
  * Ruft den echten Wrapper und liefert, was bei SortableJS ankam.
@@ -84,7 +85,13 @@ test('makeSortable: ein Finger zieht erst nach kurzem Halten, die Maus sofort', 
   assert.equal(options.forceFallback, true, 'kein natives Drag-and-Drop daneben');
 });
 
-test('makeSortable: die Nachbarn weichen in der Dauer des Tokens aus, bei reduzierter Bewegung sofort', async () => {
+test('makeSortable: SortableJS kommt erst mit der ersten Liste, nicht mit dem Wrapper', async () => {
+  assert.equal(packageWithWrapper, false, 'der Import des Wrappers laedt das Paket nicht mit');
+  (await created({ onEnd() {} })).restore();
+  assert.equal(seen.__packageLoaded, true, 'Reichweite: der Zaehler springt an');
+});
+
+test('makeSortable: die Nachbarn weichen sichtbar aus, bei reduzierter Bewegung sofort', async () => {
   const moving = await created({ onEnd() {} });
   moving.restore();
   assert.ok(moving.options.animation > 0);
@@ -306,6 +313,7 @@ test('Uebersicht: jede Kachel traegt genau einen Griff, der zugleich der Tastatu
 
 test('Uebersicht: der Startgraph laedt den Wrapper nicht mit', () => {
   assert.equal(loadedWithDashboard, false, 'erst der Anpassen-Modus holt utils/sortable.ts');
+  assert.equal(seen.__sortableLoaded, true, 'Reichweite: der Zaehler springt an, sobald jemand ihn laedt');
 });
 
 test('Uebersicht: der Griff steht und zieht auch am Finger, in jeder Breite', () => {

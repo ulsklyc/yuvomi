@@ -13,7 +13,7 @@
  *            `zonedDateKey()` or `zonedTimeKey()`;
  *          - `toDateString()`: compare day keys;
  *          - `formatDate/formatDayMonth/formatTime` of a day key turned into a Date at the
- *            browser's midnight (`${key}T00:00:00`), directly or through a variable: they take the
+ *            browser's midnight (`${key}T00:00:00`, also `${y}-${m}-${d}T00:00:00`), directly or through a variable: they take the
  *            key itself.
  *          ZONE-FORMATTER reports a `timeZone` option other than 'UTC': a second formatter with a
  *          zone is a second clock. 'UTC' is no zone, it says "do not convert".
@@ -26,7 +26,7 @@
  * Known:   KNOWN below names the functions that read the browser's clock today, each with its
  *          issue. An entry whose function no longer does it is dead: test:lint-baseline is red.
  * Blind:   `let d; d = new Date()`; a Date handed to another function (the health forms once did
- *          that; test:health-nav-areas drives them).
+ *          that; test:health-nav-areas drives them); a variable bound to `new Date(value)`, see Silent.
  * WHY: moved out of the text guard test/test-display-timezone.js (phase 4, R8), which looked for
  *      the getter in the twelve lines after the binding; scope analysis follows the variable.
  */
@@ -51,10 +51,10 @@ function bare(node) {
 }
 /** @param {any} node */
 const dateArgs = (node) => { const n = bare(node); return n?.type === 'NewExpression' && n.callee.type === 'Identifier' && n.callee.name === 'Date' ? n.arguments : null; };
-/** @param {any} node a template `${key}T00:00` or `${key}T00:00:00` */
+/** @param {any} node a template that ends in T00:00 or T00:00:00, whatever builds the key */
 const keyMidnight = (node) => {
   const arg = bare(dateArgs(node)?.length === 1 ? dateArgs(node)[0] : null);
-  return arg?.type === 'TemplateLiteral' && arg.expressions.length === 1 && arg.quasis[0].value.raw === '' && /^T00:00(:00)?$/.test(arg.quasis[1].value.raw);
+  return arg?.type === 'TemplateLiteral' && arg.expressions.length > 0 && /T00:00(:00)?$/.test(arg.quasis.at(-1).value.raw);
 };
 
 /** @param {any} node a stored value; `key + 'T00:00:00'` is a wall clock and no instant */

@@ -715,6 +715,7 @@ test('Abos und Aufteilung: solange geladen wird, steht im Kennzahl-Slot dieselbe
 // Was die Blaetter der zwei Reiter ausrechnen (R8): Bahn, Flaechen, Umbrueche
 // --------------------------------------------------------
 
+const AUSWERTUNG = { by_category: [{ id: 1, name: 'Versorgungsdienste', color: '#123456', amount: 40 }], by_payment_method: [{ id: 1, name: 'Karte', amount: 40 }] };
 const abosCss = () => stylesheet('../public/styles/budget.css', ['list-row.css', 'layout.css', 'panel.css', 'typography.css', 'budget.css'].map((f) => `@import url('/styles/${f}');`).join('\n'));
 
 test('Eingebettet bringen Abos und Aufteilung kein eigenes Seiten-Chrome mit: Flaeche und Rand gehoeren dem Panel', async () => {
@@ -727,6 +728,44 @@ test('Eingebettet bringen Abos und Aufteilung kein eigenes Seiten-Chrome mit: Fl
   };
   await mitAbos({}, (page) => pruefe(page, '.subscriptions-page'));
   await mitAufteilung(VOLL, (page) => pruefe(page, '.split-page'));
+});
+
+// Die fuenf eigenen Reiter misst test:budget-cascade; hier dieselben Zusagen an den zwei eingebetteten.
+test('Abos und Aufteilung stehen wie die eigenen Reiter: ein Scrollport, ein Polster, nicht zentriert, opak, kein Kontrast aus der Datenfarbe', async () => {
+  const css = abosCss();
+  const glas = ['--glass-bg-card', '--glass-bg-elevated', '--glass-shadow-sm', '--glass-shadow-md', '--glass-shadow-lg'].map((n) => String(token(n)));
+  assert.ok(glas.every((g) => g !== 'null' && !g.startsWith('var(')), 'Vorbedingung: die Glas-Tokens gibt es');
+  const pruefe = (/** @type {Page} */ page, /** @type {string} */ sel) => {
+    const panel = q(page, '.budget-tab-panel');
+    page.container.insertAdjacentHTML('beforeend', '<div class="budget-tab-panel"></div>');
+    const muster = /** @type {any} */ ([...page.container.querySelectorAll('.budget-tab-panel')].at(-1));
+    const el = alle(page, '#budget-body *').filter((e) => !e.closest('[popover]'));
+    assert.ok(el.length > 20, `${sel}: der Reiter ist gezeichnet`);
+    assert.equal(alle(page, '#budget-body .page-scrollport').length, 1, `${sel}: niemand sonst nennt sich Scrollport`);
+    for (const env of [SPALTEN, SCHMAL]) {
+      const v = (/** @type {any} */ e, /** @type {string} */ prop) => css.value(e, prop, { env });
+      // Die Kaskade zerlegt `overflow` nicht: die Aufteilung setzt die Kurzform, die Abos erben die Langform.
+      assert.equal(v(panel, 'overflow') ?? v(panel, 'overflow-y'), 'auto', `${sel}: ein clippendes Panel macht den Inhalt unerreichbar`);
+      assert.ok(v(panel, 'padding-block-start') && v(panel, 'padding-block-start') !== '0');
+      assert.equal(v(panel, 'padding-block-start'), v(muster, 'padding-block-start'), `${sel}: ein Polster fuer alle`);
+      assert.equal(v(panel, 'max-width'), null, `${sel}: ein gekappter Scrollport liesse das Mausrad rechts davon ins Leere greifen`);
+      for (const kind of [panel, ...panel.children]) for (const prop of ['margin-inline', 'margin-inline-start', 'margin-left', 'margin']) assert.doesNotMatch(String(v(kind, prop)), /\bauto\b/, `${kind.className} ist zentriert`);
+      assert.deepEqual(el.filter((e) => ['background', 'background-color', 'background-image', 'box-shadow'].some((prop) => glas.some((g) => String(v(e, prop)).includes(g)))).map((e) => e.className), [], `${sel}: Glas gehoert den Overlays`);
+    }
+    let daten = 0;
+    for (const traeger of alle(page, '#budget-body [style]')) {
+      const eigene = [...String(traeger.getAttribute('style')).matchAll(/(--[\w-]+)\s*:\s*([^;]+)/g)].filter(([, , wert]) => /#|rgb|var\(--chart/.test(wert)).map(([, prop]) => prop);
+      for (const e of [traeger, ...traeger.querySelectorAll('*')]) for (const prop of eigene) {
+        const farbe = String(css.value(e, prop, { env: SPALTEN }));
+        daten += 1;
+        const [schrift, ...flaeche] = ['color', 'background', 'background-color'].map((p) => String(css.value(e, p, { env: SPALTEN })).includes(farbe));
+        assert.ok(!(schrift && flaeche.includes(true)), `${e.className} zieht ${prop} fuer Schrift und Flaeche`);
+      }
+    }
+    assert.ok(daten > 0, `${sel}: keine Datenfarbe gesehen, der Fall misst nichts`);
+  };
+  await mitAbos({ summary: summe(AUSWERTUNG) }, (page) => pruefe(page, 'Abos'));
+  await mitAufteilung({ ...VOLL, expenses: [ausgabe({ budget_category: 'food' })] }, (page) => pruefe(page, 'Aufteilung'));
 });
 
 test('R21 S7 / R24 E2: die Abos stehen in der Bahn - Kurzzeile und Liste links auf dem Lesemass, die Auswertung rechts; schmal eine Spalte', async () => {
@@ -783,7 +822,7 @@ test('R19: die Abo-Beschreibung steht genau einmal: breit in der Titelzeile, sch
 
 test('Abo-Auswertung: der Kategoriename nimmt seine Laenge, der Balken den Rest', async () => {
   const css = abosCss();
-  await mitAbos({ summary: summe({ by_category: [{ id: 1, name: 'Versorgungsdienste', color: '#123456', amount: 40 }], by_payment_method: [{ id: 1, name: 'Karte', amount: 40 }] }) }, (page) => {
+  await mitAbos({ summary: summe(AUSWERTUNG) }, (page) => {
     const reihen = q(page, '.subscriptions-chart-rows');
     for (const env of [SPALTEN, SCHMAL]) assert.equal(css.value(reihen, 'grid-template-columns', { env }), 'minmax(0, max-content) minmax(2.5rem, 1fr) auto auto');
   });
@@ -794,9 +833,10 @@ test('R22 D9: Abo und Gruppe beginnen mit derselben Lead-Kachel wie ein Konto; d
   const pruefe = (/** @type {Page} */ page, /** @type {string} */ sel) => {
     const kachel = q(page, sel);
     assert.ok(kachel.classList.contains('budget-tile'), sel);
-    page.container.insertAdjacentHTML('beforeend', `<span class="budget-tile" style="${kachel.getAttribute('style') ?? ''}"></span>`);
+    const ton = css.value(kachel, '--tile-color', { env: SPALTEN });
+    page.container.insertAdjacentHTML('beforeend', `<span class="budget-tile" style="${kachel.getAttribute('style') ?? ''}${ton ? `; --tile-color: ${ton}` : ''}"></span>`);
     const muster = [...page.container.querySelectorAll('.budget-tile')].at(-1);
-    for (const env of [SPALTEN, SCHMAL]) for (const prop of ['inline-size', 'block-size', 'width', 'height', 'border-radius', 'color']) assert.equal(css.value(kachel, prop, { env }), css.value(/** @type {any} */ (muster), prop, { env }), `${sel}: ${prop} gehoert der Lead-Kachel`);
+    for (const env of [SPALTEN, SCHMAL]) for (const prop of ['inline-size', 'block-size', 'width', 'height', 'border-radius', 'color', 'background', 'background-color', 'background-image', 'border', 'border-color', 'box-shadow']) assert.equal(css.value(kachel, prop, { env }), css.value(/** @type {any} */ (muster), prop, { env }), `${sel}: ${prop} gehoert der Lead-Kachel`);
     assert.equal(css.value(kachel, 'color', { env: SPALTEN }), token('--color-text-primary'), `${sel}: der Kontrast haengt nicht an der Datenlage`);
   };
   await mitAbos({}, (page) => pruefe(page, '.subscription-card__brand'));
@@ -824,7 +864,7 @@ test('Betraege der Abos und der Aufteilung stehen semibold und in gleich breiten
     for (const klasse of mindestens) assert.ok(gesehen.has(klasse), `${klasse} nicht gesehen (${[...gesehen].join(', ')})`);
     assert.deepEqual([...ohne], bekannt, 'Betraege ohne tabular-nums');
   };
-  await mitAbos({}, (page) => pruefe(page, ['subscription-card__cost']));
+  await mitAbos({ summary: summe(AUSWERTUNG) }, (page) => pruefe(page, ['subscription-card__cost', 'subscriptions-chart-row']));
   await mitAufteilung(VOLL, (page) => {
     // Bekannte Luecke: der eigene Anteil im Satz unter dem Namen. Schliesst sie sich, wird der Eintrag rot.
     pruefe(page, ['split-expense__amount'], ['split-expense__body']);

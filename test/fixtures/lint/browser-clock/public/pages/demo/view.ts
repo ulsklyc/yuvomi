@@ -49,6 +49,7 @@ export function labels() {
     formatDate(new Date(`${key}T00:00:00`)), // clock-10
     formatTime(new Date(`${key}T00:00`)), // clock-11
     formatDayMonth(day), // clock-12
+    formatDate(new Date(`${key}-${key}-${key}T00:00:00`)), // clock-18
   ];
 }
 

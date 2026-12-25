@@ -173,7 +173,7 @@ function assertAtField(/** @type {Page} */ page, /** @type {string} */ field, /*
   assert.equal(alert.textContent, message);
   assert.equal(alert.hidden, false, `${message}: sichtbar`);
   assert.equal(el.getAttribute('aria-invalid'), 'true', `${message}: ${field} ist als falsch markiert`);
-  assert.ok((el.getAttribute('aria-describedby') ?? '').split(' ').includes(alert.id), `${message}: ${field} nennt die Meldung`);
+  assert.equal((el.getAttribute('aria-describedby') ?? '').split(' ').filter((id) => id === alert.id).length, 1, `${message}: ${field} nennt die Meldung, genau einmal`);
   assert.ok(el.closest('.form-group')?.classList.contains('form-group--error'), `${message}: ${field} ist rot`);
   page.hasFocus(el, `${message}: der Fokus steht im Feld`);
   assert.equal(page.writes().length, sent, `${message}: Anfragen an den Server`);
@@ -329,7 +329,7 @@ test('R18: die Bildmarke ist docs/logo.svg - eine Quelle, feste Farben, auf den 
   // Sie stand zweimal im Code und kippte mit dem Theme. Gemessen wird das
   // GEZEICHNETE Zeichen beider Stellen gegen docs/logo.svg.
   const logo = parseHtml(read('../docs/logo.svg'));
-  const circles = (/** @type {FakeElement} */ root) => root.querySelectorAll('circle').map((c) => ['cx', 'cy', 'r'].map((a) => Number(c.getAttribute(a)))).slice(0, 3);
+  const circles = (/** @type {FakeElement} */ root) => root.querySelectorAll('circle').map((c) => ['cx', 'cy', 'r'].map((a) => Number(c.getAttribute(a))));
   const logoCircles = circles(logo);
   assert.equal(logoCircles.length, 3, 'Reichweite: docs/logo.svg traegt drei Kreise');
   const stops = elementOf(logo, '#bg').querySelectorAll('stop').map((s) => String(s.getAttribute('stop-color')).toUpperCase());
@@ -642,6 +642,15 @@ test('/pair prueft die Laenge vorab und nimmt jeden Code, den der Server ausgibt
       assert.deepEqual(page.writes().map((r) => r.body), [{ code: value, label: null }], 'der Code geht an den Server');
     });
   }
+});
+
+test('zweimal abgeschickt ohne Eingabe: das Feld nennt seine Meldung weiter genau einmal', async () => {
+  await on(pair, {}, async (page) => {
+    for (let i = 0; i < 2; i += 1) {
+      await page.submit();
+      assertAtField(page, '#pair-code', 'pairDisplay.codeRequired');
+    }
+  });
 });
 
 test('/pair: ein falscher Code steht uebersetzt am Feld, ein anderer Fehler nicht, und es gibt einen Weg zurueck (R22 D19)', async () => {

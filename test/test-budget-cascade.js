@@ -56,6 +56,7 @@ const reiter = (tab, fn, mehr = {}) => withBudget({
   assert.ok(!page.container.querySelector('.load-error, [data-load-error]'), `${tab}: der Reiter zeigt einen Ladefehler, die Messung saehe nur ihn`);
   return fn(page);
 });
+/** Die eigenen Reiter. Abos und Aufteilung misst test:budget-embedded-tabs. */
 const REITER = ['budget', 'plan', 'loans', 'accounts', 'reports'];
 const q = (/** @type {Page} */ page, /** @type {string} */ sel) => {
   const el = /** @type {FakeEl | null} */ (page.container.querySelector(sel));
@@ -75,7 +76,7 @@ const geerbt = (/** @type {FakeEl} */ el, /** @type {string} */ prop, /** @type 
 /** Die Bahn: Lesemass, Abstand, Seitenspalte - ausgerechnet an der Seite. */
 const bahn = (/** @type {Page} */ page, /** @type {any} */ env) => css.value(q(page, '.budget-page'), '--budget-lane', { env });
 
-test('Kopf und jeder Reiter enden an derselben Bahn und beginnen an derselben Kante', async () => {
+test('Kopf und jeder eigene Reiter enden an derselben Bahn und beginnen an derselben Kante', async () => {
   for (const tab of REITER) {
     await reiter(tab, (page) => {
       const lane = bahn(page, ZWEISPALTIG);
@@ -147,7 +148,7 @@ test('Die Seitenspalte haftet nur, solange sie in den Scrollport passt', async (
 
 // #904 und Critique 2026-09-25: erst clippte das Panel (die Liste war auf kurzen Fenstern
 // unerreichbar), dann scrollte die Liste in einem 220px-Guckloch neben dem scrollenden Panel.
-test('Jeder Reiter hat EINEN Scrollport, sein Panel; die Buchungsliste waechst mit ihrem Inhalt', async () => {
+test('Jeder eigene Reiter hat EINEN Scrollport, sein Panel; die Buchungsliste waechst mit ihrem Inhalt', async () => {
   for (const tab of REITER) {
     await reiter(tab, (page) => {
       const panel = q(page, '.budget-tab-panel');
@@ -330,6 +331,11 @@ test('Fortschrittsbahnen sind Mulden, keine Loecher', async () => {
       for (const [wo, env] of JEDE) assert.equal(css.value(q(page, sel), 'background-color', { env }), token('--color-fill-well'), `${sel}, ${wo}`);
     });
   }
+  // Dieselbe Bahn in der geteilten Kennzahlkarte (panel.css); gezeichnet wird sie in der Gesundheit.
+  await reiter('budget', (page) => {
+    page.container.insertAdjacentHTML('beforeend', '<div class="metric-card__progress"></div>');
+    for (const [wo, env] of JEDE) assert.equal(css.value(q(page, '.metric-card__progress'), 'background-color', { env }), token('--color-fill-well'), `Kennzahlkarte, ${wo}`);
+  });
 });
 
 // Bei 390px kappte die einzeilige Metazeile fuenf Kategorien ("Freizeit und Unterhal...").

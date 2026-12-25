@@ -324,6 +324,7 @@ async function withPreferences(preferences, fn) {
       // Das Ereignis des Knotens weist sein `target` nicht zu, der Baum der Buehne setzt es.
       CustomEvent: class { constructor(/** @type {string} */ type, /** @type {object} */ init = {}) { Object.assign(this, { type }, init); } },
       fetch: async (/** @type {string} */ url, /** @type {{ method?: string, body?: string }} */ init = {}) => {
+        if (String(url).startsWith('/locales/')) return answer({ settings: { hintWithCurrent: 'Zurzeit: {{value}}.' } });
         if (!String(url).includes('/preferences')) return answer({ data: [] });
         if (init.method === 'PUT') Object.assign(preferences, JSON.parse(init.body ?? '{}'));
         return answer({ data: { ...preferences } });
@@ -367,8 +368,11 @@ test('ein Zonenwechsel gilt sofort: die Anzeige folgt, die Seite zeichnet neu, d
     const heard = [];
     window.addEventListener('timezone-changed', (/** @type {any} */ event) => heard.push([event.detail.timezone, displayTimeZone()]));
 
+    const { initI18n } = await import('../public/i18n.ts');
+    await initI18n();
     const container = await open();
     assert.deepEqual(chosen(container), [''], 'automatisch');
+    assert.match(container.querySelector('#timezone-hint').textContent, /Europe\/Berlin/, '"Automatisch" nennt die Zone, die gerade gilt');
     const select = container.querySelector('#timezone-select');
     select.value = 'Asia/Tokyo';
     select.dispatchEvent({ type: 'change', bubbles: true });
