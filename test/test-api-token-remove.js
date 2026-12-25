@@ -605,7 +605,7 @@ test('bindTokenFreshness: Timer, 32-Bit-Clamp, visibilitychange, Cleanup und Sta
   assert.equal([...expiry.timers.values()][0].delay, 15_000);
   expiry.ctrl.dispose();
 
-  // Browser clock ahead of server (active: true with expires_at <= now) must not spin.
+  // Browser clock ahead of server (active: true with expires_at <= now): asked again, but never in a tight loop.
   let skewCalls = 0;
   const skewed = makeHarness([
     { ...TOKENS[0], id: 22, expires_at: soonIso, active: true },
@@ -619,8 +619,53 @@ test('bindTokenFreshness: Timer, 32-Bit-Clamp, visibilitychange, Cleanup und Sta
   skewTimer.fn();
   await new Promise((r) => setImmediate(r));
   assert.equal(skewCalls, 1);
-  assert.equal(skewed.timers.size, 0);
+  /** @type {number[]} */
+  const waits = [];
+  for (let time = NOW + 5_000; skewed.timers.size; ) {
+    const [retry] = skewed.timers.values();
+    waits.push(retry.delay);
+    skewed.timers.clear();
+    skewed.setTime(time += retry.delay);
+    retry.fn();
+    await new Promise((r) => setImmediate(r));
+  }
+  assert.deepEqual(waits, Array(page.MAX_RETRIES).fill(page.RETRY_MS));
+  assert.equal(skewCalls, 1 + page.MAX_RETRIES);
   skewed.ctrl.dispose();
+
+  // A failed read is tried again, and an open row menu waits for the next read instead of being drawn away.
+  let reads = 0;
+  const late = makeHarness([{ ...TOKENS[0], id: 23, expires_at: soonIso, active: true }], async () => {
+    reads += 1;
+    if (reads === 1) throw new Error('offline');
+    return { data: [{ ...TOKENS[0], id: 23, expires_at: soonIso, active: false }] };
+  });
+  const fire = async () => {
+    const [timer] = late.timers.values();
+    late.timers.clear();
+    late.setTime(NOW + 5_000 + reads * page.RETRY_MS);
+    timer.fn();
+    await new Promise((r) => setImmediate(r));
+  };
+  await fire();
+  late.container.nodes[':popover-open'] = /** @type {any} */ ({});
+  await fire();
+  assert.equal(late.getTokens()[0].active, true, 'the open menu keeps its row');
+  delete late.container.nodes[':popover-open'];
+  let kept = 0;
+  /** @type {any} */ (globalThis).__renderKeepingFocus = () => { kept += 1; };
+  // The focus sits on "Revoke" of the row that is about to move to the other list.
+  let rowFocus = 0;
+  /** @type {any} */ (late.doc).activeElement = { closest: () => ({ dataset: { apiTokenId: '23' } }) };
+  late.container.nodes['[data-api-token-id="23"] button'] = /** @type {any} */ ({ focus: () => { rowFocus += 1; } });
+  await fire();
+  delete /** @type {any} */ (globalThis).__renderKeepingFocus;
+  assert.equal(kept, 1, 'the redraw carries the focus');
+  assert.equal(rowFocus, 1, 'a row that moved keeps the focus on its own button');
+  assert.equal(reads, 3);
+  assert.equal(late.getTokens()[0].active, false);
+  assert.equal(late.timers.size, 0);
+  late.ctrl.dispose();
 
   // visibilitychange only fetches when visible, and out-of-order responses lose to newer ones.
   /** @type {Array<(value: any) => void>} */

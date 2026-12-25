@@ -4,7 +4,7 @@ import { dateTimeText } from '/utils/date-format.ts';
 import { esc, REQUIRED_MARK } from '/utils/html.ts';
 import { rowActionHtml, rowMenuHtml } from '/utils/row-action.ts';
 import { installPopoverMenus } from '/utils/popover-menu.ts';
-import { confirmModal, refocusAfterRender, reportFieldErrors, constraintErrors } from '/components/modal.js';
+import { confirmModal, refocusAfterRender, renderKeepingFocus, reportFieldErrors, constraintErrors } from '/components/modal.js';
 import { createRetryState, hintFoldHtml, settingRowHtml, settingSwitchRowHtml } from '/settings/components.ts';
 import { getExtensionModules } from '/utils/extension-widgets.ts';
 import { moduleDisplayLabel } from '/utils/extension-i18n.ts';
@@ -114,6 +114,9 @@ export function isApiTokenActive(token: Pick<ApiToken, 'active' | 'expires_at' |
 }
 
 export const MAX_TIMEOUT_MS = 2_147_483_647;
+/** An expired token the server still calls active (or a failed read) is asked for again, this often at most. */
+export const RETRY_MS = 30_000;
+export const MAX_RETRIES = 10;
 
 /**
  * Earliest upcoming expiry timestamp among active tokens, or null when none is
@@ -131,6 +134,12 @@ export function earliestActiveTokenExpiry(
     if (earliest === null || expires < earliest) earliest = expires;
   }
   return earliest;
+}
+
+/** Past its expiry here, still active by the last answer: the browser clock runs ahead, or the read failed. */
+function hasOverdueToken(tokens: ApiToken[], now: number): boolean {
+  return tokens.some((token) => isApiTokenActive(token, now) && !!token.expires_at
+    && new Date(token.expires_at).getTime() <= now);
 }
 
 function apiTokenMeta(token: ApiToken, active: boolean) {
@@ -361,6 +370,7 @@ let detachPreviousFreshness: (() => void) | null = null;
 
 type FreshnessDocument = {
   visibilityState: string;
+  activeElement?: Element | null;
   addEventListener: (type: string, fn: () => void) => void;
   removeEventListener: (type: string, fn: () => void) => void;
 };
@@ -392,6 +402,7 @@ function bindTokenFreshness(container: HTMLElement, {
   let disposed = false;
   let expiryTimer: unknown = null;
   let refreshSeq = 0;
+  let retriesLeft = MAX_RETRIES;
 
   const clearTimer = () => {
     if (expiryTimer !== null) {
@@ -415,9 +426,15 @@ function bindTokenFreshness(container: HTMLElement, {
       dispose();
       return;
     }
-    const target = earliestActiveTokenExpiry(getTokens(), now());
-    if (target === null) return;
-    const delay = Math.min(target - now(), MAX_TIMEOUT_MS);
+    const at = now();
+    const expiry = earliestActiveTokenExpiry(getTokens(), at);
+    const overdue = hasOverdueToken(getTokens(), at);
+    if (!overdue) retriesLeft = MAX_RETRIES;
+    const retryAt = overdue && retriesLeft > 0 ? at + RETRY_MS : null;
+    if (expiry === null && retryAt === null) return;
+    const target = Math.min(expiry ?? Infinity, retryAt ?? Infinity);
+    if (target === retryAt) retriesLeft -= 1;
+    const delay = Math.min(target - at, MAX_TIMEOUT_MS);
     expiryTimer = schedule(() => {
       expiryTimer = null;
       if (disposed || !list.isConnected) {
@@ -447,9 +464,16 @@ function bindTokenFreshness(container: HTMLElement, {
       if (seq !== refreshSeq) return;
       if (Array.isArray(response?.data)) {
         const next = response.data;
-        if (JSON.stringify(next) !== JSON.stringify(getTokens())) {
+        // An open row menu is not drawn away; a later read brings the change.
+        if (JSON.stringify(next) !== JSON.stringify(getTokens()) && !container.querySelector(':popover-open')) {
           setTokens(next);
-          renderApiTokenList(container, next);
+          const focusedRow = doc.activeElement?.closest<HTMLElement>('[data-api-token-id]')?.dataset.apiTokenId;
+          renderKeepingFocus(() => renderApiTokenList(container, next));
+          // An expired row moves to the other list and gets another button, so
+          // the helper above cannot find it again: focus the row's own button.
+          if (focusedRow) {
+            container.querySelector<HTMLElement>(`[data-api-token-id="${focusedRow}"] button`)?.focus({ preventScroll: true });
+          }
         }
       }
       scheduleNext();
@@ -463,7 +487,9 @@ function bindTokenFreshness(container: HTMLElement, {
       dispose();
       return;
     }
-    if (doc.visibilityState === 'visible') refresh();
+    if (doc.visibilityState !== 'visible') return;
+    retriesLeft = MAX_RETRIES;
+    refresh();
   };
 
   const sync = () => {
@@ -571,7 +597,8 @@ function bindEvents(container: HTMLElement, initialTokens: ApiToken[], users: To
     btn.disabled = true;
     try {
       const res = await api.post('/auth/api-tokens', payload);
-      tokens.unshift(res.data);
+      // A refresh may have brought the new token already.
+      tokens = [res.data, ...tokens.filter((token) => token.id !== res.data.id)];
       renderApiTokenList(container, tokens);
       freshness.sync();
       form.reset();
