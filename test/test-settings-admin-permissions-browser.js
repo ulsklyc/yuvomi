@@ -217,7 +217,15 @@ test('the overview names what differs from the default, and only that', async ()
     `${await sheet.t('settings.permCapabilityTasksReorder')} · ${none}`,
   ], 'the tile of a locked module does not count twice');
   assert.equal(await sheet.see('#foreign'), null);
-  assert.match(await sheet.page.$eval('.perm-summary__dot', (el) => getComputedStyle(el).backgroundColor), /^(?:rgb|color|oklch)\(/);
+  const dots = await sheet.page.$$eval('.perm-summary__dot', (all) => all.map((el) => getComputedStyle(el).backgroundColor));
+  const colour = (/** @type {string} */ token) => sheet.page.evaluate((name) => {
+    const probe = document.body.appendChild(document.createElement('i'));
+    probe.style.background = `var(${name})`;
+    const seen = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return seen;
+  }, token);
+  assert.deepEqual(dots, [await colour('--module-notes'), await colour('--color-accent')], 'each module in its colour, a foreign one in that of the app');
 });
 
 test('the child role says what a new child account gets on top', async () => {
@@ -374,6 +382,8 @@ test('reset asks first, then clears the set', async () => {
   assert.deepEqual(await sheet.toast(), ['success', await sheet.t('settings.permSaved', { name })]);
   assert.deepEqual([await chosen('module:tasks'), await chosen('widget:weather')], ['write', 'allow']);
   assert.ok(await sheet.see('.perm-summary--full'));
+  await hands.dialogGone();
+  await sheet.until('the focus is back on the new button', () => document.activeElement?.id === 'perm-reset');
 });
 
 test('a reset that failed gives the rights back', async () => {
@@ -383,6 +393,8 @@ test('a reset that failed gives the rights back', async () => {
   await hands.answered(true);
   await hands.failedToast();
   await sheet.until('the old rights stand again', (sel) => /** @type {HTMLSelectElement} */ (document.querySelector(sel)).value === 'read', TASKS);
+  await hands.dialogGone();
+  await sheet.until('the focus is back on the new button', () => document.activeElement?.id === 'perm-reset');
 });
 
 test('a reset that ends after someone moved on leaves the rights of the next role alone', async () => {

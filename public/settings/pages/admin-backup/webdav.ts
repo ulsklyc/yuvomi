@@ -83,7 +83,7 @@ export function webdavCard() {
             <i data-lucide="plug" aria-hidden="true"></i>
             ${t('settings.backupWebdavTestBtn')}
           </button>
-          <button type="submit" class="btn btn--primary" id="webdav-save-btn">${t('settings.backupWebdavSaveBtn')}</button>
+          <button type="submit" class="btn btn--primary" id="webdav-save-btn" disabled>${t('settings.backupWebdavSaveBtn')}</button>
         </div>
       </form>
 
@@ -201,6 +201,8 @@ async function loadWebdavConfig(container: HTMLElement) {
       }
     }
 
+    // Erst jetzt steht im Formular, was gilt: vorher schriebe Speichern Leeres darueber.
+    form.querySelector<HTMLButtonElement>('#webdav-save-btn')!.disabled = false;
     renderWebdavStatus(statusGrid, container, d);
   } catch (err) {
     failWithRetry(err);

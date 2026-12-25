@@ -799,8 +799,9 @@ test('Einstellungen: ein Sofort-Schalter im Formular hinterlaesst keinen offenen
 // Entwurf mehr - sie meldet nichts an, und es gibt nichts zu verlieren. Der
 // Weg fuer Blaetter ohne Formular (`trackLeafEdits`, R15 A7 P1-1) hatte damit
 // keinen Nutzer und ist seit R24 S12 entfallen: offen ist nur ein Formular
-// mit eigenem Absenden (die Tests darueber).
-test('Einstellungen: kein Blatt meldet einen Entwurf ohne Formular an - die Rechte-Matrix speichert sofort (R24 E11, S12)', async () => {
+// mit eigenem Absenden (die Tests darueber). Dass die Matrix sofort speichert,
+// haelt test:settings-admin-permissions-browser.
+test('Einstellungen: kein Blatt meldet einen Entwurf ohne Formular an (R24 E11, S12)', async () => {
   const guard = await import('/settings/dirty-guard.ts');
   assert.equal('trackLeafEdits' in guard, false, 'der Anmeldeweg ohne Formular ist entfallen');
 });

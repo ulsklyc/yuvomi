@@ -16,7 +16,7 @@ import { test, before, after, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { startHarness } from './document-guards-harness.js';
-import { openSheetPage, refusal } from './settings-sheet-harness.js';
+import { openSheetPage, PREFERENCES, refusal } from './settings-sheet-harness.js';
 import { handsOf } from './settings-module-hands.js';
 
 // The page-side `import(path)` calls are browser URLs, but test:db-isolation
@@ -434,10 +434,26 @@ test('a restore that went through starts the app anew', async () => {
     await open();
     await chooseFile();
     own.answer('POST /backup/restore', { data: { ok: true } });
+    // What was sent and said outlives the page only here.
+    await own.page.evaluate(() => {
+      const real = window.fetch;
+      /** @type {unknown} */
+      let sent = null;
+      window.fetch = (input, init) => {
+        if (String(input).endsWith('/backup/restore')) sent = init?.body instanceof File ? [init.body.name, init.body.size] : String(init?.body);
+        return real(input, init);
+      };
+      window.addEventListener('pagehide', () => {
+        sessionStorage.setItem('left', JSON.stringify({ sent, toasts: /** @type {any} */ (window).__toasts }));
+      });
+    });
+    const said = await own.t('settings.backupRestoredToast');
     const left = own.page.waitForNavigation({ timeout: 10_000 });
     await own.click(RESTORE);
     await own.answerQuestion(true);
     await left;
+    assert.deepEqual(JSON.parse(await own.page.evaluate(() => sessionStorage.getItem('left') ?? 'null')),
+      { sent: ['foreign.db', 4096], toasts: [['success', said]] });
   } finally {
     sheet = first;
     hands = handsOf(first);
@@ -586,6 +602,39 @@ test('the WebDAV card shows the last upload and starts one by hand', async () =>
   await sheet.click(button);
   await hands.told('settings.backupWebdavTriggeredToast');
   await sheet.until('the upload stands', () => document.querySelector('#backup-webdav-status .settings-info-value--success'));
+});
+
+test('before the stored WebDAV values stand, the empty form cannot be saved over them', async () => {
+  const early = async () => {
+    assert.equal((await sheet.see('#webdav-url'))?.value, '');
+    assert.equal((await sheet.see('#webdav-save-btn'))?.disabled, true);
+    await sheet.page.$eval('#webdav-save-btn', (el) => { /** @type {HTMLButtonElement} */ (el).click(); });
+    await sheet.page.focus('#webdav-url');
+    await sheet.page.keyboard.press('Enter');
+    await new Promise((resolve) => { setTimeout(resolve, 200); });
+    assert.deepEqual(sheet.takeWrites(), []);
+  };
+  const stands = async () => {
+    await sheet.until('the values stand', () => /** @type {HTMLInputElement} */ (document.querySelector('#webdav-url')).value === 'https://dav.example.org');
+    assert.equal((await sheet.see('#webdav-save-btn'))?.disabled, false);
+  };
+  // Until the plan has answered, the values are not even asked for.
+  sheet.answer('GET /preferences', { data: PREFERENCES });
+  sheet.answer('GET /backup/status', { data: { scheduler: plan(), database_key: { encrypted: false } } });
+  sheet.answer('GET /backup/webdav/config', { data: WEBDAV });
+  await sheet.hold('/backup/status');
+  await sheet.draw(BACKUP, { role: 'admin', waitFor: '#webdav-save-btn' });
+  await sheet.until('the plan is on its way', () => /** @type {any} */ (window).__settingsHeld() === 1);
+  await early();
+  await sheet.release();
+  await stands();
+
+  await sheet.hold('/backup/webdav/config');
+  await hands.open(BACKUP);
+  await sheet.until('the values are on their way', () => /** @type {any} */ (window).__settingsHeld() === 1);
+  await early();
+  await sheet.release();
+  await stands();
 });
 
 test('a WebDAV target that cannot be read offers another try, never an empty form', async () => {
