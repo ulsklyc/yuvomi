@@ -9,7 +9,8 @@
  * Run: npm run test:document-attach-browser (builds the test layout first; hangs in
  *      test:document-guards and in the CI job `renderer-browser`)
  *
- * NOT HERE: which level of the documents module draws what (test:module-write-access), the look
+ * NOT HERE: which level of the documents module draws what (test:module-write-access; what the
+ * drawn field then does with a dropped file stands here), the look
  * (the page masters components-tasks/admin-attach-*), the picker under a toast
  * (test:toast-dialog-browser).
  */
@@ -22,6 +23,7 @@ import { appStylesheets } from './page-golden.js';
 process.env.DB_PATH = process.env.DB_PATH || ':memory:';
 
 const MODULE = '/components/document-attach.js';
+const PERMISSIONS = '/permissions.js';
 const DOCUMENTS = '/api/v1/documents';
 const MARKUP = '<img src=x onerror="window.__xss=1">&amp;';
 const PDF = 'application/pdf';
@@ -56,6 +58,7 @@ afterEach(async () => {
   // A picker left open holds the page behind it inert: it goes the way a person closes it.
   await components.page.evaluate(() => /** @type {HTMLElement | null} */ (document.querySelector('.doc-attach-picker [data-picker-close]'))?.click());
   await components.clear();
+  await components.page.evaluate(async (path) => (await import(path)).clearPermissions(), PERMISSIONS);
   sent.length = 0;
   // A refused request is part of a case: the browser reports the status itself.
   assert.deepEqual(components.takeErrors().filter((e) => !/status of 500/.test(e)), [], 'the page reported errors');
@@ -82,10 +85,7 @@ async function mount(options = {}, binding = {}) {
     panel.style.cssText = 'position: relative; min-height: 600px';
     panel.onkeydown = (e) => { w.__outside.push(e.key); };
     root.append(panel);
-    const markup = mod.renderDocumentAttachField(opts);
-    if (typeof markup === 'string') panel.insertAdjacentHTML('beforeend', markup);
-    else (await import(paths.draw)).draw(panel, markup);
-    w.lucide.createIcons({ el: panel });
+    (await import(paths.draw)).draw(panel, mod.renderDocumentAttachField(opts));
     w.__field = mod.bindDocumentAttachField(panel, bind);
   }, { toasts: '/utils/toast-show.js', draw: '/utils/lit-draw.js' }, options, binding);
 }
@@ -195,9 +195,43 @@ test('field: a dropped file waits as a chip and is uploaded with the save', asyn
   assert.deepEqual(sent, [], 'nothing is uploaded before the save');
   components.stub('POST', DOCUMENTS, { data: { id: 42, name: 'receipt', mime_type: 'text/plain' } }, 201);
   assert.deepEqual(await components.page.evaluate(() => /** @type {any} */ (window).__field.commit()), [5, 42]);
-  const [[method, path, body]] = sent;
-  assert.deepEqual([method, path, body.category, body.folder_key, body.original_name, body.content_data],
+  assert.equal(sent.length, 1);
+  /** @type {Record<string, unknown>} */
+  const body = sent[0][2];
+  assert.deepEqual([sent[0][0], sent[0][1], body.category, body.folder_key, body.original_name, body.content_data],
     ['POST', DOCUMENTS, 'finance', 'budget', 'receipt <1>.txt', 'data:text/plain;base64,eA==']);
+});
+
+/** Drops one small file onto the field. */
+const drop = () => components.page.$eval('[data-doc-attach]', (field) => {
+  const data = new DataTransfer();
+  data.items.add(new File(['x'], 'receipt.txt', { type: 'text/plain' }));
+  return field.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: data }));
+});
+/** @param {'none' | 'read' | 'write'} level */
+const allow = (level) => components.page.evaluate(async (path, documents) => {
+  (await import(path)).setPermissions({ admin: false, modules: { tasks: 'write', documents }, widgets: {}, capabilities: {} });
+}, PERMISSIONS, level);
+
+test('field: who may only read documents keeps the linked ones, a dropped file is not taken', async () => {
+  const attachments = [{ document_id: 5, name: 'A', mime_type: PDF }];
+  await allow('read');
+  await mount({ attachments });
+  assert.deepEqual(await chips(), [['A', '/api/v1/documents/5/preview', false]]);
+  assert.equal(await drop(), true, 'the field does not claim the drop');
+  assert.deepEqual(await components.page.evaluate(() => /** @type {any} */ (window).__field.commit()), [5]);
+  assert.deepEqual(sent, [], 'no POST /documents, so no 403');
+  // The other side: with the right to write the same drop is taken.
+  await allow('write');
+  await mount({ attachments });
+  assert.equal(await drop(), false);
+  assert.equal((await chips()).length, 2);
+});
+
+test('field: who may not read documents gets no field, and binding says so', async () => {
+  await allow('none');
+  await mount({ attachments: [{ document_id: 5, name: 'A' }] });
+  assert.deepEqual(await components.page.evaluate(() => [/** @type {any} */ (window).__field, document.querySelector('[data-doc-attach]')]), [null, null]);
 });
 
 test('field: a file over the limit is refused with a sentence, the others are taken', async () => {

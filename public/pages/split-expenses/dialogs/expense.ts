@@ -156,12 +156,12 @@ export function openExpenseModal(expense: SplitExpense | ExpenseDraft | null = n
         <p class="form-hint" id="split-method-hint">${t(`splitExpenses.splitHint.${method}`)}</p>
         ${advancedSectionMarkup(html`
         <label class="form-field"><span class="form-label">${t('splitExpenses.notes')}</span><textarea class="form-input" name="description" rows="3" maxlength="5000" .defaultValue=${expense?.description || ''}></textarea></label>
-        ${foreign(renderDocumentAttachField({
+        ${renderDocumentAttachField({
           attachments: isEdit ? (expense!.attachments || []) : [],
           label: t('splitExpenses.receiptsLabel'),
           hint: t('splitExpenses.receiptsHint'),
           icon: 'receipt',
-        }))}`, {
+        })}`, {
           hint: t('splitExpenses.moreDetailsHint'),
           open: isEdit && (Boolean(expense!.description) || (expense!.attachments?.length ?? 0) > 0),
         })}

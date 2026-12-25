@@ -379,11 +379,14 @@ for (const device of ['mobile', 'desktop']) {
           title: 'Toast probe attach',
           // Hoch wie ein echtes Formular: die Auswahl liegt IM Panel und wird von
           // dessen Rand beschnitten, ein Zwei-Zeilen-Formular schnitte sie ab.
-          content: `<div class="modal-panel__body"><div style="min-height: 520px">${attach.renderDocumentAttachField()}</div></div>
+          content: `<div class="modal-panel__body"><div class="toast-probe-attach" style="min-height: 520px"></div></div>
             <div class="modal-panel__footer"><button class="btn btn--primary" type="button">OK</button></div>`,
           dirtyGuard: false,
         });
         const panel = document.querySelector('#shared-modal-overlay .modal-panel');
+        const drawPath = '/utils/lit-draw.js';
+        const { draw } = await import(drawPath);
+        draw(document.querySelector('.toast-probe-attach'), attach.renderDocumentAttachField());
         attach.bindDocumentAttachField(panel);
       });
       await page.waitForSelector('[data-doc-attach-pick]');

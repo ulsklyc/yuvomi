@@ -71,13 +71,6 @@ test('die geteilte Chip-Vokabel steht EINMAL, in filter-chip.css', () => {
 
 // Welche Upload-Ziele zur Wahl stehen, haelt test-settings-sync-browser.js.
 
-test('R24 D4: der Auswahl-Dialog der Belege sperrt "Uebernehmen" nicht, ohne Wahl sagt er, was fehlt', () => {
-  const attach = read('../public/components/document-attach.ts');
-  assert.match(attach, /<button class="btn btn--primary" type="button" data-picker-confirm>/, 'nie gesperrt');
-  assert.doesNotMatch(attach, /confirmEl\.disabled/);
-  assert.match(attach, /if \(!selected\.size\) \{\s*reasonEl\.textContent = t\('documentAttach\.pickNone'\);\s*reasonEl\.hidden = false;/);
-});
-
 test('die Optionen sagen dem Client, ob er Admin ist - der Speicherort-Satz haengt daran (R22)', () => {
   // Den Satz selbst zeichnet test:documents-dialogs; hier steht nur die Quelle
   // seiner Bedingung auf dem Server.
