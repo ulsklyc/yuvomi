@@ -1379,6 +1379,9 @@ test('R20: eine Tab-Leiste ohne Platz und ohne Menue bekommt keinen Band-Modus m
 test('R21 S7: angedockt nennt die Reiter-Zeile eines --tabs-title-Kopfes den Ort', () => {
   const s = dockStub({ tabBar: true });
   let ioCallback = null;
+  // Gemessen wird der Umschalt-Frame: der naechste kommt hier nie.
+  const savedRaf = global.requestAnimationFrame;
+  global.requestAnimationFrame = () => 0;
   global.IntersectionObserver = class { constructor(cb, opts) { ioCallback = cb; s.ioOptions.push(opts); } observe() {} disconnect() {} };
   try {
     s.toolbar.classList.add('page-toolbar--tabs-title');
@@ -1410,7 +1413,7 @@ test('R21 S7: angedockt nennt die Reiter-Zeile eines --tabs-title-Kopfes den Ort
     assert.equal(shown, 1, 'der gewaehlte Reiter bleibt im Bild, auch wenn die Leiste jetzt scrollt');
     ioCallback([{ isIntersecting: true }]);
     assert.equal(s.toolbar.classList.contains('is-docked'), false);
-  } finally { s.restore(); }
+  } finally { s.restore(); global.requestAnimationFrame = savedRaf; }
   // Ohne die Variante (Reiter in einer Bar-Zeile mit Platz) bleibt es beim alten Kopf.
   const plain = dockStub({ tabBar: true });
   try {
