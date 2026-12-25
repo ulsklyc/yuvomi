@@ -2184,7 +2184,6 @@ test('administration-domain leaves exist and export async render functions', () 
   const files = [
     '../public/settings/pages/admin-family.ts',
     '../public/settings/pages/admin-api.ts',
-    '../public/settings/pages/admin-backup.ts',
     '../public/settings/pages/admin-system.ts',
   ];
 
@@ -2245,28 +2244,6 @@ test('admin-api leaf owns API token lifecycle with one-time secret display', () 
   // API leaf must not own family, backup, or version concerns.
   assert.doesNotMatch(source, /\/auth\/users/);
   assert.doesNotMatch(source, /\/backup\//);
-  assert.doesNotMatch(source, /\/version/);
-});
-
-test('admin-backup leaf owns database + WebDAV backup without document storage', () => {
-  const source = read('../public/settings/pages/admin-backup.ts');
-
-  assert.match(source, /\/api\/v1\/backup\/database/);
-  assert.match(source, /api\.rawPost\('\/backup\/restore'/);
-  assert.match(source, /api\.get\('\/backup\/status'\)/);
-  assert.match(source, /api\.post\('\/backup\/trigger'\)/);
-  assert.match(source, /api\.get\('\/backup\/webdav\/config'\)/);
-  assert.match(source, /api\.put\('\/backup\/webdav\/config'/);
-  assert.match(source, /api\.post\('\/backup\/webdav\/test'/);
-  assert.match(source, /api\.post\('\/backup\/webdav\/trigger'\)/);
-
-  // CLI recovery guidance lives behind a collapsed disclosure.
-  assert.match(source, /createDisclosure\(/);
-  assert.match(source, /settings\.backupCliTitle/);
-
-  // Backup leaf must not own document-storage WebDAV or API/version concerns.
-  assert.doesNotMatch(source, /\/documents\/storage/);
-  assert.doesNotMatch(source, /\/auth\/api-tokens/);
   assert.doesNotMatch(source, /\/version/);
 });
 
@@ -11649,33 +11626,13 @@ test('Rechtevergabe ist auf dem Telefon beschriftet und mit dem Finger bedienbar
   assert.doesNotMatch(css, /\.perm-seg\b/, 'die Segment-Regeln sind weg');
 });
 
-// "Automatische Backups" mit Titel, Hinweis und leerem Inhalt liest sich als
-// "es gibt keine" - die gefaehrlichste Fehldeutung auf einer Backup-Seite.
-// Beide Ladepfade schrieben den Fehler nur in die Konsole (Critique
-// 2026-07-27), waehrend admin-system es nebenan richtig machte.
-test('admin-backup sagt bei Ladefehlern, dass der Stand unbekannt ist', () => {
-  const source = read('../public/settings/pages/admin-backup.ts');
-  assert.match(source, /import \{[\s\S]*?createRetryState[\s\S]*?\} from '\/settings\/components\.ts'/);
-
-  // Kein catch darf nur noch loggen.
-  const silentCatches = [...source.matchAll(/catch \((\w+)\) \{\s*console\.error\([^)]*\);?\s*\}/g)];
-  assert.deepEqual(
-    silentCatches.map((m) => m[0].slice(0, 60)),
-    [],
-    'Ladefehler brauchen einen sichtbaren Zustand, nicht nur console.error',
-  );
-  assert.equal([...source.matchAll(/createRetryState\(\{/g)].length, 2);
-
-  // Das WebDAV-Formular verschwindet im Fehlerfall: ein leeres Formular sieht
-  // aus wie "nichts konfiguriert" und wuerde beim Speichern eine bestehende
-  // Verbindung ueberschreiben.
-  assert.match(source, /form\.hidden = true;/);
-
-  // ... und `hidden` muss auf der Settings-Flaeche auch wirken: `.settings-form`
-  // setzt display:flex mit derselben Spezifitaet wie das UA-`[hidden]` und
-  // stand spaeter im Stylesheet, also blieb das Formular sichtbar.
-  // Seit D13 (Critique R21) fuer die ganze App in reset.css, nicht mehr nur
-  // fuer die Settings-Flaeche.
+// `hidden` muss auf der Settings-Flaeche wirken: `.settings-form` setzt
+// display:flex mit derselben Spezifitaet wie das UA-`[hidden]` und stand
+// spaeter im Stylesheet, also blieb ein verborgenes Formular sichtbar. Seit D13
+// (Critique R21) fuer die ganze App in reset.css. Dass die Sicherung nach einem
+// Ladefehler Meldung und "Erneut versuchen" zeigt statt eines leeren
+// Formulars: test:settings-admin-backup-browser.
+test('eine Regel in reset.css haelt jedes [hidden], auch gegen display:flex', () => {
   assert.match(
     read('../public/styles/reset.css'),
     /\[hidden\]:not\(\[hidden="until-found"\]\) \{\s*display: none !important;/,
@@ -11776,8 +11733,6 @@ test('settings.css haelt Zeilenlaenge, Token-Disziplin und keine toten Regeln', 
 
   // Design-Werte gehoeren nicht ins JS. Die Tonlagen stehen seit 2026-09-24
   // mit `.form-hint` in layout.css (siehe den Guard darunter).
-  const backup = read('../public/settings/pages/admin-backup.ts');
-  assert.ok(!/\.style\.(opacity|color)\s*=/.test(backup), 'Tone/Opazitaet ueber Klassen, nicht inline');
   assert.match(read('../public/styles/layout.css'), /\.form-hint--success \{ color: var\(--color-success\); \}/);
   // Die Regel fuer gesperrte Felder stand hier (`.settings-page
   // .form-input:disabled`) und steht seit 2026-10-08 fuer die ganze App an der
@@ -12450,7 +12405,10 @@ test('kein Nutzer des Category-Managers verschluckt den Fehler seiner Auffrischu
 // nicht nur fuer das Budget.
 
 
-// Die fuenf Dialoge aus dem urspruenglichen Befund bleiben namentlich verankert:
+// Der fuenfte, das Einspielen eines Backups, steht in
+// test:settings-admin-backup-browser.
+//
+// Die Dialoge aus dem urspruenglichen Befund bleiben namentlich verankert:
 // die Regel oben wuerde auch gruen, wenn jemand `danger: true` entfernte, statt
 // die Folgen zu nennen. Bei einem geloeschten Menschen oder einem
 // zurueckgespielten Backup ist das keine zulaessige Antwort.
@@ -12460,7 +12418,6 @@ test('die schwersten Settings-Dialoge bleiben als gefaehrlich markiert', () => {
     ['admin-family.ts', 'settings.invites.revokeConfirm', 'settings.invites.revokeConfirmDetail'],
     ['admin-api.ts', 'settings.apiTokenRevokeConfirm', 'settings.apiTokenRevokeDetail'],
     ['admin-permissions.ts', 'settings.permResetConfirm', 'settings.permResetConfirmDetail'],
-    ['admin-backup.ts', 'settings.backupRestoreConfirm', 'settings.backupRestoreDetail'],
   ];
 
   for (const [datei, confirmKey, detailKey] of dialoge) {
@@ -22080,7 +22037,7 @@ const ERROR_MESSAGE_OPEN = new Map([]);
 // "Insufficient permissions"). Solche Texte kommen vom fremden Dienst oder
 // nennen die Einstellung und haben keine endliche Liste von Faellen.
 const TECHNICAL_DETAIL_SITES = new Map([
-  ['settings/pages/admin-backup.ts', [2, 'Verbindungstest und Handlauf des WebDAV-Backups: Antwort des fremden Servers']],
+  ['settings/pages/admin-backup/webdav.ts', [2, 'Verbindungstest und Handlauf des WebDAV-Backups: Antwort des fremden Servers']],
   ['settings/pages/documents-storage.ts', [5, 'WebDAV/Google Drive: Verbindungstest, Speichern und Trennen pruefen gegen den fremden Speicher und bestehende Dokumente']],
   ['settings/pages/sync-calendar/apple.ts', [1, 'Abgleich mit Apple: Antwort des fremden Servers']],
   ['settings/pages/sync-calendar/caldav.ts', [1, 'Kalender von CalDAV neu lesen: Antwort des fremden Servers']],

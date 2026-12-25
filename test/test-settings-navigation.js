@@ -857,7 +857,7 @@ test('Feiertage: die Ebenen-Schalter speichern sofort, ein Fehler legt zurueck (
 const GUARDED_SWITCH_FORMS = new Map([
   ['admin-displays.ts#${prefix}-form', 'Complete per-tablet configuration: the first save replaces otherwise unknown local options; shared leaf dirty guard protects the pending form'],
   ['admin-api.ts#api-token-form', 'Anlegen: der Schalter ist ein Merkmal des neuen Tokens'],
-  ['admin-backup.ts#backup-webdav-form', 'Aktivieren ohne Adresse und Zugang waere ein Sicherungsauftrag ins Leere'],
+  ['admin-backup/webdav.ts#backup-webdav-form', 'Aktivieren ohne Adresse und Zugang waere ein Sicherungsauftrag ins Leere'],
   ['documents-storage.ts#document-storage-form', 'Aktivieren ohne Adresse und Zugang waere eine Ablage ins Leere'],
   ['admin-family.ts#add-member-form', 'Anlegen eines Mitglieds'],
   ['admin-family.ts#edit-member-form', 'Dialog mit eigenem Dirty-Schutz (components/modal.js)'],
@@ -3365,7 +3365,7 @@ test('R19: umgestellte Blaetter sprechen den Zeilen-Dialekt', async () => {
   // DMS, Speicher, API-Zugriff, Modul installieren, App-Name, Schichtplan- und
   // Aufgaben-Vorgaben, Feiertage, Wetter-Standort.
   const sheets = [
-    'pages/admin-backup.ts', 'backup-key.ts', 'pages/admin-immich.ts', 'pages/documents-dms.ts',
+    'pages/admin-backup/webdav.ts', 'backup-key.ts', 'pages/admin-immich.ts', 'pages/documents-dms.ts',
     'pages/documents-storage.ts', 'pages/admin-api.ts', 'pages/modules-install.ts', 'pages/admin-system.ts',
     'pages/modules-calendar/holidays.ts',
   ];

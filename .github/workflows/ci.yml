@@ -244,6 +244,7 @@ jobs:
           suite test:settings-module-sheets-browser # settings: household module sections, health, kitchen, calendar
           suite test:settings-module-lists-browser  # settings: navigation, active modules, install
           suite test:settings-admin-sheets-browser  # settings: mail, photos, system
+          suite test:settings-admin-backup-browser  # settings: backup, restore, database key, WebDAV
           suite test:settings-sync-browser      # settings: reminder lists, contacts, document storage and archives
           suite test:settings-sync-calendar-browser # settings: CalDAV, Google, Outlook, Apple, default people
           suite test:settings-shell-browser     # the settings frame: search, head, jump marks
