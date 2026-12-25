@@ -2061,6 +2061,28 @@ test('nextNavMinimized: abwaerts aus einer Geste minimiert, aufwaerts, oben und 
   assert.equal(step(held, 300, 0), held);
 });
 
+// #3577: am Ende faehrt die Kapsel aus. Ein kurzer Wisch hoch und wieder runter
+// klappte sie ein, und das Ende klappte sie sofort wieder aus.
+test('nextNavMinimized: ein kurzer Wisch am Seitenende laesst die Kapsel stehen', () => {
+  const max = 2000;
+  /** @type {(state: { minimized: boolean, travel: number }, tops: number[]) => { state: { minimized: boolean }, seen: boolean[] }} */
+  const swipe = (state, tops) => {
+    const seen = tops.slice(1).map((top, i) => {
+      state = nextNavMinimized(state, { top, max, delta: top - tops[i], gesture: true });
+      return state.minimized;
+    });
+    return { state, seen };
+  };
+  const atEnd = { minimized: false, travel: 0 };
+  assert.deepEqual(swipe(atEnd, [2000, 1950, 1900, 1930, 1960, 2000]).seen, [false, false, false, false, false]);
+  // Weiter oben wird wieder gelesen.
+  assert.equal(swipe(atEnd, [1000, 1040]).state.minimized, true);
+  // Die Grenze selbst, und eine schon kleine Kapsel bleibt bis zum Ende klein.
+  assert.equal(nextNavMinimized(atEnd, { top: max - 240, max, delta: 40, gesture: true }).minimized, true);
+  assert.equal(nextNavMinimized(atEnd, { top: max - 240 + 1, max, delta: 40, gesture: true }).minimized, false);
+  assert.equal(swipe({ minimized: true, travel: 60 }, [1700, 1800, 1900]).state.minimized, true);
+});
+
 // Review #2049: renderAppShell() baut die Shell bei Logout/Login neu, mit einer
 // NEUEN Kapsel. Der Router hielt den alten Minimierer (`!navMinimizer`), der an
 // der abgehaengten Kapsel hing - die neue minimierte nie. bindNavMinimize haengt

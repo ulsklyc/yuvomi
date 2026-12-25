@@ -48,10 +48,11 @@ const SERIES_RHYTHM_FIELDS = new Set([
  *
  * @param {object} body   der Body, den der Dialog gebaut hat
  * @param {object} entry  das Vorkommen, an dem der Dialog geoeffnet wurde
+ * @param {string} [shownSubcategory]  die Unterkategorie, die das Formular beim Oeffnen zeigte
  * @returns {object}
  */
-export function occurrenceSeriesBody(body: Record<string, any>, entry: BudgetEntry): Record<string, any> {
-  return changedSeriesBody(body, entry, { amount: Number(entry.amount), keepRhythm: false });
+export function occurrenceSeriesBody(body: Record<string, any>, entry: BudgetEntry, shownSubcategory = entry.subcategory ?? ''): Record<string, any> {
+  return changedSeriesBody(body, entry, { amount: Number(entry.amount), subcategory: shownSubcategory, keepRhythm: false });
 }
 
 /**
@@ -67,7 +68,10 @@ export function occurrenceSeriesBody(body: Record<string, any>, entry: BudgetEnt
  * hier geaendert hat - wie an einem Vorkommen.
  *
  * Verglichen wird mit dem, was das Formular zeigt: bei einer virtuellen Serie
- * ist das der Periodenbetrag, nicht der Monatsanteil in `amount`.
+ * ist das der Periodenbetrag, nicht der Monatsanteil in `amount`. Ebenso die
+ * Unterkategorie: hat die Kategorie genau eine, steht sie vorgewaehlt, auch wenn
+ * die Buchung keine traegt. Der Dialog reicht den Wert vom Oeffnen herein; beim
+ * Speichern neu berechnet, saehe eine eben im Dialog angelegte wie die Vorwahl aus.
  *
  * Das DATUM gehoert wie der Rhythmus hierher (#1545): die Serie hat einen
  * eigenen Starttag, und nur von der ersten Buchung aus laesst er sich
@@ -78,13 +82,14 @@ export function occurrenceSeriesBody(body: Record<string, any>, entry: BudgetEnt
  *
  * @param {object} body   der Body, den der Dialog gebaut hat
  * @param {object} entry  die erste Buchung der Serie
+ * @param {string} [shownSubcategory]  die Unterkategorie, die das Formular beim Oeffnen zeigte
  * @returns {object}
  */
-export function anchorSeriesBody(body: Record<string, any>, entry: BudgetEntry): Record<string, any> {
+export function anchorSeriesBody(body: Record<string, any>, entry: BudgetEntry, shownSubcategory = entry.subcategory ?? ''): Record<string, any> {
   const shown = entry.recurrence_virtual && entry.recurrence_full_amount != null
     ? entry.recurrence_full_amount
     : entry.amount;
-  const out = changedSeriesBody(body, entry, { amount: Number(shown), keepRhythm: true });
+  const out = changedSeriesBody(body, entry, { amount: Number(shown), subcategory: shownSubcategory, keepRhythm: true });
   if (body.date && body.date !== entry.date) out.start_date = body.date;
   return out;
 }
@@ -94,12 +99,12 @@ export function anchorSeriesBody(body: Record<string, any>, entry: BudgetEntry):
  * (sie gehoeren der einzelnen Buchung - den Starttag der Serie setzt
  * anchorSeriesBody() eigens), den Rhythmus nur mit `keepRhythm`.
  */
-function changedSeriesBody(body: Record<string, any>, entry: BudgetEntry, { amount, keepRhythm }: { amount: number; keepRhythm: boolean }): Record<string, any> {
+function changedSeriesBody(body: Record<string, any>, entry: BudgetEntry, { amount, subcategory, keepRhythm }: { amount: number; subcategory: string; keepRhythm: boolean }): Record<string, any> {
   const before: Record<string, any> = {
     title: entry.title ?? '',
     amount,
     category: entry.category ?? '',
-    subcategory: entry.subcategory ?? '',
+    subcategory,
     account_id: entry.account_id ?? null,
     visibility: entry.visibility,
     responsible_user_ids: (entry.responsible_users ?? []).map((u) => u.id),
@@ -118,6 +123,14 @@ function changedSeriesBody(body: Record<string, any>, entry: BudgetEntry, { amou
     if (key in before && same(key === 'amount' ? Number(value) : value, before[key])) continue;
     out[key] = value;
   }
+  // #3558: der Server prueft category/subcategory als Paar. Ein Vorkommen kann
+  // eine eigene Kategorie tragen ("Nur dieser Eintrag") - geht dann nur das
+  // geaenderte Feld mit, prueft der Server es gegen das andere Feld der
+  // SERIE, das der Nutzer im Formular nie gesehen hat. Sobald eines der
+  // beiden Felder geaendert ist, geht deshalb das jeweils andere mit, so wie
+  // das Formular es gerade zeigt.
+  if ('category' in out && !('subcategory' in out)) out.subcategory = body.subcategory;
+  if ('subcategory' in out && !('category' in out)) out.category = body.category;
   return out;
 }
 

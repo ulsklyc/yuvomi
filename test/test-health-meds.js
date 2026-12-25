@@ -671,6 +671,8 @@ test('R20: ein neues Medikament nimmt seinen Einnahmeplan im selben Dialog mit, 
   // Der Editor zeichnet per draw() (lit-html): die Attrappe nimmt den Baum und liest sein Markup.
   const host = {
     ownerDocument: litDocument,
+    dataset: {},
+    addEventListener() {},
     replaceChildren(/** @type {any[]} */ ...nodes) { editorHtml = nodesMarkup(nodes); },
     querySelector(sel) {
       if (sel === '#sched-time') return { value: '08:00' };
@@ -751,9 +753,15 @@ test('#2054: ein neues Medikament und sein Plan gehen in einem Request, ein Fehl
   const addButton = { disabled: false, addEventListener(type, fn) { listeners.schedAdd = fn; } };
   let time = '08:00';
   let draftRows = 0;
+  let scheduleMarkup = '';
   const host = {
     ownerDocument: litDocument,
-    replaceChildren(/** @type {any[]} */ ...nodes) { draftRows = (nodesMarkup(nodes).match(/data-sched-del="draft-/g) || []).length; },
+    dataset: {},
+    addEventListener() {},
+    replaceChildren(/** @type {any[]} */ ...nodes) {
+      scheduleMarkup = nodesMarkup(nodes);
+      draftRows = (scheduleMarkup.match(/data-sched-del="draft-/g) || []).length;
+    },
     querySelector(sel) {
       if (sel === '#sched-time') return { value: time };
       if (sel === '#sched-dose') return { value: '1' };
@@ -798,6 +806,11 @@ test('#2054: ein neues Medikament und sein Plan gehen in einem Request, ein Fehl
     // lokal, am Server steht davon nichts.
     calls.length = 0;
     assert.equal(deleteButtons.length, 2, 'Reichweite: beide Entwurfszeilen haben einen Loeschknopf');
+    // #1800: Loeschen steht je Zeile im Mehr-Knopf, mit dem Zeitfenster im Namen.
+    assert.doesNotMatch(scheduleMarkup, /row-action--danger/, 'kein dauerhaft sichtbarer Papierkorb');
+    assert.equal((scheduleMarkup.match(/row-action--more/g) || []).length, 2, 'ein Mehr-Knopf je Zeitfenster');
+    assert.match(scheduleMarkup, /aria-label="common\.moreActionsNamed\{&quot;name&quot;:&quot;08:00, health\.meds\.schedule\.daily&quot;\}"/);
+    assert.match(scheduleMarkup, /popover-menu__item--danger"\s+data-action="sched-del" data-sched-del="draft-0"/);
     await deleteButtons[0].click();
     assert.deepEqual(calls, [], 'kein Request beim Loeschen einer Entwurfszeile');
 

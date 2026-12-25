@@ -468,9 +468,9 @@ test('Einstellungen: Familie und Rechte', async () => {
   const user = { id: 1, display_name: MINSU, avatar_color: '#34C759' };
 
   assertShows(family.__test.avatarHtml(user), '민수', 'Familie');
-  assertShows(permissions.memberChipHtml(user), '민수', 'Rechte');
+  assertShows(markupOf(permissions.memberChip(user)), '민수', 'Rechte');
   assert.ok(SHOWS(family.__test.avatarHtml({}), '\\?'), 'Familie ohne Namen: ?');
-  assert.ok(SHOWS(permissions.memberChipHtml({ id: 2, display_name: '' }), '\\?'), 'Rechte ohne Namen: ?');
+  assert.ok(SHOWS(markupOf(permissions.memberChip({ id: 2, display_name: '' })), '\\?'), 'Rechte ohne Namen: ?');
 });
 
 test('Kalender: die Scheibe im Filterblatt', async () => {
@@ -705,7 +705,7 @@ test('mit Haushalt: JEDER Aufrufer zeigt fuer Linda LI und fuer Leo LE', async (
     Personenauswahl: (name) => ums.renderUserMultiSelect([person(name)], [], 'assignees', 'tasks.assignedTo'),
     'Siegel-Avatar': (name) => whoMark(person(name)),
     'Einstellungen Familie': (name) => family.__test.avatarHtml(person(name)),
-    'Einstellungen Rechte': (name) => permissions.memberChipHtml(person(name)),
+    'Einstellungen Rechte': (name) => markupOf(permissions.memberChip(person(name))),
     'Kalender Filterblatt': (name) => calendar.personFilterChipsHtml([person(name)]),
     'Dienstplan Spur': (name) => withState(schedule.scheduleState(), { users: [{ id: 5, display_name: name }] },
       () => schedule.overviewLaneHeader(5)),
