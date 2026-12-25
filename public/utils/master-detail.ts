@@ -15,7 +15,7 @@
  *     Adresse (`?open=`), Zurueck-Taste, Pfeiltasten, Enter/Esc, Leerzustand.
  *   - Der INHALT gehoert dem Modul: `renderDetail()` zeichnet das Detail in
  *     den Koerper der Spalte - am besten ueber `openDetailView({ pane })` aus
- *     components/detail-view.ts, dasselbe Markup wie im Popover und im Sheet.
+ *     components/detail-view/index.ts, dasselbe Markup wie im Popover und im Sheet.
  *
  * OB DIE SPALTE STEHT, ENTSCHEIDET DAS CSS, NICHT DIESE DATEI. `matchMedia`
  * kennt keine Container Queries, und eine zweite Schwelle hier liefe der im
@@ -37,7 +37,7 @@ import { emptyStateEl, mountLoadError } from '/utils/empty-state.ts';
 import { t } from '/i18n.js';
 import { swapContent } from '/utils/content-swap.ts';
 import { setBulkPill, clearBulkPill, setBulkPane } from '/utils/bulk-pill.ts';
-import { dockNextModal } from '/components/modal.js';
+import { dockNextModal } from '/components/modal/dock.ts';
 import { onceOverlaysClosed } from '/utils/overlay-history.ts';
 
 type DetailId = string | number | null | undefined;

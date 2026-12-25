@@ -1258,7 +1258,7 @@ test('Rasteransicht: eine Vorschau steht im Bild und nirgends im Speicher des Br
 // lit-html. Diese Probe haelt jedes Paar gleich - gegen das echte Original,
 // nicht gegen den Stub des Testladers.
 test('die Faltungen: fold-markup zeichnet dasselbe wie advancedSection und hintFoldHtml', async () => {
-  const { advancedSection } = await import('../public/components/modal.js');
+  const { advancedSection } = await import('../public/components/modal/advanced-section.ts');
   const { hintFoldHtml } = await import('../public/utils/hint-fold.ts');
   const { advancedSectionMarkup, hintFoldMarkup } = await import('../public/utils/fold-markup.ts');
   const { html } = await import('lit-html');

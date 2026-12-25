@@ -780,8 +780,8 @@ test('die Uebersicht stellt Bloecke an ihre Uhrzeit, eine Nachtschicht in zwei H
 test('die Uebersicht oeffnet mit der eigenen Spur, ausser es wurde gewaehlt', async () => {
   const cases = /** @type {Array<[Array<[string, string]>, string[], string]>} */ ([
     [[], ['1'], 'nie gewaehlt: die eigene Spur'],
-    [[['yuvomi:schedule:overview:people', '[2]']], ['2'], 'die gespeicherte Wahl gewinnt'],
-    [[['yuvomi:schedule:overview:people', '[]']], [], 'geleert bleibt leer'],
+    [[['yuvomi:schedule:overview:people:1', '[2]']], ['2'], 'die gespeicherte Wahl gewinnt'],
+    [[['yuvomi:schedule:overview:people:1', '[]']], [], 'geleert bleibt leer'],
   ]);
   for (const [local, lanes, label] of cases) {
     await withSchedule({ local, types: [shiftTypeRow()], path: '/schedule/overview', answers: { ...PLAN, '/schedule/household-members': { data: PEOPLE }, '/auth/users': { data: PEOPLE } } }, async (page) => {

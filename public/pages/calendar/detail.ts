@@ -6,7 +6,7 @@
 import { api } from '/api.js';
 import { recurrenceRow } from '/rrule-ui.ts';
 import { refocusAfterRender, beginModalOpen } from '/components/modal.js';
-import { openDetailView, visibilityRow, assignedRow } from '/components/detail-view.ts';
+import { openDetailView, visibilityRow, assignedRow } from '/components/detail-view/index.ts';
 import { t, formatTime } from '/i18n.js';
 import { esc, fmtLocation } from '/utils/html.ts';
 import { resolveEventColor } from '/shared/event-color.ts';
@@ -34,7 +34,7 @@ import type { CalendarReminder } from './reminders.ts';
 import type { CalendarEvent, CalendarViewer } from './state.ts';
 import { navigate } from '/shell/navigation.ts';
 
-/** One action of the detail sheet as openDetailView takes it (components/detail-view.ts). */
+/** One action of the detail sheet as openDetailView takes it (components/detail-view/index.ts). */
 type DetailAction = {
   id: string;
   label: string;
@@ -268,7 +268,7 @@ export function unbreakable(text: string) {
 }
 
 /**
- * Der Kopf der Termin-Leseansicht (components/detail-view.ts `detailHeadEl`):
+ * Der Kopf der Termin-Leseansicht (components/detail-view/index.ts `headMarkup`):
  * Farbpunkt des Kalenders, die Zeit in Worten, die Personen als Avatare. Ein
  * frei eingetragener Name ohne Konto (`assigned_name`) hat kein Bild und
  * bleibt deshalb eine Zeile (`renderEventDetail`).
@@ -556,7 +556,7 @@ export async function openEventDetail(ev: CalendarEventDetail, anchor: HTMLEleme
     ],
     actions,
     // Ohne `edit` baut die geteilte Ansicht keinen Bearbeiten-Knopf
-    // (components/detail-view.ts) - dasselbe Muster wie in der Aufgabenansicht.
+    // (components/detail-view/index.ts) - dasselbe Muster wie in der Aufgabenansicht.
     edit: locked ? undefined : {
       label: t('common.edit'),
       title: t('calendar.editEvent'),

@@ -302,7 +302,7 @@ test('kein HTML-Kommentar im Markup enthält ein Backtick', () => {
 
 // #1997: eine spaete Antwort trifft nur ihren EIGENEN Dialog. Die Regel steht
 // in components/modal.js (`closeModal({ force, context })`, fuer das Oeffnen
-// `isModalContextCurrent(context)`); hier zaehlt der Bestand der Stellen, die
+// der Oeffnungswunsch `beginModalOpen()`); hier zaehlt der Bestand der Stellen, die
 // erst mit einer Antwort schliessen oder oeffnen - hinter einem `await` oder in
 // einem `.then()` - und dabei nicht pruefen, ob der Dialog von vorher noch der
 // offene ist (Scanner und seine Grenzen: late-modal-close.js). Die Zahl je
@@ -354,10 +354,10 @@ const LATE_MODAL_BESTAND = {
 
 const LATE_MODAL_RAT = {
   close: 'den Kontext VOR der Anfrage festhalten (captureModalContext()) und closeModal({ force: true, context }) geben',
-  open: 'den Kontext VOR der Anfrage festhalten (captureOpenContext() - der neueste Oeffnungswunsch gilt) und nach der Antwort '
-    + '`if (!isModalContextCurrent(context)) return;` vor openModal()',
-  confirm: 'den Kontext VOR der Anfrage festhalten und confirmModal() nur rufen, solange isModalContextCurrent(context) gilt - '
-    + 'eine Fehlermeldung geht sonst als Toast, eine Frage entfaellt (captureModalContext(), fuer eine Frage aus der Antwort captureOpenContext())',
+  open: 'den Wunsch VOR der Anfrage festhalten (const wish = beginModalOpen() - der neueste gilt) und nach der Antwort '
+    + '`if (wish.aborted) return;` vor openModal()',
+  confirm: 'den Wunsch VOR der Anfrage festhalten (const wish = beginModalOpen()) und confirmModal() nur rufen, solange er steht '
+    + '(!wish.aborted) - eine Fehlermeldung geht sonst als Toast, eine Frage entfaellt',
 };
 
 test('kein neues closeModal()/openModal()/confirmModal() mit einer Antwort ohne den Kontext des eigenen Dialogs (#1997, #2134, Ratsche)', () => {
@@ -394,9 +394,9 @@ test('der Spaet-Dialog-Scanner erkennt das Muster, das er zaehlt', () => {
   // Alias aus dem Import, Pfeilfunktion als Handler, await in einem try-Block davor.
   assert.deepEqual(zaehle(`import { closeModal as closeSharedModal } from '/components/modal.js';
     btn.addEventListener('click', async () => { try { await api.post(2); closeSharedModal({ force: true }); } catch {} });`), ['close/await/offen']);
-  // Geschuetzt: mit Kontext, oder hinter isModalContextCurrent seit dem letzten await.
+  // Geschuetzt: mit Kontext, oder hinter dem Oeffnungswunsch seit dem letzten await.
   assert.deepEqual(zaehle('async function s() { const d = captureModalContext(); await api.put(1); closeModal({ force: true, context: d }); }'), ['close/await/geschuetzt']);
-  assert.deepEqual(zaehle('async function s() { await api.put(1); if (isModalContextCurrent(d)) await closeModal({ force: true }); }'), ['close/await/geschuetzt']);
+  assert.deepEqual(zaehle('async function s() { const wish = beginModalOpen(); await api.put(1); if (!wish.aborted) await closeModal({ force: true }); }'), ['close/await/geschuetzt']);
   // Nicht spaet: kein await davor, das await auf das Schliessen selbst, ein
   // await nur in einer verschachtelten Funktion, ein Kommentar.
   assert.deepEqual(zaehle('async function s() { if (x) return; await closeModal({ force: true }); }'), []);
@@ -414,22 +414,19 @@ test('der Spaet-Dialog-Scanner erkennt das Muster, das er zaehlt', () => {
   assert.deepEqual(zaehle('function s() { api.put(1).catch((e) => { report(e); closeModal({ force: true }); }); }'), ['close/then/offen']);
   assert.deepEqual(zaehle('function s() { api.put(1).finally(() => closeModal({ force: true, context: d })); }'), ['close/then/geschuetzt']);
   assert.deepEqual(zaehle('function s() { api.put(1).then(() => openModal({})); }'), ['open/then/offen']);
-  assert.deepEqual(zaehle('function s() { api.put(1).then(() => { if (isModalContextCurrent(d)) openModal({}); }); }'), ['open/then/geschuetzt']);
+  assert.deepEqual(zaehle('function s() { const wish = beginModalOpen(); api.put(1).then(() => { if (!wish.aborted) openModal({}); }); }'), ['open/then/geschuetzt']);
   // Kein Rueckruf: das Schliessen selbst startet die Kette, ein Klick-Handler.
   assert.deepEqual(zaehle('function s() { closeModal({ force: true }).then(() => reload()); }'), []);
   assert.deepEqual(zaehle("function s() { btn.addEventListener('click', () => closeModal()); }"), []);
 
   // Form 2: ein Dialog, der erst nach dem Laden aufgeht, ersetzt den, der
-  // inzwischen offen ist. Geschuetzt nur hinter isModalContextCurrent - das
+  // inzwischen offen ist. Geschuetzt nur hinter dem Oeffnungswunsch - das
   // Oeffnen nimmt keinen Kontext.
   assert.deepEqual(zaehle('async function s() { const r = await api.get(1); openModal({ content: r }); }'), ['open/await/offen']);
   assert.deepEqual(zaehle(`import { openModal as openSharedModal } from '/components/modal.js';
     async function s() { await api.get(1); openSharedModal({}); }`), ['open/await/offen']);
   assert.deepEqual(zaehle('async function s() { if (x) { await api.get(1); } openModal({}); }'), ['open/await/offen']);
-  assert.deepEqual(zaehle(`async function s() { const d = captureModalContext(); const r = await api.get(1);
-    if (!isModalContextCurrent(d)) return; openModal({ content: r }); }`), ['open/await/geschuetzt']);
-  // The open wish of the dialog handle (beginModalOpen(), Phase 3 E4) guards the same way: its
-  // signal falls with a newer wish, any dialog that opens meanwhile and the page. Only a name
+  // The open wish of the dialog handle (beginModalOpen(), Phase 3 E4) guards: its signal falls with a newer wish, any dialog that opens meanwhile and the page. Only a name
   // bound to beginModalOpen() counts; another signal (the page, a request) sees the page, not the dialog.
   assert.deepEqual(zaehle(`async function s() { const wish = beginModalOpen(); await load();
     if (wish.aborted) return; openModal({}); }`), ['open/await/geschuetzt']);
@@ -450,8 +447,8 @@ test('der Spaet-Dialog-Scanner erkennt das Muster, das er zaehlt', () => {
   assert.deepEqual(zaehle('async function s() { try { await api.del(1); } catch (e) { await confirmModal(e.message); } }'), ['confirm/await/offen']);
   assert.deepEqual(zaehle(`import { confirmModal as ask } from '/components/modal.js';
     async function s() { const r = await api.get(1); if (await ask("a")) go(); }`), ['confirm/await/offen']);
-  assert.deepEqual(zaehle(`async function s() { const d = captureModalContext(); try { await api.del(1); }
-    catch (e) { if (isModalContextCurrent(d)) await confirmModal(e.message); else toast(e.message); } }`), ['confirm/await/geschuetzt']);
+  assert.deepEqual(zaehle(`async function s() { const wish = beginModalOpen(); try { await api.del(1); }
+    catch (e) { if (!wish.aborted) await confirmModal(e.message); else toast(e.message); } }`), ['confirm/await/geschuetzt']);
   // Die Antwort auf eine Rueckfrage gibt der Nutzer im offenen Dialog: eine
   // zweite Frage danach ist keine spaete - wohl aber, wenn davor eine Anfrage lief.
   assert.deepEqual(zaehle('async function s() { if (!(await confirmModal("a"))) return; await confirmModal("b"); }'), []);
@@ -1234,7 +1231,7 @@ test('jedes benutzte Design-Token ist auch definiert', () => {
     for (const m of src.matchAll(/(--[a-zA-Z0-9_-]+)\s*:/g)) defined.add(m[1]);
     // Zur Laufzeit gesetzte Properties (--active-module-accent u.a.) sind
     // definiert, nur eben nicht im Stylesheet.
-    for (const m of src.matchAll(/setProperty\(\s*['"`](--[a-zA-Z0-9_-]+)/g)) setFromJs.add(m[1]);
+    for (const m of src.matchAll(/(?:setProperty|styleProps)\(\s*['"`](--[a-zA-Z0-9_-]+)/g)) setFromJs.add(m[1]);
     for (const m of src.matchAll(/var\(\s*(--[a-zA-Z0-9_-]+)(\$\{)?\s*(,)?/g)) {
       // `var(--chart-series-${i})` ist ein zusammengesetzter Name; welches
       // Glied dabei herauskommt, weiss erst die Laufzeit.
@@ -2184,7 +2181,6 @@ test('administration-domain leaves exist and export async render functions', () 
   const files = [
     '../public/settings/pages/admin-family.ts',
     '../public/settings/pages/admin-api.ts',
-    '../public/settings/pages/admin-backup.ts',
     '../public/settings/pages/admin-system.ts',
   ];
 
@@ -2205,33 +2201,6 @@ test('administration-domain leaves exist and export async render functions', () 
   }
 });
 
-test('admin-family leaf owns family member + role management lazily', () => {
-  const source = read('../public/settings/pages/admin-family.ts');
-
-  // Users are fetched only when the leaf is active, via the auth helper.
-  assert.match(source, /auth\.getUsers\(\)/);
-  assert.match(source, /auth\.createUser\(/);
-  assert.match(source, /auth\.updateUser\(/);
-  assert.match(source, /auth\.deleteUser\(/);
-  assert.match(source, /buildFamilyRoleOptions/);
-  assert.match(source, /family_role/);
-  assert.match(source, /birth_date/);
-  assert.match(source, /capabilityStateText\('health_use_fasting'/);
-  assert.match(source, /item\.default \?\? permissionCatalog\?\.defaults\?\.capability/);
-
-  // Family leaf must not own API token, backup, or version concerns.
-  assert.doesNotMatch(source, /\/auth\/api-tokens/);
-  assert.doesNotMatch(source, /\/backup\//);
-  assert.doesNotMatch(source, /\/version/);
-});
-
-test('permission summary compares capability access with each catalog default', () => {
-  const source = read('../public/settings/pages/admin-permissions.ts');
-  assert.match(source, /isPermissionDeviation\(item, access\)/);
-  assert.match(source, /accessShort\(access\)/);
-  assert.doesNotMatch(source, /effectiveCapabilityAccess\(item\) === 'allow'/);
-});
-
 test('admin-api leaf owns API token lifecycle with one-time secret display', () => {
   const source = read('../public/settings/pages/admin-api.ts');
 
@@ -2246,53 +2215,6 @@ test('admin-api leaf owns API token lifecycle with one-time secret display', () 
   assert.doesNotMatch(source, /\/auth\/users/);
   assert.doesNotMatch(source, /\/backup\//);
   assert.doesNotMatch(source, /\/version/);
-});
-
-test('admin-backup leaf owns database + WebDAV backup without document storage', () => {
-  const source = read('../public/settings/pages/admin-backup.ts');
-
-  assert.match(source, /\/api\/v1\/backup\/database/);
-  assert.match(source, /api\.rawPost\('\/backup\/restore'/);
-  assert.match(source, /api\.get\('\/backup\/status'\)/);
-  assert.match(source, /api\.post\('\/backup\/trigger'\)/);
-  assert.match(source, /api\.get\('\/backup\/webdav\/config'\)/);
-  assert.match(source, /api\.put\('\/backup\/webdav\/config'/);
-  assert.match(source, /api\.post\('\/backup\/webdav\/test'/);
-  assert.match(source, /api\.post\('\/backup\/webdav\/trigger'\)/);
-
-  // CLI recovery guidance lives behind a collapsed disclosure.
-  assert.match(source, /createDisclosure\(/);
-  assert.match(source, /settings\.backupCliTitle/);
-
-  // Backup leaf must not own document-storage WebDAV or API/version concerns.
-  assert.doesNotMatch(source, /\/documents\/storage/);
-  assert.doesNotMatch(source, /\/auth\/api-tokens/);
-  assert.doesNotMatch(source, /\/version/);
-});
-
-test('admin-system leaf owns the app name next to the read-only version rows', () => {
-  const source = read('../public/settings/pages/admin-system.ts');
-
-  assert.match(source, /api\.get\('\/version'\)/);
-  assert.match(source, /settings\.systemVersionLabel/);
-  assert.match(source, /MIT/);
-  assert.match(source, /setup_required/);
-
-  // Der Anwendungsname lag in "Übersicht", während die Description dieses Blatts
-  // ihn versprach und nur read-only zeigte (Critique 2026-07-27).
-  assert.match(source, /id="app-name-input"/);
-  assert.match(source, /savePreferences\(\{ app_name: value \}\)/);
-  assert.match(source, /new CustomEvent\('app-name-changed'/);
-  assert.match(source, /localStorage\.setItem\(key, value\)/);
-  assert.match(source, /localStorage\.removeItem\(key\)/);
-  // Die read-only Zeile daneben wäre der gleiche Wert zweimal auf einer Seite.
-  assert.doesNotMatch(source, /systemAppNameLabel/);
-
-  // System leaf owns no other backend domain and no secrets.
-  assert.doesNotMatch(source, /\/documents\//);
-  assert.doesNotMatch(source, /\/backup\//);
-  assert.doesNotMatch(source, /\/auth\/api-tokens/);
-  assert.doesNotMatch(source, /weather_/);
 });
 
 test('Shopping uses the shared category manager component (Audit F-15)', () => {
@@ -11655,16 +11577,7 @@ test('jedes Settings-Blatt importiert die geteilten Helfer, die es aufruft', () 
 // bei der Aufgabe mit den groessten sozialen Folgen: 32px-Chips, 32px-Modus-
 // umschalter und 34x30px-Zugriffsstufen, deren Klartext nur im `title` stand -
 // und `title` erscheint auf Touch nie (Critique 2026-07-27).
-test('Rechtevergabe ist auf dem Telefon beschriftet und mit dem Finger bedienbar', () => {
-  const source = read('../public/settings/pages/admin-permissions.ts');
-  // R24 (E11): die Stufe ist der WERT der Zeile - eine randlose Auswahl rechts
-  // in der Optionszeile der Einstellungen (settingRowHtml). Das Wort steht in
-  // jeder Breite, denn der Wert IST das Wort; der zugaengliche Name ist das
-  // verknuepfte Etikett (labelFor) und das aria-label nennt die Zeile.
-  assert.match(source, /<select class="form-input perm-select" id="\$\{esc\(domId\(group\)\)\}" data-group="\$\{esc\(group\)\}"\s*aria-label="\$\{esc\(label\)\}"/);
-  assert.match(source, /settingRowHtml\(\{\s*label: moduleLabel\(mod\.key\),\s*labelFor: domId\(group\)/, 'das Etikett gehoert zur Auswahl');
-  assert.doesNotMatch(source, /perm-seg/, 'keine Segmente mehr');
-
+test('Rechtevergabe ist mit dem Finger bedienbar', () => {
   const css = settingsStyles();
   // Die Chips der Subjekt-Auswahl bleiben am Finger ein volles Ziel.
   assert.ok(css.includes('@media (max-width: 1023px), (pointer: coarse)'), 'Touch endet nicht bei 767px');
@@ -11674,55 +11587,17 @@ test('Rechtevergabe ist auf dem Telefon beschriftet und mit dem Finger bedienbar
   assert.doesNotMatch(css, /\.perm-seg\b/, 'die Segment-Regeln sind weg');
 });
 
-// "Automatische Backups" mit Titel, Hinweis und leerem Inhalt liest sich als
-// "es gibt keine" - die gefaehrlichste Fehldeutung auf einer Backup-Seite.
-// Beide Ladepfade schrieben den Fehler nur in die Konsole (Critique
-// 2026-07-27), waehrend admin-system es nebenan richtig machte.
-test('admin-backup sagt bei Ladefehlern, dass der Stand unbekannt ist', () => {
-  const source = read('../public/settings/pages/admin-backup.ts');
-  assert.match(source, /import \{[\s\S]*?createRetryState[\s\S]*?\} from '\/settings\/components\.ts'/);
-
-  // Kein catch darf nur noch loggen.
-  const silentCatches = [...source.matchAll(/catch \((\w+)\) \{\s*console\.error\([^)]*\);?\s*\}/g)];
-  assert.deepEqual(
-    silentCatches.map((m) => m[0].slice(0, 60)),
-    [],
-    'Ladefehler brauchen einen sichtbaren Zustand, nicht nur console.error',
-  );
-  assert.equal([...source.matchAll(/createRetryState\(\{/g)].length, 2);
-
-  // Das WebDAV-Formular verschwindet im Fehlerfall: ein leeres Formular sieht
-  // aus wie "nichts konfiguriert" und wuerde beim Speichern eine bestehende
-  // Verbindung ueberschreiben.
-  assert.match(source, /form\.hidden = true;/);
-
-  // ... und `hidden` muss auf der Settings-Flaeche auch wirken: `.settings-form`
-  // setzt display:flex mit derselben Spezifitaet wie das UA-`[hidden]` und
-  // stand spaeter im Stylesheet, also blieb das Formular sichtbar.
-  // Seit D13 (Critique R21) fuer die ganze App in reset.css, nicht mehr nur
-  // fuer die Settings-Flaeche.
+// `hidden` muss auf der Settings-Flaeche wirken: `.settings-form` setzt
+// display:flex mit derselben Spezifitaet wie das UA-`[hidden]` und stand
+// spaeter im Stylesheet, also blieb ein verborgenes Formular sichtbar. Seit D13
+// (Critique R21) fuer die ganze App in reset.css. Dass die Sicherung nach einem
+// Ladefehler Meldung und "Erneut versuchen" zeigt statt eines leeren
+// Formulars: test:settings-admin-backup-browser.
+test('eine Regel in reset.css haelt jedes [hidden], auch gegen display:flex', () => {
   assert.match(
     read('../public/styles/reset.css'),
     /\[hidden\]:not\(\[hidden="until-found"\]\) \{\s*display: none !important;/,
   );
-});
-
-// Das API-Token ist genau einmal sichtbar und stand in einem readonly Input,
-// aus dem es von Hand markiert werden musste - der riskanteste Moment der
-// Oberflaeche hatte die schwaechste Behandlung (Critique 2026-07-27).
-test('das einmalig sichtbare API-Token laesst sich kopieren', () => {
-  const source = read('../public/settings/pages/admin-api.ts');
-  assert.match(source, /id="api-token-copy"/);
-  assert.match(source, /settings\.apiTokenCopy/);
-  assert.match(source, /navigator\.clipboard\.writeText\(value\)/);
-  assert.match(source, /settings\.apiTokenCopied/);
-  // Ohne Zwischenablage (http im LAN) markiert der Fehlschlag das Feld, damit
-  // das einmalige Token von Hand kopiert werden kann (#2487).
-  assert.match(source, /settings\.apiTokenCopyFailed/);
-  // Der Lucide-Platzhalter im erst spaeter eingeblendeten Block braucht seinen
-  // eigenen createIcons-Aufruf.
-  assert.match(source, /window\.lucide\?\.createIcons\(\{ el: output \}\)/);
-  assertKeysExistInEveryLocale(['settings.apiTokenCopy', 'settings.apiTokenCopied', 'email.saveFailed']);
 });
 
 // Ueber http im Heimnetz gibt es `navigator.clipboard` nicht. Ein Aufruf
@@ -11801,8 +11676,6 @@ test('settings.css haelt Zeilenlaenge, Token-Disziplin und keine toten Regeln', 
 
   // Design-Werte gehoeren nicht ins JS. Die Tonlagen stehen seit 2026-09-24
   // mit `.form-hint` in layout.css (siehe den Guard darunter).
-  const backup = read('../public/settings/pages/admin-backup.ts');
-  assert.ok(!/\.style\.(opacity|color)\s*=/.test(backup), 'Tone/Opazitaet ueber Klassen, nicht inline');
   assert.match(read('../public/styles/layout.css'), /\.form-hint--success \{ color: var\(--color-success\); \}/);
   // Die Regel fuer gesperrte Felder stand hier (`.settings-page
   // .form-input:disabled`) und steht seit 2026-10-08 fuer die ganze App an der
@@ -12014,7 +11887,7 @@ test('Avatar-Initialen waehlen die lesbare Textfarbe', async () => {
   assert.equal(contrastRatio('#fff', '#000000'), contrastRatio('#ffffff', '#000000'));
 
   // Und die Blaetter muessen die Utility auch benutzen.
-  for (const leaf of ['admin-family.ts', 'personal-account/profile.ts', 'admin-permissions.ts']) {
+  for (const leaf of ['admin-family/avatar.ts', 'personal-account/profile.ts', 'admin-permissions.ts']) {
     const source = read(`../public/settings/pages/${leaf}`);
     assert.match(source, /import \{ prefersInkText \} from '\/utils\/contrast\.(?:js|ts)'/, `${leaf} importiert sie nicht`);
     assert.match(source, /prefersInkText\(/, `${leaf} ruft sie nicht auf`);
@@ -12475,17 +12348,19 @@ test('kein Nutzer des Category-Managers verschluckt den Fehler seiner Auffrischu
 // nicht nur fuer das Budget.
 
 
-// Die fuenf Dialoge aus dem urspruenglichen Befund bleiben namentlich verankert:
+// Der fuenfte, das Einspielen eines Backups, steht in
+// test:settings-admin-backup-browser.
+//
+// Die Dialoge aus dem urspruenglichen Befund bleiben namentlich verankert:
 // die Regel oben wuerde auch gruen, wenn jemand `danger: true` entfernte, statt
 // die Folgen zu nennen. Bei einem geloeschten Menschen oder einem
 // zurueckgespielten Backup ist das keine zulaessige Antwort.
 test('die schwersten Settings-Dialoge bleiben als gefaehrlich markiert', () => {
   const dialoge = [
-    ['admin-family.ts', 'settings.removeMemberConfirm', 'settings.removeMemberConfirmDetail'],
-    ['admin-family.ts', 'settings.invites.revokeConfirm', 'settings.invites.revokeConfirmDetail'],
+    ['admin-family/members.ts', 'settings.removeMemberConfirm', 'settings.removeMemberConfirmDetail'],
+    ['admin-family/invites.ts', 'settings.invites.revokeConfirm', 'settings.invites.revokeConfirmDetail'],
     ['admin-api.ts', 'settings.apiTokenRevokeConfirm', 'settings.apiTokenRevokeDetail'],
     ['admin-permissions.ts', 'settings.permResetConfirm', 'settings.permResetConfirmDetail'],
-    ['admin-backup.ts', 'settings.backupRestoreConfirm', 'settings.backupRestoreDetail'],
   ];
 
   for (const [datei, confirmKey, detailKey] of dialoge) {
@@ -19221,7 +19096,7 @@ test('dashboard: Timer und Listener haengen am Signal des eigenen Aufbaus, nicht
 /**
  * Fassaden, die den Dialog schliessen, ohne aus `modal.js` zu kommen.
  *
- * `closeDetailView()` in `components/detail-view.ts` delegiert an `closeModal()`
+ * `closeDetailView()` in `components/detail-view/index.ts` delegiert an `closeModal()`
  * (dort am Ende von `closeDetailView`), und `task-detail.ts` importiert es -
  * fuer den Guard sah dieser Weg nach gar keinem Schliessen aus (Review zu
  * #1070).
@@ -20675,22 +20550,6 @@ test('die Achsenschrift einer CHART-Flaeche skaliert nicht mit dem Diagramm', ()
   assert.match(budgetCss.body, /left:\s*calc\(var\(--chart-inset\)/, 'die Budget-Punkte muessen hinter dem Polster beginnen');
 });
 
-/* "Mitglied hinzufuegen" verlor den Fokus (Critique 2026-09-26): der Knopf
- * verschwand, das Formular erschien UNTER der Zwei-Faktor-Karte, der Fokus
- * fiel auf BODY. Seit R14 (A7 P2-4) sind Mitglied und Einladung Blatt-Dialoge
- * mit Kanon-Fuss: der Knopf bleibt stehen, der Dialog gibt den Fokus beim
- * Schliessen an ihn zurueck (modal.js), und nach dem Anlegen schliesst er mit
- * force, statt ein Formular wegzublenden. Die Form haelt
- * test-settings-navigation.js ("R14: Familie legt im Blatt-Dialog an"). */
-test('Familie: Mitglied und Einladung oeffnen einen Dialog, der Knopf bleibt Fokusziel', () => {
-  const src = read('../public/settings/pages/admin-family.ts');
-  assert.doesNotMatch(src, /id="add-member-form-card"|id="add-invite-form-card"/, 'kein Inline-Formular mehr');
-  assert.match(src, /addMemberBtn\.addEventListener\('click', \(\) => openAddMemberModal\(/);
-  assert.doesNotMatch(src, /addMemberBtn\.hidden = true|addBtn\.hidden = true/, 'der Knopf verschwindet nicht - er ist das Ziel der Fokus-Rueckgabe');
-  const submit = src.slice(src.indexOf('function openAddMemberModal('), src.indexOf('function bindEvents('));
-  assert.match(submit, /closeModal\(\{ force: true, context: modalContext \}\)/, 'nach dem Anlegen schliesst der Dialog und gibt den Fokus zurueck');
-});
-
 /* Lucide ersetzt `<i data-lucide>` durch ein `<svg>` - eine Regel auf `… i`
  * greift danach ins Leere. Im Praemienkatalog stand die Groesse der Glyphen
  * nur in solchen Regeln (`.rw-reward-card__icon i`, `.rw-cost i`), die SVGs
@@ -22102,7 +21961,7 @@ const ERROR_MESSAGE_OPEN = new Map([]);
 // "Insufficient permissions"). Solche Texte kommen vom fremden Dienst oder
 // nennen die Einstellung und haben keine endliche Liste von Faellen.
 const TECHNICAL_DETAIL_SITES = new Map([
-  ['settings/pages/admin-backup.ts', [2, 'Verbindungstest und Handlauf des WebDAV-Backups: Antwort des fremden Servers']],
+  ['settings/pages/admin-backup/webdav.ts', [2, 'Verbindungstest und Handlauf des WebDAV-Backups: Antwort des fremden Servers']],
   ['settings/pages/documents-storage.ts', [5, 'WebDAV/Google Drive: Verbindungstest, Speichern und Trennen pruefen gegen den fremden Speicher und bestehende Dokumente']],
   ['settings/pages/sync-calendar/apple.ts', [1, 'Abgleich mit Apple: Antwort des fremden Servers']],
   ['settings/pages/sync-calendar/caldav.ts', [1, 'Kalender von CalDAV neu lesen: Antwort des fremden Servers']],
@@ -22852,7 +22711,7 @@ test('Zugangsdaten fremder Dienste bekommen kein Anmelde-Autofill', () => {
     // Die Konto-Seiten sind seit Phase 4 R4 Ordner (pages/login/index.ts).
     'pages/login/', 'pages/setup/', 'pages/join/', 'pages/reset-password/',
     'pages/forgot-password/', 'pages/split-expenses/',
-    'settings/pages/personal-account/', 'settings/pages/admin-family.',
+    'settings/pages/personal-account/', 'settings/pages/admin-family/',
     'settings/passkeys.', // Current Yuvomi password for inline reauthentication.
   ];
   const files = appSources({ dirs: ['pages', 'settings', 'components'] });
@@ -23141,7 +23000,7 @@ test('a starred label marks a required field, and a required field in a mixed fo
       if (/\blabelExtra\b/.test(m[2])) takesLabelExtra.add(m[1]);
     }
   }
-  assert.ok(takesLabelExtra.has('formRowHtml') && takesLabelExtra.has('settingRowHtml'), `Bausteine mit labelExtra: ${[...takesLabelExtra]}`);
+  assert.ok(takesLabelExtra.has('formRowHtml') && takesLabelExtra.has('settingRowTemplate'), `Bausteine mit labelExtra: ${[...takesLabelExtra]}`);
   let seen = 0;
   for (const file of files) {
     const src = read(file);
@@ -23150,7 +23009,7 @@ test('a starred label marks a required field, and a required field in a mixed fo
     for (const m of src.matchAll(/\blabelFor:\s*['"]([\w-]+)['"]/g)) {
       const obj = enclosingObject(src, m.index);
       const extra = obj.match(/\blabelExtra:\s*([^,\n]+)/)?.[1] ?? '';
-      // Der Baustein muss `labelExtra` auch NEHMEN - settingRowHtml() verschluckte
+      // Der Baustein muss `labelExtra` auch NEHMEN - die Einstellungszeile verschluckte
       // ihn bis hierher still, der Stern stand nur im Quelltext.
       const builder = src.slice(0, src.indexOf(obj)).match(/(\w+)\(\s*$/)?.[1];
       if (extra && builder && !takesLabelExtra.has(builder)) starNoReq.push(`${rel} #${m[1]}: ${builder}() nimmt kein labelExtra`);

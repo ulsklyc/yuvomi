@@ -334,6 +334,8 @@ export const ROWS = [
   })),
   { form: 'inline', file: 'server/routes/preferences.js', scoped: 'refused', key: 'POST /holidays/sync', method: 'POST',
     path: '/api/v1/preferences/holidays/sync', body: {}, expect: ADMIN_REQUIRED },
+  { form: 'requireAdmin', file: 'server/routes/preferences.js', key: 'POST /users/:id/reset-layout', method: 'POST',
+    path: (s) => `/api/v1/preferences/users/${s.ids.member}/reset-layout`, body: {}, expect: ADMIN_REQUIRED },
   // A done task whose payment visit is paid: reopening it is for an admin.
   { form: 'inline', file: 'server/routes/tasks/crud.ts', scoped: 'data rule: the task of a paid visit is a record of the module', key: 'PUT /:id', method: 'PUT',
     path: (s) => `/api/v1/tasks/${s.ids.settledTask}`, body: { status: 'open' }, expect: ADMIN_REQUIRED },

@@ -307,10 +307,18 @@ test('Kommentar loeschen: schon geloescht zaehlt als geloescht; alles andere ste
     let row;
     await mit({ delete: async () => { throw err; } }, async () => {
       row = detail.commentRowNode(comment, { onChanged: async () => { changed += 1; }, ctx: { currentUserId: ada, isAdmin: false } });
-      const [, del] = mitHandler(row, 'click');
-      assert.ok(del, 'kein Loeschen-Knopf');
-      globalThis.__undoStub = (o) => { opts = o; };
-      try { del.handlers.click(); } finally { delete globalThis.__undoStub; }
+      // #1800: Loeschen ist ein Eintrag im Mehr-Knopf, gehoert wird am Traeger.
+      const [aktionen] = mitHandler(row, 'click');
+      assert.ok(aktionen, 'kein Zeilenmenue');
+      assert.match(aktionen.innerHTML, /data-action="delete-comment"/, 'der Eintrag, auf den der Traeger hoert');
+      const eintrag = { closest: (/** @type {string} */ sel) => (sel === '[data-action="delete-comment"]' ? {} : null) };
+      // Stift und Mehr-Knopf liegen im selben Traeger: ihr Klick loescht nichts.
+      /** @type {any} */ (globalThis).__undoStub = () => assert.fail('ein Klick daneben loescht den Kommentar');
+      try {
+        aktionen.handlers.click({ target: { closest: () => null } });
+        globalThis.__undoStub = (o) => { opts = o; };
+        aktionen.handlers.click({ target: eintrag });
+      } finally { delete globalThis.__undoStub; }
       assert.ok(opts, 'kein Ruecknahme-Fenster');
       toasts.length = 0;
       try { await opts.commit({ keepalive: false }); } catch (e) { opts.restore(e); }

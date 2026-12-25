@@ -1385,9 +1385,8 @@ main#component-root
                     overflow-wrap: anywhere
                     hyphens: auto
                   span.health-area-row__status.list-row__meta
-                    display: block
+                    display: none
                     box-sizing: border-box
-                    min-height: auto
                     overflow-x: hidden
                     overflow-y: hidden
                     text-overflow: ellipsis
