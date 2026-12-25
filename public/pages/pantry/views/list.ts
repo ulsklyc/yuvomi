@@ -10,11 +10,11 @@ import { elementsOf, type Markup } from '/utils/lit-draw.ts';
 import { emptyStateEl as emptyStateComponentEl, searchEmptyEl } from '/utils/empty-state.ts';
 import { redrawList } from '/utils/list-motion.ts';
 import { locationLabel } from '/utils/pantry-locations.ts';
-import { pantryMod, state } from '../state.ts';
-import { withIntent } from '../format.ts';
-import { productStock, placeFilterId, visibleItems, flatItems, batchesByProduct, productSections, lowProducts } from '../products.ts';
+import { pantryMod, pendingProductDeletes, state } from '../state.ts';
+import { formatQuantity, withIntent } from '../format.ts';
+import { productStock, hasFilter, shownBatches, visibleItems, flatItems, batchesByProduct, productSections, lowProducts } from '../products.ts';
 import { readOnly, PANTRY_ROW, announce } from '../common.ts';
-import { renderFilters } from './filters.ts';
+import { renderFilters, selectFilter, statusChips } from './filters.ts';
 import { rowOptions, rowMarkup } from './row.ts';
 import { productMarkup } from './product.ts';
 import { renderBulkBar } from './bulk-bar.ts';
@@ -36,19 +36,25 @@ export function renderList({ motion = false }: { motion?: boolean } = {}): void 
 
 function drawList(list: HTMLElement) {
   list.removeAttribute('aria-busy');
-  // Die Chipreihe ist das erste Kind des Ports und ueberlebt den Neuaufbau.
+  list.classList.toggle('pantry-list--filtered', hasFilter());
   const chipRow = list.querySelector(':scope > #pantry-filters');
-  // Taking the row out and back in resets its scroll position, the one
-  // renderFilters() has just set to show the active chip. With a chip per place
-  // the active one often sits beyond the edge at 375px (#1448), so keep it.
   const chipScroll = chipRow?.scrollLeft ?? 0;
+  const focused = chipRow?.contains?.(document.activeElement) ? document.activeElement as HTMLElement : null;
+  const savedOpen = list.querySelector<HTMLDetailsElement>('.pantry-saved-products')?.open;
+  const hadStock = list.dataset.hasStock === 'true';
+  const batches = shownBatches();
+  const hasStock = batches.some((item) => Number(item.quantity) > 0);
+  list.dataset.hasStock = String(hasStock);
   list.replaceChildren(...(chipRow ? [chipRow] : []));
   if (chipRow && chipScroll) chipRow.scrollLeft = chipScroll;
+  focused?.focus({ preventScroll: true });
   renderBulkBar();
 
-  // A product outlives its last batch (#1448): with products left, the page is
-  // not empty, it shows them as out of stock.
-  if (!state.items.length && !state.products.length) {
+  const summary = pantryMod._container?.querySelector<HTMLElement>('.pantry-heading__summary');
+  const filtered = hasFilter() || Boolean(state.query);
+  if (!filtered && !batches.length && !state.products.some((p) => !pendingProductDeletes.has(p.id))) {
+    announce('');
+    if (summary) summary.hidden = true;
     list.appendChild(emptyStateEl());
     if (window.lucide) window.lucide.createIcons({ el: list });
     return;
@@ -56,15 +62,17 @@ function drawList(list: HTMLElement) {
 
   const items = state.filter === 'low' ? [] : visibleItems();
   // "Running low" lists products, as one flat group without a heading.
-  const sections: PantryListSection[] | null = state.filter === 'all'
+  const sections: PantryListSection[] | null = !hasFilter()
     ? productSections(items) as PantryListSection[]
     : (state.filter === 'low' ? [{ key: 'flat', label: null, products: lowProducts() as PantryProductEntry[] }] : null);
   const shown = sections ? sections.reduce((n, s) => n + s.products!.length, 0) : items.length;
-  // Filtern und Suchen ändern die Liste, ohne dass sich der Fokus bewegt -
-  // ohne Ansage bleibt die neue Trefferzahl für Screenreader unsichtbar.
-  if (state.filter !== 'all' || state.query) {
-    announce(t('pantry.resultCount', { count: shown }));
+  const resultCount = t('pantry.resultCount', { count: shown });
+  if (summary) {
+    summary.hidden = false;
+    summary.textContent = filtered ? resultCount
+      : `${t('pantry.products')}: ${formatQuantity(shown)} · ${t('pantry.locations')}: ${formatQuantity(state.locations.length)}`;
   }
+  announce(filtered ? resultCount : '');
 
   if (!shown) {
     // Dieselbe .empty-state-Grammatik wie der leere Vorrat: davor stand hier ein
@@ -75,15 +83,26 @@ function drawList(list: HTMLElement) {
     return;
   }
 
-  // Die Sammelaktions-Leiste hängt jetzt im Slot ÜBER dem Scroller
-  // (renderBulkBar oben), nicht mehr als erstes Kind der Liste - dort scrollte
-  // sie weg, obwohl sie die ganze gefilterte Liste betrifft.
-
   const groups: PantryListSection[] = sections ?? [{ key: 'flat', label: null, items: flatItems(items) }];
-  // The list stays the holder of the shared empty and error states and of the
-  // chip row, so lit owns no part of it: the groups come in as finished nodes,
-  // their icons drawn.
-  list.append(...elementsOf(html`${groups.map(groupMarkup)}`, list.ownerDocument));
+  const saved: PantryProductEntry[] = [];
+  if (!hasFilter()) {
+    for (const group of groups) {
+      saved.push(...group.products!.filter((product) => !product.batches.length));
+      group.products = group.products!.filter((product) => product.batches.length > 0);
+    }
+  }
+
+  const savedProducts = saved.length ? html`
+    <details class="pantry-saved-products" ?open=${Boolean(state.query) || (hadStock && !hasStock) || (savedOpen ?? !hasStock)}>
+      <summary>
+        <span>${t('pantry.badgeOut')} (${formatQuantity(saved.length)})</span>
+        <i data-lucide="chevron-down" class="icon-md pantry-saved-products__chevron" aria-hidden="true"></i>
+      </summary>
+      <ul class="row-carrier pantry-rows">${saved.map(productMarkup)}</ul>
+    </details>` : nothing;
+  list.append(...elementsOf(html`
+    ${groups.filter((group) => group.items || group.products?.length).map(groupMarkup)}
+    ${savedProducts}`, list.ownerDocument));
 
   wirePantrySwipe(list);
 }
@@ -112,26 +131,27 @@ function batchRows(items: PantryItem[]): Markup[] {
  * und der Nutzer suchte den Fehler beim Suchbegriff.
  */
 export function noResultsEl() {
-  // Der geteilte Leerzustand einer leeren Suche (R19): Begriff und Filter als
-  // Chips, EIN Knopf hebt beide auf.
-  const place = placeFilterId();
-  const placeName = state.locations.find((loc) => loc.id === place)?.name;
-  const filters = state.filter === 'all' ? []
-    : place != null ? [placeName ? locationLabel(placeName) : t('pantry.unlocated')]
-      : [t({ expired: 'pantry.filterExpired', soon: 'pantry.filterSoon', low: 'pantry.filterLow' }[state.filter]!)];
-  return searchEmptyEl({
-    query: state.query,
-    filters,
-    onReset: () => {
-      state.query = '';
-      state.filter = 'all';
-      // clear() versteckt zugleich den Leeren-Knopf des geteilten Suchfelds;
-      // ein blankes `value = ''` ließe ihn über dem leeren Feld stehen.
-      pantryMod._search?.clear();
-      renderFilters();
-      renderList();
-      pantryMod._search?.input.focus();
-    },
+  const place = state.locations.find((loc) => loc.id === state.locationId);
+  const placeName = state.locationId === 'none' ? t('pantry.unlocated') : place ? locationLabel(place.name) : '';
+  const status = statusChips[state.filter];
+  const filters = [status ? t(status.key) : '', placeName].filter(Boolean);
+  const onReset = () => {
+    state.query = '';
+    selectFilter('all');
+    pantryMod._search?.clear();
+    renderFilters();
+    renderList();
+    const all = pantryMod._container?.querySelector<HTMLElement>('#pantry-filters:not([hidden]) [data-filter="all"]');
+    (all ?? pantryMod._search?.input)?.focus();
+  };
+  if (state.query) return searchEmptyEl({ query: state.query, filters, onReset });
+  const title = { expired: 'pantry.filterEmptyExpired', soon: 'pantry.filterEmptySoon', low: 'pantry.filterEmptyLow' }[state.filter];
+  return emptyStateComponentEl({
+    icon: 'list-filter',
+    variant: 'no-results',
+    title: t(title ?? 'pantry.filterNoResults'),
+    description: placeName,
+    action: { label: t('pantry.showAll'), onClick: onReset },
   });
 }
 

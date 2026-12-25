@@ -21,7 +21,7 @@ import { pantryMod, pantryHooks, state, expandedProducts } from './state.ts';
 import { readOnly } from './common.ts';
 import { loadPantry } from './data.ts';
 import { replayParkedSteps } from './stock.ts';
-import { renderFilters } from './views/filters.ts';
+import { openLocationFilter, renderFilters, selectFilter } from './views/filters.ts';
 import { openItemModal } from './dialogs/item.ts';
 import { openLocationManager } from './dialogs/locations.ts';
 import { onListClick } from './events.ts';
@@ -36,14 +36,9 @@ export async function render(container: HTMLElement, { user }: { user?: { id?: u
   // this device does not get it. A retry after a load error keeps it.
   if (user !== undefined) pantryMod._userId = Number.isInteger(user?.id) ? Number(user!.id) : null;
   state.todayKey = todayKey();
-  // Frische Seite: die Chip-Leiste darf beim ersten Zeichnen wieder scrollen.
-  pantryMod._scrolledFilter = null;
   expandedProducts.clear();
-  // Deep-Link der Dashboard-Kachel „Läuft bald ab" (`?filter=expired|soon`).
-  // Trifft der Chip gerade nichts, setzt die Chip-Leiste ohnehin auf „Alle"
-  // zurück - ein veralteter Link endet nie in einer leeren Liste.
-  const linkedFilter = pantryFilterFromSearch(window.location.search);
-  if (linkedFilter) state.filter = linkedFilter;
+  state.filter = pantryFilterFromSearch(window.location.search) ?? 'all';
+  state.locationId = null;
 
   // Die Suche IST der Center-Slot (Re-Critique 2026-09-27, D4): Breite und
   // Stelle traegt page-search.css, wie in Dokumenten - kein Wrapper.
@@ -79,39 +74,9 @@ export async function render(container: HTMLElement, { user }: { user?: { id?: u
       }))}
     </div>`;
 
-  // Die Teile der Seite, in der Reihenfolge des Markups:
-  //
-  // Die Ueberschrift ist sr-only: die Küchen-Tab-Leiste benennt das Modul
-  // bereits sichtbar - dieselbe Kopf-Grammatik wie Mahlzeiten/Rezepte/Einkauf.
-  //
-  // #pantry-live: eine geteilte Live-Region für die ganze Seite statt einer je
-  // Zeile.
-  //
-  // Kanonischer Kopf, Gruppen-Variante (siehe .page-toolbar--in-group in
-  // layout.css): Suche im __center-Slot, Lagerort-Verwaltung im __actions-Slot -
-  // dieselbe Slot-Ordnung wie in den drei Geschwister-Tabs.
-  // Kein --narrow (Re-Critique 2026-09-27, D3): der Kuechenkopf gehoert der
-  // Kuechen-Leiste und endet an ihrer Kante wie in den drei Geschwister-Tabs -
-  // sonst sprang die angedockte Primaeraktion beim Tabwechsel zwischen
-  // Lesemass (x 865) und Leistenkante (x 1288). Test: test-meals.js (D3).
-  //
-  // DIE CHIPREIHE STEHT IM SCROLLPORT (Kopfregel mobil, Regel 3): als erstes
-  // Kind von #pantry-list scrollt sie mit der Liste weg, statt dauerhaft 60px
-  // ueber dem Port zu belegen (A8: fix bis y181). renderList() ersetzt nur,
-  // was HINTER ihr steht.
-  //
-  // Hier stand der Slot für die Sammelaktions-Leiste. Sie ist seit Etappe 5
-  // eine Pille in der unteren Shell-Zone (utils/bulk-pill.ts) und braucht in
-  // dieser Seite gar keinen Platz mehr - weder im Scroller, wo sie bis
-  // 2026-07-30 wegscrollte, noch darüber, wo sie eine Zeile kostete.
-  //
-  // KEINE SEITENSPALTE (R24, E2). Hier stand ab 60rem das Nebenpanel „Im
-  // Blick" mit dem, was bald ablaeuft - dieselben Artikel wie der Chip
-  // „Laeuft bald ab" mit seinem Zaehler und wie das Etikett an der Zeile, also
-  // dreimal dieselbe Aussage (Critique 2026-10-26, G3-Vorrat-P2-1). Die
-  // Chipreihe mit ihren Zaehlern IST die Kennzahl der Flaeche; die Liste steht
-  // auf dem Lesemass wie in jeder Breite.
-  const [page] = elementsOf(html`<div class="pantry-page app-page app-page--reading page-measure--narrow" data-composition="reading"><h1 class="sr-only">${t('nav.pantry')}</h1><div id="pantry-live" class="sr-only" role="status" aria-live="polite"></div><div class="page-toolbar page-toolbar--in-group">
+  // ZWEISPALTIG: category cards use both columns at wide widths. The filters
+  // and toolbar span the same full width as the grid.
+  const [page] = elementsOf(html`<div class="pantry-page app-page app-page--full" data-composition="full"><h1 class="sr-only">${t('nav.pantry')}</h1><p class="pantry-heading__summary" hidden></p><div id="pantry-live" class="sr-only" role="status" aria-live="polite"></div><div class="page-toolbar page-toolbar--in-group">
     ${foreign(search)}
     ${tools}</div><div class="pantry-body"><div class="list-scroller page-scrollport pantry-list" data-scroll-port="pantry" id="pantry-list" aria-busy="true"><div class="page-chip-row pantry-filters" id="pantry-filters" role="group" aria-label="${t('common.filters')}" hidden></div>${foreign(renderSkeletonList({ rows: 6, lines: 2 }))}</div></div><button class="page-fab" type="button" id="fab-new-pantry-item" aria-label="${t('pantry.addItem')}" data-dock-label="${t('newLabel.pantry')}"><i data-lucide="plus" aria-hidden="true"></i></button></div>`, container.ownerDocument);
   const toolbar = page.querySelector<HTMLElement>('.page-toolbar')!;
@@ -156,8 +121,12 @@ export async function render(container: HTMLElement, { user }: { user?: { id?: u
 
   filters.addEventListener('click', (e) => {
     const chip = (e.target as Element).closest<HTMLElement>('[data-filter]');
-    if (!chip) return;
-    state.filter = chip.dataset.filter!;
+    if ((e.target as Element).closest('[data-location-filter]')) {
+      openLocationFilter(renderList);
+      return;
+    }
+    if (!chip?.dataset.filter) return;
+    selectFilter(chip.dataset.filter);
     renderFilters();
     renderList();
   });

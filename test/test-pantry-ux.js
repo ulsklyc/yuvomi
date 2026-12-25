@@ -14,7 +14,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { litDocument, mountedMarkup, nodesMarkup } from './lit-markup.js';
+import { litDocument, mountedMarkup } from './lit-markup.js';
 import { sheet, token, elementOf, PHONE, DESKTOP } from './css-cascade.js';
 
 global.HTMLElement = class HTMLElement {};
@@ -98,6 +98,7 @@ function resetPantry() {
   __test.state.locations = [];
   __test.state.categories = [];
   __test.state.filter = 'all';
+  __test.state.locationId = null;
   __test.state.query = '';
   __test.setContainerForTest(null);
   __test.setQuantityDebounceMsForTest(null);
@@ -1005,7 +1006,8 @@ test('#1448: renderList zeichnet ohne Filter Produkte in Kategorie-Abschnitten, 
   __test.setContainerForTest({ querySelector: (sel) => (sel === '#pantry-list' ? list : null), querySelectorAll: () => [] });
   __test.renderList();
   const sections = list.children.filter((c) => hasClass(c, 'pantry-group'));
-  assert.equal(sections.length, 3, 'drei Kategorien');
+  assert.equal(sections.length, 2, 'only categories with batches');
+  assert.equal(byClass(list, 'pantry-saved-products').length, 1, 'saved products have their own section');
   const title = byClass(sections[0], 'list-group__title')[0];
   assert.equal(textOf(byClass(title, 'list-group__count')[0]), '2', 'die Zahl zaehlt Produkte, nicht Chargen');
   assert.equal(byClass(sections[0], 'pantry-product__toggle').length, 1, 'Milch als Produktzeile');
@@ -1382,53 +1384,30 @@ test('#2085: a step on a batch under an open product updates the product total a
   }
 });
 
-test('#2085: one chip per place that holds a batch, in the order of the places, single-select with the status chips', () => {
+test('location choices include empty and unlocated stock and follow the status filter', () => {
   groupedPantry();
   __test.state.locations = [...LOCS, { id: 4, name: 'Keller', icon: 'warehouse' }];
-  const chips = __test.placeChips(__test.state.items);
-  assert.deepEqual(chips.map((c) => [c.id, c.label, c.count]), [
-    ['place:1', 'Garage', 2], ['place:2', 'Dachboden', 1], ['place:3', 'Speisekammer', 2],
-  ], 'Keller holds nothing and gets no chip; the rest in the order of the places');
-  assert.equal(chips[0].icon, 'map-pin', 'a place without an icon gets the pin');
-
-  // The bar: the same filter-chip markup as the status chips, aria-pressed on each, one pressed.
-  const bar = litDocument.createElement('div');
-  __test.setContainerForTest({ querySelector: (sel) => (sel === '#pantry-filters' ? bar : null), querySelectorAll: () => [] });
-  __test.state.filter = 'place:3';
-  const { wasReset } = __test.renderFilters();
-  assert.equal(wasReset, false);
-  assert.equal(bar.hidden, false);
-  const buttons = bar.innerHTML.match(/<button[^>]*>/g);
-  const pressed = buttons.filter((b) => /aria-pressed="true"/.test(b));
-  assert.equal(pressed.length, 1, 'single-select: one chip pressed');
-  assert.match(pressed[0], /class="filter-chip filter-chip--sm filter-chip--active"\s+data-filter="place:3"/);
-  assert.ok(buttons.some((b) => /data-filter="expired" aria-pressed="false"/.test(b)), 'the status chips stay, unpressed');
-  assert.ok(buttons.every((b) => /class="filter-chip filter-chip--sm/.test(b)), 'every chip is a filter-chip');
-  assert.deepEqual(buttons.map((b) => b.match(/data-filter="([^"]+)"/)[1]),
-    ['all', 'expired', 'low', 'place:1', 'place:2', 'place:3'], 'status chips first, then the places');
-  assert.match(nodesMarkup([...bar.childNodes]), /<span>Speisekammer<\/span>\s*<span class="filter-chip__count">2<\/span>/);
-
-  // A place that loses its last batch drops its chip and the filter falls back to All.
-  __test.state.filter = 'place:2';
-  __test.state.items = __test.state.items.filter((i) => i.id !== 1);
-  assert.equal(__test.renderFilters().wasReset, true);
-  assert.equal(__test.state.filter, 'all');
-
-  // A household with a single place still sees its one place chip, as asked on #2085.
-  __test.state.items = __test.state.items.filter((i) => i.location_id === 1);
-  assert.deepEqual(__test.placeChips(__test.state.items).map((c) => [c.id, c.count]), [['place:1', 2]]);
-  // Counter-check: a batch without a place gives no chip.
-  __test.state.items = [batch(9, 12, { name: 'Butter' })];
-  assert.deepEqual(__test.placeChips(__test.state.items), []);
+  const idsAndCounts = () => __test.placeChips().map((c) => [c.id, c.count]);
+  assert.deepEqual(idsAndCounts(), [
+    ['place:1', 2], ['place:2', 1], ['place:3', 2], ['place:4', 0], ['place:none', 0],
+  ]);
+  __test.state.filter = 'expired';
+  assert.deepEqual(idsAndCounts(), [
+    ['place:1', 1], ['place:2', 0], ['place:3', 0], ['place:4', 0], ['place:none', 0],
+  ]);
+  __test.state.locationId = 4;
+  assert.equal(__test.placeChips().find((c) => c.selected)?.id, 'place:4');
+  assert.equal(__test.filterCounts().expired, 0);
+  assert.deepEqual(__test.visibleItems(), []);
 });
 
 test('A step keeps the meta line of a batch: the product total gets a separator only behind another part', () => {
-  for (const [filter, expires, line] of /** @type {const} */ ([
-    ['place:1', null, /^ · pantry\.productTotal/],
-    ['place:1', '2027-01-01', /^ · pantry\.bestBefore.* · pantry\.productTotal/],
+  for (const [locationId, expires, line] of /** @type {const} */ ([
+    [1, null, /^ · pantry\.productTotal/],
+    [1, '2027-01-01', /^ · pantry\.bestBefore.* · pantry\.productTotal/],
   ])) {
     groupedPantry();
-    __test.state.filter = filter;
+    __test.state.locationId = locationId;
     const milk = __test.state.items[1];
     milk.expires_on = expires;
     const el = __test.rowEl(milk, __test.rowOptions(milk));
@@ -1442,7 +1421,7 @@ test('A step keeps the meta line of a batch: the product total gets a separator 
     });
     try {
       __test.refreshProductTotals(milk, { speak: false });
-      assert.equal(textOf(where), before, `${filter}, best before ${expires}: nothing moved, so the line reads the same`);
+      assert.equal(textOf(where), before, `${locationId}, best before ${expires}: nothing moved, so the line reads the same`);
     } finally {
       __test.setContainerForTest(null);
     }
@@ -1451,7 +1430,7 @@ test('A step keeps the meta line of a batch: the product total gets a separator 
 
 test('#2085: a place chip lists the batches there, flat, by name, with the product total; the search narrows it', () => {
   groupedPantry();
-  __test.state.filter = 'place:1';
+  __test.state.locationId = 1;
   assert.deepEqual(__test.visibleItems().map((i) => i.id), [2, 5], 'Garage: one milk batch and the butter');
   assert.deepEqual(__test.flatItems(__test.visibleItems()).map((i) => i.id), [5, 2], 'by name: Butter before Milch');
 
@@ -1474,10 +1453,12 @@ test('#2085: a place chip lists the batches there, flat, by name, with the produ
   assert.deepEqual(__test.visibleItems().map((i) => i.id), [], 'passata is in the Speisekammer, not here');
   __test.state.query = '';
 
-  // Counter-check: the status chips are untouched by the place logic.
+  // Status and location filters apply together.
   __test.state.filter = 'expired';
   assert.deepEqual(__test.visibleItems().map((i) => i.id), [2]);
   __test.state.filter = 'all';
+  assert.equal(__test.visibleItems().length, 2);
+  __test.state.locationId = null;
   assert.equal(__test.visibleItems().length, 5);
 });
 
@@ -1490,7 +1471,7 @@ test('#2085: renderList keeps the scroll position of the chip row, so the active
   // As in a browser: taking the row out and putting it back resets its scroll.
   list.replaceChildren = (...kids) => { list.children = [...kids]; if (kids.includes(chipRow)) chipRow.scrollLeft = 0; };
   __test.setContainerForTest({ querySelector: (sel) => (sel === '#pantry-list' ? list : null), querySelectorAll: () => [] });
-  __test.state.filter = 'place:2';
+  __test.state.locationId = 2;
   __test.renderList();
   assert.equal(list.children[0], chipRow);
   assert.equal(chipRow.scrollLeft, 558, 'where renderFilters() scrolled the active chip to');
@@ -1740,7 +1721,7 @@ test('#2118: a flat list builds the product stock once per render, not once per 
     list.querySelector = () => null;
     list.replaceChildren = (...kids) => { list.children = [...kids]; };
     __test.setContainerForTest({ querySelector: (sel) => (sel === '#pantry-list' ? list : null), querySelectorAll: () => [] });
-    __test.state.filter = 'place:1';
+    __test.state.locationId = 1;
     let calls = 0;
     __test.state.items = new Proxy(items, {
       get(target, key, receiver) {

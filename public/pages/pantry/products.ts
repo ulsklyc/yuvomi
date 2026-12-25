@@ -15,35 +15,34 @@ import type { PantryItem, PantryProduct, PantryBadge, PantryProductEntry, Pantry
  * The stock of every product as the rows show it: with the intent of a step
  * still in its debounce window, and without a batch in its undo window.
  */
-export function productStock(): Map<string, PantryStock> {
-  const shown = state.items.filter((i) => !pendingDeletes.has(i.id)).map(withIntent);
-  return pantryProductStock(shown, state.products) as Map<string, PantryStock>;
+export function productStock() {
+  return pantryProductStock(shownBatches(), state.products);
 }
 
 // --------------------------------------------------------
 // Auswahl / Gruppierung
 // --------------------------------------------------------
 
-/** The storage location of a place chip ("place:3"), or null for the other filters. */
-export function placeFilterId(filter: string | null = state.filter): number | null {
-  const match = /^place:(\d+)$/.exec(String(filter ?? ''));
-  return match ? Number(match[1]) : null;
+export function shownBatches(): PantryItem[] {
+  return state.items.filter((item) => !pendingDeletes.has(item.id)).map(withIntent);
+}
+
+export function hasFilter(): boolean {
+  return state.filter !== 'all' || state.locationId != null;
+}
+
+export function matchesPlace(item: PantryItem): boolean {
+  return state.locationId == null || item.location_id === (state.locationId === 'none' ? null : state.locationId);
 }
 
 export function visibleItems(): PantryItem[] {
   const q = state.query.toLowerCase();
-  const place = placeFilterId();
-  // Gefiltert wird nach dem, was die Zeile ZEIGT - sonst faellt ein Artikel aus
-  // „Fast leer", waehrend die Zeile ihn noch dort zeigt.
   const stock = state.filter === 'low' ? productStock() : null;
-  return state.items.map(withIntent).filter((item) => {
-    // A place chip (#1448) asks "what is in the freezer?": the batches there.
-    if (place != null ? item.location_id !== place : !matchesPantryFilter(item, state.filter, state.todayKey, stock as any)) return false;
-    if (!q) return true;
-    return item.name?.toLowerCase().includes(q)
+  return shownBatches().filter((item) => matchesPlace(item)
+    && matchesPantryFilter(item, state.filter, state.todayKey, stock)
+    && (!q || item.name?.toLowerCase().includes(q)
       || item.notes?.toLowerCase().includes(q)
-      || (item.location_name && locationLabel(item.location_name).toLowerCase().includes(q));
-  });
+      || (item.location_name && locationLabel(item.location_name).toLowerCase().includes(q))));
 }
 
 /**
@@ -54,7 +53,7 @@ export function visibleItems(): PantryItem[] {
  */
 export function flatItems(items: PantryItem[]): PantryItem[] {
   const flat = [...items];
-  if (placeFilterId() != null) {
+  if (state.filter === 'all' && state.locationId != null) {
     // A place lists its batches like the page lists products: by name, then
     // best-before (none last), then id.
     flat.sort((a, b) => String(a.name ?? '').localeCompare(String(b.name ?? ''), undefined, { sensitivity: 'base' })
@@ -77,10 +76,10 @@ export function productKeyOf(item: PantryItem): string {
 /** Every batch of the household per product, as the rows show them (with intent). */
 export function batchesByProduct(): Map<string, PantryItem[]> {
   const byProduct = new Map<string, PantryItem[]>();
-  for (const item of state.items) {
+  for (const item of shownBatches()) {
     const key = productKeyOf(item);
     if (!byProduct.has(key)) byProduct.set(key, []);
-    byProduct.get(key)!.push(withIntent(item));
+    byProduct.get(key)!.push(item);
   }
   return byProduct;
 }
@@ -174,11 +173,7 @@ export function productSections(matching: PantryItem[]): PantryProductSection[] 
  * empty product). The search narrows it like the unfiltered list.
  */
 export function lowProducts(): PantryProductEntry[] {
-  const q = state.query.toLowerCase();
-  const matching = state.items.map(withIntent).filter((item) => !q
-    || item.name?.toLowerCase().includes(q)
-    || item.notes?.toLowerCase().includes(q)
-    || (item.location_name && locationLabel(item.location_name).toLowerCase().includes(q)));
+  const matching = visibleItems();
   const nameOrder = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: 'base' });
   // A low product has a minimum above 0 (out wins at 0), so the share is defined.
   const share = (p: PantryProductEntry) => (p.stock.out ? 0 : p.stock.total / Number(p.stock.min));
@@ -202,7 +197,7 @@ function productEntries(matching: PantryItem[]): PantryProductEntry[] {
   const keys = new Set(matching.map(productKeyOf));
   for (const p of state.products) {
     if (pendingProductDeletes.has(p.id)) continue;
-    if (!byProduct.has(`p${p.id}`) && (!q || p.name?.toLowerCase().includes(q))) keys.add(`p${p.id}`);
+    if (state.locationId == null && !byProduct.has(`p${p.id}`) && (!q || p.name?.toLowerCase().includes(q))) keys.add(`p${p.id}`);
   }
 
   const placeOrder = new Map<number, number>(state.locations.map((loc, idx): [number, number] => [loc.id, idx]));

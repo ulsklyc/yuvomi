@@ -18341,25 +18341,15 @@ function page016Consumers() {
  *
  * DER KUECHENKOPF ENDET BEWUSST AN DER KUECHEN-LEISTE (Re-Critique 2026-09-27,
  * D3): `page-toolbar--in-group` gehoert der Leiste darueber, und die
- * angedockte Primaeraktion springt beim Tabwechsel nicht. Rezepte und Vorrat
- * tragen darunter ihre Zeilen (`.row-carrier`) im Lesemass. Der Leser sah das
- * erst, als die Seiten die Klasse als Markup schrieben (je PR 2c, vorher
- * `className`). Eine weitere Seite kommt erst hinzu, wenn der Leser sie rot
- * misst - nicht vorab.
+ * angedockte Primaeraktion springt beim Tabwechsel nicht. Rezepte tragen
+ * darunter ihre Zeilen (`.row-carrier`) im Lesemass.
  */
 const PAGE016_EXCEPTIONS = [
   {
     header: 'page-toolbar--in-group',
-    pages: ['recipes.js', 'pantry.js'],
+    pages: ['recipes.js'],
     consumers: ['row-carrier'],
     why: 'D3: der Kuechenkopf endet an der Kuechen-Leiste',
-  },
-  // Die Gruppe um dieselben Zeilen (Gruppenkopf + `.row-carrier`) traegt dasselbe Lesemass; Rezepte haben keine.
-  {
-    header: 'page-toolbar--in-group',
-    pages: ['pantry.js'],
-    consumers: ['list-group'],
-    why: 'D3: wie oben, die Produktgruppe des Vorrats',
   },
 ];
 
@@ -18431,18 +18421,16 @@ test('PAGE-016: a page whose header runs full width puts nothing on the measure'
     'PAGE-016: no measured page with a full-width header left - drop this guard or its scope changed');
 });
 
-test('PAGE-016: die Ausnahme des Kuechenkopfs stellt am Vorrat nur Gruppe und Zeilen frei (Gegenprobe)', () => {
+test('PAGE-016: pantry uses the full width under its kitchen header', () => {
   const consumers = page016Consumers();
   const pantry = read('../public/pages/pantry.js');
-  const caps = (/** @type {string[]} */ hits) => hits.map((h) => h.match(/caps \.([\w-]+) /)?.[1]).sort();
-  // Ohne die Ausnahmen rot, genau an Gruppe und Zeilen; mit ihnen gruen.
-  assert.deepEqual(caps(page016Findings('pantry.js', pantry, consumers, []).hits), ['list-group', 'row-carrier']);
-  assert.deepEqual(page016Findings('pantry.js', pantry, consumers).hits, []);
-  // Sie haengen an der Seite, am Konsumenten und am Kuechenkopf, nicht am Muster.
-  assert.deepEqual(caps(page016Findings('notes.js', pantry, consumers).hits), ['list-group', 'row-carrier']);
-  assert.deepEqual(caps(page016Findings('recipes.js', pantry, consumers).hits), ['list-group'], 'Rezepte tragen keine Gruppe');
-  assert.deepEqual(caps(page016Findings('pantry.js', `${pantry}\nconst x = '<div class="list-rows"></div>';`, consumers).hits), ['list-rows']);
-  assert.deepEqual(caps(page016Findings('pantry.js', pantry.replaceAll('page-toolbar--in-group', 'page-toolbar--x'), consumers).hits), ['list-group', 'row-carrier']);
+  assert.match(pantry, /data-composition="full"/);
+  assert.deepEqual(page016Findings('pantry.js', pantry, consumers), { measured: false, hits: [] });
+
+  const measured = pantry.replace('app-page--full', 'app-page--reading').replace('data-composition="full"', 'data-composition="reading"');
+  const findings = page016Findings('pantry.js', measured, consumers);
+  assert.equal(findings.measured, true);
+  assert.deepEqual(findings.hits.map((hit) => hit.match(/caps \.([\w-]+) /)?.[1]).sort(), ['list-group', 'row-carrier']);
 });
 
 test('PAGE-016: die Ausnahme des Kuechenkopfs gilt nur fuer ihre Seiten und ihren Konsumenten (Gegenprobe)', () => {
