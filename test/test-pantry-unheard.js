@@ -8,7 +8,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  G, storage, OUTBOX, parked, P, BUTTER_ID, until, drain, gate, stubServer, takePanel, stage, cleanup, butter, quiet, documentListeners,
+  G, storage, OUTBOX, parked, P, BUTTER_ID, until, drain, gate, stubServer, takePanel, stage, cleanup, butter, take, quiet, documentListeners,
 } from './pantry-take-harness.js';
 import { leavePantry, fire, parkBehindUndo, PARKED_BEHIND_UNDO, nextLoad, sentBeforePagehide, DROPPED, sentOf } from './pantry-parked-harness.js';
 
@@ -512,6 +512,190 @@ test('#3722: the session ended while a replay was on its way and the rate limit 
     await drain();
     assert.deepEqual(parked(), []);
   } finally {
+    cleanup();
+  }
+});
+
+/** Opens the take dialog for `amount`; the function returned sends it, each time with the dialog's key. */
+function takeDialog(/** @type {any} */ page, /** @type {string} */ amount) {
+  const { panel, on } = takePanel({ '#pantry-take-amount': amount });
+  P.openTakeModal(butter());
+  page.opened.at(-1).onSave(panel);
+  return () => on['#pantry-take-form submit']({ preventDefault() {} });
+}
+
+/** The messages but the receipts of the take and the undo. */
+const told = (/** @type {any} */ page) => msgs(page).filter((/** @type {string} */ m) => /StepDropped/.test(m));
+
+for (const [name, opts] of /** @type {Array<[string, { lose?: boolean, unknown?: boolean }]>} */ ([
+  ['while the list is read', {}],
+  ['and its receipt is lost', { lose: true }],
+  ['on a stock nobody knows', { unknown: true }],
+  ['on a stock nobody knows, and its receipt is lost', { unknown: true, lose: true }],
+])) {
+  test(`#3722: a take leaves just the amount of a step that was refused, ${name}: the step is still told`, async () => {
+    try {
+      const { page, server, transit } = await sentOnPagehideEvent();
+      server.refuse.patch = 500;
+      server.offline = opts.unknown === true;
+      transit.release();
+      await until(() => unheard().length === 1, 'the step to fall unseen');
+      await until(quiet(server), 'the list to be read');
+      await drain();
+      page.toasts.length = 0;
+      const read = gate();
+      if (!opts.unknown) server.hold.get = read;
+      fire('pageshow');
+      await drain();
+      server.offline = false;
+      server.lose.take = opts.lose === true;
+      takeDialog(page, '100')();
+      await until(() => page.toasts.length > 0, 'the take to answer');
+      assert.equal(server.quantity, 150, 'the amount the step had sent');
+      assert.equal(server.version, 2, 'one version on, too');
+      read.release();
+      fire('online');
+      await until(() => told(page).length > 0, 'the step to be told');
+      await drain();
+      assert.deepEqual(told(page), [DROPPED]);
+      assert.deepEqual(parked(), []);
+    } finally {
+      fire('pageshow');
+      cleanup();
+    }
+  });
+}
+
+test('#3722: an undo leaves just the amount of a step that was refused: the step is still told', async () => {
+  try {
+    const page = stage(250);
+    const server = stubServer(250);
+    P.setUserForTest(4);
+    const undo = await take(page, '100');
+    const transit = gate();
+    server.hold.patch = transit;
+    P.setQuantityDebounceMsForTest(200);
+    P.adjustQuantity(butter(), 1, page.row);
+    fire('pagehide');
+    await until(() => server.open === 1, 'the step to be sent');
+    assert.deepEqual(sentOf(), [[250, 2]]);
+    server.refuse.patch = 500;
+    transit.release();
+    await until(() => unheard().length === 1, 'the step to fall unseen');
+    await until(quiet(server), 'the list to be read');
+    await drain();
+    page.toasts.length = 0;
+    const read = gate();
+    server.hold.get = read;
+    fire('pageshow');
+    await undo();
+    assert.deepEqual([server.quantity, server.version], [250, 3]);
+    read.release();
+    await until(() => told(page).length > 0, 'the step to be told');
+    await drain();
+    assert.deepEqual(told(page), [DROPPED]);
+    assert.deepEqual(parked(), []);
+  } finally {
+    fire('pageshow');
+    cleanup();
+  }
+});
+
+test('#3722: a take sent again is booked only now, and leaves the amount of a step refused in between: told', async () => {
+  try {
+    const page = stage(250);
+    const server = stubServer(250);
+    P.setUserForTest(4);
+    const send = takeDialog(page, '100');
+    server.refuse.take = 500;
+    send();
+    await until(() => page.toasts.length === 1, 'the take to stay open');
+    await until(quiet(server), 'the list to be read');
+    await drain();
+    const transit = gate();
+    server.hold.patch = transit;
+    P.setQuantityDebounceMsForTest(200);
+    P.adjustQuantity(butter(), -1, page.row);
+    fire('pagehide');
+    await until(() => server.open === 1, 'the step to be sent');
+    server.refuse.patch = 500;
+    server.offline = true;
+    transit.release();
+    await until(() => unheard().length === 1, 'the step to fall unseen');
+    await drain();
+    fire('pageshow');
+    await drain();
+    page.toasts.length = 0;
+    server.offline = false;
+    send();
+    await until(() => page.toasts.length > 0, 'the take to answer');
+    fire('online');
+    await until(() => told(page).length > 0, 'the step to be told');
+    await drain();
+    assert.deepEqual([server.quantity, server.version], [150, 2]);
+    assert.deepEqual(told(page), [DROPPED]);
+    assert.deepEqual(parked(), []);
+  } finally {
+    fire('pageshow');
+    cleanup();
+  }
+});
+
+for (const [unknown, lose] of [[false, false], [true, false], [false, true]]) {
+  test(`#3722: a step that landed is not told after a take, the stock ${unknown ? 'unknown' : 'read'} before it${lose ? ', the receipt lost' : ''}`, async () => {
+    try {
+      const { page, server, transit } = await sentOnPagehideEvent();
+      server.lose.patch = true;
+      server.offline = unknown;
+      transit.release();
+      await until(() => unheard().length === 1, 'the step to fall unseen');
+      await until(quiet(server), 'the list to be read');
+      await drain();
+      page.toasts.length = 0;
+      const read = gate();
+      if (!unknown) server.hold.get = read;
+      fire('pageshow');
+      await drain();
+      server.offline = false;
+      server.lose.take = lose;
+      takeDialog(page, '30')();
+      await until(() => server.quantity === 120, 'the take to be booked');
+      read.release();
+      fire('online');
+      await until(() => parked().length === 0, 'the notice to go');
+      await drain();
+      assert.deepEqual(told(page), []);
+    } finally {
+      fire('pageshow');
+      cleanup();
+    }
+  });
+}
+
+test('#3722: another device brought the stock to the amount of a refused step: the receipt of a take tells them apart by the version', async () => {
+  try {
+    const { page, server, transit } = await sentOnPagehideEvent();
+    server.refuse.patch = 500;
+    server.offline = true;
+    transit.release();
+    await until(() => unheard().length === 1, 'the step to fall unseen');
+    await until(quiet(server), 'the list to be asked for');
+    await drain();
+    page.toasts.length = 0;
+    fire('pageshow');
+    await drain();
+    server.offline = false;
+    server.quantity = 150;
+    server.version = 5;
+    takeDialog(page, '30')();
+    await until(() => page.toasts.length > 0, 'the take to answer');
+    fire('online');
+    await until(() => told(page).length > 0, 'the step to be told');
+    await drain();
+    assert.deepEqual(told(page), [DROPPED]);
+    assert.deepEqual(parked(), []);
+  } finally {
+    fire('pageshow');
     cleanup();
   }
 });

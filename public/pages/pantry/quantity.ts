@@ -14,11 +14,11 @@ import { loadPantry } from './data.ts';
 import { renderFilters } from './views/filters.ts';
 import { refreshRowQuantity } from './views/product.ts';
 import {
-  settleUnknownStock, markStockUnknown, stockOutcomeOpen, writeErrorSentence, stepFalls, stepsHeard, tellStepFell, tellUnheard,
+  settleUnknownStock, markStockUnknown, stockOutcomeOpen, writeErrorSentence, stepFalls, stepsHeard, tellStepFell, tellUnheard, decideFallenOnStock,
   versionOf, isVersionConflict, versionConflictData, applyConflictBatch,
 } from './stock.ts';
 import { queueWrite, runningWrite, writesBehind, sendAlongside, writeTimedOut, pageInView, watchVisibility, type PantryRunningWrite } from './write-queue.ts';
-import { parkStep, unparkStep, decideFallen, stepKey, type PantryStepKey } from './outbox.ts';
+import { parkStep, unparkStep, stepKey, type PantryStepKey } from './outbox.ts';
 import type { PantryIntent, PantryItem, PantryOpenStep } from './types.ts';
 
 /** Whether a 409 conflict payload matches `(quantity, version)`. */
@@ -241,8 +241,7 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
       // a pagehide (outbox.ts) is void, this write decides. Not before: a page
       // that dies in a return above, or while it reads, keeps the entry.
       unparkStep(key);
-      const known = state.items.find((i) => i.id === item.id);
-      if (known) decideFallen(item.id, known.quantity, known.version ?? null);
+      decideFallenOnStock(item.id);
       if (own.keepalive) notice.park(sending, expectedVersion);
       // keepalive once the page is going (flush): the request has to outlive
       // the document, the browser would end it with the page otherwise.

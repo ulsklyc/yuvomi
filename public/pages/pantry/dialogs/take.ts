@@ -16,8 +16,8 @@ import { randomIdempotencyKey, doseOutcomeUnknown as outcomeUnknown } from '/uti
 import { MAX_PANTRY_QUANTITY, normalizePantryQuantity } from '/shared/pantry-units.ts';
 import { quantityOf, withIntent, formatQuantity, quantityText } from '../format.ts';
 import { readOnly, stateItem } from '../common.ts';
-import { applyServerQuantity, reloadList, stockOutcomeOpen, markStockUnknown, writeErrorSentence, stepsHeard } from '../stock.ts';
-import { queueWrite, writeTimedOut } from '../write-queue.ts';
+import { applyServerQuantity, reloadList, stockOutcomeOpen, markStockUnknown, writeErrorSentence, stepsHeard, queueBooking } from '../stock.ts';
+import { writeTimedOut } from '../write-queue.ts';
 import type { PantryItem } from '../types.ts';
 
 // --------------------------------------------------------
@@ -216,7 +216,7 @@ export async function submitTake(panel: HTMLElement, item: PantryItem, attempt: 
     // counted from is unknown again. `taken` in it still holds; the quantity
     // is read from the server instead (#3307).
     const mayBeReplay = attempt.openKey === attempt.key;
-    const res = await queueWrite(item.id, async (signal) => {
+    const res = await queueBooking(item.id, { kind: 'take', amount }, async (signal) => {
       try {
         const answer = await api.post(`/pantry/${item.id}/take`, { amount }, { headers: { 'Idempotency-Key': attempt.key }, signal });
         if (signal.aborted) return answer;
@@ -238,7 +238,7 @@ export async function submitTake(panel: HTMLElement, item: PantryItem, attempt: 
         if (!signal.aborted && stockOutcomeOpen(err)) stepFell = markStockUnknown(item.id);
         throw err;
       }
-    }, { kind: 'take', amount });
+    });
     dialog?.close({ force: true });
     const taken = normalizePantryQuantity(res.taken, { fallback: 0 });
     const what = quantityText({ quantity: taken, unit: item.unit });
@@ -261,7 +261,7 @@ export async function submitTake(panel: HTMLElement, item: PantryItem, attempt: 
         : t('pantry.taken', { name: item.name, quantity: what })),
       // Behind a step's write pressed before it, and before one pressed while
       // it runs (#3307): the undo adds on the server, so it composes with both.
-      undo: () => queueWrite(item.id, async (signal) => {
+      undo: () => queueBooking(item.id, { kind: 'undo', amount: taken }, async (signal) => {
         try {
           const back = await api.post(`/pantry/${item.id}/take/undo`, { amount: taken }, { signal });
           if (signal.aborted) return;
@@ -276,7 +276,7 @@ export async function submitTake(panel: HTMLElement, item: PantryItem, attempt: 
           if (!signal.aborted && stockOutcomeOpen(err)) undoFell = markStockUnknown(item.id);
           throw err;
         }
-      }, { kind: 'undo', amount: taken }).catch((err) => {
+      }).catch((err) => {
         // Given up by the queue (#3339/2): an open outcome like a lost answer.
         if (writeTimedOut(err)) undoFell = markStockUnknown(item.id);
         throw err;

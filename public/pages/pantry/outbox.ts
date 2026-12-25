@@ -213,15 +213,16 @@ export function parkedStep(key: PantryStepKey): PantryParkedStep | undefined {
 }
 
 /**
- * A step of this page goes out on a stock the server confirmed: whether the
- * steps that fell before it landed is decided by that stock. Read from the
- * stock this one leaves, the same amount would pass for theirs (#3722).
+ * Another write of this page goes out on the batch: whether the steps that
+ * fell before it landed is decided by the stock it finds. Read from the stock
+ * it leaves, the same amount would pass for theirs (#3722). Landed: the entry
+ * goes. Not: it keeps no amount to compare later, and is told.
  */
-export function decideFallen(batch: number, stock: unknown, version: number | null): void {
+export function decideFallen(batch: number, landed: (entry: PantryParkedNotice) => boolean): void {
   const list = readAll();
   const mine = (e: PantryParkedStep) => e.batch === batch && e.page === PAGE_INSTANCE && hasFallen(e);
   if (!list.some(mine)) return;
-  writeAll(list.filter((e) => !(mine(e) && sentLanded(e, stock, version))).map((e) => {
+  writeAll(list.filter((e) => !(mine(e) && landed(e as PantryParkedNotice))).map((e) => {
     if (!mine(e)) return e;
     const { sent: _sent, sentVersion: _version, ...rest } = e as PantryParkedNotice;
     return rest;

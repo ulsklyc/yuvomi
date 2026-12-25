@@ -20,7 +20,7 @@ import { writeTimedOut, hasQueuedWrite, queueWrite, queuedWritesEnd, pageInView,
 import type { PantryIntent, PantryItem } from './types.ts';
 import {
   bookingLanded, stockAfterBooking, expectedVersionAfterBooking, isNotice, hasFallen, parkedTooOld, PAGE_INSTANCE, sentLanded,
-  parkStep, unparkStep, parkedStep, parkedSteps, removeParked, dropForeignSteps, restoreParkedStep, hasUnheard, stepKey, type PantryStepKey,
+  decideFallen, parkStep, unparkStep, parkedStep, parkedSteps, removeParked, dropForeignSteps, restoreParkedStep, hasUnheard, stepKey, type PantryStepKey,
 } from './outbox.ts';
 
 /** Positive integer `version` of a batch, or null when unversioned. */
@@ -81,6 +81,8 @@ export function applyConflictBatch(item: PantryItem, data: { quantity?: number |
 export function applyServerQuantity(id: number, data: { quantity?: number | string | null; version?: unknown } | null | undefined, booking: PantryBooking): boolean {
   const current = stateItem(id);
   if (!current) return false;
+  const found = foundBy(booking, normalizePantryQuantity(data?.quantity, { fallback: NaN }), versionOf(data));
+  decideFallen(id, (e) => e.sent != null && found(e.sent, e.sentVersion != null ? e.sentVersion + 1 : null));
   current.quantity = normalizePantryQuantity(data?.quantity, { fallback: Number(current.quantity) });
   const freshVersion = versionOf(data);
   if (freshVersion != null) current.version = freshVersion;
@@ -124,18 +126,52 @@ interface PantryBooking {
  * refused.
  */
 function landedOn(waiting: PantryIntent, booking: PantryBooking, fresh: number, freshVersion: number | null): number | null {
-  // A take answers with what it really took, so adding it back is exact, also
-  // at 0. An undo is cut off at the maximum by the server: compare after it.
-  const fitsQty = (stock: number) => (booking.kind === 'take'
-    ? stock === normalizePantryQuantity(fresh + booking.amount)
-    : normalizePantryQuantity(stock + booking.amount) === fresh);
+  const found = foundBy(booking, fresh, freshVersion);
   const candidates = [{ quantity: waiting.base, version: waiting.baseVersion }, ...waiting.sent];
   const stocks = new Set(
     candidates
-      .filter((c) => fitsQty(c.quantity) && (freshVersion == null || c.version == null || c.version + 1 === freshVersion))
+      .filter((c) => found(c.quantity, c.version))
       .map((c) => c.quantity),
   );
   return stocks.size === 1 ? [...stocks][0] : null;
+}
+
+/** Whether a booking that left `(fresh, freshVersion)` found this stock before it. */
+function foundBy(booking: PantryBooking, fresh: number, freshVersion: number | null): (stock: number, version: number | null) => boolean {
+  // A take answers with what it really took, so adding it back is exact, also
+  // at 0. An undo is cut off at the maximum by the server: compare after it.
+  return (stock, version) => (booking.kind === 'take'
+    ? stock === normalizePantryQuantity(fresh + booking.amount)
+    : normalizePantryQuantity(stock + booking.amount) === fresh)
+    && (freshVersion == null || version == null || version + 1 === freshVersion);
+}
+
+/** Decides the steps that fell on this batch by the stock in the state, which the server confirmed (decideFallen). */
+export function decideFallenOnStock(id: number): void {
+  const known = stateItem(id);
+  if (known) decideFallen(id, (e) => sentLanded(e, known.quantity, versionOf(known)));
+}
+
+/**
+ * A take or an undo, in the batch's write queue. It changes the stock, and may
+ * leave just the amount a step that fell before it had sent (#3722): what that
+ * step came to is decided on the way in, by the stock the booking finds. While
+ * nobody knows that stock, the receipt tells it (applyServerQuantity). Without
+ * a receipt to go by (an open outcome, the replay of an earlier try) nothing
+ * tells the two apart, and the step is told: rather once too often than never.
+ */
+export function queueBooking<T>(id: number, booking: PantryBooking, write: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const undecided = () => decideFallen(id, () => false);
+  return queueWrite(id, (signal) => {
+    if (!unknownStock.has(id)) decideFallenOnStock(id);
+    return write(signal);
+  }, booking).then((res) => {
+    undecided();
+    return res;
+  }, (err) => {
+    if (stockOutcomeOpen(err)) undecided();
+    throw err;
+  });
 }
 
 /**
