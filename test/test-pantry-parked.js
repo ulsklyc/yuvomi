@@ -886,6 +886,21 @@ test('#3594: the PATCH breaks off while the resend beside it is out: the notice 
   }
 });
 
+test('#3594: both requests hang and are given up on a page that lives: the failure was told, no notice stays', async () => {
+  WQ.setWriteTimeoutMsForTest(60);
+  try {
+    const { page, server } = await sentBeforePagehide();
+    server.hold.patch = gate();
+    P.intents.get(BUTTER_ID).flush();
+    assert.deepEqual(sentOf(), [[150, 1]]);
+    await until(() => page.toasts.some((/** @type {any} */ t) => t.msg === 'common.errorTimeout'), 'the step to be given up');
+    await until(() => parked().length === 0, 'the notice to go with the resend');
+  } finally {
+    WQ.setWriteTimeoutMsForTest(null);
+    cleanup();
+  }
+});
+
 test('#3594: the answer of the resend removes the notice, also with the first PATCH still out', async () => {
   try {
     const { server, first } = await sentBeforePagehide();

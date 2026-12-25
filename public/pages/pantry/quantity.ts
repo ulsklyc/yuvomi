@@ -85,12 +85,12 @@ function closingNotice(batch: number, seq: number) {
           // Given up after the timeout, the resend may have landed or not: the
           // batch is unknown, like after any open outcome (#3339/2).
           if (writeTimedOut(err)) markStockUnknown(batch);
-          else if (!stockOutcomeOpen(err)) {
-            // Refused. The PATCH beside it still decides, unless it broke off
-            // already: then the user has heard that failure.
-            resendOut = false;
-            if (brokeOff) read();
-          }
+          else if (stockOutcomeOpen(err)) return;
+          // Refused, or given up on a page that lives (only visible time counts).
+          // The PATCH beside it still decides, unless it broke off already: then
+          // the user has heard that failure.
+          resendOut = false;
+          if (brokeOff) read();
         });
     },
   };
