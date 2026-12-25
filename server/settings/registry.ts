@@ -1337,3 +1337,21 @@ export function writeSettings(db: SettingsDatabase, actor: Actor, patch: unknown
 export function settingsCatalog(): readonly CatalogEntry[] {
   return CATALOG;
 }
+
+/**
+ * Removes a member's personal overview arrangement (desktop, header band, phone)
+ * so they follow the household default again, including later changes to it,
+ * and resets menu order, mobile shortcuts, and hidden modules to standard.
+ * `module_order:user:<id>` is written as `'[]'` instead of deleted so reading it
+ * does not fall back to a legacy pre-16.08 household `module_order` row.
+ */
+export function resetMemberLayout(db: SettingsDatabase, userId: number): void {
+  withTx(db, () => {
+    deleteValue(db, userKey('dashboard_widgets', userId));
+    deleteValue(db, userKey('dashboard_today_glance', userId));
+    deleteValue(db, userKey('dashboard_widgets_phone', userId));
+    storeValue(db, userKey('module_order', userId), '[]');
+    deleteValue(db, userKey('mobile_nav_order', userId));
+    deleteValue(db, userKey('hidden_modules', userId));
+  });
+}

@@ -25,7 +25,7 @@
 
 import { test, before, after, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { startHarness, openPage, gotoRoute, closingDialogDone } from './document-guards-harness.js';
+import { DEVICES, startHarness, openPage, gotoRoute, closingDialogDone } from './document-guards-harness.js';
 import { openComponentPage } from './component-harness.js';
 
 // The page-side `import(path)` calls are browser URLs, but test:db-isolation
@@ -472,6 +472,41 @@ test('handle: close() without force asks before it throws away changes, like clo
 });
 
 // --------------------------------------------------------
+// A tap behind the dialog (#3574)
+// --------------------------------------------------------
+
+test('a tap behind a dialog closes it and does not reach the page under it (#3574)', async () => {
+  // A page of its own: a change of the touch mode reloads the shared one.
+  const { page } = await openComponentPage(harness);
+  await page.setViewport(DEVICES.mobile);
+  try {
+    await page.evaluate(async (path) => {
+      const modal = await import(path);
+      const behind = document.createElement('button');
+      behind.id = 'behind';
+      behind.style.cssText = 'position:fixed;inset:0;width:100%;height:100%';
+      behind.dataset.clicks = '0';
+      behind.addEventListener('click', () => { behind.dataset.clicks = String(Number(behind.dataset.clicks) + 1); });
+      document.body.append(behind);
+      modal.openModal({ title: 'A', content: '<p>A</p>' });
+      await new Promise((resolve) => { setTimeout(resolve, 400); });
+    }, MODAL);
+    const state = () => page.evaluate(() => ({
+      open: Boolean(document.querySelector('.modal-overlay')),
+      clicks: document.getElementById('behind')?.dataset.clicks,
+    }));
+    assert.deepEqual(await state(), { open: true, clicks: '0' });
+    const top = await page.evaluate(() => document.querySelector('.modal-panel')?.getBoundingClientRect().top ?? 0);
+    assert.ok(top > 40, `room above the sheet to tap on (${top}px)`);
+    await page.touchscreen.tap(DEVICES.mobile.width / 2, top / 2);
+    await page.waitForFunction(() => !document.querySelector('.modal-overlay'));
+    assert.deepEqual(await state(), { open: false, clicks: '0' });
+    await page.touchscreen.tap(DEVICES.mobile.width / 2, top / 2);
+    await page.waitForFunction(() => document.getElementById('behind')?.dataset.clicks === '1');
+  } finally { await page.close(); }
+});
+
+// --------------------------------------------------------
 // The dialog in use (R3, before modal.js is cut into a folder): what a person
 // meets, on real nodes with real keys and a real history.
 // --------------------------------------------------------
@@ -512,6 +547,43 @@ test('in use: a question over a form hands it back with its text, its focus and 
 test('in use: a form without a change closes without a question', async () => {
   await openForm();
   await components.page.keyboard.press('Escape');
+  await noDialog();
+});
+
+/** Presses the mouse at one place and releases it at another. @param {[number, number]} from @param {[number, number]} to */
+async function drag(from, to) {
+  const { mouse } = components.page;
+  await mouse.move(...from);
+  await mouse.down();
+  await mouse.move(...to, { steps: 3 });
+  await mouse.up();
+  await components.page.evaluate(() => new Promise((r) => { setTimeout(r, 100); }));
+}
+/** The middle of the field and a place on the backdrop. @returns {Promise<{ field: [number, number], backdrop: [number, number] }>} */
+const places = () => components.page.evaluate(/** @returns {{ field: [number, number], backdrop: [number, number] }} */ () => {
+  const field = /** @type {HTMLElement} */ (document.querySelector('#a-field')).getBoundingClientRect();
+  const panel = /** @type {HTMLElement} */ (document.querySelector('.modal-panel')).getBoundingClientRect();
+  return { field: [field.x + field.width / 2, field.y + field.height / 2], backdrop: [panel.x / 2, panel.y + panel.height / 2] };
+});
+/** A dialog on its way out does not count. */
+const openDialogs = () => components.page.evaluate(() => document.querySelectorAll('dialog.modal-overlay:not(.modal-overlay--closing)').length);
+
+test('in use: a press in the dialog released on the backdrop leaves it open, a click on the backdrop closes it (#3636)', async () => {
+  await openForm();
+  // The panel has to stand still: the places are read once.
+  await components.page.evaluate(() => new Promise((r) => { setTimeout(r, 400); }));
+  const { field, backdrop } = await places();
+  await drag(field, backdrop);
+  assert.equal(await openDialogs(), 1, 'open without a change');
+  await drag(backdrop, field);
+  assert.equal(await openDialogs(), 1, 'open when the press began on the backdrop and ended in the dialog');
+  await components.page.focus('#a-field');
+  await components.page.keyboard.type('er');
+  await drag(field, backdrop);
+  assert.equal(await openDialogs(), 1, 'open with a change, and no question');
+  await components.page.mouse.click(...backdrop);
+  await question();
+  await answer('confirm-modal-ok');
   await noDialog();
 });
 
