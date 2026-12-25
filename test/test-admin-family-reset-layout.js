@@ -136,6 +136,9 @@ test('confirming calls reset-layout endpoint and shows success toast; self updat
   const toasts = [];
   /** @type {Array<[string, unknown]>} */
   const shellCalls = [];
+  /** @type {string[]} */
+  const dropped = [];
+  Object.defineProperty(g, 'localStorage', { configurable: true, value: { removeItem: (/** @type {string} */ key) => { dropped.push(key); } } });
   g.__confirmModal = async () => true;
   g.__apiStub = {
     post: async (/** @type {string} */ path, /** @type {unknown} */ body) => { posts.push({ path, body }); return { data: {} }; },
@@ -158,6 +161,7 @@ test('confirming calls reset-layout endpoint and shows success toast; self updat
     assert.deepEqual(posts, [{ path: '/preferences/users/2/reset-layout', body: undefined }]);
     assert.deepEqual(toasts, [{ msg: 'settings.resetMemberLayoutToast{"name":"Alice"}', type: 'success' }]);
     assert.deepEqual(shellCalls, []);
+    assert.equal(dropped.length, 0);
 
     const selfBtns = [fakeButton({ resetLayout: '1', name: 'Admin' })];
     family.bindResetLayoutButtons(/** @type {any} */ (fakeContainer(selfBtns)), { id: 1, role: 'admin' });
@@ -170,7 +174,9 @@ test('confirming calls reset-layout endpoint and shows success toast; self updat
       ['order', []],
       ['mobile', []],
     ]);
+    assert.ok(dropped.includes('yuvomi-dash-layout-hint'), 'the skeleton forgets the old tiles');
   } finally {
+    delete g.localStorage;
     delete g.__confirmModal;
     delete g.__apiStub;
   }

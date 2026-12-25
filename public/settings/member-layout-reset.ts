@@ -3,6 +3,7 @@ import { t } from '/i18n.js';
 import { confirmModal } from '/components/modal.js';
 import { errorSentence } from '/utils/friendly-error.ts';
 import { showToast } from '/utils/toast-show.ts';
+import { forgetLayoutHint } from '/utils/dashboard-layout-hint.ts';
 import { setHiddenModules, setModuleOrder, setMobileNavOrder } from '/shell/modules.ts';
 import { resetPreferencesCache } from '/settings/preferences-cache.ts';
 
@@ -41,6 +42,8 @@ export function bindResetLayoutButtons(container: ParentNode, currentUser: { id?
         if (currentUser?.id === id) {
           // The settings cache would redraw the old layout, and the next save there would store it again.
           resetPreferencesCache();
+          // The skeleton would announce the old tiles once more.
+          forgetLayoutHint();
           setHiddenModules([]);
           setModuleOrder([]);
           setMobileNavOrder([]);
