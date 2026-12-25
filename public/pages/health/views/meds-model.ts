@@ -4,7 +4,7 @@
  */
 
 import { medicationCountsToday, currentSchedules, courseLogs } from '/utils/health-meds.ts';
-import type { MedsState, MedicationLogRow } from '../types.ts';
+import type { MedsState, MedicationLogRow, MedLogHistory } from '../types.ts';
 
 // ========================================================
 // MEDIKAMENTE-TAB
@@ -24,6 +24,10 @@ import type { MedsState, MedicationLogRow } from '../types.ts';
  */
 export const ADHERENCE_WINDOW_DAYS = 7;
 
+export function emptyHistory(personId: number | null): MedLogHistory {
+  return { personId, rows: [], next: null, loaded: false, loading: false, error: false, open: false };
+}
+
 export const meds: MedsState = {
   meId: null,
   personId: null,
@@ -35,6 +39,7 @@ export const meds: MedsState = {
   error: false,
   root: null,
   adherenceDays: ADHERENCE_WINDOW_DAYS,
+  history: emptyHistory(null),
 };
 
 export const WEEKDAY_KEYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
@@ -85,7 +90,9 @@ export function findLogForDose(dose: { medicationId: number | null; scheduleId: 
 /** Ein Log-Eintrag aus dem geladenen Bestand, samt Medikamentenname. */
 export function findMedLog(logId: number) {
   for (const m of meds.list) {
-    const hit = (meds.logsByMed[m.id] || []).find((l) => l.id === logId);
+    // Auch die zurueckgeblaetterten Eintraege sind korrigierbar (#2879).
+    const hit = (meds.logsByMed[m.id] || []).find((l) => l.id === logId)
+      ?? meds.history.rows.find((l) => l.id === logId && l.medication_id === m.id);
     if (hit) return { ...hit, medName: m.name };
   }
   return null;

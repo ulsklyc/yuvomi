@@ -168,8 +168,9 @@ up there, and the `/bin/sh` and process group parts of `test:restore-swap` and
 
 ### Type checking
 
-`npm run typecheck` runs `tsc --build` over four projects (`server/` with `scripts/`,
-`tools/` and `.github/scripts/`, `public/`, its classic scripts in `public/tsconfig.classic.json`, `test/`; the solution file is `tsconfig.json`) with `strict`, `checkJs`,
+`npm run typecheck` runs `tsc --build` over five projects (`server/` with `scripts/`,
+`tools/` and `.github/scripts/`, `public/`, its classic scripts in `public/tsconfig.classic.json`, its service
+worker in `public/tsconfig.sw.json`, `test/`; the solution file is `tsconfig.json`) with `strict`, `checkJs`,
 `erasableSyntaxOnly` and `verbatimModuleSyntax`, and compares the diagnostics with
 `tsc-baseline.json`, one count per file and error code. The baseline only sinks: a count that
 rises or a new key fails the check, in CI as a required job. A change that fixes types runs
@@ -740,7 +741,7 @@ Asked for in [#687](https://github.com/ulsklyc/yuvomi/discussions/687). Yuvomi h
 
 ### How this project is built
 
-**AI coding agents are used here, extensively and openly.** Much of the code in this repository was drafted with them. Two of them also review pull requests automatically, and you will see their comments on yours: a Claude Code workflow and an OpenAI Codex connector. A third, a Mistral workflow (`.github/workflows/mistral-code-review.yml`), reviews only the maintainer's own pull requests, on every push.
+**AI coding agents are used here, extensively and openly.** Much of the code in this repository was drafted with them. Two of them also review pull requests automatically, and you will see their comments on yours: a Claude Code workflow and an OpenAI Codex connector.
 
 That is worth stating plainly rather than leaving to inference. An automated review comment on your PR is not a maintainer's verdict; it is a second pair of eyes with no authority to merge anything.
 

@@ -33,6 +33,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the cheapest reward that is not yet affordable, as before, and it does so again while a chosen
   reward is inactive or sold out. In the API it is `PUT /rewards/participants/{userId}/goal`, and
   balances carry `goal_id`.
+- **The intake log on the Medications tab goes back as far as you like** (#2879). It stopped at
+  ten entries; open it and choose "Show older entries" to page further back. A planned dose that
+  is still open after its day now reads "Missed", one for later today stays "Pending", and entries
+  you may correct stay correctable however old they are. Days without any entry are not filled in,
+  and the adherence figure still covers the last seven days. In the API this is
+  `GET /api/v1/health/logs` with `before` and `limit`.
 
 ### Changed
 - **A swiped row follows your finger, and a quick flick is enough** (#1804). The row moves with
@@ -46,6 +52,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   hand over a date such as `1990-00-00`; then no birthday was imported at all, and `1980-02-31` was
   stored as it stood. Such a contact is now listed among those without a birthday and skipped, and
   the others are imported.
+- **Settings no longer list a CalDAV account twice** (#3625). On the calendar synchronisation and
+  reminder list sheets, two reloads that overlapped, for example "Sync now" while a list was still
+  being read, showed every account twice. Each account now appears once, as of the reload that
+  started last.
 - **An unreadable answer no longer overwrites the household's time zone or counts as saved** (#3591).
   When a proxy answered with its login page, taking over the time zone of the browser could replace
   the zone another admin had chosen, and Settings and the overview said "saved" although nothing had
@@ -75,6 +85,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Tapping the photo screensaver away no longer presses what lies under it.** On a touch screen the
   tap that ended it also reached the button below, so waking a wall tablet could start a timer or
   open a page. That tap now only ends the screensaver.
+- **The connect button of the older Apple calendar stands at the right** (#3611), as in the other forms
+  in Settings. It took the full width of the form.
+- **Hiding a module right after sorting the navigation keeps the places of the phone bar.** While the
+  new order was still being saved, hiding a module that stood in the bar at the bottom of the phone
+  moved another one into its place, but that change was not stored: after a reload the bar looked
+  different. The places are now saved together with the hidden module.
 - **Deleting a calendar says when events move instead of being deleted** (#3133). "Delete the events too"
   removes only the events you may delete one by one, and the dialog now says that the others move
   to the default calendar. The list of target calendars has a name for screen readers, and the

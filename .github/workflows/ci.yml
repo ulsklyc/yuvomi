@@ -241,7 +241,10 @@ jobs:
           suite test:settings-account-browser   # a settings sheet: the account
           suite test:settings-appearance-browser   # settings sheets: appearance and this device
           suite test:settings-modules-browser   # settings: personal module sections, weather, notifications
+          suite test:settings-module-sheets-browser # settings: household module sections, health, kitchen, calendar
+          suite test:settings-module-lists-browser  # settings: navigation, active modules, install
           suite test:settings-sync-browser      # settings: reminder lists, contacts, document storage and archives
+          suite test:settings-sync-calendar-browser # settings: CalDAV, Google, Outlook, Apple, default people
           suite test:settings-shell-browser     # the settings frame: search, head, jump marks
           suite test:settings-ways-browser      # which page an address of the settings draws
           suite test:tasks-tools-menu-browser   # "..." in the tasks head of a wall tablet

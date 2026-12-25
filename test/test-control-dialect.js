@@ -1082,7 +1082,7 @@ export function scanEditAutofocus(src) {
  * findet ein Feld dort nur, wer schon weiss, dass es existiert.
  */
 export function scanAdvancedHint(src, file = '') {
-  if (file === 'public/components/modal.js') return [];
+  if (file.startsWith('public/components/modal/')) return [];
   const found = [];
   // Seit 2c auch die lit-Zwillinge advancedSectionMarkup (utils/fold-markup.ts)
   // und advancedSectionTemplate (pages/health/ui-parts.ts), #3251.

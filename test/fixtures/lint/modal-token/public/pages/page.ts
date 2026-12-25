@@ -1,6 +1,6 @@
 // MODAL-TOKEN fixture: a page that opens a dialog after an answer.
-import * as modal from '../components/modal.js';
-import { captureOpenContext, isModalContextCurrent, captureModalContext, beginModalOpen } from '../components/modal.js';
+import * as modal from '../components/modal/lifecycle.ts';
+import { captureOpenContext, isModalContextCurrent, captureModalContext, beginModalOpen } from '../components/modal/lifecycle.ts';
 
 export async function tokenWay(load: () => Promise<void>): Promise<boolean> {
   const ctx = captureOpenContext(); // token-1

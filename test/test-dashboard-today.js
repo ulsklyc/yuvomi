@@ -1558,7 +1558,8 @@ test('Lauf 2, D2: die Fahne weicht der Jetzt-Pille aus und bleibt in der Achse -
   const firstHour = (/** @type {boolean} */ flagged) => {
     const [hour] = select(parseHtml(sheet), '.today-timeline__hour:not(.today-timeline__hour--sparse)');
     if (flagged) hour.classes.add('today-timeline__hour--flagged');
-    return overviewCss.value(hour, 'visibility');
+    // Breit: unter 1000px schweigt jede zweite Stunde ohnehin.
+    return overviewCss.value(hour, 'visibility', { env: { containers: { 'today-cockpit': 1200 } } });
   };
   assert.notEqual(firstHour(false), 'hidden', 'Vorbedingung: eine Stunde spricht');
   assert.equal(firstHour(true), 'hidden', 'die Stunde unter der Fahne schweigt');
@@ -2422,7 +2423,7 @@ test('D7: breit stehen Bloecke, Strich, Fahne, Stunden und Gitter auf derselben 
     assert.ok(!/tl-hours/.test(`${overviewCss.value(el, 'background-size') ?? ''} ${overviewCss.value(el, 'background-image') ?? ''}`), 'kein Hintergrund in gleichen Schritten');
   }
   const hourEls = select(drawn, '.today-timeline__hour');
-  assert.deepEqual(hourEls.filter((el) => overviewCss.value(el, 'visibility') === 'hidden').map((el) => Number(el.attrs.get('data-minute')) / 60), sparse,
+  assert.deepEqual(hourEls.filter((el) => overviewCss.value(el, 'visibility', { env: { containers: { 'today-cockpit': 1200 } } }) === 'hidden').map((el) => Number(el.attrs.get('data-minute')) / 60), sparse,
     'genau die duennen Stunden vor dem Knie schweigen');
 }));
 

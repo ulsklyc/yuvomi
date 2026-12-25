@@ -732,6 +732,7 @@
  "PATCH /api/v1/health/schedules/:id [validateRequestMiddleware, <anonymous>]",
  "DELETE /api/v1/health/schedules/:id [validateRequestMiddleware, <anonymous>]",
  "GET /api/v1/health/medications/:id/logs [validateRequestMiddleware, <anonymous>]",
+ "GET /api/v1/health/logs [validateRequestMiddleware, <anonymous>]",
  "POST /api/v1/health/medications/:id/logs [validateRequestMiddleware, <anonymous>]",
  "PATCH /api/v1/health/logs/:id [validateRequestMiddleware, <anonymous>]",
  "DELETE /api/v1/health/logs/:id [validateRequestMiddleware, <anonymous>]",

@@ -505,7 +505,7 @@ test('the own caller: the body sync-calendar.ts builds sets exactly the people i
 /**
  * The top-level keys of every `api.patch('/calendar/external-calendars', {...})`
  * of the page.
- * @param {string} source public/settings/pages/sync-calendar.ts
+ * @param {string} source public/settings/pages/sync-calendar/common.ts
  * @returns {string[][]}
  */
 function externalCalendarPatches(source) {
@@ -539,7 +539,7 @@ test('the own caller: the PATCH of sync-calendar.ts sends a field of every anyOf
   const spec = /** @type {any} */ (buildOpenApiSpec(null, '0.0.0-test'));
   const schema = spec.components.schemas.ExternalCalendarAssigneesInput;
   assert.deepEqual(schema.anyOf.map((/** @type {any} */ b) => b.required), [['default_assignee_user_ids'], ['default_assignee_user_id']]);
-  const calls = externalCalendarPatches(readFileSync(new URL('../public/settings/pages/sync-calendar.ts', import.meta.url), 'utf8'));
+  const calls = externalCalendarPatches(readFileSync(new URL('../public/settings/pages/sync-calendar/common.ts', import.meta.url), 'utf8'));
   assert.equal(calls.length, 1, `the PATCHes found ${JSON.stringify(calls)}`);
   for (const keys of calls) {
     for (const key of schema.required) assert.ok(keys.includes(key), `sends ${key}: ${JSON.stringify(keys)}`);
