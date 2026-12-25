@@ -2096,10 +2096,7 @@ const PENDING = {
   // sichtbaren Zeilenaktionen und jede Textkapsel in einer Zeile rot.
   // Leer seit R24 S10: die Leiste des Dokumentbetrachters traegt Knoepfe mit
   // Wort (G4-Dokumente-P3-3), keine geliehenen `.row-action` mehr.
-  // Bestand, erst seit dem Umbau auf lit-html sichtbar (Phase 4, R2): die Zeile eines
-  // Kalender-Abos zeigt Abgleichen, Stift und Papierkorb. Der alte Bau setzte jeden Knopf in
-  // einer eigenen Anweisung zusammen, dort endete fuer den Scanner je eine Zone.
-  'row-action-count': { 'public/settings/pages/personal-calendar-subscriptions.ts': 1 },
+  'row-action-count': {},
   'row-text-capsule': {},
   // --- R21 (Critique 2026-10-21), D10 Zeilen-Endzone, nur nach UNTEN. ---
   // Leer seit #2152: die Verwalter (Abo-Kategorien und Zahlungsarten, Familie)
@@ -2108,8 +2105,7 @@ const PENDING = {
   // #2152 ist er dort ein `.row-action.list-row__drag` und damit gezaehlt.
   // Gegen den Stand vor R21 rot gesehen: Einkauf (Griff vor dem Mehr-Knopf).
   'row-endzone-order': {},
-  // Bestand: dieselben Verwalter-, Formular- und Kommentarzeilen mit Stift und
-  // Papierkorb wie row-danger-visible; dazu zwei benannte Ausnahmen in
+  // Was bleibt, ist keine Zeile mit zwei Handlungen: zwei benannte Ausnahmen in
   // documents.js - die Leiste der KARTE (renderActions: Auge, Herunterladen;
   // in der Zeile blendet documents.css das Auge aus) und die Werkzeugleiste
   // des Betrachters (wie row-action-count) - und housekeeping.js, wo zwei
@@ -2118,12 +2114,9 @@ const PENDING = {
   // #2152: Tag-Verwalter und Abo-Verwalter fuehren Umbenennen und Loeschen im
   // Mehr-Knopf.
   'row-primary-count': {
-    'public/components/task-detail.ts': 1,
     'public/pages/documents/dialogs/viewer.ts': 1,
     'public/pages/documents/views/card.ts': 1,
-    'public/pages/health/views/fasting.ts': 1,
     'public/pages/housekeeping/views/staff.ts': 1,
-    'public/settings/pages/personal-calendar-subscriptions.ts': 1,
   },
   // Leer seit R21: gegen den Stand davor rot gesehen (Rezeptzeile).
   'row-chevron-with-menu': {},
@@ -2140,14 +2133,12 @@ const PENDING = {
   // ueber ihren Mehr-Knopf. R19 Schritt 4: der Kategorien-Verwalter auch.
   // #2152: Tag-Verwalter, Abo-Verwalter, Familie (Mitglied entfernen,
   // Einladung widerrufen) ebenso.
+  // #1800: Kommentare, Fasten-Verlauf, Abos, API-Tokens, Laborwerte und
+  // Einnahmeplan loeschen ueber den Mehr-Knopf. Offen sind zwei FORMULARZEILEN,
+  // deren x nur eine ungespeicherte Zeile aus dem offenen Formular nimmt -
+  // ob D10 sie meint, entscheidet der Maintainer.
   'row-danger-visible': {
-    'public/components/task-detail.ts': 1,
     'public/pages/contacts/dialogs/form-parts.ts': 1,
-    'public/pages/health/dialogs/lab.ts': 1,
-    'public/pages/health/dialogs/med.ts': 1,
-    'public/pages/health/views/fasting.ts': 1,
-    'public/settings/pages/admin-api.ts': 1,
-    'public/settings/pages/personal-calendar-subscriptions.ts': 1,
     'public/utils/ingredient-row.ts': 1,
   },
   'search-field': {},

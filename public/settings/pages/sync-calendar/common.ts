@@ -8,6 +8,7 @@
 import { html, nothing } from 'lit-html';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
+import { navigate } from '/shell/navigation.ts';
 import { elementsOf, type Markup } from '/utils/lit-draw.ts';
 import { showToast } from '/utils/toast-show.ts';
 import { dateTimeText } from '/utils/date-format.ts';
@@ -37,7 +38,19 @@ type ProviderStatus = {
 // Seit R23 ein eigenes Blatt (registry.js, D14; R10-R22 ein Abschnitt im
 // Blatt Kalender). Neu laden heisst, das Blatt neu zu zeichnen - nicht ueber
 // die Alt-Adresse, die erst umleitet.
-export const SYNC_CALENDAR_HREF = '/settings/modules/calendar-sync?section=sync-calendar';
+const SYNC_CALENDAR_HREF = '/settings/modules/calendar-sync?section=sync-calendar';
+
+/**
+ * Draws the sheet again after an action, but only while it is still open (#3626).
+ * The address decides, not the button: whoever left and came back meanwhile looks
+ * at a new sheet that may have been read before the answer.
+ * @returns whether the sheet was open
+ */
+export async function redrawSheet(): Promise<boolean> {
+  if (window.location.pathname !== SYNC_CALENDAR_HREF.split('?')[0]) return false;
+  await navigate(SYNC_CALENDAR_HREF);
+  return true;
+}
 
 function formatSyncTime(value: string | null | undefined): string | null {
   if (!value) return null;
