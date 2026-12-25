@@ -892,7 +892,7 @@ function modalOptionen(fn) {
   return letzte;
 }
 
-/** Die Zeilen als { Beschriftung: Wert oder Knoten } - leere fallen weg wie in detailRowEl. */
+/** Die Zeilen als { Beschriftung: Wert oder Knoten } - leere fallen weg wie in der Leseansicht. */
 function zeilen(sections) {
   const out = {};
   for (const s of sections) {

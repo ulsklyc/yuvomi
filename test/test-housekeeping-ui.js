@@ -884,11 +884,11 @@ async function wordsForThePerson() {
   const placeholder = reports.html.match(/housekeeping\.\w+(?= · )/)?.[0];
 
   // Rolle: die Zeile eines Haushaltshilfe-Kontos in Einstellungen > Familie.
-  const { __test: family } = await import('../public/settings/pages/admin-family.ts');
-  const row = family.memberHtml({
+  const { memberRow } = await import('../public/settings/pages/admin-family/members.ts');
+  const row = markupOf(memberRow({
     id: 4, username: 'carla', display_name: 'Carla', role: 'member', family_role: 'other',
     avatar_color: '#123456', is_worker: true, is_household_member: false, deactivated_at: null,
-  }, 1);
+  }, 1));
   const role = row.match(/@carla · ([\w.]+)/)?.[1];
   return { tab, placeholder, role };
 }
