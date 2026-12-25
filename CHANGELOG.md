@@ -41,6 +41,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `GET /api/v1/health/logs` with `before` and `limit`.
 
 ### Changed
+- **Faster settings drill-down on phones** (#2359). Settings rows warm section module loaders on
+  `pointerdown` and `focusin` (deduped via `loadSettingsSection()`), drill-down transitions wait
+  for the first section while later sections defer a frame when no deep link targets them,
+  `readThemeDeclarations()` skips non-theme CSS rules and non-matching `@media` blocks, and Appearance computes `moduleColorTokens()` once per render and mounts each
+  module's color pickers on first toggle.
 - **A swiped row follows your finger, and a quick flick is enough** (#1804). The row moves with
   the finger up to the width of its action and only then resists. A short, fast flick triggers the
   action as well as a swipe past 80px does; flicking back, scrolling vertically or a second finger

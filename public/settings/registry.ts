@@ -1026,6 +1026,37 @@ export function settingsSheetSections(sheet: SettingsLeaf | null | undefined, us
   return SETTINGS_SCOPES.flatMap((scope) => sections.filter((section) => section.scope === scope));
 }
 
+const sectionModuleCache = new WeakMap<SettingsSection, Promise<SettingsSheetModule>>();
+
+/**
+ * Loads a settings section module once and shares the pending/resolved promise.
+ * Rejected loads are dropped from the cache so retry tries again.
+ */
+export function loadSettingsSection(section: SettingsSection): Promise<SettingsSheetModule> {
+  const cached = sectionModuleCache.get(section);
+  if (cached) return cached;
+  const pending = Promise.resolve().then(() => section.loader()).catch((error) => {
+    sectionModuleCache.delete(section);
+    throw error;
+  });
+  sectionModuleCache.set(section, pending);
+  return pending;
+}
+
+/**
+ * Starts importing the visible section modules for a settings sheet ahead of click.
+ * Swallows errors because speculative warming must not produce unhandled rejections.
+ */
+export function warmSettingsLeaf(leafOrId: SettingsLeaf | string | null | undefined, user: SettingsUser | null = null): void {
+  const leaf = typeof leafOrId === 'string'
+    ? allSettingsLeaves().find((entry) => entry.id === leafOrId) ?? null
+    : leafOrId ?? null;
+  if (!leaf || !sheetVisible(leaf, user)) return;
+  for (const section of settingsSheetSections(leaf, user)) {
+    loadSettingsSection(section).catch(() => {});
+  }
+}
+
 /**
  * A module sheet follows the module right (#1607). Until then the settings asked only for the role:
  * a member with `health: none` saw the health sheet open and operable, while the sidebar had long

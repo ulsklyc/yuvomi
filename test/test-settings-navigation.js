@@ -4343,3 +4343,115 @@ for (const broken of [null, {}]) {
     }
   });
 }
+
+test('#2359: loadSettingsSection deduplicates imports and retries after rejection', async () => {
+  const registry = await import('../public/settings/registry.ts');
+  assert.equal(typeof registry.loadSettingsSection, 'function', 'registry must export loadSettingsSection');
+  let calls = 0;
+  let shouldFail = true;
+  const fakeModule = { render: () => {} };
+  /** @type {any} */
+  const section = {
+    id: 'test-warm-section',
+    sheetId: 'test-warm-sheet',
+    scope: 'mine',
+    adminOnly: false,
+    loader: () => {
+      calls += 1;
+      if (shouldFail) return Promise.reject(new Error('transient network error'));
+      return Promise.resolve(fakeModule);
+    },
+  };
+  await assert.rejects(() => registry.loadSettingsSection(section), /transient network error/);
+  assert.equal(calls, 1);
+
+  shouldFail = false;
+  const [first, second] = await Promise.all([
+    registry.loadSettingsSection(section),
+    registry.loadSettingsSection(section),
+  ]);
+  assert.equal(first, fakeModule);
+  assert.equal(second, fakeModule);
+  assert.equal(calls, 2, 'concurrent calls share one import after retry');
+
+  const third = await registry.loadSettingsSection(section);
+  assert.equal(third, fakeModule);
+  assert.equal(calls, 2, 'resolved import stays cached');
+});
+
+test('#2359: warmSettingsLeaf only warms visible sections for the user and swallows failures', async () => {
+  const registry = await import('../public/settings/registry.ts');
+  assert.equal(typeof registry.warmSettingsLeaf, 'function', 'registry must export warmSettingsLeaf');
+  const mineEntry = '/api/v1/modules/assets/warm-test/mine.js';
+  registry.setExtensionSettingsModules([{
+    id: 'warm-test',
+    name: 'Warm test',
+    enabled: true,
+    status: 'enabled',
+    settings: { entry: mineEntry, sections: ['mine', 'household'] },
+  }]);
+  try {
+    const memberLeaf = registry.findSettingsLeaf('/settings/modules/ext/warm-test', member);
+    const adminLeaf = registry.findSettingsLeaf('/settings/modules/ext/warm-test', admin);
+    assert.equal(registry.settingsSheetSections(memberLeaf, member).length, 1);
+    assert.equal(registry.settingsSheetSections(adminLeaf, admin).length, 2);
+
+    // Speculative warm-up must never reject or throw for missing leaves or unreachable dynamic imports.
+    await assert.doesNotReject(async () => {
+      registry.warmSettingsLeaf('extension-warm-test', member);
+      registry.warmSettingsLeaf('does-not-exist', member);
+      registry.warmSettingsLeaf(null, member);
+      await new Promise((r) => setTimeout(r, 10));
+    });
+  } finally {
+    registry.setExtensionSettingsModules([]);
+  }
+});
+
+test('#2359: readThemeDeclarations skips unrelated CSS rules and non-screen media blocks', async () => {
+  const { readThemeDeclarations } = await import('../public/utils/module-color-overrides.ts');
+  let unrelatedStyleReads = 0;
+  let printRulesWalked = 0;
+  /**
+   * @param {Array<[string, string]>} entries
+   * @param {(() => void)} [onRead]
+   */
+  const makeStyle = (entries, onRead) => {
+    const map = new Map(entries);
+    /** @type {Record<string | number | symbol, any>} */
+    const obj = {
+      get length() { onRead?.(); return entries.length; },
+      /** @param {string} k */
+      getPropertyValue: (k) => map.get(k) ?? '',
+    };
+    entries.forEach(([k], i) => { obj[i] = k; });
+    obj[Symbol.iterator] = function* () { onRead?.(); for (const [k] of entries) yield k; };
+    return obj;
+  };
+  const fakeDoc = {
+    styleSheets: [{
+      ownerNode: null,
+      cssRules: [
+        { selectorText: '.unrelated-card', style: makeStyle([['--card-pad', '1rem']], () => { unrelatedStyleReads += 1; }) },
+        { selectorText: ':root', style: makeStyle([['--module-tasks', '#123456']]) },
+        {
+          conditionText: 'print',
+          get cssRules() { printRulesWalked += 1; return [{ selectorText: '[data-theme="dark"]', style: makeStyle([['--module-tasks', '#999999']]) }]; },
+        },
+        {
+          conditionText: 'screen',
+          cssRules: [{ selectorText: '[data-theme="dark"]', style: makeStyle([['--module-tasks', '#654321']]) }],
+        },
+        {
+          conditionText: '(max-width: 639px)',
+          get cssRules() { printRulesWalked += 1; return [{ selectorText: ':root', style: makeStyle([['--module-tasks', '#000000']]) }]; },
+        },
+      ],
+    }],
+  };
+  const maps = readThemeDeclarations(/** @type {any} */ (fakeDoc));
+  assert.equal(maps.light.get('--module-tasks'), '#123456');
+  assert.equal(maps.dark.get('--module-tasks'), '#654321');
+  assert.equal(unrelatedStyleReads, 0, 'unrelated rules must not enumerate style declarations');
+  assert.equal(printRulesWalked, 0, 'non-matching @media blocks must not be walked');
+});
