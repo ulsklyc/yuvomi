@@ -1955,7 +1955,7 @@ die Uebersicht:** Rueckweg als Zeichen, Bereichsname als Titel, die Person recht
 der Tipp in einen Bereich hob den Kopf sonst von 65 auf 113px (Shift 0,97 bei 390, 0,51 bei
 768); jetzt 65/69px in jeder Ansicht. **Verlaufszeilen oeffnen als Ganzes** (Trainings-Log,
 Letzte Messungen, seit S11b auch Vorsorge, Naehrwerte, Zyklus-Historie und die Wertzeilen im
-Laborbefund - dort bleibt der Papierkorb das eine zweite Ziel): `.list-row` mit
+Laborbefund - dort ist der Mehr-Knopf mit „Loeschen" das eine zweite Ziel, D10): `.list-row` mit
 `.list-row__main--interactive` statt Eigenbau mit Stift als einzigem Ziel; der Titel in der
 Zeilentitel-Stufe 16/500.
 
