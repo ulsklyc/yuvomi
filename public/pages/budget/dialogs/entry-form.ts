@@ -301,12 +301,12 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
           ${recurrenceFields}
         </div>
 
-        ${foreign(renderDocumentAttachField({
+        ${renderDocumentAttachField({
           attachments: isEdit ? (entry!.attachments || []) : [],
           label: t('budget.receiptsLabel'),
           hint: t('budget.receiptsHint'),
           icon: 'receipt',
-        }))}`,
+        })}`,
         {
           hint: t('budget.entryMoreDetailsHint'),
           // Beim Bearbeiten offen, sobald eine der Angaben gesetzt ist - ein
