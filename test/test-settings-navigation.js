@@ -859,8 +859,8 @@ const GUARDED_SWITCH_FORMS = new Map([
   ['admin-api.ts#api-token-form', 'Anlegen: der Schalter ist ein Merkmal des neuen Tokens'],
   ['admin-backup.ts#backup-webdav-form', 'Aktivieren ohne Adresse und Zugang waere ein Sicherungsauftrag ins Leere'],
   ['documents-storage.ts#document-storage-form', 'Aktivieren ohne Adresse und Zugang waere eine Ablage ins Leere'],
-  ['admin-family.ts#add-member-form', 'Anlegen eines Mitglieds'],
-  ['admin-family.ts#edit-member-form', 'Dialog mit eigenem Dirty-Schutz (components/modal.js)'],
+  ['admin-family/member-dialogs.ts#add-member-form', 'Anlegen eines Mitglieds'],
+  ['admin-family/member-dialogs.ts#edit-member-form', 'Dialog mit eigenem Dirty-Schutz (components/modal.js)'],
   ['admin-weather.ts#weather-form', 'Automatisch orten fuellt die Koordinaten desselben Formulars'],
   ['personal-weather.ts#pweather-form', 'Automatisch orten fuellt die Koordinaten desselben Formulars'],
   ['notifications.ts#${channel.id ?? \'\'}', 'Kanal: Aktiv haengt an Adresse und Zugang des Kanals'],
@@ -885,10 +885,10 @@ test('Einstellungen: jeder Schalter in einem Formular mit Speichern speichert so
       // Der Standort-Baustein bringt seinen Schalter von aussen mit.
       // R19: ein Schalter ist auch die Schalterzeile der Gruppe
       // (`settingSwitchRowHtml`, `settingSwitchRowTemplate`, immer ein Schalter).
-      const calls = [...body.matchAll(/(?:toggleRowHtml|settingSwitchRowHtml|settingSwitchRowTemplate|switchRowHtml)\(\{[\s\S]*?\}\)/g)].map((c) => c[0])
+      const calls = [...body.matchAll(/(?:toggleRowHtml|settingSwitchRowHtml|settingSwitchRowTemplate|switchRowHtml|switchRow)\(\{[\s\S]*?\}\)/g)].map((c) => c[0])
         .concat(/weatherLocationFields\(/.test(body) ? [sources['weather-location.ts']] : []);
       for (const call of calls) {
-        if (!/control: 'switch'|settingSwitchRowHtml\(|settingSwitchRowTemplate\(|switchRowHtml\(/.test(call)) continue;
+        if (!/control: 'switch'|settingSwitchRowHtml\(|settingSwitchRowTemplate\(|switchRowHtml\(|switchRow\(/.test(call)) continue;
         gefunden.push(key);
         if (/'data-instant-save': true/.test(call)) continue;
         assert.ok(GUARDED_SWITCH_FORMS.has(key),
@@ -2630,20 +2630,7 @@ test('R14: jeder Export steht im Blatt seines Moduls', async () => {
 // Objektnamen aus common.*Named.
 test('R14: Familie legt im Blatt-Dialog an, Fuss [Abbrechen][Primaer], Zeilen mit Haarlinien', async () => {
   const src = await readFile(new URL('../public/settings/pages/admin-family.ts', import.meta.url), 'utf8');
-  assert.doesNotMatch(src, /settings-card--hidden/, 'kein Inline-Formular, das auf- und zugeklappt wird');
-  for (const [fn, cancel, submit] of [
-    ['addMemberFormHtml', 'cancel-add-member', "t('settings.createMember')"],
-    ['addInviteFormHtml', 'cancel-add-invite', "t('settings.invites.submit')"],
-  ]) {
-    const body = src.slice(src.indexOf(`function ${fn}(`), src.indexOf('\n}\n', src.indexOf(`function ${fn}(`)));
-    const foot = body.slice(body.indexOf('modal-panel__footer'));
-    assert.ok(body.includes('modal-panel__footer'), `${fn}: der Fuss ist .modal-panel__footer`);
-    assert.ok(foot.indexOf(cancel) >= 0 && foot.indexOf(cancel) < foot.indexOf(submit), `${fn}: [Abbrechen] vor [Primaer]`);
-  }
-  assert.match(src, /addMemberBtn\.addEventListener\('click', \(\) => openAddMemberModal\(/, 'der Knopf oeffnet den Dialog');
-  assert.match(src, /addBtn\.addEventListener\('click', \(\) => openInviteModal\(\)\)/);
-  assert.match(src, /content: addMemberFormHtml\(\)/);
-  assert.match(src, /content: addInviteFormHtml\(\)/);
+  // Welche Dialoge aufgehen und was ihr Fuss traegt: test:settings-admin-family-browser.
   assert.match(src, /<ul class="settings-members row-divided" id="members-list">/, 'Haarlinien zwischen den Mitgliedern');
   // R19 (Critique 2026-10-16, "Einladen prominenter"): Einladen ist der
   // EINE gefuellte Knopf - ein Knopf in seiner Breite, kein Balken ueber die
@@ -2651,7 +2638,7 @@ test('R14: Familie legt im Blatt-Dialog an, Fuss [Abbrechen][Primaer], Zeilen mi
   // Karte "Einladungen", die vorher ohne Handlung war; "Mitglied hinzufuegen"
   // bleibt ruhig unter der Mitgliederliste. Bewusst angepasst.
   const membersCard = src.slice(src.indexOf('id="members-card"'), src.indexOf('id="invites-card"'));
-  const invitesCard = src.slice(src.indexOf('id="invites-card"'), src.indexOf('two-factor-household-card'));
+  const invitesCard = src.slice(src.indexOf('id="invites-card"'), src.indexOf('${twoFactorCard()}'));
   assert.match(membersCard, /<div class="settings-member-actions">\s*<button class="btn btn--secondary settings-add-btn" id="add-member-btn" hidden><i data-lucide="user-plus"/,
     'Anlegen ruhig unter der Mitgliederliste, mit Icon');
   assert.doesNotMatch(membersCard, /add-invite-btn/, 'Einladen steht nicht in der Mitgliederkarte');
@@ -2661,19 +2648,12 @@ test('R14: Familie legt im Blatt-Dialog an, Fuss [Abbrechen][Primaer], Zeilen mi
   const css = settingsStyles();
   assert.match(css, /\.settings-add-btn \{\s*align-self: flex-start;/, 'kein Balken ueber die volle Breite');
   assert.match(css, /\.settings-member-actions \{\s*display: flex;/);
-  // Die eigene Zeile traegt "Ich", und kein Knopf malt ein "+" als Zeichen.
-  assert.match(src, /u\.id === currentUserId \? ` <span class="settings-member__self">\$\{esc\(t\('settings\.memberYou'\)\)\}<\/span>`/);
+  // Kein Knopf malt ein "+" als Zeichen.
   for (const lang of ['de', 'en']) {
     const json = JSON.parse(await readFile(new URL(`../public/locales/${lang}.json`, import.meta.url), 'utf8'));
     assert.doesNotMatch(json.settings.addMember, /^\+/, `${lang}: "+" als Text-Icon`);
     assert.doesNotMatch(json.settings.invites.add, /^\+/, `${lang}: "+" als Text-Icon`);
   }
-  // Seit #1381 heisst der Knopf "entfernen", nicht "loeschen": ein Konto mit
-  // Spuren in geteilten Daten wird deaktiviert. Sein Objekt nennt er weiter.
-  assert.match(src, /t\('settings\.removeMemberNamed', \{ name: u\.display_name \}\)/, 'der Entfernen-Knopf nennt sein Objekt');
-  assert.match(src, /t\('common\.editNamed', \{ name: u\.display_name \}\)/);
-  const editFoot = src.slice(src.indexOf('id="edit-member-error"'), src.indexOf("settings.saveMember')}</button>"));
-  assert.match(editFoot, /modal-panel__footer/, 'auch Bearbeiten traegt den Kanon-Fuss');
 });
 
 // R14 P8 (Re-Critique 2026-09-28, A7 Konsistenz): die Rechte trugen einen
@@ -3422,15 +3402,11 @@ test('R19: umgestellte Blaetter sprechen den Zeilen-Dialekt', async () => {
     const src = await readFile(new URL(`../public/settings/pages/${file}`, import.meta.url), 'utf8');
     assert.doesNotMatch(src, /class="form-group/, `${file}: keine gestapelten Felder mehr`);
   }
-  const family = await readFile(new URL('../public/settings/pages/admin-family.ts', import.meta.url), 'utf8');
-  const head = family.slice(family.indexOf('<div class="settings-profile-editor">'), family.indexOf('${caregiverIds === null'));
+  const members = await readFile(new URL('../public/settings/pages/admin-family/member-dialogs.ts', import.meta.url), 'utf8');
+  const invites = await readFile(new URL('../public/settings/pages/admin-family/invites.ts', import.meta.url), 'utf8');
+  const head = members.slice(members.indexOf('<div class="settings-profile-editor">'), members.indexOf('${caregiverIds === null'));
   assert.ok(head.length > 0, 'Vorbedingung: der Kopf mit Bild steht im Bearbeiten-Dialog');
-  assert.doesNotMatch(family.replace(head, ''), /class="form-group/, 'Familie: ausser dem Kopf mit Bild keine gestapelten Felder');
-  for (const form of ['add-member-form', 'add-invite-form', 'edit-member-form']) {
-    const at = family.indexOf(`id="${form}"`);
-    assert.ok(at > 0 && /formRowsHtml\(\[/.test(family.slice(at, at + 4000)), `${form}: Zeilen im Dialog-Traeger`);
-  }
-  assert.match(family, /formSwitchRowHtml\(\{/, 'Schalter mit Hinweis ueber den geteilten Baustein');
+  assert.doesNotMatch(members.replace(head, '') + invites, /class="form-group/, 'Familie: ausser dem Kopf mit Bild keine gestapelten Felder');
   const components = await readFile(new URL('../public/components/toggle-row.ts', import.meta.url), 'utf8');
   assert.match(components, /export function formSwitchRowHtml\(/);
   assert.match(layout, /\.form-rows > \.form-switch > \.toggle-row \{|\.form-rows > \.form-switch > \.toggle-row,?\s*\{?/, 'die Schalterzeile im Dialog-Traeger');

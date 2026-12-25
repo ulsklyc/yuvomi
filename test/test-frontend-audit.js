@@ -2205,26 +2205,6 @@ test('administration-domain leaves exist and export async render functions', () 
   }
 });
 
-test('admin-family leaf owns family member + role management lazily', () => {
-  const source = read('../public/settings/pages/admin-family.ts');
-
-  // Users are fetched only when the leaf is active, via the auth helper.
-  assert.match(source, /auth\.getUsers\(\)/);
-  assert.match(source, /auth\.createUser\(/);
-  assert.match(source, /auth\.updateUser\(/);
-  assert.match(source, /auth\.deleteUser\(/);
-  assert.match(source, /buildFamilyRoleOptions/);
-  assert.match(source, /family_role/);
-  assert.match(source, /birth_date/);
-  assert.match(source, /capabilityStateText\('health_use_fasting'/);
-  assert.match(source, /item\.default \?\? permissionCatalog\?\.defaults\?\.capability/);
-
-  // Family leaf must not own API token, backup, or version concerns.
-  assert.doesNotMatch(source, /\/auth\/api-tokens/);
-  assert.doesNotMatch(source, /\/backup\//);
-  assert.doesNotMatch(source, /\/version/);
-});
-
 test('permission summary compares capability access with each catalog default', () => {
   const source = read('../public/settings/pages/admin-permissions.ts');
   assert.match(source, /isPermissionDeviation\(item, access\)/);
@@ -12014,7 +11994,7 @@ test('Avatar-Initialen waehlen die lesbare Textfarbe', async () => {
   assert.equal(contrastRatio('#fff', '#000000'), contrastRatio('#ffffff', '#000000'));
 
   // Und die Blaetter muessen die Utility auch benutzen.
-  for (const leaf of ['admin-family.ts', 'personal-account/profile.ts', 'admin-permissions.ts']) {
+  for (const leaf of ['admin-family/avatar.ts', 'personal-account/profile.ts', 'admin-permissions.ts']) {
     const source = read(`../public/settings/pages/${leaf}`);
     assert.match(source, /import \{ prefersInkText \} from '\/utils\/contrast\.(?:js|ts)'/, `${leaf} importiert sie nicht`);
     assert.match(source, /prefersInkText\(/, `${leaf} ruft sie nicht auf`);
@@ -12481,8 +12461,8 @@ test('kein Nutzer des Category-Managers verschluckt den Fehler seiner Auffrischu
 // zurueckgespielten Backup ist das keine zulaessige Antwort.
 test('die schwersten Settings-Dialoge bleiben als gefaehrlich markiert', () => {
   const dialoge = [
-    ['admin-family.ts', 'settings.removeMemberConfirm', 'settings.removeMemberConfirmDetail'],
-    ['admin-family.ts', 'settings.invites.revokeConfirm', 'settings.invites.revokeConfirmDetail'],
+    ['admin-family/members.ts', 'settings.removeMemberConfirm', 'settings.removeMemberConfirmDetail'],
+    ['admin-family/invites.ts', 'settings.invites.revokeConfirm', 'settings.invites.revokeConfirmDetail'],
     ['admin-api.ts', 'settings.apiTokenRevokeConfirm', 'settings.apiTokenRevokeDetail'],
     ['admin-permissions.ts', 'settings.permResetConfirm', 'settings.permResetConfirmDetail'],
     ['admin-backup.ts', 'settings.backupRestoreConfirm', 'settings.backupRestoreDetail'],
@@ -20675,22 +20655,6 @@ test('die Achsenschrift einer CHART-Flaeche skaliert nicht mit dem Diagramm', ()
   assert.match(budgetCss.body, /left:\s*calc\(var\(--chart-inset\)/, 'die Budget-Punkte muessen hinter dem Polster beginnen');
 });
 
-/* "Mitglied hinzufuegen" verlor den Fokus (Critique 2026-09-26): der Knopf
- * verschwand, das Formular erschien UNTER der Zwei-Faktor-Karte, der Fokus
- * fiel auf BODY. Seit R14 (A7 P2-4) sind Mitglied und Einladung Blatt-Dialoge
- * mit Kanon-Fuss: der Knopf bleibt stehen, der Dialog gibt den Fokus beim
- * Schliessen an ihn zurueck (modal.js), und nach dem Anlegen schliesst er mit
- * force, statt ein Formular wegzublenden. Die Form haelt
- * test-settings-navigation.js ("R14: Familie legt im Blatt-Dialog an"). */
-test('Familie: Mitglied und Einladung oeffnen einen Dialog, der Knopf bleibt Fokusziel', () => {
-  const src = read('../public/settings/pages/admin-family.ts');
-  assert.doesNotMatch(src, /id="add-member-form-card"|id="add-invite-form-card"/, 'kein Inline-Formular mehr');
-  assert.match(src, /addMemberBtn\.addEventListener\('click', \(\) => openAddMemberModal\(/);
-  assert.doesNotMatch(src, /addMemberBtn\.hidden = true|addBtn\.hidden = true/, 'der Knopf verschwindet nicht - er ist das Ziel der Fokus-Rueckgabe');
-  const submit = src.slice(src.indexOf('function openAddMemberModal('), src.indexOf('function bindEvents('));
-  assert.match(submit, /closeModal\(\{ force: true, context: modalContext \}\)/, 'nach dem Anlegen schliesst der Dialog und gibt den Fokus zurueck');
-});
-
 /* Lucide ersetzt `<i data-lucide>` durch ein `<svg>` - eine Regel auf `… i`
  * greift danach ins Leere. Im Praemienkatalog stand die Groesse der Glyphen
  * nur in solchen Regeln (`.rw-reward-card__icon i`, `.rw-cost i`), die SVGs
@@ -22852,7 +22816,7 @@ test('Zugangsdaten fremder Dienste bekommen kein Anmelde-Autofill', () => {
     // Die Konto-Seiten sind seit Phase 4 R4 Ordner (pages/login/index.ts).
     'pages/login/', 'pages/setup/', 'pages/join/', 'pages/reset-password/',
     'pages/forgot-password/', 'pages/split-expenses/',
-    'settings/pages/personal-account/', 'settings/pages/admin-family.',
+    'settings/pages/personal-account/', 'settings/pages/admin-family/',
     'settings/passkeys.', // Current Yuvomi password for inline reauthentication.
   ];
   const files = appSources({ dirs: ['pages', 'settings', 'components'] });

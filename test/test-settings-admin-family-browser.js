@@ -96,9 +96,11 @@ async function open({ users = household(), invites = [], sso = { enabled: false 
   await hands.open(FAMILY);
 }
 
-const names = () => sheet.page.$$eval(`${LIST} > .settings-member .settings-member__name`, (all) => all.map((el) => el.firstChild?.textContent?.trim() ?? ''));
+const names = () => sheet.page.$$eval(`${LIST} > .settings-member .settings-member__name`, (all) => all.map((el) => [...el.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE).map((node) => node.textContent).join('').trim()));
 const ids = () => sheet.page.$$eval(`${LIST} > .settings-member`, (all) => all.map((el) => Number(/** @type {HTMLElement} */ (el).dataset.id)));
 const meta = (/** @type {string} */ row) => sheet.page.$$eval(`${row} .settings-member__meta`, (all) => all.map((el) => el.textContent?.trim() ?? ''));
+/** The buttons in the foot of the open dialog. */
+const foot = () => sheet.page.$$eval('dialog[open] .modal-panel__footer button', (all) => all.filter((el) => el.checkVisibility()).map((el) => el.textContent?.trim()));
 const focused = () => sheet.page.evaluate(() => {
   const el = /** @type {HTMLElement | null} */ (document.activeElement);
   return el?.id || el?.dataset.memberHandle || el?.dataset.editUser || el?.tagName || '';
@@ -154,6 +156,7 @@ test('every account has one row: name, role and what else is known, the former o
   assert.equal((await sheet.see(NAME(92)))?.attrs['aria-label'], await sheet.t('common.editNamed', { name: 'Zoe' }));
   assert.equal(await sheet.see(NAME(96)), null, 'a former account cannot be edited');
   assert.ok(await sheet.see(REMOVE(96)), 'but removed');
+  assert.equal((await sheet.see(REMOVE(92)))?.text, await sheet.t('settings.removeMemberNamed', { name: 'Zoe' }));
   assert.equal(await sheet.see(REMOVE(me)), null, 'nobody removes the own account here');
   assert.deepEqual([await sheet.see(`[data-reset-layout="${me}"]`) !== null, await sheet.see('[data-reset-layout="96"]')], [true, null]);
 
@@ -346,6 +349,7 @@ test('a new member needs a name and a password, said at the field', async () => 
   await open();
   await press('#add-member-btn');
   await dialogOpen(ADD);
+  assert.deepEqual(await foot(), [await sheet.t('settings.cancelAddMember'), await sheet.t('settings.createMember')]);
   for (const [field, key] of [['#new-username', 'usernameLabel'], ['#new-display-name', 'displayNameLabel'], ['#new-member-password', 'memberPasswordLabel'], ['#new-family-role', 'familyRoleLabel'], ['#new-member-phone', 'memberPhoneLabel'], ['#new-member-email', 'memberEmailLabel'], ['#new-system-admin', 'systemAdminLabel']]) {
     assert.ok((await hands.named(field))?.startsWith(await sheet.t(`settings.${key}`)), field);
   }
@@ -469,6 +473,7 @@ test('editing starts from what is stored and sends it back whole, the caregivers
   await edit(92);
   assert.deepEqual(await Promise.all(['username', 'display-name', 'family-role', 'phone', 'email', 'password'].map(async (field) => (await sheet.see(`#edit-member-${field}`))?.value)), ['u92', 'Zoe', 'other', '0171 1', 'zoe@example.org', '']);
   assert.equal((await sheet.see('#edit-member-system-admin'))?.checked, false);
+  assert.deepEqual(await foot(), [await sheet.t('common.cancel'), await sheet.t('settings.saveMember')]);
   assert.equal((await sheet.see('#edit-member-avatar-remove'))?.shown, false, 'no picture, nothing to remove');
   assert.deepEqual(await sheet.described('#edit-member-password'), [await sheet.t('settings.resetPasswordHint')]);
   const people = await sheet.page.$$eval('[data-ms-input="member_caregivers"]', (all) => all.map((el) => [Number(/** @type {HTMLInputElement} */ (el).value), /** @type {HTMLInputElement} */ (el).checked]));
@@ -740,7 +745,6 @@ test('after inviting the dialog turns into the link', async () => {
   await press('#add-invite-btn');
   await dialogOpen(INVITE_FORM);
   await sheet.until('the name has the focus, the username is up to the invited', () => document.activeElement?.id === 'invite-display-name');
-  const foot = () => sheet.page.$$eval('dialog[open] .modal-panel__footer button', (all) => all.filter((el) => el.checkVisibility()).map((el) => el.textContent?.trim()));
   assert.deepEqual(await foot(), [await sheet.t('settings.cancelAddMember'), await sheet.t('settings.invites.submit')]);
 
   await sheet.fill('#invite-email', 'no address');
