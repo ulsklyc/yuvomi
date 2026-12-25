@@ -388,6 +388,36 @@ test('a question that is cancelled gives the focus back to its row, also when th
   }
 });
 
+test('a token that could not be revoked or removed gives the focus back to its row, but takes it from nobody (#3709)', async () => {
+  for (const [ask, id, call, method, next, stand] of /** @type {Array<[() => Promise<void>, number, string, string, object[], [number[], number[]]]>} */ ([
+    [() => press(REVOKE(2)), 2, 'DELETE /auth/api-tokens/2', 'DELETE', tokens().map((each) => (each.id === 2 ? { ...each, active: false } : each)), [[1], [2, 3, 4]]],
+    [() => choose(MORE(3), REMOVE(3)), 3, 'POST /auth/api-tokens/3/remove', 'POST', [...tokens(), token(6, 'Elsewhere')], [[1, 2, 6], [3, 4]]],
+  ])) {
+    for (const when of ['at once', 'later', 'while the person is elsewhere']) {
+      await openApi();
+      // In the app the sheet stands in the page root; there a closing dialog puts a focus whose button is gone.
+      await sheet.page.evaluate(() => { /** @type {HTMLElement} */ (document.querySelector('.settings-section')).id = 'main-content'; });
+      sheet.answer(call, refusal(), 500);
+      await ask();
+      await sheet.until('the question opens', () => document.querySelector('dialog[open] #confirm-modal-ok'));
+      answerTokens(next);
+      await cameBack();
+      await listed(...stand);
+      const held = when === 'at once' ? null : await hands.gate('/auth/api-tokens/', method);
+      await hands.answered(true);
+      await hands.dialogGone();
+      if (held) {
+        await held.waiting(1);
+        if (when !== 'later') await sheet.page.focus('#api-token-name');
+        await held.open();
+      }
+      await hands.failedToast();
+      await hands.quiet();
+      assert.equal(await focused(), when === 'while the person is elsewhere' ? 'api-token-name' : `token ${id}`, `${call} fails ${when}`);
+    }
+  }
+});
+
 // ------------------------------------------------------------------ wall tablets
 
 const DISPLAYS = '/settings/admin/displays';

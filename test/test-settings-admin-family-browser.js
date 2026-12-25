@@ -757,6 +757,30 @@ test('after inviting the dialog turns into the link', async () => {
   assert.equal(await focused(), 'add-invite-btn');
 });
 
+test('once the invitation is stored nothing asks to discard it, also when its answer came under that question', async () => {
+  await open();
+  sheet.answer('POST /auth/invites', { data: { invite: INVITE, token: 'abc', email_sent: false } });
+  for (const parked of [false, true]) {
+    await press('#add-invite-btn');
+    await dialogOpen(INVITE_FORM);
+    await sheet.fill('#invite-display-name', 'Eve');
+    const post = await hands.gate('/auth/invites', 'POST');
+    await sheet.submit(INVITE_FORM);
+    await post.waiting(1);
+    if (parked) {
+      await sheet.page.keyboard.press('Escape');
+      await sheet.until('the question stands', () => document.querySelector('dialog[open] #confirm-modal-ok'));
+    }
+    await post.open();
+    await sheet.until('the link stands', () => /** @type {HTMLElement | null} */ (document.querySelector('#invite-link-output'))?.hidden === false);
+    if (parked) {
+      await hands.answered(false);
+      await sheet.click('#invite-done');
+    } else await sheet.page.keyboard.press('Escape');
+    await hands.dialogGone();
+  }
+});
+
 test('the link is copied, and said when it could not be', async () => {
   await open();
   sheet.answer('POST /auth/invites', { data: { invite: INVITE, token: 'abc', email_sent: false } });

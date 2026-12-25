@@ -163,8 +163,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Settings -> API access no longer misses a change while a menu is open** (#3709). What another
   device changed while the menu of a token was open now shows once the menu is closed. An expired
   token the server still calls active is asked for up to ten times as intended, also when tokens are
-  created or revoked in between. Cancelling the question before revoking or removing a token gives the
-  focus back to its row even if the list was redrawn behind it.
+  created or revoked in between. Cancelling the question before revoking or removing a token, or a
+  failure after it, gives the focus back to its row even if the list was redrawn behind it.
 - **On a shared device, the next account starts with a freshly loaded app** (#3585). When someone
   else signs in, whether after signing out or after a session has ended, Yuvomi now reloads once and
   shows only what belongs to that account. Signing in again with the same account goes on as before.

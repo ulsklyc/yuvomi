@@ -271,7 +271,8 @@ function openInviteDialog(state: Invitations) {
       wirePresetHint(panel);
       bindChildStartHint(panel, 'invite-family-role', 'invite-child-hint');
       part('#cancel-add-invite').addEventListener('click', () => dialog.close());
-      part('#invite-done').addEventListener('click', () => dialog.close());
+      // Shown once the invitation is stored: nothing to discard, also when the answer came under a question.
+      part('#invite-done').addEventListener('click', () => dialog.close({ force: true }));
       part('#invite-link-copy').addEventListener('click', async () => {
         // The answer stands at the link, not as a toast over the dialog.
         part('#invite-copy-status').textContent = await copyLink(link) ? t('settings.invites.copied') : t('settings.invites.copyFailed');

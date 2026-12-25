@@ -520,6 +520,18 @@ function bindTokenFreshness(container: HTMLElement, {
 /** The one button of a row, whatever list it stands in by now. */
 const rowButton = (container: HTMLElement, id: number | string) => container.querySelector<HTMLElement>(`[data-api-token-id="${id}"] button`);
 
+/**
+ * The list may have been drawn again behind a question; then the button that asked is gone and the
+ * dialog leaves the focus on the page root (#3709). It goes back to the row, unless the person has
+ * put it somewhere else by now.
+ */
+function focusRowAgain(container: HTMLElement, id: number | string, btn: HTMLElement) {
+  if (btn.isConnected) return;
+  const at = document.activeElement;
+  const lost = !at || at === document.body || at.id === 'main-content' || at.closest('.modal-overlay--closing');
+  if (lost) rowButton(container, id)?.focus({ preventScroll: true });
+}
+
 function bindEvents(container: HTMLElement, initialTokens: ApiToken[], users: TokenSubject[], currentUserId: number | undefined, signal: AbortSignal | undefined) {
   const form = container.querySelector<HTMLFormElement>('#api-token-form');
   const list = container.querySelector('#api-token-list');
@@ -656,8 +668,7 @@ function bindEvents(container: HTMLElement, initialTokens: ApiToken[], users: To
       confirmLabel: t('settings.apiTokenRevoke'),
       detail: t('settings.apiTokenRevokeDetail'),
     })) {
-      // The list may have been drawn again behind the question; then the button that asked is gone (#3709).
-      if (!btn.isConnected) rowButton(container, id)?.focus({ preventScroll: true });
+      focusRowAgain(container, id, btn);
       return;
     }
     try {
@@ -671,6 +682,7 @@ function bindEvents(container: HTMLElement, initialTokens: ApiToken[], users: To
       showToast(t('settings.apiTokenRevokedToast'), 'default');
     } catch (err) {
       showToast(errorSentence(err), 'danger');
+      focusRowAgain(container, id, btn);
     }
   });
 
@@ -688,7 +700,7 @@ function bindEvents(container: HTMLElement, initialTokens: ApiToken[], users: To
       confirmLabel: t('settings.apiTokenRemove'),
       detail: t('settings.apiTokenRemoveDetail'),
     })) {
-      if (!btn.isConnected) rowButton(container, id)?.focus({ preventScroll: true });
+      focusRowAgain(container, id, btn);
       return;
     }
     try {
@@ -711,6 +723,7 @@ function bindEvents(container: HTMLElement, initialTokens: ApiToken[], users: To
             showToast(errorSentence(reloadErr), 'danger');
           }
         }
+        focusRowAgain(container, id, btn);
         return;
       }
     }
