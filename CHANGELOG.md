@@ -48,6 +48,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   runs across the whole row before it closes. Undo is offered as before.
 
 ### Fixed
+- **Repeating events from an ICS subscription are on the right day again** (#3145). A series in
+  a time zone behind UTC that starts late enough to fall on the next UTC day - a Monday 19:00
+  practice from a Google calendar in Chicago - was shown on the day before, at the right time; a
+  series ahead of UTC that starts shortly after midnight was shown a day late. The series is now
+  worked out in its own time zone, which also keeps its clock time across daylight saving changes.
+  On the first sync after the update, existing entries are matched to the series by their start, or
+  else by their day, and keep their assigned people and reminders. A series on several weekdays can
+  have had an entry the evening before that the series never meant: it is removed, and the day that
+  was missing is added new, without the old entry's reminders. An entry you edited by hand keeps your
+  changes. Waste calendars subscribed by URL are read again too.
 - **An unreadable answer no longer overwrites the household's time zone or counts as saved** (#3591).
   When a proxy answered with its login page, taking over the time zone of the browser could replace
   the zone another admin had chosen, and Settings and the overview said "saved" although nothing had
