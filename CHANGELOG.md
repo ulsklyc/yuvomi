@@ -49,14 +49,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - **A running budget series no longer stores a category and subcategory that do not belong
-  together** (#3558). `PUT /api/v1/budget/{id}/series` accepted a new category while keeping an
-  unrelated stored subcategory, and a new subcategory alone against an unrelated stored category -
-  both silently, where `PUT /api/v1/budget/{id}` already refused the same pair with
-  `entry_subcategory_invalid`. Either route now checks the resulting pair the same way whenever a
-  category or a subcategory is sent, `category: null` included. An entry whose own category comes
-  from "Only this entry" sends both fields together as soon as either changes, so changing only the
-  subcategory of such an entry for a whole series no longer runs into that check with a pair you
-  never chose.
+  together** (#3558). `PUT /api/v1/budget/{id}/series` accepted a new category next to an unrelated
+  stored subcategory and dropped a subcategory that did not fit, both silently. Such a pair is now
+  refused with `entry_subcategory_invalid`, as `PUT /api/v1/budget/{id}` does. `subcategory: null`
+  keeps the stored subcategory of a running series too; until now it chose the first one of the
+  category.
 - **Settings no longer list a CalDAV account twice** (#3625). On the calendar synchronisation and
   reminder list sheets, two reloads that overlapped, for example "Sync now" while a list was still
   being read, showed every account twice. Each account now appears once, as of the reload that

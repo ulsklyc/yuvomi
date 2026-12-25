@@ -400,6 +400,19 @@ test('#3558: PUT /:id/series: category: null behaelt die gespeicherte Kategorie,
   assert.equal(r.body.data.series.subcategory, 'subscription_entertainment');
 });
 
+test('#3558: PUT /:id/series: subcategory: null behaelt die gespeicherte, mit fremder Kategorie weist sie ab', async () => {
+  const other = db.prepare("SELECT key FROM budget_subcategories WHERE category_key = 'subscriptions' ORDER BY sort_order DESC, key DESC").pluck().get();
+  const anchor = insertEntry({
+    title: 'nullsub', amount: -10, category: 'subscriptions', subcategory: other,
+    date: '2033-04-10', is_recurring: 1, recurrence_interval: 'monthly',
+  });
+  const kept = await call('PUT', `/${anchor}/series`, { body: { subcategory: null } });
+  assert.equal(kept.status, 200, JSON.stringify(kept.body));
+  assert.equal(kept.body.data.series.subcategory, other);
+  const refused = await call('PUT', `/${anchor}/series`, { body: { category: 'food', subcategory: null } });
+  assert.deepEqual([refused.status, refused.body.reason], [400, 'entry_subcategory_invalid']);
+});
+
 test('PUT /:id: Konto setzen und wieder entfernen', async () => {
   const acc = db.prepare("INSERT INTO budget_accounts (name, created_by) VALUES ('Spar', ?)").run(A).lastInsertRowid;
   const id = insertEntry({ title: 'acc-toggle', amount: -5, category: 'food', date: '2033-04-10' });
