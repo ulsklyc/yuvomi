@@ -366,10 +366,10 @@ export function bindDocumentAttachField(panel: HTMLElement, {
   field.querySelector('[data-doc-attach-pick]')!.addEventListener('click', async () => {
     const alreadyLinked = new Set(items.filter((i) => i.kind === 'document').map((i) => i.id!));
     const picked = await openDocumentPicker(panel, { excludeIds: alreadyLinked, single: maxItems === 1 });
-    for (const doc of picked!) {
+    for (const doc of picked) {
       if (!addItem({ kind: 'document', id: doc.id, name: doc.name, mime: doc.mime_type || '' })) break;
     }
-    if (picked!.length) renderChips();
+    if (picked.length) renderChips();
   });
 
   renderChips();
@@ -475,12 +475,12 @@ function readInitialIds(field: HTMLElement): { id: number; name: string; mime?: 
  *
  * @param options.excludeIds - bereits verknüpfte Dokumente
  * @param options.single - nur ein Dokument wählbar
- * @returns ausgewählte Dokumente
+ * @returns ausgewählte Dokumente, leer bei jedem Abbruch
  */
 function openDocumentPicker(
   panel: HTMLElement,
   { excludeIds = new Set(), single = false }: { excludeIds?: Set<number>; single?: boolean } = {},
-): Promise<PickableDocument[] | null> {
+): Promise<PickableDocument[]> {
   return new Promise((resolve) => {
     const overlay = document.createElement('div');
     overlay.className = 'doc-attach-picker';
@@ -529,7 +529,7 @@ function openDocumentPicker(
     const selected = new Set<number>();
     let documents: PickableDocument[] = [];
 
-    const close = (result: PickableDocument[] | null) => {
+    const close = (result: PickableDocument[]) => {
       overlay.remove();
       releaseBackground();
       if (opener?.isConnected) opener.focus();
@@ -537,7 +537,7 @@ function openDocumentPicker(
     };
     // Das Overlay liegt ueber einem offenen Modal; die Zurueck-Geste meint
     // deshalb zuerst den Picker (#871). Ohne Auswahl heisst zu: abgebrochen.
-    attachOverlay(overlay, () => close(null));
+    attachOverlay(overlay, () => close([]));
 
     const renderList = () => {
       const needle = searchEl.value.trim().toLowerCase();

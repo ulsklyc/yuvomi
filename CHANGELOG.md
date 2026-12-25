@@ -48,6 +48,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   runs across the whole row before it closes. Undo is offered as before.
 
 ### Fixed
+- **Going back out of the document picker no longer shows an error.** In a form with attachments,
+  the back gesture closed "Select document" and then reported that something went wrong. It now
+  closes the picker like "Cancel" does and leaves the attachments as they were.
 - **An unreadable answer no longer overwrites the household's time zone or counts as saved** (#3591).
   When a proxy answered with its login page, taking over the time zone of the browser could replace
   the zone another admin had chosen, and Settings and the overview said "saved" although nothing had
