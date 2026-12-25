@@ -38,6 +38,7 @@ main#component-root
         box-sizing: border-box
         min-width: 48px
         min-height: 48px
+        margin-right: -8px
         margin-left: -8px
         padding-right: 8px
         padding-left: 8px
@@ -84,8 +85,8 @@ main#component-root
         display: flex
         box-sizing: border-box
         min-height: auto
-        margin-left: auto
         flex-shrink: 0
+        order: 1
         user-select: none
         div.health-person-switcher
           display: flex
@@ -549,6 +550,7 @@ main#component-root
         display: flex
         box-sizing: border-box
         min-height: auto
+        margin-left: auto
         flex-shrink: 0
         align-items: center
         row-gap: 4px
@@ -623,6 +625,9 @@ main#component-root
         flex-grow: 1
         row-gap: 16px
         column-gap: 16px
+        div.health-stage
+          display: none
+          box-sizing: border-box
         section.health-priority-region
           box-sizing: border-box
           min-width: auto

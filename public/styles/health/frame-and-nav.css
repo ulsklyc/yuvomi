@@ -79,8 +79,10 @@
   min-height: var(--target-base);
   min-inline-size: var(--target-base);
   /* Die Treffflaeche reicht bis an die Kante, das Zeichen steht auf der
-   * Fluchtlinie des Inhalts (wie settings-toolbar__back). */
-  margin-inline-start: calc(-1 * var(--space-2));
+   * Fluchtlinie des Inhalts (wie settings-toolbar__back). Auch hinten ragt sie
+   * in den Abstand: so beginnt der Titel, wo er neben dem Siegel begann
+   * (#2361, sonst rueckte er beim Wechsel um 8px). */
+  margin-inline: calc(-1 * var(--space-2));
   padding-inline: var(--space-2);
   color: var(--color-accent);
   font-size: var(--text-base);
@@ -141,6 +143,25 @@
 @media (max-width: 1023px) {
   .health-page[data-health-pushed] .health-toolbar > .page-toolbar__actions {
     display: none;
+  }
+
+  /* DIE PERSONENWAHL BLEIBT AN DER KANTE (#2361). Auf der Uebersicht stand das
+   * Werkzeug rechts von ihr, im Bereich nicht: beim Zurueck sprang sie um 52px.
+   * Schmal steht das Werkzeug deshalb vor ihr. */
+  .health-toolbar__person {
+    order: 1;
+  }
+
+  .health-toolbar__person:not(:empty) {
+    margin-inline-start: 0;
+  }
+
+  .health-toolbar__person:not(:empty) + .page-toolbar__actions {
+    margin-inline-start: auto;
+  }
+
+  .health-page[data-health-pushed] .health-toolbar__person {
+    margin-inline-start: auto;
   }
 }
 
@@ -513,8 +534,8 @@
   padding-inline: var(--page-inline-pad);
 }
 
-/* Ein neuer Bereich blendet ein: seit R16 ueber swapContent()
- * (utils/content-swap.ts, health.js markAreaEntering) und in jeder Breite -
+/* Ein neuer Bereich blendet ein: in der Spalte seit R16 ueber swapContent(),
+ * schmal seit #2361 ueber swapRegion() (utils/content-swap.ts, areas-nav.ts) -
  * die eigene Klasse `.health-panel--entering` ist entfallen. */
 
 /* Hier stand `.health-panel__head` - der Traeger des Panel-Titels, den die

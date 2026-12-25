@@ -357,7 +357,8 @@ test('health areas: every area has its address, old ?tab= links redirect, fastin
 
     // Zurueck zur Uebersicht: dort steht die Liste aller Bereiche.
     await page.click('.health-toolbar__back');
-    await page.waitForFunction(() => location.pathname === '/health');
+    // Schmal wechselt die Ebene einen Frame nach der Adresse (#2361).
+    await page.waitForSelector('[data-health-panel="/health"]:not([hidden])');
     assert.deepEqual(await shown(), { path: '/health', panels: ['/health'], title: 'Gesundheit', back: false, tabBars: 0 });
     const ids = await page.$$eval('.health-areas__list [data-md-id]', (rows) => rows.map((row) => row.dataset.mdId));
     for (const id of ['vitals', 'fasting', 'meds', 'prevention', 'labs', 'activity', 'nutrition']) {
@@ -371,6 +372,8 @@ test('health areas: every area has its address, old ?tab= links redirect, fastin
     // scrollt, scrollt nicht - die Zeile ist ja sichtbar - und trifft danach
     // die Tab-Leiste; auf main ging das um 30px gut.
     await page.waitForFunction(() => document.querySelector('.health-priority-region')?.getBoundingClientRect().height > 0);
+    // Solange der Ebenenwechsel laeuft (#2361), trifft elementFromPoint nur <html>.
+    await page.waitForFunction(() => !document.documentElement.classList.contains('page-swapping'));
     await clickFasting(page, '.health-areas__list [data-md-id="fasting"]');
     await page.waitForFunction(() => location.pathname === '/health/fasting');
     await page.waitForSelector(FAB);

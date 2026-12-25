@@ -7,7 +7,7 @@ import { t } from '/i18n.js';
 import { html } from 'lit-html';
 import { safeUrl } from '/utils/safe-url.ts';
 import { draw, elementsOf } from '/utils/lit-draw.ts';
-import { swapContent } from '/utils/content-swap.ts';
+import { swapContent, swapRegion } from '/utils/content-swap.ts';
 import { HEALTH_AREAS, HEALTH_OVERVIEW_ID, healthAreaRoute, rememberHealthRoute } from '/utils/health-tabs.ts';
 import { healthState } from './state.ts';
 import { isSplitNow, syncHoists } from './detail-chrome.ts';
@@ -50,6 +50,11 @@ type HealthArea = ReturnType<typeof HEALTH_AREAS>[number];
 // Bühne (`.health-stage`) im Scrollport. Umziehen statt neu bauen: die Panels
 // halten Zustand (Person, Zeitraum, offene Diagramme), und die Detailspalte ist
 // unter der Schwelle `display: none` (layout.css) - dort kann nichts stehen.
+//
+// SCHMAL HAT JEDE EBENE IHRE EIGENE BÜHNE (#2361): die der Übersicht steht
+// unter der Bereichsliste, die eines Bereichs darüber. Mit einer einzigen Bühne
+// sprang sie beim Wechsel an eine andere Stelle (Layout-Shift 0,64 bei
+// 390x844, auch im Seitenübergang). Die leere ist nicht da (`:empty`).
 
 
 function areaRowMarkup(area: HealthArea) {
@@ -101,7 +106,9 @@ export function placePanels() {
   const split = isSplitNow();
   const target = split
     ? healthState._container.querySelector('.split-view__detail [data-md-body]')
-    : healthState._container.querySelector('[data-health-stage]');
+    : healthState._container.querySelector((healthState._activeArea ?? HEALTH_OVERVIEW_ID) === HEALTH_OVERVIEW_ID
+      ? '[data-health-stage]'
+      : '[data-health-area-stage]');
   if (!target || healthState._panelsHost.parentElement === target) return;
   // Der Detailkopf gehoert nur der Detailspalte (R14 P6, A8 P2-2).
   if (split && healthState._detailHead) target.replaceChildren(healthState._detailHead, healthState._panelsHost);
@@ -134,23 +141,17 @@ function syncDetailHead() {
   }
 }
 
-/* DER NEUE BEREICH BLENDET EIN - IN JEDER BREITE (R14 P11, R16 Bewegung).
- * Schmal schaltete der Wechsel nur `hidden` um; seit R14 blendete er dort,
- * am Desktop schnitt die Detailspalte weiter hart. Jetzt ueber den geteilten
- * Helfer (utils/content-swap.ts). Zwischen zwei Bereichen nur Deckkraft: sie
- * stehen untereinander in einer Liste, eine Seitwaertsrichtung gibt es nicht.
- *
- * SCHMAL IST DER BEREICH EINE EBENE TIEFER (R18): dort ersetzt er die
- * Uebersicht, und Zurueck fuehrt zu ihr. Hinein gleitet er deshalb von der
- * Seite, zu der man geht (`direction` +1), zurueck die Uebersicht von der
- * anderen (-1) - 8px, in RTL gespiegelt, unter reduzierter Bewegung nur die
- * Blende. In der Split-Ansicht steht die Liste daneben, es bleibt bei 0.
+/* DER NEUE BEREICH BLENDET EIN - IN DER SPALTE (R14 P11, R16 Bewegung).
+ * Am Desktop schnitt die Detailspalte hart; jetzt ueber den geteilten Helfer
+ * (utils/content-swap.ts). Nur Deckkraft: die Bereiche stehen untereinander in
+ * einer Liste, eine Seitwaertsrichtung gibt es nicht. Schmal wechselt die Ebene
+ * (activateArea).
  *
  * Der Tausch selbst ist das Umschalten von `hidden` davor; hier laeuft nur
  * die Bewegung, und ein zweiter Wechsel bricht sie ab. */
-function markAreaEntering(route: string, direction = 0) {
+function markAreaEntering(route: string) {
   const panel = [...healthState._container!.querySelectorAll<HTMLElement>('[data-health-panel]')].find((p) => p.dataset.healthPanel === route);
-  if (panel) swapContent(panel, null, { direction });
+  if (panel) swapContent(panel, null);
 }
 
 /**
@@ -159,6 +160,30 @@ function markAreaEntering(route: string, direction = 0) {
  * Darstellungswechsel.
  */
 export function activateArea(id: string) {
+  const container = healthState._container;
+  if (!container?.isConnected) return;
+  healthState._wantedArea = id;
+  const previous = healthState._activeArea;
+  if (!previous || previous === id || isSplitNow()) {
+    showArea(id);
+    return;
+  }
+  // SCHMAL IST DER BEREICH EINE EBENE TIEFER (R18): er ersetzt die Uebersicht,
+  // und Zurueck fuehrt zu ihr - derselbe Drill-down-Wechsel wie in den
+  // Einstellungen (swapRegion): hinein von der Seite, zu der man geht, zurueck
+  // andersherum, in RTL gespiegelt, unter reduzierter Bewegung nur die Blende.
+  //
+  // DER TAUSCH LAEUFT EINEN FRAME SPAETER. Er zeigt deshalb den dann zuletzt
+  // verlangten Bereich: ein zweiter Tipp davor gewinnt.
+  const direction = id === HEALTH_OVERVIEW_ID ? -1 : previous === HEALTH_OVERVIEW_ID ? 1 : 0;
+  swapRegion(container.querySelector('.health-browse'), () => {
+    const wanted = healthState._wantedArea!;
+    if (wanted !== healthState._activeArea) showArea(wanted);
+  }, { direction, fade: container.querySelector('.health-toolbar') })
+    .catch((err) => console.error('[Health] area switch failed:', err));
+}
+
+function showArea(id: string) {
   if (!healthState._container?.isConnected) return;
   const route = healthAreaRoute(id);
   const previous = healthState._activeArea;
@@ -169,8 +194,8 @@ export function activateArea(id: string) {
   for (const panel of healthState._container.querySelectorAll<HTMLElement>('[data-health-panel]')) {
     panel.hidden = panel.dataset.healthPanel !== route;
   }
-  const drill = !narrow ? 0 : id === HEALTH_OVERVIEW_ID ? -1 : previous === HEALTH_OVERVIEW_ID ? 1 : 0;
-  if (previous && previous !== id) markAreaEntering(route, drill);
+  placePanels();
+  if (!narrow && previous && previous !== id) markAreaEntering(route);
   rememberHealthRoute(route);
   syncHealthHeader();
   updateHealthFab(route);
@@ -185,9 +210,6 @@ export function activateArea(id: string) {
   maybeMountLabs(route);
   maybeMountActivity(route);
   maybeMountNutrition(route);
-  if (narrow && scroller && previous !== id) {
-    scroller.scrollTop = id === HEALTH_OVERVIEW_ID ? healthState._overviewScroll : 0;
-  }
   // Die Zeilen laden, sobald die Liste zu sehen ist. Danach zieht nur der
   // verlassene Bereich nach - er hat womöglich gerade etwas gespeichert.
   if (!healthState._statusesRequested && (!narrow || id === HEALTH_OVERVIEW_ID)) refreshAllAreaStatuses();
@@ -195,6 +217,11 @@ export function activateArea(id: string) {
   if (id === HEALTH_OVERVIEW_ID) healthState._pushedFromOverview = false;
   syncDetailHead();
   syncHoists();
+  // Erst nach den Umzuegen: was danach ueber der Liste einzieht („Heute
+  // faellig"), rechnet der Browser auf den Scrollstand drauf (Scroll-Anker).
+  if (narrow && scroller && previous !== id) {
+    scroller.scrollTop = id === HEALTH_OVERVIEW_ID ? healthState._overviewScroll : 0;
+  }
 }
 
 export function wireAreasNav(signal: AbortSignal | undefined) {
