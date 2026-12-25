@@ -303,7 +303,7 @@
     "test:nav-badges": "node --test test/test-nav-badges.js",
     "test:sidebar-pinned": "node --test test/test-sidebar-pinned.js",
     "test:category-manager": "node test/test-category-manager.js && node --loader ./test/test-browser-loader.mjs --test test/test-category-manager-lifecycle.js",
-    "test:sortable-reorder": "node --test test/test-sortable-reorder.js",
+    "test:sortable-reorder": "node --loader ./test/test-browser-loader.mjs --test test/test-sortable-reorder.js",
     "test:wall-timer": "node --test test/test-wall-timer.js",
     "test:datepicker": "node test/test-datepicker.js",
     "test:datepicker-browser": "node scripts/with-env.mjs DB_PATH=:memory: node --test --test-concurrency=1 test/test-datepicker-browser.js",
