@@ -4,7 +4,7 @@
  *        Teilaufgaben abhaken, Haken in der Beschreibung setzen, kommentieren,
  *        ablegen, löschen. Eine Fassung für jede Ansicht, die eine Aufgabe
  *        anzeigt.
- * Abhängigkeiten: components/detail-view.ts (Präsentation), api.js,
+ * Abhängigkeiten: components/detail-view/index.ts (Präsentation), api.js,
  *                 utils/task-fields.ts (was ein Feld bedeutet),
  *                 utils/day-label.ts, tasks.css
  *
@@ -32,7 +32,7 @@
 import { api } from '/api.js';
 import { t, formatTime } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
-import { openDetailView, closeDetailView, visibilityRow } from '/components/detail-view.ts';
+import { openDetailView, closeDetailView, visibilityRow } from '/components/detail-view/index.ts';
 import { closeModal, btnLoading, refocusAfterRender } from '/components/modal.js';
 import { recurrenceRow } from '/rrule-ui.ts';
 import { scheduleUndoableDelete, offerUndo } from '/utils/undo-delete.ts';
@@ -58,7 +58,7 @@ import {
   docMime, docHref, docIcon, formatDueDate, seriesDoneText, repeatsElsewhere,
 } from '/utils/task-fields.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
-import type { DetailAction, DetailClose, DetailHead, DetailRow, DetailSection } from '/components/detail-view.ts';
+import type { DetailAction, DetailClose, DetailHead, DetailRow, DetailSection } from '/components/detail-view/index.ts';
 
 type Id = number | string;
 
@@ -1112,8 +1112,8 @@ function taskReminderSummary(reminders: TaskReminders) {
 }
 
 /**
- * Der Kopf der Aufgaben-Leseansicht (components/detail-view.ts
- * `detailHeadEl`): wann sie faellig ist, in den Worten der Liste ("Heute
+ * Der Kopf der Aufgaben-Leseansicht (components/detail-view/index.ts
+ * `headMarkup`): wann sie faellig ist, in den Worten der Liste ("Heute
  * faellig", "Ueberfaellig · 11.08."), und wer sie hat - als Avatare mit Namen.
  */
 function taskDetailHead(task: DetailTask): DetailHead {

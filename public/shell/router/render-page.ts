@@ -15,7 +15,7 @@ import { moduleSectionOf } from './branding.ts';
 import { endModuleFeedback } from '/utils/toast-show.ts';
 import { accountDocument } from './account-document.ts';
 import { PAGE_LEFT, navigationIdle, settleClosingOverlays } from './scroll-ports.ts';
-import { bindModalsToPage } from '/components/modal.js';
+import { bindModalsToPage } from '/components/modal/lifecycle.ts';
 import { swapPage } from '/utils/view-transition.ts';
 import { rememberVisitedPlace } from './search-results.ts';
 import { navCatalog, disableFailedThirdPartyModule } from './nav-items.ts';

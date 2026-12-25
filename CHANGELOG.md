@@ -63,6 +63,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   runs across the whole row before it closes. Undo is offered as before.
 
 ### Fixed
+- **Going back out of the document picker no longer shows an error.** In a form with attachments,
+  the back gesture closed "Select document" and then reported that something went wrong. It now
+  closes the picker like "Cancel" does and leaves the attachments as they were.
 - **The navigation bar on phones no longer flutters at the end of a page** (#3577). A short swipe up
   and down there closed the bar, and reaching the end opened it again at once.
 - **The status ring of a finished or started task reacts to the mouse again** (#3700). It takes the
@@ -163,6 +166,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Leaving the shift plan while it is loading no longer shows its error on the way to the next
   page.** If the load failed after you had already chosen another page, "Something went wrong"
   appeared under the address of that page and stayed until it had loaded.
+- **The area list in Health no longer shows another member's entry as your own** (#3501). The line
+  under Vitals, Cycle, Medications, Labs or Activity could name what someone else shares with the
+  household, or what you record for them, when it was newer than yours.
 - **The close button of the fasting settings no longer moves while a change is saved** (#3557). The
   "Saved" line took up space only once it had text, so the sheet grew when the answer arrived and a
   click could miss the button. The buttons below the goal on the fasting page stay in place too.

@@ -215,29 +215,31 @@ test('retired clock writes cannot repaint another subject or a refreshed same-ro
       const { api } = await import('/api.js');
       const { startFastingClock, fastingClockSwitchHtml } = await import('/components/fasting-controls.js');
       const root = document.createElement('section'); document.body.append(root);
-      const markup = () => `${fastingClockSwitchHtml()}<span data-fasting-timer></span><span data-fasting-segments></span><select data-fasting-clock-default><option>elapsed</option><option>remaining</option></select>`;
-      const put = api.put, toast = window.yuvomi.showToast;
-      let toasts = 0;
-      window.yuvomi.showToast = () => { toasts++; };
+      const drawPath = '/utils/lit-draw.js';
+      const { draw } = await import(drawPath);
+      const rest = `<span data-fasting-timer></span><span data-fasting-segments></span><select data-fasting-clock-default><option>elapsed</option><option>remaining</option></select>`;
+      const put = api.put;
+      const toasts = () => document.querySelectorAll('.toast').length;
+      const standing = toasts();
       const checks = [];
       try {
         for (const replacement of ['subject', 'refresh']) for (const reject of [false, true]) {
-          root.replaceChildren();
-          root.insertAdjacentHTML('beforeend', markup());
+          draw(root, fastingClockSwitchHtml());
+          root.insertAdjacentHTML('beforeend', rest);
           let settle;
           api.put = () => new Promise((resolve, fail) => { settle = () => reject ? fail(new Error('late failure')) : resolve({ data: { clock_mode: 'remaining' } }); });
           const stopOld = startFastingClock(root, { start_at: new Date(Date.now() - 48 * 3600000).toISOString(), goal_minutes: 60 }, null);
           root.querySelector('[data-fasting-clock-mode="remaining"]').click();
           stopOld();
-          root.replaceChildren();
-          root.insertAdjacentHTML('beforeend', markup());
+          draw(root, fastingClockSwitchHtml());
+          root.insertAdjacentHTML('beforeend', rest);
           const stopNew = startFastingClock(root, { start_at: new Date(Date.now() - 3600000).toISOString(), goal_minutes: null }, null, { clock_mode: 'elapsed' }, { writable: replacement !== 'subject' });
           const before = root.innerHTML;
           settle(); await new Promise((resolve) => setTimeout(resolve, 0));
-          checks.push({ replacement, reject, unchanged: before === root.innerHTML, toasts });
+          checks.push({ replacement, reject, unchanged: before === root.innerHTML, toasts: toasts() - standing });
           stopNew();
         }
-      } finally { api.put = put; window.yuvomi.showToast = toast; root.remove(); }
+      } finally { api.put = put; root.remove(); }
       return checks;
     });
     assert.deepEqual(results.map(({ unchanged, toasts }) => ({ unchanged, toasts })), Array.from({ length: 4 }, () => ({ unchanged: true, toasts: 0 })));
