@@ -1775,6 +1775,37 @@ test('occurrenceSeriesBody: eine geaenderte Subcategory nimmt die Category mit (
     'category geht mit, obwohl nur subcategory sich geaendert hat');
 });
 
+/**
+ * Hat die Kategorie genau eine Unterkategorie, waehlt das Formular sie vor, auch
+ * wenn die Buchung keine traegt. Das ist keine Aenderung: als solche nahm sie die
+ * alte Kategorie der Buchung mit und drehte eine inzwischen umkategorisierte
+ * Serie bei einer reinen Titelaenderung zurueck (Codex zu #3581).
+ */
+test('die vorgewaehlte einzige Unterkategorie ist keine Aenderung der Serie (#3558)', () => {
+  const entry = {
+    id: 4, recurrence_parent_id: 1, is_recurring: 0, title: 'Verein', amount: -30, date: '2026-09-05',
+    category: 'club', subcategory: '', account_id: 7, visibility: 'shared', responsible_users: [],
+  };
+  const rhythm = {
+    is_recurring: 1, recurrence_interval: 'monthly', recurrence_interval_count: 1,
+    recurrence_virtual: 0, recurrence_confirm: 0,
+  };
+  const dialogBody = {
+    title: 'Verein neu', amount: -30, category: 'club', subcategory: 'fee', date: '2026-09-05',
+    ...rhythm, account_id: 7, responsible_user_ids: [],
+  };
+  const anchor = { ...entry, id: 1, recurrence_parent_id: null, is_recurring: 1 };
+  assert.deepEqual(budgetUi.occurrenceSeriesBody(dialogBody, entry, 'fee'), { title: 'Verein neu' });
+  assert.deepEqual(budgetUi.anchorSeriesBody(dialogBody, anchor, 'fee'), { title: 'Verein neu', ...rhythm });
+
+  // Eine echte Wahl nimmt weiter beide Felder mit - auch die einer Unterkategorie,
+  // die erst im offenen Dialog angelegt wurde (beim Oeffnen stand dort nichts).
+  const pair = { title: 'Verein neu', category: 'club', subcategory: 'fee' };
+  assert.deepEqual(budgetUi.occurrenceSeriesBody(dialogBody, entry, ''), pair);
+  assert.deepEqual(budgetUi.occurrenceSeriesBody(dialogBody, entry, 'other'), pair);
+  assert.deepEqual(budgetUi.anchorSeriesBody(dialogBody, anchor, ''), { ...pair, ...rhythm });
+});
+
 test('anchorSeriesBody: Rhythmus mit, Werte nur geaendert, Betrag gegen den gezeigten (#1035)', () => {
   // Nach "alle kuenftigen" an einem Vorkommen haelt die Definition andere
   // Werte als die gebuchte erste Buchung, mit deren Werten das Formular
