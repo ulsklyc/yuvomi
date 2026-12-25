@@ -80,7 +80,7 @@ const CATALOG = {
   defaults: { capability: 'none' },
   invitePresets: { restrictedModules: ['budget', 'health'] },
 };
-const INVITE = { id: 7, display_name: 'Opa', username: 'opa', email: null, family_role: 'grandparent', role: 'admin', expires_at: '2026-11-04T10:00:00Z' };
+const INVITE = { id: 7, display_name: 'Opa', username: 'opa', email: null, family_role: 'grandparent', role: 'admin', expires_at: '2099-11-04T10:00:00Z' };
 
 /**
  * Opens the sheet.
@@ -679,7 +679,8 @@ test('open invitations say who, as what and until when', async () => {
   assert.equal(await sheet.see('#injected'), null);
   const first = await meta(`${INVITES} [data-invite-id="7"]`);
   assert.equal(first[0], ['@opa', await sheet.t('settings.familyRoleGrandparent'), await sheet.t('settings.systemAdminBadge')].join(' · '));
-  assert.equal(first[1], await sheet.t('settings.invites.expires', { date: '04.11.' }));
+  // The year only goes without saying in the running year, so the fixture lies far from it.
+  assert.equal(first[1], await sheet.t('settings.invites.expires', { date: '04.11.2099' }));
   assert.equal((await meta(`${INVITES} [data-invite-id="8"]`))[0], await sheet.t('settings.familyRoleChild'), 'the title is not said twice');
 
   await open();
