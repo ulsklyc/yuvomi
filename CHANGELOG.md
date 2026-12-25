@@ -162,9 +162,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Leaving the shift plan while it is loading no longer shows its error on the way to the next
   page.** If the load failed after you had already chosen another page, "Something went wrong"
   appeared under the address of that page and stayed until it had loaded.
+- **The area list in Health no longer shows another member's entry as your own** (#3501). The line
+  under Vitals, Cycle, Medications, Labs or Activity could name what someone else shares with the
+  household, or what you record for them, when it was newer than yours.
 - **The close button of the fasting settings no longer moves while a change is saved** (#3557). The
   "Saved" line took up space only once it had text, so the sheet grew when the answer arrived and a
   click could miss the button. The buttons below the goal on the fasting page stay in place too.
+- **"Done" after creating an invitation no longer asks to discard changes.** In Settings > Household >
+  Family members the invitation was stored and its link shown, but closing the dialog still asked
+  whether to throw away what had been entered. It now closes at once.
+- **Moving yourself in the order of the household is read out with your name alone.** The handle of
+  your own row and the announcement for screen readers added the word "Me" to the name.
 - **The overview no longer saves its default arrangement over your own when the settings could not be
   read** (#3599). "Customize" now reads them again first and stays closed if that fails. An "Undo"
   that does not reach the server no longer shows the old arrangement as if it were stored.
@@ -177,6 +185,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The wall tablet settings no longer claim there is no tablet when the list cannot be loaded**
   (#3431). After a failed load the page said "No wall tablet created yet.", as in a household
   without one. It now says why the list is missing and offers another try.
+- **Settings -> API access no longer misses a change while a menu is open** (#3709). What another
+  device changed while the menu of a token was open now shows once the menu is closed. An expired
+  token the server still calls active is asked for up to ten times as intended, also when tokens are
+  created or revoked in between. Cancelling the question before revoking or removing a token, or a
+  failure after it, gives the focus back to its row even if the list was redrawn behind it.
 - **On a shared device, personal choices no longer carry over to the next member** (#3588). The
   recently used task filters, both "Assigned to me" switches, the person filter and waste types of
   the calendar and the people in the shift overview are now kept per account. What was stored
