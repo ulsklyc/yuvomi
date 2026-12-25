@@ -16,6 +16,7 @@ import { t } from '/i18n.js';
 import { draw } from '/utils/lit-draw.ts';
 import { authHero, authError, wirePasswordToggle, showAuthError } from '/utils/auth-ui.ts';
 import { navigate } from '/shell/navigation.ts';
+import { dropDeviceChoices } from '/utils/account-storage.ts';
 
 /** Was `/auth/oidc/config` über die Anmeldewege sagt. */
 interface OidcConfig {
@@ -52,6 +53,9 @@ function setAppBranding(appName: unknown) {
 
 /** Rendert die Login-Seite in den gegebenen Container. */
 export async function render(container: HTMLElement): Promise<void> {
+  // Wer sich erst jetzt anmeldet, erbt keine Wahl ohne Konto (#3588) - hier,
+  // weil der SSO-Weg nur ein Link ist und an auth.login() vorbeifuehrt.
+  dropDeviceChoices();
   const storedAppName = getStoredAppName();
 
   // SSO-Kapabilität VOR dem ersten Paint ermitteln, damit der SSO-Block nicht

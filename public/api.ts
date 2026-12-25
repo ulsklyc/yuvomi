@@ -410,7 +410,6 @@ const api = {
 
 const auth = {
   loginWithPasskey: async (credential: object) => {
-    dropDeviceChoices();
     const res = await api.post('/auth/passkeys/login/verify', { credential });
     setPermissions(res?.permissions);
     setHouseholdSize(res?.householdSize);
@@ -419,7 +418,8 @@ const auth = {
     return res;
   },
   login: async (username: string, password: string) => {
-    // Wer sich erst jetzt anmeldet, erbt keine Wahl ohne Konto (#3588).
+    // Auch hier, nicht nur auf der Anmeldeseite (#3588): die Einrichtung meldet
+    // an ihr vorbei an (pages/setup).
     dropDeviceChoices();
     const res = await api.post('/auth/login', { username, password });
     setPermissions(res?.permissions);

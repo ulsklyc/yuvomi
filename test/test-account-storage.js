@@ -49,6 +49,7 @@ globalThis.fetch = /** @type {any} */ (async () => ({
 
 const { auth, api } = /** @type {any} */ (await import('../public/api.js'));
 const { render: renderTasks, __test: tasks } = /** @type {any} */ (await import('../public/pages/tasks/index.ts'));
+const { render: renderLogin } = /** @type {any} */ (await import('../public/pages/login/index.ts'));
 const { __test: calendar } = /** @type {any} */ (await import('../public/pages/calendar/index.ts'));
 const filters = /** @type {any} */ (await import('../public/pages/calendar/filters-sheet.ts'));
 const overlays = /** @type {any} */ (await import('../public/pages/calendar/overlays.ts'));
@@ -62,15 +63,16 @@ const signIn = async (/** @type {{ id: number }} */ user) => {
   await auth.me();
 };
 
-/** The real render() of the tasks page. The mini DOM does not carry it to the end; what it reads from storage happens before. */
-async function openTasks(/** @type {{ id: number }} */ user) {
+/** The real render() of a page. The mini DOM does not carry it to the end; what it does with the storage happens before. */
+async function openPage(/** @type {(root: MiniElement) => Promise<void>} */ render) {
   const restoreDom = installMiniDom();
   class Root extends MiniElement {
     querySelector() { return /** @type {any} */ (new Root('div')); }
     querySelectorAll() { return []; }
   }
-  try { await renderTasks(new Root('div'), { user }); } catch { /* see above */ } finally { restoreDom(); }
+  try { await render(new Root('div')); } catch { /* see above */ } finally { restoreDom(); }
 }
+const openTasks = (/** @type {{ id: number }} */ user) => openPage((root) => renderTasks(root, { user }));
 
 test('tasks: "assigned to me" and recent filters belong to the account', async () => {
   local.clear();
@@ -184,6 +186,15 @@ test('without a session the old values belong to nobody who signs in later', asy
 });
 
 const MARKS = ['yuvomi:birthdays:autoImport', 'yuvomi-replay-tour', 'yuvomi:settings:notice'];
+test('opening the sign-in page ends the old values, so a sign-in through SSO inherits nothing', async () => {
+  seedOld();
+  answer = { status: 200, body: {} };
+  // Single sign-on is a plain link there: no auth.login() runs, the next start finds B's session.
+  await openPage((root) => renderLogin(root));
+  await signIn(B);
+  assert.deepEqual(stored(), {});
+});
+
 const setMarks = () => { session.clear(); for (const k of [...MARKS, 'yuvomi-health-tab']) session.setItem(k, '1'); };
 
 test('the one-time marks stay over a reload', async () => {
