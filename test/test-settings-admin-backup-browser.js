@@ -430,6 +430,13 @@ test('while a restore runs no second one starts, the old refusal is gone, and th
 test('a restore that went through starts the app anew', async () => {
   // Its own page: this one is left.
   const own = await openSheetPage(harness);
+  // The app that starts here would register its service worker, and that one answers for every page
+  // of this browser from then on, past the stubs (as openAppPage in component-harness.js has it off).
+  await own.page.evaluateOnNewDocument(() => {
+    const off = () => Promise.reject(new Error('no service worker in this suite'));
+    ServiceWorkerContainer.prototype.register = off;
+    Object.defineProperty(ServiceWorkerContainer.prototype, 'ready', { configurable: true, get: off });
+  });
   const first = sheet;
   sheet = own;
   hands = handsOf(own);
@@ -451,10 +458,11 @@ test('a restore that went through starts the app anew', async () => {
       });
     });
     const said = await own.t('settings.backupRestoredToast');
-    const left = own.page.waitForNavigation({ timeout: 10_000 });
     await own.click(RESTORE);
     await own.answerQuestion(true);
-    await left;
+    // Not waitForNavigation(): the question takes its history entry back as it closes, and that
+    // counts as one, long before the reload. The app stands once it has drawn its own navigation.
+    await own.until('the app stands anew', () => sessionStorage.getItem('left') && document.querySelector('#app .nav-bottom'));
     assert.deepEqual(JSON.parse(await own.page.evaluate(() => sessionStorage.getItem('left') ?? 'null')),
       { sent: ['foreign.db', 4096], toasts: [['success', said]] });
   } finally {
