@@ -159,6 +159,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The close button of the fasting settings no longer moves while a change is saved** (#3557). The
   "Saved" line took up space only once it had text, so the sheet grew when the answer arrived and a
   click could miss the button. The buttons below the goal on the fasting page stay in place too.
+- **The overview no longer saves its default arrangement over your own when the settings could not be
+  read** (#3599). "Customize" now reads them again first and stays closed if that fails. An "Undo"
+  that does not reach the server no longer shows the old arrangement as if it were stored.
 - **A running budget series no longer stores a category and subcategory that do not belong
   together** (#3558). `PUT /api/v1/budget/{id}/series` accepted a new category next to an unrelated
   stored subcategory and dropped a subcategory that did not fit, both silently. Such a pair is now
