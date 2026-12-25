@@ -17450,7 +17450,6 @@ test('das Wochenraster der Kueche schneidet keine Karte ab', () => {
  * ──────────────────────────────────────────────────────────────────────────── */
 test('der Mehr-Knopf der Aufgabenzeile steht auf jedem Geraet, und das Detail traegt dieselben Wege (#925, R18/D6)', () => {
   const page   = read('../public/pages/tasks.js');
-  const detail = read('../public/components/task-detail.ts');
   const css    = read('../public/styles/tasks.css');
 
   // 1. KEINE REGEL BLENDET DEN MEHR-KNOPF AUS (Critique 2026-10-16). Bis hier
@@ -17499,18 +17498,11 @@ test('der Mehr-Knopf der Aufgabenzeile steht auf jedem Geraet, und das Detail tr
     'unarchive-task':  'toggleTaskArchive(',
   };
 
-  // Der Detail-Pfad: die Ansicht selbst und die Knoten, die sie baut. Ab
-  // `function subtaskListNode` bis zum Ende von `openTaskDetail` liegen beide.
-  // Sie wohnen seit #918 in der geteilten Komponente - genau darum greift der
-  // Ersatzweg jetzt auch dort, wo die Aufgabe aus der Uebersicht geoeffnet wird.
-  const detailStart = detail.indexOf('function subtaskListNode(');
-  const detailEnd   = detail.indexOf('async function advanceTaskStatus(');
-  assert.ok(detailStart > -1 && detailEnd > detailStart,
-    'der Detail-Pfad (subtaskListNode ... openTaskDetail) ist nicht mehr auffindbar - '
-    + 'der Guard misst sonst die falsche Datei-Haelfte');
-  // Das Bearbeiten-Formular gehoert dem Modul und wird der Ansicht gereicht
-  // (#918); der Mount-Block ist deshalb Teil desselben Wegs.
-  const detailPath = detail.slice(detailStart, detailEnd) + topFunction(page, 'function openTaskView(');
+  // Der Detail-Pfad: die Teile der geteilten Leseansicht (#918), die der
+  // Nutzer dort bedient. Das Bearbeiten-Formular gehoert dem Modul und wird
+  // der Ansicht gereicht; der Mount-Block ist deshalb Teil desselben Wegs.
+  const detailPath = ['subtasks', 'index'].map((part) => read(`../public/components/task-detail/${part}.ts`)).join('\n')
+    + topFunction(page, 'function openTaskView(');
 
   for (const action of actions) {
     const call = TOUCH_PATH[action];
@@ -17523,30 +17515,8 @@ test('der Mehr-Knopf der Aufgabenzeile steht auf jedem Geraet, und das Detail tr
       + 'auf dem Telefon gibt es dann keinen Weg zu dieser Handlung (genau #925)');
   }
 
-  // 4. Und der Aufruf muss ERREICHBAR sein, nicht bloss dastehen. Die erste
-  //    Fassung dieses Guards endete bei Schritt 3 und blieb gruen, als die
-  //    Gegenprobe den Abschnitt wieder auf `if (!task.subtasks?.length) return
-  //    null` zurueckdrehte: der Add-Block stand noch im Quelltext, nur lief er
-  //    nie. Genau der Zustand von #925 - der Weg existiert und ist zu.
-  //
-  //    Messbar ist die Regel dahinter: ein Abschnitt darf nur wegfallen, wenn
-  //    er auch nichts ANZUBIETEN hat. Die Bedingung, die den Add-Knopf gattert,
-  //    muss deshalb im Frueh-Ausstieg mitgelesen werden.
-  const nodeFn = /function subtaskListNode\([\s\S]*?\n\}/.exec(detail);
-  assert.ok(nodeFn, 'subtaskListNode ist nicht mehr auffindbar');
-  const gate = /^\s*const (\w+) = [^\n]*canEditTaskDefinition\(task[,)]/m.exec(nodeFn[0]);
-  assert.ok(gate,
-    'subtaskListNode gattert den Anlege-Weg nicht mehr an canEditTaskDefinition - '
-    + 'entweder darf jetzt jeder anlegen, oder der Knopf ist weg (#925)');
-  const bail = /if \([^)]*\)\s*return null;/.exec(nodeFn[0]);
-  assert.ok(bail, 'der Frueh-Ausstieg von subtaskListNode ist nicht mehr auffindbar');
-  assert.ok(bail[0].includes(gate[1]),
-    `der Abschnitt steigt bei leerer Liste aus, ohne "${gate[1]}" zu lesen - dann faellt er `
-    + 'auch dann weg, wenn er den Anlege-Knopf zu zeigen haette, und auf dem Telefon '
-    + 'gibt es keinen Weg zur ERSTEN Unteraufgabe (#925)');
-  assert.ok(new RegExp(`if \\(${gate[1]}\\)`).test(nodeFn[0]),
-    `der Anlege-Knopf haengt nicht mehr an "${gate[1]}" - der Guard misst dann eine `
-    + 'Bedingung, die den Knopf gar nicht mehr gattert');
+  // 4. Dass der Weg auch bei LEERER Liste erreichbar ist (genau #925), misst
+  //    test:task-detail-browser: die Ansicht ohne Schritt bietet das Anlegen an.
 });
 
 /**
@@ -19097,7 +19067,7 @@ test('dashboard: Timer und Listener haengen am Signal des eigenen Aufbaus, nicht
  * Fassaden, die den Dialog schliessen, ohne aus `modal.js` zu kommen.
  *
  * `closeDetailView()` in `components/detail-view/index.ts` delegiert an `closeModal()`
- * (dort am Ende von `closeDetailView`), und `task-detail.ts` importiert es -
+ * (dort am Ende von `closeDetailView`), und `task-detail` importiert es -
  * fuer den Guard sah dieser Weg nach gar keinem Schliessen aus (Review zu
  * #1070).
  *
@@ -21171,6 +21141,8 @@ const ALIAS_PENDING = new Set([
   '../public/pages/join/index.ts', '../public/pages/login/index.ts', '../public/pages/reset-password/index.ts',
   '../public/pages/forgot-password/index.ts', '../public/components/user-multi-select.ts',
   '../public/components/tag-manager.ts',
+  // The two fields of a comment: always .input, unseen while the component set className.
+  '../public/components/task-detail/comments.ts',
 ]);
 
 test('R17 E6: Dialog-Markup traegt `.form-label`/`.form-input`, nicht die Alias-Klassen', () => {
@@ -21857,7 +21829,7 @@ test('keine Seite zeigt den Text des Servers ohne Zuordnung, die offenen stehen 
   for (const name of [...shoppingParts, 'pages/waste.js', 'pages/health.js', 'settings/pages/modules-health.ts', 'utils/kitchen-transfer.ts', 'components/category-manager/index.ts',
     'pages/documents.js', 'utils/document-folder-delete.ts', 'pages/subscriptions.js',
     'pages/inventory.js', 'pages/notes.js', 'pages/contacts.js', 'pages/birthdays.js', 'pages/tasks.js',
-    'components/task-detail.ts', 'components/modal/confirm-answer.ts', 'pages/schedule.js',
+    ...['comments', 'note', 'status', 'subtasks', 'writes'].map((part) => `components/task-detail/${part}.ts`), 'components/modal/confirm-answer.ts', 'pages/schedule.js',
     'components/quick-links-manager.ts', 'settings/pages/modules-kitchen.ts', 'pages/calendar.js',
     'settings/pages/admin-immich.ts', 'pages/dashboard.js', 'pages/meals.js', 'pages/pantry.js']) {
     assert.equal(SERVER_TEXT_OPEN.has(name), false, `${name} steht auf 0 und gehoert nicht in die Liste`);
