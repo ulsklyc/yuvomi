@@ -100,6 +100,13 @@ describe('rruleToGraphRecurrence', () => {
     assert.equal(r.range.endDate, '2026-12-31');
   });
 
+  it('monatlich am n-ten Wochentag wird relativeMonthly (#2876)', () => {
+    const third = rruleToGraphRecurrence('FREQ=MONTHLY;BYDAY=3SU', '2026-01-18', HOUSEHOLD_TZ);
+    assert.deepEqual(third?.pattern, { type: 'relativeMonthly', interval: 1, daysOfWeek: ['sunday'], index: 'third' });
+    const last = rruleToGraphRecurrence('FREQ=MONTHLY;INTERVAL=2;BYDAY=-1FR', '2026-01-30', HOUSEHOLD_TZ);
+    assert.deepEqual(last?.pattern, { type: 'relativeMonthly', interval: 2, daysOfWeek: ['friday'], index: 'last' });
+  });
+
   it('YEARLY trägt Monat und Tag aus dem Startdatum', () => {
     const r = rruleToGraphRecurrence('FREQ=YEARLY', '2026-03-07', HOUSEHOLD_TZ);
     assert.deepEqual(r.pattern, { type: 'absoluteYearly', interval: 1, dayOfMonth: 7, month: 3 });

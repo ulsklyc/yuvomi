@@ -4,10 +4,14 @@
  * Abhängigkeiten: /i18n.js
  */
 
-import { t, formatDateInput, parseDateInput, isDateInputValid } from '/i18n.js';
+import { t, getLocale, formatDateInput, parseDateInput, isDateInputValid } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
 import { hasExplicitZone, isValidTimeZone, wallTimeValue } from '/shared/timezone.ts';
 import { formSwitchRowHtml } from '/components/toggle-row.ts';
+import {
+  NTH_ORDINALS, WEEKDAY_CODES, firstNthWeekdayFrom, followNthWeekday, nthWeekdayOf, parseNthWeekday,
+  type NthWeekday,
+} from '/utils/nth-weekday.ts';
 
 const FREQ_OPTIONS = () => [
   { value: '',        label: t('rrule.freqNone') },
@@ -27,8 +31,6 @@ const WEEKDAYS = () => [
   { value: 'SU', label: t('rrule.daySu') },
 ];
 
-const WEEKDAY_CODES = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
-
 /** Zone (`tzid`) und gespeicherter Start der Serie, fuer ein UNTIL mit Uhrzeit (`untilDayOf`). */
 interface RRuleSeries {
   seriesZone?: string | null;
@@ -43,7 +45,15 @@ interface RRuleParts {
   until: string;
   count?: number | null;
   lastDay?: boolean;
+  nth?: NthWeekday | null;
 }
+
+/** "Am dritten Sonntag": ein ganzer Satz je Paar, weil die Ordnungszahl sich in vielen Sprachen nach dem Wochentag richtet. */
+const nthLabel = ({ ordinal, weekday }: NthWeekday) => t(`rrule.nth${weekday}${ordinal === -1 ? 'last' : ordinal}`);
+
+/** Voller Name des Wochentags in der Sprache der Oberflaeche. 2023-01-01 war ein Sonntag. */
+const weekdayName = (code: string) => new Intl.DateTimeFormat(getLocale(), { weekday: 'long', timeZone: 'UTC' })
+  .format(new Date(Date.UTC(2023, 0, 1 + WEEKDAY_CODES.indexOf(code))));
 
 /**
  * Wochentag eines Kalendertags als RRULE-Kuerzel, '' ohne gueltiges Datum.
@@ -127,7 +137,7 @@ function untilDayOf(value: string, { seriesZone = null, seriesStart = null }: RR
  * @param series Zone und Start der Serie, fuer ein UNTIL mit Uhrzeit (`untilDayOf`).
  */
 export function parseRRule(rule: string | null | undefined, series: RRuleSeries = {}): Required<RRuleParts> {
-  const result: Required<RRuleParts> = { freq: '', interval: 1, byday: [], until: '', count: null, lastDay: false };
+  const result: Required<RRuleParts> = { freq: '', interval: 1, byday: [], until: '', count: null, lastDay: false, nth: null };
   if (!rule) return result;
 
   for (const segment of String(rule).replace(/^RRULE:/i, '').split(';')) {
@@ -151,6 +161,9 @@ export function parseRRule(rule: string | null | undefined, series: RRuleSeries 
     // gesetzt hat.
     if (key === 'BYMONTHDAY' && val.trim() === '-1') result.lastDay = true;
   }
+  // "3SU" ist kein Wochentag der Wochenknoepfe, sondern die Monatswahl (#2876).
+  result.nth = parseNthWeekday(rule);
+  if (result.nth) result.byday = [];
   return result;
 }
 
@@ -168,7 +181,7 @@ export function parseRRule(rule: string | null | undefined, series: RRuleSeries 
  * rechnet (`server/utils/rrule-until.js`).
  * @returns RRULE-String oder null (keine Wiederholung)
  */
-export function buildRRule({ freq, interval, byday, until, count = null, lastDay = false }: RRuleParts): string | null {
+export function buildRRule({ freq, interval, byday, until, count = null, lastDay = false, nth = null }: RRuleParts): string | null {
   if (!freq) return null;
 
   const parts = [`FREQ=${freq}`];
@@ -179,6 +192,7 @@ export function buildRRule({ freq, interval, byday, until, count = null, lastDay
   // Nur monatlich: "am letzten Tag des Jahres" waere jeder 31. Dezember und
   // damit ein fester Tag - die Angabe traegt dort nichts bei (#960).
   if (freq === 'MONTHLY' && lastDay) parts.push('BYMONTHDAY=-1');
+  else if (freq === 'MONTHLY' && nth) parts.push(`BYDAY=${nth.ordinal}${nth.weekday}`);
   if (count && count > 0) {
     parts.push(`COUNT=${count}`);
   } else if (until) {
@@ -290,6 +304,8 @@ export interface RRuleFieldOptions extends RRuleSeries {
   expandsFromStart: boolean;
   /** "endet nach N Malen" anbieten */
   allowCount?: boolean;
+  /** "monatlich am n-ten Wochentag" anbieten (#2876); nur der Kalender */
+  allowNthWeekday?: boolean;
   /** "ab Erledigung" anbieten */
   allowFromCompletion?: boolean;
   /** "ab Erledigung" ist gewaehlt */
@@ -362,6 +378,24 @@ export function renderRRuleFields(prefix: string, existingRule: string | null | 
     ? `<input type="hidden" id="${prefix}-rrule-source" value="${String(existingRule).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)}">`
       + `<input type="hidden" id="${prefix}-rrule-source-until" value="${parsed.until.replace(/[^0-9-]/g, '')}">`
     : '';
+
+  // Ohne gespeicherte Wahl steht der Vorschlag zum Start bereit, noch verborgen.
+  const nth = parsed.nth ?? nthWeekdayOf(parseDateInput(opts.startDate)) ?? { ordinal: 1, weekday: 'MO' };
+  const nthHtml = opts.allowNthWeekday ? `
+          ${formSwitchRowHtml({ label: t('rrule.nthWeekday'), checked: Boolean(parsed.nth), attrs: { id: `${prefix}-rrule-nth` } })}
+          <div class="rrule-row" id="${prefix}-rrule-nth-fields"${parsed.nth ? '' : ' hidden'}>
+            <div class="form-group">
+              <label class="label form-label" for="${prefix}-rrule-nth-ordinal">${t('waste.ordinalPositionLabel')}</label>
+              <select class="input form-input" id="${prefix}-rrule-nth-ordinal">${NTH_ORDINALS.map((ordinal) =>
+                `<option value="${ordinal}" ${nth.ordinal === ordinal ? 'selected' : ''}>${nthLabel({ ordinal, weekday: nth.weekday })}</option>`).join('')}</select>
+            </div>
+            <div class="form-group">
+              <label class="label form-label" for="${prefix}-rrule-nth-weekday">${t('waste.ordinalWeekdayLabel')}</label>
+              <select class="input form-input" id="${prefix}-rrule-nth-weekday">${WEEKDAYS().map(({ value }) =>
+                `<option value="${value}" ${nth.weekday === value ? 'selected' : ''}>${weekdayName(value)}</option>`).join('')}</select>
+            </div>
+          </div>
+          <p class="rrule-anchor__hint" id="${prefix}-rrule-nth-hint" hidden></p>` : '';
 
   return `
     <div class="rrule-fields" id="${prefix}-rrule-fields">
@@ -441,6 +475,7 @@ export function renderRRuleFields(prefix: string, existingRule: string | null | 
           <p class="rrule-anchor__hint" id="${prefix}-rrule-monthday-hint"${parsed.lastDay ? '' : ' hidden'}>${
             monthEndHintText(opts.startDate, { expandsFromStart, rule: existingRule })
           }</p>
+          ${nthHtml}
         </div>
 
         ${allowFromCompletion ? `
@@ -517,6 +552,7 @@ export function describeRRule(rule: string | null | undefined, opts: RRuleSeries
   // Angabe steht in der Klammer, wo bei WEEKLY die Wochentage stehen: beide
   // beantworten dieselbe Frage.
   if (p.freq === 'MONTHLY' && p.lastDay) parts.push(`(${t('rrule.lastDayOfMonth')})`);
+  if (p.nth) parts.push(`(${nthLabel(p.nth)})`);
 
   // Die Endebedingung ist eine eigene Aussage und bekommt einen Trenner:
   // „Alle 2 Monate 5 Termine" las sich wie ein verunglückter Satz.
@@ -569,6 +605,55 @@ export function bindRRuleEvents(
   const hint        = root.querySelector<HTMLElement>(`#${prefix}-rrule-hint`);
   const monthdayHint = root.querySelector<HTMLElement>(`#${prefix}-rrule-monthday-hint`);
   const lastDayInput = root.querySelector<HTMLInputElement>(`#${prefix}-rrule-last-day`);
+  const nthInput     = root.querySelector<HTMLInputElement>(`#${prefix}-rrule-nth`);
+  const nthFields    = root.querySelector<HTMLElement>(`#${prefix}-rrule-nth-fields`);
+  const nthOrdinal   = root.querySelector<HTMLSelectElement>(`#${prefix}-rrule-nth-ordinal`);
+  const nthWeekday   = root.querySelector<HTMLSelectElement>(`#${prefix}-rrule-nth-weekday`);
+  const nthHint      = root.querySelector<HTMLElement>(`#${prefix}-rrule-nth-hint`);
+
+  // Der zuletzt gueltige Start: an ihm haengt, ob die Wahl mitwandert.
+  const startKey = () => parseDateInput(opts.getStartDate?.());
+  let nthStart = nthWeekdayOf(startKey()) ? startKey() : '';
+
+  /** Anzeige zur Wahl: Felder, Ordnungswoerter im Geschlecht des Tages, erster Termin. */
+  const syncNth = () => {
+    if (!nthInput || !nthOrdinal || !nthWeekday) return;
+    const weekday = nthWeekday.value;
+    for (const option of Array.from(nthOrdinal.options ?? [])) {
+      option.textContent = nthLabel({ ordinal: Number(option.value), weekday });
+    }
+    if (nthFields) nthFields.hidden = !nthInput.checked;
+    if (!nthHint) return;
+    const interval = parseInt(intervalEl?.value as string, 10) || 1;
+    const start = startKey();
+    const first = nthInput.checked
+      ? firstNthWeekdayFrom(start, { ordinal: Number(nthOrdinal.value), weekday }, interval) : null;
+    nthHint.hidden = !first || first === start;
+    if (nthHint.hidden) nthInput.removeAttribute('aria-describedby');
+    else {
+      nthInput.setAttribute('aria-describedby', nthHint.id);
+      nthHint.textContent = t('rrule.lastDayOfMonthHintOverride', {
+        startDate: dateText(start, { year: true }),
+        firstDate: dateText(first!, { year: true }),
+      });
+    }
+  };
+
+  const refreshNth = () => {
+    const start = startKey();
+    const suggested = nthWeekdayOf(start);
+    if (nthInput && nthOrdinal && nthWeekday && suggested) {
+      const next = nthInput.checked && nthStart
+        ? followNthWeekday({ ordinal: Number(nthOrdinal.value), weekday: nthWeekday.value }, nthStart, start)
+        : nthInput.checked ? null : suggested;
+      if (next) {
+        nthOrdinal.value = String(next.ordinal);
+        nthWeekday.value = next.weekday;
+      }
+      nthStart = start;
+    }
+    syncNth();
+  };
 
   const refreshMonthdayHint = () => {
     if (!monthdayHint || typeof opts.getStartDate !== 'function') return;
@@ -618,6 +703,7 @@ export function bindRRuleEvents(
   const refreshStartDate = () => {
     refreshMonthdayHint();
     refreshImpliedDay();
+    refreshNth();
   };
 
   if (!freqSelect) return { refreshMonthdayHint, refreshStartDate };
@@ -651,9 +737,24 @@ export function bindRRuleEvents(
   });
 
   intervalEl?.addEventListener('input', updateUnit);
+  intervalEl?.addEventListener('input', syncNth);
+  nthOrdinal?.addEventListener('change', syncNth);
+  nthWeekday?.addEventListener('change', syncNth);
   untilInput?.addEventListener('change', refreshMonthdayHint);
   countInput?.addEventListener('input', refreshMonthdayHint);
+  // "Letzter Tag" und "am n-ten Wochentag" beantworten dieselbe Frage.
+  nthInput?.addEventListener('change', () => {
+    if (nthInput.checked && lastDayInput) {
+      lastDayInput.checked = false;
+      syncMonthdayHintVisibility();
+    }
+    syncNth();
+  });
   lastDayInput?.addEventListener('change', () => {
+    if (lastDayInput.checked && nthInput) {
+      nthInput.checked = false;
+      syncNth();
+    }
     refreshMonthdayHint();
     syncMonthdayHintVisibility();
   });
@@ -714,7 +815,13 @@ export function getRRuleValues(root: ParentNode, prefix: string) {
 
   const lastDay = !!root.querySelector<HTMLInputElement>(`#${prefix}-rrule-last-day`)?.checked;
 
-  const built = buildRRule({ freq, interval, byday, until, count, lastDay });
+  const nthInput = root.querySelector<HTMLInputElement>(`#${prefix}-rrule-nth`);
+  const nth = nthInput?.checked ? {
+    ordinal: Number(root.querySelector<HTMLSelectElement>(`#${prefix}-rrule-nth-ordinal`)?.value),
+    weekday: root.querySelector<HTMLSelectElement>(`#${prefix}-rrule-nth-weekday`)?.value || '',
+  } : null;
+
+  const built = buildRRule({ freq, interval, byday, until, count, lastDay, nth });
 
   // WER NICHTS ÄNDERT, ÄNDERT NICHTS: Dieses Formular kennt nur einen Ausschnitt
   // von RFC 5545 (FREQ, INTERVAL, BYDAY, UNTIL, COUNT). Eine aus einem
@@ -728,6 +835,9 @@ export function getRRuleValues(root: ParentNode, prefix: string) {
   // Eine bewusst geleerte Wiederholung (built === null) fällt nicht darunter.
   const source = root.querySelector<HTMLInputElement>(`#${prefix}-rrule-source`)?.value || '';
   const sourceParsed = parseRRule(source);
+  // Wo die Wahl nicht angeboten wird (Aufgaben), zeigt das Formular sie nicht -
+  // der Vergleich darf sie dann auch nicht verlangen.
+  if (!nthInput) sourceParsed.nth = null;
   const shownUntil = root.querySelector<HTMLInputElement>(`#${prefix}-rrule-source-until`)?.value;
   if (shownUntil) sourceParsed.until = shownUntil;
   const rule = (built && source && buildRRule(sourceParsed) === built) ? source : built;

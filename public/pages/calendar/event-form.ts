@@ -779,6 +779,7 @@ export function buildEventModalContent({ mode, event, date, reminder = null, tim
 
     ${renderRRuleFields('event', isEdit ? event.recurrence_rule : null, {
       allowCount: true,
+      allowNthWeekday: true,
       expandsFromStart: true,
       // Kanonischer Datums-Key aus dem Kalenderzustand. Das Widget formatiert
       // ihn nur; es kennt weder die Zeit- noch die Ganztags-Feldnamen.

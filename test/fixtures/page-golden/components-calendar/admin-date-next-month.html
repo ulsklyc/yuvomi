@@ -1265,6 +1265,72 @@
               <p class="rrule-anchor__hint" hidden id="event-rrule-monthday-hint">
                 Das eingegebene Datum 11.03.2026 ist kein eigener Termin. Der erste Termin ist am 31.03.2026.
               </p>
+              <div class="form-switch">
+                <label class="toggle-row toggle-row--switch">
+                  <span class="toggle-row__label">
+                    An einem Wochentag im Monat
+                  </span>
+                  <span class="toggle">
+                    <input id="event-rrule-nth" role="switch" type="checkbox">
+                    <span aria-hidden="true" class="toggle__track">
+                    </span>
+                  </span>
+                </label>
+              </div>
+              <div class="rrule-row" hidden id="event-rrule-nth-fields">
+                <div class="form-group">
+                  <label class="form-label label" for="event-rrule-nth-ordinal">
+                    Vorkommen
+                  </label>
+                  <select class="form-input input" id="event-rrule-nth-ordinal">
+                    <option value="1">
+                      Am ersten Mittwoch
+                    </option>
+                    <option :selected value="2">
+                      Am zweiten Mittwoch
+                    </option>
+                    <option value="3">
+                      Am dritten Mittwoch
+                    </option>
+                    <option value="4">
+                      Am vierten Mittwoch
+                    </option>
+                    <option value="-1">
+                      Am letzten Mittwoch
+                    </option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label class="form-label label" for="event-rrule-nth-weekday">
+                    Wochentag
+                  </label>
+                  <select class="form-input input" id="event-rrule-nth-weekday">
+                    <option value="MO">
+                      Montag
+                    </option>
+                    <option value="TU">
+                      Dienstag
+                    </option>
+                    <option :selected value="WE">
+                      Mittwoch
+                    </option>
+                    <option value="TH">
+                      Donnerstag
+                    </option>
+                    <option value="FR">
+                      Freitag
+                    </option>
+                    <option value="SA">
+                      Samstag
+                    </option>
+                    <option value="SU">
+                      Sonntag
+                    </option>
+                  </select>
+                </div>
+              </div>
+              <p class="rrule-anchor__hint" hidden id="event-rrule-nth-hint">
+              </p>
             </div>
           </div>
         </div>
