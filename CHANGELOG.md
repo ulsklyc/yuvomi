@@ -63,6 +63,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   runs across the whole row before it closes. Undo is offered as before.
 
 ### Fixed
+- **The API token list keeps its retry budget, and a held-back change still arrives** (#3709). Replacing
+  a planned retry no longer spends the budget before a request is sent, so an expired token still
+  leaves the active list after several local changes. A change that arrives while a row menu is open
+  is read again afterwards. Cancelling a confirmation after the list was redrawn behind it returns
+  the focus to the row.
 - **The navigation bar on phones no longer flutters at the end of a page** (#3577). A short swipe up
   and down there closed the bar, and reaching the end opened it again at once.
 - **Selecting text in a dialog no longer closes it** (#3636). A press inside a dialog that was released

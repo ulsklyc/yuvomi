@@ -371,9 +371,38 @@ let detachPreviousFreshness: (() => void) | null = null;
 type FreshnessDocument = {
   visibilityState: string;
   activeElement?: Element | null;
-  addEventListener: (type: string, fn: () => void) => void;
-  removeEventListener: (type: string, fn: () => void) => void;
+  body?: unknown;
+  querySelector?: (selector: string) => Element | null;
+  addEventListener: (type: string, fn: (event?: Event) => void) => void;
+  removeEventListener: (type: string, fn: (event?: Event) => void) => void;
 };
+
+function dialogIsOpen(doc: FreshnessDocument) {
+  try {
+    return Boolean(doc.querySelector?.('.modal-overlay'));
+  } catch {
+    return false;
+  }
+}
+
+function menuIsOpen(container: HTMLElement) {
+  try {
+    return Boolean(container.querySelector(':popover-open'));
+  } catch {
+    return false;
+  }
+}
+
+function focusTokenRow(container: HTMLElement, id: string) {
+  container.querySelector<HTMLElement>(`[data-api-token-id="${id}"] button`)?.focus({ preventScroll: true });
+}
+
+function tokenRowId(target: EventTarget | Element | null | undefined) {
+  const node = target as Element | null | undefined;
+  const row = node?.closest?.('[data-api-token-id]') as HTMLElement | null | undefined;
+  return row?.getAttribute?.('data-api-token-id') ?? row?.dataset?.apiTokenId ?? null;
+}
+
 type FreshnessOptions = {
   list: { isConnected?: boolean };
   getTokens: () => ApiToken[];
@@ -403,12 +432,37 @@ function bindTokenFreshness(container: HTMLElement, {
   let expiryTimer: unknown = null;
   let refreshSeq = 0;
   let retriesLeft = MAX_RETRIES;
+  let retryArmed = false;
+  let missedWhileMenu = false;
+  let lastRow: string | null = null;
+  let restoreRow: string | null = null;
 
   const clearTimer = () => {
     if (expiryTimer !== null) {
       cancel(expiryTimer);
       expiryTimer = null;
     }
+    retryArmed = false;
+  };
+
+  const onRowFocus = (event?: Event) => {
+    const id = tokenRowId(event?.target);
+    if (id) lastRow = id;
+  };
+
+  const onFocusIn = () => {
+    if (!restoreRow || dialogIsOpen(doc)) return;
+    const active = doc.activeElement as (Element & { id?: string }) | null | undefined;
+    const lost = !active || active === doc.body || active.id === 'main-content';
+    const row = restoreRow;
+    restoreRow = null;
+    if (lost) focusTokenRow(container, row);
+  };
+
+  const onMenuToggle = () => {
+    if (!missedWhileMenu || menuIsOpen(container)) return;
+    missedWhileMenu = false;
+    refresh();
   };
 
   const dispose = () => {
@@ -416,6 +470,9 @@ function bindTokenFreshness(container: HTMLElement, {
     disposed = true;
     clearTimer();
     doc.removeEventListener('visibilitychange', onVisibilityChange);
+    doc.removeEventListener('focusin', onFocusIn);
+    container.removeEventListener?.('focusin', onRowFocus);
+    container.removeEventListener?.('toggle', onMenuToggle, true);
     signal?.removeEventListener('abort', dispose);
     if (detachPreviousFreshness === dispose) detachPreviousFreshness = null;
   };
@@ -431,9 +488,13 @@ function bindTokenFreshness(container: HTMLElement, {
     const overdue = hasOverdueToken(getTokens(), at);
     if (!overdue) retriesLeft = MAX_RETRIES;
     const retryAt = overdue && retriesLeft > 0 ? at + RETRY_MS : null;
-    if (expiry === null && retryAt === null) return;
-    const target = Math.min(expiry ?? Infinity, retryAt ?? Infinity);
-    if (target === retryAt) retriesLeft -= 1;
+    const menuAt = missedWhileMenu ? at + RETRY_MS : null;
+    if (expiry === null && retryAt === null && menuAt === null) return;
+    const target = Math.min(expiry ?? Infinity, retryAt ?? Infinity, menuAt ?? Infinity);
+    // Count a retry when its request is sent, not when the timer is planned.
+    // A local change replaces the timer; spending the budget there used it up
+    // without a read (#3709).
+    retryArmed = retryAt !== null && target === retryAt;
     const delay = Math.min(target - at, MAX_TIMEOUT_MS);
     expiryTimer = schedule(() => {
       expiryTimer = null;
@@ -444,6 +505,10 @@ function bindTokenFreshness(container: HTMLElement, {
       if (target > now()) {
         scheduleNext();
         return;
+      }
+      if (retryArmed) {
+        retriesLeft -= 1;
+        retryArmed = false;
       }
       refresh();
     }, delay);
@@ -464,16 +529,25 @@ function bindTokenFreshness(container: HTMLElement, {
       if (seq !== refreshSeq) return;
       if (Array.isArray(response?.data)) {
         const next = response.data;
-        // An open row menu is not drawn away; a later read brings the change.
-        if (JSON.stringify(next) !== JSON.stringify(getTokens()) && !container.querySelector(':popover-open')) {
+        const changed = JSON.stringify(next) !== JSON.stringify(getTokens());
+        // An open row menu is not drawn away. Ask again once it closes, and
+        // plan a read in case the close is missed (#3709).
+        if (changed && menuIsOpen(container)) {
+          missedWhileMenu = true;
+        } else if (changed) {
+          missedWhileMenu = false;
+          const dialogOpen = dialogIsOpen(doc);
+          const focusedRow = tokenRowId(doc.activeElement) ?? (dialogOpen ? lastRow : null);
           setTokens(next);
-          const focusedRow = doc.activeElement?.closest<HTMLElement>('[data-api-token-id]')?.dataset.apiTokenId;
           renderKeepingFocus(() => renderApiTokenList(container, next));
           // An expired row moves to the other list and gets another button, so
           // the helper above cannot find it again: focus the row's own button.
-          if (focusedRow) {
-            container.querySelector<HTMLElement>(`[data-api-token-id="${focusedRow}"] button`)?.focus({ preventScroll: true });
-          }
+          // While a confirmation is open the redraw must not take the focus;
+          // cancelling puts it back on the row (#3709).
+          if (focusedRow && dialogOpen) restoreRow = focusedRow;
+          else if (focusedRow) focusTokenRow(container, focusedRow);
+        } else {
+          missedWhileMenu = false;
         }
       }
       scheduleNext();
@@ -504,6 +578,9 @@ function bindTokenFreshness(container: HTMLElement, {
 
   detachPreviousFreshness = dispose;
   doc.addEventListener('visibilitychange', onVisibilityChange);
+  doc.addEventListener('focusin', onFocusIn);
+  container.addEventListener?.('focusin', onRowFocus);
+  container.addEventListener?.('toggle', onMenuToggle, true);
   signal?.addEventListener('abort', dispose, { once: true });
   scheduleNext();
 

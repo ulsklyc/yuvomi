@@ -705,6 +705,166 @@ test('bindTokenFreshness: Timer, 32-Bit-Clamp, visibilitychange, Cleanup und Sta
   assert.deepEqual(vis.getTokens().map((t) => t.id), [33]);
 });
 
+/**
+ * Harness for the #3709 freshness gaps. Timers and the document are stand-ins,
+ * same as the suite above.
+ * @param {any[]} initial
+ * @param {(path: string) => Promise<any>} apiGet
+ */
+function freshnessHarness(initial, apiGet) {
+  const container = fakeContainer();
+  const list = /** @type {MiniElement & { isConnected: boolean }} */ (container.nodes['#api-token-list']);
+  list.isConnected = true;
+  /** @type {Map<string, Set<(event?: any) => void>>} */
+  const containerListeners = new Map();
+  container.addEventListener = (/** @type {string} */ type, /** @type {(event?: any) => void} */ fn) => {
+    if (!containerListeners.has(type)) containerListeners.set(type, new Set());
+    containerListeners.get(type)?.add(fn);
+  };
+  container.removeEventListener = (/** @type {string} */ type, /** @type {(event?: any) => void} */ fn) => {
+    containerListeners.get(type)?.delete(fn);
+  };
+  let currentTime = NOW;
+  let tokens = [...initial];
+  let nextTimerId = 1;
+  /** @type {Map<number, { fn: () => void, delay: number }>} */
+  const timers = new Map();
+  /** @type {Map<string, Set<() => void>>} */
+  const listeners = new Map();
+  const body = { id: '' };
+  const doc = {
+    visibilityState: 'visible',
+    activeElement: /** @type {any} */ (null),
+    body,
+    overlay: /** @type {any} */ (null),
+    querySelector(/** @type {string} */ selector) {
+      return selector === '.modal-overlay' ? this.overlay : null;
+    },
+    addEventListener: (/** @type {string} */ type, /** @type {() => void} */ fn) => {
+      if (!listeners.has(type)) listeners.set(type, new Set());
+      listeners.get(type)?.add(fn);
+    },
+    removeEventListener: (/** @type {string} */ type, /** @type {() => void} */ fn) => {
+      listeners.get(type)?.delete(fn);
+    },
+  };
+  const ctrl = page.__test.bindTokenFreshness(container, {
+    list,
+    getTokens: () => tokens,
+    setTokens: (/** @type {any[]} */ next) => { tokens = next; },
+    apiGet,
+    doc,
+    now: () => currentTime,
+    schedule: (/** @type {() => void} */ fn, /** @type {number} */ delay) => {
+      const id = nextTimerId++;
+      timers.set(id, { fn, delay });
+      return id;
+    },
+    cancel: (/** @type {unknown} */ id) => { timers.delete(/** @type {number} */ (id)); },
+  });
+  return {
+    container,
+    containerListeners,
+    doc,
+    timers,
+    ctrl,
+    getTokens: () => tokens,
+    setTime: (/** @type {number} */ value) => { currentTime = value; },
+    fireContainer(/** @type {string} */ type, /** @type {any} */ event) {
+      for (const fn of containerListeners.get(type) ?? []) fn(event);
+    },
+    fireDoc(/** @type {string} */ type) {
+      for (const fn of listeners.get(type) ?? []) fn();
+    },
+  };
+}
+
+test('bindTokenFreshness: a replaced retry timer does not spend the budget (#3709)', async () => {
+  const soonIso = new Date(NOW + 5_000).toISOString();
+  let calls = 0;
+  const harness = freshnessHarness([
+    { ...TOKENS[0], id: 40, expires_at: soonIso, active: true },
+  ], async () => {
+    calls += 1;
+    return { data: [{ ...TOKENS[0], id: 40, expires_at: soonIso, active: true }] };
+  });
+  // The browser clock is already past the expiry, and the server still calls the token active.
+  harness.setTime(NOW + 5_000);
+  harness.ctrl.sync();
+  assert.equal(harness.timers.size, 1);
+  assert.equal([...harness.timers.values()][0].delay, page.RETRY_MS);
+  for (let i = 0; i < page.MAX_RETRIES; i += 1) harness.ctrl.sync();
+  assert.equal(calls, 0, 'replacing the timer sends no request');
+  assert.equal(harness.timers.size, 1, 'the retry is still planned after local changes');
+  const [retry] = harness.timers.values();
+  harness.timers.clear();
+  harness.setTime(NOW + 5_000 + retry.delay);
+  retry.fn();
+  await new Promise((r) => setImmediate(r));
+  assert.equal(calls, 1, 'the retry runs once the timer actually fires');
+  harness.ctrl.dispose();
+});
+
+test('bindTokenFreshness: a change held back by an open row menu is read again (#3709)', async () => {
+  let reads = 0;
+  const harness = freshnessHarness([
+    { ...TOKENS[0], id: 50, expires_at: null, active: true },
+  ], async () => {
+    reads += 1;
+    return {
+      data: [
+        { ...TOKENS[0], id: 50, expires_at: null, active: true },
+        { ...TOKENS[0], id: 51, name: 'Neu', expires_at: null, active: true },
+      ],
+    };
+  });
+  harness.container.nodes[':popover-open'] = /** @type {any} */ ({});
+  harness.fireDoc('visibilitychange');
+  await new Promise((r) => setImmediate(r));
+  assert.equal(reads, 1);
+  assert.deepEqual(harness.getTokens().map((token) => token.id), [50], 'the open menu keeps the list');
+  assert.equal(harness.timers.size, 1, 'a held-back change plans another read');
+  delete harness.container.nodes[':popover-open'];
+  const [retry] = harness.timers.values();
+  harness.timers.clear();
+  harness.setTime(NOW + retry.delay);
+  retry.fn();
+  await new Promise((r) => setImmediate(r));
+  assert.equal(reads, 2);
+  assert.deepEqual(harness.getTokens().map((token) => token.id), [50, 51]);
+  harness.ctrl.dispose();
+});
+
+test('bindTokenFreshness: cancelling a confirmation after a redraw returns focus to the row (#3709)', async () => {
+  const soonIso = new Date(NOW + 5_000).toISOString();
+  const harness = freshnessHarness([
+    { ...TOKENS[0], id: 60, name: 'Bald', expires_at: soonIso, active: true },
+  ], async () => ({
+    data: [{ ...TOKENS[0], id: 60, name: 'Bald', expires_at: soonIso, active: false }],
+  }));
+  let rowFocus = 0;
+  harness.container.nodes['[data-api-token-id="60"] button'] = /** @type {any} */ ({
+    focus: () => { rowFocus += 1; },
+  });
+  // The confirmation opened from this row. Focus then moved into the dialog.
+  harness.fireContainer('focusin', {
+    target: { closest: () => ({ dataset: { apiTokenId: '60' } }) },
+  });
+  harness.doc.overlay = {};
+  harness.doc.activeElement = { closest: () => null };
+  harness.doc.visibilityState = 'visible';
+  harness.fireDoc('visibilitychange');
+  await new Promise((r) => setImmediate(r));
+  assert.equal(harness.getTokens()[0].active, false);
+  assert.equal(rowFocus, 0, 'the open dialog keeps the focus');
+  // Cancel restores the remembered button, which the redraw removed, so focus falls to the page root.
+  harness.doc.overlay = null;
+  harness.doc.activeElement = { id: 'main-content' };
+  harness.fireDoc('focusin');
+  assert.equal(rowFocus, 1, 'cancelling returns the focus to the row');
+  harness.ctrl.dispose();
+});
+
 test('jeder neue Satz steht in jeder Sprache, uebersetzt und ohne Gedankenstrich', () => {
   const KEYS = [
     'apiTokensInactiveTitle', 'apiTokensInactiveHint', 'apiTokensNoneActive', 'apiTokenRemove',
