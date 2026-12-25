@@ -233,6 +233,7 @@ jobs:
           suite test:managers-browser           # tag manager and category manager over real nodes
           suite test:modal-signal-browser       # the dialog signal of modal.js
           suite test:paperless-folders-browser  # Paperless folders against a loopback Paperless
+          suite test:detail-view-browser # shared read view: sheet, popover, detail column and the way into the form
           suite test:paperless-components-browser # tag dialog, folder list and folder editor of Paperless
           suite test:paperless-tags-browser     # the live tag editor of Paperless
           suite test:passkey-card-browser       # focus and status line of the passkey card

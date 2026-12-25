@@ -1,7 +1,6 @@
 {
  "docs/assets/site.js\toxlint/no-unused-vars": 3,
  "public/api.ts\toxlint/no-restricted-syntax/SHELL-GLOBAL": 1,
- "public/components/detail-view.ts\toxlint/no-restricted-syntax/SHELL-GLOBAL": 1,
  "public/components/fasting-dial.ts\tknip/exports": 1,
  "public/components/icon-picker.ts\tknip/exports": 2,
  "public/components/icon-picker.ts\toxlint/no-restricted-syntax/SHELL-GLOBAL": 1,

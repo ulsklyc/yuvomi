@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { eachRule } from './css-rules.js';
-import { componentSource, healthSource, pageSource, routerSource } from './page-files.js';
+import { healthSource, pageSource, routerSource } from './page-files.js';
 import { appSources } from './app-sources.js';
 import { takesFakes } from './takes-fakes.js';
 import { readFileSync } from './read-source.js';
@@ -1068,18 +1068,6 @@ test('refocusAfterRender behaelt seinen Merker fuer weitere Neuaufbauten', () =>
     'zum Verwerfen braucht es einen eigenen Griff fuer alle, die an dieser Schicht vorbei schliessen');
 });
 
-/* Wer an modal.js vorbei schliesst, muss den Merker verwerfen - sonst wirkt er
- * dort weiter, wo diese Schicht nicht beteiligt war, und setzt den Fokus in
- * einen fremden Zusammenhang. */
-test('closeDetailView verwirft den Merker, wenn es am Modal vorbei schliesst', () => {
-  const src = componentSource('detail-view');
-  const fn = src.match(/export function closeDetailView\([\s\S]*?\n\}/)?.[0] ?? '';
-  assert.ok(fn, 'closeDetailView nicht gefunden');
-  assert.match(fn, /forgetRestore\(\)/,
-    'der Popover-Zweig kehrt ohne closeModal() zurueck - ohne Verwerfen bliebe der Merker '
-    + 'des vorigen Dialogs stehen');
-});
-
 /* DAS POPOVER GIBT DEN FOKUS UEBER DENSELBEN MERKER ZURUECK WIE EIN MODAL (#1083).
  *
  * Bis hierher verwarf `closeDetailView()` im Popover-Zweig nur den fremden
@@ -1192,25 +1180,6 @@ test('renderKeepingFocus traegt den Fokus ueber einen Neuaufbau ohne Schliessen 
     global.document.activeElement = vorher.active;
     global.document.body = vorher.body;
   }
-});
-
-test('das Popover gibt den Fokus nur zurueck, wo niemand woanders hin wollte (#1083)', () => {
-  const src = componentSource('detail-view');
-  const fn = src.match(/export function closeDetailView\([\s\S]*?\n\}/)?.[0] ?? '';
-  assert.match(fn, /if \(fokus && merker\) restoreFocusAfterClose\(merker\);\s*else forgetRestore\(\);/,
-    'Rueckgabe mit eigenem Merker, sonst verwerfen - nie einen fremden stehen lassen');
-  // Die Regel am Klick-daneben-Handler selbst, nicht an einer Zeile: seit er
-  // den Klick schluckt (Re-Kritik 2026-09-28, E2), steht die Pruefung auf
-  // "im Popover" als eigene Frueh-Rueckkehr davor - geschlossen wird danach
-  // weiterhin ohne Fokus-Rueckgabe, und nirgends im Handler mit.
-  const outside = src.match(/const onOutsideClick = \(e\) => \{[\s\S]*?\n {2}\};/)?.[0] ?? '';
-  assert.ok(outside, 'der Klick-daneben-Handler des Popovers ist auffindbar');
-  const schliesst = [...outside.matchAll(/closeDetailView\(([^)]*)\)/g)].map((m) => m[1].trim());
-  assert.ok(schliesst.length > 0, 'ein Klick daneben schliesst das Popover');
-  assert.deepEqual([...new Set(schliesst)], ['{ fokus: false }'],
-    'ein Klick daneben wollte woanders hin - der Fokus springt nicht zurueck');
-  assert.match(src, /if \(activePopover\) closeDetailView\(\{ fokus: false \}\)/,
-    'eine neue Ansicht nimmt den Fokus selbst');
 });
 
 /* REVIEW ZU #1070: die Klasse ist Darstellung, keine Identitaet.
@@ -1929,7 +1898,7 @@ test('M8: mobil ist Loeschen ein Icon-Knopf der Zielgroesse, das Wort nur fuer d
 
 /*
  * F3 (Re-Critique 2026-09-28, A5 P2-4): IN JEDEM FUSS PASST LOESCHEN IN SEINEN
- * KNOPF. Die Detailansicht (components/detail-view.ts) baut ihre Knoepfe mit
+ * KNOPF. Die Detailansicht (components/detail-view/index.ts) baut ihre Knoepfe mit
  * Symbol und einer `.btn__label`-Spanne, nicht mit losem Text. decorateFooterDelete
  * packte nur losen Text in `.modal-panel__delete-label`; das Wort blieb sichtbar
  * und ragte bei 390px aus dem 48px-Quadrat (Kontakt-Detail: Inhalt 72px, der

@@ -1,5 +1,5 @@
 /* ================================================================
- * Detail-/Vorschauansicht (components/detail-view.ts)
+ * Detail-/Vorschauansicht (components/detail-view/index.ts)
  *
  * Die Leseansicht einer bestehenden Entität. Sie erfindet nichts: Der
  * Farbstreifen kommt aus dem alten Termin-Popup, die Metazeile aus

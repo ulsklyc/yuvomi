@@ -44,6 +44,9 @@ import { test, before, beforeEach, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startHarness, openPage, gotoRoute } from './document-guards-harness.js';
 
+// The page-side `import(path)` is a browser URL; test:db-isolation cannot tell it from a Node import.
+process.env.DB_PATH = process.env.DB_PATH || ':memory:';
+
 let harness;
 
 before(async () => {
@@ -425,7 +428,7 @@ test('#1160 800x900 - unter einem hohen Popover legt sich der Toast nicht auf di
     await page.setViewport({ width: 800, height: 900, deviceScaleFactor: 1 });
     await seedDueReminder(page);
     await page.evaluate(async () => {
-      const { openDetailView } = await import('/components/detail-view.js');
+      const { openDetailView } = await import('/components/detail-view/index.js');
       const anchor = document.createElement('button');
       anchor.textContent = 'Anker';
       anchor.style.cssText = 'position:fixed;top:40px;left:300px';

@@ -5,7 +5,7 @@
 import type { Contact, DetailRow, DetailRowAction, OnBirthdayLinked } from './types.ts';
 import { api } from '/api.js';
 import { errorSentence } from '/utils/friendly-error.ts';
-import { leaveDetailTo } from '/components/detail-view.ts';
+import { leaveDetailTo } from '/components/detail-view/index.ts';
 import { t } from '/i18n.js';
 import { mayWritePath, pathAccess } from '/utils/module-access.ts';
 import { showToast } from '/utils/toast-show.ts';
@@ -32,7 +32,7 @@ export function birthdayHref(id: number | string) {
  * dem Anlegen wird aus "Hinzufuegen" an derselben Stelle "Anzeigen"; eine
  * zweite Stelle (Fuss, Karte) haette zwei Wege fuer einen Wert gebaut.
  *
- * Ohne Geburtsdatum gibt es keine Zeile (detailRowEl wirft sie weg) und
+ * Ohne Geburtsdatum gibt es keine Zeile (rowMarkup wirft sie weg) und
  * nichts zu importieren. Angeboten wird nur, was der Server annimmt: die
  * Frage stellt `mayOpenBirthdayImport()` mit dem Pfad, den der Knopf
  * schreibt (`calendar: write`, Modul nicht abgeschaltet). Kontakte-Leserecht
