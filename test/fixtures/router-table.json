@@ -564,6 +564,7 @@
  "GET /api/v1/preferences/holidays/groups/:countryCode [validateRequestMiddleware, <anonymous>]",
  "GET /api/v1/preferences/holidays/groups/:countryCode/:subdivisionCode [validateRequestMiddleware, <anonymous>]",
  "POST /api/v1/preferences/holidays/sync [validateRequestMiddleware, <anonymous>]",
+ "POST /api/v1/preferences/users/:id/reset-layout [requireAdmin, validateRequestMiddleware, <anonymous>]",
  "ROUTER /api/v1/screensaver router",
  "GET /api/v1/screensaver/config [requireAdmin, validateRequestMiddleware, <anonymous>]",
  "PUT /api/v1/screensaver/config [requireAdmin, validateRequestMiddleware, <anonymous>]",

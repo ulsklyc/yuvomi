@@ -16,7 +16,7 @@
  * Statusknoepfe baut - genau deshalb sah sie den Fehler nicht: die Knoepfe gab
  * es, sie standen nur nie gleichzeitig zur Verfuegung. Gemessen wird hier
  * deshalb, was bei einem GEGEBENEN Status herauskommt. Der Loader-Stub von
- * /components/detail-view.ts reicht die Optionen dafuer an
+ * /components/detail-view/index.ts reicht die Optionen dafuer an
  * globalThis.__openDetailView durch.
  *
  * Ausfuehren: npm run test:task-detail-finish

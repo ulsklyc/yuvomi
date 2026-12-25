@@ -2494,7 +2494,7 @@ test('R21 D7: /health/cycle?open=settings oeffnet die Zyklus-Einstellungen', asy
 // Zyklen); diese Probe haelt die beiden Schreibweisen gleich - jede Variante
 // gegen das echte Original, nicht gegen den Stub des Testladers.
 test('2c: advancedSectionTemplate zeichnet dasselbe wie advancedSection (components/modal.js)', async () => {
-  const { advancedSection } = await import('../public/components/modal.js');
+  const { advancedSection } = await import('../public/components/modal/advanced-section.ts');
   const { advancedSectionTemplate } = await import('../public/pages/health/ui-parts.ts');
   const { parseHtml } = await import('./fake-dom.js');
   // Leerraum am Rand eines Textes zeigt der Browser nicht (Block-Elemente); er faellt hier weg.

@@ -1,57 +1,55 @@
+import { html } from 'lit-html';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { esc, REQUIRED_MARK } from '/utils/html.ts';
-import { createInlineError, createRetryState, settingRowHtml } from '/settings/components.ts';
+import { REQUIRED_MARK } from '/utils/html.ts';
+import { draw, fieldDefault, foreign } from '/utils/lit-draw.ts';
+import { createInlineError, createRetryState, settingRowTemplate } from '/settings/components.ts';
 import { errorSentence, loadErrorSentence } from '/utils/friendly-error.ts';
+import { showToast } from '/utils/toast-show.ts';
 
 type ImmichConfig = { url?: string; apiKeySet?: boolean; albumId?: string; envControlled?: Record<string, boolean> };
 type ImmichForm = HTMLFormElement & {
-  elements: Record<string, HTMLInputElement>;
   url: HTMLInputElement;
   albumId: HTMLInputElement;
   apiKey: HTMLInputElement;
 };
 
-function toast(message: string, tone = 'default') {
-  window.yuvomi?.showToast(message, tone);
-}
-
+/**
+ * EIN FORMULAR-DIALEKT (R19, Einstellungen B7), wie SMTP: drei Felder als Zeilen der Gruppe statt
+ * unter ihren Etiketten in einer Karte; der Zweck steht als Fuss der Gruppe.
+ */
 function renderForm(container: HTMLElement, cfg: ImmichConfig) {
-  container.replaceChildren();
-  container.insertAdjacentHTML('beforeend', `
+  const env: Record<string, boolean> = cfg.envControlled || {};
+  const locked = (field: string) => env[field] === true;
+  const envHint = (field: string) => html`<p class="form-hint" data-env="${field}" ?hidden=${!locked(field)}>${t('settings.documentStorageEnvHint')}</p>`;
+  draw(container, html`
     <section class="settings-section">
-      ${/* EIN FORMULAR-DIALEKT (R19, Einstellungen B7), wie SMTP: drei Felder
-           als Zeilen der Gruppe statt unter ihren Etiketten in einer Karte;
-           der Zweck steht als Fuss der Gruppe. */ ''}
       <form class="settings-form" id="immich-form" novalidate autocomplete="off">
         <div class="row-carrier settings-group">
-          ${settingRowHtml({
-            label: t('settings.immichServerUrl'), labelFor: 'immich-url', labelExtra: REQUIRED_MARK,
-            control: `<input class="form-input" id="immich-url" name="url" type="url"
-              value="${esc(cfg.url || '')}" placeholder="https://photos.example.com" required />`,
-            extra: `<p class="form-hint" data-env="url" hidden>${esc(t('settings.documentStorageEnvHint'))}</p>`,
+          ${settingRowTemplate({
+            label: t('settings.immichServerUrl'), labelFor: 'immich-url', labelExtra: foreign(REQUIRED_MARK), extra: envHint('url'),
+            control: html`<input class="form-input" id="immich-url" name="url" type="url"
+              ${fieldDefault(cfg.url || '')} placeholder="https://photos.example.com" required ?disabled=${locked('url')} />`,
           })}
-          ${settingRowHtml({
-            label: t('settings.immichApiKey'), labelFor: 'immich-api-key',
+          ${settingRowTemplate({
+            label: t('settings.immichApiKey'), labelFor: 'immich-api-key', extra: envHint('apiKey'),
             description: t('settings.immichApiKeyKeep'), descriptionId: 'immich-api-key-hint',
-            control: `<input class="form-input" id="immich-api-key" name="apiKey" type="password"
-              autocomplete="new-password" aria-describedby="immich-api-key-hint" placeholder="${cfg.apiKeySet ? '••••••••' : ''}" />`,
-            extra: `<p class="form-hint" data-env="apiKey" hidden>${esc(t('settings.documentStorageEnvHint'))}</p>`,
+            control: html`<input class="form-input" id="immich-api-key" name="apiKey" type="password"
+              autocomplete="new-password" aria-describedby="immich-api-key-hint" placeholder="${cfg.apiKeySet ? '••••••••' : ''}" ?disabled=${locked('apiKey')} />`,
           })}
-          ${settingRowHtml({
-            label: t('settings.immichAlbumId'), labelFor: 'immich-album',
+          ${settingRowTemplate({
+            label: t('settings.immichAlbumId'), labelFor: 'immich-album', extra: envHint('albumId'),
             description: t('settings.immichAlbumHint'), descriptionId: 'immich-album-hint',
-            control: `<input class="form-input" id="immich-album" name="albumId" type="text"
-              aria-describedby="immich-album-hint" value="${esc(cfg.albumId || '')}" />`,
-            extra: `<p class="form-hint" data-env="albumId" hidden>${esc(t('settings.documentStorageEnvHint'))}</p>`,
+            control: html`<input class="form-input" id="immich-album" name="albumId" type="text"
+              aria-describedby="immich-album-hint" ${fieldDefault(cfg.albumId || '')} ?disabled=${locked('albumId')} />`,
           })}
         </div>
-        <p class="form-hint settings-group__footer">${esc(t('settings.immichPurpose'))}</p>
+        <p class="form-hint settings-group__footer">${t('settings.immichPurpose')}</p>
         <div id="immich-error"></div>
         <div class="settings-form-actions">
-          <button class="btn btn--secondary" id="immich-test" type="button">${esc(t('settings.dmsTestBtn'))}</button>
-          <button class="btn btn--secondary" id="immich-preview" type="button">${esc(t('settings.immichPreview'))}</button>
-          <button class="btn btn--primary" type="submit">${esc(t('common.save'))}</button>
+          <button class="btn btn--secondary" id="immich-test" type="button">${t('settings.dmsTestBtn')}</button>
+          <button class="btn btn--secondary" id="immich-preview" type="button">${t('settings.immichPreview')}</button>
+          <button class="btn btn--primary" type="submit">${t('common.save')}</button>
         </div>
       </form>
     </section>
@@ -59,11 +57,6 @@ function renderForm(container: HTMLElement, cfg: ImmichConfig) {
 
   const form = container.querySelector<ImmichForm>('#immich-form')!;
   const errorHost = container.querySelector<HTMLElement>('#immich-error')!;
-  const env: Record<string, boolean> = cfg.envControlled || {};
-  for (const field of ['url', 'apiKey', 'albumId']) {
-    form.elements[field].disabled = env[field] === true;
-    container.querySelector<HTMLElement>(`[data-env="${field}"]`)!.hidden = env[field] !== true;
-  }
 
   const collect = () => ({
     ...(env.url ? {} : { url: form.url.value.trim() }),
@@ -83,7 +76,7 @@ function renderForm(container: HTMLElement, cfg: ImmichConfig) {
     button.disabled = true;
     try {
       await save();
-      toast(t('settings.immichSaved'), 'success');
+      showToast(t('settings.immichSaved'), 'success');
     } catch (error) {
       errorHost.replaceChildren(createInlineError(errorSentence(error, 'settings.immichSaveFailed')));
     } finally {
@@ -98,7 +91,7 @@ function renderForm(container: HTMLElement, cfg: ImmichConfig) {
     try {
       await save();
       await api.post('/screensaver/test', {});
-      toast(t('settings.immichTestOk'), 'success');
+      showToast(t('settings.immichTestOk'), 'success');
     } catch (error) {
       errorHost.replaceChildren(createInlineError(errorSentence(error, 'settings.immichTestFailed')));
     } finally {
