@@ -11687,24 +11687,6 @@ test('admin-backup sagt bei Ladefehlern, dass der Stand unbekannt ist', () => {
   );
 });
 
-// Das API-Token ist genau einmal sichtbar und stand in einem readonly Input,
-// aus dem es von Hand markiert werden musste - der riskanteste Moment der
-// Oberflaeche hatte die schwaechste Behandlung (Critique 2026-07-27).
-test('das einmalig sichtbare API-Token laesst sich kopieren', () => {
-  const source = read('../public/settings/pages/admin-api.ts');
-  assert.match(source, /id="api-token-copy"/);
-  assert.match(source, /settings\.apiTokenCopy/);
-  assert.match(source, /navigator\.clipboard\.writeText\(value\)/);
-  assert.match(source, /settings\.apiTokenCopied/);
-  // Ohne Zwischenablage (http im LAN) markiert der Fehlschlag das Feld, damit
-  // das einmalige Token von Hand kopiert werden kann (#2487).
-  assert.match(source, /settings\.apiTokenCopyFailed/);
-  // Der Lucide-Platzhalter im erst spaeter eingeblendeten Block braucht seinen
-  // eigenen createIcons-Aufruf.
-  assert.match(source, /window\.lucide\?\.createIcons\(\{ el: output \}\)/);
-  assertKeysExistInEveryLocale(['settings.apiTokenCopy', 'settings.apiTokenCopied', 'email.saveFailed']);
-});
-
 // Ueber http im Heimnetz gibt es `navigator.clipboard` nicht. Ein Aufruf
 // `await navigator.clipboard?.writeText(x)` wirft dann nicht, sondern liefert
 // still `undefined` - und gleich danach stand der Erfolgs-Toast, obwohl nichts

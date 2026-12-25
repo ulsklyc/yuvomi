@@ -88,6 +88,11 @@ async function choose(trigger, entry) {
 }
 /** The words of each element. @param {string} selector */
 const texts = (selector) => sheet.page.$$eval(selector, (all) => all.map((el) => el.textContent?.replace(/\s+/g, ' ').trim() ?? ''));
+/** What stands before the form, and what is folded away behind "more" until a person opens it. */
+async function folded() {
+  assert.equal(await sheet.page.$eval('.settings-hint-fold__more', (el) => /** @type {HTMLDetailsElement} */ (el).open), false);
+  return [(await texts('.settings-hint-fold > .form-hint'))[0], (await texts('.settings-hint-fold__body'))[0]];
+}
 /** The error line, when it shows. */
 const errorOf = (/** @type {string} */ selector) => sheet.see(`${selector}:not([hidden])`);
 
@@ -147,6 +152,8 @@ test('tokens stand in two lists, each row with what is known and the one thing t
   assert.equal((await sheet.see(MORE(3)))?.attrs['aria-label'], await sheet.t('common.moreActionsNamed', { name: 'Old' }));
   assert.deepEqual([await sheet.see(REVOKE(3)), await sheet.see(REMOVE(1))], [null, null]);
   assert.equal((await sheet.see('#api-token-inactive-section'))?.shown, true);
+  assert.deepEqual(await texts('.settings-section__title'), [await sheet.t('settings.apiTokensTitle'), await sheet.t('settings.apiTokensInactiveTitle')]);
+  assert.deepEqual(await folded(), [await sheet.t('settings.apiTokensHint'), await sheet.t('settings.apiTokensMcpHint')]);
 });
 
 test('without tokens, or without active ones, the list says which', async () => {
@@ -437,6 +444,9 @@ test('a tablet has its card: its devices, the photos and its own settings', asyn
   assert.equal((await sheet.see('#display-areas-hint'))?.text, await sheet.t('settings.displaysAreasHint', { areas: `${await sheet.t('settings.apiTokenScopeModules.calendar')}, ${await sheet.t('settings.apiTokenScopeModules.tasks')} und ${await sheet.t('settings.apiTokenScopeModules.weather')}` }));
   assert.equal((await sheet.see('#display-pair-address'))?.text, `${new URL(sheet.page.url()).origin}/pair`);
   assert.equal((await sheet.see('#display-wall-mode-link'))?.attrs.href, '/settings/personal/device');
+  const [lead, more] = await folded();
+  assert.equal(lead, await sheet.t('settings.displaysLead'));
+  assert.ok(more.startsWith(await sheet.t('settings.displaysMore')), more);
 });
 
 test('no tablet is one answer, a list nobody could read is another', async () => {

@@ -4063,15 +4063,7 @@ test('R22 D13: lange Erklaerungen vor dem ersten Feld - Kern vorn, der Rest hint
     'der Rest liegt in einem nativen details, der summary zuerst, mit Richtungspfeil');
   assert.match(html, /<div class="settings-hint-fold__body"><p class="form-hint">Rest<\/p><\/div>/);
 
-  const displays = await readFile(new URL('../public/settings/pages/admin-displays.ts', import.meta.url), 'utf8');
-  assert.match(displays, /hintFoldHtml\(\{\s*lead: t\('settings\.displaysLead'\),\s*moreHtml: `<p class="form-hint">\$\{esc\(t\('settings\.displaysMore'\)\)\}<\/p>\s*<p class="form-hint" id="display-areas-hint" hidden><\/p>/,
-    'Wandtabletts: zwei Saetze vorn, Uebersicht/Wand-Modus und die Bereiche im Aufklapper');
-  assert.doesNotMatch(displays, /displaysHint|style="margin/, 'kein Sieben-Zeilen-Absatz und keine Inline-Abstaende mehr');
-  const api = await readFile(new URL('../public/settings/pages/admin-api.ts', import.meta.url), 'utf8');
-  assert.match(api, /hintFoldHtml\(\{\s*lead: t\('settings\.apiTokensHint'\),\s*moreHtml: `<p class="form-hint">\$\{esc\(t\('settings\.apiTokensMcpHint'\)\)\}<\/p>`/,
-    'API-Zugriff: der MCP-Absatz liegt im Aufklapper');
-  assert.doesNotMatch(api, /form-hint" style=/);
-
+  // Beide Blaetter gezeichnet: test-settings-admin-access-browser.js.
   const de = JSON.parse(await readFile(new URL('../public/locales/de.json', import.meta.url), 'utf8'));
   for (const key of ['displaysLead', 'apiTokensHint']) {
     const sentences = de.settings[key].split(/(?<=[.!?])\s+/).length;
@@ -4091,9 +4083,7 @@ test('R22 D13: Wetter und Wand verweisen gegenseitig auf ihren zweiten Ort (nur 
   const appearance = await read('personal-appearance/device-display.ts');
   assert.match(appearance, /\$\{options\.isAdmin \? html`<p class="form-hint settings-group__footer" id="wall-displays">\s*\$\{t\('settings\.wallDisplaysLinkHint'\)\}\s*<a href="\/settings\/admin\/displays" id="wall-displays-link">/,
     'Dieses Geraet (Wand-Modus) -> Wandtabletts, nur fuer Admins');
-  const displays = await read('admin-displays.ts');
-  assert.match(displays, /<a href="\/settings\/personal\/device" id="display-wall-mode-link">\$\{esc\(t\('settings\.pageDevice'\)\)\}<\/a>/,
-    'Wandtabletts -> Dieses Geraet (Wand-Modus)');
+  // Wandtabletts -> Dieses Geraet: test-settings-admin-access-browser.js, am gezeichneten Blatt.
   // Die Ziele sind echte Blaetter bzw. ein echter Abschnitt.
   const integrations = findSettingsLeaf('/settings/admin/integrations', { role: 'admin' });
   assert.ok(settingsSheetSections(integrations, { role: 'admin' }).some((s) => s.id === 'admin-weather'));

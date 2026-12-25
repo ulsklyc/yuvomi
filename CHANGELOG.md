@@ -63,20 +63,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   runs across the whole row before it closes. Undo is offered as before.
 
 ### Fixed
-- **Settings -> API access no longer misses a change while a menu is open** (#3709). What another
-  device changed while the menu of a token was open now shows once the menu is closed. An expired
-  token the server still calls active is asked for up to ten times as intended, also when tokens are
-  created or revoked in between. Cancelling the question before revoking or removing a token gives the
-  focus back to its row even if the list was redrawn behind it.
 - **Selecting text in a dialog no longer closes it** (#3636). A press inside a dialog that was released
   over the dimmed area around it counted as a click on that area: the dialog closed, or asked whether
   to discard the changes. The other way round it was the same. A mouse press now closes it only when
   it starts and ends there.
-- **"Done" after creating an invitation no longer asks to discard changes.** In Settings > Household >
-  Family members the invitation was stored and its link shown, but closing the dialog still asked
-  whether to throw away what had been entered. It now closes at once.
-- **Moving yourself in the order of the household is read out with your name alone.** The handle of
-  your own row and the announcement for screen readers added the word "Me" to the name.
 - **Settings no longer list a CalDAV account twice** (#3625). On the calendar synchronisation and
   reminder list sheets, two reloads that overlapped, for example "Sync now" while a list was still
   being read, showed every account twice. Each account now appears once, as of the reload that
@@ -159,12 +149,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Leaving the shift plan while it is loading no longer shows its error on the way to the next
   page.** If the load failed after you had already chosen another page, "Something went wrong"
   appeared under the address of that page and stayed until it had loaded.
+- **"Done" after creating an invitation no longer asks to discard changes.** In Settings > Household >
+  Family members the invitation was stored and its link shown, but closing the dialog still asked
+  whether to throw away what had been entered. It now closes at once.
+- **Moving yourself in the order of the household is read out with your name alone.** The handle of
+  your own row and the announcement for screen readers added the word "Me" to the name.
 - **The close button of the fasting settings no longer moves while a change is saved** (#3557). The
   "Saved" line took up space only once it had text, so the sheet grew when the answer arrived and a
   click could miss the button. The buttons below the goal on the fasting page stay in place too.
 - **The wall tablet settings no longer claim there is no tablet when the list cannot be loaded**
   (#3431). After a failed load the page said "No wall tablet created yet.", as in a household
   without one. It now says why the list is missing and offers another try.
+- **Settings -> API access no longer misses a change while a menu is open** (#3709). What another
+  device changed while the menu of a token was open now shows once the menu is closed. An expired
+  token the server still calls active is asked for up to ten times as intended, also when tokens are
+  created or revoked in between. Cancelling the question before revoking or removing a token gives the
+  focus back to its row even if the list was redrawn behind it.
 - **On a shared device, the next account starts with a freshly loaded app** (#3585). When someone
   else signs in, whether after signing out or after a session has ended, Yuvomi now reloads once and
   shows only what belongs to that account. Signing in again with the same account goes on as before.

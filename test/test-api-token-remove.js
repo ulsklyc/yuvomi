@@ -22,10 +22,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { settingsLeafSource } from './page-files.js';
 
 import { startTestServer, cookieHeader } from './server-ready.js';
-import { installMiniDom, MiniElement } from './mini-dom.js';
+import { installMiniDom, MiniElement, MiniText } from './mini-dom.js';
+import { markupOf, miniDomTakesLitNodes } from './lit-markup.js';
 
 const { baseUrl: BASE } = await startTestServer({
   name: 'api-token-remove',
@@ -305,6 +305,7 @@ test('der Katalog nennt beide Routen mit ihrer Absage, und DELETE bleibt der Wid
 // Oberflaeche: API-Zugang
 // --------------------------------------------------------
 const restoreDom = installMiniDom();
+miniDomTakesLitNodes({ MiniElement, MiniText });
 test.after(restoreDom);
 const page = await import('../public/settings/pages/admin-api.ts');
 
@@ -438,36 +439,17 @@ test('ein Tokenname mit Markup bleibt Text, auch am Entfernen-Knopf', () => {
   const container = fakeContainer();
   page.renderApiTokenList(container, [{ ...TOKENS[2], name: '"><img src=x onerror=alert(1)>' }]);
   const html = container.nodes['#api-token-inactive-list'].innerHTML;
-  assert.doesNotMatch(html, /<img/);
+  assert.match(html, /settings-member__name">"&gt;&lt;img src=x onerror=alert\(1\)&gt;<\/span>/);
+  assert.match(html, /data-name="&quot;>/, 'the quote does not end the attribute');
   assert.match(html, /data-remove-api-token="3"/);
 });
 
-const read = (rel) => settingsLeafSource(rel);
-
-test('die Seite: zwei Abschnitte mit Titel, Entfernen fragt vorher und liest den Grund der Absage', () => {
-  const source = read('../public/settings/pages/admin-api.ts');
-  const section = source.slice(source.indexOf('id="api-token-inactive-section"'));
-  assert.match(section, /^id="api-token-inactive-section" hidden>\s*<h2 class="settings-section__title">\$\{t\('settings\.apiTokensInactiveTitle'\)\}<\/h2>/,
-    'der zweite Abschnitt traegt den Abschnittstitel der Einstellungsseiten und startet verborgen');
-  assert.equal(source.match(/<section class="settings-section"/g).length, 2);
-
-  const handler = source.slice(source.indexOf("closest('[data-remove-api-token]')"));
-  const call = handler.slice(handler.indexOf('confirmModal('), handler.indexOf('api.post('));
-  assert.match(call, /settings\.apiTokenRemoveConfirm/);
-  assert.match(call, /danger: true/);
-  assert.match(call, /detail: t\('settings\.apiTokenRemoveDetail'\)/);
-  assert.match(handler, /api\.post\(`\/auth\/api-tokens\/\$\{id\}\/remove`/);
-  assert.match(handler, /reason === 'api_token_active'/);
-  assert.match(handler, /settings\.apiTokenRemoveActive/);
-  // Kein Rueckgaengig: die Zeile samt Hash ist weg.
-  assert.doesNotMatch(handler, /scheduleUndoableDelete|undo/i);
-});
-
-test('die Wandtablett-Seite: Entfernen nur an der widerrufenen Zeile, mit Rueckfrage und Grund', async () => {
+// Die Rueckfragen, die Absagen und das Nachladen beider Blaetter: test-settings-admin-access-browser.js.
+test('die Wandtablett-Seite: Entfernen nur an der widerrufenen Zeile', async () => {
   const displaysPage = await import('../public/settings/pages/admin-displays.ts');
   const display = { id: 8, display_name: 'Flur' };
-  const pairedHtml = displaysPage.__test.renderDevice(display, { id: 1, label: 'Kueche', last_seen_at: null, revoked_at: null });
-  const revokedHtml = displaysPage.__test.renderDevice(display, { id: 2, label: 'Alt', last_seen_at: null, revoked_at: '2026-10-01T08:00:00Z' });
+  const pairedHtml = markupOf(displaysPage.__test.renderDevice(display, { id: 1, label: 'Kueche', last_seen_at: null, revoked_at: null }));
+  const revokedHtml = markupOf(displaysPage.__test.renderDevice(display, { id: 2, label: 'Alt', last_seen_at: null, revoked_at: '2026-10-01T08:00:00Z' }));
 
   assert.match(pairedHtml, /class="settings-member"/);
   assert.match(pairedHtml, /class="settings-member__info"/);
@@ -480,17 +462,6 @@ test('die Wandtablett-Seite: Entfernen nur an der widerrufenen Zeile, mit Rueckf
   assert.match(revokedHtml, /data-device="2"/);
   assert.match(revokedHtml, /popover-menu__item--danger/);
   assert.doesNotMatch(revokedHtml, /data-display-revoke|btn--secondary|btn--ghost|settings-members__item/);
-
-  const source = read('../public/settings/pages/admin-displays.ts');
-  const handler = source.slice(source.indexOf("closest('[data-display-remove-device]')"), source.indexOf("closest('[data-display-delete]')"));
-  const call = handler.slice(handler.indexOf('confirmModal('), handler.indexOf('api.post('));
-  assert.match(call, /danger: true/);
-  assert.match(call, /detail: t\('settings\.displayRemoveDeviceDetail'\)/);
-  assert.match(handler, /\/devices\/\$\{remove\.dataset\.device\}\/remove`/);
-  assert.match(handler, /reason === 'display_device_active'/);
-  assert.match(handler, /settings\.displayRemoveDeviceActive/);
-  assert.match(source, /installPopoverMenus\(list\)/);
-  assert.match(source, /class="settings-members row-divided"/);
 });
 
 test('earliestActiveTokenExpiry: waehlt den naechsten kuenftigen Ablauf aktiver Tokens', () => {
