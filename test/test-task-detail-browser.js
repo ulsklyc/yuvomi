@@ -503,7 +503,7 @@ test('footer: one menu carries the rare actions, by name, and each entry presses
   const words = [];
   for (const key of ['tasks.doneByMenuItem', 'tasks.detailStart', 'tasks.clearDue', 'tasks.archiveButton', 'common.delete']) words.push(await said(key));
   assert.deepEqual(await entries('#task-detail-more-7'), words.map((word, i) => [word, i === 4, true]));
-  assert.deepEqual(await components.page.$$eval('.modal-panel__footer .task-detail__overflow', (els) => els.filter((el) => /** @type {HTMLElement} */ (el).offsetParent !== null).length), 0);
+  assert.deepEqual(await components.page.$$eval('.modal-panel__footer .btn', (els) => els.filter((el) => /** @type {HTMLElement} */ (el).offsetParent !== null).map((el) => el.id)), ['task-detail-finish', 'task-detail-more'], 'what the menu carries stands nowhere else');
   await components.page.focus(MORE);
   await components.page.keyboard.press('Enter');
   await until(() => document.querySelector('#task-detail-more-7')?.matches(':popover-open'));
