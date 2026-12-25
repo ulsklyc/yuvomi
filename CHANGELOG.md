@@ -65,6 +65,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - **The navigation bar on phones no longer flutters at the end of a page** (#3577). A short swipe up
   and down there closed the bar, and reaching the end opened it again at once.
+- **The status ring of a finished or started task reacts to the mouse again** (#3700). It takes the
+  module colour under the pointer, as the ring of an open task does.
 - **Selecting text in a dialog no longer closes it** (#3636). A press inside a dialog that was released
   over the dimmed area around it counted as a click on that area: the dialog closed, or asked whether
   to discard the changes. The other way round it was the same. A mouse press now closes it only when
