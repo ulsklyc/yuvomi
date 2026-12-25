@@ -262,7 +262,7 @@ export function openModal({
   //
   // DELEGIERT, NICHT JE KNOTEN GEBUNDEN: Ein querySelectorAll erreicht nur, was
   // beim Öffnen schon im DOM steht. Der Bearbeiten-Pfad der Detailansicht baut
-  // sein Formular aber erst beim Klick auf „Bearbeiten" (detail-view.ts,
+  // sein Formular aber erst beim Klick auf „Bearbeiten" (detail-view/form-switch.ts,
   // switchToForm → edit.mount), und dessen „Abbrechen" bekam deshalb nie einen
   // Listener - der Klick tat sichtbar nichts (#738). Betroffen war jedes Modul
   // mit Leseansicht: Aufgaben, Einkauf, Vorrat, Haushalt, Rezepte.

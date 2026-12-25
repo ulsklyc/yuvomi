@@ -522,7 +522,7 @@
 /* Eine Aktion, die am Anfang steht (Löschen), schiebt den Rest ans Ende -
  * dasselbe Muster wie in den Formular-Fußzeilen der Module. Logisch statt
  * `margin-right`: in RTL steht der Anfang rechts. Am Ende, in der Daumenzone,
- * steht mit `edit.primary` die Hauptaktion (detail-view.ts, openAsSheet). */
+ * steht mit `edit.primary` die Hauptaktion (detail-view/sheet.ts). */
 .detail-view__action--start {
   margin-inline-end: auto;
 }
@@ -531,7 +531,7 @@
  * Pane-Wechsel Detail ↔ Formular
  * -------------------------------------------------------- */
 
-/* Höhenübergang der Karte. Die Klasse setzt detail-view.ts nur für die Dauer
+/* Höhenübergang der Karte. Die Klasse setzt detail-view/form-switch.ts nur für die Dauer
  * des Wechsels, damit `height` sonst frei bleibt und das Sheet weiterhin auf
  * Inhaltshöhe schrumpft.
  *
@@ -545,7 +545,7 @@
  * Seitenwechsel aussehen statt wie zwei Seiten derselben Karte.
  *
  * Wer diesen Übergang trotzdem entfernen will, entfernt auch die Regel unten im
- * prefers-reduced-motion-Block und `withHeightTransition` in detail-view.ts -
+ * prefers-reduced-motion-Block und `withHeightTransition` in detail-view/form-switch.ts -
  * die Funktion misst sonst zweimal die Panelhöhe für nichts. */
 .modal-panel--resizing {
   transition: height var(--duration-md) var(--ease-out);
@@ -576,7 +576,7 @@
   gap: var(--space-3);
   min-width: calc(var(--space-16) * 4);
   max-width: calc(var(--space-16) * 5);
-  /* Höhengrenze mit demselben Rand, den positionPopover() in detail-view.ts
+  /* Höhengrenze mit demselben Rand, den positionPopover() in detail-view/popover.ts
    * einhält (POPOVER_MARGIN = 8px = --space-2). Die Leseansicht ist gegenüber
    * dem alten Termin-Popup gewachsen - Wiederholung, Erinnerungen und
    * Sichtbarkeit kamen hinzu. Ohne Grenze läuft die Karte auf einem kurzen
@@ -596,7 +596,7 @@
 }
 
 /* DER BEHAELTER TRAEGT KEINEN RING (R24 S13). Das Popover nimmt beim Oeffnen
- * selbst den Fokus (detail-view.ts, tabIndex -1), damit Tab in seine Knoepfe
+ * selbst den Fokus (detail-view/popover.ts, tabIndex -1), damit Tab in seine Knoepfe
  * fuehrt. Nach einem Mausklick auf eine Mahlzeitkarte gab Chrome ihm den
  * violetten Ring (die Karte haengt an SortableJS, der Klick fokussierte
  * nichts), am Termin nicht - dieselbe Karte in zwei Zustaenden. Wie beim
@@ -609,8 +609,8 @@
 /* DER AUSGANG (Critique R18): die Karte blendete ein und war beim Schliessen
  * in einem Frame weg. Jetzt die Grammatik des Popover-Menues: sie blendet aus
  * und nimmt 4 % zurueck, zum Anker hin (`transform-origin` setzt
- * positionPopover in detail-view.ts), kuerzer als die Einfahrt und ohne noch
- * einen Zeiger zu nehmen. detail-view.ts nimmt den Knoten danach aus dem Baum.
+ * positionPopover in detail-view/popover.ts), kuerzer als die Einfahrt und ohne noch
+ * einen Zeiger zu nehmen. close.ts nimmt den Knoten danach aus dem Baum.
  * ZWEI KLASSEN IM SELEKTOR: der Ausgang muss die Einfahrt schlagen, gleich wo
  * er steht (test:motion, Guard 1). */
 @keyframes detail-popover-out {

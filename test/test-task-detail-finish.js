@@ -87,7 +87,7 @@ test('eine offene Aufgabe bietet das Erledigen direkt an, nicht erst nach dem St
 // Bis R19 stand Erledigen VOR Starten, weil "vorn" die Hauptaktion hiess.
 // Seit Ulas' Entscheidung (2026-10-16) ist Erledigen der gefuellte
 // Primaerknopf, und der steht in jedem Fuss am ENDE (withPrimaryEdit,
-// detail-view.ts) - Starten ist ein leiser Knopf davor.
+// components/detail-view) - Starten ist ein leiser Knopf davor.
 test('die Reihenfolge stellt das Erledigen als Hauptaktion hinter das Starten', () => {
   const ids = zieleVon(aktionenBei('open'));
   assert.ok(ids.indexOf('task-detail-finish') > ids.indexOf('task-detail-start'),

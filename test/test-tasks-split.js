@@ -9,7 +9,7 @@
  *      (Erledigen, Starten, Ablegen) riefen `closeDetailView()` - das ist in
  *      der Spalte ein blindes `closeModal()` und schloesse ein fremdes, gerade
  *      offenes Modal. Sie muessen das `close` nehmen, das die Ansicht ihnen
- *      reicht (detail-view.ts, openInPane).
+ *      reicht (detail-view/column.ts, openInPane).
  *   2. DIE AUSWAHL UEBERLEBT DAS NEUZEICHNEN DER LISTE. Abhaken, Filter, Suche
  *      zeichnen die Liste neu. Bleibt die Zeile, bleibt die Auswahl; hat sich
  *      die Aufgabe geaendert, malt das Detail neu - ausser die Aenderung kam
