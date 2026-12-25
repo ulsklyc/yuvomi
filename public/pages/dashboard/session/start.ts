@@ -247,6 +247,9 @@ export async function phase2(ses: OverviewSession): Promise<typeof STOP | void> 
     // Ueberholt oder verlassen, waehrend die Antworten unterwegs waren (#977):
     // dieser Aufbau gehoert niemandem mehr und faesst die Flaeche nicht an.
     if (ses.signal.aborted) return STOP;
+    // Der Offline-Abzug des Service Workers (sw.js) kennt nicht jedes Feld, die
+    // Telefon-Anordnung fehlt ihm: er zeigt, aber er gilt nicht als gelesen.
+    if (prefsRes?.offlineSnapshot) ses.arrangementUnknown = true;
     primeMealTypeNames(prefsRes?.data);
     ses.data         = dashRes;
     ses.firstSteps.update(Array.isArray(ses.data?.users) ? ses.data.users.length : null);

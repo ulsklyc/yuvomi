@@ -30,7 +30,8 @@ export function installConfig(ses: OverviewSession): void {
     const previousQuery = dashboardQuery(ses.widgetConfig);
     let prefs;
     try {
-      prefs = (await api.get('/preferences'))?.data;
+      const res = await api.get('/preferences');
+      if (!res?.offlineSnapshot) prefs = res?.data;
     } catch { /* unten gesagt */ }
     // Verlassen, oder ein zweiter Druck war schneller.
     if (ses.signal.aborted || !ses.arrangementUnknown) return false;

@@ -55,6 +55,20 @@ test('an arrangement that could not be read is read before customizing, and neve
   });
 });
 
+test('the offline copy of the service worker does not count as read: it lacks the phone arrangement (#3599)', async () => {
+  let offline = true;
+  const phone = [{ id: 'tasks', visible: true, order: 0 }];
+  const answers = { get '/preferences'() { return offline ? { data: OWN, offlineSnapshot: true } : { data: { ...OWN, dashboard_widgets_phone: phone } }; } };
+  await withOverview({ user: ADMIN, answers, yuvomi: { showToast() {} } }, async (page) => {
+    assert.ok(!__test.getOverviewMemo(), 'not kept for the way back');
+    await page.click('dashboard-customize-btn');
+    assert.ok(!page.byId('dashboard-customize-save'), 'still offline: no customizing');
+    offline = false;
+    await page.click('dashboard-customize-btn');
+    assert.ok(page.byId('dashboard-customize-save'), 'read now: customizing opens');
+  });
+});
+
 test('a page drawn without the arrangement is not kept for the way back (#3599)', async () => {
   await withUnreadPreferences(async () => { assert.ok(!__test.getOverviewMemo()); });
   await withOverview({ user: ADMIN, prefs: OWN }, () => { assert.ok(__test.getOverviewMemo(), 'Reichweite: a read one is'); });
