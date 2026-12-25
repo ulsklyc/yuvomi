@@ -46,6 +46,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `GET /api/v1/health/logs` with `before` and `limit`.
 
 ### Changed
+- **Settings -> API access moves an expired token on its own** (#1683). A token that expires while
+  the page is open now changes to "Revoked or expired" without a reload; the list is also read again
+  when you return to the tab. "Revoke" for tokens and wall tablets is now the same icon button as in
+  other lists. "Remove" for a revoked wall tablet is behind the row's "More" button, and its buttons
+  no longer wrap onto a second line on a phone.
 - **Delete sits behind the row's "More" button in the remaining lists** (#1800). Task comments,
   the fasting history, calendar subscriptions, revoked or expired API tokens, lab values and
   medication schedules no longer show a trash can in every row. Open "More" and choose Delete
@@ -61,6 +66,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Going back out of the document picker no longer shows an error.** In a form with attachments,
   the back gesture closed "Select document" and then reported that something went wrong. It now
   closes the picker like "Cancel" does and leaves the attachments as they were.
+- **The navigation bar on phones no longer flutters at the end of a page** (#3577). A short swipe up
+  and down there closed the bar, and reaching the end opened it again at once.
 - **Selecting text in a dialog no longer closes it** (#3636). A press inside a dialog that was released
   over the dimmed area around it counted as a click on that area: the dialog closed, or asked whether
   to discard the changes. The other way round it was the same. A mouse press now closes it only when
@@ -153,6 +160,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The wall tablet settings no longer claim there is no tablet when the list cannot be loaded**
   (#3431). After a failed load the page said "No wall tablet created yet.", as in a household
   without one. It now says why the list is missing and offers another try.
+- **On a shared device, personal choices no longer carry over to the next member** (#3588). The
+  recently used task filters, both "Assigned to me" switches, the person filter and waste types of
+  the calendar and the people in the shift overview are now kept per account. What was stored
+  before goes to the member who is signed in when the update arrives; if nobody is, the next
+  sign-in starts fresh. A birthday import, tour repeat or settings note that is still pending ends
+  with the session.
 - **On a shared device, the next account starts with a freshly loaded app** (#3585). When someone
   else signs in, whether after signing out or after a session has ended, Yuvomi now reloads once and
   shows only what belongs to that account. Signing in again with the same account goes on as before.
