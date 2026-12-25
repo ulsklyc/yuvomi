@@ -151,8 +151,11 @@ test('the subscription logo picker closes only when the press starts and ends on
 test('the document attach picker closes only when the press starts and ends on the backdrop (#3707)', async () => {
   components.stub('GET', '/api/v1/documents', { data: [] });
   await checkBackdrop('document picker', async () => {
-    await components.render('/components/document-attach.js', (root, mod) => {
-      root.insertAdjacentHTML('beforeend', mod.renderDocumentAttachField());
+    await components.render('/components/document-attach.js', async (root, mod) => {
+      const { setPermissions } = await import('/permissions.js');
+      setPermissions({ admin: true, modules: { budget: 'write', documents: 'write' }, widgets: {}, capabilities: {} });
+      const { draw } = await import('/utils/lit-draw.js');
+      draw(root, mod.renderDocumentAttachField());
       mod.bindDocumentAttachField(root);
     });
     await components.page.waitForSelector('[data-doc-attach-pick]', { timeout: 5000 });
