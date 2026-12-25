@@ -48,10 +48,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   runs across the whole row before it closes. Undo is offered as before.
 
 ### Fixed
-- **A late answer in Calendar sync no longer takes you back from another page** (#3626). When Apple,
-  Google or Outlook answered slowly and you had moved on, for example to Notes, connecting,
-  disconnecting or syncing an account opened the calendar settings again. The message about the
-  result still appears.
 - **An unreadable answer no longer overwrites the household's time zone or counts as saved** (#3591).
   When a proxy answered with its login page, taking over the time zone of the browser could replace
   the zone another admin had chosen, and Settings and the overview said "saved" although nothing had
@@ -59,6 +55,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Saving another member's account no longer waits for this device's push subscription** (#3311).
   With notifications available, changing a member or signing out their devices could take up to a
   quarter of a second longer than needed. Only changes to your own sign-in need that lookup.
+- **A late answer in Calendar sync no longer takes you back from another page** (#3626). When Apple,
+  Google or Outlook answered slowly and you had moved on, for example to Notes, connecting,
+  disconnecting or syncing an account opened the calendar settings again. The message about the
+  result still appears.
 - **"Sync now" no longer reports success when holidays could not be fetched** (#3621). When
   OpenHolidays could not be reached, Settings said that the holidays were synced and showed a new
   sync time. It now says that not all holidays could be loaded, also after saving a new region, and
@@ -81,6 +81,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Tapping the photo screensaver away no longer presses what lies under it.** On a touch screen the
   tap that ended it also reached the button below, so waking a wall tablet could start a timer or
   open a page. That tap now only ends the screensaver.
+- **Hiding a module right after sorting the navigation keeps the places of the phone bar.** While the
+  new order was still being saved, hiding a module that stood in the bar at the bottom of the phone
+  moved another one into its place, but that change was not stored: after a reload the bar looked
+  different. The places are now saved together with the hidden module.
 - **Deleting a calendar says when events move instead of being deleted** (#3133). "Delete the events too"
   removes only the events you may delete one by one, and the dialog now says that the others move
   to the default calendar. The list of target calendars has a name for screen readers, and the

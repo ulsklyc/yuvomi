@@ -19,7 +19,7 @@ import {
 } from './dialog-grammar.js';
 import { lateModalCalls } from './late-modal-close.js';
 import { reloadsAfterWrite } from './reload-after-write.js';
-import { pageEntries, pageSourceFiles, pageSource, overviewBuildSource, healthSource, formerPageName, settingsLeafSource, settingsShellSource, routerAsOne, routerFiles, routerSource, settingsStyles } from './page-files.js';
+import { pageEntries, pageSourceFiles, pageSource, overviewBuildSource, healthSource, formerPageName, settingsLeafSource, settingsSheetSource, settingsShellSource, routerAsOne, routerFiles, routerSource, settingsStyles } from './page-files.js';
 import { appSourceAsJs, appSourceDirs, appSources } from './app-sources.js';
 import { readFileSync } from './read-source.js';
 
@@ -364,7 +364,7 @@ test('kein neues closeModal()/openModal()/confirmModal() mit einer Antwort ohne 
   const ist = { close: {}, open: {}, confirm: {} };
   let gescannt = 0;
   for (const path of walkJsFiles('../public/')) {
-    if (path.includes('/vendor/') || path.endsWith('/components/modal.js')) continue;
+    if (path.includes('/vendor/') || path.includes('/components/modal/')) continue;
     gescannt += 1;
     for (const call of lateModalCalls(read(path))) {
       if (call.guarded) continue;
@@ -1758,7 +1758,7 @@ test('module-specific settings leaves only reference their owned preferences and
      * die Datei nichts Neues anfasste. Gemessen, bevor das hier stand: von den
      * drei Blaettern verliert keines einen echten Schluessel durch das
      * Strippen - alle stehen im Code, nicht nur in der Beschreibung. */
-    const source = read(file).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^[ \t]*\/\/.*$/gm, '');
+    const source = settingsSheetSource(file.replace(/^.*\/|\.ts$/g, '')).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^[ \t]*\/\/.*$/gm, '');
     const endpoints = [
       ...source.matchAll(/\bapi\.(?:get|put|post|patch|delete)\(\s*`([^`$]*)/g),
       ...source.matchAll(/\bapi\.(?:get|put|post|patch|delete)\(\s*['"]([^'"]+)/g),
@@ -1834,7 +1834,7 @@ test('module-specific settings leaves preserve their required controls and behav
   assert.match(kitchen, /MEAL_TYPES\.map\(/);
   assert.doesNotMatch(kitchen, /\/(?:recipes|shopping)|shopping\/categories|recipe_settings|shopping_settings/);
 
-  const calendar = read('../public/settings/pages/modules-calendar.ts');
+  const calendar = settingsSheetSource('modules-calendar');
   for (const id of [
     'holiday-country',
     'holiday-subdivision',
@@ -1856,12 +1856,8 @@ test('module-specific settings leaves preserve their required controls and behav
   assert.match(calendar, /\/settings\/modules\/calendar\?section=personal-calendar/);
   assert.doesNotMatch(calendar, /caldav|carddav|google|apple|subscriptions|sync accounts/i);
   assert.doesNotMatch(calendar, /#[0-9a-f]{6}/i);
-  assert.match(calendar, /id="holiday-country" disabled/);
-  assert.ok(
-    calendar.indexOf("form.addEventListener('submit'") <
-      calendar.indexOf('const countriesResult = await runHolidayDiscovery'),
-    'Calendar must bind submit handling before loading holiday discovery data',
-  );
+  // Dass die Auswahlen erst nach der Laenderliste frei sind und ein Speichern bis dahin nichts
+  // verliert: test:settings-module-sheets-browser ("a source that does not answer ...").
 
   // Budget, Gesundheit und Haushaltshilfe hatten je ein Blatt für je eine
   // Checkbox (Critique 2026-07-27). Sie teilen sich jetzt eines - mit genau
@@ -1882,8 +1878,8 @@ test('module-specific settings leaves preserve their required controls and behav
   // deshalb zählt das Blatt keine `<input>`-Literale mehr. Fuenf statt vier
   // Fundstellen im QUELLTEXT, nicht Aufrufe zur Laufzeit: die drei
   // Schichtplan-Vorlagen teilen sich die eine `.map(...)`-Aufrufstelle oben.
-  // Seit R17 (E9) ueber die Schalterzeile der Gruppe (`settingSwitchRowHtml`).
-  assert.equal([...options.matchAll(/settingSwitchRowHtml\(\{/g)].length, 6);
+  // Seit R17 (E9) ueber die Schalterzeile der Gruppe (`settingSwitchRowTemplate`).
+  assert.equal([...options.matchAll(/settingSwitchRowTemplate\(\{/g)].length, 6);
   assert.equal([...options.matchAll(/\btoggleRowHtml\(/g)].length, 0, 'kein Schalter ausserhalb einer gruppierten Zeile');
   assert.equal([...options.matchAll(/<(?:input|select|textarea)\b/g)].length, 0);
   assert.equal([...options.matchAll(/getPreferences\(\)/g)].length, 1);
@@ -6157,7 +6153,7 @@ test('die Küche animiert benannte Properties und sagt Abbrechen überall gleich
   // EINE Abbrechen-Optik. Sie war `btn--secondary` in den Seiten-Modalen und
   // `btn--ghost` in den drei geteilten Helfern - also genau im Löschen-Confirm,
   // wo sie am wichtigsten ist, am unauffälligsten.
-  const modal = read('../public/components/modal.js');
+  const modal = ['questions', 'dialog'].map((part) => read(`../public/components/modal/${part}.ts`)).join('\n');
   for (const which of ['prompt', 'select', 'confirm']) {
     assert.match(modal, new RegExp(`class="btn btn--secondary" id="${which}-modal-cancel"`),
       `${which}Modal: Abbrechen muss dieselbe Optik tragen wie in den Seiten-Modalen`);
@@ -6970,7 +6966,7 @@ test('global navigation derives exactly one Kitchen destination', () => {
 });
 
 test('navigation settings leaf reuses the canonical module-order helpers', () => {
-  const leaf = read('../public/settings/pages/modules-navigation.ts');
+  const leaf = settingsSheetSource('modules-navigation');
 
   assert.match(leaf, /import\s*\{[^}]*normalizeModuleOrder[^}]*\}\s*from\s*'\/shell\/module-order\.ts'/s);
   assert.match(leaf, /import\s*\{[^}]*expandModuleOrder[^}]*\}\s*from\s*'\/shell\/module-order\.ts'/s);
@@ -9567,7 +9563,7 @@ test('die Statusbar folgt der ausdruecklichen Theme-Wahl, nicht nur dem System',
 });
 
 test('modal Enter submits the form instead of advancing to the next field (audit 1.4)', () => {
-  const src = read('../public/components/modal.js');
+  const src = read('../public/components/modal/focus-trap.ts');
   // Waehrend einer IME-Umwandlung gehoert Enter der Komposition (test:ux-utils).
   const enterBlock = src.match(/if \(e\.key === 'Enter'(?: && !isImeComposing\(e\))?\) \{[\s\S]*?\n {4}\}/);
   assert.ok(enterBlock, 'expected an Enter keydown handler');
@@ -9576,14 +9572,15 @@ test('modal Enter submits the form instead of advancing to the next field (audit
 });
 
 test('shared modal centrally escapes title and select labels (audit 1.8)', () => {
-  const src = read('../public/components/modal.js');
+  const src = read('../public/components/modal/dialog.ts');
   assert.match(src, /id="shared-modal-title">\$\{esc\(title\)\}/, 'modal title must be escaped');
-  assert.match(src, /<option value="\$\{esc\(o\.value\)\}">\$\{esc\(o\.label\)\}/, 'select options must be escaped');
-  assert.match(src, /import \{ esc \} from '\/utils\/html\.(?:js|ts)'/, 'modal must import esc');
+  const questions = read('../public/components/modal/questions.ts');
+  assert.match(questions, /<option value="\$\{esc\(o\.value\)\}">\$\{esc\(o\.label\)\}/, 'select options must be escaped');
+  for (const part of [src, questions]) assert.match(part, /import \{ esc \} from '\/utils\/html\.(?:js|ts)'/, 'modal must import esc');
 });
 
 test('shared prompt and select dialogs expose persistent form labels', () => {
-  const src = read('../public/components/modal.js');
+  const src = read('../public/components/modal/questions.ts');
 
   assert.match(
     src,
@@ -9598,10 +9595,13 @@ test('shared prompt and select dialogs expose persistent form labels', () => {
 });
 
 test('modal lifecycle uses an explicit state machine, not the old _isClosing flag (audit 1.5)', () => {
-  const src = read('../public/components/modal.js');
-  assert.match(src, /let modalState = 'idle';/, 'expected an explicit modalState variable');
-  assert.match(src, /modalState === 'closing'/, 'close guard must key off modalState');
-  assert.doesNotMatch(src, /_isClosing/, 'legacy _isClosing flag must be removed');
+  const src = read('../public/components/modal/state.ts');
+  assert.match(src, /type ModalPhase = 'idle' \| 'open' \| 'confirming' \| 'closing';/, 'expected the phases as a type');
+  assert.match(src, /^  phase: 'idle',$/m, 'expected an explicit phase in the state');
+  assert.match(read('../public/components/modal/dialog.ts'), /modal\.phase === 'closing'/, 'close guard must key off the phase');
+  const parts = appSources({ dirs: ['components/modal'] }).map((file) => read(`../public/${file}`));
+  assert.ok(parts.length >= 15, 'the parts of the dialog must be found');
+  for (const part of parts) assert.doesNotMatch(part, /_isClosing/, 'legacy _isClosing flag must be removed');
 });
 
 test('budget chart exposes a screen-reader summary (audit 1.7)', () => {
@@ -10109,7 +10109,7 @@ test('Inventar und Kontakte folgen der Kopfregel mobil: ein Werkzeugmenue, Suche
 test('documents and navigation settings use progressive disclosure instead of stacked control cards', () => {
   const documentsPage = pageSource('documents');
   const documentsCss = read('../public/styles/documents.css');
-  const navigationPage = read('../public/settings/pages/modules-navigation.ts');
+  const navigationPage = settingsSheetSource('modules-navigation');
   const settingsCss = settingsStyles();
 
   // Dokumente folgen dem Kontakte-Muster (Issue #506): Filter leben in einer
@@ -10138,7 +10138,7 @@ test('documents and navigation settings use progressive disclosure instead of st
 
 test('birthday and navigation headings keep a sequential hierarchy', () => {
   const birthdays = read('../public/pages/birthdays.js');
-  const navigation = read('../public/settings/pages/modules-navigation.ts');
+  const navigation = settingsSheetSource('modules-navigation');
 
   // pageTitleFrame(): the lit twin of renderPageTitle (utils/page-frame.ts).
   assert.match(birthdays, /<h1 class="page-toolbar__title">|renderPageTitle\s*\(|pageTitleFrame\s*\(/);
@@ -11549,10 +11549,10 @@ test('der neutralisierte Modal-Footer ist eine Klasse, kein Inline-Style', () =>
 // und nackte Checkboxen (Critique 2026-07-27). Ursache war die Lücke im
 // Komponenten-Set - solange `components.js` keinen Schalter anbot, erfand jedes
 // neue Blatt eine weitere Variante.
-test('Settings-Schalter kommen aus createToggleRow, nicht aus handgeschriebenem Markup', () => {
+test('Settings-Schalter kommen aus toggleRowHtml oder switchTemplate, nicht aus handgeschriebenem Markup', () => {
   const components = read('../public/settings/components.ts');
   assert.match(read('../public/components/toggle-row.ts'), /export function toggleRowHtml\(/);
-  assert.match(components, /export function createToggleRow\(/);
+  assert.match(components, /export function switchTemplate\(/);
 
   const offenders = [];
   for (const path of walkFrontendFiles('../public/settings/')) {
@@ -11571,7 +11571,7 @@ test('Settings-Schalter kommen aus createToggleRow, nicht aus handgeschriebenem 
       }
     }
   }
-  assert.deepEqual(offenders, [], 'Schalter über toggleRowHtml()/createToggleRow() bauen');
+  assert.deepEqual(offenders, [], 'Schalter über toggleRowHtml()/switchTemplate() bauen');
 
   // Und die tote Klasse darf nicht zurückkommen: `settings-notice` stand in
   // admin-email im Markup, ohne je in public/styles/ definiert zu sein.
@@ -12677,7 +12677,7 @@ test('ein Dialog ueber einem offenen Modal nutzt confirmOverModal', () => {
   const violations = [];
 
   for (const file of walkJsFiles('../public/')) {
-    if (file.endsWith('components/modal.js')) continue; // definiert beide
+    if (file.includes('/components/modal/')) continue; // definiert beide
     const lines = read(file).split('\n');
 
     lines.forEach((line, index) => {
@@ -16387,8 +16387,8 @@ test('ein Modul fuehrt EIN Zeichen, und die Zuordnung steht an einer Stelle', ()
   const moduleOrder = read('../public/shell/module-order.ts');
   assert.doesNotMatch(moduleOrder, /icon:/,
     'BUILT_IN_MODULES/KITCHEN_CHILD_ICONS fuehren wieder eigene Zeichen - das war die vierte Abschrift');
-  for (const leaf of ['modules-active.ts', 'modules-navigation.ts']) {
-    assert.match(read(`../public/settings/pages/${leaf}`), /MODULE_ICON/,
+  for (const leaf of ['modules-active', 'modules-navigation']) {
+    assert.match(settingsSheetSource(leaf), /MODULE_ICON/,
       `${leaf} holt die Modulzeichen aus MODULE_ICON`);
   }
 });
@@ -17160,7 +17160,13 @@ test('jedes modale Overlay meldet sich an der Zurueck-Geste an (#871)', () => {
   const offenders = [];
   let seenOverlays = 0;
 
-  for (const [file, text] of routerAsOne(walkJsFiles('../public/'), read)) {
+  // The shared dialog is one overlay cut into parts: top-layer.ts shows it, dialog.ts registers it.
+  const files = walkJsFiles('../public/');
+  const dialogParts = files.filter((file) => file.includes('/components/modal/'));
+  assert.ok(dialogParts.length >= 15, 'the parts of the shared dialog must be found');
+  const scanned = [...routerAsOne(files.filter((file) => !dialogParts.includes(file)), read),
+    ['../public/components/modal/', dialogParts.map(read).join('\n')]];
+  for (const [file, text] of scanned) {
     if (file.includes('/vendor/')) continue;
     const src = withoutBlockComments(text);
     const opens = (src.match(OPENS_OVERLAY) ?? []).length;
@@ -17218,7 +17224,7 @@ test('der popstate-Handler fragt zuerst die offenen Overlays (#871)', () => {
  * Guard-Ebene: Struktur (aus dem Quelltext gelesen).
  */
 test('erzwungenes Schliessen raeumt auch geparkte Modals weg (#871)', () => {
-  const modal = read('../public/components/modal.js');
+  const modal = read('../public/components/modal/dialog.ts');
   const fn = /async function _closeFromBackNavigation\([\s\S]*?\n\}/.exec(modal);
   assert.ok(fn, '_closeFromBackNavigation ist nicht mehr auffindbar');
   assert.match(fn[0], /if \(force\)/,
@@ -17228,7 +17234,7 @@ test('erzwungenes Schliessen raeumt auch geparkte Modals weg (#871)', () => {
   // die sonst mit ihm verschwaenden.
   assert.match(fn[0], /querySelectorAll\('\.modal-overlay'\)[\s\S]{0,80}(?:\.remove\(\)|_removeOverlay\(el\))/,
     'der Zwangspfad entfernt die geparkten Kaesten nicht');
-  assert.match(modal, /function _removeOverlay\(overlay\) \{[\s\S]{0,200}overlay\?\.remove\?\.\(\)/,
+  assert.match(read('../public/components/modal/top-layer.ts'), /function _removeOverlay\(overlay: [^)]*\): void \{[\s\S]{0,200}overlay\?\.remove\?\.\(\)/,
     '_removeOverlay entfernt den Kasten nicht mehr');
 
   /* UND DAS ZURUECKHOLEN ERKENNT DEN ENTFERNTEN KNOTEN. Der
@@ -17260,7 +17266,7 @@ test('erzwungenes Schliessen raeumt auch geparkte Modals weg (#871)', () => {
  * Guard-Ebene: Struktur (aus dem Quelltext gelesen).
  */
 test('die Registrierung des Modal-Systems folgt dem Zustand (#871)', () => {
-  const modal = read('../public/components/modal.js');
+  const modal = read('../public/components/modal/dialog.ts');
   const fn = /function _syncOverlayRegistration\(\)[\s\S]*?\n\}/.exec(modal);
   assert.ok(fn, '_syncOverlayRegistration ist nicht mehr auffindbar');
   assert.match(fn[0], /querySelector\('\.modal-overlay'\)/,
@@ -19357,8 +19363,8 @@ function rendererIn(lines) {
 /**
  * Rueckrufe, die als PARAMETER hereinkommen und abgewartet werden (#1083).
  *
- * `renderProviderAccount(container, account, refresh)` in modules-kitchen.ts
- * bekommt `loadProviderAccounts` unter dem Namen `refresh`, und der Link-Dialog
+ * `renderProviderAccount(container, account, refresh)` in modules-kitchen.ts (bis
+ * Phase 4) bekam `loadProviderAccounts` unter dem Namen `refresh`, und der Link-Dialog
  * schliesst und wartet dann `await refresh()` ab - das leert die Kontenliste und
  * baut sie neu. `AWAIT_RUECKRUF` kennt nur `on…`-Namen und `opts.…`, ein
  * gewoehnlicher Name fiel durch (Review zu #1070).
@@ -21918,7 +21924,7 @@ const SERVER_TEXT_OWNERS = new Set([
 //
 // EINE ANHEBUNG, einmalig: #1243 (mehrere lokale Kalender) entstand vor #1909
 // und brachte drei Stellen mit - zwei Toasts im Kalender-Manager (Anlegen,
-// Loeschen) und die Fehlerzeile von wireConfirmation in components/modal.js.
+// Loeschen) und die Fehlerzeile von wireConfirmation in components/modal/confirm-answer.ts.
 // Der allgemeine Satz naehme dort z. B. der Namenspruefung (400) die Ursache,
 // deshalb stieg hier die Zahl (pages/calendar.js 5 -> 7, components/modal.js
 // 0 -> 1) statt dass die Stellen blind umgestellt wurden. Die Kalender-Scheibe
@@ -21995,7 +22001,7 @@ test('keine Seite zeigt den Text des Servers ohne Zuordnung, die offenen stehen 
   for (const name of [...shoppingParts, 'pages/waste.js', 'pages/health.js', 'settings/pages/modules-health.ts', 'utils/kitchen-transfer.ts', 'components/category-manager/index.ts',
     'pages/documents.js', 'utils/document-folder-delete.ts', 'pages/subscriptions.js',
     'pages/inventory.js', 'pages/notes.js', 'pages/contacts.js', 'pages/birthdays.js', 'pages/tasks.js',
-    'components/task-detail.ts', 'components/modal.js', 'pages/schedule.js',
+    'components/task-detail.ts', 'components/modal/confirm-answer.ts', 'pages/schedule.js',
     'components/quick-links-manager.ts', 'settings/pages/modules-kitchen.ts', 'pages/calendar.js',
     'settings/pages/admin-immich.ts', 'pages/dashboard.js', 'pages/meals.js', 'pages/pantry.js']) {
     assert.equal(SERVER_TEXT_OPEN.has(name), false, `${name} steht auf 0 und gehoert nicht in die Liste`);
@@ -23006,8 +23012,8 @@ test('der Logo-Picker gibt den Fokus beim Schliessen an seinen Oeffner zurueck',
  * ein solches Esc ignorieren und den close-Request des <dialog> zurueckhalten.
  */
 test('Esc waehrend einer IME-Umwandlung schliesst kein Modal', () => {
-  const src = read('../public/components/modal.js');
-  const start = src.indexOf('function onEscape(e) {');
+  const src = read('../public/components/modal/dialog.ts');
+  const start = src.indexOf('function onEscape(e: KeyboardEvent): void {');
   assert.ok(start > 0, 'onEscape gefunden');
   const body = src.slice(start, src.indexOf('\n}\n', start));
   const ime = body.indexOf('isImeComposing(e)');
@@ -23072,7 +23078,7 @@ test('every custom aria-modal layer makes its background inert and releases it',
   const offenders = [];
   const files = walkJsFiles('../public/').filter((f) => !f.includes('/vendor/') && !f.endsWith('.min.js'));
   for (const [file, text] of routerAsOne(files, read)) {
-    if (file.endsWith('/background-inert.ts') || file.endsWith('/components/modal.js')) continue;
+    if (file.endsWith('/background-inert.ts')) continue;
     const src = withoutCommentsKeepingLines(text);
     const layers = (src.match(/aria-modal(?:="true"|['"],\s*['"]true['"])/g) ?? []).length;
     if (!layers) continue;

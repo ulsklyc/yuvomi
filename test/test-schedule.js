@@ -1695,7 +1695,7 @@ test('scheduleErrorMessage() says the sentence of the case the server names, nev
 // Dass der Wechsel der Art im Schichtplan nichts Ungespeichertes ist, misst
 // test-schedule-dialogs.js; hier nur die Regel des Modals, auf die er baut.
 test('the modal dirty comparison skips fields marked data-dirty-ignore (S-14)', () => {
-  const modalPage = readFileSync(new URL('../public/components/modal.js', import.meta.url), 'utf8');
+  const modalPage = readFileSync(new URL('../public/components/modal/dirty.ts', import.meta.url), 'utf8');
   const serializeFn = modalPage.slice(modalPage.indexOf('function serializeForm'), modalPage.indexOf('function isFormDirty'));
   assert.match(serializeFn, /:not\(\[data-dirty-ignore\]\)/, 'serializeForm must exclude opted-out fields from the dirty snapshot/comparison');
 });
