@@ -53,7 +53,10 @@ export function applyModuleColorOverrides(colors: Record<string, { light?: strin
   }
   const style = existing ?? document.createElement('style');
   style.id = 'module-color-overrides';
-  style.textContent = blocks.join('\n');
+  // Directly in `extensions`: a normal rule here beats every sublayer, so the chosen colour wins
+  // over the sheet of an extension (`extensions.sheet`, shell/router/page-style.ts) whatever its
+  // selector and however late it arrives.
+  style.textContent = `@layer extensions {\n${blocks.join('\n')}\n}`;
   if (!existing) document.head.appendChild(style);
 }
 
