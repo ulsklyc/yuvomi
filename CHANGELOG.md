@@ -48,6 +48,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   runs across the whole row before it closes. Undo is offered as before.
 
 ### Fixed
+- **Switching an event between all-day and timed reaches Google Calendar again** (#3409). Yuvomi sent
+  only the new kind of start and end, Google kept the old one next to it and refused the event with
+  "Invalid start time."
 - **Settings no longer list a CalDAV account twice** (#3625). On the calendar synchronisation and
   reminder list sheets, two reloads that overlapped, for example "Sync now" while a list was still
   being read, showed every account twice. Each account now appears once, as of the reload that
