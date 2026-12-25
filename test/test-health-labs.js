@@ -311,6 +311,8 @@ test('#3698: deleting a saved lab value offers undo and waits to delete on the s
   let deleteButtons = [];
   const host = {
     ownerDocument: litDocument,
+    dataset: {},
+    addEventListener() {},
     replaceChildren(/** @type {any[]} */ ...nodes) {
       markup = nodesMarkup(nodes);
       deleteButtons = [...markup.matchAll(/data-result-del="(\d+)"/g)].map((m) => {

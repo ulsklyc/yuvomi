@@ -1188,6 +1188,8 @@ test('#3698: deleting a saved dose time offers undo and waits to delete on the s
   let deleteButtons = [];
   const host = {
     ownerDocument: litDocument,
+    dataset: {},
+    addEventListener() {},
     replaceChildren(/** @type {any[]} */ ...nodes) {
       markup = nodesMarkup(nodes);
       deleteButtons = [...markup.matchAll(/data-sched-del="(\d+)"/g)].map((m) => {
