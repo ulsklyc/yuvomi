@@ -4,7 +4,7 @@
  *        Teilaufgaben abhaken, Haken in der Beschreibung setzen, kommentieren,
  *        ablegen, löschen. Eine Fassung für jede Ansicht, die eine Aufgabe
  *        anzeigt.
- * Abhängigkeiten: components/detail-view.ts (Präsentation), api.js,
+ * Abhängigkeiten: components/detail-view/index.ts (Präsentation), api.js,
  *                 utils/task-fields.ts (was ein Feld bedeutet),
  *                 utils/day-label.ts, tasks.css
  *
@@ -32,12 +32,12 @@
 import { api } from '/api.js';
 import { t, formatTime } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
-import { openDetailView, closeDetailView, visibilityRow } from '/components/detail-view.ts';
+import { openDetailView, closeDetailView, visibilityRow } from '/components/detail-view/index.ts';
 import { closeModal, btnLoading, refocusAfterRender } from '/components/modal.js';
 import { recurrenceRow } from '/rrule-ui.ts';
 import { scheduleUndoableDelete, offerUndo } from '/utils/undo-delete.ts';
 import { acknowledgeCheck, isImeComposing } from '/utils/tactile.ts';
-import { rowActionEl } from '/utils/row-action.ts';
+import { rowActionEl, rowMenuHtml } from '/utils/row-action.ts';
 import { renderMarkdownLight } from '/utils/html.ts';
 import { splitKeepingLineEndings } from '/shared/markdown-checklist.ts';
 import { errorSentence, isAlreadyDeleted } from '/utils/friendly-error.ts';
@@ -58,7 +58,7 @@ import {
   docMime, docHref, docIcon, formatDueDate, seriesDoneText, repeatsElsewhere,
 } from '/utils/task-fields.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
-import type { DetailAction, DetailClose, DetailHead, DetailRow, DetailSection } from '/components/detail-view.ts';
+import type { DetailAction, DetailClose, DetailHead, DetailRow, DetailSection } from '/components/detail-view/index.ts';
 
 type Id = number | string;
 
@@ -785,12 +785,14 @@ function commentRowNode(comment: TaskComment, { onChanged, ctx }: CommentRowOpti
       actions.appendChild(edit);
     }
 
-    const del = rowActionEl({
-      icon: 'trash-2',
-      tone: 'danger',
-      label: t('tasks.commentDelete'),
-      attrs: { title: t('tasks.commentDelete') },
-    } as RowActionOptions);
+    // Loeschen steht im Mehr-Knopf (DESIGN.md D10); der Name nennt Autor und
+    // Zeit, sonst hiessen alle Knoepfe der Unterhaltung gleich.
+    actions.insertAdjacentHTML('beforeend', rowMenuHtml({
+      id: `task-comment-menu-${comment.id}`,
+      label: t('common.moreActionsNamed', { name: `${author.textContent}, ${when.textContent}` }),
+      items: [{ action: 'delete-comment', icon: 'trash-2', label: t('common.delete'), danger: true }],
+    }));
+    installPopoverMenus(actions);
     // Kein Bestätigungsdialog, sondern der Rückgängig-Toast, den diese Seite
     // schon fürs Löschen einer Aufgabe benutzt. Zwei Gründe: Eine Rückfrage
     // wäre hier ein Modal über einem Modal - `confirmModal` verdrängt die
@@ -798,7 +800,9 @@ function commentRowNode(comment: TaskComment, { onChanged, ctx }: CommentRowOpti
     // gemessen, man stand danach wieder in der Liste). Und ein Kommentar ist
     // kein Datensatz mit Anhängseln: Zurücknehmen ist die ehrlichere Antwort
     // als Vorher-Fragen.
-    del.addEventListener('click', () => {
+    // Delegiert am Traeger: der Eintrag entsteht aus dem Markup des Menues.
+    actions.addEventListener('click', (event) => {
+      if (!(event.target as Element).closest?.('[data-action="delete-comment"]')) return;
       row.hidden = true;
       scheduleUndoableDelete({
         message: t('tasks.commentDeletedToast'),
@@ -818,7 +822,6 @@ function commentRowNode(comment: TaskComment, { onChanged, ctx }: CommentRowOpti
         },
       });
     });
-    actions.appendChild(del);
     head.appendChild(actions);
   }
 
@@ -1109,8 +1112,8 @@ function taskReminderSummary(reminders: TaskReminders) {
 }
 
 /**
- * Der Kopf der Aufgaben-Leseansicht (components/detail-view.ts
- * `detailHeadEl`): wann sie faellig ist, in den Worten der Liste ("Heute
+ * Der Kopf der Aufgaben-Leseansicht (components/detail-view/index.ts
+ * `headMarkup`): wann sie faellig ist, in den Worten der Liste ("Heute
  * faellig", "Ueberfaellig · 11.08."), und wer sie hat - als Avatare mit Namen.
  */
 function taskDetailHead(task: DetailTask): DetailHead {

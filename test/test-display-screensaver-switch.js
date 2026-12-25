@@ -37,6 +37,7 @@ function makeList() {
   const handlers = {};
   return {
     handlers,
+    dataset: {},
     addEventListener(name, handler) { (handlers[name] ||= []).push(handler); },
     replaceChildren() {},
     insertAdjacentHTML() {},

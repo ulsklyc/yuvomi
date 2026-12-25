@@ -1,5 +1,5 @@
 /* ================================================================
- * Detail-/Vorschauansicht (components/detail-view.ts)
+ * Detail-/Vorschauansicht (components/detail-view/index.ts)
  *
  * Die Leseansicht einer bestehenden Entität. Sie erfindet nichts: Der
  * Farbstreifen kommt aus dem alten Termin-Popup, die Metazeile aus
@@ -34,7 +34,7 @@
 }
 
 /* --------------------------------------------------------
- * Der Kopf (detail-view.ts `detailHeadEl`, Critique R18)
+ * Der Kopf (detail-view/head.ts `headMarkup`, Critique R18)
  *
  * Was die Entitaet AUSMACHT, steht ueber den Zeilen, die sie beschreiben: die
  * Zeit in Worten, die Personen als Avatar mit Namen, beim Geburtstag das Bild
@@ -266,7 +266,7 @@
 }
 
 /* Folgeaktion am Ende einer Zeile („In Maps oeffnen" an der Ort-Zeile,
- * detail-view.ts detailRowEl `action`). Leise und rechts, auf der Hoehe des
+ * detail-view/rows.ts rowMarkup `action`). Leise und rechts, auf der Hoehe des
  * Labels - der Wert bleibt Text, die Aktion ist ausdruecklich (#1110). */
 .detail-row__action {
   flex-shrink: 0;

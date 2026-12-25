@@ -25,7 +25,7 @@
 
 import { test, before, after, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { startHarness, openPage, gotoRoute, closingDialogDone } from './document-guards-harness.js';
+import { DEVICES, startHarness, openPage, gotoRoute, closingDialogDone } from './document-guards-harness.js';
 import { openComponentPage } from './component-harness.js';
 
 // The page-side `import(path)` calls are browser URLs, but test:db-isolation
@@ -33,6 +33,8 @@ import { openComponentPage } from './component-harness.js';
 process.env.DB_PATH = process.env.DB_PATH || ':memory:';
 
 const MODAL = '/components/modal.js';
+/** The part the router imports: page signal and route change. */
+const LIFECYCLE = '/components/modal/lifecycle.js';
 
 /** @type {Awaited<ReturnType<typeof startHarness>>} */
 let harness;
@@ -65,8 +67,8 @@ afterEach(async (t) => {
     document.getElementById('main-content')?.remove();
     // A case that bound a page signal and failed before unbinding it must not
     // leave every later context aborted.
-    (await import(modalPath)).bindModalsToPage?.(null);
-  }, home, MODAL);
+    (await import(modalPath)).bindModalsToPage(null);
+  }, home, LIFECYCLE);
   await components.clear();
   assert.deepEqual(components.takeErrors(), [], 'the page reported errors');
 });
@@ -87,7 +89,7 @@ function inPage(fn, ...args) {
   // A CDP expression like components.render(): the app's CSP forbids eval in
   // the page, and the harness keeps that CSP.
   const expression = `(async () => {
-    const modal = await import(${JSON.stringify(MODAL)});
+    const modal = { ...await import(${JSON.stringify(MODAL)}), ...await import(${JSON.stringify(LIFECYCLE)}) };
     return (${fn.toString()})(modal, ...${JSON.stringify(args)});
   })()`;
   return /** @type {Promise<T>} */ (components.page.evaluate(expression));
@@ -472,6 +474,41 @@ test('handle: close() without force asks before it throws away changes, like clo
 });
 
 // --------------------------------------------------------
+// A tap behind the dialog (#3574)
+// --------------------------------------------------------
+
+test('a tap behind a dialog closes it and does not reach the page under it (#3574)', async () => {
+  // A page of its own: a change of the touch mode reloads the shared one.
+  const { page } = await openComponentPage(harness);
+  await page.setViewport(DEVICES.mobile);
+  try {
+    await page.evaluate(async (path) => {
+      const modal = await import(path);
+      const behind = document.createElement('button');
+      behind.id = 'behind';
+      behind.style.cssText = 'position:fixed;inset:0;width:100%;height:100%';
+      behind.dataset.clicks = '0';
+      behind.addEventListener('click', () => { behind.dataset.clicks = String(Number(behind.dataset.clicks) + 1); });
+      document.body.append(behind);
+      modal.openModal({ title: 'A', content: '<p>A</p>' });
+      await new Promise((resolve) => { setTimeout(resolve, 400); });
+    }, MODAL);
+    const state = () => page.evaluate(() => ({
+      open: Boolean(document.querySelector('.modal-overlay')),
+      clicks: document.getElementById('behind')?.dataset.clicks,
+    }));
+    assert.deepEqual(await state(), { open: true, clicks: '0' });
+    const top = await page.evaluate(() => document.querySelector('.modal-panel')?.getBoundingClientRect().top ?? 0);
+    assert.ok(top > 40, `room above the sheet to tap on (${top}px)`);
+    await page.touchscreen.tap(DEVICES.mobile.width / 2, top / 2);
+    await page.waitForFunction(() => !document.querySelector('.modal-overlay'));
+    assert.deepEqual(await state(), { open: false, clicks: '0' });
+    await page.touchscreen.tap(DEVICES.mobile.width / 2, top / 2);
+    await page.waitForFunction(() => document.getElementById('behind')?.dataset.clicks === '1');
+  } finally { await page.close(); }
+});
+
+// --------------------------------------------------------
 // The dialog in use (R3, before modal.js is cut into a folder): what a person
 // meets, on real nodes with real keys and a real history.
 // --------------------------------------------------------
@@ -512,6 +549,43 @@ test('in use: a question over a form hands it back with its text, its focus and 
 test('in use: a form without a change closes without a question', async () => {
   await openForm();
   await components.page.keyboard.press('Escape');
+  await noDialog();
+});
+
+/** Presses the mouse at one place and releases it at another. @param {[number, number]} from @param {[number, number]} to */
+async function drag(from, to) {
+  const { mouse } = components.page;
+  await mouse.move(...from);
+  await mouse.down();
+  await mouse.move(...to, { steps: 3 });
+  await mouse.up();
+  await components.page.evaluate(() => new Promise((r) => { setTimeout(r, 100); }));
+}
+/** The middle of the field and a place on the backdrop. @returns {Promise<{ field: [number, number], backdrop: [number, number] }>} */
+const places = () => components.page.evaluate(/** @returns {{ field: [number, number], backdrop: [number, number] }} */ () => {
+  const field = /** @type {HTMLElement} */ (document.querySelector('#a-field')).getBoundingClientRect();
+  const panel = /** @type {HTMLElement} */ (document.querySelector('.modal-panel')).getBoundingClientRect();
+  return { field: [field.x + field.width / 2, field.y + field.height / 2], backdrop: [panel.x / 2, panel.y + panel.height / 2] };
+});
+/** A dialog on its way out does not count. */
+const openDialogs = () => components.page.evaluate(() => document.querySelectorAll('dialog.modal-overlay:not(.modal-overlay--closing)').length);
+
+test('in use: a press in the dialog released on the backdrop leaves it open, a click on the backdrop closes it (#3636)', async () => {
+  await openForm();
+  // The panel has to stand still: the places are read once.
+  await components.page.evaluate(() => new Promise((r) => { setTimeout(r, 400); }));
+  const { field, backdrop } = await places();
+  await drag(field, backdrop);
+  assert.equal(await openDialogs(), 1, 'open without a change');
+  await drag(backdrop, field);
+  assert.equal(await openDialogs(), 1, 'open when the press began on the backdrop and ended in the dialog');
+  await components.page.focus('#a-field');
+  await components.page.keyboard.type('er');
+  await drag(field, backdrop);
+  assert.equal(await openDialogs(), 1, 'open with a change, and no question');
+  await components.page.mouse.click(...backdrop);
+  await question();
+  await answer('confirm-modal-ok');
   await noDialog();
 });
 
@@ -623,10 +697,13 @@ async function hold(path) {
 function withFasting(fn, args) {
   const expression = `(async () => {
     const w = window;
-    w.__refreshed = 0; w.__undo = null; w.__done = false;
-    w.yuvomi = { showToast: (_m, _t, _d, action) => { w.__undo = action?.onClick ?? null; } };
+    w.__refreshed = 0; w.__done = false;
+    for (const id of ['toast-container-polite', 'toast-container-assertive']) {
+      document.getElementById(id)?.remove();
+      document.body.append(Object.assign(document.createElement('div'), { id, className: 'toast-container' }));
+    }
     if (!document.getElementById('main-content')) document.body.insertAdjacentHTML('beforeend', '<div id="main-content"><section class="page-a"></section></div>');
-    const modal = await import(${JSON.stringify(MODAL)});
+    const modal = { ...await import(${JSON.stringify(MODAL)}), ...await import(${JSON.stringify(LIFECYCLE)}) };
     const fasting = await import('/components/fasting-controls.js');
     return (${fn.toString()})(fasting, modal, ${JSON.stringify(args ?? null)});
   })()`;
@@ -667,7 +744,6 @@ for (const [name, happen] of Object.entries(MEANWHILE)) {
     const drop = await hold('/api/v1/__test/refresh');
     components.stub('GET', '/api/v1/__test/refresh', {});
     await withFasting((f) => { void f.finishFasting({ id: 5, revision: 1 }, () => fetch('/api/v1/__test/refresh')); });
-    await until(() => /** @type {any} */ (window).__undo !== undefined);
     await components.page.evaluate(() => new Promise((r) => { setTimeout(r, 100); }));
     await inPage(happen);
     await drop();
@@ -714,12 +790,12 @@ test('fasting: left alone, starting sends the fast and adding opens its form', a
 
 test('fasting: the choice of a goal gets the focus back after saving', async () => {
   components.stub('PUT', '/api/v1/health/fasting/settings', { data: { default_goal_minutes: 960 } });
-  await withFasting((f) => {
+  await withFasting(async (f, _modal, drawPath) => {
     const root = document.querySelector('.page-a');
     if (!root) throw new Error('no page');
-    root.insertAdjacentHTML('beforeend', f.fastingGoalHtml({}, { compact: true }));
+    (await import(drawPath)).draw(root, f.fastingGoalHtml({}, { compact: true }));
     f.wireFastingPreferences(root, {});
-  });
+  }, '/utils/lit-draw.js');
   await components.page.focus('[data-fasting-preset="16"]');
   await components.page.keyboard.press('Enter');
   await until(() => document.activeElement?.getAttribute('data-fasting-preset') === '16' && document.activeElement.getAttribute('aria-checked') === 'true');
@@ -743,7 +819,7 @@ test('fasting: undoing the end closes its review', async () => {
   components.stub('PATCH', FAST_PATH, { data: { ...FAST, end_at: null } });
   await withFasting((f) => f.finishFasting({ id: 5, revision: 1 }, async () => { /** @type {any} */ (window).__refreshed++; }));
   assert.equal(await editorOpen(), true);
-  await components.page.evaluate(() => /** @type {any} */ (window).__undo());
+  await components.page.$eval('.toast__undo', (el) => /** @type {HTMLElement} */ (el).click());
   await noDialog();
   assert.equal(await refreshed(), 2);
 });
@@ -752,10 +828,11 @@ test('fasting: undoing the end leaves a dialog alone that opened after the revie
   components.stub('POST', `${FAST_PATH}/finish`, { data: FAST });
   components.stub('PATCH', FAST_PATH, { data: { ...FAST, end_at: null } });
   await withFasting(async (f, modal) => {
-    await f.finishFasting({ id: 5, revision: 1 }, async () => {});
+    await f.finishFasting({ id: 5, revision: 1 }, async () => { /** @type {any} */ (window).__refreshed++; });
     modal.openModal({ title: 'B', content: '<p id="b">B</p>' });
-    await /** @type {any} */ (window).__undo();
+    /** @type {HTMLElement | null} */ (document.querySelector('.toast__undo'))?.click();
   });
+  await until(() => /** @type {any} */ (window).__refreshed === 2);
   assert.equal(await components.page.$('#b') !== null, true);
 });
 
