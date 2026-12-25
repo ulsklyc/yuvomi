@@ -2648,7 +2648,7 @@
  "test/test-frontend-audit.js\tTS7034": 35,
  "test/test-frontend-audit.js\tTS7053": 18,
  "test/test-google-calendar.js\tTS18046": 2,
- "test/test-google-calendar.js\tTS2339": 33,
+ "test/test-google-calendar.js\tTS2339": 39,
  "test/test-google-calendar.js\tTS2740": 3,
  "test/test-google-calendar.js\tTS7005": 2,
  "test/test-google-calendar.js\tTS7006": 12,

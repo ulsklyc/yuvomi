@@ -255,11 +255,16 @@ function googleBody(conn, rawEvent, colorMap, timeZone) {
     gEvent.colorId = null;
   }
 
+  // NULL STATT WEGLASSEN auch hier (#3409): ein `events.patch` fasst `start`/`end`
+  // als ganzes Objekt an, aber Google mergt dessen Felder statt sie zu ersetzen -
+  // ein Event, das von ganztaegig auf eine Uhrzeit wechselt (oder umgekehrt), behaelt
+  // sonst serverseitig BEIDE Formen gleichzeitig ("Invalid start time."). Das
+  // Gegenstueck-Feld muss darum explizit auf null stehen, nicht fehlen.
   if (allDay) {
     const startDate = event.start_datetime.slice(0, 10);
     const endDate   = event.end_datetime ? event.end_datetime.slice(0, 10) : startDate;
-    gEvent.start = { date: startDate };
-    gEvent.end   = { date: localAllDayEndToExclusive(endDate) };
+    gEvent.start = { date: startDate, dateTime: null };
+    gEvent.end   = { date: localAllDayEndToExclusive(endDate), dateTime: null };
   } else {
     // Yuvomi speichert getimte Events als naive Wanduhrzeit ohne Zone. Ohne
     // timeZone lehnt Google Serien ab ("recurring events: field is required"),
@@ -269,8 +274,8 @@ function googleBody(conn, rawEvent, colorMap, timeZone) {
     // wird nie umgerechnet.
     const startDt = toRfc3339(event.start_datetime);
     const endDt   = toRfc3339(event.end_datetime) || startDt;
-    gEvent.start = { dateTime: startDt, timeZone };
-    gEvent.end   = { dateTime: endDt,   timeZone };
+    gEvent.start = { dateTime: startDt, timeZone, date: null };
+    gEvent.end   = { dateTime: endDt,   timeZone, date: null };
   }
 
   // Ein UNTIL aus dem alten Formular geht an einer eigenen Serie ohne Zone als
