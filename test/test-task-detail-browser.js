@@ -254,7 +254,9 @@ test('steps: the button turns into a field, Enter adds one after another, Escape
   assert.deepEqual([await attr('.detail-subtask-compose', 'hidden'), await attr(field, 'aria-label'), await attr(field, 'maxlength'), await attr(field, 'enterkeyhint')], ['', await said('tasks.subtaskAddNamed', { title: MARKUP }), '500', 'done']);
   await click('.detail-subtask--add');
   assert.match(await focused() ?? '', /compose__input/);
-  assert.equal(await components.page.$eval('.detail-subtask--add', (el) => /** @type {HTMLElement} */ (el).hidden), true);
+  // Seen, not only `hidden`: a rule with `display` would beat the attribute (#1340).
+  const seen = () => components.page.$$eval('.detail-subtask--add, .detail-subtask-compose', (els) => els.map((el) => /** @type {HTMLElement} */ (el).offsetParent !== null));
+  assert.deepEqual(await seen(), [false, true], 'the field stands where the button stood');
   for (const [i, title] of ['Knives', 'Plates'].entries()) {
     await components.page.keyboard.type(` ${title} `);
     await components.page.keyboard.press('Enter');
@@ -270,7 +272,7 @@ test('steps: the button turns into a field, Enter adds one after another, Escape
   assert.deepEqual(await components.page.$$eval('.detail-subtasks > *', (els) => els.map((el) => /** @type {HTMLElement} */ (el).dataset.subtaskId ?? el.tagName)), ['11', '12', '20', '21', 'BUTTON', 'FORM'], 'new steps stand before the button');
   await components.page.keyboard.press('Escape');
   assert.match(await focused() ?? '', /detail-subtask--add/);
-  assert.deepEqual([await components.page.$eval('.detail-subtask-compose', (el) => /** @type {HTMLElement} */ (el).hidden), await sheetStands()], [true, true]);
+  assert.deepEqual([await seen(), await sheetStands()], [[true, false], true]);
   components.stub('PATCH', `${API}/tasks/20/status`, { data: {} });
   await click(step(20));
   await until((sel) => document.querySelector(sel).getAttribute('aria-pressed') === 'true', step(20));
