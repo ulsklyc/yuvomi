@@ -139,6 +139,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (#3553). When a proxy answered with its login page, Settings showed the default menu under
   Navigation and every module as active under Active modules; the next change saved that over the
   stored choice. Both pages now say that the settings could not be loaded.
+- **A backup target can no longer be emptied by saving too early.** "Save" in the WebDAV card worked
+  before the stored values had been loaded, and then replaced the target with the empty form. The
+  button now waits until the values are there.
 - **An update of a birthday over the API that sends an empty birth date no longer erases the stored
   one** (#3470). An empty date now counts as not sent, and "year unknown" can no longer be switched
   off without a date that has its year.
@@ -157,9 +160,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The wall tablet settings no longer claim there is no tablet when the list cannot be loaded**
   (#3431). After a failed load the page said "No wall tablet created yet.", as in a household
   without one. It now says why the list is missing and offers another try.
-- **A backup target can no longer be emptied by saving too early.** "Save" in the WebDAV card worked
-  before the stored values had been loaded, and then replaced the target with the empty form. The
-  button now waits until the values are there.
+- **On a shared device, personal choices no longer carry over to the next member** (#3588). The
+  recently used task filters, both "Assigned to me" switches, the person filter and waste types of
+  the calendar and the people in the shift overview are now kept per account. What was stored
+  before goes to the member who is signed in when the update arrives; if nobody is, the next
+  sign-in starts fresh. A birthday import, tour repeat or settings note that is still pending ends
+  with the session.
 - **On a shared device, the next account starts with a freshly loaded app** (#3585). When someone
   else signs in, whether after signing out or after a session has ended, Yuvomi now reloads once and
   shows only what belongs to that account. Signing in again with the same account goes on as before.
