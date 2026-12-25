@@ -303,4 +303,22 @@
   min-width: 0;
 }
 
+/* DIE AUFGABE IST EINE ZEILE DERSELBEN LISTE (#1466). Titel, Metazeile, Hoehe
+ * und Druckbild kommen von der Terminzeile und `.list-row`; an der Stelle der
+ * Farbkante steht der offene Ring - der Unterschied ist eine Form, keine Farbe.
+ * `.check-ring` zeichnet ihn, `--static` nimmt ihm die Einladung. */
+.agenda-task {
+  gap: var(--space-2);
+  cursor: pointer;
+}
+
+.agenda-task__glyph {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.agenda-task__body {
+  flex: 1;
+  min-width: 0;
+}
 }

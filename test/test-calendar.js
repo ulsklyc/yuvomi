@@ -2328,7 +2328,8 @@ test('Titelfassung am Telefon: die Wochen teilen sich 320px, keine Zeile unter 4
 // 12px-Einzug bei x=24 - eine dritte Fluchtlinie, weder Karte noch Text.
 test('Agenda und Tagesliste: Aufgaben und Feiertage ruecken nicht ein', () => {
   const rules = [...eachRule(calendarCss)].filter((r) => r.at.length === 0);
-  for (const sel of ['.agenda-tasks', '.agenda-holidays']) {
+  // Aufgaben sind seit #1466 Zeilen im selben Traeger wie die Termine.
+  for (const sel of ['.agenda-holidays']) {
     const rule = rules.find((r) => r.selector.trim() === sel);
     assert(rule, `${sel} fehlt`);
     const pad = /(?:^|[;\s{])padding:\s*([^;]+);/.exec(/** @type {NonNullable<typeof rule>} */ (rule).body)?.[1]?.trim().split(/\s+/);
@@ -4747,6 +4748,119 @@ test('Aufgabe im Kalender: die Uhrzeit am Chip folgt dem Zeitformat (#2018)', ()
   }
 });
 
+// #1466: In der Agenda und der Tagesliste standen Aufgaben als Chips hinter
+// allen Terminen. Sie sind Zeilen derselben Liste, nach Uhrzeit einsortiert.
+/** Die Zeilen, die die Tagesliste des Telefon-Monats fuer den 15.06. schreibt. */
+function dayListHtml(/** @type {Record<string, unknown>} */ extra) {
+  let html = '';
+  const node = () => ({ classList: { toggle() {} }, setAttribute() {}, replaceChildren() {}, insertAdjacentHTML() {} });
+  const open = node();
+  const rows = { ...node(), scrollTop: 0, insertAdjacentHTML: (/** @type {string} */ _position, /** @type {string} */ chunk) => { html += chunk; } };
+  const list = { querySelector: (/** @type {string} */ sel) => (sel === '#month-open-day' ? open : sel === '#month-list-rows' ? rows : null) };
+  withOvernightState(extra, () => {
+    const restore = installMiniDom();
+    try {
+      calendarHelpers.renderMonthList(/** @type {HTMLElement} */ (/** @type {unknown} */ (list)), { fresh: true });
+    } finally { restore(); }
+  });
+  return html;
+}
+
+/** Die Zeilen in Dokumentreihenfolge: `e<id>` fuer Termine, `t<id>` fuer Aufgaben. */
+function rowOrder(/** @type {string} */ html) {
+  return [...html.matchAll(/class="list-row agenda-(event|task)" data-(?:task-)?id="(\d+)"/g)].map((m) => `${m[1][0]}${m[2]}`);
+}
+
+/**
+ * @param {number} id
+ * @param {string|null} due_time
+ */
+function dueTask(id, due_time, extra = {}) {
+  return { id, title: `Aufgabe ${id}`, priority: 'none', status: 'open', due_date: '2026-06-15', due_time, ...extra };
+}
+
+/**
+ * @param {number} id
+ * @param {string} start_datetime
+ * @param {string} end_datetime
+ */
+function timedEvent(id, start_datetime, end_datetime) {
+  return { id, title: `Termin ${id}`, all_day: 0, assigned_users: [], start_datetime, end_datetime };
+}
+
+test('#1466: eine Aufgabe mit Uhrzeit steht zwischen den Terminen, eine ohne dahinter', () => {
+  const html = dayListHtml({
+    events: [
+      { id: 1, title: 'Ferien', all_day: 1, assigned_users: [], start_datetime: '2026-06-15', end_datetime: '2026-06-15' },
+      timedEvent(2, '2026-06-15T09:00', '2026-06-15T10:00'),
+      timedEvent(3, '2026-06-15T14:00', '2026-06-15T15:00'),
+    ],
+    tasks: [dueTask(8, null), dueTask(7, '18:00:00'), dueTask(9, '11:30:00')],
+  });
+  assert(rowOrder(html).join(' ') === 'e1 e2 t9 e3 t7 t8', `Reihenfolge: ${rowOrder(html).join(' ')}`);
+  assert((html.match(/class="row-carrier"/g) ?? []).length === 1, 'Termine und Aufgaben stehen in EINEM Traeger');
+  assert(!/cal-task-chip|agenda-tasks/.test(html), 'kein Chip-Block mehr');
+});
+
+test('#1466: ein am Vortag begonnener Termin steht oben, bei gleicher Uhrzeit der Termin vor der Aufgabe', () => {
+  const html = dayListHtml({
+    events: [
+      timedEvent(1, '2026-06-14T22:00', '2026-06-15T01:30'),
+      timedEvent(2, '2026-06-15T09:00', '2026-06-15T10:00'),
+    ],
+    tasks: [dueTask(8, '09:00'), dueTask(7, '00:30'), dueTask(6, '09:00')],
+  });
+  assert(rowOrder(html).join(' ') === 'e1 t7 e2 t8 t6', `Reihenfolge: ${rowOrder(html).join(' ')}`);
+});
+
+test('#1466: sortiert wird nach der Uhrzeit in der Zone des Haushalts', () => {
+  withDisplayTimeZone('Europe/Berlin', () => {
+    // 09:00 UTC ist im Berliner Sommer 11:00 - die Aufgabe um 10:00 steht davor.
+    const html = dayListHtml({
+      events: [timedEvent(1, '2026-06-15T09:00:00Z', '2026-06-15T10:00:00Z')],
+      tasks: [dueTask(9, '10:00')],
+    });
+    assert(rowOrder(html).join(' ') === 't9 e1', `Reihenfolge: ${rowOrder(html).join(' ')}`);
+  });
+});
+
+test('#1466: ein Tag nur mit Aufgaben zeigt Zeilen; der Ring ist ein Zeichen, kein Haekchen', () => {
+  Object.assign(globalThis, { __timeSuffix: 'Uhr' });
+  try {
+    const html = dayListHtml({ tasks: [dueTask(9, '14:30:00', { priority: 'urgent' }), dueTask(8, null)] });
+    assert(rowOrder(html).join(' ') === 't9 t8', `Reihenfolge: ${rowOrder(html).join(' ')}`);
+    const [timed, untimed] = html.split('class="list-row agenda-task"').slice(1);
+    assert(/^ data-task-id="9" data-date="2026-06-15" role="button" tabindex="0"/.test(timed), `die Zeile ist ein Knopf: ${timed.slice(0, 120)}`);
+    assert(/aria-label="calendar\.taskChipAriaLabel\{[^"]*\}, tasks\.priorityLabel: tasks\.priorityUrgent, 14:30"/.test(timed),
+      `der Name nennt Aufgabe, Prioritaet und Uhrzeit: ${timed.slice(0, 300)}`);
+    assert(/<span class="check-ring check-ring--static agenda-task__glyph" aria-hidden="true"><\/span>/.test(timed), 'der Ring steht als stummes Zeichen da');
+    assert(!/checkbox|aria-checked|<button|<input/.test(timed), 'nichts an der Zeile gibt sich als Haekchen aus');
+    assert(/priority-dot--urgent" aria-hidden="true"/.test(timed), 'die Rangmarke bleibt sichtbar');
+    assert(/14:30 Uhr/.test(timed), 'die Uhrzeit steht in der Schreibweise der Terminzeilen');
+    assert(!/agenda-event__meta/.test(untimed), 'ohne Uhrzeit keine leere Metazeile');
+    assert(!/priority-dot/.test(untimed), '„ohne Prioritaet" traegt keine Marke');
+  } finally {
+    Reflect.deleteProperty(globalThis, '__timeSuffix');
+  }
+});
+
+test('#1466: erledigte Aufgaben bleiben draussen, der Personenfilter wirkt auf die Zeilen', () => {
+  const tasks = calendarHelpers.filterTasksForCalendar(/** @type {CalendarTask[]} */ (/** @type {unknown} */ ([
+    dueTask(1, null, { assigned_users: [{ id: 5 }] }),
+    dueTask(2, null, { assigned_users: [{ id: 6 }] }),
+    dueTask(3, null, { assigned_users: [{ id: 5 }], status: 'done' }),
+  ])));
+  const html = dayListHtml({ tasks, people: new Set([5]) });
+  assert(rowOrder(html).join(' ') === 't1', `Zeilen: ${rowOrder(html).join(' ')}`);
+});
+
+test('#1466: die Aufgabenzeile behaelt die Zielhoehe der Listenzeile', () => {
+  const own = [...eachRule(calendarCss)].filter((r) => /\.agenda-task(?![\w-])/.test(r.selector));
+  assert(own.length > 0, 'die Regel der Zeile fehlt');
+  assert(!own.some((r) => /(?:^|[;\s])(?:min-height|height|max-height|padding)\s*:/.test(r.body)),
+    'Hoehe und Polsterung kommen von .list-row (min-height: --target-lg, mehr als --target-base)');
+});
+
 test('Kopf: die Tablist heisst „Ansicht", die Knoepfe nennen ihre Kuerzel', () => {
   const html = calendarHelpers.toolbarHtml();
   assert(/role="tablist" aria-label="calendar\.viewSwitcher"/.test(html), 'die Tablist muss „Ansicht" heissen, nicht wie die H1');
@@ -4861,22 +4975,9 @@ test('Telefon-Monat: die Auswahl wird angesagt - aus einer Live-Region, die den 
   assert(!/announceMonthDay/.test(view), 'renderView() darf nicht ansagen - sonst redet jeder Filterwechsel');
 });
 
-test('Aufgaben-Chip: Trefferflaeche in der Liste auf --target-base, im Ganztags-Stapel mindestens 24px', () => {
+test('Aufgaben-Chip im Ganztags-Stapel mindestens 24px, Terminbloecke mit Fokusring', () => {
   const css = readFileSync(new URL('../public/styles/calendar.css', import.meta.url), 'utf8');
   const rules = [...eachRule(css)];
-  const before = rules.find((r) => r.selector.trim() === '.agenda-tasks .cal-task-chip::before');
-  assert(before && /inset-block:\s*calc\(-1 \* var\(--task-hit-grow\)\)/.test(before.body), 'die Liste dehnt die Aufgabe nicht per ::before');
-  const list = rules.find((r) => r.selector.trim() === '.agenda-tasks');
-  assert(list && /--task-hit-grow:\s*calc\(\(var\(--target-base\) - var\(--space-6\)\) \/ 2\)/.test(list.body),
-    'die Dehnung muss aus --target-base kommen');
-  // Seit 2026-09-24 duerfen sich die Dehnungen zweier Aufgaben ueberlappen
-  // (8px Zeilenabstand statt 20-24px) - aber nur UNTER den Chips: die sichtbare
-  // Bar trifft immer sich selbst.
-  assert(/row-gap:\s*var\(--space-2\)/.test(/** @type {NonNullable<typeof list>} */ (list).body), 'der Zeilenabstand der Aufgaben ist wieder die doppelte Dehnung (48px-Takt)');
-  assert(/isolation:\s*isolate/.test(/** @type {NonNullable<typeof list>} */ (list).body) && /z-index:\s*-1/.test(/** @type {NonNullable<typeof before>} */ (before).body),
-    'ueberlappende Dehnungen muessen unter den Chips liegen, sonst trifft ein Tipp auf die untere Bar die obere Aufgabe');
-  const chip = rules.find((r) => r.selector.trim() === '.agenda-tasks .cal-task-chip');
-  assert(chip && /overflow:\s*visible/.test(chip.body), 'der Chip schneidet sein eigenes ::before ab (overflow)');
   const stack = rules.find((r) => r.selector.trim() === '.allday-cell .cal-task-chip');
   assert(stack && /min-height:\s*var\(--space-6\)/.test(stack.body), 'im Ganztags-Stapel bleibt die Aufgabe unter 24px');
   const focus = rules.find((r) => /\.week-event:focus-visible/.test(r.selector) && /\.day-event:focus-visible/.test(r.selector));

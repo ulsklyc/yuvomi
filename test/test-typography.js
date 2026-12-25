@@ -1316,8 +1316,9 @@ test('R21 Inge: am Tablet keine Lesezeile unter 13, Nav-Label 12; R23: Monatstit
   const grund = cal.find((r) => !r.at.length && r.selector.trim() === '.month-day__event');
   assert.match(grund?.body ?? '', /white-space:\s*nowrap/);
   assert.match(grund?.body ?? '', /text-overflow:\s*ellipsis/, 'eine Zeile mit Ellipse');
-  const agenda = cal.find((r) => !r.at.length && r.selector.trim() === '.agenda-tasks .cal-task-chip');
-  assert.match(agenda?.body ?? '', /font-size:\s*var\(--type-caption\)/, 'die Aufgabe in der Agenda ist eine Zeile, kein Etikett');
+  // Seit #1466 ist die Aufgabe in der Agenda eine Zeile mit dem Titel und der
+  // Metazeile der Terminzeile - keine eigene Groesse mehr.
+  assert.match(pageSource('calendar'), /<div class="agenda-task__body">\s*<div class="agenda-event__title">/, 'die Aufgabe in der Agenda ist eine Zeile, kein Etikett');
 
   const budget = rules('budget.css');
   for (const sel of ['.budget-bar-row__label', '.budget-bar-row__amount']) {

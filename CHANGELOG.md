@@ -41,6 +41,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `GET /api/v1/health/logs` with `before` and `limit`.
 
 ### Changed
+- **In the calendar, tasks are rows between your appointments now** (#1466). In the agenda, in the
+  day list under the phone month and in the list beside the day view, a task with a due time stands
+  at its time among the events, and tasks without one follow them. A task row has an open ring where
+  an appointment has its colour edge, so the two differ by shape and not only by colour. A tap on the
+  row opens the task, as before; the ring is not a checkbox.
 - **A swiped row follows your finger, and a quick flick is enough** (#1804). The row moves with
   the finger up to the width of its action and only then resists. A short, fast flick triggers the
   action as well as a swipe past 80px does; flicking back, scrolling vertically or a second finger
