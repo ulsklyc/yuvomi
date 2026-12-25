@@ -575,6 +575,8 @@ test('in use: a press in the dialog released on the backdrop leaves it open, a c
   const { field, backdrop } = await places();
   await drag(field, backdrop);
   assert.equal(await openDialogs(), 1, 'open without a change');
+  await drag(backdrop, field);
+  assert.equal(await openDialogs(), 1, 'open when the press began on the backdrop and ended in the dialog');
   await components.page.focus('#a-field');
   await components.page.keyboard.type('er');
   await drag(field, backdrop);

@@ -240,6 +240,8 @@ export function openModal({
   // draussen losgelassen (Text markieren) meldet der Browser denselben Klick auf das Overlay.
   let pressedBackdrop = false;
   modal.overlay.addEventListener('mousedown', (e) => { pressedBackdrop = e.target === modal.overlay; });
+  // Umgekehrt ebenso: draussen gedrueckt und drinnen losgelassen ist ein Klick auf das Overlay.
+  modal.overlay.addEventListener('mouseup', (e) => { if (e.target !== modal.overlay) pressedBackdrop = false; });
   modal.overlay.addEventListener('click', (e) => {
     const meant = pressedBackdrop || !isPointerActivation(e);
     pressedBackdrop = false;

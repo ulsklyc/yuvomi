@@ -294,6 +294,8 @@ function openDialog({ openedAt = 0, pointerDeadTime = true } = {}) {
       dispatch(overlay, overlay, makeEvent('mousedown', { target: overlay, detail: 1 }));
       dispatch(overlay, overlay, pointerClick(overlay));
     },
+    /** @param {number} ms */
+    backdropWithoutPointer(ms) { at(ms); dispatch(overlay, overlay, keyboardClick(overlay)); },
     escape(ms) { at(ms); document._fire('keydown', makeEvent('keydown', { key: 'Escape' })); },
   };
 }
@@ -328,6 +330,13 @@ test('Escape kommt auch im Fenster an', async () => {
   const dialog = openDialog();
   dialog.escape(60);
   assert.equal(dialog.closed, true, 'Escape blieb waehrend der Totzeit wirkungslos');
+});
+
+test('#3636: ein Klick ohne Zeiger auf den Hintergrund schliesst, auch ohne Druck davor', async () => {
+  installDocument();
+  const dialog = openDialog();
+  dialog.backdropWithoutPointer(500);
+  assert.equal(dialog.closed, true, 'Hilfstechnik klickt ohne mousedown');
 });
 
 test('die Totzeit liegt VOR dem Overlay-Schliesser, nicht dahinter', async () => {

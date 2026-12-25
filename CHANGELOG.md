@@ -50,7 +50,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - **Selecting text in a dialog no longer closes it** (#3636). A press inside a dialog that was released
   over the dimmed area around it counted as a click on that area: the dialog closed, or asked whether
-  to discard the changes. Only a press that starts there closes it now.
+  to discard the changes. The other way round it was the same. A mouse press now closes it only when
+  it starts and ends there.
 - **Settings no longer list a CalDAV account twice** (#3625). On the calendar synchronisation and
   reminder list sheets, two reloads that overlapped, for example "Sync now" while a list was still
   being read, showed every account twice. Each account now appears once, as of the reload that
