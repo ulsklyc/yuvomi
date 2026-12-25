@@ -86,7 +86,6 @@ function stepButton(step: TaskStep, task: DetailTask, ctx: SubtaskContext) {
     aria-pressed="${String(step.status === 'done')}" aria-label="${t('tasks.subtaskMarkDone', { title: step.title })}" @click=${toggle}>${stepFace(step.status, step.title)}</button>`;
 }
 
-/** Teilaufgaben mit ihrem Stand - die Liste führt sie, also führt die Ansicht sie auch. */
 /**
  * Teilaufgaben in der Detailansicht - abhakbar, nicht nur lesbar (#671).
  *
