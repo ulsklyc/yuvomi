@@ -63,6 +63,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   runs across the whole row before it closes. Undo is offered as before.
 
 ### Fixed
+- **Settings -> API access no longer misses a change while a menu is open** (#3709). What another
+  device changed while the menu of a token was open now shows once the menu is closed. An expired
+  token the server still calls active is asked for up to ten times as intended, also when tokens are
+  created or revoked in between. Cancelling the question before revoking or removing a token gives the
+  focus back to its row even if the list was redrawn behind it.
 - **Selecting text in a dialog no longer closes it** (#3636). A press inside a dialog that was released
   over the dimmed area around it counted as a click on that area: the dialog closed, or asked whether
   to discard the changes. The other way round it was the same. A mouse press now closes it only when

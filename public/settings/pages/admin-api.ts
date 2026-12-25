@@ -403,6 +403,22 @@ function bindTokenFreshness(container: HTMLElement, {
   let expiryTimer: unknown = null;
   let refreshSeq = 0;
   let retriesLeft = MAX_RETRIES;
+  let stopWaiting: (() => void) | null = null;
+
+  /** Asks again once the open menu is closed; one ear, however often it is in the way. */
+  const askWhenClosed = (menu: Element) => {
+    stopWaiting?.();
+    const onToggle = (event: Event) => {
+      if ((event as ToggleEvent).newState !== 'closed') return;
+      stopWaiting?.();
+      refresh();
+    };
+    menu.addEventListener('toggle', onToggle);
+    stopWaiting = () => {
+      menu.removeEventListener('toggle', onToggle);
+      stopWaiting = null;
+    };
+  };
 
   const clearTimer = () => {
     if (expiryTimer !== null) {
@@ -415,6 +431,7 @@ function bindTokenFreshness(container: HTMLElement, {
     if (disposed) return;
     disposed = true;
     clearTimer();
+    stopWaiting?.();
     doc.removeEventListener('visibilitychange', onVisibilityChange);
     signal?.removeEventListener('abort', dispose);
     if (detachPreviousFreshness === dispose) detachPreviousFreshness = null;
@@ -433,7 +450,6 @@ function bindTokenFreshness(container: HTMLElement, {
     const retryAt = overdue && retriesLeft > 0 ? at + RETRY_MS : null;
     if (expiry === null && retryAt === null) return;
     const target = Math.min(expiry ?? Infinity, retryAt ?? Infinity);
-    if (target === retryAt) retriesLeft -= 1;
     const delay = Math.min(target - at, MAX_TIMEOUT_MS);
     expiryTimer = schedule(() => {
       expiryTimer = null;
@@ -445,6 +461,8 @@ function bindTokenFreshness(container: HTMLElement, {
         scheduleNext();
         return;
       }
+      // Only a retry that asks counts: a timer that a local change replaces has asked nothing.
+      if (target === retryAt) retriesLeft -= 1;
       refresh();
     }, delay);
   };
@@ -464,15 +482,18 @@ function bindTokenFreshness(container: HTMLElement, {
       if (seq !== refreshSeq) return;
       if (Array.isArray(response?.data)) {
         const next = response.data;
-        // An open row menu is not drawn away; a later read brings the change.
-        if (JSON.stringify(next) !== JSON.stringify(getTokens()) && !container.querySelector(':popover-open')) {
+        const changed = JSON.stringify(next) !== JSON.stringify(getTokens());
+        const menu = changed ? container.querySelector(':popover-open') : null;
+        // An open row menu is not drawn away; the change comes when it closes (#3709).
+        if (menu) askWhenClosed(menu);
+        else if (changed) {
           setTokens(next);
           const focusedRow = doc.activeElement?.closest<HTMLElement>('[data-api-token-id]')?.dataset.apiTokenId;
           renderKeepingFocus(() => renderApiTokenList(container, next));
           // An expired row moves to the other list and gets another button, so
           // the helper above cannot find it again: focus the row's own button.
           if (focusedRow) {
-            container.querySelector<HTMLElement>(`[data-api-token-id="${focusedRow}"] button`)?.focus({ preventScroll: true });
+            rowButton(container, focusedRow)?.focus({ preventScroll: true });
           }
         }
       }
@@ -509,6 +530,9 @@ function bindTokenFreshness(container: HTMLElement, {
 
   return { sync, dispose };
 }
+
+/** The one button of a row, whatever list it stands in by now. */
+const rowButton = (container: HTMLElement, id: number | string) => container.querySelector<HTMLElement>(`[data-api-token-id="${id}"] button`);
 
 function bindEvents(container: HTMLElement, initialTokens: ApiToken[], users: TokenSubject[], currentUserId: number | undefined, signal: AbortSignal | undefined) {
   const form = container.querySelector<HTMLFormElement>('#api-token-form');
@@ -653,7 +677,11 @@ function bindEvents(container: HTMLElement, initialTokens: ApiToken[], users: To
       danger: true,
       confirmLabel: t('settings.apiTokenRevoke'),
       detail: t('settings.apiTokenRevokeDetail'),
-    })) return;
+    })) {
+      // The list may have been drawn again behind the question; then the button that asked is gone (#3709).
+      if (!btn.isConnected) rowButton(container, id)?.focus({ preventScroll: true });
+      return;
+    }
     try {
       await api.delete(`/auth/api-tokens/${id}`);
       tokens = tokens.map((token) => (
@@ -681,7 +709,10 @@ function bindEvents(container: HTMLElement, initialTokens: ApiToken[], users: To
       danger: true,
       confirmLabel: t('settings.apiTokenRemove'),
       detail: t('settings.apiTokenRemoveDetail'),
-    })) return;
+    })) {
+      if (!btn.isConnected) rowButton(container, id)?.focus({ preventScroll: true });
+      return;
+    }
     try {
       await api.post(`/auth/api-tokens/${id}/remove`, {});
     } catch (err) {

@@ -112,33 +112,8 @@ async function press(selector) {
   await sheet.click(selector);
 }
 
-/**
- * Holds every request to `part`; they go one by one, or all at once.
- * @param {string} part @param {string} [method]
- */
-async function gate(part, method = '') {
-  await sheet.page.evaluate((held, verb) => {
-    const win = /** @type {any} */ (window);
-    const real = window.fetch;
-    /** @type {Array<() => void>} */
-    const waiting = [];
-    window.fetch = (input, init) => {
-      const url = input instanceof Request ? input.url : String(input);
-      if (!url.includes(held) || (verb && (init?.method ?? 'GET') !== verb)) return real(input, init);
-      return new Promise((resolve, reject) => { waiting.push(() => { real(input, init).then(resolve, reject); }); });
-    };
-    win.__gated = () => waiting.length;
-    win.__passOne = () => waiting.shift()?.();
-    win.__openGate = () => { window.fetch = real; for (const go of waiting.splice(0)) go(); };
-  }, part, method);
-  return {
-    /** @param {number} count */
-    waiting: (count) => sheet.until(`${count} request(s) wait`, (n) => /** @type {any} */ (window).__gated() === n, count),
-    count: () => sheet.page.evaluate('window.__gated()'),
-    passOne: () => sheet.page.evaluate('window.__passOne()'),
-    open: () => sheet.page.evaluate('window.__openGate()'),
-  };
-}
+/** @type {ReturnType<typeof handsOf>['gate']} */
+const gate = (part, method) => hands.gate(part, method);
 
 // ------------------------------------------------------------------ the members
 

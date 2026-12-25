@@ -509,55 +509,55 @@ test('earliestActiveTokenExpiry: waehlt den naechsten kuenftigen Ablauf aktiver 
   assert.equal(page.earliestActiveTokenExpiry(items.slice(0, 4), NOW), null);
 });
 
+/**
+ * @param {any[]} initial
+ * @param {(path: string) => Promise<any>} apiGet
+ */
+const makeHarness = (initial, apiGet) => {
+  const container = fakeContainer();
+  const list = /** @type {MiniElement & { isConnected: boolean }} */ (container.nodes['#api-token-list']);
+  list.isConnected = true;
+  let currentTime = NOW;
+  let tokens = [...initial];
+  let nextTimerId = 1;
+  /** @type {Map<number, { fn: () => void, delay: number }>} */
+  const timers = new Map();
+  /** @type {Map<string, () => void>} */
+  const listeners = new Map();
+  const doc = {
+    visibilityState: 'hidden',
+    addEventListener: (/** @type {string} */ type, /** @type {() => void} */ fn) => { listeners.set(type, fn); },
+    removeEventListener: (/** @type {string} */ type, /** @type {() => void} */ fn) => { if (listeners.get(type) === fn) listeners.delete(type); },
+  };
+  const ctrl = page.__test.bindTokenFreshness(container, {
+    list,
+    getTokens: () => tokens,
+    setTokens: (/** @type {any[]} */ next) => { tokens = next; },
+    apiGet,
+    doc,
+    now: () => currentTime,
+    schedule: (/** @type {() => void} */ fn, /** @type {number} */ delay) => {
+      const id = nextTimerId++;
+      timers.set(id, { fn, delay });
+      return id;
+    },
+    cancel: (/** @type {unknown} */ id) => { timers.delete(/** @type {number} */ (id)); },
+  });
+  return {
+    container,
+    list,
+    doc,
+    timers,
+    listeners,
+    ctrl,
+    getTokens: () => tokens,
+    setTokens: (/** @type {any[]} */ next) => { tokens = next; },
+    setTime: (/** @type {number} */ value) => { currentTime = value; },
+  };
+};
+
 test('bindTokenFreshness: Timer, 32-Bit-Clamp, visibilitychange, Cleanup und Stale-Guard', async () => {
   assert.equal(typeof page.__test.bindTokenFreshness, 'function');
-  /**
-   * @param {any[]} initial
-   * @param {(path: string) => Promise<any>} apiGet
-   */
-  const makeHarness = (initial, apiGet) => {
-    const container = fakeContainer();
-    const list = /** @type {MiniElement & { isConnected: boolean }} */ (container.nodes['#api-token-list']);
-    list.isConnected = true;
-    let currentTime = NOW;
-    let tokens = [...initial];
-    let nextTimerId = 1;
-    /** @type {Map<number, { fn: () => void, delay: number }>} */
-    const timers = new Map();
-    /** @type {Map<string, () => void>} */
-    const listeners = new Map();
-    const doc = {
-      visibilityState: 'hidden',
-      addEventListener: (/** @type {string} */ type, /** @type {() => void} */ fn) => { listeners.set(type, fn); },
-      removeEventListener: (/** @type {string} */ type, /** @type {() => void} */ fn) => { if (listeners.get(type) === fn) listeners.delete(type); },
-    };
-    const ctrl = page.__test.bindTokenFreshness(container, {
-      list,
-      getTokens: () => tokens,
-      setTokens: (/** @type {any[]} */ next) => { tokens = next; },
-      apiGet,
-      doc,
-      now: () => currentTime,
-      schedule: (/** @type {() => void} */ fn, /** @type {number} */ delay) => {
-        const id = nextTimerId++;
-        timers.set(id, { fn, delay });
-        return id;
-      },
-      cancel: (/** @type {unknown} */ id) => { timers.delete(/** @type {number} */ (id)); },
-    });
-    return {
-      container,
-      list,
-      doc,
-      timers,
-      listeners,
-      ctrl,
-      getTokens: () => tokens,
-      setTokens: (/** @type {any[]} */ next) => { tokens = next; },
-      setTime: (/** @type {number} */ value) => { currentTime = value; },
-    };
-  };
-
   // Far-future expiry is clamped to MAX_TIMEOUT_MS and reschedules without fetching.
   const farExpiry = new Date(NOW + page.MAX_TIMEOUT_MS + 10_000).toISOString();
   let calls = 0;
@@ -648,7 +648,7 @@ test('bindTokenFreshness: Timer, 32-Bit-Clamp, visibilitychange, Cleanup und Sta
     await new Promise((r) => setImmediate(r));
   };
   await fire();
-  late.container.nodes[':popover-open'] = /** @type {any} */ ({});
+  late.container.nodes[':popover-open'] = /** @type {any} */ ({ addEventListener() {}, removeEventListener() {} });
   await fire();
   assert.equal(late.getTokens()[0].active, true, 'the open menu keeps its row');
   delete late.container.nodes[':popover-open'];
@@ -703,6 +703,65 @@ test('bindTokenFreshness: Timer, 32-Bit-Clamp, visibilitychange, Cleanup und Sta
   await new Promise((r) => setImmediate(r));
   assert.equal(vis.listeners.size, 0);
   assert.deepEqual(vis.getTokens().map((t) => t.id), [33]);
+});
+
+/** Runs the one timer that is planned, at its time. @param {ReturnType<typeof makeHarness>} page_ @param {number} time */
+async function ring(page_, time) {
+  const [timer] = page_.timers.values();
+  page_.timers.clear();
+  page_.setTime(time + timer.delay);
+  timer.fn();
+  await new Promise((r) => setImmediate(r));
+  return time + timer.delay;
+}
+
+test('a retry counts when it asks, not when it is planned (#3709)', async () => {
+  const past = new Date(NOW - 1_000).toISOString();
+  let asked = 0;
+  const overdue = { ...TOKENS[0], id: 40, expires_at: past, active: true };
+  const list = makeHarness([overdue], async () => { asked += 1; return { data: [overdue] }; });
+  for (let change = 0; change < page.MAX_RETRIES * 2; change += 1) list.ctrl.sync();
+  assert.equal(list.timers.size, 1, 'local changes use up nothing');
+  let time = NOW;
+  while (list.timers.size) time = await ring(list, time);
+  assert.equal(asked, page.MAX_RETRIES, 'and the budget still ends');
+  list.ctrl.dispose();
+});
+
+test('an answer held back by an open menu is asked for again when the menu closes (#3709)', async () => {
+  let asked = 0;
+  const next = { ...TOKENS[0], id: 51, name: 'Elsewhere', active: true };
+  const list = makeHarness([{ ...TOKENS[0], id: 50, active: true }], async () => { asked += 1; return { data: [next] }; });
+  /** @type {Set<(event: { newState: string }) => void>} */
+  const heard = new Set();
+  const menu = {
+    addEventListener: (/** @type {string} */ type, /** @type {any} */ fn) => { assert.equal(type, 'toggle'); heard.add(fn); },
+    removeEventListener: (/** @type {string} */ _type, /** @type {any} */ fn) => { heard.delete(fn); },
+  };
+  const toggled = async (/** @type {string} */ newState) => {
+    for (const fn of [...heard]) fn({ newState });
+    await new Promise((r) => setImmediate(r));
+  };
+  const back = async () => { list.listeners.get('visibilitychange')?.(); await new Promise((r) => setImmediate(r)); };
+  list.doc.visibilityState = 'visible';
+  list.container.nodes[':popover-open'] = /** @type {any} */ (menu);
+  await back();
+  await back();
+  assert.deepEqual([asked, list.getTokens()[0].id, heard.size], [2, 50, 1], 'one ear on the menu, however often it was in the way');
+  // The browser tells of the opening late, the answer may be faster.
+  await toggled('open');
+  assert.equal(asked, 2);
+  delete list.container.nodes[':popover-open'];
+  await toggled('closed');
+  assert.deepEqual([asked, list.getTokens()[0].id, heard.size], [3, 51, 0]);
+
+  // A sheet that was left does not ask any more.
+  list.container.nodes[':popover-open'] = /** @type {any} */ (menu);
+  list.setTokens([]);
+  await back();
+  list.ctrl.dispose();
+  await toggled('closed');
+  assert.deepEqual([asked, heard.size], [4, 0]);
 });
 
 test('jeder neue Satz steht in jeder Sprache, uebersetzt und ohne Gedankenstrich', () => {
