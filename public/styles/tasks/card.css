@@ -354,6 +354,16 @@
   border-color: var(--color-warning);
 }
 
+/* Die Einladung unter dem Zeiger, auch an erledigt und begonnen: `.check-ring`
+ * (list-row.css, `legacy`) verliert gegen die zwei Zustandsfarben oben, seit
+ * dieses Blatt in `@layer pages` liegt. Nur am echten Zeiger - auf Touch bliebe
+ * der Ring nach dem Tipp im Modulton stehen. Das Zeichen bleibt ausgenommen. */
+@media (hover: hover) {
+  .task-status-btn:not(.task-status-btn--static):hover::after {
+    border-color: var(--module-accent, var(--color-accent));
+  }
+}
+
 .task-status-btn__check {
   width: 12px;
   height: 12px;
