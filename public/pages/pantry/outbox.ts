@@ -138,7 +138,11 @@ export function isNotice(entry: PantryParkedStep): entry is PantryParkedNotice {
   return 'notice' in entry && entry.notice === true;
 }
 
-/** Whether the entry stands for a step that fell: nothing is under way for it any more (#3722). */
+/**
+ * Whether the entry stands for a step nobody sends again (#3722): it fell, or
+ * it is a replay that was on its way as its page closed. Only for the latter
+ * something may still be under way, and its queue then holds back the message.
+ */
 export function hasFallen(entry: PantryParkedStep): boolean {
   return isNotice(entry) && entry.fell === true;
 }

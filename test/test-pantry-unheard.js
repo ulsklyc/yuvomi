@@ -8,7 +8,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  G, storage, OUTBOX, parked, P, BUTTER_ID, until, drain, gate, stubServer, takePanel, stage, cleanup, butter, take, quiet, documentListeners,
+  G, storage, OUTBOX, parked, P, BUTTER_ID, until, drain, gate, stubServer, takePanel, stage, cleanup, butter, quiet, documentListeners,
 } from './pantry-take-harness.js';
 import { leavePantry, fire, parkBehindUndo, PARKED_BEHIND_UNDO, nextLoad, sentBeforePagehide, DROPPED, sentOf } from './pantry-parked-harness.js';
 
@@ -348,6 +348,29 @@ test('#3722: the PATCH is refused beside its resend: the step tapped since falls
     await drain();
     assert.equal(P.intents.size, 0, 'the second step fell');
     assert.deepEqual(msgs(page), [STEP_DROPPED]);
+    assert.deepEqual(parked(), []);
+    assert.deepEqual(server.log, ['patch 150 keepalive']);
+  } finally {
+    fire('pageshow');
+    cleanup();
+  }
+});
+
+test('#3722: the PATCH is refused beside its resend: the step tapped since falls behind a search, and is told', async () => {
+  try {
+    const { page, server, first } = await sentBeforePagehide();
+    fire('pagehide');
+    await until(() => server.log.length === 1, 'the resend to land');
+    fire('pageshow');
+    P.setQuantityDebounceMsForTest(200);
+    P.adjustQuantity(butter(), -1, page.row);
+    page.row.isConnected = false; // taken away by a search
+    server.refuse.patch = 403;
+    first.release();
+    await until(() => page.toasts.length > 0, 'the second step to be told');
+    await drain();
+    assert.equal(P.intents.size, 0, 'the second step fell');
+    assert.deepEqual(msgs(page), [DROPPED]);
     assert.deepEqual(parked(), []);
     assert.deepEqual(server.log, ['patch 150 keepalive']);
   } finally {
