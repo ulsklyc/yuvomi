@@ -5504,6 +5504,7 @@
                 "daily": "Quotidien",
                 "none": "Aucun créneau horaire pour l'instant.",
                 "delete": "Supprimer le créneau horaire",
+                "deleted": "Horaire de prise supprimé",
                 "timeRequired": "L'heure est obligatoire."
             },
             "weekday": {
@@ -5654,6 +5655,7 @@
                 "add": "Ajouter un analyte",
                 "update": "Enregistrer l’analyte",
                 "delete": "Supprimer l'analyte",
+                "deleted": "Analyte supprimé",
                 "flagPreview": "Évaluation :",
                 "analyteRequired": "Le nom de l'analyte est obligatoire.",
                 "valueRequired": "Veuillez saisir une valeur valide."

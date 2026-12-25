@@ -25,12 +25,14 @@ import { showToast } from '/utils/toast-show.ts';
  * zurueckgenommen, geht der Eintrag sofort.
  */
 /** Bereiche mit Ruecknahmefrist und ihre laufende Ladenummer. */
-type PendingArea = 'vitals' | 'prevention' | 'nutrition';
+type PendingArea = 'vitals' | 'prevention' | 'nutrition' | 'labResults' | 'medSchedules';
 /** Bereiche, deren Zeilen im Dialog geloescht werden (Rueckfrage statt Undo). */
 type HiddenArea = 'activity' | 'cyclePeriods' | 'cycleLogs' | 'medLogs';
 
-export const pendingDeletes: Record<PendingArea, Map<number, number>> = { vitals: new Map(), prevention: new Map(), nutrition: new Map() };
-const loadCounter: Record<PendingArea, number> = { vitals: 0, prevention: 0, nutrition: 0 };
+export const pendingDeletes: Record<PendingArea, Map<number, number>> = {
+  vitals: new Map(), prevention: new Map(), nutrition: new Map(), labResults: new Map(), medSchedules: new Map(),
+};
+const loadCounter: Record<PendingArea, number> = { vitals: 0, prevention: 0, nutrition: 0, labResults: 0, medSchedules: 0 };
 
 /** Nummer eines Ladens, das JETZT beginnt (vor dem Abruf zu ziehen). */
 export function beginLoad(area: PendingArea) {

@@ -5504,6 +5504,7 @@
                 "daily": "매일",
                 "none": "아직 시간대 없음.",
                 "delete": "시간대 삭제",
+                "deleted": "복용 시간이 삭제되었습니다",
                 "timeRequired": "시간은 필수입니다."
             },
             "weekday": {
@@ -5654,6 +5655,7 @@
                 "add": "분석물질 추가",
                 "update": "분석물질 저장",
                 "delete": "분석물질 삭제",
+                "deleted": "분석 항목이 삭제되었습니다",
                 "flagPreview": "판정:",
                 "analyteRequired": "분석물질 이름은 필수입니다.",
                 "valueRequired": "유효한 값을 입력하세요."

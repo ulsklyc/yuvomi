@@ -5504,6 +5504,7 @@
                 "daily": "Her gün",
                 "none": "Henüz saat yok.",
                 "delete": "Saati sil",
+                "deleted": "Doz saati silindi",
                 "timeRequired": "Saat zorunludur."
             },
             "weekday": {
@@ -5654,6 +5655,7 @@
                 "add": "Parametre ekle",
                 "update": "Parametreyi kaydet",
                 "delete": "Parametreyi sil",
+                "deleted": "Analit silindi",
                 "flagPreview": "Değerlendirme:",
                 "analyteRequired": "Parametre adı zorunludur.",
                 "valueRequired": "Lütfen geçerli bir değer girin."

@@ -5504,6 +5504,7 @@
                 "daily": "Naponta",
                 "none": "Még nincsenek időpontok.",
                 "delete": "Időpont törlése",
+                "deleted": "Az adagolási idő törölve",
                 "timeRequired": "Az időpont kötelező."
             },
             "weekday": {
@@ -5654,6 +5655,7 @@
                 "add": "Paraméter hozzáadása",
                 "update": "Paraméter mentése",
                 "delete": "Paraméter törlése",
+                "deleted": "Az analit törölve",
                 "flagPreview": "Értékelés:",
                 "analyteRequired": "A paraméter neve kötelező.",
                 "valueRequired": "Adj meg érvényes értéket."

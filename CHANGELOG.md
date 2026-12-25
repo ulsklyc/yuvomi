@@ -48,6 +48,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   runs across the whole row before it closes. Undo is offered as before.
 
 ### Fixed
+- **Deleting a lab value or a dose time can be undone** (#3698). A saved analyte in a lab report,
+  and a saved time slot on a medication, used to disappear on one click, with no question and no
+  way back, while the server removed the row. They now leave the form at once and offer Undo, like
+  the other single health entries. The server deletes the row only after that window, including
+  when the form has already been closed. A time slot that exists only in the form of a medication
+  not yet saved still goes immediately, because nothing is stored yet.
 - **Settings no longer list a CalDAV account twice** (#3625). On the calendar synchronisation and
   reminder list sheets, two reloads that overlapped, for example "Sync now" while a list was still
   being read, showed every account twice. Each account now appears once, as of the reload that

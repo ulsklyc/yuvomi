@@ -19,7 +19,9 @@ import { defaultVisibility, ownerField, readOnly } from '../access.ts';
 import type { LabReportRow, LabResultRow } from '../types.ts';
 import { flagIndicatorMarkup, labs } from '../views/labs-model.ts';
 import { disclaimerMarkup } from '../ui-parts.ts';
-import { reportError } from '../reload.ts';
+import { reportError, restoreOrReload } from '../reload.ts';
+import { scheduleUndoableDelete } from '/utils/undo-delete.ts';
+import { commitPendingDelete, markPendingDelete, pendingDeletes } from '../undo-delete.ts';
 import { showToast } from '/utils/toast-show.ts';
 
 // --------------------------------------------------------
@@ -317,20 +319,53 @@ function wireResultEditor(panel: HTMLElement, report: LabReportRow, editing: Lab
   });
 
   host.querySelectorAll<HTMLButtonElement>('[data-result-del]').forEach((btn) =>
-    btn.addEventListener('click', async () => {
-      const id = Number(btn.dataset.resultDel);
-      btn.disabled = true;
-      try {
-        await api.delete(`/health/results/${id}`);
-        report.results = (report.results || []).filter((r) => r.id !== id);
-        renderResultEditor(panel, report);
-        syncLabsAfterResultChange();
-      } catch (err) {
-        console.error('[Health] lab result delete error:', err);
-        btn.disabled = false;
-        reportError(err, 'health.labs.saveError', healthHooks.reloadLabs);
-      }
+    btn.addEventListener('click', () => {
+      deleteLabResultWithUndo(panel, report, Number(btn.dataset.resultDel));
     }));
+}
+
+/** Der Befund, den die Seite gerade haelt - nach einem Nachladen ein anderes Objekt. */
+function liveLabReport(report: LabReportRow) {
+  return labs.reports.find((row) => row.id === report.id) || report;
+}
+
+function putLabResultBack(report: LabReportRow, removed: LabResultRow, idx: number) {
+  const target = liveLabReport(report);
+  const results = target.results || [];
+  if (removed.id != null && results.some((row) => row.id === removed.id)) return target;
+  const next = results.slice();
+  next.splice(Math.min(idx, next.length), 0, removed);
+  target.results = next;
+  if (target !== report) report.results = next;
+  return target;
+}
+
+/**
+ * Ein gespeicherter Laborwert geht wie die anderen Einzelzeilen des Moduls:
+ * sofort aus dem Bild, der Server erst nach der Undo-Frist (#3698). Die
+ * Ruecknahme gilt, solange das Formular offen ist und nachdem es zu ist.
+ */
+function deleteLabResultWithUndo(panel: HTMLElement, report: LabReportRow, id: number) {
+  const results = report.results || [];
+  const idx = results.findIndex((row) => row.id === id);
+  if (idx === -1) return;
+  const [removed] = results.splice(idx, 1);
+  markPendingDelete('labResults', id);
+  const live = liveLabReport(report);
+  if (live !== report) live.results = (live.results || []).filter((row) => row.id !== id);
+  if (panel.querySelector('#lab-results-editor')) renderResultEditor(panel, live);
+  syncLabsAfterResultChange();
+  scheduleUndoableDelete({
+    commit: ({ keepalive }: { keepalive?: boolean } = {}) => commitPendingDelete('labResults', id,
+      () => api.delete(`/health/results/${id}`, { keepalive })),
+    restore: (err: unknown) => restoreOrReload(err, 'health.labs.saveError', healthHooks.reloadLabs, () => {
+      pendingDeletes.labResults.delete(id);
+      const restored = putLabResultBack(report, removed, idx);
+      if (panel.querySelector('#lab-results-editor')) renderResultEditor(panel, restored);
+      syncLabsAfterResultChange();
+    }),
+    message: t('health.labs.results.deleted'),
+  });
 }
 
 // Aktualisiert die komplette Labs-Shell (hinter dem Modal) live nach Analyt-

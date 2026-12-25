@@ -5504,6 +5504,7 @@
                 "daily": "Hằng ngày",
                 "none": "Chưa có giờ.",
                 "delete": "Xóa giờ",
+                "deleted": "Đã xóa giờ uống thuốc",
                 "timeRequired": "Giờ là bắt buộc."
             },
             "weekday": {
@@ -5654,6 +5655,7 @@
                 "add": "Thêm chỉ số",
                 "update": "Lưu chỉ số",
                 "delete": "Xóa chỉ số",
+                "deleted": "Đã xóa chỉ số",
                 "flagPreview": "Đánh giá:",
                 "analyteRequired": "Tên chỉ số là bắt buộc.",
                 "valueRequired": "Vui lòng nhập một giá trị hợp lệ."

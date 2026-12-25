@@ -5504,6 +5504,7 @@
                 "daily": "Harian",
                 "none": "Belum ada slot waktu.",
                 "delete": "Hapus slot waktu",
+                "deleted": "Waktu dosis dihapus",
                 "timeRequired": "Waktu wajib diisi."
             },
             "weekday": {
@@ -5654,6 +5655,7 @@
                 "add": "Tambah analit",
                 "update": "Simpan analit",
                 "delete": "Hapus analit",
+                "deleted": "Analit dihapus",
                 "flagPreview": "Penilaian:",
                 "analyteRequired": "Nama analit wajib diisi.",
                 "valueRequired": "Harap masukkan nilai yang valid."

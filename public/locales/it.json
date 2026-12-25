@@ -5504,6 +5504,7 @@
                 "daily": "Ogni giorno",
                 "none": "Ancora nessuna fascia oraria.",
                 "delete": "Elimina fascia oraria",
+                "deleted": "Orario della dose eliminato",
                 "timeRequired": "L'ora è obbligatoria."
             },
             "weekday": {
@@ -5654,6 +5655,7 @@
                 "add": "Aggiungi analita",
                 "update": "Salva analita",
                 "delete": "Elimina analita",
+                "deleted": "Analita eliminato",
                 "flagPreview": "Valutazione:",
                 "analyteRequired": "Il nome dell'analita è obbligatorio.",
                 "valueRequired": "Inserisci un valore valido."

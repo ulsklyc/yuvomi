@@ -5504,6 +5504,7 @@
                 "daily": "每天",
                 "none": "暂无时间。",
                 "delete": "删除时间",
+                "deleted": "已删除服药时间",
                 "timeRequired": "时间为必填项。"
             },
             "weekday": {
@@ -5654,6 +5655,7 @@
                 "add": "添加指标",
                 "update": "保存指标",
                 "delete": "删除指标",
+                "deleted": "已删除检验项目",
                 "flagPreview": "评估：",
                 "analyteRequired": "指标名称为必填项。",
                 "valueRequired": "请输入有效的数值。"

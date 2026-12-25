@@ -5504,6 +5504,7 @@
                 "daily": "Diariamente",
                 "none": "Ainda sem horários.",
                 "delete": "Eliminar horário",
+                "deleted": "Horário da dose excluído",
                 "timeRequired": "A hora é obrigatória."
             },
             "weekday": {
@@ -5654,6 +5655,7 @@
                 "add": "Adicionar parâmetro",
                 "update": "Salvar parâmetro",
                 "delete": "Eliminar parâmetro",
+                "deleted": "Analito excluído",
                 "flagPreview": "Avaliação:",
                 "analyteRequired": "O nome do parâmetro é obrigatório.",
                 "valueRequired": "Informe um valor válido."

@@ -19,13 +19,13 @@ import { canEditFor, readOnly } from '../access.ts';
 import { OVERVIEW_ADHERENCE_DAYS, OVERVIEW_EXPORT_DAYS, overview } from './overview-model.ts';
 import { disclaimerMarkup, readOnlyBannerMarkup, wirePersonSwitcher, wireTablistKeys } from '../ui-parts.ts';
 import { vitals } from '../vitals-state.ts';
-import { visibleRows } from '../undo-delete.ts';
+import { beginLoad, visibleRows } from '../undo-delete.ts';
 import { syncHoists, syncPriorityRegion } from '../detail-chrome.ts';
 import { applyOverviewStatuses, maybeRevealAreaStatuses } from '../area-status.ts';
 import { refreshHealthFab } from '../fab.ts';
 import { adoptSessionPerson, loadHealthMembers } from './vitals.ts';
 import { doseAttempts, prnListMarkup, prnMeds } from './meds-doses.ts';
-import { medsWithPlansPath, splitMedPlans, wirePrn } from './meds.ts';
+import { medsWithPlansPath, splitMedPlans, wirePrn, withoutPendingSchedules } from './meds.ts';
 import { handleOverviewDose, overviewAdherenceMarkup, overviewBriefMarkup, overviewCard, overviewCycleTileMarkup, overviewDueMarkup, overviewUpcomingMarkup, overviewVitalsMarkup } from './overview-tiles.ts';
 import { navigate } from '/shell/navigation.ts';
 
@@ -77,6 +77,7 @@ async function mountOverview() {
 
 async function loadOverview() {
   const startedAt = Date.now();
+  const scheduleLoad = beginLoad('medSchedules');
   const query = overview.personId ? `?user_id=${encodeURIComponent(overview.personId)}` : '';
 
   // Nur laden, wenn der Zyklus-Tab fuer DIESEN Betrachter ueberhaupt
@@ -107,7 +108,7 @@ async function loadOverview() {
   overview.vitals = vRes.data || [];
   const medPlans = splitMedPlans(mRes.data, OVERVIEW_ADHERENCE_DAYS);
   overview.meds = medPlans.list;
-  overview.schedulesByMed = medPlans.schedulesByMed;
+  overview.schedulesByMed = withoutPendingSchedules(medPlans.schedulesByMed, scheduleLoad);
   // Ein Dosis-Eintrag in der Loeschfrist fehlt auch hier (R23 S11, Rest aus
   // S4): reloadMedViews zeichnet die Uebersicht neu, und der Server kennt den
   // Eintrag noch - er stand fuenf Sekunden weiter in Zaehlern und Liste.

@@ -1144,3 +1144,115 @@ test('#2879: paging keeps the focus at the end of the list, then on the first ne
     });
   }
 });
+
+// #3698: ein gespeichertes Zeitfenster verschwand mit einem Klick. Der Entwurf
+// eines noch nicht gespeicherten Medikaments bleibt lokal (siehe #2054).
+test('#3698: deleting a saved dose time offers undo and waits to delete on the server', async () => {
+  const morning = { id: 11, medication_id: 7, time_of_day: '08:00', days_mask: null, dose_qty: 1, start_date: null, end_date: null, active: /** @type {1} */ (1) };
+  const evening = { id: 12, medication_id: 7, time_of_day: '20:00', days_mask: null, dose_qty: 1, start_date: null, end_date: null, active: /** @type {1} */ (1) };
+  const med = { id: 7, name: 'Vitamin D', active: 1 };
+  healthHelpers.setViewStateForTest('meds', { schedulesByMed: { 7: [morning, evening] } });
+  healthHelpers.setViewStateForTest('overview', { schedulesByMed: { 7: [morning, evening] } });
+
+  /** @type {string[]} */
+  const calls = [];
+  const g = /** @type {any} */ (globalThis);
+  const keep = { open: g.__openModal, api: g.__apiStub, undo: g.__undoStub, window: g.window };
+  /** @type {any[]} */
+  const opened = [];
+  /** @type {{ commit: (ctx?: { keepalive?: boolean }) => unknown, restore: (err?: unknown) => void } | null} */
+  let undo = null;
+  g.__openModal = (/** @type {any} */ opts) => { opened.push(opts); };
+  g.__apiStub = {
+    get: async () => ({ data: [{ ...med, schedules: [morning, evening], logs: [] }] }),
+    delete: async (/** @type {string} */ path) => { calls.push(path); return { data: {} }; },
+  };
+  g.__undoStub = (/** @type {typeof undo} */ opts) => { undo = opts; };
+  g.window = g.window ?? {};
+
+  let markup = '';
+  /** @type {{ click: () => void }[]} */
+  let deleteButtons = [];
+  const host = {
+    ownerDocument: litDocument,
+    replaceChildren(/** @type {any[]} */ ...nodes) {
+      markup = nodesMarkup(nodes);
+      deleteButtons = [...markup.matchAll(/data-sched-del="(\d+)"/g)].map((m) => {
+        const btn = {
+          disabled: false,
+          dataset: { schedDel: m[1] },
+          /** @type {() => void} */
+          click: () => {},
+          addEventListener(/** @type {string} */ type, /** @type {() => void} */ fn) { if (type === 'click') btn.click = fn; },
+        };
+        return btn;
+      });
+    },
+    querySelector(/** @type {string} */ sel) {
+      if (sel === '#sched-time') return { value: '08:00' };
+      if (sel === '#sched-dose') return { value: '' };
+      return null;
+    },
+    querySelectorAll(/** @type {string} */ sel) { return sel === '[data-sched-del]' ? deleteButtons : []; },
+  };
+  const panel = /** @type {any} */ ({
+    querySelector(/** @type {string} */ sel) {
+      if (sel === '#med-sched-editor') return host;
+      if (sel === '#med-form') return { addEventListener() {} };
+      if (sel === '[type="submit"]') return { disabled: false };
+      return { value: '', checked: false, style: {}, dataset: {}, disabled: false, addEventListener() {} };
+    },
+    querySelectorAll: () => [],
+  });
+
+  try {
+    healthHelpers.openMedModal(/** @type {any} */ (med));
+    opened.at(-1).onSave(panel);
+    assert.equal(deleteButtons.length, 2, 'both saved dose times have a delete button');
+    deleteButtons[0].click();
+    assert.deepEqual(calls, [], 'the server delete waits for the undo window');
+    assert.ok(undo, 'an undo is offered');
+    const { meds } = await import('../public/pages/health/views/meds-model.ts');
+    const { reloadMeds } = await import('../public/pages/health/views/meds.ts');
+    assert.deepEqual(meds.schedulesByMed[7].map((s) => s.id), [12], 'the dose time leaves the open form at once');
+
+    // A reload during the window must not bring the dose time back from the server.
+    // Close the intake log first: an open one re-reads after the reload and would outlive the stub.
+    meds.history.open = false;
+    meds.history.loaded = false;
+    meds.history.depth = undefined;
+    await reloadMeds();
+    assert.deepEqual(meds.schedulesByMed[7].map((s) => s.id), [12], 'a reload keeps the pending dose time hidden');
+
+    /** @type {any} */ (undo).restore();
+    assert.deepEqual(meds.schedulesByMed[7].map((s) => s.id), [11, 12], 'undo puts the dose time back');
+
+    undo = null;
+    opened.at(-1).onSave(panel);
+    deleteButtons[0].click();
+    assert.ok(undo, 'deleting again offers undo');
+    // Closed form: the editor host is gone, undo still restores the schedule.
+    panel.querySelector = (/** @type {string} */ sel) => (sel === '#med-sched-editor' ? null : { addEventListener() {} });
+    /** @type {any} */ (undo).restore();
+    assert.deepEqual(meds.schedulesByMed[7].map((s) => s.id), [11, 12], 'undo works after the form is closed');
+
+    undo = null;
+    panel.querySelector = (/** @type {string} */ sel) => {
+      if (sel === '#med-sched-editor') return host;
+      if (sel === '#med-form') return { addEventListener() {} };
+      if (sel === '[type="submit"]') return { disabled: false };
+      return { value: '', checked: false, style: {}, dataset: {}, disabled: false, addEventListener() {} };
+    };
+    opened.at(-1).onSave(panel);
+    deleteButtons[0].click();
+    assert.ok(undo, 'the third delete offers undo');
+    await /** @type {any} */ (undo).commit({ keepalive: false });
+    assert.deepEqual(calls, ['/health/schedules/11'], 'the dose time is deleted only after the undo window');
+  } finally {
+    healthHelpers.setViewStateForTest('meds', { schedulesByMed: {} });
+    healthHelpers.setViewStateForTest('overview', { schedulesByMed: {} });
+    for (const [k, v] of [['__openModal', keep.open], ['__apiStub', keep.api], ['__undoStub', keep.undo], ['window', keep.window]]) {
+      if (v === undefined) delete g[k]; else g[k] = v;
+    }
+  }
+});

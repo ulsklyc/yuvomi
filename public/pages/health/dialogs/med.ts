@@ -16,11 +16,14 @@ import { toggleRowHtml } from '/components/toggle-row.ts';
 import { daysMaskToIndices, indicesToDaysMask, WEEKDAY_COUNT } from '/utils/health-meds.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { healthHooks } from '../state.ts';
-import type { MedicationRow } from '../types.ts';
+import type { MedicationRow, MedicationScheduleRow } from '../types.ts';
 import { fmtNum } from '../format.ts';
 import { defaultVisibility, ownerField, readOnly } from '../access.ts';
 import { WEEKDAY_KEYS, WEEKDAY_LABEL_KEYS, meds } from '../views/meds-model.ts';
-import { reportError } from '../reload.ts';
+import { overview } from '../views/overview-model.ts';
+import { reportError, restoreOrReload } from '../reload.ts';
+import { scheduleUndoableDelete } from '/utils/undo-delete.ts';
+import { commitPendingDelete, markPendingDelete, pendingDeletes } from '../undo-delete.ts';
 import { advancedSectionTemplate } from '../ui-parts.ts';
 import { showToast } from '/utils/toast-show.ts';
 
@@ -370,16 +373,57 @@ function wireSchedEditor(panel: HTMLElement, med: MedicationRow | null, draft: S
         renderSchedEditor(panel, med, draft);
         return;
       }
-      const id = Number(btn.dataset.schedDel);
-      btn.disabled = true;
-      try {
-        await api.delete(`/health/schedules/${id}`);
-        meds.schedulesByMed[med!.id] = (meds.schedulesByMed[med!.id] || []).filter((s) => s.id !== id);
-        renderSchedEditor(panel, med);
-      } catch (err) {
-        console.error('[Health] schedule delete error:', err);
-        btn.disabled = false;
-        reportError(err, 'health.meds.saveError', healthHooks.reloadMedViews);
-      }
+      deleteScheduleWithUndo(panel, med!, Number(btn.dataset.schedDel));
     }));
+}
+
+function schedulesWithout(medId: number, id: number) {
+  meds.schedulesByMed[medId] = (meds.schedulesByMed[medId] || []).filter((s) => s.id !== id);
+  if (overview.schedulesByMed[medId]) {
+    overview.schedulesByMed[medId] = overview.schedulesByMed[medId].filter((s) => s.id !== id);
+  }
+}
+
+function putScheduleBack(medId: number, removed: MedicationScheduleRow, idx: number) {
+  const list = meds.schedulesByMed[medId] || [];
+  if (!list.some((s) => s.id === removed.id)) {
+    const next = list.slice();
+    next.splice(Math.min(idx, next.length), 0, removed);
+    meds.schedulesByMed[medId] = next;
+  }
+  const overviewList = overview.schedulesByMed[medId];
+  if (overviewList && !overviewList.some((s) => s.id === removed.id)) {
+    const next = overviewList.slice();
+    next.splice(Math.min(idx, next.length), 0, removed);
+    overview.schedulesByMed[medId] = next;
+  }
+}
+
+/**
+ * Ein gespeichertes Zeitfenster geht mit Ruecknahme (#3698). Der Entwurf eines
+ * noch nicht gespeicherten Medikaments bleibt lokal und braucht das nicht.
+ * Die Ruecknahme gilt, solange das Formular offen ist und nachdem es zu ist.
+ */
+function deleteScheduleWithUndo(panel: HTMLElement, med: MedicationRow, id: number) {
+  const list = meds.schedulesByMed[med.id] || [];
+  const idx = list.findIndex((s) => s.id === id);
+  if (idx === -1) return;
+  const removed = list[idx];
+  markPendingDelete('medSchedules', id);
+  schedulesWithout(med.id, id);
+  if (panel.querySelector('#med-sched-editor')) renderSchedEditor(panel, med);
+  healthHooks.renderMedsShell?.();
+  healthHooks.renderOverviewShell?.();
+  scheduleUndoableDelete({
+    commit: ({ keepalive }: { keepalive?: boolean } = {}) => commitPendingDelete('medSchedules', id,
+      () => api.delete(`/health/schedules/${id}`, { keepalive })),
+    restore: (err: unknown) => restoreOrReload(err, 'health.meds.saveError', healthHooks.reloadMedViews, () => {
+      pendingDeletes.medSchedules.delete(id);
+      putScheduleBack(med.id, removed, idx);
+      if (panel.querySelector('#med-sched-editor')) renderSchedEditor(panel, med);
+      healthHooks.renderMedsShell?.();
+      healthHooks.renderOverviewShell?.();
+    }),
+    message: t('health.meds.schedule.deleted'),
+  });
 }
