@@ -660,3 +660,348 @@ test('#3388: a legacy parked entry without baseVersion stays backwards-compatibl
     cleanup();
   }
 });
+
+// --------------------------------------------------------
+// 7. a step that went out as the page closed, its answer maybe never read (#3594)
+// --------------------------------------------------------
+
+/** One step of 100 down from 250 (v1) with nothing in front, held in transit, and the page goes. */
+async function sentOnPagehide() {
+  const page = stage(250);
+  const server = stubServer(250);
+  P.setUserForTest(4);
+  const transit = gate();
+  server.hold.patch = transit;
+  P.setQuantityDebounceMsForTest(200);
+  P.adjustQuantity(butter(), -1, page.row);
+  P.intents.get(BUTTER_ID).flush();
+  await until(() => server.open === 1, 'the step to be sent');
+  return { page, server, transit };
+}
+
+/** A step of 100 down from 250 sent the normal way, held in transit; the page is still there. */
+async function sentBeforePagehide() {
+  const page = stage(250);
+  const server = stubServer(250);
+  P.setUserForTest(4);
+  const first = gate();
+  server.hold.patch = first;
+  P.setQuantityDebounceMsForTest(0);
+  P.adjustQuantity(butter(), -1, page.row);
+  await until(() => server.open === 1, 'the step to be sent without keepalive');
+  assert.deepEqual(parked(), [], 'the page is not closing: nothing parked');
+  return { page, server, first };
+}
+
+/**
+ * The next load after the page that left `entries` behind is gone: what it tells.
+ * @param {any[]} entries as that page left them
+ * @param {number} quantity what the server holds by then
+ * @param {number} version
+ */
+async function loadAfter(entries, quantity, version) {
+  // The gone page's held requests run out first: the next load has a queue of its own.
+  cleanup();
+  await until(() => !WQ.hasQueuedWrite(BUTTER_ID), 'the old page to be done');
+  cleanup();
+  const page = stage(220, 2);
+  const server = stubServer(quantity, version);
+  P.setUserForTest(4);
+  storage.set(OUTBOX, JSON.stringify(entries.map((e, i) => ({ ...e, page: `an-earlier-load-${i}` }))));
+  await P.loadPantry();
+  P.replayParkedSteps(entries[0].at + 60_000);
+  await drain();
+  assert.deepEqual(server.log, [], 'a notice writes nothing');
+  assert.deepEqual(parked(), []);
+  return page.toasts.map((/** @type {any} */ toast) => toast.msg);
+}
+
+const DROPPED = 'pantry.parkedStepDropped{"name":"Butter"}';
+
+/** What the parked notices say was sent. */
+const sentOf = () => parked().map((/** @type {any} */ e) => [e.sent, e.sentVersion]);
+
+test('#3594: a step sent on pagehide and refused with 409 after the page is gone: the next load says so', async () => {
+  // 250 v1: refused, nothing moved. 300 v2: another device changed the batch. 150 v3: moved away and back.
+  for (const [stock, version] of [[250, 1], [300, 2], [150, 3]]) {
+    try {
+      const { server } = await sentOnPagehide();
+      server.refuse.patch = 409; // read by nobody: the gate stays shut until the page is gone
+      const list = parked();
+      assert.deepEqual(sentOf(), [[150, 1]], 'parked while the request is out');
+      assert.deepEqual(await loadAfter(list, stock, version), [DROPPED], `${stock} v${version}`);
+    } finally {
+      cleanup();
+    }
+  }
+});
+
+test('#3594: the page lives and reads the 200, or the 409 it tells itself: no notice stays', async () => {
+  for (const status of [200, 409]) {
+    try {
+      const { page, server, transit } = await sentOnPagehide();
+      assert.equal(parked().length, 1, 'parked while the answer is open');
+      if (status !== 200) server.refuse.patch = status;
+      transit.release();
+      await until(quiet(server), 'the step to settle');
+      await drain();
+      assert.deepEqual(parked(), [], `answered ${status}`);
+      assert.equal(page.toasts.length, status === 200 ? 0 : 1);
+    } finally {
+      cleanup();
+    }
+  }
+});
+
+test('#3594: an earlier step landed with its answer lost, then pagehide: the step sent closing is told', async () => {
+  try {
+    const page = stage(250);
+    const server = stubServer(250);
+    P.setUserForTest(4);
+    const answer = gate();
+    server.holdAnswer.patch = answer;
+    server.lose.patch = true;
+    P.setQuantityDebounceMsForTest(0);
+    P.adjustQuantity(butter(), -1, page.row);
+    await until(() => server.log.length === 1, 'the first step to be booked');
+    // The second tap replaces the first, whose answer then turns out lost.
+    P.setQuantityDebounceMsForTest(200);
+    P.adjustQuantity(butter(), -1, page.row);
+    answer.release();
+    await until(() => server.open === 0, 'the lost answer');
+    await drain();
+    server.hold.patch = gate();
+    P.intents.get(BUTTER_ID).flush();
+    await until(() => server.open === 1, 'the second step to be sent');
+    assert.deepEqual(sentOf(), [[50, 1]]);
+    // Released with the old page: the server refuses v1, and nobody is left to retry.
+    server.refuse.patch = 409;
+    assert.deepEqual(await loadAfter(parked(), 150, 2), [DROPPED]);
+  } finally {
+    cleanup();
+  }
+});
+
+test('#3594: the retry after a matched open predecessor: the notice says what was sent last', async () => {
+  try {
+    const page = stage(250);
+    const server = stubServer(250);
+    P.setUserForTest(4);
+    const answer = gate();
+    server.holdAnswer.patch = answer;
+    server.lose.patch = true;
+    P.setQuantityDebounceMsForTest(0);
+    P.adjustQuantity(butter(), -1, page.row);
+    await until(() => server.log.length === 1, 'the first step to be booked');
+    P.setQuantityDebounceMsForTest(200);
+    P.adjustQuantity(butter(), -1, page.row);
+    answer.release();
+    await until(() => server.open === 0, 'the lost answer');
+    await drain();
+    const first = gate();
+    server.hold.patch = first;
+    P.intents.get(BUTTER_ID).flush();
+    await until(() => server.open === 1, 'the second step to be sent');
+    const retry = gate();
+    server.hold.patch = retry;
+    first.release();
+    await until(() => server.log.length === 2 && server.open === 1, 'the 409 and the retry');
+    assert.deepEqual(sentOf(), [[50, 2]]);
+    retry.release();
+    await until(quiet(server), 'the retry to settle');
+    assert.deepEqual(parked(), []);
+  } finally {
+    cleanup();
+  }
+});
+
+test('#3594: the page is gone before the answer and the step had landed: the next load says nothing', async () => {
+  try {
+    const page = stage(250);
+    const server = stubServer(250);
+    P.setUserForTest(4);
+    server.holdAnswer.patch = gate();
+    P.setQuantityDebounceMsForTest(200);
+    P.adjustQuantity(butter(), -1, page.row);
+    P.intents.get(BUTTER_ID).flush();
+    await until(() => server.log.length === 1, 'the step to be booked');
+    const list = parked();
+    assert.equal(list.length, 1);
+    assert.deepEqual(await loadAfter(list, 150, 2), []);
+  } finally {
+    cleanup();
+  }
+});
+
+test('#3594: two entries for one batch: a landed notice says nothing and does not block the other', async () => {
+  const notice = { batch: BUTTER_ID, notice: true, sent: 150, sentVersion: 2, step: 1, at: 1_000_000, user: 4 };
+  try {
+    assert.deepEqual(await loadAfter([notice, notice], 150, 3), []);
+    cleanup();
+    assert.deepEqual(await loadAfter([notice, { ...notice, sent: 50 }], 150, 3), [DROPPED], 'the other one did not land');
+    cleanup();
+    // A notice without a version (unversioned server) compares the quantity only.
+    assert.deepEqual(await loadAfter([{ ...notice, sentVersion: undefined }], 150, 9), []);
+    cleanup();
+    const { page, server } = await nextLoad(250);
+    storage.set(OUTBOX, JSON.stringify([
+      { ...PARKED_BEHIND_UNDO, at: 1_000_000, page: 'tab-1' },
+      { ...notice, sent: 250, page: 'tab-2' },
+    ]));
+    P.replayParkedSteps(1_000_000 + 60_000);
+    await until(() => server.log.length === 1 && quiet(server)(), 'the parked step to be written');
+    assert.deepEqual(server.log, ['patch 150 keepalive']);
+    assert.deepEqual(page.toasts, []);
+  } finally {
+    cleanup();
+  }
+});
+
+test('#3594: the PATCH breaks off while the resend beside it is out: the notice stays for the resend', async () => {
+  for (const pageLives of [false, true]) {
+    try {
+      const { server, first } = await sentBeforePagehide();
+      const resend = gate();
+      server.hold.patch = resend;
+      P.intents.get(BUTTER_ID).flush();
+      assert.deepEqual(sentOf(), [[150, 1]]);
+      // The first request is booked and its connection breaks; the resend is still out.
+      server.cut.patch = true;
+      first.release();
+      await until(() => server.log.length === 1 && server.open === 1, 'the first request to break off');
+      await drain();
+      assert.deepEqual(sentOf(), [[150, 1]], 'nothing has answered');
+      if (!pageLives) {
+        assert.deepEqual(await loadAfter(parked(), 150, 2), [], 'it had landed');
+        continue;
+      }
+      // The page lives on: the resend's refusal is read, and the failure was told already.
+      resend.release();
+      await until(quiet(server), 'the resend to be refused');
+      await drain();
+      assert.deepEqual(parked(), []);
+    } finally {
+      cleanup();
+    }
+  }
+});
+
+test('#3594: both requests hang and are given up on a page that lives: the failure was told, no notice stays', async () => {
+  WQ.setWriteTimeoutMsForTest(300); // room for flush() below: the PATCH has to be out still
+  try {
+    const { page, server } = await sentBeforePagehide();
+    server.hold.patch = gate();
+    P.intents.get(BUTTER_ID).flush();
+    assert.deepEqual(sentOf(), [[150, 1]]);
+    await until(() => page.toasts.some((/** @type {any} */ t) => t.msg === 'common.errorTimeout'), 'the step to be given up');
+    await until(() => parked().length === 0, 'the notice to go with the resend');
+  } finally {
+    WQ.setWriteTimeoutMsForTest(null);
+    cleanup();
+  }
+});
+
+test('#3594: the resend is given up before the PATCH beside it: its failure is still told', async () => {
+  try {
+    const { page, server, first } = await sentBeforePagehide(); // the PATCH has the full timeout
+    server.hold.patch = gate();
+    WQ.setWriteTimeoutMsForTest(20);
+    P.intents.get(BUTTER_ID).flush();
+    // Sent later with a longer timeout: once this one is given up, the resend is too.
+    WQ.setWriteTimeoutMsForTest(40);
+    await assert.rejects(WQ.sendAlongside(BUTTER_ID, () => new Promise(() => {})), WQ.writeTimedOut);
+    await drain();
+    assert.deepEqual(page.toasts, [], 'the PATCH decides, and it is still out');
+    server.refuse.patch = 500;
+    first.release();
+    await until(() => P.intents.size === 0 && WQ.runningWrite(BUTTER_ID) === null, 'the PATCH to fail');
+    await drain();
+    assert.deepEqual(page.toasts.map((/** @type {any} */ t) => t.type), ['danger']);
+    assert.deepEqual(parked(), []);
+  } finally {
+    WQ.setWriteTimeoutMsForTest(null);
+    cleanup();
+  }
+});
+
+test('#3594: the answer of the resend removes the notice, also with the first PATCH still out', async () => {
+  try {
+    const { server, first } = await sentBeforePagehide();
+    const resend = gate();
+    server.hold.patch = resend;
+    P.intents.get(BUTTER_ID).flush();
+    assert.equal(parked().length, 1);
+    resend.release();
+    await until(() => server.log.length === 1, 'the resend to land');
+    await drain();
+    assert.deepEqual(parked(), []);
+    first.release();
+    await until(quiet(server), 'the first request to settle');
+    assert.deepEqual(parked(), []);
+  } finally {
+    cleanup();
+  }
+});
+
+test('#3594: a second pagehide, or a take queued behind the PATCH in flight: the notice goes with the answer', async () => {
+  for (const behind of ['second pagehide', 'take']) {
+    try {
+      let page, server, held;
+      if (behind === 'take') {
+        ({ page, server, first: held } = await sentBeforePagehide());
+        const { panel, on } = takePanel({ '#pantry-take-amount': '30' });
+        P.openTakeModal(butter());
+        page.opened.at(-1).onSave(panel);
+        on['#pantry-take-form submit']({ preventDefault() {} });
+        await drain();
+      } else {
+        ({ server, transit: held } = await sentOnPagehide());
+      }
+      P.intents.get(BUTTER_ID).flush();
+      assert.deepEqual(sentOf(), [[150, 1]], behind);
+      held.release();
+      await until(quiet(server), 'everything to settle');
+      await drain();
+      assert.deepEqual(parked(), [], `${behind}: nothing left to tell falsely`);
+    } finally {
+      cleanup();
+    }
+  }
+});
+
+test('#3594: the answer of a sent step leaves the notice of a later one', async () => {
+  try {
+    const { page, server, transit } = await sentOnPagehide();
+    P.adjustQuantity(butter(), -1, page.row);
+    P.intents.get(BUTTER_ID).flush();
+    const second = gate();
+    server.hold.patch = second;
+    assert.equal(parked()[0].sent, undefined, 'the later step waits: a plain notice');
+    transit.release();
+    await until(() => server.log.length === 1 && server.open === 1, 'the first answered, the second out');
+    assert.deepEqual(sentOf(), [[50, 2]]);
+    second.release();
+    await until(quiet(server), 'the second step to settle');
+    assert.deepEqual(parked(), []);
+  } finally {
+    cleanup();
+  }
+});
+
+test('#3594: pagehide while the stock is unknown: parked before the read, which the page may not survive', async () => {
+  try {
+    const { page, server } = await unknownBatch();
+    const read = gate();
+    server.hold.get = read;
+    P.setQuantityDebounceMsForTest(200);
+    P.adjustQuantity(butter(), -1, page.row);
+    P.intents.get(BUTTER_ID).flush();
+    await drain();
+    assert.equal(parked()[0]?.notice, true);
+    read.release();
+    await until(quiet(server), 'the read and the step to settle');
+    assert.deepEqual(parked(), []);
+  } finally {
+    cleanup();
+  }
+});

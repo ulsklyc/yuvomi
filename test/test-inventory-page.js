@@ -22,7 +22,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { withInventory, itemRow, ITEMS, settle } from './inventory-harness.js';
-import { markupOf } from './lit-markup.js';
+import { inLitDocument, litDocument, markupOf } from './lit-markup.js';
 import { parseHtml, select } from './fake-dom.js';
 import { sheet, token, px, DESKTOP, PHONE } from './css-cascade.js';
 
@@ -334,23 +334,17 @@ test('E3: am Desktop steht die Detailspalte immer - das Inventar verbirgt sie ni
 });
 
 test('E3: das Detail setzt kurze Angaben zweispaltig, wenn die SPALTE es traegt', async () => {
-  const { installMiniDom, MiniElement } = await import('./mini-dom.js');
-  /** @type {string} */
   let paneHtml = '';
   await withInventory({}, async ({ inventory }) => {
-    const restore = installMiniDom();
-    const hadHtmlElement = 'HTMLElement' in globalThis;
-    const savedHtmlElement = globalThis.HTMLElement;
-    globalThis.HTMLElement = /** @type {any} */ (MiniElement);
+    const { bodyMarkup } = await import('../public/components/detail-view/rows.ts');
+    const saved = Object.getOwnPropertyDescriptor(globalThis, 'HTMLElement');
+    Object.defineProperty(globalThis, 'HTMLElement', { value: litDocument.createElement('div').constructor, configurable: true, writable: true });
     try {
-      const dv = await import('../public/components/detail-view.ts');
-      const pane = globalThis.document.createElement('div');
       const item = { ...itemRow(), notes: 'Ecke links' };
-      dv.openDetailView({ title: 'Fernseher', pane, rowLayout: 'inline', sections: inventory.renderItemDetail(item, { timeline: [] }, () => {}, false) });
-      paneHtml = pane.outerHTML;
+      const sections = inLitDocument(() => inventory.renderItemDetail(item, { timeline: [] }, () => {}, false));
+      paneHtml = markupOf(bodyMarkup({ rowLayout: 'inline', sections }));
     } finally {
-      restore();
-      if (hadHtmlElement) globalThis.HTMLElement = savedHtmlElement; else delete /** @type {any} */ (globalThis).HTMLElement;
+      if (saved) Object.defineProperty(globalThis, 'HTMLElement', saved); else delete /** @type {any} */ (globalThis).HTMLElement;
     }
   });
   const tree = parseHtml(`<div class="inventory-page">${paneHtml}</div>`);
