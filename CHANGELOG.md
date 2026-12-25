@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Admins can reset a member's overview and menu layout** (#1560). In Settings > Household > Family
+  members, open "More" on a row and choose "Reset layout"; it asks first and says what changes. The
+  person follows the household default of the overview again, including later changes to it, and
+  their menu goes back to the standard order with no hidden modules. What someone may open never
+  changes. Integrations can call `POST /api/v1/preferences/users/{id}/reset-layout` (admin).
 - **An imported birthday now follows the date on its contact** (#2124). Change the date in
   Contacts, or let CardDAV write one, and the birthday, its calendar entry and its reminder move
   with it. It stops once you change the date in Birthdays; changes never flow back to the contact.
@@ -56,6 +61,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Going back out of the document picker no longer shows an error.** In a form with attachments,
   the back gesture closed "Select document" and then reported that something went wrong. It now
   closes the picker like "Cancel" does and leaves the attachments as they were.
+- **Selecting text in a dialog no longer closes it** (#3636). A press inside a dialog that was released
+  over the dimmed area around it counted as a click on that area: the dialog closed, or asked whether
+  to discard the changes. The other way round it was the same. A mouse press now closes it only when
+  it starts and ends there.
 - **Settings no longer list a CalDAV account twice** (#3625). On the calendar synchronisation and
   reminder list sheets, two reloads that overlapped, for example "Sync now" while a list was still
   being read, showed every account twice. Each account now appears once, as of the reload that
