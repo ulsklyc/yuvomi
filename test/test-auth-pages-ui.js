@@ -722,7 +722,7 @@ test('R24: der Cron-Ausdruck des Sicherungsplans liegt im Aufklapper "Mehr dazu"
   // wenige. Den Klartext und seine Uhrzeit haelt test:settings-backup-card.
   const { render: backup } = await import('../public/settings/pages/admin-backup.ts');
   const scheduler = { enabled: true, running: true, schedule: '0 2 * * *', keepCount: 7, nextRun: '2026-11-13T02:00:00.000Z', timezone: 'UTC', lastBackup: null, lastSuccess: null, lastError: null };
-  await on((c) => backup(c, /** @type {any} */ ({ user: { role: 'admin' } })), { answer: ({ path }) => (path.endsWith('/backup/status') ? { body: { data: { scheduler } } } : undefined) }, ({ container }) => {
+  await on((c) => backup(c), { answer: ({ path }) => (path.endsWith('/backup/status') ? { body: { data: { scheduler } } } : undefined) }, ({ container }) => {
     const codes = container.querySelectorAll('code').filter((el) => el.textContent.includes('BACKUP_SCHEDULE='));
     assert.equal(codes.length, 1, 'Reichweite: der Ausdruck steht einmal auf dem Blatt');
     const fold = codes[0].closest('details');
