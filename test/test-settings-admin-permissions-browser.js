@@ -389,8 +389,14 @@ test('reset asks first, then clears the set', async () => {
 test('a reset that failed gives the rights back', async () => {
   await open({ rights: { 'role/parent': { modules: { tasks: 'read' } } } });
   sheet.answer('PUT /permissions/role/parent', refusal(), 500);
+  const line = await gate('/permissions/role/parent');
+  await sheet.page.focus('#perm-reset');
   await sheet.click('#perm-reset');
   await hands.answered(true);
+  await line.waiting(1);
+  // The answer comes after the question has gone: nobody else puts the focus back then.
+  await hands.dialogGone();
+  await line.open();
   await hands.failedToast();
   await sheet.until('the old rights stand again', (sel) => /** @type {HTMLSelectElement} */ (document.querySelector(sel)).value === 'read', TASKS);
   await hands.dialogGone();

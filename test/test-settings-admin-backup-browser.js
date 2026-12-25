@@ -184,7 +184,10 @@ test('the commands for the console are those of the installation guide', async (
     assert.ok(guide.includes(line), `the guide does not show: ${line}`);
   }
   assert.ok(blocks[0][3].startsWith('docker compose run --rm -v "$BACKUP:/tmp/yuvomi-restore.db:ro"') && blocks[0][3].includes('${DB_PATH:-/data/yuvomi.db}'));
-  assert.deepEqual([blocks[0][0], blocks[0][2], blocks[0][4]], ['SERVICE=yuvomi', 'docker compose stop "$SERVICE"', 'docker compose up -d "$SERVICE"']);
+  assert.deepEqual([blocks[0][0], blocks[0][1], blocks[0][2], blocks[0][4]], ['SERVICE=yuvomi', 'BACKUP="$PWD/yuvomi-backup.db"', 'docker compose stop "$SERVICE"', 'docker compose up -d "$SERVICE"']);
+  // The guide puts the day into the name on the host; what is copied is the file the line above wrote.
+  assert.ok(blocks[1][0].includes("'/data/yuvomi-backup.db'"));
+  assert.equal(blocks[1][1], 'docker cp yuvomi:/data/yuvomi-backup.db ./yuvomi-backup.db');
   const hints = await sheet.page.$$eval('.settings-backup-cli .form-hint', (all) => all.map((el) => el.textContent?.trim()));
   assert.deepEqual(hints, await Promise.all(['backupCliHint', 'backupCliForeignKeyHint', 'backupCliBackupHint'].map((key) => sheet.t(`settings.${key}`))));
 });
