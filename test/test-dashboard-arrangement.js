@@ -55,6 +55,47 @@ test('an arrangement that could not be read is read before customizing, and neve
   });
 });
 
+test('a second press while the arrangement is still loading waits for it: the saved filter is asked for (#3599)', async () => {
+  let down = true;
+  let answerWaste = () => {};
+  const waste = new Promise((resolve) => { answerWaste = () => resolve({ data: [] }); });
+  const own = {
+    dashboard_widgets: [{ id: 'calendar', visible: true, size: '2x1', order: 0, options: { scope: 'mine' } }, { id: 'waste', visible: true, size: '1x1', order: 1 }],
+    dashboard_widgets_phone: [{ id: 'tasks', visible: true, order: 0 }], dashboard_follows_default: false,
+  };
+  const answers = {
+    get '/preferences'() { return down ? Promise.reject(new Error('down')) : { data: own }; },
+    '/waste/occurrences/next': waste,
+  };
+  await withOverview({ user: ADMIN, answers, width: 390, yuvomi: { showToast() {} } }, async (page) => {
+    down = false;
+    const first = page.click('dashboard-customize-btn');
+    await page.settle();
+    assert.ok(page.asked.includes('/waste/occurrences/next'), 'Reichweite: the first press is loading');
+    const second = page.click('dashboard-customize-btn');
+    await page.settle();
+    assert.ok(!page.byId('dashboard-customize-save'), 'not customizing before the arrangement is complete');
+    answerWaste();
+    await Promise.all([first, second]);
+    assert.ok(page.byId('dashboard-customize-save'), 'customizing opens');
+    const filtered = page.asked.filter((path) => path.startsWith('/dashboard?') && path.includes('events_scope=mine'));
+    assert.equal(filtered.length, 1, `the overview is asked with the saved filter, once: ${page.asked.join(' ')}`);
+  });
+});
+
+test('two presses share one failed read: one message, and the next press reads again (#3599)', async () => {
+  await withUnreadPreferences(async (page, { answer, toasts }) => {
+    const reads = () => page.asked.filter((path) => path === '/preferences').length;
+    const before = reads();
+    await Promise.all([page.click('dashboard-customize-btn'), page.click('dashboard-customize-btn')]);
+    assert.equal(toasts.length, 1, 'one message for both');
+    assert.equal(reads() - before, 1, 'one read for both');
+    answer.prefs = OWN;
+    await page.click('dashboard-customize-btn');
+    assert.ok(page.byId('dashboard-customize-save'), 'free again: the next press reads and opens');
+  });
+});
+
 test('the offline copy of the service worker does not count as read: it lacks the phone arrangement (#3599)', async () => {
   let offline = true;
   const phone = [{ id: 'tasks', visible: true, order: 0 }];

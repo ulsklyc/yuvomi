@@ -15,6 +15,32 @@ import { showToast } from '/utils/toast-show.ts';
 import { customizeHasChanges } from '../customize/overview.ts';
 import { childDefaultFor } from '../today/program.ts';
 
+/** Reads the arrangement a page could not read, and loads what it needs. False: nothing was read. */
+async function readArrangement(ses: OverviewSession): Promise<boolean> {
+  const previousQuery = dashboardQuery(ses.widgetConfig);
+  let prefs;
+  try {
+    const res = await api.get('/preferences');
+    if (!res?.offlineSnapshot) prefs = res?.data;
+  } catch { /* unten gesagt */ }
+  if (ses.signal.aborted) return false;
+  if (!prefs) {
+    showToast(t('common.errorGeneric'), 'danger');
+    return false;
+  }
+  ses.takeArrangement(prefs);
+  ses.weatherPrefs = prefs;
+  const shown = new Set([...ses.widgetConfig, ...(ses.phoneWidgetConfig ?? [])].filter((w) => w.visible).map((w) => w.id));
+  if (shown.has('cycle')) await ses.ensureCycleSlice();
+  if (shown.has('schedule')) await ses.ensureScheduleSlice();
+  if (shown.has('waste')) await ses.ensureWasteSlice();
+  await ses.reloadIfQueryChanged(previousQuery);
+  // Erst jetzt: ein Druck waehrend des Nachladens ginge sonst sofort ins Anpassen,
+  // das auf dem Telefon `widgetConfig` austauscht - und die Abfrage damit.
+  ses.arrangementUnknown = false;
+  return !ses.signal.aborted;
+}
+
 export function installConfig(ses: OverviewSession): void {
 
   // Ein Rueckgaengig, das nicht ankam, hat nichts geaendert: es gilt, was gespeichert ist (#3599).
@@ -25,29 +51,13 @@ export function installConfig(ses: OverviewSession): void {
 
   // Vor dem Anpassen: blieb die Anordnung beim Laden aus, wird sie jetzt gelesen. Ohne
   // Antwort kein Anpassen - Speichern schriebe die Vorgabe ueber die eigene (#3599).
+  // EIN Lesen fuer alle Druecke: ein zweiter wartet auf dasselbe und sagt einen
+  // Fehler nicht noch einmal. Danach ist es frei, der naechste Druck liest neu.
+  let reading: Promise<boolean> | null = null;
   ses.knowArrangement = async function knowArrangement() {
     if (!ses.arrangementUnknown) return true;
-    const previousQuery = dashboardQuery(ses.widgetConfig);
-    let prefs;
-    try {
-      const res = await api.get('/preferences');
-      if (!res?.offlineSnapshot) prefs = res?.data;
-    } catch { /* unten gesagt */ }
-    // Verlassen, oder ein zweiter Druck war schneller.
-    if (ses.signal.aborted || !ses.arrangementUnknown) return false;
-    if (!prefs) {
-      showToast(t('common.errorGeneric'), 'danger');
-      return false;
-    }
-    ses.takeArrangement(prefs);
-    ses.weatherPrefs = prefs;
-    ses.arrangementUnknown = false;
-    const shown = new Set([...ses.widgetConfig, ...(ses.phoneWidgetConfig ?? [])].filter((w) => w.visible).map((w) => w.id));
-    if (shown.has('cycle')) await ses.ensureCycleSlice();
-    if (shown.has('schedule')) await ses.ensureScheduleSlice();
-    if (shown.has('waste')) await ses.ensureWasteSlice();
-    await ses.reloadIfQueryChanged(previousQuery);
-    return !ses.signal.aborted;
+    reading ??= readArrangement(ses).finally(() => { reading = null; });
+    return reading;
   };
 
   ses.persistWidgetConfig = async function persistWidgetConfig(nextConfig) {
