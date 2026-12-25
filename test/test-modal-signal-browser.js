@@ -33,6 +33,8 @@ import { openComponentPage } from './component-harness.js';
 process.env.DB_PATH = process.env.DB_PATH || ':memory:';
 
 const MODAL = '/components/modal.js';
+/** The part the router imports: page signal and route change. */
+const LIFECYCLE = '/components/modal/lifecycle.js';
 
 /** @type {Awaited<ReturnType<typeof startHarness>>} */
 let harness;
@@ -65,8 +67,8 @@ afterEach(async (t) => {
     document.getElementById('main-content')?.remove();
     // A case that bound a page signal and failed before unbinding it must not
     // leave every later context aborted.
-    (await import(modalPath)).bindModalsToPage?.(null);
-  }, home, MODAL);
+    (await import(modalPath)).bindModalsToPage(null);
+  }, home, LIFECYCLE);
   await components.clear();
   assert.deepEqual(components.takeErrors(), [], 'the page reported errors');
 });
@@ -87,7 +89,7 @@ function inPage(fn, ...args) {
   // A CDP expression like components.render(): the app's CSP forbids eval in
   // the page, and the harness keeps that CSP.
   const expression = `(async () => {
-    const modal = await import(${JSON.stringify(MODAL)});
+    const modal = { ...await import(${JSON.stringify(MODAL)}), ...await import(${JSON.stringify(LIFECYCLE)}) };
     return (${fn.toString()})(modal, ...${JSON.stringify(args)});
   })()`;
   return /** @type {Promise<T>} */ (components.page.evaluate(expression));
@@ -695,10 +697,13 @@ async function hold(path) {
 function withFasting(fn, args) {
   const expression = `(async () => {
     const w = window;
-    w.__refreshed = 0; w.__undo = null; w.__done = false;
-    w.yuvomi = { showToast: (_m, _t, _d, action) => { w.__undo = action?.onClick ?? null; } };
+    w.__refreshed = 0; w.__done = false;
+    for (const id of ['toast-container-polite', 'toast-container-assertive']) {
+      document.getElementById(id)?.remove();
+      document.body.append(Object.assign(document.createElement('div'), { id, className: 'toast-container' }));
+    }
     if (!document.getElementById('main-content')) document.body.insertAdjacentHTML('beforeend', '<div id="main-content"><section class="page-a"></section></div>');
-    const modal = await import(${JSON.stringify(MODAL)});
+    const modal = { ...await import(${JSON.stringify(MODAL)}), ...await import(${JSON.stringify(LIFECYCLE)}) };
     const fasting = await import('/components/fasting-controls.js');
     return (${fn.toString()})(fasting, modal, ${JSON.stringify(args ?? null)});
   })()`;
@@ -739,7 +744,6 @@ for (const [name, happen] of Object.entries(MEANWHILE)) {
     const drop = await hold('/api/v1/__test/refresh');
     components.stub('GET', '/api/v1/__test/refresh', {});
     await withFasting((f) => { void f.finishFasting({ id: 5, revision: 1 }, () => fetch('/api/v1/__test/refresh')); });
-    await until(() => /** @type {any} */ (window).__undo !== undefined);
     await components.page.evaluate(() => new Promise((r) => { setTimeout(r, 100); }));
     await inPage(happen);
     await drop();
@@ -786,12 +790,12 @@ test('fasting: left alone, starting sends the fast and adding opens its form', a
 
 test('fasting: the choice of a goal gets the focus back after saving', async () => {
   components.stub('PUT', '/api/v1/health/fasting/settings', { data: { default_goal_minutes: 960 } });
-  await withFasting((f) => {
+  await withFasting(async (f, _modal, drawPath) => {
     const root = document.querySelector('.page-a');
     if (!root) throw new Error('no page');
-    root.insertAdjacentHTML('beforeend', f.fastingGoalHtml({}, { compact: true }));
+    (await import(drawPath)).draw(root, f.fastingGoalHtml({}, { compact: true }));
     f.wireFastingPreferences(root, {});
-  });
+  }, '/utils/lit-draw.js');
   await components.page.focus('[data-fasting-preset="16"]');
   await components.page.keyboard.press('Enter');
   await until(() => document.activeElement?.getAttribute('data-fasting-preset') === '16' && document.activeElement.getAttribute('aria-checked') === 'true');
@@ -815,7 +819,7 @@ test('fasting: undoing the end closes its review', async () => {
   components.stub('PATCH', FAST_PATH, { data: { ...FAST, end_at: null } });
   await withFasting((f) => f.finishFasting({ id: 5, revision: 1 }, async () => { /** @type {any} */ (window).__refreshed++; }));
   assert.equal(await editorOpen(), true);
-  await components.page.evaluate(() => /** @type {any} */ (window).__undo());
+  await components.page.$eval('.toast__undo', (el) => /** @type {HTMLElement} */ (el).click());
   await noDialog();
   assert.equal(await refreshed(), 2);
 });
@@ -824,10 +828,11 @@ test('fasting: undoing the end leaves a dialog alone that opened after the revie
   components.stub('POST', `${FAST_PATH}/finish`, { data: FAST });
   components.stub('PATCH', FAST_PATH, { data: { ...FAST, end_at: null } });
   await withFasting(async (f, modal) => {
-    await f.finishFasting({ id: 5, revision: 1 }, async () => {});
+    await f.finishFasting({ id: 5, revision: 1 }, async () => { /** @type {any} */ (window).__refreshed++; });
     modal.openModal({ title: 'B', content: '<p id="b">B</p>' });
-    await /** @type {any} */ (window).__undo();
+    /** @type {HTMLElement | null} */ (document.querySelector('.toast__undo'))?.click();
   });
+  await until(() => /** @type {any} */ (window).__refreshed === 2);
   assert.equal(await components.page.$('#b') !== null, true);
 });
 
