@@ -29,7 +29,7 @@ export const PUBLIC_DIR = fileURLToPath(new URL('../public/', import.meta.url));
  * @type {Record<string, number>}
  */
 export const FLOOR = {
-  '': 946, pages: 540, components: 50, 'components/modal': 17, 'components/category-manager': 5, 'components/datepicker': 5, settings: 73, 'settings/pages': 52, 'settings/pages/personal-account': 6, 'settings/pages/personal-appearance': 7, 'settings/pages/sync-calendar': 7, 'settings/shell': 7,
+  '': 946, pages: 540, components: 50, 'components/modal': 17, 'components/category-manager': 5, 'components/datepicker': 5, settings: 78, 'settings/pages': 57, 'settings/pages/modules-calendar': 3, 'settings/pages/modules-navigation': 2, 'settings/pages/modules-active': 1, 'settings/pages/personal-account': 6, 'settings/pages/personal-appearance': 7, 'settings/pages/sync-calendar': 7, 'settings/shell': 7,
   shared: 32, shell: 33, utils: 173,
 };
 

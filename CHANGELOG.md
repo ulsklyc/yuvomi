@@ -48,12 +48,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   runs across the whole row before it closes. Undo is offered as before.
 
 ### Fixed
-- **On a shared device, personal choices no longer carry over to the next member** (#3588). The
-  recently used task filters, both "Assigned to me" switches, the person filter and waste types of
-  the calendar and the people in the shift overview are now kept per account. What was stored
-  before goes to the member who is signed in when the update arrives; if nobody is, it starts
-  fresh. A birthday import, tour repeat or settings note that is still pending ends with the
-  session.
 - **An unreadable answer no longer overwrites the household's time zone or counts as saved** (#3591).
   When a proxy answered with its login page, taking over the time zone of the browser could replace
   the zone another admin had chosen, and Settings and the overview said "saved" although nothing had
@@ -83,6 +77,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Tapping the photo screensaver away no longer presses what lies under it.** On a touch screen the
   tap that ended it also reached the button below, so waking a wall tablet could start a timer or
   open a page. That tap now only ends the screensaver.
+- **Hiding a module right after sorting the navigation keeps the places of the phone bar.** While the
+  new order was still being saved, hiding a module that stood in the bar at the bottom of the phone
+  moved another one into its place, but that change was not stored: after a reload the bar looked
+  different. The places are now saved together with the hidden module.
 - **Deleting a calendar says when events move instead of being deleted** (#3133). "Delete the events too"
   removes only the events you may delete one by one, and the dialog now says that the others move
   to the default calendar. The list of target calendars has a name for screen readers, and the
@@ -126,6 +124,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The wall tablet settings no longer claim there is no tablet when the list cannot be loaded**
   (#3431). After a failed load the page said "No wall tablet created yet.", as in a household
   without one. It now says why the list is missing and offers another try.
+- **On a shared device, personal choices no longer carry over to the next member** (#3588). The
+  recently used task filters, both "Assigned to me" switches, the person filter and waste types of
+  the calendar and the people in the shift overview are now kept per account. What was stored
+  before goes to the member who is signed in when the update arrives; if nobody is, it starts
+  fresh. A birthday import, tour repeat or settings note that is still pending ends with the
+  session.
 - **On a shared device, the next account starts with a freshly loaded app** (#3585). When someone
   else signs in, whether after signing out or after a session has ended, Yuvomi now reloads once and
   shows only what belongs to that account. Signing in again with the same account goes on as before.
