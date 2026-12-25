@@ -131,6 +131,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   If you closed the form while it was still saving or loading, answered the question with Cancel and
   the server had replied meanwhile, a fast looked unsaved although it was stored, and the Paperless
   tags and folder forms stayed locked.
+- **The budget tile on the overview names your own categories** (#3420). A category the household
+  created itself appeared under its internal key, for example `hund_katze`, even after renaming it.
+  `GET /api/v1/dashboard` now also returns the name (`categoryName`, `topExpenseCategoryName`); the
+  key stays as it was.
 - **The price summary under a shopping list no longer leaves a separator dot at a line end**
   (#3277). On a phone the line wraps, and a dot stayed behind or started the next line. The
   three amounts are now set apart by space alone.
