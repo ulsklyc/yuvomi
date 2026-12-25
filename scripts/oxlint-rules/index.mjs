@@ -11,6 +11,7 @@
  *          `context.filename` and `context.cwd` (measured 1 Dec 2026 on a probe plugin).
  */
 import { floatingJob, getAwait, getLateWrite } from './after-response.mjs';
+import { browserClock, zoneFormatter } from './browser-clock.mjs';
 import { calUploadFlag } from './cal-upload-flag.mjs';
 import { drawIcons } from './draw-icons.mjs';
 import { germanText } from './german-text.mjs';
@@ -36,4 +37,6 @@ export const CODE_RULES = {
   'lit-binding': litBinding,
   'shared-dom': sharedDom,
   'draw-icons': drawIcons,
+  'browser-clock': browserClock,
+  'zone-formatter': zoneFormatter,
 };

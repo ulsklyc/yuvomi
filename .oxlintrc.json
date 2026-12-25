@@ -463,6 +463,12 @@
         ],
         "yv/draw-icons": [
           "error"
+        ],
+        "yv/browser-clock": [
+          "error"
+        ],
+        "yv/zone-formatter": [
+          "error"
         ]
       }
     },
@@ -800,6 +806,14 @@
     },
     {
       "files": [
+        "public/night-hours.js"
+      ],
+      "rules": {
+        "yv/zone-formatter": "off"
+      }
+    },
+    {
+      "files": [
         "server/openapi/paths/**"
       ],
       "rules": {
@@ -1133,6 +1147,15 @@
       ],
       "rules": {
         "yv/sync-only": "off"
+      }
+    },
+    {
+      "files": [
+        "public/shared/timezone.ts"
+      ],
+      "rules": {
+        "yv/browser-clock": "off",
+        "yv/zone-formatter": "off"
       }
     },
     {

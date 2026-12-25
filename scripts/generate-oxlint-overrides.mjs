@@ -657,6 +657,9 @@ export const RULES = [
   { rule: 'shared-dom', tag: 'SHARED-DOM', on: ['public/shared/**'], selectors: [], code: true },
   // #3337: no createIcons right after a draw on the same container (scripts/oxlint-rules/draw-icons.mjs).
   { rule: 'draw-icons', tag: 'DRAW-ICONS', on: ['public/**'], selectors: [], code: true },
+  // #829: one clock in the frontend, shared/timezone.ts (scripts/oxlint-rules/browser-clock.mjs).
+  { rule: 'browser-clock', tag: 'BROWSER-CLOCK', on: ['public/**'], selectors: [], code: true },
+  { rule: 'zone-formatter', tag: 'ZONE-FORMATTER', on: ['public/**'], selectors: [], code: true },
 ];
 
 const RIGHTS_RULES = ['rights-sql', 'rights-module', 'rights-row'];
@@ -690,6 +693,9 @@ export function exceptions(senders) {
     { files: [MODAL_HOME], off: ['modal-token'] },
     // The router defines the global, as a view on public/shell/ (Phase 4, B2).
     { files: [SHELL_HOME], off: ['shell-global'] },
+    // The frontend's one clock, and the script that runs before every module (#829, #2234).
+    { files: ['public/shared/timezone.ts'], off: ['browser-clock', 'zone-formatter'] },
+    { files: ['public/night-hours.js'], off: ['zone-formatter'] },
   ];
 }
 
