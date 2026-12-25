@@ -2134,13 +2134,9 @@ const PENDING = {
   // #2152: Tag-Verwalter, Abo-Verwalter, Familie (Mitglied entfernen,
   // Einladung widerrufen) ebenso.
   // #1800: Kommentare, Fasten-Verlauf, Abos, API-Tokens, Laborwerte und
-  // Einnahmeplan loeschen ueber den Mehr-Knopf. Offen sind zwei FORMULARZEILEN,
-  // deren x nur eine ungespeicherte Zeile aus dem offenen Formular nimmt -
-  // ob D10 sie meint, entscheidet der Maintainer.
-  'row-danger-visible': {
-    'public/pages/contacts/dialogs/form-parts.ts': 1,
-    'public/utils/ingredient-row.ts': 1,
-  },
+  // Einnahmeplan loeschen ueber den Mehr-Knopf. Leer seit der Entscheidung zu
+  // den Eingabezeilen (EXCEPTIONS unten): ab hier ist jede neue rot.
+  'row-danger-visible': {},
   'search-field': {},
   'list-rows': {
     // Die drei Selektoren von `.list-rows` selbst. Kein Markup rendert die
@@ -2255,6 +2251,20 @@ const RULES = {
   'cta-hook': { files: JS_PAGES, scan: (s) => scanCtaHook(s), canon: 'eine Leerzustand-Aktion ohne `onClick` traegt einen Haken (`attrs: { \'data-action\' }`, `id`, Klasse), den die Datei bindet (#2210)' },
 };
 
+/**
+ * Benannte Ausnahmen, kein Bestand: sie bleiben, weil DESIGN.md sie nennt.
+ * Eine neue Zeile hier braucht dort einen Satz.
+ * @type {Record<string, Record<string, number>>}
+ */
+const EXCEPTIONS = {
+  // D10: Eingabezeilen im offenen Formular (Telefon und E-Mail am Kontakt, Zutat) behalten ihr
+  // sichtbares x, es nimmt nur eine noch nicht gespeicherte Eingabe weg (Ulas 2026-12-25, #1800).
+  'row-danger-visible': {
+    'public/pages/contacts/dialogs/form-parts.ts': 1,
+    'public/utils/ingredient-row.ts': 1,
+  },
+};
+
 function census(rule) {
   const { files, scan } = RULES[rule];
   const out = {};
@@ -2288,7 +2298,7 @@ for (const rule of Object.keys(RULES)) {
     const pending = PENDING[rule];
     const problems = [];
     for (const [file, hits] of Object.entries(census(rule))) {
-      const allowed = pending[file] ?? 0;
+      const allowed = (pending[file] ?? 0) + (EXCEPTIONS[rule]?.[file] ?? 0);
       if (hits.length > allowed) {
         problems.push(`${file}: ${hits.length} Funde, erlaubt ${allowed}\n    `
           + hits.map((h) => `${h.line ? `:${h.line} ` : ''}${h.what}`).join('\n    '));
@@ -2300,11 +2310,11 @@ for (const rule of Object.keys(RULES)) {
   test(`${rule}: die Ausnahmeliste ist aktuell (sinkt nur; rot = ein Fix wirkt, Integration streicht)`, () => {
     const now = census(rule);
     const stale = [];
-    for (const [file, allowed] of Object.entries(PENDING[rule])) {
+    for (const [file, allowed] of [...Object.entries(PENDING[rule]), ...Object.entries(EXCEPTIONS[rule] ?? {})]) {
       const count = now[file]?.length ?? 0;
       if (count < allowed) stale.push(`${file}: ${allowed} -> ${count}${count === 0 ? ' (Zeile loeschen)' : ''}`);
     }
-    assert.deepEqual(stale, [], `PENDING['${rule}'] nachziehen:\n  ${stale.join('\n  ')}`);
+    assert.deepEqual(stale, [], `PENDING/EXCEPTIONS['${rule}'] nachziehen:\n  ${stale.join('\n  ')}`);
   });
 }
 
