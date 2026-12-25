@@ -1037,6 +1037,7 @@
         "dayEmptyHintTouch": "Noch keine Termine. Halte eine Uhrzeit gedrückt, um einen Termin anzulegen.",
         "dayRangeLabel": "{{from}} - {{to}}",
         "weekNumberLabel": "KW {{week}} · {{month}} {{year}}",
+        "weekOfYear": "Kalenderwoche {{week}}",
         "titleLabel": "Titel",
         "titlePlaceholder": "z.B. Zahnarzt",
         "allDayToggle": "Ganztägig",

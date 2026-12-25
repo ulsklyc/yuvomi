@@ -335,6 +335,10 @@
   position: relative;
 }
 
+.month-view--weeknums .month-bands {
+  inset-inline-start: calc(var(--month-weeknum-w) + var(--space-px));
+}
+
 .month-bands {
   position: absolute;
   inset: 0;

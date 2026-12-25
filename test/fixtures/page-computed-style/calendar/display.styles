@@ -929,7 +929,7 @@ main#component-root
         flex-direction: column
         flex-grow: 1
         flex-basis: 0%
-        div.month-view
+        div.month-view.month-view--weeknums
           display: flex
           box-sizing: border-box
           min-width: auto
@@ -949,7 +949,32 @@ main#component-root
             border-bottom-color: rgb(228, 224, 215)
             background-color: rgb(255, 255, 255)
             flex-shrink: 0
-            grid-template-columns: repeat(7, 1fr)
+            column-gap: 1px
+            grid-template-columns: 24px repeat(7, 1fr)
+            div.month-weekday
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              padding-top: 8px
+              padding-bottom: 8px
+              color: rgb(99, 97, 91)
+              font-size: 12px
+              font-weight: 600
+              line-height: 17.64px
+              letter-spacing: 0.6px
+              text-align: center
+              text-transform: uppercase
+              span.sr-only
+                display: block
+                position: absolute
+                box-sizing: border-box
+                margin-top: -1px
+                margin-right: -1px
+                margin-bottom: -1px
+                margin-left: -1px
+                overflow-x: hidden
+                overflow-y: hidden
+                white-space: nowrap
             div.month-weekday
               box-sizing: border-box
               min-width: auto
@@ -1061,8 +1086,38 @@ main#component-root
               min-width: auto
               row-gap: 1px
               column-gap: 1px
-              grid-template-columns: repeat(7, minmax(0px, 1fr))
+              grid-template-columns: 24px repeat(7, minmax(0px, 1fr))
               grid-template-rows: minmax(0px, 1fr)
+              div.month-weeknum
+                box-sizing: border-box
+                min-height: auto
+                padding-top: 4px
+                border-right-width: 1px
+                border-bottom-width: 1px
+                border-right-style: solid
+                border-bottom-style: solid
+                border-right-color: rgb(237, 234, 227)
+                border-bottom-color: rgb(237, 234, 227)
+                background-color: rgb(255, 255, 255)
+                overflow-x: hidden
+                overflow-y: hidden
+                color: rgb(99, 97, 91)
+                font-size: 12px
+                line-height: 24px
+                text-align: center
+                span
+                  box-sizing: border-box
+                span.sr-only
+                  display: block
+                  position: absolute
+                  box-sizing: border-box
+                  margin-top: -1px
+                  margin-right: -1px
+                  margin-bottom: -1px
+                  margin-left: -1px
+                  overflow-x: hidden
+                  overflow-y: hidden
+                  white-space: nowrap
               div.month-day.month-day--outside
                 box-sizing: border-box
                 min-width: auto
@@ -1458,8 +1513,38 @@ main#component-root
               min-width: auto
               row-gap: 1px
               column-gap: 1px
-              grid-template-columns: repeat(7, minmax(0px, 1fr))
+              grid-template-columns: 24px repeat(7, minmax(0px, 1fr))
               grid-template-rows: minmax(0px, 1fr)
+              div.month-weeknum
+                box-sizing: border-box
+                min-height: auto
+                padding-top: 4px
+                border-right-width: 1px
+                border-bottom-width: 1px
+                border-right-style: solid
+                border-bottom-style: solid
+                border-right-color: rgb(237, 234, 227)
+                border-bottom-color: rgb(237, 234, 227)
+                background-color: rgb(255, 255, 255)
+                overflow-x: hidden
+                overflow-y: hidden
+                color: rgb(99, 97, 91)
+                font-size: 12px
+                line-height: 24px
+                text-align: center
+                span
+                  box-sizing: border-box
+                span.sr-only
+                  display: block
+                  position: absolute
+                  box-sizing: border-box
+                  margin-top: -1px
+                  margin-right: -1px
+                  margin-bottom: -1px
+                  margin-left: -1px
+                  overflow-x: hidden
+                  overflow-y: hidden
+                  white-space: nowrap
               div.month-day
                 box-sizing: border-box
                 min-width: auto
@@ -1855,8 +1940,38 @@ main#component-root
               min-width: auto
               row-gap: 1px
               column-gap: 1px
-              grid-template-columns: repeat(7, minmax(0px, 1fr))
+              grid-template-columns: 24px repeat(7, minmax(0px, 1fr))
               grid-template-rows: minmax(0px, 1fr)
+              div.month-weeknum
+                box-sizing: border-box
+                min-height: auto
+                padding-top: 4px
+                border-right-width: 1px
+                border-bottom-width: 1px
+                border-right-style: solid
+                border-bottom-style: solid
+                border-right-color: rgb(237, 234, 227)
+                border-bottom-color: rgb(237, 234, 227)
+                background-color: rgb(255, 255, 255)
+                overflow-x: hidden
+                overflow-y: hidden
+                color: rgb(99, 97, 91)
+                font-size: 12px
+                line-height: 24px
+                text-align: center
+                span
+                  box-sizing: border-box
+                span.sr-only
+                  display: block
+                  position: absolute
+                  box-sizing: border-box
+                  margin-top: -1px
+                  margin-right: -1px
+                  margin-bottom: -1px
+                  margin-left: -1px
+                  overflow-x: hidden
+                  overflow-y: hidden
+                  white-space: nowrap
               div.month-day
                 box-sizing: border-box
                 min-width: auto
@@ -3379,8 +3494,38 @@ main#component-root
               min-width: auto
               row-gap: 1px
               column-gap: 1px
-              grid-template-columns: repeat(7, minmax(0px, 1fr))
+              grid-template-columns: 24px repeat(7, minmax(0px, 1fr))
               grid-template-rows: minmax(0px, 1fr)
+              div.month-weeknum
+                box-sizing: border-box
+                min-height: auto
+                padding-top: 4px
+                border-right-width: 1px
+                border-bottom-width: 1px
+                border-right-style: solid
+                border-bottom-style: solid
+                border-right-color: rgb(237, 234, 227)
+                border-bottom-color: rgb(237, 234, 227)
+                background-color: rgb(255, 255, 255)
+                overflow-x: hidden
+                overflow-y: hidden
+                color: rgb(99, 97, 91)
+                font-size: 12px
+                line-height: 24px
+                text-align: center
+                span
+                  box-sizing: border-box
+                span.sr-only
+                  display: block
+                  position: absolute
+                  box-sizing: border-box
+                  margin-top: -1px
+                  margin-right: -1px
+                  margin-bottom: -1px
+                  margin-left: -1px
+                  overflow-x: hidden
+                  overflow-y: hidden
+                  white-space: nowrap
               div.month-day
                 box-sizing: border-box
                 min-width: auto
@@ -3834,8 +3979,38 @@ main#component-root
               min-width: auto
               row-gap: 1px
               column-gap: 1px
-              grid-template-columns: repeat(7, minmax(0px, 1fr))
+              grid-template-columns: 24px repeat(7, minmax(0px, 1fr))
               grid-template-rows: minmax(0px, 1fr)
+              div.month-weeknum
+                box-sizing: border-box
+                min-height: auto
+                padding-top: 4px
+                border-right-width: 1px
+                border-bottom-width: 1px
+                border-right-style: solid
+                border-bottom-style: solid
+                border-right-color: rgb(237, 234, 227)
+                border-bottom-color: rgb(237, 234, 227)
+                background-color: rgb(255, 255, 255)
+                overflow-x: hidden
+                overflow-y: hidden
+                color: rgb(99, 97, 91)
+                font-size: 12px
+                line-height: 24px
+                text-align: center
+                span
+                  box-sizing: border-box
+                span.sr-only
+                  display: block
+                  position: absolute
+                  box-sizing: border-box
+                  margin-top: -1px
+                  margin-right: -1px
+                  margin-bottom: -1px
+                  margin-left: -1px
+                  overflow-x: hidden
+                  overflow-y: hidden
+                  white-space: nowrap
               div.month-day
                 box-sizing: border-box
                 min-width: auto
@@ -4289,8 +4464,38 @@ main#component-root
               min-width: auto
               row-gap: 1px
               column-gap: 1px
-              grid-template-columns: repeat(7, minmax(0px, 1fr))
+              grid-template-columns: 24px repeat(7, minmax(0px, 1fr))
               grid-template-rows: minmax(0px, 1fr)
+              div.month-weeknum
+                box-sizing: border-box
+                min-height: auto
+                padding-top: 4px
+                border-right-width: 1px
+                border-bottom-width: 1px
+                border-right-style: solid
+                border-bottom-style: solid
+                border-right-color: rgb(237, 234, 227)
+                border-bottom-color: rgb(237, 234, 227)
+                background-color: rgb(255, 255, 255)
+                overflow-x: hidden
+                overflow-y: hidden
+                color: rgb(99, 97, 91)
+                font-size: 12px
+                line-height: 24px
+                text-align: center
+                span
+                  box-sizing: border-box
+                span.sr-only
+                  display: block
+                  position: absolute
+                  box-sizing: border-box
+                  margin-top: -1px
+                  margin-right: -1px
+                  margin-bottom: -1px
+                  margin-left: -1px
+                  overflow-x: hidden
+                  overflow-y: hidden
+                  white-space: nowrap
               div.month-day
                 box-sizing: border-box
                 min-width: auto

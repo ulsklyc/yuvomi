@@ -153,8 +153,13 @@
       <aside aria-label="Seitenleiste des Kalenders" class="cal-sidebar" id="cal-sidebar">
       </aside>
       <div aria-labelledby="cal-view-tab-month" id="cal-body" role="tabpanel" style="flex: 1 1 0%; display: flex; flex-direction: column; overflow: hidden;">
-        <div aria-labelledby="cal-label" aria-readonly="true" class="month-view" role="grid" style="--month-weeks: 6;">
+        <div aria-labelledby="cal-label" aria-readonly="true" class="month-view month-view--weeknums" role="grid" style="--month-weeks: 6;">
           <div class="month-weekdays" role="row">
+            <div class="month-weekday" role="columnheader">
+              <span class="sr-only">
+                Woche
+              </span>
+            </div>
             <div aria-label="Montag" class="month-weekday" role="columnheader">
               Mo
             </div>
@@ -179,6 +184,14 @@
           </div>
           <div class="month-grid page-scrollport" data-scroll-port="calendar-month" id="month-grid" role="rowgroup">
             <div class="month-grid__row" role="row">
+              <div class="month-weeknum" role="rowheader" title="Kalenderwoche 9">
+                <span aria-hidden="true">
+                  9
+                </span>
+                <span class="sr-only">
+                  Kalenderwoche 9
+                </span>
+              </div>
               <div class="month-day month-day--outside" data-date="2026-02-23" data-total="0" role="gridcell" tabindex="-1">
                 <span class="month-day__label sr-only">
                   Montag, 23.02.
@@ -265,6 +278,14 @@
               </div>
             </div>
             <div class="month-grid__row" role="row">
+              <div class="month-weeknum" role="rowheader" title="Kalenderwoche 10">
+                <span aria-hidden="true">
+                  10
+                </span>
+                <span class="sr-only">
+                  Kalenderwoche 10
+                </span>
+              </div>
               <div class="month-day" data-date="2026-03-02" data-total="0" role="gridcell" tabindex="-1">
                 <span class="month-day__label sr-only">
                   Montag, 02.03.
@@ -351,6 +372,14 @@
               </div>
             </div>
             <div class="month-grid__row" role="row">
+              <div class="month-weeknum" role="rowheader" title="Kalenderwoche 11">
+                <span aria-hidden="true">
+                  11
+                </span>
+                <span class="sr-only">
+                  Kalenderwoche 11
+                </span>
+              </div>
               <div class="month-day" data-date="2026-03-09" data-total="1" role="gridcell" tabindex="-1">
                 <span class="month-day__label sr-only">
                   Montag, 09.03., 1 Eintrag: goldkiwi task assigned three
@@ -619,6 +648,14 @@
               </div>
             </div>
             <div class="month-grid__row" role="row">
+              <div class="month-weeknum" role="rowheader" title="Kalenderwoche 12">
+                <span aria-hidden="true">
+                  12
+                </span>
+                <span class="sr-only">
+                  Kalenderwoche 12
+                </span>
+              </div>
               <div class="month-day" data-date="2026-03-16" data-total="0" role="gridcell" tabindex="-1">
                 <span class="month-day__label sr-only">
                   Montag, 16.03.
@@ -716,6 +753,14 @@
               </div>
             </div>
             <div class="month-grid__row" role="row">
+              <div class="month-weeknum" role="rowheader" title="Kalenderwoche 13">
+                <span aria-hidden="true">
+                  13
+                </span>
+                <span class="sr-only">
+                  Kalenderwoche 13
+                </span>
+              </div>
               <div class="month-day" data-date="2026-03-23" data-total="0" role="gridcell" tabindex="-1">
                 <span class="month-day__label sr-only">
                   Montag, 23.03.
@@ -813,6 +858,14 @@
               </div>
             </div>
             <div class="month-grid__row" role="row">
+              <div class="month-weeknum" role="rowheader" title="Kalenderwoche 14">
+                <span aria-hidden="true">
+                  14
+                </span>
+                <span class="sr-only">
+                  Kalenderwoche 14
+                </span>
+              </div>
               <div class="month-day" data-date="2026-03-30" data-total="0" role="gridcell" tabindex="-1">
                 <span class="month-day__label sr-only">
                   Montag, 30.03.

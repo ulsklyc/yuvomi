@@ -1253,6 +1253,7 @@
         "dayEmptyHintTouch": "لا مواعيد بعد. المس وقتًا مع الاستمرار لإضافة موعد.",
         "dayRangeLabel": "{{from}} - {{to}}",
         "weekNumberLabel": "الأسبوع {{week}} · {{month}} {{year}}",
+        "weekOfYear": "الأسبوع {{week}}",
         "titleLabel": "العنوان",
         "titlePlaceholder": "مثال: طبيب الأسنان",
         "allDayToggle": "طوال اليوم",

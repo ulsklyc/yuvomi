@@ -1019,6 +1019,7 @@
         "dayEmptyHintTouch": "Inga händelser än. Håll ned en tid för att lägga till.",
         "dayRangeLabel": "{{from}} - {{to}}",
         "weekNumberLabel": "V{{week}} · {{month}} {{year}}",
+        "weekOfYear": "Vecka {{week}}",
         "titleLabel": "Titel",
         "titlePlaceholder": "till exempel Tandläkare",
         "allDayToggle": "Hela dagen",

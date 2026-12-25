@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **The month view shows the calendar week of every row** (#2878). A narrow column in front of
+  the seven days carries the ISO week number. On phones it is left out, so the days keep their
+  width. If your week starts on Sunday or Saturday, a row spans two ISO weeks and takes the
+  number of the one most of its days are in; the title of the week view now follows the same
+  rule, so it no longer names the previous week while the selected day is that first Sunday or
+  Saturday.
 - **An imported birthday now follows the date on its contact** (#2124). Change the date in
   Contacts, or let CardDAV write one, and the birthday, its calendar entry and its reminder move
   with it. It stops once you change the date in Birthdays; changes never flow back to the contact.

@@ -93,6 +93,47 @@
   border-inline-end: none;
 }
 
+/* KW-SPALTE (#2878): ein schmaler Zeilenkopf vor den sieben Tagen. Die Klasse
+ * steht nur im ungeteilten Monat (renderMonthView) - am Telefon gibt es die
+ * Spalte nicht, die Tage behalten ihre Breite. Mit ihr ist der siebte Tag das
+ * achte Kind der Zeile, und die Baender beginnen hinter der Spalte. */
+.month-view--weeknums {
+  --month-weeknum-w: var(--space-6);
+}
+
+.month-view--weeknums .month-weekdays {
+  grid-template-columns: var(--month-weeknum-w) repeat(7, 1fr);
+  column-gap: var(--space-px);
+}
+
+.month-view--weeknums .month-grid__row {
+  grid-template-columns: var(--month-weeknum-w) repeat(7, minmax(0, 1fr));
+}
+
+/* Die Ziffer steht auf der Hoehe der Tageszahlen (Zellpolster plus deren
+ * 24px-Zeile). */
+.month-weeknum {
+  min-width: 0;
+  padding-top: var(--space-1);
+  border-inline-end: var(--space-px) solid var(--color-border-subtle);
+  border-bottom: var(--space-px) solid var(--color-border-subtle);
+  background-color: var(--color-surface-work);
+  text-align: center;
+  font-size: var(--text-xs);
+  line-height: var(--space-6);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-secondary);
+  overflow: hidden;
+}
+
+.month-view--weeknums .month-day:nth-child(7) {
+  border-inline-end: var(--space-px) solid var(--color-border-subtle);
+}
+
+.month-view--weeknums .month-day:nth-child(8) {
+  border-inline-end: none;
+}
+
 .month-day:hover {
   background-color: var(--color-surface-hover);
 }
