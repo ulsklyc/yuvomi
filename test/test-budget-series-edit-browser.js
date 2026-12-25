@@ -320,3 +320,31 @@ test('"alle kuenftigen" an der ersten Buchung dreht eine fruehere Serien-Aenderu
   assert.equal(a.recurrence_interval, 'yearly');
   assert.equal(a.title, 'Strom', 'die gebuchte erste Buchung bleibt');
 });
+
+test('eine reine Titelaenderung dreht die Kategorie der Serie nicht zurueck, wenn das Formular eine Unterkategorie vorwaehlt (#3558)', async () => {
+  // Die erste Buchung hat keine Unterkategorie, ihre Kategorie bekommt spaeter genau
+  // eine: das Formular zeigt sie vorgewaehlt. Die Serie ist inzwischen umkategorisiert.
+  const category = (await api('POST', '/categories', { name: 'Verein', type: 'expense' })).data.key;
+  let only = '';
+  const { anchor, asked, sent } = await editAnchor({ category, subcategory: '' }, () => {
+    const field = (/** @type {string} */ id) => /** @type {HTMLInputElement} */ (document.getElementById(id));
+    if (!field('bm-subcategory').value) throw new Error('nothing is preselected');
+    field('bm-title').value = 'Strom neu';
+  }, /** @type {any} */ ({
+    prepare: async (/** @type {number} */ id) => {
+      only = (await api('POST', `/categories/${category}/subcategories`, { name: 'Beitrag' })).data.key;
+      const r = await api('PUT', `/${id}/series`, { category: 'housing', subcategory: 'rent_mortgage' });
+      assert.equal(r.data.series.category, 'housing', 'Vorbedingung: die Serie wurde umkategorisiert');
+      const row = db.prepare('SELECT category, subcategory FROM budget_entries WHERE id = ?').get(id);
+      assert.deepEqual({ ...row }, { category, subcategory: '' }, 'Vorbedingung: die gebuchte Buchung blieb');
+    },
+  }));
+  assert.ok(only, 'die Kategorie hat genau eine Unterkategorie');
+  assert.equal(asked, true);
+  const series = sent.filter((w) => w.path.endsWith('/series'));
+  assert.equal(series.length, 1);
+  assert.equal(series[0].body.title, 'Strom neu');
+  assert.ok(!('category' in series[0].body) && !('subcategory' in series[0].body), 'die Vorwahl ist keine Aenderung');
+  const def = seriesRow(anchor);
+  assert.deepEqual([def.title, def.category, def.subcategory], ['Strom neu', 'housing', 'rent_mortgage']);
+});

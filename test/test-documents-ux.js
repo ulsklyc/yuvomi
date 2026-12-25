@@ -746,11 +746,11 @@ test('die andere Ansicht der leeren Suche ist in jeder Sprache benannt', () => {
 /* "DATEI HIER ABLEGEN" AUF DEM TELEFON (Critique R21, a4). Jede Ablage sagte
  * auch auf Touch "ablegen" - dort gibt es nichts abzulegen, man tippt. Jede
  * Ablage traegt jetzt ihren Satz fuer den Zeiger UND seinen Zwilling fuer den
- * Finger; welcher steht, entscheidet `hover: none` (reset.css). */
+ * Finger; welcher steht, entscheidet `hover: none` (reset.css). Die Ablage der
+ * Sicherung haelt test:settings-admin-backup-browser. */
 test('jede Ablage sagt auf Touch "tippen" statt "ablegen" - zwei Fassungen, eine Medienabfrage (Critique R21)', () => {
   const sites = [
     ['../public/pages/calendar/event-form.ts', 'documents.dropzoneTitle'],
-    ['../public/settings/pages/admin-backup.ts', 'settings.backupDropzoneTitle'],
     ['../public/settings/pages/modules-install.ts', 'settings.installModuleDropzoneTitle'],
   ];
   for (const [file, key] of sites) {
