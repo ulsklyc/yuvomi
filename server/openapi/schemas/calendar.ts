@@ -396,7 +396,7 @@ export const calendarSchemas = {
       ...calendarOccurrenceMutationProperties,
       ...calendarProviderTargetProperties,
       recurrence_rule: { type: ['string', 'null'], maxLength: 300 },
-      local_calendar_id: { type: ['integer', 'null'], minimum: 1, description: 'Moves the successor series to this local calendar. Omit or send null to keep the current one.' },
+      local_calendar_id: { type: ['integer', 'null'], minimum: 1, description: 'Moves the successor series to this local calendar. Omit to keep the current one; null moves it to the default calendar. Not together with a sync target (400).' },
       confirmed_orphan_count: { type: 'integer', minimum: 0 },
     },
   },
