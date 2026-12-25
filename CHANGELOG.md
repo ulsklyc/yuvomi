@@ -51,6 +51,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The overview no longer saves its default arrangement over your own when the settings could not be
   read** (#3599). "Customize" now reads them again first and stays closed if that fails. An "Undo"
   that does not reach the server no longer shows the old arrangement as if it were stored.
+- **Settings no longer list a CalDAV account twice** (#3625). On the calendar synchronisation and
+  reminder list sheets, two reloads that overlapped, for example "Sync now" while a list was still
+  being read, showed every account twice. Each account now appears once, as of the reload that
+  started last.
 - **An unreadable answer no longer overwrites the household's time zone or counts as saved** (#3591).
   When a proxy answered with its login page, taking over the time zone of the browser could replace
   the zone another admin had chosen, and Settings and the overview said "saved" although nothing had
@@ -80,6 +84,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Tapping the photo screensaver away no longer presses what lies under it.** On a touch screen the
   tap that ended it also reached the button below, so waking a wall tablet could start a timer or
   open a page. That tap now only ends the screensaver.
+- **The connect button of the older Apple calendar stands at the right** (#3611), as in the other forms
+  in Settings. It took the full width of the form.
+- **Hiding a module right after sorting the navigation keeps the places of the phone bar.** While the
+  new order was still being saved, hiding a module that stood in the bar at the bottom of the phone
+  moved another one into its place, but that change was not stored: after a reload the bar looked
+  different. The places are now saved together with the hidden module.
 - **Deleting a calendar says when events move instead of being deleted** (#3133). "Delete the events too"
   removes only the events you may delete one by one, and the dialog now says that the others move
   to the default calendar. The list of target calendars has a name for screen readers, and the
