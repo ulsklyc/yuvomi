@@ -51,6 +51,7 @@ async function call(method, path, body) {
   return { status: res.status, body: json };
 }
 
+/** @param {string} name @param {string | null} [birthday] */
 function addContact(name, birthday = null) {
   return db.prepare(
     "INSERT INTO contacts (name, category, birthday) VALUES (?, 'Sonstiges', ?)",
@@ -159,6 +160,27 @@ test('importBirthdaysFromContacts: überspringt Kontakte ohne Geburtstag und unb
   assert.equal(res.imported, 0);
   assert.equal(res.skipped, 2);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM birthdays WHERE contact_id = ?').get(noBday).n, 0);
+});
+
+test('#3596: importBirthdaysFromContacts überspringt ein Datum, das kein echter Tag ist, statt es zu übernehmen', () => {
+  const noMonth = addContact('Hugo Unmoeglich', '1990-00-00');
+  const badDay = addContact('Ina Unmoeglich', '1980-02-31');
+
+  const res = importBirthdaysFromContacts(db, [noMonth, badDay], USER, new Date('2026-07-18T00:00:00Z'));
+  assert.equal(res.imported, 0, 'ein unmoegliches Datum darf nicht importiert werden');
+  assert.equal(res.skipped, 2);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM birthdays WHERE contact_id IN (?,?)').get(noMonth, badDay).n, 0);
+});
+
+test('#3596: ein unmoegliches Datum landet unter withoutBirthday, nicht withBirthday', () => {
+  const noMonth = addContact('Jo Unmoeglich', '1990-00-00');
+  const badDay = addContact('Kim Unmoeglich', '1980-02-31');
+
+  const { withBirthday, withoutBirthday } = listBirthdayImportCandidates(db);
+  assert.equal(withBirthday.find((c) => c.id === noMonth), undefined, 'darf nicht als waehlbarer Geburtstag erscheinen');
+  assert.equal(withBirthday.find((c) => c.id === badDay), undefined, 'darf nicht als waehlbarer Geburtstag erscheinen');
+  assert.ok(withoutBirthday.find((c) => c.id === noMonth), 'muss unter withoutBirthday erscheinen');
+  assert.ok(withoutBirthday.find((c) => c.id === badDay), 'muss unter withoutBirthday erscheinen');
 });
 
 // --------------------------------------------------------------------------

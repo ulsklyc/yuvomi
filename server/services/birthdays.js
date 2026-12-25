@@ -726,7 +726,10 @@ function listBirthdayImportCandidates(database) {
   const withBirthday = [];
   const withoutBirthday = [];
   for (const r of rows) {
-    if (r.birthday && String(r.birthday).trim()) {
+    // A date that is no real day (1990-00-00, 1980-02-31) is skipped on import
+    // (#3596) just like having none; offering it here would let someone pick
+    // a row that the import then silently drops.
+    if (r.birthday && String(r.birthday).trim() && birthdayFromContact(r)) {
       withBirthday.push({
         id: r.id,
         name: r.name,
@@ -790,10 +793,13 @@ function importBirthdaysFromContacts(database, contactIds, userId, from = new Da
     if (!contact || !contact.birthday || !String(contact.birthday).trim()) { skipped++; continue; }
     if (alreadyLinked.get(id)) { skipped++; continue; }
 
-    // "Jahr unbekannt" geht mit (#2095). A value that is no full date is copied
-    // as it stands, as before; the follow leaves such a contact alone.
-    const date = birthdayFromContact(contact)
-      ?? { birthDate: contact.birthday, yearUnknown: contact.birthday_year_unknown === 1 ? 1 : 0 };
+    // CardDAV stores a contact's date as the server sends it, so a contact can
+    // carry a date that is no real day (1990-00-00, 1980-02-31). Importing
+    // that unchecked stored the impossible date (#3596); birthdayFromContact()
+    // already validates, so a contact it rejects is skipped like any other
+    // contact with no usable date, instead of copying the raw value through.
+    const date = birthdayFromContact(contact);
+    if (!date) { skipped++; continue; }
     const newId = insert.run(contact.name, date.birthDate, date.yearUnknown, userId, id).lastInsertRowid;
     syncBirthdayArtifacts(database, load.get(newId), from);
     imported++;
