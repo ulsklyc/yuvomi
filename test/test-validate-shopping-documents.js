@@ -10,7 +10,7 @@
  *          the routers, the central error handler;
  *          test/shopping-documents-app.js):
  *            - THE OWN CALLERS: the requests public/pages/shopping.js,
- *              components/category-manager.ts, utils/kitchen-transfer.js,
+ *              components/category-manager/index.ts, utils/kitchen-transfer.ts,
  *              pages/pantry/, pages/documents.js (after its switch to
  *              numeric folder and account ids), components/document-attach.ts,
  *              pages/housekeeping.js, settings/pages/documents-storage.ts and

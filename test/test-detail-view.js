@@ -17,10 +17,10 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile, readdir } from 'node:fs/promises';
-import { readFileSync } from 'node:fs';
+import { readdir } from 'node:fs/promises';
 import { isPrecachedSource } from './dist-build.js';
 import { pageSourceFiles, overviewBuildSource, pageSource, componentSource } from './page-files.js';
+import { readFile, readFileSync } from './read-source.js';
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 
@@ -37,7 +37,7 @@ const reLiteral = (s) => s.replace(/[.*+?^${}()|[\]\\-]/g, (ch) => `\\${ch}`);
 
 const detailJs   = async () => componentSource('detail-view');
 const detailCss  = () => read('public/styles/detail-view.css');
-const modalJs    = () => read('public/components/modal.js');
+const modalPart  = (/** @type {string} */ name) => read(`public/components/modal/${name}.ts`);
 // Since phase 4, B3 the focus helpers live here; modal.js re-exports them.
 const dialogFocusTs = () => read('public/components/dialog-focus.ts');
 const calendarJs = async () => pageSource('calendar');
@@ -115,8 +115,9 @@ test('das nachgeladene Formular bekommt seine Lucide-Icons (#1141)', async () =>
 });
 
 test('„Abbrechen" wirkt auch in einem nachträglich gebauten Formular (#738)', async () => {
-  const src = await modalJs();
-  const open = src.slice(src.indexOf('export function openModal'), src.indexOf('export async function closeModal'));
+  const src = await modalPart('dialog');
+  const open = src.slice(src.indexOf('export function openModal'), src.indexOf('function _handleOf('));
+  assert.ok(open.startsWith('export function openModal'));
 
   // Der Anlassfall: Das Bearbeiten-Formular entsteht erst beim Klick auf
   // „Bearbeiten" (switchToForm → edit.mount, siehe Test oben). Wer die
@@ -265,22 +266,23 @@ test('die Detailansicht öffnet ohne Autofokus', async () => {
 // --------------------------------------------------------
 
 test('modal.js exportiert die Bausteine des Pane-Wechsels', async () => {
-  const src = await modalJs();
-  assert.match(src, /export function refreshDirtySnapshot\(/);
-  assert.match(src, /export function mountFooter\(/);
-  assert.match(src, /^export \{[^}]*\bfocusFirstField,[^}]*\} from '\/components\/dialog-focus\.ts';/m, 'modal.js reicht focusFirstField weiter');
+  assert.match(await modalPart('dirty'), /export function refreshDirtySnapshot\(/);
+  assert.match(await modalPart('footer'), /export function mountFooter\(/);
+  const door = await modalPart('index');
+  for (const name of ['refreshDirtySnapshot', 'mountFooter', 'updateHeaderAction']) assert.match(door, new RegExp(`^export \\{[^}]*\\b${name}\\b`, 'm'), name);
+  assert.match(door, /^export \{[^}]*\bfocusFirstField,[^}]*\} from '\/components\/dialog-focus\.ts';/m, 'modal.js reicht focusFirstField weiter');
   assert.match(await dialogFocusTs(), /export function focusFirstField\(/);
-  assert.match(src, /export function updateHeaderAction\(/);
+  assert.match(await modalPart('footer'), /export function updateHeaderAction\(/);
 });
 
 test('initialFocus ist rückwärtskompatibel voreingestellt', async () => {
-  const src = await modalJs();
+  const src = await modalPart('dialog');
   assert.match(
     src,
     /initialFocus\s*=\s*'first-field'/,
     "Default bleibt 'first-field', damit bestehende Modals unverändert öffnen",
   );
-  assert.match(src, /if \(initialFocus === 'none'\) return;/, "'none' unterdrückt den Autofokus");
+  assert.match(await modalPart('focus-trap'), /if \(initialFocus === 'none'\) return;/, "'none' unterdrückt den Autofokus");
 });
 
 test('nach dem Wechsel entscheidet die Zeigerfähigkeit über den Fokus', async () => {
@@ -291,7 +293,7 @@ test('nach dem Wechsel entscheidet die Zeigerfähigkeit über den Fokus', async 
 });
 
 test('mountFooter räumt eine bereits gehobene Fußzeile weg', async () => {
-  const src = await modalJs();
+  const src = await modalPart('footer');
   const fn = src.slice(src.indexOf('export function mountFooter'), src.indexOf('export function updateHeaderAction'));
   assert.match(fn, /modal-panel__footer/, 'sucht die Fußzeile im Body');
   assert.match(fn, /setAttribute\('form'/, 'verankert Submit-Buttons am Formular (#543)');
@@ -583,7 +585,7 @@ test('der Rueckgaengig-Streifen blendet JEDE Darstellung der Aufgabe aus (#918)'
 });
 
 test('wer die Aufgabe von aussen oeffnet, bekommt ihr Blatt (#918)', async () => {
-  // DER ROUTER HAELT GENAU EIN SEITEN-BLATT (loadPageStyle in router.js). Auf
+  // DER ROUTER HAELT GENAU EIN SEITEN-BLATT (loadPageStyle in shell/router/page-style.ts). Auf
   // der Uebersicht ist das dashboard.css, im Kalender calendar.css - tasks.css
   // ist dort NICHT geladen, und von dort kommt das Aussehen der Leseansicht
   // UND des Formulars. Gemessen ohne dieses Blatt: ein Etikett mit
@@ -1350,7 +1352,7 @@ test('Kontakt-Website und Rezept-URL laufen durch externalHref', async () => {
  * verspraeche eine Bedienung, die es nicht gibt. Tab fuehrt in die Knoepfe,
  * die ihren Ring tragen. */
 test('R24 S13: das Detail-Popover traegt als Fokusziel keinen Ring - Mahlzeit wie Termin', async () => {
-  const { readFileSync } = await import('node:fs');
+  const { readFileSync } = await import('./read-source.js');
   const { eachRule } = await import('./css-rules.js');
   const rules = [...eachRule(readFileSync(new URL('../public/styles/detail-view.css', import.meta.url), 'utf8'))];
   const quiet = rules.find((r) => !r.at.length && r.selector.trim() === '.detail-popover:focus');

@@ -1,5 +1,5 @@
 /**
- * Test: Aufgaben in Liste + Detail (Breitenregel, DESIGN.md; utils/master-detail.js)
+ * Test: Aufgaben in Liste + Detail (Breitenregel, DESIGN.md; utils/master-detail.ts)
  *
  * Zweck: Ab der Schwelle steht rechts neben der Aufgabenliste das Detail der
  *        ausgewaehlten Aufgabe. Zwei Zusagen haengen daran, die kein Textguard

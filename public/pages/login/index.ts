@@ -4,17 +4,17 @@
  * Abhängigkeiten: /api.js, /utils/passkeys.ts, /i18n.js, /utils/lit-draw.ts, /utils/auth-ui.ts,
  *                 /shell/navigation.ts
  *
- * Gezeichnet mit lit-html (docs/frontend-templates.md). Die Stringbauer aus
- * utils/auth-ui.js (Kopf, Fehlerfeld) kommen als fremdes Markup über `foreign()`
- * hinein; das Pfeil-Symbol des Feststelltasten-Hinweises zeichnet `draw()` mit.
+ * Gezeichnet mit lit-html (docs/frontend-templates.md). Kopf und Fehlerfeld
+ * kommen als Templates aus utils/auth-ui.ts; das Pfeil-Symbol des
+ * Feststelltasten-Hinweises zeichnet `draw()` mit.
  */
 
 import { html, nothing } from 'lit-html';
 import { api, auth } from '/api.js';
 import { usePasskey, passkeyErrorText, passkeysSupported } from '/utils/passkeys.ts';
 import { t } from '/i18n.js';
-import { draw, foreign } from '/utils/lit-draw.ts';
-import { authHeroHtml, authErrorHtml, wirePasswordToggle, showAuthError } from '/utils/auth-ui.ts';
+import { draw } from '/utils/lit-draw.ts';
+import { authHero, authError, wirePasswordToggle, showAuthError } from '/utils/auth-ui.ts';
 import { navigate } from '/shell/navigation.ts';
 
 /** Was `/auth/oidc/config` über die Anmeldewege sagt. */
@@ -76,7 +76,7 @@ export async function render(container: HTMLElement): Promise<void> {
 
   draw(container, html`
     <main class="auth-page" id="main-content">
-      ${foreign(authHeroHtml({ appName: storedAppName, tagline: t('login.tagline') }))}
+      ${authHero({ appName: storedAppName, tagline: t('login.tagline') })}
       <div class="auth-card card card--padded">
         ${!passwordLoginEnabled ? html`
         <div class="auth-form" id="sso-only-block">
@@ -120,7 +120,7 @@ export async function render(container: HTMLElement): Promise<void> {
             </p>
           </div>
 
-          ${foreign(authErrorHtml('form-error'))}
+          ${authError('form-error')}
 
           <button type="submit" class="btn btn--primary auth-form__submit" id="auth-btn">
             <span class="auth-btn__label">${t('login.loginButton')}</span>
@@ -135,7 +135,7 @@ export async function render(container: HTMLElement): Promise<void> {
         </form>
         ${passkeysSupported() ? html`<div class="auth-form auth-passkeys--pending" id="passkey-login-slot">
           <button type="button" class="btn btn--secondary auth-form__submit" id="passkey-login" disabled>${t('passkeys.signIn')}</button>
-          ${foreign(authErrorHtml('passkey-login-error'))}
+          ${authError('passkey-login-error')}
         </div>` : nothing}
         <p class="auth-card__pair">
           <a href="/pair" data-link>${t('login.pairWallTablet')}</a>
@@ -199,7 +199,7 @@ export async function render(container: HTMLElement): Promise<void> {
     usernameInput.focus();
   });
 
-  // K3: Passwort-Sichtbarkeits-Toggle - der geteilte Baustein (utils/auth-ui.js).
+  // K3: Passwort-Sichtbarkeits-Toggle - der geteilte Baustein (utils/auth-ui.ts).
   wirePasswordToggle(passwordInput, { show: t('login.showPassword'), hide: t('login.hidePassword') });
 
   // Caps-Lock-Hinweis: eine aktive Feststelltaste ist die häufigste Ursache für
@@ -408,7 +408,7 @@ function renderSecondFactor(container: HTMLElement, { recoveryAvailable }: { rec
         >
         <p class="form-hint" id="two-factor-hint">${t(recoveryAvailable ? 'login.twoFactorHintRecovery' : 'login.twoFactorHint')}</p>
       </div>
-      ${foreign(authErrorHtml('two-factor-error'))}
+      ${authError('two-factor-error')}
       <button type="submit" class="btn btn--primary auth-form__submit" id="two-factor-btn">
         <span class="auth-btn__label">${t('login.twoFactorSubmit')}</span>
       </button>

@@ -136,7 +136,7 @@ export async function renderTaskPane(id: number | string, body: HTMLElement, sig
     // Weg oder nicht (mehr) sichtbar: `false`, der Baustein faellt still in
     // den Leerzustand und nimmt `?open=` weg. Alles andere (Netz, 500) ist
     // voruebergehend: werfen - die Auswahl bleibt, und die Spalte zeigt den
-    // Fehler mit „Erneut versuchen" (Vertrag in utils/master-detail.js).
+    // Fehler mit „Erneut versuchen" (Vertrag in utils/master-detail.ts).
     if (err?.status === 404 || err?.status === 403) return false;
     throw err;
   }
@@ -161,7 +161,7 @@ export function mountTaskSplit(container: HTMLElement, signal?: AbortSignal | nu
   // Anfangsauswahl liegen, statt sie ohne Zeile zu beanspruchen.
   const initial = new URLSearchParams(location.search).get(TASK_DETAIL_PARAM);
   // Die verlinkte Zeile muss stehen, auch wenn sie im ersten Aufbau erst
-  // spaeter gekommen waere (utils/row-fill.js).
+  // spaeter gekommen waere (utils/row-fill.ts).
   if (initial) flushRowFill(container.querySelector('#task-list'));
   const sheetFor = initial && !root.querySelector(`[data-md-id="${CSS.escape(initial)}"]`) ? initial : null;
 

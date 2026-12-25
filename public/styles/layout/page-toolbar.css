@@ -1,0 +1,482 @@
+/* Part of layout.css, which lists the parts in cascade order. */
+@layer legacy {
+/* ================================================================
+ * Geteilte Page-Toolbar (Modul-Kopf)
+ *
+ * Vereinheitlicht NUR das Gerüst aller Modul-Köpfe (Höhe, Padding,
+ * Akzent-/Trennrand, Sticky-Verhalten, Titel-Typografie), damit der
+ * Kopf beim Modulwechsel nicht „springt". Modul-spezifischer Inhalt
+ * (Suche, Filter-Chips, Views, Monats-Nav, Tabs) lebt weiter in den
+ * Modul-CSS-Dateien als direkte Flex-Children dieser Shell.
+ *
+ * BREITE UND BLEED (Issue #577): Der Kopf ist ein Full-bleed-Rail. Das
+ * Chrome — Akzentstreifen, Trennlinie, Hintergrund, Sticky-Fläche —
+ * läuft bis an die Shell-Kante; der INHALT sitzt über
+ * --page-inline-pad in derselben zentrierten Content-Spalte wie der
+ * Seiten-Body. Vorher trug der Modul-Root das max-width, der Kopf lag
+ * mit drin, und der 3px-Streifen endete 210px vor der Kante.
+ * Bedingung: .page-toolbar muss DIREKTES Kind des Modul-Roots sein,
+ * sonst löst das `100%` in --page-inline-pad gegen einen anderen
+ * Containing Block auf und die Fluchtlinie bricht.
+ * ================================================================ */
+.page-toolbar {
+  /* Die Naht der Leiste als Wert, weil die Titelzeile mit ihr rechnen muss:
+   * das Siegel und der Large Title teilen sich eine Zeile nur, wenn die Basis
+   * des Titels exakt um Siegel PLUS Naht kleiner als 100 % ist (siehe die
+   * Large-Title-Zone unten). Bis 640px verdichtet sich die Naht - eine
+   * zweite Zahl an der Rechenstelle waere genau die Sorte stiller Drift, die
+   * ein Umbruch erst beim naechsten Locale zeigt. */
+  --page-toolbar-gap: var(--space-2);
+  /* Rang des Absender-Siegels. Voreinstellung ist der INLINE-Rang: er gilt ab
+   * 1024px (Sidebar-Welt) und in der kompakten Hoehenklasse - beides Zustaende,
+   * in denen der Titel selbst inline steht. Die Large-Title-Zone hebt ihn. */
+  --seal-head-size: var(--space-6);
+  --seal-head-icon: var(--icon-md);
+  /* Was das Siegel der Titelzeile wegnimmt. Ohne Siegel ist es nichts, und
+   * die Titelbasis unten rechnet unveraendert mit 100 %. */
+  --seal-head-lead: 0px;
+  display: flex;
+  align-items: center;
+  gap: var(--page-toolbar-gap);
+  padding-block: var(--space-3);
+  padding-inline: var(--page-inline-pad);
+  /* HIG: kein farbiger Akzentbalken an der Nav-Bar — Modul-Identität
+   * spricht über den Tint der Controls und den Titel. Der 3px-border-top der
+   * Alt-Welt ist bewusst entfallen (Redesign 2026-08). */
+  border-bottom: 1px solid var(--color-border);
+  /* Opaker Hintergrund, bewusst OHNE backdrop-filter: position:sticky plus
+   * backdrop-filter innerhalb eines overflow:auto-Containers leert auf
+   * iOS/WebKit (ab iOS 26) den gesamten Scroll-Container. Der Hinweis stand
+   * bis #577 an einem Vier-Modul-Override in glass.css, der mit dem Bleed-Fix
+   * entfallen ist — die Warnung gilt weiterhin für jeden Modul-Kopf. */
+  background-color: var(--color-bg);
+  position: sticky;
+  /* Das Andocken der Large-Title-Leiste (Redesign Runde 4, C-1) ist eine Sache
+   * der KOMPAKTEN Grössenklasse und steht deshalb in deren Media-Query weiter
+   * unten. Hier bleibt die Leiste bei top: 0. */
+  top: 0;
+  z-index: var(--z-sticky);
+  /* Wirkt nur in Flex-Spalten-Pages (Notizen/Kalender), verhindert dort
+   * das Stauchen des Kopfes; in Block-Pages ist es ein No-op. */
+  flex-shrink: 0;
+}
+
+/* DIE KOPFZEILE IST EIN VOLLES ZIEL HOCH, GLEICH WAS SIE TRAEGT (Critique
+ * 2026-10-05, R16 "Desktop-Kopf 65 gegen 69px"). Gemessen bei 1280: Aufgaben,
+ * Dokumente, Gesundheit und Einkauf 69px, die zehn anderen einzeiligen Koepfe
+ * 65px - der Unterschied war, ob in der Zeile ein Segment-Umschalter (44px)
+ * oder nur 40px-Knoepfe standen, und mit ihm sprang der angedockte
+ * Primaerknopf beim Modulwechsel um 2px (y 12 gegen 14, in der Kueche 68 gegen
+ * 70). Die Zeile haelt jetzt die Hoehe ihres hoechsten moeglichen Inhalts
+ * (`--target-base`), also 69px in jedem Modul. Mehrzeilige Koepfe sind hoeher
+ * und bleiben unberuehrt; unter 1024px gelten die Large-Title-Regeln. */
+@media (min-width: 1024px) {
+  .page-toolbar {
+    min-block-size: calc(var(--target-base) + 2 * var(--space-3) + 1px);
+  }
+}
+
+.page-toolbar:has(> .module-seal--head) {
+  --seal-head-lead: calc(var(--seal-head-size) + var(--page-toolbar-gap));
+}
+
+.page-toolbar__title {
+  /* Größe/Weight kommen aus der Canonical-Page-Head-Rolle in typography.css
+   * (.page-toolbar__title → --type-toolbar-title, 22px). */
+  white-space: nowrap;
+  /* min-width:0 allein kürzt bei nowrap NICHT — ohne overflow/text-overflow
+   * läuft der Titel in langen Locales („Haushaltsbuch", „Paramètres") aus
+   * seiner Box statt sauber zu ellipsieren. */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+/* Der angedockte Titel (Shell: `wireCollapsingHeader`). Er gehört allein der
+ * kompakten Grössenklasse und dort allein der scrollenden Architektur - ab
+ * 1024px trägt der Kopf ohnehin durchgehend seinen Inline-Titel, und in der
+ * gedeckelten Architektur klappt der echte ein. Die Sichtbarkeitsregel steht
+ * unten im Media-Block; hier steht nur, dass er im Normalfall nicht existiert. */
+.page-toolbar__dock-title {
+  display: none;
+}
+
+.page-toolbar__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  /* Drängt die Aktionen an den rechten Rand, wenn kein wachsender
+   * Mittelteil (z.B. Suche mit flex:1) vorhanden ist. */
+  margin-left: auto;
+  /* Ohne das behält der Slot die max-content-Breite seiner Kinder und schiebt
+   * den ganzen Kopf über die Viewport-Kante — im Kalender gemessen (uk, 375px:
+   * 431px breit, 72px hinaus). Das Clipping von `main.app-content` macht den
+   * Bruch unsichtbar, nicht harmlos. */
+  min-width: 0;
+}
+
+/* DER STATUS-SLOT DER TITELZEILE (#1462, Ulas 2026-10-26). Eine Meldung ueber
+ * die Daten der Seite (im Kalender: Schichtplaene ueberlappen) steht als
+ * Zeichen in der Titelzeile, nicht als eigene Kopfzeile: unter 1024px nur das
+ * Zeichen in Zielgroesse, sein Name ist der volle Satz und ein Tipp oeffnet
+ * ihn (Blatt oder Popover); ab 1024px mit kurzem Text daneben. Der Slot steht
+ * nur, solange es etwas zu melden gibt - ohne Meldung nimmt er keine Breite.
+ * Er oeffnet nie eine eigene Zeile (keine Reihenfolge, keine volle Basis;
+ * Guard test:calendar "#1462"). */
+.page-toolbar__status {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  min-width: 0;
+}
+
+/* Am Slot gebunden: die Knopfhaut (`.btn--ghost`) setzt ihre eigene Tinte. */
+.page-toolbar__status > .page-toolbar__status-btn {
+  gap: var(--space-1);
+  color: var(--color-warning);
+}
+
+/* Messfuehler der Titelbreite (calendar.js `syncPeriodTitleWidth`): dieselbe
+ * Schrift wie der Titel, ausser Fluss und unsichtbar. */
+.page-toolbar__period-probe {
+  position: absolute;
+  visibility: hidden;
+  pointer-events: none;
+  inline-size: auto;
+  min-inline-size: 0;
+  white-space: nowrap;
+}
+
+@media (max-width: 1023px) {
+  /* Was das Zeichen der Titelzeile wegnimmt - fuer Koepfe, die ihre
+   * Titelbasis selbst rechnen (Kalender am Tablet). */
+  .page-toolbar:has(> .page-toolbar__status) {
+    --page-status-lead: calc(var(--target-base) + var(--page-toolbar-gap));
+  }
+
+  .page-toolbar__status > .page-toolbar__status-btn {
+    inline-size: var(--target-base);
+    min-inline-size: var(--target-base);
+    block-size: var(--target-base);
+    padding: 0;
+    justify-content: center;
+  }
+
+  .page-toolbar__status-text {
+    display: none;
+  }
+}
+
+/* VARIANTE „ZEITRAUM ALS TITEL" (#1797, Ulas 2026-10-26; DESIGN.md Modulkopf).
+ * Wo der Titel eines Kopfs ein navigierbarer Zeitraum ist, ist ab 1024px der
+ * ZEITRAUM der sichtbare Titel („Oktober 2026", Titelrolle 22px fett, das Jahr
+ * in der Sekundaerfarbe - typography.css), wie in Apples Kalender. Das <h1>
+ * bleibt die Seitenueberschrift und nennt das Modul der Hilfstechnik: per Clip
+ * versteckt, nie per display/visibility (dann fiele es aus dem Baum). Das
+ * Siegel bleibt der Absender und steht vor dem Zeitraum. Die Pfeile stehen
+ * direkt am Titel - VOR ihm, damit sie bei wechselnder Textbreite stillstehen;
+ * „Heute" folgt als Kapsel. Die Mindestbreite des Titels (`--period-title-min`)
+ * misst das Modul je Ansicht, damit auch alles dahinter stillsteht. Unter
+ * 1024px gilt der Kopf der kompakten Klasse unveraendert (Large Title). */
+@media (min-width: 1024px) {
+  /* Im Fluss, nicht absolut (Sonde 19, uk bei 1280): absolut stand das <h1>
+   * in einem Kopf mit eigener Bar-Zeile mittig zwischen beiden Zeilen und
+   * zaehlte als zweite Zeile der Titelzeile. Als 1px-Element steht es in ihr;
+   * die negative Marge gibt die Luecke dahinter zurueck. */
+  .page-toolbar--period-as-title:not(.page-toolbar--in-group) > .page-toolbar__title {
+    flex: 0 0 1px;
+    width: 1px;
+    height: 1px;
+    margin-inline-end: calc(-1 * var(--page-toolbar-gap) - 1px);
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* DER STATUS ALS ZEICHEN, WENN SEIN WORT DIE ZEILE KOSTET (Sonde 19).
+   * Das Modul misst (calendar.js `syncToolbarFit`): passt die eine Zeile nur
+   * ohne das Wort, oder bricht ohne es die Titelzeile, steht nur das Zeichen
+   * in Zielgroesse - der Name bleibt der volle Satz, ein Klick oeffnet ihn. */
+  .page-toolbar--status-icon > .page-toolbar__status > .page-toolbar__status-btn {
+    inline-size: var(--target-base);
+    min-inline-size: var(--target-base);
+    padding: 0;
+    justify-content: center;
+  }
+
+  .page-toolbar--status-icon > .page-toolbar__status .page-toolbar__status-text {
+    display: none;
+  }
+
+  .page-toolbar--period-as-title .page-toolbar__center .period-stepper__value {
+    order: 1;
+    min-inline-size: var(--period-title-min, auto);
+    text-align: start;
+  }
+
+  .page-toolbar--period-as-title .page-toolbar__center .period-stepper__reset {
+    order: 2;
+  }
+}
+
+@media (min-width: 1024px) and (hover: hover) {
+  .page-toolbar--status-icon > .page-toolbar__status > .page-toolbar__status-btn {
+    inline-size: var(--target-md);
+    min-inline-size: var(--target-md);
+  }
+}
+
+/* AB 1024px GIBT DIE SUCHE NACH, NICHT DIE AKTIONEN (R23, D13; Critique G0
+ * S-P2-1). Mit `min-width: 0` schrumpften bei 1024 beide - Suche und Slot -, und
+ * der Slot schob seinen Primaerknopf 24px ueber die eigene Kante: "+ Aufgabe"
+ * stand 8 statt 32px vor dem Fensterrand. Die Aktionen sind Knoepfe fester
+ * Breite; das Suchfeld ist das Element, das schmaler werden darf (es bleibt
+ * bedienbar und waechst beim Fokus nicht ueber seinen Platz hinaus). Unter
+ * 1024px gilt die Regel oben - dort faltet der Large-Title-Kopf anders. */
+@media (min-width: 1024px) {
+  .page-toolbar__actions {
+    flex-shrink: 0;
+  }
+}
+
+/* Unter 1024px dockt nichts in den Slot (dockFabIntoToolbar), er bleibt in
+ * Modulen mit Tab-Zeile leer - bricht im umbrechenden Kopf aber auf eine
+ * eigene Null-Zeile und bringt deren row-gap mit: +8px Kopf in Gesundheit und
+ * Belohnungen, gemessen 375px. Das schob "Fasten beenden" unter die
+ * Glas-Tab-Leiste (test:fasting-browser, der Tipp traf den Kalender-Tab).
+ * `:empty` statt `[hidden]`: ein gefuellter Slot bleibt immer sichtbar
+ * (test:hidden-cascade). */
+@media (max-width: 1023px) {
+  .page-toolbar__actions:empty {
+    display: none;
+  }
+}
+
+/* --------------------------------------------------------
+ * Tab-Leiste im Modulkopf (Redesign Runde 6, Phase 0)
+ *
+ * REGEL: Der Modulkopf ist genau EINE `.page-toolbar`, verdrahtet von der
+ * Shell. Kein Modul setzt `--page-toolbar-lead`, keine zweite Titelgrösse und
+ * KEINE EIGENE FLEX-RICHTUNG. Eine Tab-Leiste im Kopf ist eine eigene,
+ * horizontal scrollende Zeile.
+ *
+ * WARUM ALS SHELL-REGEL: zwei Module (Haushaltshilfe, Belohnungen) kippten
+ * ihren Kopf unter dem Modul-Breakpoint auf `flex-direction: column`, während
+ * die Large-Title-Zone `flex-wrap: wrap` und `flex-basis: 100%` setzt. In
+ * Spaltenrichtung bedeutet `flex-basis` die HÖHE und `wrap` erzeugt eine zweite
+ * SPALTE - der Kopf der Haushaltshilfe ragte bei 375px 79px über die rechte
+ * Kante (uk 129px, vi 117px), sichtbar wurde es nur nicht, weil
+ * `main.app-content` horizontal clippt. Die Richtung des Kopfes ist damit keine
+ * Modulentscheidung mehr.
+ *
+ * WARUM ÜBER `[role="tablist"]` UND NICHT ÜBER KLASSENNAMEN: die vier Leisten
+ * heissen `.housekeeping-tabs`, `.rewards-tabs`, `.cal-toolbar__views` und
+ * `.budget-tabs`. Eine Regel über diese Liste gilt für vier Dateien, nicht für
+ * die Bauart - und beim fünften Modul fehlt sie. Die ARIA-Rolle ist das
+ * Merkmal, das die Leiste zur Leiste macht, und sie ist im Markup ohnehin
+ * Pflicht.
+ *
+ * Guards: Ebene 3 (`test:frontend-audit`, kein Modul-CSS setzt eine
+ * Flex-Richtung auf einer Kopf-Klasse) und Ebene 4
+ * (`test:document-guards`, Sonde 1: kein Kopf-Nachfahre ragt bei 375px hinaus).
+ * -------------------------------------------------------- */
+.page-toolbar [role="tablist"] {
+  min-width: 0;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.page-toolbar [role="tablist"]::-webkit-scrollbar {
+  display: none;
+}
+
+/* --------------------------------------------------------
+ * Die Bar-Zeile des Modulkopfs (Werkzeugzeilen-Regel, 2026-08-27)
+ *
+ * Der Kommentar oben versprach seit Runde 6 "eine Tab-Leiste im Kopf ist eine
+ * eigene, horizontal scrollende Zeile" - die Regel darunter gab aber nur das
+ * Scrollen, nie die Zeile. Jede Modulnavigation quetschte sich deshalb in die
+ * Titelzeile: die Budget-Tabs hatten bei 1280px 138px clientWidth fuer 606px
+ * Inhalt (1 von 7 Tabs sichtbar), das Kalender-Segment 212px fuer 245px
+ * ("Agenda" unsichtbar, das Monatslabel ellipsiert), Gesundheit zeigte mobil
+ * 3 von 6, die Haushaltshilfe 3 von 4 Tabs. Die Modulstruktur musste ERINNERT
+ * statt gesehen werden (Critique 2026-08-27, P1).
+ *
+ * `.page-toolbar__bar` ist der vierte Slot des Canonical Page Head: die volle
+ * Zeile UNTER Titel/Center/Aktionen, in der die Werkzeug-Leiste des Moduls
+ * wohnt. Die Klasse sitzt direkt an einer Pillen-Leiste (budget-tabs,
+ * sub-tabs-bar, housekeeping-tabs, rewards-tabs) oder als neutraler Wrapper
+ * um einen Segment-Traeger, dessen Well nicht die ganze Zeile faerben darf
+ * (Kalender-Views). `order: 4` stellt sie hinter den mobilen Center-Slot
+ * (order: 3 in .page-toolbar--wrap); das :has() erspart jedem Kopf das
+ * --wrap-Opt-in, sobald er eine Bar-Zeile traegt.
+ * -------------------------------------------------------- */
+.page-toolbar:has(> .page-toolbar__bar) {
+  flex-wrap: wrap;
+  row-gap: var(--space-2);
+}
+
+.page-toolbar__bar {
+  flex-basis: 100%;
+  order: 4;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* EIN GEDECKELTER KOPF MIT BAR-ZEILE DECKELT UEBER SEIN PADDING, nicht ueber
+ * den ::after-Rest-Slot (siehe .page-toolbar--narrow::after weiter unten):
+ * der Slot kann nur EINE Zeile fuellen, und im Wrap-Kopf schwamm er in die
+ * Bar-Zeile und schob die Tab-Leiste rechtsbuendig an die Kopf-Kante
+ * (Sonde 19: Kopfende 996px statt 720px Lesemass, bei 1960px sogar 1280px).
+ * Das Padding deckelt BEIDE Zeilen zugleich - Titelzeile und Bar enden auf
+ * derselben Fluchtlinie wie der Koerper -, das Chrome (Grund, Linie, Sticky)
+ * bleibt full-bleed, und die ::after-Basis faellt rechnerisch auf 0.
+ * Prozent-Padding liest die Breite des Containing Blocks (der Kopf ist
+ * full-bleed, also die Shell-Spalte); die Formel zieht deshalb beide
+ * Innenabstaende ab, und max() haelt den regulaeren Abstand, wo die Spalte
+ * schmaler als das Mass ist.
+ *
+ * DAS MASS IST DAS DER SEITE, nicht das Lesemass: die erste Fassung rechnete
+ * mit `--content-max-width-narrow` und deckelte damit den Kopf der
+ * Hauswirtschaft (`data`, 960px) auf 720px - Titelzeile und Reiter endeten
+ * 240px vor ihren Karten. Auf einer Seite ohne Mass (`full`/`split`,
+ * `--page-measure: 100%`) faellt die Formel auf den regulaeren Abstand zurueck. */
+.page-toolbar--narrow:has(> .page-toolbar__bar) {
+  padding-inline-end: max(
+    var(--page-inline-pad),
+    calc(100% - var(--page-measure, var(--content-max-width-narrow)) - var(--page-inline-pad))
+  );
+}
+
+/* Scroll-Snap der Bar-Leisten: gemeinsame Bauart, vorher Budget-privat. */
+.page-toolbar__bar[role="tablist"],
+.page-toolbar__bar [role="tablist"] {
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+}
+
+.page-toolbar__bar .sub-tab {
+  scroll-snap-align: start;
+}
+
+/* Scroll-Affordanz der Bar-Zeile: wenn sie doch ueberlaeuft (schmale Geraete,
+ * lange Locales), zeigt sie den Anschnitt statt ihn zu schlucken - die scharfe
+ * Tab-Leisten-Maske steht bei der Masken-Familie in filter-chip.css
+ * (.page-toolbar__bar / .sub-tabs-bar, inkl. RTL). Hier nur die engeren
+ * Tab-Polster unter 640px, die mehr Tabs in den Viewport lassen (Bauart aus
+ * budget.css, Audit P2 - jetzt geteilt, weil dieselbe Leiste in sechs
+ * Moduldateien lebt). */
+@media (max-width: 639px) {
+  .page-toolbar__bar .sub-tab {
+    padding: 0 var(--space-2);
+  }
+}
+
+/* Center-Slot des Canonical Page Head: wachsende Mitte (Suche, Datums-Nav).
+ * flex:1 schiebt die Aktionen via deren margin-left:auto an den Rand. Auf
+ * schmalen Viewports darf der Kopf umbrechen — der Center-Slot nimmt dann
+ * eine eigene Zeile ein (siehe .page-toolbar--wrap). */
+.page-toolbar__center {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* Opt-in: Kopf darf umbrechen; Center-Slot rutscht auf Zeile 2 unter
+ * Titel + Aktionen, sobald der Platz in einer Zeile nicht reicht. */
+.page-toolbar--wrap {
+  flex-wrap: wrap;
+  row-gap: var(--space-2);
+}
+
+.page-toolbar--wrap .page-toolbar__center {
+  flex-basis: 100%;
+  order: 3;
+}
+
+/* EIN BAR-KOPF TEILT SEINE TITELZEILE, STATT EINE VIERTE ZU OEFFNEN.
+ *
+ * `flex-basis: 100%` daueber gibt dem Center-Slot eine eigene Zeile - und zwar
+ * unabhaengig davon, wie wenig darin steht. Gemessen am Kalender: nachdem
+ * seine fuenf Ebenen-Chips ins Filter-Blatt gezogen waren, blieben im
+ * Aktions-Slot 100px uebrig, und der Kopf stand trotzdem unveraendert bei
+ * 230,1px auf 390px - 27,3 % der Viewporthoehe, waehrend 258px der Zeile
+ * daneben leer waren.
+ *
+ * `flex-basis: 0` ist dieselbe Antwort, die dieser Kopf ab 1024px schon gibt
+ * (Regel weiter unten, mit derselben Begruendung): mit Basis 0 meldet der Slot
+ * eine kleine HYPOTHETISCHE Groesse, bleibt damit in der Zeile und waechst per
+ * `flex-grow` real in allen Restplatz. Gemessen ueber acht Module bei 390px
+ * und 767px: Kalender 230,1 -> 174,1px, Budget 178,1 -> 170,1px, die sechs
+ * uebrigen unveraendert, kein horizontaler Overflow.
+ *
+ * NUR FUER KOEPFE MIT BAR-ZEILE, und das ist keine Vorsicht, sondern die
+ * Bedingung: wo keine Bar liegt, ist die Zeile des Centers ohnehin die letzte,
+ * und ein Zusammenruecken spart dort nichts, waehrend es Platz kostet.
+ *
+ * DER PREIS IST GEMESSEN UND BEZAHLT: ohne Gegenmassnahme kappt der engere
+ * Slot das Zeitraum-Label auf seine 7ch-Untergrenze („August 2026" auf 75 von
+ * 98px).
+ *
+ * BIS #1200 gab es hier eine Gegenmassnahme: der „Heute"-Knopf in calendar.js
+ * gab per `hidden` (= aus dem Fluss entfernt) genau die 66px frei, die dem
+ * Label fehlten, sobald der aktuelle Zeitraum stand. Genau dieses Freigeben
+ * war der Bug hinter #1200: das Nachbar-Label wuchs in den frei gewordenen
+ * Platz, und der naechste/vorherige Pfeil ruckte um die Knopfbreite. Seit
+ * `.is-current` (layout.css, `.btn.is-current`) den Slot per `visibility`
+ * PERMANENT reserviert, gibt es diese 66px nie mehr frei - der Slot ist auf
+ * jedem Zeitraum gleich breit. Das Label hat dadurch dauerhaft 66px weniger
+ * Raum als vor #1200, unabhaengig vom Reset-Zustand; das ist der Preis fuer
+ * den ruhigen Pfeil und wird hier bewusst in Kauf genommen. Die 7ch-Untergrenze
+ * (calendar.css) bleibt ein Sicherheitsnetz fuer eine noch schmalere Kombination
+ * aus Locale und Viewport - in den gemessenen Layouts (PR #1200 Review Runde 3)
+ * greift sie nirgends, das Label bleibt ueberall breiter als 7ch. */
+/* NUR IM AUSGEKLAPPTEN ZUSTAND, und das ist gemessen worden, nicht vermutet.
+ *
+ * Der eingeklappte Kopf (`is-collapsed`) hat eine ANDERE Zeilenordnung: der
+ * Titel steht wieder neben den Slots, und der Rechtsschub der Basisregel gilt.
+ * Mit Basis 0 wurden Center und Aktionen dort in eine Zeile gepresst, in die
+ * sie nicht passen - und sie brachen nicht um, sie ueberlappten: bei 390px lag
+ * der Filterknopf (274-322) auf dem Weiter-Chevron (276-324), bei 320px ragte
+ * der Chevron mit r=324 ueber den 320px-Viewport hinaus. Aufgefallen ist es
+ * nicht am Aussehen, sondern daran, dass ein Klick auf den Chevron nicht mehr
+ * ankam („subtree intercepts pointer events") - eine Ueberlappung, die ein
+ * Screenshot nicht zeigt und eine Box-Messung erst, wenn man nach ihr sucht.
+ *
+ * Die drei Nachbarregeln weiter unten unterscheiden dieselben zwei Zustaende
+ * schon; diese hier tat es als einzige nicht. */
+@media (max-width: 767px) {
+  .page-toolbar--wrap:has(> .page-toolbar__bar) > .page-toolbar__center {
+    flex-basis: 0;
+    /* `min-content` STATT DES GEERBTEN `min-width: 0` - DAS IST DIE ZEILE, DIE
+     * DIE UEBERLAPPUNG VERHINDERT.
+     *
+     * Mit Basis 0 UND `min-width: 0` darf der Slot schmaler werden als sein
+     * eigener Inhalt; die Knoepfe darin schrumpfen aber nicht mit, sondern
+     * laufen ueber ihn hinaus. Im eingeklappten Kopf lag der Filterknopf
+     * dadurch auf dem Weiter-Chevron (390px: 274-322 ueber 276-324), bei 320px
+     * ragte der Chevron mit r=324 ueber den Viewport. Sichtbar wurde es nicht
+     * am Aussehen, sondern daran, dass der Klick nicht mehr ankam.
+     *
+     * `min-content` ist die Breite, unter die der Slot nicht darf. Reicht der
+     * Platz nicht, bricht die Flex-ZEILE um - der Kopf wird eine Zeile hoeher,
+     * statt seine eigenen Bedienelemente uebereinanderzulegen. Eine Zeile mehr
+     * ist ein Preis, eine unklickbare Schaltflaeche ist ein Defekt. */
+    min-width: min-content;
+  }
+}
+
+@media (min-width: 768px) {
+  .page-toolbar--wrap .page-toolbar__center {
+    flex-basis: auto;
+    order: 0;
+  }
+}
+
+}

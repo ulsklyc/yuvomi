@@ -26,8 +26,7 @@ import path from 'node:path';
 import { appSources, readAppSource } from './app-sources.js';
 
 const ROOT       = fileURLToPath(new URL('../', import.meta.url));
-const PUBLIC_DIR = path.join(ROOT, 'public');
-const BUNDLE     = path.join(PUBLIC_DIR, 'lucide.min.js');
+const BUNDLE     = path.join(ROOT, 'node_modules/lucide/dist/umd/lucide.min.js');
 
 /**
  * Die Icons, die das Bundle kennt.

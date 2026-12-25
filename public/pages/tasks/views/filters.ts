@@ -20,7 +20,7 @@ import type { TaskFilters } from '../types.ts';
 
 /**
  * A lit template as the markup string `openFilterSheet` takes for a group
- * (utils/filter-sheet.js builds the whole sheet as one string and hands it to
+ * (utils/filter-sheet.ts builds the whole sheet as one string and hands it to
  * the dialog or the popover). lit binds the values and the DOM serialises
  * them, so nothing is escaped by hand - the same bridge as `emptyStateHTML()`
  * (`emptyStateEl(...).outerHTML`). lit's part markers are comments; they are
@@ -153,7 +153,7 @@ export function toolsMenuItems() {
  *   deshalb ohne aria-pressed), zuerst, weil sie die schnellste Wahl sind.
  * - Anzeigen: „Bis heute faellig" als Schalter.
  * - „Mir zugewiesen" ist der erste Schalter der Personengruppe, darunter die
- *   Personen-Chips - dieselbe Stelle wie im Kalender (utils/filter-sheet.js,
+ *   Personen-Chips - dieselbe Stelle wie im Kalender (utils/filter-sheet.ts,
  *   „Der eine Filterblatt-Baustein").
  * - Gruppieren nach: nur in der Liste; das Brett gruppiert nach Status.
  * - Status (nicht im Kanban, Audit A1-07), Prioritaet, Person, Kategorie
@@ -222,7 +222,7 @@ export function filterSheetGroups() {
       ? toggleRowHtml({ label: t('tasks.assignedToMe'), icon: 'user', checked: isAssignedToMe(),
         control: 'switch', attrs: { 'data-filter-mine': 'true' } })
       : '';
-    // Die EINE Personenzeile (utils/filter-sheet.js, Critique R24): Scheibe +
+    // Die EINE Personenzeile (utils/filter-sheet.ts, Critique R24): Scheibe +
     // Vorname wie im Kalenderblatt und im Verlauf.
     groups.push({ heading: t('tasks.filterGroupPerson'),
       html: mine + personChipsHtml({
@@ -406,12 +406,12 @@ export function syncFilterMenu(container: HTMLElement) {
  * Das Filterblatt oeffnen - EIN Knopf im Kopf statt einer Chipzeile darunter.
  *
  * Ein Ansichtsblatt, kein Formular: jeder Chip und jeder Schalter wirkt sofort
- * (utils/filter-sheet.js). Das alte Inline-Panel stand im Fluss, schob die
+ * (utils/filter-sheet.ts). Das alte Inline-Panel stand im Fluss, schob die
  * Liste um seine Hoehe nach unten und lief am Desktop 1156px ueber einer
  * 720px-Liste (A3 P2-8); Schliessen per Esc, Tipp daneben und Zurueck-Geste
  * bringt das Blatt jetzt von der Modal-Schicht mit, den Fokus gibt sie an den
  * Knopf zurueck. Ab 1024px ist es ein Popover am Knopf ohne Overlay
- * (utils/filter-sheet.js, `anchor`).
+ * (utils/filter-sheet.ts, `anchor`).
  */
 export function openTaskFilters(container: HTMLElement) {
   const panel = openFilterSheet({

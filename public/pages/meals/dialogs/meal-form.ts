@@ -114,7 +114,7 @@ export function mealFormMarkup({ mode, date, mealType, meal, recipeId = null }: 
 
   const listOpts = state.lists.map((l) => html`<option value="${l.id}">${l.name}</option>`);
 
-  // Die Zeilen baut der geteilte Baustein als String (utils/ingredient-row.js).
+  // Die Zeilen baut der geteilte Baustein als String (utils/ingredient-row.ts).
   const ingRows = isEdit && meal.ingredients?.length
     ? meal.ingredients.map((ing) => ingredientRowHTML({
         name: ing.name,
@@ -184,7 +184,7 @@ export function mealFormMarkup({ mode, date, mealType, meal, recipeId = null }: 
   // „Zutaten skalieren" (Schritt 0,1), das nur mit gewaehltem Rezept wirkte
   // und sonst still blieb. Der Stepper erscheint, sobald ein Rezept die
   // Zeilen fuellt, und rechnet sie in dessen Portionen um - derselbe
-  // Baustein wie im Rezept (utils/servings-stepper.js).
+  // Baustein wie im Rezept (utils/servings-stepper.ts).
   const advancedFields = html`
     <div class="form-group">
       <label class="form-label" for="modal-recipe-id">${t('meals.savedRecipeLabel')}</label>

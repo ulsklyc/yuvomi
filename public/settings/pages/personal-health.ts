@@ -1,11 +1,15 @@
+import { html, nothing } from 'lit-html';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.ts';
-import { settingRowHtml, settingSwitchRowHtml } from '/settings/components.ts';
+import { draw } from '/utils/lit-draw.ts';
+import { safeUrl } from '/utils/safe-url.ts';
+import { groupedOptionsTemplate, settingRowTemplate, settingSwitchRowTemplate } from '/settings/components.ts';
 import { getPreferences, savePreferences, type Preferences } from '/settings/preferences-cache.ts';
 import { VITAL_METRICS } from '/utils/health-vitals.ts';
 import { canUseFasting } from '/permissions.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
+import { showToast } from '/utils/toast-show.ts';
+import { navigate } from '/shell/navigation.ts';
 import type { SettingsRenderParams } from '/settings/registry.ts';
 
 type VisibilityRow = { key: string; label: string };
@@ -48,15 +52,15 @@ function visibilityScopes(): VisibilityScope[] {
   ];
 }
 
-function scopeRowHtml(row: VisibilityRow, current: string | undefined) {
-  const isFamily = current === 'family';
-  return settingRowHtml({
+function scopeRow(row: VisibilityRow, current: string | undefined) {
+  const options = [
+    { value: 'private', label: t('health.vitals.visibility.private') },
+    { value: 'family', label: t('health.vitals.visibility.family') },
+  ];
+  return settingRowTemplate({
     label: row.label,
     labelFor: `hv-${row.key}`,
-    control: `<select class="form-input" id="hv-${esc(row.key)}" data-scope="${esc(row.key)}">
-        <option value="private"${isFamily ? '' : ' selected'}>${esc(t('health.vitals.visibility.private'))}</option>
-        <option value="family"${isFamily ? ' selected' : ''}>${esc(t('health.vitals.visibility.family'))}</option>
-      </select>`,
+    control: html`<select class="form-input" id="hv-${row.key}" data-scope="${row.key}">${groupedOptionsTemplate(options, current === 'family' ? 'family' : 'private')}</select>`,
   });
 }
 
@@ -84,8 +88,7 @@ function renderPage(container: HTMLElement, preferences: Preferences, defaults: 
   const householdEnabled = preferences.health_cycle_enabled !== false;
   const personalEnabled = preferences.health_cycle_enabled_user !== false;
 
-  container.replaceChildren();
-  container.insertAdjacentHTML('beforeend', `
+  draw(container, html`
     <section class="settings-section">
       <!-- Bewusst NICHT der Blatt-Titel "Gesundheit": die Shell zeigt ihn bereits
            darüber, und ein h2, das ihn wiederholt, ist eine Überschrift ohne
@@ -94,7 +97,7 @@ function renderPage(container: HTMLElement, preferences: Preferences, defaults: 
       <!-- Zeilen im Traeger statt je einer Karte (R17, E9): der Hinweis zur
            Zeile ist der Fuss der Gruppe. -->
       <div class="row-carrier settings-group">
-        ${settingSwitchRowHtml({
+        ${settingSwitchRowTemplate({
           label: t('settings.healthCyclePersonalLabel'),
           checked: personalEnabled,
           disabled: !householdEnabled,
@@ -102,21 +105,21 @@ function renderPage(container: HTMLElement, preferences: Preferences, defaults: 
         })}
       </div>
       <p class="form-hint settings-group__footer" id="health-cycle-personal-hint">${t('settings.healthCyclePersonalHint')}</p>
-      ${householdEnabled ? '' : `<p class="form-hint settings-group__footer">${t('settings.healthCyclePersonalHouseholdOff')}</p>`}
+      ${householdEnabled ? nothing : html`<p class="form-hint settings-group__footer">${t('settings.healthCyclePersonalHouseholdOff')}</p>`}
       <!-- DIE ZWEITE HEIMAT BEKOMMT EINEN WEG (Critique R21, D7; a5 P2): Laenge,
            Verhuetung, Erinnerungen und Schwangerschaft stehen im Dialog der
            Zyklusseite. Hier der Weg dorthin - er oeffnet den Dialog - und der
            Name, unter dem die Suche ihn findet (registry.js, personal-health).
            Nur, solange der Zyklus fuer mich sichtbar ist. -->
-      <p class="form-hint settings-group__footer" id="health-cycle-settings"${householdEnabled && personalEnabled ? '' : ' hidden'}>
-        ${esc(t('settings.healthCycleSettingsHint'))}
-        <a href="${CYCLE_SETTINGS_HREF}" id="health-cycle-settings-link">${esc(t('health.cycle.settings.title'))}</a>
+      <p class="form-hint settings-group__footer" id="health-cycle-settings" ?hidden=${!(householdEnabled && personalEnabled)}>
+        ${t('settings.healthCycleSettingsHint')}
+        <a href="${safeUrl(CYCLE_SETTINGS_HREF)}" id="health-cycle-settings-link">${t('health.cycle.settings.title')}</a>
       </p>
     </section>
     <section class="settings-section">
       <h2 class="settings-section__title">${t('health.tabs.prevention')}</h2>
       <div class="row-carrier settings-group">
-        ${settingSwitchRowHtml({
+        ${settingSwitchRowTemplate({
           label: t('settings.healthPreventionNotifyCaregiversLabel'),
           checked: preferences.health_prevention_notify_caregivers === true,
           attrs: { id: 'health-prevention-notify-caregivers', 'aria-describedby': 'health-prevention-notify-caregivers-hint' },
@@ -130,12 +133,12 @@ function renderPage(container: HTMLElement, preferences: Preferences, defaults: 
            "Privat / Familie" rechts. Vorher stapelten sich die Auswahlfelder
            vollbreit in einer Karte, jedes mit einem Zwei-Wort-Wert. -->
       <p class="form-hint settings-group__lead">${t('settings.healthVisibilityHint')}</p>
-      ${visibilityScopes().map((group) => `
-        <h3 class="settings-card__title settings-group__title">${esc(t(group.titleKey))}</h3>
+      ${visibilityScopes().map((group) => html`
+        <h3 class="settings-card__title settings-group__title">${t(group.titleKey)}</h3>
         <div class="row-carrier settings-group">
-          ${group.rows.map((row) => scopeRowHtml(row, defaults[row.key])).join('')}
+          ${group.rows.map((row) => scopeRow(row, defaults[row.key]))}
         </div>
-      `).join('')}
+      `)}
       <div class="settings-group__footer" id="hv-apply" hidden>
         <p class="form-hint" id="hv-apply-text"></p>
         <button type="button" class="btn btn--secondary btn--sm" id="hv-apply-btn"></button>
@@ -145,8 +148,8 @@ function renderPage(container: HTMLElement, preferences: Preferences, defaults: 
            frei. Das Ziel von "Wer sieht das?" nennt sie deshalb mit - und fuer
            Admins den Weg dorthin. -->
       <p class="form-hint settings-group__footer" id="hv-caregivers">
-        ${esc(t('settings.healthVisibilityCaregivers'))}
-        ${admin ? `<a href="${MEMBERS_HREF}" id="health-caregivers-link">${esc(t('settings.pageFamilyRoles'))}</a>` : ''}
+        ${t('settings.healthVisibilityCaregivers')}
+        ${admin ? html`<a href="${safeUrl(MEMBERS_HREF)}" id="health-caregivers-link">${t('settings.pageFamilyRoles')}</a>` : nothing}
       </p>
     </section>
   `);
@@ -156,9 +159,9 @@ function bindEvents(container: HTMLElement) {
   // Die zwei Wege aus dem Blatt in der App, nicht per Neuladen.
   for (const [id, href] of [['#health-cycle-settings-link', CYCLE_SETTINGS_HREF], ['#health-caregivers-link', MEMBERS_HREF]]) {
     container.querySelector<HTMLElement>(id)?.addEventListener('click', (event) => {
-      if (!window.yuvomi?.navigate || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
-      window.yuvomi.navigate(href);
+      void navigate(href);
     });
   }
   const cycleSettings = container.querySelector<HTMLElement>('#health-cycle-settings');
@@ -168,10 +171,10 @@ function bindEvents(container: HTMLElement) {
     try {
       await savePreferences({ health_cycle_enabled_user: input.checked });
       if (cycleSettings) cycleSettings.hidden = !input.checked;
-      window.yuvomi?.showToast(t('settings.healthCyclePersonalSaved'), 'success');
+      showToast(t('settings.healthCyclePersonalSaved'), 'success');
     } catch (error) {
       input.checked = !input.checked; // Rollback nur bei Save-Fehler
-      window.yuvomi?.showToast(errorSentence(error, 'settings.preferenceSaveFailed'), 'danger');
+      showToast(errorSentence(error, 'settings.preferenceSaveFailed'), 'danger');
     } finally {
       if (input.isConnected) input.disabled = false;
     }
@@ -185,10 +188,10 @@ function bindEvents(container: HTMLElement) {
     notifyInput.disabled = true;
     try {
       await savePreferences({ health_prevention_notify_caregivers: notifyInput.checked });
-      window.yuvomi?.showToast(t('settings.healthPreventionNotifyCaregiversSaved'), 'success');
+      showToast(t('settings.healthPreventionNotifyCaregiversSaved'), 'success');
     } catch (error) {
       notifyInput.checked = !notifyInput.checked;
-      window.yuvomi?.showToast(errorSentence(error, 'settings.preferenceSaveFailed'), 'danger');
+      showToast(errorSentence(error, 'settings.preferenceSaveFailed'), 'danger');
     } finally {
       if (notifyInput.isConnected) notifyInput.disabled = false;
     }
@@ -241,7 +244,7 @@ function bindVisibilityEvents(container: HTMLElement) {
       } catch (error) {
         select.value = saved;
         hideApply();
-        window.yuvomi?.showToast(errorSentence(error), 'danger');
+        showToast(errorSentence(error), 'danger');
       } finally {
         if (select.isConnected) select.disabled = false;
       }
@@ -254,10 +257,10 @@ function bindVisibilityEvents(container: HTMLElement) {
     try {
       const res = await api.patch('/health/visibility-defaults/apply', pending);
       const updated = Number(res?.data?.updated || 0);
-      window.yuvomi?.showToast(t('settings.healthVisibilityApplied', { count: updated }), 'success');
+      showToast(t('settings.healthVisibilityApplied', { count: updated }), 'success');
       hideApply();
     } catch (error) {
-      window.yuvomi?.showToast(errorSentence(error), 'danger');
+      showToast(errorSentence(error), 'danger');
     } finally {
       applyBtn.disabled = false;
     }

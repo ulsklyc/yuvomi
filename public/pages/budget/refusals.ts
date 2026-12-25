@@ -10,7 +10,7 @@ import { showToast } from '/utils/toast-show.ts';
 
 /**
  * Weist einen Betrag zurueck, den der Server nicht annaehme, und nennt den
- * Grund am Feld (D1, utils/amount-field.js): gruppiert ("1.200" unter de),
+ * Grund am Feld (D1, utils/amount-field.ts): gruppiert ("1.200" unter de),
  * keine Zahl, nicht positiv oder mehr Stellen, als die Waehrung kennt.
  *
  * `original` ist der gespeicherte Betrag eines bestehenden Eintrags: liegt er

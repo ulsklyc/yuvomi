@@ -47,7 +47,7 @@ export function intervalStepperHtml(value: number | string | null | undefined): 
 }
 
 /* DER INTERVALL-SATZ ALS LIT-ZWILLING von intervalSentenceHtml()
- * (utils/interval-sentence.js) fuer den Fall dieses Dialogs: ein Satzschluessel,
+ * (utils/interval-sentence.ts) fuer den Fall dieses Dialogs: ein Satzschluessel,
  * kein Einheitenwahl-Feld. Die Woerter kommen aus demselben sentenceParts(),
  * setIntervalSentenceKey() schreibt sie wie gehabt um. Der String-Helfer nimmt
  * das Zahlfeld als Markup-Text; hier ist es eine Vorlage. Paritaetstest:

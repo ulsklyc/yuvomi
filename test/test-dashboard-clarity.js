@@ -345,7 +345,7 @@ test('#1821 Prefetch: die Query faellt auch von `data-route` ab', async () => {
 });
 
 test('Router (falls mit router.js): der Hover-/Press-Handler der Shell waermt mit prefetchPathOf(el.dataset) vor (#1821)', async () => {
-  // router.js laesst sich nicht importieren (es verdrahtet beim Laden die
+  // router.ts laesst sich nicht importieren (es verdrahtet beim Laden die
   // Shell); was prefetchPathOf tut, misst der Fall darueber. Hier steht nur,
   // dass der Handler genau das weiterreicht - bis der Router geschnitten ist.
   const router = routerSource();
@@ -445,7 +445,7 @@ test('#1821 Router-Fokus: Anmeldung und Einrichtung bleiben unberuehrt, und navi
   assert.equal((await navigateFocus({ path: '/login', active: null })).queued, 0);
   assert.equal((await navigateFocus({ path: '/setup', active: null })).queued, 0);
 
-  // navigate() (utils/router-navigate.js, echt ueber test/router-navigate-harness.js)
+  // navigate() (utils/router-navigate.ts, echt ueber test/router-navigate-harness.js)
   // ruft den Fokus-Schritt einmal je Navigation, mit dem Pfad, NACHDEM die
   // Seite gezeichnet ist - sonst faende er die neue <main> nicht.
   const { createNavigateHarness } = await import('./router-navigate-harness.js');
@@ -462,7 +462,7 @@ test('#1821 Router-Fokus: Anmeldung und Einrichtung bleiben unberuehrt, und navi
 });
 
 test('Router (falls mit router.js): der Fokus-Schritt ist genau focusMainAfterNavigation und geht an navigate() (#1821)', async () => {
-  // router.js laesst sich nicht importieren; sein Anteil ist das Hereinreichen.
+  // router.ts laesst sich nicht importieren; sein Anteil ist das Hereinreichen.
   const router = routerSource();
   const fn = router.slice(router.indexOf('function focusMainContentAfterNavigation('));
   const body = fn.slice(0, fn.indexOf('\n}\n') + 2).replace(/\s+/g, ' ');
@@ -1347,7 +1347,7 @@ test('#1454: der naechste Zyklusbeginn sagt den Wochentag', () => {
 // Die Kennzahl-Kachel sagte „23.09., 08:30", das Heute-Blatt fuer dieselbe
 // offene Sitzung nur „seit 08:30" und sortierte sie zwischen die heutigen
 // 08:00- und 09:00-Zeilen - als waere die Hilfe heute frueh gekommen. Beide
-// lesen jetzt EINEN Helfer (utils/day-label.js), und ein Beginn vor heute
+// lesen jetzt EINEN Helfer (utils/day-label.ts), und ein Beginn vor heute
 // steht oben bei den ganztaegigen Zeilen.
 async function withSheet(fn) {
   const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
@@ -1583,7 +1583,7 @@ test('Onboarding Schritt 3 nennt am Desktop den Knopf oben rechts, nicht unten (
 test('Router (falls mit router.js): der Plus-Knopf dockt ab der Breite der Seitenleiste oben rechts an (Critique R19)', async () => {
   // Der Rundgang nennt ab der Seitenleiste den Knopf oben rechts (Fall
   // darueber); dort dockt der Router den FAB in den Modulkopf. Seine Grenze
-  // steht nur in router.js (isDesktopViewport) und muss die der Leiste sein.
+  // steht nur in shell/router/fab-dock.ts (isDesktopViewport) und muss die der Leiste sein.
   const router = routerSource();
   const dock = Number(/function isDesktopViewport\(\) \{\s*return window\.matchMedia\('\(min-width: (\d+)px\)'\)/.exec(router)?.[1]);
   assert.ok(dock > 0, 'die Grenze von isDesktopViewport() nicht gefunden');
@@ -1592,7 +1592,7 @@ test('Router (falls mit router.js): der Plus-Knopf dockt ab der Breite der Seite
 
 // Re-Critique 2026-10-17 (A1, Shell): der Rundgang war austauschbar - ein
 // Lucide-Haus statt der Bildmarke, und Leiste und Plus-Knopf nur beschrieben.
-// Schritt 1 traegt die Marke aus utils/brand-mark.js, Schritt 2 und 3 zeigen
+// Schritt 1 traegt die Marke aus utils/brand-mark.ts, Schritt 2 und 3 zeigen
 // per Lichtring auf das echte Bedienelement, das ihr Text nennt. Der Ring ist
 // Anzeige: das Overlay faengt weiter die Klicks, und die Tafel liegt ueber
 // seinem Abdunkler (positioniert), sonst stuende sie selbst im Grau.
@@ -1602,7 +1602,7 @@ test('Onboarding: Bildmarke im ersten Schritt, Lichtring auf Leiste und Plus-Kno
   assert.ok(markBox, 'Vorbedingung: die Bildmarke ist ein SVG mit viewBox');
   const desktop = await walkTour(1280);
   const phone = await walkTour(390);
-  assert.equal(desktop.steps[0].mark, markBox, 'Schritt 1 traegt die Bildmarke aus utils/brand-mark.js');
+  assert.equal(desktop.steps[0].mark, markBox, 'Schritt 1 traegt die Bildmarke aus utils/brand-mark.ts');
   assert.equal(desktop.steps[0].icon, null, 'kein generisches Zeichen (frueher das Lucide-Haus) als Zeichen des Produkts');
   assert.equal(desktop.steps[1].pointsAt, '.nav-sidebar', 'Schritt 2 zeigt am Desktop auf die Seitenleiste');
   assert.equal(phone.steps[1].pointsAt, '.nav-bottom__items', 'Schritt 2 zeigt am Telefon auf die Kapsel');

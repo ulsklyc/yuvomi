@@ -1,0 +1,804 @@
+/* Part of dashboard.css, which lists the parts in cascade order. */
+@layer legacy {
+/* --------------------------------------------------------
+ * Belohnungen-Widget: der eigene Weg zur Praemie
+ *
+ * HIER STAND EIN MINI-RANKING (Rang · Avatar · Name · Punkte, der Spitzenreiter
+ * auf der Well-Stufe). Ein Kind las darin Wettbewerb statt Fortschritt
+ * (Critique 2026-09-23, Persona Emma). Es gibt keinen Rang und keine
+ * Auszeichnung mehr: das Kind sieht seinen Stand und einen Balken zum Ziel,
+ * Eltern sehen je Kind denselben Balken, nebeneinander.
+ *
+ * RUHIG, NICHT BUNT. Der Balken ist die einzige Farbflaeche und traegt den
+ * Modulton (--widget-accent = Familienton work); ein erreichtes Ziel ist ein
+ * voller Balken und ein Satz, kein Konfetti, keine zweite Farbe.
+ * -------------------------------------------------------- */
+/* Der Koerper ist eine Flex-Spalte (Fusszeilen-Regel oben); der Abstand zum
+ * Freigabe-Chip kommt aus `gap`, weil dessen `margin-block-start: auto` jeden
+ * eigenen Rand ueberschreibt und ohne Ueberschuss auf 0 faellt. */
+.dashboard .rewards-widget {
+  gap: var(--space-3);
+}
+
+.rewards-goal__track {
+  height: var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--color-surface-3);
+  overflow: hidden;
+}
+
+.rewards-goal__fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--widget-accent);
+  transform-origin: left center;
+  transform: scaleX(var(--rewards-progress, 0));
+}
+
+[dir="rtl"] .rewards-goal__fill {
+  transform-origin: right center;
+}
+
+
+/* The counting tiles on the tile (#1359): lower than on the page, in the module tone. */
+.dashboard .rewards-widget .reward-tiles {
+  --reward-tile-size: var(--space-2);
+  --reward-tile-fill: var(--widget-accent);
+}
+
+.rewards-goal__label {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--type-caption);
+  line-height: var(--line-height-snug);
+  hyphens: auto;
+  hyphenate-limit-chars: 6 4 4;
+  -webkit-hyphenate-limit-before: 4;
+  -webkit-hyphenate-limit-after: 4;
+  overflow-wrap: anywhere;
+}
+
+.rewards-goal__label--muted {
+  color: var(--color-text-tertiary);
+}
+
+/* Die Kurzform auf der Kachel, die eine Rasterzeile hoch ist (#1623). Sie
+ * darf umbrechen, hoechstens zwei Zeilen: stehen zwei Mitglieder nebeneinander
+ * (Viewports um 500 und um 1000px), bleiben dem Satz 165-197px, und ein
+ * Einzeiler mit Ellipse schnitt de, fr und el ab. Umbruch und Silbentrennung
+ * erbt sie von `.rewards-goal__label`. */
+.rewards-goal__label--compact {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+/* Die eigene Sicht: Stand, Balken, Satz - und daneben (breit) oder darunter
+ * (hoch) die zuletzt verdienten Punkte. `auto-fit` entscheidet das an der
+ * Breite der Karte, nicht an einer Groessenklasse. */
+.rewards-self {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: var(--space-3) var(--space-5);
+  align-items: start;
+}
+
+.rewards-self__goal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.rewards-self__points {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: var(--text-2xl);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-tight);
+  font-variant-numeric: tabular-nums;
+}
+
+.rewards-self__recent {
+  min-width: 0;
+}
+
+.rewards-self__recent-title {
+  margin: 0 0 var(--space-1);
+  color: var(--color-text-secondary);
+  font-size: var(--type-caption);
+  font-weight: var(--font-weight-medium);
+}
+
+.rewards-recent {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.rewards-recent__row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding-block: var(--space-1h);
+  font-size: var(--type-secondary);
+}
+
+.rewards-recent__row + .rewards-recent__row {
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.rewards-recent__delta {
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.rewards-recent__reason {
+  color: var(--color-text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rewards-recent__when {
+  color: var(--color-text-tertiary);
+  font-size: var(--type-caption);
+  white-space: nowrap;
+}
+
+/* Die Eltern-Sicht: je Kind eine Zeile im Zeilengeruest der Kachel (DW-P1-4),
+ * nach Namen geordnet, keine hervorgehoben. Vorher standen die Kinder als
+ * Zellen nebeneinander, soweit die Breite reichte - mit eigenem Kopf (Name
+ * 15/600 + Punkte rechts) und eigener Fuehrung; jetzt Avatar vorn, unter dem
+ * Namen der Weg zur Praemie, der Stand in der Endzone. Eine Auskunft, kein
+ * Ziel: die Zeile selbst fuehrt nirgends hin. */
+.rewards-member__avatar {
+  border-radius: var(--radius-full);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-bold);
+  overflow: hidden;
+}
+
+.rewards-member__avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.widget__rows > .rewards-member {
+  padding-block: var(--space-2);
+}
+
+.rewards-member__body {
+  gap: var(--space-1h);
+}
+
+.rewards-widget__more {
+  margin: 0;
+  color: var(--color-text-tertiary);
+  font-size: var(--type-caption);
+}
+
+/* DIE FREIGABE IST EINE ZEILE (DW-P3-6): Zeichen vorn, der Satz als Titel,
+ * der Pfeil am Ende sagt "fuehrt weiter"; Druck und Hover der geteilten Zeile.
+ * Vorher eine 44px-Mulde ueber die volle Breite, die wie ein abgeschalteter
+ * Knopf aussah. Sie reicht wie die Zeilen bis an die Kartenkanten und trennt
+ * sich von den Staenden darueber mit derselben Haarlinie. */
+.dashboard .rewards-widget > .rewards-widget__footer {
+  margin-inline: calc(-1 * var(--space-4));
+  min-height: calc(var(--target-lg) + var(--space-1));
+  padding: var(--space-1) var(--space-4);
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  touch-action: pan-y pinch-zoom;
+}
+
+.dashboard .rewards-widget > .rewards-widget__members + .rewards-widget__footer,
+.dashboard .rewards-widget > .rewards-widget__more + .rewards-widget__footer {
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.dashboard .rewards-widget > .rewards-widget__footer:focus-visible {
+  outline-offset: var(--focus-ring-offset-inset);
+}
+
+.rewards-widget__footer-icon {
+  border-radius: var(--radius-full);
+  background: var(--color-fill-well);
+  color: var(--color-text-secondary);
+}
+
+.rewards-widget__footer-icon svg,
+.rewards-widget__footer-chevron {
+  width: var(--icon-md);
+  height: var(--icon-md);
+  flex: none;
+}
+
+.rewards-widget__footer-chevron {
+  color: var(--color-text-tertiary);
+}
+
+/* --------------------------------------------------------
+ * Schedule-Widget (wer heute im Dienst oder frei ist)
+ * Zeilen-Grammatik der Mitglieder-Widgets (Avatar · Name ·
+ * rechtsbuendiger Zustand), ohne Rang: eine feste Reihenfolge waere hier
+ * eine erfundene Rangfolge unter Diensten.
+ * -------------------------------------------------------- */
+/* Die Zeile einer Person: Avatar als Fuehrung, Name, darunter die Schicht
+ * als Metazeile (Punkt in der Schichtfarbe, Zeichen, Wort). Vorher stand die
+ * Schicht rechts in derselben Zeile - 44px hoch, Name 16/500 neben 16/600
+ * der Nachbarkacheln. */
+.schedule-widget-row__avatar {
+  border-radius: var(--radius-full);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-bold);
+  overflow: hidden;
+}
+
+.schedule-widget-row__avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.schedule-widget-row__dot,
+.schedule-widget-row__icon,
+.schedule-widget-row__extra-badge {
+  display: inline-block;
+  vertical-align: text-bottom;
+  margin-inline-end: var(--space-1);
+}
+
+.schedule-widget-row__dot {
+  width: var(--space-2h);
+  height: var(--space-2h);
+  vertical-align: baseline;
+  border-radius: var(--radius-full);
+  background: var(--schedule-color);
+}
+
+.schedule-widget-row__icon,
+.schedule-widget-row__extra-badge {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+}
+
+.schedule-widget-row__extra-badge {
+  margin-inline: var(--space-1) 0;
+  color: var(--color-text-tertiary);
+}
+
+.schedule-widget-empty {
+  padding: var(--space-2);
+}
+
+/* --------------------------------------------------------
+ * Waste-Widget (naechste Abholung je Typ)
+ * Dieselbe Zeilen-Grammatik wie Schedule (Marke - Name - rechtsbuendiger
+ * Zustand), nur ohne Avatar: die Identitaet der Zeile ist der Typ, nicht eine
+ * Person, daher ein Farbpunkt statt eines Avatars.
+ * -------------------------------------------------------- */
+/* Abfuhr: der Punkt in der Farbe der Abfallart in der Fuehrung, die Art als
+ * Name, das Datum als Endzone (DW-P1-4). */
+.waste-widget-row__dot {
+  display: block;
+  width: var(--space-2h);
+  height: var(--space-2h);
+  border-radius: var(--radius-full);
+  background: var(--waste-color);
+}
+
+.waste-widget-row__icon,
+.waste-widget-row__flag {
+  display: inline-block;
+  vertical-align: text-bottom;
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  color: var(--color-text-tertiary);
+}
+
+.waste-widget-row__icon {
+  margin-inline-end: var(--space-1);
+}
+
+.waste-widget-row__flag {
+  margin-inline-start: var(--space-1);
+}
+
+.waste-widget-row__date--none {
+  color: var(--color-text-tertiary);
+}
+
+/* Der eine global naechste Termin (Phase 4 - "one global-next emphasis") -
+ * dieselbe Rolle wie countdown-item__days--now, nur ohne eigene Rang-Skala:
+ * hier gibt es nur "der naechste" und "der Rest". */
+.waste-widget-row__date--next {
+  color: var(--widget-accent);
+}
+
+.waste-widget-more {
+  margin: var(--space-2) 0 0;
+  color: var(--color-text-tertiary);
+}
+
+/* Eine Meldung nennt ihren Ton EINMAL, in der Schrift (Skalen-Regel, DESIGN.md
+ * Colors) - die Flaeche bleibt neutral, wie housekeeping-widget__unpaid es
+ * fuer seinen eigenen Fuss-Chip schon vormacht. */
+.waste-widget__refresh-warning {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1h);
+  margin: var(--space-2) var(--space-2) 0;
+  padding: var(--space-1h) var(--space-2h);
+  border-radius: var(--radius-sm);
+  background: var(--color-fill-well);
+  color: var(--color-warning-ink);
+  font-size: var(--type-secondary);
+  font-weight: var(--font-weight-medium);
+}
+
+.waste-widget__refresh-warning svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+/* --------------------------------------------------------
+ * Vorrat-Widget „Laeuft bald ab" (Critique 2026-09-23)
+ * Dieselbe Zeilenform wie Geburtstage und Countdown - Marke, Name mit
+ * Metazeile, rechts die Resttage, Haarlinie per +-Kombinator: alle drei
+ * beantworten „was, und wie lange noch", und zwei Formen dafuer waeren zwei
+ * Sorten Eintrag. Die Marke ist der LAGERORT (Kuehlschrank, Gefrierschrank),
+ * neutral auf der Mulde: die Farbe der Zeile gehoert der Dringlichkeit, der
+ * Modulton steht einmal im Siegel des Kopfes.
+ * -------------------------------------------------------- */
+.pantry-widget-row__icon {
+  border-radius: var(--radius-full);
+  background: var(--color-fill-well);
+  color: var(--color-text-secondary);
+}
+
+.pantry-widget-row__icon svg,
+.pantry-widget-row__icon i {
+  width: var(--icon-md);
+  height: var(--icon-md);
+}
+
+.pantry-widget-row__meta {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Die Resttage sind der Grund, warum die Zeile da steht: die Endzone, ohne
+ * Badge-Flaeche - „Laeuft morgen ab" ist ein Satzteil, kein Etikett.
+ * Drei Raenge aus pantryExpiryTone() (utils/pantry-status.ts): */
+/* Abgelaufen - das Einzige, das jetzt eine Entscheidung verlangt (essen,
+ * pruefen, wegwerfen). Der Gefahrenton steht nur hier, in der Schrift. */
+.pantry-widget-row__days--expired {
+  color: var(--color-danger);
+}
+/* Heute und morgen - der Tag, an dem man es noch verbrauchen kann. */
+.pantry-widget-row__days--now { color: var(--color-warning); }
+/* `soon` bleibt beim Sekundaerton der Endzone: nah genug fuer die Liste,
+ * nicht nah genug, um zu rufen. */
+
+/* Der Rest, der nicht in die Kachel passt - eine Fussnote, kein Eintrag. */
+.pantry-widget-more {
+  margin: var(--space-2) 0 0;
+  color: var(--color-text-tertiary);
+}
+
+/* --------------------------------------------------------
+ * Gesundheit-Widget (heutige Dosen)
+ * Fortschrittsbalken „genommen/geplant" + nächste offene Dosis;
+ * Nachbestell-Hinweis als dezenter Fuß-Chip.
+ * -------------------------------------------------------- */
+.health-widget {
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.health-widget__progress {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.health-widget__bar {
+  flex: 1;
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: var(--color-surface-3);
+  overflow: hidden;
+}
+
+.health-widget__bar-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--module-health);
+  transform-origin: left center;
+  transform: scaleX(var(--dose-scale, 0));
+}
+
+.health-widget__bar-fill--done {
+  background: var(--color-success);
+}
+
+.health-widget__count {
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.health-widget__count strong {
+  color: var(--color-text-primary);
+  font-size: var(--text-lg);
+  font-weight: var(--font-weight-bold);
+}
+
+.health-widget__next {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.health-widget__next-time {
+  flex-shrink: 0;
+  padding: var(--space-px) var(--space-2);
+  border-radius: var(--radius-full);
+  /* NEUTRAL: eine Uhrzeit ist eine Angabe, keine Herkunft. */
+  background: var(--color-fill-well);
+  color: var(--color-text-primary);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.health-widget__next-name {
+  color: var(--color-text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.health-widget__status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1h);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-secondary);
+}
+
+.health-widget__status--done {
+  color: var(--color-success);
+}
+
+.health-widget__status svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* Zyklus-Widget (owner-only, opt-in): Mini-Fortschrittsring + Phase + nächste Periode.
+   Kompakte Vorhersage-Kachel — bewusst horizontal (2×1), analog zum Health-Widget. */
+.cycle-widget {
+  padding: var(--space-4);
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.cycle-widget__ring {
+  width: 60px;
+  height: 60px;
+  flex: 0 0 auto;
+}
+
+.cycle-widget__ring-track {
+  stroke: color-mix(in oklab, var(--color-border) 75%, transparent);
+}
+
+
+.cycle-widget__ring-num {
+  fill: var(--color-text-primary);
+  font-size: var(--text-base);
+  font-weight: var(--font-weight-bold);
+  font-variant-numeric: tabular-nums;
+}
+
+.cycle-widget__info {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0h);
+  min-width: 0;
+}
+
+.cycle-widget__phase {
+  font-size: var(--text-base);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+}
+
+/* Phasenfarbe für den Namen — spiegelt den Ringbogen (Follikel/Luteal: Standard-Ink). */
+.cycle-widget[data-phase="menstruation"] .cycle-widget__phase { color: var(--cycle-period); }
+.cycle-widget[data-phase="fertile"]      .cycle-widget__phase { color: var(--cycle-fertile); }
+.cycle-widget[data-phase="ovulation"]    .cycle-widget__phase { color: var(--cycle-ovulation); }
+
+.cycle-widget__next {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.cycle-widget__next-label {
+  color: var(--color-text-secondary);
+}
+
+.cycle-widget__countdown {
+  font-weight: var(--font-weight-semibold);
+  color: var(--module-health);
+  font-variant-numeric: tabular-nums;
+}
+
+.cycle-widget__date {
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.health-widget__none {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-secondary);
+  font-size: var(--type-caption);
+}
+
+.health-widget__none-icon {
+  width: 18px;
+  height: 18px;
+  color: var(--color-text-tertiary);
+  flex-shrink: 0;
+}
+
+.health-widget__refill {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1h);
+  padding: var(--space-1h) var(--space-2h);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--color-warning) var(--tint-surface), transparent);
+  color: var(--color-warning);
+  font-size: var(--type-secondary);
+  font-weight: var(--font-weight-medium);
+  align-self: flex-start;
+}
+
+.health-widget__refill svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+/* --------------------------------------------------------
+ * Haushaltshilfe-Widget (Anwesenheit + offene Zahlung)
+ * -------------------------------------------------------- */
+.housekeeping-widget {
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.housekeeping-widget__status {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.housekeeping-widget__dot {
+  width: 10px;
+  height: 10px;
+  margin-top: var(--space-1);
+  border-radius: var(--radius-full);
+  flex-shrink: 0;
+  background: var(--color-text-disabled);
+}
+
+.housekeeping-widget__status--present .housekeeping-widget__dot {
+  background: var(--color-success);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-success) var(--tint-shadow), transparent);
+}
+
+.housekeeping-widget__lines {
+  min-width: 0;
+}
+
+.housekeeping-widget__state {
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-semibold);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.housekeeping-widget__sub {
+  margin-top: var(--space-0h);
+  color: var(--color-text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.housekeeping-widget__unpaid {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1h);
+  padding: var(--space-1h) var(--space-2h);
+  border-radius: var(--radius-sm);
+  /* NEUTRAL: der offene Betrag ist eine Angabe des Widgets, keine zweite
+   * Nennung des Moduls, dessen Siegel zwei Zeilen darueber steht. */
+  background: var(--color-fill-well);
+  color: var(--color-text-primary);
+  font-size: var(--type-secondary);
+  font-weight: var(--font-weight-medium);
+  align-self: flex-start;
+}
+
+.housekeeping-widget__unpaid svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+@media (max-width: 639px) {
+  .dashboard {
+    padding-left: var(--space-3);
+    padding-right: var(--space-3);
+    /* KOPF WIE JEDER MODULKOPF (R24, Critique G0 P2-5): 8px bis zur
+     * Werkzeugzeile wie das Polster der Titelzeile, nicht 16 + 4. */
+    padding-top: var(--space-2);
+  }
+
+  /* EIN RHYTHMUS: zwischen Blatt und Raster derselbe Abstand wie zwischen
+   * zwei Kacheln (16, DW-P2-10) - vorher 12 gegen 16. */
+  .dashboard-shell {
+    gap: var(--space-4);
+    /* Bewusst ohne eigene Bottom-Reserve: die FAB-Clearance traegt bereits
+     * .dashboard (116px). Beide zusammen ergaben ~200px toten Raum vor der
+     * Bottom-Bar (Audit A1-16). */
+  }
+
+  /* MOBIL GEHOERT DER PLATZ DEM INHALT (DW-P2-10). Vom Fensterrand bis zum
+   * Heute-Blatt standen 157px: 16 Seite + 8 Kopfband + 12 + 93 Kopf + 12 +
+   * 16. Das Kopfband und der Kopf polstern oben nicht mehr doppelt (die Seite
+   * hat ihre 16 schon - das Datum steht damit wie der Titel jedes Moduls)
+   * und unten gar nicht: den Abstand zum Blatt traegt allein die Luecke des
+   * Kopfbands. Gemessen 157 -> 129px; das Blatt selbst ist unveraendert. */
+  .dashboard-masthead {
+    padding-top: 0;
+  }
+
+  .dashboard-overview {
+    margin-left: calc(var(--space-3) * -1);
+    margin-right: calc(var(--space-3) * -1);
+    border-left: 0;
+    border-right: 0;
+    gap: var(--space-3);
+    padding: 0 var(--space-3);
+  }
+
+  /* DER KACHELKOPF MOBIL: 44 statt 52px, und die erste Zeile steht 4px
+   * darunter (vorher 12) - Kopf und Polster bis zum Inhalt 48 statt 64px
+   * (DW-P2-10, H6). Sechs Kacheln im Seed geben so 96px an den Inhalt zurueck.
+   * Siegel, Titel und "Alle" bleiben, wie sie sind; nur die Luft schrumpft. */
+  .widget__header {
+    padding: var(--space-2) var(--space-4) var(--space-1);
+  }
+
+  .dashboard .widget > .widget__body--rows {
+    padding-block-start: var(--space-1);
+  }
+
+  .dashboard .widget > .widget__body:not(.widget__body--rows),
+  .family-widget {
+    padding-block-start: var(--space-2);
+  }
+
+  .dashboard-overview__header {
+    column-gap: var(--space-2);
+  }
+
+  .dashboard-overview__tools {
+    align-items: stretch;
+  }
+
+  /* DER ERSTE INHALT BEI Y <= 120 (R24, Critique G0 P2-5; R23 S-P3-5). Vom
+   * Gruss zum Blatt standen 16 (Luecke des Kopfbands) + 12 (dieses Polster)
+   * = 28px, dazu 20 ueber der Werkzeugzeile: das Blatt begann bei 390x844 auf
+   * y141 - 30 % Chrome gegen 17 % in den Listenmodulen. Den Abstand zum Blatt
+   * traegt jetzt allein die Luecke des Kopfbands (16): erster Inhalt y117. */
+  .today-cockpit {
+    gap: var(--space-2);
+    padding: 0;
+  }
+
+  .today-cockpit__header {
+    align-items: start;
+    gap: var(--space-2);
+  }
+
+  /* DER KOPF STEHT MOBIL IN DER KARTE (Entwurf „Heute wichtig", 2026-10-26;
+   * loest R23 G1 P2 ab, Ulas' Wahl). Bis hierher stand das Blatt mobil ohne
+   * sichtbare Ueberschrift. Der Entwurf setzt sie kompakt in die Karte: kleines
+   * Siegel, Titel, die Summe rechtsbuendig in Footnote - der Gruss sagt
+   * „Guten Tag", die Kopfzeile sagt, was der Tag ist. */
+  .today-cockpit__grid > .today-cockpit__header {
+    gap: var(--space-2h);
+    padding: var(--space-4) var(--space-4) var(--space-3);
+  }
+
+  .today-cockpit__seal {
+    width: calc(var(--space-6) + var(--space-0h));
+    height: calc(var(--space-6) + var(--space-0h));
+  }
+
+  /* DIE SUMME BRICHT UNTER DEN TITEL, WENN SIE NICHT DANEBEN PASST (#2297).
+   * Sie stand `nowrap` in einer Zeile, die nicht umbrechen durfte: auf Deutsch
+   * („noch 2 Termine · 1 Aufgabe ueberfaellig") reichten dafuer 375px nicht,
+   * der Titel brach zweizeilig um, und der Kopf war breiter als die Karte.
+   * Passt sie, steht sie wie im Entwurf rechts neben dem Titel; sonst rutscht
+   * sie rechtsbuendig in die Zeile darunter. */
+  .today-cockpit__summary {
+    margin-inline-start: auto;
+    font-size: var(--type-caption);
+    text-align: end;
+  }
+
+  .today-timeline--mini {
+    --tl-pad-inline: var(--space-4);
+  }
+
+  .today-cockpit__foot {
+    padding-inline: var(--space-4);
+  }
+
+  /* Dieselbe Kante wie die Zeilen, die mobil mit 12px Polster stehen. */
+  .today-cockpit__more--row,
+  .today-cockpit__also--row {
+    padding-inline: var(--space-3);
+  }
+
+  /* Die Inset-Grouped-Liste bleibt auch mobil einspaltig (Apple-Muster:
+   * Zeilen, kein Kachelraster).
+   *
+   * SIE WIRD HIER NICHT KLEINER. Bis hierher schrumpften mobil Polster UND
+   * Titelgroesse (17px → 15px) - ausgerechnet auf dem Geraet, das PRODUCT.md als
+   * die Hauptszene fuehrt („eine Hand am Telefon"), war das Tagesprogramm die
+   * kleinste Fassung seiner selbst, waehrend darunter fuenf Karten in voller
+   * Groesse standen. Nur der Seitenrand geht zurueck, weil der Bildschirm ihn
+   * braucht; die Zeile behaelt ihre Hoehe und ihre Stimme. */
+  .today-cockpit-card {
+    padding: var(--space-3);
+    gap: var(--space-3);
+  }
+
+  /* EINE ZEILE TITEL NEBEN DEM LABEL (R14, A7 P2-2). Neben „Ueberfaellig"
+   * brach der Titel in zwei Zeilen um, die Zeile wuchs von 64 auf 87px. Der
+   * Titel kuerzt sich jetzt wie in den Erinnerungen-Widgets; ganz lesen ihn
+   * der Screenreader und die Aufgabe hinter dem Tipp. */
+  .today-cockpit-card__value {
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+  }
+}
+
+}

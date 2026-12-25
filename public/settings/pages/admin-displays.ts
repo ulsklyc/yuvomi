@@ -17,7 +17,7 @@ import { nightHourOptions } from '/settings/night-hour-options.ts';
 import { dateTimeText } from '/utils/date-format.ts';
 import { esc } from '/utils/html.ts';
 import { confirmModal, refocusAfterRender, reportFieldErrors, constraintErrors } from '/components/modal.js';
-import { hintFoldHtml, settingRowHtml, settingSwitchRowHtml } from '/settings/components.ts';
+import { createRetryState, hintFoldHtml, settingRowHtml, settingSwitchRowHtml } from '/settings/components.ts';
 import { DISPLAY_DEVICE_DEFAULTS, DISPLAY_IDLE_STEPS, normalizeDisplayDeviceSettings } from '/shared/display-device-settings.ts';
 import { errorSentence, isAlreadyDeleted, isGone, loadErrorSentence } from '/utils/friendly-error.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
@@ -316,13 +316,54 @@ function renderAreasHint(container: HTMLElement, modules: string[] | null | unde
   hint.hidden = !text;
 }
 
-async function reload(container: HTMLElement) {
+/**
+ * Jedes Laden bekommt eine Nummer, `drawn` ist die juengste, die schon
+ * gezeichnet hat. Ein aelteres zeichnet danach nichts mehr, weder seine Liste noch
+ * seinen Fehler: sonst nimmt ein spaeter neuer Versuch das eben angelegte Tablett
+ * samt Kopplungscode wieder weg. Verglichen wird mit dem GEZEICHNETEN Stand, nicht
+ * mit dem zuletzt begonnenen Laden: scheitert dieses, gilt das aeltere weiter.
+ * Gezaehlt wird je Container: ein Laden der schon verlassenen Seite darf der neu
+ * geoeffneten ihre Antwort nicht nehmen.
+ */
+const loads = new WeakMap<HTMLElement, { last: number; drawn: number }>();
+
+function loadsOf(container: HTMLElement) {
+  let state = loads.get(container);
+  if (!state) loads.set(container, state = { last: 0, drawn: 0 });
+  return state;
+}
+
+async function reload(container: HTMLElement, generation = ++loadsOf(container).last) {
   const res = await api.get('/displays');
   const displays: Display[] = res.data ?? [];
+  const state = loadsOf(container);
+  if (generation < state.drawn) return displays;
+  state.drawn = generation;
   renderAreasHint(container, res.area_modules);
   renderList(container, displays);
   window.lucide?.createIcons({ el: container });
   return displays;
+}
+
+/**
+ * Das erste Laden und jeder neue Versuch. Scheitert es, sagt die Liste warum und
+ * bietet den naechsten Versuch an: "noch kein Wandtablett" waere eine Auskunft,
+ * die niemand hat (#3431).
+ */
+async function load(container: HTMLElement): Promise<void> {
+  const generation = ++loadsOf(container).last;
+  try {
+    await reload(container, generation);
+  } catch (err) {
+    if (generation < loadsOf(container).drawn) return;
+    // Die Liste ist ein <ul>, der Kasten steht deshalb in einem Eintrag.
+    const item = document.createElement('li');
+    item.append(createRetryState({
+      message: loadErrorSentence(err) ?? t('common.errorGeneric'),
+      onRetry: () => load(container),
+    }));
+    container.querySelector('#display-list')?.replaceChildren(item);
+  }
 }
 
 /**
@@ -542,11 +583,7 @@ function bindEvents(container: HTMLElement) {
 
 export async function render(container: HTMLElement) {
   renderPage(container);
-  try {
-    await reload(container);
-  } catch {
-    renderList(container, []);
-  }
+  await load(container);
   bindEvents(container);
   window.lucide?.createIcons({ el: container });
 }

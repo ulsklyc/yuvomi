@@ -1,0 +1,174 @@
+/* Part of layout.css, which lists the parts in cascade order. */
+@layer legacy {
+/* ================================================================
+   DER AUSWAHLKREIS - Mehrfachauswahl in einer Liste (Aufgaben seit R7,
+   Kontakte und Dokumente seit R8 H14). Ein Knopf mit `aria-pressed` und
+   einem Namen mit Objekt ("<Titel> auswaehlen"); er ERSETZT Statuskreis und
+   Zeilen-Picker, die Leiste dazu ist die Bulk-Pille (utils/bulk-pill.ts).
+   20px-Ring in der Tertiaerfarbe, gewaehlt UMRANDET im App-Akzent mit Haken
+   (seit R23 D7 ungefuellt - gefuellt ist "erledigt"; und NICHT im Modulton:
+   bei den Aufgaben ist der Gruen), Trefflaeche --target-base. Er steht in der Shell,
+   weil Modul-CSS nur auf seiner Route laedt - vorher trugen documents.css und
+   contacts.css je eine gleichlautende Kopie. Wie er in einer Zeile sitzt
+   (Ausgleich, disabled), bleibt Sache des Moduls.
+   ================================================================ */
+/* ================================================================
+   DAS ZIEHBILD UND SEIN PLATZ (Critique R23, N3) - fuer jede sortierbare
+   Liste (utils/sortable.ts). Bis R23 stand die Zeile zweimal da: der Platz an
+   der Zielstelle als 40-%-Abbild (je Modul eine Kopie dieser Regel) und das
+   mitgefuehrte Abbild in SortableJS' 80 % - zwei halbe Zeilen, keine ganze.
+   Jetzt: der Platz ist ein LEERER Schlitz in der Hoehe der Zeile (getoent,
+   gestrichelt im Modulton, Inhalt unsichtbar), das Abbild ist die Zeile
+   selbst, deckend und gehoben (die Module geben ihm Schatten und Flaeche).
+   Die 0.8, die SortableJS als Inline-Stil an den Klon schreibt, nimmt
+   utils/sortable.ts zurueck (`liftDragImage`) - ein `!important` hier haette
+   die Sperrklinke gerissen, und eine Option dafuer hat SortableJS nicht.
+   ================================================================ */
+.sortable-ghost {
+  opacity: 1;
+  background-color: color-mix(in srgb, var(--module-accent, var(--color-accent)) var(--tint-state), transparent);
+  outline: var(--space-px) dashed var(--module-accent, var(--color-accent));
+  outline-offset: calc(var(--space-px) * -1);
+  border-radius: var(--radius-md);
+  box-shadow: none;
+}
+
+.sortable-ghost > * {
+  visibility: hidden;
+}
+
+.select-circle {
+  width: var(--target-base);
+  height: var(--target-base);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-full);
+  background: none;
+  color: var(--color-ink-on-vivid);
+  cursor: pointer;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+.select-circle::after {
+  content: '';
+  width: var(--space-5);
+  height: var(--space-5);
+  border-radius: var(--radius-full);
+  border: 2px solid var(--color-text-tertiary);
+  box-sizing: border-box;
+  transition: border-color var(--transition-fast), background-color var(--transition-fast);
+}
+
+.select-circle:hover::after {
+  border-color: var(--color-accent);
+}
+
+.select-circle:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: calc(var(--focus-ring-offset) * -1);
+}
+
+.select-circle--on::after {
+  /* UMRANDET, NICHT GEFUELLT (R23, D7): ein gefuellter Kreis mit Haken ist
+   * das Zeichen fuer "erledigt" (`.check-ring--done`). Gewaehlt heisst: Ring
+   * und Haken im App-Akzent, die Flaeche bleibt leer. */
+  border-color: var(--color-accent);
+  background-color: transparent;
+}
+
+.select-circle--on {
+  color: var(--color-accent);
+}
+
+.select-circle__check {
+  position: absolute;
+  z-index: 1;
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  display: none;
+}
+
+.select-circle--on .select-circle__check {
+  display: block;
+}
+
+/* ERKLAERUNG: KERN VORN, DER REST AUFKLAPPBAR (R22, D13; utils/hint-fold.ts
+ * hintFoldHtml). Der Ausloeser ist ein Textknopf in Akzenttinte auf der
+ * Hinweisstufe, der Pfeil zeigt die Richtung (natives `<details>`, Marker
+ * aus). Die Trefferflaeche haelt die Zielgroesse ihrer Geraetewelt
+ * (--target-base liefert 40 am Zeiger, 48 am Finger), ohne die Zeile
+ * optisch aufzublaehen. */
+.settings-hint-fold {
+  margin-block-end: var(--space-3);
+}
+
+.settings-hint-fold__summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-block-size: var(--target-base);
+  color: var(--color-accent);
+  font-size: var(--type-caption);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+  list-style: none;
+}
+
+.settings-hint-fold__summary::-webkit-details-marker {
+  display: none;
+}
+
+.settings-hint-fold__summary:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+  border-radius: var(--radius-sm);
+}
+
+.settings-hint-fold__icon {
+  width: var(--icon-md);
+  height: var(--icon-md);
+  flex: 0 0 auto;
+  transition: transform var(--transition-fast);
+}
+
+.settings-hint-fold__more[open] .settings-hint-fold__icon {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-hint-fold__icon {
+    transition: none;
+  }
+}
+
+.settings-hint-fold__body {
+  display: grid;
+  gap: var(--space-2);
+}
+
+/* A bar a child can count (#1359, utils/reward-tiles.ts): one tile per point, rows
+ * of ten. Filled and open tiles differ in shape (solid / outline), not only in
+ * colour, and the grid fills from the reading start, so right-to-left mirrors. */
+.reward-tiles {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: var(--space-1);
+  max-width: 20rem;
+}
+.reward-tiles__tile {
+  height: var(--reward-tile-size, var(--space-3));
+  border: 1px solid var(--color-text-tertiary);
+  border-radius: var(--radius-2xs);
+}
+.reward-tiles__tile--filled {
+  border-color: var(--reward-tile-fill, var(--color-accent));
+  background: var(--reward-tile-fill, var(--color-accent));
+}
+@media (forced-colors: active) {
+  .reward-tiles__tile--filled { background: CanvasText; }
+}
+}

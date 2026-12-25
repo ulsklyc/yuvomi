@@ -71,7 +71,7 @@ export async function loadData() {
  * gescheiterte Schreibvorgang hier `err.message` - den englischen Text des
  * Servers ("Visit not found.") oder den des Browsers. Jetzt nennt der Server
  * den Fall (`reason`, server/routes/housekeeping/), und
- * utils/friendly-error.js haelt den Satz dazu; alles andere bekommt den
+ * utils/friendly-error.ts haelt den Satz dazu; alles andere bekommt den
  * allgemeinen Satz.
  *
  * Ist das Ziel inzwischen weg (eine andere Person hat den Einsatz oder die

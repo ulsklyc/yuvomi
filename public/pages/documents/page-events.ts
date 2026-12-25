@@ -2,7 +2,7 @@
  * Part of the documents page; the entry and the order of the layers: documents/index.ts.
  */
 
-import { wireScrollFade } from '/utils/ux.js';
+import { wireScrollFade } from '/utils/scroll-fade.ts';
 import { wirePageSearch } from '/utils/page-search.ts';
 import { findPageFab } from '/utils/fab.ts';
 import { wireTablist } from '/utils/tablist.ts';

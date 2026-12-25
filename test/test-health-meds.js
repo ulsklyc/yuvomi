@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { litDocument, markupOf, mountedMarkup, nodesMarkup } from './lit-markup.js';
 import test from 'node:test';
-import { parseHtml, select } from './fake-dom.js';
+import { FakeElement, parseHtml, select } from './fake-dom.js';
 import { sheet, px, PHONE, DESKTOP } from './css-cascade.js';
 
 const {
@@ -897,4 +897,250 @@ test('randomIdempotencyKey: 32 Hex-Zeichen, ohne randomUUID (plain HTTP im Heimn
   const a = randomIdempotencyKey();
   assert.match(a, /^[0-9a-f]{32}$/);
   assert.notEqual(a, randomIdempotencyKey());
+});
+
+// --------------------------------------------------------
+// Einnahmeprotokoll zurueckblaettern (#2879)
+// --------------------------------------------------------
+
+test('#2879: aufgeklappt laedt das Protokoll Seite fuer Seite und nennt verpasste Dosen', async () => {
+  const { loadOlder, carryHistory, rereadHistory } = await import('../public/pages/health/views/meds-history.ts');
+  const refreshHistory = () => { carryHistory(); return rereadHistory(() => {}); };
+  const { emptyHistory, findMedLog, meds } = await import('../public/pages/health/views/meds-model.ts');
+  const row = (/** @type {number} */ id, /** @type {string} */ day, extra = {}) => ({
+    id, medication_id: 3, schedule_id: 1, scheduled_at: `${day}T08:00`, status: 'pending', taken_at: null, missed: true, ...extra,
+  });
+  /** @type {Record<string, string>[]} */
+  const asked = [];
+  const pages = {
+    first: { data: [row(9, '2026-01-09', { missed: false }), row(8, '2026-01-08')], next_cursor: '2026-01-08T08:00_8' },
+    older: { data: [row(2, '2025-11-02')], next_cursor: null },
+  };
+  const stubs = /** @type {any} */ (globalThis);
+  stubs.__apiStub = {
+    get: async (/** @type {string} */ path) => {
+      const query = new URL(path, 'http://x').searchParams;
+      asked.push(Object.fromEntries(query));
+      return query.get('before') ? pages.older : pages.first;
+    },
+  };
+  healthHelpers.setViewStateForTest('meds', {
+    meId: 1, personId: 1, list: [{ id: 3, name: 'Ibuprofen', active: 1 }], logsByMed: { 3: [] }, history: emptyHistory(1),
+  });
+  const tree = () => parseHtml(markupOf(healthHelpers.medLogHistoryMarkup()));
+  try {
+    // Auch ohne Eintrag im geladenen Fenster steht der Aufklapper da: aeltere sind sonst unerreichbar.
+    assert.equal(select(tree(), 'details.health-medlog').length, 1);
+
+    meds.history.open = true;
+    await loadOlder(() => {});
+    assert.equal(select(tree(), '[data-medlog-older]').length, 1);
+    assert.equal(select(tree(), '.health-medlog__row.is-missed').length, 1, 'die Zeile von heute ist nicht verpasst');
+    assert.match(markupOf(healthHelpers.medLogHistoryMarkup()), /health\.meds\.status\.missed/);
+
+    await loadOlder(() => {});
+    assert.equal(asked[1].before, '2026-01-08T08:00_8');
+    assert.equal(asked[1].user_id, '1');
+    assert.deepEqual(select(tree(), 'button[data-medlog-edit]').map((b) => b.getAttribute('data-medlog-edit')), ['9', '8', '2']);
+    assert.equal(select(tree(), '[data-medlog-older]').length, 0, 'am Ende kein Knopf mehr');
+    assert.equal(findMedLog(2)?.medName, 'Ibuprofen', 'auch ein alter Eintrag laesst sich korrigieren');
+
+    // Nach einer Korrektur bleibt die Tiefe stehen.
+    await refreshHistory();
+    assert.equal(meds.history.rows.length, 3);
+    // Scheitert das Nachlesen, faellt der alte Stand weg (Rechte koennen entzogen sein).
+    stubs.__apiStub.get = async () => { throw new Error('offline'); };
+    await refreshHistory();
+    assert.deepEqual([meds.history.rows.length, meds.history.loaded, meds.history.error], [0, false, true]);
+
+    // Eine andere Person faengt vorn an.
+    healthHelpers.setViewStateForTest('meds', { personId: 2 });
+    await refreshHistory();
+    assert.deepEqual([meds.history.personId, meds.history.rows.length, meds.history.error], [2, 0, false]);
+  } finally {
+    delete stubs.__apiStub;
+    healthHelpers.setViewStateForTest('meds', { meId: null, personId: null, list: [], logsByMed: {}, history: emptyHistory(null) });
+  }
+});
+
+test('#2879: ein zweites Nachladen waehrend des ersten und ein verschobener Eintrag lassen das Protokoll ganz', async () => {
+  const { loadOlder, carryHistory, rereadHistory } = await import('../public/pages/health/views/meds-history.ts');
+  const refreshHistory = () => { carryHistory(); return rereadHistory(() => {}); };
+  const { emptyHistory, meds } = await import('../public/pages/health/views/meds-model.ts');
+  const rows = Array.from({ length: 50 }, (_, i) => ({ id: 50 - i, medication_id: 3 }));
+  const stubs = /** @type {any} */ (globalThis);
+  stubs.__apiStub = {
+    get: async (/** @type {string} */ path) => {
+      const query = new URL(path, 'http://x').searchParams;
+      const from = Number(query.get('before') ?? 0);
+      const to = from + Number(query.get('limit'));
+      return { data: rows.slice(from, to), next_cursor: to < rows.length ? String(to) : null };
+    },
+  };
+  healthHelpers.setViewStateForTest('meds', { meId: 1, personId: 1, list: [], logsByMed: {}, history: emptyHistory(1) });
+  try {
+    meds.history.open = true;
+    await loadOlder(() => {});
+    await loadOlder(() => {});
+    assert.equal(meds.history.rows.length, 40);
+
+    // Zwei Dosen kurz hintereinander: beide Nachlader ueberlappen.
+    await Promise.all([refreshHistory(), refreshHistory()]);
+    assert.deepEqual([meds.history.rows.length, meds.history.loaded], [40, true], 'so weit zurueck wie vorher');
+
+    // Ein anderswo nach hinten korrigierter Eintrag kommt auf der naechsten Seite noch einmal.
+    stubs.__apiStub.get = async () => ({ data: [{ id: 50, medication_id: 3 }, { id: 2, medication_id: 3 }], next_cursor: null });
+    await loadOlder(() => {});
+    assert.equal(meds.history.rows.filter((l) => l.id === 50).length, 1, 'jeder Eintrag steht nur einmal da');
+    assert.equal(meds.history.rows.length, 41);
+  } finally {
+    delete stubs.__apiStub;
+    healthHelpers.setViewStateForTest('meds', { meId: null, personId: null, list: [], logsByMed: {}, history: emptyHistory(null) });
+  }
+});
+
+/**
+ * The medication area with 45 log entries on the server, drawn by the real page.
+ * @param {'write' | 'read'} access
+ * @param {(x: { page: any, asked: () => string[], hold: { on: boolean, open: (() => void)[] }, details: () => any, toggle: (open: boolean) => Promise<void>, older: () => Promise<void>, rows: any[] }) => Promise<void>} fn
+ */
+async function withLogPage(access, fn) {
+  const { withHealth, settle } = await import('./health-harness.js');
+  const rows = Array.from({ length: 45 }, (_, i) => ({
+    id: 100 - i, medication_id: 3, schedule_id: 1, status: 'pending', taken_at: null, missed: true,
+    scheduled_at: `2025-${String(12 - Math.floor(i / 28)).padStart(2, '0')}-${String(28 - (i % 28)).padStart(2, '0')}T08:00`,
+  }));
+  const hold = { on: false, open: /** @type {(() => void)[]} */ ([]) };
+  const { installGlobals } = await import('./overview-harness/stage.js');
+  // popover-menu.ts asks every toggle event whether its target is an HTMLElement.
+  const restore = installGlobals({ HTMLElement: FakeElement });
+  await withHealth({
+    route: '/health/meds', access,
+    answers: {
+      '/health/medications': { data: [{ id: 3, user_id: 1, name: 'Ibuprofen', active: 1, schedules: [], logs: [] }] },
+      '/health/logs': async (/** @type {string} */ path) => {
+        if (hold.on) await new Promise((resolve) => { hold.open.push(() => resolve(undefined)); });
+        const query = new URL(path, 'http://x').searchParams;
+        const from = Number(query.get('before') ?? 0);
+        const to = from + Number(query.get('limit'));
+        return { data: rows.slice(from, to), next_cursor: to < rows.length ? String(to) : null };
+      },
+    },
+  }, async (page) => {
+    await settle(40);
+    const details = () => /** @type {any} */ (page.container.querySelector('details.health-medlog'));
+    await fn({
+      page, hold, details, rows,
+      asked: () => page.asked.filter((/** @type {string} */ p) => p.startsWith('/health/logs')),
+      toggle: async (open) => { const d = details(); d.open = open; d.dispatchEvent({ type: 'toggle' }); await settle(40); },
+      older: async () => { const b = details().querySelector('[data-medlog-older]'); b.focus(); b.click(); await settle(40); },
+    });
+  }).finally(restore);
+}
+
+test('#2879: a closed intake log asks nothing, neither on entry nor after a dose', async () => {
+  const { reloadMeds } = await import('../public/pages/health/views/meds.ts');
+  await withLogPage('write', async ({ asked, toggle, older, details }) => {
+    assert.equal(asked().length, 0, 'the entry is one request for all medications');
+    await toggle(true);
+    await older();
+    assert.equal(details().querySelectorAll('.health-medlog__row').length, 40);
+    await toggle(false);
+    const before = asked().length;
+    await reloadMeds();
+    assert.equal(asked().length, before, 'closed: read again when it is opened, not after every dose');
+    await toggle(true);
+    assert.equal(asked().length, before + 1);
+    assert.equal(details().querySelectorAll('.health-medlog__row').length, 20);
+  });
+  await withLogPage('write', async ({ asked, details }) => {
+    assert.equal(asked().length, 0, 'coming back to the page starts with a closed log');
+    assert.ok(!details().open);
+  });
+});
+
+test('#2879: an open intake log is re-read behind the page, not before it', async () => {
+  const { settle } = await import('./health-harness.js');
+  const { reloadMeds } = await import('../public/pages/health/views/meds.ts');
+  await withLogPage('write', async ({ toggle, older, details, hold, rows }) => {
+    await toggle(true);
+    await older();
+    rows[0].status = 'taken';
+    rows[0].missed = false;
+    hold.on = true;
+    let drawn = false;
+    const reload = reloadMeds().then(() => { drawn = true; });
+    await settle(40);
+    assert.equal(drawn, true, 'the dose is on the page before the log has answered');
+    assert.equal(details().querySelectorAll('.health-medlog__row').length, 40, 'the entries stay in place meanwhile');
+    hold.on = false;
+    details().querySelectorAll('[data-medlog-edit]')[5].focus();
+    hold.open.splice(0).forEach((open) => open());
+    await reload;
+    await settle(40);
+    assert.equal(details().querySelectorAll('.health-medlog__row').length, 40);
+    assert.equal(details().querySelectorAll('.is-missed').length, 39, 'the new state of the first entry');
+    assert.equal(details().ownerDocument.activeElement?.getAttribute('data-medlog-edit'), '95', 'the focus stays on its entry');
+  });
+});
+
+test('#2879: the focus on "Show older entries" stays there while the log catches up', async () => {
+  const { settle } = await import('./health-harness.js');
+  const { reloadMeds } = await import('../public/pages/health/views/meds.ts');
+  await withLogPage('write', async ({ page, toggle, details, hold, asked }) => {
+    await toggle(true);
+    hold.on = true;
+    await reloadMeds();
+    const before = asked().length;
+    // The browser fires `toggle` for the fresh open disclosure as well.
+    details().dispatchEvent({ type: 'toggle' });
+    details().querySelector('[data-medlog-older]').focus();
+    hold.on = false;
+    hold.open.splice(0).forEach((open) => open());
+    await settle(40);
+    assert.equal(asked().length, before, 'no second request');
+    const active = page.doc.activeElement;
+    assert.ok(active?.hasAttribute('data-medlog-older'), 'not up to the heading');
+    assert.equal(active.getAttribute('aria-disabled'), null);
+  });
+});
+
+test('#2879: the focus on the heading stays there while the log catches up, open or closed meanwhile', async () => {
+  const { settle } = await import('./health-harness.js');
+  const { reloadMeds } = await import('../public/pages/health/views/meds.ts');
+  for (const close of [false, true]) {
+    await withLogPage('write', async ({ page, toggle, details, hold }) => {
+      await toggle(true);
+      hold.on = true;
+      await reloadMeds();
+      details().querySelector('summary').focus();
+      if (close) await toggle(false);
+      hold.on = false;
+      hold.open.splice(0).forEach((open) => open());
+      await settle(40);
+      assert.ok(page.doc.activeElement === details().querySelector('summary'), close ? 'closed' : 'open');
+    });
+  }
+});
+
+test('#2879: paging keeps the focus at the end of the list, then on the first new entry', async () => {
+  const { settle } = await import('./health-harness.js');
+  for (const access of /** @type {const} */ (['write', 'read'])) {
+    await withLogPage(access, async ({ page, toggle, details, hold }) => {
+      await toggle(true);
+      hold.on = true;
+      const button = details().querySelector('[data-medlog-older]');
+      button.focus();
+      button.click();
+      await settle(40);
+      const waiting = page.doc.activeElement;
+      assert.ok(waiting?.hasAttribute('data-medlog-older'), `${access}: not up to the heading and back down`);
+      assert.equal(waiting.getAttribute('aria-disabled'), 'true');
+      hold.on = false;
+      hold.open.splice(0).forEach((open) => open());
+      await settle(40);
+      const first = details().querySelectorAll('.health-medlog__row')[20];
+      assert.ok(first === page.doc.activeElement || first.contains(page.doc.activeElement), `${access}: the first new entry`);
+    });
+  }
 });

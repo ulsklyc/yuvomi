@@ -23,7 +23,7 @@
  * case about what a member may READ belongs to the server tests.
  *
  * THE SOFT WAY (`update`) does what the router does inside one module
- * (public/utils/router-navigate.js): write the history entry, await update(),
+ * (public/utils/router-navigate.ts): write the history entry, await update(),
  * and if it took the change, set the scroll port: to the top, or on the way back
  * to where the entry was left.
  *
@@ -49,15 +49,16 @@ export const NARROW = { ...DESKTOP, width: 900 };
  */
 export async function openSettingsPage(harness, { device = 'desktop', locale = 'de' } = {}) {
   // The frame's layout (split threshold, sticky head) needs the app's sheets and
-  // the page's own, which the router adds per route (router.js, `/styles/<module>.css`):
+  // the page's own, which the router adds per route (shell/router/page-style.ts, `/styles/<module>.css`):
   // without settings.css the sidebar never hides and a phone draws the split.
   const styles = [...await appStylesheets(harness.baseUrl), '/styles/settings.css'];
-  const components = await openComponentPage(harness, { device, locale, styles });
+  const components = await openComponentPage(harness, { device, locale, styles, ownWindow: true });
   const { page } = components;
-  // Two pages stand side by side (desktop, phone), and a page behind another runs no
-  // animation frames: the frame's reveal and every waitForFunction (polling 'raf' by
-  // default) would stand still. Bringing the page to the front for each draw left it
-  // hidden now and then, and the suite hung (22 Dec 2026). So both count as in front.
+  // Two pages stand side by side (desktop, phone), and a tab behind another draws hardly
+  // any frames: a transition stood still for the three seconds a case waited (23 Dec 2026,
+  // measured on the CI runner). Bringing the page to the front for each draw left it
+  // hidden now and then, and the suite hung (22 Dec 2026). So each page has a window of
+  // its own, and both count as focused.
   await page.emulateFocusedPage(true);
   // Under everything a case puts over fetch (hold), so that no release() takes it away.
   await page.evaluate(() => {
@@ -229,7 +230,7 @@ async function appStylesheets(baseUrl) {
 }
 
 /** What a custom property of the app resolves to where it is used, e.g. '--color-accent' as a colour. */
-/** @param {Awaited<ReturnType<typeof openSettingsPage>>} frame @param {'color' | 'fontSize' | 'width'} property @param {string} token */
+/** @param {Awaited<ReturnType<typeof openSettingsPage>>} frame @param {'color' | 'fontSize' | 'width' | 'backgroundColor' | 'transitionDuration'} property @param {string} token */
 export function tokenValue(frame, property, token) {
   return frame.page.evaluate((prop, name) => {
     const probe = document.createElement('span');

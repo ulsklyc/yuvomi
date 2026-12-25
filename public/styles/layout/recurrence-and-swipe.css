@@ -1,0 +1,477 @@
+/* Part of layout.css, which lists the parts in cascade order. */
+@layer legacy {
+/* --------------------------------------------------------
+ * RRULE-Felder (Wiederholungs-Formular, shared Tasks + Kalender)
+ * -------------------------------------------------------- */
+
+.rrule-fields {
+  margin-top: var(--space-4);
+  border-top: 1px solid var(--color-border-subtle);
+  padding-top: var(--space-4);
+}
+
+.rrule-details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  padding: var(--space-3);
+  background: var(--color-surface-2);
+  border-radius: var(--radius-sm);
+}
+
+.rrule-row {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.rrule-interval-wrap {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.rrule-interval-unit {
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+.rrule-until-field {
+  flex: 1;
+  min-width: 220px;
+}
+
+.rrule-day-grid {
+  display: flex;
+  gap: var(--space-1);
+  flex-wrap: wrap;
+  margin-top: var(--space-1);
+}
+
+/* Ankerschalter „ab Erledigung" (#658). Sitzt unter dem Takt, weil er ihn
+ * verankert und nicht selbst einer ist: erst „jede Woche", dann „ab wann". */
+/* "Am letzten Tag des Monats" (#960) steht dort, wo bei WEEKLY die Wochentage
+ * stehen: beide beantworten dieselbe Frage - WANN im Takt -, und beide gibt es
+ * nur bei ihrer Frequenz. Kein Trennstrich wie beim Anker darunter, der eine
+ * andere Frage stellt (woran haengt der Takt). */
+.rrule-monthday {
+  margin-top: var(--space-3);
+}
+
+.rrule-anchor {
+  border-top: 1px solid var(--color-border-subtle);
+  padding-top: var(--space-3);
+}
+
+.rrule-anchor__hint {
+  margin: var(--space-1) 0 0;
+  font-size: var(--type-caption);
+  color: var(--color-text-secondary);
+}
+
+/* Gegenstueck zur Progressive Disclosure oben: solange keine Frequenz gewaehlt
+ * ist, sagt die Liste nichts darueber, dass der Takt danach frei einstellbar
+ * ist - sie liest sich wie vier feste Werte (#862). Der Hinweis steht genau in
+ * dem Zustand, in dem der Irrtum moeglich ist, und verschwindet mit ihm. */
+.rrule-hint {
+  margin: var(--space-1) 0 0;
+  font-size: var(--type-caption);
+  color: var(--color-text-secondary);
+}
+
+.rrule-day {
+  width: var(--target-md);
+  height: var(--target-md);
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--color-border);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+  position: relative;
+}
+
+.rrule-day::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+}
+
+.rrule-day:hover {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.rrule-day--active {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-ink-on-vivid);
+}
+
+.rrule-day--active:hover {
+  background: var(--color-accent-hover);
+  border-color: var(--color-accent-hover);
+}
+
+@media (max-width: 1023px) {
+  .rrule-day {
+    width: var(--target-base);
+    height: var(--target-base);
+  }
+  .rrule-day-grid {
+    gap: var(--space-0h);
+    justify-content: space-between;
+  }
+}
+
+/* ── Submit-Feedback Animationen ── */
+
+@keyframes btn-shake {
+  0%, 100% { transform: translateX(0); }
+  20%       { transform: translateX(-4px); }
+  40%       { transform: translateX(4px); }
+  60%       { transform: translateX(-4px); }
+  80%       { transform: translateX(4px); }
+}
+
+.btn--shaking {
+  animation: btn-shake var(--duration-xl) var(--ease-out);
+}
+
+/* DIE RUECKMELDE-ZUSTAENDE (Fehler, Erfolg, Laden) schlagen jede Variante
+ * des Knopfes, auch im Hover - ohne `!important` (#2150). Die Gegner sind
+ * `.btn--<variante>` (0,1,0), ihr `:hover` (0,2,0) und `.quick-add__btn:hover`
+ * (0,2,0) in shopping.css, das NACH layout.css laedt; Quellreihenfolge allein
+ * reicht also nicht. `button.<zustand>:is(:enabled, :disabled)` hebt ihn auf
+ * (0,2,1) und trifft trotzdem JEDEN Knopf, denn jeder ist eins von beiden.
+ * Ein eigenes `:hover` waere dieselbe Spezifitaet, stuende aber als neue
+ * ungeschuetzte Hover-Regel in der Sperrklinke von test-motion.js - und unter
+ * `(hover: hover)` verloere der Zustand auf Touch gegen das klebende Hover der
+ * Variante. Jeder Traeger ist ein <button> (btnError, btnSuccess, btnLoading,
+ * withBusy, _flashAddBtn in shopping.js). Wer einen Kontext-Selektor ab
+ * (0,2,1) auf Hintergrund oder Schrift eines Knopfes setzt, muss diese
+ * Zustaende mitdenken. */
+
+/* prefers-reduced-motion: kein Schütteln, nur Farb-Feedback */
+.btn--error-static {
+  pointer-events: none;
+}
+
+button.btn--error-static:is(:enabled, :disabled) {
+  background-color: var(--color-danger);
+  color: var(--color-ink-on-vivid);
+}
+
+.btn--success {
+  pointer-events: none;
+}
+
+button.btn--success:is(:enabled, :disabled) {
+  background-color: var(--color-success);
+  color: var(--color-ink-on-vivid);
+}
+
+/* Button loading state: hides text, shows spinner.
+ *
+ * `status-spin` ist DIE Statusdrehung jedes Spinners (Knopf, Anmeldung,
+ * Dokumentvorschau), im Tempo `--spin-period` (tokens.css, Critique R21 D12).
+ * Sie steht hier, weil layout.css global laedt - Modul-Blaetter teilen sie. */
+@keyframes status-spin {
+  to { transform: rotate(360deg); }
+}
+
+.btn--loading {
+  position: relative;
+  pointer-events: none;
+}
+
+button.btn--loading:is(:enabled, :disabled) {
+  color: transparent;
+}
+
+.btn--loading::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 14px;
+  height: 14px;
+  margin-top: -7px;
+  margin-left: -7px;
+  border: 2px solid var(--color-glass-hover);
+  border-top-color: var(--color-text-on-accent);
+  border-radius: var(--radius-full);
+  animation: status-spin var(--spin-period) linear infinite;
+}
+
+/* For non-primary buttons (secondary, ghost) */
+.btn--secondary.btn--loading::after,
+.btn--ghost.btn--loading::after {
+  border-color: var(--color-border);
+  border-top-color: var(--color-accent);
+}
+
+/* --------------------------------------------------------
+ * Swipe-Wrapper - Gemeinsame Basis (Aufgaben, Einkauf, Geburtstage)
+ * Modulsache bleibt allein, wie die KARTE in der Zeile sich verhält
+ * (.swipe-row .task-card, .swipe-row .shopping-item, .swipe-row
+ * .birthday-item); die Geste, die Reveal-Rollen und der Hinweis sind geteilt.
+ * Der JS-Teil liegt in utils/swipe-row.ts.
+ * -------------------------------------------------------- */
+/* Der Wischwrapper ist eine reine Buehne fuer die Geste: KEIN eigener Radius,
+ * KEIN eigener Abstand. Beides gehoert dem Traeger der Zeilenliste, der die
+ * Wischflaeche mit seinem `overflow: hidden` ohnehin beschneidet.
+ *
+ * Die Zusage stand vorher dreimal: die Geburtstage setzten sie zurueck, die
+ * Aufgaben trugen sie mit (Karte pro Zeile), und im Einkauf blieb sie
+ * unbemerkt stehen - gemessen 8px Luft ZWISCHEN Haarlinie und Zeile, in
+ * genau der Liste, die als Vorbild der Zeilenlisten-Regel gilt. Eine geteilte
+ * Regel ohne Guard ist eine wandernde Annahme; hier traegt sie die Basis. */
+.swipe-row {
+  position: relative;
+  overflow: hidden;
+  /* Verhindert ungewolltes Flackern auf iOS */
+  -webkit-backface-visibility: hidden;
+}
+
+/* Waehrend der Geste traegt die bewegte Zeile die Traegerflaeche: das
+ * Reveal-Panel liegt unter ihr und darf nur dort sichtbar werden, wo sie
+ * weggewischt ist. Solange jede Zeile eine eigene Kartenflaeche hatte, fiel
+ * das nicht auf - in dem Moment, in dem sie flach wird, laege der Zeilentext
+ * ueber dem aufgedeckten Panel. Geteilt statt je Modul: die drei Wischlisten
+ * hatten dafuer drei Regeln, die alle nur den Schatten setzten.
+ *
+ * NICHT `:first-child`: die Reveal-Panels stehen im Markup VOR der Karte, und
+ * absolut positioniert liegen sie ohnehin darunter. Der Selektor traf damit
+ * das fuehrende Panel (0,2,0 schlaegt .swipe-reveal--done mit 0,1,0) - das
+ * Panel verlor seine Aktionsfarbe, und die bewegte Karte blieb ohne Traeger.
+ * `:not(.swipe-reveal)` benennt, was gemeint war: alles, was kein Panel ist. */
+.swipe-row--swiping > :not(.swipe-reveal) {
+  background-color: var(--color-surface-work);
+  box-shadow: var(--shadow-lg);
+}
+
+/* DAS COMPOSITOR-VERSPRECHEN HAENGT AN DER GESTE, NICHT AN DER ZEILE.
+ *
+ * `will-change: transform` stand fest auf `.swipe-row .shopping-item` und
+ * `.swipe-row .task-card`: im Demo-Seed trugen es 26 Einkaufszeilen und 11
+ * Aufgabenkarten GLEICHZEITIG, im Ruhezustand, ohne dass ein Finger die Liste
+ * beruehrt haette - jede mit eigener Compositor-Ebene samt Speicher (gemessen
+ * 54 Ebenen / ~15,2 MB auf /tasks, Audit 2026-08-08, P2-1). Die Last waechst
+ * linear mit der Zeilenzahl, und eine echte Familienliste ist laenger als der
+ * Seed - auf genau den aelteren Telefonen, die laut PRODUCT.md die Hauptszene
+ * sind.
+ *
+ * `--armed` setzt swipe-row.js bei `touchstart`, also BEVOR die erste
+ * Bewegung kommt: das haelt den ersten Frame ruhig, ohne mehr als die eine
+ * beruehrte Zeile zu promoten. `--swiping` waere zu spaet (es entsteht erst,
+ * wenn die Richtung feststeht), eine Dauerregel zu frueh.
+ *
+ * Geteilt statt je Modul: die Geste ist geteilt, die Geburtstage hatten das
+ * Versprechen ueberhaupt nie und wischen dieselbe Bewegung.
+ *
+ * `:not(.swipe-reveal)` aus demselben Grund wie oben: bewegt wird die Karte,
+ * nicht das Panel - `:first-child` promotete das falsche Element. */
+.swipe-row--armed > :not(.swipe-reveal) {
+  will-change: transform;
+}
+
+/* Reveal-Panels hinter der Karte */
+.swipe-reveal {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-semibold);
+  /* Das Etikett steht mittig in seinem Streifen und darf dort umbrechen: ein
+   * laengeres Wort einer anderen Sprache waechst in die Hoehe, nicht ueber die
+   * aufgedeckte Kante hinaus. */
+  text-align: center;
+  line-height: var(--line-height-tight);
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  hyphenate-limit-chars: 6 4 4;
+  -webkit-hyphenate-limit-before: 4;
+  -webkit-hyphenate-limit-after: 4;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 0;
+  transition: opacity var(--duration-2xs) linear;
+}
+
+/* ICON UND ETIKETT STEHEN IM AUFGEDECKTEN STREIFEN, NICHT IN DER PANELMITTE
+ * (R18). Das Panel ist die halbe Zeile breit und zentrierte seinen Inhalt:
+ * bei 390px lag die Mitte 97px von der Kante, ausgeloest wird aber nach 80px
+ * (--swipe-threshold). An der Schwelle - dem Moment, in dem die Geste ihre
+ * Folge zeigen muss - stand "Abh" und ein halber Haken (gemessen bei 86px).
+ *
+ * Die Flaeche bleibt, wie sie ist (die Karte federt gedaempft ueber die
+ * Schwelle hinaus und braucht Farbe darunter); nur der INHALTSKASTEN wird auf
+ * den Streifen an der aufgedeckten Kante gestaucht, per Polster auf der
+ * anderen Seite. Prozent im Polster rechnet gegen die Zeile, das Panel ist
+ * ihre Haelfte: 50 % minus Schwelle ist, was vom Panel verdeckt bleibt.
+ * Logische Seiten, wie die Kanten weiter unten - in RTL liegt der Streifen
+ * von selbst am anderen Ende. */
+.swipe-reveal > * {
+  max-inline-size: calc(100% - 2 * var(--space-1));
+}
+
+.swipe-reveal--leading {
+  padding-inline-end: calc(50% - var(--swipe-threshold));
+}
+
+.swipe-reveal--trailing {
+  padding-inline-start: calc(50% - var(--swipe-threshold));
+}
+
+/* --------------------------------------------------------
+ * Swipe Affordance Hint
+ * Einmalig per JS: .swipe-row--hint auf das erste Element.
+ * Gibt nach Seitenladezeit einen kurzen Nudge-Hinweis.
+ * -------------------------------------------------------- */
+/* Der Nudge zeigt in die Richtung, in die gewischt werden kann - und die ist
+ * in RTL die andere. Ein Vorzeichen statt einer zweiten Keyframe-Liste: die
+ * Bewegung ist dieselbe, nur ihre Achse folgt der Schreibrichtung. */
+@keyframes swipe-nudge {
+  0%   { transform: translateX(0); }
+  20%  { transform: translateX(calc(-18px * var(--swipe-nudge-dir, 1))); }
+  45%  { transform: translateX(0); }
+  60%  { transform: translateX(calc(-9px * var(--swipe-nudge-dir, 1))); }
+  80%  { transform: translateX(0); }
+  100% { transform: translateX(0); }
+}
+
+.swipe-row--hint > :first-child {
+  animation: swipe-nudge var(--hint-nudge) var(--ease-out) var(--hint-delay) both;
+}
+
+[dir='rtl'] .swipe-row--hint > :first-child {
+  --swipe-nudge-dir: -1;
+}
+
+/* Swipe-Affordanz: permanente Chevron-Hints an den Kartenrändern */
+.swipe-row::after {
+  content: '';
+  position: absolute;
+  inset-inline-end: var(--space-2);
+  top: 50%;
+  transform: translateY(-50%);
+  width: 12px;
+  height: 20px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 20' fill='none' stroke='%23888' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='3,4 9,10 3,16'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-size: contain;
+  opacity: 0.3;
+  pointer-events: none;
+  z-index: 1;
+  transition: opacity var(--transition-fast);
+}
+
+.swipe-row:hover::after,
+.swipe-row:focus-within::after {
+  opacity: 0.55;
+}
+
+/* Der Chevron ist eine Richtungsangabe, kein Ornament: er zeigt zum
+ * Zeilenende, und das liegt in RTL links. */
+[dir='rtl'] .swipe-row::after {
+  transform: translateY(-50%) scaleX(-1);
+}
+
+/* Eine Zeile OHNE Geste (Nur-lesen, #1265): der Chevron versprache einen Wisch,
+ * den keine Verdrahtung beantwortet. Die Zeile behaelt `.swipe-row` fuer ihre
+ * Form und ihre Nachschlage-Selektoren; nur die Richtungsangabe faellt weg.
+ * Steht NACH der Basisregel: gleiche Spezifitaet, die Reihenfolge entscheidet. */
+.swipe-row--static::after {
+  content: none;
+}
+
+/* EINE ZEILE MIT SICHTBAREM MEHR-KNOPF ZEIGT KEINEN WISCH-CHEVRON (R18, D6).
+ * Das ">" am Rand heisst auf dem Telefon "tippe fuer Detail" (Re-Critique
+ * 2026-09-28, A4 P2-5) - neben dem Mehr-Knopf waere es ein drittes Zeichen am
+ * Zeilenende fuer einen Weg, den der Knopf schon sichtbar traegt. Wischen
+ * bleibt Zusatzweg; der einmalige Nudge (`swipe-row--hint`) lehrt ihn. */
+.swipe-row:has(.row-action--more)::after {
+  content: none;
+}
+
+/* IM AUSWAHLMODUS KEIN WISCH-CHEVRON (R20). Die Zeile ist dann ein Ziel zum
+ * Waehlen, kein Weg ins Detail und keine Wischflaeche - der Pfeil am Rand
+ * versprach beides. Gesetzt wird der Modus an der Seitenwurzel
+ * (`.app-page.is-selecting`, Aufgaben und Kontakte). */
+.app-page.is-selecting .swipe-row::after {
+  content: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .swipe-row::after { display: none; }
+}
+
+@media (min-width: 1024px) {
+  .swipe-row::after { display: none; }
+}
+
+/* Reveal-Panels: ZWEI ACHSEN, getrennt gehalten.
+ *
+ * Die SEITE ist die Kante, an der das Panel liegt (`--leading` am Zeilenanfang,
+ * `--trailing` am Zeilenende), die ROLLE trägt allein die Bedeutung. Bis
+ * Runde 4 steckte beides in einer Klasse - `--delete` hiess „löschen UND
+ * links", weil der einzige Nutzer, der Einkauf, nach rechts löschte. Die
+ * Geburtstage löschen zur anderen Seite, und dieselbe Rolle war damit nicht
+ * wiederverwendbar, ohne eine vierte zu erfinden.
+ *
+ * Anfang und Ende sind LOGISCH, nicht links und rechts: in `ar` und `fa` setzt
+ * die App `dir=rtl`, und bis Runde 6 trugen die logischen Namen physische
+ * Eigenschaften - dort fielen Name und Wirkung auseinander, ohne dass jemand
+ * etwas ändert. `swipe-row.js` leitet die Fingerbewegung aus derselben
+ * Schreibrichtung ab.
+ *
+ * Beides sind geteilte Rollen, keine Modulsache: dieselbe Geste soll in jeder
+ * Liste dasselbe bedeuten. */
+.swipe-reveal--leading {
+  inset-inline-start: 0;
+  border-start-start-radius: var(--radius-md);
+  border-end-start-radius: var(--radius-md);
+}
+
+.swipe-reveal--trailing {
+  inset-inline-end: 0;
+  border-start-end-radius: var(--radius-md);
+  border-end-end-radius: var(--radius-md);
+}
+
+/* DIE KARTE GIBT MEHR FREI ALS DIE HALBE ZEILE (#1804), weil der Finger weiter
+ * zieht oder die Zeile geht: die Flaeche nimmt die ganze Zeile, Zeichen und Wort
+ * bleiben im selben Streifen an ihrer Kante. Ohne Transition: der Zuwachs liegt
+ * noch unter der Karte, erst ihre Bewegung deckt ihn auf. */
+.swipe-reveal--run {
+  width: 100%;
+}
+
+.swipe-reveal--leading.swipe-reveal--run {
+  padding-inline-end: calc(100% - var(--swipe-threshold));
+}
+
+.swipe-reveal--trailing.swipe-reveal--run {
+  padding-inline-start: calc(100% - var(--swipe-threshold));
+}
+
+.swipe-reveal--done   { background-color: var(--color-success); color: var(--color-ink-on-vivid); }
+.swipe-reveal--edit   { background-color: var(--color-accent);  color: var(--color-ink-on-vivid); }
+.swipe-reveal--delete { background-color: var(--color-danger);  color: var(--color-ink-on-vivid); }
+
+}

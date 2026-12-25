@@ -26,7 +26,7 @@
  *           aus dem echten Markup gebaut ist, bis zum commit().
  *        4. `utils/kitchen-transfer.ts`: Ruecknahme und Ausweg schreiben in den
  *           Einkauf und fragen jetzt dessen Recht.
- *        5. `components/category-manager.ts`: die Entscheidung „der Aufrufer
+ *        5. `components/category-manager/index.ts`: die Entscheidung „der Aufrufer
  *           versteckt den Ausloeser" traegt nur, solange jeder `basePath` dem
  *           Modul der Seite gehoert. Das haelt der letzte Test.
  *
@@ -38,11 +38,11 @@
 import { markupOf } from './lit-markup.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
 import { withoutCommentsKeepingLines } from './source-text.js';
 import { appSources } from './app-sources.js';
 import { routerSource } from './page-files.js';
+import { readFileSync } from './read-source.js';
 
 // Die Aufgabenseite zieht Web Components mit, die zur Ladezeit von HTMLElement
 // ableiten (Muster aus test-module-readonly-ui.js).
@@ -579,7 +579,7 @@ test('Aufgaben-Dialog (fertige Seite): das Feld folgt dem Dokumente-Recht, nicht
 });
 
 // =========================================================================
-// 5. Kuechen-Transfer (utils/kitchen-transfer.js)
+// 5. Kuechen-Transfer (utils/kitchen-transfer.ts)
 // =========================================================================
 
 function toastMitschnitt() {
@@ -647,14 +647,14 @@ test('Transfer ohne Liste: der Ausweg „Neue Liste erstellen" nur, wo man eine 
 
 test('Kategorie-Verwalter: jeder basePath gehoert dem Modul der Seite, die ihn oeffnet', () => {
   // Die Komponente fragt das Recht nicht selbst (Vertrag im Kopf von
-  // components/category-manager.ts); der Aufrufer versteckt den Ausloeser mit
+  // components/category-manager/index.ts); der Aufrufer versteckt den Ausloeser mit
   // seinem readOnly(). Das ist nur dann dieselbe Frage, wenn der Verwalter in
   // das EIGENE Modul schreibt. Ein basePath in ein fremdes Modul macht diese
   // Zusicherung rot - dort muesste der Aufrufer mayWritePath() fragen.
   const navZuModul = new Map(serverPerms.PERMISSION_MODULES.flatMap((m) => m.navIds.map((nav) => [nav, m.key])));
   const gefunden = [];
   for (const { rel, src } of SOURCES) {
-    if (rel === 'components/category-manager.ts' || !src.includes('<yuvomi-category-manager>')) continue;
+    if (rel === 'components/category-manager/index.ts' || !src.includes('<yuvomi-category-manager>')) continue;
     const alle = [...src.matchAll(/\bbasePath:\s*/g)];
     assert.ok(alle.length > 0, `${rel} oeffnet den Verwalter ohne erkennbaren basePath`);
     // A folder page (pages/<module>/..., phase 4 C) belongs to its module.

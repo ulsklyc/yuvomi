@@ -1,3 +1,5 @@
+import { date as validateDate } from '../api/formats.ts';
+import { withTx } from '../db/tx.ts';
 import { formatDateKey, resolveHouseholdFormats, translate } from '../utils/i18n.js';
 import { householdTimeZone, localToUTC, todayKey } from '../utils/timezone.js';
 import { OUTBOUND_SOURCES } from './calendar-outbound/policy.js';
@@ -211,6 +213,86 @@ function nameDayEventTitle(name, locale) {
 
 function nameDayEventDescription(name, locale) {
   return translate(locale, 'birthdays.nameDayCalendarEventDescription', { name });
+}
+
+/**
+ * A birthday row without the follow marker (#2124), for answers other than the
+ * Birthdays list and dialog.
+ * @param {any} row
+ */
+function withoutFollowMarker(row) {
+  const copy = { ...row };
+  delete copy.date_follows_contact;
+  return copy;
+}
+
+/**
+ * The date a contact hands to a birthday, or null when it has none or none that
+ * is a real day: CardDAV stores `1990-00-00` and `1980-02-31` as they come, and
+ * a reminder cannot be computed for them. A leftover 1604 is Apple's "no year",
+ * not a year.
+ * @param {{birthday?: unknown, birthday_year_unknown?: unknown}} contact
+ */
+function birthdayFromContact(contact) {
+  const date = String(contact?.birthday ?? '').trim();
+  if (!date) return null;
+  const yearUnknown = contact.birthday_year_unknown === 1 || date.startsWith('1604-');
+  const birthDate = yearUnknown ? placeholderBirthDate(date) : date;
+  return validateDate(birthDate, 'Birthday').error ? null : { birthDate, yearUnknown: yearUnknown ? 1 : 0 };
+}
+
+/**
+ * The CardDAV sync is about to adopt a local contact and replace its date
+ * (#2124). The match is a phone number or an address, and a shared landline
+ * matches another person: a date that contradicts the birthday ends the
+ * following, before it is written, so no later run carries it over either. The
+ * same day with a year that was unknown contradicts nothing. Measured by the
+ * birthday, not by the contact: the contact's own date may be gone or no real day.
+ * @param {any} database
+ * @param {number} contactId
+ * @param {{birthday?: unknown, birthdayYearUnknown?: unknown}} vcard
+ */
+function endFollowOnContradictingDate(database, contactId, vcard) {
+  const had = database.prepare('SELECT birth_date, year_unknown FROM birthdays WHERE contact_id = ? AND date_follows_contact = 1').get(contactId);
+  const gets = birthdayFromContact({ birthday: vcard.birthday, birthday_year_unknown: vcard.birthdayYearUnknown ? 1 : 0 });
+  if (!had || !gets) return;
+  const sameDay = had.birth_date.slice(5) === gets.birthDate.slice(5);
+  if (sameDay && (had.year_unknown === 1 || (gets.yearUnknown === 0 && had.birth_date === gets.birthDate))) return;
+  database.prepare('UPDATE birthdays SET date_follows_contact = 0 WHERE contact_id = ?').run(contactId);
+}
+
+/**
+ * AN IMPORTED BIRTHDAY FOLLOWS ITS CONTACT'S DATE (#2124). Every writer of
+ * `contacts.birthday` on an existing contact calls this (PUT /contacts/:id and
+ * the CardDAV sync); one direction only, contact to birthday.
+ *
+ * `birthdays.date_follows_contact` says whether the date still comes from the
+ * contact: the import sets it, a changed date or link in Birthdays clears it.
+ * A contact without a date leaves the birthday as it is.
+ *
+ * Compares state rather than reacting to a change, so calling it again writes
+ * nothing, and a run cut off after the contact write is caught up by the next.
+ * Visibility and ownership of the birthday are not touched.
+ *
+ * @param {any} database
+ * @param {number} contactId
+ * @param {Date} [from]
+ */
+function followContactBirthday(database, contactId, from = new Date()) {
+  const row = database.prepare(`
+    SELECT b.id, b.birth_date, b.year_unknown, c.birthday, c.birthday_year_unknown
+      FROM birthdays b
+      JOIN contacts c ON c.id = b.contact_id
+     WHERE b.contact_id = ? AND b.date_follows_contact = 1 AND b.family_user_id IS NULL
+  `).get(contactId);
+  const next = row && birthdayFromContact(row);
+  if (!next || (next.birthDate === row.birth_date && next.yearUnknown === row.year_unknown)) return;
+
+  withTx(database, () => {
+    database.prepare('UPDATE birthdays SET birth_date = ?, year_unknown = ? WHERE id = ?')
+      .run(next.birthDate, next.yearUnknown, row.id);
+    syncBirthdayArtifacts(database, database.prepare('SELECT * FROM birthdays WHERE id = ?').get(row.id), from);
+  });
 }
 
 /**
@@ -695,8 +777,8 @@ function importBirthdaysFromContacts(database, contactIds, userId, from = new Da
     SELECT 1 FROM contacts c JOIN birthdays b ON ${contactBirthdayMatch('c')} WHERE c.id = ?
   `);
   const insert = database.prepare(`
-    INSERT INTO birthdays (name, birth_date, year_unknown, created_by, contact_id, reminder_offset)
-    VALUES (?, ?, ?, ?, ?, NULL)
+    INSERT INTO birthdays (name, birth_date, year_unknown, created_by, contact_id, reminder_offset, date_follows_contact)
+    VALUES (?, ?, ?, ?, ?, NULL, 1)
   `);
   const load = database.prepare('SELECT * FROM birthdays WHERE id = ?');
 
@@ -708,11 +790,11 @@ function importBirthdaysFromContacts(database, contactIds, userId, from = new Da
     if (!contact || !contact.birthday || !String(contact.birthday).trim()) { skipped++; continue; }
     if (alreadyLinked.get(id)) { skipped++; continue; }
 
-    // "Jahr unbekannt" geht mit (#2095); das Datum traegt dann schon das
-    // Platzhalterjahr, aus einem alten 1604 wird es hier nachgezogen.
-    const yearUnknown = contact.birthday_year_unknown === 1;
-    const birthDate = yearUnknown ? placeholderBirthDate(contact.birthday) : contact.birthday;
-    const newId = insert.run(contact.name, birthDate, yearUnknown ? 1 : 0, userId, id).lastInsertRowid;
+    // "Jahr unbekannt" geht mit (#2095). A value that is no full date is copied
+    // as it stands, as before; the follow leaves such a contact alone.
+    const date = birthdayFromContact(contact)
+      ?? { birthDate: contact.birthday, yearUnknown: contact.birthday_year_unknown === 1 ? 1 : 0 };
+    const newId = insert.run(contact.name, date.birthDate, date.yearUnknown, userId, id).lastInsertRowid;
     syncBirthdayArtifacts(database, load.get(newId), from);
     imported++;
   }
@@ -818,6 +900,9 @@ export {
   hydrateBirthday,
   hydrateBirthdayOccurrences,
   importBirthdaysFromContacts,
+  followContactBirthday,
+  endFollowOnContradictingDate,
+  withoutFollowMarker,
   listBirthdayImportCandidates,
   nextBirthdayAge,
   nextBirthdayDate,

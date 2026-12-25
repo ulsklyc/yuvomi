@@ -1,8 +1,11 @@
+import { html } from 'lit-html';
 import { paperlessControl, paperlessApiError } from '/components/paperless-dom.ts';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.ts';
-import { settingRowHtml, settingSwitchRowHtml, bindInstantSwitch, createInlineError, createRetryState } from '/settings/components.ts';
+import { draw, elementsOf, foreign } from '/utils/lit-draw.ts';
+import { toggleRowHtml } from '/components/toggle-row.ts';
+import { showToast } from '/utils/toast-show.ts';
+import { settingRowTemplate, settingSwitchRowTemplate, bindInstantSwitch, createInlineError, createRetryState } from '/settings/components.ts';
 import { reportFieldErrors, constraintErrors } from '/components/modal.js';
 import type { SettingsRenderParams } from '/settings/registry.ts';
 
@@ -15,15 +18,11 @@ type LiveAccount = {
   display_fields?: string[];
   revision: number;
 };
-type LiveFolderSection = HTMLElement & { loadInitialTags?: () => Promise<void> };
 
 const ROOT = '/documents/dms/paperless';
 const DISPLAY_FIELDS = ['created', 'added', 'modified', 'correspondent', 'document_type', 'tags', 'archive_serial_number', 'filename'];
-/** @param {string} name */
 const key = (name: string) => `settings.liveFolders.${name}`;
-/** @param {string} name */
 const text = (name: string) => t(key(name));
-/** @param {unknown} error */
 function message(error: unknown) {
   const err = paperlessApiError(error);
   const reason = err?.data?.reason;
@@ -34,44 +33,19 @@ function message(error: unknown) {
   return text('error');
 }
 
-/** @param {{id: number, name: string, token_mode: string, has_personal_token: boolean, allowed_tag_ids: number[] | null, display_fields?: string[], revision: number}} account
- * @param {{canManage: boolean, signal?: AbortSignal}} options */
-function buildAccount(account: LiveAccount, { canManage, signal }: { canManage: boolean; signal?: AbortSignal }) {
-  const section: LiveFolderSection = Object.assign(document.createElement('section'), { loadInitialTags: /** @type {(() => Promise<void>) | undefined} */ (undefined) });
-  section.className = 'settings-card';
-  section.insertAdjacentHTML('beforeend', `<h3 class="settings-section__title">${esc(account.name)}</h3>`);
-  const current = () => !signal?.aborted && section.isConnected;
-  const options = signal ? { signal } : {};
-  const own = document.createElement('form');
-  own.noValidate = true;
-  own.className = 'settings-form settings-form--compact';
-  own.autocomplete = 'off';
+type SectionScope = {
+  /** Whether the section still stands: an answer that comes later changes nothing. */
+  current: () => boolean;
+  options: { signal?: AbortSignal };
+};
+
+/** The form for one's own key; `update()` follows the account after a change of its rules. */
+function tokenForm(account: LiveAccount, { current, options }: SectionScope) {
   const tokenId = `live-token-${account.id}`;
-  own.insertAdjacentHTML('beforeend', `
-    <p class="form-hint">${esc(text('personalHint'))}</p>
-    <p class="form-hint" data-token-status></p>
-    <div class="row-carrier settings-group">${settingRowHtml({
-      label: text('myToken'), labelFor: tokenId,
-      control: `<input class="form-input" type="password" id="${tokenId}" maxlength="500" required autocomplete="new-password">`,
-    })}</div>
-    <div data-token-error role="alert"></div>
-    <div class="settings-form-actions">
-      <button type="button" class="btn btn--secondary" data-delete-token>${esc(text('deleteToken'))}</button>
-      <button type="submit" class="btn btn--primary">${esc(text('saveToken'))}</button>
-    </div>`);
-  const status = /** @type {HTMLElement} */ (paperlessControl<HTMLElement>(own, '[data-token-status]'));
-  const remove = /** @type {HTMLButtonElement} */ (paperlessControl<HTMLButtonElement>(own, '[data-delete-token]'));
-  const tokenInput = /** @type {HTMLInputElement} */ (paperlessControl<HTMLInputElement>(own, 'input'));
-  const tokenError = /** @type {HTMLElement} */ (paperlessControl<HTMLElement>(own, '[data-token-error]'));
-  const updateOwn = () => {
-    own.hidden = account.token_mode !== 'personal';
-    status.textContent = text(account.has_personal_token ? 'tokenSet' : 'tokenMissing');
-    remove.hidden = !account.has_personal_token;
-  };
-  own.addEventListener('submit', async (event) => {
+
+  const save = async (event: SubmitEvent) => {
     event.preventDefault();
     if (!current() || reportFieldErrors(constraintErrors(own))) return;
-    const submit = /** @type {HTMLButtonElement} */ (paperlessControl<HTMLButtonElement>(own, '[type="submit"]'));
     submit.disabled = true;
     tokenError.replaceChildren();
     try {
@@ -79,12 +53,13 @@ function buildAccount(account: LiveAccount, { canManage, signal }: { canManage: 
       if (!current()) return;
       tokenInput.value = '';
       account.has_personal_token = true;
-      updateOwn();
-      window.yuvomi?.showToast(text('saved'), 'success');
+      update();
+      showToast(text('saved'), 'success');
     } catch (err) { if (current()) tokenError.replaceChildren(createInlineError(message(err))); }
     finally { if (current()) submit.disabled = false; }
-  }, options);
-  remove.addEventListener('click', async () => {
+  };
+
+  const forget = async () => {
     remove.disabled = true;
     tokenError.replaceChildren();
     try {
@@ -92,154 +67,177 @@ function buildAccount(account: LiveAccount, { canManage, signal }: { canManage: 
       if (!current()) return;
       tokenInput.value = '';
       account.has_personal_token = false;
-      updateOwn();
+      update();
     } catch (err) { if (current()) tokenError.replaceChildren(createInlineError(message(err))); }
     finally { if (current()) remove.disabled = false; }
-  }, options);
+  };
 
-  if (canManage) {
-    const form = document.createElement('form');
-    form.noValidate = true;
-    form.className = 'settings-form settings-form--compact';
-    const modeId = `live-mode-${account.id}`, tagsId = `live-tags-mode-${account.id}`;
-    form.insertAdjacentHTML('beforeend', `
-      <div class="row-carrier settings-group">
-        ${settingRowHtml({ label: t('settings.liveFolders.tokenMode'), labelFor: modeId, description: text('tokenModeHint'),
-          control: `<select class="form-input" id="${modeId}"><option value="shared">${esc(text('shared'))}</option><option value="personal">${esc(text('personal'))}</option></select>` })}
-        ${settingRowHtml({ label: t('settings.liveFolders.tags'), labelFor: tagsId, description: text('tagsHint'),
-          control: `<select class="form-input" id="${tagsId}"><option value="all">${esc(text('allTags'))}</option><option value="selected">${esc(text('selectedTags'))}</option></select>` })}
-      </div>
-      <h4 class="settings-group__title" id="live-fields-${account.id}">${esc(t('settings.liveFolders.displayFields'))}</h4>
-      <div class="row-carrier settings-group" data-display-fields role="group" aria-labelledby="live-fields-${account.id}">
-        ${DISPLAY_FIELDS.map((field) => settingSwitchRowHtml({ label: t(`documents.paperless.fields.${field}`),
-          checked: account.display_fields?.includes(field), attrs: { value: field, 'data-instant-save': '' } })).join('')}
-      </div>
-      <p class="settings-group__footer form-hint">${esc(text('displayFieldsHint'))}</p>
-      <div data-tags-picker>
-        <h4 class="settings-group__title" id="live-tags-${account.id}">${esc(text('tags'))}</h4>
-        <div class="row-carrier settings-group live-folder-settings__tags" data-tags-list role="group" aria-labelledby="live-tags-${account.id}"></div>
-        <button type="button" class="btn btn--secondary btn--sm" data-more-tags>${esc(t('documents.paperless.tags.more'))}</button>
-      </div>
-      <div data-policy-error role="alert"></div>
-      <div class="settings-form-actions"><button type="submit" class="btn btn--primary">${esc(t('common.save'))}</button></div>`);
-    const mode = /** @type {HTMLSelectElement} */ (paperlessControl<HTMLSelectElement>(form, `#${modeId}`));
-    const tagsMode = /** @type {HTMLSelectElement} */ (paperlessControl<HTMLSelectElement>(form, `#${tagsId}`));
-    const list = /** @type {HTMLElement} */ (paperlessControl<HTMLElement>(form, '[data-tags-list]'));
-    const more = /** @type {HTMLButtonElement} */ (paperlessControl<HTMLButtonElement>(form, '[data-more-tags]'));
-    const error = /** @type {HTMLElement} */ (paperlessControl<HTMLElement>(form, '[data-policy-error]'));
-    const selected = new Set(account.allowed_tag_ids || []);
-    /** @type {Map<number, string>} */
-    const tags = new Map();
-    let page = 0, loading = false;
-    mode.value = account.token_mode;
-    tagsMode.value = account.allowed_tag_ids === null ? 'all' : 'selected';
-    function drawTags() {
-      list.replaceChildren();
-      for (const id of new Set([...selected, ...tags.keys()])) {
-        const row = document.createElement('div');
-        row.className = 'settings-setting-row';
-        const label = document.createElement('label');
-        label.className = 'toggle-row';
-        const input = document.createElement('input');
-        input.type = 'checkbox'; input.value = String(id);
-        input.checked = tagsMode.value === 'all' || selected.has(id);
-        input.disabled = tagsMode.value === 'all';
-        const name = document.createElement('span');
-        name.textContent = tags.has(id) ? `${tags.get(id)} (#${id})` : `#${id}`;
-        label.append(input, name);
-        row.append(label);
-        input.addEventListener('change', () => input.checked ? selected.add(id) : selected.delete(id), options);
-        list.append(row);
-      }
-    }
-    async function loadTags() {
-      if (loading || !current()) return;
-      loading = true; more.disabled = true; error.replaceChildren();
-      try {
-        const result = await api.get(`${ROOT}/live-settings/${account.id}/tags?page=${page + 1}`, options);
-        if (!current()) return;
-        page++;
-        for (const tag of result.data) tags.set(tag.id, tag.name);
-        more.hidden = !result.meta.has_more;
-        drawTags();
-      } catch (err) { if (current()) error.replaceChildren(createInlineError(message(err))); }
-      finally { loading = false; if (current()) more.disabled = false; }
-    }
-    const displayInputs = /** @type {HTMLInputElement[]} */ ([...form.querySelectorAll<HTMLInputElement>('[data-display-fields] input')]);
-    for (const input of displayInputs) bindInstantSwitch(input, {
-      savedMessage: text('saved'),
-      save: async () => {
-        displayInputs.forEach((field) => { field.disabled = true; });
-        error.replaceChildren();
-        try {
-          const result = await api.put(`${ROOT}/live-settings/${account.id}`, {
-            token_mode: account.token_mode, allowed_tag_ids: account.allowed_tag_ids,
-            display_fields: displayInputs.filter((field) => field.checked).map((field) => field.value),
-            expected_revision: account.revision,
-          });
-          if (current()) Object.assign(account, result.data);
-        } catch (err) {
-          if (current()) error.replaceChildren(createInlineError(message(err)));
-          throw err;
-        } finally { if (current()) displayInputs.forEach((field) => { field.disabled = false; }); }
-      },
-    });
-    tagsMode.addEventListener('change', () => {
-      drawTags();
-      if (!page) loadTags();
-    }, options);
-    more.addEventListener('click', () => loadTags(), options);
-    form.addEventListener('submit', async (event) => {
-      event.preventDefault();
-      if (!current() || displayInputs.some((input) => input.disabled)) return;
-      const submit = /** @type {HTMLButtonElement} */ (paperlessControl<HTMLButtonElement>(form, '[type="submit"]'));
-      if (submit.disabled) return;
-      submit.disabled = true; displayInputs.forEach((input) => { input.disabled = true; }); error.replaceChildren();
-      try {
-        const result = await api.put(`${ROOT}/live-settings/${account.id}`, { token_mode: mode.value,
-          display_fields: [...form.querySelectorAll<HTMLInputElement>('[data-display-fields] input:checked')].map((input) => /** @type {HTMLInputElement} */ (input).value),
-          allowed_tag_ids: tagsMode.value === 'all' ? null : [...selected], expected_revision: account.revision });
-        if (!current()) return;
-        Object.assign(account, result.data);
-        updateOwn();
-        window.yuvomi?.showToast(text('saved'), 'success');
-      } catch (err) { if (current()) error.replaceChildren(createInlineError(message(err))); }
-      finally { if (current()) { submit.disabled = false; displayInputs.forEach((input) => { input.disabled = false; }); } }
-    }, options);
-    section.append(form);
-    drawTags();
-    // Start loading after the account section has been attached by render().
-    section.loadInitialTags = () => loadTags();
-  } else {
-    const hint = document.createElement('p');
-    hint.className = 'form-hint';
-    hint.textContent = text(account.token_mode === 'shared' ? 'sharedHint' : 'personalHint');
-    section.append(hint);
-  }
-  section.append(own);
-  updateOwn();
-  return section;
+  const [own] = elementsOf(html`<form class="settings-form settings-form--compact" novalidate autocomplete="off">
+    <p class="form-hint">${text('personalHint')}</p>
+    <p class="form-hint" data-token-status></p>
+    <div class="row-carrier settings-group">${settingRowTemplate({
+      label: text('myToken'), labelFor: tokenId,
+      control: html`<input class="form-input" type="password" id="${tokenId}" maxlength="500" required autocomplete="new-password">`,
+    })}</div>
+    <div data-token-error role="alert"></div>
+    <div class="settings-form-actions">
+      <button type="button" class="btn btn--secondary" data-delete-token>${text('deleteToken')}</button>
+      <button type="submit" class="btn btn--primary">${text('saveToken')}</button>
+    </div></form>`) as HTMLFormElement[];
+  const status = paperlessControl<HTMLElement>(own, '[data-token-status]');
+  const remove = paperlessControl<HTMLButtonElement>(own, '[data-delete-token]');
+  const submit = paperlessControl<HTMLButtonElement>(own, '[type="submit"]');
+  const tokenInput = paperlessControl<HTMLInputElement>(own, 'input');
+  const tokenError = paperlessControl<HTMLElement>(own, '[data-token-error]');
+  own.addEventListener('submit', save, options);
+  remove.addEventListener('click', forget, options);
+
+  const update = () => {
+    own.hidden = account.token_mode !== 'personal';
+    status.textContent = text(account.has_personal_token ? 'tokenSet' : 'tokenMissing');
+    remove.hidden = !account.has_personal_token;
+  };
+  update();
+  return { own, update };
 }
 
-/** @param {HTMLElement} container @param {{signal?: AbortSignal}} [options] */
+/** The rules of an account, for whoever manages it: whose key, which tags, which fields show. */
+function rulesForm(account: LiveAccount, { current, options }: SectionScope, onSaved: () => void) {
+  const { id } = account;
+  const [modeId, tagsId] = [`live-mode-${id}`, `live-tags-mode-${id}`];
+  const [form] = elementsOf(html`<form class="settings-form settings-form--compact" novalidate>
+    <div class="row-carrier settings-group">
+      ${settingRowTemplate({ label: t('settings.liveFolders.tokenMode'), labelFor: modeId, description: text('tokenModeHint'),
+        control: html`<select class="form-input" id="${modeId}"><option value="shared">${text('shared')}</option><option value="personal">${text('personal')}</option></select>` })}
+      ${settingRowTemplate({ label: t('settings.liveFolders.tags'), labelFor: tagsId, description: text('tagsHint'),
+        control: html`<select class="form-input" id="${tagsId}"><option value="all">${text('allTags')}</option><option value="selected">${text('selectedTags')}</option></select>` })}
+    </div>
+    <h4 class="settings-group__title" id="live-fields-${id}">${t('settings.liveFolders.displayFields')}</h4>
+    <div class="row-carrier settings-group" data-display-fields role="group" aria-labelledby="live-fields-${id}">
+      ${DISPLAY_FIELDS.map((field) => settingSwitchRowTemplate({ label: t(`documents.paperless.fields.${field}`),
+        checked: account.display_fields?.includes(field), attrs: { value: field, 'data-instant-save': true } }))}
+    </div>
+    <p class="settings-group__footer form-hint">${text('displayFieldsHint')}</p>
+    <div data-tags-picker>
+      <h4 class="settings-group__title" id="live-tags-${id}">${text('tags')}</h4>
+      <div class="row-carrier settings-group live-folder-settings__tags" data-tags-list role="group" aria-labelledby="live-tags-${id}"></div>
+      <button type="button" class="btn btn--secondary btn--sm" data-more-tags>${t('documents.paperless.tags.more')}</button>
+    </div>
+    <div data-policy-error role="alert"></div>
+    <div class="settings-form-actions"><button type="submit" class="btn btn--primary">${t('common.save')}</button></div>
+  </form>`) as HTMLFormElement[];
+  const mode = paperlessControl<HTMLSelectElement>(form, `#${modeId}`);
+  const tagsMode = paperlessControl<HTMLSelectElement>(form, `#${tagsId}`);
+  const list = paperlessControl<HTMLElement>(form, '[data-tags-list]');
+  const more = paperlessControl<HTMLButtonElement>(form, '[data-more-tags]');
+  const error = paperlessControl<HTMLElement>(form, '[data-policy-error]');
+  const submit = paperlessControl<HTMLButtonElement>(form, '[type="submit"]');
+  const displayInputs = [...form.querySelectorAll<HTMLInputElement>('[data-display-fields] input')];
+  const selected = new Set(account.allowed_tag_ids || []);
+  const tags = new Map<number, string>();
+  let page = 0, loading = false;
+  mode.value = account.token_mode;
+  tagsMode.value = account.allowed_tag_ids === null ? 'all' : 'selected';
+
+  const lockFields = (locked: boolean) => { for (const field of displayInputs) field.disabled = locked; };
+  const shownFields = () => displayInputs.filter((field) => field.checked).map((field) => field.value);
+
+  function drawTags() {
+    const all = tagsMode.value === 'all';
+    const choose = (event: Event) => {
+      const box = event.target as HTMLInputElement;
+      if (box.checked) selected.add(Number(box.value));
+      else selected.delete(Number(box.value));
+    };
+    // Welche Schlagwoerter frei sind, ist eine Auswahl aus einer Menge, keine Einstellung:
+    // die Haken-Zeile der Filterblaetter, kein Schalter.
+    draw(list, html`${[...new Set([...selected, ...tags.keys()])].map((tag) => html`<div class="settings-setting-row" @change=${choose}
+      >${foreign(toggleRowHtml({
+        label: tags.has(tag) ? `${tags.get(tag)} (#${tag})` : `#${tag}`,
+        checked: all || selected.has(tag), disabled: all, attrs: { value: tag },
+      }))}</div>`)}`);
+  }
+
+  async function loadTags() {
+    if (loading || !current()) return;
+    loading = true; more.disabled = true; error.replaceChildren();
+    try {
+      const result = await api.get(`${ROOT}/live-settings/${id}/tags?page=${page + 1}`, options);
+      if (!current()) return;
+      page++;
+      for (const tag of result.data) tags.set(tag.id, tag.name);
+      more.hidden = !result.meta.has_more;
+      drawTags();
+    } catch (err) { if (current()) error.replaceChildren(createInlineError(message(err))); }
+    finally { loading = false; if (current()) more.disabled = false; }
+  }
+
+  for (const input of displayInputs) bindInstantSwitch(input, {
+    savedMessage: text('saved'),
+    save: async () => {
+      lockFields(true);
+      error.replaceChildren();
+      try {
+        const result = await api.put(`${ROOT}/live-settings/${id}`, {
+          token_mode: account.token_mode, allowed_tag_ids: account.allowed_tag_ids,
+          display_fields: shownFields(), expected_revision: account.revision,
+        });
+        if (current()) Object.assign(account, result.data);
+      } catch (err) {
+        if (current()) error.replaceChildren(createInlineError(message(err)));
+        throw err;
+      } finally { if (current()) lockFields(false); }
+    },
+  });
+  tagsMode.addEventListener('change', () => {
+    drawTags();
+    if (!page) loadTags();
+  }, options);
+  more.addEventListener('click', () => loadTags(), options);
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!current() || submit.disabled || displayInputs.some((input) => input.disabled)) return;
+    submit.disabled = true; lockFields(true); error.replaceChildren();
+    try {
+      const result = await api.put(`${ROOT}/live-settings/${id}`, { token_mode: mode.value, display_fields: shownFields(),
+        allowed_tag_ids: tagsMode.value === 'all' ? null : [...selected], expected_revision: account.revision });
+      if (!current()) return;
+      Object.assign(account, result.data);
+      onSaved();
+      showToast(text('saved'), 'success');
+    } catch (err) { if (current()) error.replaceChildren(createInlineError(message(err))); }
+    finally { if (current()) { submit.disabled = false; lockFields(false); } }
+  }, options);
+  drawTags();
+  return { form, loadTags };
+}
+
+function buildAccount(account: LiveAccount, { canManage, signal }: { canManage: boolean; signal?: AbortSignal }) {
+  const scope = { current: () => !signal?.aborted && section.isConnected, options: signal ? { signal } : {} };
+  const { own, update } = tokenForm(account, scope);
+  const rules = canManage ? rulesForm(account, scope, update) : null;
+  const [section] = elementsOf(html`<section class="settings-card"
+    ><h3 class="settings-section__title">${account.name}</h3>${rules?.form
+      ?? html`<p class="form-hint">${text(account.token_mode === 'shared' ? 'sharedHint' : 'personalHint')}</p>`
+  }${own}</section>`);
+  return { section, loadInitialTags: rules?.loadTags };
+}
+
 export async function render(container: HTMLElement, { signal }: SettingsRenderParams = {}) {
-  container.replaceChildren();
-  container.insertAdjacentHTML('beforeend', `<section class="settings-section">
-    <h2 class="settings-section__title">${esc(text('title'))}</h2>
-    <p class="settings-card-description">${esc(text('description'))}</p>
+  draw(container, html`<section class="settings-section">
+    <h2 class="settings-section__title">${text('title')}</h2>
+    <p class="settings-card-description">${text('description')}</p>
     <div data-live-accounts></div></section>`);
-  const host = /** @type {HTMLElement} */ (paperlessControl<HTMLElement>(container, '[data-live-accounts]'));
+  const host = paperlessControl<HTMLElement>(container, '[data-live-accounts]');
   try {
     const result = await api.get(`${ROOT}/live-settings`, { signal });
     if (signal?.aborted || !container.isConnected) return;
-    if (!result.data.length) {
-      const empty = document.createElement('p'); empty.className = 'form-hint'; empty.textContent = text('noAccounts');
-      host.append(empty);
-    }
+    if (!result.data.length) draw(host, html`<p class="form-hint">${text('noAccounts')}</p>`);
     for (const account of result.data) {
-      const section = buildAccount(account, { canManage: result.meta.can_manage, signal });
+      const { section, loadInitialTags } = buildAccount(account, { canManage: result.meta.can_manage, signal });
       host.append(section);
-      section.loadInitialTags?.();
+      // Loads into a section that stands: `current()` asks for it.
+      loadInitialTags?.();
     }
   } catch (err) {
     if (!signal?.aborted && container.isConnected) host.replaceChildren(createRetryState({

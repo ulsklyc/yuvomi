@@ -41,7 +41,7 @@ export interface VitalBody {
   unit: string | null | undefined;
 }
 
-/** Die Zahlen, die `vitalPlausibility` (utils/health-vitals.js) liest. */
+/** Die Zahlen, die `vitalPlausibility` (utils/health-vitals.ts) liest. */
 type VitalPlausibilityValues = {
   type: string;
   unit: string | null | undefined;
@@ -213,7 +213,7 @@ export function openVitalModal(opts: OpenVitalOptions = {}) {
     mount(body) {
       draw(body, html`
       <form id="vital-form" class="form-stack" novalidate>
-        ${/* GRUPPIERTE ZEILEN (R18, 2026-10-07, utils/form-row.js): Etikett
+        ${/* GRUPPIERTE ZEILEN (R18, 2026-10-07, utils/form-row.ts): Etikett
              links, Wert rechts. Reihenfolge, ids und Verhalten der Felder
              sind die alten - Art, Wert, Zeitpunkt, Sichtbarkeit, Notiz. Die
              Notiz bleibt ein freies Feld ohne Zeilenraster. */ nothing}

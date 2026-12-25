@@ -441,7 +441,7 @@ export function vitalMetric(type: string | null | undefined): VitalMetricDef | n
  * Die Werteachse einer Messart: mindestens `span` breit, um die Mitte der
  * Werte gelegt (R21, D6). Unter 0 wird keine Spanne erfunden, wenn kein Wert
  * darunter liegt; ueber `ceiling` (Sauerstoffsaettigung: 100 %) ebenso wenig.
- * Die runden Schritte legt danach `niceDomain` (utils/chart.js).
+ * Die runden Schritte legt danach `niceDomain` (utils/chart.ts).
  * @param lo  kleinster Wert
  * @param hi  groesster Wert
  * @param span  Mindestspanne (0/undefined: unveraendert)

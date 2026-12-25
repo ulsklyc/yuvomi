@@ -9,7 +9,7 @@ import type { FamilyDocument } from './types.ts';
 
 /**
  * Darf dieses Konto in die Dokumente schreiben? Regel 1 in
- * utils/module-access.js. Als Funktion, damit jedes Neuzeichnen neu fragt.
+ * utils/module-access.ts. Als Funktion, damit jedes Neuzeichnen neu fragt.
  *
  * WAS BEI `read` BLEIBT: Suche, Status-Segment, Kategorie- und Fristen-Chips,
  * Ordnerbaum und Pfad, Sortierung und Ansicht, die Karte mit Ablauf, Ablageort

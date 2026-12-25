@@ -3,7 +3,7 @@
  */
 
 import { api } from '/api.js';
-import { scheduleUndoableDelete } from '/utils/ux.js';
+import { scheduleUndoableDelete } from '/utils/undo-delete.ts';
 import { t } from '/i18n.js';
 import { state, applyLatestMonth, budgetMod, budgetHooks } from './state.ts';
 import { addMonths } from './format.ts';
