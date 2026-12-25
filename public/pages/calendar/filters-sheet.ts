@@ -3,6 +3,7 @@
  * Part of the calendar page; the entry and the order of the parts: calendar/index.ts.
  */
 
+import { accountKey } from '/utils/account-storage.ts';
 import { closeModal } from '/components/modal.js';
 import { t } from '/i18n.js';
 import { openFilterSheet, filtersAsPopover, personChipsHtml } from '/utils/filter-sheet.ts';
@@ -254,7 +255,7 @@ export function applyCalendarFilterInput(input: EventTarget | null, panel?: Pare
     try { localStorage.setItem(SCHEDULE_DISPLAY_KEY, state.scheduleDisplay); } catch {}
   } else if (input.dataset.filterMine) {
     state.assignedToMe = input.checked;
-    try { localStorage.setItem(ASSIGNED_TO_ME_KEY, input.checked ? '1' : '0'); } catch {}
+    persistAssignedToMe(input.checked);
   } else if (input.dataset.filterSource) {
     const key = input.dataset.filterSource;
     if (input.checked) {
@@ -362,9 +363,10 @@ export function openCalendarFilters() {
       localStorage.setItem(LAYER_SCHOOL_KEY, 'true');
       localStorage.setItem(LAYER_SCHEDULE_KEY, 'true');
       localStorage.setItem(LAYER_WASTE_KEY, 'false');
-      localStorage.removeItem(WASTE_VISIBLE_TYPES_KEY);
+      const wasteKey = accountKey(WASTE_VISIBLE_TYPES_KEY, state.user?.id);
+      if (wasteKey) localStorage.removeItem(wasteKey);
       localStorage.setItem(LAYER_BIRTHDAYS_KEY, 'true');
-      if (!rail) localStorage.setItem(ASSIGNED_TO_ME_KEY, '0');
+      if (!rail) persistAssignedToMe(false);
     } catch {}
     if (!rail) persistPeopleFilter();
     calHooks.renderToolbar!();
@@ -439,32 +441,39 @@ export function restoreLayers() {
  */
 export function restoreAssignedToMe(user: CalendarViewer | null | undefined) {
   if (isDisplayUser(user)) return false;
-  try { return localStorage.getItem(ASSIGNED_TO_ME_KEY) === '1'; } catch { return false; }
+  const key = accountKey(ASSIGNED_TO_ME_KEY, user?.id);
+  if (!key) return false;
+  try { return localStorage.getItem(key) === '1'; } catch { return false; }
 }
 
-export function restorePeopleFilter(users: CalendarUser[] | null | undefined) {
+export function persistAssignedToMe(on: boolean) {
+  const key = accountKey(ASSIGNED_TO_ME_KEY, state.user?.id);
+  if (!key) return;
+  try { localStorage.setItem(key, on ? '1' : '0'); } catch {}
+}
+
+export function restorePeopleFilter(users: CalendarUser[] | null | undefined, userId: number | null | undefined) {
   const known = new Set<number | string>((users ?? []).map((u) => u.id));
   // „Nicht zugewiesen" gehoert zur Achse (#1064) - ohne diesen Eintrag fiele er
   // beim Laden als unbekannte ID weg.
   known.add(UNASSIGNED);
+  const key = accountKey(PEOPLE_FILTER_KEY, userId);
+  if (!key) return new Set();
   let stored;
-  try { stored = JSON.parse(localStorage.getItem(PEOPLE_FILTER_KEY) ?? '[]'); } catch { stored = []; }
+  try { stored = JSON.parse(localStorage.getItem(key) ?? '[]'); } catch { stored = []; }
   if (!Array.isArray(stored)) return new Set();
   const valid = stored.map((id) => (id === UNASSIGNED ? id : Number(id))).filter((id) => known.has(id));
   if (valid.length === 0 || valid.length === known.size) return new Set();
   return new Set(valid);
 }
 
-function persistPeopleFilter() {
+export function persistPeopleFilter() {
+  const key = accountKey(PEOPLE_FILTER_KEY, state.user?.id);
+  if (!key) return;
   try {
-    if (state.people.size === 0) localStorage.removeItem(PEOPLE_FILTER_KEY);
-    else localStorage.setItem(PEOPLE_FILTER_KEY, JSON.stringify([...state.people]));
+    if (state.people.size === 0) localStorage.removeItem(key);
+    else localStorage.setItem(key, JSON.stringify([...state.people]));
   } catch {}
-}
-
-/** Der Speicherschluessel je Nutzer; ohne angemeldeten Nutzer wird nichts gemerkt. */
-function hiddenSourcesKey(userId: number | null | undefined) {
-  return userId == null ? null : `${HIDDEN_SOURCES_KEY}:${userId}`;
 }
 
 /**
@@ -478,7 +487,7 @@ function hiddenSourcesKey(userId: number | null | undefined) {
  */
 export function restoreHiddenSources(userId: number | null | undefined) {
   const quellen = new Map();
-  const schluessel = hiddenSourcesKey(userId);
+  const schluessel = accountKey(HIDDEN_SOURCES_KEY, userId);
   if (!schluessel) return quellen;
   let stored;
   try { stored = JSON.parse(localStorage.getItem(schluessel) ?? '[]'); } catch { stored = []; }
@@ -493,7 +502,7 @@ export function restoreHiddenSources(userId: number | null | undefined) {
 }
 
 export function persistHiddenSources() {
-  const schluessel = hiddenSourcesKey(state.user?.id);
+  const schluessel = accountKey(HIDDEN_SOURCES_KEY, state.user?.id);
   if (!schluessel) return;
   try {
     if (state.hiddenSources.size === 0) localStorage.removeItem(schluessel);

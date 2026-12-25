@@ -28,6 +28,14 @@ export type SessionData = DashboardData & {
   pendingReminders?: unknown[];
 };
 
+/** What `/preferences` says about the layout; without a field the default applies. */
+interface StoredArrangement {
+  dashboard_widgets?: WidgetConfig[] | null;
+  dashboard_widgets_phone?: WidgetConfig[] | null;
+  dashboard_today_glance?: boolean | null;
+  dashboard_follows_default?: boolean;
+}
+
 /** The tile a grid hint suggests (null when the grid has no hole to fill). */
 type GridHintPlan = { suggestion: NonNullable<ReturnType<typeof gridHoleSuggestion>> | null };
 
@@ -117,6 +125,11 @@ export interface OverviewSession {
   savedPhoneWidgetConfig: WidgetConfig[] | null;
   desktopWidgetConfig: WidgetConfig[] | null;
   followsPhoneDefault: boolean;
+  /** The preferences could not be read: what stands is the default, not a choice (#3599). */
+  arrangementUnknown: boolean;
+  takeArrangement: (prefs: StoredArrangement | null | undefined) => void;
+  knowArrangement: () => Promise<boolean>;
+  showSavedArrangement: () => void;
   persistWidgetConfig: (nextConfig: WidgetConfig[]) => Promise<void>;
   saveDashboardConfig: () => Promise<void>;
   cancelDashboardConfig: () => void;

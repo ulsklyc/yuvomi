@@ -4,7 +4,7 @@
 
 import type { Contact, ContactAddress, OnBirthdayLinked } from '../types.ts';
 import { refocusAfterRender } from '/components/modal.js';
-import { openDetailView } from '/components/detail-view.ts';
+import { openDetailView } from '/components/detail-view/index.ts';
 import { t } from '/i18n.js';
 import { externalHref } from '/utils/html.ts';
 import { birthDateText } from '/utils/birth-date.ts';
@@ -42,7 +42,7 @@ export function openContactById(id: string | number | null | undefined): void {
 interface LinkEntry { href?: string | null; text: string; sub?: string; phoneRaw?: string; external?: boolean }
 
 function contactLinksNode(entries: LinkEntry[]): HTMLElement | null {
-  // Leere Gruppe → kein Knoten. detailRowEl wirft die Zeile dann selbst weg;
+  // Leere Gruppe → kein Knoten. rowMarkup wirft die Zeile dann selbst weg;
   // ein leeres <div> wäre ein gültiges Element und ließe eine Zeile mit
   // Beschriftung und ohne Wert stehen.
   if (!entries.length) return null;
@@ -121,8 +121,8 @@ export function renderContactDetail(
     : (contact.address ? [{ text: contact.address, sub: '' }] : [])
   ).filter((a) => a.text);
 
-  // Beschreibungs-Objekte, keine fertigen Zeilen: detailBodyEl schickt sie
-  // selbst durch detailRowEl und wirft dabei alles ohne Wert weg. Deshalb
+  // Beschreibungs-Objekte, keine fertigen Zeilen: bodyMarkup schickt sie
+  // selbst durch rowMarkup und wirft dabei alles ohne Wert weg. Deshalb
   // brauchen die Textzeilen hier keine Fallunterscheidung.
   return [
     {

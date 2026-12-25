@@ -811,7 +811,7 @@ test('normaliser: a random id is named by its order, not by the stream it came f
       const styles = () => (${serializeComputedStyle.toString()})(['display'], []);
       const root = document.getElementById('component-root');
       const rid = () => 'more-' + Math.random().toString(36).slice(2, 9);
-      // As components/detail-view.ts draws its menu: a trigger and the panel it names.
+      // As components/detail-view/index.ts draws its menu: a trigger and the panel it names.
       const draw = (trigger, panel) => {
         const label = document.createElement('label');
         label.htmlFor = 'username';

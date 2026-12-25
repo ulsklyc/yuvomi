@@ -37,12 +37,12 @@ export function openSettlementModal() {
           <label class="form-field"><span class="form-label">${t('splitExpenses.currency')}</span><select class="form-input" name="currency">${state.meta!.currencies.map((c) => html`<option value="${c}" ?selected=${c === (debt?.currency || group.default_currency)}>${c}</option>`)}</select></label>
         </div>
         <label class="form-field"><span class="form-label">${t('splitExpenses.notes')}</span><textarea class="form-input" name="notes" rows="3" maxlength="5000"></textarea></label>
-        ${foreign(renderDocumentAttachField({
+        ${renderDocumentAttachField({
           label: t('splitExpenses.proofLabel'),
           hint: t('splitExpenses.proofHint'),
           icon: 'receipt',
           maxItems: 1,
-        }))}
+        })}
         <div class="modal-panel__footer modal-panel__footer--plain">
           <button class="btn btn--secondary" type="button" id="split-cancel-settlement">${t('common.cancel')}</button>
           <button class="btn btn--primary" type="submit" id="split-save-settlement">${t('splitExpenses.registerPayment')}</button>
