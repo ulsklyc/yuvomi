@@ -887,7 +887,7 @@ test('#3594: the PATCH breaks off while the resend beside it is out: the notice 
 });
 
 test('#3594: both requests hang and are given up on a page that lives: the failure was told, no notice stays', async () => {
-  WQ.setWriteTimeoutMsForTest(60);
+  WQ.setWriteTimeoutMsForTest(300); // room for flush() below: the PATCH has to be out still
   try {
     const { page, server } = await sentBeforePagehide();
     server.hold.patch = gate();
@@ -895,6 +895,29 @@ test('#3594: both requests hang and are given up on a page that lives: the failu
     assert.deepEqual(sentOf(), [[150, 1]]);
     await until(() => page.toasts.some((/** @type {any} */ t) => t.msg === 'common.errorTimeout'), 'the step to be given up');
     await until(() => parked().length === 0, 'the notice to go with the resend');
+  } finally {
+    WQ.setWriteTimeoutMsForTest(null);
+    cleanup();
+  }
+});
+
+test('#3594: the resend is given up before the PATCH beside it: its failure is still told', async () => {
+  try {
+    const { page, server, first } = await sentBeforePagehide(); // the PATCH has the full timeout
+    server.hold.patch = gate();
+    WQ.setWriteTimeoutMsForTest(20);
+    P.intents.get(BUTTER_ID).flush();
+    // Sent later with a longer timeout: once this one is given up, the resend is too.
+    WQ.setWriteTimeoutMsForTest(40);
+    await assert.rejects(WQ.sendAlongside(BUTTER_ID, () => new Promise(() => {})), WQ.writeTimedOut);
+    await drain();
+    assert.deepEqual(page.toasts, [], 'the PATCH decides, and it is still out');
+    server.refuse.patch = 500;
+    first.release();
+    await until(() => P.intents.size === 0 && WQ.runningWrite(BUTTER_ID) === null, 'the PATCH to fail');
+    await drain();
+    assert.deepEqual(page.toasts.map((/** @type {any} */ t) => t.type), ['danger']);
+    assert.deepEqual(parked(), []);
   } finally {
     WQ.setWriteTimeoutMsForTest(null);
     cleanup();

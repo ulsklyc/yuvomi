@@ -83,9 +83,12 @@ function closingNotice(batch: number, seq: number) {
         })
         .catch((err) => {
           // Given up after the timeout, the resend may have landed or not: the
-          // batch is unknown, like after any open outcome (#3339/2).
-          if (writeTimedOut(err)) markStockUnknown(batch);
-          else if (stockOutcomeOpen(err)) return;
+          // batch is unknown, like after any open outcome (#3339/2). Not while
+          // the PATCH beside it is still out: marking drops the step, and the
+          // PATCH would then fail unheard. Its own end marks the batch.
+          if (writeTimedOut(err)) {
+            if (runningWrite(batch)?.seq !== seq) markStockUnknown(batch);
+          } else if (stockOutcomeOpen(err)) return;
           // Refused, or given up on a page that lives (only visible time counts).
           // The PATCH beside it still decides, unless it broke off already: then
           // the user has heard that failure.
