@@ -4,7 +4,7 @@
  *          question is a dialog and opens, opening closes the one before; Escape, the back gesture, the
  *          swipe and a parked dialog that comes back close as well. They stay in one file, so there is
  *          neither an import cycle nor a pointer set at run time. What does not call back lives beside it.
- * Dependencies: the other parts of components/modal/ (none of them imports this file but questions.ts and test-hooks.ts).
+ * Dependencies: the other parts of components/modal/ (none of them imports this file but questions.ts).
  */
 import { focusRestoreTarget, focusWithFallback, forgetRestore, holdRestore, rememberFocus, type FocusMemo } from '/components/dialog-focus.ts';
 import { _wireAdvancedReveal } from './advanced-section.ts';
