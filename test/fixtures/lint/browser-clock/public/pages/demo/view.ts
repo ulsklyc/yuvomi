@@ -35,6 +35,14 @@ export function instant() {
 export function sameDay(a: Date, b: Date) {
   return a.toDateString() === b.toDateString(); // clock-9
 }
+export function stamp(value: Date = new Date(), other?: Date) {
+  return [value.getHours(), other?.getHours()]; // clock-14
+}
+export const arrow = (at = new Date()) => at.getDate(); // clock-15
+// A known name in another file is not the known place.
+export function toLocalStamp(value: Date = new Date()) {
+  return value.getMinutes(); // clock-16
+}
 export function labels() {
   const day = new Date(`${key}T00:00:00`);
   return [

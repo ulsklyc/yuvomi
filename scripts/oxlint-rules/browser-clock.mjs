@@ -6,7 +6,8 @@
  *          "tomorrow" that said "due today").
  *          BROWSER-CLOCK reports
  *          - a calendar or clock getter or setter (hours, minutes, date, day, month, year) on
- *            `new Date()`, written on the expression or on a variable bound to it: ask
+ *            `new Date()`, written on the expression, on a variable bound to it or on a parameter
+ *            that defaults to it: ask
  *            `nowFields()` or `todayKey()`;
  *          - such a getter written on `new Date(value)`, one name, string or template: ask `zonedFields()`,
  *            `zonedDateKey()` or `zonedTimeKey()`;
@@ -22,13 +23,15 @@
  * Silent:  `new Date(y, m, d)` (the browser's wall clock is meant there), seconds and
  *          milliseconds (the same in every zone), a variable bound to `new Date(value)`: reading
  *          a stored value is not asking the clock.
+ * Known:   KNOWN below names the functions that read the browser's clock today, each with its
+ *          issue. An entry whose function no longer does it is dead: test:lint-baseline is red.
  * Blind:   `let d; d = new Date()`; a Date handed to another function (the health forms once did
- *          that; test:display-timezone drives them); a parameter that defaults to `new Date()`
- *          (`toLocalStamp()` in utils/health-meds.ts and `formatFolderUploadTimestamp()` in
- *          utils/folder-upload.ts read the browser's clock that way today).
+ *          that; test:health-nav-areas drives them).
  * WHY: moved out of the text guard test/test-display-timezone.js (phase 4, R8), which looked for
  *      the getter in the twelve lines after the binding; scope analysis follows the variable.
  */
+
+import { relative } from 'node:path';
 
 const NOW = 'BROWSER-CLOCK: "now" read from the browser\'s clock; ask nowFields() or todayKey() (shared/timezone.ts, #829).';
 const INSTANT = 'BROWSER-CLOCK: an instant read in the browser\'s zone; ask zonedFields(), zonedDateKey() or zonedTimeKey() (shared/timezone.ts, #829).';
@@ -57,9 +60,25 @@ const keyMidnight = (node) => {
 /** @param {any} node a stored value; `key + 'T00:00:00'` is a wall clock and no instant */
 const isValue = (node) => { const n = bare(node); return /^(Identifier|MemberExpression|ChainExpression|TemplateLiteral)$/.test(n?.type) || typeof n?.value === 'string'; };
 
+/**
+ * The open findings: `<path>#<function>`, with the issue that ends it. Only shrinks.
+ * @type {Record<string, string>}
+ */
+export const KNOWN = {
+  // A dose taken now is sent with the device's time; write and read path move together.
+  'public/utils/health-meds.ts#toLocalStamp': '#3705',
+  // The name of an upload folder; harmless, named in the same issue.
+  'public/utils/folder-upload.ts#formatFolderUploadTimestamp': '#3705',
+};
+
+/** @param {any} node the name of the declared function around the node, or '' */
+const functionOf = (node) => { let n = node; while (n && n.type !== 'FunctionDeclaration') n = n.parent; return n?.id?.name ?? ''; };
+
 export const browserClock = {
   create(/** @type {any} */ context) {
     const source = context.sourceCode;
+    const file = relative(context.cwd, context.filename).split('\\').join('/');
+    const known = (/** @type {any} */ node) => `${file}#${functionOf(node)}` in KNOWN;
     /** @param {any} id @returns {any} what the variable `id` was bound to, or null */
     const boundTo = (id) => {
       for (let scope = source.getScope(id); scope; scope = scope.upper) {
@@ -67,6 +86,7 @@ export const browserClock = {
         if (!variable) continue;
         const def = variable.defs[0];
         if (def?.type === 'Variable' && def.node.id.type === 'Identifier') return def.node.init;
+        if (def?.type === 'Parameter') return def.node.params.find((/** @type {any} */ p) => p.type === 'AssignmentPattern' && p.left.name === id.name)?.right ?? null;
         return null;
       }
       return null;
@@ -87,7 +107,7 @@ export const browserClock = {
         const direct = dateArgs(object);
         if (direct?.length === 1 && isValue(direct[0]) && GET.test(method)) context.report({ node: callee.property, message: INSTANT });
         const now = direct ?? (object.type === 'Identifier' ? dateArgs(boundTo(object)) : null);
-        if (now?.length === 0) context.report({ node: callee.property, message: NOW });
+        if (now?.length === 0 && !known(node)) context.report({ node: callee.property, message: NOW });
       },
     };
   },
