@@ -14,7 +14,7 @@
  * ZWEI SEITEN, BEIDE GEMESSEN. Der Trap muss den Absende-Knopf des Formulars
  * nehmen, in dem das Feld steht, und die Eingabezeile muss einen solchen Knopf
  * fuehren - eine Seite allein laesst den Fehler stehen. Der Trap laeuft hier
- * als ECHTE Funktion aus modal.js (`__test.trapFocus`) gegen Attrappen, die
+ * als ECHTE Funktion aus modal.js (`modal-internals.js`) gegen Attrappen, die
  * Eingabezeile kommt aus dem echten `openTaskDetail`.
  *
  * Ausfuehren: npm run test:subtask-compose
@@ -41,7 +41,7 @@ globalThis.document.documentElement.classList = {
   toggle() {}, add() {}, remove() {}, contains() { return false; },
 };
 
-const { __test: modalTest } = takesFakes(await import('../public/components/modal.js'));
+const { modalInternals } = takesFakes(await import('./modal-internals.js'));
 const { openTaskDetail } = await import('../public/components/task-detail.ts');
 
 // --------------------------------------------------------
@@ -98,7 +98,7 @@ function enterIn(panel, field) {
 }
 
 test('Enter in einem Feld mit eigenem Formular klickt DESSEN Absende-Knopf, nicht den ersten des Panels', () => {
-  assert.equal(typeof modalTest.trapFocus, 'function', 'modal.js gibt den Trap nicht mehr fuer Tests heraus');
+  assert.equal(typeof modalInternals.trapFocus, 'function', 'modal/focus-trap.ts hat den Trap nicht mehr');
   // Dokumentreihenfolge des Aufgabenblatts, hier bewusst UMGEKEHRT gestellt:
   // "Kommentieren" steht vorn, damit die Reihenfolge den Fehler nicht verdeckt.
   const kommentarForm = formular();
@@ -106,7 +106,7 @@ test('Enter in einem Feld mit eigenem Formular klickt DESSEN Absende-Knopf, nich
   const kommentieren = knopf('Kommentieren', { form: kommentarForm, imFormular: true });
   const hinzufuegen = knopf('Hinzufuegen', { form: zeile, imFormular: true });
   const panel = panelMit(kommentieren, hinzufuegen);
-  modalTest.trapFocus(panel, 'none');
+  modalInternals.trapFocus(panel, 'none');
 
   enterIn(panel, feld(zeile));
 
@@ -121,7 +121,7 @@ test('ein Formular OHNE eigenen Absende-Knopf faellt weiter auf den des Panels (
   // aus dem Formular, speicherte Enter dort nichts mehr.
   const speichern = knopf('Speichern');
   const panel = panelMit(speichern);
-  modalTest.trapFocus(panel, 'none');
+  modalInternals.trapFocus(panel, 'none');
 
   assert.equal(enterIn(panel, feld(formular())), true);
   assert.equal(speichern.clicks, 1, 'Feld in einem Formular ohne eigenen Knopf');
@@ -138,7 +138,7 @@ test('ein gesperrter Absende-Knopf des eigenen Formulars loest nichts aus - auch
   const hinzufuegen = knopf('Hinzufuegen', { form: zeile, imFormular: true });
   hinzufuegen.disabled = true;
   const panel = panelMit(kommentieren, hinzufuegen);
-  modalTest.trapFocus(panel, 'none');
+  modalInternals.trapFocus(panel, 'none');
 
   enterIn(panel, feld(zeile));
   assert.equal(kommentieren.clicks, 0);
@@ -158,7 +158,7 @@ test('im Bearbeiten-Formular trifft Enter Speichern, nicht einen Knopf der verst
   const kommentieren = knopf('Kommentieren', { form: formular(), imFormular: true, versteckt: true });
   const speichern = knopf('Speichern', { form: bearbeiten });
   const panel = panelMit(hinzufuegen, kommentieren, speichern);
-  modalTest.trapFocus(panel, 'none');
+  modalInternals.trapFocus(panel, 'none');
 
   assert.equal(enterIn(panel, feld(bearbeiten)), true, 'Enter wurde nicht als Absenden behandelt');
   assert.equal(hinzufuegen.clicks, 0, 'Enter im Titelfeld hat den versteckten "Hinzufuegen"-Knopf der Leseansicht ausgeloest');
@@ -174,14 +174,14 @@ test('der Rueckfall nimmt weder versteckte Knoepfe noch die eines FREMDEN Formul
   const versteckt = knopf('Alt', { versteckt: true });
   const speichern = knopf('Speichern');
   const panel = panelMit(versteckt, fremd, speichern);
-  modalTest.trapFocus(panel, 'none');
+  modalInternals.trapFocus(panel, 'none');
 
   assert.equal(enterIn(panel, feld(formular())), true);
   assert.deepEqual([versteckt.clicks, fremd.clicks, speichern.clicks], [0, 0, 1]);
 
   // Und wenn NUR Verstecktes da ist, passiert nichts - Enter bleibt beim Browser.
   const leer = panelMit(knopf('Alt', { versteckt: true }));
-  modalTest.trapFocus(leer, 'none');
+  modalInternals.trapFocus(leer, 'none');
   assert.equal(enterIn(leer, feld(formular())), false, 'ein versteckter Knopf darf Enter nicht verschlucken');
 });
 

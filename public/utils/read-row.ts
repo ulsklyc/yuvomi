@@ -8,7 +8,7 @@
  * Aufrufer. Die naechste Seite mit Leseansicht (#1265) haette eine vierte
  * Kopie angelegt und sich eine der beiden Signaturen ausgesucht.
  *
- * Das Markup ist das von `detailRowEl()` aus components/detail-view.ts - Icon,
+ * Das Markup ist das von `rowMarkup()` aus components/detail-view/index.ts - Icon,
  * Beschriftung, Wert -, als Zeichenkette, weil der geteilte Dialog seinen
  * Inhalt als Markup bekommt. Die Gestalt kommt damit aus detail-view.css (in
  * der Shell geladen), nicht aus einer eigenen Regel.

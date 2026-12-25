@@ -246,7 +246,8 @@ const fastenSeite = ({ active = null, history = [FASTEN], canWrite = true } = {}
   },
   writes: { post: async () => ({ data: { active: { ...LAUFEND } } }), put: async () => ({ data: {} }), patch: async () => ({ data: {} }) },
 });
-const menuePunkte = (/** @type {FakeEl} */ panel) => panel.querySelectorAll('.popover-menu__item[data-action]').map((b) => b.getAttribute('data-action'));
+/** Das "..." des Rings; jede Verlaufszeile hat ihr eigenes (#1800). */
+const menuePunkte = (/** @type {FakeEl} */ panel) => panel.querySelectorAll('#fasting-more-menu .popover-menu__item[data-action]').map((b) => b.getAttribute('data-action'));
 
 test('R23 D14 + R24 E9: Fasten - der FAB startet, der Ring traegt keinen Startknopf, Nachtragen steht an EINER Stelle', async () => {
   // Leer: der Nachtrag ist die Aktion des Leerzustands, nicht ein Menuepunkt.
@@ -296,7 +297,7 @@ test('R24 G5 P2-5: das Fastenziel steht vor dem Start, dieselbe Leiste wie im Bl
     const ziel = panelVon(container, '/health/fasting').querySelectorAll('[data-fasting-goal-host]');
     assert.equal(ziel.length, 1, 'ohne laufendes Fasten traegt die Karte die Ziel-Leiste');
     assert.ok(ziel[0].closest('.fasting-hero'), 'in der Bereit-Karte');
-    const blatt = parseHtml(`<div>${fastingPreferencesHtml({})}</div>`).children[0];
+    const blatt = parseHtml(`<div>${markupOf(fastingPreferencesHtml({}))}</div>`).children[0];
     assert.ok(presets(blatt).length >= 3, 'Reichweite: das Blatt traegt eine Leiste');
     assert.deepEqual(presets(ziel[0]), presets(blatt), 'dieselbe Leiste wie im Blatt');
     /** @type {FakeEl} */ (ziel[0].querySelector('[data-fasting-preset="16"]')).click();
