@@ -46,6 +46,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `GET /api/v1/health/logs` with `before` and `limit`.
 
 ### Changed
+- **Settings -> API access moves an expired token on its own** (#1683). A token that expires while
+  the page is open now changes to "Revoked or expired" without a reload; the list is also read again
+  when you return to the tab. "Revoke" for tokens and wall tablets is now the same icon button as in
+  other lists. "Remove" for a revoked wall tablet is behind the row's "More" button, and its buttons
+  no longer wrap onto a second line on a phone.
 - **Delete sits behind the row's "More" button in the remaining lists** (#1800). Task comments,
   the fasting history, calendar subscriptions, revoked or expired API tokens, lab values and
   medication schedules no longer show a trash can in every row. Open "More" and choose Delete
@@ -58,6 +63,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   runs across the whole row before it closes. Undo is offered as before.
 
 ### Fixed
+- **Selecting text in a dialog no longer closes it** (#3636). A press inside a dialog that was released
+  over the dimmed area around it counted as a click on that area: the dialog closed, or asked whether
+  to discard the changes. The other way round it was the same. A mouse press now closes it only when
+  it starts and ends there.
 - **"Done" after creating an invitation no longer asks to discard changes.** In Settings > Household >
   Family members the invitation was stored and its link shown, but closing the dialog still asked
   whether to throw away what had been entered. It now closes at once.
