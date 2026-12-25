@@ -261,7 +261,7 @@ components:
     textColor: "{colors.ink-on-vivid}"
     rounded: "{rounded.full}"
     size: "44px (mobil, in der Nav-Kapsel) / 48px (Desktop)"
-  # Die Bildmarke selbst (utils/brand-mark.js, seit R18): ein SVG mit eigenem
+  # Die Bildmarke selbst (utils/brand-mark.ts, seit R18): ein SVG mit eigenem
   # Verlauf und drei weissen Kreisen (82 % Deckung), in beiden Themes dieselbe.
   # Der Traeger (.auth-hero__mark) gibt nur Groesse, Rundung und --shadow-md.
   # Bis R18 stand hier ein in Akzent gefuelltes Tile mit Zeichen in
@@ -394,7 +394,7 @@ Visual language (colour, typography, components, AA) lives in this document and
 `tokens.css`. **Spatial composition** - page width, header/body alignment,
 composition modes, and extension layout rules - lives in
 [`docs/PAGE-COMPOSITION.md`](docs/PAGE-COMPOSITION.md) with primitives in `layout.css` and
-`public/utils/page-layout.js`.
+`public/utils/page-layout.ts`.
 
 ## Direction Contract
 
@@ -776,7 +776,7 @@ Inhalt, kein Verlauf ueber eine Karte, kein Text auf einer Flaeche, die nicht ge
   **Schraffur als zweite Kodierung (R20):** bei Tritanopie liegen Serie 2/7 (dE 5,6) und 3/6
   (6,2) unter 8; statt neuer Farben tragen Serie 6 und 7 eine 45-Grad-Schraffur
   (`--chart-texture-ink`, `--chart-texture-tile`, `categoryTexture()` in
-  `utils/budget-category-colors.js`) in Donut, Kategorie-, Unterkategorie- und Planbalken. Die
+  `utils/budget-category-colors.ts`) in Donut, Kategorie-, Unterkategorie- und Planbalken. Die
   Balkenkachel ist um 1/Skala breiter, weil der Balken per scaleX waechst, und die Richtung ist
   das Eckwort `to bottom right`, kein Winkel: ein fester Winkel blieb in der breiten Kachel 45 Grad
   und stand nach dem Stauchen fast senkrecht (#2084). `test:budget-ui`
@@ -1111,7 +1111,7 @@ Subheadline 15, Footnote 13, Caption 2 11.
 - Inputs nie unter 16px (`--text-base`, iOS-Zoom-Schwelle).
 
 ### Datum, Zeit, Abstand, Anteil (R23, D11)
-EINE Schreibweise, aus `public/utils/date-format.js`; kein Modul setzt sie selbst zusammen.
+EINE Schreibweise, aus `public/utils/date-format.ts`; kein Modul setzt sie selbst zusammen.
 - **Uhrzeit** nach der 12-/24-Stunden-Einstellung (`clockText`), das Zeitwort ("Uhr") einmal
   am Ende und nie im 12-Stunden-Format. **Spanne** "06:00 - 14:00" (`timeSpanText`,
   Schicht `shiftTimeText` mit "+1" ueber Mitternacht) - auch im Schichtplan und in der
@@ -1266,7 +1266,7 @@ das Verhaeltnis haelt.
   ersten gezeichneten Bild (`.items-lanes.is-sized`): bis dahin legt jede Kategorie einmal ganz
   und merkt sich ihre Hoehe (`contain-intrinsic-size: auto`), danach wechselt keine die Spalte.
 - **Der erste Aufbau einer langen Liste zeichnet nur, was im Bild steht (R22-F, F2.1):**
-  Aufgaben und Einkauf bauen ihre Zeilen ueber `utils/row-fill.js` - jede Zeile ausserhalb des
+  Aufgaben und Einkauf bauen ihre Zeilen ueber `utils/row-fill.ts` - jede Zeile ausserhalb des
   Bildes (plus ein Viertel Bildschirm) steht als `.row-pending` in der Hoehe ihrer Zeile
   (`--row-pending-size` = dieselbe Content-Box wie das `contain-intrinsic-size` des Moduls) und
   kommt in Happen nach dem naechsten Bild. Ganz gezeichnet wird bei jedem weiteren Aufbau, auf
@@ -1290,7 +1290,7 @@ das Verhaeltnis haelt.
 - **Ein Kontextmenue geht am Zeiger auf (R22 S9):** ein Menue ohne sichtbaren Ausloeser
   (Personenauswahl der Aufgabenzeile per Rechtsklick/Long-Press, „Erledigt von ..." aus dem
   Mehr-Menue des Detail-Fusses) oeffnet ueber `showPopoverMenuAt(panel, { x, y, above })`
-  (utils/popover-menu.js): linke obere Ecke am Punkt, kippt auf die andere Seite, wo kein Platz
+  (utils/popover-menu.ts): linke obere Ecke am Punkt, kippt auf die andere Seite, wo kein Platz
   ist; `above` stellt es ueber einen Ausloeser im Fuss. Der Punkt gilt fuer ein Oeffnen. Vorher
   rechnete das Menue am unsichtbaren Knopf und hing am Laptop ueber der Seitenleiste.
   Guards: `test:popover-menu`, `test:people-pickers`, `test:task-detail-finish` ("R22").
@@ -1298,11 +1298,11 @@ das Verhaeltnis haelt.
   legen ihre Eintraege per `popoverMenuHtml({ defer: true })` / `rowMenuHtml({ defer: true })`
   in ein `<template>`, das `beforetoggle` beim Oeffnen einhaengt (die Wurzel braucht
   `installPopoverMenus`); Aufdeck-Flaechen tragen ihren Inhalt als `deferredRevealHtml()`,
-  eingehaengt mit `touchstart` bzw. dem Wisch-Hinweis (utils/swipe-row.js). Lucide-Zeichen einer
+  eingehaengt mit `touchstart` bzw. dem Wisch-Hinweis (utils/swipe-row.ts). Lucide-Zeichen einer
   langen Liste kommen je ZEILE in Sicht-Reihenfolge (`drawIconsInSightOrder`, utils/ux.js: Kopf
   und 30 Zeilen sofort, der Rest in Happen je Task). Wer im Aufbau misst, misst nur, was er
   braucht: `getClientRects()` an einer aufgeschobenen Zeile zwingt deren Layout nach (Vorwahl
-  der Spaltenform fragt deshalb nur bis zur ersten sichtbaren Zeile, utils/master-detail.js),
+  der Spaltenform fragt deshalb nur bis zur ersten sichtbaren Zeile, utils/master-detail.ts),
   `innerWidth` erzwingt ein ausstehendes Layout (`matchMedia` nicht). Eine Kanban-Spalte zeigt
   hoechstens 50 Karten, darunter "N weitere anzeigen" (`KANBAN_COL_CAP`). Gemessen mobil 4x CPU,
   261 Aufgaben/259 Artikel mit je einer Gruppe von 120: Aufbau-Frame 593 -> 263 ms bzw.
@@ -1362,7 +1362,7 @@ das Verhaeltnis haelt.
   keine Glyphen-Fonts.
 - **Ein Modul fuehrt EIN Zeichen, in EINER Hand** (2026-08-17). Wo ein Modul sich zu erkennen
   gibt - Leiste, Sidebar, „Mehr"-Blatt, Widget-Kopf, Kennzahl-Kachel, „Heute wichtig", Suche,
-  Wand -, zeichnet Yuvomis eigener monoliniger Satz (`public/nav-icons.js`); was er nicht
+  Wand -, zeichnet Yuvomis eigener monoliniger Satz (`public/nav-icons.ts`); was er nicht
   kennt, faellt auf Lucide zurueck. Aktions- und Zustandszeichen (Chevron, Plus, Uhrzeit-Slot
   einer Mahlzeit) bleiben Lucide - sie beantworten nicht „welches Modul".
   **Der Fehler war nicht ein falscher Glyph, sondern die dritte Tabelle:** die Zuordnung
@@ -1401,7 +1401,7 @@ das Verhaeltnis haelt.
   `--ease-out` nahm dort 80 % der Hoehe in 60ms, die Nachbarn sprangen hinterher. **Ausklappen
   ist seit R19 Compositor-Arbeit:** die Zeile blendet aus und wird 3 % kleiner (opacity,
   transform), faellt dann in einem Frame auf null, und die Nachbarn gleiten per FLIP
-  (`flipPlayElements` in `utils/flip.js`) nur mit `transform` nach - keine Hoehe, kein Abstand
+  (`flipPlayElements` in `utils/flip.ts`) nur mit `transform` nach - keine Hoehe, kein Abstand
   je Frame (am 4x gedrosselten Telefon sprang die Hoehenanimation in Stufen). Unter reduzierter
   Bewegung blendet die Zeile aus und die Nachbarn blenden an ihrer neuen Stelle ein, statt um
   die Zeilenhoehe zu springen. **Seit R21 (D3) erst gleiten, dann schliessen:** fiel die Zeile
@@ -1465,7 +1465,7 @@ das Verhaeltnis haelt.
   abloest (Leseansicht -> Bearbeiten), fuellt sofort. Guard: `test:modal-dialog`.
 - **Die Dokumentvorschau ist nie eine leere Buehne (R21 S8):** der Betrachter stellt die Vorschau,
   die die Kachel schon gerastert hat (data:-URL nur im Seitenspeicher,
-  `utils/document-thumbs.js`), als Poster in dieselbe Rasterzelle wie das Bild, darueber ein
+  `utils/document-thumbs.ts`), als Poster in dieselbe Rasterzelle wie das Bild, darueber ein
   Ladezeichen in seiner Kapsel; das Bild blendet darueber (`--duration-sm`), sobald es da ist oder
   scheitert, und das Poster tritt zurueck (Deckkraft, damit ein Bild mit Transparenz es nicht
   durchscheinen laesst). Gleiches Seitenverhaeltnis, also gleiche Groesse - nichts springt. Am
@@ -1476,7 +1476,7 @@ das Verhaeltnis haelt.
   nehmen die 4 % Wachstum zurueck (`overlay`/`display` diskret, `--duration-xs` gegen
   `--duration-md` der Einfahrt). Zwei `transition`-Deklarationen, die erste ohne
   `allow-discrete`: wo der Browser es nicht kennt, schliesst das Menue hart wie zuvor.
-- **Listenbewegung - der Standard (`utils/list-motion.js`):** eine Liste, die ihre Zeilen neu
+- **Listenbewegung - der Standard (`utils/list-motion.ts`):** eine Liste, die ihre Zeilen neu
   baut, zeichnet ueber `redrawList(host, render, { selector, keyAttr })`: der Aufbau aus dem
   Leeren blendet einmal gestaffelt ein, eine neue Zeile tritt ein (`expandIn`), eine reine
   Umsortierung gleitet (FLIP) - nie zwei Bewegungen uebereinander. Eine Zeile, die geht, klappt
@@ -1503,7 +1503,7 @@ das Verhaeltnis haelt.
   ueber `hadRecentInput` verschweigt; die Sonden zaehlen deshalb alle `layout-shift`-Eintraege.
   Einstellungsblaetter: ein Abschnitt erscheint ganz und in der Reihenfolge des Blatts
   (`revealSectionsInOrder`, shell.js); bis dahin liegt sein Traeger ausserhalb des Flusses
-  (`[data-pending]`, settings.css), das Skelett steht an der Kante. Kaltstart mobil Mitglieder
+  (`[data-pending]`, settings-shell.css), das Skelett steht an der Kante. Kaltstart mobil Mitglieder
   0,25 -> 0, Modulblatt Kalender 0,53 -> 0, Gesundheit 0,20 -> 0 (Desktop 0,13/0,10 -> 0). Guard:
   `test:settings-navigation`. Budget-Reiter Abos und Aufteilung: der Kennzahl-Slot steht ab dem
   ersten Bild in Zielform (`metricGlanceSkeletonHtml`/`metricCardsSkeletonHtml`, dasselbe Markup
@@ -1520,7 +1520,7 @@ das Verhaeltnis haelt.
   wechselte der Scrollport mit, meldete Chrome 0,0538 an `#task-list`, obwohl die Liste sichtbar
   an derselben Stelle begann (R24 S13, `test:tasks-split`). Zeilenweise `content-visibility`
   siehe „Lange Listen" (ab Zeile 20, Platzhalter = Content-Box, `test:frontend-audit`).
-- **Inhaltswechsel - der Standard (`utils/content-swap.js`):** derselbe Traeger, neuer Inhalt
+- **Inhaltswechsel - der Standard (`utils/content-swap.ts`):** derselbe Traeger, neuer Inhalt
   (Reiterwechsel im Modul, Monats-/Wochen-Blaettern, Bereichswechsel) tauscht ueber
   `swapContent(host, update, { direction })`: Blende ab 0,4 Deckkraft (kein leerer Frame),
   auf Wunsch 8px Versatz in Schrittrichtung (in RTL gespiegelt, derselbe Richtungssinn wie das
@@ -1528,7 +1528,7 @@ das Verhaeltnis haelt.
   Endzustand haengt an keiner Animation. Reduzierte Bewegung: nur eine kurze Blende. Ein neuer
   Aufruf bricht den laufenden ab, nichts sperrt Eingaben. Die Richtung kommt aus
   `wireTablist` (`onChange(id, { direction })`) bzw. vom Stepper (`swapPeriod` in
-  `utils/period-stepper.js`). Die Seite selbst wechselt weiter ueber `swapPage` (naechster
+  `utils/period-stepper.ts`). Die Seite selbst wechselt weiter ueber `swapPage` (naechster
   Punkt). Zwei kleine Geschwister in `utils/ux.js`: `toggleRegion(region, open)` fuer per
   `hidden` geschaltete Aufklapper, `growBars(root, { selector, memo })` fuer Balken ueber
   `--bar-scale` (der Endwert steht im Markup, der Helfer setzt nur den Startwert). Seit R17
@@ -1539,7 +1539,7 @@ das Verhaeltnis haelt.
   Pausieren/Fortsetzen. Drittes Geschwister: `drawChartOnce(memo, { lines, arcs })` - Kurven
   zeichnen sich entlang der Zeitachse ein (`clip-path`), Ringsegmente fuellen sich im
   Uhrzeigersinn, EINMAL je Sitzung und Diagramm; Blaettern spielt es nicht neu ab.
-- **Zeitraum-Wisch (`utils/period-swipe.js`):** Kalender (Monat, Woche, Tag) und seit R17 die
+- **Zeitraum-Wisch (`utils/period-swipe.ts`):** Kalender (Monat, Woche, Tag) und seit R17 die
   Budget-Reiter mit Zeitachse (`TAB_CAPS.month`: Budget, Plan, Berichte) blaettern per
   waagerechtem Wisch ueber denselben Stepper wie die Pfeile. Senkrecht gewinnt das Scrollen;
   was selbst waagerecht arbeitet (`.u-scroll-fade`, die Diagrammflaeche der Berichte,
@@ -1574,7 +1574,7 @@ das Verhaeltnis haelt.
   `data-head-collapse="module"` urteilt nicht selbst, das Modul ruft `requestHeadCollapse()` -
   der Telefon-Monat faltet ihn mit dem Raster (Guard `test:ux-utils` "R21").
 - **Seitenwechsel:** Kontinuitaet vor Effekt - Navigation, Kopf und Tab-Leisten STEHEN, nur
-  der Inhalt wechselt. Der Router tauscht per View Transition (`utils/view-transition.js`).
+  der Inhalt wechselt. Der Router tauscht per View Transition (`utils/view-transition.ts`).
   **Seit R22 (D1) schneidet der Wechsel zwischen gleichrangigen Zielen** (Tab-Leiste,
   Seitenleiste, Mehr-Blatt, Befehlspalette/Suche, Kuechen-Reiter): das alte Bild steht, bis die
   Zielseite gezeichnet hat (hoechstens `FIRST_RENDER_WAIT_MS`, danach ihr Skelett), dann ein
@@ -1624,7 +1624,7 @@ das Verhaeltnis haelt.
   Wechsel ueber `swapContent` mit `direction` +1 hinein, -1 zurueck. Das ist die benannte
   Ausnahme zur Regel "Seiteninhalt bewegt sich nicht": der Wechsel zwischen Geschwistern
   schneidet (R22, D1). Neben einer Seitenleiste bzw. in der Split-Ansicht bleibt es bei der Blende.
-  **Seit R19 mit altem Bild (`swapRegion(host, update, { direction })`, utils/content-swap.js):**
+  **Seit R19 mit altem Bild (`swapRegion(host, update, { direction })`, utils/content-swap.ts):**
   eine View Transition mit Typ `region-forward`/`region-back`/`region-fade` (Regeln in
   layout.css, Name `region-swap` nur fuer die Dauer). Vorwaerts schiebt sich die neue Ebene von
   der Seite herein (24 %, `--duration-lg`), die alte tritt um ein Drittel zurueck und blendet
@@ -1656,7 +1656,7 @@ das Verhaeltnis haelt.
   `test:motion` (kein :active-Skalenliteral, die Liste der Bausteine mit ihrer Stufe).
 - **Blatt-Geste zu Ende gefuehrt (R18):** der Tipp- und Esc-Ausgang bleibt der kurze Hub. Nach
   einer Zieh-Geste faehrt das Blatt von der Lage des Fingers aus dem Bild
-  (`utils/sheet-drag.js`, Web Animations API auf `translate`): Dauer = Reststrecke /
+  (`utils/sheet-drag.ts`, Web Animations API auf `translate`): Dauer = Reststrecke /
   Loslass-Tempo, geklemmt zwischen `--duration-xs` und `--duration-md`. Unter der Schwelle
   federt es mit derselben Rechnung zurueck (hoechstens `--duration-lg`). Die Abdunklung des
   Mehr-Blatts folgt dem Zug (`--sheet-pull` am Backdrop, nur `opacity`); am Dialog-Sheet nicht -
@@ -1664,7 +1664,7 @@ das Verhaeltnis haelt.
 - **Theme-Wechsel (R18):** die Wahl in den Einstellungen blendet ueber die Wurzel
   (`swapTheme`, 200ms). Der Nachtwechsel des Wandmodus schaltet ohne Blende.
 - **Seitenleiste ein-/ausklappen (R24 S12):** EIN Layout, dann eine View Transition
-  (`glideSidebar`, utils/sidebar-glide.js): Tafel und Inhalt tragen nur waehrend des
+  (`glideSidebar`, utils/sidebar-glide.ts): Tafel und Inhalt tragen nur waehrend des
   Wechsels einen Namen (`html.sidebar-gliding`), ihre Kanten gleiten in `--duration-xl` +
   `--ease-out`, die Bilder werden nicht gestaucht (`object-fit: none`, links verankert,
   von der Gruppe beschnitten). Vorher liefen `width` und `margin-left` 400 ms per
@@ -1713,7 +1713,7 @@ Seitdem steht jede Seite hinter der Shell in **genau einem von drei Regimen**:
   als Pfad (`/settings/<bereich>/<blatt>`, `/health/<bereich>`, Option `address` des
   Bausteins) statt als `?open=`. Vorbild ist Apples Mail. Umsetzung:
   `.app-page--list-detail` an der Seitenwurzel (Container `module-surface`) plus der Baustein
-  `utils/master-detail.js` (`.split-view` in layout.css); die Aufteilung (`split`) war das
+  `utils/master-detail.ts` (`.split-view` in layout.css); die Aufteilung (`split`) war das
   erste Modul dieser Art und fuehrt ihre eigene Geometrie.
 - **Flaeche** - die volle Hauptspalte fuer Seiten, deren Inhalt selbst zweidimensional ist:
   Raster, Board, Masonry, Kacheln, Diagramme. Umsetzung: `full` oder `dashboard`; das Budget
@@ -1786,7 +1786,7 @@ Liste schliesst und fragt), der eine History-Marker und die Serien-Rueckfragen b
 sind. Wird die Spalte waehrenddessen zu schmal, wird es wieder das Fenster. EIN Weg: die
 Kopf-Aktion mit `dock: true` (`detailPaneHeaderEl`) bzw. Enter auf der gewaehlten Zeile meldet die
 Spalte an (`dockNextModal`, components/modal.js), das naechste `openModal()` nimmt sie - Aufgaben,
-Kontakte, Inventar, Geburtstage (ueber detail-view.js) und Rezepte (`test:modal-dialog`,
+Kontakte, Inventar, Geburtstage (ueber detail-view.ts) und Rezepte (`test:modal-dialog`,
 `test:master-detail`).
 
 **Waehrend gewaehlt wird, gehoert der untere Rand der Auswahl** (R20, Muster Apple Erinnerungen).
@@ -1803,7 +1803,7 @@ Knoepfe (Rueckfrage, Fokus auf Abbrechen und Esc wie in der Pille); Detail und L
 im Baum und kehren danach zurueck. Die schwebende Pille entfaellt dort - sie stand ueber dem
 Detail einer anderen Zeile, und zwei Loeschen mit verschiedener Reichweite waren sichtbar.
 Darunter und ohne Baustein (Aufgaben-Brett) bleibt es die Pille. EIN Weg fuer alle Seiten:
-`setSelectionBulk(handle, spec)` in `utils/master-detail.js` (Aufgaben, Kontakte;
+`setSelectionBulk(handle, spec)` in `utils/master-detail.ts` (Aufgaben, Kontakte;
 `test:master-detail`).
 
 **Der klebende Kopf der Detailspalte bleibt oben** (R16, 2026-09-28). Im Zyklus-Kalender der
@@ -1941,7 +1941,7 @@ Weg zu den Mitgliedern. Ein Tipp mit Ziel ist ein Link mit eigenem Text, nie HTM
 Locale-String (`test:health-cycle`, `test:settings-navigation`).
 
 **EINE Personenwahl fuer das ganze Modul (R23, D4).** Die Person gilt je Sitzung fuer alle
-Bereiche (`utils/health-person.js`, sessionStorage je Konto): jeder Bereich liest sie beim Oeffnen
+Bereiche (`utils/health-person.ts`, sessionStorage je Konto): jeder Bereich liest sie beim Oeffnen
 und prueft sie gegen seine Mitgliederliste, jede Wahl schreibt sie - auch im Fasten, das bei einer
 Person ohne lesbares Fasten auf die eigene zurueckfaellt. Steht eine fremde Person, nennt jeder
 Bereich sie im Hinweis ("Du traegst fuer X ein" bzw. nur lesen, auch das Fasten), und die Zeilen
@@ -1968,7 +1968,7 @@ mit "Heute faellig" vor die Bereichsliste. **Was nicht gemessen ist, bekommt kei
 Kachel:** keine grauen Felder mit "-" (ein Kind ohne Messung hatte neun, 145.200px² am Laptop), sondern
 EINE ruhige Zeile "Noch keine Messwerte" mit der Erfassen-Aktion (`.card-empty-row`, seit DW p7 geteilt); die
 Vitalwerte-Seite listet leere Messarten auf jeder Breite in "Weitere Messwerte". **Die Kurven sind
-ablesbar:** Mindestspanne je Messart (`minSpan` in utils/health-vitals.js, z. B. Blutzucker 40 mg/dL -
+ablesbar:** Mindestspanne je Messart (`minSpan` in utils/health-vitals.ts, z. B. Blutzucker 40 mg/dL -
 drei Werte zwischen 88 und 90 standen vorher auf einer 0,5er-Achse), die Einheit am obersten
 Achsenwert ("120 mmHg", `chartGridMarkup({ unit })`), der Puls auf eigener Achse unter dem Blutdruck
 (`axes`), keine Farblegende und seit #2538 kein Name im Plot: die Ueberschrift und die Einheit an der
@@ -1982,7 +1982,7 @@ zeigt `areaEmptyHtml`: Glyphe des Bereichs, Titel, Satz und die Anlege-Aktion (s
 FAB bzw. Kopf-Pille tragen dasselbe Verb violett); ein leerer ABSCHNITT in einem Bereich mit
 Inhalt ist die ruhige Zeile `cardEmptyRowHtml` (Satz + Erfassen, wo es etwas zu erfassen gibt;
 ausserhalb einer Karte mit eigener Flaeche `--surface`). Seit DW p7 steht sie in
-utils/empty-state.js (`.card-empty-row`, layout.css) und traegt auch die leeren Kacheln der
+utils/empty-state.ts (`.card-empty-row`, layout.css) und traegt auch die leeren Kacheln der
 Uebersicht: die Aktion bleibt am Zeilenende und bricht nie unter den Satz, der Satz gibt nach;
 wo der Satz das Objekt nennt, traegt die Aktion nur das Verb ("Hinzufuegen") und verweist per
 `aria-describedby` auf ihn. Nie ein nackter grauer Satz, nie eine
@@ -2106,7 +2106,7 @@ je Aufrufer; sie kehrt mit dem Schliessen zurueck, wenn ihre Teilmenge noch best
 genau auf "Speichern" des Kalenderdialogs, der Klick verwarf die Erinnerung und speicherte
 nichts. `pointer-events: none` am Toast waere keine Antwort (der Knopf bliebe verdeckt, und
 der Erinnerungs-Toast ist selbst bedienbar); CSS-Ankerpositionierung auch nicht (iOS vor 26
-kennt sie nicht, und die Wahl haengt an gemessenen Hoehen). `public/utils/toast-placement.js`
+kennt sie nicht, und die Wahl haengt an gemessenen Hoehen). `public/utils/toast-placement.ts`
 waehlt deshalb die erste passende Lage: dort, wo er steht; ueber dem Dialog; darunter; an
 seinem Platz ueber reinem Inhalt; im Dialog direkt ueber der unteren Leiste; die naechste
 freie Kante. Als Leiste zaehlen `.modal-panel__header/__footer`, `.modal-actions`,
@@ -2119,14 +2119,14 @@ ueber ihrem Inhalt (Aufgaben 1440: y 371-424 in x 883-1263). **Hoechstens EINE R
 (R22, D18):** ein neuer Toast ersetzt den stehenden, fuer den alten gilt seine Handlung (sein
 `onExpire` laeuft wie nach der Frist); beim Modulwechsel endet sie ebenso (`endModuleFeedback`,
 die Kueche zaehlt als ein Modul). **Auch die, die erst noch kaeme (R24):** der Wechsel macht die
-Modul-Marke alt (`feedbackScope`, utils/toast-show.js); eine Quittung hinter einem `await` nimmt
+Modul-Marke alt (`feedbackScope`, utils/toast-show.ts); eine Quittung hinter einem `await` nimmt
 die Marke vor der Anfrage und erscheint mit alter Marke gar nicht (gemessen vorher: "erledigt"
 300 ms nach dem Wechsel im Kalender). Fehler und Warnung erscheinen trotzdem. Dauerhafte Toasts (Erinnerungen) sind keine Rueckmeldung und
 bleiben. **Erinnerungen sind ein eigener Kanal (R22, S10):** zeitgebunden, 30 s, mit eigenem
 Verwerfen - sie stehen im selben Stapel neben der einen Rueckmeldung, nie auf ihr (gemessen
 390, 1280 mit Detailspalte, 1440: keine Ueberlappung, die Rueckmeldung behaelt ihre Lage).
 Zusammen stehen hoechstens drei Toasts; Platz macht nur eine aeltere Erinnerung
-(`capPersistentToasts`, utils/toast-surface.js), nie die Rueckmeldung samt Rueckgaengig - bis
+(`capPersistentToasts`, utils/toast-surface.ts), nie die Rueckmeldung samt Rueckgaengig - bis
 R22 nahm die Erinnerung den aeltesten Toast der Flaeche, gleich welchen.
 Pruefebene: test:toast-show, test:toast-placement. Findet sich kein Platz, zeigt der Stapel nur den juengsten
 Toast, die uebrigen stehen `inert` als `.toast--tucked` bereit. Ein Dialog mit eigener
@@ -2190,50 +2190,50 @@ sind Dokumente (ein Werkzeugmenue), Kalender (Filterblatt, Dialogfuss) und der B
 
 | Frage | Die EINE Antwort | Baustein | Nicht mehr |
 |---|---|---|---|
-| Bearbeiten/Loeschen/Mehr an einer Zeile | **Zeilenaktionen (Entscheidung Ulas, 2026-10-07; ersetzt die Lesart "alles sichtbar" aus ignore.md):** je Zeile HOECHSTENS ZWEI dauerhaft sichtbare Icon-Aktionen (`.row-action`; seit R21: EINE Handlung plus Mehr-Knopf, Reihenfolge und Griff siehe **D10 Zeilen-Endzone**); alles Weitere und alles Destruktive steht als Eintrag mit Icon UND Wort hinter EINEM dauerhaft sichtbaren Mehr-Knopf. Nichts wird hinter Hover oder Geste versteckt; Wischen bleibt Zusatzweg; Loeschen bleibt widerrufbar bzw. fragt nach wie vorher. Der Zieh-Griff und sein Auf/Ab-Paar zaehlen nicht. **Zeilenaktionen sind neutral**, auch Anrufen in der Kontaktzeile (R23, Ulas 2026-10-25; vorher gruen nach Audit F1): Farbe traegt nur der Danger-Eintrag, die Leseansicht faerbt "Anrufen" als ihre Hauptaktion in der Modulfarbe. Keine Textkapsel ("Bearbeiten"/"Loeschen" als `.btn`) in einer Listenzeile. Benannte Ausnahmen: die Mahlzeit-Karte (kein Papierkorb, Loeschen im Dialog der Karte), die Werkzeugleiste im Kopf des Dokumentbetrachters (keine Listenzeile). Guards: `test:control-dialect` `row-action-count`, `row-text-capsule`, `row-danger-visible` (Ratchet) | `rowActionHtml()` / `rowActionEl()` und `rowMenuHtml({ id, label, items })` (utils/row-action.js; baut auf `popoverMenuHtml`) | `btn--secondary btn--icon` (violett umrandet), `btn--danger-outline` als Ring, eigene Stiftzellen, `btn--icon btn--sm` |
+| Bearbeiten/Loeschen/Mehr an einer Zeile | **Zeilenaktionen (Entscheidung Ulas, 2026-10-07; ersetzt die Lesart "alles sichtbar" aus ignore.md):** je Zeile HOECHSTENS ZWEI dauerhaft sichtbare Icon-Aktionen (`.row-action`; seit R21: EINE Handlung plus Mehr-Knopf, Reihenfolge und Griff siehe **D10 Zeilen-Endzone**); alles Weitere und alles Destruktive steht als Eintrag mit Icon UND Wort hinter EINEM dauerhaft sichtbaren Mehr-Knopf. Nichts wird hinter Hover oder Geste versteckt; Wischen bleibt Zusatzweg; Loeschen bleibt widerrufbar bzw. fragt nach wie vorher. Der Zieh-Griff und sein Auf/Ab-Paar zaehlen nicht. **Zeilenaktionen sind neutral**, auch Anrufen in der Kontaktzeile (R23, Ulas 2026-10-25; vorher gruen nach Audit F1): Farbe traegt nur der Danger-Eintrag, die Leseansicht faerbt "Anrufen" als ihre Hauptaktion in der Modulfarbe. Keine Textkapsel ("Bearbeiten"/"Loeschen" als `.btn`) in einer Listenzeile. Benannte Ausnahmen: die Mahlzeit-Karte (kein Papierkorb, Loeschen im Dialog der Karte), die Werkzeugleiste im Kopf des Dokumentbetrachters (keine Listenzeile). Guards: `test:control-dialect` `row-action-count`, `row-text-capsule`, `row-danger-visible` (Ratchet) | `rowActionHtml()` / `rowActionEl()` und `rowMenuHtml({ id, label, items })` (utils/row-action.ts; baut auf `popoverMenuHtml`) | `btn--secondary btn--icon` (violett umrandet), `btn--danger-outline` als Ring, eigene Stiftzellen, `btn--icon btn--sm` |
 | Name der Zeilenaktion | nennt das OBJEKT: "Anna anrufen", "Kategorie Obst loeschen" | `t('common.editNamed' / 'deleteNamed' / 'removeNamed' / 'moreActionsNamed', { name })` oder ein Modul-Key mit `{{name}}` | zwoelfmal "Anrufen", fuenfmal "Loeschen" |
-| Suchen | EIN Suchfeld: gefuellte Kapsel (`--color-fill-field`, `--radius-full`, Kante transparent, Fokus = Akzentkante + Ring; ihr Traeger ist nie dieselbe Flaeche - dunkel ist `--color-surface-raised` gleich `--color-fill-field`, die Einstellungsspalte traegt deshalb `--color-surface` wie jede Karte auf dem Grund, R24, `test:frontend-audit`), mobil im Kopf die Icon-Form. Am Desktop (ab 1024px) EINE Breite `--page-search-width` (320px, endet in Liste+Detail vor der Listenspur) an EINER Stelle: der Center-Slot direkt hinter dem Titel (Referenz Dokumente) | `renderPageSearch({ className: '... page-toolbar__center' })` + `wirePageSearch()` (utils/page-search.js); Breite und Lage stehen in page-search.css; die globale Suche teilt die Regel per Selektorliste; eine Suche nur fuer einen Abschnitt steht in dessen Kopf (`.section-toolbar`, Hauptbuch im Budget) mit derselben Breite und mobil derselben Icon-Form. Die globale Suche (⌘K) ist eine ARIA-1.2-Combobox: der erste Treffer ist vorgewaehlt, Pfeile bewegen nur die Markierung (der Fokus bleibt im Feld, nachkommende Treffer lassen sie an ihrer Zeile), Enter oeffnet sie (`utils/palette-combobox.js`, R16). Reihenfolge seit R20: Gehe zu, Daten, Neu anlegen; ein Namensanfang schlaegt ein Teilstueck (`paletteRank`), das Verb holt Anlege-Befehle erst ab drei Zeichen, gemischte Sektionen tragen das Modulsiegel an der Zeile, und ohne Treffer steht der Befehl, die Eingabe als Aufgabe anzulegen. Seit R21 nennt eine Fusszeile die Tasten (Pfeile, Enter, Esc; nur mit feinem Zeiger, `aria-hidden`), und Termine stehen kommend vorn, Vergangenes dahinter (juengstes zuerst; `upcomingEventsFirst`, server/services/search.js, `test:search`) | eigene Felder mit 10/12/16px-Ecke, randlose Leisten, `form-input type=search`; Modulbreiten (neun Breiten 280-830px) und Auto-Rand ans Zeilenende |
+| Suchen | EIN Suchfeld: gefuellte Kapsel (`--color-fill-field`, `--radius-full`, Kante transparent, Fokus = Akzentkante + Ring; ihr Traeger ist nie dieselbe Flaeche - dunkel ist `--color-surface-raised` gleich `--color-fill-field`, die Einstellungsspalte traegt deshalb `--color-surface` wie jede Karte auf dem Grund, R24, `test:frontend-audit`), mobil im Kopf die Icon-Form. Am Desktop (ab 1024px) EINE Breite `--page-search-width` (320px, endet in Liste+Detail vor der Listenspur) an EINER Stelle: der Center-Slot direkt hinter dem Titel (Referenz Dokumente) | `renderPageSearch({ className: '... page-toolbar__center' })` + `wirePageSearch()` (utils/page-search.ts); Breite und Lage stehen in page-search.css; die globale Suche teilt die Regel per Selektorliste; eine Suche nur fuer einen Abschnitt steht in dessen Kopf (`.section-toolbar`, Hauptbuch im Budget) mit derselben Breite und mobil derselben Icon-Form. Die globale Suche (⌘K) ist eine ARIA-1.2-Combobox: der erste Treffer ist vorgewaehlt, Pfeile bewegen nur die Markierung (der Fokus bleibt im Feld, nachkommende Treffer lassen sie an ihrer Zeile), Enter oeffnet sie (`utils/palette-combobox.ts`, R16). Reihenfolge seit R20: Gehe zu, Daten, Neu anlegen; ein Namensanfang schlaegt ein Teilstueck (`paletteRank`), das Verb holt Anlege-Befehle erst ab drei Zeichen, gemischte Sektionen tragen das Modulsiegel an der Zeile, und ohne Treffer steht der Befehl, die Eingabe als Aufgabe anzulegen. Seit R21 nennt eine Fusszeile die Tasten (Pfeile, Enter, Esc; nur mit feinem Zeiger, `aria-hidden`), und Termine stehen kommend vorn, Vergangenes dahinter (juengstes zuerst; `upcomingEventsFirst`, server/services/search.js, `test:search`) | eigene Felder mit 10/12/16px-Ecke, randlose Leisten, `form-input type=search`; Modulbreiten (neun Breiten 280-830px) und Auto-Rand ans Zeilenende |
 | Folge gleichartiger Zeilen | `.row-carrier` (Surface, `--radius-lg`, `--shadow-sm`, Haarlinien `> * + *`); liegt die Liste schon in einer Karte: `.row-divided` | list-row.css | `.list-rows` (12px, ohne Schatten) - laeuft aus, danach faellt die Regel |
-| Anlegen | `page-fab` MIT Nomen: mobil in der Kapsel, am Desktop angedockt als Kopf-Pille "+ Nomen" (Kuerzel "n" angesagt); ein Kontext-FAB nennt je Tab sein Nomen (ein Nomen, keine Verbphrase) | `createPageFab({ dockLabel })`, `setPageFabAction(fab, { label, dockLabel, onClick })` (utils/fab.js) | schwebender FAB ohne Nomen, dessen Bedeutung mit dem Tab wechselt; Inline-Anlegeformulare ueber der Liste; eigener Kopfknopf `.toolbar-new-btn` |
+| Anlegen | `page-fab` MIT Nomen: mobil in der Kapsel, am Desktop angedockt als Kopf-Pille "+ Nomen" (Kuerzel "n" angesagt); ein Kontext-FAB nennt je Tab sein Nomen (ein Nomen, keine Verbphrase) | `createPageFab({ dockLabel })`, `setPageFabAction(fab, { label, dockLabel, onClick })` (utils/fab.ts) | schwebender FAB ohne Nomen, dessen Bedeutung mit dem Tab wechselt; Inline-Anlegeformulare ueber der Liste; eigener Kopfknopf `.toolbar-new-btn` |
 | Dialogknoepfe | `.modal-panel__footer`: [Loeschen `btn--danger-outline` MIT Text, am Anfangsrand] ... [Abbrechen] [Primaer `btn--primary`]; `mountFooter()` hebt ihn an den Blattrand, mobil ueber die Falz - auch die geteilten Rueckfragen (confirm/prompt/select). **Das Verb (R17, E6): Anlegen = "Hinzufuegen" (`common.add`), Bearbeiten = "Speichern" (`common.save`), in jedem Dialog;** eine benannte Handlung behaelt ihr Verb (Hochladen, Einloesen, Freigeben, Zahlung eintragen). Neben einem absendenden Primaerknopf steht immer Abbrechen; ein Blatt, dessen Schalter sofort wirken (Teilnehmer der Belohnungen), schliesst mit "Fertig" allein, ein Leseblatt mit "Schliessen" vor der Handlung. Gehalten in `test:frontend-audit` ueber `test/dialog-grammar.js` (liest das Markup der oeffnenden Funktion, beurteilt die Beschriftung am deutschen Locale-Wert). Den Anfangsrand haelt EINE Regel in layout.css an `.modal-panel__delete` (setzt `decorateFooterDelete`, RTL gespiegelt), kein `margin` je Modul (R16) | modal.js; Vorbild Kalender-Termin, Aufgabe | `.modal-actions` im scrollenden Koerper, Loeschen als rotes Icon; "Erstellen"/"Aufgabe erstellen"/"Darlehen erstellen" neben "Hinzufuegen"; ein Primaerknopf ohne Abbrechen (Belohnungen bis R17); `btn--primary` linksbuendig im Formular (Haushaltshilfe bis R17) |
 | Speichern in den Einstellungen (R17, E8) | **Schalter und Auswahl wirken sofort; ein Formular (Konto, Passwort, CalDAV, SMTP ...) speichert per Knopf (und Enter), und der sitzt rechts im Kartenfuss** - als Letzter im Markup, Nebenaktionen (Testen, Entfernen) davor, wie im Dialogfuss. Ein langes Blatt darf die Zeile kleben lassen (`.perm-actions`), aber rechts. **Ein einzelnes Zahl- oder Kurzfeld ohne Formular drumherum speichert beim Verlassen und mit Enter, quittiert per Toast, Escape nimmt die Eingabe zurueck** (H12 vom 2026-09-27, "ein Speichermodell auf der Seite"): Standard-Punkte der Belohnungen und Nachfrist der Uebersicht. R17 Schritt 4 hatte beiden kurz einen Knopf gegeben; Schritt 5 hat H12 wiederhergestellt und auf die Uebersicht ausgedehnt | `.settings-form-actions` (settings.css; `:has(> .btn--primary)` schliesst rechts ab); `bindDefaultPoints`, `bindGraceDays`; `test:frontend-audit`, `test:settings-navigation` | 99px linksbuendig, 612px vollbreit ("Passwort speichern" nackt in der Formularspalte), ein Speichern-Knopf fuer EIN Zahlfeld neben sofort wirkenden Schaltern |
-| Boolean in den Einstellungen | Schalter (`.toggle`-Bahn, `role="switch"`), Label links, Zustand rechts; im Dialog ebenso ein Schalter, wo ein Zustand an/aus geht: **seit R23 (D8) in JEDEM Moduldialog die Schalterzeile `formSwitchRowHtml`** (Kalender, Aufgaben, Wiederholung, Budget, Abo, Notiz, Einkauf/Vorrat, Entsorgung, Mahlzeit, Schichtplan, Belohnungen) - Label links in der Groesse der Schalterzeile (im Zeilentraeger `.form-rows` in Zeilengroesse), Hinweis darunter per `aria-describedby`; eine freistehende `.toggle`-Bahn nur, wo die Zeile ihren Namen schon traegt (Teilnehmer, "Jahr unbekannt" am Geburtsdatum seit R22 D20, `utils/birth-date.js`), dann mit `role="switch"` (Guard `test:control-dialect` "D8"); Bahn aus = `--color-switch-off` (3:1, siehe Kanten), der Knopf startet per `inset-inline-start` und laeuft in RTL nach links wie bei Apple (#1572) | `toggleRowHtml({ ..., control: 'switch' })`, im Dialog `formSwitchRowHtml()` (components/toggle-row.ts) | native 18px-Checkbox, "Aktiviert"-Badge neben dem Haken, `.toggle`-Bahn mit Text rechts, `.form-check`/`.rw-switch` als Schalter |
+| Boolean in den Einstellungen | Schalter (`.toggle`-Bahn, `role="switch"`), Label links, Zustand rechts; im Dialog ebenso ein Schalter, wo ein Zustand an/aus geht: **seit R23 (D8) in JEDEM Moduldialog die Schalterzeile `formSwitchRowHtml`** (Kalender, Aufgaben, Wiederholung, Budget, Abo, Notiz, Einkauf/Vorrat, Entsorgung, Mahlzeit, Schichtplan, Belohnungen) - Label links in der Groesse der Schalterzeile (im Zeilentraeger `.form-rows` in Zeilengroesse), Hinweis darunter per `aria-describedby`; eine freistehende `.toggle`-Bahn nur, wo die Zeile ihren Namen schon traegt (Teilnehmer, "Jahr unbekannt" am Geburtsdatum seit R22 D20, `utils/birth-date.ts`), dann mit `role="switch"` (Guard `test:control-dialect` "D8"); Bahn aus = `--color-switch-off` (3:1, siehe Kanten), der Knopf startet per `inset-inline-start` und laeuft in RTL nach links wie bei Apple (#1572) | `toggleRowHtml({ ..., control: 'switch' })`, im Dialog `formSwitchRowHtml()` (components/toggle-row.ts) | native 18px-Checkbox, "Aktiviert"-Badge neben dem Haken, `.toggle`-Bahn mit Text rechts, `.form-check`/`.rw-switch` als Schalter |
 | Auswahl aus 2-4 Werten (Theme) | `.segmented` im Well (Abschnitt "Segmented Controls") | panel.css | drei getrennte Rahmenknoepfe |
-| Auswahl in einer Segment-/Tab-Leiste zeigen | EINE Bewegung: eine Kapsel hinter den Labels gleitet (`--duration-lg` + `--ease-out`, nur `transform`, Breite nur wenn sie sich aendert; reduzierte Bewegung springt); die Sidebar-Pille behaelt ihre Feder, hoechstens `--duration-xl`. Die Pille der mobilen Tab-Leiste folgt derselben Regel (bis 2026-10-15 `--duration-md`). Gleiten antwortet auf einen WECHSEL: die erste Platzierung eines frisch gebauten Indikators (Laden, Neubau der Leiste) springt ans Ziel, sonst glitt er sichtbar vom ersten Eintrag herein (`placeNavIndicator` in router.js, 2026-10-15) | `attachSegmentIndicator(bar)` (utils/segment-indicator.js; folgt jedem Wechsel des aktiven Eintrags selbst), `renderSubTabs({ indicator })`, `{ key }` fuer Leisten, die neu gebaut werden | springende Flaeche am aktiven Tab; eigene WAAPI-Kapseln; Literal-Dauern (450ms) |
-| Mobiles Blatt (Dialog, Mehr) | EINE Grammatik: Griff 36x5 in der Kopfzone (`--sheet-grabber`: hell `--color-border-strong`, dunkel Glas-Weiss), Griff-Oberkante bis Titel 16px; 1:1 mitgehen, schliessen ab 80px Weg ODER Flick > 0.5px/ms, sonst zurueckfedern (`--duration-lg` + `--ease-out`), nach oben Gummiband; der Zug liegt auf `translate`. Ein- und Ausfahrt aus EINEM Paar (`--sheet-in`/`--sheet-out`, Hub `--sheet-lift`), auch die mobile Suche. Der Backdrop des Mehr-Blatts blendet im Ausgang des Blatts aus (`opacity` + `visibility` ueber `--sheet-out`, geschlossen ohne Zeiger), statt per `display: none` im ersten Frame zu verschwinden | `wireSheetDrag(sheet, { scroller, onDismiss })` (utils/sheet-drag.js) | leerer Griff-Streifen, Glas-Weiss auf weisser Tafel, Faktor 0.6, Schliessen erst bei `touchend`, Zurueckspringen ohne Transition |
-| Mehrfachauswahl in einer Liste | Auswahlkreis ERSETZT Statuskreis und Zeilen-Picker (Apple Erinnerungen); Leiste = Bulk-Pille mit "Fertig"; Name je Zeile mit Objekt ("<Titel> auswaehlen"); Loeschen im Pillen-Stil, Rueckfrage in der Pille, eine Folge, die die Frage nicht traegt, als Detailzeile darunter (Dokumente: kein Papierkorb) | `.select-circle` (layout.css; gewaehlt seit R23 D7 UMRANDET im App-Akzent mit Haken, nie gefuellt - gefuellt heisst erledigt) + `setBulkPill({ label, actions })` / `clearBulkPill()` (utils/bulk-pill.js), `confirm: { question, detail? }` | native blaue Checkbox neben dem Statuskreis, eigene Aktionsleiste, gefuellte rote Loeschen-Kapsel |
+| Auswahl in einer Segment-/Tab-Leiste zeigen | EINE Bewegung: eine Kapsel hinter den Labels gleitet (`--duration-lg` + `--ease-out`, nur `transform`, Breite nur wenn sie sich aendert; reduzierte Bewegung springt); die Sidebar-Pille behaelt ihre Feder, hoechstens `--duration-xl`. Die Pille der mobilen Tab-Leiste folgt derselben Regel (bis 2026-10-15 `--duration-md`). Gleiten antwortet auf einen WECHSEL: die erste Platzierung eines frisch gebauten Indikators (Laden, Neubau der Leiste) springt ans Ziel, sonst glitt er sichtbar vom ersten Eintrag herein (`placeNavIndicator` in router.js, 2026-10-15) | `attachSegmentIndicator(bar)` (utils/segment-indicator.ts; folgt jedem Wechsel des aktiven Eintrags selbst), `renderSubTabs({ indicator })`, `{ key }` fuer Leisten, die neu gebaut werden | springende Flaeche am aktiven Tab; eigene WAAPI-Kapseln; Literal-Dauern (450ms) |
+| Mobiles Blatt (Dialog, Mehr) | EINE Grammatik: Griff 36x5 in der Kopfzone (`--sheet-grabber`: hell `--color-border-strong`, dunkel Glas-Weiss), Griff-Oberkante bis Titel 16px; 1:1 mitgehen, schliessen ab 80px Weg ODER Flick > 0.5px/ms, sonst zurueckfedern (`--duration-lg` + `--ease-out`), nach oben Gummiband; der Zug liegt auf `translate`. Ein- und Ausfahrt aus EINEM Paar (`--sheet-in`/`--sheet-out`, Hub `--sheet-lift`), auch die mobile Suche. Der Backdrop des Mehr-Blatts blendet im Ausgang des Blatts aus (`opacity` + `visibility` ueber `--sheet-out`, geschlossen ohne Zeiger), statt per `display: none` im ersten Frame zu verschwinden | `wireSheetDrag(sheet, { scroller, onDismiss })` (utils/sheet-drag.ts) | leerer Griff-Streifen, Glas-Weiss auf weisser Tafel, Faktor 0.6, Schliessen erst bei `touchend`, Zurueckspringen ohne Transition |
+| Mehrfachauswahl in einer Liste | Auswahlkreis ERSETZT Statuskreis und Zeilen-Picker (Apple Erinnerungen); Leiste = Bulk-Pille mit "Fertig"; Name je Zeile mit Objekt ("<Titel> auswaehlen"); Loeschen im Pillen-Stil, Rueckfrage in der Pille, eine Folge, die die Frage nicht traegt, als Detailzeile darunter (Dokumente: kein Papierkorb) | `.select-circle` (layout.css; gewaehlt seit R23 D7 UMRANDET im App-Akzent mit Haken, nie gefuellt - gefuellt heisst erledigt) + `setBulkPill({ label, actions })` / `clearBulkPill()` (utils/bulk-pill.ts), `confirm: { question, detail? }` | native blaue Checkbox neben dem Statuskreis, eigene Aktionsleiste, gefuellte rote Loeschen-Kapsel |
 | Aktionen an Karte oder Zeile | dauerhaft sichtbar, ruhig per Tertiaerfarbe; reduziert wird ihre ZAHL (hoechstens zwei + Mehr-Knopf, Zeile oben), nie ihre Sichtbarkeit | `.row-action`, `rowMenuHtml()` | Einblenden erst per `:hover`/`:focus-within` |
 | Erledigen an einer Zeile | EIN Abhakkreis (seit R24 E10 auch Einnehmen einer Dosis; die Notiz-Checkliste misst 20px wie der Ring): 20px, 2px, in Ruhe `--color-text-tertiary`; unter dem Zeiger laedt der Modulton ein, erledigt ist `--color-success` mit Haken (Gruen bestaetigt, es steht nie in Ruhe da); `--static` = Zeichen ohne Einladung. **Seit R23 (D7) dasselbe Zeichen an Teilaufgaben (Zeile, Detail, Blatt) eine Stufe kleiner (`--sm`, 16px) und an Checklisten in Notiz und Beschreibung (in em, im Ton der Karte, erledigt gruen)**; Umbenennen/Loeschen einer Teilaufgabe im Zeilenmenue. Das Kaestchen des Einkaufs (`.item-check`) ist ein Kaestchen und bleibt eigen (Supermarkt-Geste) | `.check-ring` / `--sm` / `--done` / `.check-ring__check` (list-row.css) an `.task-status-btn`, `.housekeeping-task__check`, `.subtask-item__checkbox`, `.detail-subtask__ring`; `.note-md-box` (typography.css) | zweiter Ring je Modul (24px, in Ruhe gruen); 18px-Kaestchen, Lucide-Kreis oder Quadrat fuer dieselbe Geste; Stift + Papierkorb an der Teilaufgabe |
-| Umsortieren per Ziehen (R23, N3) | Der Platz an der Zielstelle ist ein LEERER Schlitz (getoent, gestrichelt im Modulton, Inhalt unsichtbar), das Ziehbild die Zeile selbst, deckend und gehoben; die Nachbarn weichen mit `--duration-sm` + `--ease-out` aus, ohne Feder | `.sortable-ghost` (layout.css, EINMAL), `makeSortable()` (utils/sortable.js, nimmt SortableJS' Inline-0.8 am Klon zurueck) | 40-%-Abbild als Platz, 80-%-Ziehbild, `--ease-glass` beim Ausweichen |
-| Was eine Zeile tut (R16, R17 E7) | **In Abhak-Listen des Einkaufs hakt der Zeilen-Tipp ab; sonst oeffnet er** (wo es ein Leseblatt gibt, das Leseblatt: Kalender, Kontakte, Inventar, seit R17 Geburtstage unter der Spaltenschwelle, seit R24 Buchung, Abo, Ausgabe und Konto - das Konto mit "Buchungen anzeigen" als Nebenhandlung, dessen Auszug ueber das x am Konto-Chip in die Konten zurueckfuehrt (S10-F3); sonst Bearbeiten, mit Leserecht die Leseansicht) - als echter Knopf (`.list-row__main--interactive`). Im Einkauf bleibt ein EIGENER Weg in die Artikel-Details (bis 2026-10-07 der Stift, seither der Eintrag "Bearbeiten" im Mehr-Knopf der Zeile): die ganze Zeile ist dort das Abhak-Ziel (einhaendig im Laden, 358 statt 48px; R16, von E7 ausdruecklich ausgenommen). **Im Leseblatt sitzt Bearbeiten an EINER Stelle:** als Primaerknopf am Ende des Fusses (`edit.primary`; Termin, Inventar, Kontakt, Geburtstag), in der Detailspalte als Kopfaktion; die Aufgabe ist die benannte Ausnahme (Hauptabsicht Erledigen). **Loeschen = Wisch mobil + ein fester Ort am Desktop:** den Dialogfuss (Desktop, Tastatur) und auf Touch den Wisch zum Zeilenende. Eine Zeilenaktion, die nur den Zeilenkoerper doppelt (Stift), entfaellt; sichtbare Zeilenaktionen bleiben sichtbar (ignore.md), reduziert wird ihre ZAHL | `wireSwipeRows()` (utils/swipe-row.js), `scheduleUndoableDelete()` (utils/ux.js), `decorateFooterDelete()` (modal.js; mobil Papierkorb nur in der Dreiheit Loeschen/Abbrechen/Primaer - steht daneben hoechstens EINE beschriftete Aktion wie im Leseblatt von Rezept, Kontakt, Notiz, behaelt Loeschen sein Wort, `--delete-worded`, R23) | Stift + Papierkorb als 2 x 48px am Zeilenende, vier Grammatiken je Modulgruppe |
-| Bearbeiten in einer Leseansicht | **EIN gefuellter Primaerknopf am Ende des Fusses** - Blatt, Popover und Detailspalte (R19, `withPrimaryEdit` in components/detail-view.js). Andere Primaerknoepfe desselben Fusses treten zurueck (Rezept: Einplanen sekundaer). **Einzige Ausnahme: die Aufgabe** (Ulas 2026-10-16) - wer sie oeffnet, will sie meist abhaken; Erledigen (erledigt: Wieder oeffnen) bleibt der EINE gefuellte Knopf am Ende, Bearbeiten steht sekundaer davor, mobil als Stift (`keepPrimary: true` an `openDetailView`). Rezepte oeffnen mobil als Leseblatt statt aufzuklappen | `withPrimaryEdit(actions, edit, { keepPrimary })`, `detailFooterEl()` | Bearbeiten umrandet im Kopf, zwei gefuellte Knoepfe in einem Fuss |
-| Suche ohne Treffer | EIN Leerzustand (R19): Titel "Keine Treffer", ein Satz (mit Filtern ein zweiter), Begriff und Filter als Chips (`.empty-state__term`), EINE Aktion "Suche zuruecksetzen" (hebt alles auf, was die Chips nennen), Zusatzwege dahinter | `searchEmptyOptions()` / `searchEmptyEl()` / `searchEmptyHTML()` / `mountSearchEmpty()` (utils/empty-state.js); Guard `test:search-empty` | eigener Titel/Satz je Modul, Begriff in Anfuehrungszeichen, kein Ausweg |
-| Avatar-Stapel | Scheiben mit 2px Luft (`gap: --space-0h`) in Lesereihenfolge, "+N" zuletzt, hoechstens drei Gesichter (R19) | `renderAvatarStack()` (components/user-multi-select.js) | Ueberlappung, die Initialen des Nachbarn anschneidet |
-| Kontakt ohne Konto | Initialen auf neutraler Flaeche (`--color-fill-well`), Haushaltsmitglieder Foto/Farbe (R19); eine Anrede vorn ("Dr.", "Prof.") zaehlt nicht mit, solange zwei Woerter bleiben (R23, utils/initials.js) | `contactAvatar()` (pages/contacts.js) | Kategoriezeichen als Avatar; "DW" fuer "Dr. Anna Weber" |
+| Umsortieren per Ziehen (R23, N3) | Der Platz an der Zielstelle ist ein LEERER Schlitz (getoent, gestrichelt im Modulton, Inhalt unsichtbar), das Ziehbild die Zeile selbst, deckend und gehoben; die Nachbarn weichen mit `--duration-sm` + `--ease-out` aus, ohne Feder | `.sortable-ghost` (layout.css, EINMAL), `makeSortable()` (utils/sortable.ts, nimmt SortableJS' Inline-0.8 am Klon zurueck) | 40-%-Abbild als Platz, 80-%-Ziehbild, `--ease-glass` beim Ausweichen |
+| Was eine Zeile tut (R16, R17 E7) | **In Abhak-Listen des Einkaufs hakt der Zeilen-Tipp ab; sonst oeffnet er** (wo es ein Leseblatt gibt, das Leseblatt: Kalender, Kontakte, Inventar, seit R17 Geburtstage unter der Spaltenschwelle, seit R24 Buchung, Abo, Ausgabe und Konto - das Konto mit "Buchungen anzeigen" als Nebenhandlung, dessen Auszug ueber das x am Konto-Chip in die Konten zurueckfuehrt (S10-F3); sonst Bearbeiten, mit Leserecht die Leseansicht) - als echter Knopf (`.list-row__main--interactive`). Im Einkauf bleibt ein EIGENER Weg in die Artikel-Details (bis 2026-10-07 der Stift, seither der Eintrag "Bearbeiten" im Mehr-Knopf der Zeile): die ganze Zeile ist dort das Abhak-Ziel (einhaendig im Laden, 358 statt 48px; R16, von E7 ausdruecklich ausgenommen). **Im Leseblatt sitzt Bearbeiten an EINER Stelle:** als Primaerknopf am Ende des Fusses (`edit.primary`; Termin, Inventar, Kontakt, Geburtstag), in der Detailspalte als Kopfaktion; die Aufgabe ist die benannte Ausnahme (Hauptabsicht Erledigen). **Loeschen = Wisch mobil + ein fester Ort am Desktop:** den Dialogfuss (Desktop, Tastatur) und auf Touch den Wisch zum Zeilenende. Eine Zeilenaktion, die nur den Zeilenkoerper doppelt (Stift), entfaellt; sichtbare Zeilenaktionen bleiben sichtbar (ignore.md), reduziert wird ihre ZAHL | `wireSwipeRows()` (utils/swipe-row.ts), `scheduleUndoableDelete()` (utils/ux.js), `decorateFooterDelete()` (modal.js; mobil Papierkorb nur in der Dreiheit Loeschen/Abbrechen/Primaer - steht daneben hoechstens EINE beschriftete Aktion wie im Leseblatt von Rezept, Kontakt, Notiz, behaelt Loeschen sein Wort, `--delete-worded`, R23) | Stift + Papierkorb als 2 x 48px am Zeilenende, vier Grammatiken je Modulgruppe |
+| Bearbeiten in einer Leseansicht | **EIN gefuellter Primaerknopf am Ende des Fusses** - Blatt, Popover und Detailspalte (R19, `withPrimaryEdit` in components/detail-view.ts). Andere Primaerknoepfe desselben Fusses treten zurueck (Rezept: Einplanen sekundaer). **Einzige Ausnahme: die Aufgabe** (Ulas 2026-10-16) - wer sie oeffnet, will sie meist abhaken; Erledigen (erledigt: Wieder oeffnen) bleibt der EINE gefuellte Knopf am Ende, Bearbeiten steht sekundaer davor, mobil als Stift (`keepPrimary: true` an `openDetailView`). Rezepte oeffnen mobil als Leseblatt statt aufzuklappen | `withPrimaryEdit(actions, edit, { keepPrimary })`, `detailFooterEl()` | Bearbeiten umrandet im Kopf, zwei gefuellte Knoepfe in einem Fuss |
+| Suche ohne Treffer | EIN Leerzustand (R19): Titel "Keine Treffer", ein Satz (mit Filtern ein zweiter), Begriff und Filter als Chips (`.empty-state__term`), EINE Aktion "Suche zuruecksetzen" (hebt alles auf, was die Chips nennen), Zusatzwege dahinter | `searchEmptyOptions()` / `searchEmptyEl()` / `searchEmptyHTML()` / `mountSearchEmpty()` (utils/empty-state.ts); Guard `test:search-empty` | eigener Titel/Satz je Modul, Begriff in Anfuehrungszeichen, kein Ausweg |
+| Avatar-Stapel | Scheiben mit 2px Luft (`gap: --space-0h`) in Lesereihenfolge, "+N" zuletzt, hoechstens drei Gesichter (R19) | `renderAvatarStack()` (components/user-multi-select.ts) | Ueberlappung, die Initialen des Nachbarn anschneidet |
+| Kontakt ohne Konto | Initialen auf neutraler Flaeche (`--color-fill-well`), Haushaltsmitglieder Foto/Farbe (R19); eine Anrede vorn ("Dr.", "Prof.") zaehlt nicht mit, solange zwei Woerter bleiben (R23, utils/initials.ts) | `contactAvatar()` (pages/contacts/common.ts) | Kategoriezeichen als Avatar; "DW" fuer "Dr. Anna Weber" |
 | Name einer Zeile | Rolle **Zeilentitel**: 16px medium (Abschnitt Typography) | `.list-row__name` / `.u-row-title` (typography.css) | 15/600, 16/400, 17/600 je Modul |
 | Abschnitt als Auszug eines Reiters | der Abschnittstitel IST der Weg: Knopf im `h2.u-section-title` mit Pfeil | `.section-title-link` (layout.css) | "Alle anzeigen"-Knopf daneben, Nachbau je Modul |
 | Ueberschrift ueber Inhalt | **Gruppentitel IN einer Liste** = `.list-group__title` (12px Versalien), Wort plus Zaehlstand, OHNE Zeichen (R23 D10: Einkauf, Vorrat, Inventar trugen das Kategorie-/Ort-Icon; es bleibt im Kategorie-Verwalter und in den Auswahlen; Guard `test:control-dialect` "D10: kein Gruppentitel ..."). **Abschnittstitel einer Flaeche** = `h2.u-section-title` (20px semibold) AUF DER BUEHNE, ueber der Karte oder dem Traeger, Werkzeuge rechts daneben; ohne Icon. Wiederholt er den Namen des offenen Reiters, steht er nur in der Gliederung (`.sr-only`) | list-row.css, typography.css | Titel in der Karte, `div` ohne Ueberschriftenrolle, Icon vor dem Titel |
 | Betrag in Zeile oder Karte | semibold, `tabular-nums`, in der Zeile 16 wie ihr Name (seit R24: Konto vorher 18, Planwert 14 - dessen Limit steht als Ziel eine Stufe leiser, 13 sekundaer; ein nacktes `<strong>` ist Browser-Fett und bekommt das Gewicht der Regel); Diagrammbalken folgen ihrem Label (13/15), im selben Gewicht; Ton nur mit Aussage (Zuwachs gruen, Schuld rot, **null neutral**). Die Kennzahl (`.metric-card__value`, Title 1) ist ebenfalls semibold und hebt sich durch ihre Groesse ab (seit 2026-10-26) | `--font-weight-semibold`; `test:budget-ui` | 600 / 700 / 900 je Reiter, Gewicht als Literal oder mit `!important`, "0,00 €" in Erfolgsgruen |
-| Zeitraum blaettern | EINE Reihenfolge im Markup (= Tab-Folge): Pfeil zurueck, Wert, Pfeil vor, DAHINTER der Reset ("Heute"/"Aktuell" - ein Reset, kein Schritt). Die Pfeile nennen ihr OBJEKT ("Vorherige Woche", "Naechster Monat"), der Wert haelt eine feste Breite, damit kein Pfeil wandert. Kalender, Wochenplan, Budget, Berichte der Haushaltshilfe und seit R16 der Schichtplan (seit R24 S7b im Kopf wie im Budget, ab 768px in der Titelzeile; mobil passen "Schichtplan" + Stepper nicht in eine Zeile, dort steht er als letzte Kopfzeile unter den Reitern). Gleiches gilt seit R17 fuer die Berichte der Haushaltshilfe: "Haushaltshilfe" (ca. 236px) + Stepper (192px) > 358px, und als eigene Kopfzeile schob der Zeitraum die Reiterleiste um 52px nach unten - er steht unter 1024px als Zeile UNTER den Reitern, zwischen Kopf und Inhalt (`#housekeeping-period`); ab 1024px haengt `placeReportPeriod()` denselben Knoten als Center-Slot in die Titelzeile (E16: dort sprang nie etwas, und unter den Reitern scrollte der Monat weg) | `periodStepperHtml()` + `syncPeriodReset()` (utils/period-stepper.js) in Kalender, Essensplan, Budget, Haushaltshilfe/Berichte und Schichtplan/Vergleich; Module behalten ids und Klassen, die Shell haengt an `period-stepper__*`. Der Reset zeigt sich nur neben dem laufenden Zeitraum (`.is-current` + `inert`, Fokus vorher zum Zurueck-Pfeil). **Seit R21 blaettern Links/Rechts, solange der Fokus auf dem Stepper steht** (Pfeil, Wert oder Reset; RTL gespiegelt, `aria-keyshortcuts` an den Pfeilen): `wirePeriodArrowKeys()` am Traeger der Pfeile, nie am Seitencontainer - im Kalender gelten die Pfeile seitenweit (router.js). Derselbe Griff blaettert im Dokumentbetrachter durch die sichtbare Liste (Vor/Zurueck-Paar vorn in der Leiste; seit R22 ein eigenes Kind der Meta-Zeile, am Listenrand der fehlende Pfeil gedimmt statt einer Luecke, mobil in der Zeile des Kategorie-Knopfs). **Steht statt des Steppers eine Notiz (Budget: Konten, Abos, Darlehen), haelt ihr Slot die Breite des Steppers** (R22: mobil 2 x `--target-base` + 96px, Tablet + 144px; vorher wuchs er in die freie Zeile, Layout-Shift beim Reiterwechsel 0,0005 / 0,012 -> 0) **und beginnt am Desktop, wo der Monat beginnt** (`text-align: start`; `test:budget-ui` "Kopfnotiz"). **Die Pfeile stehen neutral (R19)**, kein Modul faerbt sie um (der Essensplan trug sie im Akzent; Guard `test:frontend-audit`). Im Essensplan bleibt der Stepper in der Zeile UNTER der Kuechen-Leiste - die Leiste ist der gemeinsame Kopf von vier Reitern. **Mobil in der Titelzeile (`--period-inline`, Budget) liegt der Reset durchsichtig UEBER dem Wert:** Tipp aufs Monatslabel springt zurueck, der Wert steht im Modulton, solange man daneben steht; Name und Tab-Stopp bleiben | `< Heute > Wert`, Pfeile namens "Zurueck"/"Weiter", Reihenfolge per CSS-`order` |
-| Kennzahl einer Flaeche | EINE Karte, EIN Wert-Grad: am Desktop `.metric-grid` mit Title 1 (28px) - auch in einer Seitenspalte, die EINE Karte je Zeile stapelt (die Spalte sagt es der Zeile mit `--summary-cards: 1` + `--metric-value-size`); mobil die Kurzzeile, bei einer einzigen Zahl ohne Aufklapper (`metricGlanceHtml()` ohne `controls`). Seit R18 FUEHRT je Geld-Reiter eine Zahl: `lead: true` in der Kurzzeile, `.metric-card--lead` in der Reihe `.metric-grid--led` (Large Title 34 in der Seitenspalte, sonst Title 1, kleiner nur bei Ueberlauf - R23 D12; die uebrigen sind Nebenzahlen in Headline 17, seit R24 an jedem Ort). **Eine Saldo-Aussage (R22, D9):** die Aufteilung nennt die Richtung, die nicht null ist ("Du schuldest", "Du bekommst" oder "Ausgeglichen"), EINE Karte - beide nur bei zwei Waehrungen in beide Richtungen. Steht in der Gruppe genau EINE Schuld und betrifft sie mich, nennt die Karte das Gegenueber ("Du schuldest Alex Johnson") und die Salden-Liste laesst sie weg (R24, `foldedDebt`); erst ab zwei Gegenuebern fuehrt die Liste. Eine Seitenspalte beginnt an der Werkzeuglinie der Liste und stapelt Karten in Inhaltshoehe (`grid-auto-rows: auto`, `padding-block: 0`; Abos wie Darlehen). Eine Darlehenskarte fuehrt mit ihrer Zahl, "Restschuld" steht leise in der Bezugszeile, kein Versal-Eyebrow. **E2 (R24): Kennzahlen wandern als EINE Karte oben in die Bahn**, nicht als Turm in die Seitenspalte - die Kurzzeile in jeder Breite (`metricGlanceHtml({ everywhere: true })`, `.budget-glance--everywhere`, statisch ohne Aufklapper; den Abstand zur Liste traegt die Spalte). Gebaut: Haushaltshilfe/Berichte; Haushaltshilfe/Besuche (Besuche im Monat, Faellig und Erledigt im Monat nur wenn > 0; "Letzter Besuch" entfaellt, er ist die erste Zeile der Liste darunter, R24 S14); Haushaltshilfe/Arbeiten ohne Kennzahlen; Vorrat ohne Spalte und ohne Kurzzeile (die Chipzaehler sind die Kennzahl, R24 S9); im Budget (S10) Konten (Nettovermoegen, keine Seitenspalte mehr, der Startsaldo steht im Kopf des Kontoauszugs statt in jeder Zeile), Darlehen (Restschuld + zwei Nebenwerte, die Spalte ist weg) und Abos (Monatskosten, Budgetstand, Jahresprognose; die Seitenspalte traegt nur noch Prognose und Aufteilungen). Die Uebersicht behaelt ihre Monatsbilanz in der Seitenspalte (Saldo mit Aufklapper und Trend). Das Inventar fuehrt dieselbe statische Kurzzeile (Gegenstaende, Wert); "Braucht Aufmerksamkeit" ist ein Filterchip darunter, nur wenn es Fristen gibt (S10) | `.metric-grid`, `.metric-grid--rail`, `.budget-glance*` (panel.css), utils/metric-glance.js, utils/metric-card.js | 20px in der Seitenleiste neben 28px in der Zeile, Zweier-Reihe mit 144px-Karten, Karte statt Kurzzeile unter 640px |
+| Zeitraum blaettern | EINE Reihenfolge im Markup (= Tab-Folge): Pfeil zurueck, Wert, Pfeil vor, DAHINTER der Reset ("Heute"/"Aktuell" - ein Reset, kein Schritt). Die Pfeile nennen ihr OBJEKT ("Vorherige Woche", "Naechster Monat"), der Wert haelt eine feste Breite, damit kein Pfeil wandert. Kalender, Wochenplan, Budget, Berichte der Haushaltshilfe und seit R16 der Schichtplan (seit R24 S7b im Kopf wie im Budget, ab 768px in der Titelzeile; mobil passen "Schichtplan" + Stepper nicht in eine Zeile, dort steht er als letzte Kopfzeile unter den Reitern). Gleiches gilt seit R17 fuer die Berichte der Haushaltshilfe: "Haushaltshilfe" (ca. 236px) + Stepper (192px) > 358px, und als eigene Kopfzeile schob der Zeitraum die Reiterleiste um 52px nach unten - er steht unter 1024px als Zeile UNTER den Reitern, zwischen Kopf und Inhalt (`#housekeeping-period`); ab 1024px haengt `placeReportPeriod()` denselben Knoten als Center-Slot in die Titelzeile (E16: dort sprang nie etwas, und unter den Reitern scrollte der Monat weg) | `periodStepperHtml()` + `syncPeriodReset()` (utils/period-stepper.ts) in Kalender, Essensplan, Budget, Haushaltshilfe/Berichte und Schichtplan/Vergleich; Module behalten ids und Klassen, die Shell haengt an `period-stepper__*`. Der Reset zeigt sich nur neben dem laufenden Zeitraum (`.is-current` + `inert`, Fokus vorher zum Zurueck-Pfeil). **Seit R21 blaettern Links/Rechts, solange der Fokus auf dem Stepper steht** (Pfeil, Wert oder Reset; RTL gespiegelt, `aria-keyshortcuts` an den Pfeilen): `wirePeriodArrowKeys()` am Traeger der Pfeile, nie am Seitencontainer - im Kalender gelten die Pfeile seitenweit (router.js). Derselbe Griff blaettert im Dokumentbetrachter durch die sichtbare Liste (Vor/Zurueck-Paar vorn in der Leiste; seit R22 ein eigenes Kind der Meta-Zeile, am Listenrand der fehlende Pfeil gedimmt statt einer Luecke, mobil in der Zeile des Kategorie-Knopfs). **Steht statt des Steppers eine Notiz (Budget: Konten, Abos, Darlehen), haelt ihr Slot die Breite des Steppers** (R22: mobil 2 x `--target-base` + 96px, Tablet + 144px; vorher wuchs er in die freie Zeile, Layout-Shift beim Reiterwechsel 0,0005 / 0,012 -> 0) **und beginnt am Desktop, wo der Monat beginnt** (`text-align: start`; `test:budget-ui` "Kopfnotiz"). **Die Pfeile stehen neutral (R19)**, kein Modul faerbt sie um (der Essensplan trug sie im Akzent; Guard `test:frontend-audit`). Im Essensplan bleibt der Stepper in der Zeile UNTER der Kuechen-Leiste - die Leiste ist der gemeinsame Kopf von vier Reitern. **Mobil in der Titelzeile (`--period-inline`, Budget) liegt der Reset durchsichtig UEBER dem Wert:** Tipp aufs Monatslabel springt zurueck, der Wert steht im Modulton, solange man daneben steht; Name und Tab-Stopp bleiben | `< Heute > Wert`, Pfeile namens "Zurueck"/"Weiter", Reihenfolge per CSS-`order` |
+| Kennzahl einer Flaeche | EINE Karte, EIN Wert-Grad: am Desktop `.metric-grid` mit Title 1 (28px) - auch in einer Seitenspalte, die EINE Karte je Zeile stapelt (die Spalte sagt es der Zeile mit `--summary-cards: 1` + `--metric-value-size`); mobil die Kurzzeile, bei einer einzigen Zahl ohne Aufklapper (`metricGlanceHtml()` ohne `controls`). Seit R18 FUEHRT je Geld-Reiter eine Zahl: `lead: true` in der Kurzzeile, `.metric-card--lead` in der Reihe `.metric-grid--led` (Large Title 34 in der Seitenspalte, sonst Title 1, kleiner nur bei Ueberlauf - R23 D12; die uebrigen sind Nebenzahlen in Headline 17, seit R24 an jedem Ort). **Eine Saldo-Aussage (R22, D9):** die Aufteilung nennt die Richtung, die nicht null ist ("Du schuldest", "Du bekommst" oder "Ausgeglichen"), EINE Karte - beide nur bei zwei Waehrungen in beide Richtungen. Steht in der Gruppe genau EINE Schuld und betrifft sie mich, nennt die Karte das Gegenueber ("Du schuldest Alex Johnson") und die Salden-Liste laesst sie weg (R24, `foldedDebt`); erst ab zwei Gegenuebern fuehrt die Liste. Eine Seitenspalte beginnt an der Werkzeuglinie der Liste und stapelt Karten in Inhaltshoehe (`grid-auto-rows: auto`, `padding-block: 0`; Abos wie Darlehen). Eine Darlehenskarte fuehrt mit ihrer Zahl, "Restschuld" steht leise in der Bezugszeile, kein Versal-Eyebrow. **E2 (R24): Kennzahlen wandern als EINE Karte oben in die Bahn**, nicht als Turm in die Seitenspalte - die Kurzzeile in jeder Breite (`metricGlanceHtml({ everywhere: true })`, `.budget-glance--everywhere`, statisch ohne Aufklapper; den Abstand zur Liste traegt die Spalte). Gebaut: Haushaltshilfe/Berichte; Haushaltshilfe/Besuche (Besuche im Monat, Faellig und Erledigt im Monat nur wenn > 0; "Letzter Besuch" entfaellt, er ist die erste Zeile der Liste darunter, R24 S14); Haushaltshilfe/Arbeiten ohne Kennzahlen; Vorrat ohne Spalte und ohne Kurzzeile (die Chipzaehler sind die Kennzahl, R24 S9); im Budget (S10) Konten (Nettovermoegen, keine Seitenspalte mehr, der Startsaldo steht im Kopf des Kontoauszugs statt in jeder Zeile), Darlehen (Restschuld + zwei Nebenwerte, die Spalte ist weg) und Abos (Monatskosten, Budgetstand, Jahresprognose; die Seitenspalte traegt nur noch Prognose und Aufteilungen). Die Uebersicht behaelt ihre Monatsbilanz in der Seitenspalte (Saldo mit Aufklapper und Trend). Das Inventar fuehrt dieselbe statische Kurzzeile (Gegenstaende, Wert); "Braucht Aufmerksamkeit" ist ein Filterchip darunter, nur wenn es Fristen gibt (S10) | `.metric-grid`, `.metric-grid--rail`, `.budget-glance*` (panel.css), utils/metric-glance.ts, utils/metric-card.ts | 20px in der Seitenleiste neben 28px in der Zeile, Zweier-Reihe mit 144px-Karten, Karte statt Kurzzeile unter 640px |
 | Reiter-Skelett im Budget (R16) | Kennzahlen (s. o.), dann je Abschnitt `.u-section-title` AUF DER BUEHNE mit den Werkzeugen rechts (`.section-toolbar`), darunter der Zeilentraeger (`.row-carrier`). Karten nur, wo ein OBJEKT eine Karte ist (Darlehen, Gruppe, Konto). Statistik: Verlauf und Anteilsring teilen Zeile 1, die Balken nehmen darunter die Bahn; mobil steht der Ring als Kopf der Kategorieliste | budget/, subscriptions.js, split-expenses.js, budget/stats.ts | Titel in der Karte (`.subscriptions-list-section`, `.split-card`), Kartentitel 17px als Abschnittstitel, Ring in einer Leiste, die unter ihm leer bleibt |
 | Pflichtfeld | der Stern ist EIN Element hinter dem Label: `${REQUIRED_MARK}` (`.required-marker`, aus dem Baum genommen); die Pflicht sagt das Feld (`required`) - IMMER, auch wo kein Stern steht. Stern an jedem Pflichtfeld; ein Formular aus EINEM Feld (2FA-Code, Display koppeln) und die Anmeldeseiten tragen keinen, dort ist die Pflicht offensichtlich. Zeilen-Bausteine tragen ihn per `labelExtra` (2026-10-18, Guard in `test:frontend-audit`, seit R23 auch fuer `yuvomi-datepicker required`); `formField()` des Schichtplans setzt ihn selbst, wo das Feld `required` traegt. Neben dem Stern steht kein "(optional)" am Kannfeld - zwei Markierungen fuer dieselbe Frage. **Der Fehler steht am Feld, alle auf einmal** (`reportFieldErrors`), nie als Sammel-Toast. **Erstfokus** = erstes Pflichtfeld zum Tippen, sonst erstes Tippfeld, erst dann Auswahl/Schalter (nicht Logo, nicht Typ-Auswahl; Felder in `[hidden]`-Gruppen zaehlen nicht; `firstEntryField`, components/modal.js). Ohne Feld (Dokument-Betrachter, Leseansicht) nimmt nach einem Zeigertipp der Dialogtitel den Fokus (`tabindex=-1`, ohne Ring), nach Tastatur das X mit Ring - die Eingabeart merkt modal.js vor `showModal()` (R23, Critique G4: umrandetes X nach Tipp) | utils/html.js | " *" im Locale-Text, handgebauter Span je Seite |
-| Datei waehlen, Farbe waehlen (R23 D8, **R24 E6**) | EINE Dateiwahl: die Ablagezone der Sicherung (grosses Label ueber verstecktem Feld, Ziehen + Waehlen, gewaehlte Datei darunter); **EIN Farbwaehler: die benannte Reihe der Familientoene (`USER_COLORS`, jeder >= 3:1 auf beiden Kartengruenden) als radiogroup, dahinter "Eigene" (Systemwaehler hinter einem runden Plus im Well)** - der runde `settings-color-button` von D8 lebt als "Eigene" weiter. Eine Farbe ausserhalb der Reihe (Bestand, eigene Wahl) steht als eigener, gewaehlter Swatch "Eigene Farbe" davor, nie still ersetzt. Kuratierte Toene, die eine feste Tinte tragen (Notizgrund, Kontofarben, Kategorietoene), ohne "Eigene" (`custom: false`). In den Einstellungen steht die Reihe UNTER dem Etikett (`stacked`, wie eine Chip-Gruppe) | `fileDropzoneHtml()` + `wireFileDropzone()` (settings/components.ts); `colorPickerHtml()` + `wireColorPicker()` (utils/color-picker.js), Form `.color-picker`/`.color-swatch` in layout.css (Swatch + Abstand = Zielgroesse: 28/16 am Zeiger, 32/16 am Finger, die `::before`-Flaechen stossen aneinander, keine ueberlappt - R24 S15); Guards `test:control-dialect` "native-color" + "swatch-dialect", `test:color-picker` | natives "Datei auswaehlen"-Feld, rechteckiger `form-input--color`, nacktes `type=color` (violetter Balken), eigene Swatch-Klasse je Modul (`.waste-color-swatch`, `.note-color-swatch`, `.quick-link-swatch` bis R24), Swatch-Name als Hex ("Farbe #007AFF") |
-| Vor der Anmeldung | EIN Kopf mit Marke (`authHeroHtml()`; ueber einer Karte mit eigener h1 als Absatz, `heading: false`), EIN Auge an JEDEM Passwortfeld (`wirePasswordToggle()`), EIN Fehlerfeld (`authErrorHtml()`: `role="alert"` + `tabindex="-1"`, kein `aria-live` daneben) | utils/auth-ui.js; `test:auth-pages-ui` | Marke nur auf der Anmeldung, Auge nur auf zwei von vier Seiten, drei Fehlerfeld-Fassungen |
+| Datei waehlen, Farbe waehlen (R23 D8, **R24 E6**) | EINE Dateiwahl: die Ablagezone der Sicherung (grosses Label ueber verstecktem Feld, Ziehen + Waehlen, gewaehlte Datei darunter); **EIN Farbwaehler: die benannte Reihe der Familientoene (`USER_COLORS`, jeder >= 3:1 auf beiden Kartengruenden) als radiogroup, dahinter "Eigene" (Systemwaehler hinter einem runden Plus im Well)** - der runde `settings-color-button` von D8 lebt als "Eigene" weiter. Eine Farbe ausserhalb der Reihe (Bestand, eigene Wahl) steht als eigener, gewaehlter Swatch "Eigene Farbe" davor, nie still ersetzt. Kuratierte Toene, die eine feste Tinte tragen (Notizgrund, Kontofarben, Kategorietoene), ohne "Eigene" (`custom: false`). In den Einstellungen steht die Reihe UNTER dem Etikett (`stacked`, wie eine Chip-Gruppe) | `fileDropzoneHtml()` + `wireFileDropzone()` (settings/components.ts); `colorPickerHtml()` + `wireColorPicker()` (utils/color-picker.ts), Form `.color-picker`/`.color-swatch` in layout.css (Swatch + Abstand = Zielgroesse: 28/16 am Zeiger, 32/16 am Finger, die `::before`-Flaechen stossen aneinander, keine ueberlappt - R24 S15); Guards `test:control-dialect` "native-color" + "swatch-dialect", `test:color-picker` | natives "Datei auswaehlen"-Feld, rechteckiger `form-input--color`, nacktes `type=color` (violetter Balken), eigene Swatch-Klasse je Modul (`.waste-color-swatch`, `.note-color-swatch`, `.quick-link-swatch` bis R24), Swatch-Name als Hex ("Farbe #007AFF") |
+| Vor der Anmeldung | EIN Kopf mit Marke (`authHeroHtml()`; ueber einer Karte mit eigener h1 als Absatz, `heading: false`), EIN Auge an JEDEM Passwortfeld (`wirePasswordToggle()`), EIN Fehlerfeld (`authErrorHtml()`: `role="alert"` + `tabindex="-1"`, kein `aria-live` daneben) | utils/auth-ui.ts; `test:auth-pages-ui` | Marke nur auf der Anmeldung, Auge nur auf zwei von vier Seiten, drei Fehlerfeld-Fassungen |
 | Option in den Einstellungen (R17, E9) | **Eine Zeile in einem Traeger je Abschnitt** (`.row-carrier.settings-group`), wie "Aktive Module": Label links, Bedienelement rechts (Schalter, Auswahl, Kurzfeld), in JEDER Breite zweispaltig - das Label bricht um, das Bedienelement ist bei der halben Traegerbreite gedeckelt (`50cqi`), ein einzelnes Textfeld (Text, E-Mail, Telefon, Adresse, Passwort) FUELLT diese Haelfte statt bei seinen 20 Zeichen zu bleiben (Re-Kritik 2026-10-17: E-Mail 201px in 680px), die Zeile ist mindestens `--target-lg` hoch. Ein Segment oder eine Chip-Gruppe steht unter dem Label (`--stacked`). Der Hinweis zu EINER Zeile ist ihre Sekundaerzeile und laeuft unter beiden Spalten; der Hinweis zur Gruppe ist ihr Fuss auf dem Grund (`.settings-group__footer`). Eine einzelne Zeile traegt keine eigene Ueberschrift. Eine Karte (`.settings-card`) bleibt dem Formular: mehrere Felder und ein Knopf (Konto, Passwort, CalDAV, SMTP, Token). Mehrfachauswahl in einer Zeile = `.filter-chip` mit `aria-pressed` (Standard-Erinnerungen). Der Wert einer Auswahl ist KURZ ("Automatisch", "Deutschland"), weil die Bedienspalte mobil rund 180px hat; was er gerade bedeutet, steht vorn in ihrer Hinweiszeile ("Zurzeit: Englisch.", `settings.hintWithCurrent`; bis R24 "Gerade Englisch." - las sich neben deutscher Oberflaeche wie "sogar Englisch", G6-Einst-P3-6) und geht mit, wenn Auswahl oder Automatik wechseln. Eine Region heisst nach ihrem Land, mit Sprache nur, wo das Land allein nicht unterscheidet (Kanada, Philippinen) oder die Sprache das Format bestimmt (Schweiz) (R21 S9c). Passt ein Name nicht, steht seine Kurzform im Wert und der volle Name vorn im Hinweis: Laender und Sprachen ueber `settings.regionShort.*`/`settings.languageShort.*` ("VAE", "Portugiesisch (BR)"), die Sprache einer Region als Kuerzel ("Kanada (FR)") (#2151); eine Waehrung als Code und Symbol ("GBP £", Name aus `Intl.DisplayNames` im Hinweis), eine Zone als ihre Stadt ("New Salem", die IANA-Kennung im Hinweis) (#2166) | `settingRowHtml()`, `settingSwitchRowHtml()` (settings/components.ts), settings.css "Gruppierte Zeilen"; `test:settings-navigation` rendert jeden Abschnitt und haelt "keine Karte mit genau einem Bedienelement", dazu "R21 S9c": kurzer Wert, Detail vorn im Hinweis, Regionen unterscheidbar, und "#2151": jeder Regions- und Sprachname in jeder Sprache im gemessenen Zeichenbudget | das Detail in Klammern im Wert ("Automatisch (Englisch)", "Deutsch (Deutschland)" - bei 390px als "Automatisch (Engl…" gekappt), eine Karte je Option (Darstellung: zehn Einstellungen in acht Karten, 1714px), Kartentitel + Hinweis UEBER einem einzelnen Schalter, ein vollbreites Auswahlfeld fuer "5 Minuten", 16px-Checkbox in einer Pille neben `role="switch"` |
 | Ueberschriften im Einstellungsblatt | EINE Stufenleiter, gleich fuer jede Rolle: Blatt 22/700, Abschnitt 20/600, Karte (auch Zwischentitel einer Gruppe, `.settings-group__title`) 17/600. Die Reichweite ("Fuer mich"/"Fuer den Haushalt") ist seit R24 ein Gruppenlabel (12/600, Satzschreibung, sekundaer) wie die Gruppen der Spalte und der Uebersicht - bis dahin stand sie als 20er-Stufe ueber den Abschnitten, die darunter auf 17 auswichen, und "Termin-Vorgaben" war fuer Linda 17, fuer Emma 20. Die Ebene im Baum zieht `levelScopedHeadings()` weiter per `aria-level` nach | typography.css, settings/shell/leaf.ts; `test:frontend-audit` "R16/R24" | Abschnittsgroesse, die an der Reichweite haengt; Gruppe mit Glyphe oder Haarlinie; Reichweite als kleinste Stufe in Lesetext (16px sekundaer), "Termine" zweimal auf der Ebene der Reichweite; seit R17 auch zweimal dieselbe ABSCHNITTSueberschrift in einem Blatt ("Termine" fuer mich und fuer den Haushalt - der persoenliche Abschnitt heisst "Termin-Vorgaben"), drei Stufen vor dem ersten Feld (Kartentitel ueber einer einzelnen Zeile) |
 | Antippbarer Wert in einem Leseblatt | Wert in Textfarbe, das Zeichen der Zeile im Modulton, Unterstreichung unter dem Zeiger | `.contact-detail__link`, `.detail-row:has(...) > .detail-row__icon` (contacts.css) | Link im Modul-Rot neben "Loeschen" in Warnrot |
 | Kurze Angaben in einem Leseblatt, schmal (R19) | **Info-Listen-Form:** Label vorn, Wert am Ende, EINE Zeile; ein langer Wert bricht unter das Label. Nur Textwerte, Fliesstext und Knoten bleiben untereinander; opt-in je Ansicht (`rowLayout: 'inline'`, heute Inventar: 12 Zeilen 565 -> 371px bei 390px) | `detailBodyEl` / `.detail-view--inline-rows` (detail-view.css) | Label als Caption ueber jedem Wert, 45px je Feld |
 | Icon stylen | auf `svg` (oder eine Klasse) zielen - Lucide ersetzt `<i data-lucide>` durch `<svg>` | - | Regeln auf `... i`: sie trafen nie (38 entfernt) |
 | **D1 Kopf-Werkzeug-Slot** (Critique 2026-10-16, "die Werkzeugebene spricht drei bis vier Dialekte") | Feste Reihenfolge rechts im Kopf: **Suche · Ansicht · Filter · Mehr**, dahinter am Desktop die "+ Nomen"-Pille. EINE Haut fuer jeden Kopf-Icon-Knopf: `btn btn--secondary btn--icon` (Ring `--color-border`, Tinte Akzent) - auch die Lupe in ihrer Icon-Form, die Kreise der Uebersicht, das "..." der Entsorgung, "Kalender verwalten". Ansichtswahl IMMER `.segmented` (Icon-Variante `--icons` erlaubt) mit `attachSegmentIndicator`; im Kopf misst sie aussen so viel wie ein Kopfknopf. Suche am Desktop als Feld (`renderPageSearch`, Center-Slot oder `.page-toolbar__tools`), mobil als Lupe an ERSTER Stelle der Werkzeuggruppe in der Titelzeile. Mobil stehen die Werkzeuge in der Titelzeile (`page-toolbar--title-tools`); passt eine Ansichtswahl nicht daneben, steht sie im Menue (Einfachauswahl) bzw. - bei vier Ansichten - als Pop-up-Knopf mit dem WORT der Ansicht und festem Auf/Ab-Zeichen (Kalender). Kalender am Desktop EINE Zeile (125 -> 69px), Tablet zwei (182 -> 135px), Aufgaben mobil 120 -> 65px | `popoverMenuHtml()` (Standard-Ausloeser), `pageToolsMenuHtml()`, `renderPageSearch()`, `.segmented` + `.page-toolbar .segmented*` (panel.css), `.page-toolbar__tools` (page-search.css); `test:popover-menu`, `test:dashboard-a11y`, `test:calendar`, `test:documents-ux`, `test:mobile-chrome` (Lupe, Traegerliste) | `.group-toggle` als Ansichtswahl, runde Eigen-Pille der Dokumente, eigenes Well des Kalenders, `btn--ghost` als Menue-Ausloeser, graue Kreise ohne Rand, nackte Lupe, Suchknopf, der eine Leiste unter dem Kopf aufdeckt, Ansichts-Glyphe, die mit der Ansicht wechselt, Werkzeuge in einer eigenen zweiten Zeile |
-| **D2 Filter** | Eine Dimension mit hoechstens sechs Werten = Chipzeile inline, Chips immer `--sm`. **Personen sind EINE Zeile (R24): Scheibe (Farbe + Initialen) + Vorname, "Alle" als Text vorn, scrollt erst bei Ueberlauf - `personChipsHtml()` in Aufgaben-Verlauf und -Filterblatt, Belohnungen und Kalender.** Mehrere Dimensionen = EIN Filterblatt: Personen und Kategorien als Chips, Ebenen und Ansichtsschalter als Schalter (`.switch`), EIN Reset-Text (vorhandenen Key wiederverwenden). Ausloeser = Kopf-Icon-Knopf mit Zaehler-Badge, kein Wort "Filter" | `filterButtonHtml()` ohne `showLabel`, `openFilterSheet()` (utils/filter-sheet.js), `.filter-chip--sm` | Text-Pille "Filter (n)", 48px-Chips in Kontakten und Vorrat, Checkbox-Blatt, zwei Reset-Texte |
+| **D2 Filter** | Eine Dimension mit hoechstens sechs Werten = Chipzeile inline, Chips immer `--sm`. **Personen sind EINE Zeile (R24): Scheibe (Farbe + Initialen) + Vorname, "Alle" als Text vorn, scrollt erst bei Ueberlauf - `personChipsHtml()` in Aufgaben-Verlauf und -Filterblatt, Belohnungen und Kalender.** Mehrere Dimensionen = EIN Filterblatt: Personen und Kategorien als Chips, Ebenen und Ansichtsschalter als Schalter (`.switch`), EIN Reset-Text (vorhandenen Key wiederverwenden). Ausloeser = Kopf-Icon-Knopf mit Zaehler-Badge, kein Wort "Filter" | `filterButtonHtml()` ohne `showLabel`, `openFilterSheet()` (utils/filter-sheet.ts), `.filter-chip--sm` | Text-Pille "Filter (n)", 48px-Chips in Kontakten und Vorrat, Checkbox-Blatt, zwei Reset-Texte |
 | **D3 Unternavigation** | Hoechstens sieben Bereiche = Text-Reiter (`.sub-tab`, OHNE Icons; seit R22 S9 auch die Kuechen-Reiter am Desktop); mehr = Liste mit Drill-down | `renderSubTabs({ indicator })`; `test:frontend-audit` "D3: die Unternavigation der Module ist Text" | Icon-Reiter, eigene Bereichsspalte, Segment + Chips als Navigation |
-| **D4 Formulare** | Zwei Dialekte nach ZWECK: Label-ueber-Feld fuer Text und Stammdaten, Inset-Zeile fuer Messwerte. Datum/Uhrzeit sieht in beiden wie ein Feld aus. Pflichtfeld/Name zuerst und fokussiert, Seltenes hinter "Weitere Angaben". **Dialogregeln (R24 S3, angewendet je Modul in S7-S11):** (1) wer auch bearbeitet, oeffnet mit `initialFocus: dialogInitialFocus(isEdit)` - Anlegen das erste Pflichtfeld, Bearbeiten am Finger ohne Tastatur; ist das erste Pflichtfeld eine AUSWAHL (die Regel sucht Tippfelder zuerst), nennt der Dialog sie: `dialogInitialFocus(isEdit, '#activity-type')` (R24 S11, Gesundheit-Aktivitaet); (2) "Weitere Angaben" nennt seinen Inhalt (`advancedSection(html, { hint })`, Inventar-Muster); (3) der Primaerknopf ist immer aktiv, die Pruefung meldet sich beim Absenden am Feld; (4) Personen waehlt `renderUserMultiSelect`, nie ein Kaestchen je Person. **Bausteine (R24 S3):** Zeitspanne Beginn/Ende als `.form-pair` in einer Zeile; Intervall als Satz "Alle [2] Wochen" (`intervalSentenceHtml`, Wortstellung aus dem Locale-Text `common.everyN*`; seit R24 S4/F1 mit Pluralformen - "Alle [1] Woche", pl "Co [2] miesiące"/"Co [5] miesięcy" -, beim Tippen neu gesetzt, das Feld bleibt auch bei 1 stehen; die Einheiten-Wahl der Abos liest ihre Woerter aus demselben Satz der Einheit); Bild/Logo/Symbol als EIN Knopf mit Abzeichen, Entfernen als Text darunter (`.media-picker`); das Auge im Passwortfeld auch in den Einstellungen (`wirePasswordToggle`); Feldfehler der Zugangsseiten am Feld, rot, mit Fokus (`showAuthError`) | `.form-group`/`.form-input`, `<yuvomi-datepicker>`; `dialogInitialFocus()` (components/modal.js), utils/interval-sentence.js, utils/media-picker.js; Guards `test:control-dialect` "edit-autofocus", "advanced-hint", "primary-disabled", "people-checkbox" (Ausnahmelisten sinken nur), `test:input-blocks` | Dialekt nach Modul, nacktes Datum als Text; Etikett "Alle" ueber einer nackten Zahl, "Alle N Wochen" mit Buchstaben-N, "Alle 1 Wochen", ein Feld, das bei 1 verschwindet; Stift-Knopf NEBEN dem Bild, "image-off" als leeres Symbol; Primaer gesperrt bis gueltig; 13px-Kaestchen je Person |
-| **D5 Anlegen** | Der FAB ist der eine Weg (benannte Ausnahme: Quick-Add im Einkauf, Felder in Kapsel+Fill wie die Suche, Absender `btn--secondary btn--sm` "Hinzufuegen" (R24), Felder und Absender in EINER Hoehe `--quick-add-height` (am Finger `--target-base` = 48, am Zeiger `--target-md` = 40; die Felder ohne Polster in der Hoehe - bis R24 S14 50 neben 48 bzw. 41,5 neben 40); am Telefon oeffnet der FAB dort KEINEN Dialog, sondern dieses Feld oben unter dem Kopf - benannt R24: eine Eingabezeile ueber der Liste, in die der Artikel faellt, und Safari haelt kein festes Feld ueber der Tastatur). Ein Leerzustand neben dem FAB hat keine zweite Primaeraktion (seit R23 D14 mit Guard `test:control-dialect` "R23 D14": die Aktion traegt `tone: 'secondary'`, oder der Aufruf begruendet, dass dort kein FAB steht; die leere Einkaufsliste hat gar keinen Knopf, ueber ihr steht die Schnelleingabe; ein leerer Dokumente-Ordner ist ein Ort, „„Steuern" ist leer", kein Filter ohne Treffer); das Planer-"+" nur in leeren Zellen. **Abschnittsaktion:** genau EINE `btn--secondary btn--sm` (Icon + Wort) rechts neben dem Abschnittstitel; seltene Nebenaktionen hinter einem `btn--secondary btn--icon btn--sm <modul>-section-tools popover-menu__trigger` (kein `pageToolsMenuHtml`). Guard: `test:control-dialect` `section-action` | `createPageFab()` (utils/fab.js); `popoverMenuHtml({ triggerClass: 'btn btn--secondary btn--icon btn--sm <modul>-section-tools' })` (utils/popover-menu.js) | `btn--primary` im Leerzustand neben dem FAB; mehr als eine `btn--secondary btn--sm` im Abschnittskopf; `btn--ghost` neben `btn--secondary` |
+| **D4 Formulare** | Zwei Dialekte nach ZWECK: Label-ueber-Feld fuer Text und Stammdaten, Inset-Zeile fuer Messwerte. Datum/Uhrzeit sieht in beiden wie ein Feld aus. Pflichtfeld/Name zuerst und fokussiert, Seltenes hinter "Weitere Angaben". **Dialogregeln (R24 S3, angewendet je Modul in S7-S11):** (1) wer auch bearbeitet, oeffnet mit `initialFocus: dialogInitialFocus(isEdit)` - Anlegen das erste Pflichtfeld, Bearbeiten am Finger ohne Tastatur; ist das erste Pflichtfeld eine AUSWAHL (die Regel sucht Tippfelder zuerst), nennt der Dialog sie: `dialogInitialFocus(isEdit, '#activity-type')` (R24 S11, Gesundheit-Aktivitaet); (2) "Weitere Angaben" nennt seinen Inhalt (`advancedSection(html, { hint })`, Inventar-Muster); (3) der Primaerknopf ist immer aktiv, die Pruefung meldet sich beim Absenden am Feld; (4) Personen waehlt `renderUserMultiSelect`, nie ein Kaestchen je Person. **Bausteine (R24 S3):** Zeitspanne Beginn/Ende als `.form-pair` in einer Zeile; Intervall als Satz "Alle [2] Wochen" (`intervalSentenceHtml`, Wortstellung aus dem Locale-Text `common.everyN*`; seit R24 S4/F1 mit Pluralformen - "Alle [1] Woche", pl "Co [2] miesiące"/"Co [5] miesięcy" -, beim Tippen neu gesetzt, das Feld bleibt auch bei 1 stehen; die Einheiten-Wahl der Abos liest ihre Woerter aus demselben Satz der Einheit); Bild/Logo/Symbol als EIN Knopf mit Abzeichen, Entfernen als Text darunter (`.media-picker`); das Auge im Passwortfeld auch in den Einstellungen (`wirePasswordToggle`); Feldfehler der Zugangsseiten am Feld, rot, mit Fokus (`showAuthError`) | `.form-group`/`.form-input`, `<yuvomi-datepicker>`; `dialogInitialFocus()` (components/modal.js), utils/interval-sentence.ts, utils/media-picker.ts; Guards `test:control-dialect` "edit-autofocus", "advanced-hint", "primary-disabled", "people-checkbox" (Ausnahmelisten sinken nur), `test:input-blocks` | Dialekt nach Modul, nacktes Datum als Text; Etikett "Alle" ueber einer nackten Zahl, "Alle N Wochen" mit Buchstaben-N, "Alle 1 Wochen", ein Feld, das bei 1 verschwindet; Stift-Knopf NEBEN dem Bild, "image-off" als leeres Symbol; Primaer gesperrt bis gueltig; 13px-Kaestchen je Person |
+| **D5 Anlegen** | Der FAB ist der eine Weg (benannte Ausnahme: Quick-Add im Einkauf, Felder in Kapsel+Fill wie die Suche, Absender `btn--secondary btn--sm` "Hinzufuegen" (R24), Felder und Absender in EINER Hoehe `--quick-add-height` (am Finger `--target-base` = 48, am Zeiger `--target-md` = 40; die Felder ohne Polster in der Hoehe - bis R24 S14 50 neben 48 bzw. 41,5 neben 40); am Telefon oeffnet der FAB dort KEINEN Dialog, sondern dieses Feld oben unter dem Kopf - benannt R24: eine Eingabezeile ueber der Liste, in die der Artikel faellt, und Safari haelt kein festes Feld ueber der Tastatur). Ein Leerzustand neben dem FAB hat keine zweite Primaeraktion (seit R23 D14 mit Guard `test:control-dialect` "R23 D14": die Aktion traegt `tone: 'secondary'`, oder der Aufruf begruendet, dass dort kein FAB steht; die leere Einkaufsliste hat gar keinen Knopf, ueber ihr steht die Schnelleingabe; ein leerer Dokumente-Ordner ist ein Ort, „„Steuern" ist leer", kein Filter ohne Treffer); das Planer-"+" nur in leeren Zellen. **Abschnittsaktion:** genau EINE `btn--secondary btn--sm` (Icon + Wort) rechts neben dem Abschnittstitel; seltene Nebenaktionen hinter einem `btn--secondary btn--icon btn--sm <modul>-section-tools popover-menu__trigger` (kein `pageToolsMenuHtml`). Guard: `test:control-dialect` `section-action` | `createPageFab()` (utils/fab.ts); `popoverMenuHtml({ triggerClass: 'btn btn--secondary btn--icon btn--sm <modul>-section-tools' })` (utils/popover-menu.ts) | `btn--primary` im Leerzustand neben dem FAB; mehr als eine `btn--secondary btn--sm` im Abschnittskopf; `btn--ghost` neben `btn--secondary` |
 | **D6 Zeilen** (R18; seit R21 geschaerft durch D10) | Alles Weitere hinter EINEM sichtbaren Mehr-Knopf (`ellipsis`), auch auf Touch; Zeilenkoerper oeffnet, Chevron nur bei Navigation. Wie viel sichtbar bleibt und in welcher Reihenfolge, sagt D10 | `rowMenuHtml()`; `test:control-dialect` | Aktion nur per Geste oder Hover, Stift neben oeffnendem Koerper |
 | **D7 Modale** | Das geteilte Modal laeuft auf `<dialog>.showModal()` (Top-Layer, inerter Hintergrund, Esc) | modal.js | eigener Fokusfang ueber einem `div` |
 | **D8 Typo** | Gruppenueberschrift in Listen = EIN Stil (Micro-Label, ohne Icon). Die Titelzeile hat eine feste Mindesthoehe (`min-block-size: var(--target-base)`, Titel mittig): der Large Title steht in jedem Modul am selben Ort (vorher 8 gegen 11px). Die Einstellungen tragen am Desktop den Modulkopf wie jedes Modul; eine Abschnittsueberschrift, die das Blatt wiederholt ("Mein Konto" unter "Konto"), steht nur in der Gliederung | `.list-group__title`; layout.css Large-Title-Zone; `test:mobile-chrome` (D8) | Icon vor der Gruppenueberschrift, springender Titel, Einstellungen ohne Kopf |
-| **D9 Farbe** | Datenidentitaet (Budget-Kategorie) behaelt EINE Farbe ueberall; Zustand sagen Text und Icon, nicht Umfaerben. **Seit R22 auch der Journal-Punkt:** eine Ausgabe traegt `--entry-color` ihrer Kategorie (Einnahme gruen, Umbuchung neutral), die schraffierten Serien als Ring mit Kern; ohne Ausgabe im Zeitraum die Farbe der Katalogstelle (`categoryPaint()`). Erwartet (Streifen) und kommend (hohler Ring) gehen vor | Kategorie-Token, `categoryPaint()` (utils/budget-category-colors.js); `test:budget-ui` "R22 D9: der Punkt einer Ausgabe" | Kategorie, die je Zustand die Farbe wechselt; ein Punkt, der nur das Vorzeichen wiederholt |
+| **D9 Farbe** | Datenidentitaet (Budget-Kategorie) behaelt EINE Farbe ueberall; Zustand sagen Text und Icon, nicht Umfaerben. **Seit R22 auch der Journal-Punkt:** eine Ausgabe traegt `--entry-color` ihrer Kategorie (Einnahme gruen, Umbuchung neutral), die schraffierten Serien als Ring mit Kern; ohne Ausgabe im Zeitraum die Farbe der Katalogstelle (`categoryPaint()`). Erwartet (Streifen) und kommend (hohler Ring) gehen vor | Kategorie-Token, `categoryPaint()` (utils/budget-category-colors.ts); `test:budget-ui` "R22 D9: der Punkt einer Ausgabe" | Kategorie, die je Zustand die Farbe wechselt; ein Punkt, der nur das Vorzeichen wiederholt |
 | **Dokumente: Liste vor Raster** (R22, D11) | Ohne gespeicherte Wahl oeffnet die LISTE auf jedem Geraet (Typ-Zeichen der Kategorie, Datum, Groesse); das Raster bleibt waehlbar und rahmt seine Vorschau 4:3 statt quadratisch. Unter 30rem traegt die Zeile Datum und Groesse in der Metazeile VOR der Kategorie (die nennt das Zeichen schon). Ordner UND Kategorien bleiben (R21). Der FAB zeigt "+" wie jeder Anlegen-Knopf; der Speicherort im Upload ist eine Auskunft fuer Admins | documents.js `state.view`, documents.css `.document-row__meta-stats`; `test:documents-ux` "R22 D11", `test:documents-viewer-focus` | Raster als Desktop-Standard mit 190px-Vorschauen leerer Blaetter; schmale Zeile ohne Datum; Upload-Pfeil als FAB-Glyphe |
 | **Kennzahl null ist kein Weg** (R22, Inventar) | Eine waehlbare Kennzahl (Fristen-Filter) ist nur ein Knopf, solange sie etwas filtert: bei 0 und ausgeschaltetem Filter steht sie als ruhige Zeile, nicht in Akzenttinte | inventory.js `renderMetrics`; `test:inventory-list-detail` "R22" | "Braucht Aufmerksamkeit 0" als Link |
 | **Kategoriebalken im Budget** (R23, Critique G4) | EINE Bahn und EINE Fuellung: `.budget-bar-row__track` (8px `--space-2`, `--color-fill-well`, rund) und `.budget-bar-row__fill` (waechst per `scaleX(--bar-scale)`, Ausgaben in Kategoriefarbe, sonst Modulton). Die Abo-Aufteilung ("Nach Kategorie", "Nach Zahlungsart") teilt beide seit R23 (Bahn in derselben Regel, Fuellung `--expenses`); ihr Name steht wie in der Kategoriezeile als Fussnote in Sekundaertinte und bricht um. Die Planzeile bleibt eine Listenzeile mit Titel (sie oeffnet den Plan), ihre Bahn ist dieselbe Mulde | budget.css, subscriptions.css; `test:control-dialect` "Kategoriebalken: ..." | 8px-Literal auf `--color-surface-3`, `<i style="width:%">` im Modulton, abgeschnittener Name |
@@ -2317,7 +2317,7 @@ sind Dokumente (ein Werkzeugmenue), Kalender (Filterblatt, Dialogfuss) und der B
   Breadcrumb, ab 1024px traegt der Kopf den Modulnamen mit dem Zahnrad. Die Sprungmarken sind
   in jeder Breite EINE Zeile mit Anriss (`wireScrollFade`) - der Umbruch ab 768px (R20) liess
   „Termine" allein in einer zweiten Reihe stehen. Laeuft die Seitenleiste ueber, klebt an ihrem unteren Rand
-  eine Zeile mit den drei Gruppen als Weg (`createNavigationIndex`). Guard:
+  eine Zeile mit den drei Gruppen als Weg (`navigationIndex`). Guard:
   `test:settings-navigation` ("R22 D13"), `test:manager-endzone`.
 
 **Die Zeilenregel in der Kueche (R16, Critique 2026-10-05).** In Abhak-Listen des Einkaufs
@@ -2370,9 +2370,9 @@ hakt der Zeilen-Tipp ab; sonst oeffnet er. Loeschen = Wisch mobil + ein fester O
 
 **Portionen (R24, E12; Migration 270).** Ein Rezept kennt, fuer wie viele Portionen seine
 Mengen gelten (`recipes.servings`, leer = nicht angegeben). Der EINE Portionen-Stepper
-(`utils/servings-stepper.js`: [−] Wert [+] mit der ruhigen Haut des Vorrat-Steppers, der Wert
+(`utils/servings-stepper.ts`: [−] Wert [+] mit der ruhigen Haut des Vorrat-Steppers, der Wert
 dazwischen in gleich breiten Ziffern) steht rechts im Kopf "Zutaten" von Leseblatt und
-Detailspalte und rechnet die Mengen live um (`scaleQuantityText`, utils/scale-quantity.js);
+Detailspalte und rechnet die Mengen live um (`scaleQuantityText`, utils/scale-quantity.ts);
 Einplanen und "Auf die Einkaufsliste" nehmen die gewaehlten Portionen mit. Im Mahlzeit-Dialog
 steht derselbe Stepper, sobald ein Rezept die Zeilen fuellt (er ersetzt das Faktorfeld
 "Zutaten skalieren"). Ohne gespeicherte Portionen heisst er "Menge" und rechnet in Vielfachen
@@ -2797,7 +2797,7 @@ Zielgroessen-Regel halten (**Ebene 3**, `die Groesse des Icon-Knopfs gehoert der
 - **Zahlen-Stepper (R20, "Alle N Wochen"):** das native `<input type="number">` bleibt das
   Feld (Label, Tastatur), links und rechts `btn--secondary btn--icon` mit Minus/Plus; an der
   Grenze `disabled`, der Fokus geht dann ins Feld.
-- **Betragsfeld (R23, D1, `utils/amount-field.js`):** jede Geldeingabe ist EIN Baustein -
+- **Betragsfeld (R23, D1, `utils/amount-field.ts`):** jede Geldeingabe ist EIN Baustein -
   Textfeld mit `inputmode="decimal"`, Platzhalter und Bestand in der Schreibweise der Region
   ("0,00", "1200,50"), nie `type="number"` (Chrome las "1.200" unter de still als 1,2). Der
   Speicherweg nennt den Grund am Feld (`amountFieldError`): Tausendertrenner mit Beispiel,
@@ -2857,7 +2857,7 @@ Traeger kennen.
 Bremse, Serverfehler, offline, keine Verbindung) - die Beschreibung des Aufrufers ist nur der
 Rueckfall. Der Statuscode steht zugeklappt unter "Technische Details", nie als sichtbarer Chip.
 Zeigt die Flaeche den Fehler, gibt es keinen Toast daneben. Die Sitzungspruefung beim Start
-hat denselben Zustand als Shell-Fassung (`utils/session-unreachable.js`, im Lichtfeld des
+hat denselben Zustand als Shell-Fassung (`utils/session-unreachable.ts`, im Lichtfeld des
 Ladebilds auf der Glastafel der Zugangsseiten - kein Text direkt auf dem Feld): nur ein 401 fuehrt zur Anmeldung, alles andere versucht mit wachsendem Abstand
 und nach `Retry-After` selbst erneut. Ihr Titel folgt der Ursache wie der Satz darunter
 (`unreachableTitleKey`: Verbindung, Server nicht bereit, zu viele Anfragen; R20). Scheitert ein
@@ -3140,7 +3140,7 @@ nur das gerenderte Dokument sieht, ob eine Liste ueberhaupt verdrahtet ist.
   (Violett), nie ein Modulton** - die Schnellzeile des Einkaufs war bis 2026-10-07 orange.
 - **Formularzeile (Entscheidung Ulas, 2026-10-07):** Ziel fuer Erfassungsdialoge und
   Einstellungen sind GRUPPIERTE ZEILEN nach HIG - als EIN Baustein, gestuft eingefuehrt
-  (`utils/form-row.js`: `formRowsHtml`, `formRowHtml`, `formCompositeHtml`; Regeln in
+  (`utils/form-row.ts`: `formRowsHtml`, `formRowHtml`, `formCompositeHtml`; Regeln in
   layout.css "Formularzeile"). Traeger `.form-rows` mit Haarlinien (im Dialog ohne eigene
   Flaeche: Zeile-in-Karte), Zeile `.form-row` mit **Etikett links, Wert rechts**; ein Hinweis nur
   zu dieser Zeile laeuft darunter ueber die volle Breite. In der Zeile gilt:
@@ -3226,7 +3226,7 @@ nur das gerenderte Dokument sieht, ob eine Liste ueberhaupt verdrahtet ist.
   Formular mit Feldregeln (`maxlength` zaehlt nicht, es laesst sich nicht verletzen): 28 von 59
   hatten noch kein `novalidate` (Schichtplan, Aufteilung, Haushaltshilfe, Abos, Dokumente, Fasten,
   Einstellungen, Tablet-Kopplung), jetzt 0; Guard `test:control-dialect` `form-novalidate`. Die
-  Seiten vor der Anmeldung melden ueber ihr EINES Fehlerfeld (`flagField`, utils/auth-ui.js).
+  Seiten vor der Anmeldung melden ueber ihr EINES Fehlerfeld (`flagField`, utils/auth-ui.ts).
 - **Nachfragen ohne Sperre (R19):** `.form-hint--warning` (Tinte `--color-warning-ink`) fuer
   ungewoehnliche, aber speicherbare Werte (Vitalwerte: 650 kg). Unmoegliches ist ein
   Feldfehler, nicht diese Zeile.
@@ -3338,7 +3338,7 @@ geschrieben nur, wo noch nichts steht (`test:child-start-permissions`, "R21 D6")
   (`settings.childStartHint`), und nur dann zeigt `aria-describedby` darauf. Der Hinweis der
   Einladungsvorlage verweist bei Kind auf diese Startrechte, statt "sieht alle Module" zu sagen
   (R23); das Rollenprofil Kind traegt eine Zeile mit denselben Startrechten, nach Stufe
-  gebuendelt aus dem Katalog (`childStartSummary`, admin-permissions.js).
+  gebuendelt aus dem Katalog (`childStartSummary`, admin-permissions.ts).
 - **Fremdes nur lesen (R23, D5).** Fuenf Capabilities nach dem Muster von
   `housekeeping_view_amounts` (Standard `allow`, keine Migration): `calendar_edit_others`,
   `notes_edit_others`, `inventory_edit_others`, `inventory_view_prices`, `tasks_reorder_family`.
@@ -3649,7 +3649,7 @@ liegt sie IM Kopf, und der traegt seinen Absender bereits.
 
 **Die Kapsel ist nicht die Trefferflaeche (R21, D11).** Mobil war die aktive Kuechen-Kapsel
 ein 58x48-Fast-Kreis mit rund 3px Luft ums Wort, "Vorrat11" klebte. Die Leiste gibt der
-geteilten Kapsel (`utils/segment-indicator.js`) per CSS eine eigene Form: `--seg-pill-block`
+geteilten Kapsel (`utils/segment-indicator.ts`) per CSS eine eigene Form: `--seg-pill-block`
 (`--target-md`, 40px, mittig im 48px-Ziel) und `--seg-pill-outset` (4px ueber den Tab hinaus,
 in dessen 8px Polster) - 12px Luft ums Wort, 16px zwischen zwei Worten, und die Leiste passt
 bei 375px weiter ohne Scrollen. Der Zaehler steht 4px neben dem Wort mit 4px Innenpolster.
@@ -3692,7 +3692,7 @@ das Pflichtfeld „Sichtbarkeit" mit genau einer Antwort, jede Dokumentkarte wie
 Familie", „Zugewiesen an" bot einen selbst und „- Niemand -".
 
 **Ein stiller Schalter, keine Einstellung.** Der Haushalt hat eine Groesse, die App kann sie
-zaehlen (`/auth/me` liefert `householdSize`, `utils/household.js` haelt sie), und ein
+zaehlen (`/auth/me` liefert `householdSize`, `utils/household.ts` haelt sie), und ein
 Schalter fuer etwas Zaehlbares waere ein Formular fuer eine Frage, die niemand stellen
 wollte - dazu einer, den Solo-Nutzer erst faenden, nachdem sie die Bevormundung schon gesehen
 haben. Es ist derselbe Mechanismus, den der Block-2-Brief fuer das Ueberlappungszeichen
@@ -3740,7 +3740,7 @@ die Toene sich aehneln - seit dem Vollton noetiger als vorher, nicht weniger.
 
 **Gebaut ist es an der Mischstelle „Heute wichtig"**, wo es das „von wem" der Aufgabe und des
 Termins traegt; Einkauf und Essen bekommen keines, weil sie keine Person haben. Gehalten von
-`utils/seal-pair.js` und einem Guard („das Ueberlappungszeichen kommt aus einer Hand"), der
+`utils/seal-pair.ts` und einem Guard („das Ueberlappungszeichen kommt aus einer Hand"), der
 Handnachbauten verbietet - sie haetten die drei Bedingungen nicht.
 
 **NICHT gebaut im Monatsraster**, und das ist eine Entscheidung: der Chip misst dort 20px und
@@ -3806,7 +3806,7 @@ Kontakten und Vorrat (Port erst bei y179), und unter der Glas-Kapsel lief nie In
    Absender-Siegel davor. Zeile 2 ist die Bar-Zeile, die beim Scrollen stehen bleibt: vorn
    das Such-Icon (wo das Modul sucht), dann die Kontext-Steuerung (Ansichts-Segment,
    Zeitraum-Stepper, Listen-Kapseln, „Filter (n)"), trailing genau EIN Werkzeugmenue „..."
-   (`pageToolsMenuHtml`, utils/popover-menu.js, Vorbild `documents-tools-btn`). Traegt ein
+   (`pageToolsMenuHtml`, utils/popover-menu.ts, Vorbild `documents-tools-btn`). Traegt ein
    Modul Sub-Tabs, ist die Tab-Leiste die ganze Zeile 2 (Schichtplan, Haushaltshilfe,
    Belohnungen). Die Primaeraktion bleibt mobil der FAB in der Kapsel, am Desktop die
    angedockte Kopf-Pille. Ziel ausgeklappt <= 114px, mit Stepper <= 122px. **Ein Kopf mit
@@ -3883,7 +3883,7 @@ Kontakten und Vorrat (Port erst bei y179), und unter der Glas-Kapsel lief nie In
    Ansichts-Schalter dort ist ein `menuitemcheckbox` mit Haken.
 3. **Filter stehen nicht fest ueber dem Port.** Entweder als `.page-chip-row` als erstes
    Element IM Scrollport (scrollt weg) oder hinter „Filter (n)" mit Blatt
-   (utils/filter-sheet.js, Vorbild Kalender). Aktive Filter bleiben sichtbar: die Zahl am
+   (utils/filter-sheet.ts, Vorbild Kalender). Aktive Filter bleiben sichtbar: die Zahl am
    Knopf oder die Chips im Port. Nie beides fuer dieselbe Achse.
    **Aufgaben unter 390px (#2425, Ulas 2026-10-31):** der Filter steht als beschrifteter
    Eintrag im „...", die Zahl steht dann am „..." (Modulton, Badge, im Namen) und im Eintrag;
@@ -4011,7 +4011,7 @@ sparte keine Hoehe. Der Kopf aendert seine Hoehe damit in keinem Zustand.
 Die Haushaltshilfe-Berichte (170px) bleiben in der Dreizeilen-Form, gemessen und begruendet
 (R16 Schritt 2b): „Haushaltshilfe" braucht im Large Title rund 236px, der Stepper 192px - in
 358px passt beides nicht, und ein auf „Haush…" gekuerzter Titel waere der teurere Tausch. Der
-Stepper selbst ist der geteilte Baustein (utils/period-stepper.js). Ein drittes Element (Werkzeugzeile, Chipreihe) wandert weiter ins Menue oder
+Stepper selbst ist der geteilte Baustein (utils/period-stepper.ts). Ein drittes Element (Werkzeugzeile, Chipreihe) wandert weiter ins Menue oder
 in den Port. `test:budget-ui` haelt Klasse, nachgebende Titelbasis und den Center-Slot ohne
 eigene Zeile.
 **Steht der Titel neben dem Stepper nicht ganz, bekommt der Zeitraum eine eigene Zeile (#2440,
@@ -4064,7 +4064,7 @@ unter den Falz schob. Vier Antworten, je eine Bauart, gemessen bei 390x844:
   (`alignedHourScroll`, morgens ab 07:00 bzw. ab dem ersten frueheren Block - im Kalender seit R24
   auch in Woche/Tag, gemessen am Raster, der Schichttitel klebt an der sichtbaren Blockkante; ein
   klebender Termintitel traegt die Flaeche seines Blocks, die Zeitzeile gleitet darunter, R24 S13) kommen aus EINEM
-  Baustein: `utils/time-grid.js` + `styles/time-grid.css` (per `@import` in calendar.css und
+  Baustein: `utils/time-grid.ts` + `styles/time-grid.css` (per `@import` in calendar.css und
   schedule.css, `PAGE_STYLE_IMPORTS` im Router). Die verdichtete Stundenskala des Schichtplans
   (nur belegte Stunden) ist entfallen. **Seit R24 S7b (S7-F1) dieselbe BAUART wie die
   Kalender-Woche:** die Seite ist gedeckelt, jeder Reiter scrollt in seinem eigenen Port
@@ -4096,7 +4096,7 @@ unter den Falz schob. Vier Antworten, je eine Bauart, gemessen bei 390x844:
   Mindestmass (7rem je Spur) erlaubt, gemessen am Abschnitt (`container-type`, `cqi`) - bei
   1024px sechs Tage zu 113px statt sieben zu 112px mit einem 4px-Streifen des ersten neben der
   Achse (R23 S11b). **Die Ausrichtung auf jetzt ist EIN Weg mit dem Kalender**
-  (`scrollGridToNow`, utils/time-grid.js, R24 S7b): morgens ab 07:00 bzw. ab dem ersten
+  (`scrollGridToNow`, utils/time-grid.ts, R24 S7b): morgens ab 07:00 bzw. ab dem ersten
   frueheren Block, die laufende Stunde ganz im Bild - ohne die Flaeche hinter der Tab-Leiste
   (`scroll-padding-block-end` des Ports; im Kalender stand 18 Uhr mobil bis dahin hinter dem
   Glas). Sie rollt nur den Port, der Kopf bleibt offen; eingeklappt wird er nur von einem
@@ -4502,7 +4502,7 @@ Jedes Vorschaubild steht deshalb in einem quadratischen Rahmen fester Groesse mi
 hoch wie ihre textige Nachbarin (laut Kommentar in meals.css gemessen 121px zu 121px an
 derselben Karte).
 
-**Die Rezeptur ist ein JS-Baustein und drei Rahmen.** `public/utils/recipe-thumb.js` baut den
+**Die Rezeptur ist ein JS-Baustein und drei Rahmen.** `public/utils/recipe-thumb.ts` baut den
 Rahmen fuer alle drei Anzeigeflaechen (Rezeptliste, Essensplaner, Kachel „Mahlzeiten heute"),
 damit der Ruecksturz auf den Platzhalter nicht an drei Orten einzeln richtig sein muss. Der
 Baustein waehlt die Quelle - **das eigene Bild gewinnt** (`/recipes/:id/image` vor
@@ -4588,16 +4588,16 @@ positive Aktion, das Zeilenende das Destruktive oder Sekundaere:
 | Liste | Zeilenanfang (in LTR: Wisch nach rechts) | Zeilenende (in LTR: Wisch nach links) |
 |---|---|---|
 | Aufgaben | erledigt umschalten (`--done`), fliegt hinaus | Detailansicht (`--edit`), federt zurueck |
-| Einkauf | abhaken (`--done`), fliegt hinaus | loeschen (`--delete`), federt zurueck, widerrufbar |
-| Geburtstage | bearbeiten (`--edit`), federt zurueck | loeschen (`--delete`), federt zurueck, widerrufbar |
-| Haushaltshilfe (Aufgaben) | erledigen (`--done`), federt zurueck - die Zeile bleibt, nur ihre Frist setzt zurueck | loeschen (`--delete`), federt zurueck, widerrufbar |
-| Abonnements | Zahlung buchen (`--done`), federt zurueck, fragt nach | loeschen (`--delete`), federt zurueck, fragt nach |
-| Vorrat | - (keine Geste: am Zeilenanfang gibt es nichts Positives zu erledigen, Bearbeiten ist der Zeilenkoerper) | loeschen (`--delete`), federt zurueck, widerrufbar |
+| Einkauf | abhaken (`--done`), fliegt hinaus | loeschen (`--delete`), laeuft aus, widerrufbar |
+| Geburtstage | bearbeiten (`--edit`), federt zurueck | loeschen (`--delete`), laeuft aus, widerrufbar |
+| Haushaltshilfe (Aufgaben) | erledigen (`--done`), federt zurueck - die Zeile bleibt, nur ihre Frist setzt zurueck | loeschen (`--delete`), laeuft aus, widerrufbar |
+| Abonnements | Zahlung buchen (`--done`), federt zurueck, widerrufbar | loeschen (`--delete`), laeuft aus, widerrufbar |
+| Vorrat | - (keine Geste: am Zeilenanfang gibt es nichts Positives zu erledigen, Bearbeiten ist der Zeilenkoerper) | loeschen (`--delete`), laeuft aus, widerrufbar |
 
 Die Abo-Zeile ist die einzige, deren `--done` nicht abhakt, sondern BUCHT: sie schiebt das
 Faelligkeitsdatum und legt einen Budget-Eintrag an. Ein zweiter Wisch nimmt das nicht
-zurueck, anders als bei einer Aufgabe an derselben Kante - deshalb fragt sie nach, und
-deshalb fliegt sie nicht hinaus. Bearbeiten liegt dort auf keiner Wischrichtung, sondern auf
+zurueck, anders als bei einer Aufgabe an derselben Kante - deshalb bietet sie "Rueckgaengig"
+an, und sie fliegt nicht hinaus, denn die Zeile bleibt. Bearbeiten liegt dort auf keiner Wischrichtung, sondern auf
 dem Zeilenkoerper (`.list-row__main--interactive`), und der ist ein echter `<button>`: ein
 blosser Tap-Handler haette den Bearbeiten-Knopf aus der Zeile genommen, ohne einen
 Tastaturweg an seine Stelle zu setzen.
@@ -4616,16 +4616,23 @@ richtig ist, entscheidet die Reichweite der Tat: der Undo-Toast, wo sie sich in 
 zuruecknehmen laesst, die Bestaetigung, wo sie ueber ihr Modul hinaus wirkt (siehe „Die
 Wischsemantik-Regel" bei Cards / Containers).
 
-Die Karte fliegt nur dann hinaus, wenn die Zeile die Liste tatsaechlich verlaesst; ist die
-Aktion widerrufbar oder oeffnet sie nur einen Dialog, federt die Karte zurueck. Eine
-hinausgeflogene Karte behauptet, die Sache sei erledigt, waehrend das Undo-Fenster noch
-offen steht. Die Geste selbst - Schwellwert 80px, Daempfung darueber, Scroll-Erkennung,
-Haptik am Schwellwert, Ausnahme fuer den Sortiergriff, der einmalige Hinweis nach dem
-Seitentausch - liegt geteilt in `utils/swipe-row.js`.
+**Die Karte folgt dem Finger 1:1 bis zur Breite der Aktionsflaeche** (die halbe Zeile), erst
+dahinter gibt sie gedaempft nach (#1804). Ausgeloest wird ueber den Weg (mehr als 80px) ODER
+mit einem Flick: mindestens 40px, hoechstens 30px senkrecht und schneller als die Schwelle,
+die auch fuer Blaetter gilt (`SHEET_FLICK_PX_PER_MS`).
+Ein Flick zurueck nimmt die Geste zurueck; senkrechtes Ziehen, ein zweiter Finger und ein
+abgebrochener Kontakt lassen die Zeile in Ruhe.
+
+**Verlaesst die Zeile die Liste, laeuft die Flaeche zur vollen Breite** und die Karte hinaus,
+bevor die Zeile zusammenklappt (`flyOut`) - auch beim widerrufbaren Loeschen, "Rueckgaengig"
+bringt die Zeile ganz zurueck. Bleibt die Zeile oder oeffnet die Aktion nur einen Dialog,
+federt die Karte zurueck. Unter reduzierter Bewegung gibt es keinen Auslauf. Die Geste selbst -
+Schwelle, Daempfung, Scroll-Erkennung, Haptik an der Schwelle, Ausnahme fuer den Sortiergriff,
+der einmalige Hinweis nach dem Seitentausch - liegt geteilt in `utils/swipe-row.ts`.
 
 **Der Zeitraum-Wisch ist dieselbe Geste auf einer Flaeche statt einer Zeile** (Critique
 2026-09-24, P1). Waagerecht ueber Monat, Woche oder Tag blaettert einen Zeitraum weiter
-(`utils/period-swipe.js`); die Agenda ist eine fortlaufende Liste ohne Nachbarn und bleibt
+(`utils/period-swipe.ts`); die Agenda ist eine fortlaufende Liste ohne Nachbarn und bleibt
 aussen vor. Schwelle, Richtungssperre und Haptik sind die der Wischzeilen, damit der Weg
 derselbe ist, den die Hand schon kennt. Drei Grenzen, alle gemessen statt vermutet: **der
 Rand gehoert dem System** (ein Kontakt in den aeusseren 20px ist die Zurueck-Geste von iOS
@@ -4686,7 +4693,7 @@ ueber die Haltezeit ein, wird an der Schwelle deckend und faellt mit jedem Abbru
 vibriert fuer Webseiten nicht, ohne ihn sah man bis zum Loslassen nichts. Nur Deckkraft, unter
 reduzierter Bewegung ohne Einblenden. Der sichtbare Weg bleibt „+ Termin" und das Kuerzel n;
 der Leerzustand des Tages nennt die Geste des Zeigers. Die Monatsansicht legt per Einzelklick
-nie an und blieb, wie sie war. Umsetzung: `wireTimeGridCreate` in `pages/calendar.js`.
+nie an und blieb, wie sie war. Umsetzung: `wireTimeGridCreate` in `pages/calendar/views/time-grid.ts`.
 **Der Hover toent das Band, nicht die Spalte (R22, D20):** mit echtem Zeiger steht unter dem
 Zeiger die Stunde, die ein Doppelklick anlegt (`.cal-hover-slot`, dieselbe Zeit wie der
 Platzhalter); vorher faerbte `:hover` die ganze Tagesspalte (548 x 960px). Guard `test:calendar`.
@@ -4701,7 +4708,7 @@ Tageskopf und „+N" (`.month-day__shifts`, absolut in der Zelle; den Bezugsrahm
 derselben Ecke des Rasters; am Telefon zwischen Ziffer und Punkten); „+N
 weitere" zaehlt nur Termine, Aufgaben und Feiertage, der Name der Zelle zaehlt die Schichten
 weiter. Die Agenda und die Tagesliste nennen Schicht UND Person ausgeschrieben. Das Kuerzel
-doppelt den Namen nie: `shiftTypeLabel()` (utils/shift-label.js) laesst es weg, wo der Name
+doppelt den Namen nie: `shiftTypeLabel()` (utils/shift-label.ts) laesst es weg, wo der Name
 damit beginnt („24-Stunden-Schicht", „1. Stunde"). Guard `test:calendar`, `test:schedule`.
 **Seit R23 (D14) sind Zeitbloecke die Vorgabe:** eine Schicht mit Uhrzeit steht in Woche und
 Tag als Block im Raster wie ein Termin; der Ganztags-Chip bleibt fuer Schichten ohne Uhrzeit
@@ -4898,7 +4905,7 @@ neutraler Hover warf diese Auskunft im Moment der Beruehrung weg. `--tint-state`
 die Skalenstufe fuer genau das: Zustand auf einer ungetoenten Flaeche.
 
 **Jedes Modul, das heute etwas hat, spricht ueber EINEN Vertrag** (2026-09-23,
-`public/utils/today-sheet.js`). Eine Quelle liefert Zeilen in der Form des Blatts und einen
+`public/utils/today-sheet.ts`). Eine Quelle liefert Zeilen in der Form des Blatts und einen
 Raum-Ton (`today-cockpit-card--<ton>`, `wall-row--<ton>`); ob sie spricht, entscheiden fuer
 alle dieselben drei Riegel - Modul an, Widget-Recht, eigene Kachel NICHT sichtbar (Kein-Echo:
 jede Zahl steht einmal auf dem Schirm, auch zwischen Blatt und Kennzahlreihe). **Die Coda ist
@@ -5056,14 +5063,14 @@ Das ist kein Rueckfall in den Verlauf, den Runde 3 entfernt hat: der lag als Akz
 AUF der Buehne unter freiem Text. Das Lichtfeld liegt HINTER einer Tafel, die den Text
 traegt, und faellt unter `prefers-reduced-transparency` und `prefers-contrast` weg.
 
-Die Marke ist die Bildmarke selbst (`utils/brand-mark.js`, 64px, kompakt 48px), in beiden
+Die Marke ist die Bildmarke selbst (`utils/brand-mark.ts`, 64px, kompakt 48px), in beiden
 Themes dieselbe; der Traeger gibt nur Groesse und Schatten. Der Titel ist ein Large Title
 in Label-Farbe wie jeder Seitentitel. Die Bildmarke ist als Marke gesetzt und unantastbar.
 
 **Der Fehler steht am Feld, der Fokus auch (R23 D14).** Einrichtung, Anmeldung und Koppeln
 melden einen Fehler, der ein Feld meint, unter diesem Feld: dasselbe eine Fehlerfeld
 (`authErrorHtml`, `role="alert"`) zieht dorthin, das Feld wird markiert und bekommt den
-Fokus (`showAuthError` in utils/auth-ui.js). Falsche Zugangsdaten stehen am Passwort (es
+Fokus (`showAuthError` in utils/auth-ui.ts). Falsche Zugangsdaten stehen am Passwort (es
 wird markiert und ausgewaehlt); Sperre und Verbindung gehoeren keinem Feld und stehen vor
 dem Knopf. Passwortfelder tragen keine Punkte als Platzhalter (sie wirkten ausgefuellt),
 die Einrichtung sagt „Konto", und die Kopplung traegt die Marke wie jede Auth-Seite und
@@ -5094,7 +5101,7 @@ Erste-Schritte-Karte zu starten).
 
 **Erste Schritte (R23 D14).** Nach dem Rundgang keine Sackgasse: ein Admin sieht auf der
 Uebersicht eine Karte mit drei Wegen - Familie einladen, Module auswaehlen, Region und
-Zeitzone pruefen (`utils/first-steps.js`, an der Stelle des Zonen-Hinweises, vom ersten Bild
+Zeitzone pruefen (`utils/first-steps.ts`, an der Stelle des Zonen-Hinweises, vom ersten Bild
 an). Derselbe Traeger wie jede Liste, Zeilen in Zielgroesse, der Abhakkreis als Zeichen
 (`.check-ring--static`, erledigt in Erfolgsfarbe), ein Zaehler „1/3" und ein X. Die Familie
 gilt ab zwei Mitgliedern als erledigt, Module und Region, sobald der Weg einmal genommen
@@ -5340,7 +5347,7 @@ der Titel ganz.
   die Zugewiesenen - alle in DERSELBEN umbrechenden Zeile, was neben dem ganzen Titel nicht
   passt, faellt weg. Mobil hatte das „bis" den Titel sonst auf „Te…" gekuerzt. Im Monat kein
   Stack (Monatskanon), das „Wer" steht im title.
-- **Spuren** vergibt `packLanes()` (utils/week-strip.js), EINE Packung fuer Uebersicht und
+- **Spuren** vergibt `packLanes()` (utils/week-strip.ts), EINE Packung fuer Uebersicht und
   Kalender: stabil nach echtem Anfang, bei Gleichstand der laengere zuerst, jeder in die
   niedrigste freie Spur. Einzeltages-Chips stehen darunter. Im Monat liegt eine Schicht
   `.month-bands` ueber den sieben Zellen einer Woche; die Zelle haelt so viele Spuren frei,
@@ -5480,7 +5487,7 @@ dasselbe Bild wie im Sheet, und kein Aktionsknopf verliert seine Beschriftung.
 **Ein Weg in ein anderes Modul ist eine Folgeaktion der Zeile, die ihn begruendet** (R21, D7):
 die Geburtstagszeile eines Kontakts fuehrt "In Geburtstagen anzeigen", die Datumszeile eines
 importierten Geburtstags "Kontakt anzeigen" (`birthday_id` / `contact_id`, Migration 90) - nur
-mit Zugang zum Zielmodul. `leaveDetailTo()` (detail-view.js) schliesst Blatt oder Popover vor
+mit Zugang zum Zielmodul. `leaveDetailTo()` (detail-view.ts) schliesst Blatt oder Popover vor
 dem Sprung; der Router schliesst kein geteiltes Modal (`test:contacts-list-detail`,
 `test:birthday-localization`, `test:contacts-routes`).
 **Verknuepfen geht auch von Hand (R22, D7):** der Geburtstag-Dialog fuehrt unter "Weitere
@@ -5510,7 +5517,7 @@ Guard `test:control-dialect` ("R22 S10", jedes Skript der App).
 Traegt der Formularfuss ein Abbrechen (`data-action="close-modal"`), fuehrt es zurueck in die
 Leseansicht (Eingaben bleiben im DOM wie bei „Zurueck"), und der Kopfknopf faellt weg; das x
 schliesst wie bisher mit Verwerfen-Frage. Ein Formular ohne Abbrechen behaelt „Zurueck"
-(components/detail-view.js, `switchToForm`). Im Aufgabenformular liegt der Countdown
+(components/detail-view.ts, `switchToForm`). Im Aufgabenformular liegt der Countdown
 ausgeschaltet hinter „Weitere Einstellungen" (Regel wie Wiederholung und Erinnerung, R16);
 mobil 1027 -> 942px Formular.
 
@@ -5524,7 +5531,7 @@ Zeile des Aufklappers nennt sie.
   Notizen bei Apple am Ende), und eine gesetzte Beschreibung oeffnet ihn beim Bearbeiten.
   Mobil mass der Dialog 933px Inhalt in 591px (1,58 Bildschirme), jetzt 776px (1,31).
 - **Der geteilte Nachname steht nicht in jedem Personen-Chip** (`sharedSurname`,
-  components/user-multi-select.js): tragen ALLE Personen der Wahl denselben Nachnamen, zeigt
+  components/user-multi-select.ts): tragen ALLE Personen der Wahl denselben Nachnamen, zeigt
   der Chip den Vornamen, der volle Name bleibt der zugaengliche Name (`.sr-only`). Ein Konto
   mit anderem Nachnamen laesst alle Namen voll. Gilt in jeder Personenwahl (Termin, Aufgabe,
   Budget); bei 390px drei Chip-Zeilen -> zwei.
@@ -5543,7 +5550,7 @@ Zeile des Aufklappers nennt sie.
   (`.user-ms__option--none`). Und er steht NUR in einer Einzelwahl (der Koch einer
   Mahlzeit), nie in einer Mehrfachwahl (R21): dort heisst „niemand" kein Chip gewaehlt -
   als erster Chip zwischen den Personen sah er aus wie eine weitere (`test:people-pickers`). Doppelte Initialen (Leo und Linda
-  Johnson, beide „LJ") loest die EINE geteilte Funktion auf (`public/utils/initials.js`,
+  Johnson, beide „LJ") loest die EINE geteilte Funktion auf (`public/utils/initials.ts`,
   #1464): wer seine Zeichen teilt, bekommt den naechsten freien Buchstaben seines Vornamens
   („LE", „LI"), aus der Liste aller Konten, also in jeder Ansicht gleich.
 
@@ -5752,7 +5759,7 @@ Angabe braeuchte einen zweiten Timer, nur damit sie sich selbst aktuell haelt.
   `data-dock-label` am `.page-fab`, damit der Router ihn beim Andocken findet
   (Register-Regel). Angedockt ist das sichtbare Nomen der NAME, der ganze Satz steht in
   `data-action-label` und als Titel mit „(n)"; schwebend (ohne Text) ist der Satz das
-  `aria-label` (R20, WCAG 2.5.3 - `syncFabName()` in utils/fab.js, die eine Stelle fuer
+  `aria-label` (R20, WCAG 2.5.3 - `syncFabName()` in utils/fab.ts, die eine Stelle fuer
   Andocken, Abdocken und den Aktionswechsel je Tab).
 - **Do** ein sichtbares Etikett im Namen tragen (Label in Name, R20): wo ein `aria-label`
   noetig ist, beginnt es mit dem, was zu sehen ist (Zyklustag „1, 01.10.2026, …"); wo die
@@ -5796,7 +5803,7 @@ Angabe braeuchte einen zweiten Timer, nur damit sie sich selbst aktuell haelt.
   Raums ist, in dem das Etikett steht.
 - **Do** den Glyph einer Kennzahlkarte die Farbe seines LABELS tragen lassen (`inherit`):
   er ist das Piktogramm der Beschriftung neben ihm, und die Farbe der Karte gehoert ihrem
-  WERT (`trendValence()` in `utils/metric-card.js`). Neun Vitalkarten mit neun identischen
+  WERT (`trendValence()` in `utils/metric-card.ts`). Neun Vitalkarten mit neun identischen
   Modul-Glyphen sagten neunmal, in welchem Modul man steht - das ist die Wetter-Glyphe vor
   v2.21.0, nur an einem geteilten Bauteil.
 - **Do** je Geld-Bildschirm EINE Zahl fuehren lassen (R18): Saldo in der Uebersicht,
@@ -5806,7 +5813,7 @@ Angabe braeuchte einen zweiten Timer, nur damit sie sich selbst aktuell haelt.
   28 (`metricGlanceHtml({ lead: true })`, `.budget-glance--lead`, die Nebenwerte als EINE ruhige
   Zeile darunter); in einer Reihe mit mehreren Karten treten die uebrigen eine Groessenstufe
   zurueck (`.metric-grid--led`; seit R24 als Nebenzahl in Headline 17 an jedem Ort, vorher 22/20/18; das Gewicht ist seit 2026-10-26 fuer jede Kennzahl semibold). **Kleiner nur bei Ueberlauf:** `fitMetricLeads()`
-  (utils/metric-card.js) misst Karte bzw. Kurzzeile per ResizeObserver vor dem ersten Bild und
+  (utils/metric-card.ts) misst Karte bzw. Kurzzeile per ResizeObserver vor dem ersten Bild und
   setzt `data-fit` (Title 2, dann Title 3). Bis R23 waehlte die Zahl ihre Stufe nach ihrer
   Zeichenzahl (18-48px, sechs Groessen derselben Rolle). Ein Ziel ("von 90,00 €") steht in der
   Notiz, nie neben dem Wert. In einer VIERERZEILE (Darlehen) bricht eine lange Leitzahl
@@ -5845,7 +5852,7 @@ Angabe braeuchte einen zweiten Timer, nur damit sie sich selbst aktuell haelt.
   einem Traeger wie die Listen daneben (`.budget-stats__card`). Ein Ring traegt seine Summe in
   der Mitte (zwei Zeilen, tabellarisch); der beschreibende Satz bleibt als `sr-only` im Baum.
 - **Do** einer Leseansicht einen KOPF geben, wo eine Angabe die Entitaet ausmacht
-  (`openDetailView({ head })`, components/detail-view.js `detailHeadEl`): die Zeit in Worten
+  (`openDetailView({ head })`, components/detail-view.ts `detailHeadEl`): die Zeit in Worten
   ("Heute, 20:00 - 22:00", aus `dayHeadingLabel`), die Faelligkeit in den Worten der Liste,
   beim Geburtstag das Bild gross und zwei Kennzahlen ("wird 41", "in 26 Tagen"). Personen stehen
   dort als Avatar mit Namen, nie als Kommatext. Der Titel bleibt in der Kopfzeile seines
@@ -5864,13 +5871,13 @@ Angabe braeuchte einen zweiten Timer, nur damit sie sich selbst aktuell haelt.
   tabellarischen Spalte vor dem Namen (Subgrid ueber die Liste, Rueckfall je Zeile).
 - **Do** einen Tageskopf in Worten setzen: "Heute", "Morgen", "Gestern" fuehren, dahinter
   Wochentag und Datum; die anderen Tage nennen nur diese ("Samstag, 24. Oktober", mit Jahr nur
-  ausserhalb des laufenden). Quelle ist `dayHeading()` in utils/day-label.js (Arithmetik auf
+  ausserhalb des laufenden). Quelle ist `dayHeading()` in utils/day-label.ts (Arithmetik auf
   dem Key, kein Date aus dem Key).
 - **Do** eine Balkenreihe ueber die Zeit so zeichnen wie die Aktivitaet der Gesundheit
   (`activityChartMarkup`): Balken oben voll gerundet und unten gerade auf der Grundlinie (ein
   Pfad, kein `rect rx`), hoechstens ~24px breit, HEUTE im Vollton mit seinem Wert, die
   uebrigen Tage getoent (`--tint-ink` + 5 Punkte: die erste Stufe, die 3:1 gegen die Karte in
-  beiden Themes haelt), drei Gitterlinien (`calmDomain`, utils/chart.js). Unter 640px rechnet
+  beiden Themes haelt), drei Gitterlinien (`calmDomain`, utils/chart.ts). Unter 640px rechnet
   das Diagramm auf einer hoeheren Flaeche mit mehr Fuss, damit die feste Achsenschrift nicht in
   die Balkenfuesse laeuft.
 - **Do** Inhalt auf der Uebersicht auf vier Stufen lesen lassen: 17 (Headline), 15

@@ -69,7 +69,7 @@ export function openVisibilityFor(scopeKey) {
 // Vitalwerte tragen ihre Voreinstellung JE METRIK: wer den Blutdruck teilen
 // will, teilt damit nicht die Stimmung. Der Metrikname wird nicht gegen eine
 // Liste geprueft - der Server kennt sie nicht (`VITAL_METRICS` liegt in
-// public/utils/health-vitals.js und importiert Browser-Pfade). Ein
+// public/utils/health-vitals.ts und importiert Browser-Pfade). Ein
 // unbekannter Name ergibt hier eine Zeile, die nie greift (die Vitalroute
 // nimmt seit #2429 nur bekannte Typen an), und das ist der harmlose Ausgang.
 //

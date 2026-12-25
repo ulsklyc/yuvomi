@@ -6,10 +6,10 @@
 import { api } from '/api.js';
 import { closeModal as closeSharedModal, reportFieldErrors, captureModalContext, isOwnModalOpen } from '/components/modal.js';
 import { t, parseDateInput, isDateInputValid } from '/i18n.js';
-import { DEFAULT_CATEGORY_NAME } from '/utils/shopping-categories.js';
-import { errorSentence } from '/utils/friendly-error.js';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
-import { showToast } from '/utils/toast-show.js';
+import { DEFAULT_CATEGORY_NAME } from '/utils/shopping-categories.ts';
+import { errorSentence } from '/utils/friendly-error.ts';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
+import { showToast } from '/utils/toast-show.ts';
 import { state, mealsHooks } from '../state.ts';
 import { readOnly } from '../access.ts';
 import { loadWeek } from '../data.ts';

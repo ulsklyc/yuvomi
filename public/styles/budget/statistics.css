@@ -1,0 +1,344 @@
+/* Part of budget.css, which lists the parts in cascade order. */
+@layer pages {
+/* --------------------------------------------------------
+ * Statistik-Tab (Task 10)
+ * -------------------------------------------------------- */
+/* .budget-stats__range* und __stepper/__period sind entfallen: die Auflösung
+ * läuft über .segmented (aus genau dieser Leiste extrahiert), der
+ * Zeitraum über den geteilten Kopf-Stepper des Moduls. */
+.budget-stats__trend { height:auto; display:block; }
+/* Die Breite gehoert `svg.chart` (panel.css, calc(100% - var(--chart-inset))):
+ * aus `@layer legacy` schlug sie ein `width:100%` hier ueber die Spezifitaet,
+ * aus `@layer pages` gewaenne es und naehme der Y-Achse ihr Polster. */
+
+/* Oben haelt der Traeger eine Zeile frei: dort steht "Heute" ueber der
+ * obersten Gitterlinie (budget/stats.ts `todayMarkerMarkup`), als Ueberlauf des
+ * SVG - die Geometrie skaliert, die Achsenschrift nicht, und PAD_T ist bei
+ * 324px Breite nur 8px hoch. */
+.budget-stats__trend-wrap { position:relative; width:100%; padding-block-start:var(--space-3); }
+
+/* DAS DIAGRAMM STEHT AUF EINEM TRAEGER WIE DIE LISTEN DANEBEN (Critique R18,
+ * 2026-10-07). Verlauf und Ring lagen nackt auf dem Grouped-Grund, die
+ * Kategoriezeilen darunter auf einer Karte: zwei Materialien fuer dieselbe
+ * Auswertung. Flaeche, Radius und Schatten sind die von
+ * `.budget-chart-block__rows`. Alle Kontraste unten rechnen gegen diese
+ * Flaeche (--color-surface). */
+.budget-stats__card {
+  margin-block-start: var(--space-2);
+  padding: var(--space-4);
+  background: var(--color-surface);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+/* EINE DIAGRAMMSPRACHE (R18). Runde Stoesse und Kappen, die Serie traegt ihre
+ * Farbe ueber die Klasse statt im Markup. Grafikkontrast gegen den Traeger
+ * (WCAG 1.4.11, 3:1): Einnahmen --color-success hell 5,33:1 / dunkel 7,25:1,
+ * Ausgaben --color-text-secondary hell 6,19:1 / dunkel 6,66:1. Die Flaeche
+ * unter den Einnahmen laeuft vom Ton auf 0 - ein Hauch (18 %), der die Serie
+ * als die fuehrende kennzeichnet, ohne dass ein Wert an ihr abgelesen wird. */
+.budget-stats__line {
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.budget-stats__line--income { stroke: var(--color-success); }
+.budget-stats__line--expense { stroke: var(--color-text-secondary); }
+
+.budget-stats__area-from { stop-color: var(--color-success); stop-opacity: 0.18; }
+.budget-stats__area-to { stop-color: var(--color-success); stop-opacity: 0; }
+
+/* Die Punkte am markierten Tag: 8px, mit 2px Ring in Flaechenfarbe. */
+.budget-stats__mark,
+.budget-stats__mark-ring {
+  stroke-linecap: round;
+}
+
+.budget-stats__mark { stroke-width: 8; }
+.budget-stats__mark-ring { stroke: var(--color-surface); stroke-width: 12; }
+.budget-stats__mark--income { stroke: var(--color-success); }
+.budget-stats__mark--expenses { stroke: var(--color-text-secondary); }
+
+/* Der Wert am Punkt: Textfarbe, tabellarisch, mit einem Hof in Flaechenfarbe,
+ * damit weder Gitter noch Kurve durch eine Ziffer laufen. */
+.budget-stats__mark-value {
+  fill: var(--color-text-primary);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  paint-order: stroke;
+  stroke: var(--color-surface);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+
+/* HIER STANDEN DREI ACHSEN-REGELN UND EIN GITTER, alle ausserhalb des SVG:
+ * `__axis-max` als Zeile darueber, `__axis-mid` absolut auf halber Hoehe,
+ * `__axis-x` als Zeile darunter, dazu ein eigenes `__grid`. Die Begruendung
+ * dafuer stand daneben - „weil preserveAspectRatio='none' jeden SVG-Text
+ * horizontal verzerren wuerde" - und sie las die Kausalitaet verkehrt herum:
+ * das `none` war die Ursache, nicht die Randbedingung.
+ *
+ * Seit der Extraktion (utils/chart.ts) bringt die geteilte Geometrie ihren
+ * linken Gutter mit, die Achse steht im Bild und traegt `.chart__axis` aus
+ * panel.css - dieselbe wie die drei Charts der Gesundheit. Ein Halbwert-Label
+ * mit halbtransparenter Hinterlegung, damit es die Gitterlinie ueberdeckt,
+ * unter der es steht, braucht es dann auch nicht mehr. */
+
+/* Ablesbare Einzelwerte: unsichtbare Schaltfläche je Datenpunkt über der Kurve.
+ * Der Wert selbst steht im aria-label — das hier ist nur die Trefferfläche und
+ * der sichtbare Marker, also kein Hover-only-Tooltip. */
+.budget-stats__plot { position:relative; }
+.budget-stats__points { position:absolute; inset:0; }
+.budget-stats__point {
+  position:absolute;
+  top:0;
+  bottom:0;
+  /* Die Flaeche beginnt hinter `--chart-inset` (panel.css, svg.chart) - der
+   * Punkt rechnet sein Bruchteil gegen dieselbe Zeichenbreite. */
+  left:calc(var(--chart-inset) + var(--point-x) * (100% - var(--chart-inset)));
+  width:calc((100% - var(--chart-inset)) / var(--point-slots));
+  transform:translateX(-50%);
+  padding:0;
+  border:none;
+  background:transparent;
+  cursor:pointer;
+}
+/* Marker: dünne Linie am Datenpunkt, sichtbar bei Zeigen, Tippen und Fokus. */
+.budget-stats__point::after {
+  content:"";
+  position:absolute;
+  top:0;
+  bottom:0;
+  left:50%;
+  width:2px;
+  transform:translateX(-50%);
+  background:var(--color-text-tertiary);
+  opacity:0;
+  transition:opacity var(--transition-fast);
+}
+.budget-stats__point.is-active::after { opacity:0.55; }
+.budget-stats__point:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset-inset);
+  border-radius:var(--radius-sm);
+}
+.budget-stats__readout {
+  margin-top:var(--space-2);
+  color:var(--color-text-secondary);
+  min-height:1.5em;   /* Platz reservieren: der Text wechselt, das Layout nicht */
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .budget-stats__point::after { transition:none; }
+}
+.budget-stats__legend { display:flex; gap:var(--space-4); margin-top:var(--space-2); color:var(--color-text-secondary); }
+.budget-stats__legend--wrap { flex-wrap:wrap; gap:var(--space-2) var(--space-4); }
+/* Legenden-Swatches zeigen die Linie ihrer Serie. Seit R18 beide durchgezogen
+ * (EIN Strichprinzip: gestrichelt heisst im Diagramm "kommt noch"); den
+ * Zweitkanal traegt das Wort daneben. */
+.budget-stats__swatch { display:inline-block; width:16px; height:0; border-top:2px solid transparent; margin-right:var(--space-1); vertical-align:middle; }
+.budget-stats__swatch--income { border-top-color:var(--color-success); }
+.budget-stats__swatch--expense { border-top-color:var(--color-text-secondary); }
+/* Die Veraenderung gegenueber dem Vorzeitraum steht in der Zeile ihres
+ * Betrags - die geteilte Trend-Zeile ist sonst ein Block. */
+.budget-stats__legend .metric-card__trend { display:inline-flex; margin-inline-start:var(--space-1); }
+.budget-stats__legend { flex-wrap:wrap; row-gap:var(--space-1); }
+/* Was nach heute noch eingetragen ist (budget/stats.ts trendLegendFigures):
+ * eine Stufe leiser als der Stand von heute, den der Punkt der Kurve zeigt. */
+.budget-stats__legend-planned { color:var(--color-text-tertiary); }
+
+/* Kategorievergleich (budget/stats.ts renderCatBars): der Satz nennt den
+ * Vorzeitraum EINMAL, die Zeilen tragen nur noch die Differenz. */
+.budget-stats__compare-note {
+  margin: calc(-1 * var(--space-1)) 0 var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+/* Vergleichszeile: die Differenz unter dem Betrag, rechtsbuendig - schmal
+ * als dritte Zeile nach Name/Betrag und Bahn. */
+.budget-bar-row--compare .budget-bar-row__delta {
+  grid-area: 3 / 1 / 4 / 3;
+  justify-self: end;
+}
+
+.budget-bar-row--compare .budget-bar-row__delta .metric-card__trend {
+  white-space: nowrap;
+}
+
+/* Das Ziel als Text (Critique R19): "von 1.700 €" unter dem Betrag, vor der
+ * Veraenderung. Die Marke auf der Bahn war bis dahin nur per `title` erklaert -
+ * am Touchgeraet gar nicht, fuer Screenreader nie. */
+.budget-bar-row--compare .budget-bar-row__delta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: baseline;
+  column-gap: var(--space-2);
+}
+
+.budget-bar-row__of {
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Der ueberschrittene Plan ist die eine Warnung der Statistik (Critique R21,
+ * D8): Rot am "von 80 €", nicht am Delta daneben. Die Zahlen davor sagen es
+ * mit (95 € ueber "von 80 €") - die Farbe steht nie allein. */
+.budget-bar-row__of--over {
+  color: var(--color-danger);
+}
+
+@container budget-page (min-width: 480px) {
+  .budget-bar-row--compare {
+    row-gap: var(--space-0h);
+  }
+
+  .budget-bar-row--compare .budget-bar-row__delta {
+    grid-area: 2 / 3;
+  }
+}
+
+/* Der Ring sitzt mittig auf seinem Traeger und traegt seine Summe in der Mitte
+ * (R18; vorher 96px Ring neben einem Satz, davor 160px Ring neben 198px
+ * Leere). 160px in jeder Lage: der viewBox ist 160, eine Einheit also 1px -
+ * die Schrift der Mitte steht damit in ihren Token-Groessen. Innen bleiben
+ * 104px (Radius 60, Strich 16): "175.445 €" laeuft in 17px semibold 84px. */
+.budget-stats__donut-wrap { display:flex; justify-content:center; }
+.budget-stats__donut { width:160px; height:160px; flex:0 0 auto; }
+.budget-stats__hatch-line { fill: var(--chart-texture-ink); }
+
+.budget-stats__donut-total {
+  fill: var(--color-text-primary);
+  font-size: var(--type-card-title);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.budget-stats__donut-label {
+  fill: var(--color-text-secondary);
+  font-size: var(--text-xs);
+}
+.budget-stats__export { margin-top:var(--space-4); }
+
+/* Statistik auf der Budget-Bahn (Critique 2026-09-26, A5 P2-5): ab 960px
+ * Modulflaeche dieselbe Zweispalte wie die Uebersicht - links Verlauf und
+ * Kategorievergleich auf dem Lesemass, rechts die Ausgaben-Anteile in der
+ * Breite der Seitenleiste. Dieselbe Container-Abfrage (`budget-page`) und
+ * dieselben Spaltenmasse wie `.budget-overview`, damit die rechte Kante beim
+ * Reiterwechsel nicht springt. Darunter bleibt alles untereinander. */
+@container budget-page (min-width: 960px) {
+  .budget-stats__grid {
+    display: grid;
+    grid-template-columns:
+      minmax(0, var(--page-measure, var(--layout-reading)))
+      clamp(
+        var(--budget-rail-min),
+        calc(100% - var(--page-measure, var(--layout-reading)) - var(--budget-column-gap)),
+        var(--budget-rail-max)
+      );
+    column-gap: var(--budget-column-gap);
+    align-items: start;
+  }
+
+  .budget-stats__main {
+    grid-column: 1;
+  }
+
+  /* NEBEN DEM VERLAUF, UEBER DEN BALKEN (R16 Schritt 2b). Der Ring stand in
+   * einer Leiste ueber beide Zeilen: ab y=397 war sie leer, und das Anheften
+   * (R16 1a) hielt ihn zwar im Bild, liess die Leiste aber leer. Jetzt endet
+   * die Spalte mit der ersten Zeile; die Balken darunter nehmen die ganze
+   * Bahn und stehen direkt unter dem Ring, der ihre Farben erklaert. */
+  .budget-stats__aside {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .budget-stats__main--wide {
+    grid-column: 1 / -1;
+  }
+
+  /* Bis zur Bahn, nicht bis zum Lesemass: sonst stuende unter dem Ring wieder
+   * eine leere Spalte neben den Balken. */
+  .budget-stats__main--wide .budget-chart-section {
+    max-width: none;
+  }
+
+}
+
+/* --------------------------------------------------------
+ * Statistik: Kategoriezeilen auf dem Lesemass (Critique R17)
+ *
+ * Die Balken liefen ueber die ganze Bahn: bei 1440 endete der Kategoriename
+ * bei x=436, der Betrag begann bei x=1282, dazwischen ein 830px langer
+ * 8px-Balken - Name und Zahl derselben Zeile standen eine Handbreit
+ * auseinander, in 12px. Ab 960px Modulflaeche stehen Ausgaben und Einnahmen
+ * NEBENEINANDER, jeder Block auf rund 480-550px: der Betrag steht am Ende
+ * seines Balkens. Der Name traegt Lesetext (Subheadline 15, Primaertinte;
+ * bis R21 14px, die Stufe der Bedienelemente) statt der Caption - er ist der
+ * Inhalt der Zeile, nicht ihre Beschriftung.
+ * Nur in der Statistik: in der Seitenleiste der Uebersicht bleibt die
+ * kompakte Form (dort stapelt die Zeile ohnehin).
+ * -------------------------------------------------------- */
+/* Ab der dreispaltigen Zeile (Name | Balken | Betrag); gestapelt (Telefon)
+ * bleibt die kompakte Form - dort stehen Name und Betrag schon in einer
+ * Zeile beieinander, in der Metazeile (Footnote 13). */
+@container budget-page (min-width: 480px) {
+  .budget-stats__main--wide .budget-bar-row__label {
+    font-size: var(--type-secondary);
+    color: var(--color-text-primary);
+  }
+
+  .budget-stats__main--wide .budget-bar-row__amount {
+    font-size: var(--type-secondary);
+  }
+}
+
+@container budget-page (min-width: 960px) {
+  .budget-stats__main--wide .budget-chart {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--budget-column-gap);
+    align-items: start;
+  }
+}
+
+/* Der Verlauf ab heute (budget/stats.ts, renderTrendChart): punktiert, also
+ * leiser als die Linie davor - was noch kommt, steht dort nur, soweit es schon eingetragen ist.
+ * Die Serien bleiben an ihrer Farbe erkennbar. Das ist das EINE Strichmuster
+ * des Diagramms (R18): durchgezogen ist gebucht, punktiert kommt noch. */
+.budget-stats__future {
+  stroke-dasharray: 1 5;
+  stroke-linecap: round;
+}
+
+/* Durchgezogen und leise: eine gestrichelte Marke waere ein zweites
+ * Strichmuster neben der punktierten Zukunft. */
+.budget-stats__today {
+  stroke: var(--color-border-strong);
+  stroke-width: 1;
+}
+
+.budget-stats__today-label {
+  fill: var(--color-text-secondary);
+}
+
+/* Ziel-Marker im Reports-Tab: kleine Tick-Linie auf dem Kategorie-Balken beim
+ * geplanten Monatswert (nur bei range='month'). */
+.budget-bar-row__track { position: relative; }
+.budget-bar-row__target {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 3px;
+  left: calc(var(--target-pos, 0) * 100%);
+  transform: translateX(-1px);
+  background-color: var(--color-text-primary);
+  border-radius: var(--radius-full);
+  box-shadow: 0 0 0 1px var(--color-surface);
+  opacity: 0.75;
+}
+
+}

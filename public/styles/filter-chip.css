@@ -129,7 +129,7 @@
   }
 }
 
-/* Personen-Scheibe im Chip (utils/filter-sheet.js, filterChipHtml): Farbe
+/* Personen-Scheibe im Chip (utils/filter-sheet.ts, filterChipHtml): Farbe
  * und Initialen der Person vor dem Namen, dieselbe Scheibe wie in den
  * Schalterzeilen (.toggle-row__swatch), eine Stufe kleiner fuer die Chiphoehe.
  * Der Chip rueckt an der Scheibenseite naeher an die Kante, damit Scheibe und
@@ -169,7 +169,7 @@
 /* --------------------------------------------------------
  * Scroll-Affordanz für horizontal scrollende Leisten (Audit F-06)
  *
- * Geteilte Konvention: wireScrollFade (utils/ux.js) setzt has-fade-start/-end,
+ * Geteilte Konvention: wireScrollFade (utils/scroll-fade.ts) setzt has-fade-start/-end,
  * solange links/rechts Inhalt verborgen liegt - der weiche Anriss ersetzt den
  * bewusst versteckten Scrollbalken (Chip-Zeilen, Tab-Leisten, Personen-Chips).
  * Vertikale Sonderfälle (Sidebar) überschreiben die Maske spezifischer.
@@ -279,7 +279,7 @@
  * wortmittig ab - genau das, was die Fade-Maske verdecken sollte (gefunden an
  * der Personen-Chipreihe der Gesundheit, mobil).
  *
- * Der Marker `u-scroll-fade` kommt aus wireScrollFade (utils/ux.js), nicht aus
+ * Der Marker `u-scroll-fade` kommt aus wireScrollFade (utils/scroll-fade.ts), nicht aus
  * dem Markup: so gilt diese Regel für JEDE Leiste, die den geteilten Helfer
  * nutzt, statt für eine Liste von Modulen. Die Lehre der Küchen-
  * Zusammenführung, wörtlich angewandt.

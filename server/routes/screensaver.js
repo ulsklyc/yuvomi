@@ -81,7 +81,7 @@ async function immichFetch(url, options = {}) {
 
 // #1909: jeder Fall, den ein Admin beim Speichern oder Testen erreicht, traegt
 // einen `reason`; die Einstellungsseite sagt dazu ihren Satz
-// (utils/friendly-error.js, settings/pages/admin-immich.js). `error` bleibt
+// (utils/friendly-error.ts, settings/pages/admin-immich.ts). `error` bleibt
 // englisch fuer API-Clients und Logs.
 //
 // validateRequest() (#2810) steht hinter requireAdmin: ein Mitglied bekommt 403,

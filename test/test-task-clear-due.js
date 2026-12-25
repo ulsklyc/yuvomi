@@ -4,7 +4,7 @@
  *        Datum und Uhrzeit einzeln und schaltete die Erinnerung ab - vergass er
  *        sie, verweigerte das Speichern mit einer Meldung ganz unten im Dialog,
  *        unter der Falz. Gemessen wird hier an den echten Nahten:
- *          - der Baustein (utils/task-due.js): EIN PUT (die Erinnerungen raeumt
+ *          - der Baustein (utils/task-due.ts): EIN PUT (die Erinnerungen raeumt
  *            der Server, Trigger aus Migration 292, gemessen in
  *            test:tasks-routes), was er von der Antwort liest und was
  *            „Rueckgaengig" wiederherstellt - nur die EIGENE Erinnerung;
@@ -42,10 +42,10 @@ g.document.documentElement.classList = {
   toggle() {}, add() {}, remove() {}, contains() { return false; },
 };
 
-const { dueClearBody, ownRemindAts, sentRemindAts, clearTaskDue } = await import('../public/utils/task-due.js');
-const { openTaskDetail, __test: detail } = await import('../public/components/task-detail.js');
+const { dueClearBody, ownRemindAts, sentRemindAts, clearTaskDue } = await import('../public/utils/task-due.ts');
+const { openTaskDetail, __test: detail } = await import('../public/components/task-detail.ts');
 const { __test: tasks } = await import('../public/pages/tasks/index.ts');
-const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
 
 const TASK = { id: 7, title: 'Stromrechnung bezahlen', status: 'open', visibility: 'all', created_by: 2, subtasks: [],
   due_date: '2026-11-13', due_time: '18:00', countdown: 1 };

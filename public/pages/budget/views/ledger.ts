@@ -9,15 +9,16 @@ import { draw, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { redrawList, collapseRow } from '/utils/list-motion.ts';
 import { todayKey } from '/shared/date.ts';
+import { dayHeading } from '/utils/day-label.ts';
 import { sortLedger } from '/utils/ledger-order.ts';
 import { emptyStateHTML, searchEmptyHTML } from '/utils/empty-state.ts';
-import { renderAvatarStack } from '/components/user-multi-select.js';
+import { renderAvatarStack } from '/components/user-multi-select.ts';
 import { compareMembers, memberRanks, memberRankOf } from '/utils/member-order.ts';
 import { state, budgetMod, budgetHooks } from '../state.ts';
 import { readOnly } from '../read-only.ts';
 import { categoryLabel, subcategoryLabel } from '../categories.ts';
 import { viewCurrency, accountName } from '../accounts.ts';
-import { formatAmount, isForecastMonth } from '../format.ts';
+import { formatAmount, isForecastMonth, amountByRole } from '../format.ts';
 import { responsibleFilterLabel } from '../responsible.ts';
 import { loadLedgerSearch } from '../data.ts';
 import { ledgerSort } from './ledger-tools.ts';
@@ -74,7 +75,7 @@ const BUDGET_ENTRY = '#budget-list .budget-entry[data-id]';
 /* DIE BUCHUNGSLISTE BEWEGT SICH WIE JEDE LISTE (R17, Bewegung): wer eine
  * Buchung angelegt, geloescht oder per "Rueckgaengig" zurueckgeholt hat,
  * zeichnet hierueber neu - die neue Zeile zieht auf, was die Stelle wechselt,
- * gleitet (utils/list-motion.js). Traeger ist `#budget-body`: `#budget-list`
+ * gleitet (utils/list-motion.ts). Traeger ist `#budget-body`: `#budget-list`
  * baut jeder renderBody() neu, wiedererkannt wird die Zeile an `data-id`.
  * Filter, Suche, Reiter und Monat zeichnen weiter ueber renderBody() bzw.
  * swapContent/swapPeriod - dort wechselt die Frage, nicht die Liste. */
@@ -84,11 +85,15 @@ export function redrawEntries(): void {
   redrawList(body, budgetHooks.renderBody!, { selector: BUDGET_ENTRY, keyAttr: 'data-id' });
 }
 
-/** Die Zeile einer Buchung klappt aus, bevor die Liste ohne sie neu steht. */
+/**
+ * Die Zeile einer Buchung klappt aus, bevor die Liste ohne sie neu steht; mit
+ * der letzten ihres Tages oder ihrer Person geht deren Kopf mit.
+ */
 export function collapseEntryThenRedraw(id: number | string): void {
   const owner = budgetMod._container;
   const row = owner?.querySelector(`#budget-list .budget-entry[data-id="${id}"]`) ?? null;
-  collapseRow(row).then(() => { if (budgetMod._container === owner) redrawEntries(); });
+  const group = row?.closest('.budget-day-group, .budget-responsible-group');
+  collapseRow(row, { group, selector: '.budget-entry' }).then(() => { if (budgetMod._container === owner) redrawEntries(); });
 }
 
 // Der leere Schluessel ist die Zeile "Ohne Unterkategorie" und hat kein eigenes Label.
@@ -229,6 +234,45 @@ export function renderEntries(): Markup {
   return ledgerSections(rows);
 }
 
+/* DIE GEBUCHTEN ZEILEN NACH TAGEN (#1889).
+ *
+ * Gerechnet aus den Zeilen, die darunter stehen - ein Filter aendert also auch
+ * die Summen. Eine Umbuchung steht in ihrem Tag, zaehlt aber weder als Einnahme
+ * noch als Ausgabe, wie in den Karten des Monats (GET /budget/summary).
+ * Geplantes und Erwartetes kommt hier nicht an (splitLedger). Die Zeilen
+ * behalten innerhalb des Tags die gewaehlte Sortierung, die Tage laufen immer
+ * vom neuesten zum aeltesten. */
+function dayGroups(rows: BudgetEntry[], level: 3 | 4): Markup[] {
+  const days = new Map<string, BudgetEntry[]>();
+  for (const entry of rows) {
+    if (!days.has(entry.date)) days.set(entry.date, []);
+    days.get(entry.date)!.push(entry);
+  }
+  return [...days].sort(([a], [b]) => (a < b ? 1 : -1)).map(([day, entries]) => {
+    let income = 0;
+    let expenses = 0;
+    for (const entry of entries) {
+      if (entry.transfer_entry_id) continue;
+      if (entry.amount > 0) income += entry.amount;
+      else expenses += entry.amount;
+    }
+    const { relative, full } = dayHeading(day);
+    const title = relative || full;
+    const sum = (key: string, value: number) => html`<div class="budget-day-group__sum"><dt>${t(key)}</dt><dd>${amountByRole(value, 'total', { currency: viewCurrency() }).text}</dd></div>`;
+    return html`
+      <div class="budget-day-group" data-day="${day}">
+        <div class="budget-day-group__head">
+          ${level === 3 ? html`<h3 class="budget-day-group__title">${title}</h3>` : html`<h4 class="budget-day-group__title">${title}</h4>`}
+          <dl class="budget-day-group__sums">
+            ${state.expensesOnly ? nothing : sum('budget.income', income)}
+            ${sum('budget.expenses', expenses)}
+          </dl>
+        </div>
+        ${entryRows(entries)}
+      </div>`;
+  });
+}
+
 /* Wie viele geplante Zeilen eingeklappt stehen. */
 export const PLANNED_PREVIEW_ROWS = 3;
 
@@ -294,7 +338,7 @@ export function ledgerSections(rows: BudgetEntry[]): Markup {
   const split = splitLedger(rows);
   const booked = split.booked;
   const planned = ledgerSort() === 'amount' ? sortLedger(split.planned, 'amount') as BudgetEntry[] : split.planned;
-  if (!planned.length) return html`${entryRows(rows)}`;
+  if (!planned.length) return html`${state.groupByDay ? dayGroups(rows, 3) : entryRows(rows)}`;
   const expanded = state.plannedExpandedMonth === state.month;
   const more = planned.length - PLANNED_PREVIEW_ROWS;
   const toggle = more > 0 ? html`
@@ -315,7 +359,7 @@ export function ledgerSections(rows: BudgetEntry[]): Markup {
       <section class="budget-ledger-section budget-ledger-section--booked" aria-labelledby="budget-booked-title">
         <h3 class="u-section-title u-compact budget-ledger-section__title" id="budget-booked-title">${t('budget.bookedTitle')}</h3>
         <div class="budget-ledger-section__rows">
-          ${entryRows(booked)}
+          ${state.groupByDay ? dayGroups(booked, 4) : entryRows(booked)}
         </div>
       </section>` : nothing}`;
 }

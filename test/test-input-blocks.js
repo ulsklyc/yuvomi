@@ -2,7 +2,7 @@
  * Modul: Eingabe-Bausteine und Dialogregeln (Critique R24, Schritt 3)
  * Zweck: Die Bausteine, die die Critique vom 26.10. app-weit vereinheitlicht
  *        hat, und dass ihre Aufrufer sie benutzen:
- *          - das Intervall als Satz (utils/interval-sentence.js): "Alle [2]
+ *          - das Intervall als Satz (utils/interval-sentence.ts): "Alle [2]
  *            Wochen" in Entsorgung, Abos und Haushaltshilfe, die Wortstellung
  *            aus dem Locale-Text;
  *          - die Zeitspanne Beginn/Ende in EINER Zeile (`.form-pair`) im
@@ -13,13 +13,14 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { pageSource } from './page-files.js';
 import { birthdayEditor } from './birthdays-harness.js';
 import { select } from './fake-dom.js';
+import { readFileSync } from './read-source.js';
 
 const read = (f) => readFileSync(new URL(`../public/${f}`, import.meta.url), 'utf8');
-const { intervalSentenceHtml } = await import('../public/utils/interval-sentence.js');
+const { intervalSentenceHtml } = await import('../public/utils/interval-sentence.ts');
 
 // Echte Saetze einer Sprache fuer den Loader-Stub von t() (globalThis.__tDict).
 const localeDict = (locale) => {
@@ -100,7 +101,7 @@ test('Intervall-Satz: Abos und Haushaltshilfe benutzen ihn (Critique R24)', () =
   assert.equal((hk.match(/intervalSentenceFrame\(\{\s*key: 'common\.everyNDays'/g) ?? []).length, 2, 'Anlegen und Bearbeiten einer Arbeit');
   assert.equal((hk.match(/labelledBy: 'housekeeping-(?:create|edit)-frequency-label', count: /g) ?? []).length, 2, 'beide nennen ihre Zahl');
   // Neu gesetzt wird beim Tippen ueber EINEN Listener am Dokument - kein Aufrufer verdrahtet ihn.
-  const util = read('utils/interval-sentence.js');
+  const util = read('utils/interval-sentence.ts');
   assert.match(util, /document\.addEventListener\('input', onChange\);\s*document\.addEventListener\('change', onChange\);/);
 });
 
@@ -169,10 +170,10 @@ test('Bild: das Vorschaubild ist der EINE Knopf, das Abzeichen sagt "aenderbar",
 });
 
 test('Dialogregel Erstfokus: dialogInitialFocus - Anlegen das erste Feld, Bearbeiten "edit" (Loader-Stub gleich)', async () => {
-  const src = read('components/modal.js');
+  const src = read('components/modal/focus-trap.ts');
   const body = src.slice(src.indexOf('export function dialogInitialFocus('), src.indexOf('\n}\n', src.indexOf('export function dialogInitialFocus(')));
   // R24 S11: ein Dialog, dessen erstes Pflichtfeld eine Auswahl ist, nennt sie (Selektor).
-  assert.match(body, /export function dialogInitialFocus\(isEdit, required = 'first-field'\) \{\s*return isEdit \? 'edit' : required;/);
+  assert.match(body, /export function dialogInitialFocus\(isEdit: boolean, required = 'first-field'\): string \{\s*return isEdit \? 'edit' : required;/);
   const { dialogInitialFocus } = await import('/components/modal.js');
   assert.equal(dialogInitialFocus(true), 'edit');
   assert.equal(dialogInitialFocus(false), 'first-field');
@@ -186,8 +187,8 @@ test('Dialogregel Erstfokus: dialogInitialFocus - Anlegen das erste Feld, Bearbe
 // Ein Baustein fuer Rezept (Leseblatt, Detailspalte) und Mahlzeit-Dialog. Er
 // ersetzt das Faktorfeld "Zutaten skalieren" (Schritt 0,1), das nur mit
 // gewaehltem Rezept wirkte und sonst still blieb.
-const stepper = await import('../public/utils/servings-stepper.js');
-const scale = await import('../public/utils/scale-quantity.js');
+const stepper = await import('../public/utils/servings-stepper.ts');
+const scale = await import('../public/utils/scale-quantity.ts');
 
 test('Portionen: der Faktor ist Wahl durch gespeicherte Portionen, ohne Portionen die Wahl selbst', () => {
   assert.equal(scale.servingsFactor(4, 8), 2);

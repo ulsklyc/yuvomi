@@ -8,9 +8,9 @@ import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
 import { html, nothing } from 'lit-html';
 import { draw, foreign } from '/utils/lit-draw.ts';
-import { installPopoverMenus } from '/utils/popover-menu.js';
-import { personSwitcherMarkup } from '/utils/health-person-switcher.js';
-import { NUTRIENTS, nutrientProgress } from '/utils/health-nutrition.js';
+import { installPopoverMenus } from '/utils/popover-menu.ts';
+import { personSwitcherMarkup } from '/utils/health-person-switcher.ts';
+import { NUTRIENTS, nutrientProgress } from '/utils/health-nutrition.ts';
 import { healthState } from '../state.ts';
 import type { NutritionEntryRow } from '../types.ts';
 

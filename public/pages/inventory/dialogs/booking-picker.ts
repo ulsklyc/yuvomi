@@ -24,7 +24,7 @@ function pickerStatus(text: string): Markup {
 
 // --------------------------------------------------------
 // Buchungs-Auswahl (Overlay im Modal-Panel, wie openDocumentPicker in
-// document-attach.js - ein zweites Modal wuerde das Formular darunter
+// document-attach.ts - ein zweites Modal wuerde das Formular darunter
 // schliessen). Monatsweise geblaettert wie die Budget-Seite selbst statt
 // Volltextsuche - es gibt keine bestehende Suche ueber Buchungen im Projekt.
 //
@@ -83,7 +83,7 @@ export function openBookingPicker(panel: HTMLElement, { initialMonth, includeRol
     if (window.lucide) window.lucide.createIcons({ el: overlay });
     const opener = document.activeElement as HTMLElement | null;
     // Das Formular darunter ist gesperrt, solange der Picker offen ist
-    // (utils/background-inert.js); freigegeben VOR der Fokus-Rueckgabe.
+    // (utils/background-inert.ts); freigegeben VOR der Fokus-Rueckgabe.
     const releaseBackground = inertOutside(overlay);
     overlay.querySelector<HTMLElement>('[data-picker-close]')!.focus();
 

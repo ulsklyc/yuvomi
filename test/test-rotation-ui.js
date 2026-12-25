@@ -45,12 +45,12 @@ const miniDomAbraeumen = installMiniDom();
 // genau diese Auswahl - also werden die Haken auf die echte Komponente gesetzt
 // (dasselbe Muster wie __apiStub). Ohne diese zwei Zeilen maße der Test einer
 // leeren Huelle hinterher.
-const echterPicker = await import('../public/components/user-multi-select.js');
+const echterPicker = await import('../public/components/user-multi-select.ts');
 globalThis.__renderUserMultiSelect = echterPicker.renderUserMultiSelect;
 globalThis.__getSelectedUserIds = echterPicker.getSelectedUserIds;
 
 const { __test: tasks } = await import('../public/pages/tasks/index.ts');
-const { __test: detail } = await import('../public/components/task-detail.js');
+const { __test: detail } = await import('../public/components/task-detail.ts');
 
 const MITGLIEDER = [
   { id: 1, display_name: 'Anna', avatar_color: '#FF3B30' },
@@ -461,7 +461,7 @@ test('die Rotationszeile steht direkt unter der Wiederholungszeile der Leseansic
   // Modus ins Leere. Gemessen an der Auslieferung selbst, nicht an einem
   // Nachbau - faellt die recurrenceRow-Zeile weg, faellt die Reihenfolge mit.
   const quelle = (await import('node:fs')).readFileSync(
-    new URL('../public/components/task-detail.js', import.meta.url), 'utf8',
+    new URL('../public/components/task-detail.ts', import.meta.url), 'utf8',
   );
   const rows = quelle.slice(quelle.indexOf('function renderTaskDetail'));
   assert.ok(

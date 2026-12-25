@@ -12,10 +12,10 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { markupOf } from './lit-markup.js';
+import { readFileSync } from './read-source.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 /** @typedef {import('./fake-dom.js').FakeElement} FakeEl */
@@ -510,7 +510,7 @@ test('R24 G5 P2-6/P3-2/P3-3: eine Zeitraum-Zeile, eine Kachel, Diagramm mit fest
 
 test('R24 G5 P3-4/P3-5: ein Wert fuer die naechste Periode, der Analyt waehlt seinen Verlauf', async () => {
   const { cycleStatsMarkup } = await import('../public/pages/health/views/cycle-bubble.ts');
-  const { predictCycle } = await import('../public/shared/health-cycle.js');
+  const { predictCycle } = await import('../public/shared/health-cycle/prediction.ts');
   const perioden = ['2026-01-01', '2026-01-25', '2026-02-26', '2026-03-26'].map((s, i) => ({ id: i + 1, start_date: s, end_date: addLocalDays(s, 4) }));
   const naechste = (/** @type {unknown} */ vorhersage) => parseHtml(`<div>${markupOf(cycleStatsMarkup(/** @type {Parameters<typeof cycleStatsMarkup>[0]} */ (vorhersage)))}</div>`).children[0]
     .querySelectorAll('.cycle-stat__head').filter((k) => k.textContent.includes('health.cycle.status.nextPeriod'));
@@ -690,13 +690,13 @@ test('2c-5: der Befunddialog traegt den Bestand; Bearbeiten markiert die Zeile, 
 });
 
 // 2c-6: die Formularzeilen der Gesundheitsdialoge sind Vorlagen
-// (pages/health/form-rows.ts), Zwillinge von utils/form-row.js, das andere
+// (pages/health/form-rows.ts), Zwillinge von utils/form-row.ts, das andere
 // Seiten weiter als String nutzen. Diese Probe haelt beide gleich - jede
 // Variante gegen das echte Original. Die Attributreihenfolge zaehlt nicht
 // (lit-html setzt gebundene Attribute nach den festen; der Browser und der
 // Golden Master lesen sie ungeordnet), Leerraum zwischen Elementen auch nicht.
-test('2c-6: formRowsTemplate/formRowTemplate/formCompositeTemplate zeichnen dasselbe wie utils/form-row.js', async () => {
-  const { formRowsHtml, formRowHtml, formCompositeHtml } = await import('../public/utils/form-row.js');
+test('2c-6: formRowsTemplate/formRowTemplate/formCompositeTemplate zeichnen dasselbe wie utils/form-row.ts', async () => {
+  const { formRowsHtml, formRowHtml, formCompositeHtml } = await import('../public/utils/form-row.ts');
   const { formRowsTemplate, formRowTemplate, formCompositeTemplate } = await import('../public/pages/health/form-rows.ts');
   const { foreign } = await import('../public/utils/lit-draw.ts');
   const { REQUIRED_MARK } = await import('../public/utils/html.ts');
@@ -775,7 +775,7 @@ function twoMembers({ shares = true } = {}) {
   return {
     '/family/members': { data: [{ id: 1, display_name: 'Ada' }, { id: 2, display_name: 'Ben' }] },
     '/health/vitals': route(row(1, 40, { type: 'weight', value_num: 70, unit: 'kg' }), row(2, 2, { type: 'weight', value_num: 95, unit: 'kg' })),
-    '/health/medications': route(row(1, 40, { name: 'Ownol', active: 1, schedules: [], logs: [] }), row(2, 2, { name: 'Foreignol', active: 1, schedules: [], logs: [] })),
+    '/health/medications': route(row(1, 40, { name: 'Ownol', active: 1, end_date: null, schedules: [], logs: [] }), row(2, 2, { name: 'Foreignol', active: 1, end_date: null, schedules: [], logs: [] })),
     '/health/cycle/periods': route(row(1, 20, {}), row(2, 2, {})),
     '/health/cycle/logs': route(row(1, 20, { flow: 'medium' }), row(2, 2, { flow: 'medium' })),
     '/health/cycle/settings': { data: {} },
@@ -818,7 +818,7 @@ test('#3501: the area list shows the own entry, not the newer one another member
 
 test('#3501: another person in the switcher empties the lines, back to myself they are my own again', async () => {
   const own = await ownStatusLines();
-  const { writeHealthPerson, HEALTH_PERSON_EVENT } = await import('../public/utils/health-person.js');
+  const { writeHealthPerson, HEALTH_PERSON_EVENT } = await import('../public/utils/health-person.ts');
   healthState._activeArea = null;
   await withHealth({ route: '/health/nutrition', width: 1280, answers: twoMembers() }, async ({ container }) => {
     // In a browser window is globalThis; on this stage the event has to be handed to it.
