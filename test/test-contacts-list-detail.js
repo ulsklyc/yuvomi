@@ -14,7 +14,6 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 
 // Die Seite zieht Web Components mit, die zur Ladezeit von HTMLElement
 // ableiten (Muster aus test-module-readonly-ui.js).
@@ -42,8 +41,6 @@ const withLitDocument = (fn) => {
   Object.defineProperty(globalThis, 'document', { value: litDocument, configurable: true, writable: true });
   try { return fn(); } finally { Object.defineProperty(globalThis, 'document', /** @type {PropertyDescriptor} */ (own)); }
 };
-
-const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
 
 const KONTAKT = {
   id: 42, name: 'Dr. Anna Weber', category: 'doctor', phone: '+49 231 4452210',
@@ -158,13 +155,9 @@ test('das mobile Blatt bekommt dieselbe Karte mit Schnellaktionen wie die Spalte
 // Dass beim Befoerdern genau das Blatt des Eintrags zugeht, misst test:detail-view-browser.
 test('die Leseansichten mit Blatt und Spalte nennen ihren Eintrag', () => {
   // Die Leseansichten mit Blatt UND Spalte nennen ihren Schluessel; die der
-  // Kontakte misst test:contacts-page am Tipp auf die Zeile.
-  for (const [file, pattern] of [
-    ['../public/components/task-detail.ts', /openDetailView\(\{[\s\S]{0,200}?key: `task:\$\{task\.id\}`/],
-    ['inventory', /openDetailView\(\{[\s\S]{0,200}?key: `inventory:\$\{item\.id\}`/],
-  ]) {
-    assert.match(file === 'inventory' ? pageSource(file) : read(file), pattern, `${file}: die Leseansicht nennt ihren Eintrag (key)`);
-  }
+  // Kontakte misst test:contacts-page am Tipp auf die Zeile, die der Aufgaben
+  // test:tasks-split.
+  assert.match(pageSource('inventory'), /openDetailView\(\{[\s\S]{0,200}?key: `inventory:\$\{item\.id\}`/, 'die Leseansicht nennt ihren Eintrag (key)');
 });
 
 // ── R10 L8: Kontaktfilter am Desktop ──────────────────────────────────────
