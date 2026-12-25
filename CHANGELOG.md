@@ -157,6 +157,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The wall tablet settings no longer claim there is no tablet when the list cannot be loaded**
   (#3431). After a failed load the page said "No wall tablet created yet.", as in a household
   without one. It now says why the list is missing and offers another try.
+- **On a shared device, personal choices no longer carry over to the next member** (#3588). The
+  recently used task filters, both "Assigned to me" switches, the person filter and waste types of
+  the calendar and the people in the shift overview are now kept per account. What was stored
+  before goes to the member who is signed in when the update arrives; if nobody is, the next
+  sign-in starts fresh. A birthday import, tour repeat or settings note that is still pending ends
+  with the session.
 - **On a shared device, the next account starts with a freshly loaded app** (#3585). When someone
   else signs in, whether after signing out or after a session has ended, Yuvomi now reloads once and
   shows only what belongs to that account. Signing in again with the same account goes on as before.
