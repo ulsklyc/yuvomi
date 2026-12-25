@@ -156,6 +156,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A pantry step sent while the page closes is no longer lost without a word** (#3594). If the
   server refused it, nobody was there to read the answer. The next visit to the pantry now says
   so, unless the stock already shows the change.
+- **A pantry change that could not be saved is told in three more cases** (#3722). It went without a
+  word when the failure came up while the pantry was in the background or left for another page, when
+  a further tap on the same item followed before anyone had seen it, and when a take or an undo in
+  front of it failed. The pantry now says so as soon as it is in view again, once per item.
 - **Leaving the shift plan while it is loading no longer shows its error on the way to the next
   page.** If the load failed after you had already chosen another page, "Something went wrong"
   appeared under the address of that page and stayed until it had loaded.

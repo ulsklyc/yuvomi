@@ -173,6 +173,7 @@
   "test-page-golden.js": {"class":"V","sBlocks":0,"targets":["public/components/modal/dead-time.ts","public/index.html"],"fate":"stays:coupling"},
   "test-page-mount.js": {"class":"M","sBlocks":2,"targets":["public/pages/","public/router.ts","public/shell/"],"fate":"falls-with:public/router.ts"},
   "test-pantry-page.js": {"class":"V","sBlocks":0,"targets":["public/styles/","public/styles/layout.css","public/styles/list-row.css","public/styles/pantry.css","public/styles/tokens.css"],"fate":"stays:cascade"},
+  "test-pantry-return-browser.js": {"class":"V","sBlocks":0,"targets":["public/","public/styles/"],"fate":"stays:executed"},
   "test-pantry-ux.js": {"class":"V","sBlocks":0,"targets":["public/styles/kitchen-tabs.css","public/styles/pantry.css","public/styles/tokens.css"],"fate":"stays:cascade"},
   "test-paperless-folders-browser.js": {"class":"V","sBlocks":0,"targets":["public/components/modal/dead-time.ts"],"fate":"stays:coupling"},
   "test-paperless-tags-browser.js": {"class":"V","sBlocks":0,"targets":["public/components/modal/dead-time.ts"],"fate":"stays:coupling"},
