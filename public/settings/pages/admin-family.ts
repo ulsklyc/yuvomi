@@ -16,7 +16,7 @@ import { vibrate } from '/utils/tactile.ts';
 import { rowMenuHtml } from '/utils/row-action.ts';
 import { bindResetLayoutButtons, resetLayoutMenuItem } from '/settings/member-layout-reset.ts';
 import { installPopoverMenus } from '/utils/popover-menu.ts';
-import { openModal, closeModal, captureModalContext, captureOpenContext, isModalContextCurrent, confirmModal, refocusAfterRender, reportFieldErrors, constraintErrors } from '/components/modal.js';
+import { openModal, closeModal, captureModalContext, captureOpenContext, isModalContextCurrent, confirmModal, refocusAfterRender, refreshDirtySnapshot, reportFieldErrors, constraintErrors } from '/components/modal.js';
 import { createRetryState, settingSwitchRowHtml } from '/settings/components.ts';
 import { formSwitchRowHtml } from '/components/toggle-row.ts';
 import { formRowHtml, formRowsHtml } from '/utils/form-row.ts';
@@ -476,15 +476,7 @@ function renderPage(container: HTMLElement) {
   `);
 }
 
-/**
- * Leerzustand oder Fehlerkarte einer der beiden `<ul>` (Mitglieder,
- * Einladungen). Eine Liste traegt nur `<li>`: ein `<p>` oder `<div>` direkt
- * darin ist ungueltiges Markup, und Screenreader zaehlen die Liste falsch
- * (axe `list`, a11y-Runde). Ein Text wird zum Hinweis, ein Knoten kommt so,
- * wie er ist, in die Zeile.
- * @param {string|Node} content
- * @returns {HTMLLIElement}
- */
+/** Leerzustand oder Fehlerkarte einer der beiden `<ul>`: eine Liste traegt nur `<li>` (axe `list`). */
 function listNotice(content: string | Node): HTMLLIElement {
   const item = document.createElement('li');
   if (typeof content === 'string') {
@@ -563,11 +555,16 @@ function orderableRows(list: HTMLElement) {
   return [...list.querySelectorAll<HTMLElement>(':scope > .settings-member--orderable')];
 }
 
+/** The name in a row, without the "me" badge that stands in the same button. */
+function rowName(row: HTMLElement) {
+  return row.querySelector('[data-member-name]')?.firstChild?.textContent?.trim() ?? '';
+}
+
 /** Position und Gesamtzahl in die Griff-Beschriftung: die einzige Rueckmeldung am fokussierten Griff. */
 function refreshMemberHandles(list: HTMLElement) {
   const rows = orderableRows(list);
   rows.forEach((row, idx) => {
-    const name = row.querySelector('[data-member-name]')?.textContent?.trim() ?? '';
+    const name = rowName(row);
     row.querySelector('.settings-member__drag')?.setAttribute('aria-label',
       `${t('shopping.reorderHandle', { name })}, ${t('shopping.reorderPosition', { index: idx + 1, total: rows.length })}`);
   });
@@ -583,7 +580,7 @@ function announceMemberMove(container: HTMLElement, row: HTMLElement) {
   // Derselbe Satz wie im Kategorie-Manager und in der Einkaufsliste - eine
   // zweite Fassung derselben Aussage waeren 26 Uebersetzungen mehr.
   el.textContent = t('category.reorderAnnounce', {
-    name: row.querySelector('[data-member-name]')?.textContent?.trim() ?? '',
+    name: rowName(row),
     position: idx + 1,
     total: rows.length,
   });
@@ -801,7 +798,7 @@ function bindInviteEvents(container: HTMLElement, initialInvites: FamilyInvite[]
   addBtn.addEventListener('click', () => openInviteModal());
 
   function openInviteModal() {
-    openModal({
+    const dialog = openModal({
       title: t('settings.invites.submit'),
       size: 'md',
       content: addInviteFormHtml(),
@@ -925,6 +922,8 @@ function bindInviteEvents(container: HTMLElement, initialInvites: FamilyInvite[]
             for (const el of panel.querySelectorAll('#cancel-add-invite, .modal-panel__footer [type=submit]')) el.hidden = true;
             for (const el of panel.querySelectorAll('#invite-done, #invite-link-copy')) el.hidden = false;
             window.lucide?.createIcons({ el: panel.querySelector('.modal-panel__footer') ?? output });
+            // What was entered is stored: closing has nothing to throw away and does not ask.
+            if (dialog.isOpen()) refreshDirtySnapshot();
             outputValue.focus();
             outputValue.select();
           } catch (err) {

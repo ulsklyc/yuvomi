@@ -211,6 +211,7 @@
   "test-session-sliding.js": {"class":"M","sBlocks":1,"targets":["server/","server/auth.js","server/middleware/csrf.js"],"fate":"stays:scanner across the auth layer via test/helpers/auth-sources.js, no request reaches the rule"},
   "test-session-unreachable.js": {"class":"M","sBlocks":1,"targets":["public/router.ts","public/shell/"],"fate":"falls-with:public/router.ts"},
   "test-settings-account-browser.js": {"class":"V","sBlocks":0,"targets":["public/components/modal/dead-time.ts"],"fate":"stays:coupling"},
+  "test-settings-admin-family-browser.js": {"class":"V","sBlocks":0,"targets":["public/components/modal/dead-time.ts"],"fate":"stays:coupling"},
   "test-settings-admin-gate.js": {"class":"S","sBlocks":4,"targets":["public/settings/pages/","public/settings/registry.ts","server/","server/index.js","server/routes/preferences.js"],"fate":"falls-with:public/settings/registry.ts"},
   "test-settings-appearance-browser.js": {"class":"V","sBlocks":0,"targets":["public/components/modal/dead-time.ts"],"fate":"stays:coupling"},
   "test-settings-backup-key.js": {"class":"V","sBlocks":0,"targets":["server/db.js","server/db/backup.ts","server/db/restore.ts","server/routes/backup.js"],"fate":"stays:coupling"},

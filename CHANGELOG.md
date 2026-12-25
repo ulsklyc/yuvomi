@@ -58,6 +58,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   runs across the whole row before it closes. Undo is offered as before.
 
 ### Fixed
+- **"Done" after creating an invitation no longer asks to discard changes.** In Settings > Household >
+  Family members the invitation was stored and its link shown, but closing the dialog still asked
+  whether to throw away what had been entered. It now closes at once.
+- **Moving yourself in the order of the household is read out with your name alone.** The handle of
+  your own row and the announcement for screen readers added the word "Me" to the name.
 - **Settings no longer list a CalDAV account twice** (#3625). On the calendar synchronisation and
   reminder list sheets, two reloads that overlapped, for example "Sync now" while a list was still
   being read, showed every account twice. Each account now appears once, as of the reload that
