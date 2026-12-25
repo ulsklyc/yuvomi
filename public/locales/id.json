@@ -6606,6 +6606,8 @@
         "locationDeleteConfirmDetail": "Persediaan di lokasi ini tetap ada, tetapi jadi tanpa lokasi penyimpanan dan harus ditetapkan ulang. Lokasi penyimpanan terakhir tidak bisa dihapus.",
         "manageLocationsHint": "Ubah nama, tambahkan, atau urutkan ulang tempat penyimpanan. Barang dari tempat yang dihapus tetap memiliki stoknya.",
         "addLocation": "Tempat penyimpanan baru",
+        "newCategory": "Kategori baru",
+        "newCategoryPrompt": "Kategori baru (juga dipakai di Belanja)",
         "filterAll": "Semua",
         "filterExpired": "Kedaluwarsa",
         "filterSoon": "Segera kedaluwarsa",

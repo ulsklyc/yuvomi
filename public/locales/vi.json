@@ -6606,6 +6606,8 @@
         "locationDeleteConfirmDetail": "Đồ dự trữ ở vị trí này vẫn còn, nhưng sẽ không còn vị trí lưu trữ và phải gán lại. Vị trí lưu trữ cuối cùng thì không xoá được.",
         "manageLocationsHint": "Đổi tên, thêm hoặc sắp xếp lại nơi cất giữ. Các món của nơi bị xóa vẫn giữ nguyên số lượng.",
         "addLocation": "Nơi cất giữ mới",
+        "newCategory": "Danh mục mới",
+        "newCategoryPrompt": "Danh mục mới (cũng dùng trong Mua sắm)",
         "filterAll": "Tất cả",
         "filterExpired": "Hết hạn",
         "filterSoon": "Sắp hết hạn",

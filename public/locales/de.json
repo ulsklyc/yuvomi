@@ -6606,6 +6606,8 @@
         "locationDeleteConfirmDetail": "Vorräte an diesem Lagerort bleiben erhalten, stehen danach aber ohne Lagerort da und müssen neu zugeordnet werden. Der letzte Lagerort lässt sich nicht löschen.",
         "manageLocationsHint": "Lagerorte umbenennen, ergänzen oder neu sortieren. Artikel eines gelöschten Ortes behalten ihren Bestand.",
         "addLocation": "Neuer Lagerort",
+        "newCategory": "Neue Kategorie",
+        "newCategoryPrompt": "Neue Kategorie (gilt auch im Einkauf)",
         "filterAll": "Alle",
         "filterExpired": "Abgelaufen",
         "filterSoon": "Läuft bald ab",

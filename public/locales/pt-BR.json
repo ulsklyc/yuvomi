@@ -6464,6 +6464,8 @@
         "locationDeleteConfirmDetail": "Os itens deste local serão mantidos, mas ficarão sem local definido e precisarão ser reorganizados. O último local não pode ser excluído.",
         "manageLocationsHint": "Renomeie, adicione ou reorganize os locais. Os itens de um local excluído continuam no seu estoque.",
         "addLocation": "Novo local",
+        "newCategory": "Nova categoria",
+        "newCategoryPrompt": "Nova categoria (também usada em Compras)",
         "filterAll": "Todos",
         "filterExpired": "Vencidos",
         "filterSoon": "Vencendo em breve",

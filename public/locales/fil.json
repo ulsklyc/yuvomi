@@ -6606,6 +6606,8 @@
         "locationDeleteConfirmDetail": "Nananatili ang mga suplay sa lugar na ito, pero mauuwi silang walang lugar ng imbakan at kailangang italaga muli. Hindi maaaring tanggalin ang huling lugar ng imbakan.",
         "manageLocationsHint": "Palitan ang pangalan, magdagdag o muling ayusin ang mga lugar ng imbakan. Pinananatili ng mga item mula sa isang natanggal na lugar ang kanilang stock.",
         "addLocation": "Bagong lugar ng imbakan",
+        "newCategory": "Bagong kategorya",
+        "newCategoryPrompt": "Bagong kategorya (ginagamit din sa Pamimili)",
         "filterAll": "Lahat",
         "filterExpired": "Nag-expire",
         "filterSoon": "Malapit nang mag-expire",

@@ -6606,6 +6606,8 @@
         "locationDeleteConfirmDetail": "As reservas neste local mantêm-se, mas ficam sem local de armazenamento e terão de ser reatribuídas. O último local não pode ser apagado.",
         "manageLocationsHint": "Renomeie, adicione ou reordene os locais de armazenamento. Os artigos de um local eliminado mantêm o seu stock.",
         "addLocation": "Novo local de armazenamento",
+        "newCategory": "Nova categoria",
+        "newCategoryPrompt": "Nova categoria (também usada em Compras)",
         "filterAll": "Todos",
         "filterExpired": "Expirado",
         "filterSoon": "A expirar em breve",

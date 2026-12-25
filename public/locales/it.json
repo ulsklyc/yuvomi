@@ -6606,6 +6606,8 @@
         "locationDeleteConfirmDetail": "Le scorte in questo luogo restano, ma si ritrovano senza collocazione e vanno riassegnate. L'ultimo luogo di conservazione non può essere eliminato.",
         "manageLocationsHint": "Rinomina, aggiungi o riordina i luoghi di conservazione. Gli articoli di un luogo eliminato mantengono la loro scorta.",
         "addLocation": "Nuovo luogo di conservazione",
+        "newCategory": "Nuova categoria",
+        "newCategoryPrompt": "Nuova categoria (usata anche in Spesa)",
         "filterAll": "Tutti",
         "filterExpired": "Scaduto",
         "filterSoon": "In scadenza",

@@ -6606,6 +6606,8 @@
         "locationDeleteConfirmDetail": "Supplies at this location are kept, but end up without a storage location and have to be reassigned. The last storage location cannot be deleted.",
         "manageLocationsHint": "Rename, add or reorder storage locations. Items from a deleted location keep their stock.",
         "addLocation": "New storage location",
+        "newCategory": "New category",
+        "newCategoryPrompt": "New category (also used in Shopping)",
         "filterAll": "All",
         "filterExpired": "Expired",
         "filterSoon": "Expiring soon",

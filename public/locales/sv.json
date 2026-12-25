@@ -6606,6 +6606,8 @@
         "locationDeleteConfirmDetail": "Förrådet på den här platsen finns kvar, men står sedan utan förvaringsplats och måste kopplas om. Den sista förvaringsplatsen går inte att radera.",
         "manageLocationsHint": "Byt namn på, lägg till eller sortera om förvaringsplatser. Varor från en borttagen plats behåller sitt lager.",
         "addLocation": "Ny förvaringsplats",
+        "newCategory": "Ny kategori",
+        "newCategoryPrompt": "Ny kategori (används även i Shopping)",
         "filterAll": "Alla",
         "filterExpired": "Utgången",
         "filterSoon": "Går snart ut",

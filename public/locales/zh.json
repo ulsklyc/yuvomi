@@ -6606,6 +6606,8 @@
         "locationDeleteConfirmDetail": "该位置的库存会保留，但之后将没有存放位置，需要重新归类。最后一个存放位置无法删除。",
         "manageLocationsHint": "重命名、添加或重新排序存放位置。已删除位置中的商品会保留其库存。",
         "addLocation": "新的存放位置",
+        "newCategory": "新类别",
+        "newCategoryPrompt": "新类别（购物中也会使用）",
         "filterAll": "全部",
         "filterExpired": "已过期",
         "filterSoon": "即将过期",

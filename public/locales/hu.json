@@ -6606,6 +6606,8 @@
         "locationDeleteConfirmDetail": "Az itt tárolt készlet megmarad, de tárolóhely nélkül marad, és újra be kell sorolni. Az utolsó tárolóhelyet nem lehet törölni.",
         "manageLocationsHint": "Nevezd át, egészítsd ki vagy rendezd újra a tárolási helyeket. A törölt hely tételei megtartják a készletüket.",
         "addLocation": "Új tárolási hely",
+        "newCategory": "Új kategória",
+        "newCategoryPrompt": "Új kategória (a Bevásárlásban is megjelenik)",
         "filterAll": "Összes",
         "filterExpired": "Lejárt",
         "filterSoon": "Hamarosan lejár",
