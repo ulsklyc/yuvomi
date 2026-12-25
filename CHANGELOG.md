@@ -135,6 +135,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   created itself appeared under its internal key, for example `hund_katze`, even after renaming it.
   `GET /api/v1/dashboard` now also returns the name (`categoryName`, `topExpenseCategoryName`); the
   key stays as it was.
+- **Switching an event between all-day and timed reaches Google Calendar again** (#3409). Yuvomi sent
+  only the new kind of start and end, Google kept the old one next to it and refused the event with
+  "Invalid start time."
 - **The price summary under a shopping list no longer leaves a separator dot at a line end**
   (#3277). On a phone the line wraps, and a dot stayed behind or started the next line. The
   three amounts are now set apart by space alone.
