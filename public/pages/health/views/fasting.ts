@@ -8,7 +8,7 @@ import { installPopoverMenus, popoverMenuHtml } from '/utils/popover-menu.ts';
 import { personSwitcherMarkup, wireWhoSees } from '/utils/health-person-switcher.ts';
 import { readHealthPerson, writeHealthPerson } from '/utils/health-person.ts';
 import { fastingHistoryQuery, fastingSections, fastingStatsQuery, formatFastingDuration, shouldLoadFastingStats } from '/utils/health-fasting.ts';
-import { rowActionHtml } from '/utils/row-action.ts';
+import { rowActionHtml, rowMenuHtml } from '/utils/row-action.ts';
 import { emptyStateHTML } from '/utils/empty-state.ts';
 import { openModal, refocusAfterRender } from '/components/modal.js';
 import { moduleAccess } from '/permissions.ts';
@@ -425,5 +425,9 @@ function renderHistory(view: FastingView, writable: boolean) {
 function historyActionsHtml(row: FastingRow) {
   const name = `${t('health.fasting.title')} ${fastingStamp(row.start_at, row.start_tzid)}`;
   return rowActionHtml({ icon: 'pencil', label: t('common.editNamed', { name }), attrs: { 'data-fast-edit': row.id } })
-    + rowActionHtml({ icon: 'trash-2', label: t('common.deleteNamed', { name }), tone: 'danger', attrs: { 'data-fast-delete': row.id } });
+    + rowMenuHtml({
+      id: `fasting-row-menu-${row.id}`,
+      label: t('common.moreActionsNamed', { name }),
+      items: [{ action: 'fast-delete', icon: 'trash-2', label: t('common.delete'), danger: true, attrs: { 'data-fast-delete': row.id } }],
+    });
 }

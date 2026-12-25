@@ -41,6 +41,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `GET /api/v1/health/logs` with `before` and `limit`.
 
 ### Changed
+- **Delete sits behind the row's "More" button in the remaining lists** (#1800). Task comments,
+  the fasting history, calendar subscriptions, revoked or expired API tokens, lab values and
+  medication schedules no longer show a trash can in every row. Open "More" and choose Delete
+  (Remove for a token). Calendar subscriptions keep "Sync" in the row; "Edit" moved into the same
+  menu. Who may delete and what asks for confirmation or can be undone is unchanged.
 - **A swiped row follows your finger, and a quick flick is enough** (#1804). The row moves with
   the finger up to the width of its action and only then resists. A short, fast flick triggers the
   action as well as a swipe past 80px does; flicking back, scrolling vertically or a second finger

@@ -391,12 +391,16 @@ test('R14 P3: am gezeichneten Fasten - Kanon-Datumsfeld, row-action mit Objektna
     assert.doesNotMatch(root.textContent, /health\.fasting\.completionCalendarHint|America\/New_York/, 'kein Zonen-Hinweis, kein roher tzid');
     const zeile = root.querySelectorAll('.fasting-history__row');
     assert.equal(zeile.length, 1, 'das Fasten steht im Verlauf');
-    for (const [knopf, schluessel] of [['[data-fast-edit="11"]', 'common.editNamed'], ['[data-fast-delete="11"]', 'common.deleteNamed']]) {
+    // #1800: Loeschen steht im Mehr-Knopf, der das Fasten nennt.
+    for (const [knopf, schluessel] of [['[data-fast-edit="11"]', 'common.editNamed'], ['.row-action--more', 'common.moreActionsNamed']]) {
       const el = zeile[0].querySelector(knopf);
       assert.ok(el, `${knopf} in der Zeile`);
       assert.ok(el.classList.contains('row-action'), `${knopf} ist eine row-action`);
       assert.match(el.getAttribute('aria-label'), new RegExp(`^${schluessel.replace('.', '\\.')}\\{"name":"health\\.fasting\\.title \\d`), `${knopf} nennt das Fasten`);
     }
+    const loeschen = zeile[0].querySelector('[data-fast-delete="11"]');
+    assert.ok(loeschen?.classList.contains('popover-menu__item--danger'), 'Loeschen ist der Gefahr-Eintrag im Menue');
+    assert.ok(!loeschen.classList.contains('row-action'), 'kein dauerhaft sichtbarer Papierkorb');
     assert.equal(root.querySelectorAll('[data-fasting-preferences]').length, 0, 'die Einstellungen stehen nicht mitten im Inhalt');
     assert.equal(root.querySelectorAll('[data-fasting-settings]').length, 1, 'ein Weg ins Einstellungsblatt');
   });
