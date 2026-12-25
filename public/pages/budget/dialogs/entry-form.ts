@@ -709,8 +709,8 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
               // erste Buchung trägt ihn wirklich und schickt ihn mit. Werte gehen
               // von beiden nur mit, wenn sie hier geändert wurden (#1035).
               await api.put(`/budget/${entry!.id}/series`, entry!.recurrence_parent_id
-                ? occurrenceSeriesBody(seriesBody, entry!)
-                : anchorSeriesBody(seriesBody, entry!));
+                ? occurrenceSeriesBody(seriesBody, entry!, initialSub.value)
+                : anchorSeriesBody(seriesBody, entry!, initialSub.value));
               showToast(t('budget.recurringSeriesSaved'), 'success');
             } else {
               const res = await api.put(`/budget/${entry!.id}`, await withReceipts());
