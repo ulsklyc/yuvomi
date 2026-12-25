@@ -363,7 +363,10 @@ test('die Liste teilt sich: aktive oben mit Widerrufen, tote im zweiten Abschnit
     // Der Kanon der Zeilenaktion (utils/row-action.ts), und der Name nennt das Token.
     assert.match(active, /<button type="button" class="row-action" aria-label="settings\.apiTokenRevoke" data-revoke-api-token="1" data-name="Aktiv"><i data-lucide="ban" aria-hidden="true"><\/i><\/button>/);
     assert.doesNotMatch(active, /btn--danger-outline|btn--icon/);
-    assert.match(inactive, /<button type="button" class="row-action row-action--danger" aria-label="common\.removeNamed\{&quot;name&quot;:&quot;Widerrufen&quot;\}" data-remove-api-token="3"/);
+    // #1800: Entfernen steht als Eintrag im Mehr-Knopf der Zeile, der das Token nennt.
+    assert.doesNotMatch(inactive, /row-action--danger/, 'kein dauerhaft sichtbarer Papierkorb');
+    assert.match(inactive, /class="row-action row-action--more popover-menu__trigger"[\s\S]*?aria-label="common\.moreActionsNamed\{&quot;name&quot;:&quot;Widerrufen&quot;\}"/);
+    assert.match(inactive, /<button type="button" role="menuitem"\s+class="popover-menu__item popover-menu__item--danger"\s+data-action="remove-api-token" data-remove-api-token="3"/);
     assert.match(active, /aria-label="settings\.apiTokenRevoke"/);
     // Der Zustand steht weiter in der Zeile: der Abschnitt sagt "nicht mehr", die Zeile sagt warum.
     assert.match(inactive, /settings\.apiTokenRevoked/);

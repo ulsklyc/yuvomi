@@ -225,10 +225,9 @@ CVE requested through GitHub. The response times this has to fit are in
 - `release-assets.yml` needs no secret: the workflow token uploads the assets, and the
   attestation is signed through GitHub's OIDC token and Sigstore. Attestations are free for public
   repositories only; a private fork has to drop that step.
-- The review workflows need credentials of their own and merge nothing: the Claude workflows
-  (`claude.yml`, `claude-code-review.yml`) read `CLAUDE_CODE_OAUTH_TOKEN`,
-  `mistral-code-review.yml` reads `MISTRAL_API_KEY`. All three skip themselves when their secret
-  is not set, so a fork can keep or delete them.
+- The review workflows need credentials of their own and merge nothing: the two Claude workflows
+  (`claude.yml`, `claude-code-review.yml`) read `CLAUDE_CODE_OAUTH_TOKEN`. Both skip themselves
+  when their secret is not set, so a fork can keep or delete them.
 - The image runs Node 24 (`Dockerfile`, pinned to a digest that Dependabot moves), and CI tests
   Node 24 and 26; `test:docker-publish` keeps the CI matrix and the image's major together.
 - Every action in `.github/workflows/` is pinned to a commit SHA with the version as a comment;
