@@ -130,7 +130,7 @@ router.get('/household-members', validateRequest(), (_req, res) => {
 // MAX_ICON_NAME_LENGTH (services/schedule-fields.js): Lucides laengster Name liegt bei 34 Zeichen; 48 laesst Luft nach oben - dieselbe Grenze wie bei den Schnellzugriffen (quick-links.js).
 const ICON_NAME_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 /**
- * Wie iconName() in quick-links.js: der Name ist zur Laufzeit gewaehlt, geprueft wird nur die Form, nicht gegen Lucides Vorrat - das Vorrat-Modul (utils/lucide-icons.js) liegt auf `window.lucide` und ist serverseitig nicht erreichbar.
+ * Wie iconName() in quick-links.js: der Name ist zur Laufzeit gewaehlt, geprueft wird nur die Form, nicht gegen Lucides Vorrat - das Vorrat-Modul (utils/lucide-icons.ts) liegt auf `window.lucide` und ist serverseitig nicht erreichbar.
  * Text oder `null` und hoechstens MAX_ICON_NAME_LENGTH Zeichen wie gesendet haelt das Schema (#2810); nach trim ist der Name nie laenger.
  * @param {string | null | undefined} value
  */

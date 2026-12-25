@@ -1,0 +1,463 @@
+/* Part of layout.css, which lists the parts in cascade order. */
+@layer legacy {
+/* --------------------------------------------------------
+ * Layout: Mobile (Standard, < 1024px)
+ * -------------------------------------------------------- */
+.app-content {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-gutter: stable;
+  overscroll-behavior-y: contain;
+  /* `pinch-zoom` gehoert dazu (#1276): ein blosses `pan-y` verbietet ihn, und
+   * Chromium verwirft dann jeden Bildlauf, der mit zwei Fingern beginnt. Das
+   * passt auf die Meldung vom Chromebook-Touchscreen (Hauptinhalt starr,
+   * Seitenleiste ohne touch-action daneben nicht). Aufziehen zum Zoomen ging
+   * hier ebenfalls nicht, obwohl der Viewport es zusagt.
+   * Guard: test:mobile-scroll-layout. */
+  touch-action: pan-y pinch-zoom;
+  -webkit-overflow-scrolling: touch;
+  padding-top: var(--offline-banner-height, 0px);
+  /* Bewusste Layout-Transition (Detector layout-transition, geprüft): das Offline-
+   * Banner schiebt den Inhalt hinunter - echte Layout-Höhe, per transform nicht
+   * animierbar. Selten (nur bei Offline-Wechsel); reduced-motion schaltet sie ab. */
+  transition: padding-top var(--duration-md) var(--ease-out);
+  background-color: var(--color-bg);
+}
+
+/* Der Scrollport endet über dem FAB.
+ *
+ * Der FAB ist `position: fixed` über einem Scrollport und überdeckt damit
+ * zwangsläufig, was gerade unter ihm steht - bei `scrollTop = 0` gemessen bis
+ * 80,6% einer Zeilenaktion (phoneSm /pantry, Critique P1 2026-07-30). Die
+ * beiden bisherigen Antworten griffen beide zu kurz: eine reservierte Spur pro
+ * Zeile kostete bei 320px 24% der Viewportbreite (zurückgebaut), und
+ * `padding-bottom` am Listenende scrollt mit, wirkt also nur, wenn der Nutzer
+ * schon unten ist.
+ *
+ * PADDING, NICHT MARGE - und hier stand bis 2026-08-12 das Gegenteil, mit
+ * derselben Emphase. Die Marge verkürzte den Scrollport um 96px über die volle
+ * Breite. Der Preis dafür war nicht abstrakt: das Dashboard-Raster brach 96px
+ * über der Fensterkante mitten in einer Widget-Reihe ab, mit totem Band
+ * darunter - 12 % eines 900er-Fensters und 25 % zusätzlicher Scrollweg auf dem
+ * Standard-Board, gemessen. Ein Raster, dessen Zusage bündige, gleich hohe
+ * Karten sind, kann seine Unterkante nicht an eine unsichtbare Reserve
+ * abgeben.
+ *
+ * WAS DER WECHSEL WIRKLICH ÄNDERT, IST DIE INVARIANTE, und das ist die
+ * eigentliche Korrektur. Die Marge sicherte zu: „bei KEINEM Scrollstand liegt
+ * etwas Bedienbares unter dem Knopf". Nötig ist: „nichts ist UNERREICHBAR".
+ * Der gemessene Schaden lag beide Male am SCROLL-ENDE (`.pantry-stepper__btn`
+ * und `.contact-more-menu`, 2026-08-10 mobil; 8 Ziele mit verdecktem Zentrum
+ * am Desktop, 2026-08-12) - dort, wo sich nichts mehr wegscrollen lässt. Genau
+ * dort legt ein Padding 96px leeren Nachlauf unter die letzte Zeile. Mitten im
+ * Scrollen läuft Inhalt unter dem Knopf durch, und das ist kein Mangel, sondern
+ * was ein schwebender Knopf ist: er lässt sich in beide Richtungen
+ * freischieben.
+ *
+ * UND DIE GEFAHRENRICHTUNG STIMMT. Der FAB liegt oben, ein Fehlgriff landet
+ * also auf ihm und nicht auf der Zeilenaktion darunter - auf „Neu" statt auf
+ * „Löschen". Läge es umgekehrt, wäre die strenge Invariante ihren Preis wert.
+ *
+ * ALS SUMMAND, NICHT ALS FERTIGES PADDING (2026-08-20). Bis dahin schrieb
+ * diese Regel den Nachlauf direkt an `.app-content` - mit der Begründung, die
+ * App habe zwei Scrollport-Architekturen und das Padding treffe beide richtig,
+ * nur auf zwei Wegen. Der zweite Weg war der falsche: wo der Modul-Root
+ * `height: 100%; overflow: hidden` trägt, verkürzt ein Padding an
+ * `.app-content` dessen Bezugshöhe, statt am Inhaltsende zu reiten. Die
+ * Sichtfläche geht verloren UND der Streifen ist nicht scrollbar. Was dort
+ * gebraucht wird, ist ein Nachlauf im echten Scrollport, und den kennt nur die
+ * Seite - deshalb `.page-scrollport` (Regel weiter unten).
+ *
+ * Sieben `padding-bottom: *-fab-clearance` in vier Dateien bleiben abgeschafft,
+ * samt der drei auseinandergedrifteten Kopien des Tokens.
+ *
+ * NUR MIT FAB: `:has()` fragt die Seite, statt eine Klasse zu verlangen, die
+ * beim nächsten neuen Modul vergessen wird. `:not([hidden])`, weil eine Seite
+ * ihren FAB zeitweise verbergen kann - dann gehört ihr der Platz.
+ *
+ * Gefragt wird an der SHELL, nicht am Scrollport: der FAB hängt seit #634 in
+ * `.fab-layer` neben `.app-content`, nicht mehr darin. */
+.app-shell:has(.fab-layer .page-fab:not([hidden])) {
+  --fab-tail: var(--fab-safe-zone);
+}
+
+/* ── UND DER DRITTE FIXIERTE KÖRPER: DER INSTALL-BANNER ──
+ *
+ * FAB und Sammelaktions-Pille bekamen ihren Nachlauf, der Banner nie - obwohl
+ * er dieselbe Bauart hat (fixiert, über dem Scrollport, verdeckt das Ende der
+ * Seite). Gemessen auf /rewards bei 375px: 89px der letzten Punktestandszeile
+ * lagen bei maximalem Scroll unter ihm, mit Balken und „Einlösen" darin. Kein
+ * Scrollweg führte dorthin.
+ *
+ * ALS SUMMAND, NICHT ALS VIERTE `:has()`-REGEL. Der Nachlauf hat schon drei
+ * Fassungen (FAB, Pille, beides), und jede weitere fixierte Fläche verdoppelt
+ * sie. Der Banner steht deshalb als Variable in allen Fassungen - ohne ihn ist
+ * sie 0 und die Regeln rechnen wie bisher.
+ *
+ * DIE HÖHE KOMMT AUS DEM BAUTEIL (`--install-prompt-height`, gesetzt per
+ * ResizeObserver in yuvomi-install-prompt.ts): sie hängt am Text, und der
+ * bricht in 24 Sprachen unterschiedlich um.
+ *
+ * DER FALLBACK IST GEMESSEN, keine Schätzung: 89px ist die deutsche
+ * iOS-Fassung mit zweizeiligem Untertitel, also der höhere der beiden
+ * Bannertexte. Er trägt allein - der Nachlauf stimmt auch dann, wenn die
+ * Meldung ausbleibt, weil das Banner nach einem Re-Render neu aufgebaut wurde.
+ * Ein Fallback, der nur den kurzen Fall kennt, wäre genau in den Sprachen
+ * falsch, in denen der Text umbricht. */
+/* BEIDE ALS `:root`, SONST GEWINNT DIE BASIS. Die erste Fassung schrieb den
+ * Zustand als `html:has(yuvomi-install-prompt)` - Typ plus :has() mit einem
+ * Typ-Argument ist Spezifitaet (0,0,2) und liegt damit UNTER dem `:root` der
+ * Basis (0,1,0). Gemessen: `--install-prompt-height` stand korrekt auf 89px,
+ * der Nachlauf blieb 0, und die letzte Zeile lag weiter 97px unter dem Banner.
+ * Dieselbe Falle, vor der die Pillen-Regel weiter unten im Kommentar warnt. */
+/* DIE DREI SUMMANDEN DES NACHLAUFS, jeder 0, solange seine Fläche fehlt.
+ *
+ * Sie stehen als Variablen und nicht als vier `:has()`-Kombinationen an der
+ * Nachlauf-Regel: mit drei fixierten Flächen wären das acht Regeln, von denen
+ * jede die Spezifitätsfalle von `:has()` mitzurechnen hätte. Als Summanden
+ * bleibt EINE Regel übrig, und die vierte Fläche kostet eine Zeile statt einer
+ * Verdopplung.
+ *
+ * `--fab-tail` und `--bulk-pill-tail` werden an `.app-shell` gesetzt (beide
+ * Flächen hängen dort), `--install-prompt-tail` an `:root` (das Banner ist ein
+ * Kind von `body`). Die Summe zieht `.app-content`, siehe dort - sie MUSS
+ * unterhalb aller drei Setzer stehen, weil eine Custom Property ihre `var()`
+ * an der Stelle auflöst, an der sie DEKLARIERT wird, nicht dort, wo sie
+ * benutzt wird. An `:root` deklariert hätte sie alle drei als 0 gelesen. */
+:root {
+  --install-prompt-tail: 0px;
+  --fab-tail: 0px;
+  --bulk-pill-tail: 0px;
+  --nav-tail: 0px;
+}
+
+/* AM ZUSTAND, NICHT AN DER ANWESENHEIT - und das ist gemessen, nicht
+ * vorsorglich. Hier stand `:root:has(yuvomi-install-prompt)`, also die blosse
+ * Existenz des Elements. Das Element steht statisch in index.html und ist
+ * damit NIE abwesend: es rendert 0x0 mit leerem Shadow-Root, solange keine
+ * seiner Anzeigebedingungen erfuellt ist, und auf iOS feuert
+ * `beforeinstallprompt` ueberhaupt nie. Der Fallback von 89px sprang damit
+ * dauerhaft an, und jeder Scrollport der App reservierte 105px fuer ein
+ * Banner, das keiner je gesehen hat - gemessen im Kalender (21,2% der
+ * Rasterhoehe bei 390px, 23,9% bei 320px) und in den Notizen.
+ *
+ * Der Kommentar drei Absaetze weiter oben versprach das Gegenteil: „jeder 0,
+ * solange seine Flaeche fehlt". Genau das tat der Selektor nicht.
+ *
+ * `[data-shown]` setzt das Bauteil selbst, wenn das Banner im Shadow-Root
+ * steht (yuvomi-install-prompt.ts). Spezifitaet bleibt ueber der `:root`-Basis:
+ * `:has()` zaehlt sein staerkstes Argument, hier Typ+Attribut. */
+:root:has(yuvomi-install-prompt[data-shown]) {
+  --install-prompt-tail: calc(var(--install-prompt-height, 89px) + var(--space-4));
+}
+
+/* Die Pille ist der zweite Summand - dieselbe Bauart wie der FAB: fixierte
+ * Shell-Fläche über dem Scrollport, die am Scroll-Ende sonst genau die Zeilen
+ * verdeckt, auf die sie sich bezieht. Am Finger fällt --fab-safe-zone auf 0
+ * (der FAB sitzt dort in der Nav-Kapsel), dort ist sie der ganze Nachlauf. */
+.app-shell:has(.list-bulkbar) {
+  --bulk-pill-tail: var(--bulk-pill-safe-zone);
+}
+
+/* DER VIERTE SUMMAND IST DIE TAB-LEISTE SELBST (Kopfregel mobil, 2026-09-26).
+ *
+ * Bis hierher war die Leiste ein Flex-Kind der Shell und nahm dem Scrollport
+ * ihre Zone ab: unter dem Glas lief nie Inhalt, 76px (plus Safe-Area) waren
+ * tote Buehne unter einer Kapsel, deren Material genau das zeigen soll, was
+ * darunter liegt (Critique 2026-09-26, A1 P1-3 / A8). Jetzt liegt sie ueber
+ * dem Inhalt (siehe `.nav-bottom`), der Scrollport reicht bis zur Unterkante,
+ * und damit die letzte Zeile trotzdem UEBER der Kapsel endet, ist ihre Zone
+ * ein Nachlauf wie FAB, Pille und Banner - dieselbe Invariante: nichts ist
+ * unerreichbar, und mitten im Scrollen darf Inhalt unter dem Glas laufen.
+ *
+ * NUR, WO DIE LEISTE STEHT: unter 1024px und nicht im Wand-Modus, der sie
+ * ausblendet (dashboard.css). Die Summanden von Pille und Banner rechnen
+ * weiter ab der Oberkante der Leiste - sie haengen ueber ihr, und der
+ * Nachlauf addiert jetzt, was darunter liegt, statt es wegzuschneiden.
+ *
+ * `--nav-bottom-height` ist die GEMESSENE Zone, nicht die Token-Hoehe (Review
+ * zu #1475): die Kapsel waechst mit umbrechenden Labels ueber 60px (320px,
+ * lange Sprachen), und eine feste Reserve liess die letzte Zeile 4px unter dem
+ * Glas enden. Die Messung steht in tokens.css an der Variable. */
+@media (max-width: 1023px) {
+  .app-shell {
+    --nav-tail: var(--nav-bottom-height);
+  }
+
+  [data-wall-mode] .app-shell {
+    --nav-tail: 0px;
+  }
+}
+
+/* Die Summe. AN .app-content UND NICHT AN :root - sie liest die Summanden
+ * an der Stelle, an der sie deklariert wird (siehe :root oben), und alle
+ * sind erst hier fertig. */
+.app-content {
+  --shell-tail: calc(var(--nav-tail) + var(--fab-tail) + var(--bulk-pill-tail) + var(--install-prompt-tail));
+}
+
+/* --------------------------------------------------------
+ * DER NACHLAUF GEHÖRT AN DAS, WAS WIRKLICH SCROLLT
+ *
+ * Die App hat zwei Scrollport-Architekturen. In Belohnungen, Aufgaben,
+ * Dokumenten, Gesundheit und auf der Übersicht scrollt `.app-content` die ganze
+ * Seite. In Küche, Budget, Kontakten, Notizen und Kalender trägt der Modul-Root
+ * `height: 100%; overflow: hidden` und genau ein Kind darin scrollt - acht
+ * Seiten, gemessen an ihren `*-page`-Regeln.
+ *
+ * BIS 2026-08-20 BEKAMEN BEIDE DENSELBEN NACHLAUF AN `.app-content`, und in der
+ * zweiten Architektur war das jedes Mal falsch: das Padding verkürzt dort die
+ * Bezugshöhe des Modul-Roots, statt am Inhaltsende zu reiten. Was entsteht, ist
+ * ein Streifen UNTERHALB des Scrollports - er scrollt nicht mit, er trägt
+ * nichts, und die Fläche, die er kostet, fehlt der Liste bei jedem Scrollstand.
+ * Gemessen mit sichtbarer Sammelaktions-Pille, in allen drei Modulen gleich:
+ *
+ *   1440x900    Scrollport 641 statt 717px, 76px totes Band darunter
+ *   1680x1050   Scrollport 791 statt 867px, 76px
+ *   390x844     Scrollport 575 statt 655px, 80px
+ *
+ * Der Defekt war zweimal repariert worden, ohne dass die Ursache fiel: 2026-08-13
+ * kam eine zweite Regel für den echten Scrollport dazu (`.has-bulk-safe-zone`),
+ * die alte blieb daneben stehen, und seitdem zahlten die drei Module mit Pille
+ * sie doppelt. Das Muster ist der eigentliche Befund - der Nachlauf gehört
+ * NICHT an die Box, die den Scrollport enthält, sondern an den Scrollport.
+ *
+ * `.page-scrollport` ist die Rolle „ich bin der Scrollport meiner Seite". Sie
+ * steht bewusst nicht als Liste von Modul-Selektoren hier: eine Allowlist über
+ * N Dateien deckt keine Regel ab, und dieses Repo hat das schon dreimal
+ * bezahlt. Jeder Scrollport trägt sie selbst, und zwei Guards prüfen beide
+ * Richtungen (test-frontend-audit.js): jede Seite mit eigenem Scrollport
+ * vergibt sie, und keine `.app-content`-Regel setzt den Nachlauf mehr selbst.
+ *
+ * `:not(:has(.page-scrollport))` an BEIDEN Selektoren, und das ist keine
+ * Symmetrie um ihrer selbst willen. Am Default-Port beantwortet es „bringt die
+ * Seite ihren eigenen mit?". An der Rolle beantwortet es dieselbe Frage eine
+ * Ebene tiefer: im Budget tragen Panel und `.budget-list` BEIDE die Rolle -
+ * unter 640px scrollt nur das Panel, darüber die Liste (und seit #904 bei
+ * Überlauf zusätzlich das Panel) -, und der Nachlauf gehört in jeder dieser
+ * Konstellationen dem inneren Träger. Ohne den Ausschluss
+ * polsterte das Panel die Liste, die es enthält, aus dem sichtbaren Bereich -
+ * derselbe Fehler wie oben, nur eine Ebene tiefer.
+ *
+ * `--scrollport-pad` ist das EIGENE Bodenpolster eines Scrollports, das der
+ * Nachlauf nicht wegnehmen darf. Wochengitter und Agenda haben eines; ohne
+ * diesen Summanden hätte die Rolle es überschrieben.
+ * -------------------------------------------------------- */
+.app-content:not(:has(.page-scrollport)),
+.app-shell .page-scrollport:not(:has(.page-scrollport)) {
+  padding-block-end: calc(var(--scrollport-pad, 0px) + var(--shell-tail));
+  /* Fokus und scrollIntoView landen nie unter der Kapsel (WCAG 2.4.11): wer
+   * per Tastatur ans Seitenende tabbt, bekommt das Ziel ueber dem Glas statt
+   * dahinter. Nur die Leiste, nicht der ganze Nachlauf - der Desktop-FAB
+   * schwebt seitlich und verdeckt keine volle Zeile. */
+  scroll-padding-block-end: var(--nav-tail);
+}
+
+/* DER SCROLLPORT IST AUCH CONTAINING BLOCK (Critique 2026-09-26).
+ *
+ * Ein Scrollport clippt nur die absolut positionierten Nachfahren, deren
+ * Containing Block er ist. `.sr-only` steht ohne Versatz an seiner statischen
+ * Stelle, gehoert aber dem naechsten POSITIONIERTEN Vorfahren - im Vorrat war
+ * das `#main-content`: 21 "Bearbeiten"-Spans unten in der Liste entkamen dem
+ * Clipping und machten den Hauptbereich zu einem zweiten Scroller (1766px bei
+ * 768px Hoehe); eine Wischgeste neben der Liste schob Kopf und Liste weg. Die
+ * Rolle bringt die Positionierung deshalb selbst mit, statt sie jedem Modul
+ * einzeln abzuverlangen. Gemessen auf allen Seiten mit eigenem Scrollport
+ * (Kalender in allen vier Ansichten, 390 und 1440): kein Element verschiebt
+ * sich. Guard: test-frontend-audit.js. */
+.page-scrollport {
+  position: relative;
+}
+
+/* UND AM DEFAULT-PORT REITET ER AUF EINEM PLATZHALTER, NICHT AUF DEM POLSTER
+ * (Critique 2026-09-23).
+ *
+ * Das Polster oben greift an `.app-content` nur zur Haelfte. Ein Scrollport
+ * haengt sein Endpolster an das Ende seines FLUSS-Kindes, und das ist
+ * `.page-transition` - mit `height: 100%` (siehe dort), also genau so hoch wie
+ * die Inhaltsbox. Eine Seite, die laenger ist, laeuft ueber diese Box hinaus,
+ * und ihr Ueberlauf bekommt kein Polster mehr. Gemessen bei 1440x900 auf der
+ * Uebersicht: 24px statt 96px unter dem letzten Widget, der FAB lag am
+ * Seitenende auf der rechten Spalte; dasselbe auf Einstellungen (32px) und
+ * Haushaltshilfe (64px), sobald eine fixierte Flaeche einen Nachlauf verlangt.
+ * Die Regel galt nur dort, wo eine Seite zufaellig selbst genug Bodenpolster
+ * mitbrachte.
+ *
+ * Der Platzhalter steht IM Fluss der Seite, hinter ihrem Root - und der waechst
+ * in dieser Architektur mit dem Inhalt. Er reitet damit am echten Inhaltsende.
+ *
+ * DAS POLSTER BLEIBT TROTZDEM, und die beiden rechnen sich nicht doppelt. Es
+ * haelt `.page-transition` um den Nachlauf kuerzer als das Fenster; eine Seite,
+ * die nur ihren Platz fuellt (`min-height: 100%` wie Belohnungen und Entsorgung),
+ * endet deshalb mit dem Platzhalter genau an der Fensterkante statt um den
+ * Nachlauf darueber hinaus. Die Scrollhoehe ist in jedem Fall
+ * max(Fensterhoehe, Inhaltsende + Nachlauf) - das Polster zaehlt nur bis zur
+ * Kante der Box, der Platzhalter nur ab dem Inhalt.
+ *
+ * Die Hoehe des Fluss-Kindes selbst anzufassen (`min-height` statt `height`),
+ * hiesse die Bezugshoehe fuer jedes `min-height: 100%` darunter aufzugeben:
+ * eine Prozenthoehe loest sich nur gegen eine DEFINITE Hoehe auf. Seiten mit
+ * eigenem Scrollport sind ausgenommen wie oben - dort reitet der Nachlauf an
+ * ihrem Port. Gemessen: `test:dashboard-surface-browser`. */
+.app-content:not(:has(.page-scrollport)) > .page-transition::after {
+  content: "";
+  display: block;
+  block-size: var(--shell-tail);
+  /* KEIN LAYOUT-SHIFT AUS DEM NACHLAUF (R20, E1-Befund Schichtplan 390: CLS
+   * 0,114). Der Platzhalter steht hinter dem Root und rutscht mit, sobald die
+   * Seite ihren Inhalt bekommt - von y=0 auf y=508. Er malt nichts, zaehlte
+   * aber als sichtbare Box; unsichtbar behaelt er seinen Platz und faellt aus
+   * der Messung. */
+  visibility: hidden;
+}
+
+/* #main-content wird nach jeder Navigation programmatisch fokussiert, damit
+ * Tastatur-/Screenreader-Fokus in die neue Seite springt (Skip-Link-Muster).
+ * Das ist ein Region-Fokus-Ziel, kein interaktives Element — es darf keinen
+ * sichtbaren Rahmen zeigen. Beim ersten Laden (ohne vorherige Pointer-
+ * Interaktion) würde der Browser den programmatischen Fokus sonst als
+ * :focus-visible werten und ein Outline um den ganzen Inhaltsbereich zeichnen. */
+.app-content:focus,
+.app-content:focus-visible {
+  outline: none;
+}
+
+/* Dasselbe Region-Fokus-Ziel fuer den Zustand "Seite nicht erreichbar"
+ * (utils/session-unreachable.ts showPageUnreachable): er nimmt den Fokus, damit
+ * die Tastatur nicht im abgeraeumten Baum haengt, und zeigte dafuer einen
+ * Rahmen um die halbe Seite. Der Knopf darin traegt seinen Ring weiter.
+ * Ebenso der Fehlerbildschirm einer gescheiterten Seite (shell/router/error-card.ts
+ * renderError, `.page-crash`). */
+.page-unreachable:focus,
+.page-unreachable:focus-visible,
+.page-crash:focus,
+.page-crash:focus-visible {
+  outline: none;
+}
+
+/* --------------------------------------------------------
+ * DIE SCHALTERZEILE - EINE FORM, APP-WEIT
+ *
+ * Sie stand bis 2026-08-28 in `settings.css`, weil dort ihr Anlass lag: vier
+ * Schalterformen nebeneinander fuer dieselbe Boolean-Entscheidung (Critique
+ * 2026-07-27). Der Ort war trotzdem falsch, und das ist gemessen aufgefallen,
+ * nicht vermutet: `settings.css` laedt nur auf der Einstellungsroute (eine
+ * Page-CSS je Seite). Als das Filter-Blatt des Kalenders `toggleRowHtml()`
+ * benutzte, kam sein Markup ohne Regeln an - neun Zeilen liefen inline
+ * ineinander, die Farbscheiben hatten keine Groesse.
+ *
+ * Eine geteilte Form, deren Regeln in einem Modul-Stylesheet wohnen, ist nur
+ * in diesem Modul eine Form. Hier gilt sie ueberall.
+ * -------------------------------------------------------- */
+.toggle-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: background-color var(--transition-fast);
+  min-height: var(--target-lg);
+}
+
+.toggle-row:hover {
+  background-color: var(--color-surface-hover);
+}
+
+.toggle-row:focus-within {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.toggle-row input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--color-accent);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.toggle-row span {
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-primary);
+}
+
+/* DIE SCHALTERZEILE (Komponenten-Kanon, 2026-09-26): eine Boolean-Einstellung
+ * ist ein Schalter wie in Apples Einstellungen - Label links und fuellend, die
+ * geteilte `.toggle`-Bahn rechts (toggleRowHtml({ control: 'switch' })). Die
+ * ganze Zeile bleibt das Label und damit die Trefferflaeche. Der Fokusring
+ * steht an der Zeile und nur bei Tastaturfokus: `:focus-within` allein zeigte
+ * ihn auch nach jedem Mausklick, und die Bahn truege sonst einen zweiten. */
+.toggle-row--switch .toggle-row__label {
+  flex: 1;
+  min-width: 0;
+}
+
+.toggle-row--switch .toggle {
+  margin-inline-start: auto;
+}
+
+.toggle-row--switch .toggle input[type="checkbox"] {
+  width: 1px;
+  height: 1px;
+}
+
+.toggle-row--switch:focus-within {
+  outline: none;
+}
+
+.toggle-row--switch:has(input:focus-visible) {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.toggle-row--switch .toggle input:focus-visible + .toggle__track {
+  outline: none;
+}
+
+/* DIE FARBSCHEIBE EINER ZEILE, DEREN GEGENSTAND EINE EIGENE FARBE HAT
+   (eine Person, eine Kalenderebene).
+
+   Sie ist der Dot der User-Farben-Regel in seiner groessten Form: die Farbe
+   steht NEBEN dem Text, nie als Flaeche darunter. Auf einer frei gewaehlten
+   Helligkeit gibt es keine Tinte, die traegt - ein schwarzer Termin lag
+   gemessen bei 1,22:1.
+
+   DER RING IST DER EIGENTLICHE PUNKT DIESER REGEL, und er ist gemessen: eine
+   freie Farbe schafft ihre eigenen 3:1 (WCAG 1.4.11) nicht zuverlaessig. Von
+   den neun Seed-Terminfarben fielen FUENF gegen die helle Arbeitsflaeche
+   durch - Amber 2,15:1, Cyan 2,43:1, Teal 2,49:1, Gruen 2,54:1, Orange
+   2,80:1. Der Ring in --color-border-strong traegt die Abgrenzung deshalb
+   selbst; die Farbe muss sie nicht mehr leisten, und keine Nutzerfarbe wird
+   dafuer verbogen. Dieselbe Bauart wie am Aufgaben-Chip des Kalenders.
+
+   Die Initialen erscheinen erst ab 20px (Initialen-Schwelle-Regel); diese
+   Scheibe ist 24px und traegt sie deshalb. */
+.toggle-row__swatch {
+  inline-size: var(--space-6);
+  block-size: var(--space-6);
+  flex-shrink: 0;
+  border-radius: var(--radius-full);
+  background-color: var(--swatch-color);
+  box-shadow: inset 0 0 0 var(--space-px) var(--color-border-strong);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--text-2xs);
+  font-weight: var(--font-weight-bold);
+  /* Die Tinte kommt per Inline-Style aus getReadableTextColor() - siehe
+     toggleRowHtml(). Hier steht nur der Notnagel fuer eine Scheibe ohne
+     berechnete Tinte. */
+  color: var(--color-ink-on-vivid);
+  overflow: hidden;
+}
+
+/* Sidebar auf Mobile verstecken */
+.nav-sidebar {
+  display: none;
+}
+
+}

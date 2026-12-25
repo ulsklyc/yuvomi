@@ -471,30 +471,35 @@ async function main(argv) {
    * Fassung davor nahm schon das zweite als "nicht mehr warten": Exit 130 nach
    * 53 ms, der Schritt ohne Karenz getoetet (Review auf #1229). Wer wirklich
    * nicht warten will, drueckt spaeter noch einmal - erst ein Signal mehr als
-   * SECOND_SIGNAL_GAP_MS nach dem ersten schickt sofort SIGKILL.
+   * SECOND_SIGNAL_GAP_MS (monoton) nach dem ersten oder ein drittes Signal
+   * schickt sofort SIGKILL. Das dritte Signal greift auch dann, wenn die
+   * Event-Loop blockiert war und alle Signale direkt nacheinander zugestellt
+   * wurden (#3380).
    */
   const SECOND_SIGNAL_GAP_MS = 1000;
   const exitCodes = { SIGINT: 130, SIGTERM: 143 };
   let groups = [];
   let stopping = null;
   let firstSignalAt = 0;
+  let signalCount = 0;
   const signalGroups = (sig) => {
     for (const pgid of groups) {
       try { process.kill(-pgid, sig); } catch { /* Gruppe schon leer */ }
     }
   };
   const waitForGroups = async (ms, step) => {
-    for (const deadline = Date.now() + ms; runningGroupMembers(groups).length && Date.now() < deadline;) await pause(step);
+    for (const deadline = performance.now() + ms; runningGroupMembers(groups).length && performance.now() < deadline;) await pause(step);
     return runningGroupMembers(groups).length;
   };
   const stop = (signal) => {
+    signalCount += 1;
     if (stopping) {
-      if (Date.now() - firstSignalAt <= SECOND_SIGNAL_GAP_MS) return; // dasselbe Ctrl+C, von npm weitergereicht
+      if (signalCount < 3 && performance.now() - firstSignalAt <= SECOND_SIGNAL_GAP_MS) return; // dasselbe Ctrl+C, von npm weitergereicht
       console.error('Zweites Signal - SIGKILL an die Gruppen, ohne Karenz');
       signalGroups('SIGKILL');
       process.exit(exitCodes[signal] ?? 130);
     }
-    firstSignalAt = Date.now();
+    firstSignalAt = performance.now();
     interrupted = true;
     groups = [...running].map((child) => child.pid);
     stopping = (async () => {

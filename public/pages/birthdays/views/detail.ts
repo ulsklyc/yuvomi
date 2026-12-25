@@ -4,7 +4,7 @@
 
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
-import { openDetailView, leaveDetailTo } from '/components/detail-view.js';
+import { openDetailView, leaveDetailTo } from '/components/detail-view.ts';
 import { pathAccess } from '/utils/module-access.ts';
 import { birthDateText } from '/utils/birth-date.ts';
 import { state } from '../state.ts';
@@ -39,7 +39,7 @@ function mayOpenContacts() {
  * Der Geburtstag in der Detailspalte: dieselben Angaben wie die Leseansicht
  * (birthdayReadHtml), dazu die Auskunft, die die Zeile nur knapp traegt - wann
  * und wie alt. Gebaut aus den Zeilen der geteilten Leseansicht
- * (components/detail-view.js), damit die Spalte aussieht wie in Kontakten.
+ * (components/detail-view.ts), damit die Spalte aussieht wie in Kontakten.
  */
 export function birthdayPaneSections(birthday: Birthday, { onLinked = null }: { onLinked?: ((fresh: Birthday) => void) | null } = {}) {
   const nameDay = nameDayReadText(birthday.name_day);
@@ -74,7 +74,7 @@ export function birthdayPaneSections(birthday: Birthday, { onLinked = null }: { 
 }
 
 /**
- * Der Kopf der Geburtstags-Leseansicht (components/detail-view.js
+ * Der Kopf der Geburtstags-Leseansicht (components/detail-view.ts
  * `detailHeadEl`, Critique R18): das Bild gross, darunter die zwei Angaben,
  * derentwegen man nachsieht - wie alt und wann. Dieselben Worte wie die
  * Kachel der Uebersicht ("wird 41", "in 26 Tagen": `birthdays.turnsAge`,

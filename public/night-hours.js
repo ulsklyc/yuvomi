@@ -5,8 +5,8 @@
 // wird an zwei Stellen, die nicht dieselbe Sprache sprechen:
 //   - theme-init.js, ein klassisches <script> im <head>, vor jedem Modul: es
 //     setzt `data-wall-night` fuer das erste Bild und kann nichts importieren;
-//   - utils/night-hours.js, das Modul, das Wand (utils/wall-mode.js,
-//     isWallNight) und Bildschirmschoner (components/photo-screensaver.js)
+//   - utils/night-hours.ts, das Modul, das Wand (utils/wall-mode.ts,
+//     isWallNight) und Bildschirmschoner (components/photo-screensaver.ts)
 //     fragen.
 // Bis #2234 standen die Stunden deshalb zweimal da, als Konstanten im Modul
 // und als Literale hier im Kopf, und die beiden lasen verschiedene Uhren: der
@@ -16,7 +16,7 @@
 //
 // Jetzt steht die Rechnung EINMAL hier. Diese Datei ist beides: index.html und
 // offline.html laden sie als klassisches Skript VOR theme-init.js, und
-// utils/night-hours.js importiert sie als Modul (ein Modul ohne `export`
+// utils/night-hours.ts importiert sie als Modul (ein Modul ohne `export`
 // laeuft einfach durch). Beide Wege legen dasselbe Objekt auf
 // `globalThis.yuvomiNightHours`; deshalb steht hier kein `import`/`export`
 // und nichts, was ein klassisches Skript nicht kann.
@@ -150,5 +150,5 @@
   });
 // globalThis ist ES2020; die Hinweisseite laedt diese Datei gerade in Browsern
 // ohne es. Dort ist `this` hier oben das window des klassischen Skripts; als
-// Modul (utils/night-hours.js) gibt es globalThis immer.
+// Modul (utils/night-hours.ts) gibt es globalThis immer.
 })(typeof globalThis !== 'undefined' ? globalThis : this);

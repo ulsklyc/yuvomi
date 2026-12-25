@@ -456,7 +456,7 @@ test('Die Rueckmeldung nennt den Artikel, mit seinem Namen von der Zeile und gen
   f.name.value = 'tee <grün> & co';
   await aufrufe(() => f.absenden(), { 'PATCH /shopping/items/2': { data: null } });
   // Der Loader-Stub von t() haengt die Parameter an den Schluessel. Der Toast
-  // setzt seinen Text ueber textContent (utils/toast-show.js): ein esc() hier
+  // setzt seinen Text ueber textContent (utils/toast-show.ts): ein esc() hier
   // stuende als "&lt;gruen&gt;" auf dem Schirm.
   assert.deepEqual(toasts, [['shopping.itemBackToast{"name":"Tee <grün> & Co"}', 'info']]);
 });

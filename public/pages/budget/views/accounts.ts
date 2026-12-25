@@ -7,7 +7,7 @@ import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
 import { foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
-import { rowMenuHtml } from '/utils/row-action.js';
+import { rowMenuHtml } from '/utils/row-action.ts';
 import { metricGlanceHtml } from '/utils/metric-glance.ts';
 import { emptyStateHTML } from '/utils/empty-state.ts';
 import { state, budgetMod, budgetHooks } from '../state.ts';

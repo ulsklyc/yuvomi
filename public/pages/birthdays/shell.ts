@@ -3,10 +3,10 @@
  */
 
 import { t } from '/i18n.js';
-import { pageToolsMenuHtml, pageToolsActionEl, installPopoverMenus } from '/utils/popover-menu.js';
+import { pageToolsMenuHtml, pageToolsActionEl, installPopoverMenus } from '/utils/popover-menu.ts';
 import { renderPageSearch, wirePageSearch } from '/utils/page-search.ts';
-import { moduleAccess } from '/permissions.js';
-import { findPageFab } from '/utils/fab.js';
+import { moduleAccess } from '/permissions.ts';
+import { findPageFab } from '/utils/fab.ts';
 import { splitViewDetailHtml } from '/utils/master-detail.ts';
 import { html } from 'lit-html';
 import { draw, foreign } from '/utils/lit-draw.ts';

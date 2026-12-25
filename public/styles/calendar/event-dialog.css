@@ -1,0 +1,343 @@
+/* Part of calendar.css, which lists the parts in cascade order. */
+@layer legacy {
+/* --------------------------------------------------------
+ * Termin-Dialog: EIN Takt fuer alle Felder (Critique 2026-09-24, P2).
+ *
+ * Die Felder standen direkt im Modal-Rumpf, und der ist eine Flex-Spalte mit
+ * 16px Luecke - dazu kam die 16px-Marge jeder `.form-group`: 32px zwischen je
+ * zwei Feldern, doppelt so viel wie im Aufgaben-Dialog (dort steht ein
+ * <form> dazwischen). Im Leseblatt (Telefon, Bearbeiten) steht dasselbe
+ * Markup in einem Block ohne Luecke; dort klebten Wiederholung, Erinnerung
+ * und Aufklapper aneinander. Der Wrapper gibt beiden Orten denselben Takt.
+ * -------------------------------------------------------- */
+.cal-event-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.cal-event-form > .form-group,
+.cal-event-form .rrule-fields > .form-group,
+.cal-event-form .form-advanced__body > .form-group {
+  margin-bottom: 0;
+}
+
+/* Wiederholung und Erinnerung sind hier Felder in der Reihe, keine eigenen
+ * Abschnitte: ihre Trennlinien (layout.css, reminders.css) fallen weg. Die
+ * einzige Linie im Formular bleibt die ueber „Weitere Einstellungen" - sie
+ * trennt, was jeder Termin braucht, von dem, was wenige brauchen. */
+.cal-event-form .rrule-fields,
+.cal-event-form .reminder-section {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.cal-event-form .reminder-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.cal-event-form .reminder-section__header {
+  margin-bottom: 0;
+}
+
+/* Von und Bis: je eine Zeile, Beschriftung vorn, Datum und Uhrzeit dahinter.
+ * Die Beschriftungsspalte ist so breit wie das laengste der beiden Woerter
+ * (`max-content` in EINEM Raster fuer beide Zeilen), damit die Felder in
+ * jeder Sprache buendig stehen - „Von/Bis" wie „Başlangıç/Bitiş". Das Datum
+ * bekommt etwas mehr Platz als die Uhrzeit: auf 375px braucht „09/24/2026"
+ * samt Kalenderknopf 141px und „11:30 PM" 120px - 7:6 bei 8px Spaltenluecke
+ * traegt beides auch neben „Hanggang" (fil, 12h), gemessen an der Schrift
+ * des Feldes. */
+.cal-when {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 7fr) minmax(0, 6fr);
+  align-items: center;
+  gap: var(--space-3) var(--space-2);
+}
+
+.cal-when__label {
+  margin-bottom: 0;
+}
+
+.cal-when--dates > yuvomi-datepicker {
+  grid-column: span 2;
+}
+
+.event-icon-picker {
+  position: relative;
+}
+
+.event-icon-picker__trigger {
+  width: 52px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  cursor: pointer;
+  transition: border-color var(--transition-fast), background-color var(--transition-fast), transform var(--transition-fast);
+}
+
+.event-icon-picker__trigger:hover,
+.event-icon-picker__trigger:focus-visible {
+  border-color: var(--color-accent);
+  background: var(--color-accent-light);
+}
+
+.event-icon-picker__trigger:active {
+  transform: scale(var(--press-scale-sm));
+}
+
+.event-icon-picker__trigger i,
+.event-icon-picker__trigger svg {
+  width: 22px;
+  height: 22px;
+}
+
+.event-icon-picker__grid {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: calc(var(--space-2) * -1) 0 var(--space-4) 0;
+  padding: var(--space-3);
+  border: 1px solid var(--glass-border-subtle);
+  border-radius: var(--radius-glass-inner);
+  background: var(--glass-bg-card);
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.event-icon-dialog__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.event-icon-dialog__results {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-height: min(60vh, 520px);
+  overflow-y: auto;
+  padding-inline-end: var(--space-1);
+}
+
+/* Das Feld ist die geteilte Suchkapsel (renderPageSearch); hier nur der Abstand. */
+.event-icon-picker__search {
+  margin-bottom: var(--space-1);
+}
+
+.event-icon-picker__category-label {
+  color: var(--color-text-secondary);
+  margin-bottom: var(--space-1);
+}
+
+.event-icon-picker__category-icons {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  gap: var(--space-2);
+}
+
+/* Der Kein-Treffer-Zustand der Icon-Suche ist seit Block 2 die geteilte
+ * .empty-state--compact (layout.css). */
+
+.event-icon-picker__option {
+  height: 42px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition: border-color var(--transition-fast), color var(--transition-fast), background-color var(--transition-fast), transform var(--transition-fast);
+}
+
+.event-icon-picker__option:hover,
+.event-icon-picker__option:focus-visible {
+  color: var(--color-text-primary);
+  border-color: var(--color-border);
+  transform: translateY(-1px);
+}
+
+.event-icon-picker__option--active {
+  color: var(--color-accent);
+  border-color: var(--color-accent);
+  background: var(--color-accent-light);
+}
+
+.event-icon-picker__option i,
+.event-icon-picker__option svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* EINE Metazeile, und sie bricht nicht um.
+ *
+ * Sie trug fünf Elemente - Uhrzeit, Ort, Kalendername, Sichtbarkeit,
+ * Personen - und auf dem Telefon ausdrücklich `flex-wrap: wrap` (die Regel
+ * stand in der 767er-Klasse weiter unten). Gemessen bei 390x844: 2 von 3
+ * Zeilen zweizeilig, Zeilenhöhen zwischen 60,7 und 85,7px.
+ *
+ * Der KALENDERNAME ist raus, und zwar nicht aus Platznot: die Farbspur an der
+ * linken Zeilenkante sagt dasselbe, und ein Termin hat im Kalender genau eine
+ * Kalenderzugehörigkeit. Dieselbe Frage zweimal zu beantworten war schon in
+ * der Aufgabenzeile der Grund, die Kategorie aus der Zeile zu nehmen. Als Wort
+ * steht er weiter in der Detailfläche (`calendarChipNode`).
+ *
+ * Was bleibt, hat eine Rangfolge: die Uhrzeit schrumpft nie, die Personen auch
+ * nicht (drei 20px-Avatare, feste Breite), der ORT gibt nach. Er ist die
+ * einzige Angabe der Zeile, von der ein Anfang schon nützt. */
+.agenda-event__meta {
+  color: var(--color-text-secondary);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-0h);
+  flex-wrap: nowrap;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.agenda-event__meta > .calendar-meta-item--time,
+.agenda-event__meta > .agenda-event__assigned {
+  flex-shrink: 0;
+}
+
+.agenda-event__meta > .calendar-meta-item--place {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.agenda-event__meta > .calendar-meta-item--place > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.calendar-meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.calendar-meta-icon {
+  color: var(--color-text-tertiary);
+  flex: 0 0 auto;
+}
+
+@media (max-width: 767px) {
+  .agenda-view {
+    padding-inline: var(--space-3);
+  }
+
+  .agenda-day {
+    margin-bottom: var(--space-3);
+  }
+
+  .agenda-day__header {
+    margin-bottom: var(--space-1);
+  }
+
+  /* Hier stand `padding: var(--space-2)` - 8px rundum statt der 8/12 der
+   * geteilten Zeile, "weil links die Farbkante steht". Die Farbkante haengt
+   * aber am Text (`.agenda-event__body`), nicht an der Zeile, und mit 8px stand
+   * die Agenda als einzige Liste neben Einkauf, Vorrat und Kontakten auf einem
+   * eigenen Einzug (R22, D8). Die Zeile traegt jetzt die Polsterung von
+   * `.list-row`; die `min-height` kommt ebenfalls von dort. */
+
+  /* Hier stand `flex-wrap: wrap` - die Erlaubnis, aus der die zweizeilige
+   * Metazeile wurde. Der Abstand bleibt schmaler als auf dem Desktop, das
+   * Umbrechen nicht (Begründung an der Basisregel oben). */
+  .agenda-event__meta {
+    gap: var(--space-1) var(--space-2);
+  }
+}
+
+.agenda-event__assigned {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.agenda-event__avatar {
+  width: 16px;
+  height: 16px;
+  border-radius: var(--radius-full);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text-on-accent);
+  flex-shrink: 0;
+}
+
+/* --------------------------------------------------------
+ * Calendar-Modal Content-Styles (Overlay/Panel via shared modal.js)
+ * -------------------------------------------------------- */
+
+/* Farbauswahl: der geteilte Baustein steht in layout.css (utils/color-picker.ts,
+   Critique R24 E6); hier nur der Erben-Swatch des Termins. */
+/* "Keine eigene Farbe" - der Termin leiht sich die der zugewiesenen Person
+   (#891). Er traegt bewusst keinen Farbwert, sondern zeigt als einziger Swatch
+   ein Symbol: eine Farbflaeche waere von einer Wahl nicht zu unterscheiden, und
+   die Farbe, die er tatsaechlich ergibt, steht erst fest, wenn die Zuweisung
+   feststeht - im offenen Dialog kann sie sich noch aendern. */
+.color-swatch--inherit {
+  background: var(--color-surface-2);
+  border-color: var(--color-border);
+  display: grid;
+  place-items: center;
+}
+
+.color-swatch--inherit::after {
+  content: '';
+  width: 14px;
+  height: 14px;
+  border-radius: var(--radius-full);
+  background: conic-gradient(
+    var(--color-accent) 0turn 0.25turn,
+    var(--color-surface-2) 0.25turn 0.5turn,
+    var(--color-accent) 0.5turn 0.75turn,
+    var(--color-surface-2) 0.75turn 1turn
+  );
+}
+
+.reminder-section__group {
+  margin: 0;
+}
+
+/* Mehrere Erinnerungen je Termin (#436) */
+.reminder-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.reminder-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.reminder-row__main {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.reminder-row__main .js-reminder-offset {
+  flex: 1;
+}
+
+}

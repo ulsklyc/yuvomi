@@ -2,7 +2,7 @@
  * Modul: Datums- und Zeitschreibweise (R23, D11)
  * Zweck: EINE Stelle, die sagt, wie die App ein Datum, eine Uhrzeit, eine
  *        Zeitspanne, einen Abstand und einen Anteil hinschreibt.
- * Abhaengigkeiten: i18n.js, utils/timezone.js, utils/countdown.js
+ * Abhaengigkeiten: i18n.js, utils/timezone.js, utils/countdown.ts
  *
  * WARUM EINE DATEI. Die Critique vom 24.10.2026 (Q5) fand dieselbe Auskunft in
  * fuenf Schreibweisen: der Schichtplan schrieb "06:00-14:00" roh in 24 Stunden,

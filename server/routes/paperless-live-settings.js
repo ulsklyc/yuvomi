@@ -7,7 +7,7 @@ import { actorFromRequest } from '../authorize/index.ts';
 import * as db from '../db.js';
 import { withTx } from '../db/tx.ts';
 import { createLogger } from '../logger.js';
-import { isAdminRequest, requireAdmin } from '../middleware/require-admin.js';
+import { mayAdminister, requireAdmin } from '../middleware/require-admin.js';
 import { refuseWhileRestoring } from '../middleware/restore-gate.js';
 import { mayWriteModule } from '../authorize/index.ts';
 import { getAdapter } from '../services/dms/index.js';
@@ -47,7 +47,7 @@ router.use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); 
 router.get('/live-settings', validateRequest(), (req, res) => {
 
     const rows = db.get().prepare("SELECT id, name FROM dms_accounts WHERE provider = 'paperless' ORDER BY name COLLATE NOCASE").all();
-    const canManage = isAdminRequest(req) && mayWriteModule(req, 'documents');
+    const canManage = mayAdminister(req) && mayWriteModule(req, 'documents');
     res.json({ data: rows.map((/** @type {{id: number, name: string}} */ row) => {
       const settings = liveSettings(db.get(), row.id);
       return { ...row, token_mode: settings.token_mode, display_fields: settings.display_fields, has_personal_token: hasToken(row.id, actor(req)),

@@ -193,14 +193,15 @@ jobs:
   # The suites that draw one module or one page of the built app in an empty document
   # (test/component-harness.js) or ask the router for it. Out of the fasting job since
   # 22.12.2026: that took up to 1033 s, 276 to 328 of them these suites, and more
-  # are on their way. 20 minutes: about 9 expected with the next ones, and the slower
-  # runner pool takes longer.
+  # are on their way. 30 minutes: green runs took 11 to 14 (23.12.2026), and since
+  # a red suite no longer ends the step, several of them add up their time limits; the job
+  # must not stop before it names them.
   # A NEW SUITE IS ONE LINE, in alphabetical order: while they all stood in one line,
   # nearly every pull request with a suite collided there.
   renderer-browser:
     name: Renderer browser suites (Node.js 24.x)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -219,17 +220,35 @@ jobs:
 
       # --ignore-scripts: the step above built the layout, so the `pretest:` build of each
       # suite is skipped; the named scripts still run (npm run docs).
+      # A red suite does not end the step: the ones behind it still run, and the step is red
+      # at the end with their names (test:ci-gate runs this block with a stand-in for npm).
       - name: Run the renderer browser suites
         run: |
-          set -e
-          npm run --ignore-scripts test:component-harness          # one module in an empty page
-          npm run --ignore-scripts test:modal-signal-browser       # the dialog signal of modal.js
-          npm run --ignore-scripts test:passkey-card-browser       # focus and status line of the passkey card
-          npm run --ignore-scripts test:quick-links-browser        # the quick-links manager
-          npm run --ignore-scripts test:router-shell-browser       # the shell the router draws around a page
-          npm run --ignore-scripts test:settings-loading-browser   # a settings sheet while it comes
-          npm run --ignore-scripts test:settings-shell-browser     # the settings frame: search, head, jump marks
-          npm run --ignore-scripts test:settings-ways-browser      # which page an address of the settings draws
+          failed=''
+          suite() { npm run --ignore-scripts "$1" || failed="$failed $1"; }
+          suite test:component-harness          # one module in an empty page
+          suite test:datepicker-browser         # finger, keys, focus and month change of the date picker
+          suite test:install-wall-browser       # install banner, kitchen timer and screensaver over time
+          suite test:managers-browser           # tag manager and category manager over real nodes
+          suite test:modal-signal-browser       # the dialog signal of modal.js
+          suite test:paperless-folders-browser  # Paperless folders against a loopback Paperless
+          suite test:paperless-tags-browser     # the live tag editor of Paperless
+          suite test:passkey-card-browser       # focus and status line of the passkey card
+          suite test:quick-links-browser        # the quick-links manager
+          suite test:router-shell-browser       # the shell the router draws around a page
+          suite test:settings-components-browser # the builders the settings sheets draw with
+          suite test:settings-loading-browser   # a settings sheet while it comes
+          suite test:settings-account-browser   # a settings sheet: the account
+          suite test:settings-appearance-browser   # settings sheets: appearance and this device
+          suite test:settings-modules-browser   # settings: personal module sections, weather, notifications
+          suite test:settings-module-sheets-browser # settings: household module sections, health, kitchen, calendar
+          suite test:settings-module-lists-browser  # settings: navigation, active modules, install
+          suite test:settings-sync-browser      # settings: reminder lists, contacts, document storage and archives
+          suite test:settings-sync-calendar-browser # settings: CalDAV, Google, Outlook, Apple, default people
+          suite test:settings-shell-browser     # the settings frame: search, head, jump marks
+          suite test:settings-ways-browser      # which page an address of the settings draws
+          suite test:tasks-tools-menu-browser   # "..." in the tasks head of a wall tablet
+          if [ -n "$failed" ]; then echo "::error::Red suites:$failed"; exit 1; fi
 
   # Phase 4, ticket 13: the markup and computed style each page draws per seed
   # state. A page is cut only once its master stands here, green. Its own job

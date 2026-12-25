@@ -6,17 +6,14 @@ import {
   MAX_SCHEDULES_ON_CREATE, MAX_TYPE, MAX_UNIT, MEAL_TYPES, NUTRIENT_KEYS, NUTRITION_VISIBILITIES, PREVENTION_KINDS,
   SCOPE_KEY_PATTERN, FLAT_SCOPE_KEYS, VISIBILITIES,
 } from '../../services/health-fields.js';
-import {
-  BASAL_TEMP_UNITS, CERVIX_MUCUS_VALUES, CONTRACEPTION_VALUES, FLOW_VALUES, INTENSITY_LEVELS, INTIMACY_VALUES, MOOD_VALUES,
-  TEST_RESULT_VALUES,
-} from '../../../public/shared/health-cycle.js';
+import { BASAL_TEMP_UNITS, CERVIX_MUCUS_VALUES, CONTRACEPTION_VALUES, FLOW_VALUES, INTENSITY_LEVELS, INTIMACY_VALUES, MOOD_VALUES, TEST_RESULT_VALUES } from '../../../public/shared/health-cycle/vocabulary.ts';
 import { VITAL_UNITS } from '../../../public/shared/vital-units.ts';
 import { MAX_KEYS, MAX_LAB_RESULTS, MAX_MEMBER_IDS, MAX_RAW_ENTRIES } from '../array-limits.js';
 
 // ---------------------------------------------------------------------------
 // Bausteine der Anfrage-Schemata (#2810, Gruppe 6). Die Wertelisten und
 // Grenzen kommen aus derselben Quelle, aus der die Route prueft
-// (server/services/health-fields.js, public/shared/health-cycle.js,
+// (server/services/health-fields.js, public/shared/health-cycle/,
 // public/shared/vital-units.ts), nie als Abschrift.
 // ---------------------------------------------------------------------------
 
@@ -198,6 +195,7 @@ const MED_FIELDS = {
   note: NOTE,
   visibility: VISIBILITY,
   active: flag('Taken currently; left out on create: active. Until #2810 an invalid value on create became the default silently.'),
+  end_date: { ...OPTIONAL_DAY, description: 'Last day of intake (`YYYY-MM-DD`, household calendar; a past day is allowed): no doses or reminders after it. `null` or `""` means no end. Independent of `active`; a schedule\'s own `end_date` still applies, the earlier one wins.' },
   prn: flag('As-needed medication; left out on create: not as-needed. Until #2810 an invalid value on create became the default silently.'),
   min_interval_hours: number(`As-needed: the least gap between two doses in hours, above 0 and at most ${MAX_INTERVAL_HOURS}.`, { exclusiveMinimum: 0, maximum: MAX_INTERVAL_HOURS }),
   prn_dose_qty: number('As-needed: the dose, not negative.', { minimum: 0 }),
@@ -508,6 +506,18 @@ function healthRecordPaths() {
           },
         }),
         description: 'Body: { scheduled_at?, schedule_id?, status, taken_at?, dose_qty?, note?, stock_deduct? }; `status` is required (#2810), `null` stands for `pending`. Only a `taken` entry keeps `taken_at`: sent alongside `pending` or `skipped`, it is dropped and stored as null. `stock_deduct` (not negative) lowers the recorded stock in the same transaction as the log entry, never below 0, and only for a `taken` entry; a medication without recorded stock keeps none (#2069). One entry per planned occurrence: when an entry for the same `schedule_id` and `scheduled_at` exists, it is updated and the answer is `200`, and stock is deducted only when it turns `taken`; when it leaves `taken`, what its booking took off (`stock_deducted`) goes back onto the stock (#3176). Such a repeat replaces `status` (up to v2.93 a left-out one was `pending` and reset a taken entry; now it is a 400 with `reason: validation` and `fields`) and `taken_at`; a left-out `taken_at` keeps the stored time of an entry that stays `taken`, a left-out `dose_qty` or `note` keeps the stored one, and a left-out `stock_deduct` deducts nothing. Send an `Idempotency-Key` to retry an as-needed dose safely. The answer carries `stock_deducted`: what actually came off the stock (0 without recorded stock or with stock at or below 0, less than asked when the stock ran out, never negative) - the amount the entry keeps as `stock_deducted` (#3176) and `POST /logs/{id}/undo` credits back. Two fields share the name: `data.stock_deducted` is the booking stored on the entry (what is still off the stock for it, `null` when it is not taken or was booked before #3176), the top-level `stock_deducted` is what this one request took off (0 for a repeat that books nothing).' + TAKEN_NOW + WALL_CLOCK_INPUT,
+      }),
+    },
+    '/api/v1/health/logs': {
+      get: checked({
+        summary: 'Page through the dose log of all medications',
+        tag: 'Health',
+        params: [
+          PERSON_QUERY,
+          { name: 'before', in: 'query', required: false, schema: { type: 'string', pattern: '^[0-9T :-]{1,16}_[0-9]+$' }, description: `The \`next_cursor\` of the page before: entries older than it. ${QUERY_NOTE}` },
+          { name: 'limit', in: 'query', required: false, schema: { type: 'integer', minimum: 1, maximum: 100 }, description: `Entries per page, 20 without it. ${QUERY_NOTE}` },
+        ],
+        description: 'Newest first, by the time of the entry (planned, else taken, else created), over the medications the caller may read (same scope as `GET /medications`, applied to every page). Answers `{ data, next_cursor }`; `next_cursor` is `null` on the last page (#2879). Each entry carries `missed`: true for a planned dose still `pending` after its day in the household time zone, false for today\'s, for entries without a planned time and for a time before the medication or schedule existed, after the medication\'s `end_date` or outside the schedule\'s dates.',
       }),
     },
     '/api/v1/health/logs/{id}': {

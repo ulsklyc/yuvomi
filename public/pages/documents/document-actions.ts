@@ -6,11 +6,11 @@ import { api } from '/api.js';
 import { selectModal } from '/components/modal.js';
 import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
-import { scheduleUndoableDelete } from '/utils/ux.js';
+import { scheduleUndoableDelete } from '/utils/undo-delete.ts';
 import { collapseRow } from '/utils/list-motion.ts';
 import { documentStorageBackend } from '/utils/document-thumbs.ts';
-import { isGone } from '/utils/friendly-error.js';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { isGone } from '/utils/friendly-error.ts';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { docState, docHooks, state } from './state.ts';
 import { mayManage } from './access.ts';
 import { stillShown } from './common.ts';
@@ -22,7 +22,7 @@ import { reportError } from './errors.ts';
 import { applyFilters } from './filters.ts';
 import { renderAll } from './views/frame.ts';
 import type { FamilyDocument } from './types.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 // Overflow-Menü einer Dokumentkarte/-zeile: Sekundäraktionen aus der Aktionszeile
 // (bearbeiten, archivieren, an DMS senden, löschen) — hält die Zeile auf zwei
@@ -142,7 +142,7 @@ export async function runDocumentAction(action: string, doc: FamilyDocument) {
   }
   if (action === 'push-dms') {
     if (!state.dmsAccounts.length) return;
-    let accountId = state.dmsAccounts[0].id;
+    let accountId: number | string | null = state.dmsAccounts[0].id;
     if (state.dmsAccounts.length > 1) {
       // Bei mehreren DMS-Konten Ziel auswählen lassen (promise-basiertes Auswahl-Modal
       // ohne Dirty-Check, Abbruch → null).
