@@ -519,6 +519,17 @@ const SHELL_GLOBAL_SELECTORS = [
 ];
 const SHELL_HOME = 'public/router.ts';
 
+// Phase 4, R8 (from test/test-budget-ui.js): amounts have one formatter and one reader. A second
+// `style: 'currency'` in the budget was a fourth sign convention; `replace(',', '.')` turns
+// "1,000" under en-US into 1 and does not know eastern digits.
+const MONEY_FORMAT = 'MONEY-FORMAT: an amount in the budget goes through formatMoney()/formatSignedAmount() (public/utils/money.ts), one sign convention.';
+const DECIMAL_SWAP = 'DECIMAL-SWAP: read a typed number with toDecimalString()/parseAmountInput() (public/utils/money.ts); the separator belongs to the region.';
+const SEPARATOR = "[arguments.1.value=/^[.,]$/]";
+const DECIMAL_SWAP_SELECTORS = [
+  { selector: `CallExpression[callee.property.name=/^replace(All)?$/][arguments.0.value=/^[.,]$/]${SEPARATOR}`, message: DECIMAL_SWAP },
+  { selector: `CallExpression[callee.property.name=/^replace(All)?$/][arguments.0.regex.pattern=/^(\\\\?[.,]|\\[\\\\?[.,]\\])$/]${SEPARATOR}`, message: DECIMAL_SWAP },
+];
+
 const isSend = ":matches([callee.property.name='send'], [callee.property.value='send'])";
 const CHANNEL_SELECTORS = [
   // provider.send(...), providers.send(...)
@@ -640,6 +651,14 @@ export const RULES = [
   { rule: 'shared-dom', tag: 'SHARED-DOM', on: ['public/shared/**'], selectors: [], code: true },
   // #3337: no createIcons right after a draw on the same container (scripts/oxlint-rules/draw-icons.mjs).
   { rule: 'draw-icons', tag: 'DRAW-ICONS', on: ['public/**'], selectors: [], code: true },
+  // #829: one clock in the frontend, shared/timezone.ts (scripts/oxlint-rules/browser-clock.mjs).
+  { rule: 'browser-clock', tag: 'BROWSER-CLOCK', on: ['public/**'], selectors: [], code: true },
+  { rule: 'zone-formatter', tag: 'ZONE-FORMATTER', on: ['public/**'], selectors: [], code: true },
+  { rule: 'enter-ime', tag: 'ENTER-IME', on: ['public/**'], selectors: [], code: true },
+  { rule: 'stagger-host', tag: 'STAGGER-HOST', on: ['public/**'], selectors: [], code: true },
+  { rule: 'money-number', tag: 'MONEY-NUMBER', on: ['public/**'], selectors: [], code: true },
+  { rule: 'money-format', tag: 'MONEY-FORMAT', on: ['public/pages/budget/**', 'public/pages/subscriptions/**', 'public/pages/split-expenses/**'], selectors: [{ selector: "Property[key.name='style'][value.value='currency']", message: MONEY_FORMAT }] },
+  { rule: 'decimal-swap', tag: 'DECIMAL-SWAP', on: ['public/**'], selectors: DECIMAL_SWAP_SELECTORS },
 ];
 
 const RIGHTS_RULES = ['rights-sql', 'rights-module', 'rights-row'];
@@ -672,6 +691,13 @@ export function exceptions(senders) {
     // Where the token is defined, as a view of the dialog signal (Phase 3, E4).
     // The router defines the global, as a view on public/shell/ (Phase 4, B2).
     { files: [SHELL_HOME], off: ['shell-global'] },
+    // The frontend's one clock, and the script that runs before every module (#829, #2234).
+    { files: ['public/shared/timezone.ts'], off: ['browser-clock', 'zone-formatter'] },
+    { files: ['public/night-hours.js'], off: ['zone-formatter'] },
+    // Its Enter opens a list row; nobody types there.
+    { files: ['public/utils/master-detail.ts'], off: ['enter-ime'] },
+    // The one place that turns a stored decimal into digits.
+    { files: ['public/utils/money.ts'], off: ['decimal-swap'] },
   ];
 }
 

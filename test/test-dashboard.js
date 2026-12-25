@@ -5913,6 +5913,11 @@ test('DW-P2-1: eine Anpassen-Geste ruft rebuildDashboard nicht, sie haengt Knote
     const [click] = shell.listeners.get('click') ?? [];
     const [keydown] = grid.listeners.get('keydown') ?? [];
     nodeAssert.ok(click && keydown && sortable, 'Reichweite: Leisten, Tastatur und Ziehen sind verdrahtet');
+    // Gezogen wird die Kachel, und nur an ihrem Griff (DW-P2-3); kein natives Drag-and-Drop daneben.
+    const tile = (await import('./fake-dom.js')).parseHtml(markupOf(__test.renderWidgetWrapper(cfg[3], (await import('lit-html')).html`<div class="widget"></div>`, { editing: true, index: 0, total: 2 }))).children[0];
+    nodeAssert.ok(tile.matches(sortable.draggable), 'die Kachel ist ziehbar');
+    nodeAssert.deepEqual(tile.querySelectorAll('*').filter((/** @type {any} */ el) => el.matches(sortable.handle)).map((/** @type {any} */ el) => el.hasAttribute('data-widget-drag-handle')), [true], 'am Griff, nicht an der ganzen Kachel');
+    nodeAssert.deepEqual([...grid.listeners.keys(), ...shell.listeners.keys()].filter((/** @type {string} */ type) => /^(drag|drop$|touch)/.test(type)), [], 'kein zweiter Drag');
     const wrapper = (/** @type {string} */ id) => grid.children.find((/** @type {any} */ el) => el.dataset.widgetId === id);
     /** @param {Record<string, string>} attrs @param {{ menu?: boolean }} [where] */
     const button = (attrs, { menu = false } = {}) => {
