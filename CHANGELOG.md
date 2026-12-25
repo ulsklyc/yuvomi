@@ -157,6 +157,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The close button of the fasting settings no longer moves while a change is saved** (#3557). The
   "Saved" line took up space only once it had text, so the sheet grew when the answer arrived and a
   click could miss the button. The buttons below the goal on the fasting page stay in place too.
+- **A running budget series no longer stores a category and subcategory that do not belong
+  together** (#3558). `PUT /api/v1/budget/{id}/series` accepted a new category next to an unrelated
+  stored subcategory and dropped a subcategory that did not fit, both silently. Such a pair is now
+  refused with `entry_subcategory_invalid`, as `PUT /api/v1/budget/{id}` does. `subcategory: null`
+  keeps the stored subcategory of a running series too; until now it chose the first one of the
+  category.
 - **The wall tablet settings no longer claim there is no tablet when the list cannot be loaded**
   (#3431). After a failed load the page said "No wall tablet created yet.", as in a household
   without one. It now says why the list is missing and offers another try.
