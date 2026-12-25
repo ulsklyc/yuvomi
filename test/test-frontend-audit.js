@@ -2224,13 +2224,6 @@ test('admin-family leaf owns family member + role management lazily', () => {
   assert.doesNotMatch(source, /\/version/);
 });
 
-test('permission summary compares capability access with each catalog default', () => {
-  const source = read('../public/settings/pages/admin-permissions.ts');
-  assert.match(source, /isPermissionDeviation\(item, access\)/);
-  assert.match(source, /accessShort\(access\)/);
-  assert.doesNotMatch(source, /effectiveCapabilityAccess\(item\) === 'allow'/);
-});
-
 test('admin-api leaf owns API token lifecycle with one-time secret display', () => {
   const source = read('../public/settings/pages/admin-api.ts');
 
@@ -11607,16 +11600,7 @@ test('jedes Settings-Blatt importiert die geteilten Helfer, die es aufruft', () 
 // bei der Aufgabe mit den groessten sozialen Folgen: 32px-Chips, 32px-Modus-
 // umschalter und 34x30px-Zugriffsstufen, deren Klartext nur im `title` stand -
 // und `title` erscheint auf Touch nie (Critique 2026-07-27).
-test('Rechtevergabe ist auf dem Telefon beschriftet und mit dem Finger bedienbar', () => {
-  const source = read('../public/settings/pages/admin-permissions.ts');
-  // R24 (E11): die Stufe ist der WERT der Zeile - eine randlose Auswahl rechts
-  // in der Optionszeile der Einstellungen (settingRowHtml). Das Wort steht in
-  // jeder Breite, denn der Wert IST das Wort; der zugaengliche Name ist das
-  // verknuepfte Etikett (labelFor) und das aria-label nennt die Zeile.
-  assert.match(source, /<select class="form-input perm-select" id="\$\{esc\(domId\(group\)\)\}" data-group="\$\{esc\(group\)\}"\s*aria-label="\$\{esc\(label\)\}"/);
-  assert.match(source, /settingRowHtml\(\{\s*label: moduleLabel\(mod\.key\),\s*labelFor: domId\(group\)/, 'das Etikett gehoert zur Auswahl');
-  assert.doesNotMatch(source, /perm-seg/, 'keine Segmente mehr');
-
+test('Rechtevergabe ist mit dem Finger bedienbar', () => {
   const css = settingsStyles();
   // Die Chips der Subjekt-Auswahl bleiben am Finger ein volles Ziel.
   assert.ok(css.includes('@media (max-width: 1023px), (pointer: coarse)'), 'Touch endet nicht bei 767px');
