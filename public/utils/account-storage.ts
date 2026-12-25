@@ -51,7 +51,14 @@ export function adoptDeviceChoices(userId: number | null | undefined): void {
   }
 }
 
-/** Niemand ist angemeldet: die alten Werte gehoeren keinem, der jetzt noch kommt. */
+/**
+ * Niemand ist angemeldet: die alten Werte gehoeren keinem, der jetzt noch kommt.
+ * Gerufen, wo eine neue Sitzung beginnt: beim Zeichnen der Anmeldeseite (SSO
+ * ist dort nur ein Link, kein auth.login()) und der Kopplungsseite, dazu in
+ * auth.login(), denn die Einrichtung meldet ohne diese Seiten an; ausserdem am
+ * Sitzungsende. Wer angemeldet zuerst eine der beiden Seiten oeffnet, verliert
+ * sie auch - hingenommen, es sind einmalig alte Filterwahlen.
+ */
 export function dropDeviceChoices(): void {
   try {
     for (const base of FORMERLY_DEVICE_KEYS) localStorage.removeItem(base);

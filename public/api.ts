@@ -418,8 +418,6 @@ const auth = {
     return res;
   },
   login: async (username: string, password: string) => {
-    // Auch hier, nicht nur auf der Anmeldeseite (#3588): die Einrichtung meldet
-    // an ihr vorbei an (pages/setup).
     dropDeviceChoices();
     const res = await api.post('/auth/login', { username, password });
     setPermissions(res?.permissions);

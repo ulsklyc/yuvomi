@@ -2,7 +2,7 @@
  * Modul: Login-Seite
  * Zweck: Anmeldeformular mit Username/Passwort, Fehlerbehandlung, Session-Start
  * Abhängigkeiten: /api.js, /utils/passkeys.ts, /i18n.js, /utils/lit-draw.ts, /utils/auth-ui.ts,
- *                 /shell/navigation.ts
+ *                 /shell/navigation.ts, /utils/account-storage.ts
  *
  * Gezeichnet mit lit-html (docs/frontend-templates.md). Kopf und Fehlerfeld
  * kommen als Templates aus utils/auth-ui.ts; das Pfeil-Symbol des
@@ -53,8 +53,6 @@ function setAppBranding(appName: unknown) {
 
 /** Rendert die Login-Seite in den gegebenen Container. */
 export async function render(container: HTMLElement): Promise<void> {
-  // Wer sich erst jetzt anmeldet, erbt keine Wahl ohne Konto (#3588) - hier,
-  // weil der SSO-Weg nur ein Link ist und an auth.login() vorbeifuehrt.
   dropDeviceChoices();
   const storedAppName = getStoredAppName();
 

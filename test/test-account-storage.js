@@ -50,6 +50,7 @@ globalThis.fetch = /** @type {any} */ (async () => ({
 const { auth, api } = /** @type {any} */ (await import('../public/api.js'));
 const { render: renderTasks, __test: tasks } = /** @type {any} */ (await import('../public/pages/tasks/index.ts'));
 const { render: renderLogin } = /** @type {any} */ (await import('../public/pages/login/index.ts'));
+const { render: renderPair } = /** @type {any} */ (await import('../public/pages/pair-display/index.ts'));
 const { __test: calendar } = /** @type {any} */ (await import('../public/pages/calendar/index.ts'));
 const filters = /** @type {any} */ (await import('../public/pages/calendar/filters-sheet.ts'));
 const overlays = /** @type {any} */ (await import('../public/pages/calendar/overlays.ts'));
@@ -185,16 +186,18 @@ test('without a session the old values belong to nobody who signs in later', asy
   assert.deepEqual(stored(), {}, 'a sign-in from the login page inherits nothing');
 });
 
-const MARKS = ['yuvomi:birthdays:autoImport', 'yuvomi-replay-tour', 'yuvomi:settings:notice'];
-test('opening the sign-in page ends the old values, so a sign-in through SSO inherits nothing', async () => {
-  seedOld();
-  answer = { status: 200, body: {} };
-  // Single sign-on is a plain link there: no auth.login() runs, the next start finds B's session.
-  await openPage((root) => renderLogin(root));
-  await signIn(B);
-  assert.deepEqual(stored(), {});
+test('opening the sign-in page or the pairing page ends the old values: SSO and a paired display inherit nothing', async () => {
+  // SSO and pairing leave the page without auth.login(); the next start finds the new session.
+  for (const [page, render] of [['login', renderLogin], ['pair-display', renderPair]]) {
+    seedOld();
+    answer = { status: 200, body: {} };
+    await openPage((root) => render(root));
+    await signIn(B);
+    assert.deepEqual(stored(), {}, page);
+  }
 });
 
+const MARKS = ['yuvomi:birthdays:autoImport', 'yuvomi-replay-tour', 'yuvomi:settings:notice'];
 const setMarks = () => { session.clear(); for (const k of [...MARKS, 'yuvomi-health-tab']) session.setItem(k, '1'); };
 
 test('the one-time marks stay over a reload', async () => {
