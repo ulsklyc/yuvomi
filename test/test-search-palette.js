@@ -15,38 +15,18 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { register } from 'node:module';
 
 import {
   NEW_ACTIONS, RECENT_MAX, SEARCH_SECTIONS, markSegments, paletteCommands, paletteMatches, recentStorageKey,
 } from '../public/utils/search-sections.ts';
 import { DESKTOP, PHONE, elementOf, parseHtml, sheet } from './css-cascade.js';
 import { stage, settle } from './overview-harness/stage.js';
+import { useLivePublic } from './live-public-loader.js';
 import { readFileSync } from './read-source.js';
 
 const de = JSON.parse(readFileSync(new URL('../public/locales/de.json', import.meta.url), 'utf8'));
 
-// Jeder Wurzelpfad geht an die ECHTE Datei, auch /i18n.js; nur der Dialog und
-// der Service Worker bleiben die Attrappen von test-browser-loader.mjs.
-// `import.meta.glob` ist eine Zusage von Vite.
-register(`data:text/javascript,${encodeURIComponent(`
-  import { existsSync } from 'node:fs';
-  const root = ${JSON.stringify(new URL('../public/', import.meta.url).href)};
-  const stubbed = ['/components/modal.js', '/sw-register.js', '/sw-register.ts'];
-  export async function resolve(specifier, context, nextResolve) {
-    if (specifier.startsWith('/') && !specifier.includes('?') && !stubbed.includes(specifier)) {
-      const url = new URL('.' + specifier, root);
-      if (existsSync(url)) return nextResolve(url.href, context);
-    }
-    return nextResolve(specifier, context);
-  }
-  export async function load(url, context, nextLoad) {
-    const loaded = await nextLoad(url, context);
-    if (!url.startsWith(root) || !loaded.source) return loaded;
-    const source = String(loaded.source);
-    return source.includes('import.meta.glob') ? { ...loaded, source: source.replaceAll('import.meta.glob', '(() => ({}))') } : loaded;
-  }
-`)}`);
+useLivePublic();
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeElement */
 /** @typedef {{ heading: string, rows: { title: string, marks: string[], meta: string, sealed: boolean, el: FakeElement }[] }} Section */

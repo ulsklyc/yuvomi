@@ -434,6 +434,28 @@ for (const [way, act] of Object.entries(WAYS)) {
 
 // ── Liste + Detail am Seiten-Signal ─────────────────────────────────────────
 
+test('verlaesst jemand die Seite, gehen die Zieh-Instanzen von Liste und Kanban mit (R20)', async () => {
+  const g = /** @type {any} */ (globalThis);
+  for (const search of ['', '?view=kanban']) {
+    const page = new AbortController();
+    /** @type {{ el: unknown }[]} */
+    const made = [];
+    /** @type {unknown[]} */
+    const gone = [];
+    Object.assign(g, { __sortableCalls: made, __sortableDestroyed: gone });
+    try {
+      await withTasks({ signal: page.signal, search, local: [['yuvomi-tasks-group', 'category']] }, async (p) => {
+        await p.quiet();
+        assert.ok(made.length > 0, `Reichweite: ${search || 'die Liste'} haengt das Ziehen ein`);
+        const standing = made.length - gone.length;
+        assert.ok(standing > 0, 'solange die Seite steht, stehen ihre Instanzen');
+        page.abort();
+        assert.equal(made.length - gone.length, 0, `${search || 'Liste'}: eine Instanz ueberlebt das Verlassen und haelt die alte Liste`);
+      });
+    } finally { delete g.__sortableCalls; delete g.__sortableDestroyed; }
+  }
+});
+
 test('Ladefehler: Wiederholen baut mit dem Seiten-Signal neu auf - nach dem Verlassen nichts mehr', async (t) => {
   // Die Seite meldet den Ladefehler in der Konsole - hier gewollt, also leise.
   t.mock.method(console, 'error', () => {});

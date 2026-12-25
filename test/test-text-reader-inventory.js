@@ -287,7 +287,7 @@ test('a complete inventory is green, and the pasted line alone is not', () => {
     // The placeholder in the pasted line forces a decision.
     const pasted = JSON.parse(`{${entryLine('test-reader.js', ['public/pages/a.js']).replace(/,$/, '')}}`);
     writeInventory(root, { ceiling: { sBlocks: 0, suites: 0 }, suites: pasted, wideOnly: { 'test-locale.js': 'locale JSON' } });
-    assert.match(problemsOf(root).join('\n'), /test-reader\.js: fate "stays:<executed\|contract\|coupling\|cascade>" is none of/);
+    assert.match(problemsOf(root).join('\n'), /test-reader\.js: fate "stays:<executed\|contract\|coupling\|cascade\|tree-rule>" is none of/);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
